@@ -800,7 +800,10 @@ impl Songs {
         {
             return;
         }
-        let found = offer::find(offer::Os::this(), &offer::Bases::here());
+        let Some(bases) = offer::Bases::here() else {
+            return;
+        };
+        let found = offer::find(offer::Os::this(), &bases);
         if found.is_empty() {
             return;
         }

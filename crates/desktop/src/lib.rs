@@ -275,6 +275,9 @@ pub fn block_on<F: std::future::Future>(f: F) -> F::Output {
 /// take none, run beside an open app, and only read the settings
 /// ([`instance`]).
 pub fn run() {
+    // The player's own run: its folders the platform's where no
+    // `DDI_HOME` moves them (a test's, an example's never are).
+    paths::players_run();
     let args: Vec<String> = std::env::args().skip(1).collect();
     let a = args::Args(&args);
     #[cfg(windows)]

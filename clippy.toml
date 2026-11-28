@@ -1,0 +1,27 @@
+# The player's own folders are asked for in one place,
+# `crates/desktop/src/paths.rs`, which gives them to the player's own run
+# alone and a folder of its own to every other process (a test, an
+# example, a tool): code elsewhere asks it (`paths::config_dir`,
+# `data_dir`, `cache_dir`, `players_user_folders`), never the system.
+disallowed-methods = [
+    { path = "std::env::home_dir", reason = "the player's folders come from ddi_desktop::paths alone", allow-invalid = true },
+    { path = "dirs::home_dir", reason = "the player's folders come from ddi_desktop::paths alone", allow-invalid = true },
+    { path = "dirs::config_dir", reason = "the player's folders come from ddi_desktop::paths alone", allow-invalid = true },
+    { path = "dirs::config_local_dir", reason = "the player's folders come from ddi_desktop::paths alone", allow-invalid = true },
+    { path = "dirs::data_dir", reason = "the player's folders come from ddi_desktop::paths alone", allow-invalid = true },
+    { path = "dirs::data_local_dir", reason = "the player's folders come from ddi_desktop::paths alone", allow-invalid = true },
+    { path = "dirs::cache_dir", reason = "the player's folders come from ddi_desktop::paths alone", allow-invalid = true },
+    { path = "dirs::state_dir", reason = "the player's folders come from ddi_desktop::paths alone", allow-invalid = true },
+    { path = "dirs::preference_dir", reason = "the player's folders come from ddi_desktop::paths alone", allow-invalid = true },
+    { path = "dirs::executable_dir", reason = "the player's folders come from ddi_desktop::paths alone", allow-invalid = true },
+    { path = "dirs::runtime_dir", reason = "the player's folders come from ddi_desktop::paths alone", allow-invalid = true },
+    { path = "dirs::audio_dir", reason = "the player's folders come from ddi_desktop::paths alone", allow-invalid = true },
+    { path = "dirs::desktop_dir", reason = "the player's folders come from ddi_desktop::paths alone", allow-invalid = true },
+    { path = "dirs::document_dir", reason = "the player's folders come from ddi_desktop::paths alone", allow-invalid = true },
+    { path = "dirs::download_dir", reason = "the player's folders come from ddi_desktop::paths alone", allow-invalid = true },
+    { path = "dirs::font_dir", reason = "the player's folders come from ddi_desktop::paths alone", allow-invalid = true },
+    { path = "dirs::picture_dir", reason = "the player's folders come from ddi_desktop::paths alone", allow-invalid = true },
+    { path = "dirs::public_dir", reason = "the player's folders come from ddi_desktop::paths alone", allow-invalid = true },
+    { path = "dirs::template_dir", reason = "the player's folders come from ddi_desktop::paths alone", allow-invalid = true },
+    { path = "dirs::video_dir", reason = "the player's folders come from ddi_desktop::paths alone", allow-invalid = true },
+]

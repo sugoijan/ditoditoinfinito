@@ -2378,6 +2378,28 @@ After the maintainer's first look:
   cache folders move under it; every agent's and test's run sets it
   (AGENTS.md, the verify skill), so no run writes the player's
   `storage.json` again.
+- **No test reaches the player's folders** (2026-11-28): a plain
+  `cargo test -p ddi-desktop` without `DDI_HOME` had about twenty tests
+  (the chat's global demo, the announcers' and the shell's unit tests,
+  the start menu's, the rooms' and the announcer flows) asking for the
+  platform's configuration and data folders: the player's settings and
+  their announcers were read. Now only the player's own run reaches
+  them: `ddi_desktop::run`, the game's `main`, says it is that run first
+  (`paths::players_run`; never in a build for tests, nor from an
+  executable in Cargo's `deps/`, `examples/` or `build/…/out/` beside
+  its `.cargo-lock`), and any other process (a test, the lib's unit
+  tests, an example, the DanOni probe) without `DDI_HOME` has a home of
+  its own: `ddi-homes/<process id>/` in the system's temporary folder,
+  emptied and made once a process, the homes of ended processes removed
+  as one is made (on Unix). Such a process does not look in the
+  player's folders for other games' songs either (`offer::Bases::here`,
+  none), and an app that does not start shows a dialog only for the
+  player's run. Nothing a test has to remember: the default is the safe
+  one, and the platform's folders are asked of the system in `paths.rs`
+  alone (the workspace's `clippy.toml` refuses `dirs::*` and
+  `std::env::home_dir` elsewhere). `tests/paths.rs` starts its binary
+  again without `DDI_HOME` and checks every folder is its own home's;
+  the player's runs, with or without `DDI_HOME`, are unchanged.
 - **Options' field preview** readies the noteskin play would draw
   (`Settings::noteskin_for`, the pump skin for pump layouts) natively,
   shown from the next frame after a pick

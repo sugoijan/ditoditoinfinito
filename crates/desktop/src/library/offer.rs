@@ -58,14 +58,17 @@ pub struct Bases {
 }
 
 impl Bases {
-    /// This system's.
-    pub fn here() -> Bases {
-        Bases {
-            home: dirs::home_dir(),
-            app_data: dirs::data_dir(),
+    /// This system's, for the player's own run alone
+    /// ([`crate::paths::players_user_folders`]): a test's run looks in
+    /// none of the player's folders.
+    pub fn here() -> Option<Bases> {
+        let (home, app_data) = crate::paths::players_user_folders()?;
+        Some(Bases {
+            home,
+            app_data,
             drive: std::env::var_os("SystemDrive")
                 .map(|d| PathBuf::from(format!("{}\\", d.to_string_lossy()))),
-        }
+        })
     }
 }
 

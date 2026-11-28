@@ -1437,7 +1437,19 @@ Rust and the browser are implementation details, not advertised features.
   library has the song or the room is left, `sources/rooms.rs`).
   Settings in
   `storage.json` in the config folder; `DDI_HOME` moves the config, data
-  and cache folders under it (`paths.rs`). The cache folder kept to the
+  and cache folders under it (`paths.rs`). Only the player's own run
+  reaches the platform's folders: the game's `main` says it is that run
+  through `ddi_desktop::run` (`paths::players_run`, refused in a build
+  for tests and from Cargo's `deps/`, `examples/` and `build/…/out/`
+  beside its `.cargo-lock`), and every other process linking the crate
+  (a test, an example, a tool) has without `DDI_HOME` a home of its own
+  instead, the system temporary folder's `ddi-homes/<process id>/`,
+  made fresh once a process (those of ended processes removed;
+  `tests/paths.rs`), nor does it look in the player's folders for other
+  games' songs (`offer::Bases::here`); the system's folders are asked
+  for in `paths.rs` alone (the root `clippy.toml`'s
+  `disallowed-methods`).
+  The cache folder kept to the
   experimental settings' Cache size (`cache.cap`, 4 GB by default;
   `cache/`, its rule pure in `cache/plan.rs`; `docs/plans/desktop.md`,
   "The cache folder's size"): on the thread `ddi-cache`, never during a
@@ -2699,9 +2711,11 @@ Rust and the browser are implementation details, not advertised features.
   `--in-flight 1|2` (defaults: late with two when a display link is
   available, block with one elsewhere), `--pacing-report` (block and late with one and two in
   flight, 4 s each in turn on Fifo, a table of each printed when the
-  play ends; `docs/plans/desktop.md`, "Frame pacing"). **Agents' and tests' runs set
+  play ends; `docs/plans/desktop.md`, "Frame pacing"). **Agents' runs of the app set
   `DDI_HOME=$PWD/target/scratch/<name>/home`** (never the maintainer's
-  folders; the URL importer refuses a home inside a Git checkout, so
+  folders; a test or an example that sets none is never given them
+  either, but a home of its own process, `paths.rs`; the URL importer
+  refuses a home inside a Git checkout, so
   `--danoni-importer-check` takes one outside it, as under `/tmp`), use
   `--volume 0.005` or `--silent`, and run under
   `target/scratch/wd.sh`; prefer offscreen tests: a window takes the

@@ -178,14 +178,15 @@ pub fn refusal(dir: &Path, other: &Other, now: u64) -> String {
 
 /// Whether an app that does not start says so in a system dialog too: a
 /// player's own run on a system with a display. A run with `DDI_HOME`
-/// (an agent's, a test's, a second game started from a terminal) says it
-/// on stderr alone, as one with no display.
+/// (an agent's, a second game started from a terminal) or that is not
+/// the player's (a test's, `crate::paths::players_run`) says it on
+/// stderr alone, as one with no display.
 fn shows_dialog() -> bool {
     let display = cfg!(any(target_os = "macos", windows))
         || ["WAYLAND_DISPLAY", "DISPLAY"]
             .iter()
             .any(|k| std::env::var_os(k).is_some_and(|v| !v.is_empty()));
-    display && crate::paths::home().is_none()
+    display && crate::paths::players_folders()
 }
 
 /// The dialog of an app that does not start, in the player's language:
