@@ -1815,6 +1815,8 @@ fn prepare_preview(s: &LibSong) -> Option<Prepared> {
         };
         let key = format!("{}-", s.entry.id);
         let out = dir.join(format!("{key}{stamp}.{ext}"));
+        crate::cache::keep(&out);
+        crate::cache::touch(&out);
         if !out.is_file() {
             let bytes = match level_music {
                 Some(mp3) => mp3,
@@ -1863,6 +1865,8 @@ fn prepare_work_preview(s: &LibSong, w: &WorkRef) -> Option<Prepared> {
         };
         let key = format!("{}-", s.entry.id);
         let out = dir.join(format!("{key}{stamp}.{ext}"));
+        crate::cache::keep(&out);
+        crate::cache::touch(&out);
         if !out.is_file() {
             cache_preview(&dir, &key, &out, &bytes)?;
         }
@@ -1899,6 +1903,8 @@ fn prepare_fetched_preview(s: &LibSong, key: u64) -> Option<Prepared> {
             let id = s.entry.id.replace(':', "-");
             let key = format!("{id}-");
             let out = dir.join(format!("{key}{}.{ext}", bytes.len()));
+            crate::cache::keep(&out);
+            crate::cache::touch(&out);
             if !out.is_file() {
                 cache_preview(&dir, &key, &out, &bytes)?;
             }
@@ -1946,7 +1952,7 @@ fn clean_previews(dir: &Path, key: &str, keep: &Path) {
         }
         let name = e.file_name().to_string_lossy().into_owned();
         if name.starts_with(key) {
-            let _ = std::fs::remove_file(&path);
+            crate::cache::remove_unless_used(&path);
             continue;
         }
         if let Ok(meta) = e.metadata() {
@@ -1956,7 +1962,7 @@ fn clean_previews(dir: &Path, key: &str, keep: &Path) {
     files.sort();
     let over = (files.len() + 1).saturating_sub(PREVIEWS_KEPT);
     for (_, path) in files.into_iter().take(over) {
-        let _ = std::fs::remove_file(path);
+        crate::cache::remove_unless_used(&path);
     }
 }
 

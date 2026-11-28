@@ -168,12 +168,12 @@ impl Files {
                     "{:016x}{ext}",
                     ddi_library::pack::fnv1a64(key.as_bytes())
                 ));
+                // In use for the run: neither the cache's cap nor the
+                // movies' own trimming takes it from a play.
+                crate::cache::keep(&path);
                 if std::fs::metadata(&path).is_ok_and(|m| m.len() == size) {
                     // Used again: the newest for the cache's trimming.
-                    let _ = std::fs::File::options()
-                        .append(true)
-                        .open(&path)
-                        .and_then(|f| f.set_modified(std::time::SystemTime::now()));
+                    crate::cache::touch(&path);
                     return Ok((path, None));
                 }
                 if size > MOVIE_CACHE {
@@ -207,6 +207,7 @@ impl Files {
                         return Err(format!("{name}: {e}"));
                     }
                 }
+                crate::cache::written();
                 Ok((path, None))
             }
         }
@@ -327,7 +328,8 @@ fn trim_movies(dir: &std::path::Path, keep: u64) {
         if total <= keep {
             break;
         }
-        if std::fs::remove_file(&path).is_ok() {
+        // A movie a play uses stays (`crate::cache::keep`).
+        if crate::cache::remove_unless_used(&path) {
             total -= len;
         }
     }

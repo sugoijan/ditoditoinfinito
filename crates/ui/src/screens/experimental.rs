@@ -11,8 +11,11 @@
 //! its key, what it does (English data from `experimental.toml`), what it
 //! is now against its default (in gold where it differs, and where the
 //! page's address gave it for the page alone), how the flags and
-//! addresses set it, and Turn on or Turn off with Reset; then Reset all
-//! and Forget this screen. A change is kept at once, as Options' are.
+//! addresses set it, and Turn on or Turn off with Reset (a size: its
+//! choices, the one chosen marked, with Reset); then Reset all and Forget
+//! this screen. A change is kept at once, as Options' are. Desktop's
+//! cache size shows what the cache folder holds and a Clear now, from
+//! the shell's [`CacheHost`].
 //!
 //! [`in_options`]: crate::state::experimental::in_options
 
@@ -26,11 +29,12 @@ use super::Env;
 use super::data::Platform;
 use super::dialog::ConfirmDialog;
 use super::page::{
-    Action, Block, PAGE_CHANGED, PageCall, PageDoc, PageFeed, PageScreen, PageShell, PageTitle,
+    Action, Block, FedPage, PAGE_CHANGED, PageCall, PageDoc, PageFeed, PageModel, PageScreen,
+    PageShell, PageTitle,
 };
 use crate::message::Message;
 use crate::screen::Cx;
-use crate::state::experimental::{self as exp, Entry};
+use crate::state::experimental::{self as exp, Entry, Kind, Value};
 use crate::state::settings::Settings;
 
 /// The screen's name (the debug state's `screen`).
@@ -57,11 +61,40 @@ fn current(store: &Store) -> Settings {
     store(&mut |_| {})
 }
 
+/// What the shell's cache folder holds, for the cache size's entry
+/// (desktop's `ddi_desktop::cache`), measured off the frame.
+pub trait CacheHost {
+    /// As last measured.
+    fn view(&self) -> CacheView;
+    /// Moves whenever [`CacheHost::view`] may have changed.
+    fn version(&self) -> u64;
+    /// Measured again (the page opened).
+    fn measure(&self);
+    /// Everything not in use removed (Clear now).
+    fn clear(&self);
+}
+
+/// What the cache folder holds ([`CacheHost::view`]).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct CacheView {
+    /// Its bytes, and of them those in use or always kept; `None` until
+    /// measured.
+    pub measured: Option<(u64, u64)>,
+    /// A Clear now under way.
+    pub clearing: bool,
+    /// What the last Clear now removed, in bytes.
+    pub cleared: Option<u64>,
+}
+
 /// What a button on the page does.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Press {
     /// The switch `key` turned on (`true`) or off.
     Turn(String, bool),
+    /// The size `key` set to so many gigabytes.
+    Size(String, u32),
+    /// The cache folder emptied of what is not in use.
+    ClearCache,
     /// The switch `key` back to its default.
     Reset(String),
     ResetAll,
@@ -72,13 +105,24 @@ pub enum Press {
 /// The press of button `id` on `settings`' page.
 pub fn press(id: &str, settings: &Settings) -> Option<Press> {
     if let Some(key) = id.strip_prefix("turn:") {
-        let e = exp::ENTRIES.iter().find(|e| e.key == key)?;
-        return Some(Press::Turn(key.into(), !exp::value(settings, e)));
+        let e = exp::entry(key)?;
+        let Value::Switch(on) = exp::value(settings, e) else {
+            return None;
+        };
+        return Some(Press::Turn(key.into(), !on));
+    }
+    if let Some((key, gb)) = id.strip_prefix("size:").and_then(|r| r.rsplit_once(':')) {
+        let Kind::Gigabytes { choices, .. } = exp::entry(key)?.kind else {
+            return None;
+        };
+        let gb = gb.parse().ok().filter(|g| choices.contains(g))?;
+        return Some(Press::Size(key.into(), gb));
     }
     if let Some(key) = id.strip_prefix("reset:") {
         return Some(Press::Reset(key.into()));
     }
     match id {
+        "clear-cache" => Some(Press::ClearCache),
         "reset-all" => Some(Press::ResetAll),
         "forget" => Some(Press::Forget),
         _ => None,
@@ -88,7 +132,10 @@ pub fn press(id: &str, settings: &Settings) -> Option<Press> {
 /// `press` made on `s`.
 pub fn apply(press: &Press, s: &mut Settings) {
     match press {
-        Press::Turn(key, on) => exp::set(s, key, *on),
+        Press::Turn(key, on) => exp::set(s, key, Value::Switch(*on)),
+        Press::Size(key, gb) => exp::set(s, key, Value::Gigabytes(*gb)),
+        // The shell's ([`CacheHost::clear`]).
+        Press::ClearCache => {}
         Press::Reset(key) => exp::reset(s, key),
         Press::ResetAll => exp::reset_all(s),
         Press::Forget => {
@@ -106,8 +153,14 @@ fn way_back(platform: Platform) -> &'static str {
     }
 }
 
-/// The page on `s` for `platform`; `notice`: a line after a press.
-pub fn doc(s: &Settings, platform: Platform, notice: Option<&str>) -> PageDoc {
+/// The page on `s` for `platform`; `notice`: a line after a press;
+/// `cache`: what the cache folder holds, where the shell says.
+pub fn doc(
+    s: &Settings,
+    platform: Platform,
+    notice: Option<&str>,
+    cache: Option<&CacheView>,
+) -> PageDoc {
     let mut b = vec![Block::Note(pm::experimental_warning().into())];
     // The switches' own words are English data (open question 11).
     if ddi_l10n::current().tag != "en" {
@@ -122,7 +175,10 @@ pub fn doc(s: &Settings, platform: Platform, notice: Option<&str>) -> PageDoc {
             b.push(Block::Heading(UiText::data(e.group).into()));
             group = Some(e.group);
         }
-        entry(&mut b, s, e, platform);
+        match e.kind {
+            Kind::Switch { .. } => entry(&mut b, s, e, platform),
+            Kind::Gigabytes { default, choices } => size(&mut b, s, e, default, choices, cache),
+        }
     }
     b.push(Block::Gap);
     // What Forget does above its button, so that the focus on the page's
@@ -141,10 +197,76 @@ pub fn doc(s: &Settings, platform: Platform, notice: Option<&str>) -> PageDoc {
     }
 }
 
-/// Entry `e`'s blocks.
+/// `gb` gigabytes as the screens write sizes ("4 GB").
+fn gigabytes(gb: u32) -> String {
+    ddi_l10n::msg::common::size_gb(f64::from(gb), "no").into()
+}
+
+/// Size entry `e`'s blocks: its value against its default, what the
+/// cache folder holds (`cache`, the cache size's), its choices with
+/// Reset, and Clear now.
+fn size(
+    b: &mut Vec<Block>,
+    s: &Settings,
+    e: &Entry,
+    default: u32,
+    choices: &[u32],
+    cache: Option<&CacheView>,
+) {
+    let Value::Gigabytes(gb) = exp::value(s, e) else {
+        return;
+    };
+    b.push(Block::Subheading(UiText::data(e.name).into()));
+    b.push(Block::Mono(e.key.into()));
+    b.push(Block::Text(UiText::data(e.line).into()));
+    if e.play {
+        b.push(Block::Note(pm::experimental_plays().into()));
+    }
+    b.push(if gb == default {
+        Block::Muted(pm::experimental_size_default(UiText::data(gigabytes(gb))).into())
+    } else {
+        Block::Note(
+            pm::experimental_size_changed(UiText::data(gigabytes(gb)), UiText::data(gigabytes(default)))
+                .into(),
+        )
+    });
+    let size = |bytes: u64| super::data::size_text(bytes as f64);
+    if let Some(c) = cache {
+        b.push(Block::Text(match c.measured {
+            Some((used, kept)) => pm::experimental_cache_used(size(used), size(kept)).into(),
+            None => pm::experimental_cache_measuring().into(),
+        }));
+        if c.clearing {
+            b.push(Block::Muted(pm::experimental_cache_clearing().into()));
+        } else if let Some(freed) = c.cleared {
+            b.push(Block::Muted(pm::experimental_cache_cleared(size(freed)).into()));
+        }
+    }
+    let mut row: Vec<Action> = choices
+        .iter()
+        .map(|c| {
+            let a = Action::new(format!("size:{}:{c}", e.key), gigabytes(*c));
+            if *c == gb { a.primary() } else { a }
+        })
+        .collect();
+    row.push(Action::new(format!("reset:{}", e.key), String::from(common::reset())).off(gb == default));
+    b.push(Block::Actions(row));
+    if let Some(c) = cache {
+        b.push(Block::Actions(vec![
+            Action::new("clear-cache", String::from(pm::experimental_cache_clear())).off(c.clearing),
+        ]));
+    }
+}
+
+/// Switch entry `e`'s blocks.
 fn entry(b: &mut Vec<Block>, s: &Settings, e: &Entry, platform: Platform) {
     let switch = exp::switch(e.key);
-    let on = exp::value(s, e);
+    let Value::Switch(on) = exp::value(s, e) else {
+        return;
+    };
+    let Kind::Switch { default } = e.kind else {
+        return;
+    };
     let given = switch.and_then(|w| w.given());
     let stored = switch.is_some_and(|w| w.stored(s));
     b.push(Block::Subheading(UiText::data(e.name).into()));
@@ -155,7 +277,7 @@ fn entry(b: &mut Vec<Block>, s: &Settings, e: &Entry, platform: Platform) {
     }
     // What it is now: the page's own where an address gave it otherwise
     // than kept, else against its default.
-    b.push(match (given.filter(|g| *g != stored), on, on == e.default) {
+    b.push(match (given.filter(|g| *g != stored), on, on == default) {
         (Some(true), ..) => Block::Note(pm::experimental_given_on().into()),
         (Some(false), ..) => Block::Note(pm::experimental_given_off().into()),
         (None, true, true) => Block::Muted(pm::experimental_on_default().into()),
@@ -181,28 +303,52 @@ fn entry(b: &mut Vec<Block>, s: &Settings, e: &Entry, platform: Platform) {
     b.push(Block::Actions(vec![
         Action::new(format!("turn:{}", e.key), String::from(turn)),
         Action::new(format!("reset:{}", e.key), String::from(common::reset()))
-            .off(on == e.default && given.is_none()),
+            .off(on == default && given.is_none()),
     ]));
 }
 
 /// The screen on `store`'s settings; `leave`: what Back does (the web's
-/// history, desktop's stack). Opening it marks it seen: Options lists it
-/// from now (`crate::state::experimental::in_options`).
-pub fn screen(env: &Env, store: Store, leave: Rc<dyn Fn(&mut Cx)>) -> PageScreen {
+/// history, desktop's stack); `cache`: the shell's cache folder, for the
+/// cache size's entry (desktop's). Opening it marks it seen: Options
+/// lists it from now (`crate::state::experimental::in_options`).
+pub fn screen(
+    env: &Env,
+    store: Store,
+    leave: Rc<dyn Fn(&mut Cx)>,
+    cache: Option<Rc<dyn CacheHost>>,
+) -> FedPage<Model> {
     let platform = env.platform;
     let settings = store(&mut |s| s.experimental_seen = true);
+    if let Some(c) = &cache {
+        c.measure();
+    }
     let feed = PageFeed::default();
     let notice: Rc<RefCell<Option<String>>> = Rc::default();
+    let edits: Rc<std::cell::Cell<u64>> = Rc::default();
+    let model = Model {
+        store: store.clone(),
+        cache: cache.clone(),
+        platform,
+        notice: notice.clone(),
+        edits: edits.clone(),
+    };
     // A press made: kept, and the page as it is after it.
     let made: Made = {
-        let (store, notice) = (store.clone(), notice.clone());
+        let (store, notice, cache) = (store.clone(), notice.clone(), cache.clone());
         Rc::new(move |p, cx| {
+            if *p == Press::ClearCache
+                && let Some(c) = &cache
+            {
+                c.clear();
+            }
             let after = store(&mut |s| apply(p, s));
             *notice.borrow_mut() = (*p == Press::Forget).then(|| pm::experimental_forgotten().into());
+            edits.set(edits.get() + 1);
             // Options under the screen (desktop's stack) shows the change
             // on the way back (`options_shell::experimental_store`).
             cx.broadcast(Message::new(super::options::OPTIONS_CHANGED));
-            doc(&after, platform, notice.borrow().as_deref())
+            let view = cache.as_ref().map(|c| c.view());
+            doc(&after, platform, notice.borrow().as_deref(), view.as_ref())
         })
     };
     let shell: PageShell = {
@@ -223,7 +369,40 @@ pub fn screen(env: &Env, store: Store, leave: Rc<dyn Fn(&mut Cx)>) -> PageScreen
             PageCall::Field { .. } => None,
         })
     };
-    PageScreen::new(env.clone(), NAME, doc(&settings, platform, None)).with_shell(shell, feed)
+    let view = cache.as_ref().map(|c| c.view());
+    let page = PageScreen::new(env.clone(), NAME, doc(&settings, platform, None, view.as_ref()))
+        .with_shell(shell, feed.clone());
+    FedPage::fed(page, feed, model).yielding()
+}
+
+/// The page fed again as the cache folder is measured or cleared.
+pub struct Model {
+    store: Store,
+    cache: Option<Rc<dyn CacheHost>>,
+    platform: Platform,
+    notice: Rc<RefCell<Option<String>>>,
+    /// Presses made (each shows its page at once; counted so that the
+    /// page fed later is not an older one).
+    edits: Rc<std::cell::Cell<u64>>,
+}
+
+impl PageModel for Model {
+    fn version(&self) -> u64 {
+        let cache = self.cache.as_ref().map_or(0, |c| c.version());
+        cache.wrapping_mul(1 << 20).wrapping_add(self.edits.get())
+    }
+
+    fn doc(&self) -> PageDoc {
+        let view = self.cache.as_ref().map(|c| c.view());
+        doc(
+            &current(&self.store),
+            self.platform,
+            self.notice.borrow().as_deref(),
+            view.as_ref(),
+        )
+    }
+
+    fn tick(&mut self, _cx: &mut Cx) {}
 }
 
 /// A press made: kept, and the page as it is after it.
@@ -310,19 +489,24 @@ mod tests {
         settings::forget_given(true, true, true);
         let s = Settings::default();
         for platform in [Platform::Web, Platform::Desktop] {
-            let d = doc(&s, platform, None);
+            let d = doc(&s, platform, None, None);
             assert_eq!(d.blocks[0], Block::Note(pm::experimental_warning().into()));
             let t = texts(&d);
             for e in exp::ENTRIES {
-                assert!(t.contains(&e.key.to_string()), "{}", e.key);
-                assert!(t.contains(&e.line.to_string()), "{}", e.key);
+                assert_eq!(t.contains(&e.key.to_string()), e.on(platform), "{}", e.key);
+                assert_eq!(t.contains(&e.line.to_string()), e.on(platform), "{}", e.key);
             }
+            let switches = || {
+                exp::entries(platform).filter(|e| matches!(e.kind, Kind::Switch { .. }))
+            };
             let off: String = pm::experimental_off_default().into();
-            assert_eq!(t.iter().filter(|x| **x == off).count(), exp::ENTRIES.len());
-            // Each switch's Reset off at its default, Reset all too.
+            assert_eq!(t.iter().filter(|x| **x == off).count(), switches().count());
+            // Each entry's Reset off at its default, Reset all too.
             let b = buttons(&d);
-            for e in exp::ENTRIES {
+            for e in switches() {
                 assert!(b.contains(&(format!("turn:{}", e.key), false)));
+            }
+            for e in exp::entries(platform) {
                 assert!(b.contains(&(format!("reset:{}", e.key), true)));
             }
             assert!(b.contains(&("reset-all".into(), true)));
@@ -344,7 +528,7 @@ mod tests {
         store(&mut |s| apply(&p, s));
         let s = Settings::load();
         assert!(s.multiplayer_rules_first && s.rules_first());
-        let d = doc(&s, Platform::Web, None);
+        let d = doc(&s, Platform::Web, None, None);
         let changed: String = pm::experimental_on_changed().into();
         assert!(texts(&d).contains(&changed));
         let b = buttons(&d);
@@ -363,7 +547,7 @@ mod tests {
         settings::forget_given(true, true, true);
         settings::give_sharing(Some(true));
         let store = stored();
-        let d = doc(&current(&store), Platform::Web, None);
+        let d = doc(&current(&store), Platform::Web, None, None);
         let given: String = pm::experimental_given_on().into();
         assert!(texts(&d).contains(&given));
         assert!(buttons(&d).contains(&("reset:share.uploader".into(), false)));
@@ -373,7 +557,7 @@ mod tests {
         store(&mut |s| apply(&p, s));
         let s = Settings::load();
         assert!(!s.sharing_on());
-        assert!(!texts(&doc(&s, Platform::Web, None)).contains(&given));
+        assert!(!texts(&doc(&s, Platform::Web, None, None)).contains(&given));
     }
 
     /// Opening the screen marks it seen; Forget this screen sets
@@ -405,7 +589,7 @@ mod tests {
         let left: Rc<std::cell::Cell<bool>> = Rc::default();
         let l = left.clone();
         let mut h = Harness::new(super::super::DESIGN, [1280.0, 720.0], 1.0, TextMode::Mirror);
-        h.push(screen(&env, stored(), Rc::new(move |_| l.set(true))));
+        h.push(screen(&env, stored(), Rc::new(move |_| l.set(true)), None));
         h.run(0.3);
         assert_eq!(state.borrow().screen, NAME);
         assert!(Settings::load().experimental_seen, "marked seen");
@@ -443,5 +627,138 @@ mod tests {
         h.key("Escape", "Escape");
         h.run(0.3);
         assert!(left.get());
+    }
+
+    /// A shell's cache folder, faked: its view as set, its asks counted.
+    #[derive(Default)]
+    struct FakeCache {
+        view: std::cell::Cell<CacheView>,
+        version: std::cell::Cell<u64>,
+        measured: std::cell::Cell<u32>,
+        cleared: std::cell::Cell<u32>,
+    }
+
+    impl CacheHost for FakeCache {
+        fn view(&self) -> CacheView {
+            self.view.get()
+        }
+        fn version(&self) -> u64 {
+            self.version.get()
+        }
+        fn measure(&self) {
+            self.measured.set(self.measured.get() + 1);
+        }
+        fn clear(&self) {
+            self.cleared.set(self.cleared.get() + 1);
+        }
+    }
+
+    /// Desktop's cache size: its choices with the one chosen marked, what
+    /// the folder holds once measured, Clear now asking the shell; a
+    /// choice is kept and Reset puts it back.
+    #[test]
+    fn the_cache_size_shows_its_use_and_clears() {
+        storage::install(Rc::new(MemoryStore::default()));
+        settings::forget_given(true, true, true);
+        let s = Settings::default();
+        // The web has no such entry.
+        assert!(!texts(&doc(&s, Platform::Web, None, None)).contains(&"cache.cap".to_string()));
+        let measuring = CacheView::default();
+        let d = doc(&s, Platform::Desktop, None, Some(&measuring));
+        let t = texts(&d);
+        let line: String = pm::experimental_cache_measuring().into();
+        assert!(t.contains(&line));
+        let default: String = pm::experimental_size_default(UiText::data(gigabytes(4))).into();
+        assert!(t.contains(&default));
+        let chosen: Vec<String> = d
+            .blocks
+            .iter()
+            .flat_map(|b| match b {
+                Block::Actions(a) => a.iter().filter(|a| a.primary).map(|a| a.id.clone()).collect(),
+                _ => vec![],
+            })
+            .collect();
+        assert_eq!(chosen, ["size:cache.cap:4"]);
+        let b = buttons(&d);
+        assert!(b.contains(&("reset:cache.cap".into(), true)));
+        assert!(b.contains(&("clear-cache".into(), false)));
+        // Without the shell's cache, no Clear now.
+        assert!(!buttons(&doc(&s, Platform::Desktop, None, None)).contains(&("clear-cache".into(), false)));
+        // Measured, then cleared.
+        let measured = CacheView {
+            measured: Some((1_500_000_000, 200_000_000)),
+            clearing: false,
+            cleared: Some(900_000_000),
+        };
+        let t = texts(&doc(&s, Platform::Desktop, None, Some(&measured)));
+        let used: String = pm::experimental_cache_used(
+            super::super::data::size_text(1.5e9),
+            super::super::data::size_text(2e8),
+        )
+        .into();
+        assert!(t.contains(&used), "{t:?}");
+        let cleared: String =
+            pm::experimental_cache_cleared(super::super::data::size_text(9e8)).into();
+        assert!(t.contains(&cleared));
+        // A choice pressed: kept, marked changed; one not offered refused.
+        assert_eq!(press("size:cache.cap:16", &s), Some(Press::Size("cache.cap".into(), 16)));
+        assert_eq!(press("size:cache.cap:3", &s), None);
+        assert_eq!(press("size:rooms.rules_first:4", &s), None);
+        assert_eq!(press("turn:cache.cap", &s), None);
+        let store = stored();
+        store(&mut |s| apply(&Press::Size("cache.cap".into(), 16), s));
+        let s = Settings::load();
+        assert_eq!(s.cache_cap_bytes(), 16_000_000_000);
+        let changed: String = pm::experimental_size_changed(
+            UiText::data(gigabytes(16)),
+            UiText::data(gigabytes(4)),
+        )
+        .into();
+        assert!(texts(&doc(&s, Platform::Desktop, None, None)).contains(&changed));
+        assert_eq!(exp::changed_count(&s, Platform::Desktop), 1);
+        store(&mut |s| apply(&press("reset:cache.cap", s).unwrap(), s));
+        assert_eq!(Settings::load().cache_cap_gb, settings::DEFAULT_CACHE_CAP_GB);
+    }
+
+    /// The screen over a shell's cache: measured as it opens, Clear now
+    /// asks the shell, and the page follows the shell's view as it moves.
+    #[test]
+    fn the_screen_measures_clears_and_follows_the_cache() {
+        use crate::TextMode;
+        use crate::testing::Harness;
+        storage::install(Rc::new(MemoryStore::default()));
+        settings::forget_given(true, true, true);
+        let mut env = super::super::test_kit::env();
+        env.platform = Platform::Desktop;
+        let state = env.state.clone();
+        let cache = Rc::new(FakeCache::default());
+        let mut h = Harness::new(super::super::DESIGN, [1280.0, 720.0], 1.0, TextMode::Mirror);
+        h.push(screen(&env, stored(), Rc::new(|_| {}), Some(cache.clone())));
+        h.run(0.3);
+        assert_eq!(cache.measured.get(), 1);
+        let items = state.borrow().page_items.clone();
+        let at = items.iter().position(|i| i == "button:clear-cache").expect("Clear now");
+        let mut moves = 0;
+        while state.borrow().page_focus != at as i32 {
+            h.key("ArrowDown", "ArrowDown");
+            moves += 1;
+            assert!(moves <= items.len() + 1);
+        }
+        h.key("Enter", "Enter");
+        h.run(0.1);
+        assert_eq!(cache.cleared.get(), 1, "Clear now asks once, at once");
+        // The shell's view moves: the page shows it.
+        cache.view.set(CacheView {
+            measured: Some((3_000_000_000, 0)),
+            ..CacheView::default()
+        });
+        cache.version.set(1);
+        h.run(0.3);
+        let used: String = pm::experimental_cache_used(
+            super::super::data::size_text(3e9),
+            super::super::data::size_text(0.0),
+        )
+        .into();
+        assert!(h.texts().contains(&used), "{:?}", h.texts());
     }
 }

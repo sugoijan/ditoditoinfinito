@@ -1708,6 +1708,27 @@ desktop's `experimental_offscreen` (both sizes, both languages, the
 row in Options, Open and Back). `options_rows_before.tsv` was written
 again for Sharing's four rows, Advanced now (no other line moved).
 
+**A size and an action (round CC, 2026-11-28).** The file's entries
+have a `kind`: `switch`, or `gigabytes` (a size, its `default` a number
+and its `choices` rising, `state::experimental::Kind`, `Value`). The
+first size is desktop's **Cache size** (`cache.cap`, group CACHE,
+`Settings::cache_cap_gb`: 1, 2, 4, 8, 16, 32 or 64 GB, 4 by default, the
+least the floor; `docs/plans/desktop.md`, "The cache folder's size"): a
+row of its choices, the one chosen drawn as the primary button, with
+Reset; its state as a switch's ("4 GB, as by default.", in gold
+"16 GB: changed from its default, 4 GB."); and from the shell's
+`screens::experimental::CacheHost` (desktop's `cache::DesktopCache`; the
+screen is a `FedPage` following it) what the cache folder holds ("The
+cache folder holds 1.2 GB now, 230 MB of it in use or always kept.",
+measured as the page opens) and **Clear now**, unasked, its result
+under it ("Cleared 900 MB."). A fixed row of sizes rather than a free
+number: no field to type into, and a controller reaches each choice.
+Reset all and Forget this screen put the size back too (their words
+still say "switch"). Tests: `state::experimental::tests::the_cache_cap_is_desktop_s_with_a_floor`,
+`screens::experimental::tests::the_cache_size_shows_its_use_and_clears`,
+`the_screen_measures_clears_and_follows_the_cache`, the `qps-ploc` walk
+with the cache's three views.
+
 ## 14. Plugins in the tree (2026-11-28, source plugins' stage 4)
 
 Desktop's Plugins page is the thirteenth section, id `Plugins`, after

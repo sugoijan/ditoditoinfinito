@@ -174,6 +174,9 @@ impl Store for FileStore {
     fn set(&self, area: Area, key: &str, value: &str) -> Result<(), String> {
         match area {
             Area::Local => {
+                if key == ddi_ui::state::settings::KEY {
+                    crate::cache::follow_settings(value);
+                }
                 let old = self.values.borrow_mut().insert(key.into(), value.into());
                 // The file has it already.
                 if old.as_deref() == Some(value) && !self.unsaved.load(Ordering::Relaxed) {

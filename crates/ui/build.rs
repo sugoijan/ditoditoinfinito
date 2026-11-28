@@ -24,7 +24,9 @@ struct Entry {
     name: String,
     line: String,
     kind: String,
-    default: bool,
+    default: toml::Value,
+    #[serde(default)]
+    choices: Vec<u32>,
     platforms: Vec<String>,
     desktop: String,
     web: String,
@@ -42,7 +44,25 @@ fn main() {
     let mut keys = std::collections::HashSet::new();
     for e in &file.entry {
         assert!(keys.insert(e.key.clone()), "{SOURCE}: {} twice", e.key);
-        assert_eq!(e.kind, "switch", "{SOURCE}: {}: only switches for now", e.key);
+        let kind = match (e.kind.as_str(), &e.default) {
+            ("switch", toml::Value::Boolean(on)) => {
+                assert!(e.choices.is_empty(), "{SOURCE}: {}: a switch has no choices", e.key);
+                format!("Kind::Switch {{ default: {on} }}")
+            }
+            ("gigabytes", toml::Value::Integer(gb)) => {
+                let gb = u32::try_from(*gb).expect("a size in gigabytes");
+                assert!(
+                    e.choices.contains(&gb) && e.choices.windows(2).all(|w| w[0] < w[1]),
+                    "{SOURCE}: {}: choices rising, the default among them",
+                    e.key
+                );
+                format!(
+                    "Kind::Gigabytes {{ default: {gb}, choices: &{:?} }}",
+                    e.choices
+                )
+            }
+            (kind, default) => panic!("{SOURCE}: {}: kind {kind} with default {default}", e.key),
+        };
         for p in &e.platforms {
             assert!(
                 p == "web" || p == "desktop",
@@ -52,13 +72,12 @@ fn main() {
         }
         let _ = writeln!(
             out,
-            "    Entry {{ key: {:?}, group: {:?}, name: {:?}, line: {:?}, default: {}, \
+            "    Entry {{ key: {:?}, group: {:?}, name: {:?}, line: {:?}, kind: {kind}, \
              web: {}, desktop: {}, desktop_flag: {:?}, web_address: {:?}, play: {} }},",
             e.key,
             e.group,
             e.name,
             e.line,
-            e.default,
             e.platforms.iter().any(|p| p == "web"),
             e.platforms.iter().any(|p| p == "desktop"),
             e.desktop,

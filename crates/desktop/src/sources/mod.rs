@@ -145,6 +145,10 @@ impl Sources {
         folders: Option<Vec<PathBuf>>,
     ) -> Sources {
         fetched::set_store(Some(store.clone()));
+        // Plugins' own caches in use for the rest of the run, before any
+        // plugin may start: the cache's cap never takes one from a
+        // plugin running (`crate::cache`).
+        crate::cache::keep(&config.plugin_cache);
         let mut host = Host::new(config, installed, on, store, wake);
         let this_computer = folders.map(|f| Arc::new(this_computer::ThisComputer::new(f)));
         if let Some(t) = &this_computer {
@@ -225,9 +229,9 @@ pub fn clear_store() {
     let Some(dir) = store_dir() else {
         return;
     };
-    match std::fs::remove_dir_all(&dir) {
-        Ok(()) => eprintln!("sources: songs fetched before deleted ({})", dir.display()),
-        Err(e) if e.kind() == std::io::ErrorKind::NotFound => {}
+    match crate::cache::discard(&dir) {
+        Ok(true) => eprintln!("sources: songs fetched before deleted ({})", dir.display()),
+        Ok(false) => {}
         Err(e) => eprintln!("sources: deleting songs fetched before ({}): {e}", dir.display()),
     }
 }

@@ -1221,3 +1221,38 @@ pages-experimental-reset-all-body = Every switch on this screen goes back to its
 # and its text; its button is Forget this screen.
 pages-experimental-forget-title = Forget this screen?
 pages-experimental-forget-body = Every switch on this screen goes back to its default, and Options no longer lists this screen.
+
+# A size's state (desktop's cache size), under what it does: as it is
+# by default.
+# Variables:
+#   $size (String) - the size, as the common-size messages write it ("4 GB")
+pages-experimental-size-default = { $size }, as by default.
+
+# A size's state, in gold: changed from its default.
+# Variables:
+#   $size (String) - the size now ("16 GB")
+#   $default (String) - its default ("4 GB")
+pages-experimental-size-changed = { $size }: changed from its default, { $default }.
+
+# Desktop's cache size: while the app measures its cache folder.
+pages-experimental-cache-measuring = Measuring what the cache folder holds…
+
+# Desktop's cache size: what the cache folder holds now, and how much of
+# that cannot go now (in use, or kept by its nature: the song lists of
+# the player's folders, this session's own downloads).
+# Variables:
+#   $used (String) - its size, as the common-size messages write it ("1.2 GB")
+#   $kept (String) - the part in use or always kept ("230 MB")
+pages-experimental-cache-used = The cache folder holds { $used } now, { $kept } of it in use or always kept.
+
+# Desktop's cache size: under the line above while Clear now works.
+pages-experimental-cache-clearing = Clearing…
+
+# Desktop's cache size: under the line above once Clear now is done.
+# Variables:
+#   $freed (String) - what it removed ("900 MB")
+pages-experimental-cache-cleared = Cleared { $freed }.
+
+# Desktop's cache size: a button (about 16 letters) that removes
+# everything in the cache folder that is not in use now.
+pages-experimental-cache-clear = Clear now

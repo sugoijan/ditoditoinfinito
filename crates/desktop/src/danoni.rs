@@ -225,6 +225,9 @@ impl Imports {
         let state = progress.clone();
         let origins = self.origins.clone();
         let offline = self.offline;
+        // The importer's cache folder in use while its helper runs: the
+        // cache's cap waits for it (`crate::cache`).
+        let held = crate::paths::cache_dir().map(|c| crate::cache::hold(&c.join("danoni")));
         match std::thread::Builder::new()
             .name("ddi-danoni-client".into())
             .spawn(move || {
@@ -251,6 +254,8 @@ impl Imports {
                     Ok(Err(problem)) => failed(problem),
                     Err(_) => failed(Problem::ClientStopped),
                 };
+                drop(held);
+                crate::cache::written();
                 let _ = tx.send(finished);
                 wake();
             }) {

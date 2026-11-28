@@ -765,3 +765,17 @@ pages-experimental-reset-all-body = この画面のすべてのスイッチが�
 
 pages-experimental-forget-title = この画面を忘れますか？
 pages-experimental-forget-body = この画面のすべてのスイッチが既定値に戻り、オプションにこの画面は表示されなくなります。
+
+pages-experimental-size-default = { $size }（既定値のまま）。
+
+pages-experimental-size-changed = { $size }：既定値の{ $default }から変更されています。
+
+pages-experimental-cache-measuring = キャッシュフォルダーの使用量を測っています…
+
+pages-experimental-cache-used = キャッシュフォルダーの使用量は現在{ $used }で、そのうち{ $kept }は使用中か、常に保持されます。
+
+pages-experimental-cache-clearing = 削除しています…
+
+pages-experimental-cache-cleared = { $freed }を削除しました。
+
+pages-experimental-cache-clear = 今すぐ削除

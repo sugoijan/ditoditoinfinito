@@ -2951,6 +2951,7 @@ fn walk() -> BTreeSet<String> {
                 &env,
                 super::experimental::stored(),
                 Rc::new(|_| {}),
+                None,
             ));
             shown(&mut h, &mut found);
             let mut h = harness();
@@ -3516,14 +3517,34 @@ fn moved_screens_show_no_text_written_in_code() {
             multiplayer_watch_link: true,
             ..Settings::default()
         };
+        let changed = Settings {
+            cache_cap_gb: 16,
+            ..changed
+        };
         for platform in [Platform::Web, Platform::Desktop] {
-            docs.push(("experimental", doc(&Settings::default(), platform, None)));
-            docs.push(("experimental", doc(&changed, platform, None)));
+            docs.push(("experimental", doc(&Settings::default(), platform, None, None)));
+            docs.push(("experimental", doc(&changed, platform, None, None)));
+        }
+        // Desktop's cache size in each state its line shows.
+        for view in [
+            super::experimental::CacheView::default(),
+            super::experimental::CacheView {
+                measured: Some((1_200_000_000, 230_000_000)),
+                clearing: true,
+                cleared: None,
+            },
+            super::experimental::CacheView {
+                measured: Some((300_000_000, 0)),
+                clearing: false,
+                cleared: Some(900_000_000),
+            },
+        ] {
+            docs.push(("experimental", doc(&changed, Platform::Desktop, None, Some(&view))));
         }
         let notice: String = ddi_l10n::msg::pages::experimental_forgotten().into();
-        docs.push(("experimental", doc(&changed, Platform::Web, Some(&notice))));
+        docs.push(("experimental", doc(&changed, Platform::Web, Some(&notice), None)));
         crate::state::settings::give_hidden(Some(true), Some(false));
-        docs.push(("experimental", doc(&changed, Platform::Web, None)));
+        docs.push(("experimental", doc(&changed, Platform::Web, None, None)));
         crate::state::settings::forget_given(true, true, true);
         for p in [Press::ResetAll, Press::Forget] {
             let (title, body, yes) = confirm_texts(&p);

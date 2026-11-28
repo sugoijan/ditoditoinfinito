@@ -25,12 +25,31 @@ pub struct Entry {
     pub group: &'static str,
     pub name: &'static str,
     pub line: &'static str,
-    pub default: bool,
+    pub kind: Kind,
     pub web: bool,
     pub desktop: bool,
     pub desktop_flag: &'static str,
     pub web_address: &'static str,
     pub play: bool,
+}
+
+/// What an entry holds, with its default.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Kind {
+    /// On or off.
+    Switch { default: bool },
+    /// A size in gigabytes, one of `choices` (rising).
+    Gigabytes {
+        default: u32,
+        choices: &'static [u32],
+    },
+}
+
+/// An entry's value.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Value {
+    Switch(bool),
+    Gigabytes(u32),
 }
 
 include!(concat!(env!("OUT_DIR"), "/experimental.rs"));
@@ -43,6 +62,14 @@ impl Entry {
             Platform::Desktop => self.desktop,
         }
     }
+
+    /// Its value in a fresh profile.
+    pub fn default(&self) -> Value {
+        match self.kind {
+            Kind::Switch { default } => Value::Switch(default),
+            Kind::Gigabytes { default, .. } => Value::Gigabytes(default),
+        }
+    }
 }
 
 /// The entries on `platform`, in the file's order.
@@ -50,7 +77,12 @@ pub fn entries(platform: Platform) -> impl Iterator<Item = &'static Entry> {
     ENTRIES.iter().filter(move |e| e.on(platform))
 }
 
-/// Which hidden setting an entry is.
+/// Entry `key`, if there is one.
+pub fn entry(key: &str) -> Option<&'static Entry> {
+    ENTRIES.iter().find(|e| e.key == key)
+}
+
+/// Which hidden setting a switch is.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Switch {
     RulesFirst,
@@ -58,7 +90,7 @@ pub enum Switch {
     Sharing,
 }
 
-/// The setting entry `key` is bound to (`None`: no such entry in code,
+/// The setting switch `key` is bound to (`None`: no such switch in code,
 /// which the tests refuse).
 pub fn switch(key: &str) -> Option<Switch> {
     Some(match key {
@@ -115,15 +147,48 @@ impl Switch {
     }
 }
 
+/// Which setting a size is.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Size {
+    /// Desktop's cache folder's cap ([`Settings::cache_cap_gb`]).
+    CacheCap,
+}
+
+/// The setting size `key` is bound to (`None`: no such size in code).
+pub fn size(key: &str) -> Option<Size> {
+    Some(match key {
+        "cache.cap" => Size::CacheCap,
+        _ => return None,
+    })
+}
+
+impl Size {
+    /// As stored, in gigabytes.
+    pub fn stored(self, s: &Settings) -> u32 {
+        match self {
+            Size::CacheCap => s.cache_cap_gb,
+        }
+    }
+
+    pub fn set(self, s: &mut Settings, gb: u32) {
+        match self {
+            Size::CacheCap => s.cache_cap_gb = gb,
+        }
+    }
+}
+
 /// Entry `e`'s value in effect.
-pub fn value(s: &Settings, e: &Entry) -> bool {
-    switch(e.key).is_some_and(|w| w.value(s))
+pub fn value(s: &Settings, e: &Entry) -> Value {
+    match e.kind {
+        Kind::Switch { .. } => Value::Switch(switch(e.key).is_some_and(|w| w.value(s))),
+        Kind::Gigabytes { .. } => Value::Gigabytes(size(e.key).map_or(0, |z| z.stored(s))),
+    }
 }
 
 /// Entry `e` differs from its default (in effect: an address's value
 /// counts, it acts on the page).
 pub fn changed(s: &Settings, e: &Entry) -> bool {
-    value(s, e) != e.default
+    value(s, e) != e.default()
 }
 
 /// How many of `platform`'s entries differ from their defaults.
@@ -131,17 +196,27 @@ pub fn changed_count(s: &Settings, platform: Platform) -> usize {
     entries(platform).filter(|e| changed(s, e)).count()
 }
 
-/// Entry `key` set to `on` (stored; the caller saves).
-pub fn set(s: &mut Settings, key: &str, on: bool) {
-    if let Some(w) = switch(key) {
-        w.set(s, on);
+/// Entry `key` set to `value` (stored; the caller saves). A value of the
+/// other kind does nothing.
+pub fn set(s: &mut Settings, key: &str, value: Value) {
+    match value {
+        Value::Switch(on) => {
+            if let Some(w) = switch(key) {
+                w.set(s, on);
+            }
+        }
+        Value::Gigabytes(gb) => {
+            if let Some(z) = size(key) {
+                z.set(s, gb);
+            }
+        }
     }
 }
 
 /// Entry `key` back to its default.
 pub fn reset(s: &mut Settings, key: &str) {
-    if let Some(e) = ENTRIES.iter().find(|e| e.key == key) {
-        set(s, key, e.default);
+    if let Some(e) = entry(key) {
+        set(s, key, e.default());
     }
 }
 
@@ -149,7 +224,7 @@ pub fn reset(s: &mut Settings, key: &str) {
 /// settings).
 pub fn reset_all(s: &mut Settings) {
     for e in ENTRIES {
-        set(s, e.key, e.default);
+        set(s, e.key, e.default());
     }
 }
 
@@ -176,16 +251,33 @@ mod tests {
         assert!(!ENTRIES.is_empty());
         let defaults = Settings::default();
         for e in ENTRIES {
-            let w = switch(e.key).unwrap_or_else(|| panic!("{} bound in code", e.key));
-            assert_eq!(w.stored(&defaults), e.default, "{}", e.key);
+            let other = match e.kind {
+                Kind::Switch { default } => {
+                    let w = switch(e.key).unwrap_or_else(|| panic!("{} bound in code", e.key));
+                    assert_eq!(w.stored(&defaults), default, "{}", e.key);
+                    Value::Switch(!default)
+                }
+                Kind::Gigabytes { default, choices } => {
+                    let z = size(e.key).unwrap_or_else(|| panic!("{} bound in code", e.key));
+                    assert_eq!(z.stored(&defaults), default, "{}", e.key);
+                    Value::Gigabytes(*choices.iter().find(|c| **c != default).unwrap())
+                }
+            };
+            assert_eq!(value(&defaults, e), e.default(), "{}", e.key);
             assert!(e.web || e.desktop, "{} is somewhere", e.key);
             assert!(!e.name.is_empty() && !e.line.is_empty(), "{}", e.key);
             assert!(!e.play, "{}: none changes a play today", e.key);
             // Its own field, and no other.
             let mut s = Settings::default();
-            set(&mut s, e.key, !e.default);
-            assert_eq!(changed_count(&s, Platform::Web), 1, "{}", e.key);
-            assert_eq!(changed_count(&s, Platform::Desktop), 1, "{}", e.key);
+            set(&mut s, e.key, other);
+            for platform in [Platform::Web, Platform::Desktop] {
+                assert_eq!(
+                    changed_count(&s, platform),
+                    usize::from(e.on(platform)),
+                    "{}",
+                    e.key
+                );
+            }
             reset(&mut s, e.key);
             assert_eq!(s, Settings::default(), "{}", e.key);
         }
@@ -199,9 +291,9 @@ mod tests {
     fn the_hidden_switches_are_listed() {
         clear_given();
         let mut s = Settings::default();
-        set(&mut s, "share.uploader", true);
-        set(&mut s, "rooms.rules_first", true);
-        set(&mut s, "rooms.watch_link", true);
+        set(&mut s, "share.uploader", Value::Switch(true));
+        set(&mut s, "rooms.rules_first", Value::Switch(true));
+        set(&mut s, "rooms.watch_link", Value::Switch(true));
         assert!(s.sharing && s.multiplayer_rules_first && s.multiplayer_watch_link);
         assert!(s.sharing_on() && s.rules_first() && s.watch_link());
         reset_all(&mut s);
@@ -222,7 +314,7 @@ mod tests {
         assert_eq!(changed_count(&s, Platform::Web), 2);
         assert!(in_options(&s, Platform::Web));
         // Set off by the player: stored off, the address's let go.
-        set(&mut s, "rooms.rules_first", false);
+        set(&mut s, "rooms.rules_first", Value::Switch(false));
         assert_eq!(Switch::RulesFirst.given(), None);
         assert!(!s.rules_first());
         assert_eq!(Switch::Sharing.given(), Some(true), "the others' kept");
@@ -244,6 +336,36 @@ mod tests {
         s.multiplayer_watch_link = false;
         s.experimental_seen = true;
         assert!(in_options(&s, Platform::Desktop));
+    }
+
+    /// The cache's cap is desktop's alone, stored only where it differs
+    /// from its default, and never taken below its floor.
+    #[test]
+    fn the_cache_cap_is_desktop_s_with_a_floor() {
+        let e = entry("cache.cap").unwrap();
+        assert!(e.desktop && !e.web);
+        let Kind::Gigabytes { default, choices } = e.kind else {
+            panic!("a size");
+        };
+        assert_eq!(default, settings::DEFAULT_CACHE_CAP_GB);
+        assert_eq!(
+            choices[0],
+            settings::CACHE_CAP_GB_MIN,
+            "the least choice is the floor"
+        );
+        let text = serde_json::to_string(&Settings::default()).unwrap();
+        assert!(!text.contains("cache_cap_gb"));
+        let mut s = Settings::default();
+        set(&mut s, "cache.cap", Value::Gigabytes(16));
+        assert_eq!(s.cache_cap_bytes(), 16_000_000_000);
+        let back: Settings = serde_json::from_str(&serde_json::to_string(&s).unwrap()).unwrap();
+        assert_eq!(back.cache_cap_gb, 16);
+        assert_eq!(changed_count(&s, Platform::Desktop), 1);
+        assert_eq!(changed_count(&s, Platform::Web), 0, "not the web's");
+        s.cache_cap_gb = 0;
+        assert_eq!(s.cache_cap_bytes(), 1_000_000_000, "the floor");
+        reset_all(&mut s);
+        assert_eq!(s, Settings::default());
     }
 
     /// The seen mark is left out of the stored settings while off, so

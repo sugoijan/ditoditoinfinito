@@ -776,6 +776,7 @@ impl OptionsPlatform for Desktop {
                     self.0.feed.clone(),
                 ),
                 Rc::new(|cx| cx.close(true)),
+                Some(Rc::new(crate::cache::DesktopCache)),
             )),
             // Not offered on desktop.
             Leave::Demo { .. } => {}

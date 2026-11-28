@@ -25,6 +25,7 @@ pub mod app_menu;
 pub mod args;
 pub mod audio;
 pub mod bots;
+pub mod cache;
 pub mod calibrate;
 pub mod chat;
 pub mod clock;
@@ -325,12 +326,6 @@ pub fn run() {
     // so it reads the settings and never writes them.
     let utility = instance::utility(&args);
     instance::start(&args);
-    // Rooms' songs downloaded ahead by a run that ended in its room (a
-    // crash, a quit there): the folder's one app deletes them.
-    if utility.is_none() {
-        share::clear_stores();
-        sources::clear_store();
-    }
     clock::epoch();
     // Announcers' scripts: the clock behind their fuel, and a seed they
     // cannot know for their tables' hashing.
@@ -360,7 +355,17 @@ pub fn run() {
                 }
             }
         }
-        None => store::install(),
+        None => {
+            store::install();
+            // The cache folder kept to its cap, on a thread of its own.
+            cache::start(ddi_ui::state::settings::Settings::load().cache_cap_bytes());
+            // Rooms' songs downloaded ahead by a run that ended in its
+            // room (a crash, a quit there), and songs fetched then: the
+            // folder's one app moves them aside at once and deletes them
+            // on the cache's thread.
+            share::clear_stores();
+            sources::clear_store();
+        }
     }
     // DEVELOPMENT TOOL: `--mp-bots …`, simulated players in a private
     // online room, played by the CPU (`bots`; no window, no sound device).

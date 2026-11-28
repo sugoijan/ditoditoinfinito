@@ -470,6 +470,14 @@ pub struct Settings {
     /// stored settings while it is off.
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub experimental_seen: bool,
+    /// Desktop: the most the app's cache folder keeps, in gigabytes
+    /// (10⁹ bytes, as the screens write sizes): the experimental settings'
+    /// `cache.cap` (`crate::state::experimental`), kept by desktop's
+    /// `ddi_desktop::cache`. Left out of the stored settings at its
+    /// default; read through [`Settings::cache_cap_bytes`], which holds it
+    /// to [`CACHE_CAP_GB_MIN`] at least.
+    #[serde(skip_serializing_if = "is_default_cache_cap")]
+    pub cache_cap_gb: u32,
     /// The CPU roster the last practice room was left with (names,
     /// levels, personalities and policies, in order; never their seeds):
     /// what the next practice room starts with
@@ -492,6 +500,19 @@ pub struct Settings {
     /// (`ddi_room::error_report`). Off, or with the browser's Global
     /// Privacy Control on, none is sent.
     pub error_reports: bool,
+}
+
+/// The desktop cache folder's cap in a fresh profile, in gigabytes
+/// ([`Settings::cache_cap_gb`]): room for the extracted movies' own 2 GB
+/// with shares, previews and imports' downloads beside them.
+pub const DEFAULT_CACHE_CAP_GB: u32 = 4;
+
+/// The least cap the cache folder may be given, in gigabytes: below it a
+/// single song shared with its movie would not stay.
+pub const CACHE_CAP_GB_MIN: u32 = 1;
+
+fn is_default_cache_cap(gb: &u32) -> bool {
+    *gb == DEFAULT_CACHE_CAP_GB
 }
 
 /// The music's gain in a fresh profile: 69% on the volume slider (about
@@ -572,6 +593,12 @@ impl Settings {
     /// the page ([`give_hidden`]).
     pub fn rules_first(&self) -> bool {
         GIVEN.with(|g| g.get().0).unwrap_or(self.multiplayer_rules_first)
+    }
+
+    /// The cache folder's cap in bytes ([`Settings::cache_cap_gb`], never
+    /// below [`CACHE_CAP_GB_MIN`]).
+    pub fn cache_cap_bytes(&self) -> u64 {
+        u64::from(self.cache_cap_gb.max(CACHE_CAP_GB_MIN)) * 1_000_000_000
     }
 
     /// [`Settings::multiplayer_watch_link`], or what an address gave for
@@ -1030,6 +1057,7 @@ impl Default for Settings {
             multiplayer_rules_first: false,
             multiplayer_watch_link: false,
             experimental_seen: false,
+            cache_cap_gb: DEFAULT_CACHE_CAP_GB,
             practice_roster: None,
             usage_stats: true,
             error_reports: true,

@@ -1438,6 +1438,89 @@ is both real for the game and tried. Should the macOS in-place
 fullscreen measure better, it would be a desktop-only, macOS-only row in
 Options → Screen at the Advanced level.
 
+### The cache folder's size (2026-11-28)
+
+The app's cache folder (`paths::cache_dir()`: `~/Library/Caches/
+DitoDitoInfinito` on macOS, `%LOCALAPPDATA%\DitoDitoInfinito` on Windows,
+`$XDG_CACHE_HOME/ditoditoinfinito` on Linux, `$DDI_HOME/cache`) keeps
+to one size, the experimental settings' **Cache size** (`cache.cap`,
+`Settings::cache_cap_gb`: 4 GB by default, chosen among 1, 2, 4, 8, 16,
+32 and 64 GB, 1 GB at the least; desktop only). Round CC,
+`crates/desktop/src/cache/` (`plan.rs` pure but for reading the folder,
+tested on made-up folders in `tests.rs`).
+
+**Not the importer's build cache.** The URL importer's *build* cache
+(`tools/danoni-importer/build.py`: `~/.cache/ditoditoinfinito/
+danoni-importer/`, or `DDI_IMPORTER_BUILD_CACHE`; its own cap,
+`DDI_IMPORTER_CACHE_CAP_GB`) is a developer's build tool's, made by a
+build and never read by the app. On Linux it sits *inside* the app's
+cache folder. The app neither counts nor touches it; it prunes itself
+when a build uses it. The app's own importer cache is
+`<cache folder>/danoni/` (below).
+
+**What the app keeps there, by name.** Only these are counted and may
+go; any other name (an unknown folder, `danoni-importer/`, a stray
+file) is left alone and not counted.
+
+| Name | What | Made | Removed before | Its own bound | Under the cap |
+|---|---|---|---|---|---|
+| `shares/<id>/` | a share's songs (`share::load_with`, its movies by `ensure_all`) | opening a link, a room's pick of a pending stage | never | none | goes whole, least recently used first; kept while loaded this run |
+| `rooms/<store>/` | an online room's songs downloaded ahead | in a room | the room left, the next start | `Settings::room_ahead` | counted, never removed by the cap (this run's) |
+| `sources/` | songs fetched from sources over their memory budget, their movies | a fetch, a play | the start and the end | 2 GiB a run (`StoreLimits::disk`) | counted, never removed (this run's) |
+| `sources-check-<pid>/` | `--source-check`'s store | the check | the check's end | the check's | goes when another process's and an hour idle |
+| `movies/<hash>.<ext>` | a movie taken out of a zip | a play | `trim_movies` | 2 GiB (`MOVIE_CACHE`) | goes, least recently used first; kept while played this run |
+| `movies/*.part` | a movie being taken out | a play | an hour old, at the start | | counted, never removed |
+| `previews/<song>-<stamp>.<ext>` | a preview's music out of a zip, a level or a fetched song | song select | `clean_previews` | 64 files | goes; kept once used this run |
+| `plugins/<id>/` | a plugin's own cache (`Dirs::cache`) | the plugin | never | none | goes whole; kept for any run that made a plugin host (before a plugin can start) |
+| `danoni/network/` | the URL importer's downloads (an HTTP replay cache) | an import | never | none | goes whole, only while no import runs here and its `.writer.lock` can be had |
+| `danoni/staging/<job>/` | an import's work folder | an import | the import's end | none | goes whole while no import runs |
+| `library-v1.json` | the song list of the player's folders | a scan | Options' reset | | counted, never removed: reading every folder again takes minutes |
+
+**The rule.** At the start (on the thread `ddi-cache`, after the
+settings are read; the window never waits for it), after a share, a
+movie or an import is written, and when the cap changes (desktop's store
+follows the stored settings, `cache::follow_settings`, so Options' Reset
+of the experimental settings counts too): where the kinds above take
+more than the cap, units go least recently used first (the newest
+time a file in them was written; a use leaves its time, `cache::touch`:
+a share's `.ddi-used`, a movie's or a preview's file), never one in use
+(`cache::keep`, for the run; `cache::hold`, while an import runs), until
+they fit or nothing more may go. Clear now is the same with a cap of
+nothing. Nothing happens during a play (`cache::set_quiet`).
+
+**Safe by construction.** A unit goes by a rename into
+`<cache folder>/.ddi-trash/`, decided under the lock that marks a thing
+in use, so anything that starts using it marks it first and finds it
+either kept or gone (and made again); the trash is emptied on the
+thread. Nothing below the cache folder is followed: a kind's folder
+that is a link is not read, a unit that is a link counts nothing and its
+link alone goes, every folder between the cache folder and a unit must
+be a folder, and a link in the trash is removed as itself. The movies'
+and previews' own trimming removes a file only under the same lock
+(`cache::remove_unless_used`). Rooms' and sources' stores emptied at the
+start and when a room is left are moved aside the same way and deleted
+on the thread (`cache::discard`; deleted in place by a run without the
+window).
+
+Everything that may go is made again when needed: a share read again
+from the server (while it lives; an expired share cannot be played
+anyway, its document is read first), a movie or preview taken out
+again, a plugin's cache its own to fill (`Dirs`: the app may empty it
+while no plugin of its runs), the importer's downloads fetched again (an
+*offline* import of a work then has nothing to work from until it is
+imported online once more). The library's list is a cache too but slow
+to make again, so it is kept by its nature.
+
+Not part of it: the chart ratings and estimates kept by chart digest
+(`ddi.msd.v1`, `ddi.estimate.v1`, a record of a few dozen bytes a chart,
+never trimmed) live with the settings in the configuration folder's
+`storage.json`, a cache kept outside the cache folder. The web keeps no
+cache of its own beyond the browser's: a room's store (IndexedDB's
+`room/<store>/`) is emptied when the room is left and at the next start
+once no tab has touched it for 30 minutes; shared songs are held in
+memory; what else it keeps (imported songs, the play history,
+announcers, the studio's drafts) is the player's own, not a cache.
+
 ## 6. Testing
 
 - **Natively, in CI (Linux):**

@@ -1799,9 +1799,18 @@ pub struct FedPage<M> {
     model: M,
     seen: u64,
     time: f64,
+    /// It yields as a page does ([`Screen::yields`]; [`FedPage::yielding`]).
+    yields: bool,
 }
 
 impl<M: PageModel> FedPage<M> {
+    /// It yields as an ordinary page does (one of Options' or a
+    /// settings page, opened over a room).
+    pub(crate) fn yielding(mut self) -> FedPage<M> {
+        self.yields = true;
+        self
+    }
+
     /// `page` fed through `feed` by `model`, shown as it is now.
     pub(crate) fn fed(page: PageScreen, feed: PageFeed, model: M) -> FedPage<M> {
         let seen = model.version();
@@ -1811,6 +1820,7 @@ impl<M: PageModel> FedPage<M> {
             model,
             seen,
             time: 0.0,
+            yields: false,
         }
     }
 }
@@ -1822,6 +1832,10 @@ impl<M: PageModel> Screen for FedPage<M> {
 
     fn name(&self) -> &str {
         self.page.name()
+    }
+
+    fn yields(&self) -> bool {
+        self.yields
     }
 
     fn build(&mut self, cx: &mut Cx) -> Actor {

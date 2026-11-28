@@ -1417,6 +1417,8 @@ impl Shell {
             songs.rework(self.play.playing(), !self.play.idle());
             // Nothing new starts in a song source during a play.
             songs.sources_quiet(self.play.playing());
+            // Nor does the cache folder's pass go on.
+            crate::cache::set_quiet(self.play.playing());
             // Chart ratings, never started during a play.
             self.ratings
                 .poll(self.play.playing(), songs.wake.borrow().as_ref());
@@ -2446,12 +2448,16 @@ fn library_ui_with(
 
 /// `--screen experimental`: the experimental settings
 /// (`ddi_ui::screens::experimental`; `docs/plans/ui-levels.md`, stage 4)
-/// on the stored settings, over the start menu; Back closes it.
-pub fn experimental_screen(env: &ThemeEnv) -> theme_screens::page::PageScreen {
+/// on the stored settings, over the start menu, with the cache folder's
+/// (`crate::cache`); Back closes it.
+pub fn experimental_screen(
+    env: &ThemeEnv,
+) -> theme_screens::page::FedPage<theme_screens::experimental::Model> {
     theme_screens::experimental::screen(
         env,
         theme_screens::experimental::stored(),
         Rc::new(|cx| cx.close(true)),
+        Some(Rc::new(crate::cache::DesktopCache)),
     )
 }
 

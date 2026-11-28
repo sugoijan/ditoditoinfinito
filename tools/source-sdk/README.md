@@ -153,7 +153,11 @@ fn main() {
   when the item is over its memory budget (`Fetch::cache_dir`, then
   `Fetch::cached`), or where it already is on the player's disk
   (`Delivery::InPlace`).
-- `cx.dirs()` names a cache folder and a data folder of your own.
+- `cx.dirs()` names a cache folder and a data folder of your own. The
+  cache folder is a cache: the game may empty it (to keep its cache
+  folder to the player's size, or by Clear now) in a run where no
+  plugin has started, so keep in it only what you can fetch or make
+  again; what must stay goes in the data folder.
 
 `tools/source-test-plugins/src/bin/example.rs` is a complete plugin over
 generated songs, using every capability.

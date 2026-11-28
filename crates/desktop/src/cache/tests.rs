@@ -1,0 +1,382 @@
+//! The cache's passes on plain data and on made-up folders under
+//! `target/scratch/cache-tests/` (never the app's own cache folder).
+
+use std::path::{Path, PathBuf};
+
+use super::plan::{self, Kind, Tried, Unit};
+use super::{Done, hold, in_use, keep, pass};
+
+/// A fresh folder of the test's own.
+fn folder(name: &str) -> PathBuf {
+    let dir = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../target/scratch/cache-tests")
+        .join(name);
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    dir
+}
+
+/// A file of `bytes` bytes at `path` (its folders made).
+fn file(path: &Path, bytes: usize) {
+    std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+    std::fs::write(path, vec![7u8; bytes]).unwrap();
+}
+
+/// A file's or folder's last write set to `secs` since the epoch.
+fn written_at(path: &Path, secs: u64) {
+    let t = std::time::UNIX_EPOCH + std::time::Duration::from_secs(secs);
+    std::fs::File::options()
+        .append(true)
+        .open(path)
+        .unwrap()
+        .set_modified(t)
+        .unwrap();
+}
+
+fn unit(path: &str, kind: Kind, bytes: u64, used: u64) -> Unit {
+    Unit {
+        path: PathBuf::from(path),
+        kind,
+        bytes,
+        used,
+    }
+}
+
+const NOW: u64 = 2_000_000_000;
+
+/// Least recently used first, until under the cap; ties by path; what is
+/// in use or kept by its nature stays, the pass going on past it.
+#[test]
+fn the_least_recently_used_go_first_until_under_the_cap() {
+    let units = vec![
+        unit("/c/shares/b", Kind::Share, 300, 20),
+        unit("/c/movies/m", Kind::Movie, 500, 10),
+        unit("/c/shares/a", Kind::Share, 300, 20),
+        unit("/c/previews/p", Kind::Preview, 100, 5),
+        unit("/c/library-v1.json", Kind::Library, 50, 1),
+        unit("/c/rooms", Kind::RoomStores, 1000, 1),
+        unit("/c/sources", Kind::Fetched, 1000, 1),
+        unit("/c/movies/x.part", Kind::Partial, 200, 1),
+        unit("/c/plugins/p", Kind::PluginCache, 40, 30),
+    ];
+    assert_eq!(plan::total(&units), 3490);
+    // The order: the oldest first, the tie by path; the kept never.
+    let order: Vec<&str> = plan::order(&units, NOW, 1)
+        .into_iter()
+        .map(|i| units[i].path.to_str().unwrap())
+        .collect();
+    assert_eq!(
+        order,
+        [
+            "/c/previews/p",
+            "/c/movies/m",
+            "/c/shares/a",
+            "/c/shares/b",
+            "/c/plugins/p"
+        ]
+    );
+    // Over by 300: the preview and the movie go (the second takes it
+    // under), nothing more.
+    let mut asked = Vec::new();
+    let p = plan::prune(&units, 3190, NOW, 1, |u| {
+        asked.push(u.path.clone());
+        Tried::Gone
+    });
+    assert_eq!(asked.len(), 2);
+    assert_eq!(p.gone, [3, 1]);
+    assert_eq!((p.before, p.after), (3490, 2890));
+    // Under the cap: nothing asked.
+    let p = plan::prune(&units, 3490, NOW, 1, |_| panic!("nothing goes"));
+    assert!(p.gone.is_empty());
+    // The movie in use, a share that cannot move: the pass goes on past
+    // them to the next.
+    let p = plan::prune(&units, 3190, NOW, 1, |u| match u.kind {
+        Kind::Movie => Tried::InUse,
+        Kind::Share if u.path.ends_with("a") => Tried::Failed,
+        _ => Tried::Gone,
+    });
+    assert_eq!(p.gone, [3, 0]);
+    assert_eq!(p.after, 3090);
+    // Clear now (a cap of nothing): everything that may go, what is kept
+    // by its nature left.
+    let p = plan::prune(&units, 0, NOW, 1, |_| Tried::Gone);
+    assert_eq!(p.gone.len(), 5);
+    assert_eq!(p.after, 50 + 1000 + 1000 + 200);
+    assert_eq!(
+        plan::kept(&units, NOW, 1, |u| u.kind == Kind::Movie),
+        50 + 1000 + 1000 + 200 + 500
+    );
+}
+
+/// `--source-check`'s store: this process's never, another's only once
+/// it has rested an hour.
+#[test]
+fn a_source_check_s_store_goes_only_once_it_rests() {
+    let mine = unit("/c/sources-check-42", Kind::SourceCheck, 10, 0);
+    let fresh = unit("/c/sources-check-43", Kind::SourceCheck, 10, NOW - 60);
+    let old = unit(
+        "/c/sources-check-44",
+        Kind::SourceCheck,
+        10,
+        NOW - plan::SOURCE_CHECK_IDLE_S,
+    );
+    assert!(!plan::may_go(&mine, NOW, 42));
+    assert!(!plan::may_go(&fresh, NOW, 42));
+    assert!(plan::may_go(&old, NOW, 42));
+}
+
+/// The app's kinds found by name, each measured; an unknown folder, a
+/// stray file and the importer's build cache neither counted nor touched,
+/// even by Clear now.
+#[test]
+fn only_the_app_s_kinds_are_counted_and_cleared() {
+    let root = folder("kinds");
+    file(&root.join("shares/S1/0/song/a.ogg"), 1000);
+    file(&root.join("shares/S1/0/song/a.ssc"), 100);
+    file(&root.join("rooms/R1/S2/0/song/b.ogg"), 2000);
+    file(&root.join("sources/1/c.ogg"), 3000);
+    file(&root.join("sources-check-99999/x"), 10);
+    file(&root.join("movies/0123.mp4"), 400);
+    file(&root.join("movies/0124.mp4-1-0.part"), 40);
+    file(&root.join("previews/song-1-2.ogg"), 50);
+    file(&root.join("previews/.song-9.part"), 5);
+    file(&root.join("plugins/example/state"), 60);
+    file(&root.join("danoni/network/index.json"), 70);
+    file(&root.join("danoni/network/blobs/sha256/ab"), 700);
+    file(&root.join("danoni/staging/ipc-1-2-3/out"), 80);
+    file(&root.join("danoni/elsewhere/keep"), 90);
+    file(&root.join(crate::library::CACHE_FILE), 5);
+    file(&root.join("danoni-importer/bundles/x/big"), 9000);
+    file(&root.join("unknown/thing"), 8000);
+    file(&root.join("notes.txt"), 7000);
+    let units = plan::scan(&root);
+    let mut found: Vec<(String, Kind, u64)> = units
+        .iter()
+        .map(|u| {
+            let rel = u.path.strip_prefix(&root).unwrap();
+            (rel.to_string_lossy().replace('\\', "/"), u.kind, u.bytes)
+        })
+        .collect();
+    found.sort();
+    assert_eq!(
+        found,
+        [
+            ("danoni/network".to_string(), Kind::ImportDownloads, 770),
+            ("danoni/staging/ipc-1-2-3".into(), Kind::ImportWork, 80),
+            (crate::library::CACHE_FILE.into(), Kind::Library, 5),
+            ("movies/0123.mp4".into(), Kind::Movie, 400),
+            ("movies/0124.mp4-1-0.part".into(), Kind::Partial, 40),
+            ("plugins/example".into(), Kind::PluginCache, 60),
+            ("previews/.song-9.part".into(), Kind::Partial, 5),
+            ("previews/song-1-2.ogg".into(), Kind::Preview, 50),
+            ("rooms".into(), Kind::RoomStores, 2000),
+            ("shares/S1".into(), Kind::Share, 1100),
+            ("sources".into(), Kind::Fetched, 3000),
+            ("sources-check-99999".into(), Kind::SourceCheck, 10),
+        ]
+    );
+    // Clear now, the source check's store an hour idle.
+    let Done { used, kept, freed } = pass(&root, Some(0), u64::MAX / 2);
+    assert_eq!(freed, 770 + 80 + 400 + 60 + 50 + 1100 + 10);
+    assert_eq!(used, 5 + 40 + 5 + 2000 + 3000);
+    assert_eq!(kept, used);
+    for gone in [
+        "shares/S1",
+        "movies/0123.mp4",
+        "previews/song-1-2.ogg",
+        "plugins/example",
+        "danoni/network",
+        "danoni/staging/ipc-1-2-3",
+        "sources-check-99999",
+    ] {
+        assert!(!root.join(gone).exists(), "{gone}");
+    }
+    for stays in [
+        "rooms/R1/S2/0/song/b.ogg",
+        "sources/1/c.ogg",
+        "movies/0124.mp4-1-0.part",
+        "previews/.song-9.part",
+        crate::library::CACHE_FILE,
+        "danoni/elsewhere/keep",
+        "danoni-importer/bundles/x/big",
+        "unknown/thing",
+        "notes.txt",
+    ] {
+        assert!(root.join(stays).exists(), "{stays}");
+    }
+    // The trash emptied.
+    assert_eq!(
+        std::fs::read_dir(root.join(plan::TRASH)).unwrap().count(),
+        0
+    );
+}
+
+/// A pass over the cap on real folders: the least recently used share
+/// goes; the one in use for the run, and the movie held, stay; let go,
+/// the movie may go.
+#[test]
+fn a_pass_keeps_what_is_in_use() {
+    let root = folder("in-use");
+    for (name, at) in [("old", 100), ("mid", 200), ("new", 300)] {
+        let f = root.join("shares").join(name).join("0/song/a.ogg");
+        file(&f, 1000);
+        written_at(&f, at);
+    }
+    let movie = root.join("movies/m.mp4");
+    file(&movie, 1000);
+    written_at(&movie, 50);
+    keep(&root.join("shares/old"));
+    let held = hold(&root.join("movies"));
+    assert!(in_use(&movie), "in a held folder");
+    // 4000 bytes, a cap of 2500: the oldest free share goes, then the
+    // next; the kept share and the held movie stay.
+    let d = pass(&root, Some(2500), NOW);
+    assert_eq!(d.freed, 2000);
+    assert!(root.join("shares/old").exists() && movie.exists());
+    assert!(!root.join("shares/mid").exists() && !root.join("shares/new").exists());
+    assert_eq!((d.used, d.kept), (2000, 2000));
+    drop(held);
+    let d = pass(&root, Some(1500), NOW);
+    assert_eq!(d.freed, 1000);
+    assert!(!movie.exists() && root.join("shares/old").exists());
+}
+
+/// A link in the cache folder is never followed: a kind's folder that is
+/// a link is not read, a unit that is a link counts nothing and goes as
+/// itself, and what they point at is left whole.
+#[cfg(unix)]
+#[test]
+fn links_are_never_followed_out() {
+    use std::os::unix::fs::symlink;
+    let root = folder("links/cache");
+    let outside = folder("links/outside");
+    file(&outside.join("precious/a"), 5000);
+    file(&outside.join("movie.mp4"), 6000);
+    // `movies` itself a link, a share a link to a folder, a share's
+    // file a link, a plugin's folder a link to a file.
+    symlink(&outside, root.join("movies")).unwrap();
+    std::fs::create_dir_all(root.join("shares")).unwrap();
+    symlink(outside.join("precious"), root.join("shares/away")).unwrap();
+    file(&root.join("shares/real/0/song/a.ogg"), 100);
+    symlink(
+        outside.join("movie.mp4"),
+        root.join("shares/real/0/song/b.mp4"),
+    )
+    .unwrap();
+    std::fs::create_dir_all(root.join("plugins")).unwrap();
+    symlink(outside.join("movie.mp4"), root.join("plugins/p")).unwrap();
+    let units = plan::scan(&root);
+    let bytes = |rel: &str| {
+        units
+            .iter()
+            .find(|u| u.path == root.join(rel))
+            .map(|u| u.bytes)
+    };
+    assert_eq!(bytes("shares/away"), Some(0));
+    assert_eq!(bytes("shares/real"), Some(100));
+    assert_eq!(bytes("plugins/p"), Some(0));
+    assert!(
+        units
+            .iter()
+            .all(|u| !u.path.starts_with(root.join("movies")))
+    );
+    let d = pass(&root, Some(0), NOW);
+    assert_eq!(d.freed, 100);
+    assert!(!root.join("shares/away").exists() && !root.join("shares/real").exists());
+    assert!(!root.join("plugins/p").exists());
+    // Outside, everything as it was; the link to it as it was.
+    assert_eq!(plan::measure(&outside).map(|m| m.0), Some(11000));
+    assert!(outside.join("precious/a").exists() && outside.join("movie.mp4").exists());
+    assert!(
+        std::fs::symlink_metadata(root.join("movies"))
+            .unwrap()
+            .is_symlink()
+    );
+}
+
+/// A link left in the trash is removed as itself.
+#[cfg(unix)]
+#[test]
+fn the_trash_removes_links_as_themselves() {
+    let root = folder("trash-link/cache");
+    let outside = folder("trash-link/outside");
+    file(&outside.join("a"), 10);
+    std::fs::create_dir_all(root.join(plan::TRASH)).unwrap();
+    std::os::unix::fs::symlink(&outside, root.join(plan::TRASH).join("x")).unwrap();
+    super::empty_trash(&root);
+    assert!(!root.join(plan::TRASH).join("x").exists());
+    assert!(outside.join("a").exists());
+}
+
+/// Names a share's folder could never be made with by the app (a line
+/// break, dots, bytes that are not UTF-8) are units as any, and go
+/// without anything outside moving.
+#[cfg(unix)]
+#[test]
+fn hostile_names_go_as_any_other() {
+    use std::ffi::OsStr;
+    use std::os::unix::ffi::OsStrExt;
+    let root = folder("hostile/cache");
+    let outside = folder("hostile/outside");
+    file(&outside.join("keep"), 10);
+    let names: [&OsStr; 4] = [
+        OsStr::new("line\nbreak"),
+        OsStr::new("..."),
+        OsStr::from_bytes(b"\xff\xfe-not-utf8"),
+        OsStr::new("-rf"),
+    ];
+    // A name the file system refuses (APFS takes UTF-8 alone) cannot be
+    // there to find: only those it took count.
+    let made = |path: &Path| {
+        std::fs::create_dir_all(path).is_ok() && std::fs::write(path.join("f"), [7u8; 10]).is_ok()
+    };
+    let shares = names
+        .iter()
+        .filter(|n| made(&root.join("shares").join(n)))
+        .count();
+    assert!(shares >= 3, "the UTF-8 names everywhere");
+    // A kind's own name not in UTF-8 at the top is no kind of the app's.
+    let odd_top = root.join(OsStr::from_bytes(b"shares\xff"));
+    let top = made(&odd_top);
+    let units = plan::scan(&root);
+    assert_eq!(units.len(), shares);
+    let d = pass(&root, Some(0), NOW);
+    assert_eq!(d.freed, 10 * shares as u64);
+    assert_eq!(std::fs::read_dir(root.join("shares")).unwrap().count(), 0);
+    assert_eq!(odd_top.join("f").exists(), top);
+    assert!(outside.join("keep").exists());
+}
+
+/// Moving into the trash refuses anything not under the cache folder, or
+/// through a link.
+#[cfg(unix)]
+#[test]
+fn nothing_outside_moves_into_the_trash() {
+    let root = folder("outside-refused/cache");
+    let outside = folder("outside-refused/outside");
+    file(&outside.join("a/b"), 10);
+    assert!(super::to_trash(&root, &outside.join("a")).is_err());
+    assert!(super::to_trash(&root, &root).is_err());
+    assert!(super::to_trash(&root, &root.join("shares/../../outside/a")).is_err());
+    std::os::unix::fs::symlink(&outside, root.join("shares")).unwrap();
+    assert!(super::to_trash(&root, &root.join("shares/a")).is_err());
+    assert!(outside.join("a/b").exists());
+}
+
+/// A file's last use set now; a folder's by its mark, which counts in
+/// its size as nothing.
+#[test]
+fn a_touch_makes_it_the_newest() {
+    let root = folder("touch");
+    let f = root.join("movies/m.mp4");
+    file(&f, 10);
+    written_at(&f, 100);
+    let s = root.join("shares/s/0/song/a");
+    file(&s, 10);
+    written_at(&s, 100);
+    super::touch(&f);
+    super::touch(&root.join("shares/s"));
+    let units = plan::scan(&root);
+    assert!(units.iter().all(|u| u.used > 100), "{units:?}");
+    assert_eq!(plan::total(&units), 20);
+}

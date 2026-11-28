@@ -177,8 +177,9 @@ pub struct AppInfo {
 }
 
 /// The plugin's own folders, for its own use: its cache (the app's cache
-/// folder's `plugins/<id>/`) and its data (the data folder's
-/// `plugin-data/<id>/`). They may not exist yet.
+/// folder's `plugins/<id>/`, which the app may empty in a run where no
+/// plugin has started: only what can be made again belongs there) and its
+/// data (the data folder's `plugin-data/<id>/`). They may not exist yet.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Dirs {

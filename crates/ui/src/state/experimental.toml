@@ -13,8 +13,11 @@
 #   group     the heading it is listed under, as the screen writes it
 #   name      what it is, a few words
 #   line      what it does, one or two plain sentences
-#   kind      "switch" (on or off; the only kind for now)
-#   default   its value in a fresh profile
+#   kind      "switch" (on or off), or "gigabytes" (a size, one of
+#             `choices`)
+#   default   its value in a fresh profile (a switch's true or false, a
+#             size's number of gigabytes)
+#   choices   a size's choices, rising, in gigabytes (none for a switch)
 #   platforms where it exists: "web", "desktop"
 #   desktop   how desktop's command line sets it (stored), or ""
 #   web       how the web's address sets it (for the page alone), or ""
@@ -60,4 +63,17 @@ default = false
 platforms = ["web", "desktop"]
 desktop = "--sharing on|off"
 web = "#/?share=1, #/?share=0"
+play = false
+
+[[entry]]
+key = "cache.cap"
+group = "CACHE"
+name = "Cache size"
+line = "The most the game's cache folder keeps on this computer: songs opened by a share link, movies taken out of zips, music previews, downloads of imported works and plugins' own caches. Past it, what was used longest ago goes first, as the game runs. Nothing in use is removed, and everything there is fetched or made again when needed. Song lists of your folders are always kept, since reading the folders again takes long."
+kind = "gigabytes"
+default = 4
+choices = [1, 2, 4, 8, 16, 32, 64]
+platforms = ["desktop"]
+desktop = ""
+web = ""
 play = false

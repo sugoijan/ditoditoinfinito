@@ -232,9 +232,9 @@ pub fn forget_store(store: &str) {
     if let Ok(mut c) = LOADED.lock() {
         c.retain(|c| !c.root.starts_with(&dir));
     }
-    match std::fs::remove_dir_all(&dir) {
-        Ok(()) => eprintln!("room: the room's songs on this device deleted ({})", dir.display()),
-        Err(e) if e.kind() == std::io::ErrorKind::NotFound => {}
+    match crate::cache::discard(&dir) {
+        Ok(true) => eprintln!("room: the room's songs on this device deleted ({})", dir.display()),
+        Ok(false) => {}
         Err(e) => eprintln!("room: deleting the room's songs ({}): {e}", dir.display()),
     }
 }
@@ -248,9 +248,7 @@ pub fn forget_in(store: &str, share: &str) {
     if let Ok(mut c) = LOADED.lock() {
         c.retain(|c| c.root != root);
     }
-    if let Err(e) = std::fs::remove_dir_all(&root)
-        && e.kind() != std::io::ErrorKind::NotFound
-    {
+    if let Err(e) = crate::cache::discard(&root) {
         eprintln!("room: deleting a song of the room ({}): {e}", root.display());
     }
 }
@@ -262,9 +260,9 @@ pub fn clear_stores() {
     let Some(dir) = crate::paths::cache_dir().map(|c| c.join(ROOMS_DIR)) else {
         return;
     };
-    match std::fs::remove_dir_all(&dir) {
-        Ok(()) => eprintln!("room: songs of rooms left before deleted ({})", dir.display()),
-        Err(e) if e.kind() == std::io::ErrorKind::NotFound => {}
+    match crate::cache::discard(&dir) {
+        Ok(true) => eprintln!("room: songs of rooms left before deleted ({})", dir.display()),
+        Ok(false) => {}
         Err(e) => eprintln!("room: deleting songs of rooms left before ({}): {e}", dir.display()),
     }
 }
@@ -343,6 +341,11 @@ pub fn load_with(
 ) -> Result<LoadedShare, ShareError> {
     let doc = fetch(id)?;
     let root = share_root(store, id)?;
+    // In use for the run (the cache's cap keeps it), and its last use now.
+    crate::cache::keep(&root);
+    if std::fs::create_dir_all(&root).is_ok() {
+        crate::cache::touch(&root);
+    }
     let all_bytes = contract::small_bytes(doc.songs.iter().flat_map(|s| &s.files));
     let done = std::cell::Cell::new(0u64);
     let mut songs = Vec::new();
@@ -404,6 +407,7 @@ pub fn load_with(
         c.retain(|c| c.doc.id != loaded.id);
         c.push(Current { doc, root });
     }
+    crate::cache::written();
     Ok(loaded)
 }
 
@@ -436,6 +440,7 @@ pub fn ensure_all(id: &str) -> Result<(), ShareError> {
         }
     }
     download_over(share);
+    crate::cache::written();
     Ok(())
 }
 

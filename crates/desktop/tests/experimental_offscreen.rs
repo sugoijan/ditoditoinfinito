@@ -68,7 +68,23 @@ fn the_experimental_settings_draw_wide_and_on_a_phone() {
             let items = env.state.borrow().page_items.clone();
             assert!(items.contains(&"button:turn:rooms.rules_first".to_string()), "{items:?}");
             assert_eq!(items.last().map(String::as_str), Some("button:forget"));
+            // Desktop's cache size: its choices and Clear now, in view.
+            let clear = items.iter().position(|i| i == "button:clear-cache").expect("Clear now");
+            assert!(items.contains(&"button:size:cache.cap:4".to_string()), "{items:?}");
+            for _ in 0..=clear {
+                if env.state.borrow().page_focus == clear as i32 {
+                    break;
+                }
+                common::ui::key_step(&mut ui, "ArrowDown", "ArrowDown");
+            }
+            assert_eq!(env.state.borrow().page_focus, clear as i32);
+            frames(&mut ui, 30);
+            let pixels = gpu.draw_offscreen(&mut ui, size, format);
+            common::shot(&name("cache"), &pixels, size);
             for _ in 0..items.len() {
+                if env.state.borrow().page_focus == items.len() as i32 - 1 {
+                    break;
+                }
                 common::ui::key_step(&mut ui, "ArrowDown", "ArrowDown");
             }
             assert_eq!(env.state.borrow().page_focus, items.len() as i32 - 1);

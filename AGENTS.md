@@ -1437,7 +1437,15 @@ Rust and the browser are implementation details, not advertised features.
   library has the song or the room is left, `sources/rooms.rs`).
   Settings in
   `storage.json` in the config folder; `DDI_HOME` moves the config, data
-  and cache folders under it (`paths.rs`). One app a data folder
+  and cache folders under it (`paths.rs`). The cache folder kept to the
+  experimental settings' Cache size (`cache.cap`, 4 GB by default;
+  `cache/`, its rule pure in `cache/plan.rs`; `docs/plans/desktop.md`,
+  "The cache folder's size"): on the thread `ddi-cache`, never during a
+  play, least recently used first, only the kinds the app makes found by
+  name (never the importer's build cache, `danoni-importer/`, nor any
+  other name), never what is in use (`cache::keep`, `cache::hold`: mark
+  a thing before using it), by a rename into `.ddi-trash/` under that
+  lock, no link followed; Clear now on that screen. One app a data folder
   (`instance.rs`; `docs/plans/desktop.md`, "One app a data folder"): a
   run that opens the window takes an OS file lock (the standard
   library's `File::try_lock`) on `instance.lock` in the config folder
