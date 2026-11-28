@@ -141,15 +141,25 @@ fn an_announcer_speaks_over_a_play_and_its_results() {
         said.starts_with("announcer: spoke gameplay restart, "),
         "{said}"
     );
-    for line in [
-        "gameplay full combo w1, gameplay cleared",
-        "evaluation full combo w1",
-        "evaluation cheer",
-    ] {
-        assert!(said.contains(line), "{line}: {said}");
-    }
+    assert!(
+        said.contains("gameplay full combo w1, gameplay cleared"),
+        "{said}"
+    );
     eprintln!("{said}");
     assert!(said.contains("not decoded []"), "{said}");
+    // The results' line waits for their grade to land (round AN): said
+    // once the reveal ends, not as the play ended.
+    assert!(!said.contains("evaluation"), "{said}");
+    for _ in 0..240 {
+        ui.update(1.0 / 60.0);
+        host.poll(&mut ui, &env, Some(dev()), 48_000);
+    }
+    let results = host
+        .log
+        .iter()
+        .find(|l| l.starts_with("results line:"))
+        .unwrap_or_else(|| panic!("no results line: {:?}", host.log));
+    assert_eq!(results, "results line: evaluation full combo w1, evaluation cheer");
 
     // Song select's lines on the preview player: the intro, asked before
     // its sound was decoded, spoken once it is; then a comment at once.

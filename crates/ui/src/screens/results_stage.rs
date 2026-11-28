@@ -1117,6 +1117,9 @@ impl ResultsScreen {
             .stage_table(stage)
             .is_some_and(|t| t.number >= t.of);
         let tab = if last { Tab::Standings } else { CHOSEN.get() };
+        // A stage's results open on its standings: its grade is shown as
+        // it is (round AN).
+        self.reveal = None;
         self.stage = Some(StageMode {
             room,
             stage,

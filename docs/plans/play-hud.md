@@ -64,6 +64,28 @@ Reproduce captures by setting `DDI_HUD_SNAPSHOTS` to a scratch directory
 when running `play_hud_offscreen`. Native runs use an isolated `DDI_HOME`
 and the repository's memory watchdog, without a window or audio device.
 
+## The score counts (round AN, 2026-11-28; first version, to tune)
+
+The maintainer asked for "the score during gameplay ... sort of like a
+number counter". The HUD's score (DDI's score, or its percent where the
+player's Score display says so; money; another ruleset's percent) runs
+toward the play's: a change counts in `Count.Score.CatchUp` (0.2 s) on a
+cubic's ease out, one larger than `Count.Score.LargeShare` of the number
+(the first taps, a ladder's step) in `Count.Score.Large` (0.1 s); a drop
+counts down the same way; changed again mid-count, from where it is
+shown (`ddi_actor::count`, shared with the results' reveal, its numbers
+cut toward where they come from so they never pass the value).
+
+Drawing only (`ddi_render`'s `score_count`, `RenderOptions::score_count`
+from the theme through `ddi_shell::render_options`): the frame's score,
+what is judged, kept, logged and sent never change. Exact at rest, at
+the play's end (finished or failed) and under reduced motion (no count
+at all); a restart, a seek back and a new stage start at their score.
+A count is a function of host time between the score's changes, so the
+same at any frame rate; a replay draws the same. The miniatures' and a
+followed field's scores are not counted (small, many at once: a count
+there reads as noise more than as a counter).
+
 ## The music's volume (round AB, 2026-11-19)
 
 In a multiplayer test a player muted the music with song select's quick

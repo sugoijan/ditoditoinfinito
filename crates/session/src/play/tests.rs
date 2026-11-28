@@ -1635,6 +1635,71 @@ fn full_voice() -> crate::announcer::SharedVoice<f64> {
     Rc::new(RefCell::new(v))
 }
 
+/// Round AN: where the results' line waits for their grade (the shell's
+/// results reveal it), the play's end says nothing of the results; their
+/// line is said when the shell says the grade landed, at that moment,
+/// once; on the play's sound outliving the session too.
+#[test]
+fn the_results_line_waits_for_the_grade() {
+    let song = bundled("beatucada");
+    let settings = Settings {
+        announcer: Some("voice".into()),
+        ..Settings::default()
+    };
+    for kept in [false, true] {
+        let clock: Clock = Rc::new(RefCell::new(100.0));
+        let mut config = SessionConfig::from_settings(&settings, true, None);
+        config.prior = Some(crate::announcer::Prior::default());
+        config.results_line_waits = true;
+        let mut s = PlaySession::start(
+            &song,
+            3,
+            &settings,
+            config,
+            FakeAudio::new(&clock, 0.0),
+            110.0,
+            FakeInputs::new(&clock),
+        )
+        .unwrap();
+        s.set_voice(full_voice());
+        let Some(SessionEvent::Finished { .. }) = run(&mut s, &clock, 60.0, 200.0) else {
+            panic!("no end");
+        };
+        let said = |r: &crate::announcer::Report| -> Vec<String> {
+            r.spoken.iter().map(|(f, _)| f.clone()).collect()
+        };
+        let before = said(s.announcer_report());
+        assert!(
+            !before.iter().any(|l| l.starts_with("evaluation")),
+            "{before:?}"
+        );
+        assert_eq!(before.last().map(String::as_str), Some("gameplay cleared"));
+        // The grade lands 2.5 s later.
+        *clock.borrow_mut() += 2.5;
+        let now = s.audio().now().context_time;
+        let voiced = if kept {
+            let (mut audio, line) = s.into_sound_and_line();
+            line.expect("the line still waits").say(&mut audio);
+            audio.voiced.clone()
+        } else {
+            s.say_results_line();
+            let r = said(s.announcer_report());
+            assert_eq!(
+                r[r.len() - 2..],
+                ["evaluation full combo w1", "evaluation cheer"],
+                "{r:?}"
+            );
+            // Once.
+            s.say_results_line();
+            assert_eq!(said(s.announcer_report()).len(), r.len());
+            s.audio().voiced.clone()
+        };
+        // Said then, not at the play's end: its start is after the moment.
+        let (_, at, _) = voiced[voiced.len() - 2];
+        assert!(at >= now, "{at} {now}");
+    }
+}
+
 /// The announcer over an autoplayed play: ready and here we go before
 /// the first note, the combos and the comments, cleared, the results'
 /// full combo cheered, on the voice's bus at its gain; over a play the

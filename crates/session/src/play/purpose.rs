@@ -49,6 +49,14 @@ impl Purpose {
         self.keeps()
     }
 
+    /// Its results reveal their grade, their line said as it lands
+    /// (round AN, `SessionConfig::results_line_waits`): a play finished,
+    /// never a calibration test, a replay, a scene or a room's stage
+    /// (whose results open on the standings).
+    pub fn reveals_grade(self) -> bool {
+        !(self.replay || self.calibration || self.scene || self.stage)
+    }
+
     /// Whether the start prompt's quiet line suggests calibrating or not
     /// (`screens::prompt::timing_hint`, `docs/plans/quiet-calibration.md`),
     /// the play autoplayed where `auto`: never on a calibration test, a

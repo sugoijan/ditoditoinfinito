@@ -389,6 +389,57 @@ the right holding the charts as buttons and a large Play button.
     for back, search and options. There are no key hints.
   - **Margins:** 48 px kept clear for the notch.
 
+### The grade revealed (round AN, 2026-11-28; first version, to tune)
+
+The maintainer: "on the result screen the grade should go from worse to
+best and stop at the correct grade while giving a bit of suspense before
+stopping at the actual grade (in a way that it's not obvious whether the
+last change will happen or not)."
+
+- **Where.** Only on the results of a play just finished
+  (`ResultsKind::Play`, the shells' `Purpose::reveals_grade`): never a
+  replay's, a kept play's, an announcer studio scene's, a room's stage's
+  (they open on the Standings: the stage's grade shows as it is), never
+  failed (F), quit (QUIT) or a grade outside the ruleset's ladder (FFR's
+  none), never under reduced motion; covered by another screen it ends
+  (coming back, everything is there).
+- **The climb** (`ddi_ui::screens::results_reveal`, pure, a function of
+  the seconds since the screen opened). The ruleset's grades worst first
+  (`GradeTable`'s tiers reversed, then all-W2's and all-W1's, DDI's
+  Absolute Dito; a bot's as a bot's). The waits between steps are the
+  ladder's alone, growing from `Reveal.First` to `Reveal.Last` so that the
+  best comes `Reveal.Total` after the first grade (`Reveal.Delay` after
+  the screen opens): DDI's eight grades and ITG's seventeen take the same
+  time to their best. The climb stops on the grade earned at the moment
+  the next would have come.
+- **The suspense.** Before each step, and so before the stop, the grade
+  gives the same sign for the same time (`Reveal.Breath`, at most
+  `Reveal.BreathShare` of the wait): `Reveal.Sign` 0 swells it
+  (`Reveal.Swell`) and brightens it, 1 brings the next grade's ghost up
+  behind it (`Reveal.Ghost`, `Reveal.GhostZoom`); the ghost by default
+  (round AN's pick from the clips of both: it names what is at stake).
+  Since no time depends on the grade earned,
+  every play that reached the grade shown looks the same until the moment
+  it steps or lands (a test holds it to that, frame for frame). A step pops
+  the new grade (`Reveal.Pop`, `Reveal.Step`); the stop lands it over
+  `Reveal.Land`: the breath let go with a small settle, a flash fading.
+- **The numbers** (the big score or percent, DDI's percent or score,
+  accuracy and combo lines) never say more than the grade: while a grade
+  is up they show that grade's floor's share of their values (its
+  minimum over what the grade is read from: the percent at A is 75.00 %),
+  count to the next one's with a step, and to their values as the grade
+  lands. The lamp and the next letter's line come in then.
+- **Skip.** Any press (a key, a button, a pad, a tap or click) shows
+  everything at once and does nothing else; presses in the results'
+  first `SETTLE` seconds are let go as before (they do not skip).
+- **The announcer.** The results' line waits for the grade to land
+  (`SessionConfig::results_line_waits`, `ResultsActions::landed`;
+  `PlaySession::say_results_line`, desktop's `ResultsLine` on the sound
+  kept for the results): said at the stop, at once on a skip, at once
+  where nothing is revealed.
+- **Clips** for the maintainer, both signs, are kept outside the
+  repository (round AN's note).
+
 ## Motion (not shown in the mockups)
 
 - **Selection moves:** 100–150 ms, decelerating.

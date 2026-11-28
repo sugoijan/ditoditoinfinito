@@ -202,6 +202,12 @@ pub struct SessionConfig {
     /// its own rules and options (a stage's too: its shocks may be stepped
     /// on): never an autoplay, never a replay. Never set by a shell.
     pub seat: Option<PlayLog>,
+    /// The results' line waits for their grade to land (round AN: the
+    /// shell's results screen reveals it, `ResultsActions::landed`, then
+    /// [`PlaySession::say_results_line`] or [`ResultsLine::say`]); else
+    /// it is said as the play ends. Set by a shell for the plays whose
+    /// results it shows itself.
+    pub results_line_waits: bool,
 }
 
 impl SessionConfig {
@@ -236,6 +242,7 @@ impl SessionConfig {
             live: None,
             chat: crate::chat::ChatConfig::for_play(settings),
             seat: None,
+            results_line_waits: false,
         }
     }
 
@@ -452,6 +459,72 @@ impl<I: Inputs> Drop for Running<I> {
     }
 }
 
+/// What the results' line is told from, kept while it waits for their
+/// grade (round AN).
+#[derive(Clone, Debug)]
+struct HeldLine {
+    quit: bool,
+    failed: bool,
+    grade: String,
+    full_combo: ddi_engine::rules::FullCombo,
+    score: f64,
+    combo_w4: bool,
+}
+
+impl HeldLine {
+    fn of(r: &Results, combo_w4: bool) -> HeldLine {
+        let e = Ending::of(r);
+        HeldLine {
+            quit: e.quit,
+            failed: e.failed,
+            grade: e.grade.to_string(),
+            full_combo: e.full_combo,
+            score: e.score,
+            combo_w4,
+        }
+    }
+
+    fn say<A: AudioBackend>(
+        &self,
+        announcer: &mut Announcer<A::Buffer>,
+        audio: &mut A,
+        now: f64,
+        grades: &ddi_engine::rules::GradeTable,
+    ) {
+        let ending = Ending {
+            quit: self.quit,
+            failed: self.failed,
+            grade: &self.grade,
+            full_combo: self.full_combo,
+            score: self.score,
+        };
+        announcer.results(audio, now, &ending, grades, self.combo_w4);
+    }
+}
+
+/// The results' line of a play whose sound outlives it
+/// ([`PlaySession::into_sound_and_line`]), waiting for their grade to
+/// land: said once on the play's sound.
+pub struct ResultsLine<B> {
+    announcer: Announcer<B>,
+    grades: ddi_engine::rules::GradeTable,
+    held: HeldLine,
+}
+
+impl<B> ResultsLine<B> {
+    /// Says it now on `audio` (the play's sound): the lines said (their
+    /// folders).
+    pub fn say<A: AudioBackend<Buffer = B>>(mut self, audio: &mut A) -> Vec<String> {
+        let now = audio.now().context_time;
+        let before = self.announcer.report.spoken.len();
+        self.held.say(&mut self.announcer, audio, now, &self.grades);
+        self.announcer.report.spoken[before..]
+            .iter()
+            .map(|(line, _)| line.clone())
+            .collect()
+    }
+}
+
 pub struct PlaySession<A: AudioBackend, I: Inputs> {
     /// A room host's chat beside the play, advanced on the host's clock
     /// in [`PlaySession::tick`] (`crate::chat`); never judged or logged.
@@ -545,6 +618,10 @@ pub struct PlaySession<A: AudioBackend, I: Inputs> {
     /// The announcer: its lines over the play and on its results (off in
     /// calibration; silent until the shell hands it a voice).
     announcer: Announcer<A::Buffer>,
+    /// The results' line waits for their grade (`SessionConfig::results_line_waits`),
+    /// and what it is told from once the play has ended.
+    results_line_waits: bool,
+    held_line: Option<HeldLine>,
     /// A staged play's end and restart, song seconds ([`Staging`]).
     scene_until: Option<f64>,
     scene_restart: Option<f64>,
@@ -1151,6 +1228,8 @@ impl<A: AudioBackend, I: Inputs> PlaySession<A, I> {
             sounds,
             timing,
             announcer,
+            results_line_waits: config.results_line_waits,
+            held_line: None,
             scene_until: staging.as_ref().and_then(|s| s.until),
             scene_restart: staging.as_ref().and_then(|s| s.restart),
             battle,
@@ -2234,18 +2313,45 @@ impl<A: AudioBackend, I: Inputs> PlaySession<A, I> {
         }
     }
 
-    /// The results' line, on the play's sound as they open.
+    /// The results' line, on the play's sound as they open; or kept until
+    /// their grade lands (`SessionConfig::results_line_waits`).
     fn announce_results(&mut self, results: &Results) {
-        let now = self.audio.now().context_time;
         let rules = self.player.ruleset();
         let combo_w4 = rules.combo.continue_min == ddi_engine::rules::Judgement::W4;
-        self.announcer.results(
-            &mut *self.audio,
-            now,
-            &Ending::of(results),
-            &rules.grades,
-            combo_w4,
-        );
+        let held = HeldLine::of(results, combo_w4);
+        if self.results_line_waits {
+            self.held_line = Some(held);
+            return;
+        }
+        let now = self.audio.now().context_time;
+        held.say(&mut self.announcer, &mut *self.audio, now, &rules.grades);
+    }
+
+    /// The results' grade has landed: their line said now, where it waits
+    /// for it (once; nothing where it was said as the play ended).
+    pub fn say_results_line(&mut self) {
+        let Some(held) = self.held_line.take() else {
+            return;
+        };
+        let Some(audio) = self.audio.0.as_mut() else {
+            return;
+        };
+        let now = audio.now().context_time;
+        held.say(&mut self.announcer, audio, now, &self.player.ruleset().grades);
+    }
+
+    /// [`PlaySession::into_sound`], with the results' line where it still
+    /// waits for their grade ([`ResultsLine::say`] says it on the sound).
+    pub fn into_sound_and_line(mut self) -> (A, Option<ResultsLine<A::Buffer>>) {
+        let line = self.held_line.take().map(|held| ResultsLine {
+            grades: self.player.ruleset().grades.clone(),
+            announcer: std::mem::replace(
+                &mut self.announcer,
+                Announcer::new(false, 0.0, None, self.timing, None),
+            ),
+            held,
+        });
+        (self.into_sound(), line)
     }
 
     /// Resolves the bindings again with the pads connected now, after a

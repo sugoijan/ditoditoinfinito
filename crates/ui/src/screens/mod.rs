@@ -106,6 +106,7 @@ pub mod prompt_controls;
 pub mod prompt_options;
 pub mod results;
 pub mod results_facts;
+pub mod results_reveal;
 pub mod room;
 pub mod room_dialogs;
 pub mod room_reveal;
@@ -282,6 +283,8 @@ pub struct ThemeState {
     /// A multiplayer stage's standings, while its results show
     /// (`results_stage.rs`).
     pub stage: Option<results::StageView>,
+    /// The results' grade is being revealed (round AN, `results_reveal.rs`).
+    pub revealing: bool,
 }
 
 pub type SharedTheme = Rc<RefCell<ThemeState>>;

@@ -981,6 +981,58 @@ pub struct ResultsData {
     pub panel_set: usize,
     /// A play just played, a replay just watched, or a kept play opened.
     pub kind: ResultsKind,
+    /// How the grade is revealed on a play just finished (round AN,
+    /// [`super::results_reveal`]); `None`: everything shown at once.
+    pub reveal: Option<GradeReveal>,
+}
+
+/// A play's grade as its results reveal it: the ruleset's grades, the one
+/// earned, and the numbers that count up with them.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct GradeReveal {
+    /// The ruleset's grades, worst first, to its best, as the results
+    /// write them (a bot's best as a bot's).
+    pub ladder: Vec<String>,
+    /// The grade earned's place in it.
+    pub earned: usize,
+    /// For each grade, the share of their values the numbers show while it
+    /// is up: its floor over what the grade is read from, 1 at most (a
+    /// grade with no floor of its own, the one below's).
+    pub shares: Vec<f64>,
+    /// The big number ([`ResultsData::score`]), counted.
+    pub score: Option<Counted>,
+    /// [`ResultsData::stats`]' values that count, by their place.
+    pub stats: Vec<Option<Counted>>,
+}
+
+/// A number the results count up to.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Counted {
+    /// In the form's units.
+    pub value: f64,
+    pub form: CountForm,
+}
+
+/// How a [`Counted`] is written.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum CountForm {
+    /// A whole number ("7060123").
+    Whole,
+    /// Hundredths of a percent ("96.50%").
+    Hundredths,
+}
+
+impl Counted {
+    /// The number at `share` of its value: cut toward 0, so never past it.
+    pub fn text_at(&self, share: f64) -> String {
+        let v = (self.value * share.clamp(0.0, 1.0)).trunc() as i64;
+        match self.form {
+            CountForm::Whole => v.to_string(),
+            CountForm::Hundredths => {
+                format!("{}%", ddi_engine::rules::ddi::hundredths_text(v))
+            }
+        }
+    }
 }
 
 /// What a results screen is of (`docs/plans/play-history.md`, Replays).

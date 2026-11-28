@@ -377,6 +377,10 @@ pub struct RenderOptions {
     /// A DDI score (`ScoreView::ddi`) shown as its percent, not as its
     /// score (the player's Score display).
     pub ddi_percent: bool,
+    /// How the HUD's score counts toward the play's (the theme's
+    /// `Count.Score.*`, round AN); `None`, or under reduced motion: the
+    /// play's own at once. Drawing only.
+    pub score_count: Option<ddi_actor::count::CountTiming>,
     /// Draw no field and no HUD of the play's own: the background, then
     /// the miniatures alone (with their own gauges and combos), the quit
     /// button and the quit's hint. A watched stage's grid
@@ -1036,6 +1040,7 @@ pub fn build(
         layer,
         stage,
         None,
+        None,
     );
     out
 }
@@ -1053,6 +1058,7 @@ pub fn build_into(
     mut layer: Option<&mut (dyn NoteLayer + '_)>,
     stage: (&[TexQuad], &[TexQuad]),
     overlay_at: Option<usize>,
+    shown_score: Option<String>,
 ) {
     // A preview without receptors; no field at all.
     let no_receptors = opts.preview.is_some_and(|p| !p.receptors) || opts.no_field;
@@ -1222,14 +1228,10 @@ pub fn build_into(
 
     // HUD: score, combo, judgement.
     let field_center_x = geo.left + a * span / 2.0;
-    let score_text = match (frame.score.ddi, frame.score.money, frame.score.percent) {
-        // DDI: its score, counting up from 0, or its percent, floored.
-        (Some(d), _, _) if opts.ddi_percent => format!("{}%", d.percent_text()),
-        (Some(d), _, _) => format!("{}", d.score),
-        (None, Some(money), _) => format!("{money}"),
-        (None, None, Some(p)) => format!("{:.2}%", p * 100.0),
-        _ => String::new(),
-    };
+    // The score: the play's own, or the number counted to it now
+    // (`crate::score_count`, drawing only).
+    let score_text = shown_score
+        .unwrap_or_else(|| crate::score_count::exact_text(&frame.score, opts.ddi_percent));
     if !score_text.is_empty() {
         text.push(TextItem {
             text: score_text,

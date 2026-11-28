@@ -108,6 +108,8 @@ struct Readied {
     /// The ended play's sound, kept while its results show: their line
     /// speaks on it.
     lingering: Option<Audio>,
+    /// Their line, where it waits for their grade to land (round AN).
+    results_line: Option<super::ResultsLine>,
     /// The announcer studio's scene in play, if this is one.
     scene: Option<SceneRun>,
 }
@@ -322,6 +324,9 @@ pub struct Host {
     /// works its stale plays out first, `Songs::chart_loaded`).
     pub chart_loaded: Option<ChartLoadedFn>,
     after: Rc<Cell<Option<After>>>,
+    /// The results' grade landed (`ResultsActions::landed`): their line
+    /// is said at the next step.
+    landed: Rc<Cell<bool>>,
     /// What the prompt's buttons chose, for the next poll.
     choice: Rc<RefCell<Option<PromptChoice>>>,
     /// The devices as the prompt's Start sees them (new ones are offered
@@ -401,6 +406,7 @@ impl Default for Host {
             plays: None,
             chart_loaded: None,
             after: Rc::default(),
+            landed: Rc::default(),
             choice: Rc::default(),
             devices: Rc::default(),
             prompt_seen: 0,
@@ -1005,6 +1011,7 @@ impl Host {
                 skins: None,
                 voice: None,
                 lingering: None,
+                results_line: None,
                 scene: None,
             };
             // A scene's frame, over the prompt, the play and the results.
@@ -1156,54 +1163,64 @@ impl Host {
                 press_back(ui);
                 Stage::Results(r)
             }
-            Stage::Results(r) => match self.after.take() {
-                Some(After::Leave) if r.scene.is_some() => self.leave_scene(r, ui),
-                Some(After::Watch(id)) => {
-                    if let Some(plays) = &self.plays {
-                        *self.requested.borrow_mut() =
-                            Some(super::replays::request(plays, &id, false));
-                    }
-                    Stage::Idle
+            Stage::Results(mut r) => {
+                // Their grade landed: their line, on the play's sound.
+                if self.landed.take()
+                    && let Some(line) = r.results_line.take()
+                    && let Some(sound) = r.lingering.as_mut()
+                {
+                    let said = line.say(sound);
+                    self.log.push(format!("results line: {}", said.join(", ")));
                 }
-                Some(After::Retry) => {
-                    let mut r = r;
-                    // The results' line stops with them.
-                    r.lingering = None;
-                    // A skin whose Lua stopped is readied again (its Lua
-                    // tried again, or off after a second stop).
-                    if let (Some(v), Some(loaded)) = (r.view.as_ref(), r.loaded.clone())
-                        && v.noteskin().is_some_and(|n| n.lua_failure().is_some())
-                    {
-                        let settings = r.settings();
-                        r.skin = read_skin(&loaded, &r.request, &settings, self.wake.clone());
+                match self.after.take() {
+                    Some(After::Leave) if r.scene.is_some() => self.leave_scene(r, ui),
+                    Some(After::Watch(id)) => {
+                        if let Some(plays) = &self.plays {
+                            *self.requested.borrow_mut() =
+                                Some(super::replays::request(plays, &id, false));
+                        }
+                        Stage::Idle
                     }
-                    // The sound opens again behind the prompt.
-                    r.started = false;
-                    r.ready = false;
-                    {
-                        let mut p = r.prompt.borrow_mut();
-                        p.done = false;
-                        p.set_step(PromptStep::Ready);
-                        // Counting down to Start again, as from song select.
-                        let seconds = r.settings().start_countdown;
-                        p.set_countdown((seconds > 0.0).then_some(seconds));
+                    Some(After::Retry) => {
+                        let mut r = r;
+                        // The results' line stops with them.
+                        r.lingering = None;
+                        // A skin whose Lua stopped is readied again (its Lua
+                        // tried again, or off after a second stop).
+                        if let (Some(v), Some(loaded)) = (r.view.as_ref(), r.loaded.clone())
+                            && v.noteskin().is_some_and(|n| n.lua_failure().is_some())
+                        {
+                            let settings = r.settings();
+                            r.skin = read_skin(&loaded, &r.request, &settings, self.wake.clone());
+                        }
+                        // The sound opens again behind the prompt.
+                        r.started = false;
+                        r.ready = false;
+                        {
+                            let mut p = r.prompt.borrow_mut();
+                            p.done = false;
+                            p.set_step(PromptStep::Ready);
+                            // Counting down to Start again, as from song select.
+                            let seconds = r.settings().start_countdown;
+                            p.set_countdown((seconds > 0.0).then_some(seconds));
+                        }
+                        self.push_prompt(ui, env, &mut r);
+                        if let Some(v) = r.view.as_mut() {
+                            v.start();
+                        }
+                        Stage::Prompt(r)
                     }
-                    self.push_prompt(ui, env, &mut r);
-                    if let Some(v) = r.view.as_mut() {
-                        v.start();
+                    Some(After::Leave) => {
+                        // A test's "done" goes back to calibration's menu,
+                        // but the guided flow's last ends it.
+                        if r.request.calibration.is_some_and(|m| m.next().is_some()) {
+                            self.open_menu(ui, env);
+                        }
+                        Stage::Idle
                     }
-                    Stage::Prompt(r)
+                    None => Stage::Results(r),
                 }
-                Some(After::Leave) => {
-                    // A test's "done" goes back to calibration's menu,
-                    // but the guided flow's last ends it.
-                    if r.request.calibration.is_some_and(|m| m.next().is_some()) {
-                        self.open_menu(ui, env);
-                    }
-                    Stage::Idle
-                }
-                None => Stage::Results(r),
-            },
+            }
             s => s,
         };
         // The next test asked for: its prompt at once.
@@ -2158,7 +2175,9 @@ impl Host {
                     }
                     _ => {
                         self.show_results(&r, &play, &results, device_changed, ui, env);
-                        r.lingering = Some(play.into_sound());
+                        let (sound, line) = play.into_sound_and_line();
+                        r.lingering = Some(sound);
+                        r.results_line = line;
                         Stage::Results(r)
                     }
                 }
@@ -2186,7 +2205,9 @@ impl Host {
                 } else {
                     // A quit's results, graded QUIT, as a play's.
                     self.show_results(&r, &play, &results, false, ui, env);
-                    r.lingering = Some(play.into_sound());
+                    let (sound, line) = play.into_sound_and_line();
+                    r.lingering = Some(sound);
+                    r.results_line = line;
                     Stage::Results(r)
                 }
             }
@@ -2418,14 +2439,25 @@ impl Host {
             results_action(&self.after, || After::Retry, false)
         };
         let song_list = results_action(&self.after, || After::Leave, true);
+        // The grade landed: their line (round AN).
+        self.landed.set(false);
+        let landed = self.landed.clone();
+        let landed: ActionFn = Rc::new(move |_, _| landed.set(true));
+        let mut data = plan.data;
+        // A scene's results show their grade at once (its line is said on
+        // the scene's clock).
+        if r.scene.is_some() {
+            data.reveal = None;
+        }
         let results = ResultsScreen::new(
             env.clone(),
-            plan.data,
+            data,
             ResultsActions {
                 retry: plan.retry.then_some(retry),
                 song_list: Some(song_list),
                 offset: plan.offset,
                 replay: watch,
+                landed: Some(landed),
             },
         );
         // A stage's: its room's standings where the graphs are.
@@ -2556,6 +2588,7 @@ impl Host {
                 song_list: Some(song_list),
                 offset: plan.offset,
                 replay: Some(watch),
+                landed: None,
             },
         ));
         Stage::Results(Box::new(r))

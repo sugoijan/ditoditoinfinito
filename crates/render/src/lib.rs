@@ -38,6 +38,7 @@ mod offscreen;
 pub mod painter;
 pub mod renderer;
 pub mod scene;
+mod score_count;
 pub mod script_movies;
 pub mod scripted;
 pub mod sprite;

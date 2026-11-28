@@ -71,6 +71,22 @@ pub fn attack_colors() -> [Rgba; 2] {
     tunable_colors(["Attack.Line", "Attack.Glow"])
 }
 
+/// How the play HUD's score counts toward its value (the tunables'
+/// `Count.Score.*`; round AN): drawn by the renderer, which has no look.
+pub fn score_count() -> ddi_actor::count::CountTiming {
+    let m = |name: &str| {
+        tables::METRICS
+            .iter()
+            .find(|(k, _)| *k == name)
+            .map_or(0.0, |(_, v)| *v)
+    };
+    ddi_actor::count::CountTiming {
+        catch_up: m("Count.Score.CatchUp"),
+        large: m("Count.Score.Large"),
+        large_share: m("Count.Score.LargeShare"),
+    }
+}
+
 /// The play's music volume's slider (`ddi_shell::play_volume`), as the
 /// quick volume's popup has them: its plate, its track and outline, its
 /// fill, and its knob and percentage.
@@ -1629,6 +1645,9 @@ impl Look for Infinito {
 
 #[cfg(test)]
 mod tests;
+
+#[cfg(test)]
+mod reveal_tests;
 
 #[cfg(test)]
 mod song_row_tests;

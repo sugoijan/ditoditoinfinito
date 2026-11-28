@@ -405,6 +405,13 @@ fn every_tunable_is_used_and_every_one_asked_for_is_there() {
     for n in ["Radar.Panel", "Radar.Grid", "Radar.Fill", "Radar.Line"] {
         assert!(theme.color(n).is_some(), "{n}");
     }
+    // How the play HUD's score counts (the renderer's, through the shell).
+    let count = crate::score_count();
+    assert_eq!(
+        [count.catch_up, count.large, count.large_share],
+        ["Count.Score.CatchUp", "Count.Score.Large", "Count.Score.LargeShare"]
+            .map(|n| theme.metric(n).unwrap())
+    );
     // A battle's attack colors (the play's lines of who attacks whom).
     assert_eq!(
         crate::attack_colors(),

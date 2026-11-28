@@ -1,0 +1,223 @@
+//! The results' grade revealed on the screen (round AN,
+//! `ddi_ui::screens::results_reveal`): where it runs, the skip, the shell told once
+//! when the grade lands. On the harness's clock alone.
+
+use std::cell::RefCell;
+use std::rc::Rc;
+
+use ddi_ui::screens::data::{CountForm, Counted, GradeReveal, ResultsData, ResultsKind};
+use ddi_ui::screens::results::{ActionFn, ResultsActions, ResultsScreen};
+use ddi_ui::screens::{DESIGN, Env, sample};
+use ddi_ui::testing::Harness;
+use ddi_ui::{PointerKind, TextMode};
+
+use crate::Infinito;
+
+/// The screens in the theme (the score box's parts are its).
+fn env() -> Env {
+    let fold: ddi_ui::dev_widgets::FoldFn =
+        Rc::new(|s: &str| ddi_library::search::Fold::nfkd(&ddi_library::search::Nfkd, s));
+    Env::new(Rc::new(Infinito::new()), fold)
+}
+
+/// DDI's ladder, an A earned at 86.90 % with a score of 6,123,456.
+fn revealed() -> ResultsData {
+    let mut d = sample::results();
+    d.kind = ResultsKind::Play;
+    d.grade = "A".into();
+    d.score = "6123456".into();
+    d.stats = vec![
+        ("Percent".into(), "86.90%".into()),
+        ("Accuracy".into(), "88.12%".into()),
+        ("Max combo".into(), "310".into()),
+    ];
+    d.lamp = Some("FULL COMBO".into());
+    d.next_grade = Some("S with 12 more".into());
+    d.reveal = Some(GradeReveal {
+        ladder: ["D", "C", "B", "A", "S", "SS", "SSS", "Absolute Dito"]
+            .map(String::from)
+            .to_vec(),
+        earned: 3,
+        shares: vec![0.0, 0.483, 0.690, 0.863, 1.0, 1.0, 1.0, 1.0],
+        score: Some(Counted {
+            value: 6_123_456.0,
+            form: CountForm::Whole,
+        }),
+        stats: vec![
+            Some(Counted {
+                value: 8_690.0,
+                form: CountForm::Hundredths,
+            }),
+            Some(Counted {
+                value: 8_812.0,
+                form: CountForm::Hundredths,
+            }),
+            None,
+        ],
+    });
+    d
+}
+
+type Log = Rc<RefCell<Vec<String>>>;
+
+fn actions(log: &Log) -> ResultsActions {
+    let l = |what: &'static str| {
+        let log = log.clone();
+        Rc::new(move |_: &Env, _: &mut ddi_ui::Cx| log.borrow_mut().push(what.into())) as ActionFn
+    };
+    ResultsActions {
+        retry: Some(l("retry")),
+        song_list: Some(l("song list")),
+        landed: Some(l("landed")),
+        ..ResultsActions::default()
+    }
+}
+
+fn text(h: &Harness, name: &str) -> String {
+    match &h.actor(name).kind {
+        ddi_actor::Kind::Text(t) => t.text().to_string(),
+        _ => String::new(),
+    }
+}
+
+fn grade(h: &Harness) -> String {
+    text(h, "Grade")
+}
+
+/// The grade climbs from D and stops on A; the numbers count with it,
+/// never past their values, and are theirs by the end; the lamp and the
+/// next letter come in then; the shell is told once, at the stop.
+#[test]
+fn the_grade_climbs_and_lands() {
+    let env = env();
+    let state = env.state.clone();
+    let log: Log = Rc::default();
+    let mut h = Harness::new(DESIGN, [1280.0, 720.0], 1.0, TextMode::Mirror);
+    h.push(ResultsScreen::new(env, revealed(), actions(&log)));
+    h.run(0.1);
+    assert!(state.borrow().revealing);
+    assert_eq!(grade(&h), "D");
+    assert_eq!(text(&h, "Score"), "0");
+    let mut seen = vec![grade(&h)];
+    let mut last_score = 0_i64;
+    // Whether the reveal still ran when the shell was told.
+    let mut told_at: Option<bool> = None;
+    for _ in 0..240 {
+        h.run(1.0 / 60.0);
+        let g = grade(&h);
+        if seen.last() != Some(&g) {
+            seen.push(g);
+        }
+        let score: i64 = text(&h, "Score").parse().unwrap();
+        assert!(score >= last_score && score <= 6_123_456, "{score}");
+        last_score = score;
+        // The line waits for the grade to land: said with A up, as its
+        // climb stops.
+        if !log.borrow().is_empty() {
+            assert_eq!(grade(&h), "A");
+            told_at.get_or_insert(state.borrow().revealing);
+        }
+    }
+    assert_eq!(seen, ["D", "C", "B", "A"]);
+    assert_eq!(told_at, Some(true), "told as it lands, before the landing ends");
+    assert!(!state.borrow().revealing);
+    assert_eq!(*log.borrow(), ["landed"]);
+    assert_eq!(text(&h, "Score"), "6123456");
+    assert_eq!(text(&h, "StatValue0"), "86.90%");
+    assert_eq!(text(&h, "StatValue1"), "88.12%");
+    assert_eq!(h.actor("Lamp").base_alpha, 1.0);
+}
+
+/// Any press shows everything at once and does nothing else; the next
+/// does what it does.
+#[test]
+fn a_press_skips_and_does_nothing_else() {
+    for press in ["key", "pad", "tap"] {
+        let env = env();
+        let state = env.state.clone();
+        let log: Log = Rc::default();
+        let mut h = Harness::new(DESIGN, [1280.0, 720.0], 1.0, TextMode::Mirror);
+        h.push(ResultsScreen::new(env, revealed(), actions(&log)));
+        // Past the settle (presses before it are let go, as ever).
+        h.run(0.8);
+        assert!(state.borrow().revealing, "{press}");
+        assert!(log.borrow().is_empty());
+        match press {
+            "key" => {
+                h.key("Enter", "Enter");
+            }
+            "pad" => {
+                h.pad(ddi_ui::MenuAction::Start, true);
+                h.pad(ddi_ui::MenuAction::Start, false);
+            }
+            _ => {
+                h.tap(PointerKind::Mouse, "Retry");
+            }
+        }
+        h.run(0.05);
+        assert!(!state.borrow().revealing, "{press}");
+        assert_eq!(*log.borrow(), ["landed"], "{press}");
+        assert_eq!(grade(&h), "A");
+        assert_eq!(text(&h, "Score"), "6123456");
+        // The next press does what it does.
+        h.key("Enter", "Enter");
+        assert_eq!(*log.borrow(), ["landed", "song list"], "{press}");
+    }
+}
+
+/// Nothing revealed under reduced motion, on a replay's or a kept play's
+/// results: the grade as it is from the first frame, the shell told at
+/// once.
+#[test]
+fn shown_at_once_where_it_is_not_revealed() {
+    for case in ["reduced", "replay", "kept", "none"] {
+        let env = env();
+        let state = env.state.clone();
+        let mut data = revealed();
+        match case {
+            "reduced" => env.reduced_motion.set(true),
+            "replay" => data.kind = ResultsKind::Replay,
+            "kept" => data.kind = ResultsKind::Kept,
+            _ => data.reveal = None,
+        }
+        let log: Log = Rc::default();
+        let mut h = Harness::new(DESIGN, [1280.0, 720.0], 1.0, TextMode::Mirror);
+        h.push(ResultsScreen::new(env, data, actions(&log)));
+        h.run(0.05);
+        assert!(!state.borrow().revealing, "{case}");
+        assert_eq!(*log.borrow(), ["landed"], "{case}");
+        assert_eq!(grade(&h), "A", "{case}");
+        assert_eq!(text(&h, "Score"), "6123456", "{case}");
+    }
+}
+
+/// A top grade of two words lands on two lines, as built.
+#[test]
+fn a_grade_of_two_words_lands_on_two_lines() {
+    let env = env();
+    let mut data = revealed();
+    data.grade = "Absolute Dito".into();
+    if let Some(r) = data.reveal.as_mut() {
+        r.earned = 7;
+    }
+    let log: Log = Rc::default();
+    let mut h = Harness::new(DESIGN, [1280.0, 720.0], 1.0, TextMode::Mirror);
+    h.push(ResultsScreen::new(env.clone(), data.clone(), actions(&log)));
+    h.run(0.1);
+    assert_eq!((grade(&h), text(&h, "Grade2")), ("D".into(), String::new()));
+    h.run(4.0);
+    assert_eq!(*log.borrow(), ["landed"]);
+    let revealed = (
+        grade(&h),
+        text(&h, "Grade2"),
+        h.actor("Grade").current().pos,
+    );
+    // As the same results shown at once.
+    data.reveal = None;
+    let mut at_once = Harness::new(DESIGN, [1280.0, 720.0], 1.0, TextMode::Mirror);
+    at_once.push(ResultsScreen::new(env, data, ResultsActions::default()));
+    at_once.run(4.1);
+    assert_eq!(revealed.0, "Absolute");
+    assert_eq!(revealed.1, "Dito");
+    assert_eq!(revealed.2, at_once.actor("Grade").current().pos);
+}

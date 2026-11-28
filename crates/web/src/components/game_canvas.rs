@@ -2537,6 +2537,11 @@ impl GameCanvas {
                 &self.settings,
             ));
         }
+        // The results' line waits for their grade where they reveal it
+        // (round AN): a song's play finished, never a watched stage's.
+        config.session.results_line_waits = purpose.reveals_grade()
+            && ctx.props().watch.is_none()
+            && matches!(ctx.props().source, SongSource::Song { .. });
         if let Some(r) = self.kept() {
             crate::replay::publish(&r.id, "playing", None, None);
         }
@@ -3568,6 +3573,24 @@ impl GameCanvas {
                 sc.leave = Some(leave);
             }
         }
+        // The grade landed: the results' line, on the play's sound kept
+        // with the session (round AN).
+        let landed: ActionFn = {
+            let game = self.game.clone();
+            Rc::new(move |_, _| {
+                if let Ok(mut g) = game.try_borrow_mut()
+                    && let Some(g) = g.as_mut()
+                {
+                    g.say_results_line();
+                }
+            })
+        };
+        let mut data = data;
+        // A scene's results show their grade at once (its line is said on
+        // the scene's clock).
+        if self.scene.is_some() {
+            data.reveal = None;
+        }
         let results = ResultsScreen::new(
             env.clone(),
             data.clone(),
@@ -3576,6 +3599,7 @@ impl GameCanvas {
                 song_list: Some(song_list),
                 offset: plan.offset,
                 replay,
+                landed: Some(landed),
             },
         );
         // A stage's: its room's standings where the graphs are; the web's

@@ -2694,6 +2694,8 @@ fn publish_now(h: &Host) {
         );
         set(&o, "panels", st.panels.as_str().into());
         set(&o, "songOffset", st.song_offset.into());
+        // The results' grade being revealed (round AN).
+        set(&o, "revealing", st.revealing.into());
         set(&o, "section", st.section.as_str().into());
         set(&o, "option", st.option.as_str().into());
         set(&o, "optionId", st.option_id.as_str().into());

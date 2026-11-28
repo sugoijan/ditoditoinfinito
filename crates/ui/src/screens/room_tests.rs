@@ -2455,6 +2455,7 @@ fn a_stages_results_go_back_to_the_room_and_never_retry() {
             song_list: Some(Rc::new(move |_, _| *b.borrow_mut() += 1)),
             replay: None,
             offset: None,
+            landed: None,
         },
     ));
     h.run(1.0);

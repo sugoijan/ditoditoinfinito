@@ -439,7 +439,10 @@ Rust and the browser are implementation details, not advertised features.
   sprite states, eases, commands as metrics write them, a model's meshes,
   bones and animated textures, and what is drawn (with our own
   extensions for the theme: sprites' `cornerradius`, `softedge`,
-  `outline`, `saturation`; text's `ellipsis` and letter spacing). Pure,
+  `outline`, `saturation`; text's `ellipsis` and letter spacing), and a
+  number counting toward its value (`count.rs`, round AN: the play HUD's
+  score, `ddi_render`'s `score_count`, and the results' numbers as their
+  grade is revealed; drawing only, a function of the time). Pure,
   natively tested;
   the files actors are built from (`metrics.ini`, MilkShape, legacy actor
   files, Lua) are read in `noteskin/`.
@@ -451,7 +454,12 @@ Rust and the browser are implementation details, not advertised features.
   field (mirroring the web's hidden textarea, or editing itself on
   desktop), and a headless harness; the theme's screens
   (`crates/ui/src/screens/`: start menu, song select, results (a
-  finished play's built alike by both shells, `results_facts::plan`),
+  finished play's built alike by both shells, `results_facts::plan`; on
+  a play just finished its grade climbs the ruleset's ladder and lands,
+  `results_reveal.rs`, round AN, `docs/plans/theme.md`, "The grade
+  revealed": the theme's `Reveal.*`, any press skips it, the results'
+  line waits for it, `ResultsActions::landed`,
+  `SessionConfig::results_line_waits`),
   options, the pages for
   calibration's menu and the credits (`page.rs`: headings, text,
   links, buttons, rows of buttons, folds, fields, notes and zones a

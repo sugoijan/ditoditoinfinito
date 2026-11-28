@@ -1038,6 +1038,7 @@ fn results_ask_the_shell_and_keep_what_they_show() {
             offsets.borrow_mut().push(format!("offset {s}"))
         })),
         replay: None,
+        landed: None,
     };
     let mut h = Harness::new(DESIGN, [1280.0, 720.0], 1.0, TextMode::Mirror);
     h.push(ResultsScreen::new(env, sample::results(), actions));

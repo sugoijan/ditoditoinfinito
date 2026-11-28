@@ -78,6 +78,39 @@ pub struct ResultsActions {
     /// Watch the play's replay (offered once the play is kept).
     pub replay: Option<ActionFn>,
     pub offset: Option<OffsetFn>,
+    /// The grade has landed (round AN: at once where nothing is
+    /// revealed; at the reveal's stop, or the press that skips it): the
+    /// shell's announcer says the results' line now. Called once.
+    pub landed: Option<ActionFn>,
+}
+
+/// A grade's width at 64 px (the wider word of two) and its zoom in the
+/// score box: one word 120 wide at most; two on two lines, each half the
+/// box's height at most and up to 190 wide, the score after them. Stars
+/// come from the system's fonts (the theme's face leaves them out): about
+/// an em each, not a letter's 0.6.
+fn grade_fit(grade: &str) -> (f32, f32) {
+    let width = |text: &str| {
+        text.chars()
+            .map(|c| {
+                if matches!(c, '★' | '☆') {
+                    64.0
+                } else {
+                    look::mono_width(&c.to_string(), 64.0) * 1.15
+                }
+            })
+            .sum::<f32>()
+    };
+    match grade.split_once(' ') {
+        Some((a, b)) => {
+            let full = width(a).max(width(b));
+            (full, (190.0 / full.max(1.0)).min(0.45))
+        }
+        None => {
+            let full = width(grade);
+            (full, (120.0 / full.max(1.0)).min(1.0))
+        }
+    }
 }
 
 /// The life panel's largest drop is the largest fall within this many
@@ -120,10 +153,52 @@ pub struct ResultsScreen {
     /// Who each of the standings' lines is, as last drawn (`Stand<k>`):
     /// what the pointer is over.
     stage_lines: std::cell::RefCell<Vec<ddi_room::ParticipantId>>,
+    /// The grade being revealed (round AN, `results_reveal.rs`), until it
+    /// has landed or a press skipped it.
+    reveal: Option<Revealing>,
+    /// The shell was told the grade landed ([`ResultsActions::landed`]).
+    landed: bool,
+    /// A pointer's press skipped the reveal: the rest of its gesture does
+    /// nothing else.
+    swallow: bool,
+    /// The grade's place as built: its `[x, y]` in the score box and the
+    /// box's top in the column.
+    grade_at: std::cell::Cell<[f32; 3]>,
+}
+
+/// Where the reveal is, as a frame put it on the tree.
+enum Painted {
+    Climbing,
+    /// The grade has stopped and lands.
+    Landing,
+    /// Everything shown as built.
+    Done,
+}
+
+/// A grade being revealed: what it reveals, when, and the grade last put
+/// in place.
+struct Revealing {
+    data: super::data::GradeReveal,
+    schedule: super::results_reveal::Schedule,
+    timing: super::results_reveal::RevealTiming,
+    shown: Option<usize>,
 }
 
 impl ResultsScreen {
     pub fn new(env: Env, data: ResultsData, actions: ResultsActions) -> ResultsScreen {
+        // The grade revealed only on a play just finished, and never
+        // under reduced motion (`results_reveal.rs`).
+        let timing = super::results_reveal::RevealTiming::from_env(&env);
+        let reveal = data
+            .reveal
+            .clone()
+            .filter(|_| data.kind == ResultsKind::Play && !env.reduced())
+            .map(|r| Revealing {
+                schedule: super::results_reveal::Schedule::new(r.ladder.len(), r.earned, timing),
+                data: r,
+                timing,
+                shown: None,
+            });
         ResultsScreen {
             live: Default::default(),
             env,
@@ -140,7 +215,16 @@ impl ResultsScreen {
             stage: None,
             stage_shown: Default::default(),
             stage_lines: Default::default(),
+            reveal,
+            landed: false,
+            swallow: false,
+            grade_at: Default::default(),
         }
+    }
+
+    /// Whether the grade is being revealed (tests).
+    pub fn revealing(&self) -> bool {
+        self.reveal.is_some()
     }
 
     /// The layout's size and zoom ([`super::compact_fit`]).
@@ -169,6 +253,8 @@ impl ResultsScreen {
         if self.compact && self.zoom != 1.0 {
             call(&mut root, "zoom", &[self.zoom]);
         }
+        // The grade being revealed: as it is now, from the first frame.
+        self.paint_reveal(&mut root);
         root
     }
 
@@ -494,42 +580,40 @@ impl ResultsScreen {
         // The grade's box sized to the grade (a letter about 0.58 em in
         // the bold face), no wider than 120; the score after it, made
         // smaller if it would pass the column.
-        // Stars come from the system's fonts (the theme's face leaves
-        // them out): about an em each, not a letter's 0.6.
-        let width = |text: &str| {
-            text.chars()
-                .map(|c| {
-                    if matches!(c, '★' | '☆') {
-                        64.0
-                    } else {
-                        look::mono_width(&c.to_string(), 64.0) * 1.15
-                    }
-                })
-                .sum::<f32>()
-        };
-        let full = match words {
-            Some((a, b)) => width(a).max(width(b)),
-            None => width(&d.grade),
-        };
-        // Two lines: each half the box's height at most, and up to 190
-        // wide, the score after them.
-        let zoom = match words {
-            Some(_) => (190.0 / full.max(1.0)).min(0.45),
-            None => (120.0 / full.max(1.0)).min(1.0),
-        };
+        let (full, zoom) = grade_fit(&d.grade);
         let mut second = None;
+        // A grade revealed may pass through a grade of two words: its
+        // second line is there, empty until then (round AN).
+        let two_words_ahead = self
+            .reveal
+            .as_ref()
+            .is_some_and(|r| r.data.ladder.iter().any(|g| g.contains(' ')));
         if let Some(g) = part(&mut score, "Grade") {
+            let [gx, gy] = [g.current().pos[0], g.current().pos[1]];
+            self.grade_at.set([gx, gy, ty]);
             call(g, "zoom", &[zoom]);
             if let Some((_, word)) = words {
                 let line = 64.0 * zoom;
-                let y = g.current().pos[1];
-                call(g, "y", &[y - line * 0.52]);
+                call(g, "y", &[gy - line * 0.52]);
                 let below = env.text("Grade2", &UiText::data(word), line, 700, "Gold");
-                second = Some((below, ty + y + line * 0.52));
+                second = Some((below, ty + gy + line * 0.52));
+            } else if two_words_ahead {
+                let below = env.text("Grade2", "", 64.0, 700, "Gold");
+                second = Some((below, ty + gy));
             }
         }
         if let Some((below, y)) = second {
             children.push(left(below, 0.0, y));
+        }
+        // The next grade's ghost, behind the grade (the reveal's sign,
+        // where it is the ghost).
+        if self.reveal.as_ref().is_some_and(|r| {
+            r.timing.sign == super::results_reveal::Sign::Ghost
+        }) {
+            let [gx, gy, _] = self.grade_at.get();
+            let mut ghost = left(env.text("GradeGhost", "", 64.0, 700, "Gold"), gx, ty + gy);
+            ghost.visible = false;
+            children.push(ghost);
         }
         let grade_w = full * zoom;
         if let Some(sc) = part(&mut score, "Score") {
@@ -1514,6 +1598,206 @@ pub fn signed(v: impl Into<f64>, decimals: usize) -> String {
     }
 }
 
+/// The grade revealed on the screen (round AN, `results_reveal.rs`): each
+/// frame's grade, sign and numbers put on the tree as built; at the end
+/// the tree as built again and the shell told.
+impl ResultsScreen {
+    /// The reveal at the screen's age on `root`; done, or none to reveal,
+    /// the shell told the grade landed.
+    fn reveal_step(&mut self, root: &mut Actor, cx: &mut Cx) {
+        match self.paint_reveal(root) {
+            Painted::Done => self.finish_reveal(root, cx),
+            // Landing: the line said as the grade lands.
+            Painted::Landing => self.tell_landed(cx),
+            Painted::Climbing => {}
+        }
+    }
+
+    /// The reveal's frame at the screen's age put on `root` (nothing
+    /// where it is done).
+    fn paint_reveal(&mut self, root: &mut Actor) -> Painted {
+        let Some(r) = self.reveal.as_mut() else {
+            return Painted::Done;
+        };
+        let f = r.schedule.at(f64::from(self.age), &r.data.shares);
+        if f.done {
+            return Painted::Done;
+        }
+        let look = super::results_reveal::look(&f, &r.timing);
+        let grade = r.data.ladder.get(f.grade).cloned().unwrap_or_default();
+        let ghost = look
+            .ghost
+            .and_then(|(n, alpha, zoom)| Some((r.data.ladder.get(n)?.clone(), alpha, zoom)));
+        let (score, stats) = (
+            r.data.score.map(|c| c.text_at(f.share)),
+            r.data
+                .stats
+                .iter()
+                .map(|c| c.map(|c| c.text_at(f.share)))
+                .collect::<Vec<_>>(),
+        );
+        r.shown = Some(f.grade);
+        self.show_grade(root, &grade, look.zoom, look.flash);
+        self.show_ghost(root, ghost);
+        self.show_numbers(root, score.as_deref(), &stats);
+        self.show_after(root, look.after);
+        if f.land.is_some() {
+            Painted::Landing
+        } else {
+            Painted::Climbing
+        }
+    }
+
+    /// Everything shown as built, the shell told: the reveal's end, or a
+    /// press that skipped it, or another screen over this one.
+    fn finish_reveal(&mut self, root: &mut Actor, cx: &mut Cx) {
+        if self.reveal.take().is_some() {
+            let grade = self.data.grade.clone();
+            self.show_grade(root, &grade, 1.0, 0.0);
+            self.show_ghost(root, None);
+            let score = self.data.score.clone();
+            let stats: Vec<Option<String>> =
+                self.data.stats.iter().map(|(_, v)| Some(v.clone())).collect();
+            self.show_numbers(root, Some(&score), &stats);
+            self.show_after(root, 1.0);
+        }
+        self.tell_landed(cx);
+    }
+
+    /// The shell told, once, that the grade landed.
+    fn tell_landed(&mut self, cx: &mut Cx) {
+        if std::mem::replace(&mut self.landed, true) {
+            return;
+        }
+        if let Some(landed) = self.actions.landed.clone() {
+            let env = self.env.clone();
+            landed(&env, cx);
+        }
+    }
+
+    /// `grade` in the grade's place, as built at `zoom` 1 and `flash` 0;
+    /// grown by `zoom` about its middle, its color `flash` of the way to
+    /// white.
+    fn show_grade(&self, root: &mut Actor, grade: &str, zoom: f32, flash: f32) {
+        let [gx, gy, ty] = self.grade_at.get();
+        let (full, fit) = grade_fit(grade);
+        let words = grade.split_once(' ');
+        let first = words.map_or(grade, |(a, _)| a);
+        let line = 64.0 * fit;
+        let gold = self.env.color("Gold");
+        let color: [f32; 4] = std::array::from_fn(|i| {
+            if i == 3 {
+                gold[3]
+            } else {
+                gold[i] + (1.0 - gold[i]) * flash.clamp(0.0, 1.0)
+            }
+        });
+        // Grown about its middle (it is placed by its left edge).
+        let x = gx - full * fit * (zoom - 1.0) / 2.0;
+        if let Some(b) = hit::find_mut(root, "ScoreBox") {
+            set_text(b, "Grade", &String::from(UiText::data(first)));
+            if let Some(g) = part(b, "Grade") {
+                call(g, "zoom", &[fit * zoom]);
+                let y = if words.is_some() { gy - line * 0.52 } else { gy };
+                call(g, "xy", &[x, y]);
+                call(g, "diffuse", &color);
+            }
+        }
+        if let Some(g2) = hit::find_mut(root, "Grade2") {
+            let second = words.map_or("", |(_, b)| b);
+            set_text(g2, "Grade2", &String::from(UiText::data(second)));
+            // Made at the final grade's line (its second word's), or at
+            // 64 where only a grade on the way has two words.
+            let made = match self.data.grade.split_once(' ') {
+                Some(_) => 64.0 * grade_fit(&self.data.grade).1,
+                None => 64.0,
+            };
+            call(g2, "zoom", &[line * zoom / made]);
+            call(g2, "xy", &[x, ty + gy + line * 0.52]);
+            call(g2, "diffuse", &color);
+        }
+    }
+
+    /// The next grade's ghost behind the grade: `(grade, opacity, zoom)`,
+    /// or none.
+    fn show_ghost(&self, root: &mut Actor, ghost: Option<(String, f32, f32)>) {
+        let [gx, gy, ty] = self.grade_at.get();
+        let Some(a) = hit::find_mut(root, "GradeGhost") else {
+            return;
+        };
+        let Some((grade, alpha, zoom)) = ghost else {
+            a.visible = false;
+            return;
+        };
+        let (full, fit) = grade_fit(&grade);
+        let first = grade.split_once(' ').map_or(grade.as_str(), |(a, _)| a);
+        set_text(a, "GradeGhost", &String::from(UiText::data(first)));
+        a.visible = true;
+        call(a, "zoom", &[fit * zoom]);
+        call(a, "xy", &[gx - full * fit * (zoom - 1.0) / 2.0, ty + gy]);
+        call(a, "basealpha", &[alpha.clamp(0.0, 1.0)]);
+    }
+
+    /// The big number and the stats' counted values (`None`: as built).
+    fn show_numbers(&self, root: &mut Actor, score: Option<&str>, stats: &[Option<String>]) {
+        if let Some(score) = score
+            && let Some(b) = hit::find_mut(root, "ScoreBox")
+        {
+            set_text(b, "Score", score);
+        }
+        for (i, v) in stats.iter().enumerate() {
+            if let Some(v) = v {
+                let name = format!("StatValue{i}");
+                if let Some(a) = hit::find_mut(root, &name) {
+                    set_text(a, &name, v);
+                }
+            }
+        }
+    }
+
+    /// The lamp and the next letter's line, `alpha` of the way in (they
+    /// come in as the grade lands).
+    fn show_after(&self, root: &mut Actor, alpha: f32) {
+        for name in ["Lamp", "NextGrade"] {
+            if let Some(a) = hit::find_mut(root, name) {
+                call(a, "basealpha", &[alpha.clamp(0.0, 1.0)]);
+            }
+        }
+    }
+
+    /// Whether `input` is a press that skips the reveal (any key or
+    /// button, a tap, a click); a pointer's press swallows the rest of
+    /// its gesture.
+    fn skips(&mut self, input: &Input) -> Option<bool> {
+        use crate::Gesture;
+        if self.swallow
+            && let Input::Pointer { gesture, .. } = input
+        {
+            if matches!(
+                gesture,
+                Gesture::Tap
+                    | Gesture::Release
+                    | Gesture::DragEnd { .. }
+                    | Gesture::Flick { .. }
+                    | Gesture::Cancel
+            ) {
+                self.swallow = false;
+            }
+            return Some(false);
+        }
+        self.reveal.as_ref()?;
+        match input {
+            Input::Pointer {
+                gesture: Gesture::Press,
+                ..
+            } => Some(true),
+            Input::Menu { repeat: false, .. } | Input::Activate { .. } => Some(false),
+            Input::Key(k) if k.down && !k.repeat && !k.composing => Some(false),
+            _ => None,
+        }
+    }
+}
+
 impl Drop for ResultsScreen {
     fn drop(&mut self) {
         // A stage's standings go with its results.
@@ -1521,6 +1805,12 @@ impl Drop for ResultsScreen {
             && let Ok(mut st) = self.env.state.try_borrow_mut()
         {
             st.stage = None;
+        }
+        // A grade being revealed goes with them too.
+        if self.reveal.is_some()
+            && let Ok(mut st) = self.env.state.try_borrow_mut()
+        {
+            st.revealing = false;
         }
     }
 }
@@ -1560,9 +1850,18 @@ impl Screen for ResultsScreen {
         root
     }
 
-    /// Frames until it has settled (its clock is the frames').
+    /// Frames until it has settled (its clock is the frames') and its
+    /// grade landed.
     fn animating(&self) -> bool {
-        self.age < SETTLE || self.live.animating(&self.env)
+        self.age < SETTLE || self.reveal.is_some() || self.live.animating(&self.env)
+    }
+
+    /// Covered by another screen: the grade shown as it is (coming back,
+    /// everything is there).
+    fn shown(&mut self, shown: bool, root: &mut Actor, cx: &mut Cx) {
+        if !shown {
+            self.finish_reveal(root, cx);
+        }
     }
 
     /// The controller's walk (Down and Up along one list): Song list,
@@ -1606,6 +1905,8 @@ impl Screen for ResultsScreen {
         if self.env.state.borrow().screen != "results" {
             self.publish();
         }
+        self.reveal_step(root, cx);
+        self.env.state.borrow_mut().revealing = self.reveal.is_some();
         self.stage_update(root, cx);
     }
 
@@ -1641,6 +1942,16 @@ impl Screen for ResultsScreen {
             // screen, and a tap mashed at the end lands on a button.
             Input::Activate { .. } if settling => return Handled::Yes,
             _ => {}
+        }
+        // The grade being revealed: any press shows everything at once,
+        // and does nothing else (round AN).
+        if let Some(pointer) = self.skips(input) {
+            if self.reveal.is_some() {
+                self.finish_reveal(root, cx);
+                self.swallow = pointer;
+                self.env.state.borrow_mut().revealing = false;
+            }
+            return Handled::Yes;
         }
         if let Some(h) = self.stage_input(input, root, cx) {
             return h;

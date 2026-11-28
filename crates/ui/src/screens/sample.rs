@@ -482,6 +482,7 @@ pub fn results() -> ResultsData {
         panel_set: 0,
         song,
         kind: Default::default(),
+        reveal: None,
     }
 }
 

@@ -515,6 +515,14 @@ impl GameLoop {
         }
     }
 
+    /// The results' grade landed: their line said, where it waited for
+    /// it (round AN).
+    pub(crate) fn say_results_line(&mut self) {
+        if let Some(s) = self.session.as_mut() {
+            s.say_results_line();
+        }
+    }
+
     /// The play taken back (a restart's sound and music).
     pub(crate) fn take_session(&mut self) -> Option<PlaySession> {
         self.session.take()

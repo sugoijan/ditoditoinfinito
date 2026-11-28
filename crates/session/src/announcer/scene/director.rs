@@ -1170,8 +1170,15 @@ impl<H: SceneHost> Director<H> {
             song_list: Some(back),
             replay: None,
             offset: None,
+            landed: None,
         };
-        let results = ResultsScreen::new(env.clone(), scene.data.clone(), actions);
+        // A scene's results show their grade at once: its line is said
+        // on the scene's own clock.
+        let data = ddi_ui::screens::data::ResultsData {
+            reveal: None,
+            ..scene.data.clone()
+        };
+        let results = ResultsScreen::new(env.clone(), data, actions);
         let frame = self.frame(env, n, &scene.caption.text());
         if !self.show(frame, results, Some(scene.mark)) {
             return self.give_up(n, ms::status_no_results());

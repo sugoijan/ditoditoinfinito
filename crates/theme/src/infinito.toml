@@ -208,6 +208,38 @@ numbers_weight = 800
 "Results.Panels.X" = 464
 "Results.Panels.Width" = 784
 "Results.Bar.Y" = 584
+# Numbers that count (round AN; drawing only: what is judged, kept or
+# sent never waits for them). The play's score runs toward its value: a
+# change counts in CatchUp seconds, one larger than LargeShare of the
+# number in Large seconds (`ddi_actor::count`).
+"Count.Score.CatchUp" = 0.2
+"Count.Score.Large" = 0.1
+"Count.Score.LargeShare" = 0.25
+# The results' grade revealed (a play just finished): Delay after the
+# screen opens it climbs from the ruleset's worst grade, one step at a
+# time, its waits growing from First to Last so that the top grade comes
+# Total seconds after the first; it stops on the grade earned when the
+# next would have come. Before each step, and so before the stop, the
+# grade gives the same sign for Breath seconds (at most BreathShare of
+# the wait): Sign 0 swells it by Swell, 1 shows the next grade's ghost,
+# Ghost its opacity at the full breath, GhostZoom its size as it comes
+# (closing to a quarter of that around the grade). A step pops it by Pop over Step
+# seconds, the numbers counting to that grade's floor with it; the stop
+# lands it over Land seconds, the numbers counting to their values, the
+# lamp and the next letter's line coming in (`results_reveal.rs`).
+"Reveal.Delay" = 0.3
+"Reveal.Total" = 2.2
+"Reveal.First" = 0.06
+"Reveal.Last" = 0.62
+"Reveal.Breath" = 0.34
+"Reveal.BreathShare" = 0.65
+"Reveal.Sign" = 1
+"Reveal.Swell" = 0.18
+"Reveal.Ghost" = 0.45
+"Reveal.GhostZoom" = 1.6
+"Reveal.Pop" = 0.16
+"Reveal.Step" = 0.14
+"Reveal.Land" = 0.5
 # The start prompt's card, and its loading screen's "Loading" (lower right).
 "Prompt.Width" = 560
 "Prompt.Loading.Size" = 15

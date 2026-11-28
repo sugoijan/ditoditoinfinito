@@ -440,6 +440,8 @@ pub fn results_data(p: &PlayInfo) -> ResultsData {
     stats.push((rm::max_combo().into(), r.max_combo.to_string()));
     stats.extend(flare_stat(r));
     stats.extend(ffr_stats(r));
+    // (Where DDI's lines start: they count up as the grade is revealed.)
+    let ddi_lines = stats.len();
     stats.extend(ddi_stats(r, percent));
     stats.push((
         // Early and Late under DDI, never Fast and Slow.
@@ -527,6 +529,7 @@ pub fn results_data(p: &PlayInfo) -> ResultsData {
     // The main set, whatever the setting says: the others wait for a
     // picker (the tabs went; `Settings::results_panels` stays for it).
     let panel_set = 0;
+    let stats_len = stats.len();
     ResultsData {
         // The chart, the ruleset by its name and the autoplay's mark:
         // data, each as named everywhere.
@@ -585,7 +588,115 @@ pub fn results_data(p: &PlayInfo) -> ResultsData {
         panel_set,
         song: p.song.clone(),
         kind: Default::default(),
+        reveal: grade_reveal(r, p.ruleset, p.autoplay, percent, ddi_lines, stats_len),
     }
+}
+
+/// How `r`'s grade is revealed on its results ([`super::results_reveal`]):
+/// the ruleset's grades worst first (a bot's best as a bot's), the one
+/// earned, each one's floor's share, and the numbers counted (the big
+/// one; DDI's lines, from `ddi_lines` of `stats` stats). None where there
+/// is nothing to climb: failed, quit, a grade outside the ruleset's (or
+/// none), a ladder of one.
+pub fn grade_reveal(
+    r: &Results,
+    ruleset: &Ruleset,
+    autoplay: bool,
+    percent: bool,
+    ddi_lines: usize,
+    stats: usize,
+) -> Option<super::data::GradeReveal> {
+    use super::data::{CountForm, Counted, GradeReveal};
+    use ddi_engine::rules::{GradeBasis, GradeRule, ddi};
+    if r.failed || r.quit || r.grade.is_empty() {
+        return None;
+    }
+    let table = &ruleset.grades;
+    let is_ddi = table.rule == Some(GradeRule::Ddi);
+    // Worst first, each with its floor where it has one.
+    let mut ladder: Vec<(String, Option<f64>)> = table
+        .tiers
+        .iter()
+        .rev()
+        .map(|(name, min)| (name.clone(), Some(*min)))
+        .collect();
+    ladder.extend(table.all_w2.iter().map(|g| (g.clone(), None)));
+    ladder.extend(table.all_w1.iter().map(|g| (g.clone(), None)));
+    if is_ddi {
+        ladder.push((ddi::ABSOLUTE_DITO.to_string(), None));
+    }
+    // A bot's best is a bot's (an autoplay graded so as it played,
+    // `Player::set_bot`, or a record kept as autoplayed).
+    let bot = is_ddi && (autoplay || r.grade == ddi::ABSOLUTE_BOT);
+    let earned = ladder
+        .iter()
+        .position(|(name, _)| *name == r.grade || (bot && ddi::bot_grade(name) == r.grade))?;
+    if ladder.len() < 2 {
+        return None;
+    }
+    // What the grades are read from (as `GradeTable::grade` reads it).
+    let basis = match table.basis {
+        GradeBasis::Money => r.score.money.unwrap_or(0) as f64,
+        GradeBasis::Percent => r.score.grade_percent.or(r.score.percent).unwrap_or(0.0),
+    };
+    let mut shares = Vec::with_capacity(ladder.len());
+    let mut last = 0.0;
+    for (_, floor) in &ladder {
+        if let Some(min) = floor {
+            last = if basis > 0.0 {
+                (min.max(0.0) / basis).clamp(0.0, 1.0)
+            } else {
+                0.0
+            };
+        }
+        shares.push(last);
+    }
+    let whole = |v: f64| Counted {
+        value: v,
+        form: CountForm::Whole,
+    };
+    let hundredths = |v: i64| Counted {
+        value: ddi::shown_hundredths(v) as f64,
+        form: CountForm::Hundredths,
+    };
+    let score = match (&r.score.ddi, r.score.money, r.score.percent) {
+        (Some(d), _, _) if percent => Some(hundredths(d.percent)),
+        (Some(d), _, _) => Some(whole(d.score as f64)),
+        (None, Some(m), _) => Some(whole(m as f64)),
+        // As written ("{:.2}%"): rounded to hundredths.
+        (None, None, Some(p)) => Some(Counted {
+            value: (p * 10_000.0).round(),
+            form: CountForm::Hundredths,
+        }),
+        _ => None,
+    };
+    // DDI's lines ([`ddi_stats`]): the score or the percent, the
+    // accuracy, the combo part.
+    let mut counted = vec![None; stats];
+    if let Some(d) = &r.score.ddi
+        && ddi_lines + 3 <= stats
+    {
+        counted[ddi_lines] = Some(if percent {
+            whole(d.score as f64)
+        } else {
+            hundredths(d.percent)
+        });
+        counted[ddi_lines + 1] = Some(hundredths(d.accuracy));
+        counted[ddi_lines + 2] = Some(whole(d.combo as f64));
+    }
+    let mut names: Vec<String> = ladder.into_iter().map(|(name, _)| name).collect();
+    if bot {
+        for n in &mut names {
+            *n = ddi::bot_grade(n).to_string();
+        }
+    }
+    Some(GradeReveal {
+        ladder: names,
+        earned,
+        shares,
+        score,
+        stats: counted,
+    })
 }
 
 /// A DDR A play's FLARE rank and FLARE SKILL points, as the results'
@@ -1157,6 +1268,83 @@ mod tests {
             i.autoplay = auto;
             assert_eq!(results_data(&i).next_grade, None);
         }
+    }
+
+    /// Round AN: the grade revealed climbs the ruleset's own ladder from
+    /// its worst (DDI's D to Absolute Dito, a bot's as a bot's; ITG's D
+    /// to its four stars), the numbers' share at each grade its floor's
+    /// over the play's percent; DDI's lines counted; nothing to reveal
+    /// failed, quit or without a grade of the ladder.
+    #[test]
+    fn the_grade_revealed_climbs_the_ruleset_s_ladder() {
+        use ddi_engine::rules::ddi::{self, DdiOptions, DdiResult, DdiScoreView, Lamp};
+        use ddi_engine::rules::presets;
+        ddi_platform::storage::install(std::rc::Rc::new(
+            ddi_platform::storage::MemoryStore::default(),
+        ));
+        let layout = single();
+        let rules = ddi::ruleset(&DdiOptions::default());
+        let mut r = results([180, 100, 20, 0, 0, 0]);
+        let max = ddi::full_combo_points(300);
+        let view = DdiScoreView::of(13_500, 15_000, 0).with_max(max).with_combo(max);
+        r.score = ScoreView {
+            percent: Some(view.fraction()),
+            ddi: Some(view),
+            ..ScoreView::default()
+        };
+        r.grade = "S".into();
+        r.ddi = Some(DdiResult {
+            lamp: Lamp::FullCombo,
+            sides: [[0, 0]; 6],
+        });
+        let d = results_data(&info(&r, &rules, &layout));
+        let g = d.reveal.clone().unwrap();
+        assert_eq!(
+            g.ladder,
+            ["D", "C", "B", "A", "S", "SS", "SSS", "Absolute Dito"]
+        );
+        assert_eq!(g.earned, 4);
+        // 91.00 %: S's floor is 89.00 of it, A's 75.00.
+        assert!((g.shares[4] - 0.89 / 0.91).abs() < 1e-9, "{:?}", g.shares);
+        assert!((g.shares[3] - 0.75 / 0.91).abs() < 1e-9);
+        assert_eq!((g.shares[0], g.shares[7]), (0.0, 1.0));
+        // While S is up, the percent shows S's floor.
+        let percent = g.stats.iter().flatten().find(|c| c.form == super::super::data::CountForm::Hundredths);
+        assert_eq!(percent.map(|c| c.text_at(g.shares[4])).as_deref(), Some("89.00%"));
+        assert_eq!(g.score.unwrap().text_at(1.0), d.score);
+        // Each counted line ends on what the results write.
+        for (c, (_, v)) in g.stats.iter().zip(&d.stats) {
+            if let Some(c) = c {
+                assert_eq!(&c.text_at(1.0), v);
+            }
+        }
+        // A bot's best is a bot's.
+        let mut auto = info(&r, &rules, &layout);
+        auto.autoplay = true;
+        let bot = results_data(&auto).reveal.unwrap();
+        assert_eq!(bot.ladder.last().map(String::as_str), Some("Absolute Bot"));
+        // An autoplay graded as a bot as it played: its best, the bot's.
+        let mut played = r.clone();
+        played.grade = ddi::ABSOLUTE_BOT.into();
+        let bot = results_data(&info(&played, &rules, &layout)).reveal.unwrap();
+        assert_eq!(bot.ladder[bot.earned], "Absolute Bot");
+        // None failed, quit, or without a grade of its ladder.
+        for (failed, quit, grade) in [(true, false, "S"), (false, true, "S"), (false, false, "")] {
+            let mut r = r.clone();
+            r.failed = failed;
+            r.quit = quit;
+            r.grade = grade.into();
+            assert_eq!(results_data(&info(&r, &rules, &layout)).reveal, None);
+        }
+        // ITG's ladder, worst first, to its four stars.
+        let itg = presets::itg();
+        let mut r = results([30, 4, 2, 1, 3, 5]);
+        r.grade = "A".into();
+        let g = results_data(&info(&r, &itg, &layout)).reveal.unwrap();
+        assert_eq!(g.ladder.first().map(String::as_str), Some("D"));
+        assert_eq!(g.ladder.last().map(String::as_str), Some("★★★★"));
+        assert_eq!(g.ladder[g.earned], "A");
+        assert_eq!(g.score.unwrap().text_at(1.0), "96.77%");
     }
 
     #[test]

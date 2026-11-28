@@ -178,7 +178,9 @@ fn play_mode_ends_with_the_play() {
         // The results came: the mouse over their Back is told a pointer
         // again (the menus lost the mouse with the play, a pointer they
         // asked for over the prompt forgotten with it).
-        shell.ui.update(3.0);
+        // (Past the grade's reveal, round AN: a press during it shows it
+        // whole and does nothing else.)
+        shell.ui.update(4.0);
         let back = shell.ui.visible_bounds("Back").expect("the results' Back");
         let out = shell.ui.handle(mouse(&shell.ui, PointerPhase::Move, back));
         assert!(

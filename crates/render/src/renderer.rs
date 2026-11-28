@@ -81,6 +81,8 @@ pub struct Renderer {
     hud: crate::hud::Hud,
     /// Where the last frame showed the HUD's parts.
     hud_spots: crate::hud::HudSpots,
+    /// The HUD's score as it counts (`crate::score_count`).
+    score_count: Option<crate::score_count::ScoreCount>,
     /// [`SkinBlending::Offscreen`]: every frame is drawn offscreen, while
     /// skins are drawn ([`Renderer::set_skins_drawn`]).
     offscreen: Option<Offscreen>,
@@ -154,6 +156,7 @@ impl Renderer {
             text: TextPipeline::new(device, queue, scene_format, fonts),
             hud: crate::hud::Hud::new(device, queue, scene_format, srgb),
             hud_spots: Default::default(),
+            score_count: None,
             offscreen_format: offscreen.as_ref().map(|_| scene_format),
             offscreen,
             format,
@@ -699,6 +702,7 @@ impl Renderer {
     /// Start a new play without life trails or a combo pulse from its predecessor.
     pub fn reset_hud(&mut self) {
         self.hud.reset();
+        self.score_count = None;
     }
 
     /// Encode a full frame into `view` (`width × height` pixels); skins'
@@ -772,6 +776,20 @@ impl Renderer {
         // put it there), so it dims the chat in the lanes as before.
         let overlay_at =
             (self.background.has_overlay() && !back.is_empty()).then_some(back.len());
+        // The score shown: counting toward the play's (none in a preview).
+        let shown_score = if opts.preview.is_none() {
+            crate::score_count::ScoreCount::shown(
+                &mut self.score_count,
+                frame,
+                opts.ddi_percent,
+                opts.score_count,
+                opts.reduced_motion,
+                opts.hud_time.unwrap_or(frame.song_time),
+            )
+        } else {
+            self.score_count = None;
+            None
+        };
         scene::build_into(
             &mut scene,
             frame,
@@ -783,6 +801,7 @@ impl Renderer {
             layer.as_deref_mut(),
             (back, &self.stage_mask),
             overlay_at,
+            shown_score,
         );
         if opts.preview.is_none() {
             // Their bands as the play's field's: its filter's darkness,

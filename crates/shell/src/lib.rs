@@ -105,6 +105,7 @@ pub fn render_options(settings: &Settings) -> RenderOptions {
         preview: None,
         ghost: None,
         ddi_percent: settings.ddi_percent(),
+        score_count: Some(ddi_theme::score_count()),
         no_field: false,
         opponents_up_to_eight: settings.opponent_fields
             == ddi_ui::state::settings::OpponentFields::UpToEight,

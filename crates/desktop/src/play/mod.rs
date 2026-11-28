@@ -38,6 +38,10 @@ use ddi_ui::state::history::{Autoplay, Plays};
 use ddi_ui::state::settings::Settings;
 
 use crate::audio::Audio;
+
+/// A play's results' line waiting for their grade (round AN).
+pub type ResultsLine =
+    ddi_session::play::ResultsLine<<Audio as ddi_platform::AudioBackend>::Buffer>;
 use load::Loaded;
 
 /// What to play.
@@ -258,6 +262,8 @@ impl Request {
             config.set_replay(r);
         }
         config.seat = self.seat.as_deref().cloned();
+        // The results' line waits for their grade where they reveal it.
+        config.results_line_waits = self.purpose().reveals_grade();
         config
     }
 
@@ -675,6 +681,12 @@ impl Play {
     /// they show.
     pub fn into_sound(self) -> Audio {
         self.session.into_sound()
+    }
+
+    /// [`Play::into_sound`], with the results' line where it waits for
+    /// their grade to land (round AN).
+    pub fn into_sound_and_line(self) -> (Audio, Option<ResultsLine>) {
+        self.session.into_sound_and_line()
     }
 
     /// Keeps the play in the history, once.
