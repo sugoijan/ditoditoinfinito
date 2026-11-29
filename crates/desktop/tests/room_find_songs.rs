@@ -229,12 +229,40 @@ impl World {
     fn until(&mut self, what: &str, done: impl Fn(&World) -> bool) {
         let started = std::time::Instant::now();
         while !done(self) {
-            assert!(
-                started.elapsed().as_secs() < 60,
-                "never {what}: {:?} {:?}",
-                self.h.ui.layers(),
-                self.h.texts()
-            );
+            if started.elapsed().as_secs() >= 60 {
+                // What each side knows, so that the stall says where it
+                // is: both clients' uploads, the fake shares' connections
+                // and requests, the store's items, and this process's
+                // threads where the system lists them.
+                eprintln!("alice: {}", self.alice.borrow().song_uploads_report());
+                eprintln!("bob: {}", self.bob.borrow().song_uploads_report());
+                eprintln!("told: {:?}", self.told);
+                for (id, made) in self.shares.made() {
+                    eprintln!(
+                        "share {id}: auth {}, finished {}, files {:?}",
+                        made.auth,
+                        made.finished,
+                        made.files
+                            .iter()
+                            .map(|f| f.keys().collect::<Vec<_>>())
+                            .collect::<Vec<_>>()
+                    );
+                }
+                for line in self.shares.log() {
+                    eprintln!("shares: {line}");
+                }
+                eprintln!(
+                    "kept for the room: {:?}",
+                    ddi_desktop::sources::rooms::kept()
+                );
+                eprintln!("threads: {}", threads());
+                eprintln!("page: {}", common::ui::page_items(&self.env));
+                panic!(
+                    "never {what}: {:?} {:?}",
+                    self.h.ui.layers(),
+                    self.h.texts()
+                );
+            }
             std::thread::sleep(std::time::Duration::from_millis(10));
             self.step();
         }
@@ -244,13 +272,14 @@ impl World {
         self.h.texts().iter().any(|t| t.contains(text))
     }
 
-    /// The page's item `key` (`button:add:0`) tapped.
+    /// The page's item `key` (`button:add:0`) tapped, once a tap would do
+    /// something to it (`common::ui::page_item`: not off while a search
+    /// runs).
     fn press(&mut self, key: &str) {
-        let items = self.env.state.borrow().page_items.clone();
-        let i = items
-            .iter()
-            .position(|k| k == key)
-            .unwrap_or_else(|| panic!("no {key} in {items:?}"));
+        self.until(&format!("{key} on"), |w| {
+            common::ui::page_item(&w.env, key).is_some()
+        });
+        let i = common::ui::page_item(&self.env, key).unwrap();
         self.h.tap(PointerKind::Mouse, &format!("Item{i}"));
         self.step();
     }
@@ -272,6 +301,37 @@ impl World {
     fn available(&self, title: &str) -> bool {
         self.entry(title).is_some_and(|e| e.available())
     }
+}
+
+/// This process's threads, each with its name, state and what it waits
+/// in, where the system lists them (Linux's `/proc`); else nothing.
+fn threads() -> String {
+    let Ok(tasks) = std::fs::read_dir("/proc/self/task") else {
+        return "(not listed here)".into();
+    };
+    let mut out = Vec::new();
+    for t in tasks.flatten() {
+        let p = t.path();
+        let read = |f: &str| {
+            std::fs::read_to_string(p.join(f))
+                .unwrap_or_default()
+                .trim()
+                .to_string()
+        };
+        let stat = read("stat");
+        let state = stat
+            .rsplit_once(") ")
+            .and_then(|(_, rest)| rest.split_whitespace().next())
+            .unwrap_or("?")
+            .to_string();
+        out.push(format!(
+            "{} {:?} {state} {}",
+            t.file_name().to_string_lossy(),
+            read("comm"),
+            read("wchan")
+        ));
+    }
+    out.join("; ")
 }
 
 /// The store's item of fetched song `id`, and whether it is held.

@@ -178,13 +178,14 @@ impl Run {
         self.pictures.shot(&mut self.h.ui, SIZE, name);
     }
 
-    /// The page's item `key` (`button:play:0`) tapped.
+    /// The page's item `key` (`button:play:0`) tapped, once a tap would
+    /// do something to it (`common::ui::page_item`: not off while a
+    /// search runs).
     fn press(&mut self, key: &str) {
-        let items = self.env.state.borrow().page_items.clone();
-        let i = items
-            .iter()
-            .position(|k| k == key)
-            .unwrap_or_else(|| panic!("no {key} in {items:?}"));
+        self.until(&format!("{key} on"), |r| {
+            common::ui::page_item(&r.env, key).is_some()
+        });
+        let i = common::ui::page_item(&self.env, key).unwrap();
         self.h.tap(PointerKind::Mouse, &format!("Item{i}"));
         self.h.run(0.1);
     }

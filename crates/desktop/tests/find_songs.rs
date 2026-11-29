@@ -74,13 +74,16 @@ fn scratch(name: &str) -> PathBuf {
     dir.canonicalize().unwrap()
 }
 
-/// The page's item `key` (`button:play:0`) tapped.
+/// The page's item `key` (`button:play:0`) tapped, once a tap would do
+/// something to it (`common::ui::page_item`: not off while a search
+/// runs).
 fn press(h: &mut Harness, env: &ddi_ui::screens::Env, key: &str) {
-    let items = env.state.borrow().page_items.clone();
-    let i = items
-        .iter()
-        .position(|k| k == key)
-        .unwrap_or_else(|| panic!("no {key} in {items:?}"));
+    until(
+        h,
+        &format!("{key} on (at first {})", common::ui::page_items(env)),
+        |_| common::ui::page_item(env, key).is_some(),
+    );
+    let i = common::ui::page_item(env, key).unwrap();
     h.tap(PointerKind::Mouse, &format!("Item{i}"));
     h.run(0.1);
 }

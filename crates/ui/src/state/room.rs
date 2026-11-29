@@ -4543,6 +4543,38 @@ impl RoomClient {
         }
     }
 
+    /// What this device knows of its songs' uploads, for a test that
+    /// gives up waiting for one (diagnostics only): each entry of the
+    /// list with its status, whether the library here has it, and this
+    /// device's sharing of it; the uploads not yet taken by the shell.
+    pub fn song_uploads_report(&self) -> String {
+        let s = self.state();
+        let entries: Vec<String> = s
+            .songs
+            .entries
+            .iter()
+            .map(|e| {
+                format!(
+                    "{} {:?} by {:?} (me {:?}) status {:?} library {} sharing {:?}",
+                    e.id.0,
+                    e.card.title,
+                    e.by,
+                    self.me,
+                    e.status,
+                    self.library.contains_key(e.key.as_str()),
+                    self.song_sharing.get(&e.id)
+                )
+            })
+            .collect();
+        format!(
+            "link {:?}, {} library songs, uploads queued {}, entries [{}]",
+            self.link_state(),
+            self.library.len(),
+            self.uploads.len(),
+            entries.join("; ")
+        )
+    }
+
     /// Whether this device's upload of entry `song` failed and may be
     /// tried again.
     pub fn may_retry_song(&self, song: RoomSongId) -> bool {

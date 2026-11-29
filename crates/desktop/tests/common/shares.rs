@@ -27,6 +27,9 @@ pub struct Made {
 struct State {
     shares: BTreeMap<String, Made>,
     next: u32,
+    /// What each connection did, in order (`#2 PUT /api/s/… 200`), for a
+    /// test that gives up waiting ([`FakeShares::log`]).
+    log: Vec<String>,
 }
 
 /// The fake's handle: its base URL and what it was sent.
@@ -46,10 +49,19 @@ impl FakeShares {
         std::thread::Builder::new()
             .name("fake-shares".into())
             .spawn(move || {
-                for stream in listener.incoming().flatten() {
+                for (n, stream) in listener.incoming().enumerate() {
+                    let stream = match stream {
+                        Ok(stream) => stream,
+                        Err(e) => {
+                            note(&s, format!("#{n} not accepted: {e}"));
+                            continue;
+                        }
+                    };
+                    note(&s, format!("#{n} accepted"));
                     let s = s.clone();
                     std::thread::spawn(move || {
-                        let _ = serve(stream, &s);
+                        let end = serve(n, stream, &s);
+                        note(&s, format!("#{n} closed: {end:?}"));
                     });
                 }
             })
@@ -61,9 +73,19 @@ impl FakeShares {
     pub fn made(&self) -> BTreeMap<String, Made> {
         self.state.lock().unwrap().shares.clone()
     }
+
+    /// What its connections did, in order: each accepted, each request
+    /// read and answered, each closed and why.
+    pub fn log(&self) -> Vec<String> {
+        self.state.lock().unwrap().log.clone()
+    }
 }
 
-fn serve(stream: TcpStream, state: &Mutex<State>) -> std::io::Result<()> {
+fn note(state: &Mutex<State>, line: String) {
+    state.lock().unwrap().log.push(line);
+}
+
+fn serve(n: usize, stream: TcpStream, state: &Mutex<State>) -> std::io::Result<()> {
     let mut reader = BufReader::new(stream.try_clone()?);
     let mut out = stream;
     loop {
@@ -93,9 +115,11 @@ fn serve(stream: TcpStream, state: &Mutex<State>) -> std::io::Result<()> {
                 }
             }
         }
+        note(state, format!("#{n} {method} {path} ({length} bytes)"));
         let mut body = vec![0; length];
         reader.read_exact(&mut body)?;
         let (status, answer) = answer(state, &method, &path, &auth, body);
+        note(state, format!("#{n} {method} {path}: {status}"));
         write!(
             out,
             "HTTP/1.1 {status} X\r\nContent-Length: {}\r\nContent-Type: application/octet-stream\r\n\r\n",

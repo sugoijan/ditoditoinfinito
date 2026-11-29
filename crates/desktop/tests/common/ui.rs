@@ -153,3 +153,23 @@ pub fn results_shown(ui: &Ui) -> ResultsShown {
         offset: ui.actor("OffsetValue").is_some(),
     }
 }
+
+/// Where a page's item `key` (`button:play:0`) is among its items, once a
+/// press would do something to it: listed and not shown off. (A found
+/// song's Play and Add to room are off while its source's search runs,
+/// and its results may all be listed before the search says it is done:
+/// a tap on one then does nothing, which a test that waited only for the
+/// results took for a stall.)
+pub fn page_item(env: &Env, key: &str) -> Option<usize> {
+    let st = env.state.borrow();
+    if st.page_off.iter().any(|k| k == key) {
+        return None;
+    }
+    st.page_items.iter().position(|k| k == key)
+}
+
+/// What a page shows of its items, for a test that gives up on one.
+pub fn page_items(env: &Env) -> String {
+    let st = env.state.borrow();
+    format!("items {:?}, off {:?}", st.page_items, st.page_off)
+}

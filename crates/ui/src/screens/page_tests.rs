@@ -421,6 +421,9 @@ fn a_grayed_out_button_does_nothing() {
     h.push(PageScreen::new(env, "buttons", doc).with_shell(shell, Rc::default()));
     h.run(0.3);
     assert_eq!(state.borrow().page_items, ["button:off", "button:on"]);
+    // Said as off where tests look (a found song's buttons while its
+    // search runs: a test that pressed one took the press for a stall).
+    assert_eq!(state.borrow().page_off, ["button:off"]);
     h.key("ArrowDown", "ArrowDown");
     h.run(0.05);
     assert_eq!(state.borrow().page_focus, 0);

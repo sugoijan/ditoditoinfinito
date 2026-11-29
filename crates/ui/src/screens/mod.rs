@@ -263,6 +263,9 @@ pub struct ThemeState {
     /// index (-1: none), its height. The start prompt: its buttons'
     /// names (`Start`, `Device.defaults`).
     pub page_items: Vec<String>,
+    /// A page: those of its `page_items` shown off (a result's Play or
+    /// Add to room while a search runs), which a press does nothing to.
+    pub page_off: Vec<String>,
     /// Song select: plays start autoplayed.
     pub autoplay: bool,
     pub page_focus: i32,

@@ -1462,6 +1462,12 @@ impl PageScreen {
         st.compact = self.compact;
         st.scroll = self.scroll;
         st.page_items = self.items.iter().map(Self::item_key).collect();
+        st.page_off = self
+            .items
+            .iter()
+            .filter(|i| matches!(i, Item::Off(_)))
+            .map(Self::item_key)
+            .collect();
         st.page_focus = self.focus.map(|f| f as i32).unwrap_or(-1);
         st.page_height = self.total();
     }
