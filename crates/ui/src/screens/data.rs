@@ -1011,6 +1011,12 @@ pub struct Counted {
     /// In the form's units.
     pub value: f64,
     pub form: CountForm,
+    /// It counts from the screen's opening, through the laps, never
+    /// waiting for the grade (a score: the maintainer, 2026-11-29, "the
+    /// score doesn't really spoil the grade"); else it shows each grade's
+    /// floor on the wheel and counts as the grade lands (a percent or an
+    /// accuracy, which the letters read).
+    pub at_once: bool,
 }
 
 /// How a [`Counted`] is written.

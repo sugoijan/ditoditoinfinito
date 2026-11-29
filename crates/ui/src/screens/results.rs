@@ -164,15 +164,9 @@ pub struct ResultsScreen {
     /// The grade's place as built: its `[x, y]` in the score box and the
     /// box's top in the column.
     grade_at: std::cell::Cell<[f32; 3]>,
-}
-
-/// Where the reveal is, as a frame put it on the tree.
-enum Painted {
-    Climbing,
-    /// The grade has stopped and lands.
-    Landing,
-    /// Everything shown as built.
-    Done,
+    /// The screen's age the shell is told the grade landed at, after the
+    /// reveal ended by itself (`Reveal.SayAfter` past its end).
+    say_at: Option<f32>,
 }
 
 /// A grade being revealed: what it reveals, when, and the grade last put
@@ -224,6 +218,7 @@ impl ResultsScreen {
             stage_lines: Default::default(),
             reveal,
             landed: false,
+            say_at: None,
             swallow: false,
             grade_at: Default::default(),
         }
@@ -1638,31 +1633,48 @@ impl ResultsScreen {
     /// The reveal at the screen's age on `root`; done, or none to reveal,
     /// the shell told the grade landed.
     fn reveal_step(&mut self, root: &mut Actor, cx: &mut Cx) {
-        match self.paint_reveal(root) {
-            Painted::Done => self.finish_reveal(root, cx),
-            // Landing: the line said as the grade lands.
-            Painted::Landing => self.tell_landed(cx),
-            Painted::Climbing => {}
+        let Some(r) = &self.reveal else {
+            // Nothing revealed (or its end told already, or waiting for
+            // its beat): the line now, or when the beat is over.
+            if self.say_at.is_none_or(|at| self.age >= at) {
+                self.tell_landed(cx);
+            }
+            return;
+        };
+        let beat = r.timing.say_after as f32;
+        if self.paint_reveal(root) {
+            // Ended by itself: everything at rest, the line once every
+            // number tied to the grade has finished (the maintainer,
+            // 2026-11-29: "the announcer line could wait for the
+            // animation to finish before playing"), after its beat.
+            self.show_all(root);
+            if beat > 0.0 {
+                self.say_at = Some(self.age + beat);
+            } else {
+                self.tell_landed(cx);
+            }
         }
     }
 
     /// The reveal's frame at the screen's age put on `root` (nothing
     /// where it is done).
-    fn paint_reveal(&mut self, root: &mut Actor) -> Painted {
+    fn paint_reveal(&mut self, root: &mut Actor) -> bool {
         let Some(r) = self.reveal.as_mut() else {
-            return Painted::Done;
+            return true;
         };
         let f = r.schedule.at(f64::from(self.age), &r.data.shares);
         if f.done {
-            return Painted::Done;
+            return true;
         }
         let look = super::results_reveal::look(&f, &r.timing);
+        // A score counts from the opening; a percent with the wheel.
+        let shown = |c: &super::data::Counted| if c.at_once { f.count } else { f.share };
         let (score, stats) = (
-            r.data.score.map(|c| c.text_at(f.share)),
+            r.data.score.map(|c| c.text_at(shown(&c))),
             r.data
                 .stats
                 .iter()
-                .map(|c| c.map(|c| c.text_at(f.share)))
+                .map(|c| c.map(|c| c.text_at(shown(&c))))
                 .collect::<Vec<_>>(),
         );
         r.shown = Some(f.grade);
@@ -1676,16 +1688,19 @@ impl ResultsScreen {
         self.show_wheel(root, &ladder, look.wheel, look.flash, &timing);
         self.show_numbers(root, score.as_deref(), &stats);
         self.show_after(root, look.after);
-        if f.land.is_some() {
-            Painted::Landing
-        } else {
-            Painted::Climbing
-        }
+        false
     }
 
     /// Everything shown as built, the shell told: the reveal's end, or a
     /// press that skipped it, or another screen over this one.
     fn finish_reveal(&mut self, root: &mut Actor, cx: &mut Cx) {
+        self.show_all(root);
+        self.say_at = None;
+        self.tell_landed(cx);
+    }
+
+    /// Everything shown as built, the reveal over (the shell not told).
+    fn show_all(&mut self, root: &mut Actor) {
         if self.reveal.take().is_some() {
             if let Some(w) = hit::find_mut(root, "GradeWheel") {
                 w.visible = false;
@@ -1707,7 +1722,6 @@ impl ResultsScreen {
             self.show_numbers(root, Some(&score), &stats);
             self.show_after(root, 1.0);
         }
-        self.tell_landed(cx);
     }
 
     /// The shell told, once, that the grade landed.
@@ -1982,6 +1996,10 @@ impl Screen for ResultsScreen {
         }
         // The grade being revealed: any press shows everything at once,
         // and does nothing else (round AN).
+        if self.say_at.is_some() && self.reveal.is_none() {
+            self.say_at = None;
+            self.tell_landed(cx);
+        }
         if let Some(pointer) = self.skips(input) {
             if self.reveal.is_some() {
                 self.finish_reveal(root, cx);

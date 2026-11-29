@@ -224,7 +224,7 @@ numbers_weight = 800
 # after the laps; it stops on the grade earned when the next would have
 # come. Each step rolls the wheel on by a grade in Roll seconds (a better
 # grade from above with Up 0, the maintainer's pick, from below with 1;
-# the window Pitch tall), the numbers counting to that grade's floor with
+# the window Pitch tall), the percent and the accuracy counting to that grade's floor with
 # it (held at the worst's through the laps). Before each step of the
 # climb, and so before the stop, the wheel strains toward the next grade
 # for Breath seconds (at most BreathShare of the wait), creeping Creep of
@@ -248,6 +248,13 @@ numbers_weight = 800
 "Reveal.Pitch" = 70
 "Reveal.Flash" = 0.3
 "Reveal.Land" = 0.5
+# The scores (DDI's sum, its combo part, money) count from the screen's
+# opening to their values in Count seconds, whatever the grade; the
+# percent and the accuracy, which the letters read, stay with the wheel.
+"Reveal.Count" = 1.6
+# The results' line: said SayAfter seconds after the reveal ends (the
+# grade at rest, every number tied to it counted); at once on a skip.
+"Reveal.SayAfter" = 0
 # The start prompt's card, and its loading screen's "Loading" (lower right).
 "Prompt.Width" = 560
 "Prompt.Loading.Size" = 15

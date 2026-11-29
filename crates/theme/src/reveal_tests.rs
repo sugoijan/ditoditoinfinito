@@ -42,15 +42,18 @@ fn revealed() -> ResultsData {
         score: Some(Counted {
             value: 6_123_456.0,
             form: CountForm::Whole,
+            at_once: true,
         }),
         stats: vec![
             Some(Counted {
                 value: 8_690.0,
                 form: CountForm::Hundredths,
+                at_once: false,
             }),
             Some(Counted {
                 value: 8_812.0,
                 form: CountForm::Hundredths,
+                at_once: false,
             }),
             None,
         ],
@@ -97,13 +100,18 @@ fn the_grade_climbs_and_lands() {
     h.run(0.1);
     assert!(state.borrow().revealing);
     assert_eq!(grade(&h), "D");
-    assert_eq!(text(&h, "Score"), "0");
+    // The score counts from the opening; the percent waits at the
+    // grade's floor (D's: 0).
+    let first: i64 = text(&h, "Score").parse().unwrap();
+    assert!(first > 0 && first < 6_123_456, "{first}");
+    assert_eq!(text(&h, "StatValue0"), "0.00%");
     let mut seen = vec![grade(&h)];
     let mut last_score = 0_i64;
     // Whether the reveal still ran when the shell was told.
     let mut told_at: Option<bool> = None;
-    for _ in 0..400 {
+    for i in 0..400 {
         h.run(1.0 / 60.0);
+        let now = 0.1 + f64::from(i + 1) / 60.0;
         let g = grade(&h);
         if seen.last() != Some(&g) {
             seen.push(g);
@@ -111,15 +119,23 @@ fn the_grade_climbs_and_lands() {
         let score: i64 = text(&h, "Score").parse().unwrap();
         assert!(score >= last_score && score <= 6_123_456, "{score}");
         last_score = score;
-        // The line waits for the grade to land: said with A up, as its
-        // climb stops.
-        if !log.borrow().is_empty() {
+        // The score is the play's by 1.6 s, the grade still climbing and
+        // the percent held at its floor.
+        if (1.7..1.8).contains(&now) {
+            assert_eq!(text(&h, "Score"), "6123456");
+            assert!(state.borrow().revealing);
+            assert_ne!(text(&h, "StatValue0"), "86.90%");
+        }
+        // The line waits for the whole reveal: said once A is at rest
+        // and every number has finished counting.
+        if !log.borrow().is_empty() && told_at.is_none() {
             assert_eq!(grade(&h), "A");
-            told_at.get_or_insert(state.borrow().revealing);
+            assert_eq!(text(&h, "StatValue0"), "86.90%");
+            told_at = Some(state.borrow().revealing);
         }
     }
     assert_eq!(seen, ["D", "C", "B", "A"]);
-    assert_eq!(told_at, Some(true), "told as it lands, before the landing ends");
+    assert_eq!(told_at, Some(false), "told once the reveal is over");
     assert!(!state.borrow().revealing);
     assert_eq!(*log.borrow(), ["landed"]);
     assert_eq!(text(&h, "Score"), "6123456");
@@ -205,7 +221,10 @@ fn a_grade_of_two_words_lands_on_two_lines() {
     h.push(ResultsScreen::new(env.clone(), data.clone(), actions(&log)));
     h.run(0.1);
     // On the wheel until it lands: the grade's own place hidden.
-    assert_eq!((text(&h, "WheelA0"), text(&h, "WheelB0")), ("D".into(), String::new()));
+    assert_eq!(
+        (text(&h, "WheelA0"), text(&h, "WheelB0")),
+        ("D".into(), String::new())
+    );
     assert!(!h.actor("Grade").visible && !h.actor("Grade2").visible);
     assert!(h.actor("GradeWheel").visible);
     // The best rolls in as one unit on its two lines: both slide
@@ -222,8 +241,14 @@ fn a_grade_of_two_words_lands_on_two_lines() {
         }
     }
     assert!(both.len() > 3, "{both:?}");
-    assert!(both.windows(2).all(|w| w[0].1 == w[1].1), "never zoomed: {both:?}");
-    assert!(both.windows(2).any(|w| w[0].0 != w[1].0), "it slides: {both:?}");
+    assert!(
+        both.windows(2).all(|w| w[0].1 == w[1].1),
+        "never zoomed: {both:?}"
+    );
+    assert!(
+        both.windows(2).any(|w| w[0].0 != w[1].0),
+        "it slides: {both:?}"
+    );
     h.run(1.0);
     assert_eq!(*log.borrow(), ["landed"]);
     assert!(h.actor("Grade").visible && h.actor("Grade2").visible);

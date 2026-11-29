@@ -651,13 +651,17 @@ pub fn grade_reveal(
         }
         shares.push(last);
     }
+    // A score counts at once; a percent (the letters' thresholds read
+    // it, or the accuracy beside it) stays with the wheel.
     let whole = |v: f64| Counted {
         value: v,
         form: CountForm::Whole,
+        at_once: true,
     };
     let hundredths = |v: i64| Counted {
         value: ddi::shown_hundredths(v) as f64,
         form: CountForm::Hundredths,
+        at_once: false,
     };
     let score = match (&r.score.ddi, r.score.money, r.score.percent) {
         (Some(d), _, _) if percent => Some(hundredths(d.percent)),
@@ -667,6 +671,7 @@ pub fn grade_reveal(
         (None, None, Some(p)) => Some(Counted {
             value: (p * 10_000.0).round(),
             form: CountForm::Hundredths,
+            at_once: false,
         }),
         _ => None,
     };
@@ -1277,6 +1282,7 @@ mod tests {
     /// failed, quit or without a grade of the ladder.
     #[test]
     fn the_grade_revealed_climbs_the_ruleset_s_ladder() {
+        use super::super::data::CountForm;
         use ddi_engine::rules::ddi::{self, DdiOptions, DdiResult, DdiScoreView, Lamp};
         use ddi_engine::rules::presets;
         ddi_platform::storage::install(std::rc::Rc::new(
@@ -1312,6 +1318,23 @@ mod tests {
         let percent = g.stats.iter().flatten().find(|c| c.form == super::super::data::CountForm::Hundredths);
         assert_eq!(percent.map(|c| c.text_at(g.shares[4])).as_deref(), Some("89.00%"));
         assert_eq!(g.score.unwrap().text_at(1.0), d.score);
+        // The score counts at once; the percent and the accuracy with the
+        // wheel; the combo part at once.
+        assert!(g.score.unwrap().at_once);
+        let kinds: Vec<(CountForm, bool)> = g
+            .stats
+            .iter()
+            .flatten()
+            .map(|c| (c.form, c.at_once))
+            .collect();
+        assert_eq!(
+            kinds,
+            [
+                (CountForm::Hundredths, false),
+                (CountForm::Hundredths, false),
+                (CountForm::Whole, true)
+            ]
+        );
         // Each counted line ends on what the results write.
         for (c, (_, v)) in g.stats.iter().zip(&d.stats) {
             if let Some(c) = c {
@@ -1345,6 +1368,8 @@ mod tests {
         assert_eq!(g.ladder.last().map(String::as_str), Some("★★★★"));
         assert_eq!(g.ladder[g.earned], "A");
         assert_eq!(g.score.unwrap().text_at(1.0), "96.77%");
+        // Another ruleset's percent stays with the wheel.
+        assert!(!g.score.unwrap().at_once);
     }
 
     #[test]

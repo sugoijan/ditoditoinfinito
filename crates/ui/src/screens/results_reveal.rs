@@ -62,6 +62,13 @@ pub struct RevealTiming {
     /// The landing: the wheel coming to rest, the numbers counting to
     /// their values, the lamp and the next letter's line coming in.
     pub land: f64,
+    /// How long the scores (the sum, the combo part, money: what does not
+    /// give the grade away) take to count to their values from the
+    /// screen's opening, through the laps.
+    pub count: f64,
+    /// A beat between the reveal's end (the grade at rest, every number
+    /// tied to it counted) and the results' line.
+    pub say_after: f64,
     /// How far the landing's color goes toward white as it begins.
     pub flash: f32,
     /// The wheel's pitch: a grade's height in the window (virtual pixels).
@@ -87,6 +94,8 @@ impl Default for RevealTiming {
             creep: 0.32,
             roll: 0.16,
             land: 0.5,
+            count: 1.6,
+            say_after: 0.0,
             flash: 0.3,
             pitch: 70.0,
             up: false,
@@ -114,6 +123,8 @@ impl RevealTiming {
             creep: m("Reveal.Creep", d.creep).clamp(0.0, 0.9),
             roll: m("Reveal.Roll", d.roll).max(0.0),
             land: m("Reveal.Land", d.land).max(0.0),
+            count: m("Reveal.Count", d.count).max(0.0),
+            say_after: m("Reveal.SayAfter", d.say_after).max(0.0),
             flash: env.metric("Reveal.Flash", d.flash).clamp(0.0, 1.0),
             pitch: env.metric("Reveal.Pitch", d.pitch).max(1.0),
             up: env.metric("Reveal.Up", 0.0) >= 0.5,
@@ -147,8 +158,12 @@ pub struct Frame {
     pub wheel: f64,
     /// The landing's progress, `0..=1`, once the climb stopped.
     pub land: Option<f32>,
-    /// The share of their values the numbers show.
+    /// The share of their values the numbers tied to the wheel show (the
+    /// percent and the accuracy: what the letters read).
     pub share: f64,
+    /// The share of their values the scores show: counting from the
+    /// screen's opening, the same whatever the grade.
+    pub count: f64,
     /// Everything shown as it is.
     pub done: bool,
 }
@@ -271,7 +286,7 @@ impl Schedule {
 
     /// When everything is shown as it is.
     pub fn end(&self) -> f64 {
-        self.stop() + self.timing.land
+        (self.stop() + self.timing.land).max(self.timing.count)
     }
 
     /// The wait before grade `j` (from 1), and the strain's length in it.
@@ -304,6 +319,14 @@ impl Schedule {
     /// What shows `t` seconds after the screen opened, the numbers at
     /// `shares` (a grade's each, [`super::data::GradeReveal::shares`]).
     pub fn at(&self, t: f64, shares: &[f64]) -> Frame {
+        // The scores: from the screen's opening, the grade's alone.
+        let count = Count {
+            from: 0.0,
+            to: 1.0,
+            at: 0.0,
+            seconds: self.timing.count,
+        }
+        .value(t);
         let share_of = |g: usize| shares.get(g).copied().unwrap_or(1.0).clamp(0.0, 1.0);
         let stop = self.stop();
         let top = self.earned >= self.steps.len();
@@ -366,7 +389,8 @@ impl Schedule {
                 wheel: earned + (was - earned) * settle(l),
                 land: Some(l as f32),
                 share,
-                done: l >= 1.0 && share >= 1.0,
+                count,
+                done: l >= 1.0 && share >= 1.0 && count >= 1.0,
             };
         }
         Frame {
@@ -374,6 +398,7 @@ impl Schedule {
             wheel: wheel.value(t) + self.creep(passed + 1, t),
             land: None,
             share: numbers.shown(t),
+            count,
             done: false,
         }
     }
@@ -470,6 +495,11 @@ mod tests {
                 assert_eq!(a, b, "earned {earned} at {s}");
                 assert_eq!(drawn(&a), drawn(&b), "earned {earned} at {s}");
                 s += 1.0 / 240.0;
+            }
+            // The scores count alike whatever comes, after the moment too.
+            for i in 0..=600 {
+                let at = f64::from(i) / 100.0;
+                assert_eq!(stops.at(at, &shares).count, goes_on.at(at, &shares).count);
             }
             // At the moment: one rolls on, one falls back to rest.
             let (a, b) = (
@@ -605,6 +635,13 @@ mod tests {
         let landing = s.at(s.stop() + t.land / 2.0, &shares);
         assert!(landing.share > 0.83 && landing.share < 1.0);
         assert_eq!(s.at(s.end(), &shares).share, 1.0);
+        // The scores: counting from the opening, theirs by the end of the
+        // laps or soon after, long before the wheel stops.
+        assert_eq!(s.at(0.0, &shares).count, 0.0);
+        let early = s.at(t.count / 2.0, &shares).count;
+        assert!(early > 0.5 && early < 1.0, "{early}");
+        assert_eq!(s.at(t.count, &shares).count, 1.0);
+        assert!(t.count < s.stop() - 0.5 && t.count < sched(DDI, 0, t).stop());
     }
 
     #[test]

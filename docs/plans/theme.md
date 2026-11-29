@@ -451,20 +451,28 @@ last change will happen or not)."
   the moment it rolls or falls back (a test holds it to that, frame for
   frame). The first version's swell and ghost (and its zoom on a step)
   went with it.
-- **The numbers** (the big score or percent, DDI's percent or score,
-  accuracy and combo lines) never say more than the grade: while a grade
-  is up they show that grade's floor's share of their values (its
-  minimum over what the grade is read from: the percent at A is 75.00 %),
-  count to the next one's with a step, and to their values as the grade
-  lands. The lamp and the next letter's line come in then.
+- **The numbers.** What the letters read never says more than the
+  grade: the percent and the accuracy (the big number too where the
+  player's Score display puts the percent there; another ruleset's
+  percent) show the grade's floor's share of their values while it is up
+  (the percent at A is 75.00 %), count to the next one's with a step, and
+  to their values as the grade lands. The scores (DDI's sum, its combo
+  part, money), which do not give the grade away (the maintainer,
+  2026-11-29: "the score doesn't really spoil the grade"), count to their
+  values from the screen's opening in `Reveal.Count` (1.6 s, through the
+  laps), the same whatever the grade (`Counted::at_once`). The lamp and
+  the next letter's line come in as the grade lands.
 - **Skip.** Any press (a key, a button, a pad, a tap or click) shows
   everything at once and does nothing else; presses in the results'
   first `SETTLE` seconds are let go as before (they do not skip).
 - **The announcer.** The results' line waits for the grade to land
   (`SessionConfig::results_line_waits`, `ResultsActions::landed`;
   `PlaySession::say_results_line`, desktop's `ResultsLine` on the sound
-  kept for the results): said at the stop, at once on a skip, at once
-  where nothing is revealed.
+  kept for the results): said once the reveal is over, the grade at rest
+  and every number counted (the maintainer, 2026-11-29: "the announcer
+  line could wait for the animation to finish before playing"),
+  `Reveal.SayAfter` (none) later; at once on a skip, at once where
+  nothing is revealed.
 - **Clips** for the maintainer (the first version's and the wheel's) are
   kept outside the repository (round AN's note).
 

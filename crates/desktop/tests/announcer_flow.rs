@@ -157,8 +157,9 @@ fn an_announcer_speaks_over_a_play_and_its_results() {
             break;
         }
     }
-    // Said as the climb stopped: the reveal still landing then.
-    assert!(env.state.borrow().revealing);
+    // Said once the reveal was over: the grade at rest, every number
+    // counted.
+    assert!(!env.state.borrow().revealing);
     let results = host
         .log
         .iter()
