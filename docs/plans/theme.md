@@ -419,7 +419,9 @@ last change will happen or not)."
   stand on a wheel seen through a window one grade tall
   (`Reveal.Pitch`), clipped, up to the score; each step rolls it on by a
   grade in `Reveal.Roll`, the grade shown sliding out and the next
-  sliding in (a better grade from below, `Reveal.Up` 1; from above, 0).
+  sliding in (a better grade from above, the one shown going down,
+  `Reveal.Up` 0: the maintainer's pick from clips of both on 2026-11-29;
+  from below with 1).
   A roll not finished when the next begins goes on from where it is, so
   the fast steps low on the ladder run into one another. No zoom, no
   fade; a grade of two words rolls as one on its two lines. The score

@@ -220,8 +220,8 @@ numbers_weight = 800
 # grade, one step at a time, its waits growing from First to Last so that
 # the top grade comes Total seconds after the first; it stops on the grade
 # earned when the next would have come. Each step rolls the wheel on by a
-# grade in Roll seconds (a better grade from below with Up 1, from above
-# with 0; the window Pitch tall), the numbers counting to that grade's
+# grade in Roll seconds (a better grade from above with Up 0, the
+# maintainer's pick, from below with 1; the window Pitch tall), the numbers counting to that grade's
 # floor with it. Before each step, and so before the stop, the wheel
 # strains toward the next grade for Breath seconds (at most BreathShare of
 # the wait), creeping Creep of a grade (less for a shorter strain); then
@@ -237,7 +237,7 @@ numbers_weight = 800
 "Reveal.BreathShare" = 0.65
 "Reveal.Creep" = 0.32
 "Reveal.Roll" = 0.16
-"Reveal.Up" = 1
+"Reveal.Up" = 0
 "Reveal.Pitch" = 70
 "Reveal.Flash" = 0.3
 "Reveal.Land" = 0.5

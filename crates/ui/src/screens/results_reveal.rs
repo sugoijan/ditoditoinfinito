@@ -58,8 +58,9 @@ pub struct RevealTiming {
     pub flash: f32,
     /// The wheel's pitch: a grade's height in the window (virtual pixels).
     pub pitch: f32,
-    /// A better grade comes from below, the one shown going up (else from
-    /// above).
+    /// A better grade comes from below, the one shown going up; else (by
+    /// default, the maintainer's pick, 2026-11-29) from above, the one
+    /// shown going down.
     pub up: bool,
 }
 
@@ -77,7 +78,7 @@ impl Default for RevealTiming {
             land: 0.5,
             flash: 0.3,
             pitch: 70.0,
-            up: true,
+            up: false,
         }
     }
 }
@@ -99,7 +100,7 @@ impl RevealTiming {
             land: m("Reveal.Land", d.land).max(0.0),
             flash: env.metric("Reveal.Flash", d.flash).clamp(0.0, 1.0),
             pitch: env.metric("Reveal.Pitch", d.pitch).max(1.0),
-            up: env.metric("Reveal.Up", 1.0) >= 0.5,
+            up: env.metric("Reveal.Up", 0.0) >= 0.5,
         }
     }
 }
@@ -367,8 +368,24 @@ mod tests {
     /// above.
     #[test]
     fn nobody_can_tell_whether_the_last_change_comes() {
-        let t = RevealTiming::default();
+        for up in [false, true] {
+            cannot_tell(RevealTiming {
+                up,
+                ..RevealTiming::default()
+            });
+        }
+    }
+
+    /// [`nobody_can_tell_whether_the_last_change_comes`] with the wheel
+    /// turning as `t` says: the frames and where they put the grades in
+    /// the window.
+    fn cannot_tell(t: RevealTiming) {
         let shares = shares();
+        let drawn = |f: &Frame| -> Vec<f32> {
+            (f.grade.saturating_sub(1)..f.grade + 3)
+                .map(|g| place(g, f.wheel, &t))
+                .collect()
+        };
         for earned in 0..DDI - 1 {
             let stops = Schedule::new(DDI, earned, t);
             let goes_on = Schedule::new(DDI, earned + 1, t);
@@ -377,6 +394,7 @@ mod tests {
             while s < moment {
                 let (a, b) = (stops.at(s, &shares), goes_on.at(s, &shares));
                 assert_eq!(a, b, "earned {earned} at {s}");
+                assert_eq!(drawn(&a), drawn(&b), "earned {earned} at {s}");
                 s += 1.0 / 240.0;
             }
             // At the moment: one rolls on, one falls back to rest.
@@ -513,13 +531,33 @@ mod tests {
         assert!(landing.flash > 0.0 && landing.after == 0.0);
         let done = look(&s.at(s.end(), &shares()), &t);
         assert_eq!((done.wheel, done.flash, done.after), (4.0, 0.0, 1.0));
-        // Grade 4 in the middle at rest, grade 5 a pitch below (it comes
-        // from below), grade 3 a pitch above; the other way with `up` off.
+        // Grade 4 in the middle at rest, grade 5 a pitch above (by
+        // default it comes from above), grade 3 a pitch below; the other
+        // way with `up` on.
+        assert!(!t.up);
         assert_eq!(place(4, 4.0, &t), 0.0);
-        assert_eq!(place(5, 4.0, &t), t.pitch);
-        assert_eq!(place(3, 4.0, &t), -t.pitch);
-        let down = RevealTiming { up: false, ..t };
-        assert_eq!(place(5, 4.0, &down), -t.pitch);
+        assert_eq!(place(5, 4.0, &t), -t.pitch);
+        assert_eq!(place(3, 4.0, &t), t.pitch);
+        let up = RevealTiming { up: true, ..t };
+        assert_eq!(place(5, 4.0, &up), t.pitch);
+        // Mirrored: the creep moves the grade shown toward where it goes
+        // (down by default), the next grade's edge coming in from above;
+        // the stop's fall-back takes it a little past rest the other way
+        // (up), and the best's landing a little past it (down).
+        let near = Schedule::new(DDI, 4, t);
+        let strained = near.at(near.stop() - 1e-6, &shares());
+        assert!(place(4, strained.wheel, &t) > 0.0 && place(5, strained.wheel, &t) > -t.pitch);
+        let dipped = (0..=100)
+            .map(|i| near.at(near.stop() + t.land * f64::from(i) / 100.0, &shares()))
+            .map(|f| place(4, f.wheel, &t))
+            .fold(f32::MAX, f32::min);
+        assert!(dipped < 0.0, "{dipped}");
+        let top = Schedule::new(DDI, DDI - 1, t);
+        let past = (0..=100)
+            .map(|i| top.at(top.stop() + t.land * f64::from(i) / 100.0, &shares()))
+            .map(|f| place(DDI - 1, f.wheel, &t))
+            .fold(f32::MIN, f32::max);
+        assert!(past > 0.0, "{past}");
         assert_eq!(settle(0.0), 1.0);
         assert!(settle(1.0).abs() < 1e-12);
         // One grade only: shown, then landed.
