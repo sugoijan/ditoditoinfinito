@@ -204,9 +204,30 @@ fn a_grade_of_two_words_lands_on_two_lines() {
     let mut h = Harness::new(DESIGN, [1280.0, 720.0], 1.0, TextMode::Mirror);
     h.push(ResultsScreen::new(env.clone(), data.clone(), actions(&log)));
     h.run(0.1);
-    assert_eq!((grade(&h), text(&h, "Grade2")), ("D".into(), String::new()));
-    h.run(4.0);
+    // On the wheel until it lands: the grade's own place hidden.
+    assert_eq!((text(&h, "WheelA0"), text(&h, "WheelB0")), ("D".into(), String::new()));
+    assert!(!h.actor("Grade").visible && !h.actor("Grade2").visible);
+    assert!(h.actor("GradeWheel").visible);
+    // The best rolls in as one unit on its two lines: both slide
+    // together, never zoomed.
+    let mut both = Vec::new();
+    for _ in 0..240 {
+        h.run(1.0 / 60.0);
+        if text(&h, "WheelA1") == "Absolute" {
+            let (a, b) = (h.actor("WheelA1").current(), h.actor("WheelB1").current());
+            assert_eq!(text(&h, "WheelB1"), "Dito");
+            assert_eq!((a.pos[0], b.pos[0]), (0.0, 0.0));
+            assert!(((b.pos[1] - a.pos[1]) - 2.0 * 0.52 * 64.0 * a.scale[1]).abs() < 0.01);
+            both.push((a.pos[1], a.scale[1]));
+        }
+    }
+    assert!(both.len() > 3, "{both:?}");
+    assert!(both.windows(2).all(|w| w[0].1 == w[1].1), "never zoomed: {both:?}");
+    assert!(both.windows(2).any(|w| w[0].0 != w[1].0), "it slides: {both:?}");
+    h.run(1.0);
     assert_eq!(*log.borrow(), ["landed"]);
+    assert!(h.actor("Grade").visible && h.actor("Grade2").visible);
+    assert!(!h.actor("GradeWheel").visible);
     let revealed = (
         grade(&h),
         text(&h, "Grade2"),

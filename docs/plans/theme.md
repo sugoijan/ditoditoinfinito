@@ -412,17 +412,31 @@ last change will happen or not)."
   the screen opens): DDI's eight grades and ITG's seventeen take the same
   time to their best. The climb stops on the grade earned at the moment
   the next would have come.
-- **The suspense.** Before each step, and so before the stop, the grade
-  gives the same sign for the same time (`Reveal.Breath`, at most
-  `Reveal.BreathShare` of the wait): `Reveal.Sign` 0 swells it
-  (`Reveal.Swell`) and brightens it, 1 brings the next grade's ghost up
-  behind it (`Reveal.Ghost`, `Reveal.GhostZoom`); the ghost by default
-  (round AN's pick from the clips of both: it names what is at stake).
-  Since no time depends on the grade earned,
-  every play that reached the grade shown looks the same until the moment
-  it steps or lands (a test holds it to that, frame for frame). A step pops
-  the new grade (`Reveal.Pop`, `Reveal.Step`); the stop lands it over
-  `Reveal.Land`: the breath let go with a small settle, a flash fading.
+- **A counter's wheel** (2026-11-29, the maintainer, after the first
+  clips: "The grade animation transitions with a sort of zoom that
+  doesn't seem to fit very well to me. Maybe if the transition was more
+  literally similar to a counter, like a vertical slide"). The grades
+  stand on a wheel seen through a window one grade tall
+  (`Reveal.Pitch`), clipped, up to the score; each step rolls it on by a
+  grade in `Reveal.Roll`, the grade shown sliding out and the next
+  sliding in (a better grade from below, `Reveal.Up` 1; from above, 0).
+  A roll not finished when the next begins goes on from where it is, so
+  the fast steps low on the ladder run into one another. No zoom, no
+  fade; a grade of two words rolls as one on its two lines. The score
+  stands where the widest grade the wheel may show puts it (those to the
+  one earned and the next), so it never moves.
+- **The suspense.** Before each step, and so before the stop, the wheel
+  strains toward the next grade for the same time (`Reveal.Breath`, at
+  most `Reveal.BreathShare` of the wait), creeping `Reveal.Creep` of a
+  grade (as much less for a shorter strain), the next grade's edge in the
+  window; then it rolls through (a step) or falls back and comes to rest
+  over `Reveal.Land`, a little past its place and back, its color
+  `Reveal.Flash` toward white (the stop; rolled on to the best, it comes
+  to rest a little past it and back). Since no time depends on the grade
+  earned, every play that reached the grade shown looks the same until
+  the moment it rolls or falls back (a test holds it to that, frame for
+  frame). The first version's swell and ghost (and its zoom on a step)
+  went with it.
 - **The numbers** (the big score or percent, DDI's percent or score,
   accuracy and combo lines) never say more than the grade: while a grade
   is up they show that grade's floor's share of their values (its
@@ -437,8 +451,8 @@ last change will happen or not)."
   `PlaySession::say_results_line`, desktop's `ResultsLine` on the sound
   kept for the results): said at the stop, at once on a skip, at once
   where nothing is revealed.
-- **Clips** for the maintainer, both signs, are kept outside the
-  repository (round AN's note).
+- **Clips** for the maintainer (the first version's and the wheel's) are
+  kept outside the repository (round AN's note).
 
 ## Motion (not shown in the mockups)
 

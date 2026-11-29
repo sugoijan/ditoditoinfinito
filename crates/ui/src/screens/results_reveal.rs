@@ -4,12 +4,22 @@
 //! time, slowing as it goes, and stops on the grade earned; the numbers
 //! count up in step and are their values by the stop.
 //!
+//! The motion is a counter's wheel (the maintainer, 2026-11-29: "more
+//! literally similar to a counter, like a vertical slide"): the grades
+//! stand on a wheel seen through a window one grade tall, and each step
+//! rolls it on by one, the grade shown sliding out and the next sliding
+//! in. A roll not finished when the next begins carries on from where it
+//! is (`ddi_actor::count`'s counts), so the fast steps low on the ladder
+//! run into one another as a real counter's do.
+//!
 //! The suspense: when each grade comes is the ruleset's alone (its
 //! ladder's length), never the play's, and the climb stops when the next
-//! grade would have come; before each step, and so before the stop, the
-//! grade gives the same sign for the same time. Until the moment a step
-//! comes or does not, every play that reached the grade shown looks the
-//! same ([`Schedule::at`] is the same for them). The numbers never say
+//! grade would have come. Before each step, and so before the stop, the
+//! wheel strains toward the next grade for the same time, creeping a
+//! little, the next grade's edge in the window: then it rolls through (a
+//! step) or falls back and comes to rest, a little past and back (the
+//! stop). Until that moment every play that reached the grade shown looks
+//! the same ([`Schedule::at`] is the same for them). The numbers never say
 //! more than the grade: while a grade is up they show that grade's floor's
 //! share of their values ([`super::data::GradeReveal::shares`]), and count
 //! the rest only as the grade lands.
@@ -17,19 +27,10 @@
 //! Pure: a function of the seconds since the screen opened, so the same
 //! at any frame rate. Every timing is the theme's (`Reveal.*`).
 
-use ddi_actor::count::{CountTiming, Counter, ease_out};
+use ddi_actor::count::{Count, CountTiming, Counter, ease_out};
 
-/// The sign a grade gives before it may change.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Sign {
-    /// It swells, brightening, as a breath held.
-    Swell,
-    /// The next grade's ghost comes up behind it.
-    Ghost,
-}
-
-/// The reveal's timings (the theme's `Reveal.*`, `infinito.toml` says
-/// each), in seconds but for the sizes.
+/// The reveal's timings and sizes (the theme's `Reveal.*`, `infinito.toml`
+/// says each), in seconds but for the sizes.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct RevealTiming {
     /// After the screen opens, before the climb.
@@ -40,25 +41,26 @@ pub struct RevealTiming {
     /// waits between grow from one to the other.
     pub first: f64,
     pub last: f64,
-    /// How long the sign is held before each step (and the stop), at
+    /// How long the wheel strains before each step (and the stop), at
     /// most `breath_share` of the wait.
     pub breath: f64,
     pub breath_share: f64,
-    pub sign: Sign,
-    /// How much the grade grows at the full breath (the swell's).
-    pub swell: f32,
-    /// The ghost's opacity at the full breath, and its size as it
-    /// starts (it comes down to 1 + `(ghost_zoom - 1) / 4`, around the
-    /// grade).
-    pub ghost: f32,
-    pub ghost_zoom: f32,
-    /// How much a step pops the grade, and over how long (the numbers
-    /// count to the new grade's floor over it).
-    pub pop: f32,
-    pub step: f64,
-    /// The final grade's settle; the numbers count to their values over
-    /// it, the lamp and the next letter's line come in.
+    /// How far it creeps toward the next grade at the full strain, in
+    /// grades (a strain shorter than `breath` creeps as much less).
+    pub creep: f64,
+    /// How long a roll to the next grade takes (the numbers count to its
+    /// floor with it).
+    pub roll: f64,
+    /// The landing: the wheel coming to rest, the numbers counting to
+    /// their values, the lamp and the next letter's line coming in.
     pub land: f64,
+    /// How far the landing's color goes toward white as it begins.
+    pub flash: f32,
+    /// The wheel's pitch: a grade's height in the window (virtual pixels).
+    pub pitch: f32,
+    /// A better grade comes from below, the one shown going up (else from
+    /// above).
+    pub up: bool,
 }
 
 impl Default for RevealTiming {
@@ -70,13 +72,12 @@ impl Default for RevealTiming {
             last: 0.62,
             breath: 0.34,
             breath_share: 0.65,
-            sign: Sign::Swell,
-            swell: 0.18,
-            ghost: 0.45,
-            ghost_zoom: 1.6,
-            pop: 0.16,
-            step: 0.14,
+            creep: 0.32,
+            roll: 0.16,
             land: 0.5,
+            flash: 0.3,
+            pitch: 70.0,
+            up: true,
         }
     }
 }
@@ -93,17 +94,12 @@ impl RevealTiming {
             last: m("Reveal.Last", d.last).max(0.0),
             breath: m("Reveal.Breath", d.breath).max(0.0),
             breath_share: m("Reveal.BreathShare", d.breath_share).clamp(0.0, 1.0),
-            sign: if env.metric("Reveal.Sign", 0.0) >= 0.5 {
-                Sign::Ghost
-            } else {
-                Sign::Swell
-            },
-            swell: env.metric("Reveal.Swell", d.swell),
-            ghost: env.metric("Reveal.Ghost", d.ghost),
-            ghost_zoom: env.metric("Reveal.GhostZoom", d.ghost_zoom),
-            pop: env.metric("Reveal.Pop", d.pop),
-            step: m("Reveal.Step", d.step).max(0.0),
+            creep: m("Reveal.Creep", d.creep).clamp(0.0, 0.9),
+            roll: m("Reveal.Roll", d.roll).max(0.0),
             land: m("Reveal.Land", d.land).max(0.0),
+            flash: env.metric("Reveal.Flash", d.flash).clamp(0.0, 1.0),
+            pitch: env.metric("Reveal.Pitch", d.pitch).max(1.0),
+            up: env.metric("Reveal.Up", 1.0) >= 0.5,
         }
     }
 }
@@ -121,14 +117,11 @@ pub struct Schedule {
 /// What the reveal shows at a second.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Frame {
-    /// The grade shown (its place in the ladder).
+    /// The grade reached (its place in the ladder).
     pub grade: usize,
-    /// The sign before the next change, `0..=1` (eased); 0 once landed.
-    pub sign: f32,
-    /// The grade the sign is toward (the ghost's), while there is one.
-    pub next: Option<usize>,
-    /// A step's pop, 1 as it comes, to 0.
-    pub pop: f32,
+    /// The wheel's place, in grades: `2.0` shows grade 2 at rest in the
+    /// window, `2.25` a quarter of the way to grade 3.
+    pub wheel: f64,
     /// The landing's progress, `0..=1`, once the climb stopped.
     pub land: Option<f32>,
     /// The share of their values the numbers show.
@@ -173,10 +166,18 @@ fn waits(n: usize, t: &RevealTiming) -> Vec<f64> {
     at(hi)
 }
 
-/// The sign's ease: in and out.
+/// The strain's ease: in and out.
 fn smooth(t: f64) -> f64 {
     let t = t.clamp(0.0, 1.0);
     t * t * (3.0 - 2.0 * t)
+}
+
+/// A wheel coming to rest, `l` of the way through: 1 at the start, past
+/// 0 once (a quarter of where it came from, the other way) and back, 0 at
+/// the end.
+pub fn settle(l: f64) -> f64 {
+    let l = l.clamp(0.0, 1.0);
+    (1.0 - l).powi(3) * (2.5 * std::f64::consts::PI * l).cos()
 }
 
 impl Schedule {
@@ -212,7 +213,7 @@ impl Schedule {
         self.stop() + self.timing.land
     }
 
-    /// The wait before grade `j` (from 1), and the sign's length in it.
+    /// The wait before grade `j` (from 1), and the strain's length in it.
     fn breath(&self, j: usize) -> f64 {
         let before = if j >= 2 {
             self.steps[j - 2]
@@ -223,26 +224,61 @@ impl Schedule {
         self.timing.breath.min(self.timing.breath_share * wait)
     }
 
+    /// How far the wheel has crept toward grade `j` at `t` (0 where there
+    /// is no grade `j`): the same whether `j` then comes.
+    fn creep(&self, j: usize, t: f64) -> f64 {
+        if j == 0 || j > self.steps.len() || self.timing.breath <= 0.0 {
+            return 0.0;
+        }
+        let b = self.breath(j);
+        if b <= 0.0 {
+            return 0.0;
+        }
+        let at = self.steps[j - 1];
+        // A shorter strain creeps as much less.
+        self.timing.creep * (b / self.timing.breath) * smooth((t - (at - b)) / b)
+    }
+
     /// What shows `t` seconds after the screen opened, the numbers at
     /// `shares` (a grade's each, [`super::data::GradeReveal::shares`]).
     pub fn at(&self, t: f64, shares: &[f64]) -> Frame {
         let share_of = |g: usize| shares.get(g).copied().unwrap_or(1.0).clamp(0.0, 1.0);
         let stop = self.stop();
-        // The steps come at their times, to the grade earned.
-        let passed = self.steps[..self.earned.min(self.steps.len())]
+        let top = self.earned >= self.steps.len();
+        // The steps come at their times, to the grade earned (the best's
+        // own is its landing).
+        let rolled = if top {
+            self.earned.saturating_sub(1)
+        } else {
+            self.earned
+        };
+        let passed = self.steps[..rolled.min(self.steps.len())]
             .iter()
-            .take_while(|&&s| s <= t)
+            .filter(|&&s| s <= t)
             .count();
+        // The wheel: each roll a count from where the wheel is (its
+        // creep with it) to the next grade; one not finished goes on from
+        // where it is when the next begins.
+        let mut wheel = Count::still(0.0, self.timing.delay);
+        for (j, &s) in self.steps[..passed].iter().enumerate() {
+            let from = wheel.value(s) + self.creep(j + 1, s);
+            wheel = Count {
+                from,
+                to: (j + 1) as f64,
+                at: s,
+                seconds: self.timing.roll,
+            };
+        }
         // The numbers: each grade's share as it comes, their values at
         // the stop (one counter, as the play's score).
         let mut numbers = Counter::new(share_of(0), self.timing.delay);
-        let step = CountTiming {
-            catch_up: self.timing.step as f32,
-            large: self.timing.step as f32,
+        let roll = CountTiming {
+            catch_up: self.timing.roll as f32,
+            large: self.timing.roll as f32,
             large_share: f32::MAX,
         };
         for (j, &s) in self.steps[..passed].iter().enumerate() {
-            numbers.set(s, share_of(j + 1), &step);
+            numbers.set(s, share_of(j + 1), &roll);
         }
         if t >= stop {
             let land = CountTiming {
@@ -251,104 +287,67 @@ impl Schedule {
                 large_share: f32::MAX,
             };
             numbers.set(stop, 1.0, &land);
-        }
-        let share = numbers.shown(t);
-        let pop = match passed {
-            0 => 0.0,
-            j => {
-                (1.0 - (t - self.steps[j - 1]) / self.timing.step.max(1e-6)).clamp(0.0, 1.0) as f32
-            }
-        };
-        if t >= stop {
+            let share = numbers.shown(t);
             let l = if self.timing.land > 0.0 {
                 ((t - stop) / self.timing.land).clamp(0.0, 1.0)
             } else {
                 1.0
             };
+            // Coming to rest on the grade earned from where the wheel
+            // was as it stopped: fallen back from its creep, or rolled
+            // on to the best.
+            let earned = self.earned as f64;
+            let was = wheel.value(stop) + self.creep(passed + 1, stop);
             return Frame {
                 grade: self.earned,
-                sign: 0.0,
-                next: None,
-                pop,
+                wheel: earned + (was - earned) * settle(l),
                 land: Some(l as f32),
                 share,
                 done: l >= 1.0 && share >= 1.0,
             };
         }
-        // Before the next change: the sign, the same whether it comes.
-        let next = passed + 1;
-        let sign = if next <= self.steps.len() {
-            let b = self.breath(next);
-            let at = self.steps[next - 1];
-            if b > 0.0 {
-                smooth((t - (at - b)) / b) as f32
-            } else {
-                0.0
-            }
-        } else {
-            0.0
-        };
         Frame {
             grade: passed,
-            sign,
-            next: (next <= self.steps.len()).then_some(next),
-            pop,
+            wheel: wheel.value(t) + self.creep(passed + 1, t),
             land: None,
-            share,
+            share: numbers.shown(t),
             done: false,
         }
     }
 }
 
-/// How the grade is drawn at a frame: its zoom (1 at rest), how far its
-/// color goes toward white, and the ghost (its grade, opacity, zoom).
+/// How the grade is drawn at a frame: where the wheel is (in grades), how
+/// far its color goes toward white, the lamp's and the next letter's
+/// line's opacity.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct GradeLook {
-    pub zoom: f32,
+    pub wheel: f64,
     pub flash: f32,
-    pub ghost: Option<(usize, f32, f32)>,
-    /// The lamp's and the next letter's line's opacity.
     pub after: f32,
 }
 
-/// [`GradeLook`] of `f` under `t`'s sign.
+/// [`GradeLook`] of `f` under `t`.
 pub fn look(f: &Frame, t: &RevealTiming) -> GradeLook {
-    let pop = 1.0 + t.pop * f.pop * f.pop;
     match f.land {
-        Some(l) => {
-            // The breath let go: back to rest with a small settle under
-            // it, a flash fading.
-            let held = match t.sign {
-                Sign::Swell => t.swell,
-                Sign::Ghost => 0.0,
-            };
-            let settle = (1.0 - l).powi(2) * (2.5 * std::f32::consts::PI * l).cos();
-            let thud = 0.05 * (std::f32::consts::PI * l).sin() * (1.0 - l);
-            GradeLook {
-                zoom: (1.0 + held * settle - thud).max(0.5) * pop,
-                flash: (1.0 - l).powi(2) * 0.6,
-                ghost: None,
-                after: ease_out(f64::from(l)) as f32,
-            }
-        }
-        None => match t.sign {
-            Sign::Swell => GradeLook {
-                zoom: (1.0 + t.swell * f.sign) * pop,
-                flash: 0.45 * f.sign,
-                ghost: None,
-                after: 0.0,
-            },
-            Sign::Ghost => GradeLook {
-                zoom: pop,
-                flash: 0.15 * f.sign,
-                ghost: f.next.filter(|_| f.sign > 0.0).map(|n| {
-                    let from = t.ghost_zoom - 1.0;
-                    (n, t.ghost * f.sign, 1.0 + from * (1.0 - 0.75 * f.sign))
-                }),
-                after: 0.0,
-            },
+        Some(l) => GradeLook {
+            wheel: f.wheel,
+            flash: (1.0 - l).powi(2) * t.flash,
+            after: ease_out(f64::from(l)) as f32,
+        },
+        None => GradeLook {
+            wheel: f.wheel,
+            flash: 0.0,
+            after: 0.0,
         },
     }
+}
+
+/// Where grade `g` stands in the window with the wheel at `wheel`: its
+/// middle's distance from the window's middle, in virtual pixels (down
+/// positive); a better grade below where `up`.
+pub fn place(g: usize, wheel: f64, t: &RevealTiming) -> f32 {
+    let d = (g as f64 - wheel) as f32 * t.pitch;
+    if t.up { d } else { -d }
 }
 
 #[cfg(test)]
@@ -363,8 +362,9 @@ mod tests {
     }
 
     /// Until the moment a step comes or does not, a play that stops on a
-    /// grade looks as one that goes on: the same frames at every second
-    /// before it, whatever was earned above.
+    /// grade looks as one that goes on: the same frames (the wheel, its
+    /// creep, the numbers) at every second before it, whatever was earned
+    /// above.
     #[test]
     fn nobody_can_tell_whether_the_last_change_comes() {
         let t = RevealTiming::default();
@@ -376,21 +376,23 @@ mod tests {
             let mut s = 0.0;
             while s < moment {
                 let (a, b) = (stops.at(s, &shares), goes_on.at(s, &shares));
-                // The numbers too, but where the higher grade's share is
-                // not yet counted (it is the same until then).
                 assert_eq!(a, b, "earned {earned} at {s}");
                 s += 1.0 / 240.0;
             }
-            // At the moment: one steps, one lands.
-            assert_eq!(stops.at(moment, &shares).land, Some(0.0));
-            assert_eq!(goes_on.at(moment, &shares).grade, earned + 1);
+            // At the moment: one rolls on, one falls back to rest.
+            let (a, b) = (
+                stops.at(moment + 0.05, &shares),
+                goes_on.at(moment + 0.05, &shares),
+            );
+            assert!(a.land.is_some() && a.wheel < b.wheel, "{a:?} {b:?}");
+            assert!(b.wheel > earned as f64 + t.creep * 0.99, "{b:?}");
         }
     }
 
-    /// The sign before the stop is the sign before a step: held as long,
-    /// as far.
+    /// The strain before the stop is the strain before a step: as long,
+    /// as far; the wheel creeps toward the next grade, never reaching it.
     #[test]
-    fn the_wait_before_the_stop_is_the_wait_before_a_step() {
+    fn the_strain_before_the_stop_is_the_strain_before_a_step() {
         let t = RevealTiming::default();
         let stops = Schedule::new(DDI, 4, t);
         let steps = Schedule::new(DDI, 5, t);
@@ -399,15 +401,61 @@ mod tests {
             stops.at(just_before, &shares()),
             steps.at(just_before, &shares()),
         );
-        assert!(a.sign > 0.99 && a.sign == b.sign && a.next == Some(5));
-        // Half a breath before: half held.
+        assert_eq!(a, b);
+        // Fully strained: as far as its breath allows (the breath into S
+        // is shorter than the full one).
+        let full = t.creep * stops.breath(5) / t.breath;
+        assert!((a.wheel - (4.0 + full)).abs() < 1e-3, "{a:?}");
+        // Half a strain before: about half way (eased in and out).
         let half = stops.at(stops.stop() - stops.breath(5) / 2.0, &shares());
-        assert!((half.sign - 0.5).abs() < 0.01, "{}", half.sign);
+        assert!((half.wheel - (4.0 + full / 2.0)).abs() < 1e-3, "{half:?}");
     }
 
-    /// The climb: one grade at a time, never down, slowing as it goes;
-    /// the best about `total` after the first, the worst at once or
-    /// nearly; the numbers at their values by the end.
+    /// The wheel never jumps: from frame to frame it moves at most a
+    /// roll's pace; it climbs one grade at a time; and it comes to rest
+    /// exactly on the grade earned, past it once and back (falling back
+    /// from a creep: a little below; rolled on to the best: a little
+    /// above).
+    #[test]
+    fn the_wheel_rolls_and_comes_to_rest() {
+        let t = RevealTiming::default();
+        for earned in [0, 3, 4, DDI - 1] {
+            let s = Schedule::new(DDI, earned, t);
+            let mut last = s.at(0.0, &shares()).wheel;
+            let (mut lowest_after, mut highest_after) = (f64::MAX, f64::MIN);
+            let mut i = 0;
+            while f64::from(i) / 480.0 <= s.end() + 0.1 {
+                let at = f64::from(i) / 480.0;
+                let f = s.at(at, &shares());
+                assert!(
+                    (f.wheel - last).abs() < 0.2,
+                    "earned {earned} at {at}: {last} {}",
+                    f.wheel
+                );
+                assert!(
+                    f.wheel >= -0.1 && f.wheel <= earned as f64 + 0.5,
+                    "earned {earned} at {at}: {f:?}"
+                );
+                if at > s.stop() + t.land * 0.2 {
+                    lowest_after = lowest_after.min(f.wheel);
+                    highest_after = highest_after.max(f.wheel);
+                }
+                last = f.wheel;
+                i += 1;
+            }
+            let end = s.at(s.end(), &shares());
+            assert!(end.done && end.wheel == earned as f64, "{end:?}");
+            if earned == DDI - 1 {
+                assert!(highest_after > earned as f64 + 0.05, "{highest_after}");
+            } else {
+                assert!(lowest_after < earned as f64 - 0.005, "{lowest_after}");
+            }
+        }
+    }
+
+    /// The climb: slowing as it goes; the best about `total` after the
+    /// first, the worst at once or nearly; the numbers at their values by
+    /// the end.
     #[test]
     fn the_climb_slows_and_stops_on_the_grade() {
         let t = RevealTiming::default();
@@ -452,31 +500,31 @@ mod tests {
         let landing = s.at(s.stop() + t.land / 2.0, &shares);
         assert!(landing.share > 0.83 && landing.share < 1.0);
         assert_eq!(s.at(s.end(), &shares).share, 1.0);
-        // The same at 60 and 144 frames a second (a function of time).
-        for k in 0..=24 {
-            let at = f64::from(k) / 12.0;
-            assert_eq!(s.at(at, &shares), s.at(at, &shares));
-        }
     }
 
     #[test]
-    fn the_looks_of_a_sign_and_a_landing() {
-        let swell = RevealTiming::default();
-        let ghost = RevealTiming {
-            sign: Sign::Ghost,
-            ..swell
-        };
-        let s = Schedule::new(DDI, 4, swell);
+    fn a_landing_s_look_and_the_wheel_s_places() {
+        let t = RevealTiming::default();
+        let s = Schedule::new(DDI, 4, t);
         let f = s.at(s.stop() - 1e-6, &shares());
-        let l = look(&f, &swell);
-        assert!(l.zoom > 1.1 && l.ghost.is_none() && l.after == 0.0);
-        let g = look(&f, &ghost);
-        assert_eq!(g.ghost.map(|(n, ..)| n), Some(5));
-        let done = look(&s.at(s.end(), &shares()), &swell);
-        assert!((done.zoom - 1.0).abs() < 1e-4 && done.flash == 0.0 && done.after == 1.0);
+        let l = look(&f, &t);
+        assert_eq!((l.flash, l.after), (0.0, 0.0));
+        let landing = look(&s.at(s.stop(), &shares()), &t);
+        assert!(landing.flash > 0.0 && landing.after == 0.0);
+        let done = look(&s.at(s.end(), &shares()), &t);
+        assert_eq!((done.wheel, done.flash, done.after), (4.0, 0.0, 1.0));
+        // Grade 4 in the middle at rest, grade 5 a pitch below (it comes
+        // from below), grade 3 a pitch above; the other way with `up` off.
+        assert_eq!(place(4, 4.0, &t), 0.0);
+        assert_eq!(place(5, 4.0, &t), t.pitch);
+        assert_eq!(place(3, 4.0, &t), -t.pitch);
+        let down = RevealTiming { up: false, ..t };
+        assert_eq!(place(5, 4.0, &down), -t.pitch);
+        assert_eq!(settle(0.0), 1.0);
+        assert!(settle(1.0).abs() < 1e-12);
         // One grade only: shown, then landed.
-        let one = Schedule::new(1, 0, swell);
-        assert_eq!(one.stop(), swell.delay);
+        let one = Schedule::new(1, 0, t);
+        assert_eq!(one.stop(), t.delay);
         assert!(one.at(one.end(), &[1.0]).done);
     }
 }

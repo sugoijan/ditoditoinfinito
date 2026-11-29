@@ -455,8 +455,8 @@ Rust and the browser are implementation details, not advertised features.
   desktop), and a headless harness; the theme's screens
   (`crates/ui/src/screens/`: start menu, song select, results (a
   finished play's built alike by both shells, `results_facts::plan`; on
-  a play just finished its grade climbs the ruleset's ladder and lands,
-  `results_reveal.rs`, round AN, `docs/plans/theme.md`, "The grade
+  a play just finished its grade climbs the ruleset's ladder on a
+  counter's wheel and lands, `results_reveal.rs`, round AN, `docs/plans/theme.md`, "The grade
   revealed": the theme's `Reveal.*`, any press skips it, the results'
   line waits for it, `ResultsActions::landed`,
   `SessionConfig::results_line_waits`),

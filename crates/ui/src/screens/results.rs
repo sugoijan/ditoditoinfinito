@@ -582,12 +582,7 @@ impl ResultsScreen {
         // smaller if it would pass the column.
         let (full, zoom) = grade_fit(&d.grade);
         let mut second = None;
-        // A grade revealed may pass through a grade of two words: its
-        // second line is there, empty until then (round AN).
-        let two_words_ahead = self
-            .reveal
-            .as_ref()
-            .is_some_and(|r| r.data.ladder.iter().any(|g| g.contains(' ')));
+        let revealing = self.reveal.is_some();
         if let Some(g) = part(&mut score, "Grade") {
             let [gx, gy] = [g.current().pos[0], g.current().pos[1]];
             self.grade_at.set([gx, gy, ty]);
@@ -597,24 +592,32 @@ impl ResultsScreen {
                 call(g, "y", &[gy - line * 0.52]);
                 let below = env.text("Grade2", &UiText::data(word), line, 700, "Gold");
                 second = Some((below, ty + gy + line * 0.52));
-            } else if two_words_ahead {
-                let below = env.text("Grade2", "", 64.0, 700, "Gold");
-                second = Some((below, ty + gy));
             }
+            // Being revealed: the grade is on the wheel until it lands.
+            g.visible = !revealing;
         }
         if let Some((below, y)) = second {
-            children.push(left(below, 0.0, y));
+            let mut below = left(below, 0.0, y);
+            below.visible = !revealing;
+            children.push(below);
         }
-        // The next grade's ghost, behind the grade (the reveal's sign,
-        // where it is the ghost).
-        if self.reveal.as_ref().is_some_and(|r| {
-            r.timing.sign == super::results_reveal::Sign::Ghost
-        }) {
-            let [gx, gy, _] = self.grade_at.get();
-            let mut ghost = left(env.text("GradeGhost", "", 64.0, 700, "Gold"), gx, ty + gy);
-            ghost.visible = false;
-            children.push(ghost);
-        }
+        // The score stays where the widest grade the wheel may show puts
+        // it (the grades to the one earned and the next), so it never
+        // moves as the grades roll through.
+        let full = match &self.reveal {
+            Some(r) => r
+                .data
+                .ladder
+                .iter()
+                .take(r.data.earned + 2)
+                .map(|g| {
+                    let (f, z) = grade_fit(g);
+                    f * z
+                })
+                .fold(full * zoom, f32::max)
+                / zoom,
+            None => full,
+        };
         let grade_w = full * zoom;
         if let Some(sc) = part(&mut score, "Score") {
             let x = sc.current().pos[0].max(grade_w + 20.0);
@@ -629,6 +632,29 @@ impl ResultsScreen {
             ex.visible = false;
         }
         children.push(score);
+        // The wheel the grade is revealed on (round AN): a window one
+        // grade tall over the grade's place, up to the score; two places
+        // on it, each a grade's two lines.
+        if let Some(r) = &self.reveal {
+            let [gx, gy, ty0] = self.grade_at.get();
+            let pitch = r.timing.pitch;
+            let score_x = grade_w + 20.0;
+            let slots = (0..2)
+                .flat_map(|i| {
+                    ["A", "B"].map(|line| {
+                        left(
+                            env.text(&format!("Wheel{line}{i}"), "", 64.0, 700, "Gold"),
+                            0.0,
+                            0.0,
+                        )
+                    })
+                })
+                .collect();
+            let mut wheel = frame("GradeWheel", slots);
+            call(&mut wheel, "xy", &[gx, ty0 + gy]);
+            wheel.clip = Some([-8.0, -pitch / 2.0, score_x - 8.0 - gx, pitch / 2.0]);
+            children.push(wheel);
+        }
         ty += 66.0 + 10.0;
         // The lamp, FAILED.
         let mut marks = Vec::new();
@@ -1624,10 +1650,6 @@ impl ResultsScreen {
             return Painted::Done;
         }
         let look = super::results_reveal::look(&f, &r.timing);
-        let grade = r.data.ladder.get(f.grade).cloned().unwrap_or_default();
-        let ghost = look
-            .ghost
-            .and_then(|(n, alpha, zoom)| Some((r.data.ladder.get(n)?.clone(), alpha, zoom)));
         let (score, stats) = (
             r.data.score.map(|c| c.text_at(f.share)),
             r.data
@@ -1637,8 +1659,14 @@ impl ResultsScreen {
                 .collect::<Vec<_>>(),
         );
         r.shown = Some(f.grade);
-        self.show_grade(root, &grade, look.zoom, look.flash);
-        self.show_ghost(root, ghost);
+        // The grade reached, under the wheel (what the screen says it is).
+        let reached = r.data.ladder.get(f.grade).cloned().unwrap_or_default();
+        let (ladder, timing) = (r.data.ladder.clone(), r.timing);
+        if let Some(b) = hit::find_mut(root, "ScoreBox") {
+            let first = reached.split_once(' ').map_or(reached.as_str(), |(a, _)| a);
+            set_text(b, "Grade", &String::from(UiText::data(first)));
+        }
+        self.show_wheel(root, &ladder, look.wheel, look.flash, &timing);
         self.show_numbers(root, score.as_deref(), &stats);
         self.show_after(root, look.after);
         if f.land.is_some() {
@@ -1652,9 +1680,20 @@ impl ResultsScreen {
     /// press that skipped it, or another screen over this one.
     fn finish_reveal(&mut self, root: &mut Actor, cx: &mut Cx) {
         if self.reveal.take().is_some() {
+            if let Some(w) = hit::find_mut(root, "GradeWheel") {
+                w.visible = false;
+            }
             let grade = self.data.grade.clone();
-            self.show_grade(root, &grade, 1.0, 0.0);
-            self.show_ghost(root, None);
+            if let Some(b) = hit::find_mut(root, "ScoreBox") {
+                let first = grade.split_once(' ').map_or(grade.as_str(), |(a, _)| a);
+                set_text(b, "Grade", &String::from(UiText::data(first)));
+                if let Some(g) = part(b, "Grade") {
+                    g.visible = true;
+                }
+            }
+            if let Some(g2) = hit::find_mut(root, "Grade2") {
+                g2.visible = true;
+            }
             let score = self.data.score.clone();
             let stats: Vec<Option<String>> =
                 self.data.stats.iter().map(|(_, v)| Some(v.clone())).collect();
@@ -1675,15 +1714,18 @@ impl ResultsScreen {
         }
     }
 
-    /// `grade` in the grade's place, as built at `zoom` 1 and `flash` 0;
-    /// grown by `zoom` about its middle, its color `flash` of the way to
-    /// white.
-    fn show_grade(&self, root: &mut Actor, grade: &str, zoom: f32, flash: f32) {
-        let [gx, gy, ty] = self.grade_at.get();
-        let (full, fit) = grade_fit(grade);
-        let words = grade.split_once(' ');
-        let first = words.map_or(grade, |(a, _)| a);
-        let line = 64.0 * fit;
+    /// The wheel at `wheel` (in grades of `ladder`): the two grades in
+    /// its window, each where the grade stands at rest, moved along the
+    /// wheel ([`super::results_reveal::place`]), its color `flash` of the
+    /// way to white.
+    fn show_wheel(
+        &self,
+        root: &mut Actor,
+        ladder: &[String],
+        wheel: f64,
+        flash: f32,
+        timing: &super::results_reveal::RevealTiming,
+    ) {
         let gold = self.env.color("Gold");
         let color: [f32; 4] = std::array::from_fn(|i| {
             if i == 3 {
@@ -1692,50 +1734,37 @@ impl ResultsScreen {
                 gold[i] + (1.0 - gold[i]) * flash.clamp(0.0, 1.0)
             }
         });
-        // Grown about its middle (it is placed by its left edge).
-        let x = gx - full * fit * (zoom - 1.0) / 2.0;
-        if let Some(b) = hit::find_mut(root, "ScoreBox") {
-            set_text(b, "Grade", &String::from(UiText::data(first)));
-            if let Some(g) = part(b, "Grade") {
-                call(g, "zoom", &[fit * zoom]);
-                let y = if words.is_some() { gy - line * 0.52 } else { gy };
-                call(g, "xy", &[x, y]);
-                call(g, "diffuse", &color);
+        let Some(w) = hit::find_mut(root, "GradeWheel") else {
+            return;
+        };
+        let top = ladder.len().saturating_sub(1);
+        let first = (wheel.floor().max(0.0) as usize).min(top);
+        for i in 0..2 {
+            let g = first + i;
+            let grade = ladder.get(g).filter(|_| g <= top).map_or("", String::as_str);
+            let (_, fit) = grade_fit(grade);
+            let line = 64.0 * fit;
+            let words = grade.split_once(' ');
+            let d = super::results_reveal::place(g, wheel, timing);
+            // The grade's lines placed in the window as the score box
+            // places them about the grade's middle.
+            let lines = [
+                (
+                    words.map_or(grade, |(a, _)| a),
+                    if words.is_some() { -line * 0.52 } else { 0.0 },
+                ),
+                (words.map_or("", |(_, b)| b), line * 0.52),
+            ];
+            for (name, (text, dy)) in ["A", "B"].iter().zip(lines) {
+                let slot = format!("Wheel{name}{i}");
+                if let Some(a) = hit::find_mut(w, &slot) {
+                    set_text(a, &slot, &String::from(UiText::data(text)));
+                    call(a, "zoom", &[fit]);
+                    call(a, "xy", &[0.0, d + dy]);
+                    call(a, "diffuse", &color);
+                }
             }
         }
-        if let Some(g2) = hit::find_mut(root, "Grade2") {
-            let second = words.map_or("", |(_, b)| b);
-            set_text(g2, "Grade2", &String::from(UiText::data(second)));
-            // Made at the final grade's line (its second word's), or at
-            // 64 where only a grade on the way has two words.
-            let made = match self.data.grade.split_once(' ') {
-                Some(_) => 64.0 * grade_fit(&self.data.grade).1,
-                None => 64.0,
-            };
-            call(g2, "zoom", &[line * zoom / made]);
-            call(g2, "xy", &[x, ty + gy + line * 0.52]);
-            call(g2, "diffuse", &color);
-        }
-    }
-
-    /// The next grade's ghost behind the grade: `(grade, opacity, zoom)`,
-    /// or none.
-    fn show_ghost(&self, root: &mut Actor, ghost: Option<(String, f32, f32)>) {
-        let [gx, gy, ty] = self.grade_at.get();
-        let Some(a) = hit::find_mut(root, "GradeGhost") else {
-            return;
-        };
-        let Some((grade, alpha, zoom)) = ghost else {
-            a.visible = false;
-            return;
-        };
-        let (full, fit) = grade_fit(&grade);
-        let first = grade.split_once(' ').map_or(grade.as_str(), |(a, _)| a);
-        set_text(a, "GradeGhost", &String::from(UiText::data(first)));
-        a.visible = true;
-        call(a, "zoom", &[fit * zoom]);
-        call(a, "xy", &[gx - full * fit * (zoom - 1.0) / 2.0, ty + gy]);
-        call(a, "basealpha", &[alpha.clamp(0.0, 1.0)]);
     }
 
     /// The big number and the stats' counted values (`None`: as built).
