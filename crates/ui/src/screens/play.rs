@@ -212,19 +212,14 @@ pub fn panel_sets() -> Vec<PanelSet> {
     ]
 }
 
-/// The panel sets as the level shows them: every panel at Advanced; at
-/// Basic (`docs/plans/ui-levels.md`, stage 2) the timing's histogram and
-/// the life alone, the offsets over the song, by beat and by lane being
-/// the Advanced level's.
+/// The panel sets as the level shows them: every panel at both levels.
+/// Stage 2 of `docs/plans/ui-levels.md` showed the timing's histogram and
+/// the life alone at Basic; the maintainer put the rest back on
+/// 2026-11-29 ("the results should show all the graphs even some of them
+/// aren't considered 'simple'… the result screen looks a bit more empty
+/// without them"). The one place to ask, should a level differ again.
 pub fn panel_sets_shown() -> Vec<PanelSet> {
-    let mut sets = panel_sets();
-    if !ddi_l10n::advanced() {
-        for set in &mut sets {
-            set.panels
-                .retain(|p| matches!(p, PanelKind::Timing | PanelKind::Life));
-        }
-    }
-    sets
+    panel_sets()
 }
 
 /// The song's timing editor at the results: always at Advanced; at Basic
@@ -1384,13 +1379,13 @@ mod tests {
     }
 
     /// At the Basic level (Show advanced options Off; `docs/plans/
-    /// ui-levels.md`, stage 2) the results show the timing's histogram and
-    /// the life alone, the average timing in words without its spread, and
-    /// the song's timing editor only where the song has an offset or this
-    /// play suggests one 15 ms or more away; at Advanced all of it, as
-    /// before.
+    /// ui-levels.md`, stage 2) the results show the average timing in
+    /// words without its spread, and the song's timing editor only where
+    /// the song has an offset or this play suggests one 15 ms or more
+    /// away; at Advanced all of it, as before. Every panel shows at both
+    /// levels (since 2026-11-29: without them the screen looked empty).
     #[test]
-    fn basic_results_show_less_in_plain_words() {
+    fn basic_results_show_every_panel_in_plain_words() {
         let mut r = results([10, 0, 0, 0, 0, 0]);
         let layout = single();
         let itg = presets::itg();
@@ -1402,7 +1397,7 @@ mod tests {
         assert_eq!(advanced.stats.last().unwrap(), &("Mean offset".into(), "−2.1 ms (σ 9.8)".into()));
         assert!(advanced.offset.is_some());
         let basic = ddi_l10n::at_level(false, || results_data(&info(&r, &itg, &layout)));
-        assert_eq!(basic.panels(), [PanelKind::Timing, PanelKind::Life]);
+        assert_eq!(basic.panels(), advanced.panels(), "all the graphs at both levels");
         assert_eq!(basic.stats.last().unwrap(), &("Average timing".into(), "2.1 ms early".into()));
         assert!(basic.offset.is_none(), "no offset, a small suggestion");
         // Late, on time; an offset set, a large suggestion.

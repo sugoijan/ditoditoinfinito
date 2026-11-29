@@ -520,7 +520,8 @@ Rust and the browser are implementation details, not advertised features.
   `World::sections`, may be Advanced alone; stage 2: the words at the
   level, `ddi_l10n`'s two wordings, the flip rebuilding every screen,
   `options_shell::follow_level`; at Basic song select's radar without
-  numbers, the results' Timing and Life panels alone and their song
+  numbers, the results with every panel (all the graphs at both levels
+  since 2026-11-29) and their song
   timing editor only where the song has an offset or a large suggestion,
   `play::panel_sets_shown`, `offset_shown`, calibration's page in plain
   words with this device's delays in a sentence; stage 3: the sections,

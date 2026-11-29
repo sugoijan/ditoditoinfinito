@@ -1450,7 +1450,11 @@ a row changed are placed at Basic, where the row now shows
   whole, the DDI estimate's tenth kept, round AD); the radar's shape
   with plain names and no spoke's number, its caption "Overall" with
   the chart's number as its row shows it.
-- *The results*: the Timing and Life panels alone (`panel_sets_shown`),
+- *The results*: every panel, as at Advanced (stage 2 showed the Timing
+  and Life panels alone; the maintainer put the rest back on 2026-11-29:
+  "the results should show all the graphs even some of them aren't
+  considered 'simple'… the result screen looks a bit more empty without
+  them"; `panel_sets_shown`),
   "Average timing" in words without σ, the Timing panel's note without
   σ, and the song's timing editor only where the song has an offset or
   this play suggests one 15 ms or more away (`offset_shown`; open
