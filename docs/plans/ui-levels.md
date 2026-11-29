@@ -1965,3 +1965,12 @@ to use it live to get a better feel if the Done button works well".
   is short (a phone held sideways).
 - **Arrows' tiles** name a bundled skin without the list's "(with the
   game)" (`ddi_noteskin::bundled::BUNDLED_SUFFIX`).
+- **What Limit jumps costs now** (it opened at once as a drawing of the
+  2D pass; release build, headless, the same loaded Mac, 2026-11-29):
+  its three stills are in 0.25–0.45 s after Enter (0.7 s on an upright
+  phone's WebGL2), the dialog up at once with each tile's name and
+  "Drawing…" meanwhile; as the first chooser of a session it has one
+  frame of about 200 ms (the stills' preview made, Infinito's textures
+  put on it), opened after another chooser none over 33 ms (Chrome
+  WebGPU and WebGL2, Firefox); opened again, at once. Fewer notes and No
+  long notes the same.
