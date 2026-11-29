@@ -14,6 +14,7 @@ common-back = 戻る
 common-cancel = キャンセル
 
 common-close = 閉じる
+common-done = 完了
 
 common-ok = OK
 

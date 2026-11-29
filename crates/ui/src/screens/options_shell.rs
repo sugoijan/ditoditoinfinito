@@ -268,7 +268,7 @@ fn call_with(
         OptionsCall::Choose { id, area } => {
             let spec = super::options_choosers::spec(&model.borrow(), &id);
             if let Some(spec) = spec {
-                let host = chooser_host(env, model, feed, platform);
+                let host = chooser_host(env, model, feed, platform, &id);
                 cx.overlay(
                     super::chooser::ChooserDialog::new(env.clone(), spec, area, host),
                     true,
@@ -473,6 +473,7 @@ fn chooser_host(
     model: &Rc<RefCell<OptionsModel>>,
     feed: &OptionsFeed,
     platform: &Rc<dyn OptionsPlatform>,
+    id: &str,
 ) -> super::chooser::Host {
     let words = |m: &OptionsModel| {
         let s = match &m.preview_choice {
@@ -502,7 +503,13 @@ fn chooser_host(
         p.changed(&m.borrow());
         send(&m, &f, cx);
     });
-    super::chooser::Host { follow, pick }
+    let (m, id) = (model.clone(), id.to_string());
+    let respec = Rc::new(move || super::options_choosers::spec(&m.borrow(), &id));
+    super::chooser::Host {
+        follow,
+        pick,
+        respec,
+    }
 }
 
 /// The experimental settings screen's store over Options' `model`, for a

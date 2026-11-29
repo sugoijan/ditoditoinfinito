@@ -49,6 +49,9 @@ pub struct Still {
     pub source: String,
     pub settings: Settings,
     pub size: [u32; 2],
+    /// A made-up phrase of notes drawn still in the settings' skin, in
+    /// the field's place (Limit jumps' and its neighbors' tiles).
+    pub phrase: Option<ddi_engine::demo::Phrase>,
 }
 
 /// A chooser's stills ([`UiRequest::Stills`]); the shell puts each
@@ -72,10 +75,31 @@ pub type DrawFn = Rc<dyn Fn(&Env, [f32; 2], &mut Cx) -> Actor>;
 /// What a tile shows.
 #[derive(Clone)]
 pub enum Picture {
-    /// The field as Options' preview draws these settings, a still.
-    Still(Box<Settings>),
+    /// The field as Options' preview draws these settings (or a phrase
+    /// of their own in their skin), a still, with a drawing of the 2D
+    /// pass over it where it has one.
+    Still(Box<StillPicture>),
     /// A drawing of the 2D pass.
     Drawn(DrawFn),
+}
+
+/// A still's picture: the settings it is drawn with, the phrase drawn
+/// where it is one, and what is drawn over it.
+#[derive(Clone)]
+pub struct StillPicture {
+    pub settings: Settings,
+    pub phrase: Option<ddi_engine::demo::Phrase>,
+    pub over: Option<DrawFn>,
+}
+
+impl StillPicture {
+    pub fn field(settings: Settings) -> Picture {
+        Picture::Still(Box::new(StillPicture {
+            settings,
+            phrase: None,
+            over: None,
+        }))
+    }
 }
 
 /// A choice.
@@ -138,11 +162,42 @@ pub type FollowFn = Rc<dyn Fn(Option<(&str, usize)>, &mut Cx)>;
 /// Row `id` set to `value` (a pick).
 pub type ChoosePick = Rc<dyn Fn(&str, usize, &mut Cx)>;
 
+/// The chooser's content again, as the settings are now (after a pick in
+/// a chooser that stays open: the other strips' tiles drawn with it).
+pub type RespecFn = Rc<dyn Fn() -> Option<Spec>>;
+
 /// What the chooser asks of its shell.
 #[derive(Clone)]
 pub struct Host {
     pub follow: FollowFn,
     pub pick: ChoosePick,
+    pub respec: RespecFn,
+}
+
+/// Which choosers stay open after a pick, with Done in Close's place
+/// (the maintainer tries it live, 2026-11-29; the one line to flip).
+const STAYS_OPEN: StaysOpen = StaysOpen::WithStrips;
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[allow(dead_code)]
+enum StaysOpen {
+    /// Every pick closes the chooser.
+    Never,
+    /// A chooser of two strips or more (Behind the arrows, Touch
+    /// controls) stays open: each pick applied at once, Done (or Back)
+    /// closing it; one of a single strip closes on its pick.
+    WithStrips,
+    /// Every chooser stays open until Done.
+    Always,
+}
+
+/// Whether a pick leaves a chooser of `spec` open ([`STAYS_OPEN`]).
+pub fn stays_open(spec: &Spec) -> bool {
+    match STAYS_OPEN {
+        StaysOpen::Never => false,
+        StaysOpen::WithStrips => spec.groups.len() > 1,
+        StaysOpen::Always => true,
+    }
 }
 
 /// Room inside the panel.
@@ -332,7 +387,7 @@ impl ChooserDialog {
                 call(&mut p, "y", &[top]);
                 parts.push(p);
             }
-            Picture::Still(_) if self.shown[i] => {
+            Picture::Still(still) if self.shown[i] => {
                 let source = self.source(i);
                 let texture = cx.texture(&source, pw.max(ph) * self.area.zoom);
                 let mut p = Actor::new(Kind::Sprite(Sprite::quad([pw, ph])));
@@ -343,6 +398,12 @@ impl ChooserDialog {
                 call(&mut p, "cornerradius", &[8.0]);
                 call(&mut p, "y", &[top]);
                 parts.push(p);
+                if let Some(draw) = &still.over {
+                    let mut o = draw(env, picture, cx);
+                    o.name = "Over".into();
+                    call(&mut o, "y", &[top]);
+                    parts.push(o);
+                }
             }
             Picture::Still(_) => {
                 let mut wait = env.text("Drawing", &m::chooser_drawing(), 12.0, 400, "Faint");
@@ -447,12 +508,13 @@ impl ChooserDialog {
         let order = std::iter::once(self.focus)
             .chain((0..self.spec.tiles.len()).filter(|&i| i != self.focus));
         for i in order {
-            if let Picture::Still(settings) = &self.spec.tiles[i].picture
+            if let Picture::Still(still) = &self.spec.tiles[i].picture
                 && let Some(p) = self.places.get(i)
             {
                 stills.push(Still {
                     source: self.source(i),
-                    settings: (**settings).clone(),
+                    settings: still.settings.clone(),
+                    phrase: still.phrase.clone(),
                     size: [
                         (p.picture[0] * k).round().max(1.0) as u32,
                         (p.picture[1] * k).round().max(1.0) as u32,
@@ -514,7 +576,7 @@ impl ChooserDialog {
     }
 
     /// Tile `i` picked: its row set, the chooser closed.
-    fn pick(&mut self, i: usize, cx: &mut Cx) {
+    fn pick(&mut self, i: usize, root: &mut Actor, cx: &mut Cx) {
         let Some(t) = self.spec.tiles.get(i) else {
             return;
         };
@@ -522,9 +584,28 @@ impl ChooserDialog {
             return;
         };
         let (id, value) = (g.id.clone(), t.value);
-        self.end(cx);
+        if !stays_open(&self.spec) {
+            self.end(cx);
+            (self.host.pick)(&id, value, cx);
+            cx.close(false);
+            return;
+        }
+        // Applied at once, the chooser open: its tiles drawn again with
+        // the value (the other strips' stills show it), the picked one
+        // marked, the focus where it was, the preview on it.
         (self.host.pick)(&id, value, cx);
-        cx.close(false);
+        match (self.host.respec)() {
+            Some(spec) => self.spec = spec,
+            None => self.spec.groups[t.group].chosen = value,
+        }
+        let n = self.spec.tiles.len();
+        self.focus = i.min(n.saturating_sub(1));
+        self.shown = vec![false; n];
+        self.stills = Stills::default();
+        *root = self.build(cx);
+        super::finish_all(root);
+        cx.focus(Self::tile_name(self.focus));
+        self.follow(self.focus, cx);
     }
 
     /// The tiles' neighbours: Left and Right along the row (on to the
@@ -646,7 +727,13 @@ impl Screen for ChooserDialog {
         let mut title = env.text("Title", &self.spec.title, 18.0, 700, "Text");
         look::ellipsized(&mut title, w - 2.0 * PAD - 120.0);
         children.push(left(title, x + PAD, y + 30.0));
-        let close = common::close();
+        // Done where each pick is applied as it is made and the chooser
+        // stays open; Close where a pick closes it.
+        let close = if stays_open(&self.spec) {
+            common::done()
+        } else {
+            common::close()
+        };
         let cw = look::mono_width(&close, 14.0) + 28.0;
         children.push(super::dialog::button(
             &env,
@@ -657,8 +744,15 @@ impl Screen for ChooserDialog {
             "Button",
         ));
         let mut top = y + TITLE - 8.0;
-        // Two lines of it, one where the panel is short.
-        let most = if h < 360.0 { 1 } else { 2 };
+        // As many lines as it needs where the panel is tall (four at
+        // most), one where it is short.
+        let most = if h < 360.0 {
+            1
+        } else if h < 520.0 {
+            2
+        } else {
+            4
+        };
         let mut lines = super::dialog::wrap_lines(&self.spec.lead, w - 2.0 * PAD, 13.0);
         if lines.len() > most {
             lines.truncate(most);
@@ -726,7 +820,7 @@ impl Screen for ChooserDialog {
             }
             Input::Activate { name } => match Self::tile_of(name) {
                 Some(i) => {
-                    self.pick(i, cx);
+                    self.pick(i, root, cx);
                     Handled::Yes
                 }
                 None => Handled::No,

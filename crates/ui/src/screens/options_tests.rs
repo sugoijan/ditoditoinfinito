@@ -1323,9 +1323,19 @@ fn a_chooser_opens_from_its_row_follows_the_focus_and_picks() {
     let c = chooser(&r).expect("the chooser");
     assert_eq!(c.rows, ["at_once"]);
     assert_eq!(c.tiles, ["Any", "Up to two", "One"]);
-    assert_eq!((c.focus, c.drawn, c.stills), (0, 3, 0));
-    // Its pictures are drawn here: nothing asked of the shell.
-    assert!(stills_asked(&r).is_none());
+    assert_eq!((c.focus, c.drawn, c.stills), (0, 0, 3));
+    // Its pictures are stills of one phrase in the player's skin, drawn
+    // by the shell: the notes a choice leaves out faint.
+    let asked = stills_asked(&r).expect("stills");
+    assert_eq!(asked.stills.len(), 3);
+    let faint = |i: usize| {
+        let s = asked.stills.iter().find(|s| s.source.ends_with(&format!("/{i}")));
+        let p = s.and_then(|s| s.phrase.clone()).expect("a phrase");
+        p.notes.iter().filter(|n| n.alpha < 1.0).count()
+    };
+    assert_eq!(faint(0), 0);
+    assert!(faint(1) > 0 && faint(2) > faint(1), "{} {}", faint(1), faint(2));
+    assert!(asked.stills.iter().all(|s| s.settings.style == "dance-single"));
     // The focus moved: the preview follows it, nothing stored.
     r.h.key("ArrowRight", "ArrowRight");
     assert_eq!(chooser(&r).unwrap().focus, 1);
@@ -1480,4 +1490,63 @@ fn a_chooser_on_an_upright_phone_has_two_columns_and_scrolls() {
     let last = at(&r, &format!("Tile{}", chooser(&r).unwrap().focus));
     assert!(last[3] <= panel[3] + 1.0, "{last:?} {panel:?}");
     assert_eq!(chooser(&r).unwrap().focus, 8);
+}
+
+#[test]
+fn a_chooser_of_two_strips_stays_open_after_each_pick_until_done_or_back() {
+    let mut r = rig([1280.0, 720.0], DESIGN);
+    r.section("Backgrounds");
+    r.row("bg_brightness");
+    r.h.key("Enter", "Enter");
+    r.h.run(0.2);
+    let c = chooser(&r).expect("the chooser");
+    assert_eq!(c.rows, ["bg_brightness", "field_filter"]);
+    assert!(super::chooser::stays_open(
+        &super::options_choosers::spec(&r.model.borrow(), "bg_brightness").unwrap()
+    ));
+    // A pick in the first strip: stored at once, the chooser open, the
+    // focus where it was.
+    let off = c.tiles.iter().position(|t| t == "Off").unwrap();
+    r.h.tap(PointerKind::Mouse, &format!("Tile{off}"));
+    r.h.run(0.2);
+    assert_eq!(stored().bg_brightness, 0.0);
+    let c = chooser(&r).expect("still open");
+    assert_eq!(c.focus, off);
+    assert_eq!(r.top(), super::chooser::NAME);
+    // A pick in the second strip by keys: both set.
+    let last = c.tiles.len() - 1;
+    for _ in 0..8 {
+        if chooser(&r).unwrap().focus == last {
+            break;
+        }
+        r.h.key("ArrowDown", "ArrowDown");
+        r.h.key("ArrowRight", "ArrowRight");
+    }
+    assert_eq!(chooser(&r).unwrap().focus, last);
+    r.h.key("Enter", "Enter");
+    r.h.run(0.2);
+    assert_eq!(stored().bg_brightness, 0.0);
+    assert_eq!(stored().field_filter, 0.8);
+    assert!(chooser(&r).is_some());
+    // Up from the first row reaches Done; it closes, keeping both.
+    for _ in 0..6 {
+        r.h.key("ArrowUp", "ArrowUp");
+    }
+    assert_eq!(r.h.ui.focused(), Some("Close"));
+    r.h.key("Enter", "Enter");
+    r.h.run(0.3);
+    assert!(chooser(&r).is_none());
+    assert_eq!((stored().bg_brightness, stored().field_filter), (0.0, 0.8));
+    // Opened again, a pick then Back: closed, the pick kept.
+    r.h.key("Enter", "Enter");
+    r.h.run(0.2);
+    r.h.tap(PointerKind::Touch, "Tile1");
+    r.h.run(0.2);
+    let picked = stored().bg_brightness;
+    assert!(picked > 0.0);
+    r.h.key("Escape", "Escape");
+    r.h.run(0.3);
+    assert!(chooser(&r).is_none());
+    assert_eq!(stored().bg_brightness, picked);
+    assert_eq!(r.model.borrow().preview_choice, None);
 }

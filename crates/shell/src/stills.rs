@@ -41,6 +41,7 @@ struct Job {
     options: FieldPreviewOptions,
     want: SkinWant,
     size: [u32; 2],
+    phrase: Option<ddi_engine::demo::Phrase>,
 }
 
 /// The stills asked for and those drawn, by what they show (`T`: a
@@ -77,7 +78,7 @@ impl<T: Clone> Queue<T> {
                 ..crate::field_preview_options(&still.settings)
             };
             let want = crate::field_preview_skin(&still.settings, &options);
-            let key = format!("{options:?}|{want:?}|{:?}", still.size);
+            let key = format!("{options:?}|{want:?}|{:?}|{:?}", still.size, still.phrase);
             match self.kept.get(&key) {
                 Some(t) => ready.push((still.source.clone(), t.clone())),
                 None => self.jobs.push_back(Job {
@@ -86,6 +87,7 @@ impl<T: Clone> Queue<T> {
                     options,
                     want,
                     size: still.size,
+                    phrase: still.phrase.clone(),
                 }),
             }
         }
@@ -197,9 +199,14 @@ impl<L: SkinLoad> Stills<L> {
             return Vec::new();
         }
         preview.set_options(job.options.clone());
-        preview.seek(STILL_SECONDS);
-        // The host's time held: the demo stays where it was sought.
-        preview.draw(device, queue, encoder, job.size, 0.0);
+        match &job.phrase {
+            Some(phrase) => preview.draw_phrase(device, queue, encoder, job.size, phrase),
+            None => {
+                preview.seek(STILL_SECONDS);
+                // The host's time held: the demo stays where it was sought.
+                preview.draw(device, queue, encoder, job.size, 0.0);
+            }
+        }
         match preview.take_texture() {
             Some(t) => self.queue.done(t),
             None => Vec::new(),
@@ -225,6 +232,7 @@ mod tests {
                         ..Settings::default()
                     },
                     size: [100, 120],
+                    phrase: None,
                 })
                 .collect(),
             drawn: Rc::default(),
@@ -257,6 +265,38 @@ mod tests {
         );
         assert!(!q.pending());
         assert_eq!(again.drawn.borrow().len(), 2);
+    }
+
+    #[test]
+    fn a_phrase_is_drawn_apart_from_the_field_and_from_another_phrase() {
+        use ddi_engine::demo::{Phrase, PhraseNote};
+        let phrase = |alpha| Phrase {
+            notes: vec![PhraseNote {
+                tick: 0,
+                lane: 1,
+                end: None,
+                alpha,
+            }],
+            lane: 0.2,
+            receptors: 0.1,
+            lead: 1.0,
+            beat: 1.5,
+        };
+        let mut q: Queue<u32> = Queue::default();
+        let mut w = wanted(&[None, None, None]);
+        w.stills[1].phrase = Some(phrase(1.0));
+        w.stills[2].phrase = Some(phrase(0.2));
+        q.want(&w);
+        // Three different pictures, though their settings are the same.
+        assert_eq!(q.done(1).len(), 1);
+        assert_eq!(q.done(2).len(), 1);
+        assert_eq!(q.done(3).len(), 1);
+        assert!(!q.pending());
+        // The same phrase in another skin is drawn again.
+        let mut other = wanted(&[Some("bundled:Delta")]);
+        other.stills[0].phrase = Some(phrase(1.0));
+        assert!(q.want(&other).is_empty());
+        assert!(q.pending());
     }
 
     #[test]

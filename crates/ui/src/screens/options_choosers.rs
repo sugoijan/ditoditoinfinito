@@ -26,7 +26,7 @@ use ddi_engine::transform::{self, TransformOptions};
 use ddi_l10n::msg::options as m;
 
 use super::Env;
-use super::chooser::{Group, Picture, Spec, Tile};
+use super::chooser::{Group, Picture, Spec, StillPicture, Tile};
 use super::options_model::OptionsModel;
 use crate::look::{call, quad};
 use crate::screen::Cx;
@@ -76,7 +76,7 @@ pub fn spec(model: &OptionsModel, id: &str) -> Option<Spec> {
             .filter(|r| !r.values().is_empty())
     };
     let main = row(id)?;
-    let still = |id: &str, i: usize| Picture::Still(Box::new(model.preview_settings_with(id, i)));
+    let still = |id: &str, i: usize| StillPicture::field(model.preview_settings_with(id, i));
     let one = |id: &str, chosen: usize| Group {
         id: id.to_string(),
         heading: None,
@@ -102,10 +102,20 @@ pub fn spec(model: &OptionsModel, id: &str) -> Option<Spec> {
                     }
                     _ => String::new(),
                 };
+                // A bundled skin's name without the list's "(with the
+                // game)": the tiles say only where a skin came from
+                // otherwise.
+                let label = match &key {
+                    Some(k) if k.starts_with(BUNDLED) => label
+                        .strip_suffix(ddi_noteskin::bundled::BUNDLED_SUFFIX)
+                        .unwrap_or(label)
+                        .to_string(),
+                    _ => label.clone(),
+                };
                 spec.tiles.push(Tile {
                     group: 0,
                     value: i,
-                    label: label.clone(),
+                    label,
                     note,
                     picture: still(id, i),
                 });
@@ -169,20 +179,39 @@ pub fn spec(model: &OptionsModel, id: &str) -> Option<Spec> {
             }
         }
         Kind::Phrase => {
-            spec.picture = [190.0, 290.0];
+            spec.picture = PHRASE_PICTURE;
             spec.columns = 3;
             spec.legend = m::chooser_left_out().into();
-            let phrase = Rc::new(phrase(id));
+            let notes = phrase(id);
+            let cuts: Vec<TransformOptions> = (0..main.values().len())
+                .map(|i| model.preview_settings_with(id, i).transform)
+                .collect();
+            // The rows some choice changes: marked in every tile alike.
+            let rows = Rc::new(rows_changed(&notes, &cuts));
             for (i, label) in main.values().iter().enumerate() {
-                let settings = model.preview_settings_with(id, i);
-                let (phrase, cut) = (phrase.clone(), settings.transform);
+                let mut settings = model.preview_settings_with(id, i);
+                // The phrase is Single's, read downwards.
+                settings.style = "dance-single".into();
+                settings.reverse = false;
+                let kept = kept_by(&notes, &cuts[i]);
+                let phrase = phrase_still(&notes, &kept);
+                let over = {
+                    let (notes, kept, rows, phrase) =
+                        (notes.clone(), kept.clone(), rows.clone(), phrase.clone());
+                    let mark = phrase_mark();
+                    Rc::new(move |env: &Env, size: [f32; 2], _: &mut Cx| {
+                        mark_phrase(env, mark, &phrase, &notes, &kept, &rows, size)
+                    }) as super::chooser::DrawFn
+                };
                 spec.tiles.push(Tile {
                     group: 0,
                     value: i,
                     label: label.clone(),
                     note: String::new(),
-                    picture: Picture::Drawn(Rc::new(move |env, size, cx| {
-                        draw_phrase(env, &phrase, &cut, size, cx)
+                    picture: Picture::Still(Box::new(StillPicture {
+                        settings,
+                        phrase: Some(phrase),
+                        over: Some(over),
                     })),
                 });
             }
@@ -252,7 +281,7 @@ fn style_layout(s: &Settings) -> Layout {
     Layout::builtin(&s.style).unwrap_or_else(Layout::dance_single)
 }
 
-/// The phrase of Single notes a row's tiles show, over three beats: for
+/// The phrase of Single notes a row's tiles show, over two or three beats: for
 /// Limit jumps single notes, pairs and a group of three; for Fewer notes
 /// notes on the beat, between beats and between those; for No long notes
 /// two long notes among taps.
@@ -260,6 +289,7 @@ fn phrase(id: &str) -> Vec<Note> {
     const B: i64 = ddi_chart::TICKS_PER_BEAT;
     let tap = |tick: i64, lane: u8| Note::new(Tick(tick), lane, NoteKind::Tap);
     match id {
+        // Over two beats, the sixteenths apart enough to read.
         "cut" => vec![
             tap(0, 0),
             tap(B / 4, 1),
@@ -267,10 +297,7 @@ fn phrase(id: &str) -> Vec<Note> {
             tap(3 * B / 4, 1),
             tap(B, 3),
             tap(3 * B / 2, 0),
-            tap(7 * B / 4, 2),
-            tap(2 * B, 1),
-            tap(5 * B / 2, 3),
-            tap(11 * B / 4, 2),
+            tap(2 * B, 2),
         ],
         "no_holds" => vec![
             Note::new(
@@ -302,117 +329,198 @@ fn phrase(id: &str) -> Vec<Note> {
     }
 }
 
-/// A phrase as `cut` leaves it, `size` across: the receptors' outlines on
-/// top, the notes under them by their time, each kept one bright and each
-/// left out faint; a long note's body bright while it stays one.
-fn draw_phrase(
-    env: &Env,
-    notes: &[Note],
-    cut: &TransformOptions,
-    size: [f32; 2],
-    cx: &mut Cx,
-) -> ddi_actor::Actor {
-    let layout = Layout::dance_single();
-    // The game's own transform, as a play of this phrase would have it
-    // (no turn: the lanes stay where they are).
+/// A phrase tile's picture (virtual pixels, before a layout shrinks it,
+/// which keeps its shape).
+const PHRASE_PICTURE: [f32; 2] = [190.0, 290.0];
+
+/// How a phrase's tiles mark the rows a choice changes (the maintainer
+/// chooses: `docs/plans/ui-levels.md`, section 16).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum PhraseMark {
+    /// Each note of those rows ringed: in the accent while its row is as
+    /// it was, faintly where the choice changed the row.
+    Outline,
+    /// Everything but those rows darkened.
+    Darken,
+}
+
+/// The mark the phrases are drawn with: the rings, which read more
+/// plainly than the darkening over a real skin's notes on a dark ground
+/// (pictures of both, 2026-11-29).
+pub const PHRASE_MARK: PhraseMark = PhraseMark::Outline;
+
+thread_local! {
+    /// The mark drawn, where a test or a picture sets another.
+    static MARK: std::cell::Cell<PhraseMark> = const { std::cell::Cell::new(PHRASE_MARK) };
+}
+
+/// Draws the phrases with `mark` on this thread from now on (pictures of
+/// both for the maintainer, tests).
+pub fn set_phrase_mark(mark: PhraseMark) {
+    MARK.with(|m| m.set(mark));
+}
+
+fn phrase_mark() -> PhraseMark {
+    MARK.with(std::cell::Cell::get)
+}
+
+/// What the game's own transform keeps of `notes` under `cut` (no turn:
+/// the lanes stay), as a play's would.
+fn kept_by(notes: &[Note], cut: &TransformOptions) -> Vec<Note> {
     let opts = TransformOptions {
         turn: transform::Turn::Off,
         ..*cut
     };
-    let kept = transform::apply(notes, &layout, &opts, 0).notes;
-    let [w, h] = size;
-    let lanes = layout.lane_count() as f32;
-    let lane = ((w - 24.0) / lanes).min(44.0);
-    let glyph = lane * 0.66;
-    let top = -h / 2.0 + 10.0 + glyph / 2.0;
+    transform::apply(notes, &Layout::dance_single(), &opts, 0).notes
+}
+
+/// A row's notes as `(lane, long)`, sorted.
+fn row_of(notes: &[Note], tick: Tick) -> Vec<(u8, bool)> {
+    let mut v: Vec<(u8, bool)> = notes
+        .iter()
+        .filter(|n| n.tick == tick)
+        .map(|n| (n.lane, n.kind.hold_end().is_some()))
+        .collect();
+    v.sort_unstable();
+    v
+}
+
+/// The rows (by tick) some choice of `cuts` changes.
+fn rows_changed(notes: &[Note], cuts: &[TransformOptions]) -> Vec<Tick> {
+    let mut ticks: Vec<Tick> = notes.iter().map(|n| n.tick).collect();
+    ticks.dedup();
+    let kept: Vec<Vec<Note>> = cuts.iter().map(|c| kept_by(notes, c)).collect();
+    ticks
+        .into_iter()
+        .filter(|&t| kept.iter().any(|k| row_of(k, t) != row_of(notes, t)))
+        .collect()
+}
+
+/// The phrase drawn for a choice that keeps `kept` of `notes`: each note
+/// as the skin draws it, those left out faint (a long note made a tap: its
+/// body faint under its head), the faint ones first.
+fn phrase_still(notes: &[Note], kept: &[Note]) -> ddi_engine::demo::Phrase {
+    use ddi_engine::demo::{Phrase, PhraseNote};
+    const FAINT: f32 = 0.22;
+    let mut faint = Vec::new();
+    let mut bright = Vec::new();
+    for n in notes {
+        let end = n.kind.hold_end().map(|e| e.0);
+        let note = |end, alpha| PhraseNote {
+            tick: n.tick.0,
+            lane: n.lane,
+            end,
+            alpha,
+        };
+        match kept.iter().find(|k| k.tick == n.tick && k.lane == n.lane) {
+            None => faint.push(note(end, FAINT)),
+            Some(k) if end.is_some() && k.kind.hold_end().is_none() => {
+                faint.push(note(end, FAINT));
+                bright.push(note(None, 1.0));
+            }
+            Some(_) => bright.push(note(end, 1.0)),
+        }
+    }
+    faint.extend(bright);
     let last = notes
         .iter()
         .map(|n| n.kind.hold_end().unwrap_or(n.tick).0)
         .max()
-        .unwrap_or(0)
+        .unwrap_or(1)
         .max(1) as f32;
-    let per_tick = (h - 24.0 - glyph * 1.9) / last;
-    let x_of = |l: u8| (f32::from(l) - (lanes - 1.0) / 2.0) * lane;
-    let y_of = |t: Tick| top + glyph * 0.9 + t.0 as f32 * per_tick;
-    let texture = cx.texture(crate::touch_controls::glyphs::SOURCE, 256.0);
-    let text = env.color("Text");
-    let accent = env.color("Accent");
-    let bright = [text[0], text[1], text[2], 0.95];
-    let faint = [text[0], text[1], text[2], 0.2];
+    let [w, h] = PHRASE_PICTURE;
+    let (lane, receptors, lead) = (0.2, 0.1, 1.15);
+    let arrow = w * lane;
+    let beats = last / ddi_chart::TICKS_PER_BEAT as f32;
+    let beat = ((h * (1.0 - receptors) - (lead + 0.7) * arrow) / arrow / beats).max(0.5);
+    Phrase {
+        notes: faint,
+        lane,
+        receptors,
+        lead,
+        beat,
+    }
+}
+
+/// What a phrase's tile shows over its still, `size` across around its
+/// middle: under [`PhraseMark::Outline`] a ring round each note of the
+/// rows some choice changes (in the accent where this one keeps the row
+/// as it is, faint where it changes it), under [`PhraseMark::Darken`]
+/// everything but those rows darkened.
+fn mark_phrase(
+    env: &Env,
+    mark: PhraseMark,
+    phrase: &ddi_engine::demo::Phrase,
+    notes: &[Note],
+    kept: &[Note],
+    rows: &[Tick],
+    size: [f32; 2],
+) -> ddi_actor::Actor {
+    let lanes = 4;
+    let [arrow, ..] = phrase.place(size, lanes);
+    let at = |lane: u8, tick: Tick| {
+        let [x, y] = phrase.at(size, lanes, lane, tick.0);
+        [x - size[0] / 2.0, y - size[1] / 2.0]
+    };
     let mut parts = Vec::new();
-    // The receptors.
-    for l in 0..layout.lane_count() {
-        if let Some(g) = crate::touch_controls::glyph(&layout, l) {
-            let mut r =
-                super::prompt_controls::glyph_sprite(g, texture, glyph, [1.0, 1.0, 1.0, 0.35]);
-            call(&mut r, "xy", &[x_of(l as u8), top]);
-            parts.push(r);
+    match mark {
+        PhraseMark::Outline => {
+            let accent = env.color("Accent");
+            for &t in rows {
+                let same = row_of(kept, t) == row_of(notes, t);
+                for (lane, _) in row_of(kept, t) {
+                    let color = if same { accent } else { [1.0, 1.0, 1.0, 0.3] };
+                    let mut ring = quad("", [arrow * 1.02, arrow * 1.02], color);
+                    call(&mut ring, "cornerradius", &[arrow * 0.26]);
+                    call(&mut ring, "outline", &[(arrow * 0.06).max(1.5)]);
+                    call(&mut ring, "xy", &at(lane, t));
+                    parts.push(ring);
+                }
+            }
+        }
+        PhraseMark::Darken => {
+            // The bands the rows take (a long note's down to its tail),
+            // merged, and the darkening around them.
+            let half = arrow * 0.62;
+            let mut bands: Vec<[f32; 2]> = rows
+                .iter()
+                .map(|&t| {
+                    let y = at(0, t)[1];
+                    let tail = notes
+                        .iter()
+                        .filter(|n| n.tick == t)
+                        .filter_map(|n| n.kind.hold_end())
+                        .map(|e| at(0, e)[1])
+                        .fold(y, f32::max);
+                    [y - half, tail + half]
+                })
+                .collect();
+            bands.sort_by(|a, b| a[0].total_cmp(&b[0]));
+            let mut merged: Vec<[f32; 2]> = Vec::new();
+            for b in bands {
+                match merged.last_mut() {
+                    Some(m) if b[0] <= m[1] => m[1] = m[1].max(b[1]),
+                    _ => merged.push(b),
+                }
+            }
+            let [w, h] = size;
+            let mut from = -h / 2.0;
+            let dim = [0.0, 0.0, 0.0, 0.62];
+            for [a, b] in merged
+                .into_iter()
+                .chain(std::iter::once([h / 2.0, h / 2.0]))
+            {
+                let (a, b) = (a.max(-h / 2.0), b.min(h / 2.0));
+                if a > from {
+                    let mut q = quad("", [w, a - from], dim);
+                    call(&mut q, "xy", &[0.0, (from + a) / 2.0]);
+                    parts.push(q);
+                }
+                from = from.max(b);
+            }
         }
     }
-    // Long notes' bodies under their heads.
-    for n in notes {
-        let Some(end) = n.kind.hold_end() else {
-            continue;
-        };
-        let stays = kept
-            .iter()
-            .any(|k| k.tick == n.tick && k.lane == n.lane && k.kind.hold_end().is_some());
-        let (y0, y1) = (y_of(n.tick), y_of(end));
-        let color = if stays {
-            [accent[0], accent[1], accent[2], 0.55]
-        } else {
-            [text[0], text[1], text[2], 0.1]
-        };
-        let mut body = quad("", [glyph * 0.5, y1 - y0], color);
-        call(&mut body, "cornerradius", &[glyph * 0.12]);
-        call(&mut body, "xy", &[x_of(n.lane), (y0 + y1) / 2.0]);
-        parts.push(body);
-    }
-    // Notes pressed together joined by a line behind them, bright where
-    // the choice keeps two or more of them together, faint where not.
-    let mut ticks: Vec<Tick> = notes.iter().map(|n| n.tick).collect();
-    ticks.dedup();
-    for t in ticks {
-        let lanes_at = |of: &[Note]| -> Vec<u8> {
-            of.iter().filter(|n| n.tick == t).map(|n| n.lane).collect()
-        };
-        let (all, still) = (lanes_at(notes), lanes_at(&kept));
-        if all.len() < 2 {
-            continue;
-        }
-        let (lo, hi) = (
-            *all.iter().min().unwrap_or(&0),
-            *all.iter().max().unwrap_or(&0),
-        );
-        let together = still.len() >= 2;
-        let mut bar = quad(
-            "",
-            [x_of(hi) - x_of(lo), glyph * 0.16],
-            if together {
-                [accent[0], accent[1], accent[2], 0.8]
-            } else {
-                [text[0], text[1], text[2], 0.12]
-            },
-        );
-        call(&mut bar, "cornerradius", &[glyph * 0.08]);
-        call(&mut bar, "xy", &[(x_of(lo) + x_of(hi)) / 2.0, y_of(t)]);
-        parts.push(bar);
-    }
-    for n in notes {
-        let on = kept.iter().any(|k| k.tick == n.tick && k.lane == n.lane);
-        let Some(g) = crate::touch_controls::glyph(&layout, usize::from(n.lane)) else {
-            continue;
-        };
-        let mut a = super::prompt_controls::glyph_sprite(
-            g,
-            texture,
-            glyph,
-            if on { bright } else { faint },
-        );
-        call(&mut a, "xy", &[x_of(n.lane), y_of(n.tick)]);
-        parts.push(a);
-    }
-    let mut f = super::frame("Phrase", parts);
+    let mut f = super::frame("Mark", parts);
     f.decoration = true;
     f
 }

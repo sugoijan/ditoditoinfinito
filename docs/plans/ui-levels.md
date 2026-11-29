@@ -1914,3 +1914,54 @@ the developer routes' sample, which has none.
 - *To change first*: make the stills' preview ahead of the first chooser
   (once Options is idle), and spread a skin's upload over frames, so
   that opening Arrows has no frame over 50 ms.
+
+## 16. Stage 5, after the maintainer looked (2026-11-29)
+
+The maintainer: "it's really good. The noteskin chooser looks really
+good, the 'limit jumps' could use some tweaks (like instead of a line
+connecting the notes we could outline the notes, or maybe darken
+everything else except the affected rows; and also draw it using the
+selected noteskin)." And of a chooser of two strips: "I guess I'll need
+to use it live to get a better feel if the Done button works well".
+
+- **The phrases in the player's skin.** Limit jumps, Fewer notes and No
+  long notes draw their phrase as stills of the stills' preview, as the
+  Arrows tiles are: a made-up chart a chooser
+  (`ddi_engine::demo::Phrase`), each note drawn by the player's skin
+  with its parameters and note colors, below the receptors at rest,
+  without the HUD (`FieldPreview::draw_phrase`, over a clear ground).
+  A note the choice leaves out is drawn faint through the frame's own
+  per-note opacity (`NoteSprite::alpha`, 0.22; the skin's drawing takes
+  it as it takes Hidden's): no second still, no new renderer path. A
+  long note made a tap is its long note faint with a bright tap over its
+  head. The phrase is Single's, read downwards (the player's style and
+  Reverse are not taken: the phrase is the same everywhere). Stills are
+  kept for the session by the settings, the skin with its parameters
+  and the phrase, so another skin draws them again.
+- **No line joining the notes**: two marks drawn by the 2D pass over the
+  still, at the notes' places (the phrase's places are fractions of the
+  picture the shell draws it at, `Phrase::at`), the rows some choice
+  changes marked in every tile alike:
+  - *Outline*: a ring round each note of those rows, in the accent where
+    this choice keeps the row as it was, faint where it changes it.
+  - *Darken*: everything but those rows darkened (a long note's band down
+    to its tail).
+  One constant chooses (`options_choosers::PHRASE_MARK`), the other one
+  value away. **Outline** is the default: with a real skin's notes on
+  the tile's dark ground the rings say at once which notes are pressed
+  together and which groups a choice breaks up (pink to grey), where the
+  darkening only dims the rows around them a little.
+- **Two strips stay open** (`chooser::STAYS_OPEN`, one line to flip to
+  Never or Always): in Behind the arrows and Touch controls a pick is
+  stored and shown at once, the picked tile marked, the other strips'
+  stills drawn again with it (`Host::respec`), the focus where it was;
+  Done (`common-done`, new) in Close's place closes it, reached by Up
+  from the first row of tiles, a tap, or a controller's Up; Back (a
+  pad's B, Escape, a tap outside) closes it too, keeping what was
+  picked, as each pick was applied. A chooser of one strip closes on its
+  pick as before.
+- **The lead wraps** to the lines it needs, four at most, where the
+  panel is tall (Limit jumps' sentence whole at 1280×720), one where it
+  is short (a phone held sideways).
+- **Arrows' tiles** name a bundled skin without the list's "(with the
+  game)" (`ddi_noteskin::bundled::BUNDLED_SUFFIX`).

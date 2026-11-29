@@ -42,6 +42,14 @@ fn choosers_open_fill_in_follow_and_leave_nothing_changed() {
     // A wide window, and a phone held sideways and upright (at twice its
     // pixels).
     let only = std::env::var("DDI_CHOOSER_ONLY").ok();
+    // The phrases' mark, for pictures of both (`DDI_CHOOSER_MARK=outline`).
+    if let Ok(mark) = std::env::var("DDI_CHOOSER_MARK") {
+        use ddi_ui::screens::options_choosers::{PhraseMark, set_phrase_mark};
+        set_phrase_mark(match mark.as_str() {
+            "outline" => PhraseMark::Outline,
+            _ => PhraseMark::Darken,
+        });
+    }
     for lang in ["en", "ja"] {
         assert!(ddi_l10n::set_language(lang));
         for (size, ratio) in [([1280, 720], 1.0), ([1688, 780], 2.0), ([780, 1688], 2.0)] {

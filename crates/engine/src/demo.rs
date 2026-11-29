@@ -600,3 +600,56 @@ mod autoplay_presentation_tests {
         assert!(judgements.contains(&crate::rules::Judgement::W5));
     }
 }
+
+/// A made-up phrase of four-lane notes drawn still by a field preview (a
+/// chooser's tile, `ddi_ui::screens::options_choosers`): each note at its
+/// place below the receptors, at its own opacity (a note a choice leaves
+/// out drawn faint). Its places are fractions of the picture, so that the
+/// picture and what is drawn over it (an outline, a darkening) agree.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Phrase {
+    pub notes: Vec<PhraseNote>,
+    /// A lane's width, a share of the picture's width.
+    pub lane: f32,
+    /// The receptors' middle, a share of the picture's height from its top.
+    pub receptors: f32,
+    /// The first beat's distance below the receptors, and a beat's, in
+    /// lane widths.
+    pub lead: f32,
+    pub beat: f32,
+}
+
+/// A note of a [`Phrase`]: its tick from the phrase's start, its lane, its
+/// tail where it is a hold, and its opacity (1 drawn as it is).
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct PhraseNote {
+    pub tick: i64,
+    pub lane: u8,
+    pub end: Option<i64>,
+    pub alpha: f32,
+}
+
+impl Phrase {
+    /// A note `tick` from the start's distance from the receptors, in lane
+    /// widths (the engine's arrow heights).
+    pub fn arrows(&self, tick: i64) -> f32 {
+        self.lead + tick as f32 / ddi_chart::TICKS_PER_BEAT as f32 * self.beat
+    }
+
+    /// On a picture `size` big for `lanes` lanes: a lane's width, the
+    /// field's left edge and the receptors' row.
+    pub fn place(&self, size: [f32; 2], lanes: usize) -> [f32; 3] {
+        let arrow = size[0] * self.lane;
+        let left = (size[0] - arrow * lanes as f32) / 2.0;
+        [arrow, left, size[1] * self.receptors]
+    }
+
+    /// A note's middle on a picture `size` big, from its top left.
+    pub fn at(&self, size: [f32; 2], lanes: usize, lane: u8, tick: i64) -> [f32; 2] {
+        let [arrow, left, receptors] = self.place(size, lanes);
+        [
+            left + (f32::from(lane) + 0.5) * arrow,
+            receptors + self.arrows(tick) * arrow,
+        ]
+    }
+}

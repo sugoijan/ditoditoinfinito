@@ -114,6 +114,10 @@ pub struct Candidate<'a> {
     pub lua_off: bool,
 }
 
+/// What a bundled skin's name says after it in a list of skins
+/// ([`pickable`]); a chooser's tile, which says it otherwise, takes it away.
+pub const BUNDLED_SUFFIX: &str = " (with the game)";
+
 /// The dance and pump skins one can pick, `(key, name)`: the bundled ones
 /// first, then the player's, each by name ignoring case. Infinito (the
 /// default), its colors and `default` are chosen otherwise; pump skins are
@@ -131,7 +135,7 @@ pub fn pickable<'a>(skins: impl IntoIterator<Item = Candidate<'a>>) -> Vec<(Stri
         .map(|s| {
             let mut name = s.name.to_string();
             if s.bundled {
-                name.push_str(" (with the game)");
+                name.push_str(BUNDLED_SUFFIX);
             }
             if s.lua_off {
                 name.push_str(" (its Lua is off)");

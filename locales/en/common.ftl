@@ -30,6 +30,10 @@ common-cancel = Cancel
 # Closes a dialog or a panel that only shows something.
 common-close = Close
 
+# Closes a dialog whose choices were each applied as they were made (a
+# chooser of two strips in Options), keeping them.
+common-done = Done
+
 # Acknowledges a notice; what the notice says follows (a room gone for the
 # player: back to the multiplayer home).
 common-ok = OK

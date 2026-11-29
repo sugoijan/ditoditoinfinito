@@ -410,6 +410,122 @@ impl FieldPreview {
         self.frames += 1;
     }
 
+    /// Draws `phrase` still into the texture, `size` pixels (a chooser's
+    /// tile, `ddi_shell::stills`): its notes as the skin on the preview
+    /// draws them, each at its own opacity, below the receptors at rest,
+    /// over a clear ground, as play draws a field of the layout; nothing
+    /// judged and no HUD.
+    pub fn draw_phrase(
+        &mut self,
+        device: &wgpu::Device,
+        queue: &wgpu::Queue,
+        encoder: &mut wgpu::CommandEncoder,
+        size: [u32; 2],
+        phrase: &ddi_engine::demo::Phrase,
+    ) {
+        use crate::scene::{FieldGeometry, Preview};
+        use ddi_engine::frame::{NoteSprite, ReceptorState, SpriteKind};
+        let limit = device.limits().max_texture_dimension_2d;
+        let size = size.map(|v| v.clamp(1, limit));
+        self.target
+            .ensure(device, "ddi-field-preview", size, FORMAT);
+        self.renderer.set_field_underlay(device, encoder, None);
+        let Some(demo) = &mut self.demo else {
+            return;
+        };
+        let lanes = self.layout.lane_count();
+        let mut frame = demo.step(0.0).frame;
+        // The skin at rest, as the editor's field holds it.
+        frame.song_time = crate::editor_field::REST;
+        frame.beat = 0.0;
+        frame.lanes = lanes as u8;
+        frame.judgement = None;
+        frame.combo = 0;
+        frame.receptors = vec![
+            ReceptorState {
+                pressed: false,
+                mine: None,
+                flash: None,
+                holding: None
+            };
+            lanes
+        ];
+        frame.visible_range = frame.visible_range.max(64.0);
+        frame.notes = phrase
+            .notes
+            .iter()
+            .enumerate()
+            .map(|(i, n)| {
+                let tick = ddi_chart::Tick(n.tick);
+                let tail = n.end.map(|e| phrase.arrows(e));
+                // A long note left out drawn as the skin draws one let
+                // go (greyed): its body takes no opacity of its own.
+                let faint = n.alpha < 1.0;
+                NoteSprite {
+                    note_index: i,
+                    lane: n.lane,
+                    y: phrase.arrows(n.tick),
+                    kind: match tail {
+                        Some(tail_y) => SpriteKind::HoldHead {
+                            tail_y,
+                            active: false,
+                            dropped: faint,
+                        },
+                        None => SpriteKind::Tap,
+                    },
+                    quantization: tick.quantization(),
+                    beat_frac: tick.beat().fract() as f32,
+                    color: None,
+                    alpha: n.alpha,
+                    glow: 0.0,
+                    beat: tick.beat() as f32,
+                    hold_life: if faint && tail.is_some() { 0.0 } else { 1.0 },
+                }
+            })
+            .collect();
+        if let Some(skin) = &mut self.noteskin {
+            crate::editor_field::settle(skin, &frame, false);
+            skin.update(&frame, [].iter(), false);
+        }
+        let [w, h] = size.map(|v| v as f32);
+        let [arrow, left, receptor_y] = phrase.place([w, h], lanes);
+        let background = self.renderer.skin.background;
+        self.renderer.skin.background = wgpu::Color::TRANSPARENT;
+        let opts = RenderOptions {
+            note_colors: self.options.note_colors,
+            background: 0.0,
+            no_hud: true,
+            preview: Some(Preview {
+                geometry: FieldGeometry {
+                    arrow,
+                    left,
+                    receptor_y,
+                    direction: 1.0,
+                    width: w,
+                    height: h,
+                },
+                receptors: true,
+            }),
+            ..RenderOptions::default()
+        };
+        self.renderer.render(
+            device,
+            queue,
+            encoder,
+            self.target.view().expect("made above"),
+            None,
+            size[0],
+            size[1],
+            &frame,
+            &self.layout,
+            &self.names,
+            opts,
+            self.noteskin.as_mut().map(|p| p as &mut dyn NoteLayer),
+        );
+        self.renderer.skin.background = background;
+        self.frames += 1;
+    }
+
     /// The renderer, for the shell to put a noteskin's textures on (as
     /// play does) inside [`FieldPreview::set_noteskin`].
     pub fn renderer_mut(&mut self) -> &mut Renderer {

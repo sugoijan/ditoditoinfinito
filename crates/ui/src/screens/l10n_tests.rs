@@ -2897,6 +2897,7 @@ fn chooser_walk(
             let host = Host {
                 follow: Rc::new(|_, _| {}),
                 pick: Rc::new(|_, _, _| {}),
+                respec: Rc::new(|| None),
             };
             let [w, h] = size;
             let area = Area {
