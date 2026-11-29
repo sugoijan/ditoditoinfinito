@@ -931,3 +931,49 @@ fn a_plugin_stopped_as_it_starts_is_no_strike() {
     let op = h.request("example", search("", 5));
     assert!(matches!(until_end(h, op, LONG).last(), Some(Event::Done { .. })));
 }
+
+/// A request asked of a plugin just stopped is answered, whenever it
+/// comes, by a process started for it: asked with the stop while its
+/// process runs, the moment its end is told (its thread still finishing
+/// the stop), and with the stop after an idle end (its thread waiting
+/// with nothing running). Before, the thread ended with the stop, and
+/// what was sent to it after the stop went into a channel nobody read
+/// again: no answer at all, ever (a found song never added to a room in
+/// `room_find_songs`, 2026-11-29); or it failed as stopped though it was
+/// asked after the stop.
+#[test]
+fn a_request_right_after_a_stop_is_always_answered() {
+    let mut t = timeouts();
+    t.idle = Duration::from_millis(300);
+    let mut r = rig(
+        "stop-then-ask",
+        &[],
+        &["example"],
+        StoreLimits::default(),
+        t,
+    );
+    let h = &mut r.host;
+    let done = |events: &[Event]| matches!(events.last(), Some(Event::Done { .. }));
+    let op = h.request("example", search("", 5));
+    assert!(done(&until_end(h, op, LONG)));
+    // With the stop, its process running.
+    h.stop("example");
+    let op = h.request("example", search("", 5));
+    let events = until_end(h, op, LONG);
+    assert!(done(&events), "{events:#?}");
+    // The moment its end is told.
+    h.stop("example");
+    let (_, why, ..) = until_stopped(h, LONG);
+    assert_eq!(why, Stop::Asked);
+    let op = h.request("example", search("", 5));
+    let events = until_end(h, op, LONG);
+    assert!(done(&events), "{events:#?}");
+    // With the stop, after an idle end.
+    let (_, why, ..) = until_stopped(h, LONG);
+    assert_eq!(why, Stop::Idle);
+    h.stop("example");
+    let op = h.request("example", search("", 5));
+    let events = until_end(h, op, LONG);
+    assert!(done(&events), "{events:#?}");
+    assert_eq!(h.strikes("example"), 0);
+}

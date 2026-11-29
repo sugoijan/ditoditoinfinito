@@ -692,7 +692,9 @@ impl Host {
     }
 
     /// Shuts `plugin`'s process down (its running operations fail as
-    /// stopped).
+    /// stopped). What is asked of it after, even before its end is told,
+    /// starts it again: its thread reads every command until the host
+    /// lets go of it.
     pub fn stop(&mut self, plugin: &str) {
         if let Some((tx, _)) = self.plugins.get(plugin).and_then(|p| p.runner.as_ref()) {
             let _ = tx.send(Command::Stop);

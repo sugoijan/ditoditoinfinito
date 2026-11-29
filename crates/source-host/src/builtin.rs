@@ -286,7 +286,18 @@ pub(crate) fn start(running: &Running, spawn: Spawn, op: OpId, request: Request)
     let thread = std::thread::Builder::new()
         .name(format!("ddi-source-{}", source.id()))
         .spawn(move || {
-            let events = answer(&*source, &cx, &spawn, request);
+            // Answered even where the source panics: an operation never
+            // goes without an end.
+            let events = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+                answer(&*source, &cx, &spawn, request)
+            }))
+            .unwrap_or_else(|_| {
+                vec![Event::Failed {
+                    op,
+                    failure: Failure::Host(HostFailure::Crashed),
+                    diagnostics: None,
+                }]
+            });
             if let Ok(mut o) = ops.lock() {
                 o.remove(&op);
             }
@@ -579,6 +590,9 @@ mod tests {
                 std::thread::sleep(Duration::from_millis(5));
             }
             cx.check()?;
+            if item == "panics" {
+                panic!("a source's own bug");
+            }
             if item != "one" {
                 return Err(Failed::new(FailCode::NotFound));
             }
@@ -667,6 +681,26 @@ mod tests {
             size: None,
             reach: None,
         }
+    }
+
+    /// A built-in source that panics still ends its operation (as a
+    /// crash), and goes on answering: no request goes unanswered.
+    #[test]
+    fn a_builtin_that_panics_still_ends_its_operation() {
+        let (mut host, _) = host("panics");
+        let op = host.request("fake", fetch("panics"));
+        assert!(matches!(
+            until_end(&mut host, op).last(),
+            Some(Event::Failed {
+                failure: Failure::Host(HostFailure::Crashed),
+                ..
+            })
+        ));
+        let op = host.request("fake", fetch("one"));
+        assert!(matches!(
+            until_end(&mut host, op).last(),
+            Some(Event::Fetched { .. })
+        ));
     }
 
     #[test]

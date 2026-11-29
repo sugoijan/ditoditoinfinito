@@ -99,6 +99,9 @@ struct Session<'a> {
     waiting: Vec<(OpId, Request)>,
     /// Asked while it was shutting down: for its next process.
     later: Vec<Command>,
+    /// The host stopped it: how many of [`Session::later`] were asked
+    /// before (they fail as stopped; those after are for the next).
+    stopped_at: Option<usize>,
     heard: Instant,
     idle_since: Instant,
     /// When the process was first seen exited (its output may stay open:
@@ -123,7 +126,12 @@ impl Supervisor {
     }
 
     /// The thread: a process for each stretch of work, until the host
-    /// stops it.
+    /// lets go of it (drops its end of the commands). A stop ends the
+    /// process, never the thread: what the host sends after it is read
+    /// and answered as ever, by a process started for it. (The thread
+    /// once ended with the stop, and a request sent between the stop's
+    /// end being told and the thread's end, or behind the stop in the
+    /// channel, was never read: no answer at all.)
     pub(crate) fn run(self) {
         let mut queued: VecDeque<Command> = VecDeque::new();
         loop {
@@ -135,14 +143,9 @@ impl Supervisor {
                 },
             };
             match command {
-                Command::Stop => {
-                    for c in queued.drain(..) {
-                        if let Command::Op { op, .. } = c {
-                            self.fail(op, HostFailure::Stopped, None);
-                        }
-                    }
-                    return;
-                }
+                // No process: nothing to stop. (Read only with nothing
+                // queued: what comes after it is for the next process.)
+                Command::Stop => {}
                 // Nothing runs: an operation that ended already.
                 Command::Cancel { .. } => {}
                 Command::Start | Command::Op { .. } => {
@@ -152,19 +155,18 @@ impl Supervisor {
                         }
                         continue;
                     }
-                    let (later, stopped) = self.session(command);
-                    queued.extend(later);
-                    if stopped {
-                        queued.push_front(Command::Stop);
-                    }
+                    let (before, after) = self.session(command);
+                    queued.extend(before);
+                    queued.extend(after);
                 }
             }
         }
     }
 
-    /// One process, from its start to its end: the commands asked while
-    /// it was ending (for the next), and whether the host stopped it.
-    fn session(&self, first: Command) -> (Vec<Command>, bool) {
+    /// One process, from its start to its end: the commands left for the
+    /// next, those asked before the host stopped it (none where it did:
+    /// they fail as stopped) and those asked after its stop.
+    fn session(&self, first: Command) -> (Vec<Command>, Vec<Command>) {
         let conn = match Connection::spawn(&self.plugin.executable, &self.plugin.dir) {
             Ok(c) => c,
             Err(e) => {
@@ -179,7 +181,7 @@ impl Supervisor {
                     off,
                     diagnostics: None,
                 });
-                return (Vec::new(), false);
+                return (Vec::new(), Vec::new());
             }
         };
         let now = Instant::now();
@@ -193,6 +195,7 @@ impl Supervisor {
             heard: now,
             idle_since: now,
             exit_seen: None,
+            stopped_at: None,
         };
         let id = self.plugin.id();
         let hello = AppMessage::Hello {
@@ -207,7 +210,6 @@ impl Supervisor {
                 data: self.config.plugin_data.join(id),
             },
         };
-        let mut stopped_by_host = false;
         let end = (|| -> Stop {
             if let Err(stop) = s.send(&hello) {
                 return stop;
@@ -250,7 +252,7 @@ impl Supervisor {
                 while let Ok(command) = self.commands.try_recv() {
                     let result = match command {
                         Command::Stop => {
-                            stopped_by_host = true;
+                            s.stopped_at.get_or_insert(s.later.len());
                             s.shut_down(Stop::Asked)
                         }
                         Command::Cancel { op } => s.cancel(op),
@@ -273,8 +275,17 @@ impl Supervisor {
                 }
             }
         })();
-        let later = s.finish(end);
-        (later, stopped_by_host)
+        let stopped = s.stopped_at.is_some();
+        let (before, after) = s.finish(end);
+        if !stopped {
+            return (before, after);
+        }
+        for c in before {
+            if let Command::Op { op, .. } = c {
+                self.fail(op, HostFailure::Stopped, None);
+            }
+        }
+        (Vec::new(), after)
     }
 
     /// Counts `why` toward the plugin's strikes where it is one, and
@@ -805,7 +816,10 @@ impl Session<'_> {
     /// The process's end: killed where it still runs, every operation
     /// failed with why, the plugin's strikes counted. The commands asked
     /// while it ended, for the next process.
-    fn finish(mut self, why: Stop) -> Vec<Command> {
+    /// The process ended for `why`: what it was running failed, and the
+    /// commands for later, as those asked before the host's stop (all of
+    /// them where it did not stop it) and those after.
+    fn finish(mut self, why: Stop) -> (Vec<Command>, Vec<Command>) {
         let clean_end = matches!(why, Stop::Idle | Stop::Asked | Stop::Exited);
         self.conn.kill();
         let diagnostics = if clean_end {
@@ -827,7 +841,8 @@ impl Session<'_> {
                 let _ = std::fs::remove_dir_all(path);
             }
         }
-        let later = std::mem::take(&mut self.later);
+        let mut later = std::mem::take(&mut self.later);
+        let after = later.split_off(self.stopped_at.unwrap_or(later.len()).min(later.len()));
         let waiting = std::mem::take(&mut self.waiting);
         // Asked before a Hello that never came (or was refused): failed
         // with the rest, unless the plugin may start again.
@@ -846,7 +861,7 @@ impl Session<'_> {
             diagnostics,
         });
         again.extend(later);
-        again
+        (again, after)
     }
 }
 
