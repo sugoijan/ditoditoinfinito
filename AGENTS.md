@@ -545,7 +545,17 @@ Rust and the browser are implementation details, not advertised features.
   wherever it shows, which `options_rows_tests.rs` holds to a record of
   every row from before; a place saved before, `options_tree::section_for`;
   the start prompt takes Options' rows by id, `OptionsModel::rows_by_id`,
-  Fewer notes among them). Controller menus use shared
+  Fewer notes among them; stage 5: a row's choices side by side in a
+  chooser over Options, `screens/chooser.rs`, which rows have one and
+  what their tiles show, `options_choosers.rs`: opened by Enter, a
+  confirm or a tap on the row's label, value or mark, Left and Right
+  still stepping the row; the focused choice live in the field preview,
+  `OptionsModel::preview_choice`, never stored; a tile a still of the
+  field preview, `UiRequest::Stills`, drawn by the shell's own preview,
+  `ddi_shell::stills`, kept for the session, or a drawing of the 2D
+  pass (Limit jumps' phrase through the game's own transform, the
+  judgment words, the touch controls); a skin's parameter asks for one
+  with `Preview=Tiles`). Controller menus use shared
   `ControlBindings::menu_control`: West opens visible More actions, shoulders
   change charts/sections/panels (editor: lanes), and dedicated Start stays
   distinct until the screen resolves it. Standard-controller binding has
@@ -1086,7 +1096,8 @@ Rust and the browser are implementation details, not advertised features.
 - `crates/shell/` what both shells do between the settings (`ddi-ui`) and
   `render` (`ddi-shell`), so neither keeps a copy: a play's
   `RenderOptions` and Options' field preview's options and skin from the
-  settings, the skin a play readies with its parameters' values (the
+  settings, a chooser's stills drawn by a field preview of their own
+  (`crates/shell/src/stills.rs`, one a frame, kept for the session), the skin a play readies with its parameters' values (the
   preview's the same, `play_skins`), the note colors as the renderer has them, the ghost's lead as
   the HUD shows it, and a work's layers' textures
   (`crates/shell/src/stage.rs`, generic over each shell's decoded content:

@@ -47,6 +47,7 @@ pub mod play_volume;
 pub mod rivals;
 pub mod scripted;
 pub mod stage;
+pub mod stills;
 pub mod touch_controls;
 
 use ddi_chart::Layout;
@@ -107,6 +108,7 @@ pub fn render_options(settings: &Settings) -> RenderOptions {
         ddi_percent: settings.ddi_percent(),
         score_count: Some(ddi_theme::score_count()),
         no_field: false,
+        no_hud: false,
         opponents_up_to_eight: settings.opponent_fields
             == ddi_ui::state::settings::OpponentFields::UpToEight,
         receptor_floor: None,
@@ -241,6 +243,7 @@ pub fn field_preview_options(settings: &Settings) -> FieldPreviewOptions {
         background: settings.bg_brightness,
         frame_aspect: preview_frame_aspect(settings.background_frame),
         ddi_percent: settings.ddi_percent(),
+        still: false,
     }
 }
 

@@ -7,8 +7,10 @@ the rows leaned toward Advanced), and its stage 2, the words (section
 10, 2026-11-26), on the recommendations for questions 6 to 8, and its
 stage 3, the hierarchy (section 11, 2026-11-27), on the recommendation
 for question 9, and its stage 4, the hidden settings screen (section 13,
-2026-11-28), on the recommendations for questions 10 to 12; the other
-open questions of section 8 still open. It covers items 3,
+2026-11-28), on the recommendations for questions 10 to 12, and its
+stage 5, choices side by side (section 15, 2026-11-29), on the
+recommendation for question 13 and the maintainer's request for Limit
+jumps; the other open questions of section 8 still open. It covers items 3,
 7 and 8 of `docs/PLAN.md`'s "What comes next" together, since they
 decide the same screen: two levels of the interface, a better hierarchy
 for Options with choices shown side by side where the look matters, and
@@ -1758,3 +1760,157 @@ section may have a lead, a paragraph above its rows (`OptionSection::lead`,
 Plugins' alone), and a row of choices may show a note beside them (a
 plugin's state).
 
+
+## 15. Stage 5 as built (2026-11-29): choices side by side
+
+The chooser of section 4.3 and its first choosers, on the plan's
+recommendation for open question 13 (the first five, in their order)
+and on the maintainer's request for Limit jumps, said again on
+2026-11-29 ("Go ahead with Stage 5 of Levels"). A chooser is another
+way to pick the same values: every row works as before by Left and
+Right at both levels, nothing stored changes, and no row moved.
+
+**The chooser** (`ddi_ui::screens::chooser`, `ChooserDialog`): one
+generic dialog opened over Options from a row that has one, by Enter,
+a controller's confirm, or a tap on the row's label, value or its mark
+(four small tiles at the row's end, drawn on rows that have a chooser
+alone); Left and Right still step the row in place, a tap on one of a
+row's choices still sets it. A grid of tiles, one a choice, the chosen
+one ringed in the accent and focused first; the arrows (a pad's
+directions) move, the shoulders and Tab go to the previous and the
+next tile, Enter (a confirm, a tap) picks and closes, Back (Escape,
+a pad's Back, Close, a tap outside) closes with nothing changed. The
+focused choice is shown live in the field preview's panel, which the
+chooser leaves uncovered (`OptionsModel::preview_choice`,
+`preview_settings_with`: the row changed on a copy, never stored), and
+the setting again on a close without a pick. Its rows and words come
+from the row itself (`OptionsModel::rows_by_id`), so a tile is named as
+the row names the value, at the level shown.
+
+- *Where it goes* (`OptionsScreen::chooser_area`): on a wide screen over
+  the rail and the rows down to the footer, the preview and its layout
+  selector beside it; on a phone held sideways over the rows, the
+  preview to its right; held upright over the rows down to the preview,
+  in two columns, scrolled (focus scrolls a tile into view; a wheel or a
+  drag scrolls it). A window too narrow for both covers the preview too.
+- *Groups*: a chooser may set more than one row (Behind the field's two
+  strips, Touch controls' style and size), each under its heading; a
+  pick sets its own row and closes, as every pick does (open question
+  below).
+- *Reduced motion*: nothing of the chooser moves but the dialog's fade,
+  which the look holds as it holds every dialog's; under reduced motion
+  the web's live preview is the still it is today.
+- *Words*: the chooser's own are five messages in `options.ftl`
+  (`options-chooser-*`: "Drawing…", "Imported" / "In your song
+  folders", "Faint notes are the ones left out.", and Behind the field's
+  title and line), English and Japanese (drafts); the walk in `qps-ploc`
+  opens every chooser on both platforms at both levels.
+
+**How tiles are drawn** (4.2's recommendation, followed): a tile's
+picture is either a still of the field preview or a drawing of the 2D
+pass.
+
+- *Stills* (`ddi_shell::stills`, the web's `chooser_stills`, desktop's
+  `Gpu::want_stills`): the chooser asks the shell for each still
+  (`UiRequest::Stills`: a source, the settings that choice gives and a
+  size in physical pixels); a field preview of their own, beside
+  Options' (which keeps following the focus live), readies each still's
+  skin as Options' preview readies one (the shell's own skin load, the
+  shared skin cache), draws one still a frame at most at the demo's 2.5
+  seconds without the HUD (`FieldPreviewOptions::still`,
+  `RenderOptions::no_hud`: the field over its plate at the player's
+  brightness and filter), and gives it to the painter as the image of
+  the tile's source; the tile shows its name and "Drawing…" until then
+  and fills in when it comes, never waiting for the others, the focused
+  tile's first. Stills are kept for the session by what they show (64
+  at most), so a chooser opened again shows its tiles at once; one that
+  closes gives up what it had not drawn. Its preview is made with the
+  first still and kept.
+- *The 2D pass*: Limit jumps, Fewer notes, No long notes, Judgment words
+  and Touch controls draw nothing with the renderer.
+
+**The choosers** (`ddi_ui::screens::options_choosers`: which rows have
+one, `kind`, and what their tiles show, `spec`), each tile drawn from
+the settings its choice gives, so it shows the player's own other
+options (their style, their skin and its parameters, their Reverse,
+their background's brightness and darkening):
+
+| # | Chooser | Opened from | Tiles | Drawn by |
+|---|---|---|---|---|
+| 1 | Arrows | `noteskin` | each skin offered for the style, Infinito first; "Imported" (web) or "In your song folders" (desktop) under one the player brought | stills |
+| 2 | Note colors | `skin.Colors`, and any skin's choice that says `Preview=Tiles` (our extension, `ddi_noteskin::params`; Infinito's metrics say it) | Vivid, Rainbow, Flat, three side by side | stills |
+| 3 | Behind the arrows | `bg_brightness` and `field_filter`, either | two strips: Background brightness (Off, 20, 40, 60, 100 %, and the one chosen where it is another) and Darken behind the arrows (Off, 40, 60, 80 %), each tile the other's value as it is | stills |
+| 4 | Limit jumps (the maintainer's request) | `at_once` | Off, Only allow pairs, No jumps: one phrase of Single notes over three beats (a single, a pair, a single, three at once, a single, a pair), each tile as the game's own transform leaves it (`ddi_engine::transform::apply`, as a play's would), the notes it leaves out faint; "Faint notes are the ones left out." over them | 2D pass |
+| 4b | Fewer notes, No long notes (its neighbors under EASIER, almost free once Limit jumps was built) | `cut`, `no_holds` | the same way, each its own phrase: notes on the beat, between beats and between those; two long notes among taps, their bodies gone where they become taps | 2D pass |
+| 5 | Judgment words | `ddi.words` | English, each other language's (日本語), the menus' language: DDI's words in their tiers' colors (`rules::colors::DDI`), the best word, each tier's early and late side by side, the miss's | 2D pass |
+| 6 | Touch controls | `touch_controls`, `touch_size`, `touch_hand` | a phone held upright with the style's receptors and the controls as play places them (`touch_controls::plan`, the glyphs' atlas): Buttons, Pad, Columns (old); under them Size (Smaller, Standard, Larger) and, where the style has an odd number of lanes, Extra button | 2D pass |
+
+**Where each choice rests.**
+
+| Choice | Rests on |
+|---|---|
+| The five, in their order, and Limit jumps with them | open question 13 (recommended: the five); the maintainer's request for Limit jumps (2026-11-27, section 12), built right after Note colors once the chooser could draw a phrase by the 2D pass; Fewer notes and No long notes with it, the same drawing |
+| Stills from a preview of their own, the focused choice live in Options' | 4.2's "one preview, stills", with one departure: a second `FieldPreview` (a renderer of its own) draws the stills, so that Options' preview never waits for a still's skin nor a still for the live skin; made with the first still, kept |
+| Stills without the HUD, at the demo's 2.5 s | the brief's "each drawn as it would look in the game": the HUD's judgment, combo and score covered the notes at a tile's size; 2.5 s is the moment the web's still preview holds |
+| Behind the field as one chooser with two strips | 4.4's third |
+| A pick closes, in a chooser of two strips too | 4.3's "Enter, Start or a tap picks and closes"; open question below |
+| Touch controls' size (and Extra button) as strips under the styles, rather than rows | 4.4's fifth, "changing the tiles as they change": each strip's tiles drawn with the others' values as they are |
+| The row's mark | 3.5's `OptionDef::chooser`, made a list in `OptionsData::choosers` (no row literal changed) |
+| The start prompt's rows | 4.4: "later the prompt's": not built; the prompt's rows open nothing new |
+
+**What opening one costs** (measured 2026-11-29 on the maintainer's Mac
+under a heavy load from other work, load average 40 to 150: the times
+are upper bounds; headless browsers, the release build; the walk
+`target/scratch/mp/ch/walks/choosers.mjs`, frame intervals from
+`requestAnimationFrame`, every chooser opened by key, then by a pad's A,
+picked by a tap, left by Escape, at 1280×720, 390×844 at 3× and 844×390
+at 3×, in English and Japanese):
+
+| | Chrome, WebGPU | Chrome, WebGL2 (`gfx=gl`) | Firefox, WebGL2 |
+|---|---|---|---|
+| Arrows, nine stills: until the last is in | 1.4–1.8 s | 1.7–2.7 s | 2.4–3.0 s |
+| … its longest frame meanwhile | 167–200 ms | 233 ms; 1,067 ms the first time (the stills' renderer made) | 229–295 ms |
+| … frames over 50 ms | 5–6 | 4 | 7–10 |
+| Note colors (three stills) | 0.85 s, 3 frames over 50 ms | 0.95 s | 1.3 s, 6 |
+| Behind the arrows (nine stills, one skin) | 0.5 s, 1 | 0.5 s, 1 | 0.55 s, 1–2 |
+| Opened again (kept stills) | 1–5 ms (a few 50–150 ms) | 1–9 ms | 1–32 ms |
+| The 2D pass's choosers | no frame over 17 ms | the same | the same |
+
+Natively (desktop, offscreen) every chooser fills in well under a
+second; the whole offscreen test, 48 openings, takes 23 s. The skins'
+loads are most of the time; the longer frames are a skin's textures
+put on the stills' preview and, the first time, that preview's renderer
+being made (on WebGL2 its shaders). Nothing of it runs in a play: no
+chooser opens there.
+
+**Tests.** `options_tests::a_chooser_opens_from_its_row_follows_the_focus_and_picks`,
+`back_leaves_a_chooser_with_nothing_changed_and_its_stills_given_up`
+(a controller's confirm and Back, the stills asked for and one filled
+in), `a_tap_on_a_rows_mark_opens_its_chooser_and_a_tap_outside_closes_it`,
+`a_chooser_on_an_upright_phone_has_two_columns_and_scrolls`; the
+`qps-ploc` walk at both levels; `ddi_shell::stills`' queue (drawn in
+turn, kept, given at once after, given up); `ddi_noteskin::params`'
+`Preview=Tiles`; desktop's `choosers_offscreen` (every chooser at the
+three shapes in English and Japanese on the GPU, its stills waited for
+as a state, the focus moved, Escape leaving the settings as they were;
+`DDI_OFFSCREEN_PPM` keeps the pictures). No drawn pin moved: the
+row's mark is drawn only where Options has a shell, and the pins draw
+the developer routes' sample, which has none.
+
+**Not done in stage 5, and questions.**
+
+- The start prompt's rows open no chooser yet (4.4: "later the
+  prompt's").
+- Arrows' credit line at Advanced (4.4) is not shown: the shells do not
+  hand the bundled index's credit to the options model yet.
+- The rest of 4.5 (Generated background, Generated colors, Cursor,
+  Appearance and Lane cover, Background frame, Opponents' fields, Chat
+  style, Field + hand layout, Pump arrows) waits; the framework takes
+  each as a `kind` and a `spec` in `options_choosers.rs`.
+- *Question*: in a chooser of two strips, should a pick close it (as
+  built) or stay open for the other strip with a Done?
+- *Question*: the stills show the demo at 2.5 s; a moment with more
+  notes of mixed timings would show Note colors' differences better.
+- *To change first*: make the stills' preview ahead of the first chooser
+  (once Options is idle), and spread a skin's upload over frames, so
+  that opening Arrows has no frame over 50 ms.

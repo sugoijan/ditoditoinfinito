@@ -226,7 +226,7 @@ impl Shared {
                     cx.overlay(dialog, true);
                 }
             }
-            OptionsCall::Leave => {}
+            OptionsCall::Leave | OptionsCall::Choose { .. } => {}
         }
         self.plugins_changed();
     }

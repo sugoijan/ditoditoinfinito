@@ -60,6 +60,7 @@
 
 pub mod audience;
 pub mod calibration;
+pub mod chooser;
 pub mod code_plate;
 pub mod credits;
 pub mod data;
@@ -88,6 +89,7 @@ pub mod online_home;
 pub mod options;
 pub mod options_dialogs;
 pub mod options_levels;
+pub mod options_choosers;
 pub mod options_model;
 #[cfg(not(target_arch = "wasm32"))]
 pub mod options_plugins;
@@ -288,6 +290,21 @@ pub struct ThemeState {
     pub stage: Option<results::StageView>,
     /// The results' grade is being revealed (round AN, `results_reveal.rs`).
     pub revealing: bool,
+    /// A chooser, while it is up (`chooser.rs`).
+    pub chooser: Option<ChooserState>,
+}
+
+/// A chooser as the shells' debug views and the tests read it.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct ChooserState {
+    /// The rows it sets.
+    pub rows: Vec<String>,
+    /// Its tiles' names, in order, the focused one's index.
+    pub tiles: Vec<String>,
+    pub focus: usize,
+    /// How many tiles show their pictures, and how many are stills.
+    pub drawn: usize,
+    pub stills: usize,
 }
 
 pub type SharedTheme = Rc<RefCell<ThemeState>>;

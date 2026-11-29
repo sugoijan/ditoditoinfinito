@@ -1259,6 +1259,10 @@ pub struct OptionSection {
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct OptionsData {
     pub sections: Vec<OptionSection>,
+    /// The rows that open a chooser (`super::chooser`,
+    /// `super::options_choosers`): Enter, Start or a tap on the label or
+    /// the mark opens it; Left and Right still step the row.
+    pub choosers: Vec<String>,
     /// The layout selector above the preview, shared by every section.
     pub preview_layout: Option<OptionDef>,
     /// Show the whole play composition at the current viewport aspect.

@@ -759,3 +759,15 @@ options-touch-size-smaller = 小さめ
 options-touch-size-standard = 標準
 options-touch-size-larger = 大きめ
 options-touch-size-description = ボタンやパッドの表示の大きさです。画面下の角を起点に大きさが変わります。「大きめ」は画面に余裕がある分だけ大きくなります。このデバイスに保存されます。
+
+## Choosers (docs/plans/ui-levels.md, stage 5): a row's choices shown
+## side by side over Options, each drawn as it looks in the game.
+
+options-chooser-drawing = 描画中…
+options-chooser-imported = { $platform ->
+    [web] インポート済み
+   *[desktop] 曲フォルダー内
+}
+options-chooser-left-out = 薄く表示されたノーツは省かれます。
+options-chooser-behind = 矢印の後ろ
+options-chooser-behind-lead = 曲の背景の明るさと、矢印の後ろをどれだけ暗くするかです。

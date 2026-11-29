@@ -274,6 +274,9 @@ pub(crate) struct Host {
     /// loads), then none.
     field_busy: u32,
     field_size: [u32; 2],
+    /// A chooser's stills asked for, handed to the stills at the next
+    /// frame (which has the device; `crate::chooser_stills`).
+    stills_wanted: Option<ddi_ui::screens::chooser::Stills>,
     /// A page's own drawing before the 2D pass ([`set_frame_hook`]), and
     /// whether it wanted frames to go on at the last frame.
     frame_hook: Option<FrameHook>,
@@ -731,6 +734,7 @@ fn new_host(
         field_settings: Rc::default(),
         field_last: None,
         field_busy: 0,
+        stills_wanted: None,
         field_size: [0, 0],
         frame_hook: None,
         hook_busy: false,
@@ -1606,7 +1610,8 @@ pub(crate) fn schedule(rc: &Rc<RefCell<Host>>) {
     // The field preview moves, unless motion is reduced (then a still
     // frame, drawn again only when it changes).
     let field = h.field_preview.is_some() && (!h.field_still() || h.field_busy > 0);
-    let field = field || h.hook_busy;
+    let field =
+        field || h.hook_busy || h.stills_wanted.is_some() || crate::chooser_stills::pending();
     // While the shell waits for the first screen, frames poll what is
     // still coming (`crate::boot::settling`): a still screen under
     // reduced motion asks for none; and one comes for the held
@@ -1808,6 +1813,7 @@ impl Host {
                     self.field_preview = rect;
                     self.receptor_preview = None;
                 }
+                UiRequest::Stills(wanted) => self.stills_wanted = Some(wanted),
                 UiRequest::ReceptorPreview(picture) => {
                     self.field_preview = picture.as_ref().map(|p| [0.0, 0.0, p.size[0], p.size[1]]);
                     if self.receptor_preview != picture {
@@ -2133,6 +2139,11 @@ impl Host {
         {
             f.release(&gfx);
         }
+        // A chooser's stills, one a frame, before the 2D pass shows them.
+        if let Some(wanted) = self.stills_wanted.take() {
+            crate::chooser_stills::want(&gfx, &wanted);
+        }
+        crate::chooser_stills::step(&gfx, &mut encoder);
         if let Some(hook) = self.frame_hook.as_mut() {
             self.hook_busy = hook(&gfx, &mut encoder, &self.ui, time_ms);
         }
@@ -2541,11 +2552,18 @@ fn publish_now(h: &Host) {
             );
             // The tree's twelve sections and those a shell adds.
             names.extend((0..16).map(|i| format!("Section{i}")));
+            // A chooser's tiles and its Close, while it is up.
+            if let Some(c) = &st.chooser {
+                names.push("Close".into());
+                names.push("Panel".into());
+                names.extend((0..c.tiles.len()).map(|i| format!("Tile{i}")));
+            }
             for i in 0..st.option_rows.len() {
                 names.push(format!("Option{i}"));
                 names.push(format!("Option{i}.Down"));
                 names.push(format!("Option{i}.Up"));
                 names.push(format!("Option{i}.Track"));
+                names.push(format!("Option{i}.Chooser"));
                 for part in ["Choice", "Button"] {
                     for j in 0.. {
                         let n = format!("Option{i}.{part}{j}");
@@ -2701,6 +2719,20 @@ fn publish_now(h: &Host) {
         set(&o, "optionId", st.option_id.as_str().into());
         set(&o, "value", st.value.as_str().into());
         set(&o, "rows", strings(&st.option_rows));
+        // A chooser over Options, while it is up (`ddi_ui::screens::chooser`).
+        set(
+            &o,
+            "chooser",
+            st.chooser.as_ref().map_or(JsValue::NULL, |c| {
+                let v = js_sys::Object::new();
+                set(&v, "rows", strings(&c.rows));
+                set(&v, "tiles", strings(&c.tiles));
+                set(&v, "focus", (c.focus as u32).into());
+                set(&v, "drawn", (c.drawn as u32).into());
+                set(&v, "stills", (c.stills as u32).into());
+                v.into()
+            }),
+        );
         set(&o, "level", st.options_level.as_str().into());
         set(&o, "sections", strings(&st.option_sections));
         set(&o, "scroll", st.scroll.into());

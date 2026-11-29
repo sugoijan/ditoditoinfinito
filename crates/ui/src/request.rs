@@ -117,6 +117,13 @@ pub enum UiRequest {
     FieldPreview(Option<[f32; 4]>),
     /// The pre-start controls diagram, using the play's skin and bindings.
     ReceptorPreview(Option<crate::screens::prompt_controls::Picture>),
+    /// A chooser's stills (`crate::screens::chooser`): each drawn once by
+    /// a field preview of the shell's own, as Options' preview would draw
+    /// those settings, kept for the session, and given to the painter as
+    /// the image of its source; its source put in `drawn` once it is.
+    /// Sent with no stills when the chooser goes: what is still to draw
+    /// is given up.
+    Stills(crate::screens::chooser::Stills),
     /// Speak an announcer's line (song select's: `select music intro`,
     /// a chosen song's comment; `docs/plans/announcers.md`, step 5): the
     /// shell plays it on the screen's sound where the announcer chosen

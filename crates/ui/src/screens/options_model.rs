@@ -414,6 +414,11 @@ pub struct OptionsModel {
     /// A row the screen focuses once (a section's Show), taken by the next
     /// [`OptionsModel::data`].
     focus: std::cell::Cell<Option<(String, String)>>,
+    /// A chooser's focused choice, row and value, which the field preview
+    /// shows in the setting's place while the chooser is open
+    /// ([`OptionsModel::preview_settings`]; `super::chooser`). Never
+    /// stored.
+    pub preview_choice: Option<(String, usize)>,
 }
 
 impl OptionsModel {
@@ -426,6 +431,7 @@ impl OptionsModel {
             preview_layout: None,
             transient: false,
             focus: Default::default(),
+            preview_choice: None,
         };
         m.follow_style();
         m
@@ -557,8 +563,15 @@ impl OptionsModel {
                 .filter_map(|s| basic_view(s, experimental))
                 .collect();
         }
+        let choosers = sections
+            .iter()
+            .flat_map(|s| &s.options)
+            .filter(|o| super::options_choosers::kind(self, &o.id).is_some())
+            .map(|o| o.id.clone())
+            .collect();
         OptionsData {
             sections,
+            choosers,
             preview_layout: Some(self.preview_layout_option(&layouts)),
             preview_whole_play: s.dancing_hand_for(shown),
             preview: preview.join(" · "),
@@ -647,6 +660,7 @@ impl OptionsModel {
                 preview_layout: self.preview_layout.clone(),
                 transient: true,
                 focus: Default::default(),
+                preview_choice: None,
             };
             for o in model.sections().into_iter().flat_map(|s| s.options) {
                 if !matches!(o.kind, OptionKind::Actions(_)) {
@@ -768,6 +782,9 @@ impl OptionsModel {
     /// chosen for it, without a chosen skin that is not there (as a play
     /// draws it, and the Arrows row shows it).
     pub fn preview_settings(&self) -> Settings {
+        if let Some((id, index)) = &self.preview_choice {
+            return self.preview_settings_with(id, *index);
+        }
         let mut s = self.settings.clone();
         if let Some(l) = &self.preview_layout {
             s.style = l.clone();
@@ -776,6 +793,30 @@ impl OptionsModel {
             s.let_go_missing_skins(|k| self.world.noteskins.iter().any(|(key, _)| key == k));
         }
         s
+    }
+
+    /// The settings the field's preview would show with row `id` at
+    /// `index` (a chooser's tile, its focused choice), the settings
+    /// themselves unchanged: the row changed on a copy, as its row would
+    /// change it, never saved.
+    pub fn preview_settings_with(&self, id: &str, index: usize) -> Settings {
+        let mut copy = OptionsModel {
+            settings: self.settings.clone(),
+            world: self.world.clone(),
+            bind_layout: self.bind_layout.clone(),
+            notice: String::new(),
+            preview_layout: self.preview_layout.clone(),
+            transient: true,
+            focus: Default::default(),
+            preview_choice: None,
+        };
+        copy.change(id, index);
+        // A change of the judgment words is shown from the thread's
+        // choice (`ddi_l10n::judgments`): the settings' again.
+        if id == "ddi.words" {
+            ddi_l10n::judgments::set_words(self.settings.judgment_words.words());
+        }
+        copy.preview_settings()
     }
 
     fn scroll(&self) -> OptionSection {
@@ -1818,6 +1859,20 @@ impl OptionsModel {
             }
         }
         part("Arrows", rows)
+    }
+
+    /// Row `id` is a parameter of the chosen skin that asks for its
+    /// choices side by side (`Preview=Tiles`; `super::options_choosers`).
+    pub(crate) fn param_has_tiles(&self, id: &str) -> bool {
+        let key = self.settings.noteskin.as_deref().unwrap_or(INFINITO);
+        id.strip_prefix(SKIN_ROW)
+            .is_some_and(|name| self.declared(key).iter().any(|p| p.name == name && p.tiles))
+    }
+
+    /// The skin the Arrows row's value `i` chooses (`None`: Infinito).
+    pub(crate) fn arrows_skin(&self, i: usize) -> Option<String> {
+        i.checked_sub(1)
+            .and_then(|i| self.dance_skins().get(i).map(|(k, _)| k.clone()))
     }
 
     /// What skin `key` declares (Infinito's built in).

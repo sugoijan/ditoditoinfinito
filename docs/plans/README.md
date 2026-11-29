@@ -777,8 +777,13 @@ so.
   at `#/experimental` and `--screen experimental`, its three switches
   from a data file, listed in Options' Troubleshooting once opened and
   counted at Basic; Sharing's rows at Advanced), on the
-  recommendations for questions 10 to 12; the other open questions
-  waiting.
+  recommendations for questions 10 to 12, and its stage 5 (section 15,
+  2026-11-29: a chooser over Options showing a row's choices side by
+  side, the focused one live in the field preview: Arrows, Note colors
+  and Behind the arrows as stills of the field preview, Limit jumps,
+  Fewer notes, No long notes, Judgment words and Touch controls drawn
+  by the 2D pass; the start prompt's rows not yet), not merged until
+  the maintainer has looked; the other open questions waiting.
   An inventory of every option (126 kinds of row,
   93 stored settings) and of 52 places outside Options with the genre's
   jargon or technical detail; a rule sorting them into Basic (the

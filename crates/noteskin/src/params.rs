@@ -28,6 +28,8 @@
 //!
 //! `Level=Basic` shows a parameter at Options' Basic level too
 //! (`docs/plans/ui-levels.md`); without it, at Advanced only.
+//! `Preview=Tiles` on a choice opens a chooser from its row: every
+//! choice side by side, each drawn by the field preview (stage 5).
 //!
 //! Declarations are merged under the fallbacks' like every metric, so a
 //! skin's variants declare what it declares. Everything is bounded: a
@@ -89,6 +91,10 @@ pub struct Parameter {
     /// `docs/plans/ui-levels.md`): a parameter without it shows at
     /// Advanced only, and keeps its effect at either level.
     pub basic: bool,
+    /// Its choices shown side by side in a chooser, each drawn as the
+    /// field would draw it (`Preview=Tiles`, our extension;
+    /// `docs/plans/ui-levels.md`, stage 5): a choice parameter's alone.
+    pub tiles: bool,
 }
 
 /// What a parameter is.
@@ -380,6 +386,7 @@ fn parameter(ini: &Ini, name: &str) -> Result<Parameter, String> {
             kind,
             default: Value::Number(min),
             basic: false,
+            tiles: false,
         };
         let default = default
             .parse::<f64>()
@@ -420,6 +427,8 @@ fn parameter(ini: &Ini, name: &str) -> Result<Parameter, String> {
             cut(ty, MAX_NAME)
         ));
     };
+    let tiles = matches!(kind, Kind::Choice(_))
+        && get("Preview").is_some_and(|p| p.eq_ignore_ascii_case("Tiles"));
     Ok(Parameter {
         name: name.to_string(),
         label,
@@ -427,6 +436,7 @@ fn parameter(ini: &Ini, name: &str) -> Result<Parameter, String> {
         kind,
         default,
         basic: get("Level").is_some_and(|l| l.eq_ignore_ascii_case("Basic")),
+        tiles,
     })
 }
 
@@ -528,6 +538,19 @@ mod tests {
 
     fn declared(text: &str) -> Declared {
         Declared::from_ini(&Ini::parse(text))
+    }
+
+    #[test]
+    fn a_choice_may_ask_for_tiles_and_nothing_else_does() {
+        let d = declared(
+            "[Parameters]\nList=Colors,Boom,Plain\n\
+             [Parameter Colors]\nType=Choice\nChoices=A,B\nDefault=A\nPreview=tiles\n\
+             [Parameter Boom]\nType=Toggle\nDefault=1\nPreview=Tiles\n\
+             [Parameter Plain]\nType=Choice\nChoices=A,B\nDefault=A\n",
+        );
+        assert!(d.get("Colors").unwrap().tiles);
+        assert!(!d.get("Boom").unwrap().tiles);
+        assert!(!d.get("Plain").unwrap().tiles);
     }
 
     #[test]

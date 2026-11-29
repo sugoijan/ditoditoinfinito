@@ -64,6 +64,11 @@ pub enum OptionsCall {
     Action { id: String, button: usize },
     /// Back: leave the options.
     Leave,
+    /// Open row `id`'s chooser (`super::chooser`) where Options shows it.
+    Choose {
+        id: String,
+        area: super::chooser::Area,
+    },
 }
 
 /// Carries a call out, in the input's handler; the rows as they are now,
@@ -87,6 +92,8 @@ const LEAD_GAP: f32 = 14.0;
 const RAIL_PITCH: f32 = 48.0;
 const RAIL_PITCH_MIN: f32 = 40.0;
 const RAIL_GAP: f32 = 4.0;
+/// The room a row with a chooser keeps at its end for its mark.
+const MARK: f32 = 34.0;
 
 /// Where things go, in the screen's own pixels ([`OptionsScreen::fit`]).
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
@@ -757,9 +764,15 @@ impl OptionsScreen {
         let env = &self.env;
         let w = self.places.rows[2];
         let x0 = 16.0 + self.places.label_w;
+        // A row with a chooser keeps the room for its mark at its end.
+        let chooser = self.has_chooser(o);
+        let w = if chooser { w - MARK } else { w };
         let room = w - x0 - 12.0;
         let mid = ROW / 2.0;
         let mut c = Vec::new();
+        if chooser {
+            c.push(self.chooser_mark(i, [w + MARK / 2.0 - 4.0, mid]));
+        }
         let stepper = |c: &mut Vec<Actor>, value: &str, numbers: bool| {
             c.push(left(
                 env.text(&format!("Option{i}.Down"), "◀", 14.0, 400, "Accent"),
@@ -921,6 +934,88 @@ impl OptionsScreen {
             }
         }
         frame(&format!("Option{i}.Values"), c)
+    }
+
+    /// Row `o` opens a chooser (`super::chooser`): where the screen has a
+    /// shell to open it.
+    fn has_chooser(&self, o: &OptionDef) -> bool {
+        self.shell.is_some() && self.data.choosers.contains(&o.id)
+    }
+
+    /// The mark of a row that opens a chooser, at `at` in the row: four
+    /// small tiles, the choices side by side; a tap on it opens it.
+    fn chooser_mark(&self, i: usize, at: [f32; 2]) -> Actor {
+        let env = &self.env;
+        let color = env.color("Muted");
+        let mut parts = vec![quad("", [MARK - 4.0, ROW - 8.0], [0.0, 0.0, 0.0, 0.004])];
+        for (dx, dy) in [(-1.0, -1.0), (1.0, -1.0), (-1.0, 1.0), (1.0, 1.0)] {
+            let mut q = quad("", [6.0, 6.0], color);
+            call(&mut q, "cornerradius", &[1.5]);
+            call(&mut q, "xy", &[dx * 4.5, dy * 4.5]);
+            parts.push(q);
+        }
+        let mut mark = frame(&format!("Option{i}.Chooser"), parts);
+        call(&mut mark, "xy", &at);
+        mark
+    }
+
+    /// Where a chooser goes: over the rows (and the rail beside them on a
+    /// wide screen) down to the footer, the preview's panel and its
+    /// selector left uncovered beside it, or below it on an upright phone.
+    fn chooser_area(&self) -> super::chooser::Area {
+        let p = self.places;
+        let [w, h] = p.screen;
+        let selector = if self.data.preview_layout.is_some() {
+            ROW + 8.0
+        } else {
+            0.0
+        };
+        let preview = p
+            .preview
+            .map(|[x, y, pw, ph]| [x, y - selector, pw, ph + selector]);
+        let upright = p.compact && w < h;
+        let panel = match (p.compact, preview) {
+            (false, Some([px, ..])) => {
+                let [sx, sy, ..] = p.sections;
+                let bottom = h - self.env.metric("Footer.Height", 40.0) - 8.0;
+                [sx, sy, px - 16.0 - sx, bottom - sy]
+            }
+            (true, Some([_, py, ..])) if upright => {
+                let [rx, ry, rw, _] = p.rows;
+                [rx, ry, rw, py - 12.0 - ry]
+            }
+            _ => p.rows,
+        };
+        // A window too narrow for both: the chooser over the preview too.
+        let (panel, preview) = if panel[2] < 360.0 {
+            let m = p.sections[0].max(12.0);
+            ([m, panel[1], w - 2.0 * m, panel[3]], None)
+        } else {
+            (panel, preview)
+        };
+        super::chooser::Area {
+            screen: p.screen,
+            zoom: p.zoom,
+            panel,
+            preview,
+            upright,
+        }
+    }
+
+    /// Opens row `i`'s chooser where it has one: whether it did.
+    fn open_chooser(&mut self, i: usize, cx: &mut Cx) -> bool {
+        let Some(o) = self.options().get(i) else {
+            return false;
+        };
+        if !self.has_chooser(o) {
+            return false;
+        }
+        let id = o.id.clone();
+        let area = self.chooser_area();
+        if let Some(s) = self.shell.clone() {
+            s(OptionsCall::Choose { id, area }, cx);
+        }
+        true
     }
 
     /// Scrolls the rows so the focused one shows (with its heading).
@@ -1462,7 +1557,7 @@ impl Screen for OptionsScreen {
         let (_, what) = Self::row_of(target)?;
         let acts = what.starts_with("Choice")
             || what.starts_with("Button")
-            || matches!(what, "Down" | "Up" | "Track" | "Knob" | "Fill");
+            || matches!(what, "Down" | "Up" | "Track" | "Knob" | "Fill" | "Chooser");
         acts.then_some(crate::request::Cursor::Pointer)
     }
 
@@ -1645,9 +1740,15 @@ impl Screen for OptionsScreen {
                     Handled::Yes
                 }
                 MenuAction::Start if on_rows => {
-                    match self.options().get(self.focus).map(|o| (&o.kind, o.index)) {
-                        Some((OptionKind::Actions(_), b)) => self.press(self.focus, b, root, cx),
-                        _ => self.change(1, root, cx),
+                    let actions = self
+                        .options()
+                        .get(self.focus)
+                        .and_then(|o| matches!(o.kind, OptionKind::Actions(_)).then_some(o.index));
+                    match actions {
+                        Some(b) => self.press(self.focus, b, root, cx),
+                        // A row with a chooser opens it.
+                        None if self.open_chooser(self.focus, cx) => {}
+                        None => self.change(1, root, cx),
                     }
                     Handled::Yes
                 }
@@ -1776,6 +1877,10 @@ impl Screen for OptionsScreen {
                     self.change(-1, root, cx);
                 } else if what == "Up" {
                     self.change(1, root, cx);
+                } else if matches!(what.as_str(), "Chooser" | "Label" | "Title" | "Value" | "") {
+                    // The mark, the label or the value of a row with a
+                    // chooser opens it (elsewhere a tap focuses the row).
+                    self.open_chooser(i, cx);
                 }
                 Handled::Yes
             }

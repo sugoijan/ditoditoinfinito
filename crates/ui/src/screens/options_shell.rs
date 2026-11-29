@@ -188,7 +188,7 @@ fn call_with(
         OptionsCall::Change { id, .. } | OptionsCall::Action { id, .. } => {
             model.borrow().world.has_row(id)
         }
-        OptionsCall::Leave => false,
+        OptionsCall::Leave | OptionsCall::Choose { .. } => false,
     };
     if owned {
         platform.section_row(&call, cx);
@@ -263,6 +263,17 @@ fn call_with(
         OptionsCall::Leave => {
             platform.sample(false, model.borrow().settings.volume, cx);
             platform.leave(Leave::Back, cx);
+            return None;
+        }
+        OptionsCall::Choose { id, area } => {
+            let spec = super::options_choosers::spec(&model.borrow(), &id);
+            if let Some(spec) = spec {
+                let host = chooser_host(env, model, feed, platform);
+                cx.overlay(
+                    super::chooser::ChooserDialog::new(env.clone(), spec, area, host),
+                    true,
+                );
+            }
             return None;
         }
         OptionsCall::Action { id, button } => model.borrow_mut().action(&id, button),
@@ -450,6 +461,48 @@ fn call_with(
         }
     }
     None
+}
+
+/// A chooser's host over Options' `model`: the focused choice shown by
+/// the field preview in the setting's place (the judgment words with it,
+/// which the preview's HUD reads from the thread), the setting again when
+/// it closes without a pick, and a pick made as its row would make it,
+/// its rows sent to Options.
+fn chooser_host(
+    env: &Env,
+    model: &Rc<RefCell<OptionsModel>>,
+    feed: &OptionsFeed,
+    platform: &Rc<dyn OptionsPlatform>,
+) -> super::chooser::Host {
+    let words = |m: &OptionsModel| {
+        let s = match &m.preview_choice {
+            Some((id, i)) if id == "ddi.words" => m.preview_settings_with(id, *i),
+            _ => m.settings.clone(),
+        };
+        ddi_l10n::judgments::set_words(s.judgment_words.words());
+    };
+    let (m, p) = (model.clone(), platform.clone());
+    let follow = Rc::new(move |choice: Option<(&str, usize)>, _cx: &mut Cx| {
+        m.borrow_mut().preview_choice = choice.map(|(id, i)| (id.to_string(), i));
+        let model = m.borrow();
+        p.changed(&model);
+        words(&model);
+    });
+    let (env, m, f, p) = (env.clone(), model.clone(), feed.clone(), platform.clone());
+    let pick = Rc::new(move |id: &str, index: usize, cx: &mut Cx| {
+        m.borrow_mut().preview_choice = None;
+        words(&m.borrow());
+        let call = OptionsCall::Change {
+            id: id.to_string(),
+            index,
+        };
+        follow_hints(&m, cx);
+        let _ = call_with(&env, &m, &f, &p, call, cx);
+        // Shown as it is now (a pick of the value chosen changes nothing).
+        p.changed(&m.borrow());
+        send(&m, &f, cx);
+    });
+    super::chooser::Host { follow, pick }
 }
 
 /// The experimental settings screen's store over Options' `model`, for a

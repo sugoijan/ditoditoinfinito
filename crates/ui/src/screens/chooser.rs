@@ -1,0 +1,797 @@
+//! A chooser (`docs/plans/ui-levels.md`, 4.3 and stage 5): every choice
+//! of an option side by side, each drawn as it would look in the game,
+//! opened over Options from a row that has one (Enter, Start, a tap on
+//! its label or its mark; Left and Right still step the row in place).
+//!
+//! - **Tiles**: one a choice, in a grid over the rows' area, the field
+//!   preview's panel left uncovered beside it (below it on an upright
+//!   phone); the chosen one marked, the focus on it at first. A tile's
+//!   picture is a still the shell's field preview draws once for that
+//!   choice ([`Picture::Still`], [`Stills`]: the tile shows its name and
+//!   "Drawing…" until it is in, and fills in as it comes, never waiting
+//!   for the others), or a drawing made here by the 2D pass
+//!   ([`Picture::Drawn`]).
+//! - **The preview follows the focus**: the focused choice is shown live
+//!   in the field preview's panel ([`Host::follow`]) and the setting
+//!   again when the chooser closes without a pick.
+//! - **Keys, pads and touch**: the arrows (a pad's directions) move,
+//!   the shoulders (Tab) go to the previous and the next tile, Enter
+//!   (Start, a tap) picks and closes, Back (a tap outside, Close) closes
+//!   without a change. A wheel or a drag scrolls a grid taller than its
+//!   room.
+//! - **Groups**: a chooser may set more than one row (Behind the field's
+//!   two strips): each group is a row's choices under its heading, the
+//!   tiles of one showing the other's value as it is; a pick sets its
+//!   own row and closes, as every pick does.
+
+use std::cell::RefCell;
+use std::collections::HashSet;
+use std::rc::Rc;
+
+use ddi_actor::{Actor, Kind, Sprite};
+use ddi_l10n::msg::{common, options as m};
+
+use super::{Env, frame, left};
+use crate::gesture::Gesture;
+use crate::hit;
+use crate::look::{self, call, quad, quad_at};
+use crate::message::Message;
+use crate::nav::{Focusable, MenuAction};
+use crate::request::UiRequest;
+use crate::screen::{Cx, Handled, Input, Screen};
+use crate::state::settings::Settings;
+
+/// A still a chooser asks the shell for: `settings` drawn as Options'
+/// field preview would draw them, frozen, `size` physical pixels, shown
+/// as the image `source`.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Still {
+    pub source: String,
+    pub settings: Settings,
+    pub size: [u32; 2],
+}
+
+/// A chooser's stills ([`UiRequest::Stills`]); the shell puts each
+/// source in `drawn` once its image is the painter's.
+#[derive(Clone, Debug, Default)]
+pub struct Stills {
+    pub stills: Vec<Still>,
+    pub drawn: Rc<RefCell<HashSet<String>>>,
+}
+
+impl PartialEq for Stills {
+    fn eq(&self, o: &Stills) -> bool {
+        self.stills == o.stills && Rc::ptr_eq(&self.drawn, &o.drawn)
+    }
+}
+
+/// Draws a tile's picture by the 2D pass, `size` virtual pixels, around
+/// its middle (`[0, 0]`).
+pub type DrawFn = Rc<dyn Fn(&Env, [f32; 2], &mut Cx) -> Actor>;
+
+/// What a tile shows.
+#[derive(Clone)]
+pub enum Picture {
+    /// The field as Options' preview draws these settings, a still.
+    Still(Box<Settings>),
+    /// A drawing of the 2D pass.
+    Drawn(DrawFn),
+}
+
+/// A choice.
+#[derive(Clone)]
+pub struct Tile {
+    /// Its group (the row it sets) and its value's index in that row.
+    pub group: usize,
+    pub value: usize,
+    /// Its name under it (a message, or data: a skin's name).
+    pub label: String,
+    /// A line under the name where the choice needs one ("Imported").
+    pub note: String,
+    pub picture: Picture,
+}
+
+/// The row a group of tiles sets.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Group {
+    pub id: String,
+    /// Above its tiles (a chooser of two rows); none for one.
+    pub heading: Option<String>,
+    /// The value chosen now.
+    pub chosen: usize,
+}
+
+/// A chooser's content.
+#[derive(Clone)]
+pub struct Spec {
+    pub title: String,
+    /// What it chooses, in two lines at most under the title.
+    pub lead: String,
+    /// How to read the pictures, in a line under the lead ("Faint notes
+    /// are left out."); empty where they need none.
+    pub legend: String,
+    pub groups: Vec<Group>,
+    pub tiles: Vec<Tile>,
+    /// A tile's picture at its natural size (virtual pixels).
+    pub picture: [f32; 2],
+    /// The most tiles a row has where there is room (`0`: as many as
+    /// fit).
+    pub columns: usize,
+}
+
+/// Where Options has it: the layout's size and zoom (Options' own,
+/// `OptionsScreen::place`), the panel the grid takes and the preview's
+/// panel, which stays uncovered.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct Area {
+    pub screen: [f32; 2],
+    pub zoom: f32,
+    pub panel: [f32; 4],
+    pub preview: Option<[f32; 4]>,
+    /// An upright phone's: two columns, the preview below.
+    pub upright: bool,
+}
+
+/// The field preview shows row `id` at `value` (`None`: the settings
+/// again).
+pub type FollowFn = Rc<dyn Fn(Option<(&str, usize)>, &mut Cx)>;
+/// Row `id` set to `value` (a pick).
+pub type ChoosePick = Rc<dyn Fn(&str, usize, &mut Cx)>;
+
+/// What the chooser asks of its shell.
+#[derive(Clone)]
+pub struct Host {
+    pub follow: FollowFn,
+    pub pick: ChoosePick,
+}
+
+/// Room inside the panel.
+const PAD: f32 = 20.0;
+const TITLE: f32 = 64.0;
+const LEAD: f32 = 20.0;
+const HEADING: f32 = 30.0;
+const GAP: f32 = 14.0;
+/// Under a tile's picture: its name and its note.
+const LABEL: f32 = 42.0;
+
+/// The layer's name among the screens.
+pub const NAME: &str = "chooser";
+
+/// A tile's place in the grid's frame, its group's heading's above it.
+#[derive(Clone, Copy, Debug, PartialEq)]
+struct Place {
+    /// Its middle, the picture's size.
+    at: [f32; 2],
+    picture: [f32; 2],
+    row: usize,
+    col: usize,
+}
+
+pub struct ChooserDialog {
+    env: Env,
+    spec: Spec,
+    area: Area,
+    host: Host,
+    /// The stills asked for, and those the shell drew so far.
+    stills: Stills,
+    /// The tiles whose picture is in.
+    shown: Vec<bool>,
+    places: Vec<Place>,
+    /// Where each group's heading goes.
+    headings: Vec<f32>,
+    /// The grid's height, its room and its scroll.
+    height: f32,
+    room: f32,
+    scroll: f32,
+    /// The tile focused (and followed by the preview).
+    focus: usize,
+    done: bool,
+}
+
+impl ChooserDialog {
+    pub fn new(env: Env, spec: Spec, area: Area, host: Host) -> ChooserDialog {
+        let focus = spec
+            .tiles
+            .iter()
+            .position(|t| {
+                spec.groups
+                    .get(t.group)
+                    .is_some_and(|g| g.chosen == t.value)
+            })
+            .unwrap_or(0);
+        let n = spec.tiles.len();
+        ChooserDialog {
+            env,
+            spec,
+            area,
+            host,
+            stills: Stills::default(),
+            shown: vec![false; n],
+            places: Vec::new(),
+            headings: Vec::new(),
+            height: 0.0,
+            room: 0.0,
+            scroll: 0.0,
+            focus,
+            done: false,
+        }
+    }
+
+    /// The tiles' places in a grid `w` wide over `room`: as many columns
+    /// as fit (two or three upright, the spec's most at most), the
+    /// pictures shrunk to fit that many and a row to fit the room; each
+    /// group on rows of its own under its heading.
+    fn lay_out(&mut self, w: f32, room: f32) {
+        let [pw, ph] = self.spec.picture;
+        // Columns as many as fit once a row is short enough for the room
+        // (a phone held sideways has more of them, smaller).
+        let short = ((room - 12.0 - LABEL) / ph).clamp(0.35, 1.0);
+        let fit = (((w + GAP) / (pw * short + GAP)).floor() as usize).max(1);
+        let most = match self.spec.columns {
+            0 => usize::MAX,
+            n => n,
+        };
+        let longest = (0..self.spec.groups.len())
+            .map(|g| self.spec.tiles.iter().filter(|t| t.group == g).count())
+            .max()
+            .unwrap_or(1)
+            .max(1);
+        // Upright, two columns, or three where every choice then shows
+        // side by side at once (no tile narrower than a hand's width).
+        let cols = if self.area.upright {
+            let three = longest == 3 && most >= 3 && (w - 2.0 * GAP) / 3.0 >= 110.0;
+            if three { 3 } else { 2 }
+        } else {
+            fit
+        };
+        let cols = cols.min(most).min(longest).max(1);
+        // As wide as the columns allow, and short enough that a row shows
+        // whole in the room (a phone held sideways).
+        let scale = ((w - GAP * (cols - 1) as f32) / cols as f32 / pw)
+            .min((room - 12.0 - LABEL) / ph)
+            .clamp(0.35, 1.0);
+        let picture = [(pw * scale).floor(), (ph * scale).floor()];
+        let tile_h = picture[1] + LABEL;
+        let span = cols as f32 * picture[0] + (cols - 1) as f32 * GAP;
+        let x0 = (w - span) / 2.0;
+        let mut y = 0.0;
+        let mut row = 0;
+        self.places.clear();
+        self.headings.clear();
+        let multi = self.spec.groups.len() > 1;
+        for g in 0..self.spec.groups.len() {
+            if multi || self.spec.groups[g].heading.is_some() {
+                self.headings.push(y);
+                y += HEADING;
+            } else {
+                self.headings.push(y);
+            }
+            let tiles: Vec<usize> = (0..self.spec.tiles.len())
+                .filter(|&i| self.spec.tiles[i].group == g)
+                .collect();
+            for (k, _) in tiles.iter().enumerate() {
+                let (r, c) = (k / cols, k % cols);
+                let at = [
+                    x0 + c as f32 * (picture[0] + GAP) + picture[0] / 2.0,
+                    y + r as f32 * (tile_h + GAP) + tile_h / 2.0,
+                ];
+                self.places.push(Place {
+                    at,
+                    picture,
+                    row: row + r,
+                    col: c,
+                });
+            }
+            let rows = tiles.len().div_ceil(cols);
+            row += rows;
+            y += rows as f32 * (tile_h + GAP);
+        }
+        self.height = (y - GAP).max(0.0);
+    }
+
+    fn tile_name(i: usize) -> String {
+        format!("Tile{i}")
+    }
+
+    fn tile_of(name: &str) -> Option<usize> {
+        name.strip_prefix("Tile")?.parse().ok()
+    }
+
+    /// Tile `i`, its picture in where it is.
+    fn tile(&self, i: usize, cx: &mut Cx) -> Actor {
+        let env = &self.env;
+        let t = &self.spec.tiles[i];
+        let Place { at, picture, .. } = self.places[i];
+        let [pw, ph] = picture;
+        let h = ph + LABEL;
+        let chosen = self
+            .spec
+            .groups
+            .get(t.group)
+            .is_some_and(|g| g.chosen == t.value);
+        let mut parts = Vec::new();
+        // Its plate, which takes the tap; the chosen one ringed in the
+        // accent.
+        if chosen {
+            let mut ring = quad("Chosen", [pw + 8.0, h + 8.0], env.color("Accent"));
+            call(&mut ring, "cornerradius", &[12.0]);
+            parts.push(ring);
+        }
+        let mut plate = quad("Plate", [pw + 4.0, h + 4.0], env.color("Plate2"));
+        call(&mut plate, "cornerradius", &[10.0]);
+        parts.push(plate);
+        let top = -h / 2.0 + ph / 2.0;
+        let mut ground = quad("Ground", [pw, ph], env.color("Preview"));
+        call(&mut ground, "cornerradius", &[8.0]);
+        call(&mut ground, "y", &[top]);
+        parts.push(ground);
+        match &t.picture {
+            Picture::Drawn(draw) => {
+                let mut p = draw(env, picture, cx);
+                p.name = "Picture".into();
+                call(&mut p, "y", &[top]);
+                parts.push(p);
+            }
+            Picture::Still(_) if self.shown[i] => {
+                let source = self.source(i);
+                let texture = cx.texture(&source, pw.max(ph) * self.area.zoom);
+                let mut p = Actor::new(Kind::Sprite(Sprite::quad([pw, ph])));
+                p.name = "Picture".into();
+                if let Kind::Sprite(s) = &mut p.kind {
+                    s.texture = texture;
+                }
+                call(&mut p, "cornerradius", &[8.0]);
+                call(&mut p, "y", &[top]);
+                parts.push(p);
+            }
+            Picture::Still(_) => {
+                let mut wait = env.text("Drawing", &m::chooser_drawing(), 12.0, 400, "Faint");
+                call(&mut wait, "maxwidth", &[pw - 16.0]);
+                call(&mut wait, "y", &[top]);
+                parts.push(wait);
+            }
+        }
+        let mut label = env.text(
+            "Label",
+            &t.label,
+            14.0,
+            if chosen { 700 } else { 600 },
+            if chosen { "Text" } else { "Secondary" },
+        );
+        look::ellipsized(&mut label, pw - 8.0);
+        call(&mut label, "y", &[h / 2.0 - LABEL + 14.0]);
+        parts.push(label);
+        if !t.note.is_empty() {
+            let mut note = env.text("Note", &t.note, 11.0, 400, "Muted");
+            look::ellipsized(&mut note, pw - 8.0);
+            call(&mut note, "y", &[h / 2.0 - 11.0]);
+            parts.push(note);
+        }
+        let mut tile = frame(&Self::tile_name(i), parts);
+        call(&mut tile, "xy", &at);
+        tile
+    }
+
+    /// The source of tile `i`'s still.
+    fn source(&self, i: usize) -> String {
+        let t = &self.spec.tiles[i];
+        let id = self.spec.groups.get(t.group).map_or("", |g| g.id.as_str());
+        format!("chooser-still/{id}/{}", t.value)
+    }
+
+    /// The grid, scrolled.
+    fn grid(&self, cx: &mut Cx) -> Actor {
+        let env = &self.env;
+        let mut children = Vec::new();
+        for (g, group) in self.spec.groups.iter().enumerate() {
+            if let Some(h) = &group.heading {
+                let t = look::tracked(env.text(&format!("Heading{g}"), h, 11.0, 600, "Faint"), 120);
+                children.push(left(t, 0.0, self.headings[g] + HEADING / 2.0 - 2.0));
+            }
+        }
+        for i in 0..self.spec.tiles.len() {
+            children.push(self.tile(i, cx));
+        }
+        let mut grid = frame("Grid", children);
+        call(&mut grid, "y", &[-self.scroll]);
+        grid
+    }
+
+    /// Scrolls so tile `i` shows.
+    fn reveal(&mut self, i: usize) {
+        let Some(p) = self.places.get(i) else {
+            return;
+        };
+        let half = (p.picture[1] + LABEL) / 2.0 + 6.0;
+        // A group's first row with its heading.
+        let heading = self
+            .places
+            .iter()
+            .position(|q| q.row == p.row)
+            .is_some_and(|first| {
+                self.spec.tiles[first].group != self.spec.tiles[first.saturating_sub(1)].group
+                    || first == 0
+            });
+        let top = p.at[1] - half - if heading { HEADING } else { 0.0 };
+        let bottom = p.at[1] + half;
+        if top < self.scroll {
+            self.scroll = top;
+        }
+        if bottom > self.scroll + self.room {
+            self.scroll = bottom - self.room;
+        }
+        self.clamp_scroll();
+    }
+
+    fn clamp_scroll(&mut self) {
+        self.scroll = self.scroll.clamp(0.0, (self.height - self.room).max(0.0));
+    }
+
+    fn scroll_by(&mut self, dy: f32, root: &mut Actor) {
+        self.scroll += dy;
+        self.clamp_scroll();
+        if let Some(g) = hit::find_mut(root, "Grid") {
+            call(g, "y", &[-self.scroll]);
+        }
+    }
+
+    /// The stills still to draw are asked for (all, once, at the first
+    /// build): those drawn already come at once.
+    fn ask_stills(&mut self, cx: &mut Cx) {
+        if !self.stills.stills.is_empty() {
+            return;
+        }
+        let k = self.area.zoom * cx.viewport().scale;
+        let mut stills = Vec::new();
+        // The focused one first, then in order.
+        let order = std::iter::once(self.focus)
+            .chain((0..self.spec.tiles.len()).filter(|&i| i != self.focus));
+        for i in order {
+            if let Picture::Still(settings) = &self.spec.tiles[i].picture
+                && let Some(p) = self.places.get(i)
+            {
+                stills.push(Still {
+                    source: self.source(i),
+                    settings: (**settings).clone(),
+                    size: [
+                        (p.picture[0] * k).round().max(1.0) as u32,
+                        (p.picture[1] * k).round().max(1.0) as u32,
+                    ],
+                });
+            }
+        }
+        if stills.is_empty() {
+            return;
+        }
+        self.stills.stills = stills;
+        cx.request(UiRequest::Stills(self.stills.clone()));
+    }
+
+    /// Tiles whose still came since: their pictures in.
+    fn fill_in(&mut self, root: &mut Actor, cx: &mut Cx) {
+        let drawn: Vec<usize> = {
+            let d = self.stills.drawn.borrow();
+            (0..self.spec.tiles.len())
+                .filter(|&i| !self.shown[i] && d.contains(&self.source(i)))
+                .collect()
+        };
+        for i in drawn {
+            self.shown[i] = true;
+            let fresh = self.tile(i, cx);
+            if let Some(t) = hit::find_mut(root, &Self::tile_name(i)) {
+                super::refill(t, fresh);
+            }
+        }
+        self.publish();
+    }
+
+    /// The preview follows tile `i`.
+    fn follow(&mut self, i: usize, cx: &mut Cx) {
+        self.focus = i;
+        if let Some(t) = self.spec.tiles.get(i)
+            && let Some(g) = self.spec.groups.get(t.group)
+        {
+            (self.host.follow)(Some((&g.id, t.value)), cx);
+        }
+        self.publish();
+    }
+
+    /// Leaves without a change: the preview shows the settings again and
+    /// what is still to draw is given up.
+    fn cancel(&mut self, cx: &mut Cx) {
+        self.end(cx);
+        (self.host.follow)(None, cx);
+        cx.close(true);
+    }
+
+    fn end(&mut self, cx: &mut Cx) {
+        if !self.done && !self.stills.stills.is_empty() {
+            cx.request(UiRequest::Stills(Stills::default()));
+        }
+        self.done = true;
+        let mut st = self.env.state.borrow_mut();
+        st.chooser = None;
+    }
+
+    /// Tile `i` picked: its row set, the chooser closed.
+    fn pick(&mut self, i: usize, cx: &mut Cx) {
+        let Some(t) = self.spec.tiles.get(i) else {
+            return;
+        };
+        let Some(g) = self.spec.groups.get(t.group) else {
+            return;
+        };
+        let (id, value) = (g.id.clone(), t.value);
+        self.end(cx);
+        (self.host.pick)(&id, value, cx);
+        cx.close(false);
+    }
+
+    /// The tiles' neighbours: Left and Right along the row (on to the
+    /// row before or after at its ends), Up and Down to the nearest in
+    /// the row above or below, Up from the first row to Close.
+    fn neighbours(&self) -> Vec<Focusable> {
+        let n = self.places.len();
+        let rows = self.places.iter().map(|p| p.row).max().map_or(0, |r| r + 1);
+        let in_row =
+            |r: usize| -> Vec<usize> { (0..n).filter(|&i| self.places[i].row == r).collect() };
+        let nearest = |r: usize, col: usize| -> Option<String> {
+            let row = in_row(r);
+            let i = row
+                .iter()
+                .copied()
+                .min_by_key(|&i| self.places[i].col.abs_diff(col))?;
+            Some(Self::tile_name(i))
+        };
+        let mut v: Vec<Focusable> = (0..n)
+            .map(|i| {
+                let p = self.places[i];
+                Focusable {
+                    up: if p.row == 0 {
+                        Some("Close".into())
+                    } else {
+                        nearest(p.row - 1, p.col)
+                    },
+                    down: (p.row + 1 < rows)
+                        .then(|| nearest(p.row + 1, p.col))
+                        .flatten(),
+                    left: i.checked_sub(1).map(Self::tile_name),
+                    right: (i + 1 < n).then(|| Self::tile_name(i + 1)),
+                    ..Focusable::new(Self::tile_name(i))
+                }
+            })
+            .collect();
+        // The focused one first: focused as the chooser opens.
+        if self.focus < v.len() {
+            let f = v.remove(self.focus);
+            v.insert(0, f);
+        }
+        let mut close = Focusable::new("Close");
+        close.down = Some(Self::tile_name(self.focus.min(n.saturating_sub(1))));
+        v.push(close);
+        v
+    }
+
+    fn publish(&self) {
+        let mut st = self.env.state.borrow_mut();
+        if self.done {
+            return;
+        }
+        st.chooser = Some(super::ChooserState {
+            rows: self.spec.groups.iter().map(|g| g.id.clone()).collect(),
+            tiles: self.spec.tiles.iter().map(|t| t.label.clone()).collect(),
+            focus: self.focus,
+            drawn: self
+                .shown
+                .iter()
+                .zip(&self.spec.tiles)
+                .filter(|(s, t)| **s || matches!(t.picture, Picture::Drawn(_)))
+                .count(),
+            stills: self
+                .spec
+                .tiles
+                .iter()
+                .filter(|t| matches!(t.picture, Picture::Still(_)))
+                .count(),
+        });
+    }
+}
+
+impl Screen for ChooserDialog {
+    fn presentation(&self) -> Option<crate::look::Presentation<'_>> {
+        Some(self.env.presentation())
+    }
+
+    fn name(&self) -> &str {
+        NAME
+    }
+
+    fn build(&mut self, cx: &mut Cx) -> Actor {
+        let env = self.env.clone();
+        let Area {
+            screen,
+            zoom,
+            panel: [x, y, w, h],
+            preview,
+            ..
+        } = self.area;
+        let mut children = Vec::new();
+        // The screen dimmed around the panel and the preview, which
+        // stays as it is.
+        let dim = [0.0, 0.0, 0.0, 0.55];
+        let [sw, sh] = screen;
+        match preview {
+            Some([px, py, pw, ph]) => {
+                for (name, rect) in [
+                    ("Dim", [0.0, 0.0, sw, py]),
+                    ("Dim.Below", [0.0, py + ph, sw, sh - py - ph]),
+                    ("Dim.Left", [0.0, py, px, ph]),
+                    ("Dim.Right", [px + pw, py, sw - px - pw, ph]),
+                ] {
+                    let [rx, ry, rw, rh] = rect;
+                    if rw > 0.0 && rh > 0.0 {
+                        children.push(quad_at(name, [rw, rh], dim, [rx + rw / 2.0, ry + rh / 2.0]));
+                    }
+                }
+            }
+            None => children.push(quad_at("Dim", [sw, sh], dim, [sw / 2.0, sh / 2.0])),
+        }
+        children.push(env.component(
+            "Dialog",
+            "Panel",
+            &look::Spec::new([w, h], ""),
+            "Panel",
+            [x, y],
+        ));
+        let mut title = env.text("Title", &self.spec.title, 18.0, 700, "Text");
+        look::ellipsized(&mut title, w - 2.0 * PAD - 120.0);
+        children.push(left(title, x + PAD, y + 30.0));
+        let close = common::close();
+        let cw = look::mono_width(&close, 14.0) + 28.0;
+        children.push(super::dialog::button(
+            &env,
+            "Close",
+            &close,
+            [x + w - PAD - cw / 2.0, y + 30.0],
+            cw,
+            "Button",
+        ));
+        let mut top = y + TITLE - 8.0;
+        // Two lines of it, one where the panel is short.
+        let most = if h < 360.0 { 1 } else { 2 };
+        let mut lines = super::dialog::wrap_lines(&self.spec.lead, w - 2.0 * PAD, 13.0);
+        if lines.len() > most {
+            lines.truncate(most);
+            if let Some(l) = lines.last_mut() {
+                l.push('…');
+            }
+        }
+        for (i, l) in lines.iter().enumerate() {
+            let mut lead = env.text(&format!("Lead{i}"), l, 13.0, 400, "Muted");
+            look::ellipsized(&mut lead, w - 2.0 * PAD);
+            children.push(left(lead, x + PAD, top + LEAD / 2.0));
+            top += LEAD;
+        }
+        if !self.spec.legend.is_empty() {
+            let mut legend = env.text("Legend", &self.spec.legend, 13.0, 600, "Secondary");
+            look::ellipsized(&mut legend, w - 2.0 * PAD);
+            children.push(left(legend, x + PAD, top + LEAD / 2.0));
+            top += LEAD;
+        }
+        top += 10.0;
+        let gw = w - 2.0 * PAD;
+        self.room = (y + h - PAD / 2.0 - top).max(1.0);
+        self.lay_out(gw, self.room);
+        self.reveal(self.focus);
+        let grid = self.grid(cx);
+        let mut clip = frame("GridClip", vec![grid]);
+        // Room for the focused tile's ring.
+        clip.clip = Some([-8.0, -8.0, gw + 8.0, self.room + 4.0]);
+        call(&mut clip, "xy", &[x + PAD, top]);
+        children.push(clip);
+        let mut root = super::dialog::dialog_root(children);
+        if zoom != 1.0 {
+            call(&mut root, "zoom", &[zoom]);
+        }
+        self.ask_stills(cx);
+        self.publish();
+        root
+    }
+
+    fn animating(&self) -> bool {
+        // Frames go on while stills are still to come.
+        !self.done
+            && self
+                .shown
+                .iter()
+                .zip(&self.spec.tiles)
+                .any(|(s, t)| !s && matches!(t.picture, Picture::Still(_)))
+    }
+
+    fn update(&mut self, _dt: f32, root: &mut Actor, cx: &mut Cx) {
+        self.fill_in(root, cx);
+    }
+
+    fn focusables(&self) -> Vec<Focusable> {
+        self.neighbours()
+    }
+
+    fn message(&mut self, _m: &Message, _root: &mut Actor, _cx: &mut Cx) {}
+
+    fn input(&mut self, input: &Input, root: &mut Actor, cx: &mut Cx) -> Handled {
+        match input {
+            Input::Activate { name } if name == "Close" => {
+                self.cancel(cx);
+                Handled::Yes
+            }
+            Input::Activate { name } => match Self::tile_of(name) {
+                Some(i) => {
+                    self.pick(i, cx);
+                    Handled::Yes
+                }
+                None => Handled::No,
+            },
+            Input::Menu {
+                action: MenuAction::Back,
+                ..
+            }
+            | Input::Outside => {
+                self.cancel(cx);
+                Handled::Yes
+            }
+            // A tap on the dimmed screen around it, as outside it.
+            Input::Pointer {
+                target: Some(t),
+                gesture: Gesture::Tap,
+                ..
+            } if t.name.starts_with("Dim") => {
+                self.cancel(cx);
+                Handled::Yes
+            }
+            Input::Menu {
+                action: action @ (MenuAction::Previous | MenuAction::Next),
+                ..
+            } => {
+                let n = self.spec.tiles.len().max(1);
+                let at = cx.focused().and_then(Self::tile_of).unwrap_or(self.focus);
+                let to = if *action == MenuAction::Previous {
+                    (at + n - 1) % n
+                } else {
+                    (at + 1) % n
+                };
+                cx.focus(Self::tile_name(to));
+                Handled::Yes
+            }
+            Input::Focus { to: Some(to), .. } => {
+                if let Some(i) = Self::tile_of(to) {
+                    let before = self.scroll;
+                    self.reveal(i);
+                    if self.scroll != before
+                        && let Some(g) = hit::find_mut(root, "Grid")
+                    {
+                        call(g, "y", &[-self.scroll]);
+                    }
+                    self.follow(i, cx);
+                }
+                Handled::No
+            }
+            Input::Wheel {
+                target: Some(t),
+                delta,
+                ..
+            } if t.within("GridClip") => {
+                self.scroll_by(delta[1] / self.area.zoom.max(0.01), root);
+                Handled::Yes
+            }
+            Input::Pointer {
+                target: Some(t),
+                gesture: Gesture::Drag { delta },
+                ..
+            } if t.within("GridClip") => {
+                self.scroll_by(-delta[1] / self.area.zoom.max(0.01), root);
+                Handled::Yes
+            }
+            _ => Handled::No,
+        }
+    }
+}

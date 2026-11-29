@@ -1170,6 +1170,11 @@ impl Shell {
                         gpu.field.set_receptors(picture.as_ref());
                     }
                 }
+                UiRequest::Stills(wanted) => {
+                    if let Some(gpu) = self.gpu_mut() {
+                        gpu.want_stills(&wanted);
+                    }
+                }
                 UiRequest::FieldPreview(rect) => {
                     // As the options screen edits them, on the layout
                     // picked for the preview.
@@ -1224,10 +1229,12 @@ impl Shell {
 
     /// Asks for a frame if the UI needs one and none is coming.
     fn ask(&mut self) {
-        let field = self
-            .window()
-            .is_some_and(|s| s.gpu.field.animating() || s.gpu.movie.busy() || s.gpu.editor.busy())
-            || self.play.playing()
+        let field = self.window().is_some_and(|s| {
+            s.gpu.field.animating()
+                || s.gpu.chooser.pending()
+                || s.gpu.movie.busy()
+                || s.gpu.editor.busy()
+        }) || self.play.playing()
             || self.play.prompt_changed();
         if self.occluded || self.pending || !(self.ui.needs_redraw() || self.loaded || field) {
             return;
@@ -2288,10 +2295,12 @@ impl ApplicationHandler for Shell {
             }
         }
         self.loaded |= self.window_mut().is_some_and(|s| s.gpu.images_ready());
-        let field = self
-            .window()
-            .is_some_and(|s| s.gpu.field.animating() || s.gpu.movie.busy() || s.gpu.editor.busy())
-            || self.play.playing();
+        let field = self.window().is_some_and(|s| {
+            s.gpu.field.animating()
+                || s.gpu.chooser.pending()
+                || s.gpu.movie.busy()
+                || s.gpu.editor.busy()
+        }) || self.play.playing();
         if self.play.playing() && !self.occluded {
             match self.pace() {
                 // Blocking frames come one after another (each waits for

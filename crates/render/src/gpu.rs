@@ -381,6 +381,12 @@ impl PictureTarget {
         self.target = None;
     }
 
+    /// The texture drawn into, taken: the next [`PictureTarget::ensure`]
+    /// makes another.
+    pub(crate) fn take(&mut self) -> Option<wgpu::Texture> {
+        self.target.take().map(|(t, _)| t)
+    }
+
     pub(crate) fn is_some(&self) -> bool {
         self.target.is_some()
     }

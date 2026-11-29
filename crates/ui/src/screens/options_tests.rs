@@ -1290,3 +1290,194 @@ fn a_place_saved_before_the_regrouping_finds_its_row() {
     assert_eq!(state.borrow().option_id, "fast_pad_poll");
     assert!(state.borrow().scroll > 0.0);
 }
+
+/// A chooser's state (`super::chooser`), while one is up.
+fn chooser(r: &Rig) -> Option<super::ChooserState> {
+    r.state.borrow().chooser.clone()
+}
+
+/// The stills the last chooser asked for.
+fn stills_asked(r: &Rig) -> Option<super::chooser::Stills> {
+    r.h.requests.iter().rev().find_map(|q| match q {
+        UiRequest::Stills(s) => Some(s.clone()),
+        _ => None,
+    })
+}
+
+#[test]
+fn a_chooser_opens_from_its_row_follows_the_focus_and_picks() {
+    use ddi_engine::transform::AtOnce;
+    let mut r = rig([1280.0, 720.0], DESIGN);
+    r.section("Play");
+    r.row("at_once");
+    // Left and Right still step the row in place, no chooser.
+    r.h.key("ArrowRight", "ArrowRight");
+    assert_eq!(stored().transform.at_once, AtOnce::Two);
+    assert!(chooser(&r).is_none());
+    r.h.key("ArrowLeft", "ArrowLeft");
+    assert_eq!(stored().transform.at_once, AtOnce::Any);
+    // Enter opens it over Options, the chosen tile focused.
+    r.h.key("Enter", "Enter");
+    r.h.run(0.2);
+    assert_eq!(r.top(), super::chooser::NAME);
+    let c = chooser(&r).expect("the chooser");
+    assert_eq!(c.rows, ["at_once"]);
+    assert_eq!(c.tiles, ["Any", "Up to two", "One"]);
+    assert_eq!((c.focus, c.drawn, c.stills), (0, 3, 0));
+    // Its pictures are drawn here: nothing asked of the shell.
+    assert!(stills_asked(&r).is_none());
+    // The focus moved: the preview follows it, nothing stored.
+    r.h.key("ArrowRight", "ArrowRight");
+    assert_eq!(chooser(&r).unwrap().focus, 1);
+    assert_eq!(
+        r.model.borrow().preview_choice,
+        Some(("at_once".to_string(), 1))
+    );
+    assert_eq!(
+        r.model.borrow().preview_settings().transform.at_once,
+        AtOnce::Two
+    );
+    assert_eq!(stored().transform.at_once, AtOnce::Any);
+    r.h.key("ArrowRight", "ArrowRight");
+    // Enter picks: stored, the row shows it, the chooser gone.
+    r.h.key("Enter", "Enter");
+    r.h.run(0.3);
+    assert!(chooser(&r).is_none());
+    assert_ne!(r.top(), super::chooser::NAME);
+    assert_eq!(stored().transform.at_once, AtOnce::One);
+    assert_eq!(r.model.borrow().preview_choice, None);
+    assert_eq!(r.state.borrow().option_id, "at_once");
+    assert_eq!(r.state.borrow().value, "One");
+}
+
+#[test]
+fn back_leaves_a_chooser_with_nothing_changed_and_its_stills_given_up() {
+    let mut r = rig([1280.0, 720.0], DESIGN);
+    r.model.borrow_mut().world.noteskins = vec![
+        ("bundled:Delta".into(), "Delta".into()),
+        ("bundled:Dake".into(), "Dake".into()),
+    ];
+    r.section("Arrows");
+    r.row("noteskin");
+    let before = stored();
+    // A controller's confirm opens it.
+    r.h.pad(MenuAction::Start, true);
+    r.h.pad(MenuAction::Start, false);
+    r.h.run(0.2);
+    let c = chooser(&r).expect("the chooser");
+    assert_eq!(c.tiles, ["Infinito", "Delta", "Dake"]);
+    assert_eq!((c.drawn, c.stills), (0, 3));
+    // Its stills asked for, the focused one first, each the settings its
+    // choice gives.
+    let asked = stills_asked(&r).expect("stills");
+    assert_eq!(asked.stills.len(), 3);
+    assert_eq!(asked.stills[0].settings.noteskin, None);
+    assert_eq!(
+        asked.stills[1].settings.noteskin.as_deref(),
+        Some("bundled:Delta")
+    );
+    assert!(asked.stills.iter().all(|s| s.size[0] > 0 && s.size[1] > 0));
+    // The shell draws one: its tile fills in, the others still wait.
+    asked
+        .drawn
+        .borrow_mut()
+        .insert(asked.stills[1].source.clone());
+    r.h.run(0.1);
+    assert_eq!(chooser(&r).unwrap().drawn, 1);
+    assert!(r.h.ui.bounds("Tile1").is_some());
+    // The pad's Right and Back: the preview followed, then the setting
+    // again, nothing stored, and what was still to draw given up.
+    r.h.pad(MenuAction::Right, true);
+    r.h.pad(MenuAction::Right, false);
+    assert_eq!(
+        r.model.borrow().preview_settings().noteskin.as_deref(),
+        Some("bundled:Delta")
+    );
+    r.h.pad(MenuAction::Back, true);
+    r.h.pad(MenuAction::Back, false);
+    r.h.run(0.3);
+    assert!(chooser(&r).is_none());
+    assert_eq!(r.model.borrow().preview_choice, None);
+    assert_eq!(r.model.borrow().preview_settings().noteskin, None);
+    assert_eq!(stored(), before);
+    assert!(stills_asked(&r).is_some_and(|s| s.stills.is_empty()));
+    assert_eq!(r.state.borrow().option_id, "noteskin");
+}
+
+#[test]
+fn a_tap_on_a_rows_mark_opens_its_chooser_and_a_tap_outside_closes_it() {
+    let mut r = rig([1280.0, 720.0], DESIGN);
+    r.section("Screen");
+    r.row("ddi.words");
+    r.h.run(0.05);
+    let i = r
+        .state
+        .borrow()
+        .option_rows
+        .iter()
+        .position(|o| o == "ddi.words")
+        .unwrap();
+    // Only rows with a chooser have the mark.
+    let marks = (0..r.state.borrow().option_rows.len())
+        .filter(|j| r.h.ui.bounds(&format!("Option{j}.Chooser")).is_some())
+        .count();
+    assert!(marks >= 1);
+    assert!(
+        r.h.ui.bounds("Option0.Chooser").is_none(),
+        "Field position has none"
+    );
+    r.h.tap(PointerKind::Touch, &format!("Option{i}.Chooser"));
+    r.h.run(0.2);
+    let c = chooser(&r).expect("the chooser");
+    assert_eq!(c.rows, ["ddi.words"]);
+    // A tap on a tile picks it.
+    r.h.tap(PointerKind::Touch, "Tile1");
+    r.h.run(0.3);
+    assert!(chooser(&r).is_none());
+    assert_ne!(stored().judgment_words, Settings::default().judgment_words);
+    // Opened again, a tap outside the panel closes it, nothing changed.
+    let picked = stored();
+    r.h.tap(PointerKind::Touch, &format!("Option{i}.Chooser"));
+    r.h.run(0.2);
+    assert!(chooser(&r).is_some());
+    r.h.tap_at(PointerKind::Touch, [1270.0, 710.0]);
+    r.h.run(0.3);
+    assert!(chooser(&r).is_none());
+    assert_eq!(stored(), picked);
+    // The judgment words shown are the setting's again.
+    assert_eq!(
+        ddi_l10n::judgments::words(),
+        stored().judgment_words.words()
+    );
+}
+
+#[test]
+fn a_chooser_on_an_upright_phone_has_two_columns_and_scrolls() {
+    let mut r = rig([390.0, 844.0], super::COMPACT);
+    r.model.borrow_mut().world.noteskins = (0..8)
+        .map(|i| (format!("bundled:S{i}"), format!("Skin {i}")))
+        .collect();
+    r.section("Arrows");
+    r.row("noteskin");
+    r.h.key("Enter", "Enter");
+    r.h.run(0.2);
+    assert_eq!(chooser(&r).unwrap().tiles.len(), 9);
+    // Bounds: left, top, right, bottom.
+    let at = |r: &Rig, n: &str| r.h.ui.bounds(n).expect(n);
+    let (a, b, c) = (at(&r, "Tile0"), at(&r, "Tile1"), at(&r, "Tile2"));
+    let panel = at(&r, "Panel");
+    // Two columns side by side within the panel, the third tile below.
+    assert!((a[1] - b[1]).abs() < 4.0, "{a:?} {b:?}");
+    assert!(b[0] > a[0] && b[2] <= panel[2] + 1.0, "{b:?} {panel:?}");
+    assert!(c[1] > a[3] - 4.0, "{a:?} {c:?}");
+    // The panel stops above the preview, which stays uncovered.
+    let preview = at(&r, "Preview");
+    assert!(panel[3] <= preview[1] + 1.0, "{panel:?} {preview:?}");
+    // Down to the last tile: scrolled into view.
+    for _ in 0..5 {
+        r.h.key("ArrowDown", "ArrowDown");
+    }
+    let last = at(&r, &format!("Tile{}", chooser(&r).unwrap().focus));
+    assert!(last[3] <= panel[3] + 1.0, "{last:?} {panel:?}");
+    assert_eq!(chooser(&r).unwrap().focus, 8);
+}

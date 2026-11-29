@@ -2863,6 +2863,56 @@ fn find_walk(env: &Env, harness: &dyn Fn() -> Harness, found: &mut BTreeSet<Stri
     }
 }
 
+/// Every chooser Options opens (`super::options_choosers`, stage 5), on
+/// each platform, its stills still to come and, for the Arrows, one in.
+fn chooser_walk(
+    env: &Env,
+    harness: &dyn Fn() -> Harness,
+    size: [f32; 2],
+    found: &mut BTreeSet<String>,
+) {
+    use super::chooser::{Area, ChooserDialog, Host};
+    for platform in [Platform::Web, Platform::Desktop] {
+        let world = World {
+            platform,
+            noteskins: vec![
+                ("bundled:Delta".into(), "Delta".into()),
+                ("folder:x".into(), "Mine".into()),
+            ],
+            ..World::default()
+        };
+        let model = OptionsModel::new(Settings::default(), world);
+        for id in [
+            "noteskin",
+            "skin.Colors",
+            "bg_brightness",
+            "at_once",
+            "cut",
+            "no_holds",
+            "ddi.words",
+            "touch_controls",
+        ] {
+            let spec = super::options_choosers::spec(&model, id);
+            let spec = spec.unwrap_or_else(|| panic!("{id}'s chooser"));
+            let host = Host {
+                follow: Rc::new(|_, _| {}),
+                pick: Rc::new(|_, _, _| {}),
+            };
+            let [w, h] = size;
+            let area = Area {
+                screen: size,
+                zoom: 1.0,
+                panel: [16.0, 80.0, w * 0.66, h - 120.0],
+                preview: Some([w * 0.72, 80.0, w * 0.26, h * 0.6]),
+                upright: false,
+            };
+            let mut hh = harness();
+            hh.push(ChooserDialog::new(env.clone(), spec, area, host));
+            shown(&mut hh, found);
+        }
+    }
+}
+
 fn walk() -> BTreeSet<String> {
     let mut found = BTreeSet::new();
     let env = env();
@@ -2918,6 +2968,7 @@ fn walk() -> BTreeSet<String> {
         let mut h = harness();
         h.push(sample::options_screen(&env, None));
         shown(&mut h, &mut found);
+        chooser_walk(&env, &harness, size, &mut found);
         let mut h = harness();
         h.push(sample::calibration_screen(&env));
         shown(&mut h, &mut found);

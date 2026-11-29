@@ -102,6 +102,9 @@ pub struct FieldPreviewOptions {
     pub frame_aspect: Option<f32>,
     /// A DDI score shown as its percent (`RenderOptions::ddi_percent`).
     pub ddi_percent: bool,
+    /// A still for a chooser's tile (`ddi_shell::stills`): the field over
+    /// its background without the HUD (`RenderOptions::no_hud`).
+    pub still: bool,
 }
 
 impl Default for FieldPreviewOptions {
@@ -118,6 +121,7 @@ impl Default for FieldPreviewOptions {
             background: 0.6,
             frame_aspect: None,
             ddi_percent: false,
+            still: false,
         }
     }
 }
@@ -471,6 +475,13 @@ impl FieldPreview {
         self.last = None;
     }
 
+    /// The texture last drawn into, taken (a still of the frame drawn,
+    /// for a chooser's tile: `ddi_shell::stills`); the next frame draws
+    /// into a new one, under a new [`FieldPreview::generation`].
+    pub fn take_texture(&mut self) -> Option<wgpu::Texture> {
+        self.target.take()
+    }
+
     /// Whether it holds a texture to draw into.
     pub fn has_targets(&self) -> bool {
         self.target.is_some()
@@ -563,6 +574,7 @@ impl FieldPreview {
             frame_aspect: o.frame_aspect,
             field_filter: o.field_filter,
             ddi_percent: o.ddi_percent,
+            no_hud: o.still,
             ..RenderOptions::default()
         };
         let Some(view) = self.target.view() else {

@@ -125,6 +125,8 @@ pub struct Gpu {
     pub editor_audio: crate::editor_audio::EditorAudioHost,
     /// The start prompt's generated still, drawn when asked for.
     pub stills: ddi_shell::generative::Stills,
+    /// A chooser's stills (`ddi_shell::stills`), kept for the run.
+    pub chooser: ddi_shell::stills::Stills<crate::field_preview::Load>,
 }
 
 impl Gpu {
@@ -142,6 +144,44 @@ impl Gpu {
             editor: Default::default(),
             editor_audio: Default::default(),
             stills: Default::default(),
+            chooser: Default::default(),
+        }
+    }
+
+    /// A chooser's stills (none: given up): those drawn before given the
+    /// painter at once.
+    pub fn want_stills(&mut self, wanted: &ddi_ui::screens::chooser::Stills) {
+        for (source, texture) in self.chooser.want(wanted) {
+            self.painter
+                .set_external_image(&self.device, &source, Some(&texture));
+        }
+    }
+
+    /// The next still's skin read and, once in, the still drawn into
+    /// `encoder` and given the painter.
+    fn draw_stills(&mut self, encoder: &mut wgpu::CommandEncoder) {
+        if !self.chooser.pending() {
+            return;
+        }
+        let (device, queue) = (&self.device, &self.queue);
+        let drawn = self.chooser.step(
+            device,
+            queue,
+            encoder,
+            // As Options' preview: half floats render and blend on every
+            // native backend.
+            Some(wgpu::TextureFormat::Rgba16Float),
+            crate::field_preview::Load::start,
+            |preview, prepared| {
+                let images = prepared.images;
+                preview.set_noteskin(device, queue, Some(prepared.play), |renderer, play| {
+                    crate::play::view::upload_noteskin(renderer, device, queue, play, &images);
+                });
+            },
+        );
+        for (source, texture) in drawn {
+            self.painter
+                .set_external_image(&self.device, &source, Some(&texture));
         }
     }
 
@@ -206,6 +246,8 @@ impl Gpu {
         // The field preview's frame, before the painter shows it.
         self.field
             .draw(&self.device, &self.queue, &mut encoder, &mut self.painter);
+        // A chooser's stills, one a frame, before the painter shows them.
+        self.draw_stills(&mut encoder);
         // The editor's field, when its picture changed.
         self.editor
             .draw(&self.device, &self.queue, &mut encoder, &mut self.painter);

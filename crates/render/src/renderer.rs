@@ -1040,7 +1040,7 @@ impl Renderer {
                     }
                 }
             }
-            if pass_plan.last {
+            if pass_plan.last && !opts.no_hud {
                 self.hud.draw(&mut pass);
                 self.text.draw(&mut pass);
             }

@@ -372,7 +372,7 @@ const GLYPH_SHARE: f32 = 0.8;
 
 /// A glyph of the touch controls' atlas (actor texture `texture`), its
 /// cell `side` across, turned as its receptor, tinted `color`.
-fn glyph_sprite(
+pub(crate) fn glyph_sprite(
     glyph: &ddi_chart::layout::Glyph,
     texture: u32,
     side: f32,

@@ -381,6 +381,10 @@ pub struct RenderOptions {
     /// `Count.Score.*`, round AN); `None`, or under reduced motion: the
     /// play's own at once. Drawing only.
     pub score_count: Option<ddi_actor::count::CountTiming>,
+    /// Draw no HUD (no gauge, judgment, combo or score): the field over
+    /// its background alone, a chooser's still of the field preview
+    /// (`ddi_shell::stills`).
+    pub no_hud: bool,
     /// Draw no field and no HUD of the play's own: the background, then
     /// the miniatures alone (with their own gauges and combos), the quit
     /// button and the quit's hint. A watched stage's grid

@@ -1553,3 +1553,27 @@ options-touch-size-smaller = Smaller
 options-touch-size-standard = Standard
 options-touch-size-larger = Larger
 options-touch-size-description = How large the buttons or the pad are drawn, from their corners at the bottom of the screen. Larger grows them only where the screen has room. Saved on this device.
+
+## Choosers (docs/plans/ui-levels.md, stage 5): a row's choices shown
+## side by side over Options, each drawn as it looks in the game.
+
+# A chooser's tile whose picture is still being drawn, in its place
+# (about 16 characters).
+options-chooser-drawing = Drawing…
+# Under an Arrows chooser's tile: a noteskin the player brought in
+# rather than one that comes with the game (about 20 characters).
+# Variables:
+#   $platform (String) - web or desktop
+options-chooser-imported = { $platform ->
+    [web] Imported
+   *[desktop] In your song folders
+}
+# A line over the tiles of Limit jumps, Fewer notes and No long notes,
+# whose pictures show the same notes under each choice: the notes the
+# choice leaves out are drawn faintly.
+options-chooser-left-out = Faint notes are the ones left out.
+# The title of the chooser for Background brightness and Darken behind
+# the arrows together, opened from either row.
+options-chooser-behind = Behind the arrows
+# Under that title: what its two strips of tiles choose.
+options-chooser-behind-lead = How bright the song's background is, and how much it is darkened behind the arrows.
