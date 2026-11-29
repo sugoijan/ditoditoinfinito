@@ -707,6 +707,61 @@ fn a_crash_fails_its_operation_with_the_last_of_its_diagnostics_and_three_turn_i
     assert!(matches!(until_end(h, op, LONG).last(), Some(Event::Done { .. })));
 }
 
+/// Look again after a plugin stopped working three times (the Plugins
+/// page, stage 4): its folder as it was keeps it off for the run, and so
+/// does a manifest changed beside the same program; its program replaced
+/// by a fixed build (the example, installed under its name) gives it a
+/// fresh start, said once, and it answers. Each step waits for its event.
+#[test]
+fn a_plugin_whose_program_is_replaced_after_it_stopped_working_gets_a_fresh_start() {
+    let mut r = plain("fresh", &["crash"]);
+    let plugins = r.root.join("data/plugins");
+    let found = |plugins: &Path| -> Vec<_> {
+        discover(plugins)
+            .into_iter()
+            .filter_map(|f| match f {
+                Found::Plugin(p) => Some(p),
+                Found::Refused { .. } => None,
+            })
+            .collect()
+    };
+    let on: BTreeSet<String> = ["example".to_string(), "crash".to_string()].into();
+    let h = &mut r.host;
+    for _ in 0..3 {
+        let op = h.request("crash", search("", 5));
+        until_end(h, op, LONG);
+        until_stopped(h, LONG);
+    }
+    assert!(h.is_off_for_the_run("crash"));
+    // Read again as it is: still off.
+    assert!(h.set_installed(found(&plugins), &on).is_empty());
+    assert!(h.is_off_for_the_run("crash"));
+    assert_eq!(h.strikes("crash"), 3);
+    // Its manifest changed, its program the same: still off.
+    let manifest = plugins.join("crash/plugin.toml");
+    let text = std::fs::read_to_string(&manifest).unwrap();
+    std::fs::write(&manifest, text.replace("1.0.0", "1.0.1")).unwrap();
+    assert!(h.set_installed(found(&plugins), &on).is_empty());
+    assert!(h.is_off_for_the_run("crash"));
+    // Its program replaced by a fixed build: a fresh start, said once.
+    std::fs::remove_dir_all(plugins.join("crash")).unwrap();
+    install(
+        &plugins,
+        "crash",
+        EXAMPLE,
+        r#"["input", "search", "filters", "browse", "metadata", "fetch"]"#,
+        r#"["url"]"#,
+        "",
+    );
+    assert_eq!(h.set_installed(found(&plugins), &on), ["crash"]);
+    assert!(!h.is_off_for_the_run("crash"));
+    assert_eq!(h.strikes("crash"), 0);
+    assert_eq!(h.off_why("crash"), None);
+    assert!(h.set_installed(found(&plugins), &on).is_empty());
+    let op = h.request("crash", search("", 5));
+    assert!(matches!(until_end(h, op, LONG).last(), Some(Event::Done { .. })));
+}
+
 #[test]
 fn a_progress_flood_is_told_at_a_bounded_rate_and_stopped_at_the_searchs_time() {
     let mut r = plain("flood-progress", &["flood-progress"]);

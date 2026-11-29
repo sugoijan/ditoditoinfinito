@@ -480,10 +480,18 @@ impl Host {
     /// The plugins installed now (the folder read again, "Look again"),
     /// those in `on` switched on. A plugin as it was keeps its process and
     /// what it is this run (its strikes, off for the run); one whose folder
-    /// changed (its manifest, its program) is stopped and taken as new but
-    /// for what it is this run; one gone is stopped and forgotten. Nothing
-    /// is started.
-    pub fn set_installed(&mut self, installed: Vec<Installed>, on: &BTreeSet<String>) {
+    /// changed is stopped and taken as new: with what it is this run where
+    /// only its manifest changed, with a fresh start where its program did
+    /// (its SHA-256 is not the one that ended badly: no strikes, not off
+    /// for the run); one gone is stopped and forgotten. Nothing is
+    /// started. Returns the plugins that were off for the run and are not
+    /// now, their program replaced.
+    pub fn set_installed(
+        &mut self,
+        installed: Vec<Installed>,
+        on: &BTreeSet<String>,
+    ) -> Vec<String> {
+        let mut fresh = Vec::new();
         let mut before = std::mem::take(&mut self.plugins);
         for p in installed {
             let id = p.id().to_string();
@@ -499,10 +507,18 @@ impl Host {
                     if let Some((tx, _)) = old.runner.take() {
                         let _ = tx.send(Command::Stop);
                     }
+                    let state = if old.installed.sha256 == p.sha256 {
+                        old.state.clone()
+                    } else {
+                        if old.state.is_off() {
+                            fresh.push(id.clone());
+                        }
+                        Arc::default()
+                    };
                     Plugin {
                         installed: Arc::new(p),
                         on: on.contains(&id),
-                        state: old.state.clone(),
+                        state,
                         runner: None,
                     }
                 }
@@ -527,6 +543,7 @@ impl Host {
                 self.fail(op, HostFailure::NotInstalled);
             }
         }
+        fresh
     }
 
     fn emit(&self, event: Event) {

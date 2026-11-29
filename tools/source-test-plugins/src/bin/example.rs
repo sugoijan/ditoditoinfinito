@@ -14,7 +14,22 @@
 //! - how far a song may go, each step named by an item for itself:
 //!   `song-22` kept (imported) too, `song-23` added to online rooms but
 //!   not kept, `song-24` played on this computer only.
+//!
+//! Installed under another name (its executable's file stem), it says it
+//! is that plugin (`ExampleAs`): a fixed build put in a misbehaving
+//! plugin's place, say.
 
 fn main() {
-    ddi_source_sdk::main(ddi_source_test_plugins::example::Example);
+    let stem = std::env::current_exe()
+        .ok()
+        .and_then(|p| p.file_stem().map(|s| s.to_string_lossy().into_owned()))
+        .unwrap_or_default();
+    match stem.as_str() {
+        "" | "example" | "ddi-example-source" => {
+            ddi_source_sdk::main(ddi_source_test_plugins::example::Example)
+        }
+        id => ddi_source_sdk::main(ddi_source_test_plugins::example::ExampleAs(Box::leak(
+            id.to_string().into_boxed_str(),
+        ))),
+    }
 }
