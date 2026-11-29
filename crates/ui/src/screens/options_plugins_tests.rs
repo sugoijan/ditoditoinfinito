@@ -71,11 +71,11 @@ fn every_installed_plugin_is_a_row_with_its_state_and_every_row_is_advanced() {
             FOLDER,
             THIS_COMPUTER,
             "plugins.plugin.good",
-            "plugins.page.good",
+            "plugins.details.good",
             "plugins.plugin.tired",
-            "plugins.page.tired",
+            "plugins.details.tired",
             "plugins.plugin.future",
-            "plugins.page.future",
+            "plugins.details.future",
             "plugins.refused.0",
         ]
     );
@@ -90,8 +90,9 @@ fn every_installed_plugin_is_a_row_with_its_state_and_every_row_is_advanced() {
         assert_eq!(o.default, Some(0), "{id}");
     }
     let by = |id: &str| s.options.iter().find(|o| o.id == id).unwrap();
-    // Its version, publisher and the start of its digest beside it; the
-    // whole digest, what it does, how far its songs go, its page.
+    // Its version, publisher and the start of its digest beside it, what
+    // it is now its sentence; the whole digest, what it does, how far its
+    // songs go and its page in its details.
     let good = by("plugins.plugin.good");
     assert_eq!(good.index, 0);
     assert!(
@@ -101,20 +102,23 @@ fn every_installed_plugin_is_a_row_with_its_state_and_every_row_is_advanced() {
     );
     assert!(good.note.contains(&"ab".repeat(SHORT_SHA / 2)));
     assert!(!good.note.contains(&"ab".repeat(32)));
+    assert_eq!(good.description, "Switched off: it does not run.");
+    let details: Vec<String> = super::details(&view().plugins[0])
+        .into_iter()
+        .map(|(t, _)| t)
+        .collect();
+    let all = details.join(" ");
     for words in [
         "Switched off",
-        &"ab".repeat(32),
+        "Version 1.0.0, from Tests, as the plugin says.",
+        &["abababab"; 8].join(" "),
         "searching",
         "fetching songs",
         "example.org/songs",
         "added to online rooms, but not imported",
         "https://example.org/good",
     ] {
-        assert!(
-            good.description.contains(words),
-            "{words}: {}",
-            good.description
-        );
+        assert!(all.contains(words), "{words}: {all}");
     }
     // On, and stopped for the run.
     let tired = by("plugins.plugin.tired");
@@ -132,9 +136,13 @@ fn every_installed_plugin_is_a_row_with_its_state_and_every_row_is_advanced() {
     let future = by("plugins.plugin.future");
     assert_eq!(future.kind, OptionKind::Actions(Vec::new()));
     assert_eq!(future.note, "Needs a newer version of the game");
-    let page = by("plugins.page.good");
-    assert_eq!(page.values(), ["Open its page"]);
-    assert_eq!(page.note, "https://example.org/good");
+    let details = by("plugins.details.good");
+    assert_eq!(details.values(), ["Details"]);
+    assert!(
+        details.description.contains("Test good"),
+        "{}",
+        details.description
+    );
     let broken = by("plugins.refused.0");
     assert_eq!(broken.label, "broken");
     assert_eq!(broken.note, "Not taken: its plugin.toml does not read");
@@ -148,7 +156,12 @@ fn every_installed_plugin_is_a_row_with_its_state_and_every_row_is_advanced() {
         by("plugins.plugin.good").heading.as_deref(),
         Some("INSTALLED PLUGINS")
     );
-    assert_eq!(plugin_of("plugins.page.good"), Some("good"));
+    assert_eq!(plugin_of("plugins.details.good"), Some("good"));
+    assert_eq!(
+        details_of(&view(), "plugins.details.tired").map(|p| p.id.as_str()),
+        Some("tired")
+    );
+    assert!(details_of(&view(), "plugins.plugin.tired").is_none());
     assert_eq!(plugin_of("plugins.plugin.tired"), Some("tired"));
     assert_eq!(plugin_of(FOLDER), None);
 }
@@ -156,7 +169,29 @@ fn every_installed_plugin_is_a_row_with_its_state_and_every_row_is_advanced() {
 #[test]
 fn the_sample_has_a_row_of_each_state() {
     let s = section(&sample_view());
-    assert_eq!(s.options.len(), 2 + 6 * 2 - 1 + 4);
+    assert_eq!(s.options.len(), 2 + 7 * 2 + 4);
+}
+
+/// A plugin whose program Look again found replaced: a fresh start, said
+/// on its row, then what its switch says.
+#[test]
+fn a_fresh_start_is_said_on_its_row() {
+    let mut v = view();
+    v.plugins[1].state = State::FreshStart;
+    let s = section(&v);
+    let tired = s
+        .options
+        .iter()
+        .find(|o| o.id == "plugins.plugin.tired")
+        .unwrap();
+    assert!(matches!(&tired.kind, OptionKind::Choices(c) if c.len() == 2));
+    assert_eq!(tired.index, 1);
+    assert_eq!(tired.note, "Program replaced: a fresh start");
+    assert!(
+        tired
+            .description
+            .starts_with("Its program was replaced, so it has a fresh start. Switched on")
+    );
 }
 
 #[test]
@@ -183,13 +218,15 @@ fn an_empty_folder_says_so_and_how_to_add_one() {
     let s = section(&v);
     assert_eq!(ids(&s), [FOLDER, THIS_COMPUTER]);
     assert_eq!(s.options[0].note, "Looking…");
-    // This computer's folders, where it has some.
+    // This computer's folders, where it has some: beside its switch,
+    // counted in its sentence.
     v.this_computer = true;
     v.folders = vec!["/a".into(), "/b".into()];
     let s = section(&v);
     assert_eq!(s.options[1].index, 1);
+    assert_eq!(s.options[1].note, "/a · /b");
     assert!(
-        s.options[1].description.contains("/a · /b"),
+        s.options[1].description.contains("the 2 folders you chose"),
         "{}",
         s.options[1].description
     );
@@ -237,8 +274,10 @@ fn basic_shows_only_the_count_of_switches_on() {
 }
 
 /// A platform that writes down its section's calls and switches as told
-/// (no question: the desktop's own asks).
+/// (no question: the desktop's own asks), and opens a plugin's details as
+/// the desktop does.
 struct Fake {
+    env: Env,
     model: RefCell<Option<Rc<RefCell<OptionsModel>>>>,
     view: RefCell<PluginsView>,
     log: RefCell<Vec<String>>,
@@ -254,8 +293,11 @@ impl OptionsPlatform for Fake {
         HashSet::new()
     }
     fn leave(&self, _to: Leave, _cx: &mut Cx) {}
-    fn section_row(&self, call: &OptionsCall, _cx: &mut Cx) {
+    fn section_row(&self, call: &OptionsCall, cx: &mut Cx) {
         self.log.borrow_mut().push(format!("{call:?}"));
+        if let OptionsCall::Action { id, .. } = call {
+            open_details(&self.env, &self.view.borrow(), id, cx);
+        }
         if let OptionsCall::Change { id, index } = call {
             let mut v = self.view.borrow_mut();
             if id == THIS_COMPUTER {
@@ -291,6 +333,7 @@ fn rig(v: PluginsView, level: Level, size: [f32; 2]) -> Rig {
     let env = Env::new(Rc::new(Plain), fold);
     let model = Rc::new(RefCell::new(OptionsModel::new(Settings::load(), world(&v))));
     let fake = Rc::new(Fake {
+        env: env.clone(),
         model: RefCell::new(Some(model.clone())),
         view: RefCell::new(v),
         log: RefCell::default(),
@@ -494,4 +537,156 @@ fn the_rail_holds_a_thirteenth_section_and_scrolls_past_what_fits() {
     assert_eq!(r2.env.state.borrow().section, "Play");
     let rail = r2.h.ui.bounds("SectionRail").unwrap();
     assert!((rail[1] - clip[1] - 6.0).abs() < 0.5, "{rail:?} {clip:?}");
+}
+
+/// The description panel is as tall with plugins installed (every state,
+/// every refusal) as without the section: a plugin's details are in its
+/// own dialog, not the panel.
+#[test]
+fn the_description_panel_keeps_its_height_with_plugins_installed() {
+    let height = |sections: Vec<OptionSection>, size: [f32; 2]| {
+        storage::install(Rc::new(MemoryStore::default()));
+        Settings {
+            level: Level::Advanced,
+            ..Settings::default()
+        }
+        .save();
+        let fold: crate::dev_widgets::FoldFn = Rc::new(|s: &str| s.to_string());
+        let env = Env::new(Rc::new(Plain), fold);
+        let world = World {
+            platform: Platform::Desktop,
+            folders: Some(Vec::new()),
+            sections,
+            ..World::default()
+        };
+        let model = OptionsModel::new(Settings::load(), world);
+        let mut h = Harness::new(DESIGN, size, 1.0, TextMode::Mirror);
+        h.push(OptionsScreen::new(env, model.data(), None));
+        h.run(0.3);
+        let b = h.ui.bounds("Description").expect("the panel");
+        b[3] - b[1]
+    };
+    for language in ["en", "ja"] {
+        assert!(ddi_l10n::set_language(language));
+        for size in [[1280.0, 720.0], [1024.0, 640.0]] {
+            let without = height(Vec::new(), size);
+            let mut v = sample_view();
+            v.folder =
+                "/Users/somebody/Library/Application Support/DitoDitoInfinito/plugins".into();
+            v.folders = vec![
+                "/Users/somebody/Music/StepMania 5/Songs".into(),
+                "/Volumes/External/Simfiles/Another very long folder name".into(),
+                "/Users/somebody/Downloads/Packs".into(),
+            ];
+            v.refused.push(RefusedView {
+                folder: "long".into(),
+                why: Refusal::Manifest(format!("line 2: {}", "a reader's long words ".repeat(20))),
+            });
+            let with = height(vec![section(&v)], size);
+            assert_eq!(with, without, "{language} {size:?}");
+        }
+    }
+    assert!(ddi_l10n::set_language("en"));
+}
+
+/// A plugin's Details row opens its dialog, by keys, by a pad and by a
+/// tap: its name, what it is now, its version and publisher, what it
+/// does, how far its songs may go, its page and its whole SHA-256 in
+/// groups; Close chosen first, Open its page and Copy handed to the shell
+/// as requests, Copy then saying Copied; Back or Close closing it.
+#[test]
+fn a_plugins_details_open_in_a_dialog_from_its_row() {
+    let mut r = rig(view(), Level::Advanced, [1280.0, 720.0]);
+    r.section(SECTION);
+    r.row("plugins.details.good");
+    assert_eq!(r.env.state.borrow().value, "Details");
+    r.h.key("Enter", "Enter");
+    r.h.run(0.3);
+    let top = |r: &Rig| {
+        r.h.ui
+            .layers()
+            .last()
+            .map(|l| l.name.clone())
+            .unwrap_or_default()
+    };
+    assert_eq!(top(&r), DETAILS_DIALOG);
+    let texts = r.h.texts().join(" | ");
+    for words in [
+        "Test good",
+        "Switched off: it does not run.",
+        "Version 1.0.0, from Tests, as the plugin says.",
+        "What it does: searching · fetching songs · songs from links to example.org/",
+        "added to online rooms, but not imported",
+        "Its page: https://example.org/good.",
+        &["abababab"; 8].join(" "),
+    ] {
+        assert!(texts.contains(words), "{words}: {texts}");
+    }
+    assert_eq!(
+        r.h.ui.layers().last().unwrap().focused.as_deref(),
+        Some("Close")
+    );
+    // Its page and its digest: requests to the shell.
+    r.h.key("ArrowRight", "ArrowRight");
+    let asked = r.h.key("Enter", "Enter");
+    assert!(
+        asked
+            .iter()
+            .any(|q| matches!(q, crate::UiRequest::OpenUrl(u) if u == "https://example.org/good")),
+        "{asked:?}"
+    );
+    let asked = r.h.tap(PointerKind::Mouse, "Copy");
+    assert!(
+        asked
+            .iter()
+            .any(|q| matches!(q, crate::UiRequest::CopyText(t) if *t == "ab".repeat(32))),
+        "{asked:?}"
+    );
+    r.h.run(0.1);
+    assert!(
+        r.h.texts().iter().any(|t| t == "Copied"),
+        "{:?}",
+        r.h.texts()
+    );
+    // Back closes it; the row is where it was.
+    r.h.key("Escape", "Escape");
+    r.h.run(0.3);
+    assert_ne!(top(&r), DETAILS_DIALOG);
+    assert_eq!(r.env.state.borrow().option_id, "plugins.details.good");
+    // A pad: its confirm opens it, its Back closes it.
+    r.h.pad(crate::nav::MenuAction::Start, true);
+    r.h.pad(crate::nav::MenuAction::Start, false);
+    r.h.run(0.3);
+    assert_eq!(top(&r), DETAILS_DIALOG);
+    r.h.pad(crate::nav::MenuAction::Back, true);
+    r.h.pad(crate::nav::MenuAction::Back, false);
+    r.h.run(0.3);
+    assert_ne!(top(&r), DETAILS_DIALOG);
+    // A tap on the row's button: a plugin with no page has no Open its
+    // page; Close by a tap.
+    let mut v = view();
+    v.plugins[0].homepage = None;
+    let mut r = rig(v, Level::Advanced, [1280.0, 720.0]);
+    r.section(SECTION);
+    r.row("plugins.details.good");
+    let i = r
+        .env
+        .state
+        .borrow()
+        .option_rows
+        .iter()
+        .position(|o| o == "plugins.details.good")
+        .unwrap();
+    r.h.tap(PointerKind::Mouse, &format!("Option{i}.Button0"));
+    r.h.run(0.3);
+    assert_eq!(top(&r), DETAILS_DIALOG);
+    assert_eq!(r.env.state.borrow().page_items, ["Close", "Copy"]);
+    assert!(
+        r.h.texts()
+            .iter()
+            .any(|t| t == "It names no page of its own.")
+    );
+    r.h.tap(PointerKind::Mouse, "Close");
+    r.h.run(0.3);
+    assert_ne!(top(&r), DETAILS_DIALOG);
 }

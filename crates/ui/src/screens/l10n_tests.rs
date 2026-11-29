@@ -3127,8 +3127,16 @@ fn plugins_walk(env: &Env, model: &OptionsModel, found: &mut BTreeSet<String>) {
     }
     h.run(0.3);
     assert_eq!(env.state.borrow().section, p::SECTION);
-    for _ in 0..16 {
+    for _ in 0..24 {
         h.key("ArrowDown", "ArrowDown");
+        shown(&mut h, found);
+    }
+    // Drawn: each plugin's details dialog (its Copy pressed too).
+    for plugin in p::sample_view().plugins {
+        let mut h = Harness::new(DESIGN, [1280.0, 720.0], 1.0, TextMode::Own);
+        h.push(p::PluginDialog::new(env.clone(), plugin));
+        shown(&mut h, found);
+        h.tap(crate::PointerKind::Mouse, "Copy");
         shown(&mut h, found);
     }
 }

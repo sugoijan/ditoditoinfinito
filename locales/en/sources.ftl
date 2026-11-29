@@ -324,21 +324,26 @@ sources-plugins-folder-count = { $count ->
 sources-plugins-folder-none = None yet
 sources-plugins-folder-looking = Looking…
 
-# The row's sentence in Options' description panel.
+# The row's sentence in Options' description panel (a line or two, as
+# every row's: the panel is sized for the longest).
 # Variables:
 #   $folder (String) - the folder's path (data)
-sources-plugins-folder-description = Plugins are installed in { $folder }. Open folder shows it in your file browser; Look again reads it again after you add, change or remove a plugin.
+sources-plugins-folder-description = Plugins are installed in { $folder }. Choose Look again after you add, change or remove one.
 
 # The heading over This computer's row (in capitals where the language has
 # them).
 sources-plugins-built-in-heading = BUILT INTO THE GAME
 
 # This computer's row's sentence (its label is sources-this-computer),
-# where no folder is chosen yet, and where some are.
+# where no folder is chosen yet, and where some are (the folders
+# themselves are beside its switch).
 sources-plugins-this-computer-description = Part of the game, not a plugin: Find songs searches folders on this computer that you choose there, without adding them to your library. No folder is chosen yet.
 # Variables:
-#   $folders (String) - the folders' paths, " · " between them (data)
-sources-plugins-this-computer-folders = Part of the game, not a plugin: Find songs searches folders on this computer, without adding them to your library. It searches { $folders }. Choose the folders on Find songs.
+#   $count (Number) - the folders chosen (at least one)
+sources-plugins-this-computer-folders = { $count ->
+    [one] Part of the game, not a plugin: Find songs searches the folder you chose there, without adding it to your library.
+   *[other] Part of the game, not a plugin: Find songs searches the { $count } folders you chose there, without adding them to your library.
+}
 
 # The heading over the plugins' rows (in capitals where the language has
 # them).
@@ -366,6 +371,10 @@ sources-plugins-state-stopped = Stopped working: off until the game starts again
 sources-plugins-state-not-as-declared = Not as its plugin.toml says: off until the game starts again
 sources-plugins-state-newer = Needs a newer version of the game
 sources-plugins-state-older = Made for an older version of the game
+# The same place, once Look again found the program of a plugin that was
+# off until the game starts again replaced (another SHA-256, a fixed
+# build): it may run again. Said until the folder is read again.
+sources-plugins-state-fresh = Program replaced: a fresh start
 
 # The first sentence of a plugin's description: what it is now. Off; on
 # (a plugin's program runs only while Find songs asks it for something,
@@ -377,21 +386,40 @@ sources-plugins-now-stopped = It stopped working three times, so it is off until
 sources-plugins-now-not-as-declared = It did not start as its plugin.toml says, so it is off until you start the game again.
 sources-plugins-now-newer = It needs a newer version of the game, so it cannot run.
 sources-plugins-now-older = It was made for an older version of the game, so it cannot run.
-
-# A plugin's description in Options' description panel (wrapped, six
-# lines at most).
+# Its program was replaced after it was off until the game starts again
+# (sources-plugins-state-fresh), then whether it is on or off.
 # Variables:
-#   $state (String) - what it is now, a sentence (sources-plugins-now-*)
+#   $state (String) - sources-plugins-now-on or sources-plugins-now-off
+sources-plugins-now-fresh = Its program was replaced, so it has a fresh start. { $state }
+
+# A row under each plugin's switch: its one button (about 16 letters),
+# opening a small window of the plugin's details, and the row's sentence.
+sources-plugins-details = Details
+# Variables:
+#   $name (String) - the plugin's own name (data)
+sources-plugins-details-description = Shows what { $name } does, how far its songs may go, its page and the SHA-256 of its program.
+
+# The details window (its title is the plugin's own name): under what it
+# is now (sources-plugins-now-*), its version and publisher as it says,
+# what it does, how far its songs may go (sources-plugins-reach-*), its
+# page (sources-plugins-page or sources-plugins-no-page), and its
+# program's SHA-256 on a line of its own under the label.
+# Variables:
 #   $version (String) - its version (data)
 #   $publisher (String) - its publisher as it names itself (data)
+sources-plugins-details-version = Version { $version }, from { $publisher }, as the plugin says.
+# Variables:
 #   $can (String) - what it does, sources-plugins-can-* with " · " between them
-#   $reach (String) - how far its songs may go, a sentence (sources-plugins-reach-*)
-#   $page (String) - its page, a sentence (sources-plugins-page or sources-plugins-no-page)
-#   $sha (String) - its program's SHA-256, 64 characters (data)
-sources-plugins-description = { $state } Version { $version }, from { $publisher }, as the plugin says. What it does: { $can }. { $reach } { $page } SHA-256 of its program: { $sha }
+sources-plugins-details-can = What it does: { $can }.
+sources-plugins-details-sha = SHA-256 of its program, to compare with what its publisher lists:
+# The window's button copying the SHA-256 (about 16 letters), and its
+# words once pressed. Beside them Open its page (sources-plugins-open-page)
+# and Close.
+sources-plugins-details-copy = Copy SHA-256
+sources-plugins-details-copied = Copied
 
 # What a plugin does, as a list joined by " · " in
-# sources-plugins-description: search; filters for a search; browse its
+# sources-plugins-details-can: search; filters for a search; browse its
 # collection; describe a song before fetching it; fetch songs; take a
 # folder the player chooses, a web address pasted, links to its own site,
 # or text typed.
@@ -408,24 +436,22 @@ sources-plugins-can-text = songs from text you type
 sources-plugins-can-link = songs from links to { $hosts }
 
 # How far a plugin's songs may go, as its plugin.toml says (its songs may
-# lower it for themselves): played on this computer only; played and
-# added to online rooms; played, added to rooms and imported.
+# lower it for themselves), in its details window: played on this
+# computer only; played and added to online rooms; played, added to rooms
+# and imported.
 sources-plugins-reach-play = Its songs can be played here only: not added to rooms or imported.
 sources-plugins-reach-rooms = Its songs can be played here and added to online rooms, but not imported.
 sources-plugins-reach-keep = Its songs can be played here, added to online rooms and imported into your library.
 
-# A plugin's page, a sentence of its description, or that it names none.
+# A plugin's page, a sentence of its details window, or that it names none.
 # Variables:
 #   $page (String) - the page's address (data)
 sources-plugins-page = Its page: { $page }.
 sources-plugins-no-page = It names no page of its own.
 
-# A row under a plugin with a page: its button opening the page in the
-# system's browser (about 16 letters), and the row's sentence.
+# The details window's button opening the plugin's page in the system's
+# browser (about 16 letters), where its plugin.toml names one.
 sources-plugins-open-page = Open its page
-# Variables:
-#   $page (String) - the page's address (data)
-sources-plugins-page-description = Opens { $page } in your web browser: the page its plugin.toml names.
 
 # A folder in the plugins folder that is not a plugin the game can take,
 # beside its name (about 40 letters, cut where longer): no plugin.toml;
@@ -444,7 +470,7 @@ sources-plugins-refused-manifest-description = Its plugin.toml does not read, so
 sources-plugins-refused-folder-description = A plugin's folder must have the name its plugin.toml gives it, so the game does not take it.
 # Variables:
 #   $platform (String) - this computer's kind, as plugins name it (data: aarch64-macos)
-#   $path (String) - where its program was looked for (data)
+#   $path (String) - where its program was looked for, in its folder (data: bin/aarch64-macos/name)
 sources-plugins-refused-program-description = It has no program for this computer ({ $platform }) where its plugin.toml says: { $path }
 
 # The question when a plugin is switched on, asked once each time: its

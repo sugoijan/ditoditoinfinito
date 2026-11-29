@@ -62,9 +62,15 @@ pub fn switched_on() -> BTreeSet<String> {
 }
 
 /// What the section shows: `scan` as last read (`None`: being read for
-/// the first time), the switches, This computer's setting, and what the
-/// sources the game holds know of each plugin this run.
-pub fn view(scan: Option<&Scan>, looking: bool, songs: Option<&Songs>) -> PluginsView {
+/// the first time), the switches, This computer's setting, what the
+/// sources the game holds know of each plugin this run, and the plugins
+/// that last read gave a fresh start ([`installed_again`]).
+pub fn view(
+    scan: Option<&Scan>,
+    looking: bool,
+    fresh: &BTreeSet<String>,
+    songs: Option<&Songs>,
+) -> PluginsView {
     let setting = Setting::load();
     let on = switched_on();
     let sources = songs.map(|s| s.sources.borrow());
@@ -121,6 +127,8 @@ pub fn view(scan: Option<&Scan>, looking: bool, songs: Option<&Songs>) -> Plugin
                         Some(Stop::InvalidHello(_)) => State::NotAsDeclared,
                         _ => State::StoppedWorking,
                     }
+                } else if fresh.contains(id) {
+                    State::FreshStart
                 } else {
                     State::Ready
                 };
@@ -155,9 +163,10 @@ pub fn view(scan: Option<&Scan>, looking: bool, songs: Option<&Songs>) -> Plugin
                     Problem::NoManifest(_) => Refusal::NoManifest,
                     Problem::Manifest(why) => Refusal::Manifest(why.clone()),
                     Problem::NotItsFolder => Refusal::NotItsFolder,
+                    // Where in its folder (the folder is named beside it).
                     Problem::NoExecutable(path) => Refusal::NoProgram {
                         platform: ddi_source_host::installed::platform(),
-                        path: path.display().to_string(),
+                        path: path.strip_prefix(dir).unwrap_or(path).display().to_string(),
                     },
                 },
             }),
@@ -232,11 +241,17 @@ pub fn switch_this_computer(songs: Option<&Songs>, installed: &[Installed], on: 
 }
 
 /// The plugins folder read again: the host given what is installed now.
-pub fn installed_again(songs: Option<&Songs>, installed: Vec<Installed>) {
-    if let Some(songs) = songs
-        && let Some(s) = songs.sources.borrow_mut().as_mut()
-    {
-        s.host.set_installed(installed, &switched_on());
+/// Returns the plugins given a fresh start: off for the run until now,
+/// their program replaced (`Host::set_installed`).
+pub fn installed_again(songs: Option<&Songs>, installed: Vec<Installed>) -> BTreeSet<String> {
+    match songs.and_then(|s| {
+        s.sources
+            .borrow_mut()
+            .as_mut()
+            .map(|s| s.host.set_installed(installed, &switched_on()))
+    }) {
+        Some(fresh) => fresh.into_iter().collect(),
+        None => BTreeSet::new(),
     }
 }
 

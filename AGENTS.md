@@ -478,9 +478,12 @@ Rust and the browser are implementation details, not advertised features.
   (`options_plugins.rs`, absent from the web's build: a section the shell
   adds, `World::sections`, at Advanced alone, made from a `PluginsView`:
   its lead, the plugins folder's Open folder and Look again, This
-  computer's switch, each installed plugin's switch, state, what it does,
-  how far its songs go, its page and SHA-256, the folders that are no
-  plugin with why; a shell section's rows and its count's Reset carried
+  computer's switch, each installed plugin's switch and state, its
+  Details opening a dialog of what it does, how far its songs go, its
+  page and SHA-256, `PluginDialog`, so the description panel keeps its
+  height, the folders that are no plugin with why; Look again giving a
+  plugin off for the run whose program was replaced a fresh start,
+  `Host::set_installed`; a shell section's rows and its count's Reset carried
   out by the platform, `OptionsPlatform::section_row`; source plugins'
   stage 4; Options' rail closer, then scrolling, past twelve sections,
   `OptionsScreen::rail`) and the
@@ -1652,8 +1655,9 @@ Rust and the browser are implementation details, not advertised features.
   into the app asked the same way, in process on a thread an operation
   (`builtin`, `Host::add_builtin`: desktop's "This computer"); a
   plugin switched on or off and the folder read again while the host
-  runs (`Host::switch`, `set_installed`, stage 4) and why one is off for
-  the run (`Host::off_why`); nothing
+  runs (`Host::switch`, `set_installed`, stage 4; off for the run kept
+  while its program is the same, a fresh start once its SHA-256 changed)
+  and why one is off for the run (`Host::off_why`); nothing
   new started while the game is quiet (`Host::set_quiet`, a play: a
   request kept until it is not, built-in work waiting at its next step,
   a plugin's running operation going on in its process). Its tests over

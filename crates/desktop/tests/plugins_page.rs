@@ -6,8 +6,12 @@
 //! computer. Each row's state; nothing started by opening the page;
 //! switching one on asks first (Keep it off chosen first) and Find songs
 //! follows at once, switched off it goes; three crashes say it stopped
-//! working; This computer's switch; Basic's count of switches on and its
-//! Reset; an empty folder; Japanese; the rail with thirteen sections.
+//! working, Look again keeps it off while its program is the same and
+//! gives it a fresh start once it is replaced (Unix: the fixed build a
+//! script); a plugin's details in their dialog, Options' description
+//! panel as tall with plugins as without; This computer's switch; Basic's
+//! count of switches on and its Reset; an empty folder; Japanese; the rail
+//! with thirteen sections.
 //!
 //! The plugins' processes are this test's own executable, linked under
 //! their names (`main`). Every wait is for a state, never for a time.
@@ -29,6 +33,10 @@ use ddi_ui::{PointerKind, TextMode};
 
 const SIZE: [u32; 2] = [1280, 720];
 const CRASHING: &str = "crashing";
+/// The crashing plugin's fixed build: the example under its name.
+const FIXED: &str = "crashing-fixed";
+const EXAMPLE_CAPABILITIES: &str =
+    r#"["input", "search", "filters", "browse", "metadata", "fetch"]"#;
 
 fn main() {
     let me = std::env::current_exe().expect("this executable");
@@ -38,6 +46,7 @@ fn main() {
             eprintln!("crashing on purpose");
             std::process::exit(3);
         }
+        Some(FIXED) => ddi_source_sdk::main(ddi_source_test_plugins::example::ExampleAs(CRASHING)),
         _ => {
             the_plugins_page_from_none_to_find_songs();
             println!("plugins_page: ok");
@@ -205,6 +214,20 @@ impl Rig {
         self.h.run(0.3);
     }
 
+    fn top_is(&self, name: &str) -> bool {
+        self.top() == name
+    }
+
+    /// Options' description panel's height.
+    fn panel(&self) -> f32 {
+        let b = self
+            .h
+            .ui
+            .bounds("Description")
+            .expect("the description panel");
+        b[3] - b[1]
+    }
+
     fn offered(&self) -> Vec<String> {
         self.songs
             .sources
@@ -228,7 +251,7 @@ fn the_plugins_page_from_none_to_find_songs() {
         &plugins,
         "example",
         &platform,
-        r#"["input", "search", "filters", "browse", "metadata", "fetch"]"#,
+        EXAMPLE_CAPABILITIES,
         r#"["url"]"#,
     );
     install(
@@ -315,9 +338,9 @@ fn the_plugins_page_from_none_to_find_songs() {
             section::FOLDER,
             section::THIS_COMPUTER,
             "plugins.plugin.crashing",
-            "plugins.page.crashing",
+            "plugins.details.crashing",
             "plugins.plugin.example",
-            "plugins.page.example",
+            "plugins.details.example",
             "plugins.refused.0",
             "plugins.refused.1",
         ]
@@ -341,15 +364,42 @@ fn the_plugins_page_from_none_to_find_songs() {
         "{}",
         example.note
     );
-    assert!(example.description.starts_with("Switched off"));
-    assert!(
-        example.description.contains("browsing"),
-        "{}",
-        example.description
-    );
+    assert_eq!(example.description, "Switched off: it does not run.");
     // Opening the page started nothing.
     assert!(r.songs.sources.borrow().is_none());
     r.shot("page-several-en.png");
+    // The description panel as tall here as in Play, a line or two.
+    let with_plugins = r.panel();
+    r.row("plugins.plugin.example");
+    r.shot("page2-panel-en.png");
+    assert!(with_plugins <= 80.0, "{with_plugins}");
+    // Its details: Enter on its Details row, the dialog; Escape closes it.
+    r.row("plugins.details.example");
+    r.h.key("Enter", "Enter");
+    r.h.run(0.3);
+    assert!(r.top_is(section::DETAILS_DIALOG), "{}", r.top());
+    let texts = r.h.texts().join(" | ");
+    for words in [
+        "Test example",
+        "Switched off: it does not run.",
+        "Version 1.0.0, from Tests, as the plugin says.",
+        "browsing",
+        "Its page: https://example.org/example.",
+    ] {
+        assert!(texts.contains(words), "{words}: {texts}");
+    }
+    r.shot("page2-details-en.png");
+    let copied = r.h.tap(PointerKind::Mouse, "Copy");
+    assert!(
+        copied
+            .iter()
+            .any(|q| matches!(q, ddi_ui::UiRequest::CopyText(t) if t.len() == 64)),
+        "{copied:?}"
+    );
+    r.h.key("Escape", "Escape");
+    r.h.run(0.3);
+    assert!(!r.top_is(section::DETAILS_DIALOG));
+    r.row(section::FOLDER);
     r.shot_at([1024, 640], "page-rail-1024x640-en.png");
     r.shot_at([1920, 600], "page-rail-1920x600-en.png");
 
@@ -455,6 +505,80 @@ fn the_plugins_page_from_none_to_find_songs() {
     );
     r.row("plugins.plugin.crashing");
     r.shot("page-failed-en.png");
+    assert!(
+        !r.songs
+            .sources
+            .borrow_mut()
+            .as_mut()
+            .unwrap()
+            .host
+            .start(CRASHING)
+    );
+
+    // Its folder replaced with a fixed build (its program another): Look
+    // again gives it a fresh start, said on its row until the folder is
+    // read again; it starts when asked.
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt as _;
+        let fixed = dir.join("fixed");
+        std::fs::create_dir_all(&fixed).unwrap();
+        let fixed = fixed.join(FIXED);
+        std::fs::hard_link(std::env::current_exe().unwrap(), &fixed)
+            .or_else(|_| std::fs::copy(std::env::current_exe().unwrap(), &fixed).map(|_| ()))
+            .unwrap();
+        let folder = plugins.join(CRASHING);
+        let exe = folder.join("bin").join(&platform).join(CRASHING);
+        std::fs::remove_file(&exe).unwrap();
+        std::fs::write(
+            &exe,
+            format!("#!/bin/sh\nexec '{}' \"$@\"\n", fixed.display()),
+        )
+        .unwrap();
+        std::fs::set_permissions(&exe, std::fs::Permissions::from_mode(0o755)).unwrap();
+        std::fs::write(
+            folder.join("plugin.toml"),
+            manifest(CRASHING, EXAMPLE_CAPABILITIES, r#"["url"]"#),
+        )
+        .unwrap();
+        r.row(section::FOLDER);
+        r.h.key("ArrowRight", "ArrowRight");
+        r.h.key("Enter", "Enter");
+        r.h.run(0.1);
+        r.looked();
+        let crashing = r.option("plugins.plugin.crashing");
+        assert_eq!(crashing.index, 1);
+        assert_eq!(crashing.note, "Program replaced: a fresh start");
+        assert!(
+            crashing
+                .description
+                .starts_with("Its program was replaced, so it has a fresh start."),
+            "{}",
+            crashing.description
+        );
+        r.row("plugins.plugin.crashing");
+        r.shot("page2-fresh-en.png");
+        {
+            let mut sources = r.songs.sources.borrow_mut();
+            let host = &mut sources.as_mut().unwrap().host;
+            assert!(!host.is_off_for_the_run(CRASHING));
+            assert_eq!(host.strikes(CRASHING), 0);
+            assert!(host.start(CRASHING));
+        }
+        // Read again: said no more.
+        r.row(section::FOLDER);
+        r.h.key("ArrowRight", "ArrowRight");
+        r.h.key("Enter", "Enter");
+        r.h.run(0.1);
+        r.looked();
+        let crashing = r.option("plugins.plugin.crashing");
+        assert!(
+            crashing.note.starts_with("Version 1.0.0 · Tests · "),
+            "{}",
+            crashing.note
+        );
+        r.row("plugins.plugin.crashing");
+    }
 
     // Switched off: no question, stopped, gone from Find songs.
     r.h.key("ArrowLeft", "ArrowLeft");
@@ -519,6 +643,15 @@ fn the_plugins_page_from_none_to_find_songs() {
     r.section(section::SECTION);
     r.row("plugins.plugin.example");
     r.shot("page-several-ja.png");
+    r.shot("page2-panel-ja.png");
+    r.row("plugins.details.example");
+    r.h.key("Enter", "Enter");
+    r.h.run(0.3);
+    assert!(r.top_is(section::DETAILS_DIALOG), "{}", r.top());
+    r.shot("page2-details-ja.png");
+    r.h.key("Escape", "Escape");
+    r.h.run(0.3);
+    r.row("plugins.plugin.example");
     r.h.key("ArrowRight", "ArrowRight");
     r.h.run(0.3);
     assert_eq!(r.top(), "plugin-switch-on");
@@ -541,6 +674,8 @@ fn the_plugins_page_from_none_to_find_songs() {
     );
     assert_eq!(r.option(section::FOLDER).note, "None yet");
     r.shot("page-none-en.png");
+    // As tall without plugins as with them.
+    assert_eq!(r.panel(), with_plugins);
     // A phone-sized window's layout: the sections a strip of tabs.
     r.h.ui.set_design(ddi_ui::screens::COMPACT);
     r.shot_at([844, 390], "page-none-compact-en.png");

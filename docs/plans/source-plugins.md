@@ -1727,19 +1727,30 @@ that the game never downloads, installs or updates plugins. Its rows:
   own name, beside it "Version … · publisher · " and the first twelve
   characters of its program's SHA-256 (the plugin's words, data), or
   what keeps it from running now; its sentence (Options' description
-  panel, shown on focus) says what it is now, its version and publisher
-  "as the plugin says", what it does (from its manifest's capabilities
-  and inputs, in the game's words: searching, search filters, browsing,
-  song details, fetching songs, songs from a folder you choose, a web
-  address, links to its hosts, text), how far its songs may go (the
-  three levels' sentences), its page, and the whole SHA-256. A plugin
-  with a page has a row under it, its address and Open its page (the
-  system's browser). A folder that is no plugin the game takes is a row
-  of its folder's name and why: no `plugin.toml`; a `plugin.toml` that
-  does not read (the reader's words in the sentence); a folder named
-  otherwise than its manifest's id; no program for this computer (the
-  platform and the path looked for). Where the folder holds nothing:
-  "No plugin is installed." and how to add one.
+  panel, shown on focus) says what it is now. Under it a row with one
+  button, Details, opening a small dialog (`PluginDialog`, since round
+  PF, 2026-11-29: the details had made the description panel, sized for
+  the longest sentence on the screen, four lines tall in every section
+  of Options): the plugin's name, what it is now, its version and
+  publisher "as the plugin says", what it does (from its manifest's
+  capabilities and inputs, in the game's words: searching, search
+  filters, browsing, song details, fetching songs, songs from a folder
+  you choose, a web address, links to its hosts, text), how far its
+  songs may go (the three levels' sentences), its page, and the whole
+  SHA-256 in groups of eight; its buttons Close (chosen first), Open its
+  page (the system's browser, where it names one: in the dialog rather
+  than on a row of its own, so that a plugin is two rows) and Copy
+  SHA-256 (`UiRequest::CopyText`, then Copied). A folder that is no
+  plugin the game takes is a row of its folder's name and why: no
+  `plugin.toml`; a `plugin.toml` that does not read (the reader's words
+  on one line, "line 2: …", in the sentence); a folder named otherwise
+  than its manifest's id; no program for this computer (the platform
+  and the path looked for in its folder). Where the folder holds
+  nothing: "No plugin is installed." and how to add one. Every sentence
+  of the section is a line or two, as any row's (This computer's
+  folders beside its switch, counted in its sentence): the panel keeps
+  its usual height with plugins installed
+  (`the_description_panel_keeps_its_height_with_plugins_installed`).
 
 **The states' words** (English; Japanese drafts in `locales/ja/sources.ftl`):
 
@@ -1748,6 +1759,7 @@ that the game never downloads, installs or updates plugins. Its rows:
 | Off | Version · publisher · digest | Switched off: it does not run. |
 | On | Version · publisher · digest | Switched on: it runs only when Find songs asks it for songs, and stops after a minute with nothing to do. |
 | Three abnormal ends this run | Stopped working: off until the game starts again | It stopped working three times, so it is off until you start the game again. |
+| Off for the run, then its program replaced (Look again) | Program replaced: a fresh start | Its program was replaced, so it has a fresh start. (then Off's or On's) |
 | A Hello not its manifest's | Not as its plugin.toml says: off until the game starts again | It did not start as its plugin.toml says, … |
 | No protocol version in common (its manifest's, or its Hello's) | Needs a newer version of the game / Made for an older version of the game (no switch) | It needs a newer version of the game, so it cannot run. / It was made for an older version … |
 | Refused folders | Not taken: no plugin.toml / its plugin.toml does not read / its folder has another name / no program for this computer | the same, with why |
@@ -1768,8 +1780,15 @@ that the game never downloads, installs or updates plugins. Its rows:
   process is shut down and what was queued for it fails as switched
   off); the plugins folder read again gives the host what is installed
   now (`Host::set_installed`: a new plugin added off, one as it was kept
-  as it was, a changed one stopped and taken anew with what it is this
-  run, one gone stopped and forgotten).
+  as it was, one whose manifest alone changed stopped and taken anew
+  with what it is this run, one gone stopped and forgotten). Since round
+  PF (2026-11-29) one whose program changed (another SHA-256 than the
+  one that ended badly: the player put a fixed build in its folder) is
+  taken anew with a fresh start, no strikes and not off for the run;
+  `set_installed` returns those that were off for the run, and their
+  rows say "Program replaced: a fresh start" until the folder is read
+  again. A plugin off for the run whose program is the same stays off,
+  as its words promise.
 - **Find songs follows at once**: song select's More offers Find songs
   while a source is offered (`Songs::finding`, now "a source on" rather
   than "the sources made"), and its sources are the host's switched on;
@@ -1804,21 +1823,30 @@ from a `PluginsView`; desktop only, the module absent from the web's
 build, its text in `sources.ftl`, a desktop-only area);
 `crates/desktop/src/sources/plugins.rs` (the scan, the view, the
 switches); `crates/desktop/src/options.rs` (the section in `World`, its
-rows' calls, the question); `ddi_source_host::Host::switch`,
+rows' calls, the question, a Details row's dialog through
+`options_plugins::open_details`); `ddi_source_host::Host::switch`,
 `set_installed`, `off_why`.
 
 **Tests.** `ddi_ui`'s `options_plugins_tests.rs` (the rows of each state,
 the levels' count, a row's change and its count's Reset handed to the
-shell, the rail with thirteen and with twenty-four sections), the
-`qps-ploc` walk (`plugins_walk`: every state, at both levels, drawn);
-the host's `plugins_are_switched_and_the_folder_read_again_while_the_host_runs`
-and `off_why` in the crash and protocol tests
+shell, the rail with thirteen and with twenty-four sections, since round
+PF the description panel's height with and without plugins in English
+and Japanese, the details dialog by keys, a pad and taps, a fresh
+start's row), the `qps-ploc` walk (`plugins_walk`: every state, at both
+levels, drawn, and each plugin's details dialog);
+the host's `plugins_are_switched_and_the_folder_read_again_while_the_host_runs`,
+`a_plugin_whose_program_is_replaced_after_it_stopped_working_gets_a_fresh_start`
+(the crashing plugin replaced by the example, which speaks as the
+plugin it is installed as) and `off_why` in the crash and protocol tests
 (`tools/source-test-plugins/tests/host.rs`); desktop's
 `tests/plugins_page.rs` (its own `main`, the example and a crashing
 plugin run as real processes, a plugin whose manifest does not read and
 one with no program for this computer): each row's state, nothing
 started by opening the page, the question and Keep it off, Find songs
-following a switch both ways, three crashes, This computer's switch,
+following a switch both ways, three crashes, Look again unchanged and,
+on Unix, with the crashing program replaced (a script running the
+example as it), the details dialog, the panel's height with plugins and
+without, This computer's switch,
 Basic's count and its Reset, an empty folder, Japanese, pictures. The
 rows' record (`options_rows_tests.rs`) is the model's own rows: a
 shell's section is not in it, and is held by its own tests.

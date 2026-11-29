@@ -70,6 +70,10 @@ struct PluginsPage {
     /// Being read, and whether its end is told (Look again; not the
     /// page's opening).
     reading: Option<(std::sync::mpsc::Receiver<plugins::Scan>, bool)>,
+    /// The plugins its last read gave a fresh start (their program
+    /// replaced after they were off for the run): their rows say so until
+    /// the folder is read again.
+    fresh: std::collections::BTreeSet<String>,
 }
 
 /// Looks for the announcers on a thread (ours where there is no library).
@@ -93,16 +97,20 @@ impl Shared {
         self.plugins_changed();
     }
 
+    /// What Options → Plugins shows now.
+    fn plugins_view(&self) -> section::PluginsView {
+        let page = self.plugins.borrow();
+        plugins::view(
+            page.scan.as_ref(),
+            page.reading.is_some(),
+            &page.fresh,
+            self.songs.as_deref(),
+        )
+    }
+
     /// Options → Plugins made again from what is known now.
     fn plugins_changed(&self) {
-        let view = {
-            let page = self.plugins.borrow();
-            plugins::view(
-                page.scan.as_ref(),
-                page.reading.is_some(),
-                self.songs.as_deref(),
-            )
-        };
+        let view = self.plugins_view();
         self.model.borrow_mut().world.sections = vec![section::section(&view)];
     }
 
@@ -134,7 +142,8 @@ impl Shared {
             page.reading = None;
             page.scan = Some(scan);
         }
-        plugins::installed_again(self.songs.as_deref(), installed.clone());
+        let fresh = plugins::installed_again(self.songs.as_deref(), installed.clone());
+        self.plugins.borrow_mut().fresh = fresh;
         if tell {
             use ddi_l10n::msg::sources as msg;
             self.model.borrow_mut().notice = if installed.is_empty() {
@@ -171,16 +180,10 @@ impl Shared {
                     self.read_plugins(true);
                 }
             }
+            // A plugin's Details: its dialog (its page and its digest's copy
+            // asked of the shell from there).
             OptionsCall::Action { id, .. } => {
-                let page = section::plugin_of(id).and_then(|p| {
-                    self.installed()
-                        .into_iter()
-                        .find(|i| i.id() == p)
-                        .and_then(|i| i.manifest.homepage)
-                });
-                if let Some(url) = page {
-                    cx.request(ddi_ui::UiRequest::OpenUrl(url));
-                }
+                section::open_details(&self.env, &self.plugins_view(), id, cx);
             }
             OptionsCall::Change { id, index } if id == section::THIS_COMPUTER => {
                 let on = *index == 1;

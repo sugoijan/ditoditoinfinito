@@ -125,9 +125,21 @@ pub fn read_manifest(path: &Path) -> Result<Manifest, Problem> {
     parse_manifest(&text)
 }
 
-/// A manifest's text, parsed and checked.
+/// A manifest's text, parsed and checked. A TOML error is said on one
+/// line, where it is and what the reader found ("line 2: …"), not as the
+/// reader's excerpt of the file over several.
 pub fn parse_manifest(text: &str) -> Result<Manifest, Problem> {
-    let manifest: Manifest = toml::from_str(text).map_err(|e| Problem::Manifest(e.to_string()))?;
+    let manifest: Manifest = toml::from_str(text).map_err(|e| {
+        let message = e.message().split_whitespace().collect::<Vec<_>>().join(" ");
+        Problem::Manifest(match e.span() {
+            Some(span) => {
+                let before = &text.as_bytes()[..span.start.min(text.len())];
+                let line = before.iter().filter(|b| **b == b'\n').count() + 1;
+                format!("line {line}: {message}")
+            }
+            None => message,
+        })
+    })?;
     match manifest.problem() {
         Some(p) => Err(Problem::Manifest(p)),
         None => Ok(manifest),
@@ -227,6 +239,11 @@ capabilities = ["search", "fetch"]
         assert!(parse_manifest(MANIFEST_TEXT).is_ok());
         let unknown = format!("{MANIFEST_TEXT}\nauto_update = true\n");
         assert!(matches!(parse_manifest(&unknown), Err(Problem::Manifest(_))));
+        // A TOML error on one line, with where it is.
+        let Err(Problem::Manifest(why)) = parse_manifest("id = \"broken\"\nname = \n") else {
+            panic!("read")
+        };
+        assert!(why.starts_with("line 2: ") && !why.contains('\n'), "{why}");
         let root = scratch("huge");
         let path = root.join(MANIFEST);
         std::fs::write(&path, " ".repeat(MAX_MANIFEST_BYTES + 1)).unwrap();

@@ -13,10 +13,15 @@
 //!   same setting `--sources` writes; its folders are chosen on Find songs.
 //! - **Each installed plugin**: its switch (switching one on asks first,
 //!   the shell's), beside it its version, publisher and digest as its
-//!   folder says or what keeps it from running now; its description
-//!   saying what it is now, what it does, how far its songs may go, its
-//!   page and its program's whole SHA-256; a row opening its page. A
-//!   folder that is no plugin the game takes says why.
+//!   folder says or what keeps it from running now, its description what
+//!   it is now; under it a row whose Details opens [`PluginDialog`]: what
+//!   it is now, its version and publisher, what it does, how far its
+//!   songs may go, its page (Open its page) and its program's whole
+//!   SHA-256 (Copy). A folder that is no plugin the game takes says why.
+//!
+//! Every description is as short as any other row's, so that Options'
+//! description panel, sized for the longest sentence on the screen, keeps
+//! its height in every section when plugins are installed.
 //!
 //! Every switch is Off by default: at Basic the section shows only its
 //! count of switches on (the levels' rule that nothing set acts unseen).
@@ -24,11 +29,14 @@
 //! Every text is a message or data: a plugin's name, version, publisher,
 //! page and hosts, a folder's name and paths are data.
 
+use ddi_actor::Actor;
 use ddi_l10n::UiText;
 use ddi_l10n::msg::{common, sources as m};
 
 use super::data::{OptionDef, OptionKind, OptionSection};
 use super::find_songs::Reach;
+use crate::nav::Focusable;
+use crate::screen::{Cx, Handled, Input, Screen};
 use crate::state::settings::Level;
 
 /// The section's id (its English name).
@@ -41,14 +49,21 @@ pub const THIS_COMPUTER: &str = "plugins.this-computer";
 pub const NONE: &str = "plugins.none";
 /// A plugin's switch, by its id after the prefix.
 pub const PLUGIN: &str = "plugins.plugin.";
-/// A plugin's page's row, by its id after the prefix.
-pub const PAGE: &str = "plugins.page.";
+/// A plugin's Details row, by its id after the prefix.
+pub const DETAILS: &str = "plugins.details.";
+/// A plugin's details dialog among the layers.
+pub const DETAILS_DIALOG: &str = "plugin-details";
 /// A folder that is not a plugin the game takes, by its place in the list.
 pub const REFUSED: &str = "plugins.refused.";
 
 /// How many characters of a program's SHA-256 its row shows (the whole in
-/// its description).
+/// its details).
 pub const SHORT_SHA: usize = 12;
+
+/// The most characters of what the shell read that a refused folder's
+/// description shows (the reader's words, a path), so that it stays a
+/// sentence of a line or two.
+pub const SHORT_WHY: usize = 100;
 
 /// What the section shows.
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -117,6 +132,10 @@ pub enum State {
     /// It speaks no protocol version the game speaks (from its manifest,
     /// or its Hello): it cannot run here.
     Incompatible { plugin_newer: bool },
+    /// It was off for the run, and Look again found its program replaced
+    /// (another SHA-256): a fresh start, said until the folder is read
+    /// again.
+    FreshStart,
 }
 
 /// A folder in the plugins folder that is no plugin the game takes.
@@ -161,15 +180,17 @@ pub fn section(view: &PluginsView) -> OptionSection {
         note.into(),
         m::plugins_folder_description(view.folder.as_str()).into(),
     ));
+    // Its folders beside its switch (cut where long), counted in its
+    // sentence.
     let mut this_computer = switch(
         THIS_COMPUTER,
         m::this_computer().into(),
         view.this_computer,
-        String::new(),
+        UiText::data(view.folders.join(" · ")).into(),
         if view.folders.is_empty() {
             m::plugins_this_computer_description()
         } else {
-            m::plugins_this_computer_folders(view.folders.join(" · "))
+            m::plugins_this_computer_folders(view.folders.len())
         }
         .into(),
     );
@@ -204,10 +225,9 @@ pub fn section(view: &PluginsView) -> OptionSection {
 }
 
 /// A plugin's switch (or, where it cannot run here at all, its row
-/// saying why) and its page's row.
+/// saying why) and its Details row.
 fn plugin_rows(p: &PluginView) -> Vec<OptionDef> {
     let name: String = UiText::data(&p.name).into();
-    let description = description(p);
     let state: Option<UiText> = match p.state {
         State::Ready => None,
         State::StoppedWorking => Some(m::plugins_state_stopped()),
@@ -216,6 +236,7 @@ fn plugin_rows(p: &PluginView) -> Vec<OptionDef> {
         State::Incompatible {
             plugin_newer: false,
         } => Some(m::plugins_state_older()),
+        State::FreshStart => Some(m::plugins_state_fresh()),
     };
     let note: String = state
         .unwrap_or_else(|| {
@@ -225,6 +246,7 @@ fn plugin_rows(p: &PluginView) -> Vec<OptionDef> {
         .into();
     let mut out = Vec::new();
     let id = format!("{PLUGIN}{}", p.id);
+    let description: String = now(p).into();
     if matches!(p.state, State::Incompatible { .. }) {
         // Nothing to switch: it cannot run with this game.
         out.push(row(
@@ -238,25 +260,27 @@ fn plugin_rows(p: &PluginView) -> Vec<OptionDef> {
     } else {
         out.push(switch(&id, name, p.on, note, description));
     }
-    if let Some(page) = &p.homepage {
-        out.push(row(
-            &format!("{PAGE}{}", p.id),
-            String::new(),
-            OptionKind::Actions(vec![m::plugins_open_page().into()]),
-            0,
-            UiText::data(page).into(),
-            m::plugins_page_description(page.as_str()).into(),
-        ));
-    }
+    out.push(row(
+        &format!("{DETAILS}{}", p.id),
+        String::new(),
+        OptionKind::Actions(vec![m::plugins_details().into()]),
+        0,
+        String::new(),
+        m::plugins_details_description(UiText::data(&p.name)).into(),
+    ));
     out
 }
 
-/// A plugin's sentence: what it is now, its version and publisher, what it
-/// does, how far its songs may go, its page and its whole digest.
-fn description(p: &PluginView) -> String {
-    let state = match (p.state, p.on) {
+/// What a plugin is now, a sentence.
+fn now(p: &PluginView) -> UiText {
+    match (p.state, p.on) {
         (State::Ready, false) => m::plugins_now_off(),
         (State::Ready, true) => m::plugins_now_on(),
+        (State::FreshStart, on) => m::plugins_now_fresh(if on {
+            m::plugins_now_on()
+        } else {
+            m::plugins_now_off()
+        }),
         (State::StoppedWorking, _) => m::plugins_now_stopped(),
         (State::NotAsDeclared, _) => m::plugins_now_not_as_declared(),
         (State::Incompatible { plugin_newer: true }, _) => m::plugins_now_newer(),
@@ -266,7 +290,14 @@ fn description(p: &PluginView) -> String {
             },
             _,
         ) => m::plugins_now_older(),
-    };
+    }
+}
+
+/// A plugin's details, paragraph by paragraph with the color each is
+/// drawn in: what it is now, its version and publisher, what it does, how
+/// far its songs may go, its page, and its program's SHA-256 (in groups
+/// of eight).
+pub fn details(p: &PluginView) -> Vec<(String, &'static str)> {
     let can: Vec<String> = p
         .can
         .iter()
@@ -293,16 +324,175 @@ fn description(p: &PluginView) -> String {
         Some(h) => m::plugins_page(h.as_str()),
         None => m::plugins_no_page(),
     };
-    m::plugins_description(
-        state,
-        p.version.as_str(),
-        p.publisher.as_str(),
-        can.join(" · "),
-        reach,
-        page,
-        p.sha256.as_str(),
-    )
-    .into()
+    let grouped: Vec<String> = p
+        .sha256
+        .as_bytes()
+        .chunks(8)
+        .map(|c| String::from_utf8_lossy(c).into_owned())
+        .collect();
+    vec![
+        (now(p).into(), "Text"),
+        (
+            m::plugins_details_version(p.version.as_str(), p.publisher.as_str()).into(),
+            "Muted",
+        ),
+        (m::plugins_details_can(can.join(" · ")).into(), "Muted"),
+        (reach.into(), "Muted"),
+        (page.into(), "Muted"),
+        (m::plugins_details_sha().into(), "Muted"),
+        (UiText::data(grouped.join(" ")).into(), "Text"),
+    ]
+}
+
+/// The plugin a row of the section is of, where `id` is a Details row
+/// (the dialog to open, as the shell knows it now).
+pub fn details_of<'a>(view: &'a PluginsView, id: &str) -> Option<&'a PluginView> {
+    let plugin = id.strip_prefix(DETAILS)?;
+    view.plugins.iter().find(|p| p.id == plugin)
+}
+
+/// The shell's part of a Details row's press: the dialog over Options,
+/// where `id` is one of `view`'s; whether it opened.
+pub fn open_details(env: &super::Env, view: &PluginsView, id: &str, cx: &mut Cx) -> bool {
+    let Some(p) = details_of(view, id) else {
+        return false;
+    };
+    cx.overlay(PluginDialog::new(env.clone(), p.clone()), true);
+    true
+}
+
+/// A plugin's details over Options (its Details row): its name, what it
+/// is now, its version and publisher as it says, what it does, how far
+/// its songs may go, its page and its program's SHA-256; Close (chosen
+/// first), Open its page where it names one, and Copy SHA-256 (the
+/// shell copies it: `UiRequest::CopyText`, then the button says Copied).
+pub struct PluginDialog {
+    env: super::Env,
+    plugin: PluginView,
+    copied: bool,
+}
+
+impl PluginDialog {
+    pub fn new(env: super::Env, plugin: PluginView) -> PluginDialog {
+        PluginDialog {
+            env,
+            plugin,
+            copied: false,
+        }
+    }
+
+    fn buttons(&self) -> Vec<(&'static str, String, &'static str)> {
+        let mut b = vec![("Close", common::close().into(), "Button")];
+        if self.plugin.homepage.is_some() {
+            b.push(("Page", m::plugins_open_page().into(), "Button"));
+        }
+        let copy = if self.copied {
+            m::plugins_details_copied()
+        } else {
+            m::plugins_details_copy()
+        };
+        b.push(("Copy", copy.into(), "Button"));
+        b
+    }
+}
+
+impl Screen for PluginDialog {
+    fn presentation(&self) -> Option<crate::look::Presentation<'_>> {
+        Some(self.env.presentation())
+    }
+
+    fn name(&self) -> &str {
+        DETAILS_DIALOG
+    }
+
+    fn build(&mut self, cx: &mut Cx) -> Actor {
+        use super::dialog::{button_rows, fitted_dialog, shell, wrap_lines};
+        let vp = cx.viewport().screen;
+        let (screen, scale) = super::narrow_fit(&self.env, vp);
+        let env = self.env.clone();
+        let w = 580.0_f32.min(screen[0] - 32.0);
+        let (line, gap) = (18.0, 8.0);
+        let paragraphs: Vec<(Vec<String>, &'static str)> = details(&self.plugin)
+            .into_iter()
+            .map(|(text, color)| (wrap_lines(&text, w - 48.0, 14.0), color))
+            .collect();
+        let lines: usize = paragraphs.iter().map(|(l, _)| l.len()).sum();
+        // The digest's label and the digest read as one paragraph.
+        let gaps = paragraphs.len().saturating_sub(2);
+        let body = lines as f32 * line + gaps as f32 * gap;
+        let h = 160.0 + body;
+        let title: String = UiText::data(&self.plugin.name).into();
+        let (mut c, [x, y]) = shell(&env, screen, [w, h], &title);
+        let mut at = y + 66.0;
+        let mut i = 0;
+        for (n, (wrapped, color)) in paragraphs.iter().enumerate() {
+            for l in wrapped {
+                let mut t = env.text(&format!("Body{i}"), l, 14.0, 400, color);
+                crate::look::ellipsized(&mut t, w - 48.0);
+                c.push(super::left(t, x + 24.0, at));
+                at += line;
+                i += 1;
+            }
+            if n + 2 < paragraphs.len() {
+                at += gap;
+            }
+        }
+        let buttons = self.buttons();
+        let per_row = buttons.len();
+        c.extend(button_rows(&env, &buttons, per_row, [x, y, w, h], 180.0));
+        self.env.state.borrow_mut().page_items =
+            buttons.iter().map(|(n, _, _)| n.to_string()).collect();
+        fitted_dialog(c, screen, h, scale)
+    }
+
+    fn focusables(&self) -> Vec<Focusable> {
+        // Close first: what a press of Start alone does here.
+        self.buttons()
+            .into_iter()
+            .map(|(n, _, _)| Focusable::new(n))
+            .collect()
+    }
+
+    fn input(&mut self, input: &Input, root: &mut Actor, cx: &mut Cx) -> Handled {
+        match input {
+            Input::Activate { name } => {
+                match name.as_str() {
+                    "Close" => cx.close(true),
+                    "Page" => {
+                        if let Some(url) = &self.plugin.homepage {
+                            cx.request(crate::UiRequest::OpenUrl(url.clone()));
+                        }
+                    }
+                    "Copy" => {
+                        cx.request(crate::UiRequest::CopyText(self.plugin.sha256.clone()));
+                        self.copied = true;
+                        *root = self.build(cx);
+                        root.finish_tweening();
+                        cx.focus("Copy");
+                    }
+                    _ => return Handled::No,
+                }
+                Handled::Yes
+            }
+            Input::Outside => {
+                cx.close(true);
+                Handled::Yes
+            }
+            _ => Handled::No,
+        }
+    }
+}
+
+/// `text` on one line (its runs of spaces and line breaks one space), at
+/// most `max` characters, cut with "…" where longer.
+fn one_line(text: &str, max: usize) -> String {
+    let flat = text.split_whitespace().collect::<Vec<_>>().join(" ");
+    if flat.chars().count() <= max {
+        return flat;
+    }
+    let mut cut: String = flat.chars().take(max.saturating_sub(1)).collect();
+    cut.push('…');
+    cut
 }
 
 fn refused_row(i: usize, r: &RefusedView) -> OptionDef {
@@ -313,7 +503,7 @@ fn refused_row(i: usize, r: &RefusedView) -> OptionDef {
         ),
         Refusal::Manifest(why) => (
             m::plugins_refused_manifest(),
-            m::plugins_refused_manifest_description(why.as_str()),
+            m::plugins_refused_manifest_description(one_line(why, SHORT_WHY)),
         ),
         Refusal::NotItsFolder => (
             m::plugins_refused_folder(),
@@ -321,7 +511,7 @@ fn refused_row(i: usize, r: &RefusedView) -> OptionDef {
         ),
         Refusal::NoProgram { platform, path } => (
             m::plugins_refused_program(),
-            m::plugins_refused_program_description(platform.as_str(), path.as_str()),
+            m::plugins_refused_program_description(platform.as_str(), one_line(path, SHORT_WHY)),
         ),
     };
     row(
@@ -369,9 +559,9 @@ fn row(
     }
 }
 
-/// The plugin a switch's or a page's row is of.
+/// The plugin a switch's or a Details row is of.
 pub fn plugin_of(id: &str) -> Option<&str> {
-    id.strip_prefix(PLUGIN).or_else(|| id.strip_prefix(PAGE))
+    id.strip_prefix(PLUGIN).or_else(|| id.strip_prefix(DETAILS))
 }
 
 /// A section in every state a row can be in (the tests' and the
@@ -414,6 +604,7 @@ pub(crate) fn sample_view() -> PluginsView {
             other,
             plugin("tired", true, State::StoppedWorking),
             plugin("liar", true, State::NotAsDeclared),
+            plugin("renewed", true, State::FreshStart),
             plugin("future", false, State::Incompatible { plugin_newer: true }),
             plugin(
                 "past",
