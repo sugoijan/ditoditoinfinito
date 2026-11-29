@@ -150,10 +150,15 @@ fn an_announcer_speaks_over_a_play_and_its_results() {
     // The results' line waits for their grade to land (round AN): said
     // once the reveal ends, not as the play ended.
     assert!(!said.contains("evaluation"), "{said}");
-    for _ in 0..240 {
+    for _ in 0..600 {
         ui.update(1.0 / 60.0);
         host.poll(&mut ui, &env, Some(dev()), 48_000);
+        if host.log.iter().any(|l| l.starts_with("results line:")) {
+            break;
+        }
     }
+    // Said as the climb stopped: the reveal still landing then.
+    assert!(env.state.borrow().revealing);
     let results = host
         .log
         .iter()

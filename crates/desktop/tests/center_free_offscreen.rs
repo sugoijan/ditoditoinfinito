@@ -122,9 +122,16 @@ fn a_center_free_pump_chart_autoplays_all_top_tier_and_assisted() {
     assert!(worked.tally.checkpoint_hit > 0 && worked.tally.checkpoint_miss == 0);
     assert_eq!(summary.chart.digest, song.chart_digest(chart));
     drop(history);
-    // The results say so (once their grade has landed: the lamp comes
-    // in with it, round AN).
-    ui.update(4.0);
+    // The results say so.
+    ui.update(1.0);
+    // To the end of the grade's reveal (round AN): a press during it
+    // shows it whole and does nothing else.
+    for _ in 0..100 {
+        if !env.state.borrow().revealing {
+            break;
+        }
+        ui.update(0.1);
+    }
     let texts: Vec<String> = ui
         .draw(&mut FixedMeasure)
         .into_iter()

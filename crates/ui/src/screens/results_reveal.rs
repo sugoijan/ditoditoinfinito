@@ -33,8 +33,16 @@ use ddi_actor::count::{Count, CountTiming, Counter, ease_out};
 /// says each), in seconds but for the sizes.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct RevealTiming {
-    /// After the screen opens, before the climb.
+    /// After the screen opens, before the laps.
     pub delay: f64,
+    /// The laps before the climb (the maintainer, 2026-11-29: "about 2
+    /// laps quickly between all the single-letter grades before showing
+    /// the final grade"): how many, a step's wait in them, and how many
+    /// grades a lap runs through at most ([`lap_grades`]). The same for
+    /// every play.
+    pub laps: usize,
+    pub lap_step: f64,
+    pub lap_grades: usize,
     /// From the first grade to the ruleset's best.
     pub total: f64,
     /// The first step's wait and the last's (into the best grade); the
@@ -68,9 +76,12 @@ impl Default for RevealTiming {
     fn default() -> RevealTiming {
         RevealTiming {
             delay: 0.3,
-            total: 2.2,
-            first: 0.06,
-            last: 0.62,
+            laps: 2,
+            lap_step: 0.12,
+            lap_grades: 5,
+            total: 3.0,
+            first: 0.12,
+            last: 0.75,
             breath: 0.34,
             breath_share: 0.65,
             creep: 0.32,
@@ -90,6 +101,11 @@ impl RevealTiming {
         let m = |name: &str, default: f64| f64::from(env.metric(name, default as f32));
         RevealTiming {
             delay: m("Reveal.Delay", d.delay).max(0.0),
+            laps: env.metric("Reveal.Laps", d.laps as f32).clamp(0.0, 8.0) as usize,
+            lap_step: m("Reveal.LapStep", d.lap_step).max(0.0),
+            lap_grades: env
+                .metric("Reveal.LapGrades", d.lap_grades as f32)
+                .clamp(1.0, 20.0) as usize,
             total: m("Reveal.Total", d.total).max(0.0),
             first: m("Reveal.First", d.first).max(0.0),
             last: m("Reveal.Last", d.last).max(0.0),
@@ -109,19 +125,25 @@ impl RevealTiming {
 #[derive(Clone, Debug, PartialEq)]
 pub struct Schedule {
     timing: RevealTiming,
-    /// When grade `j + 1` comes (seconds since the screen opened), for
-    /// each grade above the worst: the ruleset's alone.
+    /// When the wheel's place `j + 1` comes (seconds since the screen
+    /// opened): the laps' places, then each grade above the worst: the
+    /// ruleset's alone.
     steps: Vec<f64>,
+    /// The laps' places on the wheel, before the ladder's worst grade.
+    laps: usize,
+    /// The grade earned's place on the wheel.
     earned: usize,
 }
 
 /// What the reveal shows at a second.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Frame {
-    /// The grade reached (its place in the ladder).
+    /// The grade reached (its place in the ladder; the worst during the
+    /// laps).
     pub grade: usize,
-    /// The wheel's place, in grades: `2.0` shows grade 2 at rest in the
-    /// window, `2.25` a quarter of the way to grade 3.
+    /// The wheel's place on its tape ([`tape`]: the laps, then the
+    /// ladder), in grades: `2.0` shows the tape's grade 2 at rest in the
+    /// window, `2.25` a quarter of the way to the next.
     pub wheel: f64,
     /// The landing's progress, `0..=1`, once the climb stopped.
     pub land: Option<f32>,
@@ -181,12 +203,44 @@ pub fn settle(l: f64) -> f64 {
     (1.0 - l).powi(3) * (2.5 * std::f64::consts::PI * l).cos()
 }
 
+/// The ladder's places a lap runs through: its grades of one character
+/// from the worst (DDI's D, C, B, A, S; ITG's D, C, B, A, S), `most` at
+/// most; where it has fewer than two, its `most` lowest.
+pub fn lap_grades(ladder: &[String], most: usize) -> Vec<usize> {
+    let single: Vec<usize> = ladder
+        .iter()
+        .enumerate()
+        .filter(|(_, g)| g.chars().count() == 1)
+        .map(|(i, _)| i)
+        .take(most)
+        .collect();
+    if single.len() >= 2 {
+        single
+    } else {
+        (0..ladder.len().min(most)).collect()
+    }
+}
+
+/// The wheel's tape: the lap's grades `laps` times over, then the ladder
+/// (the last lap's best rolling on to the ladder's worst, as the lap
+/// wraps).
+pub fn tape(ladder: &[String], lap: &[usize], laps: usize) -> Vec<String> {
+    let mut t: Vec<String> = Vec::with_capacity(lap.len() * laps + ladder.len());
+    for _ in 0..laps {
+        t.extend(lap.iter().filter_map(|&i| ladder.get(i).cloned()));
+    }
+    t.extend(ladder.iter().cloned());
+    t
+}
+
 impl Schedule {
-    /// A ladder of `len` grades (worst first) climbed to `earned`.
-    pub fn new(len: usize, earned: usize, timing: RevealTiming) -> Schedule {
+    /// A ladder of `len` grades (worst first) climbed to `earned`, after
+    /// `timing.laps` laps of `lap` grades each.
+    pub fn new(len: usize, earned: usize, lap: usize, timing: RevealTiming) -> Schedule {
+        let laps = if len > 1 { lap * timing.laps } else { 0 };
         let mut at = timing.delay;
-        let steps = waits(len.saturating_sub(1), &timing)
-            .into_iter()
+        let steps = std::iter::repeat_n(timing.lap_step, laps)
+            .chain(waits(len.saturating_sub(1), &timing))
             .map(|w| {
                 at += w;
                 at
@@ -195,8 +249,14 @@ impl Schedule {
         Schedule {
             timing,
             steps,
-            earned: earned.min(len.saturating_sub(1)),
+            laps,
+            earned: laps + earned.min(len.saturating_sub(1)),
         }
+    }
+
+    /// The ladder's worst grade's place on the wheel (after the laps).
+    pub fn offset(&self) -> usize {
+        self.laps
     }
 
     /// When the climb stops: when the grade after the one earned would
@@ -228,7 +288,8 @@ impl Schedule {
     /// How far the wheel has crept toward grade `j` at `t` (0 where there
     /// is no grade `j`): the same whether `j` then comes.
     fn creep(&self, j: usize, t: f64) -> f64 {
-        if j == 0 || j > self.steps.len() || self.timing.breath <= 0.0 {
+        // None in the laps: the wheel does not hesitate there.
+        if j <= self.laps || j > self.steps.len() || self.timing.breath <= 0.0 {
             return 0.0;
         }
         let b = self.breath(j);
@@ -278,8 +339,9 @@ impl Schedule {
             large: self.timing.roll as f32,
             large_share: f32::MAX,
         };
+        // (Held at the worst grade's floor through the laps.)
         for (j, &s) in self.steps[..passed].iter().enumerate() {
-            numbers.set(s, share_of(j + 1), &roll);
+            numbers.set(s, share_of((j + 1).saturating_sub(self.laps)), &roll);
         }
         if t >= stop {
             let land = CountTiming {
@@ -300,7 +362,7 @@ impl Schedule {
             let earned = self.earned as f64;
             let was = wheel.value(stop) + self.creep(passed + 1, stop);
             return Frame {
-                grade: self.earned,
+                grade: self.earned - self.laps,
                 wheel: earned + (was - earned) * settle(l),
                 land: Some(l as f32),
                 share,
@@ -308,7 +370,7 @@ impl Schedule {
             };
         }
         Frame {
-            grade: passed,
+            grade: passed.saturating_sub(self.laps),
             wheel: wheel.value(t) + self.creep(passed + 1, t),
             land: None,
             share: numbers.shown(t),
@@ -358,6 +420,19 @@ mod tests {
     /// DDI's ladder: D, C, B, A, S, SS, SSS, Absolute Dito.
     const DDI: usize = 8;
 
+    /// DDI's lap: D, C, B, A, S.
+    const LAP: usize = 5;
+
+    /// `len` grades climbed to `earned` after DDI's laps.
+    fn sched(len: usize, earned: usize, t: RevealTiming) -> Schedule {
+        Schedule::new(len, earned, LAP, t)
+    }
+
+    /// The ladder's worst grade's place on the wheel.
+    fn off(t: &RevealTiming) -> f64 {
+        (LAP * t.laps) as f64
+    }
+
     fn shares() -> Vec<f64> {
         vec![0.0, 0.47, 0.67, 0.83, 0.98, 1.0, 1.0, 1.0]
     }
@@ -382,13 +457,12 @@ mod tests {
     fn cannot_tell(t: RevealTiming) {
         let shares = shares();
         let drawn = |f: &Frame| -> Vec<f32> {
-            (f.grade.saturating_sub(1)..f.grade + 3)
-                .map(|g| place(g, f.wheel, &t))
-                .collect()
+            let at = f.wheel.floor().max(1.0) as usize;
+            (at - 1..at + 3).map(|g| place(g, f.wheel, &t)).collect()
         };
         for earned in 0..DDI - 1 {
-            let stops = Schedule::new(DDI, earned, t);
-            let goes_on = Schedule::new(DDI, earned + 1, t);
+            let stops = sched(DDI, earned, t);
+            let goes_on = sched(DDI, earned + 1, t);
             let moment = stops.stop();
             let mut s = 0.0;
             while s < moment {
@@ -403,7 +477,7 @@ mod tests {
                 goes_on.at(moment + 0.05, &shares),
             );
             assert!(a.land.is_some() && a.wheel < b.wheel, "{a:?} {b:?}");
-            assert!(b.wheel > earned as f64 + t.creep * 0.99, "{b:?}");
+            assert!(b.wheel > off(&t) + earned as f64 + t.creep * 0.99, "{b:?}");
         }
     }
 
@@ -412,8 +486,8 @@ mod tests {
     #[test]
     fn the_strain_before_the_stop_is_the_strain_before_a_step() {
         let t = RevealTiming::default();
-        let stops = Schedule::new(DDI, 4, t);
-        let steps = Schedule::new(DDI, 5, t);
+        let stops = sched(DDI, 4, t);
+        let steps = sched(DDI, 5, t);
         let just_before = stops.stop() - 1e-6;
         let (a, b) = (
             stops.at(just_before, &shares()),
@@ -422,11 +496,13 @@ mod tests {
         assert_eq!(a, b);
         // Fully strained: as far as its breath allows (the breath into S
         // is shorter than the full one).
-        let full = t.creep * stops.breath(5) / t.breath;
-        assert!((a.wheel - (4.0 + full)).abs() < 1e-3, "{a:?}");
+        let at = stops.offset() + 5;
+        let full = t.creep * stops.breath(at) / t.breath;
+        let rest = off(&t) + 4.0;
+        assert!((a.wheel - (rest + full)).abs() < 1e-3, "{a:?}");
         // Half a strain before: about half way (eased in and out).
-        let half = stops.at(stops.stop() - stops.breath(5) / 2.0, &shares());
-        assert!((half.wheel - (4.0 + full / 2.0)).abs() < 1e-3, "{half:?}");
+        let half = stops.at(stops.stop() - stops.breath(at) / 2.0, &shares());
+        assert!((half.wheel - (rest + full / 2.0)).abs() < 1e-3, "{half:?}");
     }
 
     /// The wheel never jumps: from frame to frame it moves at most a
@@ -438,7 +514,7 @@ mod tests {
     fn the_wheel_rolls_and_comes_to_rest() {
         let t = RevealTiming::default();
         for earned in [0, 3, 4, DDI - 1] {
-            let s = Schedule::new(DDI, earned, t);
+            let s = sched(DDI, earned, t);
             let mut last = s.at(0.0, &shares()).wheel;
             let (mut lowest_after, mut highest_after) = (f64::MAX, f64::MIN);
             let mut i = 0;
@@ -451,7 +527,7 @@ mod tests {
                     f.wheel
                 );
                 assert!(
-                    f.wheel >= -0.1 && f.wheel <= earned as f64 + 0.5,
+                    f.wheel >= -0.1 && f.wheel <= off(&t) + earned as f64 + 0.5,
                     "earned {earned} at {at}: {f:?}"
                 );
                 if at > s.stop() + t.land * 0.2 {
@@ -462,37 +538,48 @@ mod tests {
                 i += 1;
             }
             let end = s.at(s.end(), &shares());
-            assert!(end.done && end.wheel == earned as f64, "{end:?}");
+            let rest = off(&t) + earned as f64;
+            assert!(end.done && end.wheel == rest, "{end:?}");
             if earned == DDI - 1 {
-                assert!(highest_after > earned as f64 + 0.05, "{highest_after}");
+                assert!(highest_after > rest + 0.05, "{highest_after}");
             } else {
-                assert!(lowest_after < earned as f64 - 0.005, "{lowest_after}");
+                assert!(lowest_after < rest - 0.005, "{lowest_after}");
             }
         }
     }
 
-    /// The climb: slowing as it goes; the best about `total` after the
-    /// first, the worst at once or nearly; the numbers at their values by
-    /// the end.
+    /// The laps and the climb: the laps' steps at one pace, the climb's
+    /// from it, slowing as it goes; the best `total` after the laps, the
+    /// worst soon after them; the numbers at their values by the end.
     #[test]
     fn the_climb_slows_and_stops_on_the_grade() {
         let t = RevealTiming::default();
-        let top = Schedule::new(DDI, DDI - 1, t);
+        let top = sched(DDI, DDI - 1, t);
+        let laps = t.delay + off(&t) * t.lap_step;
         assert!(
-            (top.stop() - (t.delay + t.total)).abs() < 1e-6,
+            (top.stop() - (laps + t.total)).abs() < 1e-6,
             "{}",
             top.stop()
         );
+        // The best lands about 5 s after the screen opens, the worst
+        // about 2.3 s.
+        assert!((top.end() - 5.0).abs() < 0.05, "{}", top.end());
+        let low = sched(DDI, 0, t).end();
+        assert!((2.0..2.4).contains(&low), "{low}");
         let waits: Vec<f64> = std::iter::once(t.delay)
             .chain(top.steps.iter().copied())
             .collect::<Vec<_>>()
             .windows(2)
             .map(|w| w[1] - w[0])
             .collect();
-        assert!(waits.windows(2).all(|w| w[1] >= w[0]), "{waits:?}");
-        assert!(waits[0] < waits[6] / 4.0 && (waits[6] - t.last).abs() < 1e-9);
-        let bottom = Schedule::new(DDI, 0, t);
-        assert!(bottom.stop() < 0.45, "{}", bottom.stop());
+        assert!(waits.windows(2).all(|w| w[1] >= w[0] - 1e-12), "{waits:?}");
+        let n = waits.len();
+        assert!(
+            waits[..LAP * t.laps]
+                .iter()
+                .all(|&w| (w - t.lap_step).abs() < 1e-9)
+        );
+        assert!(waits[n - 7] < waits[n - 1] / 4.0 && (waits[n - 1] - t.last).abs() < 1e-9);
         let mut last = 0;
         for i in 0..=400 {
             let f = top.at(i as f64 / 100.0, &shares());
@@ -502,8 +589,8 @@ mod tests {
         let end = top.at(top.end(), &shares());
         assert!(end.done && end.share == 1.0 && end.grade == DDI - 1);
         // A long ladder (ITG's seventeen) takes no longer to its best.
-        let itg = Schedule::new(17, 16, t);
-        assert!((itg.stop() - (t.delay + t.total)).abs() < 1e-6);
+        let itg = sched(17, 16, t);
+        assert!((itg.stop() - (laps + t.total)).abs() < 1e-6);
     }
 
     /// The numbers never say more than the grade: a grade's share while
@@ -511,7 +598,7 @@ mod tests {
     #[test]
     fn the_numbers_wait_for_the_grade() {
         let t = RevealTiming::default();
-        let s = Schedule::new(DDI, 3, t);
+        let s = sched(DDI, 3, t);
         let shares = shares();
         let held = s.at(s.stop() - 0.01, &shares);
         assert_eq!((held.grade, held.share), (3, 0.83));
@@ -523,14 +610,17 @@ mod tests {
     #[test]
     fn a_landing_s_look_and_the_wheel_s_places() {
         let t = RevealTiming::default();
-        let s = Schedule::new(DDI, 4, t);
+        let s = sched(DDI, 4, t);
         let f = s.at(s.stop() - 1e-6, &shares());
         let l = look(&f, &t);
         assert_eq!((l.flash, l.after), (0.0, 0.0));
         let landing = look(&s.at(s.stop(), &shares()), &t);
         assert!(landing.flash > 0.0 && landing.after == 0.0);
         let done = look(&s.at(s.end(), &shares()), &t);
-        assert_eq!((done.wheel, done.flash, done.after), (4.0, 0.0, 1.0));
+        assert_eq!(
+            (done.wheel, done.flash, done.after),
+            (off(&t) + 4.0, 0.0, 1.0)
+        );
         // Grade 4 in the middle at rest, grade 5 a pitch above (by
         // default it comes from above), grade 3 a pitch below; the other
         // way with `up` on.
@@ -544,25 +634,95 @@ mod tests {
         // (down by default), the next grade's edge coming in from above;
         // the stop's fall-back takes it a little past rest the other way
         // (up), and the best's landing a little past it (down).
-        let near = Schedule::new(DDI, 4, t);
+        let near = sched(DDI, 4, t);
         let strained = near.at(near.stop() - 1e-6, &shares());
-        assert!(place(4, strained.wheel, &t) > 0.0 && place(5, strained.wheel, &t) > -t.pitch);
+        let k = near.offset() + 4;
+        assert!(place(k, strained.wheel, &t) > 0.0 && place(k + 1, strained.wheel, &t) > -t.pitch);
         let dipped = (0..=100)
             .map(|i| near.at(near.stop() + t.land * f64::from(i) / 100.0, &shares()))
-            .map(|f| place(4, f.wheel, &t))
+            .map(|f| place(k, f.wheel, &t))
             .fold(f32::MAX, f32::min);
         assert!(dipped < 0.0, "{dipped}");
-        let top = Schedule::new(DDI, DDI - 1, t);
+        let top = sched(DDI, DDI - 1, t);
         let past = (0..=100)
             .map(|i| top.at(top.stop() + t.land * f64::from(i) / 100.0, &shares()))
-            .map(|f| place(DDI - 1, f.wheel, &t))
+            .map(|f| place(top.offset() + DDI - 1, f.wheel, &t))
             .fold(f32::MIN, f32::max);
         assert!(past > 0.0, "{past}");
         assert_eq!(settle(0.0), 1.0);
         assert!(settle(1.0).abs() < 1e-12);
         // One grade only: shown, then landed.
-        let one = Schedule::new(1, 0, t);
+        let one = Schedule::new(1, 0, LAP, t);
         assert_eq!(one.stop(), t.delay);
         assert!(one.at(one.end(), &[1.0]).done);
+    }
+
+    /// The laps: the single-letter grades (DDI's D to S, ITG's D, C, B,
+    /// A, S), twice, then the ladder from its worst, the lap's best
+    /// wrapping to it; the same for every play, the numbers held at the
+    /// worst's floor, the wheel never hesitating (no creep) in them.
+    #[test]
+    fn the_laps_come_first_and_are_everyone_s() {
+        let ddi: Vec<String> = ["D", "C", "B", "A", "S", "SS", "SSS", "Absolute Dito"]
+            .map(String::from)
+            .to_vec();
+        assert_eq!(lap_grades(&ddi, 5), vec![0, 1, 2, 3, 4]);
+        let itg: Vec<String> = [
+            "D",
+            "C-",
+            "C",
+            "C+",
+            "B-",
+            "B",
+            "B+",
+            "A-",
+            "A",
+            "A+",
+            "S-",
+            "S",
+            "S+",
+            "★",
+            "★★",
+            "★★★",
+            "★★★★",
+        ]
+        .map(String::from)
+        .to_vec();
+        let lap = lap_grades(&itg, 5);
+        assert_eq!(
+            lap.iter().map(|&i| itg[i].as_str()).collect::<Vec<_>>(),
+            ["D", "C", "B", "A", "S"]
+        );
+        // Fewer than two of one letter: the lowest.
+        let words: Vec<String> = ["Low", "Mid", "High"].map(String::from).to_vec();
+        assert_eq!(lap_grades(&words, 5), vec![0, 1, 2]);
+        let tape = tape(&ddi, &[0, 1, 2, 3, 4], 2);
+        assert_eq!(
+            &tape[..12],
+            ["D", "C", "B", "A", "S", "D", "C", "B", "A", "S", "D", "C"]
+        );
+        assert_eq!(tape.len(), 18);
+        let t = RevealTiming::default();
+        let laps_end = t.delay + off(&t) * t.lap_step;
+        let a = sched(DDI, 0, t);
+        let b = sched(DDI, DDI - 1, t);
+        let mut s = 0.0;
+        while s < laps_end {
+            let (fa, fb) = (a.at(s, &shares()), b.at(s, &shares()));
+            assert_eq!(fa, fb);
+            assert_eq!((fa.grade, fa.share), (0, 0.0));
+            // Never ahead of the roll it is in (no creep).
+            assert!(
+                fa.wheel <= ((s - t.delay) / t.lap_step).max(0.0) + 1e-9,
+                "{s}: {fa:?}"
+            );
+            s += 1.0 / 240.0;
+        }
+        // Spinning: past the first lap by its middle.
+        assert!(
+            a.at(t.delay + off(&t) * t.lap_step / 2.0 + 0.2, &shares())
+                .wheel
+                > LAP as f64
+        );
     }
 }

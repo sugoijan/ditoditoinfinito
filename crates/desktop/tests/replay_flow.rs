@@ -90,6 +90,14 @@ fn a_play_its_replay_its_kept_results_a_quit_and_a_refusal() {
     let id = plays.history().last().unwrap().0.clone();
     // V: its replay's prompt, marked.
     ui.update(3.0);
+    // To the end of the grade's reveal (round AN): a press during it
+    // shows it whole and does nothing else.
+    for _ in 0..100 {
+        if !env.state.borrow().revealing {
+            break;
+        }
+        ui.update(0.1);
+    }
     key(&mut ui, "KeyV", "v");
     ui.update(0.5);
     host.poll(&mut ui, &env, Some(dev()), 48_000);
@@ -126,6 +134,14 @@ fn a_play_its_replay_its_kept_results_a_quit_and_a_refusal() {
     assert_eq!(store.len(), 1, "a replay is not kept");
     // Back to song select; the kept play's results at once.
     ui.update(3.0);
+    // To the end of the grade's reveal (round AN): a press during it
+    // shows it whole and does nothing else.
+    for _ in 0..100 {
+        if !env.state.borrow().revealing {
+            break;
+        }
+        ui.update(0.1);
+    }
     key(&mut ui, "Escape", "Escape");
     ui.update(0.5);
     host.poll(&mut ui, &env, Some(dev()), 48_000);
@@ -150,6 +166,14 @@ fn a_play_its_replay_its_kept_results_a_quit_and_a_refusal() {
     );
     // Its replay from there; Escape twice quits it.
     ui.update(3.0);
+    // To the end of the grade's reveal (round AN): a press during it
+    // shows it whole and does nothing else.
+    for _ in 0..100 {
+        if !env.state.borrow().revealing {
+            break;
+        }
+        ui.update(0.1);
+    }
     key(&mut ui, "KeyV", "v");
     ui.update(0.5);
     host.poll(&mut ui, &env, Some(dev()), 48_000);

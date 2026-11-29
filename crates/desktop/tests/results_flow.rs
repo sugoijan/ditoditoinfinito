@@ -55,6 +55,14 @@ fn a_failed_play_unkept_and_a_quit_say_so_on_their_results() {
     };
     let leave = |host: &mut Host, ui: &mut ddi_ui::Ui| {
         ui.update(3.0);
+        // To the end of the grade's reveal (round AN): a press during it
+        // shows it whole and does nothing else.
+        for _ in 0..100 {
+            if !env.state.borrow().revealing {
+                break;
+            }
+            ui.update(0.1);
+        }
         key(ui, "Escape", "Escape");
         ui.update(0.5);
         draws.poll(host, ui, &env);

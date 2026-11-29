@@ -182,6 +182,8 @@ struct Revealing {
     schedule: super::results_reveal::Schedule,
     timing: super::results_reveal::RevealTiming,
     shown: Option<usize>,
+    /// The wheel's tape: the laps, then the ladder.
+    tape: Vec<String>,
 }
 
 impl ResultsScreen {
@@ -193,11 +195,16 @@ impl ResultsScreen {
             .reveal
             .clone()
             .filter(|_| data.kind == ResultsKind::Play && !env.reduced())
-            .map(|r| Revealing {
-                schedule: super::results_reveal::Schedule::new(r.ladder.len(), r.earned, timing),
-                data: r,
-                timing,
-                shown: None,
+            .map(|r| {
+                use super::results_reveal::{Schedule, lap_grades, tape};
+                let lap = lap_grades(&r.ladder, timing.lap_grades);
+                Revealing {
+                    schedule: Schedule::new(r.ladder.len(), r.earned, lap.len(), timing),
+                    tape: tape(&r.ladder, &lap, timing.laps),
+                    data: r,
+                    timing,
+                    shown: None,
+                }
             });
         ResultsScreen {
             live: Default::default(),
@@ -1661,7 +1668,7 @@ impl ResultsScreen {
         r.shown = Some(f.grade);
         // The grade reached, under the wheel (what the screen says it is).
         let reached = r.data.ladder.get(f.grade).cloned().unwrap_or_default();
-        let (ladder, timing) = (r.data.ladder.clone(), r.timing);
+        let (ladder, timing) = (r.tape.clone(), r.timing);
         if let Some(b) = hit::find_mut(root, "ScoreBox") {
             let first = reached.split_once(' ').map_or(reached.as_str(), |(a, _)| a);
             set_text(b, "Grade", &String::from(UiText::data(first)));
@@ -1714,7 +1721,8 @@ impl ResultsScreen {
         }
     }
 
-    /// The wheel at `wheel` (in grades of `ladder`): the two grades in
+    /// The wheel at `wheel` (in places of its tape, `ladder`: the laps,
+    /// then the ruleset's grades): the two grades in
     /// its window, each where the grade stands at rest, moved along the
     /// wheel ([`super::results_reveal::place`]), its color `flash` of the
     /// way to white.

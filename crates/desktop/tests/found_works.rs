@@ -264,6 +264,14 @@ impl Run {
         ui.update(0.05);
         assert_eq!(top(ui), "results");
         ui.update(3.0);
+        // To the end of the grade's reveal (round AN): a press during it
+        // shows it whole and does nothing else.
+        for _ in 0..100 {
+            if !env.state.borrow().revealing {
+                break;
+            }
+            ui.update(0.1);
+        }
         common::ui::key(ui, "Escape", "Escape");
         ui.update(0.5);
         self.draws.poll(host, ui, env);

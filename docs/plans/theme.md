@@ -404,7 +404,7 @@ last change will happen or not)."
   none), never under reduced motion; covered by another screen it ends
   (coming back, everything is there).
 - **The climb** (`ddi_ui::screens::results_reveal`, pure, a function of
-  the seconds since the screen opened). The ruleset's grades worst first
+  the seconds since the screen opened; after the laps, below). The ruleset's grades worst first
   (`GradeTable`'s tiers reversed, then all-W2's and all-W1's, DDI's
   Absolute Dito; a bot's as a bot's). The waits between steps are the
   ladder's alone, growing from `Reveal.First` to `Reveal.Last` so that the
@@ -427,6 +427,18 @@ last change will happen or not)."
   fade; a grade of two words rolls as one on its two lines. The score
   stands where the widest grade the wheel may show puts it (those to the
   one earned and the next), so it never moves.
+- **The laps** (2026-11-29, the maintainer: "the animation did 'about 2
+  laps' quickly between all the single-letter grades before showing the
+  final grade, and that 'pre-roll' would compensate the animation timing
+  a bit"). Before the climb the wheel spins `Reveal.Laps` times through
+  the ruleset's single-letter grades (at most `Reveal.LapGrades` from the
+  worst: DDI's and ITG's D, C, B, A, S; a ruleset with fewer than two its
+  lowest), a step every `Reveal.LapStep`, the same for every play, the
+  numbers held at the worst's floor and no strain; the lap's best rolls
+  on to the ladder's worst as a lap wraps, and the climb goes on from
+  there at the laps' pace, slowing. With them the best lands 5 s after
+  the screen opens and the worst 2.2 s (`Reveal.Total` 3 s, `First`
+  0.12 s, `Last` 0.75 s).
 - **The suspense.** Before each step, and so before the stop, the wheel
   strains toward the next grade for the same time (`Reveal.Breath`, at
   most `Reveal.BreathShare` of the wait), creeping `Reveal.Creep` of a

@@ -102,7 +102,7 @@ fn the_grade_climbs_and_lands() {
     let mut last_score = 0_i64;
     // Whether the reveal still ran when the shell was told.
     let mut told_at: Option<bool> = None;
-    for _ in 0..240 {
+    for _ in 0..400 {
         h.run(1.0 / 60.0);
         let g = grade(&h);
         if seen.last() != Some(&g) {
@@ -211,7 +211,7 @@ fn a_grade_of_two_words_lands_on_two_lines() {
     // The best rolls in as one unit on its two lines: both slide
     // together, never zoomed.
     let mut both = Vec::new();
-    for _ in 0..240 {
+    for _ in 0..400 {
         h.run(1.0 / 60.0);
         if text(&h, "WheelA1") == "Absolute" {
             let (a, b) = (h.actor("WheelA1").current(), h.actor("WheelB1").current());

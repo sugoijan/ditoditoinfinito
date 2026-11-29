@@ -234,6 +234,14 @@ fn the_example_plugin_from_find_songs_and_a_crashing_one_beside_it() {
         );
     }
     h.ui.update(3.0);
+    // To the end of the grade's reveal (round AN): a press during it
+    // shows it whole and does nothing else.
+    for _ in 0..100 {
+        if !env.state.borrow().revealing {
+            break;
+        }
+        h.ui.update(0.1);
+    }
     common::ui::key(&mut h.ui, "Escape", "Escape");
     h.ui.update(0.5);
     draws.poll(&mut host, &mut h.ui, &env);

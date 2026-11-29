@@ -182,9 +182,15 @@ fn consecutive_completed_and_quit_plays_keep_the_hand_available() {
             "{:?}",
             host.log
         );
-        // (Past the grade's reveal, round AN: a press during it shows it
-        // whole and does nothing else.)
-        ui.update(4.);
+        ui.update(3.);
+        // To the end of the grade's reveal (round AN): a press during it
+        // shows it whole and does nothing else.
+        for _ in 0..100 {
+            if !env.state.borrow().revealing {
+                break;
+            }
+            ui.update(0.1);
+        }
         key(&mut ui, "Escape", "Escape");
         ui.update(0.5);
         host.poll(&mut ui, &env, Some(dev()), 48_000);

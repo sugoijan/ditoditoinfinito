@@ -90,6 +90,14 @@ fn cpu_from_prompt_to_results_and_retry_without_personal_history() {
     eprintln!("CPU integration: {} frames; {:?}", frames, host.log);
     // Retry: the prompt again (the results take keys after a moment).
     ui.update(3.0);
+    // To the end of the grade's reveal (round AN): a press during it
+    // shows it whole and does nothing else.
+    for _ in 0..100 {
+        if !env.state.borrow().revealing {
+            break;
+        }
+        ui.update(0.1);
+    }
     key(&mut ui, "KeyR", "r");
     ui.update(0.5);
     host.poll(&mut ui, &env, Some(dev()), 48_000);
