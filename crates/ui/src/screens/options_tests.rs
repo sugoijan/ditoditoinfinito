@@ -1758,3 +1758,75 @@ fn a_chooser_gone_with_its_page_gives_its_tiles_up() {
     drop(r);
     assert!(asked.owner.upgrade().is_none());
 }
+
+/// Under a pump layout (the style, or the preview's layout by P) with a
+/// pump skin chosen, Arrows' and Note colors' tiles still draw the skin
+/// each tile is about, on a layout of the row's own (review 2, finding 4).
+#[test]
+fn arrows_tiles_draw_their_own_skin_under_a_pump_layout() {
+    use super::chooser::Picture;
+    storage::install(Rc::new(MemoryStore::default()));
+    for (style, preview) in [("pump-single", None), ("dance-single", Some("pump-double"))] {
+        let settings = Settings {
+            style: style.into(),
+            pump_noteskin: Some("bundled:pump/Delta".into()),
+            ..Settings::default()
+        };
+        let world = World {
+            noteskins: vec![
+                ("bundled:dance/Delta".into(), "Delta".into()),
+                ("bundled:dance/Dake".into(), "Dake".into()),
+            ],
+            ..World::default()
+        };
+        let mut model = OptionsModel::new(settings, world);
+        model.preview_layout = preview.map(String::from);
+        for id in ["noteskin", "skin.Colors"] {
+            let spec = super::options_choosers::spec(&model, id).expect("its chooser");
+            for t in &spec.tiles {
+                let Picture::Still(still) = &t.picture else {
+                    panic!("{id}: a still");
+                };
+                let s = &still.settings;
+                assert_eq!(
+                    s.noteskin_for(&s.style),
+                    s.noteskin.as_deref(),
+                    "{style} {preview:?} {id} {}: drawn in {}",
+                    t.label,
+                    s.style
+                );
+            }
+        }
+    }
+}
+
+/// After a pick in a chooser that stays open, the focus is on the choice
+/// picked, by its value: Behind the arrows' brightness strip loses the
+/// value it showed only because it was chosen (30 %), every tile after it
+/// moving one place (review 2, finding 5).
+#[test]
+fn the_focus_stays_on_the_choice_picked_when_a_strip_changes() {
+    let mut r = rig([1280.0, 720.0], DESIGN);
+    r.model.borrow_mut().settings.bg_brightness = 0.3;
+    r.section("Backgrounds");
+    r.row("bg_brightness");
+    r.h.key("Enter", "Enter");
+    r.h.run(0.3);
+    let c = chooser(&r).expect("the chooser");
+    let thirty = c.tiles.iter().position(|t| t.contains("30")).expect("30 % shown");
+    let forty = c.tiles.iter().position(|t| t.contains("40")).expect("40 %");
+    assert_eq!(forty, thirty + 1);
+    let picked = c.tiles[forty].clone();
+    r.h.tap(PointerKind::Mouse, &format!("Tile{forty}"));
+    r.h.run(0.3);
+    let c = chooser(&r).expect("still open");
+    assert!(!c.tiles.iter().take(5).any(|t| t.contains("30")), "{:?}", c.tiles);
+    assert_eq!(c.tiles[c.focus], picked, "{:?}", c.tiles);
+    // A pick in the darkening's strip, whose tiles come after: on it too.
+    let last = c.tiles.len() - 1;
+    let picked = c.tiles[last].clone();
+    r.h.tap(PointerKind::Mouse, &format!("Tile{last}"));
+    r.h.run(0.3);
+    let c = chooser(&r).expect("still open");
+    assert_eq!((c.focus, &c.tiles[c.focus]), (last, &picked), "{:?}", c.tiles);
+}

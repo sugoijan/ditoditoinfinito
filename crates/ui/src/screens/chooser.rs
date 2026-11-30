@@ -755,14 +755,23 @@ impl ChooserDialog {
         }
         // Applied at once, the chooser open: its tiles drawn again with
         // the value (the other strips' stills show it), the picked one
-        // marked, the focus where it was, the preview on it.
+        // marked and focused, found by its value (a strip may gain or
+        // lose a tile: Behind the arrows shows a brightness only while it
+        // is chosen).
         (self.host.pick)(&id, value, cx);
+        let group = t.group;
         match (self.host.respec)() {
             Some(spec) => self.spec = spec,
-            None => self.spec.groups[t.group].chosen = value,
+            None => self.spec.groups[group].chosen = value,
         }
         let n = self.spec.tiles.len();
-        self.focus = i.min(n.saturating_sub(1));
+        let groups = &self.spec.groups;
+        self.focus = self
+            .spec
+            .tiles
+            .iter()
+            .position(|t| t.value == value && groups.get(t.group).is_some_and(|g| g.id == id))
+            .unwrap_or(i.min(n.saturating_sub(1)));
         self.shown = vec![false; n];
         self.live_shown = vec![false; n];
         self.stills = Stills {

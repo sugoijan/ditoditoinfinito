@@ -98,8 +98,13 @@ pub fn spec(model: &OptionsModel, id: &str) -> Option<Spec> {
         columns: 0,
         live: Liveness::Stills,
     };
-    // A showcase of the notes in `settings`' skin, the field alone.
+    // A showcase of the notes in `settings`' skin, the field alone, on a
+    // layout the row is for: the dance skin's (a pump layout draws the
+    // pump skin, whatever the tile chose: review 2, finding 4).
     let shown = |mut settings: Settings, picture: [f32; 2]| {
+        if settings.noteskin_for(&settings.style) != settings.noteskin.as_deref() {
+            settings.style = "dance-single".into();
+        }
         let lanes = style_layout(&settings).lane_count();
         settings.reverse = false;
         StillPicture::field_alone(settings, showcase(lanes, picture), None)
