@@ -162,6 +162,11 @@ errors-share-too-large = too large to share (2 GB a share, 512 MB a file, 200 so
 # may choose; anyone else's token chooses 1 month at most.
 errors-share-forever-admin-only = only an administrator's token can share forever (choose 1 month or less)
 
+# A song found through a song source (desktop's Find songs) was to be
+# uploaded to an online room, but its source lets it be played on this
+# computer only.
+errors-share-not-for-rooms = its source allows playing it on this computer only
+
 # Variables:
 #   $status (String) - the HTTP status code ("500")
 errors-share-status = the server answered HTTP { $status }

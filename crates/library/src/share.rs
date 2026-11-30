@@ -48,6 +48,10 @@ pub enum ShareError {
     /// Forever asked with an uploader's token: the administrator's alone
     /// (`400 expiry_admin_only`, since 2026-11-26).
     ForeverAdminOnly,
+    /// A song a source fetched whose source allows playing it on this
+    /// computer only, asked to go to a room (desktop's backstop,
+    /// `docs/plans/source-plugins.md`, "How far a song may go").
+    NotForRooms,
     /// Another answer the server gave: its status, and its body when it
     /// is short.
     Status { status: u16, body: Option<String> },
@@ -111,6 +115,9 @@ impl std::fmt::Display for ShareError {
             ShareError::ForeverAdminOnly => f.write_str(
                 "only an administrator's token can share forever (choose 1 month or less)",
             ),
+            ShareError::NotForRooms => {
+                f.write_str("its source allows playing it on this computer only")
+            }
             ShareError::Status { status, body } => match body {
                 Some(b) => write!(f, "HTTP {status}: {b}"),
                 None => write!(f, "HTTP {status}"),

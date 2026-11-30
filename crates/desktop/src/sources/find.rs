@@ -108,7 +108,7 @@ struct Importing {
     source: String,
     item: String,
     key: ItemKey,
-    done: Receiver<Result<usize, String>>,
+    done: Receiver<Result<usize, super::import::ImportError>>,
 }
 
 /// The page's model.
@@ -1131,7 +1131,10 @@ impl Finder {
                     s.remove(importing.key);
                 }
             }
-            Err(e) => {
+            Err(super::import::ImportError::Refused(reach)) => {
+                self.problem = Self::refused_for(reach, Purpose::Import);
+            }
+            Err(super::import::ImportError::Failed(e)) => {
                 eprintln!("sources: importing “{}”: {e}", importing.title);
                 self.problem = Some(Problem::ImportFailed);
                 self.details = Some(e);

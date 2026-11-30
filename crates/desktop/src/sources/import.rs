@@ -164,6 +164,16 @@ fn name_of(text: &str, fallback: &str) -> String {
     }
 }
 
+/// Why an import did not happen.
+#[derive(Clone, Debug, PartialEq)]
+pub enum ImportError {
+    /// Its source does not allow keeping it: how far it may go (the
+    /// screens word it, as a result's line does).
+    Refused(super::Reach),
+    /// Writing it failed: what the system said (data, for Details).
+    Failed(String),
+}
+
 /// `songs` of an item (its `files`) written into the import store as
 /// source `source`'s: how many were. The item's own `item` and
 /// `revision` go into the catalog. Refused, nothing written, where the
@@ -175,15 +185,13 @@ pub fn import(
     revision: Option<&str>,
     songs: &[FetchedSong],
     files: &ItemFiles,
-) -> Result<usize, String> {
+) -> Result<usize, ImportError> {
     if let Some(song) = songs.iter().find(|s| !may_keep(s)) {
-        return Err(format!(
-            "{}: its source does not allow importing it",
-            song.entry.title
-        ));
+        let reach = super::fetched::item_reach(song.key).unwrap_or(super::Reach::Play);
+        return Err(ImportError::Refused(reach));
     }
-    let places = Places::app().ok_or("no data folder")?;
-    import_into(&places, source, item, revision, songs, files)
+    let places = Places::app().ok_or_else(|| ImportError::Failed("no data folder".into()))?;
+    import_into(&places, source, item, revision, songs, files).map_err(ImportError::Failed)
 }
 
 /// Whether fetched song `song` may be imported: its item's level, as
@@ -447,8 +455,10 @@ mod tests {
     use super::*;
     use crate::sources::Reach;
 
+    /// Refused as values the screens word (the import's and a room's
+    /// upload's backstops), never as English sentences.
     #[test]
-    fn an_import_below_keep_is_refused_by_the_import_itself() {
+    fn a_found_song_below_its_level_is_refused_as_a_value_by_the_import_and_the_upload() {
         let dir = std::env::temp_dir().join(format!("ddi-import-reach-{}", std::process::id()));
         let store = Store::open(dir.join("sources"), StoreLimits::default()).shared();
         let song = |key: ItemKey| FetchedSong {
@@ -492,7 +502,7 @@ mod tests {
         let files = ItemFiles(std::sync::Arc::new(BTreeMap::new()));
         // Played only, or added to rooms only: refused before anything is
         // written (no data folder is even asked for).
-        for s in &songs[..2] {
+        for (s, reach) in songs[..2].iter().zip([Reach::Play, Reach::Rooms]) {
             assert!(!may_keep(s));
             let refused = import(
                 "p",
@@ -501,10 +511,21 @@ mod tests {
                 std::slice::from_ref(s),
                 &files,
             );
-            assert!(refused.is_err_and(|e| e.contains("does not allow importing")));
+            assert_eq!(refused, Err(ImportError::Refused(reach)));
         }
         // An item's songs with one that may not be kept: none written.
-        assert!(import("p", "0", None, &songs, &files).is_err());
+        assert_eq!(
+            import("p", "0", None, &songs, &files),
+            Err(ImportError::Refused(Reach::Play))
+        );
+        // Played here only: not uploaded to a room either (before any
+        // request is made).
+        let mut told = 0;
+        assert_eq!(
+            crate::share::upload_room(&songs[0].id, "grant", &mut |_, _| told += 1),
+            Err(ddi_library::share::ShareError::NotForRooms)
+        );
+        assert_eq!(told, 0);
         assert!(may_keep(&songs[2]));
         // A song the store does not have: not kept.
         assert!(!may_keep(&song(ItemKey::of("p", "gone", None))));

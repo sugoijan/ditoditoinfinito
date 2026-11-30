@@ -194,6 +194,7 @@ pub fn share_text(e: &ShareError) -> UiText {
         ShareError::TokenRefused => m::share_token_refused(),
         ShareError::TooLarge => m::share_too_large(),
         ShareError::ForeverAdminOnly => m::share_forever_admin_only(),
+        ShareError::NotForRooms => m::share_not_for_rooms(),
         ShareError::Status { status, body } => match body {
             Some(body) => m::share_status_body(status.to_string(), UiText::data(body)),
             None => m::share_status(status.to_string()),

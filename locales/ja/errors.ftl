@@ -66,6 +66,8 @@ errors-share-too-large = 大きすぎて共有できません（共有ごとに2
 
 errors-share-forever-admin-only = 無期限で共有できるのは管理者のトークンだけです（1か月以内を選んでください）
 
+errors-share-not-for-rooms = ソースがこのコンピューターでのプレイしか許可していません
+
 errors-share-status = サーバーがHTTP { $status }を返しました
 
 errors-share-status-body = サーバーがHTTP { $status }を返しました：{ $body }

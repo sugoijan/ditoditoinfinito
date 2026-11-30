@@ -685,10 +685,7 @@ pub fn upload_room(
     // it (`docs/plans/source-plugins.md`, "How far a song may go"):
     // checked here too, whatever added it.
     if crate::sources::fetched::reach(song).is_some_and(|r| !r.rooms()) {
-        return Err(ShareError::Failed {
-            doing: "uploading a found song to a room",
-            error: "its source allows playing it on this computer only".into(),
-        });
+        return Err(ShareError::NotForRooms);
     }
     let mut view = ShareView {
         state: ShareState::Uploading,
