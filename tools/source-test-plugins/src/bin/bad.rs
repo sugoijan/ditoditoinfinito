@@ -276,9 +276,9 @@ fn crash() -> ! {
 }
 
 /// Leaves a child holding the pipes (Unix's `sleep`, which inherits
-/// them), then exits.
+/// them) for longer than the host's tests wait, then exits.
 fn orphan() -> ! {
     #[cfg(unix)]
-    let _ = std::process::Command::new("sleep").arg("6").spawn();
+    let _ = std::process::Command::new("sleep").arg("30").spawn();
     std::process::exit(4);
 }

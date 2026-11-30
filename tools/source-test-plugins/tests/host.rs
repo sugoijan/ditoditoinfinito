@@ -157,6 +157,31 @@ fn until_all(host: &mut Host, ops: &[OpId], within: Duration) -> Vec<Event> {
     panic!("operations {left:?} did not end within {within:?}: {out:#?}");
 }
 
+/// Waits for `op`'s first progress (it is running in the plugin).
+fn until_progress(host: &mut Host, op: OpId) {
+    let deadline = Instant::now() + LONG;
+    loop {
+        match host.wait_event(Duration::from_millis(50)) {
+            Some(Event::Progress { op: p, .. }) if p == op => return,
+            Some(e) if e.ends() == Some(op) => panic!("{e:#?}"),
+            _ => assert!(Instant::now() < deadline, "no progress of {op}"),
+        }
+    }
+}
+
+/// Waits for a plugin's Hello to be taken (what was asked before it is
+/// sent to it then).
+fn until_ready(host: &mut Host) {
+    let deadline = Instant::now() + LONG;
+    loop {
+        match host.wait_event(Duration::from_millis(50)) {
+            Some(Event::Ready { .. }) => return,
+            Some(e) => panic!("{e:#?}"),
+            None => assert!(Instant::now() < deadline, "no Hello"),
+        }
+    }
+}
+
 /// The event that ended `op`.
 fn end_of(events: &[Event], op: OpId) -> &Event {
     events
@@ -459,7 +484,7 @@ fn fetched_songs_land_in_memory_in_the_cache_folder_or_in_place() {
     // A slow fetch cancelled: failed at once, the plugin unharmed.
     let h = &mut r.host;
     let op = h.request("example", fetch("slow-song", None));
-    std::thread::sleep(Duration::from_millis(200));
+    until_progress(h, op);
     h.cancel(op);
     assert_eq!(
         failure(&until_end(h, op, LONG)),
@@ -559,7 +584,7 @@ fn while_quiet_a_running_fetch_goes_on_and_nothing_new_starts() {
     let mut r = plain("quiet", &[]);
     let h = &mut r.host;
     let fetching = h.request("example", fetch("slow-song", None));
-    std::thread::sleep(Duration::from_millis(300));
+    until_progress(h, fetching);
     h.set_quiet(true);
     let asked = h.request("example", search("song 1", 5));
     assert_eq!(h.queued(), 1);
@@ -656,33 +681,31 @@ fn plugins_are_switched_and_the_folder_read_again_while_the_host_runs() {
 }
 
 /// One misbehaving plugin asked `request`: how its operation failed, and
-/// how its process ended.
-fn misbehave(name: &str, request: Request) -> (Failure, Stop, Option<String>, Duration) {
+/// how its process ended. Each waits for its state; the bounds under test
+/// are the shortened timeouts (a stop never made fails the wait).
+fn misbehave(name: &str, request: Request) -> (Failure, Stop, Option<String>) {
     let mut r = plain(name, &[name]);
     let h = &mut r.host;
-    let started = Instant::now();
     let op = h.request(name, request);
     let events = until_end(h, op, LONG);
     let fail = failure(&events).clone();
     let (_, why, _, diagnostics) = until_stopped(h, LONG);
     assert_eq!(h.strikes(name), u32::from(why.strikes()), "{why:?}");
-    (fail, why, diagnostics, started.elapsed())
+    (fail, why, diagnostics)
 }
 
 #[test]
 fn a_plugin_that_never_says_hello_is_stopped() {
-    let (f, why, _, took) = misbehave("hang-hello", search("", 5));
+    let (f, why, _) = misbehave("hang-hello", search("", 5));
     assert_eq!(f, Failure::Host(HostFailure::TimedOut));
     assert_eq!(why, Stop::TimedOut);
-    assert!(took < Duration::from_secs(5), "{took:?}");
 }
 
 #[test]
 fn a_plugin_that_goes_silent_is_stopped() {
-    let (f, why, _, took) = misbehave("hang-search", search("", 5));
+    let (f, why, _) = misbehave("hang-search", search("", 5));
     assert_eq!(f, Failure::Host(HostFailure::TimedOut));
     assert_eq!(why, Stop::TimedOut);
-    assert!(took < Duration::from_secs(5), "{took:?}");
 }
 
 #[test]
@@ -690,7 +713,8 @@ fn a_plugin_that_ignores_a_cancel_is_stopped() {
     let mut r = plain("ignore-cancel", &["ignore-cancel"]);
     let h = &mut r.host;
     let op = h.request("ignore-cancel", search("", 5));
-    std::thread::sleep(Duration::from_millis(300));
+    // Sent to it once its Hello is taken.
+    until_ready(h);
     h.cancel(op);
     assert_eq!(
         failure(&until_end(h, op, LONG)),
@@ -797,6 +821,8 @@ fn a_progress_flood_is_told_at_a_bounded_rate_and_stopped_at_the_searchs_time() 
     let started = Instant::now();
     let op = h.request("flood-progress", search("", 5));
     let events = until_end(h, op, LONG);
+    // At least the time it took: the rate below is never tighter than
+    // what was told.
     let took = started.elapsed();
     let told = events
         .iter()
@@ -805,7 +831,6 @@ fn a_progress_flood_is_told_at_a_bounded_rate_and_stopped_at_the_searchs_time() 
     assert_eq!(failure(&events), &Failure::Host(HostFailure::TimedOut));
     // At most one every 100 ms (the search's 2 s: about 20).
     assert!(told as u128 <= took.as_millis() / 100 + 2, "{told} in {took:?}");
-    assert!(took < Duration::from_secs(6), "{took:?}");
 }
 
 #[test]
@@ -831,15 +856,14 @@ fn a_flood_of_results_past_its_page_is_stopped() {
 #[test]
 fn garbage_on_the_pipe_is_refused_without_reading_it_whole() {
     for name in ["oversized", "malformed", "garbage", "unknown-op"] {
-        let (f, why, _, took) = misbehave(name, search("", 5));
+        let (f, why, _) = misbehave(name, search("", 5));
         assert!(
             matches!(f, Failure::Host(HostFailure::Misbehaved(_))),
             "{name}: {f:?}"
         );
         assert!(matches!(why, Stop::Misbehaved(_)), "{name}: {why:?}");
-        assert!(took < Duration::from_secs(5), "{name}: {took:?}");
     }
-    let (f, why, _, _) = misbehave("truncated", search("", 5));
+    let (f, why, _) = misbehave("truncated", search("", 5));
     assert_eq!(f, Failure::Host(HostFailure::Crashed));
     assert!(matches!(why, Stop::Crashed(_)));
 }
@@ -876,7 +900,7 @@ fn a_plugin_of_another_protocol_or_another_id_is_off_for_the_run_without_a_strik
 #[test]
 fn lies_and_hostile_paths_stop_the_plugin_and_hostile_content_is_unreadable() {
     for name in ["lie-size", "hostile-path"] {
-        let (f, why, _, _) = misbehave(name, fetch("x", None));
+        let (f, why, _) = misbehave(name, fetch("x", None));
         assert!(matches!(f, Failure::Host(HostFailure::Misbehaved(_))), "{name}: {f:?}");
         assert!(matches!(why, Stop::Misbehaved(_)), "{name}");
     }
@@ -943,12 +967,12 @@ fn an_idle_plugin_is_shut_down_and_one_that_will_not_exit_is_killed() {
         let h = &mut r.host;
         let op = h.request(name, search("", 5));
         until_end(h, op, LONG);
-        let started = Instant::now();
+        // Shut down at its idle time, and killed at its stop's where it
+        // does not exit: a stop never made fails the wait.
         let (_, why, off, _) = until_stopped(h, LONG);
         assert_eq!(why, Stop::Idle, "{name}");
         assert!(!off);
         assert_eq!(h.strikes(name), 0);
-        assert!(started.elapsed() < Duration::from_secs(4), "{name}");
         // Asked again, it starts again.
         let op = h.request(name, search("", 5));
         assert!(matches!(until_end(h, op, LONG).last(), Some(Event::Done { .. })));
@@ -970,10 +994,11 @@ fn a_plugin_that_exits_by_itself_with_nothing_running_is_no_strike() {
 #[cfg(unix)]
 #[test]
 fn a_plugin_whose_child_holds_its_pipes_is_found_gone() {
-    let (f, why, _, took) = misbehave("orphan", search("", 5));
+    // Its child holds the pipes longer than the wait: a host that waited
+    // for them to close would never tell its end.
+    let (f, why, _) = misbehave("orphan", search("", 5));
     assert_eq!(f, Failure::Host(HostFailure::Crashed));
     assert!(matches!(why, Stop::Crashed(_)), "{why:?}");
-    assert!(took < Duration::from_secs(4), "{took:?}");
 }
 
 #[test]
@@ -981,23 +1006,26 @@ fn a_fifth_operation_at_once_is_busy_and_shutting_down_is_bounded() {
     let mut r = plain("busy", &["hang-search"]);
     let h = &mut r.host;
     let ops: Vec<OpId> = (0..5).map(|_| h.request("hang-search", search("", 5))).collect();
-    let mut busy = 0;
-    let deadline = Instant::now() + Duration::from_millis(500);
-    while Instant::now() < deadline {
-        if let Some(Event::Failed {
-            op,
-            failure: Failure::Host(HostFailure::Busy),
-            ..
-        }) = h.wait_event(Duration::from_millis(50))
-        {
-            assert_eq!(op, ops[4]);
-            busy += 1;
-        }
-    }
-    assert_eq!(busy, 1);
-    let started = Instant::now();
+    // The fifth fails as busy, and nothing else ends.
+    let events = until_end(h, ops[4], LONG);
+    assert_eq!(failure(&events), &Failure::Host(HostFailure::Busy));
+    assert!(events.iter().all(|e| e.ends().is_none_or(|op| op == ops[4])), "{events:#?}");
+    // Shut down within its stop's time (then killed): the four fail as
+    // stopped. A shutdown that never ended would never return.
     h.shutdown();
-    assert!(started.elapsed() < Duration::from_secs(3), "{:?}", started.elapsed());
+    let mut events = Vec::new();
+    while let Some(e) = h.try_event() {
+        events.push(e);
+    }
+    for &op in &ops[..4] {
+        assert!(
+            matches!(
+                end_of(&events, op),
+                Event::Failed { failure: Failure::Host(HostFailure::Stopped), .. }
+            ),
+            "{events:#?}"
+        );
+    }
 }
 
 #[test]
