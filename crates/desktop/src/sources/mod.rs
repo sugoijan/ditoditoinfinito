@@ -359,3 +359,23 @@ pub fn check() -> i32 {
     );
     i32::from(!ok)
 }
+
+/// A source's level as the game's screens and a play's origin have it.
+pub fn shown_reach(reach: Reach) -> ddi_ui::state::history::OriginReach {
+    use ddi_ui::state::history::OriginReach as Shown;
+    match reach {
+        Reach::Play => Shown::Play,
+        Reach::Rooms => Shown::Rooms,
+        Reach::Keep => Shown::Keep,
+    }
+}
+
+/// A level a play's origin kept, as the sources have it.
+pub fn reach_kept(reach: ddi_ui::state::history::OriginReach) -> Reach {
+    use ddi_ui::state::history::OriginReach as Shown;
+    match reach {
+        Shown::Play => Reach::Play,
+        Shown::Rooms => Reach::Rooms,
+        Shown::Keep => Reach::Keep,
+    }
+}

@@ -85,17 +85,9 @@ pub struct ResultView {
 }
 
 /// How far a result's songs may go, each step allowing everything before
-/// it: the buttons it has, and why a button is absent.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord)]
-pub enum Reach {
-    /// Played on this computer only: no Import, no Add to room.
-    Play,
-    /// Played and added to rooms: no Import.
-    Rooms,
-    /// Everything (the default).
-    #[default]
-    Keep,
-}
+/// it: the buttons it has, and why a button is absent (the level a play's
+/// origin keeps, one type).
+pub use crate::state::history::OriginReach as Reach;
 
 /// What a result offers an online room (stage 3).
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]

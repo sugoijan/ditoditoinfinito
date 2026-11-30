@@ -286,3 +286,26 @@ fn an_origins_level_is_kept_and_one_not_known_or_absent_reads_so() {
     let read: PlayRecord = serde_json::from_value(rec).unwrap();
     assert_eq!(read.origin.and_then(|o| o.reach), Some(OriginReach::Play));
 }
+
+/// Each level is stored as its word and read back, in their order (the
+/// stored form of a play's origin: `"play"`, `"rooms"`, `"keep"`).
+#[test]
+fn every_level_is_stored_as_its_word_and_read_back() {
+    let levels = [
+        (OriginReach::Play, "\"play\""),
+        (OriginReach::Rooms, "\"rooms\""),
+        (OriginReach::Keep, "\"keep\""),
+    ];
+    for (reach, word) in levels {
+        assert_eq!(serde_json::to_string(&reach).unwrap(), word);
+        assert_eq!(serde_json::from_str::<OriginReach>(word).unwrap(), reach);
+        let o = PlayOrigin {
+            reach: Some(reach),
+            ..origin("x", "r", "T")
+        };
+        let text = serde_json::to_string(&o).unwrap();
+        assert!(text.contains(&format!("\"reach\":{word}")), "{text}");
+        assert_eq!(serde_json::from_str::<PlayOrigin>(&text).unwrap(), o);
+    }
+    assert!(OriginReach::Play < OriginReach::Rooms && OriginReach::Rooms < OriginReach::Keep);
+}

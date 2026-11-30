@@ -1345,7 +1345,7 @@ impl Finder {
                         PlayedView {
                             item: r.origin.item.clone(),
                             song: r.origin.song,
-                            reach: page_reach(reach),
+                            reach: super::shown_reach(reach),
                             room: self.played_offer(r.digest, reach),
                             ..played_view(r, if gone { PlayedState::Gone } else { state }, percent)
                         }
@@ -1385,15 +1385,6 @@ impl Finder {
             out.push(section(&id, name, state, false));
         }
         out
-    }
-}
-
-/// A level as the page has it.
-fn page_reach(reach: Reach) -> ddi_ui::screens::find_songs::Reach {
-    match reach {
-        Reach::Play => ddi_ui::screens::find_songs::Reach::Play,
-        Reach::Rooms => ddi_ui::screens::find_songs::Reach::Rooms,
-        Reach::Keep => ddi_ui::screens::find_songs::Reach::Keep,
     }
 }
 
@@ -1460,7 +1451,7 @@ impl FindModel for Finder {
                     .as_ref()
                     .is_some_and(|k| self.library_keys.contains(k))
                     || self.imported.contains(&(source.clone(), r.id.clone())),
-                reach: page_reach(self.reach_of(r)),
+                reach: super::shown_reach(self.reach_of(r)),
                 room: self.room_offer(r),
             })
             .collect();

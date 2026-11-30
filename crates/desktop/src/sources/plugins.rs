@@ -17,9 +17,8 @@ use std::path::PathBuf;
 use ddi_source_host::Installed;
 use ddi_source_host::host::Stop;
 use ddi_source_host::installed::{Found, Problem};
-use ddi_source_host::protocol::{Capability, InputKind, Reach, VERSIONS};
+use ddi_source_host::protocol::{Capability, InputKind, VERSIONS};
 use ddi_source_host::switches::Switches;
-use ddi_ui::screens::find_songs::Reach as Shown;
 use ddi_ui::screens::options_plugins::{Can, PluginView, PluginsView, Refusal, RefusedView, State};
 
 use super::{Setting, Sources, this_computer};
@@ -145,11 +144,7 @@ pub fn view(
                         .iter()
                         .map(|l| format!("{}{}", l.host, l.path))
                         .collect(),
-                    reach: match m.reach {
-                        Reach::Play => Shown::Play,
-                        Reach::Rooms => Shown::Rooms,
-                        Reach::Keep => Shown::Keep,
-                    },
+                    reach: super::shown_reach(m.reach),
                     sha256: p.sha256.clone(),
                     on: on.contains(id),
                     state,

@@ -71,15 +71,19 @@ pub struct PlayOrigin {
 }
 
 /// How far a found song might go (the song sources' levels, in their
-/// order: each allows everything before it).
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
+/// order: each allows everything before it): what a play's origin keeps,
+/// and Find songs' and the plugins' pages' level
+/// (`screens::find_songs::Reach`: the buttons a result has, and
+/// why a button is absent).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum OriginReach {
-    /// Played on this computer only.
+    /// Played on this computer only: no Import, no Add to room.
     Play,
-    /// Played and added to online rooms.
+    /// Played and added to online rooms: no Import.
     Rooms,
-    /// Played, added to rooms and imported.
+    /// Played, added to rooms and imported: everything (the default).
+    #[default]
     Keep,
 }
 
