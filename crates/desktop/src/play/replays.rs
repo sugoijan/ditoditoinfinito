@@ -83,6 +83,10 @@ pub fn request_with(
     Request {
         replay: Some(Rc::new(replay)),
         view_results,
+        // A found song's item held for the replay, as for a play (its
+        // prompt, the replay, its results): nothing drops it from the
+        // store under it.
+        held: crate::sources::fetched::hold(&song_id),
         ..Request::song(&song_id, chart, false)
     }
 }

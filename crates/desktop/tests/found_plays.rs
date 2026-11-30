@@ -432,6 +432,16 @@ fn found_songs_plays_are_kept_and_found_again() {
         asked.refused.is_none() && asked.song == local_id,
         "loaded: its replay"
     );
+    // Its item held for the replay, as for a play: nothing drops it from
+    // the store under it.
+    assert!(
+        asked.held.as_ref().is_some_and(|h| h.key()
+            == ddi_desktop::sources::fetched::song(&local_id)
+                .and_then(|s| s.fetched)
+                .unwrap()),
+        "{:?}",
+        asked.held
+    );
     // Its best and its plays, by its chart.
     {
         let plays = r.songs.plays.as_ref().unwrap();
