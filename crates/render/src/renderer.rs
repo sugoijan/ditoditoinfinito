@@ -112,7 +112,7 @@ pub struct Renderer {
     held_skin: Option<std::rc::Rc<crate::skin_store::SharedSkin>>,
     /// A skin uploaded here, shared once its first frame packed it: its
     /// key and its textures' ids by the play's index.
-    to_share: Option<(crate::skin_store::ShareKey, Vec<Option<u32>>)>,
+    to_share: Option<(Option<crate::skin_store::ShareKey>, Vec<Option<u32>>)>,
 }
 
 impl Renderer {
@@ -546,8 +546,14 @@ impl Renderer {
 
     /// The skin just uploaded here (`key`, its textures' ids by the play's
     /// index) is shared with the device's other renderers once a frame
-    /// has packed it ([`Renderer::render`], [`Renderer::warm`]).
-    pub fn share_noteskin(&mut self, key: crate::skin_store::ShareKey, ids: Vec<Option<u32>>) {
+    /// has packed it ([`Renderer::render`], [`Renderer::warm`]); with no
+    /// key (its images not all known) only counted among what the device
+    /// holds.
+    pub fn share_noteskin(
+        &mut self,
+        key: Option<crate::skin_store::ShareKey>,
+        ids: Vec<Option<u32>>,
+    ) {
         self.to_share = Some((key, ids));
     }
 

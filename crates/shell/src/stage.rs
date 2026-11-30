@@ -93,9 +93,7 @@ pub fn upload_noteskin<C: StageContent>(
         };
         play.set_texture(i, id);
     }
-    if let Some(key) = share {
-        renderer.share_noteskin(key, play.texture_ids().to_vec());
-    }
+    renderer.share_noteskin(share, play.texture_ids().to_vec());
 }
 
 /// The layers in a play: the contents decoded, their textures, the

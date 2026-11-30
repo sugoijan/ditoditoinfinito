@@ -17,7 +17,8 @@
 //! What a skin's images are is said by their pixels' hashes, as the
 //! loaders computed them to share textures within a skin
 //! ([`crate::noteskin::NoteskinPlay::set_image_hashes`]): a skin whose
-//! images are not all known shares nothing.
+//! images are not all known shares nothing, and is only counted among
+//! what the device holds ([`stats`]).
 
 use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
@@ -94,7 +95,8 @@ pub struct Stats {
     /// Renderers drawing them.
     pub users: usize,
     pub bytes: u64,
-    /// Skins uploaded and shared, and adopted.
+    /// Skins uploaded (each shared where its images are known), and
+    /// skins adopted instead of uploaded.
     pub shared: u64,
     pub adopted: u64,
 }
@@ -164,15 +166,16 @@ pub fn find(device: &wgpu::Device, key: &ShareKey) -> Option<Rc<SharedSkin>> {
     })
 }
 
-/// Shares `skin` as `key` on `device` (kept apart, counted, while sharing
-/// is off).
-pub fn share(device: &wgpu::Device, key: ShareKey, skin: &Rc<SharedSkin>) {
+/// Shares `skin` as `key` on `device`; with no key (an image's pixels
+/// not known), or while sharing is off, it is only counted, kept apart.
+pub fn share(device: &wgpu::Device, key: Option<ShareKey>, skin: &Rc<SharedSkin>) {
     with_store(device, |s| {
         s.shared += 1;
-        if sharing() {
-            s.skins.insert(key, Rc::downgrade(skin));
-        } else {
-            s.apart.push(Rc::downgrade(skin));
+        match key.filter(|_| sharing()) {
+            Some(key) => {
+                s.skins.insert(key, Rc::downgrade(skin));
+            }
+            None => s.apart.push(Rc::downgrade(skin)),
         }
     });
 }
