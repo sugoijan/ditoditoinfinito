@@ -3630,8 +3630,13 @@ impl GameCanvas {
             }
             Err(e) => {
                 web_sys::console::warn_1(&format!("results: {e}").into());
-                // A card on the prompt's screen instead (`sync_prompt`).
+                // A card on the prompt's screen instead (`sync_prompt`),
+                // nothing revealed on it: the line held for the grade's
+                // landing is said now (review 2).
                 self.results_failed = true;
+                if let Some(g) = self.game.borrow_mut().as_mut() {
+                    g.say_results_line();
+                }
             }
         }
     }

@@ -2272,3 +2272,9 @@ reveal (round RL), a line each:
   the HUD and the reveal alike: a count no longer starts a hundredth
   back from the 96.77 % shown at rest (the cut fraction, 96.766),
   `score_count::tests::another_rulesets_percent_counts_from_the_text_shown_at_rest`.
+- A results page whose embedding fails on the web (a card in its place)
+  says the line held for the grade's landing at once (wasm only,
+  unverified by a test). The web's `landed` callback finding the game
+  borrowed: no path found (the play's frames stop before the results'
+  host runs, the pads' hub and the results' frames run on their own
+  callbacks); nothing changed.
