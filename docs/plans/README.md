@@ -844,7 +844,7 @@ so.
   computer" built in behind a switch of its own, searching folders
   without adding them to the library; Find songs in a first form from
   song select's More; a found song played without importing it, or
-  imported into the data folder's `sources/library/`. Stage 1: the
+  imported into the data folder's `sources/items/`. Stage 1: the
   protocol (`crates/source-protocol`, version 1, with test
   vectors), the host (`crates/source-host`: plugins found in the data
   folder's `plugins/`, off until switched on, each a process of its own

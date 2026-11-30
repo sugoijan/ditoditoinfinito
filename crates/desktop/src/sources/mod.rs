@@ -19,7 +19,8 @@
 //! - songs fetched without importing, where memory will not do: the
 //!   cache folder's `sources/`, emptied at each start of the window's run
 //!   ([`clear_store`]) and when the store is dropped;
-//! - songs imported: the data folder's `sources/library/` ([`import`]);
+//! - songs imported: the data folder's `sources/items/` (and, as written
+//!   before round RS, `sources/library/`; [`import`]);
 //! - This computer's switch and folders: the desktop's own setting
 //!   [`SETTING_KEY`] (never the settings the web shares).
 

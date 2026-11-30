@@ -378,8 +378,9 @@ the renderer do not.
 **Imported songs** (deliveries other than `managed`):
 
 - go to an app-owned import store, the data folder's
-  `sources/library/<plugin>/<pack>/<song>/`, renamed into place from a
-  staging folder;
+  `sources/items/<plugin>/<item>/` (since round RS: a folder an item,
+  named by a hash of its ids; before, `sources/library/<plugin>/<pack>/
+  <song>/`), renamed into place from a staging folder;
 - are listed by the ordinary scanner as a root the app owns, merged as a
   fourth set (folder songs win collisions);
 - get `pack::song_id(pack, dir)`;

@@ -1471,8 +1471,11 @@ Rust and the browser are implementation details, not advertised features.
   `fetched::keeps_as`, `origin_of`; its chart found by content among the
   fetched songs for re-judging and replays, `fetched::song_by_digest`)
   and imports of plugins' songs (`sources/import.rs`: the data folder's
-  `sources/library/<source>/`, read as one more folder,
-  `Songs::scanned`; `sources/catalog.json`); since stage 3 added to an
+  `sources/items/<source>/<item>/`, a folder an item by the hash of its
+  ids, its files as the item names them, those its songs name above
+  their folders too, each read as one more folder, `Songs::scanned`;
+  those written before round RS still read in `sources/library/`;
+  `sources/catalog.json`); since stage 3 added to an
   online room without importing them (the room's More, "Find songs to
   add…", while a source is on and the player may add:
   `sources::find::room_screen`; through `RoomClient::add_song` as My
