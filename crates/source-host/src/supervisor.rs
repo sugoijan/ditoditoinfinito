@@ -858,11 +858,14 @@ impl Session<'_> {
                 fetch.folder.keep();
                 a
             }
+            // Its folder removed before its end is told.
             Err(Reject::Violation(why)) => {
+                drop(fetch);
                 self.sup.fail(op, HostFailure::Misbehaved(why.clone()), None);
                 return Err(Stop::Misbehaved(why));
             }
             Err(other) => {
+                drop(fetch);
                 let why = match other {
                     Reject::TooLarge => HostFailure::TooLarge,
                     Reject::Unreadable(why) => HostFailure::Unreadable(vec![(
@@ -931,7 +934,10 @@ impl Session<'_> {
         let off = self.sup.strike(&why);
         let failure = why.failure();
         for (op, run) in std::mem::take(&mut self.ops) {
-            if !run.told {
+            // A fetch's folder removed before its end is told.
+            let told = run.told;
+            drop(run);
+            if !told {
                 self.sup.fail(op, failure.clone(), diagnostics.clone());
             }
         }
