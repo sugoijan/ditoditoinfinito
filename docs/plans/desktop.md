@@ -1499,7 +1499,9 @@ either kept or gone (and made again); the trash is emptied on the
 thread. Nothing below the cache folder is followed: a kind's folder
 that is a link is not read, a unit that is a link counts nothing and its
 link alone goes, every folder between the cache folder and a unit must
-be a folder, and a link in the trash is removed as itself. The movies'
+be a folder, a link in the trash is removed as itself, and a use's
+mark (`cache::touch`) is never written through a link, its time set
+rather than left to the write. The movies'
 and previews' own trimming removes a file only under the same lock
 (`cache::remove_unless_used`). Rooms' and sources' stores emptied at the
 start and when a room is left are moved aside the same way and deleted

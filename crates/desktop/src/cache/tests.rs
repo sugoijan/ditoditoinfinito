@@ -485,3 +485,44 @@ fn a_process_s_own_use_is_its_own() {
     drop(mine);
     assert!(theirs.try_lock().is_ok());
 }
+
+/// A folder touched again (its mark there already, empty) is the newest
+/// again: the mark's time moves each time.
+#[test]
+fn a_second_touch_moves_the_mark() {
+    let root = folder("touch-again");
+    let s = root.join("shares/s/0/song/a");
+    file(&s, 10);
+    written_at(&s, 100);
+    let share = root.join("shares/s");
+    super::touch(&share);
+    let mark = share.join(plan::USED_MARK);
+    written_at(&mark, 200);
+    super::touch(&share);
+    let used = plan::scan(&root)[0].used;
+    assert!(used > 200, "{used}");
+}
+
+/// A mark that is a link is never written through: what it points at
+/// keeps its bytes and its time.
+#[cfg(unix)]
+#[test]
+fn a_touch_never_writes_through_a_link() {
+    let root = folder("touch-link/cache");
+    let outside = folder("touch-link/outside");
+    file(&outside.join("precious"), 10);
+    written_at(&outside.join("precious"), 100);
+    file(&root.join("shares/s/0/song/a"), 10);
+    std::os::unix::fs::symlink(
+        outside.join("precious"),
+        root.join("shares/s").join(plan::USED_MARK),
+    )
+    .unwrap();
+    super::touch(&root.join("shares/s"));
+    let m = std::fs::metadata(outside.join("precious")).unwrap();
+    assert_eq!(m.len(), 10);
+    assert_eq!(
+        super::plan::measure(&outside.join("precious")).unwrap().1,
+        100
+    );
+}

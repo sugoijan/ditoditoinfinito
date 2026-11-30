@@ -135,7 +135,7 @@ pub fn using(dir: &Path) -> Option<Using> {
             return None;
         }
         let lock = dir.join(plan::USERS);
-        let file = open_lock(&lock, true)?;
+        let file = open_file(&lock, true)?;
         file.lock_shared().ok()?;
         if still_there(&file, &lock) {
             own_users().push(lock.clone());
@@ -145,9 +145,10 @@ pub fn using(dir: &Path) -> Option<Using> {
     None
 }
 
-/// `path` opened for its lock (made where `create`), never through a
-/// link: `None` where it is anything but a file.
-fn open_lock(path: &Path, create: bool) -> Option<std::fs::File> {
+/// `path` opened to be written (made where `create`; nothing of it
+/// changed), never through a link: `None` where it is anything but a
+/// file.
+fn open_file(path: &Path, create: bool) -> Option<std::fs::File> {
     let mut o = std::fs::File::options();
     o.read(true).write(true).create(create).truncate(false);
     #[cfg(unix)]
@@ -208,9 +209,9 @@ pub(crate) fn claim_way(root: &Path, unit: &Path, create: bool) -> Result<Vec<st
             continue;
         }
         let file = match std::fs::symlink_metadata(&lock) {
-            Ok(m) if m.is_file() => open_lock(&lock, false).ok_or(())?,
+            Ok(m) if m.is_file() => open_file(&lock, false).ok_or(())?,
             Ok(_) => return Err(()),
-            Err(_) if create && dir == unit => match open_lock(&lock, true) {
+            Err(_) if create && dir == unit => match open_file(&lock, true) {
                 Some(f) => f,
                 None => return Err(()),
             },
@@ -231,18 +232,22 @@ pub fn remove_unless_used(path: &Path) -> bool {
 }
 
 /// A file's last use now (the newest for the pass's order), or a
-/// folder's, by the mark in it ([`plan::USED_MARK`]).
+/// folder's, by the mark in it ([`plan::USED_MARK`]): its time set, not
+/// left to the write (writing an empty mark again need not move it),
+/// and neither opened through a link.
 pub fn touch(path: &Path) {
     let Ok(m) = std::fs::symlink_metadata(path) else {
         return;
     };
-    if m.is_dir() {
-        let _ = std::fs::write(path.join(plan::USED_MARK), b"");
+    let file = if m.is_dir() {
+        open_file(&path.join(plan::USED_MARK), true)
     } else if m.is_file() {
-        let _ = std::fs::File::options()
-            .append(true)
-            .open(path)
-            .and_then(|f| f.set_modified(SystemTime::now()));
+        open_file(path, false)
+    } else {
+        None
+    };
+    if let Some(f) = file {
+        let _ = f.set_modified(SystemTime::now());
     }
 }
 
