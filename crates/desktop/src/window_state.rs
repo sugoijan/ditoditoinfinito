@@ -620,6 +620,41 @@ impl Writes {
     }
 }
 
+/// What the shell saw of the window at `now` (`seen`, `signals`),
+/// learned by `writes`; where a fullscreen restore runs (`restore`) and
+/// the window's normal frame changed, or it was maximized, what the
+/// restore makes of it (the player's change, or the system's), for the
+/// shell to do.
+pub fn note(
+    writes: &mut Writes,
+    restore: Option<&mut restore::Restore>,
+    seen: &Observed,
+    signals: &restore::Signals,
+    now: f64,
+) -> restore::Act {
+    // Maximized now and not when last seen: a change of the window's as
+    // a frame's is (what is kept says fullscreen while it is wanted, so
+    // only this tells it).
+    let maximized = seen.maximized
+        && !seen.fullscreen
+        && writes
+            .seen
+            .as_ref()
+            .is_some_and(|s| !s.maximized || s.fullscreen);
+    let before = writes.current().map(|k| k.frame.clone());
+    writes.observe(seen, now);
+    let after = writes.current().map(|k| k.frame.clone());
+    // The normal frame changed (the window windowed, the frame learned
+    // again) or the window was maximized: the player's, unless the
+    // restore takes it for the system's.
+    match restore {
+        Some(r) if (before != after || maximized) && !seen.fullscreen => {
+            r.frame_changed(signals, now)
+        }
+        _ => restore::Act::Nothing,
+    }
+}
+
 /// Whether a run remembers its window: every run that opens one but a
 /// timed one (`--seconds`, the runs scripts and watchdogs make), which
 /// neither reads nor writes it. (No flag sets a window's size or

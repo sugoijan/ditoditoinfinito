@@ -11,8 +11,8 @@
 //! [`QUIET`]), is confirmed by the window's own state afterwards, and is
 //! made again after a growing wait ([`WAITS`]) where it did not take,
 //! then given up. It stops at once where it took, where the player
-//! changed the window themselves (the fullscreen key, a resize or a move
-//! of their own), or where a play starts. Everything is decided from the
+//! changed the window themselves (the fullscreen key, a resize, a move or
+//! a maximize of their own), or where a play starts. Everything is decided from the
 //! signals and times the shell gives each turn of its loop ([`Restore::see`]);
 //! nothing here waits.
 
@@ -68,7 +68,7 @@ impl Signals {
 pub enum Why {
     /// The player pressed the fullscreen key.
     Toggled,
-    /// The player resized or moved the window.
+    /// The player resized, moved or maximized the window.
     Frame,
     /// A play started.
     Play,
@@ -161,7 +161,8 @@ impl Restore {
         self.stop(Why::Toggled)
     }
 
-    /// The window's normal frame changed at `now`: the player's where
+    /// The window's normal frame changed at `now`, or it was maximized
+    /// (`crate::window_state::note`): the player's where
     /// the window had settled and no request was made lately (else the
     /// system's: a transition, a refusal, a Space switch).
     pub fn frame_changed(&mut self, s: &Signals, now: f64) -> Act {

@@ -828,9 +828,9 @@ impl Shell {
         let Some(w) = self.window().map(|s| s.window.clone()) else {
             return;
         };
-        let Some(writes) = &mut self.window_writes else {
+        if self.window_writes.is_none() {
             return;
-        };
+        }
         let seen = window_state::Observed {
             inner: w.inner_size().into(),
             outer: w.outer_position().ok().map(Into::into),
@@ -841,19 +841,14 @@ impl Shell {
             fullscreen: window_os::is_fullscreen(&w),
         };
         let now = crate::clock::now().0;
-        let before = writes.current().map(|k| k.frame.clone());
-        writes.observe(&seen, now);
-        let after = writes.current().map(|k| k.frame.clone());
-        // The normal frame changed (the window windowed, the frame
-        // learned again): the player's, unless the restore takes it for
-        // the system's.
-        if before != after && !window_os::is_fullscreen(&w) && self.restore.is_some() {
-            let signals = self.signals_of(&w);
-            if let Some(r) = &mut self.restore {
-                let act = r.frame_changed(&signals, now);
-                window_log(|| format!("the frame changed: {act:?}"));
-                self.restore_did(act, &w);
-            }
+        let signals = self.signals_of(&w);
+        let Some(writes) = &mut self.window_writes else {
+            return;
+        };
+        let act = window_state::note(writes, self.restore.as_mut(), &seen, &signals, now);
+        if act != window_state::restore::Act::Nothing {
+            window_log(|| format!("the window changed: {act:?}"));
+            self.restore_did(act, &w);
         }
     }
 
@@ -1416,11 +1411,11 @@ impl Shell {
     /// window's devices, its menu and the event loop's control need is
     /// [`ApplicationHandler::about_to_wait`]'s alone.
     fn poll_once(&mut self) -> Polled {
-        // The library's news (its scan woke the loop), and the options
-        // screen open over it.
         // The cache folder's pass goes on only while no play runs (with a
         // library or without).
         crate::cache::set_quiet(self.play.playing());
+        // The library's news (its scan woke the loop), and the options
+        // screen open over it.
         if let Some(songs) = &self.songs {
             // Stale plays worked out again (song select's bests follow
             // in the poll), never during a play.

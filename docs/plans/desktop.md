@@ -1369,16 +1369,17 @@ tested as plain data; the shell's part in `shell.rs`'s `open`,
     which winit's delegate follows (`windowWillEnterFullScreen:` keeps
     or sets its notion), so the two never stay out of step;
   - it stops at once where the window is fullscreen (whoever did it),
-    where the player presses the fullscreen key, resizes or moves the
-    window (a change of its normal frame once it had settled and over
-    1.5 s after a request, `TRANSITION`: earlier ones are the system's),
+    where the player presses the fullscreen key, resizes, moves or
+    maximizes the window (a change of its normal frame, or its being
+    maximized, once it had settled and over 1.5 s after a request,
+    `TRANSITION`: earlier ones are the system's; `window_state::note`),
     and where a play starts (no request over a play);
   - **what is kept**: fullscreen stays what was left while the restore
     runs and after it gave up or a play stopped it
     (`Writes::want_fullscreen`), so a refused restore is tried again at
     the next start rather than overwritten with "windowed" at the next
     quit (which would hide the failure for good); only the player's own
-    choice (the key, a resize or move of theirs) or fullscreen taking
+    choice (the key, a resize, move or maximize of theirs) or fullscreen taking
     releases it (`Writes::released`), after which the window is kept as
     it is.
   The same machine runs elsewhere and finds the window fullscreen at its

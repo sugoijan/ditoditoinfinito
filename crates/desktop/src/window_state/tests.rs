@@ -640,3 +640,76 @@ fn fullscreen_wanted_is_kept_until_the_player_chooses() {
     assert!(!w.wants_fullscreen());
     assert_eq!(w.last(), Some(saved_on(&d, [1000.0, 600.0], [300.0, 50.0])));
 }
+
+/// A window left fullscreen whose restore gave up, as the shell sees it
+/// (`note`, its `Act` done as the shell does): what a quit then keeps.
+struct GaveUp {
+    d: Display,
+    writes: Writes,
+    restore: restore::Restore,
+}
+
+impl GaveUp {
+    fn new() -> GaveUp {
+        let d = built_in();
+        let mut left = saved_on(&d, [1000.0, 600.0], [100.0, 50.0]);
+        left.fullscreen = true;
+        left.fullscreen_on = Some(d.key());
+        let displays = std::slice::from_ref(&d);
+        let p = place(Some(&left), displays, Some(0), Coordinates::Points);
+        let mut writes = Writes::new(Some(left.clone()), Saved::made(&p, displays));
+        writes.want_fullscreen(left.fullscreen_on.clone());
+        let mut restore = restore::Restore::new(0.0);
+        // Four requests, each refused: given up, fullscreen still wanted.
+        let mut t = 0.0;
+        while !matches!(restore.see(&settled(), t), restore::Act::GaveUp { .. }) {
+            t += 0.1;
+        }
+        assert!(writes.wants_fullscreen());
+        GaveUp { d, writes, restore }
+    }
+
+    /// The window seen as `seen` at `now`, the restore's decision done.
+    fn see(&mut self, seen: &Observed, now: f64) {
+        let act = note(
+            &mut self.writes,
+            Some(&mut self.restore),
+            seen,
+            &settled(),
+            now,
+        );
+        if matches!(
+            act,
+            restore::Act::Took { .. }
+                | restore::Act::Stopped(restore::Why::Toggled | restore::Why::Frame)
+        ) {
+            self.writes.released(now);
+        }
+    }
+}
+
+fn settled() -> restore::Signals {
+    restore::Signals {
+        focused: true,
+        visible: true,
+        on_space: true,
+        fullscreen: false,
+        playing: false,
+    }
+}
+
+/// The player maximizes the window (a double-click on its title bar)
+/// while fullscreen is still wanted: their choice, kept at the quit, so
+/// the next start is maximized and not fullscreen.
+#[test]
+fn a_maximize_while_fullscreen_is_wanted_is_the_players_choice() {
+    let mut g = GaveUp::new();
+    g.see(&seen_on(&g.d.clone(), [1000.0, 600.0], [100.0, 50.0]), 20.0);
+    let mut zoomed = seen_on(&g.d.clone(), [1440.0, 875.0], [0.0, 25.0]);
+    zoomed.maximized = true;
+    g.see(&zoomed, 30.0);
+    assert!(!g.writes.wants_fullscreen());
+    let kept = g.writes.last().unwrap();
+    assert!(kept.maximized && !kept.fullscreen, "{kept:?}");
+    assert_eq!(kept.frame.size, [1000.0, 600.0], "its normal frame kept");
+}
