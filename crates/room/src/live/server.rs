@@ -184,6 +184,23 @@ pub struct LiveSnapshot {
     pub settling: Option<Settling>,
 }
 
+/// Whether `id`'s offer of a plan stands at once: the picker's, or a
+/// present operator's (a host, a co-host).
+fn privileged(room: &RoomState, id: ParticipantId) -> bool {
+    room.chooses(id)
+        || room
+            .member(id)
+            .filter(|m| m.present_person())
+            .is_some_and(|m| can(m.role, m.admin, Capability::ChooseContent, room.phase.kind()))
+}
+
+/// Whether `m`'s offer of a plan is kept and seconds another
+/// (`plan-offers-v2`): a person present, neither a bot nor held to watching
+/// by the watch-only link, whose offer does not stand at once.
+fn may_second(room: &RoomState, m: &crate::member::Member) -> bool {
+    m.present_person() && !m.is_bot() && !m.watch_only && !privileged(room, m.id)
+}
+
 fn power_classes(id: &str) -> Option<PowerClasses> {
     (id == POWER_CLASSES_V0.id).then_some(POWER_CLASSES_V0)
 }
@@ -197,6 +214,18 @@ pub struct LiveServer {
     stage: Option<LiveStage>,
     /// The stage played last, as it ended (for the record and tests).
     last: Option<LiveStage>,
+    /// Offers kept, not set (`plan-offers-v2`): memory only.
+    kept: BTreeMap<StageId, KeptOffers>,
+}
+
+/// A stage's plan offers kept until a second person seconds one
+/// (`plan-offers-v2`, [`crate::live::plan::PLAN_OFFERS_V2`]): each
+/// offerer's latest digest, for the stage's content as it was chosen then
+/// (a pick made again forgets them).
+#[derive(Clone, Debug)]
+struct KeptOffers {
+    content_at: crate::ids::Revision,
+    by: BTreeMap<ParticipantId, PlanDigest>,
 }
 
 /// The stage of `room` being played live, if any: one committed with a
@@ -237,6 +266,7 @@ impl LiveServer {
             prepared: BTreeMap::new(),
             stage: None,
             last: None,
+            kept: BTreeMap::new(),
         }
     }
 
@@ -252,6 +282,7 @@ impl LiveServer {
                 .collect(),
             stage: None,
             last: None,
+            kept: BTreeMap::new(),
         }
     }
 
@@ -391,21 +422,11 @@ impl LiveServer {
             out.refuse(LiveRefusal::UnknownStage { stage });
             return;
         };
-        let may = room.chooses(from)
-            || room
-                .member(from)
-                .filter(|m| m.present_person())
-                .is_some_and(|m| {
-                    can(
-                        m.role,
-                        m.admin,
-                        Capability::ChooseContent,
-                        room.phase.kind(),
-                    )
-                });
+        let may = privileged(room, from);
         // Anyone present once the offers are open to everyone (revision
         // 24, `plan-offers-v1`): a picker away, or whose song failed to
-        // load, holds nobody's Loaded up for long.
+        // load, holds nobody's Loaded up for long; their offer is kept
+        // until a second person seconds it (`plan-offers-v2`).
         if !may {
             if !room.member(from).is_some_and(|m| m.present_person()) {
                 out.refuse(LiveRefusal::NotPicker { stage });
@@ -462,12 +483,69 @@ impl LiveServer {
             return;
         }
         let digest = plan.digest.clone();
+        // Not the picker's nor an operator's (`plan-offers-v2`): kept, and
+        // answered as too soon (today's clients offer again), until a
+        // second person's device seconds it.
+        if !may && !self.seconded(room, from, stage, s.content_changed_at, &digest, now) {
+            out.refuse(LiveRefusal::OfferTooSoon { stage });
+            return;
+        }
+        self.kept.remove(&stage);
         self.plans.insert(stage, plan);
         // Words already said against another plan no longer count.
         if let Some(p) = self.prepared.get_mut(&stage) {
             p.retain(|_, x| x.plan.as_ref() == Some(&digest));
         }
         out.commands.push(Command::SetBattlePlan { stage, digest });
+    }
+
+    /// `from`'s offer of `digest` for `stage` (whose content was chosen
+    /// at `content_at`) kept (`plan-offers-v2`): whether it stands now, a
+    /// second person having offered the same plan, or nobody else being
+    /// there to second it once the stage's loading grace has run out.
+    fn seconded(
+        &mut self,
+        room: &RoomState,
+        from: ParticipantId,
+        stage: StageId,
+        content_at: crate::ids::Revision,
+        digest: &PlanDigest,
+        now: Millis,
+    ) -> bool {
+        // Only stages still being prepared, on the content they were
+        // offered for.
+        self.kept.retain(|s, k| {
+            room.stage(*s)
+                .is_some_and(|st| st.play.is_none() && st.content_changed_at == k.content_at)
+        });
+        let seconds = |id: ParticipantId| room.member(id).is_some_and(|m| may_second(room, m));
+        if !seconds(from) {
+            return false;
+        }
+        let kept = self.kept.entry(stage).or_insert_with(|| KeptOffers {
+            content_at,
+            by: BTreeMap::new(),
+        });
+        kept.by.insert(from, digest.clone());
+        if kept
+            .by
+            .iter()
+            .any(|(p, d)| *p != from && d == digest && seconds(*p))
+        {
+            return true;
+        }
+        let grace = room
+            .policy
+            .readiness
+            .loading_grace_ms
+            .max(crate::live::plan::PLAN_OFFERS.wait_ms);
+        let over = room
+            .window_opened(stage)
+            .is_some_and(|at| now >= at.after(grace));
+        over && !room
+            .members
+            .values()
+            .any(|m| m.id != from && may_second(room, m) && m.connection.holds_place())
     }
 
     /// A binary message from member `from`.

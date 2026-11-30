@@ -213,7 +213,10 @@ ids it knows) and that the sender chooses the room's songs or is an
 operator, or, since revision 24, is any person present once the room
 has waited 8 s from the stage's readiness window for its picker's
 (`plan-offers-v1`: a picker away or whose load failed held everyone's
-Loaded up until the window ran out), keeps it (`LiveDurable`, which the server stores: the room may
+Loaded up until the window ran out; since round RM, `plan-offers-v2`,
+such a person's offer is kept until a second person's device offers the
+same plan, or until the loading grace ran out with nobody to second
+it), keeps it (`LiveDurable`, which the server stores: the room may
 sleep between the pick and the start) and issues `SetBattlePlan`, whose
 event `BattlePlanSet` puts the digest on the stage's content for everyone.
 A second plan with another digest is refused (`plan_set`).

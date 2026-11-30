@@ -1,0 +1,405 @@
+//! Who sets a stage's battle plan (`plan-offers-v2`, round RM of the code
+//! review of 2026-11-30), through the fake room: every device behaves as
+//! today's client does (`ddi_ui`'s `RoomClient::sync_live`: the picker's
+//! or an operator's device offers at once, anyone else's once the offers
+//! are open to everyone, and offers again `again_ms` after a refusal that
+//! may pass), so that what is tested here is what today's released clients
+//! meet on a fixed server.
+
+mod common;
+
+use common::plan_under;
+use ddi_room::attacks::ATTACKS;
+use ddi_room::fake::{FakeServer, FakeSocket, SharedFake};
+use ddi_room::live::plan::{BattlePlan, PLAN_OFFERS, seed_for};
+use ddi_room::live::{ClientLive, LiveNews, LiveRefusal, PlanDigest};
+use ddi_room::{
+    ChartKey, ClientEnvelope, ClientId, Clock, Command, ContentId, ContentStatus, Identity, Intent,
+    Loading, ManualClock, MatchRules, Millis, OnlineAuthority, ParticipantId, Phase, RoomId,
+    RoomAuthority, RoomPolicy, RoomState, SongKey, StageId, TicketProblem,
+};
+
+const ROOM: &str = "Room000001";
+const STAGE: StageId = StageId(1);
+const STEP_MS: u64 = 20;
+
+fn content() -> ContentId {
+    ContentId { song: SongKey::new("song-1"), chart: ChartKey::new("digest-1") }
+}
+
+/// The stage's plan as an honest device works it out: the stage's seed.
+fn honest() -> BattlePlan {
+    let seed = seed_for(&RoomId::new(ROOM), STAGE, &content().chart);
+    plan_under(ATTACKS.id, 20, seed, |j| j % 2 == 0).with_at_once(Some(3))
+}
+
+/// A bogus plan of the stage: the right seed and shock count, any schedule.
+fn bogus() -> BattlePlan {
+    let seed = seed_for(&RoomId::new(ROOM), STAGE, &content().chart);
+    plan_under(ATTACKS.id, 20, seed, |j| j % 5 == 4).with_at_once(Some(3))
+}
+
+/// A device, behaving as today's client does with its plan.
+struct Device {
+    who: Identity,
+    id: ParticipantId,
+    seq: u64,
+    link: OnlineAuthority<FakeSocket, ManualClock>,
+    server: SharedFake,
+    /// The plan this device worked out, once it has (none: still loading).
+    plan: Option<BattlePlan>,
+    /// The picker's or an operator's device: offers at once.
+    privileged: bool,
+    /// When it last offered, and whether that was refused for a reason
+    /// that may pass (today's `Offered`).
+    offered: Option<(u64, bool)>,
+    news: Vec<LiveNews>,
+    gone: bool,
+}
+
+impl Device {
+    fn send(&mut self, cmd: Command) {
+        self.seq += 1;
+        let base = self.link.room().map(|r| r.revision);
+        self.link.submit(ClientEnvelope::new(ClientId::new(format!("c{}", self.id.0)), self.seq, base, cmd));
+    }
+
+    fn pump(&mut self, now: u64) {
+        if self.gone {
+            return;
+        }
+        if self.link.wants_ticket() {
+            self.link.ticket_asked();
+            let t = self.server.borrow_mut().ticket(&self.who);
+            self.link.ticket(t.map_err(|_| TicketProblem::NotAMember));
+        }
+        let _ = self.link.poll();
+        let news = self.link.live_mut().take_news();
+        for n in &news {
+            if let LiveNews::Refused(
+                LiveRefusal::OfferTooSoon { .. } | LiveRefusal::NotPicker { .. } | LiveRefusal::UnknownStage { .. },
+            ) = n
+                && let Some((_, refused)) = self.offered.as_mut()
+            {
+                *refused = true;
+            }
+        }
+        self.news.extend(news);
+        self.offer(now);
+    }
+
+    /// `RoomClient::sync_live`'s offer, as released.
+    fn offer(&mut self, now: u64) {
+        let Some(plan) = self.plan.clone() else { return };
+        let Some(room) = self.link.room() else { return };
+        let Some(s) = room.stage(STAGE) else { return };
+        if s.content.as_ref().is_none_or(|c| c.battle.is_some()) {
+            return;
+        }
+        let room_now = self.link.room_now().unwrap_or(Millis(now));
+        let may = self.privileged || room.plan_offers_open(STAGE, room_now);
+        let due = match self.offered {
+            None => true,
+            Some((at, refused)) => refused && now.saturating_sub(at) >= PLAN_OFFERS.again_ms,
+        };
+        if may && due {
+            self.offered = Some((now, false));
+            self.link.live_mut().send(ClientLive::OfferPlan { stage: STAGE, plan: Box::new(plan) });
+        }
+    }
+}
+
+struct Room {
+    clock: ManualClock,
+    server: SharedFake,
+    devices: Vec<Device>,
+}
+
+impl Room {
+    fn now(&self) -> u64 {
+        self.clock.now().0
+    }
+
+    fn run(&mut self, ms: u64) {
+        let end = self.now() + ms;
+        while self.now() < end {
+            self.clock.advance(STEP_MS);
+            let now = self.now();
+            for d in &mut self.devices {
+                d.pump(now);
+            }
+            self.server.borrow_mut().pump();
+        }
+    }
+
+    fn state(&self) -> RoomState {
+        self.server.borrow().state().clone()
+    }
+
+    fn room_plan(&self) -> Option<PlanDigest> {
+        self.state().stage(STAGE)?.content.as_ref()?.battle.clone()
+    }
+
+    fn device(&mut self, name: &str) -> &mut Device {
+        self.devices.iter_mut().find(|d| d.who.as_str().ends_with(name)).unwrap()
+    }
+
+    fn id(&self, name: &str) -> ParticipantId {
+        self.devices.iter().find(|d| d.who.as_str().ends_with(name)).unwrap().id
+    }
+
+    /// Every device whose plan is the room's prepares, loads and readies;
+    /// a device that worked out another reports its mismatch (as
+    /// `finish_mismatch` does). Run until the stage starts.
+    fn everyone_loads(&mut self) {
+        let room = self.room_plan().expect("a plan stands");
+        let rev = self.state().stage(STAGE).unwrap().readiness_rev;
+        for d in &mut self.devices {
+            let Some(plan) = d.plan.clone() else { continue };
+            let playing = self
+                .server
+                .borrow()
+                .state()
+                .member(d.id)
+                .is_some_and(|m| m.intent == Intent::Play);
+            if plan.digest == room {
+                d.link.live_mut().send(ClientLive::Prepared {
+                    stage: STAGE,
+                    horizon_us: 2_000_000,
+                    plan: Some(room.clone()),
+                });
+                d.send(Command::ReportLoading { stage: STAGE, readiness_rev: rev, loading: Loading::Loaded });
+                if playing {
+                    d.send(Command::SetReady { stage: STAGE, readiness_rev: rev, ready: true });
+                }
+            } else {
+                d.send(Command::ReportLoading {
+                    stage: STAGE,
+                    readiness_rev: rev,
+                    loading: Loading::Failed { code: "plan_mismatch".into() },
+                });
+            }
+        }
+        for _ in 0..200 {
+            if !matches!(self.state().phase, Phase::Preparing { .. }) {
+                break;
+            }
+            self.run(500);
+        }
+    }
+
+    fn lineup(&self) -> std::collections::BTreeSet<ParticipantId> {
+        self.state().stage(STAGE).and_then(|s| s.play.as_ref()).map(|p| p.lineup.clone()).unwrap_or_default()
+    }
+}
+
+/// How a member joins.
+#[derive(Clone, Copy)]
+enum Joins {
+    Play,
+    Watch,
+    WatchOnly,
+}
+
+/// A live room with attacks owned by `p:host` (the picker), the others
+/// joined as `others` says (a `bot:` name a bot), everyone connected,
+/// song 1 picked and available: the readiness window open.
+fn room(others: &[(&str, Joins)]) -> Room {
+    let clock = ManualClock::new(1_000_000);
+    let owner = Identity::new("p:host");
+    let server = FakeServer::hosted(ROOM, owner.clone(), "Host", RoomPolicy::default().with_live(), clock.clone())
+        .shared();
+    let device = |who: Identity, id: ParticipantId, privileged: bool| Device {
+        who,
+        id,
+        seq: 0,
+        link: {
+            let mut l = OnlineAuthority::new(RoomId::new(ROOM), FakeSocket::new(server.clone()), clock.clone());
+            l.live_mut().set_me(id);
+            l
+        },
+        server: server.clone(),
+        plan: None,
+        privileged,
+        offered: None,
+        news: Vec::new(),
+        gone: false,
+    };
+    let mut devices = vec![device(owner, ParticipantId(1), true)];
+    for &(name, joins) in others {
+        let who = if name.starts_with("bot:") { Identity::new(name) } else { Identity::new(format!("p:{name}")) };
+        let id = {
+            let mut s = server.borrow_mut();
+            match joins {
+                Joins::Play => s.join(who.clone(), name, Intent::Play),
+                Joins::Watch => s.join(who.clone(), name, Intent::Watch),
+                Joins::WatchOnly => s.join_watch_only(who.clone(), name),
+            }
+            .unwrap()
+        };
+        devices.push(device(who, id, false));
+    }
+    let mut r = Room { clock, server, devices };
+    r.run(2_000);
+    let mut rules = MatchRules::hosted();
+    rules.seats = 8;
+    rules.set_attacks(true);
+    // A CPU, so that a stage of one person still has two competitors.
+    rules.cpu.mode = ddi_room::CpuMode::Roster;
+    rules.cpu.roster = vec![ddi_room::OpponentSpec {
+        level: 5,
+        seed: 7,
+        personality: None,
+        name: Some("Cpu".into()),
+        targeting: None,
+    }];
+    r.devices[0].send(Command::SaveNextRules { rules });
+    r.run(500);
+    r.devices[0].send(Command::Pick { content: content(), card: None });
+    r.run(500);
+    r.server
+        .borrow_mut()
+        .authority(Command::SetContentStatus {
+            stage: STAGE,
+            status: ContentStatus::Available,
+            share: Some("abc12345".into()),
+        })
+        .unwrap();
+    r.run(200);
+    assert!(r.state().window_opened(STAGE).is_some(), "{:?}", r.state().phase);
+    r
+}
+
+/// The report's scenario: the picker's device is slow (its song still
+/// loading), a member's modified client offers a bogus plan the moment the
+/// offers open, and so do a bot and a watch-only member backing it. The
+/// bogus plan never stands; the honest one stands once two people's
+/// devices offered it (a player's and a watcher's), and everyone honest
+/// plays. Under `plan-offers-v1` the bogus offer stood at once and every
+/// honest device sat the stage out.
+#[test]
+fn a_bogus_offer_from_one_member_never_stands_and_the_honest_plan_does() {
+    let mut r = room(&[
+        ("mallory", Joins::Play),
+        ("honest", Joins::Play),
+        ("wes", Joins::Watch),
+        ("bot:b", Joins::Play),
+        ("olive", Joins::WatchOnly),
+    ]);
+    // Mallory, the bot and Olive all offer the bogus plan; Honest and Wes
+    // the honest one, a moment later (a slower device).
+    for name in ["mallory", "bot:b", "olive"] {
+        r.device(name).plan = Some(bogus());
+    }
+    r.run(PLAN_OFFERS.wait_ms + 1_000);
+    assert_eq!(r.room_plan(), None, "one person's bogus plan never stands");
+    for name in ["mallory", "bot:b", "olive"] {
+        assert!(
+            r.device(name).news.iter().any(|n| matches!(n, LiveNews::Refused(LiveRefusal::OfferTooSoon { .. }))),
+            "{name}: answered as not yet"
+        );
+    }
+    r.device("honest").plan = Some(honest());
+    r.run(1_000);
+    assert_eq!(r.room_plan(), None, "one honest offer alone is kept, not set");
+    r.device("wes").plan = Some(honest());
+    r.run(PLAN_OFFERS.again_ms + 1_000);
+    assert_eq!(r.room_plan(), Some(honest().digest), "two people's devices agreed");
+    // The picker's device, late, agrees; the room's plan stands.
+    r.device("host").plan = Some(honest());
+    r.run(1_000);
+    assert_eq!(r.room_plan(), Some(honest().digest));
+    r.everyone_loads();
+    let lineup = r.lineup();
+    for name in ["host", "honest"] {
+        assert!(lineup.contains(&r.id(name)), "{name} plays: {lineup:?}");
+    }
+    assert!(!lineup.contains(&r.id("mallory")), "the bogus plan's device sits out");
+}
+
+/// The bogus plan backed by the same person again (one device or two of
+/// one person's are one participant), a bot and a watch-only member: never
+/// two people. The picker's offer, when it comes, replaces it at once.
+#[test]
+fn a_picker_offer_stands_at_once_over_kept_offers() {
+    let mut r = room(&[("mallory", Joins::Play), ("bot:b", Joins::Play), ("olive", Joins::WatchOnly), ("ana", Joins::Play)]);
+    for name in ["mallory", "bot:b", "olive"] {
+        r.device(name).plan = Some(bogus());
+    }
+    r.run(PLAN_OFFERS.wait_ms + 3 * PLAN_OFFERS.again_ms);
+    assert_eq!(r.room_plan(), None);
+    r.device("host").plan = Some(honest());
+    r.run(500);
+    assert_eq!(r.room_plan(), Some(honest().digest), "the picker's offer stands at once");
+    r.device("ana").plan = Some(honest());
+    r.everyone_loads();
+    let lineup = r.lineup();
+    assert!(lineup.contains(&r.id("host")) && lineup.contains(&r.id("ana")), "{lineup:?}");
+}
+
+/// A room of two whose picker's device never offers (its song failed to
+/// load): the other person's lone offer stands once the stage's loading
+/// grace has run out, as revision 24 meant, and they play (beside the
+/// match's CPU).
+#[test]
+fn a_room_of_two_with_a_silent_picker_still_starts() {
+    let mut r = room(&[("ana", Joins::Play)]);
+    let rev = r.state().stage(STAGE).unwrap().readiness_rev;
+    r.devices[0].send(Command::ReportLoading {
+        stage: STAGE,
+        readiness_rev: rev,
+        loading: Loading::Failed { code: "download".into() },
+    });
+    r.device("ana").plan = Some(honest());
+    r.run(PLAN_OFFERS.wait_ms + 2_000);
+    assert_eq!(r.room_plan(), None, "kept while the loading grace runs");
+    let opened = r.state().window_opened(STAGE).unwrap();
+    let grace = r.state().policy.readiness.loading_grace_ms;
+    let until = opened.0 + grace + PLAN_OFFERS.again_ms + 1_000;
+    while r.now() < until && r.room_plan().is_none() {
+        r.run(500);
+    }
+    assert_eq!(r.room_plan(), Some(honest().digest), "the lone offer stood after the grace");
+    assert!(r.now() >= opened.0 + grace, "not before the grace ran out");
+    r.everyone_loads();
+    assert!(r.lineup().contains(&r.id("ana")), "{:?} {:?}", r.lineup(), r.state().phase);
+}
+
+/// One person's two devices (two sockets, one participant) offering the
+/// same bogus plan are one person: it never stands.
+#[test]
+fn two_devices_of_one_person_are_one_offer() {
+    let mut r = room(&[("mallory", Joins::Play), ("ana", Joins::Play)]);
+    let second = Device {
+        who: Identity::new("p:mallory"),
+        id: r.id("mallory"),
+        seq: 1_000,
+        link: {
+            let mut l = OnlineAuthority::new(RoomId::new(ROOM), FakeSocket::new(r.server.clone()), r.clock.clone());
+            l.live_mut().set_me(r.id("mallory"));
+            l
+        },
+        server: r.server.clone(),
+        plan: Some(bogus()),
+        privileged: false,
+        offered: None,
+        news: Vec::new(),
+        gone: false,
+    };
+    r.devices.push(second);
+    r.device("mallory").plan = Some(bogus());
+    r.run(PLAN_OFFERS.wait_ms + 4 * PLAN_OFFERS.again_ms);
+    assert_eq!(r.room_plan(), None);
+}
+
+/// Two people who agree set it as soon as the second offers: today's
+/// clients offer, are told "not yet", offer again, and converge.
+#[test]
+fn todays_clients_converge_on_two_peoples_offers() {
+    let mut r = room(&[("ana", Joins::Play), ("bob", Joins::Play)]);
+    r.devices[0].gone = true;
+    r.device("ana").plan = Some(honest());
+    r.device("bob").plan = Some(honest());
+    r.run(PLAN_OFFERS.wait_ms + PLAN_OFFERS.again_ms + 1_000);
+    assert_eq!(r.room_plan(), Some(honest().digest));
+}

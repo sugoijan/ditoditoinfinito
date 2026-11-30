@@ -1372,11 +1372,12 @@ impl RoomState {
 
     /// Whether anyone present may offer stage `stage`'s battle plan at
     /// `now`, not only its picker or an operator (room model revision 24,
-    /// `crate::live::plan::PLAN_OFFERS_V1`): its window opened at least
-    /// the wait before.
+    /// `crate::live::plan::PLAN_OFFERS`): its window opened at least the
+    /// wait before. (Since `plan-offers-v2` such an offer is kept until a
+    /// second person seconds it.)
     pub fn plan_offers_open(&self, stage: StageId, now: Millis) -> bool {
         self.window_opened(stage)
-            .is_some_and(|at| now >= at.after(crate::live::plan::PLAN_OFFERS_V1.wait_ms))
+            .is_some_and(|at| now >= at.after(crate::live::plan::PLAN_OFFERS.wait_ms))
     }
 
     /// Whether anything the room keeps names `id` (room model revision

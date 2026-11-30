@@ -38,7 +38,8 @@ pub enum PlanProblem {
     UnknownVersion,
     /// More slots, checkpoints or cells than [`BattlePlan`]'s bounds.
     TooLarge,
-    /// No note count for each checkpoint, or counts that fall (room model
+    /// No note count for each checkpoint, counts that fall, or a last above
+    /// [`BattlePlan::MAX_NOTES`] (round RM) (room model
     /// revision 24, [`BattlePlan::notes`]).
     Notes,
     /// Checkpoints or slots not rising, or a section's cells out of order.
@@ -131,6 +132,13 @@ impl BattlePlan {
     pub const MAX_CHECKPOINTS: usize = 2_048;
     pub const MAX_SLOTS: usize = 2_048;
     pub const MAX_CELLS: usize = 16;
+    /// The most notes a plan's last checkpoint may count ([`BattlePlan::
+    /// notes`], round RM): every count is at most the last, the counts
+    /// never falling, so none is above it. An honest plan's last count is
+    /// the stage's notes (under Adaptive every rung's together): half an
+    /// hour of sixteenths at 240 BPM is 28,800 notes a chart, five rungs
+    /// of it 144,000, far beyond any real song; the ceiling is well above.
+    pub const MAX_NOTES: u32 = 262_144;
 
     /// A plan of these facts, its digest computed.
     pub fn new(
@@ -327,10 +335,12 @@ impl BattlePlan {
         {
             return Err(PlanProblem::Shocks);
         }
-        // A count for every checkpoint, never falling (room model
-        // revision 24: an offered plan without them is refused).
+        // A count for every checkpoint, never falling, the last no more
+        // than the ceiling (room model revision 24: an offered plan
+        // without them is refused; round RM: nor one of `u32::MAX`).
         if self.notes.len() != self.checkpoints_us.len()
             || self.notes.windows(2).any(|w| w[1] < w[0])
+            || self.notes.last().is_some_and(|&n| n > Self::MAX_NOTES)
         {
             return Err(PlanProblem::Notes);
         }
@@ -359,17 +369,40 @@ impl BattlePlan {
     }
 }
 
-/// Who offers a stage's plan, and when (`plan-offers-v1`, room model
-/// revision 24, round R24; PROVISIONAL): the picker's device, or an
-/// operator's, at once, as before; any other device that prepared the
-/// stage (a person present in the room, playing or watching) once the
-/// room still has none [`PlanOffers::wait_ms`] after the stage's
-/// readiness window opened ([`crate::RoomState::plan_offers_open`]), so
-/// that a picker who is away, or whose song failed to load, holds
-/// nobody's Loaded up. The first plan the room takes stands (every other
-/// device compares its own digest with it, as before); a device whose
-/// offer was refused for a reason that may pass (too soon, the stage not
-/// known yet) offers again [`PlanOffers::again_ms`] later.
+/// Who offers a stage's plan, and when. `plan-offers-v1` (room model
+/// revision 24, round R24): the picker's device, or an operator's, at
+/// once; any other device that prepared the stage (a person present in the
+/// room, playing or watching) once the room still has none
+/// [`PlanOffers::wait_ms`] after the stage's readiness window opened
+/// ([`crate::RoomState::plan_offers_open`]), so that a picker who is away,
+/// or whose song failed to load, holds nobody's Loaded up; the first plan
+/// the room took stood. A device whose offer was refused for a reason that
+/// may pass (too soon, the stage not known yet) offers again
+/// [`PlanOffers::again_ms`] later.
+///
+/// `plan-offers-v2` ([`PLAN_OFFERS_V2`], round RM, 2026-11-30;
+/// PROVISIONAL): the same offers and numbers, taken differently by the
+/// room's live side alone (`crate::live::server::LiveServer`), since the
+/// room cannot check a plan's content and one person's bogus plan made
+/// every honest device sit the stage out:
+///
+/// - the picker's offer, or an operator's (a host, a co-host), stands at
+///   once, as before, and replaces any kept offer;
+/// - anyone else's is kept, not set, and answered as too soon
+///   ([`crate::live::LiveRefusal::OfferTooSoon`]: their device offers
+///   again [`PlanOffers::again_ms`] later): one kept a person, their newer
+///   offer replacing it, kept in memory only (after a restart the
+///   offerers offer again);
+/// - a kept offer stands once a second person's device offers the same
+///   plan: two people present, neither a bot nor held to watching by the
+///   watch-only link (whose offers are never kept);
+/// - where nobody else could second it (no other such person present and
+///   connected besides the picker and the operators), a lone kept offer
+///   stands once the stage's loading grace has run out with no picker's
+///   or operator's offer ([`crate::ReadinessPolicy::loading_grace_ms`],
+///   [`PlanOffers::wait_ms`] at the least), so that a room of two whose
+///   picker never offers still plays;
+/// - once a plan stands it stands.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct PlanOffers {
     pub id: &'static str,
@@ -382,6 +415,17 @@ pub const PLAN_OFFERS_V1: PlanOffers = PlanOffers {
     wait_ms: 8_000,
     again_ms: 2_000,
 };
+
+/// `plan-offers-v2` ([`PlanOffers`]): v1's numbers, offers from anyone
+/// but the picker and the operators seconded by a second person.
+pub const PLAN_OFFERS_V2: PlanOffers = PlanOffers {
+    id: "plan-offers-v2",
+    wait_ms: 8_000,
+    again_ms: 2_000,
+};
+
+/// The rule the room plays ([`PLAN_OFFERS_V2`]).
+pub const PLAN_OFFERS: PlanOffers = PLAN_OFFERS_V2;
 
 /// The seed of an online stage's battle: from the room, the stage and its
 /// chart, so every device knows it and nobody chooses it.
@@ -481,6 +525,17 @@ pub(crate) mod tests {
         let mut falling = notes(40);
         falling[5] = 1;
         assert_eq!(bare.clone().with_notes(falling).check(), Err(PlanProblem::Notes));
+        // No count above the ceiling (round RM): a plan cannot carry
+        // `u32::MAX`; the ceiling itself is taken.
+        let mut huge = notes(40);
+        *huge.last_mut().unwrap() = u32::MAX;
+        assert_eq!(bare.clone().with_notes(huge).check(), Err(PlanProblem::Notes));
+        let mut top = notes(40);
+        *top.last_mut().unwrap() = BattlePlan::MAX_NOTES;
+        assert!(bare.clone().with_notes(top).check().is_ok());
+        let mut over = notes(40);
+        *over.last_mut().unwrap() = BattlePlan::MAX_NOTES + 1;
+        assert_eq!(bare.clone().with_notes(over).check(), Err(PlanProblem::Notes));
         let mut more = notes(40);
         more[39] += 1;
         assert_ne!(bare.clone().with_notes(more).digest, p.digest);

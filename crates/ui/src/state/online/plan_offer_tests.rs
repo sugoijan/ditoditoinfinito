@@ -4,11 +4,17 @@
 //! over the fake room: the picker away at the pick, and the picker's load
 //! failing; the stage gathers everyone's Loaded on the plan another
 //! device offered, as soon as the offers open to everyone.
+//!
+//! Since `plan-offers-v2` (round RM, the room's side alone) another
+//! person's offer is kept until a second person's device offers the same
+//! plan, or, with nobody else to second it, until the stage's loading
+//! grace ran out: today's client (offer, told too soon, offer again)
+//! converges on it unchanged.
 
 use super::live_tests::{beatucada, entry_of, room_with};
 use super::tests::room::{client, person, tick};
 use crate::state::room::{LoadProblem, Picked, RoomClient, prepare_stage};
-use ddi_room::live::plan::PLAN_OFFERS_V1;
+use ddi_room::live::plan::{PLAN_OFFERS, PLAN_OFFERS_V1};
 use ddi_room::{Command, ContentStatus, Loading, ManualClock, RoomPolicy, StageId};
 
 /// Alice (the host and picker), Bob and Carol in a live room with
@@ -63,13 +69,18 @@ impl Picked3 {
     /// Bob's and Carol's devices finish preparing the stage, as a shell
     /// does: the same plan on both.
     fn bob_and_carol_prepare(&mut self) {
+        self.prepare(&[1, 2]);
+    }
+
+    /// The devices `who` finish preparing the stage.
+    fn prepare(&mut self, who: &[usize]) {
         let (song, chart) = beatucada();
         let s = entry_of(&song, chart);
         let picked = Picked {
             song: crate::screens::data::SongEntry { id: "shared:abc12345:0".into(), ..s.clone() },
             chart: s.charts[0].clone(),
         };
-        for i in [1, 2] {
+        for &i in who {
             let prep = prepare_stage(&self.jobs[i][0], &song, &mut |_| {}).unwrap();
             let live = prep.live.clone();
             self.rooms[i].finish_shared_load_live(&self.jobs[i][0], Ok((picked.clone(), live)));
@@ -162,11 +173,47 @@ fn an_offer_too_soon_is_refused_and_the_pickers_taken_at_once() {
     assert!(!state.plan_offers_open(p.stage, now));
     let later = now.after(PLAN_OFFERS_V1.wait_ms);
     assert!(state.plan_offers_open(p.stage, later));
+    // Kept, not set (`plan-offers-v2`): answered as too soon again,
+    // until Carol's device seconds it.
     let out = live.receive(&state, bob, offer.clone(), later);
+    assert_eq!(
+        out.reply,
+        vec![LiveReply::Message(ServerLive::Refused { refusal: LiveRefusal::OfferTooSoon { stage: p.stage } })]
+    );
+    assert!(out.commands.is_empty(), "kept, not set");
+    let carol = p.rooms[2].me();
+    let out = live.receive(&state, carol, offer.clone(), later);
     assert!(out.reply.is_empty(), "{:?}", out.reply);
     assert_eq!(out.commands.len(), 1, "the plan set");
     // The picker's, at once.
     let mut live = ddi_room::live::LiveServer::new(ddi_room::live::LIVE_V2);
     let out = live.receive(&state, alice, offer, now);
     assert!(out.reply.is_empty() && out.commands.len() == 1);
+}
+
+/// A room of two players beside its picker (round RM, `plan-offers-v2`):
+/// the picker's song fails to load and Carol is gone, so Bob's offer has
+/// nobody to second it; it is kept while the stage's loading grace runs
+/// and stands once it ran out, and Bob is Loaded.
+#[test]
+fn a_lone_offer_stands_once_the_loading_grace_ran_out() {
+    let mut p = picked();
+    let job = p.jobs[0][0].clone();
+    p.rooms[0].finish_load_live(&job, Err(LoadProblem::Download));
+    // Carol's device gone past the room's reconnect grace: disconnected.
+    let carol = p.rooms[2].me();
+    p.server.borrow_mut().set_grace(Some(1_000));
+    p.server.borrow_mut().drop_socket(carol);
+    p.run(&[2], 200);
+    p.prepare(&[1]);
+    p.run(&[0, 1], PLAN_OFFERS.wait_ms + 2 * PLAN_OFFERS.again_ms);
+    assert_eq!(p.room_plan(), None, "kept while the grace runs");
+    assert_eq!(
+        p.server.borrow().state().member(carol).map(|m| m.connection),
+        Some(ddi_room::Connection::Disconnected)
+    );
+    let grace = p.server.borrow().state().policy.readiness.loading_grace_ms;
+    p.run(&[0, 1], grace);
+    assert!(p.room_plan().is_some(), "the lone offer stood");
+    assert_eq!(p.loading(1), Loading::Loaded);
 }

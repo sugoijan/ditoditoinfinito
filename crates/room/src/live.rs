@@ -300,13 +300,14 @@ pub enum LiveRefusal {
     /// A plan only comes from the stage's picker (or an operator), or,
     /// since room model revision 24, from a person present in the room
     /// once the stage's plan offers are open to everyone
-    /// ([`plan::PLAN_OFFERS_V1`]).
+    /// ([`plan::PLAN_OFFERS`]).
     NotPicker {
         stage: StageId,
     },
     /// A person's plan before the stage's offers are open to everyone
-    /// (room model revision 24, [`plan::PLAN_OFFERS_V1`]): offered again
-    /// later where the room still has none.
+    /// (room model revision 24, [`plan::PLAN_OFFERS`]), or since
+    /// `plan-offers-v2` (round RM) one kept until a second person
+    /// seconds it: offered again later where the room still has none.
     OfferTooSoon {
         stage: StageId,
     },

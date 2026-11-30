@@ -1860,7 +1860,11 @@ Rust and the browser are implementation details, not advertised features.
   plan offered by anyone present once the room waited for its picker,
   `live::plan::PLAN_OFFERS_V1` (`plan-offers-v1`, 8 s after its window
   opened, `RoomState::window_opened`, `plan_offers_open`;
-  `LiveRefusal::OfferTooSoon`, offered again 2 s later); the pick
+  `LiveRefusal::OfferTooSoon`, offered again 2 s later; since round RM
+  `PLAN_OFFERS_V2`, the room's side alone, no revision: anyone else's
+  but the picker's or an operator's kept until a second person, never
+  a bot nor watch-only, offers the same plan, a lone one standing once
+  the loading grace ran out with nobody to second it); the pick
   released in one place, `settle_host`; `tests/revision_24.rs`,
   `tests/room-revision-23.json` and `tests/live-durable-revision-23.json`
   read with nobody kicked and plans unbounded; 23 since 2026-11-22: under Charts: Adaptive

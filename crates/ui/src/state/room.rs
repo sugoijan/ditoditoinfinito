@@ -1537,7 +1537,7 @@ pub struct RoomClient {
     preparing: BTreeMap<StageId, (u32, LivePrep)>,
     /// The battle plans this device offered: when (this device's clock,
     /// ms), and whether the room refused it for a reason that may pass
-    /// (offered again `PLAN_OFFERS_V1.again_ms` later, room model
+    /// (offered again `PLAN_OFFERS.again_ms` later, room model
     /// revision 24).
     offered: BTreeMap<StageId, Offered>,
     /// What this device worked out for each stage it said it plays live.
@@ -5513,7 +5513,10 @@ impl RoomClient {
                     // everyone (revision 24, `plan-offers-v1`: a picker
                     // away or whose load failed held everyone's Loaded
                     // up); again after a refusal that may pass. The room
-                    // takes the first; everyone compares theirs with it.
+                    // takes the picker's or an operator's at once, anyone
+                    // else's once a second person's device seconds it
+                    // (`plan-offers-v2`, the room's side alone); everyone
+                    // compares theirs with the one it takes.
                     let now = self.now_ms();
                     let room_now = self.room_now().unwrap_or(ddi_room::Millis(now));
                     let may = self.chooses()
@@ -5524,7 +5527,7 @@ impl RoomClient {
                         Some(o) => {
                             o.refused
                                 && now.saturating_sub(o.at)
-                                    >= ddi_room::live::plan::PLAN_OFFERS_V1.again_ms
+                                    >= ddi_room::live::plan::PLAN_OFFERS.again_ms
                         }
                     };
                     if may && due {
