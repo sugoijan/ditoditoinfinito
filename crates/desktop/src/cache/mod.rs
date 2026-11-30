@@ -135,7 +135,10 @@ pub fn using(dir: &Path) -> Option<Using> {
             return None;
         }
         let lock = dir.join(plan::USERS);
-        let file = open_file(&lock, true)?;
+        // Not there: a move took the folder away between the two.
+        let Some(file) = open_file(&lock, true) else {
+            continue;
+        };
         file.lock_shared().ok()?;
         if still_there(&file, &lock) {
             own_users().push(lock.clone());
@@ -679,6 +682,11 @@ pub(crate) fn empty_trash(root: &Path, quiet: &dyn Fn() -> bool) -> bool {
         let p = e.path();
         let removed = match e.file_type() {
             Ok(t) if t.is_dir() => std::fs::remove_dir_all(&p),
+            // Windows removes a link to a folder as a folder (the link
+            // alone).
+            Ok(t) if cfg!(windows) && t.is_symlink() => {
+                std::fs::remove_file(&p).or_else(|_| std::fs::remove_dir(&p))
+            }
             _ => std::fs::remove_file(&p),
         };
         if let Err(e) = removed {
