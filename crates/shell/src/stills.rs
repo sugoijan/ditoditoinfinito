@@ -183,6 +183,9 @@ pub struct Stills<L: SkinLoad> {
     drawn: Option<Rc<RefCell<HashSet<String>>>>,
     /// Made ahead at the next step (Options idles).
     warm: bool,
+    /// The chooser whose stills these are, alive while it is
+    /// ([`Wanted::owner`]).
+    owner: std::rc::Weak<()>,
 }
 
 impl<L: SkinLoad> Default for Stills<L> {
@@ -197,6 +200,7 @@ impl<L: SkinLoad> Default for Stills<L> {
             clock: Rc::default(),
             drawn: None,
             warm: false,
+            owner: std::rc::Weak::new(),
         }
     }
 }
@@ -211,6 +215,7 @@ impl<L: SkinLoad> Stills<L> {
             self.warm = true;
             return Vec::new();
         }
+        self.owner = wanted.owner.clone();
         let ready = self.queue.want(wanted);
         if !self.queue.pending() {
             self.skin.cancel();
@@ -263,6 +268,19 @@ impl<L: SkinLoad> Stills<L> {
         ready
     }
 
+    /// Gives up what the chooser had asked for once it is gone, however
+    /// it went (its Back says so itself; a `surface` closing it or its
+    /// page going do not): its stills not drawn, its live tiles stopped
+    /// and their skins let go at the next step. Whether it did.
+    pub fn tidy(&mut self) -> bool {
+        let owed = self.queue.pending() || !self.live.is_empty();
+        if owed && self.owner.upgrade().is_none() {
+            self.want(&Wanted::default());
+            return true;
+        }
+        false
+    }
+
     /// Whether stills wait to be drawn or tiles are live (frames go on
     /// meanwhile).
     pub fn pending(&self) -> bool {
@@ -289,6 +307,7 @@ impl<L: SkinLoad> Stills<L> {
         mut start: impl FnMut(&str, &Layout, Env) -> L,
         mut install: impl FnMut(&mut FieldPreview, L::Skin),
     ) -> Vec<(String, wgpu::Texture)> {
+        self.tidy();
         let new = || FieldPreview::new(device, queue, float, &[ddi_render::HUD_FONT]);
         if self.warm {
             // Made ahead, while Options idles, one a frame: the first
@@ -480,6 +499,46 @@ mod tests {
         assert!(!q.pending());
         // Nothing more is told to the chooser that went.
         assert_eq!(w.drawn.borrow().len(), 1);
+    }
+
+    /// What [`Stills::tidy`] needs: a load never in.
+    struct Never;
+
+    impl SkinLoad for Never {
+        type Skin = ();
+        fn poll(&mut self) -> Option<Option<()>> {
+            None
+        }
+    }
+
+    /// A chooser gone without its own give-up (closed by a `surface`, its
+    /// page dropped): its stills and live tiles given up all the same
+    /// (review 2, finding 2).
+    #[test]
+    fn a_chooser_gone_without_a_word_is_given_up() {
+        let owner = Rc::new(());
+        let mut w = wanted(&[None, None]);
+        w.owner = Rc::downgrade(&owner);
+        w.stills[0].phrase = Some(ddi_engine::demo::Phrase {
+            notes: Vec::new(),
+            lane: 0.25,
+            receptors: 0.1,
+            lead: 1.0,
+            beat: 1.0,
+            period: Some(192),
+        });
+        w.stills[0].live = true;
+        let mut s: Stills<Never> = Stills::default();
+        s.want(&w);
+        assert_eq!(s.live(), 1);
+        assert!(s.pending());
+        // While it is there, nothing is given up.
+        assert!(!s.tidy());
+        assert_eq!(s.live(), 1);
+        drop(owner);
+        assert!(s.tidy());
+        assert_eq!(s.live(), 0);
+        assert!(!s.queue.pending());
     }
 
     #[test]

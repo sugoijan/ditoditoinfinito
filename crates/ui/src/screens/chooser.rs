@@ -26,7 +26,7 @@
 
 use std::cell::{Cell, RefCell};
 use std::collections::HashSet;
-use std::rc::Rc;
+use std::rc::{Rc, Weak};
 
 use ddi_actor::{Actor, Kind, Sprite};
 use ddi_l10n::msg::{common, options as m};
@@ -75,6 +75,10 @@ pub struct Stills {
     /// first chooser then makes none under its opening); nothing else
     /// asked or given up.
     pub warm: bool,
+    /// The chooser that asked, alive while it is: a shell gives its
+    /// tiles up once it is gone, however it went (its Back, a `surface`
+    /// closing it, its page going).
+    pub owner: Weak<()>,
 }
 
 impl Stills {
@@ -93,6 +97,7 @@ impl PartialEq for Stills {
             && self.warm == o.warm
             && Rc::ptr_eq(&self.drawn, &o.drawn)
             && Rc::ptr_eq(&self.clock, &o.clock)
+            && Weak::ptr_eq(&self.owner, &o.owner)
     }
 }
 
@@ -331,9 +336,24 @@ pub struct ChooserDialog {
     height: f32,
     room: f32,
     scroll: f32,
-    /// The tile focused (and followed by the preview).
+    /// The tile focused.
     focus: usize,
     done: bool,
+    /// Alive while the dialog is: its stills' owner ([`Stills::owner`]).
+    alive: Rc<()>,
+}
+
+/// However the dialog goes (its own Back, a `surface` closing it, its
+/// page dropped), Options is uncovered: the debug state's chooser goes
+/// with it (its tiles go with [`ChooserDialog::alive`]).
+impl Drop for ChooserDialog {
+    fn drop(&mut self) {
+        if !self.done
+            && let Ok(mut st) = self.env.state.try_borrow_mut()
+        {
+            st.chooser = None;
+        }
+    }
 }
 
 impl ChooserDialog {
@@ -348,12 +368,16 @@ impl ChooserDialog {
             })
             .unwrap_or(0);
         let n = spec.tiles.len();
+        let alive = Rc::new(());
         ChooserDialog {
             env,
             spec,
             area,
             host,
-            stills: Stills::default(),
+            stills: Stills {
+                owner: Rc::downgrade(&alive),
+                ..Stills::default()
+            },
             shown: vec![false; n],
             live_shown: vec![false; n],
             places: Vec::new(),
@@ -363,6 +387,7 @@ impl ChooserDialog {
             scroll: 0.0,
             focus,
             done: false,
+            alive,
         }
     }
 
@@ -740,7 +765,10 @@ impl ChooserDialog {
         self.focus = i.min(n.saturating_sub(1));
         self.shown = vec![false; n];
         self.live_shown = vec![false; n];
-        self.stills = Stills::default();
+        self.stills = Stills {
+            owner: Rc::downgrade(&self.alive),
+            ..Stills::default()
+        };
         *root = self.build(cx);
         super::finish_all(root);
         cx.focus(Self::tile_name(self.focus));

@@ -108,6 +108,11 @@ fn rig(size: [f32; 2], design: [f32; 2]) -> Rig {
 
 /// Options on default settings stored at `level`.
 fn rig_at(size: [f32; 2], design: [f32; 2], level: Level) -> Rig {
+    rig_full(size, design, level, None)
+}
+
+/// [`rig_at`], over `base` where given.
+fn rig_full(size: [f32; 2], design: [f32; 2], level: Level, base: Option<Surfacer>) -> Rig {
     storage::install(Rc::new(MemoryStore::default()));
     Settings {
         level,
@@ -139,6 +144,10 @@ fn rig_at(size: [f32; 2], design: [f32; 2], level: Level) -> Rig {
     let mut h = Harness::new(DESIGN, size, 1.0, TextMode::Mirror);
     h.ui.set_design(design);
     h.ui.set_pads(model.borrow().world.connected.clone());
+    if let Some(base) = base {
+        h.push(base);
+        h.run(0.3);
+    }
     h.push(OptionsScreen::new(env, data, None).with_shell(shell, feed.clone()));
     h.run(0.3);
     Rig {
@@ -1689,4 +1698,63 @@ fn a_chooser_closed_as_options_warms_still_gives_its_tiles_up() {
     assert!(warm);
     let want = want.expect("the chooser's give-up kept");
     assert!(want.stills.is_empty(), "given up: {} stills", want.stills.len());
+}
+
+/// A screen under Options that brings itself back on demand, as a room's
+/// song select does for its due stage's Go (`Cx::surface`).
+struct Surfacer {
+    go: Rc<std::cell::Cell<bool>>,
+}
+
+impl crate::screen::Screen for Surfacer {
+    fn build(&mut self, _cx: &mut Cx) -> ddi_actor::Actor {
+        super::frame("Surfacer", Vec::new())
+    }
+
+    fn update(&mut self, _dt: f32, _root: &mut ddi_actor::Actor, cx: &mut Cx) {
+        if self.go.take() {
+            cx.surface();
+        }
+    }
+}
+
+/// A chooser closed by anything but its own Back gives its tiles up and
+/// uncovers Options all the same: through `Cx::surface` (a room's due
+/// stage's Go) and with the page gone (review 2, finding 2).
+#[test]
+fn a_chooser_closed_from_outside_gives_its_tiles_up_and_uncovers_options() {
+    let go = Rc::new(std::cell::Cell::new(false));
+    let mut r = rig_full([1280.0, 720.0], DESIGN, Level::Advanced, Some(Surfacer { go: go.clone() }));
+    r.section("Arrows");
+    r.row("skin.Colors");
+    r.h.key("Enter", "Enter");
+    r.h.run(0.3);
+    assert!(chooser(&r).is_some());
+    let asked = stills_asked(&r).expect("stills");
+    assert!(!asked.stills.is_empty());
+    assert!(asked.owner.upgrade().is_some(), "owned while it is open");
+    // The screen under Options surfaces: Options and its chooser leave.
+    go.set(true);
+    r.h.run(1.0);
+    assert!(
+        !r.h.ui.layers().iter().any(|l| l.name == super::chooser::NAME),
+        "the chooser's layer gone"
+    );
+    assert!(asked.owner.upgrade().is_none(), "its tiles given up");
+    assert!(chooser(&r).is_none(), "Options uncovered");
+}
+
+/// The page that held a chooser going (the web's navigation away): its
+/// tiles given up with it.
+#[test]
+fn a_chooser_gone_with_its_page_gives_its_tiles_up() {
+    let mut r = rig([1280.0, 720.0], DESIGN);
+    r.section("Arrows");
+    r.row("skin.Colors");
+    r.h.key("Enter", "Enter");
+    r.h.run(0.3);
+    let asked = stills_asked(&r).expect("stills");
+    assert!(asked.owner.upgrade().is_some());
+    drop(r);
+    assert!(asked.owner.upgrade().is_none());
 }

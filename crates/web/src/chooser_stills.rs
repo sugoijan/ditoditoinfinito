@@ -55,6 +55,9 @@ pub(crate) fn want(gfx: &Gfx, wanted: &Wanted) {
 /// `encoder`; whether stills still wait (frames go on meanwhile).
 pub(crate) fn step(gfx: &Gfx, encoder: &mut wgpu::CommandEncoder) -> bool {
     let (drawn, pending) = with(gfx, |s| {
+        // A chooser gone however it went (its page navigated away, a
+        // `surface` closing it): its tiles given up.
+        s.tidy();
         if !s.pending() {
             return (Vec::new(), false);
         }

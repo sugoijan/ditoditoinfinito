@@ -174,6 +174,8 @@ impl Gpu {
                     .set_external_image(&self.device, &source, Some(&texture));
             }
         }
+        // A chooser gone however it went: its tiles given up.
+        self.chooser.tidy();
         if !self.chooser.pending() {
             return;
         }
