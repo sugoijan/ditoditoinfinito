@@ -24,6 +24,22 @@ use std::path::{Path, PathBuf};
 
 use serde::{Deserialize, Serialize};
 
+/// A person's words (a source's, a pack's, an announcer's name) with
+/// each character that is no part of a file name on some system made
+/// `with`: `/ \ : * ? " < > |` and control characters. The rest of a
+/// name made from words is [`portable_name`]'s.
+pub fn name_chars(text: &str, with: char) -> String {
+    text.chars()
+        .map(|c| {
+            if c.is_control() || matches!(c, '/' | '\\' | ':' | '*' | '?' | '"' | '<' | '>' | '|') {
+                with
+            } else {
+                c
+            }
+        })
+        .collect()
+}
+
 /// A file or folder name made from a person's words (a song's title, an
 /// announcer's name), as every system takes it: no dots or spaces at
 /// its ends (Windows drops them, so the name made would not be the name
@@ -422,6 +438,13 @@ mod tests {
         for name in ["COM0", "COM10", "Console", "Auxiliary", "com", "Lpt", "コン", ""] {
             assert_eq!(portable_name(name), name);
         }
+    }
+
+    #[test]
+    fn characters_no_name_takes_are_replaced() {
+        use super::name_chars;
+        assert_eq!(name_chars("a/b\\c:d*e?f\"g<h>i|j\tk\u{7f}l", '_'), "a_b_c_d_e_f_g_h_i_j_k_l");
+        assert_eq!(name_chars("Mr. Clank ソース", ' '), "Mr. Clank ソース");
     }
 
     use super::*;

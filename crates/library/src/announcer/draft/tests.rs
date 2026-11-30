@@ -611,6 +611,9 @@ fn a_pack_s_folder_is_a_name_every_system_takes() {
     assert_eq!(file_safe("aux"), "_aux");
     assert_eq!(file_safe("Voice . "), "Voice");
     assert_eq!(file_safe("Mr. Clank"), "Mr. Clank");
+    // What is no part of a name made a space, the spaces then one each.
+    assert_eq!(file_safe("A/B:C*D?\"E<F>G|H\\I\tJ"), "A B C D E F G H I J");
+    assert_eq!(file_safe(&"x".repeat(100)), "x".repeat(80));
     let d = Draft {
         name: "NUL".into(),
         ..Draft::default()

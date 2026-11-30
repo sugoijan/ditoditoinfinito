@@ -800,16 +800,7 @@ impl Export {
 /// ends, no device name of Windows' ([`crate::path::portable_name`]), at
 /// most 80 characters.
 fn file_safe(name: &str) -> String {
-    let cleaned: String = name
-        .chars()
-        .map(|c| {
-            if c.is_control() || matches!(c, '/' | '\\' | ':' | '*' | '?' | '"' | '<' | '>' | '|') {
-                ' '
-            } else {
-                c
-            }
-        })
-        .collect();
+    let cleaned = crate::path::name_chars(name, ' ');
     let words: Vec<&str> = cleaned.split_whitespace().collect();
     let joined: String = words.join(" ").chars().take(80).collect();
     crate::path::portable_name(&joined)

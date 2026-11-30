@@ -151,17 +151,7 @@ pub fn hold_imports() -> std::sync::MutexGuard<'static, ()> {
 /// A folder or file name made from a song's or pack's (data): no
 /// separators or control characters, never empty or a dot's.
 fn name_of(text: &str, fallback: &str) -> String {
-    let cleaned: String = text
-        .chars()
-        .map(|c| {
-            if c.is_control() || matches!(c, '/' | '\\' | ':' | '*' | '?' | '"' | '<' | '>' | '|')
-            {
-                '_'
-            } else {
-                c
-            }
-        })
-        .collect();
+    let cleaned = ddi_library::path::name_chars(text, '_');
     let cleaned = cleaned.trim().trim_matches('.').trim().to_string();
     let cleaned: String = cleaned.chars().take(96).collect();
     if cleaned.is_empty() {
@@ -518,6 +508,20 @@ mod tests {
 
     use super::*;
     use crate::sources::Reach;
+
+    /// A folder's name from a source's or a pack's words: no separator or
+    /// control character, no dot or space at its ends, at most 96
+    /// characters, the fallback where nothing is left.
+    #[test]
+    fn a_folder_name_from_words() {
+        assert_eq!(name_of("Pack: A/B*?", "x"), "Pack_ A_B__");
+        assert_eq!(name_of("a\tb\u{7}c", "x"), "a_b_c");
+        assert_eq!(name_of("  ..Song..  ", "x"), "Song");
+        assert_eq!(name_of(" . . ", "fallback"), "fallback");
+        assert_eq!(name_of("", "fallback"), "fallback");
+        assert_eq!(name_of(&"é".repeat(200), "x"), "é".repeat(96));
+        assert_eq!(name_of("ソース", "x"), "ソース");
+    }
 
     /// Refused as values the screens word (the import's and a room's
     /// upload's backstops), never as English sentences.
