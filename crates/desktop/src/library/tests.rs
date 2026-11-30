@@ -798,6 +798,37 @@ fn zip_song(root: &Path, id: &str) -> LibSong {
     }
 }
 
+/// A zip's preview is taken out once into the previews folder, named by
+/// the song and the zip's stamp, held while in use, and found there the
+/// next time rather than written again.
+#[test]
+fn a_zips_preview_is_taken_out_once_and_held() {
+    let dir = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../target/scratch/cache-tests/previews-once");
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let zipped = dir.join("pack.zip");
+    zip(
+        &zipped,
+        &[("chart.sm", SM.as_bytes()), ("music.ogg", b"OggS music")],
+    );
+    let previews = dir.join("previews");
+    PREVIEWS.with(|d| *d.borrow_mut() = Some(previews.clone()));
+    let song = zip_song(&zipped, "once");
+    let first = prepare_preview(&song).unwrap();
+    let stamp = zip_stamp(&zipped).unwrap().replace(':', "-");
+    assert_eq!(first.music, previews.join(format!("once-{stamp}.ogg")));
+    assert_eq!(std::fs::read(&first.music).unwrap(), b"OggS music");
+    assert!(first.held.is_some(), "held while in use");
+    // Found, not written again.
+    std::fs::write(&first.music, b"kept").unwrap();
+    let again = prepare_preview(&song).unwrap();
+    assert_eq!(again.music, first.music);
+    assert_eq!(std::fs::read(&again.music).unwrap(), b"kept");
+    assert!(again.held.is_some());
+    PREVIEWS.with(|d| *d.borrow_mut() = None);
+}
+
 /// Previews taken out of zips are kept only while something uses them:
 /// resting on more songs than the folder keeps leaves it at its bound,
 /// the one still in use kept whatever its age.

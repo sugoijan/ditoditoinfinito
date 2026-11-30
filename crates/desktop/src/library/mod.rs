@@ -1811,30 +1811,17 @@ fn prepare_preview(s: &LibSong) -> Option<Prepared> {
     let (music, held) = if s.zip || in_level {
         let dir = previews_dir()?;
         let ext = ddi_library::ffr::music_extension(file).unwrap_or("ogg");
-        let stamp = if s.zip {
-            zip_stamp(&s.root)?.replace(':', "-")
-        } else {
-            let meta = std::fs::metadata(s.rooted(file).to_path(&s.root)?).ok()?;
-            format!("{}-{}", meta.len(), files::modified(&meta))
-        };
+        let stamp = preview_stamp(s, || s.rooted(file).to_path(&s.root))?;
         let key = format!("{}-", s.entry.id);
-        let out = dir.join(format!("{key}{stamp}.{ext}"));
-        // In use while the preview is (`Prepared::held`): marked before it
-        // is looked for, so a pass either took it before (it is taken out
-        // again) or keeps it.
-        let held = Arc::new(crate::cache::hold(&out));
-        crate::cache::touch(&out);
-        if !out.is_file() {
-            let bytes = match level_music {
+        cached_preview(&dir, &key, &format!("{stamp}.{ext}"), || {
+            Some(match level_music {
                 Some(mp3) => mp3,
                 None => {
                     let bytes = reader.read(&s.rooted(file)).ok()?;
                     ddi_library::ffr::music(file, bytes).ok()?.0
                 }
-            };
-            cache_preview(&dir, &key, &out, &bytes)?;
-        }
-        (out, Some(held))
+            })
+        })?
     } else {
         (s.rooted(file).to_path(&s.root)?, None)
     };
@@ -1865,20 +1852,9 @@ fn prepare_work_preview(s: &LibSong, w: &WorkRef) -> Option<Prepared> {
         }
         let (ext, _) = ddi_library::works::sniff_audio(&bytes);
         let dir = previews_dir()?;
-        let stamp = if s.zip {
-            zip_stamp(&s.root)?.replace(':', "-")
-        } else {
-            let meta = std::fs::metadata(w.music.to_path(&s.root)?).ok()?;
-            format!("{}-{}", meta.len(), files::modified(&meta))
-        };
+        let stamp = preview_stamp(s, || w.music.to_path(&s.root))?;
         let key = format!("{}-", s.entry.id);
-        let out = dir.join(format!("{key}{stamp}.{ext}"));
-        let held = Arc::new(crate::cache::hold(&out));
-        crate::cache::touch(&out);
-        if !out.is_file() {
-            cache_preview(&dir, &key, &out, &bytes)?;
-        }
-        (out, Some(held))
+        cached_preview(&dir, &key, &format!("{stamp}.{ext}"), || Some(bytes))?
     } else {
         (w.music.to_path(&s.root)?, None)
     };
@@ -1911,13 +1887,8 @@ fn prepare_fetched_preview(s: &LibSong, key: u64) -> Option<Prepared> {
                 .to_ascii_lowercase();
             let id = s.entry.id.replace(':', "-");
             let key = format!("{id}-");
-            let out = dir.join(format!("{key}{}.{ext}", bytes.len()));
-            let held = Arc::new(crate::cache::hold(&out));
-            crate::cache::touch(&out);
-            if !out.is_file() {
-                cache_preview(&dir, &key, &out, &bytes)?;
-            }
-            (out, Some(held))
+            let name = format!("{}.{ext}", bytes.len());
+            cached_preview(&dir, &key, &name, || Some(bytes))?
         }
     };
     Some(Prepared {
@@ -1942,6 +1913,36 @@ fn previews_dir() -> Option<PathBuf> {
         return Some(dir);
     }
     Some(cache_dir()?.join(crate::cache::plan::PREVIEWS))
+}
+
+/// A zip's stamp (its size and time, `:` made `-`) where the song is in
+/// one, else the stamp of its file `file` (its size and time).
+fn preview_stamp(s: &LibSong, file: impl FnOnce() -> Option<PathBuf>) -> Option<String> {
+    if s.zip {
+        return Some(zip_stamp(&s.root)?.replace(':', "-"));
+    }
+    let meta = std::fs::metadata(file()?).ok()?;
+    Some(format!("{}-{}", meta.len(), files::modified(&meta)))
+}
+
+/// The preview `<key><name>` in previews folder `dir`, in use while what
+/// is returned is held (`Prepared::held`), written from `bytes` (asked
+/// only then) where it is not there yet. Marked before it is looked for,
+/// so a pass of the cache either took it before (it is written again) or
+/// keeps it.
+fn cached_preview(
+    dir: &Path,
+    key: &str,
+    name: &str,
+    bytes: impl FnOnce() -> Option<Vec<u8>>,
+) -> Option<(PathBuf, Option<Arc<crate::cache::Held>>)> {
+    let out = dir.join(format!("{key}{name}"));
+    let held = Arc::new(crate::cache::hold(&out));
+    crate::cache::touch(&out);
+    if !out.is_file() {
+        cache_preview(dir, key, &out, &bytes()?)?;
+    }
+    Some((out, Some(held)))
 }
 
 /// Writes `bytes` as the preview `out` in `dir` (whole, then renamed)
