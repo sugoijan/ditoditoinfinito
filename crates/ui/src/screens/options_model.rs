@@ -3590,15 +3590,16 @@ fn percents() -> Rc<[String]> {
 }
 
 /// A long list of values (offsets, percentages) formatted once per
-/// language: the rows are made again at every change, and a stepper or a
-/// slider shows only the chosen one.
+/// language and level (a message may have an `.advanced` wording): the
+/// rows are made again at every change, and a stepper or a slider shows
+/// only the chosen one.
 fn formatted(list: &'static str, make: impl FnOnce() -> Rc<[String]>) -> Rc<[String]> {
-    /// By language and list.
-    type Lists = HashMap<(&'static str, &'static str), Rc<[String]>>;
+    /// By language, level and list.
+    type Lists = HashMap<(&'static str, bool, &'static str), Rc<[String]>>;
     thread_local! {
         static LISTS: RefCell<Lists> = RefCell::default();
     }
-    let key = (ddi_l10n::current().tag, list);
+    let key = (ddi_l10n::current().tag, ddi_l10n::advanced(), list);
     if let Some(values) = LISTS.with_borrow(|l| l.get(&key).cloned()) {
         return values;
     }
@@ -3935,6 +3936,20 @@ mod tests {
     use std::rc::Rc;
 
     use ddi_platform::storage::{self, Area, MemoryStore};
+
+    /// A long list is formatted once per language and level: a message
+    /// given an `.advanced` wording later shows each level its own, never
+    /// the one that formatted first (review 2).
+    #[test]
+    fn a_formatted_list_is_kept_per_level() {
+        let make = || -> Rc<[String]> {
+            vec![if ddi_l10n::advanced() { "advanced" } else { "plain" }.to_string()].into()
+        };
+        let plain = ddi_l10n::at_level(false, || formatted("level-test", make));
+        let advanced = ddi_l10n::at_level(true, || formatted("level-test", make));
+        assert_eq!(&*plain, ["plain".to_string()]);
+        assert_eq!(&*advanced, ["advanced".to_string()]);
+    }
 
     #[test]
     fn devices_are_named_from_their_facts_their_ids_or_as_kept() {

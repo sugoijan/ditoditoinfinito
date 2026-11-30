@@ -210,6 +210,11 @@ pub fn level_of(id: &str) -> Option<Level> {
 /// count.
 pub fn advanced_in_effect(s: &Settings) -> bool {
     use super::options_model::{OptionsModel, World};
+    // The rows are the web's world's (`World::default()`), on desktop
+    // too: no Advanced row is desktop's alone with an effect today. One
+    // added (a row only `Platform::Desktop` makes) would be missed here
+    // for desktop's settings unless it is checked directly below, as the
+    // pump skin and the skins' and announcers' values are.
     let model = OptionsModel::new(
         Settings {
             level: Advanced,

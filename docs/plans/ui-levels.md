@@ -2243,3 +2243,11 @@ reveal (round RL), a line each:
   (`an_effect_leaves_the_threads_judgment_words`); the offscreen Options
   tests wait for the skin a frame at a time, as `choosers_offscreen`
   does, rather than for 2.5 s.
+- Options' long value lists are formatted once per language and level
+  (`formatted()`; latent: neither list has an `.advanced` wording yet),
+  `options_model::tests::a_formatted_list_is_kept_per_level`;
+  `advanced_in_effect` says what a desktop-only Advanced row would need.
+  Calibration's Basic sentence still names the devices seen last, not
+  those in use: the web knows a device only from a play's sound, and
+  desktop's current one (`devices::Devices`' last) would have to reach
+  the page's builder through both shells; left as it is.
