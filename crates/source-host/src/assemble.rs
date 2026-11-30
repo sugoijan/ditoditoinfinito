@@ -767,16 +767,7 @@ pub fn read_songs(
         .enumerate()
         .map(|(n, s)| {
             let id = key.song_id(n);
-            let digests: Option<Vec<String>> = s
-                .entry
-                .charts
-                .iter()
-                .filter(|c| c.derivation.is_none())
-                .map(|c| c.digest.map(|d| d.to_string()))
-                .collect();
-            let song_key = digests
-                .filter(|d| !d.is_empty())
-                .map(|d| ddi_library::share::song_key(d.iter().map(String::as_str)));
+            let song_key = s.entry.song_key();
             let mut entry = s.entry;
             entry.id = id.clone();
             FetchedSong {

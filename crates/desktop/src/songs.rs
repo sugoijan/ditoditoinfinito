@@ -637,17 +637,7 @@ impl Songs {
         songs
             .into_iter()
             .chain(self.bundled.iter())
-            .filter_map(|e| {
-                let digests: Option<Vec<String>> = e
-                    .charts
-                    .iter()
-                    .filter(|c| c.derivation.is_none())
-                    .map(|c| c.digest.map(|d| d.to_string()))
-                    .collect();
-                digests
-                    .filter(|d| !d.is_empty())
-                    .map(|d| ddi_library::share::song_key(d.iter().map(String::as_str)))
-            })
+            .filter_map(|e| e.song_key())
             .collect()
     }
 

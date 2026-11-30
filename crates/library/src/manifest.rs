@@ -180,6 +180,19 @@ impl ManifestEntry {
             .unwrap_or(&self.music)
     }
 
+    /// The song's content as a room's song list and a found song name it
+    /// ([`crate::share::song_key`]): its original charts' digests; none
+    /// where one has no digest or it has no original chart.
+    pub fn song_key(&self) -> Option<String> {
+        let digests: Vec<String> = self
+            .charts
+            .iter()
+            .filter(|c| c.derivation.is_none())
+            .map(|c| c.digest.map(|d| d.to_string()))
+            .collect::<Option<_>>()?;
+        (!digests.is_empty()).then(|| crate::share::song_key(digests.iter().map(String::as_str)))
+    }
+
     /// Whether stored chart data should be reread to add missing versions.
     pub fn needs_chart_variants(&self) -> bool {
         self.variants_version < VARIANTS_VERSION
@@ -606,6 +619,38 @@ mod tests {
 #NOTES:\n     dance-single:\n     :\n     Hard:\n     9:\n     0,0,0,0,0:\n1000\n0100\n0010\n0001\n;\n\
 #NOTES:\n     pump-couple:\n     :\n     Easy:\n     2:\n     0,0,0,0,0:\n10000\n01000\n00100\n00010\n;\n\
 #NOTES:\n     dance-single:\n     :\n     Easy:\n     3:\n     0,0,0,0,0:\n1000\n0000\n0010\n0000\n;\n";
+
+    /// The song key is the share's key of the original charts' digests,
+    /// a derived chart's left out; none where a digest is missing or no
+    /// chart is original.
+    #[test]
+    fn an_entrys_song_key_is_its_original_charts_digests() {
+        let song = parse_sm(SM).unwrap();
+        let entry = summarize(EntryMeta::default(), &song);
+        let digests: Vec<String> = entry
+            .charts
+            .iter()
+            .map(|c| c.digest.expect("summarized with digests").to_string())
+            .collect();
+        assert!(!digests.is_empty());
+        let key = crate::share::song_key(digests.iter().map(String::as_str));
+        assert_eq!(entry.song_key(), Some(key.clone()));
+        let mut derived = entry.clone();
+        let mut extra = derived.charts[0].clone();
+        extra.derivation = Some(ddi_chart::simplify::Derivation::WithoutOnigiri { source: 0 });
+        extra.digest = Some(song.chart_digest(1));
+        derived.charts.push(extra);
+        assert_eq!(derived.song_key(), Some(key));
+        let mut missing = entry.clone();
+        missing.charts[0].digest = None;
+        assert_eq!(missing.song_key(), None);
+        let mut only_derived = derived.clone();
+        only_derived.charts.retain(|c| c.derivation.is_some());
+        assert_eq!(only_derived.song_key(), None);
+        let mut none = entry.clone();
+        none.charts.clear();
+        assert_eq!(none.song_key(), None);
+    }
 
     #[test]
     fn a_preview_that_is_not_a_number_is_none() {

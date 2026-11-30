@@ -1189,10 +1189,6 @@ fn found(
         .iter()
         .filter(|c| c.derivation.is_none())
         .collect();
-    let digests: Option<Vec<String>> = originals
-        .iter()
-        .map(|c| c.digest.map(|d| d.to_string()))
-        .collect();
     let bpm: Vec<f64> = entry
         .bpm
         .split('-')
@@ -1226,9 +1222,7 @@ fn found(
         },
         size: Some(size),
         revision,
-        song_key: digests
-            .filter(|d| !d.is_empty())
-            .map(|d| ddi_library::share::song_key(d.iter().map(String::as_str))),
+        song_key: entry.song_key(),
         ..ItemMeta::default()
     };
     let haystack = haystack(
