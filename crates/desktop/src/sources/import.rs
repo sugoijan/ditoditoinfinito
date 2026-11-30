@@ -504,13 +504,7 @@ pub fn import_into(
         ids,
     });
     if let Ok(json) = serde_json::to_vec_pretty(&list) {
-        if let Some(parent) = places.catalog.parent() {
-            let _ = std::fs::create_dir_all(parent);
-        }
-        let tmp = places.catalog.with_extension("json.part");
-        if std::fs::write(&tmp, json).is_ok() {
-            let _ = std::fs::rename(&tmp, &places.catalog);
-        }
+        let _ = crate::paths::write_whole(&places.catalog, &json);
     }
     Ok(songs.len())
 }
