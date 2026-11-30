@@ -808,7 +808,10 @@ fn the_previews_folder_keeps_its_bound_over_a_session() {
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
     let zipped = dir.join("pack.zip");
-    zip(&zipped, &[("chart.sm", SM.as_bytes()), ("music.ogg", b"OggS music")]);
+    zip(
+        &zipped,
+        &[("chart.sm", SM.as_bytes()), ("music.ogg", b"OggS music")],
+    );
     let previews = dir.join("previews");
     PREVIEWS.with(|d| *d.borrow_mut() = Some(previews.clone()));
     // The first song's preview still in use (playing) throughout.

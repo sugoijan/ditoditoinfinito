@@ -266,6 +266,9 @@ pub enum Tried {
     InUse,
     /// It could not be moved (kept as it is).
     Failed,
+    /// A play started: the pass stops here, what is left goes at the
+    /// next.
+    Later,
 }
 
 /// A pass over the folder.
@@ -276,12 +279,14 @@ pub struct Pass {
     pub after: u64,
     /// Which went, in the order they went.
     pub gone: Vec<usize>,
+    /// It stopped for a play before it was done ([`Tried::Later`]).
+    pub yielded: bool,
 }
 
 /// Units going, least recently used first, until `units` take at most
 /// `cap` bytes or nothing more may go: `go` asked of each (it says
-/// whether something uses it, and moves it away). A cap of 0 is Clear
-/// now.
+/// whether something uses it, and moves it away; or that the pass stops,
+/// a play having started). A cap of 0 is Clear now.
 pub fn prune(
     units: &[Unit],
     cap: u64,
@@ -292,19 +297,28 @@ pub fn prune(
     let before = total(units);
     let mut after = before;
     let mut gone = Vec::new();
+    let mut yielded = false;
     for i in order(units, now, process) {
         if after <= cap {
             break;
         }
-        if go(&units[i]) == Tried::Gone {
-            after = after.saturating_sub(units[i].bytes);
-            gone.push(i);
+        match go(&units[i]) {
+            Tried::Gone => {
+                after = after.saturating_sub(units[i].bytes);
+                gone.push(i);
+            }
+            Tried::Later => {
+                yielded = true;
+                break;
+            }
+            Tried::InUse | Tried::Failed => {}
         }
     }
     Pass {
         before,
         after,
         gone,
+        yielded,
     }
 }
 

@@ -1418,14 +1418,15 @@ impl Shell {
     fn poll_once(&mut self) -> Polled {
         // The library's news (its scan woke the loop), and the options
         // screen open over it.
+        // The cache folder's pass goes on only while no play runs (with a
+        // library or without).
+        crate::cache::set_quiet(self.play.playing());
         if let Some(songs) = &self.songs {
             // Stale plays worked out again (song select's bests follow
             // in the poll), never during a play.
             songs.rework(self.play.playing(), !self.play.idle());
             // Nothing new starts in a song source during a play.
             songs.sources_quiet(self.play.playing());
-            // Nor does the cache folder's pass go on.
-            crate::cache::set_quiet(self.play.playing());
             // Chart ratings, never started during a play.
             self.ratings
                 .poll(self.play.playing(), songs.wake.borrow().as_ref());

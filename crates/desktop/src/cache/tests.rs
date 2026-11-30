@@ -176,7 +176,9 @@ fn only_the_app_s_kinds_are_counted_and_cleared() {
         ]
     );
     // Clear now, the source check's store an hour idle.
-    let Done { used, kept, freed } = pass(&root, Some(0), u64::MAX / 2);
+    let Done {
+        used, kept, freed, ..
+    } = pass(&root, Some(0), u64::MAX / 2);
     assert_eq!(freed, 770 + 80 + 400 + 60 + 50 + 1100 + 10);
     assert_eq!(used, 5 + 40 + 5 + 2000 + 3000);
     assert_eq!(kept, used);
@@ -303,7 +305,7 @@ fn the_trash_removes_links_as_themselves() {
     file(&outside.join("a"), 10);
     std::fs::create_dir_all(root.join(plan::TRASH)).unwrap();
     std::os::unix::fs::symlink(&outside, root.join(plan::TRASH).join("x")).unwrap();
-    super::empty_trash(&root);
+    super::empty_trash(&root, &|| false);
     assert!(!root.join(plan::TRASH).join("x").exists());
     assert!(outside.join("a").exists());
 }
@@ -399,4 +401,29 @@ fn discard_never_deletes_through_a_link() {
     assert!(super::discard_in(&root, &root.join("rooms"), false).unwrap());
     assert!(std::fs::symlink_metadata(root.join("rooms")).is_err());
     assert!(outside.join("store/a").exists());
+}
+
+/// A play that starts during a pass stops it at the next unit: what is
+/// left (and the trash) waits for the next pass.
+#[test]
+fn a_pass_yields_to_a_play_that_starts_during_it() {
+    let root = folder("yields");
+    for (name, at) in [("a", 100), ("b", 200), ("c", 300)] {
+        let f = root.join("shares").join(name).join("0/song/a.ogg");
+        file(&f, 1000);
+        written_at(&f, at);
+    }
+    // Quiet from the second ask on: the play started as the first went.
+    let asked = std::cell::Cell::new(0);
+    let quiet = || {
+        asked.set(asked.get() + 1);
+        asked.get() > 1
+    };
+    super::pass_unless(&root, Some(0), NOW, &quiet);
+    let left = |dir: &str| std::fs::read_dir(root.join(dir)).map_or(0, |d| d.count());
+    assert_eq!(left("shares"), 2, "one went, the rest wait");
+    assert_eq!(left(plan::TRASH), 1, "nothing deleted during the play");
+    let d = super::pass_unless(&root, Some(0), NOW, &|| false);
+    assert_eq!(d.freed, 2000);
+    assert_eq!((left("shares"), left(plan::TRASH)), (0, 0));
 }

@@ -10,7 +10,7 @@
 //! `.ddi-trash/` under the same lock that marks a thing in use, so a
 //! thing is either kept or gone before anything starts using it again,
 //! and is deleted after, off the frame; nothing happens during a play
-//! ([`set_quiet`]). Clear now ([`DesktopCache`]) is a pass with a cap of
+//! ([`set_quiet`]: a pass a play starts during stops at its next unit). Clear now ([`DesktopCache`]) is a pass with a cap of
 //! nothing.
 
 pub mod plan;
@@ -263,10 +263,20 @@ fn now_s() -> u64 {
 }
 
 /// The passes' thread: each ask answered (those waiting with it taken
-/// together), never while a play runs.
+/// together), never while a play runs: a pass a play started during
+/// stops at its next unit, and goes on once the play ends.
 fn run(root: &Path, rx: &Receiver<Ask>) {
-    while let Ok(first) = rx.recv() {
-        let mut asks = vec![first];
+    let mut carried = Vec::new();
+    let mut freed_before = 0;
+    loop {
+        let mut asks = if carried.is_empty() {
+            match rx.recv() {
+                Ok(first) => vec![first],
+                Err(_) => return,
+            }
+        } else {
+            std::mem::take(&mut carried)
+        };
         loop {
             while let Ok(a) = rx.try_recv() {
                 asks.push(a);
@@ -283,13 +293,27 @@ fn run(root: &Path, rx: &Receiver<Ask>) {
         let clear = asks.iter().any(|a| matches!(a, Ask::Clear));
         let prune = clear || asks.iter().any(|a| matches!(a, Ask::Prune));
         let cap = if clear { 0 } else { state().cap };
-        let done = pass(root, prune.then_some(cap), now_s());
+        let quiet = || QUIET.load(Ordering::Relaxed);
+        let done = pass_unless(root, prune.then_some(cap), now_s(), &quiet);
+        if done.yielded {
+            // Asked again, to be answered once the play ends.
+            freed_before += done.freed;
+            carried.push(if clear {
+                Ask::Clear
+            } else if prune {
+                Ask::Prune
+            } else {
+                Ask::Measure
+            });
+            continue;
+        }
         let mut s = state();
         s.view.measured = Some((done.used, done.kept));
         if clear {
             s.view.clearing = false;
-            s.view.cleared = Some(done.freed);
+            s.view.cleared = Some(freed_before + done.freed);
         }
+        freed_before = 0;
         s.version += 1;
     }
 }
@@ -302,18 +326,41 @@ pub(crate) struct Done {
     pub used: u64,
     pub kept: u64,
     pub freed: u64,
+    /// It stopped for a play before it was done: `used` and `kept` are
+    /// not known then.
+    pub yielded: bool,
 }
 
 /// One pass over the cache folder at `root`: the trash emptied, the
 /// folder read, and where `cap` is given what is over it removed (0:
 /// everything not in use), at `now` (seconds since the epoch).
+#[cfg(test)]
 pub(crate) fn pass(root: &Path, cap: Option<u64>, now: u64) -> Done {
-    empty_trash(root);
+    pass_unless(root, cap, now, &|| false)
+}
+
+/// [`pass`], stopped at its next unit or trash entry once `quiet` says a
+/// play runs ([`Done::yielded`]): what is left waits for the next pass.
+pub(crate) fn pass_unless(
+    root: &Path,
+    cap: Option<u64>,
+    now: u64,
+    quiet: &dyn Fn() -> bool,
+) -> Done {
+    let stopped = Done {
+        yielded: true,
+        ..Done::default()
+    };
+    if !empty_trash(root, quiet) {
+        return stopped;
+    }
     let process = std::process::id();
     let mut units = plan::scan(root);
     let mut freed = 0;
     if let Some(cap) = cap {
-        let pass = plan::prune(&units, cap, now, process, |u| go(root, u));
+        let pass = plan::prune(&units, cap, now, process, |u| {
+            if quiet() { Tried::Later } else { go(root, u) }
+        });
         if !pass.gone.is_empty() {
             eprintln!(
                 "cache: {} item(s) removed, {} MB to {} MB (cap {} MB)",
@@ -324,17 +371,23 @@ pub(crate) fn pass(root: &Path, cap: Option<u64>, now: u64) -> Done {
             );
         }
         freed = pass.before - pass.after;
+        if pass.yielded {
+            return Done { freed, ..stopped };
+        }
         let mut gone = pass.gone;
         gone.sort_unstable();
         for i in gone.into_iter().rev() {
             units.remove(i);
         }
-        empty_trash(root);
+        if !empty_trash(root, quiet) {
+            return Done { freed, ..stopped };
+        }
     }
     Done {
         used: plan::total(&units),
         kept: plan::kept(&units, now, process, |u| in_use(&u.path)),
         freed,
+        yielded: false,
     }
 }
 
@@ -403,7 +456,10 @@ fn plain_way(root: &Path, path: &Path) -> std::io::Result<()> {
             return Err(std::io::Error::other("a link on the way"));
         }
     }
-    if !matches!(rel.components().next_back(), Some(std::path::Component::Normal(_))) {
+    if !matches!(
+        rel.components().next_back(),
+        Some(std::path::Component::Normal(_))
+    ) {
         return Err(std::io::Error::other("not a plain path"));
     }
     Ok(())
@@ -428,16 +484,20 @@ fn to_trash(root: &Path, path: &Path) -> std::io::Result<()> {
 }
 
 /// What the trash holds deleted, each entry as itself (a link is
-/// removed, never followed).
-pub(crate) fn empty_trash(root: &Path) {
+/// removed, never followed), until `quiet` says a play runs: whether it
+/// was emptied (`false`: it stopped for the play).
+pub(crate) fn empty_trash(root: &Path, quiet: &dyn Fn() -> bool) -> bool {
     let trash = root.join(plan::TRASH);
     if !std::fs::symlink_metadata(&trash).is_ok_and(|m| m.is_dir()) {
-        return;
+        return true;
     }
     let Ok(entries) = std::fs::read_dir(&trash) else {
-        return;
+        return true;
     };
     for e in entries.flatten() {
+        if quiet() {
+            return false;
+        }
         let p = e.path();
         let removed = match e.file_type() {
             Ok(t) if t.is_dir() => std::fs::remove_dir_all(&p),
@@ -447,6 +507,7 @@ pub(crate) fn empty_trash(root: &Path) {
             eprintln!("cache: deleting {}: {e}", p.display());
         }
     }
+    true
 }
 
 /// The experimental settings' view of the cache folder

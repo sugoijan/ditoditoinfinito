@@ -1488,7 +1488,9 @@ a share's `.ddi-used`, a movie's or a preview's file), never one in use
 `cache::hold`, while what holds it lasts: an import running, a play's or
 the preview's movie, a preview made ready or playing), until
 they fit or nothing more may go. Clear now is the same with a cap of
-nothing. Nothing happens during a play (`cache::set_quiet`).
+nothing. Nothing happens during a play (`cache::set_quiet`): a pass a
+play starts during stops at its next unit or trash entry, and what is
+left goes once the play ends.
 
 **Safe by construction.** A unit goes by a rename into
 `<cache folder>/.ddi-trash/`, decided under the lock that marks a thing
