@@ -46,12 +46,16 @@ pub const NAME: &str = "experimental";
 /// here is not undone by the next one made there.
 pub type Store = Rc<dyn Fn(&mut dyn FnMut(&mut Settings)) -> Settings>;
 
-/// The stored settings: loaded, edited, saved. Returns them as kept.
+/// The stored settings: loaded, edited, saved where the edit changed
+/// them (a read writes nothing). Returns them as kept.
 pub fn stored() -> Store {
     Rc::new(|edit| {
-        let mut s = Settings::load();
+        let loaded = Settings::load();
+        let mut s = loaded.clone();
         edit(&mut s);
-        s.save();
+        if s != loaded {
+            s.save();
+        }
         s
     })
 }
@@ -514,6 +518,35 @@ mod tests {
             let flag: String = pm::experimental_flag(UiText::data(share.desktop_flag)).into();
             assert_eq!(t.contains(&flag), platform == Platform::Desktop);
         }
+    }
+
+    /// The stored settings' store reads them without writing them (a
+    /// read leaves the stored text as it was, a field of another version
+    /// kept), and keeps an edit as before.
+    #[test]
+    fn the_stored_settings_are_read_without_a_write() {
+        use crate::state::settings::KEY;
+        use ddi_platform::storage::Area;
+        storage::install(Rc::new(MemoryStore::default()));
+        settings::forget_all_given();
+        let kept = Settings {
+            speed: 3.0,
+            level_decided: true,
+            ..Settings::default()
+        };
+        kept.save();
+        // As it loads (sanitized, and stored so).
+        let kept = Settings::load();
+        let text = storage::get(Area::Local, KEY)
+            .unwrap()
+            .replacen('{', r#"{"from_another_version":1,"#, 1);
+        storage::set(Area::Local, KEY, &text).unwrap();
+        let store = stored();
+        assert_eq!(current(&store), kept);
+        assert_eq!(Settings::load(), kept, "read as stored");
+        assert_eq!(storage::get(Area::Local, KEY).as_deref(), Some(text.as_str()), "not written");
+        store(&mut |s| apply(&Press::Turn("rooms.watch_link".into(), true), s));
+        assert!(Settings::load().multiplayer_watch_link, "an edit kept");
     }
 
     /// Turned on, a switch is kept, says it differs from its default, and
