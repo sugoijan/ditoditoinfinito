@@ -1328,7 +1328,7 @@ fn inbox_of(requests: &[UiRequest]) -> (Option<super::chooser::Stills>, bool) {
 }
 
 #[test]
-fn a_chooser_opens_from_its_row_follows_the_focus_and_picks() {
+fn a_chooser_opens_from_its_row_moves_its_focus_and_picks() {
     use ddi_engine::transform::AtOnce;
     let mut r = rig([1280.0, 720.0], DESIGN);
     r.section("Play");

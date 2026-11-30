@@ -3,26 +3,27 @@
 //! opened over Options from a row that has one (Enter, Start, a tap on
 //! its label or its mark; Left and Right still step the row in place).
 //!
-//! - **Tiles**: one a choice, in a grid over the rows' area, the field
-//!   preview's panel left uncovered beside it (below it on an upright
-//!   phone); the chosen one marked, the focus on it at first. A tile's
-//!   picture is a still the shell's field preview draws once for that
-//!   choice ([`Picture::Still`], [`Stills`]: the tile shows its name and
+//! - **Tiles**: one a choice, in a grid over the whole area between the
+//!   header and the footer, Options' field preview covered (round CH3);
+//!   the chosen one marked, the focus on it at first. A tile's picture is
+//!   a still the shell's field preview draws once for that choice
+//!   ([`Picture::Still`], [`Stills`]: the tile shows its name and
 //!   "Drawing…" until it is in, and fills in as it comes, never waiting
-//!   for the others), or a drawing made here by the 2D pass
-//!   ([`Picture::Drawn`]).
-//! - **The preview follows the focus**: the focused choice is shown live
-//!   in the field preview's panel ([`Host::follow`]) and the setting
-//!   again when the chooser closes without a pick.
+//!   for the others), drawn live where the chooser's [`Liveness`] says,
+//!   or a drawing made here by the 2D pass ([`Picture::Drawn`]).
 //! - **Keys, pads and touch**: the arrows (a pad's directions) move,
 //!   the shoulders (Tab) go to the previous and the next tile, Enter
-//!   (Start, a tap) picks and closes, Back (a tap outside, Close) closes
-//!   without a change. A wheel or a drag scrolls a grid taller than its
-//!   room.
+//!   (Start, a tap) picks, Back (a tap outside, Close) closes without a
+//!   change. A wheel or a drag scrolls a grid taller than its room.
 //! - **Groups**: a chooser may set more than one row (Behind the field's
 //!   two strips): each group is a row's choices under its heading, the
-//!   tiles of one showing the other's value as it is; a pick sets its
-//!   own row and closes, as every pick does.
+//!   tiles of one showing the other's value as it is. A pick in a chooser
+//!   of one strip closes it; in one of two strips it is stored at once
+//!   and the chooser stays open, the focus on the choice picked, until
+//!   Done or Back ([`STAYS_OPEN`]).
+//! - **However it goes** (its own Back, a `surface` closing it, its page
+//!   dropped), its tiles are given up ([`Stills::owner`]) and Options
+//!   uncovered.
 
 use std::cell::{Cell, RefCell};
 use std::collections::HashSet;

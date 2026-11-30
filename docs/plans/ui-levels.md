@@ -1883,7 +1883,7 @@ put on the stills' preview and, the first time, that preview's renderer
 being made (on WebGL2 its shaders). Nothing of it runs in a play: no
 chooser opens there.
 
-**Tests.** `options_tests::a_chooser_opens_from_its_row_follows_the_focus_and_picks`,
+**Tests.** `options_tests::a_chooser_opens_from_its_row_moves_its_focus_and_picks`,
 `back_leaves_a_chooser_with_nothing_changed_and_its_stills_given_up`
 (a controller's confirm and Back, the stills asked for and one filled
 in), `a_tap_on_a_rows_mark_opens_its_chooser_and_a_tap_outside_closes_it`,

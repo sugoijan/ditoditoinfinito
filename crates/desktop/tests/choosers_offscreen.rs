@@ -33,7 +33,7 @@ const CHOOSERS: [(&str, &str); 8] = [
 ];
 
 #[test]
-fn choosers_open_fill_in_follow_and_leave_nothing_changed() {
+fn choosers_open_fill_in_and_leave_nothing_changed() {
     common::indexes();
     let Some(adapter) = common::gpu::adapter_or_skip() else {
         return;
