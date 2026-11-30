@@ -1377,3 +1377,26 @@ fn a_stored_item_fetched_again_takes_the_lower_level_it_says_now() {
     assert_eq!(level(Some(Reach::Play), h), Some(Reach::Play), "lowered");
     assert_eq!(level(Some(Reach::Keep), h), Some(Reach::Play), "never raised");
 }
+
+/// What `--source-check` does with its store of its own (desktop's
+/// `sources::check`: plugins started, their Hellos taken, a search, a
+/// crash, the host shut down) writes nothing into the store's folder: a
+/// check killed at any point leaves no `sources-check-<process>` behind
+/// (code review 2, find-songs' suspicion; refuted). Only a fetch puts
+/// anything there.
+#[test]
+fn a_host_that_fetches_nothing_writes_nothing_into_its_store() {
+    let mut r = plain("check-store", &["crash"]);
+    let store = r.root.join("cache/sources");
+    let h = &mut r.host;
+    assert!(h.start("example"));
+    until_ready(h);
+    let op = h.request("example", search("", 10));
+    until_end(h, op, LONG);
+    assert!(h.start("crash"));
+    let op = h.request("crash", search("", 10));
+    until_end(h, op, LONG);
+    assert!(!store.exists(), "{store:?}");
+    h.shutdown();
+    assert!(!store.exists(), "{store:?}");
+}
