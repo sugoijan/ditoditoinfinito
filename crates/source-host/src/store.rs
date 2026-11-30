@@ -227,7 +227,8 @@ struct Item {
     disk: u64,
     owned: Vec<PathBuf>,
     /// Changed whenever its files move, so a spill made outside the lock
-    /// lands only on what it read.
+    /// lands only on what it read: from the store's one count, never
+    /// the same for two copies of an item ([`Store::next_generation`]).
     generation: u64,
 }
 
@@ -262,6 +263,8 @@ pub struct Store {
     folders: u64,
     /// Moves whenever an item comes or goes ([`Store::generation`]).
     changes: u64,
+    /// The last item generation given.
+    generations: u64,
     /// Where folders let go are sent to be deleted ([`Store::shared`]).
     deleter: Option<Deleter>,
 }
@@ -323,6 +326,7 @@ impl Store {
             tick: 0,
             folders: 0,
             changes: 0,
+            generations: 0,
             deleter: None,
         }
     }
@@ -383,6 +387,11 @@ impl Store {
     pub fn new_folder(&mut self, what: &str) -> PathBuf {
         self.folders += 1;
         self.root.join(format!("{what}-{}", self.folders))
+    }
+
+    fn next_generation(&mut self) -> u64 {
+        self.generations += 1;
+        self.generations
     }
 
     fn touch(&mut self) -> u64 {
@@ -510,6 +519,7 @@ impl Store {
         }
         self.changes += 1;
         let used = self.touch();
+        let generation = self.next_generation();
         self.items.insert(
             key,
             Item {
@@ -521,7 +531,7 @@ impl Store {
                 memory: assembled.memory,
                 disk: assembled.disk,
                 owned: assembled.owned,
-                generation: 0,
+                generation,
             },
         );
         self.items[&key].songs.clone()
@@ -660,6 +670,12 @@ pub fn hold(store: &SharedStore, key: ItemKey) -> Option<Hold> {
 /// the lock; `false` where the cache folder has no room (it stays in
 /// memory) or writing failed.
 pub fn spill(store: &SharedStore, key: ItemKey) -> bool {
+    spill_with(store, key, || {})
+}
+
+/// [`spill`], `between` run after the files are written and before they
+/// land (the tests' moment for what another thread may do meanwhile).
+fn spill_with(store: &SharedStore, key: ItemKey, between: impl FnOnce()) -> bool {
     let (dir, generation, memory_files) = {
         let Ok(mut s) = store.lock() else {
             return false;
@@ -693,6 +709,7 @@ pub fn spill(store: &SharedStore, key: ItemKey) -> bool {
             Some((path.clone(), file))
         })
         .collect();
+    between();
     let Ok(mut s) = store.lock() else {
         return false;
     };
@@ -716,9 +733,12 @@ pub fn spill(store: &SharedStore, key: ItemKey) -> bool {
     let freed = item.memory;
     item.memory = 0;
     item.disk += bytes;
-    item.generation += 1;
     item.owned.push(dir);
     s.memory = s.memory.saturating_sub(freed);
+    let generation = s.next_generation();
+    if let Some(item) = s.items.get_mut(&key) {
+        item.generation = generation;
+    }
     true
 }
 
@@ -942,6 +962,24 @@ mod tests {
         assert_eq!(s.origin(key).unwrap().reach, Reach::Play, "its newest word narrows it");
         drop(s);
         drop(held);
+    }
+
+    /// A spill lands only on the copy it read: one let go and fetched
+    /// again while its files were written keeps its own (code review 2's
+    /// suspicion: a new item's generation started at 0 again, as the old
+    /// one's had, and the old spill landed on it).
+    #[test]
+    fn a_spill_never_lands_on_an_item_put_in_since() {
+        let (store, _) = store("spill-again", SMALL);
+        let key = item(&store, 1, 100);
+        let landed = spill_with(&store, key, || {
+            assert!(store.lock().unwrap().remove(key));
+            item(&store, 1, 50);
+        });
+        assert!(landed, "written; not landed");
+        let s = store.lock().unwrap();
+        assert!(!s.on_disk(key), "the new copy keeps its files");
+        assert_eq!((s.usage().memory, s.usage().disk), (50, 0));
     }
 
     #[test]
