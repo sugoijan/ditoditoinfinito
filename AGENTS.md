@@ -558,24 +558,41 @@ Rust and the browser are implementation details, not advertised features.
   confirm or a tap on the row's label, value or mark, Left and Right
   still stepping the row; the chooser over the whole area between the
   header and the footer, the field preview covered and not drawn
-  (round CH3); a tile a still, `UiRequest::Stills`, drawn by the
+  (round CH3); the start prompt's play options' rows open the same
+  choosers over the prompt, by the same presses, a pick this play's
+  option, the countdown stopped as by any other choice and the chooser
+  closed as the play starts (round CH5,
+  `PromptScreen::with_choosers`, `prompt_options::chooser_source`,
+  `PlayOptions::chooser`: only the strips of rows the prompt shows); a
+  tile a still, `UiRequest::Stills`, drawn by the
   shell's own preview, `ddi_shell::stills`, kept for the session, or a
-  drawing of the 2D pass (the judgment words, the touch controls); a
+  drawing of the 2D pass (the judgment words, the touch controls, Off
+  of Generated background), or one that moves where it is live
+  (`chooser::Picture::Moving`: the cursor's art, charging); a
   still's framing its entry's, `StillPicture::field` (the field
-  preview, the background at each side: Behind the arrows) or
+  preview, the background at each side: Behind the arrows),
   `field_alone` (the lanes the tile's width, a made-up phrase,
   `ddi_engine::demo::Phrase`, in the player's skin,
-  `FieldPreview::draw_phrase`: Arrows' and Note colors' a showcase of
-  every kind of note, `options_choosers::showcase`; Limit jumps', Fewer
-  notes' and No long notes' through the game's own transform, the
+  `FieldPreview::draw_phrase`, the player's Appearance on its notes and
+  the lane covers over them: Arrows', Pump single's and Note colors' a
+  showcase of every kind of note, `options_choosers::showcase`, those
+  two left out there; Appearance's and Lane cover's a stream of notes
+  travelling the whole field, `options_choosers::travel`; Limit jumps',
+  Fewer notes' and No long notes' through the game's own transform, the
   notes left out faint by their opacity, each group some choice changes
   outlined whole, in the theme's `Chooser.Simplified` where the tile's
   choice simplified it, else `Chooser.Kept` (or the rest darkened,
-  `options_choosers::PHRASE_MARK`)); whether
-  tiles move its entry's too, `chooser::Liveness` (Note colors every
-  tile, on one clock, `Stills::clock`; Arrows the focused one; the rest
+  `options_choosers::PHRASE_MARK`)) or `generated` (Generated
+  background's looks and palettes filling the tile at one moment of a
+  bundled song's preview, `ddi_shell::stills::ChooserMusic`, analyzed
+  once a session off the frame by each shell, desktop's
+  `chooser_music` thread, the web's in slices); whether
+  tiles move its entry's too, `chooser::Liveness` (Note colors and Lane
+  cover every tile, on one clock, `Stills::clock`; Arrows, Pump single,
+  Appearance, Cursor and the generated ones the focused one; the rest
   stills; stills everywhere under reduced motion), a live tile drawn
-  every frame by a field preview of its own over its still,
+  every frame by a field preview (or the generative pass) of its own
+  over its still,
   `chooser::live_source`, `ddi_shell::stills::LIVE_MOST`; the stills'
   renderers made ahead once Options has had no input for a second,
   `Stills::warm`, a frame's requests merged by both shells alike, a

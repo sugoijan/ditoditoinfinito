@@ -2278,3 +2278,173 @@ reveal (round RL), a line each:
   borrowed: no path found (the play's frames stop before the results'
   host runs, the pads' hub and the results' frames run on their own
   callbacks); nothing changed.
+
+## 20. Stage 5, round CH5: more choosers, and the start prompt's (2026-11-30)
+
+The maintainer tried rounds CH3 and CH4 live ("I've checked the tweaks
+and they seem great"); this round adds the next choosers of section 4.5
+and opens them from the start prompt. Every one follows the template of
+section 17: its framing (`StillPicture`) and whether its tiles move
+(`chooser::Liveness`) are its entry's, never special cases in the
+dialog; a tile shows what the option changes, as large as the tile
+allows.
+
+**The start prompt's rows open their choosers.** A play option's row
+that has a chooser in Options (Arrows, Pump single, Appearance, Lane
+cover, Fewer notes, and on a touch screen the touch controls and their
+size) opens the same chooser over the prompt, by the same presses:
+Enter or a controller's confirm on the row (never Start there now), a
+tap on its label, its value or its mark (the four small tiles before
+◀, drawn on those rows alone); Left, Right, ◀ and ▶ still step the
+row. The chooser is made from the prompt's own `PlayOptions`
+(`PlayOptions::chooser`, `prompt_options::chooser_source`,
+`PromptScreen::with_choosers`, handed by both shells), worded at the
+level shown, with only the strips of rows the prompt shows (Touch
+controls' Extra button is Options' alone), and a pick is this play's
+option (`PromptChoice::Option`), as a step of the row is: nothing
+stored until Save as default.
+
+- *The countdown*: opening a chooser stops it, as any other choice than
+  Start does (`Countdown::Cancelled`); while one is open nothing starts
+  the play (Start waits, as after any other press). Back (Escape, a
+  pad's Back, Close, a tap outside) returns to the row, focused, nothing
+  changed; a pick closes the chooser on the row, its value changed.
+- *The play starting* closes a chooser over the prompt (a flag the
+  prompt sets as Start is chosen or the loading screen comes,
+  `ChooserDialog::dismissed_by`): it is never over the loading screen,
+  and its tiles are given up as for any chooser gone (`Stills::owner`).
+- *A room's stage's prompt and a watched one* have no play options'
+  rows (the player's options there are not offered: unchanged), so no
+  chooser opens on them; the flag above would close one if one ever
+  did, as the stage's start closes the prompt and what it owns.
+- *Covered*: the prompt's controls diagram is not drawn under a chooser
+  (its picture told nowhere, its demo standing), and the prompt asks no
+  frames for it meanwhile.
+- *Where*: the whole screen but a margin (32 px on a wide screen, 12 on
+  a phone), down over the prompt's key hints (which are not the
+  chooser's).
+
+**The new choosers** (`options_choosers.rs`):
+
+| Chooser | Row | Tiles | Framing | Live |
+|---|---|---|---|---|
+| Pump arrows | `pump_noteskin` (Pump single; shown where pump skins are there) | "As above" (the arrows' skin drawn on the pump layout) and each pump skin, "Imported" (web) or "In your song folders" (desktop) under one the player brought | `field_alone`, the showcase on Pump single's five lanes | the focused one |
+| Cursor | `cursor_style` | Infinito cursor, Infinito arrow, System | a drawing of the 2D pass (`Picture::Moving`): the look's pointer art at four times the size chosen (within the tile), the System tile a plain outline with "Your system's pointer" | the focused one charging, as the pointer does over a button (stage 3, fully charged, where still) |
+| Appearance | `appearance` | Normal, Hidden, Sudden, Both, Stealth | `field_alone`: a stream of eighths stepping across the lanes the whole height of the field (`options_choosers::travel`), in the player's skin, the choice's visibility on each note | the focused one (five choices) |
+| Lane cover | `lane_cover` | Off, Sudden+, Hidden+, Both, at the heights the player has (25 % each by default; the heights are numbers, their own rows) | as Appearance, the covers drawn over the lanes | all four (four or fewer: `LIVE_MOST`) |
+| Generated background | `generated_background` | Off (the play's plain ground, a drawing of the 2D pass) and the four looks | `StillPicture::generated`: the look alone filling the tile, no field, at full light | the focused one, running on the music from its still's moment |
+| Generated colors | `generated_palette` | the chosen look (Field and lines where it is Off) in each of the five palettes | the same | the focused one |
+
+Under reduced motion every tile is a still (the cursor fully charged).
+Each tile is named as its row names the value, at the level shown, in
+the UI's language. Arrows', Pump single's, Note colors' and the
+phrases' tiles now leave the player's Appearance and Lane cover out (a
+Hidden player's arrows tiles were half empty): those tiles are about
+the notes. The field preview's phrase (`FieldPreview::draw_phrase`)
+draws the player's Appearance on its taps as a play's frame does (the
+long notes' bodies it cut already); the lane covers come with the
+demo's frame.
+
+**The music for the generated tiles** (4.5: "a music analysis in
+Options"): an excerpt of the first bundled song's preview (Beatucada:
+from its preview's start, 12 s, `ddi_shell::stills::MusicExcerpt`,
+`EXCERPT_SECONDS`), analyzed once a session off the frame the first
+time a chooser's generated tile wants it (`Stills::wants_music`, then
+`set_music`): desktop decodes it and analyzes it on a thread of its own
+(`crate::chooser_music`); the web reads the file, decodes it on an
+`OfflineAudioContext` (no audio starts, no gesture needed) and
+analyzes it 3 ms an animation frame (`crate::chooser_music`). The
+stills show the excerpt's loudest moment in its middle half
+(`ChooserMusic::moment`); a live tile runs on from it round the
+excerpt; the beat is the song's tempo there. Where none can be had the
+looks are drawn on the beat alone. No sound plays (the chooser is
+silent; sound previews stay recorded for later, section 15). The tiles
+are drawn by the generative pass of the stills' service
+(`ddi_shell::stills`: one `GenerativePipeline`, each draw its own
+submission, kept by look, palette and size; no skin, no field preview).
+
+**Section 4.5, as it stands:**
+
+| Line of 4.5 | Built |
+|---|---|
+| Generated background | built (CH5) |
+| Generated colors | built (CH5) |
+| Cursor | built (CH5) |
+| Appearance and Lane cover | built (CH5): stills of the field alone, the focused tile live (Lane cover's four all live), not miniatures |
+| Pump arrows | built (CH5) |
+| Background frame | not built |
+| Opponents' fields | not built |
+| Chat style | not built |
+| Field + hand layout | not built |
+
+**What it costs** (desktop offscreen on the test build, dependencies
+optimized, our crates at `opt-level` 1; this Mac under other work, load
+average 110 to 150 during the runs: the times are upper bounds; a frame
+is the UI updated, drawn, submitted and waited for; `costs` in
+`choosers_offscreen`, `DDI_CHOOSER_COSTS=1`):
+
+| 1280×720 (1688×780, 780×1688) | Last still in | Longest frame filling | A frame open (mean, p95) | Live | Skins held |
+|---|---|---|---|---|---|
+| Options idle | | | 2.4 ms, 2.8 (3.5, 3.1 ms) | | 1 copy, 163 MB |
+| Arrows (for comparison) | 0.96 s (1.10, 0.96) | 87 ms (64, 98) | 3.6 ms, 5.2 | 1 | 2 copies, 218 MB |
+| Note colors (for comparison) | 1.28 s (1.24, 1.22) | 92 ms (86, 80) | 8.2 ms, 16.5 | 3 | 1 copy, 163 MB, 5 renderers |
+| Appearance | 0.24 s (0.27, 0.26) | 53 ms (56, 54) | 3.5 ms, 5.0 | 1 | 1 copy, 3 renderers |
+| Lane cover | 0.47 s (0.25, 0.24), its four live 0.7–1.1 s later | 65 ms (54, 53) | 5.1 ms, 7.5 (8.0, 5.3) | 4 | 1 copy, 6 renderers |
+| Generated background (its music made on its thread: 190–220 ms, once a run) | 0.25 s the first time, 0.02–0.03 s after | 9 ms (8, 5) | 3.3 ms, 6.1 | 1 | no skin |
+| Generated colors | 0.02 s | 4 ms | 2.8 ms, 3.7 | 1 | no skin |
+| Cursor | at once (a drawing) | 3 ms | 2.7 ms, 3.3 | 1 (the 2D pass) | no skin |
+| The prompt's Arrows chooser | as Arrows'; the first opening makes the stills' renderers (the prompt does not make them ahead as Options does) | | | 1 | |
+
+The web's numbers are in the round's note
+(`target/scratch/mp/ch/NOTE.md`, "Round 5").
+
+**Tests.** `prompt::chooser_tests` (Enter on a row opens its chooser,
+never Start; the countdown stopped and nothing started under it for
+four seconds; Back to the row, nothing changed; a pick this play's,
+nothing stored; a tap on a label or a mark opens it, ◀ ▶ still step, a
+row without one still cycles; the play starting closes it and gives its
+stills up; at Basic only the rows shown; the touch chooser with the
+prompt's strips alone), `options_tests`'
+`pump_arrows_open_a_chooser_of_the_pump_skins_on_a_pump_layout` (an
+imported pump skin, `pump/cmd`), `the_cursor_chooser_is_drawn_and_its_focused_tile_charges`,
+`appearance_and_lane_cover_show_notes_travelling_down_the_lanes`,
+`the_note_choosers_draw_their_notes_without_hidden_or_a_cover`,
+`the_generated_backgrounds_choosers_show_each_look_and_palette`;
+`ddi_shell::stills`' `generated_tiles_wait_for_their_music_asked_once`,
+`an_excerpts_moment_is_its_loudest_and_a_live_tile_runs_round_it`,
+`an_excerpt_is_the_preview_at_the_display_tempo`; the `qps-ploc` walk
+opens every new chooser on both platforms; desktop's
+`choosers_offscreen` (every chooser, now at Advanced, the new ones
+included, their live tiles waited for as a state) and
+`prompt_choosers_offscreen` (the prompt's Arrows chooser at the three
+shapes on the GPU: opened, filled, Back, a pick this play's alone).
+
+**Choices made where the brief left them** (each one line to change):
+
+- The cursor's tiles draw the art at four times the size chosen (the
+  sizes read against each other), within the tile; no real-size copy.
+- The generated tiles are drawn at full light, not at the player's
+  background brightness (the look is the subject; Behind the arrows is
+  the brightness's chooser).
+- The excerpt is Beatucada's preview, 12 s from its start; its stills'
+  moment the loudest in its middle half; the beat from its tempo there
+  (desktop) or its display tempo (the web).
+- Lane cover's tiles are all live (four, `LIVE_MOST`; their frame cost
+  under 8 ms here); Appearance's five, the focused one.
+- The prompt's chooser covers the prompt's key hints (they say Start,
+  which Enter is not there).
+
+**Not done, and questions.**
+
+- The rest of 4.5 (Background frame, Opponents' fields, Chat style,
+  Field + hand layout), sound previews and visualizers, the skin's
+  credit line: not this round.
+- The prompt does not make the stills' renderers ahead (Options does,
+  once idle a second): the first chooser opened on a prompt makes them
+  as it opens (one frame of 100–200 ms on the web, section 17).
+- *Question*: Lane cover's heights are numbers, their own rows; the
+  chooser shows the modes at the heights the player has. Should a mode
+  chosen there with heights of 0 show the default 25 % instead?
+- *Question*: the cursor's System tile is words in an outline; a
+  drawing of a generic arrow outline would read sooner, but is ours to
+  draw, not the system's.
