@@ -578,6 +578,67 @@ fn the_plugins_page_from_none_to_find_songs() {
             crashing.note
         );
         r.row("plugins.plugin.crashing");
+
+        // Its program changed again, without Look again: not run at its
+        // next start, said on its row with what to do (round RS).
+        {
+            let mut sources = r.songs.sources.borrow_mut();
+            let host = &mut sources.as_mut().unwrap().host;
+            host.stop(CRASHING);
+            // Its process ended (a start asked while it shuts down is
+            // that process's).
+            let started = std::time::Instant::now();
+            loop {
+                match host.wait_event(std::time::Duration::from_millis(100)) {
+                    Some(ddi_source_host::Event::Stopped {
+                        plugin,
+                        why: ddi_source_host::Stop::Asked,
+                        ..
+                    }) if plugin == CRASHING => break,
+                    _ => assert!(started.elapsed().as_secs() < 60, "never stopped"),
+                }
+            }
+        }
+        std::fs::write(
+            &exe,
+            format!(
+                "#!/bin/sh\n# another build\nexec '{}' \"$@\"\n",
+                fixed.display()
+            ),
+        )
+        .unwrap();
+        {
+            let mut sources = r.songs.sources.borrow_mut();
+            assert!(sources.as_mut().unwrap().host.start(CRASHING));
+        }
+        r.until("its program refused", |r| {
+            r.songs.sources.borrow().as_ref().is_some_and(|s| {
+                s.host.off_why(CRASHING) == Some(ddi_source_host::Stop::ProgramChanged)
+            })
+        });
+        // The section as Options makes it now (the page made again; its
+        // opening reads the folder, which gives the new program its fresh
+        // start).
+        let view = ddi_desktop::sources::plugins::view(
+            Some(&ddi_desktop::sources::plugins::scan()),
+            false,
+            &Default::default(),
+            Some(&r.songs),
+        );
+        let rows = section::section(&view).options;
+        let crashing = rows
+            .iter()
+            .find(|o| o.id == "plugins.plugin.crashing")
+            .expect("its row");
+        assert_eq!(crashing.note, "Program changed: choose Look again");
+        assert!(
+            crashing
+                .description
+                .starts_with("Its program changed after the game read the plugins folder"),
+            "{}",
+            crashing.description
+        );
+        r.row("plugins.plugin.crashing");
     }
 
     // Switched off: no question, stopped, gone from Find songs.

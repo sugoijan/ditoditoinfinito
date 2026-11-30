@@ -454,6 +454,43 @@ fn the_example_plugin_from_find_songs_and_a_crashing_one_beside_it() {
         !shows(h, "Generated Song") && shows(h, "Searching: Test crashing")
     });
     switch("example", true);
+
+    // The example's program changed after the plugins folder was read: at
+    // its next start it is not run, and the page says so and what to do.
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt as _;
+        press(&mut h, &env, "button:source:example");
+        until(&mut h, "the example's songs", |h| shows(h, "24 results."));
+        {
+            let mut sources = songs.sources.borrow_mut();
+            let host = &mut sources.as_mut().unwrap().host;
+            host.stop("example");
+            let started = std::time::Instant::now();
+            loop {
+                match host.wait_event(std::time::Duration::from_millis(100)) {
+                    Some(ddi_source_host::Event::Stopped {
+                        plugin,
+                        why: ddi_source_host::Stop::Asked,
+                        ..
+                    }) if plugin == "example" => break,
+                    _ => assert!(started.elapsed().as_secs() < 60, "never stopped"),
+                }
+            }
+        }
+        let exe = plugins
+            .join("example/bin")
+            .join(ddi_source_host::installed::platform())
+            .join("example");
+        std::fs::remove_file(&exe).unwrap();
+        let me = std::env::current_exe().unwrap();
+        std::fs::write(&exe, format!("#!/bin/sh\nexec '{}' \"$@\"\n", me.display())).unwrap();
+        std::fs::set_permissions(&exe, std::fs::Permissions::from_mode(0o755)).unwrap();
+        press(&mut h, &env, "button:search");
+        until(&mut h, "its program refused", |h| {
+            shows(h, "This source's program changed after the game read the plugins folder")
+        });
+    }
     if let Some(s) = songs.sources.borrow_mut().as_mut() {
         s.host.shutdown();
     }

@@ -125,6 +125,7 @@ pub fn view(
                             State::Incompatible { plugin_newer }
                         }
                         Some(Stop::InvalidHello(_)) => State::NotAsDeclared,
+                        Some(Stop::ProgramChanged) => State::ProgramChanged,
                         _ => State::StoppedWorking,
                     }
                 } else if fresh.contains(id) {

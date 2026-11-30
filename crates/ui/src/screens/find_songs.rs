@@ -176,6 +176,9 @@ pub enum Problem {
     TooOld,
     /// Off until the game starts again (it failed too often).
     OffForTheRun,
+    /// Its program changed after the game read the plugins folder: off
+    /// until Options → Plugins' Look again reads it again.
+    ProgramChanged,
     /// Not switched on, or no longer installed.
     SwitchedOff,
     /// The game stopped it.
@@ -373,6 +376,7 @@ pub fn problem_text(p: Problem) -> UiText {
         Problem::NeedsNewerGame => m::problem_needs_newer_game(),
         Problem::TooOld => m::problem_too_old(),
         Problem::OffForTheRun => m::problem_off_for_the_run(),
+        Problem::ProgramChanged => m::problem_program_changed(),
         Problem::SwitchedOff => m::problem_switched_off(),
         Problem::Stopped => m::problem_stopped(),
         Problem::ImportFailed => m::problem_import_failed(),

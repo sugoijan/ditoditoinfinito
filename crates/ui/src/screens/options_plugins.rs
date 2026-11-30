@@ -129,6 +129,9 @@ pub enum State {
     StoppedWorking,
     /// It did not start as its manifest says (its Hello): off for the run.
     NotAsDeclared,
+    /// Its program is not the one hashed when the plugins folder was read
+    /// (replaced since): not run until Look again reads the folder.
+    ProgramChanged,
     /// It speaks no protocol version the game speaks (from its manifest,
     /// or its Hello): it cannot run here.
     Incompatible { plugin_newer: bool },
@@ -232,6 +235,7 @@ fn plugin_rows(p: &PluginView) -> Vec<OptionDef> {
         State::Ready => None,
         State::StoppedWorking => Some(m::plugins_state_stopped()),
         State::NotAsDeclared => Some(m::plugins_state_not_as_declared()),
+        State::ProgramChanged => Some(m::plugins_state_program_changed()),
         State::Incompatible { plugin_newer: true } => Some(m::plugins_state_newer()),
         State::Incompatible {
             plugin_newer: false,
@@ -285,6 +289,7 @@ fn now(p: &PluginView) -> UiText {
         }),
         (State::StoppedWorking, _) => m::plugins_now_stopped(),
         (State::NotAsDeclared, _) => m::plugins_now_not_as_declared(),
+        (State::ProgramChanged, _) => m::plugins_now_program_changed(),
         (State::Incompatible { plugin_newer: true }, _) => m::plugins_now_newer(),
         (
             State::Incompatible {
@@ -606,6 +611,7 @@ pub(crate) fn sample_view() -> PluginsView {
             other,
             plugin("tired", true, State::StoppedWorking),
             plugin("liar", true, State::NotAsDeclared),
+            plugin("swapped", true, State::ProgramChanged),
             plugin("renewed", true, State::FreshStart),
             plugin("future", false, State::Incompatible { plugin_newer: true }),
             plugin(

@@ -169,7 +169,27 @@ fn every_installed_plugin_is_a_row_with_its_state_and_every_row_is_advanced() {
 #[test]
 fn the_sample_has_a_row_of_each_state() {
     let s = section(&sample_view());
-    assert_eq!(s.options.len(), 2 + 7 * 2 + 4);
+    assert_eq!(s.options.len(), 2 + 8 * 2 + 4);
+}
+
+/// A plugin whose program changed after the folder was read (round RS):
+/// said on its row in a line of its own, with what to do.
+#[test]
+fn a_program_changed_is_said_on_its_row_with_what_to_do() {
+    let s = section(&sample_view());
+    let swapped = s
+        .options
+        .iter()
+        .find(|o| o.id == "plugins.plugin.swapped")
+        .unwrap();
+    assert_eq!(swapped.note, "Program changed: choose Look again");
+    assert!(
+        swapped
+            .description
+            .contains("Choose Look again: the game reads the folder again"),
+        "{}",
+        swapped.description
+    );
 }
 
 /// A plugin whose program Look again found replaced: a fresh start, said

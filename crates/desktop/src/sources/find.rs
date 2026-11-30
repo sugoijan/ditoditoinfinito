@@ -935,6 +935,16 @@ impl Finder {
         self.search_now();
     }
 
+    /// Plugin `id` is off for the run because its program changed after
+    /// the plugins folder was read.
+    fn program_changed(&self, id: &str) -> bool {
+        self.songs
+            .sources
+            .borrow()
+            .as_ref()
+            .is_some_and(|s| s.host.off_why(id) == Some(Stop::ProgramChanged))
+    }
+
     /// What a host failure is, in the page's words.
     fn problem_of(failure: &Failure) -> Option<Problem> {
         Some(match failure {
@@ -1063,6 +1073,10 @@ impl Finder {
                         ..ItemMeta::default()
                     };
                     self.fetch_again(d, item);
+                } else if matches!(failure, Failure::Host(HostFailure::OffForTheRun))
+                    && self.program_changed(&d.source)
+                {
+                    self.problem = Some(Problem::ProgramChanged);
                 } else {
                     self.problem = Self::problem_of(&failure);
                 }
@@ -1093,6 +1107,14 @@ impl Finder {
                 failure,
                 diagnostics,
             } if Some(op) == search || Some(op) == fetch => {
+                // Off because its program changed: said so.
+                let source = if Some(op) == search {
+                    self.search.as_ref().map(|(_, s)| s.clone())
+                } else {
+                    self.fetching.as_ref().map(|f| f.source.clone())
+                };
+                let changed = matches!(failure, Failure::Host(HostFailure::OffForTheRun))
+                    && source.is_some_and(|s| self.program_changed(&s));
                 if Some(op) == search {
                     self.search = None;
                 } else if let Some(f) = self.fetching.take()
@@ -1108,7 +1130,11 @@ impl Finder {
                     // A song played before its source no longer has.
                     self.gone.insert((f.source, origin.item));
                 }
-                self.problem = Self::problem_of(&failure);
+                self.problem = if changed {
+                    Some(Problem::ProgramChanged)
+                } else {
+                    Self::problem_of(&failure)
+                };
                 self.details = self
                     .problem
                     .and_then(|_| Self::details_of(&failure, diagnostics.as_deref()));
@@ -1171,6 +1197,7 @@ impl Finder {
                         Stop::Incompatible { plugin_newer: true } => Problem::NeedsNewerGame,
                         Stop::Incompatible { plugin_newer: false } => Problem::TooOld,
                         Stop::InvalidHello(_) => Problem::Misbehaved,
+                        Stop::ProgramChanged => Problem::ProgramChanged,
                         _ => Problem::OffForTheRun,
                     };
                     self.off.insert(plugin.clone(), p);

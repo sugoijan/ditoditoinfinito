@@ -154,6 +154,9 @@ sources-problem-not-started = The source could not be started.
 sources-problem-needs-newer-game = This source needs a newer version of the game.
 sources-problem-too-old = This source is too old for this version of the game.
 sources-problem-off-for-the-run = The source failed too often. It is off until the game starts again.
+# A plugin's program changed after the game read the plugins folder; Options
+# → Plugins' Look again (sources-plugins-look-again) reads it again.
+sources-problem-program-changed = This source's program changed after the game read the plugins folder, so it does not run. Choose Look again in Options → Plugins to give it a fresh start.
 sources-problem-switched-off = The source is not switched on.
 sources-problem-stopped = The source was stopped.
 sources-problem-import-failed = The song could not be written into your library.
@@ -375,6 +378,10 @@ sources-plugins-state-stopped = Stopped working: off until the game starts again
 sources-plugins-state-not-as-declared = Not as its plugin.toml says: off until the game starts again
 sources-plugins-state-newer = Needs a newer version of the game
 sources-plugins-state-older = Made for an older version of the game
+# The same place, where its program is not the one the game read when it
+# last read the plugins folder (replaced since): it does not run until
+# Look again (sources-plugins-look-again) reads the folder.
+sources-plugins-state-program-changed = Program changed: choose Look again
 # The same place, once Look again found the program of a plugin that was
 # off until the game starts again replaced (another SHA-256, a fixed
 # build): it may run again. Said until the folder is read again.
@@ -390,6 +397,9 @@ sources-plugins-now-stopped = It stopped working three times, so it is off until
 sources-plugins-now-not-as-declared = It did not start as its plugin.toml says, so it is off until you start the game again.
 sources-plugins-now-newer = It needs a newer version of the game, so it cannot run.
 sources-plugins-now-older = It was made for an older version of the game, so it cannot run.
+# Its program changed after the game read the plugins folder
+# (sources-plugins-state-program-changed).
+sources-plugins-now-program-changed = Its program changed after the game read the plugins folder, so it does not run. Choose Look again: the game reads the folder again and the new program gets a fresh start.
 # Its program was replaced after it was off until the game starts again
 # (sources-plugins-state-fresh), then whether it is on or off.
 # Variables:
