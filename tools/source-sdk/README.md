@@ -152,7 +152,12 @@ fn main() {
   (`Fetch::archive`), files written into the cache folder the game gives
   when the item is over its memory budget (`Fetch::cache_dir`, then
   `Fetch::cached`), or where it already is on the player's disk
-  (`Delivery::InPlace`).
+  (`Delivery::InPlace`). A fetch given a cache folder is answered
+  `Fetch::cached` alone: the SDK refuses a file streamed into it, or
+  another delivery, with why, before anything is sent (the game would
+  stop your plugin for it). `Fetch::cached` counts every regular file in
+  the folder, and so does the game: anything else there (a `__MACOSX`
+  entry from an unzipped pack) is counted and passed over.
 - `cx.dirs()` names a cache folder and a data folder of your own. The
   cache folder is a cache: the game may empty it (to keep its cache
   folder to the player's size, or by Clear now) in a run where no

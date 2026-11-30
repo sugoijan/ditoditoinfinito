@@ -30,6 +30,22 @@ pub fn path_problem(path: &str) -> Option<&'static str> {
     })
 }
 
+/// Why `delivery` does not answer a fetch asked as `deliver`, or `None`:
+/// a fetch given a cache folder is answered `Cached` alone (its files
+/// written there), any other never `Cached`.
+pub fn delivery_problem(deliver: &Deliver, delivery: &Delivery) -> Option<&'static str> {
+    match (deliver, delivery) {
+        (Deliver::CacheDir { .. }, Delivery::Cached { .. }) => None,
+        (Deliver::CacheDir { .. }, _) => Some(
+            "this fetch was given a cache folder: write its files there and answer them cached",
+        ),
+        (Deliver::Memory { .. }, Delivery::Cached { .. }) => {
+            Some("this fetch was given no cache folder: stream its files")
+        }
+        (Deliver::Memory { .. }, _) => None,
+    }
+}
+
 /// Whether `part`, a file or folder name, is one every system keeps as
 /// named: no dot or space at its end (Windows drops them, and `a.` is
 /// `a` there) and none of Windows' device names (`CON`, `PRN`, `AUX`,
