@@ -14853,6 +14853,7 @@ the same with the chat on. `docs/plans/multiplayer-twitch.md`, "Round SD".
 | `notes-v0` (2026-11-24, round R24, revision 24): a checkpoint's notes are those of the stage's chart (under Adaptive every rung's together, each row and lane once) up to a second past it; the room credits no more judgments by then | `ddi_ui::state::battle_plan::notes`, `ddi_room::live::plan::NOTES_AHEAD_US`, `StageBattle::with_notes` | None for an honest play; a forged report earns no more than full accuracy | The second |
 | `forget-v0` (2026-11-24, round R24, revision 24): the rows of plain members who left and whom nothing kept names, beyond the 384 who arrived last, forgotten at each newcomer's join (and the authority's Forget) | `RoomPolicy::left_rows_kept`, `RoomState::to_forget` | Someone gone long and back finds their attack policy Spread again | The 384; whether the server should also forget at quiet moments |
 | `plan-offers-v1` (2026-11-24, round R24, revision 24): anyone present offers a stage's plan 8 s after its window opened where the room has none; refused offers again after 2 s | `ddi_room::live::plan::PLAN_OFFERS_V1`, `RoomState::plan_offers_open`, `RoomClient::sync_live` | A picker away or whose load failed holds everyone 8 s, not the window | The 8 s |
+| `plan-offers-v2` (2026-11-30, round RM, no revision): v1's offers and numbers; the picker's or an operator's offer stands at once, anyone else's is kept until a second person (never a bot or a watch-only member) offers the same plan, a lone one standing once the loading grace ran out with nobody to second it | `ddi_room::live::plan::PLAN_OFFERS_V2`, `LiveServer::offer` | One member's bogus plan no longer makes everyone sit out; a room of two whose picker never offers waits the loading grace (45 s), not 8 s | The rule itself (see round RM's question), the grace as the lone offer's wait |
 | `cpu-start-v0` (2026-11-22, round OC, revision 23): under Adaptive a CPU starts on the difficulty its pair of levels is at home on (1–2 Beginner, 3–4 Easy, 5–6 Medium, 7–8 Hard, 9–10 Challenge), the nearest the song has, the easier of two as near; the lowest meter of that difficulty for the first of the pair, the highest for the second | `ddi_engine::ladder::cpu_start`, `cpu_start_in` | Weak CPUs on a song's easy charts, strong ones on its hardest, in practice too; their scores (as earned) follow their charts | The mapping; whether by notes a second instead |
 | `live-chat-v0` (2026-11-21, round TW6): a welcome subscribed within Twitch's 10 s (a failure in passing asked again once while 4 s are left), the keep-alive Twitch stated plus 3 s of silence a loss, a reconnect's new socket given 30 s to welcome, losses opened again after 0, 1, 2, 5, 10, 30, 60 s and given up after eight in a row; the server's 2 s deadline a subscription, 20 subscribes a minute a person | `ddi_chat::live::LIVE_CHAT_V0`, the server's `twitch::SUBSCRIBE_DEADLINE_MS`, `room::CHATS_A_MINUTE` | None while hidden; then: a dropped chat comes back within seconds, a broken one stops quietly | The numbers once the maintainer's run and real chats are seen |
 | `chat-overlay-v1` (2026-11-20, round TW5): every emote drawn by itself; a message's first 8 emotes; at most 80 messages and 160 emotes on screen, 20 new messages a second, one a chatter every 2 s; dropped when full or without a free place, never queued | `ddi_chat::overlay::CHAT_OVERLAY_V1`, `ddi_chat::item::Cut` | None while the chat is hidden; then: a burst of emotes fills the screen behind the fields, past the budgets or the space the rest is left out | The numbers once real chats are seen |
@@ -15619,3 +15620,66 @@ still not published until they have read the two pages.
   dated November 27, 2026.
 - Options: the terms' row in Data and privacy after Privacy, at the
   Basic level (the rows' record written again for it alone).
+
+## Review fixes, round RM: plan offers, the ticket's words, own starts (2026-11-30, no change to the room model)
+
+From the code review of 2026-11-30 (`room-24-server.md`). Room model
+revision 24 stays; no wire change; nothing stored changes. Each fix
+works with today's released clients against the fixed server and with
+fixed clients against today's server.
+- **Plan offers seconded** (`plan-offers-v2`, PROVISIONAL,
+  `ddi_room::live::plan::PLAN_OFFERS_V2`; the room's live side alone,
+  `LiveServer::offer`, so the server carries it). Since `plan-offers-v1`
+  anyone present could set a stage's battle plan 8 s after its window
+  opened, the first standing, and the room cannot check a plan's
+  content: one member's modified client could make every honest device
+  sit the stage out. Now the picker's offer, or an operator's (host,
+  co-host), stands at once and replaces any kept one; anyone else's is
+  kept (one a person, their newer replacing it, memory only) and
+  answered `OfferTooSoon`, which today's clients already offer again
+  after 2 s; a kept offer stands once a second person's device offers
+  the same plan (two people, never a bot nor a member held to watching
+  by the watch-only link as either; two sockets of one person are one).
+  Where nobody else could second it (no other such person present and
+  connected besides the picker and the operators) a lone offer stands
+  once the stage's loading grace ran out (45 s by default, 8 s at the
+  least), so a room of two whose picker never offers still plays, later
+  than under v1 (8 s). Once a plan stands it stands. Tests:
+  `crates/room/tests/plan_offers.rs` (the review's scenario, a picker's
+  offer over kept ones, a room of two, one person's two devices, two
+  people converging), `ddi-ui`'s `plan_offer_tests.rs` (today's
+  `RoomClient` against it, a lone offer after the grace), the server's
+  `live::tests::offers`.
+  *Question for the maintainer:* this is the rule chosen for you. The
+  reviewer's alternative: take anyone's first offer as before, but let
+  the picker's or an operator's offer replace a non-picker's plan until
+  someone reported Prepared with it. That keeps v1's 8 s for a room of
+  two, but a bogus plan still stands whenever the picker never offers.
+- **A plan's note counts bounded**: the last checkpoint's count at most
+  `BattlePlan::MAX_NOTES` (262,144; half an hour of sixteenths at
+  240 BPM on five rungs is 144,000), refused as `PlanProblem::Notes`, so
+  an offered plan cannot carry `u32::MAX`. Stored plans are not checked
+  again (as before).
+- **A ticket's refusal in the room's words** (the client,
+  `state/online/link.rs`'s `ticket_of`): the link ends only on `404
+  room_unknown`, `410 room_closed`, `403 not_a_member` and `403
+  not_admitted` (the last now `TicketProblem::NotAdmitted`, as the type
+  says, where it was taken for not a member); any other answer (the
+  Worker's own `404 not_found`, a page on the route that is not the
+  server's, as a routing miss would give) is retried as an unreachable
+  server, so a reconnect during a play never ends it as "room closed".
+- **A start of one's own that is no rung** (a chart with a timing of
+  its own, or one the CPUs cannot plan): the player's own play started
+  on the rung nearest it (`battle::start_rung`), but the other devices'
+  fields found a start only among the ladder's charts and drew that
+  player on the stage's chart. Every device now reads the start through
+  the same rule (`battle::start_rungs`). The room's own `CompetitorStatus::start`
+  still says 0 for such a start (it cannot know the charts' slots); the
+  fields no longer read it, and a relay's fold of the first step's
+  `from` is all it touches.
+- On the server alone (its README): Twitch's ban and block lists read
+  leniently, one `null` in a row no longer letting everyone in.
+- Not changed: a plan's note bound keeps each row's time as the first
+  chart that has it, which is every chart's time for it, since a rung
+  always has the stage chart's timing (`ddi_engine::ladder::fitting`,
+  `same_timing`; `Player::add_rung` refuses another).
