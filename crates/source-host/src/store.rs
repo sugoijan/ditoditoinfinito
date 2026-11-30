@@ -482,18 +482,32 @@ impl Store {
         }
     }
 
-    /// Puts an assembled item in (its reservations becoming its own),
-    /// replacing one of the same key, whose holds it keeps (the same item
-    /// fetched again: what holds it, a play or a room, holds it still).
+    /// Puts an assembled item in (its reservations becoming its own), and
+    /// returns its songs. An item of the same key already in stays as it
+    /// is, its level narrowed by `origin`'s, and `assembled` is let go,
+    /// its reservations given back: the same item fetched twice at once
+    /// (what holds the first copy, a play or a room, reads its files
+    /// still; code review 2's suspicion, the first copy's folders deleted
+    /// under its holder).
     pub fn insert(
         &mut self,
         key: ItemKey,
         origin: Origin,
         assembled: Assembled,
         songs: Vec<FetchedSong>,
-    ) {
-        let holds = self.items.get(&key).map_or(0, |i| i.holds);
-        self.drop_item(key);
+    ) -> Vec<FetchedSong> {
+        if self.items.contains_key(&key) {
+            self.narrow(key, origin.reach);
+            self.memory = self.memory.saturating_sub(assembled.memory);
+            self.disk = self.disk.saturating_sub(assembled.disk);
+            for dir in assembled.owned {
+                self.delete(dir);
+            }
+            let used = self.touch();
+            let item = self.items.get_mut(&key).expect("checked above");
+            item.used = used;
+            return item.songs.clone();
+        }
         self.changes += 1;
         let used = self.touch();
         self.items.insert(
@@ -502,7 +516,7 @@ impl Store {
                 origin,
                 files: ItemFiles(Arc::new(assembled.files)),
                 songs,
-                holds,
+                holds: 0,
                 used,
                 memory: assembled.memory,
                 disk: assembled.disk,
@@ -510,6 +524,15 @@ impl Store {
                 generation: 0,
             },
         );
+        self.items[&key].songs.clone()
+    }
+
+    /// Narrows `key`'s level to `reach` where that is lower: an item's
+    /// newest word on how far its songs may go lowers it, never raises it.
+    pub fn narrow(&mut self, key: ItemKey, reach: Reach) {
+        if let Some(item) = self.items.get_mut(&key) {
+            item.origin.reach = item.origin.reach.min(reach);
+        }
     }
 
     /// Whether `key` is in, its use noted.
@@ -878,6 +901,47 @@ mod tests {
         }
         settled(&store);
         assert!(!dir.exists());
+    }
+
+    /// The same item landing a second time (two fetches of it under way
+    /// at once) leaves the copy in the store as it is: what holds it
+    /// keeps reading the files it read (code review 2's suspicion: the
+    /// first copy's folders were deleted under its holder), and the
+    /// second copy is let go, its reservations given back.
+    #[test]
+    fn a_second_copy_of_an_item_leaves_the_first_where_it_is() {
+        let (store, root) = store("second-copy", SMALL);
+        let (key, first) = on_disk(&store, &root, 3);
+        let held = hold(&store, key).unwrap();
+        let files = store.lock().unwrap().files(key).unwrap();
+        let second = root.join("cached-test-3-again");
+        std::fs::create_dir_all(&second).unwrap();
+        assert!(store.lock().unwrap().reserve_disk(9));
+        store.lock().unwrap().insert(
+            key,
+            Origin {
+                plugin: "p".into(),
+                item: "disk-3".into(),
+                revision: None,
+                reach: Reach::Play,
+            },
+            Assembled {
+                files: BTreeMap::new(),
+                memory: 0,
+                disk: 9,
+                owned: vec![second.clone()],
+            },
+            vec![],
+        );
+        settled(&store);
+        assert_eq!(files.read(RelPath::new("Song/song.ssc")).unwrap(), b"#TITLE:x;");
+        assert!(first.exists() && !second.exists());
+        let s = store.lock().unwrap();
+        assert_eq!(s.usage().disk, 9, "the second copy's given back");
+        assert!(s.held(key));
+        assert_eq!(s.origin(key).unwrap().reach, Reach::Play, "its newest word narrows it");
+        drop(s);
+        drop(held);
     }
 
     #[test]

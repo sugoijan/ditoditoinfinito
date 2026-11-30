@@ -1320,3 +1320,32 @@ fn a_program_replaced_since_it_was_hashed_is_not_run_until_the_folder_is_read_ag
     done(h);
     assert_eq!(h.strikes("example"), 0);
 }
+
+/// A fetch of an item already in the store is answered from it, its
+/// level narrowed by what the item says now: the newest word lowers it,
+/// never raises it (code review 2's suspicion: the stored copy's level
+/// was kept whatever the item said since).
+#[test]
+fn a_stored_item_fetched_again_takes_the_lower_level_it_says_now() {
+    let mut r = plain("reach-again", &[]);
+    let store = r.host.store().clone();
+    let h = &mut r.host;
+    let key = ItemKey::of("example", "song-1", None);
+    let level = |reach: Option<Reach>, h: &mut Host| {
+        let op = h.request(
+            "example",
+            Request::Fetch {
+                item: "song-1".into(),
+                revision: None,
+                size: None,
+                reach,
+            },
+        );
+        let events = until_end(h, op, LONG);
+        assert!(matches!(events.last(), Some(Event::Fetched { key: k, .. }) if *k == key));
+        store.lock().unwrap().origin(key).map(|o| o.reach)
+    };
+    assert_eq!(level(None, h), Some(Reach::Keep));
+    assert_eq!(level(Some(Reach::Play), h), Some(Reach::Play), "lowered");
+    assert_eq!(level(Some(Reach::Keep), h), Some(Reach::Play), "never raised");
+}

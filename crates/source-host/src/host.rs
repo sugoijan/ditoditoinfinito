@@ -633,11 +633,24 @@ impl Host {
     pub fn request(&mut self, plugin: &str, request: Request) -> OpId {
         self.next_op = self.next_op.wrapping_add(1).max(1);
         let op = self.next_op;
-        // A fetch of an item already in the store needs no plugin.
-        if let Request::Fetch { item, revision, .. } = &request {
+        // A fetch of an item already in the store needs no plugin; its
+        // level is narrowed by what the item says now (the newest word
+        // lowers it, never raises it).
+        if let Request::Fetch {
+            item,
+            revision,
+            reach,
+            ..
+        } = &request
+        {
             let key = ItemKey::of(plugin, item, revision.as_deref());
+            let level = self.level(plugin).narrowed(*reach);
             let songs = self.store.lock().ok().and_then(|mut s| {
-                s.contains(key).then(|| s.songs(key).map(<[_]>::to_vec)).flatten()
+                if !s.contains(key) {
+                    return None;
+                }
+                s.narrow(key, level);
+                s.songs(key).map(<[_]>::to_vec)
             });
             if let Some(songs) = songs {
                 self.emit(Event::Fetched {
@@ -655,6 +668,18 @@ impl Host {
         }
         self.dispatch(op, plugin, request);
         op
+    }
+
+    /// How far `plugin`'s songs may go, as its manifest (or a built-in
+    /// source) says.
+    fn level(&self, plugin: &str) -> Reach {
+        match self.builtins.get(plugin) {
+            Some(running) => running.source().reach(),
+            None => self
+                .plugins
+                .get(plugin)
+                .map_or(Reach::Keep, |p| p.installed.manifest.reach),
+        }
     }
 
     fn dispatch(&mut self, op: OpId, plugin: &str, request: Request) {

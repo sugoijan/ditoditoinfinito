@@ -495,9 +495,10 @@ fn fetched(
         delivered.pack
     };
     match crate::assemble::read_songs(&files, key, &pack, &legacy, spawn.config.more) {
-        Ok((songs, skipped)) => {
+        Ok((mut songs, skipped)) => {
+            // The songs as the store has them (a copy in already stays).
             if let Ok(mut s) = spawn.store.lock() {
-                s.insert(
+                songs = s.insert(
                     key,
                     Origin {
                         plugin: source.id().to_string(),
@@ -511,7 +512,7 @@ fn fetched(
                         disk: 0,
                         owned: Vec::new(),
                     },
-                    songs.clone(),
+                    std::mem::take(&mut songs),
                 );
             }
             Event::Fetched {

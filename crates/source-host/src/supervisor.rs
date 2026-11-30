@@ -898,9 +898,11 @@ impl Session<'_> {
         let files = ItemFiles(Arc::new(assembled.files.clone()));
         let pack = self.sup.plugin.manifest.name.get("en").to_string();
         match read_songs(&files, key, &pack, &legacy, self.sup.config.more) {
-            Ok((songs, skipped)) => {
+            Ok((mut songs, skipped)) => {
+                // The songs as the store has them (a copy in already
+                // stays).
                 if let Ok(mut s) = self.sup.store.lock() {
-                    s.insert(
+                    songs = s.insert(
                         key,
                         Origin {
                             plugin,
@@ -909,7 +911,7 @@ impl Session<'_> {
                             reach: fetch.reach,
                         },
                         assembled,
-                        songs.clone(),
+                        std::mem::take(&mut songs),
                     );
                 }
                 self.sup.emit(Event::Fetched {
