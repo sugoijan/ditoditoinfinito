@@ -557,7 +557,7 @@ fn load_clock(wanted: Wanted, done: Rc<Cell<bool>>) -> Box<dyn FnMut() -> f64> {
     let start = host();
     Box::new(move || {
         if !done.get() && !wanted() {
-            ahead += 3600.0;
+            ahead += ddi_noteskin::lua::LOAD_BACKSTOP;
         }
         start + (host() - start) * scale + ahead
     })

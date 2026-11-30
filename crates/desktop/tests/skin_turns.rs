@@ -87,9 +87,9 @@ fn a_hostile_second_pass_never_holds_the_window_for_long() {
         polls > 10,
         "the second pass ran in {polls} polls: not in turns"
     );
-    // A turn of the load (`LOAD_TURN`) after a poll's (`BUILD_TURN`), on a
-    // busy machine.
-    assert!(longest < Duration::from_millis(100), "{longest:?}");
+    // (How long a poll held the thread is printed, not asserted: a busy
+    // machine can stall any of them. What a turn holds, in work, is
+    // `ddi-noteskin`'s `hostile_holds`.)
     // Straight through, as before: the whole pass at once.
     let reading = read(&layout);
     let mut r = None;
@@ -107,8 +107,9 @@ fn a_hostile_second_pass_never_holds_the_window_for_long() {
     println!("straight through: {straight:?}");
     assert!(!made.play.runs_lua());
     // It did loop there, on this thread, to the end of its fuel (20
-    // million, well over 20 ms anywhere).
-    assert!(straight > Duration::from_millis(20), "{straight:?}");
+    // million: over 5 ms on any machine, a quarter of a nanosecond a
+    // fuel; a slower one only takes longer).
+    assert!(straight > Duration::from_millis(5), "{straight:?}");
     // Its second strike: its Lua is off for the run.
     assert!(
         library::noteskins::lua_off(strike).is_some_and(|why| why.contains("fuel")),

@@ -231,6 +231,11 @@ impl<C: StageContent> ScriptView<C> {
         self.scripts.as_ref().map_or(0, Scripts::frame_fuel)
     }
 
+    /// Fuel the scripts' Lua spent loading them ([`Scripts::load_fuel`]).
+    pub fn load_fuel(&self) -> u64 {
+        self.scripts.as_ref().map_or(0, Scripts::load_fuel)
+    }
+
     /// The renderer's skin textures were cleared, and these with them.
     pub fn forget_textures(&mut self) {
         self.textures.clear();

@@ -266,9 +266,11 @@ pub const LOAD_FUEL: u64 = 20_000_000;
 /// device: [`LOAD_FUEL`] at the fork's dearest work (0.25 µs a fuel) is
 /// 5 s on a desktop, under ten minutes on a device a hundred times
 /// slower; the bundled skins' heaviest load is 65 ms of Lua natively
-/// (Infinito's 7–19 ms), so this is reached only by a clock running at
-/// least 50,000 times as fast as the work.
-pub const LOAD_BACKSTOP: f64 = 3600.0;
+/// (Infinito's 7–19 ms). A day, so that a clock running a hundred
+/// thousand times as fast as the work (the tests' seam, a machine that
+/// much slower) still leaves Infinito's load more than ten times its
+/// time on a busy machine.
+pub const LOAD_BACKSTOP: f64 = 24.0 * 3600.0;
 
 /// Seconds a load in turns ([`Pause`]) runs before it gives the host its
 /// turn, whatever its fuel ([`LOAD_SLICE`] the other bound): the most a

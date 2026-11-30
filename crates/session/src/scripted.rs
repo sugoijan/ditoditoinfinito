@@ -261,6 +261,8 @@ pub struct Scripts {
     /// The play's frames the clock cut short
     /// (`ddi_noteskin::stops::FRAME_RULE`).
     cuts: ddi_noteskin::stops::FrameCuts,
+    /// Fuel the Lua spent loading them.
+    load_fuel: u64,
     notes: Vec<String>,
     /// StepMania's danger: wanted now ([`Scripts::set_danger`]), and as
     /// last told to the scripts.
@@ -399,6 +401,7 @@ impl Scripts {
             notes.extend(lua.warnings());
         }
         notes.dedup();
+        let load_fuel = lua.as_ref().map_or(0, LuaSkin::fuel_used);
         Ok(Some(Scripts {
             lua,
             textures,
@@ -409,6 +412,7 @@ impl Scripts {
             timer: 0.0,
             stopped: None,
             cuts: Default::default(),
+            load_fuel,
             notes,
             danger: false,
             danger_told: false,
@@ -507,6 +511,12 @@ impl Scripts {
         self.lua
             .as_ref()
             .map_or(Vec::new(), LuaSkin::render_targets)
+    }
+
+    /// Fuel their Lua spent loading them: the same on every machine,
+    /// however the load was cut into turns.
+    pub fn load_fuel(&self) -> u64 {
+        self.load_fuel
     }
 
     /// Fuel the scripts spent in the last frame.

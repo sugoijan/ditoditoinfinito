@@ -854,7 +854,7 @@ fn a_frame_the_clock_cuts_short_is_not_the_end_of_the_lua() {
 /// Round LT: a load's limit is its fuel; a clock running far slower than
 /// the work (a second for every reading) does not stop it, nor does a
 /// load in turns give the host its turn any less often than every
-/// [`LOAD_TURN`]; only the backstop (an hour of Lua) does, and that is
+/// [`LOAD_TURN`]; only the backstop (a day of Lua) does, and that is
 /// the clock's alone (`crate::stops::Cause::Clock`).
 #[test]
 fn a_loads_limit_is_its_fuel_and_the_clock_only_a_backstop() {

@@ -400,7 +400,7 @@ What holds now:
   alone (`Failure::Deadline`, `Cause::Clock`) is `Verdict::NotHeld`:
   no strike, nothing written.
 - **A load's limit is its fuel.** `LOAD_FUEL`, 20 million, as before;
-  `LOAD_BACKSTOP`, an hour of Lua time (was 5 s): only for a cost the fuel
+  `LOAD_BACKSTOP`, a day of Lua time (was 5 s): only for a cost the fuel
   would not see. A load the backstop stops is built natively, as before,
   but as a stand-in (`NoteskinPlay::stand_in`, set by both shells through
   `mark_stand_in`): the next readying of the skin tries its Lua again
@@ -457,7 +457,7 @@ pass looping on the window's thread).
 |---|---|---|---|
 | Web main | load | a slice a call: 100,000 fuel (7.7 ms) where one call loops; calls under a slice never paused: the whole load, up to 20 million fuel or 5 s of Lua (2.2 million, 24 ms measured) | `LOAD_TURN` 8 ms or 100,000 fuel, and a step: 113 steps, 1.8–3.3 ms |
 | Desktop window | load (second pass) | the whole pass: up to 20 million fuel or 5 s of Lua (185–216 ms measured) | a poll: `BUILD_TURN` 6 ms and a turn: 7.0 ms the longest of 72 polls |
-| Desktop reading | load (first pass) | 20 million fuel or 5 s of Lua (175–209 ms) | 20 million fuel or an hour of Lua (175–216 ms) |
+| Desktop reading | load (first pass) | 20 million fuel or 5 s of Lua (175–209 ms) | 20 million fuel or a day of Lua (175–216 ms) |
 | Both | a frame | 200,000 fuel, or 50 ms in a call: 1.7 ms measured | the same (a cut, not a stop) |
 
 The bundled skins' loads (`bundled_skins_load_well_within_their_fuel`

@@ -258,8 +258,7 @@ impl ScriptLoad {
         let screen = env.screen;
         let layers = std::mem::take(&mut self.layers);
         let foregrounds = std::mem::take(&mut self.foregrounds);
-        let start = Instant::now();
-        let clock = Box::new(move || start.elapsed().as_secs_f64());
+        let clock = super::skins::clock();
         let load = Box::pin(async move {
             // A turn of the host: the poll ends there.
             let mut pause = || -> Pin<Box<dyn Future<Output = ()>>> {

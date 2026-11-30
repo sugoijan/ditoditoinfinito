@@ -379,8 +379,9 @@ fn hash_seed() -> u64 {
     h.finish()
 }
 
-/// The host clock for the Lua's deadlines, seconds.
-fn clock() -> Box<dyn FnMut() -> f64> {
+/// The host clock for a load's Lua (a skin's, a song's scripts'),
+/// seconds, as fast as [`scale_load_clock_for_tests`] makes it.
+pub(crate) fn clock() -> Box<dyn FnMut() -> f64> {
     let scale = f64::from_bits(LOAD_CLOCK_SCALE.load(Ordering::Relaxed));
     if scale == 1.0 {
         return Box::new(|| crate::clock::now().0);
@@ -396,10 +397,11 @@ static REFUSE_THREADS: AtomicBool = AtomicBool::new(false);
 static LOAD_CLOCK_SCALE: std::sync::atomic::AtomicU64 =
     std::sync::atomic::AtomicU64::new(0x3FF0_0000_0000_0000);
 
-/// TESTS ONLY: a skin load's Lua sees time pass `scale` times as fast, so
-/// that its deadline (`ddi_noteskin::lua::LoadBudget`'s seconds, a wall
-/// clock's) comes as it would on a machine that much slower or busier,
-/// without loading the machine.
+/// TESTS ONLY: a load's Lua (a skin's, a song's scripts',
+/// `crate::play::scripts`) sees time pass `scale` times as fast, so that
+/// its clock (`ddi_noteskin::lua::LoadBudget`'s seconds, the backstop,
+/// and `LOAD_TURN`, a turn's end) comes as it would on a machine that
+/// much slower or busier, without loading the machine.
 #[doc(hidden)]
 pub fn scale_load_clock_for_tests(scale: f64) {
     LOAD_CLOCK_SCALE.store(scale.to_bits(), Ordering::Relaxed);
