@@ -589,18 +589,62 @@ impl OnlineLink {
     }
 }
 
-/// A ticket's answer as the authority takes it.
+/// A ticket's answer as the authority takes it. A refusal that ends the
+/// link is taken only in the room's own words (round RM, the code review
+/// of 2026-11-30): `404 room_unknown` and `410 room_closed` the room
+/// gone, `403 not_a_member`, `403 not_admitted`; any other answer (a
+/// routing miss, the Worker's own `404 not_found`, a page that is not the
+/// server's) is one not had, tried again as an unreachable server is, so
+/// that a reconnect during a play never ends it on a stray status.
 fn ticket_of(r: &ApiResponse) -> Result<String, TicketProblem> {
     match api::read::<TicketDoc>(r) {
         // An authority older than this client (round R2): no socket.
         Ok(t) if !ddi_room::check_authority(t.model) => Err(TicketProblem::ServerBehind),
         Ok(t) => Ok(t.ticket),
-        Err(p) => Err(match p.status {
-            _ if p.code == ddi_room::UPDATE_REQUIRED => TicketProblem::UpdateRequired,
-            401 => TicketProblem::SignedOut,
-            403 => TicketProblem::NotAMember,
-            404 | 410 => TicketProblem::RoomClosed,
+        Err(p) => Err(match (p.status, p.code.as_str()) {
+            (_, code) if code == ddi_room::UPDATE_REQUIRED => TicketProblem::UpdateRequired,
+            (401, _) => TicketProblem::SignedOut,
+            (403, "not_a_member") => TicketProblem::NotAMember,
+            (403, "not_admitted") => TicketProblem::NotAdmitted,
+            (404, "room_unknown") | (410, "room_closed") => TicketProblem::RoomClosed,
             _ => TicketProblem::Unreachable,
         }),
+    }
+}
+
+#[cfg(test)]
+mod ticket_tests {
+    use super::*;
+
+    fn answer(status: u16, body: &str) -> ApiResponse {
+        ApiResponse { status, body: body.into(), session: None }
+    }
+
+    /// Round RM (the code review of 2026-11-30): a ticket's refusal ends
+    /// the link only in the room's own words (`404 room_unknown`, `410
+    /// room_closed`, `403 not_a_member`, `403 not_admitted`), never a lone
+    /// status: a routing miss (the Worker's own `404 not_found`, a page
+    /// that is not the server's on its route) is an answer not had, tried
+    /// again, so that a reconnect during a play never ends it as "room
+    /// closed" on it.
+    #[test]
+    fn only_the_rooms_own_words_end_a_link() {
+        let cases = [
+            (404, r#"{"error":"room_unknown"}"#, Err(TicketProblem::RoomClosed)),
+            (410, r#"{"error":"room_closed"}"#, Err(TicketProblem::RoomClosed)),
+            (403, r#"{"error":"not_a_member"}"#, Err(TicketProblem::NotAMember)),
+            (403, r#"{"error":"not_admitted"}"#, Err(TicketProblem::NotAdmitted)),
+            (401, r#"{"error":"session_expired"}"#, Err(TicketProblem::SignedOut)),
+            (403, r#"{"error":"update_required"}"#, Err(TicketProblem::UpdateRequired)),
+            (404, r#"{"error":"not_found"}"#, Err(TicketProblem::Unreachable)),
+            (404, "<!DOCTYPE html><title>404</title>", Err(TicketProblem::Unreachable)),
+            (404, "", Err(TicketProblem::Unreachable)),
+            (410, "", Err(TicketProblem::Unreachable)),
+            (403, "<html>Forbidden</html>", Err(TicketProblem::Unreachable)),
+            (503, "", Err(TicketProblem::Unreachable)),
+        ];
+        for (status, body, want) in cases {
+            assert_eq!(ticket_of(&answer(status, body)), want, "{status} {body}");
+        }
     }
 }
