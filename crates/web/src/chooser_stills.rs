@@ -11,7 +11,7 @@ use std::cell::RefCell;
 use ddi_render::Renderer;
 use ddi_render::noteskin::NoteskinPlay;
 use ddi_shell::stills::Stills;
-use ddi_ui::screens::chooser::Stills as Wanted;
+use ddi_ui::screens::chooser::StillsInbox;
 
 use crate::field_preview::Load;
 use crate::web::gfx::Gfx;
@@ -45,23 +45,15 @@ fn register(gfx: &Gfx, drawn: Vec<(String, wgpu::Texture)>) {
     });
 }
 
-/// A chooser's stills (none: given up): those drawn before shown at once.
-pub(crate) fn want(gfx: &Gfx, wanted: &Wanted) {
-    let ready = with(gfx, |s| s.want(wanted));
-    register(gfx, ready);
-}
-
-/// The next still's skin readied and, once in, the still drawn into
-/// `encoder`; whether stills still wait (frames go on meanwhile).
-pub(crate) fn step(gfx: &Gfx, encoder: &mut wgpu::CommandEncoder) -> bool {
-    let (drawn, pending) = with(gfx, |s| {
-        // A chooser gone however it went (its page navigated away, a
-        // `surface` closing it): its tiles given up.
-        s.tidy();
-        if !s.pending() {
-            return (Vec::new(), false);
-        }
-        let drawn = s.step(
+/// A frame of the stills ([`Stills::frame`]): what a chooser asked for
+/// since the last (`inbox`; those drawn before shown at once), a chooser
+/// gone however it went (its page navigated away, a `surface` closing it)
+/// given up, then the next still's skin readied and, once in, the still
+/// drawn into `encoder`, and the live tiles.
+pub(crate) fn frame(gfx: &Gfx, encoder: &mut wgpu::CommandEncoder, inbox: &mut StillsInbox) {
+    let drawn = with(gfx, |s| {
+        s.frame(
+            inbox,
             &gfx.device,
             &gfx.queue,
             encoder,
@@ -86,11 +78,9 @@ pub(crate) fn step(gfx: &Gfx, encoder: &mut wgpu::CommandEncoder) -> bool {
                 // On the device once the frame is submitted.
                 crate::web::screen::close_after_submit(images.into_iter().flatten());
             },
-        );
-        (drawn, s.pending())
+        )
     });
     register(gfx, drawn);
-    pending
 }
 
 /// Whether stills wait to be drawn.

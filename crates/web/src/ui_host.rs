@@ -2142,14 +2142,7 @@ impl Host {
             f.release(&gfx);
         }
         // A chooser's stills, one a frame, before the 2D pass shows them.
-        let (wanted, warm) = self.stills_wanted.take();
-        if let Some(wanted) = wanted {
-            crate::chooser_stills::want(&gfx, &wanted);
-        }
-        if warm {
-            crate::chooser_stills::want(&gfx, &ddi_ui::screens::chooser::Stills::warm());
-        }
-        crate::chooser_stills::step(&gfx, &mut encoder);
+        crate::chooser_stills::frame(&gfx, &mut encoder, &mut self.stills_wanted);
         if let Some(hook) = self.frame_hook.as_mut() {
             self.hook_busy = hook(&gfx, &mut encoder, &self.ui, time_ms);
         }

@@ -30,7 +30,7 @@ use std::rc::Rc;
 use ddi_chart::Layout;
 use ddi_noteskin::lua::Env;
 use ddi_render::field_preview::{FieldPreview, FieldPreviewOptions, SkinWant};
-use ddi_ui::screens::chooser::Stills as Wanted;
+use ddi_ui::screens::chooser::{Stills as Wanted, StillsInbox};
 
 use crate::field_preview::{SkinLoad, SkinSlot};
 
@@ -180,7 +180,6 @@ pub struct Stills<L: SkinLoad> {
     /// textures are large: Infinito's about 60 Mpx).
     to_empty: Vec<FieldPreview>,
     clock: Rc<std::cell::Cell<f64>>,
-    drawn: Option<Rc<RefCell<HashSet<String>>>>,
     /// Made ahead at the next step (Options idles).
     warm: bool,
     /// The chooser whose stills these are, alive while it is
@@ -202,7 +201,6 @@ impl<L: SkinLoad> Default for Stills<L> {
             spare: Vec::new(),
             to_empty: Vec::new(),
             clock: Rc::default(),
-            drawn: None,
             warm: false,
             owner: std::rc::Weak::new(),
             release: false,
@@ -221,18 +219,18 @@ impl<L: SkinLoad> Stills<L> {
             return Vec::new();
         }
         self.owner = wanted.owner.clone();
+        // Another chooser's set (or the same chooser's after a pick): the
+        // live tiles kept are told to it again.
+        let new_set = !self
+            .queue
+            .drawn
+            .as_ref()
+            .is_some_and(|d| Rc::ptr_eq(d, &wanted.drawn));
         let ready = self.queue.want(wanted);
         if !self.queue.pending() {
             self.skin.cancel();
         }
         self.clock = wanted.clock.clone();
-        // Another chooser's set (or the same chooser's after a pick): the
-        // live tiles kept are told to it again.
-        let new_set = !self
-            .drawn
-            .as_ref()
-            .is_some_and(|d| Rc::ptr_eq(d, &wanted.drawn));
-        self.drawn = (!wanted.stills.is_empty()).then(|| wanted.drawn.clone());
         let asked: Vec<Job> = wanted
             .stills
             .iter()
@@ -257,7 +255,7 @@ impl<L: SkinLoad> Stills<L> {
                     kept.push(live);
                 }
                 None => {
-                    if let Some(d) = &self.drawn {
+                    if let Some(d) = &self.queue.drawn {
                         d.borrow_mut().remove(&live.job.source);
                     }
                     if let Some(p) = live.preview.take()
@@ -343,6 +341,38 @@ impl<L: SkinLoad> Stills<L> {
                 .count()
     }
 
+    /// A frame of the stills, as both shells run it: what a chooser asked
+    /// for since the last frame (`inbox`: its want or give-up, then the
+    /// request to warm) taken, a chooser gone however it went given up,
+    /// and while anything is pending the next still and the live tiles
+    /// drawn ([`Stills::step`]): what the painter is to be given now, in
+    /// that order.
+    #[allow(clippy::too_many_arguments)]
+    pub fn frame(
+        &mut self,
+        inbox: &mut StillsInbox,
+        device: &wgpu::Device,
+        queue: &wgpu::Queue,
+        encoder: &mut wgpu::CommandEncoder,
+        float: Option<wgpu::TextureFormat>,
+        start: impl FnMut(&str, &Layout, Env) -> L,
+        install: impl FnMut(&mut FieldPreview, L::Skin),
+    ) -> Vec<(String, wgpu::Texture)> {
+        let (wanted, warm) = inbox.take();
+        let mut out = Vec::new();
+        if let Some(wanted) = wanted {
+            out.extend(self.want(&wanted));
+        }
+        if warm {
+            out.extend(self.want(&Wanted::warm()));
+        }
+        self.tidy();
+        if self.pending() {
+            out.extend(self.step(device, queue, encoder, float, start, install));
+        }
+        out
+    }
+
     /// Readies the next still's skin (`start` starting its load the
     /// shell's way, `install` putting it on the preview as the shell puts
     /// a skin on Options' one) and, once it is in, draws the still into
@@ -391,27 +421,28 @@ impl<L: SkinLoad> Stills<L> {
             let preview = live
                 .preview
                 .get_or_insert_with(|| self.spare.pop().unwrap_or_else(new));
-            live.skin
-                .want(live.job.want.clone(), live.job.want.layout());
-            match live.skin.step(&mut start) {
-                Some(Some(skin)) => install(preview, skin),
-                Some(None) => preview.set_noteskin(device, queue, None, |_, _| {}),
-                None => {}
-            }
-            if !live.skin.ready() {
+            if !ready_skin(
+                &mut live.skin,
+                preview,
+                &live.job.want,
+                device,
+                queue,
+                &mut start,
+                &mut install,
+            ) {
                 continue;
             }
             let Some(phrase) = &live.job.phrase else {
                 continue;
             };
-            preview.set_options(live.job.options.clone());
+            show_options(preview, &live.job.options);
             preview.draw_phrase(device, queue, encoder, live.job.size, phrase, Some(beats));
             if live.registered != Some(preview.generation())
                 && let Some(t) = preview.texture()
             {
                 live.registered = Some(preview.generation());
                 out.push((live.job.source.clone(), t.clone()));
-                if let Some(d) = &self.drawn {
+                if let Some(d) = &self.queue.drawn {
                     d.borrow_mut().insert(live.job.source.clone());
                 }
             }
@@ -428,20 +459,14 @@ impl<L: SkinLoad> Stills<L> {
         start: &mut impl FnMut(&str, &Layout, Env) -> L,
         install: &mut impl FnMut(&mut FieldPreview, L::Skin),
     ) -> Vec<(String, wgpu::Texture)> {
-        let Some(job) = self.queue.next().cloned() else {
+        let Some(job) = self.queue.next() else {
             return Vec::new();
         };
         let preview = self.preview.get_or_insert_with(new);
-        self.skin.want(job.want.clone(), job.want.layout());
-        match self.skin.step(start) {
-            Some(Some(skin)) => install(preview, skin),
-            Some(None) => preview.set_noteskin(device, queue, None, |_, _| {}),
-            None => {}
-        }
-        if !self.skin.ready() {
+        if !ready_skin(&mut self.skin, preview, &job.want, device, queue, start, install) {
             return Vec::new();
         }
-        preview.set_options(job.options.clone());
+        show_options(preview, &job.options);
         match &job.phrase {
             Some(phrase) => preview.draw_phrase(device, queue, encoder, job.size, phrase, None),
             None => {
@@ -454,6 +479,34 @@ impl<L: SkinLoad> Stills<L> {
             Some(t) => self.queue.done(t),
             None => Vec::new(),
         }
+    }
+}
+
+/// `want`'s skin readied on `slot` for `preview` (wanted for its own
+/// layout, its load stepped, what came put on the preview): whether it is
+/// in.
+fn ready_skin<L: SkinLoad>(
+    slot: &mut SkinSlot<L>,
+    preview: &mut FieldPreview,
+    want: &SkinWant,
+    device: &wgpu::Device,
+    queue: &wgpu::Queue,
+    start: &mut impl FnMut(&str, &Layout, Env) -> L,
+    install: &mut impl FnMut(&mut FieldPreview, L::Skin),
+) -> bool {
+    slot.want_own_layout(want);
+    match slot.step(start) {
+        Some(Some(skin)) => install(preview, skin),
+        Some(None) => preview.set_noteskin(device, queue, None, |_, _| {}),
+        None => {}
+    }
+    slot.ready()
+}
+
+/// `options` shown on `preview`, copied only where it shows others.
+fn show_options(preview: &mut FieldPreview, options: &FieldPreviewOptions) {
+    if preview.options() != options {
+        preview.set_options(options.clone());
     }
 }
 

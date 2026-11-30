@@ -166,21 +166,11 @@ impl Gpu {
     /// The next still's skin read and, once in, the still drawn into
     /// `encoder` and given the painter.
     fn draw_stills(&mut self, encoder: &mut wgpu::CommandEncoder) {
-        let (wanted, warm) = self.stills_asked.take();
-        let warm = warm.then(ddi_ui::screens::chooser::Stills::warm);
-        for wanted in wanted.iter().chain(warm.iter()) {
-            for (source, texture) in self.chooser.want(wanted) {
-                self.painter
-                    .set_external_image(&self.device, &source, Some(&texture));
-            }
-        }
-        // A chooser gone however it went: its tiles given up.
-        self.chooser.tidy();
-        if !self.chooser.pending() {
-            return;
-        }
         let (device, queue) = (&self.device, &self.queue);
-        let drawn = self.chooser.step(
+        // What was asked since the last frame, a chooser gone however it
+        // went given up, then the next still and the live tiles.
+        let drawn = self.chooser.frame(
+            &mut self.stills_asked,
             device,
             queue,
             encoder,
