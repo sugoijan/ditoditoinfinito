@@ -1933,6 +1933,71 @@ window, the bounds on how long a stop took, and the sleeps before a
 cancel became waits for an operation's end, a plugin's Ready, an
 operation's progress or the stop itself (`tests/host.rs`).
 
+## Review fixes (2026-11-30, round RS)
+
+The same review's Find songs area and its first pass's import findings,
+each reproduced by a test that failed first, then fixed:
+
+- **How far a song may go is never raised.** A play keeps its item's
+  level on its origin (`PlayOrigin::reach`, additive: a play kept before
+  it reads as none); a song played before fetched again from a source
+  that cannot say what the item is now (no `metadata`, or `unsupported`
+  for it) is fetched at that level, and one kept before the field at
+  the narrowest, `play` (This computer's, which no item lowers, as it
+  was: `fetched::reach_played`). The store never widens a copy's level
+  (round RP's `Store::insert`), tested from desktop too. The example
+  plugin has a mode without song details, `ExampleWithoutDetails`
+  (`tests/found_levels.rs`).
+- **An import never removes what it did not write.** An item is
+  imported into a folder of its own, `sources/items/<source>/<item>/`
+  (a hash of the two ids: any revision of it lands there and replaces
+  only what it wrote), holding the item's files as the item names them;
+  the songs' ids in the library are recorded in the catalog, and a song
+  whose id another import's song has is given a folder name of its own
+  (`Song (2)`), so both are listed. Imports written before round RS in
+  `sources/library/` are still read; an item imported again removes what
+  its old record says it wrote there where no other record says so. Two
+  songs of one item in folders of the same pack and name never reach the
+  import: the host's own reading lists one of them (the library's rule).
+- **An imported song plays as it played from memory**: every file a song
+  names beside or above its folder is imported with it (a work's
+  `../music/…`, a pack's banner or music), laid out as the item had it.
+- **A folder is copied once**, whatever songs share it, and a song at an
+  item's top takes nothing twice.
+- **An import finishes whoever is watching**: its end is the sources'
+  (`Songs::poll_source_imports`, `import::Running`); Back during it still
+  reads the library again.
+- **Importing in place never adds a folder searched**: a work or a level
+  directly in one is refused, the page saying why
+  (`InPlace::Searched`, `Problem::InSearchedFolder`); with folders
+  searched one inside another, a song in the inner one adds its own
+  folder.
+- **A press acts on the result shown**: the page keeps its source by id,
+  results by the source they are of; results and songs played before
+  are pressed by their own ids (`play:<item>`, `played:<song>:<item>`);
+  the sources changed under the page keep the source chosen, or clear
+  what was of a source gone.
+- **Refusals are values**: an import below `keep` is
+  `import::ImportError::Refused`, a room upload below `rooms`
+  `ShareError::NotForRooms`, worded by the screens.
+- **Played before** is worked out once a history change and source, not
+  each time the page is drawn again.
+- **A plugin whose program changed after the folder was read** says so
+  on Options → Plugins (`State::ProgramChanged`, "Program changed:
+  choose Look again") and on Find songs (`Problem::ProgramChanged`).
+  Opening Options reads the folder, which gives it its fresh start, so
+  the row says it only while the page was open as it happened.
+
+Its suspicions: **a replay of a found song** now holds its item, as a
+play does; **a song folder's own folders** count toward This computer's
+bounds (and its zips are its own files, not items, as the library has
+them); **a plugin's stated song key** no longer decides what Add to room
+adds (a plugin's result is fetched and its content decides; This
+computer's keys, made by the game from the files, still give the
+library's copy at once); **a killed `--source-check`** leaves nothing:
+its host writes nothing into its store without a fetch (and the cache's
+cap knows `sources-check-<process>` by name).
+
 ## 9. The maintainer's decisions
 
 **Decided**:
