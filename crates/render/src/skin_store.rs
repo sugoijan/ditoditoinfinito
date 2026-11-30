@@ -16,7 +16,7 @@
 //!
 //! What a skin's images are is said by their pixels' hashes, as the
 //! loaders computed them to share textures within a skin
-//! ([`crate::noteskin::NoteskinPlay::set_image_hashes`]): a skin whose
+//! ([`crate::noteskin::NoteskinPlay::share_textures`]): a skin whose
 //! images are not all known shares nothing, and is only counted among
 //! what the device holds ([`stats`]).
 

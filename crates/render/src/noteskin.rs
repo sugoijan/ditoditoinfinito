@@ -358,8 +358,8 @@ pub struct NoteskinPlay {
     /// pixels: [`NoteskinPlay::share_textures`]), given its id with it.
     shared: Vec<Option<usize>>,
     /// Per texture, its image's pixels' hash, where the loader knows it
-    /// ([`NoteskinPlay::set_image_hashes`]): what says two loads' images
-    /// are the same (`crate::skin_store`).
+    /// (kept by [`NoteskinPlay::share_textures`]): what says two loads'
+    /// images are the same (`crate::skin_store`).
     image_hashes: Vec<Option<u64>>,
     next_seq: u64,
     started: bool,
@@ -1456,15 +1456,6 @@ impl NoteskinPlay {
         self.texture_ids.get(t as usize).copied().flatten()
     }
 
-    /// Each texture's image's pixels' hash, by texture index, as the
-    /// loader computed them (for [`NoteskinPlay::share_textures`]); one
-    /// not known left `None`.
-    pub fn set_image_hashes(&mut self, hashes: Vec<Option<u64>>) {
-        let n = self.image_hashes.len();
-        self.image_hashes = hashes;
-        self.image_hashes.resize(n, None);
-    }
-
     /// The renderer's id of each texture, by index (`None`: none yet).
     pub fn texture_ids(&self) -> &[Option<u32>] {
         &self.texture_ids
@@ -1508,7 +1499,9 @@ impl NoteskinPlay {
     /// a hash of a texture's pixels, `None` for one not to share; `same`:
     /// whether two are the same pixels), each then given the earlier
     /// one's id by [`NoteskinPlay::set_texture`]: its own image need not
-    /// be uploaded. Only textures mipmapped alike share. Returns each
+    /// be uploaded. Only textures mipmapped alike share. Each texture's
+    /// `key` is kept as its image's hash (`None`: not known), what says
+    /// another load's images are these (`crate::skin_store`). Returns each
     /// `(texture, the texture it shares)`.
     pub fn share_textures(
         &mut self,
@@ -1517,8 +1510,13 @@ impl NoteskinPlay {
     ) -> Vec<(usize, usize)> {
         let mut first: std::collections::HashMap<(u64, bool), Vec<usize>> = Default::default();
         let mut pairs = Vec::new();
+        self.image_hashes.fill(None);
         for i in 0..self.texture_ids.len() {
-            let Some(k) = key(i) else {
+            let k = key(i);
+            if let Some(hash) = self.image_hashes.get_mut(i) {
+                *hash = k;
+            }
+            let Some(k) = k else {
                 continue;
             };
             let earlier = first.entry((k, self.textures.mipmaps(i))).or_default();
@@ -4284,6 +4282,23 @@ mod tests {
         let step = d.step(at);
         jumped.update(&step.frame, step.events.iter(), false);
         assert!(drawn(&mut jumped).is_empty());
+    }
+
+    /// The pixels' hashes the sharing is given are kept as the textures'
+    /// images' (what the skin store tells loads apart by), every one
+    /// replaced at each sharing, as the loaders' second call kept them.
+    #[test]
+    fn the_sharing_keeps_each_images_hash() {
+        let mut play = lua_play("return Def.Sprite {Texture='x.png'}");
+        let n = 4;
+        play.texture_ids = vec![None; n];
+        play.shared = vec![None; n];
+        play.image_hashes = vec![Some(99); n];
+        let hashes: Vec<Option<u64>> = (0..n).map(|i| (i % 2 == 0).then_some(i as u64 + 5)).collect();
+        play.share_textures(|i| hashes[i], |_, _| false);
+        assert_eq!(play.image_hashes, hashes);
+        play.share_textures(|_| None, |_, _| false);
+        assert_eq!(play.image_hashes, vec![None; n]);
     }
 
     #[test]
