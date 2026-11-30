@@ -1296,13 +1296,23 @@ fn chooser(r: &Rig) -> Option<super::ChooserState> {
     r.state.borrow().chooser.clone()
 }
 
-/// The stills the last chooser asked for (not Options' request to make
-/// their renderers ahead).
+/// The stills the last chooser asked for, as a shell keeps a frame's
+/// requests ([`super::chooser::StillsInbox`]): every request of the run
+/// in order, as if one frame held them all (the worst case).
 fn stills_asked(r: &Rig) -> Option<super::chooser::Stills> {
-    r.h.requests.iter().rev().find_map(|q| match q {
-        UiRequest::Stills(s) if !s.warm => Some(s.clone()),
-        _ => None,
-    })
+    inbox_of(&r.h.requests).0
+}
+
+/// Every Stills request of `requests` in order through a shell's inbox:
+/// the want it keeps, and whether it makes the renderers ahead.
+fn inbox_of(requests: &[UiRequest]) -> (Option<super::chooser::Stills>, bool) {
+    let mut inbox = super::chooser::StillsInbox::default();
+    for q in requests {
+        if let UiRequest::Stills(s) = q {
+            inbox.push(s.clone());
+        }
+    }
+    inbox.take()
 }
 
 #[test]
@@ -1648,4 +1658,35 @@ fn a_choosers_entry_says_which_tiles_are_live() {
     for id in ["skin.Colors", "noteskin"] {
         assert_eq!(live(&stills_of(id, true)), 0, "{id} under reduced motion");
     }
+}
+
+/// A chooser closed while Options makes the choosers' renderers ahead in
+/// the same frame (Options idle a second since the Enter that opened it):
+/// the shell's inbox keeps the chooser's give-up beside the warm, so its
+/// tiles never outlive it (review 2, finding 1).
+#[test]
+fn a_chooser_closed_as_options_warms_still_gives_its_tiles_up() {
+    let mut r = rig([1280.0, 720.0], DESIGN);
+    r.section("Arrows");
+    r.row("noteskin");
+    r.h.key("Enter", "Enter");
+    r.h.run(0.2);
+    assert!(chooser(&r).is_some());
+    // Looked at for more than a second, then Back.
+    r.h.run(1.5);
+    let from = r.h.requests.len();
+    r.h.key("Escape", "Escape");
+    r.h.run(0.5);
+    let after = &r.h.requests[from..];
+    // Options did warm in the frames after the close.
+    assert!(
+        after
+            .iter()
+            .any(|q| matches!(q, UiRequest::Stills(s) if s.warm)),
+        "Options warms once uncovered"
+    );
+    let (want, warm) = inbox_of(after);
+    assert!(warm);
+    let want = want.expect("the chooser's give-up kept");
+    assert!(want.stills.is_empty(), "given up: {} stills", want.stills.len());
 }

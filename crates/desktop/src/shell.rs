@@ -1226,7 +1226,7 @@ impl Shell {
     fn ask(&mut self) {
         let field = self.window().is_some_and(|s| {
             s.gpu.field.animating()
-                || s.gpu.chooser.pending()
+                || s.gpu.stills_pending()
                 || s.gpu.movie.busy()
                 || s.gpu.editor.busy()
         }) || self.play.playing()
@@ -2293,7 +2293,7 @@ impl ApplicationHandler for Shell {
         self.loaded |= self.window_mut().is_some_and(|s| s.gpu.images_ready());
         let field = self.window().is_some_and(|s| {
             s.gpu.field.animating()
-                || s.gpu.chooser.pending()
+                || s.gpu.stills_pending()
                 || s.gpu.movie.busy()
                 || s.gpu.editor.busy()
         }) || self.play.playing();

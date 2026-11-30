@@ -125,8 +125,10 @@ pub struct Gpu {
     pub editor_audio: crate::editor_audio::EditorAudioHost,
     /// The start prompt's generated still, drawn when asked for.
     pub stills: ddi_shell::generative::Stills,
-    /// A chooser's stills (`ddi_shell::stills`), kept for the run.
+    /// A chooser's stills (`ddi_shell::stills`), kept for the run, and
+    /// the requests for them until the next frame (merged as the web's).
     pub chooser: ddi_shell::stills::Stills<crate::field_preview::Load>,
+    stills_asked: ddi_ui::screens::chooser::StillsInbox,
 }
 
 impl Gpu {
@@ -145,21 +147,33 @@ impl Gpu {
             editor_audio: Default::default(),
             stills: Default::default(),
             chooser: Default::default(),
+            stills_asked: Default::default(),
         }
     }
 
-    /// A chooser's stills (none: given up): those drawn before given the
-    /// painter at once.
+    /// A chooser's stills (none: given up), taken at the next frame:
+    /// those drawn before given the painter then at once.
     pub fn want_stills(&mut self, wanted: &ddi_ui::screens::chooser::Stills) {
-        for (source, texture) in self.chooser.want(wanted) {
-            self.painter
-                .set_external_image(&self.device, &source, Some(&texture));
-        }
+        self.stills_asked.push(wanted.clone());
+    }
+
+    /// Whether a chooser's stills want frames (asked for, waiting to be
+    /// drawn, or live).
+    pub fn stills_pending(&self) -> bool {
+        self.chooser.pending() || !self.stills_asked.is_empty()
     }
 
     /// The next still's skin read and, once in, the still drawn into
     /// `encoder` and given the painter.
     fn draw_stills(&mut self, encoder: &mut wgpu::CommandEncoder) {
+        let (wanted, warm) = self.stills_asked.take();
+        let warm = warm.then(ddi_ui::screens::chooser::Stills::warm);
+        for wanted in wanted.iter().chain(warm.iter()) {
+            for (source, texture) in self.chooser.want(wanted) {
+                self.painter
+                    .set_external_image(&self.device, &source, Some(&texture));
+            }
+        }
         if !self.chooser.pending() {
             return;
         }

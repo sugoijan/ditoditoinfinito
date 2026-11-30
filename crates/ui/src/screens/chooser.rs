@@ -96,6 +96,37 @@ impl PartialEq for Stills {
     }
 }
 
+/// A frame's [`UiRequest::Stills`] as a shell keeps them until its next
+/// frame takes them (both shells): the chooser's last want or give-up,
+/// and apart from it whether the renderers are to be made ahead, which
+/// never erases a want or a give-up (Options warms in the frame a chooser
+/// closes: review 2, finding 1).
+#[derive(Debug, Default)]
+pub struct StillsInbox {
+    want: Option<Stills>,
+    warm: bool,
+}
+
+impl StillsInbox {
+    pub fn push(&mut self, wanted: Stills) {
+        if wanted.warm {
+            self.warm = true;
+        } else {
+            self.want = Some(wanted);
+        }
+    }
+
+    /// What came since the last take: the chooser's last want or give-up,
+    /// and whether the renderers are to be made ahead.
+    pub fn take(&mut self) -> (Option<Stills>, bool) {
+        (self.want.take(), std::mem::take(&mut self.warm))
+    }
+
+    pub fn is_empty(&self) -> bool {
+        self.want.is_none() && !self.warm
+    }
+}
+
 /// Draws a tile's picture by the 2D pass, `size` virtual pixels, around
 /// its middle (`[0, 0]`).
 pub type DrawFn = Rc<dyn Fn(&Env, [f32; 2], &mut Cx) -> Actor>;

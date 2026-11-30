@@ -275,8 +275,10 @@ pub(crate) struct Host {
     field_busy: u32,
     field_size: [u32; 2],
     /// A chooser's stills asked for, handed to the stills at the next
-    /// frame (which has the device; `crate::chooser_stills`).
-    stills_wanted: Option<ddi_ui::screens::chooser::Stills>,
+    /// frame (which has the device; `crate::chooser_stills`): the frame's
+    /// requests merged as both shells merge them, a warm never erasing a
+    /// want or a give-up.
+    stills_wanted: ddi_ui::screens::chooser::StillsInbox,
     /// A page's own drawing before the 2D pass ([`set_frame_hook`]), and
     /// whether it wanted frames to go on at the last frame.
     frame_hook: Option<FrameHook>,
@@ -734,7 +736,7 @@ fn new_host(
         field_settings: Rc::default(),
         field_last: None,
         field_busy: 0,
-        stills_wanted: None,
+        stills_wanted: Default::default(),
         field_size: [0, 0],
         frame_hook: None,
         hook_busy: false,
@@ -1611,7 +1613,7 @@ pub(crate) fn schedule(rc: &Rc<RefCell<Host>>) {
     // frame, drawn again only when it changes).
     let field = h.field_preview.is_some() && (!h.field_still() || h.field_busy > 0);
     let field =
-        field || h.hook_busy || h.stills_wanted.is_some() || crate::chooser_stills::pending();
+        field || h.hook_busy || !h.stills_wanted.is_empty() || crate::chooser_stills::pending();
     // While the shell waits for the first screen, frames poll what is
     // still coming (`crate::boot::settling`): a still screen under
     // reduced motion asks for none; and one comes for the held
@@ -1813,7 +1815,7 @@ impl Host {
                     self.field_preview = rect;
                     self.receptor_preview = None;
                 }
-                UiRequest::Stills(wanted) => self.stills_wanted = Some(wanted),
+                UiRequest::Stills(wanted) => self.stills_wanted.push(wanted),
                 UiRequest::ReceptorPreview(picture) => {
                     self.field_preview = picture.as_ref().map(|p| [0.0, 0.0, p.size[0], p.size[1]]);
                     if self.receptor_preview != picture {
@@ -2140,8 +2142,12 @@ impl Host {
             f.release(&gfx);
         }
         // A chooser's stills, one a frame, before the 2D pass shows them.
-        if let Some(wanted) = self.stills_wanted.take() {
+        let (wanted, warm) = self.stills_wanted.take();
+        if let Some(wanted) = wanted {
             crate::chooser_stills::want(&gfx, &wanted);
+        }
+        if warm {
+            crate::chooser_stills::want(&gfx, &ddi_ui::screens::chooser::Stills::warm());
         }
         crate::chooser_stills::step(&gfx, &mut encoder);
         if let Some(hook) = self.frame_hook.as_mut() {
