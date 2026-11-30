@@ -141,6 +141,13 @@ impl Places {
 /// One import at a time reads and writes the catalog and the store.
 static IMPORTING: Mutex<()> = Mutex::new(());
 
+/// TESTING ONLY: every import waits while the guard lives (a test that
+/// leaves Find songs while one runs).
+#[doc(hidden)]
+pub fn hold_imports() -> std::sync::MutexGuard<'static, ()> {
+    IMPORTING.lock().unwrap_or_else(|e| e.into_inner())
+}
+
 /// A folder or file name made from a song's or pack's (data): no
 /// separators or control characters, never empty or a dot's.
 fn name_of(text: &str, fallback: &str) -> String {
@@ -192,6 +199,69 @@ pub fn import(
     }
     let places = Places::app().ok_or_else(|| ImportError::Failed("no data folder".into()))?;
     import_into(&places, source, item, revision, songs, files).map_err(ImportError::Failed)
+}
+
+/// Imports of found items running on their threads, and how each
+/// ended, kept by the sources (`crate::songs::Songs::poll_source_imports`)
+/// whoever watches: the Find songs page that started one may be gone
+/// before it ends, and its songs go into the library all the same.
+#[derive(Default)]
+pub struct Running {
+    pending: Vec<(ItemKey, std::sync::mpsc::Receiver<Result<usize, ImportError>>)>,
+    /// How the latest ended, by item, for a page that asks
+    /// ([`Running::take`]); the oldest let go past [`ENDS_KEPT`].
+    ended: Vec<(ItemKey, Result<usize, ImportError>)>,
+}
+
+/// The ends of imports [`Running`] keeps for a page to ask about.
+const ENDS_KEPT: usize = 16;
+
+impl Running {
+    /// Item `key`'s import, ending through `done`.
+    pub fn start(
+        &mut self,
+        key: ItemKey,
+        done: std::sync::mpsc::Receiver<Result<usize, ImportError>>,
+    ) {
+        self.pending.push((key, done));
+    }
+
+    /// Whether item `key`'s import is running.
+    pub fn running(&self, key: ItemKey) -> bool {
+        self.pending.iter().any(|(k, _)| *k == key)
+    }
+
+    /// Those that ended since: the items of those that succeeded (their
+    /// songs to be read into the library, their fetched copies let go).
+    pub fn poll(&mut self) -> Vec<ItemKey> {
+        let mut ok = Vec::new();
+        let mut still = Vec::new();
+        for (key, done) in self.pending.drain(..) {
+            match done.try_recv() {
+                Ok(result) => {
+                    if result.is_ok() {
+                        ok.push(key);
+                    }
+                    self.ended.push((key, result));
+                }
+                Err(std::sync::mpsc::TryRecvError::Empty) => still.push((key, done)),
+                // Its thread gone without an answer.
+                Err(std::sync::mpsc::TryRecvError::Disconnected) => self
+                    .ended
+                    .push((key, Err(ImportError::Failed("the import stopped".into())))),
+            }
+        }
+        self.pending = still;
+        let over = self.ended.len().saturating_sub(ENDS_KEPT);
+        self.ended.drain(..over);
+        ok
+    }
+
+    /// How item `key`'s import ended, once (none while it runs).
+    pub fn take(&mut self, key: ItemKey) -> Option<Result<usize, ImportError>> {
+        let i = self.ended.iter().rposition(|(k, _)| *k == key)?;
+        Some(self.ended.remove(i).1)
+    }
 }
 
 /// Whether fetched song `song` may be imported: its item's level, as

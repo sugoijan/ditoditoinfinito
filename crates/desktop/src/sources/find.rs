@@ -41,7 +41,6 @@
 use std::cell::RefCell;
 use std::collections::{BTreeMap, HashSet};
 use std::rc::Rc;
-use std::sync::mpsc::Receiver;
 
 use ddi_source_host::host::{Event, Failure, HostFailure, Request, Stop};
 use ddi_source_host::protocol::{FailCode, ItemMeta, OpId, Step as HostStep};
@@ -103,12 +102,13 @@ struct Describing {
     purpose: Purpose,
 }
 
+/// An import this page started: it runs and ends with the sources
+/// (`crate::songs::Songs::poll_source_imports`), the page told how.
 struct Importing {
     title: String,
     source: String,
     item: String,
     key: ItemKey,
-    done: Receiver<Result<usize, super::import::ImportError>>,
 }
 
 /// The page's model.
@@ -1099,17 +1099,23 @@ impl Finder {
         let done = crate::os::background("ddi-source-import", wake, move || {
             super::import::import(&s, &i, revision.as_deref(), &songs, &files)
         });
+        self.songs.source_imports.borrow_mut().start(key, done);
         self.importing = Some(Importing {
             title,
             source,
             item,
             key,
-            done,
         });
     }
 
+    /// The page's import ended (with the sources, which read the library
+    /// again): said here.
     fn poll_import(&mut self) {
-        let Some(got) = self.importing.as_ref().and_then(|i| i.done.try_recv().ok()) else {
+        self.songs.poll_source_imports();
+        let Some(key) = self.importing.as_ref().map(|i| i.key) else {
+            return;
+        };
+        let Some(got) = self.songs.source_imports.borrow_mut().take(key) else {
             return;
         };
         let Some(importing) = self.importing.take() else {
@@ -1120,17 +1126,7 @@ impl Finder {
                 .insert((importing.source.clone(), importing.item.clone()));
         }
         match got {
-            Ok(n) => {
-                self.note = Some(Note::Imported { songs: n });
-                // The library reads its import store again; the fetched
-                // copy is let go.
-                self.songs.rescan(Vec::new());
-                if let Some(store) = super::fetched::store()
-                    && let Ok(mut s) = store.lock()
-                {
-                    s.remove(importing.key);
-                }
-            }
+            Ok(n) => self.note = Some(Note::Imported { songs: n }),
             Err(super::import::ImportError::Refused(reach)) => {
                 self.problem = Self::refused_for(reach, Purpose::Import);
             }

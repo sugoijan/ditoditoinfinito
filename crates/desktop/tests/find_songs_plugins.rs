@@ -381,6 +381,44 @@ fn the_example_plugin_from_find_songs_and_a_crashing_one_beside_it() {
     search(&mut h, "", 2);
     until(&mut h, "everything again", |h| shows(h, "24 results."));
 
+    // An import the page is left during (Back while it runs) still
+    // finishes into the library: its result is the sources', not the
+    // page's.
+    search(&mut h, "song 5", 0);
+    until(&mut h, "song 5", |h| {
+        shows(h, "One result") && shows(h, "Generated Song 5")
+    });
+    let held = ddi_desktop::sources::import::hold_imports();
+    press(&mut h, &env, "button:import:0");
+    until(&mut h, "importing", |h| {
+        shows(h, "Importing “Generated Song 5”")
+    });
+    h.key("Escape", "Escape");
+    h.run(0.5);
+    assert_eq!(top(&h.ui), "select", "{:?}", h.ui.layers());
+    drop(held);
+    let listed = |songs: &ddi_desktop::songs::Songs| {
+        songs.library.borrow().as_ref().unwrap().songs.iter().any(|s| {
+            s.entry.title == "Generated Song 5" && s.entry.id.starts_with("u-")
+        })
+    };
+    let started = std::time::Instant::now();
+    while !listed(&songs) {
+        assert!(
+            started.elapsed().as_secs() < 60,
+            "never in the library: {:?}",
+            ddi_desktop::sources::import::catalog()
+        );
+        std::thread::sleep(std::time::Duration::from_millis(20));
+        h.run(0.05);
+        songs.poll(&mut h.ui);
+    }
+    h.tap(PointerKind::Mouse, "More");
+    h.run(0.4);
+    h.tap(PointerKind::Mouse, "Item.Link.Find");
+    h.run(0.4);
+    assert_eq!(top(&h.ui), "find-songs", "{:?}", h.ui.layers());
+
     // The plugin that crashes asked again: said again; the example still
     // answers after it.
     press(&mut h, &env, "button:source:0");

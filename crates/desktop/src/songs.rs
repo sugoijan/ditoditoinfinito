@@ -115,6 +115,9 @@ pub struct Songs {
     /// or gone, the history's stale plays look for their charts again (a
     /// found song's play, by its chart's content).
     store_seen: Cell<u64>,
+    /// Imports of found items running, finished here whoever watches
+    /// ([`Songs::poll_source_imports`]).
+    pub source_imports: RefCell<crate::sources::import::Running>,
 }
 
 /// An online room's song select as the library feeds it.
@@ -199,6 +202,7 @@ impl Songs {
             room_select: RefCell::default(),
             keys: RefCell::default(),
             store_seen: Cell::new(0),
+            source_imports: RefCell::default(),
         })
     }
 
@@ -501,6 +505,25 @@ impl Songs {
     }
 
     /// Scans again (`force`: these folders whole).
+    /// Imports of found items that ended: the library reads its import
+    /// store again for those that succeeded, and their fetched copies are
+    /// let go (`crate::sources::import::Running`), the Find songs page
+    /// that started them open or not.
+    pub fn poll_source_imports(&self) {
+        let ok = self.source_imports.borrow_mut().poll();
+        if ok.is_empty() {
+            return;
+        }
+        self.rescan(Vec::new());
+        if let Some(store) = crate::sources::fetched::store()
+            && let Ok(mut s) = store.lock()
+        {
+            for key in ok {
+                s.remove(key);
+            }
+        }
+    }
+
     pub fn rescan(&self, force: Vec<PathBuf>) {
         let folders = self.scanned();
         if let Some(l) = self.library.borrow_mut().as_mut() {
@@ -833,6 +856,7 @@ impl Songs {
         if self.select_shown.get() {
             self.offer(ui);
         }
+        self.poll_source_imports();
         #[cfg(danoni_importer)]
         {
             let news = self.imports.borrow_mut().poll();
