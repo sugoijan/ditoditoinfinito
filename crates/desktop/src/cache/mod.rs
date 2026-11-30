@@ -255,10 +255,39 @@ pub fn touch(path: &Path) {
 }
 
 /// What the passes ask for.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Ask {
     Prune,
+    /// A prune for something written ([`written`]): those coming close
+    /// together answered by one pass ([`gather_written`]).
+    Written,
     Measure,
     Clear,
+}
+
+/// How long the passes' thread waits for more [`Ask::Written`] after
+/// one before its pass: quiet this long, the pass starts.
+const WRITTEN_QUIET: Duration = Duration::from_secs(1);
+/// At most this long after the first, the pass starts however many come.
+const WRITTEN_CAP: Duration = Duration::from_secs(4);
+
+/// Asks gathered after `asks` while they are all [`Ask::Written`] (a
+/// room's songs downloaded one after another: one pass, not one each),
+/// until none came for `quiet`, `cap` passed, or another ask came (Clear
+/// and Measure are answered at once, a closed channel at its next
+/// receive).
+fn gather_written(rx: &Receiver<Ask>, asks: &mut Vec<Ask>, quiet: Duration, cap: Duration) {
+    let until = std::time::Instant::now() + cap;
+    while asks.iter().all(|a| *a == Ask::Written) {
+        let left = until.saturating_duration_since(std::time::Instant::now());
+        if left.is_zero() {
+            break;
+        }
+        match rx.recv_timeout(quiet.min(left)) {
+            Ok(a) => asks.push(a),
+            Err(RecvTimeoutError::Timeout | RecvTimeoutError::Disconnected) => break,
+        }
+    }
 }
 
 struct State {
@@ -350,7 +379,7 @@ pub fn follow_settings(json: &str) {
 /// Something large written into the cache folder (a share, a movie, an
 /// import): a pass.
 pub fn written() {
-    ask(Ask::Prune);
+    ask(Ask::Written);
 }
 
 /// A play runs (`true`): passes wait until it ends.
@@ -451,6 +480,10 @@ fn run(root: &Path, rx: &Receiver<Ask>) {
         } else {
             std::mem::take(&mut carried)
         };
+        while let Ok(a) = rx.try_recv() {
+            asks.push(a);
+        }
+        gather_written(rx, &mut asks, WRITTEN_QUIET, WRITTEN_CAP);
         loop {
             while let Ok(a) = rx.try_recv() {
                 asks.push(a);
@@ -465,7 +498,7 @@ fn run(root: &Path, rx: &Receiver<Ask>) {
             }
         }
         let clear = asks.iter().any(|a| matches!(a, Ask::Clear));
-        let prune = clear || asks.iter().any(|a| matches!(a, Ask::Prune));
+        let prune = clear || asks.iter().any(|a| matches!(a, Ask::Prune | Ask::Written));
         let cap = if clear { 0 } else { state().cap };
         let quiet = || QUIET.load(Ordering::Relaxed);
         let done = pass_unless(root, prune.then_some(cap), now_s(), &quiet);

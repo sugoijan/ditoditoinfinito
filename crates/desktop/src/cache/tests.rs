@@ -526,3 +526,46 @@ fn a_touch_never_writes_through_a_link() {
         100
     );
 }
+
+/// Asks for passes after writes are answered together: those that come
+/// while the thread waits gathered into one pass (ten writes 10 ms apart:
+/// one pass, where each came alone before); a Clear or a Measure ends the
+/// wait at once; the wait never passes its cap.
+#[test]
+fn writes_close_together_are_one_pass_and_clear_or_measure_never_wait() {
+    use super::{Ask, gather_written};
+    use std::sync::mpsc;
+    use std::time::Duration;
+    let long = Duration::from_secs(600);
+    // Ten writes, the first taken, the rest coming while it waits.
+    let (tx, rx) = mpsc::channel();
+    let sender = std::thread::spawn(move || {
+        for _ in 0..10 {
+            tx.send(Ask::Written).unwrap();
+            std::thread::sleep(Duration::from_millis(10));
+        }
+        tx
+    });
+    let mut asks = vec![rx.recv().unwrap()];
+    gather_written(&rx, &mut asks, Duration::from_secs(2), long);
+    let tx = sender.join().unwrap();
+    assert_eq!(asks.len(), 10, "one pass for all ten");
+    // A Measure among them: answered at once (a wait of ten minutes
+    // otherwise).
+    for a in [Ask::Written, Ask::Measure, Ask::Written] {
+        tx.send(a).unwrap();
+    }
+    let mut asks = vec![rx.recv().unwrap()];
+    gather_written(&rx, &mut asks, long, long);
+    assert_eq!(asks, [Ask::Written, Ask::Measure]);
+    assert_eq!(rx.try_recv().ok(), Some(Ask::Written), "left for the next");
+    // A Clear first: no wait at all.
+    let mut asks = vec![Ask::Clear];
+    gather_written(&rx, &mut asks, long, long);
+    assert_eq!(asks, [Ask::Clear]);
+    // Nothing more coming: the cap ends the wait.
+    let mut asks = vec![Ask::Written];
+    gather_written(&rx, &mut asks, long, Duration::from_millis(50));
+    assert_eq!(asks, [Ask::Written]);
+    drop(tx);
+}

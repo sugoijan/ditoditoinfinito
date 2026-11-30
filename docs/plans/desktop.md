@@ -1489,7 +1489,10 @@ file) is left alone and not counted.
 
 **The rule.** At the start (on the thread `ddi-cache`, after the
 settings are read; the window never waits for it), after a share, a
-movie or an import is written, and when the cap changes (desktop's store
+movie or an import is written (those written close together, a room's
+songs downloaded one after another, answered by one pass once a second
+passes without another, four at most after the first,
+`cache::gather_written`), and when the cap changes (desktop's store
 follows the stored settings, `cache::follow_settings`, so Options' Reset
 of the experimental settings counts too): where the kinds above take
 more than the cap, units go least recently used first (the newest
