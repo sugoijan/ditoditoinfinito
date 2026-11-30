@@ -830,7 +830,10 @@ so.
   round PH (2026-11-27) every play of a found song is kept, with where it
   came from, and Find songs lists the songs played before from each
   source and fetches them again; This computer's Import adds a folder in
-  place. Stage 2, the
+  place. The code review's fixes (round RP, 2026-11-30): requests asked
+  while a plugin's process ends served together by the next, a program
+  hashed again before each start, no `DDI_` variable given a plugin.
+  Stage 2, the
   first a player can try (desktop, `--sources on`, tentative): "This
   computer" built in behind a switch of its own, searching folders
   without adding them to the library; Find songs in a first form from

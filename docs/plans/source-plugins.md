@@ -1851,6 +1851,84 @@ Basic's count and its Reset, an empty folder, Japanese, pictures. The
 rows' record (`options_rows_tests.rs`) is the model's own rows: a
 shell's section is not in it, and is held by its own tests.
 
+## Review fixes (2026-11-30, round RP)
+
+The code review of 2026-11-30 (its plugins area and the plugin-host
+findings of its first pass), each reproduced by a test that failed
+first, then fixed:
+
+- **Requests asked while a process ends** go to the next process
+  together, in order (`Supervisor::run`, `session`): it took only the
+  first, and each other waited a whole idle time (60 s) for a process of
+  its own. A cancel of a request parked for the next process fails it at
+  once and it never runs (`Session::cancel` looks in `later`, `settle`
+  in what waits between processes). Once the host lets go (its
+  `shutdown`, a dropped `Host`) no process is started and nothing waits
+  an idle time: what waits fails as stopped.
+- **A fetch's cache folder** is removed however its operation leaves
+  `ops` (failed, cancelled, refused, its process ended), unless its item
+  went into the store (`CacheFolder`), before its end is told.
+- **An archive spilled to disk that cannot be opened** gives back its
+  reservations and folder (`Incoming::finish`: no early return after
+  `take`).
+- **A cached delivery's count** is every regular file in its folder,
+  whatever the item then passes over (`walk(.., every)`, `Walked::seen`):
+  a truthful plugin whose folder held a `__MACOSX` entry was struck as a
+  liar, and one that left such files out of its count was taken.
+- **The program run is the program hashed**: the executable is hashed
+  again on the plugin's thread before each start, and one that is not
+  the program the switch was given for is not run
+  (`Stop::ProgramChanged`, its operations failing as off for the run;
+  `Host::off_why` says so) until Look again reads the folder, which gives
+  it a fresh start, whether another program or the one hashed put back.
+  Options → Plugins shows it as "stopped working" and Find songs as off
+  for the run: their nearest words; a line of its own is the next
+  round's. Left: the moment between the hash and the start.
+- **The store's folders are deleted on a thread of its own** once its
+  lock is let go (`Store::shared`, `store::settled` for tests): they were
+  deleted under the lock the game's thread takes.
+
+Its suspicions, each confirmed by a test and fixed:
+
+- **The same item landing twice** (two fetches of it at once) keeps the
+  first copy, what holds it reading its files still, and lets the second
+  go (`Store::insert`): it deleted the first copy's folders under its
+  holder.
+- **A spill lands only on the copy it read**: generations come from the
+  store's one count (`Store::next_generation`); a copy put in again
+  began at 0, as the one spilled had.
+- **A walked folder** is bounded in the folders it opens (4,096), the
+  entries it reads (16,384) and its time (5 s), as in its files
+  (`WalkLimits`): a folder a plugin names (`InPlace`) with many folders
+  kept its thread from reading its messages.
+- **A file the host writes is named so every system keeps it**: a part
+  ending in a dot or a space, or one of Windows' device names, is refused
+  in a plugin's paths (`check::portable_part`, through `path_problem`,
+  which the SDK checks too; a zip's such entries passed over), and two
+  paths of an item that one disk takes as one file (case, Unicode's
+  forms: `assemble::folded`) refuse a streamed item and pass a zip's
+  second over. Files already where they are (a cached delivery, an item
+  in place) keep their names (`check::existing_path_problem`).
+- **A stored item fetched again** has its level narrowed by what the
+  item says now (`Host::request`, `Store::narrow`): the stored copy's
+  level was kept, whatever the item said since.
+- **The SDK refuses a delivery that does not answer how a fetch was
+  asked** (`check::delivery_problem`): a file streamed into a fetch
+  given a cache folder, files answered to it, or a cached answer to a
+  fetch given none fail the operation with why, before anything is
+  sent, where the game would have stopped the plugin and counted it.
+- **A plugin is started without the game's own variables**: every
+  `DDI_` one, in any case (`process::games_own`): the admin share token
+  `DDI_SHARE_TOKEN`, `DDI_HOME`, the API addresses, and every testing
+  and development switch. The system's are kept (`PATH`, `HOME`, the
+  temporary folder, the locale, proxies).
+- `store::inside`, read by nothing, is gone.
+
+The host's tests wait for states rather than measuring times: the Busy
+window, the bounds on how long a stop took, and the sleeps before a
+cancel became waits for an operation's end, a plugin's Ready, an
+operation's progress or the stop itself (`tests/host.rs`).
+
 ## 9. The maintainer's decisions
 
 **Decided**:
