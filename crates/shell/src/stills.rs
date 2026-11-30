@@ -221,6 +221,12 @@ impl<L: SkinLoad> Stills<L> {
             self.skin.cancel();
         }
         self.clock = wanted.clock.clone();
+        // Another chooser's set (or the same chooser's after a pick): the
+        // live tiles kept are told to it again.
+        let new_set = !self
+            .drawn
+            .as_ref()
+            .is_some_and(|d| Rc::ptr_eq(d, &wanted.drawn));
         self.drawn = (!wanted.stills.is_empty()).then(|| wanted.drawn.clone());
         let asked: Vec<Job> = wanted
             .stills
@@ -240,6 +246,9 @@ impl<L: SkinLoad> Stills<L> {
             match asked.iter().find(|j| j.source == live.job.source) {
                 Some(job) => {
                     live.job = job.clone();
+                    if new_set {
+                        live.registered = None;
+                    }
                     kept.push(live);
                 }
                 None => {
@@ -539,6 +548,43 @@ mod tests {
         assert!(s.tidy());
         assert_eq!(s.live(), 0);
         assert!(!s.queue.pending());
+    }
+
+    /// A live tile kept across a new chooser's request (a new `drawn`
+    /// set: a chooser opened again before its tiles were let go, a pick
+    /// in a chooser that stays open) is told to the new set again
+    /// (review 2, finding 10).
+    #[test]
+    fn a_live_tile_kept_for_a_new_request_is_told_again() {
+        let owner = Rc::new(());
+        let ask = || {
+            let mut w = wanted(&[None]);
+            w.owner = Rc::downgrade(&owner);
+            w.stills[0].phrase = Some(ddi_engine::demo::Phrase {
+                notes: Vec::new(),
+                lane: 0.25,
+                receptors: 0.1,
+                lead: 1.0,
+                beat: 1.0,
+                period: Some(192),
+            });
+            w.stills[0].live = true;
+            w
+        };
+        let mut s: Stills<Never> = Stills::default();
+        let first = ask();
+        s.want(&first);
+        // As if its frames were drawn and told.
+        s.live[0].registered = Some(1);
+        let again = ask();
+        assert!(!Rc::ptr_eq(&first.drawn, &again.drawn));
+        s.want(&again);
+        assert_eq!(s.live(), 1, "the same live tile kept");
+        assert_eq!(s.live[0].registered, None, "told to the new set at its next frame");
+        // The same request again: nothing to tell anew.
+        s.live[0].registered = Some(1);
+        s.want(&again);
+        assert_eq!(s.live[0].registered, Some(1));
     }
 
     #[test]
