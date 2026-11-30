@@ -229,6 +229,22 @@ impl Vm {
         budget: Budget,
         now: &mut dyn FnMut() -> f64,
     ) -> Outcome {
+        self.run_until(task, budget, f64::INFINITY, now)
+    }
+
+    /// [`Vm::run`], pausing too ([`Outcome::Paused`], the task kept to go
+    /// on) at the first step that ends at or past `pause_at` on the host's
+    /// clock: a call that may go on later (a load in turns) holds the
+    /// host's thread for no longer than that and one step, whatever its
+    /// steps cost, and its time never fails it. The deadline is checked
+    /// first.
+    pub fn run_until(
+        &mut self,
+        task: &mut Task,
+        budget: Budget,
+        pause_at: f64,
+        now: &mut dyn FnMut() -> f64,
+    ) -> Outcome {
         if let Some(outcome) = &task.finished {
             return outcome.clone();
         }
@@ -259,10 +275,14 @@ impl Vm {
                 task.finished = Some(outcome.clone());
                 return outcome;
             }
-            if now() >= budget.deadline {
+            let t = now();
+            if t >= budget.deadline {
                 let outcome = Outcome::Failed(Failure::Deadline);
                 task.finished = Some(outcome.clone());
                 return outcome;
+            }
+            if t >= pause_at {
+                return Outcome::Paused;
             }
         }
     }

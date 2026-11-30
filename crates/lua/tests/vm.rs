@@ -211,6 +211,52 @@ fn deadline_stops_endless_loops() {
     }
 }
 
+/// `Vm::run_until` (round LT): a call that may go on later pauses once
+/// the host's clock reaches its time, at a step's end, whatever fuel it
+/// has left, and goes on to the same end when run again; its time never
+/// fails it, only the deadline does.
+#[test]
+fn a_call_pauses_on_the_clock_and_goes_on() {
+    let mut vm = vm();
+    let src = "local n = 0 for i = 1, 100000 do n = n + i end print(n)";
+    let mut task = start(&mut vm, "=turns", src).unwrap_or_else(|e| panic!("{e}"));
+    let mut clock = 0.0;
+    let mut turns = 0;
+    let outcome = loop {
+        turns += 1;
+        // Ten readings a turn (one a step), however much fuel is left.
+        let pause_at = clock + 10.0;
+        match vm.run_until(&mut task, UNLIMITED, pause_at, &mut || {
+            clock += 1.0;
+            clock
+        }) {
+            Outcome::Paused if turns < 10_000 => continue,
+            o => break o,
+        }
+    };
+    assert_eq!(outcome, Outcome::Done);
+    assert!(turns > 10, "{turns} turns");
+    // About ten steps a turn.
+    assert!(task.steps() <= turns * 10, "{} steps", task.steps());
+    assert_eq!(log(&mut vm), "5000050000\n");
+    // The deadline still fails a call, before its pause.
+    let mut task = start(&mut vm, "=spin", "while true do end").unwrap_or_else(|e| panic!("{e}"));
+    let mut clock = 0.0;
+    let outcome = vm.run_until(
+        &mut task,
+        Budget {
+            fuel: u64::MAX,
+            deadline: 5.0,
+        },
+        5.0,
+        &mut || {
+            clock += 1.0;
+            clock
+        },
+    );
+    assert_eq!(outcome, Outcome::Failed(Failure::Deadline));
+}
+
 #[test]
 fn limits_are_not_caught() {
     let mut vm = vm();
