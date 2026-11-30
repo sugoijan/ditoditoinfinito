@@ -627,3 +627,205 @@ fn it_finds_works_and_levels_and_reads_them_as_the_library_does() {
     );
     let _ = std::fs::remove_dir_all(root);
 }
+
+/// A search's or a pack's page of `size` from `cursor`: its items, the
+/// next cursor and the total.
+fn page(
+    host: &mut Host,
+    request: impl Fn(Option<String>) -> Request,
+    cursor: Option<String>,
+) -> (Vec<ItemMeta>, Option<String>, Option<u64>) {
+    let op = host.request(ID, request(cursor));
+    let mut items = Vec::new();
+    let mut end = (None, None);
+    for e in answer(host, op) {
+        match e {
+            Event::Results { items: i, .. } => items.extend(i),
+            Event::Done { cursor, total, .. } => end = (cursor, total),
+            Event::Nodes { .. } => {}
+            other => panic!("{other:?}"),
+        }
+    }
+    (items, end.0, end.1)
+}
+
+/// Every page of `request`, `size` at a time, against all at once: the
+/// same items in the same order, each cursor the offset after its page,
+/// the total all of them.
+fn paged_through(host: &mut Host, request: impl Fn(Option<String>, u32) -> Request) -> Vec<ItemMeta> {
+    let (all, cursor, total) = page(host, |c| request(c, 50), None);
+    assert_eq!((cursor, total), (None, Some(all.len() as u64)));
+    let mut got = Vec::new();
+    let mut cursor = None;
+    loop {
+        let (items, next, total) = page(host, |c| request(c, 2), cursor.clone());
+        assert_eq!(total, Some(all.len() as u64));
+        assert!(items.len() <= 2);
+        got.extend(items);
+        match next {
+            Some(n) => {
+                assert_eq!(n, got.len().to_string());
+                cursor = Some(n);
+            }
+            None => break,
+        }
+    }
+    assert_eq!(got, all);
+    // Past the end: nothing, no cursor.
+    let (items, next, _) = page(host, |c| request(c, 2), Some("99".into()));
+    assert!(items.is_empty() && next.is_none());
+    all
+}
+
+/// Searches and a pack's songs come a page at a time (the cursor an
+/// offset); each item's size is its files' (a zip's song's: its
+/// entries' under its folder) and its revision its chart's size and time
+/// (a zip's song's: the zip's).
+#[test]
+fn pages_sizes_and_revisions_are_as_read() {
+    let root = scratch("pages");
+    let songs = root.join("songs");
+    for n in 1..=5 {
+        song_at(
+            &songs.join(format!("Pack A/Song {n}")),
+            &format!("Song {n}"),
+            "Alpha",
+            n,
+            n % 2 == 0,
+        );
+    }
+    std::fs::create_dir_all(songs.join("Pack A/Song 2/extra")).unwrap();
+    std::fs::write(songs.join("Pack A/Song 2/extra/notes.txt"), b"twelve bytes").unwrap();
+    let three = simfile("Zip One", "Gamma", 6, false);
+    let four = simfile("Zip Two", "Gamma", 7, true);
+    let wav = silence();
+    let entries: Vec<(&str, &[u8])> = vec![
+        ("Z/Zip One/song.ssc", three.as_bytes()),
+        ("Z/Zip One/song.wav", &wav),
+        ("Z/Zip One/sub/a.txt", b"abc"),
+        ("Z/Zip Two/song.ssc", four.as_bytes()),
+        ("Z/Zip Two/song.wav", &wav),
+        ("Z/readme.txt", b"not a song's"),
+    ];
+    std::fs::write(
+        songs.join("Zipped.zip"),
+        ddi_library::zip::write_stored(&entries).unwrap(),
+    )
+    .unwrap();
+    let source = Arc::new(ThisComputer::new(vec![songs.clone()]));
+    let mut host = host(&root, source.clone());
+    let all = paged_through(&mut host, |cursor, page_size| Request::Search {
+        scope: None,
+        query: String::new(),
+        filters: BTreeMap::new(),
+        cursor,
+        page_size,
+    });
+    assert_eq!(all.len(), 7);
+    let stamp_of = |p: &Path| stamp(&std::fs::metadata(p).unwrap());
+    for item in &all {
+        if let Some(n) = item.title.strip_prefix("Song ") {
+            let dir = songs.join(format!("Pack A/Song {n}"));
+            let mut size = 0;
+            let mut stack = vec![dir.clone()];
+            while let Some(d) = stack.pop() {
+                for e in std::fs::read_dir(d).unwrap().flatten() {
+                    let m = e.metadata().unwrap();
+                    if m.is_dir() {
+                        stack.push(e.path());
+                    } else {
+                        size += m.len();
+                    }
+                }
+            }
+            assert_eq!(item.size, Some(size), "{}", item.title);
+            assert_eq!(item.revision, Some(stamp_of(&dir.join("song.ssc"))), "{}", item.title);
+        } else {
+            let (simfile, extra) = match item.title.as_str() {
+                "Zip One" => (&three, 3),
+                "Zip Two" => (&four, 0),
+                other => panic!("{other}"),
+            };
+            assert_eq!(
+                item.size,
+                Some((simfile.len() + wav.len() + extra) as u64),
+                "{}",
+                item.title
+            );
+            assert_eq!(item.revision, Some(stamp_of(&songs.join("Zipped.zip"))));
+        }
+    }
+    // A pack's songs, a page at a time.
+    let node = format!("{}\u{1f}Pack A", songs.display());
+    let pack = paged_through(&mut host, |cursor, page_size| Request::Browse {
+        scope: None,
+        node: Some(node.clone()),
+        cursor,
+        page_size,
+    });
+    assert_eq!(
+        titles(&pack),
+        ["Song 1", "Song 2", "Song 3", "Song 4", "Song 5"]
+    );
+    let _ = std::fs::remove_dir_all(root);
+}
+
+/// A work of several songs is one item, named by its folder: every
+/// song's charts, found by any song's title.
+#[test]
+fn a_work_of_several_songs_is_one_item_of_all_their_charts() {
+    let root = scratch("several");
+    let songs = root.join("songs");
+    let pack = songs.join("Two Songs");
+    std::fs::create_dir_all(pack.join("danoni")).unwrap();
+    std::fs::create_dir_all(pack.join("music")).unwrap();
+    std::fs::write(pack.join("music/a.wav"), silence()).unwrap();
+    std::fs::write(pack.join("music/b.wav"), silence()).unwrap();
+    let left: Vec<String> = (230..470).step_by(60).map(|f| f.to_string()).collect();
+    let html = format!(
+        "<!DOCTYPE html>\n<html><head><meta charset=\"utf-8\"><title>Two</title></head><body>\n\
+         <input type=\"hidden\" name=\"dos\" id=\"dos\" value='\n\
+         |musicTitle=First Song,Someone,,,120$Second Song,Another,,,140|\n\
+         |musicUrl=a.wav$b.wav|\n|musicNo=0$1|\n|difData=5,Easy,3.5$5,Hard,3.5|\n\
+         |blankFrame=200|\n|left_data={0}|\n|left2_data={0}|\n'>\n</body></html>\n",
+        left.join(",")
+    );
+    std::fs::write(pack.join("danoni/work.html"), html).unwrap();
+    let source = Arc::new(ThisComputer::new(vec![songs.clone()]));
+    let mut host = host(&root, source.clone());
+    let all = search(&mut host, "", BTreeMap::new());
+    assert_eq!(all.len(), 1, "{all:#?}");
+    let item = &all[0];
+    assert_eq!(item.kind, Some(ddi_source_host::protocol::ItemKind::Pack));
+    assert_eq!(item.title, "Two Songs");
+    assert_eq!(item.artist, None);
+    assert_eq!((item.length, item.bpm), (None, None));
+    assert_eq!(item.song_key, None);
+    // Every song's charts, in their songs' order.
+    let lib = crate::library::scan_folders(std::slice::from_ref(&pack)).0;
+    assert_eq!(lib.len(), 2);
+    let charts: Vec<(String, Option<u32>)> =
+        item.charts.iter().map(|c| (c.style.clone(), c.meter)).collect();
+    let want: Vec<(String, Option<u32>)> = lib
+        .iter()
+        .flat_map(|s| s.entry.charts.iter().filter(|c| c.derivation.is_none()))
+        .map(|c| (c.layout.clone(), Some(c.meter)))
+        .collect();
+    assert!(!want.is_empty());
+    assert_eq!(charts, want);
+    // Found by either song's title or artist, and by the folder's name.
+    for q in ["first song", "second song", "another", "two songs"] {
+        assert_eq!(titles(&search(&mut host, q, BTreeMap::new())), ["Two Songs"], "{q}");
+    }
+    assert!(search(&mut host, "nothing like it", BTreeMap::new()).is_empty());
+    // Filtered by any of its charts.
+    let styles: Vec<String> = want.iter().map(|(s, _)| s.clone()).collect();
+    let style = BTreeMap::from([(
+        "style".to_string(),
+        FilterValue::Choice {
+            values: vec![styles[0].clone()],
+        },
+    )]);
+    assert_eq!(titles(&search(&mut host, "", style)), ["Two Songs"]);
+    let _ = std::fs::remove_dir_all(root);
+}

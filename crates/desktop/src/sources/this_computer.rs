@@ -376,18 +376,18 @@ impl Builtin for ThisComputer {
     fn search(&self, cx: &Context, search: Search) -> Answer<Page> {
         cx.progress(Step::Searching, None, None);
         let query = Query::new(&search.query, &crate::Nfkd);
-        let mut matching: Vec<ItemMeta> = Vec::new();
-        for folder in self.scoped(search.scope.as_deref()) {
-            let index = self.index(cx, &folder)?;
-            matching.extend(
-                index
-                    .songs
-                    .iter()
-                    .filter(|f| query.matches(&f.haystack) && passes(f, &search.filters))
-                    .map(|f| f.meta.clone()),
-            );
-        }
-        Ok(paged(matching, search.cursor.as_deref(), search.page_size))
+        let indexes = self
+            .scoped(search.scope.as_deref())
+            .iter()
+            .map(|folder| self.index(cx, folder))
+            .collect::<Answer<Vec<_>>>()?;
+        let matching: Vec<&ItemMeta> = indexes
+            .iter()
+            .flat_map(|index| index.songs.iter())
+            .filter(|f| query.matches(&f.haystack) && passes(f, &search.filters))
+            .map(|f| &f.meta)
+            .collect();
+        Ok(paged(&matching, search.cursor.as_deref(), search.page_size))
     }
 
     fn browse(&self, cx: &Context, browse: Browse) -> Answer<BrowsePage> {
@@ -434,13 +434,13 @@ impl Builtin for ThisComputer {
             }
             Some((folder, pack)) => {
                 let index = self.index(cx, Path::new(folder))?;
-                let items = index
+                let items: Vec<&ItemMeta> = index
                     .songs
                     .iter()
                     .filter(|f| f.meta.pack.as_deref() == Some(pack))
-                    .map(|f| f.meta.clone())
+                    .map(|f| &f.meta)
                     .collect();
-                let page = paged(items, browse.cursor.as_deref(), browse.page_size);
+                let page = paged(&items, browse.cursor.as_deref(), browse.page_size);
                 Ok(BrowsePage {
                     nodes: Vec::new(),
                     items: page.items,
@@ -469,7 +469,7 @@ impl Builtin for ThisComputer {
                 Ok(Delivered {
                     files: files
                         .into_iter()
-                        .map(|(rel, (file, _))| (rel, Stored::Disk(file)))
+                        .map(|(rel, f)| (rel, Stored::Disk(f.path)))
                         .collect(),
                     pack: pack.clone(),
                 })
@@ -477,26 +477,14 @@ impl Builtin for ThisComputer {
             Place::Zip { zip, dir } => {
                 let reader = ZipReader::open(zip, &crate::library::legacy_text)
                     .map_err(|e| Failed::with(FailCode::Gone, e))?;
-                let under = |p: &RelPath| {
-                    dir.is_empty() || p.as_str().starts_with(&format!("{dir}/"))
-                };
-                let mut files = BTreeMap::new();
-                let mut bytes = 0u64;
-                for name in reader.names.iter().filter(|n| under(n)) {
-                    cx.check()?;
-                    // Movies are read by path: not taken from a zip here.
-                    if ddi_library::video::is_movie(name.as_str()) {
-                        continue;
-                    }
-                    bytes += reader.size(name).unwrap_or(0);
-                    if bytes > ddi_source_host::StoreLimits::default().item_memory {
-                        return Err(Failed::new(FailCode::TooLarge));
-                    }
-                    let data = reader
-                        .read(name)
-                        .map_err(|e| Failed::with(FailCode::UnreadableContent, e))?;
-                    files.insert(name.clone(), Stored::Memory(data.into()));
-                }
+                let prefix = format!("{dir}/");
+                let under = |p: &RelPath| dir.is_empty() || p.as_str().starts_with(&prefix);
+                // Movies are read by path: not taken from a zip here.
+                let names = reader.names.iter().filter(|n| under(n)).map(|n| {
+                    let kept = !ddi_library::video::is_movie(n.as_str());
+                    (n.as_rel_path(), kept.then(|| n.clone()))
+                });
+                let files = read_zip_files(cx, &reader, names)?;
                 Ok(Delivered {
                     files,
                     pack: found.meta.pack.clone().unwrap_or_default(),
@@ -514,18 +502,8 @@ impl Builtin for ThisComputer {
                 if *zip {
                     let reader = ZipReader::open(root, &crate::library::legacy_text)
                         .map_err(|e| Failed::with(FailCode::Gone, e))?;
-                    let mut bytes = 0u64;
-                    for f in files {
-                        cx.check()?;
-                        bytes += reader.size(f).unwrap_or(0);
-                        if bytes > ddi_source_host::StoreLimits::default().item_memory {
-                            return Err(Failed::new(FailCode::TooLarge));
-                        }
-                        let data = reader
-                            .read(f)
-                            .map_err(|e| Failed::with(FailCode::UnreadableContent, e))?;
-                        out.insert(named(f), Stored::Memory(data.into()));
-                    }
+                    let names = files.iter().map(|f| (f.as_rel_path(), Some(named(f))));
+                    out = read_zip_files(cx, &reader, names)?;
                 } else {
                     for f in files {
                         cx.check()?;
@@ -544,6 +522,33 @@ impl Builtin for ThisComputer {
             }
         }
     }
+}
+
+/// The files `names` of zip `reader` read into memory, each by the name
+/// given beside it (none: passed over), their sizes held to an item's
+/// memory as they add up.
+fn read_zip_files<'a>(
+    cx: &Context,
+    reader: &ZipReader,
+    names: impl Iterator<Item = (&'a RelPath, Option<RelPathBuf>)>,
+) -> Answer<BTreeMap<RelPathBuf, Stored>> {
+    let mut files = BTreeMap::new();
+    let mut bytes = 0u64;
+    for (name, kept) in names {
+        cx.check()?;
+        let Some(kept) = kept else {
+            continue;
+        };
+        bytes += reader.size(name).unwrap_or(0);
+        if bytes > ddi_source_host::StoreLimits::default().item_memory {
+            return Err(Failed::new(FailCode::TooLarge));
+        }
+        let data = reader
+            .read(name)
+            .map_err(|e| Failed::with(FailCode::UnreadableContent, e))?;
+        files.insert(kept, Stored::Memory(data.into()));
+    }
+    Ok(files)
 }
 
 /// Whether `f` passes the search's filters.
@@ -565,8 +570,8 @@ fn passes(f: &Found, filters: &BTreeMap<String, FilterValue>) -> bool {
     })
 }
 
-/// A page of `all` from `cursor` (an offset).
-fn paged(all: Vec<ItemMeta>, cursor: Option<&str>, size: u32) -> Page {
+/// A page of `all` from `cursor` (an offset): only its items copied.
+fn paged(all: &[&ItemMeta], cursor: Option<&str>, size: u32) -> Page {
     let start = cursor
         .and_then(|c| c.parse::<usize>().ok())
         .unwrap_or(0)
@@ -575,7 +580,7 @@ fn paged(all: Vec<ItemMeta>, cursor: Option<&str>, size: u32) -> Page {
     Page {
         total: Some(all.len() as u64),
         cursor: (end < all.len()).then(|| end.to_string()),
-        items: all[start..end].to_vec(),
+        items: all[start..end].iter().map(|&m| m.clone()).collect(),
     }
 }
 
@@ -828,7 +833,7 @@ fn song_files(
     bounds: &Bounds,
     spent: &mut Spent,
     top: bool,
-) -> Answer<Option<BTreeMap<RelPathBuf, (PathBuf, u64)>>> {
+) -> Answer<Option<BTreeMap<RelPathBuf, SongFile>>> {
     let name = dir
         .file_name()
         .map(|n| n.to_string_lossy().into_owned())
@@ -861,12 +866,27 @@ fn song_files(
                 if out.len() >= bounds.song_files {
                     return Err(Failed::new(FailCode::TooLarge));
                 }
-                let size = e.metadata().map(|m| m.len()).unwrap_or(0);
-                out.insert(RelPathBuf::from(rel), (e.path(), size));
+                let meta = e.metadata().ok();
+                out.insert(
+                    RelPathBuf::from(rel),
+                    SongFile {
+                        path: e.path(),
+                        size: meta.as_ref().map_or(0, std::fs::Metadata::len),
+                        modified: meta.as_ref().map(crate::library::files::modified),
+                    },
+                );
             }
         }
     }
     Ok(Some(out))
+}
+
+/// A file of a song folder: where it is, its size and when it was
+/// modified (as [`stamp`] writes it), from its entry's metadata.
+struct SongFile {
+    path: PathBuf,
+    size: u64,
+    modified: Option<u64>,
 }
 
 /// What reading a song folder came to.
@@ -903,14 +923,14 @@ fn read_song_folder(
 fn read_song(
     dir: &Path,
     pack: &str,
-    files: BTreeMap<RelPathBuf, (PathBuf, u64)>,
+    files: BTreeMap<RelPathBuf, SongFile>,
 ) -> Option<Found> {
-    let size: u64 = files.values().map(|(_, n)| n).sum();
+    let size: u64 = files.values().map(|f| f.size).sum();
     let paths: Vec<RelPathBuf> = files.keys().cloned().collect();
     let reader = ItemFiles(Arc::new(
         files
             .iter()
-            .map(|(rel, (file, _))| (rel.clone(), Stored::Disk(file.clone())))
+            .map(|(rel, f)| (rel.clone(), Stored::Disk(f.path.clone())))
             .collect(),
     ));
     let c = pack::find_songs(&paths, pack).into_iter().next()?;
@@ -923,10 +943,10 @@ fn read_song(
         &crate::library::legacy_text,
     )
     .ok()?;
+    // The chart's metadata as its folder was read: not read again.
     let revision = files
         .get(&c.chart)
-        .and_then(|(file, _)| std::fs::metadata(file).ok())
-        .map(|m| stamp(&m));
+        .and_then(|f| Some(stamp_of(f.size, f.modified?)));
     let id = item_id(&dir.display().to_string());
     Some(found(
         id,
@@ -961,17 +981,39 @@ fn read_zip(zip: &Path, stop: &dyn Fn() -> bool) -> Vec<Found> {
         &[],
         &crate::library::legacy_text,
     );
+    // Each song folder's size, its entries' (all of the zip's for a song
+    // at its top), added up in one pass over the entries.
+    let mut sizes: std::collections::HashMap<&str, u64> = scan
+        .songs
+        .iter()
+        .filter(|s| !s.dir.is_empty())
+        .map(|s| (s.dir.as_str(), 0))
+        .collect();
+    let mut whole = 0u64;
+    for n in &reader.names {
+        let Some(size) = reader.size(n) else {
+            continue;
+        };
+        whole += size;
+        let mut at = n.as_str();
+        while let Some((parent, _)) = at.rsplit_once('/') {
+            if let Some(sum) = sizes.get_mut(parent) {
+                *sum += size;
+            }
+            at = parent;
+        }
+    }
+    let sizes: std::collections::HashMap<String, u64> =
+        sizes.into_iter().map(|(d, n)| (d.to_string(), n)).collect();
     let mut out: Vec<Found> = scan
         .songs
         .into_iter()
         .map(|s| {
-            let prefix = format!("{}/", s.dir);
-            let size = reader
-                .names
-                .iter()
-                .filter(|n| s.dir.is_empty() || n.as_str().starts_with(&prefix))
-                .filter_map(|n| reader.size(n))
-                .sum();
+            let size = if s.dir.is_empty() {
+                whole
+            } else {
+                sizes[s.dir.as_str()]
+            };
             let id = item_id(&format!("{}!{}", zip.display(), s.dir));
             found(
                 id,
@@ -1112,22 +1154,6 @@ fn works_and_levels_found(
             // A work of several songs: one item, named by its folder,
             // found by any of its songs.
             let entries: Vec<&ManifestEntry> = songs.iter().map(|s| &s.entry).collect();
-            let all: Vec<Found> = entries
-                .iter()
-                .map(|e| {
-                    found(
-                        String::new(),
-                        e,
-                        &name,
-                        0,
-                        None,
-                        Place::Folder {
-                            dir: PathBuf::new(),
-                            pack: String::new(),
-                        },
-                    )
-                })
-                .collect();
             f.meta.kind = Some(ItemKind::Pack);
             f.meta.title = name.clone();
             f.meta.artist = None;
@@ -1135,15 +1161,15 @@ fn works_and_levels_found(
             f.meta.artist_translit = None;
             f.meta.length = None;
             f.meta.bpm = None;
-            f.meta.charts = all
+            f.meta.charts = entries
                 .iter()
-                .flat_map(|a| a.meta.charts.iter().cloned())
+                .flat_map(|e| chart_metas(e))
                 .take(ddi_source_host::protocol::limits::MAX_CHARTS)
                 .collect();
-            f.charts = all.iter().flat_map(|a| a.charts.iter().cloned()).collect();
-            f.haystack = all
+            f.charts = entries.iter().flat_map(|e| chart_pairs(e)).collect();
+            f.haystack = entries
                 .iter()
-                .map(|a| a.haystack.as_str())
+                .map(|e| haystack_of(e, &name))
                 .collect::<Vec<_>>()
                 .join("\u{1f}");
             // The room list's key is a song's: none for several.
@@ -1156,7 +1182,13 @@ fn works_and_levels_found(
 
 /// A file's size and time, as a revision.
 fn stamp(m: &std::fs::Metadata) -> String {
-    format!("{:x}-{:x}", m.len(), crate::library::files::modified(m))
+    stamp_of(m.len(), crate::library::files::modified(m))
+}
+
+/// A size and a time (`crate::library::files::modified`'s), as [`stamp`]
+/// writes them.
+fn stamp_of(len: u64, modified: u64) -> String {
+    format!("{len:x}-{modified:x}")
 }
 
 /// An item's id: its place's hash.
@@ -1184,11 +1216,6 @@ fn found(
     revision: Option<String>,
     place: Place,
 ) -> Found {
-    let originals: Vec<_> = entry
-        .charts
-        .iter()
-        .filter(|c| c.derivation.is_none())
-        .collect();
     let bpm: Vec<f64> = entry
         .bpm
         .split('-')
@@ -1203,17 +1230,7 @@ fn found(
         artist_translit: (!entry.artist_translit.is_empty())
             .then(|| entry.artist_translit.clone()),
         pack: Some(pack.to_string()),
-        charts: originals
-            .iter()
-            .take(ddi_source_host::protocol::limits::MAX_CHARTS)
-            .map(|c| ChartMeta {
-                style: c.layout.clone(),
-                difficulty: difficulty(&c.difficulty),
-                meter: Some(c.meter),
-                name: (!c.name.is_empty()).then(|| c.name.clone()),
-                author: (!c.credit.is_empty()).then(|| c.credit.clone()),
-            })
-            .collect(),
+        charts: chart_metas(entry),
         length: (entry.length > 0.0).then_some(entry.length),
         bpm: match bpm.as_slice() {
             [b] => Some([*b, *b]),
@@ -1225,20 +1242,47 @@ fn found(
         song_key: entry.song_key(),
         ..ItemMeta::default()
     };
-    let haystack = haystack(
+    Found {
+        charts: chart_pairs(entry),
+        meta,
+        haystack: haystack_of(entry, pack),
+        place,
+    }
+}
+
+/// An entry's original charts.
+fn originals(entry: &ManifestEntry) -> impl Iterator<Item = &ddi_library::manifest::ChartInfo> {
+    entry.charts.iter().filter(|c| c.derivation.is_none())
+}
+
+/// An entry's original charts as an item lists them (at most
+/// `MAX_CHARTS`).
+fn chart_metas(entry: &ManifestEntry) -> Vec<ChartMeta> {
+    originals(entry)
+        .take(ddi_source_host::protocol::limits::MAX_CHARTS)
+        .map(|c| ChartMeta {
+            style: c.layout.clone(),
+            difficulty: difficulty(&c.difficulty),
+            meter: Some(c.meter),
+            name: (!c.name.is_empty()).then(|| c.name.clone()),
+            author: (!c.credit.is_empty()).then(|| c.credit.clone()),
+        })
+        .collect()
+}
+
+/// An entry's original charts' styles and meters, as the filters read
+/// them.
+fn chart_pairs(entry: &ManifestEntry) -> Vec<(String, u32)> {
+    originals(entry).map(|c| (c.layout.clone(), c.meter)).collect()
+}
+
+/// What a search matches an entry by, in pack `pack`.
+fn haystack_of(entry: &ManifestEntry, pack: &str) -> String {
+    haystack(
         [entry.title.as_str(), entry.artist.as_str(), pack],
         [entry.title_translit.as_str(), entry.artist_translit.as_str()],
         &crate::Nfkd,
-    );
-    Found {
-        charts: originals
-            .iter()
-            .map(|c| (c.layout.clone(), c.meter))
-            .collect(),
-        meta,
-        haystack,
-        place,
-    }
+    )
 }
 
 #[cfg(test)]
