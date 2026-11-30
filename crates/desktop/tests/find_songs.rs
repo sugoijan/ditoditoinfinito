@@ -24,39 +24,15 @@ use ddi_ui::state::history::Plays;
 use ddi_ui::testing::Harness;
 use ddi_ui::{PointerKind, TextMode, Ui};
 
-const SIZE: [u32; 2] = [1280, 720];
+use common::sources::{press, scratch, shows, silence, until};
+use common::ui::top;
 
-fn top(ui: &Ui) -> String {
-    ui.layers()
-        .last()
-        .map(|l| l.name.clone())
-        .unwrap_or_default()
-}
+const SIZE: [u32; 2] = [1280, 720];
 
 fn simfile(title: &str, meter: u32) -> String {
     format!(
         "#VERSION:0.83;\n#TITLE:{title};\n#ARTIST:Generated;\n#MUSIC:song.wav;\n#OFFSET:0;\n#BPMS:0=120;\n#NOTEDATA:;\n#STEPSTYPE:dance-single;\n#DIFFICULTY:Hard;\n#METER:{meter};\n#NOTES:\n1000\n0100\n0010\n0001\n;\n"
     )
-}
-
-/// Two seconds of silence: 8 kHz, mono, 16-bit.
-fn silence() -> Vec<u8> {
-    let data = 32_000u32;
-    let mut w = Vec::new();
-    w.extend_from_slice(b"RIFF");
-    w.extend_from_slice(&(36 + data).to_le_bytes());
-    w.extend_from_slice(b"WAVEfmt ");
-    w.extend_from_slice(&16u32.to_le_bytes());
-    w.extend_from_slice(&1u16.to_le_bytes());
-    w.extend_from_slice(&1u16.to_le_bytes());
-    w.extend_from_slice(&8000u32.to_le_bytes());
-    w.extend_from_slice(&16000u32.to_le_bytes());
-    w.extend_from_slice(&2u16.to_le_bytes());
-    w.extend_from_slice(&16u16.to_le_bytes());
-    w.extend_from_slice(b"data");
-    w.extend_from_slice(&data.to_le_bytes());
-    w.resize(44 + data as usize, 0);
-    w
 }
 
 fn song_at(dir: &Path, title: &str, meter: u32) {
@@ -65,51 +41,9 @@ fn song_at(dir: &Path, title: &str, meter: u32) {
     std::fs::write(dir.join("song.wav"), silence()).unwrap();
 }
 
-fn scratch(name: &str) -> PathBuf {
-    let dir = Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("../../target/scratch")
-        .join(name);
-    let _ = std::fs::remove_dir_all(&dir);
-    std::fs::create_dir_all(&dir).unwrap();
-    dir.canonicalize().unwrap()
-}
-
-/// The page's item `key` (`button:play:0`) tapped, once a tap would do
-/// something to it (`common::ui::page_item`: not off while a search
-/// runs).
-fn press(h: &mut Harness, env: &ddi_ui::screens::Env, key: &str) {
-    until(
-        h,
-        &format!("{key} on (at first {})", common::ui::page_items(env)),
-        |_| common::ui::page_item(env, key).is_some(),
-    );
-    let i = common::ui::page_item(env, key).unwrap();
-    h.tap(PointerKind::Mouse, &format!("Item{i}"));
-    h.run(0.1);
-}
-
-/// Frames (real time between, for the sources' threads) until `done`.
-fn until(h: &mut Harness, what: &str, done: impl Fn(&Harness) -> bool) {
-    let started = std::time::Instant::now();
-    while !done(h) {
-        assert!(
-            started.elapsed().as_secs() < 60,
-            "never {what}: {:?} {:?}",
-            h.ui.layers(),
-            h.texts()
-        );
-        std::thread::sleep(std::time::Duration::from_millis(20));
-        h.run(0.05);
-    }
-}
-
 /// The song folders the settings list (`--songs` folders aside).
 fn crate_folders() -> Vec<PathBuf> {
     ddi_desktop::library::folders()
-}
-
-fn shows(h: &Harness, text: &str) -> bool {
-    h.texts().iter().any(|t| t.contains(text))
 }
 
 #[test]

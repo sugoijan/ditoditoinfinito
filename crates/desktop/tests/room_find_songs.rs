@@ -35,13 +35,15 @@ mod common;
 
 use std::cell::RefCell;
 use std::collections::BTreeSet;
-use std::path::{Path, PathBuf};
+use std::path::Path;
 use std::rc::Rc;
 use std::sync::Arc;
 use std::sync::atomic::Ordering;
 
 use common::online::{RoomHttp, signed_in};
 use common::shares::FakeShares;
+use common::sources::{EVERY_CAPABILITY, install, scratch, silence};
+use common::ui::top;
 use ddi_desktop::play::host::Host;
 use ddi_desktop::room::NewsTx;
 use ddi_desktop::songs::Songs;
@@ -53,7 +55,7 @@ use ddi_room::{
 use ddi_ui::screens::DESIGN;
 use ddi_ui::state::room::{EntryState, RoomClient, SharedRoom};
 use ddi_ui::testing::Harness;
-use ddi_ui::{PointerKind, TextMode, Ui};
+use ddi_ui::{PointerKind, TextMode};
 
 const SIZE: [u32; 2] = [1280, 720];
 const ROOM: &str = common::online::ROOM;
@@ -82,22 +84,6 @@ fn main() {
     }
 }
 
-fn top(ui: &Ui) -> String {
-    ui.layers()
-        .last()
-        .map(|l| l.name.clone())
-        .unwrap_or_default()
-}
-
-fn scratch(name: &str) -> PathBuf {
-    let dir = Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("../../target/scratch")
-        .join(name);
-    let _ = std::fs::remove_dir_all(&dir);
-    std::fs::create_dir_all(&dir).unwrap();
-    dir.canonicalize().unwrap()
-}
-
 /// A song's simfile, its notes `notes` (a chart's digest is its notes
 /// and timing: songs of the same notes are one song to a room).
 fn simfile(title: &str, meter: u32, notes: &str) -> String {
@@ -106,53 +92,10 @@ fn simfile(title: &str, meter: u32, notes: &str) -> String {
     )
 }
 
-/// Two seconds of silence: 8 kHz, mono, 16-bit.
-fn silence() -> Vec<u8> {
-    let data = 32_000u32;
-    let mut w = Vec::new();
-    w.extend_from_slice(b"RIFF");
-    w.extend_from_slice(&(36 + data).to_le_bytes());
-    w.extend_from_slice(b"WAVEfmt ");
-    w.extend_from_slice(&16u32.to_le_bytes());
-    w.extend_from_slice(&1u16.to_le_bytes());
-    w.extend_from_slice(&1u16.to_le_bytes());
-    w.extend_from_slice(&8000u32.to_le_bytes());
-    w.extend_from_slice(&16000u32.to_le_bytes());
-    w.extend_from_slice(&2u16.to_le_bytes());
-    w.extend_from_slice(&16u16.to_le_bytes());
-    w.extend_from_slice(b"data");
-    w.extend_from_slice(&data.to_le_bytes());
-    w.resize(44 + data as usize, 0);
-    w
-}
-
 fn song_at(dir: &Path, title: &str, meter: u32, notes: &str) {
     std::fs::create_dir_all(dir).unwrap();
     std::fs::write(dir.join("song.ssc"), simfile(title, meter, notes)).unwrap();
     std::fs::write(dir.join("song.wav"), silence()).unwrap();
-}
-
-/// This executable installed as plugin `id` in `plugins`, with its
-/// manifest (`reach` how far its songs may go, where it states it).
-fn install(plugins: &Path, id: &str, reach: Option<&str>) {
-    let dir = plugins.join(id);
-    let bin = dir.join("bin").join(ddi_source_host::installed::platform());
-    std::fs::create_dir_all(&bin).unwrap();
-    let exe = bin.join(format!("{id}{}", std::env::consts::EXE_SUFFIX));
-    let me = std::env::current_exe().unwrap();
-    if std::fs::hard_link(&me, &exe).is_err() {
-        std::fs::copy(&me, &exe).unwrap();
-    }
-    let reach = reach
-        .map(|r| format!("reach = \"{r}\"\n"))
-        .unwrap_or_default();
-    std::fs::write(
-        dir.join("plugin.toml"),
-        format!(
-            "id = \"{id}\"\nname = {{ en = \"Test {id}\" }}\npublisher = \"Tests\"\nversion = \"1.0.0\"\nprotocol = [1]\nexecutable = \"{id}\"\ncapabilities = [\"input\", \"search\", \"filters\", \"browse\", \"metadata\", \"fetch\"]\ninputs = [\"url\"]\n{reach}"
-        ),
-    )
-    .unwrap();
 }
 
 /// A member's client of the fake room.
@@ -368,8 +311,14 @@ fn found_songs_go_into_a_room_without_being_imported() {
     song_at(&one, "Song One", 4, "1000\n0010\n0100\n0001\n");
     song_at(&found.join("Pack A/Song Two"), "Song Two", 7, "0001\n0010\n0100\n1000\n");
     let plugins = ddi_desktop::sources::plugins_dir().unwrap();
-    install(&plugins, "example", None);
-    install(&plugins, PLAY_ONLY, Some("play"));
+    install(&plugins, "example", EVERY_CAPABILITY, r#"["url"]"#, "");
+    install(
+        &plugins,
+        PLAY_ONLY,
+        EVERY_CAPABILITY,
+        r#"["url"]"#,
+        "reach = \"play\"\n",
+    );
     let switches = ddi_desktop::sources::switches_path().unwrap();
     std::fs::create_dir_all(switches.parent().unwrap()).unwrap();
     for id in ["example", PLAY_ONLY] {

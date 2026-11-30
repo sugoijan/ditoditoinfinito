@@ -19,7 +19,6 @@
 mod common;
 
 use std::cell::RefCell;
-use std::path::{Path, PathBuf};
 use std::rc::Rc;
 use std::sync::Arc;
 use std::sync::atomic::Ordering;
@@ -29,7 +28,10 @@ use ddi_platform::history::MemoryPlayStore;
 use ddi_ui::screens::DESIGN;
 use ddi_ui::state::history::Plays;
 use ddi_ui::testing::Harness;
-use ddi_ui::{PointerKind, TextMode, Ui};
+use ddi_ui::{PointerKind, TextMode};
+
+use common::sources::{install, press, scratch, shows, until};
+use common::ui::top;
 
 const SIZE: [u32; 2] = [1280, 720];
 
@@ -58,74 +60,6 @@ fn main() {
     }
 }
 
-fn top(ui: &Ui) -> String {
-    ui.layers()
-        .last()
-        .map(|l| l.name.clone())
-        .unwrap_or_default()
-}
-
-fn scratch(name: &str) -> PathBuf {
-    let dir = Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("../../target/scratch")
-        .join(name);
-    let _ = std::fs::remove_dir_all(&dir);
-    std::fs::create_dir_all(&dir).unwrap();
-    dir.canonicalize().unwrap()
-}
-
-/// This executable installed as plugin `id` in `plugins`, with its
-/// manifest.
-fn install(plugins: &Path, id: &str, capabilities: &str, inputs: &str) {
-    let dir = plugins.join(id);
-    let bin = dir.join("bin").join(ddi_source_host::installed::platform());
-    std::fs::create_dir_all(&bin).unwrap();
-    let exe = bin.join(format!("{id}{}", std::env::consts::EXE_SUFFIX));
-    let me = std::env::current_exe().unwrap();
-    if std::fs::hard_link(&me, &exe).is_err() {
-        std::fs::copy(&me, &exe).unwrap();
-    }
-    std::fs::write(
-        dir.join("plugin.toml"),
-        format!(
-            "id = \"{id}\"\nname = {{ en = \"Test {id}\" }}\npublisher = \"Tests\"\nversion = \"1.0.0\"\nprotocol = [1]\nexecutable = \"{id}\"\ncapabilities = {capabilities}\ninputs = {inputs}\n"
-        ),
-    )
-    .unwrap();
-}
-
-/// The page's item `key` (`button:play:0`) tapped, once a tap would do
-/// something to it (`common::ui::page_item`: not off while a search
-/// runs).
-fn press(h: &mut Harness, env: &ddi_ui::screens::Env, key: &str) {
-    until(
-        h,
-        &format!("{key} on (at first {})", common::ui::page_items(env)),
-        |_| common::ui::page_item(env, key).is_some(),
-    );
-    let i = common::ui::page_item(env, key).unwrap();
-    h.tap(PointerKind::Mouse, &format!("Item{i}"));
-    h.run(0.1);
-}
-
-fn until(h: &mut Harness, what: &str, done: impl Fn(&Harness) -> bool) {
-    let started = std::time::Instant::now();
-    while !done(h) {
-        assert!(
-            started.elapsed().as_secs() < 60,
-            "never {what}: {:?} {:?}",
-            h.ui.layers(),
-            h.texts()
-        );
-        std::thread::sleep(std::time::Duration::from_millis(20));
-        h.run(0.05);
-    }
-}
-
-fn shows(h: &Harness, text: &str) -> bool {
-    h.texts().iter().any(|t| t.contains(text))
-}
-
 fn the_example_plugin_from_find_songs_and_a_crashing_one_beside_it() {
     common::indexes();
     let dir = scratch("find-songs-plugins");
@@ -138,8 +72,9 @@ fn the_example_plugin_from_find_songs_and_a_crashing_one_beside_it() {
         "example",
         r#"["input", "search", "filters", "browse", "metadata", "fetch"]"#,
         r#"["url"]"#,
+        "",
     );
-    install(&plugins, CRASHING, r#"["search", "fetch"]"#, "[]");
+    install(&plugins, CRASHING, r#"["search", "fetch"]"#, "[]", "");
     let switches = ddi_desktop::sources::switches_path().unwrap();
     std::fs::create_dir_all(switches.parent().unwrap()).unwrap();
     for id in ["example", CRASHING] {

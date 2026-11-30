@@ -19,7 +19,7 @@
 mod common;
 
 use std::cell::RefCell;
-use std::path::{Path, PathBuf};
+use std::path::Path;
 use std::rc::Rc;
 use std::sync::Arc;
 
@@ -30,6 +30,8 @@ use ddi_ui::screens::{DESIGN, Env};
 use ddi_ui::state::settings::{Level, Settings};
 use ddi_ui::testing::Harness;
 use ddi_ui::{PointerKind, TextMode};
+
+use common::sources::scratch;
 
 const SIZE: [u32; 2] = [1280, 720];
 const CRASHING: &str = "crashing";
@@ -54,32 +56,16 @@ fn main() {
     }
 }
 
-fn scratch(name: &str) -> PathBuf {
-    let dir = Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("../../target/scratch")
-        .join(name);
-    let _ = std::fs::remove_dir_all(&dir);
-    std::fs::create_dir_all(&dir).unwrap();
-    dir.canonicalize().unwrap()
-}
-
 fn manifest(id: &str, capabilities: &str, inputs: &str) -> String {
     format!(
         "id = \"{id}\"\nname = {{ en = \"Test {id}\", ja = \"テスト {id}\" }}\npublisher = \"Tests\"\nversion = \"1.0.0\"\nhomepage = \"https://example.org/{id}\"\nprotocol = [1]\nexecutable = \"{id}\"\ncapabilities = {capabilities}\ninputs = {inputs}\n"
     )
 }
 
-/// This executable installed as plugin `id` for `platform`.
+/// This executable installed as plugin `id` for `platform`, with this
+/// test's [`manifest`].
 fn install(plugins: &Path, id: &str, platform: &str, capabilities: &str, inputs: &str) {
-    let dir = plugins.join(id);
-    let bin = dir.join("bin").join(platform);
-    std::fs::create_dir_all(&bin).unwrap();
-    let exe = bin.join(format!("{id}{}", std::env::consts::EXE_SUFFIX));
-    let me = std::env::current_exe().unwrap();
-    if std::fs::hard_link(&me, &exe).is_err() {
-        std::fs::copy(&me, &exe).unwrap();
-    }
-    std::fs::write(dir.join("plugin.toml"), manifest(id, capabilities, inputs)).unwrap();
+    common::sources::install_as(plugins, id, platform, &manifest(id, capabilities, inputs));
 }
 
 struct Rig {

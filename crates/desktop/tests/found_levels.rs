@@ -22,21 +22,11 @@
 
 mod common;
 
-use std::cell::RefCell;
-use std::path::{Path, PathBuf};
-use std::rc::Rc;
-use std::sync::Arc;
-use std::sync::atomic::{AtomicU64, Ordering};
-
-use ddi_desktop::play::host::Host;
-use ddi_desktop::songs::Songs;
+use common::find::{Run, Wait};
+use common::sources::{install, scratch};
+use common::ui::top;
 use ddi_desktop::sources::Reach;
-use ddi_ui::screens::DESIGN;
-use ddi_ui::state::history::{OriginReach, PlaySummary};
-use ddi_ui::testing::Harness;
-use ddi_ui::{PointerKind, TextMode, Ui};
-
-const SIZE: [u32; 2] = [1280, 720];
+use ddi_ui::state::history::OriginReach;
 
 /// The plugin: the example without song details.
 const PLAIN: &str = "plain-without-details";
@@ -51,211 +41,6 @@ fn main() {
             a_found_songs_level_is_kept_and_never_raised();
             println!("found_levels: ok");
         }
-    }
-}
-
-fn top(ui: &Ui) -> String {
-    ui.layers()
-        .last()
-        .map(|l| l.name.clone())
-        .unwrap_or_default()
-}
-
-fn scratch(name: &str) -> PathBuf {
-    let dir = Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("../../target/scratch")
-        .join(name);
-    let _ = std::fs::remove_dir_all(&dir);
-    std::fs::create_dir_all(&dir).unwrap();
-    dir.canonicalize().unwrap()
-}
-
-/// This executable installed as plugin `id` in `plugins`, its manifest
-/// without song details.
-fn install(plugins: &Path, id: &str) {
-    let dir = plugins.join(id);
-    let bin = dir.join("bin").join(ddi_source_host::installed::platform());
-    std::fs::create_dir_all(&bin).unwrap();
-    let exe = bin.join(format!("{id}{}", std::env::consts::EXE_SUFFIX));
-    let me = std::env::current_exe().unwrap();
-    if std::fs::hard_link(&me, &exe).is_err() {
-        std::fs::copy(&me, &exe).unwrap();
-    }
-    std::fs::write(
-        dir.join("plugin.toml"),
-        format!(
-            "id = \"{id}\"\nname = {{ en = \"Test {id}\" }}\npublisher = \"Tests\"\nversion = \"1.0.0\"\nprotocol = [1]\nexecutable = \"{id}\"\ncapabilities = [\"input\", \"search\", \"filters\", \"browse\", \"fetch\"]\ninputs = [\"url\"]\n"
-        ),
-    )
-    .unwrap();
-}
-
-fn shows(h: &Harness, text: &str) -> bool {
-    h.texts().iter().any(|t| t.contains(text))
-}
-
-/// One run of the window, headless.
-struct Run {
-    songs: Rc<Songs>,
-    h: Harness,
-    env: ddi_ui::screens::Env,
-    host: Host,
-    clock: Arc<AtomicU64>,
-    draws: common::rig::Draws,
-}
-
-impl Run {
-    fn start(library: &Path) -> Run {
-        ddi_desktop::sources::clear_store();
-        let songs = Songs::new(vec![library.to_path_buf()]).with_sources();
-        assert!(songs.finding());
-        songs.skip_offer();
-        songs.start(Arc::new(|| {}));
-        if let Some(l) = songs.library.borrow_mut().as_mut() {
-            l.wait();
-        }
-        songs.autoplay.set(false);
-        let sound = Rc::new(RefCell::new(ddi_desktop::preview::Player::with(
-            ddi_desktop::audio::Audio::silent(0.0),
-            ddi_desktop::library::preview_song,
-        )));
-        let (ui, env, _) =
-            ddi_desktop::shell::library_ui("select", common::ui::nfkd(), sound, &songs);
-        env.reduced_motion.set(true);
-        let mut h = Harness::with_gestures(DESIGN, DESIGN, 1.0, TextMode::Own, false);
-        h.ui = ui;
-        h.run(0.5);
-        let mut host = Host::new(songs.play.clone(), songs.plays.clone());
-        let clock = common::rig::fake_clock(&mut host);
-        let draws = common::rig::Draws::here(&mut host, SIZE);
-        Run {
-            songs,
-            h,
-            env,
-            host,
-            clock,
-            draws,
-        }
-    }
-
-    /// Frames (real time between, for the sources' threads) until `done`.
-    fn until(&mut self, what: &str, done: impl Fn(&Run) -> bool) {
-        let started = std::time::Instant::now();
-        while !done(self) {
-            assert!(
-                started.elapsed().as_secs() < 60,
-                "never {what}: {:?} {:?}",
-                self.h.ui.layers(),
-                self.h.texts()
-            );
-            std::thread::sleep(std::time::Duration::from_millis(20));
-            self.h.run(0.05);
-            self.songs.poll(&mut self.h.ui);
-        }
-    }
-
-    fn shows(&self, text: &str) -> bool {
-        shows(&self.h, text)
-    }
-
-    /// The page's item `key` tapped, once a tap would do something to it.
-    fn press(&mut self, key: &str) {
-        self.until(&format!("{key} on"), |r| {
-            common::ui::page_item(&r.env, key).is_some()
-        });
-        let i = common::ui::page_item(&self.env, key).unwrap();
-        self.h.tap(PointerKind::Mouse, &format!("Item{i}"));
-        self.h.run(0.1);
-    }
-
-    fn open_find(&mut self) {
-        self.h.tap(PointerKind::Mouse, "More");
-        self.h.run(0.4);
-        self.h.tap(PointerKind::Mouse, "Item.Link.Find");
-        self.h.run(0.4);
-        assert_eq!(top(&self.h.ui), "find-songs", "{:?}", self.h.ui.layers());
-    }
-
-    fn back_to_find(&mut self) {
-        self.h.key("Escape", "Escape");
-        self.h.run(0.5);
-        assert_eq!(top(&self.h.ui), "find-songs", "{:?}", self.h.ui.layers());
-    }
-
-    fn search(&mut self, text: &str) {
-        self.h.tap(PointerKind::Mouse, "Field.query");
-        for _ in 0..24 {
-            self.h.key("Backspace", "Backspace");
-        }
-        self.h
-            .send(ddi_ui::UiEvent::Text(ddi_ui::event::TextEvent::Commit(
-                text.into(),
-            )));
-        self.h.key("Enter", "Enter");
-    }
-
-    /// Song select's first song played from its prompt to its results.
-    fn play_listed(&mut self) {
-        self.h.key("Enter", "Enter");
-        self.h.run(0.2);
-        let (host, ui, env) = (&mut self.host, &mut self.h.ui, &self.env);
-        self.draws.wait_prompt(host, ui, env);
-        ui.update(0.5);
-        common::ui::key(ui, "Enter", "Enter");
-        ui.update(0.05);
-        self.draws.poll(host, ui, env);
-        assert!(host.playing());
-        let mut n = 0;
-        while host.playing() {
-            let now =
-                self.clock.fetch_add(1_000_000_000 / 60, Ordering::SeqCst) + 1_000_000_000 / 60;
-            self.draws.frame(host, ui, env, now);
-            n += 1;
-            assert!(n < 60 * 120, "the play never ended");
-        }
-        self.draws.wait_gpu();
-        ui.update(0.05);
-        assert_eq!(top(ui), "results");
-        ui.update(3.0);
-        for _ in 0..100 {
-            if !env.state.borrow().revealing {
-                break;
-            }
-            ui.update(0.1);
-        }
-        common::ui::key(ui, "Escape", "Escape");
-        ui.update(0.5);
-        self.draws.poll(host, ui, env);
-        ui.update(1.0);
-        assert!(host.idle());
-        assert_eq!(top(ui), "select");
-    }
-
-    fn kept(&self) -> Vec<(String, PlaySummary)> {
-        let plays = self.songs.plays.as_ref().expect("the history");
-        plays
-            .history()
-            .iter()
-            .map(|(id, s)| (id.clone(), s.clone()))
-            .collect()
-    }
-
-    /// The level the store keeps for the fetched song titled `title`.
-    fn level_of(&self, title: &str) -> Option<Reach> {
-        let store = ddi_desktop::sources::fetched::store().expect("the store");
-        let every = store.lock().unwrap().every_song();
-        every
-            .into_iter()
-            .find(|(s, _)| s.entry.title == title)
-            .map(|(_, r)| r)
-    }
-
-    fn end(self) {
-        if let Some(s) = self.songs.sources.borrow_mut().as_mut() {
-            s.host.shutdown();
-        }
-        drop(self.h);
-        let _ = ddi_platform::storage::flush();
     }
 }
 
@@ -288,7 +73,14 @@ fn a_found_songs_level_is_kept_and_never_raised() {
     unsafe { std::env::set_var("DDI_HOME", dir.join("home")) };
     ddi_desktop::audio::set_headless(true);
     let plugins = ddi_desktop::sources::plugins_dir().unwrap();
-    install(&plugins, PLAIN);
+    // Its manifest without song details.
+    install(
+        &plugins,
+        PLAIN,
+        "[\"input\", \"search\", \"filters\", \"browse\", \"fetch\"]",
+        "[\"url\"]",
+        "",
+    );
     let switches = ddi_desktop::sources::switches_path().unwrap();
     std::fs::create_dir_all(switches.parent().unwrap()).unwrap();
     ddi_source_host::switches::Switches::set(&switches, PLAIN, true).unwrap();
@@ -296,7 +88,7 @@ fn a_found_songs_level_is_kept_and_never_raised() {
     std::fs::create_dir_all(&library).unwrap();
 
     // Run 1: song 23 (rooms, not kept) and song 24 (played here only).
-    let mut r = Run::start(&library);
+    let mut r = Run::start(&library, Wait::Seconds(60));
     r.open_find();
     r.until("the plugin's", |r| r.shows("24 results."));
     for (n, title) in [(23, "Generated Song 23"), (24, "Generated Song 24")] {
@@ -337,7 +129,7 @@ fn a_found_songs_level_is_kept_and_never_raised() {
     assert!(stripped > 0, "song 24's play had its level");
 
     // Run 2: fetched again from Played before, the plugin asked nothing.
-    let mut r = Run::start(&library);
+    let mut r = Run::start(&library, Wait::Seconds(60));
     r.open_find();
     r.until("played before", |r| {
         r.shows("Played before")
