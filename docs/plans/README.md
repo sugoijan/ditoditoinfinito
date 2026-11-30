@@ -779,19 +779,23 @@ so.
   counted at Basic; Sharing's rows at Advanced), on the
   recommendations for questions 10 to 12, and its stage 5 (section 15,
   2026-11-29: a chooser over Options showing a row's choices side by
-  side, the focused one live in the field preview: Arrows, Note colors
-  and Behind the arrows as stills of the field preview, Limit jumps,
-  Fewer notes, No long notes, Judgment words and Touch controls drawn
-  by the 2D pass; the start prompt's rows not yet), not merged until
-  the maintainer has looked; the other open questions waiting.
+  side: Arrows, Note colors and Behind the arrows as stills of the field
+  preview, Limit jumps, Fewer notes and No long notes as phrases in the
+  player's skin, Judgment words and Touch controls drawn by the 2D pass;
+  section 16 after the maintainer looked; section 17, round CH3: the
+  chooser over the whole area, the field preview covered, each entry's
+  framing and its tiles still or live, Note colors' every tile and
+  Arrows' focused one moving; the start prompt's rows not yet), not
+  merged until the maintainer has looked; the other open questions
+  waiting.
   An inventory of every option (126 kinds of row,
   93 stored settings) and of 52 places outside Options with the genre's
   jargon or technical detail; a rule sorting them into Basic (the
   default) and Advanced, switched by an ordinary On/Off row, Basic
   hiding and never removing; two wordings in one message (a Fluent
   `.advanced` attribute); a tree of 12 sections; a chooser showing a
-  row's choices side by side (stills from the field preview, the
-  focused one live), five specified first; an "Experimental settings"
+  row's choices side by side (stills from the field preview, some
+  tiles live), five specified first; an "Experimental settings"
   screen reached by address or flag; the Plugins page at Advanced.
 - [Shell sharing](shell-sharing.md) (2026-10-30): done. One field
   preview skin state in `ddi_shell` for both shells; skin loads sharing

@@ -1914,6 +1914,25 @@ the developer routes' sample, which has none.
 - *To change first*: make the stills' preview ahead of the first chooser
   (once Options is idle), and spread a skin's upload over frames, so
   that opening Arrows has no frame over 50 ms.
+- **The direction** (the maintainer, before stage 5 and again 2026-11-30):
+  this kind of picker is to become the main and only interface for
+  options; the tree may go a level deeper, and an option may be in more
+  than one place. "The overall direction of the tweaks is to make the
+  visualization more focused on what's relevant to the option at
+  hand." So every later chooser follows this one as a template: its
+  framing and whether its tiles are still or live are properties of
+  its entry (`StillPicture::field` or `field_alone`,
+  `chooser::Liveness`; section 17), never special cases.
+- **Later: the sound options' own visualizations** (the maintainer,
+  2026-11-30: "Eventually even the sound options could get their own
+  visualizations too, in 2 ways: with audio previews (for music and
+  announcer) and with a simple audio visualizer so that it's possible
+  to see that music/announcer should be playing"): a chooser for the
+  sound rows whose tiles play an audio preview of the choice (the
+  music's, the announcer's lines), and a simple visualizer in each
+  tile showing that the music or the announcer should be playing (so
+  that a muted device or a silent output reads at a glance). Recorded,
+  not built.
 
 ## 16. Stage 5, after the maintainer looked (2026-11-29)
 
@@ -1974,3 +1993,127 @@ to use it live to get a better feel if the Done button works well".
   put on it), opened after another chooser none over 33 ms (Chrome
   WebGPU and WebGL2, Firefox); opened again, at once. Fewer notes and No
   long notes the same.
+
+## 17. Stage 5, round CH3: tiles about the option, larger, some live (2026-11-30)
+
+The maintainer tried the choosers live: "The overall direction of the
+tweaks is to make the visualization more focused on what's relevant to
+the option at hand: for the arrows (noteskins) the arrows are too
+small, we should show a zoomed in view such that only the field is
+visible and the notes are vertically closer so everything still fits;
+for the note colors maybe the same 'zoom' would be useful, but also
+animating them is much more relevant (than in the noteskin) because the
+colors themselves aren't static through time and how they change is one
+of the main aspects of this option. Maybe the 'fewer notes' has a good
+zoom level, but if we could make it even larger it'd be better. I think
+we don't need to show the 'preview pane' and then we'd have more space
+for the choices." This round is the template later choosers follow
+(section 15, "The direction").
+
+- **No preview pane while a chooser is open.** The chooser takes the
+  whole area between the header and the footer on every layout (on a
+  phone, which has no footer, from the sections' strip down;
+  `OptionsScreen::chooser_area`), over a solid ground (the dialog's
+  glass would show the rows through it). Options' field preview is told
+  nowhere while a chooser is up (`UiRequest::FieldPreview(None)`): the
+  shells neither draw nor advance it, and it comes back where it was on
+  the close. The focused tile no longer drives it:
+  `OptionsModel::preview_choice` and `Host::follow` are gone.
+- **Framings, an entry's property** (`StillPicture::field` and
+  `StillPicture::field_alone`). *The field alone*: the lanes the tile's
+  width, no margins, no HUD, a made-up phrase in the player's skin
+  (`FieldPreview::draw_phrase`): Arrows and Note colors show a showcase
+  (`options_choosers::showcase`: the receptors, a quarter, an eighth, a
+  sixteenth, two triplets, a long note with its head, body and end, a
+  mine, over three beats, the beats a lane apart or so); the phrases of
+  Limit jumps, Fewer notes and No long notes as before, larger. *The
+  field with its background*: Behind the arrows, the field preview as
+  Options draws it, the background at each side of the lanes, its tiles
+  wider. Judgment words and Touch controls simply larger. Sizes: Arrows
+  220×330 (five a row at 1280×720, a second row scrolled to), Note
+  colors 300×390 (three), the phrases 270×380, Behind the arrows
+  224×150 (both strips whole), Judgment words 290×400, Touch controls
+  170×310.
+- **Live tiles, an entry's property** (`chooser::Liveness`: `Stills`,
+  `All`, `Focused`). Note colors: every tile live, on one clock (the
+  chooser's, `Stills::clock`), the showcase scrolling up and round every
+  four beats (`Phrase::period`, `Phrase::arrows_at`), a note gone at the
+  receptors as if hit and a long note held there to its end, the skin's
+  clocks running on (Vivid's paint evolving). Arrows: the focused tile
+  live, the others stills; the tile left shows its still again at once
+  (it was drawn first and kept: no flash). Everything else stills;
+  reduced motion stills everywhere. A live tile is drawn every frame by
+  a field preview of its own (`ddi_shell::stills`, at most
+  `LIVE_MOST`, four), given to the painter once as the image of its live
+  source (`chooser::live_source`), which the tile shows in its still's
+  place once its first frame is in; a preview no longer live has its
+  skin let go and waits as a spare (two at most).
+- **The first opening's hitch** (item 4): the stills' renderer and one
+  spare are made ahead once Options has been up a second with no input
+  (`Stills::warm`, one a frame; never during a play, never before
+  Options is open). Spreading a skin's texture uploads over frames is a
+  larger job than it looks (the renderer installs a skin's textures in
+  one call, `Renderer::install_noteskin`, and a partly installed skin
+  cannot draw; staging it means a skin that becomes drawable later, in
+  both shells' upload paths): not done.
+- **The note choosers' Outline, the maintainer's way** (2026-11-30: "I'm
+  leaning towards the outline, but with modifications, instead of
+  outlining the notes individually it'd look better if the notes in a
+  group were outlined together (which indicates the 'jump'), also
+  instead of using red for the original notes and dark gray for the
+  simplified notes, we should do the opposite and use red to indicate
+  when the notes have been simplified"): one outline round each row some
+  choice changes, as the row is in the original phrase, from its first
+  lane to its last (the lanes between included); a long note's round its
+  head's row, its body outside. Quiet (`Chooser.Kept`, a light grey line)
+  where this tile keeps the group as it was, the accent
+  (`Chooser.Simplified`) where its choice simplified it; the notes left
+  out faint inside it as before. Darken stays one constant away.
+- **Options → Plugins**: a plugin's Details row is labeled with the
+  plugin's name, the description panel's title while it is focused.
+
+**What it costs** (2026-11-30, this Mac under other work, load average
+20 to 105 during the runs; headless browsers on the release bundle;
+desktop offscreen on the test build, dependencies optimized, our crates
+at `opt-level` 1; frame intervals from `requestAnimationFrame`, which
+headless Chrome holds at 60 Hz and Firefox at 120):
+
+| | Chrome WebGPU | Chrome WebGL2 | Firefox WebGL2 | Desktop (Metal, test build) |
+|---|---|---|---|---|
+| Arrows (nine stills): until the last is in | 1.4–1.5 s | 1.5–1.6 s | 1.9–2.4 s | 0.6–1.3 s |
+| … its longest frame meanwhile | 167–183 ms | 200–217 ms | 159–166 ms | 96–271 ms (the run's first skin loads) |
+| Note colors (three stills, three live): until the last still | 1.7–1.8 s | 1.9–2.0 s | 2.7 s, 13 frames over 50 ms | 0.9–1.3 s |
+| A frame with Arrows' one tile live | 16.7 ms (vsync), none over 17 | the same | 8.4 ms, as idle | 2.1–2.4 ms (idle 1.6–1.9) |
+| A frame with Note colors' three tiles live | 16.7 ms (vsync), none over 17 | the same | 8.3–8.4 ms, as idle | 3.4–3.7 ms |
+| The focus moved in Arrows (the live tile follows) | answered in 6–7 ms; one 33–67 ms frame on a phone shape | 6–7 ms; up to 33 ms | 22–25 ms; none over 17 | — |
+| The phrases, Judgment words, Touch controls | at most 0.12 s; no frame over 17 ms (Words one of 50) | the same | the same | 0.26 s for the phrases |
+| First chooser of a page, opened at once | 2.1 s; 6 frames over 50 ms, longest 183 | 2.2 s; 6, longest 217 | 3.2 s; 11, longest 177 | — |
+| … opened after Options idled (made ahead) | 1.4 s; 4, longest 183; Options' idle took one 117 ms frame | 1.6 s; 4, longest 200; idle 133 ms | 2.0 s; 8, longest 150; idle 175 ms | — |
+
+No fallback was needed for the live tiles' frame cost: three live tiles
+cost nothing visible in the browsers at their frame rates and under
+2 ms natively. The longer frames while a chooser fills are each still's
+skin put on its preview (Infinito's textures); making the renderers
+ahead takes the renderers out of the opening (fill time down by 0.6 to
+1.2 s) but not those. **Memory is the open cost**: Infinito's images
+are about 60 Mpx (its report, `ddi_noteskin::report`), and each preview
+holding the skin uploads its own copy: Note colors open holds it in
+five (Options', the stills', three live), about 1.2 GB of textures at
+four bytes a pixel, where two held it before. A phone may not have
+that. The remedy is a skin's textures shared between the previews on
+one device (keyed by the image's hash); the cheaper alternative is the
+brief's last fallback for Note colors on phones (the focused tile live,
+the others stills). Neither is done; the maintainer's call.
+
+**Tests.** `options_tests::a_chooser_covers_the_field_preview_until_it_closes`,
+`a_choosers_entry_says_which_tiles_are_live` (Note colors all, Arrows
+the focused one, the rest and reduced motion none),
+`options_choosers::tests::the_outline_is_one_a_group_in_the_accent_where_simplified`,
+`options_plugins_tests::a_details_row_is_named_after_its_plugin_in_the_description`,
+`ddi_engine::demo`'s `a_moving_phrase_scrolls_round_its_period`, and
+the earlier chooser tests moved to it (no preview following; the live
+tile moving with the focus). Desktop's `choosers_offscreen` waits for
+the live tiles as a state (`ChooserState::live`) and checks the field
+preview covered while the chooser is up and back after; its opt-in
+`costs` measures the table's desktop column and writes the clips'
+frames (`DDI_CHOOSER_COSTS=1`, `DDI_CHOOSER_CLIPS=<dir>`).

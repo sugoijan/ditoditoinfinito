@@ -549,18 +549,31 @@ Rust and the browser are implementation details, not advertised features.
   chooser over Options, `screens/chooser.rs`, which rows have one and
   what their tiles show, `options_choosers.rs`: opened by Enter, a
   confirm or a tap on the row's label, value or mark, Left and Right
-  still stepping the row; the focused choice live in the field preview,
-  `OptionsModel::preview_choice`, never stored; a tile a still of the
-  field preview, `UiRequest::Stills`, drawn by the shell's own preview,
-  `ddi_shell::stills`, kept for the session, or a drawing of the 2D
-  pass (the judgment words, the touch controls); Limit jumps, Fewer
-  notes and No long notes a made-up phrase, `ddi_engine::demo::Phrase`,
-  through the game's own transform, drawn still in the player's skin,
-  `FieldPreview::draw_phrase`, the notes left out faint by their
-  opacity, the rows some choice changes darkened round or ringed,
-  `options_choosers::PHRASE_MARK`; a chooser of two strips stays open
-  after each pick with Done, `chooser::STAYS_OPEN`; a skin's parameter
-  asks for one with `Preview=Tiles`). Controller menus use shared
+  still stepping the row; the chooser over the whole area between the
+  header and the footer, the field preview covered and not drawn
+  (round CH3); a tile a still, `UiRequest::Stills`, drawn by the
+  shell's own preview, `ddi_shell::stills`, kept for the session, or a
+  drawing of the 2D pass (the judgment words, the touch controls); a
+  still's framing its entry's, `StillPicture::field` (the field
+  preview, the background at each side: Behind the arrows) or
+  `field_alone` (the lanes the tile's width, a made-up phrase,
+  `ddi_engine::demo::Phrase`, in the player's skin,
+  `FieldPreview::draw_phrase`: Arrows' and Note colors' a showcase of
+  every kind of note, `options_choosers::showcase`; Limit jumps', Fewer
+  notes' and No long notes' through the game's own transform, the
+  notes left out faint by their opacity, each group some choice changes
+  outlined whole, in the theme's `Chooser.Simplified` where the tile's
+  choice simplified it, else `Chooser.Kept` (or the rest darkened,
+  `options_choosers::PHRASE_MARK`)); whether
+  tiles move its entry's too, `chooser::Liveness` (Note colors every
+  tile, on one clock, `Stills::clock`; Arrows the focused one; the rest
+  stills; stills everywhere under reduced motion), a live tile drawn
+  every frame by a field preview of its own over its still,
+  `chooser::live_source`, `ddi_shell::stills::LIVE_MOST`; the stills'
+  renderers made ahead a second after Options is up and idle,
+  `Stills::warm`; a chooser of two strips stays open after each pick
+  with Done, `chooser::STAYS_OPEN`; a skin's parameter asks for one
+  with `Preview=Tiles`). Controller menus use shared
   `ControlBindings::menu_control`: West opens visible More actions, shoulders
   change charts/sections/panels (editor: lanes), and dedicated Start stays
   distinct until the screen resolves it. Standard-controller binding has
