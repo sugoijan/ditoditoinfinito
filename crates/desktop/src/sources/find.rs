@@ -53,7 +53,7 @@ use ddi_ui::screens::find_songs::{
     ResultView, RoomOffer, SourceName, SourceView, Step,
 };
 use ddi_ui::screens::room_dialogs::NoticeDialog;
-use ddi_ui::state::history::{PlayOrigin, Plays};
+use ddi_ui::state::history::{PlayOrigin, PlayedBefore, Plays};
 use ddi_ui::state::room::{Refusal, SharedRoom, Unsupported};
 
 use super::Reach;
@@ -117,7 +117,12 @@ pub struct Finder {
     songs: Rc<Songs>,
     sound: Option<SharedPlayer>,
     version: u64,
-    chosen: usize,
+    /// The source chosen, by its id (a source switched on or off under
+    /// the page moves no other into its place).
+    chosen: Option<String>,
+    /// The sources offered as last seen, by id: a change looked at each
+    /// frame.
+    offered_seen: Vec<String>,
     query: String,
     /// When the field changed and was not searched yet.
     typed_at: Option<f64>,
@@ -127,6 +132,8 @@ pub struct Finder {
     searched: bool,
     search: Option<(OpId, String)>,
     results: Vec<ItemMeta>,
+    /// The source the results are of.
+    results_from: Option<String>,
     cursor: Option<String>,
     total: Option<u64>,
     fetching: Option<Fetching>,
@@ -178,18 +185,26 @@ impl Finder {
             t.refresh();
         }
         let plays = songs.plays.clone();
+        let offered: Vec<String> = songs
+            .sources
+            .borrow()
+            .as_ref()
+            .map(|s| s.offered().into_iter().map(|(id, _)| id).collect())
+            .unwrap_or_default();
         let mut f = Finder {
             env,
             songs,
             sound,
             version: 0,
-            chosen: 0,
+            chosen: offered.first().cloned(),
+            offered_seen: offered,
             query: String::new(),
             typed_at: None,
             dirty: false,
             searched: false,
             search: None,
             results: Vec::new(),
+            results_from: None,
             cursor: None,
             total: None,
             fetching: None,
@@ -236,14 +251,63 @@ impl Finder {
             .unwrap_or_default()
     }
 
+    /// The source chosen, while it is offered.
     fn chosen_id(&self) -> Option<String> {
-        self.offered().get(self.chosen).map(|(id, _)| id.clone())
+        let chosen = self.chosen.as_ref()?;
+        self.offered()
+            .into_iter()
+            .any(|(id, _)| id == *chosen)
+            .then(|| chosen.clone())
     }
 
-    fn chosen_name(&self) -> String {
-        match self.offered().get(self.chosen) {
-            Some((_, Some(name))) => name.clone(),
+    /// Source `id`'s name as the page says it.
+    fn source_name(&self, id: &str) -> String {
+        match self.offered().into_iter().find(|(i, _)| i == id) {
+            Some((_, Some(name))) => name,
             _ => ddi_l10n::msg::sources::this_computer().into(),
+        }
+    }
+
+    /// Result `id` of the results shown, with the source they are of.
+    fn result(&self, id: &str) -> Option<(ItemMeta, String)> {
+        let item = self.results.iter().find(|r| r.id == id)?.clone();
+        Some((item, self.results_from.clone()?))
+    }
+
+    /// The sources offered changed under the page (Options → Plugins over
+    /// it switched one on or off): where the source chosen is gone, what
+    /// was of it goes too (its results, what runs, what it said), and the
+    /// first source offered is chosen and searched.
+    fn offered_changed(&mut self) {
+        let ids: Vec<String> = self.offered().into_iter().map(|(id, _)| id).collect();
+        if ids == self.offered_seen {
+            return;
+        }
+        self.offered_seen = ids.clone();
+        self.changed();
+        if self.chosen.as_ref().is_some_and(|c| ids.contains(c)) {
+            return;
+        }
+        if let Some((op, _)) = self.search.take() {
+            self.cancel(op);
+        }
+        if let Some(f) = self.fetching.take() {
+            self.cancel(f.op);
+        }
+        if let Some(d) = self.describing.take() {
+            self.cancel(d.op);
+        }
+        self.chosen = ids.first().cloned();
+        self.results.clear();
+        self.results_from = None;
+        self.cursor = None;
+        self.total = None;
+        self.problem = None;
+        self.details = None;
+        self.note = None;
+        self.searched = false;
+        if self.folders().is_none_or(|f| !f.is_empty()) {
+            self.dirty = true;
         }
     }
 
@@ -276,11 +340,12 @@ impl Finder {
         }
     }
 
-    /// How far result `r`'s songs may go: the chosen source's level,
-    /// lowered by the item's own (never raised).
+    /// How far result `r`'s songs may go: the level of the source the
+    /// results are of, lowered by the item's own (never raised).
     fn reach_of(&self, r: &ItemMeta) -> Reach {
-        self.chosen_id()
-            .and_then(|id| Some(self.songs.sources.borrow().as_ref()?.reach(&id)))
+        self.results_from
+            .as_ref()
+            .and_then(|id| Some(self.songs.sources.borrow().as_ref()?.reach(id)))
             .unwrap_or(Reach::Play)
             .narrowed(r.reach)
     }
@@ -312,7 +377,7 @@ impl Finder {
         // this run (a source that states none).
         let mut keys: Vec<String> = r.song_key.iter().cloned().collect();
         if keys.is_empty()
-            && let Some(source) = self.chosen_id()
+            && let Some(source) = self.results_from.clone()
             && let Some(store) = super::fetched::store()
             && let Ok(st) = store.lock()
         {
@@ -361,13 +426,13 @@ impl Finder {
         }))
     }
 
-    /// Result `i` added to the room: the room's checks first; the
+    /// Result `id` added to the room: the room's checks first; the
     /// library's own copy where it has the song, else fetched first.
-    fn add_to_room(&mut self, i: usize, cx: &mut Cx) {
+    fn add_to_room(&mut self, id: &str, cx: &mut Cx) {
         if self.fetching.is_some() || self.importing.is_some() {
             return;
         }
-        let (Some(room), Some(item)) = (self.room.clone(), self.results.get(i).cloned()) else {
+        let (Some(room), Some((item, _))) = (self.room.clone(), self.result(id)) else {
             return;
         };
         // Checked here, not only by the button's absence.
@@ -395,7 +460,7 @@ impl Finder {
             });
         match mine {
             Some(song) => self.add_entries(&room, vec![song], false, cx),
-            None => self.fetch(i, Purpose::Room),
+            None => self.fetch(id, Purpose::Room),
         }
     }
 
@@ -502,6 +567,7 @@ impl Finder {
             return;
         };
         self.results.clear();
+        self.results_from = Some(source.clone());
         self.cursor = None;
         self.total = None;
         self.problem = None;
@@ -527,10 +593,10 @@ impl Finder {
 
     /// The next page of the last search.
     fn more(&mut self) {
-        let (Some(source), Some(cursor)) = (self.chosen_id(), self.cursor.take()) else {
+        let (Some(source), Some(cursor)) = (self.results_from.clone(), self.cursor.take()) else {
             return;
         };
-        if self.search.is_some() {
+        if self.search.is_some() || self.chosen_id().as_ref() != Some(&source) {
             return;
         }
         let op = self.request(
@@ -547,12 +613,12 @@ impl Finder {
         self.changed();
     }
 
-    /// Result `i` fetched, for `purpose`.
-    fn fetch(&mut self, i: usize, purpose: Purpose) {
+    /// Result `id` fetched from the source it is of, for `purpose`.
+    fn fetch(&mut self, id: &str, purpose: Purpose) {
         if self.busy() {
             return;
         }
-        let (Some(item), Some(source)) = (self.results.get(i).cloned(), self.chosen_id()) else {
+        let Some((item, source)) = self.result(id) else {
             return;
         };
         self.problem = None;
@@ -615,16 +681,24 @@ impl Finder {
             .unwrap_or_default()
     }
 
-    /// Song `i` of the chosen source's played before, fetched again: its
-    /// source asked what the item is now first.
-    fn play_again(&mut self, i: usize) {
+    /// The chosen source's song played before, item `item`'s song `song`.
+    fn played_row(&self, source: &str, item: &str, song: u32) -> Option<PlayedBefore> {
+        self.played(source)
+            .0
+            .into_iter()
+            .find(|r| r.origin.item == item && r.origin.song == song)
+    }
+
+    /// Song `song` of item `item` of the chosen source's played before,
+    /// fetched again: its source asked what the item is now first.
+    fn play_again(&mut self, item: &str, song: u32) {
         if self.busy() {
             return;
         }
         let Some(source) = self.chosen_id() else {
             return;
         };
-        let Some(row) = self.played(&source).0.into_iter().nth(i) else {
+        let Some(row) = self.played_row(&source, item, song) else {
             return;
         };
         if self.gone.contains(&(source.clone(), row.origin.item.clone())) {
@@ -640,14 +714,14 @@ impl Finder {
     /// page was opened from, as a result is (`add_to_room`): its level,
     /// the room's own checks at the press, the library's copy where it has
     /// one, else fetched again first (and checked again once fetched).
-    fn played_to_room(&mut self, i: usize, cx: &mut Cx) {
+    fn played_to_room(&mut self, item: &str, song: u32, cx: &mut Cx) {
         if self.busy() {
             return;
         }
         let (Some(room), Some(source)) = (self.room.clone(), self.chosen_id()) else {
             return;
         };
-        let Some(row) = self.played(&source).0.into_iter().nth(i) else {
+        let Some(row) = self.played_row(&source, item, song) else {
             return;
         };
         if self.gone.contains(&(source.clone(), row.origin.item.clone())) {
@@ -750,11 +824,11 @@ impl Finder {
 
     /// Import from This computer: the song's folder added to the library's
     /// song folders where it is, nothing copied; said by its folder's name.
-    fn import_in_place(&mut self, i: usize) {
+    fn import_in_place(&mut self, id: &str) {
         if self.busy() {
             return;
         }
-        let Some(item) = self.results.get(i).cloned() else {
+        let Some((item, _)) = self.result(id) else {
             return;
         };
         self.problem = None;
@@ -976,7 +1050,7 @@ impl Finder {
                     .as_ref()
                     .and_then(|s| s.this_computer.as_ref().map(|t| t.cut()))
                     .unwrap_or(false);
-                if cut && self.chosen_id().as_deref() == Some(this_computer::ID) {
+                if cut && self.results_from.as_deref() == Some(this_computer::ID) {
                     self.note = Some(Note::Partial);
                 }
                 self.changed();
@@ -1047,7 +1121,7 @@ impl Finder {
                     self.note = Some(Note::Changed);
                 }
                 match f.purpose {
-                    Purpose::Play => self.show = Some((self.chosen_name(), songs)),
+                    Purpose::Play => self.show = Some((self.source_name(&f.source), songs)),
                     Purpose::Import => self.import(f, key, songs),
                     Purpose::Room => self.add = Some(songs),
                 }
@@ -1185,6 +1259,8 @@ impl Finder {
                     .map(|r| {
                         let gone = self.gone.contains(&(id.to_string(), r.origin.item.clone()));
                         PlayedView {
+                            item: r.origin.item.clone(),
+                            song: r.origin.song,
                             reach: page_reach(reach),
                             room: self.played_offer(r.digest, reach),
                             ..played_view(r, if gone { PlayedState::Gone } else { state }, percent)
@@ -1286,7 +1362,7 @@ impl FindModel for Finder {
                 problem: self.off.get(id).copied(),
             })
             .collect();
-        let source = self.chosen_id().unwrap_or_default();
+        let source = self.results_from.clone().unwrap_or_default();
         let results = self
             .results
             .iter()
@@ -1327,7 +1403,10 @@ impl FindModel for Finder {
         };
         FindView {
             sources,
-            chosen: self.chosen.min(offered.len().saturating_sub(1)),
+            chosen: self
+                .chosen_id()
+                .and_then(|c| offered.iter().position(|(id, _)| *id == c))
+                .unwrap_or(0),
             folders: self
                 .folders()
                 .map(|f| f.iter().map(|p| p.display().to_string()).collect()),
@@ -1347,9 +1426,11 @@ impl FindModel for Finder {
 
     fn press(&mut self, press: FindPress, cx: &mut Cx) {
         match press {
-            FindPress::Source(i) => {
-                if i != self.chosen && i < self.offered().len() {
-                    self.chosen = i;
+            FindPress::Source(id) => {
+                if self.chosen.as_ref() != Some(&id)
+                    && self.offered().iter().any(|(i, _)| *i == id)
+                {
+                    self.chosen = Some(id);
                     self.note = None;
                     self.search_now();
                 }
@@ -1361,14 +1442,14 @@ impl FindModel for Finder {
                 self.search_now();
             }
             FindPress::More => self.more(),
-            FindPress::Play(i) => self.fetch(i, Purpose::Play),
-            FindPress::Import(i) if self.chosen_id().as_deref() == Some(this_computer::ID) => {
-                self.import_in_place(i)
+            FindPress::Play(id) => self.fetch(&id, Purpose::Play),
+            FindPress::Import(id) if self.results_from.as_deref() == Some(this_computer::ID) => {
+                self.import_in_place(&id)
             }
-            FindPress::Import(i) => self.fetch(i, Purpose::Import),
-            FindPress::Played(i) => self.play_again(i),
-            FindPress::PlayedToRoom(i) => self.played_to_room(i, cx),
-            FindPress::AddToRoom(i) => self.add_to_room(i, cx),
+            FindPress::Import(id) => self.fetch(&id, Purpose::Import),
+            FindPress::Played { item, song } => self.play_again(&item, song),
+            FindPress::PlayedToRoom { item, song } => self.played_to_room(&item, song, cx),
+            FindPress::AddToRoom(id) => self.add_to_room(&id, cx),
             FindPress::Cancel => {
                 if let Some((op, _)) = self.search.take() {
                     self.cancel(op);
@@ -1400,6 +1481,7 @@ impl FindModel for Finder {
     }
 
     fn tick(&mut self, cx: &mut Cx) {
+        self.offered_changed();
         self.take_events();
         self.poll_import();
         self.library_changed();

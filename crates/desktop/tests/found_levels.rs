@@ -302,7 +302,7 @@ fn a_found_songs_level_is_kept_and_never_raised() {
     for (n, title) in [(23, "Generated Song 23"), (24, "Generated Song 24")] {
         r.search(&n.to_string());
         r.until(title, |r| r.shows("One result") && r.shows(title));
-        r.press("button:play:0");
+        r.press("button:play:#0");
         r.until("listed", |r| top(&r.h.ui) == "select");
         r.play_listed();
         r.back_to_find();
@@ -343,7 +343,7 @@ fn a_found_songs_level_is_kept_and_never_raised() {
         r.shows("Played before") && r.shows("Generated Song 24") && r.shows("Generated Song 23")
     });
     // Newest first: song 24, then song 23.
-    r.press("button:played:0");
+    r.press("button:played:#0");
     r.until("song 24 again", |r| top(&r.h.ui) == "select");
     assert_eq!(
         r.level_of("Generated Song 24"),
@@ -351,7 +351,7 @@ fn a_found_songs_level_is_kept_and_never_raised() {
         "a play kept without a level: the narrowest, never the plugin's own"
     );
     r.back_to_find();
-    r.press("button:played:1");
+    r.press("button:played:#1");
     r.until("song 23 again", |r| top(&r.h.ui) == "select");
     assert_eq!(
         r.level_of("Generated Song 23"),

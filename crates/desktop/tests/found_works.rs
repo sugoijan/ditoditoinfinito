@@ -234,7 +234,7 @@ impl Run {
     /// (song select's first song), and back to Find songs: its song's id.
     fn play_found(&mut self, query: &str) -> String {
         self.find_one(query);
-        self.press("button:play:0");
+        self.press("button:play:#0");
         self.until("its list", |r| top(&r.h.ui) == "select");
         self.h.key("Enter", "Enter");
         self.h.run(0.2);
@@ -376,7 +376,7 @@ fn found_works_and_levels_play_keep_their_plays_and_import_in_place() {
         r.shows("Played before") && r.shows("Work Test") && r.shows("level_1")
     });
     r.shot("found-works-played-before.png");
-    for row in ["button:played:0", "button:played:1"] {
+    for row in ["button:played:#0", "button:played:#1"] {
         r.press(row);
         r.until("found again", |r| top(&r.h.ui) == "select");
         r.back_to_find();
@@ -388,7 +388,7 @@ fn found_works_and_levels_play_keep_their_plays_and_import_in_place() {
     // lists them where they are.
     r.find_one("Work Test");
     assert!(r.shows("Work Test"));
-    r.press("button:import:0");
+    r.press("button:import:#0");
     r.until("the work added", |r| {
         r.shows("Added “WorkPack” to your song folders.")
     });
@@ -401,7 +401,7 @@ fn found_works_and_levels_play_keep_their_plays_and_import_in_place() {
     r.shot("found-works-imported.png");
     r.find_one("level_1");
     assert!(r.shows("level_1"));
-    r.press("button:import:0");
+    r.press("button:import:#0");
     r.until("the level added", |r| {
         r.shows("Added “FFR Levels” to your song folders.")
     });

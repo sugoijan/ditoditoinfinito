@@ -182,7 +182,7 @@ fn the_example_plugin_from_find_songs_and_a_crashing_one_beside_it() {
     pictures.shot(&mut h.ui, SIZE, "find-songs-plugin-failed.png");
 
     // The example's 24 songs, listed as it answers.
-    press(&mut h, &env, "button:source:1");
+    press(&mut h, &env, "button:source:example");
     until(&mut h, "searched", |h| shows(h, "24 results."));
     assert!(shows(&h, "Generated Song 1"), "{:?}", h.texts());
     assert!(shows(&h, "Test example"), "its own name: {:?}", h.texts());
@@ -191,7 +191,7 @@ fn the_example_plugin_from_find_songs_and_a_crashing_one_beside_it() {
     // Played from it, without importing: fetched over its pipe, its songs
     // listed alone, played to its results, kept by its found song's id
     // with where it came from.
-    press(&mut h, &env, "button:play:0");
+    press(&mut h, &env, "button:play:#0");
     until(&mut h, "listed", |h| top(&h.ui) == "select");
     h.run(0.6);
     assert!(shows(&h, "Generated Song 1"), "{:?}", h.texts());
@@ -255,7 +255,7 @@ fn the_example_plugin_from_find_songs_and_a_crashing_one_beside_it() {
     assert_eq!(top(&h.ui), "find-songs", "{:?}", h.ui.layers());
 
     // Imported: written into the library from memory.
-    press(&mut h, &env, "button:import:1");
+    press(&mut h, &env, "button:import:#1");
     until(&mut h, "imported", |h| shows(h, "Imported one song"));
     wait(&songs);
     songs.poll(&mut h.ui);
@@ -293,7 +293,7 @@ fn the_example_plugin_from_find_songs_and_a_crashing_one_beside_it() {
     });
     let i = items(&env);
     assert!(
-        i.contains(&"button:play:0".into()) && i.contains(&"button:import:0".into()),
+        common::ui::page_has(&env, "button:play:#0") && common::ui::page_has(&env, "button:import:#0"),
         "{i:?}"
     );
     assert!(!shows(&h, SAYS_PLAY_ONLY) && !shows(&h, SAYS_NOT_FOR_KEEPING));
@@ -305,12 +305,12 @@ fn the_example_plugin_from_find_songs_and_a_crashing_one_beside_it() {
     assert!(shows(&h, SAYS_NOT_FOR_KEEPING), "{:?}", h.texts());
     let i = items(&env);
     assert!(
-        i.contains(&"button:play:0".into()) && !i.contains(&"button:import:0".into()),
+        common::ui::page_has(&env, "button:play:#0") && !common::ui::page_has(&env, "button:import:#0"),
         "{i:?}"
     );
     pictures.shot(&mut h.ui, SIZE, "reach-rooms.png");
     // Played (so fetched), then back: a room's My songs may be given it.
-    press(&mut h, &env, "button:play:0");
+    press(&mut h, &env, "button:play:#0");
     until(&mut h, "song 23 listed", |h| top(&h.ui) == "select");
     h.key("Escape", "Escape");
     h.run(0.5);
@@ -322,11 +322,11 @@ fn the_example_plugin_from_find_songs_and_a_crashing_one_beside_it() {
     assert!(shows(&h, SAYS_PLAY_ONLY), "{:?}", h.texts());
     let i = items(&env);
     assert!(
-        i.contains(&"button:play:0".into()) && !i.contains(&"button:import:0".into()),
+        common::ui::page_has(&env, "button:play:#0") && !common::ui::page_has(&env, "button:import:#0"),
         "{i:?}"
     );
     pictures.shot(&mut h.ui, SIZE, "reach-play.png");
-    press(&mut h, &env, "button:play:0");
+    press(&mut h, &env, "button:play:#0");
     until(&mut h, "song 24 listed", |h| top(&h.ui) == "select");
     h.key("Escape", "Escape");
     h.run(0.5);
@@ -389,7 +389,7 @@ fn the_example_plugin_from_find_songs_and_a_crashing_one_beside_it() {
         shows(h, "One result") && shows(h, "Generated Song 5")
     });
     let held = ddi_desktop::sources::import::hold_imports();
-    press(&mut h, &env, "button:import:0");
+    press(&mut h, &env, "button:import:#0");
     until(&mut h, "importing", |h| {
         shows(h, "Importing “Generated Song 5”")
     });
@@ -421,11 +421,39 @@ fn the_example_plugin_from_find_songs_and_a_crashing_one_beside_it() {
 
     // The plugin that crashes asked again: said again; the example still
     // answers after it.
-    press(&mut h, &env, "button:source:0");
+    press(&mut h, &env, "button:source:crashing");
     until(&mut h, "failed again", |h| shows(h, "The source stopped working."));
-    press(&mut h, &env, "button:source:1");
+    press(&mut h, &env, "button:source:example");
     until(&mut h, "searched again", |h| shows(h, "24 results."));
     assert_eq!(top(&h.ui), "find-songs");
+
+    // The sources changed under the page (Options → Plugins over it): the
+    // source chosen stays chosen and a press acts on the result shown, of
+    // the source it is of; the source chosen switched off, what was of it
+    // goes.
+    let switch = |id: &str, on: bool| {
+        ddi_desktop::sources::plugins::switch_plugin(Some(&songs), &[], id, on).unwrap();
+    };
+    let play_first = |h: &mut Harness| {
+        press(h, &env, "button:play:#0");
+        until(h, "song 1 listed", |h| top(&h.ui) == "select");
+        h.run(0.6);
+        assert!(shows(h, "Generated Song 1"), "{:?}", h.texts());
+        h.key("Escape", "Escape");
+        h.run(0.5);
+        assert_eq!(top(&h.ui), "find-songs", "{:?}", h.ui.layers());
+    };
+    switch(CRASHING, false);
+    h.run(0.2);
+    play_first(&mut h);
+    switch(CRASHING, true);
+    h.run(0.2);
+    play_first(&mut h);
+    switch("example", false);
+    until(&mut h, "the example's results gone", |h| {
+        !shows(h, "Generated Song") && shows(h, "Searching: Test crashing")
+    });
+    switch("example", true);
     if let Some(s) = songs.sources.borrow_mut().as_mut() {
         s.host.shutdown();
     }

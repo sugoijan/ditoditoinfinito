@@ -27,7 +27,10 @@
 //! ([`Reach`]).
 //!
 //! The page is made from [`FindView`], what the shell's model shows now;
-//! a press goes to the model ([`FindPress`]), which asks the sources.
+//! a press goes to the model ([`FindPress`]), which asks the sources. A
+//! press names what it acts on by its own id (a source's, a result's
+//! item's, a song played before's item and song), never by its place in
+//! a list that may have changed under it.
 //! Every text is a message or data: a plugin's name, a song's title, a
 //! folder's path and a source's own words (in Details) are data.
 
@@ -195,6 +198,9 @@ pub enum Problem {
 /// chart's best as the lists write it, when it was last played.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct PlayedView {
+    /// Its item's id, and which of its songs (the origin's).
+    pub item: String,
+    pub song: u32,
     pub title: String,
     pub artist: String,
     /// The chart last played, as a chart's line (`prompt::chart_line`).
@@ -296,24 +302,26 @@ pub struct FindView {
     pub played: Vec<PlayedSection>,
 }
 
-/// What a press asks of the model.
+/// What a press asks of the model: each result and song played before by
+/// its own id, a source by its id.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum FindPress {
-    Source(usize),
+    Source(String),
     AddFolder,
     RemoveFolder(usize),
     Search,
     More,
-    Play(usize),
-    Import(usize),
+    /// The result of this item id.
+    Play(String),
+    Import(String),
     /// Added to the online room the page was opened from.
-    AddToRoom(usize),
-    /// A song played before (a row of the chosen source's section) fetched
-    /// again and played.
-    Played(usize),
+    AddToRoom(String),
+    /// A song played before (a row of the chosen source's section, its
+    /// item and which of its songs) fetched again and played.
+    Played { item: String, song: u32 },
     /// A song played before added to the online room the page was opened
     /// from (fetched again first where the library does not have it).
-    PlayedToRoom(usize),
+    PlayedToRoom { item: String, song: u32 },
     Cancel,
 }
 
@@ -406,8 +414,7 @@ pub fn doc(view: &FindView) -> PageDoc {
         blocks.push(Block::Actions(
             view.sources
                 .iter()
-                .enumerate()
-                .map(|(i, s)| Action::new(format!("source:{i}"), source_name(s)))
+                .map(|s| Action::new(format!("source:{}", s.id), source_name(s)))
                 .collect(),
         ));
     }
@@ -519,7 +526,7 @@ pub fn doc(view: &FindView) -> PageDoc {
                 .into(),
             ));
         }
-        for (i, r) in view.results.iter().enumerate() {
+        for r in &view.results {
             let mut tags = r.tags.clone();
             if r.in_library {
                 tags.push(m::result_in_library().into());
@@ -537,15 +544,15 @@ pub fn doc(view: &FindView) -> PageDoc {
             // From a room: Add to room in Play's place (nothing is played
             // over a room), where it may be added.
             let first = if !view.room {
-                Some(Action::new(format!("play:{i}"), m::play()).off(busy))
+                Some(Action::new(format!("play:{}", r.id), m::play()).off(busy))
             } else if r.room == RoomOffer::Add && r.reach >= Reach::Rooms {
-                Some(Action::new(format!("add:{i}"), m::add_to_room()).off(busy))
+                Some(Action::new(format!("add:{}", r.id), m::add_to_room()).off(busy))
             } else {
                 None
             };
             // Import only where it may be kept.
             let import = (r.reach == Reach::Keep)
-                .then(|| Action::new(format!("import:{i}"), m::import()).off(busy || r.in_library));
+                .then(|| Action::new(format!("import:{}", r.id), m::import()).off(busy || r.in_library));
             blocks.push(Block::Entry {
                 text: UiText::data(&r.title).into(),
                 detail: (!tags.is_empty()).then(|| tags.join(" · ")),
@@ -579,7 +586,7 @@ fn played_blocks(section: &PlayedSection, busy: bool, room: bool, blocks: &mut V
         }
         .into(),
     ));
-    let entry = |i: usize, r: &PlayedView| {
+    let entry = |r: &PlayedView| {
         let mut tags: Vec<String> = Vec::new();
         if !r.artist.is_empty() {
             tags.push(UiText::data(&r.artist).into());
@@ -609,10 +616,12 @@ fn played_blocks(section: &PlayedSection, busy: bool, room: bool, blocks: &mut V
         }
         let ready = section.chosen && r.state == PlayedState::Ready;
         let play = if !room {
-            ready.then(|| Action::new(format!("played:{i}"), m::play()).off(busy))
+            ready.then(|| Action::new(format!("played:{}:{}", r.song, r.item), m::play()).off(busy))
         } else {
-            (ready && r.room == RoomOffer::Add && r.reach >= Reach::Rooms)
-                .then(|| Action::new(format!("played-add:{i}"), m::add_to_room()).off(busy))
+            (ready && r.room == RoomOffer::Add && r.reach >= Reach::Rooms).then(|| {
+                Action::new(format!("played-add:{}:{}", r.song, r.item), m::add_to_room())
+                    .off(busy)
+            })
         };
         Block::Entry {
             text: UiText::data(&r.title).into(),
@@ -621,16 +630,12 @@ fn played_blocks(section: &PlayedSection, busy: bool, room: bool, blocks: &mut V
         }
     };
     let (first, rest) = section.rows.split_at(section.rows.len().min(PLAYED_SHOWN));
-    blocks.extend(first.iter().enumerate().map(|(i, r)| entry(i, r)));
+    blocks.extend(first.iter().map(entry));
     if !rest.is_empty() {
         blocks.push(Block::Fold {
             id: format!("played-more:{}", section.id),
             label: m::played_more(rest.len() as f64).into(),
-            body: rest
-                .iter()
-                .enumerate()
-                .map(|(i, r)| entry(i + PLAYED_SHOWN, r))
-                .collect(),
+            body: rest.iter().map(entry).collect(),
         });
     }
     if section.unlisted > 0 {
@@ -644,20 +649,33 @@ fn title() -> PageTitle {
     PageTitle::new(m::title(), m::heading())
 }
 
-/// The press a button id names.
+/// The press a button id names: a source, a result or a song played
+/// before by its own id after the first `:` (an item's id may hold any
+/// character, `:` too); a song played before by its song's number, then
+/// its item's id.
 fn press_of(id: &str) -> Option<FindPress> {
-    let (what, n) = match id.split_once(':') {
-        Some((w, n)) => (w, n.parse::<usize>().ok()),
+    let (what, rest) = match id.split_once(':') {
+        Some((w, rest)) => (w, Some(rest).filter(|r| !r.is_empty())),
         None => (id, None),
     };
-    Some(match (what, n) {
-        ("source", Some(i)) => FindPress::Source(i),
-        ("remove-folder", Some(i)) => FindPress::RemoveFolder(i),
-        ("play", Some(i)) => FindPress::Play(i),
-        ("import", Some(i)) => FindPress::Import(i),
-        ("add", Some(i)) => FindPress::AddToRoom(i),
-        ("played", Some(i)) => FindPress::Played(i),
-        ("played-add", Some(i)) => FindPress::PlayedToRoom(i),
+    let played = |rest: &str| -> Option<(String, u32)> {
+        let (song, item) = rest.split_once(':')?;
+        Some((item.to_string(), song.parse().ok()?)).filter(|(i, _)| !i.is_empty())
+    };
+    Some(match (what, rest) {
+        ("source", Some(s)) => FindPress::Source(s.to_string()),
+        ("remove-folder", Some(i)) => FindPress::RemoveFolder(i.parse().ok()?),
+        ("play", Some(i)) => FindPress::Play(i.to_string()),
+        ("import", Some(i)) => FindPress::Import(i.to_string()),
+        ("add", Some(i)) => FindPress::AddToRoom(i.to_string()),
+        ("played", Some(r)) => {
+            let (item, song) = played(r)?;
+            FindPress::Played { item, song }
+        }
+        ("played-add", Some(r)) => {
+            let (item, song) = played(r)?;
+            FindPress::PlayedToRoom { item, song }
+        }
         ("add-folder", None) => FindPress::AddFolder,
         ("search", None) => FindPress::Search,
         ("more", None) => FindPress::More,
@@ -768,14 +786,14 @@ mod tests {
         assert_eq!(
             ids,
             [
-                "source:0",
-                "source:1",
+                "source:this-computer",
+                "source:example",
                 "remove-folder:0",
                 "add-folder",
                 QUERY,
                 "search",
-                "play:0",
-                "import:0",
+                "play:a",
+                "import:a",
                 "more"
             ]
         );
@@ -784,7 +802,7 @@ mod tests {
         }
         // A song the library has is not imported again.
         let import = d.blocks.iter().find_map(|b| match b {
-            Block::Entry { actions, .. } => actions.iter().find(|a| a.id == "import:0").cloned(),
+            Block::Entry { actions, .. } => actions.iter().find(|a| a.id == "import:a").cloned(),
             _ => None,
         });
         assert!(import.is_some_and(|a| a.off));
@@ -829,10 +847,10 @@ mod tests {
         ];
         let d = doc(&v);
         let ids = ids(&d);
-        assert!(ids.contains(&"add:0".to_string()), "{ids:?}");
+        assert!(ids.contains(&"add:a".to_string()), "{ids:?}");
         assert!(!ids.iter().any(|i| i.starts_with("play:")), "{ids:?}");
-        assert!(!ids.contains(&"add:1".to_string()) && !ids.contains(&"add:2".to_string()));
-        assert_eq!(press_of("add:0"), Some(FindPress::AddToRoom(0)));
+        assert!(!ids.contains(&"add:b".to_string()) && !ids.contains(&"add:c".to_string()));
+        assert_eq!(press_of("add:a"), Some(FindPress::AddToRoom("a".into())));
         let details: Vec<String> = d
             .blocks
             .iter()
@@ -879,18 +897,18 @@ mod tests {
         let e = entries(&doc(&v));
         assert_eq!(
             e[0],
-            (vec!["play:0".into(), "import:0".into()], String::new())
+            (vec!["play:keep".into(), "import:keep".into()], String::new())
         );
         assert_eq!(
             e[1],
             (
-                vec!["play:1".into()],
+                vec!["play:rooms".into()],
                 m::result_not_for_keeping().as_str().into()
             )
         );
         assert_eq!(
             e[2],
-            (vec!["play:2".into()], m::result_play_only().as_str().into())
+            (vec!["play:play".into()], m::result_play_only().as_str().into())
         );
         // From a room: Add to room from `rooms` up, the same words.
         v.room = true;
@@ -902,12 +920,12 @@ mod tests {
         let e = entries(&doc(&v));
         assert_eq!(
             e[0],
-            (vec!["add:0".into(), "import:0".into()], String::new())
+            (vec!["add:keep".into(), "import:keep".into()], String::new())
         );
         assert_eq!(
             e[1],
             (
-                vec!["add:1".into()],
+                vec!["add:rooms".into()],
                 m::result_not_for_keeping().as_str().into()
             )
         );
@@ -920,6 +938,8 @@ mod tests {
     #[test]
     fn songs_played_before_have_play_where_their_source_can_fetch_them() {
         let row = |n: usize, state: PlayedState| PlayedView {
+            item: format!("song:{n}"),
+            song: 1,
             title: format!("Song {n}"),
             when: "2026-11-27 14:03".into(),
             state,
@@ -950,14 +970,24 @@ mod tests {
         let ids = ids(&d);
         // The first rows shown, a gone one without Play; the rest folded;
         // a source not on: no button at all.
-        assert!(ids.contains(&"played:0".to_string()), "{ids:?}");
-        assert!(!ids.contains(&"played:1".to_string()), "{ids:?}");
+        assert!(ids.contains(&"played:1:song:0".to_string()), "{ids:?}");
+        assert!(!ids.contains(&"played:1:song:1".to_string()), "{ids:?}");
         assert_eq!(
             ids.iter().filter(|i| i.starts_with("played:")).count(),
             PLAYED_SHOWN - 1,
             "{ids:?}"
         );
-        assert_eq!(press_of("played:6"), Some(FindPress::Played(6)));
+        // An item's id holding `:` too: read whole.
+        assert_eq!(
+            press_of("played:1:song:6"),
+            Some(FindPress::Played {
+                item: "song:6".into(),
+                song: 1
+            })
+        );
+        assert_eq!(press_of("played:x:song"), None);
+        assert_eq!(press_of("played:1:"), None);
+        assert_eq!(press_of("play:"), None);
         let fold = d.blocks.iter().find_map(|b| match b {
             Block::Fold { body, .. } => Some(body.len()),
             _ => None,
@@ -1001,8 +1031,14 @@ mod tests {
         let ids = ids_of(&d);
         assert!(!ids.iter().any(|i| i.starts_with("played:")), "{ids:?}");
         let adds: Vec<&String> = ids.iter().filter(|i| i.starts_with("played-add:")).collect();
-        assert_eq!(adds, ["played-add:0"], "{ids:?}");
-        assert_eq!(press_of("played-add:0"), Some(FindPress::PlayedToRoom(0)));
+        assert_eq!(adds, ["played-add:1:song:0"], "{ids:?}");
+        assert_eq!(
+            press_of("played-add:1:song:0"),
+            Some(FindPress::PlayedToRoom {
+                item: "song:0".into(),
+                song: 1
+            })
+        );
         let details: Vec<String> = d
             .blocks
             .iter()

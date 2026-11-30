@@ -161,11 +161,36 @@ pub fn results_shown(ui: &Ui) -> ResultsShown {
 /// a tap on one then does nothing, which a test that waited only for the
 /// results took for a stall.)
 pub fn page_item(env: &Env, key: &str) -> Option<usize> {
+    let key = page_key(env, key)?;
     let st = env.state.borrow();
-    if st.page_off.iter().any(|k| k == key) {
+    if st.page_off.contains(&key) {
         return None;
     }
-    st.page_items.iter().position(|k| k == key)
+    st.page_items.iter().position(|k| *k == key)
+}
+
+/// A page's item named `key`, or by its place among those whose keys
+/// begin alike: `button:play:#0` is the first `button:play:…` (Find
+/// songs' buttons name results by their items' ids, which a test may not
+/// know).
+pub fn page_key(env: &Env, key: &str) -> Option<String> {
+    let st = env.state.borrow();
+    match key.rsplit_once('#') {
+        Some((prefix, n)) if prefix.ends_with(':') => {
+            let n: usize = n.parse().ok()?;
+            st.page_items
+                .iter()
+                .filter(|k| k.starts_with(prefix))
+                .nth(n)
+                .cloned()
+        }
+        _ => Some(key.to_string()),
+    }
+}
+
+/// Whether a page lists item `key` ([`page_key`]'s names), on or off.
+pub fn page_has(env: &Env, key: &str) -> bool {
+    page_key(env, key).is_some_and(|k| env.state.borrow().page_items.contains(&k))
 }
 
 /// What a page shows of its items, for a test that gives up on one.

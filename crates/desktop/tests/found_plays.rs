@@ -354,7 +354,7 @@ fn found_songs_plays_are_kept_and_found_again() {
     let mut r = Run::start(&library);
     r.open_find();
     r.until("found", |r| r.shows("Local One"));
-    r.press("button:play:0");
+    r.press("button:play:#0");
     r.until("listed", |r| top(&r.h.ui) == "select");
     let local_id = r.play_listed();
     assert!(local_id.starts_with("src:"), "{local_id}");
@@ -363,13 +363,13 @@ fn found_songs_plays_are_kept_and_found_again() {
         r.shows("Played before") && r.shows("Last played")
     });
     r.shot("plays-run-1.png");
-    r.press("button:source:1");
+    r.press("button:source:example");
     r.until("the plugin's", |r| r.shows("24 results."));
     r.search("song 3");
     r.until("song 3", |r| {
         r.shows("One result") && r.shows("Generated Song 3")
     });
-    r.press("button:play:0");
+    r.press("button:play:#0");
     r.until("song 3 listed", |r| top(&r.h.ui) == "select");
     let example_id = r.play_listed();
     let kept = r.kept();
@@ -417,7 +417,7 @@ fn found_songs_plays_are_kept_and_found_again() {
         r.shows("Played before") && r.shows("Local One")
     });
     r.shot("plays-played-before.png");
-    r.press("button:played:0");
+    r.press("button:played:#0");
     r.until("found again", |r| top(&r.h.ui) == "select");
     r.h.run(0.6);
     assert_eq!(
@@ -470,11 +470,11 @@ fn found_songs_plays_are_kept_and_found_again() {
     );
     assert_eq!(r.kept().len(), 2, "a replay is not kept");
     r.back_to_find();
-    r.press("button:source:1");
+    r.press("button:source:example");
     r.until("the plugin's played before", |r| {
         r.shows("Played before") && r.shows("Generated Song 3") && r.shows("24 results.")
     });
-    r.press("button:played:0");
+    r.press("button:played:#0");
     r.until("song 3 again", |r| top(&r.h.ui) == "select");
     assert_eq!(
         r.fetched("Generated Song 3"),
@@ -527,7 +527,7 @@ fn found_songs_plays_are_kept_and_found_again() {
     };
     assert!(stale(&r, &local_id) && stale(&r, &example_id));
     // This computer's fetched again: its play judged again.
-    r.press("button:played:0");
+    r.press("button:played:#0");
     r.until("found again", |r| top(&r.h.ui) == "select");
     r.until("judged again", |r| !stale(r, &local_id));
     assert!(stale(&r, &example_id), "its source still off");
@@ -536,7 +536,7 @@ fn found_songs_plays_are_kept_and_found_again() {
     // Imported (in place): the play is the library song's chart's, once.
     r.search("local");
     r.until("local", |r| r.shows("One result") && r.shows("Local One"));
-    r.press("button:import:0");
+    r.press("button:import:#0");
     r.until("imported", |r| {
         r.shows("Added “Pack A” to your song folders.")
     });
@@ -566,7 +566,7 @@ fn found_songs_plays_are_kept_and_found_again() {
     };
     assert_eq!(best_plays(&r, local_digest), 1, "counted once");
     // Played again: kept as the library's song, beside it.
-    r.press("button:play:0");
+    r.press("button:play:#0");
     r.until("listed", |r| top(&r.h.ui) == "select");
     r.play_listed();
     let kept = r.kept();
@@ -588,7 +588,7 @@ fn found_songs_plays_are_kept_and_found_again() {
     r.until("played before", |r| {
         r.shows("Played before") && r.shows("Local One")
     });
-    r.press("button:played:0");
+    r.press("button:played:#0");
     r.until("found, changed", |r| top(&r.h.ui) == "select");
     let renewed = r
         .fetched("Local One (Longer Title)")
@@ -618,7 +618,7 @@ fn found_songs_plays_are_kept_and_found_again() {
     r.until("played before", |r| {
         r.shows("Played before") && r.shows("Local One")
     });
-    r.press("button:played:0");
+    r.press("button:played:#0");
     r.until("found, its notes changed", |r| top(&r.h.ui) == "select");
     let changed = r
         .fetched("Local One")

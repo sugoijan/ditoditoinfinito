@@ -196,7 +196,7 @@ fn this_computer_finds_a_song_plays_it_without_importing_and_imports_it() {
     assert!(!shows(&h, "Song One"), "{:?}", h.texts());
 
     // Play: its songs alone, from memory; played to its results.
-    press(&mut h, &env, "button:play:0");
+    press(&mut h, &env, "button:play:#0");
     until(&mut h, "listed", |h| top(&h.ui) == "select");
     h.run(0.6);
     assert!(shows(&h, "FOUND SONGS"), "{:?}", h.texts());
@@ -271,7 +271,7 @@ fn this_computer_finds_a_song_plays_it_without_importing_and_imports_it() {
 
     // Import: its pack's folder added to the song folders where it is,
     // nothing copied; in the library after.
-    press(&mut h, &env, "button:import:0");
+    press(&mut h, &env, "button:import:#0");
     until(&mut h, "imported", |h| {
         shows(h, "Added “Pack A” to your song folders.")
     });
@@ -322,7 +322,7 @@ fn this_computer_finds_a_song_plays_it_without_importing_and_imports_it() {
     until(&mut h, "the loose song", |h| {
         shows(h, "Loose Song") && shows(h, "One result")
     });
-    press(&mut h, &env, "button:import:0");
+    press(&mut h, &env, "button:import:#0");
     until(&mut h, "imported in its own folder", |h| {
         shows(h, "Added “Loose Song” to your song folders.")
     });
@@ -331,7 +331,7 @@ fn this_computer_finds_a_song_plays_it_without_importing_and_imports_it() {
     until(&mut h, "song two again", |h| shows(h, "Song Two") && !shows(h, "Song One"));
 
     // Played again from the page: kept now, as the library's song.
-    press(&mut h, &env, "button:play:0");
+    press(&mut h, &env, "button:play:#0");
     until(&mut h, "listed again", |h| top(&h.ui) == "select");
     h.key("Enter", "Enter");
     h.run(0.2);

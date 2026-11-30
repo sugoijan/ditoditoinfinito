@@ -484,7 +484,7 @@ fn found_songs_go_into_a_room_without_being_imported() {
     assert!(w.shows("to add to the room"), "{:?}", w.h.texts());
     let items = w.items();
     assert!(!items.iter().any(|i| i.starts_with("button:play:")), "{items:?}");
-    assert!(items.contains(&"button:add:0".to_string()), "{items:?}");
+    assert!(common::ui::page_has(&w.env, "button:add:#0"), "{items:?}");
     pictures.shot(&mut w.h.ui, SIZE, "room-find.png");
 
     // Song One added: listed, uploaded from its item, held.
@@ -495,7 +495,7 @@ fn found_songs_go_into_a_room_without_being_imported() {
     )));
     w.h.key("Enter", "Enter");
     w.until("searched", |w| !w.shows("Song Two") && w.shows("Song One"));
-    w.press("button:add:0");
+    w.press("button:add:#0");
     w.until("added", |w| w.shows("Added to the room"));
     w.until("uploaded", |w| w.available("Song One"));
     pictures.shot(&mut w.h.ui, SIZE, "room-added.png");
@@ -524,14 +524,13 @@ fn found_songs_go_into_a_room_without_being_imported() {
     // The example plugin: Add to room and Import on its songs that may be
     // kept; song 23 may go to rooms and not be kept, song 24 only be
     // played here (their items say so); the play-only plugin: neither.
-    let source = |w: &World, name: &str| -> String {
-        let texts = w.h.texts();
-        let names: Vec<&String> = texts
-            .iter()
-            .filter(|t| *t == "This computer" || t.starts_with("Test "))
-            .collect();
-        let i = names.iter().position(|t| *t == name).expect(name);
-        format!("button:source:{i}")
+    // A source's button by its id (a plugin's is its name without
+    // "Test ").
+    let source = |_: &World, name: &str| -> String {
+        match name {
+            "This computer" => "button:source:this-computer".to_string(),
+            name => format!("button:source:{}", name.strip_prefix("Test ").expect(name)),
+        }
     };
     // (The search field emptied: everything listed.)
     w.h.tap(PointerKind::Mouse, field);
@@ -543,10 +542,16 @@ fn found_songs_go_into_a_room_without_being_imported() {
     w.press(&example);
     w.until("the example's songs", |w| w.shows("24 results."));
     let items = w.items();
-    for i in ["add:0", "import:0", "add:21", "import:21", "add:22"] {
+    for i in [
+        "add:song-1",
+        "import:song-1",
+        "add:song-22",
+        "import:song-22",
+        "add:song-23",
+    ] {
         assert!(items.contains(&format!("button:{i}")), "{i}: {items:?}");
     }
-    for i in ["import:22", "add:23", "import:23"] {
+    for i in ["import:song-23", "add:song-24", "import:song-24"] {
         assert!(!items.contains(&format!("button:{i}")), "{i}: {items:?}");
     }
     // Each step alone: why a button is absent, on its line.
@@ -568,8 +573,8 @@ fn found_songs_go_into_a_room_without_being_imported() {
     });
     let items = w.items();
     assert!(
-        items.contains(&"button:add:0".to_string())
-            && items.contains(&"button:import:0".to_string()),
+        common::ui::page_has(&w.env, "button:add:#0")
+            && common::ui::page_has(&w.env, "button:import:#0"),
         "{items:?}"
     );
     assert!(!w.shows(SAYS_PLAY_ONLY) && !w.shows(SAYS_NOT_FOR_KEEPING));
@@ -580,8 +585,8 @@ fn found_songs_go_into_a_room_without_being_imported() {
     });
     assert!(w.shows(SAYS_NOT_FOR_KEEPING), "{:?}", w.h.texts());
     let items = w.items();
-    assert!(items.contains(&"button:add:0".to_string()), "{items:?}");
-    assert!(!items.contains(&"button:import:0".to_string()), "{items:?}");
+    assert!(common::ui::page_has(&w.env, "button:add:#0"), "{items:?}");
+    assert!(!common::ui::page_has(&w.env, "button:import:#0"), "{items:?}");
     pictures.shot(&mut w.h.ui, SIZE, "reach-room-rooms.png");
     search(&mut w, "24", 2);
     w.until("song 24", |w| {
@@ -622,7 +627,7 @@ fn found_songs_go_into_a_room_without_being_imported() {
     let example = source(&w, "Test example");
     w.press(&example);
     w.until("the example's songs", |w| w.shows("24 results."));
-    w.press("button:add:0");
+    w.press("button:add:#0");
     w.until("uploaded", |w| w.available("Generated Song 1"));
     let e2 = w.entry("Generated Song 1").unwrap();
     let id2 = alice.borrow().library_song(&e2).unwrap().id.clone();
@@ -630,7 +635,7 @@ fn found_songs_go_into_a_room_without_being_imported() {
 
     // The list is full: refused at the press, in the room's words, and
     // nothing fetched.
-    w.press("button:add:2");
+    w.press("button:add:#2");
     assert_eq!(top(&w.h.ui), "room-notice", "{:?}", w.h.ui.layers());
     assert!(w.shows("The room's song list is full."), "{:?}", w.h.texts());
     pictures.shot(&mut w.h.ui, SIZE, "room-full.png");
@@ -652,7 +657,8 @@ fn found_songs_go_into_a_room_without_being_imported() {
     w.h.run(0.4);
     w.until("bob's results", |w| w.shows("2 results."));
     assert!(w.shows("In the room"), "Song One: {:?}", w.h.texts());
-    w.press("button:add:1");
+    // Song One is in the room: Song Two's is the one Add.
+    w.press("button:add:#0");
     assert_eq!(top(&w.h.ui), "room-notice");
     assert!(
         w.shows("Only the hosts can add songs to this room now."),
@@ -762,14 +768,14 @@ fn found_songs_go_into_a_room_without_being_imported() {
     alice.borrow_mut().remove_song(e1.id).unwrap();
     w.until("removed again", |w| w.entry("Song One").is_none());
     w.until("offered again", |w| {
-        w.items().contains(&"button:played-add:0".to_string())
+        common::ui::page_has(&w.env, "button:played-add:#0")
     });
     assert!(
         !w.items().iter().any(|i| i.starts_with("button:played:")),
         "nothing played over a room"
     );
     pictures.shot(&mut w.h.ui, SIZE, "room-played-before.png");
-    w.press("button:played-add:0");
+    w.press("button:played-add:#0");
     w.until("added from played before", |w| w.shows("Added to the room"));
     w.until("listed from played before", |w| w.available("Song One"));
     w.step();
@@ -796,7 +802,7 @@ fn found_songs_go_into_a_room_without_being_imported() {
     w.press(&example);
     w.until("the example's songs", |w| w.shows("24 results."));
     assert!(w.shows("In the room"), "{:?}", w.h.texts());
-    w.press("button:import:0");
+    w.press("button:import:#0");
     w.until("imported", |w| w.shows("Imported one song"));
     w.until("the library's copy", |w| {
         let a = w.alice.borrow();
