@@ -706,7 +706,7 @@ Rust and the browser are implementation details, not advertised features.
   their words English data, the frame messages) and bound to the hidden
   settings they are in `state/experimental.rs` (`Settings::multiplayer_rules_first`,
   `multiplayer_watch_link`, `sharing`; an address's value for the page
-  alone, `settings::given_hidden`, shown as such), listed in Options →
+  alone, `settings::given`, shown as such), listed in Options →
   Interface → Troubleshooting at Advanced once opened
   (`Settings::experimental_seen`) or while one differs, and counted at
   Basic among Interface's changes. Pure,

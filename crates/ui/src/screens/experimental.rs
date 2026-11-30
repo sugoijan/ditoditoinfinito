@@ -486,7 +486,7 @@ mod tests {
     /// against its default and its buttons; the warning first.
     #[test]
     fn the_page_lists_each_switch_with_its_value_and_default() {
-        settings::forget_given(true, true, true);
+        settings::forget_all_given();
         let s = Settings::default();
         for platform in [Platform::Web, Platform::Desktop] {
             let d = doc(&s, platform, None, None);
@@ -521,7 +521,7 @@ mod tests {
     #[test]
     fn a_switch_turned_on_is_kept_marked_and_reset() {
         storage::install(Rc::new(MemoryStore::default()));
-        settings::forget_given(true, true, true);
+        settings::forget_all_given();
         let store = stored();
         let p = press("turn:rooms.rules_first", &current(&store)).unwrap();
         assert_eq!(p, Press::Turn("rooms.rules_first".into(), true));
@@ -544,7 +544,7 @@ mod tests {
     #[test]
     fn an_address_value_is_shown_as_the_page_s_alone() {
         storage::install(Rc::new(MemoryStore::default()));
-        settings::forget_given(true, true, true);
+        settings::forget_all_given();
         settings::give_sharing(Some(true));
         let store = stored();
         let d = doc(&current(&store), Platform::Web, None, None);
@@ -565,7 +565,7 @@ mod tests {
     #[test]
     fn forget_sets_everything_back_and_takes_it_out_of_options() {
         storage::install(Rc::new(MemoryStore::default()));
-        settings::forget_given(true, true, true);
+        settings::forget_all_given();
         let store = stored();
         store(&mut |s| s.experimental_seen = true);
         store(&mut |s| apply(&Press::Turn("rooms.watch_link".into(), true), s));
@@ -583,7 +583,7 @@ mod tests {
         use crate::TextMode;
         use crate::testing::Harness;
         storage::install(Rc::new(MemoryStore::default()));
-        settings::forget_given(true, true, true);
+        settings::forget_all_given();
         let env = super::super::test_kit::env();
         let state = env.state.clone();
         let left: Rc<std::cell::Cell<bool>> = Rc::default();
@@ -659,7 +659,7 @@ mod tests {
     #[test]
     fn the_cache_size_shows_its_use_and_clears() {
         storage::install(Rc::new(MemoryStore::default()));
-        settings::forget_given(true, true, true);
+        settings::forget_all_given();
         let s = Settings::default();
         // The web has no such entry.
         assert!(!texts(&doc(&s, Platform::Web, None, None)).contains(&"cache.cap".to_string()));
@@ -727,7 +727,7 @@ mod tests {
         use crate::TextMode;
         use crate::testing::Harness;
         storage::install(Rc::new(MemoryStore::default()));
-        settings::forget_given(true, true, true);
+        settings::forget_all_given();
         let mut env = super::super::test_kit::env();
         env.platform = Platform::Desktop;
         let state = env.state.clone();

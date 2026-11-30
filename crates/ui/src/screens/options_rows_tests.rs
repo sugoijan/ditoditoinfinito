@@ -84,7 +84,7 @@ fn lines() -> Vec<String> {
         // Sharing given for the page in the fullest worlds alone
         // (`options_levels::tests::fullest`), never in a new player's.
         if name.starts_with("new-") {
-            crate::state::settings::forget_given(false, false, true);
+            crate::state::settings::forget_given(crate::state::experimental::Switch::Sharing);
         } else {
             crate::state::settings::give_sharing(Some(true));
         }

@@ -82,7 +82,8 @@ pub fn entry(key: &str) -> Option<&'static Entry> {
     ENTRIES.iter().find(|e| e.key == key)
 }
 
-/// Which hidden setting a switch is.
+/// Which hidden setting a switch is (an address may give each for the
+/// page: [`settings::given`]).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Switch {
     RulesFirst,
@@ -102,6 +103,9 @@ pub fn switch(key: &str) -> Option<Switch> {
 }
 
 impl Switch {
+    /// Every switch, in the order an address's values are kept.
+    pub const ALL: [Switch; 3] = [Switch::RulesFirst, Switch::WatchLink, Switch::Sharing];
+
     fn field(self, s: &mut Settings) -> &mut bool {
         match self {
             Switch::RulesFirst => &mut s.multiplayer_rules_first,
@@ -120,14 +124,9 @@ impl Switch {
     }
 
     /// What an address gave for the page, where it did
-    /// ([`settings::given_hidden`]).
+    /// ([`settings::given`]).
     pub fn given(self) -> Option<bool> {
-        let (rules_first, watch_link, sharing) = settings::given_hidden();
-        match self {
-            Switch::RulesFirst => rules_first,
-            Switch::WatchLink => watch_link,
-            Switch::Sharing => sharing,
-        }
+        settings::given(self)
     }
 
     /// In effect: the address's for the page, else as stored.
@@ -139,11 +138,7 @@ impl Switch {
     /// from now (an address's value for it let go).
     pub fn set(self, s: &mut Settings, on: bool) {
         *self.field(s) = on;
-        settings::forget_given(
-            self == Switch::RulesFirst,
-            self == Switch::WatchLink,
-            self == Switch::Sharing,
-        );
+        settings::forget_given(self);
     }
 }
 
@@ -240,7 +235,7 @@ mod tests {
     use super::*;
 
     fn clear_given() {
-        settings::forget_given(true, true, true);
+        settings::forget_all_given();
     }
 
     /// Every entry of the file is bound to a setting, the keys are unique,
@@ -319,7 +314,7 @@ mod tests {
         assert!(!s.rules_first());
         assert_eq!(Switch::Sharing.given(), Some(true), "the others' kept");
         reset_all(&mut s);
-        assert_eq!(settings::given_hidden(), (None, None, None));
+        assert_eq!(Switch::ALL.map(settings::given), [None; 3]);
         assert_eq!(changed_count(&s, Platform::Web), 0);
         assert!(!in_options(&s, Platform::Web));
     }

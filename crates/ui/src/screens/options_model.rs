@@ -502,7 +502,7 @@ struct DefaultsThread {
     language: &'static str,
     advanced: bool,
     room_ahead: RoomAhead,
-    given: (Option<bool>, Option<bool>, Option<bool>),
+    given: [Option<bool>; 3],
 }
 
 impl DefaultsThread {
@@ -511,7 +511,7 @@ impl DefaultsThread {
             language: ddi_l10n::current().tag,
             advanced: ddi_l10n::advanced(),
             room_ahead: crate::state::settings::device_room_ahead(),
-            given: crate::state::settings::given_hidden(),
+            given: crate::state::experimental::Switch::ALL.map(crate::state::settings::given),
         }
     }
 }
@@ -3171,7 +3171,7 @@ impl OptionsModel {
     /// settings' switch lets it go, and the page follows at once (the
     /// Sharing rows, song select's Share…).
     fn sharing_chosen(&mut self) {
-        crate::state::settings::forget_given(false, false, true);
+        crate::state::settings::forget_given(crate::state::experimental::Switch::Sharing);
     }
 
     /// The upload token typed into its dialog, kept.

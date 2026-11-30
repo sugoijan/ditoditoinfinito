@@ -3605,7 +3605,7 @@ fn moved_screens_show_no_text_written_in_code() {
         docs.push(("experimental", doc(&changed, Platform::Web, Some(&notice), None)));
         crate::state::settings::give_hidden(Some(true), Some(false));
         docs.push(("experimental", doc(&changed, Platform::Web, None, None)));
-        crate::state::settings::forget_given(true, true, true);
+        crate::state::settings::forget_all_given();
         for p in [Press::ResetAll, Press::Forget] {
             let (title, body, yes) = confirm_texts(&p);
             for t in [title, body, yes] {

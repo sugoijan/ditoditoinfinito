@@ -479,7 +479,7 @@ pub(crate) mod tests {
     #[test]
     fn experimental_settings_are_listed_once_seen_and_counted_at_basic() {
         storage::install(Rc::new(MemoryStore::default()));
-        crate::state::settings::forget_given(true, true, true);
+        crate::state::settings::forget_all_given();
         let listed = |m: &OptionsModel| {
             section(&m.data_at(Advanced), "Interface")
                 .unwrap()

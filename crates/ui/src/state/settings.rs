@@ -20,6 +20,8 @@ use ddi_engine::rules::presets::{HoldStyle, RulesetMode};
 use ddi_engine::scroll::{ScrollAction, ScrollOptions, SpeedMod, SpeedSource};
 use ddi_engine::{Appearance, ControlBindings, FieldPlace, LaneCover, TransformOptions};
 use ddi_platform::storage::{self, Area};
+
+use crate::state::experimental::Switch;
 use serde::{Deserialize, Serialize};
 
 /// Where the settings are kept.
@@ -615,7 +617,7 @@ impl Settings {
     /// [`Settings::multiplayer_rules_first`], or what an address gave for
     /// the page ([`give_hidden`]).
     pub fn rules_first(&self) -> bool {
-        GIVEN.with(|g| g.get().0).unwrap_or(self.multiplayer_rules_first)
+        Switch::RulesFirst.value(self)
     }
 
     /// The cache folder's cap in bytes ([`Settings::cache_cap_gb`], never
@@ -627,43 +629,53 @@ impl Settings {
     /// [`Settings::multiplayer_watch_link`], or what an address gave for
     /// the page ([`give_hidden`]).
     pub fn watch_link(&self) -> bool {
-        GIVEN.with(|g| g.get().1).unwrap_or(self.multiplayer_watch_link)
+        Switch::WatchLink.value(self)
     }
 
     /// [`Settings::sharing`], or what the web's `#/?share=1` (`share=0`)
     /// gave for the page ([`give_sharing`]).
     pub fn sharing_on(&self) -> bool {
-        GIVEN.with(|g| g.get().2).unwrap_or(self.sharing)
+        Switch::Sharing.value(self)
     }
 }
 
 thread_local! {
     /// The hidden options an address gave for the page ([`give_hidden`],
-    /// [`give_sharing`]): rules first, the watch-only link, sharing.
-    static GIVEN: std::cell::Cell<(Option<bool>, Option<bool>, Option<bool>)> =
-        const { std::cell::Cell::new((None, None, None)) };
+    /// [`give_sharing`]), by switch ([`Switch::ALL`]'s order).
+    static GIVEN: std::cell::Cell<[Option<bool>; 3]> = const { std::cell::Cell::new([None; 3]) };
 }
 
-/// The hidden options an address gave for the page: rules first, the
-/// watch-only link, sharing (`None` where none was given). The
-/// experimental settings screen says so of each
+/// What an address gave hidden option `switch` for the page (`None`
+/// where it gave none). The experimental settings screen says so of each
 /// (`crate::state::experimental`).
-pub fn given_hidden() -> (Option<bool>, Option<bool>, Option<bool>) {
-    GIVEN.with(std::cell::Cell::get)
+pub fn given(switch: Switch) -> Option<bool> {
+    GIVEN.with(|g| g.get()[switch as usize])
 }
 
-/// What an address gave for the page is let go, each where `true`: the
-/// player set that switch themselves on the experimental settings
-/// screen, which the page then follows.
-pub fn forget_given(rules_first: bool, watch_link: bool, sharing: bool) {
+/// Hidden option `switch` given `on` for the page; `None` leaves it as it
+/// was.
+fn give(switch: Switch, on: Option<bool>) {
     GIVEN.with(|g| {
-        let (r, w, s) = g.get();
-        g.set((
-            r.filter(|_| !rules_first),
-            w.filter(|_| !watch_link),
-            s.filter(|_| !sharing),
-        ));
+        let mut given = g.get();
+        given[switch as usize] = on.or(given[switch as usize]);
+        g.set(given);
     });
+}
+
+/// What an address gave `switch` for the page is let go: the player set
+/// that switch themselves on the experimental settings screen, which the
+/// page then follows.
+pub fn forget_given(switch: Switch) {
+    GIVEN.with(|g| {
+        let mut given = g.get();
+        given[switch as usize] = None;
+        g.set(given);
+    });
+}
+
+/// What an address gave every hidden option for the page is let go.
+pub fn forget_all_given() {
+    GIVEN.with(|g| g.set([None; 3]));
 }
 
 /// The web's `#/?share=1` (`share=0`) on the start route: sharing by
@@ -671,10 +683,7 @@ pub fn forget_given(rules_first: bool, watch_link: bool, sharing: bool) {
 /// a link must not change a stranger's settings); `None` leaves it as it
 /// was. What is stored is [`Settings::sharing`].
 pub fn give_sharing(on: Option<bool>) {
-    GIVEN.with(|g| {
-        let (r, w, s) = g.get();
-        g.set((r, w, on.or(s)));
-    });
+    give(Switch::Sharing, on);
 }
 
 /// The web's testing parameters `mprules` and `mpwatchlink`: the hidden
@@ -684,10 +693,8 @@ pub fn give_sharing(on: Option<bool>) {
 /// carrying one changes nothing of the player's settings (round HY,
 /// 2026-11-25; until then the address wrote them into the settings).
 pub fn give_hidden(rules_first: Option<bool>, watch_link: Option<bool>) {
-    GIVEN.with(|g| {
-        let (r, w, s) = g.get();
-        g.set((rules_first.or(r), watch_link.or(w), s));
-    });
+    give(Switch::RulesFirst, rules_first);
+    give(Switch::WatchLink, watch_link);
 }
 
 /// The pointer offered under Options → Interface. Stored by these names;

@@ -1061,7 +1061,7 @@ fn the_sharing_section_shows_only_with_the_switch_and_keeps_the_token() {
 #[test]
 fn a_switch_set_over_options_survives_its_next_change() {
     storage::install(Rc::new(MemoryStore::default()));
-    crate::state::settings::forget_given(true, true, true);
+    crate::state::settings::forget_all_given();
     let model = Rc::new(RefCell::new(OptionsModel::new(
         Settings::load(),
         World::default(),
@@ -1089,7 +1089,8 @@ fn a_switch_set_over_options_survives_its_next_change() {
 #[test]
 fn clearing_the_token_ends_sharing_given_for_the_page() {
     use super::options_model::Act;
-    use crate::state::settings::{give_sharing, given_hidden};
+    use crate::state::experimental::Switch;
+    use crate::state::settings::{give_sharing, given};
     storage::install(Rc::new(MemoryStore::default()));
     let shared = |m: &OptionsModel| {
         m.data()
@@ -1116,10 +1117,10 @@ fn clearing_the_token_ends_sharing_given_for_the_page() {
         assert!(m.settings.share_token.is_empty());
         assert!(!shared(&m), "the Sharing rows gone at once");
         assert!(!m.settings.sharing_on(), "nor on for the page");
-        assert_eq!(given_hidden().2, None);
+        assert_eq!(given(Switch::Sharing), None);
         assert!(!Settings::load().sharing_on(), "song select's Share… gone");
     }
-    crate::state::settings::forget_given(false, false, true);
+    crate::state::settings::forget_given(Switch::Sharing);
 }
 
 #[test]
