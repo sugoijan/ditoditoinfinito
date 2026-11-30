@@ -295,7 +295,8 @@ fn clips_decode_as_ffmpeg_decodes_them() {
             reader: std::sync::Arc::new(reader),
             dir: "Song".into(),
         };
-        let (file, range) = files.movie("movie.avi").unwrap();
+        let at = files.movie("movie.avi").unwrap();
+        let (file, range) = (at.path.clone(), at.range);
         assert_eq!(range.is_some(), level == "-0", "{zip_name}");
         if range.is_none() {
             assert!(file.starts_with(dir.join("home")), "{}", file.display());

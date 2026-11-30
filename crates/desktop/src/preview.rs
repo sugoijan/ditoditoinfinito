@@ -45,6 +45,9 @@ pub struct PreviewSong {
     pub length: f64,
     /// Whose decode an MP3 lines up with (a work's: Chrome's).
     pub target: ddi_platform::mp3::Target,
+    /// `music` held in the cache folder while this is kept (a preview
+    /// taken out of a zip: `crate::cache::hold`).
+    pub held: Option<std::sync::Arc<crate::cache::Held>>,
 }
 
 impl PreviewSong {
@@ -89,6 +92,7 @@ impl PreviewSong {
             from: start.max(0.0),
             length: ddi_session::preview::length(length),
             target: Default::default(),
+            held: None,
         }
     }
 }

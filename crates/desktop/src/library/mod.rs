@@ -1679,6 +1679,9 @@ pub fn bundled() -> Vec<ManifestEntry> {
 /// zip's extracted into the cache folder) and its window.
 struct Prepared {
     music: PathBuf,
+    /// `music` held in the cache folder while this is kept (taken out of
+    /// a zip, a level or a fetched song into the previews' folder).
+    held: Option<Arc<crate::cache::Held>>,
     from: f64,
     length: f64,
     /// A separate preview file (`#PREVIEW`), played from its start.
@@ -1742,6 +1745,7 @@ pub fn preview_song(id: &str) -> Option<crate::preview::PreviewSong> {
         Some(Prep::Ready(p)) => {
             let mut song = crate::preview::PreviewSong::of(id, p.music.clone(), p.from, p.length);
             song.target = p.target;
+            song.held = p.held.clone();
             if p.separate {
                 song.length = ddi_session::preview::file_length(p.length);
             }
@@ -1804,8 +1808,8 @@ fn prepare_preview(s: &LibSong) -> Option<Prepared> {
     };
     // An FFR level's music is inside it: taken out once, as a zip's.
     let in_level = ddi_library::ffr::is_swf_name(file);
-    let music = if s.zip || in_level {
-        let dir = cache_dir()?.join("previews");
+    let (music, held) = if s.zip || in_level {
+        let dir = previews_dir()?;
         let ext = ddi_library::ffr::music_extension(file).unwrap_or("ogg");
         let stamp = if s.zip {
             zip_stamp(&s.root)?.replace(':', "-")
@@ -1815,7 +1819,10 @@ fn prepare_preview(s: &LibSong) -> Option<Prepared> {
         };
         let key = format!("{}-", s.entry.id);
         let out = dir.join(format!("{key}{stamp}.{ext}"));
-        crate::cache::keep(&out);
+        // In use while the preview is (`Prepared::held`): marked before it
+        // is looked for, so a pass either took it before (it is taken out
+        // again) or keeps it.
+        let held = Arc::new(crate::cache::hold(&out));
         crate::cache::touch(&out);
         if !out.is_file() {
             let bytes = match level_music {
@@ -1827,12 +1834,13 @@ fn prepare_preview(s: &LibSong) -> Option<Prepared> {
             };
             cache_preview(&dir, &key, &out, &bytes)?;
         }
-        out
+        (out, Some(held))
     } else {
-        s.rooted(file).to_path(&s.root)?
+        (s.rooted(file).to_path(&s.root)?, None)
     };
     Some(Prepared {
         music,
+        held,
         from: if s.entry.preview.is_some() {
             0.0
         } else {
@@ -1850,13 +1858,13 @@ fn prepare_preview(s: &LibSong) -> Option<Prepared> {
 fn prepare_work_preview(s: &LibSong, w: &WorkRef) -> Option<Prepared> {
     let (files, _) = crate::play::load::Files::of(&s.entry.id)?;
     let song = crate::play::load::read_work(&files, w).ok()?;
-    let music = if s.zip || w.encoded {
+    let (music, held) = if s.zip || w.encoded {
         let mut bytes = files.read_at_root(&w.music).ok()?;
         if w.encoded {
             bytes = ddi_library::danoni::decode_music(&pack::decode_text(&bytes))?;
         }
         let (ext, _) = ddi_library::works::sniff_audio(&bytes);
-        let dir = cache_dir()?.join("previews");
+        let dir = previews_dir()?;
         let stamp = if s.zip {
             zip_stamp(&s.root)?.replace(':', "-")
         } else {
@@ -1865,17 +1873,18 @@ fn prepare_work_preview(s: &LibSong, w: &WorkRef) -> Option<Prepared> {
         };
         let key = format!("{}-", s.entry.id);
         let out = dir.join(format!("{key}{stamp}.{ext}"));
-        crate::cache::keep(&out);
+        let held = Arc::new(crate::cache::hold(&out));
         crate::cache::touch(&out);
         if !out.is_file() {
             cache_preview(&dir, &key, &out, &bytes)?;
         }
-        out
+        (out, Some(held))
     } else {
-        w.music.to_path(&s.root)?
+        (w.music.to_path(&s.root)?, None)
     };
     Some(Prepared {
         music,
+        held,
         from: 0.0,
         length: 0.0,
         separate: false,
@@ -1889,12 +1898,12 @@ fn prepare_work_preview(s: &LibSong, w: &WorkRef) -> Option<Prepared> {
 fn prepare_fetched_preview(s: &LibSong, key: u64) -> Option<Prepared> {
     let file = s.entry.preview.as_ref().unwrap_or(&s.entry.music);
     let path = s.rooted(file);
-    let music = match crate::sources::fetched::disk_path(key, &path) {
-        Some(p) => p,
+    let (music, held) = match crate::sources::fetched::disk_path(key, &path) {
+        Some(p) => (p, None),
         None => {
             let files = crate::sources::fetched::files(key)?;
             let bytes = files.read(&path).ok()?;
-            let dir = cache_dir()?.join("previews");
+            let dir = previews_dir()?;
             let ext = path
                 .as_str()
                 .rsplit_once('.')
@@ -1903,16 +1912,17 @@ fn prepare_fetched_preview(s: &LibSong, key: u64) -> Option<Prepared> {
             let id = s.entry.id.replace(':', "-");
             let key = format!("{id}-");
             let out = dir.join(format!("{key}{}.{ext}", bytes.len()));
-            crate::cache::keep(&out);
+            let held = Arc::new(crate::cache::hold(&out));
             crate::cache::touch(&out);
             if !out.is_file() {
                 cache_preview(&dir, &key, &out, &bytes)?;
             }
-            out
+            (out, Some(held))
         }
     };
     Some(Prepared {
         music,
+        held,
         from: if s.entry.preview.is_some() {
             0.0
         } else {
@@ -1922,6 +1932,16 @@ fn prepare_fetched_preview(s: &LibSong, key: u64) -> Option<Prepared> {
         separate: s.entry.preview.is_some(),
         target: Default::default(),
     })
+}
+
+/// The previews' folder in the cache folder (a test's own, where it
+/// set one).
+fn previews_dir() -> Option<PathBuf> {
+    #[cfg(test)]
+    if let Some(dir) = tests::PREVIEWS.with(|d| d.borrow().clone()) {
+        return Some(dir);
+    }
+    Some(cache_dir()?.join("previews"))
 }
 
 /// Writes `bytes` as the preview `out` in `dir` (whole, then renamed)
@@ -1939,7 +1959,9 @@ fn cache_preview(dir: &Path, key: &str, out: &Path, bytes: &[u8]) -> Option<()> 
 const PREVIEWS_KEPT: usize = 64;
 
 /// The previews folder without the song's older extractions (`key`, its
-/// id's prefix) and with only the newest [`PREVIEWS_KEPT`] files.
+/// id's prefix) and with only the newest [`PREVIEWS_KEPT`] files, those
+/// in use kept whatever their age (`crate::cache::hold`: a preview made
+/// ready or playing).
 fn clean_previews(dir: &Path, key: &str, keep: &Path) {
     let Ok(entries) = std::fs::read_dir(dir) else {
         return;
@@ -1960,9 +1982,15 @@ fn clean_previews(dir: &Path, key: &str, keep: &Path) {
         }
     }
     files.sort();
-    let over = (files.len() + 1).saturating_sub(PREVIEWS_KEPT);
-    for (_, path) in files.into_iter().take(over) {
-        crate::cache::remove_unless_used(&path);
+    // The oldest first, past those in use, until the bound holds.
+    let mut left = files.len() + 1;
+    for (_, path) in files {
+        if left <= PREVIEWS_KEPT {
+            break;
+        }
+        if crate::cache::remove_unless_used(&path) {
+            left -= 1;
+        }
     }
 }
 

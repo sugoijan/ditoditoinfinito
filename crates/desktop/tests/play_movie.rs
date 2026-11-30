@@ -389,7 +389,7 @@ fn a_random_movie_plays_behind_a_song_without_changes() {
         song: parsed,
         files,
         music,
-        movies: vec![(pool[0].clone(), Ok((movies.join("clip.avi"), None)))],
+        movies: vec![(pool[0].clone(), Ok(ddi_desktop::play::load::MovieAt::file(movies.join("clip.avi"))))],
         random: pool,
         shared: Vec::new(),
         layers: Vec::new(),

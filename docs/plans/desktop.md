@@ -1468,9 +1468,9 @@ file) is left alone and not counted.
 | `rooms/<store>/` | an online room's songs downloaded ahead | in a room | the room left, the next start | `Settings::room_ahead` | counted, never removed by the cap (this run's) |
 | `sources/` | songs fetched from sources over their memory budget, their movies | a fetch, a play | the start and the end | 2 GiB a run (`StoreLimits::disk`) | counted, never removed (this run's) |
 | `sources-check-<pid>/` | `--source-check`'s store | the check | the check's end | the check's | goes when another process's and an hour idle |
-| `movies/<hash>.<ext>` | a movie taken out of a zip | a play | `trim_movies` | 2 GiB (`MOVIE_CACHE`) | goes, least recently used first; kept while played this run |
+| `movies/<hash>.<ext>` | a movie taken out of a zip | a play | `trim_movies` | 2 GiB (`MOVIE_CACHE`) | goes, least recently used first; kept while a play or the preview has it (`MovieAt`'s hold) |
 | `movies/*.part` | a movie being taken out | a play | an hour old, at the start | | counted, never removed |
-| `previews/<song>-<stamp>.<ext>` | a preview's music out of a zip, a level or a fetched song | song select | `clean_previews` | 64 files | goes; kept once used this run |
+| `previews/<song>-<stamp>.<ext>` | a preview's music out of a zip, a level or a fetched song | song select | `clean_previews` | 64 files | goes; kept while it is made ready or plays (`Prepared`'s and `PreviewSong`'s hold, at most the 48 previews made ready) |
 | `plugins/<id>/` | a plugin's own cache (`Dirs::cache`) | the plugin | never | none | goes whole; kept for any run that made a plugin host (before a plugin can start) |
 | `danoni/network/` | the URL importer's downloads (an HTTP replay cache) | an import | never | none | goes whole, only while no import runs here and its `.writer.lock` can be had |
 | `danoni/staging/<job>/` | an import's work folder | an import | the import's end | none | goes whole while no import runs |
@@ -1484,7 +1484,9 @@ of the experimental settings counts too): where the kinds above take
 more than the cap, units go least recently used first (the newest
 time a file in them was written; a use leaves its time, `cache::touch`:
 a share's `.ddi-used`, a movie's or a preview's file), never one in use
-(`cache::keep`, for the run; `cache::hold`, while an import runs), until
+(`cache::keep`, for the run: a share loaded, the plugins' caches;
+`cache::hold`, while what holds it lasts: an import running, a play's or
+the preview's movie, a preview made ready or playing), until
 they fit or nothing more may go. Clear now is the same with a cap of
 nothing. Nothing happens during a play (`cache::set_quiet`).
 

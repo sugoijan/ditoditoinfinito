@@ -46,9 +46,9 @@ fn compressed_movies_extract_once_and_safely() {
     let t2 = std::thread::spawn(move || b.movie("clip.avi"));
     let (p1, p2) = (t1.join().unwrap().unwrap(), t2.join().unwrap().unwrap());
     assert_eq!(p1, p2);
-    assert_eq!(p1.1, None);
-    assert_eq!(std::fs::read(&p1.0).unwrap(), big);
-    let movies = p1.0.parent().unwrap().to_path_buf();
+    assert_eq!(p1.range, None);
+    assert_eq!(std::fs::read(&p1.path).unwrap(), big);
+    let movies = p1.path.parent().unwrap().to_path_buf();
     let parts = |d: &std::path::Path| {
         std::fs::read_dir(d)
             .unwrap()
@@ -60,14 +60,14 @@ fn compressed_movies_extract_once_and_safely() {
     // Again: the cache's.
     assert_eq!(files().movie("clip.avi").unwrap(), p1);
     // Given up: an error, nothing left behind.
-    std::fs::remove_file(&p1.0).unwrap();
+    std::fs::remove_file(&p1.path).unwrap();
     let cancel = AtomicBool::new(true);
     assert!(files().movie_unless("clip.avi", &cancel).is_err());
     assert_eq!(parts(&movies), 0);
-    assert!(!p1.0.exists());
+    assert!(!p1.path.exists());
     // Stored: read in place.
-    let (path, range) = files().movie("small.mp4").unwrap();
-    assert_eq!(path, zip);
-    assert_eq!(range.map(|r| r.1), Some(10_000));
+    let small = files().movie("small.mp4").unwrap();
+    assert_eq!(small.path, zip);
+    assert_eq!(small.range.map(|r| r.1), Some(10_000));
     let _ = std::fs::remove_dir_all(&dir);
 }

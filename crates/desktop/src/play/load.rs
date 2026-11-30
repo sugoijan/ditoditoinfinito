@@ -133,30 +133,30 @@ impl Files {
     ) -> Result<MovieAt, String> {
         let name = name.as_ref();
         match self {
-            Files::Dir { root, .. } => Ok((
+            Files::Dir { root, .. } => Ok(MovieAt::file(
                 self.rooted(name)
                     .to_path(root)
                     .ok_or("path leaves its root")?,
-                None,
             )),
             // Movies are kept on disk (the store's cache folder, or where
             // This computer found them): the decoders open a path.
             Files::Memory { key, .. } => {
                 crate::sources::fetched::disk_path(*key, &self.rooted(name))
-                    .map(|p| (p, None))
+                    .map(MovieAt::file)
                     .ok_or_else(|| format!("{name}: not fetched"))
             }
             Files::Zip { zip, reader, .. } => {
                 let entry = self.rooted(name);
                 if let Some(range) = reader.stored_range(&entry)? {
-                    return Ok((zip.clone(), Some(range)));
+                    return Ok(MovieAt {
+                        range: Some(range),
+                        ..MovieAt::file(zip.clone())
+                    });
                 }
                 let (crc, size) = reader
                     .content_id(&entry)
                     .ok_or_else(|| format!("{name}: not in the zip"))?;
-                let dir = crate::paths::cache_dir()
-                    .ok_or("no cache folder")?
-                    .join("movies");
+                let dir = movies_dir().ok_or("no cache folder")?;
                 let ext = entry
                     .as_str()
                     .rsplit_once('.')
@@ -168,13 +168,21 @@ impl Files {
                     "{:016x}{ext}",
                     ddi_library::pack::fnv1a64(key.as_bytes())
                 ));
-                // In use for the run: neither the cache's cap nor the
-                // movies' own trimming takes it from a play.
-                crate::cache::keep(&path);
+                // In use while what this gives lasts (a play's movies, the
+                // preview's): neither the cache's cap nor the movies' own
+                // trimming takes it from them. Marked before it is looked
+                // for, so a pass either took it before (it is taken out
+                // again) or keeps it.
+                let held = Some(Arc::new(crate::cache::hold(&path)));
+                let at = |path| MovieAt {
+                    path,
+                    range: None,
+                    held: held.clone(),
+                };
                 if std::fs::metadata(&path).is_ok_and(|m| m.len() == size) {
                     // Used again: the newest for the cache's trimming.
                     crate::cache::touch(&path);
-                    return Ok((path, None));
+                    return Ok(at(path));
                 }
                 if size > MOVIE_CACHE {
                     return Err(format!(
@@ -208,7 +216,7 @@ impl Files {
                     }
                 }
                 crate::cache::written();
-                Ok((path, None))
+                Ok(at(path))
             }
         }
     }
@@ -257,9 +265,44 @@ impl Files {
     }
 }
 
+/// The extracted movies' folder in the cache folder (a test's own,
+/// where it set one).
+fn movies_dir() -> Option<PathBuf> {
+    #[cfg(test)]
+    if let Some(dir) = tests::MOVIES.with(|d| d.borrow().clone()) {
+        return Some(dir);
+    }
+    Some(crate::paths::cache_dir()?.join("movies"))
+}
+
 /// Where a movie's bytes are: the file, and the range of it
-/// (`(offset, length)`; `None`: all of it).
-pub type MovieAt = (PathBuf, Option<(u64, u64)>);
+/// (`(offset, length)`; `None`: all of it), held in the cache folder
+/// while this (or a clone) is kept, where it was taken out of a zip
+/// there (`crate::cache::hold`).
+#[derive(Clone, Debug)]
+pub struct MovieAt {
+    pub path: PathBuf,
+    pub range: Option<(u64, u64)>,
+    pub held: Option<Arc<crate::cache::Held>>,
+}
+
+impl MovieAt {
+    /// All of the file at `path`, nothing held.
+    pub fn file(path: PathBuf) -> MovieAt {
+        MovieAt {
+            path,
+            range: None,
+            held: None,
+        }
+    }
+}
+
+/// The same bytes (whatever holds them).
+impl PartialEq for MovieAt {
+    fn eq(&self, other: &MovieAt) -> bool {
+        (&self.path, self.range) == (&other.path, other.range)
+    }
+}
 
 /// The most the extracted movies keep of the cache folder.
 pub const MOVIE_CACHE: u64 = 2 << 30;
@@ -328,7 +371,7 @@ fn trim_movies(dir: &std::path::Path, keep: u64) {
         if total <= keep {
             break;
         }
-        // A movie a play uses stays (`crate::cache::keep`).
+        // A movie a play uses stays (`crate::cache::hold`, by `MovieAt`).
         if crate::cache::remove_unless_used(&path) {
             total -= len;
         }
@@ -482,7 +525,7 @@ fn load_files(
     if with_movies {
         for (name, file) in &shared {
             if ddi_library::video::is_movie(name) {
-                movies.push((name.clone(), Ok((file.clone(), None))));
+                movies.push((name.clone(), Ok(MovieAt::file(file.clone()))));
             }
         }
     }
@@ -490,7 +533,7 @@ fn load_files(
     if with_movies && random {
         for (name, file) in crate::library::random_movies(id, &song) {
             random_names.push(name.clone());
-            movies.push((name, Ok((file, None))));
+            movies.push((name, Ok(MovieAt::file(file))));
         }
     }
     Ok(Loaded {
@@ -856,3 +899,6 @@ pub fn calibration(mode: ddi_session::calibration::CalMode, rate: u32) -> Loaded
         layers: Vec::new(),
     }
 }
+
+#[cfg(test)]
+mod tests;

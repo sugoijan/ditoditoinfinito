@@ -27,6 +27,9 @@ pub struct Decoders {
     host: Option<VideoHost>,
     /// `(name, file)`, or why it cannot be had.
     sources: Vec<(String, Result<MovieFile, String>)>,
+    /// The files taken out into the cache folder, held there while the
+    /// movies are (`crate::cache::hold`).
+    held: Vec<std::sync::Arc<crate::cache::Held>>,
 }
 
 impl Decoders {
@@ -114,7 +117,13 @@ impl Movies {
         if decoders.sources.iter().any(|(n, _)| n == name) {
             return;
         }
-        let path = at.map(|(path, range)| MovieFile { path, range });
+        let path = at.map(|at| {
+            decoders.held.extend(at.held);
+            MovieFile {
+                path: at.path,
+                range: at.range,
+            }
+        });
         if let Ok(p) = &path
             && self.probe.is_none()
         {

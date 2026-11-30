@@ -342,7 +342,7 @@ fn random_movies_and_shared_files_come_from_the_stepmania_root() {
     );
     for name in &plain.random {
         let (_, at) = plain.movies.iter().find(|(n, _)| n == name).unwrap();
-        assert!(at.as_ref().unwrap().0.is_file(), "{name}");
+        assert!(at.as_ref().unwrap().path.is_file(), "{name}");
     }
     let [first, _] = crate::play::view::schedule(&plain.song, &plain);
     let shown: Vec<&ddi_library::backgrounds::BgImage> = first.iter().map(|s| &s.image).collect();
@@ -771,4 +771,54 @@ fn ffr_levels_are_songs_one_a_file_and_cached_by_their_files() {
     assert_eq!((r.parsed, r.reused), (1, 2));
     let l2 = now.iter().find(|s| s.entry.title == "level_2").unwrap();
     assert_eq!(l2.entry.charts[0].notes, 4);
+}
+
+thread_local! {
+    /// The previews' folder of this test thread's own ([`previews_dir`]).
+    pub(crate) static PREVIEWS: std::cell::RefCell<Option<PathBuf>> =
+        const { std::cell::RefCell::new(None) };
+}
+
+/// A zip song `id` whose music is `music.ogg` in the zip at `root`.
+fn zip_song(root: &Path, id: &str) -> LibSong {
+    LibSong {
+        root: root.to_path_buf(),
+        zip: true,
+        dir: Default::default(),
+        pack: "Test".into(),
+        pack_banner: None,
+        entry: serde_json::from_value(serde_json::json!({
+            "id": id, "title": id, "artist": "Test", "chart": "chart.sm", "music": "music.ogg"
+        }))
+        .unwrap(),
+        warnings: Vec::new(),
+        notes: Vec::new(),
+        work: None,
+        fetched: None,
+    }
+}
+
+/// Previews taken out of zips are kept only while something uses them:
+/// resting on more songs than the folder keeps leaves it at its bound,
+/// the one still in use kept whatever its age.
+#[test]
+fn the_previews_folder_keeps_its_bound_over_a_session() {
+    let dir = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../target/scratch/cache-tests/previews-bound");
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let zipped = dir.join("pack.zip");
+    zip(&zipped, &[("chart.sm", SM.as_bytes()), ("music.ogg", b"OggS music")]);
+    let previews = dir.join("previews");
+    PREVIEWS.with(|d| *d.borrow_mut() = Some(previews.clone()));
+    // The first song's preview still in use (playing) throughout.
+    let first = prepare_preview(&zip_song(&zipped, "bound-0")).unwrap();
+    for i in 1..PREVIEWS_KEPT + 10 {
+        let p = prepare_preview(&zip_song(&zipped, &format!("bound-{i}"))).unwrap();
+        assert!(p.music.is_file());
+    }
+    let files = std::fs::read_dir(&previews).unwrap().count();
+    assert!(files <= PREVIEWS_KEPT, "{files} previews kept");
+    assert!(first.music.is_file(), "the one in use stays");
+    PREVIEWS.with(|d| *d.borrow_mut() = None);
 }

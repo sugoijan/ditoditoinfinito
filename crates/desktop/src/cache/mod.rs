@@ -56,8 +56,8 @@ fn uses() -> MutexGuard<'static, Uses> {
 }
 
 /// `path` (in the cache folder) in use for the rest of the run: a share
-/// loaded, a movie or a preview played, the plugins' caches once a
-/// plugin may run. Marked before it is used, so a pass either moved it
+/// loaded, the plugins' caches once a plugin may run. What is used for a
+/// while (a movie, a preview) is [`hold`]'s. Marked before it is used, so a pass either moved it
 /// away before (it is made again) or keeps it.
 pub fn keep(path: &Path) {
     let mut u = uses();
@@ -66,7 +66,9 @@ pub fn keep(path: &Path) {
     }
 }
 
-/// `path` in use while the [`Held`] lasts (an import's helper running).
+/// `path` in use while the [`Held`] lasts (an import's helper running, a
+/// movie taken out of a zip while a play or the preview has it, a
+/// preview's music while it is made ready or plays).
 pub fn hold(path: &Path) -> Held {
     let mut u = uses();
     u.next += 1;
