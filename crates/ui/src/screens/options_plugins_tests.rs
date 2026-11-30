@@ -594,6 +594,29 @@ fn the_description_panel_keeps_its_height_with_plugins_installed() {
 /// does, how far its songs may go, its page and its whole SHA-256 in
 /// groups; Close chosen first, Open its page and Copy handed to the shell
 /// as requests, Copy then saying Copied; Back or Close closing it.
+/// A Details row is labeled with its plugin's name, so that the
+/// description panel says whose details it opens while it is focused.
+#[test]
+fn a_details_row_is_named_after_its_plugin_in_the_description() {
+    let details = plugin_rows(&view().plugins[0])
+        .into_iter()
+        .find(|o| o.id == "plugins.details.good")
+        .expect("its row");
+    assert_eq!(details.label, "Test good");
+    let mut r = rig(view(), Level::Advanced, [1280.0, 720.0]);
+    r.section(SECTION);
+    r.row("plugins.details.good");
+    r.h.run(0.2);
+    let panel = r.h.actor("Description");
+    let title = crate::hit::find(panel, "Title")
+        .and_then(|path| crate::hit::actor_at(panel, &path))
+        .map(|a| match &a.kind {
+            ddi_actor::Kind::Text(t) => t.text().to_string(),
+            _ => String::new(),
+        });
+    assert_eq!(title.as_deref(), Some("Test good"));
+}
+
 #[test]
 fn a_plugins_details_open_in_a_dialog_from_its_row() {
     let mut r = rig(view(), Level::Advanced, [1280.0, 720.0]);

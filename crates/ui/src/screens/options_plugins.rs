@@ -260,9 +260,11 @@ fn plugin_rows(p: &PluginView) -> Vec<OptionDef> {
     } else {
         out.push(switch(&id, name, p.on, note, description));
     }
+    // Its label the plugin's name, the description panel's title while
+    // the row is focused (the row under the switch says Details).
     out.push(row(
         &format!("{DETAILS}{}", p.id),
-        String::new(),
+        UiText::data(&p.name).into(),
         OptionKind::Actions(vec![m::plugins_details().into()]),
         0,
         String::new(),
