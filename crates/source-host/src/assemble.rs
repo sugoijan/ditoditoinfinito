@@ -13,7 +13,7 @@ use std::time::{Duration, Instant};
 
 use ddi_library::path::{RelPath, RelPathBuf};
 use ddi_library::report::Finding;
-use ddi_library::zip::{self, Locate};
+use ddi_library::zip;
 use ddi_source_protocol::check::{existing_path_problem, path_problem};
 use ddi_source_protocol::limits::{MAX_FILES, MAX_PATH_DEPTH, MAX_SONGS};
 use ddi_source_protocol::{Deliver, Delivery};
@@ -492,18 +492,8 @@ fn expand(
     legacy: ddi_library::legacy::Decoder,
 ) -> Result<Assembled, Reject> {
     let bad = |e: zip::ZipError| Reject::Unreadable(e.to_string());
-    let len = source.len();
-    let tail_len = zip::tail_len(len);
-    let tail = source.read_at(len - tail_len, tail_len)?;
-    let cd = match zip::locate_central_directory(&tail, len).map_err(bad)? {
-        Locate::Found(cd) => cd,
-        Locate::NeedZip64Record { offset, len } => {
-            zip::parse_zip64_end_record(&source.read_at(offset, len)?).map_err(bad)?
-        }
-    };
     // A directory past `zip::MAX_DIRECTORY` was refused by the reader.
-    let directory = source.read_at(cd.offset, cd.size)?;
-    let mut entries = zip::parse_central_directory(&directory, &cd).map_err(bad)?;
+    let mut entries = zip::read_directory(source.len(), |at, n| source.read_at(at, n), bad)?;
     ddi_library::pack::apply_legacy_names(&mut entries, legacy);
     let mut named: BTreeMap<RelPathBuf, zip::ZipEntry> = BTreeMap::new();
     // Two entries one disk takes as one file: the first in the zip kept.

@@ -13,7 +13,7 @@ use std::time::UNIX_EPOCH;
 use ddi_library::pack;
 use ddi_library::path::{RelPath, RelPathBuf};
 use ddi_library::scan::Reader;
-use ddi_library::zip::{self, Locate, ZipEntry};
+use ddi_library::zip::{self, ZipEntry};
 
 /// How deep a walk goes below its root: a StepMania songs folder is
 /// pack/song/files, and songs keep a few folders of their own
@@ -245,17 +245,11 @@ impl ZipReader {
     ) -> Result<ZipReader, String> {
         let mut f = File::open(path).map_err(|e| e.to_string())?;
         let len = f.metadata().map_err(|e| e.to_string())?.len();
-        let tail_len = zip::tail_len(len);
-        let tail = read_range(&mut f, len - tail_len, tail_len)?;
-        let cd = match zip::locate_central_directory(&tail, len).map_err(|e| e.to_string())? {
-            Locate::Found(cd) => cd,
-            Locate::NeedZip64Record { offset, len } => {
-                let record = read_range(&mut f, offset, len)?;
-                zip::parse_zip64_end_record(&record).map_err(|e| e.to_string())?
-            }
-        };
-        let dir = read_range(&mut f, cd.offset, cd.size)?;
-        let mut list = zip::parse_central_directory(&dir, &cd).map_err(|e| e.to_string())?;
+        let mut list = zip::read_directory(
+            len,
+            |at, n| read_range(&mut f, at, n),
+            |e| e.to_string(),
+        )?;
         pack::apply_legacy_names(&mut list, legacy_text);
         let mut entries = HashMap::new();
         let mut unread = Vec::new();

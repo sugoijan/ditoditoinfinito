@@ -379,6 +379,28 @@ pub fn parse_zip64_end_record(bytes: &[u8]) -> Result<CentralDirectory, ZipError
     })
 }
 
+/// A zip's central directory read and parsed, sans IO: `len` the zip's
+/// size, `read_at(offset, len)` its bytes there, `bad` a zip's error in
+/// the caller's type. Its tail first ([`tail_len`],
+/// [`locate_central_directory`]), the Zip64 record where it needs one,
+/// then the directory ([`parse_central_directory`]), in that order.
+pub fn read_directory<E>(
+    len: u64,
+    mut read_at: impl FnMut(u64, u64) -> Result<Vec<u8>, E>,
+    bad: impl Fn(ZipError) -> E,
+) -> Result<Vec<ZipEntry>, E> {
+    let tail_len = tail_len(len);
+    let tail = read_at(len - tail_len, tail_len)?;
+    let cd = match locate_central_directory(&tail, len).map_err(&bad)? {
+        Locate::Found(cd) => cd,
+        Locate::NeedZip64Record { offset, len } => {
+            parse_zip64_end_record(&read_at(offset, len)?).map_err(&bad)?
+        }
+    };
+    let directory = read_at(cd.offset, cd.size)?;
+    parse_central_directory(&directory, &cd).map_err(bad)
+}
+
 /// Parses the central directory (the `cd.size` bytes at `cd.offset`).
 ///
 /// Fails on any malformed header rather than returning a partial list: a
@@ -1274,12 +1296,7 @@ pub(crate) mod tests {
                 .and_then(|z| z.get(..usize::try_from(end - off).ok()?))
                 .ok_or(outside)
         };
-        let tail = range(len - tail_len(len), tail_len(len))?;
-        let cd = match locate_central_directory(tail, len)? {
-            Locate::Found(cd) => cd,
-            Locate::NeedZip64Record { offset, len } => parse_zip64_end_record(range(offset, len)?)?,
-        };
-        let entries = parse_central_directory(range(cd.offset, cd.size)?, &cd)?;
+        let entries = read_directory(len, |off, n| range(off, n).map(<[u8]>::to_vec), |e| e)?;
         entries
             .into_iter()
             .filter(|e| !e.is_dir)
