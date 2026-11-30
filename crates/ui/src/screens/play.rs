@@ -634,10 +634,18 @@ pub fn grade_reveal(
     if ladder.len() < 2 {
         return None;
     }
-    // What the grades are read from (as `GradeTable::grade` reads it).
+    // What the grades are read from (as `GradeTable::grade` reads it);
+    // where that is the percent shown (no grade percent of its own), as
+    // shown, in hundredths ("{:.2}%"), so that a grade held shows its
+    // floor as the counted percent writes it (0.55004 is 55.00 %, and
+    // C's 55.00 of it is all of it, not 54.99).
     let basis = match table.basis {
         GradeBasis::Money => r.score.money.unwrap_or(0) as f64,
-        GradeBasis::Percent => r.score.grade_percent.or(r.score.percent).unwrap_or(0.0),
+        GradeBasis::Percent => match (r.score.grade_percent, r.score.ddi, r.score.percent) {
+            (Some(g), _, _) => g,
+            (None, None, Some(p)) => (p * 10_000.0).round() / 10_000.0,
+            (None, _, p) => p.unwrap_or(0.0),
+        },
     };
     let mut shares = Vec::with_capacity(ladder.len());
     let mut last = 0.0;
@@ -1370,6 +1378,116 @@ mod tests {
         assert_eq!(g.score.unwrap().text_at(1.0), "96.77%");
         // Another ruleset's percent stays with the wheel.
         assert!(!g.score.unwrap().at_once);
+    }
+
+    /// While a grade is up its number shows that grade's floor exactly,
+    /// for every DDI percent from each floor up: never the floor less a
+    /// hundredth, as `value × floor ÷ value` cut in floating point gave
+    /// at 75.06 % ("74.99%" under A; review 2). The Accuracy line shows
+    /// its value's share cut exactly (in whole numbers), never above it.
+    #[test]
+    fn a_grade_held_shows_its_floor_for_every_ddi_percent() {
+        use ddi_engine::rules::ddi::{self, DdiOptions, DdiScoreView, GRADES, hundredths_text};
+        let rules = ddi::ruleset(&DdiOptions::default());
+        let shown = |h: i64| format!("{}%", hundredths_text(h));
+        // Worst first, as the ladder: D's floor is 0.
+        let floors: Vec<i64> = GRADES.iter().rev().map(|(_, min)| (*min).max(0)).collect();
+        let mut r = results([180, 100, 20, 0, 0, 0]);
+        let mut checked = 0;
+        for v in 1..=10_000_i64 {
+            let earned = floors.iter().rposition(|f| v >= *f).unwrap();
+            let mut view = DdiScoreView::of(13_500, 15_000, 0);
+            view.percent = v;
+            r.grade = GRADES[GRADES.len() - 1 - earned].0.into();
+            for accuracy in [v, (v - 37).max(0), (v + 113).min(10_000), 1, 10_000] {
+                view.accuracy = accuracy;
+                r.score = ScoreView {
+                    percent: Some(view.fraction()),
+                    ddi: Some(view),
+                    ..ScoreView::default()
+                };
+                let g = grade_reveal(&r, &rules, false, true, 0, 3).unwrap();
+                assert_eq!(g.earned, earned, "{v}");
+                let (percent, acc) = (g.score.unwrap(), g.stats[1].unwrap());
+                for (at, floor) in floors.iter().enumerate().take(earned + 1) {
+                    let share = g.shares[at];
+                    assert_eq!(percent.text_at(share), shown(*floor), "{v} at {at}");
+                    assert_eq!(
+                        acc.text_at(share),
+                        shown(accuracy * floor / v),
+                        "accuracy {accuracy} of {v} at {at}"
+                    );
+                    checked += 1;
+                }
+                assert_eq!(percent.text_at(1.0), shown(v));
+                assert_eq!(acc.text_at(1.0), shown(accuracy));
+            }
+        }
+        assert!(checked > 100_000);
+    }
+
+    /// Another ruleset's percent: where its grades read the percent shown
+    /// (ITG), a grade held shows its floor; where they read another
+    /// number (SM5's grade weights), the number held is never above the
+    /// percent shown.
+    #[test]
+    fn a_grade_held_never_shows_more_than_the_percent_elsewhere() {
+        use ddi_engine::rules::presets;
+        let as_hundredths = |t: &str| -> i64 {
+            t.trim_end_matches('%').replace('.', "").parse().unwrap()
+        };
+        let itg = presets::itg();
+        let floors: Vec<f64> = itg.grades.tiers.iter().rev().map(|(_, m)| *m).collect();
+        let mut r = results([30, 4, 2, 1, 3, 5]);
+        for (earned, min) in floors.iter().enumerate() {
+            for over in [0.0, 0.000_04, 0.000_05, 0.000_049, 0.000_051, 0.000_1, 0.003_33] {
+                let p = (min + over).clamp(0.0, 1.0);
+                if earned + 1 < floors.len() && p >= floors[earned + 1] {
+                    continue;
+                }
+                r.grade = itg.grades.tiers[floors.len() - 1 - earned].0.clone();
+                r.score = ScoreView {
+                    percent: Some(p),
+                    ..ScoreView::default()
+                };
+                let g = grade_reveal(&r, &itg, false, false, 0, 0).unwrap();
+                let percent = g.score.unwrap();
+                for (at, floor) in floors.iter().enumerate().take(earned + 1) {
+                    let held = percent.text_at(g.shares[at]);
+                    assert_eq!(
+                        as_hundredths(&held),
+                        (floor.max(0.0) * 10_000.0).round() as i64,
+                        "{p} at {at}"
+                    );
+                }
+            }
+        }
+        // SM5: the grades read their own weights.
+        let sm5 = presets::sm5();
+        let floors: Vec<f64> = sm5.grades.tiers.iter().rev().map(|(_, m)| *m).collect();
+        for step in 0..=400 {
+            let grade_percent = f64::from(step) / 400.0;
+            let Some(earned) = floors.iter().rposition(|f| grade_percent >= *f) else {
+                continue;
+            };
+            for percent in [grade_percent, grade_percent * 0.93, (grade_percent + 0.017).min(1.0)] {
+                r.grade = sm5.grades.tiers[floors.len() - 1 - earned].0.clone();
+                r.score = ScoreView {
+                    percent: Some(percent),
+                    grade_percent: Some(grade_percent),
+                    ..ScoreView::default()
+                };
+                let Some(g) = grade_reveal(&r, &sm5, false, false, 0, 0) else {
+                    continue;
+                };
+                let counted = g.score.unwrap();
+                let value = as_hundredths(&counted.text_at(1.0));
+                for share in &g.shares {
+                    let held = as_hundredths(&counted.text_at(*share));
+                    assert!((0..=value).contains(&held), "{held} of {value}");
+                }
+            }
+        }
     }
 
     #[test]

@@ -455,7 +455,11 @@ last change will happen or not)."
   grade: the percent and the accuracy (the big number too where the
   player's Score display puts the percent there; another ruleset's
   percent) show the grade's floor's share of their values while it is up
-  (the percent at A is 75.00 %), count to the next one's with a step, and
+  (the percent at A is 75.00 %, exactly: review 2 found 74.99 % on a
+  third of the plays, a cut of `value × floor ÷ value` in floating point,
+  and another ruleset's percent read as written, rounded; the number the
+  grades read holds its floor, any other its share, never above its
+  value), count to the next one's with a step, and
   to their values as the grade lands. The scores (DDI's sum, its combo
   part, money), which do not give the grade away (the maintainer,
   2026-11-29: "the score doesn't really spoil the grade"), count to their

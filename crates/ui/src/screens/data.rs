@@ -1030,8 +1030,16 @@ pub enum CountForm {
 
 impl Counted {
     /// The number at `share` of its value: cut toward 0, so never past it.
+    /// A product that is a whole number (a grade's floor held:
+    /// `value × floor ÷ value`) may come out of floating point a hair
+    /// under it, which a plain cut would show a unit low ("74.99%" for
+    /// A's 75.00): the cut forgives a millionth of a millionth of the
+    /// number first, far under the least step a share of a whole number
+    /// of hundredths can make, then holds it between 0 and the value.
     pub fn text_at(&self, share: f64) -> String {
-        let v = (self.value * share.clamp(0.0, 1.0)).trunc() as i64;
+        let exact = self.value * share.clamp(0.0, 1.0);
+        let (low, high) = (self.value.min(0.0), self.value.max(0.0));
+        let v = (exact * (1.0 + 1e-12)).trunc().clamp(low, high) as i64;
         match self.form {
             CountForm::Whole => v.to_string(),
             CountForm::Hundredths => {

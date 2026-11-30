@@ -2251,3 +2251,10 @@ reveal (round RL), a line each:
   those in use: the web knows a device only from a play's sound, and
   desktop's current one (`devices::Devices`' last) would have to reach
   the page's builder through both shells; left as it is.
+- The results' reveal holds a grade's floor exactly (`Counted::text_at`
+  forgives floating point's last bits before its cut and holds the
+  number between 0 and its value; another ruleset's percent is the
+  grades' basis as written, so ITG's 55.004 % holds C at 55.00, not
+  54.99), `play::tests::a_grade_held_shows_its_floor_for_every_ddi_percent`
+  (every DDI percent, the Accuracy line exact in whole numbers) and
+  `a_grade_held_never_shows_more_than_the_percent_elsewhere` (ITG, SM5).
