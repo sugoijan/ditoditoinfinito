@@ -3981,6 +3981,55 @@ fn a_late_entrant_starts_late_and_every_device_draws_her_field() {
     assert!(result.placements.iter().any(|p| p.participant == carol), "ranked");
 }
 
+/// Round RM (the code review of 2026-11-30): a start of one's own that is
+/// no rung of the stage's ladder (here Easy, given a timing of its own,
+/// which a rung never has) plays the rung nearest it
+/// (`battle::start_rung`), and every device draws that player's field on
+/// the same rung: Bob's device too, which before drew her on the stage's
+/// chart (its fields found a start only among the ladder's own charts).
+#[test]
+fn a_start_that_is_no_rung_plays_its_nearest_rung_on_every_device() {
+    use ddi_chart::Difficulty;
+    const HARD: usize = 5;
+    let mut song = bundled("beatucada");
+    let easy = song
+        .charts
+        .iter()
+        .position(|c| c.layout == "dance-single" && c.difficulty == Difficulty::Easy && c.derivation.is_none())
+        .unwrap();
+    let mut own = song.timing.clone();
+    own.offset_seconds += 0.010;
+    song.charts[easy].timing = Some(own);
+    let ladder = ddi_engine::ladder::Ladder::of(&song, HARD);
+    assert_eq!(ladder.rung_of_chart(easy), None, "Easy is no rung");
+    let r = Room::new(&[("alice", Intent::Play), ("bob", Intent::Play)], None);
+    r.run(1.0);
+    let mut rules = r.rooms[0].borrow().rules().clone();
+    rules.charts = ddi_room::Charts::Adaptive;
+    rules.easiest = ddi_room::AtEasiest::Out;
+    r.rooms[0].borrow_mut().save_rules(rules).unwrap();
+    r.rooms[0].borrow_mut().set_preferred(Difficulty::Easy);
+    r.run(1.0);
+    FULL_ENTRY.set(true);
+    let orders = pick_and_ready(&r, &song, true, HARD);
+    FULL_ENTRY.set(false);
+    let stage = orders[0].as_ref().unwrap().stage;
+    let alice = r.rooms[0].borrow().me();
+    assert_eq!(
+        r.server.borrow().state().start_of(stage, alice).map(|k| k.as_str().to_string()),
+        Some(song.chart_digest(easy).to_string()),
+        "her own start is Easy"
+    );
+    let plays = sessions(&r, &song, &orders, &[0.0, 0.0]);
+    let mine = plays[0].battle().unwrap().my_start();
+    assert_ne!(mine, 0, "the rung nearest Easy, not the stage's chart");
+    assert_ne!(plays[0].player.chart_now(), easy);
+    assert_eq!(plays[0].player.chart_now(), ladder.chart(mine).unwrap(), "her play is on that rung");
+    let b = plays[1].battle().unwrap();
+    let i = b.views().iter().position(|v| v.participant == alice).unwrap();
+    assert_eq!(b.feeds().nth(i).unwrap().start_rung(), mine, "Bob's device draws her on it too");
+}
+
 /// Round OC (room model revision 23): a live stage under Adaptive with
 /// everyone on their own chart from the first note: Alice on the Easy she
 /// usually plays, Bob on the stage's Hard, a five-star CPU on Challenge.

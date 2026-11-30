@@ -727,12 +727,12 @@ pub(crate) struct Live {
     /// The stage's chart's and each rung's notes as DDI's totals count
     /// them, where the charts adapt ([`Shown`]).
     counted: Vec<Rc<Counted>>,
-    /// The ladder's charts by their digests, the stage's first
-    /// ([`Live::set_starts`]): each competitor's own start found on it;
-    /// and as charts, which put a play's steps on the stage's numbers by
-    /// the chart they go to (a bot's play is a CPU's, planned from its own
-    /// start).
-    start_keys: Vec<String>,
+    /// The rung each chart of the song (by its digest) starts on
+    /// ([`Live::set_starts`], `battle::start_rungs`): each competitor's own
+    /// start found by it; and the ladder as charts, which put a play's
+    /// steps on the stage's numbers by the chart they go to (a bot's play
+    /// is a CPU's, planned from its own start).
+    start_keys: std::collections::BTreeMap<String, u8>,
     charts: ddi_engine::ladder::Ladder,
     steps_sent: usize,
     /// The stage plays on at zero life on the easiest chart (Charts:
@@ -1055,7 +1055,7 @@ impl Live {
             seat_end: None,
             rungs: Vec::new(),
             counted: Vec::new(),
-            start_keys: Vec::new(),
+            start_keys: std::collections::BTreeMap::new(),
             charts: ddi_engine::ladder::Ladder::default(),
             steps_sent: 0,
             fails_on: false,
@@ -1100,7 +1100,11 @@ impl Live {
     /// competitor starts on (room model revision 23), which the room
     /// says ([`LiveRoom::start_of`](ddi_ui::state::room::LiveRoom::start_of)).
     /// Each field there now is started on its own.
-    pub(crate) fn set_starts(&mut self, keys: Vec<String>, charts: ddi_engine::ladder::Ladder) {
+    pub(crate) fn set_starts(
+        &mut self,
+        keys: std::collections::BTreeMap<String, u8>,
+        charts: ddi_engine::ladder::Ladder,
+    ) {
         self.start_keys = keys;
         self.charts = charts;
         for i in 0..self.seats.len() {
@@ -1115,11 +1119,7 @@ impl Live {
         let Some(key) = self.handle.room.borrow().start_of(self.stage, p) else {
             return 0;
         };
-        self.start_keys
-            .iter()
-            .position(|k| k == key.as_str())
-            .and_then(|i| u8::try_from(i).ok())
-            .unwrap_or(0)
+        self.start_keys.get(key.as_str()).copied().unwrap_or(0)
     }
 
     /// How far ahead of this play's song time the CPUs computed here are
@@ -1971,7 +1971,7 @@ impl LivePlay {
         let ruleset = crate::battle::stage_ruleset(&order.rules);
         let ladder = crate::battle::stage_ladder(song, chart, &setup);
         play.set_starts(
-            crate::battle::ladder_keys(song, chart, &ladder),
+            crate::battle::start_rungs(song, chart, &ladder),
             ddi_engine::cpu::planned_charts(chart, &ladder),
         );
         let checkpoints = prep

@@ -528,9 +528,10 @@ pub struct Battle {
     /// The rung the local player starts on (room model revision 23: their
     /// own chart under Adaptive, [`start_rung`]; 0 the stage's chart).
     my_start: u8,
-    /// The stage's chart's digest, then each rung's: what finds each
-    /// remote competitor's own start on the ladder (`live::Live::set_starts`).
-    start_keys: Vec<String>,
+    /// The rung each chart of the song (by its digest) starts on, as
+    /// [`start_rung`] has it: what finds each remote competitor's own
+    /// start on the ladder (`live::Live::set_starts`).
+    start_keys: std::collections::BTreeMap<String, u8>,
 }
 
 /// A rung of the stage's ladder as the battle shows it.
@@ -603,12 +604,23 @@ pub fn start_rung(
         .unwrap_or(0)
 }
 
-/// The charts of a stage on chart `chart` of `song` with ladder `ladder`
-/// by their digests: the stage's first, then each rung's.
-pub fn ladder_keys(song: &Song, chart: usize, ladder: &[ddi_engine::cpu::PlannedRung]) -> Vec<String> {
-    std::iter::once(chart)
-        .chain(ladder.iter().map(|r| r.chart))
-        .map(|c| song.chart_digest(c).to_string())
+/// The rung each chart of `song` (by its digest) starts a stage on chart
+/// `chart` with ladder `ladder` on, as [`start_rung`] has it (a rung's
+/// chart its rung, one that is no rung the rung nearest it): what every
+/// device draws a competitor's field from, as their own play starts
+/// (round RM: before, the others' fields found a start only among the
+/// ladder's charts and drew one that is no rung on the stage's chart).
+pub fn start_rungs(
+    song: &Song,
+    chart: usize,
+    ladder: &[ddi_engine::cpu::PlannedRung],
+) -> std::collections::BTreeMap<String, u8> {
+    (0..song.charts.len())
+        .map(|c| {
+            let key = song.chart_digest(c).to_string();
+            let rung = start_rung(song, chart, ladder, Some(&ddi_room::ChartKey::new(key.clone())));
+            (key, rung)
+        })
         .collect()
 }
 
@@ -1005,7 +1017,7 @@ impl Battle {
             counted,
             charts,
             my_start,
-            start_keys: ladder_keys(song, chart, ladder),
+            start_keys: start_rungs(song, chart, ladder),
         })
     }
 
