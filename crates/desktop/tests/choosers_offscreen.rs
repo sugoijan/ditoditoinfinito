@@ -243,7 +243,11 @@ fn choosers_open_fill_in_and_leave_nothing_changed() {
                     }
                     tick(&mut ui, &mut gpu);
                 }
-                assert_eq!(gpu.chooser.skins_held(), 0, "{row}: skins held after it closed");
+                assert_eq!(
+                    gpu.chooser.skins_held(),
+                    0,
+                    "{row}: skins held after it closed"
+                );
                 assert_eq!(env.state.borrow().option_id, row);
                 assert_eq!(env.state.borrow().value, value);
                 assert_eq!(Settings::load(), before, "{row}");
@@ -274,6 +278,11 @@ fn costs() {
     let format = wgpu::TextureFormat::Rgba8Unorm;
     let mut gpu = Gpu::new(device, queue, format);
     let clips = std::env::var_os("DDI_CHOOSER_CLIPS").map(std::path::PathBuf::from);
+    // `DDI_SKIN_SHARING=0`: each renderer its own copy of a skin's
+    // textures, as before round CH4 (the costs both ways).
+    let sharing = std::env::var("DDI_SKIN_SHARING").map_or(true, |v| v != "0");
+    ddi_render::skin_store::set_sharing(sharing);
+    println!("skins' textures shared: {sharing}");
     assert!(ddi_l10n::set_language("en"));
     for (size, ratio) in [([1280, 720], 1.0), ([1688, 780], 2.0), ([780, 1688], 2.0)] {
         ddi_platform::storage::install(Rc::new(ddi_platform::storage::MemoryStore::default()));
@@ -423,10 +432,15 @@ fn costs() {
             }
             let open: Vec<f64> = (0..120).map(|_| frame(&mut ui, &mut gpu)).collect();
             let (m, p, x) = stats(&open);
+            let held = ddi_render::skin_store::stats(&gpu.device);
             println!(
                 "{shape} {row}: last still {fill:.0} ms over {} frames, longest {longest:.1} ms; \
-                 live in {to_live:.0} ms more; then {live} live: mean {m:.2} ms, p95 {p:.2}, max {x:.2}",
-                frames.len()
+                 live in {to_live:.0} ms more; then {live} live: mean {m:.2} ms, p95 {p:.2}, max {x:.2}; \
+                 skins held {} ({:.0} MB, {} renderers)",
+                frames.len(),
+                held.skins,
+                held.bytes as f64 / 1e6,
+                held.users
             );
             // The clips, at 1280×720: Note colors moving, Arrows' focus
             // moving across three tiles.

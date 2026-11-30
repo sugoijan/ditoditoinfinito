@@ -314,6 +314,11 @@ impl<L: SkinLoad> Stills<L> {
             || self.release
     }
 
+    /// Whether stills wait to be drawn (not the live tiles).
+    pub fn stills_waiting(&self) -> bool {
+        self.queue.pending()
+    }
+
     /// How many tiles are live.
     pub fn live(&self) -> usize {
         self.live.len()

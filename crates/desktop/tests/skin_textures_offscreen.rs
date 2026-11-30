@@ -4,8 +4,13 @@
 //! copy, as before) and on, what is held with Note colors and Arrows open
 //! and once they closed, what a chooser's tiles look like (the same
 //! pixels both ways), and a new device starting with nothing held.
+//! Then a chooser closed every way (Close, a pick, a tap outside, Done
+//! after a pick in a chooser of two strips, a `surface` from a screen
+//! under Options), each leaving Options' preview shown and no tile or
+//! skin of the chooser held; and a chooser turned with the phone.
 //! Skipped where there is no GPU adapter (CI). Prints the counts and
-//! bytes held (`--nocapture`), the costs table's.
+//! bytes held (`--nocapture`), the costs table's. `DDI_OFFSCREEN_PPM`
+//! keeps the turned chooser's pictures.
 
 mod common;
 
@@ -27,20 +32,29 @@ struct Rig {
     env: ddi_ui::screens::Env,
     gpu: Gpu,
     shared: Rc<ddi_desktop::options::Shared>,
+    size: [u32; 2],
 }
 
 impl Rig {
     fn new(adapter: &wgpu::Adapter) -> Rig {
+        Rig::over(adapter, None, SIZE, 1.0)
+    }
+
+    /// Options over `base` where given, at `size` physical pixels at
+    /// `ratio`.
+    fn over(adapter: &wgpu::Adapter, base: Option<Surfacer>, size: [u32; 2], ratio: f32) -> Rig {
         let (device, queue) = gpu::device(adapter).unwrap();
         let gpu = Gpu::new(device, queue, FORMAT);
         ddi_platform::storage::install(Rc::new(ddi_platform::storage::MemoryStore::default()));
         Settings::default().save();
         let fold: ddi_ui::dev_widgets::FoldFn = Rc::new(|s: &str| s.to_string());
         let (mut ui, env, _) = ddi_desktop::shell::theme_ui("start", fold);
-        ui.handle(UiEvent::Resize {
-            size: [SIZE[0] as f32, SIZE[1] as f32],
-            ratio: 1.0,
-        });
+        let css = [size[0] as f32 / ratio, size[1] as f32 / ratio];
+        ui.handle(UiEvent::Resize { size: css, ratio });
+        ui.set_design(ddi_ui::screens::design_for(&*env.look, css));
+        if let Some(base) = base {
+            ui.push(base);
+        }
         let (screen, shared) = ddi_desktop::options::screen(&env, None, None);
         ui.push(screen);
         let mut rig = Rig {
@@ -48,6 +62,7 @@ impl Rig {
             env,
             gpu,
             shared,
+            size,
         };
         rig.until("Infinito in Options' preview", |r| {
             r.gpu.field.skin_name().as_deref() == Some("Infinito") && !r.gpu.field.reading()
@@ -77,7 +92,7 @@ impl Rig {
         if let Some(s) = self.shared.take_edited() {
             self.gpu.field.set_settings(&s);
         }
-        self.gpu.draw_offscreen(&mut self.ui, SIZE, FORMAT)
+        self.gpu.draw_offscreen(&mut self.ui, self.size, FORMAT)
     }
 
     fn key(&mut self, code: &str) {
@@ -117,7 +132,16 @@ impl Rig {
         }
         assert_eq!(self.env.state.borrow().option_id, row);
         self.key("Enter");
-        assert!(self.env.state.borrow().chooser.is_some(), "{row}'s chooser");
+        assert!(
+            self.env.state.borrow().chooser.is_some(),
+            "{row}'s chooser (focused {:?}, layers {:?})",
+            self.ui.focused(),
+            self.ui
+                .layers()
+                .iter()
+                .map(|l| l.name.clone())
+                .collect::<Vec<_>>()
+        );
         let live = match row {
             "noteskin" => 1,
             "skin.Colors" => 3,
@@ -138,12 +162,50 @@ impl Rig {
 
     fn close(&mut self) {
         self.key("Escape");
+        self.closed();
+    }
+
+    /// The chooser gone, its tiles and skins let go, Options' preview
+    /// shown again.
+    fn closed(&mut self) {
         self.until("the chooser closed and its skins let go", |r| {
-            r.env.state.borrow().chooser.is_none() && r.gpu.chooser.skins_held() == 0
+            r.env.state.borrow().chooser.is_none()
+                && r.gpu.chooser.skins_held() == 0
+                && !r.ui.layers().iter().any(|l| l.name == "chooser")
         });
         for _ in 0..5 {
             self.tick();
         }
+    }
+
+    /// A tap (pressed and released) at the middle of `name`.
+    fn tap(&mut self, name: &str) {
+        let [x0, y0, x1, y1] = self.ui.bounds(name).unwrap_or_else(|| panic!("{name}"));
+        self.tap_at([(x0 + x1) / 2.0, (y0 + y1) / 2.0]);
+    }
+
+    fn tap_at(&mut self, at: [f32; 2]) {
+        use ddi_ui::event::{Modifiers, PointerEvent, PointerKind, PointerPhase, buttons};
+        let v = self.ui.viewport();
+        let ph = v.to_physical(at);
+        let pos = [ph[0] / v.ratio, ph[1] / v.ratio];
+        for (phase, held) in [
+            (PointerPhase::Down, buttons::PRIMARY),
+            (PointerPhase::Up, 0),
+        ] {
+            let e = PointerEvent {
+                id: 1,
+                kind: PointerKind::Mouse,
+                phase,
+                pos,
+                buttons: held,
+                modifiers: Modifiers::default(),
+                time: 0.0,
+            };
+            let requests = self.ui.handle(UiEvent::Pointer(e)).requests;
+            self.apply(requests);
+        }
+        self.tick();
     }
 
     fn stats(&self) -> skin_store::Stats {
@@ -271,5 +333,126 @@ fn a_new_device_starts_with_nothing_held() {
     assert_eq!(r.stats().skins, 1);
     r.open("Play", "at_once");
     assert_eq!(r.stats().skins, 1, "the stills' preview adopts it");
+    r.close();
+}
+
+/// A screen under Options that brings itself back on demand, as a room's
+/// song select does for its due stage's Go (`Cx::surface`).
+struct Surfacer {
+    go: Rc<std::cell::Cell<bool>>,
+}
+
+impl ddi_ui::screen::Screen for Surfacer {
+    fn build(&mut self, _cx: &mut ddi_ui::screen::Cx) -> ddi_actor::Actor {
+        ddi_ui::screens::frame("Surfacer", Vec::new())
+    }
+
+    fn update(&mut self, _dt: f32, _root: &mut ddi_actor::Actor, cx: &mut ddi_ui::screen::Cx) {
+        if self.go.take() {
+            cx.surface();
+        }
+    }
+}
+
+/// A chooser closed every way leaves nothing of it held: its tiles and
+/// their skins let go, one copy of the skin left (Options' preview's),
+/// the preview shown (review 2, findings 1 to 3).
+#[test]
+fn a_chooser_closed_every_way_leaves_nothing_held() {
+    common::indexes();
+    let Some(adapter) = common::gpu::adapter_or_skip() else {
+        return;
+    };
+    assert!(ddi_l10n::set_language("en"));
+    let go = Rc::new(std::cell::Cell::new(false));
+    let mut r = Rig::over(&adapter, Some(Surfacer { go: go.clone() }), SIZE, 1.0);
+    let left = |r: &Rig, how: &str| {
+        assert!(r.env.state.borrow().chooser.is_none(), "{how}");
+        assert!(r.gpu.field.shown(), "{how}: Options' preview shown");
+        assert_eq!(r.gpu.chooser.live(), 0, "{how}");
+        assert_eq!(r.gpu.chooser.skins_held(), 0, "{how}");
+        let s = r.stats();
+        assert_eq!((s.skins, s.users), (1, 1), "{how}: {s:?}");
+    };
+    // Close.
+    r.open("Arrows", "skin.Colors");
+    r.tap("Close");
+    r.closed();
+    left(&r, "Close");
+    // A tap outside the panel.
+    r.open("Arrows", "skin.Colors");
+    r.tap_at([4.0, 712.0]);
+    r.closed();
+    left(&r, "a tap outside");
+    // A pick (of another tile): stored, closed.
+    let before = Settings::load();
+    r.open("Arrows", "skin.Colors");
+    r.key("ArrowRight");
+    r.key("Enter");
+    r.closed();
+    left(&r, "a pick");
+    assert_ne!(Settings::load(), before, "the pick stored");
+    // Done after a pick in a chooser of two strips.
+    r.open("Backgrounds", "bg_brightness");
+    r.tap("Tile0");
+    for _ in 0..5 {
+        r.tick();
+    }
+    assert!(r.env.state.borrow().chooser.is_some(), "it stays open");
+    r.tap("Close");
+    r.closed();
+    left(&r, "Done");
+    // Closed from outside: the screen under Options surfaces.
+    r.open("Arrows", "skin.Colors");
+    go.set(true);
+    r.until("Options and its chooser gone", |r| {
+        r.env.state.borrow().chooser.is_none() && r.gpu.chooser.skins_held() == 0
+    });
+    assert_eq!(r.gpu.chooser.live(), 0, "surface");
+}
+
+/// A phone turned upright while Arrows is open: laid out again, its
+/// stills drawn at their new sizes (review 2, finding 7).
+#[test]
+fn a_chooser_is_laid_out_again_when_the_phone_turns() {
+    common::indexes();
+    let Some(adapter) = common::gpu::adapter_or_skip() else {
+        return;
+    };
+    assert!(ddi_l10n::set_language("en"));
+    let mut r = Rig::over(&adapter, None, [1688, 780], 2.0);
+    r.open("Arrows", "noteskin");
+    let at = |r: &Rig, n: &str| r.ui.bounds(n).expect(n);
+    let (a, c) = (at(&r, "Tile0"), at(&r, "Tile2"));
+    assert!((a[1] - c[1]).abs() < 4.0, "sideways: one row");
+    let pixels = r.tick();
+    common::shot(
+        "chooser-noteskin-en-1688x780-before-turn.png",
+        &pixels,
+        r.size,
+    );
+    // Turned upright.
+    r.size = [780, 1688];
+    r.ui.handle(UiEvent::Resize {
+        size: [390.0, 844.0],
+        ratio: 2.0,
+    });
+    r.ui.set_design(ddi_ui::screens::design_for(&*r.env.look, [390.0, 844.0]));
+    r.until("its tiles drawn again at their new sizes", |r| {
+        r.env
+            .state
+            .borrow()
+            .chooser
+            .as_ref()
+            .is_some_and(|c| c.drawn == c.tiles.len())
+            && !r.gpu.chooser.stills_waiting()
+    });
+    for _ in 0..5 {
+        r.tick();
+    }
+    let (a, c) = (at(&r, "Tile0"), at(&r, "Tile2"));
+    assert!(c[1] > a[3] - 4.0, "upright: two columns {a:?} {c:?}");
+    let pixels = r.tick();
+    common::shot("chooser-noteskin-en-780x1688-turned.png", &pixels, r.size);
     r.close();
 }
