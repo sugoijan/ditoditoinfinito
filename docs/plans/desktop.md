@@ -1210,7 +1210,11 @@ way; the play history is a file a play.
   on Windows; no dependency), on `instance.lock` in the configuration
   folder, taken before the settings are read and kept by keeping the
   file open for the life of the process. The system releases it when the
-  process ends, however it ended (a crash, a kill). Only the lock
+  process ends, however it ended (a crash, a kill): on macOS that may be
+  a few milliseconds after the killed process was reaped (5 to 20 ms
+  measured, where it had a thread waiting on a child of its own), so a
+  start that very moment is refused once; the tests wait for the lock to
+  be free, never a time (`tests/instance.rs`'s `wait_free`). Only the lock
   decides: the file's existence and contents never do. The process id
   and start time written into it are for the message alone (Windows
   refuses reads of a locked file, so the line there names no process),

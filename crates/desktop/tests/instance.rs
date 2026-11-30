@@ -9,7 +9,8 @@
 use std::io::{BufRead as _, BufReader};
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
-use std::sync::mpsc::{self, Receiver};
+use std::sync::mpsc::{self, Receiver, RecvTimeoutError};
+use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use ddi_desktop::instance;
@@ -61,10 +62,35 @@ fn home(name: &str) -> PathBuf {
     dir.canonicalize().unwrap()
 }
 
-/// A started [`child`] and what it prints.
+/// Waits until the folder at `home` can be had (its lock asked for and
+/// let go at once, as a next app would ask), at most 10 s: how long that
+/// took. A killed app's lock is let go by the system, which on macOS may
+/// be a moment after the app was reaped.
+fn wait_free(home: &Path) -> Duration {
+    let config = home.join("config");
+    let t = std::time::Instant::now();
+    loop {
+        if let instance::Claim::Ours(lock) = instance::claim(&config) {
+            drop(lock);
+            return t.elapsed();
+        }
+        assert!(
+            t.elapsed() < Duration::from_secs(10),
+            "{} still locked 10 s after its app was killed",
+            config.display()
+        );
+        std::thread::sleep(Duration::from_millis(2));
+    }
+}
+
+/// A started [`child`] and what it prints: its stdout's lines as they
+/// come, its stderr gathered (what a refusal or a crash says).
 struct App {
     child: Child,
     lines: Receiver<String>,
+    stderr: Arc<Mutex<String>>,
+    /// Its stdout ended (it ended, or is ending).
+    closed: std::cell::Cell<bool>,
 }
 
 impl App {
@@ -91,7 +117,45 @@ impl App {
                 }
             }
         });
-        App { child, lines }
+        let err = child.stderr.take().unwrap();
+        let stderr = Arc::new(Mutex::new(String::new()));
+        let gathered = stderr.clone();
+        std::thread::spawn(move || {
+            for line in BufReader::new(err).lines().map_while(Result::ok) {
+                let mut s = gathered.lock().unwrap();
+                s.push_str(&line);
+                s.push('\n');
+            }
+        });
+        App {
+            child,
+            lines,
+            stderr,
+            closed: std::cell::Cell::new(false),
+        }
+    }
+
+    /// Why it said nothing more, for a failure's message: its exit
+    /// status once its stdout ended (a refusal is `EXIT_RUNNING`, a crash
+    /// a signal or a panic's 101) and what it said on stderr.
+    fn told(&mut self) -> String {
+        let status = if self.closed.get() {
+            self.child
+                .wait()
+                .map(|s| format!("{s}"))
+                .unwrap_or_default()
+        } else {
+            "still running".to_string()
+        };
+        // Its stderr read to its end where it ended.
+        let deadline = std::time::Instant::now() + Duration::from_secs(5);
+        while self.closed.get()
+            && Arc::strong_count(&self.stderr) > 1
+            && std::time::Instant::now() < deadline
+        {
+            std::thread::sleep(Duration::from_millis(10));
+        }
+        format!("status {status}; stderr:\n{}", self.stderr.lock().unwrap())
     }
 
     /// What follows `word` on the next line saying it (the test harness
@@ -99,7 +163,14 @@ impl App {
     /// loaded machine may take to start a process.
     fn line(&self, word: &str) -> Option<String> {
         loop {
-            let line = self.lines.recv_timeout(Duration::from_secs(60)).ok()?;
+            let line = match self.lines.recv_timeout(Duration::from_secs(60)) {
+                Ok(line) => line,
+                Err(RecvTimeoutError::Disconnected) => {
+                    self.closed.set(true);
+                    return None;
+                }
+                Err(RecvTimeoutError::Timeout) => return None,
+            };
             if let Some((_, rest)) = line.split_once(word) {
                 return Some(rest.trim().to_string());
             }
@@ -120,20 +191,23 @@ impl App {
 
     /// Its exit status and what it said on stderr, once it ended by
     /// itself.
-    fn ended(self) -> (Option<i32>, String) {
-        let out = self.child.wait_with_output().unwrap();
-        (
-            out.status.code(),
-            String::from_utf8_lossy(&out.stderr).into_owned(),
-        )
+    fn ended(mut self) -> (Option<i32>, String) {
+        let status = self.child.wait().unwrap();
+        // Its stderr read to its end.
+        while Arc::strong_count(&self.stderr) > 1 {
+            std::thread::sleep(Duration::from_millis(10));
+        }
+        let said = self.stderr.lock().unwrap().clone();
+        (status.code(), said)
     }
 }
 
 #[test]
 fn a_second_app_on_one_folder_does_not_start_until_the_first_is_gone() {
     let home = home("second");
-    let first = App::start(&home, "--silent --seconds 5", false);
-    assert_eq!(first.started(), Some(true));
+    let mut first = App::start(&home, "--silent --seconds 5", false);
+    let started = first.started();
+    assert_eq!(started, Some(true), "{}", first.told());
     let lock = home.join("config").join(instance::FILE);
     assert!(lock.is_file());
 
@@ -167,16 +241,19 @@ fn a_second_app_on_one_folder_does_not_start_until_the_first_is_gone() {
     // stays, and a new app starts.
     first.kill();
     assert!(lock.is_file());
-    let next = App::start(&home, "", false);
-    assert_eq!(next.started(), Some(true));
+    wait_free(&home);
+    let mut next = App::start(&home, "", false);
+    let started = next.started();
+    assert_eq!(started, Some(true), "{}", next.told());
     next.kill();
 }
 
 #[test]
 fn utilities_and_other_folders_run_beside_the_app() {
     let home = home("beside");
-    let app = App::start(&home, "", false);
-    assert_eq!(app.started(), Some(true));
+    let mut app = App::start(&home, "", false);
+    let started = app.started();
+    assert_eq!(started, Some(true), "{}", app.told());
     // The runs that open no window take no lock and are not refused.
     for args in [
         "--shares",
@@ -187,13 +264,15 @@ fn utilities_and_other_folders_run_beside_the_app() {
         "--danoni-bundle-info",
         "--danoni-importer-check",
     ] {
-        let utility = App::start(&home, args, false);
-        assert_eq!(utility.started(), Some(false), "{args}");
+        let mut utility = App::start(&home, args, false);
+        let started = utility.started();
+        assert_eq!(started, Some(false), "{args}: {}", utility.told());
         utility.kill();
     }
     // A home of its own is a second, independent app.
-    let other = App::start(&self::home("beside-other"), "", false);
-    assert_eq!(other.started(), Some(true));
+    let mut other = App::start(&self::home("beside-other"), "", false);
+    let started = other.started();
+    assert_eq!(started, Some(true), "{}", other.told());
     // And the first still has its folder.
     let second = App::start(&home, "", false);
     assert_eq!(second.ended().0, Some(instance::EXIT_RUNNING));
@@ -208,19 +287,32 @@ fn utilities_and_other_folders_run_beside_the_app() {
 #[test]
 fn a_process_the_app_started_does_not_keep_the_lock() {
     let home = home("inherit");
-    let app = App::start(&home, "", true);
-    let helper: i32 = app.line("spawned ").unwrap().parse().unwrap();
-    assert_eq!(app.started(), Some(true));
+    let mut app = App::start(&home, "", true);
+    let helper = app.line("spawned ");
+    let helper: i32 = match helper {
+        Some(h) => h.parse().unwrap(),
+        None => panic!("no helper: {}", app.told()),
+    };
+    let started = app.started();
+    assert_eq!(started, Some(true), "{}", app.told());
     app.kill();
     // SAFETY: signal 0 only asks whether the process is there.
     let alive = |pid: i32| unsafe { libc::kill(pid, 0) } == 0;
     assert!(alive(helper), "the helper went with the app");
-    let next = App::start(&home, "", false);
+    // The system lets the lock go once nothing has its file open, which
+    // on macOS may be a few milliseconds after the killed app was reaped
+    // (where it had a thread waiting on its helper): the folder is waited
+    // for, as a player's next start finds it, the helper still alive.
+    let freed = wait_free(&home);
+    let mut next = App::start(&home, "", false);
     let started = next.started();
     let outlived = alive(helper);
     // SAFETY: the `sleep` this test's app started.
     unsafe { libc::kill(helper, libc::SIGKILL) };
-    assert_eq!(started, Some(true));
-    assert!(outlived, "the helper ended before the next app started");
+    assert_eq!(started, Some(true), "{}", next.told());
+    assert!(
+        outlived,
+        "the helper ended before the next app started (the lock free after {freed:?})"
+    );
     next.kill();
 }
