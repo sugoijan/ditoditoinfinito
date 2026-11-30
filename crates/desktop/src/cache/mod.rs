@@ -221,19 +221,31 @@ pub fn set_quiet(quiet: bool) {
 /// Folder `dir` of the cache's emptied whole (a room's store left, the
 /// stores an earlier run left): moved into the trash at once, deleted by
 /// the passes' thread; deleted here where no thread runs (a run without
-/// the window) or it cannot be moved. Whether anything was there.
+/// the window) or it cannot be moved. Never through a link: a `dir`
+/// outside the cache folder, or below a link in it, is refused whole
+/// (a `dir` that is a link goes as itself). Whether anything was there.
 pub fn discard(dir: &Path) -> std::io::Result<bool> {
+    let Some(root) = crate::paths::cache_dir() else {
+        return Err(std::io::Error::other("no cache folder"));
+    };
+    discard_in(&root, dir, ASKS.get().is_some())
+}
+
+/// [`discard`] in the cache folder `root`, by the passes' thread where
+/// `threaded`.
+pub(crate) fn discard_in(root: &Path, dir: &Path, threaded: bool) -> std::io::Result<bool> {
     if std::fs::symlink_metadata(dir).is_err() {
         return Ok(false);
     }
-    if ASKS.get().is_some()
-        && let Some(root) = crate::paths::cache_dir()
-        && dir.starts_with(&root)
-        && to_trash(&root, dir).is_ok()
-    {
+    // Refused here, it is refused whole: neither moved nor deleted.
+    plain_way(root, dir)?;
+    if threaded && to_trash(root, dir).is_ok() {
         ask(Ask::Prune);
         return Ok(true);
     }
+    // Deleted in place: every folder on the way a folder, and the walk
+    // never follows a link below it (a `dir` that is a link is removed
+    // as itself).
     match std::fs::remove_dir_all(dir) {
         Ok(()) => Ok(true),
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(false),
@@ -368,11 +380,10 @@ fn writer_lock(dir: &Path) -> Result<Option<std::fs::File>, ()> {
     Ok(Some(f))
 }
 
-/// `path` (in `root`, a folder of the app's there) renamed into the
-/// trash: every folder between `root` and it a folder and no link, so
-/// that nothing outside is moved (`path` itself may be a link: the link
-/// moves).
-fn to_trash(root: &Path, path: &Path) -> std::io::Result<()> {
+/// `path` is in `root` (not `root` itself) by plain names, every
+/// folder between them a folder and no link, so that nothing outside is
+/// reached through it (`path` itself may be a link).
+fn plain_way(root: &Path, path: &Path) -> std::io::Result<()> {
     let rel = path
         .strip_prefix(root)
         .map_err(|_| std::io::Error::other("outside the cache folder"))?;
@@ -390,6 +401,17 @@ fn to_trash(root: &Path, path: &Path) -> std::io::Result<()> {
             return Err(std::io::Error::other("a link on the way"));
         }
     }
+    if !matches!(rel.components().next_back(), Some(std::path::Component::Normal(_))) {
+        return Err(std::io::Error::other("not a plain path"));
+    }
+    Ok(())
+}
+
+/// `path` (in `root`, a folder of the app's there) renamed into the
+/// trash, by a plain way ([`plain_way`]), so that nothing outside is
+/// moved (`path` itself may be a link: the link moves).
+fn to_trash(root: &Path, path: &Path) -> std::io::Result<()> {
+    plain_way(root, path)?;
     let trash = root.join(plan::TRASH);
     match std::fs::create_dir(&trash) {
         Ok(()) => {}

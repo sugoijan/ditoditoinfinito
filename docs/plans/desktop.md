@@ -1500,7 +1500,8 @@ and previews' own trimming removes a file only under the same lock
 (`cache::remove_unless_used`). Rooms' and sources' stores emptied at the
 start and when a room is left are moved aside the same way and deleted
 on the thread (`cache::discard`; deleted in place by a run without the
-window).
+window, or where it cannot be moved), and refused whole where a folder
+on their way is a link: nothing is deleted through one.
 
 Everything that may go is made again when needed: a share read again
 from the server (while it lives; an expired share cannot be played

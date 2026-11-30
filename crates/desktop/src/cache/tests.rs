@@ -380,3 +380,23 @@ fn a_touch_makes_it_the_newest() {
     assert!(units.iter().all(|u| u.used > 100), "{units:?}");
     assert_eq!(plan::total(&units), 20);
 }
+
+/// A folder discarded below a link (`rooms` a link to elsewhere) is
+/// refused whole, by the thread or in place: what the link points at is
+/// untouched.
+#[cfg(unix)]
+#[test]
+fn discard_never_deletes_through_a_link() {
+    let root = folder("discard-link/cache");
+    let outside = folder("discard-link/outside");
+    file(&outside.join("store/a"), 10);
+    std::os::unix::fs::symlink(&outside, root.join("rooms")).unwrap();
+    for threaded in [true, false] {
+        assert!(super::discard_in(&root, &root.join("rooms/store"), threaded).is_err());
+        assert!(outside.join("store/a").exists(), "threaded {threaded}");
+    }
+    // The link itself goes as itself.
+    assert!(super::discard_in(&root, &root.join("rooms"), false).unwrap());
+    assert!(std::fs::symlink_metadata(root.join("rooms")).is_err());
+    assert!(outside.join("store/a").exists());
+}
