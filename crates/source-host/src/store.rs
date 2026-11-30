@@ -28,8 +28,10 @@
 //! with [`hold`] for as long as it needs it.
 
 use std::collections::{BTreeMap, HashMap};
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
+use std::sync::mpsc::{self, Receiver, Sender};
 use std::sync::{Arc, Mutex, Weak};
+use std::thread::JoinHandle;
 
 use ddi_library::manifest::ManifestEntry;
 use ddi_library::path::{RelPath, RelPathBuf};
@@ -38,7 +40,11 @@ use ddi_library::scan::Reader;
 use ddi_source_protocol::Reach;
 
 /// The store as the host's threads and the game share it. Its lock is
-/// held for bookkeeping only; files are written and read outside it.
+/// held for bookkeeping only; files are written and read outside it, and
+/// the folders of items let go are deleted on a thread of the store's own
+/// once the lock is let go ([`Store::shared`]; code review 2, plugins 5:
+/// they were deleted under it, and the game's thread, which takes the
+/// same lock, waited on the deletion).
 pub type SharedStore = Arc<Mutex<Store>>;
 
 /// The store's limits (decided 2026-11-26: "as proposed", to adjust
@@ -256,6 +262,51 @@ pub struct Store {
     folders: u64,
     /// Moves whenever an item comes or goes ([`Store::generation`]).
     changes: u64,
+    /// Where folders let go are sent to be deleted ([`Store::shared`]).
+    deleter: Option<Deleter>,
+}
+
+enum Deletion {
+    Folder(PathBuf),
+    /// Told once every folder sent before it is deleted ([`settled`]).
+    Settled(Sender<()>),
+}
+
+struct Deleter {
+    to: Sender<Deletion>,
+    thread: Option<JoinHandle<()>>,
+}
+
+/// The store's deleting thread: each folder deleted once whoever let it
+/// go has let go of the lock.
+fn deleting(store: Weak<Mutex<Store>>, deletions: Receiver<Deletion>) {
+    while let Ok(deletion) = deletions.recv() {
+        if let Some(s) = store.upgrade() {
+            drop(s.lock());
+        }
+        match deletion {
+            Deletion::Folder(dir) => {
+                let _ = std::fs::remove_dir_all(dir);
+            }
+            Deletion::Settled(done) => {
+                let _ = done.send(());
+            }
+        }
+    }
+}
+
+/// Waits until every folder the store let go so far is deleted (tests;
+/// never the game's thread).
+pub fn settled(store: &SharedStore) {
+    let (done, wait) = mpsc::channel();
+    let sent = store.lock().ok().is_some_and(|s| {
+        s.deleter
+            .as_ref()
+            .is_some_and(|d| d.to.send(Deletion::Settled(done)).is_ok())
+    });
+    if sent {
+        let _ = wait.recv();
+    }
 }
 
 impl Store {
@@ -272,6 +323,7 @@ impl Store {
             tick: 0,
             folders: 0,
             changes: 0,
+            deleter: None,
         }
     }
 
@@ -281,8 +333,38 @@ impl Store {
         self.changes
     }
 
+    /// The store shared, with its deleting thread (without one, where a
+    /// thread cannot be had, folders are deleted where they are let go).
     pub fn shared(self) -> SharedStore {
-        Arc::new(Mutex::new(self))
+        let store = Arc::new(Mutex::new(self));
+        let (to, deletions) = mpsc::channel();
+        let weak = Arc::downgrade(&store);
+        let thread = std::thread::Builder::new()
+            .name("ddi-sources-delete".into())
+            .spawn(move || deleting(weak, deletions));
+        if let Ok(thread) = thread
+            && let Ok(mut s) = store.lock()
+        {
+            s.deleter = Some(Deleter {
+                to,
+                thread: Some(thread),
+            });
+        }
+        store
+    }
+
+    /// Deletes `dir` once the lock is let go (on the deleting thread).
+    fn delete(&mut self, dir: PathBuf) {
+        let unsent = match &self.deleter {
+            Some(d) => d.to.send(Deletion::Folder(dir)).err().map(|e| match e.0 {
+                Deletion::Folder(dir) => dir,
+                Deletion::Settled(_) => unreachable!("a folder was sent"),
+            }),
+            None => Some(dir),
+        };
+        if let Some(dir) = unsent {
+            let _ = std::fs::remove_dir_all(dir);
+        }
     }
 
     pub fn limits(&self) -> StoreLimits {
@@ -395,7 +477,7 @@ impl Store {
             self.memory = self.memory.saturating_sub(item.memory);
             self.disk = self.disk.saturating_sub(item.disk);
             for dir in item.owned {
-                let _ = std::fs::remove_dir_all(dir);
+                self.delete(dir);
             }
         }
     }
@@ -499,6 +581,16 @@ impl Store {
 
 impl Drop for Store {
     fn drop(&mut self) {
+        // What was sent is deleted first (unless this is the deleting
+        // thread, which let go of the store last).
+        if let Some(Deleter { to, thread }) = self.deleter.take() {
+            drop(to);
+            if let Some(t) = thread
+                && t.thread().id() != std::thread::current().id()
+            {
+                let _ = t.join();
+            }
+        }
         let _ = std::fs::remove_dir_all(&self.root);
     }
 }
@@ -631,11 +723,6 @@ pub fn reserve_memory(store: &SharedStore, n: u64) -> bool {
     false
 }
 
-/// Whether a path is somewhere the store may delete (inside its root).
-pub fn inside(root: &Path, path: &Path) -> bool {
-    path.starts_with(root) && path != root
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -737,6 +824,60 @@ mod tests {
         drop(held);
         assert!(!store.lock().unwrap().held(a));
         assert!(store.lock().unwrap().remove(a));
+    }
+
+    /// An item of the cache folder's, its file there.
+    fn on_disk(store: &SharedStore, root: &std::path::Path, n: u64) -> (ItemKey, PathBuf) {
+        let key = ItemKey::of("p", &format!("disk-{n}"), None);
+        let dir = root.join(format!("cached-test-{n}"));
+        std::fs::create_dir_all(dir.join("Song")).unwrap();
+        std::fs::write(dir.join("Song/song.ssc"), b"#TITLE:x;").unwrap();
+        assert!(store.lock().unwrap().reserve_disk(9));
+        let mut files = BTreeMap::new();
+        files.insert(RelPathBuf::from("Song/song.ssc"), Stored::Disk(dir.join("Song/song.ssc")));
+        store.lock().unwrap().insert(
+            key,
+            Origin {
+                plugin: "p".into(),
+                item: format!("disk-{n}"),
+                revision: None,
+                reach: Reach::Keep,
+            },
+            Assembled {
+                files,
+                memory: 0,
+                disk: 9,
+                owned: vec![dir.clone()],
+            },
+            vec![],
+        );
+        (key, dir)
+    }
+
+    /// An item's folders are deleted after the store's lock is let go,
+    /// never under it (code review 2, plugins 5): the game's thread takes
+    /// the same lock, and once waited on a deletion of an item a fetch
+    /// made room by dropping.
+    #[test]
+    fn an_items_folders_are_deleted_after_the_lock_is_let_go() {
+        let (store, root) = store("unlocked", SMALL);
+        let (key, dir) = on_disk(&store, &root, 1);
+        {
+            let mut s = store.lock().unwrap();
+            assert!(s.remove(key));
+            assert!(dir.exists(), "not deleted under the lock");
+        }
+        settled(&store);
+        assert!(!dir.exists(), "deleted once it was let go");
+        // Made room for: the same.
+        let (_, dir) = on_disk(&store, &root, 2);
+        {
+            let mut s = store.lock().unwrap();
+            assert!(s.reserve_disk(SMALL.disk), "the unheld item dropped");
+            assert!(dir.exists(), "not deleted under the lock");
+        }
+        settled(&store);
+        assert!(!dir.exists());
     }
 
     #[test]
