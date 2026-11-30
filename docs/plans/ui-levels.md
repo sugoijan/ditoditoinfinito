@@ -2192,3 +2192,28 @@ default settings; load average 35 to 80 during the runs):
 | Limit jumps | 0.26–0.28 s / 95–105 ms | 0.22 s / 50–52 ms |
 
 The web's numbers are in the round's note (`target/scratch/mp/ch/NOTE.md`).
+
+**A skin's load on a machine at its limits** (the coordinator's
+addition: `choosers_offscreen` and `options_levels_offscreen` once waited
+for Infinito in vain at a load average of about 90). Reproduced without
+loading the machine (`crates/desktop/tests/skin_load_deadline.rs`):
+
+- A skin read whose thread the system refuses, or whose read panics,
+  ends as "no skin" (the state those tests were stuck in); it said
+  nothing. It now says why (`library::noteskins::lua_stops`), and the
+  offscreen tests waiting for a skin fail at once with it, or after at
+  most `common::SKIN_FRAMES` frames, instead of waiting for hours.
+- The skin's Lua has 5 s of the host's clock for a whole load
+  (`ddi_noteskin::lua::LoadBudget`) and 50 ms a frame of a play
+  (`FrameBudget`). On a slow or busy device a load runs out of it and
+  Infinito is built without its Lua (a few fallback images, none of its
+  components) in Options' preview, a chooser's tiles (kept so for the
+  session) and a play; the stop counts as a strike, the second turns the
+  skin's Lua off for the run, and on the web an imported skin is marked
+  broken in its stored record for good. Not changed in this round (the
+  limits are the sandbox's, `docs/plans/lua.md`; a retry or a limit in
+  fuel alone would lengthen how long a hostile skin holds desktop's UI
+  thread, where the second pass runs): for a round of its own, a
+  deadline alone never striking nor marking a skin broken, the load's
+  limit in fuel with the wall clock a far backstop, and desktop's second
+  pass given pauses or a thread.
