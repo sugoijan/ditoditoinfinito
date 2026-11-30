@@ -2094,3 +2094,44 @@ fn options_makes_its_rows_once_a_change() {
     // chooser's rows made one by one).
     assert_eq!([change, drag, behind, touch], [1, 1, 2, 2]);
 }
+
+/// A chooser tells the debug state what it is when that changes (a still
+/// drawn, a live tile in, the focus), not at every frame between: the
+/// state read the same.
+#[test]
+fn a_chooser_tells_its_state_when_it_changes() {
+    use super::chooser::PUBLISHED;
+    let mut r = rig([1280.0, 720.0], DESIGN);
+    r.model.borrow_mut().world.noteskins = (0..3)
+        .map(|i| (format!("bundled:S{i}"), format!("Skin {i}")))
+        .collect();
+    r.section("Arrows");
+    r.row("noteskin");
+    r.h.key("Enter", "Enter");
+    r.h.run(0.2);
+    let asked = stills_asked(&r).expect("stills");
+    // Its pictures in, live tile and all.
+    PUBLISHED.set(0);
+    draw_all(&asked, true);
+    // The stills in at a frame, the live tile at the next.
+    r.h.frame(1.0 / 60.0);
+    r.h.frame(1.0 / 60.0);
+    let drawn = PUBLISHED.get();
+    let state = chooser(&r).expect("the chooser");
+    assert_eq!(state.drawn, state.tiles.len());
+    assert_eq!(state.live, 1);
+    // A second of frames with nothing new.
+    PUBLISHED.set(0);
+    for _ in 0..60 {
+        r.h.frame(1.0 / 60.0);
+    }
+    let idle = PUBLISHED.get();
+    assert_eq!(chooser(&r).as_ref(), Some(&state));
+    // The focus moved: told.
+    PUBLISHED.set(0);
+    r.h.key("ArrowRight", "ArrowRight");
+    let moved = PUBLISHED.get();
+    assert_eq!(chooser(&r).unwrap().focus, state.focus + 1);
+    // Before 2026-11-30's cleanup: 2, 60 and 1 (told at every frame).
+    assert_eq!([drawn, idle, moved], [2, 0, 1]);
+}

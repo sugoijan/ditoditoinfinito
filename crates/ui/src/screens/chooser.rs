@@ -370,6 +370,13 @@ pub struct ChooserDialog {
     reduced: bool,
 }
 
+#[cfg(test)]
+thread_local! {
+    /// How many times a chooser told the debug state what it is, on this
+    /// thread, for the tests that count them.
+    pub(crate) static PUBLISHED: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+}
+
 /// However the dialog goes (its own Back, a `surface` closing it, its
 /// page dropped), Options is uncovered: the debug state's chooser goes
 /// with it (its tiles go with [`ChooserDialog::alive`]).
@@ -735,6 +742,9 @@ impl ChooserDialog {
                 })
                 .collect()
         };
+        if drawn.is_empty() {
+            return;
+        }
         for i in drawn {
             if self.shown[i] {
                 self.live_shown[i] = true;
@@ -882,11 +892,16 @@ impl ChooserDialog {
         v
     }
 
+    /// The debug state's chooser, as it is now: told at every change of
+    /// what it says (a tile drawn or gone live, the focus, a pick, a new
+    /// layout), never in between.
     fn publish(&self) {
         let mut st = self.env.state.borrow_mut();
         if self.done {
             return;
         }
+        #[cfg(test)]
+        PUBLISHED.set(PUBLISHED.get() + 1);
         st.chooser = Some(super::ChooserState {
             rows: self.spec.groups.iter().map(|g| g.id.clone()).collect(),
             tiles: self.spec.tiles.iter().map(|t| t.label.clone()).collect(),
@@ -1041,6 +1056,7 @@ impl Screen for ChooserDialog {
         if self.env.reduced() != self.reduced && !self.done {
             self.reduced = self.env.reduced();
             self.relive(root, cx);
+            self.publish();
         }
         self.fill_in(root, cx);
     }
