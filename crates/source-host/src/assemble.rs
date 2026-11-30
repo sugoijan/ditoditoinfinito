@@ -260,15 +260,14 @@ impl Incoming {
                 }
                 let mut whole = self.take();
                 let (_, stored) = whole.files.pop_first().expect("one part");
+                // No early return from here: what `take` moved out is let
+                // go below whatever comes of it (code review 2, plugins 6).
                 let result = match &stored {
-                    Stored::Memory(data) => {
-                        expand(&Mem(data), &self.store, legacy)
-                    }
-                    Stored::Disk(file) => {
-                        let f = std::fs::File::open(file)
-                            .map_err(|e| Reject::Unreadable(e.to_string()))?;
-                        expand(&Disk::new(f)?, &self.store, legacy)
-                    }
+                    Stored::Memory(data) => expand(&Mem(data), &self.store, legacy),
+                    Stored::Disk(file) => std::fs::File::open(file)
+                        .map_err(|e| Reject::Unreadable(e.to_string()))
+                        .and_then(Disk::new)
+                        .and_then(|d| expand(&d, &self.store, legacy)),
                 };
                 // The archive itself is let go.
                 release(&self.store, whole.memory, whole.disk);
@@ -794,6 +793,38 @@ mod tests {
         assert_eq!(incoming.chunk("c.ogg", 10, 0, false, b"abcdef"), Err(Reject::TooLarge));
         drop(incoming);
         assert_eq!(store.lock().unwrap().usage().disk, 0);
+    }
+
+    /// An archive streamed to the cache folder (past the item's memory)
+    /// that cannot be opened at its end gives back what it reserved and
+    /// its folder (code review 2, plugins 6): the open's error once left
+    /// before either, the reservations moved out of the fetch already.
+    #[test]
+    fn an_archive_on_disk_that_cannot_be_opened_keeps_nothing() {
+        let limits = StoreLimits {
+            item_memory: 16,
+            memory: 1 << 20,
+            disk: 1 << 20,
+        };
+        let store = store("lost-archive", limits);
+        let bytes = zip::write_stored(&[("Song/song.ssc", SSC.as_bytes())]).unwrap();
+        let mut incoming = Incoming::new(store.clone());
+        send(&mut incoming, "pack.zip", &bytes, 100);
+        assert_eq!(store.lock().unwrap().usage().disk, bytes.len() as u64);
+        let folder = incoming.folder.clone().expect("on disk");
+        std::fs::remove_file(folder.join("pack.zip")).unwrap();
+        let r = incoming.finish(
+            &Delivery::Archive {
+                path: "pack.zip".into(),
+                bytes: bytes.len() as u64,
+            },
+            &Deliver::Memory { budget: 16 },
+            &ddi_library::legacy::none,
+        );
+        assert!(matches!(r, Err(Reject::Unreadable(_))), "{r:?}");
+        let usage = store.lock().unwrap().usage();
+        assert_eq!((usage.memory, usage.disk), (0, 0));
+        assert!(!folder.exists());
     }
 
     #[test]
