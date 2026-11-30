@@ -15,7 +15,7 @@ The Rust libraries (crates) compiled into Dito Dito Infinito, each with its lice
 | anyhow | 1.0.105 | MIT OR Apache-2.0 | MIT | [1](#notice-1) |
 | arrayref | 0.3.9 | BSD-2-Clause | BSD-2-Clause | [3](#notice-3) |
 | arrayvec | 0.7.8 | MIT OR Apache-2.0 | MIT | [4](#notice-4) |
-| barbed-emotes | 0.0.8 | MIT OR Apache-2.0 | MIT | [5](#notice-5) |
+| barbed-emotes | 0.0.9 | MIT OR Apache-2.0 | MIT | [5](#notice-5) |
 | bit-set | 0.10.0 | Apache-2.0 OR MIT | MIT | [6](#notice-6) |
 | bit-vec | 0.9.1 | Apache-2.0 OR MIT | MIT | [7](#notice-7) |
 | bitflags | 2.13.2 | MIT OR Apache-2.0 | MIT | [8](#notice-8) |
@@ -85,7 +85,7 @@ The Rust libraries (crates) compiled into Dito Dito Infinito, each with its lice
 | lock_api | 0.4.14 | MIT OR Apache-2.0 | MIT | [43](#notice-43) |
 | log | 0.4.35 | MIT OR Apache-2.0 | MIT | [8](#notice-8) |
 | lru | 0.16.4 | MIT | MIT | [44](#notice-44) |
-| lunita | 0.1.2 | MIT | MIT | [1](#notice-1) |
+| lunita | 0.1.3 | MIT | MIT | [1](#notice-1) |
 | lzma-rust2 | 0.25.0 | Apache-2.0 | Apache-2.0 | [14](#notice-14) |
 | memchr | 2.8.3 | Unlicense OR MIT | MIT | [45](#notice-45) |
 | memmap2 | 0.9.12 | MIT OR Apache-2.0 | MIT | [46](#notice-46) |
@@ -204,7 +204,7 @@ The Rust libraries (crates) compiled into Dito Dito Infinito, each with its lice
 | audioadapter | 5.0.0 | MIT OR Apache-2.0 | MIT | [86](#notice-86) |
 | audioadapter-buffers | 5.2.0 | MIT OR Apache-2.0 | MIT | [86](#notice-86) |
 | audioadapter-sample | 5.2.0 | MIT OR Apache-2.0 | MIT | [86](#notice-86) |
-| barbed-emotes | 0.0.8 | MIT OR Apache-2.0 | MIT | [5](#notice-5) |
+| barbed-emotes | 0.0.9 | MIT OR Apache-2.0 | MIT | [5](#notice-5) |
 | base64 | 0.23.1 | MIT OR Apache-2.0 | MIT | [87](#notice-87) |
 | base64ct | 1.8.3 | Apache-2.0 OR MIT | MIT | [88](#notice-88) |
 | bit-set | 0.10.0 | Apache-2.0 OR MIT | MIT | [6](#notice-6) |
@@ -330,7 +330,7 @@ The Rust libraries (crates) compiled into Dito Dito Infinito, each with its lice
 | lock_api | 0.4.14 | MIT OR Apache-2.0 | MIT | [43](#notice-43) |
 | log | 0.4.35 | MIT OR Apache-2.0 | MIT | [8](#notice-8) |
 | lru | 0.16.4 | MIT | MIT | [44](#notice-44) |
-| lunita | 0.1.2 | MIT | MIT | [1](#notice-1) |
+| lunita | 0.1.3 | MIT | MIT | [1](#notice-1) |
 | lzma-rust2 | 0.25.0 | Apache-2.0 | Apache-2.0 | [14](#notice-14) |
 | mach2 | 0.6.0 | BSD-2-Clause OR MIT OR Apache-2.0 | MIT | [129](#notice-129) |
 | memchr | 2.8.3 | Unlicense OR MIT | MIT | [45](#notice-45) |
@@ -559,7 +559,7 @@ The Rust libraries (crates) compiled into Dito Dito Infinito, each with its lice
 
 <a id="notice-1"></a>
 
-### 1. MIT — adler2 2.0.1, allocator-api2 0.2.21, anyhow 1.0.105, fastrand 2.5.0, gc-arena 0.7.0, glow 0.17.0, glyphon 0.12.0, itoa 1.0.19, lazy_static 1.5.1, linux-raw-sys 0.12.1, linux-raw-sys 0.4.15, lunita 0.1.2, once_cell 1.21.4, pin-project 1.2.0, pin-project-lite 0.2.18, pinned 0.1.0, polling 3.11.0, raw-window-metal 1.1.0, rtrb 0.4.1, rustc-hash 1.1.0, rustc-hash 2.1.3, rustix 0.38.44, rustix 1.1.6, serde 1.0.229, serde_core 1.0.229, serde_json 1.0.154, siphasher 1.0.4, smol_str 0.2.2, smol_str 0.3.7, thiserror 1.0.69, thiserror 2.0.21, tinyvec 1.13.3, unic-langid 0.9.6, unic-langid-impl 0.9.6, unicode-ident 1.0.27, utf8-zero 0.8.1, winnow 1.0.5, x11-dl 2.21.0, zmij 1.0.23
+### 1. MIT — adler2 2.0.1, allocator-api2 0.2.21, anyhow 1.0.105, fastrand 2.5.0, gc-arena 0.7.0, glow 0.17.0, glyphon 0.12.0, itoa 1.0.19, lazy_static 1.5.1, linux-raw-sys 0.12.1, linux-raw-sys 0.4.15, lunita 0.1.3, once_cell 1.21.4, pin-project 1.2.0, pin-project-lite 0.2.18, pinned 0.1.0, polling 3.11.0, raw-window-metal 1.1.0, rtrb 0.4.1, rustc-hash 1.1.0, rustc-hash 2.1.3, rustix 0.38.44, rustix 1.1.6, serde 1.0.229, serde_core 1.0.229, serde_json 1.0.154, siphasher 1.0.4, smol_str 0.2.2, smol_str 0.3.7, thiserror 1.0.69, thiserror 2.0.21, tinyvec 1.13.3, unic-langid 0.9.6, unic-langid-impl 0.9.6, unicode-ident 1.0.27, utf8-zero 0.8.1, winnow 1.0.5, x11-dl 2.21.0, zmij 1.0.23
 
 ```text
 Permission is hereby granted, free of charge, to any
@@ -686,7 +686,7 @@ DEALINGS IN THE SOFTWARE.
 
 <a id="notice-5"></a>
 
-### 5. MIT — barbed-emotes 0.0.8
+### 5. MIT — barbed-emotes 0.0.9
 
 ```text
 MIT License
