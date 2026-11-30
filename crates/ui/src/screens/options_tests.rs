@@ -98,6 +98,7 @@ struct Rig {
     fake: Rc<Fake>,
     /// The screen's feed (rows from outside a call).
     feed: OptionsFeed,
+    env: Env,
 }
 
 /// Options on stored settings at Advanced: every row, as these tests
@@ -123,6 +124,7 @@ fn rig_full(size: [f32; 2], design: [f32; 2], level: Level, base: Option<Surface
         Rc::new(|s: &str| ddi_library::search::Fold::nfkd(&ddi_library::search::Nfkd, s));
     let env = Env::new(Rc::new(Plain), fold);
     let state = env.state.clone();
+    let kept_env = env.clone();
     let world = World {
         pads_supported: true,
         sample: Sample::Ready,
@@ -156,6 +158,7 @@ fn rig_full(size: [f32; 2], design: [f32; 2], level: Level, base: Option<Surface
         model,
         fake,
         feed,
+        env: kept_env,
     }
 }
 
@@ -1900,4 +1903,40 @@ fn a_chooser_follows_a_phone_turned_upright() {
     assert!(panel[3] - panel[1] > sideways[3] - sideways[1], "{panel:?} {sideways:?}");
     let again = stills_asked(&r).expect("stills");
     assert_ne!(again.stills[0].size, first.stills[0].size, "the stills at the new size");
+}
+
+/// A chooser with nothing moving (Judgment words) lets an idle shell
+/// rest: opened before Options made its renderers ahead, no frame keeps
+/// coming (review 2, finding 8).
+#[test]
+fn an_idle_chooser_lets_the_shell_rest() {
+    let mut r = rig([1280.0, 720.0], DESIGN);
+    r.section("Screen");
+    r.row("ddi.words");
+    r.h.key("Enter", "Enter");
+    r.h.run(0.5);
+    assert!(chooser(&r).is_some());
+    let frames = r.h.run_on_demand(3.0);
+    assert!(frames < 20, "{frames} frames in three idle seconds");
+}
+
+/// Reduced motion turned on while a chooser is open: its live tiles go
+/// still at once, asked again without them (review 2, finding 9).
+#[test]
+fn reduced_motion_turned_on_stills_an_open_chooser() {
+    use crate::state::settings::ReducedMotion;
+    let mut r = rig([1280.0, 720.0], DESIGN);
+    r.section("Arrows");
+    r.row("skin.Colors");
+    r.h.key("Enter", "Enter");
+    r.h.run(0.3);
+    let first = stills_asked(&r).expect("stills");
+    draw_all(&first, true);
+    r.h.run(0.2);
+    assert!(chooser(&r).unwrap().live > 0);
+    r.env.follow_motion(ReducedMotion::On, false);
+    r.h.run(0.2);
+    assert_eq!(chooser(&r).unwrap().live, 0);
+    let again = stills_asked(&r).expect("stills");
+    assert!(again.stills.iter().all(|s| !s.live));
 }

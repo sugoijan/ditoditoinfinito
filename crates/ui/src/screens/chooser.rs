@@ -365,6 +365,8 @@ pub struct ChooserDialog {
     alive: Rc<()>,
     /// Where Options says it goes now, followed ([`ChooserArea`]).
     follow: Option<ChooserArea>,
+    /// Reduced motion as the tiles were last asked for.
+    reduced: bool,
 }
 
 /// However the dialog goes (its own Back, a `surface` closing it, its
@@ -393,6 +395,7 @@ impl ChooserDialog {
             .unwrap_or(0);
         let n = spec.tiles.len();
         let alive = Rc::new(());
+        let reduced = env.reduced();
         ChooserDialog {
             env,
             spec,
@@ -413,6 +416,7 @@ impl ChooserDialog {
             done: false,
             alive,
             follow: None,
+            reduced,
         }
     }
 
@@ -1031,6 +1035,11 @@ impl Screen for ChooserDialog {
             *root = self.build(cx);
             super::finish_all(root);
             cx.focus(Self::tile_name(self.focus));
+        }
+        // Reduced motion turned on or off: the live tiles follow at once.
+        if self.env.reduced() != self.reduced && !self.done {
+            self.reduced = self.env.reduced();
+            self.relive(root, cx);
         }
         self.fill_in(root, cx);
     }

@@ -1582,7 +1582,10 @@ impl Screen for OptionsScreen {
 
     /// A frame when the choosers' renderers are to be made ahead.
     fn wake_at(&self) -> Option<f64> {
-        (!self.warmed && self.shell.is_some())
+        // None while a chooser covers Options: it warms only once
+        // uncovered (an idle chooser lets the shell rest).
+        let covered = self.env.state.borrow().chooser.is_some();
+        (!self.warmed && !covered && self.shell.is_some())
             .then(|| self.shown_at.map(|t| t + WARM_AFTER))
             .flatten()
     }
