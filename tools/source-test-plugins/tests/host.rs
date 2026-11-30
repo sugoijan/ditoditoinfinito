@@ -137,6 +137,34 @@ fn until_end(host: &mut Host, op: OpId, within: Duration) -> Vec<Event> {
     panic!("operation {op} did not end within {within:?}: {out:#?}");
 }
 
+/// Events until every one of `ops` ended (at most `within`).
+fn until_all(host: &mut Host, ops: &[OpId], within: Duration) -> Vec<Event> {
+    let deadline = Instant::now() + within;
+    let mut out = Vec::new();
+    let mut left: BTreeSet<OpId> = ops.iter().copied().collect();
+    while Instant::now() < deadline {
+        let Some(e) = host.wait_event(Duration::from_millis(50)) else {
+            continue;
+        };
+        if let Some(op) = e.ends() {
+            left.remove(&op);
+        }
+        out.push(e);
+        if left.is_empty() {
+            return out;
+        }
+    }
+    panic!("operations {left:?} did not end within {within:?}: {out:#?}");
+}
+
+/// The event that ended `op`.
+fn end_of(events: &[Event], op: OpId) -> &Event {
+    events
+        .iter()
+        .find(|e| e.ends() == Some(op))
+        .unwrap_or_else(|| panic!("{op} did not end: {events:#?}"))
+}
+
 /// Events until the plugin's process ends.
 fn until_stopped(host: &mut Host, within: Duration) -> (Vec<Event>, Stop, bool, Option<String>) {
     let deadline = Instant::now() + within;
@@ -1031,4 +1059,112 @@ fn a_request_right_after_a_stop_is_always_answered() {
     let events = until_end(h, op, LONG);
     assert!(done(&events), "{events:#?}");
     assert_eq!(h.strikes("example"), 0);
+}
+
+/// Asked while a plugin's process shuts down, every request is served by
+/// the next process, in order (code review 2, plugins 1). The thread once
+/// started that process with only the first of them and left the rest
+/// for a process each, so a second request waited for the first's whole
+/// idle time: longer here than the test waits, it would never end.
+#[test]
+fn requests_asked_while_a_process_shuts_down_are_all_served_by_the_next() {
+    let mut t = timeouts();
+    t.idle = Duration::from_secs(600);
+    let mut r = rig("carried", &[], &["example"], StoreLimits::default(), t);
+    let h = &mut r.host;
+    let op = h.request("example", search("", 5));
+    until_end(h, op, LONG);
+    h.stop("example");
+    let ops = [
+        h.request("example", search("song 1", 5)),
+        h.request("example", search("song 2", 5)),
+        h.request("example", Request::Describe { item: "song-3".into() }),
+    ];
+    let events = until_all(h, &ops, LONG);
+    assert!(matches!(end_of(&events, ops[0]), Event::Done { .. }), "{events:#?}");
+    assert!(matches!(end_of(&events, ops[1]), Event::Done { .. }), "{events:#?}");
+    assert!(matches!(end_of(&events, ops[2]), Event::Item { .. }), "{events:#?}");
+    // One process for all three: one Ready after the stop.
+    let ready = events.iter().filter(|e| matches!(e, Event::Ready { .. })).count();
+    assert_eq!(ready, 1, "{events:#?}");
+    assert_eq!(h.strikes("example"), 0);
+}
+
+/// A cancel of a request parked for the next process (asked while its
+/// process shut down) fails it as cancelled at once, and it never runs:
+/// the first parked and a later one (plugins 1, first pass 2). Before,
+/// the cancel reached a process that did not have it and was let go.
+#[test]
+fn a_cancel_of_a_request_parked_for_the_next_process_fails_it_and_it_never_runs() {
+    let mut t = timeouts();
+    t.idle = Duration::from_secs(600);
+    let mut r = rig("parked-cancel", &[], &["example"], StoreLimits::default(), t);
+    let store = r.host.store().clone();
+    let h = &mut r.host;
+    let op = h.request("example", search("", 5));
+    until_end(h, op, LONG);
+    // The first parked, cancelled.
+    h.stop("example");
+    let first = h.request("example", fetch("song-6", None));
+    h.cancel(first);
+    let kept = h.request("example", fetch("song-4", None));
+    // A later one parked, cancelled.
+    let later = h.request("example", fetch("song-5", None));
+    h.cancel(later);
+    let events = until_all(h, &[first, kept, later], LONG);
+    for op in [first, later] {
+        assert!(
+            matches!(
+                end_of(&events, op),
+                Event::Failed { failure: Failure::Host(HostFailure::Cancelled), .. }
+            ),
+            "{events:#?}"
+        );
+    }
+    assert!(matches!(end_of(&events, kept), Event::Fetched { .. }), "{events:#?}");
+    // Nothing of theirs ran: a request after them ends, and neither is in
+    // the store.
+    let op = h.request("example", search("song", 5));
+    assert!(matches!(until_end(h, op, LONG).last(), Some(Event::Done { .. })));
+    let s = store.lock().unwrap();
+    assert!(s.origin(ItemKey::of("example", "song-4", None)).is_some());
+    for item in ["song-5", "song-6"] {
+        assert!(s.origin(ItemKey::of("example", item, None)).is_none(), "{item} never fetched");
+    }
+}
+
+/// The game's exit with requests parked for a plugin's next process
+/// starts no process for them: they fail as stopped, and the host's
+/// shutdown ends with the one process it had (plugins 1). The plugin here
+/// says Bye and does not exit, so its process ends at its stop's time,
+/// with the requests and the exit's stop still unread behind it.
+#[test]
+fn shutting_down_with_requests_parked_starts_no_process_and_fails_them_as_stopped() {
+    let mut t = timeouts();
+    t.idle = Duration::from_secs(600);
+    let mut r = rig("parked-exit", &["slow-exit"], &["slow-exit"], StoreLimits::default(), t);
+    let h = &mut r.host;
+    let op = h.request("slow-exit", search("", 5));
+    until_end(h, op, LONG);
+    h.stop("slow-exit");
+    let ops = [
+        h.request("slow-exit", search("", 5)),
+        h.request("slow-exit", search("", 5)),
+    ];
+    h.shutdown();
+    let mut events = Vec::new();
+    while let Some(e) = h.try_event() {
+        events.push(e);
+    }
+    for op in ops {
+        assert!(
+            matches!(
+                end_of(&events, op),
+                Event::Failed { failure: Failure::Host(HostFailure::Stopped), .. }
+            ),
+            "{events:#?}"
+        );
+    }
+    let stopped = events.iter().filter(|e| matches!(e, Event::Stopped { .. })).count();
+    assert_eq!(stopped, 1, "only the process it had: {events:#?}");
 }

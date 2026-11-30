@@ -5,9 +5,9 @@
 //! do for a while. Every operation still running when the process ends
 //! fails with why; an abnormal end counts toward the plugin's three.
 
-use std::collections::{BTreeMap, VecDeque};
+use std::collections::BTreeMap;
 use std::sync::atomic::Ordering;
-use std::sync::mpsc::{Receiver, RecvTimeoutError, Sender};
+use std::sync::mpsc::{Receiver, RecvTimeoutError, Sender, TryRecvError};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
@@ -102,6 +102,8 @@ struct Session<'a> {
     /// The host stopped it: how many of [`Session::later`] were asked
     /// before (they fail as stopped; those after are for the next).
     stopped_at: Option<usize>,
+    /// The host let go of the thread (dropped its end of the commands).
+    gone: bool,
     heard: Instant,
     idle_since: Instant,
     /// When the process was first seen exited (its output may stay open:
@@ -132,56 +134,105 @@ impl Supervisor {
     /// once ended with the stop, and a request sent between the stop's
     /// end being told and the thread's end, or behind the stop in the
     /// channel, was never read: no answer at all.)
+    ///
+    /// Everything waiting when a process is started goes to it, in order
+    /// (code review 2, plugins 1: the thread once started a process with
+    /// the first command alone and left the rest for a process each, a
+    /// whole idle time apart, their cancels let go); a cancel of a command
+    /// still waiting fails it at once, and once the host has let go no
+    /// process is started: what waits fails as stopped.
     pub(crate) fn run(self) {
-        let mut queued: VecDeque<Command> = VecDeque::new();
+        let mut queued: Vec<Command> = Vec::new();
         loop {
-            let command = match queued.pop_front() {
-                Some(c) => c,
-                None => match self.commands.recv() {
-                    Ok(c) => c,
+            if queued.is_empty() {
+                match self.commands.recv() {
+                    Ok(c) => queued.push(c),
                     Err(_) => return,
-                },
-            };
-            match command {
-                // No process: nothing to stop. (Read only with nothing
-                // queued: what comes after it is for the next process.)
-                Command::Stop => {}
-                // Nothing runs: an operation that ended already.
-                Command::Cancel { .. } => {}
-                Command::Start | Command::Op { .. } => {
-                    if self.state.is_off() {
-                        if let Command::Op { op, .. } = command {
-                            self.fail(op, HostFailure::OffForTheRun, None);
-                        }
-                        continue;
-                    }
-                    let (before, after) = self.session(command);
-                    queued.extend(before);
-                    queued.extend(after);
                 }
+            }
+            let mut gone = false;
+            loop {
+                match self.commands.try_recv() {
+                    Ok(c) => queued.push(c),
+                    Err(TryRecvError::Empty) => break,
+                    Err(TryRecvError::Disconnected) => {
+                        gone = true;
+                        break;
+                    }
+                }
+            }
+            let work = self.settle(std::mem::take(&mut queued));
+            if gone {
+                self.fail_all(work, HostFailure::Stopped);
+                return;
+            }
+            if work.is_empty() {
+                continue;
+            }
+            if self.state.is_off() {
+                self.fail_all(work, HostFailure::OffForTheRun);
+                continue;
+            }
+            let (after, gone) = self.session(work);
+            if gone {
+                self.fail_all(after, HostFailure::Stopped);
+                return;
+            }
+            queued = after;
+        }
+    }
+
+    /// Commands waiting with no process: a cancel fails its operation at
+    /// once (it never runs), a stop with nothing before it has nothing to
+    /// stop, and the rest goes to the process started for it, in order
+    /// (a stop among them shuts it down there, as it would any process).
+    fn settle(&self, commands: Vec<Command>) -> Vec<Command> {
+        let mut out: Vec<Command> = Vec::new();
+        for command in commands {
+            match command {
+                Command::Cancel { op } => {
+                    if let Some(i) = out
+                        .iter()
+                        .position(|c| matches!(c, Command::Op { op: o, .. } if *o == op))
+                    {
+                        out.remove(i);
+                        self.fail(op, HostFailure::Cancelled, None);
+                    }
+                }
+                Command::Stop if out.is_empty() => {}
+                c => out.push(c),
+            }
+        }
+        out
+    }
+
+    /// Fails every operation among `commands` with `why`.
+    fn fail_all(&self, commands: Vec<Command>, why: HostFailure) {
+        for c in commands {
+            if let Command::Op { op, .. } = c {
+                self.fail(op, why.clone(), None);
             }
         }
     }
 
-    /// One process, from its start to its end: the commands left for the
-    /// next, those asked before the host stopped it (none where it did:
-    /// they fail as stopped) and those asked after its stop.
-    fn session(&self, first: Command) -> (Vec<Command>, Vec<Command>) {
+    /// One process, from its start to its end, given `work` (operations
+    /// and a start, in order): the commands left for the next process
+    /// (those asked before the host stopped it fail as stopped), and
+    /// whether the host let go of the thread meanwhile.
+    fn session(&self, work: Vec<Command>) -> (Vec<Command>, bool) {
         let conn = match Connection::spawn(&self.plugin.executable, &self.plugin.dir) {
             Ok(c) => c,
             Err(e) => {
                 let why = Stop::StartFailed(e.to_string());
                 let off = self.strike(&why);
-                if let Command::Op { op, .. } = first {
-                    self.fail(op, why.failure(), None);
-                }
+                self.fail_all(work, why.failure());
                 self.emit(Event::Stopped {
                     plugin: self.plugin.id().to_string(),
                     why,
                     off,
                     diagnostics: None,
                 });
-                return (Vec::new(), Vec::new());
+                return (Vec::new(), false);
             }
         };
         let now = Instant::now();
@@ -196,6 +247,7 @@ impl Supervisor {
             idle_since: now,
             exit_seen: None,
             stopped_at: None,
+            gone: false,
         };
         let id = self.plugin.id();
         let hello = AppMessage::Hello {
@@ -214,10 +266,10 @@ impl Supervisor {
             if let Err(stop) = s.send(&hello) {
                 return stop;
             }
-            if let Command::Op { op, request } = first
-                && let Err(stop) = s.accept(op, request)
-            {
-                return stop;
+            for command in work {
+                if let Err(stop) = s.command(command) {
+                    return stop;
+                }
             }
             loop {
                 match s.conn.incoming.recv_timeout(TICK) {
@@ -249,22 +301,17 @@ impl Supervisor {
                     }
                     Err(RecvTimeoutError::Timeout) => {}
                 }
-                while let Ok(command) = self.commands.try_recv() {
-                    let result = match command {
-                        Command::Stop => {
-                            s.stopped_at.get_or_insert(s.later.len());
-                            s.shut_down(Stop::Asked)
+                loop {
+                    let result = match self.commands.try_recv() {
+                        Ok(command) => s.command(command),
+                        Err(TryRecvError::Empty) => break,
+                        // The host let go: the process is shut down as at
+                        // a stop, and nothing is started after it.
+                        Err(TryRecvError::Disconnected) if !s.gone => {
+                            s.gone = true;
+                            s.command(Command::Stop)
                         }
-                        Command::Cancel { op } => s.cancel(op),
-                        Command::Start => Ok(()),
-                        Command::Op { op, request } => {
-                            if matches!(s.phase, Phase::Stopping(..)) {
-                                s.later.push(Command::Op { op, request });
-                                Ok(())
-                            } else {
-                                s.accept(op, request)
-                            }
-                        }
+                        Err(TryRecvError::Disconnected) => break,
                     };
                     if let Err(stop) = result {
                         return stop;
@@ -276,16 +323,15 @@ impl Supervisor {
             }
         })();
         let stopped = s.stopped_at.is_some();
+        let gone = s.gone;
         let (before, after) = s.finish(end);
-        if !stopped {
-            return (before, after);
+        if stopped {
+            self.fail_all(before, HostFailure::Stopped);
+            return (after, gone);
         }
-        for c in before {
-            if let Command::Op { op, .. } = c {
-                self.fail(op, HostFailure::Stopped, None);
-            }
-        }
-        (Vec::new(), after)
+        let mut next = before;
+        next.extend(after);
+        (next, gone)
     }
 
     /// Counts `why` toward the plugin's strikes where it is one, and
@@ -453,9 +499,38 @@ impl Session<'_> {
         self.send(&message)
     }
 
+    /// One command of the host's, as it comes.
+    fn command(&mut self, command: Command) -> Result<(), Stop> {
+        match command {
+            Command::Stop => {
+                self.stopped_at.get_or_insert(self.later.len());
+                self.shut_down(Stop::Asked)
+            }
+            Command::Cancel { op } => self.cancel(op),
+            Command::Start => Ok(()),
+            // Shutting down: put off for the next process.
+            Command::Op { op, request } => self.accept(op, request),
+        }
+    }
+
     fn cancel(&mut self, op: OpId) -> Result<(), Stop> {
         if let Some(i) = self.waiting.iter().position(|(o, _)| *o == op) {
             self.waiting.remove(i);
+            self.sup.fail(op, HostFailure::Cancelled, None);
+            return Ok(());
+        }
+        // Put off for the next process: it never runs.
+        if let Some(i) = self
+            .later
+            .iter()
+            .position(|c| matches!(c, Command::Op { op: o, .. } if *o == op))
+        {
+            self.later.remove(i);
+            if let Some(at) = &mut self.stopped_at
+                && i < *at
+            {
+                *at -= 1;
+            }
             self.sup.fail(op, HostFailure::Cancelled, None);
             return Ok(());
         }
@@ -813,10 +888,9 @@ impl Session<'_> {
         Ok(())
     }
 
-    /// The process's end: killed where it still runs, every operation
-    /// failed with why, the plugin's strikes counted. The commands asked
-    /// while it ended, for the next process.
-    /// The process ended for `why`: what it was running failed, and the
+    /// The process's end, for `why`: killed where it still runs, every
+    /// operation it was running failed with why, the plugin's strikes
+    /// counted. Returns the
     /// commands for later, as those asked before the host's stop (all of
     /// them where it did not stop it) and those after.
     fn finish(mut self, why: Stop) -> (Vec<Command>, Vec<Command>) {
