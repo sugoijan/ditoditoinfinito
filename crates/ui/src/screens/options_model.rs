@@ -122,6 +122,64 @@ pub struct World {
 }
 
 impl World {
+    /// Equal but for the controller hints, which word the rows (the lane
+    /// cover's help) and never choose their values: what the rows'
+    /// defaults are kept by (`OptionsModel::default_values`). Every field
+    /// is named, so a new one is compared too.
+    fn same_but_hints(&self, o: &World) -> bool {
+        let World {
+            platform,
+            noteskins,
+            noteskins_listed,
+            announcers,
+            made_announcers,
+            announcer_offers,
+            default_lua_off,
+            skin_parameters,
+            library_styles,
+            connected,
+            hints: _,
+            pads_supported,
+            sample,
+            imported,
+            shared,
+            plays,
+            importing,
+            importing_plays,
+            folders,
+            library_note,
+            sharing,
+            share_url,
+            privacy_signal,
+            twitch,
+            sections,
+        } = self;
+        *platform == o.platform
+            && *noteskins == o.noteskins
+            && *noteskins_listed == o.noteskins_listed
+            && *announcers == o.announcers
+            && *made_announcers == o.made_announcers
+            && *announcer_offers == o.announcer_offers
+            && *default_lua_off == o.default_lua_off
+            && *skin_parameters == o.skin_parameters
+            && *library_styles == o.library_styles
+            && *connected == o.connected
+            && *pads_supported == o.pads_supported
+            && *sample == o.sample
+            && *imported == o.imported
+            && *shared == o.shared
+            && *plays == o.plays
+            && *importing == o.importing
+            && *importing_plays == o.importing_plays
+            && *folders == o.folders
+            && *library_note == o.library_note
+            && *sharing == o.sharing
+            && *share_url == o.share_url
+            && *privacy_signal == o.privacy_signal
+            && *twitch == o.twitch
+            && *sections == o.sections
+    }
+
     /// Whether row `id` is one of a section the shell adds
     /// ([`World::sections`]): the shell's to carry out
     /// (`super::options_shell::OptionsPlatform::section_row`).
@@ -398,6 +456,13 @@ pub enum Act {
     Terms,
 }
 
+#[cfg(test)]
+thread_local! {
+    /// How many times every row was made ([`OptionsModel::sections`]) on
+    /// this thread, for the tests that count them.
+    pub(crate) static SECTIONS_BUILT: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+}
+
 pub struct OptionsModel {
     pub settings: Settings,
     pub world: World,
@@ -414,6 +479,44 @@ pub struct OptionsModel {
     /// A row the screen focuses once (a section's Show), taken by the next
     /// [`OptionsModel::data`].
     focus: std::cell::Cell<Option<(String, String)>>,
+    /// [`OptionsModel::default_values`] as last made, with what they were
+    /// made from: made again only when that changed.
+    defaults: RefCell<Option<(DefaultsFrom, Defaults)>>,
+}
+
+/// Each row's value under the default settings, by id
+/// ([`OptionsModel::default_values`]).
+type Defaults = Rc<HashMap<String, usize>>;
+
+/// What the rows' values under the default settings are made from
+/// ([`OptionsModel::default_values`]): the world, the layouts and what of
+/// the thread's they read (the language and level the rows are worded at,
+/// this device's Room songs ahead, an address's hidden options).
+struct DefaultsFrom {
+    world: World,
+    bind_layout: Layout,
+    preview_layout: Option<String>,
+    thread: DefaultsThread,
+}
+
+/// What of the thread's [`DefaultsFrom`] holds.
+#[derive(Clone, Copy, Debug, PartialEq)]
+struct DefaultsThread {
+    language: &'static str,
+    advanced: bool,
+    room_ahead: RoomAhead,
+    given: (Option<bool>, Option<bool>, Option<bool>),
+}
+
+impl DefaultsThread {
+    fn now() -> DefaultsThread {
+        DefaultsThread {
+            language: ddi_l10n::current().tag,
+            advanced: ddi_l10n::advanced(),
+            room_ahead: crate::state::settings::device_room_ahead(),
+            given: crate::state::settings::given_hidden(),
+        }
+    }
 }
 
 impl OptionsModel {
@@ -426,6 +529,7 @@ impl OptionsModel {
             preview_layout: None,
             transient: false,
             focus: Default::default(),
+            defaults: Default::default(),
         };
         m.follow_style();
         m
@@ -580,6 +684,8 @@ impl OptionsModel {
     /// (`super::options_tree`), then the shell's sections
     /// ([`World::sections`]).
     fn sections(&self) -> Vec<OptionSection> {
+        #[cfg(test)]
+        SECTIONS_BUILT.set(SECTIONS_BUILT.get() + 1);
         let layouts = self.bind_layouts();
         let mut parts: Vec<OptionSection> = vec![
             self.scroll(),
@@ -630,7 +736,29 @@ impl OptionsModel {
     /// the rows shown only under another value too (StepMania's rules,
     /// the covers' heights, the chat's rows), at their defaults. A row
     /// that is not there at the defaults (a known device) has none.
-    fn default_values(&self) -> HashMap<String, usize> {
+    fn default_values(&self) -> Defaults {
+        let thread = DefaultsThread::now();
+        if let Some((made, values)) = &*self.defaults.borrow()
+            && made.thread == thread
+            && made.world.same_but_hints(&self.world)
+            && made.bind_layout == self.bind_layout
+            && made.preview_layout == self.preview_layout
+        {
+            return values.clone();
+        }
+        let values = Rc::new(self.make_default_values());
+        let from = DefaultsFrom {
+            world: self.world.clone(),
+            bind_layout: self.bind_layout.clone(),
+            preview_layout: self.preview_layout.clone(),
+            thread,
+        };
+        *self.defaults.borrow_mut() = Some((from, values.clone()));
+        values
+    }
+
+    /// [`OptionsModel::default_values`], made.
+    fn make_default_values(&self) -> HashMap<String, usize> {
         let revealing = Settings {
             ruleset: ddi_engine::rules::presets::all()
                 .iter()
@@ -654,6 +782,7 @@ impl OptionsModel {
                 preview_layout: self.preview_layout.clone(),
                 transient: true,
                 focus: Default::default(),
+                defaults: Default::default(),
             };
             for o in model.sections().into_iter().flat_map(|s| s.options) {
                 if !matches!(o.kind, OptionKind::Actions(_)) {
@@ -798,6 +927,7 @@ impl OptionsModel {
             preview_layout: self.preview_layout.clone(),
             transient: true,
             focus: Default::default(),
+            defaults: Default::default(),
         };
         copy.change(id, index);
         // A change of the judgment words is shown from the thread's

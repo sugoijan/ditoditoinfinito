@@ -33,6 +33,7 @@ use ddi_l10n::msg::options as m;
 
 use super::Env;
 use super::chooser::{Group, Liveness, Picture, Spec, StillPicture, Tile};
+use super::data::OptionDef;
 use super::options_model::OptionsModel;
 use crate::look::{call, quad};
 use crate::screen::Cx;
@@ -75,11 +76,18 @@ const BRIGHTNESS: [usize; 5] = [0, 4, 8, 12, 20];
 /// Row `id`'s chooser on `model`'s settings.
 pub fn spec(model: &OptionsModel, id: &str) -> Option<Spec> {
     let kind = kind(model, id)?;
+    // Every row the chooser reads, made at once.
+    let ids: &[&str] = match kind {
+        Kind::Behind => &[id, "bg_brightness", "field_filter"],
+        Kind::Touch => &[id, "touch_controls", "touch_size", "touch_hand"],
+        _ => &[id],
+    };
+    let rows: Vec<OptionDef> = model.rows_by_id(ids).collect();
     let row = |id: &str| {
-        model
-            .rows_by_id(&[id])
-            .next()
+        rows.iter()
+            .find(|r| r.id == id)
             .filter(|r| !r.values().is_empty())
+            .cloned()
     };
     let main = row(id)?;
     let still = |id: &str, i: usize| StillPicture::field(model.preview_settings_with(id, i));

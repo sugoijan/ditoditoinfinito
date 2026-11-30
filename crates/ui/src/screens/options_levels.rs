@@ -189,16 +189,24 @@ pub const CHANGED: &str = "advanced.changed.";
 /// Row `id`'s level as [`LEVELS`] gives it: its own entry, else its
 /// family's (the longest prefix); `None` where it has neither.
 pub fn level_of(id: &str) -> Option<Level> {
-    LEVELS
-        .iter()
-        .find(|(k, _)| *k == id)
-        .or_else(|| {
-            LEVELS
-                .iter()
-                .filter(|(k, _)| k.ends_with('.') && id.starts_with(k))
-                .max_by_key(|(k, _)| k.len())
-        })
-        .map(|(_, l)| *l)
+    /// [`LEVELS`] by id, each its first entry, made once (every row asks
+    /// at every change).
+    static BY_ID: std::sync::OnceLock<std::collections::HashMap<&str, Level>> =
+        std::sync::OnceLock::new();
+    let by_id = BY_ID.get_or_init(|| {
+        let mut by_id = std::collections::HashMap::new();
+        for (k, l) in LEVELS {
+            by_id.entry(*k).or_insert(*l);
+        }
+        by_id
+    });
+    by_id.get(id).copied().or_else(|| {
+        LEVELS
+            .iter()
+            .filter(|(k, _)| k.ends_with('.') && id.starts_with(k))
+            .max_by_key(|(k, _)| k.len())
+            .map(|(_, l)| *l)
+    })
 }
 
 /// Whether settings `s` have an Advanced setting changed from its default:
@@ -252,6 +260,33 @@ pub(crate) mod tests {
     use crate::screens::data::{OptionDef, OptionKind, OptionSection, OptionsData, Platform};
     use crate::screens::options_model::{Act, OptionsModel, Reset, World};
     use crate::state::settings::{OffsetProfile, ParamValue};
+
+    /// A row's level by the map is the table's as it was read before
+    /// the map: an id's own entry, else its family's longest.
+    #[test]
+    fn a_rows_level_by_the_map_is_the_tables() {
+        fn scanned(id: &str) -> Option<Level> {
+            LEVELS
+                .iter()
+                .find(|(k, _)| *k == id)
+                .or_else(|| {
+                    LEVELS
+                        .iter()
+                        .filter(|(k, _)| k.ends_with('.') && id.starts_with(k))
+                        .max_by_key(|(k, _)| k.len())
+                })
+                .map(|(_, l)| *l)
+        }
+        let mut ids: Vec<String> = LEVELS.iter().map(|(k, _)| k.to_string()).collect();
+        for (k, _) in LEVELS.iter().filter(|(k, _)| k.ends_with('.')) {
+            ids.push(format!("{k}0"));
+            ids.push(format!("{k}Colors.x"));
+        }
+        ids.extend(["", "unknown", "speedy", "pad", "skin", "advanced.changed.Interface"].map(String::from));
+        for id in &ids {
+            assert_eq!(level_of(id), scanned(id), "{id}");
+        }
+    }
 
     fn rows(d: &OptionsData) -> impl Iterator<Item = &OptionDef> {
         d.sections.iter().flat_map(|s| &s.options)

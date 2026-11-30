@@ -121,7 +121,7 @@ pub fn shell(
 ) -> OptionsShell {
     Rc::new(move |call, cx| {
         follow_hints(&model, cx);
-        let data = call_with(&env, &model, &feed, &platform, call, cx);
+        let data = call_with(&env, &model, &feed, &platform, call, true, cx);
         follow_hints(&model, cx);
         follow_level(&model, cx);
         data
@@ -181,8 +181,12 @@ fn call_with(
     feed: &OptionsFeed,
     platform: &Rc<dyn OptionsPlatform>,
     call: OptionsCall,
+    rows: bool,
     cx: &mut Cx,
 ) -> Option<super::data::OptionsData> {
+    // The rows after the call, where they are shown again and `rows` asks
+    // for them.
+    let data = |m: &OptionsModel| rows.then(|| m.data());
     // A row of the platform's own section.
     let owned = match &call {
         OptionsCall::Change { id, .. } | OptionsCall::Action { id, .. } => {
@@ -192,7 +196,7 @@ fn call_with(
     };
     if owned {
         platform.section_row(&call, cx);
-        return Some(model.borrow().data());
+        return data(&model.borrow());
     }
     let act = match call {
         OptionsCall::Change { id, index } => {
@@ -258,7 +262,7 @@ fn call_with(
             if effect == Effect::Motion {
                 platform.motion(&model.borrow());
             }
-            return Some(model.borrow().data());
+            return data(&model.borrow());
         }
         OptionsCall::Leave => {
             platform.sample(false, model.borrow().settings.volume, cx);
@@ -280,7 +284,7 @@ fn call_with(
         OptionsCall::Action { id, button } => model.borrow_mut().action(&id, button),
     };
     match act {
-        Act::Done => return Some(model.borrow().data()),
+        Act::Done => return data(&model.borrow()),
         Act::Nothing => {}
         Act::Calibrate | Act::Demo { .. } | Act::Studio | Act::Experimental => {
             let volume = model.borrow().settings.volume;
@@ -304,7 +308,7 @@ fn call_with(
         Act::Rejudge => {
             let rules = model.borrow().settings.rules();
             platform.rejudge(&rules);
-            return Some(model.borrow().data());
+            return data(&model.borrow());
         }
         Act::ImportPlays => platform.import_plays(cx),
         Act::AddFolder => platform.add_folder(cx),
@@ -320,7 +324,7 @@ fn call_with(
             if m.world.sample != Sample::None {
                 m.world.sample = if now { Sample::Playing } else { Sample::Ready };
             }
-            return Some(m.data());
+            return data(&m);
         }
         Act::Bind(device) => {
             let (layout, controls, standard) = {
@@ -481,7 +485,8 @@ fn chooser_host(
             index,
         };
         follow_hints(&m, cx);
-        let _ = call_with(&env, &m, &f, &p, call, cx);
+        // Its rows are sent below, as they are once it is shown.
+        call_with(&env, &m, &f, &p, call, false, cx);
         // Shown as it is now (a pick of the value chosen changes nothing).
         p.changed(&m.borrow());
         send(&m, &f, cx);

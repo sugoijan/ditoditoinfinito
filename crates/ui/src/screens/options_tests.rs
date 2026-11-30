@@ -2015,3 +2015,87 @@ fn reduced_motion_turned_on_stills_an_open_chooser() {
     let again = stills_asked(&r).expect("stills");
     assert!(again.stills.iter().all(|s| !s.live));
 }
+
+/// How many times Options makes every row (`OptionsModel::sections`) for
+/// one change of a row, one step of a slider's drag, and one pick in each
+/// of the Behind the arrows and Touch controls choosers, the rows shown
+/// and the choosers open the same.
+#[test]
+fn options_makes_its_rows_once_a_change() {
+    use super::options_model::SECTIONS_BUILT;
+    use crate::PointerPhase;
+    fn counted(r: &mut Rig, act: impl FnOnce(&mut Rig)) -> usize {
+        SECTIONS_BUILT.set(0);
+        act(r);
+        SECTIONS_BUILT.get()
+    }
+    let mut r = rig([1280.0, 720.0], DESIGN);
+    // One change of a row (Speed, the first), after the first, which
+    // brings the UI's controller hints into the world.
+    r.h.key("ArrowRight", "ArrowRight");
+    assert_eq!(stored().speed, 2.75);
+    let change = counted(&mut r, |r| {
+        r.h.key("ArrowLeft", "ArrowLeft");
+    });
+    assert_eq!(stored().speed, 2.5);
+    // One step of the volume's drag.
+    r.section("Sound");
+    r.row("volume");
+    r.h.run(0.3);
+    let track = (0..12)
+        .find_map(|i| r.h.ui.bounds(&format!("Option{i}.Track")))
+        .expect("the slider's track");
+    let y = (track[1] + track[3]) / 2.0;
+    let mid = (track[0] + track[2]) / 2.0;
+    // As `r.h.drag` moves (from the track's left end: its right end is
+    // under the value), its fourth step of six counted.
+    let (from, to) = ([track[0] + 2.0, y], [mid, y + 40.0]);
+    let step = |r: &mut Rig, i: usize| {
+        let t = i as f32 / 6.0;
+        r.h.frame(0.05);
+        let at = [from[0] + (to[0] - from[0]) * t, from[1] + (to[1] - from[1]) * t];
+        r.h.pointer(1, PointerKind::Touch, PointerPhase::Move, at);
+    };
+    r.h.pointer(1, PointerKind::Touch, PointerPhase::Down, from);
+    for i in 1..=3 {
+        step(&mut r, i);
+    }
+    let before = stored().volume;
+    let drag = counted(&mut r, |r| step(r, 4));
+    assert_ne!(stored().volume, before);
+    for i in 5..=6 {
+        step(&mut r, i);
+    }
+    r.h.pointer(1, PointerKind::Touch, PointerPhase::Up, to);
+    r.h.run(0.1);
+    // A pick in Behind the arrows: Off.
+    r.section("Backgrounds");
+    r.row("bg_brightness");
+    r.h.key("Enter", "Enter");
+    r.h.run(0.2);
+    let off = chooser(&r).unwrap().tiles.iter().position(|t| t == "Off").unwrap();
+    let behind = counted(&mut r, |r| {
+        r.h.tap(PointerKind::Mouse, &format!("Tile{off}"));
+        r.h.run(0.2);
+    });
+    assert_eq!(stored().bg_brightness, 0.0);
+    assert!(chooser(&r).is_some());
+    r.h.key("Escape", "Escape");
+    r.h.run(0.3);
+    // A pick in Touch controls: its second style.
+    r.section("Controls");
+    r.row("touch_controls");
+    r.h.key("Enter", "Enter");
+    r.h.run(0.2);
+    assert_eq!(chooser(&r).unwrap().rows[0], "touch_controls");
+    let style = stored().touch_controls;
+    let touch = counted(&mut r, |r| {
+        r.h.tap(PointerKind::Mouse, "Tile1");
+        r.h.run(0.3);
+    });
+    assert_ne!(stored().touch_controls, style);
+    // Before 2026-11-30's cleanup: 3, 3, 15 and 21 (the defaults made
+    // twice each time, the rows a pick showed made and thrown away, a
+    // chooser's rows made one by one).
+    assert_eq!([change, drag, behind, touch], [1, 1, 2, 2]);
+}
