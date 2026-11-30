@@ -502,6 +502,64 @@ pub(crate) mod tests {
         assert!(!stored.multiplayer_rules_first && !stored.sharing);
     }
 
+    /// A section's Reset at Basic puts back every row it counts, the rows
+    /// that show only under another's value too: a pump skin's parameter
+    /// is reset with the pump skin (review 2), so the skin chosen again
+    /// shows its defaults.
+    #[test]
+    fn a_sections_reset_puts_back_a_pump_skins_parameters() {
+        storage::install(Rc::new(MemoryStore::default()));
+        let world = World {
+            noteskins: vec![("pump/cmd".into(), "cmd".into())],
+            ..World::default()
+        };
+        let mut m = OptionsModel::new(Settings::default(), world);
+        let declared = ddi_noteskin::params::Declared::from_ini(&ddi_noteskin::ini::Ini::parse(
+            "[Parameters]\nList=Glow\n[Parameter Glow]\nType=Toggle\nDefault=0\n",
+        ));
+        m.set_skin_parameters([("pump/cmd".to_string(), declared.parameters)].into());
+        m.settings.level = Advanced;
+        m.change("pump_noteskin", 1);
+        assert_eq!(m.settings.pump_noteskin.as_deref(), Some("pump/cmd"));
+        let glow = |m: &OptionsModel| {
+            m.data_at(Advanced)
+                .sections
+                .iter()
+                .flat_map(|s| &s.options)
+                .find(|o| o.id == "pump_skin.Glow")
+                .map(|o| (o.index, o.default))
+        };
+        assert_eq!(glow(&m), Some((0, Some(0))));
+        m.change("pump_skin.Glow", 1);
+        assert_eq!(glow(&m), Some((1, Some(0))));
+        m.change(SHOW_ADVANCED, 0);
+        let id = format!("{CHANGED}Arrows");
+        let count = section(&m.data(), "Arrows")
+            .unwrap()
+            .options
+            .last()
+            .cloned()
+            .unwrap();
+        assert_eq!(count.label, "Advanced changes: 2");
+        let Act::Confirm(reset) = m.action(&id, 0) else {
+            panic!("asked first");
+        };
+        m.reset(&reset);
+        assert_eq!(m.notice, "2 settings back to their defaults.");
+        assert_eq!(m.settings.pump_noteskin, None);
+        assert!(
+            m.settings.skin_params("pump/cmd").is_empty(),
+            "the parameter went back with its skin: {:?}",
+            m.settings.skin_params("pump/cmd")
+        );
+        let stored: Settings = storage::load(Area::Local, crate::state::settings::KEY).unwrap();
+        assert!(stored.skin_params("pump/cmd").is_empty());
+        // Chosen again: at its default.
+        m.settings.level = Advanced;
+        m.change("pump_noteskin", 1);
+        assert_eq!(glow(&m), Some((0, Some(0))));
+    }
+
     /// At Basic a hidden row's heading goes to the next row shown under
     /// it; a section with no Basic row and nothing changed is left out
     /// (where an Advanced-only section, desktop's Plugins later, goes),

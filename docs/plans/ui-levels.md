@@ -2217,3 +2217,12 @@ loading the machine (`crates/desktop/tests/skin_load_deadline.rs`):
   deadline alone never striking nor marking a skin broken, the load's
   limit in fuel with the wall clock a far backstop, and desktop's second
   pass given pauses or a thread.
+## 19. Review fixes (2026-11-30)
+
+The second code review's findings for the levels and the results'
+reveal (round RL), a line each:
+
+- A section's Reset resets its rows last first, so a row's dependents
+  go before the row they depend on: a pump skin's parameters go back
+  with the pump skin (they were counted and left changed, the skin set
+  to the same first), `options_levels::tests::a_sections_reset_puts_back_a_pump_skins_parameters`.

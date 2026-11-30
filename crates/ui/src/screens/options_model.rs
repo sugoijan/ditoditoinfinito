@@ -3144,7 +3144,12 @@ impl OptionsModel {
                 let count = self.changed_count_in(section);
                 let rows = self.changed_in(section);
                 let transient = std::mem::replace(&mut self.transient, true);
-                for o in &rows {
+                // Last first: a row's dependents follow it in the tree (a
+                // pump skin's parameters after the pump skin's row), and
+                // each is reset while the row it depends on still has the
+                // value that shows it (the pump skin reset first, its
+                // parameters' rows would set nothing).
+                for o in rows.iter().rev() {
                     if o.id == EXPERIMENTAL {
                         // Its switches, each to its default (on every
                         // platform: they are settings).
