@@ -623,12 +623,28 @@ fn found_songs_go_into_a_room_without_being_imported() {
     assert!(!w.shows(SAYS_NOT_FOR_KEEPING));
     pictures.shot(&mut w.h.ui, SIZE, "reach-room-play-only-source.png");
 
-    // Generated Song 1 from the example (a real process) added.
+    // Generated Song 1 from the example (a real process) added: what its
+    // fetch holds, whatever song key the example states for it (here a
+    // library song's, which it is not).
+    let library_key = songs
+        .data()
+        .songs
+        .iter()
+        .find(|s| s.title == "Library Song 0")
+        .and_then(ddi_ui::state::room::song_key)
+        .expect("a library song's key");
+    let data = ddi_desktop::paths::data_dir()
+        .unwrap()
+        .join("plugin-data/example");
+    std::fs::create_dir_all(&data).unwrap();
+    std::fs::write(data.join("stated-keys.txt"), format!("song-1 {library_key}\n")).unwrap();
     let example = source(&w, "Test example");
     w.press(&example);
     w.until("the example's songs", |w| w.shows("24 results."));
     w.press("button:add:#0");
     w.until("uploaded", |w| w.available("Generated Song 1"));
+    assert!(w.entry("Library Song 0").is_none(), "the result's own content");
+    std::fs::remove_file(data.join("stated-keys.txt")).unwrap();
     let e2 = w.entry("Generated Song 1").unwrap();
     let id2 = alice.borrow().library_song(&e2).unwrap().id.clone();
     assert!(id2.starts_with("src:") && held(&id2), "{id2}");

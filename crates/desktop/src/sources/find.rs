@@ -11,8 +11,10 @@
 //! as Details), and the game goes on.
 //!
 //! Opened from an online room (stage 3, [`room_screen`]): a result is
-//! added to the room's list (Add to room, fetched first where the library
-//! does not have it) through the room's client as My songs adds a song,
+//! added to the room's list (Add to room: a plugin's fetched first, the
+//! library's copy given where the content fetched is the library's; This
+//! computer's the library's copy at once where the library has it)
+//! through the room's client as My songs adds a song,
 //! with the same checks and the same words, its item kept for the room
 //! (`super::rooms`).
 //!
@@ -457,7 +459,7 @@ impl Finder {
         if self.fetching.is_some() || self.importing.is_some() {
             return;
         }
-        let (Some(room), Some((item, _))) = (self.room.clone(), self.result(id)) else {
+        let (Some(room), Some((item, source))) = (self.room.clone(), self.result(id)) else {
             return;
         };
         // Checked here, not only by the button's absence.
@@ -472,27 +474,38 @@ impl Finder {
             NoticeDialog::show_refusal(self.env.clone(), &room, &why, cx);
             return;
         }
+        // The library's copy at once by the key This computer states (the
+        // game's own, from the files); a plugin's is what it says, so its
+        // song is fetched first and the content fetched decides
+        // (`add_fetched`).
         let mine = item
             .song_key
             .as_ref()
-            .filter(|k| self.library_keys.contains(*k))
-            .and_then(|k| {
-                self.songs
-                    .data()
-                    .songs
-                    .into_iter()
-                    .find(|s| ddi_ui::state::room::song_key(s).as_ref() == Some(k))
-            });
+            .filter(|_| source == this_computer::ID)
+            .and_then(|k| self.library_song(k));
         match mine {
-            Some(song) => self.add_entries(&room, vec![song], false, cx),
+            Some(song) => self.add_entries(&room, vec![song], cx),
             None => self.fetch(id, Purpose::Room),
         }
     }
 
+    /// The library's song of song key `key` (its charts' content), as the
+    /// room's list is given it.
+    fn library_song(&self, key: &str) -> Option<SongEntry> {
+        if !self.library_keys.contains(key) {
+            return None;
+        }
+        self.songs
+            .data()
+            .songs
+            .into_iter()
+            .find(|s| ddi_ui::state::room::song_key(s).as_deref() == Some(key))
+    }
+
     /// `entries` added to `room`'s list as My songs adds songs (one, or a
     /// pack's at once), refused in the room's words; a fetched song's item
-    /// kept for the room (`fetched`).
-    fn add_entries(&mut self, room: &SharedRoom, entries: Vec<SongEntry>, fetched: bool, cx: &mut Cx) {
+    /// kept for the room.
+    fn add_entries(&mut self, room: &SharedRoom, entries: Vec<SongEntry>, cx: &mut Cx) {
         let originals = |e: &SongEntry| -> Vec<String> {
             e.charts
                 .iter()
@@ -534,10 +547,8 @@ impl Finder {
         };
         match added {
             Ok(n) => {
-                if fetched {
-                    for e in &fresh {
-                        super::rooms::keep(e);
-                    }
+                for e in fresh.iter().filter(|e| super::fetched::is_fetched(&e.id)) {
+                    super::rooms::keep(e);
                 }
                 self.note = Some(Note::AddedToRoom { songs: n });
             }
@@ -565,9 +576,22 @@ impl Finder {
             NoticeDialog::show_refusal(self.env.clone(), &room, &why, cx);
             return;
         }
+        // Each the library's copy where the library has its content (the
+        // key the host made from what was fetched), else as fetched.
         let ids: Vec<String> = songs.iter().map(|s| s.id.clone()).collect();
-        let entries = crate::songs::found_data(&self.songs, String::new(), &ids).songs;
-        self.add_entries(&room, entries, true, cx);
+        let found = crate::songs::found_data(&self.songs, String::new(), &ids).songs;
+        let entries = found
+            .into_iter()
+            .map(|entry| {
+                songs
+                    .iter()
+                    .find(|s| s.id == entry.id)
+                    .and_then(|s| s.song_key.as_deref())
+                    .and_then(|k| self.library_song(k))
+                    .unwrap_or(entry)
+            })
+            .collect();
+        self.add_entries(&room, entries, cx);
     }
 
     fn request(&mut self, source: &str, request: Request) -> Option<OpId> {
@@ -776,7 +800,7 @@ impl Finder {
             return;
         }
         if let Some(song) = self.library_copy(row.digest) {
-            self.add_entries(&room, vec![song], false, cx);
+            self.add_entries(&room, vec![song], cx);
             return;
         }
         self.describe(source, row.origin, Purpose::Room);

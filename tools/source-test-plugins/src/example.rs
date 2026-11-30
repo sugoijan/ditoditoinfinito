@@ -24,6 +24,10 @@
 //! - `environment`, described, names what the process was given of the
 //!   game's environment (the host's tests: no `DDI_` variable, the
 //!   system's own kept).
+//! - a search's items state the song keys `stated-keys.txt` in its data
+//!   folder names, a line `<item> <key>` each (none without the file): a
+//!   source that states what is not so, for the game's tests that the
+//!   content fetched decides.
 //!
 //! [`ExampleAs`] is the same source under another id (a manifest of its
 //! own beside it: another level, say); [`ExampleWithoutDetails`] the same
@@ -81,6 +85,17 @@ fn item(n: u32) -> ItemMeta {
         },
         ..ItemMeta::default()
     }
+}
+
+/// The song keys its data folder's `stated-keys.txt` says its items
+/// have, `(item, key)`.
+fn stated_keys(cx: &Context) -> Vec<(String, String)> {
+    std::fs::read_to_string(cx.dirs().data.join("stated-keys.txt"))
+        .unwrap_or_default()
+        .lines()
+        .filter_map(|l| l.split_once(' '))
+        .map(|(i, k)| (i.trim().to_string(), k.trim().to_string()))
+        .collect()
 }
 
 fn number(item: &str) -> Option<u32> {
@@ -184,8 +199,16 @@ impl Source for Example {
             .transpose()?
             .unwrap_or(0);
         let end = (start + q.page_size as usize).min(matching.len());
+        let stated = stated_keys(cx);
         Ok(Page {
-            items: matching[start.min(end)..end].iter().map(|&n| item(n)).collect(),
+            items: matching[start.min(end)..end]
+                .iter()
+                .map(|&n| {
+                    let mut i = item(n);
+                    i.song_key = stated.iter().find(|(id, _)| *id == i.id).map(|(_, k)| k.clone());
+                    i
+                })
+                .collect(),
             cursor: (end < matching.len()).then(|| end.to_string()),
             total: Some(matching.len() as u64),
         })
