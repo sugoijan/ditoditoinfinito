@@ -821,11 +821,11 @@ fn select(
         // Find songs to add (the room's More, while a song source is on):
         // what it finds added to the room's list without importing it.
         SelectCall::Open(what) if what == "find-songs" && finding() => {
-            cx.push(crate::sources::find::room_screen(
+            cx.push(crate::sources::find::screen(
                 &shown,
                 &songs,
                 sound.clone(),
-                r.clone(),
+                Some(r.clone()),
             ));
         }
         SelectCall::Leave => {

@@ -169,10 +169,7 @@ impl Sources {
         if id == this_computer::ID {
             return Reach::Keep;
         }
-        self.host
-            .plugins()
-            .find(|p| p.id() == id)
-            .map_or(Reach::Play, |p| p.manifest.reach)
+        self.host.reach(id).unwrap_or(Reach::Play)
     }
 
     /// The sources a player may ask now, in the page's order: This

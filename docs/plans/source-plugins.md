@@ -1302,7 +1302,7 @@ plays when picked. The first device plays it from its own copy.
 - **The way in**: the room's More offers "Find songs to add…" on either
   tab, on desktop, while a song source is on and this player may add
   songs (`RoomClient::may_add`). It opens Find songs over the room
-  (`sources::find::room_screen`).
+  (`sources::find::screen` with the room).
 - **The page from a room** (`FindView::room`): each result has **Add to
   room** in Play's place (nothing is played alone over a room) and
   Import as before; a result the room lists says "In the room" (by the

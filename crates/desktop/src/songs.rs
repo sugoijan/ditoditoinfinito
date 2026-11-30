@@ -1360,7 +1360,7 @@ pub fn screen(env: &Env, songs: &Rc<Songs>, sound: Option<SharedPlayer>) -> Sele
             // Find songs (`crate::sources`), while a source is on.
             if matches!(&call, SelectCall::Open(what) if what == "find-songs") {
                 if songs.finding() {
-                    cx.push(crate::sources::find::screen(&env, &songs, sound.clone()));
+                    cx.push(crate::sources::find::screen(&env, &songs, sound.clone(), None));
                 }
                 return;
             }

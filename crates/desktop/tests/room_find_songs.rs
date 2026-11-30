@@ -664,11 +664,11 @@ fn found_songs_go_into_a_room_without_being_imported() {
     w.h.key("Escape", "Escape");
     w.h.run(0.6);
     assert_eq!(top(&w.h.ui), "select");
-    w.h.ui.push(ddi_desktop::sources::find::room_screen(
+    w.h.ui.push(ddi_desktop::sources::find::screen(
         &env,
         &songs,
         None,
-        bob.clone(),
+        Some(bob.clone()),
     ));
     w.h.run(0.4);
     w.until("bob's results", |w| w.shows("2 results."));

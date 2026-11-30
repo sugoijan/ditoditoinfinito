@@ -219,6 +219,32 @@ pub enum Failure {
     Host(HostFailure),
 }
 
+impl Failure {
+    /// Cancelled: by the host (`HostFailure::Cancelled`), or as a source's
+    /// own answer (a plugin's, a built-in's check) to the cancel.
+    pub fn is_cancelled(&self) -> bool {
+        matches!(
+            self,
+            Failure::Host(HostFailure::Cancelled)
+                | Failure::Plugin {
+                    code: FailCode::Cancelled,
+                    ..
+                }
+        )
+    }
+
+    /// The source has no such item (any more).
+    pub fn is_gone(&self) -> bool {
+        matches!(
+            self,
+            Failure::Plugin {
+                code: FailCode::NotFound | FailCode::Gone,
+                ..
+            }
+        )
+    }
+}
+
 #[derive(Clone, Debug, PartialEq)]
 pub enum HostFailure {
     /// No plugin of that id is installed.
@@ -670,16 +696,19 @@ impl Host {
         op
     }
 
+    /// How far source `id`'s songs may go, as a built-in source or a
+    /// plugin's manifest says; `None` for a source not known.
+    pub fn reach(&self, id: &str) -> Option<Reach> {
+        match self.builtins.get(id) {
+            Some(running) => Some(running.source().reach()),
+            None => self.plugins.get(id).map(|p| p.installed.manifest.reach),
+        }
+    }
+
     /// How far `plugin`'s songs may go, as its manifest (or a built-in
     /// source) says.
     fn level(&self, plugin: &str) -> Reach {
-        match self.builtins.get(plugin) {
-            Some(running) => running.source().reach(),
-            None => self
-                .plugins
-                .get(plugin)
-                .map_or(Reach::Keep, |p| p.installed.manifest.reach),
-        }
+        self.reach(plugin).unwrap_or(Reach::Keep)
     }
 
     fn dispatch(&mut self, op: OpId, plugin: &str, request: Request) {

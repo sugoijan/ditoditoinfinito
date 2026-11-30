@@ -1478,7 +1478,7 @@ Rust and the browser are implementation details, not advertised features.
   `sources/catalog.json`); since stage 3 added to an
   online room without importing them (the room's More, "Find songs to
   add…", while a source is on and the player may add:
-  `sources::find::room_screen`; through `RoomClient::add_song` as My
+  `sources::find::screen` with the room; through `RoomClient::add_song` as My
   songs adds a song, the same checks, refusals and upload, no room model
   change; how far a source's song may go, one ordered level, `play`,
   `rooms`, `keep`, each allowing what is before it (`Sources::reach`: a

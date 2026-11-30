@@ -116,6 +116,29 @@ struct Fetching {
     again: Option<(PlayOrigin, bool)>,
 }
 
+impl Fetching {
+    /// Fetch `op` of `source`'s `item` for `purpose`, nothing heard of it
+    /// yet.
+    fn new(
+        op: OpId,
+        source: String,
+        item: ItemMeta,
+        purpose: Purpose,
+        again: Option<(PlayOrigin, bool)>,
+    ) -> Fetching {
+        Fetching {
+            op,
+            source,
+            item,
+            purpose,
+            step: None,
+            done: None,
+            total: None,
+            again,
+        }
+    }
+}
+
 /// A song played before, its source asked what the item is now: to play
 /// it, or to add it to the room the page was opened from.
 struct Describing {
@@ -315,23 +338,13 @@ impl Finder {
         if self.chosen.as_ref().is_some_and(|c| ids.contains(c)) {
             return;
         }
-        if let Some((op, _)) = self.search.take() {
-            self.cancel(op);
-        }
-        if let Some(f) = self.fetching.take() {
-            self.cancel(f.op);
-        }
-        if let Some(d) = self.describing.take() {
-            self.cancel(d.op);
-        }
+        self.cancel_all();
         self.chosen = ids.first().cloned();
         self.results.clear();
         self.results_from = None;
         self.cursor = None;
         self.total = None;
-        self.problem = None;
-        self.details = None;
-        self.note = None;
+        self.clear_said();
         self.searched = false;
         if self.folders().is_none_or(|f| !f.is_empty()) {
             self.dirty = true;
@@ -605,6 +618,38 @@ impl Finder {
         }
     }
 
+    /// What runs cancelled: the search, the fetch and the question.
+    fn cancel_all(&mut self) {
+        if let Some((op, _)) = self.search.take() {
+            self.cancel(op);
+        }
+        if let Some(f) = self.fetching.take() {
+            self.cancel(f.op);
+        }
+        if let Some(d) = self.describing.take() {
+            self.cancel(d.op);
+        }
+    }
+
+    /// What the page said of the last thing done gone: its problem, the
+    /// problem's details and its note.
+    fn clear_said(&mut self) {
+        self.problem = None;
+        self.details = None;
+        self.note = None;
+    }
+
+    /// A search of the chosen source for the field's text, from `cursor`.
+    fn search_request(&self, cursor: Option<String>) -> Request {
+        Request::Search {
+            scope: None,
+            query: self.query.trim().to_string(),
+            filters: BTreeMap::new(),
+            cursor,
+            page_size: PAGE,
+        }
+    }
+
     /// A search of the chosen source from its first page.
     fn search_now(&mut self) {
         self.typed_at = None;
@@ -626,16 +671,7 @@ impl Finder {
             self.changed();
             return;
         }
-        let op = self.request(
-            &source,
-            Request::Search {
-                scope: None,
-                query: self.query.trim().to_string(),
-                filters: BTreeMap::new(),
-                cursor: None,
-                page_size: PAGE,
-            },
-        );
+        let op = self.request(&source, self.search_request(None));
         self.search = op.map(|op| (op, source));
         self.changed();
     }
@@ -648,16 +684,7 @@ impl Finder {
         if self.search.is_some() || self.chosen_id().as_ref() != Some(&source) {
             return;
         }
-        let op = self.request(
-            &source,
-            Request::Search {
-                scope: None,
-                query: self.query.trim().to_string(),
-                filters: BTreeMap::new(),
-                cursor: Some(cursor),
-                page_size: PAGE,
-            },
-        );
+        let op = self.request(&source, self.search_request(Some(cursor)));
         self.search = op.map(|op| (op, source));
         self.changed();
     }
@@ -670,9 +697,7 @@ impl Finder {
         let Some((item, source)) = self.result(id) else {
             return;
         };
-        self.problem = None;
-        self.details = None;
-        self.note = None;
+        self.clear_said();
         // Checked at the press, not only by the button's absence.
         if let Some(p) = Self::refused_for(self.reach_of(&item), purpose) {
             self.problem = Some(p);
@@ -702,16 +727,7 @@ impl Finder {
             },
         );
         if let Some(op) = op {
-            self.fetching = Some(Fetching {
-                op,
-                source,
-                item,
-                purpose,
-                step: None,
-                done: None,
-                total: None,
-                again: None,
-            });
+            self.fetching = Some(Fetching::new(op, source, item, purpose, None));
         }
         self.changed();
     }
@@ -761,9 +777,7 @@ impl Finder {
         if self.gone.contains(&(source.clone(), row.origin.item.clone())) {
             return;
         }
-        self.problem = None;
-        self.details = None;
-        self.note = None;
+        self.clear_said();
         self.describe(source, row.origin, Purpose::Play);
     }
 
@@ -784,9 +798,7 @@ impl Finder {
         if self.gone.contains(&(source.clone(), row.origin.item.clone())) {
             return;
         }
-        self.problem = None;
-        self.details = None;
-        self.note = None;
+        self.clear_said();
         if let Some(p) = Self::refused_for(self.source_reach(&source), Purpose::Room) {
             self.problem = Some(p);
             self.changed();
@@ -858,24 +870,22 @@ impl Finder {
             },
         );
         if let Some(op) = op {
-            self.fetching = Some(Fetching {
-                op,
-                source: d.source,
-                item: ItemMeta {
-                    id: d.origin.item.clone(),
-                    title: if item.title.is_empty() {
-                        d.origin.title.clone()
-                    } else {
-                        item.title
-                    },
-                    ..item
+            let item = ItemMeta {
+                id: d.origin.item.clone(),
+                title: if item.title.is_empty() {
+                    d.origin.title.clone()
+                } else {
+                    item.title
                 },
-                purpose: d.purpose,
-                step: None,
-                done: None,
-                total: None,
-                again: Some((d.origin, changed)),
-            });
+                ..item
+            };
+            self.fetching = Some(Fetching::new(
+                op,
+                d.source,
+                item,
+                d.purpose,
+                Some((d.origin, changed)),
+            ));
         }
     }
 
@@ -888,9 +898,7 @@ impl Finder {
         let Some((item, _)) = self.result(id) else {
             return;
         };
-        self.problem = None;
-        self.details = None;
-        self.note = None;
+        self.clear_said();
         let listed = self.songs.folders();
         let found = self
             .songs
@@ -967,6 +975,18 @@ impl Finder {
             .borrow()
             .as_ref()
             .is_some_and(|s| s.host.off_why(id) == Some(Stop::ProgramChanged))
+    }
+
+    /// What a failure of an operation of `source` is, in the page's
+    /// words: off for the run because its program changed said so.
+    fn problem_for(&self, source: Option<&str>, failure: &Failure) -> Option<Problem> {
+        if matches!(failure, Failure::Host(HostFailure::OffForTheRun))
+            && source.is_some_and(|s| self.program_changed(s))
+        {
+            Some(Problem::ProgramChanged)
+        } else {
+            Self::problem_of(failure)
+        }
     }
 
     /// What a host failure is, in the page's words.
@@ -1068,13 +1088,7 @@ impl Finder {
                 let Some(d) = self.describing.take() else {
                     return;
                 };
-                let gone = matches!(
-                    failure,
-                    Failure::Plugin {
-                        code: FailCode::NotFound | FailCode::Gone,
-                        ..
-                    }
-                );
+                let gone = failure.is_gone();
                 let unsupported = matches!(
                     failure,
                     Failure::Host(HostFailure::Unsupported)
@@ -1097,12 +1111,8 @@ impl Finder {
                         ..ItemMeta::default()
                     };
                     self.fetch_again(d, item);
-                } else if matches!(failure, Failure::Host(HostFailure::OffForTheRun))
-                    && self.program_changed(&d.source)
-                {
-                    self.problem = Some(Problem::ProgramChanged);
                 } else {
-                    self.problem = Self::problem_of(&failure);
+                    self.problem = self.problem_for(Some(&d.source), &failure);
                 }
                 self.changed();
             }
@@ -1137,40 +1147,21 @@ impl Finder {
                 } else {
                     self.fetching.as_ref().map(|f| f.source.clone())
                 };
-                let changed = matches!(failure, Failure::Host(HostFailure::OffForTheRun))
-                    && source.is_some_and(|s| self.program_changed(&s));
+                let problem = self.problem_for(source.as_deref(), &failure);
                 if Some(op) == search {
                     self.search = None;
                 } else if let Some(f) = self.fetching.take()
                     && let Some((origin, _)) = f.again
-                    && matches!(
-                        failure,
-                        Failure::Plugin {
-                            code: FailCode::NotFound | FailCode::Gone,
-                            ..
-                        }
-                    )
+                    && failure.is_gone()
                 {
                     // A song played before its source no longer has.
                     self.gone.insert((f.source, origin.item));
                 }
-                self.problem = if changed {
-                    Some(Problem::ProgramChanged)
-                } else {
-                    Self::problem_of(&failure)
-                };
+                self.problem = problem;
                 self.details = self
                     .problem
                     .and_then(|_| Self::details_of(&failure, diagnostics.as_deref()));
-                if !matches!(failure, Failure::Host(HostFailure::Cancelled))
-                    && !matches!(
-                        failure,
-                        Failure::Plugin {
-                            code: FailCode::Cancelled,
-                            ..
-                        }
-                    )
-                {
+                if !failure.is_cancelled() {
                     eprintln!("sources: operation {op} failed: {failure:?}");
                 }
                 self.changed();
@@ -1302,8 +1293,6 @@ impl Finder {
 }
 
 impl Finder {
-    /// The songs played before: the chosen source's, then those of the
-    /// sources with plays that are not on now (`offered` the sources on).
     /// What a song played before (its chart `digest`, its source's level
     /// `reach`) offers the room the page was opened from: not for rooms
     /// below `rooms`; in the room where an entry of its list has that
@@ -1324,6 +1313,8 @@ impl Finder {
         }
     }
 
+    /// The songs played before: the chosen source's, then those of the
+    /// sources with plays that are not on now (`offered` the sources on).
     fn played_sections(&self, offered: &[(String, Option<String>)]) -> Vec<PlayedSection> {
         let Some(plays) = &self.plays else {
             return Vec::new();
@@ -1525,17 +1516,7 @@ impl FindModel for Finder {
             FindPress::Played { item, song } => self.play_again(&item, song),
             FindPress::PlayedToRoom { item, song } => self.played_to_room(&item, song, cx),
             FindPress::AddToRoom(id) => self.add_to_room(&id, cx),
-            FindPress::Cancel => {
-                if let Some((op, _)) = self.search.take() {
-                    self.cancel(op);
-                }
-                if let Some(f) = self.fetching.take() {
-                    self.cancel(f.op);
-                }
-                if let Some(d) = self.describing.take() {
-                    self.cancel(d.op);
-                }
-            }
+            FindPress::Cancel => self.cancel_all(),
         }
         self.changed();
     }
@@ -1600,15 +1581,7 @@ impl FindModel for Finder {
     }
 
     fn leave(&mut self, _cx: &mut Cx) {
-        if let Some((op, _)) = self.search.take() {
-            self.cancel(op);
-        }
-        if let Some(f) = self.fetching.take() {
-            self.cancel(f.op);
-        }
-        if let Some(d) = self.describing.take() {
-            self.cancel(d.op);
-        }
+        self.cancel_all();
     }
 }
 
@@ -1631,29 +1604,14 @@ fn tags(r: &ItemMeta) -> Vec<String> {
     out
 }
 
-/// The Find songs page over `songs`' sources.
+/// The Find songs page over `songs`' sources; opened from online room
+/// `room` (its More, stage 3), what it finds added to the room's list.
 pub fn screen(
     env: &Env,
     songs: &Rc<Songs>,
     sound: Option<SharedPlayer>,
+    room: Option<SharedRoom>,
 ) -> ddi_ui::screens::find_songs::FindScreen {
-    let model = Rc::new(RefCell::new(Finder::new(env.clone(), songs.clone(), sound, None)));
-    ddi_ui::screens::find_songs::screen(env.clone(), model)
-}
-
-/// The Find songs page over `songs`' sources opened from online room
-/// `room` (its More, stage 3): what it finds added to the room's list.
-pub fn room_screen(
-    env: &Env,
-    songs: &Rc<Songs>,
-    sound: Option<SharedPlayer>,
-    room: SharedRoom,
-) -> ddi_ui::screens::find_songs::FindScreen {
-    let model = Rc::new(RefCell::new(Finder::new(
-        env.clone(),
-        songs.clone(),
-        sound,
-        Some(room),
-    )));
+    let model = Rc::new(RefCell::new(Finder::new(env.clone(), songs.clone(), sound, room)));
     ddi_ui::screens::find_songs::screen(env.clone(), model)
 }
