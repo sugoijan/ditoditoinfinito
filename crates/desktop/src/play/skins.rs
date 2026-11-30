@@ -377,7 +377,28 @@ fn hash_seed() -> u64 {
 
 /// The host clock for the Lua's deadlines, seconds.
 fn clock() -> Box<dyn FnMut() -> f64> {
-    Box::new(|| crate::clock::now().0)
+    let scale = f64::from_bits(LOAD_CLOCK_SCALE.load(Ordering::Relaxed));
+    if scale == 1.0 {
+        return Box::new(|| crate::clock::now().0);
+    }
+    let start = crate::clock::now().0;
+    Box::new(move || start + (crate::clock::now().0 - start) * scale)
+}
+
+/// The readings' threads refused ([`Reading::refuse_threads_for_tests`]).
+static REFUSE_THREADS: AtomicBool = AtomicBool::new(false);
+
+/// How fast a skin load's Lua sees time pass (1: as it does).
+static LOAD_CLOCK_SCALE: std::sync::atomic::AtomicU64 =
+    std::sync::atomic::AtomicU64::new(0x3FF0_0000_0000_0000);
+
+/// TESTS ONLY: a skin load's Lua sees time pass `scale` times as fast, so
+/// that its deadline (`ddi_noteskin::lua::LoadBudget`'s seconds, a wall
+/// clock's) comes as it would on a machine that much slower or busier,
+/// without loading the machine.
+#[doc(hidden)]
+pub fn scale_load_clock_for_tests(scale: f64) {
+    LOAD_CLOCK_SCALE.store(scale.to_bits(), Ordering::Relaxed);
 }
 
 /// Builds skin `name` through its Lua for `layout` (the shells' way,
@@ -489,8 +510,17 @@ fn read_inner(
             Err(e) => lua_error = Some(e),
         }
     }
-    if NoteskinPlay::native_fallback(with_lua, lua_error.as_deref()) {
-        NoteskinPlay::new(&skin, layout, &sizes, true)?;
+    if NoteskinPlay::native_fallback(with_lua, lua_error.as_deref())
+        && NoteskinPlay::new(&skin, layout, &sizes, true).is_none()
+    {
+        // Built natively it is nothing (a skin of components drawn by its
+        // Lua): no skin at all, and why.
+        let why = match &lua_error {
+            Some(e) => format!("its Lua stopped while reading ({e}) and it has nothing without it"),
+            None => "it has nothing to draw without its Lua".to_string(),
+        };
+        crate::library::noteskins::load_failed(&strike, &why);
+        return None;
     }
     drop(skin);
     let mut r = Read {
@@ -728,7 +758,14 @@ pub fn build(mut r: Read, layout: &Layout) -> Option<Prepared> {
         let skin = Skin::load(&r.folders, &r.game, &r.name).ok()?;
         play = NoteskinPlay::new(&skin, layout, &r.sizes, true);
     }
-    let mut play = play?;
+    let Some(mut play) = play else {
+        let why = match &r.lua_error {
+            Some(e) => format!("its Lua stopped while loading ({e}) and it has nothing without it"),
+            None => "it has nothing to draw".to_string(),
+        };
+        crate::library::noteskins::load_failed(&r.strike, &why);
+        return None;
+    };
     let (mut images, same) = play.take_images(&mut r.decoded, &r.documents.same);
     share_images(&mut play, &mut images, &r.names, &mut r.report, same);
     for n in &play.notes {
@@ -868,6 +905,13 @@ impl Reading {
         Reading::spawn(folders, layout, wake, |_| Some((key, env)))
     }
 
+    /// TESTS ONLY: the next readings' threads do not start, as when the
+    /// system refuses a thread (a machine at its limits).
+    #[doc(hidden)]
+    pub fn refuse_threads_for_tests(refuse: bool) {
+        REFUSE_THREADS.store(refuse, Ordering::Relaxed);
+    }
+
     /// Reads the skin `pick` picks among the skins of `folders` (with
     /// what its Lua is told), on a thread.
     fn spawn(
@@ -878,21 +922,49 @@ impl Reading {
     ) -> Reading {
         let (tx, rx) = std::sync::mpsc::channel();
         let layout = layout.clone();
-        let _ = std::thread::Builder::new()
+        let refused = REFUSE_THREADS.load(Ordering::Relaxed);
+        let started = std::thread::Builder::new()
             .name("ddi-noteskin".into())
             .spawn(move || {
+                if refused {
+                    // As if the system had refused the thread.
+                    return;
+                }
                 let skins = crate::library::noteskins::all(&folders);
                 let r = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
                     let (key, env) = pick(&skins)?;
                     read(&key, &layout, env, &skins)
                 }))
-                .unwrap_or(None);
+                .unwrap_or_else(|panic| {
+                    let why = panic
+                        .downcast_ref::<String>()
+                        .map(String::as_str)
+                        .or_else(|| panic.downcast_ref::<&str>().copied())
+                        .unwrap_or("a panic");
+                    crate::library::noteskins::load_failed(
+                        "a skin",
+                        &format!("its reading stopped: {why}"),
+                    );
+                    None
+                });
                 if tx.send(r).is_ok()
                     && let Some(w) = wake
                 {
                     w();
                 }
             });
+        if let Err(e) = started {
+            crate::library::noteskins::load_failed(
+                "a skin",
+                &format!("its reading thread could not start: {e}"),
+            );
+        }
+        if refused {
+            crate::library::noteskins::load_failed(
+                "a skin",
+                "its reading thread could not start (refused for a test)",
+            );
+        }
         Reading { rx }
     }
 

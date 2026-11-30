@@ -105,20 +105,14 @@ fn choosers_open_fill_in_and_leave_nothing_changed() {
             };
             // Waits for `done`, a frame at a time (the skins are read on
             // threads): a state, never a time.
+            // A load that fails ends it at once, saying why
+            // (`common::check_skin`).
             let wait = |ui: &mut Ui, gpu: &mut Gpu, what: &str, done: &dyn Fn(&Gpu) -> bool| {
-                let mut frames = 0;
+                let (mut frames, mut read) = (0, false);
                 while !done(gpu) {
                     tick(ui, gpu);
                     frames += 1;
-                    if frames % 2000 == 0 {
-                        eprintln!(
-                            "waiting for {what}: {frames} frames; preview {:?} shown {} reading {}",
-                            gpu.field.skin_name(),
-                            gpu.field.shown(),
-                            gpu.field.reading()
-                        );
-                    }
-                    assert!(frames < 100_000, "{what}");
+                    common::check_skin(gpu, &mut read, what, frames);
                     std::thread::sleep(std::time::Duration::from_millis(2));
                 }
             };
@@ -341,11 +335,11 @@ fn costs() {
             }
         };
         let until = |ui: &mut Ui, gpu: &mut Gpu, done: &dyn Fn(&Gpu) -> bool| {
-            let mut frames = 0;
+            let (mut frames, mut read) = (0, false);
             while !done(gpu) {
                 frame(ui, gpu);
                 frames += 1;
-                assert!(frames < 100_000);
+                common::check_skin(gpu, &mut read, "the costs' state", frames);
                 std::thread::sleep(std::time::Duration::from_millis(1));
             }
         };
@@ -407,7 +401,11 @@ fn costs() {
             frames.push(frame(&mut ui, &mut gpu));
             while !all(&env) {
                 frames.push(frame(&mut ui, &mut gpu));
-                assert!(frames.len() < 100_000);
+                assert!(
+                    frames.len() < common::SKIN_FRAMES,
+                    "{row}'s stills: {}",
+                    common::skin_trouble()
+                );
             }
             let fill = opened.elapsed().as_secs_f64() * 1000.0;
             let longest = frames.iter().copied().fold(0.0, f64::max);

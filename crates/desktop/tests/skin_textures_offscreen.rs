@@ -106,11 +106,11 @@ impl Rig {
     /// Frames until `done` (the skins are read on threads): a state,
     /// never a time.
     fn until(&mut self, what: &str, done: impl Fn(&Rig) -> bool) {
-        let mut frames = 0;
+        let (mut frames, mut read) = (0, false);
         while !done(self) {
             self.tick();
             frames += 1;
-            assert!(frames < 100_000, "{what}");
+            common::check_skin(&self.gpu, &mut read, what, frames);
             std::thread::sleep(std::time::Duration::from_millis(2));
         }
     }

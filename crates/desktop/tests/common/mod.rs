@@ -108,3 +108,47 @@ pub fn shot(name: &str, rgba: &[u8], size: [u32; 2]) {
     );
     std::fs::write(path, ppm).expect("ppm");
 }
+
+/// What went wrong with the skins' loads in this run (a test that waited
+/// for a skin in vain says it): each skin whose Lua stopped or whose load
+/// ended with nothing, with why.
+pub fn skin_trouble() -> String {
+    let stops = ddi_desktop::library::noteskins::lua_stops();
+    if stops.is_empty() {
+        return "no skin load failed".into();
+    }
+    stops
+        .iter()
+        .map(|(skin, why, off)| {
+            format!("{skin}: {why}{}", if *off { " (its Lua off for the run)" } else { "" })
+        })
+        .collect::<Vec<_>>()
+        .join("; ")
+}
+
+/// The most frames a test waits for a state that needs a skin (a skin is
+/// read on a thread, a frame at a time): past it, it fails saying why.
+pub const SKIN_FRAMES: usize = 6000;
+
+/// A test waiting a frame at a time for Options' preview's skin and what
+/// needs it, after `frames` frames of waiting for `what`: fails at once,
+/// saying why, where the preview's load ended with no skin (`read`: it
+/// was seen reading, kept by the caller), and where it waited
+/// [`SKIN_FRAMES`] frames; a load that fails never leaves it waiting.
+pub fn check_skin(gpu: &ddi_desktop::gpu::Gpu, read: &mut bool, what: &str, frames: usize) {
+    *read |= gpu.field.reading();
+    let ended_with_none =
+        *read && gpu.field.shown() && !gpu.field.reading() && gpu.field.skin_name().is_none();
+    assert!(
+        !ended_with_none,
+        "{what}: the preview's skin load ended with no skin: {}",
+        skin_trouble()
+    );
+    assert!(
+        frames < SKIN_FRAMES,
+        "{what}: not after {frames} frames (preview {:?}, reading {}): {}",
+        gpu.field.skin_name(),
+        gpu.field.reading(),
+        skin_trouble()
+    );
+}

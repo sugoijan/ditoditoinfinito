@@ -79,7 +79,12 @@ fn options_at_both_levels() {
                 while gpu.field.skin_name().as_deref() != Some("Infinito") || gpu.field.reading() {
                     tick(&mut ui, &mut gpu);
                     frames += 1;
-                    assert!(frames < 500, "{:?}", gpu.field.skin_name());
+                    assert!(
+                        frames < 500,
+                        "{:?}: {}",
+                        gpu.field.skin_name(),
+                        common::skin_trouble()
+                    );
                     std::thread::sleep(std::time::Duration::from_millis(5));
                 }
                 assert_eq!(env.state.borrow().options_level, format!("{level:?}"));

@@ -49,7 +49,12 @@ fn options_show_the_field_preview() {
                 break pixels;
             }
             frames += 1;
-            assert!(frames < 500, "{name}: {:?}", gpu.field.skin_name());
+            assert!(
+                frames < 500,
+                "{name}: {:?}: {}",
+                gpu.field.skin_name(),
+                common::skin_trouble()
+            );
             std::thread::sleep(std::time::Duration::from_millis(5));
         };
         assert_eq!(gpu.field.skin_name().as_deref(), Some("Infinito"));

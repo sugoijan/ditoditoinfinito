@@ -118,8 +118,19 @@ pub fn all(folders: &[PathBuf]) -> Vec<DiskSkin> {
 /// for it (stopped twice), with why, by [`DiskSkin::strike_key`].
 #[derive(Default)]
 struct Stops {
-    once: std::collections::HashSet<String>,
+    once: std::collections::HashMap<String, String>,
     off: std::collections::HashMap<String, String>,
+    /// Loads that ended with no skin, with why (no strike: what a test
+    /// that waited for a skin in vain says).
+    failed: std::collections::HashMap<String, String>,
+}
+
+/// Skin `strike`'s load ended with no skin, because of `why`.
+pub fn load_failed(strike: &str, why: &str) {
+    eprintln!("noteskin {strike}: not loaded: {why}");
+    if let Ok(mut s) = STOPS.lock() {
+        s.failed.insert(strike.to_string(), why.to_string());
+    }
 }
 
 static STOPS: std::sync::LazyLock<std::sync::Mutex<Stops>> =
@@ -134,10 +145,34 @@ pub fn lua_stopped(strike: &str, why: &str) {
     let Ok(mut s) = STOPS.lock() else {
         return;
     };
-    if s.once.insert(strike.to_string()) {
+    if s.once.insert(strike.to_string(), why.to_string()).is_none() {
         return;
     }
     s.off.insert(strike.to_string(), why.to_string());
+}
+
+/// Every skin whose Lua stopped in this run, with why (the last time),
+/// and whether it is off for the run: what a test that waited for a skin
+/// in vain says.
+pub fn lua_stops() -> Vec<(String, String, bool)> {
+    let Ok(s) = STOPS.lock() else {
+        return Vec::new();
+    };
+    let mut out: Vec<(String, String, bool)> = s
+        .once
+        .iter()
+        .map(|(k, why)| {
+            let why = s.off.get(k).unwrap_or(why).clone();
+            (k.clone(), why, s.off.contains_key(k))
+        })
+        .chain(
+            s.failed
+                .iter()
+                .map(|(k, why)| (k.clone(), format!("not loaded: {why}"), false)),
+        )
+        .collect();
+    out.sort();
+    out
 }
 
 /// Why skin `strike`'s Lua is off, when it is.
