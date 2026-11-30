@@ -2258,3 +2258,9 @@ reveal (round RL), a line each:
   54.99), `play::tests::a_grade_held_shows_its_floor_for_every_ddi_percent`
   (every DDI percent, the Accuracy line exact in whole numbers) and
   `a_grade_held_never_shows_more_than_the_percent_elsewhere` (ITG, SM5).
+- The HUD's score count agrees between frame rates within a frame, not
+  exactly: it starts at the first frame that sees a change, and the
+  frame does not carry when the score changed (more plumbing than the
+  claim is worth); `ddi_actor::count`'s doc and `play-hud.md` say so,
+  `count::tests::a_change_between_frames_counts_from_the_next_frame`
+  shows it, and the old test is named for what it shows.

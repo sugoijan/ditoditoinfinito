@@ -81,8 +81,11 @@ from the theme through `ddi_shell::render_options`): the frame's score,
 what is judged, kept, logged and sent never change. Exact at rest, at
 the play's end (finished or failed) and under reduced motion (no count
 at all); a restart, a seek back and a new stage start at their score.
-A count is a function of host time between the score's changes, so the
-same at any frame rate; a replay draws the same. The miniatures' and a
+A count is a function of host time between the score's changes, each
+counted from the first frame that sees it (the frame does not carry when
+the score changed), so two frame rates agree within a frame (review 2,
+2026-11-30: a judgment between frames starts counting at the next one);
+a replay draws the same. The miniatures' and a
 followed field's scores are not counted (small, many at once: a count
 there reads as noise more than as a counter).
 

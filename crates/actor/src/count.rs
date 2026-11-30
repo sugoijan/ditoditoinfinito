@@ -7,9 +7,14 @@
 //!
 //! Drawing only: what is counted is a number shown, never the value
 //! judged, scored, kept or sent. A count is a pure function of the time
-//! it is sampled at, so it shows the same at any frame rate: a counter
+//! it is sampled at and of the second each change was set at: a counter
 //! changes only when its target does, and between changes its number is
-//! where its ease puts it at that second.
+//! where its ease puts it at that second. So it shows the same at any
+//! frame rate where the changes are set at seconds of their own (the
+//! results' reveal sets them at its schedule's); the play HUD's score
+//! sets each at the first frame that sees it (the frame does not carry
+//! when the score changed), so two frame rates agree within a frame: a
+//! judgment between frames starts counting at the next one.
 
 /// How long a change of the number takes to count.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -193,9 +198,10 @@ mod tests {
     }
 
     /// The same numbers at 60 and at 144 frames a second, sampled at the
-    /// same seconds: a count is a function of the time.
+    /// same seconds, where the changes are set at seconds both rates
+    /// sample: a count is a function of the time.
     #[test]
-    fn the_same_numbers_at_any_frame_rate() {
+    fn the_same_numbers_at_any_frame_rate_for_changes_on_shared_seconds() {
         let (a, b) = (shown_at(60), shown_at(144));
         assert_eq!(a.len(), b.len());
         for (x, y) in a.iter().zip(&b) {
@@ -207,6 +213,49 @@ mod tests {
                 .enumerate()
                 .any(|(k, &v)| v != value_at(k as f64 / 12.0))
         );
+    }
+
+    /// A change between frames (a judgment at song 10.005 s) is set at
+    /// the first frame that sees it: each rate's count is the one begun
+    /// then, and two rates agree within a frame, between the count begun
+    /// at the change and the one begun a 60 Hz frame later (review 2).
+    #[test]
+    fn a_change_between_frames_counts_from_the_next_frame() {
+        let (at, to) = (10.005, 7_060.0);
+        let ideal = |start: f64, t: f64| {
+            Count {
+                from: 0.0,
+                to,
+                at: start,
+                seconds: TIMING.seconds(0.0, to),
+            }
+            .value(t)
+        };
+        let shown = |hz: u32| -> Vec<(f64, f64)> {
+            let mut c = Counter::new(0.0, 0.0);
+            let mut out = Vec::new();
+            for f in 0..=11 * hz {
+                let t = f64::from(f) / f64::from(hz);
+                c.set(t, if t >= at { to } else { 0.0 }, &TIMING);
+                if t >= 10.0 {
+                    out.push((t, c.shown(t)));
+                }
+            }
+            out
+        };
+        for hz in [60, 144] {
+            let first = (at * f64::from(hz)).ceil() / f64::from(hz);
+            for (t, v) in shown(hz) {
+                assert_eq!(v, ideal(first, t), "{hz} Hz at {t}");
+                assert!(v <= ideal(at, t) && v >= ideal(at + 1.0 / 60.0, t), "{hz} Hz at {t}");
+            }
+        }
+        // Not the same numbers: the rates' first frames differ.
+        let (a, b) = (shown(60), shown(144));
+        let shared = 10.0 + 1.0 / 12.0;
+        let a_at = a.iter().find(|(t, _)| (*t - shared).abs() < 1e-9).unwrap().1;
+        let b_at = b.iter().find(|(t, _)| (*t - shared).abs() < 1e-9).unwrap().1;
+        assert_ne!(a_at, b_at);
     }
 
     /// Never past the value it counts to, up or down; exactly it at rest.
