@@ -1901,10 +1901,15 @@ impl Screen for ResultsScreen {
         root
     }
 
-    /// Frames until it has settled (its clock is the frames') and its
-    /// grade landed.
+    /// Frames until it has settled (its clock is the frames'), its grade
+    /// landed and its line told (the beat after the reveal, `say_at`, is
+    /// counted on the frames too: without them it would wait for an
+    /// event).
     fn animating(&self) -> bool {
-        self.age < SETTLE || self.reveal.is_some() || self.live.animating(&self.env)
+        self.age < SETTLE
+            || self.reveal.is_some()
+            || self.say_at.is_some_and(|_| !self.landed)
+            || self.live.animating(&self.env)
     }
 
     /// Covered by another screen: the grade shown as it is (coming back,

@@ -3131,3 +3131,61 @@ fn a_ui_carries_the_bars_over_from_another() {
     h.run(0.5);
     assert_eq!(h.ui.bounds("Header"), Some(at));
 }
+
+/// The results' line waiting its beat after the reveal (`Reveal.SayAfter`
+/// above 0) keeps the screen's frames coming until it is said: a shell
+/// that draws only while the UI asks (as both do) would otherwise never
+/// tell it, nothing else moving on a plain look (review 2).
+#[test]
+fn a_results_line_waiting_its_beat_is_said_without_another_event() {
+    use super::data::{CountForm, Counted, GradeReveal, ResultsKind};
+    use super::results::{ActionFn, ResultsActions, ResultsScreen};
+    use crate::look::{Look, Spec, WheelPlace};
+    use ddi_actor::{Actor, Rgba};
+
+    /// The plain look, its line said half a second after the reveal.
+    struct SaysLater;
+    impl Look for SaysLater {
+        fn component(&self, name: &str, spec: &Spec) -> Option<Actor> {
+            Plain.component(name, spec)
+        }
+        fn color(&self, name: &str) -> Option<Rgba> {
+            Plain.color(name)
+        }
+        fn wheel(&self, list: &str, distance: f32) -> Option<WheelPlace> {
+            Plain.wheel(list, distance)
+        }
+        fn metric(&self, name: &str) -> Option<f32> {
+            (name == "Reveal.SayAfter").then_some(0.5)
+        }
+    }
+    let env = Env::new(
+        Rc::new(SaysLater),
+        Rc::new(|s| ddi_library::search::Fold::nfkd(&ddi_library::search::Nfkd, s)),
+    );
+    let mut data = sample::results();
+    data.kind = ResultsKind::Play;
+    data.grade = "B".into();
+    data.reveal = Some(GradeReveal {
+        ladder: ["D", "C", "B", "A"].map(String::from).to_vec(),
+        earned: 2,
+        shares: vec![0.0, 0.5, 0.8, 1.0],
+        score: Some(Counted {
+            value: 8_000.0,
+            form: CountForm::Hundredths,
+            at_once: false,
+        }),
+        stats: Vec::new(),
+    });
+    let log: Rc<RefCell<Vec<&str>>> = Rc::default();
+    let said = log.clone();
+    let actions = ResultsActions {
+        landed: Some(Rc::new(move |_: &Env, _: &mut crate::Cx| said.borrow_mut().push("landed"))
+            as ActionFn),
+        ..ResultsActions::default()
+    };
+    let mut h = Harness::new(DESIGN, [1280.0, 720.0], 1.0, TextMode::Mirror);
+    h.push(ResultsScreen::new(env, data, actions));
+    h.run_on_demand(15.0);
+    assert_eq!(*log.borrow(), ["landed"]);
+}

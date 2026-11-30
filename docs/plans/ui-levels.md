@@ -2264,3 +2264,6 @@ reveal (round RL), a line each:
   claim is worth); `ddi_actor::count`'s doc and `play-hud.md` say so,
   `count::tests::a_change_between_frames_counts_from_the_next_frame`
   shows it, and the old test is named for what it shows.
+- The results ask for frames while their line waits its beat after the
+  reveal (`Reveal.SayAfter`, 0 in the theme: latent), so it is said
+  without another event, `screens::tests::a_results_line_waiting_its_beat_is_said_without_another_event`.
