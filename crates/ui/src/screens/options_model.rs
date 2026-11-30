@@ -103,9 +103,8 @@ pub struct World {
     /// web).
     pub folders: Option<Vec<String>>,
     pub library_note: String,
-    /// Sharing by link is switched on (`Settings::sharing`): the
-    /// Sharing section shows, with the server the uploads go to.
-    pub sharing: bool,
+    /// The server the uploads go to, which the Sharing section shows
+    /// while sharing by link is on (`Settings::sharing_on`).
     pub share_url: String,
     /// The browser sends the Global Privacy Control signal
     /// (`navigator.globalPrivacyControl`): no error report is sent, and
@@ -148,7 +147,6 @@ impl World {
             importing_plays,
             folders,
             library_note,
-            sharing,
             share_url,
             privacy_signal,
             twitch,
@@ -173,7 +171,6 @@ impl World {
             && *importing_plays == o.importing_plays
             && *folders == o.folders
             && *library_note == o.library_note
-            && *sharing == o.sharing
             && *share_url == o.share_url
             && *privacy_signal == o.privacy_signal
             && *twitch == o.twitch
@@ -2378,7 +2375,7 @@ impl OptionsModel {
     /// hidden switch is on: the token the uploads carry (never shown),
     /// the server they go to, and what sharing publishes.
     fn sharing(&self) -> Option<OptionSection> {
-        if !self.world.sharing {
+        if !self.settings.sharing_on() {
             return None;
         }
         let set = !self.settings.share_token.is_empty();
@@ -3175,7 +3172,6 @@ impl OptionsModel {
     /// Sharing rows, song select's Share…).
     fn sharing_chosen(&mut self) {
         crate::state::settings::forget_given(false, false, true);
-        self.world.sharing = self.settings.sharing_on();
     }
 
     /// The upload token typed into its dialog, kept.
@@ -3281,7 +3277,6 @@ impl OptionsModel {
                         // Its switches, each to its default (on every
                         // platform: they are settings).
                         crate::state::experimental::reset_all(&mut self.settings);
-                        self.world.sharing = self.settings.sharing_on();
                     } else if let Some(d) = o.default {
                         self.change(&o.id, d);
                     }

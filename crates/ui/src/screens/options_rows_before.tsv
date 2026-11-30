@@ -101,6 +101,7 @@ full-Web-ddi	Advanced	cursor_size	Basic	Cursor size	49 values #18792ba06f224739	
 full-Web-ddi	Advanced	graphics	Advanced	Graphics	Automatic|WebGL2	0	Some(0)	09bd761dfffb7108	in Interface
 full-Web-ddi	Advanced	debug	Advanced	Debug overlay	Off|On	0	Some(0)	1b64e40f33b2ad6d	in Interface
 full-Web-ddi	Advanced	demo	Advanced	Autoplay demo	Play|On WebGL2	0	None	-	in Interface
+full-Web-ddi	Advanced	experimental	Advanced	Experimental settings	Open	0	None	-	in Interface
 full-Web-ddi	Advanced	history.export	Basic	Play history	Export|Import…|Reset	0	None	-	in Data
 full-Web-ddi	Advanced	twitch	Basic	Twitch access		0	None	-	in Data
 full-Web-ddi	Advanced	privacy	Basic	Privacy	Read	0	None	-	in Data
@@ -175,7 +176,7 @@ full-Web-ddi	Basic	error_reports
 full-Web-ddi	Basic	reset.settings
 full-Web-ddi	Basic	reset.songs
 full-Web-ddi	Basic	reset.everything
-full-Web-ddi	Basic	changed 2
+full-Web-ddi	Basic	changed 3
 full-Web-itg	Advanced	speed	Basic	Speed	40 values #7a2900995841ee9c	9	Some(9)	087d06ddc77e5520	in Play
 full-Web-itg	Advanced	reverse	Basic	Reverse	Off|On	0	Some(0)	6d9e19eea5ac2176	in Play
 full-Web-itg	Advanced	speed_source	Advanced	Charts with their own speed	Mine|The chart's	0	Some(0)	9ddb870fe8166554	in Play
@@ -281,6 +282,7 @@ full-Web-itg	Advanced	cursor_size	Basic	Cursor size	49 values #18792ba06f224739	
 full-Web-itg	Advanced	graphics	Advanced	Graphics	Automatic|WebGL2	0	Some(0)	e89a6617f9b41b0d	in Interface
 full-Web-itg	Advanced	debug	Advanced	Debug overlay	Off|On	0	Some(0)	ce1342fa3f155f70	in Interface
 full-Web-itg	Advanced	demo	Advanced	Autoplay demo	Play|On WebGL2	0	None	-	in Interface
+full-Web-itg	Advanced	experimental	Advanced	Experimental settings	Open	0	None	-	in Interface
 full-Web-itg	Advanced	history.export	Basic	Play history	Export|Import…|Reset	0	None	-	in Data
 full-Web-itg	Advanced	twitch	Basic	Twitch access		0	None	-	in Data
 full-Web-itg	Advanced	privacy	Basic	Privacy	Read	0	None	-	in Data
@@ -351,7 +353,7 @@ full-Web-itg	Basic	error_reports
 full-Web-itg	Basic	reset.settings
 full-Web-itg	Basic	reset.songs
 full-Web-itg	Basic	reset.everything
-full-Web-itg	Basic	changed 3
+full-Web-itg	Basic	changed 4
 full-Desktop-ddi	Advanced	speed	Basic	Speed	40 values #7a2900995841ee9c	9	Some(9)	278ce4771de87daf	in Play
 full-Desktop-ddi	Advanced	reverse	Basic	Reverse	Off|On	0	Some(0)	009b705cf8dd119f	in Play
 full-Desktop-ddi	Advanced	speed_source	Advanced	Charts with their own speed	Mine|The chart's	0	Some(0)	e6cbf615c028f647	in Play
@@ -455,6 +457,7 @@ full-Desktop-ddi	Advanced	cursor_size	Basic	Cursor size	49 values #18792ba06f224
 full-Desktop-ddi	Advanced	graphics	Advanced	Graphics	Automatic|WebGL2	0	Some(0)	09bd761dfffb7108	in Interface
 full-Desktop-ddi	Advanced	debug	Advanced	Debug overlay	Off|On	0	Some(0)	1b64e40f33b2ad6d	in Interface
 full-Desktop-ddi	Advanced	demo	Advanced	Autoplay demo	Play|On WebGL2	0	None	-	in Interface
+full-Desktop-ddi	Advanced	experimental	Advanced	Experimental settings	Open	0	None	-	in Interface
 full-Desktop-ddi	Advanced	history.export	Basic	Play history	Export|Import…|Reset	0	None	-	in Data
 full-Desktop-ddi	Advanced	twitch	Basic	Twitch access		0	None	-	in Data
 full-Desktop-ddi	Advanced	privacy	Basic	Privacy	Read	0	None	-	in Data
@@ -528,7 +531,7 @@ full-Desktop-ddi	Basic	usage_stats
 full-Desktop-ddi	Basic	reset.settings
 full-Desktop-ddi	Basic	reset.songs
 full-Desktop-ddi	Basic	reset.everything
-full-Desktop-ddi	Basic	changed 2
+full-Desktop-ddi	Basic	changed 3
 full-Desktop-itg	Advanced	speed	Basic	Speed	40 values #7a2900995841ee9c	9	Some(9)	087d06ddc77e5520	in Play
 full-Desktop-itg	Advanced	reverse	Basic	Reverse	Off|On	0	Some(0)	6d9e19eea5ac2176	in Play
 full-Desktop-itg	Advanced	speed_source	Advanced	Charts with their own speed	Mine|The chart's	0	Some(0)	9ddb870fe8166554	in Play
@@ -634,6 +637,7 @@ full-Desktop-itg	Advanced	cursor_size	Basic	Cursor size	49 values #18792ba06f224
 full-Desktop-itg	Advanced	graphics	Advanced	Graphics	Automatic|WebGL2	0	Some(0)	e89a6617f9b41b0d	in Interface
 full-Desktop-itg	Advanced	debug	Advanced	Debug overlay	Off|On	0	Some(0)	ce1342fa3f155f70	in Interface
 full-Desktop-itg	Advanced	demo	Advanced	Autoplay demo	Play|On WebGL2	0	None	-	in Interface
+full-Desktop-itg	Advanced	experimental	Advanced	Experimental settings	Open	0	None	-	in Interface
 full-Desktop-itg	Advanced	history.export	Basic	Play history	Export|Import…|Reset	0	None	-	in Data
 full-Desktop-itg	Advanced	twitch	Basic	Twitch access		0	None	-	in Data
 full-Desktop-itg	Advanced	privacy	Basic	Privacy	Read	0	None	-	in Data
@@ -703,7 +707,7 @@ full-Desktop-itg	Basic	usage_stats
 full-Desktop-itg	Basic	reset.settings
 full-Desktop-itg	Basic	reset.songs
 full-Desktop-itg	Basic	reset.everything
-full-Desktop-itg	Basic	changed 3
+full-Desktop-itg	Basic	changed 4
 new-Web	Advanced	speed	Basic	Speed	40 values #7a2900995841ee9c	9	Some(9)	6b7666a907eb00b2	in Play
 new-Web	Advanced	reverse	Basic	Reverse	Off|On	0	Some(0)	fc4ccc3eeff8eda2	in Play
 new-Web	Advanced	speed_source	Advanced	Charts with their own speed	Mine|The chart's	0	Some(0)	c688f285a9507a3a	in Play

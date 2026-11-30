@@ -509,7 +509,6 @@ pub fn experimental_store(
         let mut m = model.borrow_mut();
         let before = m.settings.clone();
         edit(&mut m.settings);
-        m.world.sharing = m.settings.sharing_on();
         if m.settings != before && !m.transient {
             m.settings.save();
         }

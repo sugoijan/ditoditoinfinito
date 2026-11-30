@@ -7,7 +7,10 @@
 //!
 //! The record (`options_rows_before.tsv`) was written by the code before
 //! the regrouping (and again for stage 4, Sharing's rows moved to
-//! Advanced); write it again only on purpose, for a change that adds,
+//! Advanced, and on 2026-11-30, the fullest worlds' sharing given for the
+//! page as the shells give it, its switch then counted among the
+//! experimental settings changed, written by the code before sharing was
+//! read from the settings); write it again only on purpose, for a change that adds,
 //! removes or renames a row or changes its level: `DDI_WRITE_OPTIONS_ROWS=<file> cargo test -p
 //! ddi-ui --lib options_rows_tests`.
 
@@ -78,6 +81,13 @@ fn effect(m: &OptionsModel, id: &str, to: usize) -> String {
 fn lines() -> Vec<String> {
     let mut out = Vec::new();
     for (name, m) in worlds() {
+        // Sharing given for the page in the fullest worlds alone
+        // (`options_levels::tests::fullest`), never in a new player's.
+        if name.starts_with("new-") {
+            crate::state::settings::forget_given(false, false, true);
+        } else {
+            crate::state::settings::give_sharing(Some(true));
+        }
         for level in [Level::Advanced, Level::Basic] {
             let d = m.data_at(level);
             for s in &d.sections {

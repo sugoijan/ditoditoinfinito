@@ -3278,7 +3278,6 @@ fn every_options_row_is_a_message_or_data() {
                         standard: true,
                     },
                 ],
-                sharing: true,
                 share_url: "https://example.org/api".into(),
                 ..World::default()
             };
@@ -3328,6 +3327,7 @@ fn every_options_row_is_a_message_or_data() {
                 pump_noteskin: Some("pump/cmd".into()),
                 announcer: Some("techno".into()),
                 share_token: "token".into(),
+                sharing: true,
                 lane_cover: ddi_engine::LaneCover {
                     mode: ddi_engine::CoverMode::HiddenSudden,
                     ..Default::default()

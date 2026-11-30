@@ -1017,7 +1017,7 @@ fn the_sharing_section_shows_only_with_the_switch_and_keeps_the_token() {
             .collect()
     };
     assert!(shared(&m.data()).is_empty());
-    m.world.sharing = true;
+    m.settings.sharing = true;
     m.world.share_url = "https://w/share".into();
     // At Advanced alone since the experimental settings took its switch
     // (`docs/plans/ui-levels.md`, stage 4).
@@ -1109,13 +1109,7 @@ fn clearing_the_token_ends_sharing_given_for_the_page() {
         };
         let sharing = settings.sharing_on();
         assert!(sharing, "given for the page");
-        let mut m = OptionsModel::new(
-            settings,
-            World {
-                sharing,
-                ..World::default()
-            },
-        );
+        let mut m = OptionsModel::new(settings, World::default());
         m.set_share_token("secret");
         assert!(shared(&m) && m.settings.sharing_on());
         clear(&mut m);
@@ -1157,7 +1151,7 @@ fn the_shares_dialog_lists_copies_and_deletes() {
     ]);
     {
         let mut m = rig.model.borrow_mut();
-        m.world.sharing = true;
+        m.settings.sharing = true;
         m.settings.share_token = "secret".into();
     }
     let data = rig.model.borrow().data();

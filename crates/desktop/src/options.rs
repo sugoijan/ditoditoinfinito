@@ -419,7 +419,6 @@ pub fn screen(
                 .collect()
         }),
         library_note: songs.as_ref().map(|s| s.folders_note()).unwrap_or_default(),
-        sharing: Settings::load().sharing_on(),
         share_url: crate::share::base(),
         twitch: crate::online::twitch_row(),
         ..World::default()

@@ -299,9 +299,14 @@ pub(crate) mod tests {
     /// Options as full as the model makes them: every conditional row
     /// shown (devices, controllers, pump skins, an announcer's tags and
     /// parameters, sharing, song folders, the chat, the covers), under
-    /// DDI and under StepMania's rules, on both shells.
+    /// DDI and under StepMania's rules, on both shells. Sharing is given
+    /// for the page as the web's `#/?share=1` gives it (on this thread,
+    /// from here on), never stored: its rows show and its switch counts
+    /// among the experimental settings changed, as in any Options showing
+    /// them.
     pub(crate) fn fullest() -> Vec<OptionsModel> {
         use ddi_library::announcer::Kept;
+        crate::state::settings::give_sharing(Some(true));
         let mut kept = Kept {
             name: "Mine".into(),
             ini: Some(
@@ -345,7 +350,6 @@ pub(crate) mod tests {
                         index: 0,
                         standard: true,
                     }],
-                    sharing: true,
                     ..World::default()
                 };
                 let settings = Settings {
