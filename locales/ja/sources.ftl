@@ -87,6 +87,7 @@ sources-problem-off-for-the-run = ソースのエラーが多すぎるため、�
 sources-problem-switched-off = このソースは有効になっていません。
 sources-problem-stopped = ソースを止めました。
 sources-problem-import-failed = 曲をライブラリーに書き込めませんでした。
+sources-problem-in-searched-folder = この曲のファイルは検索するフォルダーに直接あるため、追加できるこの曲だけのフォルダーがありません。曲を専用のフォルダーに移してから、インポートしてください。
 
 sources-select-title = 見つけた曲
 

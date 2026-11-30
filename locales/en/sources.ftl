@@ -157,6 +157,10 @@ sources-problem-off-for-the-run = The source failed too often. It is off until t
 sources-problem-switched-off = The source is not switched on.
 sources-problem-stopped = The source was stopped.
 sources-problem-import-failed = The song could not be written into your library.
+# This computer's Import adds a song's folder to the song folders where it
+# is; a song whose files sit directly in a folder the player searches has
+# none of its own, and a folder searched is never added.
+sources-problem-in-searched-folder = This song's files are directly in a folder you search, so there is no folder of its own to add. Move it into a folder of its own, then import it.
 
 # Song select over a result's songs, played without importing them: its
 # header, in capitals where the language has them.

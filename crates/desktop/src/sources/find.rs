@@ -781,6 +781,9 @@ impl Finder {
             Some(this_computer::InPlace::Covered(path)) => {
                 self.note = Some(Note::InFolders { folder: name(&path) });
             }
+            Some(this_computer::InPlace::Searched(_)) => {
+                self.problem = Some(Problem::InSearchedFolder);
+            }
             // Not known now (the page's list is older than what was read).
             None => self.problem = Some(Problem::NotFound),
         }

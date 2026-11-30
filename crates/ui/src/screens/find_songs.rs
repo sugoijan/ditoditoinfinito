@@ -179,6 +179,10 @@ pub enum Problem {
     Stopped,
     /// The import could not write the song into the library.
     ImportFailed,
+    /// This computer's song has no folder of its own to add in place: it
+    /// sits directly in a folder searched (a work's files, a level), and
+    /// a folder searched is never added.
+    InSearchedFolder,
     /// Its source lets it be played on this computer alone (a press its
     /// level leaves out: said in the line's words).
     PlayOnly,
@@ -364,6 +368,7 @@ pub fn problem_text(p: Problem) -> UiText {
         Problem::SwitchedOff => m::problem_switched_off(),
         Problem::Stopped => m::problem_stopped(),
         Problem::ImportFailed => m::problem_import_failed(),
+        Problem::InSearchedFolder => m::problem_in_searched_folder(),
         Problem::PlayOnly => m::result_play_only(),
         Problem::NotForKeeping => m::result_not_for_keeping(),
     }

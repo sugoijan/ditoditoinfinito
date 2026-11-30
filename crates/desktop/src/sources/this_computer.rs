@@ -29,9 +29,10 @@
 //! 2026-11-27: "folder in place" instead of copying): its zip, else its
 //! pack's folder (the folder it is in, where that is inside the folder
 //! named), else its own folder, as Add songs adds one; a work's folder
-//! (the one holding all its files) and a level's (its pack's); nothing
-//! where a song folder of the library holds it already
-//! ([`ThisComputer::in_place`]). Fetched, a work's or a level's files are
+//! (the one holding all its files) and a level's (its pack's); never a
+//! folder searched (a work or a level directly in one is refused, the
+//! page saying why); nothing where a song folder of the library holds it
+//! already ([`ThisComputer::in_place`]). Fetched, a work's or a level's files are
 //! named as the library names them once that folder is added, so its
 //! songs, packs and entries are the ones the library then lists.
 //!
@@ -107,15 +108,21 @@ pub enum InPlace {
     Add(PathBuf),
     /// This song folder of the library's holds it already: nothing added.
     Covered(PathBuf),
+    /// It has no folder of its own but this one, a folder searched (a
+    /// work or a level directly in it): nothing added, never the folder
+    /// searched (decided 2026-11-27).
+    Searched(PathBuf),
 }
 
 /// What importing a song at `place` adds, the player's folders `named`
 /// searched and the library's song folders `listed`: its zip; else its
 /// pack's folder, the folder its song folder is in where that is inside a
-/// folder named (a song directly in a folder named has none: never the
-/// folder named itself, decided 2026-11-27), unless a listed folder is
-/// inside it (it would be read twice); else its own folder; nothing where
-/// a listed folder is it or holds it.
+/// folder named and is not one (a song directly in a folder named has
+/// none: never a folder named itself, decided 2026-11-27), unless a
+/// listed folder is inside it (it would be read twice); else its own
+/// folder; a work's or a level's folder, unless that is a folder named
+/// (its files directly there: nothing, [`InPlace::Searched`]); nothing
+/// where a listed folder is it or holds it.
 fn in_place_of(place: &Place, named: &[PathBuf], listed: &[PathBuf]) -> InPlace {
     let covered = |p: &Path| listed.iter().find(|f| p.starts_with(f)).cloned();
     let path = match place {
@@ -126,13 +133,17 @@ fn in_place_of(place: &Place, named: &[PathBuf], listed: &[PathBuf]) -> InPlace 
         Place::Files { root, base, .. } => base.to_path(root).unwrap_or_else(|| root.clone()),
         Place::Folder { dir, .. } => {
             dir.parent()
-                .filter(|parent| named.iter().any(|n| parent != n && parent.starts_with(n)))
+                .filter(|parent| !named.iter().any(|n| parent == n))
+                .filter(|parent| named.iter().any(|n| parent.starts_with(n)))
                 .filter(|parent| !listed.iter().any(|f| f.starts_with(parent) && f != parent))
                 .map_or_else(|| dir.clone(), Path::to_path_buf)
         }
     };
     match covered(&path) {
         Some(f) => InPlace::Covered(f),
+        None if matches!(place, Place::Files { zip: false, .. }) && named.contains(&path) => {
+            InPlace::Searched(path)
+        }
         None => InPlace::Add(path),
     }
 }

@@ -413,6 +413,46 @@ fn an_import_adds_the_pack_or_the_song_or_the_zip_in_place_once() {
     );
 }
 
+/// Importing in place never adds a folder searched (decided 2026-11-27):
+/// a work or a level directly in one has no folder of its own to add, so
+/// nothing is added and the page says why; with one folder searched
+/// inside another, a song in the inner one adds its own folder.
+#[test]
+fn an_import_in_place_never_adds_a_folder_searched() {
+    let files = |root: &str, base: &str| Place::Files {
+        root: PathBuf::from(root),
+        zip: false,
+        base: ddi_library::path::RelPathBuf::from(base),
+        name: "x".into(),
+        files: Vec::new(),
+    };
+    let searched = |p: &str| InPlace::Searched(PathBuf::from(p));
+    let named = [PathBuf::from("/Downloads")];
+    // A level or a work directly in the folder searched.
+    assert_eq!(in_place_of(&files("/Downloads", ""), &named, &[]), searched("/Downloads"));
+    // In a folder of its own there: that folder.
+    assert_eq!(
+        in_place_of(&files("/Downloads", "FFR Levels"), &named, &[]),
+        InPlace::Add(PathBuf::from("/Downloads/FFR Levels"))
+    );
+    // Folders searched one inside the other: the inner one is never added.
+    let nested = [PathBuf::from("/a"), PathBuf::from("/a/b")];
+    assert_eq!(in_place_of(&files("/a", "b"), &nested, &[]), searched("/a/b"));
+    let song = Place::Folder {
+        dir: PathBuf::from("/a/b/Song"),
+        pack: "b".into(),
+    };
+    assert_eq!(
+        in_place_of(&song, &nested, &[]),
+        InPlace::Add(PathBuf::from("/a/b/Song"))
+    );
+    // Covered by a song folder of the library: nothing to refuse.
+    assert_eq!(
+        in_place_of(&files("/Downloads", ""), &named, &[PathBuf::from("/Downloads")]),
+        InPlace::Covered(PathBuf::from("/Downloads"))
+    );
+}
+
 /// Works and FFR levels, in a folder and in a zip, found, fetched and
 /// imported in place as the library reads them: a work an item (its page,
 /// its music beside), a level one; fetched, each read again by the

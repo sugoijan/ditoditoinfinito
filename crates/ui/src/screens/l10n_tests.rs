@@ -2646,6 +2646,7 @@ fn find_walk(env: &Env, harness: &dyn Fn() -> Harness, found: &mut BTreeSet<Stri
         Problem::SwitchedOff,
         Problem::Stopped,
         Problem::ImportFailed,
+        Problem::InSearchedFolder,
         Problem::PlayOnly,
         Problem::NotForKeeping,
     ];
