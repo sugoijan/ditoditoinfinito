@@ -313,7 +313,7 @@ pub struct Settings {
     /// (`crate::screens::options_levels::advanced_in_effect`). Settings
     /// stored before it lack the field and read `false`; a choice made
     /// after it stays.
-    #[serde(default = "not_yet")]
+    #[serde(default = "not_yet", deserialize_with = "ddi_engine::lenient")]
     pub level_decided: bool,
     /// The results' panels the player chose ("Overview", "Timing",
     /// "Song"; one a ruleset does not offer falls back to its default).
@@ -468,7 +468,10 @@ pub struct Settings {
     /// Interface's Troubleshooting at Advanced, to find the way back.
     /// The screen's "Forget this screen" clears it. Left out of the
     /// stored settings while it is off.
-    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    #[serde(
+        skip_serializing_if = "std::ops::Not::not",
+        deserialize_with = "ddi_engine::lenient"
+    )]
     pub experimental_seen: bool,
     /// Desktop: the most the app's cache folder keeps, in gigabytes
     /// (10⁹ bytes, as the screens write sizes): the experimental settings'
@@ -476,7 +479,10 @@ pub struct Settings {
     /// `ddi_desktop::cache`. Left out of the stored settings at its
     /// default; read through [`Settings::cache_cap_bytes`], which holds it
     /// to [`CACHE_CAP_GB_MIN`] at least.
-    #[serde(skip_serializing_if = "is_default_cache_cap")]
+    #[serde(
+        skip_serializing_if = "is_default_cache_cap",
+        deserialize_with = "cache_cap"
+    )]
     pub cache_cap_gb: u32,
     /// The CPU roster the last practice room was left with (names,
     /// levels, personalities and policies, in order; never their seeds):
@@ -513,6 +519,23 @@ pub const CACHE_CAP_GB_MIN: u32 = 1;
 
 fn is_default_cache_cap(gb: &u32) -> bool {
     *gb == DEFAULT_CACHE_CAP_GB
+}
+
+/// [`Settings::cache_cap_gb`] read leniently, as `ddi_engine::lenient`
+/// reads the other fields, but to its own default where the value is not
+/// a whole number of gigabytes (a hand edit, a later build's fraction):
+/// one such field never loses the other settings.
+fn cache_cap<'de, D: serde::Deserializer<'de>>(d: D) -> Result<u32, D::Error> {
+    #[derive(Deserialize)]
+    #[serde(untagged)]
+    enum Stored {
+        Known(u32),
+        Unknown(serde::de::IgnoredAny),
+    }
+    Ok(match Stored::deserialize(d)? {
+        Stored::Known(gb) => gb,
+        Stored::Unknown(_) => DEFAULT_CACHE_CAP_GB,
+    })
 }
 
 /// The music's gain in a fresh profile: 69% on the volume slider (about
@@ -2097,6 +2120,62 @@ mod tests {
         assert_eq!(read(r#""Right""#), FieldPlace::Right);
         // A place a later version has: the middle.
         assert_eq!(read(r#""Top""#), FieldPlace::Center);
+    }
+
+    /// The fields the levels and the experimental settings added read
+    /// leniently: one stored as a value this build cannot read (a hand
+    /// edit, a later build's fraction) loses that field alone, never the
+    /// rest of the settings (review 2).
+    #[test]
+    fn the_newer_fields_read_leniently() {
+        let base = Settings {
+            speed: 3.0,
+            reverse: true,
+            level: Level::Advanced,
+            level_decided: true,
+            experimental_seen: true,
+            cache_cap_gb: 9,
+            ..Settings::default()
+        };
+        let text = serde_json::to_string(&base).unwrap();
+        for (field, bad, read) in [
+            ("cache_cap_gb", "-1", DEFAULT_CACHE_CAP_GB),
+            ("cache_cap_gb", "2.5", DEFAULT_CACHE_CAP_GB),
+            ("cache_cap_gb", r#""big""#, DEFAULT_CACHE_CAP_GB),
+            ("level_decided", r#""yes""#, 0),
+            ("experimental_seen", "3", 0),
+        ] {
+            let mut v: serde_json::Value = serde_json::from_str(&text).unwrap();
+            v[field] = serde_json::from_str(bad).unwrap();
+            let s: Settings = serde_json::from_value(v)
+                .unwrap_or_else(|e| panic!("{field} = {bad} lost the settings: {e}"));
+            let expected = match field {
+                "cache_cap_gb" => Settings {
+                    cache_cap_gb: read,
+                    ..base.clone()
+                },
+                "level_decided" => Settings {
+                    level_decided: false,
+                    ..base.clone()
+                },
+                _ => Settings {
+                    experimental_seen: false,
+                    ..base.clone()
+                },
+            };
+            assert_eq!(s, expected, "{field} = {bad}");
+        }
+        // Through the store: every other setting as it was.
+        let store = Rc::new(MemoryStore::default());
+        storage::install(store);
+        let mut v: serde_json::Value = serde_json::from_str(&text).unwrap();
+        v["cache_cap_gb"] = serde_json::json!(-1);
+        storage::set(Area::Local, KEY, &v.to_string()).unwrap();
+        let s = Settings::load();
+        assert_eq!(s.speed, 3.0);
+        assert!(s.reverse && s.experimental_seen);
+        assert_eq!(s.level, Level::Advanced);
+        assert_eq!(s.cache_cap_gb, DEFAULT_CACHE_CAP_GB);
     }
 
     #[test]

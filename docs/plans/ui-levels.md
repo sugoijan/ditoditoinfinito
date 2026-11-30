@@ -2224,5 +2224,10 @@ reveal (round RL), a line each:
 
 - A section's Reset resets its rows last first, so a row's dependents
   go before the row they depend on: a pump skin's parameters go back
-  with the pump skin (they were counted and left changed, the skin set
-  to the same first), `options_levels::tests::a_sections_reset_puts_back_a_pump_skins_parameters`.
+  with the pump skin (they were counted and left changed: the pump skin
+  went back first, and its parameters' rows then set nothing),
+  `options_levels::tests::a_sections_reset_puts_back_a_pump_skins_parameters`.
+- `level_decided`, `experimental_seen` and `cache_cap_gb` read
+  leniently (a wrong type their default, the cap's 4 GB), so one such
+  field no longer loses every setting for the run,
+  `settings::tests::the_newer_fields_read_leniently`.
