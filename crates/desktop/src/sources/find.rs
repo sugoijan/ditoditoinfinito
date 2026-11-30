@@ -440,32 +440,6 @@ impl Finder {
         }
     }
 
-    /// The room's own checks before an addition, as My songs makes them
-    /// (`RoomClient::may_add`, `add_blocked`): the refusal in its words.
-    fn room_refusal(room: &SharedRoom) -> Option<Refusal> {
-        let r = room.borrow();
-        if !r.may_add() {
-            return Some(Refusal::Room(ddi_room::Rejection::Unauthorized {
-                capability: ddi_room::Capability::AddSongs,
-            }));
-        }
-        r.add_blocked().map(Refusal::Room)
-    }
-
-    /// Charts of styles `styles` the room cannot play at all (its CPUs'
-    /// four lanes, one player): refused as a library song's would be,
-    /// where none of them is playable.
-    fn unplayable<'a>(room: &SharedRoom, mut styles: impl Iterator<Item = &'a str>) -> Option<Refusal> {
-        let r = room.borrow();
-        let first = styles.next()?;
-        if r.style_playable(first) || styles.any(|s| r.style_playable(s)) {
-            return None;
-        }
-        Some(Refusal::Chart(Unsupported::Layout {
-            style: first.to_string(),
-        }))
-    }
-
     /// Result `id` added to the room: the room's checks first; the
     /// library's own copy where it has the song, else fetched first.
     fn add_to_room(&mut self, id: &str, cx: &mut Cx) {
@@ -481,8 +455,12 @@ impl Finder {
             self.changed();
             return;
         }
-        let refused = Self::room_refusal(&room)
-            .or_else(|| Self::unplayable(&room, item.charts.iter().map(|c| c.style.as_str())));
+        // The room's own checks before an addition, as My songs makes them.
+        let refused = {
+            let r = room.borrow();
+            r.add_refusal()
+                .or_else(|| r.styles_refusal(item.charts.iter().map(|c| c.style.as_str())))
+        };
         if let Some(why) = refused {
             NoticeDialog::show_refusal(self.env.clone(), &room, &why, cx);
             return;
@@ -530,14 +508,14 @@ impl Finder {
             .iter()
             .filter(|e| {
                 let styles = originals(e);
-                Self::unplayable(room, styles.iter().map(String::as_str)).is_none()
+                room.borrow().styles_refusal(styles.iter().map(String::as_str)).is_none()
                     && !styles.is_empty()
             })
             .cloned()
             .collect();
         if playable.is_empty() {
             let styles: Vec<String> = entries.iter().flat_map(originals).collect();
-            let why = Self::unplayable(room, styles.iter().map(String::as_str)).unwrap_or(
+            let why = room.borrow().styles_refusal(styles.iter().map(String::as_str)).unwrap_or(
                 Refusal::Chart(Unsupported::NoDigest),
             );
             NoticeDialog::show_refusal(self.env.clone(), room, &why, cx);
@@ -585,7 +563,8 @@ impl Finder {
             self.changed();
             return;
         }
-        if let Some(why) = Self::room_refusal(&room) {
+        let refused = room.borrow().add_refusal();
+        if let Some(why) = refused {
             NoticeDialog::show_refusal(self.env.clone(), &room, &why, cx);
             return;
         }
@@ -804,9 +783,11 @@ impl Finder {
             self.changed();
             return;
         }
-        let refused = Self::room_refusal(&room).or_else(|| {
-            Self::unplayable(&room, std::iter::once(row.origin.chart.style.as_str()))
-        });
+        let refused = {
+            let r = room.borrow();
+            r.add_refusal()
+                .or_else(|| r.styles_refusal([row.origin.chart.style.as_str()]))
+        };
         if let Some(why) = refused {
             NoticeDialog::show_refusal(self.env.clone(), &room, &why, cx);
             return;

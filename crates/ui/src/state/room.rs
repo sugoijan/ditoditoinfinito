@@ -4289,6 +4289,21 @@ impl RoomClient {
         (self.is_online() && !self.has_cpus()) || cpu_style(style)
     }
 
+    /// A song of charts of styles `styles` refused as the room cannot
+    /// play any of them ([`Self::style_playable`]), in the words a
+    /// library song's chart is refused in; none where one is playable or
+    /// there is none.
+    pub fn styles_refusal<'a>(&self, styles: impl IntoIterator<Item = &'a str>) -> Option<Refusal> {
+        let mut styles = styles.into_iter();
+        let first = styles.next()?;
+        if self.style_playable(first) || styles.any(|s| self.style_playable(s)) {
+            return None;
+        }
+        Some(Refusal::Chart(Unsupported::Layout {
+            style: first.to_string(),
+        }))
+    }
+
     /// The picker's pick (M7b): `song`'s `chart` becomes the song of the
     /// stage the room plays next, and the match starts (or goes on); the
     /// stage's readiness gathers on its start prompt. Refused when the
@@ -4389,6 +4404,22 @@ impl RoomClient {
         self.state().add_refusal(self.me, None)
     }
 
+    /// Why this player may add no song now, in the room's words: not
+    /// allowed to add ([`Self::may_add`]), else what stops any addition
+    /// ([`Self::add_blocked`]). The checks a press makes before it fetches
+    /// or reads anything (My songs' own, and Find songs').
+    pub fn add_refusal(&self) -> Option<Refusal> {
+        self.add_unauthorized()
+            .or_else(|| self.add_blocked().map(Refusal::Room))
+    }
+
+    /// Not allowed to add songs: the room's refusal.
+    fn add_unauthorized(&self) -> Option<Refusal> {
+        (!self.may_add()).then_some(Refusal::Room(Rejection::Unauthorized {
+            capability: Capability::AddSongs,
+        }))
+    }
+
     /// How many songs this player added that are listed, and how many one
     /// who is not a host may (half the list's size); none for a host, a
     /// co-host or an administrator, who may fill the whole list, and none
@@ -4414,10 +4445,10 @@ impl RoomClient {
     /// room refuses (the same song listed, the list full, their share of
     /// it). Its upload follows once the room lists it.
     pub fn add_song(&mut self, song: &SongEntry) -> Result<(), Refusal> {
-        if !self.may_add() {
-            return self.refuse(Refusal::Room(Rejection::Unauthorized {
-                capability: Capability::AddSongs,
-            }));
+        // Not allowed first; what stops any addition is asked below with
+        // the song, whose own refusals (listed already) come first.
+        if let Some(why) = self.add_unauthorized() {
+            return self.refuse(why);
         }
         let Some(new) = new_song(song) else {
             return self.refuse(Refusal::Chart(Unsupported::NoDigest));
@@ -7001,6 +7032,28 @@ mod tests {
 
     fn cpus(room: &RoomClient) -> usize {
         crate::state::cpu_roster::roster_of(room.rules(), room.humans()).len()
+    }
+
+    /// A room with CPUs refuses a song none of whose charts they play,
+    /// named by its first style; one playable chart is enough. A practice
+    /// room has no song list: nobody adds to it.
+    #[test]
+    fn a_song_of_no_chart_the_cpus_play_is_refused_by_its_first_style() {
+        let room = RoomClient::practice(0, 7);
+        assert_eq!(
+            room.styles_refusal(["pump-single", "dance-double"]),
+            Some(Refusal::Chart(Unsupported::Layout {
+                style: "pump-single".into()
+            }))
+        );
+        assert_eq!(room.styles_refusal(["pump-single", "dance-single"]), None);
+        assert_eq!(room.styles_refusal([]), None);
+        assert_eq!(
+            room.add_refusal(),
+            Some(Refusal::Room(Rejection::Unauthorized {
+                capability: Capability::AddSongs
+            }))
+        );
     }
 
     #[test]

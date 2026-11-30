@@ -2614,6 +2614,10 @@ pub(crate) mod room {
         assert_eq!(bob.who_adds(), WhoAdds::Hosts);
         assert!(!bob.may_add());
         assert!(status_on_my_songs(&bob).is_none());
+        assert!(matches!(
+            bob.add_refusal(),
+            Some(Refusal::Room(Rejection::Unauthorized { .. }))
+        ));
         let refused = bob.add_song(&songs[0]).unwrap_err();
         assert_eq!(text(refusal_text(&refused)), "Only the hosts can add songs to this room now.");
         bob.clear_refusal();
@@ -2627,6 +2631,7 @@ pub(crate) mod room {
         alice.set_who_adds(WhoAdds::Everyone).unwrap();
         step!(400);
         assert!(bob.may_add());
+        assert_eq!(bob.add_refusal(), None);
         assert_eq!(bob.my_song_count(), Some((0, 2)));
         assert_eq!(alice.my_song_count(), None, "a host fills the whole list");
         assert_eq!(
@@ -2645,6 +2650,10 @@ pub(crate) mod room {
         assert_eq!((jobs[0].entry, jobs[0].song.id.as_str()), (Some(mine[0]), "u-0"));
         // At his half: said before the press, refused at it, nothing sent.
         assert_eq!(bob.add_blocked(), Some(Rejection::TooManySongs { limit: 2 }));
+        assert_eq!(
+            bob.add_refusal(),
+            Some(Refusal::Room(Rejection::TooManySongs { limit: 2 }))
+        );
         assert_eq!(
             status_on_my_songs(&bob).map(text).as_deref(),
             Some("You've added all 2 songs you can. Remove one to add another.")
@@ -2681,6 +2690,7 @@ pub(crate) mod room {
         let full = "The room's song list is full. A song must be removed first.";
         for r in [&alice, &bob] {
             assert_eq!(r.add_blocked(), Some(Rejection::ListFull));
+            assert_eq!(r.add_refusal(), Some(Refusal::Room(Rejection::ListFull)));
             assert_eq!(status_on_my_songs(r).map(text).as_deref(), Some(full));
         }
     }
