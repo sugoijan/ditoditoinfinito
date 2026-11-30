@@ -313,6 +313,18 @@ impl Source for Example {
                 }
                 out.cached()
             }
+            "big-junk" => {
+                // A cache folder of files that read as no song (fetched
+                // only by the host's tests, never listed).
+                let dir = out
+                    .cache_dir()
+                    .ok_or_else(|| Failure::with(FailCode::TooLarge, "expected a cache folder"))?
+                    .to_path_buf();
+                let file = dir.join("Junk/readme.txt");
+                std::fs::create_dir_all(file.parent().expect("a folder"))?;
+                std::fs::write(file, b"not a song")?;
+                out.cached()
+            }
             "local" => {
                 let dir = cx.dirs().data.join("local");
                 for (path, data) in song_files("Local Song", 9) {

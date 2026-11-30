@@ -20,7 +20,7 @@ use ddi_source_protocol::{Deliver, Delivery};
 use unicode_normalization::UnicodeNormalization as _;
 
 use crate::store::{
-    Assembled, FetchedSong, ItemFiles, ItemKey, MoreSong, MoreSongs, SharedStore, Stored,
+    Assembled, FetchedSong, ItemFiles, ItemKey, MoreSong, MoreSongs, Origin, SharedStore, Stored,
     reserve_memory,
 };
 
@@ -288,10 +288,7 @@ impl Incoming {
                         .and_then(|d| expand(&d, &self.store, legacy)),
                 };
                 // The archive itself is let go.
-                release(&self.store, whole.memory, whole.disk);
-                for dir in whole.owned {
-                    let _ = std::fs::remove_dir_all(dir);
-                }
+                give_back(&self.store, whole);
                 result
             }
             (Delivery::Cached { files, bytes }, Deliver::CacheDir { path }) => {
@@ -387,6 +384,16 @@ fn release(store: &SharedStore, memory: u64, disk: u64) {
     if let Ok(mut s) = store.lock() {
         s.release_memory(memory);
         s.release_disk(disk);
+    }
+}
+
+/// What was reserved for an item the store does not take given back: its
+/// memory and cache bytes, and its folders removed at once (before its
+/// end is told, never by the store's deleter).
+fn give_back(store: &SharedStore, assembled: Assembled) {
+    release(store, assembled.memory, assembled.disk);
+    for dir in assembled.owned {
+        let _ = std::fs::remove_dir_all(dir);
     }
 }
 
@@ -581,10 +588,7 @@ fn expand(
         Ok(())
     })();
     if let Err(e) = result {
-        release(store, assembled.memory, assembled.disk);
-        for dir in assembled.owned {
-            let _ = std::fs::remove_dir_all(dir);
-        }
+        give_back(store, assembled);
         return Err(e);
     }
     Ok(assembled)
@@ -686,6 +690,50 @@ pub fn walk_with(root: &Path, every: bool, limits: WalkLimits) -> Result<Walked,
     }
     out.files.sort_by(|a, b| a.0.cmp(&b.0));
     Ok(out)
+}
+
+/// A fetch's end, for a plugin's and a built-in source's alike: its files
+/// read as songs ([`read_songs`]) and put in the store under `key`, the
+/// songs as the store has them returned (a copy in already stays); where
+/// none could be read, everything reserved for them given back
+/// ([`give_back`]) and why returned.
+pub(crate) fn admit(
+    store: &SharedStore,
+    key: ItemKey,
+    origin: Origin,
+    assembled: Assembled,
+    fallback_pack: &str,
+    legacy: ddi_library::legacy::Decoder,
+    more: MoreSongs,
+) -> Result<(Vec<FetchedSong>, Skipped), Skipped> {
+    let Assembled {
+        files,
+        memory,
+        disk,
+        owned,
+    } = assembled;
+    let files = ItemFiles(std::sync::Arc::new(files));
+    let read = read_songs(&files, key, fallback_pack, legacy, more);
+    // Nothing read keeps the files: they are moved back, not copied.
+    let files = std::sync::Arc::try_unwrap(files.0).unwrap_or_else(|f| (*f).clone());
+    let assembled = Assembled {
+        files,
+        memory,
+        disk,
+        owned,
+    };
+    match read {
+        Ok((mut songs, skipped)) => {
+            if let Ok(mut s) = store.lock() {
+                songs = s.insert(key, origin, assembled, std::mem::take(&mut songs));
+            }
+            Ok((songs, skipped))
+        }
+        Err(failed) => {
+            give_back(store, assembled);
+            Err(failed)
+        }
+    }
 }
 
 /// The songs in an item's files, read by the library's scanner as a

@@ -487,51 +487,44 @@ fn fetched(
         };
     }
     let key = ItemKey::of(source.id(), item, revision.as_deref());
-    let files = crate::store::ItemFiles(Arc::new(delivered.files));
-    let legacy = spawn.config.legacy;
     let pack = if delivered.pack.is_empty() {
         source.id().to_string()
     } else {
         delivered.pack
     };
-    match crate::assemble::read_songs(&files, key, &pack, &legacy, spawn.config.more) {
-        Ok((mut songs, skipped)) => {
-            // The songs as the store has them (a copy in already stays).
-            if let Ok(mut s) = spawn.store.lock() {
-                songs = s.insert(
-                    key,
-                    Origin {
-                        plugin: source.id().to_string(),
-                        item: item.to_string(),
-                        revision,
-                        reach,
-                    },
-                    Assembled {
-                        files: (*files.0).clone(),
-                        memory,
-                        disk: 0,
-                        owned: Vec::new(),
-                    },
-                    std::mem::take(&mut songs),
-                );
-            }
-            Event::Fetched {
-                op,
-                key,
-                songs,
-                skipped,
-            }
-        }
-        Err(failed) => {
-            if let Ok(mut s) = spawn.store.lock() {
-                s.release_memory(memory);
-            }
-            Event::Failed {
-                op,
-                failure: Failure::Host(HostFailure::Unreadable(failed)),
-                diagnostics: None,
-            }
-        }
+    let origin = Origin {
+        plugin: source.id().to_string(),
+        item: item.to_string(),
+        revision,
+        reach,
+    };
+    let assembled = Assembled {
+        files: delivered.files,
+        memory,
+        disk: 0,
+        owned: Vec::new(),
+    };
+    let legacy = spawn.config.legacy;
+    match crate::assemble::admit(
+        &spawn.store,
+        key,
+        origin,
+        assembled,
+        &pack,
+        &legacy,
+        spawn.config.more,
+    ) {
+        Ok((songs, skipped)) => Event::Fetched {
+            op,
+            key,
+            songs,
+            skipped,
+        },
+        Err(failed) => Event::Failed {
+            op,
+            failure: Failure::Host(HostFailure::Unreadable(failed)),
+            diagnostics: None,
+        },
     }
 }
 
@@ -593,6 +586,17 @@ mod tests {
             cx.check()?;
             if item == "panics" {
                 panic!("a source's own bug");
+            }
+            if item == "unreadable" {
+                let mut files = BTreeMap::new();
+                files.insert(
+                    RelPathBuf::from("Pack/Song/readme.txt"),
+                    Stored::Memory(b"not a song".as_slice().into()),
+                );
+                return Ok(Delivered {
+                    files,
+                    pack: "Fake".into(),
+                });
             }
             if item != "one" {
                 return Err(Failed::new(FailCode::NotFound));
@@ -760,6 +764,27 @@ mod tests {
                 ..
             })
         ));
+    }
+
+    /// Files that read as no song fail the fetch as unreadable, and what
+    /// was reserved for them is given back: nothing kept.
+    #[test]
+    fn a_builtin_fetch_of_no_song_is_unreadable_and_keeps_nothing() {
+        let (mut host, _) = host("unreadable");
+        let op = host.request("fake", fetch("unreadable"));
+        assert!(matches!(
+            until_end(&mut host, op).pop(),
+            Some(Event::Failed {
+                failure: Failure::Host(HostFailure::Unreadable(_)),
+                ..
+            })
+        ));
+        let usage = host.store().lock().unwrap().usage();
+        assert_eq!((usage.items, usage.memory, usage.disk), (0, 0, 0));
+        // And the next fetch is put in as before.
+        let op = host.request("fake", fetch("one"));
+        assert!(matches!(until_end(&mut host, op).pop(), Some(Event::Fetched { .. })));
+        assert_eq!(host.store().lock().unwrap().usage().memory, SSC.len() as u64 + 4);
     }
 
     #[test]

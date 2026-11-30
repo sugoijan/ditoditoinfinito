@@ -20,11 +20,11 @@ use ddi_source_protocol::{
     PluginMessage, Reach, Text, VERSIONS,
 };
 
-use crate::assemble::{Incoming, Reject, read_songs};
+use crate::assemble::{Incoming, Reject, admit};
 use crate::host::{Event, Failure, HostConfig, HostFailure, PluginState, Request, Stop};
 use crate::installed::Installed;
 use crate::process::{Connection, SendProblem};
-use crate::store::{ItemFiles, ItemKey, Origin, SharedStore};
+use crate::store::{ItemKey, Origin, SharedStore};
 
 /// How often the thread looks at its timers while a process runs.
 const TICK: Duration = Duration::from_millis(20);
@@ -895,42 +895,29 @@ impl Session<'_> {
         };
         let plugin = self.sup.plugin.id().to_string();
         let key = ItemKey::of(&plugin, &fetch.item, fetch.revision.as_deref());
-        let files = ItemFiles(Arc::new(assembled.files.clone()));
         let pack = self.sup.plugin.manifest.name.get("en").to_string();
-        match read_songs(&files, key, &pack, &legacy, self.sup.config.more) {
-            Ok((mut songs, skipped)) => {
-                // The songs as the store has them (a copy in already
-                // stays).
-                if let Ok(mut s) = self.sup.store.lock() {
-                    songs = s.insert(
-                        key,
-                        Origin {
-                            plugin,
-                            item: fetch.item,
-                            revision: fetch.revision,
-                            reach: fetch.reach,
-                        },
-                        assembled,
-                        std::mem::take(&mut songs),
-                    );
-                }
-                self.sup.emit(Event::Fetched {
-                    op,
-                    key,
-                    songs,
-                    skipped,
-                });
-            }
-            Err(failed) => {
-                if let Ok(mut s) = self.sup.store.lock() {
-                    s.release_memory(assembled.memory);
-                    s.release_disk(assembled.disk);
-                }
-                for dir in &assembled.owned {
-                    let _ = std::fs::remove_dir_all(dir);
-                }
-                self.sup.fail(op, HostFailure::Unreadable(failed), None);
-            }
+        let origin = Origin {
+            plugin,
+            item: fetch.item,
+            revision: fetch.revision,
+            reach: fetch.reach,
+        };
+        match admit(
+            &self.sup.store,
+            key,
+            origin,
+            assembled,
+            &pack,
+            &legacy,
+            self.sup.config.more,
+        ) {
+            Ok((songs, skipped)) => self.sup.emit(Event::Fetched {
+                op,
+                key,
+                songs,
+                skipped,
+            }),
+            Err(failed) => self.sup.fail(op, HostFailure::Unreadable(failed), None),
         }
         Ok(())
     }

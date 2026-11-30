@@ -1258,6 +1258,25 @@ fn a_cache_folder_fetch_that_fails_is_cancelled_or_is_refused_leaves_no_folder()
     assert_eq!(h.strikes("example"), 0);
 }
 
+/// A cached delivery whose files read as no song fails as unreadable, its
+/// folder removed before that end is told and its bytes given back.
+#[test]
+fn a_cached_folder_of_no_song_is_unreadable_and_gone_before_it_is_told() {
+    let mut r = plain("cached-junk", &[]);
+    let sources = r.root.join("cache/sources");
+    let store = r.host.store().clone();
+    let h = &mut r.host;
+    let op = h.request("example", fetch("big-junk", Some(200 << 20)));
+    assert!(matches!(
+        failure(&until_end(h, op, LONG)),
+        Failure::Host(HostFailure::Unreadable(_))
+    ));
+    assert_eq!(folders(&sources), Vec::<String>::new());
+    let usage = store.lock().unwrap().usage();
+    assert_eq!((usage.items, usage.memory, usage.disk), (0, 0, 0));
+    assert_eq!(h.strikes("example"), 0);
+}
+
 /// A plugin on the SDK that unzips a pack made on a Mac into its cache
 /// folder (a `__MACOSX` entry, a `.DS_Store` beside the song) and answers
 /// the SDK's own count is taken, not struck as a liar (code review 2,
