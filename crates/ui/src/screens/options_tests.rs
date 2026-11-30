@@ -2135,3 +2135,175 @@ fn a_chooser_tells_its_state_when_it_changes() {
     // Before 2026-11-30's cleanup: 2, 60 and 1 (told at every frame).
     assert_eq!([drawn, idle, moved], [2, 0, 1]);
 }
+
+/// Pump arrows (round CH5): the Pump single row opens a chooser of the
+/// pump skins as Arrows' of the dance ones, each tile on a pump layout
+/// drawing the skin it names ("As above" the dance skin), an imported one
+/// marked so, the focused one live.
+#[test]
+fn pump_arrows_open_a_chooser_of_the_pump_skins_on_a_pump_layout() {
+    use super::chooser::{Liveness, Picture};
+    storage::install(Rc::new(MemoryStore::default()));
+    let world = World {
+        noteskins: vec![
+            ("bundled:dance/Delta".into(), "Delta".into()),
+            ("pump/cmd".into(), "cmd".into()),
+        ],
+        ..World::default()
+    };
+    let model = OptionsModel::new(
+        Settings {
+            noteskin: Some("bundled:dance/Delta".into()),
+            level: Level::Advanced,
+            ..Settings::default()
+        },
+        world,
+    );
+    assert!(model.data().choosers.iter().any(|c| c == "pump_noteskin"));
+    let spec = super::options_choosers::spec(&model, "pump_noteskin").expect("its chooser");
+    assert_eq!(spec.live, Liveness::Focused);
+    let labels: Vec<&str> = spec.tiles.iter().map(|t| t.label.as_str()).collect();
+    assert_eq!(labels, ["As above", "cmd"]);
+    assert!(spec.tiles[0].note.is_empty());
+    assert!(!spec.tiles[1].note.is_empty(), "an imported pump skin says so");
+    let drawn: Vec<String> = spec
+        .tiles
+        .iter()
+        .map(|t| {
+            let Picture::Still(still) = &t.picture else {
+                panic!("a still");
+            };
+            let s = &still.settings;
+            assert!(s.style.starts_with("pump"), "{}", s.style);
+            assert_eq!(still.phrase.as_ref().map(|p| (p.lane * 5.0).round()), Some(1.0));
+            s.play_skin(&s.style)
+        })
+        .collect();
+    assert_eq!(drawn, ["bundled:dance/Delta", "pump/cmd"]);
+}
+
+/// Cursor (round CH5): a tile a style, drawn by the 2D pass (no still),
+/// the focused one moving (charging), none under reduced motion.
+#[test]
+fn the_cursor_chooser_is_drawn_and_its_focused_tile_charges() {
+    let mut r = rig([1280.0, 720.0], DESIGN);
+    r.section("Interface");
+    r.row("cursor_style");
+    r.h.key("Enter", "Enter");
+    r.h.run(0.3);
+    let c = chooser(&r).expect("its chooser");
+    assert_eq!(c.rows, ["cursor_style"]);
+    assert_eq!(c.tiles.len(), 3);
+    assert_eq!((c.stills, c.drawn, c.live), (0, 3, 1));
+    assert!(stills_asked(&r).is_none(), "nothing for the shell to draw");
+    // The system's tile says what it is.
+    assert!(r.h.texts().join(" ").contains("system's pointer"), "{:?}", r.h.texts());
+    // The focus moved: the live tile with it.
+    r.h.key("ArrowRight", "ArrowRight");
+    r.h.run(0.1);
+    let c = chooser(&r).unwrap();
+    assert_eq!((c.focus, c.live), (1, 1));
+    // Reduced motion: still.
+    r.env.follow_motion(crate::state::settings::ReducedMotion::On, false);
+    r.h.run(0.1);
+    assert_eq!(chooser(&r).unwrap().live, 0);
+    r.h.key("Enter", "Enter");
+    r.h.run(0.3);
+    assert!(chooser(&r).is_none());
+}
+
+/// Appearance and Lane cover (round CH5): the lanes alone, notes
+/// travelling down them the whole height of the field, each tile the
+/// row's choice; Appearance's focused tile live, Lane cover's four all
+/// live; none under reduced motion.
+#[test]
+fn appearance_and_lane_cover_show_notes_travelling_down_the_lanes() {
+    let live = |s: &super::chooser::Stills| s.stills.iter().filter(|s| s.live).count();
+    let appearance = stills_of("appearance", false);
+    assert_eq!(appearance.stills.len(), 5);
+    assert_eq!(live(&appearance), 1);
+    let mut seen: Vec<ddi_engine::Appearance> =
+        appearance.stills.iter().map(|s| s.settings.appearance).collect();
+    seen.sort_by_key(|a| format!("{a:?}"));
+    seen.dedup();
+    assert_eq!(seen.len(), 5, "each tile its choice");
+    let cover = stills_of("lane_cover", false);
+    assert_eq!(cover.stills.len(), 4);
+    assert_eq!(live(&cover), 4);
+    for s in appearance.stills.iter().chain(&cover.stills) {
+        let p = s.phrase.as_ref().expect("a phrase");
+        assert_eq!(s.settings.style, "dance-single");
+        assert!(!s.settings.reverse);
+        assert!(p.period.is_some(), "it moves round");
+        // Notes from near the receptors to the bottom of the picture.
+        let far = p.notes.iter().map(|n| p.arrows(n.tick)).fold(0.0f32, f32::max);
+        let size = [200.0f32, 400.0];
+        let bottom = (size[1] - size[1] * p.receptors) / (size[0] * p.lane);
+        assert!(far >= bottom * 0.75, "{far} of {bottom}");
+    }
+    for id in ["appearance", "lane_cover"] {
+        assert_eq!(live(&stills_of(id, true)), 0, "{id} under reduced motion");
+    }
+}
+
+/// The note choosers' tiles are about the notes (round CH5): the player's
+/// Appearance and Lane cover, which would hide them, are left out of
+/// Arrows', Note colors' and the phrases' stills.
+#[test]
+fn the_note_choosers_draw_their_notes_without_hidden_or_a_cover() {
+    use super::chooser::Picture;
+    storage::install(Rc::new(MemoryStore::default()));
+    let mut settings = Settings {
+        appearance: ddi_engine::Appearance::Stealth,
+        ..Settings::default()
+    };
+    settings.lane_cover.mode = ddi_engine::cover::CoverMode::HiddenSudden;
+    let model = OptionsModel::new(settings, World::default());
+    for id in ["noteskin", "skin.Colors", "at_once", "cut"] {
+        let spec = super::options_choosers::spec(&model, id).expect("its chooser");
+        for t in &spec.tiles {
+            let Picture::Still(still) = &t.picture else {
+                panic!("{id}: a still");
+            };
+            assert_eq!(still.settings.appearance, ddi_engine::Appearance::Visible, "{id}");
+            assert!(!still.settings.lane_cover.is_on(), "{id}");
+        }
+    }
+}
+
+/// Generated background and its colors (round CH5): Off (the play's plain
+/// ground, drawn by the 2D pass) and the four looks, or the look chosen in
+/// each palette, each the generated background alone filling the tile (no
+/// field), the focused one live; none under reduced motion.
+#[test]
+fn the_generated_backgrounds_choosers_show_each_look_and_palette() {
+    use crate::state::settings::GeneratedBackground;
+    let looks = stills_of("generated_background", false);
+    assert_eq!(looks.stills.len(), 4, "Off is drawn, not a still");
+    assert!(looks.stills.iter().all(|s| s.generated && s.phrase.is_none()));
+    let mut seen: Vec<GeneratedBackground> =
+        looks.stills.iter().map(|s| s.settings.generated_background).collect();
+    seen.sort_by_key(|g| format!("{g:?}"));
+    seen.dedup();
+    assert_eq!(seen.len(), 4);
+    assert!(!seen.contains(&GeneratedBackground::Off));
+    // The focused one (the chosen look, Field by default) live, first.
+    assert!(looks.stills[0].live);
+    assert_eq!(looks.stills[0].settings.generated_background, GeneratedBackground::Field);
+    assert_eq!(looks.stills.iter().filter(|s| s.live).count(), 1);
+    let palettes = stills_of("generated_palette", false);
+    assert_eq!(palettes.stills.len(), 5);
+    let mut seen: Vec<String> = palettes
+        .stills
+        .iter()
+        .map(|s| format!("{:?}", s.settings.generated_palette))
+        .collect();
+    seen.sort();
+    seen.dedup();
+    assert_eq!(seen.len(), 5);
+    assert!(palettes.stills.iter().all(|s| s.generated
+        && s.settings.generated_background == GeneratedBackground::Field));
+    for id in ["generated_background", "generated_palette"] {
+        assert!(stills_of(id, true).stills.iter().all(|s| !s.live), "{id}");
+    }
+}

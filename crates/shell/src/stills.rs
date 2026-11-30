@@ -28,7 +28,9 @@ use std::collections::{HashMap, HashSet, VecDeque};
 use std::rc::Rc;
 
 use ddi_chart::Layout;
+use ddi_library::generative::{Look, Palette, Series, Signals};
 use ddi_noteskin::lua::Env;
+use ddi_render::generative::GenerativePipeline;
 use ddi_render::field_preview::{FieldPreview, FieldPreviewOptions, SkinWant};
 use ddi_ui::screens::chooser::{Stills as Wanted, StillsInbox};
 
@@ -59,6 +61,9 @@ struct Job {
     want: SkinWant,
     size: [u32; 2],
     phrase: Option<ddi_engine::demo::Phrase>,
+    /// A generated background's look and palette rather than the field
+    /// (`Still::generated`): drawn by the generative pass, no skin.
+    generated: Option<(Look, Palette)>,
 }
 
 /// The stills asked for and those drawn, by what they show (`T`: a
@@ -156,7 +161,20 @@ fn job_of(still: &ddi_ui::screens::chooser::Still) -> Job {
         ..crate::field_preview_options(&still.settings)
     };
     let want = crate::field_preview_skin(&still.settings, &options);
-    let key = format!("{options:?}|{want:?}|{:?}|{:?}", still.size, still.phrase);
+    let generated = still.generated.then(|| {
+        (
+            still
+                .settings
+                .generated_background
+                .look()
+                .unwrap_or(Look::Field),
+            still.settings.generated_palette,
+        )
+    });
+    let key = match generated {
+        Some(g) => format!("generated|{g:?}|{:?}", still.size),
+        None => format!("{options:?}|{want:?}|{:?}|{:?}", still.size, still.phrase),
+    };
     Job {
         source: still.source.clone(),
         key,
@@ -164,7 +182,158 @@ fn job_of(still: &ddi_ui::screens::chooser::Still) -> Job {
         want,
         size: still.size,
         phrase: still.phrase.clone(),
+        generated,
     }
+}
+
+/// A bundled song's music, analyzed for the Generated background's
+/// choosers (round CH5): an excerpt of its preview, made once a session by
+/// each shell off the frame ([`MusicExcerpt`]; desktop on a thread, the web
+/// in slices), the moment its tiles' stills show, and the beat.
+#[derive(Clone, Debug)]
+pub struct ChooserMusic {
+    /// Shared, so that a shell may make it on a thread.
+    pub series: std::sync::Arc<Series>,
+    /// The excerpt's song seconds, and the moment the stills show (its
+    /// loudest, in its middle half).
+    pub from: f64,
+    pub to: f64,
+    pub moment: f64,
+    /// Beats a minute, for the looks' beat (the song's display tempo).
+    pub bpm: f64,
+}
+
+impl ChooserMusic {
+    /// The looks' signals at song second `t`.
+    pub fn signals(&self, t: f64) -> Signals {
+        self.series.at(t, t * self.bpm / 60.0)
+    }
+
+    /// The song second `since` seconds after the moment, round the
+    /// excerpt (a live tile runs on from its still).
+    pub fn looped(&self, since: f64) -> f64 {
+        let length = (self.to - self.from).max(1.0);
+        self.from + (self.moment - self.from + since.max(0.0)).rem_euclid(length)
+    }
+}
+
+/// The analysis of an excerpt being made ([`ChooserMusic`]): fed the
+/// excerpt's samples, stepped in slices, then finished.
+pub struct MusicExcerpt {
+    analyzer: ddi_library::music::Analyzer,
+    bpm: f64,
+}
+
+/// How long an excerpt is analyzed (seconds).
+pub const EXCERPT_SECONDS: f64 = 12.0;
+
+/// Where the excerpt of `entry`'s music is (song seconds) and its tempo:
+/// its preview's start, [`EXCERPT_SECONDS`] long; the first number of its
+/// display tempo (120 where it says none).
+pub fn excerpt_of(entry: &ddi_library::manifest::ManifestEntry) -> (f64, f64, f64) {
+    let from = entry.preview_start.max(0.0);
+    let bpm = entry
+        .bpm
+        .split(|c: char| !(c.is_ascii_digit() || c == '.'))
+        .find_map(|n| n.parse::<f64>().ok())
+        .filter(|b| b.is_finite() && *b > 0.0)
+        .unwrap_or(120.0);
+    (from, from + EXCERPT_SECONDS, bpm)
+}
+
+impl MusicExcerpt {
+    /// For `frames` frames a channel at `rate` Hz, the first at song
+    /// second `from`.
+    pub fn new(rate: f64, frames: usize, from: f64, bpm: f64) -> MusicExcerpt {
+        MusicExcerpt {
+            analyzer: ddi_library::music::Analyzer::new(rate, frames, from),
+            bpm,
+        }
+    }
+
+    /// The next frames of each channel (planar).
+    pub fn add_planar(&mut self, channels: &[&[f32]]) {
+        self.analyzer.add_planar(channels);
+    }
+
+    /// Up to `units` frames of the analysis; whether all are made.
+    pub fn step(&mut self, units: usize) -> bool {
+        self.analyzer.step(units)
+    }
+
+    pub fn finish(self) -> ChooserMusic {
+        let music = self.analyzer.finish();
+        let n = music.frames();
+        let (a, b) = (n / 4, (3 * n / 4).max(n / 4 + 1).min(n));
+        let loudest = (a..b)
+            .max_by(|&i, &j| music.loudness[i].total_cmp(&music.loudness[j]))
+            .unwrap_or(0);
+        let from = music.start - music.per / 2.0;
+        ChooserMusic {
+            series: std::sync::Arc::new(Series::new(&music)),
+            from,
+            to: from + n as f64 * music.per,
+            moment: music.start + loudest as f64 * music.per,
+            bpm: self.bpm,
+        }
+    }
+}
+
+/// Whether the Generated background's tiles have their music: asked of
+/// the shell, in, or not to be had (the looks then run on the beat alone).
+#[derive(Clone, Debug, Default)]
+enum MusicState {
+    #[default]
+    Unasked,
+    Asked,
+    Ready(Rc<ChooserMusic>),
+    Failed,
+}
+
+/// A generated tile's texture of `size` (the generative pass's format,
+/// shown by the painter).
+fn generated_texture(device: &wgpu::Device, size: [u32; 2]) -> wgpu::Texture {
+    let limit = device.limits().max_texture_dimension_2d;
+    device.create_texture(&wgpu::TextureDescriptor {
+        label: Some("ddi-chooser-generated"),
+        size: wgpu::Extent3d {
+            width: size[0].clamp(1, limit),
+            height: size[1].clamp(1, limit),
+            depth_or_array_layers: 1,
+        },
+        mip_level_count: 1,
+        sample_count: 1,
+        dimension: wgpu::TextureDimension::D2,
+        format: ddi_render::generative::FORMAT,
+        usage: wgpu::TextureUsages::RENDER_ATTACHMENT | wgpu::TextureUsages::TEXTURE_BINDING,
+        view_formats: &[],
+    })
+}
+
+/// Draws `look` in `palette` at song second `t` of `music` (the beat
+/// alone without it) into `target`, at full light, no picture.
+fn draw_generated(
+    pipeline: &mut GenerativePipeline,
+    device: &wgpu::Device,
+    queue: &wgpu::Queue,
+    target: &wgpu::Texture,
+    (look, palette): (Look, Palette),
+    music: Option<&ChooserMusic>,
+    t: f64,
+) {
+    let signals = match music {
+        Some(m) => m.signals(t),
+        None => Signals::beat_only(t, t * 2.0),
+    };
+    let frame = ddi_render::generative::Frame {
+        look,
+        palette,
+        signals: &signals,
+        light: 1.0,
+        picture: false,
+        picture_brightness: 1.0,
+    };
+    pipeline.draw_still(device, queue, target, &frame);
 }
 
 /// A live tile: what it draws, its preview and its skin, and the texture
@@ -174,6 +343,10 @@ struct Live<L> {
     preview: Option<FieldPreview>,
     skin: SkinSlot<L>,
     registered: Option<u64>,
+    /// A generated tile's texture and the chooser's clock at its first
+    /// frame (it runs on from its still's moment).
+    generated: Option<wgpu::Texture>,
+    since: Option<f64>,
 }
 
 /// The stills' preview, its skin and their queue; the live tiles.
@@ -196,6 +369,9 @@ pub struct Stills<L: SkinLoad> {
     /// chooser wants a still (its textures are large; nothing should
     /// hold them through a play: review 2, finding 3).
     release: bool,
+    /// The generated tiles' pass and music (round CH5).
+    generative: Option<GenerativePipeline>,
+    music: MusicState,
 }
 
 impl<L: SkinLoad> Default for Stills<L> {
@@ -211,6 +387,8 @@ impl<L: SkinLoad> Default for Stills<L> {
             warm: false,
             owner: std::rc::Weak::new(),
             release: false,
+            generative: None,
+            music: MusicState::Unasked,
         }
     }
 }
@@ -280,6 +458,8 @@ impl<L: SkinLoad> Stills<L> {
                     preview: None,
                     skin: SkinSlot::default(),
                     registered: None,
+                    generated: None,
+                    since: None,
                 });
             }
         }
@@ -346,6 +526,40 @@ impl<L: SkinLoad> Stills<L> {
                 .chain(&self.to_empty)
                 .filter(|p| held(p))
                 .count()
+    }
+
+    /// Whether the Generated background's tiles want their music and it
+    /// was never asked for: `true` once, the shell then making it off the
+    /// frame ([`MusicExcerpt`]) and handing it over ([`Stills::set_music`];
+    /// one it made before at once).
+    pub fn wants_music(&mut self) -> bool {
+        if !matches!(self.music, MusicState::Unasked) {
+            return false;
+        }
+        let wants = self.queue.jobs.iter().any(|j| j.generated.is_some())
+            || self.live.iter().any(|l| l.job.generated.is_some());
+        if wants {
+            self.music = MusicState::Asked;
+        }
+        wants
+    }
+
+    /// The music the Generated background's tiles are drawn on (`None`:
+    /// none to be had: they are drawn on the beat alone).
+    pub fn set_music(&mut self, music: Option<Rc<ChooserMusic>>) {
+        self.music = match music {
+            Some(m) => MusicState::Ready(m),
+            None => MusicState::Failed,
+        };
+    }
+
+    /// The music in, or given up (the generated stills are drawn then).
+    fn music(&self) -> Option<Option<Rc<ChooserMusic>>> {
+        match &self.music {
+            MusicState::Ready(m) => Some(Some(m.clone())),
+            MusicState::Failed => Some(None),
+            MusicState::Unasked | MusicState::Asked => None,
+        }
     }
 
     /// A frame of the stills, as both shells run it: what a chooser asked
@@ -424,7 +638,42 @@ impl<L: SkinLoad> Stills<L> {
         let mut out = self.step_still(device, queue, encoder, &new, &mut start, &mut install);
         // The live tiles, on the chooser's clock (150 beats a minute).
         let beats = self.clock.get() * ddi_render::field_preview::BPM / 60.0;
+        let music = self.music();
+        let clock = self.clock.get();
         for live in &mut self.live {
+            if let Some(g) = live.job.generated {
+                // Drawn once its music is in (or given up), from its
+                // still's moment on.
+                let Some(music) = &music else {
+                    continue;
+                };
+                let since = clock - *live.since.get_or_insert(clock);
+                let t = music.as_ref().map_or(since, |m| m.looped(since));
+                let size = live.job.size;
+                if live
+                    .generated
+                    .as_ref()
+                    .is_none_or(|t| [t.width(), t.height()] != size)
+                {
+                    live.generated = Some(generated_texture(device, size));
+                    live.registered = None;
+                }
+                let Some(target) = &live.generated else {
+                    continue;
+                };
+                let pipeline = self
+                    .generative
+                    .get_or_insert_with(|| GenerativePipeline::new(device, queue));
+                draw_generated(pipeline, device, queue, target, g, music.as_deref(), t);
+                if live.registered.is_none() {
+                    live.registered = Some(0);
+                    out.push((live.job.source.clone(), target.clone()));
+                    if let Some(d) = &self.queue.drawn {
+                        d.borrow_mut().insert(live.job.source.clone());
+                    }
+                }
+                continue;
+            }
             let preview = live
                 .preview
                 .get_or_insert_with(|| self.spare.pop().unwrap_or_else(new));
@@ -469,6 +718,19 @@ impl<L: SkinLoad> Stills<L> {
         let Some(job) = self.queue.next() else {
             return Vec::new();
         };
+        if let Some(g) = job.generated {
+            // Its music first (or none to be had).
+            let Some(music) = self.music() else {
+                return Vec::new();
+            };
+            let target = generated_texture(device, job.size);
+            let pipeline = self
+                .generative
+                .get_or_insert_with(|| GenerativePipeline::new(device, queue));
+            let t = music.as_ref().map_or(0.0, |m| m.moment);
+            draw_generated(pipeline, device, queue, &target, g, music.as_deref(), t);
+            return self.queue.done(target);
+        }
         let preview = self.preview.get_or_insert_with(new);
         if !ready_skin(&mut self.skin, preview, &job.want, device, queue, start, install) {
             return Vec::new();
@@ -550,6 +812,7 @@ mod tests {
                     size: [100, 120],
                     phrase: None,
                     live: false,
+                    generated: false,
                 })
                 .collect(),
             ..Wanted::default()
@@ -724,6 +987,86 @@ mod tests {
         s.live[0].registered = Some(1);
         s.want(&again);
         assert_eq!(s.live[0].registered, Some(1));
+    }
+
+    /// The Generated background's tiles (round CH5): drawn apart by look,
+    /// palette and size, never by the field's settings; they wait for
+    /// their music, asked of the shell once.
+    #[test]
+    fn generated_tiles_wait_for_their_music_asked_once() {
+        use ddi_ui::state::settings::GeneratedBackground;
+        let mut w = wanted(&[None, None, None]);
+        for (i, s) in w.stills.iter_mut().enumerate() {
+            s.generated = true;
+            s.settings.generated_background = [
+                GeneratedBackground::Bars,
+                GeneratedBackground::Rain,
+                GeneratedBackground::Bars,
+            ][i];
+            // The field's settings do not matter to them.
+            s.settings.speed = 1.0 + i as f64;
+        }
+        let mut st: Stills<Never> = Stills::default();
+        st.want(&w);
+        assert!(st.stills_waiting());
+        let keys: Vec<String> = st.queue.jobs.iter().map(|j| j.key.clone()).collect();
+        assert_eq!(keys[0], keys[2], "the same look drawn once");
+        assert_ne!(keys[0], keys[1]);
+        assert!(st.music().is_none());
+        assert!(st.wants_music());
+        assert!(!st.wants_music(), "asked once");
+        st.set_music(None);
+        assert_eq!(st.music().map(|m| m.is_none()), Some(true), "drawn on the beat alone");
+    }
+
+    /// An excerpt's analysis: its stills' moment is its loudest in its
+    /// middle half, and a live tile runs on from it round the excerpt.
+    #[test]
+    fn an_excerpts_moment_is_its_loudest_and_a_live_tile_runs_round_it() {
+        let rate = 8000.0;
+        let frames = (EXCERPT_SECONDS * rate) as usize;
+        // Quiet, a loud second at 7 s, quiet again; and a burst at 0.5 s,
+        // outside the middle half.
+        let samples: Vec<f32> = (0..frames)
+            .map(|i| {
+                let t = i as f64 / rate;
+                let loud = if (7.0..8.0).contains(&t) {
+                    0.8
+                } else if (0.4..0.6).contains(&t) {
+                    1.0
+                } else {
+                    0.01
+                };
+                (loud * (t * 440.0 * std::f64::consts::TAU).sin()) as f32
+            })
+            .collect();
+        let mut e = MusicExcerpt::new(rate, frames, 30.0, 150.0);
+        e.add_planar(&[&samples]);
+        e.step(usize::MAX);
+        let m = e.finish();
+        assert!((m.from - 30.0).abs() < 0.05, "{}", m.from);
+        assert!((m.to - 42.0).abs() < 0.1, "{}", m.to);
+        assert!(m.moment > 36.9 && m.moment < 38.1, "{}", m.moment);
+        assert!((m.looped(0.0) - m.moment).abs() < 1e-9);
+        let wrapped = m.looped(m.to - m.moment + 1.0);
+        assert!((wrapped - (m.from + 1.0)).abs() < 1e-6, "{wrapped}");
+        // Its beat: the display tempo's.
+        let s = m.signals(m.moment);
+        assert!((f64::from(s.beat) - m.moment * 2.5).abs() < 1e-3);
+        assert!(s.loudness > 0.5);
+    }
+
+    #[test]
+    fn an_excerpt_is_the_preview_at_the_display_tempo() {
+        let mut entry = ddi_library::manifest::ManifestEntry {
+            preview_start: 42.5,
+            bpm: "90-180".into(),
+            ..serde_json::from_str(r#"{"id":"x","title":"","artist":"","chart":"a.sm","music":"a.ogg"}"#)
+                .unwrap()
+        };
+        assert_eq!(excerpt_of(&entry), (42.5, 42.5 + EXCERPT_SECONDS, 90.0));
+        entry.bpm = String::new();
+        assert_eq!(excerpt_of(&entry).2, 120.0);
     }
 
     #[test]

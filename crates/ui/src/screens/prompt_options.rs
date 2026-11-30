@@ -328,10 +328,41 @@ impl PlayOptions {
         self.saved = true;
     }
 
-    /// What the prompt shows of them.
+    /// What the prompt shows of them, and which of its rows open a
+    /// chooser.
     pub fn show(&self, state: &mut super::prompt::PromptState) {
-        state.set_options(self.rows(), self.differs(), self.saved);
+        let rows = self.rows();
+        let choosers = rows
+            .iter()
+            .filter(|r| super::options_choosers::kind(&self.model, &r.id).is_some())
+            .map(|r| r.id.clone())
+            .collect();
+        state.set_options(rows, self.differs(), self.saved);
+        state.set_option_choosers(choosers);
     }
+
+    /// Row `id`'s chooser (`super::options_choosers`, round CH5), as
+    /// Options' would show it on this play's settings, at the level shown,
+    /// with only the strips of rows the prompt shows (Touch controls'
+    /// Extra button is Options' alone); none for a row it does not show.
+    pub fn chooser(&self, id: &str) -> Option<super::chooser::Spec> {
+        let rows = self.rows();
+        if !rows.iter().any(|r| r.id == id) {
+            return None;
+        }
+        let advanced = self.model.settings.level == Level::Advanced;
+        let spec = ddi_l10n::at_level(advanced, || {
+            super::options_choosers::spec(&self.model, id)
+        })?;
+        spec.only_rows(|row| rows.iter().any(|r| r.id == row))
+    }
+}
+
+/// The prompt's choosers over `options` (`PromptScreen::with_choosers`).
+pub fn chooser_source(
+    options: std::rc::Rc<std::cell::RefCell<PlayOptions>>,
+) -> super::prompt::ChooserSource {
+    std::rc::Rc::new(move |id: &str| options.borrow().chooser(id))
 }
 
 #[cfg(test)]

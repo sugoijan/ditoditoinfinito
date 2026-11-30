@@ -20,17 +20,36 @@ use ddi_ui::state::settings::Settings;
 use ddi_ui::{Ui, UiRequest};
 
 /// The choosers built, by the section and the row that open them.
-const CHOOSERS: [(&str, &str); 8] = [
+const CHOOSERS: [(&str, &str); 14] = [
     ("Arrows", "noteskin"),
     ("Arrows", "skin.Colors"),
+    // Where pump skins are there to choose (none is bundled).
+    ("Arrows", "pump_noteskin"),
     ("Backgrounds", "bg_brightness"),
+    ("Backgrounds", "generated_background"),
+    ("Backgrounds", "generated_palette"),
     ("Play", "at_once"),
     ("Play", "cut"),
     ("Play", "no_holds"),
+    ("Play", "appearance"),
+    ("Play", "lane_cover"),
     ("Screen", "ddi.words"),
     // Where the platform shows the touch rows.
     ("Controls", "touch_controls"),
+    ("Interface", "cursor_style"),
 ];
+
+/// How many of a chooser's tiles move (its entry's `Liveness`), and how
+/// many of them the shell draws (the cursor's are the 2D pass's).
+fn live_tiles(row: &str, tiles: usize) -> (usize, usize) {
+    match row {
+        "noteskin" | "pump_noteskin" | "appearance" | "generated_background"
+        | "generated_palette" => (1, 1),
+        "skin.Colors" | "lane_cover" => (tiles, tiles),
+        "cursor_style" => (1, 0),
+        _ => (0, 0),
+    }
+}
 
 #[test]
 fn choosers_open_fill_in_and_leave_nothing_changed() {
@@ -56,8 +75,10 @@ fn choosers_open_fill_in_and_leave_nothing_changed() {
         assert!(ddi_l10n::set_language(lang));
         for (size, ratio) in [([1280, 720], 1.0), ([1688, 780], 2.0), ([780, 1688], 2.0)] {
             ddi_platform::storage::install(Rc::new(ddi_platform::storage::MemoryStore::default()));
+            // At Advanced: every row with a chooser shows.
             let settings = Settings {
                 language: Some(lang.into()),
+                level: ddi_ui::state::settings::Level::Advanced,
                 ..Settings::default()
             };
             settings.save();
@@ -135,7 +156,7 @@ fn choosers_open_fill_in_and_leave_nothing_changed() {
                 assert_eq!(env.state.borrow().section, section);
                 let rows = env.state.borrow().option_rows.clone();
                 let at = rows.iter().position(|r| r == row);
-                if at.is_none() && row.starts_with("touch") {
+                if at.is_none() && (row.starts_with("touch") || row == "pump_noteskin") {
                     continue;
                 }
                 let at = at.unwrap_or_else(|| panic!("{row} in {section}: {rows:?}"));
@@ -161,12 +182,8 @@ fn choosers_open_fill_in_and_leave_nothing_changed() {
                 // The field preview covered: nowhere, nothing drawn.
                 assert!(!gpu.field.shown(), "{row}");
                 // Its live tiles: Arrows' focused one, every Note colors
-                // tile.
-                let live = match row {
-                    "noteskin" => 1,
-                    "skin.Colors" => chooser.tiles.len(),
-                    _ => 0,
-                };
+                // tile, ... ([`live_tiles`]).
+                let (live, drawn_live) = live_tiles(row, chooser.tiles.len());
                 let name = |part: &str| format!("chooser-{row}-{lang}-{shape}-{part}.png");
                 let state = env.state.clone();
                 let drawn = move || state.borrow().chooser.as_ref().map_or(0, |c| c.drawn);
@@ -192,7 +209,7 @@ fn choosers_open_fill_in_and_leave_nothing_changed() {
                         .as_ref()
                         .is_some_and(|c| c.live == live)
                 });
-                assert_eq!(gpu.chooser.live(), live, "{row}");
+                assert_eq!(gpu.chooser.live(), drawn_live, "{row}");
                 for _ in 0..20 {
                     tick(&mut ui, &mut gpu);
                 }
@@ -280,7 +297,11 @@ fn costs() {
     assert!(ddi_l10n::set_language("en"));
     for (size, ratio) in [([1280, 720], 1.0), ([1688, 780], 2.0), ([780, 1688], 2.0)] {
         ddi_platform::storage::install(Rc::new(ddi_platform::storage::MemoryStore::default()));
-        Settings::default().save();
+        Settings {
+            level: ddi_ui::state::settings::Level::Advanced,
+            ..Settings::default()
+        }
+        .save();
         let fold: ddi_ui::dev_widgets::FoldFn = Rc::new(|s: &str| s.to_string());
         let (mut ui, env, _) = ddi_desktop::shell::theme_ui("start", fold);
         let css = [size[0] as f32 / ratio, size[1] as f32 / ratio];
@@ -360,11 +381,20 @@ fn costs() {
         let (m, p, x) = stats(&idle);
         let shape = format!("{}x{}", size[0], size[1]);
         println!("{shape} options idle: mean {m:.2} ms, p95 {p:.2}, max {x:.2}");
+        let only = std::env::var("DDI_CHOOSER_ONLY").ok();
         for (section, row) in [
             ("Arrows", "noteskin"),
             ("Arrows", "skin.Colors"),
             ("Play", "at_once"),
+            ("Play", "appearance"),
+            ("Play", "lane_cover"),
+            ("Backgrounds", "generated_background"),
+            ("Backgrounds", "generated_palette"),
+            ("Interface", "cursor_style"),
         ] {
+            if only.as_deref().is_some_and(|o| !o.split(',').any(|o| o == row)) {
+                continue;
+            }
             for _ in 0..16 {
                 if env.state.borrow().section == section {
                     break;
@@ -409,11 +439,7 @@ fn costs() {
             }
             let fill = opened.elapsed().as_secs_f64() * 1000.0;
             let longest = frames.iter().copied().fold(0.0, f64::max);
-            let live = match row {
-                "noteskin" => 1,
-                "skin.Colors" => 3,
-                _ => 0,
-            };
+            let live = live_tiles(row, env.state.borrow().chooser.as_ref().map_or(0, |c| c.tiles.len())).0;
             let lived = Instant::now();
             while env
                 .state
@@ -446,6 +472,9 @@ fn costs() {
                 let (name, steps) = match row {
                     "skin.Colors" => ("colors", 0),
                     "noteskin" => ("arrows", 3),
+                    "generated_background" => ("generated", 2),
+                    "appearance" => ("appearance", 2),
+                    "cursor_style" => ("cursor", 0),
                     _ => ("", 0),
                 };
                 if !name.is_empty() {

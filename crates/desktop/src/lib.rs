@@ -28,6 +28,7 @@ pub mod bots;
 pub mod cache;
 pub mod calibrate;
 pub mod chat;
+pub mod chooser_music;
 pub mod clock;
 pub mod devices;
 pub mod display_link;

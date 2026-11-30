@@ -1577,3 +1577,7 @@ options-chooser-left-out = Faint notes are the ones left out.
 options-chooser-behind = Behind the arrows
 # Under that title: what its two strips of tiles choose.
 options-chooser-behind-lead = How bright the song's background is, and how much it is darkened behind the arrows.
+# In the Cursor chooser's tile for the system's own pointer, which the
+# game cannot draw: a plain outline with these words in it (about 24
+# characters, on two lines at most).
+options-chooser-system-pointer = Your system's pointer

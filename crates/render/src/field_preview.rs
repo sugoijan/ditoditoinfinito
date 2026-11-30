@@ -482,6 +482,10 @@ impl FieldPreview {
                 }
                 let held = tail.is_some() && y < 0.0;
                 let y = y.max(0.0);
+                // The player's appearance (Hidden, Sudden: the chooser's
+                // Appearance tiles) as a play's frame has it: a long
+                // note's body the renderer cuts by itself.
+                let (shown, glow) = frame.appearance.visibility(y);
                 frame.notes.push(NoteSprite {
                     note_index: i,
                     lane: n.lane,
@@ -498,8 +502,8 @@ impl FieldPreview {
                     quantization: tick.quantization(),
                     beat_frac: tick.beat().fract() as f32,
                     color: None,
-                    alpha: n.alpha,
-                    glow: 0.0,
+                    alpha: n.alpha * shown,
+                    glow,
                     beat: tick.beat() as f32,
                     hold_life: if faint && tail.is_some() { 0.0 } else { 1.0 },
                 });

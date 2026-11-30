@@ -916,6 +916,10 @@ impl Host {
             *choice.borrow_mut() = Some(c);
         });
         let mut prompt = PromptScreen::new(env.clone(), r.prompt.clone(), act).over_select();
+        // Its play options' rows open their choosers (round CH5).
+        if let Some(o) = &r.options {
+            prompt = prompt.with_choosers(ddi_ui::screens::prompt_options::chooser_source(o.clone()));
+        }
         // A room's stage (M7b): its prompt is the readiness check (a
         // stage watched with the audience has none: it counts down).
         if let Some(order) = &r.request.stage

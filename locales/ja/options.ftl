@@ -771,3 +771,4 @@ options-chooser-imported = { $platform ->
 options-chooser-left-out = 薄く表示されたノーツは省かれます。
 options-chooser-behind = 矢印の後ろ
 options-chooser-behind-lead = 曲の背景の明るさと、矢印の後ろをどれだけ暗くするかです。
+options-chooser-system-pointer = システムのカーソル

@@ -3059,6 +3059,10 @@ impl GameCanvas {
             ui.push_chrome(frame);
         }
         let mut prompt = PromptScreen::new(env, self.prompt_state.clone(), act);
+        // Its play options' rows open their choosers (round CH5).
+        if let Some(o) = &self.options {
+            prompt = prompt.with_choosers(ddi_ui::screens::prompt_options::chooser_source(o.clone()));
+        }
         // A room's stage (M7b): its prompt is the readiness check.
         let in_room = ctx_stage.is_some() && !watched;
         if let Some(order) = ctx_stage.as_deref().filter(|_| !watched) {

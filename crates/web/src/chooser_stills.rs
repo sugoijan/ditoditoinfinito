@@ -19,6 +19,8 @@ use crate::web::gfx::Gfx;
 thread_local! {
     /// The stills and the device they were drawn on.
     static SLOT: RefCell<Option<(u64, Stills<Load>)>> = const { RefCell::new(None) };
+    /// The generated tiles wait for their music (`crate::chooser_music`).
+    static MUSIC_WANTED: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
 }
 
 /// The stills on `gfx`'s device: made again where they were on another.
@@ -52,7 +54,7 @@ fn register(gfx: &Gfx, drawn: Vec<(String, wgpu::Texture)>) {
 /// drawn into `encoder`, and the live tiles.
 pub(crate) fn frame(gfx: &Gfx, encoder: &mut wgpu::CommandEncoder, inbox: &mut StillsInbox) {
     let drawn = with(gfx, |s| {
-        s.frame(
+        let drawn = s.frame(
             inbox,
             &gfx.device,
             &gfx.queue,
@@ -78,7 +80,19 @@ pub(crate) fn frame(gfx: &Gfx, encoder: &mut wgpu::CommandEncoder, inbox: &mut S
                 // On the device once the frame is submitted.
                 crate::web::screen::close_after_submit(images.into_iter().flatten());
             },
-        )
+        );
+        // The Generated background's tiles' music, made once a session
+        // (`crate::chooser_music`), handed over once in.
+        if s.wants_music() {
+            MUSIC_WANTED.set(true);
+        }
+        if MUSIC_WANTED.get()
+            && let Some(music) = crate::chooser_music::music()
+        {
+            s.set_music(music);
+            MUSIC_WANTED.set(false);
+        }
+        drawn
     });
     register(gfx, drawn);
 }

@@ -1977,6 +1977,13 @@ impl OptionsModel {
             .and_then(|i| self.dance_skins().get(i).map(|(k, _)| k.clone()))
     }
 
+    /// The skin the Pump single row's value `i` chooses (`None`: as the
+    /// arrows above).
+    pub(crate) fn pump_arrows_skin(&self, i: usize) -> Option<String> {
+        i.checked_sub(1)
+            .and_then(|i| self.pump_skins().get(i).map(|(k, _)| k.clone()))
+    }
+
     /// What skin `key` declares (Infinito's built in).
     fn declared(&self, key: &str) -> &[Parameter] {
         if key == INFINITO {

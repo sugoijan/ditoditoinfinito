@@ -129,6 +129,8 @@ pub struct Gpu {
     /// the requests for them until the next frame (merged as the web's).
     pub chooser: ddi_shell::stills::Stills<crate::field_preview::Load>,
     stills_asked: ddi_ui::screens::chooser::StillsInbox,
+    /// The chooser's generated tiles wait for their music.
+    music_wanted: bool,
 }
 
 impl Gpu {
@@ -148,6 +150,7 @@ impl Gpu {
             stills: Default::default(),
             chooser: Default::default(),
             stills_asked: Default::default(),
+            music_wanted: false,
         }
     }
 
@@ -188,6 +191,15 @@ impl Gpu {
         for (source, texture) in drawn {
             self.painter
                 .set_external_image(&self.device, &source, Some(&texture));
+        }
+        // The Generated background's tiles' music, made once a run on a
+        // thread (`crate::chooser_music`), handed over once in.
+        self.music_wanted |= self.chooser.wants_music();
+        if self.music_wanted
+            && let Some(music) = crate::chooser_music::music()
+        {
+            self.chooser.set_music(music);
+            self.music_wanted = false;
         }
     }
 

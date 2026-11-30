@@ -2880,12 +2880,14 @@ fn chooser_walk(
             noteskins: vec![
                 ("bundled:Delta".into(), "Delta".into()),
                 ("folder:x".into(), "Mine".into()),
+                ("pump/cmd".into(), "cmd".into()),
             ],
             ..World::default()
         };
         let model = OptionsModel::new(Settings::default(), world);
         for id in [
             "noteskin",
+            "pump_noteskin",
             "skin.Colors",
             "bg_brightness",
             "at_once",
@@ -2893,6 +2895,11 @@ fn chooser_walk(
             "no_holds",
             "ddi.words",
             "touch_controls",
+            "appearance",
+            "lane_cover",
+            "cursor_style",
+            "generated_background",
+            "generated_palette",
         ] {
             let spec = super::options_choosers::spec(&model, id);
             let spec = spec.unwrap_or_else(|| panic!("{id}'s chooser"));

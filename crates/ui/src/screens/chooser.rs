@@ -53,9 +53,14 @@ pub struct Still {
     /// A made-up phrase of notes drawn in the settings' skin, in the
     /// field's place, the lanes filling the width its places give.
     pub phrase: Option<ddi_engine::demo::Phrase>,
-    /// Drawn live too, every frame, its phrase scrolling, as the image
-    /// [`live_source`] of `source` (the still stays under it).
+    /// Drawn live too, every frame, its phrase scrolling (or its
+    /// generated background running on), as the image [`live_source`] of
+    /// `source` (the still stays under it).
     pub live: bool,
+    /// The settings' generated background rather than the field
+    /// ([`StillPicture::generated`]): its look in their palette filling
+    /// the picture, at one moment of a bundled song's music.
+    pub generated: bool,
 }
 
 /// The messages a shell broadcasts with a new GPU device: desktop's
@@ -142,6 +147,10 @@ impl StillsInbox {
 /// its middle (`[0, 0]`).
 pub type DrawFn = Rc<dyn Fn(&Env, [f32; 2], &mut Cx) -> Actor>;
 
+/// Draws a moving tile's picture by the 2D pass, as [`DrawFn`], `seconds`
+/// into its motion (0 where it stands still: not live, reduced motion).
+pub type MovingFn = Rc<dyn Fn(&Env, [f32; 2], f64, &mut Cx) -> Actor>;
+
 /// What a tile shows.
 #[derive(Clone)]
 pub enum Picture {
@@ -151,6 +160,9 @@ pub enum Picture {
     Still(Box<StillPicture>),
     /// A drawing of the 2D pass.
     Drawn(DrawFn),
+    /// A drawing of the 2D pass that moves where the tile is live (the
+    /// cursor charging), drawn again each frame then.
+    Moving(MovingFn),
 }
 
 /// A still's picture: the settings it is drawn with, the phrase drawn
@@ -160,6 +172,8 @@ pub struct StillPicture {
     pub settings: Settings,
     pub phrase: Option<ddi_engine::demo::Phrase>,
     pub over: Option<DrawFn>,
+    /// The settings' generated background alone ([`StillPicture::generated`]).
+    pub generated: bool,
 }
 
 /// A tile's framing is its still's: [`StillPicture::field`], the field
@@ -167,14 +181,29 @@ pub struct StillPicture {
 /// (Behind the arrows, whose subject is the background); or
 /// [`StillPicture::field_alone`], the lanes the tile's width and nothing
 /// else, a phrase made for the option in them (Arrows, Note colors, the
-/// phrases of Limit jumps and its neighbors). Whether it moves is the
-/// chooser's [`Liveness`].
+/// phrases of Limit jumps and its neighbors, the notes travelling down for
+/// Appearance and Lane cover); or [`StillPicture::generated`], the
+/// settings' generated background filling the picture, no field (Generated
+/// background and its colors). Whether it moves is the chooser's
+/// [`Liveness`].
 impl StillPicture {
     pub fn field(settings: Settings) -> Picture {
         Picture::Still(Box::new(StillPicture {
             settings,
             phrase: None,
             over: None,
+            generated: false,
+        }))
+    }
+
+    /// The generated background `settings` choose (their look in their
+    /// palette, at their brightness), filling the picture.
+    pub fn generated(settings: Settings) -> Picture {
+        Picture::Still(Box::new(StillPicture {
+            settings,
+            phrase: None,
+            over: None,
+            generated: true,
         }))
     }
 
@@ -188,6 +217,7 @@ impl StillPicture {
             settings,
             phrase: Some(phrase),
             over,
+            generated: false,
         }))
     }
 }
@@ -233,6 +263,33 @@ pub struct Spec {
     pub columns: usize,
     /// Which of its stills are drawn live too (round CH3).
     pub live: Liveness,
+}
+
+impl Spec {
+    /// The chooser with only the groups whose rows `keep` says (the start
+    /// prompt's: the rows it shows); `None` where none is left.
+    pub fn only_rows(mut self, keep: impl Fn(&str) -> bool) -> Option<Spec> {
+        let kept: Vec<usize> = (0..self.groups.len())
+            .filter(|&g| keep(&self.groups[g].id))
+            .collect();
+        if kept.is_empty() {
+            return None;
+        }
+        if kept.len() == self.groups.len() {
+            return Some(self);
+        }
+        self.tiles.retain(|t| kept.contains(&t.group));
+        for t in &mut self.tiles {
+            t.group = kept.iter().position(|&g| g == t.group).unwrap_or(0);
+        }
+        let mut groups: Vec<Group> = kept.iter().map(|&g| self.groups[g].clone()).collect();
+        // One strip left: no heading over it.
+        if let [one] = groups.as_mut_slice() {
+            one.heading = None;
+        }
+        self.groups = groups;
+        Some(self)
+    }
 }
 
 /// Which tiles of a chooser move (stills elsewhere; stills everywhere
@@ -368,6 +425,12 @@ pub struct ChooserDialog {
     follow: Option<ChooserArea>,
     /// Reduced motion as the tiles were last asked for.
     reduced: bool,
+    /// Set by what the chooser was opened over to close it (the start
+    /// prompt's play starting: a chooser never stays over its loading).
+    dismiss: Option<Rc<Cell<bool>>>,
+    /// The chooser's clock when it opened: a moving tile's motion runs
+    /// from it.
+    opened: Option<f64>,
 }
 
 #[cfg(test)]
@@ -425,7 +488,15 @@ impl ChooserDialog {
             alive,
             follow: None,
             reduced,
+            dismiss: None,
+            opened: None,
         }
+    }
+
+    /// Closed, as by Back, once `flag` is set (by what it was opened over).
+    pub fn dismissed_by(mut self, flag: Rc<Cell<bool>>) -> ChooserDialog {
+        self.dismiss = Some(flag);
+        self
     }
 
     /// Laid out again where `area` says, as it changes.
@@ -550,6 +621,7 @@ impl ChooserDialog {
                 call(&mut p, "y", &[top]);
                 parts.push(p);
             }
+            Picture::Moving(_) => parts.push(self.moving(i, cx)),
             Picture::Still(still) if self.shown[i] => {
                 // Its live frames in the still's place once they come
                 // (they are drawn over a clear ground: the still would
@@ -600,6 +672,52 @@ impl ChooserDialog {
         let mut tile = frame(&Self::tile_name(i), parts);
         call(&mut tile, "xy", &at);
         tile
+    }
+
+    /// Moving tile `i`'s picture as it is now: where it is live, its
+    /// motion from the chooser's opening on; else standing still.
+    fn moving(&self, i: usize, cx: &mut Cx) -> Actor {
+        let Picture::Moving(draw) = &self.spec.tiles[i].picture else {
+            return Actor::new(Kind::Frame(Vec::new()));
+        };
+        let Place { picture, .. } = self.places[i];
+        let h = picture[1] + LABEL;
+        let seconds = match (self.is_live(i), self.opened) {
+            (true, Some(at)) => (cx.time() - at).max(0.0),
+            _ => 0.0,
+        };
+        let mut p = draw(&self.env, picture, seconds, cx);
+        p.name = "Picture".into();
+        call(&mut p, "y", &[-h / 2.0 + picture[1] / 2.0]);
+        p
+    }
+
+    /// The live moving tiles drawn again as they are now.
+    fn move_tiles(&self, root: &mut Actor, cx: &mut Cx) {
+        for i in 0..self.spec.tiles.len() {
+            if matches!(self.spec.tiles[i].picture, Picture::Moving(_)) && self.is_live(i) {
+                let fresh = self.moving(i, cx);
+                if let Some(t) = hit::find_mut(root, &Self::tile_name(i))
+                    && let Some(p) = hit::find_mut(t, "Picture")
+                {
+                    *p = fresh;
+                }
+            }
+        }
+    }
+
+    /// Moving tile `i` drawn again, whole (its liveness changed).
+    fn redraw_moving(&self, i: usize, root: &mut Actor, cx: &mut Cx) {
+        if !matches!(
+            self.spec.tiles.get(i).map(|t| &t.picture),
+            Some(Picture::Moving(_))
+        ) {
+            return;
+        }
+        let fresh = self.tile(i, cx);
+        if let Some(t) = hit::find_mut(root, &Self::tile_name(i)) {
+            super::refill(t, fresh);
+        }
     }
 
     /// The source of tile `i`'s still.
@@ -668,7 +786,7 @@ impl ChooserDialog {
     /// Whether tile `i` is drawn live now: by the spec's [`Liveness`],
     /// never under reduced motion.
     fn is_live(&self, i: usize) -> bool {
-        if self.env.reduced() || !matches!(self.spec.tiles[i].picture, Picture::Still(_)) {
+        if self.env.reduced() || matches!(self.spec.tiles[i].picture, Picture::Drawn(_)) {
             return false;
         }
         match self.spec.live {
@@ -698,7 +816,8 @@ impl ChooserDialog {
                         (p.picture[0] * k).round().max(1.0) as u32,
                         (p.picture[1] * k).round().max(1.0) as u32,
                     ],
-                    live: self.is_live(i) && still.phrase.is_some(),
+                    live: self.is_live(i) && (still.phrase.is_some() || still.generated),
+                    generated: still.generated,
                 });
             }
         }
@@ -714,6 +833,10 @@ impl ChooserDialog {
     /// (built again), and the stills asked for again.
     fn relive(&mut self, root: &mut Actor, cx: &mut Cx) {
         for i in 0..self.spec.tiles.len() {
+            if matches!(self.spec.tiles[i].picture, Picture::Moving(_)) {
+                self.redraw_moving(i, root, cx);
+                continue;
+            }
             if self.live_shown[i] && !self.is_live(i) {
                 self.live_shown[i] = false;
                 let fresh = self.tile(i, cx);
@@ -910,7 +1033,7 @@ impl ChooserDialog {
                 .shown
                 .iter()
                 .zip(&self.spec.tiles)
-                .filter(|(s, t)| **s || matches!(t.picture, Picture::Drawn(_)))
+                .filter(|(s, t)| **s || !matches!(t.picture, Picture::Still(_)))
                 .count(),
             stills: self
                 .spec
@@ -918,7 +1041,12 @@ impl ChooserDialog {
                 .iter()
                 .filter(|t| matches!(t.picture, Picture::Still(_)))
                 .count(),
-            live: self.live_shown.iter().filter(|l| **l).count(),
+            live: self.live_shown.iter().filter(|l| **l).count()
+                + (0..self.spec.tiles.len())
+                    .filter(|&i| {
+                        matches!(self.spec.tiles[i].picture, Picture::Moving(_)) && self.is_live(i)
+                    })
+                    .count(),
         });
     }
 }
@@ -933,6 +1061,7 @@ impl Screen for ChooserDialog {
     }
 
     fn build(&mut self, cx: &mut Cx) -> Actor {
+        self.opened.get_or_insert(cx.time());
         let env = self.env.clone();
         let Area {
             screen,
@@ -1034,13 +1163,20 @@ impl Screen for ChooserDialog {
         // Frames go on while stills are still to come and while tiles
         // are live.
         !self.done
-            && (0..self.spec.tiles.len()).any(|i| {
-                matches!(self.spec.tiles[i].picture, Picture::Still(_))
-                    && (!self.shown[i] || self.is_live(i))
+            && (0..self.spec.tiles.len()).any(|i| match self.spec.tiles[i].picture {
+                Picture::Still(_) => !self.shown[i] || self.is_live(i),
+                Picture::Moving(_) => self.is_live(i),
+                Picture::Drawn(_) => false,
             })
     }
 
     fn update(&mut self, _dt: f32, root: &mut Actor, cx: &mut Cx) {
+        // Closed by what it was opened over (the play starting).
+        if self.dismiss.as_ref().is_some_and(|d| d.get()) && !self.done {
+            self.cancel(cx);
+            return;
+        }
+        self.opened.get_or_insert(cx.time());
         // Options laid out again (a resize, a phone turned): so is the
         // chooser, its stills asked at their new sizes.
         if let Some(area) = self.follow.as_ref().map(|a| a.0.get())
@@ -1059,6 +1195,7 @@ impl Screen for ChooserDialog {
             self.publish();
         }
         self.fill_in(root, cx);
+        self.move_tiles(root, cx);
     }
 
     fn focusables(&self) -> Vec<Focusable> {

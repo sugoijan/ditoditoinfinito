@@ -54,6 +54,9 @@ use crate::screen::{Cx, Handled, Input, Screen};
 
 #[path = "prompt_room.rs"]
 mod room_mode;
+#[cfg(test)]
+#[path = "prompt_chooser_tests.rs"]
+mod chooser_tests;
 
 /// A room's stage as its start prompt says it
 /// ([`PromptInfo::set_stage`], [`PromptInfo::set_watched_stage`];
@@ -291,6 +294,9 @@ pub struct PromptState {
     pub options: Vec<super::data::OptionDef>,
     pub options_differ: bool,
     pub options_saved: bool,
+    /// The rows among `options` that open a chooser
+    /// (`super::options_choosers`), as Options' do.
+    pub option_choosers: Vec<String>,
     /// No volume on the card (the arrows-only calibration's prompt,
     /// muted by design; the sound tests' cards have it: their click track
     /// plays at the volume, round AD).
@@ -361,6 +367,14 @@ impl PromptState {
         }
     }
 
+    /// See [`PromptState::option_choosers`].
+    pub fn set_option_choosers(&mut self, ids: Vec<String>) {
+        if self.option_choosers != ids {
+            self.option_choosers = ids;
+            self.version += 1;
+        }
+    }
+
     pub fn set_countdown(&mut self, seconds: Option<f32>) {
         let seconds = seconds.filter(|s| *s > 0.0);
         if self.countdown != seconds {
@@ -423,6 +437,11 @@ pub type SharedPrompt = Rc<RefCell<PromptState>>;
 /// gesture, when it is one: [`Cx::in_gesture`]). It may close the screen
 /// ([`Cx::close`]) or leave it to show what comes next.
 pub type PromptFn = Rc<dyn Fn(PromptChoice, &mut Cx)>;
+
+/// A play option's chooser by its row's id, as the settings for this play
+/// are now (`super::prompt_options::PlayOptions::chooser`); `None` where
+/// the row has none.
+pub type ChooserSource = Rc<dyn Fn(&str) -> Option<super::chooser::Spec>>;
 
 /// The card's mark of a play no one plays.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -821,6 +840,11 @@ pub struct PromptScreen {
     /// Up or Down pressed with the volume focused: its held key's repeats
     /// step it (those of the press that brought the focus there do not).
     volume_keys: bool,
+    /// The play options' choosers (round CH5): where they come from, the
+    /// flag that closes the one open as the play starts, and where it goes.
+    choosers: Option<ChooserSource>,
+    chooser_dismiss: Rc<std::cell::Cell<bool>>,
+    chooser_place: super::chooser::ChooserArea,
 }
 
 /// The volume's name, and its button's side.
@@ -915,6 +939,22 @@ pub fn countdown_input(input: &Input) -> CountdownInput {
     }
 }
 
+/// The mark of a play option's row that opens a chooser, at `at` in the
+/// row: four small tiles (as Options' rows' mark); a tap on it opens it.
+fn chooser_mark(env: &Env, row: &str, at: [f32; 2]) -> Actor {
+    let color = env.color("Muted");
+    let mut parts = vec![quad("", [20.0, OPTION_ROW - 4.0], [0.0, 0.0, 0.0, 0.004])];
+    for (dx, dy) in [(-1.0, -1.0), (1.0, -1.0), (-1.0, 1.0), (1.0, 1.0)] {
+        let mut q = quad("", [5.0, 5.0], color);
+        call(&mut q, "cornerradius", &[1.2]);
+        call(&mut q, "xy", &[dx * 3.75, dy * 3.75]);
+        parts.push(q);
+    }
+    let mut mark = frame(&format!("{row}.Chooser"), parts);
+    call(&mut mark, "xy", &at);
+    mark
+}
+
 /// The loading screen's clocks.
 #[derive(Clone, Copy, Debug)]
 struct Loading {
@@ -982,7 +1022,92 @@ impl PromptScreen {
             volume_built: std::cell::Cell::new(false),
             built_muted: std::cell::Cell::new(false),
             volume_keys: false,
+            choosers: None,
+            chooser_dismiss: Rc::default(),
+            chooser_place: Default::default(),
         }
+    }
+
+    /// Its play options' rows open their choosers, as Options' rows do
+    /// (`docs/plans/ui-levels.md`, round CH5): each made by `source`, a
+    /// pick this play's option (`PromptChoice::Option`).
+    pub fn with_choosers(mut self, source: ChooserSource) -> PromptScreen {
+        self.choosers = Some(source);
+        self
+    }
+
+    /// Whether play option `id`'s row opens a chooser.
+    fn row_has_chooser(&self, id: &str) -> bool {
+        self.choosers.is_some() && self.state.borrow().option_choosers.iter().any(|c| c == id)
+    }
+
+    /// A chooser covers the prompt.
+    fn covered(&self) -> bool {
+        self.env.state.borrow().chooser.is_some()
+    }
+
+    /// Where a chooser goes over the prompt: the whole screen but a
+    /// margin (the prompt has no header nor footer), down over the
+    /// prompt's hints, which are not the chooser's.
+    fn chooser_area(&self) -> super::chooser::Area {
+        let [w, h] = self.screen;
+        let upright = w < h;
+        let m = if upright || h < 480.0 { 12.0 } else { 32.0 };
+        super::chooser::Area {
+            screen: self.screen,
+            zoom: self.zoom,
+            panel: [m, m, w - 2.0 * m, h - m - 8.0],
+            upright,
+        }
+    }
+
+    /// Opens play option `id`'s chooser where its row has one: whether it
+    /// did. The countdown stops first, as for any other choice: a chooser
+    /// open never lets the automatic Start take the play from under it.
+    fn open_chooser(&mut self, id: &str, root: &mut Actor, cx: &mut Cx) -> bool {
+        if !self.row_has_chooser(id) || self.state.borrow().step != PromptStep::Ready {
+            return false;
+        }
+        let Some(source) = self.choosers.clone() else {
+            return false;
+        };
+        let Some(spec) = source(id) else {
+            return false;
+        };
+        if self.countdown != Countdown::Cancelled && self.countdown != Countdown::Done {
+            self.countdown = Countdown::Cancelled;
+            self.rebuild(root, cx);
+            self.publish_view(cx.hints());
+        }
+        let act = self.act.clone();
+        let pick: super::chooser::ChoosePick = Rc::new(move |id: &str, index, cx: &mut Cx| {
+            act(
+                PromptChoice::Option {
+                    id: id.to_string(),
+                    index,
+                },
+                cx,
+            )
+        });
+        let respec: super::chooser::RespecFn = {
+            let (source, id) = (source.clone(), id.to_string());
+            Rc::new(move || source(&id))
+        };
+        self.chooser_place.0.set(self.chooser_area());
+        let dismiss = Rc::new(std::cell::Cell::new(false));
+        self.chooser_dismiss = dismiss.clone();
+        cx.overlay(
+            super::chooser::ChooserDialog::new(
+                self.env.clone(),
+                spec,
+                self.chooser_place.0.get(),
+                super::chooser::Host { pick, respec },
+            )
+            .following(self.chooser_place.clone())
+            .dismissed_by(dismiss),
+            true,
+        );
+        true
     }
 
     /// The focused play option's row lit, the others not.
@@ -1188,6 +1313,10 @@ impl PromptScreen {
         // A room's Start is Ready (toggled).
         if choice == PromptChoice::Start && self.room_ready(None, cx) {
             return;
+        }
+        // Started or left: a chooser open over the prompt goes with it.
+        if matches!(choice, PromptChoice::Start | PromptChoice::Back) {
+            self.chooser_dismiss.set(true);
         }
         if matches!(
             choice,
@@ -1540,8 +1669,12 @@ impl PromptScreen {
                 );
                 call(&mut light, "cornerradius", &[6.0]);
                 call(&mut light, "xy", &[x0 + colw / 2.0, mid]);
+                // A row that opens a chooser: its mark before ◀, four
+                // small tiles, as Options' rows have it.
+                let chooser = self.row_has_chooser(&o.id);
+                let mark_w = if chooser { 22.0 } else { 0.0 };
                 let mut label = env.text(&format!("{name}.Label"), &o.label, 14.0, 400, "Muted");
-                call(&mut label, "maxwidth", &[(vx - x0 - 4.0).max(40.0)]);
+                call(&mut label, "maxwidth", &[(vx - x0 - 4.0 - mark_w).max(40.0)]);
                 let mut value = env.text(&format!("{name}.Value"), o.value(), 14.0, 600, "Text");
                 call(&mut value, "maxwidth", &[vw]);
                 call(&mut value, "xy", &[vx + 22.0 + vw / 2.0, mid]);
@@ -1555,16 +1688,17 @@ impl PromptScreen {
                     call(&mut g, "xy", &[x, mid]);
                     frame(&format!("{name}.{part}"), vec![hit, g])
                 };
-                let mut row = frame(
-                    &name,
-                    vec![
-                        light,
-                        left(label, x0, mid),
-                        arrow("Down", "◀", vx + 9.0),
-                        value,
-                        arrow("Up", "▶", vx + 22.0 + vw + 13.0),
-                    ],
-                );
+                let mut parts = vec![
+                    light,
+                    left(label, x0, mid),
+                    arrow("Down", "◀", vx + 9.0),
+                    value,
+                    arrow("Up", "▶", vx + 22.0 + vw + 13.0),
+                ];
+                if chooser {
+                    parts.push(chooser_mark(env, &name, [vx - 10.0, mid]));
+                }
+                let mut row = frame(&name, parts);
                 call(&mut row, "y", &[top + at as f32 * OPTION_ROW]);
                 c.push(row);
                 controls.push(name);
@@ -2005,6 +2139,8 @@ impl PromptScreen {
             .get()
             .zip(st.bindings.clone())
             .filter(|_| st.step == PromptStep::Ready && !st.info.watched)
+            // Covered by a chooser: not drawn (round CH5).
+            .filter(|_| !self.covered())
             .map(|(size, controls)| super::prompt_controls::Picture {
                 controls,
                 size: size.map(|v| v * cx.viewport().scale),
@@ -2429,7 +2565,10 @@ impl Screen for PromptScreen {
         // a frame builds it, whatever the step.
         let st = self.state.borrow();
         matches!(st.step, PromptStep::Loading)
-            || (st.bindings.is_some() && !self.env.reduced() && st.step == PromptStep::Ready)
+            || (st.bindings.is_some()
+                && !self.env.reduced()
+                && st.step == PromptStep::Ready
+                && !self.covered())
             || st.done
             || self.counting().is_some()
             || self.room_gesture_animating()
@@ -2527,12 +2666,18 @@ impl Screen for PromptScreen {
             self.receptors_fade_at = None;
             self.demo_config = config;
         }
+        let covered = self.covered();
         if self.preview_ready.get()
             && !reduced
             && !loading
+            && !covered
             && let Some(c) = &self.demo_config
         {
             self.demo_time = (self.demo_time + dt) % (c.duration() + 1.0);
+        }
+        // A chooser open as the play starts (or the prompt goes) closes.
+        if loading {
+            self.chooser_dismiss.set(true);
         }
         self.room_update(dt, root, cx);
         self.room_gesture_update(dt, root, cx);
@@ -2569,6 +2714,9 @@ impl Screen for PromptScreen {
             let focused = cx.focused().map(str::to_string);
             self.light(root, focused.as_deref());
             self.lit = Some(focused);
+        }
+        if self.covered() {
+            self.chooser_place.0.set(self.chooser_area());
         }
         self.draw_controls(root, cx);
         self.publish_view(cx.hints());
@@ -2639,6 +2787,22 @@ impl Screen for PromptScreen {
         // pressed twice (feedback round O, `room_mode::Undo`).
         if let Some(handled) = self.room_gesture_input(input, root, cx) {
             return handled;
+        }
+        // A play option's row that opens a chooser (round CH5): Enter or
+        // a controller's confirm on it opens it (never Start), the
+        // countdown stopped as by any other choice.
+        if step == PromptStep::Ready
+            && let Input::Menu {
+                action: MenuAction::Start,
+                repeat: false,
+            } = input
+            && let Some(id) = cx
+                .focused()
+                .and_then(|f| f.strip_prefix("Opt."))
+                .map(str::to_string)
+            && self.open_chooser(&id, root, cx)
+        {
+            return Handled::Yes;
         }
         // The countdown: skipped (the press goes on to start), or
         // cancelled (the press does what it does, a tap anywhere does not
@@ -2723,6 +2887,13 @@ impl Screen for PromptScreen {
                     (1, true)
                 };
                 cx.focus(name.clone());
+                // A tap on the label, the value or the mark of a row that
+                // opens a chooser opens it; ◀ ▶ still step it.
+                let id = id.to_string();
+                if wrap && self.open_chooser(&id, root, cx) {
+                    return Handled::Yes;
+                }
+                let id = id.as_str();
                 if id == room_mode::CHART_ID {
                     self.room_chart_step(if wrap { 1 } else { by }, root, cx);
                     return Handled::Yes;
@@ -2841,7 +3012,7 @@ mod tests {
     use crate::testing::Harness;
     use crate::{PointerKind, TextMode};
 
-    type Seen = Rc<RefCell<Vec<(PromptChoice, bool)>>>;
+    pub(super) type Seen = Rc<RefCell<Vec<(PromptChoice, bool)>>>;
 
     #[test]
     fn badges_say_a_replay_before_autoplay() {
@@ -2962,7 +3133,7 @@ mod tests {
     }
 
     thread_local! {
-        static LAST_ENV: RefCell<Option<Env>> = const { RefCell::new(None) };
+        pub(super) static LAST_ENV: RefCell<Option<Env>> = const { RefCell::new(None) };
     }
 
     fn prompt(state: &SharedPrompt) -> (Harness, Seen) {
@@ -3357,7 +3528,7 @@ mod tests {
     }
 
     /// What the last prompt made published.
-    fn view() -> PromptView {
+    pub(super) fn view() -> PromptView {
         LAST_ENV.with(|e| {
             e.borrow()
                 .as_ref()

@@ -54,12 +54,22 @@ pub enum Kind {
     Words,
     /// The touch controls on a phone.
     Touch,
+    /// Where notes show as they travel down the lanes (Appearance, Lane
+    /// cover): the field alone, a stream of notes in it.
+    Travel,
+    /// The menus' pointer: its art large, drawn by the 2D pass.
+    Cursor,
+    /// The generated background: its look filling the tile.
+    Generated,
 }
 
 /// The chooser row `id` opens, if any.
 pub fn kind(model: &OptionsModel, id: &str) -> Option<Kind> {
     Some(match id {
-        "noteskin" => Kind::Arrows,
+        "noteskin" | "pump_noteskin" => Kind::Arrows,
+        "appearance" | "lane_cover" => Kind::Travel,
+        "cursor_style" => Kind::Cursor,
+        "generated_background" | "generated_palette" => Kind::Generated,
         "bg_brightness" | "field_filter" => Kind::Behind,
         "at_once" | "cut" | "no_holds" => Kind::Phrase,
         "ddi.words" => Kind::Words,
@@ -109,12 +119,20 @@ pub fn spec(model: &OptionsModel, id: &str) -> Option<Spec> {
     // A showcase of the notes in `settings`' skin, the field alone, on a
     // layout the row is for: the dance skin's (a pump layout draws the
     // pump skin, whatever the tile chose: review 2, finding 4).
+    // The pump skins' row (Pump single): on a pump layout, so that each
+    // tile draws the pump skin it names.
+    let pump = id == "pump_noteskin";
     let shown = |mut settings: Settings, picture: [f32; 2]| {
-        if settings.noteskin_for(&settings.style) != settings.noteskin.as_deref() {
+        if pump {
+            if !settings.style.starts_with("pump") {
+                settings.style = "pump-single".into();
+            }
+        } else if settings.noteskin_for(&settings.style) != settings.noteskin.as_deref() {
             settings.style = "dance-single".into();
         }
         let lanes = style_layout(&settings).lane_count();
         settings.reverse = false;
+        plain_notes(&mut settings);
         StillPicture::field_alone(settings, showcase(lanes, picture), None)
     };
     match kind {
@@ -123,7 +141,11 @@ pub fn spec(model: &OptionsModel, id: &str) -> Option<Spec> {
             spec.picture = ARROWS_PICTURE;
             spec.live = Liveness::Focused;
             for (i, label) in main.values().iter().enumerate() {
-                let key = model.arrows_skin(i);
+                let key = if pump {
+                    model.pump_arrows_skin(i)
+                } else {
+                    model.arrows_skin(i)
+                };
                 let note = match &key {
                     Some(k) if !k.starts_with(BUNDLED) => {
                         m::chooser_imported(model.world.platform.l10n()).into()
@@ -224,6 +246,7 @@ pub fn spec(model: &OptionsModel, id: &str) -> Option<Spec> {
                 // The phrase is Single's, read downwards.
                 settings.style = "dance-single".into();
                 settings.reverse = false;
+                plain_notes(&mut settings);
                 let kept = kept_by(&notes, &cuts[i]);
                 let phrase = phrase_still(&notes, &kept);
                 let over = {
@@ -298,8 +321,220 @@ pub fn spec(model: &OptionsModel, id: &str) -> Option<Spec> {
                 return None;
             }
         }
+        Kind::Travel => {
+            // Each choice as the notes travel down to the receptors: the
+            // focused tile moving, the rest stills at the moment the
+            // phrase stands (notes the whole height of the lanes); Lane
+            // cover's four all moving (`LIVE_MOST`).
+            spec.picture = TRAVEL_PICTURE;
+            spec.columns = 5;
+            spec.live = if main.values().len() <= 4 {
+                Liveness::All
+            } else {
+                Liveness::Focused
+            };
+            for (i, label) in main.values().iter().enumerate() {
+                let mut settings = model.preview_settings_with(id, i);
+                settings.style = "dance-single".into();
+                settings.reverse = false;
+                spec.tiles.push(Tile {
+                    group: 0,
+                    value: i,
+                    label: label.clone(),
+                    note: String::new(),
+                    picture: StillPicture::field_alone(
+                        settings,
+                        travel(4, TRAVEL_PICTURE),
+                        None,
+                    ),
+                });
+            }
+        }
+        Kind::Cursor => {
+            // The art as large as the tile allows at the size chosen,
+            // the focused one charging as a pointer does over a button.
+            spec.picture = [300.0, 300.0];
+            spec.columns = 3;
+            spec.live = Liveness::Focused;
+            for (i, label) in main.values().iter().enumerate() {
+                let s = model.preview_settings_with(id, i);
+                let (style, size) = (s.cursor_style, s.cursor_size);
+                spec.tiles.push(Tile {
+                    group: 0,
+                    value: i,
+                    label: label.clone(),
+                    note: String::new(),
+                    picture: Picture::Moving(Rc::new(move |env, picture, seconds, cx| {
+                        draw_cursor(env, style, size, picture, seconds, cx)
+                    })),
+                });
+            }
+        }
+        Kind::Generated => {
+            // Off and the four looks, or the look chosen in each palette:
+            // each the look itself filling the tile at one moment of a
+            // bundled song's music, the focused one running on it.
+            spec.picture = [300.0, 169.0];
+            spec.columns = 3;
+            spec.live = Liveness::Focused;
+            for (i, label) in main.values().iter().enumerate() {
+                let mut settings = model.preview_settings_with(id, i);
+                let picture = if settings.generated_background.look().is_none() {
+                    if id == "generated_palette" {
+                        // The palette of no look: shown on the default one.
+                        settings.generated_background = Default::default();
+                        StillPicture::generated(settings)
+                    } else {
+                        // Off: the play's plain ground.
+                        Picture::Drawn(Rc::new(|env, size, _| {
+                            let mut q = quad("Ground", size, env.color("Play.Field"));
+                            call(&mut q, "cornerradius", &[8.0]);
+                            q
+                        }))
+                    }
+                } else {
+                    StillPicture::generated(settings)
+                };
+                spec.tiles.push(Tile {
+                    group: 0,
+                    value: i,
+                    label: label.clone(),
+                    note: String::new(),
+                    picture,
+                });
+            }
+        }
     }
     Some(spec)
+}
+
+/// The notes alone in a tile about the notes (a skin, its colors, the
+/// phrases): the player's Appearance and Lane cover, which would hide
+/// them, left out.
+fn plain_notes(settings: &mut Settings) {
+    settings.appearance = Default::default();
+    settings.lane_cover.mode = Default::default();
+}
+
+/// An Appearance or Lane cover tile's picture: tall, so that the notes
+/// travel far enough for where they show and vanish to read.
+const TRAVEL_PICTURE: [f32; 2] = [200.0, 400.0];
+
+/// The notes an Appearance or Lane cover tile shows, for `lanes` lanes on
+/// a picture `size` big: a stream of eighths stepping across the lanes,
+/// the whole height of the field, scrolling up round every four beats
+/// where the tile is live; standing, notes from the receptors to the
+/// bottom, so that a still shows where they show and where they do not.
+pub fn travel(lanes: usize, size: [f32; 2]) -> ddi_engine::demo::Phrase {
+    use ddi_engine::demo::{Phrase, PhraseNote};
+    const B: i64 = ddi_chart::TICKS_PER_BEAT;
+    let n = lanes.max(1);
+    let steps = [0usize, 1, 2, 3, 2, 1, 0, 3];
+    let notes = steps
+        .iter()
+        .enumerate()
+        .map(|(k, &l)| PhraseNote {
+            tick: k as i64 * B / 2,
+            lane: (l % n) as u8,
+            end: None,
+            alpha: 1.0,
+            mine: false,
+        })
+        .collect();
+    let [w, h] = size;
+    let share = 1.0 / n as f32;
+    let arrow = w * share;
+    let receptors = (0.62 * arrow / h).min(0.2);
+    // The field below the receptors, in lane widths: four beats of it.
+    let below = h / arrow - receptors * h / arrow;
+    let beat = ((below - 0.3) / 4.0).clamp(0.5, 2.0);
+    Phrase {
+        notes,
+        lane: share,
+        receptors,
+        lead: 0.3,
+        beat,
+        period: Some(4 * B),
+    }
+}
+
+/// The menus' pointer in style `style` at size `px`, drawn as large as a
+/// tile `size` across allows (its size chosen read as how large it is
+/// against the others), `seconds` into its charge (0, still: fully
+/// charged, as under reduced motion); the system's pointer a plain outline
+/// with its words.
+fn draw_cursor(
+    env: &Env,
+    style: crate::state::settings::CursorStyle,
+    px: f32,
+    size: [f32; 2],
+    seconds: f64,
+    cx: &mut Cx,
+) -> ddi_actor::Actor {
+    use crate::state::settings::CursorStyle;
+    let [w, h] = size;
+    let mut parts = Vec::new();
+    // Four times the size chosen, so that the sizes read against each
+    // other, within the tile (the art is about half its cell: the
+    // largest size then fills most of it).
+    let fit = 1.6 * w.min(h) * 56.0 / 96.0 / 64.0;
+    let big = px * fit.min(4.0);
+    if style == CursorStyle::System {
+        let side = 0.62 * w.min(h);
+        let mut outline = quad("", [side, side * 0.7], env.color("Muted"));
+        call(&mut outline, "cornerradius", &[side * 0.08]);
+        call(&mut outline, "outline", &[2.0]);
+        parts.push(outline);
+        let text = m::chooser_system_pointer();
+        let lines = super::dialog::wrap_lines(&text, side - 24.0, 16.0);
+        let n = lines.len().min(3);
+        for (i, line) in lines.iter().take(3).enumerate() {
+            let mut words = env.text("", line, 16.0, 600, "Secondary");
+            call(&mut words, "maxwidth", &[side - 16.0]);
+            call(&mut words, "y", &[(i as f32 - (n as f32 - 1.0) / 2.0) * 22.0]);
+            parts.push(words);
+        }
+    } else {
+        let look = env.presentation().look;
+        let spec = crate::cursor::Spec {
+            style,
+            size: big,
+            pos: [0.0, 0.0],
+            seconds,
+            stage: crate::cursor::charge(seconds),
+            reduced_motion: seconds == 0.0,
+            hit: None,
+        };
+        if let Some(mut art) = look.pointer(&spec) {
+            bind_art(&mut art, look, cx);
+            // The art's tip is a third of its cell up and left of its
+            // middle (`ddi_theme`'s cursor: the tip at 16 of 96), the art
+            // itself a little left of and above it: its middle put in the
+            // tile's.
+            let cell = big * 96.0 / 56.0;
+            call(&mut art, "xy", &[-cell / 3.0 + cell * 0.08, -cell / 3.0 + cell * 0.04]);
+            parts.push(art);
+        }
+    }
+    let mut f = super::frame("Cursor", parts);
+    f.decoration = true;
+    f
+}
+
+/// The look's images bound to a pointer art's sprites (as the UI binds
+/// the pointer it draws).
+fn bind_art(a: &mut ddi_actor::Actor, look: &dyn crate::look::Look, cx: &mut Cx) {
+    if let ddi_actor::Kind::Sprite(s) = &mut a.kind
+        && let Some(source) = look.image(&a.name)
+    {
+        let uv = s.custom.unwrap_or(s.states[s.state()].rect);
+        let side = (s.size[0] / (uv[2] - uv[0]).abs().max(0.001))
+            .max(s.size[1] / (uv[3] - uv[1]).abs().max(0.001));
+        s.texture = cx.texture(source, side * 2.0);
+    }
+    for child in a.children_mut() {
+        bind_art(child, look, cx);
+    }
 }
 
 /// The layout the settings' style plays (Single where it is not one of
