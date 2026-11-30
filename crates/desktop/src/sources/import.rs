@@ -149,11 +149,14 @@ pub fn hold_imports() -> std::sync::MutexGuard<'static, ()> {
 }
 
 /// A folder or file name made from a song's or pack's (data): no
-/// separators or control characters, never empty or a dot's.
+/// separators or control characters, never empty or a dot's, and one
+/// every system keeps (`ddi_library::path::portable_name`: no Windows
+/// device name).
 fn name_of(text: &str, fallback: &str) -> String {
     let cleaned = ddi_library::path::name_chars(text, '_');
     let cleaned = cleaned.trim().trim_matches('.').trim().to_string();
     let cleaned: String = cleaned.chars().take(96).collect();
+    let cleaned = ddi_library::path::portable_name(&cleaned);
     if cleaned.is_empty() {
         fallback.to_string()
     } else {
@@ -521,6 +524,13 @@ mod tests {
         assert_eq!(name_of("", "fallback"), "fallback");
         assert_eq!(name_of(&"é".repeat(200), "x"), "é".repeat(96));
         assert_eq!(name_of("ソース", "x"), "ソース");
+        // A Windows device's name kept by every system (the folders of
+        // imports are new: nothing stored is named otherwise).
+        assert_eq!(name_of("CON", "x"), "_CON");
+        assert_eq!(name_of("aux.ogg", "x"), "_aux.ogg");
+        assert_eq!(name_of("com1", "x"), "_com1");
+        // Nor a space at its end where the cut leaves one.
+        assert_eq!(name_of(&format!("{} ab", "y".repeat(95)), "x"), "y".repeat(95));
     }
 
     /// Refused as values the screens word (the import's and a room's
