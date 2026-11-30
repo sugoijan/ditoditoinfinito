@@ -42,20 +42,18 @@ fn options_show_the_field_preview() {
     let picture = |gpu: &mut Gpu, ui: &mut ddi_ui::Ui, settings: &Settings, name: &str| {
         gpu.field.set_rect(rect);
         gpu.field.set_settings(settings);
-        let mut frames = 0;
+        let (mut frames, mut read) = (0, false);
         let pixels = loop {
             let pixels = gpu.draw_offscreen(ui, size, format);
             if gpu.field.ready() && gpu.field.frames() > 0 {
                 break pixels;
             }
+            // A frame at a time while the skin is read on its thread: a
+            // state, never a time (the bound only stops a skin that never
+            // comes, as `choosers_offscreen`'s).
             frames += 1;
-            assert!(
-                frames < 500,
-                "{name}: {:?}: {}",
-                gpu.field.skin_name(),
-                common::skin_trouble()
-            );
-            std::thread::sleep(std::time::Duration::from_millis(5));
+            common::check_skin(gpu, &mut read, name, frames);
+            std::thread::sleep(std::time::Duration::from_millis(2));
         };
         assert_eq!(gpu.field.skin_name().as_deref(), Some("Infinito"));
         common::shot(name, &pixels, size);

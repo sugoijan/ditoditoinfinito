@@ -1053,6 +1053,35 @@ fn the_sharing_section_shows_only_with_the_switch_and_keeps_the_token() {
     assert!(!m.settings.sharing, "kept off with its token cleared");
 }
 
+/// Desktop opens the experimental settings over Options: a switch set
+/// there through [`options_shell::experimental_store`] is the model's, so
+/// Options' next change keeps it (the screen's own store, writing the
+/// settings beside the model, would have it undone), and Options' rows
+/// are fed for the way back.
+#[test]
+fn a_switch_set_over_options_survives_its_next_change() {
+    storage::install(Rc::new(MemoryStore::default()));
+    crate::state::settings::forget_given(true, true, true);
+    let model = Rc::new(RefCell::new(OptionsModel::new(
+        Settings::load(),
+        World::default(),
+    )));
+    let feed: super::options::OptionsFeed = Rc::default();
+    let store = options_shell::experimental_store(model.clone(), feed.clone());
+    let kept = store(&mut |s| {
+        crate::state::experimental::switch("rooms.watch_link")
+            .unwrap()
+            .set(s, true)
+    });
+    assert!(kept.multiplayer_watch_link);
+    assert!(Settings::load().multiplayer_watch_link, "kept");
+    assert!(feed.borrow().is_some(), "Options' rows fed for the way back");
+    model.borrow_mut().change("reverse", 1);
+    let after = Settings::load();
+    assert!(after.reverse, "the next change kept");
+    assert!(after.multiplayer_watch_link, "and the switch with it");
+}
+
 /// Sharing given for the page by the web's `#/?share=1`: the token
 /// cleared (its Clear, or the dialog left empty) ends it for the page
 /// too, so the Sharing rows and song select's Share… go at once (review

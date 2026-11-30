@@ -75,17 +75,15 @@ fn options_at_both_levels() {
                     apply(gpu, ui.handle(UiEvent::Key(KeyEvent::up(code, code))).requests);
                     tick(ui, gpu);
                 };
-                let mut frames = 0;
+                // Infinito in the preview, a frame at a time (the skin is
+                // read on a thread): a state, never a time. The bound only
+                // stops a skin that never comes, as `choosers_offscreen`'s.
+                let (mut frames, mut read) = (0, false);
                 while gpu.field.skin_name().as_deref() != Some("Infinito") || gpu.field.reading() {
                     tick(&mut ui, &mut gpu);
                     frames += 1;
-                    assert!(
-                        frames < 500,
-                        "{:?}: {}",
-                        gpu.field.skin_name(),
-                        common::skin_trouble()
-                    );
-                    std::thread::sleep(std::time::Duration::from_millis(5));
+                    common::check_skin(&gpu, &mut read, "Infinito in the preview", frames);
+                    std::thread::sleep(std::time::Duration::from_millis(2));
                 }
                 assert_eq!(env.state.borrow().options_level, format!("{level:?}"));
                 // Every section the level shows, from the first, by Tab.

@@ -63,7 +63,11 @@ fn digest(text: &str) -> String {
 /// The settings after row `id` of `m` moves to value `to`, as stored.
 fn effect(m: &OptionsModel, id: &str, to: usize) -> String {
     let mut copy = OptionsModel::new(m.settings.clone(), m.world.clone());
+    // The judgment words' row sets the thread's words: put back, as the
+    // preview's copy does, so no later line is formatted with them.
+    let words = ddi_l10n::judgments::words();
     copy.change(id, to);
+    ddi_l10n::judgments::set_words(words);
     let value = serde_json::to_value(&copy.settings).expect("settings as JSON");
     digest(&value.to_string())
 }
@@ -126,6 +130,20 @@ fn lines() -> Vec<String> {
 /// A line without its section (`in …`), which the regrouping may change.
 fn comparable(line: &str) -> &str {
     line.rsplit_once("\tin ").map_or(line, |(row, _)| row)
+}
+
+/// A row's effect is read without changing what the thread shows: the
+/// judgment words' row sets the thread's words as it changes, which
+/// would format every line recorded after it with that choice.
+#[test]
+fn an_effect_leaves_the_threads_judgment_words() {
+    storage::install(Rc::new(MemoryStore::default()));
+    let before = ddi_l10n::judgments::words();
+    let m = OptionsModel::new(Settings::default(), World::default());
+    for to in 0..3 {
+        effect(&m, "ddi.words", to);
+        assert_eq!(ddi_l10n::judgments::words(), before, "after value {to}");
+    }
 }
 
 #[test]

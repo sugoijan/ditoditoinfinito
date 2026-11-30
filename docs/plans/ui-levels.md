@@ -2236,3 +2236,10 @@ reveal (round RL), a line each:
   so the Sharing rows and song select's Share… go at once (a token set
   lets it go too: the person's own choice is stored),
   `options_tests::clearing_the_token_ends_sharing_given_for_the_page`.
+- The thin tests: `options_tests::a_switch_set_over_options_survives_its_next_change`
+  (desktop's `experimental_store` without a GPU: with the screen's own
+  store the switch is undone, which the test catches);
+  `options_rows_tests::effect` puts the thread's judgment words back
+  (`an_effect_leaves_the_threads_judgment_words`); the offscreen Options
+  tests wait for the skin a frame at a time, as `choosers_offscreen`
+  does, rather than for 2.5 s.
