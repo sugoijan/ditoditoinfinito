@@ -9,7 +9,8 @@
 use std::path::PathBuf;
 use std::process::Command;
 
-/// Set for [`child`].
+/// Set for [`child`]: `1`, or `claim` to say first that it is the
+/// player's own run, as the game's `main` does.
 const CHILD: &str = "DDI_PATHS_CHILD";
 
 /// Not a test of its own: the process the test below starts. It does
@@ -18,8 +19,18 @@ const CHILD: &str = "DDI_PATHS_CHILD";
 /// own words before the first, on the same line).
 #[test]
 fn child() {
-    if std::env::var_os(CHILD).is_none() {
+    let Some(how) = std::env::var_os(CHILD) else {
         return;
+    };
+    if how == "claim" {
+        // The real guard, in a build of the crate that is not its tests':
+        // a test executable is never the player's run. Where it would be,
+        // nothing is asked of the folders: the child says so and fails.
+        ddi_desktop::paths::players_run();
+        if ddi_desktop::paths::players_folders() {
+            println!("ddi-paths players true");
+            std::process::exit(1);
+        }
     }
     let show = |p: Option<PathBuf>| p.map_or_else(|| "-".to_string(), |p| p.display().to_string());
     println!(
@@ -53,12 +64,13 @@ fn child() {
     std::process::exit(0);
 }
 
-/// What a [`child`] without `DDI_HOME` printed, by name.
-fn folders() -> std::collections::BTreeMap<String, String> {
+/// What a [`child`] without `DDI_HOME` printed, by name (`how`: see
+/// [`CHILD`]).
+fn folders_as(how: &str) -> std::collections::BTreeMap<String, String> {
     let out = Command::new(std::env::current_exe().unwrap())
         .args(["child", "--exact", "--nocapture", "--test-threads=1"])
         .env_remove("DDI_HOME")
-        .env(CHILD, "1")
+        .env(CHILD, how)
         .output()
         .unwrap();
     assert!(
@@ -74,16 +86,22 @@ fn folders() -> std::collections::BTreeMap<String, String> {
         .collect()
 }
 
+fn folders() -> std::collections::BTreeMap<String, String> {
+    folders_as("1")
+}
+
 #[test]
 fn a_test_without_ddi_home_has_a_home_of_its_own() {
     let first = folders();
     let own = PathBuf::from(&first["own"]);
-    // Its process's, under the system's temporary folder (the child's is
-    // this process's: the same environment but `DDI_HOME`).
-    assert_eq!(
-        own,
-        std::env::temp_dir().join("ddi-homes").join(&first["pid"])
-    );
+    // Its process's, in this user's homes under the system's temporary
+    // folder (the child's is this process's: the same environment but
+    // `DDI_HOME`).
+    assert_eq!(own.parent().unwrap().parent(), Some(&*std::env::temp_dir()));
+    let homes = own.parent().unwrap().file_name().unwrap().to_str().unwrap();
+    assert!(homes.starts_with("ddi-homes"), "{homes}");
+    let name = own.file_name().unwrap().to_str().unwrap();
+    assert!(name.starts_with(&format!("{}-", first["pid"])), "{name}");
     for (name, under) in [
         ("config", "config"),
         ("data", "data"),
@@ -101,4 +119,17 @@ fn a_test_without_ddi_home_has_a_home_of_its_own() {
     // Made afresh for every process.
     let second = folders();
     assert_ne!(second["own"], first["own"]);
+}
+
+/// A test executable that says it is the player's run, as the game's
+/// `main` does through `ddi_desktop::run`, is refused by the guard
+/// itself (not the crate's own tests' `cfg`): its folders are its own
+/// home's still.
+#[test]
+fn a_test_executable_claiming_the_players_run_is_refused() {
+    let claimed = folders_as("claim");
+    assert_eq!(claimed["players"], "false");
+    let own = PathBuf::from(&claimed["own"]);
+    assert_eq!(PathBuf::from(&claimed["data"]), own.join("data"));
+    assert_eq!(claimed["offer"], "false");
 }

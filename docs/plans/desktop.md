@@ -1288,8 +1288,9 @@ tested as plain data; the shell's part in `shell.rs`'s `open`,
   change of it seen less than 1.5 s before the window says it is
   fullscreen (`restore::TRANSITION`) is taken for the fullscreen
   animation's, whose resizes macOS may tell first, and gives way to the
-  frame before it (whoever asked for fullscreen; not seen on the
-  maintainer's Mac, the model refuses it from the order alone).
+  frame before it (whoever asked for fullscreen; that macOS tells them in
+  that order is not confirmed: the model refuses it from the order
+  alone).
 - **When it is written.** As the window changes (`Resized`, `Moved`, a
   scale changed), a second after it was last changed (a drag writes once,
   at its end; `window_state::WRITE_AFTER`, the loop woken for it), and
@@ -2420,9 +2421,16 @@ After the maintainer's first look:
   executable in Cargo's `deps/`, `examples/` or `build/…/out/` beside
   its `.cargo-lock`), and any other process (a test, the lib's unit
   tests, an example, the DanOni probe) without `DDI_HOME` has a home of
-  its own: `ddi-homes/<process id>/` in the system's temporary folder,
-  emptied and made once a process, the homes of ended processes removed
-  as one is made (on Unix). Such a process does not look in the
+  its own: `<process id>-<made at>/` in the user's own folder of the
+  system's temporary folder (on Unix `ddi-homes-<user id>/`, made private
+  to the user and refused where it is a link or another user's; on
+  Windows `ddi-homes/` in the user's own temporary folder), made once a
+  process, which holds its lock file `.alive` until it ends; the homes
+  whose lock is free (over a minute old) removed as one is made, on
+  every system (those from before the lock files: on Unix once their
+  process is gone, elsewhere once a day old). A test executable that
+  says it is the player's run is refused by the guard itself
+  (`tests/paths.rs`, `a_test_executable_claiming_the_players_run_is_refused`). Such a process does not look in the
   player's folders for other games' songs either (`offer::Bases::here`,
   none), and an app that does not start shows a dialog only for the
   player's run. Nothing a test has to remember: the default is the safe

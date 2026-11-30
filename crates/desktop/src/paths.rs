@@ -22,8 +22,11 @@ static PLAYERS: AtomicBool = AtomicBool::new(false);
 /// are the platform's. Called by `crate::run` (the game's `main`) before
 /// anything else, and nowhere else. A build of this crate for its tests,
 /// and an executable Cargo built as a test or an example
-/// ([`cargo_test_or_example`]) stay out of them even if they call `run`.
-pub(crate) fn players_run() {
+/// ([`cargo_test_or_example`]) stay out of them even if they call `run`
+/// (or this: public so that a test executable checks that guard, as
+/// `crate::run` is, for nothing more).
+#[doc(hidden)]
+pub fn players_run() {
     if cfg!(test) {
         return;
     }
@@ -109,52 +112,148 @@ impl Base {
 }
 
 /// The home of a process that is not the player's run and has no
-/// `DDI_HOME`: `ddi-homes/<process id>/` in the system's temporary
-/// folder, emptied and made the first time it is asked for, then the
-/// same for the life of the process. The homes of processes that have
-/// ended are removed as it is made (on Unix, where whether a process is
-/// alive can be asked). None where it cannot be made: the run then has
-/// no folders at all, as one without a home.
+/// `DDI_HOME`: a folder of its own in this user's homes' folder in the
+/// system's temporary folder ([`homes_at`]), `<process id>-<made at>/`,
+/// made the first time it is asked for, then the same for the life of
+/// the process, which holds its lock file ([`ALIVE`]) until it ends. The
+/// homes of processes that have ended are removed as it is made
+/// ([`prune_ended`]). None where it cannot be made: the run then has no
+/// folders at all, as one without a home.
 pub fn own_home() -> Option<PathBuf> {
-    static OWN: OnceLock<Option<PathBuf>> = OnceLock::new();
+    static OWN: OnceLock<Option<(PathBuf, std::fs::File)>> = OnceLock::new();
     OWN.get_or_init(|| {
-        let homes = std::env::temp_dir().join("ddi-homes");
-        prune_ended(&homes);
-        let dir = homes.join(std::process::id().to_string());
-        let _ = std::fs::remove_dir_all(&dir);
-        std::fs::create_dir_all(&dir).ok()?;
-        Some(dir)
+        let homes = homes_at(&std::env::temp_dir())?;
+        prune_ended(&homes, std::time::SystemTime::now());
+        let made = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map_or(0, |d| d.as_nanos());
+        let dir = homes.join(format!("{}-{made:x}", std::process::id()));
+        std::fs::create_dir(&dir).ok()?;
+        let alive = std::fs::File::create_new(dir.join(ALIVE)).ok()?;
+        alive.lock().ok()?;
+        Some((dir, alive))
     })
-    .clone()
+    .as_ref()
+    .map(|(dir, _)| dir.clone())
 }
 
-/// Removes the homes in `homes` of processes that have ended.
-fn prune_ended(homes: &Path) {
+/// A home's lock file, held by its process while it runs.
+const ALIVE: &str = ".alive";
+
+/// How old a home's lock file must be before a home whose lock is free
+/// goes (s): one just made is not locked yet.
+const HOME_GRACE_S: u64 = 60;
+
+/// How old a home without a lock file must be to go (s).
+const DAY_S: u64 = 24 * 3600;
+
+/// This user's homes' folder in `temp`, made where it is not there:
+/// on Unix `ddi-homes-<user id>`, private to the user (made so again
+/// where it was not), refused where it is a link or another user's; on
+/// Windows `ddi-homes` in the user's own temporary folder, refused
+/// where it is a link.
+fn homes_at(temp: &Path) -> Option<PathBuf> {
     #[cfg(unix)]
     {
-        let Ok(entries) = std::fs::read_dir(homes) else {
-            return;
-        };
-        for entry in entries.flatten() {
-            let Some(pid) = entry
-                .file_name()
-                .to_str()
-                .and_then(|n| n.parse::<libc::pid_t>().ok())
-                .filter(|&p| p > 0)
-            else {
-                continue;
-            };
-            // SAFETY: signal 0 sends nothing; it only asks whether the
-            // process is there.
-            let gone = unsafe { libc::kill(pid, 0) } == -1
-                && std::io::Error::last_os_error().raw_os_error() == Some(libc::ESRCH);
-            if gone {
-                let _ = std::fs::remove_dir_all(entry.path());
-            }
+        use std::os::unix::fs::{DirBuilderExt, MetadataExt, PermissionsExt};
+        // SAFETY: asks nothing of the process but its user.
+        let uid = unsafe { libc::geteuid() };
+        let homes = temp.join(format!("ddi-homes-{uid}"));
+        let _ = std::fs::DirBuilder::new().mode(0o700).create(&homes);
+        let m = std::fs::symlink_metadata(&homes).ok()?;
+        if !m.is_dir() || m.uid() != uid {
+            return None;
         }
+        if m.mode() & 0o077 != 0 {
+            std::fs::set_permissions(&homes, std::fs::Permissions::from_mode(0o700)).ok()?;
+        }
+        Some(homes)
     }
     #[cfg(not(unix))]
-    let _ = homes;
+    {
+        let homes = temp.join("ddi-homes");
+        let _ = std::fs::create_dir(&homes);
+        let m = std::fs::symlink_metadata(&homes).ok()?;
+        (m.is_dir() && !m.file_type().is_symlink()).then_some(homes)
+    }
+}
+
+/// Removes, at `now`, the homes in `homes` of processes that have ended:
+/// a home whose lock file ([`ALIVE`]) no process holds and that was made
+/// over [`HOME_GRACE_S`] ago, on every system (one without its lock
+/// file once it is a day old). One made before the lock files (named by
+/// a process id alone) goes on Unix once that process is gone, elsewhere
+/// once it is a day old. Only folders named as homes
+/// are looked at, and none through a link.
+fn prune_ended(homes: &Path, now: std::time::SystemTime) {
+    let Ok(entries) = std::fs::read_dir(homes) else {
+        return;
+    };
+    let age = |m: &std::fs::Metadata| {
+        m.modified()
+            .ok()
+            .and_then(|t| now.duration_since(t).ok())
+            .map_or(0, |d| d.as_secs())
+    };
+    for entry in entries.flatten() {
+        let name = entry.file_name();
+        let Some(name) = name.to_str() else {
+            continue;
+        };
+        let (pid, made) = name.split_once('-').unwrap_or((name, ""));
+        let named = !pid.is_empty()
+            && pid.bytes().all(|b| b.is_ascii_digit())
+            && made.bytes().all(|b| b.is_ascii_hexdigit());
+        // `DirEntry::file_type` does not follow a link.
+        if !named || !entry.file_type().is_ok_and(|t| t.is_dir()) {
+            continue;
+        }
+        let path = entry.path();
+        let lock = path.join(ALIVE);
+        let gone = match std::fs::symlink_metadata(&lock) {
+            Ok(m) if m.is_file() => {
+                age(&m) >= HOME_GRACE_S
+                    && std::fs::File::options()
+                        .write(true)
+                        .open(&lock)
+                        .is_ok_and(|f| f.try_lock().is_ok())
+            }
+            Ok(_) => false,
+            // Its process ended before it made its lock file.
+            Err(_) if !made.is_empty() => entry.metadata().is_ok_and(|m| age(&m) >= DAY_S),
+            Err(_) => ended_before_locks(pid, &entry),
+        };
+        if gone {
+            let _ = std::fs::remove_dir_all(&path);
+        }
+    }
+}
+
+/// Whether a home made before the lock files, named by process id
+/// `pid` alone, is of a process that ended: on Unix that process is not
+/// there; elsewhere it is a day old.
+fn ended_before_locks(pid: &str, entry: &std::fs::DirEntry) -> bool {
+    #[cfg(unix)]
+    {
+        let _ = entry;
+        let Some(pid) = pid.parse::<libc::pid_t>().ok().filter(|&p| p > 0) else {
+            return false;
+        };
+        // SAFETY: signal 0 sends nothing; it only asks whether the
+        // process is there.
+        let asked = unsafe { libc::kill(pid, 0) };
+        asked == -1 && std::io::Error::last_os_error().raw_os_error() == Some(libc::ESRCH)
+    }
+    #[cfg(not(unix))]
+    {
+        let _ = pid;
+        entry
+            .metadata()
+            .ok()
+            .and_then(|m| m.modified().ok())
+            .and_then(|t| t.elapsed().ok())
+            .is_some_and(|d| d.as_secs() >= DAY_S)
+    }
 }
 
 /// The player's own home folder and application-data folder (macOS's
@@ -344,11 +443,11 @@ mod tests {
 
         let own = own_home().unwrap();
         assert!(own.is_dir());
-        assert_eq!(
-            own,
-            std::env::temp_dir()
-                .join("ddi-homes")
-                .join(std::process::id().to_string())
+        assert_eq!(own.parent(), homes_at(&std::env::temp_dir()).as_deref());
+        let name = own.file_name().unwrap().to_str().unwrap();
+        assert!(
+            name.starts_with(&format!("{}-", std::process::id())),
+            "{name}"
         );
         assert_eq!(own_home().as_ref(), Some(&own), "made once a process");
 
@@ -415,9 +514,79 @@ mod tests {
         for dir in [&ended, &alive, &other] {
             std::fs::create_dir_all(dir.join("config")).unwrap();
         }
-        prune_ended(&homes);
+        prune_ended(&homes, std::time::SystemTime::now());
         assert!(!ended.exists());
         assert!(alive.join("config").is_dir());
         assert!(other.is_dir());
+    }
+    /// The homes' folder is this user's own: named for them, private,
+    /// and never a link (where it is one, there are no folders at all).
+    #[cfg(unix)]
+    #[test]
+    fn the_homes_folder_is_the_users_own() {
+        use std::os::unix::fs::PermissionsExt;
+        let temp = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../target/scratch/own-temp");
+        let _ = std::fs::remove_dir_all(&temp);
+        std::fs::create_dir_all(&temp).unwrap();
+        // SAFETY: asks nothing of the process but its user.
+        let uid = unsafe { libc::geteuid() };
+        let homes = homes_at(&temp).unwrap();
+        assert_eq!(homes, temp.join(format!("ddi-homes-{uid}")));
+        let mode = std::fs::metadata(&homes).unwrap().permissions().mode();
+        assert_eq!(mode & 0o777, 0o700);
+        // Made wider by someone: made private again.
+        std::fs::set_permissions(&homes, std::fs::Permissions::from_mode(0o755)).unwrap();
+        assert_eq!(homes_at(&temp), Some(homes.clone()));
+        let mode = std::fs::metadata(&homes).unwrap().permissions().mode();
+        assert_eq!(mode & 0o777, 0o700);
+        // A link in its place: refused, what it points at untouched.
+        let elsewhere = temp.join("elsewhere");
+        std::fs::create_dir_all(elsewhere.join("4000000")).unwrap();
+        std::fs::remove_dir_all(&homes).unwrap();
+        std::os::unix::fs::symlink(&elsewhere, &homes).unwrap();
+        assert_eq!(homes_at(&temp), None);
+        assert!(elsewhere.join("4000000").is_dir());
+    }
+
+    /// A home whose process holds its lock stays whatever its name; one
+    /// whose lock is free goes once its lock file is older than a moment
+    /// (a home just made is not locked yet), on every system.
+    #[test]
+    fn a_home_goes_once_nothing_holds_its_lock() {
+        let homes = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../target/scratch/own-locks");
+        let _ = std::fs::remove_dir_all(&homes);
+        let at = |name: &str| {
+            let dir = homes.join(name);
+            std::fs::create_dir_all(&dir).unwrap();
+            std::fs::write(dir.join(ALIVE), b"").unwrap();
+            dir
+        };
+        let held = at("1-a1");
+        let lock = std::fs::File::options()
+            .write(true)
+            .open(held.join(ALIVE))
+            .unwrap();
+        lock.lock().unwrap();
+        let ended = at("2-b2");
+        let fresh = at("3-c3");
+        let now = std::time::SystemTime::now();
+        let old = now - std::time::Duration::from_secs(2 * HOME_GRACE_S);
+        for dir in [&held, &ended] {
+            std::fs::File::options()
+                .append(true)
+                .open(dir.join(ALIVE))
+                .unwrap()
+                .set_modified(old)
+                .unwrap();
+        }
+        // Not named as a home: never looked at.
+        let notes = homes.join("notes-1");
+        std::fs::create_dir_all(&notes).unwrap();
+        prune_ended(&homes, now);
+        assert!(notes.is_dir());
+        assert!(held.join(ALIVE).is_file(), "its process holds it");
+        assert!(!ended.exists(), "nothing holds it");
+        assert!(fresh.is_dir(), "just made");
+        drop(lock);
     }
 }

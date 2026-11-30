@@ -1471,9 +1471,11 @@ Rust and the browser are implementation details, not advertised features.
   for tests and from Cargo's `deps/`, `examples/` and `build/…/out/`
   beside its `.cargo-lock`), and every other process linking the crate
   (a test, an example, a tool) has without `DDI_HOME` a home of its own
-  instead, the system temporary folder's `ddi-homes/<process id>/`,
-  made fresh once a process (those of ended processes removed;
-  `tests/paths.rs`), nor does it look in the player's folders for other
+  instead, `<process id>-<made at>/` in the user's own private folder
+  of the system temporary folder (`ddi-homes-<user id>/` on Unix, never
+  a link nor another user's; `ddi-homes/` on Windows), made fresh once a
+  process and locked by it while it runs (those whose lock is free
+  removed, on every system; `tests/paths.rs`), nor does it look in the player's folders for other
   games' songs (`offer::Bases::here`); the system's folders are asked
   for in `paths.rs` alone (the root `clippy.toml`'s
   `disallowed-methods`).
