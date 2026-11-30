@@ -35,20 +35,40 @@ struct Artifact {
 /// The packaged importer's executable, checked against this build; what
 /// is wrong with it otherwise (its words technical, shown as data).
 pub(super) fn locate() -> Result<PathBuf, Problem> {
+    let base = base()?;
+    directory(&base)
+        .and_then(|()| verify(&base.join(ID), ID, MANIFEST_SHA256))
+        .map_err(Problem::Bundle)
+}
+
+/// The folder the staged bundles are in: beside the executable, or in a
+/// macOS app's resources.
+fn base() -> Result<PathBuf, Problem> {
     let exe = std::env::current_exe().map_err(|e| Problem::Bundle(e.to_string()))?;
-    // Beside the executable, or in a macOS app's resources.
     let candidates: Vec<_> = crate::paths::package_dirs(&exe)
         .into_iter()
         .map(|d| d.join("danoni-importer"))
         .collect();
-    let base = candidates
+    candidates
         .iter()
         .find(|p| fs::symlink_metadata(p).is_ok())
         .or(candidates.first())
-        .ok_or_else(|| Problem::Bundle("Cannot locate application directory".into()))?;
-    directory(base)
-        .and_then(|()| verify(&base.join(ID), ID, MANIFEST_SHA256))
-        .map_err(Problem::Bundle)
+        .cloned()
+        .ok_or_else(|| Problem::Bundle("Cannot locate application directory".into()))
+}
+
+/// This build's bundle's manifest where it is staged (a folder, no link
+/// on the way from its base): what an open app holds a lock on
+/// (`super::hold_staged`), unchecked otherwise.
+pub(super) fn staged_manifest() -> Option<PathBuf> {
+    if ID.is_empty() {
+        return None;
+    }
+    let base = base().ok()?;
+    directory(&base).ok()?;
+    let staged = base.join(ID);
+    directory(&staged).ok()?;
+    Some(staged.join("manifest.json"))
 }
 fn directory(path: &Path) -> Result<(), String> {
     if !fs::symlink_metadata(path)

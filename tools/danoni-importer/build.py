@@ -35,11 +35,13 @@ KEEP_BUNDLES = 4
 # one before it (a branch switched back to).
 KEEP_STAGED = 2
 # The whole cache's cap, in GiB (`DDI_IMPORTER_CACHE_CAP_GB` to change it):
-# above it Cargo's own outputs go, in this order, and are built again when
-# next needed (the worker's is the slow one, and its packaged result is
-# kept in `workers/`).
+# above it Cargo's own outputs go, in this order, then the packaged workers
+# of other compilers (`workers/<key>/`, least recently used first), the
+# Ruffle checkout (`ruffle/`, cloned again) and last the current worker, all
+# made again when next needed (the worker's build is the slow one).
 CACHE_CAP_GB = 24
 REBUILT = ('importer-target', 'worker-target')
+CHECKOUT = 'ruffle'
 # Earlier builders' outputs, which nothing reads any more.
 LEGACY = ('sdk-target', 'helper-target')
 
@@ -133,9 +135,14 @@ def tree_bytes(path):
     return total
 
 
-def prune(cache, keep=None):
+def real_dir(path):
+    return path.is_dir() and not path.is_symlink()
+
+
+def prune(cache, keep=None, worker=None):
     """Keeps the build cache small. Called with the cache's lock held, so no
-    other build is preparing: every `prepare-*` folder is a killed run's."""
+    other build is preparing: every `prepare-*` folder is a killed run's.
+    `keep` is the bundle just used, `worker` the current worker's key."""
     for stale in cache.glob('prepare-*'):
         shutil.rmtree(stale, ignore_errors=True)
     for name in LEGACY:
@@ -170,22 +177,57 @@ def prune(cache, keep=None):
                 else:
                     bundle.unlink(missing_ok=True)
     cap = float(os.environ.get('DDI_IMPORTER_CACHE_CAP_GB', CACHE_CAP_GB)) * 1024 ** 3
-    for name in REBUILT:
+    # What may go over the cap, in order; only names this script makes, each
+    # a folder and no link (`os.walk` and `rmtree` never follow one below).
+    going = [cache / name for name in REBUILT]
+    workers = cache / 'workers'
+    current = []
+    if real_dir(workers):
+        found = [p for p in workers.iterdir() if bundle_name(p.name) and real_dir(p)]
+        current = [p for p in found if p.name == worker]
+        others = sorted((p for p in found if p.name != worker), key=lambda p: (p.stat().st_mtime, p.name))
+        going.extend(others)
+    going.append(cache / CHECKOUT)
+    going.extend(current)
+    for path in going:
         if tree_bytes(cache) <= cap:
             break
-        shutil.rmtree(cache / name, ignore_errors=True)
+        if real_dir(path):
+            shutil.rmtree(path, ignore_errors=True)
     return kept
 
 
 def prune_staged(parent, keep):
     """The staged copies beside a build's executables: the one just staged
-    and the newest before it; a killed staging's folder goes too."""
+    and the newest before it, and any an open app runs from (it holds a
+    shared lock on the copy's `manifest.json` while it runs,
+    `danoni::hold_staged`); a killed staging's folder goes too."""
     for stale in parent.glob('.stage-*'):
         shutil.rmtree(stale, ignore_errors=True)
-    others = [p for p in parent.iterdir() if p.name != keep and bundle_name(p.name) and p.is_dir() and not p.is_symlink()]
+    others = [p for p in parent.iterdir() if p.name != keep and bundle_name(p.name) and real_dir(p)]
     others.sort(key=lambda p: p.stat().st_mtime, reverse=True)
     for stale in others[max(KEEP_STAGED - 1, 0):]:
-        shutil.rmtree(stale, ignore_errors=True)
+        remove_unless_running(stale)
+
+
+def remove_unless_running(staged):
+    """`staged` removed unless an app holds its manifest's lock: the lock is
+    tried without waiting and held while the copy goes, so an app starting
+    meanwhile finds it either kept or gone."""
+    try:
+        fd = os.open(staged / 'manifest.json', os.O_RDONLY | os.O_NOFOLLOW)
+    except OSError:
+        fd = None
+    try:
+        if fd is not None:
+            try:
+                fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            except OSError:
+                return
+        shutil.rmtree(staged, ignore_errors=True)
+    finally:
+        if fd is not None:
+            os.close(fd)
 
 
 def cache_dir():
@@ -319,6 +361,7 @@ def prepare(target, stage):
     with (cache / 'build.lock').open('w') as lock:
         fcntl.flock(lock, fcntl.LOCK_EX)
         key = fingerprint(target)
+        worker_key = sha(compiler_identity(target) + b''.join(p.read_bytes() for p in sorted((ROOT / 'tools/danoni-dump/ruffle').rglob('*')) if p.is_file() and '__pycache__' not in p.parts))
         key_dir = cache / 'builds' / key
         receipt = key_dir / 'ready.json'
         bundle = None
@@ -345,9 +388,9 @@ def prepare(target, stage):
             binaries = cache / 'importer-target' / target / 'importer'
             cli = binaries / 'ddi-danoni-export'
             helper = binaries / 'ddi-danoni-importer'
-            worker_key = sha(compiler_identity(target) + b''.join(p.read_bytes() for p in sorted((ROOT / 'tools/danoni-dump/ruffle').rglob('*')) if p.is_file() and '__pycache__' not in p.parts))
             worker_root = cache / 'workers' / worker_key
             worker_root.mkdir(parents=True, exist_ok=True)
+            os.utime(worker_root)
             source_override = os.environ.get('DDI_IMPORTER_WORKER_SOURCES')
             sources = Path(source_override).resolve(strict=True) if source_override else worker_root / 'sources'
             if not sources.exists():
@@ -413,7 +456,7 @@ def prepare(target, stage):
             raise ValueError('Staged importer differs from the compiled binding')
         os.utime(destination)
         prune_staged(destination.parent, manifest['id'])
-        prune(cache, manifest['id'])
+        prune(cache, manifest['id'], worker_key)
         print(manifest['id'])
         print(digest)
 

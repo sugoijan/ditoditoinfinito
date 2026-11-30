@@ -278,6 +278,10 @@ pub fn run() {
     // The player's own run: its folders the platform's where no
     // `DDI_HOME` moves them (a test's, an example's never are).
     paths::players_run();
+    // The importer staged beside the app kept while it runs (a rebuild's
+    // pruning leaves it).
+    #[cfg(danoni_importer)]
+    danoni::hold_staged();
     let args: Vec<String> = std::env::args().skip(1).collect();
     let a = args::Args(&args);
     #[cfg(windows)]

@@ -101,11 +101,18 @@ every commit makes a new bundle of about 300 MB, since the fingerprint
 covers the lock and the crates the helper is built from; 181 of them were
 53 GB on 2026-11-28); a killed run's `prepare-*` folder and earlier
 builders' outputs go; above 24 GiB in all (`DDI_IMPORTER_CACHE_CAP_GB`)
-Cargo's own outputs go, `importer-target` then `worker-target`, built again
-when next needed. A receipt whose bundle is gone or no longer verifies is
-no receipt: the bundle is prepared again. Beside a build's executables the
-staged copy just made and the one before it stay. The app runs from its
-staged copy, never from the cache, so pruning costs only a later prepare.
+Cargo's own outputs go, `importer-target` then `worker-target`, then the
+packaged workers of other compilers (`workers/<key>/`, least recently used
+first), the Ruffle checkout (`ruffle/`, cloned again: an offline prepare
+then needs `DDI_IMPORTER_UPSTREAM`) and last the current worker, each made
+again when next needed; only these names, each a folder and no link. A
+receipt whose bundle is gone or no longer verifies is no receipt: the
+bundle is prepared again. Beside a build's executables the staged copy just
+made and the one before it stay, and any copy an open app runs from: every
+run of the app holds a shared lock on its staged bundle's `manifest.json`
+(`danoni::hold_staged`), which the pruning tries without waiting and holds
+while a copy goes (`remove_unless_running`). The app runs from its staged
+copy, never from the cache, so pruning costs only a later prepare.
 `DDI_IMPORTER_BUILD_CACHE`, `DDI_IMPORTER_UPSTREAM`, `DDI_IMPORTER_WORKER_SOURCES`
 and `DDI_IMPORTER_WORKER_BUNDLE` are optional **build-time** cache overrides.
 They are not consulted by a running app. Sources/bundles are verified against

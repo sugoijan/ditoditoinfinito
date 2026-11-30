@@ -11,6 +11,7 @@ use ddi_ui::screens::data::{DanoniImportView, DanoniOriginRequest, ImportView};
 use report::{Problem, Report, Step, Summary, SystemError};
 use std::{
     collections::BTreeMap,
+    path::Path,
     sync::{
         Arc, Mutex,
         atomic::{AtomicBool, Ordering},
@@ -28,6 +29,25 @@ pub fn bundle_info() -> serde_json::Value {
     serde_json::json!({"enabled": true, "id": bundle::ID,
         "manifestSha256": bundle::MANIFEST_SHA256,
         "protocolVersion": ddi_importer_protocol::VERSION, "video": cfg!(feature = "video")})
+}
+
+/// The staged importer this app runs from held while it runs: a shared
+/// lock on its bundle's `manifest.json`, which a build's pruning of the
+/// staged copies beside its executables tries first
+/// (`tools/danoni-importer/build.py`'s `remove_unless_running`), so a
+/// rebuild never takes the copy from under an open app. Never waits;
+/// nothing where no bundle is staged. Every run takes it (a window's, or
+/// a check's) at its start.
+pub fn hold_staged() {
+    static HELD: std::sync::OnceLock<Option<std::fs::File>> = std::sync::OnceLock::new();
+    HELD.get_or_init(|| hold(&bundle::staged_manifest()?));
+}
+
+/// `manifest`'s shared lock taken without waiting ([`hold_staged`]).
+fn hold(manifest: &Path) -> Option<std::fs::File> {
+    let file = std::fs::File::open(manifest).ok()?;
+    file.try_lock_shared().ok()?;
+    Some(file)
 }
 
 /// Headless package smoke check through the application's real verified pipe
@@ -349,6 +369,46 @@ fn paths() -> Result<Paths, Problem> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// The lock an open app holds on its staged bundle is the one the
+    /// build's pruning tries (`build.py`'s `remove_unless_running`, run
+    /// here by Python on a made-up staged copy; skipped without it).
+    #[test]
+    fn a_staged_copy_held_by_the_app_is_kept_by_the_build() {
+        let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+        let staged = root
+            .join("target/scratch/danoni-staged")
+            .join("0".repeat(64));
+        let _ = std::fs::remove_dir_all(&staged);
+        std::fs::create_dir_all(&staged).unwrap();
+        std::fs::write(staged.join("manifest.json"), b"{}").unwrap();
+        let prune = || {
+            std::process::Command::new("python3")
+                .arg("-c")
+                .arg(
+                    "import importlib.util, sys; from pathlib import Path; \
+                     sys.dont_write_bytecode = True; sys.path.insert(0, sys.argv[1]); \
+                     spec = importlib.util.spec_from_file_location('b', sys.argv[1] + '/build.py'); \
+                     b = importlib.util.module_from_spec(spec); spec.loader.exec_module(b); \
+                     b.remove_unless_running(Path(sys.argv[2]))",
+                )
+                .arg(root.join("tools/danoni-importer"))
+                .arg(&staged)
+                .status()
+        };
+        let held = hold(&staged.join("manifest.json")).unwrap();
+        match prune() {
+            Ok(s) if s.success() => {}
+            _ => {
+                eprintln!("no python3: skipped");
+                return;
+            }
+        }
+        assert!(staged.join("manifest.json").is_file(), "kept while held");
+        drop(held);
+        assert!(prune().unwrap().success());
+        assert!(!staged.exists(), "gone once let go");
+    }
     #[test]
     fn origin_answer_is_bound_to_current_prompt_and_enqueued_once() {
         let (controls, received) = mpsc::sync_channel(4);

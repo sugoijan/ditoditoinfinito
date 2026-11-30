@@ -2548,7 +2548,10 @@ Rust and the browser are implementation details, not advertised features.
   is not linked into the app. Its build cache
   (`~/.cache/ditoditoinfinito/danoni-importer`) keeps itself small: every
   prepare prunes it to the four bundles used most recently and under
-  24 GiB in all (`build.py prune` by hand; `DDI_IMPORTER_CACHE_CAP_GB`).
+  24 GiB in all, old workers and the Ruffle checkout counted and going too
+  (`build.py prune` by hand; `DDI_IMPORTER_CACHE_CAP_GB`); a staged copy
+  an open app runs from is kept by the lock the app holds on it
+  (`danoni::hold_staged`).
   `tools/package/package.py` copies a complete relocatable
   distribution; see `docs/plans/danoni-importer.md`. Python/Java are build-time
   prerequisites only. No helper preparation runs for wasm or Windows builds or
