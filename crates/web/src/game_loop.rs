@@ -937,8 +937,18 @@ impl GameLoop {
     /// Everything `window.__DDI_DEBUG` says of the play that can be made
     /// as JSON.
     fn debug_json(&self, host_now: HostTime) -> Value {
+        let skins = ddi_render::skin_store::stats_all();
         let mut debug = json!({
             "frames": self.frames,
+            // The skins' textures held on the device, one copy a skin
+            // (`ddi_render::skin_store`).
+            "skinTextures": {
+                "skins": skins.skins,
+                "users": skins.users,
+                "bytes": skins.bytes,
+                "shared": skins.shared,
+                "adopted": skins.adopted,
+            },
             "dance": self.dance.debug(),
             "hand_load": self.view.hand_load().debug(),
             // The lyrics drawn over the play (their texts).

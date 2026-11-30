@@ -41,6 +41,7 @@ pub mod scene;
 mod score_count;
 pub mod script_movies;
 pub mod scripted;
+pub mod skin_store;
 pub mod sprite;
 pub mod stage;
 pub mod stencil;

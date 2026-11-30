@@ -1623,7 +1623,13 @@ async fn prepare_until(
             None => hashes.get(key).copied(),
         }
     };
+    // Each image's pixels' hash, where the SVG workers gave one, kept on
+    // the play: what says another load's images are these
+    // (`ddi_render::skin_store`; a skin with an image of unknown pixels,
+    // a PNG, shares nothing).
+    let image_hashes: Vec<Option<u64>> = (0..keys.len()).map(hash).collect();
     let pixels = play.share_textures(hash, |_, _| true);
+    play.set_image_hashes(image_hashes);
     for (i, with) in same.into_iter().chain(pixels) {
         // Closed unless another texture keeps the same bitmap (one of the
         // same file mipmapped otherwise, given a copy of the handle).

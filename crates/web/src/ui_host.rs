@@ -2382,6 +2382,18 @@ fn publish_now(h: &Host) {
         }
         set(&ui, "fieldPreviewDrawn", f.into());
     }
+    // The skins' textures held on the device, one copy a skin
+    // (`ddi_render::skin_store`): `{skins, users, bytes, shared, adopted}`.
+    {
+        let st = ddi_render::skin_store::stats_all();
+        let o = js_sys::Object::new();
+        set(&o, "skins", (st.skins as u32).into());
+        set(&o, "users", (st.users as u32).into());
+        set(&o, "bytes", (st.bytes as f64).into());
+        set(&o, "shared", (st.shared as f64).into());
+        set(&o, "adopted", (st.adopted as f64).into());
+        set(&ui, "skinTextures", o.into());
+    }
     set(&ui, "sounds", (h.sounds as f64).into());
     set(
         &ui,

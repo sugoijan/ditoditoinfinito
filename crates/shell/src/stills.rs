@@ -283,7 +283,10 @@ impl<L: SkinLoad> Stills<L> {
         // (its renderer kept for the next chooser).
         if wanted.stills.is_empty() {
             self.skin = SkinSlot::default();
-            self.release = self.preview.as_ref().is_some_and(|p| p.noteskin().is_some());
+            self.release = self
+                .preview
+                .as_ref()
+                .is_some_and(|p| p.noteskin().is_some());
         }
         ready
     }
@@ -321,8 +324,18 @@ impl<L: SkinLoad> Stills<L> {
     pub fn skins_held(&self) -> usize {
         let held = |p: &FieldPreview| p.noteskin().is_some();
         self.preview.iter().filter(|p| held(p)).count()
-            + self.live.iter().filter_map(|l| l.preview.as_ref()).filter(|p| held(p)).count()
-            + self.spare.iter().chain(&self.to_empty).filter(|p| held(p)).count()
+            + self
+                .live
+                .iter()
+                .filter_map(|l| l.preview.as_ref())
+                .filter(|p| held(p))
+                .count()
+            + self
+                .spare
+                .iter()
+                .chain(&self.to_empty)
+                .filter(|p| held(p))
+                .count()
     }
 
     /// Readies the next still's skin (`start` starting its load the

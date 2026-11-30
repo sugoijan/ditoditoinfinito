@@ -1041,6 +1041,92 @@ impl TexturedPipeline {
         self.sources.clear();
     }
 
+    /// Whether its textures are made plain, and with a plain view beside
+    /// their own (what two renderers must agree on to share a skin's
+    /// textures: `crate::skin_store::ShareKey`).
+    pub fn texture_class(&self) -> (bool, bool) {
+        (self.plain_textures, self.gamma.is_some())
+    }
+
+    /// Registers a skin's textures another renderer uploaded and packed
+    /// (`crate::skin_store`): only this pipeline's bind groups are made,
+    /// the pages' and the lone textures' contents are the shared ones, a
+    /// packed texture drawing from its page as [`TexturedPipeline::pack`]
+    /// leaves it. The shared pages are never packed into here (they are
+    /// not this pipeline's pages). Returns the id of each of
+    /// `shared.textures`.
+    pub fn adopt(
+        &mut self,
+        device: &wgpu::Device,
+        shared: &crate::skin_store::SharedSkin,
+    ) -> Vec<u32> {
+        use crate::skin_store::SharedTexture;
+        let pages: Vec<u32> = shared
+            .pages
+            .iter()
+            .map(|t| self.add_texture(device, t))
+            .collect();
+        let mut ids = Vec::with_capacity(shared.textures.len());
+        for t in &shared.textures {
+            let id = match t {
+                SharedTexture::Alone(t) => self.add_texture(device, t),
+                SharedTexture::Packed { page, uv } => {
+                    let Some(&page) = pages.get(*page) else {
+                        ids.push(UNTEXTURED);
+                        continue;
+                    };
+                    let bound = self.textures[page as usize].clone();
+                    self.textures.push(bound);
+                    self.sources.push(None);
+                    let id = self.textures.len() as u32 - 1;
+                    self.atlas.resize(self.textures.len(), None);
+                    self.atlas[id as usize] = Some((page, *uv));
+                    id
+                }
+            };
+            ids.push(id);
+        }
+        self.atlas.resize(self.textures.len(), None);
+        ids
+    }
+
+    /// What textures `ids` are now, packed or not, with the pages they
+    /// were packed into, for other renderers to adopt; `None` where one
+    /// of them is not a filled texture of this pipeline (a target, gone).
+    pub fn export(
+        &self,
+        ids: &[u32],
+    ) -> Option<(Vec<wgpu::Texture>, Vec<crate::skin_store::SharedTexture>)> {
+        use crate::skin_store::SharedTexture;
+        let mut pages: Vec<u32> = Vec::new();
+        let mut out = Vec::with_capacity(ids.len());
+        for &id in ids {
+            if self.targets.iter().any(|t| t.id == id) {
+                return None;
+            }
+            match self.atlas.get(id as usize).copied().flatten() {
+                Some((page, uv)) => {
+                    let at = match pages.iter().position(|&p| p == page) {
+                        Some(at) => at,
+                        None => {
+                            pages.push(page);
+                            pages.len() - 1
+                        }
+                    };
+                    out.push(SharedTexture::Packed { page: at, uv });
+                }
+                None => out.push(SharedTexture::Alone(
+                    self.sources.get(id as usize)?.clone()?,
+                )),
+            }
+        }
+        let pages = pages
+            .into_iter()
+            .map(|p| self.sources.get(p as usize).cloned().flatten())
+            .collect::<Option<Vec<_>>>()?;
+        Some((pages, out))
+    }
+
     /// The bind group of a material's images (through their plain views
     /// with `plain`), made when first needed.
     fn ensure_images(&mut self, device: &wgpu::Device, images: [u32; 2], plain: bool) {

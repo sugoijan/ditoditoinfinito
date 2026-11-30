@@ -64,10 +64,27 @@ pub fn upload_noteskin<C: StageContent>(
     play: &mut NoteskinPlay,
     images: impl IntoIterator<Item = Option<C>>,
 ) {
-    let mut images = images.into_iter();
     let keys = play.texture_keys().to_vec();
-    for (i, key) in keys.iter().enumerate() {
-        let id = match (key, images.next().flatten()) {
+    let mut images: Vec<Option<C>> = images.into_iter().collect();
+    images.resize_with(keys.len(), || None);
+    // The same skin on this device already (Options' preview, a chooser's
+    // tiles, a play): its textures adopted, nothing uploaded
+    // (`ddi_render::skin_store`).
+    let uploaded: Vec<bool> = keys
+        .iter()
+        .zip(&images)
+        .map(|(k, i)| matches!(k, ddi_noteskin::build::TextureKey::BuiltIn(_)) || i.is_some())
+        .collect();
+    let share = play
+        .content_key(&uploaded)
+        .map(|content| renderer.share_key(content));
+    if let Some(key) = &share
+        && renderer.adopt_noteskin(device, key, play)
+    {
+        return;
+    }
+    for (i, (key, image)) in keys.iter().zip(images).enumerate() {
+        let id = match (key, image) {
             (ddi_noteskin::build::TextureKey::BuiltIn(name), _) => {
                 renderer.add_builtin_art(device, queue, name)
             }
@@ -75,6 +92,9 @@ pub fn upload_noteskin<C: StageContent>(
             (_, None) => continue,
         };
         play.set_texture(i, id);
+    }
+    if let Some(key) = share {
+        renderer.share_noteskin(key, play.texture_ids().to_vec());
     }
 }
 

@@ -756,16 +756,22 @@ fn share_images(
     report: &mut ImageReport,
     same: Vec<(usize, usize)>,
 ) {
+    // Each image's pixels' hash, kept on the play: what says another
+    // load's images are these (`ddi_render::skin_store`).
+    let hashes = std::cell::RefCell::new(vec![None; images.len()]);
     let pixels = play.share_textures(
         |i| {
             let image = images.get(i)?.as_ref()?;
-            Some(ddi_noteskin::report::pixels_hash(image.size, &image.data))
+            let h = ddi_noteskin::report::pixels_hash(image.size, &image.data);
+            hashes.borrow_mut()[i] = Some(h);
+            Some(h)
         },
         |a, b| match (&images[a], &images[b]) {
             (Some(a), Some(b)) => a.size == b.size && a.data == b.data,
             _ => false,
         },
     );
+    play.set_image_hashes(hashes.into_inner());
     let keys = play.texture_keys();
     let path = |i: usize| match keys.get(i) {
         Some(ddi_noteskin::build::TextureKey::Skin {

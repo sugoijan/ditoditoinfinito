@@ -357,6 +357,10 @@ pub struct NoteskinPlay {
     /// Per texture, the earlier one whose image it shares (the same
     /// pixels: [`NoteskinPlay::share_textures`]), given its id with it.
     shared: Vec<Option<usize>>,
+    /// Per texture, its image's pixels' hash, where the loader knows it
+    /// ([`NoteskinPlay::set_image_hashes`]): what says two loads' images
+    /// are the same (`crate::skin_store`).
+    image_hashes: Vec<Option<u64>>,
     next_seq: u64,
     started: bool,
     last_song_time: Option<f64>,
@@ -1235,6 +1239,7 @@ impl NoteskinPlay {
             textures,
             texture_ids: vec![None; count],
             shared: vec![None; count],
+            image_hashes: vec![None; count],
             next_seq: 0,
             started: false,
             last_song_time: None,
@@ -1449,6 +1454,43 @@ impl NoteskinPlay {
     /// The id texture `t` was given ([`NoteskinPlay::set_texture`]).
     fn texture_id(&self, t: u32) -> Option<u32> {
         self.texture_ids.get(t as usize).copied().flatten()
+    }
+
+    /// Each texture's image's pixels' hash, by texture index, as the
+    /// loader computed them (for [`NoteskinPlay::share_textures`]); one
+    /// not known left `None`.
+    pub fn set_image_hashes(&mut self, hashes: Vec<Option<u64>>) {
+        let n = self.image_hashes.len();
+        self.image_hashes = hashes;
+        self.image_hashes.resize(n, None);
+    }
+
+    /// The renderer's id of each texture, by index (`None`: none yet).
+    pub fn texture_ids(&self) -> &[Option<u32>] {
+        &self.texture_ids
+    }
+
+    /// What this skin's textures are, as a hash (`crate::skin_store`):
+    /// its textures (their keys, mipmaps and the ones sharing another's
+    /// image) and, for each one `uploaded` (given an image or the
+    /// built-in art), its image's pixels. `None` where an uploaded image's
+    /// pixels are not known: such a skin is not shared.
+    pub fn content_key(&self, uploaded: &[bool]) -> Option<u64> {
+        use std::hash::{Hash, Hasher};
+        let mut h = std::collections::hash_map::DefaultHasher::new();
+        let keys = self.textures.keys();
+        keys.len().hash(&mut h);
+        for (i, key) in keys.iter().enumerate() {
+            format!("{key:?}").hash(&mut h);
+            self.textures.mipmaps(i).hash(&mut h);
+            self.shared.get(i).hash(&mut h);
+            let up = uploaded.get(i).copied().unwrap_or(false);
+            up.hash(&mut h);
+            if up && !matches!(key, TextureKey::BuiltIn(_)) {
+                self.image_hashes.get(i).copied().flatten()?.hash(&mut h);
+            }
+        }
+        Some(h.finish())
     }
 
     /// Tells which renderer texture stands for texture `index` (and for
