@@ -348,6 +348,50 @@ fn past_its_entries_a_folder_is_read_in_part_and_says_so() {
     let _ = std::fs::remove_dir_all(root);
 }
 
+/// A song folder's own folders count toward the folder's bounds as any
+/// entry does: a song folder holding a tree of folders cuts the reading
+/// short, as the same tree outside a song folder would; and a zip inside
+/// a song folder is the song's file, not an item of its own (the library
+/// lists no such zip).
+#[test]
+fn a_song_folders_own_folders_count_toward_the_bounds() {
+    /// Folders inside the first song's `bg/`: more than the bound.
+    const INNER: usize = 30;
+    let root = scratch("inner");
+    let songs = root.join("songs");
+    song_at(&songs.join("Pack/Song A"), "Song A", "Alpha", 3, false);
+    for i in 0..INNER {
+        std::fs::create_dir_all(songs.join(format!("Pack/Song A/bg/d{i}"))).unwrap();
+    }
+    song_at(&songs.join("Pack/Song B"), "Song B", "Beta", 3, false);
+    // A zip of a song beside Song B's simfile.
+    let inner = simfile("Zipped Inside", "Gamma", 3, false);
+    let wav = silence();
+    let entries: Vec<(&str, &[u8])> =
+        vec![("Z/song.ssc", inner.as_bytes()), ("Z/song.wav", &wav)];
+    std::fs::write(
+        songs.join("Pack/Song B/extra.zip"),
+        ddi_library::zip::write_stored(&entries).unwrap(),
+    )
+    .unwrap();
+    let few = Bounds {
+        entries: 20,
+        ..Bounds::default()
+    };
+    assert!(INNER > few.entries);
+    let cut = Arc::new(ThisComputer::with_bounds(vec![songs.clone()], few));
+    let mut cut_host = host(&root, cut.clone());
+    search(&mut cut_host, "", BTreeMap::new());
+    assert!(cut.cut(), "the song folder's folders cut it short");
+    // Within the bounds: both songs, and nothing of the zip in a song.
+    let source = Arc::new(ThisComputer::new(vec![songs.clone()]));
+    let mut whole = host(&root, source.clone());
+    let found = search(&mut whole, "", BTreeMap::new());
+    assert_eq!(titles(&found), ["Song A", "Song B"]);
+    assert!(!source.cut());
+    let _ = std::fs::remove_dir_all(root);
+}
+
 /// Importing in place: what is added to the library's song folders for a
 /// song of a pack (its pack's folder), a second of the same pack once the
 /// first is in (nothing), a loose song and one directly in a folder

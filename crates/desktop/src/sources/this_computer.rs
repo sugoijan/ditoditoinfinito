@@ -460,7 +460,9 @@ impl Builtin for ThisComputer {
         cx.progress(Step::Reading, None, None);
         match &found.place {
             Place::Folder { dir, pack } => {
-                let files = song_files(cx, dir, pack, &self.bounds)?;
+                let mut spent = Spent::new(&self.bounds);
+                let files = song_files(cx, dir, pack, &self.bounds, &mut spent, true)?
+                    .ok_or_else(|| Failed::new(FailCode::TooLarge))?;
                 if files.is_empty() {
                     return Err(Failed::new(FailCode::Gone));
                 }
@@ -604,13 +606,39 @@ impl Clock {
     }
 }
 
+/// What reading a folder has spent of its bounds: the entries looked at
+/// and the work's time, the song folders' own folders included.
+struct Spent {
+    entries: usize,
+    clock: Clock,
+}
+
+impl Spent {
+    fn new(bounds: &Bounds) -> Spent {
+        Spent {
+            entries: 0,
+            clock: Clock::new(bounds.time),
+        }
+    }
+
+    /// One more entry looked at: whether the bounds are reached (past
+    /// [`Bounds::entries`], or the time up, looked at every 256).
+    fn entry(&mut self, cx: &Context, bounds: &Bounds) -> Answer<bool> {
+        self.entries += 1;
+        if self.entries.is_multiple_of(256) && self.clock.step(cx)? {
+            return Ok(true);
+        }
+        Ok(self.entries > bounds.entries)
+    }
+}
+
 /// `folder` read: its song folders and zips found and read as songs, then
 /// its works and levels, within `bounds`.
 fn read_folder(cx: &Context, folder: &Path, bounds: &Bounds) -> Answer<Index> {
     if !folder.is_dir() {
         return Err(Failed::new(FailCode::NotFound));
     }
-    let mut clock = Clock::new(bounds.time);
+    let mut spent = Spent::new(bounds);
     let mut index = Index::default();
     let mut song_dirs: Vec<PathBuf> = Vec::new();
     let mut zips: Vec<PathBuf> = Vec::new();
@@ -622,7 +650,6 @@ fn read_folder(cx: &Context, folder: &Path, bounds: &Bounds) -> Answer<Index> {
         .filter(|n| !n.is_empty())
         .unwrap_or_else(|| pack::LOOSE_PACK.to_string());
     let mut listed: Vec<RelPathBuf> = Vec::new();
-    let mut entries = 0usize;
     let mut stack = vec![(folder.to_path_buf(), 0usize)];
     'walk: while let Some((dir, depth)) = stack.pop() {
         let Ok(read) = std::fs::read_dir(&dir) else {
@@ -635,14 +662,10 @@ fn read_folder(cx: &Context, folder: &Path, bounds: &Bounds) -> Answer<Index> {
             .map(|r| RelPath::new(&prefix).join(r.replace(std::path::MAIN_SEPARATOR, "/")));
         let mut subdirs = Vec::new();
         let mut files = Vec::new();
+        let mut dir_zips = Vec::new();
         let mut song = false;
         for e in read.flatten() {
-            entries += 1;
-            if entries.is_multiple_of(256) && clock.step(cx)? {
-                index.cut = true;
-                break 'walk;
-            }
-            if entries > bounds.entries {
+            if spent.entry(cx, bounds)? {
                 index.cut = true;
                 break 'walk;
             }
@@ -662,7 +685,7 @@ fn read_folder(cx: &Context, folder: &Path, bounds: &Bounds) -> Answer<Index> {
                 if ChartFormat::of(&name).is_some() {
                     song = true;
                 } else if ddi_library::zip::archive_stem(&name).is_some() {
-                    zips.push(e.path());
+                    dir_zips.push(e.path());
                 }
                 if let Some(under) = &under {
                     files.push(under.join(&name));
@@ -670,10 +693,12 @@ fn read_folder(cx: &Context, folder: &Path, bounds: &Bounds) -> Answer<Index> {
             }
         }
         if song {
-            // A song folder holds no songs of its own.
+            // A song folder holds no songs of its own (its zips are its
+            // files, as the library has them).
             song_dirs.push(dir);
             continue;
         }
+        zips.extend(dir_zips);
         listed.extend(files);
         if depth < bounds.depth {
             subdirs.sort();
@@ -690,7 +715,7 @@ fn read_folder(cx: &Context, folder: &Path, bounds: &Bounds) -> Answer<Index> {
             index.cut = true;
             break;
         }
-        if clock.step(cx)? {
+        if spent.clock.step(cx)? {
             index.cut = true;
             break;
         }
@@ -698,14 +723,19 @@ fn read_folder(cx: &Context, folder: &Path, bounds: &Bounds) -> Answer<Index> {
             cx.progress(Step::Reading, Some(n as u64), Some(total));
         }
         let pack = pack_of(dir, folder);
-        if let Some(found) = read_song_folder(cx, dir, &pack, bounds) {
-            index.songs.push(found);
+        match read_song_folder(cx, dir, &pack, bounds, &mut spent)? {
+            Read::Song(found) => index.songs.push(*found),
+            Read::None => {}
+            Read::Cut => {
+                index.cut = true;
+                break;
+            }
         }
     }
     // Works and levels, by the library's readers; between each, the
     // bounds (a cancel ends the search).
     let cancelled = std::cell::Cell::new(None);
-    let clock = std::cell::RefCell::new(clock);
+    let clock = std::cell::RefCell::new(spent.clock);
     let count = std::cell::Cell::new(index.songs.len());
     // Something left unread: past the songs or the time.
     let short = std::cell::Cell::new(false);
@@ -787,13 +817,18 @@ fn pack_of(dir: &Path, folder: &Path) -> String {
 }
 
 /// A song folder's files as the scanner names them (`Pack/Song/…`),
-/// each with its file and size; links never followed.
+/// each with its file and size; links never followed. Every entry of its
+/// own folders counts toward the bounds in `spent` (and its own entries
+/// too where `top`: a folder's walk counted those already): `None` where
+/// they are reached.
 fn song_files(
     cx: &Context,
     dir: &Path,
     pack: &str,
     bounds: &Bounds,
-) -> Answer<BTreeMap<RelPathBuf, (PathBuf, u64)>> {
+    spent: &mut Spent,
+    top: bool,
+) -> Answer<Option<BTreeMap<RelPathBuf, (PathBuf, u64)>>> {
     let name = dir
         .file_name()
         .map(|n| n.to_string_lossy().into_owned())
@@ -807,6 +842,9 @@ fn song_files(
             continue;
         };
         for e in read.flatten() {
+            if (top || depth > 0) && spent.entry(cx, bounds)? {
+                return Ok(None);
+            }
             let Some(n) = e.file_name().to_str().map(str::to_string) else {
                 continue;
             };
@@ -828,12 +866,45 @@ fn song_files(
             }
         }
     }
-    Ok(out)
+    Ok(Some(out))
 }
 
-/// A song folder read as the scanner reads it.
-fn read_song_folder(cx: &Context, dir: &Path, pack: &str, bounds: &Bounds) -> Option<Found> {
-    let files = song_files(cx, dir, pack, bounds).ok()?;
+/// What reading a song folder came to.
+enum Read {
+    Song(Box<Found>),
+    /// Not a song the scanner reads.
+    None,
+    /// The folder's bounds reached in it.
+    Cut,
+}
+
+/// A song folder read as the scanner reads it, within what `spent` has
+/// left of `bounds`.
+fn read_song_folder(
+    cx: &Context,
+    dir: &Path,
+    pack: &str,
+    bounds: &Bounds,
+    spent: &mut Spent,
+) -> Answer<Read> {
+    let files = match song_files(cx, dir, pack, bounds, spent, false) {
+        Ok(Some(files)) => files,
+        Ok(None) => return Ok(Read::Cut),
+        Err(f) if f.code == FailCode::Cancelled => return Err(f),
+        Err(_) => return Ok(Read::None),
+    };
+    Ok(match read_song(dir, pack, files) {
+        Some(found) => Read::Song(Box::new(found)),
+        None => Read::None,
+    })
+}
+
+/// A song folder's `files` read as the scanner reads them.
+fn read_song(
+    dir: &Path,
+    pack: &str,
+    files: BTreeMap<RelPathBuf, (PathBuf, u64)>,
+) -> Option<Found> {
     let size: u64 = files.values().map(|(_, n)| n).sum();
     let paths: Vec<RelPathBuf> = files.keys().cloned().collect();
     let reader = ItemFiles(Arc::new(
