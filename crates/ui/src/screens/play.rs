@@ -278,14 +278,7 @@ pub fn score_text(r: &Results) -> String {
 /// [`score_text`], a DDI score as its percent when `percent`
 /// (`Settings::ddi_percent`).
 pub fn score_text_as(r: &Results, percent: bool) -> String {
-    if r.score.ddi.is_some() {
-        return crate::state::history::score_text_as(&r.score, percent);
-    }
-    match (r.score.money, r.score.percent) {
-        (Some(m), _) => format!("{m}"),
-        (None, Some(p)) => format!("{:.2}%", p * 100.0),
-        _ => "—".into(),
-    }
+    r.score.text(percent).unwrap_or_else(|| "—".into())
 }
 
 /// The lamp: a full combo's kind (LIFE4's single digit perfects and its
@@ -671,18 +664,7 @@ pub fn grade_reveal(
         form: CountForm::Hundredths,
         at_once: false,
     };
-    let score = match (&r.score.ddi, r.score.money, r.score.percent) {
-        (Some(d), _, _) if percent => Some(hundredths(d.percent)),
-        (Some(d), _, _) => Some(whole(d.score as f64)),
-        (None, Some(m), _) => Some(whole(m as f64)),
-        // As written ("{:.2}%"): rounded to hundredths.
-        (None, None, Some(p)) => Some(Counted {
-            value: ddi_engine::rules::written_hundredths(p) as f64,
-            form: CountForm::Hundredths,
-            at_once: false,
-        }),
-        _ => None,
-    };
+    let score = counted_score(&r.score, percent);
     // DDI's lines ([`ddi_stats`]): the score or the percent, the
     // accuracy, the combo part.
     let mut counted = vec![None; stats];
@@ -709,6 +691,18 @@ pub fn grade_reveal(
         shares,
         score,
         stats: counted,
+    })
+}
+
+/// The score the results count up to: the number shown of it
+/// (`ScoreView::shown_number`, as the HUD's count has it), a whole number
+/// at once, a percent with the grade's wheel.
+fn counted_score(score: &ddi_engine::ScoreView, percent: bool) -> Option<super::data::Counted> {
+    let (value, form) = score.shown_number(percent)?;
+    Some(super::data::Counted {
+        value,
+        form,
+        at_once: form == super::data::CountForm::Whole,
     })
 }
 
@@ -1280,6 +1274,112 @@ mod tests {
             let mut i = info(&r, &rules, &layout);
             i.autoplay = auto;
             assert_eq!(results_data(&i).next_grade, None);
+        }
+    }
+
+    /// The results' counted score, the text it shows on its way and the
+    /// score's text, since 2026-11-30 from the engine's one place
+    /// (`ScoreView::shown_number`, `CountForm::write`, `ScoreView::text`),
+    /// as the results worked them out before: each old way, as it was,
+    /// against the new over every form (negative percents, no notes, huge
+    /// scores, money, another ruleset's percent, EX alone, nothing).
+    #[test]
+    fn the_results_count_and_write_the_score_as_before() {
+        use super::super::data::{CountForm, Counted};
+        use ddi_engine::rules::ddi::{self, DdiScoreView};
+        use ddi_engine::rules::written_hundredths;
+        fn counted(score: &ScoreView, percent: bool) -> Option<Counted> {
+            let whole = |v: f64| Counted {
+                value: v,
+                form: CountForm::Whole,
+                at_once: true,
+            };
+            let hundredths = |v: i64| Counted {
+                value: ddi::shown_hundredths(v) as f64,
+                form: CountForm::Hundredths,
+                at_once: false,
+            };
+            match (&score.ddi, score.money, score.percent) {
+                (Some(d), _, _) if percent => Some(hundredths(d.percent)),
+                (Some(d), _, _) => Some(whole(d.score as f64)),
+                (None, Some(m), _) => Some(whole(m as f64)),
+                (None, None, Some(p)) => Some(Counted {
+                    value: written_hundredths(p) as f64,
+                    form: CountForm::Hundredths,
+                    at_once: false,
+                }),
+                _ => None,
+            }
+        }
+        fn text_at(c: &Counted, share: f64) -> String {
+            let exact = c.value * share.clamp(0.0, 1.0);
+            let (low, high) = (c.value.min(0.0), c.value.max(0.0));
+            let v = (exact * (1.0 + 1e-12)).trunc().clamp(low, high) as i64;
+            match c.form {
+                CountForm::Whole => v.to_string(),
+                CountForm::Hundredths => format!("{}%", ddi::hundredths_text(v)),
+            }
+        }
+        fn score_text(score: &ScoreView, percent: bool) -> String {
+            if let Some(d) = &score.ddi {
+                return if percent {
+                    format!("{}%", d.percent_text())
+                } else {
+                    d.score.to_string()
+                };
+            }
+            match (score.money, score.percent) {
+                (Some(m), _) => format!("{m}"),
+                (None, Some(p)) => format!("{:.2}%", p * 100.0),
+                _ => "—".into(),
+            }
+        }
+        let mut scores = vec![
+            ScoreView::default(),
+            ScoreView {
+                ex: Some(12),
+                ..ScoreView::default()
+            },
+        ];
+        let mut views = vec![DdiScoreView::of(0, 0, 0), DdiScoreView::of(-50, 100, 0)];
+        for percent in [-20_000, -1, 0, 1, 7_500, 8_900, 9_100, 10_000, 10_001] {
+            for score in [-1_000_000, 0, 7_060_123, 9_007_199_254_740_993, i64::MAX] {
+                let mut d = DdiScoreView::of(0, 1000, 0);
+                d.percent = percent;
+                d.score = score;
+                views.push(d);
+            }
+        }
+        scores.extend(views.into_iter().map(|d| ScoreView {
+            percent: Some(d.fraction()),
+            ddi: Some(d),
+            ..ScoreView::default()
+        }));
+        for money in [0, 999_999, 1_000_000, u64::MAX] {
+            scores.push(ScoreView {
+                money: Some(money),
+                ..ScoreView::default()
+            });
+        }
+        for p in [0.0, 0.000_05, 0.55004, 0.967_66, 0.999_95, 1.0, -0.01, f64::NAN, 1e300] {
+            scores.push(ScoreView {
+                percent: Some(p),
+                ..ScoreView::default()
+            });
+        }
+        let mut r = results([0, 0, 0, 0, 0, 0]);
+        for score in scores {
+            r.score = score;
+            for percent in [false, true] {
+                let (old, new) = (counted(&score, percent), counted_score(&score, percent));
+                assert_eq!(old.map(|c| (c.value.to_bits(), c.form, c.at_once)), new.map(|c| (c.value.to_bits(), c.form, c.at_once)), "{score:?}");
+                if let (Some(old), Some(new)) = (old, new) {
+                    for share in [-0.5, 0.0, 0.25, 0.5, 0.75, 0.999, 1.0, 2.0] {
+                        assert_eq!(new.text_at(share), text_at(&old, share), "{score:?} at {share}");
+                    }
+                }
+                assert_eq!(score_text_as(&r, percent), score_text(&score, percent), "{score:?}");
+            }
         }
     }
 

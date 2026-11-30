@@ -1005,7 +1005,60 @@ pub struct ScoreView {
     pub ddi: Option<ddi::DdiScoreView>,
 }
 
+/// How the number a score shows is written ([`ScoreView::shown_number`]):
+/// whole, or in hundredths of a percent.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum CountForm {
+    /// A whole number ("7060123": DDI's score, money).
+    Whole,
+    /// Hundredths of a percent ("96.50%": DDI's percent, floored at 0,
+    /// and another ruleset's, as written at rest).
+    Hundredths,
+}
+
+impl CountForm {
+    /// `units` written in this form: "7060123", "96.50%".
+    pub fn write(self, units: i64) -> String {
+        match self {
+            CountForm::Whole => units.to_string(),
+            CountForm::Hundredths => format!("{}%", ddi::hundredths_text(units)),
+        }
+    }
+}
+
 impl ScoreView {
+    /// The number the screens show of the score, in its form's units, for
+    /// a count toward it to start and end on the text shown at rest (the
+    /// HUD's count, the results' reveal): DDI's percent ([`ddi::shown_hundredths`])
+    /// or score, as `ddi_percent` (the player's Score display) says,
+    /// money, else another ruleset's percent in the hundredths written at
+    /// rest ([`written_hundredths`]); `None` where the ruleset shows none
+    /// of those.
+    pub fn shown_number(&self, ddi_percent: bool) -> Option<(f64, CountForm)> {
+        Some(match (self.ddi, self.money, self.percent) {
+            (Some(d), _, _) if ddi_percent => {
+                (ddi::shown_hundredths(d.percent) as f64, CountForm::Hundredths)
+            }
+            (Some(d), _, _) => (d.score as f64, CountForm::Whole),
+            (None, Some(money), _) => (money as f64, CountForm::Whole),
+            (None, None, Some(p)) => (written_hundredths(p) as f64, CountForm::Hundredths),
+            _ => return None,
+        })
+    }
+
+    /// The score's text at rest: DDI's percent or score, as `ddi_percent`
+    /// says, money, else another ruleset's percent (`"{:.2}%"`); `None`
+    /// where the ruleset shows none of those.
+    pub fn text(&self, ddi_percent: bool) -> Option<String> {
+        Some(match (self.ddi, self.money, self.percent) {
+            (Some(d), _, _) if ddi_percent => format!("{}%", d.percent_text()),
+            (Some(d), _, _) => d.score.to_string(),
+            (None, Some(money), _) => money.to_string(),
+            (None, None, Some(p)) => format!("{:.2}%", p * 100.0),
+            _ => return None,
+        })
+    }
+
     /// The accuracy as a fraction where the ruleset counts one apart from
     /// its percent (DDI's, [`ddi::DdiScoreView::accuracy`], since
     /// `ddi-percent-v1`), else the percent: what CPUs are tuned and
@@ -1328,6 +1381,155 @@ mod tests {
             tiers: tiers.map(|s| Some(Window::symmetric(s))),
             ..JudgeTable::DANCE
         }
+    }
+
+    /// Scores over every form the screens write (DDI's score and percent,
+    /// negative percents, no notes, huge scores, money, another ruleset's
+    /// percent, EX alone, nothing), each with either Score display.
+    fn score_sweep() -> Vec<ScoreView> {
+        let mut out = vec![ScoreView::default()];
+        let mut ddis = vec![ddi::DdiScoreView::of(0, 0, 0), ddi::DdiScoreView::of(-50, 100, 0)];
+        for percent in [-20_000, -1, 0, 1, 99, 100, 5_000, 9_949, 9_950, 9_999, 10_000, 10_001, 123_456] {
+            for score in [-1_000_000, -1, 0, 1, 7_060_000, 9_007_199_254_740_993, i64::MAX, i64::MIN] {
+                let mut d = ddi::DdiScoreView::of(0, 1000, 0);
+                d.percent = percent;
+                d.score = score;
+                ddis.push(d);
+            }
+        }
+        for d in ddis {
+            out.push(ScoreView {
+                ddi: Some(d),
+                percent: Some(d.fraction()),
+                ..ScoreView::default()
+            });
+            out.push(ScoreView {
+                ddi: Some(d),
+                money: Some(5),
+                ..ScoreView::default()
+            });
+        }
+        for money in [0, 1, 999_999, 1_000_000, u64::from(u32::MAX), 9_007_199_254_740_993, u64::MAX] {
+            out.push(ScoreView {
+                money: Some(money),
+                percent: Some(0.5),
+                ..ScoreView::default()
+            });
+        }
+        for p in [
+            0.0, -0.0, 0.000_049_99, 0.000_05, 0.000_1, 0.123_45, 0.5, 0.967_66, 0.999_949_99, 0.999_95,
+            1.0, 1.5, -0.01, -0.000_049, 1e300, f64::NAN, f64::INFINITY, f64::NEG_INFINITY,
+        ] {
+            out.push(ScoreView {
+                percent: Some(p),
+                ex: Some(7),
+                ..ScoreView::default()
+            });
+        }
+        out.push(ScoreView {
+            ex: Some(123),
+            ..ScoreView::default()
+        });
+        out
+    }
+
+    /// The score's shown number and its text, one place since 2026-11-30
+    /// ([`ScoreView::shown_number`], [`ScoreView::text`],
+    /// [`CountForm::write`]), as the HUD's count (`ddi_render`'s
+    /// `score_count`) and the lists (`ddi_ui`'s `score_text_as`) worked
+    /// them out before: each old function, as it was, against the new
+    /// over every form.
+    #[test]
+    fn the_shown_score_is_as_the_screens_had_it() {
+        /// The HUD's forms as they were (`Fraction` another ruleset's
+        /// percent).
+        #[derive(Clone, Copy, Debug, PartialEq)]
+        enum Form {
+            Whole,
+            Hundredths,
+            Fraction,
+        }
+        fn exact_text(score: &ScoreView, ddi_percent: bool) -> String {
+            match (score.ddi, score.money, score.percent) {
+                (Some(d), _, _) if ddi_percent => format!("{}%", d.percent_text()),
+                (Some(d), _, _) => format!("{}", d.score),
+                (None, Some(money), _) => format!("{money}"),
+                (None, None, Some(p)) => format!("{:.2}%", p * 100.0),
+                _ => String::new(),
+            }
+        }
+        fn number(score: &ScoreView, ddi_percent: bool) -> Option<(f64, Form)> {
+            Some(match (score.ddi, score.money, score.percent) {
+                (Some(d), _, _) if ddi_percent => {
+                    (ddi::shown_hundredths(d.percent) as f64, Form::Hundredths)
+                }
+                (Some(d), _, _) => (d.score as f64, Form::Whole),
+                (None, Some(money), _) => (money as f64, Form::Whole),
+                (None, None, Some(p)) => (written_hundredths(p) as f64, Form::Fraction),
+                _ => return None,
+            })
+        }
+        fn text(units: f64, form: Form) -> String {
+            match form {
+                Form::Whole => format!("{}", units as i64),
+                Form::Hundredths | Form::Fraction => {
+                    format!("{}%", ddi::hundredths_text(units as i64))
+                }
+            }
+        }
+        // `ddi_ui::state::history::score_text_as`'s own arms.
+        fn listed(v: &ScoreView, percent: bool) -> Option<String> {
+            if let Some(d) = &v.ddi {
+                return Some(if percent {
+                    format!("{}%", d.percent_text())
+                } else {
+                    d.score.to_string()
+                });
+            }
+            match (v.money, v.percent) {
+                (Some(m), _) => Some(m.to_string()),
+                (None, Some(p)) => Some(format!("{:.2}%", p * 100.0)),
+                _ => None,
+            }
+        }
+        let same = |a: Option<(f64, Form)>, b: Option<(f64, CountForm)>| match (a, b) {
+            (None, None) => true,
+            (Some((x, f)), Some((y, g))) => {
+                x.to_bits() == y.to_bits()
+                    && match f {
+                        Form::Whole => g == CountForm::Whole,
+                        Form::Hundredths | Form::Fraction => g == CountForm::Hundredths,
+                    }
+            }
+            _ => false,
+        };
+        let mut checked = 0;
+        for v in score_sweep() {
+            for percent in [false, true] {
+                assert_eq!(v.text(percent).unwrap_or_default(), exact_text(&v, percent), "{v:?}");
+                assert_eq!(v.text(percent), listed(&v, percent), "{v:?}");
+                let (old, new) = (number(&v, percent), v.shown_number(percent));
+                assert!(same(old, new), "{v:?}: {old:?} {new:?}");
+                if let (Some((units, form)), Some((_, now))) = (old, new) {
+                    // The text a count shows on its way, and at its value.
+                    for k in [-2.0, -1.0, -0.5, 0.0, 0.25, 0.5, 0.999, 1.0, 2.0] {
+                        let u = units * k;
+                        assert_eq!(now.write(u as i64), text(u, form), "{v:?} at {k}");
+                    }
+                }
+                checked += 1;
+            }
+        }
+        for u in [f64::NAN, f64::INFINITY, -1e300, 9.2e18, -0.9, 0.9, 12_345.0, -12_345.0] {
+            for (form, now) in [
+                (Form::Whole, CountForm::Whole),
+                (Form::Hundredths, CountForm::Hundredths),
+                (Form::Fraction, CountForm::Hundredths),
+            ] {
+                assert_eq!(now.write(u as i64), text(u, form), "{u} {form:?}");
+            }
+        }
+        assert!(checked > 400, "{checked}");
     }
 
     /// A fraction's hundredths as `"{:.2}%"` writes them, for every

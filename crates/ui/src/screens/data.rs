@@ -1019,14 +1019,8 @@ pub struct Counted {
     pub at_once: bool,
 }
 
-/// How a [`Counted`] is written.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum CountForm {
-    /// A whole number ("7060123").
-    Whole,
-    /// Hundredths of a percent ("96.50%").
-    Hundredths,
-}
+/// How a [`Counted`] is written (the HUD's count writes the same).
+pub use ddi_engine::rules::CountForm;
 
 impl Counted {
     /// The number at `share` of its value: cut toward 0, so never past it.
@@ -1040,12 +1034,7 @@ impl Counted {
         let exact = self.value * share.clamp(0.0, 1.0);
         let (low, high) = (self.value.min(0.0), self.value.max(0.0));
         let v = (exact * (1.0 + 1e-12)).trunc().clamp(low, high) as i64;
-        match self.form {
-            CountForm::Whole => v.to_string(),
-            CountForm::Hundredths => {
-                format!("{}%", ddi_engine::rules::ddi::hundredths_text(v))
-            }
-        }
+        self.form.write(v)
     }
 }
 

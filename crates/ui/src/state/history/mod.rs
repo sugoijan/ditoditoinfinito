@@ -530,19 +530,10 @@ pub fn score_text(v: &ScoreView) -> String {
 /// [`score_text`], a DDI score as its percent when `percent`
 /// (`Settings::ddi_percent`).
 pub fn score_text_as(v: &ScoreView, percent: bool) -> String {
-    if let Some(d) = &v.ddi {
-        return if percent {
-            format!("{}%", d.percent_text())
-        } else {
-            d.score.to_string()
-        };
-    }
-    match (v.money, v.percent, v.ex) {
-        (Some(m), _, _) => m.to_string(),
-        (None, Some(p), _) => format!("{:.2}%", p * 100.0),
-        (None, None, Some(ex)) => format!("EX {ex}"),
-        _ => format!("{:.0}", score_value(v)),
-    }
+    v.text(percent).unwrap_or_else(|| match v.ex {
+        Some(ex) => format!("EX {ex}"),
+        None => format!("{:.0}", score_value(v)),
+    })
 }
 
 /// A field that does not read (a later format, a damaged store) is none:

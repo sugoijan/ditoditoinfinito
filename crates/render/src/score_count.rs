@@ -6,55 +6,13 @@
 
 use ddi_actor::count::{CountTiming, Counter};
 use ddi_engine::frame::Frame;
-use ddi_engine::rules::{ScoreView, written_hundredths};
-use ddi_engine::rules::ddi::{hundredths_text, shown_hundredths};
-
-/// How the score's number is written.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) enum Form {
-    /// A whole number (DDI's score, money).
-    Whole,
-    /// Hundredths of a percent ("96.50%": DDI's percent).
-    Hundredths,
-    /// Another ruleset's percent, kept as a fraction: counted in the
-    /// hundredths it is written with at rest
-    /// (`ddi_engine::rules::written_hundredths`).
-    Fraction,
-}
+use ddi_engine::rules::{CountForm, ScoreView};
 
 /// The score's text exactly as the play has it: DDI's score or percent
 /// (the player's Score display), money, else the percent; empty where the
-/// ruleset shows none.
+/// ruleset shows none ([`ScoreView::text`]).
 pub(crate) fn exact_text(score: &ScoreView, ddi_percent: bool) -> String {
-    match (score.ddi, score.money, score.percent) {
-        // DDI: its score, counting up from 0, or its percent, floored.
-        (Some(d), _, _) if ddi_percent => format!("{}%", d.percent_text()),
-        (Some(d), _, _) => format!("{}", d.score),
-        (None, Some(money), _) => format!("{money}"),
-        (None, None, Some(p)) => format!("{:.2}%", p * 100.0),
-        _ => String::new(),
-    }
-}
-
-/// The number [`exact_text`] writes, in its form's units.
-fn number(score: &ScoreView, ddi_percent: bool) -> Option<(f64, Form)> {
-    Some(match (score.ddi, score.money, score.percent) {
-        (Some(d), _, _) if ddi_percent => (shown_hundredths(d.percent) as f64, Form::Hundredths),
-        (Some(d), _, _) => (d.score as f64, Form::Whole),
-        (None, Some(money), _) => (money as f64, Form::Whole),
-        // As written at rest ("{:.2}%"), so that a count starts and ends
-        // on the text shown then.
-        (None, None, Some(p)) => (written_hundredths(p) as f64, Form::Fraction),
-        _ => return None,
-    })
-}
-
-/// A number between two values the score has had, written in its form.
-fn text(units: f64, form: Form) -> String {
-    match form {
-        Form::Whole => format!("{}", units as i64),
-        Form::Hundredths | Form::Fraction => format!("{}%", hundredths_text(units as i64)),
-    }
+    score.text(ddi_percent).unwrap_or_default()
 }
 
 /// The score shown: its counter, its form, and the song second last seen
@@ -62,7 +20,10 @@ fn text(units: f64, form: Form) -> String {
 #[derive(Debug)]
 pub(crate) struct ScoreCount {
     counter: Counter,
-    form: Form,
+    form: CountForm,
+    /// Another ruleset's percent, kept apart from DDI's though both are
+    /// written in hundredths: a count never runs from one to the other.
+    fraction: bool,
     song: f64,
 }
 
@@ -81,7 +42,7 @@ impl ScoreCount {
         reduced: bool,
         now: f64,
     ) -> Option<String> {
-        let (Some(timing), Some((value, form))) = (timing, number(&frame.score, ddi_percent))
+        let (Some(timing), Some((value, form))) = (timing, frame.score.shown_number(ddi_percent))
         else {
             *kept = None;
             return None;
@@ -90,14 +51,18 @@ impl ScoreCount {
             *kept = None;
             return None;
         }
+        let fraction = form == CountForm::Hundredths && frame.score.ddi.is_none();
         let fresh = |kept: &Option<ScoreCount>| match kept {
-            Some(k) => k.form != form || frame.song_time < k.song - 0.001,
+            Some(k) => {
+                (k.form, k.fraction) != (form, fraction) || frame.song_time < k.song - 0.001
+            }
             None => true,
         };
         if fresh(kept) {
             *kept = Some(ScoreCount {
                 counter: Counter::new(value, now),
                 form,
+                fraction,
                 song: frame.song_time,
             });
         }
@@ -111,7 +76,7 @@ impl ScoreCount {
         if k.counter.rests(now) {
             return None;
         }
-        Some(text(k.counter.whole(now), form))
+        Some(form.write(k.counter.whole(now) as i64))
     }
 }
 
@@ -210,7 +175,7 @@ mod tests {
         let n: f64 = t.trim_end_matches('%').parse().unwrap();
         assert!((0.80..0.90).contains(&n), "{t}");
         assert_eq!(exact_text(&at(90_000).score, true), "0.90%");
-        assert_eq!(text(9_012.0, Form::Hundredths), "90.12%");
-        assert_eq!(text(1_234_567.0, Form::Whole), "1234567");
+        assert_eq!(CountForm::Hundredths.write(9_012), "90.12%");
+        assert_eq!(CountForm::Whole.write(1_234_567), "1234567");
     }
 }
