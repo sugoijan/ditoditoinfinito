@@ -16,6 +16,7 @@ mod boot;
 mod calibration;
 #[cfg(target_arch = "wasm32")]
 mod chooser_music;
+#[cfg(target_arch = "wasm32")]
 mod chooser_stills;
 #[cfg(target_arch = "wasm32")]
 mod chat;
