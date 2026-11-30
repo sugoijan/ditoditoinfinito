@@ -24,6 +24,7 @@ fn origin(item: &str, revision: &str, title: &str) -> PlayOrigin {
             difficulty: ddi_chart::Difficulty::Hard,
             meter: 5,
         },
+        reach: Some(OriginReach::Play),
     }
 }
 
@@ -255,4 +256,33 @@ fn a_found_songs_play_counts_once_for_a_library_copy_of_its_chart() {
     assert_eq!(bests.len(), 1);
     assert_eq!(bests.values().next().unwrap().plays, 2);
     assert!(h.played().song("u-0123", [Some(digest)].into_iter()));
+}
+
+#[test]
+fn an_origins_level_is_kept_and_one_not_known_or_absent_reads_so() {
+    let o = origin("song-24", "r1", "Generated Song 24");
+    let text = serde_json::to_string(&o).unwrap();
+    assert!(text.contains(r#""reach":"play""#), "{text}");
+    let read: PlayOrigin = serde_json::from_str(&text).unwrap();
+    assert_eq!(read.reach, Some(OriginReach::Play));
+    // Kept before the level was: none (the fetch again decides).
+    let mut v = serde_json::to_value(&o).unwrap();
+    v.as_object_mut().unwrap().remove("reach");
+    let read: PlayOrigin = serde_json::from_value(v.clone()).unwrap();
+    assert_eq!(read.reach, None);
+    // None written where there is none.
+    let none = PlayOrigin {
+        reach: None,
+        ..o.clone()
+    };
+    assert!(!serde_json::to_string(&none).unwrap().contains("reach"));
+    // A level a later game wrote: the narrowest, the origin still read.
+    v["reach"] = serde_json::json!("everywhere");
+    let read: PlayOrigin = serde_json::from_value(v.clone()).unwrap();
+    assert_eq!(read.reach, Some(OriginReach::Play));
+    v["reach"] = serde_json::json!(7);
+    let mut rec = serde_json::to_value(record(&song(), 0, &itg(), 1.0, false)).unwrap();
+    rec["origin"] = v;
+    let read: PlayRecord = serde_json::from_value(rec).unwrap();
+    assert_eq!(read.origin.and_then(|o| o.reach), Some(OriginReach::Play));
 }

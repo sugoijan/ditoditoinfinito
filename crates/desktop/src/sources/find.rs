@@ -942,11 +942,14 @@ impl Finder {
                 if gone {
                     self.gone.insert((d.source.clone(), d.origin.item.clone()));
                 } else if unsupported {
-                    // No metadata: fetched by the revision last played.
+                    // No metadata: fetched by the revision last played,
+                    // held to the level it had then (never raised: the
+                    // host would store it at its source's own).
                     let item = ItemMeta {
                         id: d.origin.item.clone(),
                         title: d.origin.title.clone(),
                         revision: d.origin.revision.clone(),
+                        reach: super::fetched::reach_played(&d.origin),
                         ..ItemMeta::default()
                     };
                     self.fetch_again(d, item);

@@ -26,7 +26,10 @@
 //!   system's own kept).
 //!
 //! [`ExampleAs`] is the same source under another id (a manifest of its
-//! own beside it: another level, say).
+//! own beside it: another level, say); [`ExampleWithoutDetails`] the same
+//! without song details (`metadata`), which cannot say what an item is
+//! now (the game then fetches a song played before by what its play
+//! kept).
 
 use crate::{meter, simfile, song_files, zip};
 use ddi_source_sdk::*;
@@ -344,6 +347,35 @@ impl Source for ExampleAs {
 
     fn describe(&self, cx: &Context, id: &str) -> Outcome<ItemMeta> {
         Example.describe(cx, id)
+    }
+
+    fn fetch(&self, cx: &Context, id: &str, out: &mut Fetch) -> Outcome<Delivery> {
+        Example.fetch(cx, id, out)
+    }
+}
+
+/// [`Example`] under the id `.0` without song details: no `metadata`
+/// capability, so the game cannot ask it what an item is now (its
+/// manifest beside it says the same).
+pub struct ExampleWithoutDetails(pub &'static str);
+
+impl Source for ExampleWithoutDetails {
+    fn info(&self) -> Info {
+        let mut info = ExampleAs(self.0).info();
+        info.capabilities.retain(|c| *c != Capability::Metadata);
+        info
+    }
+
+    fn open(&self, cx: &Context, input: Input) -> Outcome<Opened> {
+        Example.open(cx, input)
+    }
+
+    fn search(&self, cx: &Context, q: SearchQuery) -> Outcome<Page> {
+        Example.search(cx, q)
+    }
+
+    fn browse(&self, cx: &Context, q: BrowseQuery) -> Outcome<BrowsePage> {
+        Example.browse(cx, q)
     }
 
     fn fetch(&self, cx: &Context, id: &str, out: &mut Fetch) -> Outcome<Delivery> {

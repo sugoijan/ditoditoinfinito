@@ -190,6 +190,13 @@ harness = false
 name = "found_plays"
 harness = false
 
+# How far a found song may go, kept on its play and never raised when it
+# is fetched again (`tests/found_levels.rs`): its own `main`, the example
+# plugin without song details run under its name.
+[[test]]
+name = "found_levels"
+harness = false
+
 [target.'cfg(any(target_os = "macos", target_os = "linux"))'.dependencies]
 ddi-importer-protocol = { workspace = true, optional = true }
 sha2 = { version = "0.11.1", optional = true }

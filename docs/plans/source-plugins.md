@@ -1513,7 +1513,9 @@ for the run. Nothing is deleted.
   the JSON where there is none (`PlayOrigin`): `source` (the plugin's id,
   or `this-computer`), `item`, `revision`, `song` (which of the item's,
   from 0), `title`, `artist`, `chart` (`name`, `style`, `difficulty`,
-  `meter`). Nothing else of a plugin's own. Ids over 256 bytes (the
+  `meter`), and since round RS `reach`, how far its songs might go when
+  it was played (a play kept before it read as `play` for a plugin's).
+  Nothing else of a plugin's own. Ids over 256 bytes (the
   protocol's own bound) make it none; texts are cut at 256 bytes.
 - This computer's item id is a hash of where the song is (its folder's
   path, or its zip's and its folder in it) and its revision the chart
@@ -1575,7 +1577,8 @@ shown, the rest in a fold, at most 50 a source (`PLAYED_MAX`); beyond
 that a muted count ("… are not listed here. Their plays are kept.").
 Play asks the source what the item is now (`Describe`) and fetches that
 revision (one without metadata is fetched by the revision last played),
-then lists its songs. The sources not on: a section each, "Played before
+then lists its songs (one fetched by the revision last played held to
+the level its play kept, round RS). The sources not on: a section each, "Played before
 from …", no buttons.
 
 **From a room** (follow-up, the maintainer approving, 2026-11-27): the

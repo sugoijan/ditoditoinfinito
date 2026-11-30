@@ -43,8 +43,8 @@ pub use import::{
     Refused, read_line,
 };
 pub use origin::{
-    MAX_ORIGIN_ID, MAX_ORIGIN_SONGS, MAX_ORIGIN_TEXT, OriginChart, PlayOrigin, PlayedBefore,
-    PlayedBest,
+    MAX_ORIGIN_ID, MAX_ORIGIN_SONGS, MAX_ORIGIN_TEXT, OriginChart, OriginReach, PlayOrigin,
+    PlayedBefore, PlayedBest,
 };
 pub use plays::{Plays, Reworked, export_lines, rework_entries};
 pub use replay::{

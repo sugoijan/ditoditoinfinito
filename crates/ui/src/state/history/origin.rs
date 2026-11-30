@@ -57,6 +57,40 @@ pub struct PlayOrigin {
     /// The chart played.
     #[serde(default)]
     pub chart: OriginChart,
+    /// How far the item's songs might go when it was played (its source's
+    /// level lowered by its item's, as the store kept it): what a fetch
+    /// again is held to where the source cannot say what the item is now.
+    /// None on a play kept before it was kept (read as the narrowest for
+    /// a plugin's); a value not known is read as the narrowest.
+    #[serde(
+        default,
+        deserialize_with = "lenient_reach",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub reach: Option<OriginReach>,
+}
+
+/// How far a found song might go (the song sources' levels, in their
+/// order: each allows everything before it).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum OriginReach {
+    /// Played on this computer only.
+    Play,
+    /// Played and added to online rooms.
+    Rooms,
+    /// Played, added to rooms and imported.
+    Keep,
+}
+
+/// A level that does not read (one a later game wrote) is the narrowest:
+/// never a reason to read the whole origin as none, nor to allow more.
+fn lenient_reach<'de, D: serde::Deserializer<'de>>(d: D) -> Result<Option<OriginReach>, D::Error> {
+    let v = Option::<serde_json::Value>::deserialize(d)?;
+    Ok(match v {
+        None | Some(serde_json::Value::Null) => None,
+        Some(v) => Some(serde_json::from_value(v).unwrap_or(OriginReach::Play)),
+    })
 }
 
 /// The chart a play of a found song was of, as a list names it.

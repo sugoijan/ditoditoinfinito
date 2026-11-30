@@ -17,7 +17,8 @@
 //!
 //! Installed under another name (its executable's file stem), it says it
 //! is that plugin (`ExampleAs`): a fixed build put in a misbehaving
-//! plugin's place, say.
+//! plugin's place, say; under a name ending in `-without-details`, that
+//! plugin without song details (`ExampleWithoutDetails`).
 
 fn main() {
     let stem = std::env::current_exe()
@@ -28,6 +29,11 @@ fn main() {
         "" | "example" | "ddi-example-source" => {
             ddi_source_sdk::main(ddi_source_test_plugins::example::Example)
         }
+        id if id.ends_with("-without-details") => ddi_source_sdk::main(
+            ddi_source_test_plugins::example::ExampleWithoutDetails(Box::leak(
+                id.to_string().into_boxed_str(),
+            )),
+        ),
         id => ddi_source_sdk::main(ddi_source_test_plugins::example::ExampleAs(Box::leak(
             id.to_string().into_boxed_str(),
         ))),

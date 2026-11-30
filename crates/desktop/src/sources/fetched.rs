@@ -26,7 +26,7 @@ use ddi_library::path::RelPath;
 use ddi_library::scan::Reader as _;
 use ddi_source_host::store::{self, Hold, ItemFiles, ItemKey, SONG_ID_PREFIX, Stored};
 use ddi_source_host::SharedStore;
-use ddi_ui::state::history::{OriginChart, PlayOrigin};
+use ddi_ui::state::history::{OriginChart, OriginReach, PlayOrigin};
 
 use crate::library::LibSong;
 
@@ -236,8 +236,32 @@ pub fn origin_of(song_id: &str, song: &ddi_chart::Song, chart: usize) -> Option<
             difficulty: c.difficulty,
             meter: c.meter,
         },
+        reach: Some(kept_reach(from.reach)),
     }
     .bounded()
+}
+
+/// A level as a play's origin keeps it.
+pub fn kept_reach(reach: super::Reach) -> OriginReach {
+    match reach {
+        super::Reach::Play => OriginReach::Play,
+        super::Reach::Rooms => OriginReach::Rooms,
+        super::Reach::Keep => OriginReach::Keep,
+    }
+}
+
+/// How far a song played before may go when its source cannot say what
+/// its item is now: the level its play kept; for a play kept before
+/// plays kept one, the narrowest (`play`) for a plugin's, nothing lowered
+/// for This computer's (the player's own files, which no item lowers).
+pub fn reach_played(origin: &PlayOrigin) -> Option<super::Reach> {
+    match origin.reach {
+        Some(OriginReach::Play) => Some(super::Reach::Play),
+        Some(OriginReach::Rooms) => Some(super::Reach::Rooms),
+        Some(OriginReach::Keep) => Some(super::Reach::Keep),
+        None if origin.source == super::this_computer::ID => None,
+        None => Some(super::Reach::Play),
+    }
 }
 
 /// A fetched song in the store with a chart of content `digest` (the
