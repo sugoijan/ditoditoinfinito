@@ -1214,12 +1214,23 @@ pub struct OptionDef {
     /// Advanced rows that differ ([`OptionDef::changed`]). `None` for
     /// buttons and rows without a default (a device's offset).
     pub default: Option<usize>,
+    /// How many settings it stands for as changed from their defaults,
+    /// where that is not its own value's change (the experimental
+    /// settings' row: each of their switches that differs); `None` for
+    /// every other row ([`OptionDef::changed_count`]).
+    pub changes: Option<usize>,
 }
 
 impl OptionDef {
     /// It differs from its default (buttons never do).
     pub fn changed(&self) -> bool {
         !matches!(self.kind, OptionKind::Actions(_)) && self.default.is_some_and(|d| d != self.index)
+    }
+
+    /// How many settings it counts as changed at Basic: its own change,
+    /// or those it stands for ([`OptionDef::changes`]).
+    pub fn changed_count(&self) -> usize {
+        self.changes.unwrap_or(usize::from(self.changed()))
     }
 
     pub fn values(&self) -> &[String] {

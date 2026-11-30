@@ -655,11 +655,7 @@ impl OptionsModel {
         }
         let mut sections = self.sections_with_defaults();
         if level == Level::Basic {
-            let experimental = self.experimental_changed();
-            sections = sections
-                .into_iter()
-                .filter_map(|s| basic_view(s, experimental))
-                .collect();
+            sections = sections.into_iter().filter_map(basic_view).collect();
         }
         let choosers = sections
             .iter()
@@ -796,33 +792,19 @@ impl OptionsModel {
     /// Section `id`'s Advanced rows changed from their defaults, as
     /// Advanced shows them.
     fn changed_in(&self, id: &str) -> Vec<OptionDef> {
-        let experimental = self.experimental_changed();
         self.sections_with_defaults()
             .into_iter()
             .filter(|s| s.id == id)
             .flat_map(|s| s.options)
-            .filter(|o| {
-                o.level == Level::Advanced
-                    && (o.changed() || (o.id == EXPERIMENTAL && experimental > 0))
-            })
+            .filter(|o| o.level == Level::Advanced && o.changed_count() > 0)
             .collect()
     }
 
     /// How many settings section `id` counts as changed at Advanced: a
     /// row each, and the experimental settings' row each of its switches
-    /// that differs ([`basic_view`]).
+    /// that differs ([`OptionDef::changed_count`], as [`basic_view`]).
     fn changed_count_in(&self, id: &str) -> usize {
-        let experimental = self.experimental_changed();
-        self.changed_in(id)
-            .iter()
-            .map(|o| if o.id == EXPERIMENTAL { experimental } else { 1 })
-            .sum()
-    }
-
-    /// The experimental settings that differ from their defaults
-    /// (`crate::state::experimental::changed_count`).
-    fn experimental_changed(&self) -> usize {
-        crate::state::experimental::changed_count(&self.settings, self.world.platform)
+        self.changed_in(id).iter().map(OptionDef::changed_count).sum()
     }
 
     /// The rows of section `id` a shell adds ([`World::sections`]) that
@@ -1825,7 +1807,7 @@ impl OptionsModel {
         // anything on it is changed (`docs/plans/ui-levels.md`, stage 4).
         if crate::state::experimental::in_options(s, self.world.platform) {
             let changed = crate::state::experimental::changed_count(s, self.world.platform);
-            rows.push(actions(
+            let mut row = actions(
                 EXPERIMENTAL,
                 m::experimental(),
                 [common::open()],
@@ -1835,7 +1817,11 @@ impl OptionsModel {
                     String::new()
                 },
                 m::experimental_description(),
-            ));
+            );
+            // Counted at Basic as each of its switches that differs (stage
+            // 4: nothing set there acts unseen).
+            row.changes = Some(changed);
+            rows.push(row);
         }
         // The chat's own rows under "Twitch chat in rooms" while it is on.
         if s.twitch_chat != ddi_chat::Level::Off {
@@ -3531,17 +3517,14 @@ fn skins_of(skins: &[(String, String)], pump: bool) -> Vec<(String, String)> {
 /// to the next row shown under it), then, where any of its Advanced rows
 /// differ from their defaults, a row counting them with Reset and Show;
 /// `None` where it has neither (an Advanced section: nothing of it shows).
-fn basic_view(s: OptionSection, experimental: usize) -> Option<OptionSection> {
+fn basic_view(s: OptionSection) -> Option<OptionSection> {
     // A row each; the experimental settings' row its switches changed
     // (`docs/plans/ui-levels.md`, stage 4: nothing set there acts unseen).
     let changed = s
         .options
         .iter()
         .filter(|o| o.level == Level::Advanced)
-        .map(|o| match o.id.as_str() {
-            EXPERIMENTAL => experimental,
-            _ => usize::from(o.changed()),
-        })
+        .map(OptionDef::changed_count)
         .sum::<usize>();
     let mut rows = Vec::new();
     let mut carried: Option<String> = None;
@@ -3606,6 +3589,7 @@ fn row(
         // In doubt, Advanced (a test holds every row to the table).
         level: super::options_levels::level_of(id).unwrap_or(Level::Advanced),
         default: None,
+        changes: None,
     }
 }
 

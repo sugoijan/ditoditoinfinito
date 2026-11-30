@@ -563,6 +563,7 @@ fn row(
         heading: None,
         level: Level::Advanced,
         default: None,
+        changes: None,
     }
 }
 

@@ -624,6 +624,7 @@ pub(crate) mod tests {
                     heading: None,
                     level: Advanced,
                     default: Some(0),
+                    changes: None,
                 }],
                 lead: String::new(),
             }],
