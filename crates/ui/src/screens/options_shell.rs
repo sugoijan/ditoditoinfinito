@@ -270,7 +270,8 @@ fn call_with(
             if let Some(spec) = spec {
                 let host = chooser_host(env, model, feed, platform, &id);
                 cx.overlay(
-                    super::chooser::ChooserDialog::new(env.clone(), spec, area, host),
+                    super::chooser::ChooserDialog::new(env.clone(), spec, area.0.get(), host)
+                        .following(area),
                     true,
                 );
             }

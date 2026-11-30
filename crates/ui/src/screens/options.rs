@@ -67,7 +67,7 @@ pub enum OptionsCall {
     /// Open row `id`'s chooser (`super::chooser`) where Options shows it.
     Choose {
         id: String,
-        area: super::chooser::Area,
+        area: super::chooser::ChooserArea,
     },
 }
 
@@ -150,6 +150,8 @@ pub struct OptionsScreen {
     /// were asked for ahead.
     shown_at: Option<f64>,
     warmed: bool,
+    /// Where a chooser goes, kept current for the one open.
+    chooser_place: super::chooser::ChooserArea,
 }
 
 impl OptionsScreen {
@@ -177,6 +179,7 @@ impl OptionsScreen {
             preview_hint: None,
             shown_at: None,
             warmed: false,
+            chooser_place: Default::default(),
         }
     }
 
@@ -1004,7 +1007,8 @@ impl OptionsScreen {
             return false;
         }
         let id = o.id.clone();
-        let area = self.chooser_area();
+        self.chooser_place.0.set(self.chooser_area());
+        let area = self.chooser_place.clone();
         if let Some(s) = self.shell.clone() {
             s(OptionsCall::Choose { id, area }, cx);
         }
@@ -1630,6 +1634,9 @@ impl Screen for OptionsScreen {
         // The field preview is covered while a chooser is open: neither
         // drawn nor advanced (round CH3).
         let covered = self.env.state.borrow().chooser.is_some();
+        if covered {
+            self.chooser_place.0.set(self.chooser_area());
+        }
         let rect = if covered { None } else { self.preview_rect(cx) };
         self.tell(rect, cx);
         // Once Options has been up a second with no input, the choosers'

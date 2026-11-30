@@ -1830,3 +1830,74 @@ fn the_focus_stays_on_the_choice_picked_when_a_strip_changes() {
     let c = chooser(&r).expect("still open");
     assert_eq!((c.focus, &c.tiles[c.focus]), (last, &picked), "{:?}", c.tiles);
 }
+
+/// Every source a chooser's request names drawn by a pretend shell: its
+/// stills, and with `live` its live frames, in its `drawn` set.
+fn draw_all(asked: &super::chooser::Stills, live: bool) {
+    let mut d = asked.drawn.borrow_mut();
+    for s in &asked.stills {
+        d.insert(s.source.clone());
+        if live && s.live {
+            d.insert(super::chooser::live_source(&s.source));
+        }
+    }
+}
+
+/// A lost device: the open chooser asks for its stills again and fills
+/// again, on desktop's `DeviceRecovered` and the web's `DeviceChanged`
+/// (review 2, finding 6).
+#[test]
+fn a_chooser_asks_again_after_a_lost_device() {
+    for message in ["DeviceRecovered", "DeviceChanged"] {
+        let mut r = rig([1280.0, 720.0], DESIGN);
+        r.section("Arrows");
+        r.row("skin.Colors");
+        r.h.key("Enter", "Enter");
+        r.h.run(0.3);
+        let first = stills_asked(&r).expect("stills");
+        draw_all(&first, true);
+        r.h.run(0.2);
+        let c = chooser(&r).unwrap();
+        assert_eq!((c.drawn, c.live), (c.tiles.len(), c.tiles.len()));
+        r.h.ui.broadcast(crate::Message::new(message));
+        r.h.run(0.2);
+        let c = chooser(&r).unwrap();
+        assert_eq!((c.drawn, c.live), (0, 0), "{message}: the old pictures gone");
+        let again = stills_asked(&r).expect("asked again");
+        assert!(!Rc::ptr_eq(&again.drawn, &first.drawn), "{message}: a new request");
+        assert_eq!(again.stills.len(), first.stills.len());
+        draw_all(&again, false);
+        r.h.run(0.2);
+        assert_eq!(chooser(&r).unwrap().drawn, again.stills.len(), "{message}");
+    }
+}
+
+/// A phone turned while a chooser is open: laid out again for the new
+/// shape (review 2, finding 7).
+#[test]
+fn a_chooser_follows_a_phone_turned_upright() {
+    let mut r = rig([844.0, 390.0], super::COMPACT);
+    r.model.borrow_mut().world.noteskins = (0..8)
+        .map(|i| (format!("bundled:S{i}"), format!("Skin {i}")))
+        .collect();
+    r.section("Arrows");
+    r.row("noteskin");
+    r.h.key("Enter", "Enter");
+    r.h.run(0.3);
+    let at = |r: &Rig, n: &str| r.h.ui.bounds(n).expect(n);
+    let (a, c) = (at(&r, "Tile0"), at(&r, "Tile2"));
+    assert!((a[1] - c[1]).abs() < 4.0, "sideways: one row {a:?} {c:?}");
+    let sideways = at(&r, "Panel");
+    let first = stills_asked(&r).expect("stills");
+    r.h.send(UiEvent::Resize {
+        size: [390.0, 844.0],
+        ratio: 3.0,
+    });
+    r.h.run(0.3);
+    let panel = at(&r, "Panel");
+    let (a, c) = (at(&r, "Tile0"), at(&r, "Tile2"));
+    assert!(c[1] > a[3] - 4.0, "upright: two columns {a:?} {c:?}");
+    assert!(panel[3] - panel[1] > sideways[3] - sideways[1], "{panel:?} {sideways:?}");
+    let again = stills_asked(&r).expect("stills");
+    assert_ne!(again.stills[0].size, first.stills[0].size, "the stills at the new size");
+}

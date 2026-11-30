@@ -57,6 +57,11 @@ pub struct Still {
     pub live: bool,
 }
 
+/// The messages a shell broadcasts with a new GPU device: desktop's
+/// recovery from a lost one, and the web's (a new device, a new canvas).
+pub const DEVICE_RECOVERED: &str = "DeviceRecovered";
+pub const DEVICE_CHANGED: &str = "DeviceChanged";
+
 /// The image a live tile's frames are given the painter as.
 pub fn live_source(source: &str) -> String {
     format!("{source}#live")
@@ -257,6 +262,23 @@ pub struct Area {
     pub upright: bool,
 }
 
+/// Where the chooser goes as Options lays itself out again (a resize, a
+/// phone turned): Options keeps it current, an open chooser follows it.
+#[derive(Clone, Default)]
+pub struct ChooserArea(pub Rc<Cell<Area>>);
+
+impl std::fmt::Debug for ChooserArea {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        self.0.get().fmt(f)
+    }
+}
+
+impl PartialEq for ChooserArea {
+    fn eq(&self, o: &ChooserArea) -> bool {
+        Rc::ptr_eq(&self.0, &o.0)
+    }
+}
+
 /// Row `id` set to `value` (a pick).
 pub type ChoosePick = Rc<dyn Fn(&str, usize, &mut Cx)>;
 
@@ -341,6 +363,8 @@ pub struct ChooserDialog {
     done: bool,
     /// Alive while the dialog is: its stills' owner ([`Stills::owner`]).
     alive: Rc<()>,
+    /// Where Options says it goes now, followed ([`ChooserArea`]).
+    follow: Option<ChooserArea>,
 }
 
 /// However the dialog goes (its own Back, a `surface` closing it, its
@@ -388,7 +412,15 @@ impl ChooserDialog {
             focus,
             done: false,
             alive,
+            follow: None,
         }
+    }
+
+    /// Laid out again where `area` says, as it changes.
+    pub fn following(mut self, area: ChooserArea) -> ChooserDialog {
+        self.area = area.0.get();
+        self.follow = Some(area);
+        self
     }
 
     /// The tiles' places in a grid `w` wide over `room`: as many columns
@@ -784,6 +816,22 @@ impl ChooserDialog {
         self.publish();
     }
 
+    /// Every tile without its picture and asked for again (a new device),
+    /// the tree built again, the focus where it was.
+    fn ask_afresh(&mut self, root: &mut Actor, cx: &mut Cx) {
+        let n = self.spec.tiles.len();
+        self.shown = vec![false; n];
+        self.live_shown = vec![false; n];
+        self.stills = Stills {
+            owner: Rc::downgrade(&self.alive),
+            ..Stills::default()
+        };
+        *root = self.build(cx);
+        super::finish_all(root);
+        cx.focus(Self::tile_name(self.focus));
+        self.publish();
+    }
+
     /// The tiles' neighbours: Left and Right along the row (on to the
     /// row before or after at its ends), Up and Down to the nearest in
     /// the row above or below, Up from the first row to Close.
@@ -973,6 +1021,17 @@ impl Screen for ChooserDialog {
     }
 
     fn update(&mut self, _dt: f32, root: &mut Actor, cx: &mut Cx) {
+        // Options laid out again (a resize, a phone turned): so is the
+        // chooser, its stills asked at their new sizes.
+        if let Some(area) = self.follow.as_ref().map(|a| a.0.get())
+            && area != self.area
+            && !self.done
+        {
+            self.area = area;
+            *root = self.build(cx);
+            super::finish_all(root);
+            cx.focus(Self::tile_name(self.focus));
+        }
         self.fill_in(root, cx);
     }
 
@@ -980,7 +1039,13 @@ impl Screen for ChooserDialog {
         self.neighbours()
     }
 
-    fn message(&mut self, _m: &Message, _root: &mut Actor, _cx: &mut Cx) {}
+    fn message(&mut self, m: &Message, root: &mut Actor, cx: &mut Cx) {
+        // A new device (desktop's recovery, the web's new canvas): the
+        // pictures the painter had are gone, every tile asked again.
+        if matches!(m.name.as_str(), DEVICE_RECOVERED | DEVICE_CHANGED) && !self.done {
+            self.ask_afresh(root, cx);
+        }
+    }
 
     fn input(&mut self, input: &Input, root: &mut Actor, cx: &mut Cx) -> Handled {
         match input {
