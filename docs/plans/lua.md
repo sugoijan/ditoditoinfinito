@@ -60,15 +60,17 @@ a separate process.
   or `io`, no loaders but the host's (`loadfile` reads the skin's own
   files), no finalizers; scripts see the host API and nothing else.
 - **A clear fallback.** On any failure (a Lua error, the budget, the
-  deadline or the memory cap reached, a host limit such as too many actors)
-  the skin's VM is dropped, its Lua is off for the rest of the play, its Lua
-  elements use the built-in arrows (the per-element fallback that already
-  exists), and the results and the import report say so. The next play
-  retries once; a second failure marks the skin broken until it is imported
-  again.
+  memory cap reached, a host limit such as too many actors) the skin's VM
+  is dropped, its Lua is off for the rest of the play, its Lua elements
+  use the built-in arrows (the per-element fallback that already exists),
+  and the results and the import report say so. The next play retries
+  once; a second failure marks the skin broken until it is imported
+  again. The clock alone is never such a failure (round LT, "Slowness is
+  not the skin's" below).
 - **The same everywhere.** One implementation; fuel, not time, decides in
   normal runs, so a skin behaves the same on every platform. The deadline
-  is only the backstop for slow machines.
+  is only the backstop for slow machines, and reaching it is never held
+  against a skin.
 
 Proposed bounds, to be set from measurements in steps 3 and 4: during play
 1 ms and a matching fuel budget per frame for all of a skin's Lua; at load
@@ -305,7 +307,9 @@ phone by hand). What it does, and what differs from the plan:
   Times on this machine were noisy (the fuzzers ran); a phone is still to
   measure.
 - Loads run in slices of 100,000 fuel with the page's turn between them;
-  the load's deadline counts the time spent in Lua only. Each play loads
+  the load's deadline counts the time spent in Lua only. (Since round LT
+  the slices count over every call of the load, and end after 8 ms too;
+  desktop's second pass runs in them as well.) Each play loads
   the skin's Lua twice, as the native build did: once to learn which
   images it asks for, once with their sizes.
 - Skins with no Lua of their own (nor in the imported skins they fall
@@ -321,7 +325,8 @@ phone by hand). What it does, and what differs from the plan:
   skin is imported again); a second stop turns the skin's Lua off until
   it is imported again (`lua_broken` in its record, "its Lua is off"
   under Options). A play stopped by the 50 ms deadline alone is not held
-  against the skin (a stalled machine). The import report runs each Lua
+  against the skin (a stalled machine). (Round LT changed what the clock
+  does: below.) The import report runs each Lua
   skin's Lua and says how many elements are its own and why the others
   are not, or why its Lua stopped.
 - Imports keep `.lua` texts with the skin's record; skins imported before
@@ -365,6 +370,116 @@ the maintainer accepts that licence for art.
 sandbox and its bounds), the docs and the verify skill kept current at
 each step, Delta, Alpha-Arrows (its images; our own Lua) and Dake
 bundled, and Dito, the built-in arrows as a Lua skin, the default.
+
+## Slowness is not the skin's (round LT, 2026-11-30)
+
+The finding (round CH4): on a slow or busy device an honest skin reached
+the clock's limits. Infinito's load ran out of its 5 s and was built
+natively (18 fallback bitmaps, none of its components) in Options'
+preview, a chooser's tiles (kept for the session) and the play; a call
+of a frame over 50 ms stopped the Lua for the play (built in for the
+rest of it, though not held against the skin); and each load's stop was
+a strike, the second turning the skin's Lua off for the run, or, for a
+skin imported on the web, writing `lua_broken` into its record for good. The maintainer
+approved: slowness alone never counts against a skin; a load's limit is
+counted in work, the clock a much larger backstop; desktop's second pass
+gets pauses, so the larger backstop does not let a hostile skin hold the
+window longer; marks stored by the clock are cleared once.
+
+What holds now:
+
+- **Strikes, `lua-strikes-v1`** (`ddi_noteskin::stops`, `Strikes`,
+  `Cause`, `Verdict`; one decision both shells take: desktop's
+  `library::noteskins::lua_stopped`, the web's `noteskins::lua_stopped`).
+  A stop is held against the skin only for what it did (an error that
+  ends its Lua, its fuel, the memory or string limit, a host limit:
+  `Cause::Skin`), exactly as before: the first in a run remembered, the
+  second turning its Lua off (desktop and the web's bundled skins for the
+  run, `Keeping::Run`; the web's imported ones in their record,
+  `Keeping::Stored`, `Verdict::Off { mark: true }`). A stop of the clock
+  alone (`Failure::Deadline`, `Cause::Clock`) is `Verdict::NotHeld`:
+  no strike, nothing written.
+- **A load's limit is its fuel.** `LOAD_FUEL`, 20 million, as before;
+  `LOAD_BACKSTOP`, an hour of Lua time (was 5 s): only for a cost the fuel
+  would not see. A load the backstop stops is built natively, as before,
+  but as a stand-in (`NoteskinPlay::stand_in`, set by both shells through
+  `mark_stand_in`): the next readying of the skin tries its Lua again
+  (once a readying, never in a loop: a play's next prompt, desktop's
+  retry, the preview's next load; `Field` on desktop, the web's slot),
+  and a chooser's still drawn from a stand-in is given and not kept
+  (`ddi_shell::stills`, `Queue::forget`), so it is drawn again. A load
+  whose time is spent stops at its next call (a call took a step past it
+  at most).
+- **Loads in turns.** Where the host gives turns (`Pause`: the web's
+  page, desktop's window), a load gives one every `LOAD_SLICE` (100,000)
+  fuel counted over all its calls (before: within one call, so many calls
+  just under a slice never gave one), or after `LOAD_TURN` (8 ms) on the
+  clock, whatever its fuel (`ddi_lua::Vm::run_until`, a pause at the
+  first step's end past it, never a failure). Desktop's second pass, on
+  the window's thread (a skin's Lua stays on the thread it was made on),
+  now runs so (`play::skins::Building`, `Readying`: polled each frame for
+  `BUILD_TURN`, 6 ms, by the preview, the stills, the editor's field and
+  the play's prompt); the first pass, on the reading thread, still runs
+  straight through, its limit its fuel.
+- **A play's frames, `lua-frame-v1`** (`FrameCuts`, `CUTS_BEFORE_REST`):
+  the frame's budget is as before (200,000 fuel, and 50 ms of the clock
+  as the backstop; a song's scripts' 100,000 and 8 ms). A frame the clock
+  cuts short skips the rest of that frame's Lua (`LuaSkin::frame_cut`;
+  nothing is latched) and the next frame runs it again; the third such
+  frame in a play rests the Lua for the rest of that play
+  (`NoteskinPlay::lua_resting`, `Scripts::resting`): no more Lua runs,
+  what it drew holds, nothing else of the play changes, never a strike,
+  and the play's next start (a retry) runs it again. Why three, and in a
+  play rather than in a row: one late frame (the system took the thread,
+  a throttled tab, a coarse clock's tick, Firefox's resisted
+  fingerprinting at 100 ms) is nothing; a skin that keeps reaching the
+  backstop costs a play at most three frames of 50 ms, however it spaces
+  them. Fuel out in a frame still stops the Lua for the play, a strike,
+  as before. The play's judging, record and replay never read any of it.
+- **Marks stored before.** A web record's `lua_broken` says why it was
+  written: the second stop's line, `its Lua stopped while loading (took
+  too long); …` where it was the clock. Those are cleared as the imported
+  skins are read (`noteskins::all`, `stored_mark_stands`); any other
+  mark stands, and since no stop of the clock writes one, every mark
+  written after stands. (A mark whose second stop was the skin's but
+  whose first was the clock's is not told apart and stands: the record
+  keeps only the second's why.)
+
+The longest a hostile skin holds a thread in one go, before and after
+(debug test builds on this Mac, load average 30 to 140; the work is the
+same on every machine, the times scale with it). The skins:
+`crates/noteskin/tests/hostile_holds.rs` (a tap note looping forever at
+load; every element just under a slice of fuel; an update function
+looping in a frame) and `crates/desktop/tests/skin_turns.rs` (a second
+pass looping on the window's thread).
+
+| Thread | When | Before | After |
+|---|---|---|---|
+| Web main | load | a slice a call: 100,000 fuel (7.7 ms) where one call loops; calls under a slice never paused: the whole load, up to 20 million fuel or 5 s of Lua (2.2 million, 24 ms measured) | `LOAD_TURN` 8 ms or 100,000 fuel, and a step: 113 steps, 1.8–3.3 ms |
+| Desktop window | load (second pass) | the whole pass: up to 20 million fuel or 5 s of Lua (185–216 ms measured) | a poll: `BUILD_TURN` 6 ms and a turn: 7.0 ms the longest of 72 polls |
+| Desktop reading | load (first pass) | 20 million fuel or 5 s of Lua (175–209 ms) | 20 million fuel or an hour of Lua (175–216 ms) |
+| Both | a frame | 200,000 fuel, or 50 ms in a call: 1.7 ms measured | the same (a cut, not a stop) |
+
+The bundled skins' loads (`bundled_skins_load_well_within_their_fuel`
+in `ddi-render`, every layout a play draws them on, with and without a
+battle's shocks): Infinito 0.18–0.45 million fuel (7–19 ms of Lua),
+Peters-DDR 0.29–0.66, the CF skins 0.6–0.9, Delta up to 0.6, Dake 3.5
+million on dance single to 7.9 on nine lanes (its notes loaded once for
+each of the nine colors, 65 ms): 2.5 times under `LOAD_FUEL`, the test
+holding them under half of it.
+
+The same host's other scripts: a song's scripted backgrounds follow the
+same rules (their load budget is the skins', `LOAD_FUEL` and
+`LOAD_BACKSTOP`; their frames `lua-frame-v1`; nothing lasting followed a
+stop before either: they were off for that play). An announcer's
+`announcer.lua` runs once, in one go, on the thread that resolves the
+pack (1 million fuel, 0.25 s of the clock): a stop of its clock refuses
+the script for that resolution (the pack's folders speak instead),
+nothing is kept, and the next resolution runs it again; on a device slow
+enough to take a quarter of a second it would be refused every time.
+Left as it is: a larger clock there would let a hostile script hold the
+UI thread longer, and running it in turns would change how packs are
+resolved (`docs/plans/announcers.md`).
 
 ## Later
 

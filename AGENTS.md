@@ -829,7 +829,18 @@ Rust and the browser are implementation details, not advertised features.
   redirects, `metrics.ini`, file name hints, what each element is (stand-ins
   for StepMania's `default` and `common`), its actors built (`actor/`) from
   images, MilkShape models and commands, and
-  (`crates/noteskin/src/lua/`) a skin's Lua run at load over `lua/`; StepMania
+  (`crates/noteskin/src/lua/`) a skin's Lua run at load over `lua/` (its
+  limit its fuel, `LOAD_FUEL`, the clock only a backstop, `LOAD_BACKSTOP`;
+  in turns of `LOAD_TURN` or `LOAD_SLICE` fuel where the host gives
+  them), and what a stop of it means, one rule both shells take
+  (`crates/noteskin/src/stops.rs`, round LT: `lua-strikes-v1`, the clock
+  alone never a strike nor a stored mark, `Strikes`, a mark the clock
+  wrote before cleared, `stored_mark_stands`; `lua-frame-v1`, a frame the
+  clock cuts short only that frame's, `CUTS_BEFORE_REST` of them resting
+  the Lua for that play, `FrameCuts`; a load stopped by the backstop a
+  stand-in, `NoteskinPlay::stand_in`, never kept as the skin; desktop's
+  second pass in turns on the window's thread, `play::skins::Building`,
+  `Readying`); StepMania
   3.9's and OpenITG's format built natively (`crates/noteskin/src/legacy.rs`);
   SVG images in a checked subset (`crates/noteskin/src/svg.rs`, our extension);
   the buttons a skin draws without files of their names declared in its

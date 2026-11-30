@@ -229,22 +229,52 @@ impl Env {
 /// What a skin's Lua may spend loading.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct LoadBudget {
-    /// Fuel for the whole skin.
+    /// Fuel for the whole skin: what decides, the same on every device.
     pub fuel: u64,
-    /// Seconds on the host's clock for the whole skin.
+    /// Seconds on the host's clock the whole skin's Lua may run: the
+    /// backstop behind the fuel (the host's turns between slices do not
+    /// count).
     pub seconds: f64,
 }
 
 impl Default for LoadBudget {
     fn default() -> LoadBudget {
-        // Real skins load with 0.25–0.45 million (StepMania's, ITGmania's,
-        // 345 community skins); an endless loop spends this in about 2 s.
         LoadBudget {
-            fuel: 20_000_000,
-            seconds: 5.0,
+            fuel: LOAD_FUEL,
+            seconds: LOAD_BACKSTOP,
         }
     }
 }
+
+/// Fuel one load of a skin's Lua may spend (each of a play's two passes;
+/// `docs/plans/lua.md`, "Slowness is not the skin's"): what decides
+/// whether it loads, the same on every device. Real skins load with
+/// 0.25–0.45 million on dance single (StepMania's, ITGmania's, 345
+/// community skins); the bundled ones, on every layout a play draws them
+/// on (round LT, `bundled_skins_load_well_within_their_fuel` in
+/// `ddi-render`): Infinito 0.18–0.45 million, Peters-DDR 0.29–0.66, the
+/// CF skins up to 0.9, Dake 3.5 on dance single and 7.9 on nine lanes
+/// (its notes loaded once for each of the nine colors), the most, 2.5
+/// times under this. An endless loop spends it in about 2 s natively.
+pub const LOAD_FUEL: u64 = 20_000_000;
+
+/// Seconds of Lua a load may run before the clock stops it, whatever its
+/// fuel: only a backstop, for a cost the fuel would not see. A stop of it
+/// is never held against the skin (`crate::stops`); a load in turns
+/// ([`Pause`]) holds the host for [`LOAD_TURN`] at a time whatever it
+/// costs; so it is far past what an honest load takes on the slowest
+/// device: [`LOAD_FUEL`] at the fork's dearest work (0.25 µs a fuel) is
+/// 5 s on a desktop, under ten minutes on a device a hundred times
+/// slower; the bundled skins' heaviest load is 65 ms of Lua natively
+/// (Infinito's 7–19 ms), so this is reached only by a clock running at
+/// least 50,000 times as fast as the work.
+pub const LOAD_BACKSTOP: f64 = 3600.0;
+
+/// Seconds a load in turns ([`Pause`]) runs before it gives the host its
+/// turn, whatever its fuel ([`LOAD_SLICE`] the other bound): the most a
+/// load holds the host's thread at a time, and a step (a thousand fuel)
+/// over.
+pub const LOAD_TURN: f64 = 0.008;
 
 /// What a skin's Lua may spend in one frame of a play, over all its
 /// calls.
@@ -274,7 +304,9 @@ pub const NOTE_COLORS: [&str; 9] = [
 /// Fuel for one frame of a play.
 pub const FRAME_FUEL: u64 = 200_000;
 
-/// Fuel a load runs between two turns of the host ([`Pause`]).
+/// Fuel a load runs between two turns of the host ([`Pause`]), over all
+/// its calls (many small calls, one element each, add up to it too), or
+/// less when [`LOAD_TURN`] passes first.
 pub const LOAD_SLICE: u64 = 100_000;
 
 /// Fuel every call into the VM costs on top of its instructions (starting
@@ -432,7 +464,16 @@ pub struct LuaSkin {
     driver: Driver,
     left: Allowance,
     fuel_used: u64,
+    /// Seconds spent in Lua so far, on the host's clock.
+    seconds_used: f64,
     frame_fuel: u64,
+    /// A load in turns: fuel since the host's last turn, and when that
+    /// turn ended on the host's clock.
+    turn_fuel: u64,
+    turn_started: Option<f64>,
+    /// The clock cut the current frame short (`crate::stops::FRAME_RULE`):
+    /// the rest of its calls fail at once, and the next frame runs again.
+    frame_cut: bool,
     clock: Box<dyn FnMut() -> f64>,
     /// Why the Lua stopped: every later call fails the same way.
     failed: Option<Failure>,
@@ -530,7 +571,11 @@ impl LuaSkin {
                 seconds: budget.seconds,
             },
             fuel_used: 0,
+            seconds_used: 0.0,
             frame_fuel: 0,
+            turn_fuel: 0,
+            turn_started: None,
+            frame_cut: false,
             clock,
             failed: None,
             update_stack: Vec::new(),
@@ -639,6 +684,18 @@ impl LuaSkin {
         self.fuel_used
     }
 
+    /// Seconds spent in Lua so far, on the host's clock.
+    pub fn seconds_used(&self) -> f64 {
+        self.seconds_used
+    }
+
+    /// Whether the clock cut the current frame short
+    /// (`crate::stops::FRAME_RULE`): its Lua did not all run, and the
+    /// next frame's runs again.
+    pub fn frame_cut(&self) -> bool {
+        self.frame_cut
+    }
+
     /// Bytes the VM holds.
     pub fn memory(&self) -> usize {
         self.vm.memory()
@@ -699,6 +756,17 @@ impl LuaSkin {
         if let Some(f) = &self.failed {
             return Err(f.clone());
         }
+        // The clock cut this frame short: nothing more of it runs.
+        if self.frame_cut {
+            return Err(Failure::Deadline);
+        }
+        // A load whose time the calls before spent (each of which ended
+        // within a step of its deadline) goes no further. (A frame's
+        // calls are as before: the next that takes more than a step ends
+        // at its first.)
+        if self.left.seconds <= 0.0 && self.host.borrow().position.is_none() {
+            return Err(self.ended(Failure::Deadline));
+        }
         if self.left.fuel <= RUN_FEE {
             self.failed = Some(Failure::Fuel);
             return Err(Failure::Fuel);
@@ -706,32 +774,50 @@ impl LuaSkin {
         self.left.fuel -= RUN_FEE;
         self.fuel_used = self.fuel_used.saturating_add(RUN_FEE);
         self.frame_fuel = self.frame_fuel.saturating_add(RUN_FEE);
+        self.turn_fuel = self.turn_fuel.saturating_add(RUN_FEE);
         let mut task = self.vm.start(f, args);
         let outcome = loop {
-            let slice = match pause {
-                Some(_) => self.left.fuel.min(LOAD_SLICE),
-                None => self.left.fuel,
+            // In turns: the host's turn once this one has run its fuel or
+            // its time, over every call (what runs between calls, the
+            // actors made from their tables, counts too).
+            let (slice, pause_at) = match pause.as_deref_mut() {
+                Some(p) => {
+                    let now = (self.clock)();
+                    let began = *self.turn_started.get_or_insert(now);
+                    if self.turn_fuel >= LOAD_SLICE || now - began >= LOAD_TURN {
+                        p().await;
+                        self.turn_fuel = 0;
+                        self.turn_started = Some((self.clock)());
+                    }
+                    let began = self.turn_started.unwrap_or(now);
+                    let fuel = LOAD_SLICE.saturating_sub(self.turn_fuel).max(1);
+                    (self.left.fuel.min(fuel), began + LOAD_TURN)
+                }
+                None => (self.left.fuel, f64::INFINITY),
             };
             let started = (self.clock)();
             let deadline = started + self.left.seconds.max(0.0);
             let before = task.fuel_used();
-            let outcome = self.vm.run(
+            let outcome = self.vm.run_until(
                 &mut task,
                 Budget {
                     fuel: slice,
                     deadline,
                 },
+                pause_at,
                 &mut *self.clock,
             );
             let used = task.fuel_used().saturating_sub(before);
-            let elapsed = (self.clock)() - started;
+            let elapsed = ((self.clock)() - started).max(0.0);
             self.left.fuel = self.left.fuel.saturating_sub(used);
-            self.left.seconds -= elapsed.max(0.0);
+            self.left.seconds -= elapsed;
+            self.seconds_used += elapsed;
             self.fuel_used = self.fuel_used.saturating_add(used);
             self.frame_fuel = self.frame_fuel.saturating_add(used);
-            match (outcome, pause.as_deref_mut()) {
-                (Outcome::Paused, Some(p)) if self.left.fuel > 0 => p().await,
-                (outcome, _) => break outcome,
+            self.turn_fuel = self.turn_fuel.saturating_add(used);
+            match outcome {
+                Outcome::Paused if pause.is_some() && self.left.fuel > 0 => {}
+                outcome => break outcome,
             }
         };
         let r = match outcome {
@@ -739,10 +825,21 @@ impl LuaSkin {
             Outcome::Paused => Failure::Fuel,
             Outcome::Failed(f) => f,
         };
+        Err(self.ended(r))
+    }
+
+    /// A call ended by `r`: anything but an error ends the skin's Lua,
+    /// except that in a play's frame the clock only cuts the frame short
+    /// (`crate::stops::FRAME_RULE`): the Lua goes on in the next.
+    fn ended(&mut self, r: Failure) -> Failure {
+        if r == Failure::Deadline && self.host.borrow().position.is_some() {
+            self.frame_cut = true;
+            return r;
+        }
         if !matches!(r, Failure::Error(_) | Failure::Compile(_)) {
             self.failed = Some(r.clone());
         }
-        Err(r)
+        r
     }
 
     /// `NOTESKIN:LoadActor(button, element)` as the engine calls it: the
@@ -1101,6 +1198,7 @@ impl LuaSkin {
             seconds: budget.seconds,
         };
         self.frame_fuel = 0;
+        self.frame_cut = false;
     }
 
     /// Takes the stage's tree of an element [`LuaSkin::element`] built

@@ -9,18 +9,22 @@
 //! actors use, then the actors with the images' sizes) are its.
 
 use std::collections::HashMap;
+use std::future::Future;
 use std::path::Path;
+use std::pin::Pin;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::{Arc, Condvar, LazyLock, Mutex};
-use std::time::Duration;
+use std::task::{Context, Poll, Waker};
+use std::time::{Duration, Instant};
 
 use ddi_chart::Layout;
 use ddi_noteskin::build::{Images, MAX_IMAGE_SIDE, MAX_PIXELS, ProbeSizes};
 use ddi_noteskin::bundled::Index;
 use ddi_noteskin::import::{MAX_TEXT, MAX_TEXTS};
-use ddi_noteskin::lua::Env;
+use ddi_noteskin::lua::{Env, Pause};
 use ddi_noteskin::recent::{ImageKey, RECENT_SECONDS, RecentImages};
 use ddi_noteskin::report::{ImageCost, ImageReport, Outcome};
+use ddi_noteskin::stops::LoadStop;
 use ddi_noteskin::{Folder, Skin};
 use ddi_render::noteskin::{NoteskinPlay, SameDocuments};
 
@@ -402,9 +406,10 @@ pub fn scale_load_clock_for_tests(scale: f64) {
 }
 
 /// Builds skin `name` through its Lua for `layout` (the shells' way,
-/// [`NoteskinPlay::load_lua`], with no pause: run to its end on this
-/// thread); why it could not.
-fn lua_play(
+/// [`NoteskinPlay::load_lua`]), giving the host its turns with `pause`
+/// (none: to its end on this thread); why it could not.
+#[allow(clippy::too_many_arguments)]
+async fn lua_play(
     folders: &[Folder],
     game: &str,
     name: &str,
@@ -412,8 +417,9 @@ fn lua_play(
     seed: u64,
     layout: &Layout,
     images: &dyn Images,
-) -> Result<Option<NoteskinPlay>, String> {
-    crate::block_on(NoteskinPlay::load_lua(
+    pause: Option<&mut Pause>,
+) -> Result<Option<NoteskinPlay>, LoadStop> {
+    NoteskinPlay::load_lua(
         folders,
         game,
         name,
@@ -422,8 +428,22 @@ fn lua_play(
         layout,
         images,
         clock(),
-        None,
-    ))
+        pause,
+    )
+    .await
+}
+
+/// A turn of the host in a load ([`Pause`]): the poll running the load
+/// ends there ([`Building::poll`]).
+fn host_turn() -> Pin<Box<dyn Future<Output = ()>>> {
+    let mut paused = false;
+    Box::pin(std::future::poll_fn(move |_| {
+        if std::mem::replace(&mut paused, true) {
+            Poll::Ready(())
+        } else {
+            Poll::Pending
+        }
+    }))
 }
 
 /// What readying a skin does off the UI thread ([`read`], `Send`): its
@@ -442,7 +462,7 @@ pub struct Read {
     env: Env,
     seed: u64,
     with_lua: bool,
-    lua_error: Option<String>,
+    lua_error: Option<LoadStop>,
     record_failures: bool,
     sizes: ProbeSizes,
     decoded: HashMap<(usize, String), Rgba>,
@@ -494,9 +514,10 @@ fn read_inner(
     let seed = hash_seed();
     let mut lua_error = None;
     let sizes = ProbeSizes::probe();
-    // First pass: which images the actors use.
+    // First pass: which images the actors use (on this thread, the
+    // reading's, to its end).
     if with_lua {
-        match lua_play(
+        match crate::block_on(lua_play(
             &folders,
             &chosen.game,
             &head,
@@ -504,13 +525,14 @@ fn read_inner(
             seed,
             layout,
             &sizes,
-        ) {
+            None,
+        )) {
             Ok(Some(_)) => {}
             Ok(None) => return None,
             Err(e) => lua_error = Some(e),
         }
     }
-    if NoteskinPlay::native_fallback(with_lua, lua_error.as_deref())
+    if NoteskinPlay::native_fallback(with_lua, lua_error.as_ref())
         && NoteskinPlay::new(&skin, layout, &sizes, true).is_none()
     {
         // Built natively it is nothing (a skin of components drawn by its
@@ -721,8 +743,80 @@ impl Read {
 }
 
 /// The skin [`read`] read, made for `layout` on this thread (its Lua's
-/// second pass, with the images' sizes).
-pub fn build(mut r: Read, layout: &Layout) -> Option<Prepared> {
+/// second pass, with the images' sizes), to its end: for tests and tools.
+/// The UI thread makes it in turns instead ([`Building`]).
+pub fn build(r: Read, layout: &Layout) -> Option<Prepared> {
+    crate::block_on(build_in(r, layout, None))
+}
+
+/// The longest a [`Building`] runs in one poll (a turn of the load may
+/// end past it, by at most `ddi_noteskin::lua::LOAD_TURN` and a step):
+/// the loop draws between polls.
+pub const BUILD_TURN: Duration = Duration::from_millis(6);
+
+/// A skin [`read`] read, being made for its layout on the UI thread (a
+/// skin's Lua stays on the thread it was made on) in turns: its Lua's
+/// second pass gives the loop its turn every `ddi_noteskin::lua::LOAD_TURN`
+/// or `LOAD_SLICE` fuel, and a poll runs for about [`BUILD_TURN`], so a
+/// skin, however its Lua behaves, never holds the window for longer.
+pub struct Building(Pin<Box<dyn Future<Output = Option<Prepared>>>>);
+
+impl Building {
+    pub fn new(r: Read, layout: &Layout) -> Building {
+        let layout = layout.clone();
+        Building(Box::pin(async move {
+            let mut pause = host_turn;
+            build_in(r, &layout, Some(&mut pause)).await
+        }))
+    }
+
+    /// Makes it on for about [`BUILD_TURN`]: the skin once made (`None`
+    /// inside: none to draw with).
+    pub fn poll(&mut self) -> Option<Option<Prepared>> {
+        let started = Instant::now();
+        let mut cx = Context::from_waker(Waker::noop());
+        loop {
+            match self.0.as_mut().poll(&mut cx) {
+                Poll::Ready(p) => return Some(p),
+                Poll::Pending if started.elapsed() >= BUILD_TURN => return None,
+                Poll::Pending => {}
+            }
+        }
+    }
+}
+
+/// A skin readied for the UI thread: read on a thread of its own
+/// ([`Reading`]), then made in turns ([`Building`]).
+pub struct Readying {
+    reading: Reading,
+    layout: Layout,
+    building: Option<Building>,
+}
+
+impl Readying {
+    pub fn new(reading: Reading, layout: &Layout) -> Readying {
+        Readying {
+            reading,
+            layout: layout.clone(),
+            building: None,
+        }
+    }
+
+    /// Moves it on: the skin once ready (`None` inside: none to draw
+    /// with).
+    pub fn poll(&mut self) -> Option<Option<Prepared>> {
+        if self.building.is_none() {
+            match self.reading.poll()? {
+                Some(read) => self.building = Some(Building::new(read, &self.layout)),
+                None => return Some(None),
+            }
+        }
+        self.building.as_mut()?.poll()
+    }
+}
+
+/// [`build`], giving the host its turns with `pause`.
+async fn build_in(mut r: Read, layout: &Layout, pause: Option<&mut Pause>) -> Option<Prepared> {
     let mut play = None;
     if r.with_lua && r.lua_error.is_none() {
         match lua_play(
@@ -733,7 +827,10 @@ pub fn build(mut r: Read, layout: &Layout) -> Option<Prepared> {
             r.seed,
             layout,
             &r.sizes,
-        ) {
+            pause,
+        )
+        .await
+        {
             Ok(p) => play = p,
             Err(e) => {
                 r.lua_error = Some(e);
@@ -749,14 +846,18 @@ pub fn build(mut r: Read, layout: &Layout) -> Option<Prepared> {
     if let Some(e) = &r.lua_error
         && r.record_failures
     {
-        crate::library::noteskins::lua_stopped(
-            &r.strike,
-            &format!("its Lua stopped while loading ({e}); drawn without it"),
-        );
+        // The shared rule: the clock alone is no strike
+        // (`ddi_noteskin::stops`).
+        crate::library::noteskins::lua_stopped(&r.strike, e.cause, &e.line());
     }
-    if play.is_none() && NoteskinPlay::native_fallback(r.with_lua, r.lua_error.as_deref()) {
+    if play.is_none() && NoteskinPlay::native_fallback(r.with_lua, r.lua_error.as_ref()) {
         let skin = Skin::load(&r.folders, &r.game, &r.name).ok()?;
         play = NoteskinPlay::new(&skin, layout, &r.sizes, true);
+        // Built so for the clock alone: a stand-in, tried again at its
+        // next readying.
+        if let Some(p) = &mut play {
+            p.mark_stand_in(r.lua_error.as_ref());
+        }
     }
     let Some(mut play) = play else {
         let why = match &r.lua_error {
@@ -773,7 +874,7 @@ pub fn build(mut r: Read, layout: &Layout) -> Option<Prepared> {
     }
     eprintln!("noteskin {}: {}", r.name, r.report.summary());
     Some(Prepared {
-        load_error: r.lua_error,
+        load_error: r.lua_error.map(|e| e.why),
         key: r.key,
         strike: r.strike,
         play,

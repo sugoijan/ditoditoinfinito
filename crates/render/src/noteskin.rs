@@ -9,7 +9,10 @@
 //! commands, queued commands and update functions through that Lua each
 //! frame, within [`FrameBudget`]; if the Lua stops (its budget, memory or
 //! a host limit), every element is the built-in skin's for the rest of
-//! the play ([`NoteskinPlay::lua_failure`]).
+//! the play ([`NoteskinPlay::lua_failure`]). A frame the clock cuts short
+//! only skips the rest of that frame's Lua; a play whose frames it keeps
+//! cutting rests its Lua, what it drew holding, for the rest of that play
+//! ([`ddi_noteskin::stops::FRAME_RULE`], [`NoteskinPlay::lua_resting`]).
 
 mod hold_material;
 mod judgment_links;
@@ -27,6 +30,7 @@ use ddi_noteskin::lua::{
 };
 use ddi_noteskin::metrics::{NoteDisplay, Part, PartMetrics};
 use ddi_noteskin::notes::{animation_percent, color_offset, note_type};
+pub use ddi_noteskin::stops::{Cause, LoadStop};
 use ddi_noteskin::{Button, Folder, LaneButton, Skin};
 
 use crate::actors2d;
@@ -385,13 +389,23 @@ pub struct NoteskinPlay {
     lua: Option<LuaSkin>,
     /// Lua warnings already copied to the problems.
     lua_seen: usize,
-    /// Why the skin's Lua stopped during the play, and whether only the
-    /// clock stopped it (the backstop: a stalled machine, not the skin).
-    lua_failure: Option<(String, bool)>,
+    /// Why the skin's Lua stopped during the play (by what it did: the
+    /// clock only cuts frames short, [`NoteskinPlay::lua_resting`]).
+    lua_failure: Option<String>,
     /// [`NoteskinPlay::take_lua_stop`] has told of the stop.
     lua_stop_taken: bool,
+    /// The play's frames the clock cut short
+    /// (`ddi_noteskin::stops::FRAME_RULE`), and whether
+    /// [`NoteskinPlay::take_lua_rest`] has told that the Lua rests.
+    lua_cuts: ddi_noteskin::stops::FrameCuts,
+    lua_rest_taken: bool,
     /// Fuel the skin's Lua spent in the last frame, and at most in one.
     lua_fuel: (u64, u64),
+    /// Fuel and seconds of the host's clock its Lua spent loading.
+    lua_load: (u64, f64),
+    /// Built natively because its Lua's load ran out of time
+    /// ([`NoteskinPlay::stand_in`]).
+    stand_in: bool,
     /// A skin in StepMania 3.9's format: its explosion rows take the
     /// score with the row's name (`ddi_noteskin::legacy`).
     legacy: bool,
@@ -836,10 +850,12 @@ impl Lane {
 }
 
 /// Plays commands and updates on elements: natively, or through the
-/// skin's Lua (its trees lent) until it fails.
+/// skin's Lua (its trees lent) until it fails or the clock cuts the frame
+/// short; nothing on the actors while the Lua rests (they hold as drawn).
 struct Commands<'a> {
     lua: Option<&'a mut LuaSkin>,
     failed: Option<Failure>,
+    rest: bool,
 }
 
 impl Commands<'_> {
@@ -848,7 +864,7 @@ impl Commands<'_> {
             return;
         };
         match &mut self.lua {
-            Some(lua) if self.failed.is_none() => {
+            Some(lua) if self.failed.is_none() && !self.rest => {
                 if let Err(f) = lua.play(a.id, name, params) {
                     self.failed = Some(f);
                 }
@@ -863,7 +879,7 @@ impl Commands<'_> {
             return;
         };
         match &mut self.lua {
-            Some(lua) if self.failed.is_none() => {
+            Some(lua) if self.failed.is_none() && !self.rest => {
                 if let Err(f) = lua.update(a.id, dt, clocks) {
                     self.failed = Some(f);
                 }
@@ -969,7 +985,7 @@ impl NoteskinPlay {
     /// Whether a play is built natively ([`NoteskinPlay::new`]): a skin
     /// with no Lua to run ([`ddi_noteskin::Skin::runs_lua`]), or one whose
     /// Lua stopped while loading ([`NoteskinPlay::load_lua`]).
-    pub fn native_fallback(with_lua: bool, lua_error: Option<&str>) -> bool {
+    pub fn native_fallback(with_lua: bool, lua_error: Option<&LoadStop>) -> bool {
         !with_lua || lua_error.is_some()
     }
 
@@ -981,9 +997,12 @@ impl NoteskinPlay {
     /// is the host's for the Lua's deadlines, in seconds; `pause` gives
     /// the host its turn between slices (none: the load runs straight
     /// through and never waits, so a caller may poll it to its end at
-    /// once). `Ok(None)` when the layout's lanes are not the skin's
-    /// buttons; why it could not otherwise (the caller then builds it
-    /// natively, [`NoteskinPlay::new`]).
+    /// once; given, the load holds the host for at most
+    /// `ddi_noteskin::lua::LOAD_TURN` at a time). `Ok(None)` when the
+    /// layout's lanes are not the skin's buttons; why it could not
+    /// otherwise, and whether by the clock alone (the caller then builds it
+    /// natively, [`NoteskinPlay::new`], a stand-in where it was the clock,
+    /// [`NoteskinPlay::mark_stand_in`]).
     #[allow(clippy::too_many_arguments)]
     pub async fn load_lua(
         folders: &[Folder],
@@ -995,8 +1014,8 @@ impl NoteskinPlay {
         images: &dyn Images,
         clock: Box<dyn FnMut() -> f64>,
         mut pause: Option<&mut Pause>,
-    ) -> Result<Option<NoteskinPlay>, String> {
-        let loaded = Skin::load(folders, game, name).map_err(|e| e.to_string())?;
+    ) -> Result<Option<NoteskinPlay>, LoadStop> {
+        let loaded = Skin::load(folders, game, name).map_err(|e| LoadStop::skin(e.to_string()))?;
         // Lanes no skin draws (`Skin::lane_button`).
         if layout.lanes.iter().any(|l| loaded.lane_button(l).is_none()) {
             return Ok(None);
@@ -1014,10 +1033,10 @@ impl NoteskinPlay {
             pause.as_deref_mut(),
         )
         .await
-        .map_err(|e| e.to_string())?;
+        .map_err(|e| LoadStop::of(&e))?;
         NoteskinPlay::with_lua(lua, layout, images, true, pause)
             .await
-            .map_err(|e| e.to_string())
+            .map_err(|e| LoadStop::of(&e))
     }
 
     /// Builds every lane's elements through the skin's Lua, giving the host
@@ -1080,7 +1099,9 @@ impl NoteskinPlay {
             lane.turn(lane_button.turn);
         }
         let name = lua.skin().name.clone();
+        let load = (lua.fuel_used(), lua.seconds_used());
         let mut play = NoteskinPlay::from_lanes(name, lanes, textures, notes, srgb, Some(lua));
+        play.lua_load = load;
         if let Some(lua) = &play.lua {
             for w in lua.warnings() {
                 if !play.notes.contains(&w) {
@@ -1253,7 +1274,11 @@ impl NoteskinPlay {
             lua_seen: 0,
             lua_failure: None,
             lua_stop_taken: false,
+            lua_cuts: Default::default(),
+            lua_rest_taken: false,
             lua_fuel: (0, 0),
+            lua_load: (0, 0.0),
+            stand_in: false,
             legacy: false,
             materials: Vec::new(),
             presses: Vec::new(),
@@ -1288,27 +1313,64 @@ impl NoteskinPlay {
             .unwrap_or_default()
     }
 
-    /// Why the skin's Lua stopped during the play, if it did.
+    /// Why the skin's Lua stopped during the play, if it did (by what it
+    /// did: held against it, `ddi_noteskin::stops`).
     pub fn lua_failure(&self) -> Option<&str> {
-        self.lua_failure.as_ref().map(|(m, _)| m.as_str())
+        self.lua_failure.as_deref()
     }
 
-    /// Whether the skin's Lua stopped on the clock alone (not its fuel,
-    /// memory or a host limit): a slow or stalled machine, not the skin.
-    pub fn lua_stopped_on_clock(&self) -> bool {
-        self.lua_failure.as_ref().is_some_and(|(_, clock)| *clock)
-    }
-
-    /// Why the skin's Lua stopped, and whether on the clock alone
-    /// ([`NoteskinPlay::lua_stopped_on_clock`]), the first time it is
-    /// asked once it has: a shell reports a stop once per play it
-    /// installs, a retry's included.
-    pub fn take_lua_stop(&mut self) -> Option<(&str, bool)> {
-        let (why, clock) = self.lua_failure.as_ref()?;
+    /// Why the skin's Lua stopped, the first time it is asked once it has:
+    /// a shell reports a stop once per play it installs, a retry's
+    /// included.
+    pub fn take_lua_stop(&mut self) -> Option<&str> {
+        let why = self.lua_failure.as_deref()?;
         if std::mem::replace(&mut self.lua_stop_taken, true) {
             return None;
         }
-        Some((why.as_str(), *clock))
+        Some(why)
+    }
+
+    /// Whether the skin's Lua rests for the rest of this play: the clock
+    /// cut [`ddi_noteskin::stops::CUTS_BEFORE_REST`] of its frames short
+    /// (`ddi_noteskin::stops::FRAME_RULE`). Its actors hold as they were
+    /// drawn; the play's next start (a retry) runs it again. Never held
+    /// against the skin.
+    pub fn lua_resting(&self) -> bool {
+        self.lua.is_some() && self.lua_cuts.rests()
+    }
+
+    /// Frames of this play the clock cut short.
+    pub fn lua_cuts(&self) -> u32 {
+        self.lua_cuts.cuts()
+    }
+
+    /// Whether the Lua has begun to rest ([`NoteskinPlay::lua_resting`]),
+    /// once a play: for the shell's log.
+    pub fn take_lua_rest(&mut self) -> bool {
+        self.lua_resting() && !std::mem::replace(&mut self.lua_rest_taken, true)
+    }
+
+    /// Fuel and seconds of the host's clock the skin's Lua spent loading
+    /// it (the pass that built it).
+    pub fn lua_load_cost(&self) -> (u64, f64) {
+        self.lua_load
+    }
+
+    /// Whether this is a stand-in: the skin built natively because the
+    /// clock stopped its Lua's load (the backstop, on a slow or busy
+    /// device; `ddi_noteskin::stops`), not the skin as it is. Nothing is
+    /// to keep it as the skin (a chooser's still), and its next readying
+    /// tries the Lua again.
+    pub fn stand_in(&self) -> bool {
+        self.stand_in
+    }
+
+    /// Marks the play a stand-in ([`NoteskinPlay::stand_in`]), as the
+    /// shells do when they build it natively after `stop`, the load's;
+    /// whether it is.
+    pub fn mark_stand_in(&mut self, stop: Option<&LoadStop>) -> bool {
+        self.stand_in = stop.is_some_and(|s| s.cause == Cause::Clock);
+        self.stand_in
     }
 
     /// Fuel the skin's Lua spent in the last frame, and the most in one.
@@ -1696,6 +1758,9 @@ impl NoteskinPlay {
         self.last_note_positions.clear();
         self.timer = 0.0;
         self.rest_receptors = None;
+        // A new play: its Lua runs again (`ddi_noteskin::stops::FRAME_RULE`).
+        self.lua_cuts = Default::default();
+        self.lua_rest_taken = false;
     }
 
     /// Actor commands that went wrong while playing (capped).
@@ -1743,7 +1808,9 @@ impl NoteskinPlay {
                 lane.explosion_rotation = a.base_rotation[2];
             }
         }
-        if let Some(lua) = &mut self.lua {
+        // Resting, the Lua runs nothing and holds no tree.
+        let resting = self.lua_cuts.rests();
+        if let Some(lua) = self.lua.as_mut().filter(|_| !resting) {
             lua.begin_frame(
                 Position {
                     seconds: frame.song_time,
@@ -1762,7 +1829,7 @@ impl NoteskinPlay {
         }
         let failed = self.play_frame(frame, events, reverse);
         self.last_note_positions.clear();
-        if let Some(lua) = &mut self.lua {
+        if let Some(lua) = self.lua.as_mut().filter(|_| !resting) {
             for lane in &mut self.lanes {
                 for e in lane.elements_mut() {
                     if let Element::Actor(a) = e {
@@ -1780,8 +1847,17 @@ impl NoteskinPlay {
                 }
             }
         }
-        if let Some(f) = failed {
-            self.stop_lua(&f);
+        match failed {
+            // The clock cut the frame short: the next runs again, unless
+            // it keeps doing so (`ddi_noteskin::stops::FRAME_RULE`).
+            Some(Failure::Deadline) => {
+                self.lua_cuts.frame(true);
+            }
+            Some(f) => self.stop_lua(&f),
+            None if self.lua.is_some() && !resting => {
+                self.lua_cuts.frame(false);
+            }
+            None => {}
         }
         let now = frame.song_time;
         if self.rest_receptors.is_none()
@@ -1801,7 +1877,7 @@ impl NoteskinPlay {
         self.lua = None;
         let message = format!("the skin's Lua stopped ({f}); the built-in skin is drawn");
         self.problems.messages.push(message.clone());
-        self.lua_failure = Some((message, matches!(f, Failure::Deadline)));
+        self.lua_failure = Some(message);
         for lane in self.lanes.iter_mut().chain(self.initial.iter_mut()) {
             for e in lane.elements_mut() {
                 *e = Element::BuiltIn;
@@ -1826,12 +1902,14 @@ impl NoteskinPlay {
             next_seq,
             legacy,
             last_note_positions,
+            lua_cuts,
             ..
         } = self;
         let legacy = *legacy;
         let mut cmd = Commands {
             lua: lua.as_mut(),
             failed: None,
+            rest: lua_cuts.rests(),
         };
         if !*started {
             *started = true;
@@ -4433,6 +4511,23 @@ mod tests {
         metrics: &str,
         env: Env,
     ) -> NoteskinPlay {
+        let mut t = 0.0;
+        let clock = Box::new(move || {
+            t += 1e-6;
+            t
+        });
+        lua_play_clocked(layout, tap, more, metrics, env, clock)
+    }
+
+    /// [`lua_play_env`] on the host's `clock`.
+    fn lua_play_clocked(
+        layout: &Layout,
+        tap: &str,
+        more: &[(&str, &str)],
+        metrics: &str,
+        env: Env,
+        clock: Box<dyn FnMut() -> f64>,
+    ) -> NoteskinPlay {
         let file = |name: &str, text: &str| (name.to_string(), text.to_string());
         let mut texts = vec![
             file("metrics.ini", metrics),
@@ -4470,16 +4565,12 @@ mod tests {
             texts,
         }];
         let skin = Skin::load(&folders, "dance", "live").unwrap().into_owned();
-        let mut t = 0.0;
         let lua = LuaSkin::new(
             skin,
             env,
             ddi_lua::Settings::default(),
             LoadBudget::default(),
-            Box::new(move || {
-                t += 1e-6;
-                t
-            }),
+            clock,
         )
         .unwrap();
         let mut f = std::pin::pin!(NoteskinPlay::with_lua(lua, layout, &NoImages, false, None));
@@ -5965,5 +6056,220 @@ mod tests {
         play.restart();
         assert!(!play.draws(1, LayerPart::Receptor));
         play.update(&frame(0.1, None), [].iter(), false);
+    }
+
+    /// Every bundled dance skin's Lua loads, on every layout a play draws
+    /// with it and with what a play asks of it (a battle's shocks too),
+    /// well within the load's fuel: `ddi_noteskin::lua::LOAD_FUEL`, whose
+    /// margin this keeps (round LT). `--nocapture` prints what each took.
+    #[test]
+    fn bundled_skins_load_well_within_their_fuel() {
+        use std::path::{Path, PathBuf};
+        struct Files(Vec<PathBuf>);
+        impl Images for Files {
+            fn size(&self, _: ddi_noteskin::Dir, _: &str) -> Option<(u32, u32)> {
+                Some((128, 128))
+            }
+            fn max_size(&self) -> u32 {
+                8192
+            }
+            fn components(
+                &self,
+                dir: ddi_noteskin::Dir,
+                path: &str,
+            ) -> Option<Result<Vec<ddi_noteskin::component::SvgComponent>, String>> {
+                let ddi_noteskin::Dir::Folder(i) = dir else {
+                    return None;
+                };
+                let text = std::fs::read_to_string(self.0.get(i)?.join(path)).ok()?;
+                Some(ddi_noteskin::component::components(&text))
+            }
+        }
+        fn walk(root: &Path, dir: &Path, out: &mut Vec<String>) {
+            for e in std::fs::read_dir(dir).into_iter().flatten().flatten() {
+                let p = e.path();
+                if p.is_dir() {
+                    walk(root, &p, out);
+                } else if let Ok(rel) = p.strip_prefix(root) {
+                    out.push(rel.to_string_lossy().replace('\\', "/"));
+                }
+            }
+        }
+        let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../assets/noteskins/dance");
+        let mut dirs: Vec<PathBuf> = std::fs::read_dir(&root)
+            .unwrap()
+            .flatten()
+            .map(|e| e.path())
+            .filter(|p| p.is_dir())
+            .collect();
+        dirs.sort();
+        let folders: Vec<Folder> = dirs
+            .iter()
+            .map(|dir| {
+                let mut files = Vec::new();
+                walk(dir, dir, &mut files);
+                files.retain(|f| f != "PROVENANCE.toml" && !f.starts_with('.'));
+                files.sort();
+                let texts = files
+                    .iter()
+                    .filter(|f| ddi_noteskin::import::kept_text(f))
+                    .map(|f| (f.clone(), std::fs::read_to_string(dir.join(f)).unwrap()))
+                    .collect();
+                Folder {
+                    game: "dance".into(),
+                    name: dir.file_name().unwrap().to_string_lossy().into_owned(),
+                    files,
+                    texts,
+                }
+            })
+            .collect();
+        let images = Files(dirs.clone());
+        let layouts: Vec<Layout> = [
+            "dance-single",
+            "dance-double",
+            "dance-solo",
+            "techno-single8",
+            "danoni-5",
+            "danoni-7",
+            "danoni-9A",
+            "danoni-9B",
+        ]
+        .into_iter()
+        .filter_map(Layout::builtin)
+        .collect();
+        let cx = &mut std::task::Context::from_waker(std::task::Waker::noop());
+        let mut most = (0, String::new());
+        let mut loaded = 0;
+        for folder in &folders {
+            for layout in &layouts {
+                for shocks in [false, true] {
+                    let env = Env {
+                        shocks,
+                        ..Env::default()
+                    }
+                    .for_skin("dance", layout);
+                    let start = std::time::Instant::now();
+                    let mut f = std::pin::pin!(NoteskinPlay::load_lua(
+                        &folders,
+                        "dance",
+                        &folder.name,
+                        env,
+                        7,
+                        layout,
+                        &images,
+                        Box::new(move || start.elapsed().as_secs_f64()),
+                        None,
+                    ));
+                    let std::task::Poll::Ready(r) = f.as_mut().poll(cx) else {
+                        panic!("waited without a pause");
+                    };
+                    let play = match r {
+                        Ok(Some(play)) => play,
+                        // Lanes it does not draw.
+                        Ok(None) => continue,
+                        Err(e) => panic!("{} on {}: {e}", folder.name, layout.id),
+                    };
+                    let (fuel, seconds) = play.lua_load_cost();
+                    loaded += 1;
+                    println!(
+                        "{:<18} {:<15} shocks {:<5} {:>10} fuel {:>8.1} ms of Lua",
+                        folder.name,
+                        layout.id,
+                        shocks,
+                        fuel,
+                        seconds * 1e3
+                    );
+                    if fuel > most.0 {
+                        most = (fuel, format!("{} on {}", folder.name, layout.id));
+                    }
+                }
+            }
+        }
+        println!("most: {} fuel ({})", most.0, most.1);
+        assert!(loaded > 10, "{loaded}");
+        // Dake on nine lanes, 7.9 million in round LT: 2.5 times under.
+        assert!(
+            most.0 <= ddi_noteskin::lua::LOAD_FUEL / 2,
+            "{} fuel ({}): within half the load's",
+            most.0,
+            most.1
+        );
+    }
+
+    /// `ddi_noteskin::stops::FRAME_RULE` (round LT): a frame the clock
+    /// cuts short skips the rest of its Lua and the next runs again; only
+    /// [`ddi_noteskin::stops::CUTS_BEFORE_REST`] of them rest the Lua for
+    /// the play, the tap holding where it was drawn, never a stop; the
+    /// next play runs it again. The clock is a seam: a late frame is one
+    /// whose readings jump a tenth of a second each.
+    #[test]
+    fn late_frames_cut_the_lua_short_and_only_repeated_ones_rest_it() {
+        use ddi_noteskin::stops::CUTS_BEFORE_REST;
+        let late = std::rc::Rc::new(std::cell::Cell::new(false));
+        let lag = late.clone();
+        let mut t = 0.0;
+        let clock = Box::new(move || {
+            t += if lag.get() { 0.1 } else { 1e-6 };
+            t
+        });
+        let mut play = lua_play_clocked(
+            &Layout::dance_single(),
+            "return Def.ActorFrame {\n\
+               InitCommand = function(self)\n\
+                 self:SetUpdateFunction(function(s)\n\
+                   local x = 0 for i = 1, 2000 do x = x + i end\n\
+                   s:x(GAMESTATE:GetSongBeat())\n\
+                 end)\n\
+               end;\n\
+               Def.Sprite { Texture = 'x.png' };\n\
+             }\n",
+            &[],
+            "[Global]\nFallbackNoteSkin=default\n",
+            Env::default(),
+            clock,
+        );
+        // The tap's update function (more than a step of the VM's) sets its
+        // x to the beat.
+        let tap_at = |play: &NoteskinPlay| actor(&play.lanes[1].tap).current().pos[0];
+        let mut song = 0.0;
+        let mut step = |play: &mut NoteskinPlay, is_late: bool| {
+            song += 0.25;
+            late.set(is_late);
+            play.update(&frame(song, None), [].iter(), false);
+            late.set(false);
+            song * 2.0
+        };
+        let beat = step(&mut play, false);
+        assert_eq!(tap_at(&play), beat as f32);
+        // One late frame: cut short, nothing more, and the next runs.
+        let before = tap_at(&play);
+        step(&mut play, true);
+        assert_eq!(play.lua_cuts(), 1);
+        assert!(play.runs_lua() && !play.lua_resting());
+        assert!(play.lua_failure().is_none() && play.take_lua_stop().is_none());
+        assert_eq!(tap_at(&play), before);
+        let beat = step(&mut play, false);
+        assert_eq!(tap_at(&play), beat as f32);
+        // Late frames now and then, and hundreds of good ones between.
+        for i in 0..400 {
+            step(&mut play, i == 200);
+        }
+        assert_eq!(play.lua_cuts(), CUTS_BEFORE_REST - 1);
+        assert!(!play.lua_resting());
+        // One more: it rests for the play, the tap holding.
+        step(&mut play, true);
+        assert!(play.lua_resting() && play.take_lua_rest() && !play.take_lua_rest());
+        let held = tap_at(&play);
+        for _ in 0..10 {
+            step(&mut play, false);
+        }
+        assert_eq!(tap_at(&play), held);
+        assert!(play.runs_lua() && play.lua_failure().is_none());
+        assert!(play.take_lua_stop().is_none());
+        // The next play runs it again.
+        play.restart();
+        assert!(!play.lua_resting());
+        let beat = step(&mut play, false);
+        assert_eq!(tap_at(&play), beat as f32);
     }
 }

@@ -80,8 +80,9 @@ struct Readied {
     still: Option<ddi_shell::generative::Still>,
     still_source: String,
     first_beat: Option<f64>,
-    /// The skin being read on its thread, for its layout.
-    skin: Option<(super::skins::Reading, ddi_chart::Layout)>,
+    /// The skin being read on its thread, then made in turns, for its
+    /// layout.
+    skin: Option<super::skins::Readying>,
     /// When its drawing was made (the pictures are waited for a while).
     view_made: Option<Instant>,
     /// A work's layers' contents, read on a thread.
@@ -1186,9 +1187,12 @@ impl Host {
                         // The results' line stops with them.
                         r.lingering = None;
                         // A skin whose Lua stopped is readied again (its Lua
-                        // tried again, or off after a second stop).
+                        // tried again, or off after a second stop), and so
+                        // is a stand-in for one whose load ran out of time.
                         if let (Some(v), Some(loaded)) = (r.view.as_ref(), r.loaded.clone())
-                            && v.noteskin().is_some_and(|n| n.lua_failure().is_some())
+                            && v
+                                .noteskin()
+                                .is_some_and(|n| n.lua_failure().is_some() || n.stand_in())
                         {
                             let settings = r.settings();
                             r.skin = read_skin(&loaded, &r.request, &settings, self.wake.clone());
@@ -1499,12 +1503,10 @@ impl Host {
                 view.add_stage_content(read);
             }
         }
-        if let Some((reading, layout)) = &r.skin
-            && let Some(read) = reading.poll()
+        if let Some(readying) = &mut r.skin
+            && let Some(ready) = readying.poll()
         {
-            let made = read
-                .and_then(|read| super::skins::build(read, layout))
-                .map(|p| (p.play, p.images, p.strike));
+            let made = ready.map(|p| (p.play, p.images, p.strike));
             view.set_noteskin(dev.device, dev.queue, made);
             view.start();
             r.skin = None;
@@ -2724,11 +2726,12 @@ fn read_skin(
     request: &Request,
     settings: &Settings,
     wake: Option<Arc<dyn Fn() + Send + Sync>>,
-) -> Option<(super::skins::Reading, ddi_chart::Layout)> {
+) -> Option<super::skins::Readying> {
     let shift = request.song_shift(settings);
     let stage = request.stage.as_ref().map(|o| o.may_have_shocks());
     let (wants, layout) = skin_wants(loaded, request.chart, settings, shift, stage)?;
-    Some((super::skins::Reading::first(wants, &layout, wake), layout))
+    let reading = super::skins::Reading::first(wants, &layout, wake);
+    Some(super::skins::Readying::new(reading, &layout))
 }
 
 /// Reads the song's pictures on threads; they come through the receiver.

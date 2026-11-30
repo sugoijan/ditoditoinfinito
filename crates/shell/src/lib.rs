@@ -164,18 +164,32 @@ pub fn apply_view(
     render.ghost = ghost.map(score_delta);
 }
 
+/// What became of a noteskin's Lua in a frame ([`update_noteskin`]).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum LuaNews<'a> {
+    /// It stopped, by what the skin did ([`NoteskinPlay::take_lua_stop`]):
+    /// held against the skin (`ddi_noteskin::stops`).
+    Stopped(&'a str),
+    /// The clock cut enough of the play's frames short that it rests for
+    /// the rest of this play ([`NoteskinPlay::take_lua_rest`]): never held
+    /// against the skin.
+    Rests,
+}
+
 /// The noteskin `play` for `frame`, with `player`'s events since its last.
-/// Why its Lua stopped, in the frame it did, and whether by a stall rather
-/// than the skin's fault ([`NoteskinPlay::take_lua_stop`]).
+/// What became of its Lua, in the frame it did ([`LuaNews`]).
 pub fn update_noteskin<'a>(
     play: &'a mut NoteskinPlay,
     frame: &ddi_engine::frame::Frame,
     player: &ddi_engine::player::Player,
     reverse: bool,
-) -> Option<(&'a str, bool)> {
+) -> Option<LuaNews<'a>> {
     let from = play.next_seq();
     play.update(frame, player.skin_events_since(from), reverse);
-    play.take_lua_stop()
+    if play.take_lua_rest() {
+        return Some(LuaNews::Rests);
+    }
+    play.take_lua_stop().map(LuaNews::Stopped)
 }
 
 /// Draws `ui` into `list`, shifted to its viewport and measured by

@@ -175,12 +175,13 @@ thread_local! {
     static BUNDLED_SKINS: RefCell<Option<Vec<StoredSkin>>> = const { RefCell::new(None) };
 }
 
-/// Bundled skins whose Lua stopped twice in this session have it off.
+/// Bundled skins whose Lua is off for the session (struck twice,
+/// `ddi_noteskin::stops`) have it off.
 fn with_session_stops(mut skins: Vec<StoredSkin>) -> Vec<StoredSkin> {
-    LUA_OFF.with(|off| {
-        let off = off.borrow();
+    STRIKES.with(|strikes| {
+        let strikes = strikes.borrow();
         for s in &mut skins {
-            s.lua_broken = off.get(&s.strike_key()).cloned();
+            s.lua_broken = strikes.off(&s.strike_key()).map(str::to_string);
         }
     });
     skins
@@ -214,14 +215,44 @@ pub(crate) async fn catalogue(db: Option<&Db>) -> Vec<StoredSkin> {
     skins
 }
 
-/// Every imported skin.
+/// Every imported skin. A mark that its Lua is off written by the clock
+/// alone, before `ddi_noteskin::stops::STRIKES_RULE`, is cleared from its
+/// record as it is read (`ddi_noteskin::stops::stored_mark_stands`); no
+/// mark written since is.
 pub(crate) async fn all(db: &Db) -> Result<Vec<StoredSkin>, String> {
-    Ok(db
+    let mut skins: Vec<StoredSkin> = db
         .entries(idb::NOTESKINS)
         .await?
         .into_iter()
         .filter_map(|(_, v)| serde_json::from_str(&v.as_string()?).ok())
-        .collect())
+        .collect();
+    let mut writes = Vec::new();
+    for s in &mut skins {
+        if s.lua_broken
+            .as_deref()
+            .is_some_and(|why| !ddi_noteskin::stops::stored_mark_stands(why))
+        {
+            s.lua_broken = None;
+            if let Ok(json) = serde_json::to_string(s) {
+                writes.push(Write::Put {
+                    store: idb::NOTESKINS,
+                    key: s.key(),
+                    value: JsValue::from_str(&json),
+                });
+            }
+        }
+    }
+    if !writes.is_empty() {
+        web_sys::console::info_1(
+            &format!(
+                "noteskins: {} mark(s) of a Lua off by the clock alone cleared",
+                writes.len()
+            )
+            .into(),
+        );
+        db.write(writes).await?;
+    }
+    Ok(skins)
 }
 
 /// The writes that store `skin` (replacing one of the same name).
@@ -324,7 +355,7 @@ async fn read_choices() -> Result<Choices, String> {
         parameters,
         skins,
         complete,
-        default_lua_off: LUA_OFF.with(|off| off.borrow().get(INFINITO).cloned()),
+        default_lua_off: STRIKES.with(|s| s.borrow().off(INFINITO).map(str::to_string)),
     })
 }
 
@@ -423,7 +454,7 @@ async fn lua_summary(
         }
         Ok(None) => SkinDrawn::NoLanes,
         Err(e) => SkinDrawn::LuaStopped {
-            error: e,
+            error: e.why,
             without: native_summary(skin, button),
         },
     }
@@ -517,11 +548,18 @@ pub(crate) type Wanted = Rc<dyn Fn() -> bool>;
 fn load_clock(wanted: Wanted, done: Rc<Cell<bool>>) -> Box<dyn FnMut() -> f64> {
     let mut host = clock();
     let mut ahead = 0.0;
+    // TESTING ONLY: `window.__DDI_LUA_CLOCK_SCALE`, the Lua seeing time
+    // pass that many times as fast, as on a machine that much slower
+    // (desktop's `scale_load_clock_for_tests`).
+    let scale = crate::web::testing_number("__DDI_LUA_CLOCK_SCALE")
+        .filter(|s| s.is_finite() && *s > 0.0)
+        .unwrap_or(1.0);
+    let start = host();
     Box::new(move || {
         if !done.get() && !wanted() {
             ahead += 3600.0;
         }
-        host() + ahead
+        start + (host() - start) * scale + ahead
     })
 }
 
@@ -592,25 +630,28 @@ pub(crate) async fn add_missing_texts(db: &Db, skin: &mut StoredSkin) -> bool {
 }
 
 thread_local! {
-    /// Skins whose Lua stopped once in this session.
-    static STOPPED_ONCE: RefCell<std::collections::HashSet<String>> = RefCell::default();
-    /// Bundled skins whose Lua is off for the session, and why.
-    static LUA_OFF: RefCell<HashMap<String, String>> = RefCell::default();
+    /// The session's strikes against skins' Lua (`ddi_noteskin::stops`):
+    /// a bundled skin's Lua off for the session is kept here alone.
+    static STRIKES: RefCell<ddi_noteskin::stops::Strikes> = RefCell::default();
 }
 
-/// Skin `key`'s Lua stopped (at a load or in a play) because of `why`:
-/// the next play tries again; the second time its Lua is turned off and
-/// the record says why (a bundled skin's for the session).
-pub(crate) async fn lua_stopped(key: &str, why: &str) {
+/// Skin `key`'s Lua stopped (at a load or in a play) by `cause`, `why`
+/// saying so, by the shared rule (`ddi_noteskin::stops::Strikes`): the
+/// clock alone is no strike; the next play tries again; at the second
+/// strike its Lua is turned off and an imported skin's record says why
+/// (a bundled skin's for the session).
+pub(crate) async fn lua_stopped(key: &str, cause: ddi_noteskin::stops::Cause, why: &str) {
+    use ddi_noteskin::stops::{Keeping, Verdict};
     web_sys::console::warn_1(&format!("noteskin {key}: {why}").into());
     let key = strike_key(key);
     let key = key.as_str();
-    let again = STOPPED_ONCE.with(|s| !s.borrow_mut().insert(key.to_string()));
-    if !again {
-        return;
-    }
-    if key.starts_with(BUNDLED) {
-        LUA_OFF.with(|off| off.borrow_mut().insert(key.to_string(), why.to_string()));
+    let keeping = if key.starts_with(BUNDLED) {
+        Keeping::Run
+    } else {
+        Keeping::Stored
+    };
+    let verdict = STRIKES.with(|s| s.borrow_mut().stopped(key, cause, why, keeping));
+    if verdict != (Verdict::Off { mark: true }) {
         return;
     }
     let Ok(db) = Db::open().await else {
@@ -1295,7 +1336,7 @@ fn hash_seed() -> u64 {
 /// Forgets that skin `key`'s Lua stopped in this session (it was imported
 /// again).
 pub(crate) fn forget_stops(key: &str) {
-    STOPPED_ONCE.with(|s| s.borrow_mut().remove(key));
+    STRIKES.with(|s| s.borrow_mut().forget(key));
 }
 
 /// Readies the first of `wants` one can pick ([`ddi_shell::first_there`]:
@@ -1515,7 +1556,7 @@ async fn prepare_until(
             Err(e) => lua_error = Some(e),
         }
     }
-    if NoteskinPlay::native_fallback(with_lua, lua_error.as_deref()) {
+    if NoteskinPlay::native_fallback(with_lua, lua_error.as_ref()) {
         NoteskinPlay::new(&skin, layout, &sizes, true)?;
     }
     let mut bitmaps: HashMap<(usize, String), ImageBitmap> = HashMap::new();
@@ -1585,14 +1626,17 @@ async fn prepare_until(
         }
     }
     if let Some(e) = &lua_error {
-        lua_stopped(
-            key,
-            &format!("its Lua stopped while loading ({e}); drawn without it"),
-        )
-        .await;
+        // The shared rule: the clock alone is no strike
+        // (`ddi_noteskin::stops`).
+        lua_stopped(key, e.cause, &e.line()).await;
     }
-    if play.is_none() && NoteskinPlay::native_fallback(with_lua, lua_error.as_deref()) {
+    if play.is_none() && NoteskinPlay::native_fallback(with_lua, lua_error.as_ref()) {
         play = NoteskinPlay::new(&skin, layout, &sizes, true);
+        // Built so for the clock alone: a stand-in, tried again at its
+        // next readying.
+        if let Some(p) = &mut play {
+            p.mark_stand_in(lua_error.as_ref());
+        }
     }
     let Some(mut play) = play else {
         for b in bitmaps.values() {

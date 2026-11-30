@@ -67,7 +67,7 @@ impl PlayHost for Browser {
     fn lua_stopped(&mut self, key: &str, why: &str) {
         let (key, why) = (key.to_string(), why.to_string());
         wasm_bindgen_futures::spawn_local(async move {
-            crate::noteskins::lua_stopped(&key, &why).await;
+            crate::noteskins::lua_stopped(&key, ddi_noteskin::stops::Cause::Skin, &why).await;
         });
     }
 
@@ -930,6 +930,13 @@ impl GameLoop {
                 "fuel": fuel,
                 "max_fuel": max_fuel,
                 "stopped": n.lua_failure(),
+                // `ddi_noteskin::stops::FRAME_RULE`: frames the clock cut
+                // short, and whether it rests for the play.
+                "cuts": n.lua_cuts(),
+                "resting": n.lua_resting(),
+                // Built natively because its load ran out of time.
+                "standIn": n.stand_in(),
+                "loadFuel": n.lua_load_cost().0,
             },
         })
     }

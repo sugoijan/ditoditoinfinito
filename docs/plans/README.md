@@ -344,7 +344,10 @@ so.
   with presentation extensions 2026-10-20 (`HoldUseDroppedState`,
   `HitX`/`HitY`, `TapJudgmentsPerNote`). Left: native ops for simple
   commands, modfiles (scripted backgrounds run on the same host since
-  2026-10-21, their own plan).
+  2026-10-21, their own plan). Round LT (2026-11-30): a slow device no
+  longer costs a skin its Lua ("Slowness is not the skin's":
+  `lua-strikes-v1`, `lua-frame-v1`, loads limited by their fuel in
+  turns).
 - [Hardening a fork of piccolo](piccolo-fork.md) (2026-10-11): done;
   published as `lunita` on crates.io. The brief and definition of done for
   the sandboxed VM.

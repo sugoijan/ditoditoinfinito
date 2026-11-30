@@ -141,7 +141,7 @@ impl PlayHost for Desktop {
     }
 
     fn lua_stopped(&mut self, key: &str, why: &str) {
-        crate::library::noteskins::lua_stopped(key, why);
+        crate::library::noteskins::lua_stopped(key, ddi_noteskin::stops::Cause::Skin, why);
     }
 
     /// Drawn now (white, as a work's layers' text is drawn).

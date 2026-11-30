@@ -32,6 +32,7 @@ pub mod raster;
 pub mod recent;
 pub mod report;
 pub mod skin;
+pub mod stops;
 pub mod svg;
 
 pub use load::{Button, LaneButton, Resolved, Source};

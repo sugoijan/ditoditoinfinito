@@ -134,6 +134,13 @@ impl<T: Clone> Queue<T> {
         ready
     }
 
+    /// Forgets the still drawn as `key` shows: asked for again, it is
+    /// drawn again (a stand-in's, round LT).
+    fn forget(&mut self, key: &str) {
+        self.kept.remove(key);
+        self.order.retain(|k| k != key);
+    }
+
     fn tell(&self, ready: &[(String, T)]) {
         if let Some(d) = &self.drawn {
             d.borrow_mut().extend(ready.iter().map(|(s, _)| s.clone()));
@@ -475,8 +482,21 @@ impl<L: SkinLoad> Stills<L> {
                 preview.draw(device, queue, encoder, job.size, 0.0);
             }
         }
+        // A still of a stand-in (its skin built without the Lua its load
+        // ran out of time for, round LT) is given, never kept: asked for
+        // again, it is drawn again.
+        let stand_in = preview
+            .noteskin()
+            .is_some_and(ddi_render::noteskin::NoteskinPlay::stand_in);
         match preview.take_texture() {
-            Some(t) => self.queue.done(t),
+            Some(t) => {
+                let key = job.key.clone();
+                let ready = self.queue.done(t);
+                if stand_in {
+                    self.queue.forget(&key);
+                }
+                ready
+            }
             None => Vec::new(),
         }
     }
@@ -562,6 +582,25 @@ mod tests {
         );
         assert!(!q.pending());
         assert_eq!(again.drawn.borrow().len(), 2);
+    }
+
+    #[test]
+    fn a_stand_ins_still_is_given_and_drawn_again_when_asked_again() {
+        let mut q: Queue<u32> = Queue::default();
+        let w = wanted(&[Some("bundled:Infinito")]);
+        q.want(&w);
+        let key = q.next().map(|j| j.key.clone()).unwrap();
+        // Drawn from a stand-in (round LT): given now, then forgotten.
+        assert_eq!(q.done(5), [("still/0".to_string(), 5)]);
+        q.forget(&key);
+        // The next opening draws it again rather than give the stand-in's.
+        assert!(q.want(&wanted(&[Some("bundled:Infinito")])).is_empty());
+        assert!(q.pending());
+        q.done(6);
+        assert_eq!(
+            q.want(&wanted(&[Some("bundled:Infinito")])),
+            [("still/0".to_string(), 6)]
+        );
     }
 
     #[test]

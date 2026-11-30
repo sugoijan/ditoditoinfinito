@@ -785,6 +785,143 @@ fn a_frame_out_of_fuel_ends_the_lua() {
     assert!(!skin.lend(&mut Box::new(ddi_actor::Actor::new(Kind::Actor))));
 }
 
+/// A skin whose tap note's update function takes several of the VM's
+/// steps and sets its x to the beat (`crate::stops::FRAME_RULE`'s tests).
+fn steady() -> Vec<Folder> {
+    vec![folder(
+        "dance",
+        "steady",
+        &[
+            ("metrics.ini", "[Global]\nFallbackNoteSkin=default\n"),
+            (
+                "Down Tap Note.lua",
+                "return Def.ActorFrame {\n\
+                   InitCommand = function(self)\n\
+                     self:SetUpdateFunction(function(s)\n\
+                       local x = 0 for i = 1, 2000 do x = x + i end\n\
+                       s:x(GAMESTATE:GetSongBeat())\n\
+                     end)\n\
+                   end;\n\
+                 }\n",
+            ),
+        ],
+    )]
+}
+
+/// Round LT: in a play's frame the clock only cuts the frame short (the
+/// rest of its calls fail at once, nothing ends), and the next frame runs.
+#[test]
+fn a_frame_the_clock_cuts_short_is_not_the_end_of_the_lua() {
+    let skin = Skin::load(&steady(), "dance", "steady").unwrap().into_owned();
+    let late = Rc::new(std::cell::Cell::new(false));
+    let lag = late.clone();
+    let mut t = 0.0;
+    let mut lua = load(
+        skin,
+        Env::default(),
+        LoadBudget::default(),
+        Box::new(move || {
+            t += if lag.get() { 0.1 } else { 1e-6 };
+            t
+        }),
+    )
+    .unwrap();
+    let mut tap = boxed(&mut lua, "Tap Note");
+    let clocks = Clocks::default();
+    let frame = |lua: &mut LuaSkin, tap: &mut Box<ddi_actor::Actor>, beat: f64, is_late| {
+        lua.begin_frame(Position { seconds: beat / 2.0, beat }, FrameBudget::default());
+        assert!(lua.lend(tap));
+        late.set(is_late);
+        let r = lua.update(tap.id, 1.0 / 60.0, &clocks);
+        late.set(false);
+        // Anything later in the frame fails at once.
+        let again = lua.update(tap.id, 1.0 / 60.0, &clocks);
+        assert!(lua.reclaim(tap));
+        (r, again)
+    };
+    assert_eq!(frame(&mut lua, &mut tap, 1.0, false), (Ok(()), Ok(())));
+    assert_eq!(tap.current().pos[0], 1.0);
+    let (r, again) = frame(&mut lua, &mut tap, 2.0, true);
+    assert_eq!((r, again), (Err(Failure::Deadline), Err(Failure::Deadline)));
+    assert!(lua.frame_cut());
+    // Nothing ended: no failure kept, and the next frame runs.
+    assert_eq!(lua.failure(), None);
+    assert_eq!(frame(&mut lua, &mut tap, 3.0, false), (Ok(()), Ok(())));
+    assert!(!lua.frame_cut());
+    assert_eq!(tap.current().pos[0], 3.0);
+}
+
+/// Round LT: a load's limit is its fuel; a clock running far slower than
+/// the work (a second for every reading) does not stop it, nor does a
+/// load in turns give the host its turn any less often than every
+/// [`LOAD_TURN`]; only the backstop (an hour of Lua) does, and that is
+/// the clock's alone (`crate::stops::Cause::Clock`).
+#[test]
+fn a_loads_limit_is_its_fuel_and_the_clock_only_a_backstop() {
+    let slow = || {
+        let mut t = 0.0;
+        Box::new(move || {
+            t += 1.0;
+            t
+        })
+    };
+    let mut lua = load(
+        Skin::load(&live(), "dance", "live").unwrap().into_owned(),
+        Env::default(),
+        LoadBudget::default(),
+        slow(),
+    )
+    .unwrap();
+    let mut textures = Textures::default();
+    for element in crate::load::ENGINE_ELEMENTS {
+        lua.element(Button::Down, element, &mut textures, &Sizes(vec![]))
+            .unwrap();
+    }
+    assert_eq!(lua.failure(), None);
+    // The five seconds a load had before would have stopped this one.
+    assert!(lua.seconds_used() > 5.0, "{}", lua.seconds_used());
+    // In turns: the host's turn once the turn's time passed, however
+    // little fuel it ran.
+    let turns = Rc::new(std::cell::Cell::new(0));
+    let counted = turns.clone();
+    let mut pause = move || -> Pin<Box<dyn Future<Output = ()>>> {
+        counted.set(counted.get() + 1);
+        Box::pin(std::future::ready(()))
+    };
+    let lua = now(LuaSkin::new_sliced(
+        Skin::load(&live(), "dance", "live").unwrap().into_owned(),
+        Env::default(),
+        Settings::default(),
+        LoadBudget::default(),
+        slow(),
+        Some(&mut pause),
+    ))
+    .unwrap();
+    assert!(
+        turns.get() as f64 >= lua.seconds_used() / 4.0,
+        "{} turns in {} s",
+        turns.get(),
+        lua.seconds_used()
+    );
+    // Past the backstop: stopped, by the clock alone.
+    let r = load(
+        Skin::load(&live(), "dance", "live").unwrap().into_owned(),
+        Env::default(),
+        LoadBudget::default(),
+        Box::new({
+            let mut t = 0.0;
+            move || {
+                t += LOAD_BACKSTOP;
+                t
+            }
+        }),
+    );
+    let Err(f) = r else {
+        panic!("loaded past the backstop");
+    };
+    assert_eq!(crate::stops::Cause::of(&f), crate::stops::Cause::Clock);
+}
+
 #[test]
 fn a_sliced_load_gives_the_host_turns() {
     use std::cell::Cell;

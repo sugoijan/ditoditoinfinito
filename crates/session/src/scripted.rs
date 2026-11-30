@@ -20,9 +20,13 @@
 //! - A foreground shows from its beat, with `On`, for as long as its tweens
 //!   then last, and is never shown again.
 //! - The whole play's scripts share one budget per frame; the first
-//!   failure that ends the VM (fuel, memory, the deadline, a host limit)
-//!   stops them all for the rest of the play ([`Scripts::stopped`]); a
-//!   command that errors is reported and the play goes on.
+//!   failure that ends the VM (fuel, memory, a host limit) stops them all
+//!   for the rest of the play ([`Scripts::stopped`]); a command that
+//!   errors is reported and the play goes on. A frame the clock cuts
+//!   short only skips the rest of that frame; a play whose frames it
+//!   keeps cutting rests them, as they were drawn, for the rest of that
+//!   play ([`Scripts::resting`], `ddi_noteskin::stops::FRAME_RULE`, as a
+//!   skin's).
 //!
 //! The shell gives each frame's song time; nothing here reaches the
 //! judging, the clock or the score.
@@ -38,10 +42,11 @@ use ddi_noteskin::skin::{Folder, Skin};
 use ddi_ui::state::settings::BackgroundFrame;
 
 /// What a song's scripts may spend loading, all together (the skins'
-/// load budget).
+/// load budget: the fuel decides, the clock only a backstop, never
+/// reached by an honest load on a slow device).
 pub const LOAD_BUDGET: LoadBudget = LoadBudget {
-    fuel: 20_000_000,
-    seconds: 5.0,
+    fuel: ddi_noteskin::lua::LOAD_FUEL,
+    seconds: ddi_noteskin::lua::LOAD_BACKSTOP,
 };
 
 /// What they may spend in one frame, all together: half a skin's, the
@@ -253,6 +258,9 @@ pub struct Scripts {
     /// Seconds of play, for effects on the timer clock.
     timer: f64,
     stopped: Option<Failure>,
+    /// The play's frames the clock cut short
+    /// (`ddi_noteskin::stops::FRAME_RULE`).
+    cuts: ddi_noteskin::stops::FrameCuts,
     notes: Vec<String>,
     /// StepMania's danger: wanted now ([`Scripts::set_danger`]), and as
     /// last told to the scripts.
@@ -400,6 +408,7 @@ impl Scripts {
             last: None,
             timer: 0.0,
             stopped: None,
+            cuts: Default::default(),
             notes,
             danger: false,
             danger_told: false,
@@ -413,6 +422,8 @@ impl Scripts {
         self.current = [None; LAYERS];
         self.last = None;
         self.timer = 0.0;
+        // A new play: resting scripts run again.
+        self.cuts = Default::default();
         if let Some(lua) = self.lua.as_mut() {
             lua.rewind_movies();
         }
@@ -449,6 +460,13 @@ impl Scripts {
     /// Why the scripts stopped, if they did: nothing is drawn after.
     pub fn stopped(&self) -> Option<&Failure> {
         self.stopped.as_ref()
+    }
+
+    /// Whether the scripts rest for the rest of this play: the clock cut
+    /// `ddi_noteskin::stops::CUTS_BEFORE_REST` of its frames short. What
+    /// they drew holds; the next play (a retry too) runs them again.
+    pub fn resting(&self) -> bool {
+        self.cuts.rests()
     }
 
     /// What the scripts noted while loading (classes not drawn here,
@@ -511,14 +529,15 @@ impl Scripts {
     /// the changes' commands, the foregrounds shown and hidden, every
     /// running script updated. `layers` are the play's schedules (the
     /// scripts [`Scripts::load`] was given, perhaps shifted by the song
-    /// offset). Returns why the scripts stopped, in the frame they did.
+    /// offset). Returns why the scripts stopped, in the frame they did (a
+    /// frame the clock cuts short is no stop: [`Scripts::resting`]).
     pub fn frame(
         &mut self,
         t: f64,
         beat: f64,
         layers: &[Vec<BgSegment>; LAYERS],
     ) -> Option<Failure> {
-        if self.stopped.is_some() {
+        if self.stopped.is_some() || self.cuts.rests() {
             return None;
         }
         let dt = self.last.map_or(0.0, |l| (t - l).max(0.0));
@@ -539,7 +558,18 @@ impl Scripts {
             .and_then(|()| self.step(t, dt, &clocks, layers));
         self.advance_movies();
         match stepped {
-            Ok(()) => None,
+            Ok(()) => {
+                if self.lua.is_some() {
+                    self.cuts.frame(false);
+                }
+                None
+            }
+            // The clock cut the frame short: the next runs again, unless
+            // it keeps doing so.
+            Err(Failure::Deadline) => {
+                self.cuts.frame(true);
+                None
+            }
             Err(f) => {
                 self.stopped = Some(f.clone());
                 Some(f)

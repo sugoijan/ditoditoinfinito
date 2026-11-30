@@ -114,15 +114,16 @@ pub fn all(folders: &[PathBuf]) -> Vec<DiskSkin> {
     out
 }
 
-/// Skins whose Lua stopped once in this run, and those whose Lua is off
-/// for it (stopped twice), with why, by [`DiskSkin::strike_key`].
+/// The run's strikes against skins' Lua, by [`DiskSkin::strike_key`]
+/// (`ddi_noteskin::stops`: the shared rule).
 #[derive(Default)]
 struct Stops {
-    once: std::collections::HashMap<String, String>,
-    off: std::collections::HashMap<String, String>,
+    strikes: ddi_noteskin::stops::Strikes,
     /// Loads that ended with no skin, with why (no strike: what a test
     /// that waited for a skin in vain says).
     failed: std::collections::HashMap<String, String>,
+    /// Stops of the clock alone, with why (no strike either).
+    clock: std::collections::HashMap<String, String>,
 }
 
 /// Skin `strike`'s load ended with no skin, because of `why`.
@@ -136,35 +137,45 @@ pub fn load_failed(strike: &str, why: &str) {
 static STOPS: std::sync::LazyLock<std::sync::Mutex<Stops>> =
     std::sync::LazyLock::new(Default::default);
 
-/// Skin `strike`'s Lua stopped (at a load or in a play) because of
-/// `why`: the next play tries again; the second time its Lua is off for
-/// the run (the web's rule for a bundled skin; a skin on disk can change
+/// Skin `strike`'s Lua stopped (at a load or in a play) by `cause`,
+/// `why` saying so: what it comes to by the shared rule
+/// (`ddi_noteskin::stops::Strikes`): the clock alone is no strike; the
+/// next play tries again; at the second strike its Lua is off for the
+/// run (the web's rule for a bundled skin; a skin on disk can change
 /// under us, so it is not kept past the run).
-pub fn lua_stopped(strike: &str, why: &str) {
+pub fn lua_stopped(
+    strike: &str,
+    cause: ddi_noteskin::stops::Cause,
+    why: &str,
+) -> ddi_noteskin::stops::Verdict {
+    use ddi_noteskin::stops::{Keeping, Verdict};
     eprintln!("noteskin {strike}: {why}");
     let Ok(mut s) = STOPS.lock() else {
-        return;
+        return Verdict::NotHeld;
     };
-    if s.once.insert(strike.to_string(), why.to_string()).is_none() {
-        return;
+    let verdict = s.strikes.stopped(strike, cause, why, Keeping::Run);
+    if verdict == Verdict::NotHeld {
+        s.clock.insert(strike.to_string(), why.to_string());
     }
-    s.off.insert(strike.to_string(), why.to_string());
+    verdict
 }
 
 /// Every skin whose Lua stopped in this run, with why (the last time),
-/// and whether it is off for the run: what a test that waited for a skin
-/// in vain says.
+/// and whether it is off for the run (a stop of the clock alone is never
+/// off): what a test that waited for a skin in vain says.
 pub fn lua_stops() -> Vec<(String, String, bool)> {
     let Ok(s) = STOPS.lock() else {
         return Vec::new();
     };
     let mut out: Vec<(String, String, bool)> = s
-        .once
-        .iter()
-        .map(|(k, why)| {
-            let why = s.off.get(k).unwrap_or(why).clone();
-            (k.clone(), why, s.off.contains_key(k))
-        })
+        .strikes
+        .struck()
+        .into_iter()
+        .chain(
+            s.clock
+                .iter()
+                .map(|(k, why)| (k.clone(), format!("on the clock alone: {why}"), false)),
+        )
         .chain(
             s.failed
                 .iter()
@@ -177,7 +188,7 @@ pub fn lua_stops() -> Vec<(String, String, bool)> {
 
 /// Why skin `strike`'s Lua is off, when it is.
 pub fn lua_off(strike: &str) -> Option<String> {
-    STOPS.lock().ok()?.off.get(strike).cloned()
+    STOPS.lock().ok()?.strikes.off(strike).map(str::to_string)
 }
 
 /// The dance and pump skins one can pick `(key, name)`, as the web
@@ -224,9 +235,15 @@ mod tests {
         let variant = skin("Strikes vivid", Some("Strikes"));
         // A variant's stops are its skin's.
         assert_eq!(variant.strike_key(), base.strike_key());
-        lua_stopped(&variant.strike_key(), "out of fuel");
+        use ddi_noteskin::stops::Cause;
+        lua_stopped(&variant.strike_key(), Cause::Skin, "out of fuel");
         assert_eq!(lua_off(&base.strike_key()), None);
-        lua_stopped(&base.strike_key(), "out of memory");
+        // The clock alone is never a strike (round LT).
+        for _ in 0..3 {
+            lua_stopped(&base.strike_key(), Cause::Clock, "took too long");
+        }
+        assert_eq!(lua_off(&base.strike_key()), None);
+        lua_stopped(&base.strike_key(), Cause::Skin, "out of memory");
         assert_eq!(
             lua_off(&base.strike_key()).as_deref(),
             Some("out of memory")

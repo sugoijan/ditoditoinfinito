@@ -24,21 +24,19 @@ use ddi_shell::field_preview::{SkinLoad, SkinSlot};
 use ddi_ui::screens::prompt_controls::Controls;
 use ddi_ui::state::settings::Settings;
 
-use crate::play::skins::{Prepared, Reading};
+use crate::play::skins::{Prepared, Reading, Readying};
 
 /// A skin read on its thread, made for its layout on the UI thread once
-/// in (the Lua's second pass).
+/// in, in turns (the Lua's second pass, `crate::play::skins::Building`).
 pub struct Load {
-    reading: Reading,
-    layout: Layout,
+    readying: Readying,
 }
 
 impl Load {
     /// Reads skin `key` for `layout`.
     pub fn start(key: &str, layout: &Layout, env: ddi_noteskin::lua::Env) -> Load {
         Load {
-            reading: Reading::start(key, layout, env, None),
-            layout: layout.clone(),
+            readying: Readying::new(Reading::start(key, layout, env, None), layout),
         }
     }
 }
@@ -46,8 +44,7 @@ impl Load {
 impl SkinLoad for Load {
     type Skin = Prepared;
     fn poll(&mut self) -> Option<Option<Prepared>> {
-        let read = self.reading.poll()?;
-        Some(read.and_then(|r| crate::play::skins::build(r, &self.layout)))
+        self.readying.poll()
     }
 }
 
@@ -160,6 +157,11 @@ impl Field {
             .as_ref()
             .and_then(FieldPreview::noteskin)
             .map(|n| n.name.clone())
+    }
+
+    /// The noteskin drawn (`None`: the built-in arrows; tests).
+    pub fn noteskin(&self) -> Option<&ddi_render::noteskin::NoteskinPlay> {
+        self.preview.as_ref().and_then(FieldPreview::noteskin)
     }
 
     /// The values the drawn noteskin's Lua reads for its parameters.

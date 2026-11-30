@@ -1459,16 +1459,15 @@ impl<H: PlayHost> PlayView<H> {
         let layer = self.noteskin.as_mut().map(|n| {
             // The skin's Lua stopped: the play goes on with the built-in
             // skin; the next one tries again, and the second stop turns
-            // its Lua off (a stall is not the skin's: not held against
-            // it).
-            if let Some((why, on_clock)) =
-                crate::update_noteskin(n, &frame, &session.player, render.reverse)
-            {
-                if on_clock {
-                    host.warn(&format!("noteskin {key}: {why}"));
-                } else {
-                    host.lua_stopped(key, why);
-                }
+            // its Lua off. A slow device's frames only rest it for the
+            // play, never held against the skin (`ddi_noteskin::stops`).
+            match crate::update_noteskin(n, &frame, &session.player, render.reverse) {
+                Some(crate::LuaNews::Stopped(why)) => host.lua_stopped(key, why),
+                Some(crate::LuaNews::Rests) => host.warn(&format!(
+                    "noteskin {key}: its Lua rests for this play (the clock cut {} frames short)",
+                    n.lua_cuts()
+                )),
+                None => {}
             }
             n as &mut dyn NoteLayer
         });
