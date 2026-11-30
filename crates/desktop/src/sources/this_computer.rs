@@ -943,10 +943,12 @@ fn read_song(
         &crate::library::legacy_text,
     )
     .ok()?;
-    // The chart's metadata as its folder was read: not read again.
-    let revision = files
-        .get(&c.chart)
-        .and_then(|f| Some(stamp_of(f.size, f.modified?)));
+    // The chart's metadata as its folder was read, else (none read then)
+    // the chart's own.
+    let revision = files.get(&c.chart).and_then(|f| match f.modified {
+        Some(modified) => Some(stamp_of(f.size, modified)),
+        None => std::fs::metadata(&f.path).ok().map(|m| stamp(&m)),
+    });
     let id = item_id(&dir.display().to_string());
     Some(found(
         id,

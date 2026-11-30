@@ -829,3 +829,34 @@ fn a_work_of_several_songs_is_one_item_of_all_their_charts() {
     assert_eq!(titles(&search(&mut host, "", style)), ["Two Songs"]);
     let _ = std::fs::remove_dir_all(root);
 }
+
+/// A song's revision is its chart's size and time: from the metadata its
+/// folder was read with, or, where an entry gave none, from the chart's
+/// own (the same value).
+#[test]
+fn a_charts_revision_without_its_entrys_metadata_is_its_own() {
+    let root = scratch("revision");
+    let dir = root.join("Pack/Song");
+    song_at(&dir, "Song", "Someone", 4, false);
+    let files = |modified: bool| -> BTreeMap<RelPathBuf, SongFile> {
+        ["song.ssc", "song.wav"]
+            .into_iter()
+            .map(|n| {
+                let path = dir.join(n);
+                let meta = std::fs::metadata(&path).unwrap();
+                let file = SongFile {
+                    path,
+                    size: meta.len(),
+                    modified: modified.then(|| crate::library::files::modified(&meta)),
+                };
+                (RelPathBuf::from(format!("Pack/Song/{n}")), file)
+            })
+            .collect()
+    };
+    let want = Some(stamp(&std::fs::metadata(dir.join("song.ssc")).unwrap()));
+    let read = read_song(&dir, "Pack", files(true)).expect("a song");
+    assert_eq!(read.meta.revision, want);
+    let absent = read_song(&dir, "Pack", files(false)).expect("a song");
+    assert_eq!(absent.meta.revision, want);
+    let _ = std::fs::remove_dir_all(root);
+}
