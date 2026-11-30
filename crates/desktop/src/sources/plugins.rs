@@ -21,7 +21,7 @@ use ddi_source_host::protocol::{Capability, InputKind, VERSIONS};
 use ddi_source_host::switches::Switches;
 use ddi_ui::screens::options_plugins::{Can, PluginView, PluginsView, Refusal, RefusedView, State};
 
-use super::{Setting, Sources, this_computer};
+use super::{Setting, Sources};
 use crate::songs::Songs;
 
 /// What the plugins folder held when last read.
@@ -53,12 +53,7 @@ pub fn scan() -> Scan {
     }
 }
 
-/// The plugins switched on, as the switches' file says.
-pub fn switched_on() -> BTreeSet<String> {
-    super::switches_path()
-        .map(|p| Switches::read(&p).on)
-        .unwrap_or_default()
-}
+pub use super::switched_on;
 
 /// What the section shows: `scan` as last read (`None`: being read for
 /// the first time), the switches, This computer's setting, what the
@@ -216,15 +211,8 @@ pub fn switch_this_computer(songs: Option<&Songs>, installed: &[Installed], on: 
     let made = match songs.sources.borrow_mut().as_mut() {
         Some(s) => {
             match (on, s.this_computer.is_some()) {
-                (true, false) => {
-                    let t = std::sync::Arc::new(this_computer::ThisComputer::new(folders.clone()));
-                    s.host.add_builtin(t.clone());
-                    s.this_computer = Some(t);
-                }
-                (false, true) => {
-                    s.host.remove_builtin(this_computer::ID);
-                    s.this_computer = None;
-                }
+                (true, false) => s.add_this_computer(folders.clone()),
+                (false, true) => s.remove_this_computer(),
                 _ => {}
             }
             true

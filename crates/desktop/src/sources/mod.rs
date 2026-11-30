@@ -91,9 +91,7 @@ impl Sources {
     /// `wake` wakes the event loop with their news.
     pub fn start(wake: Option<Arc<dyn Fn() + Send + Sync>>) -> Option<Sources> {
         let setting = Setting::load();
-        let on = switches_path()
-            .map(|p| Switches::read(&p).on)
-            .unwrap_or_default();
+        let on = switched_on();
         if !setting.this_computer && on.is_empty() {
             return None;
         }
@@ -150,15 +148,27 @@ impl Sources {
         // plugin may start: the cache's cap never takes one from a
         // plugin running (`crate::cache`).
         crate::cache::keep(&config.plugin_cache);
-        let mut host = Host::new(config, installed, on, store, wake);
-        let this_computer = folders.map(|f| Arc::new(this_computer::ThisComputer::new(f)));
-        if let Some(t) = &this_computer {
-            host.add_builtin(t.clone());
+        let mut sources = Sources {
+            host: Host::new(config, installed, on, store, wake),
+            this_computer: None,
+        };
+        if let Some(folders) = folders {
+            sources.add_this_computer(folders);
         }
-        Sources {
-            host,
-            this_computer,
-        }
+        sources
+    }
+
+    /// This computer on `folders` given to the host and held.
+    pub fn add_this_computer(&mut self, folders: Vec<PathBuf>) {
+        let t = Arc::new(this_computer::ThisComputer::new(folders));
+        self.host.add_builtin(t.clone());
+        self.this_computer = Some(t);
+    }
+
+    /// This computer let go of by the host and gone.
+    pub fn remove_this_computer(&mut self) {
+        self.host.remove_builtin(this_computer::ID);
+        self.this_computer = None;
     }
 
     /// How far source `id`'s songs may go by its own level (a plugin's
@@ -200,6 +210,13 @@ pub fn plugins_dir() -> Option<PathBuf> {
 /// The switches' file, in the configuration folder.
 pub fn switches_path() -> Option<PathBuf> {
     crate::paths::config_dir().map(|c| c.join(ddi_source_host::switches::FILE))
+}
+
+/// The plugins switched on, as the switches' file says.
+pub fn switched_on() -> BTreeSet<String> {
+    switches_path()
+        .map(|p| Switches::read(&p).on)
+        .unwrap_or_default()
 }
 
 /// Fetched songs' folder, in the cache folder.
@@ -244,9 +261,7 @@ pub fn check() -> i32 {
         eprintln!("source check: no data folder");
         return 1;
     };
-    let on = switches_path()
-        .map(|p| Switches::read(&p).on)
-        .unwrap_or_default();
+    let on = switched_on();
     let found = ddi_source_host::discover(&plugins);
     let mut listed = Vec::new();
     let mut installed = Vec::new();
