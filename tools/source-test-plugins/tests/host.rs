@@ -1229,3 +1229,24 @@ fn a_cache_folder_fetch_that_fails_is_cancelled_or_is_refused_leaves_no_folder()
     assert_eq!(folders(&sources), Vec::<String>::new());
     assert_eq!(h.strikes("example"), 0);
 }
+
+/// A plugin on the SDK that unzips a pack made on a Mac into its cache
+/// folder (a `__MACOSX` entry, a `.DS_Store` beside the song) and answers
+/// the SDK's own count is taken, not struck as a liar (code review 2,
+/// plugins 3).
+#[test]
+fn a_cached_folder_with_what_a_mac_leaves_beside_its_song_is_taken() {
+    let mut r = plain("cached-mac", &[]);
+    let store = r.host.store().clone();
+    let h = &mut r.host;
+    let op = h.request("example", fetch("big-mac", Some(200 << 20)));
+    let events = until_end(h, op, LONG);
+    let Some(Event::Fetched { key, songs, .. }) = events.last() else {
+        panic!("{events:#?}")
+    };
+    assert_eq!(songs.len(), 1);
+    assert_eq!(songs[0].entry.title, "Generated Song 8");
+    let files = store.lock().unwrap().files(*key).unwrap();
+    assert!(files.paths().iter().all(|p| p.as_str().starts_with("Big Mac Song/")));
+    assert_eq!(h.strikes("example"), 0);
+}

@@ -23,6 +23,14 @@ pub fn id_problem(what: &str, id: &str) -> Option<String> {
 /// `:` or control character), at most [`MAX_PATH_BYTES`] and
 /// [`MAX_PATH_DEPTH`] parts.
 pub fn path_problem(path: &str) -> Option<&'static str> {
+    existing_path_problem(path)
+}
+
+/// Why `path`, a file that already is where it is (in a folder the host
+/// walks: a cached delivery, an item in place), is no path inside its
+/// item: [`path_problem`]'s rules but for what only a file yet to be
+/// written needs.
+pub fn existing_path_problem(path: &str) -> Option<&'static str> {
     if path.is_empty() || path.len() > MAX_PATH_BYTES {
         return Some("empty or too long");
     }

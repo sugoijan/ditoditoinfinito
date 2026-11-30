@@ -8,8 +8,10 @@
 //!   time;
 //! - browsed by pack; opened from a link (`https://songs.invalid/<pack>`);
 //! - fetched as streamed files, `pack-a.zip` as a zip, `big-song` into the
-//!   cache folder the game gives (its size is past the memory budget), and
-//!   `local` where it is, a folder in the plugin's data folder;
+//!   cache folder the game gives (its size is past the memory budget),
+//!   `big-mac` the same with what a macOS zip and Finder leave beside a
+//!   song (`__MACOSX/`, `.DS_Store`), and `local` where it is, a folder in
+//!   the plugin's data folder;
 //! - `slow-song` takes a while, telling progress and checking for a
 //!   cancel;
 //! - the three steps of how far a song may go (`reach`), each named by
@@ -241,6 +243,21 @@ impl Source for Example {
                     .ok_or_else(|| Failure::with(FailCode::TooLarge, "expected a cache folder"))?
                     .to_path_buf();
                 for (path, data) in song_files("Big Song", 7) {
+                    let file = dir.join(&path);
+                    std::fs::create_dir_all(file.parent().expect("a folder"))?;
+                    std::fs::write(file, data)?;
+                }
+                out.cached()
+            }
+            "big-mac" => {
+                let dir = out
+                    .cache_dir()
+                    .ok_or_else(|| Failure::with(FailCode::TooLarge, "expected a cache folder"))?
+                    .to_path_buf();
+                let mut files = song_files("Big Mac Song", 8);
+                files.push(("__MACOSX/Big Mac Song/._song.ssc".into(), b"fork".to_vec()));
+                files.push((".DS_Store".into(), b"finder".to_vec()));
+                for (path, data) in files {
                     let file = dir.join(&path);
                     std::fs::create_dir_all(file.parent().expect("a folder"))?;
                     std::fs::write(file, data)?;

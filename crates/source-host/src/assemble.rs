@@ -9,11 +9,12 @@
 use std::collections::BTreeMap;
 use std::io::{Read, Seek as _, SeekFrom, Write as _};
 use std::path::{Path, PathBuf};
+use std::time::{Duration, Instant};
 
 use ddi_library::path::{RelPath, RelPathBuf};
 use ddi_library::report::Finding;
 use ddi_library::zip::{self, Locate};
-use ddi_source_protocol::check::path_problem;
+use ddi_source_protocol::check::{existing_path_problem, path_problem};
 use ddi_source_protocol::limits::{MAX_FILES, MAX_PATH_DEPTH, MAX_SONGS};
 use ddi_source_protocol::{Deliver, Delivery};
 
@@ -281,16 +282,24 @@ impl Incoming {
                     return Err(lied("cached files"));
                 }
                 // The folder is the caller's to remove where it is refused.
-                let found = walk(path)?;
-                let sum: u64 = found.iter().map(|(_, _, n)| n).sum();
-                if found.is_empty() || found.len() != *files as usize || sum != *bytes {
+                // Its count is every regular file in it, whatever the item
+                // then passes over (a `__MACOSX` entry, a `.DS_Store`): a
+                // count of the files kept refused a truthful plugin and
+                // took one that left those out (code review 2, plugins 3).
+                let found = walk(path, true)?;
+                let sum = found.seen_bytes;
+                if found.seen != u64::from(*files) || sum != *bytes {
                     return Err(lied("cached files or bytes"));
+                }
+                if found.files.is_empty() {
+                    return Err(Reject::Unreadable("nothing in the folder is read".into()));
                 }
                 if !self.store.lock().is_ok_and(|mut s| s.reserve_disk(sum)) {
                     return Err(Reject::TooLarge);
                 }
                 Ok(Assembled {
                     files: found
+                        .files
                         .into_iter()
                         .map(|(rel, file, _)| (rel, Stored::Disk(file)))
                         .collect(),
@@ -304,12 +313,13 @@ impl Incoming {
                     return Err(lied("files"));
                 }
                 if path.is_dir() {
-                    let found = walk(path)?;
-                    if found.is_empty() {
+                    let found = walk(path, false)?;
+                    if found.files.is_empty() {
                         return Err(Reject::Unreadable("an empty folder".into()));
                     }
                     return Ok(Assembled {
                         files: found
+                            .files
                             .into_iter()
                             .map(|(rel, file, _)| (rel, Stored::Disk(file)))
                             .collect(),
@@ -561,43 +571,101 @@ fn expand(
     Ok(assembled)
 }
 
-/// A folder's files, as paths relative to it, their files and sizes: at
-/// most [`MAX_FILES`], [`MAX_PATH_DEPTH`] deep, links not followed, names
-/// that are not plain UTF-8 file names passed over.
-pub fn walk(root: &Path) -> Result<Vec<(RelPathBuf, PathBuf, u64)>, Reject> {
-    let mut out = Vec::new();
-    let mut stack = vec![(root.to_path_buf(), String::new(), 0usize)];
+/// How far [`walk`] goes, at most: the folders it opens, the entries it
+/// looks at and how long it takes (a folder a plugin names, `InPlace`, is
+/// any folder: walked on its plugin's thread, which reads none of its
+/// messages meanwhile).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct WalkLimits {
+    pub dirs: usize,
+    pub entries: usize,
+    pub time: Duration,
+}
+
+/// [`walk`]'s limits.
+pub const WALK: WalkLimits = WalkLimits {
+    dirs: MAX_FILES,
+    entries: 4 * MAX_FILES,
+    time: Duration::from_secs(5),
+};
+
+/// A folder walked: its files an item keeps, as paths relative to it,
+/// their files and sizes; and every regular file in it, kept or passed
+/// over, with their bytes.
+#[derive(Debug, Default)]
+pub struct Walked {
+    pub files: Vec<(RelPathBuf, PathBuf, u64)>,
+    pub seen: u64,
+    pub seen_bytes: u64,
+}
+
+/// A folder's files an item keeps: at most [`MAX_FILES`],
+/// [`MAX_PATH_DEPTH`] deep, links not followed, names that are not plain
+/// UTF-8 file names and those the library passes over left out. With
+/// `every`, the folders left out are walked too, for [`Walked::seen`]
+/// (a cached delivery's count is every regular file in its folder).
+/// Within [`WALK`], else too large.
+pub fn walk(root: &Path, every: bool) -> Result<Walked, Reject> {
+    walk_with(root, every, WALK)
+}
+
+/// [`walk`] within `limits`.
+pub fn walk_with(root: &Path, every: bool, limits: WalkLimits) -> Result<Walked, Reject> {
+    let started = Instant::now();
+    let mut out = Walked::default();
+    // A folder, its path in the item (`None`: left out, counted only) and
+    // its depth.
+    let mut stack = vec![(root.to_path_buf(), Some(String::new()), 0usize)];
+    let (mut dirs, mut entries) = (0usize, 0usize);
     while let Some((dir, prefix, depth)) = stack.pop() {
-        let entries = std::fs::read_dir(&dir).map_err(|e| Reject::Unreadable(e.to_string()))?;
-        for entry in entries.flatten() {
+        dirs += 1;
+        if dirs > limits.dirs || started.elapsed() >= limits.time {
+            return Err(Reject::TooLarge);
+        }
+        let read = std::fs::read_dir(&dir).map_err(|e| Reject::Unreadable(e.to_string()))?;
+        for entry in read.flatten() {
+            entries += 1;
+            if entries > limits.entries {
+                return Err(Reject::TooLarge);
+            }
             let Ok(kind) = entry.file_type() else {
                 continue;
             };
-            let Some(name) = entry.file_name().to_str().map(str::to_string) else {
-                continue;
+            let rel = match (&prefix, entry.file_name().to_str()) {
+                (Some(prefix), Some(name)) => {
+                    let rel = if prefix.is_empty() {
+                        name.to_string()
+                    } else {
+                        format!("{prefix}/{name}")
+                    };
+                    let kept = existing_path_problem(&rel).is_none()
+                        && !ddi_library::pack::is_ignored(&rel);
+                    kept.then_some(rel)
+                }
+                _ => None,
             };
-            let rel = if prefix.is_empty() {
-                name
-            } else {
-                format!("{prefix}/{name}")
-            };
-            if path_problem(&rel).is_some() || ddi_library::pack::is_ignored(&rel) {
-                continue;
-            }
             if kind.is_dir() {
-                if depth + 1 < MAX_PATH_DEPTH {
-                    stack.push((entry.path(), rel, depth + 1));
+                match rel {
+                    Some(rel) if depth + 1 < MAX_PATH_DEPTH => {
+                        stack.push((entry.path(), Some(rel), depth + 1));
+                    }
+                    _ if every => stack.push((entry.path(), None, depth + 1)),
+                    _ => {}
                 }
             } else if kind.is_file() {
-                if out.len() >= MAX_FILES {
-                    return Err(Reject::TooLarge);
-                }
                 let size = entry.metadata().map(|m| m.len()).unwrap_or(0);
-                out.push((RelPathBuf::from(rel), entry.path(), size));
+                out.seen += 1;
+                out.seen_bytes += size;
+                if let Some(rel) = rel {
+                    if out.files.len() >= MAX_FILES {
+                        return Err(Reject::TooLarge);
+                    }
+                    out.files.push((RelPathBuf::from(rel), entry.path(), size));
+                }
             }
         }
     }
-    out.sort_by(|a, b| a.0.cmp(&b.0));
+    out.files.sort_by(|a, b| a.0.cmp(&b.0));
     Ok(out)
 }
 
@@ -793,6 +861,112 @@ mod tests {
         assert_eq!(incoming.chunk("c.ogg", 10, 0, false, b"abcdef"), Err(Reject::TooLarge));
         drop(incoming);
         assert_eq!(store.lock().unwrap().usage().disk, 0);
+    }
+
+    /// A cache folder of a song with what a macOS zip and Finder leave
+    /// beside it, and a file deeper than an item's paths go.
+    fn mac_folder(name: &str) -> (PathBuf, u64, u64) {
+        let dir = std::env::temp_dir().join(format!("ddi-assemble-{name}-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let deep = (0..MAX_PATH_DEPTH).map(|n| n.to_string()).collect::<Vec<_>>().join("/");
+        let files: Vec<(String, &[u8])> = vec![
+            ("Song/song.ssc".into(), SSC.as_bytes()),
+            ("__MACOSX/Song/._song.ssc".into(), b"resource fork"),
+            (".DS_Store".into(), b"finder"),
+            ("Song/song.ssc.bak".into(), b"old"),
+            (format!("{deep}/x.ogg"), b"deep"),
+        ];
+        let mut bytes = 0;
+        for (path, data) in &files {
+            let file = dir.join(path);
+            std::fs::create_dir_all(file.parent().unwrap()).unwrap();
+            std::fs::write(file, data).unwrap();
+            bytes += data.len() as u64;
+        }
+        (dir, files.len() as u64, bytes)
+    }
+
+    /// A cached delivery is counted as every regular file in its folder,
+    /// whatever the item then passes over (code review 2, plugins 3): the
+    /// host once compared the plugin's count with the files it kept, so
+    /// a truthful plugin whose folder held a `__MACOSX` entry was refused
+    /// as a liar and struck, and one that left those out of its count
+    /// was taken. Both directions.
+    #[test]
+    fn a_cached_folder_is_counted_whole_and_its_item_keeps_what_reads() {
+        let store = store("cached", StoreLimits::default());
+        let (dir, files, bytes) = mac_folder("cached-truth");
+        let deliver = Deliver::CacheDir { path: dir.clone() };
+        let a = Incoming::new(store.clone())
+            .finish(
+                &Delivery::Cached {
+                    files: files as u32,
+                    bytes,
+                },
+                &deliver,
+                &ddi_library::legacy::none,
+            )
+            .unwrap();
+        let names: Vec<&str> = a.files.keys().map(|p| p.as_str()).collect();
+        assert_eq!(names, ["Song/song.ssc"]);
+        assert_eq!(a.disk, bytes, "the whole folder is the item's");
+        assert_eq!(store.lock().unwrap().usage().disk, bytes);
+        drop(a);
+        let _ = std::fs::remove_dir_all(&dir);
+        // Understated: the files it kept, the rest left out of the count.
+        let (dir, _, _) = mac_folder("cached-short");
+        let deliver = Deliver::CacheDir { path: dir.clone() };
+        let r = Incoming::new(store.clone()).finish(
+            &Delivery::Cached {
+                files: 1,
+                bytes: SSC.len() as u64,
+            },
+            &deliver,
+            &ddi_library::legacy::none,
+        );
+        assert!(matches!(r, Err(Reject::Violation(_))), "{r:?}");
+        // Overstated.
+        let r = Incoming::new(store.clone()).finish(
+            &Delivery::Cached {
+                files: files as u32 + 1,
+                bytes,
+            },
+            &deliver,
+            &ddi_library::legacy::none,
+        );
+        assert!(matches!(r, Err(Reject::Violation(_))), "{r:?}");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// A folder walked is bounded in the folders it opens and in its
+    /// time, as in its files (code review 2's suspicion: a folder a plugin
+    /// names with many folders and few files kept its thread walking,
+    /// reading none of its messages).
+    #[test]
+    fn a_walk_is_bounded_in_folders_and_time() {
+        let dir = std::env::temp_dir().join(format!("ddi-assemble-dirs-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        // As many folders as an item may have files, and the folder.
+        for n in 0..MAX_FILES {
+            std::fs::create_dir_all(dir.join(format!("d{n}"))).unwrap();
+        }
+        std::fs::write(dir.join("d0/song.ssc"), SSC).unwrap();
+        // The folder itself and all of these: one past the limit.
+        assert_eq!(walk(&dir, false).err(), Some(Reject::TooLarge));
+        let small = WalkLimits {
+            dirs: 3,
+            ..WALK
+        };
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(dir.join("a/b")).unwrap();
+        std::fs::write(dir.join("a/b/song.ssc"), SSC).unwrap();
+        assert_eq!(walk_with(&dir, false, small).unwrap().files.len(), 1);
+        let none = WalkLimits {
+            time: Duration::ZERO,
+            ..WALK
+        };
+        assert_eq!(walk_with(&dir, false, none).err(), Some(Reject::TooLarge));
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     /// An archive streamed to the cache folder (past the item's memory)
