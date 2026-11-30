@@ -47,9 +47,15 @@ pub(crate) enum SendProblem {
 }
 
 impl Connection {
-    /// Starts `executable` in `dir` at a lower priority than the game.
+    /// Starts `executable` in `dir` at a lower priority than the game,
+    /// without the game's own variables ([`games_own`]).
     pub(crate) fn spawn(executable: &Path, dir: &Path) -> std::io::Result<Connection> {
         let mut command = Command::new(executable);
+        for (name, _) in std::env::vars_os() {
+            if games_own(&name) {
+                command.env_remove(name);
+            }
+        }
         command
             .current_dir(dir)
             .stdin(Stdio::piped())
@@ -189,6 +195,19 @@ impl Drop for Connection {
     fn drop(&mut self) {
         self.kill();
     }
+}
+
+/// Whether the environment variable `name` is one the game reads, never
+/// given to a plugin: every `DDI_` variable, in any case (its secrets,
+/// `DDI_SHARE_TOKEN` the admin share token among them, its folders,
+/// `DDI_HOME`, and its testing and development switches; code review 2:
+/// a plugin inherited them all). What a program needs to run (`PATH`,
+/// `HOME`, the temporary folder, the locale, proxies, the system's own)
+/// is kept.
+pub(crate) fn games_own(name: &std::ffi::OsStr) -> bool {
+    name.as_encoded_bytes()
+        .get(..4)
+        .is_some_and(|p| p.eq_ignore_ascii_case(b"DDI_"))
 }
 
 /// `command` started, tried again while the file is still being written

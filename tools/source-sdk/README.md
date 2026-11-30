@@ -24,7 +24,14 @@ feature: a player installs yours by choice.
 - **It runs with the player's own access**, like plugins of other desktop
   software: it does its own network and file access, and the game does
   not confine it. If your plugin runs something untrusted (a downloaded
-  script, a site's player), confine that yourself.
+  script, a site's player), confine that yourself. It is started with
+  the player's environment less the game's own variables (every one
+  named `DDI_…`): `PATH`, `HOME`, the temporary folder, the locale and
+  proxy settings are there as for any program. Each time the game
+  starts it, it hashes your executable again and runs it only where it
+  is the program the player switched on (the SHA-256 shown); one
+  replaced since is not run until the player's Look again reads the
+  folder.
 - **Every capability is optional.** Implement what your source does:
   `open` (resolve what the player gives: a folder, a link, text),
   `search` (with filters you declare), `browse`, `describe` (an item's

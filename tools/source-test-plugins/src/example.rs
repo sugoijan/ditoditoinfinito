@@ -21,6 +21,10 @@
 //!   lowers its manifest's level, never raises it: under a manifest of
 //!   `reach = "play"`, `song-22` is played only.
 //!
+//! - `environment`, described, names what the process was given of the
+//!   game's environment (the host's tests: no `DDI_` variable, the
+//!   system's own kept).
+//!
 //! [`ExampleAs`] is the same source under another id (a manifest of its
 //! own beside it: another level, say).
 
@@ -214,6 +218,25 @@ impl Source for Example {
 
     fn describe(&self, _cx: &Context, id: &str) -> Outcome<ItemMeta> {
         match id {
+            "environment" => {
+                let mut ddi: Vec<String> = std::env::vars_os()
+                    .filter_map(|(k, _)| k.into_string().ok())
+                    .filter(|k| k.to_ascii_uppercase().starts_with("DDI_"))
+                    .collect();
+                ddi.sort();
+                let mut title = format!(
+                    "PATH={} HOME={} DDI={}",
+                    std::env::var_os("PATH").is_some(),
+                    std::env::var_os("HOME").is_some(),
+                    ddi.join(",")
+                );
+                title.truncate(400);
+                Ok(ItemMeta {
+                    id: id.into(),
+                    title,
+                    ..ItemMeta::default()
+                })
+            }
             "big-song" => Ok(ItemMeta {
                 id: id.into(),
                 kind: Some(ItemKind::Song),

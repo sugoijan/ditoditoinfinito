@@ -1658,8 +1658,9 @@ Rust and the browser are implementation details, not advertised features.
   `plugins/<id>/` (`installed`: the manifest, the executable in
   `bin/<arch>-<os>/`, its SHA-256), off until listed in the
   configuration folder's `plugins.json` (`switches`); each started as a
-  process of its own at a lower priority when first asked (`process`),
-  its executable hashed again before each start and not run where it is
+  process of its own at a lower priority when first asked (`process`;
+  without the game's own variables, every `DDI_` one, the admin share
+  token among them, the system's kept), its executable hashed again before each start and not run where it is
   not the program hashed (`Stop::ProgramChanged`: off for the run until
   the folder is read again),
   on a thread of its own (`supervisor`: every message held to the
