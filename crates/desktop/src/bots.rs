@@ -1133,6 +1133,9 @@ struct Bot {
     said: Said,
     /// Over (refused, closed, left): nothing more to do.
     done: bool,
+    /// Its store of the room's songs in use by this run, for an app open
+    /// on the same folder (`crate::cache::using`).
+    store_use: Option<crate::cache::Using>,
     /// Downloads the room's songs ahead (`--no-ahead`: not).
     ahead: bool,
     /// A kicked guest came back by its invite already (once).
@@ -1318,11 +1321,14 @@ impl Bot {
             StartRule::Preferred => StartRule::Level(u8::try_from(self.profile.level).unwrap_or(u8::MAX)),
             other => other,
         });
-        // Its own store of the room's songs (bots share the cache folder).
-        room.set_store(format!(
+        // Its own store of the room's songs (bots share the cache folder),
+        // in use while it plays: an app open on the same folder keeps it.
+        let store = format!(
             "{id}-{}",
             self.profile.name.to_lowercase().replace(' ', "-")
-        ));
+        );
+        self.store_use = crate::share::store_dir(&store).and_then(|d| crate::cache::using(&d));
+        room.set_store(store);
         room.set_ahead(Some(if self.ahead {
             ddi_ui::state::settings::RoomAhead::Everything
         } else {
@@ -1524,7 +1530,7 @@ impl Bot {
             LinkState::Closed => {
                 self.say("the room closed");
                 self.done = true;
-                Self::forget_store(room);
+                self.forget_store(room);
             }
             LinkState::OpenedElsewhere => {
                 self.say("the room was opened on another device; stopping");
@@ -1537,12 +1543,12 @@ impl Bot {
             LinkState::Left => {
                 self.say("left the room");
                 self.done = true;
-                Self::forget_store(room);
+                self.forget_store(room);
             }
             // Revision 18: removed by the host; back once by the invite
             // (a kick bans nobody).
             LinkState::Kicked => {
-                Self::forget_store(room);
+                self.forget_store(room);
                 if !self.came_back && matches!(self.role, Role::Guest(Some(_))) {
                     self.say("removed by the host; coming back by the invite");
                     self.came_back = true;
@@ -1561,14 +1567,17 @@ impl Bot {
             LinkState::NotAdmitted => {
                 self.say("not admitted to this room; leaving");
                 self.done = true;
-                Self::forget_store(room);
+                self.forget_store(room);
             }
         }
     }
 
     /// The bot's store of the room's songs deleted (the room left or
     /// ended), its size said.
-    fn forget_store(room: &SharedRoom) {
+    fn forget_store(&mut self, room: &SharedRoom) {
+        // Its use of the store over: deleted as any (an open app's start
+        // would keep it while it lasts, `crate::cache::using`).
+        self.store_use = None;
         let store = room.borrow().store();
         if let Some(dir) = crate::share::store_dir(&store) {
             let bytes = crate::share::folder_bytes(&dir);
@@ -2713,6 +2722,7 @@ pub fn run_with(o: Options, token: &str) -> i32 {
             matches: 0,
             said: Said::default(),
             done: false,
+            store_use: None,
             ahead: o.ahead,
             // Guest k's (from 1) songs to add: `--add ID:k`.
             adds: {

@@ -1484,8 +1484,10 @@ Rust and the browser are implementation details, not advertised features.
   play, least recently used first, only the kinds the app makes found by
   name (never the importer's build cache, `danoni-importer/`, nor any
   other name), never what is in use (`cache::keep`, `cache::hold`: mark
-  a thing before using it), by a rename into `.ddi-trash/` under that
-  lock, no link followed; Clear now on that screen. One app a data folder
+  a thing before using it; another process on the folder, a run with no
+  window, by a shared lock on the folder's `.ddi-users`, `cache::using`),
+  by a rename into `.ddi-trash/` under that lock, no link followed;
+  Clear now on that screen. One app a data folder
   (`instance.rs`; `docs/plans/desktop.md`, "One app a data folder"): a
   run that opens the window takes an OS file lock (the standard
   library's `File::try_lock`) on `instance.lock` in the config folder

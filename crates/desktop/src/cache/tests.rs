@@ -427,3 +427,61 @@ fn a_pass_yields_to_a_play_that_starts_during_it() {
     assert_eq!(d.freed, 2000);
     assert_eq!((left("shares"), left(plan::TRASH)), (0, 0));
 }
+
+/// Another process's use (the lock it holds shared on a `.ddi-users`
+/// file, as [`super::using`] takes it: here a lock this process does not
+/// know as its own) keeps what is under it: a pass and Clear now pass
+/// over it, the start's emptying of the rooms' stores keeps that store.
+#[test]
+fn another_process_s_use_keeps_what_it_uses() {
+    let root = folder("theirs");
+    file(&root.join("plugins/p/state"), 100);
+    file(&root.join("danoni/staging/job/out"), 100);
+    file(&root.join("rooms/theirs/S/0/song/a"), 100);
+    file(&root.join("rooms/left/S/0/song/a"), 100);
+    let theirs = |dir: &Path| {
+        let f = std::fs::File::create(dir.join(plan::USERS)).unwrap();
+        f.lock_shared().unwrap();
+        f
+    };
+    let plugins = theirs(&root.join("plugins"));
+    let danoni = theirs(&root.join("danoni"));
+    let store = theirs(&root.join("rooms/theirs"));
+    pass(&root, Some(0), NOW);
+    assert!(root.join("plugins/p/state").exists());
+    assert!(root.join("danoni/staging/job/out").exists());
+    assert!(super::discard_in(&root, &root.join("rooms"), true).unwrap());
+    assert!(
+        root.join("rooms/theirs/S/0/song/a").exists(),
+        "their store kept"
+    );
+    assert!(!root.join("rooms/left").exists(), "a store nobody has goes");
+    // Their uses over: everything goes as ever, the lock files with what
+    // they were in (a kind's own left in its folder, counted as nothing).
+    drop((plugins, danoni, store));
+    pass(&root, Some(0), NOW);
+    assert!(!root.join("plugins/p").exists());
+    assert!(!root.join("danoni/staging/job").exists());
+    assert!(super::discard_in(&root, &root.join("rooms"), true).unwrap());
+    assert!(!root.join("rooms/theirs").exists());
+}
+
+/// This process's own uses ([`super::using`]) never keep anything from
+/// itself (a bot deletes a song of its own store), while another
+/// process's claim on what it uses fails until it lets go.
+#[test]
+fn a_process_s_own_use_is_its_own() {
+    let root = folder("own-use");
+    let store = root.join("rooms/mine");
+    file(&store.join("S/0/song/a"), 10);
+    let mine = super::using(&store).unwrap();
+    let lock = store.join(plan::USERS);
+    assert!(lock.is_file());
+    assert!(super::discard_in(&root, &store.join("S"), false).unwrap());
+    assert!(super::claim_way(&root, &store, true).is_ok());
+    // As another process tries it.
+    let theirs = std::fs::File::options().write(true).open(&lock).unwrap();
+    assert!(theirs.try_lock().is_err());
+    drop(mine);
+    assert!(theirs.try_lock().is_ok());
+}

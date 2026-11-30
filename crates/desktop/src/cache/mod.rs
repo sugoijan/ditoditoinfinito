@@ -10,7 +10,11 @@
 //! `.ddi-trash/` under the same lock that marks a thing in use, so a
 //! thing is either kept or gone before anything starts using it again,
 //! and is deleted after, off the frame; nothing happens during a play
-//! ([`set_quiet`]: a pass a play starts during stops at its next unit). Clear now ([`DesktopCache`]) is a pass with a cap of
+//! ([`set_quiet`]: a pass a play starts during stops at its next unit).
+//! What another process uses (a run that opens no window, beside the
+//! app on the same folder: `--source-check`'s plugins, the importer's
+//! check, `--mp-bots`' rooms' stores) it says by a lock on the folder's
+//! [`plan::USERS`] ([`using`]), which every move here claims first. Clear now ([`DesktopCache`]) is a pass with a cap of
 //! nothing.
 
 pub mod plan;
@@ -90,6 +94,132 @@ impl Drop for Held {
 /// `path` is in use ([`keep`], [`hold`]).
 pub fn in_use(path: &Path) -> bool {
     uses().protects(path)
+}
+
+/// Another process's use of a folder of the cache, told to the window's
+/// app's passes ([`using`]): kept while this lasts.
+#[derive(Debug)]
+pub struct Using {
+    _file: std::fs::File,
+    lock: PathBuf,
+}
+
+impl Drop for Using {
+    fn drop(&mut self) {
+        let mut own = own_users();
+        if let Some(i) = own.iter().position(|p| *p == self.lock) {
+            own.swap_remove(i);
+        }
+    }
+}
+
+/// The lock files this process holds ([`Using`]): never claimed against
+/// itself.
+static OWN_USERS: Mutex<Vec<PathBuf>> = Mutex::new(Vec::new());
+
+fn own_users() -> MutexGuard<'static, Vec<PathBuf>> {
+    OWN_USERS.lock().unwrap_or_else(|p| p.into_inner())
+}
+
+/// Folder `dir` of the cache (made where it is not there) in use by this
+/// process while the [`Using`] lasts, for the window's app on the same
+/// folder: a shared lock on its [`plan::USERS`], which the app's passes
+/// and its start's emptying of stores claim before they move anything
+/// on its way or in it. Waits only for such a move under way; taken
+/// again where that move took the folder away. `None` where it cannot
+/// be had (no folder, a link in its place).
+pub fn using(dir: &Path) -> Option<Using> {
+    for _ in 0..3 {
+        std::fs::create_dir_all(dir).ok()?;
+        if !std::fs::symlink_metadata(dir).is_ok_and(|m| m.is_dir()) {
+            return None;
+        }
+        let lock = dir.join(plan::USERS);
+        let file = open_lock(&lock, true)?;
+        file.lock_shared().ok()?;
+        if still_there(&file, &lock) {
+            own_users().push(lock.clone());
+            return Some(Using { _file: file, lock });
+        }
+    }
+    None
+}
+
+/// `path` opened for its lock (made where `create`), never through a
+/// link: `None` where it is anything but a file.
+fn open_lock(path: &Path, create: bool) -> Option<std::fs::File> {
+    let mut o = std::fs::File::options();
+    o.read(true).write(true).create(create).truncate(false);
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::OpenOptionsExt;
+        o.custom_flags(libc::O_NOFOLLOW);
+    }
+    #[cfg(windows)]
+    {
+        use std::os::windows::fs::OpenOptionsExt;
+        // FILE_FLAG_OPEN_REPARSE_POINT: a link opened as itself.
+        o.custom_flags(0x0020_0000);
+    }
+    let f = o.open(path).ok()?;
+    f.metadata().ok()?.is_file().then_some(f)
+}
+
+/// Whether `file` is still the one at `path` (a move took it away while
+/// its lock was waited for). Windows tells no file's identity this way:
+/// there, that a file is at `path`.
+fn still_there(file: &std::fs::File, path: &Path) -> bool {
+    let Ok(at) = std::fs::symlink_metadata(path) else {
+        return false;
+    };
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::MetadataExt;
+        file.metadata()
+            .is_ok_and(|m| m.dev() == at.dev() && m.ino() == at.ino())
+    }
+    #[cfg(not(unix))]
+    {
+        let _ = file;
+        at.is_file()
+    }
+}
+
+/// The lock files ([`plan::USERS`]) of the folders from `root` (not
+/// included) to `unit` (included), claimed for a move: held until the
+/// claim is dropped, so another process's [`using`] waits for the move
+/// and finds its folder gone or kept. `Err` where another process holds
+/// one (or one is not a file). `create`: the unit's own lock made where
+/// it has none (a store, which a process may begin using at any time).
+/// This process's own locks are passed over.
+pub(crate) fn claim_way(root: &Path, unit: &Path, create: bool) -> Result<Vec<std::fs::File>, ()> {
+    let own = own_users().clone();
+    let rel = unit.strip_prefix(root).map_err(|_| ())?;
+    let mut dir = root.to_path_buf();
+    let mut claimed = Vec::new();
+    for c in rel.components() {
+        dir.push(c);
+        // A file, or a link: nothing in it is looked at.
+        if !std::fs::symlink_metadata(&dir).is_ok_and(|m| m.is_dir()) {
+            break;
+        }
+        let lock = dir.join(plan::USERS);
+        if own.contains(&lock) {
+            continue;
+        }
+        let file = match std::fs::symlink_metadata(&lock) {
+            Ok(m) if m.is_file() => open_lock(&lock, false).ok_or(())?,
+            Ok(_) => return Err(()),
+            Err(_) if create && dir == unit => match open_lock(&lock, true) {
+                Some(f) => f,
+                None => return Err(()),
+            },
+            Err(_) => continue,
+        };
+        file.try_lock().map_err(|_| ())?;
+        claimed.push(file);
+    }
+    Ok(claimed)
 }
 
 /// File `path` removed unless it is in use, decided and done under the
@@ -241,18 +371,54 @@ pub(crate) fn discard_in(root: &Path, dir: &Path, threaded: bool) -> std::io::Re
     }
     // Refused here, it is refused whole: neither moved nor deleted.
     plain_way(root, dir)?;
+    // The rooms' stores one by one: a store another process uses (a
+    // bot's, beside the app) is kept.
+    if dir == root.join(plan::ROOMS) && std::fs::symlink_metadata(dir).is_ok_and(|m| m.is_dir()) {
+        let mut any = false;
+        let mut failed = None;
+        for e in std::fs::read_dir(dir)?.flatten() {
+            if e.file_name() == plan::USERS {
+                continue;
+            }
+            match discard_one(root, &e.path(), threaded, true) {
+                Ok(gone) => any |= gone,
+                Err(e) => failed = Some(e),
+            }
+        }
+        return match failed {
+            Some(e) if !any => Err(e),
+            _ => Ok(any),
+        };
+    }
+    discard_one(root, dir, threaded, false)
+}
+
+/// [`discard_in`] of one folder, once no other process uses it (the
+/// lock files on its way and in it claimed, [`claim_way`]; `store`: its
+/// own made first, a store a process may begin using at any time).
+fn discard_one(root: &Path, dir: &Path, threaded: bool, store: bool) -> std::io::Result<bool> {
+    let Ok(claimed) = claim_way(root, dir, store) else {
+        eprintln!("cache: keeping {} (another process uses it)", dir.display());
+        return Ok(false);
+    };
     if threaded && to_trash(root, dir).is_ok() {
         ask(Ask::Prune);
         return Ok(true);
     }
+    // Windows deletes no folder with a file of it open.
+    #[cfg(windows)]
+    drop(claimed);
     // Deleted in place: every folder on the way a folder, and the walk
     // never follows a link below it (a `dir` that is a link is removed
     // as itself).
-    match std::fs::remove_dir_all(dir) {
+    let removed = match std::fs::remove_dir_all(dir) {
         Ok(()) => Ok(true),
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(false),
         Err(e) => Err(e),
-    }
+    };
+    #[cfg(not(windows))]
+    drop(claimed);
+    removed
 }
 
 /// Seconds since the epoch.
@@ -385,14 +551,17 @@ pub(crate) fn pass_unless(
     }
     Done {
         used: plan::total(&units),
-        kept: plan::kept(&units, now, process, |u| in_use(&u.path)),
+        kept: plan::kept(&units, now, process, |u| {
+            in_use(&u.path) || claim_way(root, &u.path, false).is_err()
+        }),
         freed,
         yielded: false,
     }
 }
 
-/// Unit `u` moved into the trash, unless something uses it: decided
-/// and done under the lock that marks a thing in use. The importer's
+/// Unit `u` moved into the trash, unless something uses it (here, or
+/// another process, [`using`]): decided and done under the lock that
+/// marks a thing in use. The importer's
 /// downloads go only while no import runs and the importer's own writer
 /// lock can be had (a helper of another run's).
 fn go(root: &Path, u: &Unit) -> Tried {
@@ -400,6 +569,10 @@ fn go(root: &Path, u: &Unit) -> Tried {
     if uses.protects(&u.path) {
         return Tried::InUse;
     }
+    // Another process's use, claimed until the move is done.
+    let Ok(_theirs) = claim_way(root, &u.path, false) else {
+        return Tried::InUse;
+    };
     let _lock = if u.kind == Kind::ImportDownloads {
         match writer_lock(&u.path) {
             Ok(l) => l,

@@ -301,6 +301,10 @@ pub fn run() {
         return;
     }
     if a.has("--danoni-importer-check") {
+        // The importer's cache folder in use by this run: an app open on
+        // the same folder leaves it be (`cache::using`).
+        #[cfg(danoni_importer)]
+        let _using = paths::cache_dir().and_then(|c| cache::using(&c.join(cache::plan::DANONI)));
         #[cfg(danoni_importer)]
         match danoni::check() {
             Ok(songs) => println!(
@@ -321,6 +325,9 @@ pub fn run() {
         return;
     }
     if a.has("--source-check") {
+        // The plugins' caches in use by this run's plugins: an app open on
+        // the same folder leaves them be (`cache::using`).
+        let _using = paths::cache_dir().and_then(|c| cache::using(&c.join(cache::plan::PLUGINS)));
         std::process::exit(sources::check());
     }
     // One app a data folder: the window's run takes the folder's lock

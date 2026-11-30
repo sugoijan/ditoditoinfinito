@@ -30,6 +30,9 @@ pub const PLUGINS: &str = "plugins";
 pub const DANONI: &str = "danoni";
 /// What the app removes, moved here first and deleted off the frame.
 pub const TRASH: &str = ".ddi-trash";
+/// The lock file another process holds shared in a folder it uses
+/// (`crate::cache::using`).
+pub const USERS: &str = ".ddi-users";
 /// The mark a folder's last use leaves in it ([`crate::cache::touch`]).
 pub const USED_MARK: &str = ".ddi-used";
 
@@ -190,6 +193,10 @@ fn children(dir: &Path, units: &mut Vec<Unit>, kind: impl Fn(&OsStr) -> Kind) {
         return;
     };
     for e in entries.flatten() {
+        // Another process's lock on the kind's folder (`crate::cache::using`).
+        if e.file_name() == USERS {
+            continue;
+        }
         whole(&e.path(), kind(&e.file_name()), units);
     }
 }

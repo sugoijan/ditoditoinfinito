@@ -1507,6 +1507,24 @@ on the thread (`cache::discard`; deleted in place by a run without the
 window, or where it cannot be moved), and refused whole where a folder
 on their way is a link: nothing is deleted through one.
 
+**Another process on the same folder.** The runs that open no window
+may run beside the app on its folder (`crate::instance`), and some use
+its cache: `--source-check`'s plugins `plugins/`, the importer's check
+`danoni/`, `--mp-bots` each bot's store in `rooms/`. Such a run says so
+by a shared lock on the folder's `.ddi-users` (`cache::using`, held
+until it ends; made where there is none, never opened through a link),
+and every move of the app's (a pass's, Clear now's, `cache::discard`'s)
+first claims the lock files on its unit's way and in it, keeping the
+unit where another process holds one, and holding the claim until the
+move is done, so a run that begins using a folder meanwhile waits for
+it and finds the folder kept or gone (and made again). The start's
+emptying of `rooms/` goes store by store, keeping a bot's. A process's
+own locks never keep anything from itself. (A `.ddi-users` in a kind's
+folder is no unit and counts as nothing.) On Windows a moved folder's
+lock file is not told apart from a new one at the same path, so a run
+beginning its use at the very moment of a move may use a folder that
+went; nowhere else.
+
 Everything that may go is made again when needed: a share read again
 from the server (while it lives; an expired share cannot be played
 anyway, its document is read first), a movie or preview taken out
