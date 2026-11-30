@@ -340,8 +340,22 @@ fn a_found_songs_level_is_kept_and_never_raised() {
     let mut r = Run::start(&library);
     r.open_find();
     r.until("played before", |r| {
-        r.shows("Played before") && r.shows("Generated Song 24") && r.shows("Generated Song 23")
+        r.shows("Played before")
+            && r.shows("Last played")
+            && r.shows("24 results.")
+            && !r.shows("Searching…")
     });
+    // Worked out from the history once while it and the source stay as
+    // they are, however often the page is drawn again (a search's
+    // results, each step of a fetch).
+    let reads = ddi_desktop::sources::find::played_reads();
+    r.search("song 1");
+    r.until("searched", |r| r.shows("11 results."));
+    assert_eq!(
+        ddi_desktop::sources::find::played_reads(),
+        reads,
+        "the songs played before worked out again"
+    );
     // Newest first: song 24, then song 23.
     r.press("button:played:#0");
     r.until("song 24 again", |r| top(&r.h.ui) == "select");

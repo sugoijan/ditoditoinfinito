@@ -71,6 +71,27 @@ const PAGE: u32 = 50;
 /// rest counted; their plays kept all the same).
 pub const PLAYED_MAX: usize = 50;
 
+/// How often a source's songs played before were worked out from the
+/// history (each goes through every play kept), in this process: for
+/// tests that they are worked out when the history or the source
+/// changes, not each time the page is drawn again.
+static PLAYED_READS: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+
+/// [`PLAYED_READS`].
+pub fn played_reads() -> usize {
+    PLAYED_READS.load(std::sync::atomic::Ordering::Relaxed)
+}
+
+/// A source's songs played before ([`PLAYED_MAX`] of them) and how many
+/// in all.
+type Played = (Vec<PlayedBefore>, usize);
+
+/// The history's songs played before from `source`, counted.
+fn read_played(plays: &Plays, source: &str) -> Played {
+    PLAYED_READS.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+    plays.history().played_before(source, PLAYED_MAX)
+}
+
 /// What a fetch is for.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Purpose {
@@ -161,6 +182,9 @@ pub struct Finder {
     /// last shown.
     plays: Option<Rc<Plays>>,
     plays_seen: u64,
+    /// The songs played before by source, as worked out at the history's
+    /// generation it says: again only once the history changes.
+    played_kept: RefCell<(u64, BTreeMap<String, Played>)>,
     /// A song played before being looked up at its source.
     describing: Option<Describing>,
     /// Items their sources said they no longer have, by source and item
@@ -225,6 +249,7 @@ impl Finder {
             add: None,
             plays,
             plays_seen: 0,
+            played_kept: RefCell::new((u64::MAX, BTreeMap::new())),
             describing: None,
             gone: HashSet::new(),
         };
@@ -674,11 +699,19 @@ impl Finder {
 
     /// The songs played before from source `source`, at most
     /// [`PLAYED_MAX`], and how many in all.
-    fn played(&self, source: &str) -> (Vec<ddi_ui::state::history::PlayedBefore>, usize) {
-        self.plays
-            .as_ref()
-            .map(|p| p.history().played_before(source, PLAYED_MAX))
-            .unwrap_or_default()
+    fn played(&self, source: &str) -> Played {
+        let Some(plays) = &self.plays else {
+            return Default::default();
+        };
+        let generation = plays.generation();
+        let mut kept = self.played_kept.borrow_mut();
+        if kept.0 != generation {
+            *kept = (generation, BTreeMap::new());
+        }
+        kept.1
+            .entry(source.to_string())
+            .or_insert_with(|| read_played(plays, source))
+            .clone()
     }
 
     /// The chosen source's song played before, item `item`'s song `song`.
@@ -1247,7 +1280,7 @@ impl Finder {
         let chosen = self.chosen_id();
         let percent = ddi_ui::state::settings::Settings::cached().ddi_percent();
         let section = |id: &str, name: SourceName, state: PlayedState, chosen: bool| {
-            let (rows, total) = plays.history().played_before(id, PLAYED_MAX);
+            let (rows, total) = self.played(id);
             let reach = self.source_reach(id);
             PlayedSection {
                 id: id.to_string(),
