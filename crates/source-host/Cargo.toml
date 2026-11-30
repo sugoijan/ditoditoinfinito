@@ -16,6 +16,9 @@ ddi-source-protocol.workspace = true
 ddi-library.workspace = true
 serde.workspace = true
 serde_json.workspace = true
+# Two paths of an item one disk takes as one file, found by their folded
+# form (case and Unicode's composed and decomposed forms set aside).
+unicode-normalization.workspace = true
 # `plugin.toml`, parsed only (no writer).
 toml = { version = "1.2.2", default-features = false, features = ["parse", "serde", "std"] }
 # A plugin's executable's digest, shown for comparing with its publisher's.

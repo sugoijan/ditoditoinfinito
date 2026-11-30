@@ -21,9 +21,33 @@ pub fn id_problem(what: &str, id: &str) -> Option<String> {
 /// Why `path` is not a fetched file's path inside its item: relative,
 /// `/`-separated, each part a plain name (no `.`, `..`, empty part, `\`,
 /// `:` or control character), at most [`MAX_PATH_BYTES`] and
-/// [`MAX_PATH_DEPTH`] parts.
+/// [`MAX_PATH_DEPTH`] parts, and each part a name every system keeps as
+/// it is written ([`portable_part`]).
 pub fn path_problem(path: &str) -> Option<&'static str> {
-    existing_path_problem(path)
+    existing_path_problem(path).or_else(|| {
+        (!path.split('/').all(portable_part))
+            .then_some("a part some systems would not keep as named")
+    })
+}
+
+/// Whether `part`, a file or folder name, is one every system keeps as
+/// named: no dot or space at its end (Windows drops them, and `a.` is
+/// `a` there) and none of Windows' device names (`CON`, `PRN`, `AUX`,
+/// `NUL`, `COM1`–`COM9`, `LPT1`–`LPT9`, in any case, with or without an
+/// extension: `NUL.ogg` opens the device). The library's
+/// `ddi_library::path::portable_name` makes names so; this refuses the
+/// rest.
+pub fn portable_part(part: &str) -> bool {
+    if part.ends_with('.') || part.ends_with(char::is_whitespace) {
+        return false;
+    }
+    let stem = part.split('.').next().unwrap_or("").trim_end();
+    let upper = stem.to_ascii_uppercase();
+    let device = matches!(upper.as_str(), "CON" | "PRN" | "AUX" | "NUL")
+        || (upper.len() == 4
+            && matches!(&upper[..3], "COM" | "LPT")
+            && matches!(upper.as_bytes()[3], b'1'..=b'9'));
+    !device
 }
 
 /// Why `path`, a file that already is where it is (in a folder the host
@@ -403,6 +427,26 @@ mod tests {
         }
         assert!(path_problem("a/".repeat(17).trim_end_matches('/')).is_some());
         assert!(path_problem(&"x".repeat(MAX_PATH_BYTES + 1)).is_some());
+    }
+
+    /// A file the host writes is named the same on every system: a part
+    /// Windows would change (a dot or a space at its end, dropped) or
+    /// open as a device (`CON`, `NUL.ogg`, `com1.txt`) is refused, as the
+    /// library's own `portable_name` keeps them out of names it makes
+    /// (code review 2's suspicion). A file that already is where it is
+    /// keeps its name.
+    #[test]
+    fn a_file_to_write_has_a_name_every_system_keeps() {
+        for bad in [
+            "CON", "Song/nul.ogg", "Song/Com1.txt", "lpt9", "Prn.ssc", "Song./song.ssc",
+            "Wait.../song.ssc", "song.ssc ", "Song /song.ssc", "aux .ogg",
+        ] {
+            assert!(path_problem(bad).is_some(), "{bad:?}");
+            assert_eq!(existing_path_problem(bad), None, "{bad:?}");
+        }
+        for ok in ["console.ssc", "Song/com10.txt", "con1.ogg", "nul_.ogg", "a.b/c", "lptx"] {
+            assert_eq!(path_problem(ok), None, "{ok}");
+        }
     }
 
     #[test]

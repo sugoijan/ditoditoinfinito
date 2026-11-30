@@ -6,7 +6,7 @@
 //! the library's sans-IO reader with every entry's output bounded by its
 //! declared size, and the store's limits hold throughout.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, HashSet};
 use std::io::{Read, Seek as _, SeekFrom, Write as _};
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
@@ -17,6 +17,7 @@ use ddi_library::zip::{self, Locate};
 use ddi_source_protocol::check::{existing_path_problem, path_problem};
 use ddi_source_protocol::limits::{MAX_FILES, MAX_PATH_DEPTH, MAX_SONGS};
 use ddi_source_protocol::{Deliver, Delivery};
+use unicode_normalization::UnicodeNormalization as _;
 
 use crate::store::{
     Assembled, FetchedSong, ItemFiles, ItemKey, MoreSong, MoreSongs, SharedStore, Stored,
@@ -61,6 +62,16 @@ pub struct Incoming {
     folder: Option<PathBuf>,
     /// Past the item's memory: every file goes to the cache folder.
     on_disk: bool,
+    /// Every part's path as a disk that tells neither case nor Unicode's
+    /// forms apart takes it ([`folded`]).
+    folded: HashSet<String>,
+}
+
+/// `path` as a disk that tells neither case nor Unicode's composed and
+/// decomposed forms apart names it (macOS's usual volumes, Windows'): two
+/// paths of one item folded the same would be one file there.
+pub fn folded(path: &str) -> String {
+    path.nfd().collect::<String>().to_lowercase()
 }
 
 impl Incoming {
@@ -75,6 +86,7 @@ impl Incoming {
             disk: 0,
             folder: None,
             on_disk: false,
+            folded: HashSet::new(),
         }
     }
 
@@ -174,6 +186,11 @@ impl Incoming {
             }
             if offset != 0 {
                 return Err(Reject::Violation("a file's first chunk not at its start".into()));
+            }
+            if !self.folded.insert(folded(path)) {
+                return Err(Reject::Violation(
+                    "two files of the item that differ only in case or form".into(),
+                ));
             }
             let place = if self.on_disk || ddi_library::video::is_movie(path) {
                 Place::Disk(self.file_of(path)?)
@@ -482,6 +499,8 @@ fn expand(
     let mut entries = zip::parse_central_directory(&directory, &cd).map_err(bad)?;
     ddi_library::pack::apply_legacy_names(&mut entries, legacy);
     let mut named: BTreeMap<RelPathBuf, zip::ZipEntry> = BTreeMap::new();
+    // Two entries one disk takes as one file: the first in the zip kept.
+    let mut seen: HashSet<String> = HashSet::new();
     for e in entries {
         if e.is_dir || e.encrypted || ddi_library::pack::is_ignored(&e.name) {
             continue;
@@ -489,7 +508,7 @@ fn expand(
         let Some(path) = RelPath::new(&e.name).normalize() else {
             continue;
         };
-        if path_problem(path.as_str()).is_some() {
+        if path_problem(path.as_str()).is_some() || !seen.insert(folded(path.as_str())) {
             continue;
         }
         named.insert(path, e);
@@ -967,6 +986,40 @@ mod tests {
         };
         assert_eq!(walk_with(&dir, false, none).err(), Some(Reject::TooLarge));
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// Two paths of an item that differ only in case are one file on a
+    /// disk that does not tell them apart (macOS's, Windows'): a streamed
+    /// item that sends both is refused, and a zip's second is passed over
+    /// (code review 2's suspicion: the two were appended into one file).
+    #[test]
+    fn paths_one_disk_takes_as_one_file_are_refused_or_passed_over() {
+        let store = store("case", StoreLimits::default());
+        let mut incoming = Incoming::new(store.clone());
+        incoming.chunk("Song/Song.ogg", 4, 0, true, b"OggS").unwrap();
+        assert!(matches!(
+            incoming.chunk("song/SONG.ogg", 4, 0, true, b"OggS"),
+            Err(Reject::Violation(_))
+        ));
+        let files: Vec<(&str, &[u8])> = vec![
+            ("Song/song.ssc", SSC.as_bytes()),
+            ("Song/song.ogg", b"OggS"),
+            ("SONG/Song.OGG", b"not this"),
+        ];
+        let bytes = zip::write_stored(&files).unwrap();
+        let mut incoming = Incoming::new(store.clone());
+        send(&mut incoming, "pack.zip", &bytes, 100);
+        let a = incoming
+            .finish(
+                &Delivery::Archive {
+                    path: "pack.zip".into(),
+                    bytes: bytes.len() as u64,
+                },
+                &Deliver::Memory { budget: 1 << 20 },
+                &ddi_library::legacy::none,
+            )
+            .unwrap();
+        assert_eq!(a.files.len(), 2, "{:?}", a.files.keys().collect::<Vec<_>>());
     }
 
     /// An archive streamed to the cache folder (past the item's memory)
