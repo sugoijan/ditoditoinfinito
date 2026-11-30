@@ -382,6 +382,9 @@ fn every_tunable_is_used_and_every_one_asked_for_is_there() {
         let _ = theme.color(&format!("Editor.Audio.Ramp{i}"));
     }
     let _ = theme.color("Editor.Audio.Wave");
+    // The note choosers' Outline (Options' choosers are not opened here).
+    let _ = theme.color("Chooser.Kept");
+    let _ = theme.color("Chooser.Simplified");
     let _ = theme.color("Editor.Audio.Rms");
     // Which design a window gets: short or narrow, the compact one.
     assert_eq!(screens::design_for(&*theme, [390.0, 844.0]), COMPACT);
