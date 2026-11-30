@@ -269,6 +269,10 @@ pub enum Stop {
     /// Its Hello is not its manifest's, or breaks the limits.
     InvalidHello(String),
     StartFailed(String),
+    /// Its executable is not the program hashed when its folder was read
+    /// (its SHA-256 differs): not started, and off for the run until the
+    /// folder is read again ([`Host::set_installed`]).
+    ProgramChanged,
 }
 
 impl Stop {
@@ -291,6 +295,7 @@ impl Stop {
                 plugin_newer: *plugin_newer,
             },
             Stop::StartFailed(why) => HostFailure::Start(why.clone()),
+            Stop::ProgramChanged => HostFailure::OffForTheRun,
         }
     }
 }
@@ -308,6 +313,17 @@ pub(crate) struct PluginState {
 impl PluginState {
     pub(crate) fn is_off(&self) -> bool {
         self.off.lock().map(|o| *o).unwrap_or(true)
+    }
+
+    /// A fresh start: no strikes, not off.
+    fn reset(&self) {
+        self.strikes.store(0, Ordering::Relaxed);
+        if let Ok(mut o) = self.off.lock() {
+            *o = false;
+        }
+        if let Ok(mut w) = self.why.lock() {
+            *w = None;
+        }
     }
 }
 
@@ -444,8 +460,8 @@ impl Host {
     }
 
     /// What turned `plugin` off for the run (its third abnormal end, a
-    /// protocol it does not share, a Hello not its manifest's), where it
-    /// is off.
+    /// protocol it does not share, a Hello not its manifest's, its
+    /// program not the one hashed), where it is off.
     pub fn off_why(&self, plugin: &str) -> Option<Stop> {
         let p = self.plugins.get(plugin)?;
         if !p.state.is_off() {
@@ -485,7 +501,8 @@ impl Host {
     /// (its SHA-256 is not the one that ended badly: no strikes, not off
     /// for the run); one gone is stopped and forgotten. Nothing is
     /// started. Returns the plugins that were off for the run and are not
-    /// now, their program replaced.
+    /// now, their program replaced (or, off because the program found at
+    /// a start was not the one hashed, the folder read again).
     pub fn set_installed(
         &mut self,
         installed: Vec<Installed>,
@@ -499,6 +516,18 @@ impl Host {
                 continue;
             }
             let plugin = match before.remove(&id) {
+                // Off because its program was not the one hashed: read
+                // again, it is the one hashed now (the same as before, put
+                // back): a fresh start.
+                Some(mut old)
+                    if *old.installed == p
+                        && old.state.why.lock().is_ok_and(|w| *w == Some(Stop::ProgramChanged)) =>
+                {
+                    old.on = on.contains(&id);
+                    old.state.reset();
+                    fresh.push(id.clone());
+                    old
+                }
                 Some(mut old) if *old.installed == p => {
                     old.on = on.contains(&id);
                     old

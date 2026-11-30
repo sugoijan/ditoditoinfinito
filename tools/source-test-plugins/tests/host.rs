@@ -1250,3 +1250,73 @@ fn a_cached_folder_with_what_a_mac_leaves_beside_its_song_is_taken() {
     assert!(files.paths().iter().all(|p| p.as_str().starts_with("Big Mac Song/")));
     assert_eq!(h.strikes("example"), 0);
 }
+
+/// The program run is the program hashed (code review 2, plugins 4): a
+/// plugin's executable is hashed again before each start, and one whose
+/// SHA-256 is not the one its switch was given for (read with the
+/// folder) is not run: it is off for the run, for that reason, until
+/// the folder is read again (Look again), which gives it a fresh start,
+/// whether it is another program now or the one hashed put back.
+#[test]
+fn a_program_replaced_since_it_was_hashed_is_not_run_until_the_folder_is_read_again() {
+    let mut r = plain("replaced", &[]);
+    let plugins = r.root.join("data/plugins");
+    let exe = plugins
+        .join("example/bin")
+        .join(platform())
+        .join(format!("example{}", std::env::consts::EXE_SUFFIX));
+    let put = |from: &str| {
+        // A new file, as an update copied in would be.
+        std::fs::remove_file(&exe).unwrap();
+        std::fs::copy(from, &exe).unwrap();
+    };
+    let found = |plugins: &Path| -> Vec<_> {
+        discover(plugins)
+            .into_iter()
+            .filter_map(|f| match f {
+                Found::Plugin(p) => Some(p),
+                Found::Refused { .. } => None,
+            })
+            .collect()
+    };
+    let on: BTreeSet<String> = ["example".to_string()].into();
+    let h = &mut r.host;
+    let done = |h: &mut Host| {
+        let op = h.request("example", search("", 5));
+        let events = until_end(h, op, LONG);
+        assert!(matches!(events.last(), Some(Event::Done { .. })), "{events:#?}");
+    };
+    let refused = |h: &mut Host| {
+        let op = h.request("example", search("", 5));
+        assert_eq!(
+            failure(&until_end(h, op, LONG)),
+            &Failure::Host(HostFailure::OffForTheRun)
+        );
+    };
+    done(h);
+    h.stop("example");
+    until_stopped(h, LONG);
+    // Another program in its place: not started.
+    put(BAD);
+    let op = h.request("example", search("", 5));
+    let events = until_end(h, op, LONG);
+    assert_eq!(failure(&events), &Failure::Host(HostFailure::OffForTheRun));
+    let (_, why, off, _) = until_stopped(h, LONG);
+    assert_eq!((why, off), (Stop::ProgramChanged, true));
+    assert_eq!(h.off_why("example"), Some(Stop::ProgramChanged));
+    assert_eq!(h.strikes("example"), 0);
+    // The program hashed put back: off until the folder is read again.
+    put(EXAMPLE);
+    refused(h);
+    assert_eq!(h.set_installed(found(&plugins), &on), ["example"]);
+    assert_eq!(h.off_why("example"), None);
+    done(h);
+    // Replaced again, then read again: the new program, a fresh start.
+    h.stop("example");
+    until_stopped(h, LONG);
+    put(BAD);
+    refused(h);
+    assert_eq!(h.set_installed(found(&plugins), &on), ["example"]);
+    done(h);
+    assert_eq!(h.strikes("example"), 0);
+}

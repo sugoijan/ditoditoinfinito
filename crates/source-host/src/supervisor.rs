@@ -246,10 +246,22 @@ impl Supervisor {
     /// (those asked before the host stopped it fail as stopped), and
     /// whether the host let go of the thread meanwhile.
     fn session(&self, work: Vec<Command>) -> (Vec<Command>, bool) {
-        let conn = match Connection::spawn(&self.plugin.executable, &self.plugin.dir) {
+        // The program run is the program hashed (code review 2, plugins
+        // 4): hashed again here, on this thread, before each start, and
+        // not run where it is not the one the player's switch was given
+        // for. (What is left is the moment between the hash and the
+        // start.)
+        let started = match crate::installed::sha256(&self.plugin.executable) {
+            Ok(sha) if sha == self.plugin.sha256 => {
+                Connection::spawn(&self.plugin.executable, &self.plugin.dir)
+                    .map_err(|e| Stop::StartFailed(e.to_string()))
+            }
+            Ok(_) => Err(Stop::ProgramChanged),
+            Err(e) => Err(Stop::StartFailed(e.to_string())),
+        };
+        let conn = match started {
             Ok(c) => c,
-            Err(e) => {
-                let why = Stop::StartFailed(e.to_string());
+            Err(why) => {
                 let off = self.strike(&why);
                 self.fail_all(work, why.failure());
                 self.emit(Event::Stopped {
@@ -363,7 +375,10 @@ impl Supervisor {
     /// Counts `why` toward the plugin's strikes where it is one, and
     /// turns the plugin off for the run where it must be: whether it is.
     fn strike(&self, why: &Stop) -> bool {
-        let mut off = matches!(why, Stop::Incompatible { .. } | Stop::InvalidHello(_));
+        let mut off = matches!(
+            why,
+            Stop::Incompatible { .. } | Stop::InvalidHello(_) | Stop::ProgramChanged
+        );
         if why.strikes() {
             let n = self.state.strikes.fetch_add(1, Ordering::Relaxed) + 1;
             off |= n >= self.config.strikes;
