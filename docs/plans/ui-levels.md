@@ -2117,3 +2117,78 @@ the live tiles as a state (`ChooserState::live`) and checks the field
 preview covered while the chooser is up and back after; its opt-in
 `costs` measures the table's desktop column and writes the clips'
 frames (`DDI_CHOOSER_COSTS=1`, `DDI_CHOOSER_CLIPS=<dir>`).
+
+## 18. Stage 5, round CH4: the code review's findings, one copy of a skin (2026-11-30)
+
+A code review of rounds CH1 to CH3 (two high findings, live tiles that
+leaked and kept drawing after their chooser was gone, and several
+medium ones) and the sharing of a skin's textures its design note
+outlined. Each finding was first made a test that failed.
+
+- **A chooser's give-up kept** (the review's 1): a frame's Stills
+  requests are merged alike by both shells (`chooser::StillsInbox`): a
+  warm, Options making the renderers ahead, is a flag of its own and
+  never erases the chooser's last want or give-up. The web kept only the
+  last request of a frame, so closing a chooser in the frame Options
+  warmed left its live tiles drawn for the session.
+- **However it goes** (2): a chooser's stills name it (`Stills::owner`,
+  a token the dialog holds); a shell gives up what a chooser that is
+  gone had asked for, however it went (its own Back, a `surface` such
+  as a room's due stage's Go, its page dropped), and the debug state's
+  chooser goes with the dialog, so Options shows its preview again.
+- **The stills' preview's skin** (3) is let go once no chooser wants a
+  still: nothing of a chooser holds a skin through a play.
+- **A pump layout** (4): Arrows' and Note colors' tiles are drawn on a
+  dance layout where the style (or the preview's layout by P) would
+  draw a pump skin, so each tile shows the skin it names.
+- **The focus after a pick** (5) in a chooser that stays open is on the
+  choice picked, by its value (Behind the arrows' strip loses a
+  brightness shown only while chosen).
+- **A new device** (6): the open chooser asks again for every tile on
+  desktop's `DeviceRecovered` and the web's `DeviceChanged`.
+- **A resize** (7): Options keeps where a chooser goes current
+  (`chooser::ChooserArea`) and an open chooser lays itself out again,
+  its stills asked at their new sizes.
+- **An idle chooser rests** (8): Options asks for no wake-up while a
+  chooser covers it (Judgment words and Touch controls opened before
+  Options warmed drew 150 frames in three idle seconds).
+- **The low ones** (9, the review's 9 to 11): reduced motion turned on
+  stills an open chooser's live tiles at once; a live tile kept for a
+  new request is told to it; the docs and a test's name that still said
+  the preview follows the focus.
+- **One copy of a skin's textures a device** (`ddi_render::skin_store`):
+  the first renderer to install a skin shares its uploaded and packed
+  textures once a frame has packed them; every other renderer on the
+  device that installs the same skin adopts them, making only its own
+  bind groups (`Renderer::adopt_noteskin`), and uploads nothing. A skin
+  is known by its textures and their images' pixels' hashes (which the
+  loaders computed already, to share textures within a skin), and by
+  the format its textures are made in; a skin with an image of unknown
+  pixels (a PNG on the web) shares nothing. The store holds skins
+  weakly: a skin's textures go with the last renderer using them, and a
+  lost device's go with its renderers. Options' preview, a chooser's
+  stills and live tiles, the chart editor's field and a play all install
+  through it (`ddi_shell::stage::upload_noteskin`); a play shares with
+  Options' preview where its textures are made alike. What is drawn is
+  the same (the tests compare a chooser's tiles drawn both ways, pixel
+  for pixel). The web's loads give each load its own copies of a cached
+  drawing's bitmap (`createImageBitmap` from the kept one), so two loads
+  of a skin at once never close a bitmap the other needs; with the
+  sharing, a load that adopts closes its own unused bitmaps after the
+  frame, as before.
+
+**Held and costs** (desktop offscreen, the test build; Infinito on
+default settings; load average 35 to 80 during the runs):
+
+| | Before (each renderer its own copy) | Now (one a skin) |
+|---|---|---|
+| Options | 1 copy, 163 MB | 1 copy, 163 MB |
+| Limit jumps open | 2 copies, 327 MB | 1 copy, 163 MB (2 renderers) |
+| Note colors open | 5 copies, 817 MB | 1 copy, 163 MB (5 renderers) |
+| Arrows open | 3 copies, 381 MB | 2 copies, 218 MB (the focused skin's and Infinito) |
+| After a chooser closed | 1 copy (the stills' preview's skin was kept too before the fix of finding 3: 2) | 1 copy |
+| Note colors: last still in / longest frame | 1.17–1.25 s / 117–137 ms | 1.03–1.10 s / 73–87 ms |
+| Arrows | 0.87–0.97 s / 99–121 ms | 0.81–0.92 s / 55–93 ms |
+| Limit jumps | 0.26–0.28 s / 95–105 ms | 0.22 s / 50–52 ms |
+
+The web's numbers are in the round's note (`target/scratch/mp/ch/NOTE.md`).

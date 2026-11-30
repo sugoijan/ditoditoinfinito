@@ -168,7 +168,14 @@ Rust and the browser are implementation details, not advertised features.
   skins'
   materials (`crates/render/src/material.rs`: a WGSL `paint` checked for
   WebGL2 with naga, drawn by the textured pipeline,
-  `docs/plans/noteskin-scene.md`); each run of skins' quads put in an
+  `docs/plans/noteskin-scene.md`); one copy of a skin's textures a
+  device, whatever draws it (`crates/render/src/skin_store.rs`: the
+  first renderer to install a skin shares what it uploaded once a frame
+  has packed it, the others adopt it with bind groups of their own,
+  `Renderer::adopt_noteskin`; known by the play's textures and their
+  images' pixels' hashes, `NoteskinPlay::content_key`, and the format
+  its textures are made in; held weakly, freed with the last renderer
+  using it, per device; `__DDI_DEBUG.ui.skinTextures`); each run of skins' quads put in an
   order drawing the same pixels in fewer batches
   (`crates/render/src/batching.rs`: a quad joins an earlier batch of its
   kind past batches that touch none of its pixels; `Renderer::set_batching`
@@ -570,8 +577,14 @@ Rust and the browser are implementation details, not advertised features.
   stills; stills everywhere under reduced motion), a live tile drawn
   every frame by a field preview of its own over its still,
   `chooser::live_source`, `ddi_shell::stills::LIVE_MOST`; the stills'
-  renderers made ahead a second after Options is up and idle,
-  `Stills::warm`; a chooser of two strips stays open after each pick
+  renderers made ahead once Options has had no input for a second,
+  `Stills::warm`, a frame's requests merged by both shells alike, a
+  warm never erasing a give-up, `chooser::StillsInbox`; a chooser's
+  tiles given up however it goes (its Back, a `surface`, its page
+  dropped: `Stills::owner`, `ddi_shell::stills::Stills::tidy`), the
+  stills' preview's skin let go once no chooser wants a still; a
+  chooser asking again on a new device and laid out again with Options
+  (`chooser::ChooserArea`); a chooser of two strips stays open after each pick
   with Done, `chooser::STAYS_OPEN`; a skin's parameter asks for one
   with `Preview=Tiles`). Controller menus use shared
   `ControlBindings::menu_control`: West opens visible More actions, shoulders

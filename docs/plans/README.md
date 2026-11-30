@@ -785,7 +785,9 @@ so.
   section 16 after the maintainer looked; section 17, round CH3: the
   chooser over the whole area, the field preview covered, each entry's
   framing and its tiles still or live, Note colors' every tile and
-  Arrows' focused one moving; the start prompt's rows not yet), not
+  Arrows' focused one moving; section 18, round CH4: the code review's
+  findings fixed, one copy of a skin's textures a device; the start
+  prompt's rows not yet), not
   merged until the maintainer has looked; the other open questions
   waiting.
   An inventory of every option (126 kinds of row,
