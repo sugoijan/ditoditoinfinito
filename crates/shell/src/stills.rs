@@ -186,6 +186,10 @@ pub struct Stills<L: SkinLoad> {
     /// The chooser whose stills these are, alive while it is
     /// ([`Wanted::owner`]).
     owner: std::rc::Weak<()>,
+    /// The stills' preview's skin to be let go at the next step: no
+    /// chooser wants a still (its textures are large; nothing should
+    /// hold them through a play: review 2, finding 3).
+    release: bool,
 }
 
 impl<L: SkinLoad> Default for Stills<L> {
@@ -201,6 +205,7 @@ impl<L: SkinLoad> Default for Stills<L> {
             drawn: None,
             warm: false,
             owner: std::rc::Weak::new(),
+            release: false,
         }
     }
 }
@@ -274,6 +279,12 @@ impl<L: SkinLoad> Stills<L> {
             }
         }
         self.live = kept;
+        // Nothing wanted any more: the stills' preview lets its skin go
+        // (its renderer kept for the next chooser).
+        if wanted.stills.is_empty() {
+            self.skin = SkinSlot::default();
+            self.release = self.preview.as_ref().is_some_and(|p| p.noteskin().is_some());
+        }
         ready
     }
 
@@ -293,12 +304,25 @@ impl<L: SkinLoad> Stills<L> {
     /// Whether stills wait to be drawn or tiles are live (frames go on
     /// meanwhile).
     pub fn pending(&self) -> bool {
-        self.queue.pending() || !self.live.is_empty() || self.warm || !self.to_empty.is_empty()
+        self.queue.pending()
+            || !self.live.is_empty()
+            || self.warm
+            || !self.to_empty.is_empty()
+            || self.release
     }
 
     /// How many tiles are live.
     pub fn live(&self) -> usize {
         self.live.len()
+    }
+
+    /// How many of its previews hold a skin (its stills', the live
+    /// tiles', the spares'): each its own copy of the skin's textures.
+    pub fn skins_held(&self) -> usize {
+        let held = |p: &FieldPreview| p.noteskin().is_some();
+        self.preview.iter().filter(|p| held(p)).count()
+            + self.live.iter().filter_map(|l| l.preview.as_ref()).filter(|p| held(p)).count()
+            + self.spare.iter().chain(&self.to_empty).filter(|p| held(p)).count()
     }
 
     /// Readies the next still's skin (`start` starting its load the
@@ -330,6 +354,11 @@ impl<L: SkinLoad> Stills<L> {
                 return Vec::new();
             }
             self.warm = false;
+        }
+        if std::mem::take(&mut self.release)
+            && let Some(p) = &mut self.preview
+        {
+            p.set_noteskin(device, queue, None, |_, _| {});
         }
         // Previews given back: their skins let go before they wait as
         // spares.

@@ -234,6 +234,16 @@ fn choosers_open_fill_in_follow_and_leave_nothing_changed() {
                 // The field preview back, the live tiles let go.
                 assert!(gpu.field.shown(), "{row}");
                 assert_eq!(gpu.chooser.live(), 0, "{row}");
+                // Their skins let go too, the stills' preview's with them
+                // (none held once no chooser wants them: review 2,
+                // finding 3), within a few frames.
+                for _ in 0..30 {
+                    if gpu.chooser.skins_held() == 0 {
+                        break;
+                    }
+                    tick(&mut ui, &mut gpu);
+                }
+                assert_eq!(gpu.chooser.skins_held(), 0, "{row}: skins held after it closed");
                 assert_eq!(env.state.borrow().option_id, row);
                 assert_eq!(env.state.borrow().value, value);
                 assert_eq!(Settings::load(), before, "{row}");
