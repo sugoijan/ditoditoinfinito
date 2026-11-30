@@ -26,6 +26,7 @@ use ddi_library::share::{
 };
 use ddi_ui::screens::data::{ShareState, ShareView};
 
+use crate::cache::plan;
 use crate::library::LibSong;
 use crate::play::load::Files;
 
@@ -186,13 +187,10 @@ fn share_root(store: Option<&str>, id: &str) -> Result<PathBuf, ShareError> {
     let cache = crate::paths::cache_dir()
         .ok_or_else(|| ShareError::failed("finding the cache folder")("no cache folder"))?;
     Ok(match store {
-        Some(store) => cache.join(ROOMS_DIR).join(store_name(store)).join(id),
-        None => cache.join("shares").join(id),
+        Some(store) => cache.join(plan::ROOMS).join(store_name(store)).join(id),
+        None => cache.join(plan::SHARES).join(id),
     })
 }
-
-/// The cache folder's folder of the rooms' stores.
-const ROOMS_DIR: &str = "rooms";
 
 /// A store's name as a folder's: its letters, digits, `-` and `_` (a
 /// room's id, a bot's name after it).
@@ -208,7 +206,7 @@ fn store_name(store: &str) -> String {
 pub fn store_dir(store: &str) -> Option<PathBuf> {
     Some(
         crate::paths::cache_dir()?
-            .join(ROOMS_DIR)
+            .join(plan::ROOMS)
             .join(store_name(store)),
     )
 }
@@ -257,7 +255,7 @@ pub fn forget_in(store: &str, share: &str) {
 /// (a crash, a quit in a room): deleted at the start of a run that opens
 /// the window (the one app of the data folder, `crate::instance`).
 pub fn clear_stores() {
-    let Some(dir) = crate::paths::cache_dir().map(|c| c.join(ROOMS_DIR)) else {
+    let Some(dir) = crate::paths::cache_dir().map(|c| c.join(plan::ROOMS)) else {
         return;
     };
     match crate::cache::discard(&dir) {

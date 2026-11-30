@@ -1941,7 +1941,7 @@ fn previews_dir() -> Option<PathBuf> {
     if let Some(dir) = tests::PREVIEWS.with(|d| d.borrow().clone()) {
         return Some(dir);
     }
-    Some(cache_dir()?.join("previews"))
+    Some(cache_dir()?.join(crate::cache::plan::PREVIEWS))
 }
 
 /// Writes `bytes` as the preview `out` in `dir` (whole, then renamed)

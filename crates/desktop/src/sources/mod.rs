@@ -204,14 +204,14 @@ pub fn switches_path() -> Option<PathBuf> {
 
 /// Fetched songs' folder, in the cache folder.
 pub fn store_dir() -> Option<PathBuf> {
-    crate::paths::cache_dir().map(|c| c.join("sources"))
+    crate::paths::cache_dir().map(|c| c.join(crate::cache::plan::SOURCES))
 }
 
 /// The host's configuration for this app's folders, or `None` where it
 /// has none.
 pub fn host_config() -> Option<HostConfig> {
     let mut config = HostConfig::new(
-        crate::paths::cache_dir()?.join("plugins"),
+        crate::paths::cache_dir()?.join(crate::cache::plan::PLUGINS),
         crate::paths::data_dir()?.join("plugin-data"),
     );
     config.app_version = env!("CARGO_PKG_VERSION").into();
@@ -285,7 +285,7 @@ pub fn check() -> i32 {
     // A store of its own: the check runs beside an open app, whose
     // `sources/` it must not empty.
     let Some(scratch) = crate::paths::cache_dir()
-        .map(|c| c.join(format!("sources-check-{}", std::process::id())))
+        .map(|c| c.join(format!("{}{}", crate::cache::plan::SOURCE_CHECK, std::process::id())))
     else {
         return 1;
     };

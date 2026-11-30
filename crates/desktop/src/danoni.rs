@@ -247,7 +247,7 @@ impl Imports {
         let offline = self.offline;
         // The importer's cache folder in use while its helper runs: the
         // cache's cap waits for it (`crate::cache`).
-        let held = crate::paths::cache_dir().map(|c| crate::cache::hold(&c.join("danoni")));
+        let held = crate::paths::cache_dir().map(|c| crate::cache::hold(&c.join(crate::cache::plan::DANONI)));
         match std::thread::Builder::new()
             .name("ddi-danoni-client".into())
             .spawn(move || {
@@ -357,7 +357,7 @@ fn paths() -> Result<Paths, Problem> {
         .join("danoni");
     let cache = crate::paths::cache_dir()
         .ok_or(Problem::NoCacheFolder)?
-        .join("danoni");
+        .join(crate::cache::plan::DANONI);
     let library = private(data)?.join("library");
     Ok(Paths {
         cache: private(cache.join("network"))?,

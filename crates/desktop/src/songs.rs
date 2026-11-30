@@ -1134,7 +1134,7 @@ impl Songs {
         self.hidden.borrow().save();
         if let Some(dir) = crate::library::cache_dir() {
             let _ = std::fs::remove_file(dir.join(crate::library::CACHE_FILE));
-            let _ = std::fs::remove_dir_all(dir.join("previews"));
+            let _ = std::fs::remove_dir_all(dir.join(crate::cache::plan::PREVIEWS));
         }
         self.rescan(Vec::new());
     }

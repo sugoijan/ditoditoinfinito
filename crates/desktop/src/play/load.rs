@@ -272,7 +272,7 @@ fn movies_dir() -> Option<PathBuf> {
     if let Some(dir) = tests::MOVIES.with(|d| d.borrow().clone()) {
         return Some(dir);
     }
-    Some(crate::paths::cache_dir()?.join("movies"))
+    Some(crate::paths::cache_dir()?.join(crate::cache::plan::MOVIES))
 }
 
 /// Where a movie's bytes are: the file, and the range of it
@@ -331,7 +331,7 @@ impl<W: std::io::Write> std::io::Write for Cancellable<'_, W> {
 /// Parts of extractions left behind (a run that stopped mid-way), an
 /// hour old or more: gone (the start of a run).
 pub fn clean_stale_parts() {
-    let Some(dir) = crate::paths::cache_dir().map(|d| d.join("movies")) else {
+    let Some(dir) = crate::paths::cache_dir().map(|d| d.join(crate::cache::plan::MOVIES)) else {
         return;
     };
     let Ok(read) = std::fs::read_dir(&dir) else {
