@@ -414,11 +414,6 @@ pub struct OptionsModel {
     /// A row the screen focuses once (a section's Show), taken by the next
     /// [`OptionsModel::data`].
     focus: std::cell::Cell<Option<(String, String)>>,
-    /// A chooser's focused choice, row and value, which the field preview
-    /// shows in the setting's place while the chooser is open
-    /// ([`OptionsModel::preview_settings`]; `super::chooser`). Never
-    /// stored.
-    pub preview_choice: Option<(String, usize)>,
 }
 
 impl OptionsModel {
@@ -431,7 +426,6 @@ impl OptionsModel {
             preview_layout: None,
             transient: false,
             focus: Default::default(),
-            preview_choice: None,
         };
         m.follow_style();
         m
@@ -660,7 +654,6 @@ impl OptionsModel {
                 preview_layout: self.preview_layout.clone(),
                 transient: true,
                 focus: Default::default(),
-                preview_choice: None,
             };
             for o in model.sections().into_iter().flat_map(|s| s.options) {
                 if !matches!(o.kind, OptionKind::Actions(_)) {
@@ -782,9 +775,6 @@ impl OptionsModel {
     /// chosen for it, without a chosen skin that is not there (as a play
     /// draws it, and the Arrows row shows it).
     pub fn preview_settings(&self) -> Settings {
-        if let Some((id, index)) = &self.preview_choice {
-            return self.preview_settings_with(id, *index);
-        }
         let mut s = self.settings.clone();
         if let Some(l) = &self.preview_layout {
             s.style = l.clone();
@@ -808,7 +798,6 @@ impl OptionsModel {
             preview_layout: self.preview_layout.clone(),
             transient: true,
             focus: Default::default(),
-            preview_choice: None,
         };
         copy.change(id, index);
         // A change of the judgment words is shown from the thread's

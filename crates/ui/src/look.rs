@@ -619,6 +619,8 @@ impl Look for Plain {
             "Graph.Point" => [1.0, 0.8, 0.35, 1.0],
             "Graph.Axis" => [0.3, 0.31, 0.36, 1.0],
             "Plate" => PLATE,
+            "Chooser.Kept" => [0.8, 0.8, 0.8, 0.5],
+            "Chooser.Simplified" => [1.0, 0.43, 0.63, 1.0],
             // A screen's own ground (screens under it stay drawn).
             "Background" => [12.0 / 255.0, 12.0 / 255.0, 18.0 / 255.0, 1.0],
             _ => return None,

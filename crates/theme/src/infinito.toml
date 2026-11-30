@@ -53,6 +53,12 @@ numbers_weight = 800
 "Thumb" = "#6d6676"
 "Preview" = "#0f0d14"
 "Gold" = "#ffd166"
+# The note choosers' Outline mark (Limit jumps, Fewer notes, No long
+# notes; `ddi_ui::screens::options_choosers`): one outline round each
+# group of notes some choice changes, quiet where this tile keeps the
+# group as it was, in the accent where its choice simplified it.
+"Chooser.Kept" = "#c9c2bb8c"
+"Chooser.Simplified" = "#ff6ea0"
 # A CPU's level as five stars (`ddi_ui::stars`): levels 1 to 5 silver
 # from the left over empty outlines, 6 to 10 gold over silver. The
 # play's miniatures draw them in the same colors (`star_colors`).

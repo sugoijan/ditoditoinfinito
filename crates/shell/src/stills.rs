@@ -9,9 +9,19 @@
 //! shared skin cache), the others waiting their turn: the dialog never
 //! waits for them, and a chooser that closes gives up what it had not.
 //!
-//! A preview of its own, beside Options' (which goes on following the
-//! focused choice live), so that neither waits for the other's skin;
-//! made on the first still and kept with its renderer.
+//! A preview of its own, beside Options' (covered while a chooser is
+//! open), made on the first still, or ahead while Options idles
+//! ([`Wanted::warm`]), and kept with its renderer.
+//!
+//! **Live tiles** (round CH3): a tile a chooser asks to be live (Note
+//! colors' every tile, Arrows' focused one) is drawn every frame by a
+//! field preview of its own, its phrase scrolling on the chooser's clock
+//! ([`Wanted::clock`], one for every tile, so that they move in step),
+//! given to the painter as the image of its live source
+//! ([`ddi_ui::screens::chooser::live_source`]) once, its texture drawn
+//! into from then on. A tile that stops being live gives its preview back
+//! to a spare kept for the next ([`SPARE`] at most), and its live source
+//! is taken out of what is drawn, so its still shows again.
 
 use std::cell::RefCell;
 use std::collections::{HashMap, HashSet, VecDeque};
@@ -31,6 +41,13 @@ pub const STILL_SECONDS: f64 = 2.5;
 
 /// The most stills kept: the oldest go past it.
 pub const KEPT: usize = 64;
+
+/// The most live tiles drawn at once (Note colors' three; a chooser asking
+/// more has the rest as stills).
+pub const LIVE_MOST: usize = 4;
+
+/// The spare previews kept for the next live tiles.
+pub const SPARE: usize = 2;
 
 /// A still to draw.
 #[derive(Clone, Debug)]
@@ -73,22 +90,10 @@ impl<T: Clone> Queue<T> {
         self.drawn = (!wanted.stills.is_empty()).then(|| wanted.drawn.clone());
         let mut ready = Vec::new();
         for still in &wanted.stills {
-            let options = FieldPreviewOptions {
-                still: true,
-                ..crate::field_preview_options(&still.settings)
-            };
-            let want = crate::field_preview_skin(&still.settings, &options);
-            let key = format!("{options:?}|{want:?}|{:?}|{:?}", still.size, still.phrase);
-            match self.kept.get(&key) {
+            let job = job_of(still);
+            match self.kept.get(&job.key) {
                 Some(t) => ready.push((still.source.clone(), t.clone())),
-                None => self.jobs.push_back(Job {
-                    source: still.source.clone(),
-                    key,
-                    options,
-                    want,
-                    size: still.size,
-                    phrase: still.phrase.clone(),
-                }),
+                None => self.jobs.push_back(job),
             }
         }
         self.tell(&ready);
@@ -136,11 +141,48 @@ impl<T: Clone> Queue<T> {
     }
 }
 
-/// The stills' preview, its skin and their queue.
+/// What a still is drawn from: its options, its skin and the key the
+/// cache knows it by.
+fn job_of(still: &ddi_ui::screens::chooser::Still) -> Job {
+    let options = FieldPreviewOptions {
+        still: true,
+        ..crate::field_preview_options(&still.settings)
+    };
+    let want = crate::field_preview_skin(&still.settings, &options);
+    let key = format!("{options:?}|{want:?}|{:?}|{:?}", still.size, still.phrase);
+    Job {
+        source: still.source.clone(),
+        key,
+        options,
+        want,
+        size: still.size,
+        phrase: still.phrase.clone(),
+    }
+}
+
+/// A live tile: what it draws, its preview and its skin, and the texture
+/// generation given to the painter.
+struct Live<L> {
+    job: Job,
+    preview: Option<FieldPreview>,
+    skin: SkinSlot<L>,
+    registered: Option<u64>,
+}
+
+/// The stills' preview, its skin and their queue; the live tiles.
 pub struct Stills<L: SkinLoad> {
     preview: Option<FieldPreview>,
     skin: SkinSlot<L>,
     pub queue: Queue<wgpu::Texture>,
+    live: Vec<Live<L>>,
+    spare: Vec<FieldPreview>,
+    /// Previews given back whose skins are still to be let go (their
+    /// textures are large: Infinito's about 60 Mpx).
+    to_empty: Vec<FieldPreview>,
+    clock: Rc<std::cell::Cell<f64>>,
+    drawn: Option<Rc<RefCell<HashSet<String>>>>,
+    /// Made ahead at the next step (Options idles).
+    warm: bool,
 }
 
 impl<L: SkinLoad> Default for Stills<L> {
@@ -149,30 +191,94 @@ impl<L: SkinLoad> Default for Stills<L> {
             preview: None,
             skin: SkinSlot::default(),
             queue: Queue::default(),
+            live: Vec::new(),
+            spare: Vec::new(),
+            to_empty: Vec::new(),
+            clock: Rc::default(),
+            drawn: None,
+            warm: false,
         }
     }
 }
 
 impl<L: SkinLoad> Stills<L> {
-    /// A chooser's stills ([`Queue::want`]), the load running given up
-    /// when nothing is wanted any more.
+    /// A chooser's stills ([`Queue::want`]) and live tiles (a request to
+    /// warm alone changes nothing else): the load running given up when
+    /// nothing is wanted any more, the live tiles no longer asked for
+    /// let go.
     pub fn want(&mut self, wanted: &Wanted) -> Vec<(String, wgpu::Texture)> {
+        if wanted.warm {
+            self.warm = true;
+            return Vec::new();
+        }
         let ready = self.queue.want(wanted);
         if !self.queue.pending() {
             self.skin.cancel();
         }
+        self.clock = wanted.clock.clone();
+        self.drawn = (!wanted.stills.is_empty()).then(|| wanted.drawn.clone());
+        let asked: Vec<Job> = wanted
+            .stills
+            .iter()
+            .filter(|s| s.live)
+            .take(LIVE_MOST)
+            .map(|s| {
+                let mut job = job_of(s);
+                job.source = ddi_ui::screens::chooser::live_source(&s.source);
+                job
+            })
+            .collect();
+        // Those no longer asked for: their previews kept spare, their
+        // pictures no longer shown.
+        let mut kept = Vec::new();
+        for mut live in std::mem::take(&mut self.live) {
+            match asked.iter().find(|j| j.source == live.job.source) {
+                Some(job) => {
+                    live.job = job.clone();
+                    kept.push(live);
+                }
+                None => {
+                    if let Some(d) = &self.drawn {
+                        d.borrow_mut().remove(&live.job.source);
+                    }
+                    if let Some(p) = live.preview.take()
+                        && self.spare.len() + self.to_empty.len() < SPARE
+                    {
+                        self.to_empty.push(p);
+                    }
+                }
+            }
+        }
+        for job in asked {
+            if !kept.iter().any(|l| l.job.source == job.source) {
+                kept.push(Live {
+                    job,
+                    preview: None,
+                    skin: SkinSlot::default(),
+                    registered: None,
+                });
+            }
+        }
+        self.live = kept;
         ready
     }
 
-    /// Whether stills wait to be drawn (frames go on meanwhile).
+    /// Whether stills wait to be drawn or tiles are live (frames go on
+    /// meanwhile).
     pub fn pending(&self) -> bool {
-        self.queue.pending()
+        self.queue.pending() || !self.live.is_empty() || self.warm || !self.to_empty.is_empty()
+    }
+
+    /// How many tiles are live.
+    pub fn live(&self) -> usize {
+        self.live.len()
     }
 
     /// Readies the next still's skin (`start` starting its load the
     /// shell's way, `install` putting it on the preview as the shell puts
     /// a skin on Options' one) and, once it is in, draws the still into
-    /// `encoder`: what is drawn now, for the painter.
+    /// `encoder`; then each live tile's frame: what the painter is to be
+    /// given now.
     #[allow(clippy::too_many_arguments)]
     pub fn step(
         &mut self,
@@ -180,15 +286,77 @@ impl<L: SkinLoad> Stills<L> {
         queue: &wgpu::Queue,
         encoder: &mut wgpu::CommandEncoder,
         float: Option<wgpu::TextureFormat>,
-        start: impl FnOnce(&str, &Layout, Env) -> L,
-        install: impl FnOnce(&mut FieldPreview, L::Skin),
+        mut start: impl FnMut(&str, &Layout, Env) -> L,
+        mut install: impl FnMut(&mut FieldPreview, L::Skin),
+    ) -> Vec<(String, wgpu::Texture)> {
+        let new = || FieldPreview::new(device, queue, float, &[ddi_render::HUD_FONT]);
+        if self.warm {
+            // Made ahead, while Options idles, one a frame: the first
+            // chooser then makes no renderer under its opening.
+            if self.preview.is_none() {
+                self.preview = Some(new());
+                return Vec::new();
+            }
+            if self.spare.is_empty() && self.live.is_empty() {
+                self.spare.push(new());
+                return Vec::new();
+            }
+            self.warm = false;
+        }
+        // Previews given back: their skins let go before they wait as
+        // spares.
+        for mut p in self.to_empty.drain(..) {
+            p.set_noteskin(device, queue, None, |_, _| {});
+            self.spare.push(p);
+        }
+        let mut out = self.step_still(device, queue, encoder, &new, &mut start, &mut install);
+        // The live tiles, on the chooser's clock (150 beats a minute).
+        let beats = self.clock.get() * ddi_render::field_preview::BPM / 60.0;
+        for live in &mut self.live {
+            let preview = live
+                .preview
+                .get_or_insert_with(|| self.spare.pop().unwrap_or_else(new));
+            live.skin
+                .want(live.job.want.clone(), live.job.want.layout());
+            match live.skin.step(&mut start) {
+                Some(Some(skin)) => install(preview, skin),
+                Some(None) => preview.set_noteskin(device, queue, None, |_, _| {}),
+                None => {}
+            }
+            if !live.skin.ready() {
+                continue;
+            }
+            let Some(phrase) = &live.job.phrase else {
+                continue;
+            };
+            preview.set_options(live.job.options.clone());
+            preview.draw_phrase(device, queue, encoder, live.job.size, phrase, Some(beats));
+            if live.registered != Some(preview.generation())
+                && let Some(t) = preview.texture()
+            {
+                live.registered = Some(preview.generation());
+                out.push((live.job.source.clone(), t.clone()));
+                if let Some(d) = &self.drawn {
+                    d.borrow_mut().insert(live.job.source.clone());
+                }
+            }
+        }
+        out
+    }
+
+    fn step_still(
+        &mut self,
+        device: &wgpu::Device,
+        queue: &wgpu::Queue,
+        encoder: &mut wgpu::CommandEncoder,
+        new: &dyn Fn() -> FieldPreview,
+        start: &mut impl FnMut(&str, &Layout, Env) -> L,
+        install: &mut impl FnMut(&mut FieldPreview, L::Skin),
     ) -> Vec<(String, wgpu::Texture)> {
         let Some(job) = self.queue.next().cloned() else {
             return Vec::new();
         };
-        let preview = self.preview.get_or_insert_with(|| {
-            FieldPreview::new(device, queue, float, &[ddi_render::HUD_FONT])
-        });
+        let preview = self.preview.get_or_insert_with(new);
         self.skin.want(job.want.clone(), job.want.layout());
         match self.skin.step(start) {
             Some(Some(skin)) => install(preview, skin),
@@ -200,7 +368,7 @@ impl<L: SkinLoad> Stills<L> {
         }
         preview.set_options(job.options.clone());
         match &job.phrase {
-            Some(phrase) => preview.draw_phrase(device, queue, encoder, job.size, phrase),
+            Some(phrase) => preview.draw_phrase(device, queue, encoder, job.size, phrase, None),
             None => {
                 preview.seek(STILL_SECONDS);
                 // The host's time held: the demo stays where it was sought.
@@ -233,9 +401,10 @@ mod tests {
                     },
                     size: [100, 120],
                     phrase: None,
+                    live: false,
                 })
                 .collect(),
-            drawn: Rc::default(),
+            ..Wanted::default()
         }
     }
 
@@ -276,11 +445,13 @@ mod tests {
                 lane: 1,
                 end: None,
                 alpha,
+                mine: false,
             }],
             lane: 0.2,
             receptors: 0.1,
             lead: 1.0,
             beat: 1.5,
+            period: None,
         };
         let mut q: Queue<u32> = Queue::default();
         let mut w = wanted(&[None, None, None]);

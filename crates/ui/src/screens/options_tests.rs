@@ -1296,10 +1296,11 @@ fn chooser(r: &Rig) -> Option<super::ChooserState> {
     r.state.borrow().chooser.clone()
 }
 
-/// The stills the last chooser asked for.
+/// The stills the last chooser asked for (not Options' request to make
+/// their renderers ahead).
 fn stills_asked(r: &Rig) -> Option<super::chooser::Stills> {
     r.h.requests.iter().rev().find_map(|q| match q {
-        UiRequest::Stills(s) => Some(s.clone()),
+        UiRequest::Stills(s) if !s.warm => Some(s.clone()),
         _ => None,
     })
 }
@@ -1336,16 +1337,15 @@ fn a_chooser_opens_from_its_row_follows_the_focus_and_picks() {
     assert_eq!(faint(0), 0);
     assert!(faint(1) > 0 && faint(2) > faint(1), "{} {}", faint(1), faint(2));
     assert!(asked.stills.iter().all(|s| s.settings.style == "dance-single"));
-    // The focus moved: the preview follows it, nothing stored.
+    // Its tiles are stills, none live.
+    assert!(asked.stills.iter().all(|s| !s.live));
+    // The focus moved: nothing follows it (the field preview is covered),
+    // nothing stored.
     r.h.key("ArrowRight", "ArrowRight");
     assert_eq!(chooser(&r).unwrap().focus, 1);
     assert_eq!(
-        r.model.borrow().preview_choice,
-        Some(("at_once".to_string(), 1))
-    );
-    assert_eq!(
         r.model.borrow().preview_settings().transform.at_once,
-        AtOnce::Two
+        AtOnce::Any
     );
     assert_eq!(stored().transform.at_once, AtOnce::Any);
     r.h.key("ArrowRight", "ArrowRight");
@@ -1355,7 +1355,6 @@ fn a_chooser_opens_from_its_row_follows_the_focus_and_picks() {
     assert!(chooser(&r).is_none());
     assert_ne!(r.top(), super::chooser::NAME);
     assert_eq!(stored().transform.at_once, AtOnce::One);
-    assert_eq!(r.model.borrow().preview_choice, None);
     assert_eq!(r.state.borrow().option_id, "at_once");
     assert_eq!(r.state.borrow().value, "One");
 }
@@ -1387,6 +1386,11 @@ fn back_leaves_a_chooser_with_nothing_changed_and_its_stills_given_up() {
         Some("bundled:Delta")
     );
     assert!(asked.stills.iter().all(|s| s.size[0] > 0 && s.size[1] > 0));
+    // The field alone in each skin, a showcase of its notes; the focused
+    // tile live, the others stills.
+    assert!(asked.stills.iter().all(|s| s.phrase.is_some()));
+    let live: Vec<bool> = asked.stills.iter().map(|s| s.live).collect();
+    assert_eq!(live, [true, false, false]);
     // The shell draws one: its tile fills in, the others still wait.
     asked
         .drawn
@@ -1395,19 +1399,20 @@ fn back_leaves_a_chooser_with_nothing_changed_and_its_stills_given_up() {
     r.h.run(0.1);
     assert_eq!(chooser(&r).unwrap().drawn, 1);
     assert!(r.h.ui.bounds("Tile1").is_some());
-    // The pad's Right and Back: the preview followed, then the setting
-    // again, nothing stored, and what was still to draw given up.
+    // The pad's Right: the live tile moves with the focus, the stills
+    // asked again with it; nothing followed by the preview.
     r.h.pad(MenuAction::Right, true);
     r.h.pad(MenuAction::Right, false);
-    assert_eq!(
-        r.model.borrow().preview_settings().noteskin.as_deref(),
-        Some("bundled:Delta")
-    );
+    let asked = stills_asked(&r).expect("stills");
+    assert_eq!(asked.stills[0].settings.noteskin.as_deref(), Some("bundled:Delta"));
+    let live: Vec<bool> = asked.stills.iter().map(|s| s.live).collect();
+    assert_eq!(live, [true, false, false]);
+    assert_eq!(r.model.borrow().preview_settings().noteskin, None);
+    // Back: nothing stored, and what was still to draw given up.
     r.h.pad(MenuAction::Back, true);
     r.h.pad(MenuAction::Back, false);
     r.h.run(0.3);
     assert!(chooser(&r).is_none());
-    assert_eq!(r.model.borrow().preview_choice, None);
     assert_eq!(r.model.borrow().preview_settings().noteskin, None);
     assert_eq!(stored(), before);
     assert!(stills_asked(&r).is_some_and(|s| s.stills.is_empty()));
@@ -1461,6 +1466,37 @@ fn a_tap_on_a_rows_mark_opens_its_chooser_and_a_tap_outside_closes_it() {
     );
 }
 
+/// A chooser takes the whole area between the header and the footer, the
+/// field preview covered: told nowhere while it is up (so neither drawn
+/// nor advanced), and where it was again once it closes.
+#[test]
+fn a_chooser_covers_the_field_preview_until_it_closes() {
+    let mut r = rig([1280.0, 720.0], DESIGN);
+    r.h.run(0.5);
+    let shown = r.state.borrow().preview.expect("the preview shown");
+    r.section("Arrows");
+    r.row("noteskin");
+    let told = |r: &Rig| {
+        r.h.requests.iter().rev().find_map(|q| match q {
+            UiRequest::FieldPreview(rect) => Some(*rect),
+            _ => None,
+        })
+    };
+    r.h.key("Enter", "Enter");
+    r.h.run(0.3);
+    assert!(chooser(&r).is_some());
+    assert_eq!(told(&r), Some(None));
+    // The panel from the screen's margin to its other one, over where
+    // the preview was.
+    let panel = r.h.ui.bounds("Panel").expect("the panel");
+    assert!(panel[0] < 60.0 && panel[2] > 1220.0, "{panel:?}");
+    assert!(panel[2] >= shown[0] + shown[2], "{panel:?} {shown:?}");
+    r.h.key("Escape", "Escape");
+    r.h.run(0.4);
+    assert!(chooser(&r).is_none());
+    assert!(matches!(told(&r), Some(Some(_))));
+}
+
 #[test]
 fn a_chooser_on_an_upright_phone_has_two_columns_and_scrolls() {
     let mut r = rig([390.0, 844.0], super::COMPACT);
@@ -1480,9 +1516,9 @@ fn a_chooser_on_an_upright_phone_has_two_columns_and_scrolls() {
     assert!((a[1] - b[1]).abs() < 4.0, "{a:?} {b:?}");
     assert!(b[0] > a[0] && b[2] <= panel[2] + 1.0, "{b:?} {panel:?}");
     assert!(c[1] > a[3] - 4.0, "{a:?} {c:?}");
-    // The panel stops above the preview, which stays uncovered.
+    // The panel covers the preview too, down to near the screen's end.
     let preview = at(&r, "Preview");
-    assert!(panel[3] <= preview[1] + 1.0, "{panel:?} {preview:?}");
+    assert!(panel[3] >= preview[3] - 1.0, "{panel:?} {preview:?}");
     // Down to the last tile: scrolled into view.
     for _ in 0..5 {
         r.h.key("ArrowDown", "ArrowDown");
@@ -1548,5 +1584,68 @@ fn a_chooser_of_two_strips_stays_open_after_each_pick_until_done_or_back() {
     r.h.run(0.3);
     assert!(chooser(&r).is_none());
     assert_eq!(stored().bg_brightness, picked);
-    assert_eq!(r.model.borrow().preview_choice, None);
+}
+
+/// A chooser opened by itself on default settings at 1280×720, motion
+/// reduced or not: the last stills it asked for.
+fn stills_of(id: &str, reduced: bool) -> super::chooser::Stills {
+    use super::chooser::{Area, ChooserDialog, Host};
+    use crate::state::settings::ReducedMotion;
+    storage::install(Rc::new(MemoryStore::default()));
+    let model = OptionsModel::new(Settings::default(), World::default());
+    let fold: FoldFn = Rc::new(|s: &str| s.to_string());
+    let env = Env::new(Rc::new(Plain), fold);
+    let motion = if reduced { ReducedMotion::On } else { ReducedMotion::Off };
+    env.follow_motion(motion, false);
+    let spec = super::options_choosers::spec(&model, id).expect("its chooser");
+    let host = Host {
+        pick: Rc::new(|_, _, _| {}),
+        respec: Rc::new(|| None),
+    };
+    let area = Area {
+        screen: [1280.0, 720.0],
+        zoom: 1.0,
+        panel: [32.0, 80.0, 1216.0, 592.0],
+        upright: false,
+    };
+    let mut h = Harness::new(DESIGN, [1280.0, 720.0], 1.0, TextMode::Mirror);
+    h.push(ChooserDialog::new(env, spec, area, host));
+    h.run(0.2);
+    h.requests
+        .iter()
+        .rev()
+        .find_map(|q| match q {
+            UiRequest::Stills(s) => Some(s.clone()),
+            _ => None,
+        })
+        .expect("stills asked for")
+}
+
+/// Each chooser's entry says which of its tiles move (round CH3): every
+/// Note colors tile, on one clock, each a showcase of the notes, the
+/// lanes the tile's width; Arrows' focused tile alone; the phrases and
+/// Behind the arrows stills; none under reduced motion.
+#[test]
+fn a_choosers_entry_says_which_tiles_are_live() {
+    let live = |s: &super::chooser::Stills| s.stills.iter().filter(|s| s.live).count();
+    let colors = stills_of("skin.Colors", false);
+    assert_eq!(live(&colors), colors.stills.len());
+    assert!(colors.stills.len() >= 3);
+    for s in &colors.stills {
+        let p = s.phrase.as_ref().expect("a showcase");
+        // The lanes fill the width; it scrolls round.
+        assert!((p.lane * 4.0 - 1.0).abs() < 1e-4, "{}", p.lane);
+        assert!(p.period.is_some());
+        assert!(p.notes.iter().any(|n| n.end.is_some()));
+        assert!(p.notes.iter().any(|n| n.mine));
+    }
+    let arrows = stills_of("noteskin", false);
+    assert_eq!(live(&arrows), 1);
+    assert!(arrows.stills[0].live, "the focused one, asked first");
+    for id in ["at_once", "bg_brightness"] {
+        assert_eq!(live(&stills_of(id, false)), 0, "{id}");
+    }
+    for id in ["skin.Colors", "noteskin"] {
+        assert_eq!(live(&stills_of(id, true)), 0, "{id} under reduced motion");
+    }
 }

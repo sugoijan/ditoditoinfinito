@@ -463,11 +463,9 @@ fn call_with(
     None
 }
 
-/// A chooser's host over Options' `model`: the focused choice shown by
-/// the field preview in the setting's place (the judgment words with it,
-/// which the preview's HUD reads from the thread), the setting again when
-/// it closes without a pick, and a pick made as its row would make it,
-/// its rows sent to Options.
+/// A chooser's host over Options' `model`: a pick made as its row would
+/// make it, its rows sent to Options, and the chooser's content made
+/// again after one (a chooser of two strips stays open).
 fn chooser_host(
     env: &Env,
     model: &Rc<RefCell<OptionsModel>>,
@@ -475,24 +473,8 @@ fn chooser_host(
     platform: &Rc<dyn OptionsPlatform>,
     id: &str,
 ) -> super::chooser::Host {
-    let words = |m: &OptionsModel| {
-        let s = match &m.preview_choice {
-            Some((id, i)) if id == "ddi.words" => m.preview_settings_with(id, *i),
-            _ => m.settings.clone(),
-        };
-        ddi_l10n::judgments::set_words(s.judgment_words.words());
-    };
-    let (m, p) = (model.clone(), platform.clone());
-    let follow = Rc::new(move |choice: Option<(&str, usize)>, _cx: &mut Cx| {
-        m.borrow_mut().preview_choice = choice.map(|(id, i)| (id.to_string(), i));
-        let model = m.borrow();
-        p.changed(&model);
-        words(&model);
-    });
     let (env, m, f, p) = (env.clone(), model.clone(), feed.clone(), platform.clone());
     let pick = Rc::new(move |id: &str, index: usize, cx: &mut Cx| {
-        m.borrow_mut().preview_choice = None;
-        words(&m.borrow());
         let call = OptionsCall::Change {
             id: id.to_string(),
             index,
@@ -505,11 +487,7 @@ fn chooser_host(
     });
     let (m, id) = (model.clone(), id.to_string());
     let respec = Rc::new(move || super::options_choosers::spec(&m.borrow(), &id));
-    super::chooser::Host {
-        follow,
-        pick,
-        respec,
-    }
+    super::chooser::Host { pick, respec }
 }
 
 /// The experimental settings screen's store over Options' `model`, for a

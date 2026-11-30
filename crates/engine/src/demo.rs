@@ -384,6 +384,33 @@ mod tests {
     use crate::rules::Judgement;
 
     #[test]
+    fn a_moving_phrase_scrolls_round_its_period() {
+        const B: i64 = ddi_chart::TICKS_PER_BEAT;
+        let phrase = Phrase {
+            notes: Vec::new(),
+            lane: 0.25,
+            receptors: 0.1,
+            lead: 1.0,
+            beat: 1.0,
+            period: Some(4 * B),
+        };
+        // At rest, the note where it stands and its next copy a period
+        // (four lane widths) below; a beat on, a beat nearer the
+        // receptors; a period on, where it was.
+        assert_eq!(phrase.arrows_at(B, 0.0, 0.0, 9.5), vec![2.0, 6.0]);
+        assert_eq!(phrase.arrows_at(B, 1.0, 0.0, 9.5), vec![1.0, 5.0, 9.0]);
+        assert_eq!(phrase.arrows_at(B, 4.0, 0.0, 9.5), vec![2.0, 6.0]);
+        // Only the copies in view.
+        assert_eq!(phrase.arrows_at(B, 1.0, 0.0, 3.0), vec![1.0]);
+        // A phrase that does not move: where it is drawn still.
+        let still = Phrase {
+            period: None,
+            ..phrase
+        };
+        assert_eq!(still.arrows_at(B, 3.0, 0.0, 10.0), vec![still.arrows(B)]);
+    }
+
+    #[test]
     fn wider_previews_show_holds_and_rolls_in_every_lane() {
         for layout in ["pump-single", "danoni-5", "danoni-9B"] {
             let song = song(layout, 120.0).unwrap();
@@ -617,6 +644,10 @@ pub struct Phrase {
     /// lane widths.
     pub lead: f32,
     pub beat: f32,
+    /// Where it is drawn moving (a chooser's live tile): the ticks after
+    /// which it starts again, so that it scrolls up without an end
+    /// ([`Phrase::arrows_at`]); `None`, drawn as it stands.
+    pub period: Option<i64>,
 }
 
 /// A note of a [`Phrase`]: its tick from the phrase's start, its lane, its
@@ -627,9 +658,28 @@ pub struct PhraseNote {
     pub lane: u8,
     pub end: Option<i64>,
     pub alpha: f32,
+    /// A mine rather than a tap.
+    pub mine: bool,
 }
 
 impl Phrase {
+    /// Where a note `tick` from the start is, `beats` into the phrase's
+    /// scroll, in lane widths from the receptors: each of its copies a
+    /// period apart that is in view, from `top` (above the receptors,
+    /// negative) to `bottom`. A phrase that does not move has its note
+    /// where [`Phrase::arrows`] puts it.
+    pub fn arrows_at(&self, tick: i64, beats: f64, top: f32, bottom: f32) -> Vec<f32> {
+        let Some(period) = self.period.filter(|p| *p > 0) else {
+            return vec![self.arrows(tick)];
+        };
+        let per = ddi_chart::TICKS_PER_BEAT as f64;
+        let base = (tick as f64 - beats * per).rem_euclid(period as f64);
+        (-2..=2)
+            .map(|k| self.lead + ((base + (k * period) as f64) / per) as f32 * self.beat)
+            .filter(|y| *y >= top && *y <= bottom)
+            .collect()
+    }
+
     /// A note `tick` from the start's distance from the receptors, in lane
     /// widths (the engine's arrow heights).
     pub fn arrows(&self, tick: i64) -> f32 {

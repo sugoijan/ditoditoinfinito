@@ -2895,7 +2895,6 @@ fn chooser_walk(
             let spec = super::options_choosers::spec(&model, id);
             let spec = spec.unwrap_or_else(|| panic!("{id}'s chooser"));
             let host = Host {
-                follow: Rc::new(|_, _| {}),
                 pick: Rc::new(|_, _, _| {}),
                 respec: Rc::new(|| None),
             };
@@ -2903,8 +2902,7 @@ fn chooser_walk(
             let area = Area {
                 screen: size,
                 zoom: 1.0,
-                panel: [16.0, 80.0, w * 0.66, h - 120.0],
-                preview: Some([w * 0.72, 80.0, w * 0.26, h * 0.6]),
+                panel: [16.0, 80.0, w - 32.0, h - 120.0],
                 upright: false,
             };
             let mut hh = harness();

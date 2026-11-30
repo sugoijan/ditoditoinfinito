@@ -94,6 +94,9 @@ const RAIL_PITCH_MIN: f32 = 40.0;
 const RAIL_GAP: f32 = 4.0;
 /// The room a row with a chooser keeps at its end for its mark.
 const MARK: f32 = 34.0;
+/// How long Options is up before the choosers' renderers are made ahead
+/// (seconds).
+const WARM_AFTER: f64 = 1.0;
 
 /// Where things go, in the screen's own pixels ([`OptionsScreen::fit`]).
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
@@ -143,6 +146,10 @@ pub struct OptionsScreen {
     /// The P keycap on the preview's selector (built with the tree: it
     /// needs the keycaps' texture), and its width.
     preview_hint: Option<(Actor, f32)>,
+    /// When Options was first up, and whether the choosers' renderers
+    /// were asked for ahead.
+    shown_at: Option<f64>,
+    warmed: bool,
 }
 
 impl OptionsScreen {
@@ -168,6 +175,8 @@ impl OptionsScreen {
             told: None,
             texture: ddi_actor::UNTEXTURED,
             preview_hint: None,
+            shown_at: None,
+            warmed: false,
         }
     }
 
@@ -959,45 +968,29 @@ impl OptionsScreen {
         mark
     }
 
-    /// Where a chooser goes: over the rows (and the rail beside them on a
-    /// wide screen) down to the footer, the preview's panel and its
-    /// selector left uncovered beside it, or below it on an upright phone.
+    /// Where a chooser goes: the whole area between the header and the
+    /// footer (on a compact screen, which has none, from the sections'
+    /// strip down), the field preview's panel covered (round CH3: the
+    /// room goes to the tiles).
     fn chooser_area(&self) -> super::chooser::Area {
         let p = self.places;
         let [w, h] = p.screen;
-        let selector = if self.data.preview_layout.is_some() {
-            ROW + 8.0
-        } else {
-            0.0
-        };
-        let preview = p
-            .preview
-            .map(|[x, y, pw, ph]| [x, y - selector, pw, ph + selector]);
         let upright = p.compact && w < h;
-        let panel = match (p.compact, preview) {
-            (false, Some([px, ..])) => {
-                let [sx, sy, ..] = p.sections;
-                let bottom = h - self.env.metric("Footer.Height", 40.0) - 8.0;
-                [sx, sy, px - 16.0 - sx, bottom - sy]
-            }
-            (true, Some([_, py, ..])) if upright => {
-                let [rx, ry, rw, _] = p.rows;
-                [rx, ry, rw, py - 12.0 - ry]
-            }
-            _ => p.rows,
-        };
-        // A window too narrow for both: the chooser over the preview too.
-        let (panel, preview) = if panel[2] < 360.0 {
-            let m = p.sections[0].max(12.0);
-            ([m, panel[1], w - 2.0 * m, panel[3]], None)
+        let top = p.rows[1];
+        let panel = if p.compact {
+            // Over the sections' strip too: a phone has little height.
+            let m = 12.0;
+            let top = p.sections[1].min(top);
+            [m, top, w - 2.0 * m, h - m - top]
         } else {
-            (panel, preview)
+            let m = self.env.metric("Margin", 32.0);
+            let bottom = h - self.env.metric("Footer.Height", 40.0) - 8.0;
+            [m, top, w - 2.0 * m, bottom - top]
         };
         super::chooser::Area {
             screen: p.screen,
             zoom: p.zoom,
             panel,
-            preview,
             upright,
         }
     }
@@ -1582,6 +1575,13 @@ impl Screen for OptionsScreen {
     fn animating(&self) -> bool {
         self.live.animating(&self.env)
     }
+
+    /// A frame when the choosers' renderers are to be made ahead.
+    fn wake_at(&self) -> Option<f64> {
+        (!self.warmed && self.shell.is_some())
+            .then(|| self.shown_at.map(|t| t + WARM_AFTER))
+            .flatten()
+    }
     fn focusables(&self) -> Vec<Focusable> {
         let mut v = vec![Focusable::new_list("RowsClip")];
         if self.data.preview_layout.is_some() {
@@ -1627,8 +1627,21 @@ impl Screen for OptionsScreen {
         if self.env.state.borrow().screen != "options" {
             self.publish();
         }
-        let rect = self.preview_rect(cx);
+        // The field preview is covered while a chooser is open: neither
+        // drawn nor advanced (round CH3).
+        let covered = self.env.state.borrow().chooser.is_some();
+        let rect = if covered { None } else { self.preview_rect(cx) };
         self.tell(rect, cx);
+        // Once Options has been up a second with no input, the choosers'
+        // renderers made ahead, so that the first chooser makes none as
+        // it opens.
+        if !self.warmed && !covered && self.shell.is_some() {
+            let since = *self.shown_at.get_or_insert(cx.time());
+            if cx.time() - since >= WARM_AFTER {
+                self.warmed = true;
+                cx.request(UiRequest::Stills(super::chooser::Stills::warm()));
+            }
+        }
     }
 
     fn message(&mut self, m: &Message, root: &mut Actor, cx: &mut Cx) {
@@ -1650,6 +1663,11 @@ impl Screen for OptionsScreen {
     }
 
     fn input(&mut self, input: &Input, root: &mut Actor, cx: &mut Cx) -> Handled {
+        // Idle counts from the last input: the renderers made ahead never
+        // land while the player moves through Options.
+        if !self.warmed {
+            self.shown_at = Some(cx.time());
+        }
         let n = self.options().len();
         let on_rows = cx.focused().is_none_or(|f| f == "RowsClip");
         let on_preview = cx.focused() == Some("PreviewLayout");

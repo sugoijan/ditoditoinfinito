@@ -2,9 +2,11 @@
 //! on the player's settings drawn offscreen on this machine's GPU as the
 //! desktop window draws it: each chooser opened from its row by Enter on
 //! a wide screen and on a phone held sideways and upright, in English and
-//! Japanese, its stills filling in as the stills' preview draws them
-//! (waited for as a state, never a time), the focus moved with the field
-//! preview following, and Escape leaving with nothing changed. Skipped
+//! Japanese, over the whole area between the header and the footer (the
+//! field preview covered and not drawn), its stills filling in as the
+//! stills' preview draws them and its live tiles moving (waited for as a
+//! state, never a time), the focus moved (Arrows' live tile with it), and
+//! Escape leaving with nothing changed. Skipped
 //! where there is no GPU adapter (CI). `DDI_OFFSCREEN_PPM=<dir>` keeps the
 //! pictures (`chooser-<row>-<lang>-<w>x<h>-<part|full|moved>.png`).
 
@@ -108,6 +110,14 @@ fn choosers_open_fill_in_follow_and_leave_nothing_changed() {
                 while !done(gpu) {
                     tick(ui, gpu);
                     frames += 1;
+                    if frames % 2000 == 0 {
+                        eprintln!(
+                            "waiting for {what}: {frames} frames; preview {:?} shown {} reading {}",
+                            gpu.field.skin_name(),
+                            gpu.field.shown(),
+                            gpu.field.reading()
+                        );
+                    }
                     assert!(frames < 100_000, "{what}");
                     std::thread::sleep(std::time::Duration::from_millis(2));
                 }
@@ -154,6 +164,15 @@ fn choosers_open_fill_in_follow_and_leave_nothing_changed() {
                 for _ in 0..12 {
                     tick(&mut ui, &mut gpu);
                 }
+                // The field preview covered: nowhere, nothing drawn.
+                assert!(!gpu.field.shown(), "{row}");
+                // Its live tiles: Arrows' focused one, every Note colors
+                // tile.
+                let live = match row {
+                    "noteskin" => 1,
+                    "skin.Colors" => chooser.tiles.len(),
+                    _ => 0,
+                };
                 let name = |part: &str| format!("chooser-{row}-{lang}-{shape}-{part}.png");
                 let state = env.state.clone();
                 let drawn = move || state.borrow().chooser.as_ref().map_or(0, |c| c.drawn);
@@ -171,25 +190,36 @@ fn choosers_open_fill_in_follow_and_leave_nothing_changed() {
                         .as_ref()
                         .is_some_and(|c| c.drawn == all)
                 });
-                // The field preview's skin in for the focused choice.
-                wait(&mut ui, &mut gpu, "the preview's skin", &|g| {
-                    g.field.ready()
+                let state = env.state.clone();
+                wait(&mut ui, &mut gpu, "the live tiles", &move |_| {
+                    state
+                        .borrow()
+                        .chooser
+                        .as_ref()
+                        .is_some_and(|c| c.live == live)
                 });
+                assert_eq!(gpu.chooser.live(), live, "{row}");
                 for _ in 0..20 {
                     tick(&mut ui, &mut gpu);
                 }
                 let pixels = tick(&mut ui, &mut gpu);
                 common::shot(&name("full"), &pixels, size);
-                // The focus moved: the preview follows the next choice.
+                // The focus moved (Arrows' live tile with it).
                 let focus = env.state.borrow().chooser.as_ref().map(|c| c.focus);
                 key(&mut ui, &mut gpu, "ArrowRight");
                 let moved = env.state.borrow().chooser.as_ref().map(|c| c.focus);
                 if all > 1 {
                     assert_ne!(focus, moved, "{row}");
                 }
-                wait(&mut ui, &mut gpu, "the preview's skin", &|g| {
-                    g.field.ready()
+                let state = env.state.clone();
+                wait(&mut ui, &mut gpu, "the live tiles", &move |_| {
+                    state
+                        .borrow()
+                        .chooser
+                        .as_ref()
+                        .is_some_and(|c| c.live == live)
                 });
+                assert!(!gpu.field.shown(), "{row}");
                 for _ in 0..20 {
                     tick(&mut ui, &mut gpu);
                 }
@@ -201,9 +231,233 @@ fn choosers_open_fill_in_follow_and_leave_nothing_changed() {
                     tick(&mut ui, &mut gpu);
                 }
                 assert!(env.state.borrow().chooser.is_none(), "{row}");
+                // The field preview back, the live tiles let go.
+                assert!(gpu.field.shown(), "{row}");
+                assert_eq!(gpu.chooser.live(), 0, "{row}");
                 assert_eq!(env.state.borrow().option_id, row);
                 assert_eq!(env.state.borrow().value, value);
                 assert_eq!(Settings::load(), before, "{row}");
+            }
+        }
+    }
+}
+
+/// What the choosers cost on this machine's GPU (round CH3), and the
+/// frames of two clips: opt-in, `DDI_CHOOSER_COSTS=1 cargo test --release
+/// -p ddi-desktop --test choosers_offscreen costs -- --ignored
+/// --nocapture`. For each chooser with stills drawn by the field preview
+/// and each shape: the time from Enter to its last still (and the frames
+/// and the longest of them), then a frame's cost with its live tiles
+/// moving against Options idle with the chooser closed (a frame: the UI
+/// updated, drawn, submitted and waited for). `DDI_CHOOSER_CLIPS=<dir>`
+/// writes the frames of Note colors moving and of Arrows' focus moving
+/// across three tiles, at 30 a second, for `ffmpeg` to make the clips.
+#[test]
+#[ignore = "opt-in: measures"]
+fn costs() {
+    use std::time::Instant;
+    common::indexes();
+    let Some(adapter) = common::gpu::adapter_or_skip() else {
+        return;
+    };
+    let (device, queue) = gpu::device(&adapter).unwrap();
+    let format = wgpu::TextureFormat::Rgba8Unorm;
+    let mut gpu = Gpu::new(device, queue, format);
+    let clips = std::env::var_os("DDI_CHOOSER_CLIPS").map(std::path::PathBuf::from);
+    assert!(ddi_l10n::set_language("en"));
+    for (size, ratio) in [([1280, 720], 1.0), ([1688, 780], 2.0), ([780, 1688], 2.0)] {
+        ddi_platform::storage::install(Rc::new(ddi_platform::storage::MemoryStore::default()));
+        Settings::default().save();
+        let fold: ddi_ui::dev_widgets::FoldFn = Rc::new(|s: &str| s.to_string());
+        let (mut ui, env, _) = ddi_desktop::shell::theme_ui("start", fold);
+        let css = [size[0] as f32 / ratio, size[1] as f32 / ratio];
+        ui.handle(UiEvent::Resize { size: css, ratio });
+        ui.set_design(ddi_ui::screens::design_for(&*env.look, css));
+        let (screen, shared) = ddi_desktop::options::screen(&env, None, None);
+        ui.push(screen);
+        let texture = gpu.device.create_texture(&wgpu::TextureDescriptor {
+            label: Some("costs"),
+            size: wgpu::Extent3d {
+                width: size[0],
+                height: size[1],
+                depth_or_array_layers: 1,
+            },
+            mip_level_count: 1,
+            sample_count: 1,
+            dimension: wgpu::TextureDimension::D2,
+            format,
+            usage: wgpu::TextureUsages::RENDER_ATTACHMENT | wgpu::TextureUsages::COPY_SRC,
+            view_formats: &[],
+        });
+        let view = texture.create_view(&wgpu::TextureViewDescriptor::default());
+        let apply = |gpu: &mut Gpu, requests: Vec<UiRequest>| {
+            for r in requests {
+                match r {
+                    UiRequest::FieldPreview(rect) => {
+                        gpu.field.set_rect(rect);
+                        if rect.is_some() {
+                            gpu.field.set_settings(&Settings::load());
+                        }
+                    }
+                    UiRequest::Stills(w) => gpu.want_stills(&w),
+                    _ => {}
+                }
+            }
+        };
+        // A frame, timed: updated, drawn, submitted and done on the GPU.
+        let frame = |ui: &mut Ui, gpu: &mut Gpu| {
+            let t = Instant::now();
+            ui.update(1.0 / 60.0);
+            apply(gpu, ui.take_requests());
+            if let Some(s) = shared.take_edited() {
+                gpu.field.set_settings(&s);
+            }
+            gpu.draw(ui, &view, size);
+            let _ = gpu.device.poll(wgpu::PollType::wait_indefinitely());
+            t.elapsed().as_secs_f64() * 1000.0
+        };
+        let key = |ui: &mut Ui, gpu: &mut Gpu, code: &str| {
+            for e in [KeyEvent::down(code, code), KeyEvent::up(code, code)] {
+                apply(gpu, ui.handle(UiEvent::Key(e)).requests);
+            }
+        };
+        let until = |ui: &mut Ui, gpu: &mut Gpu, done: &dyn Fn(&Gpu) -> bool| {
+            let mut frames = 0;
+            while !done(gpu) {
+                frame(ui, gpu);
+                frames += 1;
+                assert!(frames < 100_000);
+                std::thread::sleep(std::time::Duration::from_millis(1));
+            }
+        };
+        until(&mut ui, &mut gpu, &|g| {
+            g.field.skin_name().as_deref() == Some("Infinito") && !g.field.reading()
+        });
+        // Options idle (and its renderers made ahead), the baseline.
+        for _ in 0..90 {
+            frame(&mut ui, &mut gpu);
+        }
+        let stats = |v: &[f64]| {
+            let mut s = v.to_vec();
+            s.sort_by(f64::total_cmp);
+            let mean = s.iter().sum::<f64>() / s.len().max(1) as f64;
+            (mean, s[s.len() * 95 / 100], s[s.len() - 1])
+        };
+        let idle: Vec<f64> = (0..120).map(|_| frame(&mut ui, &mut gpu)).collect();
+        let (m, p, x) = stats(&idle);
+        let shape = format!("{}x{}", size[0], size[1]);
+        println!("{shape} options idle: mean {m:.2} ms, p95 {p:.2}, max {x:.2}");
+        for (section, row) in [
+            ("Arrows", "noteskin"),
+            ("Arrows", "skin.Colors"),
+            ("Play", "at_once"),
+        ] {
+            for _ in 0..16 {
+                if env.state.borrow().section == section {
+                    break;
+                }
+                key(&mut ui, &mut gpu, "Tab");
+                frame(&mut ui, &mut gpu);
+            }
+            let rows = env.state.borrow().option_rows.clone();
+            let at = rows.iter().position(|r| r == row).unwrap();
+            let from = rows
+                .iter()
+                .position(|r| *r == env.state.borrow().option_id)
+                .unwrap_or(0);
+            for _ in at..from {
+                key(&mut ui, &mut gpu, "ArrowUp");
+            }
+            for _ in from..at {
+                key(&mut ui, &mut gpu, "ArrowDown");
+            }
+            for _ in 0..30 {
+                frame(&mut ui, &mut gpu);
+            }
+            // Opened: to its last still.
+            let opened = Instant::now();
+            key(&mut ui, &mut gpu, "Enter");
+            let mut frames = Vec::new();
+            let all = |e: &ddi_ui::screens::Env| {
+                e.state
+                    .borrow()
+                    .chooser
+                    .as_ref()
+                    .is_some_and(|c| c.drawn == c.tiles.len())
+            };
+            frames.push(frame(&mut ui, &mut gpu));
+            while !all(&env) {
+                frames.push(frame(&mut ui, &mut gpu));
+                assert!(frames.len() < 100_000);
+            }
+            let fill = opened.elapsed().as_secs_f64() * 1000.0;
+            let longest = frames.iter().copied().fold(0.0, f64::max);
+            let live = match row {
+                "noteskin" => 1,
+                "skin.Colors" => 3,
+                _ => 0,
+            };
+            let lived = Instant::now();
+            while env
+                .state
+                .borrow()
+                .chooser
+                .as_ref()
+                .is_some_and(|c| c.live < live)
+            {
+                frame(&mut ui, &mut gpu);
+            }
+            let to_live = lived.elapsed().as_secs_f64() * 1000.0;
+            for _ in 0..30 {
+                frame(&mut ui, &mut gpu);
+            }
+            let open: Vec<f64> = (0..120).map(|_| frame(&mut ui, &mut gpu)).collect();
+            let (m, p, x) = stats(&open);
+            println!(
+                "{shape} {row}: last still {fill:.0} ms over {} frames, longest {longest:.1} ms; \
+                 live in {to_live:.0} ms more; then {live} live: mean {m:.2} ms, p95 {p:.2}, max {x:.2}",
+                frames.len()
+            );
+            // The clips, at 1280×720: Note colors moving, Arrows' focus
+            // moving across three tiles.
+            if let Some(dir) = clips.as_ref().filter(|_| size == [1280, 720]) {
+                let (name, steps) = match row {
+                    "skin.Colors" => ("colors", 0),
+                    "noteskin" => ("arrows", 3),
+                    _ => ("", 0),
+                };
+                if !name.is_empty() {
+                    let out = dir.join(name);
+                    std::fs::create_dir_all(&out).unwrap();
+                    let mut n = 0;
+                    for step in 0..=steps {
+                        if step > 0 {
+                            key(&mut ui, &mut gpu, "ArrowRight");
+                        }
+                        // Two seconds a tile (three for Note colors), at 30.
+                        let length = if steps == 0 { 180 } else { 120 };
+                        for f in 0..length {
+                            frame(&mut ui, &mut gpu);
+                            if f % 2 == 1 {
+                                let pixels = gpu.draw_offscreen(&mut ui, size, format);
+                                let path = out.join(format!("{n:04}.png"));
+                                image::save_buffer(
+                                    path,
+                                    &pixels,
+                                    size[0],
+                                    size[1],
+                                    image::ColorType::Rgba8,
+                                )
+                                .unwrap();
+                                n += 1;
+                            }
+                        }
+                    }
+                }
+            }
+            key(&mut ui, &mut gpu, "Escape");
+            for _ in 0..30 {
+                frame(&mut ui, &mut gpu);
             }
         }
     }

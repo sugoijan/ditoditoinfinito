@@ -220,6 +220,8 @@ pub struct FieldPreview {
     receptors: Option<ReceptorPreview>,
     receptor_time: Option<f32>,
     receptor_active: Option<usize>,
+    /// A moving phrase's skin settled since its skin was put on.
+    phrase_settled: bool,
 }
 
 impl FieldPreview {
@@ -255,6 +257,7 @@ impl FieldPreview {
             receptors: None,
             receptor_time: None,
             receptor_active: None,
+            phrase_settled: false,
         };
         preview.replay();
         preview
@@ -410,11 +413,14 @@ impl FieldPreview {
         self.frames += 1;
     }
 
-    /// Draws `phrase` still into the texture, `size` pixels (a chooser's
-    /// tile, `ddi_shell::stills`): its notes as the skin on the preview
-    /// draws them, each at its own opacity, below the receptors at rest,
-    /// over a clear ground, as play draws a field of the layout; nothing
-    /// judged and no HUD.
+    /// Draws `phrase` into the texture, `size` pixels (a chooser's tile,
+    /// `ddi_shell::stills`): its notes as the skin on the preview draws
+    /// them, each at its own opacity, below the receptors at rest, over a
+    /// clear ground, the lanes filling the width its places give; nothing
+    /// judged and no HUD. `beats`: where a moving phrase is in its scroll
+    /// (a live tile, drawn each frame: the skin's clocks run on with it),
+    /// `None` a still (the skin settled each time, as a still is drawn
+    /// once).
     pub fn draw_phrase(
         &mut self,
         device: &wgpu::Device,
@@ -422,6 +428,7 @@ impl FieldPreview {
         encoder: &mut wgpu::CommandEncoder,
         size: [u32; 2],
         phrase: &ddi_engine::demo::Phrase,
+        beats: Option<f64>,
     ) {
         use crate::scene::{FieldGeometry, Preview};
         use ddi_engine::frame::{NoteSprite, ReceptorState, SpriteKind};
@@ -434,10 +441,15 @@ impl FieldPreview {
             return;
         };
         let lanes = self.layout.lane_count();
+        let [w, h] = size.map(|v| v as f32);
+        let [arrow, left, receptor_y] = phrase.place([w, h], lanes);
+        let bottom = (h - receptor_y) / arrow.max(1.0) + 1.5;
+        let at = beats.unwrap_or(0.0);
         let mut frame = demo.step(0.0).frame;
-        // The skin at rest, as the editor's field holds it.
-        frame.song_time = crate::editor_field::REST;
-        frame.beat = 0.0;
+        // The skin at rest, as the editor's field holds it, its clocks on
+        // the phrase's beats (150 a minute, the demo's tempo).
+        frame.song_time = crate::editor_field::REST + at * 60.0 / BPM;
+        frame.beat = at;
         frame.lanes = lanes as u8;
         frame.judgement = None;
         frame.combo = 0;
@@ -450,25 +462,35 @@ impl FieldPreview {
             };
             lanes
         ];
-        frame.visible_range = frame.visible_range.max(64.0);
-        frame.notes = phrase
-            .notes
-            .iter()
-            .enumerate()
-            .map(|(i, n)| {
-                let tick = ddi_chart::Tick(n.tick);
-                let tail = n.end.map(|e| phrase.arrows(e));
-                // A long note left out drawn as the skin draws one let
-                // go (greyed): its body takes no opacity of its own.
-                let faint = n.alpha < 1.0;
-                NoteSprite {
+        frame.visible_range = frame.visible_range.max(bottom + 2.0);
+        frame.notes.clear();
+        for (i, n) in phrase.notes.iter().enumerate() {
+            let tick = ddi_chart::Tick(n.tick);
+            // A long note left out drawn as the skin draws one let go
+            // (greyed): its body takes no opacity of its own.
+            let faint = n.alpha < 1.0;
+            let length = n
+                .end
+                .map(|e| (e - n.tick) as f32 / ddi_chart::TICKS_PER_BEAT as f32);
+            let reach = length.unwrap_or(0.0) * phrase.beat;
+            for y in phrase.arrows_at(n.tick, at, -reach - 0.5, bottom) {
+                let tail = length.map(|l| y + l * phrase.beat);
+                // At the receptors a note is gone, as if hit; a long note
+                // held there until its end.
+                if tail.map_or(y < 0.0, |t| t <= 0.0) {
+                    continue;
+                }
+                let held = tail.is_some() && y < 0.0;
+                let y = y.max(0.0);
+                frame.notes.push(NoteSprite {
                     note_index: i,
                     lane: n.lane,
-                    y: phrase.arrows(n.tick),
+                    y,
                     kind: match tail {
+                        _ if n.mine => SpriteKind::Mine,
                         Some(tail_y) => SpriteKind::HoldHead {
                             tail_y,
-                            active: false,
+                            active: held && !faint,
                             dropped: faint,
                         },
                         None => SpriteKind::Tap,
@@ -480,15 +502,18 @@ impl FieldPreview {
                     glow: 0.0,
                     beat: tick.beat() as f32,
                     hold_life: if faint && tail.is_some() { 0.0 } else { 1.0 },
-                }
-            })
-            .collect();
+                });
+            }
+        }
         if let Some(skin) = &mut self.noteskin {
-            crate::editor_field::settle(skin, &frame, false);
+            // A still settles its skin every time; a moving one once, its
+            // clocks running on from there.
+            if beats.is_none() || !self.phrase_settled {
+                crate::editor_field::settle(skin, &frame, false);
+                self.phrase_settled = beats.is_some();
+            }
             skin.update(&frame, [].iter(), false);
         }
-        let [w, h] = size.map(|v| v as f32);
-        let [arrow, left, receptor_y] = phrase.place([w, h], lanes);
         let background = self.renderer.skin.background;
         self.renderer.skin.background = wgpu::Color::TRANSPARENT;
         let opts = RenderOptions {
@@ -546,6 +571,7 @@ impl FieldPreview {
         self.noteskin = self.renderer.install_noteskin(device, queue, play, upload);
         self.receptor_time = None;
         self.receptor_active = None;
+        self.phrase_settled = false;
         // At the same time, the effects under way played on the new skin.
         self.replay();
     }

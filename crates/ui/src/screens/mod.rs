@@ -305,6 +305,8 @@ pub struct ChooserState {
     /// How many tiles show their pictures, and how many are stills.
     pub drawn: usize,
     pub stills: usize,
+    /// How many tiles show their live frames (round CH3).
+    pub live: usize,
 }
 
 pub type SharedTheme = Rc<RefCell<ThemeState>>;

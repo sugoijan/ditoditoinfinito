@@ -2730,6 +2730,7 @@ fn publish_now(h: &Host) {
                 set(&v, "focus", (c.focus as u32).into());
                 set(&v, "drawn", (c.drawn as u32).into());
                 set(&v, "stills", (c.stills as u32).into());
+                set(&v, "live", (c.live as u32).into());
                 v.into()
             }),
         );

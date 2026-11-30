@@ -6,14 +6,20 @@
 //! their style).
 //!
 //! - **Arrows** (`noteskin`) and a skin's parameter that asks for it
-//!   (`Preview=Tiles`: Infinito's Note colors): stills of the field
-//!   preview, one a choice.
+//!   (`Preview=Tiles`: Infinito's Note colors): the field alone, its lanes
+//!   the tile's width, a made-up phrase of every kind of note in it
+//!   ([`showcase`]: the receptors, taps of several quantizations, a long
+//!   note, a mine), the skin's name under it. The focused Arrows tile is
+//!   live, the others stills; every Note colors tile is live, on one
+//!   clock (round CH3; stills under reduced motion).
 //! - **Behind the field** (`bg_brightness`, `field_filter`, from either
-//!   row): two strips of stills, the brightness's and the darkening's.
+//!   row): two strips of stills of the field preview, the background at
+//!   each side of the field, the brightness's and the darkening's.
 //! - **Limit jumps** (`at_once`), and its neighbors Fewer notes (`cut`)
-//!   and No long notes (`no_holds`): one short phrase of notes drawn by
-//!   the 2D pass, as the game's own transform leaves it under each
-//!   choice ([`ddi_engine::transform::apply`]), the notes left out faint.
+//!   and No long notes (`no_holds`): one short phrase of notes, as the
+//!   game's own transform leaves it under each choice
+//!   ([`ddi_engine::transform::apply`]), the notes left out faint, drawn
+//!   in the player's skin, its lanes the tile's width.
 //! - **Judgment words** (`ddi.words`): DDI's words in their tiers' colors.
 //! - **Touch controls** (`touch_controls`, `touch_size`, `touch_hand`):
 //!   a phone held upright with the controls placed as play places them
@@ -26,7 +32,7 @@ use ddi_engine::transform::{self, TransformOptions};
 use ddi_l10n::msg::options as m;
 
 use super::Env;
-use super::chooser::{Group, Picture, Spec, StillPicture, Tile};
+use super::chooser::{Group, Liveness, Picture, Spec, StillPicture, Tile};
 use super::options_model::OptionsModel;
 use crate::look::{call, quad};
 use crate::screen::Cx;
@@ -88,12 +94,21 @@ pub fn spec(model: &OptionsModel, id: &str) -> Option<Spec> {
         legend: String::new(),
         groups: vec![one(id, main.index)],
         tiles: Vec::new(),
-        // Two rows of them over the rows' room at 1280×720.
         picture: [170.0, 186.0],
         columns: 0,
+        live: Liveness::Stills,
+    };
+    // A showcase of the notes in `settings`' skin, the field alone.
+    let shown = |mut settings: Settings, picture: [f32; 2]| {
+        let lanes = style_layout(&settings).lane_count();
+        settings.reverse = false;
+        StillPicture::field_alone(settings, showcase(lanes, picture), None)
     };
     match kind {
         Kind::Arrows => {
+            // Five a row at 1280×720, two rows of them.
+            spec.picture = ARROWS_PICTURE;
+            spec.live = Liveness::Focused;
             for (i, label) in main.values().iter().enumerate() {
                 let key = model.arrows_skin(i);
                 let note = match &key {
@@ -117,20 +132,22 @@ pub fn spec(model: &OptionsModel, id: &str) -> Option<Spec> {
                     value: i,
                     label,
                     note,
-                    picture: still(id, i),
+                    picture: shown(model.preview_settings_with(id, i), ARROWS_PICTURE),
                 });
             }
         }
         Kind::Param => {
-            spec.picture = [220.0, 260.0];
+            // Three side by side as large as the room allows, all moving.
+            spec.picture = PARAM_PICTURE;
             spec.columns = 3;
+            spec.live = Liveness::All;
             for (i, label) in main.values().iter().enumerate() {
                 spec.tiles.push(Tile {
                     group: 0,
                     value: i,
                     label: label.clone(),
                     note: String::new(),
-                    picture: still(id, i),
+                    picture: shown(model.preview_settings_with(id, i), PARAM_PICTURE),
                 });
             }
         }
@@ -138,8 +155,9 @@ pub fn spec(model: &OptionsModel, id: &str) -> Option<Spec> {
             let (bright, filter) = (row("bg_brightness")?, row("field_filter")?);
             spec.title = m::chooser_behind().into();
             spec.lead = m::chooser_behind_lead().into();
-            // Both strips whole over the rows' room at 1280×720.
-            spec.picture = [150.0, 156.0];
+            // Both strips whole at 1280×720, the field's background at
+            // each side of it.
+            spec.picture = [224.0, 150.0];
             spec.columns = 5;
             spec.groups = vec![
                 Group {
@@ -208,16 +226,12 @@ pub fn spec(model: &OptionsModel, id: &str) -> Option<Spec> {
                     value: i,
                     label: label.clone(),
                     note: String::new(),
-                    picture: Picture::Still(Box::new(StillPicture {
-                        settings,
-                        phrase: Some(phrase),
-                        over: Some(over),
-                    })),
+                    picture: StillPicture::field_alone(settings, phrase, Some(over)),
                 });
             }
         }
         Kind::Words => {
-            spec.picture = [210.0, 230.0];
+            spec.picture = [290.0, 400.0];
             spec.columns = 4;
             for (i, label) in main.values().iter().enumerate() {
                 let words = model.preview_settings_with(id, i).judgment_words.words();
@@ -235,7 +249,7 @@ pub fn spec(model: &OptionsModel, id: &str) -> Option<Spec> {
         Kind::Touch => {
             spec.title = row("touch_controls").map_or(spec.title, |r| r.label);
             spec.lead = row("touch_controls").map_or(spec.lead, |r| r.description);
-            spec.picture = [132.0, 240.0];
+            spec.picture = [170.0, 310.0];
             spec.columns = 3;
             spec.groups.clear();
             let layout = style_layout(&model.settings);
@@ -331,22 +345,76 @@ fn phrase(id: &str) -> Vec<Note> {
 
 /// A phrase tile's picture (virtual pixels, before a layout shrinks it,
 /// which keeps its shape).
-const PHRASE_PICTURE: [f32; 2] = [190.0, 290.0];
+const PHRASE_PICTURE: [f32; 2] = [270.0, 380.0];
+/// An Arrows tile's and a Note colors tile's.
+const ARROWS_PICTURE: [f32; 2] = [220.0, 330.0];
+const PARAM_PICTURE: [f32; 2] = [300.0, 390.0];
+
+/// The notes an Arrows or Note colors tile shows, for `lanes` lanes on a
+/// picture `size` big: the receptors, then a quarter, an eighth, a
+/// sixteenth, two triplets, a long note (its head, body and end) and a
+/// mine, over three beats, the lanes the picture's width; scrolling up
+/// round every four beats where the tile is live.
+pub fn showcase(lanes: usize, size: [f32; 2]) -> ddi_engine::demo::Phrase {
+    use ddi_engine::demo::{Phrase, PhraseNote};
+    const B: i64 = ddi_chart::TICKS_PER_BEAT;
+    let n = lanes.max(1);
+    let lane = |l: usize| (l % n) as u8;
+    let note = |tick: i64, l: usize, end: Option<i64>, mine: bool| PhraseNote {
+        tick,
+        lane: lane(l),
+        end,
+        alpha: 1.0,
+        mine,
+    };
+    let notes = vec![
+        note(0, 0, None, false),
+        note(B / 2, 1, None, false),
+        note(3 * B / 4, 2, None, false),
+        note(B, 3, None, false),
+        note(B, 0, Some(9 * B / 4), false),
+        note(4 * B / 3, 1, None, false),
+        note(5 * B / 3, 2, None, false),
+        note(2 * B, 3, None, true),
+        note(5 * B / 2, 1, None, false),
+        note(11 * B / 4, 2, None, false),
+    ];
+    // The lanes filling the width, the receptors just below the top, the
+    // three beats down to the bottom.
+    let [w, h] = size;
+    let share = 1.0 / n as f32;
+    let arrow = w * share;
+    let receptors = (0.62 * arrow / h).min(0.2);
+    let lead = 1.05;
+    let beat = ((h / arrow - receptors * h / arrow - lead - 0.55) / 2.75).clamp(0.55, 1.6);
+    Phrase {
+        notes,
+        lane: share,
+        receptors,
+        lead,
+        beat,
+        period: Some(4 * B),
+    }
+}
 
 /// How a phrase's tiles mark the rows a choice changes (the maintainer
 /// chooses: `docs/plans/ui-levels.md`, section 16).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum PhraseMark {
-    /// Each note of those rows ringed: in the accent while its row is as
-    /// it was, faintly where the choice changed the row.
+    /// One outline round each of those rows' groups as they are in the
+    /// original phrase (first lane to last): quiet (`Chooser.Kept`) where
+    /// this tile keeps the group as it was, in the accent
+    /// (`Chooser.Simplified`) where its choice simplified it.
     Outline,
     /// Everything but those rows darkened.
     Darken,
 }
 
-/// The mark the phrases are drawn with: the rings, which read more
-/// plainly than the darkening over a real skin's notes on a dark ground
-/// (pictures of both, 2026-11-29).
+/// The mark the phrases are drawn with: the outlines, one a group, which
+/// read more plainly than the darkening over a real skin's notes on a
+/// dark ground (pictures of both, 2026-11-29; the maintainer's choice
+/// with one outline a group and the accent for what is simplified,
+/// 2026-11-30).
 pub const PHRASE_MARK: PhraseMark = PhraseMark::Outline;
 
 thread_local! {
@@ -411,6 +479,7 @@ fn phrase_still(notes: &[Note], kept: &[Note]) -> ddi_engine::demo::Phrase {
             lane: n.lane,
             end,
             alpha,
+            mine: false,
         };
         match kept.iter().find(|k| k.tick == n.tick && k.lane == n.lane) {
             None => faint.push(note(end, FAINT)),
@@ -429,7 +498,9 @@ fn phrase_still(notes: &[Note], kept: &[Note]) -> ddi_engine::demo::Phrase {
         .unwrap_or(1)
         .max(1) as f32;
     let [w, h] = PHRASE_PICTURE;
-    let (lane, receptors, lead) = (0.2, 0.1, 1.15);
+    // The lanes the width (an outline's room at each side), the beats
+    // down to the picture's end.
+    let (lane, receptors, lead) = (0.24, 0.09, 1.1);
     let arrow = w * lane;
     let beats = last / ddi_chart::TICKS_PER_BEAT as f32;
     let beat = ((h * (1.0 - receptors) - (lead + 0.7) * arrow) / arrow / beats).max(0.5);
@@ -439,13 +510,14 @@ fn phrase_still(notes: &[Note], kept: &[Note]) -> ddi_engine::demo::Phrase {
         receptors,
         lead,
         beat,
+        period: None,
     }
 }
 
 /// What a phrase's tile shows over its still, `size` across around its
-/// middle: under [`PhraseMark::Outline`] a ring round each note of the
-/// rows some choice changes (in the accent where this one keeps the row
-/// as it is, faint where it changes it), under [`PhraseMark::Darken`]
+/// middle: under [`PhraseMark::Outline`] one outline round each group of
+/// notes some choice changes (quiet where this one keeps it as it is, in
+/// the accent where it simplifies it), under [`PhraseMark::Darken`]
 /// everything but those rows darkened.
 fn mark_phrase(
     env: &Env,
@@ -465,17 +537,28 @@ fn mark_phrase(
     let mut parts = Vec::new();
     match mark {
         PhraseMark::Outline => {
-            let accent = env.color("Accent");
+            // One outline round each group (a row's notes, from its first
+            // lane to its last, the lanes between included: a jump reads
+            // as one group), as it is in the original phrase; a long
+            // note's round its head. Quiet where this tile keeps the group
+            // as it was, in the accent where its choice simplified it.
+            let kept_color = env.color("Chooser.Kept");
+            let simplified = env.color("Chooser.Simplified");
             for &t in rows {
-                let same = row_of(kept, t) == row_of(notes, t);
-                for (lane, _) in row_of(kept, t) {
-                    let color = if same { accent } else { [1.0, 1.0, 1.0, 0.3] };
-                    let mut ring = quad("", [arrow * 1.02, arrow * 1.02], color);
-                    call(&mut ring, "cornerradius", &[arrow * 0.26]);
-                    call(&mut ring, "outline", &[(arrow * 0.06).max(1.5)]);
-                    call(&mut ring, "xy", &at(lane, t));
-                    parts.push(ring);
-                }
+                let original = row_of(notes, t);
+                let (Some(first), Some(last)) = (original.first(), original.last()) else {
+                    continue;
+                };
+                let same = row_of(kept, t) == original;
+                let color = if same { kept_color } else { simplified };
+                let [x0, y] = at(first.0, t);
+                let [x1, _] = at(last.0, t);
+                let side = arrow * 1.04;
+                let mut ring = quad("", [x1 - x0 + side, side], color);
+                call(&mut ring, "cornerradius", &[arrow * 0.26]);
+                call(&mut ring, "outline", &[(arrow * 0.06).max(1.5)]);
+                call(&mut ring, "xy", &[(x0 + x1) / 2.0, y]);
+                parts.push(ring);
             }
         }
         PhraseMark::Darken => {
@@ -559,7 +642,7 @@ fn draw_words(env: &Env, words: ddi_l10n::judgments::Words, size: [f32; 2]) -> d
         .map_or_else(|| names.tiers[0].clone(), |(inside, _)| inside.clone());
     let early = names.early.clone().unwrap_or_else(|| names.tiers.clone());
     let [w, h] = size;
-    let line = ((h - 16.0) / 7.0).min(28.0);
+    let line = ((h - 16.0) / 7.0).min(44.0);
     // As large as the line allows, smaller where a word would not fit
     // its half of the tile (one size for the whole tile).
     let widest = early
@@ -568,7 +651,7 @@ fn draw_words(env: &Env, words: ddi_l10n::judgments::Words, size: [f32; 2]) -> d
         .map(|w| crate::look::mono_width(w, 10.0) / 10.0)
         .fold(0.0f32, f32::max)
         .max(0.1);
-    let font = (line * 0.62).min(16.0).min((w / 2.0 - 12.0) / widest);
+    let font = (line * 0.62).min(24.0).min((w / 2.0 - 12.0) / widest);
     let mut parts = Vec::new();
     let mut put = |text: &str, color: [f32; 4], x: f32, y: f32, room: f32| {
         let mut t = env.text("", &ddi_l10n::UiText::data(text), font, 800, "Text");
@@ -695,4 +778,64 @@ fn draw_touch(
     let mut f = super::frame("Touch", parts);
     f.decoration = true;
     f
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::dev_widgets::FoldFn;
+    use crate::look::Plain;
+
+    /// Under Outline, one outline a group some choice changes, from its
+    /// first lane to its last: quiet where the tile keeps it, in the
+    /// accent where its choice simplified it (the maintainer's request,
+    /// 2026-11-30).
+    #[test]
+    fn the_outline_is_one_a_group_in_the_accent_where_simplified() {
+        use ddi_engine::transform::AtOnce;
+        let fold: FoldFn = Rc::new(|s: &str| s.to_string());
+        let env = Env::new(Rc::new(Plain), fold);
+        let notes = phrase("at_once");
+        let cut = |at_once| TransformOptions {
+            at_once,
+            ..TransformOptions::default()
+        };
+        let cuts = [cut(AtOnce::Any), cut(AtOnce::Two), cut(AtOnce::One)];
+        let rows = rows_changed(&notes, &cuts);
+        assert_eq!(rows.len(), 3, "the two pairs and the three at once");
+        let size = PHRASE_PICTURE;
+        let rings = |c: &TransformOptions| {
+            let kept = kept_by(&notes, c);
+            let phrase = phrase_still(&notes, &kept);
+            let mark = mark_phrase(
+                &env,
+                PhraseMark::Outline,
+                &phrase,
+                &notes,
+                &kept,
+                &rows,
+                size,
+            );
+            let arrow = phrase.place(size, 4)[0];
+            mark.children()
+                .iter()
+                .map(|r| {
+                    let lanes = ((r.size()[0] - arrow * 1.04) / arrow).round() as usize + 1;
+                    (lanes, r.current().diffuse())
+                })
+                .collect::<Vec<_>>()
+        };
+        let (quiet, accent) = (env.color("Chooser.Kept"), env.color("Chooser.Simplified"));
+        // Off keeps every group: three outlines, quiet; the three at once
+        // (lanes 0, 1 and 3) one outline four lanes wide.
+        let off = rings(&cuts[0]);
+        assert_eq!(off.len(), 3);
+        assert!(off.iter().all(|(_, c)| *c == quiet));
+        assert!(off.iter().any(|(n, _)| *n == 4));
+        // Pairs: only the three at once simplified.
+        let two = rings(&cuts[1]);
+        assert_eq!(two.iter().filter(|(_, c)| *c == accent).count(), 1);
+        // One at a time: every group simplified.
+        assert!(rings(&cuts[2]).iter().all(|(_, c)| *c == accent));
+    }
 }
