@@ -968,6 +968,18 @@ impl ScoreCtx {
     }
 }
 
+/// A percent kept as a fraction in `0..=1` (another ruleset's than
+/// DDI's, [`ScoreView::percent`]) in the hundredths the screens write it
+/// with (`"{:.2}%"`, rounded as Rust's formatting rounds): what a count of
+/// it runs to, so that it ends on the text shown at rest. 0 for a value
+/// with no digits (not a number).
+pub fn written_hundredths(fraction: f64) -> i64 {
+    format!("{:.2}", fraction * 100.0)
+        .replace('.', "")
+        .parse()
+        .unwrap_or(0)
+}
+
 /// Score as the HUD shows it. Fields a scoring system does not produce are `None`.
 #[derive(Copy, Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
@@ -1316,6 +1328,20 @@ mod tests {
             tiers: tiers.map(|s| Some(Window::symmetric(s))),
             ..JudgeTable::DANCE
         }
+    }
+
+    /// A fraction's hundredths as `"{:.2}%"` writes them, for every
+    /// hundredth and between them.
+    #[test]
+    fn written_hundredths_are_the_texts() {
+        for k in 0..=1_000_000_i64 {
+            let p = k as f64 / 1_000_000.0;
+            let text = format!("{:.2}", p * 100.0);
+            let h = written_hundredths(p);
+            assert_eq!(ddi::hundredths_text(h), text, "{p}");
+        }
+        assert_eq!(written_hundredths(-0.000_04), 0);
+        assert_eq!(written_hundredths(f64::NAN), 0);
     }
 
     #[test]

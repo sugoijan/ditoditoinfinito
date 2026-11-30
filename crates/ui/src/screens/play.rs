@@ -643,7 +643,7 @@ pub fn grade_reveal(
         GradeBasis::Money => r.score.money.unwrap_or(0) as f64,
         GradeBasis::Percent => match (r.score.grade_percent, r.score.ddi, r.score.percent) {
             (Some(g), _, _) => g,
-            (None, None, Some(p)) => (p * 10_000.0).round() / 10_000.0,
+            (None, None, Some(p)) => ddi_engine::rules::written_hundredths(p) as f64 / 10_000.0,
             (None, _, p) => p.unwrap_or(0.0),
         },
     };
@@ -677,7 +677,7 @@ pub fn grade_reveal(
         (None, Some(m), _) => Some(whole(m as f64)),
         // As written ("{:.2}%"): rounded to hundredths.
         (None, None, Some(p)) => Some(Counted {
-            value: (p * 10_000.0).round(),
+            value: ddi_engine::rules::written_hundredths(p) as f64,
             form: CountForm::Hundredths,
             at_once: false,
         }),

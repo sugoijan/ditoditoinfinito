@@ -6,7 +6,7 @@
 
 use ddi_actor::count::{CountTiming, Counter};
 use ddi_engine::frame::Frame;
-use ddi_engine::rules::ScoreView;
+use ddi_engine::rules::{ScoreView, written_hundredths};
 use ddi_engine::rules::ddi::{hundredths_text, shown_hundredths};
 
 /// How the score's number is written.
@@ -16,8 +16,9 @@ pub(crate) enum Form {
     Whole,
     /// Hundredths of a percent ("96.50%": DDI's percent).
     Hundredths,
-    /// Ten-thousandths of the whole, written as hundredths of a percent
-    /// (another ruleset's percent, kept as a fraction).
+    /// Another ruleset's percent, kept as a fraction: counted in the
+    /// hundredths it is written with at rest
+    /// (`ddi_engine::rules::written_hundredths`).
     Fraction,
 }
 
@@ -41,7 +42,9 @@ fn number(score: &ScoreView, ddi_percent: bool) -> Option<(f64, Form)> {
         (Some(d), _, _) if ddi_percent => (shown_hundredths(d.percent) as f64, Form::Hundredths),
         (Some(d), _, _) => (d.score as f64, Form::Whole),
         (None, Some(money), _) => (money as f64, Form::Whole),
-        (None, None, Some(p)) => (p * 10_000.0, Form::Fraction),
+        // As written at rest ("{:.2}%"), so that a count starts and ends
+        // on the text shown then.
+        (None, None, Some(p)) => (written_hundredths(p) as f64, Form::Fraction),
         _ => return None,
     })
 }
@@ -168,6 +171,32 @@ mod tests {
             ScoreCount::shown(&mut kept, &f, false, None, false, 10.55),
             None
         );
+    }
+
+    /// Another ruleset's percent counts on the hundredths the play writes
+    /// at rest ("{:.2}%", rounded), never on the cut fraction: at rest
+    /// on 96.77 % (0.967 66), the next count starts there, never a
+    /// hundredth back at 96.76 (review 2).
+    #[test]
+    fn another_rulesets_percent_counts_from_the_text_shown_at_rest() {
+        let at = |p: f64, song: f64| {
+            let mut f = crate::scene::tests::frame(Vec::new(), Default::default());
+            f.song_time = song;
+            f.score.percent = Some(p);
+            f
+        };
+        let mut kept = None;
+        let shown = |k: &mut Option<ScoreCount>, f: &Frame, now| {
+            ScoreCount::shown(k, f, false, Some(TIMING), false, now)
+        };
+        let rest = at(0.967_66, 1.0);
+        assert_eq!(shown(&mut kept, &rest, 1.0), None);
+        assert_eq!(exact_text(&rest.score, false), "96.77%");
+        let next = at(0.971, 1.1);
+        assert_eq!(shown(&mut kept, &next, 1.1).as_deref(), Some("96.77%"));
+        let mid = shown(&mut kept, &next, 1.15).unwrap();
+        let hundredths = |t: &str| -> i64 { t.trim_end_matches('%').replace('.', "").parse().unwrap() };
+        assert!((9677..9710).contains(&hundredths(&mid)), "{mid}");
     }
 
     /// The percent counts in hundredths and is written as the play's.

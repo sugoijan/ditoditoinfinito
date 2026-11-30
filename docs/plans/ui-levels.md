@@ -2267,3 +2267,8 @@ reveal (round RL), a line each:
 - The results ask for frames while their line waits its beat after the
   reveal (`Reveal.SayAfter`, 0 in the theme: latent), so it is said
   without another event, `screens::tests::a_results_line_waiting_its_beat_is_said_without_another_event`.
+- Another ruleset's percent counts on the hundredths it is written with
+  at rest (`ddi_engine::rules::written_hundredths`, `"{:.2}%"`'s), in
+  the HUD and the reveal alike: a count no longer starts a hundredth
+  back from the 96.77 % shown at rest (the cut fraction, 96.766),
+  `score_count::tests::another_rulesets_percent_counts_from_the_text_shown_at_rest`.
