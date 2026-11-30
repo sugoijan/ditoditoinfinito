@@ -84,6 +84,22 @@ pub fn played_reads() -> usize {
     PLAYED_READS.load(std::sync::atomic::Ordering::Relaxed)
 }
 
+/// How often the sources with songs played before were worked out from
+/// the history (each goes through every play kept), in this process: for
+/// tests, as [`PLAYED_READS`].
+static SOURCE_READS: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+
+/// [`SOURCE_READS`].
+pub fn source_reads() -> usize {
+    SOURCE_READS.load(std::sync::atomic::Ordering::Relaxed)
+}
+
+/// The sources the history has songs played before from, counted.
+fn read_sources(plays: &Plays) -> Vec<String> {
+    SOURCE_READS.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+    plays.history().origin_sources()
+}
+
 /// A source's songs played before ([`PLAYED_MAX`] of them) and how many
 /// in all.
 type Played = (Vec<PlayedBefore>, usize);
@@ -92,6 +108,29 @@ type Played = (Vec<PlayedBefore>, usize);
 fn read_played(plays: &Plays, source: &str) -> Played {
     PLAYED_READS.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
     plays.history().played_before(source, PLAYED_MAX)
+}
+
+/// What the history's songs played before came to at its generation
+/// `generation` (worked out as they are asked).
+#[derive(Default)]
+struct PlayedKept {
+    generation: u64,
+    by_source: BTreeMap<String, Played>,
+    sources: Option<Vec<String>>,
+}
+
+impl PlayedKept {
+    /// What is kept, for the history's `generation`: emptied where it
+    /// was another's.
+    fn at(&mut self, generation: u64) -> &mut PlayedKept {
+        if self.generation != generation {
+            *self = PlayedKept {
+                generation,
+                ..PlayedKept::default()
+            };
+        }
+        self
+    }
 }
 
 /// What a fetch is for.
@@ -207,9 +246,10 @@ pub struct Finder {
     /// last shown.
     plays: Option<Rc<Plays>>,
     plays_seen: u64,
-    /// The songs played before by source, as worked out at the history's
-    /// generation it says: again only once the history changes.
-    played_kept: RefCell<(u64, BTreeMap<String, Played>)>,
+    /// The songs played before by source, and the sources with any, as
+    /// worked out at the history's generation it says: again only once
+    /// the history changes.
+    played_kept: RefCell<PlayedKept>,
     /// A song played before being looked up at its source.
     describing: Option<Describing>,
     /// Items their sources said they no longer have, by source and item
@@ -274,7 +314,10 @@ impl Finder {
             add: None,
             plays,
             plays_seen: 0,
-            played_kept: RefCell::new((u64::MAX, BTreeMap::new())),
+            played_kept: RefCell::new(PlayedKept {
+                generation: u64::MAX,
+                ..PlayedKept::default()
+            }),
             describing: None,
             gone: HashSet::new(),
         };
@@ -722,14 +765,23 @@ impl Finder {
         let Some(plays) = &self.plays else {
             return Default::default();
         };
-        let generation = plays.generation();
         let mut kept = self.played_kept.borrow_mut();
-        if kept.0 != generation {
-            *kept = (generation, BTreeMap::new());
-        }
-        kept.1
+        kept.at(plays.generation())
+            .by_source
             .entry(source.to_string())
             .or_insert_with(|| read_played(plays, source))
+            .clone()
+    }
+
+    /// The sources with songs played before, as [`History::origin_sources`]
+    /// gives them, worked out once a history's generation.
+    ///
+    /// [`History::origin_sources`]: ddi_ui::state::history::History::origin_sources
+    fn played_sources(&self, plays: &Plays) -> Vec<String> {
+        let mut kept = self.played_kept.borrow_mut();
+        kept.at(plays.generation())
+            .sources
+            .get_or_insert_with(|| read_sources(plays))
             .clone()
     }
 
@@ -1334,7 +1386,7 @@ impl Finder {
                 .map_or(SourceName::ThisComputer, SourceName::Plugin);
             out.push(section(id, name, PlayedState::Ready, true));
         }
-        let sources = plays.history().origin_sources();
+        let sources = self.played_sources(plays);
         let installed = self.songs.sources.borrow();
         for id in sources {
             if offered.iter().any(|(i, _)| *i == id) {

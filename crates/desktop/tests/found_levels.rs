@@ -349,12 +349,18 @@ fn a_found_songs_level_is_kept_and_never_raised() {
     // they are, however often the page is drawn again (a search's
     // results, each step of a fetch).
     let reads = ddi_desktop::sources::find::played_reads();
+    let sources = ddi_desktop::sources::find::source_reads();
     r.search("song 1");
     r.until("searched", |r| r.shows("11 results."));
     assert_eq!(
         ddi_desktop::sources::find::played_reads(),
         reads,
         "the songs played before worked out again"
+    );
+    assert_eq!(
+        ddi_desktop::sources::find::source_reads(),
+        sources,
+        "the sources played from worked out again"
     );
     // Newest first: song 24, then song 23.
     r.press("button:played:#0");
