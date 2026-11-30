@@ -1284,7 +1284,12 @@ tested as plain data; the shell's part in `shell.rs`'s `open`,
   place, then their size), so displays arranged otherwise keep it on the
   same display. The normal frame is learned only while the window is
   neither maximized nor fullscreen, so leaving either goes back to it; a
-  minimized window (Windows says −32000 and no size) teaches nothing.
+  minimized window (Windows says −32000 and no size) teaches nothing; a
+  change of it seen less than 1.5 s before the window says it is
+  fullscreen (`restore::TRANSITION`) is taken for the fullscreen
+  animation's, whose resizes macOS may tell first, and gives way to the
+  frame before it (whoever asked for fullscreen; not seen on the
+  maintainer's Mac, the model refuses it from the order alone).
 - **When it is written.** As the window changes (`Resized`, `Moved`, a
   scale changed), a second after it was last changed (a drag writes once,
   at its end; `window_state::WRITE_AFTER`, the loop woken for it), and

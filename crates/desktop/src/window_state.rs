@@ -535,6 +535,11 @@ pub struct Writes {
     wanted: Option<Option<DisplayKey>>,
     /// The window as last seen, learned again when `wanted` goes.
     seen: Option<Observed>,
+    /// The normal frame before the first of its latest changes, and
+    /// when that change was seen: given back where the window says it is
+    /// fullscreen within [`restore::TRANSITION`] of it (macOS may tell
+    /// the fullscreen animation's resizes before its fullscreen).
+    before_change: Option<(Frame, f64)>,
 }
 
 impl Writes {
@@ -549,6 +554,7 @@ impl Writes {
             due: None,
             wanted: None,
             seen: None,
+            before_change: None,
         }
     }
 
@@ -582,6 +588,24 @@ impl Writes {
     pub fn observe(&mut self, seen: &Observed, now: f64) {
         self.seen = Some(seen.clone());
         let mut next = Saved::observe(self.current.as_ref(), seen);
+        let frame = self.current.as_ref().map(|c| &c.frame);
+        let recent = |at: f64| now - at < restore::TRANSITION;
+        if let Some(n) = &mut next {
+            if seen.fullscreen {
+                // Fullscreen just after the frame changed: that change
+                // was its animation's, not the normal frame.
+                if let Some((before, _)) = self.before_change.take_if(|(_, at)| recent(*at)) {
+                    n.frame = before;
+                }
+            } else if frame.is_some_and(|f| *f != n.frame)
+                && self
+                    .before_change
+                    .as_ref()
+                    .is_none_or(|(_, at)| !recent(*at))
+            {
+                self.before_change = frame.map(|f| (f.clone(), now));
+            }
+        }
         if let (Some(on), Some(next)) = (&self.wanted, &mut next) {
             next.fullscreen = true;
             next.maximized = false;

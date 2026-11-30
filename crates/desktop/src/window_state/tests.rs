@@ -713,3 +713,37 @@ fn a_maximize_while_fullscreen_is_wanted_is_the_players_choice() {
     assert!(kept.maximized && !kept.fullscreen, "{kept:?}");
     assert_eq!(kept.frame.size, [1000.0, 600.0], "its normal frame kept");
 }
+
+/// macOS may tell a resize of the fullscreen animation before the window
+/// says it is fullscreen (whoever asked: the key, the restore, the green
+/// button): a frame seen that soon before the window is fullscreen is
+/// the system's, never learned as the normal frame.
+#[test]
+fn a_frame_of_a_fullscreen_transition_is_not_the_normal_frame() {
+    let d = built_in();
+    let normal = saved_on(&d, [1000.0, 600.0], [100.0, 50.0]);
+    let mut w = Writes::new(Some(normal.clone()), normal.clone());
+    w.observe(&seen_on(&d, [1000.0, 600.0], [100.0, 50.0]), 1.0);
+    // The animation's resizes, the last display-sized, before the window
+    // says fullscreen.
+    w.observe(&seen_on(&d, [1200.0, 750.0], [50.0, 25.0]), 2.1);
+    w.observe(&seen_on(&d, [1440.0, 900.0], [0.0, 0.0]), 2.3);
+    let mut full = seen_on(&d, [1440.0, 900.0], [0.0, 0.0]);
+    full.fullscreen = true;
+    w.observe(&full, 2.6);
+    let kept = w.last().unwrap();
+    assert!(kept.fullscreen);
+    assert_eq!(
+        kept.frame, normal.frame,
+        "the normal frame is the one before"
+    );
+    // Left again, the window back at its frame; later a frame the player
+    // gives it is theirs, and stays theirs when they go fullscreen long
+    // after.
+    w.observe(&seen_on(&d, [1000.0, 600.0], [100.0, 50.0]), 5.0);
+    w.observe(&seen_on(&d, [800.0, 500.0], [10.0, 50.0]), 10.0);
+    w.observe(&full, 20.0);
+    let kept = w.last().unwrap();
+    assert!(kept.fullscreen);
+    assert_eq!(kept.frame.size, [800.0, 500.0]);
+}
