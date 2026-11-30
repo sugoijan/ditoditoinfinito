@@ -2841,6 +2841,7 @@ impl OptionsModel {
                 // Sharing kept off with it (round HY: the web's address
                 // turns it on for the page alone).
                 self.settings.sharing = false;
+                self.sharing_chosen();
                 self.notice = m::notice_token_cleared().into();
                 Act::Done
             }
@@ -3052,6 +3053,15 @@ impl OptionsModel {
         self.settings.save();
     }
 
+    /// Sharing set by the person's own press (the token set or cleared):
+    /// what an address gave for the page is let go, as the experimental
+    /// settings' switch lets it go, and the page follows at once (the
+    /// Sharing rows, song select's Share…).
+    fn sharing_chosen(&mut self) {
+        crate::state::settings::forget_given(false, false, true);
+        self.world.sharing = self.settings.sharing_on();
+    }
+
     /// The upload token typed into its dialog, kept.
     pub fn set_share_token(&mut self, token: &str) {
         self.settings.share_token = token.trim().to_string();
@@ -3060,6 +3070,7 @@ impl OptionsModel {
         // on for the page alone, never stored, so that a link cannot
         // change a stranger's settings; setting the token keeps it).
         self.settings.sharing = !self.settings.share_token.is_empty();
+        self.sharing_chosen();
         self.notice = if self.settings.share_token.is_empty() {
             m::notice_token_cleared()
         } else {

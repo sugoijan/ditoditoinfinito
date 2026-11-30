@@ -2231,3 +2231,8 @@ reveal (round RL), a line each:
   leniently (a wrong type their default, the cap's 4 GB), so one such
   field no longer loses every setting for the run,
   `settings::tests::the_newer_fields_read_leniently`.
+- The upload token cleared (its Clear or the dialog left empty) lets go
+  of the web's `#/?share=1` for the page and refreshes the page's world,
+  so the Sharing rows and song select's Share… go at once (a token set
+  lets it go too: the person's own choice is stored),
+  `options_tests::clearing_the_token_ends_sharing_given_for_the_page`.

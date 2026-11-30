@@ -1053,6 +1053,52 @@ fn the_sharing_section_shows_only_with_the_switch_and_keeps_the_token() {
     assert!(!m.settings.sharing, "kept off with its token cleared");
 }
 
+/// Sharing given for the page by the web's `#/?share=1`: the token
+/// cleared (its Clear, or the dialog left empty) ends it for the page
+/// too, so the Sharing rows and song select's Share… go at once (review
+/// 2); a token set is the person's own choice, which the page follows.
+#[test]
+fn clearing_the_token_ends_sharing_given_for_the_page() {
+    use super::options_model::Act;
+    use crate::state::settings::{give_sharing, given_hidden};
+    storage::install(Rc::new(MemoryStore::default()));
+    let shared = |m: &OptionsModel| {
+        m.data()
+            .sections
+            .iter()
+            .flat_map(|s| &s.options)
+            .any(|o| o.id.starts_with("share."))
+    };
+    for clear in [
+        |m: &mut OptionsModel| assert!(matches!(m.action("share.token", 1), Act::Done)),
+        |m: &mut OptionsModel| m.set_share_token("  "),
+    ] {
+        give_sharing(Some(true));
+        let settings = Settings {
+            level: Level::Advanced,
+            ..Settings::default()
+        };
+        let sharing = settings.sharing_on();
+        assert!(sharing, "given for the page");
+        let mut m = OptionsModel::new(
+            settings,
+            World {
+                sharing,
+                ..World::default()
+            },
+        );
+        m.set_share_token("secret");
+        assert!(shared(&m) && m.settings.sharing_on());
+        clear(&mut m);
+        assert!(m.settings.share_token.is_empty());
+        assert!(!shared(&m), "the Sharing rows gone at once");
+        assert!(!m.settings.sharing_on(), "nor on for the page");
+        assert_eq!(given_hidden().2, None);
+        assert!(!Settings::load().sharing_on(), "song select's Share… gone");
+    }
+    crate::state::settings::forget_given(false, false, true);
+}
+
 #[test]
 fn the_shares_dialog_lists_copies_and_deletes() {
     use ddi_library::share::ShareSummary;
