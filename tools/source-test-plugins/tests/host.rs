@@ -1168,3 +1168,64 @@ fn shutting_down_with_requests_parked_starts_no_process_and_fails_them_as_stoppe
     let stopped = events.iter().filter(|e| matches!(e, Event::Stopped { .. })).count();
     assert_eq!(stopped, 1, "only the process it had: {events:#?}");
 }
+
+/// The folders in the store's cache folder.
+fn folders(sources: &Path) -> Vec<String> {
+    let Ok(entries) = std::fs::read_dir(sources) else {
+        return Vec::new();
+    };
+    let mut names: Vec<String> = entries
+        .flatten()
+        .map(|e| e.file_name().to_string_lossy().into_owned())
+        .collect();
+    names.sort();
+    names
+}
+
+/// A fetch given a cache folder (its item over the memory budget) leaves
+/// no folder behind when it fails, is cancelled or is refused (code
+/// review 2, plugins 2): once only a process's end and a told `Cached`
+/// removed it, so the folder stayed on disk, outside the store's count,
+/// until the next run.
+#[test]
+fn a_cache_folder_fetch_that_fails_is_cancelled_or_is_refused_leaves_no_folder() {
+    let mut r = plain("cache-left", &["wrong-delivery"]);
+    let sources = r.root.join("cache/sources");
+    let h = &mut r.host;
+    // The plugin says it failed.
+    let op = h.request("example", fetch("no-such-item", Some(200 << 20)));
+    assert!(matches!(
+        failure(&until_end(h, op, LONG)),
+        Failure::Plugin { code: FailCode::NotFound, .. }
+    ));
+    assert_eq!(folders(&sources), Vec::<String>::new());
+    // Cancelled while it runs: gone once the plugin answers the cancel.
+    let op = h.request("example", fetch("slow-song", Some(200 << 20)));
+    let deadline = Instant::now() + LONG;
+    loop {
+        match h.wait_event(Duration::from_millis(50)) {
+            Some(Event::Progress { op: p, .. }) if p == op => break,
+            Some(e) if e.ends() == Some(op) => panic!("{e:#?}"),
+            _ => assert!(Instant::now() < deadline, "no progress"),
+        }
+    }
+    assert_eq!(folders(&sources).len(), 1, "its folder while it runs");
+    h.cancel(op);
+    assert_eq!(
+        failure(&until_end(h, op, LONG)),
+        &Failure::Host(HostFailure::Cancelled)
+    );
+    let deadline = Instant::now() + LONG;
+    while !folders(&sources).is_empty() {
+        assert!(Instant::now() < deadline, "{:?} left", folders(&sources));
+        h.wait_event(Duration::from_millis(50));
+    }
+    // Refused: files said of a fetch that was given a folder.
+    let op = h.request("wrong-delivery", fetch("x", Some(200 << 20)));
+    assert!(matches!(
+        failure(&until_end(h, op, LONG)),
+        Failure::Host(HostFailure::Misbehaved(_))
+    ));
+    assert_eq!(folders(&sources), Vec::<String>::new());
+    assert_eq!(h.strikes("example"), 0);
+}

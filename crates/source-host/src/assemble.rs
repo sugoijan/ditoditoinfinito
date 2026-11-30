@@ -281,14 +281,13 @@ impl Incoming {
                 if !self.parts.is_empty() {
                     return Err(lied("cached files"));
                 }
+                // The folder is the caller's to remove where it is refused.
                 let found = walk(path)?;
                 let sum: u64 = found.iter().map(|(_, _, n)| n).sum();
                 if found.is_empty() || found.len() != *files as usize || sum != *bytes {
-                    let _ = std::fs::remove_dir_all(path);
                     return Err(lied("cached files or bytes"));
                 }
                 if !self.store.lock().is_ok_and(|mut s| s.reserve_disk(sum)) {
-                    let _ = std::fs::remove_dir_all(path);
                     return Err(Reject::TooLarge);
                 }
                 Ok(Assembled {

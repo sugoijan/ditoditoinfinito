@@ -8,6 +8,7 @@
 use std::collections::BTreeMap;
 use std::sync::atomic::Ordering;
 use std::sync::mpsc::{Receiver, RecvTimeoutError, Sender, TryRecvError};
+use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
@@ -80,7 +81,32 @@ struct FetchState {
     revision: Option<String>,
     reach: Reach,
     deliver: Deliver,
+    /// The cache folder given it (with [`Deliver::CacheDir`]).
+    folder: CacheFolder,
     incoming: Option<Incoming>,
+}
+
+/// The cache folder a fetch was given: removed however its operation
+/// leaves [`Session::ops`] (failed, cancelled, refused, its process
+/// ended), unless the item it holds went on ([`CacheFolder::keep`]). Once
+/// only a process's end and a told `Cached` removed it, and a fetch that
+/// failed or was refused left it on disk, outside the store's count,
+/// until the next run (code review 2, plugins 2).
+struct CacheFolder(Option<PathBuf>);
+
+impl CacheFolder {
+    /// Its item owns it now ([`crate::store::Assembled::owned`]).
+    fn keep(&mut self) {
+        self.0 = None;
+    }
+}
+
+impl Drop for CacheFolder {
+    fn drop(&mut self) {
+        if let Some(path) = self.0.take() {
+            let _ = std::fs::remove_dir_all(path);
+        }
+    }
 }
 
 enum Phase {
@@ -469,6 +495,10 @@ impl Session<'_> {
                     item: item.clone(),
                     revision,
                     reach,
+                    folder: CacheFolder(match &deliver {
+                        Deliver::CacheDir { path } => Some(path.clone()),
+                        Deliver::Memory { .. } => None,
+                    }),
                     deliver: deliver.clone(),
                     incoming: Some(Incoming::new(self.sup.store.clone())),
                 };
@@ -792,11 +822,6 @@ impl Session<'_> {
                 self.op_ended();
                 let fetch = run.fetch.expect("a fetch has its state");
                 if told {
-                    if let (Delivery::Cached { .. }, Deliver::CacheDir { path }) =
-                        (&delivery, &fetch.deliver)
-                    {
-                        let _ = std::fs::remove_dir_all(path);
-                    }
                     return Ok(());
                 }
                 return self.fetched(op, fetch, delivery);
@@ -827,15 +852,17 @@ impl Session<'_> {
             .unwrap_or_else(|| Incoming::new(self.sup.store.clone()));
         let legacy = self.sup.config.legacy;
         let assembled = match incoming.finish(&delivery, &fetch.deliver, &legacy) {
-            Ok(a) => a,
+            Ok(a) => {
+                // A cached delivery's folder is the item's now (its
+                // `owned`), whatever comes of it.
+                fetch.folder.keep();
+                a
+            }
             Err(Reject::Violation(why)) => {
                 self.sup.fail(op, HostFailure::Misbehaved(why.clone()), None);
                 return Err(Stop::Misbehaved(why));
             }
             Err(other) => {
-                if let Deliver::CacheDir { path } = &fetch.deliver {
-                    let _ = std::fs::remove_dir_all(path);
-                }
                 let why = match other {
                     Reject::TooLarge => HostFailure::TooLarge,
                     Reject::Unreadable(why) => HostFailure::Unreadable(vec![(
@@ -906,13 +933,6 @@ impl Session<'_> {
         for (op, run) in std::mem::take(&mut self.ops) {
             if !run.told {
                 self.sup.fail(op, failure.clone(), diagnostics.clone());
-            }
-            if let Some(FetchState {
-                deliver: Deliver::CacheDir { path },
-                ..
-            }) = &run.fetch
-            {
-                let _ = std::fs::remove_dir_all(path);
             }
         }
         let mut later = std::mem::take(&mut self.later);

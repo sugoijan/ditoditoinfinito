@@ -23,6 +23,7 @@
 //! | `hostile-path` | fetches a file named `../../escape.ssc` |
 //! | `hostile-content` | fetches files that are not a song |
 //! | `huge-fetch` | streams a 1 GiB file until cancelled |
+//! | `wrong-delivery` | answers a fetch with files it never sent |
 //! | `slow-exit` | says Bye and does not exit |
 //! | `orphan` | leaves a child holding its pipes, then exits (Unix) |
 //! | `exit-quietly` | exits after its Hello with nothing running |
@@ -210,6 +211,13 @@ fn main() {
                         let fetched = PluginMessage::Fetched {
                             op,
                             delivery: Delivery::Files { files: 2, bytes: 4 },
+                        };
+                        write(&mut out, &fetched, &[]);
+                    }
+                    "wrong-delivery" => {
+                        let fetched = PluginMessage::Fetched {
+                            op,
+                            delivery: Delivery::Files { files: 1, bytes: 1 },
                         };
                         write(&mut out, &fetched, &[]);
                     }
