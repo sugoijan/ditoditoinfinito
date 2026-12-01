@@ -171,6 +171,15 @@ struct Places {
     preview: [f32; 4],
 }
 
+/// What is over a section's cards, whose keys the footer shows (round
+/// ST4).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Over {
+    Cards,
+    Chooser,
+    Dial,
+}
+
 pub struct OptionsScreen {
     /// The header's wordmark's clock.
     live: super::Live,
@@ -206,9 +215,8 @@ pub struct OptionsScreen {
     pics_dirty: bool,
     /// A chooser covered the screen at the last update.
     covered: bool,
-    /// What the footer's keys were last made for: the cards (0), a
-    /// chooser (1), a dial (2) over them (round ST4).
-    footer_for: u8,
+    /// What the footer's keys were last made for (round ST4).
+    footer_for: Over,
     /// The field preview over the whole area (the Preview key).
     preview_open: bool,
     /// When a key or a controller last moved the focus: a hover that
@@ -257,7 +265,7 @@ impl OptionsScreen {
             pics: Default::default(),
             pics_dirty: true,
             covered: false,
-            footer_for: 0,
+            footer_for: Over::Cards,
             preview_open: false,
             keyed_at: f64::NEG_INFINITY,
             told: None,
@@ -314,7 +322,7 @@ impl OptionsScreen {
                 sections[i]
                     .options
                     .iter()
-                    .position(|o| o.id == option && o.also.is_none())
+                    .position(|o| o.is_home(&option))
             };
             let named = by_id(&section)
                 .or_else(|| super::options_tree::section_for(&section).and_then(by_id));
@@ -363,8 +371,12 @@ impl OptionsScreen {
     /// Back from the section shown leaves Settings (This room opened from
     /// the room) rather than returning to the home.
     fn back_leaves(&self) -> bool {
-        self.from_room
-            && self.view == View::Section
+        self.from_room && self.on_room_section()
+    }
+
+    /// The section shown is This room.
+    fn on_room_section(&self) -> bool {
+        self.view == View::Section
             && self
                 .data
                 .sections
@@ -463,7 +475,7 @@ impl OptionsScreen {
                 }
             }
         };
-        self.place_home(screen, zoom, compact);
+        self.place_home(screen, compact);
     }
 
     /// Where the preview's picture is in the open preview: under its title
@@ -549,7 +561,7 @@ impl OptionsScreen {
         }
         children.push(super::more_button(&env, [screen[0] - 44.0, 28.0]));
         if self.preview_open {
-            children.push(self.preview_pane(cx));
+            children.push(self.preview_pane());
         }
         let mut root = Actor::new(Kind::Frame(children));
         // The header's row from above, the footer and the description
@@ -580,14 +592,13 @@ impl OptionsScreen {
         root
     }
 
-    /// What is over the cards for the footer's keys: nothing (0), a
-    /// chooser (1), a dial (2).
-    fn footer_kind(&self) -> u8 {
+    /// What is over the cards for the footer's keys.
+    fn footer_kind(&self) -> Over {
         let st = self.env.state.borrow();
         match (&st.dial, &st.chooser) {
-            (Some(_), _) => 2,
-            (None, Some(_)) => 1,
-            _ => 0,
+            (Some(_), _) => Over::Dial,
+            (None, Some(_)) => Over::Chooser,
+            _ => Over::Cards,
         }
     }
 
@@ -595,8 +606,8 @@ impl OptionsScreen {
     /// chooser's or a dial's while one is up: round ST4), and its links.
     fn section_footer(&self, cx: &mut Cx) -> Actor {
         let over = self.footer_kind();
-        if over > 0 {
-            return self.chooser_footer(over == 2, cx);
+        if over != Over::Cards {
+            return self.chooser_footer(over == Over::Dial, cx);
         }
         let env = &self.env;
         let screen = self.places.screen;
@@ -718,8 +729,7 @@ impl OptionsScreen {
     /// The field preview over the whole area: its title and layout with
     /// ◀ ▶, Close, the field below them as the shell draws it with every
     /// setting applied, and its line of tags.
-    fn preview_pane(&self, cx: &mut Cx) -> Actor {
-        let _ = cx;
+    fn preview_pane(&self) -> Actor {
         let env = &self.env;
         let [x, y, w, h] = self.places.preview;
         let [sw, sh] = self.places.screen;
@@ -802,12 +812,10 @@ impl OptionsScreen {
             return;
         }
         self.preview_open = open;
-        let left_s = root.tween_time_left();
         *root = self.build_tree(cx);
         self.attach_texture(root, cx);
         self.refresh(root, cx);
         super::finish_all(root);
-        let _ = left_s;
         cx.focus(if open { "PreviewPane" } else { "RowsClip" });
         self.told = None;
         self.publish();
@@ -909,16 +917,12 @@ impl OptionsScreen {
         let n = self.data.sections.len() as f32;
         let sh = self.places.sections[3];
         let max = (n * pitch - RAIL_GAP - sh).max(0.0);
-        if self.rail_follow {
+        self.rail_scroll = if self.rail_follow {
             let top = self.section as f32 * pitch;
-            if top < self.rail_scroll {
-                self.rail_scroll = top;
-            }
-            if top + pitch - RAIL_GAP > self.rail_scroll + sh {
-                self.rail_scroll = top + pitch - RAIL_GAP - sh;
-            }
-        }
-        self.rail_scroll = self.rail_scroll.clamp(0.0, max);
+            super::scroll_showing(self.rail_scroll, top, top + pitch - RAIL_GAP, sh, max)
+        } else {
+            self.rail_scroll.clamp(0.0, max)
+        };
         (pitch, self.rail_scroll)
     }
 
@@ -1128,14 +1132,10 @@ impl OptionsScreen {
                 0.0
             };
             let top = if self.focus == 0 { 0.0 } else { p.at[1] - above };
-            if top < self.scroll {
-                self.scroll = top;
-            }
-            if p.at[1] + p.size[1] > self.scroll + h {
-                self.scroll = p.at[1] + p.size[1] - h;
-            }
+            self.scroll = super::scroll_showing(self.scroll, top, p.at[1] + p.size[1], h, max);
+        } else {
+            self.scroll = self.scroll.clamp(0.0, max);
         }
-        self.scroll = self.scroll.clamp(0.0, max);
     }
 
     fn scroll_by(&mut self, dy: f32, root: &mut Actor) {
@@ -1161,7 +1161,7 @@ impl OptionsScreen {
             super::refill(r, fresh);
         }
         if self.preview_open {
-            let fresh = self.preview_pane(cx);
+            let fresh = self.preview_pane();
             if let Some(p) = hit::find_mut(root, "PreviewPane") {
                 super::refill(p, fresh);
             }
@@ -1178,12 +1178,7 @@ impl OptionsScreen {
         if let Some(n) = hit::find_mut(root, "Saved") {
             // This room's rules are applied with its bar, not saved as they
             // change (round ST3): nothing said of saving there.
-            let room = self.view == View::Section
-                && self
-                    .data
-                    .sections
-                    .get(self.section)
-                    .is_some_and(|s| s.id == super::options_room::SECTION);
+            let room = self.on_room_section();
             let text: String = if self.data.notice.is_empty() {
                 if self.places.compact || room {
                     String::new()
@@ -1247,11 +1242,7 @@ impl OptionsScreen {
         let (label, description) = self
             .selected_option()
             .map(|o| {
-                let label = if o.label.is_empty() {
-                    o.heading.clone().unwrap_or_default()
-                } else {
-                    o.label.clone()
-                };
+                let label = o.name();
                 (label, o.description.clone())
             })
             .unwrap_or_default();
@@ -1285,13 +1276,7 @@ impl OptionsScreen {
         let line = 17.0;
         let top = 36.0;
         let room = (((dh - top - 6.0) / line).floor() as usize).max(1);
-        let mut lines = super::dialog::wrap_lines(description, dw - 40.0, size);
-        if lines.len() > room {
-            lines.truncate(room);
-            if let Some(l) = lines.last_mut() {
-                l.push('…');
-            }
-        }
+        let lines = super::dialog::wrap_lines_at_most(description, dw - 40.0, size, room);
         let env = self.env.clone();
         let Some(d) = hit::find_mut(root, "Description") else {
             return;

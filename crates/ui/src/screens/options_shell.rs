@@ -121,7 +121,7 @@ pub fn shell(
 ) -> OptionsShell {
     Rc::new(move |call, cx| {
         if let OptionsCall::Tick = call {
-            return tick(&env, &model, &feed, cx);
+            return tick(&env, &model, cx);
         }
         follow_hints(&model, cx);
         let data = call_with(&env, &model, &feed, &platform, call, true, cx);
@@ -166,7 +166,6 @@ fn say_refusal(env: &Env, model: &Rc<RefCell<OptionsModel>>, cx: &mut Cx) {
 fn tick(
     env: &Env,
     model: &Rc<RefCell<OptionsModel>>,
-    _feed: &OptionsFeed,
     cx: &mut Cx,
 ) -> Option<super::data::OptionsData> {
     let room = model.borrow().room.as_ref().map(|r| r.room.clone())?;

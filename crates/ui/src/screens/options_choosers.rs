@@ -114,7 +114,7 @@ pub fn entry(model: &OptionsModel, id: &str) -> Option<Entry> {
         Some(kind) => {
             let ids = reads(kind, id);
             let rows: Vec<OptionDef> = model.rows_by_id(&ids).collect();
-            spec_any(model, id, &rows).map(Entry::Tiles)
+            spec_any(model, kind, id, &rows).map(Entry::Tiles)
         }
         None => None,
     }
@@ -153,7 +153,7 @@ pub fn spec(model: &OptionsModel, id: &str) -> Option<Spec> {
     }
     let ids = reads(kind, id);
     let rows: Vec<OptionDef> = model.rows_by_id(&ids).collect();
-    spec_in(model, id, &rows)
+    spec_in(model, kind, id, &rows)
 }
 
 /// Every row a chooser of `kind` opened from row `id` reads, made at once.
@@ -170,7 +170,8 @@ fn reads(kind: Kind, id: &str) -> Vec<&str> {
 /// shows now, so that nothing is made again: round ST2's cards); `None`
 /// where the row has no chooser.
 pub fn current_in(model: &OptionsModel, id: &str, rows: &[OptionDef]) -> Option<(Tile, [f32; 2])> {
-    let explained = match kind(model, id)? {
+    let kind = kind(model, id)?;
+    let explained = match kind {
         Kind::Dial => return None,
         // An Explained row of words alone shows its words on its card.
         Kind::Explained => {
@@ -181,7 +182,7 @@ pub fn current_in(model: &OptionsModel, id: &str, rows: &[OptionDef]) -> Option<
         }
         _ => false,
     };
-    let spec = spec_any(model, id, rows)?;
+    let spec = spec_any(model, kind, id, rows)?;
     let g = spec.groups.iter().position(|g| g.id == id)?;
     let chosen = spec.groups[g].chosen;
     let picture = spec.picture;
@@ -266,13 +267,13 @@ pub fn switch_art(model: &OptionsModel, id: &str) -> Option<super::options_cards
 }
 
 /// Row `id`'s chooser of tiles, Settings' On/Off ones included.
-fn spec_any(model: &OptionsModel, id: &str, rows: &[OptionDef]) -> Option<Spec> {
-    match kind(model, id)? {
+fn spec_any(model: &OptionsModel, kind: Kind, id: &str, rows: &[OptionDef]) -> Option<Spec> {
+    match kind {
         Kind::Switch => switch_spec(model, id, rows),
         Kind::Explained => super::options_explained::spec(model, id, rows),
         Kind::Pictures => super::options_pictures::spec(model, id, rows),
         Kind::Dial => None,
-        _ => spec_in(model, id, rows),
+        _ => spec_in(model, kind, id, rows),
     }
 }
 
@@ -280,7 +281,7 @@ fn spec_any(model: &OptionsModel, id: &str, rows: &[OptionDef]) -> Option<Spec> 
 /// each its side's drawing and a line of what it means; `None` where the
 /// row is not two values.
 fn switch_spec(model: &OptionsModel, id: &str, rows: &[OptionDef]) -> Option<Spec> {
-    let row = rows.iter().find(|r| r.id == id && r.also.is_none())?;
+    let row = rows.iter().find(|r| r.is_home(id))?;
     let art = switch_art(model, id)?;
     if row.values().len() != 2 {
         return None;
@@ -300,11 +301,10 @@ fn switch_spec(model: &OptionsModel, id: &str, rows: &[OptionDef]) -> Option<Spe
 const SWITCH_PICTURE: [f32; 2] = [340.0, 400.0];
 
 /// Row `id`'s chooser from `rows` (those it reads; [`spec`]).
-fn spec_in(model: &OptionsModel, id: &str, rows: &[OptionDef]) -> Option<Spec> {
-    let kind = kind(model, id)?;
+fn spec_in(model: &OptionsModel, kind: Kind, id: &str, rows: &[OptionDef]) -> Option<Spec> {
     let row = |id: &str| {
         rows.iter()
-            .find(|r| r.id == id && r.also.is_none())
+            .find(|r| r.is_home(id))
             .filter(|r| !r.values().is_empty())
             .cloned()
     };

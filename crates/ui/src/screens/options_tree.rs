@@ -610,7 +610,7 @@ pub fn arrange(
         for id in branch.also {
             let home = out
                 .iter()
-                .find(|s| s.options.iter().any(|o| o.id == *id && o.also.is_none()));
+                .find(|s| s.options.iter().any(|o| o.is_home(id)));
             let Some(home) = home.filter(|s| s.id != branch.id) else {
                 continue;
             };
@@ -633,7 +633,7 @@ pub fn arrange(
     for (i, branch) in TREE.iter().enumerate() {
         out[i].glance = branch
             .glance
-            .and_then(|id| out[i].options.iter().find(|o| o.id == id && o.also.is_none()))
+            .and_then(|id| out[i].options.iter().find(|o| o.is_home(id)))
             .map(|o| o.value().to_string())
             .unwrap_or_default();
     }

@@ -1249,6 +1249,19 @@ pub(crate) fn relaid(fresh: &mut Actor, left: f32, cx: &crate::Cx) {
     }
 }
 
+/// A list's or a grid's scroll moved just enough that the span from `top`
+/// to `bottom` shows in `room`, then held between 0 and `max`.
+pub(crate) fn scroll_showing(scroll: f32, top: f32, bottom: f32, room: f32, max: f32) -> f32 {
+    let mut s = scroll;
+    if top < s {
+        s = top;
+    }
+    if bottom > s + room {
+        s = bottom - room;
+    }
+    s.clamp(0.0, max)
+}
+
 /// Every tween under `a` played to its end, its own and its children's
 /// (a frame's `finish_tweening` is its own alone).
 pub(crate) fn finish_all(a: &mut Actor) {

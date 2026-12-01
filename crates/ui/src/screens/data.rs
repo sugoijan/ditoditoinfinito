@@ -1228,6 +1228,22 @@ pub struct OptionDef {
 }
 
 impl OptionDef {
+    /// Its name as its card shows it: its label, or where it has none its
+    /// heading (a controller's row).
+    pub fn name(&self) -> String {
+        if self.label.is_empty() {
+            self.heading.clone().unwrap_or_default()
+        } else {
+            self.label.clone()
+        }
+    }
+
+    /// It is row `id` in its home, not a second showing of it
+    /// ([`OptionDef::also`]).
+    pub fn is_home(&self, id: &str) -> bool {
+        self.id == id && self.also.is_none()
+    }
+
     /// It differs from its default (buttons never do).
     pub fn changed(&self) -> bool {
         !matches!(self.kind, OptionKind::Actions(_)) && self.default.is_some_and(|d| d != self.index)

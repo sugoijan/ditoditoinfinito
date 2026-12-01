@@ -126,6 +126,19 @@ pub fn wrap_lines(text: &str, width: f32, size: f32) -> Vec<String> {
     wrap(text, width)
 }
 
+/// [`wrap_lines`], at most `most` of them, the last cut with "…" where
+/// there were more.
+pub fn wrap_lines_at_most(text: &str, width: f32, size: f32, most: usize) -> Vec<String> {
+    let mut lines = wrap_lines(text, width, size);
+    if lines.len() > most {
+        lines.truncate(most);
+        if let Some(l) = lines.last_mut() {
+            l.push('…');
+        }
+    }
+    lines
+}
+
 /// A dialog's body under its title, for the panel at `[x, y]`, `w` wide:
 /// each line a text of its own, cut to the panel, in the color `color`
 /// gives its index.

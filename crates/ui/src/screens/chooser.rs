@@ -554,13 +554,7 @@ pub(super) fn frame_parts(
         "Button",
     ));
     let mut top = y + TITLE - 8.0;
-    let mut lines = super::dialog::wrap_lines(lead, w - 2.0 * PAD, 13.0);
-    if lines.len() > most {
-        lines.truncate(most);
-        if let Some(l) = lines.last_mut() {
-            l.push('…');
-        }
-    }
+    let lines = super::dialog::wrap_lines_at_most(lead, w - 2.0 * PAD, 13.0, most);
     for (i, l) in lines.iter().enumerate() {
         let mut lead = env.text(&format!("Lead{i}"), l, 13.0, 400, "Muted");
         look::ellipsized(&mut lead, w - 2.0 * PAD);
@@ -925,14 +919,10 @@ impl ChooserDialog {
             // On as many lines as the tiles have room for.
             let most = 1 + ((self.label_h - LABEL) / NOTE_LINE).round() as usize;
             let size = if most > 1 { NOTE } else { 11.0 };
-            let lines = super::dialog::wrap_lines(&t.note, pw - 8.0, size);
-            let shown = lines.len().min(most);
-            for (j, l) in lines.iter().take(most).enumerate() {
-                let mut l = l.clone();
-                if j + 1 == most && lines.len() > most {
-                    l.push('…');
-                }
-                let mut note = env.text(&format!("Note{}", if j == 0 { String::new() } else { j.to_string() }), &l, size, 400, "Muted");
+            let lines = super::dialog::wrap_lines_at_most(&t.note, pw - 8.0, size, most);
+            let shown = lines.len();
+            for (j, l) in lines.iter().enumerate() {
+                let mut note = env.text(&format!("Note{}", if j == 0 { String::new() } else { j.to_string() }), l, size, 400, "Muted");
                 look::ellipsized(&mut note, pw - 8.0);
                 let y = h / 2.0 - 11.0 - (shown - 1 - j) as f32 * NOTE_LINE;
                 call(&mut note, "y", &[y]);
@@ -1032,13 +1022,8 @@ impl ChooserDialog {
             });
         let top = p.at[1] - half - if heading { HEADING } else { 0.0 };
         let bottom = p.at[1] + half;
-        if top < self.scroll {
-            self.scroll = top;
-        }
-        if bottom > self.scroll + self.room {
-            self.scroll = bottom - self.room;
-        }
-        self.clamp_scroll();
+        let max = (self.height - self.room).max(0.0);
+        self.scroll = super::scroll_showing(self.scroll, top, bottom, self.room, max);
     }
 
     fn clamp_scroll(&mut self) {

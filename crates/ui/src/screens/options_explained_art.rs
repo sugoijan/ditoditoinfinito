@@ -11,7 +11,7 @@ use ddi_engine::rules::Ruleset;
 
 use super::Env;
 use super::frame;
-use super::options_cards_art::{alpha, bar, piece, ring};
+use super::options_cards_art::{alpha, bar, cross, piece, ring};
 use crate::look::call;
 use crate::screen::Cx;
 
@@ -273,8 +273,8 @@ pub fn fail(env: &Env, [w, h]: [f32; 2], kind: usize) -> Actor {
         0 => {
             c.push(bar("Played", [x0, y], [at, y], thick, accent));
             c.push(bar("Rest", [at, y], [x1, y], thick * 0.4, alpha(env.color("Line2"), 0.6)));
-            c.push(bar("Stop0", [at - thick * 1.6, y - thick * 1.6], [at + thick * 1.6, y + thick * 1.6], thick * 0.7, danger));
-            c.push(bar("Stop1", [at - thick * 1.6, y + thick * 1.6], [at + thick * 1.6, y - thick * 1.6], thick * 0.7, danger));
+            let (a, b) = ([at - thick * 1.6, y - thick * 1.6], [at + thick * 1.6, y + thick * 1.6]);
+            c.extend(cross("Stop", a, b, thick * 0.7, danger));
         }
         // Delayed: failed there, played on to the end.
         1 => {
@@ -607,8 +607,7 @@ pub fn host_leaves(env: &Env, [w, h]: [f32; 2], close: bool) -> Actor {
             c.extend(person(&format!("Player{k}"), s * 0.8, at, alpha(env.color("Secondary"), 0.3)));
         }
         let (a, b) = ([-w * 0.06, -h * 0.36], [w * 0.42, h * 0.36]);
-        c.push(bar("Closed0", a, b, thick * 1.6, env.color("Danger")));
-        c.push(bar("Closed1", [a[0], b[1]], [b[0], a[1]], thick * 1.6, env.color("Danger")));
+        c.extend(cross("Closed", a, b, thick * 1.6, env.color("Danger")));
     } else {
         c.extend(arrow_to("Passed", [-w * 0.22, -h * 0.1], [w * 0.02, -h * 0.1], thick, env.color("Gold")));
         c.extend(person("NewHost", s, [w * 0.16, 0.0], env.color("Gold")));
@@ -654,8 +653,8 @@ pub fn when_full(env: &Env, [w, h]: [f32; 2], refuse: bool) -> Actor {
         }
         c.push(song("New", s, new, alpha(env.color("Accent"), 0.5)));
         let d = s * 0.42;
-        c.push(bar("No0", [new[0] - d, ly - d], [new[0] + d, ly + d], thick * 1.4, env.color("Danger")));
-        c.push(bar("No1", [new[0] - d, ly + d], [new[0] + d, ly - d], thick * 1.4, env.color("Danger")));
+        let (a, b) = ([new[0] - d, ly - d], [new[0] + d, ly + d]);
+        c.extend(cross("No", a, b, thick * 1.4, env.color("Danger")));
     } else {
         // The oldest lifted out of the list, the rest moved along, the
         // new one coming in at the end.

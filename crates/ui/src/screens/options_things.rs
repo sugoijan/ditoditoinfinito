@@ -26,16 +26,12 @@ pub fn spec(o: &OptionDef) -> Option<Spec> {
     };
     // The count's strip and This room's bar are strips, their buttons
     // along them.
-    let strip = o.id.starts_with(super::options_levels::CHANGED) || o.id == super::options_room::APPLY;
+    let strip = super::options::cards::is_strip(o);
     if buttons.len() < 2 || o.locked || strip {
         return None;
     }
     // Named as its card names it (a controller's row by its name).
-    let title = if o.label.is_empty() {
-        o.heading.clone().unwrap_or_default()
-    } else {
-        o.label.clone()
-    };
+    let title = o.name();
     // Its state first (how many, which device, bound or not), then what
     // it does.
     let lead = [o.note.as_str(), o.description.as_str()]

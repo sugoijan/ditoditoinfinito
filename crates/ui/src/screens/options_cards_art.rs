@@ -163,6 +163,22 @@ pub(super) fn bar(name: &str, a: [f32; 2], b: [f32; 2], thick: f32, color: [f32;
     q
 }
 
+/// A cross from corner `a` to corner `b`, `thick` (its bars `{name}0`
+/// and `{name}1`): a thing refused or stopped.
+pub(super) fn cross(
+    name: &str,
+    a: [f32; 2],
+    b: [f32; 2],
+    thick: f32,
+    color: [f32; 4],
+) -> [Actor; 2] {
+    let (c, d) = ([a[0], b[1]], [b[0], a[1]]);
+    [
+        bar(&format!("{name}0"), a, b, thick, color),
+        bar(&format!("{name}1"), c, d, thick, color),
+    ]
+}
+
 /// An outline of a box `size` at `at`, `line` thick.
 pub(super) fn ring(name: &str, size: [f32; 2], at: [f32; 2], line: f32, color: [f32; 4]) -> Vec<Actor> {
     let [w, h] = size;
@@ -175,10 +191,8 @@ pub(super) fn ring(name: &str, size: [f32; 2], at: [f32; 2], line: f32, color: [
     ]
 }
 
-pub(super) fn alpha(mut c: [f32; 4], a: f32) -> [f32; 4] {
-    c[3] *= a;
-    c
-}
+/// A color at `a` of its alpha.
+pub(super) use crate::look::with_alpha as alpha;
 
 /// The dancing hand: its two fingers on the mat, each on a lit tile.
 pub(super) fn hand(env: &Env, [w, h]: [f32; 2], _on: bool, _cx: &mut Cx) -> Actor {

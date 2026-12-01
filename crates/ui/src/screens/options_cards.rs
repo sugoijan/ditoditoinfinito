@@ -182,10 +182,9 @@ pub(super) fn card_name(i: usize) -> String {
     format!("Option{i}")
 }
 
-/// A row is the count's strip.
 /// A row is the count's strip, or This room's bar under its match rules
 /// (round ST3).
-fn is_strip(o: &OptionDef) -> bool {
+pub(in crate::screens) fn is_strip(o: &OptionDef) -> bool {
     o.id.starts_with(CHANGED) || o.id == super::super::options_room::APPLY
 }
 
@@ -496,7 +495,7 @@ impl OptionsScreen {
         // The home's: the arrows' (in their home).
         self.pics.home = rows
             .iter()
-            .find(|o| o.id == HOME_PICTURE && o.also.is_none())
+            .find(|o| o.is_home(HOME_PICTURE))
             .and_then(|o| self.art_of(o, &rows))
             .filter(|a| matches!(a, Art::Still { .. }));
         // Every section's (round ST4): a drawing of the 2D pass of a
@@ -509,7 +508,7 @@ impl OptionsScreen {
             .filter_map(|sec| {
                 let ids = super::super::options_tree::branch(&sec.id)?.picture;
                 ids.iter().find_map(|id| {
-                    let o = sec.options.iter().find(|o| o.id == *id && o.also.is_none())?;
+                    let o = sec.options.iter().find(|o| o.is_home(id))?;
                     let a = self.art_of(o, &rows)?;
                     matches!(a, Art::Drawn { .. }).then(|| (sec.id.clone(), a))
                 })
@@ -851,19 +850,11 @@ impl OptionsScreen {
         };
         let tw = w - tx - 10.0;
         // Its name, on two lines at most.
-        let label = if o.label.is_empty() {
-            o.heading.clone().unwrap_or_default()
-        } else {
-            o.label.clone()
-        };
-        let lines = super::super::dialog::wrap_lines(&label, tw, 13.0);
+        let label = o.name();
+        let lines = super::super::dialog::wrap_lines_at_most(&label, tw, 13.0, 2);
         let two = lines.len() > 1;
-        for (j, l) in lines.iter().take(2).enumerate() {
-            let mut l = l.clone();
-            if j == 1 && lines.len() > 2 {
-                l.push('…');
-            }
-            let mut t = env.text(&format!("{name}.Label{j}"), &l, 13.0, 400, "Muted");
+        for (j, l) in lines.iter().enumerate() {
+            let mut t = env.text(&format!("{name}.Label{j}"), l, 13.0, 400, "Muted");
             look::ellipsized(&mut t, tw);
             inner.push(left(t, tx, 18.0 + j as f32 * 16.0));
         }
@@ -992,7 +983,7 @@ impl OptionsScreen {
             p.name = format!("Tile{i}.Picture");
             return Some(p);
         }
-        if !s.options.iter().any(|o| o.id == HOME_PICTURE && o.also.is_none()) {
+        if !s.options.iter().any(|o| o.is_home(HOME_PICTURE)) {
             return None;
         }
         let art = self.pics.home.as_ref()?;

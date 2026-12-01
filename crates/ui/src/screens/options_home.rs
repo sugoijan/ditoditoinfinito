@@ -172,7 +172,7 @@ impl OptionsScreen {
     }
 
     /// The home's places for the screen.
-    pub(super) fn place_home(&mut self, screen: [f32; 2], _zoom: f32, compact: bool) {
+    pub(super) fn place_home(&mut self, screen: [f32; 2], compact: bool) {
         let env = &self.env;
         let [w, h] = screen;
         let n = self.tiles().max(1);
@@ -335,16 +335,8 @@ impl OptionsScreen {
         let h = self.home.places.area[3];
         // The focused tile in view.
         let [_, ty] = self.tile_at(self.home.tile.min(self.tiles().saturating_sub(1)));
-        if ty < self.home.scroll {
-            self.home.scroll = ty;
-        }
-        if ty + th > self.home.scroll + h {
-            self.home.scroll = ty + th - h;
-        }
-        self.home.scroll = self
-            .home
-            .scroll
-            .clamp(0.0, (self.tiles_height() - h).max(0.0));
+        let max = (self.tiles_height() - h).max(0.0);
+        self.home.scroll = super::super::scroll_showing(self.home.scroll, ty, ty + th, h, max);
         let mut tiles = Vec::new();
         for (i, s) in self.data.sections.iter().enumerate() {
             let count = (s.changed > 0).then(|| String::from(m::home_changed(s.changed)));
@@ -444,14 +436,10 @@ impl OptionsScreen {
             super::ellipsize(&mut g);
             c.push(right(g, tw - 16.0, 26.0));
         }
-        let lines = super::super::dialog::wrap_lines(about, text_w, 13.0);
         let room = if compact { 1 } else { ABOUT_LINES };
-        for (j, l) in lines.iter().take(room).enumerate() {
-            let mut l = l.clone();
-            if j + 1 == room && lines.len() > room {
-                l.push('…');
-            }
-            let mut a = env.text(&format!("{name_id}.About{j}"), &l, 13.0, 400, "Muted");
+        let lines = super::super::dialog::wrap_lines_at_most(about, text_w, 13.0, room);
+        for (j, l) in lines.iter().enumerate() {
+            let mut a = env.text(&format!("{name_id}.About{j}"), l, 13.0, 400, "Muted");
             call(&mut a, "maxwidth", &[text_w]);
             c.push(left(a, 16.0, 52.0 + j as f32 * 17.0));
         }
@@ -484,14 +472,10 @@ impl OptionsScreen {
         }
         // The focused one in view.
         let top = self.home.found_focus as f32 * (FOUND_ROW + FOUND_GAP);
-        if top < self.home.found_scroll {
-            self.home.found_scroll = top;
-        }
-        if top + FOUND_ROW > self.home.found_scroll + h {
-            self.home.found_scroll = top + FOUND_ROW - h;
-        }
         let total = self.home.found.len() as f32 * (FOUND_ROW + FOUND_GAP) - FOUND_GAP;
-        self.home.found_scroll = self.home.found_scroll.clamp(0.0, (total - h).max(0.0));
+        let max = (total - h).max(0.0);
+        self.home.found_scroll =
+            super::super::scroll_showing(self.home.found_scroll, top, top + FOUND_ROW, h, max);
         let basic = self.data.level == Level::Basic;
         let mut rows = Vec::new();
         for (j, &k) in self.home.found.iter().enumerate() {
@@ -1134,11 +1118,7 @@ fn local_index(data: &OptionsData) -> Rc<[Findable]> {
             if o.also.is_some() || (o.label.is_empty() && o.heading.is_none()) {
                 continue;
             }
-            let label = if o.label.is_empty() {
-                o.heading.clone().unwrap_or_default()
-            } else {
-                o.label.clone()
-            };
+            let label = o.name();
             v.push(Findable {
                 id: o.id.clone(),
                 section: s.id.clone(),

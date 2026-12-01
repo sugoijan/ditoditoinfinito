@@ -766,7 +766,7 @@ impl OptionsModel {
         let home = self
             .sections()
             .into_iter()
-            .find(|s| s.options.iter().any(|o| o.id == id && o.also.is_none()))
+            .find(|s| s.options.iter().any(|o| o.is_home(id)))
             .map(|s| s.id);
         if let Some(section) = home {
             let mut revealed = self.revealed.borrow_mut();
@@ -808,11 +808,7 @@ impl OptionsModel {
                     continue;
                 }
                 let twin = o_s.options.iter().find(|t| t.id == o.id);
-                let label = if o.label.is_empty() {
-                    o.heading.clone().unwrap_or_default()
-                } else {
-                    o.label.clone()
-                };
+                let label = o.name();
                 index.push(super::data::Findable {
                     id: o.id.clone(),
                     section: s.id.clone(),
@@ -4957,7 +4953,7 @@ mod tests {
         d.sections
             .iter()
             .flat_map(|s| &s.options)
-            .find(|o| o.id == id && o.also.is_none())
+            .find(|o| o.is_home(id))
             .unwrap_or_else(|| panic!("no {id}"))
     }
 

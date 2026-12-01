@@ -42,7 +42,7 @@ pub fn spec(model: &OptionsModel, id: &str, rows: &[OptionDef]) -> Option<Spec> 
     }
     let row = rows
         .iter()
-        .find(|r| r.id == id && r.also.is_none())
+        .find(|r| r.is_home(id))
         .filter(|r| r.values().len() >= 2)?
         .clone();
     let n = row.values().len();
