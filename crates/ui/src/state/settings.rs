@@ -1644,16 +1644,26 @@ impl Settings {
     /// The audio offset a play on output `audio` takes: its profile's
     /// when known, else the default.
     pub fn audio_offset_for(&self, audio: Option<&ddi_platform::DeviceFingerprint>) -> f64 {
+        self.audio_offset_of(audio.map(|a| a.id.as_str()))
+    }
+
+    /// [`Self::audio_offset_for`] by the output's id.
+    pub fn audio_offset_of(&self, audio: Option<&str>) -> f64 {
         audio
-            .and_then(|a| self.audio_profile(&a.id))
+            .and_then(|id| self.audio_profile(id))
             .map_or(self.audio_offset, |p| p.offset)
     }
 
     /// The visual offset a play on display `display` takes: its profile's
     /// when known, else the default.
     pub fn visual_offset_for(&self, display: Option<&ddi_platform::DeviceFingerprint>) -> f64 {
+        self.visual_offset_of(display.map(|d| d.id.as_str()))
+    }
+
+    /// [`Self::visual_offset_for`] by the display's id.
+    pub fn visual_offset_of(&self, display: Option<&str>) -> f64 {
         display
-            .and_then(|d| self.display_profile(&d.id))
+            .and_then(|id| self.display_profile(id))
             .map_or(self.visual_offset, |p| p.offset)
     }
 

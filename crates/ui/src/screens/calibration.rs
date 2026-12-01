@@ -189,34 +189,21 @@ pub fn doc(settings: &Settings, max_ms: f64, last: &[String], in_use: &InUse) ->
         // yet plays on the defaults; one the shell does not know, the one
         // seen last, else the defaults); the defaults and every device's
         // list are the Advanced level's, as their rows in Options are.
-        let now = |list: &[crate::state::settings::OffsetProfile],
-                   found: Option<&crate::state::settings::OffsetProfile>,
-                   id: Option<&String>,
-                   default: f64| match id {
-            Some(_) => found.map_or(default, |p| p.offset),
-            None => list
-                .iter()
+        let seen_last = |list: &[crate::state::settings::OffsetProfile], default: f64| {
+            list.iter()
                 .max_by(|a, b| a.last_seen.total_cmp(&b.last_seen))
-                .map_or(default, |p| p.offset),
+                .map_or(default, |p| p.offset)
         };
-        let audio = in_use.audio.as_ref();
-        let display = in_use.display.as_ref();
+        let audio = match in_use.audio.as_deref() {
+            Some(id) => s.audio_offset_of(Some(id)),
+            None => seen_last(&s.audio_profiles, s.audio_offset),
+        };
+        let display = match in_use.display.as_deref() {
+            Some(id) => s.visual_offset_of(Some(id)),
+            None => seen_last(&s.display_profiles, s.visual_offset),
+        };
         b.push(Block::Text(
-            pm::calibration_this_device(
-                ms(now(
-                    &s.audio_profiles,
-                    audio.and_then(|id| s.audio_profile(id)),
-                    audio,
-                    s.audio_offset,
-                )),
-                ms(now(
-                    &s.display_profiles,
-                    display.and_then(|id| s.display_profile(id)),
-                    display,
-                    s.visual_offset,
-                )),
-            )
-            .into(),
+            pm::calibration_this_device(ms(audio), ms(display)).into(),
         ));
     }
     b.push(Block::Button {
