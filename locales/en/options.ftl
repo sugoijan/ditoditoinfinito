@@ -1798,9 +1798,9 @@ options-room-apply-description = Apply makes these changes the room's rules for 
 options-dial-speed = In a song of average tempo, an arrow is on screen for about { $seconds } seconds before you hit it.
     .advanced = At 150 BPM, a note is in view for about { $seconds } s before its beat.
 # Under Volume's number in its dial: a song's preview plays while it is
-# open (or, where none can play here, what the number does), and at 0.
+# open (where none can play here, no line: the description says what the
+# volume is), and at 0.
 options-dial-volume-heard = A song's preview plays at this volume while this is open.
-options-dial-volume = How loud the music, the sounds and the announcer play.
 options-dial-volume-silent = No sound at all.
 # Under the announcer's volume in its dial.
 options-dial-announcer = The announcer says a line at this volume as you change it.

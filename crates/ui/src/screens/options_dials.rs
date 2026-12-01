@@ -159,12 +159,12 @@ fn spec_in(model: &OptionsModel, id: &str, rows: &[super::data::OptionDef]) -> O
             }));
             let heard = model.world.sample != Sample::None;
             spec.sentence = Some(if key == "volume" {
-                Rc::new(move |i| {
-                    String::from(match (i, heard) {
-                        (0, _) => m::dial_volume_silent(),
-                        (_, true) => m::dial_volume_heard(),
-                        _ => m::dial_volume(),
-                    })
+                // Where no preview can play, no line: the description
+                // over the dial says what the volume is already.
+                Rc::new(move |i| match (i, heard) {
+                    (0, _) => String::from(m::dial_volume_silent()),
+                    (_, true) => String::from(m::dial_volume_heard()),
+                    _ => String::new(),
                 })
             } else {
                 Rc::new(|i| {

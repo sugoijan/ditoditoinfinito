@@ -856,7 +856,6 @@ options-room-apply-description = 「適用」でこの変更がルーム全員�
 options-dial-speed = 平均的なテンポの曲で、矢印はヒットするまで約{ $seconds }秒画面に表示されます。
     .advanced = 150 BPMで、ノーツは判定まで約{ $seconds }秒見えています。
 options-dial-volume-heard = 開いている間、曲のプレビューをこの音量で再生します。
-options-dial-volume = 音楽、効果音、アナウンサーの音量です。
 options-dial-volume-silent = 音は出ません。
 options-dial-announcer = 変えるたびに、アナウンサーがこの音量でひとこと話します。
 options-dial-audio-later = ゲームの時計より{ $ms }ミリ秒遅れて音楽が聞こえます。
