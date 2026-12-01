@@ -9586,10 +9586,10 @@ by = "agent"
 date = "2026-11-28"
 
 [pages-privacy-errors]
-source = "dc18bc931e8d6ac8"
-text = "a3bc1420d81e54dd"
+source = "7016d1e074c85cda"
+text = "26e8ea9572a8f55f"
 by = "agent"
-date = "2026-11-28"
+date = "2026-12-01"
 
 [pages-privacy-errors-heading]
 source = "994910db543677f7"
@@ -9688,10 +9688,10 @@ by = "agent"
 date = "2026-11-28"
 
 [pages-privacy-songs-ahead]
-source = "3fd61a5e0e291a79"
-text = "96eb2d716fca373c"
+source = "d21e055d1a3a9a1b"
+text = "e75789d8393cd3f0"
 by = "agent"
-date = "2026-11-28"
+date = "2026-12-01"
 
 [pages-privacy-songs-ahead-heading]
 source = "7fc310c6208bfcb4"
@@ -9712,10 +9712,10 @@ by = "agent"
 date = "2026-11-28"
 
 [pages-privacy-stats-game]
-source = "7b615ac9395ce02e"
-text = "8f96757aa0797daf"
+source = "d9f4e5118f74c07a"
+text = "eaa640de0cef4875"
 by = "agent"
-date = "2026-11-28"
+date = "2026-12-01"
 
 [pages-privacy-stats-game-heading]
 source = "4d1545bc38495058"
@@ -9742,10 +9742,10 @@ by = "agent"
 date = "2026-11-28"
 
 [pages-privacy-twitch-chat]
-source = "bcc88ba839413f33"
-text = "58b1a83b73563d55"
+source = "943756a0e62815b4"
+text = "0f37a7b07ba4c0f2"
 by = "agent"
-date = "2026-11-28"
+date = "2026-12-01"
 
 [pages-privacy-twitch-chat-heading]
 source = "1d944d102e4f0053"
