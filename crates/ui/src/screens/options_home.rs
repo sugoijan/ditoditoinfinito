@@ -187,7 +187,7 @@ impl OptionsScreen {
             let rows = n.div_ceil(cols);
             let tile_w = (cw - GAP * (cols - 1) as f32) / cols as f32;
             let tile_h = ((area_h - GAP * (rows.saturating_sub(1)) as f32) / rows as f32)
-                .clamp(120.0, 210.0);
+                .clamp(120.0, 180.0);
             HomePlaces {
                 find,
                 area: [m, area_y, cw, area_h],
@@ -431,7 +431,12 @@ impl OptionsScreen {
         let mut c = vec![hit, plate];
         let name_size = if compact { 18.0 } else { 20.0 };
         let mut t = env.text(&format!("{name_id}.Name"), name, name_size, 700, "Text");
-        let glance_w = if glance.is_empty() { 0.0 } else { (tw * 0.4).min(160.0) };
+        // The value's room: as wide as it is, at most two fifths.
+        let glance_w = if glance.is_empty() {
+            0.0
+        } else {
+            (crate::look::mono_width(glance, 14.0) + 8.0).min(tw * 0.4)
+        };
         call(&mut t, "maxwidth", &[tw - 32.0 - glance_w]);
         super::ellipsize(&mut t);
         c.push(left(t, 16.0, 26.0));

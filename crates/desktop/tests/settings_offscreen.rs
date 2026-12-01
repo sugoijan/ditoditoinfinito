@@ -121,10 +121,12 @@ fn settings_window(gpu: &mut Gpu, size: [u32; 2]) -> Window {
     let fold: ddi_ui::dev_widgets::FoldFn =
         Rc::new(|s: &str| ddi_library::search::Fold::nfkd(&ddi_library::search::Nfkd, s));
     let (mut ui, env, _) = ddi_desktop::shell::theme_ui("start", fold);
-    ui.handle(UiEvent::Resize {
-        size: [size[0] as f32, size[1] as f32],
-        ratio: 1.0,
-    });
+    // An upright phone (780×1688 its pixels, at a ratio of 2): its
+    // layout is the web's, its design as the web picks it.
+    let ratio = if size[0] < size[1] { 2.0 } else { 1.0 };
+    let css = [size[0] as f32 / ratio, size[1] as f32 / ratio];
+    ui.handle(UiEvent::Resize { size: css, ratio });
+    ui.set_design(ddi_ui::screens::design_for(&*env.look, css));
     let (screen, _shared) = ddi_desktop::options::screen(&env, None, None);
     ui.push(screen);
     let mut w = Window {
