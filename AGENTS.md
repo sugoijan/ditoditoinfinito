@@ -148,7 +148,7 @@ Rust and the browser are implementation details, not advertised features.
   has them, a scene segment of its own, `scene::Segment::Overlay`, under
   the filter's band and the field),
   cached menu Gaussian images (`crates/render/src/gaussian.rs`, recorded once
-  on upload before mipmaps, keyed separately from sharp images), Options'
+  on upload before mipmaps, keyed separately from sharp images), Settings'
   field preview (`crates/render/src/field_preview.rs`: the demo chart drawn as
   play draws it into a texture the 2D pass shows) and song select's
   preview movie's picture (`crates/render/src/movie_picture.rs`, the same
@@ -211,7 +211,7 @@ Rust and the browser are implementation details, not advertised features.
 - `crates/character/`, `crates/hand-plan/` and `crates/hand-pose/` supply the
   dancing hand (`docs/plans/dancing-hand.md`). Both default builds include it;
   settings retain saved Off choices. In a multiplayer stage it plays only
-  where Options → Multiplayer's "Dancing hand in multiplayer" is On (Off by
+  where Settings → Multiplayer's "Dancing hand in multiplayer" is On (Off by
   default, `Settings::dancing_hand_in`): Off, a stage prepares no hand at
   all (`dance::Preview::preload`). Shared At once Two trims excess simultaneous
   lifts after taps/new hold heads, preserving retained timing and metadata;
@@ -220,7 +220,7 @@ Rust and the browser are implementation details, not advertised features.
   two`, ongoing holds included), while the play judges every note with the
   player's options, never an assist because of the hand (`RuntimePreview::
   for_player`). `ddi_hand_plan::prepare_notes` applies At once Two and No stretch
-  to that copy. General No stretch is a separate saved Options → Play cut in
+  to that copy. General No stretch is a separate saved Settings → Gameplay cut in
   `TransformOptions`, assisted when selected, checking final turned lanes and
   ongoing holds for dance-double, Pump half-double/double and DanOni 9A. Oni may
   use either center in the logical span policy. Dance-double maps
@@ -481,9 +481,11 @@ Rust and the browser are implementation details, not advertised features.
   Import each only where the result's level allows, `find_songs::Reach`,
   the line saying why where a button is absent, round RC; the songs played
   before from the source chosen, and from sources not on with why,
-  `PlayedSection`, round PH), desktop's Options → Plugins
+  `PlayedSection`, round PH), desktop's Settings → Songs' plugins
   (`options_plugins.rs`, absent from the web's build: a section the shell
-  adds, `World::sections`, at Advanced alone, made from a `PluginsView`:
+  adds, `World::sections`, a group the tree places in Songs' "Where songs
+  come from" since round ST1, `options_tree::Entry::Shell`, its name and
+  lead over its first row, at Advanced alone, made from a `PluginsView`:
   its lead, the plugins folder's Open folder and Look again, This
   computer's switch, each installed plugin's switch and state, its
   Details opening a dialog of what it does, how far its songs go, its
@@ -492,7 +494,7 @@ Rust and the browser are implementation details, not advertised features.
   plugin off for the run whose program was replaced a fresh start,
   `Host::set_installed`; a shell section's rows and its count's Reset carried
   out by the platform, `OptionsPlatform::section_row`; source plugins'
-  stage 4; Options' rail closer, then scrolling, past twelve sections,
+  stage 4; Settings' rail closer, then scrolling, past what fits,
   `OptionsScreen::rail`) and the
   frame its scenes are shown in (`stage.rs`: a chrome drawing the
   screens under it smaller, `Screen::stage`; `Ui::mark` rings what a
@@ -530,9 +532,10 @@ Rust and the browser are implementation details, not advertised features.
   Advanced, in one table (`options_levels.rs`, `docs/plans/ui-levels.md`,
   stage 1: `Settings::level`, Basic for a new player and decided once
   for settings stored before it, `level_decided`; the switch "Show
-  advanced options" (Off: Basic) and More's item flip it; a row is Basic
+  advanced settings" (Off: Basic), More's item and the home's level tile
+  flip it; a row is Basic
   only where a newcomer understands it, would want it and cannot quietly
-  make the game worse with it; Basic hides Options' and the start prompt's
+  make the game worse with it; Basic hides Settings' and the start prompt's
   Advanced rows and never their effect, each section ending with a
   count of those changed, Reset and Show; a section a shell adds,
   `World::sections`, may be Advanced alone; stage 2: the words at the
@@ -542,18 +545,40 @@ Rust and the browser are implementation details, not advertised features.
   since 2026-11-29) and their song
   timing editor only where the song has an offset or a large suggestion,
   `play::panel_sets_shown`, `offset_shown`, calibration's page in plain
-  words with this device's delays in a sentence; stage 3: the sections,
-  their order and headings in one table, `options_tree.rs`'s `TREE`, the
-  same twelve at both levels, Play, Arrows, Screen, Backgrounds, Rules,
-  Timing, Sound, Controls, Song list, Multiplayer, Interface (Show
-  advanced options first), Data and privacy, then a shell's own; the
-  model makes its rows in parts by topic and `options_tree::arrange`
+  words with this device's delays in a sentence; stage 3 and round ST1
+  (`docs/plans/ui-levels.md`, section 21): Options is "Settings" to a
+  person (its code keeps `options`), a home, then a section, a group, a
+  row, in one table, `options_tree.rs`'s `TREE`: the same seven sections
+  at both levels, Gameplay, Look, Sound, Controls, Songs, Multiplayer,
+  General (Show advanced settings first), then a shell's own not placed,
+  each section's groups with their names over their first rows
+  (`OptionDef::group`), and a few rows shown in a second place too,
+  `Branch::also` (Start countdown in Gameplay; Reduced motion,
+  Opponents' fields and Dancing hand in multiplayer in Look; Calibration
+  in Controls; Twitch access in Multiplayer): the same row and id under a
+  last group "From other sections", marked `OptionDef::also` with its
+  home, counted and reset in its home alone, `ThemeState::option_also`;
+  the model makes its rows in parts by topic and `options_tree::arrange`
   places each by id, so a row keeps its id, words, values and effect
   wherever it shows, which `options_rows_tests.rs` holds to a record of
   every row from before; a place saved before, `options_tree::section_for`;
-  the start prompt takes Options' rows by id, `OptionsModel::rows_by_id`,
+  the home (`options_home.rs`, a view of `OptionsScreen`): a tile a
+  section (its name, `OptionSection::about`, a value now, `glance`, and
+  its count changed, `changed`), the level's tile, a find field over
+  every row in its home in both wordings and by section and group names,
+  folded as song select's search (`OptionsData::index`, made only once
+  typed into, `OptionsCall::Index`; at Basic an Advanced result shown in
+  its section for the visit, `OptionsModel::reveal`, `OptionsCall::Reveal`);
+  the section last visited focused, `options::last_section`; a section's
+  Back the home on its tile, the home's the caller; a section one step of
+  the web's history, `Screen::back_steps`; Ctrl+Comma (the comma's
+  character) and the Mac's app menu's Settings… open it from a screen
+  that offers it as its own button, `Screen::settings_target` (the start
+  menu, song select, a room's, the results, calibration's menu),
+  `Ui::open_settings`, `Ui::settings_available`, `Ui::set_settings_key`;
+  the start prompt takes Settings' rows by id, `OptionsModel::rows_by_id`,
   Fewer notes among them; stage 5: a row's choices side by side in a
-  chooser over Options, `screens/chooser.rs`, which rows have one and
+  chooser over Settings, `screens/chooser.rs`, which rows have one and
   what their tiles show, `options_choosers.rs`: opened by Enter, a
   confirm or a tap on the row's label, value or mark, Left and Right
   still stepping the row; the chooser over the whole area between the
@@ -723,10 +748,10 @@ Rust and the browser are implementation details, not advertised features.
   their words English data, the frame messages) and bound to the hidden
   settings they are in `state/experimental.rs` (`Settings::multiplayer_rules_first`,
   `multiplayer_watch_link`, `sharing`; an address's value for the page
-  alone, `settings::given`, shown as such), listed in Options →
-  Interface → Troubleshooting at Advanced once opened
+  alone, `settings::given`, shown as such), listed in Settings →
+  General → Troubleshooting at Advanced once opened
   (`Settings::experimental_seen`) or while one differs, and counted at
-  Basic among Interface's changes. Pure,
+  Basic among General's changes. Pure,
   natively tested.
 - `crates/l10n/` the UI's languages (`ddi-l10n`,
   `docs/plans/localization.md`): Fluent messages in
@@ -813,7 +838,7 @@ Rust and the browser are implementation details, not advertised features.
   excludes visual adornments from bounds and hit-testing. The field stays
   viewport-anchored, and `Vivid::clock` keeps palette/evolution independent. The
   menu pointer is a shared UI overlay (`ui::cursor`, `theme::cursor`,
-  `assets/ui/cursors.svg`): Options → Interface chooses Infinito cursor
+  `assets/ui/cursors.svg`): Settings → General chooses Infinito cursor
   (the default since 2026-11-17, stored as `PointerTip`, once named
   Pointer tip), Infinito arrow or System and a logical-pixel size. Enabled targets charge at
   120 BPM; mouse-down shines at the hotspot without changing activation.
@@ -887,7 +912,7 @@ Rust and the browser are implementation details, not advertised features.
   opt-in roll body/cap animation from the active scaled roll timing window
   (`RollAnimationTimingWindowRatio`, `docs/plans/noteskin-authoring.md`);
   parameters a skin declares in its metrics, kept per skin in the
-  settings, shown under Options → Arrows (at Advanced, or at Basic too
+  settings, shown under Settings → Look (at Advanced, or at Basic too
   with `Level=Basic`) and read by its Lua
   (`NOTESKIN:GetParameter`; `crates/noteskin/src/params.rs`, our extension,
   `docs/plans/skin-parameters.md`; Infinito's Vivid (default), Rainbow and Flat colors, onigiri, mine shape,
@@ -1130,7 +1155,7 @@ Rust and the browser are implementation details, not advertised features.
   administrators only); `ChatLayer::live_report`, the report's lines
   through `LiveIo::report`, and why it could not show,
   `ChatLayer::trouble`, `ddi_chat::live::Trouble`, one quiet line on
-  the stage's results, `StageOutcome::chat`), where Options →
+  the stage's results, `StageOutcome::chat`), where Settings →
   Multiplayer's "Twitch chat in rooms" is on; `chat::room_ceiling` the one
   answer to the room's ceiling: in a room's stage the room's own
   (`RoomState::twitch`'s chat, carried by `StageSetup::chat`, a
@@ -1303,7 +1328,7 @@ Rust and the browser are implementation details, not advertised features.
   first, then the nearest rivals by standing, changing hands rarely
   (`crate::rivals`); under the left side's the ladder: the player's
   place and, where not everyone is shown, a strip of everyone's life;
-  Options → Multiplayer's "Opponents' fields: Up to eight"
+  Settings → Multiplayer's "Opponents' fields: Up to eight"
   (`Settings::opponent_fields`, `RenderOptions::opponents_up_to_eight`)
   keeps the eight slots (a watcher's grid in pages of eight); a
   spectator's grid shows every field at the same least lane, in pages
@@ -1322,7 +1347,9 @@ Rust and the browser are implementation details, not advertised features.
   (start menu at `#/`, `crates/web/src/components/page_routes.rs`; song
   select at `#/select`, `crates/web/src/components/select_page.rs`; the start
   prompt and the results on the play route,
-  `crates/web/src/components/game_canvas.rs`; options at `#/options`,
+  `crates/web/src/components/game_canvas.rs`; Settings at `#/settings`
+  (`#/options`, its address before round ST1, still read and replaced by
+  it in place, `router::settings_address`),
   `crates/web/src/components/options_page.rs`; calibration's menu at
   `#/calibrate`, the credits at `#/credits` and the experimental
   settings at `#/experimental`,
@@ -1348,7 +1375,7 @@ Rust and the browser are implementation details, not advertised features.
   `plays` and `play_summaries`, `crates/web/src/history.rs`,
   `docs/plans/play-history.md`; imported announcers in `announcers`, their
   sounds in `files`, `crates/web/src/announcers.rs`; the announcer studio
-  at `#/announcer`, from Options → Sound, its draft and recordings kept
+  at `#/announcer`, from Settings → Sound, its draft and recordings kept
   in `files` under `studio/`, `components/studio_page.rs`, each line
   heard in its scene in a frame over the page, the real start menu,
   song select or results with the draft as the voice (our pack of the
@@ -1377,7 +1404,7 @@ Rust and the browser are implementation details, not advertised features.
   or edited, or the page saying the link is gone; the uploader hidden
   behind `#/?share=1` (for the page alone; `Settings::sharing` stored
   on with a token set, or by the experimental settings' switch):
-  Options' Sharing rows, at the end of Data and privacy at Advanced,
+  Settings' Sharing rows, at the end of General's Online and privacy at Advanced,
   with the token, Share… in song select's More on imported songs and
   packs, the upload in `share.rs`; a shared song's movies streamed,
   `web/movie_source.rs` and the decoder worker's download of the whole
@@ -1406,7 +1433,7 @@ Rust and the browser are implementation details, not advertised features.
   (`audio/`, music decoded with `decode-all` on a thread); keys stamped
   with the OS's time where it gives one (`keyboard.rs`, macOS's
   `NSEvent`), controllers through gilrs on their own thread (`pads.rs`);
-  the library read in place (`library/`: the song folders Options lists,
+  the library read in place (`library/`: the song folders Settings lists,
   StepMania roots, packs and zips (`.smzip` too), simfiles and
   Dancing☆Onigiri works, with a cache; announcers found in place,
   ours from the assets' `announcers/`, `announcers.rs`; a first start offers other games' song folders,
@@ -1450,7 +1477,7 @@ Rust and the browser are implementation details, not advertised features.
   the settings or `DDI_SHARE_TOKEN`; HTTP through ureq on the calling
   thread, rustls on the system's trust store);
   calibration's menu and tests (`calibrate.rs`); the announcer studio
-  (`studio.rs`, the web's page from Options or `--screen announcer`: its
+  (`studio.rs`, the web's page from Settings or `--screen announcer`: its
   draft in the data folder's `studio/`, recordings from pickers, each
   line heard in its scene, a line said in play in the real play drawn
   into the frame's picture, `play/host.rs`; what Use in the game makes
@@ -1462,7 +1489,7 @@ Rust and the browser are implementation details, not advertised features.
   devices' fingerprints and notices (`devices.rs`); song sources
   (`sources/`, over `ddi-source-host`; `docs/plans/source-plugins.md`):
   the plugins' folders and `--source-check` (`sources/mod.rs`; the cache
-  folder's `sources/` emptied at the window's start), Options → Plugins
+  folder's `sources/` emptied at the window's start), Settings → Songs' plugins
   since stage 4 (`sources/plugins.rs`: the folder read and hashed on a
   thread, nothing started; the switches written to `plugins.json` and
   This computer's setting, the host and Find songs following at once,
@@ -2318,7 +2345,7 @@ Rust and the browser are implementation details, not advertised features.
   `room-preload-v1`: listings and banners first, a stage's song, the
   picker's, the newest; never a movie; none from a stage's countdown to
   its end; `PreloadJob`, `RoomCall::Preload`, `RoomClient::store`,
-  `ahead_song`, `have_count`; Options → Multiplayer's Room songs ahead,
+  `ahead_song`, `have_count`; Settings → Multiplayer's Room songs ahead,
   `Settings::room_ahead`, a phone's or a data-saving browser's default
   Likely next, the newest up to eight songs and 128 MB besides those), the web's in the library's IndexedDB under `room/<store>/`
   (`crates/web/src/room_store.rs`), desktop's in the cache folder's
@@ -2391,7 +2418,7 @@ Rust and the browser are implementation details, not advertised features.
   `load_room`, `apply_room`, `room_picked`: the first room starts at
   singleplayer's, a pick stays selected after its stage; the shells build
   the room's song select from it; a follower tells none;
-  `docs/plans/song-navigation.md`, "In a room"); its footer's Options and
+  `docs/plans/song-navigation.md`, "In a room"); its footer's Settings and
   Calibrate open over it on both shells. The screen is built as one side at a time
   (`select_room::Side`: nothing of a view until the room says who the
   player is, an online room's first answer coming after the screen is
@@ -2418,7 +2445,7 @@ Rust and the browser are implementation details, not advertised features.
   rows, a person's state for a stage in the room's order, `person_state`
   (nothing before a pick, Waiting for song, Loading, Not ready, Ready,
   then Playing or sat out with the room's reason), the panel, More, `ThemeState::room`, a `RoomView`, for tests;
-  `DueDialog`, the notice over a screen opened over the room (Options,
+  `DueDialog`, the notice over a screen opened over the room (Settings,
   Calibrate, the announcer studio) that the room's stage is due for the
   player, `RoomClient::stage_due`, with the room's status line and a
   button to its Ready screen, Stay here told once a stage, nothing
@@ -2740,7 +2767,8 @@ Rust and the browser are implementation details, not advertised features.
   read through `ddi_desktop::args`; the saved switches written at once,
   `args::save_switch`):
   `--songs DIR` (a folder for this run), `--sample`, `--screen
-  start|select|results|options|calibration|credits|announcer|multiplayer|room|experimental`, `--dev`, `--widgets`,
+  start|select|results|settings|calibration|credits|announcer|multiplayer|room|experimental`
+  (`options`, Settings' name before, still taken), `--dev`, `--widgets`,
   `--play SONG [--chart N] [--auto | --auto=pad] [--start]`,
   `--edit SONG [--chart N]` (the chart editor on it),
   `--replay PLAY_ID [--results] [--start]` (a kept play's replay, or its
@@ -2763,7 +2791,7 @@ Rust and the browser are implementation details, not advertised features.
   N`, practice against N CPUs beyond the cap, as the web's `mpcpus=N`;
   `--mp-dev-mines BEAT`, a section of battle shocks in each stage's play
   from that beat, as `mpdevmines=BEAT`; TESTING ONLY, `--mp-dev-chat
-  FILE|NAME`, a scripted chat beside every play where Options →
+  FILE|NAME`, a scripted chat beside every play where Settings →
   Multiplayer's Twitch chat in rooms is on, as the web's `mpfakechat`,
   `ddi_chat::script`; CPU practice's stages take its line as their
   room's ceiling (the chat's rows show to everyone since round TW7);
@@ -3110,7 +3138,7 @@ song select's context, running from that press (or an earlier one), and
 its start prompt decodes the music on it, so Start only starts the sound
 (`select_preview::hand_over`, `web::audio::keep_for_play`); a play opened
 any other way makes its context at Start, as before. That prompt counts
-down to Start (Options → Song list → Start countdown, 3 s by default): its
+down to Start (Settings → Songs → Start countdown, 3 s by default): its
 automatic Start is no gesture, so it runs only where song select handed
 over a running context (never on a direct `#/play?…`, a replay, a
 playtest or calibration), and where that context does not run any more
@@ -3153,11 +3181,11 @@ Clear (the × inside Search) clears the filter explicitly; the quick volume
 between Search and More is the game's one Volume, every sound's
 (`ddi_ui::widgets::volume`, hover or tap for its slider, then press to mute;
 `docs/plans/song-navigation.md`).
-Options returns to its caller;
-its P cycles the field preview's layout from anywhere on the screen (Shift+P
+Settings opens on its home and returns to its caller; a section's Back
+returns to the home. In a section, P cycles the field preview's layout from anywhere on the screen (Shift+P
 backwards), the preview following the edited settings on that layout on both
 shells.
-Every screen's header (`ddi_ui::screens::header`: song select, Options, the
+Every screen's header (`ddi_ui::screens::header`: song select, Settings, the
 pages, the results, the editor) has the visible Back, a three-bar button at
 the left, then the Dosis wordmark filling the height (live, as the start
 menu's), a divider and the screen's name in small caps; a play has
@@ -3171,7 +3199,7 @@ list right, the song's side left; `ddi_ui::screens::transitions`), then
 the next screen's come in; on the web a `Navigate` or `Back` request waits
 for that exit, so the address changes about 0.14 s after the press. The
 header and footer, the bars (and what sits in the header's row: song
-select's search, Options' Saved), are `Edge::HeaderBar`/`FooterBar`:
+select's search, Settings' Saved), are `Edge::HeaderBar`/`FooterBar`:
 from a screen with bars to another (`Screen::shared_bars`, read from the
 tree by `ddi_ui::ui::has_bars`) they stay put, only what is in them
 changing at the swap, without animation; they slide only to or from a
@@ -3180,8 +3208,9 @@ On the web each page has its own `Ui`: `Ui::set_bars_route` says which
 routes have bars (`router::has_bars`, Back by `router::back_target`) and
 `Ui::bars_kept`/`carry_bars` hand them to the next page's `Ui`
 (`ui_host::theme_ui`). The chart editor fades as a whole and has none.
-Web route ancestry and Options position live in history state; desktop uses
-the UI stack. The web's history entries for dialogs take one operation at
+Web route ancestry and Settings' position (its home's tile or a section's
+row) live in history state, a section one entry over Settings' route
+(`Screen::back_steps`); desktop uses the UI stack. The web's history entries for dialogs take one operation at
 a time (`ddi_ui::back_stack::Entries`): nothing is pushed or navigated
 while a `history.go` of ours awaits its `popstate` (an entry pushed before
 it makes Firefox drop the `go` and Chrome the entry), and a pop that
@@ -3198,15 +3227,16 @@ unchanged; `Numpad*` codes are the number pad's alone, never the number
 row's, on both shells. Single and danoni 5 keys play their arrows on W A S D
 too, between the arrow keys and the number pad (Single's D F J K went;
 decision 77). Preview audio belongs to visible song select (or an explicit
-Options sample); Start is silent. See `docs/plans/start-menu.md`.
+Settings sample); Start is silent. See `docs/plans/start-menu.md`.
 
 ## The DDI ruleset in the screens
 
 `docs/plans/ddi-ruleset.md`, "Round 2 (built)". DDI is the default
 ruleset (`Settings::ruleset`, `DEFAULT_RULESET`) and the first in
-Options' list; its options are `Settings::ddi` (difficulty, Boos,
+Settings' list; its options are `Settings::ddi` (difficulty, Boos,
 Practice) and `Settings::ddi_score` (the score or the percent in play
-and in the lists), shown in the Rules section in the place of
+and in the lists), shown in Gameplay's How strict group (the score's in
+Look's On the field) in the place of
 StepMania's rows while DDI is chosen. Its difficulty reads "Timing
 difficulty" wherever a person sees it (the option, the room's match
 rule) and "Hard timing" or "Easy timing" in summaries, never
@@ -3286,7 +3316,7 @@ to the theme as `Judgement.Ddi.*` and to skins' Lua as
 
 ## Additional chart versions
 
-- Options → Song list → Simplify → Without onigiri (`simplify_onigiri`)
+- Settings → Songs → More charts → Without onigiri (`simplify_onigiri`)
   exposes additional versions of DanOni 5/7/9A/9B charts in Single,
   Solo, Double and Techno 8-panel (`techno-single8`); Without center
   (`simplify_center`: Off, Where missing, the default, listing one only
@@ -3294,7 +3324,7 @@ to the theme as `Judgement.Ddi.*` and to skins' Lua as
   All) versions of pump single and half-double charts in Single and
   pump double in Double, the center removed and each pad turned an
   eighth clockwise, their holds still ticked as pump's
-  (`Chart::pump_game`). Song list → Convert (`convert_pump_single`,
+  (`Chart::pump_game`). Songs → More charts' conversions (`convert_pump_single`,
   `convert_five_keys`, on by default) converts pump single and 5 keys
   to each other, every lane kept (the center on the onigiri), not
   assisted (`Derivation::assisted`), each played by its original's
@@ -3329,7 +3359,7 @@ filter darkens only a drawn background (`Renderer::render`'s
 `filter_path`, `Backdrop::shows`). Where the song background would show
 and there is none (no `#BACKGROUND`, a picture that never loaded, the
 time before a first change), a generated background drawn from the
-music stands in, darkened as a picture (Options → Backgrounds → Generated
+music stands in, darkened as a picture (Settings → Look → Generated
 background, the field and lines by default, `ddi_shell::generative`;
 over a song's own picture too with Over song backgrounds; the
 kaleidoscope folds the song's jacket, else its banner, else glass), and
@@ -3423,15 +3453,15 @@ dependency's licence before adding it.
   game (English, then Japanese at `#ja`; no script, nothing fetched),
   copied by Trunk; the Credits' fold "Privacy" says the same in the UI's
   language (`ddi_ui::screens::credits::privacy`, `pages-privacy-*`), and
-  the multiplayer home's footer and Options' Data and privacy section open the page
+  the multiplayer home's footer and Settings → General's Online and privacy group open the page
   (`credits::privacy_url`). Keep the three in step with what the game
   and the private server keep (its README's "Usage statistics").
 - `site/terms.html` is the terms of use beside it, the same way (round
   TU, 2026-11-25, with the maintainer's decisions of round TU2,
   2026-11-27; not published until the maintainer has read its wording):
   the Credits' fold "Terms of use" after "Privacy" (`credits::terms`,
-  `pages-terms-*`), opened by the multiplayer home's footer, Options'
-  Data and privacy row after Privacy (Basic) and the button beside an
+  `pages-terms-*`), opened by the multiplayer home's footer, Settings →
+  General's row after Privacy (Basic) and the button beside an
   online room's upload notice (`room-upload-notice`, under the status
   line of its list; `credits::terms_url`). Wherever a person signs in
   (the sign-in dialog, also under desktop's code; an invite's page),

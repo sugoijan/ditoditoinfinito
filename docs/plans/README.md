@@ -794,8 +794,13 @@ so.
   arrows, Cursor, Appearance, Lane cover, Generated background and
   Generated colors, the last two on a bundled song's music analyzed once
   a session), not
-  merged until the maintainer has looked; the other open questions
-  waiting.
+  merged until the maintainer has looked; and section 21, round ST1
+  (2026-12-01), on the options redesign the maintainer approved: Options
+  called Settings, seven sections (Gameplay, Look, Sound, Controls,
+  Songs, Multiplayer, General) in groups, a few rows in a second place,
+  a home with a tile a section, the level's tile and a find field, and
+  Ctrl+Comma and the Mac's Settings… menu item opening it; the other
+  open questions waiting.
   An inventory of every option (126 kinds of row,
   93 stored settings) and of 52 places outside Options with the genre's
   jargon or technical detail; a rule sorting them into Basic (the

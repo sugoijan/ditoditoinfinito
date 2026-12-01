@@ -2448,3 +2448,153 @@ shapes on the GPU: opened, filled, Back, a pick this play's alone).
 - *Question*: the cursor's System tile is words in an outline; a
   drawing of a generic arrow outline would read sooner, but is ours to
   draw, not the system's.
+
+## 21. Settings: the tree and the home (round ST1)
+
+The first round of the options redesign the maintainer approved on
+2026-12-01 (the proposal "Options as choosers", third draft, its
+"Decided" answers and "Decided: names and the shortcut"). Every row is
+there as before, with the same id, stored key, words (but the switch's
+label, below), values, level and effect; what changed is the screen's
+name, its sections, their groups, a few second places, a home before
+the sections, and two ways to open it from anywhere.
+
+**The name.** The screen is "Settings" (設定, a draft) wherever a person
+sees it: its header and title, the start menu's choice, song select's
+link and More item, calibration's button, every sentence that names it
+or its sections ("Settings → General", "Settings → Sound"), and the
+switch "Show advanced settings". "Options" stays only for what a player
+chooses for one play on the start prompt. The code keeps `options`
+(modules, ids, `ThemeState`'s fields, `OptionsScreen`): no rename.
+The web's route is `#/settings`; `#/options` is still read, and the
+router puts `#/settings` in its place in the same history entry
+(`router::settings_address`). Desktop's `--screen settings`, `options`
+still taken.
+
+**The tree** (`options_tree.rs`'s `TREE`: home → section → group → row):
+
+| Section | Groups (rows) | Also shown here |
+|---|---|---|
+| Gameplay | Speed and direction (Speed, Reverse, Charts with their own speed, Scroll action); Easier (Fewer notes, Limit jumps, No long notes, No stretch); Twists (Turn, Appearance, Lane cover, its two heights); How strict (Timing difficulty, Practice, Boos); Other rulesets (Rules for each chart, Ruleset, StepMania's seven rows, Kept plays); Dancing☆Onigiri rules (its three) | Start countdown |
+| Look | Arrows (Arrows, the skin's parameters, its Remove, Pump arrows, its Remove and parameters); On the field (Field position, Judgment words, Score display, Ghost of your best, Lyrics, Timing error of each hit, Receptor snap); Background (Background brightness, Field filter, Background videos, Random movies, Generated background, Over song backgrounds, Generated colors, Background frame); Dancing hand (its four) | Reduced motion, Opponents' fields, Dancing hand in multiplayer |
+| Sound | Volume (Volume, Sample); Game sounds (Assist clap, Mine sound); Announcer (its rows, Your own announcer); In time with the music (Calibration, the two default offsets); Known devices (each device's offset and Forget) | |
+| Controls | Keyboard (Bindings for, Any device, Keyboard, a key a lane); Touch screens (its three); Controllers (Poll every millisecond, none connected, each controller's rows under its name) | Calibration |
+| Songs | Before a song (Start countdown, Chart ratings); More charts (Without onigiri, Without center, Pump on 5 keys, 5 keys on Pump); Where songs come from (desktop: song folders, then the plugins, a group the shell adds) | |
+| Multiplayer | During a stage (Opponents' fields, Dancing hand in multiplayer); Room songs (Room songs ahead); Twitch chat (Twitch chat in rooms and its four) | Twitch access |
+| General | Level and language (Show advanced settings, Language); Menus (Reduced motion, Cursor, Cursor size); Your data (Play history, the three resets); Online and privacy (Twitch access, Send usage statistics, Send error reports, Privacy, Terms of use, Sharing's four behind their switch); Troubleshooting (Graphics, Debug overlay, Autoplay demo, Experimental settings) | |
+
+**Placed by judgment** where the proposal's tree and the code differ
+(the code is right about which rows exist):
+
+- Dancing☆Onigiri's three rows ("Gauge", "Judge range", "Excessive")
+  keep a group of their own after Other rulesets: their labels do not
+  say whose they are without it.
+- Known devices is a group of its own after In time with the music
+  (the proposal listed it as a row of that group): a device's rows have
+  no name of their own but the device's.
+- Controllers' group puts Poll every millisecond and the "none
+  connected" row first, each connected controller's rows after them
+  under the controller's name (a group's name over its first row would
+  otherwise take the controller's).
+- Keyboard holds Bindings for and Any device, as the proposal drew it,
+  though both serve controllers too.
+- More charts holds the four versions together (no Simplify and
+  Convert headings, which went).
+- Sharing's four are the last rows of Online and privacy.
+
+**Second places** (`Branch::also`): the same row, the same id, words,
+values, chooser and effect, under a last group "From other sections"
+(ほかの分類から), marked `OptionDef::also` with its home. A change in
+one place shows in the other at once (it is one setting). A section's
+count of changed settings and its Reset count a row in its home alone
+(`basic_view`, `changed_in`, `OptionSection::changed`); the find lists
+it once; the start prompt takes rows from their homes
+(`rows_by_id`); the record (`options_rows_tests.rs`) holds each row in
+its home. The theme's state says a second showing's home
+(`ThemeState::option_also`, the web's `ui.theme.optionAlso`), and the
+saved place of a row in its second place is that section's.
+
+**Shell groups.** A section a shell adds (`World::sections`, desktop's
+Plugins) is placed by `Entry::Shell` as a group of the tree's: the
+plugins in Songs' Where songs come from, after the song folders, their
+name ("PLUGINS") over their first row and their lead (what a plugin is)
+under it (`OptionDef::lead`, a paragraph over a row, in place of a
+section's). A shell section the tree does not place is a section of its
+own after the seven. Songs' Reset at Basic hands the plugins' switches to
+the shell (`shell_changes`).
+
+**The home** (`options_home.rs`, a view of `OptionsScreen`): under the
+shared bars (the header "SETTINGS"), the find field at the top, then a
+tile a section (four a row on a wide screen, two sideways on a phone,
+one upright): its name, a line of what is in it
+(`options-about-*`, plain words), a value now where it reads well
+(`Branch::glance`: Gameplay's speed, Look's arrows, Sound's volume,
+Songs' countdown, General's language), and "N settings changed" where
+any differ (`OptionSection::changed`, counted in their homes at both
+levels); then the level's tile, "Show advanced settings" On or Off, the
+same setting as General's first row, with "N hidden settings changed"
+at Basic. The arrows and W A S D move in the grid (Up from its top row
+to the find field, Down from it back to the tile it came from), Enter, a
+confirm or a tap opens a section (the level's tile flips the level and
+stays), the shoulders and Tab step the tiles, Back leaves Settings to
+its caller. Inside a section the rail stays and Back returns to the
+home on that section's tile. The home opens on the section last visited
+(`options::last_section`, for the session); a place saved on the home
+(the web's history state: its tile's section, no row) opens it there,
+one saved in a section opens that section on its row, as before. The
+home shows no field preview (`UiRequest::FieldPreview(None)`); P and
+the preview stay as they were inside a section. Between home and
+section the bars stay and only what is in them changes; the other
+view's parts come in (`swap_view`), fades alone under reduced motion.
+
+**History.** A section is one step of its own over Settings' route
+(`Screen::back_steps`): the web keeps one history entry over the route
+while a section shows, so the browser's Back returns to the home (the
+menu's Back reaching the screen) and from the home to the caller. The
+browser's Forward into a section's entry is refused as for a dialog's
+(the host goes back over it): a Forward does not open the section
+again. A reload in a section opens that section on its row.
+
+**The find field.** `/` starts typing (as song select's search); Up
+from the top row of tiles reaches it, Enter types into it. As it is
+typed, the tiles give way to what it finds: each setting by its label
+in the language shown in both its wordings (the plain one and
+`.advanced`), or by its section's or group's name, folded as song
+select folds (`ddi_library::search::Query`, the env's `fold`), those
+named so first. A row lists its name, its section and group, its value
+now and, at Basic, a quiet "Advanced" on one shown only at Advanced.
+Down (from the field or its last character) reaches the results, Enter
+opens the focused one (the first from the field): its home section on
+its row. At Basic an Advanced result is shown in its section for the
+rest of the visit (`OptionsModel::reveal`, `OptionsCall::Reveal`; its
+level and the stored level unchanged), hidden again once Settings is
+left (`end_visit`); the section's "Show" could not do it, since Show
+turns the level to Advanced for good. Back from the section returns to
+the results, the field's text kept; its × clears it. Nothing found:
+"No setting has that name." The index of every row is made only once
+the field is typed into (`OptionsCall::Index`, `data_with_index`: the
+rows made at both wordings), so a change of a row makes them once as
+before (`options_makes_its_rows_once_a_change`).
+
+**The shortcut and the Mac's menu item** (`Ui::open_settings`,
+`Ui::settings_available`, `Screen::settings_target`): from the screens
+that open Settings today, as their own button does (the start menu's
+choice, song select's link, a room's song select's, calibration's
+menu's button), and from the results (`ResultsScreen::with_settings`:
+desktop over them, the web from a kept play's results with that play's
+results' address put in the entry's place so Back returns to them; a
+play not kept, a scene and a stage's results on the web have none).
+Never with Settings open (anywhere on the stack), a dialog, popup or
+chooser over the screen, a field typed into, a control being bound, the
+chrome focused; never on a play's prompt or during a play, a replay, a
+stage or its Ready card, the editor or a calibration test (their screens
+offer none). Matched by the comma's character (`KeyEvent::key`), never
+its key's place. The web and Windows and Linux: Ctrl+Comma
+(`SettingsKey::Ctrl`); on a Mac the browser keeps ⌘, (never prevented).
+macOS app: "Settings…" (`shell-menu-settings`) in the app menu directly
+under About and its separator, ⌘, as its key equivalent, named in the
+UI's language with the menu's other items, enabled by
+`validateMenuItem:` from `settings_available` every turn of the loop;
+the window has no settings key on macOS, so the menu's ⌘, and the
+window's keys never both fire. No key hint shows it (none fitted beside
+a Settings button without crowding song select's footer at 1024 px).

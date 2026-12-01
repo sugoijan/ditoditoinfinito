@@ -1100,7 +1100,11 @@ named was looked at for this list.
    on the plan's recommendation for the tree; its stage 4, the
    experimental settings screen, built 2026-11-28 on the plan's
    recommendations for how it is reached, its entries' language and its
-   day-one list; the other open questions still the maintainer's).
+   day-one list; round ST1, built 2026-12-01 on the options redesign the
+   maintainer approved: the screen called Settings, seven sections in
+   groups with second places, a home with a find field, Ctrl+Comma and
+   the Mac's Settings… menu item; the other open questions still the
+   maintainer's).
 
 Below these, later:
 
