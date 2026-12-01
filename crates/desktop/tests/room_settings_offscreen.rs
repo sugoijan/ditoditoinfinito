@@ -105,10 +105,20 @@ fn marked(ui: &Ui, env: &Env, id: &str) -> bool {
     ui.actor(&format!("Option{}.Changed", index(env, id))).is_some()
 }
 
-/// The room's button: Settings on This room.
-fn open(ui: &mut Ui, env: &Env) {
+/// The room's button tapped as the window's pointer taps it: Settings on
+/// This room. A frame is laid out first, as a window draws one before
+/// any press: the footer's links are placed from their measured text as
+/// a frame is drawn (a tap before any frame missed the link).
+fn open(ui: &mut Ui, env: &Env, pictures: &mut common::gpu::Pictures) {
+    let _ = pictures.draw(ui, WIDE);
     assert!(ui.actor(ddi_ui::screens::select::ROOM_SETTINGS).is_some(), "the button");
-    // Its key (the button's tap is the UI core's tests').
+    common::ui::tap(ui, ddi_ui::screens::select::ROOM_SETTINGS, 0.8);
+    assert_eq!(common::ui::top(ui), "options", "{:?} {:?}", ui.layers(), ui.focused());
+    assert_eq!(env.state.borrow().section, SECTION);
+}
+
+/// The room's key R: Settings on This room.
+fn open_by_key(ui: &mut Ui, env: &Env) {
     key(ui, "KeyR", "r");
     common::ui::frames(ui, 0.8);
     assert_eq!(common::ui::top(ui), "options", "{:?} {:?}", ui.layers(), ui.focused());
@@ -213,15 +223,15 @@ fn this_room_as_owner_co_host_and_member() {
             assert!(ui.actor(ddi_ui::screens::select::ROOM_SETTINGS).is_some());
             shots.keep(ui, size, "room-select", lang);
         }
-        for person in &mut scene.people {
+        for (p, person) in scene.people.iter_mut().enumerate() {
             let (ui, env) = parts(person);
-            if wide {
-                open(ui, env);
+            if wide && p < 2 {
+                // Its link tapped (the owner's, the co-host's).
+                open(ui, env, &mut shots.pictures);
             } else {
-                // A phone's footer has no button for it (More's item).
-                key(ui, "KeyR", "r");
-                common::ui::frames(ui, 0.8);
-                assert_eq!(env.state.borrow().section, SECTION);
+                // Its key (the member's; a phone's footer has no link, its
+                // More has the item).
+                open_by_key(ui, env);
             }
         }
         scene.run(0.5);
@@ -348,7 +358,7 @@ fn this_room_in_practice_during_a_match_and_when_you_host() {
             MatchDifficulty::Hard,
             "practice starts from When you host"
         );
-        open(&mut ui, &env);
+        open(&mut ui, &env, &mut shots.pictures);
         assert!(env.state.borrow().option_rows.iter().any(|r| r == CPUS));
         shots.keep(&mut ui, WIDE, "this-room-practice", lang);
         key(&mut ui, "Escape", "Escape");
@@ -366,7 +376,7 @@ fn this_room_in_practice_during_a_match_and_when_you_host() {
             key(&mut ui, "Escape", "Escape");
             common::ui::frames(&mut ui, 0.5);
         }
-        open(&mut ui, &env);
+        open_by_key(&mut ui, &env);
         step(&mut ui, &env, "room.points", 1);
         let said = bar(&mut ui, &env).expect("the bar");
         if lang == "en" {
@@ -426,7 +436,7 @@ fn clips_of_applying_and_watching() {
     let mut scene = three([1280.0, 720.0], 1.0);
     for p in [0, 2] {
         let (ui, env) = parts(&mut scene.people[p]);
-        open(ui, env);
+        open(ui, env, &mut pictures);
     }
     scene.run(0.5);
     let mut frames: [usize; 2] = [0, 0];
@@ -463,4 +473,5 @@ fn clips_of_applying_and_watching() {
     film(&mut scene, 2, "watching", 2.0);
     ddi_l10n::unforce();
 }
+
 
