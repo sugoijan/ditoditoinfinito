@@ -136,6 +136,9 @@ pub struct DialDialog {
     /// picture or beside it.
     number_box: [f32; 3],
     centred: bool,
+    /// The room above the track is short (a phone held sideways): the
+    /// number smaller, at the room's top.
+    short: bool,
     done: bool,
     alive: Rc<()>,
     follow: Option<super::chooser::ChooserArea>,
@@ -176,6 +179,7 @@ impl DialDialog {
             track: [0.0; 3],
             number_box: [0.0; 3],
             centred: false,
+            short: false,
             done: false,
             alive,
             follow: None,
@@ -294,7 +298,7 @@ impl DialDialog {
         let env = &self.env;
         let mut out = Vec::new();
         let label = self.spec.values.get(self.value).cloned().unwrap_or_default();
-        let size = if w < 260.0 { 44.0 } else { 60.0 };
+        let size = if w < 260.0 || self.short { 40.0 } else { 60.0 };
         let mut n = env.text("Number", &label, size, 700, "Text");
         look::ellipsized(&mut n, w);
         let place = |a: Actor, yy: f32| {
@@ -576,6 +580,7 @@ impl Screen for DialDialog {
         let [rx, ry, rw, rh] = room;
         let [nw, nh] = self.spec.size;
         let tall = upright || rw < rh * 1.1;
+        self.short = rh < 300.0;
         if !has_picture {
             self.picture_box = [0.0; 4];
             self.number_box = [rx, ry + rh * 0.2, rw];
@@ -594,7 +599,8 @@ impl Screen for DialDialog {
             let (pw, ph) = (nw * k, nh * k);
             self.picture_box = [rx, ry + (rh - ph) / 2.0, pw, ph];
             let col = rx + pw + 32.0;
-            self.number_box = [col, ry + rh * 0.18, (rx + rw - col).max(80.0)];
+            let top = if self.short { ry } else { ry + rh * 0.18 };
+            self.number_box = [col, top, (rx + rw - col).max(80.0)];
             self.centred = false;
         }
         children.push(self.content(cx));
