@@ -152,6 +152,12 @@ impl PagePage {
             })
         };
         let screen = PageScreen::new(env.clone(), name, doc).with_shell(shell, self.feed.clone());
+        // Calibration's Settings button: what the settings shortcut presses.
+        let screen = if which == Which::Calibration {
+            screen.with_settings_button("options")
+        } else {
+            screen
+        };
         let mut ui = crate::ui_host::theme_ui();
         if which == Which::Start {
             ui.push(

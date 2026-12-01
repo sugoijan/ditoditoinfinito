@@ -389,6 +389,9 @@ pub(crate) fn theme_ui() -> Ui {
     let mut ui = Ui::new(theme_screens::DESIGN, TextMode::Mirror, true);
     ui.hold_entrances(crate::boot::shown());
     ui.set_focus_ring(false);
+    // Ctrl and the comma open Settings where the browser hands them over
+    // (on a Mac, ⌘, stays the browser's).
+    ui.set_settings_key(ddi_ui::SettingsKey::Ctrl);
     // The shared header and footer stay put from page to page where both
     // have them: a page leaving for one keeps its bars, and the next
     // page's show at once.
@@ -1933,8 +1936,12 @@ impl Host {
         // reaches the screen as the menu's Back (which asks and stays)
         // instead of navigating away; the entry is pushed again with the
         // question's.
+        // And a screen's steps of its own over its route (Settings'
+        // section over its home): an entry each, the browser's Back
+        // reaching the screen as the menu's.
         let depth = ddi_ui::back_stack::depth(&self.ui.layers())
-            + usize::from(self.ui.guards_leaving());
+            + usize::from(self.ui.guards_leaving())
+            + self.ui.back_steps();
         let step = self.entries.sync(depth, now);
         // The view held back written into the entry being left first.
         if !step.push.is_empty()
@@ -2747,6 +2754,18 @@ fn publish_now(h: &Host) {
         );
         set(&o, "level", st.options_level.as_str().into());
         set(&o, "sections", strings(&st.option_sections));
+        // Settings' home or a section (round ST1), a second showing's
+        // home, and the home's find field: what is typed, what it found
+        // (`section/id`), the result focused.
+        set(&o, "view", st.options_view.as_str().into());
+        set(&o, "optionAlso", st.option_also.as_str().into());
+        set(&o, "find", st.find.as_str().into());
+        set(&o, "found", strings(&st.found));
+        set(
+            &o,
+            "foundFocus",
+            st.found_focus.map_or(JsValue::NULL, |f| (f as u32).into()),
+        );
         set(&o, "scroll", st.scroll.into());
         set(&o, "notice", st.notice.as_str().into());
         set(&o, "pageItems", strings(&st.page_items));

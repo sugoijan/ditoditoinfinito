@@ -37,6 +37,9 @@ shell-menu-about = About { -game-name }
 # The submenu of the system's services.
 shell-menu-services = Services
 
+# Opens the game's Settings (⌘,), under About as macOS places it.
+shell-menu-settings = Settings…
+
 # Hides the game's window (⌘H).
 shell-menu-hide = Hide { -game-name }
 

@@ -29,7 +29,10 @@ pub fn menu(env: &Env, songs: &Rc<Songs>, sound: Option<SharedPlayer>) -> PageSc
             PageCall::Field { .. } => None,
         })
     };
-    PageScreen::new(env.clone(), "calibration", calibration::stored_doc()).with_shell(shell, feed)
+    // Its Settings button: what the settings shortcut presses.
+    PageScreen::new(env.clone(), "calibration", calibration::stored_doc())
+        .with_shell(shell, feed)
+        .with_settings_button("options")
 }
 
 fn button(

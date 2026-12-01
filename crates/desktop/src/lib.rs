@@ -430,7 +430,12 @@ pub fn run() {
         std::process::exit(2);
     }
     let screen: String = if a.has("--screen") {
-        a.value("--screen").unwrap_or_default().into()
+        // Settings (round ST1), whose code keeps its old name, `options`,
+        // still taken.
+        match a.value("--screen").unwrap_or_default() {
+            "settings" => "options".into(),
+            other => other.into(),
+        }
     } else if a.has("--join") {
         "multiplayer".into()
     } else if a.has("--widgets") {

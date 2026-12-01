@@ -3508,6 +3508,23 @@ impl GameCanvas {
         });
         drop(game_loop);
         let data = plan.data;
+        // Settings from the results (the shortcut, round ST1): the way
+        // back is this play's results, the kept play's own address in
+        // this entry's place (a play's route would play it again); a play
+        // not kept (a scene, a stage, a run not kept) has none.
+        let settings_back = match &kept {
+            Some(r) if view_results => Some(r.id.clone()),
+            Some(_) => None,
+            None => self.play_id.clone(),
+        }
+        .filter(|_| self.scene.is_none() && stage.is_none())
+        .map(|play| {
+            Route::Play(PlayRoute {
+                force_gl: ctx.props().backend == BackendPreference::WebGl2,
+                slow: ctx.props().slow,
+                ..PlayRoute::replay(play, true)
+            })
+        });
         // Its replay: the play just kept's, or the kept play's.
         let replay_id = match &kept {
             Some(r) if view_results => Some(r.id.clone()),
@@ -3608,6 +3625,16 @@ impl GameCanvas {
         );
         // A stage's: its room's standings where the graphs are; the web's
         // own, a stage left by Back has its results say so.
+        let results = match settings_back {
+            Some(back) => results.with_settings(Rc::new(move |_, _| {
+                let back = back.clone();
+                spawn_local(async move {
+                    crate::router::replace_here(&back.to_hash());
+                    Route::Options.navigate();
+                })
+            })),
+            None => results,
+        };
         let results = results_facts::in_room(
             results,
             stage.as_deref().map(|o| (o, crate::room::last_room())),

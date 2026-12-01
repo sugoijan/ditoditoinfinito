@@ -20,6 +20,7 @@ shell-menu-about = { -game-name }について
 
 shell-menu-services = サービス
 
+shell-menu-settings = 設定…
 shell-menu-hide = { -game-name }を非表示
 
 shell-menu-hide-others = ほかを非表示

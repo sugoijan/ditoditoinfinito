@@ -347,6 +347,9 @@ pub struct Host {
     pub watcher: crate::devices::Watcher,
     /// Calibration's menu, opened again when a test leaves.
     pub menu: Option<MenuFn>,
+    /// Opens Settings over the results (the settings shortcut and the
+    /// Mac's menu item, round ST1), where the library is the shell's.
+    pub settings: Option<ddi_ui::screens::results::ActionFn>,
     /// What each play ended with (a timed run prints them).
     pub log: Vec<String>,
     /// The graphics backend's name, for the records.
@@ -416,6 +419,7 @@ impl Default for Host {
             refresh_hint: None,
             watcher: crate::devices::Watcher::default(),
             menu: None,
+            settings: None,
             log: Vec::new(),
             graphics: String::new(),
             present_at: None,
@@ -2466,6 +2470,11 @@ impl Host {
                 landed: Some(landed),
             },
         );
+        // Settings over them (not a scene's).
+        let results = match self.settings.clone().filter(|_| r.scene.is_none()) {
+            Some(open) => results.with_settings(open),
+            None => results,
+        };
         // A stage's: its room's standings where the graphs are.
         let stage = play.request.stage.as_deref().zip(room.cloned());
         ui.push(results_facts::in_room(results, stage));
@@ -2586,7 +2595,7 @@ impl Host {
         let song_list = results_action(&self.after, || After::Leave, true);
         let id = rp.id.clone();
         let watch = results_action(&self.after, move || After::Watch(id.clone()), true);
-        ui.push(ResultsScreen::new(
+        let results = ResultsScreen::new(
             env.clone(),
             plan.data,
             ResultsActions {
@@ -2596,7 +2605,11 @@ impl Host {
                 replay: Some(watch),
                 landed: None,
             },
-        ));
+        );
+        ui.push(match self.settings.clone() {
+            Some(open) => results.with_settings(open),
+            None => results,
+        });
         Stage::Results(Box::new(r))
     }
 }

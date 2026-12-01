@@ -378,6 +378,8 @@ impl Shell {
                     ui.push(crate::calibrate::menu(env, &songs, Some(sound.clone())));
                 }));
             }
+            // Settings over the results, as song select opens them.
+            play.settings = Some(crate::songs::open_fn(songs, Some(sound.clone())));
             theme = Some((env, look));
             ui
         } else if matches!(
@@ -2206,6 +2208,14 @@ impl ApplicationHandler for Shell {
 
     fn about_to_wait(&mut self, event_loop: &ActiveEventLoop) {
         crate::app_menu::follow_language();
+        // The app menu's Settings… (⌘,): enabled where the screen up may
+        // open them, carried out as the screen's own button would.
+        crate::app_menu::settings_enabled(self.ui.settings_available());
+        if crate::app_menu::settings_asked() && self.ui.open_settings(true) {
+            let out = self.ui.take_requests();
+            self.run(out);
+            self.ask();
+        }
         if crate::quit::asked() {
             self.close_requested();
         }
@@ -2540,6 +2550,10 @@ fn theme_base(fold: FoldFn) -> (Ui, ThemeEnv, Rc<ddi_theme::Infinito>) {
     env.follow_cursor(&settings);
     let mut ui = Ui::new(theme_screens::DESIGN, TextMode::Own, false);
     ui.set_focus_ring(false);
+    // Ctrl and the comma open Settings on Windows and Linux; on macOS the
+    // app menu's Settings… has ⌘, (`crate::app_menu`), the window none.
+    #[cfg(not(target_os = "macos"))]
+    ui.set_settings_key(ddi_ui::SettingsKey::Ctrl);
     // The menus' controller bindings (Options gives the UI its edits).
     ui.set_controls(settings.controls, settings.controller_styles);
     (ui, env, look)
