@@ -35,24 +35,10 @@ use super::options_model::{OptionsModel, Sample};
 use crate::look::call;
 use crate::state::settings::Settings;
 
-/// A room's rule and When you host's by their key (`room.stages`,
-/// `host.stages`: `stages`); a row's id else.
-fn key_of(id: &str) -> &str {
-    id.strip_prefix(super::options_room::PREFIX)
-        .or_else(|| id.strip_prefix(super::options_room::HOST_PREFIX))
-        .map_or(id, |k| match k {
-            "stages" => "rule.stages",
-            "list_size" => "rule.list_size",
-            "shocks" => "rule.shocks",
-            "at_once" => "rule.at_once",
-            _ => "",
-        })
-}
-
 /// Whether row `id`'s value is a number set by a dial.
 pub fn is_dial(id: &str) -> bool {
     matches!(
-        key_of(id),
+        super::options_room::rule_key(id).as_ref(),
         "speed"
             | "volume"
             | "announcer_volume"
@@ -123,8 +109,8 @@ fn spec_in(model: &OptionsModel, id: &str, rows: &[super::data::OptionDef]) -> O
         let id = id.to_string();
         Rc::new(move |i: usize| at(&id, i))
     };
-    let key = key_of(id);
-    match key {
+    let key = super::options_room::rule_key(id);
+    match key.as_ref() {
         "speed" => {
             // A stop at each whole speed.
             spec.stops = stops_where(&values, |_, v| {

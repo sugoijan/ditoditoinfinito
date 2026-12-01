@@ -51,6 +51,19 @@ pub const SECTION: &str = "Room";
 /// This room's rows' ids start so; When you host's so.
 pub const PREFIX: &str = "room.";
 pub const HOST_PREFIX: &str = "host.";
+
+/// The key Settings' tables know row `id` by: a room's rule and When you
+/// host's by `rule.` and their key (`room.boos`, `host.boos`:
+/// `rule.boos`); any other row by its id.
+pub fn rule_key(id: &str) -> std::borrow::Cow<'_, str> {
+    match id
+        .strip_prefix(PREFIX)
+        .or_else(|| id.strip_prefix(HOST_PREFIX))
+    {
+        Some(k) => format!("rule.{k}").into(),
+        None => id.into(),
+    }
+}
 /// The bar under the match rules (a strip of buttons).
 pub const APPLY: &str = "room.apply";
 /// The CPU opponents' cards: their buttons open the roster.

@@ -15,6 +15,7 @@
 use std::rc::Rc;
 
 use ddi_actor::Actor;
+use ddi_l10n::msg::options as m;
 
 use super::Env;
 use super::chooser::DrawFn;
@@ -27,6 +28,9 @@ use crate::screen::Cx;
 /// side alone ignores it).
 pub type Draw = fn(&Env, [f32; 2], bool, &mut Cx) -> Actor;
 
+/// A line under a switch's tile.
+type Line = fn() -> ddi_l10n::UiText;
+
 /// A switch's drawing.
 #[derive(Clone, Copy)]
 pub struct SwitchArt {
@@ -34,58 +38,60 @@ pub struct SwitchArt {
     /// Off is a thing of its own, drawn as itself; else Off is the On
     /// picture faded and struck through.
     pub sides: bool,
+    /// What Off and On mean, under their tiles.
+    lines: (Line, Line),
 }
 
-/// The switches drawn, by their key: a row's id, a room's rule and When
-/// you host's by `rule.` and their key (`room.boos`, `host.boos`: Boos),
-/// a skin's parameter by `skin.` and its name.
-const SWITCHES: &[(&str, Draw, bool)] = &[
-    ("dancing_hand", hand, false),
-    ("lyrics", lyrics, false),
-    ("ghost", ghost, false),
-    ("reverse", reverse, true),
-    ("ddi.practice", practice, false),
-    ("assist_clap", clap, false),
-    ("usage_stats", statistics, false),
-    ("error_reports", error_report, false),
-    ("show_advanced", more_settings, false),
-    ("ddi.boos", more::boos, false),
-    ("rule.boos", more::boos, false),
-    ("rule.attacks", more::attacks, false),
-    ("rule.mid_match", more::mid_match, false),
-    ("rule.intent", more::intent, true),
-    ("show_deltas", more::deltas, false),
-    ("receptor_snap", more::snap, false),
-    ("random_movies", more::movies, false),
-    ("generated_over_pictures", more::over_pictures, false),
-    ("mine_sound", more::mine_sound, false),
-    ("fast_pad_poll", more::fast_poll, false),
-    ("convert_pump_single", more::pump_on_five, false),
-    ("convert_five_keys", more::five_on_pump, false),
-    ("simplify_onigiri", more::without_onigiri, false),
-    ("no_stretch", more::no_stretch, false),
-    ("dancing_hand_multiplayer", more::hand_in_battle, false),
-    ("chat_names", more::chat_names, false),
-    ("debug", more::debug, false),
-    ("announcer.tag.profanity", more::profanity, false),
-    ("skin.NoteTimedCharge", more::charge, false),
-    ("skin.Onigiri", more::onigiri, false),
-    ("skin.ShockArrows", more::shock_arrows, false),
-    ("skin.Explosions", more::explosions, false),
-    ("skin.ReceptorFill", more::receptor_fill, false),
-    ("skin.HitVariation", more::hit_variation, false),
-];
-
-/// The key row `id` is drawn by.
-fn key_of(id: &str) -> std::borrow::Cow<'_, str> {
-    match id
-        .strip_prefix(super::options_room::PREFIX)
-        .or_else(|| id.strip_prefix(super::options_room::HOST_PREFIX))
-    {
-        Some(k) => format!("rule.{k}").into(),
-        None => id.into(),
+impl SwitchArt {
+    /// What side `on` means, under its tile.
+    pub fn line(&self, on: bool) -> String {
+        let line = if on { self.lines.1 } else { self.lines.0 };
+        String::from(line())
     }
 }
+
+/// The switches drawn, by their key ([`super::options_room::rule_key`]:
+/// a row's id, a room's rule and When you host's by `rule.` and their key,
+/// `room.boos` and `host.boos` Boos; a skin's parameter by `skin.` and its
+/// name): the drawing, whether Off is drawn as a thing of its own, and the
+/// lines under Off's tile and On's.
+#[rustfmt::skip]
+const SWITCHES: &[(&str, Draw, bool, Line, Line)] = &[
+    ("dancing_hand", hand, false, m::side_dancing_hand_off, m::side_dancing_hand_on),
+    ("lyrics", lyrics, false, m::side_lyrics_off, m::side_lyrics_on),
+    ("ghost", ghost, false, m::side_ghost_off, m::side_ghost_on),
+    ("reverse", reverse, true, m::side_reverse_off, m::side_reverse_on),
+    ("ddi.practice", practice, false, m::side_practice_off, m::side_practice_on),
+    ("assist_clap", clap, false, m::side_clap_off, m::side_clap_on),
+    ("usage_stats", statistics, false, m::side_usage_stats_off, m::side_usage_stats_on),
+    ("error_reports", error_report, false, m::side_error_reports_off, m::side_error_reports_on),
+    ("show_advanced", more_settings, false, m::side_show_advanced_off, m::side_show_advanced_on),
+    ("ddi.boos", more::boos, false, m::side_boos_off, m::side_boos_on),
+    ("rule.boos", more::boos, false, m::side_boos_off, m::side_boos_on),
+    ("rule.attacks", more::attacks, false, m::side_attacks_off, m::side_attacks_on),
+    ("rule.mid_match", more::mid_match, false, m::side_mid_match_off, m::side_mid_match_on),
+    ("rule.intent", more::intent, true, m::side_intent_off, m::side_intent_on),
+    ("show_deltas", more::deltas, false, m::side_deltas_off, m::side_deltas_on),
+    ("receptor_snap", more::snap, false, m::side_snap_off, m::side_snap_on),
+    ("random_movies", more::movies, false, m::side_movies_off, m::side_movies_on),
+    ("generated_over_pictures", more::over_pictures, false, m::side_over_pictures_off, m::side_over_pictures_on),
+    ("mine_sound", more::mine_sound, false, m::side_mine_sound_off, m::side_mine_sound_on),
+    ("fast_pad_poll", more::fast_poll, false, m::side_fast_poll_off, m::side_fast_poll_on),
+    ("convert_pump_single", more::pump_on_five, false, m::side_pump_on_five_off, m::side_pump_on_five_on),
+    ("convert_five_keys", more::five_on_pump, false, m::side_five_on_pump_off, m::side_five_on_pump_on),
+    ("simplify_onigiri", more::without_onigiri, false, m::side_without_onigiri_off, m::side_without_onigiri_on),
+    ("no_stretch", more::no_stretch, false, m::side_no_stretch_off, m::side_no_stretch_on),
+    ("dancing_hand_multiplayer", more::hand_in_battle, false, m::side_hand_in_battle_off, m::side_hand_in_battle_on),
+    ("chat_names", more::chat_names, false, m::side_chat_names_off, m::side_chat_names_on),
+    ("debug", more::debug, false, m::side_debug_off, m::side_debug_on),
+    ("announcer.tag.profanity", more::profanity, false, m::side_profanity_off, m::side_profanity_on),
+    ("skin.NoteTimedCharge", more::charge, false, m::side_charge_off, m::side_charge_on),
+    ("skin.Onigiri", more::onigiri, false, m::side_onigiri_off, m::side_onigiri_on),
+    ("skin.ShockArrows", more::shock_arrows, false, m::side_shock_arrows_off, m::side_shock_arrows_on),
+    ("skin.Explosions", more::explosions, false, m::side_explosions_off, m::side_explosions_on),
+    ("skin.ReceptorFill", more::receptor_fill, false, m::side_receptor_fill_off, m::side_receptor_fill_on),
+    ("skin.HitVariation", more::hit_variation, false, m::side_hit_variation_off, m::side_hit_variation_on),
+];
 
 /// The drawing of switch row `id`, where it has one. `bundled_skin`: the
 /// arrows chosen are one of the game's skins, whose parameters (`skin.*`)
@@ -94,17 +100,21 @@ pub fn switch(id: &str, bundled_skin: bool) -> Option<SwitchArt> {
     if id.starts_with("skin.") && !bundled_skin {
         return None;
     }
-    let key = key_of(id);
+    let key = super::options_room::rule_key(id);
     SWITCHES
         .iter()
-        .find(|(k, _, _)| *k == key)
-        .map(|&(_, draw, sides)| SwitchArt { draw, sides })
+        .find(|(k, ..)| *k == key)
+        .map(|&(_, draw, sides, off, on)| SwitchArt {
+            draw,
+            sides,
+            lines: (off, on),
+        })
 }
 
 /// The keys [`switch`] draws (for the report and the tests).
 #[cfg(test)]
 pub fn drawn() -> Vec<&'static str> {
-    SWITCHES.iter().map(|(k, _, _)| *k).collect()
+    SWITCHES.iter().map(|(k, ..)| *k).collect()
 }
 
 /// Side `on` of `art` as a tile or a card draws it: Off of a switch whose

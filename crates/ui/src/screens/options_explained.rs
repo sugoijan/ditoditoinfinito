@@ -53,18 +53,6 @@ pub enum Diagram {
     None,
 }
 
-/// A room's rule and When you host's by `rule.` and their key
-/// (`room.points`, `host.points`: `rule.points`); a row's id else.
-fn key_of(id: &str) -> String {
-    match id
-        .strip_prefix(super::options_room::PREFIX)
-        .or_else(|| id.strip_prefix(super::options_room::HOST_PREFIX))
-    {
-        Some(k) => format!("rule.{k}"),
-        None => id.to_string(),
-    }
-}
-
 /// The rows that open an Explained chooser, by key, and whether their
 /// tiles draw a diagram.
 const ROWS: &[(&str, Diagram)] = &[
@@ -111,7 +99,7 @@ const ROWS: &[(&str, Diagram)] = &[
 
 /// Whether row `id` opens an Explained chooser, and its diagram.
 pub fn diagram(id: &str) -> Option<Diagram> {
-    let key = key_of(id);
+    let key = super::options_room::rule_key(id);
     ROWS.iter().find(|(k, _)| *k == key).map(|&(_, d)| d)
 }
 
@@ -144,7 +132,7 @@ pub fn spec(model: &OptionsModel, id: &str, rows: &[OptionDef]) -> Option<Spec> 
         .find(|r| r.id == id && r.also.is_none())
         .filter(|r| r.values().len() >= 2)?
         .clone();
-    let key = key_of(id);
+    let key = super::options_room::rule_key(id);
     let n = row.values().len();
     let sentences = sentences(model, &key, &row);
     let (picture, columns) = match kind {

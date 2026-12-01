@@ -34,6 +34,7 @@ use ddi_l10n::msg::options as m;
 use super::Env;
 use super::chooser::{Group, Liveness, Picture, Spec, StillPicture, Tile};
 use super::data::OptionDef;
+use super::options::CardPicture;
 use super::options_model::OptionsModel;
 use crate::look::{call, quad};
 use crate::screen::Cx;
@@ -77,6 +78,26 @@ pub enum Kind {
     /// layout, Field position, Bindings for, a controller's Button hints.
     /// Settings' alone.
     Pictures,
+}
+
+impl Kind {
+    /// Settings' own kinds (rounds ST4 and ST5): the start prompt opens
+    /// none of them ([`spec`]), its rows step.
+    pub fn settings_only(self) -> bool {
+        matches!(
+            self,
+            Kind::Switch | Kind::Dial | Kind::Explained | Kind::Pictures
+        )
+    }
+
+    /// Whether the start prompt marks its row of this kind as opening a
+    /// chooser (`super::prompt_options::PlayOptions::show`): every kind
+    /// but an On/Off row and a dial. An Explained row and one of
+    /// pictures are marked, though the prompt opens none of
+    /// [`Kind::settings_only`]'s (the prompt's Turn).
+    pub fn marked_in_prompt(self) -> bool {
+        !matches!(self, Kind::Switch | Kind::Dial)
+    }
 }
 
 /// What a row of Settings opens: a chooser of tiles, or a dial.
@@ -127,9 +148,7 @@ const BRIGHTNESS: [usize; 5] = [0, 4, 8, 12, 20];
 /// Row `id`'s chooser on `model`'s settings.
 pub fn spec(model: &OptionsModel, id: &str) -> Option<Spec> {
     let kind = kind(model, id)?;
-    // Settings' own kinds (rounds ST4 and ST5): the start prompt's rows
-    // step.
-    if matches!(kind, Kind::Switch | Kind::Dial | Kind::Explained | Kind::Pictures) {
+    if kind.settings_only() {
         return None;
     }
     let ids = reads(kind, id);
@@ -180,6 +199,28 @@ pub fn current_in(model: &OptionsModel, id: &str, rows: &[OptionDef]) -> Option<
         }));
     }
     Some((tile, picture))
+}
+
+/// What row `id`'s card shows of its current choice, from `rows` (the
+/// rows Settings shows now): a dial's picture, an On/Off row's drawing
+/// (round ST4), else its chooser's tile ([`current_in`]).
+pub fn card(model: &OptionsModel, id: &str, rows: &[OptionDef]) -> Option<CardPicture> {
+    match kind(model, id)? {
+        Kind::Dial => {
+            let (picture, value, natural) = super::options_dials::current(model, id, rows)?;
+            Some(CardPicture::Dial {
+                picture,
+                value,
+                natural,
+            })
+        }
+        Kind::Switch => {
+            let art = switch_art(model, id)?;
+            let on = rows.iter().find(|r| r.id == id)?.index == 1;
+            Some(CardPicture::Switch { art, on })
+        }
+        _ => current_in(model, id, rows).map(|(tile, natural)| CardPicture::Tile(tile, natural)),
+    }
 }
 
 /// The most tiles a chooser of words has: a longer list (the speeds, the
@@ -271,7 +312,7 @@ fn switch_spec(model: &OptionsModel, id: &str, rows: &[OptionDef]) -> Option<Spe
             group: 0,
             value: i,
             label: row.values()[i].clone(),
-            note: side_line(id, i == 1),
+            note: art.line(i == 1),
             picture: Picture::Drawn(super::options_cards_art::side(art, i == 1)),
         })
         .collect();
@@ -296,52 +337,6 @@ fn switch_spec(model: &OptionsModel, id: &str, rows: &[OptionDef]) -> Option<Spe
 /// allows, upright as a card's picture is (the drawings are made for that
 /// shape).
 const SWITCH_PICTURE: [f32; 2] = [340.0, 400.0];
-
-/// What side `on` of switch row `id` means, under its tile.
-pub fn side_line(id: &str, on: bool) -> String {
-    let key = id
-        .strip_prefix(super::options_room::PREFIX)
-        .or_else(|| id.strip_prefix(super::options_room::HOST_PREFIX))
-        .unwrap_or(id);
-    type Line = fn() -> ddi_l10n::UiText;
-    let pair: (Line, Line) = match key {
-        "dancing_hand" => (m::side_dancing_hand_off, m::side_dancing_hand_on),
-        "lyrics" => (m::side_lyrics_off, m::side_lyrics_on),
-        "ghost" => (m::side_ghost_off, m::side_ghost_on),
-        "reverse" => (m::side_reverse_off, m::side_reverse_on),
-        "ddi.practice" => (m::side_practice_off, m::side_practice_on),
-        "assist_clap" => (m::side_clap_off, m::side_clap_on),
-        "usage_stats" => (m::side_usage_stats_off, m::side_usage_stats_on),
-        "error_reports" => (m::side_error_reports_off, m::side_error_reports_on),
-        "show_advanced" => (m::side_show_advanced_off, m::side_show_advanced_on),
-        "ddi.boos" | "boos" => (m::side_boos_off, m::side_boos_on),
-        "attacks" => (m::side_attacks_off, m::side_attacks_on),
-        "mid_match" => (m::side_mid_match_off, m::side_mid_match_on),
-        "intent" => (m::side_intent_off, m::side_intent_on),
-        "show_deltas" => (m::side_deltas_off, m::side_deltas_on),
-        "receptor_snap" => (m::side_snap_off, m::side_snap_on),
-        "random_movies" => (m::side_movies_off, m::side_movies_on),
-        "generated_over_pictures" => (m::side_over_pictures_off, m::side_over_pictures_on),
-        "mine_sound" => (m::side_mine_sound_off, m::side_mine_sound_on),
-        "fast_pad_poll" => (m::side_fast_poll_off, m::side_fast_poll_on),
-        "convert_pump_single" => (m::side_pump_on_five_off, m::side_pump_on_five_on),
-        "convert_five_keys" => (m::side_five_on_pump_off, m::side_five_on_pump_on),
-        "simplify_onigiri" => (m::side_without_onigiri_off, m::side_without_onigiri_on),
-        "no_stretch" => (m::side_no_stretch_off, m::side_no_stretch_on),
-        "dancing_hand_multiplayer" => (m::side_hand_in_battle_off, m::side_hand_in_battle_on),
-        "chat_names" => (m::side_chat_names_off, m::side_chat_names_on),
-        "debug" => (m::side_debug_off, m::side_debug_on),
-        "announcer.tag.profanity" => (m::side_profanity_off, m::side_profanity_on),
-        "skin.NoteTimedCharge" => (m::side_charge_off, m::side_charge_on),
-        "skin.Onigiri" => (m::side_onigiri_off, m::side_onigiri_on),
-        "skin.ShockArrows" => (m::side_shock_arrows_off, m::side_shock_arrows_on),
-        "skin.Explosions" => (m::side_explosions_off, m::side_explosions_on),
-        "skin.ReceptorFill" => (m::side_receptor_fill_off, m::side_receptor_fill_on),
-        "skin.HitVariation" => (m::side_hit_variation_off, m::side_hit_variation_on),
-        _ => return String::new(),
-    };
-    String::from(if on { (pair.1)() } else { (pair.0)() })
-}
 
 /// Row `id`'s chooser from `rows` (those it reads; [`spec`]).
 fn spec_in(model: &OptionsModel, id: &str, rows: &[OptionDef]) -> Option<Spec> {

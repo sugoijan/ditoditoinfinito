@@ -823,26 +823,7 @@ const ANNOUNCER_EVERY: f64 = 1.2;
 /// (`super::options_choosers::current_in`); an On/Off row's drawing and a
 /// dial's picture (round ST4).
 pub fn pictures(model: Rc<RefCell<OptionsModel>>) -> super::options::PicturesFn {
-    use super::options::CardPicture;
-    use super::options_choosers::{self as ch, Kind};
-    Rc::new(move |id, rows| {
-        let m = model.borrow();
-        match ch::kind(&m, id)? {
-            Kind::Dial => super::options_dials::current(&m, id, rows).map(|(picture, value, natural)| {
-                CardPicture::Dial {
-                    picture,
-                    value,
-                    natural,
-                }
-            }),
-            Kind::Switch => {
-                let art = ch::switch_art(&m, id)?;
-                let on = rows.iter().find(|r| r.id == id)?.index == 1;
-                Some(CardPicture::Switch { art, on })
-            }
-            _ => ch::current_in(&m, id, rows).map(|(tile, natural)| CardPicture::Tile(tile, natural)),
-        }
-    })
+    Rc::new(move |id, rows| super::options_choosers::card(&model.borrow(), id, rows))
 }
 
 /// The experimental settings screen's store over Options' `model`, for a

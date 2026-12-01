@@ -335,10 +335,8 @@ impl PlayOptions {
         let choosers = rows
             .iter()
             .filter(|r| {
-                // Settings' own kinds (On/Off, dials: round ST4) step here.
-                super::options_choosers::kind(&self.model, &r.id).is_some_and(|k| {
-                    !matches!(k, super::options_choosers::Kind::Switch | super::options_choosers::Kind::Dial)
-                })
+                super::options_choosers::kind(&self.model, &r.id)
+                    .is_some_and(super::options_choosers::Kind::marked_in_prompt)
             })
             .map(|r| r.id.clone())
             .collect();
