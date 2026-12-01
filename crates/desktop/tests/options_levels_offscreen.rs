@@ -79,6 +79,9 @@ fn options_at_both_levels() {
                 // Infinito in the preview, a frame at a time (the skin is
                 // read on a thread): a state, never a time. The bound only
                 // stops a skin that never comes, as `choosers_offscreen`'s.
+                // (The Preview key shows it, round ST2: opened for it, closed.)
+                apply(&mut gpu, ui.handle(UiEvent::Key(KeyEvent::down("KeyP", "p"))).requests);
+                apply(&mut gpu, ui.handle(UiEvent::Key(KeyEvent::up("KeyP", "p"))).requests);
                 let (mut frames, mut read) = (0, false);
                 while gpu.field.skin_name().as_deref() != Some("Infinito") || gpu.field.reading() {
                     tick(&mut ui, &mut gpu);
@@ -86,6 +89,7 @@ fn options_at_both_levels() {
                     common::check_skin(&gpu, &mut read, "Infinito in the preview", frames);
                     std::thread::sleep(std::time::Duration::from_millis(2));
                 }
+                key(&mut ui, &mut gpu, "Escape");
                 assert_eq!(env.state.borrow().options_level, format!("{level:?}"));
                 // Every section the level shows, from the first, by Tab.
                 let sections = env.state.borrow().option_sections.clone();
@@ -118,7 +122,7 @@ fn options_at_both_levels() {
                         let at = at.unwrap_or_else(|| panic!("{rows:?}"));
                         let from = rows.iter().position(|r| *r == env.state.borrow().option_id);
                         for _ in from.unwrap_or(0)..at {
-                            key(&mut ui, &mut gpu, "ArrowDown");
+                            key(&mut ui, &mut gpu, "ArrowRight");
                         }
                         assert_eq!(env.state.borrow().option_id, "skin.Colors");
                         for _ in 0..30 {

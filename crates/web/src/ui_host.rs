@@ -2768,6 +2768,7 @@ fn publish_now(h: &Host) {
                     c.open_band.as_deref().map_or(JsValue::NULL, |b| b.into()),
                 );
                 set(&v, "preview", c.preview.into());
+                set(&v, "layout", c.layout.as_str().into());
                 set(&v, "columns", (c.columns as u32).into());
                 v.into()
             }),

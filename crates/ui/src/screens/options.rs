@@ -1520,7 +1520,7 @@ impl OptionsScreen {
                     && !k.repeat
                     && !k.composing
                     && !k.modifiers.any_but_shift()
-                    && k.key.eq_ignore_ascii_case("p") =>
+                    && (k.key.eq_ignore_ascii_case("p") || k.code == "KeyP") =>
             {
                 self.cycle_preview(if k.modifiers.shift { -1 } else { 1 }, root, cx);
             }
@@ -2015,7 +2015,7 @@ impl Screen for OptionsScreen {
                     && !k.repeat
                     && !k.composing
                     && !k.modifiers.any_but_shift()
-                    && k.key.eq_ignore_ascii_case("p")
+                    && (k.key.eq_ignore_ascii_case("p") || k.code == "KeyP")
                     && self.data.preview_layout.is_some() =>
             {
                 // P opens the field preview over the whole area.

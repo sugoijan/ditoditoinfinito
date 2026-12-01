@@ -2873,7 +2873,6 @@ fn chooser_walk(
     size: [f32; 2],
     found: &mut BTreeSet<String>,
 ) {
-    use super::chooser::{Area, ChooserDialog, Host};
     for platform in [Platform::Web, Platform::Desktop] {
         let world = World {
             platform,
@@ -2903,22 +2902,41 @@ fn chooser_walk(
         ] {
             let spec = super::options_choosers::spec(&model, id);
             let spec = spec.unwrap_or_else(|| panic!("{id}'s chooser"));
-            let host = Host {
-                pick: Rc::new(|_, _, _| {}),
-                respec: Rc::new(|| None),
-            };
-            let [w, h] = size;
-            let area = Area {
-                screen: size,
-                zoom: 1.0,
-                panel: [16.0, 80.0, w - 32.0, h - 120.0],
-                upright: false,
-            };
-            let mut hh = harness();
-            hh.push(ChooserDialog::new(env.clone(), spec, area, host));
-            shown(&mut hh, found);
+            walk_chooser(env, harness, size, spec, found);
+        }
+        // The interim chooser of words (round ST2): a row without
+        // pictures, its choices as tiles of words, and a long list's.
+        for id in ["field_place", "speed"] {
+            let spec = super::options_choosers::words(&model, id);
+            let spec = spec.unwrap_or_else(|| panic!("{id}'s chooser of words"));
+            walk_chooser(env, harness, size, spec, found);
         }
     }
+}
+
+/// A chooser of `spec` over a harness, its texts checked.
+fn walk_chooser(
+    env: &Env,
+    harness: &dyn Fn() -> Harness,
+    size: [f32; 2],
+    spec: super::chooser::Spec,
+    found: &mut BTreeSet<String>,
+) {
+    use super::chooser::{Area, ChooserDialog, Host};
+    let host = Host {
+        pick: Rc::new(|_, _, _| {}),
+        respec: Rc::new(|| None),
+    };
+    let [w, h] = size;
+    let area = Area {
+        screen: size,
+        zoom: 1.0,
+        panel: [16.0, 80.0, w - 32.0, h - 120.0],
+        upright: false,
+    };
+    let mut hh = harness();
+    hh.push(ChooserDialog::new(env.clone(), spec, area, host));
+    shown(&mut hh, found);
 }
 
 fn walk() -> BTreeSet<String> {
@@ -2994,6 +3012,13 @@ fn walk() -> BTreeSet<String> {
         h.run(0.1);
         h.key("ArrowDown", "ArrowDown");
         h.key("Enter", "Enter");
+        shown(&mut h, &mut found);
+        // Every section's cards (round ST2), then the Preview over them.
+        for _ in 1..sample::options(0).sections.len() {
+            h.key("Tab", "Tab");
+            shown(&mut h, &mut found);
+        }
+        h.key("KeyP", "p");
         shown(&mut h, &mut found);
         chooser_walk(&env, &harness, size, &mut found);
         let mut h = harness();

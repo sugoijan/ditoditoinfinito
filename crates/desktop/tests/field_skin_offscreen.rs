@@ -275,6 +275,8 @@ fn the_options_screen_switches_the_preview_skin() {
         tick(&mut ui, &mut gpu);
     }
     key(&mut ui, &mut gpu, "Enter");
+    // The Preview key shows it (round ST2).
+    key(&mut ui, &mut gpu, "KeyP");
     let mut frames = 0;
     while gpu.field.skin_name().as_deref() != Some("Infinito") || gpu.field.reading() {
         tick(&mut ui, &mut gpu);
@@ -283,6 +285,7 @@ fn the_options_screen_switches_the_preview_skin() {
         std::thread::sleep(std::time::Duration::from_millis(5));
     }
     assert!(gpu.field.shown());
+    key(&mut ui, &mut gpu, "Escape");
     // The Arrows section's noteskin row.
     for _ in 0..12 {
         if env
@@ -300,15 +303,15 @@ fn the_options_screen_switches_the_preview_skin() {
         if env.state.borrow().option_id == "noteskin" {
             break;
         }
-        key(&mut ui, &mut gpu, "ArrowDown");
+        key(&mut ui, &mut gpu, "ArrowRight");
     }
-    eprintln!("sections: {:?}", env.state.borrow().section);
-    eprintln!("rows: {:?}", env.state.borrow().option_rows);
     assert_eq!(env.state.borrow().option_id, "noteskin");
     let before = shared.model.borrow().settings.noteskin.clone();
-    key(&mut ui, &mut gpu, "ArrowRight");
+    // Plus on its card, then the Preview again.
+    key(&mut ui, &mut gpu, "NumpadAdd");
     let after = shared.model.borrow().settings.noteskin.clone();
-    assert_ne!(before, after, "the row picked another skin");
+    assert_ne!(before, after, "the card picked another skin");
+    key(&mut ui, &mut gpu, "KeyP");
     let mut frames = 0;
     while gpu.field.skin_name().as_deref() == Some("Infinito") || gpu.field.reading() {
         tick(&mut ui, &mut gpu);
@@ -321,7 +324,7 @@ fn the_options_screen_switches_the_preview_skin() {
         gpu.field.shown_layout().map(|l| l.id.as_str()),
         Some("dance-single")
     );
-    // P picks the preview's next layout, which is no setting: the
+    // P in the Preview picks its next layout, which is no setting: the
     // preview follows it (the edited settings carry it), the stored
     // style does not.
     key(&mut ui, &mut gpu, "KeyP");

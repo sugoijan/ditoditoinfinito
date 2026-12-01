@@ -414,6 +414,25 @@ impl<L: SkinLoad> Stills<L> {
         let ready = self.queue.want(wanted);
         if !self.queue.pending() {
             self.skin.cancel();
+            // Every still there already: the stills' preview keeps its
+            // skin only where these stills are drawn in it (Settings'
+            // cards, round ST2: their skin kept for the next change), else
+            // lets it go (the last chooser's tile's skin, which nothing
+            // shows any more).
+            let shown = self.skin.shown().map(|(w, _)| w.clone());
+            let keeps = shown.is_some_and(|w| {
+                wanted
+                    .stills
+                    .iter()
+                    .any(|s| !s.generated && job_of(s).want == w)
+            });
+            if !keeps {
+                self.skin = SkinSlot::default();
+                self.release = self
+                    .preview
+                    .as_ref()
+                    .is_some_and(|p| p.noteskin().is_some());
+            }
         }
         self.clock = wanted.clock.clone();
         let asked: Vec<Job> = wanted

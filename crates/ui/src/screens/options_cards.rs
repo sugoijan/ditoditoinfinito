@@ -986,6 +986,12 @@ impl OptionsScreen {
                 })
                 .flatten(),
             preview: self.preview_open,
+            layout: self
+                .data
+                .preview_layout
+                .as_ref()
+                .map(|o| o.value().to_string())
+                .unwrap_or_default(),
             columns: self.grid_open().columns,
         }
     }

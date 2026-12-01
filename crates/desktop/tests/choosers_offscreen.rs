@@ -138,9 +138,13 @@ fn choosers_open_fill_in_and_leave_nothing_changed() {
                     std::thread::sleep(std::time::Duration::from_millis(2));
                 }
             };
+            // The skin read once: the Preview opened (round ST2: the field
+            // preview shows only there), waited for, closed.
+            key(&mut ui, &mut gpu, "KeyP");
             wait(&mut ui, &mut gpu, "Infinito in the preview", &|g| {
                 g.field.skin_name().as_deref() == Some("Infinito") && !g.field.reading()
             });
+            key(&mut ui, &mut gpu, "Escape");
             let before = Settings::load();
             let shape = format!("{}x{}", size[0], size[1]);
             for (section, row) in CHOOSERS {
@@ -166,10 +170,10 @@ fn choosers_open_fill_in_and_leave_nothing_changed() {
                     .position(|r| *r == env.state.borrow().option_id)
                     .unwrap_or(0);
                 for _ in at..from {
-                    key(&mut ui, &mut gpu, "ArrowUp");
+                    key(&mut ui, &mut gpu, "ArrowLeft");
                 }
                 for _ in from..at {
-                    key(&mut ui, &mut gpu, "ArrowDown");
+                    key(&mut ui, &mut gpu, "ArrowRight");
                 }
                 assert_eq!(env.state.borrow().option_id, row);
                 let value = env.state.borrow().value.clone();
@@ -243,21 +247,21 @@ fn choosers_open_fill_in_and_leave_nothing_changed() {
                     tick(&mut ui, &mut gpu);
                 }
                 assert!(env.state.borrow().chooser.is_none(), "{row}");
-                // The field preview back, the live tiles let go.
-                assert!(gpu.field.shown(), "{row}");
+                // The cards again (no field preview beside them: round
+                // ST2), the live tiles let go.
+                assert!(!gpu.field.shown(), "{row}");
                 assert_eq!(gpu.chooser.live(), 0, "{row}");
-                // Their skins let go too, the stills' preview's with them
-                // (none held once no chooser wants them: review 2,
-                // finding 3), within a few frames.
+                // Their skins let go too, within a few frames: the stills'
+                // preview's alone may stay, the cards' stills' (one copy,
+                // shared: `ddi_render::skin_store`).
                 for _ in 0..30 {
-                    if gpu.chooser.skins_held() == 0 {
+                    if gpu.chooser.skins_held() <= 1 {
                         break;
                     }
                     tick(&mut ui, &mut gpu);
                 }
-                assert_eq!(
-                    gpu.chooser.skins_held(),
-                    0,
+                assert!(
+                    gpu.chooser.skins_held() <= 1,
                     "{row}: skins held after it closed"
                 );
                 assert_eq!(env.state.borrow().option_id, row);
@@ -366,9 +370,11 @@ fn costs() {
                 std::thread::sleep(std::time::Duration::from_millis(1));
             }
         };
+        key(&mut ui, &mut gpu, "KeyP");
         until(&mut ui, &mut gpu, &|g| {
             g.field.skin_name().as_deref() == Some("Infinito") && !g.field.reading()
         });
+        key(&mut ui, &mut gpu, "Escape");
         // Options idle (and its renderers made ahead), the baseline.
         for _ in 0..90 {
             frame(&mut ui, &mut gpu);
@@ -411,10 +417,10 @@ fn costs() {
                 .position(|r| *r == env.state.borrow().option_id)
                 .unwrap_or(0);
             for _ in at..from {
-                key(&mut ui, &mut gpu, "ArrowUp");
+                key(&mut ui, &mut gpu, "ArrowLeft");
             }
             for _ in from..at {
-                key(&mut ui, &mut gpu, "ArrowDown");
+                key(&mut ui, &mut gpu, "ArrowRight");
             }
             for _ in 0..30 {
                 frame(&mut ui, &mut gpu);

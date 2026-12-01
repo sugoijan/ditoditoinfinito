@@ -120,7 +120,7 @@ fn the_experimental_settings_draw_wide_and_on_a_phone() {
     assert_eq!(rows.last().map(String::as_str), Some("experimental"), "{rows:?}");
     let mut moves = 0;
     while env.state.borrow().option_id != "experimental" {
-        common::ui::key_step(&mut ui, "ArrowDown", "ArrowDown");
+        common::ui::key_step(&mut ui, "ArrowRight", "ArrowRight");
         moves += 1;
         assert!(moves <= rows.len(), "{rows:?}");
     }

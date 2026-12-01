@@ -65,9 +65,16 @@ impl Rig {
             shared,
             size,
         };
+        // The Preview key shows Options' preview (round ST2): opened for
+        // its skin, closed.
+        for e in [KeyEvent::down("KeyP", "p"), KeyEvent::up("KeyP", "p")] {
+            let requests = rig.ui.handle(UiEvent::Key(e)).requests;
+            rig.apply(requests);
+        }
         rig.until("Infinito in Options' preview", |r| {
             r.gpu.field.skin_name().as_deref() == Some("Infinito") && !r.gpu.field.reading()
         });
+        rig.key("Escape");
         rig
     }
 
@@ -123,7 +130,7 @@ impl Rig {
             }
             self.key("Tab");
         }
-        for k in ["ArrowDown", "ArrowUp"] {
+        for k in ["ArrowRight", "ArrowLeft"] {
             for _ in 0..60 {
                 if self.env.state.borrow().option_id == row {
                     break;
@@ -166,12 +173,12 @@ impl Rig {
         self.closed();
     }
 
-    /// The chooser gone, its tiles and skins let go, Options' preview
-    /// shown again.
+    /// The chooser gone, its tiles and skins let go (the stills'
+    /// preview's alone may stay, for the cards' stills: round ST2).
     fn closed(&mut self) {
         self.until("the chooser closed and its skins let go", |r| {
             r.env.state.borrow().chooser.is_none()
-                && r.gpu.chooser.skins_held() == 0
+                && r.gpu.chooser.skins_held() <= 1
                 && !r.ui.layers().iter().any(|l| l.name == "chooser")
         });
         for _ in 0..5 {
@@ -295,10 +302,10 @@ fn one_copy_of_a_skin_a_device_drawn_the_same() {
         on.1.skins, 1,
         "Note colors' tiles and Options' preview: one copy"
     );
-    // Once the choosers closed, Options' preview's copy alone, either way.
-    for s in [off.3, on.3] {
-        assert_eq!((s.skins, s.users), (1, 1), "{s:?}");
-    }
+    // Once the choosers closed, the cards' stills' and Options' preview's
+    // alone (round ST2: one copy shared, two where nothing is shared).
+    assert_eq!(on.3.skins, 1, "{:?}", on.3);
+    assert!(off.3.skins <= 2, "{:?}", off.3);
 }
 
 /// A new device holds nothing until its renderers load again, and loads
@@ -325,6 +332,11 @@ fn a_new_device_starts_with_nothing_held() {
         "the old device's copies gone"
     );
     assert_eq!(r.stats().skins, 0, "nothing on the new one yet");
+    // The Preview shown again (its skin read on the new device).
+    for e in [KeyEvent::down("KeyP", "p"), KeyEvent::up("KeyP", "p")] {
+        let requests = r.ui.handle(UiEvent::Key(e)).requests;
+        r.apply(requests);
+    }
     r.until("Infinito again", |r| {
         r.gpu.field.skin_name().as_deref() == Some("Infinito") && !r.gpu.field.reading()
     });
@@ -332,6 +344,7 @@ fn a_new_device_starts_with_nothing_held() {
         r.tick();
     }
     assert_eq!(r.stats().skins, 1);
+    r.key("Escape");
     r.open("Gameplay", "at_once");
     assert_eq!(r.stats().skins, 1, "the stills' preview adopts it");
     r.close();
@@ -356,8 +369,9 @@ impl ddi_ui::screen::Screen for Surfacer {
 }
 
 /// A chooser closed every way leaves nothing of it held: its tiles and
-/// their skins let go, one copy of the skin left (Options' preview's),
-/// the preview shown (review 2, findings 1 to 3).
+/// their skins let go, one copy of the skin left (the cards' stills', and
+/// Options' preview's where it holds it), the cards shown again (review
+/// 2, findings 1 to 3; round ST2).
 #[test]
 fn a_chooser_closed_every_way_leaves_nothing_held() {
     common::indexes();
@@ -369,11 +383,11 @@ fn a_chooser_closed_every_way_leaves_nothing_held() {
     let mut r = Rig::over(&adapter, Some(Surfacer { go: go.clone() }), SIZE, 1.0);
     let left = |r: &Rig, how: &str| {
         assert!(r.env.state.borrow().chooser.is_none(), "{how}");
-        assert!(r.gpu.field.shown(), "{how}: Options' preview shown");
+        assert!(!r.gpu.field.shown(), "{how}: no preview beside the cards");
         assert_eq!(r.gpu.chooser.live(), 0, "{how}");
-        assert_eq!(r.gpu.chooser.skins_held(), 0, "{how}");
+        assert!(r.gpu.chooser.skins_held() <= 1, "{how}");
         let s = r.stats();
-        assert_eq!((s.skins, s.users), (1, 1), "{how}: {s:?}");
+        assert_eq!(s.skins, 1, "{how}: {s:?}");
     };
     // Close.
     r.open("Look", "skin.Colors");
@@ -407,7 +421,7 @@ fn a_chooser_closed_every_way_leaves_nothing_held() {
     r.open("Look", "skin.Colors");
     go.set(true);
     r.until("Options and its chooser gone", |r| {
-        r.env.state.borrow().chooser.is_none() && r.gpu.chooser.skins_held() == 0
+        r.env.state.borrow().chooser.is_none() && r.gpu.chooser.skins_held() <= 1
     });
     assert_eq!(r.gpu.chooser.live(), 0, "surface");
 }

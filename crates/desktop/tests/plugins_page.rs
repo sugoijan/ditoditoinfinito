@@ -167,9 +167,13 @@ impl Rig {
         panic!("no section {id}: {:?}", self.state().option_sections);
     }
 
+    /// Along the cards (Right, then Left: their order) to `id`.
     fn row(&mut self, id: &str) {
-        for key in ["ArrowDown", "ArrowUp"] {
-            for _ in 0..40 {
+        if self.h.ui.focused() != Some("RowsClip") {
+            self.h.key("ArrowDown", "ArrowDown");
+        }
+        for key in ["ArrowRight", "ArrowLeft"] {
+            for _ in 0..60 {
                 if self.state().option_id == id {
                     return;
                 }
@@ -423,7 +427,7 @@ fn the_plugins_page_from_none_to_find_songs() {
 
     // Switched on: asked first, Keep it off chosen first.
     r.row("plugins.plugin.example");
-    r.h.key("ArrowRight", "ArrowRight");
+    r.h.key("NumpadAdd", "+");
     r.h.run(0.3);
     assert_eq!(r.top(), "plugin-switch-on");
     let texts = r.h.texts().join(" ");
@@ -437,7 +441,7 @@ fn the_plugins_page_from_none_to_find_songs() {
     assert!(ddi_desktop::sources::plugins::switched_on().is_empty());
     assert!(r.songs.sources.borrow().is_none());
     // Asked again, and switched on.
-    r.h.key("ArrowRight", "ArrowRight");
+    r.h.key("NumpadAdd", "+");
     r.h.run(0.3);
     r.h.tap(PointerKind::Mouse, "Confirm");
     r.h.run(0.3);
@@ -470,7 +474,7 @@ fn the_plugins_page_from_none_to_find_songs() {
     r.looked();
     r.section(SONGS);
     r.row("plugins.plugin.crashing");
-    r.h.key("ArrowRight", "ArrowRight");
+    r.h.key("NumpadAdd", "+");
     r.h.run(0.3);
     r.h.tap(PointerKind::Mouse, "Confirm");
     r.h.run(0.3);
@@ -497,7 +501,7 @@ fn the_plugins_page_from_none_to_find_songs() {
     });
     // Look again: what it is now.
     r.row(section::FOLDER);
-    r.h.key("ArrowRight", "ArrowRight");
+    r.h.key("NumpadAdd", "+");
     r.h.key("Enter", "Enter");
     r.h.run(0.1);
     r.looked();
@@ -552,7 +556,7 @@ fn the_plugins_page_from_none_to_find_songs() {
         )
         .unwrap();
         r.row(section::FOLDER);
-        r.h.key("ArrowRight", "ArrowRight");
+        r.h.key("NumpadAdd", "+");
         r.h.key("Enter", "Enter");
         r.h.run(0.1);
         r.looked();
@@ -577,7 +581,7 @@ fn the_plugins_page_from_none_to_find_songs() {
         }
         // Read again: said no more.
         r.row(section::FOLDER);
-        r.h.key("ArrowRight", "ArrowRight");
+        r.h.key("NumpadAdd", "+");
         r.h.key("Enter", "Enter");
         r.h.run(0.1);
         r.looked();
@@ -652,10 +656,10 @@ fn the_plugins_page_from_none_to_find_songs() {
     }
 
     // Switched off: no question, stopped, gone from Find songs.
-    r.h.key("ArrowLeft", "ArrowLeft");
+    r.h.key("NumpadSubtract", "-");
     r.h.run(0.2);
     r.row("plugins.plugin.example");
-    r.h.key("ArrowLeft", "ArrowLeft");
+    r.h.key("NumpadSubtract", "-");
     r.h.run(0.2);
     assert_ne!(r.top(), "plugin-switch-on");
     assert!(ddi_desktop::sources::plugins::switched_on().is_empty());
@@ -665,7 +669,7 @@ fn the_plugins_page_from_none_to_find_songs() {
     // This computer: its switch, no question, the same setting as
     // `--sources`.
     r.row(section::THIS_COMPUTER);
-    r.h.key("ArrowRight", "ArrowRight");
+    r.h.key("NumpadAdd", "+");
     r.h.run(0.2);
     assert_ne!(r.top(), "plugin-switch-on");
     assert!(ddi_desktop::sources::Setting::load().this_computer);
@@ -675,7 +679,7 @@ fn the_plugins_page_from_none_to_find_songs() {
     // At Basic: Songs counts the switches on, none of the plugins' rows.
     r.section("General");
     r.row("show_advanced");
-    r.h.key("ArrowLeft", "ArrowLeft");
+    r.h.key("NumpadSubtract", "-");
     r.h.run(0.3);
     assert_eq!(r.state().options_level, "Basic");
     r.section(SONGS);
@@ -685,7 +689,7 @@ fn the_plugins_page_from_none_to_find_songs() {
     r.row(&count);
     r.shot("page-basic-count-en.png");
     // Its Reset, asked, switches This computer off.
-    r.h.key("ArrowLeft", "ArrowLeft");
+    r.h.key("NumpadSubtract", "-");
     r.h.key("Enter", "Enter");
     r.h.run(0.3);
     r.h.tap(PointerKind::Mouse, "Confirm");
@@ -701,7 +705,7 @@ fn the_plugins_page_from_none_to_find_songs() {
     // Back at Advanced.
     r.section("General");
     r.row("show_advanced");
-    r.h.key("ArrowRight", "ArrowRight");
+    r.h.key("NumpadAdd", "+");
     r.h.run(0.3);
     r.close_options();
 
@@ -723,7 +727,7 @@ fn the_plugins_page_from_none_to_find_songs() {
     r.h.key("Escape", "Escape");
     r.h.run(0.3);
     r.row("plugins.plugin.example");
-    r.h.key("ArrowRight", "ArrowRight");
+    r.h.key("NumpadAdd", "+");
     r.h.run(0.3);
     assert_eq!(r.top(), "plugin-switch-on");
     r.shot("page-ask-ja.png");

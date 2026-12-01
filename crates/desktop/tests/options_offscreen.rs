@@ -1,6 +1,6 @@
 //! The theme's options drawn offscreen on this machine's GPU, as the
 //! desktop window draws it (`--screen options`): the screen asks for the
-//! field preview where its panel is, and the window draws the demo chart
+//! field preview where its Preview shows it, and the window draws the demo chart
 //! there in the default skin under the settings edited (Reverse puts the
 //! receptors at the panel's bottom). Skipped where there is no GPU
 //! adapter (CI). `DDI_OFFSCREEN_PPM=<dir>` keeps the pictures
@@ -24,9 +24,12 @@ fn options_show_the_field_preview() {
     let format = wgpu::TextureFormat::Rgba8Unorm;
     let mut gpu = Gpu::new(device, queue, format);
     let (mut ui, _env) = common::ui::theme("options", common::ui::identity(), [1280, 720], true);
-    // Settings' home has no preview: its first section has.
+    // Settings' home has no preview: a section's Preview key opens it
+    // (round ST2).
     ui.update(0.3);
     common::ui::key(&mut ui, "Enter", "Enter");
+    ui.update(0.3);
+    common::ui::key(&mut ui, "KeyP", "p");
     let mut rect = None;
     for _ in 0..60 {
         ui.update(1.0 / 60.0);

@@ -319,8 +319,10 @@ pub struct CardsState {
     pub drawn: usize,
     /// Held upright: the band open (its heading).
     pub open_band: Option<String>,
-    /// The field preview over the whole area (the Preview key).
+    /// The field preview over the whole area (the Preview key), and the
+    /// layout it shows.
     pub preview: bool,
+    pub layout: String,
     /// Cards a line.
     pub columns: usize,
 }
