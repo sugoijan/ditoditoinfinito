@@ -2071,9 +2071,14 @@ game's thread never waits):
 - **macOS and Linux**: the executable is copied into a new folder of the
   store's (`program-<n>` in the cache folder's `sources/`, or
   `--source-check`'s own store; the folder readable by the player alone),
-  the copy is hashed, and the copy is started, then removed at once (a
-  program the system loaded keeps its file; a script, `#!`, is kept until
-  its process is reaped, its interpreter reading it). One replaced after
+  the copy, under the executable's own file name, is hashed and started,
+  and removed once its process is reaped. (First removed at once after
+  the start: on Linux a process finds its own program by
+  `/proc/self/exe`, which for a removed file reads `… (deleted)`, so a
+  plugin's `current_exe` named nothing that exists; the test plugins,
+  which decide who they are by that name and copy themselves, failed in
+  CI's Linux job, 32 tests. macOS keeps the name, which is why the
+  Mac's runs passed.) One replaced after
   the hash is not what runs; one replaced during the copy does not match
   and is not started (`Stop::ProgramChanged`, as before). The copy keeps
   the file's extended attributes (`std::fs::copy` clones the file or
@@ -2081,10 +2086,13 @@ game's thread never waits):
   checks, are the original's; `the_private_copy_keeps_extended_attributes`).
   After a crash the store's folder is emptied at the next start, and
   `--source-check`'s by the cache's rules (`SOURCE_CHECK_IDLE_S`).
-  What a plugin sees: it runs from the copy's path (its working folder
-  is still its own plugin folder, as before), so a program that finds
-  files beside its own executable (`current_exe`, `@executable_path`,
-  `$ORIGIN`) does not find them; the SDK's README says so.
+  What a plugin sees on macOS and Linux: it runs from the copy's path
+  (`<cache>/sources/program-<n>/<its own file name>`), which exists
+  while it runs; its file name is its own, so `current_exe`'s name is as
+  before, and its working folder is still its own plugin folder; a
+  program that finds files beside its own executable (`current_exe`'s
+  folder, `@executable_path`, `$ORIGIN`) does not find them; the SDK's
+  README says so. On Windows nothing changed for it.
 - **Windows**: no copy. The executable is opened sharing reading alone,
   hashed through that handle, and held while its process runs: nobody can
   write, replace, rename or delete it from the hash on (DLLs beside it
@@ -2103,5 +2111,7 @@ folder) between the check and the start.
 Tests: `the_program_run_is_the_program_hashed` (`process.rs`: a program
 swapped by a rename after the hash is not what runs, the bytes hashed
 are; changed before the hash, not started; the copy gone), and the host's
-tests over real plugins (their store's folders empty once the plugins
-started, `a_host_that_fetches_nothing_writes_nothing_into_its_store`).
+tests over real plugins (`a_host_that_fetches_nothing_writes_nothing_into_its_store`:
+the example's program under its own name while it runs, nothing left once
+the host shut down; the fetches' folders counted without the programs'),
+run on Linux in CI's image as well as on the Mac.

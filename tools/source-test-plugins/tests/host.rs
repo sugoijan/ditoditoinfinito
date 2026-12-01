@@ -1197,8 +1197,16 @@ fn shutting_down_with_requests_parked_starts_no_process_and_fails_them_as_stoppe
     assert_eq!(stopped, 1, "only the process it had: {events:#?}");
 }
 
-/// The folders in the store's cache folder.
+/// The folders of fetches in the store's cache folder: every folder but
+/// the running plugins' programs' (`program-<n>`, round SF).
 fn folders(sources: &Path) -> Vec<String> {
+    let mut names = entries(sources);
+    names.retain(|n| !n.starts_with("program-"));
+    names
+}
+
+/// Every entry in the store's cache folder.
+fn entries(sources: &Path) -> Vec<String> {
     let Ok(entries) = std::fs::read_dir(sources) else {
         return Vec::new();
     };
@@ -1402,9 +1410,10 @@ fn a_stored_item_fetched_again_takes_the_lower_level_it_says_now() {
 /// crash, the host shut down) writes nothing into the store's folder: a
 /// check killed at any point leaves no `sources-check-<process>` behind
 /// (code review 2, find-songs' suspicion; refuted). Only a fetch leaves
-/// anything there; since round SF a plugin's program is copied there and
-/// started from the copy, which goes as soon as it started (the folder
-/// itself stays, empty).
+/// anything there; since round SF a plugin's program is copied there,
+/// under its own file name, and started from the copy, which stays while
+/// its process runs (on Linux a process finds itself by its file) and
+/// goes when it is reaped (the folder itself stays, empty).
 #[test]
 fn a_host_that_fetches_nothing_writes_nothing_into_its_store() {
     let mut r = plain("check-store", &["crash"]);
@@ -1418,6 +1427,12 @@ fn a_host_that_fetches_nothing_writes_nothing_into_its_store() {
     let op = h.request("crash", search("", 10));
     until_end(h, op, LONG);
     assert_eq!(folders(&store), Vec::<String>::new());
+    let exe = format!("example{}", std::env::consts::EXE_SUFFIX);
+    assert!(
+        entries(&store).iter().any(|p| store.join(p).join(&exe).is_file()),
+        "the example's program while it runs, under its own file name: {:?}",
+        entries(&store)
+    );
     h.shutdown();
-    assert_eq!(folders(&store), Vec::<String>::new());
+    assert_eq!(entries(&store), Vec::<String>::new(), "gone with its process");
 }

@@ -32,10 +32,11 @@ feature: a player installs yours by choice.
   is the program the player switched on (the SHA-256 shown); one
   replaced since is not run until the player's Look again reads the
   folder. On macOS and Linux it runs a private copy of exactly the bytes
-  it hashed, from a folder of the game's own: your working folder is your
-  plugin's folder, but your executable's own path is not, so find your
-  files from the working folder (or the folders the game gives you), not
-  beside your executable.
+  it hashed, under your executable's own file name, from a folder of the
+  game's own that exists while your plugin runs: your working folder is
+  your plugin's folder, and your program's file name is its own, but its
+  folder is not, so find your files from the working folder (or the
+  folders the game gives you), not beside your executable.
 - **Every capability is optional.** Implement what your source does:
   `open` (resolve what the player gives: a folder, a link, text),
   `search` (with filters you declare), `browse`, `describe` (an item's

@@ -35,8 +35,11 @@ pub(crate) struct Connection {
     stderr: Arc<Mutex<VecDeque<u8>>>,
     stderr_done: Arc<AtomicBool>,
     reaped: Option<ExitStatus>,
-    /// What a script was started from ([`Connection::start`]), let go
-    /// once it is reaped: its interpreter reads its file as it runs.
+    /// What it was started from ([`Connection::start`]), let go once it
+    /// is reaped: on Linux a process knows its own program by
+    /// `/proc/self/exe`, whose name a removed file loses (`current_exe`
+    /// then says `… (deleted)`), and a script's interpreter reads its file
+    /// as it runs.
     _program: Option<Program>,
 }
 
@@ -141,15 +144,12 @@ impl Connection {
     }
 
     /// Starts `program` ([`prepare`]) in `dir` as [`Connection::spawn`]
-    /// does. A program the system loaded is let go at once (on Unix its
-    /// private copy removed: the process keeps its file); a script is kept
-    /// until the process is reaped, its interpreter reading it as it runs;
-    /// on Windows the file is held while the process runs.
+    /// does, keeping it until the process is reaped: on Unix its private
+    /// copy stays where the process can find itself, on Windows the file
+    /// stays held.
     pub(crate) fn start(program: Program, dir: &Path) -> std::io::Result<Connection> {
         let mut connection = Connection::spawn(program.path(), dir)?;
-        if program.kept_while_running() {
-            connection._program = Some(program);
-        }
+        connection._program = Some(program);
         Ok(connection)
     }
 
@@ -215,8 +215,8 @@ impl Drop for Connection {
 }
 
 /// The program a plugin is started from: exactly the bytes the player's
-/// switch was given for, hashed ([`prepare`]; round SF), let go once
-/// started ([`Connection::start`]).
+/// switch was given for, hashed ([`prepare`]; round SF), kept by its
+/// [`Connection`] until the process is reaped ([`Connection::start`]).
 pub(crate) struct Program {
     path: std::path::PathBuf,
     /// Unix: the private copy's folder, removed when dropped.
@@ -232,22 +232,6 @@ pub(crate) struct Program {
 impl Program {
     pub(crate) fn path(&self) -> &Path {
         &self.path
-    }
-
-    /// Whether it is kept while its process runs: on Windows always (the
-    /// file held), on Unix where it is a script (`#!`).
-    fn kept_while_running(&self) -> bool {
-        #[cfg(windows)]
-        {
-            true
-        }
-        #[cfg(not(windows))]
-        {
-            let mut head = [0u8; 2];
-            std::fs::File::open(&self.path)
-                .and_then(|mut f| f.read_exact(&mut head))
-                .is_ok_and(|()| head == *b"#!")
-        }
     }
 }
 
@@ -266,10 +250,12 @@ impl Drop for Program {
 ///
 /// - **macOS and Linux**: copied into `scratch` (a new folder of the
 ///   store's, the cache folder's `sources/`, made readable by the player
-///   alone), the copy hashed, and the copy started, removed as soon as
-///   it started (a script once its process is reaped; after a crash, the
+///   alone), the copy, under the executable's own file name, hashed and
+///   started, and removed once its process is reaped (after a crash, the
 ///   store's folder is emptied at the next start, `--source-check`'s by
-///   the cache's rules). A
+///   the cache's rules). Kept while it runs: on Linux a process finds
+///   itself by `/proc/self/exe`, which for a removed file names nothing
+///   (`current_exe` says `… (deleted)`). A
 ///   program replaced after the hash is not what runs; one replaced
 ///   during the copy does not match and is not started. The copy keeps
 ///   the file's extended attributes (macOS's `std::fs::copy` clones it or

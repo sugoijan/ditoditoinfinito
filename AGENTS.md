@@ -1780,9 +1780,10 @@ Rust and the browser are implementation details, not advertised features.
   token among them, the system's kept), its executable hashed again before each start and not run where it is
   not the program hashed (`Stop::ProgramChanged`: off for the run until
   the folder is read again), exactly the bytes hashed started since round
-  SF (`process::prepare`: on macOS and Linux a private copy in the
-  store's folder, hashed, started and removed; on Windows the file held
-  open sharing reading alone while it runs),
+  SF (`process::prepare`: on macOS and Linux a private copy under its
+  own file name in the store's folder, hashed, started and removed once
+  its process is reaped; on Windows the file held open sharing reading
+  alone while it runs),
   on a thread of its own (`supervisor`: every message held to the
   limits and its operation's order, stopped and reaped when silent 30 s
   in an operation, a search past 60 s, a cancel past 5 s, a shutdown
