@@ -1574,6 +1574,113 @@ pub(crate) mod room {
         assert_eq!(asked.borrow().len(), 3);
     }
 
+    /// Round SF (round RM's hole): someone let in, who left and was then
+    /// timed out or banned on Twitch, came back within the five minutes
+    /// the room keeps its answer about them and was let in on it, since
+    /// the clear was heard while they were not in the room (and the
+    /// device names nobody to the room who is not in it). The clear now
+    /// waits on the device for those five minutes: back in the room, they
+    /// are asked about at once and removed. Nothing is asked while they
+    /// are away, nor past the five minutes (the room asks Twitch at their
+    /// join by itself then).
+    #[test]
+    fn a_clear_heard_while_away_is_asked_when_they_come_back() {
+        use crate::state::room::CLEARS_WAIT_MS;
+        use crate::state::twitch::{Cleared, note_cleared};
+        use std::cell::RefCell;
+        use std::rc::Rc;
+        let clock = ManualClock::new(1_000);
+        let server = room_of(&clock, &["carol"]);
+        let asked: Rc<RefCell<Vec<String>>> = Rc::default();
+        let with_recheck = |who: &'static str| -> SharedOnline {
+            let mut inner = handler_of(&server, who);
+            let s = server.clone();
+            let log = asked.clone();
+            signed_in(Box::new(move |req| {
+                if req.path == "/rooms/Room000001/recheck" {
+                    let b: serde_json::Value =
+                        serde_json::from_str(req.body.as_deref().unwrap_or("{}")).unwrap();
+                    let user = b["user_id"].as_str().unwrap_or_default().to_string();
+                    log.borrow_mut().push(format!("{who}:{user}"));
+                    let removed = !s.borrow_mut().sweep().is_empty();
+                    return ok(if removed {
+                        r#"{"outcome":"removed"}"#
+                    } else {
+                        r#"{"outcome":"not_listed"}"#
+                    });
+                }
+                inner(req)
+            }))
+        };
+        let mut alice = client(&server, with_recheck("alice"), "alice", 1_000);
+        let mut bob = client(&server, with_recheck("bob"), "bob", 1_000);
+        tick(&clock, &mut [&mut alice, &mut bob], 400);
+        let me = alice.me();
+        server
+            .borrow_mut()
+            .set_twitch(
+                me,
+                Some(ddi_room::TwitchSetting {
+                    by: me,
+                    mirror: ddi_room::TwitchMirror::Bans,
+                    chat: ddi_room::TwitchChat::Emotes,
+                    user_id: "dev-alice".into(),
+                    login: "alice".into(),
+                }),
+            )
+            .unwrap();
+        tick(&clock, &mut [&mut alice, &mut bob], 400);
+        let heard = |user: &str| {
+            note_cleared(Cleared {
+                room: "Room000001".into(),
+                channel_id: "dev-alice".into(),
+                user_id: user.into(),
+            })
+        };
+        let present = |who: &str| {
+            server
+                .borrow()
+                .state()
+                .member_by_identity(&Identity::new(format!("dev:{who}")))
+                .is_some_and(|m| !m.left)
+        };
+        // Bob leaves; timed out on Twitch while away: heard, nothing asked.
+        bob.leave();
+        tick(&clock, &mut [&mut alice, &mut bob], 400);
+        assert!(!present("bob"), "bob left");
+        heard("dev-bob");
+        tick(&clock, &mut [&mut alice], 400);
+        assert!(asked.borrow().is_empty(), "nobody named while away: {:?}", asked.borrow());
+        // Back within the five minutes, let in on the answer the room kept
+        // (the fake lets him in; Twitch lists him from now on).
+        clock.advance(60_000);
+        server
+            .borrow_mut()
+            .join(Identity::new("dev:bob"), "bob", Intent::Play)
+            .unwrap();
+        server.borrow_mut().bar(&Identity::new("dev:bob"), true);
+        tick(&clock, &mut [&mut alice], 400);
+        assert_eq!(*asked.borrow(), ["alice:dev-bob"], "asked once he is back");
+        assert!(!present("bob"), "removed");
+        // Carol leaves, is heard, and comes back past the five minutes:
+        // nothing is asked (the room asks Twitch at that join itself).
+        let carol = carol_id(&server);
+        server
+            .borrow_mut()
+            .authority(ddi_room::Command::Remove { participant: carol })
+            .unwrap();
+        tick(&clock, &mut [&mut alice], 400);
+        heard("dev-carol");
+        tick(&clock, &mut [&mut alice], 400);
+        tick(&clock, &mut [&mut alice], CLEARS_WAIT_MS);
+        server
+            .borrow_mut()
+            .join(Identity::new("dev:carol"), "carol", Intent::Play)
+            .unwrap();
+        tick(&clock, &mut [&mut alice], 400);
+        assert_eq!(asked.borrow().len(), 1, "{:?}", asked.borrow());
+    }
+
     fn carol_id(server: &SharedFake) -> ddi_room::ParticipantId {
         server
             .borrow()

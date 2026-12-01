@@ -106,6 +106,14 @@ pub const SPOTLIGHT_REST_MS: u64 = 3_000;
 /// socket's first snapshot).
 pub const LEAVE_WAIT_MS: u64 = 10_000;
 
+/// Round SF: how long a user's clear heard for someone not in the room
+/// waits on this device for them to come back
+/// ([`RoomClient::recheck_cleared`]): the five minutes the server keeps
+/// its mirror's answer about a person (`ANSWER_KEPT_MS` in the server's
+/// `twitch.rs`; the privacy note's "five minutes at most"). Past them the
+/// room asks Twitch at their next join by itself.
+pub const CLEARS_WAIT_MS: u64 = 5 * 60 * 1_000;
+
 /// The stage id the spotlight's upload and download go under (stages are
 /// numbered from 1): the server's grant for "no stage" (M7b).
 pub const SPOTLIGHT: StageId = StageId(0);
@@ -1445,6 +1453,12 @@ pub struct RoomClient {
     /// is driven until the room has read their Leave, [`LEAVE_WAIT_MS`]
     /// at most.
     left_at: Option<u64>,
+    /// Round SF: user's clears heard for people not in the room then
+    /// (their Twitch user id, when heard), asked of the room only once
+    /// they are in it again ([`Self::recheck_cleared`]), within
+    /// [`CLEARS_WAIT_MS`]; in memory alone, at most
+    /// [`crate::state::twitch::CLEARED_KEPT`].
+    clears_waiting: Vec<(String, u64)>,
     mirror: Mirror,
     me: ParticipantId,
     picks: BTreeMap<ContentId, Picked>,
@@ -2293,6 +2307,7 @@ impl RoomClient {
             ready_asked: None,
             link_seen: LinkState::Joining,
             left_at: None,
+            clears_waiting: Vec::new(),
             mirror: Mirror::new(),
             me,
             picks: BTreeMap::new(),
@@ -3324,14 +3339,26 @@ impl RoomClient {
     /// who set it, and the person is in the room (not left, not the one
     /// who set it, never a bot). Nothing in CPU practice (no online room)
     /// or once this player left; the server decides by asking Twitch.
-    fn recheck_cleared(&mut self) {
+    ///
+    /// Round SF: one heard while the person was not in the room (they
+    /// left, then were timed out or banned) waits on this device, in
+    /// memory, for [`CLEARS_WAIT_MS`]: the room keeps its answer about a
+    /// person that long, and would let them back in on it; once they are
+    /// in the room again within it, the room is asked to check them as
+    /// for one heard then. Nobody is named to the room while they are not
+    /// in it.
+    fn recheck_cleared(&mut self, now_ms: u64) {
         let Some(room) = self.online_link().map(|l| l.room_id().to_string()) else {
             return;
         };
         let cleared = crate::state::twitch::take_cleared(&room);
-        if cleared.is_empty() || self.left_at.is_some() {
+        self.clears_waiting
+            .retain(|(_, at)| now_ms.saturating_sub(*at) < CLEARS_WAIT_MS);
+        if (cleared.is_empty() && self.clears_waiting.is_empty()) || self.left_at.is_some() {
             return;
         }
+        // The mirror off: nothing waits either.
+        let mut waiting = std::mem::take(&mut self.clears_waiting);
         let Some(t) = self.twitch().filter(|t| t.mirror.on()) else {
             return;
         };
@@ -3344,11 +3371,30 @@ impl RoomClient {
                         .is_some_and(|u| u == user_id)
             })
         };
-        let asked: Vec<String> = cleared
-            .into_iter()
-            .filter(|c| c.channel_id == t.user_id && in_room(&c.user_id))
-            .map(|c| c.user_id)
-            .collect();
+        let setter = t.user_id.clone();
+        let mut asked: Vec<String> = Vec::new();
+        for c in cleared {
+            if c.channel_id != t.user_id || c.user_id == setter {
+                continue;
+            }
+            if in_room(&c.user_id) {
+                asked.push(c.user_id);
+            } else {
+                waiting.retain(|(u, _)| *u != c.user_id);
+                waiting.push((c.user_id, now_ms));
+            }
+        }
+        waiting.retain(|(u, _)| {
+            if in_room(u) {
+                asked.push(u.clone());
+                false
+            } else {
+                true
+            }
+        });
+        let over = waiting.len().saturating_sub(crate::state::twitch::CLEARED_KEPT);
+        waiting.drain(..over);
+        self.clears_waiting = waiting;
         if let Some(l) = self.online_link_mut() {
             for user_id in asked {
                 l.recheck(&user_id);
@@ -3874,7 +3920,7 @@ impl RoomClient {
         if self.is_online() {
             crate::state::twitch::keep_room_chat(self.chat_kept_in(&settings).as_ref(), now_ms);
         }
-        self.recheck_cleared();
+        self.recheck_cleared(now_ms);
         self.read_live();
         self.tell_spotlight();
         self.sync_preload(&settings);

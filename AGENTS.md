@@ -1178,7 +1178,9 @@ Rust and the browser are implementation details, not advertised features.
   whose tick asks the room to check that person again where its mirror
   is on and they are in the room (`RoomClient::recheck_cleared`,
   `OnlineLink::recheck`, `POST <api>/rooms/<id>/recheck {user_id}`,
-  once a person in 15 s); the server asks Twitch itself and removes
+  once a person in 15 s; since round SF one heard while they were away
+  waits on the device, in memory, and is asked once they are back within
+  the five minutes the room keeps its answer, `CLEARS_WAIT_MS`); the server asks Twitch itself and removes
   them as the mirror does. It works only while a device in the room
   shows the room's chat.
   Parts of a frame timed for a shell's frame recorder (`perf.rs`: a

@@ -28,7 +28,9 @@
 //!   someone's messages were cleared in the room's channel (a ban or a
 //!   timeout); the room's client takes it ([`take_cleared`]) and, where
 //!   the room's Twitch mirror is on and that person is in the room, asks
-//!   the server to check them again (`POST /rooms/<id>/recheck`).
+//!   the server to check them again (`POST /rooms/<id>/recheck`); one
+//!   heard while they were away is asked once they are back within five
+//!   minutes (round SF, `crate::state::room::CLEARS_WAIT_MS`).
 
 use std::cell::Cell;
 

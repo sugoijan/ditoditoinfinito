@@ -2421,3 +2421,56 @@ choice in `desktops_private_room_asks_for_the_bans_at_creation_and_the_room_is_m
 (`screens/room_tests.rs`); the `qps-ploc` walk over the host's line,
 its button, More and the members' line. `FakeServer::end_twitch` is
 the server's end as the fakes see it.
+
+## Round SF (2026-12-01): a timeout heard while someone was away
+
+Round RM found the hole round RT left: the room keeps its mirror's answer
+about a person for five minutes, and a device names only people in the
+room to it (the privacy note: "It does this only for someone who is in
+the room"). Someone let in, who left, was then timed out or banned on
+Twitch while away, and came back within the five minutes was let in on
+the answer kept: the clear was heard, but nobody was asked about. Round
+SD chose that one who leaves by themselves keeps their answer (forgetting
+it would let anyone spend the setter's Twitch calls by leaving and
+joining again), so the server's side stays as it is.
+
+**The fix, on the device** (`RoomClient::recheck_cleared`): a clear heard
+in the setter's channel for someone not in the room then waits on this
+device, in memory, for `CLEARS_WAIT_MS` (the five minutes the room keeps
+its answer; at most `twitch::CLEARED_KEPT`, 32, the oldest going), and
+is asked of the room (`POST /rooms/<id>/recheck`, the same route, limits
+and once a person in 15 s) as soon as that person is in the room again;
+the room asks Twitch and removes them. Past the five minutes the room asks
+Twitch at their join by itself. Nobody is named to the room while they
+are not in it, so the privacy note stays true as written; what the room
+learns is what it learned before. They are in the room for the moment
+between their join and the recheck's answer (a tick and a call to
+Twitch), and the others see them come and go. Like round RT, it works
+only while a device in the room shows the room's chat, and only on the
+device that heard the clear.
+
+The brief asked instead that the server forget the kept answer for one
+not in the room when a clear is heard: that needs a device to name to
+the room someone who is not in it, which the privacy note says it does
+not do. That is the maintainer's to decide (a sentence of the note in
+both languages); the server would then forget the answer in
+`recheck_target`'s `None` case rather than answer `not_present`.
+
+**Tests.** Game (`ddi-ui`): `a_clear_heard_while_away_is_asked_when_they_come_back`
+(over the fake server: nothing asked while bob is away; asked and
+removed once back; nothing past the five minutes). Server
+(`live/tests/mirror.rs`): `one_timed_out_while_away_is_let_back_in_and_removed_by_a_recheck`,
+the server's half as it was and stays.
+
+**Desktop's online tests** (`crates/desktop/tests/online.rs`, run against
+a local server) had rotted with round RD (game `e1535f04`, server
+`8fff053`, 2026-11-25): making a private room signs in with the host's
+permissions (`purpose=host`), so that sign-in makes the person's Twitch
+link, and the tests gave the fake Twitch's lists only at later trips that
+no longer happen (the room starts with its bans on). Eve was let in on an
+empty list; the feature was sound. The tests now give the lists at the
+host's sign-in, play the host's trip of a signed-in person's Private
+room, use the device's own chat permission for the chat (the room's chat
+asks nothing of its host), and expect `scope_missing` for the chat's
+subscription where the device has no chat permission. Back-to-back runs
+can meet the sign-in attempts' limit (`429`); a minute apart they pass.
