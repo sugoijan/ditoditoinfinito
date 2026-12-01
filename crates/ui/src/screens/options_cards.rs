@@ -487,41 +487,38 @@ impl OptionsScreen {
     /// What row `o`'s card shows of its choice, from `rows` (every row
     /// shown).
     fn art_of(&self, o: &OptionDef, rows: &[OptionDef]) -> Option<Art> {
-        {
-            let tile = self
-                .pictures
-                .as_ref()
-                .filter(|_| self.data.choosers.contains(&o.id))
-                .and_then(|f| f(&o.id, rows));
-            let made = match tile {
-                Some((tile, natural)) => match tile.picture {
-                    Picture::Still(sp) => Some(Art::Still {
-                        still: Box::new(Still {
-                            source: source(&o.id),
-                            settings: sp.settings,
-                            phrase: sp.phrase,
-                            size: [0, 0],
-                            live: false,
-                            generated: sp.generated,
-                        }),
-                        over: sp.over,
-                        natural,
+        let tile = self
+            .pictures
+            .as_ref()
+            .filter(|_| self.data.choosers.contains(&o.id))
+            .and_then(|f| f(&o.id, rows));
+        match tile {
+            Some((tile, natural)) => match tile.picture {
+                Picture::Still(sp) => Some(Art::Still {
+                    still: Box::new(Still {
+                        source: source(&o.id),
+                        settings: sp.settings,
+                        phrase: sp.phrase,
+                        size: [0, 0],
+                        live: false,
+                        generated: sp.generated,
                     }),
-                    Picture::Drawn(draw) => Some(Art::Drawn { draw, on: true }),
-                    // Its picture standing still (a card never moves).
-                    Picture::Moving(moving) => Some(Art::Drawn {
-                        draw: Rc::new(move |env, size, cx| moving(env, size, 0.0, cx)),
-                        on: true,
-                    }),
-                },
-                None => super::super::options_cards_art::toggle(&o.id)
-                    .filter(|_| is_switch(o))
-                    .map(|draw| Art::Drawn {
-                        draw,
-                        on: o.index == 1,
-                    }),
-            };
-            made
+                    over: sp.over,
+                    natural,
+                }),
+                Picture::Drawn(draw) => Some(Art::Drawn { draw, on: true }),
+                // Its picture standing still (a card never moves).
+                Picture::Moving(moving) => Some(Art::Drawn {
+                    draw: Rc::new(move |env, size, cx| moving(env, size, 0.0, cx)),
+                    on: true,
+                }),
+            },
+            None => super::super::options_cards_art::toggle(&o.id)
+                .filter(|_| is_switch(o))
+                .map(|draw| Art::Drawn {
+                    draw,
+                    on: o.index == 1,
+                }),
         }
     }
 
