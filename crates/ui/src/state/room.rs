@@ -3336,15 +3336,19 @@ impl RoomClient {
         let Some(t) = self.twitch().filter(|t| t.mirror.on()) else {
             return;
         };
-        let in_room = |user_id: &str| {
-            self.state().members.values().any(|m| {
-                !m.left
-                    && m.id != t.by
-                    && m.identity()
-                        .and_then(|i| crate::state::twitch::user_id_of(i.as_str()))
-                        .is_some_and(|u| u == user_id)
+        // The Twitch user ids of those in the room (never the one who set
+        // it), read once for every clear heard and waiting.
+        let present: BTreeSet<String> = self
+            .state()
+            .members
+            .values()
+            .filter(|m| !m.left && m.id != t.by)
+            .filter_map(|m| {
+                m.identity()
+                    .and_then(|i| crate::state::twitch::user_id_of(i.as_str()))
             })
-        };
+            .collect();
+        let in_room = |user_id: &str| present.contains(user_id);
         let setter = t.user_id.clone();
         let mut asked: Vec<String> = Vec::new();
         for c in cleared {

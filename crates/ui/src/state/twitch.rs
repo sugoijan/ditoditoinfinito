@@ -499,11 +499,20 @@ pub fn keep_room_chat(want: Option<&KeptChat>, now_ms: u64) {
     });
 }
 
+#[cfg(test)]
+thread_local! {
+    /// The identities [`user_id_of`] read on this thread, for the tests
+    /// that count a room's work (TESTING ONLY).
+    pub(crate) static USER_IDS_READ: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+}
+
 /// A person's Twitch user id from their game identity, as the server reads
 /// it: `twitch:<id>`'s id; a development person's (`dev:<name>`, the
 /// local server's development provider) `dev-<name>`, which only the
 /// server's fake Twitch knows. None for a bot.
 pub fn user_id_of(player_id: &str) -> Option<String> {
+    #[cfg(test)]
+    USER_IDS_READ.with(|n| n.set(n.get() + 1));
     if let Some(id) = player_id.strip_prefix("twitch:") {
         return Some(id.to_string());
     }

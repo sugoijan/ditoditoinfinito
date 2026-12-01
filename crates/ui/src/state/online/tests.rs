@@ -1681,6 +1681,48 @@ pub(crate) mod room {
         assert_eq!(asked.borrow().len(), 1, "{:?}", asked.borrow());
     }
 
+    /// Efficiency (simplify 4): with clears waiting for people away, a
+    /// tick reads each member's identity once, not once a waiting clear.
+    #[test]
+    fn a_tick_reads_each_members_identity_once_however_many_clears_wait() {
+        use crate::state::twitch::{Cleared, USER_IDS_READ, note_cleared};
+        let clock = ManualClock::new(1_000);
+        let server = room_of(&clock, &["bob", "carol", "dave", "erin"]);
+        let mut alice = client(&server, person(&server, "alice"), "alice", 1_000);
+        tick(&clock, &mut [&mut alice], 400);
+        let me = alice.me();
+        server
+            .borrow_mut()
+            .set_twitch(
+                me,
+                Some(ddi_room::TwitchSetting {
+                    by: me,
+                    mirror: ddi_room::TwitchMirror::Bans,
+                    chat: ddi_room::TwitchChat::Emotes,
+                    user_id: "dev-alice".into(),
+                    login: "alice".into(),
+                }),
+            )
+            .unwrap();
+        tick(&clock, &mut [&mut alice], 400);
+        // Three people heard who are not in the room: their clears wait.
+        for user in ["dev-x1", "dev-x2", "dev-x3"] {
+            note_cleared(Cleared {
+                room: "Room000001".into(),
+                channel_id: "dev-alice".into(),
+                user_id: user.into(),
+            });
+        }
+        tick(&clock, &mut [&mut alice], 400);
+        USER_IDS_READ.with(|n| n.set(0));
+        clock.advance(100);
+        alice.tick(ddi_room::Clock::now(&clock).0);
+        let read = USER_IDS_READ.with(|n| n.get());
+        eprintln!("identities read in one tick: {read}");
+        // Bob, carol, dave and erin (never alice, who set it).
+        assert_eq!(read, 4);
+    }
+
     fn carol_id(server: &SharedFake) -> ddi_room::ParticipantId {
         server
             .borrow()
