@@ -120,7 +120,7 @@ fn the_hosts_pop_ups_and_a_room_handed_over() {
         assert!(seen(&asked, |p| drawn(p, size, [0.3, 0.35, 0.7, 0.65])));
         key(&mut scene.people[0].ui, "Escape", 0.5);
         assert_eq!(top(&scene, 0), "select");
-        // The owner's Players pop-up, then Host options.
+        // The owner's Players pop-up, then Roles (Host options before).
         open_players(&mut scene.people[0].ui);
         assert_eq!(top(&scene, 0), "room-players", "{lang} {size:?}");
         assert!(scene.people[0].ui.actor("HostOptions").is_some());
@@ -129,29 +129,24 @@ fn the_hosts_pop_ups_and_a_room_handed_over() {
         assert!(seen(&players, |p| drawn(p, size, [0.3, 0.3, 0.7, 0.7])));
         tap(&mut scene.people[0].ui, "HostOptions", 0.6);
         assert_eq!(top(&scene, 0), "room-host", "{lang} {size:?}");
-        // (A phone shows the first rows; the rest scroll.)
-        for name in ["Dec.leaves", "Inc.leaves", "CoHost.2", "MakeHost.2"] {
+        // Roles: the people alone (round ST3: If the host leaves is This
+        // room's). (A phone shows the first rows; the rest scroll.)
+        for name in ["CoHost.2", "MakeHost.2"] {
             let b = scene.people[0].ui.bounds(name).unwrap_or_else(|| panic!("{name}"));
             assert!(
                 b[0] >= 0.0 && b[1] >= 0.0 && b[2] > b[0] && b[3] > b[1],
                 "{name} {b:?} {lang} {size:?}"
             );
         }
+        assert!(scene.people[0].ui.actor("Dec.leaves").is_none());
         shot(&mut scene, 0, "host-1-options");
-        // The other value, said.
-        tap(&mut scene.people[0].ui, "Inc.leaves", 0.3);
-        scene.run(0.5);
-        assert_eq!(view(&scene, 2).host_leaves.as_deref(), Some("close"));
-        shot(&mut scene, 0, "host-2-options-close");
-        tap(&mut scene.people[0].ui, "Dec.leaves", 0.3);
-        scene.run(0.5);
         // A member's Players pop-up: the line, no controls.
         open_players(&mut scene.people[2].ui);
         assert!(scene.people[2].ui.actor("HostOptions").is_none());
         assert!(scene.people[2].ui.actor("Person.1").is_none());
         shot(&mut scene, 2, "host-3-member-players");
         tap(&mut scene.people[2].ui, "Close", 0.5);
-        // A co-host's Host options (round B1): Let play for the one held
+        // A co-host's Roles (round B1): Let play for the one held
         // to watching, nothing of the owner's.
         open_players(&mut scene.people[1].ui);
         assert!(scene.people[1].ui.actor("HostOptions").is_some(), "{lang} {size:?}");

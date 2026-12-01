@@ -18,7 +18,7 @@ fn the_practice_room_draws_its_parts_inside_the_window() {
     for _ in 0..60 {
         ui.update(1.0 / 60.0);
     }
-    // Song select at once: the Rules stay behind their button.
+    // Song select at once: the room's settings stay behind their button.
     assert_eq!(ui.layers().last().unwrap().name, "select");
     let pixels = pictures.shot(&mut ui, size, "room.ppm");
     assert_eq!(env.state.borrow().screen, "select");
@@ -26,13 +26,13 @@ fn the_practice_room_draws_its_parts_inside_the_window() {
     assert_eq!(view.phase, "lobby");
     assert!(view.host);
     assert_eq!(view.status, "Pick a song to start the match.");
-    // The header is singleplayer's: Rules a footer link, no Players
-    // button (follow-up round F).
+    // The header is singleplayer's: Room settings a footer link (in
+    // Rules' place since round ST3), no Players button (follow-up round F).
     assert!(ui.bounds("Room.Players").is_none());
-    assert!(ui.bounds("Room.Rules").is_some_and(|b| b[1] > 600.0));
+    assert!(ui.bounds("Room.Settings").is_some_and(|b| b[1] > 600.0));
     for name in [
         "Back",
-        "Room.Rules",
+        "Room.Settings",
         "More",
         "Info",
         "Room.Status",

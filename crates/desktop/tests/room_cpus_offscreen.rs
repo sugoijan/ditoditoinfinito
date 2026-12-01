@@ -19,15 +19,35 @@ use ddi_room::{Identity, Intent, ManualClock, RoomPolicy};
 use common::online::{ROOM, Scene, Songs, drawn, keep, library, person};
 use common::ui::tap;
 
-/// Opens the Rules pop-up on `ui`: its link in the footer, or More's
-/// item where the footer has no room for it (a phone).
-fn open_rules(ui: &mut ddi_ui::Ui) {
-    if ui.actor("Room.Rules").is_some() {
-        tap(ui, "Room.Rules", 0.6);
-    } else {
-        tap(ui, "More", 0.6);
-        tap(ui, "Item.rules", 0.6);
-    }
+/// Settings → This room's CPU opponents (round ST3; the Rules pop-up's
+/// rows before): This room by the room's key R, then its CPU card's
+/// button, the roster's dialog.
+fn open_roster(ui: &mut ddi_ui::Ui, env: &ddi_ui::screens::Env) {
+    common::ui::key(ui, "KeyR", "r");
+    common::ui::frames(ui, 0.8);
+    let i = env
+        .state
+        .borrow()
+        .option_rows
+        .iter()
+        .position(|r| r == ddi_ui::screens::options_room::CPUS)
+        .expect("the CPU opponents' card");
+    tap(ui, &format!("Option{i}.Button0"), 0.6);
+}
+
+/// The bar's Apply (its last button), then back to the room.
+fn apply(ui: &mut ddi_ui::Ui, env: &ddi_ui::screens::Env) {
+    let i = env
+        .state
+        .borrow()
+        .option_rows
+        .iter()
+        .position(|r| r == ddi_ui::screens::options_room::APPLY)
+        .expect("the bar");
+    let last = (0..4).filter(|k| ui.actor(&format!("Option{i}.Button{k}")).is_some()).count() - 1;
+    tap(ui, &format!("Option{i}.Button{last}"), 0.6);
+    common::ui::key(ui, "Escape", "Escape");
+    common::ui::frames(ui, 0.8);
 }
 
 #[test]
@@ -69,7 +89,10 @@ fn an_online_rooms_cpus_on_its_rules_and_its_players() {
         // measured text as a frame is drawn (Rules is one since follow-up
         // round F), so their boxes are where a person would tap.
         let _ = pictures.draw(&mut scene.people[0].ui, size);
-        open_rules(&mut scene.people[0].ui);
+        {
+            let p = &mut scene.people[0];
+            open_roster(&mut p.ui, &p.env);
+        }
         assert!(scene.people[0].ui.actor("AddRandom").is_some(), "the roster's rows");
         for _ in 0..3 {
             tap(&mut scene.people[0].ui, "AddRandom", 0.3);
@@ -79,7 +102,11 @@ fn an_online_rooms_cpus_on_its_rules_and_its_players() {
             assert!(drawn(&pixels, size, [0.3, 0.3, 0.7, 0.7]));
         }
         assert!(scene.people[0].ui.actor("Cpu2.Stars").is_some(), "three CPUs as stars");
-        tap(&mut scene.people[0].ui, "Apply", 0.6);
+        tap(&mut scene.people[0].ui, "Done", 0.6);
+        {
+            let p = &mut scene.people[0];
+            apply(&mut p.ui, &p.env);
+        }
         scene.run(2.0);
         let roster = server.borrow().state().next.rules.cpu.roster.clone();
         assert_eq!(roster.len(), 3);
