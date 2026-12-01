@@ -97,6 +97,28 @@ fn a_simfile_s_plan_is_a_device_s_for_every_chart() {
     }
 }
 
+/// A chart found by the digest the room's content names: only as a
+/// digest is written (32 lowercase hex digits), the same chart a device
+/// finds by its digest; another spelling of the same number names none.
+#[test]
+fn a_chart_is_found_by_its_digest_as_written() {
+    let (_, song) = beatucada();
+    for c in 0..song.charts.len() {
+        let d = song.chart_digest(c);
+        let first = (0..song.charts.len()).find(|&i| song.chart_digest(i) == d);
+        assert_eq!(share::chart_of(&song, &d.to_string()), first, "chart {c}");
+        assert_eq!(share::chart_with_digest(&song, d), first, "chart {c}");
+        let upper = d.to_string().to_uppercase();
+        if upper != d.to_string() {
+            assert_eq!(share::chart_of(&song, &upper), None, "chart {c}");
+        }
+        let signed = format!("+{}", &d.to_string()[1..]);
+        assert_eq!(share::chart_of(&song, &signed), None);
+    }
+    assert_eq!(share::chart_of(&song, "7"), None);
+    assert_eq!(share::chart_of(&song, ""), None);
+}
+
 /// A song whose files sit above its folder is shared under `__up__/`
 /// (`ddi_library::share::share_path`): its chart is read there.
 #[test]

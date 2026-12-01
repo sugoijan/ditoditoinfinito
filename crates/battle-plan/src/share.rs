@@ -20,7 +20,7 @@
 //! The parsed song ([`read_song`]) is what a later check of a report
 //! against the chart would read again: nothing of it is kept here.
 
-use ddi_chart::Song;
+use ddi_chart::{ChartDigest, Song};
 pub use ddi_library::manifest::ManifestEntry;
 use ddi_library::path::RelPath;
 use ddi_room::ContentId;
@@ -261,9 +261,21 @@ pub fn read_song(entry: &ManifestEntry, file: &ChartFile, bytes: &[u8]) -> Resul
 }
 
 /// The index of `song`'s chart whose digest is `digest` (as the room's
-/// content names it), if any.
+/// content names it, written as a digest is written: 32 lowercase hex
+/// digits), if any.
 pub fn chart_of(song: &Song, digest: &str) -> Option<usize> {
-    (0..song.charts.len()).find(|&c| song.chart_digest(c).to_string() == digest)
+    let d = digest
+        .parse::<ChartDigest>()
+        .ok()
+        .filter(|d| d.to_string() == digest)?;
+    chart_with_digest(song, d)
+}
+
+/// The index of `song`'s chart whose digest is `digest`, if any: a
+/// shared song's chart, as a member's device and the room's server find
+/// it.
+pub fn chart_with_digest(song: &Song, digest: ChartDigest) -> Option<usize> {
+    (0..song.charts.len()).find(|&c| song.chart_digest(c) == digest)
 }
 
 /// Stage battle plan of `song`'s chart whose digest is the stage's

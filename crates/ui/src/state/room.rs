@@ -544,9 +544,7 @@ pub fn prepare_chart(
 ) -> Result<usize, LoadProblem> {
     if job.share.is_some() {
         let digest = job.digest.ok_or(LoadProblem::Changed)?;
-        return (0..song.charts.len())
-            .find(|i| song.chart_digest(*i) == digest)
-            .ok_or(LoadProblem::Changed);
+        return ddi_battle_plan::share::chart_with_digest(song, digest).ok_or(LoadProblem::Changed);
     }
     if job.cpus {
         check_chart(song, job.chart, job.digest, log)?;
