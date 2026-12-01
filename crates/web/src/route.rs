@@ -283,7 +283,10 @@ impl Route {
                     .and_then(|c| c.parse().ok())
                     .unwrap_or(0),
             },
-            "options" => Route::Options,
+            // Settings (round ST1): `#/settings`; `#/options`, its
+            // address before, still read (the router puts the new one in
+            // its place, `crate::router::Route::current`).
+            "settings" | "options" => Route::Options,
             "calibrate" => Route::Calibrate,
             "calibrate/run" => Route::CalibrateRun {
                 mode: params
@@ -413,7 +416,7 @@ impl Route {
                 format!("#/edit?song={}&chart={chart}", percent_encode(song))
             }
             Route::Shared { id } => format!("#/s/{id}"),
-            Route::Options => "#/options".into(),
+            Route::Options => "#/settings".into(),
             Route::Calibrate => "#/calibrate".into(),
             Route::CalibrateRun {
                 mode,
@@ -830,6 +833,19 @@ mod tests {
         assert_eq!(Route::parse("#/experimental?mprules=1"), Route::Experimental);
         assert!(has_bars(&route));
         assert_eq!(fallback_parent(route), Route::Home);
+    }
+
+    /// Settings (round ST1) at `#/settings`, its old address `#/options`
+    /// still read as it, with its testing parameters.
+    #[test]
+    fn settings_have_their_address_and_the_old_one_lands_there() {
+        assert_eq!(Route::parse("#/settings"), Route::Options);
+        assert_eq!(Route::Options.to_hash_with(""), "#/settings");
+        assert_eq!(Route::parse("#/options"), Route::Options);
+        assert_eq!(Route::parse("#/options?lang=ja"), Route::Options);
+        assert_eq!(Route::parse("#/settings?perf=1"), Route::Options);
+        assert!(has_bars(&Route::Options));
+        assert_eq!(fallback_parent(Route::Options), Route::Home);
     }
 
     #[test]

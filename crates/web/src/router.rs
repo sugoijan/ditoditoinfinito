@@ -31,6 +31,7 @@ impl Route {
         }
         multiplayer_params(&hash, at_load);
         lang_switch(&hash);
+        settings_address(&hash);
         Route::parse(&hash)
     }
 
@@ -42,6 +43,48 @@ impl Route {
     pub(crate) fn return_to(&self) {
         visit(&self.to_hash(), true);
     }
+}
+
+/// Settings' address before round ST1, `#/options` (with whatever it
+/// carries), replaced in place by `#/settings`: the same entry, the same
+/// way back.
+fn settings_address(hash: &str) {
+    let (path, query) = split_hash(hash);
+    if path.trim_start_matches('/') != "options" {
+        return;
+    }
+    let next = match query {
+        Some(q) => format!("#/settings?{q}"),
+        None => "#/settings".to_string(),
+    };
+    let Some(history) = web_sys::window().and_then(|w| w.history().ok()) else {
+        return;
+    };
+    let state = history_state();
+    let mut t = trail();
+    if let Some(last) = t.routes.last_mut() {
+        *last = next.clone();
+    }
+    put_trail(&state, &t);
+    let _ = history.replace_state_with_url(&state, "", Some(&next));
+    history_changed();
+}
+
+/// The current entry's address replaced by `next`, its way back kept (the
+/// results of a play left for Settings: their kept play's address in its
+/// place, so Back comes to them rather than to the play again).
+pub(crate) fn replace_here(next: &str) {
+    let Some(history) = web_sys::window().and_then(|w| w.history().ok()) else {
+        return;
+    };
+    let state = history_state();
+    let mut t = trail();
+    if let Some(last) = t.routes.last_mut() {
+        *last = next.to_string();
+    }
+    put_trail(&state, &t);
+    let _ = history.replace_state_with_url(&state, "", Some(next));
+    history_changed();
 }
 
 /// The names of the testing parameters kept for the session.
