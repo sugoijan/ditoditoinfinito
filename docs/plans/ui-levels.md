@@ -2750,13 +2750,13 @@ desktop offscreen on the test build (`costs`, `DDI_CARDS_COSTS=1`):
 | | Chrome WebGPU | Chrome WebGL2 | Firefox WebGL2 | Desktop (Metal) |
 |---|---|---|---|---|
 | Stills a page asks for | Gameplay 5 (Basic 3), Look 6 (Basic 4), the rest none | the same | the same | the same |
-| Gameplay's cards filled (the first section with stills) | 0.08–0.13 s, no frame over 17 ms (33 once) | 0.07–0.09 s, none over 33 | 0.05–0.10 s, longest 10–49 ms (one run 98) | 2.2 s cold, one 358 ms frame (the skin read and its textures uploaded, as Options' preview's first load was before); after, 0.01–0.12 s, longest 4–96 ms |
-| Look's (its Generated tiles wait for the music) | 0.09 s Basic; 0.49–0.6 s Advanced, none over 17 | 0.07 s; 0.43–0.49 s, none over 17 | 0.03–0.08 s Basic; 0.7–2.4 s Advanced, longest 11–51 ms | 0.01–0.3 s, longest 6–82 ms |
+| Gameplay's cards filled (the first section with stills) | 0.08–0.13 s, no frame over 17 ms (33 once) | 0.07–0.09 s, none over 33 | 0.05–0.37 s, longest 10–81 ms (over 50 ms in two runs of twelve) | 2.2 s cold, one 358 ms frame (the skin read and its textures uploaded, as Options' preview's first load was before); after, 0.01–0.12 s, longest 4–96 ms |
+| Look's (its Generated tiles wait for the music) | 0.09 s Basic; 0.49–0.6 s Advanced, none over 17 | 0.07 s; 0.43–0.49 s, none over 17 | 0.03–0.11 s Basic; 0.7–2.4 s Advanced, longest 11–51 ms | 0.01–0.3 s, longest 6–82 ms |
 | The same page before the warming (first build) | 0.35–0.5 s, longest 133–150 ms | 0.4–0.48 s, 133–150 ms | 0.65–2.2 s, 183–366 ms | — |
 | GPU held in Settings | one copy of Infinito, 78–93 MB | the same | 80–93 MB | 163 MB (one copy) |
 | A frame at rest on cards | 16.7 ms (vsync) | 16.7 | 8.7–12 ms mean | 2.4–4.8 ms mean |
 | The Preview opened (P) | 0.06–0.08 s, none over 17 | 0.1 s, one 83–100 ms frame | 0.2–0.33 s, one 190–300 ms frame | — |
-| The home idle (renderers made ahead, Look's picture) | none over 17 | 33 once | one 35–216 ms frame | — |
+| The home idle (renderers made ahead, Look's picture) | none over 17 | 33 once | one 35–250 ms frame | — |
 
 The cards fill well under CH5's chooser costs in every browser; nothing
 was lowered from what a page asks for. Left: the Preview's first opening
