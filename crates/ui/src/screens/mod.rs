@@ -105,6 +105,8 @@ pub mod options_room;
 pub mod options_shell;
 pub mod options_tree;
 #[cfg(test)]
+mod options_entries_tests;
+#[cfg(test)]
 mod options_rows_tests;
 #[cfg(test)]
 mod options_tests;

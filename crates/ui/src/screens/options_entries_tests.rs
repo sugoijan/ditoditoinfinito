@@ -1,0 +1,435 @@
+//! What every row of Settings opens and what its card shows, held to a
+//! record (`options_entries_before.tsv`): every row of every section at
+//! both levels, out of a room and in one (CPU practice, an online room's
+//! owner, co-host and guest), each row's whole definition by a digest, its
+//! kind of chooser, what [`super::options_choosers::entry`] gives it (the
+//! tiles, their words and stills, a dial's values), the start prompt's
+//! chooser and the card's picture ([`super::options_shell::pictures`]),
+//! what each of those pictures draws; and the start prompt's rows that
+//! open a chooser. The record keeps a digest of each world's lines at each
+//! level; the lines themselves are written beside it on request, to be
+//! compared with those written before a change. Written before the
+//! cleanup of 2026-12-01 (round S4A), which kept every line of it; write
+//! it again only on purpose, for a change that changes what a row opens:
+//! `DDI_WRITE_OPTIONS_ENTRIES=<dir> cargo test -p ddi-ui --lib
+//! options_entries_tests` (the record and the lines in `<dir>`).
+
+use std::cell::RefCell;
+use std::rc::Rc;
+
+use ddi_platform::storage::{self, MemoryStore};
+
+use super::Env;
+use super::chooser::{Picture, Spec, StillPicture};
+use super::data::{OptionDef, Platform};
+use super::dial::{DialPicture, DialSpec};
+use super::options::CardPicture;
+use super::options_choosers::{self as ch, Entry};
+use super::options_model::{OptionsModel, World};
+use super::room_tests::Three;
+use crate::screen::Cx;
+use crate::state::room::RoomClient;
+use crate::state::settings::{Level, Settings};
+use crate::testing::rounded;
+
+const BEFORE: &str = include_str!("options_entries_before.tsv");
+
+/// A short, stable digest of a text (FNV-1a).
+fn digest(text: &str) -> String {
+    let mut h: u64 = 0xcbf2_9ce4_8422_2325;
+    for b in text.bytes() {
+        h ^= u64::from(b);
+        h = h.wrapping_mul(0x0100_0000_01b3);
+    }
+    format!("{h:016x}")
+}
+
+/// The worlds walked: Options as full as the model makes them, a new
+/// player's on each shell, and in a room: practice, then an online room
+/// as its owner, a co-host and a guest.
+fn worlds(rooms: &mut Vec<Three>) -> Vec<(String, OptionsModel)> {
+    let mut out: Vec<(String, OptionsModel)> = super::options_levels::tests::fullest()
+        .into_iter()
+        .map(|m| {
+            (
+                format!("full-{:?}-{}", m.world.platform, m.settings.ruleset),
+                m,
+            )
+        })
+        .collect();
+    for platform in [Platform::Web, Platform::Desktop] {
+        let world = World {
+            platform,
+            pads_supported: true,
+            sample: super::options_model::Sample::Ready,
+            folders: (platform == Platform::Desktop).then(|| vec!["/Songs".into()]),
+            ..World::default()
+        };
+        out.push((
+            format!("new-{platform:?}"),
+            OptionsModel::new(Settings::default(), world),
+        ));
+    }
+    let practice = RoomClient::shared(0, 1);
+    practice.borrow_mut().set_rules_seen(true);
+    out.push((
+        "practice".into(),
+        OptionsModel::new(Settings::default(), World::default()).with_room(practice),
+    ));
+    let t = Three::new(true);
+    t.step(200);
+    for (who, room) in [
+        ("owner", &t.alice),
+        ("co-host", &t.bob),
+        ("guest", &t.carol),
+    ] {
+        out.push((
+            format!("online-{who}"),
+            OptionsModel::new(Settings::default(), World::default()).with_room(room.clone()),
+        ));
+    }
+    rooms.push(t);
+    out
+}
+
+/// The drawings recorded, by a name: what each drew, as a digest.
+struct Drawings {
+    env: Env,
+    lines: Vec<String>,
+}
+
+impl Drawings {
+    fn cx() -> Cx {
+        Cx::new(
+            false,
+            ddi_actor::screen::Viewport::new([1280.0, 720.0], [1280.0, 720.0], 1.0),
+            0.0,
+            0.0,
+            None,
+            Rc::default(),
+        )
+    }
+
+    fn drawn(&mut self, name: &str, actor: &ddi_actor::Actor) {
+        let text = rounded(&format!("{actor:?}"));
+        self.lines.push(format!("{name}\t{}", digest(&text)));
+    }
+
+    /// A tile's picture: a drawing drawn, a moving one at two moments, a
+    /// still's settings, phrase and what is drawn over it.
+    fn picture(&mut self, name: &str, picture: &Picture, size: [f32; 2]) -> String {
+        match picture {
+            Picture::Drawn(draw) => {
+                let a = draw(&self.env, size, &mut Self::cx());
+                self.drawn(name, &a);
+                "drawn".into()
+            }
+            Picture::Moving(draw) => {
+                for t in [0.0, 0.7] {
+                    let a = draw(&self.env, size, t, &mut Self::cx());
+                    self.drawn(&format!("{name}@{t}"), &a);
+                }
+                "moving".into()
+            }
+            Picture::Still(still) => self.still(name, still, size),
+        }
+    }
+
+    fn still(&mut self, name: &str, still: &StillPicture, size: [f32; 2]) -> String {
+        if let Some(over) = &still.over {
+            let a = over(&self.env, size, &mut Self::cx());
+            self.drawn(&format!("{name}.over"), &a);
+        }
+        let settings = serde_json::to_value(&still.settings).expect("settings as JSON");
+        format!(
+            "still {} {} over {} generated {}",
+            digest(&settings.to_string()),
+            still
+                .phrase
+                .as_ref()
+                .map_or("-".to_string(), |p| digest(&rounded(&format!("{p:?}")))),
+            still.over.is_some(),
+            still.generated,
+        )
+    }
+
+    /// A chooser of tiles: its frame's words and numbers, each tile's.
+    fn spec(&mut self, name: &str, spec: &Spec) -> String {
+        let mut tiles = Vec::new();
+        for (k, t) in spec.tiles.iter().enumerate() {
+            let p = self.picture(&format!("{name}.tile{k}"), &t.picture, spec.picture);
+            tiles.push(format!(
+                "{}:{} {} | {} | {p}",
+                t.group, t.value, t.label, t.note
+            ));
+        }
+        let text = format!(
+            "{}|{}|{}|{:?}|{}|{:?}|{}|{:?}|{}",
+            spec.title,
+            spec.lead,
+            spec.legend,
+            spec.groups,
+            rounded(&format!("{:?}", spec.picture)),
+            spec.columns,
+            spec.notes,
+            spec.live,
+            tiles.join("\n"),
+        );
+        format!(
+            "tiles {} columns {} groups {} #{}",
+            spec.tiles.len(),
+            spec.columns,
+            spec.groups.len(),
+            digest(&text)
+        )
+    }
+
+    fn dial(&mut self, name: &str, d: &DialSpec) -> String {
+        let picture = match &d.picture {
+            DialPicture::None => "none".to_string(),
+            DialPicture::Still(make) => {
+                self.still(&format!("{name}.still"), &make(d.chosen), d.size)
+            }
+            DialPicture::Drawn(make) => {
+                let moving = make(d.chosen);
+                for t in [0.0, 0.7] {
+                    let a = moving(&self.env, d.size, t, &mut Self::cx());
+                    self.drawn(&format!("{name}@{t}"), &a);
+                }
+                "drawn".into()
+            }
+        };
+        let sentences: Vec<String> = d
+            .sentence
+            .as_ref()
+            .map(|s| (0..d.values.len()).map(|i| s(i)).collect())
+            .unwrap_or_default();
+        let text = format!(
+            "{}|{}|{}|{:?}|{}|{:?}|{}|{}|{}|{}|{}",
+            d.id,
+            d.title,
+            d.lead,
+            d.values,
+            d.chosen,
+            d.stops,
+            d.coarse,
+            rounded(&format!("{:?}", d.size)),
+            d.live,
+            picture,
+            sentences.join("|"),
+        );
+        format!(
+            "dial {} chosen {} {picture} #{}",
+            d.values.len(),
+            d.chosen,
+            digest(&text)
+        )
+    }
+
+    fn card(&mut self, name: &str, card: Option<CardPicture>) -> String {
+        match card {
+            None => "-".into(),
+            Some(CardPicture::Tile(tile, natural)) => {
+                let p = self.picture(&format!("{name}.card"), &tile.picture, natural);
+                let text = format!(
+                    "{}:{} {} {} {p}",
+                    tile.group, tile.value, tile.label, tile.note
+                );
+                format!(
+                    "tile {} {} #{}",
+                    tile.value,
+                    rounded(&format!("{natural:?}")),
+                    digest(&text)
+                )
+            }
+            Some(CardPicture::Switch { art, on }) => {
+                for side in [false, true] {
+                    let a = super::options_cards_art::side(art, side)(
+                        &self.env,
+                        [120.0, 120.0],
+                        &mut Self::cx(),
+                    );
+                    self.drawn(&format!("{name}.card.{side}"), &a);
+                }
+                format!("switch sides {} on {on}", art.sides)
+            }
+            Some(CardPicture::Dial {
+                picture,
+                value,
+                natural,
+            }) => {
+                let p = match &picture {
+                    DialPicture::None => "none".to_string(),
+                    DialPicture::Still(make) => {
+                        self.still(&format!("{name}.card"), &make(value), natural)
+                    }
+                    DialPicture::Drawn(make) => {
+                        let a = make(value)(&self.env, natural, 0.0, &mut Self::cx());
+                        self.drawn(&format!("{name}.card"), &a);
+                        "drawn".into()
+                    }
+                };
+                format!("dial {value} {} {p}", rounded(&format!("{natural:?}")))
+            }
+        }
+    }
+}
+
+/// Every row's line, and the start prompt's.
+fn record() -> (Vec<String>, Vec<String>) {
+    let mut rooms = Vec::new();
+    let mut draws = Drawings {
+        env: super::test_kit::env(),
+        lines: Vec::new(),
+    };
+    let mut out = Vec::new();
+    for (name, m) in worlds(&mut rooms) {
+        if name.starts_with("full-") {
+            crate::state::settings::give_sharing(Some(true));
+        } else {
+            crate::state::settings::forget_given(crate::state::experimental::Switch::Sharing);
+        }
+        let model = Rc::new(RefCell::new(m));
+        let pictures = super::options_shell::pictures(model.clone());
+        for level in [Level::Advanced, Level::Basic] {
+            let advanced = level == Level::Advanced;
+            let d = model.borrow().data_at(level);
+            let rows: Vec<OptionDef> = d.sections.iter().flat_map(|s| s.options.clone()).collect();
+            for s in &d.sections {
+                for o in &s.options {
+                    let at = format!("{name}\t{level:?}\t{}\t{}", s.id, o.id);
+                    let row = digest(&rounded(&format!("{o:?}")));
+                    if o.also.is_some() {
+                        out.push(format!("{at}\talso\t#{row}"));
+                        continue;
+                    }
+                    let m = model.borrow();
+                    let (kind, entry, prompt, card) = ddi_l10n::at_level(advanced, || {
+                        let kind = ch::kind(&m, &o.id);
+                        let entry = match ch::entry(&m, &o.id) {
+                            None => "-".to_string(),
+                            Some(Entry::Tiles(spec)) => draws.spec(&format!("{at}.entry"), &spec),
+                            Some(Entry::Dial(d)) => draws.dial(&format!("{at}.entry"), &d),
+                        };
+                        let prompt = match ch::spec(&m, &o.id) {
+                            None => "-".to_string(),
+                            Some(spec) => draws.spec(&format!("{at}.prompt"), &spec),
+                        };
+                        let card = draws.card(&at, pictures(&o.id, &rows));
+                        (kind, entry, prompt, card)
+                    });
+                    out.push(format!(
+                        "{at}\t{:?}\tlocked {}\t#{row}\t{kind:?}\t{entry}\tprompt {prompt}\tcard {card}\tmarked {}",
+                        o.level,
+                        o.locked,
+                        d.choosers.contains(&o.id),
+                    ));
+                }
+            }
+        }
+    }
+    out.extend(prompt_lines(&mut draws));
+    (out, draws.lines)
+}
+
+/// The start prompt's rows, which open a chooser, and each one's.
+fn prompt_lines(draws: &mut Drawings) -> Vec<String> {
+    let mut out = Vec::new();
+    for (name, stored) in [
+        ("new", Settings::default()),
+        (
+            "full",
+            super::options_levels::tests::fullest()
+                .into_iter()
+                .next()
+                .expect("a world")
+                .settings,
+        ),
+    ] {
+        for level in [Level::Basic, Level::Advanced] {
+            for layout in ["dance-single", "pump-single"] {
+                for touch in [false, true] {
+                    let mut stored = stored.clone();
+                    stored.level = level;
+                    let mut p =
+                        super::prompt_options::PlayOptions::new(stored, layout, Platform::Web);
+                    p.set_noteskins(
+                        vec![
+                            ("dance/Infinito".into(), "Infinito".into()),
+                            ("pump/cmd".into(), "cmd".into()),
+                        ],
+                        true,
+                    );
+                    p.set_touch(touch);
+                    let mut state = super::prompt::PromptState::default();
+                    p.show(&mut state);
+                    let at = format!("prompt-{name}\t{level:?}\t{layout}\ttouch {touch}");
+                    out.push(format!("{at}\tchoosers {:?}", state.option_choosers));
+                    for r in p.rows() {
+                        let c = match p.chooser(&r.id) {
+                            None => "-".to_string(),
+                            Some(spec) => draws.spec(&format!("{at}.{}", r.id), &spec),
+                        };
+                        out.push(format!(
+                            "{at}\t{}\t#{}\t{c}",
+                            r.id,
+                            digest(&rounded(&format!("{r:?}")))
+                        ));
+                    }
+                }
+            }
+        }
+    }
+    out
+}
+
+/// Each block of lines (a world at a level: their first two fields) as
+/// one line: its name, how many lines and their digest.
+fn blocks(what: &str, lines: &[String]) -> Vec<String> {
+    let mut out: Vec<(String, usize, String)> = Vec::new();
+    for l in lines {
+        let key: Vec<&str> = l.splitn(3, '\t').take(2).collect();
+        let key = key.join(" ");
+        match out.last_mut() {
+            Some((k, n, text)) if *k == key => {
+                *n += 1;
+                text.push_str(l);
+                text.push('\n');
+            }
+            _ => out.push((key, 1, format!("{l}\n"))),
+        }
+    }
+    out.into_iter()
+        .map(|(k, n, text)| format!("{what}\t{k}\t{n}\t{}", digest(&text)))
+        .collect()
+}
+
+#[test]
+fn every_row_opens_and_shows_what_it_did() {
+    storage::install(Rc::new(MemoryStore::default()));
+    let (entries, drawings) = record();
+    let mut now = blocks("entries", &entries);
+    now.extend(blocks("drawings", &drawings));
+    if let Ok(dir) = std::env::var("DDI_WRITE_OPTIONS_ENTRIES") {
+        let dir = std::path::Path::new(&dir);
+        std::fs::write(
+            dir.join("options_entries_before.tsv"),
+            now.join("\n") + "\n",
+        )
+        .expect("write");
+        std::fs::write(dir.join("entries.tsv"), entries.join("\n") + "\n").expect("write");
+        std::fs::write(dir.join("drawings.tsv"), drawings.join("\n") + "\n").expect("write");
+        return;
+    }
+    let before: Vec<&str> = BEFORE.lines().collect();
+    let differ: Vec<String> = now
+        .iter()
+        .filter(|l| !before.contains(&l.as_str()))
+        .cloned()
+        .collect();
+    assert!(
+        differ.is_empty() && before.len() == now.len(),
+        "blocks changed (write the lines with DDI_WRITE_OPTIONS_ENTRIES and compare):\n{}",
+        differ.join("\n")
+    );
+}
