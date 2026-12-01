@@ -125,7 +125,7 @@ pub fn keys() -> Vec<&'static str> {
 fn size_of(key: &str) -> ([f32; 2], usize) {
     match key {
         "turn" => ([220.0, 200.0], 5),
-        "scroll_action" => ([220.0, 300.0], 4),
+        "scroll_action" => ([200.0, 240.0], 4),
         "holds" | "life_type" | "fail" | "rule.easiest" => ([270.0, 130.0], 4),
         "lives" => ([150.0, 80.0], 5),
         "judge" => ([210.0, 90.0], 5),

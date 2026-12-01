@@ -185,6 +185,15 @@ fn settings_window(gpu: &mut Gpu, size: [u32; 2]) -> Window {
         longest: 0.0,
         shared,
     };
+    // A controller connected, so that its rows (its Button hints among
+    // them) show.
+    let pad = ddi_engine::ConnectedPad {
+        vendor_product: None,
+        id: "Xbox Wireless Controller (STANDARD GAMEPAD Vendor: 045e Product: 0b13)".into(),
+        index: 0,
+        standard: true,
+    };
+    w.shared.set_pads(vec![pad], &mut w.ui);
     w.until(gpu, "the home", |env| env.state.borrow().options_view == "home");
     w
 }
@@ -268,8 +277,9 @@ fn gone(gpu: &mut Gpu, w: &mut Window) {
     panic!("the chooser's layer never left");
 }
 
-/// The four shown in Japanese and on phones too.
-const FOUR: [&str; 4] = ["ddi.difficulty", "host.charts", "host.points", "turn"];
+/// The five shown in Japanese and on phones too: Timing difficulty,
+/// Charts, Points, Turn and Scroll action.
+const FOUR: [&str; 5] = ["ddi.difficulty", "host.charts", "host.points", "turn", "scroll_action"];
 
 #[test]
 fn explained_and_picture_choosers() {
@@ -428,6 +438,157 @@ fn cards_at_both_levels() {
                 }
                 page += 1;
                 assert!(page < 12);
+            }
+        }
+    }
+}
+
+/// The clips (`DDI_ST5_CLIP`): an Explained chooser picked (Timing
+/// difficulty: Right, Enter, Hard; then back to Normal), a card's lists and
+/// actions opened and closed (Keyboard), and the four new choosers of
+/// pictures with the focus moving (Background frame, Field + hand layout,
+/// Opponents' fields, Chat style).
+#[test]
+fn clips() {
+    let Some(clips) = std::env::var_os("DDI_ST5_CLIP").map(PathBuf::from) else {
+        return;
+    };
+    common::indexes();
+    let Some(adapter) = common::gpu::adapter_or_skip() else {
+        return;
+    };
+    let (device, queue) = gpu::device(&adapter).unwrap();
+    let mut gpu = Gpu::new(device, queue, FORMAT);
+    assert!(ddi_l10n::set_language("en"));
+    let clip = |w: &mut Window, name: &str| {
+        let dir = clips.join(name);
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).expect("the clip's folder");
+        w.clip = Some((dir, 0));
+    };
+    settings_at(Level::Advanced, "en", Rules::Ddi);
+    // An Explained chooser picked.
+    let mut w = settings_window(&mut gpu, [1280, 720]);
+    open_section(&mut gpu, &mut w, "Gameplay");
+    to_row(&mut gpu, &mut w, "ddi.difficulty");
+    clip(&mut w, "explained-picked");
+    w.frames(&mut gpu, 20);
+    w.key(&mut gpu, "Enter", "Enter");
+    w.open_drawn(&mut gpu);
+    w.frames(&mut gpu, 50);
+    w.key(&mut gpu, "ArrowRight", "ArrowRight");
+    w.frames(&mut gpu, 40);
+    w.key(&mut gpu, "Enter", "Enter");
+    w.until(&mut gpu, "closed", |env| env.state.borrow().chooser.is_none());
+    w.frames(&mut gpu, 40);
+    assert_eq!(w.env.state.borrow().value, "Hard");
+    w.key(&mut gpu, "Enter", "Enter");
+    w.open_drawn(&mut gpu);
+    w.frames(&mut gpu, 30);
+    w.key(&mut gpu, "ArrowLeft", "ArrowLeft");
+    w.frames(&mut gpu, 25);
+    w.key(&mut gpu, "Enter", "Enter");
+    w.until(&mut gpu, "closed", |env| env.state.borrow().chooser.is_none());
+    w.frames(&mut gpu, 40);
+    w.clip = None;
+    // A card's lists and actions opened and closed.
+    let mut w = settings_window(&mut gpu, [1280, 720]);
+    open_section(&mut gpu, &mut w, "Controls");
+    to_row(&mut gpu, &mut w, "keys");
+    clip(&mut w, "list-opened");
+    w.frames(&mut gpu, 20);
+    w.key(&mut gpu, "Enter", "Enter");
+    w.open_drawn(&mut gpu);
+    w.frames(&mut gpu, 40);
+    w.key(&mut gpu, "ArrowRight", "ArrowRight");
+    w.frames(&mut gpu, 30);
+    w.key(&mut gpu, "ArrowLeft", "ArrowLeft");
+    w.frames(&mut gpu, 30);
+    w.key(&mut gpu, "Escape", "Escape");
+    w.until(&mut gpu, "closed", |env| env.state.borrow().chooser.is_none());
+    w.frames(&mut gpu, 40);
+    w.clip = None;
+    // The four choosers of pictures, the focus moving along each.
+    for (section, id, name) in [
+        ("Look", "background_frame", "pictures-background-frame"),
+        ("Look", "hand_layout", "pictures-hand-layout"),
+        ("Multiplayer", "opponent_fields", "pictures-opponent-fields"),
+        ("Multiplayer", "chat_style", "pictures-chat-style"),
+    ] {
+        let mut w = settings_window(&mut gpu, [1280, 720]);
+        open_section(&mut gpu, &mut w, section);
+        to_row(&mut gpu, &mut w, id);
+        clip(&mut w, name);
+        w.frames(&mut gpu, 15);
+        w.key(&mut gpu, "Enter", "Enter");
+        w.open_drawn(&mut gpu);
+        w.frames(&mut gpu, 40);
+        for k in ["ArrowRight", "ArrowRight", "ArrowRight", "ArrowLeft"] {
+            w.key(&mut gpu, k, k);
+            w.frames(&mut gpu, 30);
+        }
+        w.key(&mut gpu, "Escape", "Escape");
+        w.until(&mut gpu, "closed", |env| env.state.borrow().chooser.is_none());
+        w.frames(&mut gpu, 25);
+        w.clip = None;
+    }
+}
+
+/// The costs table's desktop column (`DDI_ST5_COSTS=1`, printed): each
+/// new chooser of pictures (and an Explained one and a card's actions)
+/// opened, the time until it is drawn, its longest frame meanwhile, a
+/// frame while it is open (mean, p95), at the three shapes.
+#[test]
+fn costs() {
+    if std::env::var_os("DDI_ST5_COSTS").is_none() {
+        return;
+    }
+    common::indexes();
+    let Some(adapter) = common::gpu::adapter_or_skip() else {
+        return;
+    };
+    let (device, queue) = gpu::device(&adapter).unwrap();
+    let mut gpu = Gpu::new(device, queue, FORMAT);
+    assert!(ddi_l10n::set_language("en"));
+    for size in [[1280, 720], [1688, 780], [780, 1688]] {
+        settings_at(Level::Advanced, "en", Rules::Ddi);
+        for (section, id) in [
+            ("Look", "background_frame"),
+            ("Look", "hand_layout"),
+            ("Multiplayer", "opponent_fields"),
+            ("Multiplayer", "chat_style"),
+            ("Gameplay", "ddi.difficulty"),
+            ("Controls", "keys"),
+        ] {
+            let mut w = settings_window(&mut gpu, size);
+            open_section(&mut gpu, &mut w, section);
+            to_row(&mut gpu, &mut w, id);
+            w.frames(&mut gpu, 10);
+            for round in 0..2 {
+                w.longest = 0.0;
+                let t = Instant::now();
+                w.key(&mut gpu, "Enter", "Enter");
+                w.open_drawn(&mut gpu);
+                let fill = t.elapsed().as_secs_f64();
+                let longest = w.longest;
+                let mut open = Vec::new();
+                for _ in 0..60 {
+                    let t = Instant::now();
+                    w.tick(&mut gpu);
+                    open.push(t.elapsed().as_secs_f64() * 1000.0);
+                }
+                open.sort_by(f64::total_cmp);
+                println!(
+                    "{}x{} {id} ({}): drawn in {:.3} s, longest frame {:.0} ms, open {:.1} ms (p95 {:.1})",
+                    size[0],
+                    size[1],
+                    if round == 0 { "first" } else { "again" },
+                    fill,
+                    longest * 1000.0,
+                    open.iter().sum::<f64>() / open.len() as f64,
+                    open[open.len() * 95 / 100],
+                );
+                close(&mut gpu, &mut w);
             }
         }
     }

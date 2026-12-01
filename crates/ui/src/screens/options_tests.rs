@@ -3347,28 +3347,40 @@ fn every_number_opens_a_dial() {
     }
 }
 
-/// The picture backlog (round ST4, for round ST5): every row at Advanced,
-/// in every world the record knows, that opens neither a chooser of
-/// pictures, a dial nor an On/Off chooser, by section; printed.
-/// `cargo test -p ddi-ui --lib picture_backlog -- --ignored --nocapture`.
+/// The picture backlog (round ST4, and its end in round ST5): every row at
+/// Advanced, in every world the record knows, by section, with the kind
+/// of chooser it opens; printed.
+/// `cargo test -p ddi-ui --lib picture_backlog -- --ignored --nocapture`
+/// (round ST5: each row's kind of chooser, the interim words' last).
 #[test]
 #[ignore]
 fn picture_backlog() {
+    use super::options_choosers::{Kind, kind};
+    use super::options_explained::{Diagram, diagram};
     let mut seen = std::collections::BTreeMap::new();
     for m in super::options_levels::tests::fullest() {
         let d = m.data_at(Level::Advanced);
         for s in &d.sections {
             for o in &s.options {
-                if o.also.is_some() || d.choosers.contains(&o.id) {
+                if o.also.is_some() {
                     continue;
                 }
-                let kind = match &o.kind {
-                    super::data::OptionKind::Actions(_) => "things",
+                let what = match (&o.kind, kind(&m, &o.id)) {
+                    (super::data::OptionKind::Actions(b), _) if b.len() > 1 => "things: a panel",
+                    (super::data::OptionKind::Actions(b), _) if b.len() == 1 => "things: one action",
+                    (super::data::OptionKind::Actions(_), _) => "things: says only",
+                    (_, Some(Kind::Explained)) if diagram(&o.id) == Some(Diagram::None) => "explained: words alone",
+                    (_, Some(Kind::Explained)) => "explained: diagram",
+                    (_, Some(Kind::Pictures)) => "pictures (round ST5)",
+                    (_, Some(Kind::Dial)) => "dial",
+                    (_, Some(Kind::Switch)) => "on/off",
+                    (_, Some(_)) => "pictures",
                     _ if super::options::cards::is_switch(o) => "flips",
-                    _ => "words",
+                    _ if o.values().len() < 2 => "one value",
+                    _ => "words (interim chooser)",
                 };
                 seen.entry((s.id.clone(), o.id.clone()))
-                    .or_insert((o.label.clone(), kind));
+                    .or_insert((o.label.clone(), what));
             }
         }
     }
