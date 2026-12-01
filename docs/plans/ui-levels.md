@@ -3051,8 +3051,8 @@ choice where it has one, a drawing of the 2D pass so that the home asks
 for no more stills than round ST2's (Look's arrows): Gameplay Reverse's,
 Sound the volume's meter, Controls the touch controls (where shown),
 Songs the countdown's button, Battle the hand in Battle (Advanced) or the
-chatter names, General the cursor (`options_cards::HOME_DRAWINGS`), This
-room Attacks.
+chatter names, General the cursor (each section's
+`options_tree::Branch::picture`), This room Attacks.
 
 **What it costs.** Measured 2026-12-01 on this Mac under other work (load
 average 7 to 12 during the runs); desktop offscreen on the test build
