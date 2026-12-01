@@ -945,7 +945,10 @@ fn atlases(out: &mut Out) -> (Places, Vec<Value>) {
             for (i, xy) in page.iter().zip(at) {
                 places.insert(imgs[*i].0.clone(), (name.clone(), xy[0], xy[1]));
             }
-            list.push(json!({ "file": name, "w": size[0], "h": size[1], "bytes": bytes.len(), "crops": page.len() }));
+            // Its bytes printed, not kept: live pictures differ a little
+            // run to run, the manifest never.
+            println!("gallery: {name}: {}x{}, {} crops, {} bytes", size[0], size[1], page.len(), bytes.len());
+            list.push(json!({ "file": name, "w": size[0], "h": size[1], "crops": page.len() }));
         }
     }
     (places, list)
@@ -1033,11 +1036,10 @@ fn settings_gallery() {
         .save();
     };
     fresh();
-    // A library with one song folder of its own (empty, in the run's
-    // home, `DDI_HOME`), as a player's Settings lists one.
-    let folder = ddi_desktop::paths::data_dir().expect("a data folder").join("Songs");
-    std::fs::create_dir_all(&folder).expect("the song folder");
-    ddi_desktop::library::set_folders(&[folder]);
+    // A library with one song folder (`/Songs`, as the entries' record
+    // has it: none on this machine, so nothing is read and no path of
+    // the machine's shows), as a player's Settings lists one.
+    ddi_desktop::library::set_folders(&[PathBuf::from("/Songs")]);
     let songs = ddi_desktop::songs::Songs::new(Vec::new());
     songs.skip_offer();
     SONGS.with(|s| *s.borrow_mut() = Some(songs));
