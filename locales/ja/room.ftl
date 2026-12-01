@@ -1110,7 +1110,7 @@ room-status-group-waits = { $of }人中{ $chose }人がステージ{ $number }�
 room-status-group-watching = { $of }人中{ $chose }人のプレイヤーがステージ{ $number }の曲を選びました。曲を選ぶのはプレイヤーだけです。
 room-status-draw = 抽選まで{ $seconds }秒 · { $of }人中{ $chose }人が選択 · { $name }が開始
 room-status-draw-waits = { $why ->
-    [rules] 抽選は待機中です。先にホストが次の対戦のルールを確認する必要があります。
+    [rules] 抽選は待機中です。先にホストが「ルームの設定」で次の対戦のルールを確認する必要があります。
    *[players] ステージを始められるまで抽選は待機します。プレイヤーがもっと必要です。
 }
 room-status-group-no-starter = { $of }人中{ $chose }人がステージ{ $number }の曲を選びました。抽選にはプレイするホストか共同ホストが必要です。

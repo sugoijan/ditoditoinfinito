@@ -2677,11 +2677,11 @@ room-status-group-watching = { $chose } of { $of } players chose stage { $number
 room-status-draw = The draw in { $seconds } s · { $chose } of { $of } chose · started by { $name }
 # A host's choice stands but the draw cannot start a stage yet: too few
 # players ("players"), or the next match's rules need a host to check them
-# in the Rules pop-up ("rules").
+# in the room's settings ("rules"; Settings → This room since round ST3).
 # Variables:
 #   $why (String) - "players" or "rules"
 room-status-draw-waits = { $why ->
-    [rules] The draw waits: a host must check the next match's Rules first.
+    [rules] The draw waits: a host must check the next match's rules in Room settings first.
    *[players] The draw waits until a stage can start: more players are needed.
 }
 # Under Song choice: Group, nobody who may start the draw plays: every host

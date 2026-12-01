@@ -2813,3 +2813,126 @@ waited for Options' preview.
 - *Question*: Settings' first opening on a fresh session still reads and
   uploads the skin in one frame (desktop 358 ms cold); staging uploads
   over frames is the remedy (section 17).
+
+## 23. Settings: the room (round ST3)
+
+The third round of the redesign the maintainer approved on 2026-12-01
+(the proposal's "The room in Options", Mock H, and the decided answers 2
+to 5). A room's rules (the Rules pop-up) and its host's settings (Host
+options) became settings like any other, in two places; the Rules pop-up
+and Host options' settings rows are gone.
+
+**This room** (`options_room.rs`'s `RoomPart`, the tree's first branch,
+`Room`): the first section of Settings while it is opened from a room, a
+CPU practice or an online room (`OptionsModel::with_room`). Opened from
+the room's **Room settings** button (a footer link in the Rules link's
+place, its key R; a phone's More item), from the room's Settings link and
+the shortcut, and by the hidden option that opened the Rules pop-up on
+entering (`Settings::multiplayer_rules_first`), it opens on This room
+(`OptionsScreen::on_room`) and Back there returns to the room; elsewhere
+Settings opens on its home as before. Its groups:
+
+| Group | Cards (ids `room.*`) | Takes effect |
+|---|---|---|
+| Match rules | Changes apply (during a match), Stages, Timing difficulty, Stray presses, Attacks (and while On Shocks per attack, Attacks at once), Charts, When life runs out, Points, Song choice and under Group Repeats (a room with a song list), Joining during a match, CPU opponents (practice, and an online room that plays live) | with the bar |
+| (the bar) | how many changes wait and from which stage, or the room's refusal; Apply and restart (during a match, where it may), Discard, Apply | |
+| Room settings (an online room's) | If the host leaves, Who can add songs, Room songs at most, When the list is full, Twitch bans, Show my Twitch chat, Audience | at once |
+| You | Play or watch, Targeting (where attacks are offered) | at once |
+| When you host | Keep as my defaults | at once |
+
+Every card's words are the room's own messages (labels, values, the
+sentences under the Rules pop-up's rows and Host options' as each card's
+description, each only where it applied); new words only for the
+section, its groups, Play or watch, Keep, the bar, the notes on a card
+read alone and a sentence for the cards that had none.
+
+**It reads and writes the room.** The rows are made from the room each
+time they show, and followed each frame (`OptionsCall::Tick`: the room's
+version moved, the rows again; a refusal the room holds said in a notice
+over Settings, in the room's words; a trip through Twitch a Twitch card
+asked for shows its code on desktop as Host options did). Who may change
+a card is the room's (`ddi_room::can` through `RoomClient::may` and its
+`may_…`): one the player may not change is read and never opened
+(`OptionDef::locked`: no minus and plus, Enter and a tap open nothing, a
+locked card of buttons shows none), its note saying why ("The room's
+hosts change this." for the rules, "The room's host changes this." for
+the owner's settings, the Rules pop-up's note on what cannot change from a
+later stage); a member reads every rule and has no bar.
+
+**The bar** (`options_room::APPLY`, a strip under the match rules): the
+rules changed are held by the screen (the next match's draft and, during a
+match, the draft of the stage a change lands on) and marked (the card's
+changed dot against the room's rules); the bar says "N changes wait ·
+apply to the next match" or "· apply from stage N". Apply sends them as
+the Rules pop-up did (`save_rules_at`, `change_stage_rules_at` on the
+stage named, each based on the revision the drafts were copied at); Apply
+and restart is asked once ("Restart the match?"); Discard puts the room's
+back. A save someone else made meanwhile is the pop-up's case: the room's
+rules shown as they are, the changes gone, said in the bar
+(`Rejection::Stale`'s words). Until the room answers an online Apply the
+cards show what was sent. With no change of the player's waiting, the
+cards follow the room (another host's change, a stage beginning, a role
+lost); with some, they are kept and only where they land is read again.
+Leaving Settings with changes waiting asks first ("Leave without
+applying?", Cancel first; Discard and leave), the browser's Back too
+(`Screen::guards_leaving`).
+
+**When you host** (`state/hosting.rs`, `Settings::hosting`; rows
+`host.*` in Battle's groups "When you host: match rules" and "When you
+host: room settings"): the whole set a new room of the player's starts
+with, changed in a room or out of one, saved as any setting. Before it
+only the room's Twitch setting (`Settings::room_twitch`) and practice's
+roster (`Settings::practice_roster`) were kept: both are read from their
+old keys where the set has none (`Settings::host_defaults`) and written
+into it from then on (the old keys left for an older build). A new CPU
+practice room starts from it (`RoomClient::practice`, `host_rules`: a
+rule the room does not offer left out and kept), its CPU players kept
+apart as before (the last practice room's roster, the CPU opponents card
+under When you host editing it); a new online room made here sends them
+as its owner's first changes in its lobby once the room has answered
+(`RoomClient::start_from_defaults` where `Online::take_made` says it was
+made here: `SaveNextRules`, `SetHostLeaves`, `SetWhoAdds`,
+`SetSongList`), its Twitch setting going with its making as before
+(`POST /rooms {twitch}`): no room model revision, no server change. A
+rule changed in a room is never a default by itself (Twitch rows
+included: Host options' rows once were); Keep as my defaults copies the
+room's (`HostDefaults::from_room`). Round RD2's rule stays: a trip for
+the bans declined or failed leaves the defaults' bans Off.
+
+**Roles.** What is done to a person stays with the Players pop-up: its
+Host options button is Roles (`HostDialog` with the people alone: Make
+co-host or Remove co-host or Let play, Make host), a tap on a person's
+row opening it on them; a co-host has it only while someone may be let
+play.
+
+**The record** (`options_rows_tests.rs`): When you host's rows added at
+its end (216 lines: 18 rows in six worlds at both levels); nothing else of
+it changed. This room is in no recorded world (no room).
+
+**Tests.** `room_settings_tests` (the button and R, the hidden option,
+rules held marked and applied, the attacks rows, a room's missing rules
+read, the roster, a match's From stage N, Next match and restart, each
+kind of member, a stale Apply, leaving asked, Keep as my defaults and a
+new practice from them, When you host and its old keys, a refusal said,
+an online room made here starting from the defaults); the earlier room
+tests driven through This room and Roles; the `qps-ploc` walk over This
+room (owner, member, a running match, the roster) and Battle; desktop's
+`room_settings_offscreen` over the fake room (pictures, and the clips
+under `DDI_ST3_CLIP`).
+
+**Choices made where the brief left them.** The button "Room settings"
+with the key R; the room's Settings link kept beside it (both open This
+room). The bar a strip under the match rules (scrolled with them), not
+pinned to the screen's foot. "Keep as my defaults" a card of its own
+under a last group "When you host". When you host has the list's size and
+what a full list does too (Host options' rows), and the CPU opponents'
+card; no Audience (a room's own). Back on This room opened from the room
+returns to the room. The header's "Saved as you change them" is not said
+on This room. The Players pop-up's button is "Roles".
+
+**Not done, and questions.** The cards are words (the picture backlog;
+the proposal's Dial, On/Off and Explained choosers are rounds 4 and 5).
+The room's view's debug fields of the Rules pop-up (`RoomView::rules_*`)
+stay, never set. *Question*: should the room's Settings link go, Room
+settings being the one way in from a room? *Question*: round RD2 still
+writes the declined bans into When you host from a room's trip.

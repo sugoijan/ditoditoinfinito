@@ -7476,7 +7476,7 @@ fn group_choice_says_what_starts_the_draw_and_what_took_a_choice() {
     );
     assert_eq!(
         String::from(ddi_l10n::msg::room::status_draw_waits("rules")),
-        "The draw waits: a host must check the next match's Rules first."
+        "The draw waits: a host must check the next match's rules in Room settings first."
     );
     let t = Three::over(|s| s.next.rules.choice = ddi_room::SongChoice::Group, false);
     listed(&t, &["Alpha One", "Bravo One", "Charlie One"], 1);

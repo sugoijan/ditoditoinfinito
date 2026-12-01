@@ -32,8 +32,8 @@
 [[entry]]
 key = "rooms.rules_first"
 group = "ROOMS"
-name = "Rules first"
-line = "Entering a multiplayer room opens its Rules by themselves, with Reset and OK, before its song list."
+name = "Room settings first"
+line = "Entering a multiplayer room opens Settings on This room by itself, its rules and settings, before its song list."
 kind = "switch"
 default = false
 platforms = ["web", "desktop"]

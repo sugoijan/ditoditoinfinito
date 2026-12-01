@@ -806,8 +806,13 @@ so.
   between cards, minus and plus (a controller's triggers) stepping one,
   the field preview beside the list replaced by a Preview key, the bands
   folding upright, Look's arrows on the home, and a skin's pipelines
-  made a few a frame for stills (Firefox's long frames); the other open
-  questions waiting.
+  made a few a frame for stills (Firefox's long frames); and section
+  23, round ST3 (2026-12-01): a room's rules and settings in Settings,
+  This room first while in a room (match rules held and applied together
+  with a bar, room settings and the player's own part at once, Keep as my
+  defaults) and Battle → When you host, which a new room starts from,
+  in place of the Rules pop-up and Host options' settings; the other
+  open questions waiting.
   An inventory of every option (126 kinds of row,
   93 stored settings) and of 52 places outside Options with the genre's
   jargon or technical detail; a rule sorting them into Basic (the

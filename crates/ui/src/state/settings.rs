@@ -446,11 +446,11 @@ pub struct Settings {
     /// The token the uploads carry (kept as the rest of the settings
     /// are: as private as the browser's profile).
     pub share_token: String,
-    /// Entering a multiplayer room opens its Rules pop-up by itself, in
-    /// its first form (Reset and OK), as M7b had it. A hidden option, off
-    /// by default (the maintainer, 2026-11-12: a room opens straight on
-    /// its song select with the default rules; Rules stays behind its
-    /// button): desktop's `--mp-rules-first on|off`; never a row of
+    /// Entering a multiplayer room opens Settings on This room by itself
+    /// (round ST3; its Rules pop-up's first form, Reset and OK, before),
+    /// as M7b had it. A hidden option, off by default (the maintainer,
+    /// 2026-11-12: a room opens straight on its song select with the
+    /// default rules, behind the room's button): desktop's `--mp-rules-first on|off`; never a row of
     /// Options. The web's `mprules=1` (`mprules=0`) gives it for the page
     /// alone, never stored ([`give_hidden`]); read it through
     /// [`Settings::rules_first`].

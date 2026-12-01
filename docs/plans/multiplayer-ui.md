@@ -41,7 +41,7 @@ Online create/join/find action when signed out
 Room / Local room
 ├─ Unified room                 Players/standings, selected song and playlist
 │  ├─ Choose song               Host’s local library; song-select wheel
-│  ├─ Rules pop-up              Preset summary; host editing between matches
+│  ├─ Room settings             Settings → This room (round ST3): rules, room settings, you
 │  └─ More / account / options  Contextual pop-ups; no room tab changes
 └─ Stage preparation → Countdown → Play / Watch
    ├─ Elimination → Watch or inspect own result
@@ -481,6 +481,16 @@ select with the default rules; the Rules pop-up no longer opens by
 itself on entering (a hidden option, off by default, keeps that:
 `mprules=1`, `--mp-rules-first on`). Rules stays behind its button.
 
+Decided (maintainer, 2026-12-01, round ST3; `docs/plans/ui-levels.md`,
+section 23): the Rules pop-up and Host options' settings are gone into
+Settings. In a room Settings opens on **This room** (the room's match
+rules with an Apply bar, its room settings, the player's own part), from
+the room's **Room settings** button (a footer link in Rules' place, R,
+More's item on a phone) and from the Settings shortcut; the hidden
+option above opens This room instead. Battle → **When you host** keeps
+what a new room of the player's starts with; a rule changed in a room
+never becomes a default by itself (This room's Keep as my defaults).
+
 ### Role differences
 
 Host/co-host/admin control is separate from the participant/waiting role below.
@@ -523,10 +533,11 @@ on** (the default: to a co-host, the one who joined first among them, else to
 the member who joined first; people who are connected before those away, never
 a bot) or **Close the room**. It applies when the host leaves, at once, and
 when the host has been away past the room's reconnect grace; a host who comes
-back after the room passed on is a co-host. The host has **Host options** in
-the Players pop-up (its button, or a tap on another player's row): the setting
-with each value in a sentence, and for each other player Make co-host or Remove
-co-host and Make host (asked once more; the giver becomes a co-host).
+back after the room passed on is a co-host. The setting, with each value in a
+sentence, is in Settings → This room since round ST3; the host has **Roles**
+(Host options before) in the Players pop-up (its button, or a tap on another
+player's row): for each other player Make co-host or Remove co-host and Make
+host (asked once more; the giver becomes a co-host).
 Everyone's Players pop-up says the setting, and lists the players before the
 picks. Leaving asks first where it costs something ("Leave the room?", Stay
 chosen first): the host always, and during a running match a player in it, the
@@ -916,7 +927,8 @@ DDI ruleset's round 3", for what is built):
 - D2: DDI's W0 and W1 earn 2, W2 earns 1.
 - Attacks are a match rule, Off by default and fully accessible, not a
   development switch ("multiplayer itself is already behind a
-  development flag"): the Rules pop-up's Attacks row. Offered in CPU
+  development flag"): the Rules pop-up's Attacks row (This room's
+  Attacks card since round ST3). Offered in CPU
   practice; an online room shows it unavailable until online attacks
   are built.
 

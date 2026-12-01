@@ -2085,7 +2085,7 @@ Rust and the browser are implementation details, not advertised features.
   sent through Twitch once at creation (`Online::host_trip`), joining
   asks nothing new, and the room's chat asks nothing of its host, no
   new revision; since round RD2 a trip for the bans declined, canceled
-  or failed (at creation or from Host options) saves the bans the room
+  or failed (at creation or from This room) saves the bans the room
   got as the next room's choice, and the host's access ending turns
   only the room's bans off (the chat stays), the host's device keeping
   what was lost for the session (`ddi_ui::state::twitch::LostBans`) and
@@ -2352,7 +2352,7 @@ Rust and the browser are implementation details, not advertised features.
   `ddi_room::can` (`RoomClient::may`). Since revision 17 a host adds
   songs of their library to the room's list, and since revision 21 anyone
   in the room where the owner's Who can add songs is Everyone
-  (`RoomClient::may_add`, `who_adds`, `set_who_adds`, Host options' row;
+  (`RoomClient::may_add`, `who_adds`, `set_who_adds`, This room's card;
   `add_blocked` and `my_song_count`, what My songs' status line says of
   a person's half and a full list before the press) (`RoomClient::add_song`, the
   library known to the client by each song's content,
@@ -2442,7 +2442,7 @@ Rust and the browser are implementation details, not advertised features.
   played stage's background read from its share, `sync_picture`,
   `SharedFound::background`); the invite
   page's Watch as the audience (`Online::watch_audience`, signed in
-  or not, never asking for a sign-in; `OnlineCall::Watch`), members' count on the status line, Host options'
+  or not, never asking for a sign-in; `OnlineCall::Watch`), members' count on the status line, This room's
   Close/Open the audience and More's Copy audience link
   (`RoomClient::audience`, `set_audience_open`). M7b: the room's main view is song select
   (`SelectScreen::with_room`, `screens/select_room.rs`, a child module of
@@ -2504,39 +2504,44 @@ Rust and the browser are implementation details, not advertised features.
   results, which tell it themselves, `results_stage.rs`, its button
   going back to the room as the results' own does, the web's kept room
   run under them too);
-  `screens/room_dialogs.rs` Rules (from their button, Cancel and Apply;
-  its rows scrolling between its title and buttons, focus scrolling a
-  row into view, each note only where it applies;
-  the roster's rows in practice and in an online room that plays live,
-  `RoomClient::cpus_offered`, its seats kept for the people
-  still to come; such a room's picks are charts its CPUs can play,
-  `RoomClient::has_cpus`;
-  during a running match, to who may edit rules
-  (`RoomClient::may_change_stage_rules`) a row "Changes apply": From
-  stage N, first, where only the per-stage rows change (Points too, a
-  sentence under it where it differs from the stage before: totals
-  shift)
-  (`RoomClient::change_stage_rules`), or Next match; Apply and restart
-  takes what the pop-up shows; the status line says a change until its
-  stage begins, `room::pending_change`; the Standings mark such stages,
-  `StageRules::changed`;
-  a room opens straight on its song select with the default rules, and
-  only the hidden option `Settings::multiplayer_rules_first`, off by
-  default, opens them by themselves on entering in their first form,
-  Reset and OK; its rows Stages, DDI's Difficulty and Boos, practice's
-  roster, `AddCpuDialog`, and Attacks, offered where they work
-  (`RoomClient::attacks_offered`: practice, On by default; an online room says
-  they are not there yet); the rules in a few words where they are
-  summarized, `room::rules_words`: what differs from the usual, so "No
-  attacks" where a practice match has them turned off), `PlayersDialog`
+  a room's rules and settings in Settings (round ST3,
+  `docs/plans/ui-levels.md`, section 23; `screens/options_room.rs`):
+  Settings opened from a room (its Room settings button, a footer link,
+  R, More's item on a phone, `select::ROOM_SETTINGS`; the Settings
+  shortcut; the hidden option `Settings::multiplayer_rules_first`, off by
+  default, on entering) opens on This room, its first section
+  (`OptionsModel::with_room`, `RoomPart`, `OptionsScreen::on_room`; the
+  shells' openers, desktop's `songs::open_fn_in`, the web's
+  `crate::room::open_settings_in`), Back there back to the room: Match
+  rules (Stages, DDI's Timing difficulty and Stray presses, Attacks and
+  under them Shocks per attack and Attacks at once, Charts, When life
+  runs out, Points, Song choice and Repeats, Joining during a match, the
+  CPU opponents' card opening `RosterDialog` and its `AddCpuDialog`),
+  held until the bar under them (`options_room::APPLY`: how many wait
+  and where, Discard, Apply, Apply and restart asked once) sends them as
+  the Rules pop-up did (`save_rules_at`, `change_stage_rules_at` from
+  "Changes apply: From stage N", `restart_match_at`; a save someone else
+  made meanwhile said and the room's shown, `Rejection::Stale`);
+  Room settings (If the host leaves, Who can add songs, the list's
+  size and when full, Twitch bans, Show my Twitch chat, the audience)
+  and You (Play or watch, Targeting) at once; Keep as my defaults
+  copying them to Battle → When you host (`state/hosting.rs`,
+  `Settings::hosting`, `host_defaults`, the old `room_twitch` and
+  `practice_roster` read where it has none), which a new practice room
+  and a new online room of the player's start from
+  (`RoomClient::host_rules`, `start_from_defaults`); a card the player
+  may not change read and never opened (`OptionDef::locked`, its note
+  why), every card following the room each frame (`OptionsCall::Tick`),
+  a refusal said over it, leaving with changes asked first
+  (`options_shell::LEAVE_QUESTION`, `Screen::guards_leaving`);
+  `screens/room_dialogs.rs` the roster (`RosterDialog`), `PlayersDialog`
   (the players, then the picks; what the room does if its host leaves,
-  said to everyone; an online room's host has Host options there, a
-  button or a tap on another person's row: `HostDialog`, the "If the
-  host leaves" setting, Make co-host and Remove co-host, Make host
-  asked once more, never for a bot; `RoomClient::set_host_leaves`,
-  `set_co_host`, `make_host`, which send nothing a room could not
-  read; a co-host's Host options, `RoomClient::may_host_options`, only
-  Let play and the audience's row; More's Replace invite link asked
+  said to everyone; an online room's host has Roles there, a
+  button or a tap on another person's row: `HostDialog`, Make co-host
+  and Remove co-host, Make host asked once more, never for a bot;
+  `RoomClient::set_co_host`, `make_host`, which send nothing a room
+  could not read; a co-host's Roles, `RoomClient::may_host_options`,
+  only Let play; More's Replace invite link asked
   once, `room::ask_replace_invite`; Copy watch-only link only under the
   hidden option `Settings::multiplayer_watch_link`), `StandingsDialog` and the refusal notice. Leaving asks first
   where it costs something (`RoomClient::leave_cost`, `LeaveCost`: an
@@ -2823,8 +2828,8 @@ Rust and the browser are implementation details, not advertised features.
   the multiplayer prototype's switch, taken and doing nothing now;
   `--screen multiplayer|room`; `--join
   LINK|INVITE` an online room's invite; `--mp-rules-first on|off`, a
-  hidden option, off by default: a room's Rules open by themselves on
-  entering, as the web's `mprules=1` (`mprules=0`; the web's for the
+  hidden option, off by default: Settings on This room opens by itself
+  on entering, as the web's `mprules=1` (`mprules=0`; the web's for the
   page alone, never stored, `give_hidden`),
   `Settings::multiplayer_rules_first`; `--mp-watch-link on|off`, another,
   More's Copy watch-only link, as the web's `mpwatchlink=1`,
