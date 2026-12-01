@@ -1887,7 +1887,8 @@ first, then fixed:
   it a fresh start, whether another program or the one hashed put back.
   Options → Plugins shows it as "stopped working" and Find songs as off
   for the run: their nearest words; a line of its own is the next
-  round's. Left: the moment between the hash and the start.
+  round's. Left: the moment between the hash and the start (closed in
+  round SF, below).
 - **The store's folders are deleted on a thread of its own** once its
   lock is let go (`Store::shared`, `store::settled` for tests): they were
   deleted under the lock the game's thread takes.
@@ -2058,3 +2059,49 @@ As they were asked, in the order they blocked work:
 6. **Where the SDK and the examples live.** (Blocks stage 5.)
    - **Recommended**: a repository of their own; this one keeps the
      protocol, the host and synthetic test plugins.
+
+## Round SF (2026-12-01): the program started is the program hashed
+
+Code review 2's fix (plugins 4) hashed the executable before each start
+and left the moment between the hash and the start, in which the file
+could be replaced. Now exactly the bytes hashed are started
+(`process::prepare`, `Connection::start`, on the supervisor's thread; the
+game's thread never waits):
+
+- **macOS and Linux**: the executable is copied into a new folder of the
+  store's (`program-<n>` in the cache folder's `sources/`, or
+  `--source-check`'s own store; the folder readable by the player alone),
+  the copy is hashed, and the copy is started, then removed at once (a
+  program the system loaded keeps its file; a script, `#!`, is kept until
+  its process is reaped, its interpreter reading it). One replaced after
+  the hash is not what runs; one replaced during the copy does not match
+  and is not started (`Stop::ProgramChanged`, as before). The copy keeps
+  the file's extended attributes (`std::fs::copy` clones the file or
+  copies them on macOS: the quarantine mark, and with it the system's
+  checks, are the original's; `the_private_copy_keeps_extended_attributes`).
+  After a crash the store's folder is emptied at the next start, and
+  `--source-check`'s by the cache's rules (`SOURCE_CHECK_IDLE_S`).
+  What a plugin sees: it runs from the copy's path (its working folder
+  is still its own plugin folder, as before), so a program that finds
+  files beside its own executable (`current_exe`, `@executable_path`,
+  `$ORIGIN`) does not find them; the SDK's README says so.
+- **Windows**: no copy. The executable is opened sharing reading alone,
+  hashed through that handle, and held while its process runs: nobody can
+  write, replace, rename or delete it from the hash on (DLLs beside it
+  still load, the Mark of the Web stays its own). Checked by clippy for
+  the target, not run here.
+- Elsewhere: hashed, then started by its path, as before.
+
+What remains: on macOS and Linux, a program running as the player can
+still replace the private copy in the moment between its hash and its
+start (the folder is the player's; nothing else can); on Windows nothing
+of the kind. The plugin model is unchanged: a plugin runs with the
+player's access, and this protects only against a program swapped under
+the player (an update copied in, another program writing the plugins
+folder) between the check and the start.
+
+Tests: `the_program_run_is_the_program_hashed` (`process.rs`: a program
+swapped by a rename after the hash is not what runs, the bytes hashed
+are; changed before the hash, not started; the copy gone), and the host's
+tests over real plugins (their store's folders empty once the plugins
+started, `a_host_that_fetches_nothing_writes_nothing_into_its_store`).

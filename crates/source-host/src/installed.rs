@@ -148,11 +148,15 @@ pub fn parse_manifest(text: &str) -> Result<Manifest, Problem> {
 
 /// A file's SHA-256, in lowercase hex.
 pub fn sha256(path: &Path) -> std::io::Result<String> {
-    let mut file = std::fs::File::open(path)?;
+    sha256_of(std::fs::File::open(path)?)
+}
+
+/// What `reader` reads to its end, its SHA-256 in lowercase hex.
+pub(crate) fn sha256_of(mut reader: impl std::io::Read) -> std::io::Result<String> {
     let mut hasher = sha2::Sha256::new();
     let mut buf = vec![0u8; 64 << 10];
     loop {
-        match file.read(&mut buf)? {
+        match reader.read(&mut buf)? {
             0 => break,
             n => hasher.update(&buf[..n]),
         }

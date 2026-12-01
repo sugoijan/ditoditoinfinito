@@ -249,16 +249,18 @@ impl Supervisor {
         // The program run is the program hashed (code review 2, plugins
         // 4): hashed again here, on this thread, before each start, and
         // not run where it is not the one the player's switch was given
-        // for. (What is left is the moment between the hash and the
-        // start.)
-        let started = match crate::installed::sha256(&self.plugin.executable) {
-            Ok(sha) if sha == self.plugin.sha256 => {
-                Connection::spawn(&self.plugin.executable, &self.plugin.dir)
-                    .map_err(|e| Stop::StartFailed(e.to_string()))
-            }
-            Ok(_) => Err(Stop::ProgramChanged),
-            Err(e) => Err(Stop::StartFailed(e.to_string())),
+        // for; since round SF exactly the bytes hashed are started (a
+        // private copy in the store's folder, or on Windows the file held
+        // open across the start: `process::prepare`).
+        let scratch = match self.store.lock() {
+            Ok(mut s) => s.new_folder("program"),
+            Err(poisoned) => poisoned.into_inner().new_folder("program"),
         };
+        let started = crate::process::prepare(&self.plugin.executable, &self.plugin.sha256, scratch)
+            .and_then(|program| {
+                Connection::start(program, &self.plugin.dir)
+                    .map_err(|e| Stop::StartFailed(e.to_string()))
+            });
         let conn = match started {
             Ok(c) => c,
             Err(why) => {
