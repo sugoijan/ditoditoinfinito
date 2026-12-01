@@ -39,6 +39,15 @@ use crate::look::{self, Spec, call, quad, quad_at};
 use crate::request::UiRequest;
 use crate::screen::Cx;
 
+#[cfg(test)]
+thread_local! {
+    /// How many times every band was laid out ([`OptionsScreen::grid_open`]),
+    /// and how many stills' names the cards copied looking for those that
+    /// came ([`OptionsScreen::fill_cards`]), for the tests that count them.
+    pub(crate) static GRIDS_LAID: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+    pub(crate) static SOURCES_COPIED: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+}
+
 /// A card's height on a wide screen and on a phone held upright, the gap
 /// between cards, a band's heading row, the gap under a line of cards.
 pub(super) const CARD_H: f32 = 100.0;
@@ -280,6 +289,8 @@ impl OptionsScreen {
     /// Every band open, as a wide screen shows them (the moves between
     /// cards go by it, upright too).
     pub(super) fn grid_open(&self) -> Grid {
+        #[cfg(test)]
+        GRIDS_LAID.set(GRIDS_LAID.get() + 1);
         let w = self.places.rows[2];
         let cols = self.columns(w);
         let cw = ((w - GAP * (cols - 1) as f32) / cols as f32).floor();
@@ -660,8 +671,12 @@ impl OptionsScreen {
                 .asked
                 .stills
                 .iter()
-                .map(|s| s.source.clone())
-                .filter(|s| drawn.contains(s) && !self.pics.shown.contains(s))
+                .filter(|s| drawn.contains(&s.source) && !self.pics.shown.contains(&s.source))
+                .map(|s| {
+                    #[cfg(test)]
+                    SOURCES_COPIED.set(SOURCES_COPIED.get() + 1);
+                    s.source.clone()
+                })
                 .collect()
         };
         if came.is_empty() {
@@ -1111,7 +1126,8 @@ impl OptionsScreen {
                 .as_ref()
                 .map(|o| o.value().to_string())
                 .unwrap_or_default(),
-            columns: self.grid_open().columns,
+            // As every band open has them (`Self::grid_open`).
+            columns: self.columns(self.places.rows[2]),
         }
     }
 }

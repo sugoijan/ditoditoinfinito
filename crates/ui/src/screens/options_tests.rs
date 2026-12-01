@@ -3634,3 +3634,25 @@ fn the_find_field_folds_its_names_once() {
     // made once more for the index.
     assert_eq!((first, keys), ((605, 4), vec![1, 1, 1]));
 }
+
+/// Settings' cards lay their bands out once an arrow less (the state's
+/// columns read without laying them out), and copy no still's name a
+/// frame when none came.
+#[test]
+fn the_cards_lay_out_and_copy_only_what_they_use() {
+    use super::options::cards::{GRIDS_LAID, SOURCES_COPIED};
+    let mut r = rig([1280.0, 720.0], DESIGN);
+    r.section("Look");
+    r.h.run(0.3);
+    GRIDS_LAID.set(0);
+    r.h.key("ArrowRight", "ArrowRight");
+    let arrow = GRIDS_LAID.get();
+    SOURCES_COPIED.set(0);
+    for _ in 0..10 {
+        r.h.frame(1.0 / 60.0);
+    }
+    let frames = SOURCES_COPIED.get();
+    // Before round S4C (4, 70): the state's columns laid every band out,
+    // and each frame copied the name of each of Look's 7 stills asked.
+    assert_eq!((arrow, frames), (3, 0));
+}
