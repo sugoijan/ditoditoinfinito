@@ -811,8 +811,14 @@ so.
   This room first while in a room (match rules held and applied together
   with a bar, room settings and the player's own part at once, Keep as my
   defaults) and Battle → When you host, which a new room starts from,
-  in place of the Rules pop-up and Host options' settings; the other
-  open questions waiting.
+  in place of the Rules pop-up and Host options' settings; and section
+  24, round ST4 (2026-12-01): a dial for every number (one large live
+  picture of its effect, the number, a sentence, a track with stops:
+  Speed's notes moving at the speed shown, the volumes' meter with the
+  row's own sample played at the level shown) and an On/Off chooser of
+  two drawn tiles for every On/Off row with a drawing (each card the
+  same art, faded and struck when Off), the home's tiles a drawing of a
+  current choice; the other open questions waiting.
   An inventory of every option (126 kinds of row,
   93 stored settings) and of 52 places outside Options with the genre's
   jargon or technical detail; a rule sorting them into Basic (the

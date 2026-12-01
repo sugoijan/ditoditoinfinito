@@ -2943,3 +2943,200 @@ The room's view's debug fields of the Rules pop-up (`RoomView::rules_*`)
 stay, never set. *Question*: should the room's Settings link go, Room
 settings being the one way in from a room? *Question*: round RD2 still
 writes the declined bans into When you host from a room's trip.
+
+## 24. Settings: the Dial and On/Off choosers (round ST4)
+
+The fourth round of the redesign the maintainer approved on 2026-12-01
+(the proposal's "Five kinds of chooser", Mock C and Mock D, and Mock G
+for the home): the chooser is to be the one way a setting is set, and
+this round replaces round ST2's interim chooser of words for the numbers
+and for the On/Off rows. Every row keeps its id, words, values, level and
+effect (`options_rows_tests.rs`'s record unchanged); a chooser's kind,
+framing and liveness are its entry's (`options_choosers::entry`), never
+special cases in the dialog.
+
+**The Dial** (`ddi_ui::screens::dial`, `DialDialog` over a `DialSpec`;
+which rows and what each draws, `options_dials.rs`). Opened from a
+number's card as a chooser is (Enter, a confirm, a tap), over the same
+area: the row's name and Done, its description, then one large picture of
+the number's effect that follows the value shown, the number set large
+with a sentence of what it means where the row has one, and a track with
+marked stops along the foot, the value's knob on it.
+
+- *Keys*: Left and Right (a pad's directions) step by the entry's step
+  (Speed half a speed, a volume or a cover 5 %, an offset 10 ms, a
+  cursor 4 px, the rest one value); with Shift, minus and plus (the
+  number pad's too) and a pad's triggers, by one value; the shoulders
+  and Tab by one too. A tap or a drag on the track sets the value under
+  it, a tap on a stop's name that stop. Enter (a confirm, Done) keeps the
+  value shown, set as the card's
+  minus and plus set it (`OptionsCall::Change`; in This room held with the
+  other rules for the bar); Back (Escape, a pad's Back, a tap outside)
+  closes with nothing stored, as every chooser's Back does. Up reaches
+  Done. While a dial or a chooser is up the footer's keys are its own
+  (`OptionsScreen::chooser_footer`: ←→ Change, − + Finer, Enter Done, Esc
+  Back; a chooser's ↑↓←→ Choice, Enter Choose, Esc Back).
+- *Reduced motion*: every picture still.
+
+| Row | Its picture | Live | Sentence | Stops, step |
+|---|---|---|---|---|
+| Speed (`speed`) | the field alone in the player's skin (Single, read downwards, no Appearance or cover), quarter notes stepping across the lanes a beat `speed` lane widths apart (an x-mod's arrow heights a beat), a still the shell draws (`StillPicture` with a `Phrase`, `options_dials::speed_phrase`) | yes: the notes move at the speed shown, at the field's demo tempo (150 beats a minute) | "In a song of average tempo, an arrow is on screen for about N seconds before you hit it." (Advanced: "At 150 BPM, a note is in view for about N s before its beat."), N the engine's own reading horizon (`ddi_engine::battle::reading_horizon`) for the player's play options at that speed, their scroll action and Appearance included, over a steady 150 beats a minute | each whole speed; ½ |
+| Volume (`volume`) | a level meter: sixteen bars under a line at the level | while the sample can play | "A song's preview plays at this volume while this is open." ("How loud…" where none can play; "No sound at all." at 0) | 0, 25, 50, 75, 100 %; 5 |
+| Announcer volume (`announcer_volume`) | the meter, standing | no | "The announcer says a line at this volume as you change it." | the same |
+| Sudden+ and Hidden+ heights (`cover_sudden`, `cover_hidden`) | notes travelling down the lanes under that cover alone at the height shown (`options_choosers::travel`) | yes | none | 0–100 %; 5 |
+| Hand frame width and height | the screen (16:9), the field's targets and the hand's frame at the share shown, aligned to the bottom, the hand inside | no | none | each; 1 |
+| Cursor size (`cursor_size`) | the chosen pointer's art at the size shown, as it will be (not magnified) | no | none | 16, 32, 48, 64 px; 4 |
+| Default audio and visual offsets, each device's (`profile.*`) | none | — | which way and by how much, from the description's sign rule ("You hear the music 12 ms later than the game's clock says.", "Arrows are drawn as if the song were 12 ms ahead.") | −250, −100, 0, +100, +250 ms; 10 |
+| Chat opacity (`chat_opacity`) | lanes and their targets with chat messages across them at the opacity shown | no | none | each; 1 |
+| Start countdown (`start_countdown`) | the Start button, its background filling over the seconds shown, round and round (Off: unfilled) | yes | "A song you choose starts by itself after N seconds." / "You start each song yourself." | each; 1 |
+| A room's Stages (`room.stages`, `host.stages`) | as many stages as the number (Open: a row fading out) | no | "A match of N stages." / "The match goes on until the host ends it." | each; 1 |
+| Room songs at most (`*.list_size`) | a dot a song of a hundred, those the list holds lit | no | "The room's list holds at most N songs." | each; 1 |
+| Shocks per attack (`*.shocks`) | as many shocks in four lanes | no | "Each attack puts N shocks into its target's lanes." | each; 1 |
+| Attacks at once (`*.at_once`) | as many attacks coming at one field (No limit: more, fading) | no | "At most N attacks wait…" / "Any number of attacks may wait…" | each; 1 |
+
+Background brightness and Darken behind the arrows keep their chooser of
+pictures (Behind the arrows); the minus and plus on a card are round ST2's.
+A number's card shows its dial's picture standing still (Speed's and the
+covers' as stills the shell draws, at the dial's natural size, so the dial
+opened on it may find it kept; the rest drawings), or its words where the
+dial has no picture (the offsets).
+
+**The sample** (`options_shell::dial_host`). Volume's dial starts the
+row's own sample (the song preview the Sample row plays) inside the press
+that opened it, at the volume stored, where it is ready; each value shown
+is told to the platform (`OptionsPlatform::volume`, the sample following
+it); as the dial closes the sample stops and the platform's volume is put
+back to the setting (the value kept, or the one it opened with). A sample
+already playing goes on. The announcer volume's dial says a line of the
+chosen announcer at once, inside the press, and again as the value
+changes, a line at most every 1.2 s (`ANNOUNCER_EVERY`). This is where
+sound previews begin (section 15's "Later"). Nothing of it is heard in a
+test: the tests' platform writes down what it is asked
+(`options_tests`' `Fake`), desktop's offscreen tests have no sound
+device, and the browser walks run muted.
+
+**On/Off** (`options_choosers::switch_spec`; the drawings,
+`options_cards_art.rs` and `options_switch_art.rs`). A row Off and On with
+a drawing opens two tiles, Off then On, each drawing its side, its value's
+name and under it a line of what that side means (`options-side-*`, made
+from the row's own description: "Arrows rise to the top." / "Arrows fall
+to the bottom."; two lines where they need them). A pick sets it and
+closes. A row whose Off is the thing absent draws the On picture faded and
+struck through for Off (`options_cards_art::struck`); a row whose two
+states are each a thing draws each (Reverse: arrows rising to the targets
+at the top, falling to them at the bottom, the game's own arrow outlines;
+Play or watch: your field with its notes, an eye over the others' fields).
+The card shows the same art: the drawing of its side, faded and struck by
+the card when Off.
+
+Every Off/On row at either level has its drawing but those that flip in
+place on their card (`options_tests::FLIPS`, held by
+`every_switch_has_its_drawing_or_flips_for_a_reason`):
+
+| Rows that still flip in place | Why |
+|---|---|
+| An announcer pack's own tags (`announcer.tag.*` but `profanity`) | a pack names them itself: the game does not know what they add |
+| A skin the player brought: its parameters (`skin.*`) | its own choices, nothing known to draw; the game's own skins' (Infinito's six, Peters-DDR's Explosions) are drawn |
+| A pump skin's parameters (`pump_skin.*`) | the same |
+
+The start prompt's rows are untouched: its Reverse still steps and its
+Speed too (`options_choosers::spec`, the prompt's, gives no On/Off tiles
+and no dial).
+
+**The home** (Mock G): every section's tile shows a picture of a current
+choice where it has one, a drawing of the 2D pass so that the home asks
+for no more stills than round ST2's (Look's arrows): Gameplay Reverse's,
+Sound the volume's meter, Controls the touch controls (where shown),
+Songs the countdown's button, Battle the hand in Battle (Advanced) or the
+chatter names, General the cursor (`options_cards::HOME_DRAWINGS`), This
+room Attacks.
+
+**What it costs.** Measured 2026-12-01 on this Mac under other work (load
+average 7 to 12 during the runs); desktop offscreen on the test build
+(`costs` in `settings_dials_offscreen`, `DDI_DIALS_COSTS=1`; "drawn" is
+the time until the dial's still is in and moving, or the drawing's state
+is set); headless browsers on the release bundle, walk
+`target/scratch/mp/st/walks/dials.mjs`, frames from
+`requestAnimationFrame` (Chrome holds 60 Hz, Firefox 120), in English and
+Japanese at 1280×720, 390×844 at 3× and 844×390 at 3×:
+
+| | Desktop (Metal, test build) | Chrome WebGPU | Chrome WebGL2 | Firefox WebGL2 |
+|---|---|---|---|---|
+| Speed's dial opened: its still in and moving | 0.21–0.40 s, longest frame 45–56 ms | 0.89–0.94 s, one 133–150 ms frame (the session's first still: the stills' preview made and its skin put on it) | 0.92–0.97 s, one 133–150 ms frame | 0.70–0.93 s, longest 149–174 ms, 1–4 frames over 50 ms |
+| A frame with Speed's notes moving | 2.3–4.2 ms mean, p95 2.6–4.6 | 16.7 ms (vsync), none over 17 | the same | 8.0–8.5 ms mean, p95 about 10, longest 23–32 |
+| A step (Right): the next value's still in | 0.21 s (its still, then its first live frame) | 57–62 ms, no frame over 17 | 62–65 ms | 39–79 ms, none over 18 |
+| Cover heights' dial (a still, moving) | 0.21–0.22 s, longest 45–53 ms | — | — | — |
+| An On/Off chooser (Reverse; Dancing hand on desktop) | at once (drawings), a frame open 1.9–3.8 ms | 8–11 ms, none over 17 | 8–9 ms | 11–18 ms, none over 10 |
+| Volume's dial (a drawing; the sample asked in the press) | at once, 2.0–3.6 ms a frame | 17–173 ms; once 133 ms (the sample's decode starting) | 19–221 ms; once 200 ms | 24–36 ms, none over 17 |
+| The other dials (offsets, cursor size, start countdown) | at once, 1.7–3.1 ms a frame | — | — | — |
+
+Nothing was lowered: a dial asks for one still at a time (the value
+shown), kept for the session as every still is; the drawings cost nothing
+the cards did not. The one long frame left is the session's first still
+in a browser (section 22's, unchanged).
+
+**Tests.** `options_tests`:
+`the_speed_dial_moves_its_notes_at_the_speed_shown_and_keeps_it_on_enter`,
+`the_volume_dial_plays_its_sample_at_the_level_shown_and_stops_it`,
+`the_announcer_volume_dial_says_a_line_as_it_changes`,
+`an_offsets_dial_says_what_its_number_means_and_its_track_takes_taps`,
+`a_dials_picture_stands_still_under_reduced_motion`,
+`every_number_opens_a_dial`,
+`every_switch_has_its_drawing_or_flips_for_a_reason`, and the earlier
+switch tests driven through the On/Off tiles; `room_settings_tests`'
+`this_rooms_dials_and_on_off_tiles_hold_their_change_until_apply`; the
+`qps-ploc` walk over every On/Off chooser and every dial at three values;
+the room's pins moved (This room's cards draw their pictures); desktop's
+`settings_dials_offscreen` (every dial and On/Off chooser, five of them in
+Japanese and at the phone shapes, the cards and the home at both levels,
+the clips, the costs); the web walk `target/scratch/mp/st/walks/dials.mjs`.
+
+**Choices made where the brief left them** (each a line or two to change):
+
+- Back cancels to the value the dial opened with (nothing stored until
+  Enter), as every chooser's Back does.
+- Left and Right step by the entry's coarse step, Shift by one; a pad's
+  finer step is its triggers (minus and plus), as on a card.
+- Speed's sentence is the engine's reading horizon (the 12 arrow heights
+  a play shows notes over) at 150 beats a minute, the field preview's
+  demo tempo, which the live notes move at too; the plain wording calls
+  it "a song of average tempo".
+- The announcer's dial says a line at most every 1.2 s.
+- An On/Off tile is upright (340 × 400), as the drawings were made for a
+  card's upright picture.
+- A two-sided row's card shows its Off side unstruck (Reverse Off: arrows
+  rising); a presence row's is struck.
+- The home's pictures are drawings only.
+
+**Not done, and questions.**
+
+- *The picture backlog for round ST5* (`options_tests::picture_backlog`,
+  printed by `--ignored`): 45 rows still open their choices as tiles of
+  words, most of them the Explained kind (Timing difficulty, Score
+  display, Turn, Scroll action, Charts with their own speed, Rules for
+  each chart, Ruleset and StepMania's six rows, Dancing☆Onigiri's three,
+  Field position, Background videos, Reduced motion, Language, Graphics,
+  Chart ratings, Without center, Room songs ahead, Twitch chat in rooms,
+  Emotes from, the announcer and its Mood, a controller's button hints,
+  Bindings for, and When you host's and This room's Charts, Song choice,
+  When life runs out, Points, Timing difficulty, If the host leaves, Who
+  can add songs, When the list is full, Twitch bans, Show my Twitch
+  chat), with the four picture choosers still unbuilt (Background frame,
+  Opponents' fields, Chat style, Field + hand layout); 39 rows are
+  Things (buttons: folders, bindings, devices, resets, the history,
+  Twitch access, sharing).
+- The volume's meter is a drawing scaled by the level, moving while the
+  sample plays, not the sound's measured level: the shells do not hand
+  the output's peak to the screens. *Question*: measure it?
+- Upright, an On/Off chooser's two tiles are small (two columns, the
+  drawings upright); one column would show one tile at a time.
+- Speed's picture is upright and narrow at 1280×720; the cursor's at its
+  own size is small in a large picture (it is the truth of the size).
+- The start prompt's Speed and Reverse step as before. *Question*: should
+  the prompt open the dial and the On/Off tiles too?
+- *Question*: Speed's sentence says the time at 150 beats a minute (the
+  field's demo tempo, "a song of average tempo" in the plain words); the
+  selected song's tempo would be truer where one is known.
+- *Question*: a two-sided row's card shows its Off side unstruck (Reverse
+  Off: arrows rising), every presence row's Off faded and struck. Strike
+  them all?
