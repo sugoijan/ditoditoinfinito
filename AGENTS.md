@@ -211,7 +211,7 @@ Rust and the browser are implementation details, not advertised features.
 - `crates/character/`, `crates/hand-plan/` and `crates/hand-pose/` supply the
   dancing hand (`docs/plans/dancing-hand.md`). Both default builds include it;
   settings retain saved Off choices. In a multiplayer stage it plays only
-  where Settings → Multiplayer's "Dancing hand in multiplayer" is On (Off by
+  where Settings → Battle's "Dancing hand in Battle" is On (Off by
   default, `Settings::dancing_hand_in`): Off, a stage prepares no hand at
   all (`dance::Preview::preload`). Shared At once Two trims excess simultaneous
   lifts after taps/new hold heads, preserving retained timing and metadata;
@@ -549,13 +549,14 @@ Rust and the browser are implementation details, not advertised features.
   (`docs/plans/ui-levels.md`, section 21): Options is "Settings" to a
   person (its code keeps `options`), a home, then a section, a group, a
   row, in one table, `options_tree.rs`'s `TREE`: the same seven sections
-  at both levels, Gameplay, Look, Sound, Controls, Songs, Multiplayer,
+  at both levels, Gameplay, Look, Sound, Controls, Songs, Battle (id
+  `Multiplayer`),
   General (Show advanced settings first), then a shell's own not placed,
   each section's groups with their names over their first rows
   (`OptionDef::group`), and a few rows shown in a second place too,
   `Branch::also` (Start countdown in Gameplay; Reduced motion,
-  Opponents' fields and Dancing hand in multiplayer in Look; Calibration
-  in Controls; Twitch access in Multiplayer): the same row and id under a
+  Opponents' fields and Dancing hand in Battle in Look; Calibration
+  in Controls; Twitch access in Battle): the same row and id under a
   last group "From other sections", marked `OptionDef::also` with its
   home, counted and reset in its home alone, `ThemeState::option_also`;
   the model makes its rows in parts by topic and `options_tree::arrange`
@@ -823,7 +824,8 @@ Rust and the browser are implementation details, not advertised features.
   shares a stationary muted Vivid field; the screen supplies its elapsed
   clock through `Look::animate_component` and freezes it for reduced motion.
   Start-menu choices use neutral plates and open without focus; the first
-  key/menu-button press only focuses Singleplayer. Hover moves button focus,
+  key/menu-button press only focuses Freeplay (`Singleplayer`, the
+  choice's id). Hover moves button focus,
   while direct clicks/taps and explicit return-focus requests still work
   (`Screen::defer_initial_focus`). The web shell clears saved start-route
   focus at boot, so reloading also opens unfocused. A shared Vivid active outline
@@ -1156,7 +1158,7 @@ Rust and the browser are implementation details, not advertised features.
   through `LiveIo::report`, and why it could not show,
   `ChatLayer::trouble`, `ddi_chat::live::Trouble`, one quiet line on
   the stage's results, `StageOutcome::chat`), where Settings →
-  Multiplayer's "Twitch chat in rooms" is on; `chat::room_ceiling` the one
+  Battle's "Twitch chat in rooms" is on; `chat::room_ceiling` the one
   answer to the room's ceiling: in a room's stage the room's own
   (`RoomState::twitch`'s chat, carried by `StageSetup::chat`, a
   `ddi_ui::state::twitch::RoomChat`; none, no layer at all; and since
@@ -1328,7 +1330,7 @@ Rust and the browser are implementation details, not advertised features.
   first, then the nearest rivals by standing, changing hands rarely
   (`crate::rivals`); under the left side's the ladder: the player's
   place and, where not everyone is shown, a strip of everyone's life;
-  Settings → Multiplayer's "Opponents' fields: Up to eight"
+  Settings → Battle's "Opponents' fields: Up to eight"
   (`Settings::opponent_fields`, `RenderOptions::opponents_up_to_eight`)
   keeps the eight slots (a watcher's grid in pages of eight); a
   spectator's grid shows every field at the same least lane, in pages
@@ -2228,7 +2230,9 @@ Rust and the browser are implementation details, not advertised features.
   2026-11-14 (the switch's setting went in round HY, stored settings
   carrying it read as before; older links' `mp=1`/`mp=0` are read by
   nothing and desktop's `--multiplayer on|off` is taken and says it
-  does nothing): the start menu's Multiplayer opens the
+  does nothing; round ST1b named the mode Battle and the solo mode
+  Freeplay on the screens, their ids and routes unchanged): the start
+  menu's Battle (`Multiplayer`, the choice's id) opens the
   multiplayer home (`ddi_ui::screens::online_home::Home`: the start
   menu's column and rain under
   the bars; Find match and Browse rooms grayed "Coming soon", Private
@@ -2345,7 +2349,7 @@ Rust and the browser are implementation details, not advertised features.
   `room-preload-v1`: listings and banners first, a stage's song, the
   picker's, the newest; never a movie; none from a stage's countdown to
   its end; `PreloadJob`, `RoomCall::Preload`, `RoomClient::store`,
-  `ahead_song`, `have_count`; Settings → Multiplayer's Room songs ahead,
+  `ahead_song`, `have_count`; Settings → Battle's Room songs ahead,
   `Settings::room_ahead`, a phone's or a data-saving browser's default
   Likely next, the newest up to eight songs and 128 MB besides those), the web's in the library's IndexedDB under `room/<store>/`
   (`crates/web/src/room_store.rs`), desktop's in the cache folder's
@@ -2792,7 +2796,7 @@ Rust and the browser are implementation details, not advertised features.
   `--mp-dev-mines BEAT`, a section of battle shocks in each stage's play
   from that beat, as `mpdevmines=BEAT`; TESTING ONLY, `--mp-dev-chat
   FILE|NAME`, a scripted chat beside every play where Settings →
-  Multiplayer's Twitch chat in rooms is on, as the web's `mpfakechat`,
+  Battle's Twitch chat in rooms is on, as the web's `mpfakechat`,
   `ddi_chat::script`; CPU practice's stages take its line as their
   room's ceiling (the chat's rows show to everyone since round TW7);
   `--mp-dev-chat live`, round TW6, the live chat's development script:

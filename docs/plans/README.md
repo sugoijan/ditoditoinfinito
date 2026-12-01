@@ -797,7 +797,7 @@ so.
   merged until the maintainer has looked; and section 21, round ST1
   (2026-12-01), on the options redesign the maintainer approved: Options
   called Settings, seven sections (Gameplay, Look, Sound, Controls,
-  Songs, Multiplayer, General) in groups, a few rows in a second place,
+  Songs, Battle, General) in groups, a few rows in a second place,
   a home with a tile a section, the level's tile and a find field, and
   Ctrl+Comma and the Mac's Settings… menu item opening it; the other
   open questions waiting.

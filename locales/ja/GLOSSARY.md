@@ -37,8 +37,8 @@ public bodies use for residents (出入国在留管理庁・文化庁「在留�
 - The game's terms as above (ルーム, ホスト, 共同ホスト, 管理者, 観客席,
   席, 対戦, 抽選, 準備OK, このデバイス); "sat a stage out" stays ステージに
   参加しなかった here, plainer than 見学.
-- Options' rows named as they read there, in 「」 with their path:
-  「オプション → データとプライバシー → 利用統計を送る」.
+- Settings' rows named as they read there, in 「」 with their path:
+  「設定 → 一般 → 利用統計を送る」.
 - No furigana and no spaces between phrases (分かち書き), which some
   やさしい日本語 guidance uses: neither the page nor the game's text has
   ruby, and spaces would read as broken lines in the fold.
@@ -58,7 +58,7 @@ public bodies use for residents (出入国在留管理庁・文化庁「在留�
   game's readouts: score, percentage, combo, offsets in ms. The one
   exception is DDI's own judgment words, below: English by default, and
   the player may choose Japanese or "Same as game language" instead
-  (Options → Rules → Judgment words, `JudgmentWords`);
+  (Settings → Look → Judgment words, `JudgmentWords`);
   its grades (Absolute Dito, Absolute Bot, SSS … D, F) and lamps stay
   Latin.
 - The results' marks beside the lamps: REPLAY, AUTOPLAY, ASSIST (with
@@ -236,7 +236,7 @@ the tone's reference but read as net slang.
 - Preserve Pump and Techno in style names, as the English source requests.
   Key-hint caps may be separated from their action by a space; this is
   layout, not a space around a Latin word within a Japanese sentence.
-- A device whose offset a test measured is 測定済み (Options' device rows,
+- A device whose offset a test measured is 測定済み (Settings' device rows,
   calibration's list), as against 既定値; one not measured is 未測定. The
   action stays 調整 and the start prompt's hint タイミング未調整, which
   sits beside that button.
@@ -299,9 +299,9 @@ here first.
 
 | English | 日本語 |
 | --- | --- |
-| Show advanced options / advanced options | 上級オプションを表示 / 上級オプション |
-| a section of Options (as the Tab hint names it) | 分類 |
-| default (Options' values) | 既定値 (最初の設定 stays the privacy note's plainer word only) |
+| Show advanced settings / advanced settings | 上級設定を表示 / 上級設定 |
+| a section of Settings (as the Tab hint names it) | 分類 |
+| default (Settings' values) | 既定値 (最初の設定 stays the privacy note's plainer word only) |
 | the targets (Basic's word for receptors) | 合わせる位置 (the Advanced wording keeps 判定ライン) |
 | long notes (Basic's word for holds) | 長押し |
 | stray presses (Basic's word for Boos) / Boos on | 空打ち / Booあり |
@@ -312,3 +312,20 @@ here first.
 | This computer (the built-in source) | このコンピューター |
 | Played before / Fetched this session | 前にプレイした曲 / 今回取得した曲 |
 | Kick, explained in the privacy note and the terms of use | メンバーをルームから外す, then ゲームでは、これを「退出させる」と呼びます (as the English names the button) |
+
+## Settings and the modes' names (rounds ST1 and ST1b, 2026-12-01): drafts
+
+An agent's drafts, not yet reviewed by a person; a review may change any
+of them, here first. "Options" (オプション) stays for what a player
+chooses for one play on the start prompt (and the results' mods); the
+screen of lasting choices is 設定.
+
+| English | 日本語 |
+| --- | --- |
+| Settings (the screen; the Mac's menu item Settings…) | 設定 (設定…) |
+| its sections: Gameplay / Look / Sound / Controls / Songs / Battle / General | ゲームプレイ / 見た目 / サウンド / 操作 / 曲 / バトル / 一般 |
+| From other sections (a section's group of rows whose home is another) | ほかの分類から |
+| Find a setting… | 設定を検索… |
+| Battle (the mode played with others: the start menu's choice, its home) | バトル |
+| Freeplay (the mode played alone: the start menu's choice) | フリープレイ |
+

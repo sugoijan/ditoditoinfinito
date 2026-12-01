@@ -2476,11 +2476,11 @@ still taken.
 | Section | Groups (rows) | Also shown here |
 |---|---|---|
 | Gameplay | Speed and direction (Speed, Reverse, Charts with their own speed, Scroll action); Easier (Fewer notes, Limit jumps, No long notes, No stretch); Twists (Turn, Appearance, Lane cover, its two heights); How strict (Timing difficulty, Practice, Boos); Other rulesets (Rules for each chart, Ruleset, StepMania's seven rows, Kept plays); Dancing☆Onigiri rules (its three) | Start countdown |
-| Look | Arrows (Arrows, the skin's parameters, its Remove, Pump arrows, its Remove and parameters); On the field (Field position, Judgment words, Score display, Ghost of your best, Lyrics, Timing error of each hit, Receptor snap); Background (Background brightness, Field filter, Background videos, Random movies, Generated background, Over song backgrounds, Generated colors, Background frame); Dancing hand (its four) | Reduced motion, Opponents' fields, Dancing hand in multiplayer |
+| Look | Arrows (Arrows, the skin's parameters, its Remove, Pump arrows, its Remove and parameters); On the field (Field position, Judgment words, Score display, Ghost of your best, Lyrics, Timing error of each hit, Receptor snap); Background (Background brightness, Field filter, Background videos, Random movies, Generated background, Over song backgrounds, Generated colors, Background frame); Dancing hand (its four) | Reduced motion, Opponents' fields, Dancing hand in Battle |
 | Sound | Volume (Volume, Sample); Game sounds (Assist clap, Mine sound); Announcer (its rows, Your own announcer); In time with the music (Calibration, the two default offsets); Known devices (each device's offset and Forget) | |
 | Controls | Keyboard (Bindings for, Any device, Keyboard, a key a lane); Touch screens (its three); Controllers (Poll every millisecond, none connected, each controller's rows under its name) | Calibration |
 | Songs | Before a song (Start countdown, Chart ratings); More charts (Without onigiri, Without center, Pump on 5 keys, 5 keys on Pump); Where songs come from (desktop: song folders, then the plugins, a group the shell adds) | |
-| Multiplayer | During a stage (Opponents' fields, Dancing hand in multiplayer); Room songs (Room songs ahead); Twitch chat (Twitch chat in rooms and its four) | Twitch access |
+| Battle (id `Multiplayer`) | During a stage (Opponents' fields, Dancing hand in Battle); Room songs (Room songs ahead); Twitch chat (Twitch chat in rooms and its four) | Twitch access |
 | General | Level and language (Show advanced settings, Language); Menus (Reduced motion, Cursor, Cursor size); Your data (Play history, the three resets); Online and privacy (Twitch access, Send usage statistics, Send error reports, Privacy, Terms of use, Sharing's four behind their switch); Troubleshooting (Graphics, Debug overlay, Autoplay demo, Experimental settings) | |
 
 **Placed by judgment** where the proposal's tree and the code differ
@@ -2598,3 +2598,17 @@ UI's language with the menu's other items, enabled by
 the window has no settings key on macOS, so the menu's ⌘, and the
 window's keys never both fire. No key hint shows it (none fitted beside
 a Settings button without crowding song select's footer at 1024 px).
+
+**Round ST1b (2026-12-01): the modes' names.** The maintainer named the
+modes: "Battle" (バトル) for what the screens called Multiplayer, and
+"Freeplay" (フリープレイ, one word) for Singleplayer; "Arcade" is
+reserved. The start menu's choices, the Battle home's title and header,
+the Settings section (its id stays `Multiplayer`), its row "Dancing hand
+in Battle" and every "Settings → Battle → …" path say so; sentences that
+describe playing with others ("an online room", "a host's chat") or
+alone keep their words, and the Infinito skin's Shock arrows description
+keeps "a multiplayer stage" (its English must be its `metrics.ini`'s).
+Code ids, routes (`#/mp…`), flags and debug fields are unchanged. The
+rows record changed by the one label. A section's first group heading has
+10 px of room above it (`FIRST_HEADING_ROOM`): its top was cut under the
+focused row's ring in Japanese.
