@@ -53,96 +53,388 @@ pub enum Diagram {
     None,
 }
 
-/// The rows that open an Explained chooser, by key, and whether their
-/// tiles draw a diagram.
-const ROWS: &[(&str, Diagram)] = &[
-    ("ddi.difficulty", Diagram::Drawn),
-    ("judge", Diagram::Drawn),
-    ("ruleset", Diagram::Drawn),
-    ("danoni.range", Diagram::Drawn),
-    ("turn", Diagram::Drawn),
-    ("scroll_action", Diagram::Drawn),
-    ("holds", Diagram::Drawn),
-    ("life_type", Diagram::Drawn),
-    ("lives", Diagram::Drawn),
-    ("fail", Diagram::Drawn),
-    ("ddi.score", Diagram::Drawn),
-    ("chart_ratings", Diagram::Drawn),
-    ("simplify_center", Diagram::Drawn),
-    ("room_ahead", Diagram::Drawn),
-    ("twitch_chat", Diagram::Drawn),
-    ("chat_emotes_from", Diagram::Drawn),
-    ("reduced_motion", Diagram::Drawn),
-    ("rule.difficulty", Diagram::Drawn),
-    ("rule.charts", Diagram::Drawn),
-    ("rule.easiest", Diagram::Drawn),
-    ("rule.points", Diagram::Drawn),
-    ("rule.choice", Diagram::Drawn),
-    ("rule.repeats", Diagram::Drawn),
-    ("rule.host_leaves", Diagram::Drawn),
-    ("rule.who_adds", Diagram::Drawn),
-    ("rule.when_full", Diagram::Drawn),
-    ("rule.twitch_bans", Diagram::Drawn),
-    ("rule.twitch_chat", Diagram::Drawn),
-    ("rule.policy", Diagram::Drawn),
-    ("speed_source", Diagram::None),
-    ("ruleset_mode", Diagram::None),
-    ("life", Diagram::None),
-    ("ddr_gauge", Diagram::None),
-    ("danoni.gauge", Diagram::None),
-    ("danoni.excessive", Diagram::None),
-    ("video", Diagram::None),
-    ("announcer", Diagram::None),
-    ("language", Diagram::None),
-    ("graphics", Diagram::None),
+/// What an Explained row's tiles say under their names.
+#[derive(Clone, Copy)]
+enum Says {
+    /// A message a value, in the values' order.
+    Each(&'static [fn() -> UiText]),
+    /// Made from the model and the row (`key` the row's,
+    /// [`super::options_room::rule_key`]).
+    Made(fn(&OptionsModel, &str, &OptionDef) -> Vec<String>),
+    /// The words a room's rule says under its row for each value
+    /// ([`super::options_room::explains`]).
+    Room,
+    /// Nothing: a number says itself.
+    Nothing,
+}
+
+/// What an Explained row's tiles draw over their sentences.
+#[derive(Clone, Copy)]
+enum Draws {
+    /// A drawing a value, made from its index.
+    Each(fn(usize) -> DrawFn),
+    /// Every value's, made from the model and the row.
+    Made(fn(&OptionsModel, &str, &OptionDef) -> Vec<Option<DrawFn>>),
+    /// None ([`Diagram::None`]): the sentence says it all.
+    Nothing,
+}
+
+/// A row that opens an Explained chooser: its key (a room's rule and
+/// When you host's by `rule.` and their key), its diagram's natural size
+/// and the most tiles a line has, what its tiles say and what they draw.
+struct Row {
+    key: &'static str,
+    size: ([f32; 2], usize),
+    says: Says,
+    draws: Draws,
+}
+
+/// A diagram's size where a row names none of its own.
+const WIDE: ([f32; 2], usize) = ([370.0, 170.0], 3);
+/// No picture: a tile is its name and its sentence.
+const WORDS: ([f32; 2], usize) = ([240.0, 0.0], 4);
+
+/// The rows that open an Explained chooser, those with a diagram first.
+const ROWS: &[Row] = &[
+    Row {
+        key: "ddi.difficulty",
+        size: WIDE,
+        says: Says::Each(DIFFICULTY),
+        draws: Draws::Made(windows),
+    },
+    Row {
+        key: "judge",
+        size: ([210.0, 90.0], 5),
+        says: Says::Made(levels),
+        draws: Draws::Made(windows),
+    },
+    Row {
+        key: "ruleset",
+        size: ([270.0, 100.0], 4),
+        says: Says::Made(rulesets),
+        draws: Draws::Made(windows),
+    },
+    Row {
+        key: "danoni.range",
+        size: WIDE,
+        says: Says::Nothing,
+        draws: Draws::Made(windows),
+    },
+    Row {
+        key: "turn",
+        size: ([220.0, 200.0], 5),
+        says: Says::Each(&[
+            m::explain_turn_off,
+            m::explain_turn_mirror,
+            m::explain_turn_left,
+            m::explain_turn_right,
+            m::explain_turn_shuffle,
+        ]),
+        draws: Draws::Made(turns),
+    },
+    Row {
+        key: "scroll_action",
+        size: ([200.0, 240.0], 4),
+        says: Says::Each(&[
+            m::explain_scroll_normal,
+            m::explain_scroll_boost,
+            m::explain_scroll_brake,
+            m::explain_scroll_wave,
+        ]),
+        draws: Draws::Made(scrolls),
+    },
+    Row {
+        key: "holds",
+        size: ([270.0, 130.0], 4),
+        says: Says::Each(&[m::explain_holds_game, m::explain_holds_dance, m::explain_holds_ticked]),
+        draws: Draws::Each(|i| Rc::new(move |env, size, cx| art::holds(env, size, i, cx))),
+    },
+    Row {
+        key: "life_type",
+        size: ([270.0, 130.0], 4),
+        says: Says::Each(&[m::explain_life_bar, m::explain_life_battery]),
+        draws: Draws::Each(|i| Rc::new(move |env, size, _| art::life(env, size, i == 1))),
+    },
+    Row {
+        key: "lives",
+        size: ([150.0, 80.0], 5),
+        says: Says::Nothing,
+        draws: Draws::Each(|i| Rc::new(move |env, size, _| art::lives(env, size, i + 1))),
+    },
+    Row {
+        key: "fail",
+        size: ([270.0, 130.0], 4),
+        says: Says::Each(&[
+            m::explain_fail_immediate,
+            m::explain_fail_delayed,
+            m::explain_fail_end,
+            m::explain_fail_off,
+        ]),
+        draws: Draws::Each(|i| Rc::new(move |env, size, _| art::fail(env, size, i))),
+    },
+    Row {
+        key: "ddi.score",
+        size: ([300.0, 150.0], 4),
+        says: Says::Each(&[m::explain_score_score, m::explain_score_percent]),
+        draws: Draws::Each(|i| Rc::new(move |env, size, _| art::score(env, size, i == 1))),
+    },
+    Row {
+        key: "chart_ratings",
+        size: ([300.0, 150.0], 4),
+        says: Says::Each(&[
+            m::explain_ratings_song,
+            m::explain_ratings_msd,
+            m::explain_ratings_ddi,
+        ]),
+        draws: Draws::Each(|i| Rc::new(move |env, size, _| art::radar(env, size, [5, 7, 8][i.min(2)]))),
+    },
+    Row {
+        key: "simplify_center",
+        size: WIDE,
+        says: Says::Each(&[
+            m::explain_center_off,
+            m::explain_center_missing,
+            m::explain_center_all,
+        ]),
+        draws: Draws::Each(|i| Rc::new(move |env, size, _| art::center(env, size, i))),
+    },
+    Row {
+        key: "room_ahead",
+        size: WIDE,
+        says: Says::Each(&[
+            m::explain_ahead_everything,
+            m::explain_ahead_likely,
+            m::explain_ahead_off,
+        ]),
+        draws: Draws::Each(|i| Rc::new(move |env, size, _| art::ahead(env, size, i))),
+    },
+    Row {
+        key: "twitch_chat",
+        size: WIDE,
+        says: Says::Each(&[
+            m::explain_chat_off,
+            m::explain_chat_emotes,
+            m::explain_chat_messages,
+        ]),
+        draws: Draws::Each(|i| Rc::new(move |env, size, _| art::chat(env, size, i))),
+    },
+    Row {
+        key: "chat_emotes_from",
+        size: ([300.0, 150.0], 4),
+        says: Says::Each(&[m::explain_emotes_twitch, m::explain_emotes_others]),
+        draws: Draws::Each(|i| Rc::new(move |env, size, _| art::emotes(env, size, i == 1))),
+    },
+    Row {
+        key: "reduced_motion",
+        size: ([300.0, 150.0], 4),
+        says: Says::Each(&[
+            m::explain_motion_system,
+            m::explain_motion_on,
+            m::explain_motion_off,
+        ]),
+        draws: Draws::Each(|i| Rc::new(move |env, size, _| art::motion(env, size, i))),
+    },
+    Row {
+        key: "rule.difficulty",
+        size: WIDE,
+        says: Says::Each(DIFFICULTY),
+        draws: Draws::Made(windows),
+    },
+    Row {
+        key: "rule.charts",
+        size: WIDE,
+        says: Says::Room,
+        draws: Draws::Each(|i| Rc::new(move |env, size, _| art::ladder(env, size, i == 1))),
+    },
+    Row {
+        key: "rule.easiest",
+        size: ([270.0, 130.0], 4),
+        says: Says::Room,
+        draws: Draws::Each(|i| Rc::new(move |env, size, _| art::fail(env, size, if i == 0 { 1 } else { 0 }))),
+    },
+    Row {
+        key: "rule.points",
+        size: WIDE,
+        says: Says::Room,
+        draws: Draws::Each(|i| {
+            // A large field, where the choice shows.
+            let awards = ddi_room::awards::TopBiased::awards(ddi_room::PointsBias::ALL[i.min(2)], 36)
+                .unwrap_or_default();
+            Rc::new(move |env, size, _| art::points(env, size, &awards))
+        }),
+    },
+    Row {
+        key: "rule.choice",
+        size: WIDE,
+        says: Says::Room,
+        draws: Draws::Each(|i| Rc::new(move |env, size, _| art::choice(env, size, i == 1))),
+    },
+    Row {
+        key: "rule.repeats",
+        size: WIDE,
+        says: Says::Room,
+        draws: Draws::Each(|i| Rc::new(move |env, size, _| art::repeats(env, size, i))),
+    },
+    Row {
+        key: "rule.host_leaves",
+        size: WIDE,
+        says: Says::Room,
+        draws: Draws::Each(|i| Rc::new(move |env, size, _| art::host_leaves(env, size, i == 1))),
+    },
+    Row {
+        key: "rule.who_adds",
+        size: WIDE,
+        says: Says::Room,
+        draws: Draws::Each(|i| Rc::new(move |env, size, _| art::who_adds(env, size, i == 1))),
+    },
+    Row {
+        key: "rule.when_full",
+        size: WIDE,
+        says: Says::Each(&[m::explain_full_remove, m::explain_full_refuse]),
+        draws: Draws::Each(|i| Rc::new(move |env, size, _| art::when_full(env, size, i == 1))),
+    },
+    Row {
+        key: "rule.twitch_bans",
+        size: WIDE,
+        says: Says::Each(&[m::explain_bans_off, m::explain_bans_bans, m::explain_bans_blocks]),
+        draws: Draws::Each(|i| Rc::new(move |env, size, _| art::bans(env, size, i))),
+    },
+    Row {
+        key: "rule.twitch_chat",
+        size: WIDE,
+        says: Says::Each(&[
+            m::explain_host_chat_off,
+            m::explain_host_chat_emotes,
+            m::explain_host_chat_messages,
+        ]),
+        draws: Draws::Each(|i| Rc::new(move |env, size, _| art::chat(env, size, i))),
+    },
+    Row {
+        key: "rule.policy",
+        size: WIDE,
+        says: Says::Room,
+        draws: Draws::Each(|i| Rc::new(move |env, size, _| art::policy(env, size, i))),
+    },
+    Row {
+        key: "speed_source",
+        size: WORDS,
+        says: Says::Each(&[m::explain_speed_source_mine, m::explain_speed_source_chart]),
+        draws: Draws::Nothing,
+    },
+    Row {
+        key: "ruleset_mode",
+        size: WORDS,
+        says: Says::Each(&[
+            m::explain_ruleset_mode_preset,
+            m::explain_ruleset_mode_game,
+            m::explain_ruleset_mode_danoni,
+        ]),
+        draws: Draws::Nothing,
+    },
+    Row {
+        key: "life",
+        size: WORDS,
+        says: Says::Made(levels),
+        draws: Draws::Nothing,
+    },
+    Row {
+        key: "ddr_gauge",
+        size: WORDS,
+        says: Says::Made(ddr_gauges),
+        draws: Draws::Nothing,
+    },
+    Row {
+        key: "danoni.gauge",
+        size: WORDS,
+        says: Says::Made(danoni_gauges),
+        draws: Draws::Nothing,
+    },
+    Row {
+        key: "danoni.excessive",
+        size: WORDS,
+        says: Says::Each(&[
+            m::explain_excessive_chart,
+            m::explain_excessive_off,
+            m::explain_excessive_on,
+        ]),
+        draws: Draws::Nothing,
+    },
+    Row {
+        key: "video",
+        size: WORDS,
+        says: Says::Each(&[m::explain_video_auto, m::explain_video_on, m::explain_video_off]),
+        draws: Draws::Nothing,
+    },
+    Row {
+        key: "announcer",
+        size: WORDS,
+        says: Says::Made(announcers),
+        draws: Draws::Nothing,
+    },
+    Row {
+        key: "language",
+        size: WORDS,
+        says: Says::Made(languages),
+        draws: Draws::Nothing,
+    },
+    Row {
+        key: "graphics",
+        size: WORDS,
+        says: Says::Each(&[m::explain_graphics_auto, m::explain_graphics_webgl2]),
+        draws: Draws::Nothing,
+    },
 ];
+
+/// Timing difficulty's sentences (the player's, a room's, When you
+/// host's).
+const DIFFICULTY: &[fn() -> UiText] = &[
+    m::explain_difficulty_easy,
+    m::explain_difficulty_normal,
+    m::explain_difficulty_hard,
+];
+
+/// Row `id`'s entry in [`ROWS`].
+fn row_of(id: &str) -> Option<&'static Row> {
+    let key = super::options_room::rule_key(id);
+    ROWS.iter().find(|r| r.key == key)
+}
 
 /// Whether row `id` opens an Explained chooser, and its diagram.
 pub fn diagram(id: &str) -> Option<Diagram> {
-    let key = super::options_room::rule_key(id);
-    ROWS.iter().find(|(k, _)| *k == key).map(|&(_, d)| d)
+    row_of(id).map(|r| match r.draws {
+        Draws::Nothing => Diagram::None,
+        _ => Diagram::Drawn,
+    })
 }
 
 /// The keys of every row that opens one (the report and the tests).
 #[cfg(test)]
 pub fn keys() -> Vec<&'static str> {
-    ROWS.iter().map(|(k, _)| *k).collect()
-}
-
-/// A diagram's natural size, and the most tiles a line has.
-fn size_of(key: &str) -> ([f32; 2], usize) {
-    match key {
-        "turn" => ([220.0, 200.0], 5),
-        "scroll_action" => ([200.0, 240.0], 4),
-        "holds" | "life_type" | "fail" | "rule.easiest" => ([270.0, 130.0], 4),
-        "lives" => ([150.0, 80.0], 5),
-        "judge" => ([210.0, 90.0], 5),
-        "ruleset" => ([270.0, 100.0], 4),
-        "ddi.score" | "chart_ratings" | "reduced_motion" | "chat_emotes_from" => ([300.0, 150.0], 4),
-        _ => ([370.0, 170.0], 3),
-    }
+    ROWS.iter().map(|r| r.key).collect()
 }
 
 /// Row `id`'s Explained chooser from `rows` (the rows shown), where it is
 /// one and has two choices or more.
 pub fn spec(model: &OptionsModel, id: &str, rows: &[OptionDef]) -> Option<Spec> {
-    let kind = diagram(id)?;
+    let entry = row_of(id)?;
     let row = rows
         .iter()
         .find(|r| r.id == id && r.also.is_none())
         .filter(|r| r.values().len() >= 2)?
         .clone();
-    let key = super::options_room::rule_key(id);
+    let key = entry.key;
     let n = row.values().len();
-    let sentences = sentences(model, &key, &row);
-    let (picture, columns) = match kind {
-        Diagram::Drawn => size_of(&key),
-        // No picture: a tile is its name and its sentence.
-        Diagram::None => ([240.0, 0.0], 4),
+    let sentences: Vec<String> = match entry.says {
+        Says::Each(each) => each.iter().map(|g| String::from(g())).collect(),
+        Says::Made(made) => made(model, key, &row),
+        Says::Room => super::options_room::explains(model, key).unwrap_or_default(),
+        Says::Nothing => Vec::new(),
     };
-    let drawings: Vec<Option<DrawFn>> = match kind {
-        Diagram::Drawn => drawings(model, &key, &row),
-        Diagram::None => vec![None; n],
+    let (picture, columns) = entry.size;
+    let drawings: Vec<Option<DrawFn>> = match entry.draws {
+        Draws::Each(each) => (0..n).map(|i| Some(each(i))).collect(),
+        Draws::Made(made) => made(model, key, &row),
+        Draws::Nothing => vec![None; n],
     };
     let tiles = (0..n)
         .map(|i| Tile {
@@ -158,7 +450,7 @@ pub fn spec(model: &OptionsModel, id: &str, rows: &[OptionDef]) -> Option<Spec> 
         .collect();
     Some(Spec {
         title: row.label.clone(),
-        lead: lead(&key, &row),
+        lead: lead(key, &row),
         legend: String::new(),
         groups: vec![Group {
             id: id.to_string(),
@@ -191,154 +483,83 @@ fn settings_each(model: &OptionsModel, id: &str, n: usize) -> Vec<Settings> {
     (0..n).map(|i| at(id, i)).collect()
 }
 
-/// Each value's sentence, by the row's values' order; empty where a value
-/// needs none (a number that says itself).
-fn sentences(model: &OptionsModel, key: &str, row: &OptionDef) -> Vec<String> {
-    let n = row.values().len();
-    let each = |f: &[fn() -> UiText]| -> Vec<String> { f.iter().map(|g| String::from(g())).collect() };
-    match key {
-        "ddi.difficulty" | "rule.difficulty" => each(&[
-            m::explain_difficulty_easy,
-            m::explain_difficulty_normal,
-            m::explain_difficulty_hard,
-        ]),
-        "turn" => each(&[
-            m::explain_turn_off,
-            m::explain_turn_mirror,
-            m::explain_turn_left,
-            m::explain_turn_right,
-            m::explain_turn_shuffle,
-        ]),
-        "scroll_action" => each(&[
-            m::explain_scroll_normal,
-            m::explain_scroll_boost,
-            m::explain_scroll_brake,
-            m::explain_scroll_wave,
-        ]),
-        "speed_source" => each(&[m::explain_speed_source_mine, m::explain_speed_source_chart]),
-        "ruleset_mode" => each(&[
-            m::explain_ruleset_mode_preset,
-            m::explain_ruleset_mode_game,
-            m::explain_ruleset_mode_danoni,
-        ]),
-        "ruleset" => settings_each(model, &row.id, n)
-            .iter()
-            .map(|s| {
-                String::from(match s.ruleset.as_str() {
-                    "ddi" => m::explain_ruleset_ddi(),
-                    "itg" => m::explain_ruleset_itg(),
-                    "itg-fa+" => m::explain_ruleset_itg_fa(),
-                    "sm5" => m::explain_ruleset_sm5(),
-                    "ddr-a" | "ddr-x" | "ddr-extreme" => m::explain_ruleset_ddr(),
-                    "ffr" => m::explain_ruleset_ffr(),
-                    _ => return String::new(),
-                })
+/// The ruleset's own level (4) and Justice say what they are (Judge
+/// difficulty, Life difficulty).
+fn levels(_: &OptionsModel, key: &str, row: &OptionDef) -> Vec<String> {
+    (0..row.values().len())
+        .map(|i| match (i, key) {
+            (3, _) => String::from(m::explain_level_own()),
+            (8, "judge") => String::from(m::explain_judge_justice()),
+            _ => String::new(),
+        })
+        .collect()
+}
+
+/// Each ruleset's sentence, by the ruleset its value plays.
+fn rulesets(model: &OptionsModel, _: &str, row: &OptionDef) -> Vec<String> {
+    settings_each(model, &row.id, row.values().len())
+        .iter()
+        .map(|s| {
+            String::from(match s.ruleset.as_str() {
+                "ddi" => m::explain_ruleset_ddi(),
+                "itg" => m::explain_ruleset_itg(),
+                "itg-fa+" => m::explain_ruleset_itg_fa(),
+                "sm5" => m::explain_ruleset_sm5(),
+                "ddr-a" | "ddr-x" | "ddr-extreme" => m::explain_ruleset_ddr(),
+                "ffr" => m::explain_ruleset_ffr(),
+                _ => return String::new(),
             })
-            .collect(),
-        "holds" => each(&[m::explain_holds_game, m::explain_holds_dance, m::explain_holds_ticked]),
-        "fail" => each(&[
-            m::explain_fail_immediate,
-            m::explain_fail_delayed,
-            m::explain_fail_end,
-            m::explain_fail_off,
-        ]),
-        // The ruleset's own level (4) and Justice say what they are.
-        "judge" | "life" => (0..n)
-            .map(|i| match (i, key) {
-                (3, _) => String::from(m::explain_level_own()),
-                (8, "judge") => String::from(m::explain_judge_justice()),
-                _ => String::new(),
+        })
+        .collect()
+}
+
+fn ddr_gauges(_: &OptionsModel, _: &str, row: &OptionDef) -> Vec<String> {
+    use ddi_engine::rules::ddr::DdrGauge;
+    (0..row.values().len())
+        .map(|i| {
+            String::from(match DdrGauge::ALL.get(i) {
+                Some(DdrGauge::Normal) => m::explain_ddr_normal(),
+                Some(DdrGauge::Life4) => m::explain_ddr_life4(),
+                Some(DdrGauge::Risky) => m::explain_ddr_risky(),
+                Some(DdrGauge::Flare(_)) => m::explain_ddr_flare(),
+                Some(DdrGauge::Floating) => m::explain_ddr_floating(),
+                None => return String::new(),
             })
-            .collect(),
-        "life_type" => each(&[m::explain_life_bar, m::explain_life_battery]),
-        "lives" => Vec::new(),
-        "ddr_gauge" => {
-            use ddi_engine::rules::ddr::DdrGauge;
-            (0..n)
-                .map(|i| {
-                    String::from(match DdrGauge::ALL.get(i) {
-                        Some(DdrGauge::Normal) => m::explain_ddr_normal(),
-                        Some(DdrGauge::Life4) => m::explain_ddr_life4(),
-                        Some(DdrGauge::Risky) => m::explain_ddr_risky(),
-                        Some(DdrGauge::Flare(_)) => m::explain_ddr_flare(),
-                        Some(DdrGauge::Floating) => m::explain_ddr_floating(),
-                        None => return String::new(),
-                    })
-                })
-                .collect()
-        }
-        "danoni.gauge" => settings_each(model, &row.id, n)
-            .iter()
-            .map(|s| {
-                String::from(match s.danoni.gauge.as_deref() {
-                    None => m::explain_danoni_first(),
-                    Some("Original") => m::explain_danoni_original(),
-                    Some("Light") => m::explain_danoni_light(),
-                    Some("Heavy") => m::explain_danoni_heavy(),
-                    Some("NoRecovery") => m::explain_danoni_no_recovery(),
-                    Some("SuddenDeath") => m::explain_danoni_sudden_death(),
-                    Some("Practice") => m::explain_danoni_practice(),
-                    Some("Normal") => m::explain_danoni_border_normal(),
-                    Some("Easy") => m::explain_danoni_border_easy(),
-                    Some("Hard") => m::explain_danoni_border_hard(),
-                    Some(_) => return String::new(),
-                })
+        })
+        .collect()
+}
+
+fn danoni_gauges(model: &OptionsModel, _: &str, row: &OptionDef) -> Vec<String> {
+    settings_each(model, &row.id, row.values().len())
+        .iter()
+        .map(|s| {
+            String::from(match s.danoni.gauge.as_deref() {
+                None => m::explain_danoni_first(),
+                Some("Original") => m::explain_danoni_original(),
+                Some("Light") => m::explain_danoni_light(),
+                Some("Heavy") => m::explain_danoni_heavy(),
+                Some("NoRecovery") => m::explain_danoni_no_recovery(),
+                Some("SuddenDeath") => m::explain_danoni_sudden_death(),
+                Some("Practice") => m::explain_danoni_practice(),
+                Some("Normal") => m::explain_danoni_border_normal(),
+                Some("Easy") => m::explain_danoni_border_easy(),
+                Some("Hard") => m::explain_danoni_border_hard(),
+                Some(_) => return String::new(),
             })
-            .collect(),
-        "danoni.range" => Vec::new(),
-        "danoni.excessive" => each(&[
-            m::explain_excessive_chart,
-            m::explain_excessive_off,
-            m::explain_excessive_on,
-        ]),
-        "ddi.score" => each(&[m::explain_score_score, m::explain_score_percent]),
-        "video" => each(&[m::explain_video_auto, m::explain_video_on, m::explain_video_off]),
-        "announcer" => announcers(model, row),
-        "language" => (0..n)
-            .map(|i| if i == 0 { String::from(m::explain_language_system()) } else { String::new() })
-            .collect(),
-        "graphics" => each(&[m::explain_graphics_auto, m::explain_graphics_webgl2]),
-        "reduced_motion" => each(&[
-            m::explain_motion_system,
-            m::explain_motion_on,
-            m::explain_motion_off,
-        ]),
-        "chart_ratings" => each(&[
-            m::explain_ratings_song,
-            m::explain_ratings_msd,
-            m::explain_ratings_ddi,
-        ]),
-        "simplify_center" => each(&[
-            m::explain_center_off,
-            m::explain_center_missing,
-            m::explain_center_all,
-        ]),
-        "room_ahead" => each(&[
-            m::explain_ahead_everything,
-            m::explain_ahead_likely,
-            m::explain_ahead_off,
-        ]),
-        "twitch_chat" => each(&[
-            m::explain_chat_off,
-            m::explain_chat_emotes,
-            m::explain_chat_messages,
-        ]),
-        "rule.twitch_chat" => each(&[
-            m::explain_host_chat_off,
-            m::explain_host_chat_emotes,
-            m::explain_host_chat_messages,
-        ]),
-        "chat_emotes_from" => each(&[m::explain_emotes_twitch, m::explain_emotes_others]),
-        "rule.when_full" => each(&[m::explain_full_remove, m::explain_full_refuse]),
-        "rule.twitch_bans" => each(&[m::explain_bans_off, m::explain_bans_bans, m::explain_bans_blocks]),
-        key if key.starts_with("rule.") => super::options_room::explains(model, key).unwrap_or_default(),
-        _ => Vec::new(),
-    }
+        })
+        .collect()
+}
+
+/// The system's language says it is; the others are their own names.
+fn languages(_: &OptionsModel, _: &str, row: &OptionDef) -> Vec<String> {
+    (0..row.values().len())
+        .map(|i| if i == 0 { String::from(m::explain_language_system()) } else { String::new() })
+        .collect()
 }
 
 /// The announcer's tiles' lines: none for Off, where each came from for
 /// the rest.
-fn announcers(model: &OptionsModel, row: &OptionDef) -> Vec<String> {
+fn announcers(model: &OptionsModel, _: &str, row: &OptionDef) -> Vec<String> {
     let n = row.values().len();
     settings_each(model, &row.id, n)
         .iter()
@@ -363,95 +584,70 @@ fn ruleset_of(s: &Settings, danoni: bool) -> Ruleset {
         .with_ddi(&s.ddi)
 }
 
-/// Each value's diagram, by the row's values' order.
-fn drawings(model: &OptionsModel, key: &str, row: &OptionDef) -> Vec<Option<DrawFn>> {
+/// The windows around the beat (Timing difficulty, a room's and When you
+/// host's too, Judge difficulty, Ruleset, Dancing☆Onigiri's Judge range),
+/// from each value's ruleset's own table.
+fn windows(model: &OptionsModel, key: &str, row: &OptionDef) -> Vec<Option<DrawFn>> {
     let n = row.values().len();
-    let id = row.id.as_str();
-    let all = |f: &dyn Fn(usize) -> DrawFn| -> Vec<Option<DrawFn>> { (0..n).map(|i| Some(f(i))).collect() };
-    match key {
-        "ddi.difficulty" | "judge" | "ruleset" | "danoni.range" | "rule.difficulty" => {
-            let tables: Vec<(art::Windows, Option<f32>)> = if key == "rule.difficulty" {
-                ddi_engine::rules::ddi::Difficulty::ALL
-                    .iter()
-                    .map(|&difficulty| {
-                        let o = ddi_engine::rules::ddi::DdiOptions {
-                            difficulty,
-                            ..Default::default()
-                        };
-                        let r = ddi_engine::rules::ddi::ruleset(&o);
-                        (art::Windows::of(&r), Some(miss_share(difficulty)))
-                    })
-                    .collect()
-            } else {
-                settings_each(model, id, n)
-                    .iter()
-                    .map(|s| {
-                        let r = ruleset_of(s, key == "danoni.range");
-                        let loss = (key == "ddi.difficulty").then(|| miss_share(s.ddi.difficulty));
-                        (art::Windows::of(&r), loss)
-                    })
-                    .collect()
-            };
-            let widest = tables.iter().map(|(w, _)| w.widest()).fold(0.0f64, f64::max);
-            tables
-                .into_iter()
-                .map(|(w, loss)| {
-                    let d: DrawFn = Rc::new(move |env, size, _| art::windows(env, size, &w, widest, loss));
-                    Some(d)
-                })
-                .collect()
-        }
-        "turn" => {
-            let s = settings_each(model, id, n);
-            (0..n)
-                .map(|i| {
-                    let layout = ddi_chart::Layout::builtin(&s[i].style)
-                        .filter(|l| l.lane_count() <= 8)
-                        .unwrap_or_else(ddi_chart::Layout::dance_single);
-                    let turn = s[i].transform.turn;
-                    let d: DrawFn = Rc::new(move |env, size, cx| art::turn(env, size, &layout, turn, cx));
-                    Some(d)
-                })
-                .collect()
-        }
-        "scroll_action" => {
-            let s = settings_each(model, id, n);
-            (0..n)
-                .map(|i| {
-                    let action = s[i].scroll_action;
-                    let d: DrawFn = Rc::new(move |env, size, cx| art::scroll(env, size, action, cx));
-                    Some(d)
-                })
-                .collect()
-        }
-        "holds" => all(&|i| Rc::new(move |env, size, cx| art::holds(env, size, i, cx))),
-        "life_type" => all(&|i| Rc::new(move |env, size, _| art::life(env, size, i == 1))),
-        "lives" => all(&|i| Rc::new(move |env, size, _| art::lives(env, size, i + 1))),
-        "fail" => all(&|i| Rc::new(move |env, size, _| art::fail(env, size, i))),
-        "rule.easiest" => all(&|i| Rc::new(move |env, size, _| art::fail(env, size, if i == 0 { 1 } else { 0 }))),
-        "ddi.score" => all(&|i| Rc::new(move |env, size, _| art::score(env, size, i == 1))),
-        "chart_ratings" => all(&|i| Rc::new(move |env, size, _| art::radar(env, size, [5, 7, 8][i.min(2)]))),
-        "simplify_center" => all(&|i| Rc::new(move |env, size, _| art::center(env, size, i))),
-        "room_ahead" => all(&|i| Rc::new(move |env, size, _| art::ahead(env, size, i))),
-        "twitch_chat" | "rule.twitch_chat" => all(&|i| Rc::new(move |env, size, _| art::chat(env, size, i))),
-        "chat_emotes_from" => all(&|i| Rc::new(move |env, size, _| art::emotes(env, size, i == 1))),
-        "reduced_motion" => all(&|i| Rc::new(move |env, size, _| art::motion(env, size, i))),
-        "rule.charts" => all(&|i| Rc::new(move |env, size, _| art::ladder(env, size, i == 1))),
-        "rule.points" => all(&|i| {
-            // A large field, where the choice shows.
-            let awards = ddi_room::awards::TopBiased::awards(ddi_room::PointsBias::ALL[i.min(2)], 36)
-                .unwrap_or_default();
-            Rc::new(move |env, size, _| art::points(env, size, &awards))
-        }),
-        "rule.choice" => all(&|i| Rc::new(move |env, size, _| art::choice(env, size, i == 1))),
-        "rule.repeats" => all(&|i| Rc::new(move |env, size, _| art::repeats(env, size, i))),
-        "rule.host_leaves" => all(&|i| Rc::new(move |env, size, _| art::host_leaves(env, size, i == 1))),
-        "rule.who_adds" => all(&|i| Rc::new(move |env, size, _| art::who_adds(env, size, i == 1))),
-        "rule.when_full" => all(&|i| Rc::new(move |env, size, _| art::when_full(env, size, i == 1))),
-        "rule.twitch_bans" => all(&|i| Rc::new(move |env, size, _| art::bans(env, size, i))),
-        "rule.policy" => all(&|i| Rc::new(move |env, size, _| art::policy(env, size, i))),
-        _ => vec![None; n],
-    }
+    let tables: Vec<(art::Windows, Option<f32>)> = if key == "rule.difficulty" {
+        ddi_engine::rules::ddi::Difficulty::ALL
+            .iter()
+            .map(|&difficulty| {
+                let o = ddi_engine::rules::ddi::DdiOptions {
+                    difficulty,
+                    ..Default::default()
+                };
+                let r = ddi_engine::rules::ddi::ruleset(&o);
+                (art::Windows::of(&r), Some(miss_share(difficulty)))
+            })
+            .collect()
+    } else {
+        settings_each(model, &row.id, n)
+            .iter()
+            .map(|s| {
+                let r = ruleset_of(s, key == "danoni.range");
+                let loss = (key == "ddi.difficulty").then(|| miss_share(s.ddi.difficulty));
+                (art::Windows::of(&r), loss)
+            })
+            .collect()
+    };
+    let widest = tables.iter().map(|(w, _)| w.widest()).fold(0.0f64, f64::max);
+    tables
+        .into_iter()
+        .map(|(w, loss)| {
+            let d: DrawFn = Rc::new(move |env, size, _| art::windows(env, size, &w, widest, loss));
+            Some(d)
+        })
+        .collect()
+}
+
+/// Where each lane's arrows go, in each value's style's layout.
+fn turns(model: &OptionsModel, _: &str, row: &OptionDef) -> Vec<Option<DrawFn>> {
+    let n = row.values().len();
+    let s = settings_each(model, &row.id, n);
+    (0..n)
+        .map(|i| {
+            let layout = ddi_chart::Layout::builtin(&s[i].style)
+                .filter(|l| l.lane_count() <= 8)
+                .unwrap_or_else(ddi_chart::Layout::dance_single);
+            let turn = s[i].transform.turn;
+            let d: DrawFn = Rc::new(move |env, size, cx| art::turn(env, size, &layout, turn, cx));
+            Some(d)
+        })
+        .collect()
+}
+
+/// Evenly timed notes where each value's scroll action draws them.
+fn scrolls(model: &OptionsModel, _: &str, row: &OptionDef) -> Vec<Option<DrawFn>> {
+    let n = row.values().len();
+    let s = settings_each(model, &row.id, n);
+    (0..n)
+        .map(|i| {
+            let action = s[i].scroll_action;
+            let d: DrawFn = Rc::new(move |env, size, cx| art::scroll(env, size, action, cx));
+            Some(d)
+        })
+        .collect()
 }
 
 /// The share of the life a miss takes at DDI's `difficulty`.

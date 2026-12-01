@@ -55,9 +55,10 @@ pub struct Group {
 /// A section: its id (its English name, which the saved position, the
 /// count's row and the tests know it by), its name as it shows, what is
 /// in it in a few words (its tile on the home), the row whose value its
-/// tile shows, the rows whose choice its tile's picture shows, the ids of the sections whose rows it took (`was`: a
-/// position saved before lands here when its row is not shown), its
-/// groups, and the rows of other sections it shows again at its end.
+/// tile shows, the rows whose choice its tile's picture shows, the ids of
+/// the sections whose rows it took (`was`: a position saved before lands
+/// here when its row is not shown), its groups, and the rows of other
+/// sections it shows again at its end.
 #[derive(Clone, Copy, Debug)]
 pub struct Branch {
     pub id: &'static str,
