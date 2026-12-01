@@ -282,6 +282,137 @@ mod tests {
             .count() as u32
     }
 
+    /// The rule sets the digests' fixture plans under: a hosted room's
+    /// rules and their variations a plan reads (Adaptive's ladder, Shocks
+    /// per attack, Attacks at once, Timing difficulty and Boos, When life
+    /// runs out, a stage's rules changed during the match).
+    fn fixture_rules() -> Vec<(&'static str, StageRules)> {
+        use ddi_room::{AtEasiest, AttacksAtOnce, Charts, MatchDifficulty, ShocksPerAttack};
+        let hosted = ddi_room::MatchRules::hosted();
+        let with = |f: &dyn Fn(&mut ddi_room::MatchRules), changed: bool| {
+            let mut r = hosted.clone();
+            f(&mut r);
+            let mut s = StageRules::of(&r);
+            s.changed = changed;
+            s.play_changed = changed;
+            s
+        };
+        vec![
+            ("hosted", with(&|_| {}, false)),
+            ("adaptive", with(&|r| r.charts = Charts::Adaptive, false)),
+            (
+                "shocks2-once1",
+                with(
+                    &|r| {
+                        r.shocks = ShocksPerAttack::Two;
+                        r.at_once = AttacksAtOnce::One;
+                    },
+                    false,
+                ),
+            ),
+            (
+                "shocks8-nolimit",
+                with(
+                    &|r| {
+                        r.shocks = ShocksPerAttack::Eight;
+                        r.at_once = AttacksAtOnce::NoLimit;
+                    },
+                    false,
+                ),
+            ),
+            (
+                "hard-boos-out",
+                with(
+                    &|r| {
+                        r.difficulty = MatchDifficulty::Hard;
+                        r.boos = true;
+                        r.easiest = AtEasiest::Out;
+                        r.life_out_any_chart = false;
+                    },
+                    false,
+                ),
+            ),
+            ("easy-changed", with(&|r| r.difficulty = MatchDifficulty::Easy, true)),
+            (
+                "adaptive-shocks6-changed",
+                with(
+                    &|r| {
+                        r.charts = Charts::Adaptive;
+                        r.shocks = ShocksPerAttack::Six;
+                    },
+                    true,
+                ),
+            ),
+        ]
+    }
+
+    /// The bundled songs, read as the library reads them (their generated
+    /// chart versions among their charts), by folder.
+    fn bundled() -> Vec<(String, Song)> {
+        let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../assets/songs");
+        let mut songs = Vec::new();
+        for folder in std::fs::read_dir(&dir).unwrap() {
+            let folder = folder.unwrap().path();
+            for file in std::fs::read_dir(&folder).unwrap() {
+                let file = file.unwrap().path();
+                let ext = file.extension().and_then(|e| e.to_str()).unwrap_or("").to_ascii_lowercase();
+                if ext == "ssc" || ext == "sm" {
+                    let text = String::from_utf8_lossy(&std::fs::read(&file).unwrap()).into_owned();
+                    let name = folder.file_name().unwrap().to_string_lossy().into_owned();
+                    songs.push((name, ddi_library::scan::parse_simfile(&text, &ext).unwrap()));
+                }
+            }
+        }
+        songs.sort_by(|a, b| a.0.cmp(&b.0));
+        songs
+    }
+
+    /// Every plan the fixture names, as one line each: the song's folder,
+    /// the chart's index and digest, the rule set and the plan's digest.
+    /// Every chart under a hosted room's rules; each four-lane single
+    /// chart under every rule set.
+    fn fixture_lines() -> Vec<String> {
+        let rules = fixture_rules();
+        let mut lines = Vec::new();
+        for (name, song) in bundled() {
+            for c in 0..song.charts.len() {
+                let digest = song.chart_digest(c).to_string();
+                let seed = ddi_room::live::plan::seed_for(
+                    &ddi_room::RoomId::new("Room000001"),
+                    ddi_room::StageId(1 + c as u64),
+                    &ddi_room::ChartKey::new(&digest),
+                );
+                let every = song.charts[c].layout == "dance-single";
+                for (rule, r) in rules.iter().filter(|(n, _)| every || *n == "hosted") {
+                    let p = plan(&song, c, r, seed);
+                    lines.push(format!("{name}\t{c}\t{digest}\t{rule}\t{}", p.digest.as_str()));
+                }
+            }
+        }
+        lines
+    }
+
+    /// Round SP: the plans of the bundled songs under the fixture's rule
+    /// sets have these digests (`battle_plan_digests.tsv`, written before
+    /// the planner moved to a crate of its own, so that its move is shown
+    /// to change no plan). `DDI_WRITE_PLAN_DIGESTS=1` writes the file.
+    #[test]
+    fn the_bundled_songs_plans_have_the_fixtures_digests() {
+        let lines = fixture_lines();
+        assert!(lines.len() > 200, "{} plans", lines.len());
+        let text = lines.join("\n") + "\n";
+        if std::env::var_os("DDI_WRITE_PLAN_DIGESTS").is_some() {
+            let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+                .join("src/state/battle_plan_digests.tsv");
+            std::fs::write(path, &text).unwrap();
+        }
+        let fixture = include_str!("battle_plan_digests.tsv");
+        for (want, got) in fixture.lines().zip(text.lines()) {
+            assert_eq!(got, want, "a plan's digest moved");
+        }
+        assert_eq!(fixture.lines().count(), text.lines().count());
+    }
+
     /// Room model revision 24: each checkpoint's notes are the chart's
     /// judged notes up to a second past it (every one of them by the
     /// last), and under a ladder at least each rung's own, every row of
