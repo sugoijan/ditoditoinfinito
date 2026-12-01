@@ -19,6 +19,7 @@ use crate::screens::options_levels::CHANGED;
 use crate::screens::options_model::{OptionsModel, Reset, World};
 use crate::screens::options_shell::{self, Leave, OptionsPlatform};
 use crate::screens::{DESIGN, Env};
+use crate::state::settings::Level;
 use crate::state::settings::Settings;
 use crate::testing::Harness;
 use crate::{PointerKind, TextMode};

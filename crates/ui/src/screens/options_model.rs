@@ -529,20 +529,33 @@ impl DefaultsThread {
 
 impl OptionsModel {
     pub fn new(settings: Settings, world: World) -> OptionsModel {
-        let mut m = OptionsModel {
-            bind_layout: Layout::dance_single(),
+        let mut m = OptionsModel::bare(settings, world, Layout::dance_single(), None);
+        m.transient = false;
+        m.follow_style();
+        m
+    }
+
+    /// A model of `settings` in `world`, its layouts given, out of any
+    /// room and nothing focused, revealed or kept: transient (a copy that
+    /// changes nothing stored), unless made otherwise.
+    fn bare(
+        settings: Settings,
+        world: World,
+        bind_layout: Layout,
+        preview_layout: Option<String>,
+    ) -> OptionsModel {
+        OptionsModel {
             settings,
             world,
+            bind_layout,
             notice: String::new(),
-            preview_layout: None,
-            transient: false,
+            preview_layout,
+            transient: true,
             focus: Default::default(),
             defaults: Default::default(),
             revealed: Default::default(),
             room: None,
-        };
-        m.follow_style();
-        m
+        }
     }
 
     /// Settings opened from a room (round ST3): This room its first
@@ -925,18 +938,12 @@ impl OptionsModel {
         };
         let mut out = HashMap::new();
         for settings in [Settings::default(), revealing] {
-            let model = OptionsModel {
+            let model = OptionsModel::bare(
                 settings,
-                world: self.world.clone(),
-                bind_layout: self.bind_layout.clone(),
-                notice: String::new(),
-                preview_layout: self.preview_layout.clone(),
-                transient: true,
-                focus: Default::default(),
-                defaults: Default::default(),
-                revealed: Default::default(),
-                room: None,
-            };
+                self.world.clone(),
+                self.bind_layout.clone(),
+                self.preview_layout.clone(),
+            );
             for o in model.sections().into_iter().flat_map(|s| s.options) {
                 if !matches!(o.kind, OptionKind::Actions(_)) {
                     out.entry(o.id).or_insert(o.index);
@@ -1070,18 +1077,12 @@ impl OptionsModel {
         let (settings, world) = (self.settings.clone(), self.world.clone());
         let (bind_layout, preview_layout) = (self.bind_layout.clone(), self.preview_layout.clone());
         Rc::new(move |id, index| {
-            let mut copy = OptionsModel {
-                settings: settings.clone(),
-                world: world.clone(),
-                bind_layout: bind_layout.clone(),
-                notice: String::new(),
-                preview_layout: preview_layout.clone(),
-                transient: true,
-                focus: Default::default(),
-                defaults: Default::default(),
-                revealed: Default::default(),
-                room: None,
-            };
+            let mut copy = OptionsModel::bare(
+                settings.clone(),
+                world.clone(),
+                bind_layout.clone(),
+                preview_layout.clone(),
+            );
             copy.change(id, index);
             // A change of the judgment words is shown from the thread's
             // choice (`ddi_l10n::judgments`): the settings' again.
@@ -3792,7 +3793,10 @@ fn part(id: &str, options: Vec<OptionDef>) -> OptionSection {
     }
 }
 
-fn row(
+/// A row of Settings (the model's, This room's, When you host's, the
+/// plugins'): its level from the levels' table
+/// (`super::options_levels::level_of`).
+pub(super) fn row(
     id: &str,
     label: impl Into<String>,
     kind: OptionKind,
@@ -3818,7 +3822,7 @@ fn row(
     }
 }
 
-fn choice(
+pub(super) fn choice(
     id: &str,
     label: impl Into<String>,
     names: impl IntoIterator<Item = UiText>,
@@ -3835,11 +3839,11 @@ fn choice(
 }
 
 /// A switch's values.
-fn on_off() -> [UiText; 2] {
+pub(super) fn on_off() -> [UiText; 2] {
     [common::off(), common::on()]
 }
 
-fn actions(
+pub(super) fn actions(
     id: &str,
     label: impl Into<String>,
     buttons: impl IntoIterator<Item = UiText>,

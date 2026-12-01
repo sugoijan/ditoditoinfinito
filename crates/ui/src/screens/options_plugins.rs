@@ -37,7 +37,6 @@ use super::data::{OptionDef, OptionKind, OptionSection};
 use super::find_songs::Reach;
 use crate::nav::Focusable;
 use crate::screen::{Cx, Handled, Input, Screen};
-use crate::state::settings::Level;
 
 /// The section's id (its English name).
 pub const SECTION: &str = "Plugins";
@@ -546,6 +545,8 @@ fn switch(id: &str, label: String, on: bool, note: String, description: String) 
     r
 }
 
+/// A row with its note (the model's row: Advanced, as the levels' table
+/// leaves every plugin's).
 fn row(
     id: &str,
     label: String,
@@ -554,22 +555,9 @@ fn row(
     note: String,
     description: String,
 ) -> OptionDef {
-    OptionDef {
-        id: id.into(),
-        label,
-        kind,
-        index,
-        note,
-        description,
-        heading: None,
-        level: Level::Advanced,
-        default: None,
-        changes: None,
-        group: String::new(),
-        lead: String::new(),
-        also: None,
-        locked: false,
-    }
+    let mut r = super::options_model::row(id, label, kind, index, description);
+    r.note = note;
+    r
 }
 
 /// The plugin a switch's or a Details row is of.

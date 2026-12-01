@@ -31,7 +31,7 @@
 use std::rc::Rc;
 
 use ddi_l10n::UiText;
-use ddi_l10n::msg::{common, options as om, room as m};
+use ddi_l10n::msg::{options as om, room as m};
 use ddi_room::attacks::Targeting;
 use ddi_room::{
     AtEasiest, AttacksAtOnce, Capability, Charts, HostLeaves, MatchDifficulty, MatchRules, Phase,
@@ -40,11 +40,11 @@ use ddi_room::{
 };
 
 use super::data::{OptionDef, OptionKind, OptionSection};
+use super::options_model::{actions, choice, row};
 use super::room::{self as room_screen, RuleGates, rules_diff};
 use crate::state::cpu_roster;
 use crate::state::hosting::HostDefaults;
 use crate::state::room::{Refusal, SharedRoom};
-use crate::state::settings::Level;
 
 /// The tree's section of This room (its id).
 pub const SECTION: &str = "Room";
@@ -543,7 +543,7 @@ impl RoomPart {
                 CPUS,
                 m::rules_cpus(),
                 vec![om::room_cpus_change()],
-                om::room_cpus_count(roster.len()).into(),
+                om::room_cpus_count(roster.len()),
                 if roster.is_empty() {
                     String::from(om::room_cpus_description())
                 } else {
@@ -994,13 +994,13 @@ const RULES: &[Rule] = &[
     Rule {
         key: "boos",
         label: m::rules_boos,
-        names: on_off,
+        names: || super::options_model::on_off().to_vec(),
         said: Said::One(om::room_boos_description),
     },
     Rule {
         key: "attacks",
         label: m::rules_attacks,
-        names: on_off,
+        names: || super::options_model::on_off().to_vec(),
         said: Said::One(m::rules_battle_note),
     },
     Rule {
@@ -1067,7 +1067,7 @@ const RULES: &[Rule] = &[
     Rule {
         key: "mid_match",
         label: m::rules_mid_match,
-        names: on_off,
+        names: || super::options_model::on_off().to_vec(),
         said: Said::One(m::rules_mid_match_about),
     },
     Rule {
@@ -1452,7 +1452,7 @@ pub fn host_rows(d: &HostDefaults) -> Vec<OptionDef> {
         HOST_CPUS,
         m::rules_cpus(),
         vec![om::room_cpus_change()],
-        om::room_cpus_count(roster).into(),
+        om::room_cpus_count(roster),
         om::host_cpus_about(),
     ));
     // Room settings.
@@ -1506,63 +1506,6 @@ fn fixed(id: &str, label: UiText, value: UiText, description: UiText) -> OptionD
 
 fn at<T: Copy>(all: &[T], i: usize) -> T {
     all[i.min(all.len() - 1)]
-}
-
-fn on_off() -> Vec<UiText> {
-    vec![common::off(), common::on()]
-}
-
-fn row(id: &str, label: impl Into<String>, kind: OptionKind, index: usize, description: impl Into<String>) -> OptionDef {
-    OptionDef {
-        id: id.into(),
-        label: label.into(),
-        kind,
-        index,
-        note: String::new(),
-        description: description.into(),
-        heading: None,
-        level: Level::Basic,
-        default: None,
-        changes: None,
-        group: String::new(),
-        lead: String::new(),
-        also: None,
-        locked: false,
-    }
-}
-
-fn choice(
-    id: &str,
-    label: impl Into<String>,
-    names: impl IntoIterator<Item = UiText>,
-    index: usize,
-    description: impl Into<String>,
-) -> OptionDef {
-    row(
-        id,
-        label,
-        OptionKind::Choices(names.into_iter().map(String::from).collect()),
-        index,
-        description,
-    )
-}
-
-fn actions(
-    id: &str,
-    label: impl Into<String>,
-    buttons: Vec<UiText>,
-    note: String,
-    description: impl Into<String>,
-) -> OptionDef {
-    let mut o = row(
-        id,
-        label,
-        OptionKind::Actions(buttons.into_iter().map(String::from).collect()),
-        0,
-        description,
-    );
-    o.note = note;
-    o
 }
 
 /// The roster dialog over Settings is shared by This room and When you
