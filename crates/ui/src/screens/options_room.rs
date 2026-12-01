@@ -13,7 +13,7 @@
 //! (`ddi_room::can` through `RoomClient::may` and its `may_…`): a card the
 //! player may not change is read, never opened ([`OptionDef::locked`]).
 //!
-//! - **Match rules** are applied together, as the Rules pop-up applied
+//! - **Match rules** are applied together, as the room's Rules pop-up applied
 //!   them: changed cards are held here and marked, and the bar under them
 //!   says how many wait and where they apply, with Discard and Apply (and
 //!   Apply and restart during a match, where the room takes it). During a
@@ -664,8 +664,12 @@ impl RoomPart {
             } else {
                 Vec::new()
             };
-            // What it says, under the cards too where nothing more is.
-            let description = if about.is_empty() { label.clone() } else { about.join("\n") };
+            // What Apply and Discard do (never the bar's own line again),
+            // then what applying does now, where it would.
+            if count > 0 {
+                about.insert(0, om::room_apply_description().into());
+            }
+            let description = about.join("\n");
             let mut o = actions(APPLY, label, buttons, String::new(), description);
             o.index = o.values().len().saturating_sub(1);
             out.push(o);

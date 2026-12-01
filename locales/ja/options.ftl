@@ -851,3 +851,4 @@ options-room-intent-description = 「プレイする」はルームのステー�
 options-room-cpus-description = ルームの対戦に加わるCPUプレイヤーです。
 
 options-room-audience-description = 観客席のリンクからルームのステージを観ている人たちです。観客席を閉じると、観ている全員が退出し、誰も入れなくなります。
+options-room-apply-description = 「適用」でこの変更がルーム全員のルールになります。「取り消す」で今のルームのルールに戻します。

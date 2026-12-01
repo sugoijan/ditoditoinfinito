@@ -1783,3 +1783,6 @@ options-room-intent-description = Play: you play the room's stages. Watch only: 
 options-room-cpus-description = The CPU players who join the room's matches.
 
 options-room-audience-description = The people who watch the room's stages by its audience link. Closing the audience sends everyone watching away and lets nobody in.
+# The Apply bar's sentence under the cards (This room): what its buttons
+# do.
+options-room-apply-description = Apply makes these changes the room's rules for everyone. Discard puts back the rules the room has now.
