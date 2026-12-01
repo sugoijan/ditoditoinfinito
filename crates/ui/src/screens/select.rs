@@ -73,6 +73,8 @@ mod room_mode;
 /// An online room's song select's tabs' buttons (revision 17).
 pub const TAB_ROOM_NAME: &str = room_mode::TAB_ROOM;
 pub const TAB_MINE_NAME: &str = room_mode::TAB_MINE;
+/// A room's button that opens Settings on This room (round ST3).
+pub const ROOM_SETTINGS: &str = room_mode::ROOM_SETTINGS;
 /// The terms of use's button beside an online room's upload notice.
 pub const TERMS_NAME: &str = room_mode::TERMS;
 #[path = "select_favorites.rs"]
@@ -2917,10 +2919,11 @@ impl SelectScreen {
         if !shared {
             links.push(("Link.Add", link_add.as_str()));
         }
-        // A room's Rules, beside Options and Calibrate.
-        let link_rules = ddi_l10n::msg::room::rules();
+        // A room's settings (round ST3, in Rules' place), beside Settings
+        // and Calibrate.
+        let link_room = ddi_l10n::msg::room::room_settings();
         if self.room.is_some() && !self.room_joining() && !self.layout.compact {
-            links.push(("Room.Rules", link_rules.as_str()));
+            links.push((room_mode::ROOM_SETTINGS, link_room.as_str()));
         }
         links.extend([
             ("Link.Options", link_options.as_str()),
@@ -4339,12 +4342,12 @@ impl Screen for SelectScreen {
                 "Back",
                 "Link.Manage",
                 "Link.Add",
-                "Room.Rules",
+                room_mode::ROOM_SETTINGS,
                 "Link.Options",
                 "Link.Calibrate",
             ] {
                 if (shared && matches!(n, "Link.Manage" | "Link.Add"))
-                    || (n == "Room.Rules" && self.room.is_none())
+                    || (n == room_mode::ROOM_SETTINGS && self.room.is_none())
                 {
                     continue;
                 }

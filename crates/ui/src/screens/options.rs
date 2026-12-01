@@ -99,6 +99,9 @@ pub enum OptionsCall {
     /// Advanced row `id`, found at Basic, shown for the rest of the visit
     /// and focused in its home (`OptionsModel::reveal`).
     Reveal { id: String },
+    /// Each frame while This room shows (round ST3): the rows again where
+    /// the room changed, a refusal or a trip through Twitch it asks for.
+    Tick,
 }
 
 /// Carries a call out, in the input's handler; the rows as they are now,
@@ -204,6 +207,9 @@ pub struct OptionsScreen {
     view: View,
     /// The home's state: its focused tile, its find field and results.
     home: home::Home,
+    /// Opened from a room on This room (round ST3): Back there returns to
+    /// the room.
+    from_room: bool,
 }
 
 impl OptionsScreen {
@@ -239,6 +245,7 @@ impl OptionsScreen {
             chooser_place: Default::default(),
             view: View::Home,
             home: home::Home::new(&env_for_home),
+            from_room: false,
         }
         .on_last_section()
     }
@@ -312,6 +319,43 @@ impl OptionsScreen {
         self.section = self.home.tile.min(self.data.sections.len().saturating_sub(1));
         self.make_pictures();
         self
+    }
+
+    /// Opened from a room (round ST3): on This room's cards, Back there
+    /// returning to the room. Where there is no This room (no room
+    /// given), as it was.
+    pub fn on_room(mut self) -> Self {
+        let Some(i) = self.section_index(super::options_room::SECTION) else {
+            return self;
+        };
+        self.view = View::Section;
+        self.section = i;
+        self.focus = 0;
+        self.scroll = 0.0;
+        self.home.tile = i;
+        self.from_room = true;
+        self.make_pictures();
+        self
+    }
+
+    /// Back from the section shown leaves Settings (This room opened from
+    /// the room) rather than returning to the home.
+    fn back_leaves(&self) -> bool {
+        self.from_room
+            && self.view == View::Section
+            && self
+                .data
+                .sections
+                .get(self.section)
+                .is_some_and(|s| s.id == super::options_room::SECTION)
+    }
+
+    /// This room is shown (its rows follow the room each frame).
+    fn in_room(&self) -> bool {
+        self.data
+            .sections
+            .iter()
+            .any(|s| s.id == super::options_room::SECTION)
     }
 
     /// The section with id `id` (or the one that took its rows).
@@ -889,7 +933,9 @@ impl OptionsScreen {
         let Some(o) = self.options().get(i) else {
             return;
         };
-        if cards::unavailable(o) {
+        // Unavailable, or read and not changed here (a room's rule the
+        // player may not change).
+        if cards::unavailable(o) || o.locked {
             return;
         }
         if let OptionKind::Actions(_) = o.kind {
@@ -982,8 +1028,16 @@ impl OptionsScreen {
     /// changes are saved as they are made (not on a phone).
     fn show_saved(&self, root: &mut Actor) {
         if let Some(n) = hit::find_mut(root, "Saved") {
+            // This room's rules are applied with its bar, not saved as they
+            // change (round ST3): nothing said of saving there.
+            let room = self.view == View::Section
+                && self
+                    .data
+                    .sections
+                    .get(self.section)
+                    .is_some_and(|s| s.id == super::options_room::SECTION);
             let text: String = if self.data.notice.is_empty() {
-                if self.places.compact {
+                if self.places.compact || room {
                     String::new()
                 } else {
                     m::saved().into()
@@ -1239,6 +1293,9 @@ impl OptionsScreen {
         let Some(o) = option else {
             return;
         };
+        if o.locked {
+            return;
+        }
         let to = o.stepped(by, wrap);
         if to == o.index {
             return;
@@ -1596,7 +1653,13 @@ impl Screen for OptionsScreen {
     /// A section is a step over the home: the browser's Back returns to
     /// the home first.
     fn back_steps(&self) -> usize {
-        usize::from(self.view == View::Section)
+        usize::from(self.view == View::Section && !self.back_leaves())
+    }
+
+    /// The room's rules changed in This room and not applied (round
+    /// ST3): leaving asks first, the browser's Back too.
+    fn guards_leaving(&self) -> bool {
+        self.data.room_pending > 0
     }
 
     fn build(&mut self, cx: &mut Cx) -> Actor {
@@ -1693,6 +1756,13 @@ impl Screen for OptionsScreen {
         if self.env.state.borrow().screen != "options" {
             self.publish();
         }
+        // This room follows the room (round ST3): its rows again where it
+        // changed, what it refused said.
+        if self.in_room()
+            && let Some(d) = self.shell.clone().and_then(|s| s(OptionsCall::Tick, cx))
+        {
+            self.set_data(d, root, cx);
+        }
         // A chooser covers Settings: the preview neither drawn nor
         // advanced (round CH3), the cards' stills its to ask for; once it
         // is gone, theirs asked again.
@@ -1756,6 +1826,10 @@ impl Screen for OptionsScreen {
             && let Some(d) = self.feed.as_ref().and_then(|f| f.borrow_mut().take())
         {
             self.set_data(d, root, cx);
+        }
+        // Left with the room's rules not applied, and told to (round ST3).
+        if m.name == super::options_shell::LEAVE_CONFIRMED {
+            self.leave(cx);
         }
     }
 
@@ -1830,9 +1904,14 @@ impl Screen for OptionsScreen {
                     cx.focus("RowsClip");
                     Handled::Yes
                 }
-                // Back to the home, on this section's tile.
+                // Back to the home, on this section's tile; from This room
+                // opened from the room, back to the room.
                 MenuAction::Back => {
-                    self.go_home(root, cx);
+                    if self.back_leaves() {
+                        self.leave(cx);
+                    } else {
+                        self.go_home(root, cx);
+                    }
                     Handled::Yes
                 }
                 MenuAction::Start if on_rows && self.focus < n => {
@@ -1991,6 +2070,8 @@ impl Screen for OptionsScreen {
                     self.set_section(i, root, cx);
                     // On to its cards, as Tab does.
                     cx.focus("RowsClip");
+                } else if (name == "Link.Back" || name == "Back") && self.back_leaves() {
+                    self.leave(cx);
                 } else if name == "Link.Back" || name == "Back" {
                     self.go_home(root, cx);
                 } else if name == "Link.Calibrate" {

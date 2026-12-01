@@ -1220,6 +1220,11 @@ pub struct OptionDef {
     /// section's id (`super::options_tree::Branch::also`): the same row,
     /// counted and reset in its home alone; `None` in its home.
     pub also: Option<String>,
+    /// Read, never changed here (round ST3: a room's rule or setting the
+    /// player may not change): its card shows its value and opens
+    /// nothing, minus and plus do nothing; its `note` says why where the
+    /// room's screens say it.
+    pub locked: bool,
 }
 
 impl OptionDef {
@@ -1310,6 +1315,9 @@ pub struct OptionsData {
     /// Every row as the find field looks for it, made only when asked
     /// (`OptionsCall::Index`; `None` otherwise).
     pub index: Option<Rc<[Findable]>>,
+    /// How many of the room's rules were changed in This room and not
+    /// applied (round ST3): leaving Settings asks first.
+    pub room_pending: usize,
 }
 
 /// A row as Settings' find field knows it (`super::options_find`): in its

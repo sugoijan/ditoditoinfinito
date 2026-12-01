@@ -1335,9 +1335,19 @@ fn play_fn(songs: &Rc<Songs>) -> PlayFn {
 
 /// Song select's Options: the options on the settings, over it.
 pub(crate) fn open_fn(songs: &Rc<Songs>, sound: Option<SharedPlayer>) -> OpenFn {
+    open_fn_in(songs, sound, None)
+}
+
+/// [`open_fn`] from a room's screens (round ST3): Settings on This room.
+pub(crate) fn open_fn_in(
+    songs: &Rc<Songs>,
+    sound: Option<SharedPlayer>,
+    room: Option<ddi_ui::state::room::SharedRoom>,
+) -> OpenFn {
     let songs = songs.clone();
     Rc::new(move |env: &Env, cx: &mut Cx| {
-        let (screen, shared) = crate::options::screen(env, sound.clone(), Some(songs.clone()));
+        let (screen, shared) =
+            crate::options::screen_in(env, sound.clone(), Some(songs.clone()), room.clone());
         *songs.options.borrow_mut() = Some(shared);
         songs.tell_options();
         cx.push(screen);

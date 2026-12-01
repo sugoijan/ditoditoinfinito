@@ -721,6 +721,38 @@ pub(crate) fn develop(cpus: u16) {
 pub(crate) fn discard() {
     ROOM.with(|r| r.borrow_mut().take());
     PLAYING.with(|p| p.borrow_mut().take());
+    SETTINGS_IN.with(|s| s.borrow_mut().take());
+}
+
+thread_local! {
+    /// Settings opened from a room's screens (round ST3): the room its
+    /// This room shows, and whether the page opens on it (the next
+    /// Settings page does, once; one come back to from a page it opened
+    /// keeps its place). Forgotten when the room's page shows again or
+    /// the room is left.
+    static SETTINGS_IN: RefCell<Option<(SharedRoom, bool)>> = const { RefCell::new(None) };
+}
+
+/// Settings opened from `room`'s screens: its next page shows This room,
+/// opening on it.
+pub(crate) fn open_settings_in(room: SharedRoom) {
+    SETTINGS_IN.with(|s| *s.borrow_mut() = Some((room, true)));
+}
+
+/// The room a Settings page shows This room of, and whether it opens on
+/// it (once).
+pub(crate) fn settings_room() -> Option<(SharedRoom, bool)> {
+    SETTINGS_IN.with(|s| {
+        let mut s = s.borrow_mut();
+        let (room, fresh) = s.as_mut()?;
+        let opens = std::mem::replace(fresh, false);
+        Some((room.clone(), opens))
+    })
+}
+
+/// The room's page shows again: Settings is no longer opened from it.
+pub(crate) fn settings_left() {
+    SETTINGS_IN.with(|s| s.borrow_mut().take());
 }
 
 /// A room left (an online one, `crate::online::discard`): where the stage

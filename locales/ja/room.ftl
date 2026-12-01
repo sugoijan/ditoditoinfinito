@@ -16,7 +16,7 @@ room-home-browse = ルームを見る · 近日公開
 room-home-join = リンクで参加
 room-sign-in-title = サインイン
 room-sign-in-for-private = プライベートルームは招待制で、Twitchのアカウントでプレイします。作るにはTwitchでサインインしてください。
-room-sign-in-for-private-host = プライベートルームは招待制で、Twitchのアカウントでプレイします。作るにはTwitchでサインインしてください。あわせてTwitchから、チャンネルでバンやタイムアウトされた人をゲームが確認できるように、許可を求められます。その人たちはルームに入れなくなります（ホスト設定 → Twitchのバン）。
+room-sign-in-for-private-host = プライベートルームは招待制で、Twitchのアカウントでプレイします。作るにはTwitchでサインインしてください。あわせてTwitchから、チャンネルでバンやタイムアウトされた人をゲームが確認できるように、許可を求められます。その人たちはルームに入れなくなります（設定 → このルーム → Twitchのバン）。
 room-sign-in-for-account = Twitchでサインインすると、プライベートルームを作ったり招待に参加したりできます。CPU練習にアカウントは不要です。
 room-sign-in-terms = サインインすると、利用規約に同意したことになります。
 room-join-title = リンクで参加
@@ -47,6 +47,7 @@ room-stage = ステージ{ $number }
 room-stage-empty = 曲が未選択
 
 room-rules = ルール
+room-room-settings = ルームの設定
 
 room-ready = 準備OK
 room-unready = 準備を取り消す
@@ -292,7 +293,7 @@ room-leave = ルームを出る
 
 ## The room's host.
 
-room-host-options = ホスト設定
+room-roles = 役割
 
 room-host-leaves = ホストが退出したとき
 

@@ -48,7 +48,11 @@
 
 use super::*;
 use crate::screens::room::{self, Pump, RoomShell};
-use crate::screens::room_dialogs::{NoticeDialog, PlayersDialog, RulesDialog, StandingsDialog};
+use crate::screens::room_dialogs::{NoticeDialog, PlayersDialog, StandingsDialog};
+
+/// The room's button that opens Settings on This room (round ST3: in the
+/// place of Rules, a footer link; More's item on a phone).
+pub const ROOM_SETTINGS: &str = "Room.Settings";
 use crate::state::room::{EntryState, RoomView, SharedRoom};
 use ddi_room::RoomSongId;
 
@@ -854,7 +858,7 @@ impl SelectScreen {
             room::tell_opened_elsewhere(&self.env, &room, cx);
             return;
         }
-        // The Rules once the room is known (an online room's first
+        // Its settings once the room is known (an online room's first
         // snapshot: the player's role, its rules).
         let known = {
             let r = room.borrow();
@@ -864,10 +868,11 @@ impl SelectScreen {
             room.borrow_mut().set_rules_seen(true);
             // Only under the hidden option (`Settings::multiplayer_rules_first`,
             // off by default): a room opens straight on its song select,
-            // its Rules behind their button.
+            // Settings → This room behind its button (round ST3: the
+            // option opens it, where it opened the Rules pop-up).
             if crate::state::settings::Settings::cached().rules_first() {
                 self.cancel_navigation();
-                cx.overlay(RulesDialog::first(self.env.clone(), room.clone()), true);
+                self.open_room_settings(cx);
                 return;
             }
         }
@@ -1627,9 +1632,13 @@ impl SelectScreen {
         }
     }
 
-    fn open_rules(&self, cx: &mut Cx) {
-        if let Some(rm) = &self.room {
-            cx.overlay(RulesDialog::new(self.env.clone(), rm.room.clone()), true);
+    /// Settings on This room (round ST3: the room's rules, its settings
+    /// and the player's own part), as the shell opens Settings from a
+    /// room.
+    fn open_room_settings(&self, cx: &mut Cx) {
+        if self.room.is_some() {
+            let env = self.env.clone();
+            (self.options)(&env, cx);
         }
     }
 
@@ -1657,9 +1666,9 @@ impl SelectScreen {
         match name {
             // The list keeps the focus under them, as the mods' Options:
             // Enter after them picks, not opens them again.
-            "Room.Rules" => {
+            ROOM_SETTINGS => {
                 cx.focus("Wheel");
-                self.open_rules(cx)
+                self.open_room_settings(cx)
             }
             "Room.Players" => {
                 cx.focus("Wheel");
@@ -1785,6 +1794,15 @@ impl SelectScreen {
             }
             return Some(Handled::Yes);
         }
+        // R: Settings on This room (round ST3).
+        if let Input::Key(k) = input
+            && self.letter_shortcut(k)
+            && k.key.eq_ignore_ascii_case("r")
+            && self.room.as_ref().is_some_and(|rm| rm.side != Side::Joining)
+        {
+            self.open_room_settings(cx);
+            return Some(Handled::Yes);
+        }
         // M: the other tab (revision 17).
         if let Input::Key(k) = input
             && self.letter_shortcut(k)
@@ -1833,9 +1851,6 @@ impl SelectScreen {
             return;
         };
         let room = rm.room.clone();
-        if msg.name == crate::screens::room_dialogs::RULES_SAVED {
-            self.refill_room(root, cx);
-        }
         // The due notice's button: the screens over the room leave, and
         // the stage's prompt opens once this one is shown again.
         if msg.name == room::DUE_GO && cx.covered_by_yielding() {
@@ -1915,7 +1930,7 @@ impl SelectScreen {
             self.open_volume(cx);
         } else if let Some(id) = crate::screens::menu_pick(msg, room::MORE) {
             match room::more_picked(id, &room, cx) {
-                room::MoreAction::Rules => self.open_rules(cx),
+                room::MoreAction::Rules => self.open_room_settings(cx),
                 room::MoreAction::Players => self.open_players(cx),
                 room::MoreAction::ReplaceInvite => {
                     room::ask_replace_invite(&self.env, &room, cx);

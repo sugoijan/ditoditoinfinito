@@ -803,7 +803,8 @@ fn select(
     };
     // Options and Calibrate (the footer's links) over the room, as from
     // singleplayer's song select: back on it where it was.
-    let open = crate::songs::open_fn(songs, sound.clone());
+    // Settings opens on This room from the room (round ST3).
+    let open = crate::songs::open_fn_in(songs, sound.clone(), Some(room.clone()));
     let songs = songs.clone();
     let shown = env.clone();
     // Asked each time: a source switched on or off since (Options →

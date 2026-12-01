@@ -181,6 +181,8 @@ pub struct RoomView {
     pub points_shift: Option<String>,
     /// The roster pop-ups: Add custom, Players, the stage's standings.
     pub add_open: bool,
+    /// The CPU opponents' roster (round ST3, opened from Settings).
+    pub roster_open: bool,
     pub players_open: bool,
     pub standings_open: bool,
     /// What leaving the room now would cost (`RoomClient::leave_cost`:
@@ -2043,7 +2045,7 @@ pub fn more_items(r: &RoomClient, compact: bool) -> Vec<(String, String)> {
     // everywhere (a wide screen's button went: the panel beside the song,
     // L, and here).
     if compact {
-        items.push(("rules".to_string(), m::rules().into()));
+        items.push(("rules".to_string(), m::room_settings().into()));
     }
     items.push(("players".to_string(), m::players().into()));
     // An operator who follows takes the pick over (a controller's way to

@@ -578,7 +578,14 @@ impl SelectPage {
                 cx.request(UiRequest::Navigate(play_hash(&song.id, chart.index)));
             })
         };
-        let options: OpenFn = Rc::new(|_env, cx| {
+        // From a room's song select, Settings opens on This room (round
+        // ST3); its page shows again: Settings is no longer the room's.
+        let in_room = self.shared.room.as_ref().map(|which| which.room());
+        crate::room::settings_left();
+        let options: OpenFn = Rc::new(move |_env, cx| {
+            if let Some(room) = &in_room {
+                crate::room::open_settings_in(room.clone());
+            }
             cx.request(UiRequest::Navigate(crate::router::Route::Options.to_hash()));
         });
         let shell: ShellFn = {

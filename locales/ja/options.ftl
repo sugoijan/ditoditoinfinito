@@ -57,7 +57,9 @@ options-about-songs = { $platform ->
    *[desktop] 曲が始まる前のカウントダウン、追加する譜面、曲の入手元
 }
 options-section-multiplayer = バトル
-options-about-multiplayer = ステージ中の表示、ルームの曲、Twitchチャット
+options-about-multiplayer = ステージ中の表示、ルームの曲、Twitchチャット、ホストするときのルール
+options-section-room = このルーム
+options-about-room = ルームのルールと設定、あなた自身の参加のしかた
 options-section-general = 一般
 options-about-general = 言語、メニュー、データとプライバシー、トラブルシューティング
 
@@ -93,6 +95,12 @@ options-group-your-data = データ
 options-group-online-privacy = オンラインとプライバシー
 options-group-troubleshooting = トラブルシューティング
 options-group-also = ほかの分類から
+options-group-match-rules = 対戦のルール
+options-group-room-settings = ルームの設定
+options-group-you = あなた
+options-group-host-rules = ホストするとき：対戦のルール
+options-group-host-room = ホストするとき：ルームの設定
+options-group-host-keep = ホストするとき
 
 ## Settings' home.
 
@@ -812,3 +820,34 @@ options-chooser-left-out = 薄く表示されたノーツは省かれます。
 options-chooser-behind = 矢印の後ろ
 options-chooser-behind-lead = 曲の背景の明るさと、矢印の後ろをどれだけ暗くするかです。
 options-chooser-system-pointer = システムのカーソル
+
+## Round ST3: This room and Battle → When you host.
+
+options-room-intent = プレイか観戦か
+options-room-keep = 自分の既定にする
+options-room-keep-button = 保存
+options-room-keep-description = このルームの対戦のルールとルームの設定を、設定 → バトル → ホストするとき にコピーします。次に作るルームはこの内容で始まります。ここで変えたルールが自動で既定になることはありません。
+options-room-kept = ホストするときの既定として保存しました。
+options-room-pending-from = 変更{ $count }件が未適用・ステージ{ $number }から適用
+options-room-pending-next = 変更{ $count }件が未適用・次の対戦に適用
+options-room-discard = 取り消す
+options-room-hosts-only = ルームのホストが変更します。
+options-room-owner-only = ルームのホストが変更します。
+options-room-cpus-change = 変更…
+options-room-cpus-count = { $count ->
+    [0] なし
+   *[other] CPU { $count }人
+}
+options-host-cpus-about = CPU練習はこのCPU対戦相手で始まります。前回のCPU練習のルームを出たときのままです。
+options-room-leave-title = 適用せずに出ますか？
+options-room-leave-body = 変更したルール{ $count }件はまだ適用されていません。出ると変更は取り消されます。
+options-room-leave-confirm = 取り消して出る
+options-room-stages-description = 1回の対戦の曲数です。1曲が1ステージです。
+options-room-boos-description = オンにすると、ノーツのないところを押したとき、押したプレイヤーに不利になります。全員に同じく適用されます。
+options-room-list-size-description = ルームの曲リストに入る曲数です。
+options-room-when-full-description = いっぱいのリストに曲を追加したときの動作です。使われていないいちばん古い曲を外すか、新しい曲を受け付けないかを選びます。
+options-room-twitch-bans-description = あなたのTwitchチャンネルでバンされた人（「バンとブロック」ではブロックした人も）をルームに入れないようにします。先にTwitchに許可を求めます。
+options-room-intent-description = 「プレイする」はルームのステージをプレイします。「観戦のみ」は観戦だけで、プレイヤーの枠を使いません。
+options-room-cpus-description = ルームの対戦に加わるCPUプレイヤーです。
+
+options-room-audience-description = 観客席のリンクからルームのステージを観ている人たちです。観客席を閉じると、観ている全員が退出し、誰も入れなくなります。

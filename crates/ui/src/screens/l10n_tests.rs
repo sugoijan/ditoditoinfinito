@@ -1019,16 +1019,16 @@ fn room_walk(env: &Env, harness: &dyn Fn() -> Harness, found: &mut BTreeSet<Stri
         .unwrap()
         .clone();
     let room = RoomClient::shared(0, 1);
-    // The room's song select: under the hidden option the Rules first
-    // (Reset and OK), then Rules from its button, Add custom, Players and
-    // More over it.
+    // The room's song select: under the hidden option Settings on This
+    // room first (round ST3), then from its button, the roster and its Add
+    // custom, Players and More over it.
     rules_first(true);
     // What `show` opened, by name: a part renamed must not leave the
     // walk silently without its dialogs (review tests-8).
     let opened: std::cell::RefCell<std::collections::BTreeMap<&str, usize>> = Default::default();
     let count = |name: &'static str| *opened.borrow_mut().entry(name).or_default() += 1;
     let show = |h: &mut Harness, found: &mut BTreeSet<String>| {
-        // A phone has Rules in More, no button of their own.
+        // A phone has Room settings in More, no button of their own.
         let wide = h.ui.viewport().screen.width >= 1000.0;
         shown(h, found);
         // The standings pop up by themselves after a stage: shown, closed.
@@ -1038,7 +1038,7 @@ fn room_walk(env: &Env, harness: &dyn Fn() -> Harness, found: &mut BTreeSet<Stri
             h.run(0.3);
         }
         for (open, inner) in [
-            ("Room.Rules", Some("AddCustom")),
+            (super::select::ROOM_SETTINGS, Some("AddCustom")),
             ("KeyL", None),
             ("More", None),
         ] {
@@ -1075,7 +1075,7 @@ fn room_walk(env: &Env, harness: &dyn Fn() -> Harness, found: &mut BTreeSet<Stri
                 h.run(0.3);
             } else if h.ui.bounds(open).is_none() {
                 assert!(
-                    !wide && open == "Room.Rules",
+                    !wide && open == super::select::ROOM_SETTINGS,
                     "the room's walk found no {open} to open (renamed?): its dialog is not walked \
                      ({:?}, {:?})",
                     h.ui.viewport().screen,
@@ -1084,6 +1084,10 @@ fn room_walk(env: &Env, harness: &dyn Fn() -> Harness, found: &mut BTreeSet<Stri
                 continue;
             } else {
                 h.tap(PointerKind::Mouse, open);
+                // Settings comes in once song select has gone.
+                if open == super::select::ROOM_SETTINGS {
+                    h.run(0.5);
+                }
             }
             count(open);
             assert_ne!(
@@ -1092,6 +1096,21 @@ fn room_walk(env: &Env, harness: &dyn Fn() -> Harness, found: &mut BTreeSet<Stri
                 "{open} opened nothing"
             );
             shown(h, found);
+            // This room's CPU opponents: their roster first, where its
+            // Add custom is.
+            if open == super::select::ROOM_SETTINGS
+                && super::options_room::testing::has(env, super::options_room::CPUS)
+                && h
+                    .ui
+                    .actor(&format!(
+                        "{}.Button0",
+                        super::options_room::card_of(env, super::options_room::CPUS)
+                    ))
+                    .is_some()
+            {
+                super::options_room::testing::press(h, env, super::options_room::CPUS, 0);
+                shown(h, found);
+            }
             if let Some(inner) = inner
                 && h.ui.bounds(inner).is_some()
             {
@@ -1104,6 +1123,11 @@ fn room_walk(env: &Env, harness: &dyn Fn() -> Harness, found: &mut BTreeSet<Stri
                 shown(h, found);
                 h.key("Escape", "Escape");
                 h.run(0.3);
+                if open == super::select::ROOM_SETTINGS {
+                    // The roster under it.
+                    h.key("Escape", "Escape");
+                    h.run(0.3);
+                }
             }
             h.key("Escape", "Escape");
             h.run(0.3);
@@ -1113,7 +1137,10 @@ fn room_walk(env: &Env, harness: &dyn Fn() -> Harness, found: &mut BTreeSet<Stri
     h.push(sample::room_screen(env, room.clone()));
     shown(&mut h, found);
     rules_first(false);
-    h.tap(PointerKind::Mouse, "Ok");
+    // Settings on This room over the room: Back to it.
+    assert_eq!(env.state.borrow().section, super::options_room::SECTION);
+    h.key("Escape", "Escape");
+    h.run(0.5);
     show(&mut h, found);
     // The lobby's pass opened each of them (a wide screen: Rules and
     // their Add custom too).
@@ -1122,7 +1149,7 @@ fn room_walk(env: &Env, harness: &dyn Fn() -> Harness, found: &mut BTreeSet<Stri
         let opened = opened.borrow();
         let mut want = vec!["KeyL", "More"];
         if wide {
-            want.extend(["Room.Rules", "AddCustom"]);
+            want.extend([super::select::ROOM_SETTINGS, "AddCustom"]);
         }
         for name in want {
             assert!(opened.get(name).is_some_and(|n| *n > 0), "{name} never opened: {opened:?}");
@@ -1166,9 +1193,10 @@ fn room_walk(env: &Env, harness: &dyn Fn() -> Harness, found: &mut BTreeSet<Stri
     show(&mut h, found);
     room.borrow_mut().stop_match().unwrap();
     show(&mut h, found);
-    // Another practice: during its match, Rules (its statement, a row
-    // marked, Apply and restart's question), then the restart (the
-    // stopped match's standings, the status line for the new rules).
+    // Another practice: during its match, This room (its statement, a
+    // card marked, the bar, Apply and restart's question), then the
+    // restart (the stopped match's standings, the status line for the new
+    // rules).
     {
         let room = RoomClient::shared(0, 1);
         room.borrow_mut().set_rules_seen(true);
@@ -1177,20 +1205,24 @@ fn room_walk(env: &Env, harness: &dyn Fn() -> Harness, found: &mut BTreeSet<Stri
         h.run(0.5);
         room.borrow_mut().pick(&song, &chart).unwrap();
         h.run(0.5);
-        // Where the header has its Rules (a phone has them in More).
-        let wide = h.ui.bounds("Room.Rules").is_some();
-        for (tap, wait) in [
-            ("Room.Rules", 0.3),
-            ("Inc.difficulty", 0.3),
-            ("Restart", 0.3),
-            ("Confirm", 0.5),
-        ]
-        .into_iter()
-        .filter(|_| wide)
-        {
-            h.tap(PointerKind::Mouse, tap);
-            h.run(wait);
+        // Where the footer has the room's settings (a phone has them in
+        // More).
+        let wide = h.ui.bounds(super::select::ROOM_SETTINGS).is_some();
+        if wide {
+            use super::options_room::testing;
+            h.tap(PointerKind::Mouse, super::select::ROOM_SETTINGS);
+            h.run(0.3);
             shown(&mut h, found);
+            testing::step(&mut h, env, "room.difficulty", 1);
+            shown(&mut h, found);
+            // The bar's Apply and restart.
+            testing::press(&mut h, env, super::options_room::APPLY, 0);
+            shown(&mut h, found);
+            h.tap(PointerKind::Mouse, "Confirm");
+            h.run(0.5);
+            shown(&mut h, found);
+            h.key("Escape", "Escape");
+            h.run(0.5);
         }
         assert_eq!(
             room.borrow().state().phase.kind().match_running(),
@@ -1932,7 +1964,7 @@ fn online_walk(env: &Env, harness: &dyn Fn() -> Harness, found: &mut BTreeSet<St
         "bob",
         1_000,
     )));
-    // Under the hidden option: each one's Rules first.
+    // Under the hidden option: each one's This room first.
     rules_first(true);
     let mut ha = harness();
     ha.push(sample::room_screen(env, alice.clone()));
@@ -1947,10 +1979,11 @@ fn online_walk(env: &Env, harness: &dyn Fn() -> Harness, found: &mut BTreeSet<St
         );
     };
     step(400);
-    // Each one's Rules first (Bob's read only), then the room.
+    // Each one's This room first (Bob's read only), then the room.
     for h in [&mut ha, &mut hb] {
         shown(h, found);
-        h.tap(PointerKind::Mouse, "Ok");
+        h.key("Escape", "Escape");
+        h.run(0.5);
         shown(h, found);
     }
     rules_first(false);
@@ -1971,10 +2004,9 @@ fn online_walk(env: &Env, harness: &dyn Fn() -> Harness, found: &mut BTreeSet<St
     step(400);
     shown(&mut ha, found);
     shown(&mut hb, found);
-    // The host's: the Players pop-up with Host options, the setting's two
-    // values, a co-host's and a member's buttons, the question before
-    // the room is handed over. A member's Players pop-up says the
-    // setting too.
+    // The host's: the Players pop-up with Roles, a co-host's and a
+    // member's buttons, the question before the room is handed over. A
+    // member's Players pop-up says what the room does if its host leaves.
     for h in [&mut ha, &mut hb] {
         // More's item (a wide screen has no button for it).
         h.tap(PointerKind::Mouse, "More");
@@ -1986,19 +2018,9 @@ fn online_walk(env: &Env, harness: &dyn Fn() -> Harness, found: &mut BTreeSet<St
     hb.run(0.3);
     ha.tap(PointerKind::Mouse, super::room_dialogs::HOST_OPTIONS);
     shown(&mut ha, found);
-    for name in [
-        "Inc.leaves",
-        "Dec.leaves",
-        "Inc.whenfull",
-        "Dec.listsize",
-        "Dec.whenfull",
-        "Inc.listsize",
-        "CoHost.2",
-    ] {
-        ha.tap(PointerKind::Mouse, name);
-        step(400);
-        shown(&mut ha, found);
-    }
+    ha.tap(PointerKind::Mouse, "CoHost.2");
+    step(400);
+    shown(&mut ha, found);
     ha.tap(PointerKind::Mouse, "MakeHost.2");
     shown(&mut ha, found);
     ha.tap(PointerKind::Mouse, "Cancel");
@@ -2023,6 +2045,35 @@ fn online_walk(env: &Env, harness: &dyn Fn() -> Harness, found: &mut BTreeSet<St
     for _ in 0..2 {
         ha.tap(PointerKind::Mouse, "Close");
         ha.run(0.3);
+    }
+    // The room's settings in Settings → This room (round ST3; Host
+    // options' rows before): each value shown.
+    {
+        use super::options_room::testing;
+        // The footer's link, or on a phone More's item.
+        if ha.ui.bounds(super::select::ROOM_SETTINGS).is_some() {
+            ha.tap(PointerKind::Mouse, super::select::ROOM_SETTINGS);
+        } else {
+            ha.tap(PointerKind::Mouse, "More");
+            ha.run(0.3);
+            ha.tap(PointerKind::Mouse, "Item.rules");
+        }
+        ha.run(0.5);
+        shown(&mut ha, found);
+        for (id, by) in [
+            ("room.host_leaves", 1),
+            ("room.host_leaves", -1),
+            ("room.when_full", 1),
+            ("room.list_size", -1),
+            ("room.when_full", -1),
+            ("room.list_size", 1),
+        ] {
+            testing::step(&mut ha, env, id, by);
+            step(400);
+            shown(&mut ha, found);
+        }
+        ha.key("Escape", "Escape");
+        ha.run(0.5);
     }
     // (Held to watching, Bob watched; let play, he chooses Play again.)
     bob.borrow_mut().set_intent(ddi_room::Intent::Play).unwrap();
@@ -2501,18 +2552,18 @@ fn audience_walk(env: &Env, harness: &dyn Fn() -> Harness, found: &mut BTreeSet<
     let mut ha = harness();
     ha.push(sample::room_screen(env, alice.clone()));
     shown(&mut ha, found);
-    ha.tap(PointerKind::Mouse, "More");
-    ha.run(0.3);
-    ha.tap(PointerKind::Mouse, "Item.players");
-    ha.run(0.3);
-    ha.tap(PointerKind::Mouse, super::room_dialogs::HOST_OPTIONS);
+    // The audience's card in Settings → This room (round ST3; Host
+    // options' row before), opened over the room.
+    ha.push(sample::room_settings_screen(env, alice.clone()));
     shown(&mut ha, found);
-    ha.tap(PointerKind::Mouse, super::room_dialogs::AUDIENCE);
+    let audience = super::options_room::card_of(env, "room.audience");
+    ha.tap(PointerKind::Mouse, &format!("{audience}.Button0"));
     step(3_000);
     shown(&mut ha, found);
     shown(&mut h, found);
     // Opened again; the room ends under a newcomer's page.
-    ha.tap(PointerKind::Mouse, super::room_dialogs::AUDIENCE);
+    let audience = super::options_room::card_of(env, "room.audience");
+    ha.tap(PointerKind::Mouse, &format!("{audience}.Button0"));
     step(1_000);
     let dan = Rc::new(std::cell::RefCell::new(
         arrive(&server, "dan", AUDIENCE_LINK, ddi_room::Clock::now(&clock).0).unwrap(),

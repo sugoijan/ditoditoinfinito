@@ -106,6 +106,10 @@ pub const LEVELS: &[(&str, Level)] = &[
     ("chat_names", Advanced),
     ("chat_emotes_from", Basic),
     ("chat_opacity", Advanced),
+    // Round ST3: This room, a room's own, and Battle → When you host:
+    // what a host chooses for everyone, in the room's own words.
+    ("room.", Basic),
+    ("host.", Basic),
     ("dancing_hand", Basic),
     ("dancing_hand_multiplayer", Advanced),
     ("hand_layout", Advanced),
@@ -648,6 +652,7 @@ pub(crate) mod tests {
                     group: String::new(),
                     lead: String::new(),
                     also: None,
+                    locked: false,
                 }],
                 ..OptionSection::default()
             }],

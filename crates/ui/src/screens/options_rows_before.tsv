@@ -1004,3 +1004,219 @@ new-Desktop	Basic	reset.settings
 new-Desktop	Basic	reset.songs
 new-Desktop	Basic	reset.everything
 new-Desktop	Basic	changed 0
+full-Web-ddi	Advanced	host.stages	Basic	Stages	Open|1|2|3|4|5|6|7|8|9|10|11|12|13|14|15|16	4	Some(4)	d0c0415ac1b72c00	in Multiplayer
+full-Web-ddi	Advanced	host.difficulty	Basic	Timing difficulty	Easy|Normal|Hard	1	Some(1)	3f89f12badafa5d5	in Multiplayer
+full-Web-ddi	Advanced	host.boos	Basic	Boos	Off|On	0	Some(0)	5760812d201cdac2	in Multiplayer
+full-Web-ddi	Advanced	host.attacks	Basic	Attacks	Off|On	1	Some(1)	d95f12bb93339f6e	in Multiplayer
+full-Web-ddi	Advanced	host.shocks	Basic	Shocks per attack	2|4|6|8	1	Some(1)	74bb5d08bd474af3	in Multiplayer
+full-Web-ddi	Advanced	host.at_once	Basic	Attacks at once	1|2|3|No limit	2	Some(2)	96e0aa8ff994bbd4	in Multiplayer
+full-Web-ddi	Advanced	host.charts	Basic	Charts	As picked|Adaptive	1	Some(1)	e7c097002f06e1d4	in Multiplayer
+full-Web-ddi	Advanced	host.easiest	Basic	When life runs out	Play on|Out	0	Some(0)	49cfffe2d15cf261	in Multiplayer
+full-Web-ddi	Advanced	host.points	Basic	Points	Strong|Medium|Mild	0	Some(0)	2b5cc26ada11b2fb	in Multiplayer
+full-Web-ddi	Advanced	host.choice	Basic	Song choice	Host|Group	0	Some(0)	be711ec67bb6a000	in Multiplayer
+full-Web-ddi	Advanced	host.mid_match	Basic	Joining during a match	Off|On	1	Some(1)	4c9ebfcb281e5b1e	in Multiplayer
+full-Web-ddi	Advanced	host.cpus	Basic	CPU opponents	Change…	0	None	-	in Multiplayer
+full-Web-ddi	Advanced	host.host_leaves	Basic	If the host leaves	Pass it on|Close the room	0	Some(0)	b5a27db1809cd4fa	in Multiplayer
+full-Web-ddi	Advanced	host.who_adds	Basic	Who can add songs	Hosts|Everyone	0	Some(0)	25ea01fce760fd99	in Multiplayer
+full-Web-ddi	Advanced	host.list_size	Basic	Room songs at most	11 values #f5f0e7ecbfe3bfc0	10	Some(10)	2cf65ad829044463	in Multiplayer
+full-Web-ddi	Advanced	host.when_full	Basic	When the list is full	Remove the oldest|Refuse new songs	0	Some(0)	a625946f22e82e35	in Multiplayer
+full-Web-ddi	Advanced	host.twitch_bans	Basic	Twitch bans	Off|Bans|Bans and blocks	1	Some(1)	f61fd0733f4609db	in Multiplayer
+full-Web-ddi	Advanced	host.twitch_chat	Basic	Show my Twitch chat	Off|Emotes|Emotes and messages	1	Some(1)	95d40720c8c72893	in Multiplayer
+full-Web-ddi	Basic	host.stages
+full-Web-ddi	Basic	host.difficulty
+full-Web-ddi	Basic	host.boos
+full-Web-ddi	Basic	host.attacks
+full-Web-ddi	Basic	host.shocks
+full-Web-ddi	Basic	host.at_once
+full-Web-ddi	Basic	host.charts
+full-Web-ddi	Basic	host.easiest
+full-Web-ddi	Basic	host.points
+full-Web-ddi	Basic	host.choice
+full-Web-ddi	Basic	host.mid_match
+full-Web-ddi	Basic	host.cpus
+full-Web-ddi	Basic	host.host_leaves
+full-Web-ddi	Basic	host.who_adds
+full-Web-ddi	Basic	host.list_size
+full-Web-ddi	Basic	host.when_full
+full-Web-ddi	Basic	host.twitch_bans
+full-Web-ddi	Basic	host.twitch_chat
+full-Web-itg	Advanced	host.stages	Basic	Stages	Open|1|2|3|4|5|6|7|8|9|10|11|12|13|14|15|16	4	Some(4)	7b3f044c58e208c5	in Multiplayer
+full-Web-itg	Advanced	host.difficulty	Basic	Timing difficulty	Easy|Normal|Hard	1	Some(1)	bebbef37ef867a18	in Multiplayer
+full-Web-itg	Advanced	host.boos	Basic	Boos	Off|On	0	Some(0)	68109869966a2523	in Multiplayer
+full-Web-itg	Advanced	host.attacks	Basic	Attacks	Off|On	1	Some(1)	63d82bf1b3077e9f	in Multiplayer
+full-Web-itg	Advanced	host.shocks	Basic	Shocks per attack	2|4|6|8	1	Some(1)	684dd741d401ee4a	in Multiplayer
+full-Web-itg	Advanced	host.at_once	Basic	Attacks at once	1|2|3|No limit	2	Some(2)	af85bed59640f5b9	in Multiplayer
+full-Web-itg	Advanced	host.charts	Basic	Charts	As picked|Adaptive	1	Some(1)	0065ab45cbb31bb9	in Multiplayer
+full-Web-itg	Advanced	host.easiest	Basic	When life runs out	Play on|Out	0	Some(0)	738e7ab11fdd5574	in Multiplayer
+full-Web-itg	Advanced	host.points	Basic	Points	Strong|Medium|Mild	0	Some(0)	e4f4c72155eed9f2	in Multiplayer
+full-Web-itg	Advanced	host.choice	Basic	Song choice	Host|Group	0	Some(0)	68efe1b812e17cc5	in Multiplayer
+full-Web-itg	Advanced	host.mid_match	Basic	Joining during a match	Off|On	1	Some(1)	7e8d501daabcde6f	in Multiplayer
+full-Web-itg	Advanced	host.cpus	Basic	CPU opponents	Change…	0	None	-	in Multiplayer
+full-Web-itg	Advanced	host.host_leaves	Basic	If the host leaves	Pass it on|Close the room	0	Some(0)	79c552982a4b349b	in Multiplayer
+full-Web-itg	Advanced	host.who_adds	Basic	Who can add songs	Hosts|Everyone	0	Some(0)	c1e1d8040075ae6c	in Multiplayer
+full-Web-itg	Advanced	host.list_size	Basic	Room songs at most	11 values #f5f0e7ecbfe3bfc0	10	Some(10)	942a1519652d2b5a	in Multiplayer
+full-Web-itg	Advanced	host.when_full	Basic	When the list is full	Remove the oldest|Refuse new songs	0	Some(0)	02eec1e849351bf8	in Multiplayer
+full-Web-itg	Advanced	host.twitch_bans	Basic	Twitch bans	Off|Bans|Bans and blocks	1	Some(1)	fbed7ef9bae4c952	in Multiplayer
+full-Web-itg	Advanced	host.twitch_chat	Basic	Show my Twitch chat	Off|Emotes|Emotes and messages	1	Some(1)	e1bbffd3307e8cea	in Multiplayer
+full-Web-itg	Basic	host.stages
+full-Web-itg	Basic	host.difficulty
+full-Web-itg	Basic	host.boos
+full-Web-itg	Basic	host.attacks
+full-Web-itg	Basic	host.shocks
+full-Web-itg	Basic	host.at_once
+full-Web-itg	Basic	host.charts
+full-Web-itg	Basic	host.easiest
+full-Web-itg	Basic	host.points
+full-Web-itg	Basic	host.choice
+full-Web-itg	Basic	host.mid_match
+full-Web-itg	Basic	host.cpus
+full-Web-itg	Basic	host.host_leaves
+full-Web-itg	Basic	host.who_adds
+full-Web-itg	Basic	host.list_size
+full-Web-itg	Basic	host.when_full
+full-Web-itg	Basic	host.twitch_bans
+full-Web-itg	Basic	host.twitch_chat
+full-Desktop-ddi	Advanced	host.stages	Basic	Stages	Open|1|2|3|4|5|6|7|8|9|10|11|12|13|14|15|16	4	Some(4)	d0c0415ac1b72c00	in Multiplayer
+full-Desktop-ddi	Advanced	host.difficulty	Basic	Timing difficulty	Easy|Normal|Hard	1	Some(1)	3f89f12badafa5d5	in Multiplayer
+full-Desktop-ddi	Advanced	host.boos	Basic	Boos	Off|On	0	Some(0)	5760812d201cdac2	in Multiplayer
+full-Desktop-ddi	Advanced	host.attacks	Basic	Attacks	Off|On	1	Some(1)	d95f12bb93339f6e	in Multiplayer
+full-Desktop-ddi	Advanced	host.shocks	Basic	Shocks per attack	2|4|6|8	1	Some(1)	74bb5d08bd474af3	in Multiplayer
+full-Desktop-ddi	Advanced	host.at_once	Basic	Attacks at once	1|2|3|No limit	2	Some(2)	96e0aa8ff994bbd4	in Multiplayer
+full-Desktop-ddi	Advanced	host.charts	Basic	Charts	As picked|Adaptive	1	Some(1)	e7c097002f06e1d4	in Multiplayer
+full-Desktop-ddi	Advanced	host.easiest	Basic	When life runs out	Play on|Out	0	Some(0)	49cfffe2d15cf261	in Multiplayer
+full-Desktop-ddi	Advanced	host.points	Basic	Points	Strong|Medium|Mild	0	Some(0)	2b5cc26ada11b2fb	in Multiplayer
+full-Desktop-ddi	Advanced	host.choice	Basic	Song choice	Host|Group	0	Some(0)	be711ec67bb6a000	in Multiplayer
+full-Desktop-ddi	Advanced	host.mid_match	Basic	Joining during a match	Off|On	1	Some(1)	4c9ebfcb281e5b1e	in Multiplayer
+full-Desktop-ddi	Advanced	host.cpus	Basic	CPU opponents	Change…	0	None	-	in Multiplayer
+full-Desktop-ddi	Advanced	host.host_leaves	Basic	If the host leaves	Pass it on|Close the room	0	Some(0)	b5a27db1809cd4fa	in Multiplayer
+full-Desktop-ddi	Advanced	host.who_adds	Basic	Who can add songs	Hosts|Everyone	0	Some(0)	25ea01fce760fd99	in Multiplayer
+full-Desktop-ddi	Advanced	host.list_size	Basic	Room songs at most	11 values #f5f0e7ecbfe3bfc0	10	Some(10)	2cf65ad829044463	in Multiplayer
+full-Desktop-ddi	Advanced	host.when_full	Basic	When the list is full	Remove the oldest|Refuse new songs	0	Some(0)	a625946f22e82e35	in Multiplayer
+full-Desktop-ddi	Advanced	host.twitch_bans	Basic	Twitch bans	Off|Bans|Bans and blocks	1	Some(1)	f61fd0733f4609db	in Multiplayer
+full-Desktop-ddi	Advanced	host.twitch_chat	Basic	Show my Twitch chat	Off|Emotes|Emotes and messages	1	Some(1)	95d40720c8c72893	in Multiplayer
+full-Desktop-ddi	Basic	host.stages
+full-Desktop-ddi	Basic	host.difficulty
+full-Desktop-ddi	Basic	host.boos
+full-Desktop-ddi	Basic	host.attacks
+full-Desktop-ddi	Basic	host.shocks
+full-Desktop-ddi	Basic	host.at_once
+full-Desktop-ddi	Basic	host.charts
+full-Desktop-ddi	Basic	host.easiest
+full-Desktop-ddi	Basic	host.points
+full-Desktop-ddi	Basic	host.choice
+full-Desktop-ddi	Basic	host.mid_match
+full-Desktop-ddi	Basic	host.cpus
+full-Desktop-ddi	Basic	host.host_leaves
+full-Desktop-ddi	Basic	host.who_adds
+full-Desktop-ddi	Basic	host.list_size
+full-Desktop-ddi	Basic	host.when_full
+full-Desktop-ddi	Basic	host.twitch_bans
+full-Desktop-ddi	Basic	host.twitch_chat
+full-Desktop-itg	Advanced	host.stages	Basic	Stages	Open|1|2|3|4|5|6|7|8|9|10|11|12|13|14|15|16	4	Some(4)	7b3f044c58e208c5	in Multiplayer
+full-Desktop-itg	Advanced	host.difficulty	Basic	Timing difficulty	Easy|Normal|Hard	1	Some(1)	bebbef37ef867a18	in Multiplayer
+full-Desktop-itg	Advanced	host.boos	Basic	Boos	Off|On	0	Some(0)	68109869966a2523	in Multiplayer
+full-Desktop-itg	Advanced	host.attacks	Basic	Attacks	Off|On	1	Some(1)	63d82bf1b3077e9f	in Multiplayer
+full-Desktop-itg	Advanced	host.shocks	Basic	Shocks per attack	2|4|6|8	1	Some(1)	684dd741d401ee4a	in Multiplayer
+full-Desktop-itg	Advanced	host.at_once	Basic	Attacks at once	1|2|3|No limit	2	Some(2)	af85bed59640f5b9	in Multiplayer
+full-Desktop-itg	Advanced	host.charts	Basic	Charts	As picked|Adaptive	1	Some(1)	0065ab45cbb31bb9	in Multiplayer
+full-Desktop-itg	Advanced	host.easiest	Basic	When life runs out	Play on|Out	0	Some(0)	738e7ab11fdd5574	in Multiplayer
+full-Desktop-itg	Advanced	host.points	Basic	Points	Strong|Medium|Mild	0	Some(0)	e4f4c72155eed9f2	in Multiplayer
+full-Desktop-itg	Advanced	host.choice	Basic	Song choice	Host|Group	0	Some(0)	68efe1b812e17cc5	in Multiplayer
+full-Desktop-itg	Advanced	host.mid_match	Basic	Joining during a match	Off|On	1	Some(1)	7e8d501daabcde6f	in Multiplayer
+full-Desktop-itg	Advanced	host.cpus	Basic	CPU opponents	Change…	0	None	-	in Multiplayer
+full-Desktop-itg	Advanced	host.host_leaves	Basic	If the host leaves	Pass it on|Close the room	0	Some(0)	79c552982a4b349b	in Multiplayer
+full-Desktop-itg	Advanced	host.who_adds	Basic	Who can add songs	Hosts|Everyone	0	Some(0)	c1e1d8040075ae6c	in Multiplayer
+full-Desktop-itg	Advanced	host.list_size	Basic	Room songs at most	11 values #f5f0e7ecbfe3bfc0	10	Some(10)	942a1519652d2b5a	in Multiplayer
+full-Desktop-itg	Advanced	host.when_full	Basic	When the list is full	Remove the oldest|Refuse new songs	0	Some(0)	02eec1e849351bf8	in Multiplayer
+full-Desktop-itg	Advanced	host.twitch_bans	Basic	Twitch bans	Off|Bans|Bans and blocks	1	Some(1)	fbed7ef9bae4c952	in Multiplayer
+full-Desktop-itg	Advanced	host.twitch_chat	Basic	Show my Twitch chat	Off|Emotes|Emotes and messages	1	Some(1)	e1bbffd3307e8cea	in Multiplayer
+full-Desktop-itg	Basic	host.stages
+full-Desktop-itg	Basic	host.difficulty
+full-Desktop-itg	Basic	host.boos
+full-Desktop-itg	Basic	host.attacks
+full-Desktop-itg	Basic	host.shocks
+full-Desktop-itg	Basic	host.at_once
+full-Desktop-itg	Basic	host.charts
+full-Desktop-itg	Basic	host.easiest
+full-Desktop-itg	Basic	host.points
+full-Desktop-itg	Basic	host.choice
+full-Desktop-itg	Basic	host.mid_match
+full-Desktop-itg	Basic	host.cpus
+full-Desktop-itg	Basic	host.host_leaves
+full-Desktop-itg	Basic	host.who_adds
+full-Desktop-itg	Basic	host.list_size
+full-Desktop-itg	Basic	host.when_full
+full-Desktop-itg	Basic	host.twitch_bans
+full-Desktop-itg	Basic	host.twitch_chat
+new-Web	Advanced	host.stages	Basic	Stages	Open|1|2|3|4|5|6|7|8|9|10|11|12|13|14|15|16	4	Some(4)	3dd090568f294f4f	in Multiplayer
+new-Web	Advanced	host.difficulty	Basic	Timing difficulty	Easy|Normal|Hard	1	Some(1)	3a09ac1cb7f5d3e8	in Multiplayer
+new-Web	Advanced	host.boos	Basic	Boos	Off|On	0	Some(0)	0971577640f6c921	in Multiplayer
+new-Web	Advanced	host.attacks	Basic	Attacks	Off|On	1	Some(1)	9c5c5c80ccd0cfbd	in Multiplayer
+new-Web	Advanced	host.shocks	Basic	Shocks per attack	2|4|6|8	1	Some(1)	8ab20e69bb1254d2	in Multiplayer
+new-Web	Advanced	host.at_once	Basic	Attacks at once	1|2|3|No limit	2	Some(2)	a801a38079812daf	in Multiplayer
+new-Web	Advanced	host.charts	Basic	Charts	As picked|Adaptive	1	Some(1)	12f58413d2387af3	in Multiplayer
+new-Web	Advanced	host.easiest	Basic	When life runs out	Play on|Out	0	Some(0)	830ac51f4d2d6cec	in Multiplayer
+new-Web	Advanced	host.points	Basic	Points	Strong|Medium|Mild	0	Some(0)	05db2d8c626402ba	in Multiplayer
+new-Web	Advanced	host.choice	Basic	Song choice	Host|Group	0	Some(0)	27188495c183d387	in Multiplayer
+new-Web	Advanced	host.mid_match	Basic	Joining during a match	Off|On	1	Some(1)	23de186f108fe0ad	in Multiplayer
+new-Web	Advanced	host.cpus	Basic	CPU opponents	Change…	0	None	-	in Multiplayer
+new-Web	Advanced	host.host_leaves	Basic	If the host leaves	Pass it on|Close the room	0	Some(0)	7dba184fc70d3061	in Multiplayer
+new-Web	Advanced	host.who_adds	Basic	Who can add songs	Hosts|Everyone	0	Some(0)	7b617e69b06fabe4	in Multiplayer
+new-Web	Advanced	host.list_size	Basic	Room songs at most	11 values #f5f0e7ecbfe3bfc0	10	Some(10)	9f0c5b11fe72d176	in Multiplayer
+new-Web	Advanced	host.when_full	Basic	When the list is full	Remove the oldest|Refuse new songs	0	Some(0)	be615b9718ab3318	in Multiplayer
+new-Web	Advanced	host.twitch_bans	Basic	Twitch bans	Off|Bans|Bans and blocks	1	Some(1)	52be7d610da108be	in Multiplayer
+new-Web	Advanced	host.twitch_chat	Basic	Show my Twitch chat	Off|Emotes|Emotes and messages	1	Some(1)	89bee95a9a144eea	in Multiplayer
+new-Web	Basic	host.stages
+new-Web	Basic	host.difficulty
+new-Web	Basic	host.boos
+new-Web	Basic	host.attacks
+new-Web	Basic	host.shocks
+new-Web	Basic	host.at_once
+new-Web	Basic	host.charts
+new-Web	Basic	host.easiest
+new-Web	Basic	host.points
+new-Web	Basic	host.choice
+new-Web	Basic	host.mid_match
+new-Web	Basic	host.cpus
+new-Web	Basic	host.host_leaves
+new-Web	Basic	host.who_adds
+new-Web	Basic	host.list_size
+new-Web	Basic	host.when_full
+new-Web	Basic	host.twitch_bans
+new-Web	Basic	host.twitch_chat
+new-Desktop	Advanced	host.stages	Basic	Stages	Open|1|2|3|4|5|6|7|8|9|10|11|12|13|14|15|16	4	Some(4)	3dd090568f294f4f	in Multiplayer
+new-Desktop	Advanced	host.difficulty	Basic	Timing difficulty	Easy|Normal|Hard	1	Some(1)	3a09ac1cb7f5d3e8	in Multiplayer
+new-Desktop	Advanced	host.boos	Basic	Boos	Off|On	0	Some(0)	0971577640f6c921	in Multiplayer
+new-Desktop	Advanced	host.attacks	Basic	Attacks	Off|On	1	Some(1)	9c5c5c80ccd0cfbd	in Multiplayer
+new-Desktop	Advanced	host.shocks	Basic	Shocks per attack	2|4|6|8	1	Some(1)	8ab20e69bb1254d2	in Multiplayer
+new-Desktop	Advanced	host.at_once	Basic	Attacks at once	1|2|3|No limit	2	Some(2)	a801a38079812daf	in Multiplayer
+new-Desktop	Advanced	host.charts	Basic	Charts	As picked|Adaptive	1	Some(1)	12f58413d2387af3	in Multiplayer
+new-Desktop	Advanced	host.easiest	Basic	When life runs out	Play on|Out	0	Some(0)	830ac51f4d2d6cec	in Multiplayer
+new-Desktop	Advanced	host.points	Basic	Points	Strong|Medium|Mild	0	Some(0)	05db2d8c626402ba	in Multiplayer
+new-Desktop	Advanced	host.choice	Basic	Song choice	Host|Group	0	Some(0)	27188495c183d387	in Multiplayer
+new-Desktop	Advanced	host.mid_match	Basic	Joining during a match	Off|On	1	Some(1)	23de186f108fe0ad	in Multiplayer
+new-Desktop	Advanced	host.cpus	Basic	CPU opponents	Change…	0	None	-	in Multiplayer
+new-Desktop	Advanced	host.host_leaves	Basic	If the host leaves	Pass it on|Close the room	0	Some(0)	7dba184fc70d3061	in Multiplayer
+new-Desktop	Advanced	host.who_adds	Basic	Who can add songs	Hosts|Everyone	0	Some(0)	7b617e69b06fabe4	in Multiplayer
+new-Desktop	Advanced	host.list_size	Basic	Room songs at most	11 values #f5f0e7ecbfe3bfc0	10	Some(10)	9f0c5b11fe72d176	in Multiplayer
+new-Desktop	Advanced	host.when_full	Basic	When the list is full	Remove the oldest|Refuse new songs	0	Some(0)	be615b9718ab3318	in Multiplayer
+new-Desktop	Advanced	host.twitch_bans	Basic	Twitch bans	Off|Bans|Bans and blocks	1	Some(1)	52be7d610da108be	in Multiplayer
+new-Desktop	Advanced	host.twitch_chat	Basic	Show my Twitch chat	Off|Emotes|Emotes and messages	1	Some(1)	89bee95a9a144eea	in Multiplayer
+new-Desktop	Basic	host.stages
+new-Desktop	Basic	host.difficulty
+new-Desktop	Basic	host.boos
+new-Desktop	Basic	host.attacks
+new-Desktop	Basic	host.shocks
+new-Desktop	Basic	host.at_once
+new-Desktop	Basic	host.charts
+new-Desktop	Basic	host.easiest
+new-Desktop	Basic	host.points
+new-Desktop	Basic	host.choice
+new-Desktop	Basic	host.mid_match
+new-Desktop	Basic	host.cpus
+new-Desktop	Basic	host.host_leaves
+new-Desktop	Basic	host.who_adds
+new-Desktop	Basic	host.list_size
+new-Desktop	Basic	host.when_full
+new-Desktop	Basic	host.twitch_bans
+new-Desktop	Basic	host.twitch_chat

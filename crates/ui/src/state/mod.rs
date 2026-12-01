@@ -10,6 +10,7 @@ pub mod editor;
 pub mod experimental;
 pub mod favorites;
 pub mod history;
+pub mod hosting;
 pub mod online;
 pub mod place;
 pub mod ratings;

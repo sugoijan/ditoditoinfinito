@@ -451,6 +451,9 @@ pub enum Act {
     Privacy,
     /// Open the terms of use's page (`credits::terms_url`), the same way.
     Terms,
+    /// A room's in Settings (round ST3): a question first, or its CPU
+    /// opponents' roster (`super::options_room::RoomAct`).
+    Room(super::options_room::RoomAct),
 }
 
 #[cfg(test)]
@@ -483,6 +486,10 @@ pub struct OptionsModel {
     /// from the find field ([`OptionsModel::reveal`]): kept in their
     /// sections until Settings is left.
     revealed: RefCell<Vec<String>>,
+    /// The room the player is in, where Settings was opened from it
+    /// (round ST3): This room's section, its rules as changed and not
+    /// applied (`super::options_room`).
+    pub room: Option<super::options_room::RoomPart>,
 }
 
 /// Each row's value under the default settings, by id
@@ -532,9 +539,23 @@ impl OptionsModel {
             focus: Default::default(),
             defaults: Default::default(),
             revealed: Default::default(),
+            room: None,
         };
         m.follow_style();
         m
+    }
+
+    /// Settings opened from a room (round ST3): This room its first
+    /// section, the room's own rules and settings.
+    pub fn with_room(mut self, room: crate::state::room::SharedRoom) -> OptionsModel {
+        self.room = Some(super::options_room::RoomPart::new(room));
+        self
+    }
+
+    /// How many of the room's rules were changed and not applied (none
+    /// out of a room).
+    pub fn room_pending(&self) -> usize {
+        self.room.as_ref().map_or(0, super::options_room::RoomPart::pending)
     }
 
     /// The bindings shown are the style's, once the layouts are known.
@@ -696,6 +717,7 @@ impl OptionsModel {
             focus: self.focus.take(),
             hidden_changed,
             index: None,
+            room_pending: self.room_pending(),
         }
     }
 
@@ -794,6 +816,18 @@ impl OptionsModel {
         ];
         parts.extend(self.folders());
         parts.extend(self.sharing());
+        // Round ST3: This room where Settings was opened from one, and
+        // Battle → When you host.
+        if let Some(room) = &self.room {
+            parts.push(super::options_room::part(
+                super::options_room::SECTION,
+                room.rows(),
+            ));
+        }
+        parts.push(super::options_room::part(
+            "Hosting",
+            super::options_room::host_rows(&self.settings.host_defaults()),
+        ));
         // Show advanced options, Off (Basic) or On (Advanced): the tree
         // gives its place.
         parts.push(part(
@@ -875,6 +909,7 @@ impl OptionsModel {
                 focus: Default::default(),
                 defaults: Default::default(),
                 revealed: Default::default(),
+                room: None,
             };
             for o in model.sections().into_iter().flat_map(|s| s.options) {
                 if !matches!(o.kind, OptionKind::Actions(_)) {
@@ -1009,6 +1044,7 @@ impl OptionsModel {
             focus: Default::default(),
             defaults: Default::default(),
             revealed: Default::default(),
+            room: None,
         };
         copy.change(id, index);
         // A change of the judgment words is shown from the thread's
@@ -2716,6 +2752,11 @@ impl OptionsModel {
     /// Applies a row's new value and saves; what the shell does after,
     /// or `None` when nothing changed.
     pub fn change(&mut self, id: &str, i: usize) -> Option<Effect> {
+        // This room's: the room's to take, never the settings'.
+        if id.starts_with(super::options_room::PREFIX) {
+            let room = self.room.as_mut()?;
+            return room.change(id, i).then_some(Effect::Plain);
+        }
         let before = self.settings.clone();
         let layout_before = self.bind_layout.id.clone();
         let style_pad = id
@@ -2727,6 +2768,13 @@ impl OptionsModel {
         let s = &mut self.settings;
         let on = i == 1;
         match id {
+            // Battle → When you host (round ST3).
+            _ if id.starts_with(super::options_room::HOST_PREFIX) => {
+                let mut d = s.host_defaults();
+                if super::options_room::host_change(&mut d, id, i) {
+                    s.set_host_defaults(d);
+                }
+            }
             _ if style_pad.is_some() => {
                 let id = style_pad.unwrap();
                 let style = crate::controller_hints::Style::ALL
@@ -3015,6 +3063,30 @@ impl OptionsModel {
     /// What pressing button `button` of row `id` does: done here, or
     /// what the shell must do.
     pub fn action(&mut self, id: &str, button: usize) -> Act {
+        // This room's buttons, and When you host's CPU opponents.
+        if id == super::options_room::KEEP {
+            if let Some(room) = &self.room {
+                let r = room.room.borrow();
+                let kept = self.settings.host_defaults().from_room(&r);
+                drop(r);
+                self.settings.set_host_defaults(kept);
+                if !self.transient {
+                    self.settings.save();
+                }
+                self.notice = m::room_kept().into();
+            }
+            return Act::Done;
+        }
+        if id == super::options_room::HOST_CPUS {
+            return Act::Room(super::options_room::RoomAct::Roster { host: true });
+        }
+        if id.starts_with(super::options_room::PREFIX) {
+            return match self.room.as_mut().map(|r| r.action(id, button)) {
+                Some(super::options_room::RoomAct::Done) => Act::Done,
+                Some(super::options_room::RoomAct::Nothing) | None => Act::Nothing,
+                Some(act) => Act::Room(act),
+            };
+        }
         let before = self.settings.clone();
         let layout = self.bind_layout.clone();
         let act = match (id, button) {
@@ -3698,6 +3770,7 @@ fn row(
         group: String::new(),
         lead: String::new(),
         also: None,
+        locked: false,
     }
 }
 
@@ -4988,6 +5061,11 @@ mod tests {
             }
             if o.id == "announcer" {
                 m.change("announcer", 1);
+            }
+            // (When you host's Attacks' rows while they are On, Repeats
+            // under Song choice: Group.)
+            if o.id == "host.attacks" || o.id == "host.choice" {
+                m.change(&o.id, 1);
             }
             // (And Advanced's rows while it is Advanced.)
             if o.id == SHOW_ADVANCED {

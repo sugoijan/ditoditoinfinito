@@ -73,6 +73,59 @@ use Entry::{Family, Row, Shell};
 
 /// Settings' sections, in their order (`docs/plans/ui-levels.md`, 21).
 pub const TREE: &[Branch] = &[
+    // Round ST3: while the player is in a room (Settings opened from it),
+    // the room's rules and settings and their own part, first; gone (no
+    // rows) out of a room (`super::options_room`).
+    Branch {
+        id: "Room",
+        name: m::section_room,
+        about: |_| m::about_room(),
+        glance: None,
+        was: &[],
+        groups: &[
+            Group {
+                name: m::group_match_rules,
+                entries: &[
+                    Row("room.dest"),
+                    Row("room.stages"),
+                    Row("room.difficulty"),
+                    Row("room.boos"),
+                    Row("room.attacks"),
+                    Row("room.shocks"),
+                    Row("room.at_once"),
+                    Row("room.charts"),
+                    Row("room.easiest"),
+                    Row("room.points"),
+                    Row("room.choice"),
+                    Row("room.repeats"),
+                    Row("room.mid_match"),
+                    Row("room.cpus"),
+                    Row("room.apply"),
+                ],
+            },
+            Group {
+                name: m::group_room_settings,
+                entries: &[
+                    Row("room.host_leaves"),
+                    Row("room.who_adds"),
+                    Row("room.list_size"),
+                    Row("room.when_full"),
+                    Row("room.twitch_bans"),
+                    Row("room.twitch_chat"),
+                    Row("room.audience"),
+                ],
+            },
+            Group {
+                name: m::group_you,
+                entries: &[Row("room.intent"), Row("room.policy")],
+            },
+            Group {
+                name: m::group_host_keep,
+                entries: &[Row("room.keep")],
+            },
+        ],
+        also: &[],
+    },
     // Per play: the start prompt's rows come from here.
     Branch {
         id: "Gameplay",
@@ -324,6 +377,36 @@ pub const TREE: &[Branch] = &[
                     Row("chat_names"),
                     Row("chat_emotes_from"),
                     Row("chat_opacity"),
+                ],
+            },
+            // Round ST3: what a new room of the player's starts with.
+            Group {
+                name: m::group_host_rules,
+                entries: &[
+                    Row("host.stages"),
+                    Row("host.difficulty"),
+                    Row("host.boos"),
+                    Row("host.attacks"),
+                    Row("host.shocks"),
+                    Row("host.at_once"),
+                    Row("host.charts"),
+                    Row("host.easiest"),
+                    Row("host.points"),
+                    Row("host.choice"),
+                    Row("host.repeats"),
+                    Row("host.mid_match"),
+                    Row("host.cpus"),
+                ],
+            },
+            Group {
+                name: m::group_host_room,
+                entries: &[
+                    Row("host.host_leaves"),
+                    Row("host.who_adds"),
+                    Row("host.list_size"),
+                    Row("host.when_full"),
+                    Row("host.twitch_bans"),
+                    Row("host.twitch_chat"),
                 ],
             },
         ],

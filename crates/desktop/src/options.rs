@@ -229,7 +229,8 @@ impl Shared {
             OptionsCall::Leave
             | OptionsCall::Choose { .. }
             | OptionsCall::Index
-            | OptionsCall::Reveal { .. } => {}
+            | OptionsCall::Reveal { .. }
+            | OptionsCall::Tick => {}
         }
         self.plugins_changed();
     }
@@ -401,6 +402,17 @@ pub fn screen(
     sound: Option<SharedPlayer>,
     songs: Option<Rc<crate::songs::Songs>>,
 ) -> (OptionsScreen, Rc<Shared>) {
+    screen_in(env, sound, songs, None)
+}
+
+/// [`screen`] opened from `room` (round ST3): This room its first
+/// section, shown first.
+pub fn screen_in(
+    env: &Env,
+    sound: Option<SharedPlayer>,
+    songs: Option<Rc<crate::songs::Songs>>,
+    room: Option<ddi_ui::state::room::SharedRoom>,
+) -> (OptionsScreen, Rc<Shared>) {
     // The bundled skins at once; the folders' when their walk is done.
     let bundled = crate::library::noteskins::bundled();
     let noteskins = crate::library::noteskins::choices(&bundled);
@@ -426,7 +438,12 @@ pub fn screen(
         twitch: crate::online::twitch_row(),
         ..World::default()
     };
-    let model = Rc::new(RefCell::new(OptionsModel::new(Settings::load(), world)));
+    let mut model = OptionsModel::new(Settings::load(), world);
+    let in_room = room.is_some();
+    if let Some(room) = room {
+        model = model.with_room(room);
+    }
+    let model = Rc::new(RefCell::new(model));
     let feed = OptionsFeed::default();
     let shared = Rc::new(Shared {
         model: model.clone(),
@@ -465,6 +482,7 @@ pub fn screen(
     let screen = OptionsScreen::new(env.clone(), data, None)
         .with_shell(shell, feed)
         .with_pictures(options_shell::pictures(model.clone()));
+    let screen = if in_room { screen.on_room() } else { screen };
     (screen, shared)
 }
 

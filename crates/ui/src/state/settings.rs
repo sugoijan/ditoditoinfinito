@@ -495,6 +495,19 @@ pub struct Settings {
     /// the default roster.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub practice_roster: Option<serde_json::Value>,
+    /// Settings → Battle → When you host (round ST3): the match rules and
+    /// room settings a new room of this player's starts with, CPU
+    /// practice's roster among them (`crate::state::hosting`). None until
+    /// one is changed: read through [`Settings::host_defaults`], which
+    /// takes the two parts kept before it under their old keys
+    /// ([`Settings::room_twitch`], [`Settings::practice_roster`]). Left
+    /// out of the stored settings while none; one this build cannot read
+    /// is none.
+    #[serde(
+        skip_serializing_if = "Option::is_none",
+        deserialize_with = "ddi_engine::lenient"
+    )]
+    pub hosting: Option<crate::state::hosting::HostDefaults>,
     /// Options → Data and privacy → Send usage statistics (the stats proposal's step 2, on
     /// by default): an online room's socket sends the room's server what
     /// kind of client this is and how its previous socket fared, in fixed
@@ -612,6 +625,27 @@ impl Settings {
     /// player's choice, else the device's default.
     pub fn room_ahead(&self) -> RoomAhead {
         self.room_ahead.unwrap_or_else(device_room_ahead)
+    }
+
+    /// What a new room of this player's starts with (Settings → Battle →
+    /// When you host): [`Settings::hosting`], else the game's defaults;
+    /// either way the Twitch setting and the practice roster kept before
+    /// round ST3 under their own keys where the set has none.
+    pub fn host_defaults(&self) -> crate::state::hosting::HostDefaults {
+        let mut d = self.hosting.clone().unwrap_or_default();
+        if d.twitch.is_none() {
+            d.twitch = self.room_twitch;
+        }
+        if d.roster.is_none() {
+            d.roster = self.practice_roster.clone();
+        }
+        d
+    }
+
+    /// When you host made `defaults` (the old keys left as they are, for
+    /// a build before it).
+    pub fn set_host_defaults(&mut self, defaults: crate::state::hosting::HostDefaults) {
+        self.hosting = Some(defaults);
     }
 
     /// [`Settings::multiplayer_rules_first`], or what an address gave for
@@ -1089,6 +1123,7 @@ impl Default for Settings {
             experimental_seen: false,
             cache_cap_gb: DEFAULT_CACHE_CAP_GB,
             practice_roster: None,
+            hosting: None,
             usage_stats: true,
             error_reports: true,
             controls: ControlBindings::default(),

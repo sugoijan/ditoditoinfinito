@@ -1077,7 +1077,7 @@ pub(crate) mod room {
         tick(&clock, &mut [&mut alice, &mut bob], 400);
         let level = |r: &RoomClient| r.twitch().map(|t| (t.mirror, t.chat));
         assert_eq!(level(&alice), Some((TwitchMirror::Bans, TwitchChat::Emotes)));
-        let saved = crate::state::settings::Settings::load().room_twitch;
+        let saved = crate::state::settings::Settings::load().host_defaults().twitch;
         // Twitch ends her access: the bans off, the chat as it was.
         server.borrow_mut().end_twitch(&her);
         tick(&clock, &mut [&mut alice, &mut bob], 400);
@@ -1091,7 +1091,7 @@ pub(crate) mod room {
         assert_eq!(alice.link_notice(), Some(LinkNotice::TwitchEnded));
         assert!(alice.bans_restore_offered() && restore_bans_shown(&alice));
         assert!(more_items(&alice, false).iter().any(|(id, _)| id == "restorebans"));
-        assert_eq!(crate::state::settings::Settings::load().room_twitch, saved, "not a decline");
+        assert_eq!(crate::state::settings::Settings::load().host_defaults().twitch, saved, "not a decline");
         // A while later the line is gone; More still offers it.
         tick(&clock, &mut [&mut alice, &mut bob], 14_000);
         assert!(!restore_bans_shown(&alice) && alice.bans_restore_offered());
@@ -1110,7 +1110,7 @@ pub(crate) mod room {
         assert_eq!(level(&alice), Some((TwitchMirror::Bans, TwitchChat::Emotes)), "back as it was");
         assert!(!alice.bans_restore_offered());
         assert_eq!(crate::state::twitch::lost_bans("Room000001"), None);
-        assert_eq!(crate::state::settings::Settings::load().room_twitch, saved);
+        assert_eq!(crate::state::settings::Settings::load().host_defaults().twitch, saved);
     }
 
     /// Round RD2: the host declines the trip that would put the bans back:
@@ -1224,7 +1224,8 @@ pub(crate) mod room {
         assert_eq!(level(&alice), Some((TwitchMirror::Bans, TwitchChat::Emotes)));
         alice.choose_twitch(TwitchMirror::BansAndBlocks, TwitchChat::Emotes);
         tick(&clock, &mut [&mut alice], 400);
-        assert_eq!(host_wanted().mirror, TwitchMirror::BansAndBlocks, "the press, until the trip ends");
+        // Round ST3: a press in a room is never the next room's by itself.
+        assert_eq!(host_wanted().mirror, TwitchMirror::Off, "the press is the room's alone");
         assert_eq!(alice.take_twitch_trip().as_deref(), Some("blocks"));
         let _ = alice_online.borrow_mut().take_redirect();
         alice_online.borrow_mut().sign_in_canceled(Dest::Room("Room000001".into()));
@@ -2873,7 +2874,7 @@ fn making_a_room_signs_in_for_the_hosts_bans_and_joining_asks_nothing_new() {
     // Round RD2 (decision 1): the saved choice for bans turned Off, the
     // chat's left as it was.
     assert_eq!(
-        crate::state::settings::Settings::load().room_twitch,
+        crate::state::settings::Settings::load().host_defaults().twitch,
         Some(HostTwitch {
             mirror: TwitchMirror::Off,
             chat: TwitchChat::Emotes
@@ -2977,8 +2978,8 @@ fn signed_in_without_the_bans_a_host_is_asked_at_creation_and_the_room_is_made_r
         ["GET /me", "POST /auth/attempts", "GET /auth/attempts/a1", "GET /me", "POST /rooms"]
     );
     assert!(!crate::state::twitch::host_declined());
-    assert_eq!(crate::state::settings::Settings::load().room_twitch, None, "granted: nothing saved");
-    let saved = || crate::state::settings::Settings::load().room_twitch;
+    assert_eq!(crate::state::settings::Settings::load().host_defaults().twitch, None, "granted: nothing saved");
+    let saved = || crate::state::settings::Settings::load().host_defaults().twitch;
     let off = Some(HostTwitch {
         mirror: TwitchMirror::Off,
         chat: TwitchChat::Emotes,
@@ -3135,7 +3136,7 @@ fn the_webs_host_trip_comes_back_to_a_room_made_either_way() {
             chat: ddi_room::TwitchChat::Emotes,
         };
         assert_eq!(
-            crate::state::settings::Settings::load().room_twitch,
+            crate::state::settings::Settings::load().host_defaults().twitch,
             canceled.then_some(off),
             "canceled {canceled}"
         );

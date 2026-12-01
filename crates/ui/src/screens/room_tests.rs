@@ -89,11 +89,34 @@ pub(super) fn view(env: &Env) -> super::room::RoomView {
 
 /// Taps `name`, as a mouse would.
 fn press(h: &mut Harness, name: &str) {
-    if top(h) == "room-rules" {
-        reveal(h, name);
-    }
     h.tap(PointerKind::Mouse, name);
     h.run(0.5);
+}
+
+/// Settings on This room from the room's button (round ST3; More's item
+/// on a phone).
+fn settings(h: &mut Harness) {
+    if h.ui.bounds(super::select::ROOM_SETTINGS).is_some() {
+        h.tap(PointerKind::Mouse, super::select::ROOM_SETTINGS);
+    } else {
+        h.tap(PointerKind::Mouse, "More");
+        h.run(0.3);
+        h.tap(PointerKind::Mouse, "Item.rules");
+    }
+    h.run(0.6);
+    assert_eq!(top(h), "options", "{:?}", h.ui.layers());
+}
+
+/// `more` CPUs of the roster's own added to practice's next match.
+fn add_cpus(room: &SharedRoom, more: u64) {
+    use crate::state::cpu_roster::{self, RosterAim};
+    let mut r = room.borrow_mut();
+    let mut roster = cpu_roster::roster_of(r.rules(), 1);
+    for k in 0..more {
+        roster.push(cpu_roster::random_cpu(&roster, RosterAim::Any, k).unwrap());
+    }
+    let rules = cpu_roster::with_roster(r.state().next.rules.clone(), roster, 1);
+    r.save_rules(rules).unwrap();
 }
 
 /// The Players pop-up: a tap on the wide layout's panel's head (L folds
@@ -139,39 +162,7 @@ fn row_marks(h: &Harness, name: &str) -> Option<Vec<&'static str>> {
     )
 }
 
-/// Scrolls the Rules pop-up's rows by the wheel until `name` is shown
-/// whole (a row of the pop-up scrolled away).
-///
-/// Fails where there is no such row or it never comes into view whole
-/// (review tests-8: it returned as if done, and the test went on to
-/// press whatever was there).
-fn reveal(h: &mut Harness, name: &str) {
-    assert!(
-        h.ui.bounds(name).is_some(),
-        "no {name} to reveal (renamed, or not in this pop-up): {:?}",
-        h.ui.layers()
-    );
-    let whole = |h: &Harness| match (h.ui.bounds(name), h.ui.visible_bounds(name)) {
-        (Some(b), Some(v)) => b.iter().zip(v).all(|(a, b)| (a - b).abs() < 0.5),
-        _ => false,
-    };
-    for down in [true, false] {
-        for _ in 0..200 {
-            if whole(h) {
-                return;
-            }
-            // Over the rows, under the pop-up's title (its panel's top;
-            // a component's own empty "Title" part may come first by name).
-            let panel = h.ui.bounds("Panel").expect("the pop-up's panel");
-            let at = [(panel[0] + panel[2]) / 2.0, panel[1] + 110.0];
-            h.wheel(at, [0.0, if down { 40.0 } else { -40.0 }], crate::event::WheelSource::Pixels);
-            h.run(0.05);
-        }
-    }
-    panic!("{name} never came into view whole");
-}
-
-fn has(h: &Harness, text: &str) -> bool {
+pub(super) fn has(h: &Harness, text: &str) -> bool {
     h.texts().iter().any(|t| t == text)
 }
 
@@ -237,7 +228,7 @@ fn the_home_lists_cpu_practice_last_and_the_first_key_focuses_private_room() {
 /// the Rules are behind their button, in their one form there (Cancel and
 /// Apply), and stay closed when the player leaves the room and comes back.
 #[test]
-fn practice_opens_straight_on_song_select_with_the_rules_behind_their_button() {
+fn practice_opens_straight_on_song_select_with_its_settings_behind_their_button() {
     let env = env();
     let mut h = harness();
     h.push(sample::start_screen(&env, false));
@@ -265,13 +256,11 @@ fn practice_opens_straight_on_song_select_with_the_rules_behind_their_button() {
     assert!(has(&h, "CPU PRACTICE") || h.texts().iter().any(|t| t.contains("PRACTICE")));
     // Nobody is "Not ready" before a pick gathers readiness.
     assert!(!has(&h, "Not ready"), "{:?}", h.texts());
-    // The Rules from their button: Cancel and Apply; Back closes them.
-    press(&mut h, "Room.Rules");
-    assert_eq!(top(&h), "room-rules");
-    let v = view(&env);
-    assert!(v.rules_open && !v.rules_first, "{v:?}");
-    assert!(has(&h, "Cancel") && has(&h, "Apply"), "{:?}", h.texts());
-    assert!(!has(&h, "Reset"));
+    // The rules in Settings → This room from the room's button (round
+    // ST3); Back returns to the room.
+    press(&mut h, super::select::ROOM_SETTINGS);
+    assert_eq!(top(&h), "options");
+    assert_eq!(env.state.borrow().section, super::options_room::SECTION);
     h.key("Escape", "Escape");
     h.run(0.5);
     assert_eq!(top(&h), "select");
@@ -281,49 +270,6 @@ fn practice_opens_straight_on_song_select_with_the_rules_behind_their_button() {
     assert_eq!(top(&h), "multiplayer");
     press(&mut h, "Choice.practice");
     assert_eq!(top(&h), "select");
-    h.run(0.5);
-    assert_eq!(top(&h), "select");
-}
-
-/// The hidden option (`Settings::multiplayer_rules_first`, off by
-/// default): entering opens the Rules pop-up first, as M7b had it (Reset
-/// and OK); OK leaves it closed until the player leaves the room and comes
-/// back.
-#[test]
-fn the_hidden_option_opens_the_rules_first_on_entering() {
-    let mut settings = crate::state::settings::Settings::load();
-    assert!(!settings.multiplayer_rules_first, "off by default");
-    settings.multiplayer_rules_first = true;
-    settings.save();
-    let env = env();
-    let mut h = harness();
-    h.push(sample::start_screen(&env, false));
-    h.run(0.3);
-    h.key("a", "a");
-    h.key("ArrowDown", "ArrowDown");
-    h.key("Enter", "Enter");
-    h.run(0.5);
-    assert_eq!(top(&h), "multiplayer");
-    press(&mut h, "Choice.practice");
-    assert_eq!(top(&h), "room-rules");
-    let v = view(&env);
-    assert!(v.rules_open && v.rules_first, "{v:?}");
-    assert!(has(&h, "Reset") && has(&h, "OK"), "{:?}", h.texts());
-    assert!(!has(&h, "Apply"));
-    press(&mut h, "Ok");
-    assert_eq!(top(&h), "select");
-    assert!(!view(&env).rules_open);
-    // Not again while the player stays.
-    h.run(0.5);
-    assert_eq!(top(&h), "select");
-    // Back to the home; practice again: the Rules first again.
-    h.key("Escape", "Escape");
-    h.run(0.5);
-    assert_eq!(top(&h), "multiplayer");
-    press(&mut h, "Choice.practice");
-    assert_eq!(top(&h), "room-rules");
-    // Back on the first pop-up applies nothing and closes it.
-    h.key("Escape", "Escape");
     h.run(0.5);
     assert_eq!(top(&h), "select");
 }
@@ -397,465 +343,6 @@ fn the_hosts_start_picks_the_song_and_starts_the_match() {
     );
 }
 
-/// A practice room's roster is remembered (the maintainer, 2026-11-13):
-/// the CPUs a Rules pop-up applied, by name, level, personality and
-/// policy in order, are the next practice room's; Reset still gives the
-/// default; the stage count is not kept; a roster this build cannot read
-/// is the default.
-#[test]
-fn a_practice_rooms_roster_is_what_the_next_one_starts_with() {
-    let env = env();
-    let names = |room: &SharedRoom| -> Vec<(Option<String>, u8, Option<String>)> {
-        room.borrow()
-            .state()
-            .next
-            .rules
-            .cpu
-            .roster
-            .iter()
-            .map(|s| (s.name.clone(), s.level, s.personality.clone()))
-            .collect()
-    };
-    let room = RoomClient::shared(0, 1);
-    let default = names(&room);
-    assert_eq!(default.len(), 3);
-    room.borrow_mut().set_rules_seen(true);
-    let orders = Orders::default();
-    let mut h = harness();
-    h.push(room_select(&env, room.clone(), "dance-single", &orders));
-    h.run(0.5);
-    press(&mut h, "Room.Rules");
-    press(&mut h, "AddRandom");
-    press(&mut h, "AddRandom");
-    press(&mut h, "Remove.0");
-    press(&mut h, "Dec.stages");
-    press(&mut h, "Apply");
-    assert_eq!(top(&h), "select");
-    let kept = names(&room);
-    assert_eq!(kept.len(), 4);
-    assert_ne!(kept, default);
-    assert_eq!(room.borrow().state().next.rules.stages, 3);
-    // The next practice room: the same CPUs in the same order, the
-    // stages as ever, each CPU's seed its own room's.
-    let next = RoomClient::shared(0, 2);
-    assert_eq!(names(&next), kept);
-    assert_eq!(next.borrow().state().next.rules.stages, 4);
-    assert_ne!(
-        next.borrow().state().next.rules.cpu.roster[0].seed,
-        room.borrow().state().next.rules.cpu.roster[0].seed
-    );
-    // Reset gives the default roster, and that is remembered in turn.
-    let mut h = harness();
-    next.borrow_mut().set_rules_seen(true);
-    h.push(room_select(&env, next.clone(), "dance-single", &orders));
-    h.run(0.5);
-    let mut settings = crate::state::settings::Settings::load();
-    settings.multiplayer_rules_first = true;
-    settings.save();
-    next.borrow_mut().set_rules_seen(false);
-    h.run(0.5);
-    assert_eq!(top(&h), "room-rules");
-    press(&mut h, "Reset");
-    press(&mut h, "Ok");
-    let reset = names(&next);
-    assert_eq!(reset.len(), 3);
-    assert_eq!(names(&RoomClient::shared(0, 3)), reset);
-    // A roster this build cannot read (a later shape, a level it lacks):
-    // the default, the rest of the settings untouched.
-    for odd in [
-        serde_json::json!({ "v": 2, "cpus": [] }),
-        serde_json::json!({ "v": 1, "cpus": [{ "name": "X", "level": 40 }] }),
-        serde_json::json!("not a roster"),
-    ] {
-        let mut settings = crate::state::settings::Settings::load();
-        settings.practice_roster = Some(odd);
-        settings.save();
-        let fresh = RoomClient::shared(0, 1);
-        assert_eq!(names(&fresh), default);
-        assert!(crate::state::settings::Settings::load().multiplayer_rules_first);
-    }
-    // Not online rooms, nor a room made without the shells' constructor.
-    assert!(!RoomClient::new(0, 1).remembers_roster());
-}
-
-/// The Rules pop-up: Reset restores the defaults and stays; the roster
-/// takes CPUs at random, by level (several at once) and by name, each
-/// removable, up to the cap; Apply saves them; a running match's rules
-/// are locked and shown.
-#[test]
-fn the_rules_pop_up_edits_the_roster_within_the_cap() {
-    let env = env();
-    let room = RoomClient::shared(0, 1);
-    room.borrow_mut().set_rules_seen(true);
-    let orders = Orders::default();
-    let mut h = harness();
-    h.push(room_select(&env, room.clone(), "dance-single", &orders));
-    h.run(0.5);
-    press(&mut h, "Room.Rules");
-    assert_eq!(top(&h), "room-rules");
-    assert!(has(&h, "Cancel") && has(&h, "Apply"));
-    assert_eq!(view(&env).draft, vec![4, 3]);
-    let first: String = room.borrow().rules().cpu.roster[0].name.clone().unwrap();
-    assert!(has(&h, &first), "{first}: {:?}", h.texts());
-    // The roster's levels are stars, never a number: each row's, the
-    // level its CPU has.
-    use crate::stars::{fills, shown};
-    let seated = room.borrow().rules().cpu.roster.clone();
-    for (k, spec) in seated.iter().enumerate() {
-        assert_eq!(
-            shown(h.actor(&format!("Cpu{k}.Stars"))),
-            fills(spec.level + 1),
-            "row {k}"
-        );
-    }
-    press(&mut h, "AddRandom");
-    assert_eq!(view(&env).draft, vec![4, 4]);
-    press(&mut h, "Remove.0");
-    assert_eq!(view(&env).draft, vec![4, 3]);
-    // Gone from the draft's roster; the players panel under the pop-up
-    // shows the room's saved rules until Apply.
-    let named = h.texts().iter().filter(|t| **t == first).count();
-    assert_eq!(named, 1, "{:?}", h.texts());
-    let no_numbers = |h: &Harness| {
-        h.texts()
-            .iter()
-            // ("2 of 10"; the Charts rule's sentence has words "of" too)
-            .all(|t| {
-                !(t.contains(" of ") && t.chars().any(|c| c.is_ascii_digit()))
-                    && !t.contains("Lv")
-                    && !t.contains("Level ")
-            })
-    };
-    assert!(no_numbers(&h), "{:?}", h.texts());
-    // Add custom: two at level 10, then one by name. The level starts at
-    // the engine's default (level 8: three gold, two silver) and steps to
-    // the last (five gold); its row says "Level" and shows the stars.
-    press(&mut h, "AddCustom");
-    assert_eq!(top(&h), "room-add-cpus");
-    assert!(has(&h, "Level"));
-    assert_eq!(shown(h.actor("Add.level.Stars")), fills(8));
-    for _ in 0..3 {
-        press(&mut h, "Inc.level");
-    }
-    assert_eq!(shown(h.actor("Add.level.Stars")), fills(10));
-    for _ in 0..12 {
-        press(&mut h, "Dec.level");
-    }
-    assert_eq!(shown(h.actor("Add.level.Stars")), fills(1), "the weakest");
-    for _ in 0..9 {
-        press(&mut h, "Inc.level");
-    }
-    press(&mut h, "Inc.count");
-    assert!(has(&h, "Add 2 CPUs"), "{:?}", h.texts());
-    assert!(no_numbers(&h), "{:?}", h.texts());
-    // The CPUs listed by name show theirs.
-    let named = crate::state::cpu_roster::unseated(&room.borrow().rules().cpu.roster);
-    assert_eq!(shown(h.actor("Name.0.Stars")), fills(named[0].level));
-    press(&mut h, "Add.ByLevel");
-    assert_eq!(view(&env).draft, vec![4, 5]);
-    press(&mut h, "Name.0");
-    assert_eq!(view(&env).draft, vec![4, 6]);
-    press(&mut h, "Close");
-    assert_eq!(top(&h), "room-rules");
-    // Up to the cap: 72 CPUs beside the player, then nothing more.
-    for _ in 0..66 {
-        press(&mut h, "AddRandom");
-    }
-    assert_eq!(view(&env).draft, vec![4, 72]);
-    press(&mut h, "AddRandom");
-    assert_eq!(view(&env).draft, vec![4, 72], "the cap holds");
-    // Back to eight for the rest.
-    for k in (8..72).rev() {
-        press(&mut h, &format!("Remove.{k}"));
-    }
-    assert_eq!(view(&env).draft, vec![4, 8]);
-    press(&mut h, "Dec.stages");
-    press(&mut h, "Dec.stages");
-    // The match's rules (D0): DDI, with no row of its own; its
-    // difficulty (Normal first) and Boos (Off first), and Attacks, On
-    // first in practice (the maintainer, 2026-11-12).
-    assert!(!there(&h, "Dec.ruleset") && !there(&h, "Rule.ruleset"));
-    assert!(
-        has(&h, "Everyone plays the match under DDI with these rules, whatever their own settings say."),
-        "{:?}",
-        h.texts()
-    );
-    let draft = |env: &Env| view(env).draft_rules.expect("the draft");
-    assert_eq!(draft(&env), ("normal".to_string(), false, true));
-    assert_eq!(said(&h, "Rule.difficulty.Value"), "Normal");
-    press(&mut h, "Inc.difficulty");
-    assert_eq!(said(&h, "Rule.difficulty.Value"), "Hard");
-    press(&mut h, "Inc.difficulty");
-    assert_eq!(draft(&env).0, "hard", "stops at the last");
-    for _ in 0..3 {
-        press(&mut h, "Dec.difficulty");
-    }
-    assert_eq!(draft(&env).0, "easy", "stops at the first");
-    assert_eq!(said(&h, "Rule.difficulty.Value"), "Easy");
-    press(&mut h, "Inc.difficulty");
-    press(&mut h, "Inc.difficulty");
-    assert_eq!(said(&h, "Rule.boos.Value"), "Off");
-    press(&mut h, "Inc.boos");
-    assert_eq!(said(&h, "Rule.boos.Value"), "On");
-    press(&mut h, "Inc.boos");
-    assert!(draft(&env).1, "stays on");
-    press(&mut h, "Dec.boos");
-    assert!(!draft(&env).1);
-    press(&mut h, "Inc.boos");
-    assert_eq!(said(&h, "Rule.attacks.Value"), "On");
-    press(&mut h, "Dec.attacks");
-    assert_eq!(said(&h, "Rule.attacks.Value"), "Off");
-    assert_eq!(draft(&env), ("hard".to_string(), true, false));
-    press(&mut h, "Inc.attacks");
-    assert_eq!(said(&h, "Rule.attacks.Value"), "On");
-    assert_eq!(draft(&env), ("hard".to_string(), true, true));
-    press(&mut h, "Apply");
-    assert_eq!(top(&h), "select");
-    let v = view(&env);
-    assert_eq!((v.stage_count, v.cpus), (2, 8));
-    assert_eq!(v.ruleset, "ddi");
-    assert_eq!((v.difficulty.as_str(), v.boos, v.attacks), ("hard", true, true));
-    assert!(v.attacks_offered);
-    {
-        let r = room.borrow();
-        let rules = r.rules();
-        assert_eq!(rules.difficulty, ddi_room::MatchDifficulty::Hard);
-        assert!(rules.boos && rules.attacks());
-        assert_eq!(rules.battle, "gauge-attacks-v0");
-    }
-    let at_ten = room
-        .borrow()
-        .rules()
-        .cpu
-        .roster
-        .iter()
-        .filter(|c| c.level == 9)
-        .count();
-    assert!(at_ten >= 2, "{at_ten}");
-    // Reset (the first form, which the hidden option opens on entering):
-    // the defaults, the pop-up still open.
-    press(&mut h, "Room.Rules");
-    press(&mut h, "Cancel");
-    assert_eq!(top(&h), "select");
-    let mut settings = crate::state::settings::Settings::load();
-    settings.multiplayer_rules_first = true;
-    settings.save();
-    room.borrow_mut().set_rules_seen(false);
-    h.run(0.5);
-    assert_eq!(top(&h), "room-rules");
-    press(&mut h, "Reset");
-    assert_eq!(top(&h), "room-rules");
-    assert_eq!(view(&env).draft, vec![4, 3]);
-    press(&mut h, "Ok");
-    assert_eq!(view(&env).stage_count, 4);
-    // Reset put the match's rules back too: Normal, no Boos, attacks On.
-    let v = view(&env);
-    assert_eq!((v.difficulty.as_str(), v.boos, v.attacks), ("normal", false, true));
-    // A running match: its rules locked, shown in a line that names what
-    // differs from the usual.
-    {
-        let mut rules = room.borrow().rules().clone();
-        rules.difficulty = ddi_room::MatchDifficulty::Easy;
-        rules.boos = true;
-        rules.set_attacks(false);
-        room.borrow_mut().save_rules(rules).unwrap();
-    }
-    let s = &library("dance-single").songs[0];
-    room.borrow_mut().pick(s, &s.charts[0]).unwrap();
-    h.run(0.5);
-    assert_eq!(view(&env).phase, "preparing");
-    press(&mut h, "Room.Rules");
-    assert!(has(&h, "This match is on stage 1 of 4, under these rules:"), "{:?}", h.texts());
-    assert!(
-        h.texts()
-            .iter()
-            .any(|t| t == "4 stages · 3 CPUs · DDI · Easy timing · Boos · No attacks"),
-        "{:?}",
-        h.texts()
-    );
-}
-
-/// The Points row (2026-11-13): how strongly a field of nine and more
-/// favors its top places, Strong first, each choice with its sentence;
-/// applied, it is the match's and the summary names it; Reset gives
-/// Strong.
-#[test]
-fn the_points_row_chooses_the_bias_where_the_room_offers_it() {
-    let env = env();
-    let room = RoomClient::shared(0, 1);
-    room.borrow_mut().set_rules_seen(true);
-    let orders = Orders::default();
-    let mut h = harness();
-    h.push(room_select(&env, room.clone(), "dance-single", &orders));
-    h.run(0.5);
-    press(&mut h, "Room.Rules");
-    assert_eq!(said(&h, "Rule.points.Value"), "Strong");
-    assert_eq!(view(&env).draft_points.as_deref(), Some("strong"));
-    assert!(has(&h, "The top places earn the most; lower places in a large field earn smaller awards."));
-    assert!(
-        h.texts().iter().any(|t| t.starts_with("The Points choice changes nothing")),
-        "{:?}",
-        h.texts()
-    );
-    press(&mut h, "Inc.points");
-    assert_eq!(said(&h, "Rule.points.Value"), "Medium");
-    press(&mut h, "Inc.points");
-    press(&mut h, "Inc.points");
-    assert_eq!(said(&h, "Rule.points.Value"), "Mild", "stops at the last");
-    assert!(has(&h, "Points reach furthest down a large field; the top places lead by less."));
-    press(&mut h, "Dec.points");
-    press(&mut h, "Apply");
-    assert_eq!(room.borrow().rules().points, ddi_room::PointsBias::Medium);
-    let words = super::room::rules_words(
-        &crate::state::room::StageRules::of(room.borrow().rules()),
-        None,
-    );
-    assert_eq!(String::from(words), "DDI · Medium points");
-    // Reset's defaults are Strong.
-    let mut settings = crate::state::settings::Settings::load();
-    settings.multiplayer_rules_first = true;
-    settings.save();
-    room.borrow_mut().set_rules_seen(false);
-    h.run(0.5);
-    press(&mut h, "Reset");
-    assert_eq!(view(&env).draft_points.as_deref(), Some("strong"));
-    press(&mut h, "Ok");
-    assert_eq!(room.borrow().rules().points, ddi_room::PointsBias::Strong);
-    settings.multiplayer_rules_first = false;
-    settings.save();
-}
-
-/// The Charts row: Adaptive by default since 2026-11-14 (a new practice
-/// room's, Reset's), each choice with its sentence; As picked applied is
-/// the match's and the summary names it (Adaptive, the usual, is never
-/// named); a room whose authority cannot honor Adaptive shows the row
-/// fixed at As picked and its summary says nothing of it.
-#[test]
-fn the_charts_row_chooses_adaptive_where_the_room_offers_it() {
-    let env = env();
-    let room = RoomClient::shared(0, 1);
-    assert_eq!(room.borrow().rules().charts, ddi_room::Charts::Adaptive);
-    room.borrow_mut().set_rules_seen(true);
-    let orders = Orders::default();
-    let mut h = harness();
-    h.push(room_select(&env, room.clone(), "dance-single", &orders));
-    h.run(0.5);
-    press(&mut h, "Room.Rules");
-    assert_eq!(said(&h, "Rule.charts.Value"), "Adaptive");
-    assert_eq!(view(&env).draft_charts.as_deref(), Some("adaptive"));
-    assert!(
-        h.texts().iter().any(|t| t.starts_with("Each player starts on their own chart of the song")),
-        "{:?}",
-        h.texts()
-    );
-    press(&mut h, "Dec.charts");
-    assert_eq!(said(&h, "Rule.charts.Value"), "As picked");
-    assert_eq!(view(&env).draft_charts.as_deref(), Some("as_picked"));
-    assert!(
-        h.texts().iter().any(|t| t.starts_with("Everyone plays the chart picked")),
-        "{:?}",
-        h.texts()
-    );
-    press(&mut h, "Apply");
-    assert_eq!(room.borrow().rules().charts, ddi_room::Charts::AsPicked);
-    let words = |r: &ddi_room::MatchRules| {
-        String::from(super::room::rules_words(
-            &crate::state::room::StageRules::of(r),
-            None,
-        ))
-    };
-    assert_eq!(words(room.borrow().rules()), "DDI · Charts as picked");
-    let mut adaptive = room.borrow().rules().clone();
-    adaptive.charts = ddi_room::Charts::Adaptive;
-    assert_eq!(words(&adaptive), "DDI");
-    // Where Adaptive is not offered, As picked is no choice: unsaid.
-    assert_eq!(
-        String::from(super::room::rules_words_in(
-            &crate::state::room::StageRules::of(room.borrow().rules()),
-            None,
-            false,
-        )),
-        "DDI"
-    );
-    // Reset's default is Adaptive.
-    let mut settings = crate::state::settings::Settings::load();
-    settings.multiplayer_rules_first = true;
-    settings.save();
-    room.borrow_mut().set_rules_seen(false);
-    h.run(0.5);
-    press(&mut h, "Reset");
-    assert_eq!(view(&env).draft_charts.as_deref(), Some("adaptive"));
-    press(&mut h, "Ok");
-    assert_eq!(room.borrow().rules().charts, ddi_room::Charts::Adaptive);
-    settings.multiplayer_rules_first = false;
-    settings.save();
-}
-
-/// Attacks at once (`attacks-v3`): under Attacks while they are On,
-/// three by default with its sentence; 1, 2, 3, No limit; applied, the
-/// summary names it where it is not three; Reset gives three; gone with
-/// Attacks Off.
-#[test]
-fn the_attacks_at_once_row_shows_under_attacks_and_three_is_the_default() {
-    let env = env();
-    let room = RoomClient::shared(0, 1);
-    room.borrow_mut().set_rules_seen(true);
-    let orders = Orders::default();
-    let mut h = harness();
-    h.push(room_select(&env, room.clone(), "dance-single", &orders));
-    h.run(0.5);
-    press(&mut h, "Room.Rules");
-    assert_eq!(said(&h, "Rule.at_once"), "Attacks at once");
-    assert_eq!(said(&h, "Rule.at_once.Value"), "3");
-    assert_eq!(view(&env).draft_at_once.as_deref(), Some("three"));
-    assert!(
-        h.texts().iter().any(|t| t.starts_with("How many attacks can be on their way")),
-        "{:?}",
-        h.texts()
-    );
-    press(&mut h, "Inc.at_once");
-    assert_eq!(said(&h, "Rule.at_once.Value"), "No limit");
-    press(&mut h, "Dec.at_once");
-    press(&mut h, "Dec.at_once");
-    press(&mut h, "Dec.at_once");
-    assert_eq!(said(&h, "Rule.at_once.Value"), "1");
-    assert_eq!(view(&env).draft_at_once.as_deref(), Some("one"));
-    // Attacks Off: the row goes.
-    press(&mut h, "Dec.attacks");
-    assert!(!there(&h, "Inc.at_once"));
-    assert_eq!(view(&env).draft_at_once, None);
-    press(&mut h, "Inc.attacks");
-    assert_eq!(said(&h, "Rule.at_once.Value"), "1");
-    press(&mut h, "Apply");
-    assert_eq!(room.borrow().rules().at_once, ddi_room::AttacksAtOnce::One);
-    let words = |r: &ddi_room::MatchRules, attacks| {
-        String::from(super::room::rules_words(
-            &crate::state::room::StageRules::of(r),
-            attacks,
-        ))
-    };
-    assert_eq!(words(room.borrow().rules(), Some(true)), "DDI · One attack at once");
-    assert_eq!(words(room.borrow().rules(), Some(false)), "DDI · No attacks");
-    assert_eq!(words(&ddi_room::MatchRules::hosted_for(&ddi_room::RoomPolicy::default().with_live()), Some(true)), "DDI");
-    // Its stage rules' plan names the limit.
-    assert_eq!(
-        crate::state::room::StageRules::of(room.borrow().rules()).attack_rules().at_once(),
-        Some(1)
-    );
-    // Reset's default is three.
-    let mut settings = crate::state::settings::Settings::load();
-    settings.multiplayer_rules_first = true;
-    settings.save();
-    room.borrow_mut().set_rules_seen(false);
-    h.run(0.5);
-    press(&mut h, "Reset");
-    assert_eq!(view(&env).draft_at_once.as_deref(), Some("three"));
-    press(&mut h, "Ok");
-    assert_eq!(room.borrow().rules().at_once, ddi_room::AttacksAtOnce::Three);
-    settings.multiplayer_rules_first = false;
-    settings.save();
-}
-
 /// The rules' summary says what differs from the usual: attacks are On by
 /// default where they are offered, so it says "No attacks" where the
 /// match has them turned off, and nothing of them where it has them or
@@ -919,84 +406,6 @@ fn the_rules_summary_says_no_attacks_only_where_they_are_turned_off() {
         String::from(super::room::match_rules_words(&room.borrow(), &m)),
         "DDI · Out when life runs out · Open stages · No joining during a match"
     );
-}
-
-/// The DDI ruleset's round 3: the match's Difficulty, Boos and Attacks are
-/// rows of the Rules pop-up a keyboard and a controller reach and change
-/// like Stages (the focus walks the rows' two buttons, Confirm presses the
-/// one focused), and what was applied is the room's.
-#[test]
-fn the_match_rules_rows_work_by_keyboard_and_controller() {
-    use crate::nav::MenuAction;
-    let env = env();
-    let room = RoomClient::shared(0, 1);
-    room.borrow_mut().set_rules_seen(true);
-    let orders = Orders::default();
-    let mut h = harness();
-    h.push(room_select(&env, room.clone(), "dance-single", &orders));
-    h.run(0.5);
-    press(&mut h, "Room.Rules");
-    assert_eq!(top(&h), "room-rules");
-    // Every row's buttons are in the focus walk, in the rows' order.
-    let names: Vec<String> = env.state.borrow().page_items.clone();
-    let at = |n: &str| names.iter().position(|x| x == n).unwrap_or_else(|| panic!("{n}"));
-    assert!(at("Inc.stages") < at("Dec.difficulty"));
-    assert!(at("Inc.difficulty") < at("Dec.boos"));
-    assert!(at("Inc.boos") < at("AddRandom"));
-    assert!(at("AddCustom") < at("Dec.attacks"));
-    assert!(at("Inc.attacks") < at("Apply"));
-    // A keyboard: walk to a row's button (up or down the rows, then
-    // along the row), Enter presses it.
-    let walk_to = |h: &mut Harness, name: &str, down: bool, pad: bool| {
-        let row = name.split_once('.').map_or(name, |(_, row)| row);
-        for _ in 0..80 {
-            let at = h.ui.focused().map(str::to_string);
-            if at.as_deref() == Some(name) {
-                return;
-            }
-            let along = at
-                .as_deref()
-                .and_then(|a| a.split_once('.'))
-                .is_some_and(|(_, r)| r == row);
-            let (action, code) = match (along, down) {
-                (true, _) => (MenuAction::Right, "ArrowRight"),
-                (false, true) => (MenuAction::Down, "ArrowDown"),
-                (false, false) => (MenuAction::Up, "ArrowUp"),
-            };
-            if pad {
-                h.pad(action, true);
-                h.pad(action, false);
-            } else {
-                h.key(code, code);
-            }
-            h.run(0.05);
-        }
-        panic!("never reached {name}: {:?}", h.ui.focused());
-    };
-    assert_eq!(h.ui.focused(), Some("Dec.stages"), "it opens on its first row");
-    walk_to(&mut h, "Inc.difficulty", true, false);
-    h.key("Enter", "Enter");
-    h.run(0.3);
-    assert_eq!(said(&h, "Rule.difficulty.Value"), "Hard");
-    assert_eq!(h.ui.focused(), Some("Inc.difficulty"), "the focus stays");
-    walk_to(&mut h, "Inc.boos", true, false);
-    h.key("Space", " ");
-    h.run(0.3);
-    assert_eq!(said(&h, "Rule.boos.Value"), "On");
-    // A controller: the same walk, Start presses.
-    walk_to(&mut h, "Inc.attacks", true, true);
-    h.pad(MenuAction::Start, true);
-    h.pad(MenuAction::Start, false);
-    h.run(0.3);
-    assert_eq!(said(&h, "Rule.attacks.Value"), "On");
-    walk_to(&mut h, "Apply", true, true);
-    h.pad(MenuAction::Start, true);
-    h.pad(MenuAction::Start, false);
-    h.run(0.5);
-    assert_eq!(top(&h), "select");
-    let r = room.borrow();
-    assert_eq!(r.rules().difficulty, ddi_room::MatchDifficulty::Hard);
-    assert!(r.rules().boos && r.rules().attacks());
 }
 
 /// The stage's prompt in a room: Start is Ready (toggled, the shell told
@@ -1992,7 +1401,7 @@ fn a_nameless_cpu_is_named_in_the_language_shown() {
 }
 
 /// What the text actor named `name` says.
-fn said(h: &Harness, name: &str) -> String {
+pub(super) fn said(h: &Harness, name: &str) -> String {
     match &h.actor(name).kind {
         ddi_actor::Kind::Text(t) => t.text().to_string(),
         _ => panic!("{name} is not text"),
@@ -2076,11 +1485,8 @@ fn the_players_are_always_beside_the_song() {
     let mut h = harness();
     h.push(room_select(&env, room.clone(), "dance-single", &orders));
     h.run(0.5);
-    press(&mut h, "Room.Rules");
-    for _ in 0..5 {
-        press(&mut h, "AddRandom");
-    }
-    press(&mut h, "Apply");
+    add_cpus(&room, 5);
+    h.run(0.5);
     assert_eq!(top(&h), "select");
     assert_eq!(view(&env).cpus, 8);
     assert_eq!(view(&env).panel.as_deref(), Some("open"));
@@ -2393,7 +1799,7 @@ fn the_room_fits_a_phone_and_more_holds_rules_and_players() {
         let names: &[&str] = if compact {
             &["More", "Back"]
         } else {
-            &["Room.Rules", "More", "Back"]
+            &[super::select::ROOM_SETTINGS, "More", "Back"]
         };
         for name in names {
             let [x0, y0, x1, y1] = h.ui.bounds(name).unwrap_or_else(|| panic!("{name}"));
@@ -2591,28 +1997,32 @@ fn an_online_room_shows_the_host_and_the_follower_and_its_link() {
     step(400);
     ha.run(0.3);
     hb.run(0.3);
-    // Both open on song select, no Rules by themselves. From their
-    // button, Bob's are read only (Close alone), Alice's hers to change.
+    // Both open on song select, no settings by themselves. From their
+    // button (Settings → This room, round ST3), Bob reads the rules and
+    // changes nothing; Alice's are hers to change.
+    use super::options_room::testing;
     assert_eq!((top(&ha), top(&hb)), ("select".into(), "select".into()));
-    press(&mut hb, "Room.Rules");
-    assert_eq!(top(&hb), "room-rules");
-    assert!(has(&hb, "Close") && !has(&hb, "Apply"), "{:?}", hb.texts());
-    assert_eq!(said(&hb, "Rule.difficulty.Value"), "Normal", "a member reads them");
-    assert!(!there(&hb, "Inc.difficulty"), "and changes nothing");
+    assert!(!view(&ea).attacks_offered);
+    settings(&mut hb);
+    assert_eq!(testing::value(&mut hb, &eb, "room.difficulty"), "Normal", "a member reads them");
+    testing::step(&mut hb, &eb, "room.difficulty", 1);
+    assert_eq!(testing::value(&mut hb, &eb, "room.difficulty"), "Normal", "and changes nothing");
+    assert!(!testing::has(&eb, super::options_room::APPLY));
     hb.key("Escape", "Escape");
     hb.run(0.5);
-    press(&mut ha, "Room.Rules");
-    assert!(has(&ha, "Apply"), "{:?}", ha.texts());
+    settings(&mut ha);
     // An online room's rules: DDI's difficulty and Boos are the host's to
     // set, through the room; Attacks are not offered where they would do
     // nothing yet (no ledger from the members' reports, no shocks
     // delivered to their plays), said plainly.
-    assert!(!view(&ea).attacks_offered);
-    assert!(!there(&ha, "Inc.attacks") && !there(&ha, "Dec.attacks"));
-    assert_eq!(said(&ha, "Rule.attacks.Value"), "Off · not in online rooms yet");
-    press(&mut ha, "Inc.difficulty");
-    press(&mut ha, "Inc.boos");
-    press(&mut ha, "Apply");
+    assert_eq!(
+        testing::value(&mut ha, &ea, "room.attacks"),
+        "Off · not in online rooms yet"
+    );
+    testing::step(&mut ha, &ea, "room.difficulty", 1);
+    testing::step(&mut ha, &ea, "room.boos", 1);
+    testing::press(&mut ha, &ea, super::options_room::APPLY, 1);
+    ha.key("Escape", "Escape");
     step(200);
     step(200);
     ha.run(0.3);
@@ -2620,10 +2030,11 @@ fn an_online_room_shows_the_host_and_the_follower_and_its_link() {
     for v in [view(&ea), view(&eb)] {
         assert_eq!((v.difficulty.as_str(), v.boos, v.attacks), ("hard", true, false));
     }
-    press(&mut ha, "Room.Rules");
-    press(&mut ha, "Dec.difficulty");
-    press(&mut ha, "Dec.boos");
-    press(&mut ha, "Apply");
+    settings(&mut ha);
+    testing::step(&mut ha, &ea, "room.difficulty", -1);
+    testing::step(&mut ha, &ea, "room.boos", -1);
+    testing::press(&mut ha, &ea, super::options_room::APPLY, 1);
+    ha.key("Escape", "Escape");
     step(200);
     step(200);
     ha.run(0.3);
@@ -3229,7 +2640,7 @@ fn an_online_rooms_list_says_what_uploading_does() {
 
 /// A library of `titles`, each a Single song with a chart of its own
 /// digest.
-fn songs_of(titles: &[&str]) -> SelectData {
+pub(super) fn songs_of(titles: &[&str]) -> SelectData {
     SelectData {
         styles: sample::styles(),
         songs: titles
@@ -3260,7 +2671,7 @@ fn songs_of(titles: &[&str]) -> SelectData {
 }
 
 /// The room's song select of `room` over `data`, on a harness of its own.
-fn online_select(env: &Env, room: &SharedRoom, data: SelectData, orders: &Orders) -> Harness {
+pub(super) fn online_select(env: &Env, room: &SharedRoom, data: SelectData, orders: &Orders) -> Harness {
     let mut h = harness();
     h.push(
         sample::room_select(env, room.clone(), data).with_room(room.clone(), shell(room, orders)),
@@ -3297,14 +2708,14 @@ fn listed(t: &Three, titles: &[&str], by: u64) {
     });
 }
 
-/// Round RL3 (revision 21): Who can add songs, a row of Host options
-/// between If the host leaves and the list's size, its note saying what it
-/// means; a member's My songs under each value: browsing only under Hosts,
+/// Round RL3 (revision 21): Who can add songs, a room setting (This
+/// room's since round ST3, Host options' before), what it means said for
+/// it; a member's My songs under each value: browsing only under Hosts,
 /// a host's under Everyone (Enter adds, the status line counts their songs
 /// against their half), their own row saying Added by you with Remove in
 /// More; turned back to Hosts, browsing only again and the song kept.
 #[test]
-fn who_can_add_songs_in_host_options_and_a_members_my_songs() {
+fn who_can_add_songs_in_this_room_and_a_members_my_songs() {
     let t = Three::new(false);
     let (ea, eb) = (env(), env());
     let orders = Orders::default();
@@ -3318,17 +2729,20 @@ fn who_can_add_songs_in_host_options_and_a_members_my_songs() {
     assert_eq!(view(&eb).tab.as_deref(), Some("mine"));
     assert_eq!(view(&eb).who_adds, "hosts");
     assert!(!view(&eb).may_add && !adds_here(&eb));
-    // Alice's Host options: the row at Hosts, the note saying so.
-    open_players(&mut ha);
-    press(&mut ha, "HostOptions");
-    assert_eq!(top(&ha), "room-host");
-    assert_eq!(said(&ha, "WhoAdds"), "Who can add songs");
-    assert_eq!(said(&ha, "WhoAdds.Value"), "Hosts");
+    // Alice's This room (round ST3; Host options before): the card at
+    // Hosts, what it means said for it.
+    use super::options_room::testing;
+    settings(&mut ha);
+    testing::card(&mut ha, &ea, "room.who_adds");
+    assert_eq!(ea.state.borrow().option, "Who can add songs");
+    assert_eq!(testing::value(&mut ha, &ea, "room.who_adds"), "Hosts");
     assert!(says_words(&ha, "Only hosts and co-hosts add songs, and they may fill the whole list."), "{:?}", ha.texts());
-    press(&mut ha, "Inc.whoadds");
+    testing::step(&mut ha, &ea, "room.who_adds", 1);
     t.settle(400, &mut [&mut ha, &mut hb]);
-    assert_eq!(said(&ha, "WhoAdds.Value"), "Everyone");
+    assert_eq!(testing::value(&mut ha, &ea, "room.who_adds"), "Everyone");
     assert!(says_words(&ha, "anyone else may add up to 50 songs and remove their own."), "{:?}", ha.texts());
+    ha.key("Escape", "Escape");
+    ha.run(0.6);
     // Bob's My songs reads as a host's: Enter adds, his count said.
     assert_eq!(view(&eb).who_adds, "everyone");
     assert!(view(&eb).may_add && adds_here(&eb));
@@ -3349,9 +2763,12 @@ fn who_can_add_songs_in_host_options_and_a_members_my_songs() {
     let entry = t.bob.borrow().room_songs()[0].id;
     assert!(t.bob.borrow().may_remove(entry));
     // Back to Hosts: his song stays; his My songs is browsing only.
-    press(&mut ha, "Dec.whoadds");
+    settings(&mut ha);
+    testing::step(&mut ha, &ea, "room.who_adds", -1);
     t.settle(400, &mut [&mut ha, &mut hb]);
-    assert_eq!(said(&ha, "WhoAdds.Value"), "Hosts");
+    assert_eq!(testing::value(&mut ha, &ea, "room.who_adds"), "Hosts");
+    ha.key("Escape", "Escape");
+    ha.run(0.6);
     assert_eq!(view(&eb).songs.len(), 1);
     hb.key("KeyM", "m");
     hb.run(0.3);
@@ -3770,7 +3187,7 @@ fn no_view(h: &Harness) -> bool {
         && h.ui.visible_bounds("Panel").is_none()
         && !there(h, "Panel.Ground")
         && !there(h, "Players.Heading")
-        && !there(h, "Room.Rules")
+        && !there(h, super::select::ROOM_SETTINGS)
         && !there(h, "Room.TakePick")
 }
 
@@ -4319,10 +3736,10 @@ fn role_of(v: &super::room::RoomView, id: u64) -> String {
 }
 
 /// The host's controls (2026-11-12). An online room's owner alone has
-/// Host options in the Players pop-up: Make co-host and Remove co-host,
-/// the room's "If the host leaves" setting with each value said in a
-/// sentence (said to everyone in their Players pop-up), and Make host,
-/// asked once more. After each, the views of the owner, of the one
+/// Roles in the Players pop-up (Host options before round ST3): Make
+/// co-host and Remove co-host, and Make host, asked once more; the room's
+/// "If the host leaves" setting is This room's, each value said in a
+/// sentence (said to everyone in their Players pop-up). After each, the views of the owner, of the one
 /// promoted and of a member say the roles as the room has them; the one
 /// made a co-host gets Pick songs, and a handed-over room's new owner
 /// the controls.
@@ -4357,7 +3774,7 @@ fn the_host_makes_co_hosts_sets_what_leaving_does_and_hands_the_room_over() {
     press(&mut ha, "HostOptions");
     assert_eq!(top(&ha), "room-host");
     assert!(view(&ea).host_open);
-    assert!(has(&ha, "bob") && has(&ha, "carol") && has(&ha, "Pass it on"));
+    assert!(has(&ha, "bob") && has(&ha, "carol") && has(&ha, "Roles"));
     // Make co-host: everyone's rows say so, and Bob may pick songs.
     press(&mut ha, "CoHost.2");
     t.settle(400, &mut [&mut ha, &mut hb, &mut hc]);
@@ -4375,19 +3792,29 @@ fn the_host_makes_co_hosts_sets_what_leaving_does_and_hands_the_room_over() {
         assert_eq!(role_of(&view(e), 2), "member");
     }
     assert!(!there(&hb, "Room.TakePick") && !has(&ha, "Remove co-host"));
-    // The setting, to Close and back: each value in its sentence, told
-    // everyone.
-    press(&mut ha, "Inc.leaves");
+    // The setting, in Settings → This room (round ST3), to Close and
+    // back: each value in its sentence, told everyone.
+    press(&mut ha, "Close");
+    press(&mut ha, "Close");
+    use super::options_room::testing;
+    settings(&mut ha);
+    testing::step(&mut ha, &ea, "room.host_leaves", 1);
     t.settle(400, &mut [&mut ha, &mut hb, &mut hc]);
-    assert!(has(&ha, "Close the room") && has(&ha, close));
+    assert_eq!(testing::value(&mut ha, &ea, "room.host_leaves"), "Close the room");
+    assert!(says_words(&ha, close), "{:?}", ha.texts());
     assert_eq!(view(&ec).host_leaves.as_deref(), Some("close"));
     open_players(&mut hc);
     assert!(has(&hc, close));
     press(&mut hc, "Close");
-    press(&mut ha, "Dec.leaves");
+    testing::step(&mut ha, &ea, "room.host_leaves", -1);
     t.settle(400, &mut [&mut ha, &mut hb, &mut hc]);
-    assert!(has(&ha, "Pass it on") && has(&ha, pass));
+    assert_eq!(testing::value(&mut ha, &ea, "room.host_leaves"), "Pass it on");
+    assert!(says_words(&ha, pass), "{:?}", ha.texts());
     assert_eq!(view(&eb).host_leaves.as_deref(), Some("pass_on"));
+    ha.key("Escape", "Escape");
+    ha.run(0.6);
+    open_players(&mut ha);
+    press(&mut ha, "HostOptions");
     // Make host is asked once more; Cancel changes nothing.
     press(&mut ha, "MakeHost.3");
     assert_eq!(top(&ha), "confirm");
@@ -4429,12 +3856,11 @@ fn the_host_makes_co_hosts_sets_what_leaving_does_and_hands_the_room_over() {
     assert_eq!(role_of(&view(&eb), 3), "co_host");
 }
 
-/// Host options by keyboard and by controller, and a tap on a person's
-/// row: the Players pop-up's Host options beside Close, the setting's
-/// arrows, a person's two buttons side by side, the question's Cancel
-/// first.
+/// Roles by keyboard and by controller, and a tap on a person's row: the
+/// Players pop-up's Roles beside Close, a person's two buttons side by
+/// side, the question's Cancel first.
 #[test]
-fn host_options_work_by_keyboard_controller_and_a_tap_on_a_row() {
+fn roles_work_by_keyboard_controller_and_a_tap_on_a_row() {
     use crate::nav::MenuAction;
     let t = Three::new(false);
     let (ea, eb, ec) = (env(), env(), env());
@@ -4468,52 +3894,17 @@ fn host_options_work_by_keyboard_controller_and_a_tap_on_a_row() {
         }
         panic!("never reached {name}: {:?}", h.ui.focused());
     };
-    // A keyboard: Players, Left to Host options, Enter.
+    // A keyboard: Players, Left to Roles, Enter.
     open_players(&mut ha);
     assert_eq!(ha.ui.focused(), Some("Close"));
     walk(&mut ha, "HostOptions", MenuAction::Left, false);
     step(&mut ha, MenuAction::Start, false);
     assert_eq!(top(&ha), "room-host");
     let names: Vec<String> = ea.state.borrow().page_items.clone();
-    assert_eq!(
-        names,
-        [
-            "Dec.leaves",
-            "Inc.leaves",
-            "Dec.whoadds",
-            "Inc.whoadds",
-            "Dec.listsize",
-            "Inc.listsize",
-            "Dec.whenfull",
-            "Inc.whenfull",
-            "Dec.twitchbans",
-            "Inc.twitchbans",
-            // "Show my Twitch chat", every host's since round TW7.
-            "Dec.twitchchat",
-            "Inc.twitchchat",
-            "CoHost.2",
-            "MakeHost.2",
-            "CoHost.3",
-            "MakeHost.3",
-            "Close"
-        ]
-    );
-    // The setting by its arrows (up to its row first: the song list's
-    // two rows are under it, revision 17).
-    if !matches!(ha.ui.focused(), Some("Dec.leaves" | "Inc.leaves")) {
-        walk(&mut ha, "Dec.leaves", MenuAction::Up, false);
-    }
-    walk(&mut ha, "Inc.leaves", MenuAction::Right, false);
-    step(&mut ha, MenuAction::Start, false);
-    t.settle(400, &mut [&mut ha, &mut hb, &mut hc]);
-    assert_eq!(said(&ha, "HostLeaves.Value"), "Close the room");
-    assert_eq!(ha.ui.focused(), Some("Inc.leaves"), "the focus stays");
-    walk(&mut ha, "Dec.leaves", MenuAction::Left, false);
-    step(&mut ha, MenuAction::Start, false);
-    t.settle(400, &mut [&mut ha, &mut hb, &mut hc]);
-    assert_eq!(said(&ha, "HostLeaves.Value"), "Pass it on");
-    // Down to Bob's row: Make co-host, then along it to Make host.
-    walk(&mut ha, "CoHost.2", MenuAction::Down, false);
+    // The people alone (round ST3: the room's settings are This room's).
+    assert_eq!(names, ["CoHost.2", "MakeHost.2", "CoHost.3", "MakeHost.3", "Close"]);
+    // Up to Bob's row: Make co-host, then along it to Make host.
+    walk(&mut ha, "CoHost.2", MenuAction::Up, false);
     step(&mut ha, MenuAction::Start, false);
     t.settle(400, &mut [&mut ha, &mut hb, &mut hc]);
     assert_eq!(role_of(&view(&ec), 2), "co_host");
@@ -5278,12 +4669,11 @@ fn a_stages_results_after_the_browsers_back_ask_and_leave_only_on_leave() {
 }
 
 /// A private online room that plays live (the maintainer, 2026-11-13):
-/// its Rules show Attacks On by default, the host turns them Off (the
-/// summary then says "No attacks") and Reset (the Rules' first form)
-/// brings them back On. A room
-/// that does not play live keeps its row as before (tested above).
+/// This room shows Attacks On by default, and the host turns them Off
+/// (the summary then says "No attacks"). A room that does not play live
+/// keeps its row as before (tested above).
 #[test]
-fn a_live_online_rooms_attacks_are_on_by_default_and_reset_brings_them_back() {
+fn a_live_online_rooms_attacks_are_on_by_default_and_this_room_turns_them_off() {
     use super::room::rules_words;
     use crate::state::online::tests::room::{client, person, song, tick};
     use crate::state::room::StageRules;
@@ -5326,11 +4716,13 @@ fn a_live_online_rooms_attacks_are_on_by_default_and_reset_brings_them_back() {
     assert!(alice.borrow().plays_live());
     assert!(view(&ea).attacks_offered);
     assert!(alice.borrow().attacks_on());
-    press(&mut ha, "Room.Rules");
-    assert_eq!(said(&ha, "Rule.attacks.Value"), "On");
-    press(&mut ha, "Dec.attacks");
-    assert_eq!(said(&ha, "Rule.attacks.Value"), "Off");
-    press(&mut ha, "Apply");
+    use super::options_room::testing;
+    settings(&mut ha);
+    assert_eq!(testing::value(&mut ha, &ea, "room.attacks"), "On");
+    testing::step(&mut ha, &ea, "room.attacks", -1);
+    assert_eq!(testing::value(&mut ha, &ea, "room.attacks"), "Off");
+    testing::press(&mut ha, &ea, super::options_room::APPLY, 1);
+    ha.key("Escape", "Escape");
     step(200);
     step(200);
     ha.run(0.3);
@@ -5344,443 +4736,10 @@ fn a_live_online_rooms_attacks_are_on_by_default_and_reset_brings_them_back() {
         ))
     };
     assert_eq!(words, "DDI · No attacks");
-    // Reset (the Rules' first form, under the hidden option): On again.
-    ha.push(super::room_dialogs::RulesDialog::first(ea.clone(), alice.clone()));
-    ha.run(0.5);
-    assert_eq!(said(&ha, "Rule.attacks.Value"), "Off");
-    press(&mut ha, "Reset");
-    assert_eq!(said(&ha, "Rule.attacks.Value"), "On");
-    press(&mut ha, "Ok");
-    step(200);
-    step(200);
-    ha.run(0.3);
-    assert!(alice.borrow().attacks_on());
 }
 
-/// Walks the focus with the arrow keys (or a pad) until `name` has it.
-fn focus_on(h: &mut Harness, name: &str, steps: &[(crate::nav::MenuAction, &str)], pad: bool) {
-    for _ in 0..40 {
-        if h.ui.focused() == Some(name) {
-            return;
-        }
-        for (action, code) in steps {
-            if h.ui.focused() == Some(name) {
-                return;
-            }
-            if pad {
-                h.pad(*action, true);
-                h.pad(*action, false);
-            } else {
-                h.key(code, code);
-            }
-            h.run(0.05);
-        }
-    }
-    panic!("never reached {name}: {:?}", h.ui.focused());
-}
-
-/// The Rules pop-up during a match (2026-11-13): before a match it is as
-/// it was; once the match runs it says so at its top (the stage, the
-/// rules it keeps, that the rows are the next match's), its title is
-/// the next match's, a row changed from the running match's is marked,
-/// and Apply and restart asks once (Cancel first) and then saves the
-/// rules and stops the match: the status line says the next match is
-/// under the new rules, the pop-up is back to its between-matches form,
-/// and the next pick plays them. By keyboard and controller.
-#[test]
-fn the_rules_pop_up_during_a_match_says_so_and_restarts_it_on_request() {
-    use crate::nav::MenuAction;
-    let env = env();
-    let room = RoomClient::shared(0, 1);
-    room.borrow_mut().set_rules_seen(true);
-    let orders = Orders::default();
-    let mut h = harness();
-    h.push(room_select(&env, room.clone(), "dance-single", &orders));
-    h.run(0.5);
-    // Between matches: as it was.
-    press(&mut h, "Room.Rules");
-    let v = view(&env);
-    assert!(v.rules_open && !v.rules_running && !v.restart_offered);
-    assert!(v.rules_changed.is_empty());
-    assert!(has(&h, "Rules") && has(&h, "Next match"), "{:?}", h.texts());
-    assert!(!has(&h, "Rules for the next match") && !there(&h, "Restart"));
-    assert!(!there(&h, "Running.0"));
-    press(&mut h, "Cancel");
-    // A match: the host's pick starts it.
-    h.key("Enter", "Enter");
-    h.run(0.3);
-    orders.borrow_mut().clear();
-    assert_eq!(view(&env).phase, "preparing");
-    press(&mut h, "Room.Rules");
-    assert_eq!(top(&h), "room-rules");
-    let v = view(&env);
-    assert!(v.rules_running && v.restart_offered, "{v:?}");
-    assert!(v.rules_changed.is_empty());
-    // The edits go from stage 2 first (2026-11-13); the next match's
-    // rows one step away.
-    assert_eq!(v.rules_destination.as_deref(), Some("stage"));
-    assert!(has(&h, "Rules from stage 2"), "{:?}", h.texts());
-    press(&mut h, "Inc.dest");
-    assert_eq!(view(&env).rules_destination.as_deref(), Some("next"));
-    assert!(has(&h, "Rules for the next match"), "{:?}", h.texts());
-    assert!(has(&h, "This match is on stage 1 of 4, under these rules:"), "{:?}", h.texts());
-    assert!(
-        has(&h, "4 stages · 3 CPUs · DDI"),
-        "{:?}",
-        h.texts()
-    );
-    assert!(has(&h, "The rows below are for the next match."));
-    // The old locked section and its note are the statement now.
-    assert!(!there(&h, "Locked.Line") && !there(&h, "Next.Heading"));
-    assert!(!has(&h, "Changes apply to the next match; this one keeps its rules."));
-    assert!(has(&h, "Apply and restart") && has(&h, "Cancel") && has(&h, "Apply"));
-    // A change is marked, and the sentence says what the mark means.
-    press(&mut h, "Inc.difficulty");
-    assert_eq!(view(&env).rules_changed, vec!["difficulty".to_string()]);
-    assert!(there(&h, "Changed.difficulty") && !there(&h, "Changed.boos"));
-    assert!(has(
-        &h,
-        "The rows below are for the next match. ● marks what differs from this one."
-    ));
-    press(&mut h, "AddRandom");
-    assert_eq!(
-        view(&env).rules_changed,
-        vec!["difficulty".to_string(), "cpus".to_string()]
-    );
-    press(&mut h, "Remove.3");
-    // By keyboard: Left from Apply reaches it; asked once, Cancel first.
-    for _ in 0..30 {
-        if matches!(h.ui.focused(), Some("Restart" | "Cancel" | "Apply")) {
-            break;
-        }
-        h.key("ArrowDown", "ArrowDown");
-        h.run(0.05);
-    }
-    focus_on(&mut h, "Restart", &[(MenuAction::Left, "ArrowLeft")], false);
-    h.key("Enter", "Enter");
-    h.run(0.3);
-    assert_eq!(top(&h), "room-restart");
-    assert_eq!(h.ui.focused(), Some("Cancel"));
-    assert!(has(&h, "Restart the match?") && has(&h, "Restart match"));
-    h.key("Enter", "Enter");
-    h.run(0.3);
-    assert_eq!(top(&h), "room-rules", "Cancel changes nothing");
-    assert_eq!(view(&env).phase, "preparing");
-    assert_eq!(
-        view(&env).rules_changed,
-        vec!["difficulty".to_string()],
-        "the draft kept"
-    );
-    // By a controller: Restart, then Right to Restart match, Start.
-    focus_on(&mut h, "Restart", &[(MenuAction::Left, "ArrowLeft")], true);
-    h.pad(MenuAction::Start, true);
-    h.pad(MenuAction::Start, false);
-    h.run(0.3);
-    assert_eq!(top(&h), "room-restart");
-    focus_on(&mut h, "Confirm", &[(MenuAction::Right, "ArrowRight")], true);
-    h.pad(MenuAction::Start, true);
-    h.pad(MenuAction::Start, false);
-    h.run(0.5);
-    // No stage of the stopped match was finished: no standings pop up
-    // (a table of zeros), the room's song select at once.
-    assert_eq!(top(&h), "select", "{:?}", h.texts());
-    assert!(!has(&h, "Match stopped · finished stages only"));
-    let v = view(&env);
-    assert_eq!(v.phase, "interrupted");
-    assert!(!v.rules_open);
-    assert_eq!(
-        v.status,
-        "Match stopped. Pick a song to start the next match under the new rules."
-    );
-    assert_eq!(
-        room.borrow().state().next.rules.difficulty,
-        ddi_room::MatchDifficulty::Hard
-    );
-    // The stopped match is no running one: the pop-up as between matches.
-    press(&mut h, "Room.Rules");
-    let v = view(&env);
-    assert!(!v.rules_running && !v.restart_offered && v.rules_changed.is_empty());
-    assert!(has(&h, "Next match") && !there(&h, "Restart"));
-    press(&mut h, "Cancel");
-    // The next pick starts a new match under the new rules.
-    h.key("Enter", "Enter");
-    h.run(0.3);
-    let r = room.borrow();
-    assert_eq!(r.state().phase.kind(), ddi_room::PhaseKind::Preparing);
-    assert_eq!(
-        r.locked_rules().unwrap().difficulty,
-        ddi_room::MatchDifficulty::Hard
-    );
-    assert_eq!(r.state().history.len(), 1, "the stopped match recorded");
-}
-
-/// The match started on stage 1 with nothing gathering yet: the
-/// picker's pick, its window then canceled (the picker backed out of
-/// its prompt), as a state rewrite.
-fn start_match(s: &mut ddi_room::RoomState) {
-    use ddi_room::{Actor, Command, Millis, ParticipantId, StageId};
-    let me = Actor::Member(ParticipantId(1));
-    let rev = s.revision;
-    let content = ddi_room::ContentId {
-        song: ddi_room::SongKey::new("song-1"),
-        chart: ddi_room::ChartKey::new("digest-1"),
-    };
-    s.apply(me, Some(rev), &Command::Pick { content, card: None }, Millis(1_000))
-        .unwrap();
-    let rev = s.revision;
-    s.apply(me, Some(rev), &Command::CancelStart { stage: StageId(1) }, Millis(1_000))
-        .unwrap();
-}
-
-/// An online room during a match: a member sees the same statement with
-/// the rows read only and no restart; a co-host restarts it for
-/// everyone.
-#[test]
-fn an_online_rooms_restart_is_for_its_operators() {
-    let start = start_match;
-    let t = Three::new(true);
-    let (ea, eb, ec) = (env(), env(), env());
-    let orders = Orders::default();
-    let mut ha = online_select(&ea, &t.alice, songs_of(&["Alpha One"]), &orders);
-    let mut hb = online_select(&eb, &t.bob, songs_of(&["Bravo One"]), &orders);
-    let mut hc = online_select(&ec, &t.carol, songs_of(&["Charlie One"]), &orders);
-    t.settle(400, &mut [&mut ha, &mut hb, &mut hc]);
-    t.server.borrow_mut().rewrite(start);
-    t.settle(400, &mut [&mut ha, &mut hb, &mut hc]);
-    assert_eq!(view(&ec).phase, "preparing");
-    // The member: the statement, the rows read only, Close alone.
-    press(&mut hc, "Room.Rules");
-    let v = view(&ec);
-    assert!(v.rules_running && !v.restart_offered, "{v:?}");
-    assert!(has(&hc, "Rules for the next match"));
-    assert!(has(&hc, "This match is on stage 1 of 4 and keeps these rules:"), "{:?}", hc.texts());
-    assert!(!there(&hc, "Restart") && !there(&hc, "Inc.boos") && !there(&hc, "Apply"));
-    press(&mut hc, "Cancel");
-    // The co-host: Boos on, Apply and restart, Restart match.
-    press(&mut hb, "Room.Rules");
-    assert!(view(&eb).restart_offered);
-    press(&mut hb, "Inc.boos");
-    assert_eq!(view(&eb).rules_changed, vec!["boos".to_string()]);
-    press(&mut hb, "Restart");
-    assert_eq!(top(&hb), "room-restart");
-    press(&mut hb, "Confirm");
-    t.settle(400, &mut [&mut ha, &mut hb, &mut hc]);
-    assert!(t.server.borrow().state().next.rules.boos);
-    for e in [&ea, &eb, &ec] {
-        assert_eq!(view(e).phase, "interrupted");
-    }
-    assert_eq!(
-        view(&ea).status,
-        "Match stopped. Pick a song to start the next match under the new rules."
-    );
-}
-
-/// The Rules pop-up during a match whose room takes changes from a later
-/// stage on (2026-11-13): its three destinations. From stage N (first):
-/// only the per-stage rows change, the change lands on the stage named,
-/// the status line says it for everyone until that stage begins, and
-/// that stage's order carries its rules while the earlier one keeps the
-/// match's; Next match saves the draft and leaves the match alone; Apply
-/// and restart takes what the pop-up shows. The Standings mark the stages
-/// played under other rules. By keyboard as well.
-#[test]
-fn the_rules_pop_up_changes_rules_from_the_next_stage_next_match_or_by_restart() {
-    use ddi_room::{Finish, Finisher, MatchDifficulty};
-    let env = env();
-    let room = RoomClient::shared(0, 1);
-    room.borrow_mut().set_rules_seen(true);
-    let orders = Orders::default();
-    let mut h = harness();
-    h.push(room_select(&env, room.clone(), "dance-single", &orders));
-    h.run(0.5);
-    // Between matches: no destination, the pop-up as it was.
-    press(&mut h, "Room.Rules");
-    assert_eq!(view(&env).rules_destination, None);
-    assert!(!there(&h, "Inc.dest"));
-    press(&mut h, "Cancel");
-    // Stage 1 picked: its window open, a change lands on stage 2.
-    h.key("Enter", "Enter");
-    h.run(0.3);
-    let order1 = orders.borrow_mut().pop().expect("a prompt");
-    press(&mut h, "Room.Rules");
-    let v = view(&env);
-    assert_eq!(v.rules_destination.as_deref(), Some("stage"));
-    assert_eq!(v.rules_from, Some(2));
-    assert!(has(&h, "Rules from stage 2") && has(&h, "Changes apply") && has(&h, "From stage 2"));
-    assert!(h.texts().concat().contains("What you change below applies from stage 2 on.") || h.texts().join(" ").contains("What you change below applies from stage 2 on."), "{:?}", h.texts());
-    assert!(
-        h.texts()
-            .iter()
-            .any(|t| t.starts_with("Stages and CPUs can't change during a match")),
-        "{:?}",
-        h.texts()
-    );
-    // The rows that never change mid-match are shown, not offered (Points
-    // may, since 2026-11-13).
-    assert!(!there(&h, "Inc.stages") && !there(&h, "AddRandom") && there(&h, "Inc.points"));
-    assert!(there(&h, "Inc.difficulty") && there(&h, "Inc.attacks"));
-    press(&mut h, "Inc.difficulty");
-    assert_eq!(view(&env).rules_changed, vec!["difficulty".to_string()]);
-    assert!(h.texts().concat().contains("What you change below applies from stage 2 on. ● marks what you changed.") || h.texts().join(" ").contains("What you change below applies from stage 2 on. ● marks what you changed."), "{:?}", h.texts());
-    press(&mut h, "Apply");
-    assert_eq!(top(&h), "select");
-    {
-        let r = room.borrow();
-        let s = r.state();
-        let m = s.current.as_ref().unwrap();
-        assert_eq!(m.rules_for(m.stages[1].id).difficulty, MatchDifficulty::Hard);
-        assert_eq!(m.rules_for(order1.stage).difficulty, MatchDifficulty::Normal);
-        assert_eq!(s.next.rules.difficulty, MatchDifficulty::Normal, "the next match's alone");
-    }
-    assert_eq!(order1.rules.difficulty, MatchDifficulty::Normal);
-    // About stage 1 (its readiness gathering): that first, the change for
-    // stage 2 after it.
-    let status = view(&env).status;
-    assert!(status.ends_with(" · From stage 2 on: Hard timing"), "{status}");
-    // Opened again: the stage's rules as they now are, nothing marked.
-    press(&mut h, "Room.Rules");
-    assert!(view(&env).rules_changed.is_empty());
-    assert_eq!(
-        view(&env).stage_draft_rules.map(|r| r.0),
-        Some("hard".to_string())
-    );
-    // Next match, by keyboard: the destination's ›, then Boos on, Apply.
-    use crate::nav::MenuAction;
-    focus_on(
-        &mut h,
-        "Inc.dest",
-        &[(MenuAction::Up, "ArrowUp"), (MenuAction::Right, "ArrowRight")],
-        false,
-    );
-    h.key("Enter", "Enter");
-    h.run(0.3);
-    assert_eq!(view(&env).rules_destination.as_deref(), Some("next"));
-    assert!(has(&h, "Rules for the next match"));
-    press(&mut h, "Inc.boos");
-    press(&mut h, "Apply");
-    {
-        let r = room.borrow();
-        let s = r.state();
-        assert!(s.next.rules.boos, "saved for the next match");
-        let m = s.current.as_ref().unwrap();
-        assert!(!m.rules_for(m.stages[1].id).boos, "the match left alone");
-    }
-    // A change for a stage that has begun since: refused, said.
-    let s1 = order1.stage;
-    let hard = room.borrow().rules_ahead().unwrap();
-    assert!(room.borrow_mut().change_stage_rules(s1, &hard).is_err());
-    h.run(0.3);
-    assert_eq!(
-        view(&env).status,
-        "The stage these changes were for has begun since. Check where they apply now, then Apply again."
-    );
-    room.borrow_mut().clear_refusal();
-    // Stage 1 played under the match's rules, stage 2 under Hard timing.
-    let finish = |order: &StageOrder| {
-        // (Ready already, or counting down.)
-        let _ = room.borrow_mut().set_ready(true);
-        room.borrow_mut().clear_refusal();
-        let later = room.borrow().now_ms() + 4_000;
-        room.borrow_mut().tick(later);
-        let mut ids: Vec<_> = order.cpus.iter().map(|c| c.participant).collect();
-        ids.insert(0, order.me);
-        let ranking = ids
-            .into_iter()
-            .map(|participant| {
-                vec![Finisher {
-                    participant,
-                    finish: Finish::Survived,
-                }]
-            })
-            .collect();
-        room.borrow_mut()
-            .report_stage(order.stage, ranking, false)
-            .unwrap();
-    };
-    finish(&order1);
-    h.run(0.5);
-    assert!(!room.borrow().stage_table(s1).unwrap().rules.changed);
-    press(&mut h, "Continue");
-    h.run(0.3);
-    assert!(
-        view(&env).status.starts_with("From stage 2: Hard timing. "),
-        "said until stage 2 begins: {}",
-        view(&env).status
-    );
-    h.key("Enter", "Enter");
-    h.run(0.3);
-    let order2 = orders.borrow_mut().pop().expect("stage 2's prompt");
-    assert_eq!(order2.rules.difficulty, MatchDifficulty::Hard);
-    assert!(order2.rules.changed);
-    assert!(!view(&env).status.starts_with("From stage 2"), "stage 2 begun");
-    finish(&order2);
-    h.run(0.5);
-    let table = room.borrow().stage_table(order2.stage).unwrap();
-    assert!(table.rules.changed && table.rules.difficulty == MatchDifficulty::Hard);
-    // The match's standings mark it.
-    assert!(
-        h.texts()
-            .iter()
-            .any(|t| t == "● From stage 2: DDI · Hard timing"),
-        "{:?}",
-        h.texts()
-    );
-    assert!(there(&h, "S1.Changed") && !there(&h, "S0.Changed"));
-    press(&mut h, "Continue");
-    // Apply and restart takes what the pop-up shows: Attacks off from
-    // stage 3 becomes the next match's rule.
-    press(&mut h, "Room.Rules");
-    assert_eq!(view(&env).rules_from, Some(3));
-    press(&mut h, "Dec.attacks");
-    press(&mut h, "Restart");
-    press(&mut h, "Confirm");
-    let r = room.borrow();
-    assert!(!r.state().next.rules.attacks());
-    // The per-stage rows as shown (stage 3's: Hard timing, no Boos).
-    assert_eq!(r.state().next.rules.difficulty, MatchDifficulty::Hard);
-    assert!(!r.state().next.rules.boos);
-    assert_eq!(r.state().phase.kind(), ddi_room::PhaseKind::Interrupted);
-}
-
-/// An online room over the fake server (2026-11-13): a co-host changes
-/// the running match's rules from the stage nothing has begun for, through
-/// the Rules pop-up; every device's mirror keeps the change and every
-/// status line says it; a member is never offered it.
-#[test]
-fn an_online_rooms_operator_changes_rules_from_the_next_stage_for_everyone() {
-    let start = start_match;
-    let t = Three::new(true);
-    let (ea, eb, ec) = (env(), env(), env());
-    let orders = Orders::default();
-    let mut ha = online_select(&ea, &t.alice, songs_of(&["Alpha One"]), &orders);
-    let mut hb = online_select(&eb, &t.bob, songs_of(&["Bravo One"]), &orders);
-    let mut hc = online_select(&ec, &t.carol, songs_of(&["Charlie One"]), &orders);
-    t.settle(400, &mut [&mut ha, &mut hb, &mut hc]);
-    t.server.borrow_mut().rewrite(start);
-    t.settle(400, &mut [&mut ha, &mut hb, &mut hc]);
-    // Stage 1 gathers nobody yet: a change lands on it.
-    press(&mut hc, "Room.Rules");
-    assert_eq!(view(&ec).rules_destination, None, "a member: not offered");
-    press(&mut hc, "Cancel");
-    press(&mut hb, "Room.Rules");
-    assert_eq!(view(&eb).rules_destination.as_deref(), Some("stage"));
-    assert_eq!(view(&eb).rules_from, Some(1));
-    press(&mut hb, "Inc.boos");
-    press(&mut hb, "Apply");
-    t.settle(400, &mut [&mut ha, &mut hb, &mut hc]);
-    let server = t.server.borrow().state().clone();
-    let m = server.current.as_ref().unwrap();
-    assert!(m.rules_for(m.stages[0].id).boos);
-    assert!(!m.rules.boos && !server.next.rules.boos);
-    for (room, e) in [(&t.alice, &ea), (&t.bob, &eb), (&t.carol, &ec)] {
-        assert_eq!(room.borrow().state(), &server, "the mirror is the room");
-        let status = view(e).status;
-        assert!(status.starts_with("From stage 1: Boos. "), "{status}");
-    }
-}
-
-/// CPUs in an online room (`ddi_room::live::cpus`, `online-cpus-v0`): the
-/// Rules pop-up offers the roster as practice's where the room plays live;
+/// CPUs in an online room (`ddi_room::live::cpus`, `online-cpus-v0`):
+/// This room offers the roster as practice's where the room plays live;
 /// the roster saved keeps the room's seats for people still to come; a
 /// room that does not play live is offered none and sent none.
 #[test]
@@ -5798,16 +4757,21 @@ fn an_online_rooms_rules_offer_the_roster_where_it_plays_live() {
         let mut hb = online_select(&eb, &t.bob, songs_of(&["Bravo One"]), &orders);
         let mut hc = online_select(&ec, &t.carol, songs_of(&["Charlie One"]), &orders);
         t.settle(400, &mut [&mut ha, &mut hb, &mut hc]);
-        press(&mut ha, "Room.Rules");
-        assert_eq!(top(&ha), "room-rules");
-        assert_eq!(there(&ha, "AddRandom"), offered, "{policy:?}");
+        use super::options_room::{APPLY, CPUS, testing};
+        settings(&mut ha);
+        assert_eq!(testing::has(&ea, CPUS), offered, "{policy:?}");
         if !offered {
-            press(&mut ha, "Cancel");
+            ha.key("Escape", "Escape");
+            ha.run(0.5);
             continue;
         }
+        testing::press(&mut ha, &ea, CPUS, 0);
+        assert_eq!(top(&ha), "room-roster");
         press(&mut ha, "AddRandom");
         press(&mut ha, "AddRandom");
-        press(&mut ha, "Apply");
+        press(&mut ha, "Done");
+        testing::press(&mut ha, &ea, APPLY, 1);
+        ha.key("Escape", "Escape");
         t.settle(400, &mut [&mut ha, &mut hb, &mut hc]);
         let server = t.server.borrow().state().clone();
         assert_eq!(server.next.rules.cpu.roster.len(), 2);
@@ -5821,282 +4785,6 @@ fn an_online_rooms_rules_offer_the_roster_where_it_plays_live() {
             assert!(room.borrow().has_cpus());
             assert!(!h.texts().iter().any(|x| x.contains("Bot")), "{:?}", h.texts());
         }
-    }
-}
-
-/// Points from a later stage (the maintainer, 2026-11-13): in the Rules
-/// pop-up's From-stage mode the Points row is editable; where it differs
-/// from the stage before, a quiet sentence under it says the totals will
-/// add stages awarded on different curves (and Apply and restart is
-/// there). Applied, the status line names it in the rules' words and the
-/// stage's order, its Standings and the match's standings mark it.
-#[test]
-fn points_change_from_the_next_stage_with_the_host_told_the_totals_shift() {
-    use ddi_room::{Finish, Finisher, PointsBias};
-    let env = env();
-    let room = RoomClient::shared(0, 1);
-    room.borrow_mut().set_rules_seen(true);
-    let orders = Orders::default();
-    let mut h = harness();
-    h.push(room_select(&env, room.clone(), "dance-single", &orders));
-    h.run(0.5);
-    h.key("Enter", "Enter");
-    h.run(0.3);
-    let order1 = orders.borrow_mut().pop().expect("a prompt");
-    press(&mut h, "Room.Rules");
-    assert_eq!(view(&env).stage_draft_points.as_deref(), Some("strong"));
-    assert_eq!(view(&env).points_shift, None);
-    assert!(!h.texts().iter().any(|t| t.contains("different curves")));
-    press(&mut h, "Inc.points");
-    let v = view(&env);
-    assert_eq!(v.stage_draft_points.as_deref(), Some("medium"));
-    assert_eq!(v.points_shift.as_deref(), Some("strong"));
-    assert_eq!(v.rules_changed, vec!["points".to_string()]);
-    let words = h.texts().join(" ");
-    assert!(
-        words.contains("Stages before stage 2 keep Strong points")
-            && words.contains("different curves")
-            && words.contains("Apply and restart"),
-        "{words}"
-    );
-    // The next match's draft is left alone.
-    assert_eq!(view(&env).draft_points.as_deref(), Some("strong"));
-    press(&mut h, "Apply");
-    {
-        let r = room.borrow();
-        let s = r.state();
-        let m = s.current.as_ref().unwrap();
-        assert_eq!(m.rules_for(m.stages[1].id).points, PointsBias::Medium);
-        assert_eq!(m.rules_for(order1.stage).points, PointsBias::Strong);
-        assert_eq!(m.rules.points, PointsBias::Strong);
-        assert_eq!(s.next.rules.points, PointsBias::Strong);
-        // Kept in the one form: the bias named, the rest the match's.
-        assert_eq!(m.changes[0].rules.points, Some(PointsBias::Medium));
-    }
-    // The line is about stage 1 (its readiness gathering): it comes first,
-    // the change for stage 2 after it (2026-11-13).
-    let status = view(&env).status;
-    assert!(status.ends_with(" · From stage 2 on: Medium points"), "{status}");
-    assert!(!status.starts_with("From stage 2"), "{status}");
-    // Opened again: Medium is stage 2's now, nothing marked, and the
-    // sentence still says the stages before keep Strong.
-    press(&mut h, "Room.Rules");
-    assert!(view(&env).rules_changed.is_empty());
-    assert_eq!(view(&env).points_shift.as_deref(), Some("strong"));
-    press(&mut h, "Cancel");
-    let finish = |order: &StageOrder| {
-        let _ = room.borrow_mut().set_ready(true);
-        room.borrow_mut().clear_refusal();
-        let later = room.borrow().now_ms() + 4_000;
-        room.borrow_mut().tick(later);
-        let mut ids: Vec<_> = order.cpus.iter().map(|c| c.participant).collect();
-        ids.insert(0, order.me);
-        let ranking = ids
-            .into_iter()
-            .map(|participant| {
-                vec![Finisher {
-                    participant,
-                    finish: Finish::Survived,
-                }]
-            })
-            .collect();
-        room.borrow_mut()
-            .report_stage(order.stage, ranking, false)
-            .unwrap();
-    };
-    finish(&order1);
-    h.run(0.5);
-    // Between stages, the line about stage 2: the change first.
-    let status = view(&env).status;
-    assert!(
-        status.starts_with("From stage 2: Medium points. ") && status.contains("stage 2"),
-        "{status}"
-    );
-    press(&mut h, "Continue");
-    h.run(0.3);
-    h.key("Enter", "Enter");
-    h.run(0.3);
-    let order2 = orders.borrow_mut().pop().expect("stage 2's prompt");
-    assert_eq!(order2.rules.points, PointsBias::Medium);
-    assert!(order2.rules.changed);
-    // Points alone leave the battle plan as it was.
-    assert_eq!(order2.rules.changed_tag(), None);
-    finish(&order2);
-    h.run(0.5);
-    let table = room.borrow().stage_table(order2.stage).unwrap();
-    assert!(table.rules.changed && table.rules.points == PointsBias::Medium);
-    assert!(
-        h.texts()
-            .iter()
-            .any(|t| t == "● From stage 2: DDI · Medium points"),
-        "{:?}",
-        h.texts()
-    );
-    assert!(there(&h, "S1.Changed") && !there(&h, "S0.Changed"));
-    // A later change of the timing alone keeps Medium (it never puts
-    // Points back to the match's).
-    press(&mut h, "Continue");
-    h.run(0.3);
-    press(&mut h, "Room.Rules");
-    assert_eq!(view(&env).stage_draft_points.as_deref(), Some("medium"));
-    press(&mut h, "Inc.difficulty");
-    press(&mut h, "Apply");
-    let r = room.borrow();
-    let (from, _) = r.rules_land_on().unwrap();
-    let m = r.state().current.clone().unwrap();
-    assert_eq!(m.rules_for(from).points, PointsBias::Medium);
-    assert_eq!(m.rules_for(from).difficulty, ddi_room::MatchDifficulty::Hard);
-}
-
-/// A row that grows stays in view (2026-11-13): Points changed with the
-/// mouse at the foot of the Rules pop-up's scrolled rows brings the
-/// sentence that appears under it into view too.
-#[test]
-fn a_rows_new_sentence_is_scrolled_into_view() {
-    let env = env();
-    let room = RoomClient::shared(0, 1);
-    room.borrow_mut().set_rules_seen(true);
-    // Enough CPUs that the rows scroll.
-    {
-        let mut r = room.borrow_mut();
-        let roster = crate::state::cpu_roster::at_level(&[], 4, 12, 3);
-        let rules = crate::state::cpu_roster::with_roster(r.rules().clone(), roster, 1);
-        r.save_rules(rules).unwrap();
-    }
-    let orders = Orders::default();
-    let mut h = harness();
-    h.push(room_select(&env, room.clone(), "dance-single", &orders));
-    h.run(0.5);
-    h.key("Enter", "Enter");
-    h.run(0.3);
-    press(&mut h, "Room.Rules");
-    assert!(!h.texts().iter().any(|t| t.contains("different curves")));
-    // The Points row brought just into view at the rows' foot, by the
-    // wheel (as a mouse would), then pressed.
-    let shown = |h: &Harness, name: &str| {
-        let (Some(b), Some(v)) = (h.ui.bounds(name), h.ui.visible_bounds(name)) else {
-            return false;
-        };
-        b.iter().zip(v).all(|(a, b)| (a - b).abs() < 0.5)
-    };
-    for _ in 0..200 {
-        if shown(&h, "Inc.points") {
-            break;
-        }
-        let at = h.centre("Title");
-        h.wheel([at[0], at[1] + 80.0], [0.0, 10.0], crate::event::WheelSource::Pixels);
-        h.run(0.05);
-    }
-    assert!(shown(&h, "Inc.points"));
-    h.tap(PointerKind::Mouse, "Inc.points");
-    h.run(0.5);
-    assert!(h.texts().iter().any(|t| t.contains("different curves")), "{:?}", h.texts());
-    for k in 0..3 {
-        let name = format!("Rule.points.About{k}");
-        if h.ui.bounds(&name).is_some() {
-            assert!(shown(&h, &name), "{name} under the visible rows");
-        }
-    }
-}
-
-/// An online room's Points from a later stage: a co-host's Points reach
-/// every mirror and every status line.
-#[test]
-fn an_online_rooms_points_change_from_a_later_stage() {
-    use ddi_room::PointsBias;
-    let start = start_match;
-    let orders = Orders::default();
-    // The co-host's Mild from stage 1 reaches everyone.
-    let t = Three::new(true);
-    let (ea, eb, ec) = (env(), env(), env());
-    let mut ha = online_select(&ea, &t.alice, songs_of(&["Alpha One"]), &orders);
-    let mut hb = online_select(&eb, &t.bob, songs_of(&["Bravo One"]), &orders);
-    let mut hc = online_select(&ec, &t.carol, songs_of(&["Charlie One"]), &orders);
-    t.settle(400, &mut [&mut ha, &mut hb, &mut hc]);
-    t.server.borrow_mut().rewrite(start);
-    t.settle(400, &mut [&mut ha, &mut hb, &mut hc]);
-    press(&mut hb, "Room.Rules");
-    assert_eq!(view(&eb).rules_from, Some(1));
-    press(&mut hb, "Inc.points");
-    press(&mut hb, "Inc.points");
-    assert_eq!(view(&eb).stage_draft_points.as_deref(), Some("mild"));
-    press(&mut hb, "Apply");
-    t.settle(400, &mut [&mut ha, &mut hb, &mut hc]);
-    let server = t.server.borrow().state().clone();
-    let m = server.current.as_ref().unwrap();
-    assert_eq!(m.rules_for(m.stages[0].id).points, PointsBias::Mild);
-    assert_eq!(m.rules.points, PointsBias::Strong);
-    for (room, e) in [(&t.alice, &ea), (&t.bob, &eb), (&t.carol, &ec)] {
-        assert_eq!(room.borrow().state(), &server, "the mirror is the room");
-        let status = view(e).status;
-        assert!(status.starts_with("From stage 1: Mild points. "), "{status}");
-    }
-}
-
-/// Whether `name` is on view whole (not cut by the Rules pop-up's rows'
-/// clip).
-fn whole(h: &Harness, name: &str) -> bool {
-    match (h.ui.bounds(name), h.ui.visible_bounds(name)) {
-        (Some(b), Some(v)) => b.iter().zip(v).all(|(a, b)| (a - b).abs() < 0.5),
-        _ => false,
-    }
-}
-
-/// The Rules pop-up fits every screen (2026-11-13): its rows scroll
-/// inside it between its title and its buttons, which stay on view;
-/// focus moved by keys or a controller scrolls its row into view, and the
-/// wheel scrolls them. Its notes show only where they apply: the stars'
-/// with CPUs in the roster, never "Applying clears readiness" with nobody
-/// ready.
-#[test]
-fn the_rules_pop_up_scrolls_its_rows_with_its_title_and_buttons_on_view() {
-    use crate::nav::MenuAction;
-    for (size, pad) in [([1280.0, 720.0], false), ([844.0, 390.0], true)] {
-        let env = env();
-        let room = RoomClient::shared(0, 1);
-        room.borrow_mut().set_rules_seen(true);
-        let orders = Orders::default();
-        let mut h = Harness::new(DESIGN, size, 1.0, TextMode::Own);
-        h.push(room_select(&env, room.clone(), "dance-single", &orders));
-        h.run(0.5);
-        press(&mut h, "Room.Rules");
-        assert_eq!(top(&h), "room-rules");
-        assert!(has(&h, "A CPU's stars show its level: the charts it keeps up with, not a skill rating."));
-        assert!(!has(&h, "Applying clears readiness."), "nobody is ready");
-        // Twelve CPUs: more rows than the screen holds.
-        while view(&env).draft[1] < 12 {
-            press(&mut h, "AddRandom");
-        }
-        for name in ["Title", "Cancel", "Apply"] {
-            assert!(whole(&h, name), "{name} on view at {size:?}");
-        }
-        let panel_bottom = h.ui.bounds("Cancel").unwrap()[3];
-        let screen_h = h.ui.viewport().screen.height;
-        assert!(panel_bottom <= screen_h, "{panel_bottom} of {screen_h} at {size:?}");
-        // Some row is scrolled away, and focus brings each into view.
-        assert!(
-            !whole(&h, "Inc.stages") || !whole(&h, "Inc.points"),
-            "the rows scroll at {size:?}"
-        );
-        let (down, up) = ((MenuAction::Down, "ArrowDown"), (MenuAction::Up, "ArrowUp"));
-        focus_on(&mut h, "Dec.points", &[down], pad);
-        h.run(0.1);
-        assert!(whole(&h, "Dec.points"), "scrolled to Points at {size:?}");
-        assert!(!whole(&h, "Dec.stages"));
-        focus_on(&mut h, "Dec.stages", &[up], pad);
-        h.run(0.1);
-        assert!(whole(&h, "Dec.stages"), "scrolled back at {size:?}");
-        // The wheel scrolls them too.
-        let at = h.centre("Title");
-        h.wheel([at[0], at[1] + 80.0], [0.0, 4000.0], crate::event::WheelSource::Pixels);
-        h.run(0.1);
-        assert!(!whole(&h, "Dec.stages") && whole(&h, "Dec.points"));
-        // No CPUs: no stars' note.
-        for k in (0..12).rev() {
-            press(&mut h, &format!("Remove.{k}"));
-        }
-        assert_eq!(view(&env).draft[1], 0);
-        assert!(!has(&h, "A CPU's stars show its level: its strength relative to the chart, not a skill rating."));
     }
 }
 
@@ -6131,8 +4819,8 @@ fn the_you_badge_goes_before_the_name_is_cut() {
 }
 
 /// A pick backed out of (follow-up round F, item 2): the picker's prompt
-/// left, the room back to choosing with stage 1 not played, the Rules
-/// pop-up's change lands on stage 1 (it said stage 2 before the fix), and
+/// left, the room back to choosing with stage 1 not played, This room's
+/// change lands on stage 1 (it said stage 2 before the fix), and
 /// stage 1's prompt then carries the changed rules; picked again, a
 /// change lands on stage 2 as before.
 #[test]
@@ -6147,20 +4835,21 @@ fn a_pick_backed_out_of_leaves_the_rules_for_stage_one() {
     h.key("Enter", "Enter");
     h.run(0.3);
     let order1 = orders.borrow_mut().pop().expect("a prompt");
-    press(&mut h, "Room.Rules");
-    assert_eq!(view(&env).rules_from, Some(2), "picked: the stage after");
-    press(&mut h, "Cancel");
-    h.run(0.3);
+    use super::options_room::{APPLY, testing};
+    settings(&mut h);
+    assert_eq!(testing::value(&mut h, &env, "room.dest"), "From stage 2", "picked: the stage after");
+    h.key("Escape", "Escape");
+    h.run(0.5);
     // Backed out of the prompt: the match runs, stage 1 unplayed.
     room.borrow_mut().leave_prompt(order1.stage);
     h.run(0.3);
     assert!(room.borrow().state().current.is_some());
-    press(&mut h, "Room.Rules");
-    assert_eq!(view(&env).rules_from, Some(1));
-    assert!(has(&h, "From stage 1"), "{:?}", h.texts());
-    press(&mut h, "Inc.difficulty");
-    press(&mut h, "Apply");
-    h.run(0.3);
+    settings(&mut h);
+    assert_eq!(testing::value(&mut h, &env, "room.dest"), "From stage 1");
+    testing::step(&mut h, &env, "room.difficulty", 1);
+    testing::press(&mut h, &env, APPLY, 2);
+    h.key("Escape", "Escape");
+    h.run(0.5);
     let r = room.borrow();
     let m = r.state().current.clone().unwrap();
     assert_eq!(m.rules_for(order1.stage).difficulty, ddi_room::MatchDifficulty::Hard);
@@ -6176,8 +4865,8 @@ fn a_pick_backed_out_of_leaves_the_rules_for_stage_one() {
 
 /// The same online (over the fake server): stage 1 picked, its share up,
 /// a member loaded and ready for it, then the picker backed out and
-/// another song rests under the spotlight, shared: a co-host's Rules say
-/// From stage 1, and the change lands there for everyone.
+/// another song rests under the spotlight, shared: a co-host's This room
+/// says From stage 1, and the change lands there for everyone.
 #[test]
 fn an_online_pick_backed_out_of_leaves_the_rules_for_stage_one() {
     use ddi_room::{
@@ -6221,11 +4910,15 @@ fn an_online_pick_backed_out_of_leaves_the_rules_for_stage_one() {
         by(s, 1, Command::Spotlight { content: Some(content(2)), card: None });
     });
     t.settle(400, &mut [&mut ha, &mut hb, &mut hc]);
-    press(&mut hb, "Room.Rules");
-    assert_eq!(view(&eb).rules_destination.as_deref(), Some("stage"));
-    assert_eq!(view(&eb).rules_from, Some(1));
-    press(&mut hb, "Inc.boos");
-    press(&mut hb, "Apply");
+    use super::options_room::{APPLY, testing};
+    settings(&mut hb);
+    assert_eq!(testing::value(&mut hb, &eb, "room.dest"), "From stage 1");
+    testing::step(&mut hb, &eb, "room.boos", 1);
+    // A co-host: Apply and restart is the owner's and theirs (Stop
+    // match): the bar's last button is Apply.
+    let i = super::options_room::card_index(&eb, APPLY);
+    let last = (0..4).filter(|k| there(&hb, &format!("Option{i}.Button{k}"))).count() - 1;
+    testing::press(&mut hb, &eb, APPLY, last);
     t.settle(400, &mut [&mut ha, &mut hb, &mut hc]);
     let server = t.server.borrow().state().clone();
     let m = server.current.as_ref().unwrap();
@@ -6394,9 +5087,12 @@ fn the_rooms_screens_draw_as_pinned() {
     h.push(room_select(&e, room.clone(), "dance-single", &orders));
     h.run(2.0);
     got.push(("select", hash(&h)));
-    press(&mut h, "Room.Rules");
+    settings(&mut h);
     h.run(2.0);
-    got.push(("rules", hash(&h)));
+    got.push(("settings", hash(&h)));
+    super::options_room::testing::press(&mut h, &e, super::options_room::CPUS, 0);
+    h.run(2.0);
+    got.push(("roster", hash(&h)));
     press(&mut h, "AddCustom");
     h.run(2.0);
     got.push(("add", hash(&h)));
@@ -6405,7 +5101,9 @@ fn the_rooms_screens_draw_as_pinned() {
     got.push(("add-level", hash(&h)));
     press(&mut h, "Close");
     h.run(2.0);
-    press(&mut h, "Cancel");
+    press(&mut h, "Done");
+    h.run(2.0);
+    h.key("Escape", "Escape");
     h.run(2.0);
     open_players(&mut h);
     h.run(2.0);
@@ -6451,9 +5149,9 @@ fn the_rooms_screens_draw_as_pinned() {
     open_players(&mut ha);
     ha.run(2.0);
     got.push(("online-players", hash(&ha)));
-    press(&mut ha, "HostOptions");
+    press(&mut ha, super::room_dialogs::HOST_OPTIONS);
     ha.run(2.0);
-    got.push(("host", hash(&ha)));
+    got.push(("roles", hash(&ha)));
     assert_eq!(got, PINNED);
 }
 
@@ -6493,18 +5191,23 @@ fn the_rooms_screens_draw_as_pinned() {
 /// end. Round ST1 moved all ten: the footer's link says Settings, the
 /// Rules pop-up's sentence "their own settings", Host options' Twitch
 /// line Settings → Multiplayer, and again in round ST1b: Settings →
-/// Battle.
-const PINNED: [(&str, u64); 10] = [
-    ("select", 1005626675484684762),
-    ("rules", 16717419059898814128),
-    ("add", 18400770058554525759),
-    ("add-level", 17557142837065313510),
-    ("players", 10429032218703423445),
-    ("standings", 11624308840405363139),
-    ("online-select", 6081082560843691016),
-    ("online-member", 7178141469703460546),
-    ("online-players", 15629401575676480002),
-    ("host", 3736781325843291758),
+/// Battle. Round ST3 moved all of them: the footer's link says Room
+/// settings in Rules' place, Settings → This room ("settings") with the
+/// CPU opponents' roster over it ("roster", "add" and "add-level" over
+/// that) in the Rules pop-up's place, the Players pop-up's Roles in Host
+/// options' and Roles ("roles", the people alone) in Host options'.
+const PINNED: [(&str, u64); 11] = [
+    ("select", 11510786049591911333),
+    ("settings", 11205582871855949170),
+    ("roster", 14520678219859105491),
+    ("add", 4759650343680144265),
+    ("add-level", 5247252091745522430),
+    ("players", 18338740943473555542),
+    ("standings", 4274943822144012012),
+    ("online-select", 5265707561500624500),
+    ("online-member", 4373963409350808225),
+    ("online-players", 13285887856494452785),
+    ("roles", 5981409799376480781),
 ];
 
 /// The first `make(k)` whose "You" badge is drawn (the local player's
@@ -6699,48 +5402,6 @@ fn a_notice_lives_once_and_never_crosses_a_stages_prompt() {
             }
         }
     }
-}
-
-/// ui-screens-1 (fix round G1): the co-host's Rules pop-up held open
-/// while the owner applies their own change: the co-host's Apply does
-/// not put back what the pop-up opened with. It says the rules were
-/// changed meanwhile and shows them as they are now; Apply again saves
-/// the co-host's edit over them.
-#[test]
-fn an_apply_over_rules_changed_meanwhile_says_so_and_shows_them() {
-    let t = Three::new(true);
-    let (ea, eb) = (env(), env());
-    let orders = Orders::default();
-    let mut ha = online_select(&ea, &t.alice, songs_of(&["Alpha One"]), &orders);
-    let mut hb = online_select(&eb, &t.bob, songs_of(&["Bravo One"]), &orders);
-    t.settle(400, &mut [&mut ha, &mut hb]);
-    let boos = t.server.borrow().state().next.rules.boos;
-    let difficulty = t.server.borrow().state().next.rules.difficulty;
-    // The co-host opens the Rules; the owner changes the timing.
-    press(&mut hb, "Room.Rules");
-    press(&mut ha, "Room.Rules");
-    press(&mut ha, "Inc.difficulty");
-    press(&mut ha, "Apply");
-    t.settle(400, &mut [&mut ha, &mut hb]);
-    let owners = t.server.borrow().state().next.rules.difficulty;
-    assert_ne!(owners, difficulty);
-    // The co-host's Boos, applied over the pop-up they opened before.
-    press(&mut hb, "Inc.boos");
-    press(&mut hb, "Apply");
-    t.settle(400, &mut [&mut ha, &mut hb]);
-    let next = t.server.borrow().state().next.rules.clone();
-    assert_eq!(next.difficulty, owners, "the owner's change stands");
-    assert_eq!(next.boos, boos, "nothing applied over it unseen");
-    assert_eq!(top(&hb), "room-rules", "the pop-up stays open");
-    let said: String = ddi_l10n::msg::room::refused_rules_changed().into();
-    let first = hb.texts().into_iter().find(|t| said.starts_with(t.as_str()) && t.len() > 20);
-    assert!(first.is_some(), "{:?}", hb.texts());
-    // As the rules are now; Apply again saves the co-host's edit.
-    press(&mut hb, "Inc.boos");
-    press(&mut hb, "Apply");
-    t.settle(400, &mut [&mut ha, &mut hb]);
-    let next = t.server.borrow().state().next.rules.clone();
-    assert_eq!((next.difficulty, next.boos), (owners, !boos));
 }
 
 /// ui-screens-4 (fix round G1): the rooms' counts are of who can play.
@@ -7738,13 +6399,13 @@ fn a_tap_on_the_panels_head_words_opens_the_players() {
     assert_eq!(top(&h), "room-players");
 }
 
-/// Revision 18 (round TW1, B1, C1): the host's Host options have Twitch
-/// bans and Show my Twitch chat; a step that needs Twitch access not yet
+/// Revision 18 (round TW1, B1, C1): the host's This room (Host options'
+/// before round ST3) has Twitch bans and Show my Twitch chat; a step that needs Twitch access not yet
 /// connected starts the trip through Twitch (back to the room), and once
 /// connected it sets the room's setting, said to everyone; a member has
 /// no such rows.
 #[test]
-fn host_options_set_the_rooms_twitch_after_the_trip() {
+fn this_room_sets_the_rooms_twitch_after_the_trip() {
     use ddi_room::{Identity, TwitchMirror};
     let t = Three::new(false);
     let (ea, eb) = (env(), env());
@@ -7753,14 +6414,13 @@ fn host_options_set_the_rooms_twitch_after_the_trip() {
     let mut hb = online_select(&eb, &t.bob, songs_of(&["Bravo One"]), &orders);
     t.settle(400, &mut [&mut ha, &mut hb]);
     assert!(!t.bob.borrow().may_set_twitch());
-    open_players(&mut ha);
-    press(&mut ha, "HostOptions");
-    assert_eq!(top(&ha), "room-host");
+    use super::options_room::testing;
+    settings(&mut ha);
     // Show my Twitch chat is every host's (round TW7).
     t.settle(400, &mut [&mut ha, &mut hb]);
-    assert!(has(&ha, "Twitch bans") && has(&ha, "Show my Twitch chat"), "{:?}", ha.texts());
+    assert!(testing::has(&ea, "room.twitch_bans") && testing::has(&ea, "room.twitch_chat"));
     // No Twitch access yet: the step asks for the trip.
-    press(&mut ha, "Inc.twitchbans");
+    testing::step(&mut ha, &ea, "room.twitch_bans", 1);
     t.settle(400, &mut [&mut ha, &mut hb]);
     let trip = {
         let r = t.alice.borrow();
@@ -7786,7 +6446,8 @@ fn host_options_set_the_rooms_twitch_after_the_trip() {
     let set = t.server.borrow().state().twitch.clone().expect("set");
     assert_eq!(set.mirror, TwitchMirror::Bans);
     assert_eq!(t.bob.borrow().twitch().map(|t| t.mirror), Some(TwitchMirror::Bans));
-    assert!(has(&ha, "alice's Twitch bans and chat apply."), "{:?}", ha.texts());
+    testing::card(&mut ha, &ea, "room.twitch_bans");
+    assert!(says_words(&ha, "alice's Twitch bans and chat apply."), "{:?}", ha.texts());
 }
 
 /// Round TB (the maintainer, 2026-11-22: "Does the 'Twitch bans' work
@@ -7797,7 +6458,7 @@ fn host_options_set_the_rooms_twitch_after_the_trip() {
 /// chat" pressed within the room's round trip turned the bans off again.
 /// The rows show what was asked until the room says it.
 #[test]
-fn host_options_second_row_keeps_the_first_rows_change_in_flight() {
+fn this_rooms_second_twitch_row_keeps_the_first_rows_change_in_flight() {
     use ddi_room::{Identity, TwitchChat, TwitchMirror};
     let t = Three::new(false);
     let ea = env();
@@ -7807,19 +6468,18 @@ fn host_options_second_row_keeps_the_first_rows_change_in_flight() {
     t.server
         .borrow_mut()
         .grant_twitch(&Identity::new("dev:alice"), &["bans", "chat"]);
-    open_players(&mut ha);
-    press(&mut ha, "HostOptions");
-    assert_eq!(top(&ha), "room-host");
-    // Two presses in one frame: the room has not said the first yet.
-    ha.tap(PointerKind::Mouse, "Inc.twitchbans");
-    assert_eq!(said(&ha, "TwitchBans.Value"), "Bans", "the row shows what was asked");
-    ha.tap(PointerKind::Mouse, "Inc.twitchchat");
+    use super::options_room::testing;
+    settings(&mut ha);
+    // Two steps before the room has said the first.
+    testing::step(&mut ha, &ea, "room.twitch_bans", 1);
+    assert_eq!(testing::value(&mut ha, &ea, "room.twitch_bans"), "Bans", "the card shows what was asked");
+    testing::step(&mut ha, &ea, "room.twitch_chat", 1);
     t.settle(400, &mut [&mut ha]);
     t.settle(400, &mut [&mut ha]);
     let set = t.server.borrow().state().twitch.clone().expect("set");
     assert_eq!((set.mirror, set.chat), (TwitchMirror::Bans, TwitchChat::Emotes));
-    assert_eq!(said(&ha, "TwitchBans.Value"), "Bans");
-    assert_eq!(said(&ha, "TwitchChat.Value"), "Emotes");
+    assert_eq!(testing::value(&mut ha, &ea, "room.twitch_bans"), "Bans");
+    assert_eq!(testing::value(&mut ha, &ea, "room.twitch_chat"), "Emotes");
 }
 
 /// Desktop's online state over the fake room as `who` (round TB): the
@@ -7917,7 +6577,7 @@ fn desktop_person(
 /// for it. Two trips in a row each show their code over Host options, the
 /// home shows nothing of them, and both settings are made.
 #[test]
-fn desktops_second_twitch_trip_shows_its_code_over_host_options() {
+fn desktops_second_twitch_trip_shows_its_code_over_this_room() {
     use crate::state::online::tests::room::client;
     use crate::state::online::{Dest, SignIn};
     use ddi_room::{Identity, TwitchChat, TwitchMirror};
@@ -7961,24 +6621,23 @@ fn desktops_second_twitch_trip_shows_its_code_over_host_options() {
         }
     };
     settle(&mut h);
-    open_players(&mut h);
-    press(&mut h, "HostOptions");
-    assert_eq!(top(&h), "room-host");
+    use super::options_room::testing;
+    settings(&mut h);
     // Round RD: the room's chat asks nothing of its host: no trip.
-    press(&mut h, "Inc.twitchchat");
+    testing::step(&mut h, &env, "room.twitch_chat", 1);
     settle(&mut h);
-    assert_eq!(top(&h), "room-host", "the chat: no trip: {:?}", h.ui.layers());
+    assert_eq!(top(&h), "options", "the chat: no trip: {:?}", h.ui.layers());
     assert_eq!(attempts.get(), 0);
     let set = t.server.borrow().state().twitch.clone().expect("set");
     assert_eq!((set.mirror, set.chat), (TwitchMirror::Off, TwitchChat::Emotes));
     // A trip for each feature in turn, each as the person takes it.
-    for (row, feature, k, granted) in [
-        ("Inc.twitchbans", "bans", 1, vec!["bans"]),
-        ("Inc.twitchbans", "blocks", 2, vec!["bans", "blocks"]),
+    for (feature, k, granted) in [
+        ("bans", 1, vec!["bans"]),
+        ("blocks", 2, vec!["bans", "blocks"]),
     ] {
-        press(&mut h, row);
+        testing::step(&mut h, &env, "room.twitch_bans", 1);
         settle(&mut h);
-        assert_eq!(top(&h), "sign-in", "{feature}: its dialog over Host options: {:?}", h.ui.layers());
+        assert_eq!(top(&h), "sign-in", "{feature}: its dialog over This room: {:?}", h.ui.layers());
         let code = crate::state::online::api::grouped_code(&format!("ABC23{k}"));
         assert!(h.texts().iter().any(|s| s.contains(&code)), "{feature}: its code shown: {:?}", h.texts());
         assert_eq!(attempts.get(), k, "{feature}: one attempt");
@@ -7987,7 +6646,7 @@ fn desktops_second_twitch_trip_shows_its_code_over_host_options() {
         done.set(k);
         settle(&mut h);
         settle(&mut h);
-        assert_eq!(top(&h), "room-host", "{feature}: back on Host options: {:?}", h.ui.layers());
+        assert_eq!(top(&h), "options", "{feature}: back on This room: {:?}", h.ui.layers());
         assert_eq!(entered.get(), 0, "{feature}: no room entered again over it");
         assert!(matches!(online.borrow().sign_in_state(), SignIn::Idle));
     }
@@ -7997,7 +6656,7 @@ fn desktops_second_twitch_trip_shows_its_code_over_host_options() {
     // room closed: the home shown under it asks nothing (it once showed
     // its own sign-in dialog for a trip left so).
     t.server.borrow_mut().grant_twitch(&Identity::new("dev:alice"), &[]);
-    press(&mut h, "Dec.twitchbans");
+    testing::step(&mut h, &env, "room.twitch_bans", -1);
     settle(&mut h);
     assert_eq!(top(&h), "sign-in");
     assert_eq!(attempts.get(), 3);
@@ -8153,13 +6812,14 @@ fn desktops_private_room_asks_for_the_bans_at_creation_and_the_room_is_made_eith
         // Round RD2: canceled, the next room starts with the bans off
         // (the chat's choice untouched); allowed, nothing saved.
         assert_eq!(
-            Settings::load().room_twitch,
+            Settings::load().host_defaults().twitch,
             cancel.then_some(HostTwitch { mirror: TwitchMirror::Off, chat: TwitchChat::Emotes }),
             "cancel {cancel}"
         );
     }
-    // Host options' rows remembered for the next room, Off included; a
-    // room made asking for the bans without them says so once.
+    // A room's rows are not the next room's (round ST3: Battle → When you
+    // host is, and This room's Keep as my defaults); a room made asking
+    // for the bans without them says so once.
     ddi_platform::storage::install(Rc::new(ddi_platform::storage::MemoryStore::default()));
     let t = Three::new(false);
     t.server.borrow_mut().grant_twitch(&Identity::new("dev:alice"), &["bans"]);
@@ -8172,16 +6832,13 @@ fn desktops_private_room_asks_for_the_bans_at_creation_and_the_room_is_made_eith
     };
     settle(&t);
     t.alice.borrow_mut().choose_twitch(TwitchMirror::Bans, TwitchChat::Off);
-    assert_eq!(
-        Settings::load().room_twitch,
-        Some(HostTwitch { mirror: TwitchMirror::Bans, chat: TwitchChat::Off })
-    );
+    assert_eq!(Settings::load().host_defaults().twitch, None, "the room's alone");
     t.alice.borrow_mut().choose_twitch(TwitchMirror::Off, TwitchChat::Off);
-    assert_eq!(crate::state::twitch::host_wanted(), HostTwitch::default(), "Off counts");
+    assert_eq!(crate::state::twitch::host_wanted(), HOST_DEFAULT);
     // Bob may not change it: nothing remembered on his device.
     ddi_platform::storage::install(Rc::new(ddi_platform::storage::MemoryStore::default()));
     t.bob.borrow_mut().choose_twitch(TwitchMirror::Bans, TwitchChat::Emotes);
-    assert_eq!(Settings::load().room_twitch, None);
+    assert_eq!(Settings::load().host_defaults().twitch, None);
     let online = t.alice.borrow().online_link().unwrap().online().clone();
     online.borrow_mut().set_made(
         "Room000001",
@@ -8268,10 +6925,9 @@ fn a_canceled_trip_changes_nothing_and_says_so() {
     let orders = Orders::default();
     let mut ha = online_select(&ea, &t.alice, songs_of(&["Alpha One"]), &orders);
     t.settle(400, &mut [&mut ha]);
-    open_players(&mut ha);
-    press(&mut ha, "HostOptions");
+    settings(&mut ha);
     // (The bans: the room's chat asks no trip since round RD.)
-    press(&mut ha, "Inc.twitchbans");
+    super::options_room::testing::step(&mut ha, &ea, "room.twitch_bans", 1);
     t.settle(400, &mut [&mut ha]);
     let online = t.alice.borrow().online_link().unwrap().online().clone();
     online

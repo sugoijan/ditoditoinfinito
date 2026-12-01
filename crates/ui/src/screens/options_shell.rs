@@ -120,12 +120,174 @@ pub fn shell(
     platform: Rc<dyn OptionsPlatform>,
 ) -> OptionsShell {
     Rc::new(move |call, cx| {
+        if let OptionsCall::Tick = call {
+            return tick(&env, &model, &feed, cx);
+        }
         follow_hints(&model, cx);
         let data = call_with(&env, &model, &feed, &platform, call, true, cx);
         follow_hints(&model, cx);
         follow_level(&model, cx);
         data
     })
+}
+
+/// The question asked where Settings is left with the room's rules
+/// changed and not applied (round ST3), among the layers.
+pub const LEAVE_QUESTION: &str = "settings-room-leave";
+
+/// Broadcast when that question was answered Discard and leave: Settings
+/// leaves, nothing left to ask.
+pub const LEAVE_CONFIRMED: &str = "Options.RoomLeaveConfirmed";
+
+/// Settings left: what a find showed for the visit hidden again, the
+/// sample stopped, back to the screen that opened it.
+fn leave_now(model: &Rc<RefCell<OptionsModel>>, platform: &Rc<dyn OptionsPlatform>, cx: &mut Cx) {
+    model.borrow_mut().end_visit();
+    platform.sample(false, model.borrow().settings.volume, cx);
+    platform.leave(Leave::Back, cx);
+}
+
+/// A refusal the room holds (a change of This room's it refused, now or
+/// on its answer): said over Settings in the room's words, once.
+fn say_refusal(env: &Env, model: &Rc<RefCell<OptionsModel>>, cx: &mut Cx) {
+    let room = model.borrow().room.as_ref().map(|r| r.room.clone());
+    let Some(room) = room else {
+        return;
+    };
+    let why = room.borrow().refusal().cloned();
+    if let Some(why) = why {
+        super::room_dialogs::NoticeDialog::show_refusal(env.clone(), &room, &why, cx);
+    }
+}
+
+/// Each frame while This room shows (round ST3): a refusal said, the trip
+/// through Twitch a Twitch row asked for (desktop's dialog; the web leaves
+/// the page by itself), and the rows again where the room changed.
+fn tick(
+    env: &Env,
+    model: &Rc<RefCell<OptionsModel>>,
+    _feed: &OptionsFeed,
+    cx: &mut Cx,
+) -> Option<super::data::OptionsData> {
+    let room = model.borrow().room.as_ref().map(|r| r.room.clone())?;
+    // Over a dialog or a chooser: nothing said or opened under it.
+    if cx.is_current_screen() {
+        say_refusal(env, model, cx);
+        let trip = room.borrow_mut().take_twitch_trip();
+        if let Some(scopes) = trip {
+            let r = room.borrow();
+            if let Some(link) = r.online_link()
+                && link.online().borrow().platform() == crate::state::online::Platform::Desktop
+            {
+                let dialog = super::online_home::SignInDialog::connecting(
+                    env.clone(),
+                    link.online().clone(),
+                    crate::state::online::Dest::Room(link.room_id().to_string()),
+                    &scopes,
+                    None,
+                );
+                drop(r);
+                cx.overlay(dialog, true);
+            }
+        }
+    }
+    let changed = model.borrow_mut().room.as_mut().is_some_and(|r| r.refresh());
+    changed.then(|| model.borrow().data())
+}
+
+/// What a press of This room's (or When you host's CPU opponents') asks:
+/// Apply and restart's question, the roster's dialog.
+fn room_act(
+    env: &Env,
+    model: &Rc<RefCell<OptionsModel>>,
+    feed: &OptionsFeed,
+    act: super::options_room::RoomAct,
+    cx: &mut Cx,
+) {
+    use super::options_room::RoomAct;
+    match act {
+        RoomAct::Done | RoomAct::Nothing => {}
+        RoomAct::Restart => {
+            let (m, f) = (model.clone(), feed.clone());
+            let msg = ddi_l10n::msg::room::rules_restart_title();
+            cx.overlay(
+                ConfirmDialog::new(
+                    env.clone(),
+                    &msg,
+                    &ddi_l10n::msg::room::rules_restart_body(),
+                    &ddi_l10n::msg::room::rules_restart_confirm(),
+                    Rc::new(move |cx| {
+                        if let Some(room) = m.borrow_mut().room.as_mut() {
+                            room.restart();
+                        }
+                        send(&m, &f, cx);
+                    }),
+                )
+                .named(super::room_dialogs::RESTART_QUESTION),
+                true,
+            );
+        }
+        RoomAct::Roster { host: false } => {
+            let Some((room, draft, draws)) = model
+                .borrow()
+                .room
+                .as_ref()
+                .map(|r| (r.room.clone(), r.roster_draft(), r.draws))
+            else {
+                return;
+            };
+            let draft = Rc::new(RefCell::new(draft));
+            let (m, f, d) = (model.clone(), feed.clone(), draft.clone());
+            let done = Rc::new(move |cx: &mut Cx| {
+                if let Some(room) = m.borrow_mut().room.as_mut() {
+                    room.set_roster_draft(d.borrow().clone());
+                }
+                send(&m, &f, cx);
+            });
+            cx.overlay(
+                super::room_dialogs::RosterDialog::new(env.clone(), room, draft, draws, done),
+                true,
+            );
+        }
+        RoomAct::Roster { host: true } => {
+            // CPU practice's roster, on a practice room of its own for
+            // its limits (never one the player is in).
+            let now = ddi_platform::storage::now_ms() as u64;
+            let practice = Rc::new(RefCell::new(crate::state::room::RoomClient::new(now, now)));
+            let kept = model.borrow().settings.host_defaults().roster;
+            let most = usize::from(practice.borrow().max_cpus());
+            let roster = kept
+                .as_ref()
+                .and_then(|v| crate::state::cpu_roster::from_kept(v, now, most))
+                .unwrap_or_else(|| {
+                    crate::state::cpu_roster::starting(crate::state::room::STARTING_CPUS, now)
+                });
+            let rules = crate::state::cpu_roster::with_roster(
+                practice.borrow().state().next.rules.clone(),
+                roster,
+                1,
+            );
+            let draft = Rc::new(RefCell::new(rules));
+            let (m, f, d) = (model.clone(), feed.clone(), draft.clone());
+            let done = Rc::new(move |cx: &mut Cx| {
+                let roster = crate::state::cpu_roster::roster_of(&d.borrow(), 1);
+                {
+                    let mut model = m.borrow_mut();
+                    let mut defaults = model.settings.host_defaults();
+                    defaults.roster = Some(crate::state::cpu_roster::kept(&roster));
+                    model.settings.set_host_defaults(defaults);
+                    if !model.transient {
+                        model.settings.save();
+                    }
+                }
+                send(&m, &f, cx);
+            });
+            cx.overlay(
+                super::room_dialogs::RosterDialog::new(env.clone(), practice, draft, now, done),
+                true,
+            );
+        }
+    }
 }
 
 /// The rows, now, to the screen from a dialog.
@@ -195,11 +357,34 @@ fn call_with(
         OptionsCall::Leave
         | OptionsCall::Choose { .. }
         | OptionsCall::Index
-        | OptionsCall::Reveal { .. } => false,
+        | OptionsCall::Reveal { .. }
+        | OptionsCall::Tick => false,
     };
     if owned {
         platform.section_row(&call, cx);
         return data(&model.borrow());
+    }
+    // This room's rows: the room's answer said where it refused.
+    if let OptionsCall::Change { id, .. } | OptionsCall::Action { id, .. } = &call
+        && id.starts_with(super::options_room::PREFIX)
+    {
+        let id = id.clone();
+        let data = match call {
+            OptionsCall::Change { id, index } => {
+                model.borrow_mut().change(&id, index);
+                data(&model.borrow())
+            }
+            OptionsCall::Action { button, .. } => {
+                let act = model.borrow_mut().action(&id, button);
+                if let Act::Room(act) = act {
+                    room_act(env, model, feed, act, cx);
+                }
+                data(&model.borrow())
+            }
+            _ => None,
+        };
+        say_refusal(env, model, cx);
+        return data;
     }
     let act = match call {
         OptionsCall::Change { id, index } => {
@@ -275,12 +460,34 @@ fn call_with(
             return data(&model.borrow());
         }
         OptionsCall::Leave => {
-            // What a find showed for the visit is hidden again.
-            model.borrow_mut().end_visit();
-            platform.sample(false, model.borrow().settings.volume, cx);
-            platform.leave(Leave::Back, cx);
+            // The room's rules changed and not applied: asked first
+            // (round ST3).
+            let pending = model.borrow().room_pending();
+            if pending > 0 {
+                let m = model.clone();
+                cx.overlay(
+                    ConfirmDialog::new(
+                        env.clone(),
+                        &ddi_l10n::msg::options::room_leave_title(),
+                        &ddi_l10n::msg::options::room_leave_body(pending),
+                        &ddi_l10n::msg::options::room_leave_confirm(),
+                        Rc::new(move |cx| {
+                            if let Some(room) = m.borrow_mut().room.as_mut() {
+                                room.discard();
+                            }
+                            // Settings leaves once the question has gone.
+                            cx.broadcast(Message::new(LEAVE_CONFIRMED));
+                        }),
+                    )
+                    .named(LEAVE_QUESTION),
+                    true,
+                );
+                return None;
+            }
+            leave_now(model, platform, cx);
             return None;
         }
+        OptionsCall::Tick => return None,
         OptionsCall::Choose { id, area } => {
             // A row without pictures: its choices as plain tiles of words
             // (round ST2's interim chooser).
@@ -303,6 +510,10 @@ fn call_with(
     };
     match act {
         Act::Done => return data(&model.borrow()),
+        Act::Room(act) => {
+            room_act(env, model, feed, act, cx);
+            return data(&model.borrow());
+        }
         Act::Nothing => {}
         Act::Calibrate | Act::Demo { .. } | Act::Studio | Act::Experimental => {
             let volume = model.borrow().settings.volume;

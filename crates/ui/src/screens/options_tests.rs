@@ -779,20 +779,25 @@ fn a_tap_on_the_rows_empty_space_presses_nothing() {
     assert_eq!(r.state.borrow().value, "Disconnect");
     assert_eq!(r.state.borrow().option_also, "General");
     let clip = r.h.ui.bounds("RowsClip").expect("the rows");
-    let bottom = (0..40)
-        .filter_map(|i| r.h.ui.bounds(&format!("Option{i}")))
-        .map(|b| b[3])
-        .fold(clip[1], f32::max);
-    // (Round TU's Terms of use row left 34 px there at this size.)
+    let at = r
+        .state
+        .borrow()
+        .option_rows
+        .iter()
+        .position(|id| id == "twitch")
+        .unwrap();
+    // The last card alone on its line (Battle runs on past the screen
+    // since round ST3's When you host): the line's empty space beside it.
+    let card = r.h.ui.bounds(&format!("Option{at}")).expect("its card");
     assert!(
-        clip[3] - bottom > 24.0,
-        "room under the rows: {clip:?} {bottom}"
+        clip[2] - card[2] > 200.0,
+        "room beside the last card: {clip:?} {card:?}"
     );
-    // Under the last row, and far to the right of the focused one's
-    // buttons: the rows keep the focus, and nothing is pressed.
+    // Beside the last card, far to the right of its buttons: the rows
+    // keep the focus, and nothing is pressed.
     r.h.tap_at(
         PointerKind::Mouse,
-        [(clip[0] + clip[2]) / 2.0, (bottom + clip[3]) / 2.0],
+        [(card[2] + clip[2]) / 2.0, (card[1] + card[3]) / 2.0],
     );
     r.h.run(0.1);
     assert_ne!(r.top(), "confirm", "nothing pressed");
@@ -2789,7 +2794,11 @@ fn every_basic_switch_without_a_chooser_has_a_drawing() {
     for m in super::options_levels::tests::fullest() {
         let d = m.data_at(Level::Basic);
         for o in d.sections.iter().flat_map(|s| &s.options) {
-            if super::options::cards::is_switch(o) && !d.choosers.contains(&o.id) {
+            // (A room's rules and When you host's in words for now, round
+            // ST3: their On/Off tiles are the pictures' backlog.)
+            let room = o.id.starts_with(super::options_room::PREFIX)
+                || o.id.starts_with(super::options_room::HOST_PREFIX);
+            if super::options::cards::is_switch(o) && !d.choosers.contains(&o.id) && !room {
                 assert!(
                     super::options_cards_art::toggle(&o.id).is_some(),
                     "{}: no drawing",

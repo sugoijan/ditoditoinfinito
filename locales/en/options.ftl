@@ -174,9 +174,16 @@ options-about-songs = { $platform ->
     [web] The countdown before a song and more charts to play
    *[desktop] The countdown before a song, more charts, and where songs come from
 }
-# Opponents' fields, a room's songs ahead and a host's Twitch chat.
+# Opponents' fields, a room's songs ahead, a host's Twitch chat, and what
+# a new room of the player's starts with (When you host).
 options-section-multiplayer = Battle
-options-about-multiplayer = During a stage, a room's songs, and Twitch chat
+options-about-multiplayer = During a stage, a room's songs, Twitch chat, and your rules when you host
+# Round ST3: the first section while the player is in a room (an online
+# room or CPU practice): the room's rules and settings as they are now,
+# and the player's own part in it. Gone once they leave the room.
+options-section-room = This room
+# Its tile's line on Settings' home.
+options-about-room = The room's rules and settings, and your part in it
 # Show advanced settings, the language, the menus, the play history,
 # Twitch access, the privacy note, the resets and troubleshooting.
 options-section-general = General
@@ -236,6 +243,21 @@ options-group-troubleshooting = Troubleshooting
 # The last group of a section: settings whose home is another section,
 # shown here too (the same setting: a change shows in both places).
 options-group-also = From other sections
+# Round ST3, This room: the rules of the room's matches (Stages, Timing
+# difficulty, Attacks…), applied together with the bar under them.
+options-group-match-rules = Match rules
+# This room: what the room does (If the host leaves, Who can add songs,
+# Twitch, the audience); each change takes effect at once.
+options-group-room-settings = Room settings
+# This room: the player's own part (Play or watch, their attack policy).
+options-group-you = You
+# Under Battle: the match rules a new room of the player's starts with.
+options-group-host-rules = When you host: match rules
+# Under Battle: the room settings a new room of the player's starts with.
+options-group-host-room = When you host: room settings
+# This room's last group: what copies the room's rules to the player's
+# own defaults (the groups above named "When you host" under Battle).
+options-group-host-keep = When you host
 
 ## Settings' home: a tile a section, the level's tile, and the find field
 ## at the top that finds a setting by its name as it is typed.
@@ -1682,3 +1704,82 @@ options-chooser-behind-lead = How bright the song's background is, and how much 
 # game cannot draw: a plain outline with these words in it (about 24
 # characters, on two lines at most).
 options-chooser-system-pointer = Your system's pointer
+
+## Round ST3: This room (the first section while the player is in a room)
+## and Battle → When you host (what a new room of theirs starts with).
+## The rows reuse the room's own words (room.ftl, room-rules-* and
+## room-host-*); these are the words they had none for.
+
+# This room, a card: whether the player plays the room's stages or only
+# watches them (its values are room-intent-play and room-intent-watch).
+options-room-intent = Play or watch
+# This room, a card: copies the room's rules and settings to the player's
+# defaults (Settings → Battle → When you host). About 24 letters.
+options-room-keep = Keep as my defaults
+# Its button (about 10 letters).
+options-room-keep-button = Keep
+# What the card does, in a sentence under the cards.
+options-room-keep-description = Copies this room's match rules and room settings to Settings → Battle → When you host, which the next room you make starts with. A rule changed here never becomes your default by itself.
+# The header's line once pressed.
+options-room-kept = Kept as your defaults for the rooms you host.
+# The bar under the room's match rules while changes wait to be applied:
+# how many, and from where they apply.
+# Variables:
+#   $count (Number) - how many rules were changed and not applied yet
+#   $number (Number) - the stage they apply from
+options-room-pending-from = { $count ->
+    [one] 1 change waits · applies from stage { $number }
+   *[other] { $count } changes wait · apply from stage { $number }
+}
+# The same, where they apply to the next match (between matches: the
+# match the next song starts).
+# Variables:
+#   $count (Number) - how many rules were changed and not applied yet
+options-room-pending-next = { $count ->
+    [one] 1 change waits · applies to the next match
+   *[other] { $count } changes wait · apply to the next match
+}
+# The bar's button that throws the changes away, the room's rules shown
+# as they are again (about 10 letters).
+options-room-discard = Discard
+# A rule card the player may not change (only the room's host and
+# co-hosts may): under its value.
+options-room-hosts-only = The room's hosts change this.
+# A room setting only the room's owner may change: under its value.
+options-room-owner-only = The room's host changes this.
+# The CPU opponents card's button: opens the list of CPU players, where
+# they are added and removed (about 10 letters).
+options-room-cpus-change = Change…
+# The CPU opponents card's value.
+# Variables:
+#   $count (Number) - how many CPU players
+options-room-cpus-count = { $count ->
+    [0] None
+    [one] 1 CPU
+   *[other] { $count } CPUs
+}
+# Battle → When you host, the CPU opponents card's sentence: CPU practice
+# keeps its own CPU players.
+options-host-cpus-about = CPU practice starts with these CPU opponents: the ones its last room was left with.
+# The question when Settings is left with changes to the room's rules
+# not applied.
+options-room-leave-title = Leave without applying?
+# Variables:
+#   $count (Number) - how many rules were changed and not applied
+options-room-leave-body = { $count ->
+    [one] The rule you changed is not applied yet. Leaving throws the change away.
+   *[other] The { $count } rules you changed are not applied yet. Leaving throws the changes away.
+}
+# Its button that leaves and throws the changes away.
+options-room-leave-confirm = Discard and leave
+# Under the cards, what each of these does where the room's own words say
+# nothing (This room's and When you host's cards).
+options-room-stages-description = How many songs a match has: each song is a stage.
+options-room-boos-description = On: a press where there is no note counts against the player who made it, for everyone alike.
+options-room-list-size-description = How many songs the room's list holds.
+options-room-when-full-description = What adding a song to a full list does: the oldest song not in use goes to make room, or new songs are refused.
+options-room-twitch-bans-description = Keeps out of the room the people banned on your Twitch channel (and, with Bans and blocks, those you blocked). It asks Twitch for your permission first.
+options-room-intent-description = Play: you play the room's stages. Watch only: you watch them and take no player's place.
+options-room-cpus-description = The CPU players who join the room's matches.
+
+options-room-audience-description = The people who watch the room's stages by its audience link. Closing the audience sends everyone watching away and lets nobody in.

@@ -94,6 +94,7 @@ mod options_cards_art;
 pub mod options_model;
 #[cfg(not(target_arch = "wasm32"))]
 pub mod options_plugins;
+pub mod options_room;
 pub mod options_shell;
 pub mod options_tree;
 #[cfg(test)]
@@ -117,6 +118,8 @@ pub mod room_reveal;
 mod room_tests;
 #[cfg(test)]
 mod room_place_tests;
+#[cfg(test)]
+mod room_settings_tests;
 #[cfg(test)]
 mod results_stage_tests;
 pub mod sample;

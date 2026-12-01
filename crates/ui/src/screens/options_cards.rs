@@ -168,8 +168,10 @@ pub(super) fn card_name(i: usize) -> String {
 }
 
 /// A row is the count's strip.
+/// A row is the count's strip, or This room's bar under its match rules
+/// (round ST3).
 fn is_strip(o: &OptionDef) -> bool {
-    o.id.starts_with(CHANGED)
+    o.id.starts_with(CHANGED) || o.id == super::super::options_room::APPLY
 }
 
 /// Whether a row is a switch Off and On, in the language shown.
@@ -842,11 +844,16 @@ impl OptionsScreen {
         };
         let value_y = if two { 58.0 } else { 50.0 };
         match &o.kind {
+            // A card read alone (round ST3) shows no buttons to press.
+            OptionKind::Actions(_) if o.locked => {
+                inner.extend(self.card_buttons(i, o, &[], [w, h], tx));
+            }
             OptionKind::Actions(buttons) => {
                 inner.extend(self.card_buttons(i, o, buttons, [w, h], tx));
             }
             kind => {
-                let numbers = matches!(kind, OptionKind::Stepper(_) | OptionKind::Slider(_));
+                let numbers =
+                    !o.locked && matches!(kind, OptionKind::Stepper(_) | OptionKind::Slider(_));
                 // Minus and plus at its right where it is a number.
                 let room = if numbers { tw - 64.0 } else { tw };
                 let size = if art.is_none() && !numbers { 20.0 } else { 17.0 };

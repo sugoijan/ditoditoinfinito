@@ -130,9 +130,9 @@ fn a_practice_rooms_place_holds_through_pop_ups_a_rebuild_and_a_stage() {
     assert_eq!(place.0, "p1s5");
     assert_eq!(place.1.as_deref(), Some("Medium 6"));
     assert_eq!(place.3, ["Bundled songs", "Pack B"]);
-    for name in ["Room.Rules", super::select::PANEL_HEAD, "More"] {
+    for name in [super::select::ROOM_SETTINGS, super::select::PANEL_HEAD, "More"] {
         h.tap(PointerKind::Mouse, name);
-        h.run(0.5);
+        h.run(0.6);
         assert_ne!(top(&h), "select", "{name} opened");
         close(&mut h);
         assert_eq!(shown(&env), place, "after {name}");
@@ -144,13 +144,13 @@ fn a_practice_rooms_place_holds_through_pop_ups_a_rebuild_and_a_stage() {
         assert_eq!(top(&h), "select");
         assert_eq!(shown(&env), place, "after L");
     }
-    // Rules applied (a stage more).
-    h.tap(PointerKind::Mouse, "Room.Rules");
-    h.run(0.5);
-    h.tap(PointerKind::Mouse, "Inc.stages");
-    h.run(0.2);
-    h.tap(PointerKind::Mouse, "Apply");
-    h.run(0.5);
+    // Rules applied in Settings → This room (a stage more).
+    h.tap(PointerKind::Mouse, super::select::ROOM_SETTINGS);
+    h.run(0.6);
+    super::options_room::testing::step(&mut h, &env, "room.stages", 1);
+    super::options_room::testing::press(&mut h, &env, super::options_room::APPLY, 1);
+    h.key("Escape", "Escape");
+    h.run(0.6);
     assert_eq!(top(&h), "select");
     assert_eq!(room.borrow().rules().stages, 5, "applied");
     assert_eq!(shown(&env), place, "after Rules applied");

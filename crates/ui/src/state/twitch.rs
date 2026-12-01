@@ -212,15 +212,18 @@ pub const HOST_DEFAULT: HostTwitch = HostTwitch {
 /// only as far as the host's Twitch access grants it.
 pub fn host_wanted() -> HostTwitch {
     crate::state::settings::Settings::cached()
-        .room_twitch
-        .unwrap_or(HOST_DEFAULT)
+        .host_defaults()
+        .twitch_or_default()
 }
 
-/// The host left Host options' rows at `choice`: the next room starts so.
+/// The next room starts with `choice` (Settings → Battle → When you host
+/// since round ST3, `crate::state::hosting`).
 pub fn remember_host_choice(choice: HostTwitch) {
     let mut s = crate::state::settings::Settings::load();
-    if s.room_twitch != Some(choice) {
-        s.room_twitch = Some(choice);
+    let mut d = s.host_defaults();
+    if d.twitch != Some(choice) {
+        d.twitch = Some(choice);
+        s.set_host_defaults(d);
         s.save();
     }
 }
@@ -232,7 +235,7 @@ pub fn remember_host_choice(choice: HostTwitch) {
 /// permission).
 pub fn remember_host_mirror(mirror: ddi_room::TwitchMirror) {
     let s = crate::state::settings::Settings::load();
-    let chat = s.room_twitch.unwrap_or(HOST_DEFAULT).chat;
+    let chat = s.host_defaults().twitch_or_default().chat;
     remember_host_choice(HostTwitch { mirror, chat });
 }
 

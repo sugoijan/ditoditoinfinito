@@ -41,7 +41,7 @@ room-sign-in-for-private = Private rooms are invite-only and are played as your 
 # Round RD: the same dialog's text where the sign-in also asks Twitch for
 # what a new room's "Twitch bans" needs (a new room starts with them on;
 # Host options is the room's dialog where they are turned off).
-room-sign-in-for-private-host = Private rooms are invite-only and are played as your Twitch identity. Sign in with Twitch to make one. Twitch will also ask to let the game see who is banned or timed out in your channel, so they are kept out of your room (Host options → Twitch bans).
+room-sign-in-for-private-host = Private rooms are invite-only and are played as your Twitch identity. Sign in with Twitch to make one. Twitch will also ask to let the game see who is banned or timed out in your channel, so they are kept out of your room (Settings → This room → Twitch bans).
 
 # The sign-in dialog's text when opened from the footer's Sign in.
 room-sign-in-for-account = Sign in with Twitch to make private rooms and join invites. CPU practice needs no account.
@@ -113,6 +113,10 @@ room-stage-empty = No song yet
 
 # The header's buttons.
 room-rules = Rules
+# Round ST3: the room's button (a footer link beside Settings; on a
+# phone an item of More) that opens Settings on This room: the room's
+# rules, its settings and the player's own part (about 16 letters).
+room-room-settings = Room settings
 
 # Buttons: the stage's prompt's Ready, More's Stop match (about 16 letters each).
 room-ready = Ready
@@ -604,12 +608,15 @@ room-leave = Leave room
 ## passed on to someone else or closes, by a setting of the room's that
 ## its host chooses. The host can make other players co-hosts (who help
 ## run the room) and hand the room over to one of them ("Make host").
-## These are in the "Host options" pop-up, opened from the Players
-## pop-up by the host alone.
+## The setting is in Settings → This room (round ST3; the room's
+## "Host options" pop-up before); making co-hosts and the host is in the
+## "Roles" pop-up, opened from the Players pop-up by the host alone.
 
-# A button at the bottom of the Players pop-up (the host's alone, about
-# 14 letters), and the title of the pop-up it opens.
-room-host-options = Host options
+# A button at the bottom of the Players pop-up (the host's, and a
+# co-host's where someone may be let play; about 14 letters), and the
+# title of the pop-up it opens: each other person with Make co-host (or
+# Remove co-host, or Let play) and Make host.
+room-roles = Roles
 
 # A row's label in Host options (about 22 letters): what the room does
 # when its host leaves it or stays disconnected. Its value is one of the

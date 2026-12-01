@@ -568,6 +568,7 @@ fn row(
         group: String::new(),
         lead: String::new(),
         also: None,
+        locked: false,
     }
 }
 

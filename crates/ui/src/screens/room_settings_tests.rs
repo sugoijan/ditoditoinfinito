@@ -1,0 +1,569 @@
+//! Round ST3: a room's rules and settings in Settings (This room, the
+//! Apply bar, When you host), over CPU practice and the fake online room,
+//! driven as a person would (`super::options_room::testing`).
+
+use std::cell::RefCell;
+use std::rc::Rc;
+
+use super::options_room::{APPLY, CPUS, KEEP, SECTION, testing};
+use super::room_tests::{Three, online_select, said, songs_of};
+use super::test_kit::{Orders, env, harness, shell, there, top};
+use super::{Env, sample};
+use crate::PointerKind;
+use crate::state::room::{RoomClient, SharedRoom};
+use crate::state::settings::Settings;
+use crate::testing::Harness;
+use ddi_room::{Charts, HostLeaves, MatchDifficulty, PointsBias};
+
+/// A fresh store: the settings as a new player's.
+fn fresh() {
+    ddi_platform::storage::install(Rc::new(ddi_platform::storage::MemoryStore::default()));
+}
+
+/// CPU practice's song select, on a harness of its own.
+fn practice(env: &Env) -> (SharedRoom, Harness) {
+    let room = RoomClient::shared(0, 1);
+    room.borrow_mut().set_rules_seen(true);
+    let orders = Orders::default();
+    let mut h = harness();
+    h.push(
+        sample::room_select(env, room.clone(), songs_of(&["Alpha One"]))
+            .with_room(room.clone(), shell(&room, &orders)),
+    );
+    h.run(0.5);
+    (room, h)
+}
+
+/// The room's button: Settings on This room.
+fn open(h: &mut Harness, env: &Env) {
+    h.tap(PointerKind::Mouse, super::select::ROOM_SETTINGS);
+    h.run(0.6);
+    assert_eq!(top(h), "options", "{:?}", h.ui.layers());
+    assert_eq!(env.state.borrow().section, SECTION);
+}
+
+/// What the bar under the match rules says (none: no bar).
+fn bar(h: &mut Harness, env: &Env) -> Option<String> {
+    h.run(0.05);
+    if !testing::has(env, APPLY) {
+        return None;
+    }
+    let i = super::options_room::card_index(env, APPLY);
+    Some(said(h, &format!("Option{i}.Label0")))
+}
+
+/// Whether row `id`'s card is marked changed.
+fn marked(h: &Harness, env: &Env, id: &str) -> bool {
+    let i = super::options_room::card_index(env, id);
+    there(h, &format!("Option{i}.Changed"))
+}
+
+/// Whether row `id`'s card is read and never opened.
+fn locked(env: &Env, id: &str) -> bool {
+    // A locked card's value has no minus and plus, and Enter on it opens
+    // nothing: read from the model through the screen's rows.
+    let rows = env.state.borrow().option_rows.clone();
+    assert!(rows.iter().any(|r| r == id), "no card {id}: {rows:?}");
+    LOCKED.with(|l| l.borrow().contains(&id.to_string()))
+}
+
+thread_local! {
+    /// The locked rows of the last data looked at ([`look`]).
+    static LOCKED: RefCell<Vec<String>> = const { RefCell::new(Vec::new()) };
+}
+
+/// The locked rows of This room as `room`'s model makes them now.
+fn look(room: &SharedRoom) {
+    let model = super::options_model::OptionsModel::new(
+        Settings::load(),
+        super::options_model::World::default(),
+    )
+    .with_room(room.clone());
+    let d = model.data();
+    let ids = d
+        .sections
+        .iter()
+        .flat_map(|s| &s.options)
+        .filter(|o| o.locked)
+        .map(|o| o.id.clone())
+        .collect();
+    LOCKED.with(|l| *l.borrow_mut() = ids);
+}
+
+/// The room's button (and R) opens Settings on This room, Back returns to
+/// the room; out of a room Settings has no This room.
+#[test]
+fn the_rooms_button_opens_this_room_and_back_returns() {
+    fresh();
+    let env = env();
+    let (_room, mut h) = practice(&env);
+    assert!(there(&h, super::select::ROOM_SETTINGS));
+    open(&mut h, &env);
+    // Practice: the match rules, the CPUs, the player's own part and Keep;
+    // no room settings (nothing of an online room's).
+    for id in ["room.stages", "room.difficulty", "room.charts", CPUS, "room.intent", KEEP] {
+        assert!(testing::has(&env, id), "{id}");
+    }
+    assert!(!testing::has(&env, "room.host_leaves"));
+    assert_eq!(testing::value(&mut h, &env, "room.stages"), "4");
+    assert_eq!(testing::value(&mut h, &env, "room.charts"), "Adaptive");
+    assert_eq!(testing::value(&mut h, &env, "room.attacks"), "On");
+    assert_eq!(bar(&mut h, &env), None, "nothing waits");
+    h.key("Escape", "Escape");
+    h.run(0.6);
+    assert_eq!(top(&h), "select");
+    h.key("KeyR", "r");
+    h.run(0.6);
+    assert_eq!(top(&h), "options");
+    assert_eq!(env.state.borrow().section, SECTION);
+    h.key("Escape", "Escape");
+    h.run(0.6);
+    assert_eq!(top(&h), "select");
+    // Settings out of a room: no This room.
+    let d = super::options_model::OptionsModel::new(
+        Settings::load(),
+        super::options_model::World::default(),
+    )
+    .data();
+    assert!(!d.sections.iter().any(|s| s.id == SECTION));
+}
+
+/// The hidden option (`Settings::multiplayer_rules_first`) opens This
+/// room by itself on entering, where it opened the Rules pop-up.
+#[test]
+fn the_hidden_option_opens_this_room_on_entering() {
+    fresh();
+    let mut settings = Settings::load();
+    settings.multiplayer_rules_first = true;
+    settings.save();
+    let env = env();
+    let mut h = harness();
+    h.push(sample::start_screen(&env, false));
+    h.run(0.3);
+    h.key("a", "a");
+    h.key("ArrowDown", "ArrowDown");
+    h.key("Enter", "Enter");
+    h.run(0.5);
+    assert_eq!(top(&h), "multiplayer");
+    h.tap(PointerKind::Mouse, "Choice.practice");
+    h.run(1.2);
+    assert_eq!(top(&h), "options", "{:?}", h.ui.layers());
+    assert_eq!(env.state.borrow().section, SECTION);
+    h.key("Escape", "Escape");
+    h.run(0.6);
+    assert_eq!(top(&h), "select");
+    // Not again while the player stays.
+    h.run(0.6);
+    assert_eq!(top(&h), "select");
+}
+
+/// Rules are held until Apply: each change marked, the bar saying how
+/// many wait and where; Discard puts the room's back; Apply sends them as
+/// one change.
+#[test]
+fn rules_are_held_marked_and_applied_together() {
+    fresh();
+    let env = env();
+    let (room, mut h) = practice(&env);
+    open(&mut h, &env);
+    testing::step(&mut h, &env, "room.difficulty", 1);
+    testing::step(&mut h, &env, "room.points", 1);
+    assert_eq!(testing::value(&mut h, &env, "room.difficulty"), "Hard");
+    assert_eq!(testing::value(&mut h, &env, "room.points"), "Medium");
+    // Nothing sent yet.
+    assert_eq!(room.borrow().state().next.rules.difficulty, MatchDifficulty::Normal);
+    assert_eq!(
+        bar(&mut h, &env).as_deref(),
+        Some("2 changes wait · apply to the next match")
+    );
+    assert!(marked(&h, &env, "room.difficulty") && marked(&h, &env, "room.points"));
+    assert!(!marked(&h, &env, "room.boos"));
+    assert_eq!(env.state.borrow().cards.as_ref().map(|c| c.columns), Some(4));
+    // Apply (the bar's last button).
+    testing::press(&mut h, &env, APPLY, 1);
+    let rules = room.borrow().state().next.rules.clone();
+    assert_eq!((rules.difficulty, rules.points), (MatchDifficulty::Hard, PointsBias::Medium));
+    assert_eq!(bar(&mut h, &env), None);
+    assert!(!marked(&h, &env, "room.difficulty"));
+    // Discard: the room's again.
+    testing::step(&mut h, &env, "room.boos", 1);
+    assert_eq!(testing::value(&mut h, &env, "room.boos"), "On");
+    assert_eq!(bar(&mut h, &env).as_deref(), Some("1 change waits · applies to the next match"));
+    testing::press(&mut h, &env, APPLY, 0);
+    assert_eq!(testing::value(&mut h, &env, "room.boos"), "Off");
+    assert!(!room.borrow().state().next.rules.boos);
+    assert_eq!(bar(&mut h, &env), None);
+}
+
+/// Attacks at once and Shocks per attack show under Attacks while they
+/// are On (Three and Four by default); Charts is Adaptive in practice; an
+/// online room that does not play live has neither, read as such.
+#[test]
+fn the_attacks_rows_follow_attacks_and_rules_a_room_lacks_are_read() {
+    fresh();
+    let env = env();
+    let (_room, mut h) = practice(&env);
+    open(&mut h, &env);
+    assert_eq!(testing::value(&mut h, &env, "room.at_once"), "3");
+    assert_eq!(testing::value(&mut h, &env, "room.shocks"), "4");
+    testing::step(&mut h, &env, "room.attacks", -1);
+    assert_eq!(testing::value(&mut h, &env, "room.attacks"), "Off");
+    assert!(!testing::has(&env, "room.at_once") && !testing::has(&env, "room.shocks"));
+    testing::step(&mut h, &env, "room.attacks", 1);
+    assert!(testing::has(&env, "room.at_once"));
+    // An online room that does not play live.
+    let t = Three::new(false);
+    let ea = env_online();
+    let orders = Orders::default();
+    let mut ha = online_select(&ea, &t.alice, songs_of(&["Alpha One"]), &orders);
+    t.settle(400, &mut [&mut ha]);
+    open(&mut ha, &ea);
+    assert_eq!(
+        testing::value(&mut ha, &ea, "room.attacks"),
+        "Off · not in online rooms yet"
+    );
+    assert_eq!(
+        testing::value(&mut ha, &ea, "room.charts"),
+        "As picked · not in online rooms yet"
+    );
+    look(&t.alice);
+    assert!(locked(&ea, "room.attacks") && locked(&ea, "room.charts"));
+    assert!(!locked(&ea, "room.difficulty"));
+}
+
+/// Another environment of the same kind (a second screen's).
+fn env_online() -> Env {
+    env()
+}
+
+/// The CPU opponents' card opens their roster: Add random and remove, the
+/// change held and applied with the rules; the roster kept for the next
+/// practice room, as before.
+#[test]
+fn the_cpu_card_opens_the_roster_held_with_the_rules() {
+    fresh();
+    let env = env();
+    let (room, mut h) = practice(&env);
+    open(&mut h, &env);
+    assert_eq!(testing::value_note(&mut h, &env, CPUS), "3 CPUs");
+    testing::press(&mut h, &env, CPUS, 0);
+    assert_eq!(top(&h), "room-roster");
+    assert!(there(&h, "Remove.2") && !there(&h, "Remove.3"));
+    h.tap(PointerKind::Mouse, "AddRandom");
+    h.run(0.3);
+    assert!(there(&h, "Remove.3"));
+    h.tap(PointerKind::Mouse, "AddCustom");
+    h.run(0.3);
+    assert_eq!(top(&h), "room-add-cpus");
+    h.key("Escape", "Escape");
+    h.run(0.3);
+    h.tap(PointerKind::Mouse, "Remove.0");
+    h.run(0.3);
+    h.tap(PointerKind::Mouse, "AddRandom");
+    h.run(0.3);
+    h.tap(PointerKind::Mouse, "Done");
+    h.run(0.4);
+    assert_eq!(top(&h), "options");
+    assert_eq!(testing::value_note(&mut h, &env, CPUS), "4 CPUs");
+    assert_eq!(bar(&mut h, &env).as_deref(), Some("1 change waits · applies to the next match"));
+    assert_eq!(room.borrow().rules().cpu.roster.len(), 3, "held");
+    testing::press(&mut h, &env, APPLY, 1);
+    let kept = crate::state::cpu_roster::roster_of(room.borrow().rules(), 1);
+    assert_eq!(kept.len(), 4);
+    // The next practice room starts with it (CPU practice's own roster,
+    // kept apart as before).
+    let next = RoomClient::practice(0, 7);
+    let names = |r: &[ddi_room::OpponentSpec]| r.iter().map(|s| s.name.clone()).collect::<Vec<_>>();
+    assert_eq!(
+        names(&crate::state::cpu_roster::roster_of(next.rules(), 1)),
+        names(&kept)
+    );
+}
+
+/// During a match: where changes apply (a later stage, or the next
+/// match), a stage's own rules alone changing from a later stage, the
+/// bar saying where; Apply lands them there; Apply and restart asks once,
+/// then stops the match.
+#[test]
+fn during_a_match_changes_apply_from_a_later_stage_the_next_match_or_by_restart() {
+    fresh();
+    let env = env();
+    let (room, mut h) = practice(&env);
+    let data = songs_of(&["Alpha One"]);
+    let song = data.songs[0].clone();
+    room.borrow_mut().pick(&song, &song.charts[0]).unwrap();
+    h.run(0.5);
+    // The stage's prompt over the room; Settings from the room under it.
+    while top(&h) != "select" {
+        h.key("Escape", "Escape");
+        h.run(0.5);
+    }
+    open(&mut h, &env);
+    assert_eq!(testing::value(&mut h, &env, "room.dest"), "From stage 2");
+    look(&room);
+    assert!(locked(&env, "room.stages") && locked(&env, CPUS));
+    assert!(!locked(&env, "room.difficulty"));
+    testing::step(&mut h, &env, "room.difficulty", 1);
+    assert_eq!(
+        bar(&mut h, &env).as_deref(),
+        Some("1 change waits · applies from stage 2")
+    );
+    testing::press(&mut h, &env, APPLY, 2);
+    let second = room.borrow().stages()[1].id;
+    assert_eq!(
+        room.borrow().rules_for_stage(second).map(|r| r.difficulty),
+        Some(MatchDifficulty::Hard)
+    );
+    assert_eq!(room.borrow().state().next.rules.difficulty, MatchDifficulty::Normal);
+    // The next match: Stages too.
+    testing::step(&mut h, &env, "room.dest", 1);
+    assert_eq!(testing::value(&mut h, &env, "room.dest"), "Next match");
+    testing::step(&mut h, &env, "room.stages", 1);
+    assert_eq!(bar(&mut h, &env).as_deref(), Some("1 change waits · applies to the next match"));
+    testing::press(&mut h, &env, APPLY, 2);
+    assert_eq!(room.borrow().state().next.rules.stages, 5);
+    assert!(room.borrow().state().phase.kind().match_running());
+    // Apply and restart: asked once.
+    testing::step(&mut h, &env, "room.boos", 1);
+    testing::press(&mut h, &env, APPLY, 0);
+    assert_eq!(top(&h), super::room_dialogs::RESTART_QUESTION);
+    h.tap(PointerKind::Mouse, "Confirm");
+    h.run(0.5);
+    assert!(!room.borrow().state().phase.kind().match_running(), "stopped");
+    assert!(room.borrow().state().next.rules.boos);
+}
+
+/// Who may change what is the room's: its owner every card; a co-host the
+/// rules and none of the owner's settings; a member reads every card and
+/// opens none, with no bar; and every screen follows what the host
+/// applied without opening it again.
+#[test]
+fn each_member_reads_the_cards_and_changes_what_the_room_lets_them() {
+    fresh();
+    let t = Three::new(true);
+    let (ea, eb, ec) = (env(), env(), env());
+    let orders = Orders::default();
+    let mut ha = online_select(&ea, &t.alice, songs_of(&["Alpha One"]), &orders);
+    let mut hb = online_select(&eb, &t.bob, songs_of(&["Bravo One"]), &orders);
+    let mut hc = online_select(&ec, &t.carol, songs_of(&["Charlie One"]), &orders);
+    t.settle(400, &mut [&mut ha, &mut hb, &mut hc]);
+    for (h, e) in [(&mut ha, &ea), (&mut hb, &eb), (&mut hc, &ec)] {
+        open(h, e);
+    }
+    look(&t.alice);
+    assert!(!locked(&ea, "room.difficulty") && !locked(&ea, "room.host_leaves"));
+    look(&t.bob);
+    assert!(!locked(&eb, "room.difficulty"), "a co-host edits the rules");
+    assert!(locked(&eb, "room.host_leaves"), "the owner's");
+    look(&t.carol);
+    for id in ["room.stages", "room.difficulty", "room.points", "room.host_leaves"] {
+        assert!(locked(&ec, id), "{id}");
+    }
+    assert!(!locked(&ec, "room.intent"), "her own part");
+    assert_eq!(
+        testing::value_note(&mut hc, &ec, "room.difficulty"),
+        "The room's hosts change this."
+    );
+    // A member's minus and plus change nothing.
+    testing::step(&mut hc, &ec, "room.difficulty", 1);
+    assert_eq!(testing::value(&mut hc, &ec, "room.difficulty"), "Normal");
+    assert_eq!(bar(&mut hc, &ec), None);
+    // The host applies; everyone's cards follow.
+    testing::step(&mut ha, &ea, "room.difficulty", 1);
+    testing::press(&mut ha, &ea, APPLY, 1);
+    t.settle(400, &mut [&mut ha, &mut hb, &mut hc]);
+    t.settle(400, &mut [&mut ha, &mut hb, &mut hc]);
+    assert_eq!(
+        t.server.borrow().state().next.rules.difficulty,
+        MatchDifficulty::Hard
+    );
+    for (h, e) in [(&mut ha, &ea), (&mut hb, &eb), (&mut hc, &ec)] {
+        assert_eq!(testing::value(h, e, "room.difficulty"), "Hard");
+    }
+    assert_eq!(bar(&mut ha, &ea), None, "applied: nothing waits");
+    // Changed again once the room said it: held and said again.
+    testing::step(&mut ha, &ea, "room.points", 1);
+    assert_eq!(
+        bar(&mut ha, &ea).as_deref(),
+        Some("1 change waits · applies to the next match")
+    );
+    testing::step(&mut ha, &ea, "room.points", -1);
+    // The owner's room setting, at once.
+    testing::step(&mut ha, &ea, "room.host_leaves", 1);
+    t.settle(400, &mut [&mut ha, &mut hb, &mut hc]);
+    assert_eq!(t.server.borrow().state().if_host_leaves(), HostLeaves::Close);
+    assert_eq!(testing::value(&mut hc, &ec, "room.host_leaves"), "Close the room");
+}
+
+/// A save someone else made meanwhile: Apply says so as the Rules pop-up
+/// did, and the room's rules show as they are now.
+#[test]
+fn an_apply_over_rules_changed_meanwhile_says_so_and_shows_them() {
+    fresh();
+    let t = Three::new(true);
+    let (ea, eb) = (env(), env());
+    let orders = Orders::default();
+    let mut ha = online_select(&ea, &t.alice, songs_of(&["Alpha One"]), &orders);
+    let mut hb = online_select(&eb, &t.bob, songs_of(&["Bravo One"]), &orders);
+    t.settle(400, &mut [&mut ha, &mut hb]);
+    open(&mut ha, &ea);
+    open(&mut hb, &eb);
+    testing::step(&mut ha, &ea, "room.points", 1);
+    testing::step(&mut hb, &eb, "room.difficulty", 1);
+    testing::press(&mut hb, &eb, APPLY, 1);
+    t.settle(400, &mut [&mut ha, &mut hb]);
+    // Alice's change kept meanwhile, as the pop-up kept it.
+    assert_eq!(testing::value(&mut ha, &ea, "room.points"), "Medium");
+    testing::press(&mut ha, &ea, APPLY, 1);
+    t.settle(400, &mut [&mut ha, &mut hb]);
+    let said_now = bar(&mut ha, &ea).expect("said in the bar");
+    assert_eq!(
+        said_now,
+        String::from(ddi_l10n::msg::room::refused_rules_changed())
+    );
+    assert_eq!(testing::value(&mut ha, &ea, "room.difficulty"), "Hard");
+    assert_eq!(testing::value(&mut ha, &ea, "room.points"), "Strong");
+    assert_eq!(t.server.borrow().state().next.rules.points, PointsBias::Strong);
+}
+
+/// Leaving Settings with changes not applied asks first: Stay keeps them,
+/// Discard and leave throws them away.
+#[test]
+fn leaving_with_changes_not_applied_asks_first() {
+    fresh();
+    let env = env();
+    let (room, mut h) = practice(&env);
+    open(&mut h, &env);
+    testing::step(&mut h, &env, "room.difficulty", 1);
+    h.key("Escape", "Escape");
+    h.run(0.4);
+    assert_eq!(top(&h), super::options_shell::LEAVE_QUESTION);
+    assert!(super::room_tests::has(&h, "Leave without applying?"), "{:?}", h.texts());
+    h.tap(PointerKind::Mouse, "Cancel");
+    h.run(0.4);
+    assert_eq!(top(&h), "options");
+    assert_eq!(testing::value(&mut h, &env, "room.difficulty"), "Hard");
+    h.key("Escape", "Escape");
+    h.run(0.4);
+    h.tap(PointerKind::Mouse, "Confirm");
+    h.run(0.8);
+    assert_eq!(top(&h), "select");
+    assert_eq!(room.borrow().state().next.rules.difficulty, MatchDifficulty::Normal);
+}
+
+/// A rule changed in a room is not the player's default; Keep as my
+/// defaults copies the room's rules to When you host, which the next
+/// practice room starts from.
+#[test]
+fn keep_as_my_defaults_copies_the_rooms_rules_and_a_new_room_starts_from_them() {
+    fresh();
+    let env = env();
+    let (room, mut h) = practice(&env);
+    open(&mut h, &env);
+    testing::step(&mut h, &env, "room.difficulty", 1);
+    testing::step(&mut h, &env, "room.charts", -1);
+    testing::press(&mut h, &env, APPLY, 1);
+    assert_eq!(room.borrow().state().next.rules.charts, Charts::AsPicked);
+    let d = Settings::load().host_defaults();
+    assert_eq!(
+        (d.difficulty, d.charts),
+        (MatchDifficulty::Normal, Charts::Adaptive),
+        "the room's, not the defaults"
+    );
+    testing::press(&mut h, &env, KEEP, 0);
+    assert_eq!(env.state.borrow().notice, "Kept as your defaults for the rooms you host.");
+    let d = Settings::load().host_defaults();
+    assert_eq!((d.difficulty, d.charts), (MatchDifficulty::Hard, Charts::AsPicked));
+    let next = RoomClient::practice(0, 9);
+    assert_eq!(next.rules().difficulty, MatchDifficulty::Hard);
+    assert_eq!(next.rules().charts, Charts::AsPicked);
+}
+
+/// Battle → When you host: the whole set kept in the settings (the old
+/// keys read where it has none), changed out of a room as any setting.
+#[test]
+fn when_you_host_keeps_the_whole_set_and_reads_the_old_keys() {
+    use ddi_room::{TwitchChat, TwitchMirror};
+    fresh();
+    let mut s = Settings::load();
+    s.room_twitch = Some(crate::state::twitch::HostTwitch {
+        mirror: TwitchMirror::Off,
+        chat: TwitchChat::Emotes,
+    });
+    s.save();
+    let mut m = super::options_model::OptionsModel::new(
+        Settings::load(),
+        super::options_model::World::default(),
+    );
+    let find = |m: &super::options_model::OptionsModel, id: &str| {
+        m.data()
+            .sections
+            .into_iter()
+            .find(|s| s.id == "Multiplayer")
+            .and_then(|s| s.options.into_iter().find(|o| o.id == id))
+            .unwrap_or_else(|| panic!("no {id}"))
+    };
+    assert_eq!(find(&m, "host.twitch_bans").value(), "Off", "the old key read");
+    assert_eq!(find(&m, "host.stages").value(), "4");
+    assert!(!find(&m, "host.stages").changed());
+    m.change("host.difficulty", 2);
+    m.change("host.host_leaves", 1);
+    let d = Settings::load().host_defaults();
+    assert_eq!((d.difficulty, d.host_leaves), (MatchDifficulty::Hard, HostLeaves::Close));
+    assert_eq!(d.twitch.map(|t| t.mirror), Some(TwitchMirror::Off), "kept in the set");
+    assert!(find(&m, "host.difficulty").changed());
+    assert_eq!(crate::state::twitch::host_wanted().mirror, TwitchMirror::Off);
+}
+
+/// What the room refuses is said over Settings in the room's words.
+#[test]
+fn a_refusal_is_said_over_this_room() {
+    fresh();
+    let env = env();
+    let (room, mut h) = practice(&env);
+    open(&mut h, &env);
+    // A pick the CPUs cannot play, refused while This room shows.
+    let mut data = songs_of(&["Alpha One"]);
+    let song = &mut data.songs[0];
+    song.charts[0].style = "dance-double".into();
+    let song = song.clone();
+    assert!(room.borrow_mut().pick(&song, &song.charts[0]).is_err());
+    h.run(0.4);
+    assert_eq!(top(&h), "room-notice", "{:?}", h.ui.layers());
+    assert!(room.borrow().refusal().is_none(), "said once");
+}
+
+/// An online room made here starts from When you host, as far as it takes
+/// them (round ST3: sent as its owner's first changes in its lobby).
+#[test]
+fn an_online_room_made_here_starts_from_the_defaults() {
+    fresh();
+    let mut s = Settings::load();
+    let mut d = s.host_defaults();
+    d.difficulty = MatchDifficulty::Hard;
+    d.host_leaves = HostLeaves::Close;
+    d.stages = 6;
+    s.set_host_defaults(d);
+    s.save();
+    let t = Three::new(false);
+    let online = t.alice.borrow().online_link().unwrap().online().clone();
+    online.borrow_mut().set_made(
+        "Room000001",
+        crate::state::twitch::HOST_DEFAULT,
+        Some(crate::state::twitch::HOST_DEFAULT),
+    );
+    t.step(400);
+    t.step(400);
+    let st = t.server.borrow().state().clone();
+    assert_eq!(st.next.rules.difficulty, MatchDifficulty::Hard);
+    assert_eq!(st.next.rules.stages, 6);
+    assert_eq!(st.if_host_leaves(), HostLeaves::Close);
+    // Once: Bob's (a member's) changes nothing.
+    let online = t.bob.borrow().online_link().unwrap().online().clone();
+    online.borrow_mut().set_made(
+        "Room000001",
+        crate::state::twitch::HOST_DEFAULT,
+        Some(crate::state::twitch::HOST_DEFAULT),
+    );
+    t.step(400);
+}

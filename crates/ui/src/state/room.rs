@@ -1410,10 +1410,6 @@ pub struct RoomClient {
     /// line (round TW3, [`RoomClient::tell_twitch_end`]).
     seen_twitch: Option<ddi_room::TwitchSetting>,
     twitch_asked: Option<(ddi_room::TwitchMirror, ddi_room::TwitchChat)>,
-    /// Round RD2: the setting asked is a choice of Host options' rows,
-    /// kept for the next room ([`RoomClient::choose_twitch`]): a refusal
-    /// keeps what the room has instead.
-    twitch_choice: bool,
     /// Round RD2: the host's bans went off by themselves here and the
     /// room waits for a `/me` read after this many
     /// (`Online::me_reads`) to tell an access that ended from a change
@@ -2287,7 +2283,6 @@ impl RoomClient {
             chat_access_told: None,
             chat_troubles: BTreeMap::new(),
             twitch_asked: None,
-            twitch_choice: false,
             lost_after: None,
             twitch_pending: None,
             placeholder,
@@ -2377,17 +2372,70 @@ impl RoomClient {
     pub fn practice(now_ms: u64, seed: u64) -> RoomClient {
         let mut room = RoomClient::new(now_ms, seed);
         let most = usize::from(room.max_cpus());
-        let kept = crate::state::settings::Settings::cached()
-            .practice_roster
-            .and_then(|v| super::cpu_roster::from_kept(&v, seed, most));
+        let defaults = crate::state::settings::Settings::cached().host_defaults();
+        let kept = defaults
+            .roster
+            .as_ref()
+            .and_then(|v| super::cpu_roster::from_kept(v, seed, most));
         if let Some(roster) = kept {
             let rules = super::cpu_roster::with_roster(room.state().next.rules.clone(), roster, 1);
             if room.check_rules(&rules).is_ok() {
                 let _ = room.save_rules(rules);
             }
         }
+        // Round ST3: the rules When you host keeps, as far as the room
+        // takes them (the development switch's Attacks over them).
+        let rules = room.host_rules(&defaults);
+        if rules != room.state().next.rules && room.check_rules(&rules).is_ok() {
+            let _ = room.save_rules(rules);
+        }
         room.remembers_roster = true;
         room
+    }
+
+    /// The next match's rules with `defaults` (Settings → Battle → When
+    /// you host) where this room offers them
+    /// (`crate::state::hosting::HostDefaults::rules_for`); the development
+    /// switch's Attacks over them in practice.
+    pub fn host_rules(&self, defaults: &crate::state::hosting::HostDefaults) -> MatchRules {
+        let offers = crate::state::hosting::Offers {
+            attacks: self.attacks_offered(),
+            adaptive: self.adaptive_offered(),
+            choice: self.has_song_list(),
+            max_stages: self.state().policy.max_stages,
+        };
+        let mut rules = defaults.rules_for(self.state().next.rules.clone(), offers);
+        if !self.is_online()
+            && let Some(on) = development().attacks
+        {
+            rules.set_attacks(on);
+        }
+        rules
+    }
+
+    /// Round ST3: an online room just made here starts with this player's
+    /// defaults (Settings → Battle → When you host), sent as the owner
+    /// would change them in its lobby: the next match's rules, what the
+    /// room does if its host leaves, and its song list's settings (its
+    /// Twitch setting went with the room's making, `POST /rooms`). A
+    /// default the room refuses is left out for it.
+    fn start_from_defaults(&mut self) {
+        let defaults = crate::state::settings::Settings::cached().host_defaults();
+        let rules = self.host_rules(&defaults);
+        if rules != self.state().next.rules
+            && self.may(Capability::EditNextRules)
+            && self.check_rules(&rules).is_ok()
+        {
+            let _ = self.save_rules(rules);
+        }
+        let _ = self.set_host_leaves(defaults.host_leaves);
+        if self.has_song_list() && self.manages_hosts() {
+            let _ = self.set_who_adds(defaults.who_adds);
+            if self.song_list_rules() != defaults.list {
+                let _ = self.set_song_list(defaults.list);
+            }
+        }
+        self.refusal = None;
     }
 
     pub fn shared(now_ms: u64, seed: u64) -> SharedRoom {
@@ -2413,8 +2461,10 @@ impl RoomClient {
         };
         let kept = super::cpu_roster::kept(&roster);
         let mut settings = crate::state::settings::Settings::load();
-        if settings.practice_roster.as_ref() != Some(&kept) {
-            settings.practice_roster = Some(kept);
+        let mut defaults = settings.host_defaults();
+        if defaults.roster.as_ref() != Some(&kept) {
+            defaults.roster = Some(kept);
+            settings.set_host_defaults(defaults);
             settings.save();
         }
     }
@@ -2746,7 +2796,6 @@ impl RoomClient {
             return;
         }
         self.twitch_asked = Some((mirror, chat));
-        self.twitch_choice = false;
         if let Some(l) = self.online_link_mut() {
             l.set_twitch(mirror, chat);
             self.twitch_pending = Some((mirror, chat, TwitchAsking::Sent));
@@ -2754,17 +2803,17 @@ impl RoomClient {
         }
     }
 
-    /// Host options' rows pressed (round RD): the room's Twitch setting
-    /// asked ([`RoomClient::set_twitch`]), and the choice kept on this
-    /// device for the next room its host makes
-    /// (`crate::state::twitch::remember_host_choice`), Off included.
+    /// This room's Twitch rows changed (Settings, round ST3; Host options'
+    /// before): the room's Twitch setting asked ([`RoomClient::set_twitch`]),
+    /// what the access's end took no longer put back by itself.
     pub fn choose_twitch(&mut self, mirror: ddi_room::TwitchMirror, chat: ddi_room::TwitchChat) {
         if !self.may_set_twitch() {
             return;
         }
-        crate::state::twitch::remember_host_choice(crate::state::twitch::HostTwitch { mirror, chat });
+        // Round ST3 (the maintainer, 2026-12-01): a setting changed in a
+        // room is not the next room's by itself; This room's "Keep as my
+        // defaults" makes it so.
         self.set_twitch(mirror, chat);
-        self.twitch_choice = true;
         // Round RD2: Host options taken in hand: what the access's end
         // took is no longer put back by itself.
         if let Some(room) = self.online_link().map(|l| l.room_id().to_string()) {
@@ -2810,14 +2859,8 @@ impl RoomClient {
             Some(_) => TwitchAsking::Taken(now),
             None => asking,
         };
-        // Round RD2: a choice the server refused: the next room starts as
-        // this one is, not as the press asked.
-        if refused && std::mem::take(&mut self.twitch_choice) {
+        if refused {
             self.twitch_asked = None;
-            crate::state::twitch::remember_host_choice(crate::state::twitch::HostTwitch {
-                mirror: said.0,
-                chat: said.1,
-            });
         }
         // The trip ended without the access (canceled, failed): nothing
         // was set (one still to start keeps it).
@@ -2877,6 +2920,9 @@ impl RoomClient {
         // and the host's access did not allow them: said once, quietly
         // (nothing asked again; Host options turns them on).
         let made = online.borrow_mut().take_made(&room);
+        if made.is_some() {
+            self.start_from_defaults();
+        }
         if let Some((asked, Some(got))) = made
             && got.mirror < asked.mirror
             && !got.mirror.on()
@@ -2904,7 +2950,6 @@ impl RoomClient {
         if canceled {
             self.twitch_pending = None;
             self.twitch_asked = None;
-            self.twitch_choice = false;
             self.version += 1;
             self.set_link_notice(Some(LinkNotice::TwitchNotConnected));
             // Round RD2 (the maintainer, 2026-11-25): a trip for the bans
@@ -3418,22 +3463,21 @@ impl RoomClient {
         self.has_audience() && self.may(Capability::CloseAudience)
     }
 
-    /// Whether the local player has Host options: the owner always
-    /// ([`RoomClient::manages_hosts`]); a co-host (or an administrator)
-    /// while there is something an operator may do there (round B1: the
-    /// audience's row, Let play for someone held to watching), never the
-    /// owner's own rows (co-hosts, the host, what the room does if its
-    /// host leaves).
+    /// Whether the local player has the Players pop-up's Roles (Host
+    /// options before round ST3, whose room settings went to Settings →
+    /// This room): the owner always ([`RoomClient::manages_hosts`]); a
+    /// co-host (or an administrator) while someone is held to watching,
+    /// whom they may let play (round B1), never the owner's own buttons
+    /// (co-hosts, the host).
     pub fn may_host_options(&self) -> bool {
         self.manages_hosts()
             || (self.is_online()
                 && self.link_state() == LinkState::Connected
                 && self.may(Capability::LetPlay)
-                && (self.may_close_audience()
-                    || self
-                        .other_people()
-                        .iter()
-                        .any(|m| m.watch_only && m.role != Role::Owner)))
+                && self
+                    .other_people()
+                    .iter()
+                    .any(|m| m.watch_only && m.role != Role::Owner))
     }
 
     /// An operator closes (every seat sent away, joins refused) or opens

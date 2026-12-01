@@ -13,7 +13,9 @@
 //! Advanced, and on 2026-11-30, the fullest worlds' sharing given for the
 //! page as the shells give it, its switch then counted among the
 //! experimental settings changed, written by the code before sharing was
-//! read from the settings); write it again only on purpose, for a change that adds,
+//! read from the settings), and on 2026-12-01 (round ST3) with Battle →
+//! When you host's rows added at its end, nothing else of it touched;
+//! write it again only on purpose, for a change that adds,
 //! removes or renames a row or changes its level: `DDI_WRITE_OPTIONS_ROWS=<file> cargo test -p
 //! ddi-ui --lib options_rows_tests`.
 

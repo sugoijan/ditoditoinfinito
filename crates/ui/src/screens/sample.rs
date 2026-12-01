@@ -885,6 +885,38 @@ pub fn options_screen(env: &Env, changed: Option<ChangeFn>) -> OptionsScreen {
     OptionsScreen::new(env.clone(), options(reduced), changed)
 }
 
+/// Settings opened from `room` on the stored settings (round ST3): This
+/// room first and shown, the rest as the player's own; nothing the
+/// platform does (no sample, export or folders), Back closing it. The
+/// sample room's and the tests' own.
+pub fn room_settings_screen(env: &Env, room: crate::state::room::SharedRoom) -> OptionsScreen {
+    use super::options_model::{OptionsModel, Reset, World};
+    use super::options_shell::{self, Leave, OptionsPlatform};
+    /// A platform that does nothing but leave.
+    struct Quiet;
+    impl OptionsPlatform for Quiet {
+        fn sample(&self, _play: bool, _volume: f32, _cx: &mut crate::Cx) -> bool {
+            false
+        }
+        fn export(&self) {}
+        fn remove(&self, _reset: &Reset) {}
+        fn leave(&self, _to: Leave, cx: &mut crate::Cx) {
+            cx.request(crate::UiRequest::FieldPreview(None));
+            cx.close(false);
+        }
+    }
+    let model = OptionsModel::new(crate::state::settings::Settings::load(), World::default())
+        .with_room(room);
+    let model = Rc::new(std::cell::RefCell::new(model));
+    let feed = super::options::OptionsFeed::default();
+    let shell = options_shell::shell(env.clone(), model.clone(), feed.clone(), Rc::new(Quiet));
+    let data = model.borrow().data();
+    OptionsScreen::new(env.clone(), data, None)
+        .with_shell(shell, feed)
+        .with_pictures(options_shell::pictures(model))
+        .on_room()
+}
+
 /// [`options_screen`] on its first section's rows rather than its home
 /// (the tests of a section's layout).
 pub fn options_section_screen(env: &Env, changed: Option<ChangeFn>) -> OptionsScreen {
@@ -1005,12 +1037,14 @@ pub fn room_select(
         | RoomCall::Upload(_)
         | RoomCall::Preload(_) => {}
     });
+    // Settings opens on This room over the room (round ST3).
+    let over = room.clone();
     SelectScreen::new(
         env.clone(),
         data,
         None,
         Rc::new(|_, _, _, _| {}),
-        Rc::new(|_, _| {}),
+        Rc::new(move |env, cx| cx.push(room_settings_screen(env, over.clone()))),
     )
     .with_shell(
         Rc::new(|call, cx| {
