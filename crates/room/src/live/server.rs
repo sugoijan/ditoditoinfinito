@@ -418,15 +418,7 @@ impl LiveServer {
             Err(problem) => Err(format!("its plan is not one the room takes ({problem:?})")),
         });
         match taken {
-            Ok(plan) => {
-                let digest = plan.digest.clone();
-                self.kept.remove(&stage);
-                self.plans.insert(stage, plan);
-                if let Some(p) = self.prepared.get_mut(&stage) {
-                    p.retain(|_, x| x.plan.as_ref() == Some(&digest));
-                }
-                out.commands.push(Command::SetBattlePlan { stage, digest });
-            }
+            Ok(plan) => self.stand(stage, plan, &mut out),
             Err(why) => {
                 out.notes.push(format!("stage {}: the authority has no plan: {why}", stage.0));
                 out.commands.push(Command::OpenPlanOffers { stage });
@@ -628,9 +620,17 @@ impl LiveServer {
             out.refuse(LiveRefusal::OfferTooSoon { stage });
             return;
         }
+        self.stand(stage, plan, out);
+    }
+
+    /// `plan` stands as stage `stage`'s battle plan, an offer's or the
+    /// authority's answer: any offer kept for the stage let go, words
+    /// already said against another plan no longer counting, and the
+    /// room told (`Command::SetBattlePlan`).
+    fn stand(&mut self, stage: StageId, plan: BattlePlan, out: &mut LiveOut) {
+        let digest = plan.digest.clone();
         self.kept.remove(&stage);
         self.plans.insert(stage, plan);
-        // Words already said against another plan no longer count.
         if let Some(p) = self.prepared.get_mut(&stage) {
             p.retain(|_, x| x.plan.as_ref() == Some(&digest));
         }
