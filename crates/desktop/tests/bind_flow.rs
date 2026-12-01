@@ -108,8 +108,13 @@ fn a_fake_pad_binds_itself_on_the_options() {
         state.borrow().option_rows
     );
     assert!(input.menu_edges > 0);
-    // A opens the bind flow: from now on the pad's presses are the
-    // dialog's, as they are.
+    // A opens the card's actions (round ST5), Bind (the lit one)
+    // focused; A again opens the bind flow: from now on the pad's presses
+    // are the dialog's, as they are.
+    press(&fake, 0);
+    pump(&mut input, &mut h, 2);
+    h.run(0.3);
+    assert!(state.borrow().chooser.is_some(), "the card's actions");
     press(&fake, 0);
     pump(&mut input, &mut h, 2);
     h.run(0.3);

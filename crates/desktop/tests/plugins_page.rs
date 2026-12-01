@@ -417,9 +417,12 @@ fn the_plugins_page_from_none_to_find_songs() {
     r.shot_at([1024, 640], "page-rail-1024x640-en.png");
     r.shot_at([1920, 600], "page-rail-1920x600-en.png");
 
-    // Open folder: the system's file browser on the plugins folder.
+    // Open folder: the system's file browser on the plugins folder (the
+    // card's actions first, round ST5: Open folder focused, Enter on it).
     r.h.key("Enter", "Enter");
-    r.h.run(0.1);
+    r.h.run(0.3);
+    r.h.key("Enter", "Enter");
+    r.h.run(0.3);
     assert_eq!(
         ddi_desktop::os::take_opened(),
         std::slice::from_ref(&plugins)
@@ -502,8 +505,11 @@ fn the_plugins_page_from_none_to_find_songs() {
     // Look again: what it is now.
     r.row(section::FOLDER);
     r.h.key("NumpadAdd", "+");
+    // Its actions' panel (round ST5), Look again lit and focused.
     r.h.key("Enter", "Enter");
-    r.h.run(0.1);
+    r.h.run(0.3);
+    r.h.key("Enter", "Enter");
+    r.h.run(0.3);
     r.looked();
     assert_eq!(r.state().notice, "The plugins folder holds 2 plugins.");
     let crashing = r.option("plugins.plugin.crashing");
@@ -557,8 +563,11 @@ fn the_plugins_page_from_none_to_find_songs() {
         .unwrap();
         r.row(section::FOLDER);
         r.h.key("NumpadAdd", "+");
+        // Its actions' panel (round ST5), Look again lit and focused.
         r.h.key("Enter", "Enter");
-        r.h.run(0.1);
+        r.h.run(0.3);
+        r.h.key("Enter", "Enter");
+        r.h.run(0.3);
         r.looked();
         let crashing = r.option("plugins.plugin.crashing");
         assert_eq!(crashing.index, 1);
@@ -582,8 +591,11 @@ fn the_plugins_page_from_none_to_find_songs() {
         // Read again: said no more.
         r.row(section::FOLDER);
         r.h.key("NumpadAdd", "+");
+        // Its actions' panel (round ST5), Look again lit and focused.
         r.h.key("Enter", "Enter");
-        r.h.run(0.1);
+        r.h.run(0.3);
+        r.h.key("Enter", "Enter");
+        r.h.run(0.3);
         r.looked();
         let crashing = r.option("plugins.plugin.crashing");
         assert!(
