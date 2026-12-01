@@ -129,6 +129,12 @@ text = "1b42e098017b802f"
 by = "agent"
 date = "2026-11-07"
 
+[common-done]
+source = "805c232d053ccbe8"
+text = "f027fda262f02d17"
+by = "agent"
+date = "2026-12-01"
+
 [common-game-name]
 source = "9747b207e6bd9653"
 text = "9747b207e6bd9653"
@@ -2434,10 +2440,16 @@ by = "agent"
 date = "2026-11-07"
 
 [errors-share-no-token]
-source = "8937a35c9be09f99"
-text = "e8f2b6a8cef02967"
+source = "a5139f69b8b1c173"
+text = "19415c410115fcaf"
 by = "agent"
-date = "2026-11-28"
+date = "2026-12-01"
+
+[errors-share-not-for-rooms]
+source = "026de7b450cf0788"
+text = "db4eeb7de194aa06"
+by = "agent"
+date = "2026-12-01"
 
 [errors-share-not-loaded]
 source = "8331e2b86427e027"
@@ -3052,10 +3064,10 @@ by = "agent"
 date = "2026-11-07"
 
 [import-summary-announcers]
-source = "289047c87454dfbf"
-text = "a0be5caaffda961b"
+source = "b0587df7656a37c5"
+text = "a19f3acbde691041"
 by = "agent"
-date = "2026-11-07"
+date = "2026-12-01"
 
 [import-summary-details]
 source = "2f130b2f5a9b9438"
@@ -3064,10 +3076,10 @@ by = "agent"
 date = "2026-11-07"
 
 [import-summary-noteskins]
-source = "62e52d688ffe68c3"
-text = "1ef0f46ada5cf226"
+source = "5bfc86eee1829c77"
+text = "54952533ac0bb3a8"
 by = "agent"
-date = "2026-11-07"
+date = "2026-12-01"
 
 [import-summary-removed]
 source = "a866027c4157ece8"
@@ -3628,10 +3640,10 @@ by = "agent"
 date = "2026-11-07"
 
 [notices-announcer-on]
-source = "db3db50f7858c1cc"
-text = "11c6bd4126db8f77"
+source = "b0e0dd0f5b6aadf3"
+text = "7993c05a66cc003d"
 by = "agent"
-date = "2026-11-22"
+date = "2026-12-01"
 
 [notices-announcer-turn-off]
 source = "5b64d834a942594a"
@@ -3640,10 +3652,10 @@ by = "agent"
 date = "2026-11-22"
 
 [notices-bind-controller]
-source = "9cad7f9a70b1cbd7"
-text = "d7261a72bf94a4a1"
+source = "68a55b4535e2d3ce"
+text = "498f466b69aa3e97"
 by = "agent"
-date = "2026-11-07"
+date = "2026-12-01"
 
 [notices-controller-unbound]
 source = "f6373845bc8edb50"
@@ -3711,6 +3723,54 @@ text = "4e1f1ac6f8557dea"
 by = "agent"
 date = "2026-11-07"
 
+[options-about-controls]
+source = "a6d3ea0548dcfef0"
+text = "b02953f5fefbda26"
+by = "agent"
+date = "2026-12-01"
+
+[options-about-gameplay]
+source = "44f9759f6c6afa55"
+text = "5542120fa2e8c684"
+by = "agent"
+date = "2026-12-01"
+
+[options-about-general]
+source = "4490bf02af1b9fee"
+text = "45125f087fcf74ad"
+by = "agent"
+date = "2026-12-01"
+
+[options-about-look]
+source = "d822cd78ede43f6b"
+text = "293b75f830232fed"
+by = "agent"
+date = "2026-12-01"
+
+[options-about-multiplayer]
+source = "fba26cf7529de9be"
+text = "c59d0904787e8bc8"
+by = "agent"
+date = "2026-12-01"
+
+[options-about-room]
+source = "aa6c067397172b38"
+text = "23e99de2f63aec43"
+by = "agent"
+date = "2026-12-01"
+
+[options-about-songs]
+source = "875dee4335b303f9"
+text = "4755fa0283fa1702"
+by = "agent"
+date = "2026-12-01"
+
+[options-about-sound]
+source = "9256bb1b206b0c5e"
+text = "fc57b372f720360a"
+by = "agent"
+date = "2026-12-01"
+
 [options-advanced-changed]
 source = "7f11ed34ebbd8b96"
 text = "5d90e89ae4464cb9"
@@ -3718,10 +3778,10 @@ by = "agent"
 date = "2026-11-28"
 
 [options-advanced-changed-description]
-source = "0cd673e9a7c40a85"
-text = "b9ec5be7b45ebb87"
+source = "e2ef2fa83ce4a3af"
+text = "f659f323ea8565ff"
 by = "agent"
-date = "2026-11-28"
+date = "2026-12-01"
 
 [options-advanced-changed-reset]
 source = "cf311498e8a4ef05"
@@ -4203,6 +4263,12 @@ text = "039f5d0396a468d6"
 by = "agent"
 date = "2026-11-28"
 
+[options-card-home]
+source = "c7c547a2e5d6d96b"
+text = "047a35ed4645893c"
+by = "agent"
+date = "2026-12-01"
+
 [options-chart-ratings]
 source = "9b1f4574a09a887a"
 text = "fe517785f164b302"
@@ -4305,6 +4371,42 @@ text = "5feb093e266e253f"
 by = "agent"
 date = "2026-11-22"
 
+[options-chooser-behind]
+source = "5d7cc8788fe8691c"
+text = "3a23098c80290c1c"
+by = "agent"
+date = "2026-12-01"
+
+[options-chooser-behind-lead]
+source = "d322bf999e21df98"
+text = "b4bbf49bf58c29df"
+by = "agent"
+date = "2026-12-01"
+
+[options-chooser-drawing]
+source = "f5eaf43941fe6199"
+text = "5fc36bf5dc606be2"
+by = "agent"
+date = "2026-12-01"
+
+[options-chooser-imported]
+source = "9c5c0869a5168e89"
+text = "0bd73c6dfed58690"
+by = "agent"
+date = "2026-12-01"
+
+[options-chooser-left-out]
+source = "2436570456428d5b"
+text = "921ea2aa3bbca146"
+by = "agent"
+date = "2026-12-01"
+
+[options-chooser-system-pointer]
+source = "520017944e491c8d"
+text = "33a01e328ebec07b"
+by = "agent"
+date = "2026-12-01"
+
 [options-confirm-advanced]
 source = "bed1fe61242dfbb0"
 text = "e62a478c9fcfbc5d"
@@ -4312,10 +4414,10 @@ by = "agent"
 date = "2026-11-28"
 
 [options-confirm-advanced-body]
-source = "f0c4bc011b85c6dc"
-text = "c47882b1a07c8f03"
+source = "1ea2edab828bc600"
+text = "2c4e4852bff26937"
 by = "agent"
-date = "2026-11-28"
+date = "2026-12-01"
 
 [options-confirm-advanced-button]
 source = "530f41ea6cb56270"
@@ -4348,10 +4450,10 @@ by = "agent"
 date = "2026-11-07"
 
 [options-confirm-everything-body]
-source = "bad86ebca230157f"
-text = "c89578ac44d69eec"
+source = "c941238f416aca95"
+text = "ed0c6a96f8283af9"
 by = "agent"
-date = "2026-11-07"
+date = "2026-12-01"
 
 [options-confirm-everything-button]
 source = "2330bdad3fd45bbe"
@@ -4432,10 +4534,10 @@ by = "agent"
 date = "2026-11-07"
 
 [options-confirm-settings-body]
-source = "f60436179353d3d2"
-text = "da0ef29bea6c2900"
+source = "b5318b6ab7918f74"
+text = "de115457761dc85e"
 by = "agent"
-date = "2026-11-07"
+date = "2026-12-01"
 
 [options-confirm-settings-button]
 source = "b4defd524c2b8769"
@@ -4594,16 +4696,16 @@ by = "agent"
 date = "2026-11-08"
 
 [options-dancing-hand-multiplayer]
-source = "17e88f3451a1def0"
-text = "b79ccd2761d5f067"
+source = "b3794d091747fc3a"
+text = "b8da6ee7a8a2f948"
 by = "agent"
-date = "2026-11-22"
+date = "2026-12-01"
 
 [options-dancing-hand-multiplayer-description]
-source = "f63c4494607a9edd"
-text = "99344ab5e819fbad"
+source = "44c5ee7757ce3145"
+text = "5d7a307196710098"
 by = "agent"
-date = "2026-11-22"
+date = "2026-12-01"
 
 [options-danoni-excessive]
 source = "299cf283a2e10667"
@@ -4815,6 +4917,114 @@ text = "1ead2cd69ebf4e6e"
 by = "agent"
 date = "2026-11-07"
 
+[options-dial-announcer]
+source = "ad098c424bdaa6e3"
+text = "8ffd6eb7a13fd2df"
+by = "agent"
+date = "2026-12-01"
+
+[options-dial-at-once]
+source = "f4463dcdcc7f8f15"
+text = "22ff23e36923a25d"
+by = "agent"
+date = "2026-12-01"
+
+[options-dial-at-once-any]
+source = "5821dab9e75f952a"
+text = "e8194c4dea603e53"
+by = "agent"
+date = "2026-12-01"
+
+[options-dial-audio-earlier]
+source = "83c34bfa6c0bdcea"
+text = "5ef890781bdd8dba"
+by = "agent"
+date = "2026-12-01"
+
+[options-dial-audio-later]
+source = "39e93fd40cbfbe32"
+text = "ada176ce20ae79a7"
+by = "agent"
+date = "2026-12-01"
+
+[options-dial-audio-none]
+source = "f5f046dd8f894832"
+text = "134239e90efc8971"
+by = "agent"
+date = "2026-12-01"
+
+[options-dial-countdown]
+source = "427f95372ab51e50"
+text = "6dce85de76b4840f"
+by = "agent"
+date = "2026-12-01"
+
+[options-dial-countdown-off]
+source = "c5bd2741d1d0d8e3"
+text = "7cf86da4c23442d5"
+by = "agent"
+date = "2026-12-01"
+
+[options-dial-list-size]
+source = "fbb89952b909041e"
+text = "c4dbe816f48c7ed2"
+by = "agent"
+date = "2026-12-01"
+
+[options-dial-shocks]
+source = "a741ecece11d5842"
+text = "9fb0d03429b79708"
+by = "agent"
+date = "2026-12-01"
+
+[options-dial-speed]
+source = "fb0e0dcd5cbcd4b7"
+text = "488f861f2f50d577"
+by = "agent"
+date = "2026-12-01"
+
+[options-dial-stages]
+source = "ada49055b0cfbad3"
+text = "becac1b3c37e9a5e"
+by = "agent"
+date = "2026-12-01"
+
+[options-dial-stages-open]
+source = "0fe9ff84ffd24d31"
+text = "47c196de7c14d24e"
+by = "agent"
+date = "2026-12-01"
+
+[options-dial-visual-ahead]
+source = "09bb31368181cf57"
+text = "23b8e5198a0eda41"
+by = "agent"
+date = "2026-12-01"
+
+[options-dial-visual-behind]
+source = "996ec4df0baf01dd"
+text = "6f33d6eccf621baf"
+by = "agent"
+date = "2026-12-01"
+
+[options-dial-visual-none]
+source = "3ccde538d337f40a"
+text = "da4b399e07fe81a8"
+by = "agent"
+date = "2026-12-01"
+
+[options-dial-volume-heard]
+source = "9a07263aba3f1b5e"
+text = "1d490ea284b95a79"
+by = "agent"
+date = "2026-12-01"
+
+[options-dial-volume-silent]
+source = "af2cf521b18997d0"
+text = "21c4098a7ec82aea"
+by = "agent"
+date = "2026-12-01"
+
 [options-error-reports]
 source = "3c490b4b59f645be"
 text = "4444d4909eef82e5"
@@ -4832,6 +5042,546 @@ source = "d5d2ea0fbfe03bc7"
 text = "be736f7aeacb35e4"
 by = "agent"
 date = "2026-11-22"
+
+[options-experimental]
+source = "f91a587c9bf858ee"
+text = "44bb8ae0bb4488fc"
+by = "agent"
+date = "2026-12-01"
+
+[options-experimental-changed]
+source = "1910302d6405b161"
+text = "f6d72998d8addc0d"
+by = "agent"
+date = "2026-12-01"
+
+[options-experimental-description]
+source = "2f64a85f848a266a"
+text = "fc02774ce44f35a6"
+by = "agent"
+date = "2026-12-01"
+
+[options-explain-ahead-everything]
+source = "3bdaf79fda9ec25a"
+text = "59ee0572f4f5c37a"
+by = "agent"
+date = "2026-12-01"
+
+[options-explain-ahead-likely]
+source = "b1a7e4f20df5bc79"
+text = "976e762be9073a8b"
+by = "agent"
+date = "2026-12-01"
+
+[options-explain-ahead-off]
+source = "b8462fa121928644"
+text = "413c776b1b338bca"
+by = "agent"
+date = "2026-12-01"
+
+[options-explain-announcer-bundled]
+source = "8ff296ec5a2b1369"
+text = "3051de6a003e92cf"
+by = "agent"
+date = "2026-12-01"
+
+[options-explain-announcer-off]
+source = "bb830ec7be46a4b3"
+text = "4f81cab8ec9a6a06"
+by = "agent"
+date = "2026-12-01"
+
+[options-explain-bans-bans]
+source = "ab9854ba12dcf528"
+text = "9e688d277554e069"
+by = "agent"
+date = "2026-12-01"
+
+[options-explain-bans-blocks]
+source = "04bec74b8967d5f1"
+text = "c6e0a0c253c16539"
+by = "agent"
+date = "2026-12-01"
+
+[options-explain-bans-off]
+source = "741b44b75f30ba5e"
+text = "ee6517511ed3086f"
+by = "agent"
+date = "2026-12-01"
+
+[options-explain-center-all]
+source = "f285b921c5b9ebfb"
+text = "09a95bc664b77c8e"
+by = "agent"
+date = "2026-12-01"
+
+[options-explain-center-missing]
+source = "d9cbc5aabf6deb3b"
+text = "335ccb7152bd48b4"
+by = "agent"
+date = "2026-12-01"
+
+[options-explain-center-off]
+source = "a1ec65c360609c64"
+text = "d8e1fa924150c7ec"
+by = "agent"
+date = "2026-12-01"
+
+[options-explain-chat-emotes]
+source = "62716dd3ab42ac5e"
+text = "5bb38f3aeecb48e5"
+by = "agent"
+date = "2026-12-01"
+
+[options-explain-chat-messages]
+source = "a98378231fe88343"
+text = "6db9d0dbf243397a"
+by = "agent"
+date = "2026-12-01"
+
+[options-explain-chat-off]
+source = "c39b6b61daaf8a96"
+text = "1816e5afef4ebe5c"
+by = "agent"
+date = "2026-12-01"
+
+[options-explain-danoni-border-easy]
+source = "e99c4fb22f8f67f7"
+text = "3e93c5e13d95eda4"
+by = "agent"
+date = "2026-12-01"
+
+[options-explain-danoni-border-hard]
+source = "54ca3cd2c4056272"
+text = "995fa1f8cf7092b1"
+by = "agent"
+date = "2026-12-01"
+
+[options-explain-danoni-border-normal]
+source = "40d9a4fa04006e61"
+text = "5e264265db8664d5"
+by = "agent"
+date = "2026-12-01"
+
+[options-explain-danoni-first]
+source = "47f8f744302b5f51"
+text = "1f2b046e8ffbb60c"
+by = "agent"
+date = "2026-12-01"
+
+[options-explain-danoni-heavy]
+source = "56cfdee97fe0196e"
+text = "7baf9870b3a80890"
+by = "agent"
+date = "2026-12-01"
+
+[options-explain-danoni-light]
+source = "1fbe9eb726048763"
+text = "0b946b0742328e64"
+by = "agent"
+date = "2026-12-01"
+
+[options-explain-danoni-no-recovery]
+source = "302eef463f0b04f7"
+text = "a8eae944c2501d5d"
+by = "agent"
+date = "2026-12-01"
+
+[options-explain-danoni-original]
+source = "102e54c5e25faa96"
+text = "8fc9a8a7c2a05d6f"
+by = "agent"
+date = "2026-12-01"
+
+[options-explain-danoni-practice]
+source = "ed6be82b35f09e04"
+text = "7bec3a35a457ddb4"
+by = "agent"
+date = "2026-12-01"
+
+[options-explain-danoni-sudden-death]
+source = "6aad5eb44f9aa5d9"
+text = "de113648ed2aa395"
+by = "agent"
+date = "2026-12-01"
+
+[options-explain-ddr-flare]
+source = "34db3a366f9e1a84"
+text = "6111712292942236"
+by = "agent"
+date = "2026-12-01"
+
+[options-explain-ddr-floating]
+source = "13772947dbec8cb8"
+text = "f03644a5bb31e33f"
+by = "agent"
+date = "2026-12-01"
+
+[options-explain-ddr-life4]
+source = "8a0b7c913df059eb"
+text = "dbcd08afee96f3a4"
+by = "agent"
+date = "2026-12-01"
+
+[options-explain-ddr-normal]
+source = "6aef330eda03bc45"
+text = "ef27ba66b4411175"
+by = "agent"
+date = "2026-12-01"
+
+[options-explain-ddr-risky]
+source = "41baba6a55e50990"
+text = "9b29771084322d63"
+by = "agent"
+date = "2026-12-01"
+
+[options-explain-difficulty-easy]
+source = "2a28951da70f0247"
+text = "05129f96b87d5b2e"
+by = "agent"
+date = "2026-12-01"
+
+[options-explain-difficulty-hard]
+source = "19c65c0abdbe7aa2"
+text = "67e8862c91e10929"
+by = "agent"
+date = "2026-12-01"
+
+[options-explain-difficulty-normal]
+source = "bd7a36d6a53f95ff"
+text = "e31756beb4110584"
+by = "agent"
+date = "2026-12-01"
+
+[options-explain-emotes-others]
+source = "9ef55a7885198117"
+text = "6423ab60e93758a2"
+by = "agent"
+date = "2026-12-01"
+
+[options-explain-emotes-twitch]
+source = "46ac861bea5afd0f"
+text = "96bd9a10d89c8d86"
+by = "agent"
+date = "2026-12-01"
+
+[options-explain-excessive-chart]
+source = "784fa4463e0cdbb5"
+text = "783e610af0775658"
+by = "agent"
+date = "2026-12-01"
+
+[options-explain-excessive-off]
+source = "f91e02e87df5449e"
+text = "8cfa61ccc63bf852"
+by = "agent"
+date = "2026-12-01"
+
+[options-explain-excessive-on]
+source = "e0c1840447a47f6c"
+text = "72c9d133e7aa9fe0"
+by = "agent"
+date = "2026-12-01"
+
+[options-explain-fail-delayed]
+source = "8ee8f76db2512595"
+text = "6360e55793892712"
+by = "agent"
+date = "2026-12-01"
+
+[options-explain-fail-end]
+source = "0a8f827692aeac05"
+text = "bff913bb70e0fd41"
+by = "agent"
+date = "2026-12-01"
+
+[options-explain-fail-immediate]
+source = "0c65a812d9c6a04e"
+text = "023768385e46c2d7"
+by = "agent"
+date = "2026-12-01"
+
+[options-explain-fail-off]
+source = "f5d679dbe73f84d2"
+text = "95d4962a449fbce7"
+by = "agent"
+date = "2026-12-01"
+
+[options-explain-full-refuse]
+source = "023ea206316ae13d"
+text = "585a69724da48d4c"
+by = "agent"
+date = "2026-12-01"
+
+[options-explain-full-remove]
+source = "1311ffc6f6a96aa3"
+text = "b62fbb1a5b29ab7a"
+by = "agent"
+date = "2026-12-01"
+
+[options-explain-graphics-auto]
+source = "c12fa2797230771f"
+text = "ea0952eeffd72ab3"
+by = "agent"
+date = "2026-12-01"
+
+[options-explain-graphics-webgl2]
+source = "a5f5d90157c2b65b"
+text = "a5111a02bb8744f8"
+by = "agent"
+date = "2026-12-01"
+
+[options-explain-holds-dance]
+source = "51f8aee7bfc211e3"
+text = "20738671ba6fb91a"
+by = "agent"
+date = "2026-12-01"
+
+[options-explain-holds-game]
+source = "e882d40f3977b8c7"
+text = "e2f7a61bf36933fe"
+by = "agent"
+date = "2026-12-01"
+
+[options-explain-holds-ticked]
+source = "561a1fe671fb8aae"
+text = "4b2c44872e60b748"
+by = "agent"
+date = "2026-12-01"
+
+[options-explain-host-chat-emotes]
+source = "950ce519d28e6dc0"
+text = "775a49e366b8ad70"
+by = "agent"
+date = "2026-12-01"
+
+[options-explain-host-chat-messages]
+source = "d039e567e9da35a2"
+text = "a36818b63b697b4a"
+by = "agent"
+date = "2026-12-01"
+
+[options-explain-host-chat-off]
+source = "7032b54cabf7d817"
+text = "8b9285fb942896ea"
+by = "agent"
+date = "2026-12-01"
+
+[options-explain-judge-justice]
+source = "ba0bda96af836859"
+text = "bc02168e3b14a4fa"
+by = "agent"
+date = "2026-12-01"
+
+[options-explain-language-system]
+source = "17a29d10b4465d03"
+text = "34377589b1f08c2f"
+by = "agent"
+date = "2026-12-01"
+
+[options-explain-level-own]
+source = "e3f07edc97a08a75"
+text = "ffa1c98704830781"
+by = "agent"
+date = "2026-12-01"
+
+[options-explain-life-bar]
+source = "5ba8c3dccc28d681"
+text = "c9ae341fd6712348"
+by = "agent"
+date = "2026-12-01"
+
+[options-explain-life-battery]
+source = "9f9183a76fb492ce"
+text = "ae3f7a5b08688680"
+by = "agent"
+date = "2026-12-01"
+
+[options-explain-motion-off]
+source = "5c4de38d448940dd"
+text = "098e1b6913f68be9"
+by = "agent"
+date = "2026-12-01"
+
+[options-explain-motion-on]
+source = "a08ebe4ee4f1f862"
+text = "68d0e109ed93c9a8"
+by = "agent"
+date = "2026-12-01"
+
+[options-explain-motion-system]
+source = "1dda91045df94a13"
+text = "fbfe6f81f624ae99"
+by = "agent"
+date = "2026-12-01"
+
+[options-explain-ratings-ddi]
+source = "9b1f7cde328b8825"
+text = "7db771f960f15bc2"
+by = "agent"
+date = "2026-12-01"
+
+[options-explain-ratings-msd]
+source = "769ec541136a7ad2"
+text = "ed8186c10c89067f"
+by = "agent"
+date = "2026-12-01"
+
+[options-explain-ratings-song]
+source = "5c108a65b82b438e"
+text = "479ddc1ae68d13d8"
+by = "agent"
+date = "2026-12-01"
+
+[options-explain-ruleset-ddi]
+source = "3ff58bb55131350e"
+text = "f21a710a76d1f181"
+by = "agent"
+date = "2026-12-01"
+
+[options-explain-ruleset-ddr]
+source = "e70d481673ab0a68"
+text = "92e9d1c69b13d0d2"
+by = "agent"
+date = "2026-12-01"
+
+[options-explain-ruleset-ffr]
+source = "34c4fcb0ec43bc94"
+text = "5516b7ef8b1baaf0"
+by = "agent"
+date = "2026-12-01"
+
+[options-explain-ruleset-itg]
+source = "8acf27c5bd618702"
+text = "b3e1291bf0e9aa34"
+by = "agent"
+date = "2026-12-01"
+
+[options-explain-ruleset-itg-fa]
+source = "68609357092393bb"
+text = "51b7d2e452e63255"
+by = "agent"
+date = "2026-12-01"
+
+[options-explain-ruleset-mode-danoni]
+source = "3118cb1af6b5452b"
+text = "56fcf7f35d0ea40c"
+by = "agent"
+date = "2026-12-01"
+
+[options-explain-ruleset-mode-game]
+source = "f67245f208d2c68f"
+text = "447b4e5c8be6b886"
+by = "agent"
+date = "2026-12-01"
+
+[options-explain-ruleset-mode-preset]
+source = "3dba7ed4611aff05"
+text = "a6518b098dfdaf75"
+by = "agent"
+date = "2026-12-01"
+
+[options-explain-ruleset-sm5]
+source = "dce394406373d19b"
+text = "46c301db792f7cc8"
+by = "agent"
+date = "2026-12-01"
+
+[options-explain-score-percent]
+source = "112909876f59bfea"
+text = "e3265dfbf6f392cc"
+by = "agent"
+date = "2026-12-01"
+
+[options-explain-score-score]
+source = "f4271be090cf71d4"
+text = "c4441f44e99915ce"
+by = "agent"
+date = "2026-12-01"
+
+[options-explain-scroll-boost]
+source = "9081bd36bdcfc475"
+text = "0308f146eb74dd2f"
+by = "agent"
+date = "2026-12-01"
+
+[options-explain-scroll-brake]
+source = "83913efa5a9f4c92"
+text = "da8acce7a6add080"
+by = "agent"
+date = "2026-12-01"
+
+[options-explain-scroll-normal]
+source = "3974577ec79f18a7"
+text = "acf45c43e4ef6bd4"
+by = "agent"
+date = "2026-12-01"
+
+[options-explain-scroll-wave]
+source = "eacc99a6d2a28845"
+text = "1caea5346f25d745"
+by = "agent"
+date = "2026-12-01"
+
+[options-explain-speed-source-chart]
+source = "45547ed91dadc9bf"
+text = "2602d19cba316a5b"
+by = "agent"
+date = "2026-12-01"
+
+[options-explain-speed-source-mine]
+source = "d2c193dd8697e308"
+text = "46ebffdec3d2ab3c"
+by = "agent"
+date = "2026-12-01"
+
+[options-explain-turn-left]
+source = "978936232fe1a667"
+text = "95c61efc14881749"
+by = "agent"
+date = "2026-12-01"
+
+[options-explain-turn-mirror]
+source = "218295041441794e"
+text = "36f7417f4fff4ebf"
+by = "agent"
+date = "2026-12-01"
+
+[options-explain-turn-off]
+source = "c58b81b26e521b7f"
+text = "aba4bb4620d4ca04"
+by = "agent"
+date = "2026-12-01"
+
+[options-explain-turn-right]
+source = "af66de8deab8bac6"
+text = "ab585058fdf70bfa"
+by = "agent"
+date = "2026-12-01"
+
+[options-explain-turn-shuffle]
+source = "b8630534007de919"
+text = "445760589a89dce0"
+by = "agent"
+date = "2026-12-01"
+
+[options-explain-video-auto]
+source = "a86af448bb568670"
+text = "4f82447584c738dc"
+by = "agent"
+date = "2026-12-01"
+
+[options-explain-video-off]
+source = "27e93ff967010c5f"
+text = "8cd2d3702e02dd35"
+by = "agent"
+date = "2026-12-01"
+
+[options-explain-video-on]
+source = "8ada8a2a623fd56b"
+text = "3870dd0321e0c421"
+by = "agent"
+date = "2026-12-01"
 
 [options-fail]
 source = "26293f68228f7b79"
@@ -4928,6 +5678,30 @@ source = "16086f72c840ecb8"
 text = "7e4a49317192531f"
 by = "agent"
 date = "2026-11-07"
+
+[options-find-advanced]
+source = "8a5faf1d77a5771b"
+text = "365354685c184998"
+by = "agent"
+date = "2026-12-01"
+
+[options-find-none]
+source = "b57480be88440614"
+text = "8ff2e837f6590337"
+by = "agent"
+date = "2026-12-01"
+
+[options-find-placeholder]
+source = "81e3d75efd723a08"
+text = "829d521b918271fe"
+by = "agent"
+date = "2026-12-01"
+
+[options-find-where]
+source = "719242cb3ae92adb"
+text = "719242cb3ae92adb"
+by = "agent"
+date = "2026-12-01"
 
 [options-folder-description]
 source = "9851978a4ddfb226"
@@ -5121,6 +5895,222 @@ text = "756a67b364ae2e77"
 by = "agent"
 date = "2026-11-07"
 
+[options-group-also]
+source = "17d85574acb318d0"
+text = "58d77f92035c742e"
+by = "agent"
+date = "2026-12-01"
+
+[options-group-announcer]
+source = "bd55717e91ebb2d5"
+text = "d71a822575d22c87"
+by = "agent"
+date = "2026-12-01"
+
+[options-group-arrows]
+source = "5728dcd5c5160313"
+text = "5b2f9d98a3c253e3"
+by = "agent"
+date = "2026-12-01"
+
+[options-group-background]
+source = "9b44e50762cf81ff"
+text = "68ac95979f9c5254"
+by = "agent"
+date = "2026-12-01"
+
+[options-group-before-song]
+source = "371798b20280547b"
+text = "3d74c68098dc8592"
+by = "agent"
+date = "2026-12-01"
+
+[options-group-controllers]
+source = "fbc7a00801c5f89d"
+text = "67a2405b06c892d1"
+by = "agent"
+date = "2026-12-01"
+
+[options-group-danoni]
+source = "1d70c240c757c402"
+text = "35f0688d98fbde29"
+by = "agent"
+date = "2026-12-01"
+
+[options-group-easier]
+source = "1feb5ca5b2a14b3d"
+text = "db3ef33c407df463"
+by = "agent"
+date = "2026-12-01"
+
+[options-group-field]
+source = "ce744a37c2899e09"
+text = "e9a04454a6d6feee"
+by = "agent"
+date = "2026-12-01"
+
+[options-group-game-sounds]
+source = "b0848ee3cf4e41ba"
+text = "cc14861c74a7ba86"
+by = "agent"
+date = "2026-12-01"
+
+[options-group-hand]
+source = "8f67f364594a54b9"
+text = "de4c3dc6cca1e092"
+by = "agent"
+date = "2026-12-01"
+
+[options-group-host-keep]
+source = "f1559160a70028fe"
+text = "cfa677f57f350624"
+by = "agent"
+date = "2026-12-01"
+
+[options-group-host-room]
+source = "9dc9bed1662d1dda"
+text = "2ddccbee84a27f80"
+by = "agent"
+date = "2026-12-01"
+
+[options-group-host-rules]
+source = "b103688b09d1a926"
+text = "79ea30fb867e07c5"
+by = "agent"
+date = "2026-12-01"
+
+[options-group-in-time]
+source = "261cf8cb8c252afa"
+text = "ee656ef760daa5fb"
+by = "agent"
+date = "2026-12-01"
+
+[options-group-keyboard]
+source = "20642c38a2290895"
+text = "8f89ba11fa72e733"
+by = "agent"
+date = "2026-12-01"
+
+[options-group-known-devices]
+source = "cb4b909428ce6e98"
+text = "17eee67c8499b09e"
+by = "agent"
+date = "2026-12-01"
+
+[options-group-level-language]
+source = "bb447e8b12c7a069"
+text = "227d592486ae3d9b"
+by = "agent"
+date = "2026-12-01"
+
+[options-group-match-rules]
+source = "69ba91b5131e474c"
+text = "877c386a1ec66f74"
+by = "agent"
+date = "2026-12-01"
+
+[options-group-menus]
+source = "39cb112274bb40d5"
+text = "73137664943a558e"
+by = "agent"
+date = "2026-12-01"
+
+[options-group-more-charts]
+source = "c8b4f7cf399fbe4a"
+text = "b05f1d01acc2e4f1"
+by = "agent"
+date = "2026-12-01"
+
+[options-group-online-privacy]
+source = "8320e5a036d4eb1b"
+text = "c6b49208064965e3"
+by = "agent"
+date = "2026-12-01"
+
+[options-group-room-settings]
+source = "7b0e85d8492842da"
+text = "32ae7ccb87458de7"
+by = "agent"
+date = "2026-12-01"
+
+[options-group-room-songs]
+source = "9be171f5cfb0518a"
+text = "586acf6216fb4343"
+by = "agent"
+date = "2026-12-01"
+
+[options-group-rulesets]
+source = "6a00079ec0a1f637"
+text = "2876f52550eeba99"
+by = "agent"
+date = "2026-12-01"
+
+[options-group-song-sources]
+source = "7bd9f17ab87930e6"
+text = "9f9735ef580e808e"
+by = "agent"
+date = "2026-12-01"
+
+[options-group-speed]
+source = "c51d08dfdf371319"
+text = "a796fbb6a9df2eda"
+by = "agent"
+date = "2026-12-01"
+
+[options-group-stage]
+source = "984de6cf33fa2d2d"
+text = "1a5424d9cc4f3cf7"
+by = "agent"
+date = "2026-12-01"
+
+[options-group-strict]
+source = "7e8f15cd43b85447"
+text = "5568d489e1baa2c8"
+by = "agent"
+date = "2026-12-01"
+
+[options-group-touch]
+source = "9a8f56abc7b71170"
+text = "4c5fcacb7523a51f"
+by = "agent"
+date = "2026-12-01"
+
+[options-group-troubleshooting]
+source = "bc7f0465dbfb683d"
+text = "cf5fcbf4c012eb5c"
+by = "agent"
+date = "2026-12-01"
+
+[options-group-twists]
+source = "f1c57cf21c285afb"
+text = "f82a7c918e2874a4"
+by = "agent"
+date = "2026-12-01"
+
+[options-group-twitch-chat]
+source = "e56cdf103b2a2006"
+text = "d4afc697f55280c7"
+by = "agent"
+date = "2026-12-01"
+
+[options-group-volume]
+source = "c5ec534bdcdf0493"
+text = "ee5e3824ea0fa1ef"
+by = "agent"
+date = "2026-12-01"
+
+[options-group-you]
+source = "fd4302df1b6e1c35"
+text = "11678106921aa020"
+by = "agent"
+date = "2026-12-01"
+
+[options-group-your-data]
+source = "1c811fda503b9f56"
+text = "ef2be47c9edcd39c"
+by = "agent"
+date = "2026-12-01"
+
 [options-hand-frame-height]
 source = "300da05da27f2183"
 text = "445f46a44a075661"
@@ -5200,10 +6190,10 @@ by = "agent"
 date = "2026-11-07"
 
 [options-header]
-source = "7631cf6ac7b147c4"
-text = "9df2cb06cea49202"
+source = "d0362e7e96e91e2f"
+text = "dc74953a0db8d5f0"
 by = "agent"
-date = "2026-11-07"
+date = "2026-12-01"
 
 [options-heading-backgrounds]
 source = "2e490dd248fa8898"
@@ -5301,11 +6291,47 @@ text = "81db0bdf89660310"
 by = "agent"
 date = "2026-11-07"
 
+[options-hint-choice]
+source = "31131c7b1f39a7db"
+text = "fdb9ff0838686594"
+by = "agent"
+date = "2026-12-01"
+
+[options-hint-choose]
+source = "1f6390f8797bda63"
+text = "29d96fad746328b6"
+by = "agent"
+date = "2026-12-01"
+
+[options-hint-find]
+source = "5c4df789f06b1103"
+text = "5a0483d1fde02cc9"
+by = "agent"
+date = "2026-12-01"
+
+[options-hint-finer]
+source = "13dd1f13f853c383"
+text = "df9c721bf4daa96e"
+by = "agent"
+date = "2026-12-01"
+
+[options-hint-layout]
+source = "7a228add868f7c31"
+text = "338723be0b18260a"
+by = "agent"
+date = "2026-12-01"
+
+[options-hint-open]
+source = "9e50e67809e7fe05"
+text = "8d094fd7925b0d8c"
+by = "agent"
+date = "2026-12-01"
+
 [options-hint-option]
-source = "d1b399a3860ef74f"
+source = "4cef47b3dc77e576"
 text = "4ab877b586a4229e"
 by = "agent"
-date = "2026-11-07"
+date = "2026-12-01"
 
 [options-hint-preview]
 source = "cb0799a623db1e57"
@@ -5402,6 +6428,24 @@ source = "c30a6bda42d087ee"
 text = "b5e15a492c218247"
 by = "agent"
 date = "2026-11-07"
+
+[options-home-changed]
+source = "48dc6674e67a1dda"
+text = "f582d7003313f4cc"
+by = "agent"
+date = "2026-12-01"
+
+[options-home-hidden-changed]
+source = "b3cc5bc6bb7a0b35"
+text = "5940cfc3485ef760"
+by = "agent"
+date = "2026-12-01"
+
+[options-host-cpus-about]
+source = "813ff20af6753991"
+text = "6015b199520380b2"
+by = "agent"
+date = "2026-12-01"
 
 [options-import-cut]
 source = "4d23ff01a101389e"
@@ -5668,10 +6712,10 @@ by = "agent"
 date = "2026-11-07"
 
 [options-more-hide-advanced]
-source = "068f9534b7090a3a"
-text = "561bd139e188e3e6"
+source = "1b93fc501c358569"
+text = "4c97fc98942228fa"
 by = "agent"
-date = "2026-11-28"
+date = "2026-12-01"
 
 [options-more-preview-layout]
 source = "0bd27ca51601b174"
@@ -5680,16 +6724,16 @@ by = "agent"
 date = "2026-11-07"
 
 [options-more-show-advanced]
-source = "567803a2aed8c10e"
-text = "f0e0398fc084a173"
+source = "f58431663da470bd"
+text = "17f8ff90f1c06669"
 by = "agent"
-date = "2026-11-28"
+date = "2026-12-01"
 
 [options-more-title]
-source = "0346b4b330ad333f"
-text = "b75d71a0fb443cfd"
+source = "682374789f186586"
+text = "ea3429cce2579d79"
 by = "agent"
-date = "2026-11-07"
+date = "2026-12-01"
 
 [options-ms]
 source = "7b55e2b1ab137113"
@@ -5944,10 +6988,10 @@ by = "agent"
 date = "2026-11-22"
 
 [options-opponent-fields-description]
-source = "85b66289f1ccae5b"
-text = "35da5fadf58b01b5"
+source = "ec9134b2492dfc97"
+text = "2e96b479db64ba0d"
 by = "agent"
-date = "2026-11-22"
+date = "2026-12-01"
 
 [options-opponent-fields-eight]
 source = "ce7b2df65ea88065"
@@ -6453,6 +7497,150 @@ text = "93a0730ed69f60d2"
 by = "agent"
 date = "2026-11-22"
 
+[options-room-apply-description]
+source = "f20e91b6fb718403"
+text = "336f088797798a0f"
+by = "agent"
+date = "2026-12-01"
+
+[options-room-audience-description]
+source = "e7498fa3091e50d3"
+text = "38116dc60f0f766a"
+by = "agent"
+date = "2026-12-01"
+
+[options-room-boos-description]
+source = "5f572732b5e94537"
+text = "e8575bf5041eef9c"
+by = "agent"
+date = "2026-12-01"
+
+[options-room-cpus-change]
+source = "a4f2e0aca1d17b33"
+text = "e732e5a9f221f148"
+by = "agent"
+date = "2026-12-01"
+
+[options-room-cpus-count]
+source = "f38d408fecbda8e3"
+text = "e8f640976cf3e8d2"
+by = "agent"
+date = "2026-12-01"
+
+[options-room-cpus-description]
+source = "5bac6d640bf1d74f"
+text = "0f58e54859bb977f"
+by = "agent"
+date = "2026-12-01"
+
+[options-room-discard]
+source = "4788b3213616d25d"
+text = "438cfe1ea12edaf9"
+by = "agent"
+date = "2026-12-01"
+
+[options-room-hosts-only]
+source = "e00fc9911ff9def6"
+text = "1a6a5ea5ae81e451"
+by = "agent"
+date = "2026-12-01"
+
+[options-room-intent]
+source = "e713c846e18b7e33"
+text = "1d9ee83155c19214"
+by = "agent"
+date = "2026-12-01"
+
+[options-room-intent-description]
+source = "c9d3d3b12bbcb790"
+text = "db758a5f9917f27f"
+by = "agent"
+date = "2026-12-01"
+
+[options-room-keep]
+source = "2b6e83d8ea7a38eb"
+text = "a71beafaf8e1e324"
+by = "agent"
+date = "2026-12-01"
+
+[options-room-keep-button]
+source = "26c1a953708307be"
+text = "a66cc6dd16b885dd"
+by = "agent"
+date = "2026-12-01"
+
+[options-room-keep-description]
+source = "63146049e6469a88"
+text = "6486cc5970935070"
+by = "agent"
+date = "2026-12-01"
+
+[options-room-kept]
+source = "45d03ed5132c16f5"
+text = "f751c62d26ba664b"
+by = "agent"
+date = "2026-12-01"
+
+[options-room-leave-body]
+source = "f7ae8519934b044e"
+text = "4c89c9fd6d6bc238"
+by = "agent"
+date = "2026-12-01"
+
+[options-room-leave-confirm]
+source = "8458d372529fa3ef"
+text = "c0ceb3bc5fc1358b"
+by = "agent"
+date = "2026-12-01"
+
+[options-room-leave-title]
+source = "6983174481b6bbef"
+text = "c1034524174e969b"
+by = "agent"
+date = "2026-12-01"
+
+[options-room-list-size-description]
+source = "120308ddc568cdbd"
+text = "0147180ad13475e5"
+by = "agent"
+date = "2026-12-01"
+
+[options-room-owner-only]
+source = "3af1782a63fd076c"
+text = "35b40a0e05723775"
+by = "agent"
+date = "2026-12-01"
+
+[options-room-pending-from]
+source = "e81b0b91cd516957"
+text = "e666701f5132227e"
+by = "agent"
+date = "2026-12-01"
+
+[options-room-pending-next]
+source = "5effe594ccc8e57c"
+text = "132c0fb0e3f544d8"
+by = "agent"
+date = "2026-12-01"
+
+[options-room-stages-description]
+source = "0acf01a38f61e2c7"
+text = "298f20e583b51482"
+by = "agent"
+date = "2026-12-01"
+
+[options-room-twitch-bans-description]
+source = "cc99cf852518481d"
+text = "f226f073e56a5950"
+by = "agent"
+date = "2026-12-01"
+
+[options-room-when-full-description]
+source = "ddd5f3bc7b0d5c7c"
+text = "e662ee0f4e1bdbc7"
+by = "agent"
+date = "2026-12-01"
+
 [options-ruleset]
 source = "fcb6dbd0e53c7d67"
 text = "20dd2206c1ed86f0"
@@ -6603,17 +7791,35 @@ text = "3698c38b21b7f979"
 by = "agent"
 date = "2026-11-07"
 
+[options-section-gameplay]
+source = "e5d257646845267b"
+text = "fb06fcce3b52271e"
+by = "agent"
+date = "2026-12-01"
+
+[options-section-general]
+source = "c248b9a5c36d62c5"
+text = "872ee414ebffa73f"
+by = "agent"
+date = "2026-12-01"
+
 [options-section-interface]
 source = "2cf7acba9682e721"
 text = "6bd1d966379e0ec3"
 by = "agent"
 date = "2026-11-28"
 
-[options-section-multiplayer]
-source = "29cd565bf9da337d"
-text = "7d75c4f7ed57bad1"
+[options-section-look]
+source = "ab720a9f46d15ac9"
+text = "9234f0ceea45266a"
 by = "agent"
-date = "2026-11-28"
+date = "2026-12-01"
+
+[options-section-multiplayer]
+source = "7239eb9e3956a0bd"
+text = "fb4516f0fd0f8dd2"
+by = "agent"
+date = "2026-12-01"
 
 [options-section-notes]
 source = "498cc662c01e2e39"
@@ -6626,6 +7832,12 @@ source = "8b1e0058b6de7b1b"
 text = "aebb2136538d5eed"
 by = "agent"
 date = "2026-11-28"
+
+[options-section-room]
+source = "65d4dcc7ad4fb115"
+text = "60d87371f81fb78a"
+by = "agent"
+date = "2026-12-01"
 
 [options-section-rules]
 source = "40cdfbf5e0b0aa49"
@@ -6874,16 +8086,16 @@ by = "agent"
 date = "2026-11-07"
 
 [options-show-advanced]
-source = "1f058154e39dd2f2"
-text = "e1272a127b29da37"
+source = "3f68beb7da72bd11"
+text = "d61f911cb336fc95"
 by = "agent"
-date = "2026-11-28"
+date = "2026-12-01"
 
 [options-show-advanced-description]
-source = "5556bfac43d16ee9"
-text = "6d13ad382b70c68c"
+source = "a96591277bc54a4d"
+text = "988f3a75e8241596"
 by = "agent"
-date = "2026-11-28"
+date = "2026-12-01"
 
 [options-show-deltas]
 source = "74e45ec8f7484693"
@@ -6896,6 +8108,402 @@ source = "6e1d015a8c07c125"
 text = "759d6a8f9b254e02"
 by = "agent"
 date = "2026-11-07"
+
+[options-side-attacks-off]
+source = "e1a376df8ef36289"
+text = "5e7a82aed8fca057"
+by = "agent"
+date = "2026-12-01"
+
+[options-side-attacks-on]
+source = "cdadb6b6f2b0627d"
+text = "8bcd169c7cd04ac0"
+by = "agent"
+date = "2026-12-01"
+
+[options-side-boos-off]
+source = "21e8718b571c1021"
+text = "0dad746421a70910"
+by = "agent"
+date = "2026-12-01"
+
+[options-side-boos-on]
+source = "442040ccee61100c"
+text = "f1cbcec13cb27fad"
+by = "agent"
+date = "2026-12-01"
+
+[options-side-charge-off]
+source = "065979b32f180fa2"
+text = "f55049d95e887ccb"
+by = "agent"
+date = "2026-12-01"
+
+[options-side-charge-on]
+source = "72d7643932278ea2"
+text = "aea77103ebbf498a"
+by = "agent"
+date = "2026-12-01"
+
+[options-side-chat-names-off]
+source = "d5efbf3a7e08160d"
+text = "03cab0ac215c0da9"
+by = "agent"
+date = "2026-12-01"
+
+[options-side-chat-names-on]
+source = "3a7594e7c3ab3371"
+text = "503200f18c5e66d5"
+by = "agent"
+date = "2026-12-01"
+
+[options-side-clap-off]
+source = "2bf4b0c2e90ea3db"
+text = "5eb7372fa7cde7e8"
+by = "agent"
+date = "2026-12-01"
+
+[options-side-clap-on]
+source = "7ab27a1517de8ce1"
+text = "31b1bfdef3048b96"
+by = "agent"
+date = "2026-12-01"
+
+[options-side-dancing-hand-off]
+source = "1b3c219304999492"
+text = "e88a6a3e4f6e43e2"
+by = "agent"
+date = "2026-12-01"
+
+[options-side-dancing-hand-on]
+source = "3c7ea2dc6cc2c0db"
+text = "9554ea24a9602790"
+by = "agent"
+date = "2026-12-01"
+
+[options-side-debug-off]
+source = "a2064766ef526f6c"
+text = "18060b1815499002"
+by = "agent"
+date = "2026-12-01"
+
+[options-side-debug-on]
+source = "72d515cb649e2d39"
+text = "55ac6dbc0914aa8e"
+by = "agent"
+date = "2026-12-01"
+
+[options-side-deltas-off]
+source = "67a4a8da35f91232"
+text = "e7d4fca2f556f875"
+by = "agent"
+date = "2026-12-01"
+
+[options-side-deltas-on]
+source = "16501ca851bcb75d"
+text = "425ffafd4b194437"
+by = "agent"
+date = "2026-12-01"
+
+[options-side-error-reports-off]
+source = "f1c6e2de772930e1"
+text = "fb96959cf6b94e5c"
+by = "agent"
+date = "2026-12-01"
+
+[options-side-error-reports-on]
+source = "c0875f235d1810fd"
+text = "00191777725d220a"
+by = "agent"
+date = "2026-12-01"
+
+[options-side-explosions-off]
+source = "edbe4a700db8dff5"
+text = "031a4a9e88a594cb"
+by = "agent"
+date = "2026-12-01"
+
+[options-side-explosions-on]
+source = "5ce54a94225802d2"
+text = "cd063f5fc8567a14"
+by = "agent"
+date = "2026-12-01"
+
+[options-side-fast-poll-off]
+source = "fddcf8f9055e5784"
+text = "1900842065d5ca56"
+by = "agent"
+date = "2026-12-01"
+
+[options-side-fast-poll-on]
+source = "5422b435c6e6d3f5"
+text = "4b7e4ea41e724312"
+by = "agent"
+date = "2026-12-01"
+
+[options-side-five-on-pump-off]
+source = "e51bc86e2b8799b9"
+text = "3a50affb1bddd295"
+by = "agent"
+date = "2026-12-01"
+
+[options-side-five-on-pump-on]
+source = "0ebf9dd088d2ef98"
+text = "175d5ef88ee84626"
+by = "agent"
+date = "2026-12-01"
+
+[options-side-ghost-off]
+source = "e98a017c102bf226"
+text = "3df2d37de3f9932d"
+by = "agent"
+date = "2026-12-01"
+
+[options-side-ghost-on]
+source = "c4b1aa6588549318"
+text = "17b9fe19a2067f01"
+by = "agent"
+date = "2026-12-01"
+
+[options-side-hand-in-battle-off]
+source = "21817dcc0db183f9"
+text = "b9396e64cb047404"
+by = "agent"
+date = "2026-12-01"
+
+[options-side-hand-in-battle-on]
+source = "7511387585249d7a"
+text = "9615b360822c11bc"
+by = "agent"
+date = "2026-12-01"
+
+[options-side-hit-variation-off]
+source = "0ac5f052be9cb74a"
+text = "04121b3cdbe67e8a"
+by = "agent"
+date = "2026-12-01"
+
+[options-side-hit-variation-on]
+source = "f909169082360aab"
+text = "4d3d02d61b0d2007"
+by = "agent"
+date = "2026-12-01"
+
+[options-side-intent-off]
+source = "4240d4612a5a446d"
+text = "1ae2c930fcfa821d"
+by = "agent"
+date = "2026-12-01"
+
+[options-side-intent-on]
+source = "0445b5146161b4e1"
+text = "87de89a13191a12e"
+by = "agent"
+date = "2026-12-01"
+
+[options-side-lyrics-off]
+source = "14b791667eb30b8d"
+text = "9018ca0d62e4a1ae"
+by = "agent"
+date = "2026-12-01"
+
+[options-side-lyrics-on]
+source = "b7b0c4e6bdd9c0cd"
+text = "9ad715117966f2b5"
+by = "agent"
+date = "2026-12-01"
+
+[options-side-mid-match-off]
+source = "282b75daa29601d1"
+text = "e1314ea9917efeb6"
+by = "agent"
+date = "2026-12-01"
+
+[options-side-mid-match-on]
+source = "e8687933bce8bc90"
+text = "16256028de69a2a6"
+by = "agent"
+date = "2026-12-01"
+
+[options-side-mine-sound-off]
+source = "f3bfa40e9d4b8033"
+text = "7a03f320e5702d69"
+by = "agent"
+date = "2026-12-01"
+
+[options-side-mine-sound-on]
+source = "27b16a22ca1519f4"
+text = "ede0ce79a2e99fcc"
+by = "agent"
+date = "2026-12-01"
+
+[options-side-movies-off]
+source = "fed3b1434d3f8571"
+text = "81076fad0f266b0b"
+by = "agent"
+date = "2026-12-01"
+
+[options-side-movies-on]
+source = "15a6e18ffc0a40bd"
+text = "eaf5702b27b91249"
+by = "agent"
+date = "2026-12-01"
+
+[options-side-no-stretch-off]
+source = "2284439621e5cc26"
+text = "80e4a306c84e4715"
+by = "agent"
+date = "2026-12-01"
+
+[options-side-no-stretch-on]
+source = "6206b2d882906978"
+text = "e3245db2a1d74556"
+by = "agent"
+date = "2026-12-01"
+
+[options-side-onigiri-off]
+source = "c34b2816a731f3e5"
+text = "3d162b58f2b8b383"
+by = "agent"
+date = "2026-12-01"
+
+[options-side-onigiri-on]
+source = "c4fb30cb4b3da340"
+text = "dac630f4c31bc957"
+by = "agent"
+date = "2026-12-01"
+
+[options-side-over-pictures-off]
+source = "4bf7a4ff4b46e264"
+text = "aff18717842ede39"
+by = "agent"
+date = "2026-12-01"
+
+[options-side-over-pictures-on]
+source = "2f4a6c635b7e4da9"
+text = "83cf951120701320"
+by = "agent"
+date = "2026-12-01"
+
+[options-side-practice-off]
+source = "c76f0c4b6301312d"
+text = "bfb9a53fdeda5601"
+by = "agent"
+date = "2026-12-01"
+
+[options-side-practice-on]
+source = "6a43c1cecdcb9db2"
+text = "59e2cdbc04ceab32"
+by = "agent"
+date = "2026-12-01"
+
+[options-side-profanity-off]
+source = "c0c7c6be554bf512"
+text = "66a613141b6683f5"
+by = "agent"
+date = "2026-12-01"
+
+[options-side-profanity-on]
+source = "7cfa4bc3b5c6776f"
+text = "77fce6309884674f"
+by = "agent"
+date = "2026-12-01"
+
+[options-side-pump-on-five-off]
+source = "802246e5641f4049"
+text = "682654ebd54dd8e2"
+by = "agent"
+date = "2026-12-01"
+
+[options-side-pump-on-five-on]
+source = "ce61a093200a2cfe"
+text = "a9ff72b8bc076416"
+by = "agent"
+date = "2026-12-01"
+
+[options-side-receptor-fill-off]
+source = "5b66bd546eb657e3"
+text = "113ef86781b799c5"
+by = "agent"
+date = "2026-12-01"
+
+[options-side-receptor-fill-on]
+source = "d529cef90cfc4d93"
+text = "62acf250397d29a0"
+by = "agent"
+date = "2026-12-01"
+
+[options-side-reverse-off]
+source = "80843450fa035859"
+text = "ca4f2556f321ef4a"
+by = "agent"
+date = "2026-12-01"
+
+[options-side-reverse-on]
+source = "41e963a12cb778bb"
+text = "e3f6692f3e8991eb"
+by = "agent"
+date = "2026-12-01"
+
+[options-side-shock-arrows-off]
+source = "caf4fb8b9ee22b3b"
+text = "9900e701eeca17ae"
+by = "agent"
+date = "2026-12-01"
+
+[options-side-shock-arrows-on]
+source = "21b39f83d14d30d0"
+text = "a11462af89fa14ec"
+by = "agent"
+date = "2026-12-01"
+
+[options-side-show-advanced-off]
+source = "27cf8e6e29a0a268"
+text = "50d337147e8294ba"
+by = "agent"
+date = "2026-12-01"
+
+[options-side-show-advanced-on]
+source = "003304e246f326ea"
+text = "46338d3413ff42af"
+by = "agent"
+date = "2026-12-01"
+
+[options-side-snap-off]
+source = "46bb9b378bdfa7d5"
+text = "e196c6a8fd2223a1"
+by = "agent"
+date = "2026-12-01"
+
+[options-side-snap-on]
+source = "b783c672edfb067e"
+text = "624df0d0a34fd417"
+by = "agent"
+date = "2026-12-01"
+
+[options-side-usage-stats-off]
+source = "eb5fb48fab91db09"
+text = "005563be3083e7e2"
+by = "agent"
+date = "2026-12-01"
+
+[options-side-usage-stats-on]
+source = "dc475603f1fc7fa7"
+text = "e27299ff477f2ccb"
+by = "agent"
+date = "2026-12-01"
+
+[options-side-without-onigiri-off]
+source = "4da4050fcb3a3e6b"
+text = "6f95165678c8929f"
+by = "agent"
+date = "2026-12-01"
+
+[options-side-without-onigiri-on]
+source = "2fb959c5e65cade6"
+text = "ef5cc994639c7514"
+by = "agent"
+date = "2026-12-01"
 
 [options-simplify-center]
 source = "1d643147ddd7674d"
@@ -7012,10 +8620,10 @@ by = "agent"
 date = "2026-11-28"
 
 [options-title]
-source = "9f9d7be6f02196fb"
-text = "7c1ae40328ce6021"
+source = "b378523f0253abb2"
+text = "1e4f274ae0bbd9c5"
 by = "agent"
-date = "2026-11-07"
+date = "2026-12-01"
 
 [options-token-body]
 source = "31c0af299f787b28"
@@ -7162,10 +8770,10 @@ by = "agent"
 date = "2026-11-22"
 
 [options-twitch-chat-description]
-source = "cd228112c4e5b4ab"
-text = "911ae2b2546044ce"
+source = "90da5c7b2b79482c"
+text = "72f03378c95d4284"
 by = "agent"
-date = "2026-11-28"
+date = "2026-12-01"
 
 [options-twitch-chat-emotes]
 source = "4816b2abc3725a1e"
@@ -7318,10 +8926,10 @@ by = "agent"
 date = "2026-11-28"
 
 [pages-calibration-options]
-source = "ed3d3f48f6bc2bec"
-text = "7cd628858252f3fa"
+source = "abdb98d7f581a227"
+text = "3be9bb5df68a2758"
 by = "agent"
-date = "2026-11-07"
+date = "2026-12-01"
 
 [pages-calibration-order]
 source = "20b4ab2449deb29e"
@@ -7336,10 +8944,10 @@ by = "agent"
 date = "2026-11-07"
 
 [pages-calibration-range]
-source = "06f7bd514c2c1b2c"
-text = "1dff5791f2306f59"
+source = "7cab87feafdd8908"
+text = "00ff42f86db02748"
 by = "agent"
-date = "2026-11-28"
+date = "2026-12-01"
 
 [pages-calibration-reset]
 source = "343b9990ecda63a1"
@@ -7390,10 +8998,10 @@ by = "agent"
 date = "2026-11-07"
 
 [pages-calibration-run-out-of-range]
-source = "a2bb155f8d63b5e5"
-text = "11d1835436d41a38"
+source = "edf440b110f6d411"
+text = "9938c978d26ec26f"
 by = "agent"
-date = "2026-11-28"
+date = "2026-12-01"
 
 [pages-calibration-run-right]
 source = "3e4894082cfa422d"
@@ -7444,10 +9052,10 @@ by = "agent"
 date = "2026-11-28"
 
 [pages-calibration-tip]
-source = "6212f996d277c893"
-text = "cd4bdcc03fd4e200"
+source = "abc38a159477f748"
+text = "ab514e154b74a19d"
 by = "agent"
-date = "2026-11-28"
+date = "2026-12-01"
 
 [pages-calibration-title]
 source = "c5e68384167f717a"
@@ -7719,6 +9327,186 @@ text = "80b66cf3b7e2e5d5"
 by = "agent"
 date = "2026-11-07"
 
+[pages-experimental-address]
+source = "23a8c724539f4791"
+text = "bb2657d38a26639e"
+by = "agent"
+date = "2026-12-01"
+
+[pages-experimental-cache-clear]
+source = "d3aa3302e75881d1"
+text = "038c6f7b0d26a6ee"
+by = "agent"
+date = "2026-12-01"
+
+[pages-experimental-cache-cleared]
+source = "ca7afe1c6f7fbb85"
+text = "69f5bec7d04aaa7e"
+by = "agent"
+date = "2026-12-01"
+
+[pages-experimental-cache-clearing]
+source = "2859fe9c5f786e87"
+text = "578526b186088f16"
+by = "agent"
+date = "2026-12-01"
+
+[pages-experimental-cache-measuring]
+source = "e7dc46483a3b5f26"
+text = "10eee4571268f368"
+by = "agent"
+date = "2026-12-01"
+
+[pages-experimental-cache-used]
+source = "899d8f0e1f10e296"
+text = "3336951086488bc6"
+by = "agent"
+date = "2026-12-01"
+
+[pages-experimental-english]
+source = "e7860f490c71aaeb"
+text = "da28e1ee8d5781ac"
+by = "agent"
+date = "2026-12-01"
+
+[pages-experimental-flag]
+source = "fd652ccddc0ae629"
+text = "31c35cba10cd26e5"
+by = "agent"
+date = "2026-12-01"
+
+[pages-experimental-forget]
+source = "d7c029ffc408eab6"
+text = "5d557cdad803ec46"
+by = "agent"
+date = "2026-12-01"
+
+[pages-experimental-forget-about]
+source = "359ff3966840bc68"
+text = "c0080a4dd0864603"
+by = "agent"
+date = "2026-12-01"
+
+[pages-experimental-forget-body]
+source = "a6902056f176fe80"
+text = "d500794da790dd25"
+by = "agent"
+date = "2026-12-01"
+
+[pages-experimental-forget-title]
+source = "c9eb573eb41571b0"
+text = "aa6244a5d64ca789"
+by = "agent"
+date = "2026-12-01"
+
+[pages-experimental-forgotten]
+source = "c56f4409304c61d3"
+text = "9c471e44f2fb3f4e"
+by = "agent"
+date = "2026-12-01"
+
+[pages-experimental-given-off]
+source = "9c1db26a8d2b0b5f"
+text = "97fa09fad79925b9"
+by = "agent"
+date = "2026-12-01"
+
+[pages-experimental-given-on]
+source = "30236b6d6b94b4e3"
+text = "7e9d3bb4219d90e7"
+by = "agent"
+date = "2026-12-01"
+
+[pages-experimental-heading]
+source = "dc445381cec14b3f"
+text = "09daa8595f604ef3"
+by = "agent"
+date = "2026-12-01"
+
+[pages-experimental-off-changed]
+source = "587bf39e1d71ea1f"
+text = "f46ede6aeec3d25c"
+by = "agent"
+date = "2026-12-01"
+
+[pages-experimental-off-default]
+source = "465e9cf95158bb48"
+text = "be6463e84815e094"
+by = "agent"
+date = "2026-12-01"
+
+[pages-experimental-on-changed]
+source = "f93cf64de9f92831"
+text = "a2635bad4099bb4a"
+by = "agent"
+date = "2026-12-01"
+
+[pages-experimental-on-default]
+source = "1145306811ede784"
+text = "dab06c46ae4c4194"
+by = "agent"
+date = "2026-12-01"
+
+[pages-experimental-plays]
+source = "01735eb94e15c2c4"
+text = "4d66f95b1fc73a49"
+by = "agent"
+date = "2026-12-01"
+
+[pages-experimental-reset-all]
+source = "8d634b50f11d1e2f"
+text = "0449d545887c3dc2"
+by = "agent"
+date = "2026-12-01"
+
+[pages-experimental-reset-all-body]
+source = "b67747e0e197714f"
+text = "000e468718075e2a"
+by = "agent"
+date = "2026-12-01"
+
+[pages-experimental-reset-all-title]
+source = "fafdc65a7ab49a01"
+text = "1b3186afac16e4aa"
+by = "agent"
+date = "2026-12-01"
+
+[pages-experimental-size-changed]
+source = "23624668c33e5983"
+text = "a054dac64c5fda30"
+by = "agent"
+date = "2026-12-01"
+
+[pages-experimental-size-default]
+source = "bb429631468a5f60"
+text = "fccc9289f766792f"
+by = "agent"
+date = "2026-12-01"
+
+[pages-experimental-title]
+source = "2b2b6431be2789f3"
+text = "6c407579f2a6b8af"
+by = "agent"
+date = "2026-12-01"
+
+[pages-experimental-turn-off]
+source = "e1a6104988381ff7"
+text = "03567fa5f7e38163"
+by = "agent"
+date = "2026-12-01"
+
+[pages-experimental-turn-on]
+source = "cacd17d4ddad6d39"
+text = "23ac826cf5c84e97"
+by = "agent"
+date = "2026-12-01"
+
+[pages-experimental-warning]
+source = "02828ed1b7089ba3"
+text = "d6581cb2c21cdcbb"
+by = "agent"
+date = "2026-12-01"
+
 [pages-move-hint]
 source = "d208ce487e3bfe85"
 text = "57df118302422f9e"
@@ -7756,10 +9544,10 @@ by = "agent"
 date = "2026-11-07"
 
 [pages-offer-where]
-source = "71d0964ae707ecb5"
-text = "d3ae38550211950e"
+source = "fb7d5063fad898b8"
+text = "2153b3ae93b35938"
 by = "agent"
-date = "2026-11-07"
+date = "2026-12-01"
 
 [pages-press-to-open]
 source = "3bfcee28ea16944c"
@@ -8560,10 +10348,10 @@ by = "agent"
 date = "2026-11-07"
 
 [results-note-hand-dropped-frames]
-source = "900106453c66c79a"
-text = "aedfca4134a7a194"
+source = "68e3d3607a6f2c43"
+text = "23795b2a191cd540"
 by = "agent"
-date = "2026-11-22"
+date = "2026-12-01"
 
 [results-note-not-failed-at-end]
 source = "e6ae5750994fe9ae"
@@ -8632,16 +10420,16 @@ by = "agent"
 date = "2026-11-07"
 
 [results-note-video-decoder-behind]
-source = "a5345a70ade8ea60"
-text = "841c8c3f25f5b20b"
+source = "88582d448cb51965"
+text = "81752b0c8a94e72d"
 by = "agent"
-date = "2026-11-07"
+date = "2026-12-01"
 
 [results-note-video-dropped-frames]
-source = "2b1aae497223a6dd"
-text = "52dc95c2d987c52d"
+source = "57e68ad35cf91f92"
+text = "a897b9b3b6886a27"
 by = "agent"
-date = "2026-11-07"
+date = "2026-12-01"
 
 [results-note-video-trouble]
 source = "9173160b7c846e5c"
@@ -9544,10 +11332,10 @@ by = "agent"
 date = "2026-11-22"
 
 [room-ended-body]
-source = "15f7e12e66593deb"
-text = "17b9629c8f6808e3"
+source = "624c07f8b92bf19d"
+text = "dff0d24358ef32d4"
 by = "agent"
-date = "2026-11-28"
+date = "2026-12-01"
 
 [room-final-heading]
 source = "dac0b467462da98b"
@@ -9610,10 +11398,10 @@ by = "agent"
 date = "2026-11-22"
 
 [room-home-heading]
-source = "30dec81d43a5d936"
-text = "01734b1e16d8ab30"
+source = "b55659b6905b8724"
+text = "6bf6a5aa0f5f7a55"
 by = "agent"
-date = "2026-11-22"
+date = "2026-12-01"
 
 [room-home-join]
 source = "e2ef4943210f93c5"
@@ -9634,10 +11422,10 @@ by = "agent"
 date = "2026-11-22"
 
 [room-home-title]
-source = "51739dc4918394a2"
-text = "4c9332ab3dce31c4"
+source = "bc53604b38d98ef8"
+text = "9a69ea7f518e35e1"
 by = "agent"
-date = "2026-11-22"
+date = "2026-12-01"
 
 [room-host-audience]
 source = "fd29339c045c1a3f"
@@ -9760,10 +11548,10 @@ by = "agent"
 date = "2026-11-22"
 
 [room-host-twitch-chat-about]
-source = "0bbb7468df46565f"
-text = "f53af7e6abdb2293"
+source = "87f2b7fd1d0fec98"
+text = "2fb48e68082b0917"
 by = "agent"
-date = "2026-11-28"
+date = "2026-12-01"
 
 [room-host-twitch-emotes]
 source = "d05a5f2092fb7b97"
@@ -11043,6 +12831,18 @@ text = "46f174186e02b520"
 by = "agent"
 date = "2026-11-22"
 
+[room-roles]
+source = "28a101d174e985f8"
+text = "0e908fc55ec379d0"
+by = "agent"
+date = "2026-12-01"
+
+[room-room-settings]
+source = "1948da5644ee5343"
+text = "a2d00e5e92b16abc"
+by = "agent"
+date = "2026-12-01"
+
 [room-rules]
 source = "fbf4dcff9e9e01d0"
 text = "f927b87ff2b209e5"
@@ -11518,10 +13318,10 @@ by = "agent"
 date = "2026-11-22"
 
 [room-rules-ruleset-note]
-source = "6ec8f5288e9cac0d"
-text = "58e2b493628ab3b6"
+source = "141d658e7b23a288"
+text = "9bc94a8ddc674322"
 by = "agent"
-date = "2026-11-22"
+date = "2026-12-01"
 
 [room-rules-running]
 source = "41de9c7e071b7aab"
@@ -11758,10 +13558,10 @@ by = "agent"
 date = "2026-11-22"
 
 [room-sign-in-for-private-host]
-source = "390982116b168642"
-text = "1061162c196c7341"
+source = "1174256969fb8602"
+text = "1567e565d97c46cc"
 by = "agent"
-date = "2026-11-28"
+date = "2026-12-01"
 
 [room-sign-in-retry]
 source = "d7c3cbff1db31021"
@@ -12100,10 +13900,10 @@ by = "agent"
 date = "2026-11-22"
 
 [room-status-draw-waits]
-source = "b5886b7e52131aff"
-text = "8ce95a2d70993e0f"
+source = "98409117d0cea838"
+text = "1ab8f27c8e832370"
 by = "agent"
-date = "2026-11-22"
+date = "2026-12-01"
 
 [room-status-enter-late]
 source = "3c4a9500e67a8768"
@@ -13012,10 +14812,10 @@ by = "agent"
 date = "2026-11-07"
 
 [select-import-intro]
-source = "8657ec626f5f2935"
-text = "7dc82011a8d260e0"
+source = "bdc5085b5f0eee7c"
+text = "844dd47a00e8c964"
 by = "agent"
-date = "2026-11-07"
+date = "2026-12-01"
 
 [select-import-intro-compact]
 source = "c9aedd1bf4449555"
@@ -13174,10 +14974,10 @@ by = "agent"
 date = "2026-11-07"
 
 [select-link-options]
-source = "cfc342a78a98a96a"
-text = "2e5f7603e9f9dcfc"
+source = "a6f2e9f771514d19"
+text = "0353717a5884d9d2"
 by = "agent"
-date = "2026-11-07"
+date = "2026-12-01"
 
 [select-manage-busy]
 source = "1646dd6698bdbd64"
@@ -13330,10 +15130,10 @@ by = "agent"
 date = "2026-11-07"
 
 [select-more-options]
-source = "f2ee8c259f0e1edf"
-text = "e73b26762e8579dd"
+source = "ff387640e999dfa6"
+text = "1865ad27ad668d19"
 by = "agent"
-date = "2026-11-07"
+date = "2026-12-01"
 
 [select-more-previous-chart]
 source = "933b5f76ee81334c"
@@ -14043,6 +15843,12 @@ text = "284436baa48c9230"
 by = "agent"
 date = "2026-11-07"
 
+[shell-menu-settings]
+source = "9d1086d3fe43457b"
+text = "600cd502d5b7a5be"
+by = "agent"
+date = "2026-12-01"
+
 [shell-menu-show-all]
 source = "fe19aae74101061c"
 text = "4b9feada4b23c56b"
@@ -14439,6 +16245,432 @@ text = "6e27823fd70ee60c"
 by = "agent"
 date = "2026-11-28"
 
+[sources-plugins-ask-body]
+source = "18138503339f45d8"
+text = "fe14b853eb62783c"
+by = "agent"
+date = "2026-12-01"
+
+[sources-plugins-ask-no]
+source = "e5b5395c549c1064"
+text = "1f2628699e87cde3"
+by = "agent"
+date = "2026-12-01"
+
+[sources-plugins-ask-title]
+source = "55944299ba43f505"
+text = "3cc724202a03070f"
+by = "agent"
+date = "2026-12-01"
+
+[sources-plugins-ask-yes]
+source = "235c02c41e8a5990"
+text = "bfec1ff42e7c3864"
+by = "agent"
+date = "2026-12-01"
+
+[sources-plugins-built-in-heading]
+source = "cd95c07c1849be5a"
+text = "504bfd5e7409e321"
+by = "agent"
+date = "2026-12-01"
+
+[sources-plugins-can-browse]
+source = "f6e68ccb6bde3f54"
+text = "3bd7329eda54ed62"
+by = "agent"
+date = "2026-12-01"
+
+[sources-plugins-can-describe]
+source = "5fb1c4ac1be5fa83"
+text = "bf312e41cd82890a"
+by = "agent"
+date = "2026-12-01"
+
+[sources-plugins-can-fetch]
+source = "51b019ef8f9c2499"
+text = "14fda1322f16a262"
+by = "agent"
+date = "2026-12-01"
+
+[sources-plugins-can-filters]
+source = "d93107c6c2d980b5"
+text = "55a21cc775ab6f37"
+by = "agent"
+date = "2026-12-01"
+
+[sources-plugins-can-folder]
+source = "8881142c214d110a"
+text = "4bea2434df2f74d0"
+by = "agent"
+date = "2026-12-01"
+
+[sources-plugins-can-link]
+source = "1dfdcc7ab3e831a0"
+text = "c505f016fe39b468"
+by = "agent"
+date = "2026-12-01"
+
+[sources-plugins-can-search]
+source = "f71bd4ebe3d7ca89"
+text = "fc880afb8805aefe"
+by = "agent"
+date = "2026-12-01"
+
+[sources-plugins-can-text]
+source = "a0622febb5dc48dc"
+text = "a060597dcbffec24"
+by = "agent"
+date = "2026-12-01"
+
+[sources-plugins-can-url]
+source = "12d23649dcc9c37f"
+text = "1f645addbaa89f48"
+by = "agent"
+date = "2026-12-01"
+
+[sources-plugins-details]
+source = "6454def3046f85f2"
+text = "704a58820396fc1d"
+by = "agent"
+date = "2026-12-01"
+
+[sources-plugins-details-can]
+source = "4e4650387e9dcefd"
+text = "cb70440affb2e6ae"
+by = "agent"
+date = "2026-12-01"
+
+[sources-plugins-details-copied]
+source = "581fe9f82d9705c7"
+text = "696af699ec24ed38"
+by = "agent"
+date = "2026-12-01"
+
+[sources-plugins-details-copy]
+source = "1007c9590812a037"
+text = "9484ccdde93d2f7b"
+by = "agent"
+date = "2026-12-01"
+
+[sources-plugins-details-description]
+source = "e56bb86f1fcf737b"
+text = "9819b2dc9567803b"
+by = "agent"
+date = "2026-12-01"
+
+[sources-plugins-details-sha]
+source = "04be1e675bc95f23"
+text = "7da0ca3842891969"
+by = "agent"
+date = "2026-12-01"
+
+[sources-plugins-details-version]
+source = "dba3f166e07d563f"
+text = "82f5932b425e79d5"
+by = "agent"
+date = "2026-12-01"
+
+[sources-plugins-folder]
+source = "727853becf56e4bc"
+text = "c7ca4854ad6c5c91"
+by = "agent"
+date = "2026-12-01"
+
+[sources-plugins-folder-count]
+source = "0d2f74c863bd09c0"
+text = "0f41e94cb599584a"
+by = "agent"
+date = "2026-12-01"
+
+[sources-plugins-folder-description]
+source = "87360e8a6644a957"
+text = "5de2598463e82c5c"
+by = "agent"
+date = "2026-12-01"
+
+[sources-plugins-folder-looking]
+source = "1d791a9cafa3c807"
+text = "b039a0051322c65c"
+by = "agent"
+date = "2026-12-01"
+
+[sources-plugins-folder-none]
+source = "0079f55c4f89a9bd"
+text = "01c0405272d2f8a3"
+by = "agent"
+date = "2026-12-01"
+
+[sources-plugins-installed-heading]
+source = "729fd425008403ed"
+text = "062b68193a7efbcc"
+by = "agent"
+date = "2026-12-01"
+
+[sources-plugins-lead]
+source = "d1979c4db7371cb8"
+text = "fbe2ba9c2e09fb95"
+by = "agent"
+date = "2026-12-01"
+
+[sources-plugins-look-again]
+source = "d1ea667f7336a9b9"
+text = "a15e6236f9751f39"
+by = "agent"
+date = "2026-12-01"
+
+[sources-plugins-no-page]
+source = "961e7a8cdc5106c9"
+text = "19b9171594a3c656"
+by = "agent"
+date = "2026-12-01"
+
+[sources-plugins-none]
+source = "8ba42e48c4f7dc44"
+text = "bc258c92ac0d078b"
+by = "agent"
+date = "2026-12-01"
+
+[sources-plugins-none-description]
+source = "f8c5b38fcc05bf8f"
+text = "5d41c8b5d59b8adf"
+by = "agent"
+date = "2026-12-01"
+
+[sources-plugins-notice-looked]
+source = "fedc4dea1422ffcb"
+text = "bdcf788171d0f44e"
+by = "agent"
+date = "2026-12-01"
+
+[sources-plugins-notice-looked-none]
+source = "8ebadb95fabbcf4b"
+text = "80efdf3860ffd1a7"
+by = "agent"
+date = "2026-12-01"
+
+[sources-plugins-notice-not-opened]
+source = "b22dcfa682b7e0db"
+text = "ee0573afcd43b9b0"
+by = "agent"
+date = "2026-12-01"
+
+[sources-plugins-notice-off]
+source = "edd5230b18b5b665"
+text = "b62a55272c4ea0b8"
+by = "agent"
+date = "2026-12-01"
+
+[sources-plugins-notice-on]
+source = "fc2bf1f78d8a0754"
+text = "6c932bbae0024393"
+by = "agent"
+date = "2026-12-01"
+
+[sources-plugins-notice-this-computer-off]
+source = "3080c988e219e873"
+text = "0e4db30df7fde2da"
+by = "agent"
+date = "2026-12-01"
+
+[sources-plugins-notice-this-computer-on]
+source = "d8aad68a935dbe40"
+text = "09cca57a343dd3ae"
+by = "agent"
+date = "2026-12-01"
+
+[sources-plugins-now-fresh]
+source = "4833bf19b0e6852b"
+text = "a11424e4e35aa721"
+by = "agent"
+date = "2026-12-01"
+
+[sources-plugins-now-newer]
+source = "1f77a980c9623dff"
+text = "710baa85c400feb5"
+by = "agent"
+date = "2026-12-01"
+
+[sources-plugins-now-not-as-declared]
+source = "52fa54bb61e94cd8"
+text = "c99f83c7d7064c0c"
+by = "agent"
+date = "2026-12-01"
+
+[sources-plugins-now-off]
+source = "8d0b056267724904"
+text = "959096917ea0de8a"
+by = "agent"
+date = "2026-12-01"
+
+[sources-plugins-now-older]
+source = "a4b3be1717bd8293"
+text = "83d50f9db936ae85"
+by = "agent"
+date = "2026-12-01"
+
+[sources-plugins-now-on]
+source = "ae860c802b288d54"
+text = "efce7bfed066db8b"
+by = "agent"
+date = "2026-12-01"
+
+[sources-plugins-now-program-changed]
+source = "ab7a9c4a8ccabed3"
+text = "2cea426d6258e79c"
+by = "agent"
+date = "2026-12-01"
+
+[sources-plugins-now-stopped]
+source = "710c2c61b937ce13"
+text = "d688fd5dacb3a19c"
+by = "agent"
+date = "2026-12-01"
+
+[sources-plugins-open-folder]
+source = "fa9faff7ca951b11"
+text = "5190948042c4c21d"
+by = "agent"
+date = "2026-12-01"
+
+[sources-plugins-open-page]
+source = "641fa8567e7f8913"
+text = "db95bec4b45b5085"
+by = "agent"
+date = "2026-12-01"
+
+[sources-plugins-page]
+source = "d586d64d1bc266d7"
+text = "a5ce114488bed01d"
+by = "agent"
+date = "2026-12-01"
+
+[sources-plugins-reach-keep]
+source = "d133dd954c5414f4"
+text = "7aa9437a097857d8"
+by = "agent"
+date = "2026-12-01"
+
+[sources-plugins-reach-play]
+source = "f07bb0f507a9ea0b"
+text = "01a5ea5045709081"
+by = "agent"
+date = "2026-12-01"
+
+[sources-plugins-reach-rooms]
+source = "3a34152e1c5c832d"
+text = "1041e8debd2034aa"
+by = "agent"
+date = "2026-12-01"
+
+[sources-plugins-refused-folder]
+source = "ae4c7795b5b6a339"
+text = "547169a95b037d61"
+by = "agent"
+date = "2026-12-01"
+
+[sources-plugins-refused-folder-description]
+source = "e991c1dcaac7ead2"
+text = "73899c210b11a2a4"
+by = "agent"
+date = "2026-12-01"
+
+[sources-plugins-refused-manifest]
+source = "07be2df419830f6b"
+text = "1b8bb4af7b296fe1"
+by = "agent"
+date = "2026-12-01"
+
+[sources-plugins-refused-manifest-description]
+source = "fd73883440740ccb"
+text = "54c2af4125788f2c"
+by = "agent"
+date = "2026-12-01"
+
+[sources-plugins-refused-no-manifest]
+source = "f99eef831ca2e818"
+text = "8f904a13c88c3e93"
+by = "agent"
+date = "2026-12-01"
+
+[sources-plugins-refused-no-manifest-description]
+source = "e641ad505bddffd4"
+text = "938804e56ed966f6"
+by = "agent"
+date = "2026-12-01"
+
+[sources-plugins-refused-program]
+source = "9f656f551403152e"
+text = "4a8fac78b2897561"
+by = "agent"
+date = "2026-12-01"
+
+[sources-plugins-refused-program-description]
+source = "e0cd2cd570cc63ab"
+text = "b3f4b2dbc962ebd4"
+by = "agent"
+date = "2026-12-01"
+
+[sources-plugins-section]
+source = "6b0458bf6966f63d"
+text = "404732822b1b00bc"
+by = "agent"
+date = "2026-12-01"
+
+[sources-plugins-state-fresh]
+source = "86a85914620daf23"
+text = "ed9a31c06ad69fc0"
+by = "agent"
+date = "2026-12-01"
+
+[sources-plugins-state-newer]
+source = "8f33564c0e0707d0"
+text = "5a3c3e18870931ce"
+by = "agent"
+date = "2026-12-01"
+
+[sources-plugins-state-not-as-declared]
+source = "eea2bcda013c19ec"
+text = "92e08370820b3b94"
+by = "agent"
+date = "2026-12-01"
+
+[sources-plugins-state-older]
+source = "a54e09f3adec8d0b"
+text = "34dba1a779d02e71"
+by = "agent"
+date = "2026-12-01"
+
+[sources-plugins-state-program-changed]
+source = "7d66296ea6e5cdef"
+text = "f1f46e35347621ea"
+by = "agent"
+date = "2026-12-01"
+
+[sources-plugins-state-stopped]
+source = "a8ad3ac305f805ac"
+text = "97f3c7d385f08f39"
+by = "agent"
+date = "2026-12-01"
+
+[sources-plugins-this-computer-description]
+source = "d1e5a8883ca702bd"
+text = "1c40e1b352b7c1e2"
+by = "agent"
+date = "2026-12-01"
+
+[sources-plugins-this-computer-folders]
+source = "a1b3eca6ed91acbb"
+text = "4601475ca0c2160a"
+by = "agent"
+date = "2026-12-01"
+
+[sources-plugins-version-by]
+source = "f01ab285dbf13aa4"
+text = "31f232798c180289"
+by = "agent"
+date = "2026-12-01"
+
 [sources-problem-busy]
 source = "8b476b72f7998e9e"
 text = "1f9d354a997abaf2"
@@ -14468,6 +16700,12 @@ source = "b04cc310e9ebcd72"
 text = "0b2024c19e1d7317"
 by = "agent"
 date = "2026-11-28"
+
+[sources-problem-in-searched-folder]
+source = "66e5264c6cb0ffd3"
+text = "934446046943abfc"
+by = "agent"
+date = "2026-12-01"
 
 [sources-problem-invalid-input]
 source = "a6f3011265544225"
@@ -14504,6 +16742,12 @@ source = "84207e01a040d375"
 text = "564e992da1ad1931"
 by = "agent"
 date = "2026-11-28"
+
+[sources-problem-program-changed]
+source = "8ba8e52a697ce423"
+text = "fc11b4cedcfc63d4"
+by = "agent"
+date = "2026-12-01"
 
 [sources-problem-rate-limited]
 source = "140b9a2c66517c75"
@@ -14722,16 +16966,16 @@ by = "agent"
 date = "2026-11-07"
 
 [start-multiplayer-open]
-source = "0baae66936b515b2"
-text = "1e4850c546519314"
+source = "2c3f08bcc24834c8"
+text = "04c1c1d4dbe807b1"
 by = "agent"
-date = "2026-11-22"
+date = "2026-12-01"
 
 [start-options]
-source = "16a7f0dbc7e9f18d"
-text = "7e1c3a443c00de87"
+source = "3adeac26076f3620"
+text = "8bdc40a343af8ec3"
 by = "agent"
-date = "2026-11-07"
+date = "2026-12-01"
 
 [start-quit]
 source = "c1ee4b45fe32d381"
@@ -14740,10 +16984,10 @@ by = "agent"
 date = "2026-11-07"
 
 [start-singleplayer]
-source = "ef36b9d8f9fe2949"
-text = "9a5298cc75def353"
+source = "c858f5f3dabaac98"
+text = "1f2a67e93c7c25fb"
 by = "agent"
-date = "2026-11-07"
+date = "2026-12-01"
 
 [studio-add-combo]
 source = "ab70a780fad742c5"
@@ -14992,10 +17236,10 @@ by = "agent"
 date = "2026-11-07"
 
 [studio-caption-start]
-source = "fbf94b9bc609b195"
-text = "be42a06fc3dd1981"
+source = "0ea9de315602a562"
+text = "2946be101dc8d489"
 by = "agent"
-date = "2026-11-07"
+date = "2026-12-01"
 
 [studio-combo-listed]
 source = "19321fd14f92fac0"
@@ -15550,10 +17794,10 @@ by = "agent"
 date = "2026-11-07"
 
 [studio-picker-line-battle]
-source = "35a9f05c9e4cc7a0"
-text = "f1886cd560f8ef26"
+source = "ca02d0d1e8d45dca"
+text = "ec4babac674cda2f"
 by = "agent"
-date = "2026-11-22"
+date = "2026-12-01"
 
 [studio-picker-line-play]
 source = "b449185c8ac9b014"
@@ -15622,16 +17866,16 @@ by = "agent"
 date = "2026-11-07"
 
 [studio-section-battle]
-source = "edd9aa95320f7fbb"
-text = "96c2ef80af55fe9b"
+source = "6e1e1a982ba604ba"
+text = "54f0ee046856fa0d"
 by = "agent"
-date = "2026-11-22"
+date = "2026-12-01"
 
 [studio-section-battle-note]
-source = "53a60f1f57ab89e9"
-text = "8a260c6198193f0f"
+source = "058f419ab8dd85a6"
+text = "f914f4e3af7780aa"
 by = "agent"
-date = "2026-11-22"
+date = "2026-12-01"
 
 [studio-section-play]
 source = "e4c708f5fd0c4506"
@@ -15892,10 +18136,10 @@ by = "agent"
 date = "2026-11-22"
 
 [studio-status-used]
-source = "31977f1bd7350d72"
-text = "bf5bee16d630db00"
+source = "95870a4177869673"
+text = "795e0e9cfca88bd2"
 by = "agent"
-date = "2026-11-07"
+date = "2026-12-01"
 
 [studio-status-using]
 source = "ceee055d545e058c"
@@ -15928,10 +18172,10 @@ by = "agent"
 date = "2026-11-22"
 
 [studio-tag-label]
-source = "d608dc4a553e38c3"
-text = "b18173cc657a61f2"
+source = "1231ccba1d3ab2ca"
+text = "a662b5a7689acb70"
 by = "agent"
-date = "2026-11-22"
+date = "2026-12-01"
 
 [studio-tag-label-hint]
 source = "6d75f6a5918d3591"
@@ -16024,10 +18268,10 @@ by = "agent"
 date = "2026-11-22"
 
 [studio-tags-help]
-source = "d901527cbf3ebe85"
-text = "4babbfa2ef3c5d8c"
+source = "714470e7e7b7b77a"
+text = "ad8bacc829616f05"
 by = "agent"
-date = "2026-11-22"
+date = "2026-12-01"
 
 [studio-tags-note]
 source = "f4a05ac71bfb57e3"
@@ -16564,10 +18808,10 @@ by = "agent"
 date = "2026-11-22"
 
 [twitch-about]
-source = "f01acefcf2038c94"
-text = "86e3fe65c44da5a0"
+source = "b77e935464444b29"
+text = "1a0e1a3b77aa9dba"
 by = "agent"
-date = "2026-11-28"
+date = "2026-12-01"
 
 [twitch-access]
 source = "59ffcb3e03983e2f"

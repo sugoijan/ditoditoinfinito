@@ -64,7 +64,7 @@ studio-take-tags-button = タグ…
 
 studio-tags = タグ（{ $count }）
 
-studio-tags-help = タグは録音に付ける自分用の単語です。プレイヤーがオフにできるタグは、設定のサウンドでアナウンサーの下に項目として表示されます。
+studio-tags-help = タグは録音に付ける自分用の単語です。プレイヤーがオフにできるタグは、設定の「サウンド」でアナウンサーの下に項目として表示されます。
 
 studio-tag-used = { $count ->
    *[other] { $count }件の録音に付いています。
@@ -166,7 +166,7 @@ studio-unsorted-help = { $platform ->
 studio-section-select = 選曲画面
 studio-section-play = プレイ中
 studio-section-results = リザルト画面
-studio-section-battle = バトルで
+studio-section-battle = バトル中
 studio-section-battle-note = バトルでのみ再生されます。ここで聞ける場面はまだありません。パックにない場合、その場面は画面に小さく表示されます。
 
 studio-line-ready = 準備

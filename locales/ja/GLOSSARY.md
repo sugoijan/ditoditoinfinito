@@ -331,3 +331,27 @@ screen of lasting choices is 設定.
 | Battle (the mode played with others: the start menu's choice, its home) | バトル |
 | Freeplay (the mode played alone: the start menu's choice) | フリープレイ |
 
+
+## Terms the Settings drafts settled on (round JR, 2026-12-01, an agent's review)
+
+Settled by an agent's review pass over the Settings rounds' drafts, not by
+a person; a native review may change any of them, here first.
+
+| English | 日本語 |
+| --- | --- |
+| a Settings path in a running sentence / in parentheses | 「設定 → バトル → ホストするとき」 in 「」 (as the privacy note) / (設定 → 一般) without |
+| You (This room's group: the player's own part) | 自分 (as the players' rows; あなた stays only where another subject would take 自分 for itself: a plugin "runs with your access", あなたと同じ権限で) |
+| the room's hosts (host and co-hosts) / the room's host (its owner) | ホストと共同ホスト / ホスト |
+| Before a song (Songs' group) | 曲を始める前 |
+| failed (a play, the Fail rule, Dancing☆Onigiri's gauges) | 失敗 (never クリア失敗, as the Fail row's description) |
+| stray presses (Basic's Boos, Dancing☆Onigiri's Excessive) | 空打ち (never 空押し) |
+| timing windows | 判定幅 (never 判定枠) |
+| ticked holds | ティック式 |
+| a full power bar | パワーゲージが満タン |
+| receptors in a skin's own words (Receptor snap, Receptor interior) | 判定ライン (never レセプター) |
+| 5 keys (a side's line) | 5key, as the glossary's key mode |
+| background changes (Random movies' side) | 背景の切り替え |
+| ban (Twitch's) in a sentence | バン (never BAN) |
+| a plugin switched on / off (the notices) | オンにしました / オフにしました (the question and the lead keep 有効にする) |
+| a visual offset's dial | 曲の時刻を{ $ms }ミリ秒進めた（戻した）位置に矢印を描きます, as the row's description |
+| a unit in a sentence | ミリ秒 (the number forms keep ms) |
