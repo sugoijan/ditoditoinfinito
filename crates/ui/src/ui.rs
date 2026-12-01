@@ -1179,19 +1179,7 @@ impl Ui {
                     _ => return,
                 };
                 let gesture = self.pad_gesture;
-                for id in self.input_chain() {
-                    if !self.live(id) {
-                        if self.blocks(id) {
-                            return;
-                        }
-                        continue;
-                    }
-                    if self.dispatch(id, Input::Step { by }, gesture) == Handled::Yes
-                        || self.blocks(id)
-                    {
-                        return;
-                    }
-                }
+                self.offer(Input::Step { by }, gesture);
             }
         }
     }
@@ -2770,6 +2758,13 @@ impl Ui {
             self.menu_key = false;
             return;
         }
+        self.offer(Input::Key(k), gesture);
+    }
+
+    /// `input` offered to the layers that take input, the top first, until
+    /// one handles it or blocks those under it (a pad trigger's step, a
+    /// key no menu action took).
+    fn offer(&mut self, input: Input, gesture: bool) {
         for id in self.input_chain() {
             if !self.live(id) {
                 if self.blocks(id) {
@@ -2777,8 +2772,7 @@ impl Ui {
                 }
                 continue;
             }
-            if self.dispatch(id, Input::Key(k.clone()), gesture) == Handled::Yes || self.blocks(id)
-            {
+            if self.dispatch(id, input.clone(), gesture) == Handled::Yes || self.blocks(id) {
                 return;
             }
         }
