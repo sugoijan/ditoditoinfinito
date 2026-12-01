@@ -1143,6 +1143,16 @@ impl OptionsScreen {
             super::refill(selector, fresh);
         }
         self.describe_selected(root);
+        self.show_saved(root);
+        if let Some(p) = hit::find_mut(root, "Preview") {
+            crate::widgets::set_text(p, "Title", &self.data.preview);
+        }
+        self.publish();
+    }
+
+    /// What the header says beside it: the last action's notice, else that
+    /// changes are saved as they are made (not on a phone).
+    fn show_saved(&self, root: &mut Actor) {
         if let Some(n) = hit::find_mut(root, "Saved") {
             let text: String = if self.data.notice.is_empty() {
                 if self.places.compact {
@@ -1157,10 +1167,6 @@ impl OptionsScreen {
                 t.set_text(&text);
             }
         }
-        if let Some(p) = hit::find_mut(root, "Preview") {
-            crate::widgets::set_text(p, "Title", &self.data.preview);
-        }
-        self.publish();
     }
 
     /// The focused row moved from row `from`: those two rows relit, the

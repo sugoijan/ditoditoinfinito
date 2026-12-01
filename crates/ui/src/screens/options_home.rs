@@ -554,6 +554,7 @@ impl OptionsScreen {
         if let Some(c) = hit::find_mut(root, "FindClear") {
             c.visible = !self.home.query.is_empty();
         }
+        self.show_saved(root);
         self.publish();
     }
 
@@ -567,6 +568,7 @@ impl OptionsScreen {
             self.attach_texture(root, cx);
             self.refresh(root);
         } else {
+            self.show_saved(root);
             self.publish();
         }
         self.told = None;
