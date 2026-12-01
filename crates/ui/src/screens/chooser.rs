@@ -380,8 +380,8 @@ pub fn stays_open(spec: &Spec) -> bool {
     }
 }
 
-/// Room inside the panel.
-const PAD: f32 = 20.0;
+/// Room inside the panel (a dial's too).
+pub(super) const PAD: f32 = 20.0;
 const TITLE: f32 = 64.0;
 const LEAD: f32 = 20.0;
 const HEADING: f32 = 30.0;
@@ -394,6 +394,126 @@ const NOTE_LINE: f32 = 16.0;
 
 /// The layer's name among the screens.
 pub const NAME: &str = "chooser";
+
+/// The frame a chooser and a dial ([`super::dial::DialDialog`]) share in
+/// `area`: the screen dimmed around the panel, the panel on a solid
+/// ground, its title, its Close button (worded `close`: Close, or Done)
+/// and its lead in `most` lines at most, the last cut with "…". The
+/// parts, and where the content goes under the lead.
+pub(super) fn frame_parts(
+    env: &Env,
+    area: &Area,
+    title: &str,
+    close: &str,
+    lead: &str,
+    most: usize,
+) -> (Vec<Actor>, f32) {
+    let Area {
+        screen,
+        panel: [x, y, w, h],
+        ..
+    } = *area;
+    let mut children = Vec::new();
+    // The screen dimmed around the panel.
+    let dim = [0.0, 0.0, 0.0, 0.55];
+    let [sw, sh] = screen;
+    children.push(quad_at("Dim", [sw, sh], dim, [sw / 2.0, sh / 2.0]));
+    // A solid ground under the panel: it covers Options' rows and
+    // preview whole, which would show through its glass.
+    let mut ground = quad_at(
+        "Panel.Ground",
+        [w - 2.0, h - 2.0],
+        env.color("Ground"),
+        [x + w / 2.0, y + h / 2.0],
+    );
+    call(&mut ground, "cornerradius", &[10.0]);
+    children.push(ground);
+    children.push(env.component(
+        "Dialog",
+        "Panel",
+        &look::Spec::new([w, h], ""),
+        "Panel",
+        [x, y],
+    ));
+    let mut title = env.text("Title", title, 18.0, 700, "Text");
+    look::ellipsized(&mut title, w - 2.0 * PAD - 120.0);
+    children.push(left(title, x + PAD, y + 30.0));
+    let cw = look::mono_width(close, 14.0) + 28.0;
+    children.push(super::dialog::button(
+        env,
+        "Close",
+        close,
+        [x + w - PAD - cw / 2.0, y + 30.0],
+        cw,
+        "Button",
+    ));
+    let mut top = y + TITLE - 8.0;
+    let mut lines = super::dialog::wrap_lines(lead, w - 2.0 * PAD, 13.0);
+    if lines.len() > most {
+        lines.truncate(most);
+        if let Some(l) = lines.last_mut() {
+            l.push('…');
+        }
+    }
+    for (i, l) in lines.iter().enumerate() {
+        let mut lead = env.text(&format!("Lead{i}"), l, 13.0, 400, "Muted");
+        look::ellipsized(&mut lead, w - 2.0 * PAD);
+        children.push(left(lead, x + PAD, top + LEAD / 2.0));
+        top += LEAD;
+    }
+    (children, top)
+}
+
+/// Whether `input` closes a chooser or a dial without a change: Back, a
+/// press outside it, a tap on the dimmed screen around it.
+pub(super) fn dismisses(input: &Input) -> bool {
+    match input {
+        Input::Menu {
+            action: MenuAction::Back,
+            ..
+        }
+        | Input::Outside => true,
+        Input::Pointer {
+            target: Some(t),
+            gesture: Gesture::Tap,
+            ..
+        } => t.name.starts_with("Dim"),
+        _ => false,
+    }
+}
+
+/// Whether message `m` says the device is new (desktop's recovery, the
+/// web's new canvas): the pictures the painter had are gone.
+pub(super) fn new_device(m: &Message) -> bool {
+    matches!(m.name.as_str(), DEVICE_RECOVERED | DEVICE_CHANGED)
+}
+
+/// Where Options says a chooser or a dial goes now ([`ChooserArea`]),
+/// where that is not `area` any more.
+pub(super) fn moved(follow: Option<&ChooserArea>, area: &Area) -> Option<Area> {
+    follow.map(|a| a.0.get()).filter(|a| a != area)
+}
+
+/// Options uncovered: the debug state's chooser gone, and its dial with
+/// it where `dial`.
+pub(super) fn uncover(env: &Env, dial: bool) {
+    let mut st = env.state.borrow_mut();
+    st.chooser = None;
+    if dial {
+        st.dial = None;
+    }
+}
+
+/// [`uncover`] as a dialog that never closed is dropped (a `surface`
+/// closing it, its page gone), where the state is free.
+pub(super) fn uncover_dropped(env: &Env, dial: bool) {
+    if let Ok(mut st) = env.state.try_borrow_mut() {
+        st.chooser = None;
+        if dial {
+            st.dial = None;
+        }
+    }
+}
 
 /// A tile's place in the grid's frame, its group's heading's above it.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -454,10 +574,8 @@ thread_local! {
 /// with it (its tiles go with [`ChooserDialog::alive`]).
 impl Drop for ChooserDialog {
     fn drop(&mut self) {
-        if !self.done
-            && let Ok(mut st) = self.env.state.try_borrow_mut()
-        {
-            st.chooser = None;
+        if !self.done {
+            uncover_dropped(&self.env, false);
         }
     }
 }
@@ -951,8 +1069,7 @@ impl ChooserDialog {
             cx.request(UiRequest::Stills(Stills::default()));
         }
         self.done = true;
-        let mut st = self.env.state.borrow_mut();
-        st.chooser = None;
+        uncover(&self.env, false);
     }
 
     /// Tile `i` picked: its row set, the chooser closed.
@@ -1111,36 +1228,10 @@ impl Screen for ChooserDialog {
         self.opened.get_or_insert(cx.time());
         let env = self.env.clone();
         let Area {
-            screen,
             zoom,
             panel: [x, y, w, h],
             ..
         } = self.area;
-        let mut children = Vec::new();
-        // The screen dimmed around the panel.
-        let dim = [0.0, 0.0, 0.0, 0.55];
-        let [sw, sh] = screen;
-        children.push(quad_at("Dim", [sw, sh], dim, [sw / 2.0, sh / 2.0]));
-        // A solid ground under the panel: it covers Options' rows and
-        // preview whole, which would show through its glass.
-        let mut ground = quad_at(
-            "Panel.Ground",
-            [w - 2.0, h - 2.0],
-            env.color("Ground"),
-            [x + w / 2.0, y + h / 2.0],
-        );
-        call(&mut ground, "cornerradius", &[10.0]);
-        children.push(ground);
-        children.push(env.component(
-            "Dialog",
-            "Panel",
-            &look::Spec::new([w, h], ""),
-            "Panel",
-            [x, y],
-        ));
-        let mut title = env.text("Title", &self.spec.title, 18.0, 700, "Text");
-        look::ellipsized(&mut title, w - 2.0 * PAD - 120.0);
-        children.push(left(title, x + PAD, y + 30.0));
         // Done where each pick is applied as it is made and the chooser
         // stays open; Close where a pick closes it.
         let close = if stays_open(&self.spec) {
@@ -1148,18 +1239,8 @@ impl Screen for ChooserDialog {
         } else {
             common::close()
         };
-        let cw = look::mono_width(&close, 14.0) + 28.0;
-        children.push(super::dialog::button(
-            &env,
-            "Close",
-            &close,
-            [x + w - PAD - cw / 2.0, y + 30.0],
-            cw,
-            "Button",
-        ));
-        let mut top = y + TITLE - 8.0;
-        // As many lines as it needs where the panel is tall (four at
-        // most), one where it is short.
+        // As many lines of its lead as it needs where the panel is tall
+        // (four at most), one where it is short.
         let most = if h < 360.0 {
             1
         } else if h < 520.0 {
@@ -1167,19 +1248,14 @@ impl Screen for ChooserDialog {
         } else {
             4
         };
-        let mut lines = super::dialog::wrap_lines(&self.spec.lead, w - 2.0 * PAD, 13.0);
-        if lines.len() > most {
-            lines.truncate(most);
-            if let Some(l) = lines.last_mut() {
-                l.push('…');
-            }
-        }
-        for (i, l) in lines.iter().enumerate() {
-            let mut lead = env.text(&format!("Lead{i}"), l, 13.0, 400, "Muted");
-            look::ellipsized(&mut lead, w - 2.0 * PAD);
-            children.push(left(lead, x + PAD, top + LEAD / 2.0));
-            top += LEAD;
-        }
+        let (mut children, mut top) = frame_parts(
+            &env,
+            &self.area,
+            &self.spec.title,
+            &close,
+            &self.spec.lead,
+            most,
+        );
         if !self.spec.legend.is_empty() {
             let mut legend = env.text("Legend", &self.spec.legend, 13.0, 600, "Secondary");
             look::ellipsized(&mut legend, w - 2.0 * PAD);
@@ -1226,8 +1302,7 @@ impl Screen for ChooserDialog {
         self.opened.get_or_insert(cx.time());
         // Options laid out again (a resize, a phone turned): so is the
         // chooser, its stills asked at their new sizes.
-        if let Some(area) = self.follow.as_ref().map(|a| a.0.get())
-            && area != self.area
+        if let Some(area) = moved(self.follow.as_ref(), &self.area)
             && !self.done
         {
             self.area = area;
@@ -1252,7 +1327,7 @@ impl Screen for ChooserDialog {
     fn message(&mut self, m: &Message, root: &mut Actor, cx: &mut Cx) {
         // A new device (desktop's recovery, the web's new canvas): the
         // pictures the painter had are gone, every tile asked again.
-        if matches!(m.name.as_str(), DEVICE_RECOVERED | DEVICE_CHANGED) && !self.done {
+        if new_device(m) && !self.done {
             self.ask_afresh(root, cx);
         }
     }
@@ -1270,20 +1345,7 @@ impl Screen for ChooserDialog {
                 }
                 None => Handled::No,
             },
-            Input::Menu {
-                action: MenuAction::Back,
-                ..
-            }
-            | Input::Outside => {
-                self.cancel(cx);
-                Handled::Yes
-            }
-            // A tap on the dimmed screen around it, as outside it.
-            Input::Pointer {
-                target: Some(t),
-                gesture: Gesture::Tap,
-                ..
-            } if t.name.starts_with("Dim") => {
+            input if dismisses(input) => {
                 self.cancel(cx);
                 Handled::Yes
             }

@@ -28,10 +28,7 @@ use std::rc::Rc;
 use ddi_actor::{Actor, Kind, Sprite};
 use ddi_l10n::msg::common;
 
-use super::chooser::{
-    Area, ChoosePick, DEVICE_CHANGED, DEVICE_RECOVERED, MovingFn, Still, StillPicture, Stills,
-    live_source,
-};
+use super::chooser::{Area, ChoosePick, MovingFn, PAD, Still, StillPicture, Stills, live_source};
 use super::{Env, frame, left};
 use crate::gesture::Gesture;
 use crate::hit;
@@ -112,9 +109,6 @@ pub struct DialState {
 /// alike).
 pub const NAME: &str = super::chooser::NAME;
 
-const PAD: f32 = 20.0;
-const TITLE: f32 = 64.0;
-const LEAD: f32 = 20.0;
 /// The track's room: its line, its stops' names, the knob's reach.
 const TRACK_H: f32 = 74.0;
 
@@ -149,11 +143,8 @@ pub struct DialDialog {
 
 impl Drop for DialDialog {
     fn drop(&mut self) {
-        if !self.done
-            && let Ok(mut st) = self.env.state.try_borrow_mut()
-        {
-            st.chooser = None;
-            st.dial = None;
+        if !self.done {
+            super::chooser::uncover_dropped(&self.env, true);
         }
     }
 }
@@ -483,9 +474,7 @@ impl DialDialog {
             }
         }
         self.done = true;
-        let mut st = self.env.state.borrow_mut();
-        st.chooser = None;
-        st.dial = None;
+        super::chooser::uncover(&self.env, true);
     }
 
     /// Back: nothing changed.
@@ -520,51 +509,21 @@ impl Screen for DialDialog {
         self.opened.get_or_insert(cx.time());
         let env = self.env.clone();
         let Area {
-            screen,
             zoom,
             panel: [x, y, w, h],
             upright,
+            ..
         } = self.area;
-        let mut children = Vec::new();
-        let [sw, sh] = screen;
-        children.push(quad_at("Dim", [sw, sh], [0.0, 0.0, 0.0, 0.55], [sw / 2.0, sh / 2.0]));
-        let mut ground = quad_at(
-            "Panel.Ground",
-            [w - 2.0, h - 2.0],
-            env.color("Ground"),
-            [x + w / 2.0, y + h / 2.0],
-        );
-        call(&mut ground, "cornerradius", &[10.0]);
-        children.push(ground);
-        children.push(env.component("Dialog", "Panel", &look::Spec::new([w, h], ""), "Panel", [x, y]));
-        let mut title = env.text("Title", &self.spec.title, 18.0, 700, "Text");
-        look::ellipsized(&mut title, w - 2.0 * PAD - 120.0);
-        children.push(left(title, x + PAD, y + 30.0));
-        let done = common::done();
-        let cw = look::mono_width(&done, 14.0) + 28.0;
-        children.push(super::dialog::button(
-            &env,
-            "Close",
-            &done,
-            [x + w - PAD - cw / 2.0, y + 30.0],
-            cw,
-            "Button",
-        ));
-        let mut top = y + TITLE - 8.0;
+        // Its lead in two lines at most, one where the panel is short.
         let most = if h < 360.0 { 1 } else { 2 };
-        let mut lines = super::dialog::wrap_lines(&self.spec.lead, w - 2.0 * PAD, 13.0);
-        if lines.len() > most {
-            lines.truncate(most);
-            if let Some(l) = lines.last_mut() {
-                l.push('…');
-            }
-        }
-        for (i, l) in lines.iter().enumerate() {
-            let mut lead = env.text(&format!("Lead{i}"), l, 13.0, 400, "Muted");
-            look::ellipsized(&mut lead, w - 2.0 * PAD);
-            children.push(left(lead, x + PAD, top + LEAD / 2.0));
-            top += LEAD;
-        }
+        let (mut children, mut top) = super::chooser::frame_parts(
+            &env,
+            &self.area,
+            &self.spec.title,
+            &common::done(),
+            &self.spec.lead,
+            most,
+        );
         top += 12.0;
         // The track along the foot, the picture and the number above it.
         let bottom = y + h - PAD;
@@ -624,9 +583,7 @@ impl Screen for DialDialog {
         if self.done {
             return;
         }
-        if let Some(area) = self.follow.as_ref().map(|a| a.0.get())
-            && area != self.area
-        {
+        if let Some(area) = super::chooser::moved(self.follow.as_ref(), &self.area) {
             self.area = area;
             *root = self.build(cx);
             super::finish_all(root);
@@ -672,7 +629,7 @@ impl Screen for DialDialog {
     }
 
     fn message(&mut self, m: &Message, root: &mut Actor, cx: &mut Cx) {
-        if matches!(m.name.as_str(), DEVICE_RECOVERED | DEVICE_CHANGED) && !self.done {
+        if super::chooser::new_device(m) && !self.done {
             self.shown = None;
             self.live_shown = false;
             self.stills = Stills {
@@ -691,19 +648,7 @@ impl Screen for DialDialog {
                 self.keep(cx);
                 Handled::Yes
             }
-            Input::Menu {
-                action: MenuAction::Back,
-                ..
-            }
-            | Input::Outside => {
-                self.cancel(cx);
-                Handled::Yes
-            }
-            Input::Pointer {
-                target: Some(t),
-                gesture: Gesture::Tap,
-                ..
-            } if t.name.starts_with("Dim") => {
+            input if super::chooser::dismisses(input) => {
                 self.cancel(cx);
                 Handled::Yes
             }
