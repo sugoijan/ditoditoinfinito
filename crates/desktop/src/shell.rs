@@ -2214,7 +2214,9 @@ impl ApplicationHandler for Shell {
     fn about_to_wait(&mut self, event_loop: &ActiveEventLoop) {
         crate::app_menu::follow_language();
         // The app menu's Settings… (⌘,): enabled where the screen up may
-        // open them, carried out as the screen's own button would.
+        // open them, carried out as the screen's own button would (asked
+        // only where there is an app menu).
+        #[cfg(target_os = "macos")]
         crate::app_menu::settings_enabled(self.ui.settings_available());
         if crate::app_menu::settings_asked() && self.ui.open_settings(true) {
             let out = self.ui.take_requests();
