@@ -569,7 +569,9 @@ enum TwitchStep {
 /// attempt's code typed in the browser's page). Every case ends with both
 /// features on in the room, the access granting all they need, a person
 /// the host banned refused at the door with the setting still on, and the
-/// host's device subscribed to the room's chat.
+/// host's device subscribed to the room's chat where its access allows
+/// chat (round RD: the room's chat asks nothing of its host; the room
+/// starts with the bans its maker's sign-in granted).
 #[test]
 fn a_hosts_twitch_bans_and_chat_are_both_kept_in_any_order() {
     use ddi_room::{TwitchChat as C, TwitchMirror as M};
@@ -600,9 +602,15 @@ fn a_hosts_twitch_bans_and_chat_are_both_kept_in_any_order() {
         let host = person(&api);
         host.borrow_mut().check();
         until(&host, |o| !matches!(o.account(), ddi_ui::state::online::Account::Checking));
+        // Making a private room signs in with the host's permissions
+        // (round RD: `purpose=host`, a trip through Twitch that makes the
+        // person's link), so the fake Twitch's lists go with this step:
+        // without them the link's lists are empty and nothing later gives
+        // them (round SF: the room starts with its bans on, granted here,
+        // and no later trip is needed).
         host.borrow_mut().private_room();
         let (url, code) = attempt_of(&host);
-        browser(&url, &code, &user);
+        let asked = browser_with(&url, &code, &user, "&bans=eve&blocks=eve");
         let mut room_id = None;
         until(&host, |o| {
             room_id = o.take_entered();
@@ -610,7 +618,7 @@ fn a_hosts_twitch_bans_and_chat_are_both_kept_in_any_order() {
         });
         let room_id = room_id.unwrap();
         let mut a = connect(&host, &api, &room_id, &user);
-        let mut trips = Vec::new();
+        let mut trips = vec![("sign-in (host)".to_string(), asked)];
         let mut last = (M::Off, C::Off);
         for step in &steps {
             match *step {
@@ -694,7 +702,20 @@ fn a_hosts_twitch_bans_and_chat_are_both_kept_in_any_order() {
             answer.is_some()
         });
         let answer = answer.unwrap();
-        assert_eq!(answer.status, 200, "{case}: the chat's subscription: {}", answer.body);
+        // Round RD: the room's chat asks nothing of its host, so the
+        // host's own device shows it only where its access allows chat
+        // (the device's own trip, the cases with `Device`); without it the
+        // server says what is missing (what the room's Allow offers,
+        // round FX).
+        if features.iter().any(|f| f == "chat") {
+            assert_eq!(answer.status, 200, "{case}: the chat's subscription: {}", answer.body);
+        } else {
+            assert_eq!(
+                (answer.status, answer.body.as_str()),
+                (409, r#"{"error":"scope_missing","need":["chat"]}"#),
+                "{case}: the chat's subscription without the device's permission"
+            );
+        }
         eprintln!("{case}: {last:?}, access {features:?}, trips (need, scopes asked) {trips:?}");
         a.leave();
     }
@@ -744,12 +765,31 @@ fn a_sign_in_brings_back_the_twitch_permissions_used_lately() {
     };
     let (host, asked) = sign_in_fresh();
     assert_eq!(asked, "", "nothing used yet: a plain sign-in");
+    // Round RD: making a private room while signed in without the host's
+    // permission sends the person through Twitch for it first (the fake's
+    // lists given there); the room is made when the trip ends.
     host.borrow_mut().private_room();
     let mut room_id = None;
+    let mut url = None;
     until(&host, |o| {
+        if let Some(Redirect::Browser(u)) = o.take_redirect() {
+            url = Some(u);
+        }
         room_id = o.take_entered();
-        room_id.is_some()
+        room_id.is_some() || url.is_some()
     });
+    if let Some(url) = url {
+        assert!(host.borrow().host_trip(), "a host's trip");
+        let code = match host.borrow().sign_in_state() {
+            SignIn::Waiting { code: Some(c), .. } => c.clone(),
+            other => panic!("no code shown: {other:?}"),
+        };
+        browser_with(&url, &code, &user, "&bans=eve");
+        until(&host, |o| {
+            room_id = o.take_entered();
+            room_id.is_some()
+        });
+    }
     let room_id = room_id.unwrap();
     let mut a = connect(&host, &api, &room_id, &user);
     for (mirror, chat) in [(M::Bans, C::Off), (M::Bans, C::Emotes)] {
@@ -768,6 +808,16 @@ fn a_sign_in_brings_back_the_twitch_permissions_used_lately() {
             std::thread::sleep(Duration::from_millis(30));
         }
     }
+    // Round RD: the room's chat asks nothing of its host; the chat is
+    // used where this device shows it (its "Twitch chat in rooms" on, its
+    // access allowing chat: the device's own trip).
+    let mut settings = ddi_ui::state::settings::Settings::load();
+    settings.twitch_chat = ddi_chat::Level::Emotes;
+    settings.save();
+    host.borrow_mut()
+        .connect_twitch_chat(Dest::Room(room_id.clone()), ddi_chat::Level::Emotes);
+    let (url, code) = attempt_of(&host);
+    browser_with(&url, &code, &user, "&bans=eve");
     // Used in the room: written down on the device.
     tick_until(&mut [&mut a], |_| ddi_ui::state::twitch::kept_features() == ["bans", "chat"]);
     a.leave();
