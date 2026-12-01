@@ -3487,3 +3487,34 @@ fn settings_in_a_room_makes_its_rows_again_only_when_they_change() {
     // yet); 100 each before round S4C.
     assert_eq!((DATA_BUILT.get(), DATA_SET.get()), (1, 1));
 }
+
+/// A chooser's tile previews its value on one copy of the settings and
+/// the world; a phrase's tiles each value once.
+#[test]
+fn a_chooser_tile_copies_the_settings_once() {
+    use super::options_model::{MODELS_COPIED, WORLD_COPIES};
+    fn counted(act: impl FnOnce()) -> (usize, usize) {
+        WORLD_COPIES.set(0);
+        MODELS_COPIED.set(0);
+        act();
+        (WORLD_COPIES.get(), MODELS_COPIED.get())
+    }
+    let m = OptionsModel::new(Settings::default(), World::default());
+    let one = counted(|| {
+        let _ = m.preview_settings_with("reverse", 1);
+    });
+    let previewer = counted(|| {
+        let at = m.previewer();
+        let _ = (at("reverse", 0), at("reverse", 1));
+    });
+    let spec = super::options_choosers::spec(&m, "at_once");
+    let n = spec.expect("a phrase").tiles.len();
+    let phrase = counted(|| {
+        let _ = super::options_choosers::spec(&m, "at_once");
+    });
+    // (World copies, model copies): before round S4C a tile copied the
+    // world twice (and the settings four times), a previewer's call as
+    // now, and a phrase's three tiles each value twice: (12, 6).
+    assert_eq!(n, 3);
+    assert_eq!((one, previewer, phrase), ((1, 1), (3, 2), (3, 3)));
+}

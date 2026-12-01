@@ -118,6 +118,22 @@ pub struct World {
     /// as given (`docs/plans/ui-levels.md`: an Advanced section, as
     /// desktop's Plugins page will be, shows at Advanced alone).
     pub sections: Vec<OptionSection>,
+    /// Counts its copies ([`WORLD_COPIES`]), for the tests that count them.
+    #[cfg(test)]
+    pub(crate) copies: WorldCopies,
+}
+
+/// A [`World`]'s copies counted on this thread ([`WORLD_COPIES`]).
+#[cfg(test)]
+#[derive(Debug, Default, PartialEq)]
+pub(crate) struct WorldCopies;
+
+#[cfg(test)]
+impl Clone for WorldCopies {
+    fn clone(&self) -> Self {
+        WORLD_COPIES.set(WORLD_COPIES.get() + 1);
+        WorldCopies
+    }
 }
 
 impl World {
@@ -151,6 +167,8 @@ impl World {
             privacy_signal,
             twitch,
             sections,
+            #[cfg(test)]
+                copies: _,
         } = self;
         *platform == o.platform
             && *noteskins == o.noteskins
@@ -463,6 +481,11 @@ thread_local! {
     pub(crate) static SECTIONS_BUILT: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
     /// How many times the screen's rows were made ([`OptionsModel::data_at`]).
     pub(crate) static DATA_BUILT: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+    /// How many times a [`World`] was copied.
+    pub(crate) static WORLD_COPIES: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+    /// How many copies of the model were made to preview a change
+    /// ([`OptionsModel::bare`]).
+    pub(crate) static MODELS_COPIED: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
 }
 
 pub struct OptionsModel {
@@ -546,6 +569,8 @@ impl OptionsModel {
         bind_layout: Layout,
         preview_layout: Option<String>,
     ) -> OptionsModel {
+        #[cfg(test)]
+        MODELS_COPIED.set(MODELS_COPIED.get() + 1);
         OptionsModel {
             settings,
             world,
@@ -1055,14 +1080,8 @@ impl OptionsModel {
     /// chosen for it, without a chosen skin that is not there (as a play
     /// draws it, and the Arrows row shows it).
     pub fn preview_settings(&self) -> Settings {
-        let mut s = self.settings.clone();
-        if let Some(l) = &self.preview_layout {
-            s.style = l.clone();
-        }
-        if self.world.noteskins_listed {
-            s.let_go_missing_skins(|k| self.world.noteskins.iter().any(|(key, _)| key == k));
-        }
-        s
+        let s = self.settings.clone();
+        for_preview(s, &self.world, self.preview_layout.as_ref())
     }
 
     /// The settings the field's preview would show with row `id` at
@@ -1070,7 +1089,13 @@ impl OptionsModel {
     /// themselves unchanged: the row changed on a copy, as its row would
     /// change it, never saved.
     pub fn preview_settings_with(&self, id: &str, index: usize) -> Settings {
-        (self.previewer())(id, index)
+        OptionsModel::bare(
+            self.settings.clone(),
+            self.world.clone(),
+            self.bind_layout.clone(),
+            self.preview_layout.clone(),
+        )
+        .previewed(id, index)
     }
 
     /// [`Self::preview_settings_with`] apart from the model, on a copy of
@@ -1080,20 +1105,33 @@ impl OptionsModel {
         let (settings, world) = (self.settings.clone(), self.world.clone());
         let (bind_layout, preview_layout) = (self.bind_layout.clone(), self.preview_layout.clone());
         Rc::new(move |id, index| {
-            let mut copy = OptionsModel::bare(
+            OptionsModel::bare(
                 settings.clone(),
                 world.clone(),
                 bind_layout.clone(),
                 preview_layout.clone(),
-            );
-            copy.change(id, index);
-            // A change of the judgment words is shown from the thread's
-            // choice (`ddi_l10n::judgments`): the settings' again.
-            if id == "ddi.words" {
-                ddi_l10n::judgments::set_words(settings.judgment_words.words());
-            }
-            copy.preview_settings()
+            )
+            .previewed(id, index)
         })
+    }
+
+    /// This copy's settings with row `id` changed to `index`, as the
+    /// field's preview shows them ([`Self::preview_settings_with`]).
+    fn previewed(mut self, id: &str, index: usize) -> Settings {
+        let words = (id == "ddi.words").then(|| self.settings.judgment_words.words());
+        self.change(id, index);
+        // A change of the judgment words is shown from the thread's
+        // choice (`ddi_l10n::judgments`): the settings' again.
+        if let Some(words) = words {
+            ddi_l10n::judgments::set_words(words);
+        }
+        let OptionsModel {
+            settings,
+            world,
+            preview_layout,
+            ..
+        } = self;
+        for_preview(settings, &world, preview_layout.as_ref())
     }
 
     fn scroll(&self) -> OptionSection {
@@ -3894,6 +3932,19 @@ fn offset_at(i: usize) -> f64 {
 
 /// The settings row `id` at a value gives ([`OptionsModel::previewer`]).
 pub type Previewer = Rc<dyn Fn(&str, usize) -> Settings>;
+
+/// `s` as the field's preview shows it: on `preview_layout` where it
+/// names one, without a chosen skin that is not there (as a play draws
+/// it, and the Arrows row shows it).
+fn for_preview(mut s: Settings, world: &World, preview_layout: Option<&String>) -> Settings {
+    if let Some(l) = preview_layout {
+        s.style = l.clone();
+    }
+    if world.noteskins_listed {
+        s.let_go_missing_skins(|k| world.noteskins.iter().any(|(key, _)| key == k));
+    }
+    s
+}
 
 /// A row's value and the words for it: one table, in the order shown.
 type Labeled<T> = (T, fn() -> UiText);

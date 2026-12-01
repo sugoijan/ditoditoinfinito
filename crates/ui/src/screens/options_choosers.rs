@@ -436,13 +436,13 @@ fn spec_in(model: &OptionsModel, kind: Kind, id: &str, rows: &[OptionDef]) -> Op
             spec.columns = 3;
             spec.legend = m::chooser_left_out().into();
             let notes = phrase(id);
-            let cuts: Vec<TransformOptions> = (0..main.values().len())
-                .map(|i| model.preview_settings_with(id, i).transform)
+            let previews: Vec<Settings> = (0..main.values().len())
+                .map(|i| model.preview_settings_with(id, i))
                 .collect();
+            let cuts: Vec<TransformOptions> = previews.iter().map(|s| s.transform).collect();
             // The rows some choice changes: marked in every tile alike.
             let rows = Rc::new(rows_changed(&notes, &cuts));
-            for (i, label) in main.values().iter().enumerate() {
-                let mut settings = model.preview_settings_with(id, i);
+            for ((i, label), mut settings) in main.values().iter().enumerate().zip(previews) {
                 // The phrase is Single's, read downwards.
                 settings.style = "dance-single".into();
                 settings.reverse = false;
