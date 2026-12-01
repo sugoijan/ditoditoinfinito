@@ -799,8 +799,15 @@ so.
   called Settings, seven sections (Gameplay, Look, Sound, Controls,
   Songs, Battle, General) in groups, a few rows in a second place,
   a home with a tile a section, the level's tile and a find field, and
-  Ctrl+Comma and the Mac's Settings… menu item opening it; the other
-  open questions waiting.
+  Ctrl+Comma and the Mac's Settings… menu item opening it; and section
+  22, round ST2 (2026-12-01): a section's settings as cards in bands, a
+  picture of the current choice on a card (a chooser's still, a drawing
+  of what a Basic switch adds, else its words), the arrows moving
+  between cards, minus and plus (a controller's triggers) stepping one,
+  the field preview beside the list replaced by a Preview key, the bands
+  folding upright, Look's arrows on the home, and a skin's pipelines
+  made a few a frame for stills (Firefox's long frames); the other open
+  questions waiting.
   An inventory of every option (126 kinds of row,
   93 stored settings) and of 52 places outside Options with the genre's
   jargon or technical detail; a rule sorting them into Basic (the

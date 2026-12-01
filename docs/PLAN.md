@@ -1103,8 +1103,11 @@ named was looked at for this list.
    day-one list; round ST1, built 2026-12-01 on the options redesign the
    maintainer approved: the screen called Settings, seven sections in
    groups with second places, a home with a find field, Ctrl+Comma and
-   the Mac's Settings… menu item; the other open questions still the
-   maintainer's).
+   the Mac's Settings… menu item; round ST2, built the same day: a
+   section's settings as cards with a picture of their choice, the
+   arrows between cards and minus and plus on one, the Preview key in
+   place of the field preview beside the list; the other open questions
+   still the maintainer's).
 
 Below these, later:
 

@@ -2612,3 +2612,204 @@ Code ids, routes (`#/mp…`), flags and debug fields are unchanged. The
 rows record changed by the one label. A section's first group heading has
 10 px of room above it (`FIRST_HEADING_ROOM`): its top was cut under the
 focused row's ring in Japanese.
+
+## 22. Settings: cards (round ST2)
+
+The second round of the redesign the maintainer approved on 2026-12-01
+(the proposal's Mock A, its "What it costs" and the decided answers 6
+and 7: "Acceptable" for Left and Right no longer stepping a value, "Yes,
+replaced" for the field preview beside the list). Every row is still
+there with the same id, words, values, level and effect
+(`options_rows_tests.rs`'s record unchanged); what changed is how a
+section shows them and how they are moved through and changed.
+
+**Bands and cards** (`options_cards.rs`, a view of `OptionsScreen`). A
+section's groups are bands in the tree's order, each band's name over it
+(the group's heading, as before), each row a card in a grid. A band starts
+a line of its own, but for one that fits whole in what is left of the line
+before it (Look's Dancing hand beside Background at 1280×720); a band's
+cards wrap. Four cards a line at 1280×720 (as many as are 210 wide or
+more), two sideways on a phone, one or two upright. A card is 100 tall
+(92 upright): on its left the picture of its current choice (66 wide,
+the card's height less 16) where it has one, then its name (on two lines
+at most, muted) and its current choice in words, larger where there is no
+picture. The count of the settings changed at Advanced, with Reset and
+Show, is a strip across the section's end, as it was its last row. A
+group's lead (the plugins' paragraph) is over its band.
+
+**A card's states.** Focused: the active outline (as every focused thing).
+Changed from its default: an accent dot at its top right (never on a
+second place: a row is counted in its home). A second place: its edge
+dashed and, under its value, its home ("In General", `options-card-home`).
+Unavailable (no choice and no button, as the Imported songs row with
+nothing imported): dimmed, its note saying why. A number's card has − and
++ at its right (a tap steps it); a slider's (the volumes) its track along
+its foot, dragged or tapped as before; a card of buttons shows them along
+its foot, the one minus and plus light lit while focused.
+
+**What a card opens** (Enter, a controller's confirm, a tap or a click on
+it):
+
+| Row | Opens |
+|---|---|
+| With a chooser of pictures (`data.choosers`) | the chooser, as before |
+| On and Off with no chooser | flips in place |
+| Any other with choices or a number | the chooser dialog with its choices as tiles of words (`options_choosers::words`: no pictures, nothing for the shell to draw; a list longer than 40, the speeds, offsets and volumes, shows 40 of its values evenly spaced, its ends and the value chosen among them, the rest a step away by minus and plus) |
+| Buttons | the lit one pressed (its dialog, its page, as before); a tap on a button presses that one |
+| The count's strip | its lit button (Show, as before; Reset by minus) |
+
+The interim chooser of words is the same `ChooserDialog`; the start
+prompt's rows are untouched (they open what they opened: `spec` alone).
+
+**The keys.** The arrows and W A S D move between cards by where they
+are: Left and Right along the cards in their order (on round the lines and
+across bands), Up and Down to the nearest card of the line above or below,
+across bands; Up from the first line reaches the header's buttons as
+before. Minus and plus (`-` and `=`/`+`, the number pad's, and a standard
+controller's triggers, LT and RT, which no menu action took:
+`Input::Step`, `Hints::triggers`) step the focused card's value by one
+where it has an order, stopping at its ends, without opening it; on a card
+of buttons they move the lit one. Tab and the shoulders change section;
+Back returns to the home. The footer says ↑↓←→ Setting, − + Change, ENTER
+Open, P Preview, TAB Section, ESC Back (a controller's: its directions,
+its triggers, its confirm, its shoulders, More, Back), and links Back,
+Calibrate and Preview. The mouse over a card focuses it (never scrolling;
+not for half a second after a key, so that cards built again under a
+still pointer do not take the focus from the keys); touch scrolls the
+cards and taps them. The saved place is the card focused, as the row was,
+and the find field opens on its card.
+
+**The Preview key** (`OptionsScreen::preview_pane`). The field preview is
+no longer beside the list: nothing of it is drawn while the cards show
+(`UiRequest::FieldPreview(None)`). P, the footer's Preview link or, on a
+phone, the Preview button beside More shows it over the whole area between
+the header and the footer (a phone's: from the sections' strip down), with
+every setting applied, the whole play in the screen's proportion where the
+dancing hand's layout asks (`preview_whole_play`); its title row says the
+layout shown with ◀ ▶ and its line of tags, Close at its end. Left and
+Right, P and Shift+P, ◀ ▶, a controller's directions and triggers change
+the layout (no setting: the preview's own, as before); Back, Close or a
+tap outside closes it on the card it was opened from. A chooser open still
+covers everything. The start prompt's diagram and its own preview are
+untouched.
+
+**Upright (Mock F).** The bands fold: the focused card's band open, its
+line marked ▾; every other a line with its name and its settings' current
+choices ("ON THE FIELD  Center · English · Score · Off · On…"), ▸; a tap on one opens it on its first card; the
+arrows move by the bands all open, so Down past a band's last line opens
+the next. The count's strip shows as it is. Preview from the button beside
+More.
+
+**Pictures** (`Art`, made again with the rows): a row whose chooser has
+stills shows its current choice's still, the chooser's own tile
+(`options_choosers::current_in`, made from the rows shown: no rows made
+again), asked of the shell as a chooser asks (`UiRequest::Stills`, its
+owner the screen, its sources `card-still/<row>`, at the chooser's natural
+size, so a chooser opened on it may find it kept), shown whole in the
+card's picture; a chooser's drawing of the 2D pass is drawn as its tile
+draws it (Judgment words, Touch controls, the cursor standing still,
+Generated background's Off); the switches shown at Basic without a chooser
+draw the thing they add (`options_cards_art.rs`), faded and struck through
+when Off; every other card its value in words. Nothing on a card moves.
+The cards ask for their stills while no chooser is up; a chooser asks for
+its own (which replace theirs at the shell), and once it is gone the cards
+ask again (kept ones come at once). A section without stills asks nothing
+and gives nothing up, so the stills' preview keeps the cards' skin while
+Settings is up, as Options' preview kept it before (one copy, shared:
+going back to Look uploads nothing); it goes with the screen
+(`Stills::owner`). The stills' preview lets any other skin go once nothing
+waits (`ddi_shell::stills`): after Arrows' chooser, its last tile's skin
+is not kept.
+
+**The home (Mock G).** Look's tile shows its arrows' still, the Arrows
+card's own, asked once the home has idled a second (with the choosers'
+renderers made ahead), so nothing loads under the home's entrance; Look's
+Arrows card then has it at once.
+
+**What it cost, and the frame Firefox stopped for.** The chooser rounds
+left Firefox's 150 to 200 ms frames while a chooser filled (Arrows 156,
+Note colors 166). A Gecko profile of a page of cards filling (Firefox
+headless, WebGL2) put them in synchronous waits on the GPU process for
+shader programs: `getShaderParameter(COMPILE_STATUS)` 274 samples,
+`getProgramParameter(LINK_STATUS)` 90, against 56 for texture uploads.
+Installing a skin on a renderer made every material's twelve pipelines in
+one frame (`TexturedPipeline::add_material` from `skin_material`).
+`Renderer::warm` (a play's renderer's, behind the start prompt) now
+registers a material's shader alone and its pipelines come three a frame
+(`warm_pipelines`); the stills' preview and the live tiles draw a still
+only once their renderer is warm (`FieldPreview::warm`, `ddi_shell::stills`).
+The same page then filled with no frame over 60 ms (it had one of 337).
+
+Measured 2026-12-01, this Mac under other work (load average 8 to 19
+during the runs); headless browsers on the release bundle, walk
+`target/scratch/mp/st/walks/cards.mjs`, every section opened from the home
+by Enter, at Advanced and Basic, 1280×720, 390×844 at 3×, 844×390 at 3×;
+frames from `requestAnimationFrame` (Chrome holds 60 Hz, Firefox 120);
+desktop offscreen on the test build (`costs`, `DDI_CARDS_COSTS=1`):
+
+| | Chrome WebGPU | Chrome WebGL2 | Firefox WebGL2 | Desktop (Metal) |
+|---|---|---|---|---|
+| Stills a page asks for | Gameplay 5 (Basic 3), Look 6 (Basic 4), the rest none | the same | the same | the same |
+| Gameplay's cards filled (the first section with stills) | 0.08–0.13 s, no frame over 17 ms (33 once) | 0.07–0.09 s, none over 33 | 0.05–0.10 s, longest 10–49 ms (one run 98) | 2.2 s cold, one 358 ms frame (the skin read and its textures uploaded, as Options' preview's first load was before); after, 0.01–0.12 s, longest 4–96 ms |
+| Look's (its Generated tiles wait for the music) | 0.09 s Basic; 0.49–0.6 s Advanced, none over 17 | 0.07 s; 0.43–0.49 s, none over 17 | 0.03–0.08 s Basic; 0.7–2.4 s Advanced, longest 11–51 ms | 0.01–0.3 s, longest 6–82 ms |
+| The same page before the warming (first build) | 0.35–0.5 s, longest 133–150 ms | 0.4–0.48 s, 133–150 ms | 0.65–2.2 s, 183–366 ms | — |
+| GPU held in Settings | one copy of Infinito, 78–93 MB | the same | 80–93 MB | 163 MB (one copy) |
+| A frame at rest on cards | 16.7 ms (vsync) | 16.7 | 8.7–12 ms mean | 2.4–4.8 ms mean |
+| The Preview opened (P) | 0.06–0.08 s, none over 17 | 0.1 s, one 83–100 ms frame | 0.2–0.33 s, one 190–300 ms frame | — |
+| The home idle (renderers made ahead, Look's picture) | none over 17 | 33 once | one 35–216 ms frame | — |
+
+The cards fill well under CH5's chooser costs in every browser; nothing
+was lowered from what a page asks for. Left: the Preview's first opening
+(Options' field preview made and its skin put on it in one frame: 190 to
+300 ms in Firefox) and the home's idle frame (the stills' renderer made
+ahead, and Look's picture's skin read) are single frames off any press's
+path but P's; staging a skin's texture uploads over frames (desktop's
+cold 358 ms) is still not done (section 17).
+
+**Tests.** `options_tests`: `a_cards_picture_is_its_choosers_still_a_drawing_or_its_words`,
+`every_basic_switch_without_a_chooser_has_a_drawing`,
+`the_arrows_move_between_cards_by_where_they_are`,
+`minus_and_plus_step_a_card_and_a_pads_triggers_do_too`,
+`a_second_place_is_dashed_with_its_home_and_a_changed_card_marked`,
+`a_chooser_over_the_cards_asks_for_its_stills_and_the_cards_theirs_after`,
+`upright_the_bands_fold_one_open`,
+`the_homes_look_tile_shows_its_arrows_once_idle`,
+`a_tap_on_a_card_opens_its_chooser_and_a_tap_outside_closes_it` (the
+chooser of words and a switch flipped), the Preview's
+(`the_preview_is_told_once_and_again_when_it_moves`,
+`the_preview_layout_is_available_in_every_section_without_changing_play`);
+every earlier test driven by cards (minus and plus where they stepped,
+Right and Left along the cards where they went down the rows); the theme's
+`options_fit_every_size` and `a_focus_moved_along_the_rows_matches_a_screen_built_with_it`;
+the `qps-ploc` walk over every section's cards, the Preview and the
+chooser of words; desktop's `settings_cards_offscreen` (every section at
+both levels from its top to its end, the shapes, a second place, a changed
+card, the chooser of words, the Preview at three layouts, the clips, the
+costs), and the earlier offscreen tests opening the Preview where they
+waited for Options' preview.
+
+**Choices made where the brief left them** (each a line or two to change):
+
+- A card is horizontal (Mock A): its picture at its left, 66 wide, the
+  chooser's still shown whole in it (portrait stills are small there).
+- A band inline beside the one before only where it fits whole and both
+  have headings.
+- A long list's chooser of words: 40 of its values evenly spaced.
+- Minus and plus stop at a value's ends (no wrap); Enter on a switch wraps.
+- The hover takes the focus but for half a second after a key.
+- A card of several buttons: Enter presses the lit one, minus and plus
+  light another (its buttons tapped directly).
+- The home's picture is Look's alone, on the wide home's tiles (a phone's
+  are too short), asked once the home idled.
+- The keyboard's minus and plus: `-` and `=`/`+` and the number pad's.
+
+**Not done, and questions.**
+
+- The picture backlog: every card in words (the list in the round's note,
+  `target/scratch/mp/st/NOTE.md`, "Round 2"), Dial, On/Off tiles and
+  Explained (rounds 4 and 5).
+- *Question*: a folded band's line lists its values without names; with
+  long values (Background's "Field and lines") it cuts. Names, or fewer?
+- *Question*: Settings' first opening on a fresh session still reads and
+  uploads the skin in one frame (desktop 358 ms cold); staging uploads
+  over frames is the remedy (section 17).
