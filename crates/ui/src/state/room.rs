@@ -5531,8 +5531,11 @@ impl RoomClient {
             let digest = match (ours, room_plan) {
                 (None, _) => None,
                 (Some(_), None) => {
-                    // The picker's (or an operator's) device offers it at
-                    // once; any other once the room's offers are open to
+                    // The room's authority makes it where its policy says
+                    // so (revision 25); where it has none, or the room
+                    // predates it, the picker's (or an operator's) device
+                    // offers it at once; any other once the room's offers
+                    // are open to
                     // everyone (revision 24, `plan-offers-v1`: a picker
                     // away or whose load failed held everyone's Loaded
                     // up); again after a refusal that may pass. The room
@@ -5542,9 +5545,13 @@ impl RoomClient {
                     // compares theirs with the one it takes.
                     let now = self.now_ms();
                     let room_now = self.room_now().unwrap_or(ddi_room::Millis(now));
-                    let may = self.chooses()
-                        || self.may(Capability::ChooseContent)
-                        || self.state().plan_offers_open(stage, room_now);
+                    // Where the room's authority makes the plan (room
+                    // model revision 25, `authority-plans-v0`), nobody
+                    // offers until it says it has none.
+                    let may = !self.state().awaits_authority_plan(stage)
+                        && (self.chooses()
+                            || self.may(Capability::ChooseContent)
+                            || self.state().plan_offers_open(stage, room_now));
                     let due = match self.offered.get(&stage) {
                         None => true,
                         Some(o) => {

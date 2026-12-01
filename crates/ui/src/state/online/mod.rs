@@ -1362,3 +1362,6 @@ mod client_review_tests;
 
 #[cfg(test)]
 mod plan_offer_tests;
+
+#[cfg(test)]
+mod server_plan_tests;

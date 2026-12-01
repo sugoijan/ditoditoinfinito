@@ -364,7 +364,7 @@ mod tests {
         assert!(!serde_json::to_string(&policy).unwrap().contains("live"));
         let live = serde_json::to_string(&policy.clone().with_live()).unwrap();
         assert!(live.contains(
-            r#""live":{"id":"live-v1","prelude_ms":1000,"timing":"live-v2","quiet_ping_ms":60000}"#
+            r#""live":{"id":"live-v1","prelude_ms":1000,"timing":"live-v2","quiet_ping_ms":60000,"plans":"authority-plans-v0"}"#
         ));
         // A room made before round P1b's quiet pings keeps its own.
         let before: crate::LivePolicy = serde_json::from_str(

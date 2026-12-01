@@ -246,7 +246,21 @@ pub fn supported(version: u32) -> bool {
 ///     kicked and plays on, its stored plans without notes unbounded as
 ///     before (`tests/room-revision-23.json`,
 ///     `tests/live-durable-revision-23.json`).
-pub const ROOM_MODEL_REVISION: u32 = 24;
+/// 25. round SP (2026-12-01): the authority makes a stage's battle plan
+///     where the room's policy says so (`LivePolicy::plans`,
+///     `live::plan::AUTHORITY_PLANS_V0`, `authority-plans-v0`: a room this
+///     build makes): its live side asks its host for a stage's plan once
+///     the song is available (`live::plan::PlanAsk`, `LiveOut::asks`) and
+///     takes the answer (`LiveServer::answer`) or opens the members'
+///     offers where there is none, or none in time
+///     (`Command::OpenPlanOffers`, `Event::PlanOffersOpened`,
+///     `StageContent::offers_open`); while it awaits it nobody's offer is
+///     taken (`RoomState::awaits_authority_plan`). An older client would
+///     offer at once and never learn the offers opened, so it is refused.
+///     A room stored by revision 24 keeps its offers and plays on, a plan
+///     it stored standing (`tests/room-revision-24.json`,
+///     `tests/live-durable-revision-24.json`).
+pub const ROOM_MODEL_REVISION: u32 = 25;
 
 /// What a client makes of an authority older than itself (never sent by
 /// an authority): the code its screens word as "the server is being

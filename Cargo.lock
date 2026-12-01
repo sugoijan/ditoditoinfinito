@@ -1452,6 +1452,7 @@ name = "ddi-session"
 version = "0.1.0"
 dependencies = [
  "ddi-actor",
+ "ddi-battle-plan",
  "ddi-chart",
  "ddi-chat",
  "ddi-engine",

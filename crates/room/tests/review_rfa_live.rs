@@ -74,6 +74,11 @@ impl Live {
         })
         .unwrap();
         let mut server = LiveServer::new(LIVE_V2);
+        // The authority has no plan of its own (room model revision 25):
+        // the offers are the fallback, as these tests take them.
+        if attacks {
+            r.sys(Command::OpenPlanOffers { stage }).unwrap();
+        }
         let digest = attacks.then(|| {
             let plan = Self::plan(&r, stage);
             let out = server.receive(
@@ -545,6 +550,7 @@ fn a_plan_of_another_seed_is_refused() {
     r.join_as("ana", Intent::Play, false).unwrap();
     r.by(host, Command::Pick { content: song(1), card: None }).unwrap();
     let stage = r.s.upcoming_stage().unwrap();
+    r.sys(Command::OpenPlanOffers { stage }).unwrap();
     let mut server = LiveServer::new(LIVE_V2);
     let good = Live::plan(&r, stage);
     let other = plan_under(ATTACKS.id, 60, good.seed ^ 1, |j| j % 2 == 1)

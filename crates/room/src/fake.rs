@@ -33,6 +33,7 @@ use crate::authority::{Clock, LocalAuthority, ManualClock, RoomAuthority};
 use crate::command::{Command, Event, Rejection};
 use crate::ids::{ClientId, Identity, Millis, ParticipantId, RoomId};
 use crate::live::server::{BuiltFrame, LiveOut, LiveReply, LiveServer};
+use crate::live::plan::{BattlePlan, PlanAsk};
 use crate::live::{ClientLive, ServerLiveEnvelope};
 use crate::member::{Connection, Intent};
 use crate::online::{Message, Transport, TransportEvent, close};
@@ -144,6 +145,9 @@ struct Conn {
     silent: bool,
 }
 
+/// A fake server's planner: the plan of an ask's stage, or why none.
+pub type Planner = Box<dyn FnMut(&RoomState, &PlanAsk) -> Result<BattlePlan, String>>;
+
 /// The fake room. Share it ([`FakeServer::shared`]) between the sockets.
 pub struct FakeServer {
     authority: LocalAuthority<ManualClock>,
@@ -182,6 +186,17 @@ pub struct FakeServer {
     /// What the live side asked to be logged (a CPU's reports two devices
     /// computed differently), in order.
     notes: Vec<String>,
+    /// The server's planner (room model revision 25,
+    /// `crate::live::plan::AuthorityPlans`), where a test gives one
+    /// ([`FakeServer::set_planner`]); none answers every ask "no plan", so
+    /// a room's plans are its members' offers, the fallback.
+    planner: Option<Planner>,
+    /// How long the planner takes to answer ([`FakeServer::set_planner_delay`]).
+    planner_delay_ms: u64,
+    /// The planner's answers on their way: when each arrives.
+    plan_answers: Vec<(u64, PlanAsk, Result<BattlePlan, String>)>,
+    /// Every plan the live side asked for, in order.
+    plan_asks: Vec<PlanAsk>,
     /// Messages the room has read: binary, text, and of the binary the
     /// CPUs' news (`crate::live::cpus`): what the platform bills.
     incoming: (u64, u64, u64),
@@ -330,6 +345,10 @@ impl FakeServer {
             lost: None,
             links: FakeLinks::of(&room_name),
             notes: Vec::new(),
+            planner: None,
+            planner_delay_ms: 0,
+            plan_answers: Vec::new(),
+            plan_asks: Vec::new(),
             incoming: (0, 0, 0),
             auto_answered: 0,
             usage: Vec::new(),
@@ -531,6 +550,23 @@ impl FakeServer {
                 .or_default()
                 .push(fault),
         }
+    }
+
+    /// The server's planner from now on (room model revision 25): what it
+    /// answers each plan the live side asks for. Without one every ask is
+    /// answered "no plan" and the stage's offers open (the fallback).
+    pub fn set_planner(&mut self, planner: Planner) {
+        self.planner = Some(planner);
+    }
+
+    /// How long the planner's answers take to arrive (0: at once).
+    pub fn set_planner_delay(&mut self, ms: u64) {
+        self.planner_delay_ms = ms;
+    }
+
+    /// Every plan the live side asked for, in order.
+    pub fn plan_asks(&self) -> &[PlanAsk] {
+        &self.plan_asks
     }
 
     /// Time passes: what arrived is read, what is due runs.
@@ -1055,8 +1091,18 @@ impl FakeServer {
             broadcast,
             commands,
             notes,
+            asks,
         } = out;
         self.notes.extend(notes);
+        for ask in asks {
+            let answer = match self.planner.as_mut() {
+                Some(f) => f(self.authority.state(), &ask),
+                None => Err("the fake server has no planner".into()),
+            };
+            let at = self.now() + self.planner_delay_ms;
+            self.plan_asks.push(ask.clone());
+            self.plan_answers.push((at, ask, answer));
+        }
         if let Some(conn) = sender {
             for r in reply {
                 match r {
@@ -1098,12 +1144,33 @@ impl FakeServer {
                 return;
             };
             let out = live.tick(self.authority.state(), now);
-            let again = !out.commands.is_empty();
+            let mut again = !out.commands.is_empty();
             self.live_out(None, out);
+            again |= self.plans_answered();
             if !again {
                 return;
             }
         }
+    }
+
+    /// The planner's answers that have arrived, given to the live side;
+    /// whether any changed the room.
+    fn plans_answered(&mut self) -> bool {
+        let now = self.now();
+        let (due, later): (Vec<_>, Vec<_>) = std::mem::take(&mut self.plan_answers)
+            .into_iter()
+            .partition(|(at, _, _)| *at <= now);
+        self.plan_answers = later;
+        let mut changed = false;
+        for (_, ask, answer) in due {
+            let Some(live) = self.live.as_mut() else {
+                return changed;
+            };
+            let out = live.answer(self.authority.state(), &ask, answer, Millis(now));
+            changed |= !out.commands.is_empty();
+            self.live_out(None, out);
+        }
+        changed
     }
 
     fn receive(&mut self, conn: u64, text: &str) {

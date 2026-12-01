@@ -21,7 +21,7 @@
 //! against the chart would read again: nothing of it is kept here.
 
 use ddi_chart::Song;
-use ddi_library::manifest::ManifestEntry;
+pub use ddi_library::manifest::ManifestEntry;
 use ddi_library::path::RelPath;
 use ddi_room::ContentId;
 use ddi_room::live::plan::BattlePlan;
@@ -362,4 +362,29 @@ pub fn plan_from_share(
         path: file.path.clone(),
     })?;
     plan_from_chart(&entry, &file, &bytes, content, rules, seed)
+}
+
+/// Song `song` as a share lists it when its chart file is `chart` (its
+/// path in the song's folder) of `bytes` bytes: its record as the game's
+/// upload writes it (`ddi_library::share::record_of` of its entry) and
+/// that one file. What a test or a tool makes a share's listing of.
+pub fn listed(song: &Song, chart: &str, bytes: u64) -> ShareSongDoc {
+    let entry = ddi_library::manifest::summarize(
+        ddi_library::manifest::EntryMeta {
+            id: "listed".into(),
+            title: song.title.clone(),
+            chart: chart.into(),
+            music: "music.ogg".into(),
+            ..Default::default()
+        },
+        song,
+    );
+    ShareSongDoc {
+        record: ddi_library::share::record_of(&entry, "", 0.0, bytes as f64),
+        files: vec![ddi_share_protocol::ShareFileDoc {
+            path: ddi_library::share::share_path(chart),
+            bytes: bytes as f64,
+            url: String::new(),
+        }],
+    }
 }

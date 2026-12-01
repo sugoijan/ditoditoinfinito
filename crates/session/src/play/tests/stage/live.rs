@@ -3378,6 +3378,14 @@ fn a_live_change_of_rules_lands_after_the_stage_loaded_and_both_devices_agree() 
     assert_eq!(a.digest, b.digest, "both devices made the same plan");
     assert_eq!(a.stage_rules, o2.rules.changed_tag());
     assert!(a.stage_rules.is_some());
+    // The room's server reads the same rules from the room's state as it
+    // stands (round SP: `ddi_battle_plan::PlanRules::for_stage`, what it
+    // plans a stage under), the change included.
+    let state = r.server.borrow().state().clone();
+    let (server_rules, attacks) = ddi_battle_plan::PlanRules::for_stage(&state, o2.stage);
+    assert!(attacks);
+    assert_eq!(server_rules, o2.rules.plan_rules());
+    assert!(server_rules.changed.is_some());
     // A device from before the change works the stage out under the
     // match's own rules: another digest, so it sits the stage out.
     let seed = a.seed;
@@ -3527,10 +3535,14 @@ fn a_live_stage_shows_and_decides_as_pinned() {
     // A room made before round P1b's quiet pings (`quiet_ping_ms` none:
     // a ping every 10 s between stages), as these pins were recorded: a
     // new room's clock is pinged in another rhythm, which moves when each
-    // device hears the start by a few hundredths of a second.
+    // device hears the start by a few hundredths of a second. And one
+    // made before round SP's plans by the server (`plans` none: the
+    // members' offers alone, as these pins were recorded): the server's
+    // answer, or its "no plan" first, moves the start by a tick.
     let mut policy = RoomPolicy::default().with_live();
     if let Some(live) = policy.live.as_mut() {
         live.quiet_ping_ms = None;
+        live.plans = None;
     }
     for cpus in [true, false] {
         let r = Room::under(

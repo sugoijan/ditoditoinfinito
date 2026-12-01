@@ -23,3 +23,8 @@ ddi-ui.workspace = true
 # The play's record (`record.rs`): the settings' names as stored.
 serde.workspace = true
 serde_json.workspace = true
+
+[dev-dependencies]
+# The planner the room's server runs, its rules read from a room's state
+# (`ddi_battle_plan::PlanRules::for_stage`) compared with the devices'.
+ddi-battle-plan.workspace = true

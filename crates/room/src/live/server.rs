@@ -7,7 +7,9 @@
 //!
 //! [`LiveServer`] keeps what outlives a stage's play (each upcoming
 //! stage's battle plan and who said they were ready to play it live:
-//! [`LiveDurable`], for the host's storage) and the stage being played,
+//! [`LiveDurable`], for the host's storage; since room model revision 25
+//! the plans it asked its host for, [`LiveOut::asks`], answered through
+//! [`LiveServer::answer`]) and the stage being played,
 //! [`LiveStage`]: each competitor's stream, the attack ledger run at
 //! deadlines, the settlement and the frames, built once a tick and kept
 //! for a reconnect's resume.
@@ -19,7 +21,7 @@ use crate::attacks::{
 use crate::battle::{Entrant, Run};
 use crate::command::Command;
 use crate::ids::{Millis, ParticipantId, StageId};
-use crate::live::plan::{BattlePlan, PlanDigest};
+use crate::live::plan::{BattlePlan, PlanAsk, PlanDigest, PlanProblem};
 use crate::live::stream::{
     Batch, CheckpointNews, Commitment, Frame, FrameEntry, KeptFrames, LiveReport, Moment, MomentKind,
     StreamEnd,
@@ -54,8 +56,14 @@ pub struct LiveOut {
     /// The authority's commands for the reducer, in order.
     pub commands: Vec<Command>,
     /// What the host should log (English): a CPU's reports that two
-    /// devices computed differently (`crate::live::cpus`).
+    /// devices computed differently (`crate::live::cpus`), a stage the
+    /// authority had no plan for and why.
     pub notes: Vec<String>,
+    /// The stages' plans the host is asked to make (room model revision
+    /// 25, `crate::live::plan::AuthorityPlans`): each once a stage awaits
+    /// one and its song is available; its answer goes to
+    /// [`LiveServer::answer`], within the rule's time.
+    pub asks: Vec<PlanAsk>,
 }
 
 /// A frame built for the members: the frame and its bytes as sent.
@@ -201,6 +209,35 @@ fn may_second(room: &RoomState, m: &crate::member::Member) -> bool {
     m.present_person() && !m.is_bot() && !m.watch_only && !privileged(room, m.id)
 }
 
+/// Whether the room takes `plan` for stage `stage` (an offer's, or since
+/// revision 25 its authority's): within its bounds and its digest its
+/// own, the stage's seed (round RFa: a plan of another seed is not the
+/// stage's; every other device's digest would differ, and they would sit
+/// it out), rules and classes this build knows, and as many shocks an
+/// attack as the stage's rules say (a match running, or the next one's).
+fn takes(room: &RoomState, stage: StageId, plan: &BattlePlan) -> Result<(), PlanProblem> {
+    plan.check()?;
+    let content = room
+        .stage(stage)
+        .and_then(|s| s.content.as_ref())
+        .ok_or(PlanProblem::Digest)?;
+    if plan.seed != crate::live::plan::seed_for(&room.room, stage, &content.id.chart) {
+        return Err(PlanProblem::Digest);
+    }
+    if plan.rules().is_none() || power_classes(&plan.classes).is_none() {
+        return Err(PlanProblem::UnknownVersion);
+    }
+    let shocks = room
+        .current
+        .as_ref()
+        .filter(|m| m.stage(stage).is_some())
+        .map_or_else(|| room.next.rules.shocks, |m| m.rules_for(stage).shocks);
+    if plan.shock_count() != shocks.count() {
+        return Err(PlanProblem::Shocks);
+    }
+    Ok(())
+}
+
 fn power_classes(id: &str) -> Option<PowerClasses> {
     (id == POWER_CLASSES_V0.id).then_some(POWER_CLASSES_V0)
 }
@@ -216,6 +253,19 @@ pub struct LiveServer {
     last: Option<LiveStage>,
     /// Offers kept, not set (`plan-offers-v2`): memory only.
     kept: BTreeMap<StageId, KeptOffers>,
+    /// The plans asked of the host (revision 25): memory only (after a
+    /// restart a stage still awaiting one is asked again).
+    asked: BTreeMap<StageId, Asked>,
+}
+
+/// A plan asked of the host for a stage's content as chosen at
+/// `content_at`, its answer due by `due`; `closed` once answered or past
+/// it.
+#[derive(Clone, Debug)]
+struct Asked {
+    content_at: crate::ids::Revision,
+    due: Millis,
+    closed: bool,
 }
 
 /// A stage's plan offers kept until a second person seconds one
@@ -267,6 +317,7 @@ impl LiveServer {
             stage: None,
             last: None,
             kept: BTreeMap::new(),
+            asked: BTreeMap::new(),
         }
     }
 
@@ -283,6 +334,7 @@ impl LiveServer {
             stage: None,
             last: None,
             kept: BTreeMap::new(),
+            asked: BTreeMap::new(),
         }
     }
 
@@ -321,9 +373,121 @@ impl LiveServer {
         self.plans.get(&stage)
     }
 
-    /// When the host should call [`LiveServer::tick`] next (its alarm).
+    /// When the host should call [`LiveServer::tick`] next (its alarm):
+    /// the stage's next tick, or a plan's answer falling due.
     pub fn next_wake(&self) -> Option<Millis> {
-        self.stage.as_ref().map(|s| s.next_tick)
+        let due = self.asked.values().filter(|a| !a.closed).map(|a| a.due).min();
+        match (self.stage.as_ref().map(|s| s.next_tick), due) {
+            (Some(a), Some(b)) => Some(a.min(b)),
+            (a, b) => a.or(b),
+        }
+    }
+
+    /// Whether the host's answer for `stage` is awaited (an ask out, not
+    /// yet answered nor due).
+    pub fn awaits_answer(&self, stage: StageId) -> bool {
+        self.asked.get(&stage).is_some_and(|a| !a.closed)
+    }
+
+    /// The host's answer to `ask` at `now` (room model revision 25,
+    /// `crate::live::plan::AuthorityPlans`): the plan it made, or why it
+    /// has none. Taken only while the ask is out, for the content it was
+    /// made for, within the rule's time; a plan the room would not take
+    /// from a member either is none. A plan stands as an operator's offer
+    /// does (`Command::SetBattlePlan`); none opens the stage's offers
+    /// (`Command::OpenPlanOffers`). Anything else (late, for content
+    /// chosen again, answered already) changes nothing.
+    pub fn answer(
+        &mut self,
+        room: &RoomState,
+        ask: &PlanAsk,
+        plan: Result<BattlePlan, String>,
+        now: Millis,
+    ) -> LiveOut {
+        let mut out = LiveOut::default();
+        let stage = ask.stage;
+        let Some(a) = self.asked.get_mut(&stage) else {
+            return out;
+        };
+        if a.closed || a.content_at != ask.content_at || now > a.due || !room.awaits_authority_plan(stage) {
+            return out;
+        }
+        a.closed = true;
+        let taken = plan.and_then(|p| match takes(room, stage, &p) {
+            Ok(()) => Ok(p),
+            Err(problem) => Err(format!("its plan is not one the room takes ({problem:?})")),
+        });
+        match taken {
+            Ok(plan) => {
+                let digest = plan.digest.clone();
+                self.kept.remove(&stage);
+                self.plans.insert(stage, plan);
+                if let Some(p) = self.prepared.get_mut(&stage) {
+                    p.retain(|_, x| x.plan.as_ref() == Some(&digest));
+                }
+                out.commands.push(Command::SetBattlePlan { stage, digest });
+            }
+            Err(why) => {
+                out.notes.push(format!("stage {}: the authority has no plan: {why}", stage.0));
+                out.commands.push(Command::OpenPlanOffers { stage });
+            }
+        }
+        out
+    }
+
+    /// The plans to ask of the host now, and those past their time
+    /// (revision 25): a stage that awaits the authority's plan and whose
+    /// song is available is asked once for its content; once its answer
+    /// is due unanswered its offers open.
+    fn ask_plans(&mut self, room: &RoomState, now: Millis, out: &mut LiveOut) {
+        let Some(rule) = room.policy.live.as_ref().and_then(|l| l.authority_plans()) else {
+            self.asked.clear();
+            return;
+        };
+        self.asked.retain(|id, a| {
+            room.stage(*id)
+                .is_some_and(|s| s.content_changed_at == a.content_at)
+                && room.awaits_authority_plan(*id)
+        });
+        let stages = room
+            .current
+            .iter()
+            .flat_map(|m| m.stages.iter())
+            .chain(room.playlist.iter());
+        for s in stages {
+            if !room.awaits_authority_plan(s.id) {
+                continue;
+            }
+            let Some(content) = s.content.as_ref().filter(|c| c.status == crate::ContentStatus::Available)
+            else {
+                continue;
+            };
+            match self.asked.get_mut(&s.id) {
+                None => {
+                    out.asks.push(PlanAsk {
+                        stage: s.id,
+                        content_at: s.content_changed_at,
+                        content: content.id.clone(),
+                        share: content.share.clone(),
+                        seed: crate::live::plan::seed_for(&room.room, s.id, &content.id.chart),
+                    });
+                    self.asked.insert(
+                        s.id,
+                        Asked {
+                            content_at: s.content_changed_at,
+                            due: now.after(rule.answer_ms),
+                            closed: false,
+                        },
+                    );
+                }
+                Some(a) if !a.closed && now >= a.due => {
+                    a.closed = true;
+                    out.notes.push(format!("stage {}: the authority's plan came too late", s.id.0));
+                    out.commands.push(Command::OpenPlanOffers { stage: s.id });
+                }
+                Some(_) => {}
+            }
+        }
     }
 
     /// A live text message from member `from` at room time `now`.
@@ -422,6 +586,12 @@ impl LiveServer {
             out.refuse(LiveRefusal::UnknownStage { stage });
             return;
         };
+        // The authority makes it (revision 25): nobody's offer is taken
+        // until it said it has none.
+        if room.awaits_authority_plan(stage) {
+            out.refuse(LiveRefusal::OfferTooSoon { stage });
+            return;
+        }
         let may = privileged(room, from);
         // Anyone present once the offers are open to everyone (revision
         // 24, `plan-offers-v1`): a picker away, or whose song failed to
@@ -437,40 +607,8 @@ impl LiveServer {
                 return;
             }
         }
-        if let Err(problem) = plan.check() {
+        if let Err(problem) = takes(room, stage, &plan) {
             out.refuse(LiveRefusal::BadPlan { stage, problem });
-            return;
-        }
-        // The stage's seed, as every device works it out (round RFa: a
-        // plan of another seed is not the stage's; every other device's
-        // digest would differ, and they would sit it out).
-        if plan.seed != crate::live::plan::seed_for(&room.room, stage, &content.id.chart) {
-            out.refuse(LiveRefusal::BadPlan {
-                stage,
-                problem: crate::live::PlanProblem::Digest,
-            });
-            return;
-        }
-        if plan.rules().is_none() || power_classes(&plan.classes).is_none() {
-            out.refuse(LiveRefusal::BadPlan {
-                stage,
-                problem: crate::live::PlanProblem::UnknownVersion,
-            });
-            return;
-        }
-        // An attack is as many shocks as the stage's rules say (a match
-        // running, or the next one's): the picker's device computed the
-        // plan from them, as every other device will.
-        let shocks = room
-            .current
-            .as_ref()
-            .filter(|m| m.stage(stage).is_some())
-            .map_or_else(|| room.next.rules.shocks, |m| m.rules_for(stage).shocks);
-        if plan.shock_count() != shocks.count() {
-            out.refuse(LiveRefusal::BadPlan {
-                stage,
-                problem: crate::live::PlanProblem::Shocks,
-            });
             return;
         }
         if let Some(have) = &content.battle {
@@ -596,6 +734,7 @@ impl LiveServer {
     pub fn tick(&mut self, room: &RoomState, now: Millis) -> LiveOut {
         self.sync(room, now);
         let mut out = LiveOut::default();
+        self.ask_plans(room, now, &mut out);
         if let Some(s) = self.stage.as_mut() {
             s.tick(room, now, &mut out);
         }

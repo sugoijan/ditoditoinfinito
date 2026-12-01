@@ -384,6 +384,12 @@ pub struct StageContent {
     /// Additive.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub song: Option<RoomSongId>,
+    /// The authority said it has no plan of its own for it (room model
+    /// revision 25, `crate::live::plan::AuthorityPlans`,
+    /// [`crate::Command::OpenPlanOffers`]): its members' offers are taken
+    /// as `plan-offers-v2` takes them. Additive: left out while false.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub offers_open: bool,
 }
 
 /// Whether the room can use a stage's content, as its authority knows.
@@ -1376,8 +1382,48 @@ impl RoomState {
     /// wait before. (Since `plan-offers-v2` such an offer is kept until a
     /// second person seconds it.)
     pub fn plan_offers_open(&self, stage: StageId, now: Millis) -> bool {
-        self.window_opened(stage)
-            .is_some_and(|at| now >= at.after(crate::live::plan::PLAN_OFFERS.wait_ms))
+        !self.awaits_authority_plan(stage)
+            && self
+                .window_opened(stage)
+                .is_some_and(|at| now >= at.after(crate::live::plan::PLAN_OFFERS.wait_ms))
+    }
+
+    /// The rules stage `stage` is played under as a member's device reads
+    /// them for its preparation: the running match's for its own stage
+    /// (outside the lobby), else the room's rules now (the next match's in
+    /// the lobby or with no match, else the match's own).
+    pub fn stage_rules(&self, stage: StageId) -> MatchRules {
+        match self.current.as_ref().filter(|_| self.phase != Phase::Lobby) {
+            Some(m) if m.stage_index(stage).is_some() => m.rules_for(stage),
+            _ => match (&self.phase, &self.current) {
+                (Phase::Lobby, _) | (_, None) => self.next.rules.clone(),
+                (_, Some(m)) => m.rules.clone(),
+            },
+        }
+    }
+
+    /// Whether the room awaits its authority's battle plan for stage
+    /// `stage` (room model revision 25,
+    /// `crate::live::plan::AuthorityPlans`): the room's policy has the
+    /// authority make plans, the stage has content and attacks, no plan
+    /// yet, not started, and the authority has not said it has none
+    /// ([`StageContent::offers_open`]). Meanwhile nobody's offer is taken
+    /// and no device offers.
+    pub fn awaits_authority_plan(&self, stage: StageId) -> bool {
+        let Some(live) = &self.policy.live else {
+            return false;
+        };
+        if live.authority_plans().is_none() {
+            return false;
+        }
+        let Some(s) = self.stage(stage) else {
+            return false;
+        };
+        s.play.is_none()
+            && s.content
+                .as_ref()
+                .is_some_and(|c| c.battle.is_none() && !c.offers_open)
+            && self.stage_rules(stage).attacks()
     }
 
     /// Whether anything the room keeps names `id` (room model revision

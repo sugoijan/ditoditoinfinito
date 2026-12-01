@@ -427,6 +427,65 @@ pub const PLAN_OFFERS_V2: PlanOffers = PlanOffers {
 /// The rule the room plays ([`PLAN_OFFERS_V2`]).
 pub const PLAN_OFFERS: PlanOffers = PLAN_OFFERS_V2;
 
+/// Who makes a stage's plan where the room's authority can (room model
+/// revision 25, round SP, `authority-plans-v0`,
+/// [`crate::LivePolicy::plans`]): the authority itself, from the room's
+/// shared song (the game's `ddi_battle_plan::share`, run by the private
+/// server outside the room's object). Once a stage with attacks has
+/// content and its song is available, the room's live side asks its host
+/// for the plan ([`PlanAsk`], `crate::live::server::LiveOut::asks`) and
+/// takes the answer as the authority's
+/// (`crate::live::server::LiveServer::answer`): the plan stands, or there
+/// is none and the stage's offers open at once under
+/// [`PLAN_OFFERS`] exactly as built (`crate::Command::OpenPlanOffers`).
+/// While the answer is awaited no member's offer is taken
+/// ([`crate::RoomState::awaits_authority_plan`]) and no device offers;
+/// every device still computes its own plan and compares its digest
+/// (a mismatch is `LiveRefusal::PlanMismatch`, as ever).
+///
+/// The answer counts only within [`AuthorityPlans::answer_ms`] of the ask
+/// (the live side opens the offers itself at that deadline, on the room's
+/// alarm); one later changes nothing. A stage therefore waits on the
+/// authority at most `answer_ms` past its song's availability, inside its
+/// loading grace (`crate::ReadinessPolicy::loading_grace_ms`, 45 s).
+/// PROVISIONAL.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct AuthorityPlans {
+    pub id: &'static str,
+    /// How long after its ask the room takes the authority's answer.
+    pub answer_ms: u64,
+}
+
+/// `authority-plans-v0` ([`AuthorityPlans`]): ten seconds for an answer
+/// (a plan at the planner's bounds takes under half a second of the
+/// server's time; the rest is room for fetching the song).
+pub const AUTHORITY_PLANS_V0: AuthorityPlans = AuthorityPlans {
+    id: "authority-plans-v0",
+    answer_ms: 10_000,
+};
+
+/// The rule a policy names, if this build knows it.
+pub fn authority_plans(id: &str) -> Option<AuthorityPlans> {
+    (id == AUTHORITY_PLANS_V0.id).then_some(AUTHORITY_PLANS_V0)
+}
+
+/// What the room's live side asks its host for ([`AuthorityPlans`]): the
+/// plan of `stage`'s content as chosen at `content_at`, from its share,
+/// with the stage's seed. The host works out the rules the plan is made
+/// under from the room's state as a member's device does (the game's
+/// `ddi_battle_plan::PlanRules::for_stage`) and answers through
+/// `crate::live::server::LiveServer::answer` with this ask.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct PlanAsk {
+    pub stage: StageId,
+    pub content_at: crate::ids::Revision,
+    pub content: crate::ids::ContentId,
+    /// The room's share of the song, where it has one.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub share: Option<String>,
+    pub seed: u64,
+}
+
 /// The seed of an online stage's battle: from the room, the stage and its
 /// chart, so every device knows it and nobody chooses it.
 pub fn seed_for(room: &RoomId, stage: StageId, chart: &ChartKey) -> u64 {

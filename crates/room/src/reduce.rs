@@ -1193,6 +1193,19 @@ impl RoomState {
                 );
                 Ok(())
             }
+            Command::OpenPlanOffers { stage } => {
+                Self::authority_only(actor)?;
+                let s = self.stage(*stage).ok_or(Rejection::UnknownStage)?;
+                if s.play.is_some() {
+                    return Err(Rejection::StageStarted);
+                }
+                let content = s.content.as_ref().ok_or(Rejection::NoContent)?;
+                if content.offers_open || content.battle.is_some() {
+                    return Ok(());
+                }
+                self.emit(out, Event::PlanOffersOpened { stage: *stage });
+                Ok(())
+            }
             Command::ConfirmStage { stage, ranking } => {
                 Self::authority_only(actor)?;
                 match self.phase {
@@ -1658,6 +1671,7 @@ impl RoomState {
                         card: card.cloned(),
                         battle: None,
                         song,
+                        offers_open: false,
                     }),
                 },
             );
@@ -2814,6 +2828,11 @@ impl RoomState {
             Event::BattlePlanSet { stage, digest } => {
                 if let Some(c) = self.stage_mut(*stage).and_then(|s| s.content.as_mut()) {
                     c.battle = Some(digest.clone());
+                }
+            }
+            Event::PlanOffersOpened { stage } => {
+                if let Some(c) = self.stage_mut(*stage).and_then(|s| s.content.as_mut()) {
+                    c.offers_open = true;
                 }
             }
             Event::PlaylistReadinessCleared => {

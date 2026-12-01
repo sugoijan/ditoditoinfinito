@@ -83,6 +83,14 @@ pub struct LivePolicy {
     /// ([`LivePolicy::QUIET_PING_V0_MS`]).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub quiet_ping_ms: Option<u64>,
+    /// Who makes a stage's battle plan (room model revision 25, round SP):
+    /// the authority, by the rule this names
+    /// (`crate::live::plan::AUTHORITY_PLANS_V0`, `authority-plans-v0`),
+    /// with the members' offers as its fallback; none, the members'
+    /// offers alone (`plan-offers-v2`), as every room made before it.
+    /// ADDITIVE: a room stored before it keeps its offers.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub plans: Option<String>,
 }
 
 impl LivePolicy {
@@ -97,19 +105,28 @@ impl LivePolicy {
             prelude_ms: 1_000,
             timing: None,
             quiet_ping_ms: None,
+            plans: None,
         }
     }
 
     /// `live-v1`'s contract with `live-v2`'s timing (PROVISIONAL, what a
     /// room this build makes plays): a frame and a batch every 100 ms;
     /// since round P1b, a ping a minute between stages
-    /// ([`Self::QUIET_PING_V0_MS`]).
+    /// ([`Self::QUIET_PING_V0_MS`]); since room model revision 25 the
+    /// authority's battle plans ([`Self::plans`], `authority-plans-v0`).
     pub fn v2() -> Self {
         Self {
             timing: Some(crate::live::LIVE_V2.id.into()),
             quiet_ping_ms: Some(Self::QUIET_PING_V0_MS),
+            plans: Some(crate::live::plan::AUTHORITY_PLANS_V0.id.into()),
             ..Self::v1()
         }
+    }
+
+    /// The rule of who makes a stage's plan it names, if this build
+    /// knows it (none: the members' offers alone).
+    pub fn authority_plans(&self) -> Option<crate::live::plan::AuthorityPlans> {
+        self.plans.as_deref().and_then(crate::live::plan::authority_plans)
     }
 
     /// The live rules it names, if this build knows them: its timing's

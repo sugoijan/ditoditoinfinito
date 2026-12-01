@@ -474,6 +474,7 @@ fn the_public_view_says_nothing_a_member_alone_knows() {
             }),
             battle: None,
             song: None,
+            offers_open: false,
         });
         st.playlist[0].prep.insert(
             p2,

@@ -370,6 +370,13 @@ pub enum Command {
         stage: StageId,
         digest: PlanDigest,
     },
+    /// The authority has no plan of its own for `stage` (room model
+    /// revision 25, `crate::live::plan::AuthorityPlans`: it could not make
+    /// one, or not in time): its members' offers are taken from now, as
+    /// `plan-offers-v2` takes them. The authority's alone.
+    OpenPlanOffers {
+        stage: StageId,
+    },
     /// A CPU's run of a stage an online room plays live, as a device that
     /// computed it reported it (`crate::live::cpus`, `online-cpus-v0`): the
     /// authority's, for the first device's report (its live side takes it
@@ -581,6 +588,11 @@ pub enum Event {
     BattlePlanSet {
         stage: StageId,
         digest: PlanDigest,
+    },
+    /// The stage's members' plan offers are open
+    /// ([`Command::OpenPlanOffers`], `StageContent::offers_open`).
+    PlanOffersOpened {
+        stage: StageId,
     },
     /// Clears every stage of the playlist's readiness (the lobby's rules
     /// changed).
