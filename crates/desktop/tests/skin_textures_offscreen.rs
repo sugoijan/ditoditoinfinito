@@ -179,6 +179,7 @@ impl Rig {
         self.until("the chooser closed and its skins let go", |r| {
             r.env.state.borrow().chooser.is_none()
                 && r.gpu.chooser.skins_held() <= 1
+                && !r.gpu.chooser.pending()
                 && !r.ui.layers().iter().any(|l| l.name == "chooser")
         });
         for _ in 0..5 {

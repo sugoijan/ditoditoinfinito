@@ -61,8 +61,9 @@ fn the_title_is_quiet_and_options_returns_to_each_caller() {
     h.run(0.5);
     assert_eq!(env.state.borrow().screen, "options");
     assert_eq!(env.state.borrow().section, "Sound");
+    // Its cards again: no field preview beside them (round ST2).
     assert!(
-        h.requests
+        !h.requests
             .iter()
             .any(|r| matches!(r, ddi_ui::UiRequest::FieldPreview(Some(_))))
     );
