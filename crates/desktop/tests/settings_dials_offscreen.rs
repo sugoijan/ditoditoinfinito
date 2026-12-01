@@ -17,122 +17,10 @@ use std::path::PathBuf;
 use std::rc::Rc;
 use std::time::Instant;
 
+use common::settings::{FORMAT, Window, close, gone, open_section, pages, phone_ratio, to_row};
 use ddi_desktop::gpu::{self, Gpu};
-use ddi_ui::event::{KeyEvent, Modifiers, UiEvent};
-use ddi_ui::screens::Env;
+use ddi_ui::event::Modifiers;
 use ddi_ui::state::settings::{Level, Settings};
-use ddi_ui::{Ui, UiRequest};
-
-const FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Rgba8Unorm;
-
-struct Window {
-    ui: Ui,
-    env: Env,
-    size: [u32; 2],
-    clip: Option<(PathBuf, usize)>,
-    longest: f64,
-    shared: Rc<ddi_desktop::options::Shared>,
-}
-
-impl Window {
-    fn apply(shared: &ddi_desktop::options::Shared, gpu: &mut Gpu, requests: Vec<UiRequest>) {
-        for r in requests {
-            match r {
-                UiRequest::FieldPreview(rect) => {
-                    gpu.field.set_rect(rect);
-                    if rect.is_some() {
-                        gpu.field.set_settings(&shared.preview_settings());
-                    }
-                }
-                UiRequest::Stills(w) => gpu.want_stills(&w),
-                _ => {}
-            }
-        }
-    }
-
-    fn tick(&mut self, gpu: &mut Gpu) -> Vec<u8> {
-        let t = Instant::now();
-        self.ui.update(1.0 / 60.0);
-        let requests = self.ui.take_requests();
-        Self::apply(&self.shared, gpu, requests);
-        if let Some(s) = self.shared.take_edited() {
-            gpu.field.set_settings(&s);
-        }
-        let pixels = gpu.draw_offscreen(&mut self.ui, self.size, FORMAT);
-        self.longest = self.longest.max(t.elapsed().as_secs_f64());
-        if let Some((dir, n)) = &mut self.clip {
-            if *n % 2 == 0 {
-                let path = dir.join(format!("{:05}.png", *n / 2));
-                image::save_buffer(path, &pixels, self.size[0], self.size[1], image::ColorType::Rgba8)
-                    .expect("a clip's frame");
-            }
-            *n += 1;
-        }
-        pixels
-    }
-
-    fn frames(&mut self, gpu: &mut Gpu, n: usize) {
-        for _ in 0..n {
-            self.tick(gpu);
-        }
-    }
-
-    fn key_with(&mut self, gpu: &mut Gpu, code: &str, key: &str, modifiers: Modifiers) {
-        let mut e = KeyEvent::down(code, key);
-        e.modifiers = modifiers;
-        let out = self.ui.handle(UiEvent::Key(e.clone()));
-        Self::apply(&self.shared, gpu, out.requests);
-        e.down = false;
-        let out = self.ui.handle(UiEvent::Key(e));
-        Self::apply(&self.shared, gpu, out.requests);
-    }
-
-    fn key(&mut self, gpu: &mut Gpu, code: &str, key: &str) {
-        self.key_with(gpu, code, key, Modifiers::default());
-    }
-
-    /// Frames until `done` holds, a bounded number: a state, never a time.
-    fn until(&mut self, gpu: &mut Gpu, what: &str, done: impl Fn(&Env) -> bool) {
-        for _ in 0..common::SKIN_FRAMES {
-            if done(&self.env) {
-                return;
-            }
-            self.tick(gpu);
-        }
-        let st = self.env.state.borrow();
-        panic!("{what}: never ({:?} {:?} {:?})", st.dial, st.chooser, st.cards);
-    }
-
-    fn stills_in(&mut self, gpu: &mut Gpu) {
-        self.until(gpu, "the cards' stills", |env| {
-            env.state.borrow().cards.as_ref().is_none_or(|c| {
-                let want = c.pictures.iter().filter(|p| *p == "still").count();
-                c.stills == want && c.drawn == c.stills
-            })
-        });
-    }
-
-    /// The dial open drawn: its still in (and moving where it moves), or
-    /// its drawing; the chooser open, every tile drawn.
-    fn open_drawn(&mut self, gpu: &mut Gpu) {
-        self.until(gpu, "the chooser drawn", |env| {
-            let st = env.state.borrow();
-            match (&st.dial, &st.chooser) {
-                (Some(d), _) => d.drawn && (d.picture != "still" || d.live || env.reduced()),
-                (None, Some(c)) => c.drawn == c.tiles.len(),
-                _ => false,
-            }
-        });
-    }
-
-    fn shot(&mut self, gpu: &mut Gpu, what: &str, lang: &str) {
-        // Every entrance over, then the frame kept.
-        self.frames(gpu, 24);
-        let pixels = self.tick(gpu);
-        let [w, h] = self.size;
-        common::shot(&format!("{what}-{lang}-{w}x{h}.png"), &pixels, self.size);
-    }
-}
 
 fn settings_at(level: Level, lang: &str) {
     ddi_platform::storage::install(Rc::new(ddi_platform::storage::MemoryStore::default()));
@@ -152,68 +40,10 @@ fn settings_at(level: Level, lang: &str) {
     settings.save();
 }
 
+/// Settings over the start menu, on its home (no sound device: nothing
+/// is heard), each picture 24 frames after its entrance.
 fn settings_window(gpu: &mut Gpu, size: [u32; 2]) -> Window {
-    ddi_ui::screens::options::forget_last_section();
-    let fold: ddi_ui::dev_widgets::FoldFn =
-        Rc::new(|s: &str| ddi_library::search::Fold::nfkd(&ddi_library::search::Nfkd, s));
-    let (mut ui, env, _) = ddi_desktop::shell::theme_ui("start", fold);
-    let ratio = if size[0] < size[1] || size == [1688, 780] {
-        2.0
-    } else {
-        1.0
-    };
-    let css = [size[0] as f32 / ratio, size[1] as f32 / ratio];
-    ui.handle(UiEvent::Resize { size: css, ratio });
-    ui.set_design(ddi_ui::screens::design_for(&*env.look, css));
-    // No sound device: nothing is heard.
-    let (screen, shared) = ddi_desktop::options::screen(&env, None, None);
-    ui.push(screen);
-    let mut w = Window {
-        ui,
-        env,
-        size,
-        clip: None,
-        longest: 0.0,
-        shared,
-    };
-    w.until(gpu, "the home", |env| env.state.borrow().options_view == "home");
-    w
-}
-
-fn open_section(gpu: &mut Gpu, w: &mut Window, id: &str) {
-    let ids = w.env.state.borrow().option_sections.clone();
-    let i = ids.iter().position(|s| s == id).expect("the section");
-    for _ in 0..i {
-        w.key(gpu, "Tab", "Tab");
-    }
-    w.frames(gpu, 2);
-    w.key(gpu, "Enter", "Enter");
-    w.until(gpu, "a section", |env| env.state.borrow().options_view == "section");
-    w.stills_in(gpu);
-}
-
-/// The focus moved along the cards to row `id` (its home card).
-fn to_row(gpu: &mut Gpu, w: &mut Window, id: &str) {
-    let rows = w.env.state.borrow().option_rows.clone();
-    let at = rows.iter().position(|r| r == id).expect("the row");
-    for _ in 0..200 {
-        let here = {
-            let st = w.env.state.borrow();
-            rows.iter().position(|r| *r == st.option_id).unwrap_or(0)
-        };
-        if here == at {
-            return;
-        }
-        let k = if here < at { "ArrowRight" } else { "ArrowLeft" };
-        w.key(gpu, k, k);
-    }
-    let st = w.env.state.borrow();
-    panic!(
-        "never reached {id}: at {} in {:?}, focus {:?}",
-        st.option_id,
-        rows,
-        w.ui.focused()
-    );
+    common::settings::settings_window(gpu, size, phone_ratio(size), |w| w.settle = 24)
 }
 
 /// The rows of the open section that open a dial or an On/Off chooser.
@@ -261,27 +91,6 @@ fn open(gpu: &mut Gpu, w: &mut Window, id: &str) -> Option<&'static str> {
     }
     w.open_drawn(gpu);
     kind
-}
-
-fn close(gpu: &mut Gpu, w: &mut Window) {
-    w.key(gpu, "Escape", "Escape");
-    w.until(gpu, "closed", |env| {
-        let st = env.state.borrow();
-        st.chooser.is_none() && st.dial.is_none()
-    });
-    gone(gpu, w);
-}
-
-/// Frames until the chooser's layer has left (its exit over: the focus is
-/// the cards' again).
-fn gone(gpu: &mut Gpu, w: &mut Window) {
-    for _ in 0..common::SKIN_FRAMES {
-        if !w.ui.layers().iter().any(|l| l.name == "chooser") {
-            return;
-        }
-        w.tick(gpu);
-    }
-    panic!("the chooser's layer never left");
 }
 
 /// The five shown in Japanese and on phones too.
@@ -374,21 +183,7 @@ fn cards_and_home_with_the_drawings() {
         for id in &ids {
             let mut w = settings_window(&mut gpu, [1280, 720]);
             open_section(&mut gpu, &mut w, id);
-            let mut page = 0;
-            loop {
-                w.stills_in(&mut gpu);
-                w.shot(&mut gpu, &format!("cards-{}-{lv}-{page}", id.to_lowercase()), "en");
-                let before = w.env.state.borrow().scroll;
-                for _ in 0..4 {
-                    w.key(&mut gpu, "ArrowDown", "ArrowDown");
-                }
-                w.frames(&mut gpu, 2);
-                if w.env.state.borrow().scroll == before {
-                    break;
-                }
-                page += 1;
-                assert!(page < 12);
-            }
+            pages(&mut gpu, &mut w, &format!("cards-{}-{lv}", id.to_lowercase()), "en");
         }
     }
 }
@@ -511,19 +306,8 @@ fn costs() {
             to_row(&mut gpu, &mut w, id);
             w.frames(&mut gpu, 10);
             for round in 0..2 {
-                w.longest = 0.0;
-                let t = Instant::now();
-                w.key(&mut gpu, "Enter", "Enter");
-                w.open_drawn(&mut gpu);
-                let fill = t.elapsed().as_secs_f64();
-                let longest = w.longest;
-                let mut open = Vec::new();
-                for _ in 0..60 {
-                    let t = Instant::now();
-                    w.tick(&mut gpu);
-                    open.push(t.elapsed().as_secs_f64() * 1000.0);
-                }
-                open.sort_by(f64::total_cmp);
+                let (fill, longest) = w.opened(&mut gpu);
+                let (open, open_p95) = w.second_of_frames(&mut gpu);
                 // A step's answer (its next still where it has one).
                 let t = Instant::now();
                 w.key(&mut gpu, "ArrowRight", "ArrowRight");
@@ -536,8 +320,8 @@ fn costs() {
                     if round == 0 { "first" } else { "again" },
                     fill,
                     longest * 1000.0,
-                    open.iter().sum::<f64>() / open.len() as f64,
-                    open[open.len() * 95 / 100],
+                    open,
+                    open_p95,
                     step,
                 );
                 close(&mut gpu, &mut w);

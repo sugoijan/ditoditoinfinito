@@ -8,8 +8,9 @@
 //! the server's shares faked on a loopback port ([`shares`]); a song
 //! played offscreen ([`offscreen_play`]); Find songs' plugins, presses
 //! and waits ([`sources`]) and a window's run over found songs
-//! ([`find`]); a song's scripts loaded in turns ([`script_turns`]); and
-//! the pictures kept ([`shot`]).
+//! ([`find`]); a song's scripts loaded in turns ([`script_turns`]);
+//! Settings' window offscreen ([`settings`]); and the pictures kept
+//! ([`shot`]).
 #![allow(dead_code)]
 
 pub mod find;
@@ -19,6 +20,7 @@ pub mod online;
 pub mod practice;
 pub mod rig;
 pub mod script_turns;
+pub mod settings;
 pub mod shares;
 pub mod sources;
 pub mod ui;

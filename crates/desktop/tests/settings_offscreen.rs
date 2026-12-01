@@ -15,92 +15,13 @@ use std::cell::RefCell;
 use std::path::PathBuf;
 use std::rc::Rc;
 
+use common::settings::{FORMAT, Window};
 use ddi_desktop::audio::Audio;
 use ddi_desktop::gpu::{self, Gpu};
 use ddi_desktop::preview::{Player, PreviewSong};
 use ddi_desktop::songs::Songs;
-use ddi_ui::event::{KeyEvent, Modifiers, TextEvent, UiEvent};
-use ddi_ui::screens::Env;
+use ddi_ui::event::{KeyEvent, Modifiers, UiEvent};
 use ddi_ui::state::settings::{Level, Settings};
-use ddi_ui::{Ui, UiRequest};
-
-const FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Rgba8Unorm;
-
-/// The window's UI and what it draws with, at a size.
-struct Window {
-    ui: Ui,
-    env: Env,
-    size: [u32; 2],
-    /// The clip's frames, where kept, and how many so far.
-    clip: Option<(PathBuf, usize)>,
-}
-
-impl Window {
-    fn apply(gpu: &mut Gpu, requests: Vec<UiRequest>) {
-        for r in requests {
-            if let UiRequest::FieldPreview(rect) = r {
-                gpu.field.set_rect(rect);
-                if rect.is_some() {
-                    gpu.field.set_settings(&Settings::load());
-                }
-            }
-        }
-    }
-
-    /// A frame, a 60th of a second on: drawn, and kept in the clip.
-    fn tick(&mut self, gpu: &mut Gpu) -> Vec<u8> {
-        self.ui.update(1.0 / 60.0);
-        Self::apply(gpu, self.ui.take_requests());
-        let pixels = gpu.draw_offscreen(&mut self.ui, self.size, FORMAT);
-        if let Some((dir, n)) = &mut self.clip {
-            // 30 a second: every other frame.
-            if *n % 2 == 0 {
-                let path = dir.join(format!("{:05}.png", *n / 2));
-                image::save_buffer(path, &pixels, self.size[0], self.size[1], image::ColorType::Rgba8)
-                    .expect("a clip's frame");
-            }
-            *n += 1;
-        }
-        pixels
-    }
-
-    fn frames(&mut self, gpu: &mut Gpu, n: usize) {
-        for _ in 0..n {
-            self.tick(gpu);
-        }
-    }
-
-    fn key(&mut self, gpu: &mut Gpu, code: &str, key: &str) {
-        let out = self.ui.handle(UiEvent::Key(KeyEvent::down(code, key)));
-        Self::apply(gpu, out.requests);
-        let out = self.ui.handle(UiEvent::Key(KeyEvent::up(code, key)));
-        Self::apply(gpu, out.requests);
-    }
-
-    fn typed(&mut self, gpu: &mut Gpu, text: &str) {
-        let out = self.ui.handle(UiEvent::Text(TextEvent::Commit(text.into())));
-        Self::apply(gpu, out.requests);
-    }
-
-    /// Frames until `done` holds, a bounded number: a state, never a time.
-    fn until(&mut self, gpu: &mut Gpu, what: &str, done: impl Fn(&Env) -> bool) {
-        for _ in 0..600 {
-            if done(&self.env) {
-                return;
-            }
-            self.tick(gpu);
-        }
-        panic!("{what}: never ({:?})", self.env.state.borrow().options_view);
-    }
-
-    fn shot(&mut self, gpu: &mut Gpu, what: &str, lang: &str) {
-        // Every entrance over.
-        self.frames(gpu, 30);
-        let pixels = self.tick(gpu);
-        let [w, h] = self.size;
-        common::shot(&format!("{what}-{lang}-{w}x{h}.png"), &pixels, self.size);
-    }
-}
 
 fn settings_at(level: Level, lang: &str) {
     ddi_platform::storage::install(Rc::new(ddi_platform::storage::MemoryStore::default()));
@@ -115,28 +36,14 @@ fn settings_at(level: Level, lang: &str) {
     settings.save();
 }
 
-/// Settings over the start menu, on its home, the preview's skin read.
+/// Settings over the start menu, on its home, the preview's skin read:
+/// the preview on the stored settings, no still asked (round ST1's
+/// pictures).
 fn settings_window(gpu: &mut Gpu, size: [u32; 2]) -> Window {
-    ddi_ui::screens::options::forget_last_section();
-    let fold: ddi_ui::dev_widgets::FoldFn =
-        Rc::new(|s: &str| ddi_library::search::Fold::nfkd(&ddi_library::search::Nfkd, s));
-    let (mut ui, env, _) = ddi_desktop::shell::theme_ui("start", fold);
     // An upright phone (780×1688 its pixels, at a ratio of 2): its
     // layout is the web's, its design as the web picks it.
     let ratio = if size[0] < size[1] { 2.0 } else { 1.0 };
-    let css = [size[0] as f32 / ratio, size[1] as f32 / ratio];
-    ui.handle(UiEvent::Resize { size: css, ratio });
-    ui.set_design(ddi_ui::screens::design_for(&*env.look, css));
-    let (screen, _shared) = ddi_desktop::options::screen(&env, None, None);
-    ui.push(screen);
-    let mut w = Window {
-        ui,
-        env,
-        size,
-        clip: None,
-    };
-    w.until(gpu, "the home", |env| env.state.borrow().options_view == "home");
-    w
+    common::settings::settings_window(gpu, size, ratio, |w| w.shared = None)
 }
 
 /// Every section from its top to its end, a picture a page.
@@ -247,12 +154,7 @@ fn settings_drawn_at_every_shape() {
             size: [1280.0, 720.0],
             ratio: 1.0,
         });
-        let mut w = Window {
-            ui,
-            env,
-            size: [1280, 720],
-            clip: None,
-        };
+        let mut w = Window::new(ui, env, [1280, 720]);
         w.frames(&mut gpu, 30);
         w.key(&mut gpu, "ArrowDown", "ArrowDown");
         for _ in 0..4 {
@@ -306,10 +208,8 @@ fn the_walk_and_the_shortcut() {
         ratio: 1.0,
     });
     let mut w = Window {
-        ui,
-        env,
-        size: [1280, 720],
         clip: start_clip("walk"),
+        ..Window::new(ui, env, [1280, 720])
     };
     w.frames(&mut gpu, 45);
     // The start menu offers it: its Settings choice.
@@ -514,12 +414,7 @@ fn the_modes_named() {
             let css = [size[0] as f32 / ratio, size[1] as f32 / ratio];
             ui.handle(UiEvent::Resize { size: css, ratio });
             ui.set_design(ddi_ui::screens::design_for(&*env.look, css));
-            let mut w = Window {
-                ui,
-                env,
-                size,
-                clip: None,
-            };
+            let mut w = Window::new(ui, env, size);
             w.frames(&mut gpu, 40);
             w.key(&mut gpu, "ArrowDown", "ArrowDown");
             w.frames(&mut gpu, 10);
@@ -533,12 +428,7 @@ fn the_modes_named() {
             size: [1280.0, 720.0],
             ratio: 1.0,
         });
-        let mut w = Window {
-            ui,
-            env,
-            size: [1280, 720],
-            clip: None,
-        };
+        let mut w = Window::new(ui, env, [1280, 720]);
         w.frames(&mut gpu, 40);
         w.shot(&mut gpu, "battle-home", lang);
         // Settings' home and its Battle section.
