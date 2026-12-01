@@ -12,7 +12,7 @@
 //! | Field + hand layout (`hand_layout`) | the screen, the field and the hand's frame where each layout puts them | 2D pass | no |
 //! | Field position (`field_place`) | the screen and the field where it goes | 2D pass | no |
 //! | Bindings for (`bind_layout`) | the style's targets, in its lanes' shapes | 2D pass | no |
-//! | A controller's Button hints (`pad_style.N`) | its face buttons and pad as that family's art draws them | 2D pass (the hints' atlas) | no |
+//! | A controller's Button hints (`pad_style.N`) | its face buttons as that family's art draws them | 2D pass (the hints' atlas) | no |
 
 use std::rc::Rc;
 
@@ -124,7 +124,7 @@ pub fn spec(model: &OptionsModel, id: &str, rows: &[OptionDef]) -> Option<Spec> 
                     drawn(Rc::new(move |env, size, cx| face_buttons(env, size, family, cx)))
                 })
                 .collect();
-            ([220.0, 100.0], 5, Liveness::Stills, pictures)
+            ([280.0, 120.0], 4, Liveness::Stills, pictures)
         }
     };
     let tiles = pictures
@@ -343,47 +343,27 @@ fn targets(env: &Env, [w, h]: [f32; 2], layout: &ddi_chart::Layout, cx: &mut Cx)
     frame("Targets", c)
 }
 
-/// A controller's face buttons and pad as `family`'s art draws them: the
-/// pad's four directions in a cross at the left, the four face buttons
-/// (South, East, West, North) in a diamond at the right, each as the
-/// hints show it.
+/// A controller's face buttons as `family`'s art draws them, where its
+/// families differ (their letters, shapes and places): South, East, West
+/// and North in a diamond, each as the hints show it.
 fn face_buttons(env: &Env, [w, h]: [f32; 2], family: crate::controller_hints::Family, cx: &mut Cx) -> Actor {
     use crate::controller_hints::{Cap, Glyph};
     use crate::keycaps::Keycap;
-    // The pad's cross from -3 to -1 across, the buttons' diamond from 1
-    // to 3, each a step of the widest cap.
-    let places: [(Glyph, [f32; 2]); 8] = [
-        (Glyph::Dpad(1), [-2.0, -1.0]),
-        (Glyph::Dpad(2), [-2.0, 1.0]),
-        (Glyph::Dpad(4), [-3.0, 0.0]),
-        (Glyph::Dpad(8), [-1.0, 0.0]),
-        (Glyph::Button(3), [2.0, -1.0]),
-        (Glyph::Button(0), [2.0, 1.0]),
-        (Glyph::Button(2), [1.0, 0.0]),
-        (Glyph::Button(1), [3.0, 0.0]),
-    ];
-    let caps: Vec<(Actor, f32, [f32; 2])> = places
-        .into_iter()
-        .enumerate()
-        .map(|(n, (glyph, at))| {
-            let cap = Keycap::Controller(Cap {
-                family,
-                glyph,
-                side: None,
-            });
-            let (a, aw) = super::key_hint_prefixed(env, &format!("Cap{n}"), &[cap], "", "", cx);
-            (a, aw, at)
-        })
-        .collect();
-    // A hint is 22 tall: a step the widest cap, as large as seven of
-    // them across and three down allow.
-    let widest = caps.iter().map(|(_, aw, _)| *aw).fold(22.0f32, f32::max);
-    let k = (w * 0.94 / 7.0 / widest).min(h * 0.94 / 3.0 / 22.0);
-    let step = widest * k;
+    let places: [(u16, [f32; 2]); 4] = [(3, [0.0, -1.0]), (0, [0.0, 1.0]), (2, [-1.0, 0.0]), (1, [1.0, 0.0])];
+    // A hint is 22 tall, its middle where it is put: a step a cap's
+    // height, as large as three across and three down allow.
+    let k = (w * 0.94 / 3.4 / 22.0).min(h * 0.94 / 3.0 / 22.0);
+    let step = 22.0 * k;
     let mut c = Vec::new();
-    for (mut a, aw, [gx, gy]) in caps {
+    for (n, (button, [gx, gy])) in places.into_iter().enumerate() {
+        let cap = Keycap::Controller(Cap {
+            family,
+            glyph: Glyph::Button(button),
+            side: None,
+        });
+        let (mut a, _) = super::key_hint_prefixed(env, &format!("Face{n}"), &[cap], "", "", cx);
         call(&mut a, "zoom", &[k]);
-        call(&mut a, "xy", &[gx * step - aw * k / 2.0, gy * step * 22.0 / widest]);
+        call(&mut a, "xy", &[gx * step, gy * step]);
         c.push(a);
     }
     frame("Pad", c)
