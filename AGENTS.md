@@ -3057,6 +3057,10 @@ Rust and the browser are implementation details, not advertised features.
   `DDI_TIDY_OPUS=<dir>` and `DDI_TIDY_OPUS_OUT=<dir>` (`--test studio
   tidied_sounds -- --ignored --nocapture`: tidied 48 kHz WAVs through
   the studio's Opus export and back, for a true-peak meter),
+  `DDI_GALLERY=<dir>` (`--test settings_gallery -- --ignored`: every
+  picture Settings shows cropped as drawn at a scale of 2, each row's
+  card, chooser tiles and dial, with `manifest.json` and atlases, for
+  review),
   `DDI_MOVIE_SONGS`, `DDI_AUDIO_DEVICE_TESTS=1`, `DDI_OFFSCREEN_PPM=<dir>`
   (keeps the offscreen pictures). The VideoToolbox comparisons
   (`video_native*`) run on a Mac only: CI sets `DDI_SKIP_VT=1`, its

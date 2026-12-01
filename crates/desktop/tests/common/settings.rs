@@ -1,9 +1,10 @@
 //! Settings as the desktop window draws it, offscreen on this machine's
 //! GPU, for the Settings tests (`settings_offscreen`,
 //! `settings_cards_offscreen`, `settings_dials_offscreen`,
-//! `settings_explained_offscreen`): the window's UI and what it draws
-//! with ([`Window`]), Settings opened over the start menu on its home
-//! ([`settings_window`]), and the presses and waits each of them makes
+//! `settings_explained_offscreen`, `settings_gallery`): the window's UI
+//! and what it draws with ([`Window`]), Settings opened over the start
+//! menu on its home ([`settings_window`]) or from a room on This room
+//! ([`settings_window_in`]), and the presses and waits each of them makes
 //! (a section opened, a row reached, a chooser closed, a section's pages
 //! pictured). Every wait is for a state, never a time.
 
@@ -38,6 +39,13 @@ pub struct Window {
     pub shared: Option<Rc<ddi_desktop::options::Shared>>,
     /// The frames a picture waits for every entrance to be over.
     pub settle: usize,
+    /// Run before each frame (a room's clients ticked on a test's clock,
+    /// as the window's loop ticks them); none for most tests.
+    pub each_frame: Option<Box<dyn FnMut()>>,
+    /// Frames drawn into this texture and not read back, where set
+    /// ([`Window::unread`]: a long walk's frames between its pictures);
+    /// [`Window::tick`] then gives no pixels, [`Window::read`] does.
+    pub unread: Option<(wgpu::Texture, wgpu::TextureView)>,
 }
 
 impl Window {
@@ -52,7 +60,38 @@ impl Window {
             frames: 0,
             shared: None,
             settle: 30,
+            each_frame: None,
+            unread: None,
         }
+    }
+
+    /// From now on frames are drawn and not read back (but by
+    /// [`Window::read`]), much the faster at a large size.
+    pub fn unread(&mut self, gpu: &Gpu) {
+        let texture = gpu.device.create_texture(&wgpu::TextureDescriptor {
+            label: Some("unread"),
+            size: wgpu::Extent3d {
+                width: self.size[0],
+                height: self.size[1],
+                depth_or_array_layers: 1,
+            },
+            mip_level_count: 1,
+            sample_count: 1,
+            dimension: wgpu::TextureDimension::D2,
+            format: FORMAT,
+            usage: wgpu::TextureUsages::RENDER_ATTACHMENT | wgpu::TextureUsages::COPY_SRC,
+            view_formats: &[],
+        });
+        let view = texture.create_view(&wgpu::TextureViewDescriptor::default());
+        self.unread = Some((texture, view));
+    }
+
+    /// A frame, read back whatever [`Window::unread`] says.
+    pub fn read(&mut self, gpu: &mut Gpu) -> Vec<u8> {
+        let unread = self.unread.take();
+        let pixels = self.tick(gpu);
+        self.unread = unread;
+        pixels
     }
 
     /// As the window does: the preview told where, on the settings as
@@ -82,13 +121,22 @@ impl Window {
     /// A frame, a 60th of a second on: drawn, and kept in the clip.
     pub fn tick(&mut self, gpu: &mut Gpu) -> Vec<u8> {
         let t = Instant::now();
+        if let Some(f) = &mut self.each_frame {
+            f();
+        }
         self.ui.update(1.0 / 60.0);
         let requests = self.ui.take_requests();
         Self::apply(self.shared.as_deref(), gpu, requests);
         if let Some(s) = self.shared.as_ref().and_then(|s| s.take_edited()) {
             gpu.field.set_settings(&s);
         }
-        let pixels = gpu.draw_offscreen(&mut self.ui, self.size, FORMAT);
+        let pixels = match &self.unread {
+            Some((_, view)) => {
+                gpu.draw(&mut self.ui, view, self.size);
+                Vec::new()
+            }
+            None => gpu.draw_offscreen(&mut self.ui, self.size, FORMAT),
+        };
         self.longest = self.longest.max(t.elapsed().as_secs_f64());
         self.frames += 1;
         if let Some((dir, n)) = &mut self.clip {
@@ -229,6 +277,20 @@ pub fn settings_window(
     ratio: f32,
     setup: impl FnOnce(&mut Window),
 ) -> Window {
+    settings_window_in(gpu, size, ratio, None, None, setup)
+}
+
+/// [`settings_window`] over the library `songs` where one is given (its
+/// song folders' rows), opened from `room` where one is given (as the
+/// room's Room settings opens it: on This room, waited for).
+pub fn settings_window_in(
+    gpu: &mut Gpu,
+    size: [u32; 2],
+    ratio: f32,
+    songs: Option<Rc<ddi_desktop::songs::Songs>>,
+    room: Option<ddi_ui::state::room::SharedRoom>,
+    setup: impl FnOnce(&mut Window),
+) -> Window {
     ddi_ui::screens::options::forget_last_section();
     let fold: ddi_ui::dev_widgets::FoldFn =
         Rc::new(|s: &str| ddi_library::search::Fold::nfkd(&ddi_library::search::Nfkd, s));
@@ -237,16 +299,24 @@ pub fn settings_window(
     ui.handle(UiEvent::Resize { size: css, ratio });
     ui.set_design(ddi_ui::screens::design_for(&*env.look, css));
     // No sound device: nothing is heard.
-    let (screen, shared) = ddi_desktop::options::screen(&env, None, None);
+    let in_room = room.is_some();
+    let (screen, shared) = ddi_desktop::options::screen_in(&env, None, songs, room);
     ui.push(screen);
     let mut w = Window {
         shared: Some(shared),
         ..Window::new(ui, env, size)
     };
     setup(&mut w);
-    w.until(gpu, "the home", |env| {
-        env.state.borrow().options_view == "home"
-    });
+    if in_room {
+        w.until(gpu, "This room", |env| {
+            let st = env.state.borrow();
+            st.options_view == "section" && st.section == ddi_ui::screens::options_room::SECTION
+        });
+    } else {
+        w.until(gpu, "the home", |env| {
+            env.state.borrow().options_view == "home"
+        });
+    }
     w
 }
 

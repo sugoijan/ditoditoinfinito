@@ -1,0 +1,1151 @@
+//! Every picture Settings shows, one by one, for the maintainer's review
+//! (round GAL, 2026-12-01): the real Settings screens drawn offscreen on
+//! this machine's GPU as the desktop window draws them, in English, at
+//! the Advanced level, at a device scale of 2 (2560×1440 pixels, the
+//! layout's 1280×720), and cropped from what was drawn, by the rects the
+//! screens laid out ([`ddi_ui::Ui::visible_bounds`]): every row's card
+//! (an On/Off row's in both states), its chooser tile by tile, a dial's
+//! picture at its least, its current and its greatest value and the
+//! whole dial, a panel of actions' tiles, and the home's tiles. The seven
+//! sections and the shell's own rows (`Settings`), Battle's When you host
+//! (`When you host`), and This room as its host in CPU practice and in an
+//! online room over the fake room (`This room`). Beside the crops,
+//! `manifest.json`: one entry a row in the order the screens show them,
+//! each picture's file, size and place in its section's atlas (lossless
+//! WebP, `atlas/`).
+//!
+//! Ignored, and writes nothing without `DDI_GALLERY=<dir>`:
+//! `DDI_GALLERY=<dir> cargo test -p ddi-desktop --test settings_gallery
+//! -- --ignored` (`DDI_GALLERY_ONLY=Look,Room` those sections alone).
+//! Skipped where there is no GPU adapter. Run again after the pictures
+//! are redone: the manifest is the same run to run (live pictures may
+//! differ by a few pixels). Nothing here changes what a player sees.
+
+mod common;
+
+use std::cell::{Cell, RefCell};
+use std::collections::{BTreeMap, HashMap};
+use std::path::{Path, PathBuf};
+use std::rc::Rc;
+
+use common::online::{ROOM, Scene, Songs, library, person};
+use common::settings::{FORMAT, Window, settings_window_in};
+use ddi_desktop::gpu::{self, Gpu};
+use ddi_room::fake::FakeServer;
+use ddi_room::{Clock, Command, Identity, Intent, ManualClock, ParticipantId, RoomPolicy};
+use ddi_ui::screens::chooser::{Liveness, Picture, Spec};
+use ddi_ui::screens::data::{OptionDef, OptionKind};
+use ddi_ui::screens::dial::{DialPicture, DialSpec};
+use ddi_ui::screens::options::CardPicture;
+use ddi_ui::screens::options_choosers::{self as ch, Entry, Kind};
+use ddi_ui::screens::options_explained::{self, Diagram};
+use ddi_ui::state::room::SharedRoom;
+use ddi_ui::state::settings::{Level, Settings};
+use image::{ImageEncoder, RgbImage};
+use serde_json::{Value, json};
+
+/// The pictures' pixels and the layout's (a device scale of 2).
+const SIZE: [u32; 2] = [2560, 1440];
+const RATIO: f32 = 2.0;
+/// The ground kept around each crop, virtual pixels (the focus outline,
+/// 3 px and a 3 px gap, within it).
+const MARGIN: f32 = 8.0;
+/// The UI's clock, held: the live art's paint (the wordmark, the focus
+/// outline) at the same moment each run.
+const CLOCK: f64 = 1000.0;
+/// Frames for a move's scroll and an entrance to be over.
+const SETTLE: usize = 24;
+/// The most frames a wait takes before it is said to have failed.
+const WAIT: usize = common::SKIN_FRAMES;
+/// An atlas's widest and tallest, and its most bytes.
+const ATLAS_W: u32 = 4096;
+const ATLAS_MAX: u32 = 8192;
+const ATLAS_BYTES: usize = 8 << 20;
+/// The gap between crops in an atlas.
+const ATLAS_GAP: u32 = 8;
+
+/// Where a row shows: its place's name in the manifest and its files'.
+#[derive(Clone)]
+struct Where {
+    name: &'static str,
+    slug: &'static str,
+    /// The room it is in (`practice`, `online`), for This room.
+    room: Option<&'static str>,
+}
+
+const SETTINGS: Where = Where {
+    name: "Settings",
+    slug: "settings",
+    room: None,
+};
+const HOSTING: Where = Where {
+    name: "When you host",
+    slug: "when-you-host",
+    room: None,
+};
+const PRACTICE: Where = Where {
+    name: "This room",
+    slug: "this-room-practice",
+    room: Some("practice"),
+};
+const ONLINE: Where = Where {
+    name: "This room",
+    slug: "this-room-online",
+    room: Some("online"),
+};
+
+/// What the run made: the entries, the files (by name, with their
+/// atlas's key), what went wrong.
+struct Out {
+    dir: PathBuf,
+    entries: Vec<Value>,
+    files: Vec<(String, String)>,
+    names: HashMap<String, usize>,
+    problems: Vec<String>,
+}
+
+impl Out {
+    /// A file's name made unique (lower case, ASCII).
+    fn name(&mut self, stem: &str) -> String {
+        let n = self.names.entry(stem.to_string()).or_insert(0);
+        *n += 1;
+        if *n == 1 {
+            format!("{stem}.png")
+        } else {
+            format!("{stem}-{n}.png")
+        }
+    }
+
+    /// `img` kept as `<stem>.png`, in atlas `atlas`: its entry's fields.
+    fn keep(&mut self, stem: &str, atlas: &str, img: &RgbImage) -> Value {
+        let file = self.name(stem);
+        img.save(self.dir.join("png").join(&file)).expect("a crop");
+        self.files.push((file.clone(), atlas.to_string()));
+        json!({ "file": file, "w": img.width(), "h": img.height() })
+    }
+
+    fn problem(&mut self, what: String) {
+        eprintln!("gallery: {what}");
+        self.problems.push(what);
+    }
+}
+
+/// Lower case ASCII, words joined by `-`.
+fn slug(s: &str) -> String {
+    let mut out = String::new();
+    for c in s.chars() {
+        if c.is_ascii_alphanumeric() {
+            out.push(c.to_ascii_lowercase());
+        } else if !out.ends_with('-') {
+            out.push('-');
+        }
+    }
+    out.trim_matches('-').to_string()
+}
+
+/// The UI's text actor `name`'s words.
+fn text_of(w: &Window, name: &str) -> Option<String> {
+    match &w.ui.actor(name)?.kind {
+        ddi_actor::Kind::Text(t) => Some(t.text().to_string()),
+        _ => None,
+    }
+}
+
+/// Actor `name` cropped from `pixels` (a frame of `w`), with the margin
+/// of ground: the crop, and whether the actor was whole on view.
+fn crop(w: &Window, pixels: &[u8], name: &str) -> Option<(RgbImage, bool)> {
+    let vis = w.ui.visible_bounds(name)?;
+    let all = w.ui.bounds(name)?;
+    let whole = vis.iter().zip(all).all(|(a, b)| (a - b).abs() < 0.5);
+    let vp = *w.ui.viewport();
+    let a = vp.to_physical([vis[0] - MARGIN, vis[1] - MARGIN]);
+    let b = vp.to_physical([vis[2] + MARGIN, vis[3] + MARGIN]);
+    let [sw, sh] = SIZE;
+    let x0 = a[0].floor().clamp(0.0, sw as f32) as u32;
+    let y0 = a[1].floor().clamp(0.0, sh as f32) as u32;
+    let x1 = b[0].ceil().clamp(0.0, sw as f32) as u32;
+    let y1 = b[1].ceil().clamp(0.0, sh as f32) as u32;
+    if x1 <= x0 + 2 || y1 <= y0 + 2 {
+        return None;
+    }
+    let img = RgbImage::from_fn(x1 - x0, y1 - y0, |x, y| {
+        let i = (((y0 + y) * sw + x0 + x) * 4) as usize;
+        image::Rgb([pixels[i], pixels[i + 1], pixels[i + 2]])
+    });
+    Some((img, whole))
+}
+
+/// Frames until `done` holds (a state, never a time); whether it did.
+fn wait(w: &mut Window, gpu: &mut Gpu, done: impl Fn(&Window) -> bool) -> bool {
+    for _ in 0..WAIT {
+        if done(w) {
+            return true;
+        }
+        w.tick(gpu);
+    }
+    done(w)
+}
+
+/// The section's cards' stills in (as [`Window::stills_in`], not failing).
+fn stills_in(w: &mut Window, gpu: &mut Gpu) -> bool {
+    wait(w, gpu, |w| {
+        w.env.state.borrow().cards.as_ref().is_none_or(|c| {
+            let want = c.pictures.iter().filter(|p| *p == "still").count();
+            c.stills == want && c.drawn == c.stills
+        })
+    })
+}
+
+/// The chooser or dial open, drawn (as [`Window::open_drawn`], not
+/// failing).
+fn open_drawn(w: &mut Window, gpu: &mut Gpu) -> bool {
+    wait(w, gpu, |w| {
+        let st = w.env.state.borrow();
+        match (&st.dial, &st.chooser) {
+            (Some(d), _) => d.drawn && (d.picture != "still" || d.live || w.env.reduced()),
+            (None, Some(c)) => c.drawn == c.tiles.len(),
+            _ => false,
+        }
+    })
+}
+
+/// The open chooser or dial closed, its layer gone.
+fn close(w: &mut Window, gpu: &mut Gpu) -> bool {
+    w.key(gpu, "Escape", "Escape");
+    wait(w, gpu, |w| {
+        let st = w.env.state.borrow();
+        st.chooser.is_none()
+            && st.dial.is_none()
+            && !w.ui.layers().iter().any(|l| l.name == "chooser")
+    })
+}
+
+/// The focus moved along the cards to row `id`; whether it got there.
+fn to_row(w: &mut Window, gpu: &mut Gpu, id: &str) -> bool {
+    if w.ui.focused() != Some("RowsClip") && w.env.state.borrow().option_id != id {
+        w.key(gpu, "ArrowDown", "ArrowDown");
+    }
+    for _ in 0..400 {
+        let (here, at) = {
+            let st = w.env.state.borrow();
+            let at = st.option_rows.iter().position(|r| r == id);
+            (st.option_rows.iter().position(|r| *r == st.option_id), at)
+        };
+        let Some(at) = at else {
+            return false;
+        };
+        let here = here.unwrap_or(0);
+        if here == at && w.env.state.borrow().option_id == id {
+            return true;
+        }
+        let k = if here < at { "ArrowRight" } else { "ArrowLeft" };
+        w.key(gpu, k, k);
+    }
+    false
+}
+
+/// The rows of section `id` as the model makes them now.
+fn defs(w: &Window, section: &str) -> Vec<OptionDef> {
+    let shared = w.shared.as_ref().expect("Settings' shared state");
+    let data = shared.model.borrow().data();
+    data.sections
+        .into_iter()
+        .find(|s| s.id == section)
+        .map(|s| s.options)
+        .unwrap_or_default()
+}
+
+/// Whether row `o` is a switch Off and On in English.
+fn is_switch(o: &OptionDef) -> bool {
+    matches!(&o.kind, OptionKind::Choices(v)
+        if v.len() == 2
+            && v[0] == ddi_l10n::msg::common::off().as_str()
+            && v[1] == ddi_l10n::msg::common::on().as_str())
+}
+
+/// What a row opens, as the manifest names it.
+fn kind_name(kind: Option<Kind>, entry: &Option<Entry>) -> &'static str {
+    match (kind, entry) {
+        (Some(Kind::Dial), _) => "dial",
+        (Some(Kind::Switch), _) => "on_off",
+        (Some(Kind::Explained), _) => "explained",
+        (Some(_), _) => "pictures",
+        (None, Some(_)) => "words",
+        (None, None) => "none",
+    }
+}
+
+/// How a chooser's tile is made: a still (live where its chooser draws
+/// it live then), a drawing of the 2D pass, words, or nothing.
+fn tile_art(spec: &Spec, k: usize, focused: bool, explained_none: bool) -> &'static str {
+    let Some(t) = spec.tiles.get(k) else {
+        return "none";
+    };
+    match &t.picture {
+        Picture::Still(_) => match spec.live {
+            Liveness::All => "live",
+            Liveness::Focused if focused => "live",
+            _ => "still",
+        },
+        Picture::Moving(_) => "drawing",
+        Picture::Drawn(_) if explained_none => "none",
+        Picture::Drawn(_) if spec.picture[1] <= 0.0 => "words",
+        Picture::Drawn(_) => "drawing",
+    }
+}
+
+/// A dial's picture, as the manifest names how it is made.
+fn dial_art(d: &DialSpec) -> &'static str {
+    match &d.picture {
+        DialPicture::None => "words",
+        DialPicture::Still(_) if d.live => "live",
+        DialPicture::Still(_) => "still",
+        DialPicture::Drawn(_) => "drawing",
+    }
+}
+
+/// A card's picture from the screen's state, as the manifest names it.
+fn card_art(picture: &str, strip: bool) -> &'static str {
+    match picture {
+        _ if strip => "state",
+        "still" => "still",
+        "drawn" | "drawn-off" => "drawing",
+        _ => "words",
+    }
+}
+
+/// What a picture shows, read from the row (the page gathers each kind
+/// in one place): generous with the hand and with sound.
+fn depicts(id: &str, name: &str, kind: &str, room: bool) -> Vec<&'static str> {
+    // Read from the pictures themselves where the words would mislead.
+    let seen: &[(&str, &[&str])] = &[
+        // The home's tiles' pictures.
+        ("home.Controls", &["controller"]),
+        ("home.Gameplay", &["field", "notes"]),
+        ("home.Look", &["field", "notes"]),
+        ("home.Multiplayer", &["hand", "room"]),
+        ("home.Sound", &["sound"]),
+        ("home.Songs", &["other"]),
+        ("home.General", &["other"]),
+        ("home.level", &["other"]),
+        // A field's lanes and the hand's reach.
+        ("no_stretch", &["hand", "field", "notes"]),
+        // A note and the lyrics' lines; the ghost's bars.
+        ("lyrics", &["sound", "field"]),
+        ("ghost", &["field"]),
+        // The music's waves drawn.
+        ("generated_background", &["background", "sound"]),
+        ("generated_palette", &["background", "sound"]),
+        ("generated_over_pictures", &["background", "sound"]),
+        ("mine_sound", &["sound", "notes"]),
+        ("visual_offset", &["field"]),
+        ("calibrate", &["sound", "field"]),
+        ("touch_hand", &["hand", "controller"]),
+        ("touch_controls", &["controller"]),
+        ("touch_size", &["controller"]),
+        ("cursor_style", &["other"]),
+        ("cursor_size", &["other"]),
+    ];
+    if let Some((_, tags)) = seen.iter().find(|(k, _)| *k == id) {
+        return tags.to_vec();
+    }
+    let l = format!("{} {}", id.to_lowercase(), name.to_lowercase());
+    let has = |words: &[&str]| words.iter().any(|w| l.contains(w));
+    let mut out = Vec::new();
+    if has(&["hand", "no_stretch", "no stretch"]) {
+        out.push("hand");
+    }
+    if has(&[
+        "volume", "sound", "audio", "music", "announcer", "clap", "voice", "sample", "mute",
+        "hear", "latency", "speak", "profanity", "tidy", "stadium", "studio", "assist",
+    ]) {
+        out.push("sound");
+    }
+    if has(&[
+        "noteskin", "speed", "scroll", "lane", "appearance", "field", "reverse", "judg", "receptor",
+        "combo", "life", "gauge", "turn", "mirror", "at_once", "cut", "no_holds", "deltas", "snap",
+        "explosion", "words", "score", "hud", "preview", "layout", "position", "difficulty",
+        "boos", "practice", "ruleset", "range", "gauge", "excessive", "easiest",
+    ]) {
+        out.push("field");
+    }
+    if has(&[
+        "noteskin", "skin.", "pump_skin", "note", "arrow", "at_once", "cut", "no_holds", "hold",
+        "mine", "onigiri", "shock", "colors", "charge", "receptor", "fewer", "jumps", "center",
+        "five", "pump",
+    ]) {
+        out.push("notes");
+    }
+    if has(&[
+        "bg_", "background", "generated", "palette", "movie", "brightness", "filter", "frame",
+        "video", "darken", "picture",
+    ]) {
+        out.push("background");
+    }
+    if has(&["chat", "twitch", "emote"]) {
+        out.push("chat");
+    }
+    if room || has(&["room.", "host.", "attack", "opponent", "cpu", "battle", "match", "stage"]) {
+        out.push("room");
+    }
+    if has(&[
+        "pad", "controller", "button", "bind", "keys", "key.", "touch", "gamepad", "poll",
+        "input", "hint",
+    ]) {
+        out.push("controller");
+    }
+    if out.is_empty() || kind == "home" && out.len() < 2 {
+        out.push("other");
+    }
+    out.dedup();
+    out
+}
+
+/// One row's card, its states and what it opens, cropped: its entry.
+fn row(
+    w: &mut Window,
+    gpu: &mut Gpu,
+    out: &mut Out,
+    place: &Where,
+    section: &(String, String),
+    o: &OptionDef,
+) -> Value {
+    let id = o.id.clone();
+    // When you host's rules, in Battle out of a room.
+    let place = if place.room.is_none() && id.starts_with("host.") {
+        HOSTING
+    } else {
+        place.clone()
+    };
+    let atlas = format!("{}-{}", place.slug, slug(&section.0));
+    let stem = format!("{}-{}-{}", place.slug, slug(&section.0), slug(&id));
+    let model = w.shared.as_ref().expect("shared").model.clone();
+    let choosers = model.borrow().data().choosers;
+    let (kind, entry, card) = {
+        let m = model.borrow();
+        let rows = defs(w, &section.0);
+        (
+            ch::kind(&m, &id),
+            ch::entry(&m, &id),
+            ch::card(&m, &id, &rows),
+        )
+    };
+    let strip = o.id.starts_with(ddi_ui::screens::options_levels::CHANGED)
+        || o.id == ddi_ui::screens::options_room::APPLY;
+    let actions = match &o.kind {
+        OptionKind::Actions(b) => b.len(),
+        _ => 0,
+    };
+    let things = ddi_ui::screens::options_things::spec(o);
+    let flips = is_switch(o) && !choosers.contains(&id);
+    let kind_word = if strip {
+        "strip"
+    } else if things.is_some() {
+        "things"
+    } else if actions > 0 {
+        "action"
+    } else if flips {
+        "flips"
+    } else {
+        kind_name(kind, &entry)
+    };
+    let mut e = json!({
+        "where": place.name,
+        "section": section.1,
+        "section_id": section.0,
+        "group": o.group,
+        "id": id,
+        "name": o.name(),
+        "level": format!("{:?}", o.level),
+        "kind": kind_word,
+        "description": o.description,
+        "value": o.value(),
+        "card": [],
+        "tiles": [],
+    });
+    if let Some(r) = place.room {
+        e["room"] = json!(r);
+    }
+    if let Some(home) = &o.also {
+        e["also"] = json!(home);
+    }
+    if o.locked {
+        e["locked"] = json!(true);
+    }
+    if !o.note.is_empty() {
+        e["note"] = json!(o.note);
+    }
+    // The card.
+    if !to_row(w, gpu, &id) {
+        out.problem(format!("{}: {id}: its card never focused", place.slug));
+        return e;
+    }
+    stills_in(w, gpu);
+    w.frames(gpu, SETTLE);
+    let switch = matches!(card, Some(CardPicture::Switch { .. }));
+    let on = matches!(card, Some(CardPicture::Switch { on: true, .. }));
+    let state_now = if switch { if on { "on" } else { "off" } } else { "now" };
+    let shot = |w: &mut Window, gpu: &mut Gpu, out: &mut Out, state: &str| -> Option<Value> {
+        let pixels = w.read(gpu);
+        let (i, picture) = {
+            let st = w.env.state.borrow();
+            let i = st.option_rows.iter().position(|r| *r == id)?;
+            let picture = st
+                .cards
+                .as_ref()
+                .and_then(|c| c.pictures.get(i).cloned())
+                .unwrap_or_default();
+            (i, picture)
+        };
+        let Some((img, whole)) = crop(w, &pixels, &format!("Option{i}")) else {
+            out.problem(format!("{}: {id}: its card not on view", place.slug));
+            return None;
+        };
+        if !whole {
+            out.problem(format!("{}: {id}: its card cut", place.slug));
+        }
+        let mut v = out.keep(&format!("{stem}--card-{state}"), &atlas, &img);
+        v["state"] = json!(state);
+        v["art"] = json!(card_art(&picture, strip));
+        v["focused"] = json!(true);
+        if !whole {
+            v["cut"] = json!(true);
+        }
+        Some(v)
+    };
+    let mut cards = Vec::new();
+    cards.extend(shot(w, gpu, out, state_now));
+    // An On/Off card the other way, then back (never the level's own:
+    // flipping it would rebuild Settings at Basic).
+    if switch && id != ddi_ui::screens::options_levels::SHOW_ADVANCED && !o.locked && o.also.is_none() {
+        let rows_before = w.env.state.borrow().option_rows.clone();
+        let index = |w: &Window| defs(w, &section.0).iter().find(|r| r.id == id).map(|r| r.index);
+        let before = index(w);
+        let (k, back) = if on {
+            (("NumpadSubtract", "-"), ("NumpadAdd", "+"))
+        } else {
+            (("NumpadAdd", "+"), ("NumpadSubtract", "-"))
+        };
+        w.key(gpu, k.0, k.1);
+        let flipped = wait(w, gpu, |w| index(w) != before);
+        if flipped {
+            stills_in(w, gpu);
+            to_row(w, gpu, &id);
+            w.frames(gpu, SETTLE);
+            cards.extend(shot(w, gpu, out, if on { "off" } else { "on" }));
+            to_row(w, gpu, &id);
+            w.key(gpu, back.0, back.1);
+            let again = wait(w, gpu, |w| {
+                index(w) == before && w.env.state.borrow().option_rows == rows_before
+            });
+            if !again {
+                out.problem(format!("{}: {id}: not put back after its other state", place.slug));
+            }
+            stills_in(w, gpu);
+            to_row(w, gpu, &id);
+            w.frames(gpu, SETTLE);
+        } else {
+            out.problem(format!("{}: {id}: would not flip for its other state", place.slug));
+        }
+    }
+    // The current state first, then the other.
+    e["card"] = json!(cards);
+    // What it opens (never a second place's, a locked or an unavailable
+    // card's, a card of one action or a strip's, nor a switch that
+    // flips in place).
+    let opens = o.also.is_none()
+        && !o.locked
+        && !o.values().is_empty()
+        && !strip
+        && !flips
+        && (things.is_some() || (actions == 0 && entry.is_some()));
+    if !opens {
+        return e;
+    }
+    w.key(gpu, "Enter", "Enter");
+    if !open_drawn(w, gpu) {
+        out.problem(format!("{}: {id}: its chooser never drawn", place.slug));
+        close(w, gpu);
+        return e;
+    }
+    w.frames(gpu, w.settle);
+    let tiles = match (&entry, things) {
+        (_, Some(spec)) => chooser_tiles(w, gpu, out, &place, &stem, &atlas, &id, &spec, false),
+        (Some(Entry::Tiles(spec)), None) => {
+            let none = kind == Some(Kind::Explained)
+                && options_explained::diagram(&id) == Some(Diagram::None);
+            chooser_tiles(w, gpu, out, &place, &stem, &atlas, &id, spec, none)
+        }
+        (Some(Entry::Dial(d)), None) => dial(w, gpu, out, &place, &stem, &atlas, &id, d),
+        (None, None) => Vec::new(),
+    };
+    e["tiles"] = json!(tiles);
+    if !close(w, gpu) {
+        out.problem(format!("{}: {id}: its chooser never closed", place.slug));
+    }
+    e
+}
+
+/// An open chooser's tiles, each cropped as drawn (one not whole on view
+/// scrolled to by moving the focus to it).
+#[allow(clippy::too_many_arguments)]
+fn chooser_tiles(
+    w: &mut Window,
+    gpu: &mut Gpu,
+    out: &mut Out,
+    place: &Where,
+    stem: &str,
+    atlas: &str,
+    id: &str,
+    spec: &Spec,
+    explained_none: bool,
+) -> Vec<Value> {
+    let n = w.env.state.borrow().chooser.as_ref().map_or(0, |c| c.tiles.len());
+    if n != spec.tiles.len() {
+        out.problem(format!(
+            "{}: {id}: the chooser shows {n} tiles, its spec {}",
+            place.slug,
+            spec.tiles.len()
+        ));
+    }
+    let mut pixels = w.read(gpu);
+    let mut tiles = Vec::new();
+    for k in 0..n {
+        let name = format!("Tile{k}");
+        let mut got = crop(w, &pixels, &name);
+        if !got.as_ref().is_some_and(|(_, whole)| *whole) {
+            // Scrolled to: the focus moved to it.
+            for _ in 0..200 {
+                let focus = w.env.state.borrow().chooser.as_ref().map_or(k, |c| c.focus);
+                if focus == k {
+                    break;
+                }
+                let (a, b) = if focus < k {
+                    ("ArrowRight", "ArrowDown")
+                } else {
+                    ("ArrowLeft", "ArrowUp")
+                };
+                w.key(gpu, a, a);
+                w.tick(gpu);
+                if w.env.state.borrow().chooser.as_ref().map_or(k, |c| c.focus) == focus {
+                    w.key(gpu, b, b);
+                    w.tick(gpu);
+                }
+            }
+            open_drawn(w, gpu);
+            w.frames(gpu, SETTLE);
+            pixels = w.read(gpu);
+            got = crop(w, &pixels, &name);
+        }
+        let Some((img, whole)) = got else {
+            out.problem(format!("{}: {id}: tile {k} not on view", place.slug));
+            continue;
+        };
+        if !whole {
+            out.problem(format!("{}: {id}: tile {k} cut", place.slug));
+        }
+        let focused = w.env.state.borrow().chooser.as_ref().is_some_and(|c| c.focus == k);
+        let mut v = out.keep(&format!("{stem}--tile-{k}"), atlas, &img);
+        if let Some(t) = spec.tiles.get(k) {
+            v["value"] = json!(t.label);
+            v["sentence"] = json!(t.note);
+            if spec.groups.len() > 1 {
+                v["strip"] = json!(spec.groups.get(t.group).and_then(|g| g.heading.clone()));
+            }
+        }
+        v["art"] = json!(tile_art(spec, k, focused, explained_none));
+        v["focused"] = json!(focused);
+        if !whole {
+            v["cut"] = json!(true);
+        }
+        tiles.push(v);
+    }
+    tiles
+}
+
+/// An open dial: its picture at its least, its current and its greatest
+/// value, then the whole dial at its current one; left by Back, nothing
+/// changed.
+#[allow(clippy::too_many_arguments)]
+fn dial(
+    w: &mut Window,
+    gpu: &mut Gpu,
+    out: &mut Out,
+    place: &Where,
+    stem: &str,
+    atlas: &str,
+    id: &str,
+    d: &DialSpec,
+) -> Vec<Value> {
+    let n = d.values.len();
+    let has_picture = !matches!(d.picture, DialPicture::None);
+    let value = |w: &Window| w.env.state.borrow().dial.as_ref().map(|d| d.value);
+    let mut shots: Vec<(usize, Value)> = Vec::new();
+    let mut take = |w: &mut Window, gpu: &mut Gpu, out: &mut Out, which: usize, what: &str, whole_dial: bool| {
+        open_drawn(w, gpu);
+        w.frames(gpu, SETTLE);
+        let pixels = w.read(gpu);
+        let name = if whole_dial || !has_picture { "Panel" } else { "DialPicture" };
+        let Some((img, whole)) = crop(w, &pixels, name) else {
+            out.problem(format!("{}: {id}: the dial's {what} not on view", place.slug));
+            return;
+        };
+        let v_now = value(w).unwrap_or(0);
+        let mut v = out.keep(&format!("{stem}--dial-{which}"), atlas, &img);
+        v["dial"] = json!(what);
+        v["value"] = json!(d.values.get(v_now).cloned().unwrap_or_default());
+        v["sentence"] = json!(w.env.state.borrow().dial.as_ref().map(|d| d.sentence.clone()).unwrap_or_default());
+        v["art"] = json!(if whole_dial && has_picture { "drawing" } else { dial_art(d) });
+        if !whole {
+            v["cut"] = json!(true);
+        }
+        shots.push((which, v));
+    };
+    take(w, gpu, out, 1, "now", false);
+    take(w, gpu, out, 3, "whole", true);
+    for _ in 0..n + 2 {
+        if value(w) == Some(0) {
+            break;
+        }
+        w.key(gpu, "ArrowLeft", "ArrowLeft");
+        w.tick(gpu);
+    }
+    take(w, gpu, out, 0, "least", false);
+    for _ in 0..n + 2 {
+        if value(w) == Some(n.saturating_sub(1)) {
+            break;
+        }
+        w.key(gpu, "ArrowRight", "ArrowRight");
+        w.tick(gpu);
+    }
+    take(w, gpu, out, 2, "greatest", false);
+    shots.sort_by_key(|(k, _)| *k);
+    shots.into_iter().map(|(_, v)| v).collect()
+}
+
+/// The open section's rows, each in the order the screen shows them.
+fn section(w: &mut Window, gpu: &mut Gpu, out: &mut Out, place: &Where) {
+    stills_in(w, gpu);
+    w.frames(gpu, w.settle);
+    let (id, rows) = {
+        let st = w.env.state.borrow();
+        (st.section.clone(), st.option_rows.clone())
+    };
+    let shared = w.shared.as_ref().expect("shared").model.clone();
+    let name = shared
+        .borrow()
+        .data()
+        .sections
+        .iter()
+        .find(|s| s.id == id)
+        .map_or(id.clone(), |s| s.name.clone());
+    let defs = defs(w, &id);
+    let ids: Vec<String> = defs.iter().map(|o| o.id.clone()).collect();
+    if ids != rows {
+        out.problem(format!("{}: {id}: the screen's rows {rows:?}, the model's {ids:?}", place.slug));
+    }
+    let (t, frames) = (std::time::Instant::now(), w.frames);
+    for o in &defs {
+        let e = row(w, gpu, out, place, &(id.clone(), name.clone()), o);
+        out.entries.push(e);
+    }
+    println!(
+        "gallery: {} {id}: {} rows, {} frames in {:.0} s",
+        place.slug,
+        defs.len(),
+        w.frames - frames,
+        t.elapsed().as_secs_f64()
+    );
+}
+
+thread_local! {
+    /// The library Settings is opened over (a song folder of its own,
+    /// empty), as the window's is.
+    static SONGS: RefCell<Option<Rc<ddi_desktop::songs::Songs>>> = const { RefCell::new(None) };
+}
+
+/// Settings' window at the gallery's size, on its held clock, `each`
+/// run before each frame.
+fn window(gpu: &mut Gpu, room: Option<SharedRoom>, each: Option<Box<dyn FnMut()>>) -> Window {
+    let songs = SONGS.with(|s| s.borrow().clone());
+    let mut w = settings_window_in(gpu, SIZE, RATIO, songs, room, move |w| {
+        w.ui.set_clock(CLOCK);
+        w.each_frame = each;
+    });
+    // Only the frames cropped are read back.
+    w.unread(gpu);
+    w
+}
+
+/// The home's tiles: each section's, then the level's.
+fn home(gpu: &mut Gpu, out: &mut Out) {
+    let mut w = window(gpu, None, None);
+    let ids = w.env.state.borrow().option_sections.clone();
+    let data = w.shared.as_ref().unwrap().model.borrow().data();
+    // Look's tile's arrows (its still, asked once the home idled).
+    if let Some(look) = ids.iter().position(|s| s == "Look") {
+        let name = format!("Tile{look}.Picture");
+        if !wait(&mut w, gpu, |w| w.ui.actor(&name).is_some()) {
+            out.problem("home: Look's tile's picture never came".into());
+        }
+    }
+    w.frames(gpu, w.settle);
+    let pixels = w.read(gpu);
+    for i in 0..=ids.len() {
+        let tile = format!("Tile{i}");
+        let Some((img, whole)) = crop(&w, &pixels, &tile) else {
+            if i < ids.len() {
+                out.problem(format!("home: tile {i} not on view"));
+            }
+            continue;
+        };
+        let (sid, about) = match ids.get(i) {
+            Some(s) => (
+                s.clone(),
+                data.sections.iter().find(|x| x.id == *s).map(|x| x.about.clone()).unwrap_or_default(),
+            ),
+            None => ("level".to_string(), String::new()),
+        };
+        let name = text_of(&w, &format!("{tile}.Name")).unwrap_or_default();
+        let art = if w.ui.actor(&format!("{tile}.Picture")).is_some() {
+            if sid == "Look" { "still" } else { "drawing" }
+        } else {
+            "words"
+        };
+        let mut v = out.keep(&format!("settings-home-{}--card-now", slug(&sid)), "settings-home", &img);
+        v["state"] = json!("now");
+        v["art"] = json!(art);
+        let dotted = format!("{tile}.");
+        v["focused"] = json!(w.ui.focused().is_some_and(|f| f == tile || f.starts_with(&dotted)));
+        if !whole {
+            v["cut"] = json!(true);
+        }
+        let mut e = json!({
+            "where": "Settings",
+            "section": "Home",
+            "section_id": "home",
+            "group": "",
+            "id": format!("home.{sid}"),
+            "name": name,
+            "level": "Basic",
+            "kind": "home",
+            "description": about,
+            "card": [v],
+            "tiles": [],
+        });
+        e["depicts"] = json!(depicts(&format!("home.{sid}"), "", "home", false));
+        out.entries.push(e);
+    }
+}
+
+/// The online room over the fake room: alice hosts with bob (a co-host)
+/// and carol, live (attacks, adaptive charts, CPUs offered); everyone's
+/// client connected.
+fn online_scene() -> Scene {
+    let clock = ManualClock::new(1_000);
+    let server = FakeServer::hosted(
+        ROOM,
+        Identity::new("dev:alice"),
+        "alice",
+        RoomPolicy::default().with_live(),
+        clock.clone(),
+    )
+    .shared();
+    for who in ["bob", "carol"] {
+        server
+            .borrow_mut()
+            .join(Identity::new(format!("dev:{who}")), who, Intent::Play)
+            .unwrap();
+    }
+    server
+        .borrow_mut()
+        .authority(Command::SetCoHost {
+            participant: ParticipantId(2),
+            on: true,
+        })
+        .unwrap();
+    let data = library(0, 0x1000);
+    let all: Songs = Rc::new(data.songs.clone());
+    let people = ["alice", "bob", "carol"]
+        .into_iter()
+        .map(|who| person(&server, who, data.clone(), &all, [1280.0, 720.0]))
+        .collect();
+    let mut scene = Scene {
+        clock,
+        server,
+        people,
+    };
+    scene.run(5.0);
+    scene
+}
+
+/// Each crop's atlas and place in it, by its file's name.
+type Places = BTreeMap<String, (String, u32, u32)>;
+
+/// An atlas made: its crops (their indexes), its bytes, its size and
+/// each crop's place.
+type Sheet = (Vec<usize>, Vec<u8>, [u32; 2], Vec<[u32; 2]>);
+
+/// The crops of each atlas key packed in shelves, written as lossless
+/// WebP (split where one would pass 8 MB or 8,192 px a side); each
+/// file's atlas and place.
+fn atlases(out: &mut Out) -> (Places, Vec<Value>) {
+    let mut groups: Vec<(String, Vec<String>)> = Vec::new();
+    for (file, key) in &out.files {
+        match groups.iter_mut().find(|(k, _)| k == key) {
+            Some((_, v)) => v.push(file.clone()),
+            None => groups.push((key.clone(), vec![file.clone()])),
+        }
+    }
+    let png = out.dir.join("png");
+    let dir = out.dir.join("atlas");
+    std::fs::create_dir_all(&dir).expect("the atlases' folder");
+    let mut places = BTreeMap::new();
+    let mut list = Vec::new();
+    for (key, files) in groups {
+        let imgs: Vec<(String, RgbImage)> = files
+            .iter()
+            .map(|f| (f.clone(), image::open(png.join(f)).expect("a crop").to_rgb8()))
+            .collect();
+        // Pages by height, then halved while one is too many bytes.
+        let mut pages: Vec<Vec<usize>> = vec![Vec::new()];
+        let mut height = 0;
+        let (mut x, mut shelf) = (0, 0);
+        for (i, (_, img)) in imgs.iter().enumerate() {
+            if x > 0 && x + img.width() > ATLAS_W {
+                height += shelf + ATLAS_GAP;
+                x = 0;
+                shelf = 0;
+            }
+            if height + shelf.max(img.height()) > ATLAS_MAX && !pages.last().unwrap().is_empty() {
+                pages.push(Vec::new());
+                height = 0;
+                x = 0;
+                shelf = 0;
+            }
+            pages.last_mut().unwrap().push(i);
+            x += img.width() + ATLAS_GAP;
+            shelf = shelf.max(img.height());
+        }
+        let mut done: Vec<Sheet> = Vec::new();
+        while let Some(page) = pages.pop() {
+            let (bytes, size, at) = pack(&imgs, &page);
+            if bytes.len() > ATLAS_BYTES && page.len() > 1 {
+                let (a, b) = page.split_at(page.len() / 2);
+                pages.push(b.to_vec());
+                pages.push(a.to_vec());
+                continue;
+            }
+            done.push((page, bytes, size, at));
+        }
+        done.sort_by_key(|(p, ..)| p[0]);
+        for (n, (page, bytes, size, at)) in done.into_iter().enumerate() {
+            let name = format!("{key}-{n}.webp");
+            std::fs::write(dir.join(&name), &bytes).expect("an atlas");
+            for (i, xy) in page.iter().zip(at) {
+                places.insert(imgs[*i].0.clone(), (name.clone(), xy[0], xy[1]));
+            }
+            list.push(json!({ "file": name, "w": size[0], "h": size[1], "bytes": bytes.len(), "crops": page.len() }));
+        }
+    }
+    (places, list)
+}
+
+/// Crops `page` of `imgs` placed in shelves 8 px apart, as a lossless
+/// WebP: its bytes, size and each crop's place.
+fn pack(imgs: &[(String, RgbImage)], page: &[usize]) -> (Vec<u8>, [u32; 2], Vec<[u32; 2]>) {
+    let mut at = Vec::new();
+    let (mut x, mut y, mut shelf, mut wide) = (0, 0, 0, 0);
+    for &i in page {
+        let img = &imgs[i].1;
+        if x > 0 && x + img.width() > ATLAS_W {
+            y += shelf + ATLAS_GAP;
+            x = 0;
+            shelf = 0;
+        }
+        at.push([x, y]);
+        x += img.width() + ATLAS_GAP;
+        wide = wide.max(x - ATLAS_GAP);
+        shelf = shelf.max(img.height());
+    }
+    let size = [wide.max(1), (y + shelf).max(1)];
+    let mut sheet = RgbImage::from_pixel(size[0], size[1], image::Rgb([0, 0, 0]));
+    for (&i, xy) in page.iter().zip(&at) {
+        image::imageops::replace(&mut sheet, &imgs[i].1, i64::from(xy[0]), i64::from(xy[1]));
+    }
+    let mut bytes = Vec::new();
+    image::codecs::webp::WebPEncoder::new_lossless(&mut bytes)
+        .write_image(sheet.as_raw(), size[0], size[1], image::ExtendedColorType::Rgb8)
+        .expect("a WebP");
+    (bytes, size, at)
+}
+
+/// The game's commit, as Git names it.
+fn commit() -> String {
+    std::process::Command::new("git")
+        .args(["rev-parse", "HEAD"])
+        .current_dir(env!("CARGO_MANIFEST_DIR"))
+        .output()
+        .ok()
+        .and_then(|o| String::from_utf8(o.stdout).ok())
+        .map(|s| s.trim().to_string())
+        .unwrap_or_default()
+}
+
+#[test]
+#[ignore = "an export for review: DDI_GALLERY=<dir>"]
+fn settings_gallery() {
+    let Some(dir) = std::env::var_os("DDI_GALLERY").map(PathBuf::from) else {
+        eprintln!("DDI_GALLERY names no folder: nothing written");
+        return;
+    };
+    common::indexes();
+    let Some(adapter) = common::gpu::adapter_or_skip() else {
+        return;
+    };
+    let (device, queue) = gpu::device(&adapter).unwrap();
+    let mut gpu = Gpu::new(device, queue, FORMAT);
+    let only: Option<Vec<String>> = std::env::var("DDI_GALLERY_ONLY")
+        .ok()
+        .map(|v| v.split(',').map(str::to_string).collect());
+    let wanted = |id: &str| only.as_ref().is_none_or(|o| o.iter().any(|x| x == id));
+    for sub in ["png", "atlas"] {
+        let _ = std::fs::remove_dir_all(dir.join(sub));
+        std::fs::create_dir_all(dir.join(sub)).expect("the gallery's folder");
+    }
+    let mut out = Out {
+        dir: dir.clone(),
+        entries: Vec::new(),
+        files: Vec::new(),
+        names: HashMap::new(),
+        problems: Vec::new(),
+    };
+    // English, Advanced, motion as it is (not reduced), a fresh store.
+    ddi_platform::storage::install(Rc::new(ddi_platform::storage::MemoryStore::default()));
+    assert!(ddi_l10n::set_language("en"));
+    ddi_l10n::set_advanced(true);
+    let fresh = || {
+        Settings {
+            level: Level::Advanced,
+            language: Some("en".into()),
+            ..Settings::default()
+        }
+        .save();
+    };
+    fresh();
+    // A library with one song folder of its own (empty, in the run's
+    // home, `DDI_HOME`), as a player's Settings lists one.
+    let folder = ddi_desktop::paths::data_dir().expect("a data folder").join("Songs");
+    std::fs::create_dir_all(&folder).expect("the song folder");
+    ddi_desktop::library::set_folders(&[folder]);
+    let songs = ddi_desktop::songs::Songs::new(Vec::new());
+    songs.skip_offer();
+    SONGS.with(|s| *s.borrow_mut() = Some(songs));
+    // The home, then every section, each in a window of its own.
+    if wanted("Home") {
+        home(&mut gpu, &mut out);
+    }
+    let ids = {
+        let w = window(&mut gpu, None, None);
+        assert!(!w.env.reduced(), "motion reduced");
+        w.env.state.borrow().option_sections.clone()
+    };
+    for id in &ids {
+        if !wanted(id) {
+            continue;
+        }
+        fresh();
+        let mut w = window(&mut gpu, None, None);
+        common::settings::open_section(&mut gpu, &mut w, id);
+        section(&mut w, &mut gpu, &mut out, &SETTINGS);
+    }
+    // This room as its host: CPU practice (the run's practice room, on a
+    // clock the frames move), then an online room over the fake room.
+    if wanted(ddi_ui::screens::options_room::SECTION) {
+        fresh();
+        let now = Rc::new(Cell::new(1_700_000_000_000u64));
+        let clock = now.clone();
+        ddi_desktop::room::clock_for_tests(Rc::new(move || clock.get()));
+        ddi_desktop::room::seed_for_tests(common::practice::SEED);
+        let room = ddi_desktop::room::current();
+        room.borrow_mut().set_rules_seen(true);
+        let ticked = room.clone();
+        let each: Box<dyn FnMut()> = Box::new(move || {
+            now.set(now.get() + 16);
+            ticked.borrow_mut().tick(now.get());
+        });
+        let mut w = window(&mut gpu, Some(room), Some(each));
+        section(&mut w, &mut gpu, &mut out, &PRACTICE);
+        drop(w);
+        ddi_desktop::room::discard();
+        fresh();
+        let scene = Rc::new(RefCell::new(online_scene()));
+        let room = scene.borrow().people[0].room.clone();
+        room.borrow_mut().set_rules_seen(true);
+        let ticked = scene.clone();
+        let each: Box<dyn FnMut()> = Box::new(move || {
+            let s = ticked.borrow();
+            s.clock.advance(16);
+            let now = s.clock.now().0;
+            for p in &s.people {
+                p.room.borrow_mut().tick(now);
+            }
+        });
+        let mut w = window(&mut gpu, Some(room), Some(each));
+        section(&mut w, &mut gpu, &mut out, &ONLINE);
+    }
+    // Each entry's reading, then the atlases.
+    for e in &mut out.entries {
+        if e.get("depicts").is_some() {
+            continue;
+        }
+        let d = depicts(
+            e["id"].as_str().unwrap_or_default(),
+            e["name"].as_str().unwrap_or_default(),
+            e["kind"].as_str().unwrap_or_default(),
+            e["where"] != "Settings" || e["section_id"] == "Multiplayer",
+        );
+        e["depicts"] = json!(d);
+    }
+    let (places, list) = atlases(&mut out);
+    for e in &mut out.entries {
+        for part in ["card", "tiles"] {
+            if let Some(items) = e[part].as_array_mut() {
+                for v in items {
+                    let file = v["file"].as_str().unwrap_or_default().to_string();
+                    if let Some((atlas, x, y)) = places.get(&file) {
+                        v["atlas"] = json!(atlas);
+                        v["x"] = json!(x);
+                        v["y"] = json!(y);
+                    }
+                }
+            }
+        }
+    }
+    let manifest = json!({
+        "scale": RATIO,
+        "size": SIZE,
+        "layout": [SIZE[0] as f32 / RATIO, SIZE[1] as f32 / RATIO],
+        "margin": MARGIN * RATIO,
+        "commit": commit(),
+        "language": "en",
+        "level": "Advanced",
+        "atlases": list,
+        "entries": out.entries,
+        "problems": out.problems,
+    });
+    std::fs::write(
+        dir.join("manifest.json"),
+        serde_json::to_string_pretty(&manifest).expect("JSON") + "\n",
+    )
+    .expect("the manifest");
+    let path: &Path = &dir;
+    println!(
+        "gallery: {} entries, {} files, {} atlases, {} problems in {}",
+        manifest["entries"].as_array().map_or(0, Vec::len),
+        out.files.len(),
+        manifest["atlases"].as_array().map_or(0, Vec::len),
+        out.problems.len(),
+        path.display()
+    );
+}
