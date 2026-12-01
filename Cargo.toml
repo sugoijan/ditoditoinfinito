@@ -45,6 +45,7 @@ ddi-session = { path = "crates/session" }
 ddi-shell = { path = "crates/shell" }
 ddi-l10n = { path = "crates/l10n" }
 ddi-room = { path = "crates/room" }
+ddi-battle-plan = { path = "crates/battle-plan" }
 ddi-share-protocol = { path = "crates/share-protocol" }
 
 # lunita, our hardened fork of piccolo (docs/plans/piccolo-fork.md).

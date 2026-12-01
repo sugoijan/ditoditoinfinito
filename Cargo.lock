@@ -1076,6 +1076,19 @@ dependencies = [
 ]
 
 [[package]]
+name = "ddi-battle-plan"
+version = "0.1.0"
+dependencies = [
+ "ddi-chart",
+ "ddi-engine",
+ "ddi-library",
+ "ddi-room",
+ "ddi-share-protocol",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "ddi-character"
 version = "0.1.0"
 dependencies = [
@@ -1557,6 +1570,7 @@ name = "ddi-ui"
 version = "0.1.0"
 dependencies = [
  "ddi-actor",
+ "ddi-battle-plan",
  "ddi-character",
  "ddi-chart",
  "ddi-chat",

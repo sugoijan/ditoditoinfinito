@@ -677,10 +677,11 @@ Rust and the browser are implementation details, not advertised features.
   of the list (`screens/select_favorites.rs`; place key `favorites`;
   `docs/plans/song-navigation.md`, "Favorites");
   free-text entry alone may require keyboard/IME. `state/battle_plan.rs`:
-  a stage's checkpoints, sections and reading horizon from its chart,
-  practice's ledger and an online room's battle plan alike (the picker's
-  device offers it, every device compares its digest before Loaded,
-  `prepare_stage`, `RoomClient::finish_load_live`). Editor South places notes,
+  a stage's battle plan under the room client's `StageRules`
+  (`StageRules::plan_rules`), the planner itself `ddi_battle_plan`
+  (re-exported there), practice's ledger and an online room's plan alike
+  (every device compares its digest before Loaded, `prepare_stage`,
+  `RoomClient::finish_load_live`). Editor South places notes,
   Start listens, holds/rolls use head/tail confirmation; More exposes the same
   operations for minimal custom controllers. The UI core owns controller
   input (`docs/plans/controller-input-core.md`): the shells hand `Ui` the
@@ -1707,6 +1708,20 @@ Rust and the browser are implementation details, not advertised features.
   --ignored`). Pure, natively tested.
 - `crates/importer-protocol/` the platform-free framed app/helper IPC contract (serde
   and plain data only; no SDK/networking or filesystem).
+- `crates/battle-plan/` a multiplayer stage's battle plan from its chart
+  (`ddi-battle-plan`, round SP, `docs/plans/multiplayer-online-play.md`,
+  "The battle plan"): the checkpoints, the sections with room for shocks
+  over the stage's chart (under Charts: Adaptive its ladder's too), each
+  checkpoint's notes and a player's reading horizon (`plan`,
+  `checkpoints`, `schedule`, `notes`, `raised_speed`,
+  `reading_horizon_us`), under `PlanRules`, what a plan reads of the
+  stage's rules (`PlanRules::for_stage` from a room's state, as a
+  member's device reads them; `play_changed`, `changed_tag`). Moved out
+  of `ddi-ui` so that the room's server makes the same plans; every
+  device and practice still make theirs here. Its plans are pinned by
+  digest over the bundled songs (`tests/digests.tsv`, written before the
+  move): a change that moves one raises the room model's revision. Pure,
+  natively tested.
 - `crates/share-protocol/` songs shared by link's wire contract
   (`ddi-share-protocol`, serde only, as `crates/importer-protocol` is): ids,
   limits, expiry words (`never` an admin token's alone since 2026-11-26,

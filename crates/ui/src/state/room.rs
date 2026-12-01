@@ -885,8 +885,9 @@ pub struct StageRules {
 
 /// What of a stage's rules a play is judged by (all but Points): where a
 /// stage's differ from its match's, its battle plan says so
-/// ([`StageRules::play_changed`]). The one comparison a member's device
-/// and an audience's make.
+/// ([`StageRules::play_changed`]): an audience's comparison of its public
+/// view's rules, as a member's of the match's is
+/// (`ddi_battle_plan::play_changed`, which the room's server makes too).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 struct PlayKey {
     difficulty: ddi_room::MatchDifficulty,
@@ -899,18 +900,6 @@ struct PlayKey {
 }
 
 impl PlayKey {
-    fn of(r: &MatchRules) -> PlayKey {
-        PlayKey {
-            difficulty: r.difficulty,
-            boos: r.boos,
-            attacks: r.attacks(),
-            charts: r.charts,
-            easiest: r.life_out(),
-            at_once: r.at_once,
-            shocks: r.shocks,
-        }
-    }
-
     fn of_public(r: &PublicRules) -> PlayKey {
         PlayKey {
             difficulty: r.difficulty,
@@ -956,8 +945,7 @@ impl StageRules {
     pub fn of_stage(m: &ddi_room::Match, stage: StageId) -> StageRules {
         StageRules {
             changed: m.stage_rules_changed(stage),
-            play_changed: m.change_for(stage).is_some()
-                && PlayKey::of(&m.rules_for(stage)) != PlayKey::of(&m.rules),
+            play_changed: ddi_battle_plan::play_changed(m, stage),
             ..StageRules::of(&m.rules_for(stage))
         }
     }
@@ -993,15 +981,28 @@ impl StageRules {
     /// tag of before is unchanged.
     pub fn changed_tag(&self) -> Option<String> {
         self.play_changed.then(|| {
-            let play_on = if self.plays_on_failed() { "/play-on" } else { "" };
-            format!(
-                "{:?}/{}/{}{play_on}",
+            ddi_battle_plan::changed_tag(
                 self.difficulty,
-                if self.boos { "boos" } else { "no-boos" },
-                self.charts.id()
+                self.boos,
+                self.charts,
+                self.plays_on_failed(),
             )
-            .to_lowercase()
         })
+    }
+
+    /// What a stage's battle plan reads of these rules
+    /// (`ddi_battle_plan::PlanRules`, the planner the room's server runs
+    /// too).
+    pub fn plan_rules(&self) -> ddi_battle_plan::PlanRules {
+        ddi_battle_plan::PlanRules {
+            ruleset: self.ruleset.clone(),
+            difficulty: self.difficulty,
+            boos: self.boos,
+            charts: self.charts,
+            at_once: self.at_once,
+            shocks: self.shocks,
+            changed: self.changed_tag(),
+        }
     }
 
     /// Life out where it would end the play is played on as failed (When
@@ -1034,16 +1035,7 @@ impl StageRules {
     /// DDI's options for a stage under these rules: the match's
     /// difficulty and Boos, never Practice.
     pub fn ddi_options(&self) -> ddi_engine::rules::ddi::DdiOptions {
-        use ddi_engine::rules::ddi::Difficulty;
-        ddi_engine::rules::ddi::DdiOptions {
-            difficulty: match self.difficulty {
-                ddi_room::MatchDifficulty::Easy => Difficulty::Easy,
-                ddi_room::MatchDifficulty::Normal => Difficulty::Normal,
-                ddi_room::MatchDifficulty::Hard => Difficulty::Hard,
-            },
-            boos: self.boos,
-            practice: false,
-        }
+        ddi_battle_plan::ddi_options(self.difficulty, self.boos)
     }
 
     /// The engine's ruleset a stage under these rules is played with:

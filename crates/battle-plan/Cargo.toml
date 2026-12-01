@@ -1,0 +1,24 @@
+[package]
+name = "ddi-battle-plan"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+description = "DitoDitoInfinito: a multiplayer stage's battle plan from its chart, for the devices and the room's server alike"
+publish = false
+
+# Pure: what makes a stage's battle plan (`docs/plans/multiplayer-online-play.md`,
+# "The battle plan"), which every device and the private server's room run
+# alike, so it stays free of the UI and of I/O. The library's readers find a
+# shared song's charts as a device does (generated versions included); the
+# server builds it for wasm, where only what it calls is kept.
+[dependencies]
+ddi-chart.workspace = true
+ddi-engine.workspace = true
+ddi-library.workspace = true
+ddi-room.workspace = true
+ddi-share-protocol.workspace = true
+serde.workspace = true
+serde_json.workspace = true
