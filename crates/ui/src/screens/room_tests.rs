@@ -5199,12 +5199,15 @@ fn the_rooms_screens_draw_as_pinned() {
 /// "add", "add-level"): This room's cards draw their pictures (Stray
 /// presses, Attacks and Joining during a match their On/Off drawings, the
 /// match's Stages, Shocks per attack and Attacks at once their dials').
+/// Round ST5 moved the same four: This room's Explained rules (Timing
+/// difficulty, Charts, When life runs out, Points, the attack policy)
+/// draw their diagrams on their cards.
 const PINNED: [(&str, u64); 11] = [
     ("select", 5436321311824790697),
-    ("settings", 10971336438630074791),
-    ("roster", 15010278432228339406),
-    ("add", 10358636628278184194),
-    ("add-level", 11664576533407572494),
+    ("settings", 6066653128850488514),
+    ("roster", 1309975329365341883),
+    ("add", 18083934185155027674),
+    ("add-level", 7761988753684612887),
     ("players", 7171847764628328067),
     ("standings", 11580427332905264268),
     ("online-select", 11709184829505241454),

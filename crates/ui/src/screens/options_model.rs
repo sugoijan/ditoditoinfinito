@@ -583,6 +583,32 @@ impl OptionsModel {
     /// The controllers the controls list: connected ones (identical ones
     /// once, with how many), then saved ones, most recently used first.
     /// `(id, standard, count)`.
+    /// The family each of controller `j`'s Button hints' choices draws
+    /// its buttons as, in their order (round ST5's picture chooser): Auto
+    /// the one detected (Generic for one not connected).
+    pub fn pad_style_families(&self, j: usize) -> Option<Vec<crate::controller_hints::Family>> {
+        use crate::controller_hints::{Family, Style, detect};
+        let (id, _, _) = self.pads().into_iter().nth(j)?;
+        let auto = self
+            .world
+            .connected
+            .iter()
+            .find(|p| p.id == id)
+            .map_or(Family::Generic, |p| detect(p).0);
+        Some(
+            Style::ALL
+                .iter()
+                .map(|s| match s {
+                    Style::Auto => auto,
+                    Style::Xbox => Family::Xbox,
+                    Style::PlayStation => Family::PlayStation,
+                    Style::Nintendo => Family::Nintendo,
+                    Style::Generic => Family::Generic,
+                })
+                .collect(),
+        )
+    }
+
     pub fn pads(&self) -> Vec<(String, bool, usize)> {
         let mut pads: Vec<(String, bool, usize)> = Vec::new();
         for p in &self.world.connected {

@@ -2991,6 +2991,33 @@ fn chooser_walk(
     }
 }
 
+/// Round ST5: every Explained chooser, every new chooser of pictures and
+/// in the fullest worlds (both shells,
+/// under DDI and StepMania's rules), and a room's own rules.
+fn explained_walk(
+    env: &Env,
+    harness: &dyn Fn() -> Harness,
+    size: [f32; 2],
+    found: &mut BTreeSet<String>,
+) {
+    use super::options_choosers::{Entry, Kind, entry, kind};
+    let mut seen = BTreeSet::new();
+    for m in super::options_levels::tests::fullest() {
+        let d = m.data_at(crate::state::settings::Level::Advanced);
+        for o in d.sections.iter().flat_map(|s| &s.options) {
+            if o.also.is_some() || !seen.insert(o.id.clone()) {
+                continue;
+            }
+            if matches!(kind(&m, &o.id), Some(Kind::Explained | Kind::Pictures))
+                && let Some(Entry::Tiles(spec)) = entry(&m, &o.id)
+            {
+                walk_chooser(env, harness, size, spec, found);
+            }
+        }
+    }
+    assert!(seen.contains("ddi.difficulty") && seen.contains("host.points"));
+}
+
 /// A dial of `spec` over a harness, its texts checked (round ST4).
 fn walk_dial(
     env: &Env,
@@ -3124,6 +3151,7 @@ fn walk() -> BTreeSet<String> {
         h.key("KeyP", "p");
         shown(&mut h, &mut found);
         chooser_walk(&env, &harness, size, &mut found);
+        explained_walk(&env, &harness, size, &mut found);
         let mut h = harness();
         h.push(sample::calibration_screen(&env));
         shown(&mut h, &mut found);

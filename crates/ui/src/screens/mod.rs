@@ -91,6 +91,9 @@ pub mod options;
 pub mod options_dialogs;
 pub mod options_levels;
 pub mod options_choosers;
+pub mod options_explained;
+pub mod options_pictures;
+mod options_explained_art;
 pub mod options_cards_art;
 mod options_switch_art;
 pub mod options_dials;
@@ -628,7 +631,7 @@ pub fn key_hint(
     key_hint_prefixed(env, name, keys, "", label, cx)
 }
 
-fn key_hint_prefixed(
+pub(super) fn key_hint_prefixed(
     env: &Env,
     name: &str,
     keys: &[crate::keycaps::Keycap],

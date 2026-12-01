@@ -475,3 +475,47 @@ fn clips_of_applying_and_watching() {
 }
 
 
+
+/// Round ST5: This room's Explained choosers as the owner opens them from
+/// their cards (Charts, When life runs out, Points, Song choice, Timing
+/// difficulty, If the host leaves, Who can add songs, When the list is
+/// full, Twitch bans, Show my Twitch chat, the attack policy), each drawn,
+/// then left by Escape with nothing changed; English at 1280×720.
+#[test]
+fn this_rooms_explained_choosers() {
+    let mut shots = Shots {
+        pictures: common::gpu::Pictures::new(),
+    };
+    fresh("en");
+    let mut scene = three(WIDE.map(|v| v as f32), 1.0);
+    let (ui, env) = parts(&mut scene.people[0]);
+    open(ui, env, &mut shots.pictures);
+    common::ui::frames(ui, 0.5);
+    let rows = env.state.borrow().option_rows.clone();
+    let mut opened = Vec::new();
+    for id in rows {
+        if ddi_ui::screens::options_explained::diagram(&id).is_none() {
+            continue;
+        }
+        card(ui, env, &id);
+        key(ui, "Enter", "Enter");
+        common::ui::frames(ui, 0.6);
+        let Some(chooser) = env.state.borrow().chooser.clone() else {
+            continue;
+        };
+        assert_eq!(chooser.rows, std::slice::from_ref(&id));
+        assert!(chooser.drawn == chooser.tiles.len(), "{id}: drawn");
+        shots.keep(ui, WIDE, &format!("explained-{}", id.replace('.', "-")), "en");
+        opened.push(id.clone());
+        key(ui, "Escape", "Escape");
+        common::ui::frames(ui, 0.6);
+        assert!(env.state.borrow().chooser.is_none());
+    }
+    println!("opened: {opened:?}");
+    for want in ["room.charts", "room.points", "room.host_leaves", "room.policy"] {
+        assert!(opened.iter().any(|o| o == want), "{want}: {opened:?}");
+    }
+    assert!(!marked(ui, env, "room.points"), "nothing changed by looking");
+    ddi_l10n::unforce();
+    assert!(ddi_l10n::set_language("en"));
+}

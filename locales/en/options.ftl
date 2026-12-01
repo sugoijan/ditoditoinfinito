@@ -1927,3 +1927,148 @@ options-hint-finer = Finer
 # choices, Enter picks one.
 options-hint-choice = Choice
 options-hint-choose = Choose
+
+## Round ST5: the Explained choosers (`ddi_ui::screens::options_explained`).
+## A chooser of tiles, one a choice: its name, a small diagram where it has
+## one, and under the name one of these sentences, saying what that choice
+## means. Each about 60 letters (up to about 120 where it says two
+## things), plain, a whole sentence ending in a full stop. No term of the
+## genre's community at the Basic level; the rows they serve are named in
+## each group's comment.
+
+# Timing difficulty (yours, a room's match rule, When you host's): Easy,
+# Normal, Hard. The diagram draws how wide the windows around the beat are
+# and what a miss takes of the life.
+options-explain-difficulty-easy = More time around each beat counts as a hit, and a mistake costs a fifth of the life.
+options-explain-difficulty-normal = The game's own balance.
+options-explain-difficulty-hard = You must be closer to the beat, and a mistake costs twice the life.
+# Turn (Advanced): Off, Mirror, Left, Right, Shuffle.
+options-explain-turn-off = Every arrow stays in its own lane.
+options-explain-turn-mirror = Left and right trade places, and so do down and up.
+options-explain-turn-left = The chart turned a quarter to the left: up arrows come on the left.
+options-explain-turn-right = The chart turned a quarter to the right: up arrows come on the right.
+options-explain-turn-shuffle = The lanes in a new order each play.
+# Scroll action (Advanced): Normal, Boost, Brake, Wave.
+options-explain-scroll-normal = Arrows move at one steady speed.
+options-explain-scroll-boost = Arrows speed up as they near the targets.
+options-explain-scroll-brake = Arrows slow down as they near the targets.
+options-explain-scroll-wave = Arrows speed up and slow down by turns.
+# Charts with their own speed (Advanced): the player's speed, or the
+# chart's own.
+options-explain-speed-source-mine = Every chart scrolls at your speed.
+options-explain-speed-source-chart = A chart that sets its own speed scrolls at it.
+# Rules for each chart (Advanced): the ruleset below for every chart, the
+# rules of each chart's own game, or Dancing☆Onigiri's for every chart
+# (the game's name as written, not translated).
+options-explain-ruleset-mode-preset = Every chart by the ruleset below.
+options-explain-ruleset-mode-game = Each chart by the rules of the game it was made for; the rest by the ruleset below.
+options-explain-ruleset-mode-danoni = Every chart by Dancing☆Onigiri's rules.
+# Ruleset (Advanced): one a ruleset. The games' names as written, not
+# translated (In The Groove, Simply Love, StepMania, DDR,
+# FlashFlashRevolution).
+options-explain-ruleset-ddi = This game's own timing, life and score.
+options-explain-ruleset-itg = In The Groove's rules, as StepMania's Simply Love theme has them.
+options-explain-ruleset-itg-fa = The same, with a narrower best window inside the best judgment.
+options-explain-ruleset-sm5 = StepMania 5's own rules.
+options-explain-ruleset-ddr = Close to that DDR's rules: its exact numbers are not public.
+options-explain-ruleset-ffr = FlashFlashRevolution's rules (R^3).
+# Holds (Advanced): By game, Dance, Ticked.
+options-explain-holds-game = Ticked on Pump charts, judged at their end elsewhere.
+options-explain-holds-dance = One judgment at a hold's end.
+options-explain-holds-ticked = Steady ticks while held, each counting toward the combo and the score.
+# Fail (Advanced): Immediate, Delayed, Fail at end, Off.
+options-explain-fail-immediate = An empty life bar ends the song at once.
+options-explain-fail-delayed = An empty life bar fails the play, which goes on to the song's end.
+options-explain-fail-end = Failed only if the life bar is still empty at the end.
+options-explain-fail-off = Never failed.
+# Judge difficulty and Life difficulty (Advanced): under level 4, the
+# ruleset's own; under Justice (Judge difficulty's last), the narrowest.
+options-explain-level-own = The ruleset's own.
+options-explain-judge-justice = The narrowest windows of all.
+# Life (Advanced): Bar, Battery. "Great" is the judgment's name in those
+# rules, as written.
+options-explain-life-bar = A bar that drains with mistakes and fills with hits.
+options-explain-life-battery = A few lives: one goes for each step worse than a Great, each mine and each hold let go.
+# DDR gauge (Advanced): Normal; LIFE4; RISKY; each FLARE level (one
+# sentence for all of them); FLOATING FLARE.
+options-explain-ddr-normal = The usual gauge.
+options-explain-ddr-life4 = Four lives.
+options-explain-ddr-risky = One life.
+options-explain-ddr-flare = Never refills; it keeps its level as a rank.
+options-explain-ddr-floating = Drops a level each time one empties.
+# Dancing☆Onigiri's Gauge (Advanced): the chart's first, then danoniplus's
+# gauges by name (Original, Light, Heavy, NoRecovery, SuddenDeath,
+# Practice, and the three with a border: Normal, Easy, Hard). Their
+# numbers are danoniplus's own.
+options-explain-danoni-first = The first gauge the chart offers.
+options-explain-danoni-original = Starts a quarter full; fails only when empty.
+options-explain-danoni-light = As Original, filling twice as fast.
+options-explain-danoni-heavy = Starts half full, fills slowly, and a miss takes more.
+options-explain-danoni-no-recovery = Starts full and never fills.
+options-explain-danoni-sudden-death = One miss fails the play.
+options-explain-danoni-practice = Nothing takes life: never fails.
+options-explain-danoni-border-normal = Must end at least seven tenths full to clear.
+options-explain-danoni-border-easy = As Normal (border), filling twice as fast.
+options-explain-danoni-border-hard = Starts full, fills little; fails only when empty.
+# Dancing☆Onigiri's Excessive (Advanced): As the chart says, Off, On.
+options-explain-excessive-chart = As the work says.
+options-explain-excessive-off = Stray presses cost nothing.
+options-explain-excessive-on = Early stray presses cost life.
+# Score display: Score, Percent. The diagram shows the number as a play
+# does.
+options-explain-score-score = The points: a longer chart gives more of them.
+options-explain-score-percent = How near a perfect play you came, out of 100.
+# Background videos: Automatic, On, Off.
+options-explain-video-auto = Videos play; one that slows the game stops for the rest of its song.
+options-explain-video-on = Videos always play.
+options-explain-video-off = No videos: the song's picture instead.
+# The announcer: under Off; under one that comes with the game. (An
+# imported one says "Imported" or "In your song folders", as the arrows'
+# tiles do.)
+options-explain-announcer-off = No voice.
+options-explain-announcer-bundled = Comes with the game.
+# Language: under its first choice, "As the system (English)".
+options-explain-language-system = Follows this device's language.
+# Graphics (Advanced): Automatic, WebGL2 (the browsers' two ways of
+# drawing, named as written).
+options-explain-graphics-auto = WebGPU where the browser has it, else WebGL2.
+options-explain-graphics-webgl2 = Always WebGL2, for a browser whose WebGPU misbehaves.
+# Reduced motion: As the system, On, Off.
+options-explain-motion-system = Follows this device's setting.
+options-explain-motion-on = Nothing slides, and the art stands still.
+options-explain-motion-off = Menus slide in and out, and the art moves.
+# Chart ratings (Advanced): From the song, MSD, DDI estimate. MSD and DDI
+# are names, as written.
+options-explain-ratings-song = The number the chart's maker gave it.
+options-explain-ratings-msd = Worked out from the chart's patterns, for playing on a keyboard.
+options-explain-ratings-ddi = This game's own estimate, for Single charts.
+# Without center (Advanced): Off, Where missing, All. The diagram draws a
+# song's Single charts by difficulty and those added.
+options-explain-center-off = No charts added.
+options-explain-center-missing = Added only at difficulties the song has no chart of.
+options-explain-center-all = Added at every difficulty.
+# Room songs ahead: Everything, Likely next, Off.
+options-explain-ahead-everything = Every song on the room's list, without movies.
+options-explain-ahead-likely = The eight likely to come next, 128 MB at most.
+options-explain-ahead-off = Each song only once it is picked.
+# Twitch chat in rooms: Off, Emotes, Emotes and messages.
+options-explain-chat-off = No chat during a stage.
+options-explain-chat-emotes = The chat's emotes move behind the fields.
+options-explain-chat-messages = Its emotes and messages move behind the fields.
+# A room's Show my Twitch chat (and When you host's): Off, Emotes, Emotes
+# and messages.
+options-explain-host-chat-off = Your chat is not shown.
+options-explain-host-chat-emotes = Your channel's emotes move behind the fields.
+options-explain-host-chat-messages = Your channel's emotes and messages move behind the fields.
+# Emotes from: Twitch, Twitch and others (the services' names as
+# written).
+options-explain-emotes-twitch = Twitch's own emotes alone.
+options-explain-emotes-others = The channel's 7TV, BetterTTV and FrankerFaceZ emotes too.
+# A room's When the list is full (and When you host's): Remove the
+# oldest, Refuse new songs.
+options-explain-full-remove = The oldest song not in use goes to make room.
+options-explain-full-refuse = A new song is refused until one is removed.
+# A room's Twitch bans (and When you host's): Off, Bans, Bans and blocks.
+options-explain-bans-off = Anyone with the room's link may come in.
+options-explain-bans-bans = People banned on your channel are kept out.
+options-explain-bans-blocks = People banned on your channel or blocked by you are kept out.

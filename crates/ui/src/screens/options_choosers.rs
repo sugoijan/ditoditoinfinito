@@ -68,6 +68,15 @@ pub enum Kind {
     /// A number: a dial (`super::options_dials`; round ST4). Settings'
     /// alone.
     Dial,
+    /// A rule or a choice that needs a sentence: a tile a choice, a small
+    /// diagram and a sentence (`super::options_explained`; round ST5).
+    /// Settings' alone.
+    Explained,
+    /// Round ST5's choosers of pictures (`super::options_pictures`):
+    /// Background frame, Opponents' fields, Chat style, Field + hand
+    /// layout, Field position, Bindings for, a controller's Button hints.
+    /// Settings' alone.
+    Pictures,
 }
 
 /// What a row of Settings opens: a chooser of tiles, or a dial.
@@ -105,6 +114,8 @@ pub fn kind(model: &OptionsModel, id: &str) -> Option<Kind> {
         _ if model.param_has_tiles(id) => Kind::Param,
         _ if super::options_dials::is_dial(id) => Kind::Dial,
         _ if switch_art(model, id).is_some() => Kind::Switch,
+        _ if super::options_explained::diagram(id).is_some() => Kind::Explained,
+        _ if super::options_pictures::is_picture(id) => Kind::Pictures,
         _ => return None,
     })
 }
@@ -116,8 +127,9 @@ const BRIGHTNESS: [usize; 5] = [0, 4, 8, 12, 20];
 /// Row `id`'s chooser on `model`'s settings.
 pub fn spec(model: &OptionsModel, id: &str) -> Option<Spec> {
     let kind = kind(model, id)?;
-    // Settings' own kinds (round ST4): the start prompt's rows step.
-    if matches!(kind, Kind::Switch | Kind::Dial) {
+    // Settings' own kinds (rounds ST4 and ST5): the start prompt's rows
+    // step.
+    if matches!(kind, Kind::Switch | Kind::Dial | Kind::Explained | Kind::Pictures) {
         return None;
     }
     let ids = reads(kind, id);
@@ -139,17 +151,34 @@ fn reads(kind: Kind, id: &str) -> Vec<&str> {
 /// shows now, so that nothing is made again: round ST2's cards); `None`
 /// where the row has no chooser.
 pub fn current_in(model: &OptionsModel, id: &str, rows: &[OptionDef]) -> Option<(Tile, [f32; 2])> {
-    if matches!(kind(model, id)?, Kind::Dial) {
-        return None;
-    }
+    let explained = match kind(model, id)? {
+        Kind::Dial => return None,
+        // An Explained row of words alone shows its words on its card.
+        Kind::Explained => {
+            if super::options_explained::diagram(id) != Some(super::options_explained::Diagram::Drawn) {
+                return None;
+            }
+            true
+        }
+        _ => false,
+    };
     let spec = spec_any(model, id, rows)?;
     let g = spec.groups.iter().position(|g| g.id == id)?;
     let chosen = spec.groups[g].chosen;
     let picture = spec.picture;
-    let tile = spec
+    let mut tile = spec
         .tiles
         .into_iter()
         .find(|t| t.group == g && t.value == chosen)?;
+    // An Explained diagram is wide: on a card, drawn in its own shape
+    // within the card's picture.
+    if explained && let Picture::Drawn(draw) = tile.picture {
+        let natural = picture;
+        tile.picture = Picture::Drawn(Rc::new(move |env, [w, h], cx| {
+            let k = (w / natural[0]).min(h / natural[1]);
+            draw(env, [natural[0] * k, natural[1] * k], cx)
+        }));
+    }
     Some((tile, picture))
 }
 
@@ -207,6 +236,7 @@ pub fn words(model: &OptionsModel, id: &str) -> Option<Spec> {
         picture: [150.0, 0.0],
         columns: 0,
         live: Liveness::Stills,
+        notes: 2,
     })
 }
 
@@ -220,6 +250,8 @@ pub fn switch_art(model: &OptionsModel, id: &str) -> Option<super::options_cards
 fn spec_any(model: &OptionsModel, id: &str, rows: &[OptionDef]) -> Option<Spec> {
     match kind(model, id)? {
         Kind::Switch => switch_spec(model, id, rows),
+        Kind::Explained => super::options_explained::spec(model, id, rows),
+        Kind::Pictures => super::options_pictures::spec(model, id, rows),
         Kind::Dial => None,
         _ => spec_in(model, id, rows),
     }
@@ -256,6 +288,7 @@ fn switch_spec(model: &OptionsModel, id: &str, rows: &[OptionDef]) -> Option<Spe
         picture: SWITCH_PICTURE,
         columns: 2,
         live: Liveness::Stills,
+        notes: 2,
     })
 }
 
@@ -335,6 +368,7 @@ fn spec_in(model: &OptionsModel, id: &str, rows: &[OptionDef]) -> Option<Spec> {
         picture: [170.0, 186.0],
         columns: 0,
         live: Liveness::Stills,
+        notes: 2,
     };
     // A showcase of the notes in `settings`' skin, the field alone, on a
     // layout the row is for: the dance skin's (a pump layout draws the
@@ -624,7 +658,7 @@ fn spec_in(model: &OptionsModel, id: &str, rows: &[OptionDef]) -> Option<Spec> {
                 });
             }
         }
-        Kind::Switch | Kind::Dial => return None,
+        Kind::Switch | Kind::Dial | Kind::Explained | Kind::Pictures => return None,
     }
     Some(spec)
 }

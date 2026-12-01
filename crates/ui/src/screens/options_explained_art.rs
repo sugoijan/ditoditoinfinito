@@ -1,0 +1,740 @@
+//! The Explained choosers' diagrams (round ST5, `super::options_explained`):
+//! each fills a picture `size` virtual pixels around its middle (`[0, 0]`),
+//! in the look's colors, with no words but the number a play shows (Score
+//! display) and a song's place in a sequence (Repeats). Numbers drawn are
+//! the rules' own: the windows from a ruleset's judge table, a miss's share
+//! of the life, the awards from the room's table, the notes' places from
+//! the engine's scroll action and lane map.
+
+use ddi_actor::Actor;
+use ddi_engine::rules::Ruleset;
+
+use super::Env;
+use super::frame;
+use super::options_cards_art::{alpha, bar, piece, ring};
+use crate::look::call;
+use crate::screen::Cx;
+
+/// A ruleset's windows around the beat, best first: each `[early, late]`
+/// in seconds and its tier's color.
+#[derive(Clone, Debug)]
+pub struct Windows {
+    pub bands: Vec<([f64; 2], [f32; 4])>,
+}
+
+impl Windows {
+    /// `rules`' tiers as its judge table bounds them (scaled), the W0
+    /// window first where it has one, in its palette's colors.
+    pub fn of(rules: &Ruleset) -> Windows {
+        use ddi_engine::rules::Judgement;
+        let colors = rules.names.palette.colors();
+        let mut bands = Vec::new();
+        if let Some(w0) = rules.judge.w0 {
+            let s = rules.judge.scaled(w0);
+            bands.push(([s, s], colors.w0));
+        }
+        for (k, tier) in Judgement::ALL[..5].iter().enumerate() {
+            if let Some(w) = rules.judge.window(*tier) {
+                bands.push(([w.early, w.late], colors.tiers[k]));
+            }
+        }
+        Windows { bands }
+    }
+
+    /// The widest bound, seconds.
+    pub fn widest(&self) -> f64 {
+        self.bands
+            .iter()
+            .map(|(b, _)| b[0].max(b[1]))
+            .fold(0.0, f64::max)
+    }
+}
+
+/// The windows around the beat: a band a tier, widest under, each as wide
+/// as its window on a scale where `widest` seconds is the picture's half
+/// less a margin, the beat a line through them; where `loss` is given, a
+/// life bar under them with the share a miss takes in red.
+pub fn windows(env: &Env, [w, h]: [f32; 2], win: &Windows, widest: f64, loss: Option<f32>) -> Actor {
+    let half = w * 0.44;
+    let k = half / widest.max(1e-6) as f32;
+    let tall = if loss.is_some() { h * 0.42 } else { h * 0.6 };
+    let y = if loss.is_some() { -h * 0.14 } else { 0.0 };
+    let mut c = Vec::new();
+    // Widest first, so each narrower one sits on it; the narrower a tier,
+    // the taller its band (a target's bull's-eye from the side).
+    let n = win.bands.len().max(1);
+    for (i, ([early, late], color)) in win.bands.iter().enumerate().rev() {
+        let (a, b) = (-(*early as f32) * k, *late as f32 * k);
+        let bh = tall * (0.5 + 0.5 * (n - i) as f32 / n as f32);
+        c.push(piece(
+            &format!("Tier{i}"),
+            [(b - a).max(1.5), bh],
+            [(a + b) / 2.0, y],
+            *color,
+            2.0,
+        ));
+    }
+    // The beat.
+    c.push(piece("Beat", [2.0, tall * 1.25], [0.0, y], env.color("Ground"), 0.0));
+    if let Some(share) = loss {
+        let gw = w * 0.8;
+        let gh = (h * 0.11).max(5.0);
+        let gy = h * 0.32;
+        c.extend(ring("Gauge", [gw + 4.0, gh + 4.0], [0.0, gy], 1.2, env.color("Line2")));
+        c.push(piece("Life", [gw, gh], [0.0, gy], alpha(env.color("Graph.Line"), 0.85), 0.0));
+        let lw = gw * share.clamp(0.0, 1.0);
+        c.push(piece("Lost", [lw, gh], [gw / 2.0 - lw / 2.0, gy], env.color("Danger"), 0.0));
+    }
+    frame("Windows", c)
+}
+
+/// A lane's glyph of `layout` (its receptor's shape), `s` across at `at`.
+fn glyph(layout: &ddi_chart::Layout, lane: usize, s: f32, at: [f32; 2], color: [f32; 4], cx: &mut Cx) -> Actor {
+    let texture = cx.texture(crate::touch_controls::glyphs::SOURCE, 256.0);
+    let mut a = match crate::touch_controls::glyph(layout, lane) {
+        Some(g) => super::prompt_controls::glyph_sprite(g, texture, s, color),
+        None => piece("", [s * 0.7, s * 0.7], [0.0, 0.0], color, s * 0.35),
+    };
+    call(&mut a, "xy", &at);
+    a
+}
+
+/// A color a lane's notes are told apart by in a diagram.
+fn lane_color(env: &Env, lane: usize) -> [f32; 4] {
+    let names = ["Accent", "Gold", "Attack.Line", "Graph.Line", "Danger", "Secondary", "Text", "Muted"];
+    env.color(names[lane % names.len()])
+}
+
+/// Turn: the chart's arrows above, one a lane in its color, and where
+/// each comes in the play below, from the engine's own lane map (Shuffle
+/// one such order: a new one each play).
+pub fn turn(env: &Env, [w, h]: [f32; 2], layout: &ddi_chart::Layout, turn: ddi_engine::transform::Turn, cx: &mut Cx) -> Actor {
+    let n = layout.lane_count().max(1);
+    let lane = (w * 0.9 / n as f32).min(h * 0.3);
+    let s = lane * 0.78;
+    let x = |l: usize| (l as f32 - (n as f32 - 1.0) / 2.0) * lane;
+    let (top, bottom) = (-h * 0.3, h * 0.3);
+    let map = ddi_engine::transform::lane_map(layout, turn, 7);
+    let shuffle = turn == ddi_engine::transform::Turn::Shuffle;
+    let mut c = Vec::new();
+    for (to, &from) in map.iter().enumerate() {
+        let from = usize::from(from);
+        let color = lane_color(env, from);
+        // Its line from where it was to where it comes.
+        let line = if shuffle { alpha(color, 0.35) } else { alpha(color, 0.6) };
+        c.push(bar(&format!("Way{to}"), [x(from), top + s * 0.55], [x(to), bottom - s * 0.55], (s * 0.07).max(1.4), line));
+        // In its new lane: that lane's arrow, in the color it came with.
+        c.push(glyph(layout, to, s, [x(to), bottom], color, cx));
+    }
+    for l in 0..n {
+        c.push(glyph(layout, l, s, [x(l), top], lane_color(env, l), cx));
+    }
+    frame("Turn", c)
+}
+
+/// Scroll action: one lane, its target at the top, notes a beat apart in
+/// time drawn where the engine's scroll action puts them, a faint mark
+/// beside each where it would be at one steady speed.
+pub fn scroll(env: &Env, [w, h]: [f32; 2], action: ddi_engine::ScrollAction, cx: &mut Cx) -> Actor {
+    let layout = ddi_chart::Layout::dance_single();
+    let beats = 6usize;
+    let s = (w * 0.2).min(h * 0.1);
+    let top = -h / 2.0 + s * 0.6;
+    let room = h - s * 1.2;
+    // The farthest any action draws the seventh beat: one scale for all.
+    let far = [
+        ddi_engine::ScrollAction::Normal,
+        ddi_engine::ScrollAction::Boost,
+        ddi_engine::ScrollAction::Brake,
+        ddi_engine::ScrollAction::Wave,
+    ]
+    .iter()
+    .map(|a| a.adjust(beats as f64))
+    .fold(0.0f64, f64::max);
+    let k = room / far.max(1.0) as f32;
+    let mut c = Vec::new();
+    c.push(glyph(&layout, 1, s, [0.0, top], env.color("Secondary"), cx));
+    for d in 1..=beats {
+        let steady = top + d as f32 * k;
+        c.push(piece(&format!("Steady{d}"), [s * 0.5, 1.5], [-s * 1.1, steady], env.color("Line2"), 0.0));
+        let y = top + action.adjust(d as f64) as f32 * k;
+        if y <= h / 2.0 {
+            c.push(glyph(&layout, 1, s * 0.8, [0.0, y], env.color("Accent"), cx));
+        }
+    }
+    frame("Scroll", c)
+}
+
+/// A hold of `s` across from `top` to `bottom` at `x`: its head an arrow,
+/// its body down to its end.
+fn hold_at(env: &Env, name: &str, s: f32, x: f32, top: f32, bottom: f32, cx: &mut Cx) -> Vec<Actor> {
+    let layout = ddi_chart::Layout::dance_single();
+    vec![
+        piece(&format!("{name}.Body"), [s * 0.55, bottom - top], [x, (top + bottom) / 2.0], alpha(env.color("Accent"), 0.45), s * 0.2),
+        glyph(&layout, 1, s, [x, top], env.color("Accent"), cx),
+    ]
+}
+
+/// Holds: by game (Pump's ticked beside dance's), dance (one judgment at
+/// its end), ticked (a judgment at each tick while held).
+pub fn holds(env: &Env, [w, h]: [f32; 2], kind: usize, cx: &mut Cx) -> Actor {
+    let s = (h * 0.22).min(w * 0.14);
+    let (top, bottom) = (-h * 0.34, h * 0.36);
+    let mut c = Vec::new();
+    let good = env.color("Graph.Line");
+    let ticked = |c: &mut Vec<Actor>, x: f32| {
+        for t in 0..4 {
+            let y = top + s * 0.7 + t as f32 * (bottom - top - s * 0.7) / 3.5;
+            c.push(piece(&format!("Tick{x}.{t}"), [s * 0.36, s * 0.36], [x + s * 0.75, y], good, s * 0.18));
+        }
+    };
+    let ended = |c: &mut Vec<Actor>, x: f32| {
+        c.push(piece(&format!("End{x}"), [s * 0.5, s * 0.5], [x + s * 0.8, bottom], good, s * 0.25));
+    };
+    match kind {
+        0 => {
+            c.extend(hold_at(env, "Pump", s, -w * 0.22, top, bottom, cx));
+            ticked(&mut c, -w * 0.22);
+            c.extend(hold_at(env, "Dance", s, w * 0.18, top, bottom, cx));
+            ended(&mut c, w * 0.18);
+        }
+        1 => {
+            c.extend(hold_at(env, "Dance", s, 0.0, top, bottom, cx));
+            ended(&mut c, 0.0);
+        }
+        _ => {
+            c.extend(hold_at(env, "Ticked", s, 0.0, top, bottom, cx));
+            ticked(&mut c, 0.0);
+        }
+    }
+    frame("Holds", c)
+}
+
+/// Life: a bar, or a battery of lives (one gone).
+pub fn life(env: &Env, [w, h]: [f32; 2], battery: bool) -> Actor {
+    if battery {
+        return lives_lost(env, [w, h], 4, 1);
+    }
+    let gw = w * 0.8;
+    let gh = (h * 0.2).max(6.0);
+    let mut c = ring("Gauge", [gw + 4.0, gh + 4.0], [0.0, 0.0], 1.4, env.color("Line2"));
+    let lw = gw * 0.64;
+    c.push(piece("Life", [lw, gh], [-gw / 2.0 + lw / 2.0, 0.0], alpha(env.color("Graph.Line"), 0.85), 0.0));
+    frame("Life", c)
+}
+
+/// A battery of `n` lives.
+pub fn lives(env: &Env, size: [f32; 2], n: usize) -> Actor {
+    lives_lost(env, size, n, 0)
+}
+
+/// `n` lives, the last `lost` of them gone.
+fn lives_lost(env: &Env, [w, h]: [f32; 2], n: usize, lost: usize) -> Actor {
+    let per = n.clamp(1, 5);
+    let rows = n.div_ceil(per);
+    let gap = w * 0.03;
+    let cw = ((w * 0.86 - gap * (per - 1) as f32) / per as f32).min(h * 0.8 / rows as f32 * 0.6);
+    let ch = cw * 1.5;
+    let mut c = Vec::new();
+    for k in 0..n {
+        let (r, col) = (k / per, k % per);
+        let in_row = (n - r * per).min(per);
+        let x = -(in_row as f32 * (cw + gap) - gap) / 2.0 + cw / 2.0 + col as f32 * (cw + gap);
+        let y = -(rows as f32 * (ch + gap) - gap) / 2.0 + ch / 2.0 + r as f32 * (ch + gap);
+        if k + lost >= n {
+            c.extend(ring(&format!("Gone{k}"), [cw, ch], [x, y], 1.4, env.color("Danger")));
+        } else {
+            c.push(piece(&format!("Life{k}"), [cw, ch], [x, y], alpha(env.color("Graph.Line"), 0.85), cw * 0.16));
+        }
+    }
+    frame("Lives", c)
+}
+
+/// The song's line and where an empty life leaves it, by Fail's value:
+/// at once the song ends there; delayed, it plays on, failed; at the end,
+/// the life filled again and the play passes; off, never failed. A room's
+/// When life runs out draws Play on as delayed and Out as at once.
+pub fn fail(env: &Env, [w, h]: [f32; 2], kind: usize) -> Actor {
+    let (x0, x1) = (-w * 0.42, w * 0.42);
+    let at = x0 + (x1 - x0) * 0.42;
+    let y = h * 0.12;
+    let thick = (h * 0.06).max(3.0);
+    let accent = env.color("Accent");
+    let danger = env.color("Danger");
+    let mut c = Vec::new();
+    // The life above the line: emptying to its point.
+    let lh = h * 0.3;
+    let ly = -h * 0.22;
+    let life = alpha(env.color("Graph.Line"), 0.8);
+    c.push(bar("LifeDown", [x0, ly - lh / 2.0], [at, ly + lh / 2.0], thick * 0.6, life));
+    c.push(piece("Empty", [thick * 1.4, thick * 1.4], [at, ly + lh / 2.0], danger, thick * 0.7));
+    match kind {
+        // At once: the song stops there.
+        0 => {
+            c.push(bar("Played", [x0, y], [at, y], thick, accent));
+            c.push(bar("Rest", [at, y], [x1, y], thick * 0.4, alpha(env.color("Line2"), 0.6)));
+            c.push(bar("Stop0", [at - thick * 1.6, y - thick * 1.6], [at + thick * 1.6, y + thick * 1.6], thick * 0.7, danger));
+            c.push(bar("Stop1", [at - thick * 1.6, y + thick * 1.6], [at + thick * 1.6, y - thick * 1.6], thick * 0.7, danger));
+        }
+        // Delayed: failed there, played on to the end.
+        1 => {
+            c.push(bar("Played", [x0, y], [at, y], thick, accent));
+            c.push(bar("Failed", [at, y], [x1, y], thick, alpha(danger, 0.8)));
+            c.push(piece("Mark", [thick * 0.8, thick * 3.0], [at, y], danger, 0.0));
+            c.push(piece("End", [thick * 0.8, thick * 3.0], [x1, y], env.color("Text"), 0.0));
+        }
+        // At the end: filled again, so passed at the end.
+        2 => {
+            c.push(bar("LifeUp", [at, ly + lh / 2.0], [x1, ly - lh * 0.2], thick * 0.6, life));
+            c.push(bar("Played", [x0, y], [x1, y], thick, accent));
+            c.push(piece("Check", [thick * 2.4, thick * 2.4], [x1, y], env.color("Graph.Line"), thick * 1.2));
+        }
+        // Off: never failed.
+        _ => {
+            c.push(bar("Played", [x0, y], [x1, y], thick, accent));
+            c.push(piece("End", [thick * 0.8, thick * 3.0], [x1, y], env.color("Text"), 0.0));
+        }
+    }
+    frame("Fail", c)
+}
+
+/// Score display: the number as the play shows it, the score's points or
+/// the percent.
+pub fn score(env: &Env, [w, h]: [f32; 2], percent: bool) -> Actor {
+    let text = if percent { "98.76%" } else { "7,012,840" };
+    let size = (h * 0.34).min(w * 0.13);
+    let mut t = env.text("Number", &ddi_l10n::UiText::data(text), size, 700, "Text");
+    call(&mut t, "maxwidth", &[w * 0.9]);
+    frame("Score", vec![t])
+}
+
+/// A radar of `spokes` spokes, its shape outlined over them.
+pub fn radar(env: &Env, [w, h]: [f32; 2], spokes: usize) -> Actor {
+    let r = h.min(w) * 0.42;
+    let values = [0.8f32, 0.55, 0.9, 0.4, 0.7, 0.6, 0.85, 0.5];
+    let point = |k: usize, v: f32| {
+        let a = std::f32::consts::TAU * k as f32 / spokes as f32 - std::f32::consts::FRAC_PI_2;
+        [a.cos() * r * v, a.sin() * r * v]
+    };
+    let mut c = Vec::new();
+    for k in 0..spokes {
+        c.push(bar(&format!("Spoke{k}"), [0.0, 0.0], point(k, 1.0), 1.2, env.color("Line2")));
+    }
+    let color = env.color("Radar.Line");
+    for k in 0..spokes {
+        let (a, b) = (point(k, values[k]), point((k + 1) % spokes, values[(k + 1) % spokes]));
+        c.push(bar(&format!("Edge{k}"), a, b, 2.4, color));
+        c.push(piece(&format!("Dot{k}"), [5.0, 5.0], a, color, 2.5));
+    }
+    frame("Radar", c)
+}
+
+/// Without center: a song's Single charts by difficulty (filled), and
+/// those added from its Pump charts (outlined): none, only where Single
+/// has none, or at every one.
+pub fn center(env: &Env, [w, h]: [f32; 2], kind: usize) -> Actor {
+    let n = 5usize;
+    let gap = w * 0.03;
+    let cell = ((w * 0.86 - gap * (n - 1) as f32) / n as f32).min(h * 0.32);
+    let x = |k: usize| (k as f32 - (n as f32 - 1.0) / 2.0) * (cell + gap);
+    let original = [false, true, true, true, false];
+    let mut c = Vec::new();
+    for (k, &has) in original.iter().enumerate() {
+        let y = -h * 0.2;
+        if has {
+            c.push(piece(&format!("Single{k}"), [cell, cell * 0.7], [x(k), y], alpha(env.color("Secondary"), 0.85), 4.0));
+        } else {
+            c.extend(ring(&format!("None{k}"), [cell, cell * 0.7], [x(k), y], 1.0, alpha(env.color("Line2"), 0.5)));
+        }
+        let added = match kind {
+            1 => !has,
+            2 => true,
+            _ => false,
+        };
+        if added {
+            c.extend(ring(&format!("Added{k}"), [cell, cell * 0.7], [x(k), h * 0.22], 2.0, env.color("Accent")));
+        }
+    }
+    frame("Center", c)
+}
+
+/// Room songs ahead: the room's list, a dot a song, those fetched before
+/// they are picked lit: all, the likely next eight, none.
+pub fn ahead(env: &Env, [w, h]: [f32; 2], kind: usize) -> Actor {
+    let (per, rows) = (8usize, 3usize);
+    let s = (w * 0.86 / per as f32).min(h * 0.8 / rows as f32);
+    let lit = match kind {
+        0 => per * rows,
+        1 => 8,
+        _ => 0,
+    };
+    let mut c = Vec::new();
+    for k in 0..per * rows {
+        let (r, col) = (k / per, k % per);
+        let x = (col as f32 - (per as f32 - 1.0) / 2.0) * s;
+        let y = (r as f32 - (rows as f32 - 1.0) / 2.0) * s;
+        let color = if k < lit { env.color("Accent") } else { alpha(env.color("Line2"), 0.6) };
+        c.push(piece(&format!("Song{k}"), [s * 0.62, s * 0.62], [x, y], color, s * 0.31));
+    }
+    frame("Ahead", c)
+}
+
+/// An emote: a small rounded shape in `color`, `s` across at `at`, two
+/// eyes on it.
+fn emote(name: &str, s: f32, at: [f32; 2], color: [f32; 4], round: bool) -> Vec<Actor> {
+    let eye = [0.0, 0.0, 0.0, 0.7];
+    vec![
+        piece(name, [s, s], at, color, if round { s / 2.0 } else { s * 0.22 }),
+        piece(&format!("{name}.Eye0"), [s * 0.14, s * 0.2], [at[0] - s * 0.17, at[1] - s * 0.08], eye, s * 0.07),
+        piece(&format!("{name}.Eye1"), [s * 0.14, s * 0.2], [at[0] + s * 0.17, at[1] - s * 0.08], eye, s * 0.07),
+    ]
+}
+
+/// The chat behind the lanes during play: nothing, its emotes, or its
+/// emotes and messages.
+pub fn chat(env: &Env, [w, h]: [f32; 2], kind: usize) -> Actor {
+    let mut c = vec![piece("Ground", [w, h], [0.0, 0.0], env.color("Play.Field"), 6.0)];
+    let fw = w * 0.36;
+    let s = (h * 0.13).min(w * 0.07);
+    if kind >= 1 {
+        let colors = ["Gold", "Accent", "Graph.Line", "Attack.Line", "Gold"];
+        for (k, (x, y)) in [(-0.38f32, -0.3f32), (0.3, -0.12), (-0.2, 0.28), (0.4, 0.3), (0.02, 0.08)].into_iter().enumerate() {
+            c.extend(emote(&format!("Emote{k}"), s, [w * x, h * y], env.color(colors[k]), k % 2 == 0));
+        }
+    }
+    if kind >= 2 {
+        let line = (h * 0.055).max(3.0);
+        for (k, (x, y, len)) in [(-0.22f32, -0.08f32, 0.36f32), (0.18, 0.1, 0.42), (-0.1, 0.42, 0.3)].into_iter().enumerate() {
+            let x0 = w * x - w * len / 2.0;
+            c.push(piece(&format!("Name{k}"), [w * 0.08, line], [x0 + w * 0.04, h * y], alpha(env.color("Accent"), 0.8), line / 2.0));
+            c.push(piece(&format!("Text{k}"), [w * (len - 0.1), line], [x0 + w * 0.1 + w * (len - 0.1) / 2.0, h * y], alpha(env.color("Text"), 0.6), line / 2.0));
+        }
+    }
+    // The lanes over it, the chat behind them.
+    c.push(piece("Lanes", [fw, h], [0.0, 0.0], alpha(env.color("Ground"), 0.78), 0.0));
+    for l in 0..4 {
+        let x = -fw / 2.0 + (l as f32 + 0.5) * fw / 4.0;
+        c.extend(ring(&format!("Target{l}"), [fw * 0.18, fw * 0.18], [x, -h * 0.36], 1.0, env.color("Secondary")));
+    }
+    frame("Chat", c)
+}
+
+/// Emotes from: one provider's emotes, or four providers'.
+pub fn emotes(env: &Env, [w, h]: [f32; 2], others: bool) -> Actor {
+    let s = (h * 0.3).min(w * 0.16);
+    let mut c = Vec::new();
+    let sets: &[(&str, bool)] = if others {
+        &[("Attack.Line", false), ("Accent", true), ("Graph.Line", false), ("Gold", true)]
+    } else {
+        &[("Attack.Line", false)]
+    };
+    let n = sets.len();
+    for (k, (color, round)) in sets.iter().enumerate() {
+        let x = (k as f32 - (n as f32 - 1.0) / 2.0) * s * 1.4;
+        c.extend(emote(&format!("Set{k}"), s, [x, 0.0], env.color(color), *round));
+    }
+    frame("Emotes", c)
+}
+
+/// Reduced motion: as the device says (a screen with the setting's
+/// mark), on (a menu standing still), off (a menu sliding in).
+pub fn motion(env: &Env, [w, h]: [f32; 2], kind: usize) -> Actor {
+    let mut c = Vec::new();
+    let card = [w * 0.42, h * 0.5];
+    match kind {
+        0 => {
+            c.extend(ring("Screen", [w * 0.62, h * 0.7], [0.0, -h * 0.04], 2.0, env.color("Line2")));
+            c.push(piece("Stand", [w * 0.18, h * 0.06], [0.0, h * 0.38], env.color("Line2"), 2.0));
+            c.push(piece("Card", [card[0] * 0.8, card[1] * 0.6], [0.0, -h * 0.04], alpha(env.color("Secondary"), 0.7), 6.0));
+        }
+        1 => {
+            c.push(piece("Card", card, [0.0, 0.0], alpha(env.color("Secondary"), 0.8), 8.0));
+        }
+        _ => {
+            for k in 0..3 {
+                let y = (k as f32 - 1.0) * card[1] * 0.3;
+                c.push(bar(&format!("Trail{k}"), [-w * 0.44, y], [-w * 0.12, y], 2.5, alpha(env.color("Accent"), 0.3 + 0.2 * k as f32)));
+            }
+            c.push(piece("Card", card, [w * 0.12, 0.0], alpha(env.color("Secondary"), 0.8), 8.0));
+        }
+    }
+    frame("Motion", c)
+}
+
+/// A rung of a song's charts, by difficulty, easiest at the bottom.
+const RUNGS: usize = 4;
+
+/// Charts: a song's charts as rungs, and the chart a player is on through
+/// the stage: the one picked all along, or up and down with their play.
+pub fn ladder(env: &Env, [w, h]: [f32; 2], adaptive: bool) -> Actor {
+    let (x0, x1) = (-w * 0.42, w * 0.42);
+    let y = |r: usize| h * 0.36 - r as f32 * h * 0.72 / (RUNGS - 1) as f32;
+    let mut c = Vec::new();
+    for r in 0..RUNGS {
+        c.push(piece(&format!("Rung{r}"), [x1 - x0, 1.4], [0.0, y(r)], env.color("Line2"), 0.0));
+    }
+    let path: &[(f32, usize)] = if adaptive {
+        &[(0.0, 1), (0.3, 1), (0.3, 2), (0.55, 2), (0.55, 3), (0.72, 3), (0.72, 2), (1.0, 2)]
+    } else {
+        &[(0.0, 1), (1.0, 1)]
+    };
+    let thick = (h * 0.05).max(3.0);
+    for k in 1..path.len() {
+        let (a, b) = (path[k - 1], path[k]);
+        c.push(bar(
+            &format!("Path{k}"),
+            [x0 + (x1 - x0) * a.0, y(a.1)],
+            [x0 + (x1 - x0) * b.0, y(b.1)],
+            thick,
+            env.color("Accent"),
+        ));
+    }
+    frame("Ladder", c)
+}
+
+/// Points: what each place of a stage of sixteen earns, best first, from
+/// the room's own table.
+pub fn points(env: &Env, [w, h]: [f32; 2], awards: &[u64]) -> Actor {
+    let n = awards.len().max(1);
+    let most = awards.iter().copied().max().unwrap_or(1).max(1) as f32;
+    let gap = w * 0.008;
+    let bw = (w * 0.9 - gap * (n - 1) as f32) / n as f32;
+    let base = h * 0.4;
+    let tall = h * 0.8;
+    let mut c = Vec::new();
+    for (k, &a) in awards.iter().enumerate() {
+        let bh = (tall * a as f32 / most).max(2.0);
+        let x = -w * 0.45 + bw / 2.0 + k as f32 * (bw + gap);
+        let color = if k == 0 { env.color("Gold") } else { env.color("Accent") };
+        c.push(piece(&format!("Place{k}"), [bw, bh], [x, base - bh / 2.0], color, bw * 0.2));
+    }
+    c.push(piece("Base", [w * 0.92, 1.5], [0.0, base + 1.0], env.color("Muted"), 0.0));
+    frame("Points", c)
+}
+
+/// A person: a head and shoulders, `s` tall at `at`.
+fn person(name: &str, s: f32, at: [f32; 2], color: [f32; 4]) -> Vec<Actor> {
+    vec![
+        piece(&format!("{name}.Head"), [s * 0.42, s * 0.42], [at[0], at[1] - s * 0.24], color, s * 0.21),
+        piece(&format!("{name}.Body"), [s * 0.7, s * 0.36], [at[0], at[1] + s * 0.24], color, s * 0.16),
+    ]
+}
+
+/// A song: a small card.
+fn song(name: &str, s: f32, at: [f32; 2], color: [f32; 4]) -> Actor {
+    piece(name, [s * 0.9, s * 0.62], at, color, s * 0.1)
+}
+
+/// An arrow from `a` to `b`.
+fn arrow_to(name: &str, a: [f32; 2], b: [f32; 2], thick: f32, color: [f32; 4]) -> Vec<Actor> {
+    let d = [b[0] - a[0], b[1] - a[1]];
+    let len = (d[0] * d[0] + d[1] * d[1]).sqrt().max(0.1);
+    let u = [d[0] / len, d[1] / len];
+    let side = [-u[1], u[0]];
+    let head = thick * 3.0;
+    let back = [b[0] - u[0] * head, b[1] - u[1] * head];
+    vec![
+        bar(name, a, b, thick, color),
+        bar(&format!("{name}.H0"), [back[0] + side[0] * head * 0.6, back[1] + side[1] * head * 0.6], b, thick, color),
+        bar(&format!("{name}.H1"), [back[0] - side[0] * head * 0.6, back[1] - side[1] * head * 0.6], b, thick, color),
+    ]
+}
+
+/// Song choice: the host picks a song; or each player chooses one, and
+/// one of the choices is drawn.
+pub fn choice(env: &Env, [w, h]: [f32; 2], group: bool) -> Actor {
+    let s = (h * 0.34).min(w * 0.16);
+    let mut c = Vec::new();
+    let line = alpha(env.color("Muted"), 0.9);
+    let thick = (s * 0.06).max(1.5);
+    let target = [w * 0.34, 0.0];
+    if group {
+        for k in 0..3 {
+            let y = (k as f32 - 1.0) * h * 0.32;
+            let at = [-w * 0.36, y];
+            c.extend(person(&format!("Player{k}"), s * 0.8, at, env.color("Secondary")));
+            c.push(song(&format!("Chosen{k}"), s * 0.6, [-w * 0.14, y], env.color("Line2")));
+            c.extend(arrow_to(&format!("To{k}"), [-w * 0.06, y], [w * 0.08, y * 0.4], thick, line));
+        }
+        // The draw: a die between the choices and the song drawn.
+        c.extend(ring("Die", [s * 0.6, s * 0.6], [w * 0.14, 0.0], 2.0, env.color("Text")));
+        c.push(piece("Pip", [s * 0.12, s * 0.12], [w * 0.14, 0.0], env.color("Text"), s * 0.06));
+        c.push(song("Drawn", s, target, env.color("Accent")));
+    } else {
+        c.extend(person("Host", s, [-w * 0.3, 0.0], env.color("Gold")));
+        c.extend(arrow_to("Picks", [-w * 0.18, 0.0], [w * 0.2, 0.0], thick, line));
+        c.push(song("Picked", s, target, env.color("Accent")));
+    }
+    frame("Choice", c)
+}
+
+/// Repeats: five stages' songs as letters, by the rule: repeats anywhere,
+/// never twice in a row, or each once in a match.
+pub fn repeats(env: &Env, [w, h]: [f32; 2], kind: usize) -> Actor {
+    let order: [&str; 5] = match kind {
+        0 => ["A", "B", "B", "A", "C"],
+        1 => ["A", "B", "A", "C", "B"],
+        _ => ["A", "B", "C", "D", "E"],
+    };
+    let n = order.len();
+    let gap = w * 0.03;
+    let cell = ((w * 0.86 - gap * (n - 1) as f32) / n as f32).min(h * 0.6);
+    let mut c = Vec::new();
+    for (k, letter) in order.iter().enumerate() {
+        let x = (k as f32 - (n as f32 - 1.0) / 2.0) * (cell + gap);
+        let again = order[..k].contains(letter);
+        let color = if again { env.color("Gold") } else { env.color("Secondary") };
+        c.push(piece(&format!("Stage{k}"), [cell, cell], [x, 0.0], alpha(color, 0.3), cell * 0.16));
+        c.extend(ring(&format!("Edge{k}"), [cell, cell], [x, 0.0], 1.4, color));
+        let mut t = env.text(&format!("Song{k}"), &ddi_l10n::UiText::data(letter), cell * 0.5, 700, "Text");
+        call(&mut t, "xy", &[x, 0.0]);
+        c.push(t);
+    }
+    frame("Repeats", c)
+}
+
+/// If the host leaves: the hosting passed on to another person; or the
+/// room closed for everyone.
+pub fn host_leaves(env: &Env, [w, h]: [f32; 2], close: bool) -> Actor {
+    let s = (h * 0.42).min(w * 0.16);
+    let mut c = Vec::new();
+    let thick = (s * 0.06).max(1.5);
+    // The host going, faded, on the left.
+    c.extend(person("Host", s, [-w * 0.34, 0.0], alpha(env.color("Gold"), 0.35)));
+    if close {
+        for k in 0..3 {
+            let at = [w * (0.02 + 0.16 * k as f32), 0.0];
+            c.extend(person(&format!("Player{k}"), s * 0.8, at, alpha(env.color("Secondary"), 0.3)));
+        }
+        let (a, b) = ([-w * 0.06, -h * 0.36], [w * 0.42, h * 0.36]);
+        c.push(bar("Closed0", a, b, thick * 1.6, env.color("Danger")));
+        c.push(bar("Closed1", [a[0], b[1]], [b[0], a[1]], thick * 1.6, env.color("Danger")));
+    } else {
+        c.extend(arrow_to("Passed", [-w * 0.22, -h * 0.1], [w * 0.02, -h * 0.1], thick, env.color("Gold")));
+        c.extend(person("NewHost", s, [w * 0.16, 0.0], env.color("Gold")));
+        c.extend(person("Player", s * 0.8, [w * 0.36, h * 0.04], env.color("Secondary")));
+    }
+    frame("HostLeaves", c)
+}
+
+/// Who can add songs: the hosts alone, or everyone, a plus over each who
+/// may.
+pub fn who_adds(env: &Env, [w, h]: [f32; 2], everyone: bool) -> Actor {
+    let s = (h * 0.4).min(w * 0.17);
+    let mut c = Vec::new();
+    let who = [("Gold", true), ("Silver", true), ("Secondary", false), ("Secondary", false)];
+    for (k, (color, host)) in who.iter().enumerate() {
+        let x = (k as f32 - 1.5) * w * 0.22;
+        let color = if *color == "Silver" { env.color("Text") } else { env.color(color) };
+        c.extend(person(&format!("Person{k}"), s, [x, h * 0.1], color));
+        if *host || everyone {
+            let y = -h * 0.3;
+            let p = s * 0.32;
+            c.push(piece(&format!("Plus{k}.H"), [p, p * 0.28], [x, y], env.color("Accent"), 1.0));
+            c.push(piece(&format!("Plus{k}.V"), [p * 0.28, p], [x, y], env.color("Accent"), 1.0));
+        }
+    }
+    frame("WhoAdds", c)
+}
+
+/// When the list is full: a full row of songs and a new one: the oldest
+/// leaves to make room, or the new one is refused.
+pub fn when_full(env: &Env, [w, h]: [f32; 2], refuse: bool) -> Actor {
+    let n = 6usize;
+    let s = (w * 0.6 / n as f32).min(h * 0.3);
+    let lx = -w * 0.14;
+    let ly = h * 0.16;
+    let x = |k: usize| lx + (k as f32 - (n as f32 - 1.0) / 2.0) * s * 1.1;
+    let mut c = ring("List", [s * 1.1 * n as f32 + s * 0.3, s * 0.95], [lx, ly], 1.4, env.color("Line2"));
+    let thick = (s * 0.1).max(1.5);
+    let new = [w * 0.38, ly];
+    if refuse {
+        for k in 0..n {
+            c.push(song(&format!("Song{k}"), s, [x(k), ly], env.color("Secondary")));
+        }
+        c.push(song("New", s, new, alpha(env.color("Accent"), 0.5)));
+        let d = s * 0.42;
+        c.push(bar("No0", [new[0] - d, ly - d], [new[0] + d, ly + d], thick * 1.4, env.color("Danger")));
+        c.push(bar("No1", [new[0] - d, ly + d], [new[0] + d, ly - d], thick * 1.4, env.color("Danger")));
+    } else {
+        // The oldest lifted out of the list, the rest moved along, the
+        // new one coming in at the end.
+        let out = [x(0) - s * 0.2, -h * 0.3];
+        c.push(song("Oldest", s, out, alpha(env.color("Secondary"), 0.35)));
+        c.extend(arrow_to("Out", [x(0), ly - s * 0.45], [out[0] + s * 0.1, out[1] + s * 0.4], thick, env.color("Muted")));
+        for k in 1..n {
+            c.push(song(&format!("Song{k}"), s, [x(k - 1), ly], env.color("Secondary")));
+        }
+        c.push(song("New", s, [x(n - 1), ly], env.color("Accent")));
+        c.extend(arrow_to("In", [new[0] + s * 0.3, ly], [x(n - 1) + s * 0.6, ly], thick, env.color("Accent")));
+    }
+    frame("WhenFull", c)
+}
+
+/// Twitch bans: people coming to the room's door; none kept out, those
+/// banned kept out, those banned or blocked kept out.
+pub fn bans(env: &Env, [w, h]: [f32; 2], kind: usize) -> Actor {
+    let s = (h * 0.38).min(w * 0.14);
+    let mut c = vec![piece("Door", [3.0, h * 0.8], [-w * 0.06, 0.0], env.color("Line2"), 0.0)];
+    let thick = (s * 0.06).max(1.5);
+    // Inside, the room's people; outside, those it keeps out.
+    for k in 0..3 {
+        let x = -w * 0.38 + k as f32 * w * 0.1;
+        c.extend(person(&format!("In{k}"), s * 0.8, [x, 0.0], env.color("Secondary")));
+    }
+    let out = match kind {
+        0 => 0,
+        1 => 1,
+        _ => 2,
+    };
+    for k in 0..out {
+        let x = w * 0.12 + k as f32 * w * 0.2;
+        c.extend(person(&format!("Out{k}"), s, [x, 0.0], alpha(env.color("Danger"), 0.8)));
+        let mut sign = piece(&format!("No{k}"), [s * 0.5, s * 0.5], [x, -s * 0.66], env.color("Danger"), s * 0.25);
+        call(&mut sign, "outline", &[thick]);
+        c.push(sign);
+        c.push(bar(&format!("Slash{k}"), [x - s * 0.17, -s * 0.83], [x + s * 0.17, -s * 0.49], thick, env.color("Danger")));
+    }
+    frame("Bans", c)
+}
+
+/// Attack policy: you on the left, three opponents on the right, your
+/// attack to whom the policy picks: the one attacked least (the others
+/// marked), the one who attacked you last, or the top score.
+pub fn policy(env: &Env, [w, h]: [f32; 2], kind: usize) -> Actor {
+    let s = (h * 0.24).min(w * 0.12);
+    let mut c = Vec::new();
+    let me = [-w * 0.36, 0.0];
+    c.extend(person("You", s * 1.2, me, env.color("Accent")));
+    let violet = env.color("Attack.Line");
+    let thick = (s * 0.08).max(1.5);
+    let ys = [-h * 0.32, 0.0, h * 0.32];
+    let target = match kind {
+        0 => 1,
+        1 => 2,
+        _ => 0,
+    };
+    for (k, &y) in ys.iter().enumerate() {
+        let at = [w * 0.3, y];
+        let color = if kind == 2 && k == 0 { env.color("Gold") } else { env.color("Secondary") };
+        c.extend(person(&format!("Rival{k}"), s, at, color));
+        match kind {
+            // Spread: the others already attacked (their marks).
+            0 if k != target => {
+                c.push(piece(&format!("Taken{k}"), [s * 0.3, s * 0.3], [at[0] + s * 0.6, y - s * 0.3], violet, s * 0.06));
+            }
+            // Top score: a bar a score, the top one longest.
+            2 => {
+                let len = s * [1.4, 0.9, 0.6][k];
+                c.push(piece(&format!("Score{k}"), [len, s * 0.16], [at[0] + s * 0.5 + len / 2.0, y], alpha(color, 0.7), 1.0));
+            }
+            _ => {}
+        }
+    }
+    if kind == 1 {
+        // Their attack on you, then yours back.
+        c.extend(arrow_to("Theirs", [w * 0.22, ys[2] + s * 0.3], [me[0] + s * 0.7, s * 0.4], thick, alpha(violet, 0.4)));
+    }
+    c.extend(arrow_to("Yours", [me[0] + s * 0.7, -s * 0.1], [w * 0.3 - s * 0.6, ys[target]], thick * 1.3, violet));
+    frame("Policy", c)
+}

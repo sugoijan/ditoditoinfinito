@@ -263,6 +263,9 @@ pub struct Spec {
     pub columns: usize,
     /// Which of its stills are drawn live too (round CH3).
     pub live: Liveness,
+    /// The most lines a tile's note takes (an Explained tile's sentence,
+    /// round ST5: up to four; elsewhere two).
+    pub notes: usize,
 }
 
 impl Spec {
@@ -547,11 +550,18 @@ impl ChooserDialog {
             .min((room - 12.0 - LABEL) / ph)
             .clamp(0.35, 1.0);
         let picture = [(pw * scale).floor(), (ph * scale).floor()];
-        // A note that needs two lines makes every tile's room for them.
-        let two = self.spec.tiles.iter().any(|t| {
-            !t.note.is_empty() && super::dialog::wrap_lines(&t.note, picture[0] - 8.0, NOTE).len() > 1
-        });
-        self.label_h = if two { LABEL + NOTE_LINE } else { LABEL };
+        // A note that needs more lines makes every tile's room for them,
+        // as many as the spec allows.
+        let lines = self
+            .spec
+            .tiles
+            .iter()
+            .filter(|t| !t.note.is_empty())
+            .map(|t| super::dialog::wrap_lines(&t.note, picture[0] - 8.0, NOTE).len())
+            .max()
+            .unwrap_or(1)
+            .clamp(1, self.spec.notes.max(1));
+        self.label_h = LABEL + (lines - 1) as f32 * NOTE_LINE;
         let tile_h = picture[1] + self.label_h;
         let span = cols as f32 * picture[0] + (cols - 1) as f32 * GAP;
         let x0 = (w - span) / 2.0;
@@ -681,7 +691,8 @@ impl ChooserDialog {
         parts.push(label);
         if !t.note.is_empty() {
             // On as many lines as the tiles have room for.
-            let (most, size) = if self.label_h > LABEL { (2, NOTE) } else { (1, 11.0) };
+            let most = 1 + ((self.label_h - LABEL) / NOTE_LINE).round() as usize;
+            let size = if most > 1 { NOTE } else { 11.0 };
             let lines = super::dialog::wrap_lines(&t.note, pw - 8.0, size);
             let shown = lines.len().min(most);
             for (j, l) in lines.iter().take(most).enumerate() {

@@ -1067,6 +1067,37 @@ impl RoomPart {
     }
 }
 
+/// Each value's sentence of a room's rule or setting, or When you host's,
+/// by its key (`rule.charts`), in its values' order: the words its row
+/// says under it for that value (the Rules pop-up's lines), for the
+/// Explained chooser (round ST5, `super::options_explained`); `None` for a
+/// key without them.
+pub fn explains(model: &super::options_model::OptionsModel, key: &str) -> Option<Vec<String>> {
+    let s = |t: UiText| String::from(t);
+    Some(match key.strip_prefix("rule.")? {
+        "charts" => Charts::ALL.iter().map(|c| s(room_screen::charts_about(*c))).collect(),
+        "easiest" => vec![s(m::rules_life_out_about_play_on()), s(m::rules_life_out_about_out())],
+        "points" => PointsBias::ALL.iter().map(|p| s(room_screen::points_about(*p))).collect(),
+        "choice" => vec![s(m::rules_choice_host_about()), s(m::rules_choice_group_about())],
+        "repeats" => Repeats::ALL
+            .iter()
+            .map(|r| s(m::rules_repeats_about(room_screen::repeats_id(*r))))
+            .collect(),
+        "host_leaves" => vec![host_leaves_about(HostLeaves::PassOn), host_leaves_about(HostLeaves::Close)],
+        "who_adds" => {
+            // The list's rules this row is about: the room's, else When
+            // you host's.
+            let list = match &model.room {
+                Some(part) => part.room.borrow().song_list_rules(),
+                None => model.settings.host_defaults().list,
+            };
+            vec![list_note(WhoAdds::Hosts, list), list_note(WhoAdds::Everyone, list)]
+        }
+        "policy" => Targeting::ALL.iter().map(|t| s(room_screen::policy_about(*t))).collect(),
+        _ => return None,
+    })
+}
+
 /// What the room does when its host leaves, in a sentence.
 fn host_leaves_about(p: HostLeaves) -> String {
     match p {

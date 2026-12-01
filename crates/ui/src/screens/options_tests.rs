@@ -2779,7 +2779,9 @@ fn a_cards_picture_is_its_choosers_still_a_drawing_or_its_words() {
     assert_eq!(kind(&r, "ddi.words"), "drawn");
     assert_eq!(kind(&r, "lyrics"), "drawn");
     assert_eq!(kind(&r, "ghost"), "drawn-off");
-    assert_eq!(kind(&r, "field_place"), "words");
+    // Round ST5: Field position a drawing; Background videos words alone.
+    assert_eq!(kind(&r, "field_place"), "drawn");
+    assert_eq!(kind(&r, "video"), "words");
     // The stills asked of the shell as a chooser's are, one a row, at the
     // chooser's natural size; the cards fill in as they come.
     let asked = r
@@ -3363,4 +3365,64 @@ fn picture_backlog() {
     for ((section, id), (label, kind)) in seen {
         println!("{section}\t{id}\t{label}\t{kind}");
     }
+}
+
+
+/// Every Explained row (round ST5) in every world the record knows opens
+/// its tiles, one a choice, each with its sentence (but the numbers that
+/// say themselves), its card showing its diagram where it has one.
+#[test]
+fn every_explained_row_opens_a_tile_a_choice_with_its_sentence() {
+    use super::options_explained::{Diagram, diagram};
+    let mut opened = std::collections::BTreeSet::new();
+    for m in super::options_levels::tests::fullest() {
+        let d = m.data_at(Level::Advanced);
+        for o in d.sections.iter().flat_map(|s| &s.options) {
+            let Some(kind) = diagram(&o.id) else {
+                continue;
+            };
+            if o.also.is_some() || o.values().len() < 2 {
+                continue;
+            }
+            assert!(d.choosers.contains(&o.id), "{}: no chooser", o.id);
+            let Some(super::options_choosers::Entry::Tiles(spec)) = super::options_choosers::entry(&m, &o.id) else {
+                panic!("{}: no Explained chooser", o.id);
+            };
+            assert_eq!(spec.tiles.len(), o.values().len(), "{}", o.id);
+            // A number says itself; Judge and Life difficulty say their
+            // ruleset's own level; Language its first choice.
+            let quiet = ["lives", "danoni.range", "judge", "life", "language"];
+            if !quiet.contains(&o.id.as_str()) {
+                assert!(
+                    spec.tiles.iter().all(|t| !t.note.is_empty()),
+                    "{}: a tile without its sentence",
+                    o.id
+                );
+            }
+            let rows: Vec<_> = d.sections.iter().flat_map(|s| s.options.iter().cloned()).collect();
+            let card = super::options_choosers::current_in(&m, &o.id, &rows);
+            assert_eq!(card.is_some(), kind == Diagram::Drawn, "{}: its card's picture", o.id);
+            opened.insert(o.id.clone());
+        }
+    }
+    for id in [
+        "ddi.difficulty",
+        "turn",
+        "scroll_action",
+        "ruleset",
+        "judge",
+        "ddi.score",
+        "chart_ratings",
+        "room_ahead",
+        "language",
+        "host.charts",
+        "host.points",
+        "host.who_adds",
+        "host.twitch_bans",
+    ] {
+        assert!(opened.contains(id), "{id} not opened: {opened:?}");
+    }
+    // The start prompt's rows step as before.
+    let m = OptionsModel::new(Settings::default(), World::default());
+    assert!(super::options_choosers::spec(&m, "turn").is_none());
 }
