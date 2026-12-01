@@ -23,6 +23,7 @@ use super::chooser::{DrawFn, Liveness, MovingFn, Picture, Spec, StillPicture, Ti
 use super::data::OptionDef;
 use super::frame;
 use super::options_cards_art::{alpha, piece, ring};
+use super::options_choosers::Make;
 use super::options_model::OptionsModel;
 use crate::look::call;
 use crate::screen::Cx;
@@ -35,8 +36,9 @@ pub fn is_picture(id: &str) -> bool {
     ) || id.starts_with("pad_style.")
 }
 
-/// Row `id`'s chooser from `rows` (the rows shown).
-pub fn spec(model: &OptionsModel, id: &str, rows: &[OptionDef]) -> Option<Spec> {
+/// Row `id`'s chooser from `rows` (the rows shown), with the tiles `make`
+/// says.
+pub fn spec(model: &OptionsModel, id: &str, rows: &[OptionDef], make: Make) -> Option<Spec> {
     if !is_picture(id) {
         return None;
     }
@@ -47,14 +49,14 @@ pub fn spec(model: &OptionsModel, id: &str, rows: &[OptionDef]) -> Option<Spec> 
         .clone();
     let n = row.values().len();
     let at = model.previewer();
-    let each: Vec<crate::state::settings::Settings> = (0..n).map(|i| at(id, i)).collect();
+    // The values whose tiles are made, each with the settings it gives.
+    let wanted: Vec<usize> = (0..n).filter(|&i| make.wants(&row, i)).collect();
+    let each = || wanted.iter().map(|&i| at(id, i));
     let drawn = |d: DrawFn| Picture::Drawn(d);
     let (picture, columns, live, pictures): ([f32; 2], usize, Liveness, Vec<Picture>) = match id {
         "background_frame" => {
-            let pictures = each
-                .iter()
-                .map(|s| {
-                    let mut s = s.clone();
+            let pictures = each()
+                .map(|mut s| {
                     // The player's look, or the default one where it is
                     // Off: a picture to fit, whichever it is.
                     if s.generated_background.look().is_none() {
@@ -74,14 +76,16 @@ pub fn spec(model: &OptionsModel, id: &str, rows: &[OptionDef]) -> Option<Spec> 
             ([290.0, 134.0], 4, Liveness::Stills, pictures)
         }
         "opponent_fields" => {
-            let pictures = (0..n)
-                .map(|i| drawn(Rc::new(move |env, size, _| opponents(env, size, i == 1))))
+            let pictures = wanted
+                .iter()
+                .map(|&i| drawn(Rc::new(move |env, size, _| opponents(env, size, i == 1))))
                 .collect();
             ([400.0, 225.0], 2, Liveness::Stills, pictures)
         }
         "chat_style" => {
-            let pictures = (0..n)
-                .map(|i| {
+            let pictures = wanted
+                .iter()
+                .map(|&i| {
                     let m: MovingFn = Rc::new(move |env, size, t, _| chat_moving(env, size, i == 1, t));
                     Picture::Moving(m)
                 })
@@ -90,8 +94,7 @@ pub fn spec(model: &OptionsModel, id: &str, rows: &[OptionDef]) -> Option<Spec> 
         }
         "hand_layout" | "field_place" => {
             let hand = id == "hand_layout";
-            let pictures = each
-                .iter()
+            let pictures = each()
                 .map(|s| {
                     let field = s.hand_layout.field().unwrap_or(s.field_place).center();
                     let frame = hand.then(|| s.hand_frame());
@@ -106,8 +109,9 @@ pub fn spec(model: &OptionsModel, id: &str, rows: &[OptionDef]) -> Option<Spec> 
         }
         "bind_layout" => {
             let layouts = model.bind_layouts();
-            let pictures = (0..n)
-                .map(|i| {
+            let pictures = wanted
+                .iter()
+                .map(|&i| {
                     let layout = layouts.get(i).cloned().unwrap_or_else(ddi_chart::Layout::dance_single);
                     drawn(Rc::new(move |env, size, cx| targets(env, size, &layout, cx)))
                 })
@@ -118,8 +122,9 @@ pub fn spec(model: &OptionsModel, id: &str, rows: &[OptionDef]) -> Option<Spec> 
             // A controller's Button hints.
             let j: usize = id.strip_prefix("pad_style.")?.parse().ok()?;
             let families = model.pad_style_families(j)?;
-            let pictures = (0..n)
-                .map(|i| {
+            let pictures = wanted
+                .iter()
+                .map(|&i| {
                     let family = families.get(i).copied().unwrap_or(crate::controller_hints::Family::Generic);
                     drawn(Rc::new(move |env, size, cx| face_buttons(env, size, family, cx)))
                 })
@@ -127,10 +132,10 @@ pub fn spec(model: &OptionsModel, id: &str, rows: &[OptionDef]) -> Option<Spec> 
             ([280.0, 120.0], 4, Liveness::Stills, pictures)
         }
     };
-    let tiles = pictures
-        .into_iter()
-        .enumerate()
-        .map(|(i, picture)| Tile::of(&row, i, String::new(), picture))
+    let tiles = wanted
+        .iter()
+        .zip(pictures)
+        .map(|(&i, picture)| Tile::of(&row, i, String::new(), picture))
         .collect();
     Some(Spec {
         live,

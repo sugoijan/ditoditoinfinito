@@ -21,7 +21,7 @@ use ddi_platform::storage::{self, MemoryStore};
 
 use super::Env;
 use super::chooser::{Picture, Spec, StillPicture};
-use super::data::{OptionDef, Platform};
+use super::data::Platform;
 use super::dial::{DialPicture, DialSpec};
 use super::options::CardPicture;
 use super::options_choosers::{self as ch, Entry};
@@ -294,7 +294,6 @@ fn record() -> (Vec<String>, Vec<String>) {
         for level in [Level::Advanced, Level::Basic] {
             let advanced = level == Level::Advanced;
             let d = model.borrow().data_at(level);
-            let rows: Vec<OptionDef> = d.sections.iter().flat_map(|s| s.options.clone()).collect();
             for s in &d.sections {
                 for o in &s.options {
                     let at = format!("{name}\t{level:?}\t{}\t{}", s.id, o.id);
@@ -315,7 +314,7 @@ fn record() -> (Vec<String>, Vec<String>) {
                             None => "-".to_string(),
                             Some(spec) => draws.spec(&format!("{at}.prompt"), &spec),
                         };
-                        let card = draws.card(&at, pictures(&o.id, &rows));
+                        let card = draws.card(&at, pictures(&o.id, &d.sections));
                         (kind, entry, prompt, card)
                     });
                     out.push(format!(

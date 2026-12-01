@@ -40,6 +40,7 @@ use ddi_l10n::msg::options as m;
 
 use super::chooser::{DrawFn, Picture, Spec, Tile};
 use super::data::OptionDef;
+use super::options_choosers::Make;
 use super::options_explained_art as art;
 use super::options_model::OptionsModel;
 use crate::state::settings::Settings;
@@ -73,8 +74,9 @@ enum Says {
 enum Draws {
     /// A drawing a value, made from its index.
     Each(fn(usize) -> DrawFn),
-    /// Every value's, made from the model and the row.
-    Made(fn(&OptionsModel, &str, &OptionDef) -> Vec<Option<DrawFn>>),
+    /// Every value's, made from the model and the row (those `Make` says,
+    /// the rest `None`).
+    Made(fn(&OptionsModel, &str, &OptionDef, Make) -> Vec<Option<DrawFn>>),
     /// None ([`Diagram::None`]): the sentence says it all.
     Nothing,
 }
@@ -414,8 +416,8 @@ pub fn keys() -> Vec<&'static str> {
 }
 
 /// Row `id`'s Explained chooser from `rows` (the rows shown), where it is
-/// one and has two choices or more.
-pub fn spec(model: &OptionsModel, id: &str, rows: &[OptionDef]) -> Option<Spec> {
+/// one and has two choices or more, with the tiles `make` says.
+pub fn spec(model: &OptionsModel, id: &str, rows: &[OptionDef], make: Make) -> Option<Spec> {
     let entry = row_of(id)?;
     let row = rows
         .iter()
@@ -432,11 +434,14 @@ pub fn spec(model: &OptionsModel, id: &str, rows: &[OptionDef]) -> Option<Spec> 
     };
     let (picture, columns) = entry.size;
     let drawings: Vec<Option<DrawFn>> = match entry.draws {
-        Draws::Each(each) => (0..n).map(|i| Some(each(i))).collect(),
-        Draws::Made(made) => made(model, key, &row),
+        Draws::Each(each) => (0..n)
+            .map(|i| make.wants(&row, i).then(|| each(i)))
+            .collect(),
+        Draws::Made(made) => made(model, key, &row, make),
         Draws::Nothing => vec![None; n],
     };
     let tiles = (0..n)
+        .filter(|&i| make.wants(&row, i))
         .map(|i| {
             let note = sentences.get(i).cloned().unwrap_or_default();
             let picture = match drawings.get(i).cloned().flatten() {
@@ -575,7 +580,7 @@ fn ruleset_of(s: &Settings, danoni: bool) -> Ruleset {
 /// The windows around the beat (Timing difficulty, a room's and When you
 /// host's too, Judge difficulty, Ruleset, Dancing☆Onigiri's Judge range),
 /// from each value's ruleset's own table.
-fn windows(model: &OptionsModel, key: &str, row: &OptionDef) -> Vec<Option<DrawFn>> {
+fn windows(model: &OptionsModel, key: &str, row: &OptionDef, make: Make) -> Vec<Option<DrawFn>> {
     let n = row.values().len();
     let tables: Vec<(art::Windows, Option<f32>)> = if key == "rule.difficulty" {
         ddi_engine::rules::ddi::Difficulty::ALL
@@ -599,26 +604,31 @@ fn windows(model: &OptionsModel, key: &str, row: &OptionDef) -> Vec<Option<DrawF
             })
             .collect()
     };
+    // Every value's table, for the widest window they draw to.
     let widest = tables.iter().map(|(w, _)| w.widest()).fold(0.0f64, f64::max);
     tables
         .into_iter()
-        .map(|(w, loss)| {
+        .enumerate()
+        .map(|(i, (w, loss))| {
             let d: DrawFn = Rc::new(move |env, size, _| art::windows(env, size, &w, widest, loss));
-            Some(d)
+            make.wants(row, i).then_some(d)
         })
         .collect()
 }
 
 /// Where each lane's arrows go, in each value's style's layout.
-fn turns(model: &OptionsModel, _: &str, row: &OptionDef) -> Vec<Option<DrawFn>> {
-    let n = row.values().len();
-    let s = settings_each(model, &row.id, n);
-    (0..n)
+fn turns(model: &OptionsModel, _: &str, row: &OptionDef, make: Make) -> Vec<Option<DrawFn>> {
+    let at = model.previewer();
+    (0..row.values().len())
         .map(|i| {
-            let layout = ddi_chart::Layout::builtin(&s[i].style)
+            if !make.wants(row, i) {
+                return None;
+            }
+            let s = at(&row.id, i);
+            let layout = ddi_chart::Layout::builtin(&s.style)
                 .filter(|l| l.lane_count() <= 8)
                 .unwrap_or_else(ddi_chart::Layout::dance_single);
-            let turn = s[i].transform.turn;
+            let turn = s.transform.turn;
             let d: DrawFn = Rc::new(move |env, size, cx| art::turn(env, size, &layout, turn, cx));
             Some(d)
         })
@@ -626,12 +636,14 @@ fn turns(model: &OptionsModel, _: &str, row: &OptionDef) -> Vec<Option<DrawFn>> 
 }
 
 /// Evenly timed notes where each value's scroll action draws them.
-fn scrolls(model: &OptionsModel, _: &str, row: &OptionDef) -> Vec<Option<DrawFn>> {
-    let n = row.values().len();
-    let s = settings_each(model, &row.id, n);
-    (0..n)
+fn scrolls(model: &OptionsModel, _: &str, row: &OptionDef, make: Make) -> Vec<Option<DrawFn>> {
+    let at = model.previewer();
+    (0..row.values().len())
         .map(|i| {
-            let action = s[i].scroll_action;
+            if !make.wants(row, i) {
+                return None;
+            }
+            let action = at(&row.id, i).scroll_action;
             let d: DrawFn = Rc::new(move |env, size, cx| art::scroll(env, size, action, cx));
             Some(d)
         })

@@ -833,7 +833,7 @@ const ANNOUNCER_EVERY: f64 = 1.2;
 /// (`super::options_choosers::current_in`); an On/Off row's drawing and a
 /// dial's picture (round ST4).
 pub fn pictures(model: Rc<RefCell<OptionsModel>>) -> super::options::PicturesFn {
-    Rc::new(move |id, rows| super::options_choosers::card(&model.borrow(), id, rows))
+    Rc::new(move |id, sections| super::options_choosers::card(&model.borrow(), id, sections))
 }
 
 /// The experimental settings screen's store over Options' `model`, for a

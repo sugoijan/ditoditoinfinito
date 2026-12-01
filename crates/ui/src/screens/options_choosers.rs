@@ -33,7 +33,7 @@ use ddi_l10n::msg::options as m;
 
 use super::Env;
 use super::chooser::{Group, Liveness, Picture, Spec, StillPicture, Tile};
-use super::data::OptionDef;
+use super::data::{OptionDef, OptionSection};
 use super::options::CardPicture;
 use super::options_model::OptionsModel;
 use crate::look::{call, quad};
@@ -114,7 +114,7 @@ pub fn entry(model: &OptionsModel, id: &str) -> Option<Entry> {
         Some(kind) => {
             let ids = reads(kind, id);
             let rows: Vec<OptionDef> = model.rows_by_id(&ids).collect();
-            spec_any(model, kind, id, &rows).map(Entry::Tiles)
+            spec_any(model, kind, id, &rows, Make::All).map(Entry::Tiles)
         }
         None => None,
     }
@@ -153,7 +153,25 @@ pub fn spec(model: &OptionsModel, id: &str) -> Option<Spec> {
     }
     let ids = reads(kind, id);
     let rows: Vec<OptionDef> = model.rows_by_id(&ids).collect();
-    spec_in(model, kind, id, &rows)
+    spec_in(model, kind, id, &rows, Make::All)
+}
+
+/// Which of a chooser's tiles are made: every one (the chooser), or only
+/// row `id`'s chosen value's (a card's picture, [`current_in`]).
+#[derive(Clone, Copy)]
+pub enum Make<'a> {
+    All,
+    Chosen(&'a str),
+}
+
+impl Make<'_> {
+    /// Whether the tile of `row`'s value `i` is made.
+    pub fn wants(self, row: &OptionDef, i: usize) -> bool {
+        match self {
+            Make::All => true,
+            Make::Chosen(id) => row.id == id && i == row.index,
+        }
+    }
 }
 
 /// Every row a chooser of `kind` opened from row `id` reads, made at once.
@@ -182,7 +200,7 @@ pub fn current_in(model: &OptionsModel, id: &str, rows: &[OptionDef]) -> Option<
         }
         _ => false,
     };
-    let spec = spec_any(model, kind, id, rows)?;
+    let spec = spec_any(model, kind, id, rows, Make::Chosen(id))?;
     let g = spec.groups.iter().position(|g| g.id == id)?;
     let chosen = spec.groups[g].chosen;
     let picture = spec.picture;
@@ -202,11 +220,23 @@ pub fn current_in(model: &OptionsModel, id: &str, rows: &[OptionDef]) -> Option<
     Some((tile, picture))
 }
 
-/// What row `id`'s card shows of its current choice, from `rows` (the
-/// rows Settings shows now): a dial's picture, an On/Off row's drawing
-/// (round ST4), else its chooser's tile ([`current_in`]).
-pub fn card(model: &OptionsModel, id: &str, rows: &[OptionDef]) -> Option<CardPicture> {
-    match kind(model, id)? {
+/// What row `id`'s card shows of its current choice, from the rows of
+/// `sections` (those Settings shows now): a dial's picture, an On/Off
+/// row's drawing (round ST4), else its chooser's tile ([`current_in`]).
+pub fn card(model: &OptionsModel, id: &str, sections: &[OptionSection]) -> Option<CardPicture> {
+    let kind = kind(model, id)?;
+    // The rows it reads, in the order shown (a second showing too).
+    let ids = reads(kind, id);
+    let rows: Vec<OptionDef> = sections
+        .iter()
+        .flat_map(|s| &s.options)
+        .filter(|o| ids.contains(&o.id.as_str()))
+        .cloned()
+        .collect();
+    #[cfg(test)]
+    ROWS_CLONED.set(ROWS_CLONED.get() + rows.len());
+    let rows = &rows[..];
+    match kind {
         Kind::Dial => {
             let (picture, value, natural) = super::options_dials::current(model, id, rows)?;
             Some(CardPicture::Dial {
@@ -266,27 +296,47 @@ pub fn switch_art(model: &OptionsModel, id: &str) -> Option<super::options_cards
     super::options_cards_art::switch(id, model.skin_is_bundled())
 }
 
-/// Row `id`'s chooser of tiles, Settings' On/Off ones included.
-fn spec_any(model: &OptionsModel, kind: Kind, id: &str, rows: &[OptionDef]) -> Option<Spec> {
-    match kind {
-        Kind::Switch => switch_spec(model, id, rows),
-        Kind::Explained => super::options_explained::spec(model, id, rows),
-        Kind::Pictures => super::options_pictures::spec(model, id, rows),
+#[cfg(test)]
+thread_local! {
+    /// How many tiles the choosers made ([`spec_any`]), for the tests that
+    /// count them.
+    pub(crate) static TILES_MADE: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+    /// How many rows the cards' pictures copied ([`card`]).
+    pub(crate) static ROWS_CLONED: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+}
+
+/// Row `id`'s chooser of tiles, Settings' On/Off ones included, with the
+/// tiles `make` says.
+fn spec_any(
+    model: &OptionsModel,
+    kind: Kind,
+    id: &str,
+    rows: &[OptionDef],
+    make: Make,
+) -> Option<Spec> {
+    let spec = match kind {
+        Kind::Switch => switch_spec(model, id, rows, make),
+        Kind::Explained => super::options_explained::spec(model, id, rows, make),
+        Kind::Pictures => super::options_pictures::spec(model, id, rows, make),
         Kind::Dial => None,
-        _ => spec_in(model, kind, id, rows),
-    }
+        _ => spec_in(model, kind, id, rows, make),
+    };
+    #[cfg(test)]
+    TILES_MADE.set(TILES_MADE.get() + spec.as_ref().map_or(0, |s| s.tiles.len()));
+    spec
 }
 
 /// An On/Off row's chooser: two tiles, Off then On (Play then Watch),
 /// each its side's drawing and a line of what it means; `None` where the
 /// row is not two values.
-fn switch_spec(model: &OptionsModel, id: &str, rows: &[OptionDef]) -> Option<Spec> {
+fn switch_spec(model: &OptionsModel, id: &str, rows: &[OptionDef], make: Make) -> Option<Spec> {
     let row = rows.iter().find(|r| r.is_home(id))?;
     let art = switch_art(model, id)?;
     if row.values().len() != 2 {
         return None;
     }
     let tiles = (0..2)
+        .filter(|&i| make.wants(row, i))
         .map(|i| {
             let picture = Picture::Drawn(super::options_cards_art::side(art, i == 1));
             Tile::of(row, i, art.line(i == 1), picture)
@@ -300,8 +350,15 @@ fn switch_spec(model: &OptionsModel, id: &str, rows: &[OptionDef]) -> Option<Spe
 /// shape).
 const SWITCH_PICTURE: [f32; 2] = [340.0, 400.0];
 
-/// Row `id`'s chooser from `rows` (those it reads; [`spec`]).
-fn spec_in(model: &OptionsModel, kind: Kind, id: &str, rows: &[OptionDef]) -> Option<Spec> {
+/// Row `id`'s chooser from `rows` (those it reads; [`spec`]), with the
+/// tiles `make` says.
+fn spec_in(
+    model: &OptionsModel,
+    kind: Kind,
+    id: &str,
+    rows: &[OptionDef],
+    make: Make,
+) -> Option<Spec> {
     let row = |id: &str| {
         rows.iter()
             .find(|r| r.is_home(id))
@@ -341,6 +398,9 @@ fn spec_in(model: &OptionsModel, kind: Kind, id: &str, rows: &[OptionDef]) -> Op
             spec.picture = ARROWS_PICTURE;
             spec.live = Liveness::Focused;
             for (i, label) in main.values().iter().enumerate() {
+                if !make.wants(&main, i) {
+                    continue;
+                }
                 let key = if pump {
                     model.pump_arrows_skin(i)
                 } else {
@@ -377,6 +437,9 @@ fn spec_in(model: &OptionsModel, kind: Kind, id: &str, rows: &[OptionDef]) -> Op
             spec.columns = 3;
             spec.live = Liveness::All;
             for (i, label) in main.values().iter().enumerate() {
+                if !make.wants(&main, i) {
+                    continue;
+                }
                 spec.tiles.push(Tile {
                     group: 0,
                     value: i,
@@ -413,6 +476,9 @@ fn spec_in(model: &OptionsModel, kind: Kind, id: &str, rows: &[OptionDef]) -> Op
                 values.sort_unstable();
             }
             for i in values {
+                if !make.wants(&bright, i) {
+                    continue;
+                }
                 spec.tiles.push(Tile {
                     group: 0,
                     value: i,
@@ -422,6 +488,9 @@ fn spec_in(model: &OptionsModel, kind: Kind, id: &str, rows: &[OptionDef]) -> Op
                 });
             }
             for (i, label) in filter.values().iter().enumerate() {
+                if !make.wants(&filter, i) {
+                    continue;
+                }
                 spec.tiles.push(Tile {
                     group: 1,
                     value: i,
@@ -443,6 +512,9 @@ fn spec_in(model: &OptionsModel, kind: Kind, id: &str, rows: &[OptionDef]) -> Op
             // The rows some choice changes: marked in every tile alike.
             let rows = Rc::new(rows_changed(&notes, &cuts));
             for ((i, label), mut settings) in main.values().iter().enumerate().zip(previews) {
+                if !make.wants(&main, i) {
+                    continue;
+                }
                 // The phrase is Single's, read downwards.
                 settings.style = "dance-single".into();
                 settings.reverse = false;
@@ -470,6 +542,9 @@ fn spec_in(model: &OptionsModel, kind: Kind, id: &str, rows: &[OptionDef]) -> Op
             spec.picture = [290.0, 400.0];
             spec.columns = 4;
             for (i, label) in main.values().iter().enumerate() {
+                if !make.wants(&main, i) {
+                    continue;
+                }
                 let words = model.preview_settings_with(id, i).judgment_words.words();
                 spec.tiles.push(Tile {
                     group: 0,
@@ -504,6 +579,9 @@ fn spec_in(model: &OptionsModel, kind: Kind, id: &str, rows: &[OptionDef]) -> Op
                     ..one(rid, r.index)
                 });
                 for (i, label) in r.values().iter().enumerate() {
+                    if !make.wants(&r, i) {
+                        continue;
+                    }
                     let s = model.preview_settings_with(rid, i);
                     let layout = layout.clone();
                     spec.tiles.push(Tile {
@@ -534,6 +612,9 @@ fn spec_in(model: &OptionsModel, kind: Kind, id: &str, rows: &[OptionDef]) -> Op
                 Liveness::Focused
             };
             for (i, label) in main.values().iter().enumerate() {
+                if !make.wants(&main, i) {
+                    continue;
+                }
                 let mut settings = model.preview_settings_with(id, i);
                 settings.style = "dance-single".into();
                 settings.reverse = false;
@@ -557,6 +638,9 @@ fn spec_in(model: &OptionsModel, kind: Kind, id: &str, rows: &[OptionDef]) -> Op
             spec.columns = 3;
             spec.live = Liveness::Focused;
             for (i, label) in main.values().iter().enumerate() {
+                if !make.wants(&main, i) {
+                    continue;
+                }
                 let s = model.preview_settings_with(id, i);
                 let (style, size) = (s.cursor_style, s.cursor_size);
                 spec.tiles.push(Tile {
@@ -578,6 +662,9 @@ fn spec_in(model: &OptionsModel, kind: Kind, id: &str, rows: &[OptionDef]) -> Op
             spec.columns = 3;
             spec.live = Liveness::Focused;
             for (i, label) in main.values().iter().enumerate() {
+                if !make.wants(&main, i) {
+                    continue;
+                }
                 let mut settings = model.preview_settings_with(id, i);
                 let picture = if settings.generated_background.look().is_none() {
                     if id == "generated_palette" {

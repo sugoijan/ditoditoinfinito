@@ -477,26 +477,23 @@ impl OptionsScreen {
     /// one, else a switch's drawing.
     pub(super) fn make_pictures(&mut self) {
         let mut art = HashMap::new();
-        let rows: Vec<OptionDef> = self
-            .data
-            .sections
-            .iter()
-            .flat_map(|s| s.options.iter().cloned())
-            .collect();
         for o in self.options() {
             if art.contains_key(&o.id) {
                 continue;
             }
-            if let Some(a) = self.art_of(o, &rows) {
+            if let Some(a) = self.art_of(o) {
                 art.insert(o.id.clone(), a);
             }
         }
         self.pics.art = art;
         // The home's: the arrows' (in their home).
-        self.pics.home = rows
+        self.pics.home = self
+            .data
+            .sections
             .iter()
+            .flat_map(|s| &s.options)
             .find(|o| o.is_home(HOME_PICTURE))
-            .and_then(|o| self.art_of(o, &rows))
+            .and_then(|o| self.art_of(o))
             .filter(|a| matches!(a, Art::Still { .. }));
         // Every section's (round ST4): a drawing of the 2D pass of a
         // current choice (`options_tree::Branch::picture`), nothing for
@@ -509,22 +506,21 @@ impl OptionsScreen {
                 let ids = super::super::options_tree::branch(&sec.id)?.picture;
                 ids.iter().find_map(|id| {
                     let o = sec.options.iter().find(|o| o.is_home(id))?;
-                    let a = self.art_of(o, &rows)?;
+                    let a = self.art_of(o)?;
                     matches!(a, Art::Drawn { .. }).then(|| (sec.id.clone(), a))
                 })
             })
             .collect();
     }
 
-    /// What row `o`'s card shows of its choice, from `rows` (every row
-    /// shown).
-    fn art_of(&self, o: &OptionDef, rows: &[OptionDef]) -> Option<Art> {
+    /// What row `o`'s card shows of its choice, from the rows shown.
+    fn art_of(&self, o: &OptionDef) -> Option<Art> {
         use super::CardPicture;
         let picture = self
             .pictures
             .as_ref()
             .filter(|_| self.data.choosers.contains(&o.id))
-            .and_then(|f| f(&o.id, rows));
+            .and_then(|f| f(&o.id, &self.data.sections));
         let still = |id: &str, sp: chooser::StillPicture, natural: [f32; 2]| {
             let over = sp.over.clone();
             Art::Still {

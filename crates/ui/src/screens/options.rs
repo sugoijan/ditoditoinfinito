@@ -35,7 +35,7 @@ use std::rc::Rc;
 use ddi_actor::{Actor, Kind, Sprite};
 use ddi_l10n::msg::{common, options as m};
 
-use super::data::{OptionDef, OptionKind, OptionsData};
+use super::data::{OptionDef, OptionKind, OptionSection, OptionsData};
 use super::{Env, frame, ground, header, left, right};
 use crate::gesture::Gesture;
 use crate::hit;
@@ -74,10 +74,10 @@ pub const PREVIEW_ITEM: &str = "Link.Preview";
 /// developer routes' sample).
 pub type ChangeFn = Rc<dyn Fn(&str, &OptionDef)>;
 
-/// What a card shows of row `id`'s current choice, made from `rows` (the
-/// rows shown); `None` where it has no chooser (the shell's,
+/// What a card shows of row `id`'s current choice, made from the rows of
+/// `sections` (those shown); `None` where it has no chooser (the shell's,
 /// `options_shell::pictures`).
-pub type PicturesFn = Rc<dyn Fn(&str, &[OptionDef]) -> Option<CardPicture>>;
+pub type PicturesFn = Rc<dyn Fn(&str, &[OptionSection]) -> Option<CardPicture>>;
 
 /// A card's picture of its current choice.
 pub enum CardPicture {

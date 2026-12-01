@@ -3518,3 +3518,54 @@ fn a_chooser_tile_copies_the_settings_once() {
     assert_eq!(n, 3);
     assert_eq!((one, previewer, phrase), ((1, 1), (3, 2), (3, 3)));
 }
+
+/// A card's picture is its row's current choice alone: one minus or
+/// plus, and one step of a slider's drag, make each card's one tile, and
+/// hand the pictures no copy of every row.
+#[test]
+fn a_card_picture_makes_one_tile() {
+    use super::options_choosers::{ROWS_CLONED, TILES_MADE};
+    use super::options_model::MODELS_COPIED;
+    fn counted(r: &mut Rig, act: impl FnOnce(&mut Rig)) -> (usize, usize, usize) {
+        TILES_MADE.set(0);
+        MODELS_COPIED.set(0);
+        ROWS_CLONED.set(0);
+        act(r);
+        (TILES_MADE.get(), MODELS_COPIED.get(), ROWS_CLONED.get())
+    }
+    let mut r = rig([1280.0, 720.0], DESIGN);
+    r.step(1);
+    let gameplay = counted(&mut r, |r| r.step(-1));
+    r.section("Look");
+    r.row("bg_brightness");
+    r.step(1);
+    let look = counted(&mut r, |r| r.step(-1));
+    r.section("Sound");
+    r.row("volume");
+    r.h.run(0.3);
+    let track = (0..12)
+        .find_map(|i| r.h.ui.bounds(&format!("Option{i}.Track")))
+        .expect("the slider's track");
+    let y = (track[1] + track[3]) / 2.0;
+    let (from, to) = ([track[0] + 2.0, y], [(track[0] + track[2]) / 2.0, y + 40.0]);
+    let step = |r: &mut Rig, i: usize| {
+        let t = i as f32 / 6.0;
+        r.h.frame(0.05);
+        let (dx, dy) = (to[0] - from[0], to[1] - from[1]);
+        let at = [from[0] + dx * t, from[1] + dy * t];
+        r.h.pointer(1, PointerKind::Touch, PointerPhase::Move, at);
+    };
+    r.h.pointer(1, PointerKind::Touch, PointerPhase::Down, from);
+    for i in 1..=3 {
+        step(&mut r, i);
+    }
+    let drag = counted(&mut r, |r| step(r, 4));
+    r.h.pointer(1, PointerKind::Touch, PointerPhase::Up, to);
+    // (Tiles made, model copies, rows copied). Before round S4C: every
+    // card's chooser made whole for one tile, and a copy of every row,
+    // ((52, 63, 127), (69, 67, 127), (11, 12, 127)). A phrase still
+    // previews each value (its outline needs every cut), an Explained
+    // row its sentences and its windows' widest.
+    let made = (gameplay, look, drag);
+    assert_eq!(made, ((14, 42, 33), (17, 17, 47), (4, 5, 19)));
+}
