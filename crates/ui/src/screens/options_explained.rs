@@ -178,11 +178,7 @@ pub fn spec(model: &OptionsModel, id: &str, rows: &[OptionDef]) -> Option<Spec> 
 /// chosen value's own sentence (a room's rules say theirs under their
 /// row), only what it says beyond it.
 fn lead(key: &str, row: &OptionDef) -> String {
-    let per_value = matches!(
-        key,
-        "rule.charts" | "rule.easiest" | "rule.points" | "rule.choice" | "rule.repeats" | "rule.host_leaves" | "rule.who_adds" | "rule.policy"
-    );
-    if per_value {
+    if super::options_room::says_each(key) {
         row.description.lines().skip(1).collect::<Vec<_>>().join(" ")
     } else {
         row.description.clone()

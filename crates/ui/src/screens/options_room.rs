@@ -64,6 +64,7 @@ pub fn rule_key(id: &str) -> std::borrow::Cow<'_, str> {
         None => id.into(),
     }
 }
+
 /// The bar under the match rules (a strip of buttons).
 pub const APPLY: &str = "room.apply";
 /// The CPU opponents' cards: their buttons open the roster.
@@ -396,20 +397,19 @@ impl RoomPart {
                 String::new()
             }
         };
-        let rule = |id: &str,
-                    label: UiText,
-                    names: Vec<UiText>,
-                    (index, was): (usize, usize),
-                    description: String|
-         -> OptionDef {
-            let mut o = choice(&format!("{PREFIX}{id}"), label, names, index, description);
-            o.default = Some(was);
-            o.locked = !self.row_editable(id);
+        let list = r.song_list_rules();
+        // Rule `key` as `now` has it, `was` as the room has it.
+        let rule_of = |key: &str, now: &MatchRules, was: &MatchRules| -> OptionDef {
+            let mut o = rule_row(PREFIX, key, now.rule_index(key), list);
+            o.default = Some(was.rule_index(key));
+            o.locked = !self.row_editable(key);
             if o.locked {
-                o.note = lock_note(id);
+                o.note = lock_note(key);
             }
             o
         };
+        // A rule a stage may change: as edited, against its base.
+        let rule = |key: &str| rule_of(key, &edited, &base);
         // During a match, where changes apply: from the stage named, or
         // the next match (the only place where none is left or the player
         // may not change them); what the match is on and plays under said
@@ -460,70 +460,24 @@ impl RoomPart {
             o.locked = !editable || !stage_offered;
             out.push(o);
         }
-        // Stages: Open, then a count.
+        // Stages: Open, then a count, up to the room's most.
         let max = r.state().policy.max_stages.max(1);
-        let stage_index = |x: &MatchRules| if x.open_ended { 0 } else { usize::from(x.stages) };
-        let mut stages: Vec<String> = vec![m::rules_stages_open().into()];
-        stages.extend((1..=max).map(|n| n.to_string()));
-        let mut o = row(
-            &format!("{PREFIX}stages"),
-            m::rules_stages(),
-            OptionKind::Stepper(stages.into()),
-            stage_index(&draft).min(usize::from(max)),
-            if draft.open_ended {
-                String::from(m::rules_stages_open_about(max))
-            } else {
-                String::from(om::room_stages_description())
-            },
-        );
-        o.default = Some(stage_index(&next_base).min(usize::from(max)));
+        let mut o = stages_row(&format!("{PREFIX}stages"), max, draft.open_ended, draft.stages);
+        o.default = Some(stages_index(max, next_base.open_ended, next_base.stages));
         o.locked = !self.row_editable("stages");
         if o.locked {
             o.note = lock_note("stages");
         }
         out.push(o);
         // Timing difficulty, Stray presses: DDI's, everyone's.
-        out.push(rule(
-            "difficulty",
-            m::rules_difficulty(),
-            MatchDifficulty::ALL.iter().map(|d| room_screen::difficulty_name(*d)).collect(),
-            (edited.difficulty.index(), base.difficulty.index()),
-            m::rules_ruleset_note().into(),
-        ));
-        out.push(rule(
-            "boos",
-            m::rules_boos(),
-            on_off(),
-            (usize::from(edited.boos), usize::from(base.boos)),
-            om::room_boos_description().into(),
-        ));
+        out.push(rule("difficulty"));
+        out.push(rule("boos"));
         // Attacks, where the room plays them; said unavailable where not.
         if r.attacks_offered() {
-            out.push(rule(
-                "attacks",
-                m::rules_attacks(),
-                on_off(),
-                (usize::from(edited.attacks()), usize::from(base.attacks())),
-                m::rules_battle_note().into(),
-            ));
+            out.push(rule("attacks"));
             if edited.attacks() {
-                out.push(rule(
-                    "shocks",
-                    m::rules_shocks(),
-                    ShocksPerAttack::ALL
-                        .iter()
-                        .map(|s| m::rules_shocks_count(s.count() as usize))
-                        .collect(),
-                    (edited.shocks.index(), base.shocks.index()),
-                    m::rules_shocks_about().into(),
-                ));
-                out.push(rule(
-                    "at_once",
-                    m::rules_at_once(),
-                    AttacksAtOnce::ALL.iter().map(|a| room_screen::at_once_name(*a)).collect(),
-                    (edited.at_once.index(), base.at_once.index()),
-                    m::rules_at_once_about().into(),
-                ));
+                out.push(rule("shocks"));
+                out.push(rule("at_once"));
             }
         } else {
             out.push(fixed(
@@ -535,18 +489,12 @@ impl RoomPart {
         }
         // Charts, where the room plays adaptive charts.
         if r.adaptive_offered() {
-            let mut about: String = room_screen::charts_about(edited.charts).into();
+            let mut o = rule("charts");
             if edited.charts == Charts::Adaptive && r.picked_ladder() == Some(false) {
-                about.push(' ');
-                about.push_str(&String::from(m::rules_charts_no_ladder()));
+                o.description.push(' ');
+                o.description.push_str(&String::from(m::rules_charts_no_ladder()));
             }
-            out.push(rule(
-                "charts",
-                m::rules_charts(),
-                Charts::ALL.iter().map(|c| room_screen::charts_name(*c)).collect(),
-                (edited.charts.index(), base.charts.index()),
-                about,
-            ));
+            out.push(o);
         } else {
             out.push(fixed(
                 &format!("{PREFIX}charts"),
@@ -555,21 +503,12 @@ impl RoomPart {
                 room_screen::charts_about(Charts::AsPicked),
             ));
         }
-        out.push(rule(
-            "easiest",
-            m::rules_life_out(),
-            vec![m::rules_life_out_play_on(), m::rules_life_out_out()],
-            (edited.life_out().index(), base.life_out().index()),
-            match edited.life_out() {
-                AtEasiest::PlayOn => m::rules_life_out_about_play_on(),
-                AtEasiest::Out => m::rules_life_out_about_out(),
-            }
-            .into(),
-        ));
+        out.push(rule("easiest"));
         // Points: what it favors, that totals shift from a later stage,
         // and that it changes nothing at eight or fewer.
         let roster = cpu_roster::roster_of(&draft, r.humans());
-        let mut points: Vec<String> = vec![room_screen::points_about(edited.points).into()];
+        let mut o = rule("points");
+        let mut points: Vec<String> = vec![std::mem::take(&mut o.description)];
         if to_stage
             && let Some(before) = r.rules_before_landing().map(|b| b.points)
             && before != edited.points
@@ -586,49 +525,17 @@ impl RoomPart {
         if r.humans() + roster.len() <= 8 {
             points.push(m::rules_points_bias_note().into());
         }
-        out.push(rule(
-            "points",
-            m::rules_points(),
-            PointsBias::ALL.iter().map(|p| room_screen::points_name(*p)).collect(),
-            (edited.points.index(), base.points.index()),
-            points.join("\n"),
-        ));
+        o.description = points.join("\n");
+        out.push(o);
         // Song choice and, under Group, Repeats: a room with a song list.
         if r.has_song_list() {
-            out.push(rule(
-                "choice",
-                m::rules_choice(),
-                vec![m::rules_choice_host(), m::rules_choice_group()],
-                (edited.choice.index(), base.choice.index()),
-                match edited.choice {
-                    SongChoice::Host => m::rules_choice_host_about(),
-                    SongChoice::Group => m::rules_choice_group_about(),
-                }
-                .into(),
-            ));
+            out.push(rule("choice"));
             if edited.choice == SongChoice::Group {
-                out.push(rule(
-                    "repeats",
-                    m::rules_repeats(),
-                    Repeats::ALL.iter().map(|x| repeats_name(*x)).collect(),
-                    (edited.repeats.index(), base.repeats.index()),
-                    m::rules_repeats_about(room_screen::repeats_id(edited.repeats)).into(),
-                ));
+                out.push(rule("repeats"));
             }
         }
         // Joining during a match: the next match's.
-        let mut o = rule(
-            "mid_match",
-            m::rules_mid_match(),
-            on_off(),
-            (
-                usize::from(draft.mid_match_entry),
-                usize::from(next_base.mid_match_entry),
-            ),
-            m::rules_mid_match_about().into(),
-        );
-        o.locked = !self.row_editable("mid_match");
-        out.push(o);
+        out.push(rule_of("mid_match", &draft, &next_base));
         // The CPUs (practice's, an online room's that plays live): their
         // roster opened from the card.
         if r.cpus_offered() {
@@ -696,73 +603,41 @@ impl RoomPart {
                     o.note = om::room_owner_only().into();
                 }
             };
-            let leaves = r.if_host_leaves();
-            let mut o = choice(
-                &format!("{PREFIX}host_leaves"),
-                m::host_leaves(),
-                vec![m::host_leaves_pass(), m::host_leaves_close()],
-                usize::from(leaves == HostLeaves::Close),
-                host_leaves_about(leaves),
-            );
+            let now = SettingsNow::of_room(&r);
+            let setting = |key: &str| rule_row(PREFIX, key, now.rule_index(key), now.list);
+            let mut o = setting("host_leaves");
             owner_note(&mut o);
             out.push(o);
             if r.has_song_list() {
-                let list = r.song_list_rules();
-                let who = r.who_adds();
-                let mut o = choice(
-                    &format!("{PREFIX}who_adds"),
-                    m::host_who_adds(),
-                    vec![m::host_who_adds_hosts(), m::host_who_adds_everyone()],
-                    usize::from(who == WhoAdds::Everyone),
-                    list_note(who, list),
-                );
+                let mut o = setting("who_adds");
                 owner_note(&mut o);
                 out.push(o);
-                let mut o = list_size_row(&format!("{PREFIX}list_size"), list.size);
+                let mut o = list_size_row(&format!("{PREFIX}list_size"), now.list.size);
                 owner_note(&mut o);
                 out.push(o);
-                let mut o = choice(
-                    &format!("{PREFIX}when_full"),
-                    m::host_when_full(),
-                    vec![m::host_when_full_remove(), m::host_when_full_refuse()],
-                    usize::from(list.when_full == WhenFull::Refuse),
-                    om::room_when_full_description(),
-                );
+                let mut o = setting("when_full");
                 owner_note(&mut o);
                 out.push(o);
             }
-            // Twitch: the owner's, or the one who set it may turn it off.
-            let (mirror, chat) = r.twitch_shown();
+            // Twitch: the owner's, or the one who set it may turn it off;
+            // who set it said in its place.
             let may = r.may_set_twitch();
-            let mut whose: Vec<String> = Vec::new();
-            if let Some(t) = r.twitch() {
-                whose.push(m::host_twitch_whose(UiText::data(&t.login)).into());
+            let whose: Option<String> = r
+                .twitch()
+                .map(|t| m::host_twitch_whose(UiText::data(&t.login)).into());
+            let mut o = setting("twitch_bans");
+            if let Some(whose) = &whose {
+                o.description.clone_from(whose);
             }
-            let bans_about = if whose.is_empty() {
-                String::from(om::room_twitch_bans_description())
-            } else {
-                whose.join("\n")
-            };
-            let mut o = choice(
-                &format!("{PREFIX}twitch_bans"),
-                m::host_twitch_bans(),
-                mirror_names(),
-                mirror_index(mirror),
-                bans_about,
-            );
             o.locked = !may;
             if !may {
                 o.note = om::room_owner_only().into();
             }
             out.push(o);
-            whose.push(m::host_twitch_chat_about().into());
-            let mut o = choice(
-                &format!("{PREFIX}twitch_chat"),
-                m::host_twitch_chat(),
-                chat_names(),
-                chat_index(chat),
-                whose.join("\n"),
-            );
+            let mut o = setting("twitch_chat");
+            if let Some(whose) = &whose {
+                o.description = format!("{whose}\n{}", o.description);
+            }
             o.locked = !may;
             if !may {
                 o.note = om::room_owner_only().into();
@@ -799,13 +674,8 @@ impl RoomPart {
         out.push(o);
         if r.attacks_offered() {
             let t = r.my_targeting();
-            out.push(choice(
-                &format!("{PREFIX}policy"),
-                m::targeting(),
-                Targeting::ALL.iter().map(|t| room_screen::policy_word(*t)),
-                Targeting::ALL.iter().position(|x| *x == t).unwrap_or(0),
-                room_screen::policy_about(t),
-            ));
+            let index = Targeting::ALL.iter().position(|x| *x == t).unwrap_or(0);
+            out.push(rule_row(PREFIX, "policy", index, list));
         }
         // When you host: Keep as my defaults.
         out.push(actions(
@@ -827,32 +697,25 @@ impl RoomPart {
         let done = {
             let mut r = self.room.borrow_mut();
             match key {
-                "host_leaves" => {
-                    let p = if i == 1 { HostLeaves::Close } else { HostLeaves::PassOn };
-                    Some(r.set_host_leaves(p).map(|_| ()))
-                }
-                "who_adds" => {
-                    let w = if i == 1 { WhoAdds::Everyone } else { WhoAdds::Hosts };
-                    Some(r.set_who_adds(w))
-                }
-                "list_size" | "when_full" => {
+                // The room's own sizes (a size off them is not stepped
+                // from, as When you host's is).
+                "list_size" => {
                     let mut list = r.song_list_rules();
-                    if key == "list_size" {
-                        list.size = LIST_SIZES.get(i).copied().unwrap_or(list.size);
-                    } else {
-                        list.when_full = if i == 1 { WhenFull::Refuse } else { WhenFull::RemoveOldest };
-                    }
+                    list.size = LIST_SIZES.get(i).copied().unwrap_or(list.size);
                     Some(r.set_song_list(list))
                 }
-                "twitch_bans" | "twitch_chat" => {
-                    let (mut mirror, mut chat) = r.twitch_shown();
-                    if key == "twitch_bans" {
-                        mirror = TwitchMirror::ALL.get(i).copied().unwrap_or(mirror);
-                    } else {
-                        chat = TwitchChat::ALL.get(i).copied().unwrap_or(chat);
-                    }
-                    r.choose_twitch(mirror, chat);
-                    Some(Ok(()))
+                "host_leaves" | "who_adds" | "when_full" | "twitch_bans" | "twitch_chat" => {
+                    let mut now = SettingsNow::of_room(&r);
+                    now.set_rule(key, i);
+                    Some(match key {
+                        "host_leaves" => r.set_host_leaves(now.host_leaves).map(|_| ()),
+                        "who_adds" => r.set_who_adds(now.who_adds),
+                        "when_full" => r.set_song_list(now.list),
+                        _ => {
+                            r.choose_twitch(now.mirror, now.chat);
+                            Ok(())
+                        }
+                    })
                 }
                 "intent" => {
                     let want = if i == 1 {
@@ -869,9 +732,8 @@ impl RoomPart {
                 _ => None,
             }
         };
-        if let Some(result) = done {
-            // A refusal stays in the room for the shell to say.
-            let _ = result;
+        // A refusal stays in the room for the shell to say.
+        if done.is_some() {
             return true;
         }
         // The match rules: held until Apply.
@@ -885,30 +747,18 @@ impl RoomPart {
             return true;
         }
         let max = self.room.borrow().state().policy.max_stages.max(1);
-        match key {
+        // Stages and Joining during a match: the next match's; the rest
+        // a stage's own where the edits go to a later stage.
+        let set = match key {
             "stages" => {
-                if i == 0 {
-                    self.draft.open_ended = true;
-                } else {
-                    self.draft.open_ended = false;
-                    self.draft.stages = u16::try_from(i).unwrap_or(max).clamp(1, max);
-                }
+                set_stages(&mut self.draft.open_ended, &mut self.draft.stages, i, max);
+                true
             }
-            "mid_match" => self.draft.mid_match_entry = i == 1,
-            "difficulty" => self.edited_mut().difficulty = at(&MatchDifficulty::ALL, i),
-            "boos" => self.edited_mut().boos = i == 1,
-            "attacks" => self.edited_mut().set_attacks(i == 1),
-            "shocks" => self.edited_mut().shocks = at(&ShocksPerAttack::ALL, i),
-            "at_once" => self.edited_mut().at_once = at(&AttacksAtOnce::ALL, i),
-            "charts" => self.edited_mut().charts = at(&Charts::ALL, i),
-            "easiest" => {
-                let life_out = at(&AtEasiest::ALL, i);
-                self.edited_mut().set_life_out(life_out);
-            }
-            "points" => self.edited_mut().points = at(&PointsBias::ALL, i),
-            "choice" => self.edited_mut().choice = at(&SongChoice::ALL, i),
-            "repeats" => self.edited_mut().repeats = at(&Repeats::ALL, i),
-            _ => return true,
+            "mid_match" => self.draft.set_rule(key, i),
+            _ => self.edited_mut().set_rule(key, i),
+        };
+        if !set {
+            return true;
         }
         self.edited = true;
         self.problem = None;
@@ -1086,29 +936,401 @@ impl RoomPart {
 /// Explained chooser (round ST5, `super::options_explained`); `None` for a
 /// key without them.
 pub fn explains(model: &super::options_model::OptionsModel, key: &str) -> Option<Vec<String>> {
-    let s = |t: UiText| String::from(t);
-    Some(match key.strip_prefix("rule.")? {
-        "charts" => Charts::ALL.iter().map(|c| s(room_screen::charts_about(*c))).collect(),
-        "easiest" => vec![s(m::rules_life_out_about_play_on()), s(m::rules_life_out_about_out())],
-        "points" => PointsBias::ALL.iter().map(|p| s(room_screen::points_about(*p))).collect(),
-        "choice" => vec![s(m::rules_choice_host_about()), s(m::rules_choice_group_about())],
-        "repeats" => Repeats::ALL
-            .iter()
-            .map(|r| s(m::rules_repeats_about(room_screen::repeats_id(*r))))
-            .collect(),
-        "host_leaves" => vec![host_leaves_about(HostLeaves::PassOn), host_leaves_about(HostLeaves::Close)],
-        "who_adds" => {
-            // The list's rules this row is about: the room's, else When
-            // you host's.
-            let list = match &model.room {
-                Some(part) => part.room.borrow().song_list_rules(),
-                None => model.settings.host_defaults().list,
-            };
-            vec![list_note(WhoAdds::Hosts, list), list_note(WhoAdds::Everyone, list)]
+    let rule = rule_said_each(key)?;
+    let Said::Each(sentence) = rule.said else {
+        return None;
+    };
+    // The list's rules Who can add songs is about: the room's, else When
+    // you host's.
+    let list = match &model.room {
+        Some(part) => part.room.borrow().song_list_rules(),
+        None => model.settings.host_defaults().list,
+    };
+    Some((0..(rule.names)().len()).map(|i| sentence(i, list)).collect())
+}
+
+/// Whether rule `key` (`rule.charts`) says a sentence of its own for each
+/// value ([`explains`]): its row's description is then that value's
+/// sentence, and what follows it.
+pub fn says_each(key: &str) -> bool {
+    rule_said_each(key).is_some()
+}
+
+fn rule_said_each(key: &str) -> Option<&'static Rule> {
+    let rule = rule_def(key.strip_prefix("rule.")?)?;
+    matches!(rule.said, Said::Each(_)).then_some(rule)
+}
+
+/// What a rule's row says under it.
+#[derive(Clone, Copy)]
+enum Said {
+    /// One sentence, whatever the value.
+    One(fn() -> UiText),
+    /// A sentence for each value (an Explained chooser's tiles say them
+    /// all), from the song list's rules where it needs them.
+    Each(fn(usize, ddi_room::ListRules) -> String),
+}
+
+/// A room's rule or setting, as This room and When you host show it: its
+/// key (its rows' ids are `room.` and `host.` and the key), its label, its
+/// values' names and what it says. Stages and the song list's size, a
+/// number each, are rows of their own ([`stages_row`], [`list_size_row`]).
+struct Rule {
+    key: &'static str,
+    label: fn() -> UiText,
+    names: fn() -> Vec<UiText>,
+    said: Said,
+}
+
+/// Every rule and setting [`Rule`] describes: the match rules, the room's
+/// settings, and the player's attack policy (This room's alone).
+const RULES: &[Rule] = &[
+    Rule {
+        key: "difficulty",
+        label: m::rules_difficulty,
+        names: || MatchDifficulty::ALL.iter().map(|d| room_screen::difficulty_name(*d)).collect(),
+        said: Said::One(m::rules_ruleset_note),
+    },
+    Rule {
+        key: "boos",
+        label: m::rules_boos,
+        names: on_off,
+        said: Said::One(om::room_boos_description),
+    },
+    Rule {
+        key: "attacks",
+        label: m::rules_attacks,
+        names: on_off,
+        said: Said::One(m::rules_battle_note),
+    },
+    Rule {
+        key: "shocks",
+        label: m::rules_shocks,
+        names: || {
+            ShocksPerAttack::ALL
+                .iter()
+                .map(|s| m::rules_shocks_count(s.count() as usize))
+                .collect()
+        },
+        said: Said::One(m::rules_shocks_about),
+    },
+    Rule {
+        key: "at_once",
+        label: m::rules_at_once,
+        names: || AttacksAtOnce::ALL.iter().map(|a| room_screen::at_once_name(*a)).collect(),
+        said: Said::One(m::rules_at_once_about),
+    },
+    Rule {
+        key: "charts",
+        label: m::rules_charts,
+        names: || Charts::ALL.iter().map(|c| room_screen::charts_name(*c)).collect(),
+        said: Said::Each(|i, _| room_screen::charts_about(at(&Charts::ALL, i)).into()),
+    },
+    Rule {
+        key: "easiest",
+        label: m::rules_life_out,
+        names: || vec![m::rules_life_out_play_on(), m::rules_life_out_out()],
+        said: Said::Each(|i, _| {
+            match at(&AtEasiest::ALL, i) {
+                AtEasiest::PlayOn => m::rules_life_out_about_play_on(),
+                AtEasiest::Out => m::rules_life_out_about_out(),
+            }
+            .into()
+        }),
+    },
+    Rule {
+        key: "points",
+        label: m::rules_points,
+        names: || PointsBias::ALL.iter().map(|p| room_screen::points_name(*p)).collect(),
+        said: Said::Each(|i, _| room_screen::points_about(at(&PointsBias::ALL, i)).into()),
+    },
+    Rule {
+        key: "choice",
+        label: m::rules_choice,
+        names: || vec![m::rules_choice_host(), m::rules_choice_group()],
+        said: Said::Each(|i, _| {
+            match at(&SongChoice::ALL, i) {
+                SongChoice::Host => m::rules_choice_host_about(),
+                SongChoice::Group => m::rules_choice_group_about(),
+            }
+            .into()
+        }),
+    },
+    Rule {
+        key: "repeats",
+        label: m::rules_repeats,
+        names: || Repeats::ALL.iter().map(|x| repeats_name(*x)).collect(),
+        said: Said::Each(|i, _| {
+            m::rules_repeats_about(room_screen::repeats_id(at(&Repeats::ALL, i))).into()
+        }),
+    },
+    Rule {
+        key: "mid_match",
+        label: m::rules_mid_match,
+        names: on_off,
+        said: Said::One(m::rules_mid_match_about),
+    },
+    Rule {
+        key: "host_leaves",
+        label: m::host_leaves,
+        names: || vec![m::host_leaves_pass(), m::host_leaves_close()],
+        said: Said::Each(|i, _| host_leaves_about(host_leaves_at(i))),
+    },
+    Rule {
+        key: "who_adds",
+        label: m::host_who_adds,
+        names: || vec![m::host_who_adds_hosts(), m::host_who_adds_everyone()],
+        said: Said::Each(|i, list| list_note(who_adds_at(i), list)),
+    },
+    Rule {
+        key: "when_full",
+        label: m::host_when_full,
+        names: || vec![m::host_when_full_remove(), m::host_when_full_refuse()],
+        said: Said::One(om::room_when_full_description),
+    },
+    Rule {
+        key: "twitch_bans",
+        label: m::host_twitch_bans,
+        names: mirror_names,
+        said: Said::One(om::room_twitch_bans_description),
+    },
+    Rule {
+        key: "twitch_chat",
+        label: m::host_twitch_chat,
+        names: chat_names,
+        said: Said::One(m::host_twitch_chat_about),
+    },
+    Rule {
+        key: "policy",
+        label: m::targeting,
+        names: || Targeting::ALL.iter().map(|t| room_screen::policy_word(*t)).collect(),
+        said: Said::Each(|i, _| room_screen::policy_about(at(&Targeting::ALL, i)).into()),
+    },
+];
+
+fn rule_def(key: &str) -> Option<&'static Rule> {
+    RULES.iter().find(|r| r.key == key)
+}
+
+/// Rule `key`'s row, its id `prefix` and the key, at value `index`
+/// (`list`: the song list's rules, for what Who can add songs says).
+fn rule_row(prefix: &str, key: &str, index: usize, list: ddi_room::ListRules) -> OptionDef {
+    let rule = rule_def(key).unwrap_or_else(|| panic!("no rule {key}"));
+    let description: String = match rule.said {
+        Said::One(said) => said().into(),
+        Said::Each(said) => said(index, list),
+    };
+    choice(&format!("{prefix}{key}"), (rule.label)(), (rule.names)(), index, description)
+}
+
+/// The values of the rules and settings [`RULES`] describes, read and set
+/// by their key: the room's match rules ([`MatchRules`]), When you host's
+/// ([`HostDefaults`]) and the room's settings ([`SettingsNow`]). Setting a
+/// key it does not hold changes nothing and says so.
+trait RuleValues {
+    fn rule_index(&self, key: &str) -> usize;
+    fn set_rule(&mut self, key: &str, i: usize) -> bool;
+}
+
+impl RuleValues for MatchRules {
+    fn rule_index(&self, key: &str) -> usize {
+        match key {
+            "difficulty" => self.difficulty.index(),
+            "boos" => usize::from(self.boos),
+            "attacks" => usize::from(self.attacks()),
+            "shocks" => self.shocks.index(),
+            "at_once" => self.at_once.index(),
+            "charts" => self.charts.index(),
+            "easiest" => self.life_out().index(),
+            "points" => self.points.index(),
+            "choice" => self.choice.index(),
+            "repeats" => self.repeats.index(),
+            "mid_match" => usize::from(self.mid_match_entry),
+            _ => 0,
         }
-        "policy" => Targeting::ALL.iter().map(|t| s(room_screen::policy_about(*t))).collect(),
-        _ => return None,
-    })
+    }
+
+    fn set_rule(&mut self, key: &str, i: usize) -> bool {
+        match key {
+            "difficulty" => self.difficulty = at(&MatchDifficulty::ALL, i),
+            "boos" => self.boos = i == 1,
+            "attacks" => self.set_attacks(i == 1),
+            "shocks" => self.shocks = at(&ShocksPerAttack::ALL, i),
+            "at_once" => self.at_once = at(&AttacksAtOnce::ALL, i),
+            "charts" => self.charts = at(&Charts::ALL, i),
+            "easiest" => self.set_life_out(at(&AtEasiest::ALL, i)),
+            "points" => self.points = at(&PointsBias::ALL, i),
+            "choice" => self.choice = at(&SongChoice::ALL, i),
+            "repeats" => self.repeats = at(&Repeats::ALL, i),
+            "mid_match" => self.mid_match_entry = i == 1,
+            _ => return false,
+        }
+        true
+    }
+}
+
+impl RuleValues for HostDefaults {
+    fn rule_index(&self, key: &str) -> usize {
+        match key {
+            "difficulty" => self.difficulty.index(),
+            "boos" => usize::from(self.boos),
+            "attacks" => usize::from(self.attacks),
+            "shocks" => self.shocks.index(),
+            "at_once" => self.at_once.index(),
+            "charts" => self.charts.index(),
+            "easiest" => self.life_out.index(),
+            "points" => self.points.index(),
+            "choice" => self.choice.index(),
+            "repeats" => self.repeats.index(),
+            "mid_match" => usize::from(self.mid_match),
+            _ => SettingsNow::of_hosting(self).rule_index(key),
+        }
+    }
+
+    fn set_rule(&mut self, key: &str, i: usize) -> bool {
+        match key {
+            "difficulty" => self.difficulty = at(&MatchDifficulty::ALL, i),
+            "boos" => self.boos = i == 1,
+            "attacks" => self.attacks = i == 1,
+            "shocks" => self.shocks = at(&ShocksPerAttack::ALL, i),
+            "at_once" => self.at_once = at(&AttacksAtOnce::ALL, i),
+            "charts" => self.charts = at(&Charts::ALL, i),
+            "easiest" => self.life_out = at(&AtEasiest::ALL, i),
+            "points" => self.points = at(&PointsBias::ALL, i),
+            "choice" => self.choice = at(&SongChoice::ALL, i),
+            "repeats" => self.repeats = at(&Repeats::ALL, i),
+            "mid_match" => self.mid_match = i == 1,
+            _ => {
+                let mut now = SettingsNow::of_hosting(self);
+                if !now.set_rule(key, i) {
+                    return false;
+                }
+                self.host_leaves = now.host_leaves;
+                self.who_adds = now.who_adds;
+                self.list = now.list;
+                if matches!(key, "twitch_bans" | "twitch_chat") {
+                    let mut t = self.twitch_or_default();
+                    t.mirror = now.mirror;
+                    t.chat = now.chat;
+                    self.twitch = Some(t);
+                }
+            }
+        }
+        true
+    }
+}
+
+/// A room's settings as their rows read them: an online room's, or When
+/// you host's.
+struct SettingsNow {
+    host_leaves: HostLeaves,
+    who_adds: WhoAdds,
+    list: ddi_room::ListRules,
+    mirror: TwitchMirror,
+    chat: TwitchChat,
+}
+
+impl SettingsNow {
+    fn of_room(r: &crate::state::room::RoomClient) -> SettingsNow {
+        let (mirror, chat) = r.twitch_shown();
+        SettingsNow {
+            host_leaves: r.if_host_leaves(),
+            who_adds: r.who_adds(),
+            list: r.song_list_rules(),
+            mirror,
+            chat,
+        }
+    }
+
+    fn of_hosting(d: &HostDefaults) -> SettingsNow {
+        let twitch = d.twitch_or_default();
+        SettingsNow {
+            host_leaves: d.host_leaves,
+            who_adds: d.who_adds,
+            list: d.list,
+            mirror: twitch.mirror,
+            chat: twitch.chat,
+        }
+    }
+}
+
+impl RuleValues for SettingsNow {
+    fn rule_index(&self, key: &str) -> usize {
+        match key {
+            "host_leaves" => usize::from(self.host_leaves == HostLeaves::Close),
+            "who_adds" => usize::from(self.who_adds == WhoAdds::Everyone),
+            "when_full" => usize::from(self.list.when_full == WhenFull::Refuse),
+            "twitch_bans" => mirror_index(self.mirror),
+            "twitch_chat" => chat_index(self.chat),
+            _ => 0,
+        }
+    }
+
+    /// The song list's size steps among its sizes with a size off them in
+    /// its place (When you host's; This room's steps the sizes alone).
+    fn set_rule(&mut self, key: &str, i: usize) -> bool {
+        match key {
+            "host_leaves" => self.host_leaves = host_leaves_at(i),
+            "who_adds" => self.who_adds = who_adds_at(i),
+            "list_size" => self.list.size = list_sizes(self.list.size).get(i).copied().unwrap_or(self.list.size),
+            "when_full" => {
+                self.list.when_full = if i == 1 {
+                    WhenFull::Refuse
+                } else {
+                    WhenFull::RemoveOldest
+                };
+            }
+            "twitch_bans" => self.mirror = TwitchMirror::ALL.get(i).copied().unwrap_or(self.mirror),
+            "twitch_chat" => self.chat = TwitchChat::ALL.get(i).copied().unwrap_or(self.chat),
+            _ => return false,
+        }
+        true
+    }
+}
+
+fn host_leaves_at(i: usize) -> HostLeaves {
+    if i == 1 { HostLeaves::Close } else { HostLeaves::PassOn }
+}
+
+fn who_adds_at(i: usize) -> WhoAdds {
+    if i == 1 { WhoAdds::Everyone } else { WhoAdds::Hosts }
+}
+
+/// Stages' row: Open, then a count up to `max` (the room's most, or any
+/// room's for When you host).
+fn stages_row(id: &str, max: u16, open_ended: bool, stages: u16) -> OptionDef {
+    let mut names: Vec<String> = vec![m::rules_stages_open().into()];
+    names.extend((1..=max).map(|n| n.to_string()));
+    row(
+        id,
+        m::rules_stages(),
+        OptionKind::Stepper(names.into()),
+        stages_index(max, open_ended, stages),
+        if open_ended {
+            String::from(m::rules_stages_open_about(max))
+        } else {
+            String::from(om::room_stages_description())
+        },
+    )
+}
+
+/// Stages' value: 0 Open, else the count (at most `max`).
+fn stages_index(max: u16, open_ended: bool, stages: u16) -> usize {
+    if open_ended {
+        0
+    } else {
+        usize::from(stages.min(max))
+    }
+}
+
+/// Stages set to value `i` of [`stages_row`].
+fn set_stages(open_ended: &mut bool, stages: &mut u16, i: usize, max: u16) {
+    if i == 0 {
+        *open_ended = true;
+    } else {
+        *open_ended = false;
+        *stages = u16::try_from(i).unwrap_or(max).clamp(1, max);
+    }
 }
 
 /// What the room does when its host leaves, in a sentence.
@@ -1129,14 +1351,21 @@ fn list_note(who: WhoAdds, list: ddi_room::ListRules) -> String {
     .into()
 }
 
-/// The song list's size row: its sizes (a size off them shown among
-/// them, in its place).
-fn list_size_row(id: &str, size: u16) -> OptionDef {
+/// The sizes the song list's row shows: [`LIST_SIZES`], with `size` in
+/// its place where it is off them.
+fn list_sizes(size: u16) -> Vec<u16> {
     let mut sizes: Vec<u16> = LIST_SIZES.to_vec();
     if !sizes.contains(&size) {
         sizes.push(size);
         sizes.sort_unstable();
     }
+    sizes
+}
+
+/// The song list's size row: its sizes (a size off them shown among
+/// them, in its place).
+fn list_size_row(id: &str, size: u16) -> OptionDef {
+    let sizes = list_sizes(size);
     let names: Vec<String> = sizes
         .iter()
         .map(|s| m::host_list_size_value(*s).into())
@@ -1187,150 +1416,33 @@ fn repeats_name(r: Repeats) -> UiText {
 pub fn host_rows(d: &HostDefaults) -> Vec<OptionDef> {
     let base = HostDefaults::default();
     let p = HOST_PREFIX;
-    let with = |mut o: OptionDef, was: usize| {
-        o.default = Some(was);
+    // Rule `key` as `d` has it, against the game's.
+    let rule = |key: &str| {
+        let mut o = rule_row(p, key, d.rule_index(key), d.list);
+        o.default = Some(base.rule_index(key));
         o
     };
     let mut out = Vec::new();
     // The most a room takes; an online room's own bound holds it later.
     let max = ddi_room::RoomPolicy::default().max_stages.max(1);
-    let mut stages: Vec<String> = vec![m::rules_stages_open().into()];
-    stages.extend((1..=max).map(|n| n.to_string()));
-    let stage_index = |x: &HostDefaults| if x.open_ended { 0 } else { usize::from(x.stages.min(max)) };
-    out.push(with(
-        row(
-            &format!("{p}stages"),
-            m::rules_stages(),
-            OptionKind::Stepper(stages.into()),
-            stage_index(d),
-            if d.open_ended {
-                String::from(m::rules_stages_open_about(max))
-            } else {
-                String::from(om::room_stages_description())
-            },
-        ),
-        stage_index(&base),
-    ));
-    out.push(with(
-        choice(
-            &format!("{p}difficulty"),
-            m::rules_difficulty(),
-            MatchDifficulty::ALL.iter().map(|x| room_screen::difficulty_name(*x)),
-            d.difficulty.index(),
-            m::rules_ruleset_note(),
-        ),
-        base.difficulty.index(),
-    ));
-    out.push(with(
-        choice(
-            &format!("{p}boos"),
-            m::rules_boos(),
-            on_off(),
-            usize::from(d.boos),
-            om::room_boos_description(),
-        ),
-        usize::from(base.boos),
-    ));
-    out.push(with(
-        choice(
-            &format!("{p}attacks"),
-            m::rules_attacks(),
-            on_off(),
-            usize::from(d.attacks),
-            m::rules_battle_note(),
-        ),
-        usize::from(base.attacks),
-    ));
+    let mut o = stages_row(&format!("{p}stages"), max, d.open_ended, d.stages);
+    o.default = Some(stages_index(max, base.open_ended, base.stages));
+    out.push(o);
+    out.push(rule("difficulty"));
+    out.push(rule("boos"));
+    out.push(rule("attacks"));
     if d.attacks {
-        out.push(with(
-            choice(
-                &format!("{p}shocks"),
-                m::rules_shocks(),
-                ShocksPerAttack::ALL.iter().map(|s| m::rules_shocks_count(s.count() as usize)),
-                d.shocks.index(),
-                m::rules_shocks_about(),
-            ),
-            base.shocks.index(),
-        ));
-        out.push(with(
-            choice(
-                &format!("{p}at_once"),
-                m::rules_at_once(),
-                AttacksAtOnce::ALL.iter().map(|a| room_screen::at_once_name(*a)),
-                d.at_once.index(),
-                m::rules_at_once_about(),
-            ),
-            base.at_once.index(),
-        ));
+        out.push(rule("shocks"));
+        out.push(rule("at_once"));
     }
-    out.push(with(
-        choice(
-            &format!("{p}charts"),
-            m::rules_charts(),
-            Charts::ALL.iter().map(|c| room_screen::charts_name(*c)),
-            d.charts.index(),
-            room_screen::charts_about(d.charts),
-        ),
-        base.charts.index(),
-    ));
-    out.push(with(
-        choice(
-            &format!("{p}easiest"),
-            m::rules_life_out(),
-            [m::rules_life_out_play_on(), m::rules_life_out_out()],
-            d.life_out.index(),
-            match d.life_out {
-                AtEasiest::PlayOn => m::rules_life_out_about_play_on(),
-                AtEasiest::Out => m::rules_life_out_about_out(),
-            },
-        ),
-        base.life_out.index(),
-    ));
-    out.push(with(
-        choice(
-            &format!("{p}points"),
-            m::rules_points(),
-            PointsBias::ALL.iter().map(|x| room_screen::points_name(*x)),
-            d.points.index(),
-            room_screen::points_about(d.points),
-        ),
-        base.points.index(),
-    ));
-    out.push(with(
-        choice(
-            &format!("{p}choice"),
-            m::rules_choice(),
-            [m::rules_choice_host(), m::rules_choice_group()],
-            d.choice.index(),
-            match d.choice {
-                SongChoice::Host => m::rules_choice_host_about(),
-                SongChoice::Group => m::rules_choice_group_about(),
-            },
-        ),
-        base.choice.index(),
-    ));
+    out.push(rule("charts"));
+    out.push(rule("easiest"));
+    out.push(rule("points"));
+    out.push(rule("choice"));
     if d.choice == SongChoice::Group {
-        out.push(with(
-            choice(
-                &format!("{p}repeats"),
-                m::rules_repeats(),
-                Repeats::ALL.iter().map(|x| repeats_name(*x)),
-                d.repeats.index(),
-                m::rules_repeats_about(room_screen::repeats_id(d.repeats)),
-            ),
-            base.repeats.index(),
-        ));
+        out.push(rule("repeats"));
     }
-    out.push(with(
-        choice(
-            &format!("{p}mid_match"),
-            m::rules_mid_match(),
-            on_off(),
-            usize::from(d.mid_match),
-            m::rules_mid_match_about(),
-        ),
-        usize::from(base.mid_match),
-    ));
+    out.push(rule("mid_match"));
     let roster = d
         .roster
         .as_ref()
@@ -1344,65 +1456,19 @@ pub fn host_rows(d: &HostDefaults) -> Vec<OptionDef> {
         om::host_cpus_about(),
     ));
     // Room settings.
-    out.push(with(
-        choice(
-            &format!("{p}host_leaves"),
-            m::host_leaves(),
-            [m::host_leaves_pass(), m::host_leaves_close()],
-            usize::from(d.host_leaves == HostLeaves::Close),
-            host_leaves_about(d.host_leaves),
-        ),
-        usize::from(base.host_leaves == HostLeaves::Close),
-    ));
-    out.push(with(
-        choice(
-            &format!("{p}who_adds"),
-            m::host_who_adds(),
-            [m::host_who_adds_hosts(), m::host_who_adds_everyone()],
-            usize::from(d.who_adds == WhoAdds::Everyone),
-            list_note(d.who_adds, d.list),
-        ),
-        usize::from(base.who_adds == WhoAdds::Everyone),
-    ));
-    let size = list_size_row(&format!("{p}list_size"), d.list.size);
-    let was = size
-        .values()
-        .iter()
-        .position(|v| *v == String::from(m::host_list_size_value(base.list.size)))
-        .unwrap_or(0);
-    out.push(with(size, was));
-    out.push(with(
-        choice(
-            &format!("{p}when_full"),
-            m::host_when_full(),
-            [m::host_when_full_remove(), m::host_when_full_refuse()],
-            usize::from(d.list.when_full == WhenFull::Refuse),
-            om::room_when_full_description(),
-        ),
-        usize::from(base.list.when_full == WhenFull::Refuse),
-    ));
-    let twitch = d.twitch_or_default();
-    let game = crate::state::twitch::HOST_DEFAULT;
-    out.push(with(
-        choice(
-            &format!("{p}twitch_bans"),
-            m::host_twitch_bans(),
-            mirror_names(),
-            mirror_index(twitch.mirror),
-            om::room_twitch_bans_description(),
-        ),
-        mirror_index(game.mirror),
-    ));
-    out.push(with(
-        choice(
-            &format!("{p}twitch_chat"),
-            m::host_twitch_chat(),
-            chat_names(),
-            chat_index(twitch.chat),
-            m::host_twitch_chat_about(),
-        ),
-        chat_index(game.chat),
-    ));
+    out.push(rule("host_leaves"));
+    out.push(rule("who_adds"));
+    let mut size = list_size_row(&format!("{p}list_size"), d.list.size);
+    size.default = Some(
+        size.values()
+            .iter()
+            .position(|v| *v == String::from(m::host_list_size_value(base.list.size)))
+            .unwrap_or(0),
+    );
+    out.push(size);
+    out.push(rule("when_full"));
+    out.push(rule("twitch_bans"));
+    out.push(rule("twitch_chat"));
     out
 }
 
@@ -1412,54 +1478,12 @@ pub fn host_change(d: &mut HostDefaults, id: &str, i: usize) -> bool {
     let Some(key) = id.strip_prefix(HOST_PREFIX) else {
         return false;
     };
-    let max = ddi_room::RoomPolicy::default().max_stages.max(1);
-    match key {
-        "stages" => {
-            if i == 0 {
-                d.open_ended = true;
-            } else {
-                d.open_ended = false;
-                d.stages = u16::try_from(i).unwrap_or(max).clamp(1, max);
-            }
-        }
-        "difficulty" => d.difficulty = at(&MatchDifficulty::ALL, i),
-        "boos" => d.boos = i == 1,
-        "attacks" => d.attacks = i == 1,
-        "shocks" => d.shocks = at(&ShocksPerAttack::ALL, i),
-        "at_once" => d.at_once = at(&AttacksAtOnce::ALL, i),
-        "charts" => d.charts = at(&Charts::ALL, i),
-        "easiest" => d.life_out = at(&AtEasiest::ALL, i),
-        "points" => d.points = at(&PointsBias::ALL, i),
-        "choice" => d.choice = at(&SongChoice::ALL, i),
-        "repeats" => d.repeats = at(&Repeats::ALL, i),
-        "mid_match" => d.mid_match = i == 1,
-        "host_leaves" => {
-            d.host_leaves = if i == 1 { HostLeaves::Close } else { HostLeaves::PassOn };
-        }
-        "who_adds" => d.who_adds = if i == 1 { WhoAdds::Everyone } else { WhoAdds::Hosts },
-        "list_size" => {
-            let mut sizes: Vec<u16> = LIST_SIZES.to_vec();
-            if !sizes.contains(&d.list.size) {
-                sizes.push(d.list.size);
-                sizes.sort_unstable();
-            }
-            d.list.size = sizes.get(i).copied().unwrap_or(d.list.size);
-        }
-        "when_full" => {
-            d.list.when_full = if i == 1 { WhenFull::Refuse } else { WhenFull::RemoveOldest };
-        }
-        "twitch_bans" | "twitch_chat" => {
-            let mut t = d.twitch_or_default();
-            if key == "twitch_bans" {
-                t.mirror = TwitchMirror::ALL.get(i).copied().unwrap_or(t.mirror);
-            } else {
-                t.chat = TwitchChat::ALL.get(i).copied().unwrap_or(t.chat);
-            }
-            d.twitch = Some(t);
-        }
-        _ => return false,
+    if key == "stages" {
+        let max = ddi_room::RoomPolicy::default().max_stages.max(1);
+        set_stages(&mut d.open_ended, &mut d.stages, i, max);
+        return true;
     }
-    true
+    d.set_rule(key, i)
 }
 
 /// A section of the rows `rows` (a part the tree takes rows from).
