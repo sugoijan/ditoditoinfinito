@@ -568,9 +568,20 @@ impl OptionsScreen {
             }
         }
         let again = std::mem::take(&mut self.pics.again);
-        // Nothing asked and nothing wanted: no request (an empty one would
-        // give up whatever else the shell draws).
-        if stills.is_empty() && self.pics.asked.stills.is_empty() {
+        // None wanted here: the last request kept (no give-up), so that the
+        // stills' preview keeps its skin while Settings is up, as Options'
+        // preview kept it before round ST2 (going back to a section with
+        // stills then uploads nothing); the shell lets it go once Settings
+        // is gone (`Stills::owner`).
+        if stills.is_empty() {
+            // Once a chooser has gone, the last request again.
+            if again && !self.pics.asked.stills.is_empty() {
+                let wanted = chooser::Stills {
+                    owner: Rc::downgrade(&self.pics.alive),
+                    ..self.pics.asked.clone()
+                };
+                cx.request(UiRequest::Stills(wanted));
+            }
             return;
         }
         if stills == self.pics.asked.stills && !again {
@@ -1022,6 +1033,20 @@ impl OptionsScreen {
     /// The pictures' state for the debug view and the tests.
     pub(super) fn cards_state(&self) -> super::super::CardsState {
         let drawn = self.pics.asked.drawn.borrow();
+        // This section's stills, whatever else was asked last.
+        let sources: Vec<&str> = self
+            .options()
+            .iter()
+            .filter_map(|o| match self.pics.art.get(&o.id) {
+                Some(Art::Still { still, .. }) => Some(still.source.as_str()),
+                _ => None,
+            })
+            .collect();
+        let asked: Vec<&str> = sources
+            .iter()
+            .copied()
+            .filter(|s| self.pics.asked.stills.iter().any(|x| x.source == *s))
+            .collect();
         super::super::CardsState {
             pictures: self
                 .options()
@@ -1034,14 +1059,8 @@ impl OptionsScreen {
                         .to_string()
                 })
                 .collect(),
-            stills: self.pics.asked.stills.len(),
-            drawn: self
-                .pics
-                .asked
-                .stills
-                .iter()
-                .filter(|s| drawn.contains(&s.source))
-                .count(),
+            stills: asked.len(),
+            drawn: asked.iter().filter(|s| drawn.contains(**s)).count(),
             open_band: self
                 .upright()
                 .then(|| {

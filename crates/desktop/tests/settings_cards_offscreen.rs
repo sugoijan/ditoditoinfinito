@@ -103,7 +103,12 @@ impl Window {
                 .borrow()
                 .cards
                 .as_ref()
-                .is_none_or(|c| c.drawn == c.stills)
+                .is_none_or(|c| {
+                    // The section's own asked (as many as its cards' stills),
+                    // and all in.
+                    let want = c.pictures.iter().filter(|p| *p == "still").count();
+                    c.stills == want && c.drawn == c.stills
+                })
         });
     }
 
@@ -221,8 +226,20 @@ fn sections_as_cards() {
                 let w0 = settings_window(&mut gpu, size);
                 let ids = w0.env.state.borrow().option_sections.clone();
                 drop(w0);
-                if !wide {
+                {
                     let mut w = settings_window(&mut gpu, size);
+                    if wide {
+                        // Look's tile's arrows (Mock G), once the home idled.
+                        let look = ids.iter().position(|s| s == "Look").unwrap();
+                        let name = format!("Tile{look}.Picture");
+                        for _ in 0..common::SKIN_FRAMES {
+                            if w.ui.actor(&name).is_some() {
+                                break;
+                            }
+                            w.tick(&mut gpu);
+                        }
+                        assert!(w.ui.actor(&name).is_some(), "the home's picture");
+                    }
                     w.shot(&mut gpu, &format!("home-{lv}"), lang);
                 }
                 for id in &ids {
