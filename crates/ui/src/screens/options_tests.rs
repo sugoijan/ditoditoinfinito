@@ -3569,3 +3569,33 @@ fn a_card_picture_makes_one_tile() {
     let made = (gameplay, look, drag);
     assert_eq!(made, ((14, 42, 33), (17, 17, 47), (4, 5, 19)));
 }
+
+/// A live dial's drawing is made once a value: Start countdown's, moving,
+/// is not made again each frame.
+#[test]
+fn a_live_dial_makes_its_drawing_once_a_value() {
+    use super::options_model::MODELS_COPIED;
+    let mut r = rig([1280.0, 720.0], DESIGN);
+    r.section("Songs");
+    r.row("start_countdown");
+    r.h.key("Enter", "Enter");
+    r.h.run(0.2);
+    let d = dial(&r).expect("Start countdown's dial");
+    assert_eq!(d.row, "start_countdown");
+    assert_eq!(d.picture, "drawn");
+    assert!(d.live, "{d:?}");
+    MODELS_COPIED.set(0);
+    for _ in 0..30 {
+        r.h.frame(1.0 / 60.0);
+    }
+    let frames = MODELS_COPIED.get();
+    r.h.key("ArrowRight", "ArrowRight");
+    MODELS_COPIED.set(0);
+    for _ in 0..30 {
+        r.h.frame(1.0 / 60.0);
+    }
+    let after_a_step = MODELS_COPIED.get();
+    // Model copies over 30 frames, then 30 more after a step (the step's
+    // own drawing made as it is pressed): (30, 30) before round S4C.
+    assert_eq!((frames, after_a_step), (0, 0));
+}

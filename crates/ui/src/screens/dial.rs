@@ -157,6 +157,9 @@ pub struct DialDialog {
     reduced: bool,
     opened: Option<f64>,
     sliding: bool,
+    /// The drawing of the value shown, made once a value (a live one is
+    /// drawn again each frame from it).
+    drawing: std::cell::RefCell<Option<(usize, MovingFn)>>,
 }
 
 impl Drop for DialDialog {
@@ -195,6 +198,7 @@ impl DialDialog {
             reduced,
             opened: None,
             sliding: false,
+            drawing: Default::default(),
         }
     }
 
@@ -235,6 +239,19 @@ impl DialDialog {
         cx.request(UiRequest::Stills(self.stills.clone()));
     }
 
+    /// The value shown's drawing from `make`, made once a value.
+    fn drawing(&self, make: &Rc<dyn Fn(usize) -> MovingFn>) -> MovingFn {
+        let mut kept = self.drawing.borrow_mut();
+        match &*kept {
+            Some((v, d)) if *v == self.value => d.clone(),
+            _ => {
+                let d = make(self.value);
+                *kept = Some((self.value, d.clone()));
+                d
+            }
+        }
+    }
+
     /// The picture as it is now, in its box.
     fn picture(&self, cx: &mut Cx) -> Actor {
         let env = &self.env;
@@ -250,7 +267,7 @@ impl DialDialog {
                     (true, Some(at)) => (cx.time() - at).max(0.0),
                     _ => 0.0,
                 };
-                let mut p = make(self.value)(env, [w, h], seconds, cx);
+                let mut p = self.drawing(make)(env, [w, h], seconds, cx);
                 p.name = "Picture".into();
                 parts.push(p);
             }
