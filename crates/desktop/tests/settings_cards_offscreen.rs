@@ -241,3 +241,211 @@ fn sections_as_cards() {
     }
     let _ = ddi_l10n::set_language("en");
 }
+
+/// The pictures besides the pages: a second place's card (Look's Reduced
+/// motion, its home General), a changed card, the chooser of words, the
+/// Preview at three layouts; and the clips (`DDI_CARDS_CLIP`): moving
+/// across a section's cards and bands, stepping with minus and plus,
+/// opening a chooser from a card and picking, the Preview opened and its
+/// layout changed, and upright the bands folding.
+#[test]
+fn a_cards_states_the_chooser_of_words_and_the_preview() {
+    common::indexes();
+    let Some(adapter) = common::gpu::adapter_or_skip() else {
+        return;
+    };
+    let (device, queue) = gpu::device(&adapter).unwrap();
+    let mut gpu = Gpu::new(device, queue, FORMAT);
+    assert!(ddi_l10n::set_language("en"));
+    let clips = std::env::var_os("DDI_CARDS_CLIP").map(PathBuf::from);
+    let clip = |w: &mut Window, name: &str| {
+        w.clip = clips.as_ref().map(|d| {
+            let dir = d.join(name);
+            let _ = std::fs::remove_dir_all(&dir);
+            std::fs::create_dir_all(&dir).expect("the clip's folder");
+            (dir, 0)
+        });
+    };
+    settings_at(Level::Advanced, "en");
+    let mut w = settings_window(&mut gpu, [1280, 720]);
+    open_section(&mut gpu, &mut w, "Look");
+    w.stills_in(&mut gpu);
+    // A second place: Look's last band.
+    let rows = w.env.state.borrow().option_rows.clone();
+    let at = rows.iter().position(|r| r == "reduced_motion").expect("reduced motion");
+    for _ in 0..at {
+        w.key(&mut gpu, "ArrowRight", "ArrowRight");
+    }
+    assert_eq!(w.env.state.borrow().option_also, "General");
+    w.shot(&mut gpu, "card-second-place", "en");
+    // Moving across the cards and bands (a clip).
+    for _ in 0..at {
+        w.key(&mut gpu, "ArrowLeft", "ArrowLeft");
+    }
+    clip(&mut w, "moving");
+    w.frames(&mut gpu, 20);
+    for k in [
+        "ArrowRight", "ArrowRight", "ArrowDown", "ArrowRight", "ArrowDown", "ArrowDown",
+        "ArrowLeft", "ArrowUp", "ArrowUp", "ArrowUp",
+    ] {
+        w.key(&mut gpu, k, k);
+        w.frames(&mut gpu, 18);
+    }
+    w.clip = None;
+    // Minus and plus on Background brightness (a clip), a changed card.
+    let at = rows.iter().position(|r| r == "bg_brightness").unwrap();
+    let from = rows
+        .iter()
+        .position(|r| *r == w.env.state.borrow().option_id)
+        .unwrap();
+    for _ in from..at {
+        w.key(&mut gpu, "ArrowRight", "ArrowRight");
+    }
+    assert_eq!(w.env.state.borrow().option_id, "bg_brightness");
+    clip(&mut w, "stepping");
+    w.frames(&mut gpu, 15);
+    for k in ["Equal", "Equal", "Equal", "Minus", "Minus"] {
+        let key = if k == "Equal" { "=" } else { "-" };
+        w.key(&mut gpu, k, key);
+        w.stills_in(&mut gpu);
+        w.frames(&mut gpu, 14);
+    }
+    w.clip = None;
+    assert_ne!(w.env.state.borrow().value, "40%");
+    w.shot(&mut gpu, "card-changed", "en");
+    w.key(&mut gpu, "Minus", "-");
+    w.stills_in(&mut gpu);
+    // A chooser from a card, and a pick (a clip): Note colors.
+    let at = rows.iter().position(|r| r == "skin.Colors").unwrap();
+    while w.env.state.borrow().option_id != rows[at] {
+        w.key(&mut gpu, "ArrowLeft", "ArrowLeft");
+    }
+    clip(&mut w, "chooser");
+    w.frames(&mut gpu, 15);
+    w.key(&mut gpu, "Enter", "Enter");
+    w.until(&mut gpu, "the chooser's tiles", |env| {
+        env.state
+            .borrow()
+            .chooser
+            .as_ref()
+            .is_some_and(|c| c.drawn == c.tiles.len())
+    });
+    w.frames(&mut gpu, 40);
+    w.key(&mut gpu, "ArrowRight", "ArrowRight");
+    w.frames(&mut gpu, 30);
+    w.key(&mut gpu, "Enter", "Enter");
+    w.stills_in(&mut gpu);
+    w.frames(&mut gpu, 40);
+    w.clip = None;
+    assert_eq!(w.env.state.borrow().value, "Rainbow");
+    // The chooser of words: Field position.
+    let at = rows.iter().position(|r| r == "field_place").unwrap();
+    while w.env.state.borrow().option_id != rows[at] {
+        w.key(&mut gpu, "ArrowRight", "ArrowRight");
+    }
+    w.key(&mut gpu, "Enter", "Enter");
+    w.until(&mut gpu, "the chooser of words", |env| env.state.borrow().chooser.is_some());
+    w.shot(&mut gpu, "chooser-words", "en");
+    w.key(&mut gpu, "Escape", "Escape");
+    w.frames(&mut gpu, 20);
+    // The Preview at three layouts (a clip).
+    clip(&mut w, "preview");
+    w.key(&mut gpu, "KeyP", "p");
+    w.until(&mut gpu, "the preview's skin", |_| true);
+    for k in 0..3 {
+        let layout = w.env.state.borrow().cards.as_ref().unwrap().layout.clone();
+        let mut frames = 0;
+        while !(gpu.field.ready() && gpu.field.frames() > 0) || gpu.field.reading() {
+            w.tick(&mut gpu);
+            frames += 1;
+            assert!(frames < common::SKIN_FRAMES, "the preview never drew");
+        }
+        w.frames(&mut gpu, 40);
+        w.shot(&mut gpu, &format!("preview-{k}-{}", layout.to_lowercase().replace(' ', "-")), "en");
+        w.key(&mut gpu, "ArrowRight", "ArrowRight");
+    }
+    w.frames(&mut gpu, 30);
+    w.key(&mut gpu, "Escape", "Escape");
+    w.frames(&mut gpu, 20);
+    w.clip = None;
+    assert!(!w.env.state.borrow().cards.as_ref().unwrap().preview);
+    drop(w);
+    // Upright: the bands folding (a clip).
+    let mut w = settings_window(&mut gpu, [780, 1688]);
+    open_section(&mut gpu, &mut w, "Look");
+    w.stills_in(&mut gpu);
+    clip(&mut w, "upright");
+    w.frames(&mut gpu, 20);
+    for _ in 0..8 {
+        w.key(&mut gpu, "ArrowDown", "ArrowDown");
+        w.stills_in(&mut gpu);
+        w.frames(&mut gpu, 22);
+    }
+    w.clip = None;
+    w.shot(&mut gpu, "upright-folded", "en");
+}
+
+/// The costs table's desktop column (`DDI_CARDS_COSTS=1`, printed): each
+/// section opened at Advanced and at Basic, the time until its cards'
+/// stills are in, its longest frame meanwhile, a frame at rest, and the
+/// skins' copies held (`ddi_render::skin_store`).
+#[test]
+fn costs() {
+    if std::env::var_os("DDI_CARDS_COSTS").is_none() {
+        return;
+    }
+    common::indexes();
+    let Some(adapter) = common::gpu::adapter_or_skip() else {
+        return;
+    };
+    let (device, queue) = gpu::device(&adapter).unwrap();
+    let mut gpu = Gpu::new(device, queue, FORMAT);
+    assert!(ddi_l10n::set_language("en"));
+    for size in [[1280, 720], [1688, 780], [780, 1688]] {
+        for level in [Level::Advanced, Level::Basic] {
+            settings_at(level, "en");
+            let mut w = settings_window(&mut gpu, size);
+            let ids = w.env.state.borrow().option_sections.clone();
+            for (i, id) in ids.iter().enumerate() {
+                if i > 0 {
+                    w.key(&mut gpu, "Tab", "Tab");
+                    w.frames(&mut gpu, 4);
+                }
+                w.longest = 0.0;
+                let t = Instant::now();
+                w.key(&mut gpu, "Enter", "Enter");
+                w.until(&mut gpu, "the section", |env| {
+                    env.state.borrow().options_view == "section"
+                });
+                w.stills_in(&mut gpu);
+                let fill = t.elapsed().as_secs_f64();
+                let longest = w.longest;
+                let stills = w.env.state.borrow().cards.as_ref().map_or(0, |c| c.stills);
+                // At rest: a second of frames.
+                let mut rest = Vec::new();
+                for _ in 0..60 {
+                    let t = Instant::now();
+                    w.tick(&mut gpu);
+                    rest.push(t.elapsed().as_secs_f64() * 1000.0);
+                }
+                rest.sort_by(f64::total_cmp);
+                let s = ddi_render::skin_store::stats(&gpu.device);
+                println!(
+                    "{}x{} {level:?} {id}: {stills} stills in {:.2} s, longest frame {:.0} ms, at rest {:.1} ms (p95 {:.1}), skins {} copies {} renderers {:.0} MB, stills' previews holding {}",
+                    size[0],
+                    size[1],
+                    fill,
+                    longest * 1000.0,
+                    rest.iter().sum::<f64>() / rest.len() as f64,
+                    rest[rest.len() * 95 / 100],
+                    s.skins,
+                    s.users,
+                    s.bytes as f64 / 1e6,
+                    gpu.chooser.skins_held(),
+                );
+                w.key(&mut gpu, "Escape", "Escape");
+                w.until(&mut gpu, "the home", |env| env.state.borrow().options_view == "home");
+            }
+        }
+    }
+}

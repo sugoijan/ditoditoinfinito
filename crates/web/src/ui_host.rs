@@ -2560,14 +2560,20 @@ fn publish_now(h: &Host) {
                 [
                     "Back",
                     "RowsClip",
-                    "Preview",
                     "Description",
-                    "PreviewLayout",
-                    "PreviewLayout.Down",
-                    "PreviewLayout.Up",
+                    // The Preview (round ST2): its link or button, and its
+                    // pane's parts while it is open.
+                    "Link.Preview",
+                    "PreviewPane.Panel",
+                    "PreviewPane.Down",
+                    "PreviewPane.Up",
+                    "PreviewPane.Close",
+                    "Preview.Field",
                 ]
                 .map(String::from),
             );
+            // Upright, the bands' lines (round ST2).
+            names.extend((0..24).map(|i| format!("Fold{i}")));
             // The tree's twelve sections and those a shell adds.
             names.extend((0..16).map(|i| format!("Section{i}")));
             // A chooser's tiles and its Close, while it is up.
@@ -2581,8 +2587,7 @@ fn publish_now(h: &Host) {
                 names.push(format!("Option{i}.Down"));
                 names.push(format!("Option{i}.Up"));
                 names.push(format!("Option{i}.Track"));
-                names.push(format!("Option{i}.Chooser"));
-                for part in ["Choice", "Button"] {
+                for part in ["Button"] {
                     for j in 0.. {
                         let n = format!("Option{i}.{part}{j}");
                         if h.ui.bounds(&n).is_none() {

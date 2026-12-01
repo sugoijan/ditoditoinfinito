@@ -325,6 +325,8 @@ screen of lasting choices is 設定.
 | Settings (the screen; the Mac's menu item Settings…) | 設定 (設定…) |
 | its sections: Gameplay / Look / Sound / Controls / Songs / Battle / General | ゲームプレイ / 見た目 / サウンド / 操作 / 曲 / バトル / 一般 |
 | From other sections (a section's group of rows whose home is another) | ほかの分類から |
+| In General (a second place's card: its home) | 一般の設定 (「{ $section }の設定」) |
+| Layout (the Preview's key hint: the layout it shows) | レイアウト |
 | Find a setting… | 設定を検索… |
 | Battle (the mode played with others: the start menu's choice, its home) | バトル |
 | Freeplay (the mode played alone: the start menu's choice) | フリープレイ |

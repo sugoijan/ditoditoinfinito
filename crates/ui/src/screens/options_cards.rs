@@ -52,6 +52,8 @@ const CARD_MIN_W: f32 = 210.0;
 /// Room inside a card, and its picture's width.
 const PAD: f32 = 8.0;
 const PICTURE_W: f32 = 66.0;
+/// The row whose still the home's tile of its section shows (Mock G).
+pub(super) const HOME_PICTURE: &str = "noteskin";
 /// A lead's lines (a group's paragraph over its band).
 const LEAD_SIZE: f32 = 13.0;
 const LEAD_LINE: f32 = 17.0;
@@ -132,6 +134,9 @@ pub(super) struct Pictures {
     pub shown: HashSet<String>,
     /// Asked for again at the next update (uncovered, a new device).
     pub again: bool,
+    /// The home's picture (Mock G): Look's tile shows its arrows' still,
+    /// the Arrows card's own, asked once the home has idled.
+    pub home: Option<Art>,
 }
 
 impl Default for Pictures {
@@ -147,6 +152,7 @@ impl Default for Pictures {
             alive,
             shown: HashSet::new(),
             again: false,
+            home: None,
         }
     }
 }
@@ -465,11 +471,28 @@ impl OptionsScreen {
             if art.contains_key(&o.id) {
                 continue;
             }
+            if let Some(a) = self.art_of(o, &rows) {
+                art.insert(o.id.clone(), a);
+            }
+        }
+        self.pics.art = art;
+        // The home's: the arrows' (in their home).
+        self.pics.home = rows
+            .iter()
+            .find(|o| o.id == HOME_PICTURE && o.also.is_none())
+            .and_then(|o| self.art_of(o, &rows))
+            .filter(|a| matches!(a, Art::Still { .. }));
+    }
+
+    /// What row `o`'s card shows of its choice, from `rows` (every row
+    /// shown).
+    fn art_of(&self, o: &OptionDef, rows: &[OptionDef]) -> Option<Art> {
+        {
             let tile = self
                 .pictures
                 .as_ref()
                 .filter(|_| self.data.choosers.contains(&o.id))
-                .and_then(|f| f(&o.id, &rows));
+                .and_then(|f| f(&o.id, rows));
             let made = match tile {
                 Some((tile, natural)) => match tile.picture {
                     Picture::Still(sp) => Some(Art::Still {
@@ -498,11 +521,8 @@ impl OptionsScreen {
                         on: o.index == 1,
                     }),
             };
-            if let Some(a) = made {
-                art.insert(o.id.clone(), a);
-            }
+            made
         }
-        self.pics.art = art;
     }
 
     /// The stills the section's cards show, asked of the shell (none while
@@ -514,6 +534,19 @@ impl OptionsScreen {
         }
         let k = self.places.zoom * cx.viewport().scale;
         let mut stills: Vec<Still> = Vec::new();
+        // The home's picture, once it has idled (its renderers made
+        // ahead first: nothing loads under its entrance).
+        if self.view == super::View::Home
+            && self.warmed
+            && let Some(Art::Still { still, natural, .. }) = &self.pics.home
+        {
+            let mut s = (**still).clone();
+            s.size = [
+                (natural[0] * k).round().max(1.0) as u32,
+                (natural[1] * k).round().max(1.0) as u32,
+            ];
+            stills.push(s);
+        }
         if self.view == super::View::Section {
             // The focused card's first, then in order.
             let order = std::iter::once(self.focus)
@@ -591,6 +624,10 @@ impl OptionsScreen {
             return;
         }
         self.pics.shown.extend(came.iter().cloned());
+        if self.view == super::View::Home {
+            self.home_refresh(root, cx);
+            return;
+        }
         let grid = self.grid();
         for i in 0..self.options().len() {
             let id = self.options()[i].id.clone();
@@ -900,6 +937,25 @@ impl OptionsScreen {
         f
     }
 
+    /// The picture on the home's tile of section `i`, `size` at `at` (its
+    /// middle): its arrows' still where it is in (Mock G).
+    pub(super) fn home_picture(&self, i: usize, size: [f32; 2], at: [f32; 2], cx: &mut Cx) -> Option<Actor> {
+        let s = self.data.sections.get(i)?;
+        if !s.options.iter().any(|o| o.id == HOME_PICTURE && o.also.is_none()) {
+            return None;
+        }
+        let art = self.pics.home.as_ref()?;
+        let Art::Still { still, .. } = art else {
+            return None;
+        };
+        if !self.pics.shown.contains(&still.source) {
+            return None;
+        }
+        let mut p = self.picture(i, art, size, at, cx);
+        p.name = format!("Tile{i}.Picture");
+        Some(p)
+    }
+
     /// An action card's buttons along its foot, the one lit as minus and
     /// plus choose (focused), and its note above them.
     fn card_buttons(&self, i: usize, o: &OptionDef, buttons: &[String], [w, h]: [f32; 2], tx: f32) -> Vec<Actor> {
@@ -908,8 +964,17 @@ impl OptionsScreen {
         let mut out = Vec::new();
         let mut bx = w - 10.0;
         let by = h - 22.0;
+        // As wide as their words, narrower together where they would not
+        // fit the card (their words then cut).
+        let natural: Vec<f32> = buttons
+            .iter()
+            .map(|b| look::mono_width(b, 13.0) + 20.0)
+            .collect();
+        let room = w - 20.0 - 6.0 * buttons.len().saturating_sub(1) as f32;
+        let total: f32 = natural.iter().sum();
+        let k = if total > room { room / total } else { 1.0 };
         for (j, b) in buttons.iter().enumerate().rev() {
-            let bw = (look::mono_width(b, 13.0) + 20.0).min(w - 20.0);
+            let bw = (natural[j] * k).max(24.0);
             let mut a = look::component(&*env.look, "Button", &Spec::new([bw, 28.0], b));
             a.name = format!("{name}.Button{j}");
             if let Some(l) = crate::widgets::part(&mut a, "Label") {

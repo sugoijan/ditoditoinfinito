@@ -661,7 +661,12 @@ impl TexturedPipeline {
                 .is_none_or(|(source, _)| *source != c.source)
         });
         if let Some(c) = missing {
-            self.skin_material(device, c);
+            // Its shader alone: its pipelines are made a few a frame by
+            // `warm_pipelines` (WebGL2 in Firefox waits for each program's
+            // compile in the frame: twelve at once took 100 ms and more,
+            // round ST2), or by a frame that needs one first.
+            let id = self.add_material(device, c, &[]);
+            self.by_source.insert(c.key, (c.source.clone(), id));
         }
         missing.is_none()
     }

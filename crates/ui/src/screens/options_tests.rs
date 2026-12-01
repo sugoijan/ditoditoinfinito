@@ -2949,3 +2949,43 @@ fn upright_the_bands_fold_one_open() {
     r.h.run(0.1);
     assert_eq!(r.state.borrow().option_id, "noteskin");
 }
+
+/// The home's Look tile shows its arrows' still (Mock G), the Arrows
+/// card's own, asked only once the home has idled (nothing loads under
+/// its entrance).
+#[test]
+fn the_homes_look_tile_shows_its_arrows_once_idle() {
+    let mut r = rig_home([1280.0, 720.0], DESIGN, Level::Basic, None);
+    let cards_asked = |r: &Rig| {
+        r.h.requests.iter().rev().find_map(|q| match q {
+            UiRequest::Stills(s) if is_cards(s) => Some(s.clone()),
+            _ => None,
+        })
+    };
+    assert!(cards_asked(&r).is_none(), "nothing under the entrance");
+    r.h.run(1.5);
+    let asked = cards_asked(&r).expect("the home's picture asked");
+    let sources: Vec<&str> = asked.stills.iter().map(|s| s.source.as_str()).collect();
+    assert_eq!(sources, ["card-still/noteskin"]);
+    let look = r
+        .state
+        .borrow()
+        .option_sections
+        .iter()
+        .position(|s| s == "Look")
+        .unwrap();
+    assert!(r.h.ui.actor(&format!("Tile{look}.Picture")).is_none());
+    asked.drawn.borrow_mut().insert(asked.stills[0].source.clone());
+    r.h.run(0.1);
+    assert!(r.h.ui.actor(&format!("Tile{look}.Picture")).is_some());
+    // Look's Arrows card shows the same still, at once.
+    for _ in 0..look {
+        r.h.key("Tab", "Tab");
+    }
+    r.h.key("Enter", "Enter");
+    r.h.run(0.3);
+    assert_eq!(r.state.borrow().section, "Look");
+    let c = cards(&r);
+    assert_eq!(c.pictures[card_of(&r, "noteskin")], "still");
+    assert!(c.drawn >= 1);
+}

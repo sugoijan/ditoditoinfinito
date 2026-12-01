@@ -555,6 +555,16 @@ impl FieldPreview {
         self.frames += 1;
     }
 
+    /// Makes a little more of what drawing its skin would stop for (its
+    /// materials' pipelines, a few a frame, and its atlas), as a play's
+    /// renderer does behind the start prompt ([`Renderer::warm`]): whether
+    /// it is all made. A still drawn only once it is never stops a frame
+    /// for a skin's dozens of programs (round ST2).
+    pub fn warm(&mut self, device: &wgpu::Device, encoder: &mut wgpu::CommandEncoder) -> bool {
+        let layer = self.noteskin.as_ref().map(|p| p as &dyn NoteLayer);
+        self.renderer.warm(device, encoder, layer)
+    }
+
     /// The renderer, for the shell to put a noteskin's textures on (as
     /// play does) inside [`FieldPreview::set_noteskin`].
     pub fn renderer_mut(&mut self) -> &mut Renderer {

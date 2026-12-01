@@ -571,6 +571,11 @@ Rust and the browser are implementation details, not advertised features.
   typed into, `OptionsCall::Index`; at Basic an Advanced result shown in
   its section for the visit, `OptionsModel::reveal`, `OptionsCall::Reveal`);
   the section last visited focused, `options::last_section`; a section's
+  settings as cards in bands since round ST2 (`options_cards.rs`, a view
+  of `OptionsScreen` too: its layout, `Grid`, the bands folding upright,
+  a card's states, its picture, `Art`: its chooser's still asked as a
+  chooser's are, `UiRequest::Stills` owned by the screen, a drawing,
+  `options_cards_art.rs`, or its words; `ThemeState::cards`); a section's
   Back the home on its tile, the home's the caller; a section one step of
   the web's history, `Screen::back_steps`; Ctrl+Comma (the comma's
   character) and the Mac's app menu's Settings… open it from a screen
@@ -581,8 +586,7 @@ Rust and the browser are implementation details, not advertised features.
   Fewer notes among them; stage 5: a row's choices side by side in a
   chooser over Settings, `screens/chooser.rs`, which rows have one and
   what their tiles show, `options_choosers.rs`: opened by Enter, a
-  confirm or a tap on the row's label, value or mark, Left and Right
-  still stepping the row; the chooser over the whole area between the
+  confirm or a tap on the row's card; the chooser over the whole area between the
   header and the footer, the field preview covered and not drawn
   (round CH3); the start prompt's play options' rows open the same
   choosers over the prompt, by the same presses, a pick this play's
@@ -3223,9 +3227,18 @@ between Search and More is the game's one Volume, every sound's
 (`ddi_ui::widgets::volume`, hover or tap for its slider, then press to mute;
 `docs/plans/song-navigation.md`).
 Settings opens on its home and returns to its caller; a section's Back
-returns to the home. In a section, P cycles the field preview's layout from anywhere on the screen (Shift+P
-backwards), the preview following the edited settings on that layout on both
-shells.
+returns to the home. A section's settings are cards in bands (round ST2,
+`crates/ui/src/screens/options_cards.rs`, `docs/plans/ui-levels.md` section
+22): the arrows move between the cards by where they are, minus and plus
+(the number pad's, a controller's triggers, `Input::Step`) step the focused
+card, Enter, a confirm or a tap opens it (its chooser, its choices as tiles
+of words, a switch flipped in place, a button pressed); a card shows its
+choice's still (`options_choosers::current_in`), a drawing
+(`options_cards_art.rs`: the Basic switches' things, faded and struck
+through when Off) or its value in words. No field preview beside the
+cards: P (the footer's Preview link, a phone's Preview button) shows it
+over the whole area with every setting applied, its Left and Right (P,
+Shift+P) changing the layout it shows, Back closing it, on both shells.
 Every screen's header (`ddi_ui::screens::header`: song select, Settings, the
 pages, the results, the editor) has the visible Back, a three-bar button at
 the left, then the Dosis wordmark filling the height (live, as the start

@@ -218,7 +218,7 @@ impl OptionsScreen {
         let screen = p.screen;
         let mut children = vec![ground(&env, screen)];
         children.extend(self.find_parts());
-        children.push(self.home_area());
+        children.push(self.home_area(cx));
         let margin = env.metric("Margin", 32.0);
         if p.compact {
             children.push(super::super::back_button(
@@ -316,10 +316,10 @@ impl OptionsScreen {
     }
 
     /// The tiles, or what the find found, clipped to their area.
-    fn home_area(&mut self) -> Actor {
+    fn home_area(&mut self, cx: &mut Cx) -> Actor {
         let [x, y, w, h] = self.home.places.area;
         let inner = if self.home.query.trim().is_empty() {
-            self.tiles_actor()
+            self.tiles_actor(cx)
         } else {
             self.found_actor()
         };
@@ -348,7 +348,7 @@ impl OptionsScreen {
     }
 
     /// The tiles, scrolled so the focused one shows.
-    fn tiles_actor(&mut self) -> Actor {
+    fn tiles_actor(&mut self, cx: &mut Cx) -> Actor {
         let env = self.env.clone();
         let [tw, th] = self.home.places.tile;
         let h = self.home.places.area[3];
@@ -375,6 +375,7 @@ impl OptionsScreen {
                 &s.about,
                 &s.glance,
                 count.as_deref(),
+                cx,
             ));
         }
         if let Some(i) = self.level_tile() {
@@ -390,6 +391,7 @@ impl OptionsScreen {
                 "",
                 &value,
                 count.as_deref(),
+                cx,
             ));
         }
         let mut f = frame("Tiles", tiles);
@@ -409,9 +411,24 @@ impl OptionsScreen {
         about: &str,
         glance: &str,
         count: Option<&str>,
+        cx: &mut Cx,
     ) -> Actor {
         let [tw, th] = size;
         let name_id = tile_name(i);
+        // A picture of a choice where it has one (Mock G: Look's arrows),
+        // at its right under its value, in from its edges.
+        let picture_w = if th >= 110.0 { ((th - 52.0) * 0.66).floor() } else { 0.0 };
+        let picture = (picture_w > 0.0)
+            .then(|| {
+                self.home_picture(
+                    i,
+                    [picture_w, th - 52.0],
+                    [tw - 14.0 - picture_w / 2.0, 42.0 + (th - 52.0) / 2.0],
+                    cx,
+                )
+            })
+            .flatten();
+        let text_w = if picture.is_some() { tw - 32.0 - picture_w - 12.0 } else { tw - 32.0 };
         let mut plate = env.component(
             "Options.Tile",
             "Panel",
@@ -446,7 +463,7 @@ impl OptionsScreen {
             super::ellipsize(&mut g);
             c.push(right(g, tw - 16.0, 26.0));
         }
-        let lines = super::super::dialog::wrap_lines(about, tw - 32.0, 13.0);
+        let lines = super::super::dialog::wrap_lines(about, text_w, 13.0);
         let room = if compact { 1 } else { ABOUT_LINES };
         for (j, l) in lines.iter().take(room).enumerate() {
             let mut l = l.clone();
@@ -454,13 +471,16 @@ impl OptionsScreen {
                 l.push('…');
             }
             let mut a = env.text(&format!("{name_id}.About{j}"), &l, 13.0, 400, "Muted");
-            call(&mut a, "maxwidth", &[tw - 32.0]);
+            call(&mut a, "maxwidth", &[text_w]);
             c.push(left(a, 16.0, 52.0 + j as f32 * 17.0));
         }
         if let Some(count) = count {
             let mut n = env.text(&format!("{name_id}.Changed"), count, 12.0, 600, "Accent");
-            call(&mut n, "maxwidth", &[tw - 32.0]);
+            call(&mut n, "maxwidth", &[text_w]);
             c.push(left(n, 16.0, th - 18.0));
+        }
+        if let Some(p) = picture {
+            c.push(p);
         }
         let mut a = frame(&name_id, c);
         let [x, y] = self.tile_at(i);
@@ -548,11 +568,10 @@ impl OptionsScreen {
     /// The home's area and field built again in place (a key moved the
     /// focus, the find found anew, new rows).
     pub(super) fn home_refresh(&mut self, root: &mut Actor, cx: &mut Cx) {
-        let _ = cx;
         if self.view != View::Home {
             return;
         }
-        let fresh = self.home_area();
+        let fresh = self.home_area(cx);
         if let Some(r) = hit::find_mut(root, "HomeArea") {
             super::super::refill(r, fresh);
         }

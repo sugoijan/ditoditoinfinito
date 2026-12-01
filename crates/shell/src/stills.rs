@@ -707,6 +707,9 @@ impl<L: SkinLoad> Stills<L> {
             ) {
                 continue;
             }
+            if !preview.warm(device, encoder) {
+                continue;
+            }
             let Some(phrase) = &live.job.phrase else {
                 continue;
             };
@@ -752,6 +755,10 @@ impl<L: SkinLoad> Stills<L> {
         }
         let preview = self.preview.get_or_insert_with(new);
         if !ready_skin(&mut self.skin, preview, &job.want, device, queue, start, install) {
+            return Vec::new();
+        }
+        // Its skin's pipelines made a few a frame first (round ST2).
+        if !preview.warm(device, encoder) {
             return Vec::new();
         }
         show_options(preview, &job.options);

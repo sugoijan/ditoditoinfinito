@@ -1617,8 +1617,7 @@ impl Screen for OptionsScreen {
 
     fn animating(&self) -> bool {
         // Frames go on while the cards' stills are still to come.
-        self.live.animating(&self.env)
-            || (self.view == View::Section && !self.covered && self.stills_waiting())
+        self.live.animating(&self.env) || (!self.covered && self.stills_waiting())
     }
 
     /// A frame when the choosers' renderers are to be made ahead.
@@ -1710,7 +1709,7 @@ impl Screen for OptionsScreen {
         if !covered && std::mem::take(&mut self.pics_dirty) {
             self.ask_card_stills(cx);
         }
-        if self.view == View::Section && !covered {
+        if !covered {
             self.fill_cards(root, cx);
         }
         // Once Options has been up a second with no input, the choosers'
@@ -1721,6 +1720,8 @@ impl Screen for OptionsScreen {
             if cx.time() - since >= WARM_AFTER {
                 self.warmed = true;
                 cx.request(UiRequest::Stills(super::chooser::Stills::warm()));
+                // The home's picture may be asked for now.
+                self.pics_dirty = true;
             }
         }
     }
