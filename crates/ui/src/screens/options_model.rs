@@ -814,11 +814,9 @@ impl OptionsModel {
         self.revealed.borrow_mut().clear();
     }
 
-    /// [`OptionsModel::data`] with every row as the find field knows it
-    /// (`OptionsData::index`): each in its home alone, worded at both
-    /// levels, the shown one first.
-    pub fn data_with_index(&self) -> OptionsData {
-        let mut d = self.data();
+    /// Every row as the find field knows it (`OptionsData::index`): each
+    /// in its home alone, worded at both levels, the shown one first.
+    pub fn index(&self) -> Rc<[super::data::Findable]> {
         let shown = self.settings.level == Level::Advanced;
         let worded = |advanced: bool| {
             ddi_l10n::at_level(advanced, || {
@@ -833,13 +831,18 @@ impl OptionsModel {
         let (now, other) = (worded(shown), worded(!shown));
         let mut index = Vec::new();
         for (s, o_s) in now.iter().zip(&other) {
+            // The other wording's rows by id, the first of each.
+            let mut twins = std::collections::HashMap::new();
+            for t in &o_s.options {
+                twins.entry(t.id.as_str()).or_insert(t);
+            }
             for o in &s.options {
                 // A row with no name of its own (a device's Forget) is
                 // found by its neighbor's.
                 if o.label.is_empty() && o.heading.is_none() {
                     continue;
                 }
-                let twin = o_s.options.iter().find(|t| t.id == o.id);
+                let twin = twins.get(o.id.as_str());
                 let label = o.name();
                 index.push(super::data::Findable {
                     id: o.id.clone(),
@@ -858,8 +861,7 @@ impl OptionsModel {
                 });
             }
         }
-        d.index = Some(index.into());
-        d
+        index.into()
     }
 
     /// Every section and row, as Advanced shows them: the model's rows,

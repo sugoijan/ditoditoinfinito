@@ -461,7 +461,12 @@ fn call_with(
             return data(&model.borrow());
         }
         // The find field's rows, made once it is typed into.
-        OptionsCall::Index => return rows.then(|| model.borrow().data_with_index()),
+        OptionsCall::Index => {
+            return rows.then(|| super::data::OptionsData {
+                index: Some(model.borrow().index()),
+                ..Default::default()
+            });
+        }
         // A find's Advanced result opened at Basic: shown for the visit.
         OptionsCall::Reveal { id } => {
             model.borrow_mut().reveal(&id);

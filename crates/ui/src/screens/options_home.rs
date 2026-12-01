@@ -101,6 +101,9 @@ pub(super) struct Home {
     scroll: f32,
     /// Every row as the find looks for it, made once typed into.
     pub(super) index: Option<Rc<[Findable]>>,
+    /// Each of [`Home::index`]'s rows' names and places, folded as the
+    /// find matches them (made with it, as song select keeps its songs').
+    pub(super) folded: Option<Rc<[(String, String)]>>,
     pub(super) places: HomePlaces,
 }
 
@@ -123,6 +126,7 @@ impl Home {
             found_scroll: 0.0,
             scroll: 0.0,
             index: None,
+            folded: None,
             places: HomePlaces::default(),
         }
     }
@@ -646,7 +650,26 @@ impl OptionsScreen {
             .clone()
             .and_then(|s| s(OptionsCall::Index, cx))
             .and_then(|d| d.index);
-        self.home.index = Some(made.unwrap_or_else(|| local_index(&self.data)));
+        let index = made.unwrap_or_else(|| local_index(&self.data));
+        let fold = |s: &str| (self.env.fold)(s);
+        let folded = index
+            .iter()
+            .map(|f| {
+                let names = ddi_library::search::haystack(
+                    [f.label.as_str(), f.other_label.as_str()],
+                    [],
+                    &fold,
+                );
+                let wh = ddi_library::search::haystack(
+                    [f.section_name.as_str(), f.group.as_str(), f.other_names.as_str()],
+                    [],
+                    &fold,
+                );
+                (names, wh)
+            })
+            .collect();
+        self.home.folded = Some(folded);
+        self.home.index = Some(index);
     }
 
     /// What the query finds now: those whose name matches first, then
@@ -658,27 +681,17 @@ impl OptionsScreen {
             return;
         }
         self.ensure_index(cx);
-        let index = self.home.index.clone().unwrap_or_else(|| Rc::from(Vec::new()));
+        let folded = self.home.folded.clone().unwrap_or_else(|| Rc::from(Vec::new()));
         let fold = |s: &str| (self.env.fold)(s);
         let q = ddi_library::search::Query::new(&text, &fold);
         let mut named = Vec::new();
         let mut placed = Vec::new();
-        for (k, f) in index.iter().enumerate() {
-            let names = ddi_library::search::haystack(
-                [f.label.as_str(), f.other_label.as_str()],
-                [],
-                &fold,
-            );
-            if q.matches(&names) {
+        for (k, (names, wh)) in folded.iter().enumerate() {
+            if q.matches(names) {
                 named.push(k);
                 continue;
             }
-            let wh = ddi_library::search::haystack(
-                [f.section_name.as_str(), f.group.as_str(), f.other_names.as_str()],
-                [],
-                &fold,
-            );
-            if q.matches_in(&[&names, &wh]) {
+            if q.matches_in(&[names.as_str(), wh.as_str()]) {
                 placed.push(k);
             }
         }

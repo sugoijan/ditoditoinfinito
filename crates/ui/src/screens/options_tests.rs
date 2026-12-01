@@ -96,6 +96,12 @@ impl OptionsPlatform for Fake {
     }
 }
 
+thread_local! {
+    /// How many texts the rigs' screens folded, for the tests that count
+    /// them.
+    static FOLDS: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+}
+
 struct Rig {
     h: Harness,
     state: SharedTheme,
@@ -137,8 +143,10 @@ fn rig_home(size: [f32; 2], design: [f32; 2], level: Level, base: Option<Surface
         ..Settings::default()
     }
     .save();
-    let fold: FoldFn =
-        Rc::new(|s: &str| ddi_library::search::Fold::nfkd(&ddi_library::search::Nfkd, s));
+    let fold: FoldFn = Rc::new(|s: &str| {
+        FOLDS.set(FOLDS.get() + 1);
+        ddi_library::search::Fold::nfkd(&ddi_library::search::Nfkd, s)
+    });
     let env = Env::new(Rc::new(Plain), fold);
     let state = env.state.clone();
     let kept_env = env.clone();
@@ -3598,4 +3606,31 @@ fn a_live_dial_makes_its_drawing_once_a_value() {
     // Model copies over 30 frames, then 30 more after a step (the step's
     // own drawing made as it is pressed): (30, 30) before round S4C.
     assert_eq!((frames, after_a_step), (0, 0));
+}
+
+/// The find field folds each setting's names once, as its index is made,
+/// not again at each key; the index is made without the rows shown.
+#[test]
+fn the_find_field_folds_its_names_once() {
+    use super::options_model::SECTIONS_BUILT;
+    let mut r = rig_home([1280.0, 720.0], DESIGN, Level::Advanced, None);
+    r.h.key("Slash", "/");
+    FOLDS.set(0);
+    SECTIONS_BUILT.set(0);
+    r.h.sync("r", [1, 1], None);
+    r.h.run(0.05);
+    let first = (FOLDS.get(), SECTIONS_BUILT.get());
+    let mut keys = Vec::new();
+    for (k, text) in ["re", "rev", "reve"].into_iter().enumerate() {
+        FOLDS.set(0);
+        r.h.sync(text, [k + 2, k + 2], None);
+        r.h.run(0.05);
+        keys.push(FOLDS.get());
+    }
+    assert_eq!(r.state.borrow().found, ["Gameplay/reverse"]);
+    // (Texts folded, every row made) for the first key, which makes the
+    // index, then texts folded a key: before round S4C ((392, 5), [578,
+    // 602, 602]), every name folded again at each key and the rows shown
+    // made once more for the index.
+    assert_eq!((first, keys), ((605, 4), vec![1, 1, 1]));
 }

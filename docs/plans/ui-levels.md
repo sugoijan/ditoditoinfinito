@@ -2582,9 +2582,10 @@ left (`end_visit`); the section's "Show" could not do it, since Show
 turns the level to Advanced for good. Back from the section returns to
 the results, the field's text kept; its × clears it. Nothing found:
 "No setting has that name." The index of every row is made only once
-the field is typed into (`OptionsCall::Index`, `data_with_index`: the
-rows made at both wordings), so a change of a row makes them once as
-before (`options_makes_its_rows_once_a_change`).
+the field is typed into (`OptionsCall::Index`, `OptionsModel::index`:
+the rows made at both wordings), so a change of a row makes them once as
+before (`options_makes_its_rows_once_a_change`); each row's names are
+folded once with it, not at each key (`Home::folded`).
 
 **The shortcut and the Mac's menu item** (`Ui::open_settings`,
 `Ui::settings_available`, `Screen::settings_target`): from the screens

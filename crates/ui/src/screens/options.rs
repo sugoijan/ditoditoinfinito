@@ -1320,6 +1320,7 @@ impl OptionsScreen {
         // New rows: the find's index is made again when it is used.
         if self.home.index.is_some() && data.index.is_none() {
             self.home.index = None;
+            self.home.folded = None;
         }
         let mut section = self.data.sections.get(self.section).map(|s| s.id.clone());
         // The focused row, then those above it, nearest first, then those
