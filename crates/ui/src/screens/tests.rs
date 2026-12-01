@@ -418,10 +418,16 @@ fn results_and_options_come_and_go() {
     h.key("Backspace", "Backspace");
     h.run(0.5);
     assert_eq!(s.borrow().screen, "select");
-    // The footer's Options link.
+    // The footer's Settings link: its home, then its first section.
+    crate::screens::options::forget_last_section();
     h.tap(PointerKind::Mouse, "Link.Options");
     h.run(0.5);
     assert_eq!(s.borrow().screen, "options");
+    assert_eq!(s.borrow().options_view, "home");
+    assert_eq!(s.borrow().section, "Gameplay");
+    h.key("Enter", "Enter");
+    h.run(0.3);
+    assert_eq!(s.borrow().options_view, "section");
     assert_eq!(s.borrow().option, "Speed");
     assert_eq!(s.borrow().value, "×2.5");
     h.key("ArrowRight", "ArrowRight");
@@ -431,7 +437,13 @@ fn results_and_options_come_and_go() {
     h.key("ArrowRight", "ArrowRight");
     assert_eq!(s.borrow().value, "On");
     h.key("Tab", "Tab");
-    assert_eq!(s.borrow().section, "Arrows");
+    assert_eq!(s.borrow().section, "Look");
+    // Back to the home, on Look's tile; Back again leaves.
+    h.key("Escape", "Escape");
+    h.run(0.3);
+    assert_eq!(s.borrow().options_view, "home");
+    assert_eq!(s.borrow().section, "Look");
+    assert_eq!(h.ui.focused(), Some("Tile1"));
     h.key("Escape", "Escape");
     h.run(0.5);
     assert_eq!(s.borrow().screen, "select");
@@ -1530,7 +1542,7 @@ fn a_share_lists_its_songs_alone_with_nothing_to_add_or_edit() {
     h.tap(PointerKind::Mouse, "More");
     h.run(0.3);
     let texts = h.texts();
-    assert!(texts.iter().any(|t| t == "Options"), "{texts:?}");
+    assert!(texts.iter().any(|t| t == "Settings"), "{texts:?}");
     assert!(!texts.iter().any(|t| t == "Add songs"), "{texts:?}");
 }
 

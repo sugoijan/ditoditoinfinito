@@ -250,6 +250,11 @@ impl Screen for StartScreen {
         true
     }
 
+    /// Its Settings choice.
+    fn settings_target(&self) -> Option<String> {
+        Some(Choice::Options.id().to_string())
+    }
+
     fn presentation(&self) -> Option<crate::look::Presentation<'_>> {
         Some(self.env.presentation())
     }

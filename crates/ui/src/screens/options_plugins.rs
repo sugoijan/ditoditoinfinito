@@ -224,6 +224,7 @@ pub fn section(view: &PluginsView) -> OptionSection {
         name: m::plugins_section().into(),
         options: rows,
         lead: m::plugins_lead().into(),
+        ..OptionSection::default()
     }
 }
 
@@ -564,6 +565,9 @@ fn row(
         level: Level::Advanced,
         default: None,
         changes: None,
+        group: String::new(),
+        lead: String::new(),
+        also: None,
     }
 }
 

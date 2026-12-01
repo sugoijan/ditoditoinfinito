@@ -1441,6 +1441,14 @@ impl Look for Infinito {
             "Results.Judgement" => self.judgement(spec),
             "Results.Score" => self.score(spec),
             "Options.Section" => self.section(spec),
+            // A tile on Settings' home (`docs/plans/ui-levels.md`, 21): a
+            // plate and its edge; the screen writes its words over it and
+            // the active outline marks the focused one.
+            "Options.Tile" => {
+                let p = round(plate("Plate", [0.0, 0.0], [w, h], self.c("Panel")), 10.0);
+                let edge = outline_r("Edge", [0.0, 0.0, w, h], 1.0, self.c("Line"), 10.0);
+                frame("", vec![p, edge])
+            }
             "Options.Row" => self.option_row(spec, false),
             "Options.Description" => {
                 let p = round(plate("Plate", [0.0, 0.0], [w, h], self.c("Plate")), 8.0);

@@ -192,7 +192,10 @@ fn call_with(
         OptionsCall::Change { id, .. } | OptionsCall::Action { id, .. } => {
             model.borrow().world.has_row(id)
         }
-        OptionsCall::Leave | OptionsCall::Choose { .. } => false,
+        OptionsCall::Leave
+        | OptionsCall::Choose { .. }
+        | OptionsCall::Index
+        | OptionsCall::Reveal { .. } => false,
     };
     if owned {
         platform.section_row(&call, cx);
@@ -264,7 +267,16 @@ fn call_with(
             }
             return data(&model.borrow());
         }
+        // The find field's rows, made once it is typed into.
+        OptionsCall::Index => return rows.then(|| model.borrow().data_with_index()),
+        // A find's Advanced result opened at Basic: shown for the visit.
+        OptionsCall::Reveal { id } => {
+            model.borrow_mut().reveal(&id);
+            return data(&model.borrow());
+        }
         OptionsCall::Leave => {
+            // What a find showed for the visit is hidden again.
+            model.borrow_mut().end_visit();
             platform.sample(false, model.borrow().settings.volume, cx);
             platform.leave(Leave::Back, cx);
             return None;

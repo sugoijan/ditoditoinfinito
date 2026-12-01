@@ -93,7 +93,7 @@ full-Web-ddi	Advanced	chat_style	Advanced	Chat style	Across|Falling	0	Some(0)	e9
 full-Web-ddi	Advanced	chat_names	Advanced	Chatter names	Off|On	0	Some(0)	61251abc4eb207a7	in Multiplayer
 full-Web-ddi	Advanced	chat_emotes_from	Basic	Emotes from	Twitch|Twitch and others	1	Some(1)	800fe2d6745a3b38	in Multiplayer
 full-Web-ddi	Advanced	chat_opacity	Advanced	Chat opacity	20%|30%|40%|50%|60%|70%|80%|90%|100%	4	Some(4)	034d6eb28b666c65	in Multiplayer
-full-Web-ddi	Advanced	show_advanced	Basic	Show advanced options	Off|On	1	Some(0)	d50d9019c1ff4dae	in Interface
+full-Web-ddi	Advanced	show_advanced	Basic	Show advanced settings	Off|On	1	Some(0)	d50d9019c1ff4dae	in Interface
 full-Web-ddi	Advanced	language	Basic	Language	As the system (English)|English|日本語	0	Some(0)	35ac4195e08c183a	in Interface
 full-Web-ddi	Advanced	reduced_motion	Basic	Reduced motion	As the system|On|Off	0	Some(0)	d84369a3208f17a4	in Interface
 full-Web-ddi	Advanced	cursor_style	Basic	Cursor	Infinito cursor|Infinito arrow|System	0	Some(0)	519774333e90de59	in Interface
@@ -274,7 +274,7 @@ full-Web-itg	Advanced	chat_style	Advanced	Chat style	Across|Falling	0	Some(0)	f2
 full-Web-itg	Advanced	chat_names	Advanced	Chatter names	Off|On	0	Some(0)	a9994bda7f0bb4fe	in Multiplayer
 full-Web-itg	Advanced	chat_emotes_from	Basic	Emotes from	Twitch|Twitch and others	1	Some(1)	63049462c52d9add	in Multiplayer
 full-Web-itg	Advanced	chat_opacity	Advanced	Chat opacity	20%|30%|40%|50%|60%|70%|80%|90%|100%	4	Some(4)	0db6f5f3937223c8	in Multiplayer
-full-Web-itg	Advanced	show_advanced	Basic	Show advanced options	Off|On	1	Some(0)	f5cd74704cd4b5df	in Interface
+full-Web-itg	Advanced	show_advanced	Basic	Show advanced settings	Off|On	1	Some(0)	f5cd74704cd4b5df	in Interface
 full-Web-itg	Advanced	language	Basic	Language	As the system (English)|English|日本語	0	Some(0)	6fbfc35a2a92d7db	in Interface
 full-Web-itg	Advanced	reduced_motion	Basic	Reduced motion	As the system|On|Off	0	Some(0)	c676587bbdca0969	in Interface
 full-Web-itg	Advanced	cursor_style	Basic	Cursor	Infinito cursor|Infinito arrow|System	0	Some(0)	35964de0c9cbd82c	in Interface
@@ -449,7 +449,7 @@ full-Desktop-ddi	Advanced	chat_style	Advanced	Chat style	Across|Falling	0	Some(0
 full-Desktop-ddi	Advanced	chat_names	Advanced	Chatter names	Off|On	0	Some(0)	61251abc4eb207a7	in Multiplayer
 full-Desktop-ddi	Advanced	chat_emotes_from	Basic	Emotes from	Twitch|Twitch and others	1	Some(1)	800fe2d6745a3b38	in Multiplayer
 full-Desktop-ddi	Advanced	chat_opacity	Advanced	Chat opacity	20%|30%|40%|50%|60%|70%|80%|90%|100%	4	Some(4)	034d6eb28b666c65	in Multiplayer
-full-Desktop-ddi	Advanced	show_advanced	Basic	Show advanced options	Off|On	1	Some(0)	d50d9019c1ff4dae	in Interface
+full-Desktop-ddi	Advanced	show_advanced	Basic	Show advanced settings	Off|On	1	Some(0)	d50d9019c1ff4dae	in Interface
 full-Desktop-ddi	Advanced	language	Basic	Language	As the system (English)|English|日本語	0	Some(0)	35ac4195e08c183a	in Interface
 full-Desktop-ddi	Advanced	reduced_motion	Basic	Reduced motion	As the system|On|Off	0	Some(0)	d84369a3208f17a4	in Interface
 full-Desktop-ddi	Advanced	cursor_style	Basic	Cursor	Infinito cursor|Infinito arrow|System	0	Some(0)	519774333e90de59	in Interface
@@ -629,7 +629,7 @@ full-Desktop-itg	Advanced	chat_style	Advanced	Chat style	Across|Falling	0	Some(0
 full-Desktop-itg	Advanced	chat_names	Advanced	Chatter names	Off|On	0	Some(0)	a9994bda7f0bb4fe	in Multiplayer
 full-Desktop-itg	Advanced	chat_emotes_from	Basic	Emotes from	Twitch|Twitch and others	1	Some(1)	63049462c52d9add	in Multiplayer
 full-Desktop-itg	Advanced	chat_opacity	Advanced	Chat opacity	20%|30%|40%|50%|60%|70%|80%|90%|100%	4	Some(4)	0db6f5f3937223c8	in Multiplayer
-full-Desktop-itg	Advanced	show_advanced	Basic	Show advanced options	Off|On	1	Some(0)	f5cd74704cd4b5df	in Interface
+full-Desktop-itg	Advanced	show_advanced	Basic	Show advanced settings	Off|On	1	Some(0)	f5cd74704cd4b5df	in Interface
 full-Desktop-itg	Advanced	language	Basic	Language	As the system (English)|English|日本語	0	Some(0)	6fbfc35a2a92d7db	in Interface
 full-Desktop-itg	Advanced	reduced_motion	Basic	Reduced motion	As the system|On|Off	0	Some(0)	c676587bbdca0969	in Interface
 full-Desktop-itg	Advanced	cursor_style	Basic	Cursor	Infinito cursor|Infinito arrow|System	0	Some(0)	35964de0c9cbd82c	in Interface
@@ -786,7 +786,7 @@ new-Web	Advanced	opponent_fields	Advanced	Opponents' fields	As many as fit|Up to
 new-Web	Advanced	dancing_hand_multiplayer	Advanced	Dancing hand in multiplayer	Off|On	0	Some(0)	47c0775c8dde81e0	in Multiplayer
 new-Web	Advanced	room_ahead	Basic	Room songs ahead	Everything|Likely next|Off	0	Some(0)	41e12dafae2d76b9	in Multiplayer
 new-Web	Advanced	twitch_chat	Basic	Twitch chat in rooms	Off|Emotes|Emotes and messages	0	Some(0)	a1168a54a730c9ef	in Multiplayer
-new-Web	Advanced	show_advanced	Basic	Show advanced options	Off|On	0	Some(0)	25a723ddd51c36a1	in Interface
+new-Web	Advanced	show_advanced	Basic	Show advanced settings	Off|On	0	Some(0)	25a723ddd51c36a1	in Interface
 new-Web	Advanced	language	Basic	Language	As the system (English)|English|日本語	0	Some(0)	ec2b495ab3096509	in Interface
 new-Web	Advanced	reduced_motion	Basic	Reduced motion	As the system|On|Off	0	Some(0)	432b59a535d16bbb	in Interface
 new-Web	Advanced	cursor_style	Basic	Cursor	Infinito cursor|Infinito arrow|System	0	Some(0)	7776ef860b74368c	in Interface
@@ -935,7 +935,7 @@ new-Desktop	Advanced	opponent_fields	Advanced	Opponents' fields	As many as fit|U
 new-Desktop	Advanced	dancing_hand_multiplayer	Advanced	Dancing hand in multiplayer	Off|On	0	Some(0)	47c0775c8dde81e0	in Multiplayer
 new-Desktop	Advanced	room_ahead	Basic	Room songs ahead	Everything|Likely next|Off	0	Some(0)	41e12dafae2d76b9	in Multiplayer
 new-Desktop	Advanced	twitch_chat	Basic	Twitch chat in rooms	Off|Emotes|Emotes and messages	0	Some(0)	a1168a54a730c9ef	in Multiplayer
-new-Desktop	Advanced	show_advanced	Basic	Show advanced options	Off|On	0	Some(0)	25a723ddd51c36a1	in Interface
+new-Desktop	Advanced	show_advanced	Basic	Show advanced settings	Off|On	0	Some(0)	25a723ddd51c36a1	in Interface
 new-Desktop	Advanced	language	Basic	Language	As the system (English)|English|日本語	0	Some(0)	ec2b495ab3096509	in Interface
 new-Desktop	Advanced	reduced_motion	Basic	Reduced motion	As the system|On|Off	0	Some(0)	432b59a535d16bbb	in Interface
 new-Desktop	Advanced	cursor_style	Basic	Cursor	Infinito cursor|Infinito arrow|System	0	Some(0)	7776ef860b74368c	in Interface

@@ -58,6 +58,6 @@ pub use request::{InputHints, UiRequest};
 pub use screen::{Cx, Handled, Input, Mark, Screen, Spot, Stage, TextChange};
 pub use text_field::{TextField, TextMode};
 pub use ui::{ACTIVATION_WINDOW, CLOSE_REQUESTED, DESIGN_MESSAGE, LEAVE_QUESTION, RING_COLOR};
-pub use ui::{LayerInfo, Outcome, Ui};
+pub use ui::{LayerInfo, Outcome, SettingsKey, Ui};
 
 pub mod controller_hints;

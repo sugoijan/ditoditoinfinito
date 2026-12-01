@@ -156,7 +156,7 @@ sources-problem-too-old = This source is too old for this version of the game.
 sources-problem-off-for-the-run = The source failed too often. It is off until the game starts again.
 # A plugin's program changed after the game read the plugins folder; Options
 # → Plugins' Look again (sources-plugins-look-again) reads it again.
-sources-problem-program-changed = This source's program changed after the game read the plugins folder, so it does not run. Choose Look again in Options → Plugins to give it a fresh start.
+sources-problem-program-changed = This source's program changed after the game read the plugins folder, so it does not run. Choose Look again in Settings → Songs to give it a fresh start.
 sources-problem-switched-off = The source is not switched on.
 sources-problem-stopped = The source was stopped.
 sources-problem-import-failed = The song could not be written into your library.

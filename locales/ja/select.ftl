@@ -185,7 +185,7 @@ select-link-manage = 管理…
 
 select-link-add = + 曲を追加
 
-select-link-options = オプション
+select-link-options = 設定
 
 select-gesture-link = Enterキーかタップでリンクを開きます。
 
@@ -235,7 +235,7 @@ select-more-add-songs = 曲を追加
 
 select-more-volume = 音量
 
-select-more-options = オプション
+select-more-options = 設定
 
 select-suggestions-title = 検索候補
 
@@ -283,7 +283,7 @@ select-import-tab-danoni = DanOni URL
 
 select-import-intro = { $platform ->
     [web] StepManiaのパック（.sm、.ssc、.dwi）、Dancing☆Onigiriの作品、FFRのレベル（.swf）をインポートできます。フォルダー、ZIP、ファイルの選択か、このページへのドロップで追加します。曲はこのブラウザーにだけ保存されます。
-   *[desktop] 曲フォルダー、Songsフォルダー、パックのZIPを選びます。StepManiaのパック（.sm、.ssc、.dwi）、Dancing☆Onigiriの作品、FFRのレベル（.swf）に対応しています。フォルダーとZIPは元の場所から読み込まれ、オプションに一覧表示されます。
+   *[desktop] 曲フォルダー、Songsフォルダー、パックのZIPを選びます。StepManiaのパック（.sm、.ssc、.dwi）、Dancing☆Onigiriの作品、FFRのレベル（.swf）に対応しています。フォルダーとZIPは元の場所から読み込まれ、設定に一覧表示されます。
 }
 
 select-import-intro-linked = StepManiaのパック（.sm、.ssc、.dwi）、Dancing☆Onigiriの作品、FFRのレベル（.swf）をインポートできます。フォルダー、ZIP、ファイルの選択か、このページへのドロップで追加します。選んだフォルダーの音楽と背景はフォルダーから読み込まれ、それ以外はこのブラウザーにだけ保存されます。

@@ -152,7 +152,7 @@ fn results_reveal_every_control_and_shoulders_change_nothing() {
 fn options_more_is_reachable_and_modal_buttons_do_not_change_sections() {
     for size in SIZES {
         let (mut h, env) = setup(size);
-        h.push(sample::options_screen(&env, None));
+        h.push(sample::options_section_screen(&env, None));
         h.run(0.5);
         let first = env.state.borrow().section.clone();
         button(&mut h, 5);

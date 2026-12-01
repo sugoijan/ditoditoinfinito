@@ -479,6 +479,10 @@ pub struct OptionsModel {
     /// [`OptionsModel::default_values`] as last made, with what they were
     /// made from: made again only when that changed.
     defaults: RefCell<Option<(DefaultsFrom, Defaults)>>,
+    /// Advanced rows shown at Basic for this visit to Settings, opened
+    /// from the find field ([`OptionsModel::reveal`]): kept in their
+    /// sections until Settings is left.
+    revealed: RefCell<Vec<String>>,
 }
 
 /// Each row's value under the default settings, by id
@@ -527,6 +531,7 @@ impl OptionsModel {
             transient: false,
             focus: Default::default(),
             defaults: Default::default(),
+            revealed: Default::default(),
         };
         m.follow_style();
         m
@@ -651,8 +656,28 @@ impl OptionsModel {
             preview.push(m::preview_standing_hand().into());
         }
         let mut sections = self.sections_with_defaults();
+        // Each section's settings changed, in their homes, at either level;
+        // those Basic hides, for the home's level tile.
+        for s in &mut sections {
+            s.changed = s
+                .options
+                .iter()
+                .filter(|o| o.also.is_none())
+                .map(OptionDef::changed_count)
+                .sum();
+        }
+        let hidden_changed = sections
+            .iter()
+            .flat_map(|s| &s.options)
+            .filter(|o| o.also.is_none() && o.level == Level::Advanced)
+            .map(OptionDef::changed_count)
+            .sum();
         if level == Level::Basic {
-            sections = sections.into_iter().filter_map(basic_view).collect();
+            let revealed = self.revealed.borrow();
+            sections = sections
+                .into_iter()
+                .filter_map(|s| basic_view(s, &revealed))
+                .collect();
         }
         let choosers = sections
             .iter()
@@ -669,7 +694,83 @@ impl OptionsModel {
             notice: self.notice.clone(),
             level,
             focus: self.focus.take(),
+            hidden_changed,
+            index: None,
         }
+    }
+
+    /// Advanced row `id` shown at Basic for the rest of this visit (a
+    /// find's result opened at Basic), focused once in its home section.
+    pub fn reveal(&mut self, id: &str) {
+        let home = self
+            .sections()
+            .into_iter()
+            .find(|s| s.options.iter().any(|o| o.id == id && o.also.is_none()))
+            .map(|s| s.id);
+        if let Some(section) = home {
+            let mut revealed = self.revealed.borrow_mut();
+            if !revealed.iter().any(|r| r == id) {
+                revealed.push(id.to_string());
+            }
+            self.focus.set(Some((section, id.to_string())));
+        }
+    }
+
+    /// Settings left: the rows shown for the visit are hidden again.
+    pub fn end_visit(&mut self) {
+        self.revealed.borrow_mut().clear();
+    }
+
+    /// [`OptionsModel::data`] with every row as the find field knows it
+    /// (`OptionsData::index`): each in its home alone, worded at both
+    /// levels, the shown one first.
+    pub fn data_with_index(&self) -> OptionsData {
+        let mut d = self.data();
+        let shown = self.settings.level == Level::Advanced;
+        let worded = |advanced: bool| {
+            ddi_l10n::at_level(advanced, || {
+                let mut sections = self.sections_with_defaults();
+                // The rows' values as their rows show them.
+                for s in &mut sections {
+                    s.options.retain(|o| o.also.is_none() && !o.id.starts_with(CHANGED));
+                }
+                sections
+            })
+        };
+        let (now, other) = (worded(shown), worded(!shown));
+        let mut index = Vec::new();
+        for (s, o_s) in now.iter().zip(&other) {
+            for o in &s.options {
+                // A row with no name of its own (a device's Forget) is
+                // found by its neighbor's.
+                if o.label.is_empty() && o.heading.is_none() {
+                    continue;
+                }
+                let twin = o_s.options.iter().find(|t| t.id == o.id);
+                let label = if o.label.is_empty() {
+                    o.heading.clone().unwrap_or_default()
+                } else {
+                    o.label.clone()
+                };
+                index.push(super::data::Findable {
+                    id: o.id.clone(),
+                    section: s.id.clone(),
+                    section_name: s.name.clone(),
+                    group: o.group.clone(),
+                    other_label: twin.map_or_else(|| label.clone(), |t| t.label.clone()),
+                    label,
+                    other_names: format!(
+                        "{} {}",
+                        o_s.name,
+                        twin.map_or("", |t| t.group.as_str())
+                    ),
+                    value: o.value().to_string(),
+                    level: o.level,
+                });
+            }
+        }
+        d.index = Some(index.into());
+        d
     }
 
     /// Every section and row, as Advanced shows them: the model's rows,
@@ -705,10 +806,7 @@ impl OptionsModel {
                 m::show_advanced_description(),
             )],
         ));
-        super::options_tree::arrange(parts)
-            .into_iter()
-            .chain(self.world.sections.iter().cloned())
-            .collect()
+        super::options_tree::arrange(parts, &self.world.sections, self.world.platform)
     }
 
     /// [`Self::sections`], each row that has a value given its default
@@ -776,6 +874,7 @@ impl OptionsModel {
                 transient: true,
                 focus: Default::default(),
                 defaults: Default::default(),
+                revealed: Default::default(),
             };
             for o in model.sections().into_iter().flat_map(|s| s.options) {
                 if !matches!(o.kind, OptionKind::Actions(_)) {
@@ -793,7 +892,7 @@ impl OptionsModel {
             .into_iter()
             .filter(|s| s.id == id)
             .flat_map(|s| s.options)
-            .filter(|o| o.level == Level::Advanced && o.changed_count() > 0)
+            .filter(|o| o.also.is_none() && o.level == Level::Advanced && o.changed_count() > 0)
             .collect()
     }
 
@@ -809,10 +908,12 @@ impl OptionsModel {
     /// its count's Reset asks the shell to put back (the model knows
     /// nothing of them).
     pub fn shell_changes(&self, id: &str) -> Vec<(String, usize)> {
+        // A shell's section is a group of the tree's where it places it
+        // (desktop's Plugins in Songs), else a section of its own.
         self.world
             .sections
             .iter()
-            .filter(|s| s.id == id)
+            .filter(|s| s.id == id || super::options_tree::shell_home(&s.id) == Some(id))
             .flat_map(|s| &s.options)
             .filter(|o| o.level == Level::Advanced && o.changed())
             .filter_map(|o| Some((o.id.clone(), o.default?)))
@@ -826,7 +927,7 @@ impl OptionsModel {
         self.sections_with_defaults()
             .into_iter()
             .flat_map(|s| s.options)
-            .filter(move |o| ids.contains(&o.id.as_str()))
+            .filter(move |o| o.also.is_none() && ids.contains(&o.id.as_str()))
     }
 
     /// Section `id`'s name as it shows (its id where there is none).
@@ -907,6 +1008,7 @@ impl OptionsModel {
             transient: true,
             focus: Default::default(),
             defaults: Default::default(),
+            revealed: Default::default(),
         };
         copy.change(id, index);
         // A change of the judgment words is shown from the thread's
@@ -3519,19 +3621,22 @@ fn skins_of(skins: &[(String, String)], pump: bool) -> Vec<(String, String)> {
 /// to the next row shown under it), then, where any of its Advanced rows
 /// differ from their defaults, a row counting them with Reset and Show;
 /// `None` where it has neither (an Advanced section: nothing of it shows).
-fn basic_view(s: OptionSection) -> Option<OptionSection> {
-    // A row each; the experimental settings' row its switches changed
-    // (`docs/plans/ui-levels.md`, stage 4: nothing set there acts unseen).
+fn basic_view(s: OptionSection, revealed: &[String]) -> Option<OptionSection> {
+    // A row each, in its home; the experimental settings' row its switches
+    // changed (`docs/plans/ui-levels.md`, stage 4: nothing set there acts
+    // unseen).
     let changed = s
         .options
         .iter()
-        .filter(|o| o.level == Level::Advanced)
+        .filter(|o| o.also.is_none() && o.level == Level::Advanced)
         .map(OptionDef::changed_count)
         .sum::<usize>();
     let mut rows = Vec::new();
     let mut carried: Option<String> = None;
     for mut o in s.options {
-        if o.level == Level::Basic {
+        // An Advanced row a find opened shows for the visit, in its home.
+        let shown = o.level == Level::Basic || (o.also.is_none() && revealed.contains(&o.id));
+        if shown {
             match o.heading {
                 Some(_) => carried = None,
                 None => o.heading = carried.take(),
@@ -3555,10 +3660,9 @@ fn basic_view(s: OptionSection) -> Option<OptionSection> {
     }
     // Its lead goes with its rows: only the count shows of it.
     (!rows.is_empty()).then_some(OptionSection {
-        id: s.id,
-        name: s.name,
         options: rows,
         lead: String::new(),
+        ..s
     })
 }
 
@@ -3567,9 +3671,8 @@ fn basic_view(s: OptionSection) -> Option<OptionSection> {
 fn part(id: &str, options: Vec<OptionDef>) -> OptionSection {
     OptionSection {
         id: id.into(),
-        name: String::new(),
         options,
-        lead: String::new(),
+        ..OptionSection::default()
     }
 }
 
@@ -3592,6 +3695,9 @@ fn row(
         level: super::options_levels::level_of(id).unwrap_or(Level::Advanced),
         default: None,
         changes: None,
+        group: String::new(),
+        lead: String::new(),
+        also: None,
     }
 }
 
@@ -4727,7 +4833,7 @@ mod tests {
         d.sections
             .iter()
             .flat_map(|s| &s.options)
-            .find(|o| o.id == id)
+            .find(|o| o.id == id && o.also.is_none())
             .unwrap_or_else(|| panic!("no {id}"))
     }
 
@@ -4844,11 +4950,12 @@ mod tests {
     fn every_row_shows_its_setting_and_changes_it() {
         let mut m = model();
         let d = m.data();
-        // Ids are unique.
+        // Ids are unique, but for a row's second showing.
         let mut ids: Vec<&str> = d
             .sections
             .iter()
             .flat_map(|s| &s.options)
+            .filter(|o| o.also.is_none())
             .map(|o| o.id.as_str())
             .collect();
         let n = ids.len();
@@ -4919,12 +5026,15 @@ mod tests {
         let mut m = model();
         let d = m.data();
         // Infinito's, with the arrows' row first; no Built-in choice.
-        let arrows = &d
+        let arrows: Vec<&OptionDef> = d
             .sections
             .iter()
-            .find(|s| s.name == "Arrows")
+            .find(|s| s.name == "Look")
             .unwrap()
-            .options;
+            .options
+            .iter()
+            .filter(|o| o.group == "Arrows")
+            .collect();
         let ids: Vec<&str> = arrows.iter().map(|o| o.id.as_str()).collect();
         assert_eq!(
             ids,

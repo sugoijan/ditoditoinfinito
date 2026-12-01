@@ -4202,6 +4202,12 @@ impl Screen for SelectScreen {
         true
     }
 
+    /// Its footer's Settings link (More's item on a phone): over the
+    /// room too, as the link opens it.
+    fn settings_target(&self) -> Option<String> {
+        Some("Link.Options".into())
+    }
+
     fn guards_leaving(&self) -> bool {
         self.room_guards()
     }

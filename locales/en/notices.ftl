@@ -28,7 +28,7 @@ notices-remove-unreadable = remove them
 notices-controller-unbound = Controller “{ $controller }” has no bindings yet for this style ({ $style }).
 
 # The link after it: opens the options to bind its buttons.
-notices-bind-controller = bind it in Options
+notices-bind-controller = bind it in Settings
 
 # How much the game keeps in the browser's storage, and whether the browser
 # promised to keep it ("yes"), may clear it when space runs low ("no", with
@@ -50,7 +50,7 @@ notices-keep-songs = keep them
 
 # Said once, to a player who had the announcer off before it came on by
 # default: a voice now comments on their plays.
-notices-announcer-on = An announcer now speaks in plays. Turn it off here, or later in Options → Sound.
+notices-announcer-on = An announcer now speaks in plays. Turn it off here, or later in Settings → Sound.
 # The link that turns the announcer off at once.
 notices-announcer-turn-off = turn it off
 

@@ -1208,6 +1208,18 @@ pub struct OptionDef {
     /// settings' row: each of their switches that differs); `None` for
     /// every other row ([`OptionDef::changed_count`]).
     pub changes: Option<usize>,
+    /// The name of the group it is in (`super::options_tree`'s, as words:
+    /// "Speed and direction"), which the find field lists; empty outside
+    /// the tree.
+    pub group: String,
+    /// A paragraph over it, under its heading, where its group says once
+    /// what it is about (desktop's plugins: what a plugin is); empty for
+    /// almost every row.
+    pub lead: String,
+    /// A second showing of a row whose home is another section, by that
+    /// section's id (`super::options_tree::Branch::also`): the same row,
+    /// counted and reset in its home alone; `None` in its home.
+    pub also: Option<String>,
 }
 
 impl OptionDef {
@@ -1259,8 +1271,16 @@ pub struct OptionSection {
     pub options: Vec<OptionDef>,
     /// A paragraph above its rows, wrapped, where the section says once
     /// what it is about (desktop's Plugins: what a plugin is); empty for
-    /// the model's own.
+    /// the model's own. The tree puts it over the section's first row
+    /// where it places the section ([`OptionDef::lead`]).
     pub lead: String,
+    /// What is in it in a few words, on its tile on Settings' home.
+    pub about: String,
+    /// A current value its tile shows ("×2.5"), where it has one.
+    pub glance: String,
+    /// How many of its settings differ from their defaults, counted in
+    /// their homes at either level.
+    pub changed: usize,
 }
 
 /// Options' data.
@@ -1284,6 +1304,32 @@ pub struct OptionsData {
     pub level: crate::state::settings::Level,
     /// A row to focus once, by section and row id (a section's Show).
     pub focus: Option<(String, String)>,
+    /// How many settings shown only at Advanced differ from their
+    /// defaults (the home's level tile says so at Basic).
+    pub hidden_changed: usize,
+    /// Every row as the find field looks for it, made only when asked
+    /// (`OptionsCall::Index`; `None` otherwise).
+    pub index: Option<Rc<[Findable]>>,
+}
+
+/// A row as Settings' find field knows it (`super::options_find`): in its
+/// home alone, with both its wordings.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Findable {
+    pub id: String,
+    /// Its home section's id and name, and its group's name.
+    pub section: String,
+    pub section_name: String,
+    pub group: String,
+    /// Its label in the wording shown, and in the other (the same where
+    /// the message has one wording).
+    pub label: String,
+    pub other_label: String,
+    /// Its section's and group's names in the other wording.
+    pub other_names: String,
+    /// Its value now, as its row shows it.
+    pub value: String,
+    pub level: crate::state::settings::Level,
 }
 
 #[cfg(test)]

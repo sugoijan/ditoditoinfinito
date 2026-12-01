@@ -328,6 +328,24 @@ pub trait Screen {
         false
     }
 
+    /// Steps of its own the browser's Back goes back through before it
+    /// leaves the screen (Settings' section over its home: one): the web
+    /// keeps a history entry over its route for each, and the browser's
+    /// Back reaches the screen as the menu's Back
+    /// ([`crate::Ui::back_steps`]).
+    fn back_steps(&self) -> usize {
+        0
+    }
+
+    /// The part whose activation opens Settings from this screen, as its
+    /// own button or link does (song select's footer link, the start
+    /// menu's choice): what the settings shortcut and the Mac's menu item
+    /// activate ([`crate::Ui::open_settings`]). `None`: Settings does not
+    /// open from here (a play, the editor, Settings itself).
+    fn settings_target(&self) -> Option<String> {
+        None
+    }
+
     /// A screen opened over another that the one under it may ask to
     /// leave ([`Cx::surface`]: Options, the pages, opened over a room's
     /// song select when the room's stage is due): its own Back leaves it

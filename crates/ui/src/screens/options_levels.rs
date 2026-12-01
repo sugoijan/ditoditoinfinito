@@ -421,15 +421,15 @@ pub(crate) mod tests {
         assert_eq!(m.settings.level, Basic);
         let d = m.data();
         assert!(rows(&d).all(|o| o.id != "turn" && o.id != "fast_pad_poll"));
-        let notes = section(&d, "Play").unwrap();
+        let notes = section(&d, "Gameplay").unwrap();
         let count = notes.options.last().unwrap();
-        assert_eq!(count.id, format!("{CHANGED}Play"));
+        assert_eq!(count.id, format!("{CHANGED}Gameplay"));
         assert_eq!(count.label, "Advanced changes: 2");
         assert_eq!(count.values(), ["Reset them", "Show"]);
         assert_eq!(count.index, 1, "Show lit first");
         let controls = section(&d, "Controls").unwrap();
         assert_eq!(controls.options.last().unwrap().label, "Advanced changes: 1");
-        assert!(section(&d, "Screen").unwrap().options.iter().all(|o| !o.id.starts_with(CHANGED)));
+        assert!(section(&d, "Look").unwrap().options.iter().all(|o| !o.id.starts_with(CHANGED)));
         // Still in effect.
         assert_eq!(m.settings.transform.turn, ddi_engine::Turn::Mirror);
         assert_eq!(m.preview_settings().transform.turn, ddi_engine::Turn::Mirror);
@@ -437,20 +437,23 @@ pub(crate) mod tests {
         let stored: Settings = storage::load(Area::Local, crate::state::settings::KEY).unwrap();
         assert_eq!(stored.transform.turn, ddi_engine::Turn::Mirror);
         // Show: Advanced, on the first of them.
-        assert_eq!(m.action(&format!("{CHANGED}Play"), 1), Act::Done);
+        assert_eq!(m.action(&format!("{CHANGED}Gameplay"), 1), Act::Done);
         let d = m.data();
         assert_eq!(d.level, Advanced);
-        assert_eq!(d.focus, Some(("Play".into(), "turn".into())));
+        assert_eq!(d.focus, Some(("Gameplay".into(), "turn".into())));
         assert_eq!(m.data().focus, None, "once");
         // Reset: asked, naming the count and the section, then done.
         m.change(SHOW_ADVANCED, 0);
-        let id = format!("{CHANGED}Play");
+        let id = format!("{CHANGED}Gameplay");
         let act = m.action(&id, 0);
-        assert_eq!(act, Act::Confirm(Reset::Advanced("Play".into())));
+        assert_eq!(act, Act::Confirm(Reset::Advanced("Gameplay".into())));
         let Act::Confirm(reset) = act else { unreachable!() };
         let (title, body, yes) = reset.texts(&m);
         assert_eq!(title, "Reset these settings?");
-        assert_eq!(body, "The 2 changed advanced options of Play go back to their defaults.");
+        assert_eq!(
+            body,
+            "The 2 changed advanced settings of Gameplay go back to their defaults."
+        );
         assert_eq!(yes, "Reset");
         m.reset(&reset);
         assert_eq!(m.settings.transform.turn, ddi_engine::Turn::Off);
@@ -458,15 +461,28 @@ pub(crate) mod tests {
         assert!(!m.settings.fast_pad_poll, "another section's kept");
         assert_eq!(m.notice, "2 settings back to their defaults.");
         assert_eq!(m.settings.level, Basic);
-        // Play at Basic: Speed, Reverse and the plain assists (stage 2),
-        // with nothing changed no count.
-        let notes: Vec<String> = section(&m.data(), "Play")
+        // Gameplay at Basic: Speed, Reverse, the plain assists (stage 2),
+        // how strict the timing is, and the start countdown again (round
+        // ST1), with nothing changed no count.
+        let notes: Vec<String> = section(&m.data(), "Gameplay")
             .unwrap()
             .options
             .iter()
             .map(|o| o.id.clone())
             .collect();
-        assert_eq!(notes, ["speed", "reverse", "cut", "at_once", "no_holds"]);
+        assert_eq!(
+            notes,
+            [
+                "speed",
+                "reverse",
+                "cut",
+                "at_once",
+                "no_holds",
+                "ddi.difficulty",
+                "ddi.practice",
+                "start_countdown"
+            ]
+        );
         let stored: Settings = storage::load(Area::Local, crate::state::settings::KEY).unwrap();
         assert_eq!(stored.transform.turn, ddi_engine::Turn::Off);
     }
@@ -481,7 +497,7 @@ pub(crate) mod tests {
         storage::install(Rc::new(MemoryStore::default()));
         crate::state::settings::forget_all_given();
         let listed = |m: &OptionsModel| {
-            section(&m.data_at(Advanced), "Interface")
+            section(&m.data_at(Advanced), "General")
                 .unwrap()
                 .options
                 .iter()
@@ -491,7 +507,7 @@ pub(crate) mod tests {
         assert!(!listed(&m), "a newcomer's Options never lists it");
         m.settings.experimental_seen = true;
         assert!(listed(&m));
-        let interface = section(&m.data_at(Advanced), "Interface").unwrap().options.clone();
+        let interface = section(&m.data_at(Advanced), "General").unwrap().options.clone();
         let row = interface.iter().find(|o| o.id == EXPERIMENTAL).unwrap();
         assert_eq!(row.level, Advanced);
         assert_eq!(row.heading, None, "under Troubleshooting");
@@ -500,7 +516,7 @@ pub(crate) mod tests {
         assert_eq!(m.action(EXPERIMENTAL, 0), Act::Experimental);
         // Seen alone, nothing to count at Basic.
         let basic = m.data_at(Basic);
-        let ids: Vec<&str> = section(&basic, "Interface")
+        let ids: Vec<&str> = section(&basic, "General")
             .unwrap()
             .options
             .iter()
@@ -512,7 +528,7 @@ pub(crate) mod tests {
         m.settings.multiplayer_rules_first = true;
         m.settings.sharing = true;
         assert!(listed(&m), "listed while something there is changed");
-        let row = section(&m.data_at(Advanced), "Interface")
+        let row = section(&m.data_at(Advanced), "General")
             .unwrap()
             .options
             .iter()
@@ -520,20 +536,20 @@ pub(crate) mod tests {
             .cloned()
             .unwrap();
         assert_eq!(row.note, "2 changed");
-        let count = section(&m.data_at(Basic), "Interface")
+        let count = section(&m.data_at(Basic), "General")
             .unwrap()
             .options
             .last()
             .cloned()
             .unwrap();
-        assert_eq!(count.id, format!("{CHANGED}Interface"));
+        assert_eq!(count.id, format!("{CHANGED}General"));
         assert_eq!(count.label, "Advanced changes: 2");
         // Show: on the row.
-        assert_eq!(m.action(&format!("{CHANGED}Interface"), 1), Act::Done);
-        assert_eq!(m.data().focus, Some(("Interface".into(), EXPERIMENTAL.into())));
+        assert_eq!(m.action(&format!("{CHANGED}General"), 1), Act::Done);
+        assert_eq!(m.data().focus, Some(("General".into(), EXPERIMENTAL.into())));
         // Reset them: asked naming two, then both back.
         m.settings.level = Basic;
-        let Act::Confirm(reset) = m.action(&format!("{CHANGED}Interface"), 0) else {
+        let Act::Confirm(reset) = m.action(&format!("{CHANGED}General"), 0) else {
             panic!("asked first");
         };
         let (_, body, _) = reset.texts(&m);
@@ -577,8 +593,8 @@ pub(crate) mod tests {
         m.change("pump_skin.Glow", 1);
         assert_eq!(glow(&m), Some((1, Some(0))));
         m.change(SHOW_ADVANCED, 0);
-        let id = format!("{CHANGED}Arrows");
-        let count = section(&m.data(), "Arrows")
+        let id = format!("{CHANGED}Look");
+        let count = section(&m.data(), "Look")
             .unwrap()
             .options
             .last()
@@ -629,8 +645,11 @@ pub(crate) mod tests {
                     level: Advanced,
                     default: Some(0),
                     changes: None,
+                    group: String::new(),
+                    lead: String::new(),
+                    also: None,
                 }],
-                lead: String::new(),
+                ..OptionSection::default()
             }],
             ..World::default()
         };
@@ -639,14 +658,15 @@ pub(crate) mod tests {
         let controls = section(&d, "Controls").unwrap();
         let none = controls.options.iter().find(|o| o.id == "pads.none").unwrap();
         assert_eq!(none.heading.as_deref(), Some("CONTROLLERS"));
-        // The Show advanced options row first in Interface.
-        let display = section(&d, "Interface").unwrap();
+        // The Show advanced settings row first in General, under its
+        // group's name.
+        let display = section(&d, "General").unwrap();
         let at = display.options.iter().position(|o| o.id == SHOW_ADVANCED).unwrap();
         assert_eq!(at, 0);
-        assert_eq!(display.options[at].heading, None);
+        assert_eq!(display.options[at].heading.as_deref(), Some("LEVEL AND LANGUAGE"));
         assert_eq!(display.options[at + 1].id, "language");
         assert_eq!(display.options[at + 1].heading, None);
-        assert_eq!(display.options[at].label, "Show advanced options");
+        assert_eq!(display.options[at].label, "Show advanced settings");
         assert_eq!(display.options[at].values(), ["Off", "On"]);
         assert_eq!(display.options[at].index, 0, "Off at Basic");
         assert!(section(&d, "Test").is_none());
@@ -666,10 +686,11 @@ pub(crate) mod tests {
         storage::install(Rc::new(MemoryStore::default()));
         let mut m = OptionsModel::new(Settings::default(), World::default());
         let d = m.data();
-        let arrows: Vec<&str> = section(&d, "Arrows")
+        let arrows: Vec<&str> = section(&d, "Look")
             .unwrap()
             .options
             .iter()
+            .filter(|o| o.group == "Arrows")
             .map(|o| o.id.as_str())
             .collect();
         assert_eq!(arrows, ["noteskin", "skin.Colors"], "Infinito's Basic one");
@@ -678,7 +699,7 @@ pub(crate) mod tests {
         m.settings
             .set_infinito_param("Colors", ParamValue::Text("Rainbow".into()));
         let d = m.data();
-        let arrows = section(&d, "Arrows").unwrap();
+        let arrows = section(&d, "Look").unwrap();
         assert_eq!(arrows.options.last().unwrap().label, "Advanced changes: 1");
     }
 

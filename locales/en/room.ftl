@@ -376,7 +376,7 @@ room-rules-level-note = A CPU's stars show its level: the charts it keeps up wit
 # A note where the room offers the Points row's choice: the choice
 # matters only with nine players or more.
 room-rules-points-bias-note = The Points choice changes nothing with eight players or fewer.
-room-rules-ruleset-note = Everyone plays the match under DDI with these rules, whatever their own options say.
+room-rules-ruleset-note = Everyone plays the match under DDI with these rules, whatever their own settings say.
 room-rules-battle-note = The battle is provisional: your stage ends when your life runs out. With attacks, good timing fills a power bar, and a full bar sends an attack, a few shocks, into another player's field.
 room-rules-locked-note = Changes apply to the next match; this one keeps its rules.
 room-rules-clears-note = Applying clears readiness.
@@ -2497,7 +2497,7 @@ room-host-twitch-messages = Emotes and messages
 room-host-twitch-whose = { $login }'s Twitch bans and chat apply.
 # Round TW7: under those rows, always: what Show my Twitch chat does, for a
 # host who has never seen it (each player still chooses on their device).
-room-host-twitch-chat-about = Show my Twitch chat: your channel's chat moves behind the fields during each stage, for the players who turn on Twitch chat in rooms on their own device (Options → Multiplayer).
+room-host-twitch-chat-about = Show my Twitch chat: your channel's chat moves behind the fields during each stage, for the players who turn on Twitch chat in rooms on their own device (Settings → Multiplayer).
 # Round RD: under those rows, always: the next room this person makes
 # starts with the two rows as they leave them here.
 room-host-twitch-remembered = The next room you make starts with these two as you leave them.

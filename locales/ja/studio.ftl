@@ -64,7 +64,7 @@ studio-take-tags-button = タグ…
 
 studio-tags = タグ（{ $count }）
 
-studio-tags-help = タグは録音に付ける自分用の単語です。プレイヤーがオフにできるタグは、オプションのサウンドでアナウンサーの下に項目として表示されます。
+studio-tags-help = タグは録音に付ける自分用の単語です。プレイヤーがオフにできるタグは、設定のサウンドでアナウンサーの下に項目として表示されます。
 
 studio-tag-used = { $count ->
    *[other] { $count }件の録音に付いています。
@@ -75,7 +75,7 @@ studio-tag-switchable = { $state ->
     [on] プレイヤーがオフにできる：はい
 }
 
-studio-tag-label = オプションでの名前
+studio-tag-label = 設定での名前
 studio-tag-label-hint = 表示される名前
 
 studio-tag-default = { $state ->
@@ -430,7 +430,7 @@ studio-status-not-saved = パックを保存できませんでした。
 
 studio-status-using = ゲームに追加しています…
 
-studio-status-used = { $name }をゲームに追加しました。オプションの「サウンド」→「アナウンサー」で選べます。
+studio-status-used = { $name }をゲームに追加しました。設定の「サウンド」→「アナウンサー」で選べます。
 
 studio-status-not-used = 追加できませんでした：{ $error }
 

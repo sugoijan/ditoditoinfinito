@@ -878,10 +878,18 @@ pub fn motion_change(env: &Env, system: fn() -> bool) -> ChangeFn {
     })
 }
 
-/// Options over [`options`], reduced motion as the shell has it.
+/// Settings over [`options`], reduced motion as the shell has it: its
+/// home first.
 pub fn options_screen(env: &Env, changed: Option<ChangeFn>) -> OptionsScreen {
     let reduced = env.state.borrow().reduced_motion_setting;
     OptionsScreen::new(env.clone(), options(reduced), changed)
+}
+
+/// [`options_screen`] on its first section's rows rather than its home
+/// (the tests of a section's layout).
+pub fn options_section_screen(env: &Env, changed: Option<ChangeFn>) -> OptionsScreen {
+    super::options::forget_last_section();
+    options_screen(env, changed).in_section()
 }
 
 /// A complete title/menu flow for developer routes and headless tests.
@@ -1123,6 +1131,6 @@ mod tests {
             (mean + 2.1).abs() < 1.5 && (sd - 9.8).abs() < 1.5,
             "{mean} {sd}"
         );
-        assert_eq!(options(0).sections.len(), 12);
+        assert_eq!(options(0).sections.len(), 7);
     }
 }

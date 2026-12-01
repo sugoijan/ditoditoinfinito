@@ -112,9 +112,21 @@ fn rig_at(size: [f32; 2], design: [f32; 2], level: Level) -> Rig {
     rig_full(size, design, level, None)
 }
 
-/// [`rig_at`], over `base` where given.
+/// [`rig_at`], over `base` where given: on Settings' first section's
+/// rows, opened from the home (as these tests drive them).
 fn rig_full(size: [f32; 2], design: [f32; 2], level: Level, base: Option<Surfacer>) -> Rig {
+    let mut r = rig_home(size, design, level, base);
+    r.h.key("Enter", "Enter");
+    r.h.run(0.3);
+    assert_eq!(r.state.borrow().options_view, "section");
+    r
+}
+
+/// Settings on default settings stored at `level`, on its home, over
+/// `base` where given.
+fn rig_home(size: [f32; 2], design: [f32; 2], level: Level, base: Option<Surfacer>) -> Rig {
     storage::install(Rc::new(MemoryStore::default()));
+    super::options::forget_last_section();
     Settings {
         level,
         ..Settings::default()
@@ -254,23 +266,28 @@ fn rows_change_the_settings_and_save_them() {
     assert_eq!(r.state.borrow().value, "Stop");
     r.h.key("Enter", "Enter");
     // The play history's export, in Data.
-    r.section("Data");
+    r.section("General");
     r.row("history.export");
     r.h.key("Enter", "Enter");
     assert!(r.logged("export"));
     // Reduced motion and the rest, by pad.
-    r.section("Interface");
+    r.section("General");
     r.row("debug");
     r.h.pad(MenuAction::Right, true);
     r.h.pad(MenuAction::Right, false);
     assert!(stored().debug);
-    // Back leaves, and the preview goes with the screen.
+    // Back to the home, and the preview goes with the section (as it
+    // was not there on the home before it); Back again leaves.
+    let gone = |r: &Rig| r.h.requested(|q| matches!(q, UiRequest::FieldPreview(None)));
+    let before = gone(&r);
+    r.h.key("Escape", "Escape");
+    r.h.run(0.3);
+    assert_eq!(r.state.borrow().options_view, "home");
+    assert!(!r.logged("leave Back"));
+    assert_eq!(gone(&r), before + 1);
     r.h.key("Escape", "Escape");
     assert!(r.logged("leave Back"));
-    assert_eq!(
-        r.h.requested(|q| matches!(q, UiRequest::FieldPreview(None))),
-        1
-    );
+    assert_eq!(gone(&r), before + 1);
 }
 
 #[test]
@@ -520,8 +537,12 @@ fn a_back_bound_works_in_the_menus_at_once() {
         Some("button:2")
     );
     assert_eq!(r.h.ui.hints().controls(), &stored().controls);
-    // X in Options now: Back, which leaves.
+    // X in Settings now: Back, to the home, then out.
     assert!(!r.logged("leave"));
+    r.h.edge(edge("button:2", true));
+    r.h.edge(edge("button:2", false));
+    r.h.run(0.3);
+    assert_eq!(r.state.borrow().options_view, "home");
     r.h.edge(edge("button:2", true));
     r.h.edge(edge("button:2", false));
     r.h.run(0.3);
@@ -533,7 +554,7 @@ fn resets_ask_first() {
     let mut r = rig([1280.0, 720.0], DESIGN);
     r.h.key("ArrowRight", "ArrowRight");
     assert_eq!(stored().speed, 2.75);
-    r.section("Data");
+    r.section("General");
     r.row("reset.settings");
     r.h.key("Enter", "Enter");
     r.h.run(0.2);
@@ -577,20 +598,22 @@ fn rows_scroll_to_the_focused_one_and_by_wheel_and_drag() {
     r.h.wheel_lines(at, [0.0, -3.0]);
     r.h.run(0.1);
     assert!(r.state.borrow().scroll < scroll);
-    r.h.drag(PointerKind::Touch, at, [at[0], at[1] + 400.0], 0.3, 10);
-    r.h.run(0.1);
+    for _ in 0..2 {
+        r.h.drag(PointerKind::Touch, at, [at[0], at[1] + 400.0], 0.3, 10);
+        r.h.run(0.1);
+    }
     assert_eq!(r.state.borrow().scroll, 0.0);
 }
 
 #[test]
 fn a_tap_on_a_section_opens_it() {
     let mut r = rig([1280.0, 720.0], DESIGN);
-    r.h.tap(PointerKind::Mouse, "Section5");
+    r.h.tap(PointerKind::Mouse, "Section2");
     r.h.run(0.1);
-    assert_eq!(r.state.borrow().section, "Timing");
+    assert_eq!(r.state.borrow().section, "Sound");
     // Keys still move through its rows.
     r.h.key("ArrowDown", "ArrowDown");
-    assert_eq!(r.state.borrow().option_id, "audio_offset");
+    assert_eq!(r.state.borrow().option_id, "sample");
 }
 
 #[test]
@@ -685,7 +708,7 @@ fn the_volume_is_a_slider() {
 #[test]
 fn the_play_history_is_reset_after_asking() {
     let mut r = rig([1280.0, 720.0], DESIGN);
-    r.section("Data");
+    r.section("General");
     r.row("history.export");
     assert_eq!(r.state.borrow().value, "Export");
     r.h.key("ArrowRight", "ArrowRight");
@@ -713,9 +736,20 @@ fn the_play_history_is_reset_after_asking() {
 #[test]
 fn a_tap_on_the_rows_empty_space_presses_nothing() {
     let mut r = rig([1280.0, 720.0], DESIGN);
-    r.section("Data");
-    r.row("history.export");
-    assert_eq!(r.state.borrow().value, "Export");
+    // Multiplayer, short, and its Twitch access with a button (connected).
+    r.model.borrow_mut().world.twitch = super::options_model::TwitchRow {
+        signed_in: true,
+        features: vec!["chat".into()],
+        login: "someone".into(),
+    };
+    *r.feed.borrow_mut() = Some(r.model.borrow().data());
+    r.h.ui
+        .broadcast(crate::Message::new(super::options::OPTIONS_CHANGED));
+    r.h.run(0.1);
+    r.section("Multiplayer");
+    r.row("twitch");
+    assert_eq!(r.state.borrow().value, "Disconnect");
+    assert_eq!(r.state.borrow().option_also, "General");
     let clip = r.h.ui.bounds("RowsClip").expect("the rows");
     let bottom = (0..40)
         .filter_map(|i| r.h.ui.bounds(&format!("Option{i}")))
@@ -733,19 +767,20 @@ fn a_tap_on_the_rows_empty_space_presses_nothing() {
         [(clip[0] + clip[2]) / 2.0, (bottom + clip[3]) / 2.0],
     );
     r.h.run(0.1);
-    assert!(!r.logged("export"), "{:?}", r.fake.log.borrow());
+    assert_ne!(r.top(), "confirm", "nothing pressed");
     assert_eq!(r.h.ui.focused(), Some("RowsClip"));
-    assert_eq!(r.state.borrow().option_id, "history.export");
-    // The button itself still exports.
+    assert_eq!(r.state.borrow().option_id, "twitch");
+    // The button itself still asks.
     let i = r
         .state
         .borrow()
         .option_rows
         .iter()
-        .position(|id| id == "history.export")
+        .position(|id| id == "twitch")
         .unwrap();
     r.h.tap(PointerKind::Mouse, &format!("Option{i}.Button0"));
-    assert!(r.logged("export"), "{:?}", r.fake.log.borrow());
+    r.h.run(0.2);
+    assert_eq!(r.top(), "confirm");
 }
 
 /// The last cursor `requests` set, if any.
@@ -760,7 +795,7 @@ fn cursor_in(requests: &[UiRequest]) -> Option<crate::request::Cursor> {
 fn the_mouse_shows_a_pointer_over_what_a_tap_acts_on() {
     use crate::request::Cursor;
     let mut r = rig([1280.0, 720.0], DESIGN);
-    r.section("Data");
+    r.section("General");
     let i = r
         .state
         .borrow()
@@ -809,7 +844,7 @@ fn clip_mid(clip: &[f32; 4]) -> [f32; 2] {
 #[test]
 fn plays_are_imported_from_the_history_row_inside_the_press() {
     let mut r = rig([1280.0, 720.0], DESIGN);
-    r.section("Data");
+    r.section("General");
     r.row("history.export");
     r.h.key("ArrowRight", "ArrowRight");
     assert_eq!(r.state.borrow().value, "Import…");
@@ -852,7 +887,7 @@ fn plays_are_imported_from_the_history_row_inside_the_press() {
 #[test]
 fn the_footer_calibrates_from_any_section() {
     let mut r = rig([1280.0, 720.0], DESIGN);
-    r.section("Data");
+    r.section("General");
     assert!(r.h.ui.bounds("Link.Calibrate").is_some());
     r.h.tap(PointerKind::Mouse, "Link.Calibrate");
     assert!(r.logged("leave Calibrate"), "{:?}", r.fake.log.borrow());
@@ -1011,7 +1046,7 @@ fn the_sharing_section_shows_only_with_the_switch_and_keeps_the_token() {
             .filter(|(_, o)| o.id.starts_with("share."))
             .map(|(s, o)| {
                 // In Data and privacy, at its end (`options_tree`).
-                assert_eq!(s.id, "Data");
+                assert_eq!(s.id, "General");
                 o.clone()
             })
             .collect()
@@ -1025,14 +1060,17 @@ fn the_sharing_section_shows_only_with_the_switch_and_keeps_the_token() {
     m.settings.level = Level::Advanced;
     let data = m.data();
     let sharing = shared(&data);
-    assert_eq!(sharing[0].heading.as_deref(), Some("SHARING"));
+    // At the end of Online and privacy, before Troubleshooting.
+    assert_eq!(sharing[0].heading, None);
+    assert_eq!(sharing[0].group, "Online and privacy");
     let data_rows = &data
         .sections
         .iter()
-        .find(|s| s.id == "Data")
+        .find(|s| s.id == "General")
         .unwrap()
         .options;
-    assert_eq!(data_rows.last().map(|o| o.id.as_str()), Some("share.about"));
+    let about = data_rows.iter().position(|o| o.id == "share.about").unwrap();
+    assert_eq!(data_rows[about + 1].id, "graphics");
     let token = &sharing[0];
     assert_eq!(token.id, "share.token");
     assert_eq!(token.note, "not set");
@@ -1162,7 +1200,7 @@ fn the_shares_dialog_lists_copies_and_deletes() {
         .broadcast(crate::Message::new(super::options::OPTIONS_CHANGED));
     rig.h.run(0.2);
     // Sharing's rows at the end of Data and privacy.
-    rig.section("Data");
+    rig.section("General");
     rig.row("share.shares");
     // The row's List… opens the dialog, filled by the platform.
     rig.h.key("Enter", "Enter");
@@ -1237,7 +1275,7 @@ fn error_reports_are_a_web_row_that_says_when_the_privacy_signal_turns_them_off(
         m.data()
             .sections
             .iter()
-            .find(|s| s.id == "Data")
+            .find(|s| s.id == "General")
             .expect("the Data section")
             .options
             .iter()
@@ -1282,7 +1320,7 @@ fn show_advanced_flips_the_level_in_place() {
     let mut r = rig_at([1280.0, 720.0], DESIGN, Level::Basic);
     assert_eq!(r.state.borrow().options_level, "Basic");
     assert!(!r.state.borrow().option_rows.contains(&"speed_source".to_string()));
-    r.section("Interface");
+    r.section("General");
     r.row("show_advanced");
     let basic = r.state.borrow().option_rows.len();
     r.h.key("ArrowRight", "ArrowRight");
@@ -1294,7 +1332,7 @@ fn show_advanced_flips_the_level_in_place() {
     // The messages follow (stage 2): the genre's words at Advanced.
     assert!(ddi_l10n::advanced());
     // An Advanced row changed, then More's "Hide advanced options".
-    r.section("Screen");
+    r.section("Look");
     r.row("show_deltas");
     r.h.key("ArrowRight", "ArrowRight");
     assert!(Settings::load().show_deltas);
@@ -1308,13 +1346,13 @@ fn show_advanced_flips_the_level_in_place() {
     assert_eq!(r.state.borrow().option_id, "lyrics", "the nearest shown");
     assert!(Settings::load().show_deltas, "hidden, still set");
     // Counted at the section's end; Show opens Advanced on it.
-    let count = format!("{CHANGED}Screen");
+    let count = format!("{CHANGED}Look");
     assert_eq!(r.state.borrow().option_rows.last(), Some(&count));
     r.row(&count);
     r.h.key("Enter", "Enter");
     r.h.run(0.05);
     assert_eq!(r.state.borrow().options_level, "Advanced");
-    assert_eq!(r.state.borrow().section, "Screen");
+    assert_eq!(r.state.borrow().section, "Look");
     assert_eq!(r.state.borrow().option_id, "show_deltas");
     assert!(ddi_l10n::advanced(), "Show: the genre's words again");
 }
@@ -1327,15 +1365,24 @@ fn show_advanced_flips_the_level_in_place() {
 #[test]
 fn a_place_saved_before_the_regrouping_finds_its_row() {
     for (level, saved, section, option, scroll) in [
-        (Level::Advanced, ("Display", "language", 300.0), "Interface", "language", 0.0),
-        (Level::Advanced, ("Display", "show_deltas", 300.0), "Screen", "show_deltas", 0.0),
-        (Level::Advanced, ("Notes", "cut", 0.0), "Play", "cut", 0.0),
+        (Level::Advanced, ("Display", "language", 300.0), "General", "language", 0.0),
+        // Elsewhere in Look now: scrolled into view.
+        (Level::Advanced, ("Display", "show_deltas", 300.0), "Look", "show_deltas", 208.0),
+        (Level::Advanced, ("Notes", "cut", 0.0), "Gameplay", "cut", 0.0),
         (Level::Advanced, ("Data", "room_ahead", 0.0), "Multiplayer", "room_ahead", 0.0),
-        (Level::Advanced, ("Scroll", "gone", 0.0), "Play", "speed", 0.0),
-        (Level::Basic, ("Notes", "turn", 0.0), "Play", "speed", 0.0),
-        (Level::Basic, ("Display", "receptor_snap", 0.0), "Screen", "ddi.words", 0.0),
+        (Level::Advanced, ("Scroll", "gone", 0.0), "Gameplay", "speed", 0.0),
+        (Level::Basic, ("Notes", "turn", 0.0), "Gameplay", "speed", 0.0),
+        (Level::Basic, ("Display", "receptor_snap", 0.0), "Look", "noteskin", 0.0),
         (Level::Advanced, ("Sound", "volume", 0.0), "Sound", "volume", 0.0),
-        (Level::Advanced, ("Nowhere", "nothing", 0.0), "Play", "speed", 0.0),
+        (Level::Advanced, ("Nowhere", "nothing", 0.0), "Gameplay", "speed", 0.0),
+        // Round ST1: a section of the twelve before, and Timing's rows in
+        // Sound; a row saved in its second place stays there, one saved
+        // in its old section lands in its home.
+        (Level::Advanced, ("Timing", "audio_offset", 0.0), "Sound", "audio_offset", 30.0),
+        (Level::Advanced, ("Rules", "ddi.boos", 0.0), "Gameplay", "ddi.boos", 260.0),
+        (Level::Advanced, ("Look", "reduced_motion", 0.0), "Look", "reduced_motion", 930.0),
+        (Level::Advanced, ("Interface", "reduced_motion", 0.0), "General", "reduced_motion", 0.0),
+        (Level::Advanced, ("Song list", "start_countdown", 0.0), "Songs", "start_countdown", 0.0),
     ] {
         let r = rig_at([1280.0, 720.0], DESIGN, level);
         let (old, row, kept) = saved;
@@ -1401,7 +1448,7 @@ fn inbox_of(requests: &[UiRequest]) -> (Option<super::chooser::Stills>, bool) {
 fn a_chooser_opens_from_its_row_moves_its_focus_and_picks() {
     use ddi_engine::transform::AtOnce;
     let mut r = rig([1280.0, 720.0], DESIGN);
-    r.section("Play");
+    r.section("Gameplay");
     r.row("at_once");
     // Left and Right still step the row in place, no chooser.
     r.h.key("ArrowRight", "ArrowRight");
@@ -1458,7 +1505,7 @@ fn back_leaves_a_chooser_with_nothing_changed_and_its_stills_given_up() {
         ("bundled:Delta".into(), "Delta".into()),
         ("bundled:Dake".into(), "Dake".into()),
     ];
-    r.section("Arrows");
+    r.section("Look");
     r.row("noteskin");
     let before = stored();
     // A controller's confirm opens it.
@@ -1514,7 +1561,7 @@ fn back_leaves_a_chooser_with_nothing_changed_and_its_stills_given_up() {
 #[test]
 fn a_tap_on_a_rows_mark_opens_its_chooser_and_a_tap_outside_closes_it() {
     let mut r = rig([1280.0, 720.0], DESIGN);
-    r.section("Screen");
+    r.section("Look");
     r.row("ddi.words");
     r.h.run(0.05);
     let i = r
@@ -1529,8 +1576,15 @@ fn a_tap_on_a_rows_mark_opens_its_chooser_and_a_tap_outside_closes_it() {
         .filter(|j| r.h.ui.bounds(&format!("Option{j}.Chooser")).is_some())
         .count();
     assert!(marks >= 1);
+    let place = r
+        .state
+        .borrow()
+        .option_rows
+        .iter()
+        .position(|o| o == "field_place")
+        .unwrap();
     assert!(
-        r.h.ui.bounds("Option0.Chooser").is_none(),
+        r.h.ui.bounds(&format!("Option{place}.Chooser")).is_none(),
         "Field position has none"
     );
     r.h.tap(PointerKind::Touch, &format!("Option{i}.Chooser"));
@@ -1566,7 +1620,7 @@ fn a_chooser_covers_the_field_preview_until_it_closes() {
     let mut r = rig([1280.0, 720.0], DESIGN);
     r.h.run(0.5);
     let shown = r.state.borrow().preview.expect("the preview shown");
-    r.section("Arrows");
+    r.section("Look");
     r.row("noteskin");
     let told = |r: &Rig| {
         r.h.requests.iter().rev().find_map(|q| match q {
@@ -1595,7 +1649,7 @@ fn a_chooser_on_an_upright_phone_has_two_columns_and_scrolls() {
     r.model.borrow_mut().world.noteskins = (0..8)
         .map(|i| (format!("bundled:S{i}"), format!("Skin {i}")))
         .collect();
-    r.section("Arrows");
+    r.section("Look");
     r.row("noteskin");
     r.h.key("Enter", "Enter");
     r.h.run(0.2);
@@ -1623,7 +1677,7 @@ fn a_chooser_on_an_upright_phone_has_two_columns_and_scrolls() {
 #[test]
 fn a_chooser_of_two_strips_stays_open_after_each_pick_until_done_or_back() {
     let mut r = rig([1280.0, 720.0], DESIGN);
-    r.section("Backgrounds");
+    r.section("Look");
     r.row("bg_brightness");
     r.h.key("Enter", "Enter");
     r.h.run(0.2);
@@ -1749,7 +1803,7 @@ fn a_choosers_entry_says_which_tiles_are_live() {
 #[test]
 fn a_chooser_closed_as_options_warms_still_gives_its_tiles_up() {
     let mut r = rig([1280.0, 720.0], DESIGN);
-    r.section("Arrows");
+    r.section("Look");
     r.row("noteskin");
     r.h.key("Enter", "Enter");
     r.h.run(0.2);
@@ -1798,7 +1852,7 @@ impl crate::screen::Screen for Surfacer {
 fn a_chooser_closed_from_outside_gives_its_tiles_up_and_uncovers_options() {
     let go = Rc::new(std::cell::Cell::new(false));
     let mut r = rig_full([1280.0, 720.0], DESIGN, Level::Advanced, Some(Surfacer { go: go.clone() }));
-    r.section("Arrows");
+    r.section("Look");
     r.row("skin.Colors");
     r.h.key("Enter", "Enter");
     r.h.run(0.3);
@@ -1822,7 +1876,7 @@ fn a_chooser_closed_from_outside_gives_its_tiles_up_and_uncovers_options() {
 #[test]
 fn a_chooser_gone_with_its_page_gives_its_tiles_up() {
     let mut r = rig([1280.0, 720.0], DESIGN);
-    r.section("Arrows");
+    r.section("Look");
     r.row("skin.Colors");
     r.h.key("Enter", "Enter");
     r.h.run(0.3);
@@ -1881,7 +1935,7 @@ fn arrows_tiles_draw_their_own_skin_under_a_pump_layout() {
 fn the_focus_stays_on_the_choice_picked_when_a_strip_changes() {
     let mut r = rig([1280.0, 720.0], DESIGN);
     r.model.borrow_mut().settings.bg_brightness = 0.3;
-    r.section("Backgrounds");
+    r.section("Look");
     r.row("bg_brightness");
     r.h.key("Enter", "Enter");
     r.h.run(0.3);
@@ -1923,7 +1977,7 @@ fn draw_all(asked: &super::chooser::Stills, live: bool) {
 fn a_chooser_asks_again_after_a_lost_device() {
     for message in ["DeviceRecovered", "DeviceChanged"] {
         let mut r = rig([1280.0, 720.0], DESIGN);
-        r.section("Arrows");
+        r.section("Look");
         r.row("skin.Colors");
         r.h.key("Enter", "Enter");
         r.h.run(0.3);
@@ -1953,7 +2007,7 @@ fn a_chooser_follows_a_phone_turned_upright() {
     r.model.borrow_mut().world.noteskins = (0..8)
         .map(|i| (format!("bundled:S{i}"), format!("Skin {i}")))
         .collect();
-    r.section("Arrows");
+    r.section("Look");
     r.row("noteskin");
     r.h.key("Enter", "Enter");
     r.h.run(0.3);
@@ -1981,7 +2035,7 @@ fn a_chooser_follows_a_phone_turned_upright() {
 #[test]
 fn an_idle_chooser_lets_the_shell_rest() {
     let mut r = rig([1280.0, 720.0], DESIGN);
-    r.section("Screen");
+    r.section("Look");
     r.row("ddi.words");
     r.h.key("Enter", "Enter");
     r.h.run(0.5);
@@ -1996,7 +2050,7 @@ fn an_idle_chooser_lets_the_shell_rest() {
 fn reduced_motion_turned_on_stills_an_open_chooser() {
     use crate::state::settings::ReducedMotion;
     let mut r = rig([1280.0, 720.0], DESIGN);
-    r.section("Arrows");
+    r.section("Look");
     r.row("skin.Colors");
     r.h.key("Enter", "Enter");
     r.h.run(0.3);
@@ -2064,7 +2118,7 @@ fn options_makes_its_rows_once_a_change() {
     r.h.pointer(1, PointerKind::Touch, PointerPhase::Up, to);
     r.h.run(0.1);
     // A pick in Behind the arrows: Off.
-    r.section("Backgrounds");
+    r.section("Look");
     r.row("bg_brightness");
     r.h.key("Enter", "Enter");
     r.h.run(0.2);
@@ -2105,7 +2159,7 @@ fn a_chooser_tells_its_state_when_it_changes() {
     r.model.borrow_mut().world.noteskins = (0..3)
         .map(|i| (format!("bundled:S{i}"), format!("Skin {i}")))
         .collect();
-    r.section("Arrows");
+    r.section("Look");
     r.row("noteskin");
     r.h.key("Enter", "Enter");
     r.h.run(0.2);
@@ -2187,7 +2241,7 @@ fn pump_arrows_open_a_chooser_of_the_pump_skins_on_a_pump_layout() {
 #[test]
 fn the_cursor_chooser_is_drawn_and_its_focused_tile_charges() {
     let mut r = rig([1280.0, 720.0], DESIGN);
-    r.section("Interface");
+    r.section("General");
     r.row("cursor_style");
     r.h.key("Enter", "Enter");
     r.h.run(0.3);
@@ -2306,4 +2360,313 @@ fn the_generated_backgrounds_choosers_show_each_look_and_palette() {
     for id in ["generated_background", "generated_palette"] {
         assert!(stills_of(id, true).stills.iter().all(|s| !s.live), "{id}");
     }
+}
+
+/// Round ST1 (`docs/plans/ui-levels.md`, 21): Settings opens on its home,
+/// the seven sections' tiles and the level's, the first focused; the
+/// arrows move in the grid, Enter opens a section, whose Back comes back
+/// on its tile, and the home's Back leaves. The next opening focuses the
+/// section last visited; a section is one step the web's history knows.
+#[test]
+fn the_home_opens_sections_and_back_returns_to_their_tiles() {
+    let mut r = rig_home([1280.0, 720.0], DESIGN, Level::Advanced, None);
+    assert_eq!(r.state.borrow().options_view, "home");
+    assert_eq!(r.h.ui.focused(), Some("Tile0"));
+    assert_eq!(r.state.borrow().section, "Gameplay");
+    assert_eq!(r.h.ui.back_steps(), 0);
+    for i in 0..8 {
+        assert!(r.h.ui.bounds(&format!("Tile{i}")).is_some(), "tile {i}");
+    }
+    assert!(r.h.ui.bounds("Tile8").is_none());
+    // No field preview on the home.
+    assert!(r.h.ui.bounds("Preview").is_none());
+    // Four a row: Right, then Down, then Left.
+    r.h.key("ArrowRight", "ArrowRight");
+    assert_eq!(r.h.ui.focused(), Some("Tile1"));
+    r.h.key("ArrowDown", "ArrowDown");
+    assert_eq!(r.h.ui.focused(), Some("Tile5"));
+    assert_eq!(r.state.borrow().section, "Multiplayer");
+    r.h.key("KeyA", "a");
+    assert_eq!(r.h.ui.focused(), Some("Tile4"));
+    // Up from the top row: the find field; Down from it the tile it
+    // came from.
+    r.h.key("ArrowUp", "ArrowUp");
+    assert_eq!(r.h.ui.focused(), Some("Tile0"));
+    r.h.key("ArrowUp", "ArrowUp");
+    assert_eq!(r.h.ui.focused(), Some("Find"));
+    r.h.key("ArrowDown", "ArrowDown");
+    assert_eq!(r.h.ui.focused(), Some("Tile0"));
+    r.h.key("ArrowDown", "ArrowDown");
+    assert_eq!(r.h.ui.focused(), Some("Tile4"));
+    // Enter opens Songs; the rail and the rows.
+    r.h.key("Enter", "Enter");
+    r.h.run(0.3);
+    assert_eq!(r.state.borrow().options_view, "section");
+    assert_eq!(r.state.borrow().section, "Songs");
+    assert_eq!(r.h.ui.focused(), Some("RowsClip"));
+    assert_eq!(r.h.ui.back_steps(), 1);
+    assert!(r.h.ui.bounds("Section4").is_some());
+    // The shoulders move sideways; Back comes home on that tile.
+    r.h.key("Tab", "Tab");
+    assert_eq!(r.state.borrow().section, "Multiplayer");
+    r.h.key("Escape", "Escape");
+    r.h.run(0.3);
+    assert_eq!(r.state.borrow().options_view, "home");
+    assert_eq!(r.h.ui.focused(), Some("Tile5"));
+    assert_eq!(r.h.ui.back_steps(), 0);
+    assert!(!r.logged("leave"));
+    r.h.key("Escape", "Escape");
+    assert!(r.logged("leave Back"));
+    // Opened again: on the section last visited.
+    assert_eq!(super::options::last_section().as_deref(), Some("Multiplayer"));
+    let data = r.model.borrow().data();
+    let mut h = Harness::new(DESIGN, [1280.0, 720.0], 1.0, TextMode::Mirror);
+    let state = r.env.state.clone();
+    h.push(OptionsScreen::new(r.env.clone(), data, None));
+    h.run(0.3);
+    assert_eq!(h.ui.focused(), Some("Tile5"));
+    assert_eq!(state.borrow().section, "Multiplayer");
+}
+
+/// A tap on a tile opens its section; the level's tile flips the level
+/// (the same setting as General's row) and stays on the home; a tile says
+/// how many of its settings are changed, and the level's at Basic how
+/// many of those hidden.
+#[test]
+fn the_tiles_say_what_is_changed_and_the_level_tile_flips_it() {
+    let mut r = rig_home([1280.0, 720.0], DESIGN, Level::Basic, None);
+    let text = |r: &Rig, name: &str| {
+        r.h.ui
+            .actor(name)
+            .and_then(|a| match &a.kind {
+                ddi_actor::Kind::Text(t) => Some(t.text().to_string()),
+                _ => None,
+            })
+            .unwrap_or_default()
+    };
+    assert!(r.h.ui.bounds("Tile0.Changed").is_none(), "nothing changed");
+    assert_eq!(text(&r, "Tile7.Name"), "Show advanced settings");
+    assert_eq!(text(&r, "Tile7.Value"), "Off");
+    // Speed (Basic) and Turn (Advanced, hidden) changed.
+    {
+        let mut m = r.model.borrow_mut();
+        m.change("speed", 12);
+        m.change("turn", 1);
+    }
+    *r.feed.borrow_mut() = Some(r.model.borrow().data());
+    r.h.ui
+        .broadcast(crate::Message::new(super::options::OPTIONS_CHANGED));
+    r.h.run(0.1);
+    assert_eq!(text(&r, "Tile0.Changed"), "2 settings changed");
+    assert_eq!(text(&r, "Tile7.Changed"), "1 hidden setting changed");
+    // The level's tile: Advanced, still on the home.
+    r.h.tap(PointerKind::Mouse, "Tile7");
+    r.h.run(0.3);
+    assert_eq!(Settings::load().level, Level::Advanced);
+    assert_eq!(r.state.borrow().options_view, "home");
+    assert_eq!(text(&r, "Tile7.Value"), "On");
+    assert!(r.h.ui.bounds("Tile7.Changed").is_none());
+    // A tap on Sound's tile opens it.
+    r.h.tap(PointerKind::Mouse, "Tile2");
+    r.h.run(0.3);
+    assert_eq!(
+        (r.state.borrow().options_view.as_str(), r.state.borrow().section.as_str()),
+        ("section", "Sound")
+    );
+}
+
+/// The find field (`docs/plans/ui-levels.md`, 21): a setting by its label
+/// in either wording, or by its section's or group's name, folded as song
+/// select folds; a second showing listed once, in its home; nothing found
+/// one plain line; a result opens its home section on its row.
+#[test]
+fn the_find_field_finds_settings_by_their_names() {
+    let mut r = rig_home([1280.0, 720.0], DESIGN, Level::Advanced, None);
+    let found = |r: &Rig| r.state.borrow().found.clone();
+    // `/` starts typing.
+    r.h.key("Slash", "/");
+    assert_eq!(r.h.ui.focused(), Some("Find"));
+    r.h.sync("revers", [6, 6], None);
+    r.h.run(0.05);
+    assert_eq!(r.state.borrow().find, "revers");
+    assert_eq!(found(&r), ["Gameplay/reverse"]);
+    assert!(r.h.ui.bounds("Tile0").is_none(), "the results in the tiles' place");
+    assert!(r.h.texts().iter().any(|t| t == "Gameplay · Speed and direction"));
+    // The plain wording at Advanced ("Limit jumps" is At once's).
+    r.h.sync("limit jumps", [11, 11], None);
+    r.h.run(0.05);
+    assert_eq!(found(&r), ["Gameplay/at_once"]);
+    // Case and accents folded.
+    r.h.sync("RÉVERSE", [7, 7], None);
+    r.h.run(0.05);
+    assert_eq!(found(&r), ["Gameplay/reverse"]);
+    // A second showing once, in its home.
+    r.h.sync("countdown", [9, 9], None);
+    r.h.run(0.05);
+    assert_eq!(found(&r), ["Songs/start_countdown"]);
+    // A group's name finds its rows, after those named so.
+    r.h.sync("background", [10, 10], None);
+    r.h.run(0.05);
+    let f = found(&r);
+    let at = |id: &str| f.iter().position(|x| x == id);
+    let named = at("Look/bg_brightness").expect("named");
+    let grouped = at("Look/field_filter").expect("in the Background group");
+    assert!(named < grouped, "{f:?}");
+    // Nothing: one line.
+    r.h.sync("zzqx", [4, 4], None);
+    r.h.run(0.05);
+    assert!(found(&r).is_empty());
+    assert!(r.h.texts().iter().any(|t| t == "No setting has that name."));
+    // Down to the results, Enter opens one on its row.
+    r.h.sync("volume", [6, 6], None);
+    r.h.run(0.05);
+    assert_eq!(found(&r)[0], "Sound/volume");
+    r.h.key("ArrowDown", "ArrowDown");
+    assert_eq!(r.h.ui.focused(), Some("FoundList"));
+    r.h.key("Enter", "Enter");
+    r.h.run(0.3);
+    assert_eq!(r.state.borrow().options_view, "section");
+    assert_eq!(r.state.borrow().section, "Sound");
+    assert_eq!(r.state.borrow().option_id, "volume");
+    // Back: the home, its results as they were.
+    r.h.key("Escape", "Escape");
+    r.h.run(0.3);
+    assert_eq!(r.h.ui.focused(), Some("FoundList"));
+    assert_eq!(found(&r)[0], "Sound/volume");
+    // Clear: the tiles again.
+    r.h.tap(PointerKind::Mouse, "FindClear");
+    r.h.run(0.05);
+    assert!(found(&r).is_empty());
+    assert!(r.h.ui.bounds("Tile0").is_some());
+}
+
+/// At Basic a result shown only at Advanced is listed with a quiet mark,
+/// and opening it shows that row in its section for the rest of the
+/// visit, focused, the level as it was; the visit's end hides it again.
+#[test]
+fn a_find_at_basic_opens_an_advanced_row_for_the_visit() {
+    let mut r = rig_home([1280.0, 720.0], DESIGN, Level::Basic, None);
+    r.h.key("Slash", "/");
+    r.h.sync("turn", [4, 4], None);
+    r.h.run(0.05);
+    assert_eq!(r.state.borrow().found, ["Gameplay/turn"]);
+    assert!(r.h.texts().iter().any(|t| t == "Advanced"));
+    r.h.key("Enter", "Enter");
+    r.h.run(0.3);
+    let st = r.state.borrow().clone();
+    assert_eq!((st.section.as_str(), st.option_id.as_str()), ("Gameplay", "turn"));
+    assert_eq!(st.options_level, "Basic");
+    assert!(!st.option_rows.contains(&"appearance".to_string()));
+    assert_eq!(Settings::load().level, Level::Basic);
+    // It changes as its row does.
+    r.h.key("ArrowRight", "ArrowRight");
+    assert_eq!(Settings::load().transform.turn, ddi_engine::Turn::Mirror);
+    // Settings left: the next visit hides it again.
+    r.h.key("Escape", "Escape");
+    r.h.run(0.3);
+    r.h.key("Escape", "Escape");
+    assert!(r.logged("leave Back"));
+    let rows: Vec<String> = r
+        .model
+        .borrow()
+        .data()
+        .sections
+        .iter()
+        .flat_map(|s| s.options.iter().map(|o| o.id.clone()))
+        .collect();
+    assert!(!rows.contains(&"turn".to_string()));
+}
+
+/// A second showing (round ST1): the same row under its section's last
+/// group, its changes its home's at once, told apart in the theme's state;
+/// a section counts it in its home alone.
+#[test]
+fn a_second_showing_is_the_same_setting() {
+    let mut r = rig([1280.0, 720.0], DESIGN);
+    r.section("Look");
+    r.row("reduced_motion");
+    assert_eq!(r.state.borrow().option_also, "General");
+    let rows = r.state.borrow().option_rows.clone();
+    assert_eq!(rows.iter().filter(|o| *o == "reduced_motion").count(), 1);
+    let before = r.state.borrow().value.clone();
+    r.h.key("ArrowRight", "ArrowRight");
+    let after = r.state.borrow().value.clone();
+    assert_ne!(before, after);
+    // In General, its home, the same value.
+    r.section("General");
+    r.row("reduced_motion");
+    assert_eq!(r.state.borrow().option_also, "");
+    assert_eq!(r.state.borrow().value, after);
+    // Counted once at Basic: in General.
+    let basic = r.model.borrow().data_at(Level::Basic);
+    let look = basic.sections.iter().find(|s| s.id == "Look").unwrap();
+    let general = basic.sections.iter().find(|s| s.id == "General").unwrap();
+    let stored_before = Settings {
+        reduced_motion: Settings::default().reduced_motion,
+        ..Settings::load()
+    };
+    let before = OptionsModel::new(stored_before, r.model.borrow().world.clone()).data_at(Level::Basic);
+    let was = |id: &str| before.sections.iter().find(|s| s.id == id).unwrap().changed;
+    assert_eq!(look.changed, was("Look"), "not counted in its second place");
+    assert_eq!(general.changed, was("General") + 1);
+}
+
+/// The settings shortcut and the Mac's menu item (`Ui::open_settings`):
+/// Ctrl and the comma's character open Settings from a screen that offers
+/// it, as its own button does; not with Settings open, a dialog over the
+/// screen, a field typed into, or where the shell sets no key.
+#[test]
+fn the_shortcut_opens_settings_where_it_may() {
+    use crate::event::Modifiers;
+    let ctrl = Modifiers {
+        ctrl: true,
+        ..Modifiers::default()
+    };
+    storage::install(Rc::new(MemoryStore::default()));
+    super::options::forget_last_section();
+    let fold: FoldFn =
+        Rc::new(|s: &str| ddi_library::search::Fold::nfkd(&ddi_library::search::Nfkd, s));
+    let env = Env::new(Rc::new(Plain), fold);
+    let state = env.state.clone();
+    let mut h = Harness::new(DESIGN, [1280.0, 720.0], 1.0, TextMode::Mirror);
+    h.push(super::sample::select_screen(&env, None));
+    h.run(0.5);
+    // No key set (a Mac's app): nothing.
+    h.key_with("Comma", ",", ctrl);
+    h.run(0.3);
+    assert_eq!(state.borrow().screen, "select");
+    h.ui.set_settings_key(crate::SettingsKey::Ctrl);
+    // ⌘ (meta) is the browser's and the system's, never ours.
+    let meta = Modifiers {
+        meta: true,
+        ..Modifiers::default()
+    };
+    h.key_with("Comma", ",", meta);
+    h.run(0.3);
+    assert_eq!(state.borrow().screen, "select");
+    // Typing into the search: the field's.
+    h.key("Slash", "/");
+    assert!(!h.ui.settings_available());
+    h.key_with("Comma", ",", ctrl);
+    h.run(0.3);
+    assert_eq!(state.borrow().screen, "select");
+    h.key("Escape", "Escape");
+    h.run(0.2);
+    // The comma's character, whatever key gives it.
+    assert!(h.ui.settings_available());
+    h.key_with("KeyM", ",", ctrl);
+    h.run(0.5);
+    assert_eq!(state.borrow().screen, "options");
+    assert_eq!(state.borrow().options_view, "home");
+    // Open already: nothing.
+    assert!(!h.ui.settings_available());
+    assert!(!h.ui.open_settings(true));
+    // Back returns to song select.
+    h.key("Escape", "Escape");
+    h.run(0.5);
+    assert_eq!(state.borrow().screen, "select");
+    // A dialog over it (More): nothing.
+    h.tap(PointerKind::Mouse, "More");
+    h.run(0.3);
+    assert!(!h.ui.settings_available());
 }

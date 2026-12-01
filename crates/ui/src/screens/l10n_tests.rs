@@ -2976,6 +2976,25 @@ fn walk() -> BTreeSet<String> {
         let mut h = harness();
         h.push(sample::options_screen(&env, None));
         shown(&mut h, &mut found);
+        // Settings' home (round ST1): what its find field finds, and its
+        // one line where it finds nothing (typed as the web's field
+        // mirrors it); then a section from it.
+        let mut h = Harness::new(design, size, 1.0, TextMode::Mirror);
+        h.push(sample::options_screen(&env, None));
+        h.run(0.3);
+        h.key("Slash", "/");
+        // What is typed is the player's, in the field: not checked.
+        for typed in ["e", "eqxz"] {
+            let n = typed.encode_utf16().count();
+            h.sync(typed, [n, n], None);
+            h.run(0.5);
+            checked(h.texts().into_iter().filter(|t| t != typed).collect(), &mut found);
+        }
+        h.tap(PointerKind::Mouse, "FindClear");
+        h.run(0.1);
+        h.key("ArrowDown", "ArrowDown");
+        h.key("Enter", "Enter");
+        shown(&mut h, &mut found);
         chooser_walk(&env, &harness, size, &mut found);
         let mut h = harness();
         h.push(sample::calibration_screen(&env));
@@ -3117,8 +3136,8 @@ fn walk() -> BTreeSet<String> {
             Reset::Songs,
             Reset::Everything,
             Reset::History,
-            Reset::Advanced("Play".into()),
-            Reset::Advanced("Screen".into()),
+            Reset::Advanced("Gameplay".into()),
+            Reset::Advanced("Look".into()),
         ] {
             let (title, body, yes) = r.texts(&model);
             for t in [title, body, yes] {
@@ -3180,13 +3199,17 @@ fn plugins_walk(env: &Env, model: &OptionsModel, found: &mut BTreeSet<String>) {
     };
     let drawn = OptionsModel::new(settings, world);
     let mut h = Harness::new(DESIGN, [1280.0, 720.0], 1.0, TextMode::Own);
-    h.push(super::options::OptionsScreen::new(env.clone(), drawn.data(), None));
+    h.push(super::options::OptionsScreen::new(env.clone(), drawn.data(), None).in_section());
+    // Songs, where the plugins are a group (round ST1).
     for _ in 0..12 {
+        if env.state.borrow().section == "Songs" {
+            break;
+        }
         h.key("Tab", "Tab");
     }
     h.run(0.3);
-    assert_eq!(env.state.borrow().section, p::SECTION);
-    for _ in 0..24 {
+    assert_eq!(env.state.borrow().section, "Songs");
+    for _ in 0..40 {
         h.key("ArrowDown", "ArrowDown");
         shown(&mut h, found);
     }

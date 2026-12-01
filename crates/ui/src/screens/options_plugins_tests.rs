@@ -1,7 +1,8 @@
-//! Options → Plugins (`super`): its rows from what the shell read, the
-//! levels' rule (nothing of it at Basic but its count of switches on), its
-//! rows' changes and its count's Reset handed to the shell, and Options'
-//! rail holding a thirteenth section and more.
+//! Settings → Songs' plugins (`super`): its rows from what the shell
+//! read, a group of Songs since round ST1, the levels' rule (nothing of it
+//! at Basic but Songs' count of switches on), its rows' changes and the
+//! count's Reset handed to the shell, and the rail holding a shell's own
+//! sections past what fits.
 
 use std::cell::RefCell;
 use std::collections::HashSet;
@@ -252,6 +253,9 @@ fn an_empty_folder_says_so_and_how_to_add_one() {
     );
 }
 
+/// The section the plugins' rows are a group of.
+const SONGS: &str = "Songs";
+
 fn world(view: &PluginsView) -> World {
     World {
         platform: Platform::Desktop,
@@ -262,30 +266,43 @@ fn world(view: &PluginsView) -> World {
 }
 
 /// At Basic nothing of it shows while every switch is off; one on (a
-/// plugin, or This computer) shows the section with its count alone; at
-/// Advanced it is the thirteenth section, after the tree's twelve.
+/// plugin, or This computer) counts among Songs' changes alone; at
+/// Advanced its rows are in Songs, after the song folders, under its name
+/// with its lead, and no section of its own.
 #[test]
 fn basic_shows_only_the_count_of_switches_on() {
     storage::install(Rc::new(MemoryStore::default()));
     let mut v = view();
     v.plugins[1].on = false;
     let mut m = OptionsModel::new(Settings::default(), world(&v));
+    let is_plugin = |id: &str| id.starts_with("plugins.");
     let basic = m.data_at(Level::Basic);
     assert!(basic.sections.iter().all(|s| s.id != SECTION));
+    assert!(
+        basic
+            .sections
+            .iter()
+            .flat_map(|s| &s.options)
+            .all(|o| !is_plugin(&o.id) && !o.id.starts_with(CHANGED))
+    );
     let advanced = m.data_at(Level::Advanced);
-    assert_eq!(advanced.sections.len(), 13);
-    assert_eq!(advanced.sections.last().unwrap().id, SECTION);
+    assert_eq!(advanced.sections.len(), 7);
+    let songs = advanced.sections.iter().find(|s| s.id == SONGS).unwrap();
+    let folder = songs.options.iter().find(|o| o.id == FOLDER).unwrap();
+    assert_eq!(folder.heading.as_deref(), Some("PLUGINS"));
+    assert!(folder.lead.starts_with("A plugin is a program"));
+    assert_eq!(folder.group, "Where songs come from");
     v.this_computer = true;
     v.plugins[1].on = true;
     m.world = world(&v);
     let basic = m.data_at(Level::Basic);
-    let plugins = basic.sections.iter().find(|s| s.id == SECTION).unwrap();
-    assert_eq!(plugins.options.len(), 1);
-    assert_eq!(plugins.options[0].id, format!("{CHANGED}{SECTION}"));
-    assert_eq!(plugins.options[0].label, "Advanced changes: 2");
-    assert!(plugins.lead.is_empty(), "the lead goes with the rows");
+    let songs = basic.sections.iter().find(|s| s.id == SONGS).unwrap();
+    let count = songs.options.last().unwrap();
+    assert_eq!(count.id, format!("{CHANGED}{SONGS}"));
+    assert_eq!(count.label, "Advanced changes: 2");
+    assert!(songs.options.iter().all(|o| !is_plugin(&o.id)));
     assert_eq!(
-        m.shell_changes(SECTION),
+        m.shell_changes(SONGS),
         [
             (THIS_COMPUTER.to_string(), 0),
             ("plugins.plugin.tired".to_string(), 0)
@@ -362,7 +379,11 @@ fn rig(v: PluginsView, level: Level, size: [f32; 2]) -> Rig {
     let shell = options_shell::shell(env.clone(), model.clone(), feed.clone(), fake.clone());
     let data = model.borrow().data();
     let mut h = Harness::new(DESIGN, size, 1.0, TextMode::Mirror);
+    crate::screens::options::forget_last_section();
     h.push(OptionsScreen::new(env.clone(), data, None).with_shell(shell, feed));
+    h.run(0.3);
+    // From the home into its first section.
+    h.key("Enter", "Enter");
     h.run(0.3);
     Rig {
         h,
@@ -400,10 +421,18 @@ impl Rig {
 #[test]
 fn a_switch_and_a_button_go_to_the_shell_and_the_model_keeps_none_of_them() {
     let mut r = rig(view(), Level::Advanced, [1280.0, 720.0]);
-    r.section(SECTION);
-    // The first row, with the lead above it.
-    assert_eq!(r.env.state.borrow().option_id, FOLDER);
-    assert!(r.h.ui.bounds("Lead.Line0").is_some());
+    r.section(SONGS);
+    r.row(FOLDER);
+    // The plugins' first row, with their lead above it.
+    let i = r
+        .env
+        .state
+        .borrow()
+        .option_rows
+        .iter()
+        .position(|o| o == FOLDER)
+        .unwrap();
+    assert!(r.h.ui.bounds(&format!("Lead{i}.Line0")).is_some());
     r.h.key("ArrowRight", "ArrowRight");
     r.h.key("Enter", "Enter");
     r.h.run(0.1);
@@ -443,11 +472,10 @@ fn the_counts_reset_switches_them_off_through_the_shell() {
     let mut v = view();
     v.this_computer = true;
     let mut r = rig(v, Level::Basic, [1280.0, 720.0]);
-    r.section(SECTION);
-    assert_eq!(
-        r.env.state.borrow().option_rows,
-        [format!("{CHANGED}{SECTION}")]
-    );
+    r.section(SONGS);
+    let count = format!("{CHANGED}{SONGS}");
+    assert_eq!(r.env.state.borrow().option_rows.last(), Some(&count));
+    r.row(&count);
     // Reset, then the question's Confirm.
     r.h.key("ArrowLeft", "ArrowLeft");
     r.h.key("Enter", "Enter");
@@ -471,36 +499,37 @@ fn the_counts_reset_switches_them_off_through_the_shell() {
     )));
     assert!(!r.fake.view.borrow().this_computer);
     assert!(r.fake.view.borrow().plugins.iter().all(|p| !p.on));
-    // Nothing on: the section is gone at Basic.
+    // Nothing on: Songs counts nothing at Basic.
     assert!(
         !r.env
             .state
             .borrow()
-            .option_sections
+            .option_rows
             .iter()
-            .any(|s| s == SECTION)
+            .any(|s| s.starts_with(CHANGED))
     );
 }
 
-/// Thirteen sections fit the rail above the footer at 1280×720, a little
-/// closer than twelve; many more scroll it, the chosen one kept in view,
-/// and a wheel moves it.
+/// The seven sections fit the rail above the footer at 1280×720 at its
+/// pitch; a shell's own sections the tree does not place come after them,
+/// and many more scroll it, the chosen one kept in view, and a wheel
+/// moves it.
 #[test]
-fn the_rail_holds_a_thirteenth_section_and_scrolls_past_what_fits() {
+fn the_rail_holds_a_shells_sections_and_scrolls_past_what_fits() {
     let mut r = rig(view(), Level::Advanced, [1280.0, 720.0]);
     let footer = r.h.ui.bounds("Footer").expect("the footer");
-    let last = r.h.ui.bounds("Section12").expect("the thirteenth");
+    let last = r.h.ui.bounds("Section6").expect("the seventh");
     assert!(last[3] <= footer[1], "{last:?} above {footer:?}");
+    assert!(r.h.ui.bounds("Section7").is_none(), "seven");
     let first = r.h.ui.bounds("Section0").unwrap();
     let second = r.h.ui.bounds("Section1").unwrap();
-    let pitch = second[1] - first[1];
-    assert!((40.0..48.0).contains(&pitch), "{pitch}");
-    // A tap on it opens it.
-    r.h.tap(PointerKind::Mouse, "Section12");
+    assert_eq!(second[1] - first[1], 48.0);
+    // A tap on one opens it.
+    r.h.tap(PointerKind::Mouse, "Section4");
     r.h.run(0.1);
-    assert_eq!(r.env.state.borrow().section, SECTION);
+    assert_eq!(r.env.state.borrow().section, SONGS);
 
-    // Twenty-four sections: more than fit, even closer.
+    // Eighteen sections: more than fit, closer.
     let mut many = world(&view());
     for i in 0..11 {
         let mut s = section(&view());
@@ -518,7 +547,10 @@ fn the_rail_holds_a_thirteenth_section_and_scrolls_past_what_fits() {
             options_shell::shell(env.clone(), r.model.clone(), feed.clone(), r.fake.clone());
         let data = r.model.borrow().data();
         let mut h = Harness::new(DESIGN, [1280.0, 720.0], 1.0, TextMode::Mirror);
+        crate::screens::options::forget_last_section();
         h.push(OptionsScreen::new(env.clone(), data, None).with_shell(shell, feed));
+        h.run(0.3);
+        h.key("Enter", "Enter");
         h.run(0.3);
         Rig {
             h,
@@ -528,21 +560,21 @@ fn the_rail_holds_a_thirteenth_section_and_scrolls_past_what_fits() {
         }
     };
     let sections = r2.env.state.borrow().option_sections.len();
-    assert_eq!(sections, 24);
+    assert_eq!(sections, 18);
     let clip = r2.h.ui.bounds("Sections").unwrap();
     let a = r2.h.ui.bounds("Section0").unwrap();
     let b = r2.h.ui.bounds("Section1").unwrap();
     assert_eq!(b[1] - a[1], 40.0, "as close as they go");
     // The last chosen by Tab: shown in the rail, the first out of it.
     r2.section("Extra10");
-    let last = r2.h.ui.bounds("Section23").unwrap();
+    let last = r2.h.ui.bounds("Section17").unwrap();
     assert!(
         last[3] <= clip[3] + 0.5 && last[1] >= clip[1] - 0.5,
         "{last:?} {clip:?}"
     );
     let rail = r2.h.ui.bounds("SectionRail").unwrap();
     assert!(rail[1] < clip[1] - 100.0, "scrolled: {rail:?} {clip:?}");
-    assert!(r2.h.ui.visible_bounds("Section23").is_some());
+    assert!(r2.h.ui.visible_bounds("Section17").is_some());
     // A wheel brings the top back; the chosen stays chosen.
     let at = r2.h.centre("Sections");
     r2.h.wheel_lines(at, [0.0, -40.0]);
@@ -554,7 +586,7 @@ fn the_rail_holds_a_thirteenth_section_and_scrolls_past_what_fits() {
     r2.section("Extra10");
     r2.h.key("Tab", "Tab");
     r2.h.run(0.05);
-    assert_eq!(r2.env.state.borrow().section, "Play");
+    assert_eq!(r2.env.state.borrow().section, "Gameplay");
     let rail = r2.h.ui.bounds("SectionRail").unwrap();
     assert!((rail[1] - clip[1] - 6.0).abs() < 0.5, "{rail:?} {clip:?}");
 }
@@ -581,7 +613,7 @@ fn the_description_panel_keeps_its_height_with_plugins_installed() {
         };
         let model = OptionsModel::new(Settings::load(), world);
         let mut h = Harness::new(DESIGN, size, 1.0, TextMode::Mirror);
-        h.push(OptionsScreen::new(env, model.data(), None));
+        h.push(OptionsScreen::new(env, model.data(), None).in_section());
         h.run(0.3);
         let b = h.ui.bounds("Description").expect("the panel");
         b[3] - b[1]
@@ -624,7 +656,7 @@ fn a_details_row_is_named_after_its_plugin_in_the_description() {
         .expect("its row");
     assert_eq!(details.label, "Test good");
     let mut r = rig(view(), Level::Advanced, [1280.0, 720.0]);
-    r.section(SECTION);
+    r.section(SONGS);
     r.row("plugins.details.good");
     r.h.run(0.2);
     let panel = r.h.actor("Description");
@@ -640,7 +672,7 @@ fn a_details_row_is_named_after_its_plugin_in_the_description() {
 #[test]
 fn a_plugins_details_open_in_a_dialog_from_its_row() {
     let mut r = rig(view(), Level::Advanced, [1280.0, 720.0]);
-    r.section(SECTION);
+    r.section(SONGS);
     r.row("plugins.details.good");
     assert_eq!(r.env.state.borrow().value, "Details");
     r.h.key("Enter", "Enter");
@@ -710,7 +742,7 @@ fn a_plugins_details_open_in_a_dialog_from_its_row() {
     let mut v = view();
     v.plugins[0].homepage = None;
     let mut r = rig(v, Level::Advanced, [1280.0, 720.0]);
-    r.section(SECTION);
+    r.section(SONGS);
     r.row("plugins.details.good");
     let i = r
         .env

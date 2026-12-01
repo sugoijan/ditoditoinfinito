@@ -149,7 +149,7 @@ errors-share-gone = the link doesn't exist or has expired
 
 # Uploading or listing shares needs the token whoever runs the sharing
 # server gave; Options' Data and privacy has Sharing's rows for it.
-errors-share-no-token = set the upload token under Options → Data and privacy first
+errors-share-no-token = set the upload token under Settings → General first
 
 errors-share-nothing = there is nothing to share
 

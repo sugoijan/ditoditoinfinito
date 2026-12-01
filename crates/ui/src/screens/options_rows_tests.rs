@@ -6,7 +6,10 @@
 //! heading over it may differ.
 //!
 //! The record (`options_rows_before.tsv`) was written by the code before
-//! the regrouping (and again for stage 4, Sharing's rows moved to
+//! the regrouping (its sections are stage 3's twelve; round ST1's seven,
+//! its groups and second places changed none of its lines but the switch's
+//! label, "Show advanced settings", edited in place), and again for stage
+//! 4, Sharing's rows moved to
 //! Advanced, and on 2026-11-30, the fullest worlds' sharing given for the
 //! page as the shells give it, its switch then counted among the
 //! experimental settings changed, written by the code before sharing was
@@ -91,8 +94,10 @@ fn lines() -> Vec<String> {
         for level in [Level::Advanced, Level::Basic] {
             let d = m.data_at(level);
             for s in &d.sections {
+                // Each row in its home: a second showing is the same row
+                // (round ST1).
                 for o in &s.options {
-                    if o.id.starts_with(CHANGED) {
+                    if o.id.starts_with(CHANGED) || o.also.is_some() {
                         continue;
                     }
                     if level == Level::Basic {

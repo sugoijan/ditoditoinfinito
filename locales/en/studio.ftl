@@ -132,7 +132,7 @@ studio-take-tags-button = Tags…
 #   $count (Number) - how many tags the pack uses
 studio-tags = Tags ({ $count })
 
-studio-tags-help = Tags are words of your own on recordings. A tag players may switch off becomes a row under your announcer in Options, Sound.
+studio-tags-help = Tags are words of your own on recordings. A tag players may switch off becomes a row under your announcer in Settings, Sound.
 
 # Under a tag's name.
 # Variables:
@@ -151,7 +151,7 @@ studio-tag-switchable = { $state ->
 }
 
 # A field: the tag's name in Options (label about 12 letters).
-studio-tag-label = In Options
+studio-tag-label = In Settings
 studio-tag-label-hint = Its name there
 
 # A switch's button: whether the tag's recordings are said until a
@@ -854,7 +854,7 @@ studio-status-using = Adding it to the game…
 # as Options names them).
 # Variables:
 #   $name (String) - the announcer's name
-studio-status-used = { $name } is in the game: choose it under Options, Sound, Announcer.
+studio-status-used = { $name } is in the game: choose it under Settings, Sound, Announcer.
 
 # Variables:
 #   $error (String) - why

@@ -1,4 +1,7 @@
-//! Options (`docs/plans/theme.md`, drawn in layout A):
+//! Settings (`docs/plans/theme.md`, drawn in layout A; called Options
+//! before round ST1, whose name its code keeps): a home first
+//! (`docs/plans/ui-levels.md`, section 21; [`home`]), a tile a section and
+//! a find field, then a section's rows:
 //!
 //! - **Left**: the sections (`Options.Section`); on a compact screen a
 //!   strip of tabs across the top (`StyleTab`).
@@ -20,7 +23,8 @@
 //!   leaves. Changes are saved as they are made (the shell's
 //!   [`OptionsShell`], or the sample's [`ChangeFn`]).
 //!   P focuses the preview layout; Down past a section's last row does
-//!   too. Left/Right change it, Up/Down return to the options.
+//!   too. Left/Right change it, Up/Down return to the options. Back
+//!   returns to the home, on that section's tile; the home's Back leaves.
 
 use ddi_engine::MenuInput as HintAction;
 use std::cell::RefCell;
@@ -40,6 +44,10 @@ use crate::request::UiRequest;
 use crate::screen::{Cx, Handled, Input, Screen};
 use crate::state::settings::Level;
 use crate::widgets::{part, set_text};
+
+#[path = "options_home.rs"]
+mod home;
+pub use home::{forget_last_section, last_section};
 
 /// The texture the shell draws the field's preview into.
 pub const FIELD_PREVIEW: &str = "field-preview";
@@ -69,6 +77,12 @@ pub enum OptionsCall {
         id: String,
         area: super::chooser::ChooserArea,
     },
+    /// The rows as the find field looks for them (`OptionsData::index`),
+    /// with the rows as they are now.
+    Index,
+    /// Advanced row `id`, found at Basic, shown for the rest of the visit
+    /// and focused in its home (`OptionsModel::reveal`).
+    Reveal { id: String },
 }
 
 /// Carries a call out, in the input's handler; the rows as they are now,
@@ -97,6 +111,13 @@ const MARK: f32 = 34.0;
 /// How long Options is up before the choosers' renderers are made ahead
 /// (seconds).
 const WARM_AFTER: f64 = 1.0;
+
+/// What Settings shows: its home, or a section's rows.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum View {
+    Home,
+    Section,
+}
 
 /// Where things go, in the screen's own pixels ([`OptionsScreen::fit`]).
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
@@ -152,10 +173,15 @@ pub struct OptionsScreen {
     warmed: bool,
     /// Where a chooser goes, kept current for the one open.
     chooser_place: super::chooser::ChooserArea,
+    /// The home or a section ([`home`]).
+    view: View,
+    /// The home's state: its focused tile, its find field and results.
+    home: home::Home,
 }
 
 impl OptionsScreen {
     pub fn new(env: Env, data: OptionsData, changed: Option<ChangeFn>) -> OptionsScreen {
+        let env_for_home = env.clone();
         OptionsScreen {
             live: Default::default(),
             env,
@@ -180,7 +206,10 @@ impl OptionsScreen {
             shown_at: None,
             warmed: false,
             chooser_place: Default::default(),
+            view: View::Home,
+            home: home::Home::new(&env_for_home),
         }
+        .on_last_section()
     }
 
     /// On the player's settings: calls go to `shell`, new rows come
@@ -198,22 +227,60 @@ impl OptionsScreen {
     /// else the first section's. The scroll is kept only in the same
     /// section; elsewhere the focused row is scrolled into view.
     pub fn with_position(mut self, position: Option<(String, String, f32)>) -> Self {
+        // The home, its tile of that section focused (a place saved there).
+        if let Some((section, option, _)) = &position
+            && option.is_empty()
+        {
+            self.view = View::Home;
+            if let Some(i) = self.section_index(section) {
+                self.home.tile = i;
+            }
+            return self;
+        }
         if let Some((section, option, scroll)) = position {
+            self.view = View::Section;
             let sections = &self.data.sections;
             let by_id = |id: &str| sections.iter().position(|s| s.id == id);
             let row_in = |i: usize| sections[i].options.iter().position(|o| o.id == option);
+            // Elsewhere, its home: a second showing only where named.
+            let home_in = |i: usize| {
+                sections[i]
+                    .options
+                    .iter()
+                    .position(|o| o.id == option && o.also.is_none())
+            };
             let named = by_id(&section)
                 .or_else(|| super::options_tree::section_for(&section).and_then(by_id));
             let found = named
                 .and_then(|i| row_in(i).map(|r| (i, r)))
-                .or_else(|| (0..sections.len()).find_map(|i| row_in(i).map(|r| (i, r))));
+                .or_else(|| (0..sections.len()).find_map(|i| home_in(i).map(|r| (i, r))));
             let (at, focus) = found.unwrap_or((named.unwrap_or(0), 0));
             let same = sections.get(at).is_some_and(|s| s.id == section);
             self.section = at;
             self.focus = focus;
             self.scroll = if same { scroll.max(0.0) } else { 0.0 };
+            self.home.tile = at;
+            home::remember(sections.get(at).map(|s| s.id.as_str()));
         }
         self
+    }
+
+    /// Opens on the section's rows rather than the home (the sample's
+    /// developer routes, tests that drive rows): the first section, or
+    /// the one last visited.
+    pub fn in_section(mut self) -> Self {
+        self.view = View::Section;
+        self.section = self.home.tile.min(self.data.sections.len().saturating_sub(1));
+        self
+    }
+
+    /// The section with id `id` (or the one that took its rows).
+    fn section_index(&self, id: &str) -> Option<usize> {
+        let sections = &self.data.sections;
+        sections.iter().position(|s| s.id == id).or_else(|| {
+            let to = super::options_tree::section_for(id)?;
+            sections.iter().position(|s| s.id == to)
+        })
     }
 
     fn options(&self) -> &[OptionDef] {
@@ -322,6 +389,7 @@ impl OptionsScreen {
                 }
             }
         };
+        self.place_home(screen, zoom, compact);
         if self.data.preview_whole_play
             && let Some(rect) = &mut self.places.preview
         {
@@ -334,6 +402,9 @@ impl OptionsScreen {
     }
 
     fn build_tree(&mut self, cx: &mut Cx) -> Actor {
+        if self.view == View::Home {
+            return self.build_home(cx);
+        }
         let env = self.env.clone();
         let p = self.places;
         let screen = p.screen;
@@ -678,35 +749,35 @@ impl OptionsScreen {
         }
     }
 
-    /// The section's lead as lines, wrapped to the rows' width.
-    fn lead_lines(&self) -> Vec<String> {
-        let lead = self
-            .data
-            .sections
-            .get(self.section)
-            .map_or("", |s| s.lead.as_str());
-        if lead.is_empty() {
+    /// A row's lead (its group's paragraph over it) as lines, wrapped to
+    /// the rows' width.
+    fn lead_lines(&self, o: &OptionDef) -> Vec<String> {
+        if o.lead.is_empty() {
             return Vec::new();
         }
-        super::dialog::wrap_lines(lead, self.places.rows[2] - 32.0, LEAD_SIZE)
+        super::dialog::wrap_lines(&o.lead, self.places.rows[2] - 32.0, LEAD_SIZE)
     }
 
-    /// How tall the section's lead is, with the room under it.
-    fn lead_height(&self) -> f32 {
-        match self.lead_lines().len() {
+    /// How tall a row's lead is, with the room under it.
+    fn lead_height(&self, o: &OptionDef) -> f32 {
+        match self.lead_lines(o).len() {
             0 => 0.0,
             n => n as f32 * LEAD_LINE + LEAD_GAP,
         }
     }
 
+    /// What is over row `o`: its heading and its lead.
+    fn above(&self, o: &OptionDef) -> f32 {
+        let heading = if o.heading.is_some() { HEADING } else { 0.0 };
+        heading + self.lead_height(o)
+    }
+
     /// Where row `i` is in the rows' frame, and how tall all are.
     fn row_tops(&self) -> (Vec<f32>, f32) {
-        let mut at = self.lead_height();
+        let mut at = 0.0;
         let mut tops = Vec::new();
         for o in self.options() {
-            if o.heading.is_some() {
-                at += HEADING;
-            }
+            at += self.above(o);
             tops.push(at);
             at += ROW + ROW_GAP;
         }
@@ -719,20 +790,26 @@ impl OptionsScreen {
         let [x, y, w, h] = self.places.rows;
         let mut children = Vec::new();
         let (tops, _) = self.row_tops();
-        // The section's lead above its rows, scrolled with them.
-        for (i, l) in self.lead_lines().iter().enumerate() {
-            let mut t = env.text(&format!("Lead.Line{i}"), l, LEAD_SIZE, 400, "Muted");
-            call(&mut t, "maxwidth", &[w - 32.0]);
-            children.push(left(t, 16.0, i as f32 * LEAD_LINE + LEAD_LINE / 2.0));
-        }
         for (i, o) in self.options().iter().enumerate() {
             let at = tops[i];
+            // Its heading, then its lead, over it, scrolled with it.
+            let lead = self.lead_lines(o);
+            let lead_h = self.lead_height(o);
             if let Some(hd) = &o.heading {
                 let t = look::tracked(
                     env.text(&format!("Heading{i}"), hd, 11.0, 600, "Faint"),
                     120,
                 );
-                children.push(left(t, 16.0, at - HEADING / 2.0 + 2.0));
+                children.push(left(t, 16.0, at - lead_h - HEADING / 2.0 + 2.0));
+            }
+            for (j, l) in lead.iter().enumerate() {
+                let mut t = env.text(&format!("Lead{i}.Line{j}"), l, LEAD_SIZE, 400, "Muted");
+                call(&mut t, "maxwidth", &[w - 32.0]);
+                children.push(left(
+                    t,
+                    16.0,
+                    at - lead_h + j as f32 * LEAD_LINE + LEAD_LINE / 2.0,
+                ));
             }
             let mut row = env.component(
                 "Options.Row",
@@ -1022,12 +1099,10 @@ impl OptionsScreen {
         let max = (total - ROW_GAP - h).max(0.0);
         if let Some(&top) = tops.get(self.focus) {
             let above = if self.focus == 0 {
-                // The first row with all above it: the lead too.
+                // The first row with all above it.
                 top
-            } else if self.options()[self.focus].heading.is_some() {
-                HEADING
             } else {
-                0.0
+                self.above(&self.options()[self.focus])
             };
             if top - above < self.scroll {
                 self.scroll = top - above;
@@ -1200,7 +1275,17 @@ impl OptionsScreen {
     /// the option went (a level hid it), the nearest shown before it, else
     /// after it; where the section went, the first row of the one in its
     /// place; a row the data names to focus (a section's Show) first.
-    fn set_data(&mut self, mut data: OptionsData, root: &mut Actor) {
+    fn set_data(&mut self, mut data: OptionsData, root: &mut Actor, cx: &mut Cx) {
+        // A row to focus (a section's Show, a find's result): its section,
+        // from the home too.
+        let to_section = data.focus.is_some() && self.view == View::Home;
+        if to_section {
+            self.view = View::Section;
+        }
+        // New rows: the find's index is made again when it is used.
+        if self.home.index.is_some() && data.index.is_none() {
+            self.home.index = None;
+        }
         let mut section = self.data.sections.get(self.section).map(|s| s.id.clone());
         // The focused row, then those above it, nearest first, then those
         // below it.
@@ -1232,7 +1317,15 @@ impl OptionsScreen {
             .find_map(|id| self.options().iter().position(|o| o.id == *id))
             .unwrap_or(if kept.is_some() { self.focus } else { 0 })
             .min(n.saturating_sub(1));
-        self.refresh(root);
+        if to_section {
+            self.scroll = 0.0;
+            self.swap_view(root, cx);
+            cx.focus("RowsClip");
+        } else if self.view == View::Home {
+            self.home_refresh(root, cx);
+        } else {
+            self.refresh(root);
+        }
     }
 
     /// Options' More's Show (or Hide) advanced options: the Show advanced
@@ -1248,7 +1341,7 @@ impl OptionsScreen {
                 cx,
             )
         }) {
-            self.set_data(d, root);
+            self.set_data(d, root, cx);
         }
     }
 
@@ -1262,7 +1355,7 @@ impl OptionsScreen {
             .enumerate()
             .map(|(i, s)| (format!("Section{i}"), s.name.clone()))
             .collect();
-        if self.data.preview_layout.is_some() {
+        if self.data.preview_layout.is_some() && self.view == View::Section {
             items.push(("PreviewLayout".into(), m::more_preview_layout().into()));
         }
         if self.can_calibrate() {
@@ -1336,7 +1429,7 @@ impl OptionsScreen {
             )
         });
         match fresh {
-            Some(d) => self.set_data(d, root),
+            Some(d) => self.set_data(d, root, cx),
             None => self.refresh(root),
         }
     }
@@ -1356,7 +1449,7 @@ impl OptionsScreen {
             .clone()
             .and_then(|s| s(OptionsCall::Action { id, button }, cx))
         {
-            self.set_data(d, root);
+            self.set_data(d, root, cx);
         }
     }
 
@@ -1386,6 +1479,8 @@ impl OptionsScreen {
             return;
         }
         self.section = i;
+        self.home.tile = i;
+        home::remember(self.data.sections.get(i).map(|s| s.id.as_str()));
         self.preview_focused = false;
         self.focus = 0;
         self.scroll = 0.0;
@@ -1436,8 +1531,17 @@ impl OptionsScreen {
     }
 
     fn publish(&self) {
+        if self.view == View::Home {
+            self.home_publish();
+            return;
+        }
         let mut st = self.env.state.borrow_mut();
         st.screen = "options".into();
+        st.options_view = "section".into();
+        st.option_also = self
+            .selected_option()
+            .and_then(|o| o.also.clone())
+            .unwrap_or_default();
         st.compact = self.places.compact;
         st.section = self
             .data
@@ -1536,6 +1640,9 @@ impl Screen for OptionsScreen {
     }
 
     fn active_element(&self, focused: Option<&str>) -> Option<String> {
+        if self.view == View::Home {
+            return self.home_active(focused);
+        }
         if focused.is_some_and(|f| f == "RowsClip" || f.starts_with("Option")) {
             Some(format!("Option{}", self.focus))
         } else {
@@ -1551,6 +1658,9 @@ impl Screen for OptionsScreen {
     /// stepper's arrow, the slider (not the rest of the row, which a tap
     /// only focuses).
     fn cursor(&self, target: &hit::Target) -> Option<crate::request::Cursor> {
+        if self.view == View::Home {
+            return self.home_cursor(target);
+        }
         let (_, what) = Self::row_of(target)?;
         let acts = what.starts_with("Choice")
             || what.starts_with("Button")
@@ -1564,6 +1674,12 @@ impl Screen for OptionsScreen {
 
     fn yields(&self) -> bool {
         true
+    }
+
+    /// A section is a step over the home: the browser's Back returns to
+    /// the home first.
+    fn back_steps(&self) -> usize {
+        usize::from(self.view == View::Section)
     }
 
     fn build(&mut self, cx: &mut Cx) -> Actor {
@@ -1590,6 +1706,9 @@ impl Screen for OptionsScreen {
             .flatten()
     }
     fn focusables(&self) -> Vec<Focusable> {
+        if self.view == View::Home {
+            return self.home_focusables();
+        }
         let mut v = vec![Focusable::new_list("RowsClip")];
         if self.data.preview_layout.is_some() {
             v.push(Focusable::new("PreviewLayout"));
@@ -1622,9 +1741,9 @@ impl Screen for OptionsScreen {
         }
         self.live.tick(root, "Wordmark", &self.env, cx);
         let vp = cx.viewport().screen;
-        let before = self.places;
+        let before = (self.places, self.home.places);
         self.place(vp);
-        if self.places != before {
+        if (self.places, self.home.places) != before {
             let left = root.tween_time_left();
             *root = self.build_tree(cx);
             self.attach_texture(root, cx);
@@ -1640,7 +1759,12 @@ impl Screen for OptionsScreen {
         if covered {
             self.chooser_place.0.set(self.chooser_area());
         }
-        let rect = if covered { None } else { self.preview_rect(cx) };
+        // The home shows no field preview.
+        let rect = if covered || self.view == View::Home {
+            None
+        } else {
+            self.preview_rect(cx)
+        };
         self.tell(rect, cx);
         // Once Options has been up a second with no input, the choosers'
         // renderers made ahead, so that the first chooser makes none as
@@ -1668,7 +1792,7 @@ impl Screen for OptionsScreen {
         if m.name == OPTIONS_CHANGED
             && let Some(d) = self.feed.as_ref().and_then(|f| f.borrow_mut().take())
         {
-            self.set_data(d, root);
+            self.set_data(d, root, cx);
         }
     }
 
@@ -1677,6 +1801,9 @@ impl Screen for OptionsScreen {
         // land while the player moves through Options.
         if !self.warmed {
             self.shown_at = Some(cx.time());
+        }
+        if self.view == View::Home {
+            return self.home_input(input, root, cx);
         }
         let n = self.options().len();
         let on_rows = cx.focused().is_none_or(|f| f == "RowsClip");
@@ -1759,8 +1886,9 @@ impl Screen for OptionsScreen {
                     cx.focus("RowsClip");
                     Handled::Yes
                 }
+                // Back to the home, on this section's tile.
                 MenuAction::Back => {
-                    self.leave(cx);
+                    self.go_home(root, cx);
                     Handled::Yes
                 }
                 MenuAction::Start if on_preview => {
@@ -1920,7 +2048,7 @@ impl Screen for OptionsScreen {
                     // On to its rows, as Tab does.
                     cx.focus("RowsClip");
                 } else if name == "Link.Back" || name == "Back" {
-                    self.leave(cx);
+                    self.go_home(root, cx);
                 } else if name == "Link.Calibrate" {
                     self.calibrate(cx);
                 } else if name == LEVEL_ITEM {

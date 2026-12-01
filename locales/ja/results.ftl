@@ -83,11 +83,11 @@ results-note-not-failed-at-end = ライフは{ $at }に尽きましたが、回�
 
 results-note-not-failed-off = ライフは{ $at }に尽きました。失敗ではありません（失敗なし）。
 
-results-note-video-dropped-frames = フレーム落ちしていたため、この曲の動画をオフにしました（オプション）。
+results-note-video-dropped-frames = フレーム落ちしていたため、この曲の動画をオフにしました（設定）。
 
-results-note-hand-dropped-frames = フレーム落ちしていたため、この曲の踊る手をオフにしました（オプション）。
+results-note-hand-dropped-frames = フレーム落ちしていたため、この曲の踊る手をオフにしました（設定）。
 
-results-note-video-decoder-behind = デコーダーが追いつかなかったため、この曲の動画をオフにしました（オプション）。
+results-note-video-decoder-behind = デコーダーが追いつかなかったため、この曲の動画をオフにしました（設定）。
 
 results-note-video-trouble = 動画「{ $name }」を再生できませんでした：{ $problem }。曲の背景を表示しました。
 

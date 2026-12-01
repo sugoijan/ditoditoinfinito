@@ -313,7 +313,7 @@ mod tests {
         assert!(texts.iter().all(|t| !t.contains("Headphones")), "{texts:?}");
         assert!(texts.iter().all(|t| !t.contains("offset")), "{texts:?}");
         assert!(
-            texts.iter().any(|t| t.contains("Show advanced options")),
+            texts.iter().any(|t| t.contains("Show advanced settings")),
             "the hidden rows are said where they are: {texts:?}"
         );
         assert_eq!(button("run:audio"), CalAct::Run("audio".into()));

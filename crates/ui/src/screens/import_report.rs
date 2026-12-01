@@ -870,8 +870,8 @@ mod tests {
         };
         assert_eq!(
             summary(&report, false),
-            "2 songs imported · 1 noteskin stored (choose it under Options, Arrows) · \
-             1 announcer stored (choose it under Options, Sound) · 1 warning · 2 skipped"
+            "2 songs imported · 1 noteskin stored (choose it under Settings, Look) · \
+             1 announcer stored (choose it under Settings, Sound) · 1 warning · 2 skipped"
         );
         assert!(!failed(&report));
         let s = sections(&report, true);

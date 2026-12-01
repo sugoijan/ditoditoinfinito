@@ -5,27 +5,27 @@ options-language = 言語（Language）
 options-language-system = システムに合わせる（{ $language }）
 
 options-language-description = メニューの言語です。スコアや評価はどの言語でも同じです。判定の言葉は、変更しない限り英語です。
-options-show-advanced = 上級オプションを表示
-options-show-advanced-description = オンにすると、リズムゲームに慣れた人向けのものも含め、すべてのオプションを表示します。オフでは、多くのプレイヤーに必要なものだけを表示します。表示しないものも有効なままで、変更した数を各分類の最後に表示します。
-options-more-show-advanced = 上級オプションを表示
-options-more-hide-advanced = 上級オプションを非表示
+options-show-advanced = 上級設定を表示
+options-show-advanced-description = オンにすると、リズムゲームに慣れた人向けのものも含め、すべての設定を表示します。オフでは、多くのプレイヤーに必要なものだけを表示します。表示しないものも有効なままで、変更した数を各分類の最後に表示します。
+options-more-show-advanced = 上級設定を表示
+options-more-hide-advanced = 上級設定を非表示
 options-advanced-changed = 上級の変更：{ $count }件
 options-advanced-changed-reset = 元に戻す
 options-advanced-changed-show = 表示
 options-advanced-changed-description = { $count ->
-   *[other] この分類の上級オプションのうち、{ $count }件を既定値から変更しています。変更は今も有効です。「表示」を押すと上級オプションを表示し、「元に戻す」を押すと既定値に戻します。
+   *[other] この分類の上級設定のうち、{ $count }件を既定値から変更しています。変更は今も有効です。「表示」を押すと上級設定を表示し、「元に戻す」を押すと既定値に戻します。
 }
 
 ## The screen.
 
-options-header = オプション
-options-title = オプション
+options-header = 設定
+options-title = 設定
 options-saved = 変更はすぐに保存されます
 options-hint-option = 項目
 options-hint-change = 変更
 options-hint-preview = プレビュー
 options-hint-section = 分類
-options-more-title = オプション
+options-more-title = 設定
 options-more-preview-layout = プレビューのスタイルを変更
 options-preview-layout = プレビュー：{ $style }
 options-preview-reverse = リバース
@@ -41,33 +41,71 @@ options-muted = ミュート
 
 ## Sections.
 
-options-section-play = プレイ
-options-section-arrows = 矢印
-options-section-screen = プレイ画面
-options-section-backgrounds = 背景
-options-section-rules = ルール
-options-section-timing = タイミング
+options-section-gameplay = ゲームプレイ
+options-about-gameplay = スピード、ノーツをやさしくする設定、タイミングの厳しさ
+options-section-look = 見た目
+options-about-look = 矢印、プレイ中に表示するもの、背景、踊る手
 options-section-sound = サウンド
+options-about-sound = 音量、ゲームの音、アナウンサー、音楽とのタイミング合わせ
 options-section-controls = 操作
-options-section-song-list = 選曲
+options-about-controls = キーボード、タッチスクリーン、コントローラー
+options-section-songs = 曲
+options-about-songs = { $platform ->
+    [web] 曲が始まる前のカウントダウン、追加する譜面
+   *[desktop] 曲が始まる前のカウントダウン、追加する譜面、曲の入手元
+}
 options-section-multiplayer = マルチプレイ
-options-section-interface = インターフェース
-options-section-data = データとプライバシー
+options-about-multiplayer = ステージ中の表示、ルームの曲、Twitchチャット
+options-section-general = 一般
+options-about-general = 言語、メニュー、データとプライバシー、トラブルシューティング
 
-## Headings.
+## Groups.
 
-options-heading-easier = やさしくする
-options-heading-simplify = 簡略化
-options-heading-convert = 変換
-options-heading-danoni = Dancing☆Onigiriのルール
-options-heading-known-devices = 記録済みのデバイス
-options-heading-dancing-hand = 踊る手
-options-heading-keyboard = キーボード
-options-heading-controllers = コントローラー
-options-heading-touch = タッチスクリーン
-options-heading-song-folders = 曲フォルダー
-options-heading-troubleshooting = トラブルシューティング
-options-heading-sharing = 共有
+options-group-speed = スピードと向き
+options-group-easier = やさしくする
+options-group-twists = アレンジ
+options-group-strict = 判定の厳しさ
+options-group-rulesets = ほかのルールセット
+options-group-danoni = Dancing☆Onigiriのルール
+options-group-arrows = 矢印
+options-group-field = フィールドの表示
+options-group-background = 背景
+options-group-hand = 踊る手
+options-group-volume = 音量
+options-group-game-sounds = ゲームの音
+options-group-announcer = アナウンサー
+options-group-in-time = 音楽とのタイミング
+options-group-known-devices = 記録済みのデバイス
+options-group-keyboard = キーボード
+options-group-touch = タッチスクリーン
+options-group-controllers = コントローラー
+options-group-before-song = 曲の前に
+options-group-more-charts = 追加する譜面
+options-group-song-sources = 曲の入手元
+options-group-stage = ステージ中
+options-group-room-songs = ルームの曲
+options-group-twitch-chat = Twitchチャット
+options-group-level-language = 上級設定と言語
+options-group-menus = メニュー
+options-group-your-data = データ
+options-group-online-privacy = オンラインとプライバシー
+options-group-troubleshooting = トラブルシューティング
+options-group-also = ほかの分類から
+
+## Settings' home.
+
+options-home-changed = { $count ->
+   *[other] { $count }件変更
+}
+options-home-hidden-changed = { $count ->
+   *[other] 表示していない設定のうち{ $count }件を変更
+}
+options-find-placeholder = 設定を検索…
+options-find-none = その名前の設定はありません。
+options-find-advanced = 上級
+options-find-where = { $section } · { $group }
+options-hint-open = 開く
+options-hint-find = 検索
 
 ## Scroll.
 
@@ -290,7 +328,7 @@ options-opponent-fields-description = マルチプレイのステージで、画
 options-twitch-chat = ルームでのTwitchチャット
 options-twitch-chat-emotes = エモート
 options-twitch-chat-messages = エモートとメッセージ
-options-twitch-chat-description = ホストがTwitchチャットを表示しているオンラインルームで、プレイ中にフィールドの後ろをチャットが流れます。シングルプレイでは表示されません。チャットを読むにはTwitchでの許可が必要で、サインイン中にオンにすると求められます。Twitchとの接続は「オプション → データとプライバシー」で切断できます。
+options-twitch-chat-description = ホストがTwitchチャットを表示しているオンラインルームで、プレイ中にフィールドの後ろをチャットが流れます。シングルプレイでは表示されません。チャットを読むにはTwitchでの許可が必要で、サインイン中にオンにすると求められます。Twitchとの接続は「設定 → 一般」で切断できます。
 options-twitch-chat-no-access = Twitchアクセスがチャットの読み取りを許可していないため、チャットは表示されません。一度オフにしてからオンにすると、Twitchで許可できます。
 options-chat-style = チャットの表示
 options-chat-style-across = 横に流れる
@@ -570,7 +608,7 @@ options-reset-everything-description = { $platform ->
 ## Confirmations.
 
 options-confirm-settings = 設定をリセットしますか？
-options-confirm-settings-body = スピード、スクロールとノーツのオプション、ルール、音量、キー、コントローラーの割り当て、表示のオプション、デバイスのキャリブレーションが既定値に戻ります。インポートした曲と曲ごとのオフセットは残ります。
+options-confirm-settings-body = スピード、スクロールとノーツの設定、ルール、音量、キー、コントローラーの割り当て、表示の設定、デバイスのキャリブレーションが既定値に戻ります。インポートした曲と曲ごとのオフセットは残ります。
 options-confirm-settings-button = リセット
 options-confirm-folders = 曲フォルダーの登録を解除しますか？
 options-confirm-folders-body = { $count ->
@@ -610,7 +648,7 @@ options-confirm-pump-noteskin-body = { $skin }をこのブラウザーから削�
 options-confirm-noteskin-button = 削除
 options-confirm-advanced = これらの設定をリセットしますか？
 options-confirm-advanced-body = { $count ->
-   *[other] 「{ $section }」で変更した上級オプション{ $count }件を、既定値に戻します。
+   *[other] 「{ $section }」で変更した上級設定{ $count }件を、既定値に戻します。
 }
 options-confirm-advanced-button = リセット
 options-confirm-announcer = このアナウンサーを削除しますか？

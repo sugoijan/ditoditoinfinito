@@ -239,6 +239,16 @@ pub struct ThemeState {
     /// ids at it (`docs/plans/ui-levels.md`).
     pub options_level: String,
     pub option_sections: Vec<String>,
+    /// Settings: `home` or `section` (`docs/plans/ui-levels.md`, 21); on
+    /// a second showing, the focused row's home section's id (empty in
+    /// its home).
+    pub options_view: String,
+    pub option_also: String,
+    /// Settings' home: what is typed in its find field, and what it found
+    /// (each `section/id`, in order), the focused result's place in them.
+    pub find: String,
+    pub found: Vec<String>,
+    pub found_focus: Option<usize>,
     pub scroll: f32,
     pub notice: String,
     pub preview: Option<[f32; 4]>,

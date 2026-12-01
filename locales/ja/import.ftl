@@ -26,9 +26,9 @@ import-step-stills = 曲の動画から画像を作成中… { $total }曲中{ $
 
 import-summary-songs = { $count }曲をインポート
 
-import-summary-noteskins = { $count }件のノートスキンを保存（オプションの「矢印」で選べます）
+import-summary-noteskins = { $count }件のノートスキンを保存（設定の「見た目」で選べます）
 
-import-summary-announcers = { $count }件のアナウンサーを保存（オプションの「サウンド」で選べます）
+import-summary-announcers = { $count }件のアナウンサーを保存（設定の「サウンド」で選べます）
 
 import-summary-shared-images = { $count }枚の共有背景画像を保存
 

@@ -18,37 +18,38 @@ options-language-system = As the system ({ $language })
 
 options-language-description = The language of the menus. Scores and grades read the same in every language; judgment words are English unless chosen otherwise.
 
-# The switch between the options most players need (Off, the default)
-# and every option (On), first in Interface: a row's label,
-# its values Off and On, as the other switches' are.
-options-show-advanced = Show advanced options
-options-show-advanced-description = On, every option shows, including those for players who already know rhythm games. Off, only the options most players need; hidden ones still apply, and each section counts those changed.
+# The switch between the settings most players need (Off, the default)
+# and every setting (On), first in General: a row's label,
+# its values Off and On, as the other switches' are; also the title of
+# the level's tile on Settings' home.
+options-show-advanced = Show advanced settings
+options-show-advanced-description = On, every setting shows, including those for players who already know rhythm games. Off, only the settings most players need; hidden ones still apply, and each section counts those changed.
 
-# In the More menu: turns Show advanced options On (shown while it is Off).
-options-more-show-advanced = Show advanced options
+# In the More menu: turns Show advanced settings On (shown while it is Off).
+options-more-show-advanced = Show advanced settings
 
-# In the More menu: turns Show advanced options Off (shown while it is On).
-options-more-hide-advanced = Hide advanced options
+# In the More menu: turns Show advanced settings Off (shown while it is On).
+options-more-hide-advanced = Hide advanced settings
 
-# The last row of a section while Show advanced options is Off, where
-# options shown only when it is On are not at their defaults (they still
+# The last row of a section while Show advanced settings is Off, where
+# settings shown only when it is On are not at their defaults (they still
 # apply): a row's label with the count, about 20 letters at most so that
 # a phone keeps the count beside the two buttons that follow it.
 # Variables:
-#   $count (Number) - how many of the section's advanced options are changed
+#   $count (Number) - how many of the section's advanced settings are changed
 options-advanced-changed = Advanced changes: { $count }
 
 # The row's button that puts them back (asks first): about 10 letters.
 options-advanced-changed-reset = Reset them
 
-# The row's button that turns Show advanced options On and shows them:
+# The row's button that turns Show advanced settings On and shows them:
 # about 10 letters.
 options-advanced-changed-show = Show
 # Variables:
-#   $count (Number) - how many of the section's advanced options are changed
+#   $count (Number) - how many of the section's advanced settings are changed
 options-advanced-changed-description = { $count ->
-    [one] One advanced option of this section is changed from its default and still applies. Show displays the advanced options; Reset them puts it back.
-   *[other] { $count } advanced options of this section are changed from their defaults and still apply. Show displays the advanced options; Reset them puts them back.
+    [one] One advanced setting of this section is changed from its default and still applies. Show displays the advanced settings; Reset them puts it back.
+   *[other] { $count } advanced settings of this section are changed from their defaults and still apply. Show displays the advanced settings; Reset them puts them back.
 }
 
 ## The screen: its header, the notice beside it, its footer's key hints
@@ -56,17 +57,17 @@ options-advanced-changed-description = { $count ->
 ## preview's parts.
 
 # The screen's name in the header, in small capitals.
-options-header = OPTIONS
+options-header = SETTINGS
 
 # The screen's name on a phone's screen, at the top left.
-options-title = Options
+options-title = Settings
 
 # Beside the header while nothing else is said: settings are saved as
 # they change (there is no Save button).
 options-saved = Saved as you change them
 
-# Key hint: Up and Down move between the rows (the options).
-options-hint-option = Option
+# Key hint: Up and Down move between the rows (the settings).
+options-hint-option = Setting
 
 # Key hint: Left and Right change the focused row's value.
 options-hint-change = Change
@@ -78,7 +79,7 @@ options-hint-preview = Preview
 options-hint-section = Section
 
 # The More menu's title (the screen's further actions).
-options-more-title = Options
+options-more-title = Settings
 
 # In the More menu: changes the layout the field preview shows.
 options-more-preview-layout = Change preview layout
@@ -134,50 +135,138 @@ options-db = { $db } dB
 # Beside a volume at zero: no sound at all.
 options-muted = muted
 
-## Sections: the rail on the left (about 18 letters) or the tabs on a
-## phone, in this order (docs/plans/ui-levels.md, section 3.3). Help
-## elsewhere names them as "Options → Interface → Show advanced options".
+## Sections: tiles on Settings' home (a name about 14 letters, a line of
+## what is in it about 60), then the rail on the left of a section (about
+## 18 letters) or the tabs on a phone, in this order
+## (docs/plans/ui-levels.md, section 21). Help elsewhere names them as
+## "Settings → General → Show advanced settings".
 
-# Per play: speed, reverse, the modifiers, the easier notes.
-options-section-play = Play
-options-section-arrows = Arrows
-# What a play draws around the notes: the judgment words, the score, the
-# dancing hand.
-options-section-screen = Screen
-options-section-backgrounds = Backgrounds
-options-section-rules = Rules
-options-section-timing = Timing
+# Per play: speed, reverse, the easier notes, the twists, the rules.
+options-section-gameplay = Gameplay
+# The tile's line.
+options-about-gameplay = Speed, easier notes and how strict the timing is
+# How a play looks: the arrows, what is drawn around them, the
+# backgrounds, the dancing hand.
+options-section-look = Look
+options-about-look = The arrows, what shows during a play, backgrounds and the dancing hand
 options-section-sound = Sound
+options-about-sound = Volume, game sounds, the announcer and staying in time with the music
 options-section-controls = Controls
-# What song select offers: its countdown, the charts' ratings and the
-# versions it adds, and desktop's song folders.
-options-section-song-list = Song list
+options-about-controls = Keyboard, touch screens and controllers
+# What song select offers, how it starts a song and, on desktop, where its
+# songs come from.
+options-section-songs = Songs
+# Variables:
+#   $platform (String) - "web" (songs are imported, no folders) or "desktop"
+options-about-songs = { $platform ->
+    [web] The countdown before a song and more charts to play
+   *[desktop] The countdown before a song, more charts, and where songs come from
+}
 # Opponents' fields, a room's songs ahead and a host's Twitch chat.
 options-section-multiplayer = Multiplayer
-# The menus: Show advanced options, the language, motion, the pointer.
-options-section-interface = Interface
-# The play history, Twitch access, the privacy note and what is sent,
-# and the resets.
-options-section-data = Data and privacy
+options-about-multiplayer = During a stage, a room's songs, and Twitch chat
+# Show advanced settings, the language, the menus, the play history,
+# Twitch access, the privacy note, the resets and troubleshooting.
+options-section-general = General
+options-about-general = Language, menus, your data and privacy, and troubleshooting
 
-## Headings over groups of rows, in small capitals.
+## Groups of rows in a section: written over the first row of each, in
+## capitals where the script has them (about 30 letters), and named
+## beside a setting the find field lists.
 
-options-heading-easier = EASIER
-options-heading-simplify = SIMPLIFY
-options-heading-convert = CONVERT
-options-heading-danoni = DANCING☆ONIGIRI RULES
-options-heading-known-devices = KNOWN DEVICES
-options-heading-dancing-hand = DANCING HAND
-options-heading-keyboard = KEYBOARD
-options-heading-controllers = CONTROLLERS
-options-heading-touch = TOUCH SCREENS
-# Desktop: the folders the game reads songs from, in place.
-options-heading-song-folders = SONG FOLDERS
+options-group-speed = Speed and direction
+options-group-easier = Easier
+# Turn, Appearance, Lane cover: the notes changed for a challenge.
+options-group-twists = Twists
+# Timing difficulty, Practice, Boos.
+options-group-strict = How strict
+# Rulesets other than the game's own and their rows.
+options-group-rulesets = Other rulesets
+options-group-danoni = Dancing☆Onigiri rules
+options-group-arrows = Arrows
+# What is drawn on the lanes during a play: judgment words, the score.
+options-group-field = On the field
+options-group-background = Background
+options-group-hand = Dancing hand
+options-group-volume = Volume
+# The clap on every note, the mine sound.
+options-group-game-sounds = Game sounds
+options-group-announcer = Announcer
+# Calibration and the default offsets.
+options-group-in-time = In time with the music
+options-group-known-devices = Known devices
+options-group-keyboard = Keyboard
+options-group-touch = Touch screens
+options-group-controllers = Controllers
+# The start countdown, the charts' ratings.
+options-group-before-song = Before a song
+# Versions of charts the game adds (without onigiri, without center,
+# converted).
+options-group-more-charts = More charts
+# Desktop: the song folders and the song source plugins.
+options-group-song-sources = Where songs come from
+# Opponents' fields, the dancing hand in multiplayer.
+options-group-stage = During a stage
+options-group-room-songs = Room songs
+options-group-twitch-chat = Twitch chat
+# Show advanced settings and the language.
+options-group-level-language = Level and language
+# Reduced motion, the cursor.
+options-group-menus = Menus
+# The play history and the resets.
+options-group-your-data = Your data
+# Twitch access, usage statistics, error reports, the privacy note, the
+# terms.
+options-group-online-privacy = Online and privacy
 # The graphics, the debug overlay and the autoplay demo: for when
 # something does not work.
-options-heading-troubleshooting = TROUBLESHOOTING
-# Sharing songs by link (a hidden feature).
-options-heading-sharing = SHARING
+options-group-troubleshooting = Troubleshooting
+# The last group of a section: settings whose home is another section,
+# shown here too (the same setting: a change shows in both places).
+options-group-also = From other sections
+
+## Settings' home: a tile a section, the level's tile, and the find field
+## at the top that finds a setting by its name as it is typed.
+
+# A tile's count of its settings changed from their defaults (about 20
+# letters).
+# Variables:
+#   $count (Number) - how many, 1 or more
+options-home-changed = { $count ->
+    [one] 1 setting changed
+   *[other] { $count } settings changed
+}
+
+# Under the level's tile while advanced settings are hidden: how many of
+# those hidden are changed from their defaults (they still apply).
+# Variables:
+#   $count (Number) - how many, 1 or more
+options-home-hidden-changed = { $count ->
+    [one] 1 hidden setting changed
+   *[other] { $count } hidden settings changed
+}
+
+# The find field's text while nothing is typed in it.
+options-find-placeholder = Find a setting…
+
+# Where nothing found matches what is typed.
+options-find-none = No setting has that name.
+
+# Beside a found setting shown only with Show advanced settings On (it
+# opens all the same): a quiet word, about 10 letters.
+options-find-advanced = Advanced
+
+# Under a found setting: its section and its group.
+# Variables:
+#   $section (String) - the section's name ("Look")
+#   $group (String) - the group's name ("Background")
+options-find-where = { $section } · { $group }
+
+# Key hint: Enter opens the section focused (or the setting found).
+options-hint-open = Open
+
+# Key hint: the slash key starts typing in the find field.
+options-hint-find = Find
 
 ## Scroll.
 
@@ -569,7 +658,7 @@ options-twitch-chat-messages = Emotes and messages
 # Its description, for someone who has never seen the feature: what it
 # shows, whose chat, that the host chooses and each device chooses for
 # itself, the permission on Twitch and where it is disconnected.
-options-twitch-chat-description = In an online room whose host shows their Twitch chat, it moves behind the fields during play; never in singleplayer. Reading chat needs your Twitch permission, asked when you turn this on while signed in; Options → Data and privacy disconnects it.
+options-twitch-chat-description = In an online room whose host shows their Twitch chat, it moves behind the fields during play; never in singleplayer. Reading chat needs your Twitch permission, asked when you turn this on while signed in; Settings → General disconnects it.
 # Its description where it is on but this device's Twitch access does not
 # allow reading chat (never allowed, disconnected, or ended by Twitch).
 options-twitch-chat-no-access = Your Twitch access does not allow reading chat, so no chat shows. Turn this Off and on again to allow it on Twitch.
@@ -1119,7 +1208,7 @@ options-reset-everything-description = { $platform ->
 ## button that does it (about 18 letters); Cancel beside it.
 
 options-confirm-settings = Reset settings?
-options-confirm-settings-body = Speed, scroll and note options, rules, volume, keys, controller bindings, display options and device calibrations go back to their defaults. Imported songs and per-song offsets are kept.
+options-confirm-settings-body = Speed, scroll and note settings, rules, volume, keys, controller bindings, display settings and device calibrations go back to their defaults. Imported songs and per-song offsets are kept.
 options-confirm-settings-button = Reset
 
 # Desktop.
@@ -1201,8 +1290,8 @@ options-confirm-advanced = Reset these settings?
 #   $count (Number) - how many settings go back to their defaults
 #   $section (String) - the section's name as its tab shows it ("Notes")
 options-confirm-advanced-body = { $count ->
-    [one] The changed advanced option of { $section } goes back to its default.
-   *[other] The { $count } changed advanced options of { $section } go back to their defaults.
+    [one] The changed advanced setting of { $section } goes back to its default.
+   *[other] The { $count } changed advanced settings of { $section } go back to their defaults.
 }
 options-confirm-advanced-button = Reset
 

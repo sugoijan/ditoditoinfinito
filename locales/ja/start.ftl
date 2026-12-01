@@ -4,7 +4,7 @@ start-singleplayer = シングルプレイ
 
 start-multiplayer-open = マルチプレイ
 
-start-options = オプション
+start-options = 設定
 
 start-credits = クレジット
 

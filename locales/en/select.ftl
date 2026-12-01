@@ -395,8 +395,8 @@ select-link-manage = Manage…
 # letters.
 select-link-add = + Add songs
 
-# A footer link: opens the options. Short, about 10 letters.
-select-link-options = Options
+# A footer link: opens Settings. Short, about 10 letters.
+select-link-options = Settings
 
 # Shown in the footer for a few seconds after a controller pressed a
 # link: a browser opens links only from a key or a tap.
@@ -483,8 +483,8 @@ select-more-add-songs = Add songs
 # title.
 select-more-volume = Volume
 
-# Opens the options.
-select-more-options = Options
+# Opens Settings.
+select-more-options = Settings
 
 # The title of the menu of suggestions for what was typed in the search.
 select-suggestions-title = Search suggestions
@@ -578,7 +578,7 @@ select-import-tab-danoni = DanOni URL
 #   $platform (String) - where the game runs: web or desktop
 select-import-intro = { $platform ->
     [web] StepMania packs (.sm, .ssc, .dwi), Dancing☆Onigiri works and FFR levels (.swf): a folder, a zip or files, or drop them on this page. They stay in this browser only.
-   *[desktop] Choose a song folder, a Songs folder or a pack's ZIP. StepMania packs (.sm, .ssc, .dwi), Dancing☆Onigiri works and FFR levels (.swf) are supported. Folders and ZIPs are read where they are; Options lists them.
+   *[desktop] Choose a song folder, a Songs folder or a pack's ZIP. StepMania packs (.sm, .ssc, .dwi), Dancing☆Onigiri works and FFR levels (.swf) are supported. Folders and ZIPs are read where they are; Settings lists them.
 }
 
 # The same on the web where a browser keeps a chosen folder to read it

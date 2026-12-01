@@ -1796,7 +1796,7 @@ mod tests {
         assert_eq!(apply(Act::Switchable(0), &mut d, &mut v), Some(Applied::Draft));
         let text = page(&d);
         assert!(text.contains("Players can switch it off: yes"));
-        assert!(text.contains("id: \"tag-label:rude\", label: \"In Options\", value: \"rude\""));
+        assert!(text.contains("id: \"tag-label:rude\", label: \"In Settings\", value: \"rude\""));
         assert!(text.contains("At first: on"));
         assert!(text.contains("Switched off, “Restart” has no recording left: “Ready” is said in its place."));
         assert!(set_field(&mut d, "tag-label:rude", "Rude words"));

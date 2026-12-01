@@ -7,7 +7,7 @@ start-singleplayer = Singleplayer
 # Playing together: opens the multiplayer menu.
 start-multiplayer-open = Multiplayer
 
-start-options = Options
+start-options = Settings
 
 # Who made the game, its songs and the rest; their licenses.
 start-credits = Credits

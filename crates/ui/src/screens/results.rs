@@ -67,6 +67,10 @@ pub(crate) use stage_mode::{TableWho, standings as stage_standings, view_of as s
 /// What Retry or Song list does (the play route: play again, go to the
 /// songs).
 pub type ActionFn = Rc<dyn Fn(&Env, &mut Cx)>;
+
+/// What the settings shortcut activates on the results
+/// ([`ResultsScreen::with_settings`]).
+const SETTINGS: &str = "Results.Settings";
 /// The song offset set (seconds).
 pub type OffsetFn = Rc<dyn Fn(f64)>;
 
@@ -167,6 +171,9 @@ pub struct ResultsScreen {
     /// The screen's age the shell is told the grade landed at, after the
     /// reveal ended by itself (`Reveal.SayAfter` past its end).
     say_at: Option<f32>,
+    /// Opens Settings over the results (the settings shortcut, the Mac's
+    /// menu item: `Screen::settings_target`), where the shell can.
+    settings: Option<ActionFn>,
 }
 
 /// A grade being revealed: what it reveals, when, and the grade last put
@@ -221,7 +228,15 @@ impl ResultsScreen {
             say_at: None,
             swallow: false,
             grade_at: Default::default(),
+            settings: None,
         }
+    }
+
+    /// Settings opened by `open` from the results (the settings shortcut
+    /// and the Mac's menu item; the results have no button of theirs).
+    pub fn with_settings(mut self, open: ActionFn) -> Self {
+        self.settings = Some(open);
+        self
     }
 
     /// Whether the grade is being revealed (tests).
@@ -1871,6 +1886,10 @@ impl Screen for ResultsScreen {
         true
     }
 
+    fn settings_target(&self) -> Option<String> {
+        self.settings.as_ref().map(|_| SETTINGS.to_string())
+    }
+
     fn presentation(&self) -> Option<crate::look::Presentation<'_>> {
         Some(self.env.presentation())
     }
@@ -1988,6 +2007,15 @@ impl Screen for ResultsScreen {
     }
 
     fn input(&mut self, input: &Input, root: &mut Actor, cx: &mut Cx) -> Handled {
+        // Settings opened over the results (`settings_target`).
+        if let Input::Activate { name } = input
+            && name == SETTINGS
+            && let Some(open) = self.settings.clone()
+        {
+            let env = self.env.clone();
+            open(&env, cx);
+            return Handled::Yes;
+        }
         // Keys and pads held or mashed at the song's end, and any held
         // key's repeat, are let go.
         let settling = self.age < SETTLE;

@@ -409,7 +409,13 @@ pub struct PageScreen {
     place: Option<SharedPlace>,
     /// The look's icons' texture ([`Icon`]), once asked for.
     icons: Option<u32>,
+    /// The id of its button that opens Settings (calibration's menu),
+    /// which the settings shortcut presses ([`Screen::settings_target`]).
+    settings_button: Option<String>,
 }
+
+/// What the settings shortcut activates on a page with a Settings button.
+const SETTINGS_TARGET: &str = "Page.Settings";
 
 const LINE: f32 = 6.0;
 /// The scrollbar's width, and its gap from the column.
@@ -442,6 +448,7 @@ impl PageScreen {
             typing: None,
             place: None,
             icons: None,
+            settings_button: None,
         }
     }
 
@@ -471,6 +478,21 @@ impl PageScreen {
         self.shell = Some(shell);
         self.feed = Some(feed);
         self
+    }
+
+    /// Its button `id` opens Settings: the settings shortcut and the
+    /// Mac's menu item press it (calibration's menu).
+    pub fn with_settings_button(mut self, id: &str) -> PageScreen {
+        self.settings_button = Some(id.to_string());
+        self
+    }
+
+    /// The item of its Settings button, where the page has it now.
+    fn settings_item(&self) -> Option<usize> {
+        let id = self.settings_button.as_deref()?;
+        self.items
+            .iter()
+            .position(|it| matches!(it, Item::Button(b) if b == id))
     }
 
     /// As options ([`super::compact_fit`]).
@@ -1527,6 +1549,10 @@ impl Screen for PageScreen {
         true
     }
 
+    fn settings_target(&self) -> Option<String> {
+        self.settings_item().map(|_| SETTINGS_TARGET.to_string())
+    }
+
     fn active_element(&self, focused: Option<&str>) -> Option<String> {
         if focused == Some("Column") {
             // An item in a zone lights the zone's card.
@@ -1763,6 +1789,12 @@ impl Screen for PageScreen {
                 self.leave(cx);
                 Handled::Yes
             }
+            Input::Activate { name } if name == SETTINGS_TARGET => {
+                if let Some(i) = self.settings_item() {
+                    self.activate(i, root, cx);
+                }
+                Handled::Yes
+            }
             Input::Activate { name } if name == "Column" => {
                 if let Some(f) = self.focus {
                     self.activate(f, root, cx);
@@ -1834,6 +1866,10 @@ impl<M: PageModel> FedPage<M> {
 impl<M: PageModel> Screen for FedPage<M> {
     fn shared_bars(&self) -> bool {
         true
+    }
+
+    fn settings_target(&self) -> Option<String> {
+        self.page.settings_target()
     }
 
     fn name(&self) -> &str {

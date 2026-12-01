@@ -576,7 +576,7 @@ fn the_rules_pop_up_edits_the_roster_within_the_cap() {
     // first in practice (the maintainer, 2026-11-12).
     assert!(!there(&h, "Dec.ruleset") && !there(&h, "Rule.ruleset"));
     assert!(
-        has(&h, "Everyone plays the match under DDI with these rules, whatever their own options say."),
+        has(&h, "Everyone plays the match under DDI with these rules, whatever their own settings say."),
         "{:?}",
         h.texts()
     );
@@ -6490,18 +6490,20 @@ fn the_rooms_screens_draw_as_pinned() {
 /// "host": that Show my Twitch chat line names Options → Multiplayer.
 /// Round TU moved the online room's four: the upload notice under the
 /// status line and the terms of use's button at the tabs' row's right
-/// end.
+/// end. Round ST1 moved all ten: the footer's link says Settings, the
+/// Rules pop-up's sentence "their own settings", Host options' Twitch
+/// line Settings → Multiplayer.
 const PINNED: [(&str, u64); 10] = [
-    ("select", 1409723276464905846),
-    ("rules", 6687782191474637924),
-    ("add", 17422314779345185112),
-    ("add-level", 5301032595464307603),
-    ("players", 15355125971359581996),
-    ("standings", 2078648925402476071),
-    ("online-select", 8434682744959849497),
-    ("online-member", 1221564222885287135),
-    ("online-players", 5307194287450534157),
-    ("host", 15210468342788043185),
+    ("select", 1005626675484684762),
+    ("rules", 16717419059898814128),
+    ("add", 18400770058554525759),
+    ("add-level", 17557142837065313510),
+    ("players", 10429032218703423445),
+    ("standings", 11624308840405363139),
+    ("online-select", 6081082560843691016),
+    ("online-member", 7178141469703460546),
+    ("online-players", 15629401575676480002),
+    ("host", 5793640465597751110),
 ];
 
 /// The first `make(k)` whose "You" badge is drawn (the local player's

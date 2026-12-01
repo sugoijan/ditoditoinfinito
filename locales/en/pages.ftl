@@ -45,8 +45,8 @@ pages-calibration-order = Start guided calibration runs all three in turn: the a
 # Under the first paragraphs, in a lighter color.
 # Variables:
 #   $ms (Number) - the largest offset a test measures, in milliseconds (250)
-pages-calibration-range = A delay beyond ±{ $ms } ms cannot be measured this way. Set one that large by hand first: turn on Show advanced options (Options → Interface), then Options → Timing.
-    .advanced = Offsets beyond ±{ $ms } ms cannot be measured this way (a press that late cannot be told apart from one on the next note); set those by hand in the options, then calibrate from there.
+pages-calibration-range = A delay beyond ±{ $ms } ms cannot be measured this way. Set one that large by hand first: turn on Show advanced settings (Settings → General), then Settings → Sound.
+    .advanced = Offsets beyond ±{ $ms } ms cannot be measured this way (a press that late cannot be told apart from one on the next note); set those by hand in the settings, then calibrate from there.
 
 # The first test's heading: the arrows drawn, no sound.
 pages-calibration-visual = 1. Arrows only
@@ -131,11 +131,11 @@ pages-calibration-reset = Reset the delays to 0
 # Near the page's end, in a lighter color. “Timing error of each hit” is
 # the name of a row in the options (Screen): write it as that row is
 # translated.
-pages-calibration-tip = Tip: with Show advanced options On (Options → Interface), Options lists each device's delays, and a play can show how early or late each press was.
-    .advanced = Tip: turn on “Timing error of each hit” in the options to see each hit's offset during normal play; the debug overlay shows the running mean.
+pages-calibration-tip = Tip: with Show advanced settings On (Settings → General), Settings lists each device's delays, and a play can show how early or late each press was.
+    .advanced = Tip: turn on “Timing error of each hit” in the settings to see each hit's offset during normal play; the debug overlay shows the running mean.
 
-# The last button: opens the options. Sized to its text.
-pages-calibration-options = Options
+# The last button: opens Settings. Sized to its text.
+pages-calibration-options = Settings
 
 # The question before the offsets are reset (a dialog's title).
 pages-calibration-reset-title = Reset the delays?
@@ -174,14 +174,14 @@ pages-calibration-run-unreliable = { $test ->
 # Variables:
 #   $test (String) - the test: "visual", "audio" or "combined"
 pages-calibration-run-out-of-range = { $test ->
-    [visual] The arrows-only test could not measure reliably, so nothing changed. Run it again, hitting every note with a steady rhythm. If the arrows really show that late, set the picture's delay by hand first: turn on Show advanced options (Options → Interface), then Options → Timing.
-    [audio] The sound-only test could not measure reliably, so nothing changed. Run it again, hitting every note with a steady rhythm. If the clicks really sound that late, set the sound's delay by hand first: turn on Show advanced options (Options → Interface), then Options → Timing.
-   *[combined] The check with both could not measure reliably, so nothing changed. Run it again, hitting every note with a steady rhythm. If the clicks really sound that late, set the sound's delay by hand first: turn on Show advanced options (Options → Interface), then Options → Timing.
+    [visual] The arrows-only test could not measure reliably, so nothing changed. Run it again, hitting every note with a steady rhythm. If the arrows really show that late, set the picture's delay by hand first: turn on Show advanced settings (Settings → General), then Settings → Sound.
+    [audio] The sound-only test could not measure reliably, so nothing changed. Run it again, hitting every note with a steady rhythm. If the clicks really sound that late, set the sound's delay by hand first: turn on Show advanced settings (Settings → General), then Settings → Sound.
+   *[combined] The check with both could not measure reliably, so nothing changed. Run it again, hitting every note with a steady rhythm. If the clicks really sound that late, set the sound's delay by hand first: turn on Show advanced settings (Settings → General), then Settings → Sound.
 }
     .advanced = { $test ->
-        [visual] The arrows-only test could not measure reliably, so nothing changed. Run it again, hitting every note with a steady rhythm. If the arrows really show that late, set the visual offset by hand in the options first.
-        [audio] The sound-only test could not measure reliably, so nothing changed. Run it again, hitting every note with a steady rhythm. If the clicks really sound that late, set the audio offset by hand in the options first.
-       *[combined] The check with both could not measure reliably, so nothing changed. Run it again, hitting every note with a steady rhythm. If the clicks really sound that late, set the audio offset by hand in the options first.
+        [visual] The arrows-only test could not measure reliably, so nothing changed. Run it again, hitting every note with a steady rhythm. If the arrows really show that late, set the visual offset by hand in the settings first.
+        [audio] The sound-only test could not measure reliably, so nothing changed. Run it again, hitting every note with a steady rhythm. If the clicks really sound that late, set the audio offset by hand in the settings first.
+       *[combined] The check with both could not measure reliably, so nothing changed. Run it again, hitting every note with a steady rhythm. If the clicks really sound that late, set the audio offset by hand in the settings first.
     }
 
 # The test measured no meaningful error: the offset stays. The arrows-only
@@ -1103,7 +1103,7 @@ pages-offer-found = Song folders of other dance games are on this computer. The 
 pages-offer-more = and { $count } more
 
 # The dialog's last paragraph.
-pages-offer-where = Options lists the song folders: add or remove them there at any time.
+pages-offer-where = Settings lists the song folders: add or remove them there at any time.
 
 # A button (about 180 px wide): declines the offer, which is not made
 # again.
@@ -1207,10 +1207,10 @@ pages-experimental-forget = Forget this screen
 # the page again.
 # Variables:
 #   $way (String) - the page's address or the command line's flag, as typed
-pages-experimental-forget-about = Options lists this screen under Interface, Troubleshooting (with Show advanced options On) once you have opened it, or while something here is changed. Forget this screen sets everything here back to its default and takes it out of Options. To open it again: { $way }
+pages-experimental-forget-about = Settings lists this screen under General, Troubleshooting (with Show advanced settings On) once you have opened it, or while something here is changed. Forget this screen sets everything here back to its default and takes it out of Settings. To open it again: { $way }
 
 # A line once Forget this screen was pressed.
-pages-experimental-forgotten = Everything here is back to its default, and Options no longer lists this screen.
+pages-experimental-forgotten = Everything here is back to its default, and Settings no longer lists this screen.
 
 # The question before Reset all: its title (about 40 letters), its text
 # and its button is Reset.
@@ -1220,7 +1220,7 @@ pages-experimental-reset-all-body = Every switch on this screen goes back to its
 # The question before Forget this screen: its title (about 40 letters)
 # and its text; its button is Forget this screen.
 pages-experimental-forget-title = Forget this screen?
-pages-experimental-forget-body = Every switch on this screen goes back to its default, and Options no longer lists this screen.
+pages-experimental-forget-body = Every switch on this screen goes back to its default, and Settings no longer lists this screen.
 
 # A size's state (desktop's cache size), under what it does: as it is
 # by default.

@@ -153,6 +153,7 @@ fn the_plain_looks_components_are_restyled_with_their_parts() {
             s(208.0, 44.0, "Rules"),
             &["Plate", "Title", "Mark"],
         ),
+        ("Options.Tile", s(296.0, 180.0, ""), &["Plate", "Edge"]),
         ("Options.Row", s(600.0, 42.0, "Speed"), &["Plate", "Label"]),
         (
             "Options.Description",
@@ -330,13 +331,21 @@ fn every_tunable_is_used_and_every_one_asked_for_is_there() {
     c.push(sample::select_screen(&env, None));
     c.run(0.5);
     assert!(state.borrow().compact);
-    // Options on a phone, sideways and upright.
+    // Settings on a phone, sideways and upright: its home and a section.
     for size in [[844.0, 390.0], [390.0, 844.0]] {
         let mut o = harness(size, COMPACT);
         o.push(sample::options_screen(&env, None));
         o.run(0.3);
         assert!(state.borrow().compact);
+        let mut o = harness(size, COMPACT);
+        o.push(sample::options_section_screen(&env, None));
+        o.run(0.3);
+        assert!(state.borrow().compact);
     }
+    // And wide, a section's preview and description.
+    let mut o = harness([1280.0, 720.0], DESIGN);
+    o.push(sample::options_section_screen(&env, None));
+    o.run(0.3);
     // The plain components the screens do not use.
     for material in [
         KeycapMaterial::Satin,
@@ -1055,7 +1064,7 @@ fn options_fit_every_size() {
         ([390.0, 844.0], COMPACT),
     ] {
         let mut h = harness(size, design);
-        h.push(sample::options_screen(&env, None));
+        h.push(sample::options_section_screen(&env, None));
         h.run(0.5);
         let vp = h.ui.viewport().screen;
         let inside = |b: [f32; 4], outer: [f32; 4], what: &str| {
@@ -1205,13 +1214,13 @@ fn options_sections_take_taps() {
     let env = env(&theme);
     let state = env.state.clone();
     let mut h = harness([1280.0, 720.0], DESIGN);
-    h.push(sample::options_screen(&env, None));
+    h.push(sample::options_section_screen(&env, None));
     h.run(0.5);
     h.tap(PointerKind::Mouse, "Section5");
     h.run(0.1);
     assert_eq!(
         state.borrow().section,
-        "Timing",
+        "Multiplayer",
         "{:?}",
         h.ui.bounds("Section5")
     );
@@ -1655,6 +1664,7 @@ fn the_headers_wordmark_is_live() {
     let theme = Rc::new(Infinito::new());
     let env = env(&theme);
     check("options", &env, sample::options_screen(&env, None));
+    check("options-section", &env, sample::options_section_screen(&env, None));
     check(
         "credits",
         &env,
@@ -2182,7 +2192,7 @@ fn the_chrome_arriving_keeps_a_screens_entrance() {
         "options",
         "RowsClip",
         true,
-        sample::options_screen(&env, None),
+        sample::options_section_screen(&env, None),
     );
     check("select", "Song", false, sample::select_screen(&env, None));
 }
@@ -2344,11 +2354,8 @@ fn a_focus_moved_along_the_rows_matches_a_screen_built_with_it() {
         d
     };
     let mut moved = harness([1280.0, 720.0], DESIGN);
-    moved.push(screens::options::OptionsScreen::new(
-        env.clone(),
-        data(),
-        None,
-    ));
+    screens::options::forget_last_section();
+    moved.push(screens::options::OptionsScreen::new(env.clone(), data(), None).in_section());
     moved.run(0.5);
     let n = data().sections[0].options.len();
     // Stopping short of the preview selector after the last row.
@@ -2503,6 +2510,7 @@ fn song_selects_footer_hints_never_overlap() {
 /// ones: the wide list's rows were built as the compact list's (their
 /// banners smaller than their places), and a row's title ends nearer its
 /// grade, a drifted row's as far before it as the drift brought it.
+/// Round ST1 moved the wide ones: the footer's link says Settings.
 #[test]
 fn song_select_draws_in_the_theme_as_pinned() {
     use ddi_ui::screens::select::SelectScreen;
@@ -2562,27 +2570,27 @@ fn song_select_draws_in_the_theme_as_pinned() {
 }
 
 const THEME_PINNED: [u64; 24] = [
-    15767064885738973574,
-    11433175956935895349,
-    17111332973477154422,
-    8841698989188706847,
-    5751167563811200661,
-    3252663928053043789,
-    15767064885738973574,
-    11433175956935895349,
-    17111332973477154422,
+    16139039727275870085,
+    9411098070714548160,
+    16596184721804501198,
+    17970194753357618052,
+    6040810831248600379,
+    14749700397981723206,
+    16139039727275870085,
+    9411098070714548160,
+    16596184721804501198,
     14104443687203936483,
     2702764880049156287,
     3791805471093042694,
-    8187357016111010469,
-    5642115389339174844,
-    500740332161413539,
-    135520689134425287,
-    13679091433717444168,
-    7529470897668488942,
-    8187357016111010469,
-    5642115389339174844,
-    500740332161413539,
+    1869122418756813782,
+    15173312669263563960,
+    7217655075536431864,
+    18082438585675414012,
+    5052330630956143583,
+    1541573036829431682,
+    1869122418756813782,
+    15173312669263563960,
+    7217655075536431864,
     8231656684227529799,
     8882839260221760681,
     7243115711895144043,

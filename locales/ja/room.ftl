@@ -178,7 +178,7 @@ room-rules-points-mild-about = 大人数でも下位までポイントが行き�
 
 room-rules-level-note = CPUの星はレベルを表します。ついていける譜面の目安で、腕前の評価ではありません。
 room-rules-points-bias-note = ポイントの設定は、8人以下では何も変わりません。
-room-rules-ruleset-note = 対戦では各自のオプションに関係なく、全員がこのルールのDDIでプレイします。
+room-rules-ruleset-note = 対戦では各自の設定に関係なく、全員がこのルールのDDIでプレイします。
 room-rules-battle-note = バトルは暫定版です。ライフがなくなると、そのステージはそこで終わりです。攻撃オンでは、タイミングが良いとパワーゲージがたまり、満タンになるとほかのプレイヤーのフィールドに攻撃としてショックをいくつか送ります。
 room-rules-locked-note = 変更は次の対戦から適用され、この対戦のルールは変わりません。
 room-rules-clears-note = 適用すると準備OKが解除されます。
@@ -1056,7 +1056,7 @@ room-host-twitch-chat = 自分のTwitchチャットを表示
 room-host-twitch-emotes = エモート
 room-host-twitch-messages = エモートとメッセージ
 room-host-twitch-whose = { $login }のTwitchのバンとチャットが使われます。
-room-host-twitch-chat-about = 自分のTwitchチャットを表示：各ステージの間、自分のチャンネルのチャットがフィールドの後ろを流れます。表示されるのは、自分のデバイスで「ルームでのTwitchチャット」をオンにしたプレイヤーだけです（オプション → マルチプレイ）。
+room-host-twitch-chat-about = 自分のTwitchチャットを表示：各ステージの間、自分のチャンネルのチャットがフィールドの後ろを流れます。表示されるのは、自分のデバイスで「ルームでのTwitchチャット」をオンにしたプレイヤーだけです（設定 → マルチプレイ）。
 room-host-twitch-remembered = 次に作るルームは、この2つをここで最後に選んだ設定で始まります。
 room-twitch-chat-no-access = ホストのチャットを見るには、Twitchで許可してください。
 room-twitch-chat-allow = Twitchで許可

@@ -246,6 +246,28 @@ pub const CLOSE_REQUESTED: &str = "App.CloseRequested";
 pub const LEAVE_QUESTION: &str = "room-leave";
 
 /// The UI: screens, input routing, focus, typing, transitions.
+/// The modifier that, with the comma, opens Settings
+/// ([`Ui::set_settings_key`]).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum SettingsKey {
+    /// No key: a Mac's desktop app, whose app menu has the item (⌘,).
+    #[default]
+    None,
+    /// Ctrl and the comma (Shift allowed, for layouts whose comma needs
+    /// it): the web, Windows and Linux.
+    Ctrl,
+}
+
+impl SettingsKey {
+    /// Whether `m` is this key's modifier.
+    pub fn matches(self, m: &crate::event::Modifiers) -> bool {
+        match self {
+            SettingsKey::None => false,
+            SettingsKey::Ctrl => m.ctrl && !m.alt && !m.meta,
+        }
+    }
+}
+
 pub struct Ui {
     /// What controller hints are drawn from ([`Ui::hints`]).
     hints: Rc<Hints>,
@@ -338,6 +360,8 @@ pub struct Ui {
     /// Whether the screen a [`UiRequest::Navigate`] or [`UiRequest::Back`]
     /// leads to has the shared bars ([`Ui::set_bars_route`]).
     bars_route: Option<BarsRoute>,
+    /// What opens Settings with the comma ([`Ui::set_settings_key`]).
+    settings_key: SettingsKey,
 }
 
 /// Whether the screen a request leads to shows the shared bars
@@ -406,7 +430,76 @@ impl Ui {
             mark_animating: false,
             bars_next: false,
             bars_route: None,
+            settings_key: SettingsKey::None,
         }
+    }
+
+    /// Which modifier with the comma opens Settings
+    /// ([`Ui::open_settings`]): Ctrl on the web and on Windows and Linux;
+    /// none on a Mac's desktop app, where the app menu's item has ⌘, and
+    /// the window never matches it too.
+    pub fn set_settings_key(&mut self, key: SettingsKey) {
+        self.settings_key = key;
+    }
+
+    /// Whether Settings may open now from the screen up
+    /// ([`Screen::settings_target`]): a screen that offers it, live, with
+    /// nothing over it (no dialog, popup or chooser), nothing being typed
+    /// or bound, the chrome not focused. What the Mac's menu item is
+    /// enabled by.
+    pub fn settings_available(&self) -> bool {
+        self.settings_layer().is_some()
+    }
+
+    /// The layer and part [`Ui::open_settings`] activates.
+    fn settings_layer(&self) -> Option<(u64, String)> {
+        if self.chrome_focus.is_some() || self.raw_layer().is_some() || self.notices_wait() {
+            return None;
+        }
+        // Settings open already, under the screen up too (a page it
+        // opened): nothing.
+        if self.layers.iter().any(|l| {
+            l.screen.name() == "options" && !matches!(l.phase, Phase::Leaving(_) | Phase::Left)
+        }) {
+            return None;
+        }
+        if self.text.as_ref().is_some_and(|t| self.takes_input(t.layer)) {
+            return None;
+        }
+        // Nothing over the screen: the chain is the screen alone.
+        let chain = self.input_chain();
+        let [id] = chain.as_slice() else {
+            return None;
+        };
+        let l = self.layer(*id)?;
+        if l.overlay || !matches!(l.phase, Phase::Active) {
+            return None;
+        }
+        Some((*id, l.screen.settings_target()?))
+    }
+
+    /// Opens Settings from the screen up, as its own Settings button would
+    /// (the settings shortcut, the Mac's menu item); whether it did. Never
+    /// where [`Ui::settings_available`] says no: Settings open already, a
+    /// play, a dialog, a field being typed into, a control being bound.
+    pub fn open_settings(&mut self, gesture: bool) -> bool {
+        let Some((id, target)) = self.settings_layer() else {
+            return false;
+        };
+        self.touch();
+        self.dispatch(id, Input::Activate { name: target }, gesture);
+        true
+    }
+
+    /// The steps of its own the current screen has over its route
+    /// ([`Screen::back_steps`]): the web keeps a history entry for each.
+    pub fn back_steps(&self) -> usize {
+        self.layers
+            .iter()
+            .rev()
+            .find(|l| !l.chrome && !l.overlay)
+            .filter(|l| !matches!(l.phase, Phase::Leaving(_) | Phase::Left))
+            .map_or(0, |l| l.screen.back_steps())
     }
 
     /// Tells the UI which requests lead to a screen with the shared bars
@@ -2587,6 +2680,18 @@ impl Ui {
         }
         if self.typing_layer().is_some() {
             self.text_key(k, gesture);
+            return;
+        }
+        // The settings shortcut: the comma's character (on any layout)
+        // with the shell's modifier alone.
+        if k.down
+            && !k.repeat
+            && !k.composing
+            && k.key == ","
+            && self.settings_key.matches(&k.modifiers)
+            && self.open_settings(gesture)
+        {
+            self.consumed = true;
             return;
         }
         if k.down

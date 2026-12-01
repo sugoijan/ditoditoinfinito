@@ -192,15 +192,15 @@ results-note-not-failed-off = The life bar emptied at { $at }: not failed (fail 
 
 # The game turned the background videos off because the play was dropping
 # frames; Options has the video setting.
-results-note-video-dropped-frames = Video was turned off for this song: frames were being dropped (Options).
+results-note-video-dropped-frames = Video was turned off for this song: frames were being dropped (Settings).
 
 # The same, because the video decoder could not keep up.
-results-note-video-decoder-behind = Video was turned off for this song: the decoder could not keep up (Options).
+results-note-video-decoder-behind = Video was turned off for this song: the decoder could not keep up (Settings).
 
 # The game turned the dancing hand (the 3D hand that plays the chart beside
 # the field) off for the rest of the song because the play was dropping
 # frames with it on; Options has the hand's setting.
-results-note-hand-dropped-frames = The dancing hand was turned off for this song: frames were being dropped (Options).
+results-note-hand-dropped-frames = The dancing hand was turned off for this song: frames were being dropped (Settings).
 
 # A background video could not play; the song's picture showed instead.
 # Variables:

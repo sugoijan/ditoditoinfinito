@@ -89,8 +89,8 @@ import-summary-songs = { $count ->
 # Variables:
 #   $count (Number) - noteskins imported
 import-summary-noteskins = { $count ->
-    [one] { $count } noteskin stored (choose it under Options, Arrows)
-   *[other] { $count } noteskins stored (choose one under Options, Arrows)
+    [one] { $count } noteskin stored (choose it under Settings, Look)
+   *[other] { $count } noteskins stored (choose one under Settings, Look)
 }
 
 # Announcers (voice packs) imported; Options → Sound is where one is
@@ -98,8 +98,8 @@ import-summary-noteskins = { $count ->
 # Variables:
 #   $count (Number) - announcers imported
 import-summary-announcers = { $count ->
-    [one] { $count } announcer stored (choose it under Options, Sound)
-   *[other] { $count } announcers stored (choose one under Options, Sound)
+    [one] { $count } announcer stored (choose it under Settings, Sound)
+   *[other] { $count } announcers stored (choose one under Settings, Sound)
 }
 
 # Images from a pack's shared background folders, stored.

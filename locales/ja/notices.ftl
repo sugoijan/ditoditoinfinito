@@ -10,7 +10,7 @@ notices-remove-unreadable = 削除する
 
 notices-controller-unbound = コントローラー「{ $controller }」には、このスタイル（{ $style }）の割り当てがまだありません。
 
-notices-bind-controller = オプションで割り当てる
+notices-bind-controller = 設定で割り当てる
 
 notices-storage = { $kept ->
     [yes] このサイトは、このブラウザーに約{ $size }のデータを保存しています。曲は削除するまでブラウザーに残ります。
@@ -22,7 +22,7 @@ notices-keep-songs = 保持する
 
 ## Both shells'.
 
-notices-announcer-on = プレイ中にアナウンサーが話すようになりました。ここで、またはあとで「オプション → サウンド」でオフにできます。
+notices-announcer-on = プレイ中にアナウンサーが話すようになりました。ここで、またはあとで「設定 → サウンド」でオフにできます。
 
 notices-announcer-turn-off = オフにする
 
