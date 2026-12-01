@@ -130,6 +130,13 @@ pub type OptionsShell = Rc<dyn Fn(OptionsCall, &mut Cx) -> Option<OptionsData>>;
 /// controller connected), with [`OPTIONS_CHANGED`] broadcast.
 pub type OptionsFeed = Rc<RefCell<Option<OptionsData>>>;
 
+#[cfg(test)]
+thread_local! {
+    /// How many times the screen took new rows ([`OptionsScreen::set_data`])
+    /// on this thread, for the tests that count them.
+    pub(crate) static DATA_SET: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+}
+
 /// Room over a section's first heading.
 const FIRST_HEADING_ROOM: f32 = 10.0;
 /// The rail's sections: their pitch where they fit at it (twelve did at
@@ -1302,6 +1309,8 @@ impl OptionsScreen {
     /// after it; where the section went, the first row of the one in its
     /// place; a row the data names to focus (a section's Show) first.
     fn set_data(&mut self, mut data: OptionsData, root: &mut Actor, cx: &mut Cx) {
+        #[cfg(test)]
+        DATA_SET.set(DATA_SET.get() + 1);
         // A row to focus (a section's Show, a find's result): its section,
         // from the home too.
         let to_section = data.focus.is_some() && self.view == View::Home;

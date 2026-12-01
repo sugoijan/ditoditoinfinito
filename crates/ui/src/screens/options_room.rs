@@ -118,6 +118,13 @@ pub struct RoomPart {
     problem: Option<String>,
     /// The room's version the rows were last made at.
     seen: u64,
+    /// This room's rows and changes waiting as last made for the screen
+    /// ([`RoomPart::refresh`]), and [`RoomPart::built`] once they were
+    /// made: rows made since by anything else may show others.
+    shown: Option<(Vec<OptionDef>, usize, u64)>,
+    /// How many times Settings' rows were made (`OptionsModel::data_at`,
+    /// [`RoomPart::made`]).
+    built: std::cell::Cell<u64>,
     /// Draws for the roster's Add random.
     pub draws: u64,
 }
@@ -136,6 +143,8 @@ impl RoomPart {
             awaiting: false,
             problem: None,
             seen: 0,
+            shown: None,
+            built: std::cell::Cell::new(0),
             draws,
         };
         part.reload();
@@ -270,11 +279,45 @@ impl RoomPart {
         next.len() + stage.len()
     }
 
+    /// Settings' rows were made (`OptionsModel::data_at`), for the screen
+    /// or not.
+    pub fn made(&self) {
+        self.built.set(self.built.get() + 1);
+    }
+
+    /// The rows the screen shows may not be those last made for it (rows
+    /// made earlier still to be taken): the next change makes them again.
+    pub fn forget_shown(&mut self) {
+        self.shown = None;
+    }
+
+    /// The room changed (its version moved), and with it This room's rows
+    /// or the count of changes waiting: whether to make Settings' rows
+    /// again, then made once ([`RoomPart::moved`]). Rows the same as last
+    /// made for the screen, nothing made since, are not made again.
+    pub fn refresh(&mut self) -> bool {
+        if !self.moved() {
+            return false;
+        }
+        let (rows, pending) = (self.rows(), self.pending());
+        let built = self.built.get();
+        if self
+            .shown
+            .as_ref()
+            .is_some_and(|(r, p, at)| *at == built && *r == rows && *p == pending)
+        {
+            return false;
+        }
+        // The rows made for the screen next count one more.
+        self.shown = Some((rows, pending, built + 1));
+        true
+    }
+
     /// The room changed (its version moved): the rows made again. With no
     /// change of the player's waiting, the rules are the room's again;
     /// with some, they are kept (as the pop-up kept them), and only where
-    /// they would land is read again. Whether the rows changed.
-    pub fn refresh(&mut self) -> bool {
+    /// they would land is read again. Whether the rows may have changed.
+    fn moved(&mut self) -> bool {
         let (version, changed_since, refused) = {
             let r = self.room.borrow();
             (

@@ -461,6 +461,8 @@ thread_local! {
     /// How many times every row was made ([`OptionsModel::sections`]) on
     /// this thread, for the tests that count them.
     pub(crate) static SECTIONS_BUILT: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+    /// How many times the screen's rows were made ([`OptionsModel::data_at`]).
+    pub(crate) static DATA_BUILT: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
 }
 
 pub struct OptionsModel {
@@ -690,6 +692,11 @@ impl OptionsModel {
     /// Show), and a section with neither left out. Hidden rows keep their
     /// effect.
     pub fn data_at(&self, level: Level) -> OptionsData {
+        #[cfg(test)]
+        DATA_BUILT.set(DATA_BUILT.get() + 1);
+        if let Some(room) = &self.room {
+            room.made();
+        }
         // Worded at the level shown: each message's plain wording at
         // Basic, its Advanced one at Advanced (stage 2).
         ddi_l10n::at_level(level == Level::Advanced, || self.data_worded(level))

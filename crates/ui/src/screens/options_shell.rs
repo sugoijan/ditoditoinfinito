@@ -121,7 +121,7 @@ pub fn shell(
 ) -> OptionsShell {
     Rc::new(move |call, cx| {
         if let OptionsCall::Tick = call {
-            return tick(&env, &model, cx);
+            return tick(&env, &model, &feed, cx);
         }
         follow_hints(&model, cx);
         let data = call_with(&env, &model, &feed, &platform, call, true, cx);
@@ -166,6 +166,7 @@ fn say_refusal(env: &Env, model: &Rc<RefCell<OptionsModel>>, cx: &mut Cx) {
 fn tick(
     env: &Env,
     model: &Rc<RefCell<OptionsModel>>,
+    feed: &OptionsFeed,
     cx: &mut Cx,
 ) -> Option<super::data::OptionsData> {
     let room = model.borrow().room.as_ref().map(|r| r.room.clone())?;
@@ -191,7 +192,15 @@ fn tick(
         }
     }
     let changed = model.borrow_mut().room.as_mut().is_some_and(|r| r.refresh());
-    changed.then(|| model.borrow().data())
+    let rows = changed.then(|| model.borrow().data());
+    // Rows made before these and not taken yet are taken after them: the
+    // room's next change makes them again.
+    if feed.borrow().is_some()
+        && let Some(r) = model.borrow_mut().room.as_mut()
+    {
+        r.forget_shown();
+    }
+    rows
 }
 
 /// What a press of This room's (or When you host's CPU opponents') asks:

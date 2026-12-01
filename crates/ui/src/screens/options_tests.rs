@@ -3448,3 +3448,42 @@ fn every_explained_row_opens_a_tile_a_choice_with_its_sentence() {
     let m = OptionsModel::new(Settings::default(), World::default());
     assert!(super::options_choosers::spec(&m, "turn").is_none());
 }
+
+/// Settings opened in a room makes its rows again only where This room's
+/// rows changed: the room's version moving with the rows the same (as a
+/// download's percents move it) builds nothing and sets nothing.
+#[test]
+fn settings_in_a_room_makes_its_rows_again_only_when_they_change() {
+    use super::options::DATA_SET;
+    use super::options_model::DATA_BUILT;
+    use super::test_kit::{Orders, env, harness, shell, top};
+
+    storage::install(Rc::new(MemoryStore::default()));
+    let env = env();
+    let room = crate::state::room::RoomClient::shared(0, 1);
+    room.borrow_mut().set_rules_seen(true);
+    let mut h = harness();
+    let songs = super::room_tests::songs_of(&["Alpha One"]);
+    h.push(
+        super::sample::room_select(&env, room.clone(), songs)
+            .with_room(room.clone(), shell(&room, &Orders::default())),
+    );
+    h.run(0.5);
+    h.tap(PointerKind::Mouse, super::select::ROOM_SETTINGS);
+    h.run(0.6);
+    assert_eq!(top(&h), "options");
+    assert_eq!(env.state.borrow().section, super::options_room::SECTION);
+    let rows = env.state.borrow().option_rows.clone();
+    DATA_BUILT.set(0);
+    DATA_SET.set(0);
+    let version = room.borrow().version();
+    for i in 0..100 {
+        room.borrow_mut().set_own_name(Some(format!("Player {i}")));
+        h.run(0.02);
+    }
+    assert_eq!(room.borrow().version(), version + 100);
+    assert_eq!(env.state.borrow().option_rows, rows);
+    // Once, the first time (nothing made for the screen by This room
+    // yet); 100 each before round S4C.
+    assert_eq!((DATA_BUILT.get(), DATA_SET.get()), (1, 1));
+}
