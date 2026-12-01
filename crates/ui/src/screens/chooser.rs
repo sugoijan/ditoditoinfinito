@@ -186,7 +186,72 @@ pub struct StillPicture {
 /// settings' generated background filling the picture, no field (Generated
 /// background and its colors). Whether it moves is the chooser's
 /// [`Liveness`].
+/// A picture `size` virtual pixels big in pixels at `k` pixels a virtual
+/// one (the zoom times the device's scale), one at the least.
+pub fn px([w, h]: [f32; 2], k: f32) -> [u32; 2] {
+    [
+        (w * k).round().max(1.0) as u32,
+        (h * k).round().max(1.0) as u32,
+    ]
+}
+
+/// A still as it is drawn once in: its texture, `size` and its corners
+/// `radius` round, named `Picture` (`px` its texture's longest side in
+/// virtual pixels, as asked of [`Cx::texture`]), and what is drawn over
+/// it, named `Over`, the same size.
+pub(super) fn still_drawn(
+    env: &Env,
+    source: &str,
+    size: [f32; 2],
+    px: f32,
+    radius: f32,
+    over: Option<&DrawFn>,
+    cx: &mut Cx,
+) -> (Actor, Option<Actor>) {
+    let texture = cx.texture(source, px);
+    let mut p = Actor::new(Kind::Sprite(Sprite::quad(size)));
+    p.name = "Picture".into();
+    if let Kind::Sprite(s) = &mut p.kind {
+        s.texture = texture;
+    }
+    call(&mut p, "cornerradius", &[radius]);
+    let over = over.map(|draw| {
+        let mut o = draw(env, size, cx);
+        o.name = "Over".into();
+        o
+    });
+    (p, over)
+}
+
+/// What shows where a still is not in yet: `text` (a word, or "…") at
+/// `size`, at most `width` wide.
+pub(super) fn still_waiting(env: &Env, text: &str, size: f32, width: f32) -> Actor {
+    let mut wait = env.text("Drawing", text, size, 400, "Faint");
+    call(&mut wait, "maxwidth", &[width]);
+    wait
+}
+
+impl Picture {
+    /// No picture: a tile of words alone.
+    pub fn words() -> Picture {
+        Picture::Drawn(Rc::new(|_, _, _| look::quad("Words", [0.0, 0.0], [0.0; 4])))
+    }
+}
+
 impl StillPicture {
+    /// This picture asked of the shell as `source`, `size` pixels big,
+    /// drawn `live` too.
+    pub fn request(self, source: String, size: [u32; 2], live: bool) -> Still {
+        Still {
+            source,
+            settings: self.settings,
+            phrase: self.phrase,
+            size,
+            live,
+            generated: self.generated,
+        }
+    }
+
     pub fn field(settings: Settings) -> Picture {
         Picture::Still(Box::new(StillPicture {
             settings,
@@ -235,6 +300,20 @@ pub struct Tile {
     pub picture: Picture,
 }
 
+impl Tile {
+    /// Value `i` of a chooser of one row (its first group), named as the
+    /// row names it.
+    pub fn of(row: &super::data::OptionDef, i: usize, note: String, picture: Picture) -> Tile {
+        Tile {
+            group: 0,
+            value: i,
+            label: row.values()[i].clone(),
+            note,
+            picture,
+        }
+    }
+}
+
 /// The row a group of tiles sets.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Group {
@@ -269,6 +348,33 @@ pub struct Spec {
 }
 
 impl Spec {
+    /// The chooser of one row's values: titled and led by the row's label
+    /// and description, its tiles `tiles`, each `picture` big (its
+    /// natural size), at most `columns` a line, stills, a note in two
+    /// lines at most.
+    pub fn of_row(
+        row: &super::data::OptionDef,
+        tiles: Vec<Tile>,
+        picture: [f32; 2],
+        columns: usize,
+    ) -> Spec {
+        Spec {
+            title: row.label.clone(),
+            lead: row.description.clone(),
+            legend: String::new(),
+            groups: vec![Group {
+                id: row.id.clone(),
+                heading: None,
+                chosen: row.index,
+            }],
+            tiles,
+            picture,
+            columns,
+            live: Liveness::Stills,
+            notes: 2,
+        }
+    }
+
     /// The chooser with only the groups whose rows `keep` says (the start
     /// prompt's: the rows it shows); `None` where none is left.
     pub fn only_rows(mut self, keep: impl Fn(&str) -> bool) -> Option<Spec> {
@@ -783,25 +889,24 @@ impl ChooserDialog {
                     true => live_source(&self.source(i)),
                     false => self.source(i),
                 };
-                let texture = cx.texture(&source, pw.max(ph) * self.area.zoom);
-                let mut p = Actor::new(Kind::Sprite(Sprite::quad([pw, ph])));
-                p.name = "Picture".into();
-                if let Kind::Sprite(s) = &mut p.kind {
-                    s.texture = texture;
-                }
-                call(&mut p, "cornerradius", &[8.0]);
+                let (mut p, over) = still_drawn(
+                    env,
+                    &source,
+                    picture,
+                    pw.max(ph) * self.area.zoom,
+                    8.0,
+                    still.over.as_ref(),
+                    cx,
+                );
                 call(&mut p, "y", &[top]);
                 parts.push(p);
-                if let Some(draw) = &still.over {
-                    let mut o = draw(env, picture, cx);
-                    o.name = "Over".into();
+                if let Some(mut o) = over {
                     call(&mut o, "y", &[top]);
                     parts.push(o);
                 }
             }
             Picture::Still(_) => {
-                let mut wait = env.text("Drawing", &m::chooser_drawing(), 12.0, 400, "Faint");
-                call(&mut wait, "maxwidth", &[pw - 16.0]);
+                let mut wait = still_waiting(env, &m::chooser_drawing(), 12.0, pw - 16.0);
                 call(&mut wait, "y", &[top]);
                 parts.push(wait);
             }
@@ -973,17 +1078,13 @@ impl ChooserDialog {
             if let Picture::Still(still) = &self.spec.tiles[i].picture
                 && let Some(p) = self.places.get(i)
             {
-                stills.push(Still {
-                    source: self.source(i),
-                    settings: still.settings.clone(),
-                    phrase: still.phrase.clone(),
-                    size: [
-                        (p.picture[0] * k).round().max(1.0) as u32,
-                        (p.picture[1] * k).round().max(1.0) as u32,
-                    ],
-                    live: self.is_live(i) && (still.phrase.is_some() || still.generated),
-                    generated: still.generated,
-                });
+                let live = self.is_live(i) && (still.phrase.is_some() || still.generated);
+                stills.push(StillPicture::request(
+                    (**still).clone(),
+                    self.source(i),
+                    px(p.picture, k),
+                    live,
+                ));
             }
         }
         if stills.is_empty() || stills == self.stills.stills {

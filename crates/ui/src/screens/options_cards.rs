@@ -26,7 +26,7 @@ use std::cell::RefCell;
 use std::collections::{HashMap, HashSet};
 use std::rc::Rc;
 
-use ddi_actor::{Actor, Kind, Sprite};
+use ddi_actor::Actor;
 use ddi_l10n::msg::{common, options as m};
 
 use super::super::chooser::{self, DrawFn, Picture, Still};
@@ -526,17 +526,13 @@ impl OptionsScreen {
             .as_ref()
             .filter(|_| self.data.choosers.contains(&o.id))
             .and_then(|f| f(&o.id, rows));
-        let still = |id: &str, sp: chooser::StillPicture, natural: [f32; 2]| Art::Still {
-            still: Box::new(Still {
-                source: source(id),
-                settings: sp.settings,
-                phrase: sp.phrase,
-                size: [0, 0],
-                live: false,
-                generated: sp.generated,
-            }),
-            over: sp.over,
-            natural,
+        let still = |id: &str, sp: chooser::StillPicture, natural: [f32; 2]| {
+            let over = sp.over.clone();
+            Art::Still {
+                still: Box::new(sp.request(source(id), [0, 0], false)),
+                over,
+                natural,
+            }
         };
         match picture {
             Some(CardPicture::Tile(tile, natural)) => match tile.picture {
@@ -589,10 +585,7 @@ impl OptionsScreen {
             && let Some(Art::Still { still, natural, .. }) = &self.pics.home
         {
             let mut s = (**still).clone();
-            s.size = [
-                (natural[0] * k).round().max(1.0) as u32,
-                (natural[1] * k).round().max(1.0) as u32,
-            ];
+            s.size = chooser::px(*natural, k);
             stills.push(s);
         }
         if self.view == super::View::Section {
@@ -605,10 +598,7 @@ impl OptionsScreen {
                 };
                 if let Some(Art::Still { still, natural, .. }) = self.pics.art.get(&o.id) {
                     let mut s = (**still).clone();
-                    s.size = [
-                        (natural[0] * k).round().max(1.0) as u32,
-                        (natural[1] * k).round().max(1.0) as u32,
-                    ];
+                    s.size = chooser::px(*natural, k);
                     if !stills.iter().any(|x| x.source == s.source) {
                         stills.push(s);
                     }
@@ -960,39 +950,31 @@ impl OptionsScreen {
                     // The chooser's picture, whole, as large as fits.
                     let k = (pw / natural[0]).min(ph / natural[1]);
                     let fit = [natural[0] * k, natural[1] * k];
-                    let texture = cx.texture(&still.source, natural[0].max(natural[1]) * self.places.zoom);
-                    let mut p = Actor::new(Kind::Sprite(Sprite::quad(fit)));
-                    p.name = "Picture".into();
-                    if let Kind::Sprite(s) = &mut p.kind {
-                        s.texture = texture;
-                    }
-                    call(&mut p, "cornerradius", &[4.0]);
+                    let (p, over) = chooser::still_drawn(
+                        env,
+                        &still.source,
+                        fit,
+                        natural[0].max(natural[1]) * self.places.zoom,
+                        4.0,
+                        over.as_ref(),
+                        cx,
+                    );
                     parts.push(p);
-                    if let Some(draw) = over {
-                        let mut o = draw(env, fit, cx);
-                        o.name = "Over".into();
-                        parts.push(o);
-                    }
+                    parts.extend(over);
                 } else {
-                    let mut wait = env.text("Drawing", "…", 14.0, 400, "Faint");
-                    call(&mut wait, "maxwidth", &[pw - 8.0]);
-                    parts.push(wait);
+                    parts.push(chooser::still_waiting(env, "…", 14.0, pw - 8.0));
                 }
             }
             Art::Drawn { draw, on } => {
                 let mut p = draw(env, size, cx);
                 p.name = "Picture".into();
-                if !on {
-                    p.base_alpha = 0.3;
-                }
-                parts.push(p);
-                if !on {
-                    // Struck through, corner to corner.
-                    let len = (pw * pw + ph * ph).sqrt() * 0.86;
-                    let mut strike = quad("Strike", [len, 2.0], env.color("Muted"));
-                    call(&mut strike, "rotationz", &[-(ph.atan2(pw).to_degrees())]);
-                    parts.push(strike);
-                }
+                // Off: faded and struck through, as the On/Off chooser's
+                // Off tile.
+                parts.push(if *on {
+                    p
+                } else {
+                    super::super::options_cards_art::struck(env, size, p)
+                });
             }
         }
         let mut f = frame(&format!("{}.Picture", card_name(i)), parts);

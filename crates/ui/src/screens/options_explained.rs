@@ -38,7 +38,7 @@ use ddi_engine::rules::Ruleset;
 use ddi_l10n::UiText;
 use ddi_l10n::msg::options as m;
 
-use super::chooser::{DrawFn, Group, Liveness, Picture, Spec, Tile};
+use super::chooser::{DrawFn, Picture, Spec, Tile};
 use super::data::OptionDef;
 use super::options_explained_art as art;
 use super::options_model::OptionsModel;
@@ -437,32 +437,20 @@ pub fn spec(model: &OptionsModel, id: &str, rows: &[OptionDef]) -> Option<Spec> 
         Draws::Nothing => vec![None; n],
     };
     let tiles = (0..n)
-        .map(|i| Tile {
-            group: 0,
-            value: i,
-            label: row.values()[i].clone(),
-            note: sentences.get(i).cloned().unwrap_or_default(),
-            picture: match drawings.get(i).cloned().flatten() {
+        .map(|i| {
+            let note = sentences.get(i).cloned().unwrap_or_default();
+            let picture = match drawings.get(i).cloned().flatten() {
                 Some(d) => Picture::Drawn(d),
-                None => Picture::Drawn(Rc::new(|_, _, _| crate::look::quad("Words", [0.0, 0.0], [0.0; 4]))),
-            },
+                None => Picture::words(),
+            };
+            Tile::of(&row, i, note, picture)
         })
         .collect();
     Some(Spec {
-        title: row.label.clone(),
         lead: lead(key, &row),
-        legend: String::new(),
-        groups: vec![Group {
-            id: id.to_string(),
-            heading: None,
-            chosen: row.index,
-        }],
-        tiles,
-        picture,
-        columns,
-        live: Liveness::Stills,
         // A room's rules say theirs at length (the Rules pop-up's lines).
         notes: if key.starts_with("rule.") { 5 } else { 4 },
+        ..Spec::of_row(&row, tiles, picture, columns)
     })
 }
 

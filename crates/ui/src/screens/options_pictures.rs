@@ -19,7 +19,7 @@ use std::rc::Rc;
 use ddi_actor::Actor;
 
 use super::Env;
-use super::chooser::{DrawFn, Group, Liveness, MovingFn, Picture, Spec, StillPicture, Tile};
+use super::chooser::{DrawFn, Liveness, MovingFn, Picture, Spec, StillPicture, Tile};
 use super::data::OptionDef;
 use super::frame;
 use super::options_cards_art::{alpha, piece, ring};
@@ -130,28 +130,11 @@ pub fn spec(model: &OptionsModel, id: &str, rows: &[OptionDef]) -> Option<Spec> 
     let tiles = pictures
         .into_iter()
         .enumerate()
-        .map(|(i, picture)| Tile {
-            group: 0,
-            value: i,
-            label: row.values()[i].clone(),
-            note: String::new(),
-            picture,
-        })
+        .map(|(i, picture)| Tile::of(&row, i, String::new(), picture))
         .collect();
     Some(Spec {
-        title: row.label.clone(),
-        lead: row.description.clone(),
-        legend: String::new(),
-        groups: vec![Group {
-            id: id.to_string(),
-            heading: None,
-            chosen: row.index,
-        }],
-        tiles,
-        picture,
-        columns,
         live,
-        notes: 2,
+        ..Spec::of_row(&row, tiles, picture, columns)
     })
 }
 

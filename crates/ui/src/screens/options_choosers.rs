@@ -253,32 +253,10 @@ pub fn words(model: &OptionsModel, id: &str) -> Option<Spec> {
     shown.dedup();
     let tiles = shown
         .into_iter()
-        .map(|i| Tile {
-            group: 0,
-            value: i,
-            label: row.values()[i].clone(),
-            note: String::new(),
-            picture: Picture::Drawn(Rc::new(|_, _, _| {
-                crate::look::quad("Words", [0.0, 0.0], [0.0; 4])
-            })),
-        })
+        .map(|i| Tile::of(&row, i, String::new(), Picture::words()))
         .collect();
-    Some(Spec {
-        title: row.label.clone(),
-        lead: row.description.clone(),
-        legend: String::new(),
-        groups: vec![Group {
-            id: id.to_string(),
-            heading: None,
-            chosen: row.index,
-        }],
-        tiles,
-        // No picture: a tile is its words.
-        picture: [150.0, 0.0],
-        columns: 0,
-        live: Liveness::Stills,
-        notes: 2,
-    })
+    // No picture: a tile is its words.
+    Some(Spec::of_row(&row, tiles, [150.0, 0.0], 0))
 }
 
 /// Switch row `id`'s drawing, where it has one: a row Off and On with a
@@ -308,29 +286,12 @@ fn switch_spec(model: &OptionsModel, id: &str, rows: &[OptionDef]) -> Option<Spe
         return None;
     }
     let tiles = (0..2)
-        .map(|i| Tile {
-            group: 0,
-            value: i,
-            label: row.values()[i].clone(),
-            note: art.line(i == 1),
-            picture: Picture::Drawn(super::options_cards_art::side(art, i == 1)),
+        .map(|i| {
+            let picture = Picture::Drawn(super::options_cards_art::side(art, i == 1));
+            Tile::of(row, i, art.line(i == 1), picture)
         })
         .collect();
-    Some(Spec {
-        title: row.label.clone(),
-        lead: row.description.clone(),
-        legend: String::new(),
-        groups: vec![Group {
-            id: id.to_string(),
-            heading: None,
-            chosen: row.index,
-        }],
-        tiles,
-        picture: SWITCH_PICTURE,
-        columns: 2,
-        live: Liveness::Stills,
-        notes: 2,
-    })
+    Some(Spec::of_row(row, tiles, SWITCH_PICTURE, 2))
 }
 
 /// An On/Off tile's picture: two side by side as large as the room
@@ -354,17 +315,7 @@ fn spec_in(model: &OptionsModel, id: &str, rows: &[OptionDef]) -> Option<Spec> {
         heading: None,
         chosen,
     };
-    let mut spec = Spec {
-        title: main.label.clone(),
-        lead: main.description.clone(),
-        legend: String::new(),
-        groups: vec![one(id, main.index)],
-        tiles: Vec::new(),
-        picture: [170.0, 186.0],
-        columns: 0,
-        live: Liveness::Stills,
-        notes: 2,
-    };
+    let mut spec = Spec::of_row(&main, Vec::new(), [170.0, 186.0], 0);
     // A showcase of the notes in `settings`' skin, the field alone, on a
     // layout the row is for: the dance skin's (a pump layout draws the
     // pump skin, whatever the tile chose: review 2, finding 4).

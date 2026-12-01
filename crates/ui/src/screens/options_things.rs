@@ -13,9 +13,7 @@
 //! the ones it opened before, step for step. A tap on a button along the
 //! card's foot presses that button at once, as before.
 
-use std::rc::Rc;
-
-use super::chooser::{Group, Liveness, Picture, Spec, Tile};
+use super::chooser::{Picture, Spec, Tile};
 use super::data::{OptionDef, OptionKind};
 
 /// A card of buttons' panel: `None` for a row that is not one, is read
@@ -48,29 +46,15 @@ pub fn spec(o: &OptionDef) -> Option<Spec> {
     let tiles = buttons
         .iter()
         .enumerate()
-        .map(|(i, b)| Tile {
-            group: 0,
-            value: i,
-            label: b.clone(),
-            note: String::new(),
-            picture: Picture::Drawn(Rc::new(|_, _, _| crate::look::quad("Words", [0.0, 0.0], [0.0; 4]))),
-        })
+        .map(|(i, _)| Tile::of(o, i, String::new(), Picture::words()))
         .collect();
-    Some(Spec {
+    let mut spec = Spec {
         title,
         lead,
-        legend: String::new(),
-        groups: vec![Group {
-            id: o.id.clone(),
-            heading: None,
-            // No action is "chosen": none ringed (the card's lit one is
-            // focused, `ChooserDialog::focusing`).
-            chosen: usize::MAX,
-        }],
-        tiles,
-        picture: [220.0, 0.0],
-        columns: 4,
-        live: Liveness::Stills,
-        notes: 2,
-    })
+        ..Spec::of_row(o, tiles, [220.0, 0.0], 4)
+    };
+    // No action is "chosen": none ringed (the card's lit one is focused,
+    // `ChooserDialog::focusing`).
+    spec.groups[0].chosen = usize::MAX;
+    Some(spec)
 }

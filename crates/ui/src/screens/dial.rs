@@ -25,10 +25,13 @@
 
 use std::rc::Rc;
 
-use ddi_actor::{Actor, Kind, Sprite};
+use ddi_actor::Actor;
 use ddi_l10n::msg::common;
 
-use super::chooser::{Area, ChoosePick, MovingFn, PAD, Still, StillPicture, Stills, live_source};
+use super::chooser::{
+    Area, ChoosePick, MovingFn, PAD, StillPicture, Stills, live_source, px, still_drawn,
+    still_waiting,
+};
 use super::{Env, frame, left};
 use crate::gesture::Gesture;
 use crate::hit;
@@ -222,15 +225,8 @@ impl DialDialog {
         if pw < 1.0 || ph < 1.0 {
             return;
         }
-        let p = make(self.value);
-        let still = Still {
-            source: self.source(self.value),
-            settings: p.settings,
-            phrase: p.phrase,
-            size: [(pw * k).round().max(1.0) as u32, (ph * k).round().max(1.0) as u32],
-            live: self.is_live(),
-            generated: p.generated,
-        };
+        let still =
+            make(self.value).request(self.source(self.value), px([pw, ph], k), self.is_live());
         if self.stills.stills.len() == 1 && self.stills.stills[0] == still {
             return;
         }
@@ -265,31 +261,25 @@ impl DialDialog {
                     } else {
                         self.source(v)
                     };
-                    let texture = cx.texture(&source, w.max(h) * self.area.zoom);
-                    let mut p = Actor::new(Kind::Sprite(Sprite::quad([w, h])));
-                    p.name = "Picture".into();
-                    if let Kind::Sprite(s) = &mut p.kind {
-                        s.texture = texture;
-                    }
-                    call(&mut p, "cornerradius", &[10.0]);
-                    parts.push(p);
-                    if let Some(over) = &make(v).over {
-                        let mut o = over(env, [w, h], cx);
-                        o.name = "Over".into();
-                        parts.push(o);
-                    }
-                }
-                None => {
-                    let mut wait = env.text(
-                        "Drawing",
-                        &ddi_l10n::msg::options::chooser_drawing(),
-                        13.0,
-                        400,
-                        "Faint",
+                    let shown = make(v);
+                    let (p, over) = still_drawn(
+                        env,
+                        &source,
+                        [w, h],
+                        w.max(h) * self.area.zoom,
+                        10.0,
+                        shown.over.as_ref(),
+                        cx,
                     );
-                    call(&mut wait, "maxwidth", &[w - 16.0]);
-                    parts.push(wait);
+                    parts.push(p);
+                    parts.extend(over);
                 }
+                None => parts.push(still_waiting(
+                    env,
+                    &ddi_l10n::msg::options::chooser_drawing(),
+                    13.0,
+                    w - 16.0,
+                )),
             },
         }
         let mut f = frame("DialPicture", parts);
