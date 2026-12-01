@@ -57,17 +57,7 @@ fn settings_address(hash: &str) {
         Some(q) => format!("#/settings?{q}"),
         None => "#/settings".to_string(),
     };
-    let Some(history) = web_sys::window().and_then(|w| w.history().ok()) else {
-        return;
-    };
-    let state = history_state();
-    let mut t = trail();
-    if let Some(last) = t.routes.last_mut() {
-        *last = next.clone();
-    }
-    put_trail(&state, &t);
-    let _ = history.replace_state_with_url(&state, "", Some(&next));
-    history_changed();
+    replace_here(&next);
 }
 
 /// The current entry's address replaced by `next`, its way back kept (the
