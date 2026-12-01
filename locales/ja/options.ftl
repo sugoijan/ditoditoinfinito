@@ -1028,6 +1028,6 @@ options-explain-emotes-twitch = Twitchのエモートだけです。
 options-explain-emotes-others = チャンネルの7TV、BetterTTV、FrankerFaceZのエモートも出ます。
 options-explain-full-remove = 使われていないいちばん古い曲が外れて、場所を空けます。
 options-explain-full-refuse = 曲が外されるまで、新しい曲は追加できません。
-options-explain-bans-off = ルームのリンクを持つ人はだれでも入れます。
+options-explain-bans-off = Twitchを理由に入れなくなる人はいません。
 options-explain-bans-bans = あなたのチャンネルでBANされた人は入れません。
 options-explain-bans-blocks = あなたのチャンネルでBANされた人と、あなたがブロックした人は入れません。

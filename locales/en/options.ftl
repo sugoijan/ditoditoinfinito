@@ -2069,6 +2069,6 @@ options-explain-emotes-others = The channel's 7TV, BetterTTV and FrankerFaceZ em
 options-explain-full-remove = The oldest song not in use goes to make room.
 options-explain-full-refuse = A new song is refused until one is removed.
 # A room's Twitch bans (and When you host's): Off, Bans, Bans and blocks.
-options-explain-bans-off = Anyone with the room's link may come in.
+options-explain-bans-off = Nobody is kept out for Twitch.
 options-explain-bans-bans = People banned on your channel are kept out.
 options-explain-bans-blocks = People banned on your channel or blocked by you are kept out.
