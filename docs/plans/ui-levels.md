@@ -1020,6 +1020,9 @@ Colors next).
   hand's place, drawn as boxes.
 - **Pump arrows**: as Arrows, on Pump single.
 
+Every line of this list is built (rounds CH5 and ST5; the table in
+section 20 and section 25 say how each came out).
+
 ## 5. The hidden settings screen
 
 **What it is for**: switches for developing and testing the game,
@@ -2379,10 +2382,10 @@ submission, kept by look, palette and size; no skin, no field preview).
 | Cursor | built (CH5) |
 | Appearance and Lane cover | built (CH5): stills of the field alone, the focused tile live (Lane cover's four all live), not miniatures |
 | Pump arrows | built (CH5) |
-| Background frame | not built |
-| Opponents' fields | not built |
-| Chat style | not built |
-| Field + hand layout | not built |
+| Background frame | built (ST5, section 25): the generated background's still on a wide screen, the frame's shape lit and the rest darkened |
+| Opponents' fields | built (ST5): drawings of the 2D pass, twelve a side or four, not stills |
+| Chat style | built (ST5): both tiles moving, drawings of the 2D pass |
+| Field + hand layout | built (ST5): the screen, the field and the hand's frame, drawn |
 
 **What it costs** (desktop offscreen on the test build, dependencies
 optimized, our crates at `opt-level` 1; this Mac under other work, load
@@ -3140,3 +3143,180 @@ the clips, the costs); the web walk `target/scratch/mp/st/walks/dials.mjs`.
 - *Question*: a two-sided row's card shows its Off side unstruck (Reverse
   Off: arrows rising), every presence row's Off faded and struck. Strike
   them all?
+
+## 25. Settings: the Explained choosers, the last pictures, lists and actions (round ST5)
+
+The fifth and last round of the redesign the maintainer approved on
+2026-12-01 (the proposal's "Five kinds of chooser": Mock E, Explained,
+and "Things"; the rest of section 4.5). The direction stands: the
+chooser is the one way a setting is set, a tile shows what the setting
+changes and nothing else, and a chooser's kind, framing and liveness are
+its entry's (`options_choosers::kind`: `Explained` and `Pictures` join
+`Switch` and `Dial`, all Settings' alone: the start prompt's rows step
+as before). Every row keeps its id, words, values, level and effect
+(`options_rows_tests.rs`'s record unchanged); the per-choice sentences
+are new messages (`options-explain-*`, English and a Japanese draft).
+
+**Explained** (`options_explained.rs`; its drawings
+`options_explained_art.rs`). A tile a choice: a small diagram of what it
+means, a drawing of the 2D pass, or none where it would only repeat the
+sentence (`Diagram::None`); the value's name; under it one plain
+sentence, on as many lines as it needs (`chooser::Spec::notes`, four,
+five for a room's rules, whose lines are long). The sentence is the
+row's own words for that choice where it has them (a room's rules and
+settings: the lines the Rules pop-up and Host options said under each,
+`options_room::explains`; the announcer's "Imported"), else a message
+of its own. The chooser's lead is the row's description, but for a room
+rule whose description is the chosen value's sentence, which the tiles
+now say each (its further lines alone). A pick sets the row and closes,
+as every chooser of one strip; in This room it is held for the bar. A
+card shows its diagram in its own shape within the card's picture
+(`options_choosers::current_in`), or its words where there is none.
+
+| Row | Diagram (true to what) |
+|---|---|
+| Timing difficulty (`ddi.difficulty`, a room's and When you host's `*.difficulty`) | the windows around the beat, a band a tier in DDI's colors, from the ruleset's own judge table at each difficulty (`ddi::ruleset`), one scale for the three; under them a life bar with the share a miss takes in red (`LIFE_MISS × loss_factor`) |
+| Judge difficulty, Ruleset, Dancing☆Onigiri's Judge range | the same windows from each choice's ruleset (`presets::by_id` with the player's StepMania and DDI options; `danoni::ruleset`), in its palette |
+| Turn | the chart's arrows in four colors above, and where each comes below (the engine's `transform::lane_map` for the player's style; Shuffle one such order, its lines faint) |
+| Scroll action | one lane, notes a beat apart in time drawn where `ScrollAction::adjust` puts them, faint marks where one steady speed would |
+| Holds | a hold with its judgment at its end, or at ticks while held (By game: both, Pump's ticked) |
+| Life (`life_type`), Battery lives | a bar, or the lives (one gone) |
+| Fail, a room's When life runs out | the song's line and the life emptying: stopped there, failed and played on, filled again and passed, never failed (Play on as delayed, Out as at once) |
+| Score display | the number as a play shows it (a score, a percent) |
+| Chart ratings | the radar each comes with (five spokes, seven, eight) |
+| Without center | a song's Single charts by difficulty, and the Pump-made ones added (none, where it has none, every one) |
+| Room songs ahead | the room's list, the songs fetched ahead lit (all, eight, none) |
+| Twitch chat in rooms, Show my Twitch chat | the chat behind the lanes: nothing, emotes, emotes and messages |
+| Emotes from | one set of emotes, or four |
+| Reduced motion | the device, a card standing, a card sliding in |
+| A room's Charts | a song's charts as rungs, the chart picked all along or up and down with the play |
+| Points | what each place of a stage of 36 earns, from the room's own table (`TopBiased::awards`) |
+| Song choice | the host picking one song; each player choosing, one drawn |
+| Repeats | five stages' songs as letters under each rule |
+| If the host leaves | the hosting passed on, or the room closed |
+| Who can add songs | a plus over who may: the hosts, or everyone |
+| When the list is full | the oldest lifted out and the new one in, or the new one refused |
+| Twitch bans | the room's door: nobody kept out, the banned, the banned and the blocked |
+| Attack policy (`room.policy`) | you and three rivals, your attack to whom the policy picks |
+
+Words alone (a diagram would only repeat the sentence): Charts with
+their own speed (the difference is a number), Rules for each chart,
+Life difficulty (seven levels of a drain), DDR gauge (fourteen gauges, a
+sentence each), Dancing☆Onigiri's Gauge (each gauge's numbers from
+danoniplus's table in words) and Excessive, Background videos, the
+announcer (where each comes from), Language (the tile is its name in its
+own language; the first says it follows the device) and Graphics (the
+same game drawn either way). A number that says itself has no sentence
+(Battery lives, Judge and Life difficulty but their ruleset's own level
+and Justice).
+
+**The last choosers of pictures** (`options_pictures.rs`, `Kind::Pictures`):
+
+| Row | Tiles | Drawn by | Live |
+|---|---|---|---|
+| Background frame | a generated background (the player's look, else the default one) on a wide screen, the frame's shape lit and the rest darkened as a play shows it blurred; Automatic a dashed 4:3 (most songs' pictures) | still (`StillPicture::generated` with a drawing over it, as the Generated background chooser's) | no |
+| Opponents' fields | a Battle stage's screen: your field and twelve small fields a side, or four | 2D pass | no |
+| Chat style | emotes and messages crossing from the right, or falling, behind the field | 2D pass (`Picture::Moving`) | both (stills under reduced motion) |
+| Field + hand layout | the screen, the field where the layout puts it and the hand's frame (`Settings::hand_frame`) | 2D pass | no |
+| Field position | the screen and the field at `FieldPlace::center` | 2D pass | no |
+| Bindings for | the style's targets in its lanes' shapes (the touch controls' glyphs) | 2D pass | no |
+| A controller's Button hints | its four face buttons in that family's art, where the families differ (the hints' atlas; Auto the family detected) | 2D pass | no |
+
+The wide screen of Background frame's tiles is about a phone held
+sideways (2.17:1): on a 16:9 screen 16:9 and the whole screen look the
+same, which the tiles would then not show.
+
+**Lists and actions** (`options_things.rs`). A card of two buttons or
+more (Keyboard, each lane's keys, each controller and its lanes, Play
+history, Song folders, the plugins' folder, the Autoplay demo…) opens
+the way every card opens, Enter, a confirm or a tap on it, into the
+chooser's frame over Settings: its name as the title, its state (the
+card's note: bound or not, which keys, how many plays) and what it does
+as the lead, Close, the chooser's keys in the footer, a tile an action,
+the card's lit one focused and none ringed. A pick closes it and presses
+that button as the card's own did, in the same press
+(`options::THINGS_PRESS`, broadcast to the screen once the panel goes,
+so a browser still lets it start a sound, a picker or a page and what it
+opens comes over Settings): the bind flow and its capture, the key and
+control dialogs, the questions (reset, the history's), the pages and
+the pickers are the ones they were, step for step. A card of one action
+(Calibration, a reset, Remove, the announcer studio, Read, the sample,
+Judge again, CPU opponents' Change…, Keep as my defaults, the token's
+Set…) opens what that action opens at once, as it did: a panel of one
+tile would be a press more for nothing. A tap on a button along a card's
+foot presses that button at once, as before; the count's strip and This
+room's bar keep their buttons along them. The questions and dialogs the
+actions open keep their own look (the dialog's panel, title and
+buttons: changing them is changing a flow's look the brief kept).
+
+**Volume's dial** says its meaning once: where no preview can play here
+the line under the number is gone (the description over the dial says
+what the volume is); "No sound at all." at 0 and the preview's line
+where one plays stay.
+
+**The backlog's end** (`options_tests::picture_backlog`, printed with
+`--ignored`): of the rows at Advanced in every recorded world, 27 open
+an Explained chooser with diagrams, 10 one of words alone, 23 a chooser
+of pictures (7 of them this round's), 18 a dial, 27 an On/Off chooser,
+13 a panel of actions, 19 do their one action, 7 only say something
+(a controller's Start and Back, Controllers on a shell without them,
+Sharing's server, shares and what a share is, Twitch access while it has
+nothing to do); one alone opens the interim chooser of words: an
+announcer pack's own parameter (Mood), whose choices the pack names
+itself, as its own tags flip in place. This room's rows (not in a
+recorded world) open Explained choosers too.
+
+**What it costs** (desktop offscreen, the test build, `costs` in
+`settings_explained_offscreen`, `DDI_ST5_COSTS=1`; load average 7 to 11):
+every new chooser is drawn at once (a drawing) or, Background frame,
+from its four stills in 5–11 ms once the session's music excerpt is
+analyzed (its first opening asks the analysis, about 0.2 s on its
+thread, as the Generated background chooser does); a frame open
+2.0–4.3 ms (p95 2.3–5.0) at 1280×720, 1688×780 and 780×1688; Chat
+style's two moving tiles 2.3–4.3 ms. The browsers' numbers are in the
+round's note (`target/scratch/mp/st/NOTE.md`, "Round 5").
+
+**Tests.** `options_tests::every_explained_row_opens_a_tile_a_choice_with_its_sentence`
+(every Explained row in every recorded world, a tile a choice with its
+sentence, its card's picture where it has a diagram, the start prompt's
+rows untouched), `a_cards_picture_is_its_choosers_still_a_drawing_or_its_words`
+(Field position drawn, Background videos words), the earlier tests that
+pressed a card of several buttons by Enter now through its panel
+(`Rig::press_lit`), the plugins' test the same; the `qps-ploc` walk over
+every Explained chooser, chooser of pictures and panel of actions in the
+fullest worlds; the room's pins moved (This room's cards draw their
+diagrams); desktop's `settings_explained_offscreen` (every Explained and
+picture chooser under DDI, StepMania's and Dancing☆Onigiri's rules,
+five in Japanese and at the phone shapes, each panel of actions and each
+question a card opens, the cards at both levels, the clips, the costs)
+and `room_settings_offscreen::this_rooms_explained_choosers` (This
+room's eleven, nothing changed by looking); the web walk
+`target/scratch/mp/st/walks/explained.mjs`.
+
+**Choices made where the brief left them** (each a line or two to
+change):
+
+- A card of one action opens what it opens at once; a panel only where
+  there is a choice of actions.
+- Words alone for the rows listed above, each for its reason.
+- The windows drawn as bands, the narrowest tallest, on one scale for a
+  chooser's tiles; no numbers (a technical number is Advanced's, and the
+  bands show the proportion).
+- Points drawn for a stage of 36 (where the three choices differ; at
+  eight or fewer they are the same, which the row's note says).
+- Background frame on a wide screen (above).
+- The panel of actions focuses the card's lit button and rings none.
+
+**Not done, and questions.**
+
+- *Question*: a card of one action opens it at once; should it open a
+  panel of one too, so that every card of actions opens the same way?
+- *Question*: the dialogs an action opens (the questions, the bind flow)
+  keep their look; restyle them as the chooser (full area, Close) too?
+- *Question*: Background frame's tiles on a wide screen; on the
+  player's own screen's shape instead (where 16:9 and Whole screen are
+  the same on a 16:9 display)?
+- The cards of Explained rows draw the diagram in the card's 66-wide
+  picture: the wide ones (the windows, the room's rules) are small there.
+- Upright, a tall Explained tile (Scroll action) is shrunk to the room's
+  floor and scrolled; held sideways its top shows only when scrolled to.

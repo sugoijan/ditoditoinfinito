@@ -818,7 +818,16 @@ so.
   row's own sample played at the level shown) and an On/Off chooser of
   two drawn tiles for every On/Off row with a drawing (each card the
   same art, faded and struck when Off), the home's tiles a drawing of a
-  current choice; the other open questions waiting.
+  current choice; and section 25, round ST5 (2026-12-01): an Explained
+  chooser for the rules and choices that need a sentence (a tile a
+  choice, a small diagram drawn from the rules' own numbers, or none
+  where it would only repeat the sentence, and the choice's sentence),
+  the last choosers of pictures (Background frame, Opponents' fields,
+  Chat style, Field + hand layout, with Field position, Bindings for and
+  a controller's Button hints), and a card of several actions opening a
+  panel of them in the chooser's frame: no row but an announcer pack's
+  own parameters opens the interim chooser of words; the other open
+  questions waiting.
   An inventory of every option (126 kinds of row,
   93 stored settings) and of 52 places outside Options with the genre's
   jargon or technical detail; a rule sorting them into Basic (the

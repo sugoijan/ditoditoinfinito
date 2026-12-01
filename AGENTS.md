@@ -600,9 +600,24 @@ Rust and the browser are implementation details, not advertised features.
   shell, `options_shell::dial_host`; an On/Off row's two tiles, each its
   side's drawing and line, `options_cards_art::switch`,
   `options_switch_art.rs`, a row with no drawing flipping in place,
-  `options_tests::FLIPS`; the start prompt's rows step as before,
+  `options_tests::FLIPS`; since round ST5 a rule or a choice that needs
+  a sentence an Explained chooser, `options_explained.rs`, a tile a
+  choice with a small diagram of the 2D pass (`options_explained_art.rs`:
+  the windows from the ruleset's own judge table, the engine's lane map
+  and scroll action, the room's award table…) or none where it would say
+  nothing more (`Diagram::None`), and its sentence (the row's own words
+  for that value where it has them, a room's rules' lines, else
+  `options-explain-*`); Background frame, Opponents' fields, Chat style,
+  Field + hand layout, Field position, Bindings for and a controller's
+  Button hints choosers of pictures, `options_pictures.rs`; a card of
+  several buttons a panel of its actions in the chooser's frame,
+  `options_things.rs`, a pick pressing that button as the card did,
+  `options::THINGS_PRESS`, a card of one action opening what it opens;
+  an announcer pack's own parameters alone still the chooser of words,
+  `options_tests::picture_backlog`; the start prompt's rows step as before,
   `options_choosers::spec`; while one is up the footer's keys are its,
-  `OptionsScreen::chooser_footer`, `docs/plans/ui-levels.md` section 24); the chooser over the whole area between the
+  `OptionsScreen::chooser_footer`, `docs/plans/ui-levels.md` sections 24
+  and 25); the chooser over the whole area between the
   header and the footer, the field preview covered and not drawn
   (round CH3); the start prompt's play options' rows open the same
   choosers over the prompt, by the same presses, a pick this play's
@@ -3259,12 +3274,14 @@ returns to the home. A section's settings are cards in bands (round ST2,
 22): the arrows move between the cards by where they are, minus and plus
 (the number pad's, a controller's triggers, `Input::Step`) step the focused
 card, Enter, a confirm or a tap opens it (its chooser, a number's dial,
-an On/Off row's two drawn tiles, its choices as tiles of words, a switch
-with no drawing flipped in place, a button pressed: round ST4); a card
-shows its choice's still (`options_choosers::current_in`), its dial's
+an On/Off row's two drawn tiles, an Explained row's tiles with their
+sentences, a switch with no drawing flipped in place, a card of several
+actions their panel and a card of one its action: rounds ST4 and ST5); a
+card shows its choice's still (`options_choosers::current_in`), its dial's
 picture, a drawing (`options_cards_art.rs`, `options_switch_art.rs`: every
 On/Off row's thing, faded and struck through when Off, or its Off side
-where Off is a thing of its own) or its value in words. No field preview beside the
+where Off is a thing of its own; an Explained row's diagram,
+`options_explained_art.rs`) or its value in words. No field preview beside the
 cards: P (the footer's Preview link, a phone's Preview button) shows it
 over the whole area with every setting applied, its Left and Right (P,
 Shift+P) changing the layout it shows, Back closing it, on both shells.
