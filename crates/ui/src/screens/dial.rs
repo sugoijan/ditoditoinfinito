@@ -371,16 +371,13 @@ impl DialDialog {
                 continue;
             }
             last = sx + half;
-            // Its name, and under it a plate a tap takes.
-            out.push(quad_at(
-                &format!("Stop{k}"),
-                [half * 2.0, 22.0],
-                [0.0, 0.0, 0.0, 0.004],
-                [sx, 26.0],
-            ));
-            let mut t = env.text(&format!("StopName{k}"), &name, 13.0, 600, "Muted");
-            call(&mut t, "xy", &[sx, 26.0]);
-            out.push(t);
+            // Its name over a plate, together the stop a tap takes (a
+            // press on either is inside `Stop<k>`).
+            let plate = quad_at("StopPlate", [half * 2.0, 22.0], [0.0, 0.0, 0.0, 0.004], [0.0, 0.0]);
+            let t = env.text("StopName", &name, 13.0, 600, "Muted");
+            let mut stop = frame(&format!("Stop{k}"), vec![plate, t]);
+            call(&mut stop, "xy", &[sx, 26.0]);
+            out.push(stop);
         }
         let mut knob = quad("Knob", [16.0, 30.0], env.color("Text"));
         call(&mut knob, "cornerradius", &[6.0]);
@@ -742,24 +739,8 @@ impl Screen for DialDialog {
                 self.step(by, root, cx);
                 Handled::Yes
             }
-            // A stop's name tapped: that stop.
-            Input::Pointer {
-                target: Some(t),
-                gesture: Gesture::Tap,
-                ..
-            } if t.name.strip_prefix("Stop").is_some_and(|k| k.parse::<usize>().is_ok()) => {
-                if let Some(&s) = t
-                    .name
-                    .strip_prefix("Stop")
-                    .and_then(|k| k.parse::<usize>().ok())
-                    .and_then(|k| self.spec.stops.get(k))
-                {
-                    cx.focus("Track");
-                    self.set(s, root, cx);
-                }
-                Handled::Yes
-            }
-            // The track pressed, dragged or tapped: the value there.
+            // The track pressed, dragged or tapped: the value there; a
+            // stop's name pressed or tapped, that stop.
             Input::Pointer {
                 target,
                 gesture,

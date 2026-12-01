@@ -3279,8 +3279,10 @@ fn an_offsets_dial_says_what_its_number_means_and_its_track_takes_taps() {
     r.h.tap_at(PointerKind::Mouse, [(x0 + x1) / 2.0, (y0 + y1) / 2.0]);
     r.h.run(0.1);
     assert_eq!(dial(&r).unwrap().value, 500);
-    // A finger's press on the last stop's name (+250 ms), held a moment.
-    let at = r.h.centre("Stop4");
+    // A finger's press on the last stop's name (+250 ms), held a moment,
+    // a little left of its middle: the stop, not the track under it.
+    let [x, y] = r.h.centre("Stop4");
+    let at = [x - 8.0, y];
     r.h.pointer(2, PointerKind::Touch, PointerPhase::Down, at);
     r.h.run(0.3);
     r.h.pointer(2, PointerKind::Touch, PointerPhase::Up, at);
