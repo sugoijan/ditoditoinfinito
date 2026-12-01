@@ -482,3 +482,104 @@ fn not_during_a_play_and_from_the_results() {
     assert!(ui.open_settings(true));
     assert_eq!(opened.get(), 1);
 }
+
+/// Round ST1b's pictures (`DDI_OFFSCREEN_PPM`): the start menu with
+/// Freeplay and Battle at a wide window and an upright phone, the Battle
+/// home, Settings' home and its Battle section, in English and Japanese;
+/// and the Battle names checked on the screens.
+#[test]
+fn the_modes_named() {
+    common::indexes();
+    let Some(adapter) = common::gpu::adapter_or_skip() else {
+        return;
+    };
+    let (device, queue) = gpu::device(&adapter).unwrap();
+    let mut gpu = Gpu::new(device, queue, FORMAT);
+    for lang in ["en", "ja"] {
+        assert!(ddi_l10n::set_language(lang));
+        settings_at(Level::Advanced, lang);
+        let (freeplay, battle) = if lang == "en" {
+            ("Freeplay", "Battle")
+        } else {
+            ("フリープレイ", "バトル")
+        };
+        assert_eq!(ddi_l10n::msg::start::singleplayer().as_str(), freeplay);
+        assert_eq!(ddi_l10n::msg::start::multiplayer_open().as_str(), battle);
+        assert_eq!(ddi_l10n::msg::room::home_title().as_str(), battle);
+        assert_eq!(ddi_l10n::msg::options::section_multiplayer().as_str(), battle);
+        for size in [[1280, 720], [780, 1688]] {
+            let fold: ddi_ui::dev_widgets::FoldFn = Rc::new(|s: &str| s.to_string());
+            let (mut ui, env, _) = ddi_desktop::shell::theme_ui("start", fold);
+            let ratio = if size[0] < size[1] { 2.0 } else { 1.0 };
+            let css = [size[0] as f32 / ratio, size[1] as f32 / ratio];
+            ui.handle(UiEvent::Resize { size: css, ratio });
+            ui.set_design(ddi_ui::screens::design_for(&*env.look, css));
+            let mut w = Window {
+                ui,
+                env,
+                size,
+                clip: None,
+            };
+            w.frames(&mut gpu, 40);
+            w.key(&mut gpu, "ArrowDown", "ArrowDown");
+            w.frames(&mut gpu, 10);
+            assert!(w.ui.actor("Singleplayer").is_some());
+            w.shot(&mut gpu, "start-freeplay", lang);
+        }
+        // The Battle home.
+        let fold: ddi_ui::dev_widgets::FoldFn = Rc::new(|s: &str| s.to_string());
+        let (mut ui, env, _) = ddi_desktop::shell::theme_ui("multiplayer", fold);
+        ui.handle(UiEvent::Resize {
+            size: [1280.0, 720.0],
+            ratio: 1.0,
+        });
+        let mut w = Window {
+            ui,
+            env,
+            size: [1280, 720],
+            clip: None,
+        };
+        w.frames(&mut gpu, 40);
+        w.shot(&mut gpu, "battle-home", lang);
+        // Settings' home and its Battle section.
+        let mut w = settings_window(&mut gpu, [1280, 720]);
+        w.shot(&mut gpu, "settings-home", lang);
+        for _ in 0..8 {
+            if w.env.state.borrow().section == "Multiplayer" {
+                break;
+            }
+            w.key(&mut gpu, "Tab", "Tab");
+            w.frames(&mut gpu, 2);
+        }
+        w.key(&mut gpu, "Enter", "Enter");
+        w.until(&mut gpu, "the Battle section", |env| {
+            env.state.borrow().view_is_section("Multiplayer")
+        });
+        w.shot(&mut gpu, "settings-battle", lang);
+        // A first heading with its room (Gameplay's, cut before in ja).
+        w.key(&mut gpu, "Escape", "Escape");
+        w.until(&mut gpu, "the home", |env| env.state.borrow().options_view == "home");
+        for _ in 0..8 {
+            if w.env.state.borrow().section == "Gameplay" {
+                break;
+            }
+            w.key(&mut gpu, "Tab", "Tab");
+            w.frames(&mut gpu, 2);
+        }
+        w.key(&mut gpu, "Enter", "Enter");
+        w.until(&mut gpu, "Gameplay", |env| env.state.borrow().view_is_section("Gameplay"));
+        w.shot(&mut gpu, "section-gameplay-0", lang);
+    }
+    let _ = ddi_l10n::set_language("en");
+}
+
+/// The theme's state on a section of Settings.
+trait SectionView {
+    fn view_is_section(&self, id: &str) -> bool;
+}
+
+impl SectionView for ddi_ui::screens::ThemeState {
+    fn view_is_section(&self, id: &str) -> bool {
+        self.options_view == "section" && self.section == id
+    }
+}
