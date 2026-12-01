@@ -81,12 +81,16 @@ jobs:
       # fixture), built for the browser's architecture and run under
       # Node's WASI (.cargo/config.toml's runner, tools/wasi-run): the web
       # build is wasm32 with the same floating point and the same code.
-      # Only the session's tests are built for the target.
+      # Only the session's tests are built for the target. So too the
+      # battle planner's digests over the bundled songs and its reading of
+      # shared songs (crates/battle-plan/tests): the room's server makes
+      # stages' plans in wasm, which every device must agree with.
       - name: The CPUs play alike on wasm32
         run: |
           rustup target add wasm32-wasip1
           node --version
           cargo test -p ddi-session --target wasm32-wasip1 --lib cpus::tests -- --test-threads=1
+          cargo test -p ddi-battle-plan --target wasm32-wasip1 --test digests --test share -- --test-threads=1
 
   # The desktop shell on the three systems it is for, with and without
   # background movies (the `video` feature: the sandboxed FFmpeg helper,

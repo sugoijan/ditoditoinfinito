@@ -22,3 +22,7 @@ ddi-room.workspace = true
 ddi-share-protocol.workspace = true
 serde.workspace = true
 serde_json.workspace = true
+
+[dev-dependencies]
+# A SWF whose zlib inflates far (`examples/measure.rs`).
+miniz_oxide.workspace = true

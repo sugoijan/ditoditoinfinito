@@ -14,6 +14,7 @@
 //! and the server must agree on it.
 
 mod rules;
+pub mod share;
 
 pub use rules::{PlanRules, StageOf, changed_tag, ddi_options, play_changed};
 

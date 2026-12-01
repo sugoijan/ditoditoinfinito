@@ -5,7 +5,9 @@
 //! bundled songs' battle plan digests before the planner moves") and is
 //! read here unchanged: the move changed no plan. A change that moves any
 //! of them must raise the room model's revision.
-//! `DDI_WRITE_PLAN_DIGESTS=1` writes the file again.
+//! `DDI_WRITE_PLAN_DIGESTS=1` writes the file again. It holds under WASI
+//! too (`cargo test -p ddi-battle-plan --target wasm32-wasip1 --test
+//! digests`): the plans the room's server makes in wasm are the devices'.
 
 use ddi_battle_plan::{PlanRules, changed_tag, plan};
 use ddi_chart::Song;
@@ -76,29 +78,51 @@ fn fixture_rules() -> Vec<(&'static str, PlanRules)> {
     ]
 }
 
+/// The bundled songs' simfiles, compiled in (the test runs under WASI
+/// too, with no files: the plans the room's server makes in wasm are the
+/// devices').
+const BUNDLED: [(&str, &str, &[u8]); 4] = [
+    ("beatucada", "ssc", include_bytes!("../../../assets/songs/beatucada/Beatucada.ssc")),
+    ("into-my-dream", "ssc", include_bytes!("../../../assets/songs/into-my-dream/Into My Dream.ssc")),
+    (
+        "some-things-must",
+        "ssc",
+        include_bytes!("../../../assets/songs/some-things-must/Some Things Must (OutFox Edit).ssc"),
+    ),
+    ("sweeteners", "ssc", include_bytes!("../../../assets/songs/sweeteners/Sweeteners.ssc")),
+];
+
 /// The bundled songs, read as the library reads them (their generated
 /// chart versions among their charts), by folder.
 fn bundled() -> Vec<(String, Song)> {
+    BUNDLED
+        .iter()
+        .map(|(name, ext, bytes)| {
+            let text = String::from_utf8_lossy(bytes).into_owned();
+            (name.to_string(), ddi_library::scan::parse_simfile(&text, ext).unwrap())
+        })
+        .collect()
+}
+
+/// [`BUNDLED`] is every bundled song's simfile (natively, where the
+/// folders can be read).
+#[cfg(not(target_os = "wasi"))]
+#[test]
+fn every_bundled_song_is_in_the_fixture() {
     let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../assets/songs");
-    let mut songs = Vec::new();
+    let mut found = Vec::new();
     for folder in std::fs::read_dir(&dir).unwrap() {
         let folder = folder.unwrap().path();
         for file in std::fs::read_dir(&folder).unwrap() {
-            let file = file.unwrap().path();
-            let ext = file
-                .extension()
-                .and_then(|e| e.to_str())
-                .unwrap_or("")
-                .to_ascii_lowercase();
+            let ext = file.unwrap().path().extension().and_then(|e| e.to_str()).unwrap_or("").to_ascii_lowercase();
             if ext == "ssc" || ext == "sm" {
-                let text = String::from_utf8_lossy(&std::fs::read(&file).unwrap()).into_owned();
-                let name = folder.file_name().unwrap().to_string_lossy().into_owned();
-                songs.push((name, ddi_library::scan::parse_simfile(&text, &ext).unwrap()));
+                found.push(folder.file_name().unwrap().to_string_lossy().into_owned());
             }
         }
     }
-    songs.sort_by(|a, b| a.0.cmp(&b.0));
-    songs
+    found.sort();
+    let listed: Vec<String> = BUNDLED.iter().map(|(n, _, _)| n.to_string()).collect();
+    assert_eq!(found, listed);
 }
 
 /// Every plan the fixture names, as one line each: the song's folder, the
@@ -131,11 +155,12 @@ fn the_bundled_songs_plans_have_the_fixtures_digests() {
     let lines = fixture_lines();
     assert!(lines.len() > 200, "{} plans", lines.len());
     let text = lines.join("\n") + "\n";
-    let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/digests.tsv");
+    #[cfg(not(target_os = "wasi"))]
     if std::env::var_os("DDI_WRITE_PLAN_DIGESTS").is_some() {
+        let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/digests.tsv");
         std::fs::write(&path, &text).unwrap();
     }
-    let fixture = std::fs::read_to_string(&path).unwrap();
+    let fixture = include_str!("digests.tsv");
     for (want, got) in fixture.lines().zip(text.lines()) {
         assert_eq!(got, want, "a plan's digest moved");
     }

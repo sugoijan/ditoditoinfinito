@@ -1,0 +1,365 @@
+//! A stage's battle plan from a room's shared song (round SP,
+//! `docs/plans/multiplayer-online-play.md`, "Who makes the plan"): what the
+//! room's server runs between its I/O. The share lists the song's record
+//! (its library entry, which names its chart file) and its files with
+//! their sizes; the server fetches the one file the plan reads
+//! ([`chart_file`]), bounded before anything is read, and hands its bytes
+//! here ([`plan_from_chart`]), which reads it with the library's own
+//! readers (a simfile with its generated chart versions, as
+//! `ddi_library::scan::parse_simfile` reads it on a device; an FFR level;
+//! a Dancing☆Onigiri work stored with its fields), finds the stage's chart
+//! by its digest and plans it.
+//!
+//! The share's content is untrusted: every size is bounded before it is
+//! read ([`MAX_CHART_BYTES`], [`MAX_WORK_BYTES`]), the song's work before it is planned
+//! ([`MAX_SONG_CHARTS`], [`MAX_PLAN_NOTES`]), and every failure is a
+//! [`Refusal`], never a panic. A reader older or newer than a device's
+//! finds no chart of the device's digest ([`Refusal::NoChart`]), which the
+//! room takes as "no plan" and opens its offers.
+//!
+//! The parsed song ([`read_song`]) is what a later check of a report
+//! against the chart would read again: nothing of it is kept here.
+
+use ddi_chart::Song;
+use ddi_library::manifest::ManifestEntry;
+use ddi_library::path::RelPath;
+use ddi_room::ContentId;
+use ddi_room::live::plan::BattlePlan;
+use ddi_share_protocol::ShareSongDoc;
+
+use crate::PlanRules;
+
+/// The largest chart file read (bytes, as listed and as fetched): a
+/// simfile, or an FFR level's text. A simfile of many charts is a few
+/// hundred kilobytes; reading one of this size of the densest notes takes
+/// about 36 MiB at its peak (`examples/measure.rs`). Anything larger is
+/// refused before a byte of it is read.
+pub const MAX_CHART_BYTES: u64 = 4 * 1024 * 1024;
+
+/// The largest Dancing☆Onigiri work's song stored with its fields
+/// (`chart.danoni`): its import takes about sixty bytes a byte at its
+/// peak, so a smaller bound than a simfile's. A work's fields are tens to
+/// a few hundred kilobytes.
+pub const MAX_WORK_BYTES: u64 = 512 * 1024;
+
+/// The most work a plan may take: its charts' notes times the stage's
+/// checkpoints and the timing events of the busiest of their timings.
+/// The placement looks over the notes for each of its slots (a slot a
+/// checkpoint), and each second worked out walks the timing's events
+/// before it, so the plan's time grows with both products: a single chart
+/// of 20,000 notes over 625 checkpoints (12.5 million) is planned in about
+/// 0.14 s natively, 40,000 over 1,250 in 0.55 s (`examples/measure.rs`).
+/// A ten-minute marathon's five charts are about six million.
+pub const MAX_PLAN_WORK: usize = 24_000_000;
+
+/// The most charts a song read may have (its generated versions
+/// included): far above any real song (a bundled one has 38 with its
+/// versions), a bound on the digests worked out to find the stage's.
+pub const MAX_SONG_CHARTS: usize = 512;
+
+/// The most notes the plan's charts (the stage's chart, and under Charts:
+/// Adaptive every rung its ladder may take) may have together: a bound on
+/// the placement's work and on the ladder's, which plans each rung as a
+/// CPU plays it (`ddi_engine::cpu::planned_ladder`, about a kilobyte a
+/// note at its peak). A two-minute song's five charts are a few thousand
+/// notes; ten minutes of a marathon's, under twenty thousand.
+pub const MAX_PLAN_NOTES: usize = 40_000;
+
+/// The most timing events (BPM changes, stops, delays and warps) the
+/// timing of any of the plan's charts may have: each time a note's or a
+/// checkpoint's second is worked out the events before it are walked
+/// (`ddi_chart::TimingMap::seconds_at`), so the plan's work grows with
+/// their product. A gimmick chart has a few hundred.
+pub const MAX_TIMING_EVENTS: usize = 2_048;
+
+/// The most rungs Adaptive's ladder may be offered
+/// (`ddi_engine::ladder::below` and `above`, before the CPU plans them):
+/// a real song's single charts are a handful of slots, a few Edits each.
+pub const MAX_RUNGS: usize = 16;
+
+/// Why a shared song gave no plan: the room's server then answers "no
+/// plan" and the room's offers open (`plan-offers-v2`).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Refusal {
+    /// The share has no song, or its record names no entry.
+    NoSong,
+    /// The file the entry names is not in the share (or could not be
+    /// fetched).
+    FileMissing { path: String },
+    /// The file is larger than its kind's bound ([`ChartFile::max`]: as
+    /// listed, or as fetched).
+    TooLarge { path: String, bytes: u64 },
+    /// The file did not read as a chart: what its reader said.
+    NotAChart(String),
+    /// A kind of song this reader does not read (a Dancing☆Onigiri work
+    /// whose fields are stored apart from the song, a page, another
+    /// extension): what it is.
+    KindNotRead(String),
+    /// None of the song's charts has the stage's digest (another reader's
+    /// chart, or another song).
+    NoChart,
+    /// The song is more than the planner takes ([`MAX_SONG_CHARTS`],
+    /// [`MAX_RUNGS`], [`MAX_PLAN_NOTES`], [`MAX_TIMING_EVENTS`],
+    /// [`MAX_PLAN_WORK`], or a
+    /// rung more than twice as long as a plan may be).
+    TooMuch(&'static str),
+    /// The plan made is not one a room takes (`BattlePlan::check`).
+    Plan(ddi_room::live::PlanProblem),
+}
+
+impl Refusal {
+    /// A short code for the logs and counters.
+    pub fn code(&self) -> &'static str {
+        match self {
+            Refusal::NoSong => "no_song",
+            Refusal::FileMissing { .. } => "file_missing",
+            Refusal::TooLarge { .. } => "too_large",
+            Refusal::NotAChart(_) => "not_a_chart",
+            Refusal::KindNotRead(_) => "kind_not_read",
+            Refusal::NoChart => "no_chart",
+            Refusal::TooMuch(_) => "too_much",
+            Refusal::Plan(_) => "bad_plan",
+        }
+    }
+}
+
+impl std::fmt::Display for Refusal {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Refusal::NoSong => f.write_str("the share names no song"),
+            Refusal::FileMissing { path } => write!(f, "{path}: not in the share"),
+            Refusal::TooLarge { path, bytes } => write!(f, "{path}: {bytes} bytes, too large"),
+            Refusal::NotAChart(e) => write!(f, "not a chart: {e}"),
+            Refusal::KindNotRead(k) => write!(f, "a kind of song not read here: {k}"),
+            Refusal::NoChart => f.write_str("no chart of the stage's digest"),
+            Refusal::TooMuch(what) => write!(f, "too much to plan: {what}"),
+            Refusal::Plan(p) => write!(f, "the plan made is refused: {p:?}"),
+        }
+    }
+}
+
+/// How a song's chart file is read.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Kind {
+    /// A simfile (`.sm`, `.ssc`, `.dwi`), with its generated versions.
+    Simfile,
+    /// An FFR level as the web stores it (`ddi_library::ffr::STORED_CHART`).
+    StoredLevel,
+    /// An FFR level in place as text (`.txt`, `.as`, `.beatbox`); never
+    /// a SWF ([`chart_file`]).
+    Level,
+    /// A Dancing☆Onigiri work's song stored with its fields
+    /// (`ddi_library::danoni::StoredWork`).
+    StoredWork,
+}
+
+/// The file a shared song's plan reads: where the share keeps it, its
+/// size as listed, and how it is read.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ChartFile {
+    /// The share's path (`ddi_share_protocol::share_path`).
+    pub path: String,
+    pub bytes: u64,
+    pub kind: Kind,
+    /// The most bytes of it read ([`MAX_CHART_BYTES`], [`MAX_WORK_BYTES`]
+    /// for a work).
+    pub max: u64,
+}
+
+/// A shared song's entry, from its record.
+pub fn entry_of(song: &ShareSongDoc) -> Result<ManifestEntry, Refusal> {
+    ddi_library::share::record_entry(&song.record)
+        .map(|(e, _)| e)
+        .ok_or(Refusal::NoSong)
+}
+
+/// The file shared song `song`'s plan reads and how, once its entry is
+/// read ([`entry_of`]): refused where the share does not list it, where
+/// it is listed larger than its kind's bound, or where its kind is not
+/// read here (an FFR level's SWF: its reader inflates up to 256 MiB and
+/// runs its ActionScript, three quarters of a gigabyte at its peak for a
+/// quarter megabyte of SWF, far beyond what the server's isolate has).
+pub fn chart_file(song: &ShareSongDoc, entry: &ManifestEntry) -> Result<ChartFile, Refusal> {
+    let named = entry.chart.as_rel_path();
+    let path = ddi_library::share::share_path(named.as_str());
+    let kind = kind_of(named)?;
+    let listed = song
+        .files
+        .iter()
+        .find(|f| f.path == path)
+        .ok_or_else(|| Refusal::FileMissing { path: path.clone() })?;
+    let bytes = if listed.bytes.is_finite() && listed.bytes >= 0.0 {
+        listed.bytes as u64
+    } else {
+        u64::MAX
+    };
+    let max = match kind {
+        Kind::StoredWork => MAX_WORK_BYTES,
+        _ => MAX_CHART_BYTES,
+    };
+    if bytes > max {
+        return Err(Refusal::TooLarge { path, bytes });
+    }
+    Ok(ChartFile { path, bytes, kind, max })
+}
+
+fn kind_of(chart: &RelPath) -> Result<Kind, Refusal> {
+    if ddi_library::ffr::is_level_chart(chart) {
+        return if chart.file_name() == ddi_library::ffr::STORED_CHART {
+            Ok(Kind::StoredLevel)
+        } else if ddi_library::ffr::is_swf_name(chart) {
+            Err(Refusal::KindNotRead("an FFR level's SWF".into()))
+        } else {
+            Ok(Kind::Level)
+        };
+    }
+    match chart.extension().map(str::to_ascii_lowercase).as_deref() {
+        Some("sm" | "ssc" | "dwi") => Ok(Kind::Simfile),
+        Some(ddi_library::danoni::STORED_EXT) => Ok(Kind::StoredWork),
+        Some(other) => Err(Refusal::KindNotRead(format!(".{other}"))),
+        None => Err(Refusal::KindNotRead("a file without an extension".into())),
+    }
+}
+
+/// The song chart file `file` holds (`bytes`, as fetched), read as a
+/// device reads a shared song's: refused where the bytes are larger than
+/// its kind's bound, do not read, or make more charts than
+/// [`MAX_SONG_CHARTS`].
+pub fn read_song(entry: &ManifestEntry, file: &ChartFile, bytes: &[u8]) -> Result<Song, Refusal> {
+    if bytes.len() as u64 > file.max {
+        return Err(Refusal::TooLarge {
+            path: file.path.clone(),
+            bytes: bytes.len() as u64,
+        });
+    }
+    let chart = entry.chart.as_rel_path();
+    let song = match file.kind {
+        Kind::Simfile => {
+            let text = ddi_library::pack::decode_text(bytes);
+            let ext = chart.extension().unwrap_or("sm").to_ascii_lowercase();
+            ddi_library::scan::parse_simfile(&text, &ext).map_err(|e| Refusal::NotAChart(e.to_string()))?
+        }
+        Kind::StoredLevel => ddi_library::ffr::stored_chart_song(bytes, &entry.title).map_err(Refusal::NotAChart)?,
+        Kind::Level => ddi_library::ffr::chart_song(chart, bytes, &entry.title).map_err(Refusal::NotAChart)?,
+        Kind::StoredWork => {
+            let text = ddi_library::pack::decode_text(bytes);
+            let stored = ddi_library::danoni::StoredWork::parse(&text).map_err(Refusal::NotAChart)?;
+            if stored.work.is_some() {
+                // Its work's fields are stored apart, where only the
+                // device that imported it has them.
+                return Err(Refusal::KindNotRead(
+                    "a Dancing☆Onigiri work's song whose work is stored apart".into(),
+                ));
+            }
+            stored.song(None).map_err(Refusal::NotAChart)?
+        }
+    };
+    if song.charts.len() > MAX_SONG_CHARTS {
+        return Err(Refusal::TooMuch("charts"));
+    }
+    Ok(song)
+}
+
+/// The index of `song`'s chart whose digest is `digest` (as the room's
+/// content names it), if any.
+pub fn chart_of(song: &Song, digest: &str) -> Option<usize> {
+    (0..song.charts.len()).find(|&c| song.chart_digest(c).to_string() == digest)
+}
+
+/// Stage battle plan of `song`'s chart whose digest is the stage's
+/// content's (`content.chart`) under `rules`, from the stage's `seed`:
+/// what a member's device would make of the same chart
+/// ([`crate::plan`]), checked as a room checks an offered one. Refused
+/// where no chart has that digest, where its charts' notes are more than
+/// [`MAX_PLAN_NOTES`], or where the plan is not one a room takes.
+pub fn plan_song(song: &Song, content: &ContentId, rules: &PlanRules, seed: u64) -> Result<BattlePlan, Refusal> {
+    let chart = chart_of(song, content.chart.as_str()).ok_or(Refusal::NoChart)?;
+    // Bounded before the ladder is planned: the rungs it may take are
+    // found cheaply first (`ddi_engine::ladder`), then the CPU plans them.
+    let rungs: Vec<usize> = if rules.adaptive() {
+        let mut r = ddi_engine::ladder::below(song, chart);
+        r.extend(ddi_engine::ladder::above(song, chart));
+        r
+    } else {
+        Vec::new()
+    };
+    if rungs.len() > MAX_RUNGS {
+        return Err(Refusal::TooMuch("rungs"));
+    }
+    let charts: Vec<&ddi_chart::Chart> = std::iter::once(chart)
+        .chain(rungs)
+        .filter_map(|c| song.charts.get(c))
+        .collect();
+    let notes = charts.iter().map(|c| c.notes.len()).fold(0usize, usize::saturating_add);
+    if notes > MAX_PLAN_NOTES {
+        return Err(Refusal::TooMuch("notes"));
+    }
+    let events = charts
+        .iter()
+        .map(|c| {
+            let t = c.timing(song);
+            t.bpms.len() + t.stops.len() + t.delays.len() + t.warps.len()
+        })
+        .max()
+        .unwrap_or(0);
+    if events > MAX_TIMING_EVENTS {
+        return Err(Refusal::TooMuch("timing"));
+    }
+    // Longer than the checkpoints a room takes: refused as the plan's
+    // check would refuse it, before its seconds are worked out; a rung
+    // far longer than the stage's chart, by the planner's own bound.
+    let step = i64::from(ddi_room::attacks::ATTACKS.checkpoint_beats) * ddi_chart::TICKS_PER_BEAT;
+    let last = |c: &ddi_chart::Chart| {
+        c.notes
+            .iter()
+            .map(|n| n.kind.hold_end().unwrap_or(n.tick).0.max(n.tick.0))
+            .max()
+            .unwrap_or(0)
+    };
+    let room = BattlePlan::MAX_CHECKPOINTS as i64;
+    let checkpoints = last(charts[0]).max(0) / step.max(1) + 1;
+    if checkpoints > room {
+        return Err(Refusal::Plan(ddi_room::live::PlanProblem::TooLarge));
+    }
+    if charts.iter().any(|c| last(c) / step.max(1) > 2 * room) {
+        return Err(Refusal::TooMuch("length"));
+    }
+    if notes.saturating_mul(checkpoints as usize + events) > MAX_PLAN_WORK {
+        return Err(Refusal::TooMuch("work"));
+    }
+    let plan = crate::plan(song, chart, rules, seed);
+    plan.check().map_err(Refusal::Plan)?;
+    Ok(plan)
+}
+
+/// [`read_song`] then [`plan_song`]: the plan from the bytes of shared
+/// song `song`'s chart file `file`.
+pub fn plan_from_chart(
+    entry: &ManifestEntry,
+    file: &ChartFile,
+    bytes: &[u8],
+    content: &ContentId,
+    rules: &PlanRules,
+    seed: u64,
+) -> Result<BattlePlan, Refusal> {
+    let song = read_song(entry, file, bytes)?;
+    plan_song(&song, content, rules, seed)
+}
+
+/// The whole way from a shared song to its plan, `read` fetching a file
+/// by the share's path (at most the bytes given; `None` where it is not
+/// there): what a host that reads synchronously runs, and the tests.
+pub fn plan_from_share(
+    song: &ShareSongDoc,
+    read: &mut dyn FnMut(&str, u64) -> Option<Vec<u8>>,
+    content: &ContentId,
+    rules: &PlanRules,
+    seed: u64,
+) -> Result<BattlePlan, Refusal> {
+    let entry = entry_of(song)?;
+    let file = chart_file(song, &entry)?;
+    let bytes = read(&file.path, file.max).ok_or_else(|| Refusal::FileMissing {
+        path: file.path.clone(),
+    })?;
+    plan_from_chart(&entry, &file, &bytes, content, rules, seed)
+}
