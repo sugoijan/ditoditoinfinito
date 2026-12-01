@@ -96,6 +96,8 @@ pub type OptionsFeed = Rc<RefCell<Option<OptionsData>>>;
 const ROW: f32 = 42.0;
 const ROW_GAP: f32 = 4.0;
 const HEADING: f32 = 26.0;
+/// Room over a section's first heading ([`OptionsScreen::row_tops`]).
+const FIRST_HEADING_ROOM: f32 = 10.0;
 /// A section's lead: its lines' size and height, and the room under it.
 const LEAD_SIZE: f32 = 13.0;
 const LEAD_LINE: f32 = 17.0;
@@ -774,7 +776,13 @@ impl OptionsScreen {
 
     /// Where row `i` is in the rows' frame, and how tall all are.
     fn row_tops(&self) -> (Vec<f32>, f32) {
-        let mut at = 0.0;
+        // A first heading kept off the area's top edge, as far as a
+        // later one is from the row before it (round ST1b: a Japanese
+        // heading's top was cut there, under the focused row's ring).
+        let mut at = match self.options().first() {
+            Some(o) if o.heading.is_some() => FIRST_HEADING_ROOM,
+            _ => 0.0,
+        };
         let mut tops = Vec::new();
         for o in self.options() {
             at += self.above(o);

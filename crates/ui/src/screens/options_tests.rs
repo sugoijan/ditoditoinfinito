@@ -1367,7 +1367,7 @@ fn a_place_saved_before_the_regrouping_finds_its_row() {
     for (level, saved, section, option, scroll) in [
         (Level::Advanced, ("Display", "language", 300.0), "General", "language", 0.0),
         // Elsewhere in Look now: scrolled into view.
-        (Level::Advanced, ("Display", "show_deltas", 300.0), "Look", "show_deltas", 208.0),
+        (Level::Advanced, ("Display", "show_deltas", 300.0), "Look", "show_deltas", 218.0),
         (Level::Advanced, ("Notes", "cut", 0.0), "Gameplay", "cut", 0.0),
         (Level::Advanced, ("Data", "room_ahead", 0.0), "Multiplayer", "room_ahead", 0.0),
         (Level::Advanced, ("Scroll", "gone", 0.0), "Gameplay", "speed", 0.0),
@@ -1378,9 +1378,9 @@ fn a_place_saved_before_the_regrouping_finds_its_row() {
         // Round ST1: a section of the twelve before, and Timing's rows in
         // Sound; a row saved in its second place stays there, one saved
         // in its old section lands in its home.
-        (Level::Advanced, ("Timing", "audio_offset", 0.0), "Sound", "audio_offset", 30.0),
-        (Level::Advanced, ("Rules", "ddi.boos", 0.0), "Gameplay", "ddi.boos", 260.0),
-        (Level::Advanced, ("Look", "reduced_motion", 0.0), "Look", "reduced_motion", 930.0),
+        (Level::Advanced, ("Timing", "audio_offset", 0.0), "Sound", "audio_offset", 40.0),
+        (Level::Advanced, ("Rules", "ddi.boos", 0.0), "Gameplay", "ddi.boos", 270.0),
+        (Level::Advanced, ("Look", "reduced_motion", 0.0), "Look", "reduced_motion", 940.0),
         (Level::Advanced, ("Interface", "reduced_motion", 0.0), "General", "reduced_motion", 0.0),
         (Level::Advanced, ("Song list", "start_countdown", 0.0), "Songs", "start_countdown", 0.0),
     ] {
