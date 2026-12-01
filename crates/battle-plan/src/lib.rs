@@ -18,6 +18,10 @@ pub mod share;
 
 pub use rules::{PlanRules, StageOf, changed_tag, ddi_options, play_changed};
 
+/// The chart model the planner reads, for its users without a dependency
+/// of their own on it (the room's server).
+pub use ddi_chart;
+
 use ddi_chart::{Song, TICKS_PER_BEAT, Tick};
 use ddi_engine::player::PlayOptions;
 use ddi_engine::rules::JudgeTable;
