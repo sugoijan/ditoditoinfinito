@@ -34,16 +34,22 @@ struct Window {
     /// The longest frame since asked, and how many frames.
     longest: f64,
     frames: usize,
+    /// Settings' shared state: the settings as edited (the Preview's
+    /// layout among them, which is no stored setting), handed to the
+    /// field preview each frame as the window's loop does.
+    shared: Rc<ddi_desktop::options::Shared>,
 }
 
 impl Window {
-    fn apply(gpu: &mut Gpu, requests: Vec<UiRequest>) {
+    /// As the window does: the preview told where, on the settings as
+    /// edited (the Preview's layout among them) when it shows.
+    fn apply(shared: &ddi_desktop::options::Shared, gpu: &mut Gpu, requests: Vec<UiRequest>) {
         for r in requests {
             match r {
                 UiRequest::FieldPreview(rect) => {
                     gpu.field.set_rect(rect);
                     if rect.is_some() {
-                        gpu.field.set_settings(&Settings::load());
+                        gpu.field.set_settings(&shared.preview_settings());
                     }
                 }
                 UiRequest::Stills(w) => gpu.want_stills(&w),
@@ -56,7 +62,11 @@ impl Window {
     fn tick(&mut self, gpu: &mut Gpu) -> Vec<u8> {
         let t = Instant::now();
         self.ui.update(1.0 / 60.0);
-        Self::apply(gpu, self.ui.take_requests());
+        let requests = self.ui.take_requests();
+        Self::apply(&self.shared, gpu, requests);
+        if let Some(s) = self.shared.take_edited() {
+            gpu.field.set_settings(&s);
+        }
         let pixels = gpu.draw_offscreen(&mut self.ui, self.size, FORMAT);
         self.longest = self.longest.max(t.elapsed().as_secs_f64());
         self.frames += 1;
@@ -80,9 +90,9 @@ impl Window {
 
     fn key(&mut self, gpu: &mut Gpu, code: &str, key: &str) {
         let out = self.ui.handle(UiEvent::Key(KeyEvent::down(code, key)));
-        Self::apply(gpu, out.requests);
+        Self::apply(&self.shared, gpu, out.requests);
         let out = self.ui.handle(UiEvent::Key(KeyEvent::up(code, key)));
-        Self::apply(gpu, out.requests);
+        Self::apply(&self.shared, gpu, out.requests);
     }
 
     /// Frames until `done` holds, a bounded number: a state, never a time.
@@ -149,7 +159,7 @@ fn settings_window(gpu: &mut Gpu, size: [u32; 2]) -> Window {
     let css = [size[0] as f32 / ratio, size[1] as f32 / ratio];
     ui.handle(UiEvent::Resize { size: css, ratio });
     ui.set_design(ddi_ui::screens::design_for(&*env.look, css));
-    let (screen, _shared) = ddi_desktop::options::screen(&env, None, None);
+    let (screen, shared) = ddi_desktop::options::screen(&env, None, None);
     ui.push(screen);
     let mut w = Window {
         ui,
@@ -158,6 +168,7 @@ fn settings_window(gpu: &mut Gpu, size: [u32; 2]) -> Window {
         clip: None,
         longest: 0.0,
         frames: 0,
+        shared,
     };
     w.until(gpu, "the home", |env| env.state.borrow().options_view == "home");
     w
@@ -368,15 +379,9 @@ fn a_cards_states_the_chooser_of_words_and_the_preview() {
     // The Preview at three layouts (a clip).
     clip(&mut w, "preview");
     w.key(&mut gpu, "KeyP", "p");
-    w.until(&mut gpu, "the preview's skin", |_| true);
     for k in 0..3 {
         let layout = w.env.state.borrow().cards.as_ref().unwrap().layout.clone();
-        let mut frames = 0;
-        while !(gpu.field.ready() && gpu.field.frames() > 0) || gpu.field.reading() {
-            w.tick(&mut gpu);
-            frames += 1;
-            assert!(frames < common::SKIN_FRAMES, "the preview never drew");
-        }
+        preview_shows(&mut gpu, &mut w, [4, 6, 8][k]);
         w.frames(&mut gpu, 40);
         w.shot(&mut gpu, &format!("preview-{k}-{}", layout.to_lowercase().replace(' ', "-")), "en");
         w.key(&mut gpu, "ArrowRight", "ArrowRight");
@@ -400,6 +405,38 @@ fn a_cards_states_the_chooser_of_words_and_the_preview() {
     }
     w.clip = None;
     w.shot(&mut gpu, "upright-folded", "en");
+    // The phone's Preview (its button is the web walk's and the unit
+    // tests' tap): Single, then Solo.
+    w.key(&mut gpu, "KeyP", "p");
+    for (k, lanes) in [4usize, 6].into_iter().enumerate() {
+        preview_shows(&mut gpu, &mut w, lanes);
+        w.frames(&mut gpu, 40);
+        w.shot(&mut gpu, &format!("preview-upright-{k}"), "en");
+        w.key(&mut gpu, "ArrowRight", "ArrowRight");
+    }
+}
+
+/// Frames until the Preview shows the layout it names, `lanes` lanes,
+/// drawn in its skin readied for it (a state, never a time).
+fn preview_shows(gpu: &mut Gpu, w: &mut Window, lanes: usize) {
+    let style = w.shared.preview_settings().style;
+    let mut frames = 0;
+    loop {
+        let shown = gpu.field.shown_layout().map(|l| (l.id.clone(), l.lane_count()));
+        if gpu.field.ready()
+            && !gpu.field.reading()
+            && gpu.field.frames() > 0
+            && shown.as_ref().is_some_and(|(id, _)| *id == style)
+        {
+            break;
+        }
+        w.tick(gpu);
+        frames += 1;
+        assert!(frames < common::SKIN_FRAMES, "the preview never drew {style}: {shown:?}");
+    }
+    let shown = gpu.field.shown_layout().map(|l| l.lane_count());
+    assert_eq!(shown, Some(lanes), "{style}");
+    assert!(w.env.state.borrow().cards.as_ref().unwrap().preview);
 }
 
 /// The costs table's desktop column (`DDI_CARDS_COSTS=1`, printed): each
