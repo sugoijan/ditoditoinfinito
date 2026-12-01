@@ -5192,22 +5192,22 @@ fn the_rooms_screens_draw_as_pinned() {
 /// Rules pop-up's sentence "their own settings", Host options' Twitch
 /// line Settings → Multiplayer, and again in round ST1b: Settings →
 /// Battle. Round ST3 moved all of them: the footer's link says Room
-/// settings in Rules' place, Settings → This room ("settings") with the
+/// settings in Rules' place (and its key R among the hints), Settings → This room ("settings") with the
 /// CPU opponents' roster over it ("roster", "add" and "add-level" over
 /// that) in the Rules pop-up's place, the Players pop-up's Roles in Host
 /// options' and Roles ("roles", the people alone) in Host options'.
 const PINNED: [(&str, u64); 11] = [
-    ("select", 11510786049591911333),
-    ("settings", 11205582871855949170),
+    ("select", 5436321311824790697),
+    ("settings", 7323833189107704014),
     ("roster", 14520678219859105491),
     ("add", 4759650343680144265),
     ("add-level", 5247252091745522430),
-    ("players", 18338740943473555542),
-    ("standings", 4274943822144012012),
-    ("online-select", 5265707561500624500),
-    ("online-member", 4373963409350808225),
-    ("online-players", 13285887856494452785),
-    ("roles", 5981409799376480781),
+    ("players", 7171847764628328067),
+    ("standings", 11580427332905264268),
+    ("online-select", 11709184829505241454),
+    ("online-member", 156942511563482286),
+    ("online-players", 1607281157864589186),
+    ("roles", 15266922521144225413),
 ];
 
 /// The first `make(k)` whose "You" badge is drawn (the local player's

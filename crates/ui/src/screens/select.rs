@@ -3008,6 +3008,10 @@ impl SelectScreen {
         if self.room.is_some() && !self.layout.compact && now == Hints::Song {
             hints.push(h(&["L"], &players));
         }
+        // Its settings (R, round ST3), where its button is.
+        if self.room.is_some() && !self.room_joining() && !self.layout.compact && now == Hints::Song {
+            hints.push(h(&["R"], &link_room));
+        }
         // An online room's other tab (M, revision 17).
         let tab_hint = self.room_tab_hint().map(String::from).unwrap_or_default();
         if !tab_hint.is_empty() && now != Hints::Typing {
