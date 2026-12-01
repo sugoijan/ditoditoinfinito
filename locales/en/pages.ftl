@@ -636,7 +636,7 @@ pages-privacy-twitch =
     • keep out of the room the people that the host banned or blocked on Twitch
     • show the host's Twitch chat during play
 
-    A new room has both features on. If you turned a feature off for your last room, it stays off. If you did not allow keeping people out when Twitch asked, it also stays off. This device remembers that choice. You can turn each feature on or off in the room's Host options.
+    A new room has both features on, unless you turned one off in Settings → Battle → When you host. If you did not allow keeping people out when Twitch asked, it also stays off there. This device remembers that choice. In a room, you can turn each feature on or off in Settings → This room.
 
     When you make a room, the game asks Twitch for what keeping people out needs. It asks when you sign in to make a room. If you are already signed in, it asks when you make the room. It does not ask if you turned this feature off. If you do not allow it, the room is made with this feature off. When you only join a room, the game asks Twitch for nothing new.
 
