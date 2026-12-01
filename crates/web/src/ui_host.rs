@@ -2752,6 +2752,26 @@ fn publish_now(h: &Host) {
                 v.into()
             }),
         );
+        // Settings' section as cards (round ST2): each card's picture, the
+        // stills asked and in, the band open upright, the Preview open.
+        set(
+            &o,
+            "cards",
+            st.cards.as_ref().map_or(JsValue::NULL, |c| {
+                let v = js_sys::Object::new();
+                set(&v, "pictures", strings(&c.pictures));
+                set(&v, "stills", (c.stills as u32).into());
+                set(&v, "drawn", (c.drawn as u32).into());
+                set(
+                    &v,
+                    "openBand",
+                    c.open_band.as_deref().map_or(JsValue::NULL, |b| b.into()),
+                );
+                set(&v, "preview", c.preview.into());
+                set(&v, "columns", (c.columns as u32).into());
+                v.into()
+            }),
+        );
         set(&o, "level", st.options_level.as_str().into());
         set(&o, "sections", strings(&st.option_sections));
         // Settings' home or a section (round ST1), a second showing's

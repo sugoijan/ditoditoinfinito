@@ -162,7 +162,11 @@ fn rig_home(size: [f32; 2], design: [f32; 2], level: Level, base: Option<Surface
         h.push(base);
         h.run(0.3);
     }
-    h.push(OptionsScreen::new(env, data, None).with_shell(shell, feed.clone()));
+    h.push(
+        OptionsScreen::new(env, data, None)
+            .with_shell(shell, feed.clone())
+            .with_pictures(options_shell::pictures(model.clone())),
+    );
     h.run(0.3);
     Rig {
         h,
@@ -186,10 +190,14 @@ impl Rig {
         panic!("no section {name}");
     }
 
-    /// Down (or up) the rows to `id`.
+    /// Along the cards (Right, then Left: their order) to `id`, from the
+    /// cards (Down to them from the header's buttons).
     fn row(&mut self, id: &str) {
-        for key in ["ArrowDown", "ArrowUp"] {
-            for _ in 0..60 {
+        if self.h.ui.focused() != Some("RowsClip") {
+            self.h.key("ArrowDown", "ArrowDown");
+        }
+        for key in ["ArrowRight", "ArrowLeft"] {
+            for _ in 0..80 {
                 if self.state.borrow().option_id == id {
                     return;
                 }
@@ -197,6 +205,15 @@ impl Rig {
             }
         }
         panic!("no row {id}: {:?}", self.state.borrow().option_rows);
+    }
+
+    /// Plus (`by` 1) or minus on the focused card.
+    fn step(&mut self, by: i32) {
+        if by > 0 {
+            self.h.key("NumpadAdd", "+");
+        } else {
+            self.h.key("NumpadSubtract", "-");
+        }
     }
 
     fn raw(&mut self, code: &str) {
@@ -228,10 +245,10 @@ fn stored() -> Settings {
 fn rows_change_the_settings_and_save_them() {
     let mut r = rig([1280.0, 720.0], DESIGN);
     assert_eq!(r.state.borrow().option_id, "speed");
-    r.h.key("ArrowRight", "ArrowRight");
+    r.step(1);
     assert_eq!(r.state.borrow().value, "×2.75");
     assert_eq!(stored().speed, 2.75);
-    // A tap on a choice.
+    // A tap on a switch's card flips it.
     r.row("reverse");
     r.h.run(0.05);
     let i = r
@@ -241,14 +258,14 @@ fn rows_change_the_settings_and_save_them() {
         .iter()
         .position(|o| o == "reverse")
         .unwrap();
-    r.h.tap(PointerKind::Mouse, &format!("Option{i}.Choice1"));
+    r.h.tap(PointerKind::Mouse, &format!("Option{i}"));
     assert!(stored().reverse);
     assert!(r.model.borrow().data().preview.contains("Reverse"));
     // The volume: changed by a key, the sample plays (in the key's
     // gesture) at the volume chosen; its row stops it.
     r.section("Sound");
-    r.h.key("ArrowLeft", "ArrowLeft");
-    assert!(r.logged("volume"));
+    r.step(-1);
+    assert!(r.logged("volume"), "{} {:?}", r.state.borrow().option_id, r.fake.log.borrow());
     assert!(r.logged("sample true"), "{:?}", r.fake.log.borrow());
     assert!(
         r.fake
@@ -270,39 +287,43 @@ fn rows_change_the_settings_and_save_them() {
     r.row("history.export");
     r.h.key("Enter", "Enter");
     assert!(r.logged("export"));
-    // Reduced motion and the rest, by pad.
+    // A switch by pad: its confirm flips it.
     r.section("General");
     r.row("debug");
-    r.h.pad(MenuAction::Right, true);
-    r.h.pad(MenuAction::Right, false);
+    r.h.pad(MenuAction::Start, true);
+    r.h.pad(MenuAction::Start, false);
     assert!(stored().debug);
-    // Back to the home, and the preview goes with the section (as it
-    // was not there on the home before it); Back again leaves.
-    let gone = |r: &Rig| r.h.requested(|q| matches!(q, UiRequest::FieldPreview(None)));
-    let before = gone(&r);
+    // No field preview drawn while the cards show (round ST2: it is the
+    // Preview key's); Back to the home, Back again leaves.
+    assert_eq!(
+        r.h.requested(|q| matches!(q, UiRequest::FieldPreview(Some(_)))),
+        0
+    );
     r.h.key("Escape", "Escape");
     r.h.run(0.3);
     assert_eq!(r.state.borrow().options_view, "home");
     assert!(!r.logged("leave Back"));
-    assert_eq!(gone(&r), before + 1);
     r.h.key("Escape", "Escape");
     assert!(r.logged("leave Back"));
-    assert_eq!(gone(&r), before + 1);
 }
 
+/// The Preview key (round ST2): the field preview over the whole area,
+/// told once as it opens, again when it moves or comes back from under
+/// another screen, and nowhere once closed.
 #[test]
 fn the_preview_is_told_once_and_again_when_it_moves() {
     let mut r = rig([1280.0, 720.0], DESIGN);
     r.h.run(0.5);
     let told = |h: &Harness| h.requested(|q| matches!(q, UiRequest::FieldPreview(Some(_))));
+    assert_eq!(told(&r.h), 0);
+    r.h.key("KeyP", "p");
+    r.h.run(0.2);
     assert_eq!(told(&r.h), 1);
+    assert!(r.state.borrow().cards.as_ref().unwrap().preview);
     let rect = r.state.borrow().preview.unwrap();
-    assert!(
-        rect[0] > 640.0 && rect[2] > 200.0 && rect[3] > 150.0,
-        "{rect:?}"
-    );
-    assert!((rect[2] / rect[3] - 1280. / 720.).abs() < 0.02);
-    // A change does not move it.
+    // Most of the screen between the header and the footer.
+    assert!(rect[2] > 800.0 && rect[3] > 450.0, "{rect:?}");
+    // A layout changed does not move it.
     r.h.key("ArrowRight", "ArrowRight");
     r.h.run(0.2);
     assert_eq!(told(&r.h), 1);
@@ -323,6 +344,12 @@ fn the_preview_is_told_once_and_again_when_it_moves() {
     r.h.key("Enter", "Enter");
     r.h.run(0.6);
     assert_eq!(told(&r.h), 3);
+    // Back closes it: told nowhere, the cards again.
+    r.h.key("Escape", "Escape");
+    r.h.run(0.2);
+    assert_eq!(r.state.borrow().preview, None);
+    assert!(!r.state.borrow().cards.as_ref().unwrap().preview);
+    assert_eq!(r.state.borrow().options_view, "section");
 }
 
 #[test]
@@ -344,27 +371,28 @@ fn the_preview_layout_is_available_in_every_section_without_changing_play() {
                     .iter()
                     .any(|id| id == "preview_layout")
             );
-            let selector = r.h.ui.bounds("PreviewLayout").unwrap();
-            let preview = r.h.ui.bounds("Preview").unwrap();
-            assert!(
-                selector[3] < preview[1],
-                "{size:?}: {selector:?} {preview:?}"
+            let row = r.state.borrow().option_id.clone();
+            // Opened by its link or button (a phone's), its layout
+            // stepped by its arrows and by a pad.
+            r.h.tap(PointerKind::Touch, super::options::PREVIEW_ITEM);
+            r.h.run(0.2);
+            assert!(r.state.borrow().cards.as_ref().unwrap().preview, "{size:?}");
+            let pane = r.h.ui.bounds("PreviewPane.Panel").unwrap();
+            let field = r.h.ui.bounds("Preview.Field").unwrap();
+            assert!(field[1] > pane[1] && field[3] <= pane[3] + 1.0, "{size:?}");
+            r.h.tap(PointerKind::Touch, "PreviewPane.Up");
+            assert_eq!(
+                r.model.borrow().preview_settings().style,
+                "dance-solo",
+                "{size:?} {section}"
             );
-            r.h.tap(PointerKind::Touch, "PreviewLayout.Up");
-            assert_eq!(r.model.borrow().preview_settings().style, "dance-solo");
             assert_eq!(r.state.borrow().section, section);
-            assert_eq!(r.state.borrow().option_id, "preview_layout");
             r.h.pad(MenuAction::Left, true);
             r.h.pad(MenuAction::Left, false);
             assert_eq!(r.model.borrow().preview_settings().style, "dance-single");
-            r.h.key("ArrowUp", "ArrowUp");
-            assert_ne!(r.state.borrow().option_id, "preview_layout");
-            // P cycles the preview's layout from anywhere, the focus
-            // staying on the row; Shift+P backwards, past the ends.
-            let row = r.state.borrow().option_id.clone();
+            // P and Shift+P step it too, round the ends.
             r.h.key("KeyP", "p");
             assert_eq!(r.model.borrow().preview_settings().style, "dance-solo");
-            assert_eq!(r.state.borrow().option_id, row);
             let shift = crate::event::Modifiers {
                 shift: true,
                 ..Default::default()
@@ -376,17 +404,17 @@ fn the_preview_layout_is_available_in_every_section_without_changing_play() {
             assert_eq!(r.model.borrow().preview_settings().style, last);
             r.h.key("KeyP", "p");
             assert_eq!(r.model.borrow().preview_settings().style, "dance-single");
+            // Back closes it on the card it was opened from.
+            r.h.pad(MenuAction::Back, true);
+            r.h.pad(MenuAction::Back, false);
+            r.h.run(0.2);
+            assert!(!r.state.borrow().cards.as_ref().unwrap().preview);
+            assert_eq!(r.state.borrow().option_id, row);
             assert_eq!(r.model.borrow().settings, settings);
             assert_eq!(stored(), settings);
             r.h.key("Tab", "Tab");
             r.h.run(0.05);
         }
-        // A controller reaches the selector after the section's last row.
-        let last = r.state.borrow().option_rows.last().unwrap().clone();
-        r.row(&last);
-        r.h.pad(MenuAction::Down, true);
-        r.h.pad(MenuAction::Down, false);
-        assert_eq!(r.state.borrow().option_id, "preview_layout");
     }
 }
 
@@ -552,7 +580,7 @@ fn a_back_bound_works_in_the_menus_at_once() {
 #[test]
 fn resets_ask_first() {
     let mut r = rig([1280.0, 720.0], DESIGN);
-    r.h.key("ArrowRight", "ArrowRight");
+    r.step(1);
     assert_eq!(stored().speed, 2.75);
     r.section("General");
     r.row("reset.settings");
@@ -611,8 +639,8 @@ fn a_tap_on_a_section_opens_it() {
     r.h.tap(PointerKind::Mouse, "Section2");
     r.h.run(0.1);
     assert_eq!(r.state.borrow().section, "Sound");
-    // Keys still move through its rows.
-    r.h.key("ArrowDown", "ArrowDown");
+    // Keys still move through its cards.
+    r.h.key("ArrowRight", "ArrowRight");
     assert_eq!(r.state.borrow().option_id, "sample");
 }
 
@@ -667,7 +695,7 @@ fn the_volume_is_a_slider() {
         r.row("volume");
         let start = r.state.borrow().value.clone();
         // Keys step it, and the sample starts in the key's gesture.
-        r.h.key("ArrowRight", "ArrowRight");
+        r.step(1);
         assert_ne!(r.state.borrow().value, start);
         assert!(r.logged("sample true"), "{:?}", r.fake.log.borrow());
         let track = (0..12)
@@ -711,9 +739,9 @@ fn the_play_history_is_reset_after_asking() {
     r.section("General");
     r.row("history.export");
     assert_eq!(r.state.borrow().value, "Export");
-    r.h.key("ArrowRight", "ArrowRight");
+    r.step(1);
     assert_eq!(r.state.borrow().value, "Import…");
-    r.h.key("ArrowRight", "ArrowRight");
+    r.step(1);
     assert_eq!(r.state.borrow().value, "Reset");
     r.h.key("Enter", "Enter");
     r.h.run(0.3);
@@ -846,7 +874,7 @@ fn plays_are_imported_from_the_history_row_inside_the_press() {
     let mut r = rig([1280.0, 720.0], DESIGN);
     r.section("General");
     r.row("history.export");
-    r.h.key("ArrowRight", "ArrowRight");
+    r.step(1);
     assert_eq!(r.state.borrow().value, "Import…");
     r.h.key("Enter", "Enter");
     assert!(r.logged("import true"));
@@ -983,7 +1011,7 @@ fn a_controller_lane_takes_one_more_control_as_the_keyboard_does() {
     assert_ne!(r.top(), "key");
     assert_eq!(table()[1], ["button:6", "button:13", "button:0"]);
     // Clear empties the lane.
-    r.h.key("ArrowRight", "ArrowRight");
+    r.step(1);
     r.h.key("Enter", "Enter");
     r.h.run(0.2);
     assert!(table()[1].is_empty());
@@ -1323,7 +1351,7 @@ fn show_advanced_flips_the_level_in_place() {
     r.section("General");
     r.row("show_advanced");
     let basic = r.state.borrow().option_rows.len();
-    r.h.key("ArrowRight", "ArrowRight");
+    r.step(1);
     r.h.run(0.05);
     assert_eq!(r.state.borrow().options_level, "Advanced");
     assert_eq!(r.state.borrow().option_id, "show_advanced");
@@ -1334,7 +1362,7 @@ fn show_advanced_flips_the_level_in_place() {
     // An Advanced row changed, then More's "Hide advanced options".
     r.section("Look");
     r.row("show_deltas");
-    r.h.key("ArrowRight", "ArrowRight");
+    r.step(1);
     assert!(Settings::load().show_deltas);
     r.h.tap(PointerKind::Mouse, "More");
     r.h.run(0.3);
@@ -1402,7 +1430,15 @@ fn a_place_saved_before_the_regrouping_finds_its_row() {
             (section, option),
             "{saved:?}"
         );
-        assert_eq!(st.scroll, scroll, "{saved:?}");
+        // Scrolled to show it (the top where it is in the first line).
+        let i = st.option_rows.iter().position(|o| o == option).unwrap();
+        let card = h.ui.bounds(&format!("Option{i}")).unwrap();
+        let clip = h.ui.bounds("RowsClip").unwrap();
+        assert!(card[1] >= clip[1] - 7.0 && card[3] <= clip[3] + 7.0, "{saved:?} {card:?} {clip:?}");
+        // (The rows' scroll before the cards; a first line needs none.)
+        if scroll == 0.0 && i == 0 {
+            assert_eq!(st.scroll, 0.0, "{saved:?}");
+        }
     }
     // The same section keeps its scroll.
     let r = rig_at([1280.0, 720.0], DESIGN, Level::Advanced);
@@ -1437,11 +1473,19 @@ fn stills_asked(r: &Rig) -> Option<super::chooser::Stills> {
 fn inbox_of(requests: &[UiRequest]) -> (Option<super::chooser::Stills>, bool) {
     let mut inbox = super::chooser::StillsInbox::default();
     for q in requests {
-        if let UiRequest::Stills(s) = q {
+        if let UiRequest::Stills(s) = q
+            && !is_cards(s)
+        {
             inbox.push(s.clone());
         }
     }
     inbox.take()
+}
+
+/// A request of the section's cards' own stills (round ST2), not a
+/// chooser's.
+fn is_cards(s: &super::chooser::Stills) -> bool {
+    s.stills.iter().any(|x| x.source.starts_with("card-still/"))
 }
 
 #[test]
@@ -1450,11 +1494,11 @@ fn a_chooser_opens_from_its_row_moves_its_focus_and_picks() {
     let mut r = rig([1280.0, 720.0], DESIGN);
     r.section("Gameplay");
     r.row("at_once");
-    // Left and Right still step the row in place, no chooser.
-    r.h.key("ArrowRight", "ArrowRight");
+    // Minus and plus step the card in place, no chooser.
+    r.step(1);
     assert_eq!(stored().transform.at_once, AtOnce::Two);
     assert!(chooser(&r).is_none());
-    r.h.key("ArrowLeft", "ArrowLeft");
+    r.step(-1);
     assert_eq!(stored().transform.at_once, AtOnce::Any);
     // Enter opens it over Options, the chosen tile focused.
     r.h.key("Enter", "Enter");
@@ -1559,35 +1603,14 @@ fn back_leaves_a_chooser_with_nothing_changed_and_its_stills_given_up() {
 }
 
 #[test]
-fn a_tap_on_a_rows_mark_opens_its_chooser_and_a_tap_outside_closes_it() {
+fn a_tap_on_a_card_opens_its_chooser_and_a_tap_outside_closes_it() {
     let mut r = rig([1280.0, 720.0], DESIGN);
     r.section("Look");
     r.row("ddi.words");
     r.h.run(0.05);
-    let i = r
-        .state
-        .borrow()
-        .option_rows
-        .iter()
-        .position(|o| o == "ddi.words")
-        .unwrap();
-    // Only rows with a chooser have the mark.
-    let marks = (0..r.state.borrow().option_rows.len())
-        .filter(|j| r.h.ui.bounds(&format!("Option{j}.Chooser")).is_some())
-        .count();
-    assert!(marks >= 1);
-    let place = r
-        .state
-        .borrow()
-        .option_rows
-        .iter()
-        .position(|o| o == "field_place")
-        .unwrap();
-    assert!(
-        r.h.ui.bounds(&format!("Option{place}.Chooser")).is_none(),
-        "Field position has none"
-    );
-    r.h.tap(PointerKind::Touch, &format!("Option{i}.Chooser"));
+    let rows = r.state.borrow().option_rows.clone();
+    let i = rows.iter().position(|o| o == "ddi.words").unwrap();
+    r.h.tap(PointerKind::Touch, &format!("Option{i}"));
     r.h.run(0.2);
     let c = chooser(&r).expect("the chooser");
     assert_eq!(c.rows, ["ddi.words"]);
@@ -1598,7 +1621,7 @@ fn a_tap_on_a_rows_mark_opens_its_chooser_and_a_tap_outside_closes_it() {
     assert_ne!(stored().judgment_words, Settings::default().judgment_words);
     // Opened again, a tap outside the panel closes it, nothing changed.
     let picked = stored();
-    r.h.tap(PointerKind::Touch, &format!("Option{i}.Chooser"));
+    r.h.tap(PointerKind::Touch, &format!("Option{i}"));
     r.h.run(0.2);
     assert!(chooser(&r).is_some());
     r.h.tap_at(PointerKind::Touch, [1270.0, 710.0]);
@@ -1610,37 +1633,53 @@ fn a_tap_on_a_rows_mark_opens_its_chooser_and_a_tap_outside_closes_it() {
         ddi_l10n::judgments::words(),
         stored().judgment_words.words()
     );
+    // A card without pictures opens its choices as tiles of words (round
+    // ST2's interim chooser): nothing for the shell to draw.
+    let place = rows.iter().position(|o| o == "field_place").unwrap();
+    r.h.tap(PointerKind::Touch, &format!("Option{place}"));
+    r.h.run(0.2);
+    let c = chooser(&r).expect("the chooser of words");
+    assert_eq!(c.rows, ["field_place"]);
+    assert_eq!(c.tiles, ["Center", "Left", "Right", "Near left", "Near right"]);
+    assert_eq!((c.stills, c.drawn), (0, 5));
+    r.h.tap(PointerKind::Touch, "Tile2");
+    r.h.run(0.3);
+    assert!(chooser(&r).is_none());
+    assert_eq!(r.state.borrow().option_id, "field_place");
+    assert_eq!(r.state.borrow().value, "Right");
+    // A switch's card flips in place (no chooser).
+    let receptor = rows.iter().position(|o| o == "receptor_snap").unwrap();
+    let before = stored().receptor_snap;
+    r.h.tap(PointerKind::Touch, &format!("Option{receptor}"));
+    r.h.run(0.2);
+    assert!(chooser(&r).is_none());
+    assert_ne!(stored().receptor_snap, before);
 }
 
-/// A chooser takes the whole area between the header and the footer, the
-/// field preview covered: told nowhere while it is up (so neither drawn
-/// nor advanced), and where it was again once it closes.
+/// A chooser takes the whole area between the header and the footer, over
+/// the cards; the field preview is told nowhere while it is up (so neither
+/// drawn nor advanced), as it is while the cards show.
 #[test]
 fn a_chooser_covers_the_field_preview_until_it_closes() {
     let mut r = rig([1280.0, 720.0], DESIGN);
     r.h.run(0.5);
-    let shown = r.state.borrow().preview.expect("the preview shown");
     r.section("Look");
     r.row("noteskin");
-    let told = |r: &Rig| {
-        r.h.requests.iter().rev().find_map(|q| match q {
-            UiRequest::FieldPreview(rect) => Some(*rect),
-            _ => None,
-        })
-    };
+    let told = |r: &Rig| r.h.requested(|q| matches!(q, UiRequest::FieldPreview(Some(_))));
     r.h.key("Enter", "Enter");
     r.h.run(0.3);
     assert!(chooser(&r).is_some());
-    assert_eq!(told(&r), Some(None));
-    // The panel from the screen's margin to its other one, over where
-    // the preview was.
+    assert_eq!(told(&r), 0);
+    // The panel from the screen's margin to its other one, over the
+    // cards.
     let panel = r.h.ui.bounds("Panel").expect("the panel");
+    let cards = r.h.ui.bounds("RowsClip").expect("the cards");
     assert!(panel[0] < 60.0 && panel[2] > 1220.0, "{panel:?}");
-    assert!(panel[2] >= shown[0] + shown[2], "{panel:?} {shown:?}");
+    assert!(panel[2] >= cards[2] - 7.0 && panel[1] <= cards[1] + 7.0, "{panel:?} {cards:?}");
     r.h.key("Escape", "Escape");
     r.h.run(0.4);
     assert!(chooser(&r).is_none());
-    assert!(matches!(told(&r), Some(Some(_))));
+    assert_eq!(told(&r), 0);
 }
 
 #[test]
@@ -1662,9 +1701,9 @@ fn a_chooser_on_an_upright_phone_has_two_columns_and_scrolls() {
     assert!((a[1] - b[1]).abs() < 4.0, "{a:?} {b:?}");
     assert!(b[0] > a[0] && b[2] <= panel[2] + 1.0, "{b:?} {panel:?}");
     assert!(c[1] > a[3] - 4.0, "{a:?} {c:?}");
-    // The panel covers the preview too, down to near the screen's end.
-    let preview = at(&r, "Preview");
-    assert!(panel[3] >= preview[3] - 1.0, "{panel:?} {preview:?}");
+    // The panel covers the cards, down to near the screen's end.
+    let cards = at(&r, "RowsClip");
+    assert!(panel[3] >= cards[3] - 1.0, "{panel:?} {cards:?}");
     // Down to the last tile: scrolled into view.
     for _ in 0..5 {
         r.h.key("ArrowDown", "ArrowDown");
@@ -1825,6 +1864,12 @@ fn a_chooser_closed_as_options_warms_still_gives_its_tiles_up() {
     assert!(warm);
     let want = want.expect("the chooser's give-up kept");
     assert!(want.stills.is_empty(), "given up: {} stills", want.stills.len());
+    // The cards asked for their own again (none of the chooser's).
+    let cards = after.iter().rev().find_map(|q| match q {
+        UiRequest::Stills(s) if is_cards(s) => Some(s.clone()),
+        _ => None,
+    });
+    assert!(cards.is_some_and(|c| c.stills.iter().all(|s| !s.source.starts_with("chooser-still/"))));
 }
 
 /// A screen under Options that brings itself back on demand, as a room's
@@ -2081,10 +2126,10 @@ fn options_makes_its_rows_once_a_change() {
     let mut r = rig([1280.0, 720.0], DESIGN);
     // One change of a row (Speed, the first), after the first, which
     // brings the UI's controller hints into the world.
-    r.h.key("ArrowRight", "ArrowRight");
+    r.step(1);
     assert_eq!(stored().speed, 2.75);
     let change = counted(&mut r, |r| {
-        r.h.key("ArrowLeft", "ArrowLeft");
+        r.step(-1);
     });
     assert_eq!(stored().speed, 2.5);
     // One step of the volume's drag.
@@ -2243,13 +2288,17 @@ fn the_cursor_chooser_is_drawn_and_its_focused_tile_charges() {
     let mut r = rig([1280.0, 720.0], DESIGN);
     r.section("General");
     r.row("cursor_style");
+    let from = r.h.requests.len();
     r.h.key("Enter", "Enter");
     r.h.run(0.3);
     let c = chooser(&r).expect("its chooser");
     assert_eq!(c.rows, ["cursor_style"]);
     assert_eq!(c.tiles.len(), 3);
     assert_eq!((c.stills, c.drawn, c.live), (0, 3, 1));
-    assert!(stills_asked(&r).is_none(), "nothing for the shell to draw");
+    assert!(
+        inbox_of(&r.h.requests[from..]).0.is_none(),
+        "nothing for the shell to draw"
+    );
     // The system's tile says what it is.
     assert!(r.h.texts().join(" ").contains("system's pointer"), "{:?}", r.h.texts());
     // The focus moved: the live tile with it.
@@ -2559,7 +2608,7 @@ fn a_find_at_basic_opens_an_advanced_row_for_the_visit() {
     assert!(!st.option_rows.contains(&"appearance".to_string()));
     assert_eq!(Settings::load().level, Level::Basic);
     // It changes as its row does.
-    r.h.key("ArrowRight", "ArrowRight");
+    r.step(1);
     assert_eq!(Settings::load().transform.turn, ddi_engine::Turn::Mirror);
     // Settings left: the next visit hides it again.
     r.h.key("Escape", "Escape");
@@ -2589,7 +2638,7 @@ fn a_second_showing_is_the_same_setting() {
     let rows = r.state.borrow().option_rows.clone();
     assert_eq!(rows.iter().filter(|o| *o == "reduced_motion").count(), 1);
     let before = r.state.borrow().value.clone();
-    r.h.key("ArrowRight", "ArrowRight");
+    r.step(1);
     let after = r.state.borrow().value.clone();
     assert_ne!(before, after);
     // In General, its home, the same value.
@@ -2669,4 +2718,234 @@ fn the_shortcut_opens_settings_where_it_may() {
     h.tap(PointerKind::Mouse, "More");
     h.run(0.3);
     assert!(!h.ui.settings_available());
+}
+
+// Round ST2: a section's settings as cards (`options_cards.rs`).
+
+/// The cards' state, while a section shows.
+fn cards(r: &Rig) -> super::CardsState {
+    r.state.borrow().cards.clone().expect("the cards")
+}
+
+/// The index of row `id` among the section's cards.
+fn card_of(r: &Rig, id: &str) -> usize {
+    r.state
+        .borrow()
+        .option_rows
+        .iter()
+        .position(|o| o == id)
+        .unwrap_or_else(|| panic!("no card {id}"))
+}
+
+/// Each card shows its current choice: a chooser's still or drawing, a
+/// switch's drawing (faded where Off), else its value in words.
+#[test]
+fn a_cards_picture_is_its_choosers_still_a_drawing_or_its_words() {
+    let mut r = rig([1280.0, 720.0], DESIGN);
+    r.section("Look");
+    let c = cards(&r);
+    let kind = |r: &Rig, id: &str| c.pictures[card_of(r, id)].clone();
+    assert_eq!(kind(&r, "noteskin"), "still");
+    assert_eq!(kind(&r, "skin.Colors"), "still");
+    assert_eq!(kind(&r, "bg_brightness"), "still");
+    assert_eq!(kind(&r, "ddi.words"), "drawn");
+    assert_eq!(kind(&r, "lyrics"), "drawn");
+    assert_eq!(kind(&r, "ghost"), "drawn-off");
+    assert_eq!(kind(&r, "field_place"), "words");
+    // The stills asked of the shell as a chooser's are, one a row, at the
+    // chooser's natural size; the cards fill in as they come.
+    let asked = r
+        .h
+        .requests
+        .iter()
+        .rev()
+        .find_map(|q| match q {
+            UiRequest::Stills(s) if is_cards(s) => Some(s.clone()),
+            _ => None,
+        })
+        .expect("the cards' stills");
+    assert_eq!(asked.stills.len(), c.stills);
+    assert!(asked.stills.iter().all(|s| s.size[0] > 100 && !s.live));
+    assert_eq!(c.drawn, 0);
+    for s in &asked.stills {
+        asked.drawn.borrow_mut().insert(s.source.clone());
+    }
+    r.h.run(0.1);
+    assert_eq!(cards(&r).drawn, c.stills);
+    let i = card_of(&r, "noteskin");
+    assert!(r.h.ui.actor(&format!("Option{i}.Picture")).is_some());
+    // A switch turned On: its drawing whole.
+    r.row("ghost");
+    r.h.key("Enter", "Enter");
+    r.h.run(0.1);
+    assert!(stored().ghost);
+    assert_eq!(cards(&r).pictures[card_of(&r, "ghost")], "drawn");
+}
+
+/// Every switch shown at Basic that has no chooser draws the thing it
+/// adds (`options_cards_art::DRAWN`), on both shells.
+#[test]
+fn every_basic_switch_without_a_chooser_has_a_drawing() {
+    for m in super::options_levels::tests::fullest() {
+        let d = m.data_at(Level::Basic);
+        for o in d.sections.iter().flat_map(|s| &s.options) {
+            if super::options::cards::is_switch(o) && !d.choosers.contains(&o.id) {
+                assert!(
+                    super::options_cards_art::toggle(&o.id).is_some(),
+                    "{}: no drawing",
+                    o.id
+                );
+                assert!(super::options_cards_art::DRAWN.contains(&o.id.as_str()));
+            }
+        }
+    }
+}
+
+/// The arrows move between cards by where they are: Right and Left in
+/// their order, round the lines and across bands; Down and Up to the
+/// nearest card of the line below or above; Up from the first line to
+/// the header's buttons.
+#[test]
+fn the_arrows_move_between_cards_by_where_they_are() {
+    let mut r = rig([1280.0, 720.0], DESIGN);
+    assert_eq!(r.state.borrow().option_id, "speed");
+    let columns = cards(&r).columns;
+    assert_eq!(columns, 4);
+    r.h.key("ArrowRight", "ArrowRight");
+    assert_eq!(r.state.borrow().option_id, "reverse");
+    // Down from the second card: the second card of the next band.
+    r.h.key("ArrowDown", "ArrowDown");
+    assert_eq!(r.state.borrow().option_id, "at_once");
+    r.h.key("KeyS", "s");
+    assert_eq!(r.state.borrow().option_id, "appearance");
+    r.h.key("ArrowUp", "ArrowUp");
+    r.h.key("ArrowUp", "ArrowUp");
+    assert_eq!(r.state.borrow().option_id, "reverse");
+    // Left round to the first, and Up from it to the header.
+    r.h.key("KeyA", "a");
+    assert_eq!(r.state.borrow().option_id, "speed");
+    r.h.key("ArrowUp", "ArrowUp");
+    assert_eq!(r.h.ui.focused(), Some("More"));
+    r.h.key("ArrowDown", "ArrowDown");
+    assert_eq!(r.h.ui.focused(), Some("RowsClip"));
+    // The last card of a line: Right goes on to the next line.
+    for _ in 0..3 {
+        r.h.key("ArrowRight", "ArrowRight");
+    }
+    assert_eq!(r.state.borrow().option_id, "scroll_action");
+    r.h.key("ArrowRight", "ArrowRight");
+    assert_eq!(r.state.borrow().option_id, "cut");
+}
+
+/// Minus and plus step the focused card without opening it, a pad's
+/// triggers too; a card's buttons are lit by them, Enter presses the lit.
+#[test]
+fn minus_and_plus_step_a_card_and_a_pads_triggers_do_too() {
+    let mut r = rig([1280.0, 720.0], DESIGN);
+    r.h.key("Minus", "-");
+    assert_eq!(stored().speed, 2.25);
+    r.h.key("Equal", "=");
+    r.h.key("NumpadAdd", "+");
+    assert_eq!(stored().speed, 2.75);
+    assert!(chooser(&r).is_none());
+    // A standard pad's right trigger: plus; its left: minus.
+    let edge = |control: &str, pressed: bool| RawInput {
+        device: DeviceId::Gamepad("Pad".into()),
+        control: control.into(),
+        pressed,
+        host_time: HostTime(0.0),
+        slot: 0,
+    };
+    for pressed in [true, false] {
+        r.h.edge(edge("button:7", pressed));
+    }
+    assert_eq!(stored().speed, 3.0);
+    for pressed in [true, false] {
+        r.h.edge(edge("button:6", pressed));
+    }
+    assert_eq!(stored().speed, 2.75);
+    // A card of buttons: plus lights the next, Enter presses it.
+    r.section("General");
+    r.row("history.export");
+    assert_eq!(r.state.borrow().value, "Export");
+    r.step(1);
+    assert_eq!(r.state.borrow().value, "Import…");
+    // The footer says the keys: minus and plus.
+    let hints = r.state.borrow().hints.join(" | ");
+    assert!(hints.contains("− + Change"), "{hints}");
+}
+
+/// A second place is the same card, its edge dashed and its home said; a
+/// changed one is marked.
+#[test]
+fn a_second_place_is_dashed_with_its_home_and_a_changed_card_marked() {
+    let mut r = rig([1280.0, 720.0], DESIGN);
+    r.section("Look");
+    let i = card_of(&r, "reduced_motion");
+    assert!(r.h.ui.actor(&format!("Option{i}.Dash0")).is_some());
+    assert!(r.h.texts().iter().any(|t| t == "In General"), "{:?}", r.h.texts());
+    // Its home's card is solid.
+    r.section("General");
+    let i = card_of(&r, "reduced_motion");
+    assert!(r.h.ui.actor(&format!("Option{i}.Dash0")).is_none());
+    // Changed from its default: marked.
+    r.section("Gameplay");
+    let i = card_of(&r, "speed");
+    assert!(r.h.ui.actor(&format!("Option{i}.Changed")).is_none());
+    r.step(1);
+    assert!(r.h.ui.actor(&format!("Option{i}.Changed")).is_some());
+}
+
+/// The cards' stills are the cards' own: a chooser opened over them asks
+/// for its own (the cards none meanwhile); once it is gone, the cards'
+/// asked again.
+#[test]
+fn a_chooser_over_the_cards_asks_for_its_stills_and_the_cards_theirs_after() {
+    let mut r = rig([1280.0, 720.0], DESIGN);
+    r.section("Look");
+    r.row("noteskin");
+    let from = r.h.requests.len();
+    r.h.key("Enter", "Enter");
+    r.h.run(0.3);
+    assert!(chooser(&r).is_some());
+    let while_open = &r.h.requests[from..];
+    assert!(!while_open.iter().any(|q| matches!(q, UiRequest::Stills(s) if is_cards(s))));
+    let from = r.h.requests.len();
+    r.h.key("Escape", "Escape");
+    r.h.run(0.3);
+    assert!(chooser(&r).is_none());
+    assert!(
+        r.h.requests[from..]
+            .iter()
+            .any(|q| matches!(q, UiRequest::Stills(s) if is_cards(s)))
+    );
+}
+
+/// Held upright on a phone the bands fold: the focused card's open, each
+/// other one a line saying its settings' choices; moving past a band opens
+/// the next; a tap on a folded band's line opens it.
+#[test]
+fn upright_the_bands_fold_one_open() {
+    let mut r = rig([390.0, 844.0], super::COMPACT);
+    r.section("Look");
+    let c = cards(&r);
+    assert!(c.columns <= 2);
+    assert_eq!(c.open_band.as_deref(), Some("ARROWS"));
+    let first = card_of(&r, "field_place");
+    assert!(r.h.ui.actor(&format!("Option{first}")).is_none(), "folded away");
+    assert!(r.h.ui.actor("Fold1.Values").is_some());
+    // Down past the open band: the next one opens.
+    for _ in 0..4 {
+        if r.state.borrow().option_id == "field_place" {
+            break;
+        }
+        r.h.key("ArrowDown", "ArrowDown");
+    }
+    assert_eq!(r.state.borrow().option_id, "field_place");
+    assert_eq!(cards(&r).open_band.as_deref(), Some("ON THE FIELD"));
+    assert!(r.h.ui.actor(&format!("Option{first}")).is_some());
+    // A tap on a folded band's line: its first card.
+    r.h.tap(PointerKind::Touch, "Fold0");
+    r.h.run(0.1);
+    assert_eq!(r.state.borrow().option_id, "noteskin");
 }

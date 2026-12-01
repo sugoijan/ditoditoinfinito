@@ -483,6 +483,23 @@ impl Hints {
         caps
     }
 
+    /// A standard controller's triggers (LT, RT), which step Settings'
+    /// focused card where no menu action takes them (`Input::Step`); none
+    /// for a controller without the standard mapping.
+    pub fn triggers(&self) -> Vec<Keycap> {
+        let Some(p) = self.pad().filter(|p| p.standard) else {
+            return Vec::new();
+        };
+        let f = family(&self.styles, p);
+        use ddi_platform::gamepad::standard::{LT, RT};
+        [LT, RT]
+            .into_iter()
+            .map(|b| format!("button:{b}"))
+            .filter(|c| self.controls.menu_control(&p.id, true, c).is_none())
+            .map(|c| Keycap::Controller(Cap::control(p, f, &c)))
+            .collect()
+    }
+
     /// Prefer Confirm; dedicated Start also activates an ordinary menu
     /// when South was consumed by a saved Back binding. The editor
     /// requests Confirm alone.

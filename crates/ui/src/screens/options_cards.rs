@@ -1,0 +1,1048 @@
+//! A section of Settings as cards (round ST2, `docs/plans/ui-levels.md`,
+//! section 22): its groups as bands, in the tree's order, each band a grid
+//! of cards, a card a setting: its name, its current choice in words and,
+//! where it has one, a picture of that choice.
+//!
+//! - **The picture** (`Art`): a row whose chooser draws stills shows the
+//!   still of its current choice, the chooser's own tile (its framing and
+//!   settings, `options_choosers::current_in`), asked of the shell as a
+//!   chooser asks (`UiRequest::Stills`, the session's kept stills, at the
+//!   chooser's natural size, so that the chooser opened on it has it at
+//!   once); a chooser's drawing of the 2D pass is drawn here; the switches
+//!   shown at Basic draw the thing they add (`options_cards_art`), faded
+//!   and struck through when Off. Every other card has its value in words,
+//!   set large. Nothing on a card moves.
+//! - **States**: focused (the active outline), changed from its default
+//!   (an accent dot), a second place (its edge dashed, its home said), and
+//!   unavailable (dimmed, the row's note saying why).
+//! - **Bands**: a band starts a line of its own, but for one that fits
+//!   whole in the rest of the line before it; a band's cards wrap. The
+//!   count of the settings changed at Advanced, with Reset and Show, is a
+//!   strip across the end. Held upright on a phone (Mock F) the bands fold:
+//!   the band of the focused card open, every other one a line saying its
+//!   settings' current choices.
+
+use std::cell::RefCell;
+use std::collections::{HashMap, HashSet};
+use std::rc::Rc;
+
+use ddi_actor::{Actor, Kind, Sprite};
+use ddi_l10n::msg::{common, options as m};
+
+use super::super::chooser::{self, DrawFn, Picture, Still};
+use super::super::data::{OptionDef, OptionKind};
+use super::super::options_levels::CHANGED;
+use super::super::{frame, left, right};
+use super::OptionsScreen;
+use crate::look::{self, Spec, call, quad, quad_at};
+use crate::request::UiRequest;
+use crate::screen::Cx;
+
+/// A card's height on a wide screen and on a phone held upright, the gap
+/// between cards, a band's heading row, the gap under a line of cards.
+pub(super) const CARD_H: f32 = 100.0;
+const CARD_H_UPRIGHT: f32 = 92.0;
+pub(super) const GAP: f32 = 12.0;
+pub(super) const HEAD: f32 = 28.0;
+/// The count's strip, and a folded band's line (upright).
+const STRIP_H: f32 = 56.0;
+const FOLD_H: f32 = 46.0;
+/// The narrowest a card is before a line has one less.
+const CARD_MIN_W: f32 = 210.0;
+/// Room inside a card, and its picture's width.
+const PAD: f32 = 8.0;
+const PICTURE_W: f32 = 66.0;
+/// A lead's lines (a group's paragraph over its band).
+const LEAD_SIZE: f32 = 13.0;
+const LEAD_LINE: f32 = 17.0;
+
+/// A group of the section's rows, as a band.
+#[derive(Clone, Debug, PartialEq)]
+pub(super) struct Band {
+    /// Its name over it (none for a section without groups, and the
+    /// count's strip).
+    pub heading: Option<String>,
+    /// The rows in it, by their place in the section.
+    pub rows: Vec<usize>,
+    /// The count of those changed at Advanced, Reset and Show: a strip.
+    pub strip: bool,
+}
+
+/// Where a card is in the cards' frame (its top left) and how large; the
+/// band it is in, and its line of cards counted from the top.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(super) struct Place {
+    pub at: [f32; 2],
+    pub size: [f32; 2],
+    pub band: usize,
+    pub line: usize,
+}
+
+/// The cards laid out: each row's place (none where its band is folded),
+/// the headings and leads, the folded bands' lines, the height of all.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub(super) struct Grid {
+    pub bands: Vec<Band>,
+    pub places: Vec<Option<Place>>,
+    /// A band's heading: its band, its top left and width.
+    pub heads: Vec<(usize, [f32; 2], f32)>,
+    /// A band's lead: its band, the top of its first line, its lines.
+    pub leads: Vec<(usize, f32, Vec<String>)>,
+    /// Upright: a band's line, its band and top.
+    pub folds: Vec<(usize, f32)>,
+    pub height: f32,
+    pub columns: usize,
+}
+
+/// What a card shows of its current choice.
+#[derive(Clone)]
+pub(super) enum Art {
+    /// The chooser's still of it, by the shell, shown as `source`; the
+    /// chooser's drawing over it where it has one.
+    Still {
+        still: Box<Still>,
+        over: Option<DrawFn>,
+        natural: [f32; 2],
+    },
+    /// A drawing of the 2D pass at the picture's size (the chooser's own,
+    /// or what a switch adds), `on` false where it is to show faded and
+    /// struck through.
+    Drawn { draw: DrawFn, on: bool },
+}
+
+impl Art {
+    fn kind(&self) -> &'static str {
+        match self {
+            Art::Still { .. } => "still",
+            Art::Drawn { on: true, .. } => "drawn",
+            Art::Drawn { on: false, .. } => "drawn-off",
+        }
+    }
+}
+
+/// The cards' pictures: each row's, made for the section shown; the stills
+/// asked for and those drawn.
+pub(super) struct Pictures {
+    pub art: HashMap<String, Art>,
+    /// Alive while the screen is: the stills' owner.
+    alive: Rc<()>,
+    /// The last request, its sources drawn (the shell fills them in).
+    pub asked: chooser::Stills,
+    /// The sources shown with their picture.
+    pub shown: HashSet<String>,
+    /// Asked for again at the next update (uncovered, a new device).
+    pub again: bool,
+}
+
+impl Default for Pictures {
+    fn default() -> Pictures {
+        let alive = Rc::new(());
+        Pictures {
+            art: HashMap::new(),
+            asked: chooser::Stills {
+                owner: Rc::downgrade(&alive),
+                drawn: Rc::new(RefCell::new(HashSet::new())),
+                ..chooser::Stills::default()
+            },
+            alive,
+            shown: HashSet::new(),
+            again: false,
+        }
+    }
+}
+
+/// A card's still's source: one a row.
+fn source(id: &str) -> String {
+    format!("card-still/{id}")
+}
+
+/// The card's name.
+pub(super) fn card_name(i: usize) -> String {
+    format!("Option{i}")
+}
+
+/// A row is the count's strip.
+fn is_strip(o: &OptionDef) -> bool {
+    o.id.starts_with(CHANGED)
+}
+
+/// Whether a row is a switch Off and On, in the language shown.
+pub(crate) fn is_switch(o: &OptionDef) -> bool {
+    matches!(&o.kind, OptionKind::Choices(v)
+        if v.len() == 2 && v[0] == common::off().as_str() && v[1] == common::on().as_str())
+}
+
+/// Whether a row has nothing to do now (no choice, no button): its card
+/// is dimmed and says why (its note).
+pub(super) fn unavailable(o: &OptionDef) -> bool {
+    o.values().is_empty()
+}
+
+/// The section's rows as bands: a band from each group's first row (its
+/// heading), the count's strip a band of its own.
+pub(super) fn bands(rows: &[OptionDef]) -> Vec<Band> {
+    let mut out: Vec<Band> = Vec::new();
+    for (i, o) in rows.iter().enumerate() {
+        let strip = is_strip(o);
+        let starts = out.is_empty()
+            || o.heading.is_some()
+            || strip
+            || out.last().is_some_and(|b| b.strip);
+        if starts {
+            out.push(Band {
+                heading: if strip { None } else { o.heading.clone() },
+                rows: Vec::new(),
+                strip,
+            });
+        }
+        if let Some(b) = out.last_mut() {
+            b.rows.push(i);
+        }
+    }
+    out
+}
+
+impl OptionsScreen {
+    /// Whether the cards are held upright on a phone: their bands fold.
+    pub(super) fn upright(&self) -> bool {
+        let [w, h] = self.places.screen;
+        self.places.compact && w < h
+    }
+
+    fn card_h(&self) -> f32 {
+        if self.upright() {
+            CARD_H_UPRIGHT
+        } else {
+            CARD_H
+        }
+    }
+
+    /// How many cards a line has in `w`: as many as are no narrower than
+    /// [`CARD_MIN_W`] (two at least where they are 150 wide, upright).
+    fn columns(&self, w: f32) -> usize {
+        if self.upright() {
+            if w >= 2.0 * 150.0 + GAP { 2 } else { 1 }
+        } else {
+            (((w + GAP) / (CARD_MIN_W + GAP)).floor() as usize).max(1)
+        }
+    }
+
+    /// A band's lead lines (its first row's paragraph), wrapped to `w`.
+    fn band_lead(&self, band: &Band, w: f32) -> Vec<String> {
+        band.rows
+            .first()
+            .and_then(|&r| self.options().get(r))
+            .filter(|o| !o.lead.is_empty())
+            .map(|o| super::super::dialog::wrap_lines(&o.lead, w - 16.0, LEAD_SIZE))
+            .unwrap_or_default()
+    }
+
+    /// The band the focused card is in.
+    pub(super) fn focused_band(&self) -> usize {
+        bands(self.options())
+            .iter()
+            .position(|b| b.rows.contains(&self.focus))
+            .unwrap_or(0)
+    }
+
+    /// The cards laid out as they show: upright, every band but the
+    /// focused card's folded ([`Self::grid_open`] lays them all out).
+    pub(super) fn grid(&self) -> Grid {
+        if self.upright() {
+            self.grid_folded(self.focused_band())
+        } else {
+            self.grid_open()
+        }
+    }
+
+    /// Every band open, as a wide screen shows them (the moves between
+    /// cards go by it, upright too).
+    pub(super) fn grid_open(&self) -> Grid {
+        let w = self.places.rows[2];
+        let cols = self.columns(w);
+        let cw = ((w - GAP * (cols - 1) as f32) / cols as f32).floor();
+        let card_h = self.card_h();
+        let rows = self.options();
+        let bands = bands(rows);
+        let mut g = Grid {
+            places: vec![None; rows.len()],
+            columns: cols,
+            ..Grid::default()
+        };
+        // The top of the line open now (cards placed on it), its column,
+        // its height and whether it has a heading row.
+        let mut line_y: Option<f32> = None;
+        let mut line_h = card_h;
+        let mut line_head = false;
+        let mut col = 0usize;
+        let mut line = 0usize;
+        let mut y = 0.0;
+        for (b, band) in bands.iter().enumerate() {
+            let lead = self.band_lead(band, w);
+            let has_head = band.heading.is_some();
+            let n = band.rows.len();
+            // On the line before, where the whole band fits beside it.
+            let inline = line_y.is_some()
+                && !band.strip
+                && lead.is_empty()
+                && col > 0
+                && col + n <= cols
+                && has_head == line_head;
+            if inline {
+                let ly = line_y.unwrap_or(0.0);
+                if has_head {
+                    let span = n as f32 * (cw + GAP) - GAP;
+                    g.heads.push((b, [col as f32 * (cw + GAP), ly - HEAD], span));
+                }
+            } else {
+                if let Some(ly) = line_y {
+                    y = ly + line_h + GAP;
+                    line += 1;
+                } else if has_head {
+                    // A first heading kept off the area's top edge (round
+                    // ST1b).
+                    y = super::FIRST_HEADING_ROOM;
+                }
+                if has_head {
+                    g.heads.push((b, [0.0, y], w));
+                    y += HEAD;
+                }
+                if !lead.is_empty() {
+                    let h = lead.len() as f32 * LEAD_LINE + 8.0;
+                    g.leads.push((b, y, lead));
+                    y += h;
+                }
+                line_y = Some(y);
+                line_head = has_head;
+                col = 0;
+            }
+            for &r in &band.rows {
+                if band.strip {
+                    if col > 0 {
+                        y = line_y.unwrap_or(y) + line_h + GAP;
+                        line += 1;
+                    } else {
+                        y = line_y.unwrap_or(y);
+                    }
+                    line_y = Some(y);
+                    line_h = STRIP_H;
+                    g.places[r] = Some(Place {
+                        at: [0.0, y],
+                        size: [w, STRIP_H],
+                        band: b,
+                        line,
+                    });
+                    col = cols;
+                    continue;
+                }
+                if col >= cols {
+                    y = line_y.unwrap_or(y) + line_h + GAP;
+                    line += 1;
+                    line_y = Some(y);
+                    col = 0;
+                }
+                line_h = card_h;
+                let ly = line_y.unwrap_or(y);
+                g.places[r] = Some(Place {
+                    at: [col as f32 * (cw + GAP), ly],
+                    size: [cw, card_h],
+                    band: b,
+                    line,
+                });
+                col += 1;
+            }
+        }
+        g.height = line_y.map_or(0.0, |ly| ly + line_h);
+        g.bands = bands;
+        g
+    }
+
+    /// Upright: band `open` open, each other one folded to a line saying
+    /// its settings' choices; the count's strip as it is.
+    fn grid_folded(&self, open: usize) -> Grid {
+        let w = self.places.rows[2];
+        let cols = self.columns(w);
+        let cw = ((w - GAP * (cols - 1) as f32) / cols as f32).floor();
+        let card_h = self.card_h();
+        let rows = self.options();
+        let bands = bands(rows);
+        let mut g = Grid {
+            places: vec![None; rows.len()],
+            columns: cols,
+            ..Grid::default()
+        };
+        let mut y = 0.0;
+        let mut line = 0usize;
+        for (b, band) in bands.iter().enumerate() {
+            if band.strip || band.heading.is_none() || b == open {
+                if b == open && band.heading.is_some() {
+                    g.folds.push((b, y));
+                    y += FOLD_H + 6.0;
+                }
+                let lead = self.band_lead(band, w);
+                if !lead.is_empty() && b == open {
+                    let h = lead.len() as f32 * LEAD_LINE + 8.0;
+                    g.leads.push((b, y, lead));
+                    y += h;
+                }
+                let mut col = 0;
+                for &r in &band.rows {
+                    let (size, at) = if band.strip {
+                        ([w, STRIP_H], [0.0, y])
+                    } else {
+                        ([cw, card_h], [col as f32 * (cw + GAP), y])
+                    };
+                    g.places[r] = Some(Place {
+                        at,
+                        size,
+                        band: b,
+                        line,
+                    });
+                    col += 1;
+                    if band.strip || col >= cols {
+                        y += size[1] + GAP;
+                        line += 1;
+                        col = 0;
+                    }
+                }
+                if col > 0 {
+                    y += card_h + GAP;
+                    line += 1;
+                }
+            } else {
+                g.folds.push((b, y));
+                y += FOLD_H + 6.0;
+            }
+        }
+        g.height = (y - 6.0).max(0.0);
+        g.bands = bands;
+        g
+    }
+
+    /// The card a move by the arrows reaches from the focused one: Left
+    /// and Right along the cards in their order (on round the lines),
+    /// Up and Down to the nearest card of the line above or below, across
+    /// bands (by the bands all open); `None` past the ends.
+    pub(super) fn card_toward(&self, dx: i32, dy: i32) -> Option<usize> {
+        let g = self.grid_open();
+        let n = g.places.len();
+        let here = g.places.get(self.focus).copied().flatten()?;
+        if dx != 0 {
+            let to = self.focus as i64 + i64::from(dx);
+            return (0..n as i64)
+                .contains(&to)
+                .then_some(to as usize)
+                .filter(|&i| g.places[i].is_some());
+        }
+        let line = here.line as i64 + i64::from(dy);
+        if line < 0 {
+            return None;
+        }
+        let mid = here.at[0] + here.size[0] / 2.0;
+        (0..n)
+            .filter_map(|i| g.places[i].map(|p| (i, p)))
+            .filter(|(_, p)| p.line as i64 == line)
+            .min_by(|(_, a), (_, b)| {
+                let da = (a.at[0] + a.size[0] / 2.0 - mid).abs();
+                let db = (b.at[0] + b.size[0] / 2.0 - mid).abs();
+                da.total_cmp(&db)
+            })
+            .map(|(i, _)| i)
+    }
+
+    /// The pictures of the section's cards, made again from the rows (a
+    /// new section, new rows): the chooser's tile of each row that has
+    /// one, else a switch's drawing.
+    pub(super) fn make_pictures(&mut self) {
+        let mut art = HashMap::new();
+        let rows: Vec<OptionDef> = self
+            .data
+            .sections
+            .iter()
+            .flat_map(|s| s.options.iter().cloned())
+            .collect();
+        for o in self.options() {
+            if art.contains_key(&o.id) {
+                continue;
+            }
+            let tile = self
+                .pictures
+                .as_ref()
+                .filter(|_| self.data.choosers.contains(&o.id))
+                .and_then(|f| f(&o.id, &rows));
+            let made = match tile {
+                Some((tile, natural)) => match tile.picture {
+                    Picture::Still(sp) => Some(Art::Still {
+                        still: Box::new(Still {
+                            source: source(&o.id),
+                            settings: sp.settings,
+                            phrase: sp.phrase,
+                            size: [0, 0],
+                            live: false,
+                            generated: sp.generated,
+                        }),
+                        over: sp.over,
+                        natural,
+                    }),
+                    Picture::Drawn(draw) => Some(Art::Drawn { draw, on: true }),
+                    // Its picture standing still (a card never moves).
+                    Picture::Moving(moving) => Some(Art::Drawn {
+                        draw: Rc::new(move |env, size, cx| moving(env, size, 0.0, cx)),
+                        on: true,
+                    }),
+                },
+                None => super::super::options_cards_art::toggle(&o.id)
+                    .filter(|_| is_switch(o))
+                    .map(|draw| Art::Drawn {
+                        draw,
+                        on: o.index == 1,
+                    }),
+            };
+            if let Some(a) = made {
+                art.insert(o.id.clone(), a);
+            }
+        }
+        self.pics.art = art;
+    }
+
+    /// The stills the section's cards show, asked of the shell (none while
+    /// a chooser is up: it asks for its own; given up on the home): those
+    /// drawn before come at once.
+    pub(super) fn ask_card_stills(&mut self, cx: &mut Cx) {
+        if self.env.state.borrow().chooser.is_some() {
+            return;
+        }
+        let k = self.places.zoom * cx.viewport().scale;
+        let mut stills: Vec<Still> = Vec::new();
+        if self.view == super::View::Section {
+            // The focused card's first, then in order.
+            let order = std::iter::once(self.focus)
+                .chain((0..self.options().len()).filter(|&i| i != self.focus));
+            for i in order {
+                let Some(o) = self.options().get(i) else {
+                    continue;
+                };
+                if let Some(Art::Still { still, natural, .. }) = self.pics.art.get(&o.id) {
+                    let mut s = (**still).clone();
+                    s.size = [
+                        (natural[0] * k).round().max(1.0) as u32,
+                        (natural[1] * k).round().max(1.0) as u32,
+                    ];
+                    if !stills.iter().any(|x| x.source == s.source) {
+                        stills.push(s);
+                    }
+                }
+            }
+        }
+        let again = std::mem::take(&mut self.pics.again);
+        // Nothing asked and nothing wanted: no request (an empty one would
+        // give up whatever else the shell draws).
+        if stills.is_empty() && self.pics.asked.stills.is_empty() {
+            return;
+        }
+        if stills == self.pics.asked.stills && !again {
+            return;
+        }
+        // A row whose still is another now waits for it: its source taken
+        // out of those drawn (its old picture shows until the new is in).
+        {
+            let mut drawn = self.pics.asked.drawn.borrow_mut();
+            for s in &stills {
+                let before = self.pics.asked.stills.iter().find(|x| x.source == s.source);
+                if before.is_some_and(|b| b != s) || (again && before.is_none()) {
+                    drawn.remove(&s.source);
+                }
+            }
+        }
+        self.pics.asked.stills = stills;
+        let wanted = chooser::Stills {
+            owner: Rc::downgrade(&self.pics.alive),
+            ..self.pics.asked.clone()
+        };
+        cx.request(UiRequest::Stills(wanted));
+        if self.view == super::View::Section {
+            self.publish();
+        }
+    }
+
+    /// Whether the cards wait for stills.
+    pub(super) fn stills_waiting(&self) -> bool {
+        let drawn = self.pics.asked.drawn.borrow();
+        self.pics
+            .asked
+            .stills
+            .iter()
+            .any(|s| !drawn.contains(&s.source))
+    }
+
+    /// Cards whose still came since: built again with it.
+    pub(super) fn fill_cards(&mut self, root: &mut Actor, cx: &mut Cx) {
+        let came: Vec<String> = {
+            let drawn = self.pics.asked.drawn.borrow();
+            self.pics
+                .asked
+                .stills
+                .iter()
+                .map(|s| s.source.clone())
+                .filter(|s| drawn.contains(s) && !self.pics.shown.contains(s))
+                .collect()
+        };
+        if came.is_empty() {
+            return;
+        }
+        self.pics.shown.extend(came.iter().cloned());
+        let grid = self.grid();
+        for i in 0..self.options().len() {
+            let id = self.options()[i].id.clone();
+            if !came.contains(&source(&id)) {
+                continue;
+            }
+            let Some(place) = grid.places.get(i).copied().flatten() else {
+                continue;
+            };
+            let fresh = self.card(i, place, cx);
+            if let Some(c) = crate::hit::find_mut(root, &card_name(i)) {
+                super::super::refill(c, fresh);
+            }
+        }
+        self.publish();
+    }
+
+    /// The cards, their bands' headings, leads and folds, scrolled.
+    pub(super) fn cards_actor(&self, cx: &mut Cx) -> Actor {
+        let env = &self.env;
+        let [x, y, w, h] = self.places.rows;
+        let grid = self.grid();
+        let mut children = Vec::new();
+        for &(b, [hx, hy], hw) in &grid.heads {
+            if let Some(name) = &grid.bands[b].heading {
+                let mut t = look::tracked(
+                    env.text(&format!("Band{b}"), name, 11.0, 600, "Faint"),
+                    120,
+                );
+                look::ellipsized(&mut t, hw);
+                children.push(left(t, hx + 4.0, hy + HEAD / 2.0 + 2.0));
+            }
+        }
+        for (b, top, lines) in &grid.leads {
+            // Named by the band's first row, whose lead it is.
+            let first = grid.bands[*b].rows.first().copied().unwrap_or(0);
+            for (j, l) in lines.iter().enumerate() {
+                let mut t = env.text(&format!("Lead{first}.Line{j}"), l, LEAD_SIZE, 400, "Muted");
+                call(&mut t, "maxwidth", &[w - 16.0]);
+                children.push(left(t, 4.0, top + j as f32 * LEAD_LINE + LEAD_LINE / 2.0));
+            }
+        }
+        for &(b, top) in &grid.folds {
+            children.push(self.fold_line(b, top, w, &grid));
+        }
+        for (i, place) in grid.places.iter().enumerate() {
+            if let Some(p) = place {
+                children.push(self.card(i, *p, cx));
+            }
+        }
+        let mut f = frame("Rows", children);
+        call(&mut f, "y", &[-self.scroll]);
+        let mut clip = frame("RowsClip", vec![f]);
+        // Room for the focused card's ring.
+        clip.clip = Some([-6.0, -6.0, w + 6.0, h + 6.0]);
+        call(&mut clip, "xy", &[x, y]);
+        clip
+    }
+
+    /// An upright band's line: its name, and folded the choices of its
+    /// settings in one line (open, a mark that it is).
+    fn fold_line(&self, b: usize, top: f32, w: f32, grid: &Grid) -> Actor {
+        let env = &self.env;
+        let band = &grid.bands[b];
+        let open = band.rows.iter().any(|&r| grid.places[r].is_some());
+        let name = format!("Fold{b}");
+        let mut plate = env.component(
+            "Options.Tile",
+            "Panel",
+            &Spec::new([w, FOLD_H], ""),
+            &format!("{name}.Plate"),
+            [0.0, 0.0],
+        );
+        crate::widgets::set_text(&mut plate, "Title", "");
+        let hit = quad_at(
+            &format!("{name}.Hit"),
+            [w, FOLD_H],
+            [0.0, 0.0, 0.0, 0.004],
+            [w / 2.0, FOLD_H / 2.0],
+        );
+        let heading = band.heading.clone().unwrap_or_default();
+        let mut title = env.text(&format!("{name}.Name"), &heading, 15.0, 700, "Text");
+        let mut c = vec![hit, plate];
+        let mark = env.text(
+            &format!("{name}.Mark"),
+            if open { "▾" } else { "▸" },
+            14.0,
+            400,
+            "Accent",
+        );
+        c.push(right(mark, w - 14.0, FOLD_H / 2.0));
+        if open {
+            look::ellipsized(&mut title, w - 60.0);
+            c.push(left(title, 14.0, FOLD_H / 2.0));
+        } else {
+            let tw = (look::mono_width(&heading, 15.0) + 4.0).min(w * 0.45);
+            look::ellipsized(&mut title, tw);
+            c.push(left(title, 14.0, FOLD_H / 2.0));
+            let values: Vec<&str> = band
+                .rows
+                .iter()
+                .filter_map(|&r| self.options().get(r))
+                .map(|o| match &o.kind {
+                    OptionKind::Actions(_) => "",
+                    _ => o.value(),
+                })
+                .filter(|v| !v.is_empty())
+                .collect();
+            let mut v = env.text(
+                &format!("{name}.Values"),
+                &values.join(" · "),
+                13.0,
+                600,
+                "Secondary",
+            );
+            look::ellipsized(&mut v, (w - tw - 60.0).max(40.0));
+            c.push(left(v, 14.0 + tw + 12.0, FOLD_H / 2.0));
+        }
+        let mut f = frame(&name, c);
+        call(&mut f, "xy", &[0.0, top]);
+        f
+    }
+
+    /// Card `i` at `place`.
+    pub(super) fn card(&self, i: usize, place: Place, cx: &mut Cx) -> Actor {
+        let env = &self.env;
+        let Some(o) = self.options().get(i) else {
+            return frame(&card_name(i), Vec::new());
+        };
+        let name = card_name(i);
+        let [w, h] = place.size;
+        let mut c = Vec::new();
+        c.push(quad_at(
+            &format!("{name}.Hit"),
+            [w, h],
+            [0.0, 0.0, 0.0, 0.004],
+            [w / 2.0, h / 2.0],
+        ));
+        let mut plate = env.component(
+            "Options.Tile",
+            "Panel",
+            &Spec::new([w, h], ""),
+            &format!("{name}.Plate"),
+            [0.0, 0.0],
+        );
+        crate::widgets::set_text(&mut plate, "Title", "");
+        let also = o.also.is_some();
+        if also && let Some(edge) = crate::widgets::part(&mut plate, "Edge") {
+            // A second place: its edge dashed instead.
+            edge.visible = false;
+        }
+        c.push(plate);
+        if also {
+            c.extend(dashes(&name, [w, h], env.color("Line2")));
+        }
+        if is_strip(o) {
+            c.extend(self.strip_parts(i, o, [w, h]));
+            let mut f = frame(&name, c);
+            call(&mut f, "xy", &place.at);
+            return f;
+        }
+        let off = unavailable(o);
+        let art = self.pics.art.get(&o.id);
+        let mut inner = Vec::new();
+        let tx = if let Some(art) = art {
+            let ph = h - 2.0 * PAD;
+            let pw = PICTURE_W.min(w * 0.36);
+            inner.push(self.picture(i, art, [pw, ph], [PAD + pw / 2.0, h / 2.0], cx));
+            PAD + pw + 10.0
+        } else {
+            14.0
+        };
+        let tw = w - tx - 10.0;
+        // Its name, on two lines at most.
+        let label = if o.label.is_empty() {
+            o.heading.clone().unwrap_or_default()
+        } else {
+            o.label.clone()
+        };
+        let lines = super::super::dialog::wrap_lines(&label, tw, 13.0);
+        let two = lines.len() > 1;
+        for (j, l) in lines.iter().take(2).enumerate() {
+            let mut l = l.clone();
+            if j == 1 && lines.len() > 2 {
+                l.push('…');
+            }
+            let mut t = env.text(&format!("{name}.Label{j}"), &l, 13.0, 400, "Muted");
+            look::ellipsized(&mut t, tw);
+            inner.push(left(t, tx, 18.0 + j as f32 * 16.0));
+        }
+        // What it says under it: its home where it is a second place,
+        // else its note.
+        let foot = match &o.also {
+            Some(home) => {
+                let section = self
+                    .data
+                    .sections
+                    .iter()
+                    .find(|s| s.id == *home)
+                    .map_or(home.as_str(), |s| s.name.as_str());
+                String::from(m::card_home(section))
+            }
+            None => o.note.clone(),
+        };
+        let value_y = if two { 58.0 } else { 50.0 };
+        match &o.kind {
+            OptionKind::Actions(buttons) => {
+                inner.extend(self.card_buttons(i, o, buttons, [w, h], tx));
+            }
+            kind => {
+                let numbers = matches!(kind, OptionKind::Stepper(_) | OptionKind::Slider(_));
+                // Minus and plus at its right where it is a number.
+                let room = if numbers { tw - 64.0 } else { tw };
+                let size = if art.is_none() && !numbers { 20.0 } else { 17.0 };
+                let mut v = env.text(&format!("{name}.Value"), o.value(), size, 700, "Text");
+                look::ellipsized(&mut v, room.max(24.0));
+                inner.push(left(v, tx, value_y + if art.is_none() { 4.0 } else { 0.0 }));
+                if numbers {
+                    for (k, (part, sign)) in [("Down", "−"), ("Up", "+")].into_iter().enumerate() {
+                        let bx = w - 10.0 - 28.0 * (1.5 - k as f32) - 4.0 * (1.0 - k as f32);
+                        let mut b = look::component(&*env.look, "Button", &Spec::new([28.0, 28.0], sign));
+                        b.name = format!("{name}.{part}");
+                        call(&mut b, "xy", &[bx, value_y]);
+                        inner.push(b);
+                    }
+                }
+                if let OptionKind::Slider(values) = kind {
+                    inner.extend(slider(env, i, o, values.len(), [tx, h - 16.0], tw));
+                }
+            }
+        }
+        if !foot.is_empty() && !matches!(o.kind, OptionKind::Actions(_)) {
+            let mut f = env.text(&format!("{name}.Foot"), &foot, 11.0, 400, "Faint");
+            look::ellipsized(&mut f, tw);
+            inner.push(left(f, tx, h - 14.0));
+        }
+        if o.changed() && o.also.is_none() {
+            let mut dot = quad(&format!("{name}.Changed"), [7.0, 7.0], env.color("Accent"));
+            call(&mut dot, "cornerradius", &[3.5]);
+            call(&mut dot, "xy", &[w - 12.0, 12.0]);
+            inner.push(dot);
+        }
+        let mut content = frame(&format!("{name}.Content"), inner);
+        if off {
+            content.base_alpha = 0.45;
+        }
+        c.push(content);
+        let mut f = frame(&name, c);
+        call(&mut f, "xy", &place.at);
+        f
+    }
+
+    /// A card's picture, `size` at `at` (its middle): the still in where
+    /// it is, else its name waiting; a drawing; faded and struck through
+    /// where a switch is Off.
+    fn picture(&self, i: usize, art: &Art, size: [f32; 2], at: [f32; 2], cx: &mut Cx) -> Actor {
+        let env = &self.env;
+        let [pw, ph] = size;
+        let mut parts = Vec::new();
+        let mut ground = quad("Ground", [pw, ph], env.color("Preview"));
+        call(&mut ground, "cornerradius", &[6.0]);
+        parts.push(ground);
+        match art {
+            Art::Still { still, over, natural } => {
+                if self.pics.shown.contains(&still.source) {
+                    // The chooser's picture, whole, as large as fits.
+                    let k = (pw / natural[0]).min(ph / natural[1]);
+                    let fit = [natural[0] * k, natural[1] * k];
+                    let texture = cx.texture(&still.source, natural[0].max(natural[1]) * self.places.zoom);
+                    let mut p = Actor::new(Kind::Sprite(Sprite::quad(fit)));
+                    p.name = "Picture".into();
+                    if let Kind::Sprite(s) = &mut p.kind {
+                        s.texture = texture;
+                    }
+                    call(&mut p, "cornerradius", &[4.0]);
+                    parts.push(p);
+                    if let Some(draw) = over {
+                        let mut o = draw(env, fit, cx);
+                        o.name = "Over".into();
+                        parts.push(o);
+                    }
+                } else {
+                    let mut wait = env.text("Drawing", "…", 14.0, 400, "Faint");
+                    call(&mut wait, "maxwidth", &[pw - 8.0]);
+                    parts.push(wait);
+                }
+            }
+            Art::Drawn { draw, on } => {
+                let mut p = draw(env, size, cx);
+                p.name = "Picture".into();
+                if !on {
+                    p.base_alpha = 0.3;
+                }
+                parts.push(p);
+                if !on {
+                    // Struck through, corner to corner.
+                    let len = (pw * pw + ph * ph).sqrt() * 0.86;
+                    let mut strike = quad("Strike", [len, 2.0], env.color("Muted"));
+                    call(&mut strike, "rotationz", &[-(ph.atan2(pw).to_degrees())]);
+                    parts.push(strike);
+                }
+            }
+        }
+        let mut f = frame(&format!("{}.Picture", card_name(i)), parts);
+        f.clip = Some([-pw / 2.0, -ph / 2.0, pw / 2.0, ph / 2.0]);
+        call(&mut f, "xy", &at);
+        f
+    }
+
+    /// An action card's buttons along its foot, the one lit as minus and
+    /// plus choose (focused), and its note above them.
+    fn card_buttons(&self, i: usize, o: &OptionDef, buttons: &[String], [w, h]: [f32; 2], tx: f32) -> Vec<Actor> {
+        let env = &self.env;
+        let name = card_name(i);
+        let mut out = Vec::new();
+        let mut bx = w - 10.0;
+        let by = h - 22.0;
+        for (j, b) in buttons.iter().enumerate().rev() {
+            let bw = (look::mono_width(b, 13.0) + 20.0).min(w - 20.0);
+            let mut a = look::component(&*env.look, "Button", &Spec::new([bw, 28.0], b));
+            a.name = format!("{name}.Button{j}");
+            if let Some(l) = crate::widgets::part(&mut a, "Label") {
+                look::ellipsized(l, bw - 12.0);
+            }
+            call(&mut a, "xy", &[bx - bw / 2.0, by]);
+            let lit = i == self.focus && j == o.index && buttons.len() > 1;
+            crate::widgets::play(&mut a, if lit { "GainFocus" } else { "LoseFocus" });
+            a.finish_tweening();
+            out.push(a);
+            bx -= bw + 6.0;
+        }
+        if !o.note.is_empty() {
+            let mut n = env.text(&format!("{name}.Note"), &o.note, 12.0, 400, "Secondary");
+            look::ellipsized(&mut n, w - tx - 10.0);
+            out.push(left(n, tx, 52.0));
+        }
+        out
+    }
+
+    /// The count's strip: what it says, its buttons at its right.
+    fn strip_parts(&self, i: usize, o: &OptionDef, [w, h]: [f32; 2]) -> Vec<Actor> {
+        let env = &self.env;
+        let name = card_name(i);
+        let mut out = Vec::new();
+        let buttons = o.values();
+        let mut bx = w - 12.0;
+        for (j, b) in buttons.iter().enumerate().rev() {
+            let bw = look::mono_width(b, 14.0) + 24.0;
+            let mut a = look::component(&*env.look, "Button", &Spec::new([bw, 32.0], b));
+            a.name = format!("{name}.Button{j}");
+            call(&mut a, "xy", &[bx - bw / 2.0, h / 2.0]);
+            let lit = i == self.focus && j == o.index;
+            crate::widgets::play(&mut a, if lit { "GainFocus" } else { "LoseFocus" });
+            a.finish_tweening();
+            out.push(a);
+            bx -= bw + 8.0;
+        }
+        let mut t = env.text(&format!("{name}.Label0"), &o.label, 14.0, 600, "Accent");
+        look::ellipsized(&mut t, (bx - 24.0).max(40.0));
+        out.push(left(t, 16.0, h / 2.0));
+        out
+    }
+
+    /// The pictures' state for the debug view and the tests.
+    pub(super) fn cards_state(&self) -> super::super::CardsState {
+        let drawn = self.pics.asked.drawn.borrow();
+        super::super::CardsState {
+            pictures: self
+                .options()
+                .iter()
+                .map(|o| {
+                    self.pics
+                        .art
+                        .get(&o.id)
+                        .map_or("words", Art::kind)
+                        .to_string()
+                })
+                .collect(),
+            stills: self.pics.asked.stills.len(),
+            drawn: self
+                .pics
+                .asked
+                .stills
+                .iter()
+                .filter(|s| drawn.contains(&s.source))
+                .count(),
+            open_band: self
+                .upright()
+                .then(|| {
+                    bands(self.options())
+                        .get(self.focused_band())
+                        .and_then(|b| b.heading.clone())
+                })
+                .flatten(),
+            preview: self.preview_open,
+            columns: self.grid_open().columns,
+        }
+    }
+}
+
+/// A slider card's track, its fill and knob along its foot.
+fn slider(env: &super::super::Env, i: usize, o: &OptionDef, count: usize, [x, y]: [f32; 2], w: f32) -> Vec<Actor> {
+    let name = card_name(i);
+    let tw = (w - 70.0).max(40.0);
+    let f = if count > 1 {
+        o.index as f32 / (count - 1) as f32
+    } else {
+        0.0
+    };
+    let mut out = vec![quad_at(
+        &format!("{name}.Track"),
+        [tw + 16.0, 22.0],
+        [0.0, 0.0, 0.0, 0.004],
+        [x + tw / 2.0, y],
+    )];
+    let mut track = quad("", [tw, 4.0], env.color("Line2"));
+    call(&mut track, "cornerradius", &[2.0]);
+    call(&mut track, "xy", &[x + tw / 2.0, y]);
+    out.push(track);
+    if f > 0.0 {
+        let mut fill = quad(&format!("{name}.Fill"), [tw * f, 4.0], env.color("Accent"));
+        call(&mut fill, "cornerradius", &[2.0]);
+        call(&mut fill, "xy", &[x + tw * f / 2.0, y]);
+        out.push(fill);
+    }
+    let mut knob = quad(&format!("{name}.Knob"), [8.0, 16.0], env.color("Text"));
+    call(&mut knob, "cornerradius", &[4.0]);
+    call(&mut knob, "xy", &[x + tw * f, y]);
+    out.push(knob);
+    out
+}
+
+/// A dashed edge round a card `size` (a second place).
+fn dashes(name: &str, [w, h]: [f32; 2], color: [f32; 4]) -> Vec<Actor> {
+    const DASH: f32 = 7.0;
+    const SPACE: f32 = 5.0;
+    let mut out = Vec::new();
+    let mut k = 0;
+    let mut along = |len: f32, at: &dyn Fn(f32) -> ([f32; 2], [f32; 2])| {
+        let mut s = 6.0;
+        while s < len - 6.0 {
+            let d = DASH.min(len - 6.0 - s);
+            let (size, centre) = at(s + d / 2.0);
+            let size = if size[0] > size[1] { [d, size[1]] } else { [size[0], d] };
+            out.push(quad_at(&format!("{name}.Dash{k}"), size, color, centre));
+            k += 1;
+            s += DASH + SPACE;
+        }
+    };
+    along(w, &|x| ([2.0, 1.0], [x, 0.5]));
+    along(w, &|x| ([2.0, 1.0], [x, h - 0.5]));
+    along(h, &|y| ([1.0, 2.0], [0.5, y]));
+    along(h, &|y| ([1.0, 2.0], [w - 0.5, y]));
+    out
+}

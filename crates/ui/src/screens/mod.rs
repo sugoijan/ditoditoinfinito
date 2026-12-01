@@ -90,6 +90,7 @@ pub mod options;
 pub mod options_dialogs;
 pub mod options_levels;
 pub mod options_choosers;
+mod options_cards_art;
 pub mod options_model;
 #[cfg(not(target_arch = "wasm32"))]
 pub mod options_plugins;
@@ -302,6 +303,26 @@ pub struct ThemeState {
     pub revealing: bool,
     /// A chooser, while it is up (`chooser.rs`).
     pub chooser: Option<ChooserState>,
+    /// Settings' section as cards (round ST2), while one shows.
+    pub cards: Option<CardsState>,
+}
+
+/// A section of Settings as cards (`options_cards.rs`), as the shells'
+/// debug views and the tests read it.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct CardsState {
+    /// Each card's picture, in the section's order: `still`, `drawn`,
+    /// `drawn-off` (a switch Off: faded, struck through) or `words`.
+    pub pictures: Vec<String>,
+    /// The stills asked of the shell for the section, and those in.
+    pub stills: usize,
+    pub drawn: usize,
+    /// Held upright: the band open (its heading).
+    pub open_band: Option<String>,
+    /// The field preview over the whole area (the Preview key).
+    pub preview: bool,
+    /// Cards a line.
+    pub columns: usize,
 }
 
 /// A chooser as the shells' debug views and the tests read it.
@@ -664,6 +685,32 @@ pub fn footer_hints(
     links: &[(&str, &str)],
     cx: &mut crate::Cx,
 ) -> Actor {
+    let pad: Vec<(Vec<crate::keycaps::Keycap>, &str)> = controller
+        .iter()
+        .map(|(actions, label)| {
+            let caps =
+                if *actions == [ddi_engine::MenuInput::Confirm, ddi_engine::MenuInput::Start] {
+                    cx.hints().activate()
+                } else {
+                    cx.hints().actions(actions)
+                };
+            (caps, *label)
+        })
+        .collect();
+    footer_caps(env, screen, hints, &pad, note, links, cx)
+}
+
+/// [`footer_hints`] with the controller's hints as their caps already
+/// (Settings' triggers, which no menu action names).
+pub fn footer_caps(
+    env: &Env,
+    screen: [f32; 2],
+    hints: &[FooterHint<'_>],
+    pad: &[(Vec<crate::keycaps::Keycap>, &str)],
+    note: &str,
+    links: &[(&str, &str)],
+    cx: &mut crate::Cx,
+) -> Actor {
     let h = env.metric("Footer.Height", 40.0);
     let hint_gap = env.metric("Footer.HintGap", 20.0);
     let margin = env.metric("Margin", 32.0);
@@ -686,17 +733,9 @@ pub fn footer_hints(
         .sum();
     let room = screen[0] - margin - links_w - hint_gap + 12.0;
     let resolved: Vec<(Vec<crate::keycaps::Keycap>, &str, &str, u8)> = if active {
-        controller
-            .iter()
-            .filter_map(|(actions, label)| {
-                let caps =
-                    if *actions == [ddi_engine::MenuInput::Confirm, ddi_engine::MenuInput::Start] {
-                        cx.hints().activate()
-                    } else {
-                        cx.hints().actions(actions)
-                    };
-                (!caps.is_empty()).then_some((caps, "", *label, 0))
-            })
+        pad.iter()
+            .filter(|(caps, _)| !caps.is_empty())
+            .map(|(caps, label)| (caps.clone(), "", *label, 0))
             .collect()
     } else {
         hints

@@ -107,6 +107,7 @@ fn describe(input: &Input) -> String {
         Input::Focus { to, .. } => format!("focus {}", to.as_deref().unwrap_or("-")),
         Input::Text { change, field, .. } => format!("text {change:?} {}", field.text()),
         Input::Outside => "outside".into(),
+        Input::Step { by } => format!("step {by}"),
         Input::NeedsGesture(r) => format!("needs {r:?}"),
         Input::MenuRelease { source } => format!("menu release {source:?}"),
         Input::CancelDirections => "cancel directions".into(),

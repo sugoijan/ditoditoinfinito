@@ -93,9 +93,89 @@ pub fn spec(model: &OptionsModel, id: &str) -> Option<Spec> {
         _ => &[id],
     };
     let rows: Vec<OptionDef> = model.rows_by_id(ids).collect();
+    spec_in(model, id, &rows)
+}
+
+/// Row `id`'s current choice as its chooser draws it: its tile and the
+/// chooser's picture at its natural size, from `rows` (the rows Settings
+/// shows now, so that nothing is made again: round ST2's cards); `None`
+/// where the row has no chooser.
+pub fn current_in(model: &OptionsModel, id: &str, rows: &[OptionDef]) -> Option<(Tile, [f32; 2])> {
+    kind(model, id)?;
+    let spec = spec_in(model, id, rows)?;
+    let g = spec.groups.iter().position(|g| g.id == id)?;
+    let chosen = spec.groups[g].chosen;
+    let picture = spec.picture;
+    let tile = spec
+        .tiles
+        .into_iter()
+        .find(|t| t.group == g && t.value == chosen)?;
+    Some((tile, picture))
+}
+
+/// The most tiles a chooser of words has: a longer list (the speeds, the
+/// offsets, the volumes) shows that many of its values evenly spaced, its
+/// ends and the value chosen among them (the rest a step away by minus
+/// and plus on the card).
+pub const WORDS_MOST: usize = 40;
+
+/// The chooser a row without pictures opens (round ST2, the interim before
+/// the Dial and Explained kinds): its choices as plain tiles of words,
+/// none where it has fewer than two.
+pub fn words(model: &OptionsModel, id: &str) -> Option<Spec> {
+    let rows: Vec<OptionDef> = model.rows_by_id(&[id]).collect();
+    let row = rows.into_iter().next()?;
+    if matches!(row.kind, super::data::OptionKind::Actions(_)) || row.values().len() < 2 {
+        return None;
+    }
+    let n = row.values().len();
+    let mut shown: Vec<usize> = if n <= WORDS_MOST {
+        (0..n).collect()
+    } else {
+        (0..WORDS_MOST)
+            .map(|k| (k * (n - 1) + (WORDS_MOST - 1) / 2) / (WORDS_MOST - 1))
+            .collect()
+    };
+    if !shown.contains(&row.index) {
+        shown.push(row.index);
+    }
+    shown.sort_unstable();
+    shown.dedup();
+    let tiles = shown
+        .into_iter()
+        .map(|i| Tile {
+            group: 0,
+            value: i,
+            label: row.values()[i].clone(),
+            note: String::new(),
+            picture: Picture::Drawn(Rc::new(|_, _, _| {
+                crate::look::quad("Words", [0.0, 0.0], [0.0; 4])
+            })),
+        })
+        .collect();
+    Some(Spec {
+        title: row.label.clone(),
+        lead: row.description.clone(),
+        legend: String::new(),
+        groups: vec![Group {
+            id: id.to_string(),
+            heading: None,
+            chosen: row.index,
+        }],
+        tiles,
+        // No picture: a tile is its words.
+        picture: [150.0, 0.0],
+        columns: 0,
+        live: Liveness::Stills,
+    })
+}
+
+/// Row `id`'s chooser from `rows` (those it reads; [`spec`]).
+fn spec_in(model: &OptionsModel, id: &str, rows: &[OptionDef]) -> Option<Spec> {
+    let kind = kind(model, id)?;
     let row = |id: &str| {
         rows.iter()
-            .find(|r| r.id == id)
+            .find(|r| r.id == id && r.also.is_none())
             .filter(|r| !r.values().is_empty())
             .cloned()
     };

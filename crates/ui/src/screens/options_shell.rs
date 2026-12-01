@@ -282,7 +282,13 @@ fn call_with(
             return None;
         }
         OptionsCall::Choose { id, area } => {
-            let spec = super::options_choosers::spec(&model.borrow(), &id);
+            // A row without pictures: its choices as plain tiles of words
+            // (round ST2's interim chooser).
+            let spec = {
+                let m = model.borrow();
+                super::options_choosers::spec(&m, &id)
+                    .or_else(|| super::options_choosers::words(&m, &id))
+            };
             if let Some(spec) = spec {
                 let host = chooser_host(env, model, feed, platform, &id);
                 cx.overlay(
@@ -504,8 +510,18 @@ fn chooser_host(
         send(&m, &f, cx);
     });
     let (m, id) = (model.clone(), id.to_string());
-    let respec = Rc::new(move || super::options_choosers::spec(&m.borrow(), &id));
+    let respec = Rc::new(move || {
+        let m = m.borrow();
+        super::options_choosers::spec(&m, &id).or_else(|| super::options_choosers::words(&m, &id))
+    });
     super::chooser::Host { pick, respec }
+}
+
+/// What Settings' cards show of each row's current choice (round ST2): its
+/// chooser's tile for it, made from the rows shown
+/// (`super::options_choosers::current_in`).
+pub fn pictures(model: Rc<RefCell<OptionsModel>>) -> super::options::PicturesFn {
+    Rc::new(move |id, rows| super::options_choosers::current_in(&model.borrow(), id, rows))
 }
 
 /// The experimental settings screen's store over Options' `model`, for a

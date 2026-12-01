@@ -1167,6 +1167,28 @@ impl Ui {
             }
             None => {
                 self.pad_held.insert(key, Held::Unbound);
+                // A standard pad's triggers, which the menus leave: minus
+                // and plus to what is focused.
+                use ddi_platform::gamepad::standard::{LT, RT};
+                let by = match &e.control {
+                    c if standard && *c == format!("button:{LT}") => -1,
+                    c if standard && *c == format!("button:{RT}") => 1,
+                    _ => return,
+                };
+                let gesture = self.pad_gesture;
+                for id in self.input_chain() {
+                    if !self.live(id) {
+                        if self.blocks(id) {
+                            return;
+                        }
+                        continue;
+                    }
+                    if self.dispatch(id, Input::Step { by }, gesture) == Handled::Yes
+                        || self.blocks(id)
+                    {
+                        return;
+                    }
+                }
             }
         }
     }

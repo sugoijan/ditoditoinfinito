@@ -142,6 +142,11 @@ pub enum Input {
     MenuRelease { source: crate::nav::Source },
     /// Focus loss or an overlay cancels held and provisional navigation.
     CancelDirections,
+    /// Minus or plus: a standard controller's triggers (LT, RT) where no
+    /// binding of the menus takes them, stepping what is focused by one
+    /// without opening it (Settings' cards, round ST2). The keyboard's
+    /// minus and plus come as [`Input::Key`].
+    Step { by: i32 },
     /// A key no menu action claimed (shortcuts: read
     /// [`KeyEvent::key`]); while typing, the keys the field leaves (Up,
     /// Down, Tab, Page Up and Down). Tab while typing is always consumed

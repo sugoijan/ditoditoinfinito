@@ -267,10 +267,8 @@ numbers_weight = 800
 # Options.
 "Options.Rail.Width" = 208
 "Options.Rows.X" = 272
-"Options.Rows.Width" = 600
-"Options.Preview.X" = 904
-# Compact: the preview's width sideways; upright, the layout's width
-# (zoomed to the screen's).
+# Compact: what the focused setting does, its width beside the cards
+# sideways; upright, the layout's width (zoomed to the screen's).
 "Options.Compact.Preview" = 320
 "Options.Narrow.Width" = 480
 # Song select upright on a phone: its side margins (the layout 480 wide).

@@ -66,14 +66,26 @@ options-title = Settings
 # they change (there is no Save button).
 options-saved = Saved as you change them
 
-# Key hint: Up and Down move between the rows (the settings).
+# Key hint: the arrows move between the cards (the settings).
 options-hint-option = Setting
 
-# Key hint: Left and Right change the focused row's value.
+# Key hint: minus and plus (a controller's triggers) step the focused
+# card's value.
 options-hint-change = Change
 
-# Key hint: P changes the layout the field preview shows.
+# Key hint and button: P (or the button) shows the field preview over the
+# whole screen, with every setting applied.
 options-hint-preview = Preview
+
+# Key hint in the open preview: Left and Right change the layout it shows
+# (Single, Double, Pump single…).
+options-hint-layout = Layout
+
+# On a card shown in a second place (dashed): the section that is its
+# home (about 20 letters).
+# Variables:
+#   $section (String) - the home section's name ("General")
+options-card-home = In { $section }
 
 # Key hint: Tab moves to the next section of rows.
 options-hint-section = Section

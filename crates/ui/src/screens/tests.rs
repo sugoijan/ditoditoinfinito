@@ -430,11 +430,11 @@ fn results_and_options_come_and_go() {
     assert_eq!(s.borrow().options_view, "section");
     assert_eq!(s.borrow().option, "Speed");
     assert_eq!(s.borrow().value, "×2.5");
-    h.key("ArrowRight", "ArrowRight");
+    h.key("NumpadAdd", "+");
     assert_eq!(s.borrow().value, "×2.75");
-    h.key("ArrowDown", "ArrowDown");
-    assert_eq!(s.borrow().option, "Reverse");
     h.key("ArrowRight", "ArrowRight");
+    assert_eq!(s.borrow().option, "Reverse");
+    h.key("NumpadAdd", "+");
     assert_eq!(s.borrow().value, "On");
     h.key("Tab", "Tab");
     assert_eq!(s.borrow().section, "Look");

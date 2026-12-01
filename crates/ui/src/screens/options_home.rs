@@ -571,7 +571,7 @@ impl OptionsScreen {
         let old = std::mem::replace(root, self.build_tree(cx));
         if self.view == View::Section {
             self.attach_texture(root, cx);
-            self.refresh(root);
+            self.refresh(root, cx);
         } else {
             self.show_saved(root);
             self.publish();
@@ -598,13 +598,7 @@ impl OptionsScreen {
         let mut problems = ddi_actor::Problems::default();
         let parts: &[&str] = match self.view {
             View::Home => &["Find", "FindClear", "HomeArea"],
-            View::Section => &[
-                "Description",
-                "Sections",
-                "RowsClip",
-                "PreviewLayout",
-                "Preview",
-            ],
+            View::Section => &["Description", "Sections", "RowsClip"],
         };
         for c in now.iter_mut().filter(|c| parts.contains(&c.name.as_str())) {
             c.play("On", &mut problems);
@@ -632,9 +626,10 @@ impl OptionsScreen {
         remember(self.data.sections.get(i).map(|s| s.id.as_str()));
         self.focus = row.unwrap_or(0);
         self.scroll = 0.0;
-        self.preview_focused = false;
         self.tabs_follow = true;
         self.rail_follow = true;
+        self.make_pictures();
+        self.pics_dirty = true;
         self.swap_view(root, cx);
         cx.focus("RowsClip");
     }
@@ -644,7 +639,9 @@ impl OptionsScreen {
     pub(super) fn go_home(&mut self, root: &mut Actor, cx: &mut Cx) {
         self.view = View::Home;
         self.home.tile = self.section;
-        self.preview_focused = false;
+        self.preview_open = false;
+        // The cards' stills given up: the home shows none.
+        self.pics_dirty = true;
         self.swap_view(root, cx);
         if !self.home.query.trim().is_empty() && !self.home.found.is_empty() {
             cx.focus("FoundList");

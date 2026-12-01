@@ -462,7 +462,9 @@ pub fn screen(
         Rc::new(Desktop(shared.clone())),
     );
     let data = model.borrow().data();
-    let screen = OptionsScreen::new(env.clone(), data, None).with_shell(shell, feed);
+    let screen = OptionsScreen::new(env.clone(), data, None)
+        .with_shell(shell, feed)
+        .with_pictures(options_shell::pictures(model.clone()));
     (screen, shared)
 }
 

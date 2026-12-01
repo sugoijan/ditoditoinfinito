@@ -1050,9 +1050,9 @@ fn import_toggles_and_report_rows_in_the_theme() {
     }
 }
 
-/// Options at every size: the rows, their values and buttons inside the
-/// rows' room and the screen, every row reachable, the preview and the
-/// description on the screen.
+/// Settings' cards at every size (round ST2): every card reachable and
+/// shown inside the cards' room when focused, what it does whole in its
+/// panel; the Preview over the whole area, its field inside it.
 #[test]
 fn options_fit_every_size() {
     let theme = Rc::new(Infinito::new());
@@ -1077,38 +1077,26 @@ fn options_fit_every_size() {
             );
         };
         let screen = [0.0, 0.0, vp.width, vp.height];
-        for name in [
-            "Preview",
-            "PreviewLayout",
-            "Description",
-            "RowsClip",
-            "Sections",
-        ] {
+        for name in ["Description", "RowsClip", "Sections"] {
             let b =
                 h.ui.bounds(name)
                     .unwrap_or_else(|| panic!("{size:?} {name}"));
             inside(b, screen, name);
         }
         let sections = state.borrow().option_rows.len();
-        let selector = h.ui.bounds("PreviewLayout").unwrap();
-        let preview = h.ui.bounds("Preview").unwrap();
-        assert!(
-            selector[3] < preview[1],
-            "{size:?}: {selector:?} {preview:?}"
-        );
         assert!(sections > 0);
         for _ in 0..10 {
             let rows = state.borrow().option_rows.clone();
             let clip = h.ui.bounds("RowsClip").unwrap();
             for (i, id) in rows.iter().enumerate() {
                 if i > 0 {
-                    h.key("ArrowDown", "ArrowDown");
+                    h.key("ArrowRight", "ArrowRight");
                 }
                 h.run(0.02);
                 assert_eq!(&state.borrow().option_id, id);
-                let row = h.ui.bounds(&format!("Option{i}")).unwrap();
+                let card = h.ui.bounds(&format!("Option{i}")).unwrap();
                 inside(
-                    row,
+                    card,
                     [clip[0] - 6.0, clip[1] - 6.0, clip[2] + 6.0, clip[3] + 6.0],
                     id,
                 );
@@ -1124,13 +1112,6 @@ fn options_fit_every_size() {
                     let b = h.ui.bounds(&format!("Description.Line{k}")).unwrap();
                     inside(b, panel, &format!("{id} description line {k}"));
                 }
-                if let Some(v) = h.ui.bounds(&format!("Option{i}.Values")) {
-                    inside(
-                        [v[0], row[1], v[2], row[3]],
-                        [row[0] - 6.0, row[1], row[2] + 6.0, row[3]],
-                        &format!("{id} values"),
-                    );
-                }
             }
             h.key("Tab", "Tab");
             h.run(0.05);
@@ -1145,7 +1126,17 @@ fn options_fit_every_size() {
         let i = ids.iter().position(|n| *n == s).unwrap();
         let tab = h.ui.bounds(&format!("Section{i}")).unwrap();
         inside(tab, screen, "the chosen section");
+        // No preview drawn beside the cards; P shows it over the area.
+        assert!(state.borrow().preview.is_none(), "{size:?}");
+        h.key("KeyP", "p");
+        h.run(0.3);
         assert!(state.borrow().preview.is_some(), "{size:?}");
+        let pane = h.ui.bounds("PreviewPane.Panel").unwrap();
+        inside(pane, screen, "the preview");
+        inside(h.ui.bounds("Preview.Field").unwrap(), pane, "the preview's field");
+        h.key("Escape", "Escape");
+        h.run(0.3);
+        assert!(state.borrow().preview.is_none(), "{size:?}");
     }
 }
 
@@ -2358,8 +2349,8 @@ fn a_focus_moved_along_the_rows_matches_a_screen_built_with_it() {
     moved.push(screens::options::OptionsScreen::new(env.clone(), data(), None).in_section());
     moved.run(0.5);
     let n = data().sections[0].options.len();
-    // Stopping short of the preview selector after the last row.
-    for key in std::iter::repeat_n("ArrowDown", n - 1).chain(std::iter::repeat_n("ArrowUp", n / 2))
+    // Along the cards and back part of the way.
+    for key in std::iter::repeat_n("ArrowRight", n - 1).chain(std::iter::repeat_n("ArrowLeft", n / 2))
     {
         moved.key(key, key);
         moved.run(0.2);

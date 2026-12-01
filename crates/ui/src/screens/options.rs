@@ -1,30 +1,32 @@
 //! Settings (`docs/plans/theme.md`, drawn in layout A; called Options
 //! before round ST1, whose name its code keeps): a home first
 //! (`docs/plans/ui-levels.md`, section 21; [`home`]), a tile a section and
-//! a find field, then a section's rows:
+//! a find field, then a section's settings as cards (round ST2, section
+//! 22; [`cards`]):
 //!
 //! - **Left**: the sections (`Options.Section`); on a compact screen a
 //!   strip of tabs across the top (`StyleTab`).
-//! - **Middle**: option rows as StepMania lays them out (`Options.Row`):
-//!   the label on the left, the choices on the right with the chosen one
-//!   underlined (`OptionRow.Cursor`); numbers, and
-//!   choices too many for the row, step with ◀ value ▶; a row of buttons
-//!   does something (bind, reset, export). The rows scroll (keys keep the
-//!   focused one in view; a wheel or a drag move them).
-//! - **Right**: the field's preview (`Options.Preview`): the shell draws
-//!   the demo chart with the options chosen into the texture
-//!   [`FIELD_PREVIEW`], told where by [`UiRequest::FieldPreview`]; until
-//!   it does, the panel's placeholder shows. Its layout selector sits
-//!   directly above it, available in every section.
-//! - **Below**: what the focused option does (`Options.Description`).
-//! - **Keys**: Up and Down move through the options, Left and Right
-//!   change the focused one (or move between its buttons), Start presses
-//!   a button, Tab (the menu's Select) moves to the next section, Back
-//!   leaves. Changes are saved as they are made (the shell's
-//!   [`OptionsShell`], or the sample's [`ChangeFn`]).
-//!   P focuses the preview layout; Down past a section's last row does
-//!   too. Left/Right change it, Up/Down return to the options. Back
-//!   returns to the home, on that section's tile; the home's Back leaves.
+//! - **Middle**: the section's groups as bands, each setting a card: its
+//!   name, its current choice in words and a picture of it where it has
+//!   one. The cards scroll (keys keep the focused one in view; a wheel or
+//!   a drag move them). Held upright on a phone the bands fold, one open.
+//! - **Below** (beside them on a phone held sideways): what the focused
+//!   setting does (`Options.Description`).
+//! - **Keys**: the arrows (W A S D) move between the cards by where they
+//!   are, across bands; minus and plus (the number pad's, a controller's
+//!   triggers) step the focused card's value without opening it; Enter (a
+//!   confirm, a tap) opens it: its chooser, a chooser of its choices in
+//!   words, a switch flipped in place, a button pressed; Tab and the
+//!   shoulders change section; Back returns to the home, on that
+//!   section's tile; the home's Back leaves. Changes are saved as they
+//!   are made (the shell's [`OptionsShell`], or the sample's
+//!   [`ChangeFn`]).
+//! - **Preview**: P (or the Preview link, or a phone's Preview button)
+//!   shows the field preview with every setting applied over the whole
+//!   area between the header and the footer; Left and Right (P, Shift+P)
+//!   change the layout it shows, Back closes it. The shell draws the demo
+//!   into the texture [`FIELD_PREVIEW`], told where by
+//!   [`UiRequest::FieldPreview`], only while it is open.
 
 use ddi_engine::MenuInput as HintAction;
 use std::cell::RefCell;
@@ -34,7 +36,7 @@ use ddi_actor::{Actor, Kind, Sprite};
 use ddi_l10n::msg::{common, options as m};
 
 use super::data::{OptionDef, OptionKind, OptionsData};
-use super::{Env, footer, frame, ground, header, left, right};
+use super::{Env, frame, ground, header, left, right};
 use crate::gesture::Gesture;
 use crate::hit;
 use crate::look::{self, Spec, call, quad, quad_at};
@@ -49,6 +51,9 @@ use crate::widgets::{part, set_text};
 mod home;
 pub use home::{forget_last_section, last_section};
 
+#[path = "options_cards.rs"]
+pub(crate) mod cards;
+
 /// The texture the shell draws the field's preview into.
 pub const FIELD_PREVIEW: &str = "field-preview";
 
@@ -58,10 +63,20 @@ pub const OPTIONS_CHANGED: &str = "Options.Changed";
 pub const CALIBRATE: &str = "calibrate";
 /// More's item showing the other level (`docs/plans/ui-levels.md`).
 pub const LEVEL_ITEM: &str = "Level.Other";
+/// The Preview link, button and More item: the field preview over the
+/// whole area (round ST2).
+pub const PREVIEW_ITEM: &str = "Link.Preview";
 
 /// Told each change: the section's name and the option as it is now (the
 /// developer routes' sample).
 pub type ChangeFn = Rc<dyn Fn(&str, &OptionDef)>;
+
+/// What a card shows of row `id`'s current choice: its chooser's tile and
+/// the chooser's picture at its natural size, made from `rows` (the rows
+/// shown); `None` where it has no chooser (the shell's,
+/// `options_shell::pictures`).
+pub type PicturesFn =
+    Rc<dyn Fn(&str, &[OptionDef]) -> Option<(super::chooser::Tile, [f32; 2])>>;
 
 /// What the screen asks of its shell.
 #[derive(Clone, Debug, PartialEq)]
@@ -72,7 +87,8 @@ pub enum OptionsCall {
     Action { id: String, button: usize },
     /// Back: leave the options.
     Leave,
-    /// Open row `id`'s chooser (`super::chooser`) where Options shows it.
+    /// Open row `id`'s chooser (`super::chooser`) where Options shows it:
+    /// its pictures, or its choices as tiles of words where it has none.
     Choose {
         id: String,
         area: super::chooser::ChooserArea,
@@ -93,28 +109,23 @@ pub type OptionsShell = Rc<dyn Fn(OptionsCall, &mut Cx) -> Option<OptionsData>>;
 /// controller connected), with [`OPTIONS_CHANGED`] broadcast.
 pub type OptionsFeed = Rc<RefCell<Option<OptionsData>>>;
 
-const ROW: f32 = 42.0;
-const ROW_GAP: f32 = 4.0;
-const HEADING: f32 = 26.0;
-/// Room over a section's first heading ([`OptionsScreen::row_tops`]).
+/// Room over a section's first heading.
 const FIRST_HEADING_ROOM: f32 = 10.0;
-/// A section's lead: its lines' size and height, and the room under it.
-const LEAD_SIZE: f32 = 13.0;
-const LEAD_LINE: f32 = 17.0;
-const LEAD_GAP: f32 = 14.0;
 /// The rail's sections: their pitch where they fit at it (twelve did at
 /// 1280×720), else closer, down to [`RAIL_PITCH_MIN`]; more than fit at
 /// that scroll, the chosen one kept in view ([`OptionsScreen::rail`]).
 const RAIL_PITCH: f32 = 48.0;
 const RAIL_PITCH_MIN: f32 = 40.0;
 const RAIL_GAP: f32 = 4.0;
-/// The room a row with a chooser keeps at its end for its mark.
-const MARK: f32 = 34.0;
 /// How long Options is up before the choosers' renderers are made ahead
 /// (seconds).
 const WARM_AFTER: f64 = 1.0;
+/// The preview's title row over its picture.
+const PREVIEW_TITLE: f32 = 52.0;
+/// How long after a key a hover is not taken as the pointer's (seconds).
+const HOVER_AFTER_KEY: f64 = 0.5;
 
-/// What Settings shows: its home, or a section's rows.
+/// What Settings shows: its home, or a section's cards.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum View {
     Home,
@@ -130,10 +141,13 @@ struct Places {
     compact: bool,
     /// The sections' rail (full) or tab strip (compact), `[x, y, w, h]`.
     sections: [f32; 4],
+    /// The cards' area.
     rows: [f32; 4],
-    label_w: f32,
-    preview: Option<[f32; 4]>,
+    /// What the focused setting does.
     desc: [f32; 4],
+    /// The area the preview takes when open (between the header and the
+    /// footer).
+    preview: [f32; 4],
 }
 
 pub struct OptionsScreen {
@@ -143,14 +157,13 @@ pub struct OptionsScreen {
     data: OptionsData,
     section: usize,
     focus: usize,
-    preview_focused: bool,
     places: Places,
     /// The description panel's height for a width ([`Self::desc_height`]),
     /// kept until the data changes: the screen is placed every frame.
     desc_cache: std::cell::Cell<Option<(f32, f32)>>,
-    /// How far the rows are scrolled, and the tab strip.
+    /// How far the cards are scrolled, and the tab strip.
     scroll: f32,
-    /// The slider row a pointer drags (pressed on its track).
+    /// The slider a pointer drags (pressed on its track).
     sliding: Option<usize>,
     tabs_scroll: f32,
     /// The strip follows the chosen tab (not while moved by hand).
@@ -163,12 +176,24 @@ pub struct OptionsScreen {
     changed: Option<ChangeFn>,
     shell: Option<OptionsShell>,
     feed: Option<OptionsFeed>,
+    /// What the cards show of a choice (the shell's).
+    pictures: Option<PicturesFn>,
+    /// The cards' pictures and stills ([`cards`]).
+    pics: cards::Pictures,
+    /// The stills to be asked for again at the next update (new pictures,
+    /// a chooser closed over the cards).
+    pics_dirty: bool,
+    /// A chooser covered the screen at the last update.
+    covered: bool,
+    /// The field preview over the whole area (the Preview key).
+    preview_open: bool,
+    /// When a key or a controller last moved the focus: a hover that
+    /// comes just after (the cards built again under a pointer at rest)
+    /// does not take it.
+    keyed_at: f64,
     /// The preview's place last told the shell.
     told: Option<Option<[f32; 4]>>,
     texture: u32,
-    /// The P keycap on the preview's selector (built with the tree: it
-    /// needs the keycaps' texture), and its width.
-    preview_hint: Option<(Actor, f32)>,
     /// When Options was first up, and whether the choosers' renderers
     /// were asked for ahead.
     shown_at: Option<f64>,
@@ -190,7 +215,6 @@ impl OptionsScreen {
             data,
             section: 0,
             focus: 0,
-            preview_focused: false,
             places: Places::default(),
             desc_cache: std::cell::Cell::new(None),
             scroll: 0.0,
@@ -202,9 +226,14 @@ impl OptionsScreen {
             changed,
             shell: None,
             feed: None,
+            pictures: None,
+            pics: Default::default(),
+            pics_dirty: true,
+            covered: false,
+            preview_open: false,
+            keyed_at: f64::NEG_INFINITY,
             told: None,
             texture: ddi_actor::UNTEXTURED,
-            preview_hint: None,
             shown_at: None,
             warmed: false,
             chooser_place: Default::default(),
@@ -219,6 +248,13 @@ impl OptionsScreen {
     pub fn with_shell(mut self, shell: OptionsShell, feed: OptionsFeed) -> OptionsScreen {
         self.shell = Some(shell);
         self.feed = Some(feed);
+        self
+    }
+
+    /// What the cards show of each choice (`options_shell::pictures`).
+    pub fn with_pictures(mut self, pictures: PicturesFn) -> OptionsScreen {
+        self.pictures = Some(pictures);
+        self.make_pictures();
         self
     }
 
@@ -263,16 +299,18 @@ impl OptionsScreen {
             self.scroll = if same { scroll.max(0.0) } else { 0.0 };
             self.home.tile = at;
             home::remember(sections.get(at).map(|s| s.id.as_str()));
+            self.make_pictures();
         }
         self
     }
 
-    /// Opens on the section's rows rather than the home (the sample's
-    /// developer routes, tests that drive rows): the first section, or
+    /// Opens on the section's cards rather than the home (the sample's
+    /// developer routes, tests that drive cards): the first section, or
     /// the one last visited.
     pub fn in_section(mut self) -> Self {
         self.view = View::Section;
         self.section = self.home.tile.min(self.data.sections.len().saturating_sub(1));
+        self.make_pictures();
         self
     }
 
@@ -293,11 +331,7 @@ impl OptionsScreen {
     }
 
     fn selected_option(&self) -> Option<&OptionDef> {
-        if self.preview_focused {
-            self.data.preview_layout.as_ref()
-        } else {
-            self.options().get(self.focus)
-        }
+        self.options().get(self.focus)
     }
 
     /// The layout's size for the virtual screen ([`super::compact_fit`]).
@@ -305,21 +339,15 @@ impl OptionsScreen {
         let (screen, zoom, compact) = super::compact_fit(&self.env, vp);
         let env = &self.env;
         let [w, h] = screen;
-        let selector = if self.data.preview_layout.is_some() {
-            ROW + 8.0
-        } else {
-            0.0
-        };
         self.places = if !compact {
-            let design_w = env.metric("Design.Width", 1280.0);
             let m = env.metric("Margin", 32.0);
             let rows_x = env.metric("Options.Rows.X", 272.0);
-            let preview_x = w - (design_w - env.metric("Options.Preview.X", 904.0));
-            // What the focused option does: its name and room for the
-            // longest sentence.
-            let desc_w = w - env.metric("Options.Rows.X", 272.0) - env.metric("Margin", 32.0);
+            // What the focused setting does: its name and room for the
+            // longest sentence, under the cards.
+            let desc_w = w - rows_x - m;
             let desc_h = self.desc_height(desc_w);
-            let desc_y = h - env.metric("Footer.Height", 40.0) - 12.0 - desc_h;
+            let bottom = h - env.metric("Footer.Height", 40.0);
+            let desc_y = bottom - 12.0 - desc_h;
             let top = 88.0;
             Places {
                 screen,
@@ -330,77 +358,62 @@ impl OptionsScreen {
                     m,
                     top,
                     env.metric("Options.Rail.Width", 208.0),
-                    h - env.metric("Footer.Height", 40.0) - 8.0 - top,
+                    bottom - 8.0 - top,
                 ],
-                rows: [
-                    rows_x,
-                    top,
-                    env.metric("Options.Rows.Width", 600.0),
-                    desc_y - 16.0 - top,
-                ],
-                label_w: 220.0,
-                preview: Some([
-                    preview_x,
-                    top + selector,
-                    344.0,
-                    (desc_y - 16.0 - top).min(500.0) - selector,
-                ]),
-                desc: [rows_x, desc_y, w - rows_x - m, desc_h],
+                rows: [rows_x, top, w - rows_x - m, desc_y - 16.0 - top],
+                desc: [rows_x, desc_y, desc_w, desc_h],
+                preview: [m, top, w - 2.0 * m, bottom - 8.0 - top],
             }
         } else {
             let m = 12.0;
             let top = 92.0;
+            let preview = [m, 50.0, w - 2.0 * m, h - m - 50.0];
             if w >= h {
-                // Sideways: the rows down the whole height; beside them
-                // the preview, and what the focused option does under it.
+                // Sideways: the cards down the whole height; beside them
+                // what the focused setting does.
                 let pw = env.metric("Options.Compact.Preview", 320.0).min(w * 0.38);
                 let right = h - top - m;
-                let ph = ((right - selector) * 0.45)
-                    .min(right - selector - 8.0 - self.desc_height(pw))
-                    .max(64.0)
-                    .round();
                 Places {
                     screen,
                     zoom,
                     compact,
                     sections: [m, 50.0, w - 2.0 * m, 36.0],
                     rows: [m, top, w - 3.0 * m - pw, right],
-                    label_w: 170.0,
-                    preview: Some([w - m - pw, top + selector, pw, ph]),
-                    desc: [
-                        w - m - pw,
-                        top + selector + ph + 8.0,
-                        pw,
-                        right - selector - ph - 8.0,
-                    ],
+                    desc: [w - m - pw, top, pw, right],
+                    preview,
                 }
             } else {
-                // Upright: rows, what the focused one does, the preview.
-                let ph = (h * 0.3).clamp(200.0, 320.0);
+                // Upright: the bands, then what the focused setting does.
                 let desc_h = self.desc_height(w - 2.0 * m);
-                let rows_h = h - top - desc_h - selector - ph - 4.0 * m;
+                let rows_h = h - top - desc_h - 2.0 * m;
                 Places {
                     screen,
                     zoom,
                     compact,
                     sections: [m, 50.0, w - 2.0 * m, 36.0],
                     rows: [m, top, w - 2.0 * m, rows_h],
-                    label_w: 160.0,
-                    preview: Some([m, h - m - ph, w - 2.0 * m, ph]),
                     desc: [m, top + rows_h + m, w - 2.0 * m, desc_h],
+                    preview,
                 }
             }
         };
         self.place_home(screen, zoom, compact);
-        if self.data.preview_whole_play
-            && let Some(rect) = &mut self.places.preview
-        {
-            let aspect = w / h.max(1.);
-            let width = rect[2].min((rect[3] - 24.).max(1.) * aspect);
-            rect[0] += (rect[2] - width) / 2.;
-            rect[2] = width;
-            rect[3] = width / aspect;
+    }
+
+    /// Where the preview's picture is in the open preview: under its title
+    /// row, in the play's proportion where it shows the whole play.
+    fn preview_picture(&self) -> [f32; 4] {
+        let [x, y, w, h] = self.places.preview;
+        let mut r = [x + 12.0, y + PREVIEW_TITLE, w - 24.0, h - PREVIEW_TITLE - 12.0];
+        if self.data.preview_whole_play {
+            let [sw, sh] = self.places.screen;
+            let aspect = sw / sh.max(1.0);
+            let width = r[2].min(r[3].max(1.0) * aspect);
+            r[0] += (r[2] - width) / 2.0;
+            r[2] = width;
+            r[3] = width / aspect;
         }
+        r
     }
 
     fn build_tree(&mut self, cx: &mut Cx) -> Actor {
@@ -412,45 +425,7 @@ impl OptionsScreen {
         let screen = p.screen;
         let mut children = vec![ground(&env, screen)];
         children.push(self.sections_actor());
-        children.push(self.rows_actor());
-        self.preview_hint =
-            (!cx.hints().active() && !p.compact && self.data.preview_layout.is_some()).then(|| {
-                super::key_hint(
-                    &env,
-                    "PreviewKey",
-                    &[super::prompt_controls::keycap("KeyP")],
-                    "",
-                    cx,
-                )
-            });
-        if let Some(selector) = self.preview_selector() {
-            children.push(selector);
-        }
-        if let Some([px, py, pw, ph]) = p.preview {
-            let mut panel = env.component(
-                "Options.Preview",
-                "Panel",
-                &Spec::new([pw, ph], &self.data.preview),
-                "Preview",
-                [px, py],
-            );
-            set_text(&mut panel, "Title", &self.data.preview);
-            // The field, drawn by the shell; nothing while it is not.
-            let mut field = Actor::new(Kind::Sprite(Sprite::quad([pw, ph])));
-            field.name = "Preview.Field".into();
-            call(&mut field, "xy", &[pw / 2.0, ph / 2.0]);
-            if let Kind::Frame(c) = &mut panel.kind {
-                c.push(field);
-            }
-            children.push(panel);
-            if self.data.preview_whole_play {
-                let mut caption =
-                    env.text("Preview.Caption", &m::preview_caption(), 11., 400, "Muted");
-                call(&mut caption, "xy", &[px + pw / 2., py + ph + 12.]);
-                call(&mut caption, "maxwidth", &[pw]);
-                children.push(caption);
-            }
-        }
+        children.push(self.cards_actor(cx));
         let [dx, dy, dw, dh] = p.desc;
         children.push(env.component(
             "Options.Description",
@@ -468,57 +443,36 @@ impl OptionsScreen {
                 24.0,
             ));
             let mut n = env.text("Saved", "", 12.0, 400, "Muted");
-            call(&mut n, "maxwidth", &[screen[0] - 200.0]);
+            call(&mut n, "maxwidth", &[screen[0] - 300.0]);
             ellipsize(&mut n);
-            children.push(right(n, screen[0] - 92.0, 24.0));
+            children.push(right(n, screen[0] - 180.0, 24.0));
+            // Preview, beside More: a phone has no P key.
+            if self.data.preview_layout.is_some() {
+                let label = m::hint_preview();
+                let w = (look::mono_width(&label, 14.0) + 24.0).max(64.0);
+                children.push(env.component(
+                    "Button",
+                    "Button",
+                    &Spec::new([w, 40.0], label.as_str()),
+                    PREVIEW_ITEM,
+                    [screen[0] - 92.0 - w / 2.0, 28.0],
+                ));
+            }
         } else {
             children.push(header(&env, cx, screen[0], &m::header()));
             let mut n = env.text("Saved", "", 13.0, 400, "Muted");
             call(&mut n, "maxwidth", &[screen[0] - 600.0]);
             children.push(right(n, screen[0] - margin - 80.0, 32.0));
-            let (option, change, preview, section) = (
-                m::hint_option(),
-                m::hint_change(),
-                m::hint_preview(),
-                m::hint_section(),
-            );
-            let (back, more, calibrate) = (common::back(), common::more(), common::calibrate());
-            let links = [
-                ("Link.Back", back.as_str()),
-                ("Link.Calibrate", calibrate.as_str()),
-            ];
-            let f = footer(
-                &env,
-                screen,
-                &[
-                    (&["↑", "↓"], option.as_str()),
-                    (&["←", "→"], change.as_str()),
-                    (&["P"], preview.as_str()),
-                    (&["TAB"], section.as_str()),
-                    (&["ESC"], back.as_str()),
-                ],
-                &[
-                    (&[HintAction::Up, HintAction::Down], option.as_str()),
-                    (&[HintAction::Left, HintAction::Right], change.as_str()),
-                    (&[HintAction::Previous, HintAction::Next], section.as_str()),
-                    (&[HintAction::More], more.as_str()),
-                    (&[HintAction::Back], back.as_str()),
-                ],
-                "",
-                if self.can_calibrate() {
-                    &links
-                } else {
-                    &links[..1]
-                },
-                cx,
-            );
-            children.push(f);
+            children.push(self.section_footer(cx));
         }
         children.push(super::more_button(&env, [screen[0] - 44.0, 28.0]));
+        if self.preview_open {
+            children.push(self.preview_pane(cx));
+        }
         let mut root = Actor::new(Kind::Frame(children));
         // The header's row from above, the footer and the description
         // from below, the sections from the left (the compact layout's
-        // strip from above), the rows and the preview from the right.
+        // strip from above), the cards from the right.
         {
             use super::Edge::{Bottom, FooterBar, HeaderBar, Left, Right, Top};
             super::transitions(
@@ -530,12 +484,11 @@ impl OptionsScreen {
                     ("Title", HeaderBar),
                     ("Saved", HeaderBar),
                     ("More", HeaderBar),
+                    (PREVIEW_ITEM, HeaderBar),
                     ("Footer", FooterBar),
                     ("Description", Bottom),
                     ("Sections", if p.compact { Top } else { Left }),
                     ("RowsClip", Right),
-                    ("PreviewLayout", Right),
-                    ("Preview", Right),
                 ],
             );
         }
@@ -545,48 +498,174 @@ impl OptionsScreen {
         root
     }
 
-    fn preview_selector(&self) -> Option<Actor> {
-        let [x, y, w, _] = self.places.preview?;
-        let option = self.data.preview_layout.as_ref()?;
+    /// A section's footer: its keys (the preview's while it is open), and
+    /// its links.
+    fn section_footer(&self, cx: &mut Cx) -> Actor {
         let env = &self.env;
-        let mut selector = env.component(
-            "Button",
-            "Button",
-            &Spec::new([w, ROW], m::preview_layout(option.value())),
-            "PreviewLayout",
-            [x + w / 2.0, y - 8.0 - ROW / 2.0],
+        let screen = self.places.screen;
+        let (option, change, open, preview, section, layout) = (
+            m::hint_option(),
+            m::hint_change(),
+            m::hint_open(),
+            m::hint_preview(),
+            m::hint_section(),
+            m::hint_layout(),
         );
-        let hint_w = self.preview_hint.as_ref().map_or(0.0, |(_, hw)| hw + 8.0);
-        if let Some(label) = part(&mut selector, "Label") {
-            call(label, "maxwidth", &[w - 96.0 - 2.0 * hint_w]);
-            ellipsize(label);
+        let (back, more, calibrate) = (common::back(), common::more(), common::calibrate());
+        let mut links = vec![("Link.Back", back.as_str())];
+        if self.can_calibrate() && !self.preview_open {
+            links.push(("Link.Calibrate", calibrate.as_str()));
         }
-        if let Kind::Frame(children) = &mut selector.kind {
-            for (name, text, x) in [("Down", "◀", -w / 2.0 + 22.0), ("Up", "▶", w / 2.0 - 22.0)]
-            {
-                let hit = quad("", [44.0, ROW], [0.0, 0.0, 0.0, 0.004]);
-                let arrow = env.text("", text, 14.0, 400, "Accent");
-                let mut button = frame(&format!("PreviewLayout.{name}"), vec![hit, arrow]);
-                call(&mut button, "x", &[x]);
-                children.push(button);
-            }
-            // The key that cycles it, inside the right arrow.
-            if let Some((hint, hw)) = &self.preview_hint {
-                let mut hint = hint.clone();
-                call(&mut hint, "x", &[w / 2.0 - 44.0 - hw / 2.0 - 4.0]);
-                children.push(hint);
-            }
+        if self.data.preview_layout.is_some() && !self.preview_open {
+            links.push((PREVIEW_ITEM, preview.as_str()));
         }
-        crate::widgets::play(
-            &mut selector,
-            if self.preview_focused {
-                "GainFocus"
-            } else {
-                "LoseFocus"
-            },
+        // The labels live as long as this frame: leaked nowhere, borrowed.
+        let (option, change, open, preview, section, layout, back_s) = (
+            option.as_str(),
+            change.as_str(),
+            open.as_str(),
+            preview.as_str(),
+            section.as_str(),
+            layout.as_str(),
+            back.as_str(),
         );
-        selector.finish_tweening();
-        Some(selector)
+        let keys: Vec<super::FooterHint> = if self.preview_open {
+            vec![
+                super::FooterHint { keys: &["←", "→"], label: layout, prefix: "", drop: 0 },
+                super::FooterHint { keys: &["ESC"], label: back_s, prefix: "", drop: 0 },
+            ]
+        } else {
+            vec![
+                super::FooterHint { keys: &["↑", "↓", "←", "→"], label: option, prefix: "", drop: 0 },
+                super::FooterHint { keys: &["−", "+"], label: change, prefix: "", drop: 2 },
+                super::FooterHint { keys: &["ENTER"], label: open, prefix: "", drop: 0 },
+                super::FooterHint { keys: &["P"], label: preview, prefix: "", drop: 3 },
+                super::FooterHint { keys: &["TAB"], label: section, prefix: "", drop: 1 },
+                super::FooterHint { keys: &["ESC"], label: back_s, prefix: "", drop: 0 },
+            ]
+        };
+        let pad: Vec<(Vec<crate::keycaps::Keycap>, &str)> = if self.preview_open {
+            vec![
+                (cx.hints().actions(&[HintAction::Left, HintAction::Right]), layout),
+                (cx.hints().actions(&[HintAction::Back]), back_s),
+            ]
+        } else {
+            vec![
+                (
+                    cx.hints().actions(&[
+                        HintAction::Up,
+                        HintAction::Down,
+                        HintAction::Left,
+                        HintAction::Right,
+                    ]),
+                    option,
+                ),
+                (cx.hints().triggers(), change),
+                (cx.hints().activate(), open),
+                (cx.hints().actions(&[HintAction::Previous, HintAction::Next]), section),
+                (cx.hints().actions(&[HintAction::More]), more.as_str()),
+                (cx.hints().actions(&[HintAction::Back]), back_s),
+            ]
+        };
+        super::footer_caps(env, screen, &keys, &pad, "", &links, cx)
+    }
+
+    /// The field preview over the whole area: its title and layout with
+    /// ◀ ▶, Close, the field below them as the shell draws it with every
+    /// setting applied, and its line of tags.
+    fn preview_pane(&self, cx: &mut Cx) -> Actor {
+        let _ = cx;
+        let env = &self.env;
+        let [x, y, w, h] = self.places.preview;
+        let [sw, sh] = self.places.screen;
+        let mut c = vec![quad_at(
+            "PreviewPane.Dim",
+            [sw, sh],
+            [0.0, 0.0, 0.0, 0.55],
+            [sw / 2.0, sh / 2.0],
+        )];
+        let mut ground = quad_at(
+            "PreviewPane.Ground",
+            [w - 2.0, h - 2.0],
+            env.color("Ground"),
+            [x + w / 2.0, y + h / 2.0],
+        );
+        call(&mut ground, "cornerradius", &[10.0]);
+        c.push(ground);
+        c.push(env.component("Dialog", "Panel", &Spec::new([w, h], ""), "PreviewPane.Panel", [x, y]));
+        // The layout shown, with its arrows.
+        let layout = self
+            .data
+            .preview_layout
+            .as_ref()
+            .map(|o| String::from(m::preview_layout(o.value())))
+            .unwrap_or_else(|| m::hint_preview().into());
+        // ◀ the layout ▶, its line of tags after them, Close at the end.
+        let close = common::close();
+        let cw = look::mono_width(&close, 14.0) + 28.0;
+        let ty = y + PREVIEW_TITLE / 2.0 + 2.0;
+        let tw = (look::mono_width(&layout, 18.0) + 4.0).min(w * 0.4);
+        let mut title = env.text("PreviewPane.Title", &layout, 18.0, 700, "Text");
+        look::ellipsized(&mut title, tw);
+        c.push(left(title, x + 20.0 + 40.0, ty));
+        let up = x + 20.0 + 40.0 + tw + 22.0;
+        for (name, text, bx) in [
+            ("PreviewPane.Down", "◀", x + 20.0 + 18.0),
+            ("PreviewPane.Up", "▶", up),
+        ] {
+            let hit = quad("", [40.0, 40.0], [0.0, 0.0, 0.0, 0.004]);
+            let arrow = env.text("", text, 16.0, 400, "Accent");
+            let mut b = frame(name, vec![hit, arrow]);
+            call(&mut b, "xy", &[bx, ty]);
+            c.push(b);
+        }
+        c.push(super::dialog::button(
+            env,
+            "PreviewPane.Close",
+            &close,
+            [x + w - 20.0 - cw / 2.0, ty],
+            cw,
+            "Button",
+        ));
+        let tags_x = up + 30.0;
+        let tags_room = x + w - 20.0 - cw - 16.0 - tags_x;
+        if !self.data.preview.is_empty() && tags_room > 40.0 {
+            let mut tags = env.text("PreviewPane.Tags", &self.data.preview, 12.0, 400, "Muted");
+            look::ellipsized(&mut tags, tags_room);
+            c.push(left(tags, tags_x, ty));
+        }
+        let [px, py, pw, ph] = self.preview_picture();
+        let mut plate = quad_at(
+            "PreviewPane.Plate",
+            [pw, ph],
+            env.color("Preview"),
+            [px + pw / 2.0, py + ph / 2.0],
+        );
+        call(&mut plate, "cornerradius", &[8.0]);
+        c.push(plate);
+        // The field, drawn by the shell; nothing while it is not.
+        let mut field = Actor::new(Kind::Sprite(Sprite::quad([pw, ph])));
+        field.name = "Preview.Field".into();
+        call(&mut field, "xy", &[px + pw / 2.0, py + ph / 2.0]);
+        c.push(field);
+        frame("PreviewPane", c)
+    }
+
+    /// The preview opened or closed: the tree built again, the shell told.
+    fn set_preview(&mut self, open: bool, root: &mut Actor, cx: &mut Cx) {
+        if self.preview_open == open || self.data.preview_layout.is_none() && open {
+            return;
+        }
+        self.preview_open = open;
+        let left_s = root.tween_time_left();
+        *root = self.build_tree(cx);
+        self.attach_texture(root, cx);
+        self.refresh(root, cx);
+        super::finish_all(root);
+        let _ = left_s;
+        cx.focus(if open { "PreviewPane" } else { "RowsClip" });
+        self.told = None;
+        self.publish();
     }
 
     /// The sections: a rail, or a strip of tabs scrolled to the chosen.
@@ -751,315 +830,16 @@ impl OptionsScreen {
         }
     }
 
-    /// A row's lead (its group's paragraph over it) as lines, wrapped to
-    /// the rows' width.
-    fn lead_lines(&self, o: &OptionDef) -> Vec<String> {
-        if o.lead.is_empty() {
-            return Vec::new();
-        }
-        super::dialog::wrap_lines(&o.lead, self.places.rows[2] - 32.0, LEAD_SIZE)
-    }
 
-    /// How tall a row's lead is, with the room under it.
-    fn lead_height(&self, o: &OptionDef) -> f32 {
-        match self.lead_lines(o).len() {
-            0 => 0.0,
-            n => n as f32 * LEAD_LINE + LEAD_GAP,
-        }
-    }
-
-    /// What is over row `o`: its heading and its lead.
-    fn above(&self, o: &OptionDef) -> f32 {
-        let heading = if o.heading.is_some() { HEADING } else { 0.0 };
-        heading + self.lead_height(o)
-    }
-
-    /// Where row `i` is in the rows' frame, and how tall all are.
-    fn row_tops(&self) -> (Vec<f32>, f32) {
-        // A first heading kept off the area's top edge, as far as a
-        // later one is from the row before it (round ST1b: a Japanese
-        // heading's top was cut there, under the focused row's ring).
-        let mut at = match self.options().first() {
-            Some(o) if o.heading.is_some() => FIRST_HEADING_ROOM,
-            _ => 0.0,
-        };
-        let mut tops = Vec::new();
-        for o in self.options() {
-            at += self.above(o);
-            tops.push(at);
-            at += ROW + ROW_GAP;
-        }
-        (tops, at)
-    }
-
-    /// The rows of the section, with their headings, scrolled.
-    fn rows_actor(&self) -> Actor {
-        let env = &self.env;
-        let [x, y, w, h] = self.places.rows;
-        let mut children = Vec::new();
-        let (tops, _) = self.row_tops();
-        for (i, o) in self.options().iter().enumerate() {
-            let at = tops[i];
-            // Its heading, then its lead, over it, scrolled with it.
-            let lead = self.lead_lines(o);
-            let lead_h = self.lead_height(o);
-            if let Some(hd) = &o.heading {
-                let t = look::tracked(
-                    env.text(&format!("Heading{i}"), hd, 11.0, 600, "Faint"),
-                    120,
-                );
-                children.push(left(t, 16.0, at - lead_h - HEADING / 2.0 + 2.0));
-            }
-            for (j, l) in lead.iter().enumerate() {
-                let mut t = env.text(&format!("Lead{i}.Line{j}"), l, LEAD_SIZE, 400, "Muted");
-                call(&mut t, "maxwidth", &[w - 32.0]);
-                children.push(left(
-                    t,
-                    16.0,
-                    at - lead_h + j as f32 * LEAD_LINE + LEAD_LINE / 2.0,
-                ));
-            }
-            let mut row = env.component(
-                "Options.Row",
-                "List.Row",
-                &Spec::new([w, ROW], &o.label),
-                &format!("Option{i}"),
-                [0.0, at],
-            );
-            set_text(&mut row, "Label", &o.label);
-            set_text(&mut row, "Title", &o.label);
-            if let Some(l) = part(&mut row, "Label") {
-                call(l, "maxwidth", &[self.places.label_w - 8.0]);
-            }
-            if let Kind::Frame(c) = &mut row.kind {
-                c.push(self.values(i, o));
-            }
-            // `Select`, not focus: the rows' frame is what takes focus.
-            crate::widgets::play(
-                &mut row,
-                if i == self.focus && !self.preview_focused {
-                    "Select"
-                } else {
-                    "Deselect"
-                },
-            );
-            row.finish_tweening();
-            children.push(row);
-        }
-        let mut f = frame("Rows", children);
-        call(&mut f, "y", &[-self.scroll]);
-        let mut clip = frame("RowsClip", vec![f]);
-        // Room for the focused row's ring.
-        clip.clip = Some([-6.0, -6.0, w + 6.0, h + 6.0]);
-        call(&mut clip, "xy", &[x, y]);
-        clip
-    }
-
-    /// A row's values: choices with the chosen one underlined, a stepper,
-    /// or buttons.
-    fn values(&self, i: usize, o: &OptionDef) -> Actor {
-        let env = &self.env;
-        let w = self.places.rows[2];
-        let x0 = 16.0 + self.places.label_w;
-        // A row with a chooser keeps the room for its mark at its end.
-        let chooser = self.has_chooser(o);
-        let w = if chooser { w - MARK } else { w };
-        let room = w - x0 - 12.0;
-        let mid = ROW / 2.0;
-        let mut c = Vec::new();
-        if chooser {
-            c.push(self.chooser_mark(i, [w + MARK / 2.0 - 4.0, mid]));
-        }
-        let stepper = |c: &mut Vec<Actor>, value: &str, numbers: bool| {
-            c.push(left(
-                env.text(&format!("Option{i}.Down"), "◀", 14.0, 400, "Accent"),
-                x0,
-                mid,
-            ));
-            let vw = if numbers {
-                80.0
-            } else {
-                (room - 60.0).clamp(80.0, 260.0)
-            };
-            let mut val = if numbers {
-                env.numbers(&format!("Option{i}.Value"), value, 22.0, "Text")
-            } else {
-                let mut t = env.text(&format!("Option{i}.Value"), value, 15.0, 600, "Text");
-                call(&mut t, "maxwidth", &[vw]);
-                t
-            };
-            call(&mut val, "xy", &[x0 + 22.0 + vw / 2.0, mid]);
-            c.push(val);
-            c.push(left(
-                env.text(&format!("Option{i}.Up"), "▶", 14.0, 400, "Accent"),
-                x0 + 22.0 + vw + 8.0,
-                mid,
-            ));
-            x0 + 22.0 + vw + 30.0
-        };
-        match &o.kind {
-            OptionKind::Choices(choices) => {
-                let total: f32 = choices
-                    .iter()
-                    .map(|ch| look::mono_width(ch, 15.0) + 16.0)
-                    .sum::<f32>()
-                    - 16.0;
-                if total <= room {
-                    let mut x = x0;
-                    for (j, ch) in choices.iter().enumerate() {
-                        let chosen = j == o.index;
-                        let cw = look::mono_width(ch, 15.0);
-                        let t = env.text(
-                            &format!("Option{i}.Choice{j}"),
-                            ch,
-                            15.0,
-                            if chosen { 600 } else { 400 },
-                            if chosen { "Text" } else { "Faint" },
-                        );
-                        c.push(left(t, x, mid));
-                        if chosen {
-                            let mut cur = look::component(
-                                &*env.look,
-                                "OptionRow.Cursor",
-                                &Spec::new([cw, 2.0], ""),
-                            );
-                            cur.name = format!("Option{i}.Cursor");
-                            call(&mut cur, "xy", &[x + cw / 2.0, mid + 12.0]);
-                            c.push(cur);
-                        }
-                        x += cw + 16.0;
-                    }
-                    // What it says beside them (a plugin's state), where
-                    // there is room.
-                    let room = w - x - 12.0;
-                    if !o.note.is_empty() && room >= 40.0 {
-                        let mut n =
-                            env.text(&format!("Option{i}.Note"), &o.note, 13.0, 400, "Muted");
-                        call(&mut n, "maxwidth", &[room]);
-                        ellipsize(&mut n);
-                        c.push(left(n, x, mid));
-                    }
-                } else {
-                    // Too many for the row: one at a time.
-                    let end = stepper(&mut c, o.value(), false);
-                    if !o.note.is_empty() {
-                        let mut n =
-                            env.text(&format!("Option{i}.Note"), &o.note, 13.0, 400, "Muted");
-                        call(&mut n, "maxwidth", &[(w - end - 12.0).max(40.0)]);
-                        ellipsize(&mut n);
-                        c.push(left(n, end, mid));
-                    }
-                }
-            }
-            OptionKind::Stepper(values) => {
-                let v = values.get(o.index).map_or("", String::as_str);
-                let end = stepper(&mut c, v, true);
-                if !o.note.is_empty() {
-                    let mut n = env.text(&format!("Option{i}.Note"), &o.note, 13.0, 400, "Muted");
-                    call(&mut n, "maxwidth", &[(w - end - 12.0).max(40.0)]);
-                    c.push(left(n, end, mid));
-                }
-            }
-            OptionKind::Slider(values) => {
-                // The track, its fill and knob, the value and the note.
-                let tw = (room - 190.0).clamp(80.0, 320.0);
-                let f = if values.len() > 1 {
-                    o.index as f32 / (values.len() - 1) as f32
-                } else {
-                    0.0
-                };
-                c.push(quad_at(
-                    &format!("Option{i}.Track"),
-                    [tw + 16.0, ROW - 8.0],
-                    [0.0, 0.0, 0.0, 0.004],
-                    [x0 + tw / 2.0, mid],
-                ));
-                let line = env.color("Line2");
-                let mut track = quad("", [tw, 4.0], line);
-                call(&mut track, "cornerradius", &[2.0]);
-                call(&mut track, "xy", &[x0 + tw / 2.0, mid]);
-                c.push(track);
-                if f > 0.0 {
-                    let mut fill = quad(
-                        &format!("Option{i}.Fill"),
-                        [tw * f, 4.0],
-                        env.color("Accent"),
-                    );
-                    call(&mut fill, "cornerradius", &[2.0]);
-                    call(&mut fill, "xy", &[x0 + tw * f / 2.0, mid]);
-                    c.push(fill);
-                }
-                let mut knob = quad(&format!("Option{i}.Knob"), [8.0, 18.0], env.color("Text"));
-                call(&mut knob, "cornerradius", &[4.0]);
-                call(&mut knob, "xy", &[x0 + tw * f, mid]);
-                c.push(knob);
-                let v = values.get(o.index).map_or("", String::as_str);
-                let mut val = env.numbers(&format!("Option{i}.Value"), v, 22.0, "Text");
-                call(&mut val, "xy", &[x0 + tw + 20.0 + 40.0, mid]);
-                c.push(val);
-                let end = x0 + tw + 20.0 + 90.0;
-                if !o.note.is_empty() {
-                    let mut n = env.text(&format!("Option{i}.Note"), &o.note, 13.0, 400, "Muted");
-                    call(&mut n, "maxwidth", &[(w - end - 12.0).max(40.0)]);
-                    c.push(left(n, end, mid));
-                }
-            }
-            OptionKind::Actions(buttons) => {
-                // Buttons from the row's right end, what it says left of
-                // them.
-                let mut bx = w - 10.0;
-                let mut placed = Vec::new();
-                for (j, b) in buttons.iter().enumerate().rev() {
-                    let bw = look::mono_width(b, 14.0) + 24.0;
-                    let mut a = look::component(&*env.look, "Button", &Spec::new([bw, 30.0], b));
-                    a.name = format!("Option{i}.Button{j}");
-                    call(&mut a, "xy", &[bx - bw / 2.0, mid]);
-                    let lit = i == self.focus && j == o.index && !self.preview_focused;
-                    crate::widgets::play(&mut a, if lit { "GainFocus" } else { "LoseFocus" });
-                    a.finish_tweening();
-                    placed.push(a);
-                    bx -= bw + 8.0;
-                }
-                if !o.note.is_empty() {
-                    let from = if o.label.is_empty() { 16.0 } else { x0 };
-                    let mut n = env.text(&format!("Option{i}.Note"), &o.note, 13.0, 400, "Muted");
-                    call(&mut n, "maxwidth", &[(bx - from - 4.0).max(40.0)]);
-                    ellipsize(&mut n);
-                    c.push(left(n, from, mid));
-                }
-                c.extend(placed);
-            }
-        }
-        frame(&format!("Option{i}.Values"), c)
-    }
-
-    /// Row `o` opens a chooser (`super::chooser`): where the screen has a
-    /// shell to open it.
+    /// Row `o` opens a chooser of pictures (`super::chooser`): where the
+    /// screen has a shell to open it.
     fn has_chooser(&self, o: &OptionDef) -> bool {
         self.shell.is_some() && self.data.choosers.contains(&o.id)
     }
 
-    /// The mark of a row that opens a chooser, at `at` in the row: four
-    /// small tiles, the choices side by side; a tap on it opens it.
-    fn chooser_mark(&self, i: usize, at: [f32; 2]) -> Actor {
-        let env = &self.env;
-        let color = env.color("Muted");
-        let mut parts = vec![quad("", [MARK - 4.0, ROW - 8.0], [0.0, 0.0, 0.0, 0.004])];
-        for (dx, dy) in [(-1.0, -1.0), (1.0, -1.0), (-1.0, 1.0), (1.0, 1.0)] {
-            let mut q = quad("", [6.0, 6.0], color);
-            call(&mut q, "cornerradius", &[1.5]);
-            call(&mut q, "xy", &[dx * 4.5, dy * 4.5]);
-            parts.push(q);
-        }
-        let mut mark = frame(&format!("Option{i}.Chooser"), parts);
-        call(&mut mark, "xy", &at);
-        mark
-    }
-
     /// Where a chooser goes: the whole area between the header and the
     /// footer (on a compact screen, which has none, from the sections'
-    /// strip down), the field preview's panel covered (round CH3: the
-    /// room goes to the tiles).
+    /// strip down).
     fn chooser_area(&self) -> super::chooser::Area {
         let p = self.places;
         let [w, h] = p.screen;
@@ -1083,12 +863,13 @@ impl OptionsScreen {
         }
     }
 
-    /// Opens row `i`'s chooser where it has one: whether it did.
+    /// Opens row `i`'s chooser (of pictures, or its choices in words) with
+    /// the shell: whether it did.
     fn open_chooser(&mut self, i: usize, cx: &mut Cx) -> bool {
         let Some(o) = self.options().get(i) else {
             return false;
         };
-        if !self.has_chooser(o) {
+        if self.shell.is_none() {
             return false;
         }
         let id = o.id.clone();
@@ -1100,31 +881,71 @@ impl OptionsScreen {
         true
     }
 
-    /// Scrolls the rows so the focused one shows (with its heading).
+    /// Card `i` opened (Enter, a confirm, a tap): its button pressed (the
+    /// one lit), its chooser of pictures, a switch without one flipped in
+    /// place, any other row's choices as a chooser of words; with no shell
+    /// to open one, its next value.
+    fn open_card(&mut self, i: usize, root: &mut Actor, cx: &mut Cx) {
+        let Some(o) = self.options().get(i) else {
+            return;
+        };
+        if cards::unavailable(o) {
+            return;
+        }
+        if let OptionKind::Actions(_) = o.kind {
+            let b = o.index;
+            self.press(i, b, root, cx);
+            return;
+        }
+        let chooser = self.has_chooser(o);
+        let switch = cards::is_switch(o);
+        if !chooser && switch {
+            self.change_by(1, true, root, cx);
+            return;
+        }
+        if !self.open_chooser(i, cx) {
+            self.change_by(1, true, root, cx);
+        }
+    }
+
+    /// Scrolls the cards so the focused one shows (with its band's
+    /// heading on its band's first line).
     fn reveal(&mut self) {
-        let (tops, total) = self.row_tops();
+        let grid = self.grid();
         let h = self.places.rows[3];
-        let max = (total - ROW_GAP - h).max(0.0);
-        if let Some(&top) = tops.get(self.focus) {
-            let above = if self.focus == 0 {
-                // The first row with all above it.
-                top
+        let max = (grid.height - h).max(0.0);
+        if let Some(p) = grid.places.get(self.focus).copied().flatten() {
+            let first_line = grid
+                .bands
+                .get(p.band)
+                .and_then(|b| b.rows.iter().find_map(|&r| grid.places[r]))
+                .is_some_and(|q| q.line == p.line);
+            let above = if first_line {
+                let head = grid
+                    .heads
+                    .iter()
+                    .filter(|(b, _, _)| *b == p.band)
+                    .map(|(_, at, _)| at[1])
+                    .chain(grid.folds.iter().filter(|(b, _)| *b == p.band).map(|(_, y)| *y))
+                    .chain(grid.leads.iter().filter(|(b, _, _)| *b == p.band).map(|(_, y, _)| *y))
+                    .fold(p.at[1], f32::min);
+                p.at[1] - head
             } else {
-                self.above(&self.options()[self.focus])
+                0.0
             };
-            if top - above < self.scroll {
-                self.scroll = top - above;
+            let top = if self.focus == 0 { 0.0 } else { p.at[1] - above };
+            if top < self.scroll {
+                self.scroll = top;
             }
-            if top + ROW > self.scroll + h {
-                self.scroll = top + ROW - h;
+            if p.at[1] + p.size[1] > self.scroll + h {
+                self.scroll = p.at[1] + p.size[1] - h;
             }
         }
         self.scroll = self.scroll.clamp(0.0, max);
     }
 
     fn scroll_by(&mut self, dy: f32, root: &mut Actor) {
-        let (_, total) = self.row_tops();
-        let max = (total - ROW_GAP - self.places.rows[3]).max(0.0);
+        let max = (self.grid().height - self.places.rows[3]).max(0.0);
         let to = (self.scroll + dy).clamp(0.0, max);
         if to != self.scroll {
             self.scroll = to;
@@ -1135,9 +956,9 @@ impl OptionsScreen {
         }
     }
 
-    fn refresh(&mut self, root: &mut Actor) {
+    fn refresh(&mut self, root: &mut Actor, cx: &mut Cx) {
         self.reveal();
-        let fresh = self.rows_actor();
+        let fresh = self.cards_actor(cx);
         if let Some(r) = hit::find_mut(root, "RowsClip") {
             super::refill(r, fresh);
         }
@@ -1145,16 +966,15 @@ impl OptionsScreen {
         if let Some(r) = hit::find_mut(root, "Sections") {
             super::refill(r, fresh);
         }
-        if let Some(fresh) = self.preview_selector()
-            && let Some(selector) = hit::find_mut(root, "PreviewLayout")
-        {
-            super::refill(selector, fresh);
+        if self.preview_open {
+            let fresh = self.preview_pane(cx);
+            if let Some(p) = hit::find_mut(root, "PreviewPane") {
+                super::refill(p, fresh);
+            }
+            self.attach_texture(root, cx);
         }
         self.describe_selected(root);
         self.show_saved(root);
-        if let Some(p) = hit::find_mut(root, "Preview") {
-            crate::widgets::set_text(p, "Title", &self.data.preview);
-        }
         self.publish();
     }
 
@@ -1177,40 +997,44 @@ impl OptionsScreen {
         }
     }
 
-    /// The focused row moved from row `from`: those two rows relit, the
-    /// list scrolled to show it and the description changed, the rest
-    /// (rows, sections, the preview) as they were.
-    fn move_focus(&mut self, from: usize, root: &mut Actor) {
+    /// The focus moved to card `to`: the cards built again (a band may
+    /// unfold, a lit button move), scrolled to show it, the description
+    /// changed.
+    fn move_focus(&mut self, to: usize, root: &mut Actor, cx: &mut Cx) {
+        if to == self.focus {
+            return;
+        }
+        let folds = self.upright() && {
+            let before = self.focused_band();
+            let bands = cards::bands(self.options());
+            bands.iter().position(|b| b.rows.contains(&to)) != Some(before)
+        };
+        self.focus = to;
         self.reveal();
-        for i in [from, self.focus] {
-            let selected = i == self.focus && !self.preview_focused;
-            let Some(row) = hit::find_mut(root, &format!("Option{i}")) else {
-                continue;
-            };
-            crate::widgets::play(row, if selected { "Select" } else { "Deselect" });
-            if let Some(OptionDef {
-                kind: OptionKind::Actions(buttons),
-                index,
-                ..
-            }) = self.options().get(i)
-            {
-                for j in 0..buttons.len() {
-                    if let Some(b) = hit::find_mut(row, &format!("Option{i}.Button{j}")) {
-                        crate::widgets::play(
-                            b,
-                            if selected && j == *index {
-                                "GainFocus"
-                            } else {
-                                "LoseFocus"
-                            },
-                        );
+        if folds {
+            let fresh = self.cards_actor(cx);
+            if let Some(r) = hit::find_mut(root, "RowsClip") {
+                super::refill(r, fresh);
+            }
+        } else {
+            // The cards themselves as they were: only those with buttons
+            // lit by the focus built again, the list scrolled.
+            let grid = self.grid();
+            for i in 0..self.options().len() {
+                let lit = matches!(&self.options()[i].kind, OptionKind::Actions(b) if b.len() > 1);
+                if !lit {
+                    continue;
+                }
+                if let Some(place) = grid.places.get(i).copied().flatten() {
+                    let fresh = self.card(i, place, cx);
+                    if let Some(c) = hit::find_mut(root, &cards::card_name(i)) {
+                        super::refill(c, fresh);
                     }
                 }
             }
-            row.finish_tweening();
-        }
-        if let Some(r) = hit::find_mut(root, "Rows") {
-            call(r, "y", &[-self.scroll]);
+            if let Some(r) = hit::find_mut(root, "Rows") {
+                call(r, "y", &[-self.scroll]);
+            }
         }
         self.describe_selected(root);
         self.publish();
@@ -1285,6 +1109,7 @@ impl OptionsScreen {
         }
     }
 
+
     /// New rows: the same section and option where they still are; where
     /// the option went (a level hid it), the nearest shown before it, else
     /// after it; where the section went, the first row of the one in its
@@ -1314,7 +1139,6 @@ impl OptionsScreen {
         if let Some((s, row)) = data.focus.take() {
             section = Some(s);
             ids = vec![row];
-            self.preview_focused = false;
         }
         if !descriptions(&self.data).eq(descriptions(&data)) {
             self.desc_cache.set(None);
@@ -1331,6 +1155,8 @@ impl OptionsScreen {
             .find_map(|id| self.options().iter().position(|o| o.id == *id))
             .unwrap_or(if kept.is_some() { self.focus } else { 0 })
             .min(n.saturating_sub(1));
+        self.make_pictures();
+        self.pics_dirty = true;
         if to_section {
             self.scroll = 0.0;
             self.swap_view(root, cx);
@@ -1338,7 +1164,7 @@ impl OptionsScreen {
         } else if self.view == View::Home {
             self.home_refresh(root, cx);
         } else {
-            self.refresh(root);
+            self.refresh(root, cx);
         }
     }
 
@@ -1359,8 +1185,6 @@ impl OptionsScreen {
         }
     }
 
-    /// Moves the focused row's (or the preview selector's) value by
-    /// `by`, stopping at the ends.
     fn open_more(&self, cx: &mut Cx) {
         let mut items: Vec<_> = self
             .data
@@ -1370,7 +1194,7 @@ impl OptionsScreen {
             .map(|(i, s)| (format!("Section{i}"), s.name.clone()))
             .collect();
         if self.data.preview_layout.is_some() && self.view == View::Section {
-            items.push(("PreviewLayout".into(), m::more_preview_layout().into()));
+            items.push((PREVIEW_ITEM.into(), m::hint_preview().into()));
         }
         if self.can_calibrate() {
             items.push(("Link.Calibrate".into(), common::calibrate().into()));
@@ -1390,12 +1214,14 @@ impl OptionsScreen {
         super::action_menu(&self.env, &m::more_title(), items, "Options.More", cx);
     }
 
-    fn change(&mut self, by: i32, root: &mut Actor, cx: &mut Cx) {
-        self.change_in(self.preview_focused, by, false, root, cx);
+    /// Minus or plus on the focused card: its value a step down or up
+    /// (stopping at the ends, or round them with `wrap`), its lit button
+    /// moved where it has several; nothing where it has no order.
+    fn change_by(&mut self, by: i32, wrap: bool, root: &mut Actor, cx: &mut Cx) {
+        self.change_in(false, by, wrap, root, cx);
     }
 
-    /// Cycles the preview's layout by `by`, on past the ends (the P key,
-    /// from anywhere on the screen).
+    /// Cycles the preview's layout by `by`, on past the ends.
     fn cycle_preview(&mut self, by: i32, root: &mut Actor, cx: &mut Cx) {
         self.change_in(true, by, true, root, cx);
     }
@@ -1421,7 +1247,7 @@ impl OptionsScreen {
         let o = o.clone();
         if matches!(o.kind, OptionKind::Actions(_)) {
             // Moving between buttons changes nothing.
-            self.refresh(root);
+            self.refresh(root, cx);
             return;
         }
         let name = if preview {
@@ -1444,7 +1270,11 @@ impl OptionsScreen {
         });
         match fresh {
             Some(d) => self.set_data(d, root, cx),
-            None => self.refresh(root),
+            None => {
+                // The sample: its picture follows its value.
+                self.make_pictures();
+                self.refresh(root, cx);
+            }
         }
     }
 
@@ -1488,19 +1318,20 @@ impl OptionsScreen {
         }
     }
 
-    fn set_section(&mut self, i: usize, root: &mut Actor) {
+    fn set_section(&mut self, i: usize, root: &mut Actor, cx: &mut Cx) {
         if i >= self.data.sections.len() {
             return;
         }
         self.section = i;
         self.home.tile = i;
         home::remember(self.data.sections.get(i).map(|s| s.id.as_str()));
-        self.preview_focused = false;
         self.focus = 0;
         self.scroll = 0.0;
         self.tabs_follow = true;
         self.rail_follow = true;
-        self.refresh(root);
+        self.make_pictures();
+        self.pics_dirty = true;
+        self.refresh(root, cx);
     }
 
     fn leave(&mut self, cx: &mut Cx) {
@@ -1513,9 +1344,12 @@ impl OptionsScreen {
         }
     }
 
-    /// The preview's place in the surface's pixels, when shown.
+    /// The open preview's picture in the surface's pixels.
     fn preview_rect(&self, cx: &Cx) -> Option<[f32; 4]> {
-        let [x, y, w, h] = self.places.preview?;
+        if !self.preview_open || self.view != View::Section {
+            return None;
+        }
+        let [x, y, w, h] = self.preview_picture();
         let vp = cx.viewport();
         let z = self.places.zoom;
         let a = vp.to_physical([x * z, y * z]);
@@ -1532,9 +1366,10 @@ impl OptionsScreen {
     }
 
     fn attach_texture(&mut self, root: &mut Actor, cx: &mut Cx) {
-        let Some([_, _, w, h]) = self.places.preview else {
+        if !self.preview_open {
             return;
-        };
+        }
+        let [_, _, w, h] = self.preview_picture();
         // As long as it is drawn on the virtual screen.
         self.texture = cx.texture(FIELD_PREVIEW, w.max(h) * self.places.zoom);
         if let Some(f) = hit::find_mut(root, "Preview.Field")
@@ -1547,8 +1382,10 @@ impl OptionsScreen {
     fn publish(&self) {
         if self.view == View::Home {
             self.home_publish();
+            self.env.state.borrow_mut().cards = None;
             return;
         }
+        let cards = self.cards_state();
         let mut st = self.env.state.borrow_mut();
         st.screen = "options".into();
         st.options_view = "section".into();
@@ -1572,12 +1409,12 @@ impl OptionsScreen {
         st.option_sections = self.data.sections.iter().map(|s| s.id.clone()).collect();
         st.notice = self.data.notice.clone();
         st.scroll = self.scroll;
+        st.cards = Some(cards);
     }
 
-    /// The row and button a target is on (`Option3.Button1`).
     /// A pointer on a slider's track: pressed, it sets the value where it
-    /// is and follows the drag (the rows do not scroll meanwhile); let go,
-    /// it ends.
+    /// is and follows the drag (the cards do not scroll meanwhile); let
+    /// go, it ends.
     fn slide(&mut self, input: &Input, root: &mut Actor, cx: &mut Cx) -> Option<Handled> {
         let Input::Pointer {
             target,
@@ -1603,10 +1440,8 @@ impl OptionsScreen {
                     return None;
                 }
                 self.sliding = Some(i);
-                self.preview_focused = false;
                 if i != self.focus {
-                    self.focus = i;
-                    self.refresh(root);
+                    self.move_focus(i, root, cx);
                 }
                 cx.focus("RowsClip");
                 i
@@ -1631,7 +1466,7 @@ impl OptionsScreen {
                 .get(row)
                 .map_or((1, 0), |o| (o.values().len(), o.index));
             let to = (f * (count.saturating_sub(1)) as f32).round() as i32;
-            self.change(to - at as i32, root, cx);
+            self.change_by(to - at as i32, false, root, cx);
         }
         if matches!(gesture, Gesture::Tap | Gesture::DragEnd { .. }) {
             self.sliding = None;
@@ -1639,12 +1474,77 @@ impl OptionsScreen {
         Some(Handled::Yes)
     }
 
+    /// The card and its part a target is on (`Option3.Button1`).
     fn row_of(t: &hit::Target) -> Option<(usize, &str)> {
         t.chain.iter().find_map(|name| {
             let rest = name.strip_prefix("Option")?;
             let (i, what) = rest.split_once('.').unwrap_or((rest, ""));
             Some((i.parse().ok()?, what))
         })
+    }
+
+    /// The band whose folded line a target is on (upright).
+    fn fold_of(t: &hit::Target) -> Option<usize> {
+        t.chain
+            .iter()
+            .find_map(|n| n.strip_prefix("Fold")?.split('.').next()?.parse().ok())
+    }
+
+    /// A key that steps the focused card: minus or plus (the number pad's
+    /// too, and `=`, plus's key without Shift).
+    fn step_key(k: &crate::event::KeyEvent) -> Option<i32> {
+        if !k.down || k.composing || k.modifiers.any_but_shift() {
+            return None;
+        }
+        match (k.code.as_str(), k.key.as_str()) {
+            ("NumpadSubtract", _) | (_, "-" | "−") | ("Minus", _) => Some(-1),
+            ("NumpadAdd", _) | (_, "+" | "=") | ("Equal", _) => Some(1),
+            _ => None,
+        }
+    }
+
+    /// The preview's own input while it is open: Left and Right, P and
+    /// Shift+P change its layout, Back (Close, a tap outside) closes it.
+    fn preview_input(&mut self, input: &Input, root: &mut Actor, cx: &mut Cx) -> Handled {
+        match input {
+            Input::Menu { action, .. } => match action {
+                MenuAction::Left | MenuAction::Previous => self.cycle_preview(-1, root, cx),
+                MenuAction::Right | MenuAction::Next | MenuAction::Select => {
+                    self.cycle_preview(1, root, cx)
+                }
+                MenuAction::Back => self.set_preview(false, root, cx),
+                _ => {}
+            },
+            Input::Key(k)
+                if k.down
+                    && !k.repeat
+                    && !k.composing
+                    && !k.modifiers.any_but_shift()
+                    && k.key.eq_ignore_ascii_case("p") =>
+            {
+                self.cycle_preview(if k.modifiers.shift { -1 } else { 1 }, root, cx);
+            }
+            Input::Step { by } => self.cycle_preview(*by, root, cx),
+            Input::Pointer {
+                target: Some(t),
+                gesture: Gesture::Tap,
+                ..
+            } => {
+                if t.within("PreviewPane.Down") {
+                    self.cycle_preview(-1, root, cx);
+                } else if t.within("PreviewPane.Up") {
+                    self.cycle_preview(1, root, cx);
+                } else if t.within("PreviewPane.Close") || t.within("PreviewPane.Dim") {
+                    self.set_preview(false, root, cx);
+                }
+            }
+            Input::Activate { name } if name == "PreviewPane.Close" => {
+                self.set_preview(false, root, cx);
+            }
+            Input::Outside => self.set_preview(false, root, cx),
+            _ => return Handled::No,
+        }
+        Handled::Yes
     }
 }
 
@@ -1657,8 +1557,11 @@ impl Screen for OptionsScreen {
         if self.view == View::Home {
             return self.home_active(focused);
         }
+        if self.preview_open {
+            return None;
+        }
         if focused.is_some_and(|f| f == "RowsClip" || f.starts_with("Option")) {
-            Some(format!("Option{}", self.focus))
+            Some(cards::card_name(self.focus))
         } else {
             focused.map(str::to_owned)
         }
@@ -1668,17 +1571,17 @@ impl Screen for OptionsScreen {
         Some(self.env.presentation())
     }
 
-    /// A pointer over what a tap acts on in a row: a choice, a button, a
-    /// stepper's arrow, the slider (not the rest of the row, which a tap
-    /// only focuses).
+    /// A pointer over a card (a tap opens it), a band's folded line, or
+    /// the preview's controls.
     fn cursor(&self, target: &hit::Target) -> Option<crate::request::Cursor> {
         if self.view == View::Home {
             return self.home_cursor(target);
         }
-        let (_, what) = Self::row_of(target)?;
-        let acts = what.starts_with("Choice")
-            || what.starts_with("Button")
-            || matches!(what, "Down" | "Up" | "Track" | "Knob" | "Fill" | "Chooser");
+        let acts = Self::row_of(target).is_some()
+            || Self::fold_of(target).is_some()
+            || target.within("PreviewPane.Down")
+            || target.within("PreviewPane.Up")
+            || target.within(PREVIEW_ITEM);
         acts.then_some(crate::request::Cursor::Pointer)
     }
 
@@ -1701,13 +1604,21 @@ impl Screen for OptionsScreen {
         self.place(cx.viewport().screen);
         let mut root = self.build_tree(cx);
         self.attach_texture(&mut root, cx);
-        self.refresh(&mut root);
+        if self.view == View::Section {
+            self.refresh(&mut root, cx);
+        } else {
+            self.show_saved(&mut root);
+            self.publish();
+        }
         self.told = None;
+        self.pics_dirty = true;
         root
     }
 
     fn animating(&self) -> bool {
+        // Frames go on while the cards' stills are still to come.
         self.live.animating(&self.env)
+            || (self.view == View::Section && !self.covered && self.stills_waiting())
     }
 
     /// A frame when the choosers' renderers are to be made ahead.
@@ -1719,22 +1630,32 @@ impl Screen for OptionsScreen {
             .then(|| self.shown_at.map(|t| t + WARM_AFTER))
             .flatten()
     }
+
     fn focusables(&self) -> Vec<Focusable> {
         if self.view == View::Home {
             return self.home_focusables();
         }
-        let mut v = vec![Focusable::new_list("RowsClip")];
-        if self.data.preview_layout.is_some() {
-            v.push(Focusable::new("PreviewLayout"));
+        if self.preview_open {
+            let mut pane = Focusable::new_list("PreviewPane");
+            pane.up = Some("PreviewPane".into());
+            return vec![pane, Focusable::new("PreviewPane.Close")];
         }
+        let mut v = vec![Focusable::new_list("RowsClip")];
         let mut more = Focusable::new("More");
         more.down = Some("RowsClip".into());
         v.push(more);
         v.push(Focusable::new("Back"));
-        if !self.places.compact {
+        if self.places.compact {
+            if self.data.preview_layout.is_some() {
+                v.push(Focusable::new(PREVIEW_ITEM));
+            }
+        } else {
             v.push(Focusable::new("Link.Back"));
             if self.can_calibrate() {
                 v.push(Focusable::new("Link.Calibrate"));
+            }
+            if self.data.preview_layout.is_some() {
+                v.push(Focusable::new(PREVIEW_ITEM));
             }
         }
         v.extend((0..self.data.sections.len()).map(|i| Focusable::new(format!("Section{i}"))));
@@ -1743,9 +1664,12 @@ impl Screen for OptionsScreen {
 
     fn shown(&mut self, shown: bool, _root: &mut Actor, _cx: &mut Cx) {
         // The screen over it may have stopped or replaced the field
-        // texture: the preview's place told again once it shows.
+        // texture: the preview's place told again once it shows; the
+        // cards' stills asked again.
         if shown {
             self.told = None;
+            self.pics.again = true;
+            self.pics_dirty = true;
         }
     }
 
@@ -1761,25 +1685,34 @@ impl Screen for OptionsScreen {
             let left = root.tween_time_left();
             *root = self.build_tree(cx);
             self.attach_texture(root, cx);
-            self.refresh(root);
+            if self.view == View::Section {
+                self.refresh(root, cx);
+            }
             super::relaid(root, left, cx);
+            self.pics_dirty = true;
         }
         if self.env.state.borrow().screen != "options" {
             self.publish();
         }
-        // The field preview is covered while a chooser is open: neither
-        // drawn nor advanced (round CH3).
+        // A chooser covers Settings: the preview neither drawn nor
+        // advanced (round CH3), the cards' stills its to ask for; once it
+        // is gone, theirs asked again.
         let covered = self.env.state.borrow().chooser.is_some();
         if covered {
             self.chooser_place.0.set(self.chooser_area());
+        } else if self.covered {
+            self.pics.again = true;
+            self.pics_dirty = true;
         }
-        // The home shows no field preview.
-        let rect = if covered || self.view == View::Home {
-            None
-        } else {
-            self.preview_rect(cx)
-        };
+        self.covered = covered;
+        let rect = if covered { None } else { self.preview_rect(cx) };
         self.tell(rect, cx);
+        if !covered && std::mem::take(&mut self.pics_dirty) {
+            self.ask_card_stills(cx);
+        }
+        if self.view == View::Section && !covered {
+            self.fill_cards(root, cx);
+        }
         // Once Options has been up a second with no input, the choosers'
         // renderers made ahead, so that the first chooser makes none as
         // it opens.
@@ -1797,8 +1730,23 @@ impl Screen for OptionsScreen {
             let left = root.tween_time_left();
             *root = self.build_tree(cx);
             self.attach_texture(root, cx);
-            self.refresh(root);
+            if self.view == View::Section {
+                self.refresh(root, cx);
+            }
             super::relaid(root, left, cx);
+        }
+        // A new device: the pictures the painter had are gone.
+        if matches!(
+            m.name.as_str(),
+            super::chooser::DEVICE_RECOVERED | super::chooser::DEVICE_CHANGED
+        ) {
+            self.pics.shown.clear();
+            self.pics.asked.drawn.borrow_mut().clear();
+            self.pics.again = true;
+            self.pics_dirty = true;
+            if self.view == View::Section {
+                self.refresh(root, cx);
+            }
         }
         if let Some(id) = super::menu_pick(m, "Options.More") {
             self.input(&Input::Activate { name: id.into() }, root, cx);
@@ -1819,9 +1767,14 @@ impl Screen for OptionsScreen {
         if self.view == View::Home {
             return self.home_input(input, root, cx);
         }
+        if self.preview_open {
+            return self.preview_input(input, root, cx);
+        }
         let n = self.options().len();
         let on_rows = cx.focused().is_none_or(|f| f == "RowsClip");
-        let on_preview = cx.focused() == Some("PreviewLayout");
+        if matches!(input, Input::Menu { .. } | Input::Key(_) | Input::Step { .. }) {
+            self.keyed_at = cx.time();
+        }
         if let Some(h) = self.slide(input, root, cx) {
             return h;
         }
@@ -1830,16 +1783,9 @@ impl Screen for OptionsScreen {
         }
         match input {
             Input::Menu { action, repeat } => match action {
-                MenuAction::Up | MenuAction::Down if on_preview => {
-                    self.preview_focused = false;
-                    cx.focus("RowsClip");
-                    self.refresh(root);
-                    Handled::Yes
-                }
-                // A fresh Up on the first row goes on up: on a phone to
-                // the sections' tabs above, otherwise (and from the top
-                // bar) past the top, to the app's notices.
-                MenuAction::Up if on_rows && self.focus == 0 && !repeat => {
+                // A fresh Up on the first line goes on up: past the top,
+                // to the header's buttons.
+                MenuAction::Up if on_rows && !repeat && self.card_toward(0, -1).is_none() => {
                     cx.focus("More");
                     Handled::Yes
                 }
@@ -1852,35 +1798,18 @@ impl Screen for OptionsScreen {
                     cx.enter_chrome();
                     Handled::Yes
                 }
-                MenuAction::Up if on_rows => {
-                    let from = self.focus;
-                    self.focus = from.saturating_sub(1);
-                    self.move_focus(from, root);
-                    Handled::Yes
-                }
-                MenuAction::Down
-                    if on_rows
-                        && self.focus + 1 >= n
-                        && !repeat
-                        && self.data.preview_layout.is_some() =>
+                MenuAction::Up | MenuAction::Down | MenuAction::Left | MenuAction::Right
+                    if on_rows =>
                 {
-                    self.preview_focused = true;
-                    cx.focus("PreviewLayout");
-                    self.refresh(root);
-                    Handled::Yes
-                }
-                MenuAction::Down if on_rows => {
-                    let from = self.focus;
-                    self.focus = (from + 1).min(n.saturating_sub(1));
-                    self.move_focus(from, root);
-                    Handled::Yes
-                }
-                MenuAction::Left if on_rows || on_preview => {
-                    self.change(-1, root, cx);
-                    Handled::Yes
-                }
-                MenuAction::Right if on_rows || on_preview => {
-                    self.change(1, root, cx);
+                    let (dx, dy) = match action {
+                        MenuAction::Up => (0, -1),
+                        MenuAction::Down => (0, 1),
+                        MenuAction::Left => (-1, 0),
+                        _ => (1, 0),
+                    };
+                    if let Some(to) = self.card_toward(dx, dy) {
+                        self.move_focus(to, root, cx);
+                    }
                     Handled::Yes
                 }
                 MenuAction::More => {
@@ -1896,7 +1825,7 @@ impl Screen for OptionsScreen {
                             1
                         })
                         % n;
-                    self.set_section(next, root);
+                    self.set_section(next, root, cx);
                     cx.focus("RowsClip");
                     Handled::Yes
                 }
@@ -1905,25 +1834,41 @@ impl Screen for OptionsScreen {
                     self.go_home(root, cx);
                     Handled::Yes
                 }
-                MenuAction::Start if on_preview => {
-                    self.change(1, root, cx);
-                    Handled::Yes
-                }
-                MenuAction::Start if on_rows => {
-                    let actions = self
-                        .options()
-                        .get(self.focus)
-                        .and_then(|o| matches!(o.kind, OptionKind::Actions(_)).then_some(o.index));
-                    match actions {
-                        Some(b) => self.press(self.focus, b, root, cx),
-                        // A row with a chooser opens it.
-                        None if self.open_chooser(self.focus, cx) => {}
-                        None => self.change(1, root, cx),
-                    }
+                MenuAction::Start if on_rows && self.focus < n => {
+                    self.open_card(self.focus, root, cx);
                     Handled::Yes
                 }
                 _ => Handled::No,
             },
+            Input::Step { by } if on_rows => {
+                self.change_by(*by, false, root, cx);
+                Handled::Yes
+            }
+            Input::Key(k) if on_rows && Self::step_key(k).is_some() => {
+                self.change_by(Self::step_key(k).unwrap_or(0), false, root, cx);
+                Handled::Yes
+            }
+            // The mouse over a card focuses it (never scrolling), but
+            // for the cards built again under it at rest after a key.
+            Input::Hover { target: Some(t) } => {
+                if let Some((i, _)) = Self::row_of(t)
+                    && cx.time() - self.keyed_at > HOVER_AFTER_KEY
+                    && i < n
+                    && i != self.focus
+                    && self.sliding.is_none()
+                {
+                    let scroll = self.scroll;
+                    self.move_focus(i, root, cx);
+                    if self.scroll != scroll {
+                        self.scroll = scroll;
+                        if let Some(r) = hit::find_mut(root, "Rows") {
+                            call(r, "y", &[-self.scroll]);
+                        }
+                    }
+                    cx.focus("RowsClip");
+                }
+                Handled::No
+            }
             Input::Wheel {
                 target: Some(t),
                 delta,
@@ -1987,19 +1932,13 @@ impl Screen for OptionsScreen {
                 target: Some(t),
                 gesture: Gesture::Tap,
                 ..
-            } if t.within("PreviewLayout") => {
-                self.preview_focused = true;
-                cx.focus("PreviewLayout");
-                self.change(
-                    if t.within("PreviewLayout.Down") {
-                        -1
-                    } else {
-                        1
-                    },
-                    root,
-                    cx,
-                );
-                self.refresh(root);
+            } if Self::fold_of(t).is_some() => {
+                // A folded band's line: its band opened on its first card.
+                let b = Self::fold_of(t).unwrap_or(0);
+                if let Some(&first) = cards::bands(self.options()).get(b).and_then(|b| b.rows.first()) {
+                    self.move_focus(first, root, cx);
+                    cx.focus("RowsClip");
+                }
                 Handled::Yes
             }
             Input::Pointer {
@@ -2007,7 +1946,8 @@ impl Screen for OptionsScreen {
                 gesture: Gesture::Tap,
                 ..
             } => {
-                // A choice, a stepper's arrow, a button, or a row.
+                // A card: a button on it pressed, minus or plus, else the
+                // card opened.
                 let Some((i, what)) = Self::row_of(t) else {
                     return Handled::No;
                 };
@@ -2015,19 +1955,11 @@ impl Screen for OptionsScreen {
                 if i >= n {
                     return Handled::No;
                 }
-                self.preview_focused = false;
                 if i != self.focus {
-                    self.focus = i;
-                    self.refresh(root);
+                    self.move_focus(i, root, cx);
                 }
                 cx.focus("RowsClip");
                 if let Some(j) = what
-                    .strip_prefix("Choice")
-                    .and_then(|j| j.parse::<i32>().ok())
-                {
-                    let at = self.options().get(i).map_or(0, |o| o.index as i32);
-                    self.change(j - at, root, cx);
-                } else if let Some(j) = what
                     .strip_prefix("Button")
                     .and_then(|j| j.parse::<usize>().ok())
                 {
@@ -2040,17 +1972,14 @@ impl Screen for OptionsScreen {
                             .and_then(|s| s.options.get_mut(i))
                     {
                         o.index = j;
-                        self.refresh(root);
                     }
                     self.press(i, j, root, cx);
                 } else if what == "Down" {
-                    self.change(-1, root, cx);
+                    self.change_by(-1, false, root, cx);
                 } else if what == "Up" {
-                    self.change(1, root, cx);
-                } else if matches!(what.as_str(), "Chooser" | "Label" | "Title" | "Value" | "") {
-                    // The mark, the label or the value of a row with a
-                    // chooser opens it (elsewhere a tap focuses the row).
-                    self.open_chooser(i, cx);
+                    self.change_by(1, false, root, cx);
+                } else {
+                    self.open_card(i, root, cx);
                 }
                 Handled::Yes
             }
@@ -2058,8 +1987,8 @@ impl Screen for OptionsScreen {
                 if name == "More" {
                     self.open_more(cx);
                 } else if let Some(i) = name.strip_prefix("Section").and_then(|n| n.parse().ok()) {
-                    self.set_section(i, root);
-                    // On to its rows, as Tab does.
+                    self.set_section(i, root, cx);
+                    // On to its cards, as Tab does.
                     cx.focus("RowsClip");
                 } else if name == "Link.Back" || name == "Back" {
                     self.go_home(root, cx);
@@ -2067,9 +1996,8 @@ impl Screen for OptionsScreen {
                     self.calibrate(cx);
                 } else if name == LEVEL_ITEM {
                     self.flip_level(root, cx);
-                } else if name == "PreviewLayout" {
-                    self.preview_focused = true;
-                    self.change(1, root, cx);
+                } else if name == PREVIEW_ITEM {
+                    self.set_preview(true, root, cx);
                 } else if name == "RowsClip" {
                     return self.input(
                         &Input::Menu {
@@ -2090,20 +2018,18 @@ impl Screen for OptionsScreen {
                     && k.key.eq_ignore_ascii_case("p")
                     && self.data.preview_layout.is_some() =>
             {
-                // P cycles the preview's layout from anywhere on the
-                // screen (Shift+P backwards); the focus stays put.
-                self.cycle_preview(if k.modifiers.shift { -1 } else { 1 }, root, cx);
+                // P opens the field preview over the whole area.
+                self.set_preview(true, root, cx);
                 Handled::Yes
             }
-            // The rows' frame took or lost focus: its commands reached
-            // every button in it; only the lit one shows so.
+            // The cards' frame took or lost focus: its commands reached
+            // every button on them; only the lit one shows so.
             Input::Focus { from, to }
                 if [from.as_deref(), to.as_deref()]
                     .iter()
-                    .any(|f| matches!(f, Some("RowsClip" | "PreviewLayout"))) =>
+                    .any(|f| matches!(f, Some("RowsClip"))) =>
             {
-                self.preview_focused = to.as_deref() == Some("PreviewLayout");
-                self.refresh(root);
+                self.refresh(root, cx);
                 Handled::No
             }
             _ => Handled::No,

@@ -410,7 +410,8 @@ impl OptionsPage {
         let data = self.shared.model.borrow().data();
         let screen = OptionsScreen::new(env, data, None)
             .with_position(crate::router::saved_options())
-            .with_shell(shell, self.shared.feed.clone());
+            .with_shell(shell, self.shared.feed.clone())
+            .with_pictures(options_shell::pictures(self.shared.model.clone()));
         let mut ui = crate::ui_host::theme_ui();
         ui.push(screen);
         let extra: ui_host::DebugFn = {

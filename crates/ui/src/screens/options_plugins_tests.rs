@@ -405,9 +405,13 @@ impl Rig {
         panic!("no section {id}");
     }
 
+    /// Along the cards (Right, then Left: their order) to `id`.
     fn row(&mut self, id: &str) {
-        for key in ["ArrowDown", "ArrowUp"] {
-            for _ in 0..40 {
+        if self.h.ui.focused() != Some("RowsClip") {
+            self.h.key("ArrowDown", "ArrowDown");
+        }
+        for key in ["ArrowRight", "ArrowLeft"] {
+            for _ in 0..60 {
                 if self.env.state.borrow().option_id == id {
                     return;
                 }
@@ -433,11 +437,12 @@ fn a_switch_and_a_button_go_to_the_shell_and_the_model_keeps_none_of_them() {
         .position(|o| o == FOLDER)
         .unwrap();
     assert!(r.h.ui.bounds(&format!("Lead{i}.Line0")).is_some());
-    r.h.key("ArrowRight", "ArrowRight");
+    // Plus lights its second button, Enter presses it.
+    r.h.key("NumpadAdd", "+");
     r.h.key("Enter", "Enter");
     r.h.run(0.1);
     r.row("plugins.plugin.good");
-    r.h.key("ArrowRight", "ArrowRight");
+    r.h.key("NumpadAdd", "+");
     r.h.run(0.1);
     let log = r.fake.log.borrow().clone();
     assert_eq!(
@@ -476,8 +481,8 @@ fn the_counts_reset_switches_them_off_through_the_shell() {
     let count = format!("{CHANGED}{SONGS}");
     assert_eq!(r.env.state.borrow().option_rows.last(), Some(&count));
     r.row(&count);
-    // Reset, then the question's Confirm.
-    r.h.key("ArrowLeft", "ArrowLeft");
+    // Reset (minus lights it), then the question's Confirm.
+    r.h.key("NumpadSubtract", "-");
     r.h.key("Enter", "Enter");
     r.h.run(0.2);
     r.h.tap(PointerKind::Mouse, "Confirm");
@@ -710,7 +715,9 @@ fn a_plugins_details_open_in_a_dialog_from_its_row() {
             .any(|q| matches!(q, crate::UiRequest::OpenUrl(u) if u == "https://example.org/good")),
         "{asked:?}"
     );
-    let asked = r.h.tap(PointerKind::Mouse, "Copy");
+    // (A touch: a mouse left over the cards would focus the card under it
+    // once the dialog is gone, as a hover does.)
+    let asked = r.h.tap(PointerKind::Touch, "Copy");
     assert!(
         asked
             .iter()
