@@ -47,7 +47,11 @@ fn a_fake_pad_binds_itself_on_the_options() {
     let state = env.state.clone();
     let (screen, shared) = ddi_desktop::options::screen(&env, None, None);
     let mut h = Harness::new(DESIGN, [1280.0, 720.0], 1.0, TextMode::Own);
+    ddi_ui::screens::options::forget_last_section();
     h.push(screen);
+    h.run(0.3);
+    // From Settings' home into its first section.
+    h.key("Enter", "Enter");
     h.run(0.3);
     let (pads, fake) = Pads::fake(Box::new(|| {}));
     let mut input = Input::default();

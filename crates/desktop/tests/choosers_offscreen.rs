@@ -21,22 +21,22 @@ use ddi_ui::{Ui, UiRequest};
 
 /// The choosers built, by the section and the row that open them.
 const CHOOSERS: [(&str, &str); 14] = [
-    ("Arrows", "noteskin"),
-    ("Arrows", "skin.Colors"),
+    ("Look", "noteskin"),
+    ("Look", "skin.Colors"),
     // Where pump skins are there to choose (none is bundled).
-    ("Arrows", "pump_noteskin"),
-    ("Backgrounds", "bg_brightness"),
-    ("Backgrounds", "generated_background"),
-    ("Backgrounds", "generated_palette"),
-    ("Play", "at_once"),
-    ("Play", "cut"),
-    ("Play", "no_holds"),
-    ("Play", "appearance"),
-    ("Play", "lane_cover"),
-    ("Screen", "ddi.words"),
+    ("Look", "pump_noteskin"),
+    ("Look", "bg_brightness"),
+    ("Look", "generated_background"),
+    ("Look", "generated_palette"),
+    ("Gameplay", "at_once"),
+    ("Gameplay", "cut"),
+    ("Gameplay", "no_holds"),
+    ("Gameplay", "appearance"),
+    ("Gameplay", "lane_cover"),
+    ("Look", "ddi.words"),
     // Where the platform shows the touch rows.
     ("Controls", "touch_controls"),
-    ("Interface", "cursor_style"),
+    ("General", "cursor_style"),
 ];
 
 /// How many of a chooser's tiles move (its entry's `Liveness`), and how
@@ -89,8 +89,9 @@ fn choosers_open_fill_in_and_leave_nothing_changed() {
             ui.handle(UiEvent::Resize { size: css, ratio });
             // A phone's layout is the web's: its design, as the web picks it.
             ui.set_design(ddi_ui::screens::design_for(&*env.look, css));
+            ddi_ui::screens::options::forget_last_section();
             let (screen, shared) = ddi_desktop::options::screen(&env, None, None);
-            ui.push(screen);
+            common::ui::push_settings(&mut ui, screen);
             let apply = |gpu: &mut Gpu, requests: Vec<UiRequest>| {
                 for r in requests {
                     match r {
@@ -307,8 +308,9 @@ fn costs() {
         let css = [size[0] as f32 / ratio, size[1] as f32 / ratio];
         ui.handle(UiEvent::Resize { size: css, ratio });
         ui.set_design(ddi_ui::screens::design_for(&*env.look, css));
+        ddi_ui::screens::options::forget_last_section();
         let (screen, shared) = ddi_desktop::options::screen(&env, None, None);
-        ui.push(screen);
+        common::ui::push_settings(&mut ui, screen);
         let texture = gpu.device.create_texture(&wgpu::TextureDescriptor {
             label: Some("costs"),
             size: wgpu::Extent3d {
@@ -383,14 +385,14 @@ fn costs() {
         println!("{shape} options idle: mean {m:.2} ms, p95 {p:.2}, max {x:.2}");
         let only = std::env::var("DDI_CHOOSER_ONLY").ok();
         for (section, row) in [
-            ("Arrows", "noteskin"),
-            ("Arrows", "skin.Colors"),
-            ("Play", "at_once"),
-            ("Play", "appearance"),
-            ("Play", "lane_cover"),
-            ("Backgrounds", "generated_background"),
-            ("Backgrounds", "generated_palette"),
-            ("Interface", "cursor_style"),
+            ("Look", "noteskin"),
+            ("Look", "skin.Colors"),
+            ("Gameplay", "at_once"),
+            ("Gameplay", "appearance"),
+            ("Gameplay", "lane_cover"),
+            ("Look", "generated_background"),
+            ("Look", "generated_palette"),
+            ("General", "cursor_style"),
         ] {
             if only.as_deref().is_some_and(|o| !o.split(',').any(|o| o == row)) {
                 continue;

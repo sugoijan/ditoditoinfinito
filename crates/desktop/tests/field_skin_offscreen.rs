@@ -233,6 +233,7 @@ fn the_options_screen_switches_the_preview_skin() {
     let mut gpu = Gpu::new(device, queue, format);
     let fold: ddi_ui::dev_widgets::FoldFn = std::rc::Rc::new(|s: &str| s.to_string());
     let (mut ui, env, _) = ddi_desktop::shell::theme_ui("start", fold);
+    ddi_ui::screens::options::forget_last_section();
     let (screen, shared) = ddi_desktop::options::screen(&env, None, None);
     ui.push(screen);
     ui.handle(UiEvent::Resize {
@@ -269,6 +270,11 @@ fn the_options_screen_switches_the_preview_skin() {
         apply(gpu, ui.handle(UiEvent::Key(KeyEvent::up(code, k))).requests);
         tick(ui, gpu);
     };
+    // Settings' home has no preview (round ST1): its first section.
+    for _ in 0..20 {
+        tick(&mut ui, &mut gpu);
+    }
+    key(&mut ui, &mut gpu, "Enter");
     let mut frames = 0;
     while gpu.field.skin_name().as_deref() != Some("Infinito") || gpu.field.reading() {
         tick(&mut ui, &mut gpu);

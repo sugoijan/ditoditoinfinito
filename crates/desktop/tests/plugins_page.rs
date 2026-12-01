@@ -18,6 +18,9 @@
 
 mod common;
 
+/// The section the plugins are a group of (round ST1).
+const SONGS: &str = "Songs";
+
 use std::cell::RefCell;
 use std::path::Path;
 use std::rc::Rc;
@@ -114,6 +117,7 @@ impl Rig {
     /// Options opened over song select, as its footer opens them, on the
     /// plugins folder read (off the frame).
     fn open_options(&mut self) {
+        ddi_ui::screens::options::forget_last_section();
         let (screen, shared) = ddi_desktop::options::screen(
             &self.env,
             Some(self.sound.clone()),
@@ -123,11 +127,30 @@ impl Rig {
         self.shared = Some(shared);
         self.h.push(screen);
         self.h.run(0.3);
+        // From Settings' home into its first section (round ST1).
+        self.h.key("Enter", "Enter");
+        self.h.run(0.3);
+    }
+
+    /// The plugins' rows of Songs, in their order.
+    fn plugin_rows(&self) -> Vec<String> {
+        self.state()
+            .option_rows
+            .iter()
+            .filter(|r| r.starts_with("plugins."))
+            .cloned()
+            .collect()
     }
 
     fn close_options(&mut self) {
-        self.h.key("Escape", "Escape");
-        self.h.run(0.5);
+        // A section's Back to the home, the home's out.
+        for _ in 0..3 {
+            if self.top() == "select" {
+                break;
+            }
+            self.h.key("Escape", "Escape");
+            self.h.run(0.5);
+        }
         assert_eq!(self.top(), "select", "{:?}", self.h.ui.layers());
         *self.songs.options.borrow_mut() = None;
         self.shared = None;
@@ -305,19 +328,20 @@ fn the_plugins_page_from_none_to_find_songs() {
     r.h.key("Escape", "Escape");
     r.h.run(0.4);
 
-    // Options at Advanced: Plugins the thirteenth section, the rail
-    // holding it above the footer.
+    // Settings at Advanced: the plugins a group of Songs (round ST1),
+    // after the song folders; the seven sections in the rail above the
+    // footer.
     r.open_options();
     r.looked();
     let sections = r.state().option_sections.clone();
-    assert_eq!(sections.len(), 13, "{sections:?}");
-    assert_eq!(sections.last().map(String::as_str), Some(section::SECTION));
+    assert_eq!(sections.len(), 7, "{sections:?}");
+    assert!(!sections.iter().any(|s| s == section::SECTION));
     let footer = r.h.ui.bounds("Footer").unwrap();
-    let last = r.h.ui.bounds("Section12").unwrap();
+    let last = r.h.ui.bounds("Section6").unwrap();
     assert!(last[3] <= footer[1], "{last:?} {footer:?}");
-    r.section(section::SECTION);
-    assert_eq!(r.state().option_id, section::FOLDER);
-    let rows = r.state().option_rows.clone();
+    r.section(SONGS);
+    r.row(section::FOLDER);
+    let rows = r.plugin_rows();
     assert_eq!(
         rows,
         [
@@ -444,7 +468,7 @@ fn the_plugins_page_from_none_to_find_songs() {
     // off until the game starts again, its switch still on.
     r.open_options();
     r.looked();
-    r.section(section::SECTION);
+    r.section(SONGS);
     r.row("plugins.plugin.crashing");
     r.h.key("ArrowRight", "ArrowRight");
     r.h.run(0.3);
@@ -648,17 +672,17 @@ fn the_plugins_page_from_none_to_find_songs() {
     assert_eq!(r.offered(), ["this-computer"]);
     assert!(r.songs.finding());
 
-    // At Basic: the section shows only its count of switches on.
-    r.section("Interface");
+    // At Basic: Songs counts the switches on, none of the plugins' rows.
+    r.section("General");
     r.row("show_advanced");
     r.h.key("ArrowLeft", "ArrowLeft");
     r.h.run(0.3);
     assert_eq!(r.state().options_level, "Basic");
-    r.section(section::SECTION);
-    assert_eq!(
-        r.state().option_rows,
-        [format!("advanced.changed.{}", section::SECTION)]
-    );
+    r.section(SONGS);
+    let count = format!("advanced.changed.{SONGS}");
+    assert_eq!(r.state().option_rows.last(), Some(&count));
+    assert!(r.plugin_rows().is_empty());
+    r.row(&count);
     r.shot("page-basic-count-en.png");
     // Its Reset, asked, switches This computer off.
     r.h.key("ArrowLeft", "ArrowLeft");
@@ -670,12 +694,12 @@ fn the_plugins_page_from_none_to_find_songs() {
     assert!(r.offered().is_empty());
     assert!(
         !r.state()
-            .option_sections
+            .option_rows
             .iter()
-            .any(|s| s == section::SECTION)
+            .any(|s| s.starts_with("advanced.changed."))
     );
     // Back at Advanced.
-    r.section("Interface");
+    r.section("General");
     r.row("show_advanced");
     r.h.key("ArrowRight", "ArrowRight");
     r.h.run(0.3);
@@ -687,7 +711,7 @@ fn the_plugins_page_from_none_to_find_songs() {
     r.h.run(0.3);
     r.open_options();
     r.looked();
-    r.section(section::SECTION);
+    r.section(SONGS);
     r.row("plugins.plugin.example");
     r.shot("page-several-ja.png");
     r.shot("page2-panel-ja.png");
@@ -714,9 +738,9 @@ fn the_plugins_page_from_none_to_find_songs() {
     std::fs::remove_dir_all(&plugins).unwrap();
     r.open_options();
     r.looked();
-    r.section(section::SECTION);
+    r.section(SONGS);
     assert_eq!(
-        r.state().option_rows,
+        r.plugin_rows(),
         [section::FOLDER, section::THIS_COMPUTER, section::NONE]
     );
     assert_eq!(r.option(section::FOLDER).note, "None yet");

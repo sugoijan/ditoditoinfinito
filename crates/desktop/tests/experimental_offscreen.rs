@@ -106,15 +106,16 @@ fn the_experimental_settings_draw_wide_and_on_a_phone() {
     let fold: ddi_ui::dev_widgets::FoldFn = Rc::new(|s: &str| s.to_string());
     let (mut ui, env, _) = ddi_desktop::shell::theme_ui("start", fold);
     common::ui::resize(&mut ui, [1280, 720]);
+    ddi_ui::screens::options::forget_last_section();
     let (screen, _shared) = ddi_desktop::options::screen(&env, None, None);
-    ui.push(screen);
+    common::ui::push_settings(&mut ui, screen);
     frames(&mut ui, 30);
     let sections = env.state.borrow().option_sections.clone();
-    let at = sections.iter().position(|s| s == "Interface").expect("Interface");
+    let at = sections.iter().position(|s| s == "General").expect("General");
     for _ in 0..at {
         common::ui::key_step(&mut ui, "Tab", "Tab");
     }
-    assert_eq!(env.state.borrow().section, "Interface");
+    assert_eq!(env.state.borrow().section, "General");
     let rows = env.state.borrow().option_rows.clone();
     assert_eq!(rows.last().map(String::as_str), Some("experimental"), "{rows:?}");
     let mut moves = 0;
@@ -125,12 +126,12 @@ fn the_experimental_settings_draw_wide_and_on_a_phone() {
     }
     frames(&mut ui, 30);
     let pixels = gpu.draw_offscreen(&mut ui, [1280, 720], format);
-    common::shot("experimental-options-interface.png", &pixels, [1280, 720]);
+    common::shot("experimental-options-general.png", &pixels, [1280, 720]);
     // Its Open: the screen over Options, and Back to Options.
     common::ui::key_step(&mut ui, "Enter", "Enter");
     frames(&mut ui, 30);
     assert_eq!(env.state.borrow().screen, "experimental");
     common::ui::key_step(&mut ui, "Escape", "Escape");
     frames(&mut ui, 30);
-    assert_eq!(env.state.borrow().section, "Interface");
+    assert_eq!(env.state.borrow().section, "General");
 }

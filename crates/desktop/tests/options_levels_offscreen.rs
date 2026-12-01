@@ -50,8 +50,9 @@ fn options_at_both_levels() {
                     size: [size[0] as f32, size[1] as f32],
                     ratio: 1.0,
                 });
+                ddi_ui::screens::options::forget_last_section();
                 let (screen, shared) = ddi_desktop::options::screen(&env, None, None);
-                ui.push(screen);
+                common::ui::push_settings(&mut ui, screen);
                 let apply = |gpu: &mut Gpu, requests: Vec<UiRequest>| {
                     for r in requests {
                         if let UiRequest::FieldPreview(rect) = r {
@@ -112,7 +113,7 @@ fn options_at_both_levels() {
                     // Infinito's Note colors, at both levels, its words the
                     // game's messages (`ddi_ui::skin_text`): focused, so its
                     // description shows.
-                    if section == "Arrows" {
+                    if section == "Look" {
                         let at = rows.iter().position(|r| r == "skin.Colors");
                         let at = at.unwrap_or_else(|| panic!("{rows:?}"));
                         let from = rows.iter().position(|r| *r == env.state.borrow().option_id);
@@ -128,13 +129,13 @@ fn options_at_both_levels() {
                         common::shot(&name, &pixels, size);
                     }
                 }
-                // The switch first in Interface.
-                if let Some(at) = sections.iter().position(|s| s == "Interface") {
+                // The switch first in General.
+                if let Some(at) = sections.iter().position(|s| s == "General") {
                     // Tab past the last section comes back to the first.
                     for _ in 0..=at {
                         key(&mut ui, &mut gpu, "Tab");
                     }
-                    assert_eq!(env.state.borrow().section, "Interface");
+                    assert_eq!(env.state.borrow().section, "General");
                     assert_eq!(env.state.borrow().option_id, "show_advanced");
                 }
             }
@@ -146,7 +147,7 @@ fn options_at_both_levels() {
                     .unwrap()
                     .clone()
             };
-            for section in ["Play", "Screen"] {
+            for section in ["Gameplay", "Look"] {
                 assert!(count(Level::Basic, section).2 < count(Level::Advanced, section).2);
                 assert_eq!(
                     count(Level::Basic, section).3,

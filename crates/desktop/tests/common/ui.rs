@@ -198,3 +198,14 @@ pub fn page_items(env: &Env) -> String {
     let st = env.state.borrow();
     format!("items {:?}, off {:?}", st.page_items, st.page_off)
 }
+
+/// Settings pushed and opened on its first section's rows (it opens on
+/// its home since round ST1; the field preview is a section's), as a
+/// person's Enter on its first tile does.
+pub fn push_settings(ui: &mut Ui, screen: impl ddi_ui::Screen + 'static) {
+    ddi_ui::screens::options::forget_last_section();
+    ui.push(screen);
+    ui.update(0.3);
+    key(ui, "Enter", "Enter");
+    ui.update(0.3);
+}

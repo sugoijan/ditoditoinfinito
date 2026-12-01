@@ -24,6 +24,9 @@ fn options_show_the_field_preview() {
     let format = wgpu::TextureFormat::Rgba8Unorm;
     let mut gpu = Gpu::new(device, queue, format);
     let (mut ui, _env) = common::ui::theme("options", common::ui::identity(), [1280, 720], true);
+    // Settings' home has no preview: its first section has.
+    ui.update(0.3);
+    common::ui::key(&mut ui, "Enter", "Enter");
     let mut rect = None;
     for _ in 0..60 {
         ui.update(1.0 / 60.0);

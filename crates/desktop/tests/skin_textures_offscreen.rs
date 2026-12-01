@@ -55,8 +55,9 @@ impl Rig {
         if let Some(base) = base {
             ui.push(base);
         }
+        ddi_ui::screens::options::forget_last_section();
         let (screen, shared) = ddi_desktop::options::screen(&env, None, None);
-        ui.push(screen);
+        common::ui::push_settings(&mut ui, screen);
         let mut rig = Rig {
             ui,
             env,
@@ -241,16 +242,16 @@ fn one_copy_of_a_skin_a_device_drawn_the_same() {
         let mut r = Rig::new(&adapter);
         let options = r.stats();
         // Limit jumps: stills of phrases in Options' own skin (Infinito).
-        r.open("Play", "at_once");
+        r.open("Gameplay", "at_once");
         let limit = r.stats();
         let pixels = r.tick();
         pictures.push([1, 2].map(|i| r.tile_pixels(&pixels, i)));
         r.close();
-        r.open("Arrows", "skin.Colors");
+        r.open("Look", "skin.Colors");
         let colors = r.stats();
         r.close();
         let after = r.stats();
-        r.open("Arrows", "noteskin");
+        r.open("Look", "noteskin");
         let arrows = r.stats();
         r.close();
         let closed = r.stats();
@@ -331,7 +332,7 @@ fn a_new_device_starts_with_nothing_held() {
         r.tick();
     }
     assert_eq!(r.stats().skins, 1);
-    r.open("Play", "at_once");
+    r.open("Gameplay", "at_once");
     assert_eq!(r.stats().skins, 1, "the stills' preview adopts it");
     r.close();
 }
@@ -375,25 +376,25 @@ fn a_chooser_closed_every_way_leaves_nothing_held() {
         assert_eq!((s.skins, s.users), (1, 1), "{how}: {s:?}");
     };
     // Close.
-    r.open("Arrows", "skin.Colors");
+    r.open("Look", "skin.Colors");
     r.tap("Close");
     r.closed();
     left(&r, "Close");
     // A tap outside the panel.
-    r.open("Arrows", "skin.Colors");
+    r.open("Look", "skin.Colors");
     r.tap_at([4.0, 712.0]);
     r.closed();
     left(&r, "a tap outside");
     // A pick (of another tile): stored, closed.
     let before = Settings::load();
-    r.open("Arrows", "skin.Colors");
+    r.open("Look", "skin.Colors");
     r.key("ArrowRight");
     r.key("Enter");
     r.closed();
     left(&r, "a pick");
     assert_ne!(Settings::load(), before, "the pick stored");
     // Done after a pick in a chooser of two strips.
-    r.open("Backgrounds", "bg_brightness");
+    r.open("Look", "bg_brightness");
     r.tap("Tile0");
     for _ in 0..5 {
         r.tick();
@@ -403,7 +404,7 @@ fn a_chooser_closed_every_way_leaves_nothing_held() {
     r.closed();
     left(&r, "Done");
     // Closed from outside: the screen under Options surfaces.
-    r.open("Arrows", "skin.Colors");
+    r.open("Look", "skin.Colors");
     go.set(true);
     r.until("Options and its chooser gone", |r| {
         r.env.state.borrow().chooser.is_none() && r.gpu.chooser.skins_held() == 0
@@ -421,7 +422,7 @@ fn a_chooser_is_laid_out_again_when_the_phone_turns() {
     };
     assert!(ddi_l10n::set_language("en"));
     let mut r = Rig::over(&adapter, None, [1688, 780], 2.0);
-    r.open("Arrows", "noteskin");
+    r.open("Look", "noteskin");
     let at = |r: &Rig, n: &str| r.ui.bounds(n).expect(n);
     let (a, c) = (at(&r, "Tile0"), at(&r, "Tile2"));
     assert!((a[1] - c[1]).abs() < 4.0, "sideways: one row");

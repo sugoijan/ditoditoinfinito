@@ -30,32 +30,46 @@ fn the_title_is_quiet_and_options_returns_to_each_caller() {
     h.key("a", "a");
     h.key("ArrowDown", "ArrowDown");
     h.key("ArrowDown", "ArrowDown");
+    ddi_ui::screens::options::forget_last_section();
     h.key("Enter", "Enter");
     h.run(0.5);
+    // Settings' home (round ST1), then Sound, where Calibration is.
     assert_eq!(env.state.borrow().screen, "options");
-    // Timing, however many sections come before it at this level.
-    for _ in 0..16 {
-        if env.state.borrow().section == "Timing" {
+    assert_eq!(env.state.borrow().options_view, "home");
+    for _ in 0..8 {
+        if env.state.borrow().section == "Sound" {
             break;
         }
-        h.key("Tab", "Tab");
-        h.run(0.05);
+        h.key("ArrowRight", "ArrowRight");
     }
-    h.run(0.2);
-    assert_eq!(env.state.borrow().section, "Timing");
-    h.tap(PointerKind::Mouse, "Option0.Button0");
+    assert_eq!(env.state.borrow().section, "Sound");
+    h.key("Enter", "Enter");
+    h.run(0.5);
+    assert_eq!(env.state.borrow().options_view, "section");
+    let calibrate = env
+        .state
+        .borrow()
+        .option_rows
+        .iter()
+        .position(|r| r == "calibrate")
+        .expect("Calibration in Sound");
+    h.tap(PointerKind::Mouse, &format!("Option{calibrate}.Button0"));
     h.run(0.5);
     assert_eq!(env.state.borrow().screen, "calibration");
     h.requests.clear();
     h.key("Backspace", "Backspace");
     h.run(0.5);
     assert_eq!(env.state.borrow().screen, "options");
-    assert_eq!(env.state.borrow().section, "Timing");
+    assert_eq!(env.state.borrow().section, "Sound");
     assert!(
         h.requests
             .iter()
             .any(|r| matches!(r, ddi_ui::UiRequest::FieldPreview(Some(_))))
     );
+    // Back to the home, then out.
+    h.key("Backspace", "Backspace");
+    h.run(0.5);
+    assert_eq!(env.state.borrow().options_view, "home");
     h.key("Backspace", "Backspace");
     h.run(0.5);
     assert_eq!(env.state.borrow().screen, "start");
@@ -75,6 +89,8 @@ fn the_title_is_quiet_and_options_returns_to_each_caller() {
     h.run(0.5);
     sound.borrow_mut().tick();
     assert!(sound.borrow().status().1.is_none());
+    // On its home: one Back leaves.
+    assert_eq!(env.state.borrow().options_view, "home");
     h.key("Escape", "Escape");
     h.run(0.5);
     assert_eq!(env.state.borrow().screen, "select");
