@@ -420,14 +420,14 @@ fn row(
     let atlas = format!("{}-{}", place.slug, slug(&section.0));
     let stem = format!("{}-{}-{}", place.slug, slug(&section.0), slug(&id));
     let model = w.shared.as_ref().expect("shared").model.clone();
-    let choosers = model.borrow().data().choosers;
+    let data = model.borrow().data();
+    let choosers = data.choosers.clone();
     let (kind, entry, card) = {
         let m = model.borrow();
-        let rows = defs(w, &section.0);
         (
             ch::kind(&m, &id),
             ch::entry(&m, &id),
-            ch::card(&m, &id, &rows),
+            ch::card(&m, &id, &data.sections),
         )
     };
     let strip = o.id.starts_with(ddi_ui::screens::options_levels::CHANGED)
