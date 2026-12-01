@@ -30,7 +30,9 @@ decided, and when the stage is decided.
 
 - The room is one Durable Object running `ddi-room`'s reducer
   (`../ddi-server`'s `RoomDO`); `ddi-room` stays free of the engine and of
-  I/O. The room never reads a chart.
+  I/O. The room's object never reads a chart: since round SP (room model
+  revision 25) the server reads a stage's chart in a request of its own
+  and the room takes its plan ("Who makes the plan").
 - Results stay self-reported (see "Trust").
 - CPU practice keeps its local path (`LocalAuthority`, the session's
   `AttackRunner`). The room runs the same ledger
@@ -55,7 +57,7 @@ decided, and when the stage is decided.
 | View delay | `live::delay` (`ViewDelay`, `VIEW_DELAY_V0`, `ViewMeter`) | How far behind the song a device draws the others' fields: what its frames measure, a second at most |
 | Clock | `live::clock` | `Ping`/`Pong` and `ClockEstimator` |
 | Start | `Event::StartCommitted::song_zero_at`, `StagePlay::song_zero_at` | Song time zero as an instant on the room's clock |
-| Battle plan | `live::plan` (`BattlePlan`, `PlanDigest`, `seed_for`), `Command::SetBattlePlan`, `Event::BattlePlanSet`, `StageContent::battle` | The chart's checkpoints, notes and safe sections, offered by the picker's device (any prepared device after a wait, revision 24), checked by digest |
+| Battle plan | `live::plan` (`BattlePlan`, `PlanDigest`, `seed_for`, `AUTHORITY_PLANS_V0`, `PlanAsk`), `Command::SetBattlePlan`, `Command::OpenPlanOffers`, `StageContent::battle`; the game's `ddi-battle-plan` | The chart's checkpoints, notes and safe sections, made by the room's server from its shared song (revision 25), else offered by the picker's device (any prepared device after a wait, revision 24), checked by digest |
 | Stream | `live::stream` (`Moment`, `Batch`, `Outbox`, `Frame`, `FrameReader`), `live::wire` | Each competitor's moments and reports up; one combined frame a tick down |
 | Room side | `live::server` (`LiveServer`, `LiveStage`) | Sans-IO: the stage's streams, the ledger at deadlines, the decision, the frames, resume |
 | Client side | `live::client` (`LiveLink`), inside `OnlineAuthority` | Hello, pings, queued messages, batches until acknowledged, frames in order |
@@ -279,6 +281,82 @@ first step says where it came from. The plan itself, its checkpoints
 (from the stage's chart) and its sections (over every rung at once) are
 unchanged: a start is only when a competitor is on another rung, which a
 step already did.
+
+### Who makes the plan (round SP, room model revision 25)
+
+Since 2026-12-01 the room's server makes a stage's plan itself from the
+room's shared song, the maintainer's decision ("I'd rather have the server
+compute it. Eventually I think the server might end up doing that for
+public rooms and for detecting cheating."). The offers above are kept as
+its fallback, exactly as built.
+
+- **One planner.** What makes a plan (the checkpoints, the sections, the
+  notes, Adaptive's ladder) is the crate `ddi-battle-plan`
+  (`crates/battle-plan`), moved out of `ddi-ui`, which uses it for
+  practice and online rooms alike. Its plans are pinned by digest over the
+  bundled songs under seven rule sets (`tests/digests.tsv`, 270 plans),
+  written by the planner where it lived before the move and read
+  unchanged after it, natively and under WASI (the server's wasm).
+  `PlanRules` is what a plan reads of a stage's rules;
+  `PlanRules::for_stage` reads it from a room's state as a member's
+  device does (`ddi_ui::state::room::StageRules::plan_rules` is the same,
+  tested over a change of rules for a later stage).
+- **From a share's files to the plan** (`ddi_battle_plan::share`): the
+  share's listing names the song's chart file; the server fetches that one
+  file, bounded before it is read, and the library's own readers make the
+  song (a simfile with its generated chart versions, an FFR level as text
+  or as the web stores it, a Dancing☆Onigiri work stored with its
+  fields); the stage's chart is found by its digest and planned. Each
+  refusal has a reason (`Refusal`: no song, the file missing or too
+  large, not a chart, a kind not read, no chart of that digest, too much
+  to plan, the plan refused by its own bounds).
+- **The rule** (`authority-plans-v0`, `live::plan::AUTHORITY_PLANS_V0`,
+  named by `LivePolicy::plans`; every room a server of revision 25 makes,
+  none stored before): once a stage with attacks has content and its song
+  is available, the room's live side asks its host for the plan
+  (`live::plan::PlanAsk`, `LiveOut::asks`: the stage, its content as
+  chosen, its share, its seed). While the answer is awaited
+  (`RoomState::awaits_authority_plan`) no member's offer is taken
+  (`offer_too_soon`) and no device offers; every device still computes
+  its own plan and compares its digest before Loaded, a mismatch sitting
+  it out as ever. The answer (`LiveServer::answer`) is the plan, which
+  stands as an operator's offer would after the same checks, or none:
+  then `Command::OpenPlanOffers` (`Event::PlanOffersOpened`,
+  `StageContent::offers_open`) opens the offers at once under
+  `plan-offers-v2` as built. An answer counts only for the content it was
+  asked for, within `answer_ms` (10 s) of the ask; at that deadline the
+  live side opens the offers itself (on the room's alarm), and anything
+  later changes nothing.
+- **The fallback is what makes a deploy safe.** A server whose reader is
+  older or newer than a device's finds no chart of the device's digest
+  and answers "no plan" (tested with a server reading the song without
+  its generated versions while the stage plays one of them). A change of
+  the planner's output itself must raise the room model's revision, as
+  any change both sides must agree on.
+- **The bound on a stage's wait.** The server's request is a request of
+  its own, outside the room's object (a fresh object by a unique id,
+  never a room's), waited for at most `PLAN_REQUEST_MS` (8 s) by the
+  room's object; the room's own deadline is 10 s from the ask. The ask
+  comes when the song is available, which is when the loading grace
+  (45 s, `hosted-deadline-v2`) starts: the devices load the song
+  meanwhile, and a device's Loaded waits for the plan, so a stage waits
+  on the server at most 10 s past availability, inside the grace (the
+  Ready window counts after the grace, or once everyone loaded). In
+  practice the answer is a fraction of a second (below).
+- **Bounds and costs** (`ddi_battle_plan::share`; `examples/measure.rs`,
+  natively and under Node's WASI, V8's wasm as the Worker's runtime runs
+  it): a chart file of 4 MiB at most (a Dancing☆Onigiri work's 512 KiB),
+  512 charts, 16 rungs, 40,000 notes over the plan's charts, 2,048 timing
+  events, a work of notes × (checkpoints + timing events) of 24 million,
+  the plan's own 2,048 checkpoints; an FFR level's SWF is not read on the
+  server (its reader inflates up to 256 MiB: 764 MiB at its peak for a
+  quarter megabyte of SWF). In wasm: a bundled song's slowest plan
+  15 ms and 6.5 MiB at its peak; ten thousand notes over six charts
+  under Adaptive with every rung 166 ms and 21 MiB; the worst within the
+  bounds about 0.41 s and 41 MiB at the most (a single chart of 26,000
+  notes over 813 checkpoints; seventeen charts of 40,000 notes and 16
+  rungs); hostile files at the bounds (random bytes, 3.4 million notes in
+  4 MiB, 400 charts, 30,000 BPM changes) refused within 0.11 s and 24 MiB.
 
 ## The play stream
 
@@ -808,7 +886,8 @@ undefended:
   shifts its power, never gains it more;
 - a picker or operator could offer a plan that does not match the chart:
   every honest device would then sit the stage out (a mismatch), which is
-  disruption, not gain;
+  disruption, not gain; since round SP only where the server had no plan
+  of its own (the fallback);
 - it cannot speak for another member (the room takes the participant from
   the socket), and its clock only schedules its own play.
 
@@ -1075,6 +1154,8 @@ moving a refused attack.
 | A device that predates live play is not attacked and stops early decisions | `LiveStage::new` | A mixed room plays as M5d | Refuse such devices in live rooms instead |
 | Disconnected past the grace (30 s) is a forfeit | `LiveStage::room_ends` | A dropped player is out of the stage | The grace for a stage |
 | The stage's seed from room, stage and chart; plans digested with FNV-1a 64 | `live::plan` | None visible | None |
+| `authority-plans-v0` (round SP): the server's plan asked once the song is available, taken within 10 s of the ask, the offers open on "no plan" or at that deadline; the server's request waited for 8 s | `live::plan::AUTHORITY_PLANS_V0`, the server's `plan::PLAN_REQUEST_MS` | A stage's Loaded waits a fraction of a second for the server, at most 10 s past the song's availability | The deadlines |
+| The server's planner's bounds: 4 MiB a chart file (512 KiB a stored work), 512 charts, 16 rungs, 40,000 notes, 2,048 timing events, a work of 24 million, no SWF | `ddi_battle_plan::share` | A song past them plays on its members' offers | The bounds |
 | A stage's streams kept 10 s after the room moved on | `LiveServer::LINGER_MS` | None visible | None |
 | `online-cpus-v0`: CPUs judged in 50 ms steps from −2 s, a shock put in 1.25 s after its checkpoint, a CPU's lead from a 2 s horizon | `live::cpus::ONLINE_CPUS_V0` | Online CPUs avoid and step on shocks as practice's do; their shocks come a little later than for a player who reads further | The horizon (fixed, or the room's slowest player's) |
 | `cpu-reporters-v0`: every connected player's device sends every CPU's reports (watchers where no player is connected), the room taking the first and counting a different one | `live::cpus::sends_for_cpus`, `LiveStage::accept_cpus` | None visible; a wrong report that came first stands | First or majority; whether to cut the bytes by sending each CPU from two devices |

@@ -1717,11 +1717,19 @@ Rust and the browser are implementation details, not advertised features.
   `reading_horizon_us`), under `PlanRules`, what a plan reads of the
   stage's rules (`PlanRules::for_stage` from a room's state, as a
   member's device reads them; `play_changed`, `changed_tag`). Moved out
-  of `ddi-ui` so that the room's server makes the same plans; every
-  device and practice still make theirs here. Its plans are pinned by
+  of `ddi-ui` so that the room's server makes the same plans (room model
+  revision 25); every device and practice still make theirs here. From
+  a room's shared song to its plan, pure (`share`: the share's listing
+  names the chart file, which the server fetches; the library's readers,
+  generated versions found by digest; every size and the plan's work
+  bounded before it is read or planned, `MAX_CHART_BYTES`,
+  `MAX_WORK_BYTES`, `MAX_SONG_CHARTS`, `MAX_RUNGS`, `MAX_PLAN_NOTES`,
+  `MAX_TIMING_EVENTS`, `MAX_PLAN_WORK`; an FFR level's SWF not read; each
+  refusal by its reason, `Refusal`), its costs measured by
+  `examples/measure.rs` (natively and under WASI). Its plans are pinned by
   digest over the bundled songs (`tests/digests.tsv`, written before the
-  move): a change that moves one raises the room model's revision. Pure,
-  natively tested.
+  move; checked under WASI too, in CI): a change that moves one raises the
+  room model's revision. Pure, natively tested.
 - `crates/share-protocol/` songs shared by link's wire contract
   (`ddi-share-protocol`, serde only, as `crates/importer-protocol` is): ids,
   limits, expiry words (`never` an admin token's alone since 2026-11-26,
@@ -1952,7 +1960,21 @@ Rust and the browser are implementation details, not advertised features.
   the owner's while the owner is there (`settle_host`, run after every
   command; a room stored without `hosting` reads as Pass it on);
   protocol 2, still taking 1; the room model's revision
-  (`ROOM_MODEL_REVISION`, 24 since 2026-11-24: what the code review of
+  (`ROOM_MODEL_REVISION`, 25 since 2026-12-01: the server makes a stage's
+  battle plan, round SP, `live::plan::AUTHORITY_PLANS_V0`
+  (`authority-plans-v0`, named by `LivePolicy::plans`, every room a
+  server of revision 25 makes): once a stage with attacks has content and
+  its song is available its live side asks its host
+  (`live::plan::PlanAsk`, `LiveOut::asks`), nobody's offer taken and no
+  device offering meanwhile (`RoomState::awaits_authority_plan`), and
+  takes the answer (`LiveServer::answer`): the plan, or none and the
+  offers open at once as `plan-offers-v2` (`Command::OpenPlanOffers`,
+  `Event::PlanOffersOpened`, `StageContent::offers_open`), also at the
+  rule's deadline (10 s from the ask) on its alarm, a later answer
+  changing nothing; `FakeServer::set_planner` (none: "no plan", so the
+  offers' tests are the fallback's), `tests/revision_25.rs`,
+  `tests/room-revision-24.json` and `tests/live-durable-revision-24.json`
+  read with their offers and their plan; 24 since 2026-11-24: what the code review of
   2026-11-22 left for a revision, round R24: a battle plan's notes a
   checkpoint, `BattlePlan::notes`, in its digest, an offered plan
   without them refused, `PlanProblem::Notes`, bounding the judgments a

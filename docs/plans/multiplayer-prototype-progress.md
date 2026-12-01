@@ -15683,3 +15683,46 @@ fixed clients against today's server.
   chart that has it, which is every chart's time for it, since a rung
   always has the stage chart's timing (`ddi_engine::ladder::fitting`,
   `same_timing`; `Player::add_rung` refuses another).
+
+## Round SP: the server makes a stage's battle plan (2026-12-01, room model revision 25)
+
+The maintainer: "I'd rather have the server compute it. Eventually I
+think the server might end up doing that for public rooms and for
+detecting cheating." Built (details in
+[online play](multiplayer-online-play.md), "Who makes the plan"):
+
+- The planner moved out of `ddi-ui` into `crates/battle-plan`
+  (`ddi-battle-plan`), which devices, practice and the server run alike;
+  its 270 plans over the bundled songs under seven rule sets kept their
+  digests across the move (`tests/digests.tsv`, written before it; also
+  under WASI, in CI).
+- `ddi_battle_plan::share`: from a room's share (its listing, one chart
+  file) to the plan, every size and the plan's work bounded first, each
+  refusal by its reason. An FFR level's SWF is left to the fallback (its
+  reader inflates up to 256 MiB).
+- `authority-plans-v0` (PROVISIONAL, `live::plan::AUTHORITY_PLANS_V0`):
+  the live side asks its host once the song is available, takes no offer
+  meanwhile, takes the plan or opens the offers (`plan-offers-v2`, as
+  built) on "no plan" or ten seconds after the ask. Clients offer only
+  once the offers are open. `FakeServer` answers "no plan" without a
+  planner (`set_planner`, `set_planner_delay`), so the offers' tests are
+  the fallback's; CPU practice is unchanged.
+- The server (`../ddi-server`, `worker/src/plan.rs`): the request is a
+  fresh object's, the room's object waits 8 s at most and is told the
+  answer on its own route.
+
+Tested: the digests' fixture; every kind read and each refusal; the room
+model's rule (the plan stands, no offer meanwhile, "no plan" opens the
+offers, a late answer changes nothing, a restart asks again, revision 24's
+fixtures); the client over the fake room with a planner (the server's plan
+stands, every device agrees; a server reader without the generated
+versions falls back); the server's request, deadline and refusals, and
+through its object. End to end against a local server: three bots played
+two stages (Beatucada and an imported simfile) on the server's plans
+(80 and 48 ms from ask to answer, locally), then on offers with
+`DEV_NO_PLANS=1`.
+
+Open: the two deadlines (10 s, 8 s) and the planner's bounds are the
+maintainer's to confirm; what the Workers runtime does to rooms sharing
+an isolate with a planner that traps is the platform's (the planner is
+bounded and refuses rather than panics on everything tried).
