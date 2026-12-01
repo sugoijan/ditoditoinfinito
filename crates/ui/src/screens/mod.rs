@@ -511,7 +511,11 @@ pub fn header(env: &Env, cx: &mut crate::Cx, width: f32, title: &str) -> Actor {
     if let Some(source) = env.look.image("Screen.Header")
         && let Some(mark) = crate::widgets::part(&mut a, "Wordmark")
     {
-        let texture = cx.texture(source, h);
+        // At the side its image is drawn at (each sprite shows a band of
+        // it), never the header's height: a copy that small is blurred
+        // across the header wherever no larger one is loaded (the start
+        // menu's title is the same image).
+        let texture = cx.texture(source, drawn_side(mark));
         sprites_mut(mark, &mut |s| s.texture = texture);
     }
     // A look without a Back button of its own gets the plain one.
@@ -522,6 +526,30 @@ pub fn header(env: &Env, cx: &mut crate::Cx, width: f32, title: &str) -> Actor {
         c.push(back_button(env, [44.0, 44.0], [m + 22.0, h / 2.0]));
     }
     a
+}
+
+/// The longest side, in virtual pixels, of the image the sprites under
+/// `actor` show bands of, as they draw it: each sprite's frame size over
+/// the share of the image its first frame shows.
+fn drawn_side(actor: &mut Actor) -> f32 {
+    let mut side = 0.0f32;
+    sprites_mut(actor, &mut |s| {
+        if let Some(&[x0, y0, x1, y1]) = s.frames.first() {
+            let w = s.frame_size[0] / (x1 - x0).abs().max(1e-3);
+            let h = s.frame_size[1] / (y1 - y0).abs().max(1e-3);
+            side = side.max(w).max(h);
+        }
+    });
+    side
+}
+
+/// The side the header's wordmark is drawn at on a screen `width` wide
+/// ([`header`]'s), for a shell's preload.
+fn wordmark_side(env: &Env, width: f32) -> f32 {
+    let h = env.metric("Header.Height", 64.0);
+    let spec = Spec::new([width, h], "").with_items([ddi_l10n::msg::common::game_name()]);
+    let mut a = env.component("Screen.Header", "Panel", &spec, "Header", [0.0, 0.0]);
+    crate::widgets::part(&mut a, "Wordmark").map_or(h, drawn_side)
 }
 
 /// The vivid paint's clock for a screen's live art (the start menu's
@@ -1029,7 +1057,7 @@ pub fn essential_images(env: &Env, vp: ddi_actor::screen::VirtualScreen) -> Vec<
         v.push((s.to_string(), 1024.0));
     }
     if let Some(s) = env.look.image("Screen.Header") {
-        v.push((s.to_string(), env.metric("Header.Height", 64.0)));
+        v.push((s.to_string(), wordmark_side(env, w)));
     }
     if let Some(s) = env.look.image("KeyHint") {
         v.push((s.to_string(), 1280.0));

@@ -2916,3 +2916,47 @@ fn a_long_title_uses_the_lists_clear_width_and_never_meets_a_row() {
     assert!(past, "the title used the list's clear width");
     ddi_l10n::unforce();
 }
+
+/// The header's wordmark is asked for at the side its image is drawn at,
+/// so it is sharp where no larger copy is loaded (a room's song select
+/// opened directly, with no start menu's title before it); round ST3's
+/// pictures showed it blurred: it was asked for at the header's height.
+#[test]
+fn the_headers_wordmark_is_asked_for_at_its_drawn_side() {
+    let theme = Rc::new(Infinito::new());
+    let env = env(&theme);
+    let mut h = harness([1280.0, 720.0], DESIGN);
+    h.push(sample::select_screen(&env, None));
+    h.run(0.5);
+    let mark = h.ui.actor("Wordmark").expect("the wordmark").clone();
+    let mut sprites = Vec::new();
+    fn walk(a: &Actor, out: &mut Vec<ddi_actor::Sprite>) {
+        match &a.kind {
+            Kind::Sprite(s) => out.push(s.clone()),
+            Kind::Frame(c) => c.iter().for_each(|c| walk(c, out)),
+            _ => {}
+        }
+    }
+    walk(&mark, &mut sprites);
+    assert!(!sprites.is_empty());
+    for s in &sprites {
+        let source = h.ui.texture_source(s.texture).expect("its image");
+        assert_eq!(&*source.source, "title/dosis.png");
+        // Drawn this wide: the image is that wide (each sprite a band).
+        assert!(
+            source.side >= s.frame_size[0],
+            "asked at {} for {} drawn wide",
+            source.side,
+            s.frame_size[0]
+        );
+    }
+    // The preload asks for the same.
+    let vp = ddi_actor::screen::VirtualScreen::new(DESIGN, 1280.0 / 720.0);
+    let preload = ddi_ui::screens::essential_images(&env, vp);
+    let side = preload
+        .iter()
+        .filter(|(s, _)| s == "title/dosis.png")
+        .map(|(_, side)| *side)
+        .fold(0.0f32, f32::max);
+    assert!(side >= sprites[0].frame_size[0], "{preload:?}");
+}
