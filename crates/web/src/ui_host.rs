@@ -2582,6 +2582,11 @@ fn publish_now(h: &Host) {
                 names.push("Panel".into());
                 names.extend((0..c.tiles.len()).map(|i| format!("Tile{i}")));
             }
+            // A dial's track and its stops (round ST4).
+            if st.dial.is_some() {
+                names.extend(["Track", "TrackLine", "Knob", "DialPicture"].map(String::from));
+                names.extend((0..24).map(|i| format!("Stop{i}")));
+            }
             for i in 0..st.option_rows.len() {
                 names.push(format!("Option{i}"));
                 names.push(format!("Option{i}.Down"));
@@ -2754,6 +2759,25 @@ fn publish_now(h: &Host) {
                 set(&v, "drawn", (c.drawn as u32).into());
                 set(&v, "stills", (c.stills as u32).into());
                 set(&v, "live", (c.live as u32).into());
+                v.into()
+            }),
+        );
+        // A dial over Settings, while it is up (`ddi_ui::screens::dial`,
+        // round ST4): its row, the value shown and the one it opened with,
+        // its sentence, its picture's kind, in and moving.
+        set(
+            &o,
+            "dial",
+            st.dial.as_ref().map_or(JsValue::NULL, |d| {
+                let v = js_sys::Object::new();
+                set(&v, "row", d.row.as_str().into());
+                set(&v, "value", (d.value as u32).into());
+                set(&v, "label", d.label.as_str().into());
+                set(&v, "opened", (d.opened as u32).into());
+                set(&v, "sentence", d.sentence.as_str().into());
+                set(&v, "picture", d.picture.as_str().into());
+                set(&v, "drawn", d.drawn.into());
+                set(&v, "live", d.live.into());
                 v.into()
             }),
         );

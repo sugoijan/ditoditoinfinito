@@ -385,6 +385,9 @@ const HEADING: f32 = 30.0;
 const GAP: f32 = 14.0;
 /// Under a tile's picture: its name and its note.
 const LABEL: f32 = 42.0;
+/// A note's size and a second line's room.
+const NOTE: f32 = 12.0;
+const NOTE_LINE: f32 = 16.0;
 
 /// The layer's name among the screens.
 pub const NAME: &str = "chooser";
@@ -418,6 +421,9 @@ pub struct ChooserDialog {
     scroll: f32,
     /// The tile focused.
     focus: usize,
+    /// Under a tile's picture: its name and its note (two lines of a
+    /// note where one needs them: an On/Off tile's meaning).
+    label_h: f32,
     done: bool,
     /// Alive while the dialog is: its stills' owner ([`Stills::owner`]).
     alive: Rc<()>,
@@ -484,6 +490,7 @@ impl ChooserDialog {
             room: 0.0,
             scroll: 0.0,
             focus,
+            label_h: LABEL,
             done: false,
             alive,
             follow: None,
@@ -540,7 +547,12 @@ impl ChooserDialog {
             .min((room - 12.0 - LABEL) / ph)
             .clamp(0.35, 1.0);
         let picture = [(pw * scale).floor(), (ph * scale).floor()];
-        let tile_h = picture[1] + LABEL;
+        // A note that needs two lines makes every tile's room for them.
+        let two = self.spec.tiles.iter().any(|t| {
+            !t.note.is_empty() && super::dialog::wrap_lines(&t.note, picture[0] - 8.0, NOTE).len() > 1
+        });
+        self.label_h = if two { LABEL + NOTE_LINE } else { LABEL };
+        let tile_h = picture[1] + self.label_h;
         let span = cols as f32 * picture[0] + (cols - 1) as f32 * GAP;
         let x0 = (w - span) / 2.0;
         let mut y = 0.0;
@@ -592,7 +604,7 @@ impl ChooserDialog {
         let t = &self.spec.tiles[i];
         let Place { at, picture, .. } = self.places[i];
         let [pw, ph] = picture;
-        let h = ph + LABEL;
+        let h = ph + self.label_h;
         let chosen = self
             .spec
             .groups
@@ -618,8 +630,12 @@ impl ChooserDialog {
             Picture::Drawn(draw) => {
                 let mut p = draw(env, picture, cx);
                 p.name = "Picture".into();
-                call(&mut p, "y", &[top]);
-                parts.push(p);
+                // Kept to its picture (a drawing's trail never under the
+                // tile's name).
+                let mut clip = super::frame("PictureClip", vec![p]);
+                clip.clip = Some([-pw / 2.0, -ph / 2.0, pw / 2.0, ph / 2.0]);
+                call(&mut clip, "y", &[top]);
+                parts.push(clip);
             }
             Picture::Moving(_) => parts.push(self.moving(i, cx)),
             Picture::Still(still) if self.shown[i] => {
@@ -661,13 +677,24 @@ impl ChooserDialog {
             if chosen { "Text" } else { "Secondary" },
         );
         look::ellipsized(&mut label, pw - 8.0);
-        call(&mut label, "y", &[h / 2.0 - LABEL + 14.0]);
+        call(&mut label, "y", &[h / 2.0 - self.label_h + 14.0]);
         parts.push(label);
         if !t.note.is_empty() {
-            let mut note = env.text("Note", &t.note, 11.0, 400, "Muted");
-            look::ellipsized(&mut note, pw - 8.0);
-            call(&mut note, "y", &[h / 2.0 - 11.0]);
-            parts.push(note);
+            // On as many lines as the tiles have room for.
+            let (most, size) = if self.label_h > LABEL { (2, NOTE) } else { (1, 11.0) };
+            let lines = super::dialog::wrap_lines(&t.note, pw - 8.0, size);
+            let shown = lines.len().min(most);
+            for (j, l) in lines.iter().take(most).enumerate() {
+                let mut l = l.clone();
+                if j + 1 == most && lines.len() > most {
+                    l.push('…');
+                }
+                let mut note = env.text(&format!("Note{}", if j == 0 { String::new() } else { j.to_string() }), &l, size, 400, "Muted");
+                look::ellipsized(&mut note, pw - 8.0);
+                let y = h / 2.0 - 11.0 - (shown - 1 - j) as f32 * NOTE_LINE;
+                call(&mut note, "y", &[y]);
+                parts.push(note);
+            }
         }
         let mut tile = frame(&Self::tile_name(i), parts);
         call(&mut tile, "xy", &at);
@@ -681,7 +708,7 @@ impl ChooserDialog {
             return Actor::new(Kind::Frame(Vec::new()));
         };
         let Place { picture, .. } = self.places[i];
-        let h = picture[1] + LABEL;
+        let h = picture[1] + self.label_h;
         let seconds = match (self.is_live(i), self.opened) {
             (true, Some(at)) => (cx.time() - at).max(0.0),
             _ => 0.0,
@@ -750,7 +777,7 @@ impl ChooserDialog {
         let Some(p) = self.places.get(i) else {
             return;
         };
-        let half = (p.picture[1] + LABEL) / 2.0 + 6.0;
+        let half = (p.picture[1] + self.label_h) / 2.0 + 6.0;
         // A group's first row with its heading.
         let heading = self
             .places

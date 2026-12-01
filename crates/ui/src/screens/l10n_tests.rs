@@ -2954,12 +2954,67 @@ fn chooser_walk(
         }
         // The interim chooser of words (round ST2): a row without
         // pictures, its choices as tiles of words, and a long list's.
-        for id in ["field_place", "speed"] {
+        for id in ["field_place", "speed_source"] {
             let spec = super::options_choosers::words(&model, id);
             let spec = spec.unwrap_or_else(|| panic!("{id}'s chooser of words"));
             walk_chooser(env, harness, size, spec, found);
         }
+        // Round ST4: every On/Off row's chooser (its lines under its two
+        // tiles) and every dial (its sentence at a few values).
+        use super::options_choosers::Entry;
+        let d = model.data_at(crate::state::settings::Level::Advanced);
+        let ids: Vec<String> = d
+            .sections
+            .iter()
+            .flat_map(|s| &s.options)
+            .filter(|o| o.also.is_none())
+            .map(|o| o.id.clone())
+            .collect();
+        for id in &ids {
+            match super::options_choosers::entry(&model, id) {
+                Some(Entry::Tiles(spec)) if super::options_choosers::switch_art(&model, id).is_some() => {
+                    walk_chooser(env, harness, size, spec, found);
+                }
+                Some(Entry::Dial(spec)) => {
+                    let n = spec.values.len();
+                    for value in [0, n / 2, n - 1] {
+                        let spec = super::dial::DialSpec {
+                            chosen: value,
+                            ..spec.clone()
+                        };
+                        walk_dial(env, harness, size, spec, found);
+                    }
+                }
+                _ => {}
+            }
+        }
     }
+}
+
+/// A dial of `spec` over a harness, its texts checked (round ST4).
+fn walk_dial(
+    env: &Env,
+    harness: &dyn Fn() -> Harness,
+    size: [f32; 2],
+    spec: super::dial::DialSpec,
+    found: &mut BTreeSet<String>,
+) {
+    use super::chooser::Area;
+    use super::dial::{DialDialog, DialHost};
+    let host = DialHost {
+        pick: Rc::new(|_, _, _| {}),
+        hear: None,
+    };
+    let [w, h] = size;
+    let area = Area {
+        screen: size,
+        zoom: 1.0,
+        panel: [16.0, 80.0, w - 32.0, h - 120.0],
+        upright: false,
+    };
+    let mut hh = harness();
+    hh.push(DialDialog::new(env.clone(), spec, area, host));
+    shown(&mut hh, found);
 }
 
 /// A chooser of `spec` over a harness, its texts checked.

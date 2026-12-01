@@ -61,6 +61,34 @@ pub enum Kind {
     Cursor,
     /// The generated background: its look filling the tile.
     Generated,
+    /// An On/Off row: two tiles, each drawing its side
+    /// (`super::options_cards_art::switch`; round ST4). Settings' alone:
+    /// the start prompt's rows step as before.
+    Switch,
+    /// A number: a dial (`super::options_dials`; round ST4). Settings'
+    /// alone.
+    Dial,
+}
+
+/// What a row of Settings opens: a chooser of tiles, or a dial.
+pub enum Entry {
+    Tiles(Spec),
+    Dial(super::dial::DialSpec),
+}
+
+/// What row `id` opens in Settings: its chooser of pictures, its On/Off
+/// tiles, its dial; else its choices as tiles of words ([`words`]).
+pub fn entry(model: &OptionsModel, id: &str) -> Option<Entry> {
+    match kind(model, id) {
+        Some(Kind::Dial) => super::options_dials::spec(model, id).map(Entry::Dial),
+        Some(kind) => {
+            let ids = reads(kind, id);
+            let rows: Vec<OptionDef> = model.rows_by_id(&ids).collect();
+            spec_any(model, id, &rows).map(Entry::Tiles)
+        }
+        None => None,
+    }
+    .or_else(|| words(model, id).map(Entry::Tiles))
 }
 
 /// The chooser row `id` opens, if any.
@@ -75,6 +103,8 @@ pub fn kind(model: &OptionsModel, id: &str) -> Option<Kind> {
         "ddi.words" => Kind::Words,
         "touch_controls" | "touch_size" | "touch_hand" => Kind::Touch,
         _ if model.param_has_tiles(id) => Kind::Param,
+        _ if super::options_dials::is_dial(id) => Kind::Dial,
+        _ if switch_art(model, id).is_some() => Kind::Switch,
         _ => return None,
     })
 }
@@ -86,14 +116,22 @@ const BRIGHTNESS: [usize; 5] = [0, 4, 8, 12, 20];
 /// Row `id`'s chooser on `model`'s settings.
 pub fn spec(model: &OptionsModel, id: &str) -> Option<Spec> {
     let kind = kind(model, id)?;
-    // Every row the chooser reads, made at once.
-    let ids: &[&str] = match kind {
-        Kind::Behind => &[id, "bg_brightness", "field_filter"],
-        Kind::Touch => &[id, "touch_controls", "touch_size", "touch_hand"],
-        _ => &[id],
-    };
-    let rows: Vec<OptionDef> = model.rows_by_id(ids).collect();
+    // Settings' own kinds (round ST4): the start prompt's rows step.
+    if matches!(kind, Kind::Switch | Kind::Dial) {
+        return None;
+    }
+    let ids = reads(kind, id);
+    let rows: Vec<OptionDef> = model.rows_by_id(&ids).collect();
     spec_in(model, id, &rows)
+}
+
+/// Every row a chooser of `kind` opened from row `id` reads, made at once.
+fn reads(kind: Kind, id: &str) -> Vec<&str> {
+    match kind {
+        Kind::Behind => vec![id, "bg_brightness", "field_filter"],
+        Kind::Touch => vec![id, "touch_controls", "touch_size", "touch_hand"],
+        _ => vec![id],
+    }
 }
 
 /// Row `id`'s current choice as its chooser draws it: its tile and the
@@ -101,8 +139,10 @@ pub fn spec(model: &OptionsModel, id: &str) -> Option<Spec> {
 /// shows now, so that nothing is made again: round ST2's cards); `None`
 /// where the row has no chooser.
 pub fn current_in(model: &OptionsModel, id: &str, rows: &[OptionDef]) -> Option<(Tile, [f32; 2])> {
-    kind(model, id)?;
-    let spec = spec_in(model, id, rows)?;
+    if matches!(kind(model, id)?, Kind::Dial) {
+        return None;
+    }
+    let spec = spec_any(model, id, rows)?;
     let g = spec.groups.iter().position(|g| g.id == id)?;
     let chosen = spec.groups[g].chosen;
     let picture = spec.picture;
@@ -168,6 +208,106 @@ pub fn words(model: &OptionsModel, id: &str) -> Option<Spec> {
         columns: 0,
         live: Liveness::Stills,
     })
+}
+
+/// Switch row `id`'s drawing, where it has one: a row Off and On with a
+/// drawing of the thing it adds.
+pub fn switch_art(model: &OptionsModel, id: &str) -> Option<super::options_cards_art::SwitchArt> {
+    super::options_cards_art::switch(id, model.skin_is_bundled())
+}
+
+/// Row `id`'s chooser of tiles, Settings' On/Off ones included.
+fn spec_any(model: &OptionsModel, id: &str, rows: &[OptionDef]) -> Option<Spec> {
+    match kind(model, id)? {
+        Kind::Switch => switch_spec(model, id, rows),
+        Kind::Dial => None,
+        _ => spec_in(model, id, rows),
+    }
+}
+
+/// An On/Off row's chooser: two tiles, Off then On (Play then Watch),
+/// each its side's drawing and a line of what it means; `None` where the
+/// row is not two values.
+fn switch_spec(model: &OptionsModel, id: &str, rows: &[OptionDef]) -> Option<Spec> {
+    let row = rows.iter().find(|r| r.id == id && r.also.is_none())?;
+    let art = switch_art(model, id)?;
+    if row.values().len() != 2 {
+        return None;
+    }
+    let tiles = (0..2)
+        .map(|i| Tile {
+            group: 0,
+            value: i,
+            label: row.values()[i].clone(),
+            note: side_line(id, i == 1),
+            picture: Picture::Drawn(super::options_cards_art::side(art, i == 1)),
+        })
+        .collect();
+    Some(Spec {
+        title: row.label.clone(),
+        lead: row.description.clone(),
+        legend: String::new(),
+        groups: vec![Group {
+            id: id.to_string(),
+            heading: None,
+            chosen: row.index,
+        }],
+        tiles,
+        picture: SWITCH_PICTURE,
+        columns: 2,
+        live: Liveness::Stills,
+    })
+}
+
+/// An On/Off tile's picture: two side by side as large as the room
+/// allows, upright as a card's picture is (the drawings are made for that
+/// shape).
+const SWITCH_PICTURE: [f32; 2] = [340.0, 400.0];
+
+/// What side `on` of switch row `id` means, under its tile.
+pub fn side_line(id: &str, on: bool) -> String {
+    let key = id
+        .strip_prefix(super::options_room::PREFIX)
+        .or_else(|| id.strip_prefix(super::options_room::HOST_PREFIX))
+        .unwrap_or(id);
+    type Line = fn() -> ddi_l10n::UiText;
+    let pair: (Line, Line) = match key {
+        "dancing_hand" => (m::side_dancing_hand_off, m::side_dancing_hand_on),
+        "lyrics" => (m::side_lyrics_off, m::side_lyrics_on),
+        "ghost" => (m::side_ghost_off, m::side_ghost_on),
+        "reverse" => (m::side_reverse_off, m::side_reverse_on),
+        "ddi.practice" => (m::side_practice_off, m::side_practice_on),
+        "assist_clap" => (m::side_clap_off, m::side_clap_on),
+        "usage_stats" => (m::side_usage_stats_off, m::side_usage_stats_on),
+        "error_reports" => (m::side_error_reports_off, m::side_error_reports_on),
+        "show_advanced" => (m::side_show_advanced_off, m::side_show_advanced_on),
+        "ddi.boos" | "boos" => (m::side_boos_off, m::side_boos_on),
+        "attacks" => (m::side_attacks_off, m::side_attacks_on),
+        "mid_match" => (m::side_mid_match_off, m::side_mid_match_on),
+        "intent" => (m::side_intent_off, m::side_intent_on),
+        "show_deltas" => (m::side_deltas_off, m::side_deltas_on),
+        "receptor_snap" => (m::side_snap_off, m::side_snap_on),
+        "random_movies" => (m::side_movies_off, m::side_movies_on),
+        "generated_over_pictures" => (m::side_over_pictures_off, m::side_over_pictures_on),
+        "mine_sound" => (m::side_mine_sound_off, m::side_mine_sound_on),
+        "fast_pad_poll" => (m::side_fast_poll_off, m::side_fast_poll_on),
+        "convert_pump_single" => (m::side_pump_on_five_off, m::side_pump_on_five_on),
+        "convert_five_keys" => (m::side_five_on_pump_off, m::side_five_on_pump_on),
+        "simplify_onigiri" => (m::side_without_onigiri_off, m::side_without_onigiri_on),
+        "no_stretch" => (m::side_no_stretch_off, m::side_no_stretch_on),
+        "dancing_hand_multiplayer" => (m::side_hand_in_battle_off, m::side_hand_in_battle_on),
+        "chat_names" => (m::side_chat_names_off, m::side_chat_names_on),
+        "debug" => (m::side_debug_off, m::side_debug_on),
+        "announcer.tag.profanity" => (m::side_profanity_off, m::side_profanity_on),
+        "skin.NoteTimedCharge" => (m::side_charge_off, m::side_charge_on),
+        "skin.Onigiri" => (m::side_onigiri_off, m::side_onigiri_on),
+        "skin.ShockArrows" => (m::side_shock_arrows_off, m::side_shock_arrows_on),
+        "skin.Explosions" => (m::side_explosions_off, m::side_explosions_on),
+        "skin.ReceptorFill" => (m::side_receptor_fill_off, m::side_receptor_fill_on),
+        "skin.HitVariation" => (m::side_hit_variation_off, m::side_hit_variation_on),
+        _ => return String::new(),
+    };
+    String::from(if on { (pair.1)() } else { (pair.0)() })
 }
 
 /// Row `id`'s chooser from `rows` (those it reads; [`spec`]).
@@ -484,6 +624,7 @@ fn spec_in(model: &OptionsModel, id: &str, rows: &[OptionDef]) -> Option<Spec> {
                 });
             }
         }
+        Kind::Switch | Kind::Dial => return None,
     }
     Some(spec)
 }
@@ -491,7 +632,7 @@ fn spec_in(model: &OptionsModel, id: &str, rows: &[OptionDef]) -> Option<Spec> {
 /// The notes alone in a tile about the notes (a skin, its colors, the
 /// phrases): the player's Appearance and Lane cover, which would hide
 /// them, left out.
-fn plain_notes(settings: &mut Settings) {
+pub(super) fn plain_notes(settings: &mut Settings) {
     settings.appearance = Default::default();
     settings.lane_cover.mode = Default::default();
 }
@@ -543,12 +684,26 @@ pub fn travel(lanes: usize, size: [f32; 2]) -> ddi_engine::demo::Phrase {
 /// against the others), `seconds` into its charge (0, still: fully
 /// charged, as under reduced motion); the system's pointer a plain outline
 /// with its words.
-fn draw_cursor(
+pub(super) fn draw_cursor(
     env: &Env,
     style: crate::state::settings::CursorStyle,
     px: f32,
     size: [f32; 2],
     seconds: f64,
+    cx: &mut Cx,
+) -> ddi_actor::Actor {
+    draw_cursor_at(env, style, px, size, seconds, true, cx)
+}
+
+/// [`draw_cursor`], the art four times the size chosen where `magnify`,
+/// else at its own size (Cursor size's dial: the pointer as it will be).
+pub(super) fn draw_cursor_at(
+    env: &Env,
+    style: crate::state::settings::CursorStyle,
+    px: f32,
+    size: [f32; 2],
+    seconds: f64,
+    magnify: bool,
     cx: &mut Cx,
 ) -> ddi_actor::Actor {
     use crate::state::settings::CursorStyle;
@@ -558,7 +713,7 @@ fn draw_cursor(
     // other, within the tile (the art is about half its cell: the
     // largest size then fills most of it).
     let fit = 1.6 * w.min(h) * 56.0 / 96.0 / 64.0;
-    let big = px * fit.min(4.0);
+    let big = if magnify { px * fit.min(4.0) } else { px };
     if style == CursorStyle::System {
         let side = 0.62 * w.min(h);
         let mut outline = quad("", [side, side * 0.7], env.color("Muted"));

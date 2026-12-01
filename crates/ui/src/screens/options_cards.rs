@@ -30,6 +30,7 @@ use ddi_actor::{Actor, Kind, Sprite};
 use ddi_l10n::msg::{common, options as m};
 
 use super::super::chooser::{self, DrawFn, Picture, Still};
+use super::super::dial as chooser_dial;
 use super::super::data::{OptionDef, OptionKind};
 use super::super::options_levels::CHANGED;
 use super::super::{frame, left, right};
@@ -54,6 +55,18 @@ const PAD: f32 = 8.0;
 const PICTURE_W: f32 = 66.0;
 /// The row whose still the home's tile of its section shows (Mock G).
 pub(super) const HOME_PICTURE: &str = "noteskin";
+/// The other sections' tiles' pictures (round ST4): the first of these
+/// rows the section shows in its home with a drawing, its current choice
+/// (drawings alone: the home asks for no more stills than Look's).
+const HOME_DRAWINGS: &[(&str, &[&str])] = &[
+    ("Room", &["room.attacks", "room.stages"]),
+    ("Gameplay", &["reverse"]),
+    ("Sound", &["volume"]),
+    ("Controls", &["touch_controls"]),
+    ("Songs", &["start_countdown"]),
+    ("Multiplayer", &["dancing_hand_multiplayer", "chat_names"]),
+    ("General", &["cursor_style", "show_advanced"]),
+];
 /// A lead's lines (a group's paragraph over its band).
 const LEAD_SIZE: f32 = 13.0;
 const LEAD_LINE: f32 = 17.0;
@@ -137,6 +150,8 @@ pub(super) struct Pictures {
     /// The home's picture (Mock G): Look's tile shows its arrows' still,
     /// the Arrows card's own, asked once the home has idled.
     pub home: Option<Art>,
+    /// The other sections' tiles' drawings, by section id (round ST4).
+    pub homes: Vec<(String, Art)>,
 }
 
 impl Default for Pictures {
@@ -153,7 +168,19 @@ impl Default for Pictures {
             shown: HashSet::new(),
             again: false,
             home: None,
+            homes: Vec::new(),
         }
+    }
+}
+
+/// A switch's card: its side's drawing, faded and struck through by the
+/// card where its Off is the thing absent (the On/Off chooser's Off tile
+/// is the same, `options_cards_art::side`).
+fn switch_art(art: super::super::options_cards_art::SwitchArt, on: bool) -> Art {
+    let draw: DrawFn = Rc::new(move |env, size, cx| (art.draw)(env, size, on || !art.sides, cx));
+    Art::Drawn {
+        draw,
+        on: on || art.sides,
     }
 }
 
@@ -484,30 +511,47 @@ impl OptionsScreen {
             .find(|o| o.id == HOME_PICTURE && o.also.is_none())
             .and_then(|o| self.art_of(o, &rows))
             .filter(|a| matches!(a, Art::Still { .. }));
+        // The other sections' (round ST4): a drawing of the 2D pass of a
+        // current choice, nothing for the shell to draw.
+        self.pics.homes = self
+            .data
+            .sections
+            .iter()
+            .filter_map(|sec| {
+                let ids = HOME_DRAWINGS.iter().find(|(s, _)| *s == sec.id)?.1;
+                ids.iter().find_map(|id| {
+                    let o = sec.options.iter().find(|o| o.id == *id && o.also.is_none())?;
+                    let a = self.art_of(o, &rows)?;
+                    matches!(a, Art::Drawn { .. }).then(|| (sec.id.clone(), a))
+                })
+            })
+            .collect();
     }
 
     /// What row `o`'s card shows of its choice, from `rows` (every row
     /// shown).
     fn art_of(&self, o: &OptionDef, rows: &[OptionDef]) -> Option<Art> {
-        let tile = self
+        use super::CardPicture;
+        let picture = self
             .pictures
             .as_ref()
             .filter(|_| self.data.choosers.contains(&o.id))
             .and_then(|f| f(&o.id, rows));
-        match tile {
-            Some((tile, natural)) => match tile.picture {
-                Picture::Still(sp) => Some(Art::Still {
-                    still: Box::new(Still {
-                        source: source(&o.id),
-                        settings: sp.settings,
-                        phrase: sp.phrase,
-                        size: [0, 0],
-                        live: false,
-                        generated: sp.generated,
-                    }),
-                    over: sp.over,
-                    natural,
-                }),
+        let still = |id: &str, sp: chooser::StillPicture, natural: [f32; 2]| Art::Still {
+            still: Box::new(Still {
+                source: source(id),
+                settings: sp.settings,
+                phrase: sp.phrase,
+                size: [0, 0],
+                live: false,
+                generated: sp.generated,
+            }),
+            over: sp.over,
+            natural,
+        };
+        match picture {
+            Some(CardPicture::Tile(tile, natural)) => match tile.picture {
+                Picture::Still(sp) => Some(still(&o.id, *sp, natural)),
                 Picture::Drawn(draw) => Some(Art::Drawn { draw, on: true }),
                 // Its picture standing still (a card never moves).
                 Picture::Moving(moving) => Some(Art::Drawn {
@@ -515,12 +559,28 @@ impl OptionsScreen {
                     on: true,
                 }),
             },
-            None => super::super::options_cards_art::toggle(&o.id)
+            Some(CardPicture::Switch { art, on }) => Some(switch_art(art, on)),
+            Some(CardPicture::Dial {
+                picture,
+                value,
+                natural,
+            }) => match picture {
+                chooser_dial::DialPicture::None => None,
+                chooser_dial::DialPicture::Still(make) => Some(still(&o.id, make(value), natural)),
+                chooser_dial::DialPicture::Drawn(make) => {
+                    let moving = make(value);
+                    Some(Art::Drawn {
+                        draw: Rc::new(move |env, size, cx| moving(env, size, 0.0, cx)),
+                        on: true,
+                    })
+                }
+            },
+            // Without a shell's pictures (the developer routes' sample),
+            // a switch's drawing all the same.
+            None if self.pictures.is_none() => super::super::options_cards_art::switch(&o.id, true)
                 .filter(|_| is_switch(o))
-                .map(|draw| Art::Drawn {
-                    draw,
-                    on: o.index == 1,
-                }),
+                .map(|art| switch_art(art, o.index == 1)),
+            None => None,
         }
     }
 
@@ -956,6 +1016,11 @@ impl OptionsScreen {
     /// middle): its arrows' still where it is in (Mock G).
     pub(super) fn home_picture(&self, i: usize, size: [f32; 2], at: [f32; 2], cx: &mut Cx) -> Option<Actor> {
         let s = self.data.sections.get(i)?;
+        if let Some((_, art)) = self.pics.homes.iter().find(|(id, _)| *id == s.id) {
+            let mut p = self.picture(i, art, size, at, cx);
+            p.name = format!("Tile{i}.Picture");
+            return Some(p);
+        }
         if !s.options.iter().any(|o| o.id == HOME_PICTURE && o.also.is_none()) {
             return None;
         }

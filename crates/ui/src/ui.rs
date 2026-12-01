@@ -338,6 +338,8 @@ pub struct Ui {
     menu_source: Option<Source>,
     /// A controller's menu action is being handled ([`Cx::menu_from_pad`]).
     menu_pad: bool,
+    /// Shift is held, as the last key event said ([`Cx::shift`]).
+    shift: bool,
     /// Wheel notches told from trackpad streams.
     wheel_stream: crate::gesture::WheelStream,
     /// The chrome is being built (its viewport is the whole surface).
@@ -423,6 +425,7 @@ impl Ui {
             menu_key: false,
             menu_source: None,
             menu_pad: false,
+            shift: false,
             wheel_stream: Default::default(),
             stage: None,
             mark: None,
@@ -1983,6 +1986,7 @@ impl Ui {
         cx.menu_key = self.menu_key;
         cx.menu_source = self.menu_source.clone();
         cx.menu_pad = self.menu_pad;
+        cx.shift = self.shift;
         cx.by_keys = self.ring_shown;
         cx.hints = self.hints.clone();
         cx.current_screen = self
@@ -2669,6 +2673,7 @@ impl Ui {
     }
 
     fn key(&mut self, k: KeyEvent) {
+        self.shift = k.modifiers.shift;
         // An activation-triggering key press: any but Escape.
         let gesture = k.down && !k.repeat && k.code != "Escape";
         if !k.down {

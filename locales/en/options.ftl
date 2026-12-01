@@ -1786,3 +1786,144 @@ options-room-audience-description = The people who watch the room's stages by it
 # The Apply bar's sentence under the cards (This room): what its buttons
 # do.
 options-room-apply-description = Apply makes these changes the room's rules for everyone. Discard puts back the rules the room has now.
+
+## Round ST4: a number's chooser (a dial: a large picture, the number,
+## a track) and an On/Off row's chooser (two tiles, one a side).
+
+# Under Speed's number in its dial: how long an arrow is on screen at the
+# speed shown, with the player's other settings, in a song of 150 beats a
+# minute (the field's demo tempo; the plain wording says "average").
+# Variables:
+#   $seconds (Number) - seconds, one decimal
+options-dial-speed = In a song of average tempo, an arrow is on screen for about { $seconds } seconds before you hit it.
+    .advanced = At 150 BPM, a note is in view for about { $seconds } s before its beat.
+# Under Volume's number in its dial: a song's preview plays while it is
+# open (or, where none can play here, what the number does), and at 0.
+options-dial-volume-heard = A song's preview plays at this volume while this is open.
+options-dial-volume = How loud the music, the sounds and the announcer play.
+options-dial-volume-silent = No sound at all.
+# Under the announcer's volume in its dial.
+options-dial-announcer = The announcer says a line at this volume as you change it.
+# Under an audio offset's number in its dial (Advanced).
+# Variables:
+#   $ms (Number) - milliseconds, without a sign
+options-dial-audio-later = You hear the music { $ms } ms later than the game's clock says.
+# Variables:
+#   $ms (Number) - milliseconds, without a sign
+options-dial-audio-earlier = You hear the music { $ms } ms earlier than the game's clock says.
+options-dial-audio-none = You hear the music right on the game's clock.
+# Under a visual offset's number in its dial (Advanced).
+# Variables:
+#   $ms (Number) - milliseconds, without a sign
+options-dial-visual-ahead = Arrows are drawn as if the song were { $ms } ms ahead.
+# Variables:
+#   $ms (Number) - milliseconds, without a sign
+options-dial-visual-behind = Arrows are drawn as if the song were { $ms } ms behind.
+options-dial-visual-none = Arrows are drawn where the song is.
+# Under Start countdown's number in its dial.
+options-dial-countdown-off = You start each song yourself.
+# Variables:
+#   $seconds (Number) - the countdown's seconds
+options-dial-countdown = A song you choose starts by itself after { $seconds } seconds.
+# Under a room's Stages in its dial.
+options-dial-stages-open = The match goes on until the host ends it.
+# Variables:
+#   $stages (Number) - stages in a match
+options-dial-stages = { $stages ->
+    [one] A match of one stage.
+   *[other] A match of { $stages } stages.
+}
+# Under a room's song list's size in its dial.
+# Variables:
+#   $songs (Number) - songs the list holds at most
+options-dial-list-size = The room's list holds at most { $songs } songs.
+# Under Shocks per attack in its dial.
+# Variables:
+#   $shocks (Number) - shocks an attack puts in
+options-dial-shocks = Each attack puts { $shocks } shocks into its target's lanes.
+# Under Attacks at once in its dial.
+# Variables:
+#   $attacks (Number) - attacks waiting at most
+options-dial-at-once = { $attacks ->
+    [one] One attack at a time waits against a player.
+   *[other] At most { $attacks } attacks wait against a player at once.
+}
+options-dial-at-once-any = Any number of attacks may wait against a player.
+
+# Under each tile of an On/Off row's chooser: what that side means (a
+# short line, about 50 letters; the tile above it draws it). "-off" is
+# the row's first value (Off; Play for Play or watch), "-on" its second.
+options-side-dancing-hand-off = No hand beside the field.
+options-side-dancing-hand-on = A hand dances the chart beside the field.
+options-side-lyrics-off = No lyrics over the play.
+options-side-lyrics-on = The song's words show as it plays.
+options-side-ghost-off = Your score alone.
+options-side-ghost-on = How far ahead of your best you are, or behind.
+options-side-reverse-off = Arrows rise to the top.
+options-side-reverse-on = Arrows fall to the bottom.
+options-side-practice-off = An empty life ends the play.
+options-side-practice-on = An empty life does not end the play.
+options-side-clap-off = Only the music.
+options-side-clap-on = A clap right on time with every note.
+options-side-usage-stats-off = Nothing about your device is sent.
+options-side-usage-stats-on = In an online room, what kind of device this is is sent.
+options-side-error-reports-off = Nothing is sent when something goes wrong.
+options-side-error-reports-on = What went wrong is sent, cleaned of names.
+options-side-show-advanced-off = Only the settings most players need.
+options-side-show-advanced-on = Every setting shows.
+options-side-boos-off = A press where there is no note costs nothing.
+options-side-boos-on = A press where there is no note costs life and points.
+options-side-attacks-off = Nobody sends attacks.
+options-side-attacks-on = A full power bar sends shocks into another player's lanes.
+options-side-mid-match-off = Newcomers wait for the next match.
+options-side-mid-match-on = Newcomers join from the next stage.
+options-side-intent-off = You play the room's stages.
+options-side-intent-on = You watch the others play.
+options-side-deltas-off = No numbers under the hits.
+options-side-deltas-on = How early or late each hit was.
+options-side-snap-off = Notes drawn where each frame finds them.
+options-side-snap-on = A note drawn exactly on its receptor in its closest frame.
+options-side-movies-off = Songs keep their own background.
+options-side-movies-on = Videos play behind songs without background changes.
+options-side-over-pictures-off = A song's own picture shows as it is.
+options-side-over-pictures-on = The generated background is drawn over the song's picture.
+options-side-mine-sound-off = Mines are silent.
+options-side-mine-sound-on = A sound when you step on a mine or a shock.
+options-side-fast-poll-off = Controllers read as usual.
+options-side-fast-poll-on = Controllers read every millisecond during play.
+options-side-pump-on-five-off = Pump single charts stay in Pump.
+options-side-pump-on-five-on = Pump single charts also play on 5 keys.
+options-side-five-on-pump-off = 5-key charts stay in 5 keys.
+options-side-five-on-pump-on = 5-key charts also play on Pump single.
+options-side-without-onigiri-off = Charts keep their onigiri notes.
+options-side-without-onigiri-on = Extra versions of them without the onigiri notes.
+options-side-no-stretch-off = Every combination stays.
+options-side-no-stretch-on = Wide combinations are left out.
+options-side-hand-in-battle-off = No hand in a Battle stage.
+options-side-hand-in-battle-on = The hand also dances in a Battle stage.
+options-side-chat-names-off = Messages alone.
+options-side-chat-names-on = Each message starts with its writer's name.
+options-side-debug-off = Nothing over the play.
+options-side-debug-on = Frames a second and timing numbers over the play.
+options-side-profanity-off = No coarse words.
+options-side-profanity-on = The announcer may use coarse words.
+options-side-charge-off = Notes charge on the beat together.
+options-side-charge-on = Each note charges up to its own hit.
+options-side-onigiri-off = A square on the onigiri lane.
+options-side-onigiri-on = A rice ball on the onigiri lane.
+options-side-shock-arrows-off = Shocks drawn as spiked mines.
+options-side-shock-arrows-on = Shocks drawn as arrows of their lane.
+options-side-explosions-off = No flashes for hits.
+options-side-explosions-on = A flash on each hit, hold and mine.
+options-side-receptor-fill-off = Hollow receptors.
+options-side-receptor-fill-on = Receptors faintly filled.
+options-side-hit-variation-off = Every burst turned the same.
+options-side-hit-variation-on = Each hit's burst turned its own way.
+
+# The footer's keys while a dial is up (round ST4): minus and plus (and a
+# pad's triggers) step it by one, finer than Left and Right.
+options-hint-finer = Finer
+# The footer's keys while a chooser is up: the arrows move between its
+# choices, Enter picks one.
+options-hint-choice = Choice
+options-hint-choose = Choose

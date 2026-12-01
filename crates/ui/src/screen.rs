@@ -482,6 +482,8 @@ pub struct Cx {
     pub(crate) menu_source: Option<crate::nav::Source>,
     /// ... or from a controller.
     pub(crate) menu_pad: bool,
+    /// Shift is held ([`Cx::shift`]).
+    pub(crate) shift: bool,
     /// The last input was a key or a pad's (not a pointer).
     pub(crate) by_keys: bool,
     pub(crate) current_screen: bool,
@@ -516,6 +518,7 @@ impl Cx {
             holding: false,
             menu_source: None,
             menu_pad: false,
+            shift: false,
             by_keys: false,
             current_screen: true,
             yielding_over: false,
@@ -616,6 +619,12 @@ impl Cx {
     /// suspended).
     pub fn menu_from_pad(&self) -> bool {
         self.menu_pad
+    }
+
+    /// Whether Shift is held, as the last key event said (a finer step
+    /// for a menu's Left and Right: a dial's, round ST4).
+    pub fn shift(&self) -> bool {
+        self.shift
     }
 
     /// Whether this call comes from a user gesture: requests that need one

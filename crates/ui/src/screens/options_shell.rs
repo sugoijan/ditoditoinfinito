@@ -489,20 +489,28 @@ fn call_with(
         }
         OptionsCall::Tick => return None,
         OptionsCall::Choose { id, area } => {
-            // A row without pictures: its choices as plain tiles of words
-            // (round ST2's interim chooser).
-            let spec = {
-                let m = model.borrow();
-                super::options_choosers::spec(&m, &id)
-                    .or_else(|| super::options_choosers::words(&m, &id))
-            };
-            if let Some(spec) = spec {
-                let host = chooser_host(env, model, feed, platform, &id);
-                cx.overlay(
-                    super::chooser::ChooserDialog::new(env.clone(), spec, area.0.get(), host)
-                        .following(area),
-                    true,
-                );
+            // Its chooser of pictures, its On/Off tiles or its dial (round
+            // ST4); a row without pictures its choices as plain tiles of
+            // words (round ST2's interim chooser).
+            let entry = super::options_choosers::entry(&model.borrow(), &id);
+            match entry {
+                Some(super::options_choosers::Entry::Tiles(spec)) => {
+                    let host = chooser_host(env, model, feed, platform, &id);
+                    cx.overlay(
+                        super::chooser::ChooserDialog::new(env.clone(), spec, area.0.get(), host)
+                            .following(area),
+                        true,
+                    );
+                }
+                Some(super::options_choosers::Entry::Dial(spec)) => {
+                    let host = dial_host(env, model, feed, platform, &id, cx);
+                    cx.overlay(
+                        super::dial::DialDialog::new(env.clone(), spec, area.0.get(), host)
+                            .following(area),
+                        true,
+                    );
+                }
+                None => {}
             }
             return None;
         }
@@ -721,18 +729,120 @@ fn chooser_host(
         send(&m, &f, cx);
     });
     let (m, id) = (model.clone(), id.to_string());
-    let respec = Rc::new(move || {
-        let m = m.borrow();
-        super::options_choosers::spec(&m, &id).or_else(|| super::options_choosers::words(&m, &id))
+    let respec = Rc::new(move || match super::options_choosers::entry(&m.borrow(), &id) {
+        Some(super::options_choosers::Entry::Tiles(spec)) => Some(spec),
+        _ => None,
     });
     super::chooser::Host { pick, respec }
 }
 
+/// A dial's host over Settings' `model` (round ST4): its value kept as
+/// its row would keep it (as a chooser's pick), and where its picture is
+/// heard the row's own sample: the volume's song preview started here,
+/// inside the press that opened it, at the value shown, following each
+/// value, stopped as it closes (the volume put back where it was not
+/// kept); the announcer's line said at once and again as the value
+/// changes, a line at most every [`ANNOUNCER_EVERY`] seconds.
+fn dial_host(
+    env: &Env,
+    model: &Rc<RefCell<OptionsModel>>,
+    feed: &OptionsFeed,
+    platform: &Rc<dyn OptionsPlatform>,
+    id: &str,
+    cx: &mut Cx,
+) -> super::dial::DialHost {
+    let pick = chooser_host(env, model, feed, platform, id).pick;
+    let hear: Option<super::dial::HearFn> = match id {
+        "volume" => {
+            let (volume, ready) = {
+                let m = model.borrow();
+                (m.settings.volume, m.world.sample == Sample::Ready)
+            };
+            // Started now, inside the press (a browser starts sound only
+            // there); one already playing goes on.
+            let started = ready && platform.sample(true, volume, cx);
+            if started {
+                model.borrow_mut().world.sample = Sample::Playing;
+                send(model, feed, cx);
+            }
+            let (m, f, p) = (model.clone(), feed.clone(), platform.clone());
+            Some(Rc::new(move |value: Option<usize>, cx: &mut Cx| match value {
+                Some(i) => p.volume(crate::state::settings::slider_to_volume(i as f32 / 100.0)),
+                None => {
+                    // The volume kept (or not): the sample as it is.
+                    let volume = m.borrow().settings.volume;
+                    p.volume(volume);
+                    if started {
+                        p.sample(false, volume, cx);
+                        let mut mm = m.borrow_mut();
+                        if mm.world.sample == Sample::Playing {
+                            mm.world.sample = Sample::Ready;
+                        }
+                        drop(mm);
+                        send(&m, &f, cx);
+                    }
+                }
+            }))
+        }
+        "announcer_volume" => {
+            let (key, volume, share) = {
+                let s = &model.borrow().settings;
+                (s.announcer.clone(), s.volume, s.announcer_volume)
+            };
+            let Some(key) = key else {
+                return super::dial::DialHost { pick, hear: None };
+            };
+            let last = Rc::new(std::cell::Cell::new(f64::NEG_INFINITY));
+            if cx.in_gesture() {
+                platform.announce(&key, volume, share, cx);
+                last.set(cx.time());
+            }
+            let p = platform.clone();
+            Some(Rc::new(move |value: Option<usize>, cx: &mut Cx| {
+                if let Some(i) = value
+                    && cx.in_gesture()
+                    && cx.time() - last.get() >= ANNOUNCER_EVERY
+                {
+                    let share = crate::state::settings::slider_to_volume(i as f32 / 100.0);
+                    p.announce(&key, volume, share, cx);
+                    last.set(cx.time());
+                }
+            }))
+        }
+        _ => None,
+    };
+    super::dial::DialHost { pick, hear }
+}
+
+/// The announcer's dial says a line at most this often (seconds), so
+/// that stepping it does not pile lines on each other.
+const ANNOUNCER_EVERY: f64 = 1.2;
+
 /// What Settings' cards show of each row's current choice (round ST2): its
 /// chooser's tile for it, made from the rows shown
-/// (`super::options_choosers::current_in`).
+/// (`super::options_choosers::current_in`); an On/Off row's drawing and a
+/// dial's picture (round ST4).
 pub fn pictures(model: Rc<RefCell<OptionsModel>>) -> super::options::PicturesFn {
-    Rc::new(move |id, rows| super::options_choosers::current_in(&model.borrow(), id, rows))
+    use super::options::CardPicture;
+    use super::options_choosers::{self as ch, Kind};
+    Rc::new(move |id, rows| {
+        let m = model.borrow();
+        match ch::kind(&m, id)? {
+            Kind::Dial => super::options_dials::current(&m, id, rows).map(|(picture, value, natural)| {
+                CardPicture::Dial {
+                    picture,
+                    value,
+                    natural,
+                }
+            }),
+            Kind::Switch => {
+                let art = ch::switch_art(&m, id)?;
+                let on = rows.iter().find(|r| r.id == id)?.index == 1;
+                Some(CardPicture::Switch { art, on })
+            }
+            _ => ch::current_in(&m, id, rows).map(|(tile, natural)| CardPicture::Tile(tile, natural)),
+        }
+    })
 }
 
 /// The experimental settings screen's store over Options' `model`, for a

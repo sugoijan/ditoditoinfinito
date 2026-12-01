@@ -19,7 +19,7 @@ use crate::look::Plain;
 use crate::screen::Cx;
 use crate::state::settings::{KEY, Level, Settings};
 use crate::testing::Harness;
-use crate::{MenuAction, PointerKind, TextMode, UiEvent, UiRequest};
+use crate::{MenuAction, PointerKind, PointerPhase, TextMode, UiEvent, UiRequest};
 
 #[derive(Default)]
 struct Fake {
@@ -58,6 +58,11 @@ impl OptionsPlatform for Fake {
     }
     fn volume(&self, v: f32) {
         self.log.borrow_mut().push(format!("volume {v:.3}"));
+    }
+    fn announce(&self, key: &str, volume: f32, share: f32, cx: &mut Cx) {
+        self.log
+            .borrow_mut()
+            .push(format!("announce {key} {volume:.2} {share:.3} {}", cx.in_gesture()));
     }
     fn export(&self) {
         self.log.borrow_mut().push("export".into());
@@ -248,7 +253,8 @@ fn rows_change_the_settings_and_save_them() {
     r.step(1);
     assert_eq!(r.state.borrow().value, "×2.75");
     assert_eq!(stored().speed, 2.75);
-    // A tap on a switch's card flips it.
+    // A tap on a switch's card opens its On/Off chooser (round ST4): a
+    // tap on On sets it.
     r.row("reverse");
     r.h.run(0.05);
     let i = r
@@ -259,6 +265,10 @@ fn rows_change_the_settings_and_save_them() {
         .position(|o| o == "reverse")
         .unwrap();
     r.h.tap(PointerKind::Mouse, &format!("Option{i}"));
+    r.h.run(0.2);
+    assert_eq!(chooser(&r).expect("Reverse's On/Off chooser").tiles, ["Off", "On"]);
+    r.h.tap(PointerKind::Mouse, "Tile1");
+    r.h.run(0.3);
     assert!(stored().reverse);
     assert!(r.model.borrow().data().preview.contains("Reverse"));
     // The volume: changed by a key, the sample plays (in the key's
@@ -287,11 +297,19 @@ fn rows_change_the_settings_and_save_them() {
     r.row("history.export");
     r.h.key("Enter", "Enter");
     assert!(r.logged("export"));
-    // A switch by pad: its confirm flips it.
+    // A switch by pad: its confirm opens its On/Off chooser, Right and
+    // the confirm pick On.
     r.section("General");
     r.row("debug");
     r.h.pad(MenuAction::Start, true);
     r.h.pad(MenuAction::Start, false);
+    r.h.run(0.2);
+    assert_eq!(chooser(&r).expect("Debug overlay's On/Off").rows, ["debug"]);
+    r.h.pad(MenuAction::Right, true);
+    r.h.pad(MenuAction::Right, false);
+    r.h.pad(MenuAction::Start, true);
+    r.h.pad(MenuAction::Start, false);
+    r.h.run(0.3);
     assert!(stored().debug);
     // No field preview drawn while the cards show (round ST2: it is the
     // Preview key's); Back to the home, Back again leaves.
@@ -1652,11 +1670,16 @@ fn a_tap_on_a_card_opens_its_chooser_and_a_tap_outside_closes_it() {
     assert!(chooser(&r).is_none());
     assert_eq!(r.state.borrow().option_id, "field_place");
     assert_eq!(r.state.borrow().value, "Right");
-    // A switch's card flips in place (no chooser).
+    // A switch's card opens its On/Off chooser (round ST4): two drawn
+    // tiles, the other one tapped.
     let receptor = rows.iter().position(|o| o == "receptor_snap").unwrap();
     let before = stored().receptor_snap;
     r.h.tap(PointerKind::Touch, &format!("Option{receptor}"));
     r.h.run(0.2);
+    let c = chooser(&r).expect("the On/Off chooser");
+    assert_eq!((c.tiles.len(), c.stills, c.drawn), (2, 0, 2));
+    r.h.tap(PointerKind::Touch, if before { "Tile0" } else { "Tile1" });
+    r.h.run(0.3);
     assert!(chooser(&r).is_none());
     assert_ne!(stored().receptor_snap, before);
 }
@@ -2122,7 +2145,7 @@ fn reduced_motion_turned_on_stills_an_open_chooser() {
 #[test]
 fn options_makes_its_rows_once_a_change() {
     use super::options_model::SECTIONS_BUILT;
-    use crate::PointerPhase;
+
     fn counted(r: &mut Rig, act: impl FnOnce(&mut Rig)) -> usize {
         SECTIONS_BUILT.set(0);
         act(r);
@@ -2779,35 +2802,102 @@ fn a_cards_picture_is_its_choosers_still_a_drawing_or_its_words() {
     assert_eq!(cards(&r).drawn, c.stills);
     let i = card_of(&r, "noteskin");
     assert!(r.h.ui.actor(&format!("Option{i}.Picture")).is_some());
-    // A switch turned On: its drawing whole.
+    // A switch turned On (its On/Off chooser, On picked): its drawing
+    // whole.
     r.row("ghost");
+    assert_eq!(cards(&r).pictures[card_of(&r, "ghost")], "drawn-off");
     r.h.key("Enter", "Enter");
-    r.h.run(0.1);
+    r.h.run(0.2);
+    r.h.key("ArrowRight", "ArrowRight");
+    r.h.key("Enter", "Enter");
+    r.h.run(0.3);
     assert!(stored().ghost);
     assert_eq!(cards(&r).pictures[card_of(&r, "ghost")], "drawn");
 }
 
 /// Every switch shown at Basic that has no chooser draws the thing it
 /// adds (`options_cards_art::DRAWN`), on both shells.
+/// The On/Off rows that still flip in place on their card, each with why
+/// nothing is drawn for it (round ST4): every other On/Off row opens its
+/// On/Off chooser.
+pub(super) const FLIPS: &[(&str, &str)] = &[
+    (
+        "announcer.tag.",
+        "a tag an announcer pack names itself (other than profanity): the game does not know what it adds",
+    ),
+    (
+        "skin.",
+        "a parameter of a skin the player brought: its own choice, nothing known to draw (the game's own skins' parameters are drawn)",
+    ),
+    (
+        "pump_skin.",
+        "a pump skin's own parameter: as an imported skin's",
+    ),
+];
+
+/// Every On/Off row at either level, in every world the record knows
+/// (When you host's rules among them), opens an On/Off chooser of two
+/// drawn tiles, or is named in [`FLIPS`] with its reason (round ST4).
 #[test]
-fn every_basic_switch_without_a_chooser_has_a_drawing() {
+fn every_switch_has_its_drawing_or_flips_for_a_reason() {
+    let mut drawn = std::collections::BTreeSet::new();
     for m in super::options_levels::tests::fullest() {
-        let d = m.data_at(Level::Basic);
-        for o in d.sections.iter().flat_map(|s| &s.options) {
-            // (A room's rules and When you host's in words for now, round
-            // ST3: their On/Off tiles are the pictures' backlog.)
-            let room = o.id.starts_with(super::options_room::PREFIX)
-                || o.id.starts_with(super::options_room::HOST_PREFIX);
-            if super::options::cards::is_switch(o) && !d.choosers.contains(&o.id) && !room {
+        for level in [Level::Basic, Level::Advanced] {
+            let d = m.data_at(level);
+            for o in d.sections.iter().flat_map(|s| &s.options) {
+                if !super::options::cards::is_switch(o) {
+                    continue;
+                }
+                if FLIPS.iter().any(|(p, _)| o.id.starts_with(p))
+                    && super::options_choosers::switch_art(&m, &o.id).is_none()
+                {
+                    continue;
+                }
                 assert!(
-                    super::options_cards_art::toggle(&o.id).is_some(),
-                    "{}: no drawing",
+                    d.choosers.contains(&o.id) || o.id == "no_holds",
+                    "{}: an On/Off row without its chooser",
                     o.id
                 );
-                assert!(super::options_cards_art::DRAWN.contains(&o.id.as_str()));
+                if o.id == "no_holds" {
+                    // Its phrase chooser, from stage 5.
+                    continue;
+                }
+                let Some(super::options_choosers::Entry::Tiles(spec)) =
+                    super::options_choosers::entry(&m, &o.id)
+                else {
+                    panic!("{}: no On/Off chooser", o.id);
+                };
+                assert_eq!(spec.tiles.len(), 2, "{}", o.id);
+                assert!(
+                    spec.tiles.iter().all(|t| !t.note.is_empty()),
+                    "{}: a tile without its line",
+                    o.id
+                );
+                drawn.insert(o.id.clone());
             }
         }
     }
+    // The nine of round ST2 and the rest.
+    for id in ["reverse", "lyrics", "ghost", "dancing_hand", "show_deltas", "host.attacks"] {
+        assert!(drawn.contains(id), "{id} not drawn: {drawn:?}");
+    }
+    // The game's own skin's parameters are drawn; an imported skin's flip.
+    let m = OptionsModel::new(Settings::default(), World::default());
+    for id in ["skin.Explosions", "skin.Onigiri", "skin.ReceptorFill"] {
+        assert!(super::options_choosers::switch_art(&m, id).is_some(), "{id}");
+        assert!(matches!(
+            super::options_choosers::entry(&m, id),
+            Some(super::options_choosers::Entry::Tiles(_))
+        ));
+    }
+    let imported = OptionsModel::new(
+        Settings {
+            noteskin: Some("folder:x".into()),
+            ..Settings::default()
+        },
+        World::default(),
+    );
+    assert!(super::options_choosers::switch_art(&imported, "skin.Explosions").is_none());
 }
 
 /// The arrows move between cards by where they are: Right and Left in
@@ -2997,4 +3087,241 @@ fn the_homes_look_tile_shows_its_arrows_once_idle() {
     let c = cards(&r);
     assert_eq!(c.pictures[card_of(&r, "noteskin")], "still");
     assert!(c.drawn >= 1);
+}
+
+
+/// A dial as the tests read it (round ST4).
+fn dial(r: &Rig) -> Option<super::dial::DialState> {
+    r.state.borrow().dial.clone()
+}
+
+/// Speed's dial (round ST4): Enter on its card opens it on the speed
+/// stored, its picture the field moving at the speed shown (a still the
+/// shell draws, live), its sentence how long an arrow is on screen; Left
+/// and Right step by half, with Shift by a quarter, minus and plus and a
+/// pad's triggers by a quarter; each value asks its own still; Back puts
+/// nothing back because nothing was stored, Enter keeps the value shown.
+#[test]
+fn the_speed_dial_moves_its_notes_at_the_speed_shown_and_keeps_it_on_enter() {
+    use crate::event::Modifiers;
+    let mut r = rig([1280.0, 720.0], DESIGN);
+    assert_eq!(r.state.borrow().option_id, "speed");
+    r.h.key("Enter", "Enter");
+    r.h.run(0.2);
+    let d = dial(&r).expect("Speed's dial");
+    assert_eq!((d.row.as_str(), d.label.as_str(), d.picture.as_str()), ("speed", "×2.5", "still"));
+    assert!(!d.drawn, "its still to come");
+    assert!(d.sentence.contains("2 s"), "{}", d.sentence);
+    let asked = stills_asked(&r).expect("its still");
+    assert_eq!(asked.stills.len(), 1);
+    assert!(asked.stills[0].live && asked.stills[0].phrase.is_some());
+    // The still in, then its live frames: drawn, moving.
+    draw_all(&asked, true);
+    r.h.run(0.2);
+    let d = dial(&r).unwrap();
+    assert!(d.drawn && d.live, "{d:?}");
+    // Left and Right: half a speed; Shift: a quarter; minus: a quarter.
+    r.h.key("ArrowRight", "ArrowRight");
+    assert_eq!(dial(&r).unwrap().label, "×3");
+    let shift = Modifiers {
+        shift: true,
+        ..Modifiers::default()
+    };
+    r.h.key_down("ShiftLeft", "Shift");
+    r.h.key_with("ArrowRight", "ArrowRight", shift);
+    r.h.key_up("ShiftLeft", "Shift");
+    assert_eq!(dial(&r).unwrap().label, "×3.25");
+    r.h.key("Minus", "-");
+    assert_eq!(dial(&r).unwrap().label, "×3");
+    // A pad's right trigger: plus a quarter.
+    let edge = |control: &str, pressed: bool| RawInput {
+        device: DeviceId::Gamepad("Pad".into()),
+        control: control.into(),
+        pressed,
+        host_time: HostTime(0.0),
+        slot: 0,
+    };
+    for pressed in [true, false] {
+        r.h.edge(edge("button:7", pressed));
+    }
+    assert_eq!(dial(&r).unwrap().label, "×3.25");
+    // Each value its own still; the sentence follows: faster, shorter.
+    let later = stills_asked(&r).unwrap();
+    assert_ne!(later.stills[0].source, asked.stills[0].source);
+    let about = |s: &str| -> f32 {
+        let rest = &s[s.find("about").expect(s) + 5..];
+        rest.split_whitespace().find_map(|w| w.parse().ok()).unwrap()
+    };
+    let before = about(&d.sentence);
+    let after = about(&dial(&r).unwrap().sentence);
+    assert!(after < before, "{before} → {after}");
+    // Nothing stored while it is open; Back leaves it so.
+    assert_eq!(stored().speed, 2.5);
+    r.h.key("Escape", "Escape");
+    r.h.run(0.3);
+    assert!(dial(&r).is_none() && chooser(&r).is_none());
+    assert_eq!(stored().speed, 2.5);
+    let gone = stills_asked(&r).unwrap();
+    assert!(gone.stills.is_empty(), "its still given up");
+    // Opened again, Right, Enter: kept.
+    r.h.key("Enter", "Enter");
+    r.h.run(0.2);
+    r.h.key("ArrowRight", "ArrowRight");
+    r.h.key("Enter", "Enter");
+    r.h.run(0.3);
+    assert!(dial(&r).is_none());
+    assert_eq!(stored().speed, 3.0);
+    assert_eq!(r.state.borrow().value, "×3");
+}
+
+/// The volume's dial plays the row's own sample (round ST4): started
+/// inside the press that opened it at the volume stored, following each
+/// value shown, stopped as it closes; Back puts the sample's volume back
+/// and stores nothing, Enter stores the value shown. Its meter moves
+/// while it is open (a drawing).
+#[test]
+fn the_volume_dial_plays_its_sample_at_the_level_shown_and_stops_it() {
+    let mut r = rig([1280.0, 720.0], DESIGN);
+    r.section("Sound");
+    r.row("volume");
+    let stored_volume = stored().volume;
+    r.fake.log.borrow_mut().clear();
+    r.h.key("Enter", "Enter");
+    r.h.run(0.2);
+    let d = dial(&r).expect("Volume's dial");
+    assert_eq!(d.picture, "drawn");
+    assert!(d.live, "its meter moves while the sample plays");
+    // Started inside the press, at the volume stored.
+    assert!(
+        r.fake.log.borrow().iter().any(|l| l == &format!("sample true {stored_volume:.2} true")),
+        "{:?}",
+        r.fake.log.borrow()
+    );
+    r.h.key("ArrowLeft", "ArrowLeft");
+    let shown = crate::state::settings::slider_to_volume(d.value.saturating_sub(5) as f32 / 100.0);
+    assert!(
+        r.fake.log.borrow().iter().any(|l| l == &format!("volume {shown:.3}")),
+        "{:?}",
+        r.fake.log.borrow()
+    );
+    assert_eq!(stored().volume, stored_volume);
+    r.h.key("Escape", "Escape");
+    r.h.run(0.3);
+    let log = r.fake.log.borrow().clone();
+    assert!(log.iter().any(|l| l.starts_with("sample false")), "{log:?}");
+    assert_eq!(log.iter().rev().find(|l| l.starts_with("volume")), Some(&format!("volume {stored_volume:.3}")));
+    assert_eq!(stored().volume, stored_volume);
+    // Enter keeps the value shown; the sample stops.
+    r.fake.log.borrow_mut().clear();
+    r.h.key("Enter", "Enter");
+    r.h.run(0.2);
+    r.h.key("ArrowLeft", "ArrowLeft");
+    r.h.key("Enter", "Enter");
+    r.h.run(0.3);
+    assert!(stored().volume < stored_volume);
+    assert!(r.logged("sample false"), "{:?}", r.fake.log.borrow());
+    assert!(dial(&r).is_none());
+}
+
+/// The announcer's volume dial says a line at once, inside the press, and
+/// again as its value changes, a line at most every 1.2 s (round ST4).
+#[test]
+fn the_announcer_volume_dial_says_a_line_as_it_changes() {
+    let mut r = rig([1280.0, 720.0], DESIGN);
+    r.section("Sound");
+    r.row("announcer");
+    // An announcer chosen: the bundled one.
+    if stored().announcer.is_none() {
+        r.step(1);
+    }
+    assert!(stored().announcer.is_some());
+    r.row("announcer_volume");
+    r.fake.log.borrow_mut().clear();
+    r.h.key("Enter", "Enter");
+    r.h.run(0.2);
+    assert_eq!(dial(&r).expect("its dial").row, "announcer_volume");
+    let said = |r: &Rig| r.fake.log.borrow().iter().filter(|l| l.starts_with("announce")).count();
+    assert_eq!(said(&r), 1, "{:?}", r.fake.log.borrow());
+    assert!(r.fake.log.borrow()[0].ends_with(" true"));
+    r.h.key("ArrowLeft", "ArrowLeft");
+    assert_eq!(said(&r), 1, "not again at once");
+    r.h.run(1.3);
+    r.h.key("ArrowLeft", "ArrowLeft");
+    assert_eq!(said(&r), 2);
+    r.h.key("Escape", "Escape");
+    r.h.run(0.3);
+    assert!(dial(&r).is_none());
+}
+
+/// An offset's dial has no picture: the number, its sentence (which way,
+/// by how much) and its track (round ST4); a tap on the track sets the
+/// value under it, a tap on a stop's name that stop.
+#[test]
+fn an_offsets_dial_says_what_its_number_means_and_its_track_takes_taps() {
+    let mut r = rig([1280.0, 720.0], DESIGN);
+    r.section("Sound");
+    r.row("audio_offset");
+    r.h.key("Enter", "Enter");
+    r.h.run(0.2);
+    let d = dial(&r).expect("its dial");
+    assert_eq!((d.picture.as_str(), d.label.as_str()), ("none", "+0 ms"));
+    assert!(d.sentence.contains("right on"), "{}", d.sentence);
+    r.h.key("ArrowRight", "ArrowRight");
+    let d = dial(&r).unwrap();
+    assert!(d.sentence.contains("10 ms later"), "{}", d.sentence);
+    // The first stop's name (-250 ms).
+    r.h.tap(PointerKind::Mouse, "Stop0");
+    let d = dial(&r).unwrap();
+    assert_eq!(d.value, 250);
+    assert!(d.sentence.contains("250 ms earlier"), "{}", d.sentence);
+    // The track's middle: 0.
+    let [x0, y0, x1, y1] = r.h.ui.bounds("TrackLine").expect("its track");
+    r.h.tap_at(PointerKind::Mouse, [(x0 + x1) / 2.0, (y0 + y1) / 2.0]);
+    r.h.run(0.1);
+    assert_eq!(dial(&r).unwrap().value, 500);
+    r.h.key("Escape", "Escape");
+    r.h.run(0.3);
+}
+
+/// Reduced motion stills a dial's moving picture.
+#[test]
+fn a_dials_picture_stands_still_under_reduced_motion() {
+    use crate::state::settings::ReducedMotion;
+    let mut r = rig([1280.0, 720.0], DESIGN);
+    r.env.follow_motion(ReducedMotion::On, false);
+    r.h.key("Enter", "Enter");
+    r.h.run(0.2);
+    let asked = stills_asked(&r).expect("its still");
+    assert!(!asked.stills[0].live);
+    draw_all(&asked, false);
+    r.h.run(0.2);
+    let d = dial(&r).unwrap();
+    assert!(d.drawn && !d.live);
+    r.h.key("Escape", "Escape");
+    r.h.run(0.3);
+}
+
+/// Every number of Settings opens its dial at both levels (round ST4),
+/// with its value's name and the stops on the value list; the start
+/// prompt's Speed still steps.
+#[test]
+fn every_number_opens_a_dial() {
+    for m in super::options_levels::tests::fullest() {
+        let d = m.data_at(Level::Advanced);
+        for o in d.sections.iter().flat_map(|s| &s.options) {
+            if !super::options_dials::is_dial(&o.id) || o.also.is_some() {
+                continue;
+            }
+            let Some(super::options_choosers::Entry::Dial(spec)) =
+                super::options_choosers::entry(&m, &o.id)
+            else {
+                panic!("{}: no dial", o.id);
+            };
+            assert_eq!(spec.values, o.values(), "{}", o.id);
+            assert_eq!(spec.chosen, o.index, "{}", o.id);
+            assert!(spec.stops.iter().all(|&s| s < spec.values.len()), "{}", o.id);
+            assert!(d.choosers.contains(&o.id), "{}", o.id);
+            assert!(super::options_choosers::spec(&m, &o.id).is_none(), "{}: the prompt's steps", o.id);
+        }
+    }
 }

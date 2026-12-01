@@ -61,6 +61,7 @@
 pub mod audience;
 pub mod calibration;
 pub mod chooser;
+pub mod dial;
 pub mod code_plate;
 pub mod credits;
 pub mod data;
@@ -90,7 +91,9 @@ pub mod options;
 pub mod options_dialogs;
 pub mod options_levels;
 pub mod options_choosers;
-mod options_cards_art;
+pub mod options_cards_art;
+mod options_switch_art;
+pub mod options_dials;
 pub mod options_model;
 #[cfg(not(target_arch = "wasm32"))]
 pub mod options_plugins;
@@ -306,6 +309,8 @@ pub struct ThemeState {
     pub revealing: bool,
     /// A chooser, while it is up (`chooser.rs`).
     pub chooser: Option<ChooserState>,
+    /// A dial, while it is up (`dial.rs`, round ST4).
+    pub dial: Option<dial::DialState>,
     /// Settings' section as cards (round ST2), while one shows.
     pub cards: Option<CardsState>,
 }

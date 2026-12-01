@@ -334,7 +334,12 @@ impl PlayOptions {
         let rows = self.rows();
         let choosers = rows
             .iter()
-            .filter(|r| super::options_choosers::kind(&self.model, &r.id).is_some())
+            .filter(|r| {
+                // Settings' own kinds (On/Off, dials: round ST4) step here.
+                super::options_choosers::kind(&self.model, &r.id).is_some_and(|k| {
+                    !matches!(k, super::options_choosers::Kind::Switch | super::options_choosers::Kind::Dial)
+                })
+            })
             .map(|r| r.id.clone())
             .collect();
         state.set_options(rows, self.differs(), self.saved);

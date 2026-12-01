@@ -1,12 +1,16 @@
-//! What Settings' cards draw for the switches shown at Basic (round ST2,
-//! `docs/plans/ui-levels.md`, section 22): the thing the setting adds, a
-//! drawing of the 2D pass, never a switch drawn as a switch. A card whose
-//! switch is Off shows the same drawing faded and struck through
-//! ([`super::options::OptionsScreen`]'s cards do that, not these).
+//! What Settings' switches draw (rounds ST2 and ST4,
+//! `docs/plans/ui-levels.md`, sections 22 and 24): the thing the setting
+//! adds, a drawing of the 2D pass, never a switch drawn as a switch. One
+//! drawing is a switch's On/Off chooser's two tiles and its card alike
+//! ([`switch`], [`side`]): a switch whose Off is the thing absent shows the
+//! same picture faded and struck through for Off ([`struck`]); one whose
+//! two states are each a thing of its own (Reverse: arrows rising to the
+//! top or falling to the bottom; Play or watch) draws each side
+//! ([`SwitchArt::sides`]).
 //!
 //! Each drawing fills a picture `size` virtual pixels around its middle
 //! (`[0, 0]`), as a chooser's [`DrawFn`] does, in the look's colors and
-//! with no words (the cards say the setting's name and value beside it).
+//! with no words (the cards and tiles say the setting's name and value).
 
 use std::rc::Rc;
 
@@ -15,42 +19,121 @@ use ddi_actor::Actor;
 use super::Env;
 use super::chooser::DrawFn;
 use super::frame;
+use super::options_switch_art as more;
 use crate::look::{call, quad};
+use crate::screen::Cx;
 
-/// The drawing of switch `id`, where it has one: the Basic switches
-/// without a chooser of their own.
-pub fn toggle(id: &str) -> Option<DrawFn> {
-    let draw: fn(&Env, [f32; 2]) -> Actor = match id {
-        "dancing_hand" => hand,
-        "lyrics" => lyrics,
-        "ghost" => ghost,
-        "reverse" => reverse,
-        "ddi.practice" => practice,
-        "assist_clap" => clap,
-        "usage_stats" => statistics,
-        "error_reports" => error_report,
-        "show_advanced" => more_settings,
-        _ => return None,
-    };
-    Some(Rc::new(move |env, size, _| draw(env, size)))
+/// A drawing: `size` around its middle, the side `on` (a drawing of one
+/// side alone ignores it).
+pub type Draw = fn(&Env, [f32; 2], bool, &mut Cx) -> Actor;
+
+/// A switch's drawing.
+#[derive(Clone, Copy)]
+pub struct SwitchArt {
+    pub draw: Draw,
+    /// Off is a thing of its own, drawn as itself; else Off is the On
+    /// picture faded and struck through.
+    pub sides: bool,
 }
 
-/// The switches [`toggle`] draws (for the report and the tests).
-#[cfg(test)]
-pub const DRAWN: [&str; 9] = [
-    "dancing_hand",
-    "lyrics",
-    "ghost",
-    "reverse",
-    "ddi.practice",
-    "assist_clap",
-    "usage_stats",
-    "error_reports",
-    "show_advanced",
+/// The switches drawn, by their key: a row's id, a room's rule and When
+/// you host's by `rule.` and their key (`room.boos`, `host.boos`: Boos),
+/// a skin's parameter by `skin.` and its name.
+const SWITCHES: &[(&str, Draw, bool)] = &[
+    ("dancing_hand", hand, false),
+    ("lyrics", lyrics, false),
+    ("ghost", ghost, false),
+    ("reverse", reverse, true),
+    ("ddi.practice", practice, false),
+    ("assist_clap", clap, false),
+    ("usage_stats", statistics, false),
+    ("error_reports", error_report, false),
+    ("show_advanced", more_settings, false),
+    ("ddi.boos", more::boos, false),
+    ("rule.boos", more::boos, false),
+    ("rule.attacks", more::attacks, false),
+    ("rule.mid_match", more::mid_match, false),
+    ("rule.intent", more::intent, true),
+    ("show_deltas", more::deltas, false),
+    ("receptor_snap", more::snap, false),
+    ("random_movies", more::movies, false),
+    ("generated_over_pictures", more::over_pictures, false),
+    ("mine_sound", more::mine_sound, false),
+    ("fast_pad_poll", more::fast_poll, false),
+    ("convert_pump_single", more::pump_on_five, false),
+    ("convert_five_keys", more::five_on_pump, false),
+    ("simplify_onigiri", more::without_onigiri, false),
+    ("no_stretch", more::no_stretch, false),
+    ("dancing_hand_multiplayer", more::hand_in_battle, false),
+    ("chat_names", more::chat_names, false),
+    ("debug", more::debug, false),
+    ("announcer.tag.profanity", more::profanity, false),
+    ("skin.NoteTimedCharge", more::charge, false),
+    ("skin.Onigiri", more::onigiri, false),
+    ("skin.ShockArrows", more::shock_arrows, false),
+    ("skin.Explosions", more::explosions, false),
+    ("skin.ReceptorFill", more::receptor_fill, false),
+    ("skin.HitVariation", more::hit_variation, false),
 ];
 
+/// The key row `id` is drawn by.
+fn key_of(id: &str) -> std::borrow::Cow<'_, str> {
+    match id
+        .strip_prefix(super::options_room::PREFIX)
+        .or_else(|| id.strip_prefix(super::options_room::HOST_PREFIX))
+    {
+        Some(k) => format!("rule.{k}").into(),
+        None => id.into(),
+    }
+}
+
+/// The drawing of switch row `id`, where it has one. `bundled_skin`: the
+/// arrows chosen are one of the game's skins, whose parameters (`skin.*`)
+/// are drawn; another skin's parameters are its own, nothing known to draw.
+pub fn switch(id: &str, bundled_skin: bool) -> Option<SwitchArt> {
+    if id.starts_with("skin.") && !bundled_skin {
+        return None;
+    }
+    let key = key_of(id);
+    SWITCHES
+        .iter()
+        .find(|(k, _, _)| *k == key)
+        .map(|&(_, draw, sides)| SwitchArt { draw, sides })
+}
+
+/// The keys [`switch`] draws (for the report and the tests).
+#[cfg(test)]
+pub fn drawn() -> Vec<&'static str> {
+    SWITCHES.iter().map(|(k, _, _)| *k).collect()
+}
+
+/// Side `on` of `art` as a tile or a card draws it: Off of a switch whose
+/// Off is the thing absent faded and struck through.
+pub fn side(art: SwitchArt, on: bool) -> DrawFn {
+    Rc::new(move |env, size, cx| {
+        let a = (art.draw)(env, size, on || !art.sides, cx);
+        if on || art.sides {
+            a
+        } else {
+            struck(env, size, a)
+        }
+    })
+}
+
+/// `picture`, `size` around its middle, faded and struck through, corner
+/// to corner: a switch Off.
+pub fn struck(env: &Env, [w, h]: [f32; 2], mut picture: Actor) -> Actor {
+    picture.base_alpha = 0.3;
+    let len = (w * w + h * h).sqrt() * 0.86;
+    let mut strike = quad("Strike", [len, 2.0], env.color("Muted"));
+    call(&mut strike, "rotationz", &[-(h.atan2(w).to_degrees())]);
+    let name = picture.name.clone();
+    picture.name = "Faded".into();
+    frame(&name, vec![picture, strike])
+}
+
 /// A rounded quad `size` at `at`.
-fn piece(name: &str, size: [f32; 2], at: [f32; 2], color: [f32; 4], radius: f32) -> Actor {
+pub(super) fn piece(name: &str, size: [f32; 2], at: [f32; 2], color: [f32; 4], radius: f32) -> Actor {
     let mut q = quad(name, size, color);
     call(&mut q, "xy", &at);
     if radius > 0.0 {
@@ -60,7 +143,7 @@ fn piece(name: &str, size: [f32; 2], at: [f32; 2], color: [f32; 4], radius: f32)
 }
 
 /// A bar from `a` to `b`, `thick` wide.
-fn bar(name: &str, a: [f32; 2], b: [f32; 2], thick: f32, color: [f32; 4]) -> Actor {
+pub(super) fn bar(name: &str, a: [f32; 2], b: [f32; 2], thick: f32, color: [f32; 4]) -> Actor {
     let d = [b[0] - a[0], b[1] - a[1]];
     let length = (d[0] * d[0] + d[1] * d[1]).sqrt().max(0.5);
     let mut q = quad(name, [length, thick], color);
@@ -71,7 +154,7 @@ fn bar(name: &str, a: [f32; 2], b: [f32; 2], thick: f32, color: [f32; 4]) -> Act
 }
 
 /// An outline of a box `size` at `at`, `line` thick.
-fn ring(name: &str, size: [f32; 2], at: [f32; 2], line: f32, color: [f32; 4]) -> Vec<Actor> {
+pub(super) fn ring(name: &str, size: [f32; 2], at: [f32; 2], line: f32, color: [f32; 4]) -> Vec<Actor> {
     let [w, h] = size;
     let [x, y] = at;
     vec![
@@ -82,13 +165,13 @@ fn ring(name: &str, size: [f32; 2], at: [f32; 2], line: f32, color: [f32; 4]) ->
     ]
 }
 
-fn alpha(mut c: [f32; 4], a: f32) -> [f32; 4] {
+pub(super) fn alpha(mut c: [f32; 4], a: f32) -> [f32; 4] {
     c[3] *= a;
     c
 }
 
 /// The dancing hand: its two fingers on the mat, each on a lit tile.
-fn hand(env: &Env, [w, h]: [f32; 2]) -> Actor {
+pub(super) fn hand(env: &Env, [w, h]: [f32; 2], _on: bool, _cx: &mut Cx) -> Actor {
     let t = (w * 0.24).min(h * 0.15);
     let gap = t * 0.16;
     // The mat's middle row, low in the picture.
@@ -108,7 +191,7 @@ fn hand(env: &Env, [w, h]: [f32; 2]) -> Actor {
         } else {
             env.color("Line2")
         };
-        c.push(piece(&format!("Tile{k}"), [t, t], at, color, t * 0.18));
+        c.push(piece(&format!("Mat{k}"), [t, t], at, color, t * 0.18));
     }
     // The palm above the mat, two fingers down to the lit tiles.
     let skin = alpha(env.color("Text"), 0.9);
@@ -123,7 +206,7 @@ fn hand(env: &Env, [w, h]: [f32; 2]) -> Actor {
 }
 
 /// A line of a song's words over the field, the part sung lit.
-fn lyrics(env: &Env, [w, h]: [f32; 2]) -> Actor {
+fn lyrics(env: &Env, [w, h]: [f32; 2], _on: bool, _cx: &mut Cx) -> Actor {
     let line = (h * 0.07).max(3.0);
     let text = env.color("Text");
     let mut c = Vec::new();
@@ -169,7 +252,7 @@ fn lyrics(env: &Env, [w, h]: [f32; 2]) -> Actor {
 }
 
 /// The score beside the best's: two bars, the best one gold.
-fn ghost(env: &Env, [w, h]: [f32; 2]) -> Actor {
+fn ghost(env: &Env, [w, h]: [f32; 2], _on: bool, _cx: &mut Cx) -> Actor {
     let thick = (h * 0.11).max(4.0);
     let left = -w * 0.38;
     let full = w * 0.76;
@@ -209,49 +292,42 @@ fn ghost(env: &Env, [w, h]: [f32; 2]) -> Actor {
     frame("Ghost", c)
 }
 
-/// The arrows coming down to the targets at the bottom.
-fn reverse(env: &Env, [w, h]: [f32; 2]) -> Actor {
-    let lane = w * 0.92 / 4.0;
-    let s = lane * 0.8;
+/// The arrows on their way to the targets: falling to them at the bottom
+/// (On, Reverse), or rising to them at the top (Off), a fading trail
+/// behind each; drawn as the game's own arrow outlines.
+fn reverse(env: &Env, [w, h]: [f32; 2], on: bool, cx: &mut Cx) -> Actor {
+    let lane = w * 0.94 / 4.0;
+    let s = (lane * 0.9).min(h * 0.24);
     let mut c = Vec::new();
-    let bottom = h / 2.0 - s * 0.8;
+    // Down the picture where they fall, up where they rise.
+    let dir = if on { 1.0 } else { -1.0 };
+    let targets = dir * (h / 2.0 - s * 0.62);
     for l in 0..4 {
         let x = (l as f32 - 1.5) * lane;
-        c.extend(ring(
-            &format!("Target{l}"),
-            [s, s],
-            [x, bottom],
-            1.4,
-            env.color("Secondary"),
-        ));
+        c.push(more::arrow(l, s, [x, targets], alpha(env.color("Secondary"), 0.6), cx));
     }
-    // Two notes on their way down, a trail above each.
-    for (k, (l, y)) in [(0usize, 0.05), (2, -0.22)].into_iter().enumerate() {
+    // Two notes on their way, a trail behind each.
+    for (l, y) in [(0usize, 0.04), (2, -0.24)] {
         let x = (l as f32 - 1.5) * lane;
-        let y = h * y;
-        for j in 1..4 {
-            c.push(piece(
-                &format!("Trail{k}.{j}"),
-                [s * 0.5, s * 0.5],
-                [x, y - j as f32 * s * 0.7],
-                alpha(env.color("Accent"), 0.45 - 0.12 * j as f32),
-                s * 0.12,
+        let y = dir * h * y;
+        let color = env.color(if l == 0 { "Accent" } else { "Text" });
+        for j in 1..3 {
+            c.push(more::arrow(
+                l,
+                s * (1.0 - 0.12 * j as f32),
+                [x, y - dir * j as f32 * s * 0.5],
+                alpha(color, 0.32 - 0.12 * j as f32),
+                cx,
             ));
         }
-        c.push(piece(
-            &format!("Note{k}"),
-            [s, s],
-            [x, y],
-            env.color(if l == 0 { "Accent" } else { "Text" }),
-            s * 0.2,
-        ));
+        c.push(more::arrow(l, s, [x, y], color, cx));
     }
     frame("Reverse", c)
 }
 
 /// An empty life that does not end the play: the gauge at zero, the notes
 /// still coming.
-fn practice(env: &Env, [w, h]: [f32; 2]) -> Actor {
+fn practice(env: &Env, [w, h]: [f32; 2], _on: bool, _cx: &mut Cx) -> Actor {
     let mut c = Vec::new();
     let gauge = [w * 0.8, (h * 0.1).max(5.0)];
     let gy = -h * 0.34;
@@ -282,7 +358,7 @@ fn practice(env: &Env, [w, h]: [f32; 2]) -> Actor {
 
 /// A clap on time with a note: the note on its target, the sound going
 /// out from it.
-fn clap(env: &Env, [w, h]: [f32; 2]) -> Actor {
+fn clap(env: &Env, [w, h]: [f32; 2], _on: bool, _cx: &mut Cx) -> Actor {
     let s = w * 0.28;
     let at = [-w * 0.2, 0.0];
     let mut c = ring("Target", [s, s], at, 1.6, env.color("Secondary"));
@@ -300,7 +376,7 @@ fn clap(env: &Env, [w, h]: [f32; 2]) -> Actor {
 }
 
 /// Totals going out: a small chart of bars and an arrow up from it.
-fn statistics(env: &Env, [w, h]: [f32; 2]) -> Actor {
+fn statistics(env: &Env, [w, h]: [f32; 2], _on: bool, _cx: &mut Cx) -> Actor {
     let mut c = Vec::new();
     let base = h * 0.32;
     let bw = w * 0.16;
@@ -326,7 +402,7 @@ fn statistics(env: &Env, [w, h]: [f32; 2]) -> Actor {
 }
 
 /// A report of something gone wrong: a page with a warning mark.
-fn error_report(env: &Env, [w, h]: [f32; 2]) -> Actor {
+fn error_report(env: &Env, [w, h]: [f32; 2], _on: bool, _cx: &mut Cx) -> Actor {
     let page = [w * 0.62, h * 0.66];
     let mut c = ring("Page", page, [0.0, 0.0], 1.6, env.color("Secondary"));
     for k in 0..3 {
@@ -346,7 +422,7 @@ fn error_report(env: &Env, [w, h]: [f32; 2]) -> Actor {
 }
 
 /// Settings behind settings: cards stacked, the hidden ones lit.
-fn more_settings(env: &Env, [w, h]: [f32; 2]) -> Actor {
+fn more_settings(env: &Env, [w, h]: [f32; 2], _on: bool, _cx: &mut Cx) -> Actor {
     let card = [w * 0.6, h * 0.22];
     let mut c = Vec::new();
     for k in (0..3).rev() {

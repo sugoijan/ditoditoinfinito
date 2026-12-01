@@ -5195,12 +5195,16 @@ fn the_rooms_screens_draw_as_pinned() {
 /// CPU opponents' roster over it ("roster", "add" and "add-level" over
 /// that) in the Rules pop-up's place, the Players pop-up's Roles in Host
 /// options' and Roles ("roles", the people alone) in Host options'.
+/// Round ST4 moved "settings" and the three drawn over it ("roster",
+/// "add", "add-level"): This room's cards draw their pictures (Stray
+/// presses, Attacks and Joining during a match their On/Off drawings, the
+/// match's Stages, Shocks per attack and Attacks at once their dials').
 const PINNED: [(&str, u64); 11] = [
     ("select", 5436321311824790697),
-    ("settings", 7323833189107704014),
-    ("roster", 14520678219859105491),
-    ("add", 4759650343680144265),
-    ("add-level", 5247252091745522430),
+    ("settings", 10971336438630074791),
+    ("roster", 15010278432228339406),
+    ("add", 10358636628278184194),
+    ("add-level", 11664576533407572494),
     ("players", 7171847764628328067),
     ("standings", 11580427332905264268),
     ("online-select", 11709184829505241454),

@@ -1034,25 +1034,36 @@ impl OptionsModel {
     /// themselves unchanged: the row changed on a copy, as its row would
     /// change it, never saved.
     pub fn preview_settings_with(&self, id: &str, index: usize) -> Settings {
-        let mut copy = OptionsModel {
-            settings: self.settings.clone(),
-            world: self.world.clone(),
-            bind_layout: self.bind_layout.clone(),
-            notice: String::new(),
-            preview_layout: self.preview_layout.clone(),
-            transient: true,
-            focus: Default::default(),
-            defaults: Default::default(),
-            revealed: Default::default(),
-            room: None,
-        };
-        copy.change(id, index);
-        // A change of the judgment words is shown from the thread's
-        // choice (`ddi_l10n::judgments`): the settings' again.
-        if id == "ddi.words" {
-            ddi_l10n::judgments::set_words(self.settings.judgment_words.words());
-        }
-        copy.preview_settings()
+        (self.previewer())(id, index)
+    }
+
+    /// [`Self::preview_settings_with`] apart from the model, on a copy of
+    /// what it reads now (a dial's picture for each value it shows, made
+    /// only once shown: round ST4).
+    pub fn previewer(&self) -> Previewer {
+        let (settings, world) = (self.settings.clone(), self.world.clone());
+        let (bind_layout, preview_layout) = (self.bind_layout.clone(), self.preview_layout.clone());
+        Rc::new(move |id, index| {
+            let mut copy = OptionsModel {
+                settings: settings.clone(),
+                world: world.clone(),
+                bind_layout: bind_layout.clone(),
+                notice: String::new(),
+                preview_layout: preview_layout.clone(),
+                transient: true,
+                focus: Default::default(),
+                defaults: Default::default(),
+                revealed: Default::default(),
+                room: None,
+            };
+            copy.change(id, index);
+            // A change of the judgment words is shown from the thread's
+            // choice (`ddi_l10n::judgments`): the settings' again.
+            if id == "ddi.words" {
+                ddi_l10n::judgments::set_words(settings.judgment_words.words());
+            }
+            copy.preview_settings()
+        })
     }
 
     fn scroll(&self) -> OptionSection {
@@ -2107,6 +2118,13 @@ impl OptionsModel {
         let key = self.settings.noteskin.as_deref().unwrap_or(INFINITO);
         id.strip_prefix(SKIN_ROW)
             .is_some_and(|name| self.declared(key).iter().any(|p| p.name == name && p.tiles))
+    }
+
+    /// Whether the arrows chosen are one of the game's own skins, whose
+    /// parameters' switches have drawings (round ST4).
+    pub(crate) fn skin_is_bundled(&self) -> bool {
+        let key = self.settings.noteskin.as_deref().unwrap_or(INFINITO);
+        key == INFINITO || key.starts_with(crate::state::settings::BUNDLED)
     }
 
     /// The skin the Arrows row's value `i` chooses (`None`: Infinito).
@@ -3840,6 +3858,9 @@ fn offset(
 fn offset_at(i: usize) -> f64 {
     (i as f64 - 500.0).clamp(-500.0, 500.0) / 1000.0
 }
+
+/// The settings row `id` at a value gives ([`OptionsModel::previewer`]).
+pub type Previewer = Rc<dyn Fn(&str, usize) -> Settings>;
 
 /// A row's value and the words for it: one table, in the order shown.
 type Labeled<T> = (T, fn() -> UiText);

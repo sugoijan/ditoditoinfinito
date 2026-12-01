@@ -567,3 +567,46 @@ fn an_online_room_made_here_starts_from_the_defaults() {
     );
     t.step(400);
 }
+
+/// This room's numbers open their dial and its On/Off rules their two
+/// tiles (round ST4); what they choose is held with the other rules until
+/// Apply, as a card's minus and plus are.
+#[test]
+fn this_rooms_dials_and_on_off_tiles_hold_their_change_until_apply() {
+    fresh();
+    let env = env();
+    let (room, mut h) = practice(&env);
+    open(&mut h, &env);
+    // Stages: its dial, a step up, kept.
+    testing::card(&mut h, &env, "room.stages");
+    let before = testing::value(&mut h, &env, "room.stages");
+    h.key("Enter", "Enter");
+    h.run(0.3);
+    let d = env.state.borrow().dial.clone().expect("Stages' dial");
+    assert_eq!((d.row.as_str(), d.picture.as_str()), ("room.stages", "drawn"));
+    assert!(!d.sentence.is_empty());
+    h.key("ArrowRight", "ArrowRight");
+    h.key("Enter", "Enter");
+    h.run(0.4);
+    assert!(env.state.borrow().dial.is_none());
+    assert_ne!(testing::value(&mut h, &env, "room.stages"), before);
+    assert!(marked(&h, &env, "room.stages"));
+    // Stray presses: its two tiles, On picked.
+    testing::card(&mut h, &env, "room.boos");
+    h.key("Enter", "Enter");
+    h.run(0.3);
+    let c = env.state.borrow().chooser.clone().expect("Stray presses' tiles");
+    assert_eq!(c.tiles.len(), 2);
+    h.key("ArrowRight", "ArrowRight");
+    h.key("Enter", "Enter");
+    h.run(0.4);
+    assert_eq!(testing::value(&mut h, &env, "room.boos"), "On");
+    // Held: nothing sent yet.
+    assert!(!room.borrow().state().next.rules.boos);
+    assert_eq!(
+        bar(&mut h, &env).as_deref(),
+        Some("2 changes wait · apply to the next match")
+    );
+    testing::press(&mut h, &env, APPLY, 1);
+    assert!(room.borrow().state().next.rules.boos);
+}

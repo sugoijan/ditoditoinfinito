@@ -71,12 +71,27 @@ pub const PREVIEW_ITEM: &str = "Link.Preview";
 /// developer routes' sample).
 pub type ChangeFn = Rc<dyn Fn(&str, &OptionDef)>;
 
-/// What a card shows of row `id`'s current choice: its chooser's tile and
-/// the chooser's picture at its natural size, made from `rows` (the rows
-/// shown); `None` where it has no chooser (the shell's,
+/// What a card shows of row `id`'s current choice, made from `rows` (the
+/// rows shown); `None` where it has no chooser (the shell's,
 /// `options_shell::pictures`).
-pub type PicturesFn =
-    Rc<dyn Fn(&str, &[OptionDef]) -> Option<(super::chooser::Tile, [f32; 2])>>;
+pub type PicturesFn = Rc<dyn Fn(&str, &[OptionDef]) -> Option<CardPicture>>;
+
+/// A card's picture of its current choice.
+pub enum CardPicture {
+    /// Its chooser's tile and the chooser's picture at its natural size.
+    Tile(super::chooser::Tile, [f32; 2]),
+    /// An On/Off row's drawing, its side `on` (round ST4).
+    Switch {
+        art: super::options_cards_art::SwitchArt,
+        on: bool,
+    },
+    /// A dial's picture of `value`, at its natural size (round ST4).
+    Dial {
+        picture: super::dial::DialPicture,
+        value: usize,
+        natural: [f32; 2],
+    },
+}
 
 /// What the screen asks of its shell.
 #[derive(Clone, Debug, PartialEq)]
@@ -188,6 +203,9 @@ pub struct OptionsScreen {
     pics_dirty: bool,
     /// A chooser covered the screen at the last update.
     covered: bool,
+    /// What the footer's keys were last made for: the cards (0), a
+    /// chooser (1), a dial (2) over them (round ST4).
+    footer_for: u8,
     /// The field preview over the whole area (the Preview key).
     preview_open: bool,
     /// When a key or a controller last moved the focus: a hover that
@@ -236,6 +254,7 @@ impl OptionsScreen {
             pics: Default::default(),
             pics_dirty: true,
             covered: false,
+            footer_for: 0,
             preview_open: false,
             keyed_at: f64::NEG_INFINITY,
             told: None,
@@ -542,9 +561,24 @@ impl OptionsScreen {
         root
     }
 
-    /// A section's footer: its keys (the preview's while it is open), and
-    /// its links.
+    /// What is over the cards for the footer's keys: nothing (0), a
+    /// chooser (1), a dial (2).
+    fn footer_kind(&self) -> u8 {
+        let st = self.env.state.borrow();
+        match (&st.dial, &st.chooser) {
+            (Some(_), _) => 2,
+            (None, Some(_)) => 1,
+            _ => 0,
+        }
+    }
+
+    /// A section's footer: its keys (the preview's while it is open, a
+    /// chooser's or a dial's while one is up: round ST4), and its links.
     fn section_footer(&self, cx: &mut Cx) -> Actor {
+        let over = self.footer_kind();
+        if over > 0 {
+            return self.chooser_footer(over == 2, cx);
+        }
         let env = &self.env;
         let screen = self.places.screen;
         let (option, change, open, preview, section, layout) = (
@@ -609,6 +643,54 @@ impl OptionsScreen {
                 (cx.hints().actions(&[HintAction::Previous, HintAction::Next]), section),
                 (cx.hints().actions(&[HintAction::More]), more.as_str()),
                 (cx.hints().actions(&[HintAction::Back]), back_s),
+            ]
+        };
+        super::footer_caps(env, screen, &keys, &pad, "", &links, cx)
+    }
+
+    /// The footer while a chooser (or a dial: `dial`) is up over the cards:
+    /// its keys alone (round ST4); its links stay the cards'.
+    fn chooser_footer(&self, dial: bool, cx: &mut Cx) -> Actor {
+        let env = &self.env;
+        let screen = self.places.screen;
+        let (change, finer, choice, choose, done, back) = (
+            m::hint_change(),
+            m::hint_finer(),
+            m::hint_choice(),
+            m::hint_choose(),
+            common::done(),
+            common::back(),
+        );
+        let links = vec![("Link.Back", back.as_str())];
+        let keys: Vec<super::FooterHint> = if dial {
+            vec![
+                super::FooterHint { keys: &["←", "→"], label: change.as_str(), prefix: "", drop: 0 },
+                super::FooterHint { keys: &["−", "+"], label: finer.as_str(), prefix: "", drop: 1 },
+                super::FooterHint { keys: &["ENTER"], label: done.as_str(), prefix: "", drop: 0 },
+                super::FooterHint { keys: &["ESC"], label: back.as_str(), prefix: "", drop: 0 },
+            ]
+        } else {
+            vec![
+                super::FooterHint { keys: &["↑", "↓", "←", "→"], label: choice.as_str(), prefix: "", drop: 0 },
+                super::FooterHint { keys: &["ENTER"], label: choose.as_str(), prefix: "", drop: 0 },
+                super::FooterHint { keys: &["ESC"], label: back.as_str(), prefix: "", drop: 0 },
+            ]
+        };
+        let pad: Vec<(Vec<crate::keycaps::Keycap>, &str)> = if dial {
+            vec![
+                (cx.hints().actions(&[HintAction::Left, HintAction::Right]), change.as_str()),
+                (cx.hints().triggers(), finer.as_str()),
+                (cx.hints().activate(), done.as_str()),
+                (cx.hints().actions(&[HintAction::Back]), back.as_str()),
+            ]
+        } else {
+            vec![
+                (
+                    cx.hints().actions(&[HintAction::Up, HintAction::Down, HintAction::Left, HintAction::Right]),
+                    choice.as_str(),
+                ),
+                (cx.hints().activate(), choose.as_str()),
+                (cx.hints().actions(&[HintAction::Back]), back.as_str()),
             ]
         };
         super::footer_caps(env, screen, &keys, &pad, "", &links, cx)
@@ -1767,6 +1849,16 @@ impl Screen for OptionsScreen {
         // advanced (round CH3), the cards' stills its to ask for; once it
         // is gone, theirs asked again.
         let covered = self.env.state.borrow().chooser.is_some();
+        // The footer's keys are the chooser's or the dial's while one is
+        // up (round ST4).
+        let footer_for = self.footer_kind();
+        if footer_for != self.footer_for && self.view == View::Section {
+            self.footer_for = footer_for;
+            let fresh = self.section_footer(cx);
+            if let Some(f) = hit::find_mut(root, "Footer") {
+                super::refill(f, fresh);
+            }
+        }
         if covered {
             self.chooser_place.0.set(self.chooser_area());
         } else if self.covered {
