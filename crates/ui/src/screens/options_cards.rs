@@ -53,20 +53,8 @@ const CARD_MIN_W: f32 = 210.0;
 /// Room inside a card, and its picture's width.
 const PAD: f32 = 8.0;
 const PICTURE_W: f32 = 66.0;
-/// The row whose still the home's tile of its section shows (Mock G).
-pub(super) const HOME_PICTURE: &str = "noteskin";
-/// The other sections' tiles' pictures (round ST4): the first of these
-/// rows the section shows in its home with a drawing, its current choice
-/// (drawings alone: the home asks for no more stills than Look's).
-const HOME_DRAWINGS: &[(&str, &[&str])] = &[
-    ("Room", &["room.attacks", "room.stages"]),
-    ("Gameplay", &["reverse"]),
-    ("Sound", &["volume"]),
-    ("Controls", &["touch_controls"]),
-    ("Songs", &["start_countdown"]),
-    ("Multiplayer", &["dancing_hand_multiplayer", "chat_names"]),
-    ("General", &["cursor_style", "show_advanced"]),
-];
+/// The row whose still a section's tile shows (Mock G).
+pub(super) const HOME_PICTURE: &str = super::super::options_tree::HOME_STILL;
 /// A lead's lines (a group's paragraph over its band).
 const LEAD_SIZE: f32 = 13.0;
 const LEAD_LINE: f32 = 17.0;
@@ -511,14 +499,15 @@ impl OptionsScreen {
             .find(|o| o.id == HOME_PICTURE && o.also.is_none())
             .and_then(|o| self.art_of(o, &rows))
             .filter(|a| matches!(a, Art::Still { .. }));
-        // The other sections' (round ST4): a drawing of the 2D pass of a
-        // current choice, nothing for the shell to draw.
+        // Every section's (round ST4): a drawing of the 2D pass of a
+        // current choice (`options_tree::Branch::picture`), nothing for
+        // the shell to draw.
         self.pics.homes = self
             .data
             .sections
             .iter()
             .filter_map(|sec| {
-                let ids = HOME_DRAWINGS.iter().find(|(s, _)| *s == sec.id)?.1;
+                let ids = super::super::options_tree::branch(&sec.id)?.picture;
                 ids.iter().find_map(|id| {
                     let o = sec.options.iter().find(|o| o.id == *id && o.also.is_none())?;
                     let a = self.art_of(o, &rows)?;

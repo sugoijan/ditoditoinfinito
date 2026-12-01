@@ -55,7 +55,7 @@ pub struct Group {
 /// A section: its id (its English name, which the saved position, the
 /// count's row and the tests know it by), its name as it shows, what is
 /// in it in a few words (its tile on the home), the row whose value its
-/// tile shows, the ids of the sections whose rows it took (`was`: a
+/// tile shows, the rows whose choice its tile's picture shows, the ids of the sections whose rows it took (`was`: a
 /// position saved before lands here when its row is not shown), its
 /// groups, and the rows of other sections it shows again at its end.
 #[derive(Clone, Copy, Debug)]
@@ -64,12 +64,20 @@ pub struct Branch {
     pub name: fn() -> UiText,
     pub about: fn(Platform) -> UiText,
     pub glance: Option<&'static str>,
+    /// The rows whose current choice its tile's picture shows: the first
+    /// of them the section shows in its home with a drawing of the 2D
+    /// pass, or [`HOME_STILL`]'s still (round ST4; the home asks for no
+    /// more stills than that one).
+    pub picture: &'static [&'static str],
     pub was: &'static [&'static str],
     pub groups: &'static [Group],
     pub also: &'static [&'static str],
 }
 
 use Entry::{Family, Row, Shell};
+
+/// The one row whose still a section's tile shows (Mock G): the arrows.
+pub const HOME_STILL: &str = "noteskin";
 
 /// Settings' sections, in their order (`docs/plans/ui-levels.md`, 21).
 pub const TREE: &[Branch] = &[
@@ -81,6 +89,7 @@ pub const TREE: &[Branch] = &[
         name: m::section_room,
         about: |_| m::about_room(),
         glance: None,
+        picture: &["room.attacks", "room.stages"],
         was: &[],
         groups: &[
             Group {
@@ -132,6 +141,7 @@ pub const TREE: &[Branch] = &[
         name: m::section_gameplay,
         about: |_| m::about_gameplay(),
         glance: Some("speed"),
+        picture: &["reverse"],
         was: &["Play", "Rules", "Scroll", "Notes"],
         groups: &[
             Group {
@@ -201,6 +211,7 @@ pub const TREE: &[Branch] = &[
         name: m::section_look,
         about: |_| m::about_look(),
         glance: Some("noteskin"),
+        picture: &[HOME_STILL],
         was: &["Arrows", "Screen", "Backgrounds", "Display"],
         groups: &[
             Group {
@@ -260,6 +271,7 @@ pub const TREE: &[Branch] = &[
         name: m::section_sound,
         about: |_| m::about_sound(),
         glance: Some("volume"),
+        picture: &["volume"],
         was: &["Timing"],
         groups: &[
             Group {
@@ -299,6 +311,7 @@ pub const TREE: &[Branch] = &[
         name: m::section_controls,
         about: |_| m::about_controls(),
         glance: None,
+        picture: &["touch_controls"],
         was: &[],
         groups: &[
             Group {
@@ -332,6 +345,7 @@ pub const TREE: &[Branch] = &[
         name: m::section_songs,
         about: |p| m::about_songs(p.l10n()),
         glance: Some("start_countdown"),
+        picture: &["start_countdown"],
         was: &["Song list", "Plugins"],
         groups: &[
             Group {
@@ -359,6 +373,7 @@ pub const TREE: &[Branch] = &[
         name: m::section_multiplayer,
         about: |_| m::about_multiplayer(),
         glance: None,
+        picture: &["dancing_hand_multiplayer", "chat_names"],
         was: &[],
         groups: &[
             Group {
@@ -420,6 +435,7 @@ pub const TREE: &[Branch] = &[
         name: m::section_general,
         about: |_| m::about_general(),
         glance: Some("language"),
+        picture: &["cursor_style", "show_advanced"],
         was: &["Interface", "Data", "Sharing", "Level"],
         groups: &[
             Group {
