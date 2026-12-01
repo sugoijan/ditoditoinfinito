@@ -2799,6 +2799,13 @@ fn publish_now(h: &Host) {
                 set(&v, "preview", c.preview.into());
                 set(&v, "layout", c.layout.as_str().into());
                 set(&v, "columns", (c.columns as u32).into());
+                // Each card's buttons (round ST5: two or more open its
+                // lists and actions' panel).
+                let actions = js_sys::Array::new();
+                for n in &c.actions {
+                    actions.push(&(*n as u32).into());
+                }
+                set(&v, "actions", actions.into());
                 v.into()
             }),
         );

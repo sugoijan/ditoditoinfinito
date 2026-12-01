@@ -1128,6 +1128,14 @@ impl OptionsScreen {
                         .to_string()
                 })
                 .collect(),
+            actions: self
+                .options()
+                .iter()
+                .map(|o| match &o.kind {
+                    OptionKind::Actions(b) => b.len(),
+                    _ => 0,
+                })
+                .collect(),
             stills: asked.len(),
             drawn: asked.iter().filter(|s| drawn.contains(**s)).count(),
             open_band: self

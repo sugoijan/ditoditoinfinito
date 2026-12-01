@@ -437,10 +437,13 @@ fn a_switch_and_a_button_go_to_the_shell_and_the_model_keeps_none_of_them() {
         .position(|o| o == FOLDER)
         .unwrap();
     assert!(r.h.ui.bounds(&format!("Lead{i}.Line0")).is_some());
-    // Plus lights its second button, Enter presses it.
+    // Plus lights its second button; Enter opens the card's actions
+    // (round ST5), the lit one focused, and Enter presses it.
     r.h.key("NumpadAdd", "+");
     r.h.key("Enter", "Enter");
-    r.h.run(0.1);
+    r.h.run(0.3);
+    r.h.key("Enter", "Enter");
+    r.h.run(0.3);
     r.row("plugins.plugin.good");
     r.h.key("NumpadAdd", "+");
     r.h.run(0.1);

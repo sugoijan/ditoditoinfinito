@@ -59,6 +59,9 @@ pub const FIELD_PREVIEW: &str = "field-preview";
 
 /// Broadcast by the shell when it put new rows in the [`OptionsFeed`].
 pub const OPTIONS_CHANGED: &str = "Options.Changed";
+/// Broadcast as a card's lists and actions' tile is picked (round ST5):
+/// the row's `id` and its `button` to press.
+pub const THINGS_PRESS: &str = "Options.ThingsPress";
 /// Timing's Calibrate row, which the footer's link presses too.
 pub const CALIBRATE: &str = "calibrate";
 /// More's item showing the other level (`docs/plans/ui-levels.md`).
@@ -1007,6 +1010,48 @@ impl OptionsScreen {
         true
     }
 
+    /// Opens card `i`'s lists and actions (a card of buttons: round ST5,
+    /// "Things") in the chooser's frame over Settings: the thing named, its
+    /// state and what it does, a tile an action; a pick closes it and
+    /// presses that button as the card's own would (in the same press:
+    /// [`THINGS_PRESS`]), its question, dialog or page as before. Whether
+    /// it opened.
+    fn open_things(&mut self, i: usize, cx: &mut Cx) -> bool {
+        let Some(o) = self.options().get(i) else {
+            return false;
+        };
+        if self.shell.is_none() {
+            return false;
+        }
+        let Some(spec) = super::options_things::spec(o) else {
+            return false;
+        };
+        self.chooser_place.0.set(self.chooser_area());
+        let area = self.chooser_place.clone();
+        let pick: super::chooser::ChoosePick = Rc::new(|id: &str, button: usize, cx: &mut Cx| {
+            // Closed first, so that what the button opens comes over
+            // Settings, not over the chooser that goes.
+            cx.close(false);
+            cx.broadcast(
+                Message::new(THINGS_PRESS)
+                    .with("id", crate::message::Param::Str(id.to_string()))
+                    .with("button", crate::message::Param::Int(button as i64)),
+            );
+        });
+        let host = super::chooser::Host {
+            pick,
+            respec: Rc::new(|| None),
+        };
+        let lit = o.index;
+        cx.overlay(
+            super::chooser::ChooserDialog::new(self.env.clone(), spec, area.0.get(), host)
+                .focusing(lit)
+                .following(area),
+            true,
+        );
+        true
+    }
+
     /// Card `i` opened (Enter, a confirm, a tap): its button pressed (the
     /// one lit), its chooser of pictures, a switch without one flipped in
     /// place, any other row's choices as a chooser of words; with no shell
@@ -1021,8 +1066,13 @@ impl OptionsScreen {
             return;
         }
         if let OptionKind::Actions(_) = o.kind {
+            // Its lists and actions, opened from the card the one way
+            // every card opens (round ST5); without a shell to open one,
+            // the lit button pressed.
             let b = o.index;
-            self.press(i, b, root, cx);
+            if !self.open_things(i, cx) {
+                self.press(i, b, root, cx);
+            }
             return;
         }
         let chooser = self.has_chooser(o);
@@ -1910,6 +1960,14 @@ impl Screen for OptionsScreen {
             if self.view == View::Section {
                 self.refresh(root, cx);
             }
+        }
+        // A tile of a card's lists and actions picked: its button pressed
+        // as the card's own would be, in the same press (round ST5).
+        if m.name == THINGS_PRESS
+            && let (Some(id), Some(button)) = (m.str("id"), m.int("button"))
+            && let Some(i) = self.options().iter().position(|o| o.id == id)
+        {
+            self.press(i, usize::try_from(button).unwrap_or(0), root, cx);
         }
         if let Some(id) = super::menu_pick(m, "Options.More") {
             self.input(&Input::Activate { name: id.into() }, root, cx);

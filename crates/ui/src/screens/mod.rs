@@ -93,6 +93,7 @@ pub mod options_levels;
 pub mod options_choosers;
 pub mod options_explained;
 pub mod options_pictures;
+pub mod options_things;
 mod options_explained_art;
 pub mod options_cards_art;
 mod options_switch_art;
@@ -336,6 +337,10 @@ pub struct CardsState {
     pub layout: String,
     /// Cards a line.
     pub columns: usize,
+    /// Each card's buttons, in the section's order: 0 for a card of a
+    /// value; a card of two or more opens its lists and actions' panel
+    /// (round ST5).
+    pub actions: Vec<usize>,
 }
 
 /// A chooser as the shells' debug views and the tests read it.

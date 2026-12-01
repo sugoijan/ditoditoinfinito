@@ -340,6 +340,60 @@ fn explained_and_picture_choosers() {
     }
 }
 
+/// Each card of lists and actions opened from its card (round ST5): a
+/// card of several opens its panel (shot, then left by Escape); a card of
+/// one opens what its action opens, shown where it is a dialog over
+/// Settings (a question), never one that leaves Settings (a page, a
+/// picker) nor one that does something at once (the sample, an export).
+#[test]
+fn lists_and_actions_opened_from_their_cards() {
+    common::indexes();
+    let Some(adapter) = common::gpu::adapter_or_skip() else {
+        return;
+    };
+    let (device, queue) = gpu::device(&adapter).unwrap();
+    let mut gpu = Gpu::new(device, queue, FORMAT);
+    assert!(ddi_l10n::set_language("en"));
+    settings_at(Level::Advanced, "en", Rules::Ddi);
+    let w0 = settings_window(&mut gpu, [1280, 720]);
+    let ids = w0.env.state.borrow().option_sections.clone();
+    drop(w0);
+    // A card of one action that opens a question over Settings.
+    let questions = ["reset.settings", "reset.songs", "reset.everything"];
+    let mut panels = Vec::new();
+    for section in &ids {
+        let mut w = settings_window(&mut gpu, [1280, 720]);
+        open_section(&mut gpu, &mut w, section);
+        let rows = w.env.state.borrow().option_rows.clone();
+        let actions = w.env.state.borrow().cards.as_ref().map(|c| c.actions.clone()).unwrap_or_default();
+        for (i, id) in rows.iter().enumerate() {
+            if id.starts_with("advanced.changed.") || kind_of(id).is_some() {
+                continue;
+            }
+            let buttons = actions.get(i).copied().unwrap_or(0);
+            let question = questions.contains(&id.as_str());
+            if buttons < 2 && !question {
+                continue;
+            }
+            to_row(&mut gpu, &mut w, id);
+            let before = w.ui.layers().len();
+            w.key(&mut gpu, "Enter", "Enter");
+            w.frames(&mut gpu, 20);
+            if w.ui.layers().len() <= before {
+                // Nothing opened over Settings (an action done at once).
+                continue;
+            }
+            let top = w.ui.layers().last().map(|l| l.name.clone()).unwrap_or_default();
+            w.shot(&mut gpu, &format!("things-{}", id.replace('.', "-")), "en");
+            panels.push(format!("{id} ({top})"));
+            w.key(&mut gpu, "Escape", "Escape");
+            w.frames(&mut gpu, 30);
+        }
+    }
+    println!("opened: {}", panels.join(", "));
+    assert!(panels.iter().any(|p| p == "keys (chooser)"), "{panels:?}");
+}
+
 /// Each section's cards at both levels (English, 1280×720): the
 /// Explained rows' and the new choosers' pictures on their cards.
 #[test]

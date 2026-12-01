@@ -2992,7 +2992,7 @@ fn chooser_walk(
 }
 
 /// Round ST5: every Explained chooser, every new chooser of pictures and
-/// in the fullest worlds (both shells,
+/// every card's lists and actions, in the fullest worlds (both shells,
 /// under DDI and StepMania's rules), and a room's own rules.
 fn explained_walk(
     env: &Env,
@@ -3008,9 +3008,11 @@ fn explained_walk(
             if o.also.is_some() || !seen.insert(o.id.clone()) {
                 continue;
             }
-            if matches!(kind(&m, &o.id), Some(Kind::Explained | Kind::Pictures))
-                && let Some(Entry::Tiles(spec)) = entry(&m, &o.id)
-            {
+            if matches!(kind(&m, &o.id), Some(Kind::Explained | Kind::Pictures)) {
+                if let Some(Entry::Tiles(spec)) = entry(&m, &o.id) {
+                    walk_chooser(env, harness, size, spec, found);
+                }
+            } else if let Some(spec) = super::options_things::spec(o) {
                 walk_chooser(env, harness, size, spec, found);
             }
         }

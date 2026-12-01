@@ -509,6 +509,15 @@ impl ChooserDialog {
         self
     }
 
+    /// Focused on tile `i` as it opens (a card's lists and actions: its
+    /// lit button, none of them chosen).
+    pub fn focusing(mut self, i: usize) -> ChooserDialog {
+        if i < self.spec.tiles.len() {
+            self.focus = i;
+        }
+        self
+    }
+
     /// Laid out again where `area` says, as it changes.
     pub fn following(mut self, area: ChooserArea) -> ChooserDialog {
         self.area = area.0.get();

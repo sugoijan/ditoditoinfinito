@@ -212,6 +212,16 @@ impl Rig {
         panic!("no row {id}: {:?}", self.state.borrow().option_rows);
     }
 
+    /// Enter on a card of several actions: its panel opens (round ST5),
+    /// the lit one focused; Enter again presses it.
+    fn press_lit(&mut self) {
+        self.h.key("Enter", "Enter");
+        self.h.run(0.3);
+        assert!(self.state.borrow().chooser.is_some(), "the card's actions' panel");
+        self.h.key("Enter", "Enter");
+        self.h.run(0.3);
+    }
+
     /// Plus (`by` 1) or minus on the focused card.
     fn step(&mut self, by: i32) {
         if by > 0 {
@@ -295,7 +305,7 @@ fn rows_change_the_settings_and_save_them() {
     // The play history's export, in Data.
     r.section("General");
     r.row("history.export");
-    r.h.key("Enter", "Enter");
+    r.press_lit();
     assert!(r.logged("export"));
     // A switch by pad: its confirm opens its On/Off chooser, Right and
     // the confirm pick On.
@@ -441,7 +451,7 @@ fn the_keyboard_is_bound_by_keys_through_the_dialog() {
     let mut r = rig([1280.0, 720.0], DESIGN);
     r.section("Controls");
     r.row("keys");
-    r.h.key("Enter", "Enter");
+    r.press_lit();
     r.h.run(0.2);
     assert_eq!(r.top(), "bind");
     assert!(r.h.ui.wants_raw());
@@ -479,7 +489,7 @@ fn the_keyboard_is_bound_by_keys_through_the_dialog() {
     );
     // One more key for a lane, taken from the lane it played.
     r.row("keys.lane.0");
-    r.h.key("Enter", "Enter");
+    r.press_lit();
     r.h.run(0.2);
     assert_eq!(r.top(), "key");
     r.raw("KeyF");
@@ -497,7 +507,7 @@ fn a_controller_is_bound_with_its_own_presses() {
     let mut r = rig([1280.0, 720.0], DESIGN);
     r.section("Controls");
     r.row("pad.0");
-    r.h.key("Enter", "Enter");
+    r.press_lit();
     r.h.run(0.2);
     assert_eq!(r.top(), "bind");
     let edge = |control: &str, pressed: bool| {
@@ -548,7 +558,7 @@ fn a_back_bound_works_in_the_menus_at_once() {
     }]);
     r.section("Controls");
     r.row("pad.0");
-    r.h.key("Enter", "Enter");
+    r.press_lit();
     r.h.run(0.2);
     assert_eq!(r.top(), "bind");
     let edge = |control: &str, pressed: bool| RawInput {
@@ -677,7 +687,7 @@ fn a_controller_alone_gets_out_of_every_dialog() {
     r.section("Controls");
     // The key dialog: the pad's B (it is standard) cancels.
     r.row("keys.lane.0");
-    r.h.key("Enter", "Enter");
+    r.press_lit();
     r.h.run(0.2);
     assert_eq!(r.top(), "key");
     r.h.send(edge("button:1", true));
@@ -686,7 +696,7 @@ fn a_controller_alone_gets_out_of_every_dialog() {
     assert_ne!(r.top(), "key");
     // Binding the keyboard: the pad's B cancels.
     r.row("keys");
-    r.h.key("Enter", "Enter");
+    r.press_lit();
     r.h.run(0.2);
     assert_eq!(r.top(), "bind");
     r.h.send(edge("button:1", true));
@@ -695,7 +705,7 @@ fn a_controller_alone_gets_out_of_every_dialog() {
     r.h.send(edge("button:1", false));
     // Binding the pad itself: holding any button a second gets out.
     r.row("pad.0");
-    r.h.key("Enter", "Enter");
+    r.press_lit();
     r.h.run(0.2);
     assert_eq!(r.top(), "bind");
     r.h.send(edge("button:5", true));
@@ -761,7 +771,7 @@ fn the_play_history_is_reset_after_asking() {
     assert_eq!(r.state.borrow().value, "Import…");
     r.step(1);
     assert_eq!(r.state.borrow().value, "Reset");
-    r.h.key("Enter", "Enter");
+    r.press_lit();
     r.h.run(0.3);
     assert_eq!(r.top(), "confirm");
     // How many, and Export offered first; Cancel has the focus.
@@ -899,7 +909,7 @@ fn plays_are_imported_from_the_history_row_inside_the_press() {
     r.row("history.export");
     r.step(1);
     assert_eq!(r.state.borrow().value, "Import…");
-    r.h.key("Enter", "Enter");
+    r.press_lit();
     assert!(r.logged("import true"));
     // With no plays kept, Import alone; while one runs, it is not offered.
     let mut m = OptionsModel::new(Settings::default(), World::default());
@@ -971,7 +981,7 @@ fn a_controller_lane_takes_one_more_control_as_the_keyboard_does() {
     r.section("Controls");
     // The standard pad's Left: the d-pad's and X.
     r.row("pad.0.lane.0");
-    r.h.key("Enter", "Enter");
+    r.press_lit();
     r.h.run(0.2);
     assert_eq!(r.top(), "key");
     // Its Start is refused, a key asks for the controller.
@@ -1009,7 +1019,7 @@ fn a_controller_lane_takes_one_more_control_as_the_keyboard_does() {
     assert_eq!(b.lane_of(&pad, "button:5"), Some(0));
     // B is a lane's, not Back, on the controller bound: it moves.
     r.row("pad.0.lane.0");
-    r.h.key("Enter", "Enter");
+    r.press_lit();
     r.h.run(0.2);
     press(&mut r, "button:1");
     assert_eq!(
@@ -1027,7 +1037,7 @@ fn a_controller_lane_takes_one_more_control_as_the_keyboard_does() {
     );
     // Its Back cancels, nothing changed.
     r.row("pad.0.lane.1");
-    r.h.key("Enter", "Enter");
+    r.press_lit();
     r.h.run(0.2);
     assert_eq!(r.top(), "key");
     press(&mut r, "button:8");
@@ -1035,7 +1045,7 @@ fn a_controller_lane_takes_one_more_control_as_the_keyboard_does() {
     assert_eq!(table()[1], ["button:6", "button:13", "button:0"]);
     // Clear empties the lane.
     r.step(1);
-    r.h.key("Enter", "Enter");
+    r.press_lit();
     r.h.run(0.2);
     assert!(table()[1].is_empty());
     assert_eq!(table()[0].len(), 5);
@@ -1058,7 +1068,7 @@ fn controller_capture_can_bind_face_buttons_skip_and_redo() {
         let mut r = rig(size, design);
         r.section("Controls");
         r.row("pad.0");
-        r.h.key("Enter", "Enter");
+        r.press_lit();
         r.h.run(0.3);
         for n in [2, 0, 3, 1] {
             press(&mut r.h, 0); // arm; the release must never become a binding
