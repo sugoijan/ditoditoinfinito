@@ -290,6 +290,21 @@ pub struct Match {
     pub changes: Vec<RulesChange>,
 }
 
+/// Where a stage's rules come from ([`RoomState::stage_of`]): the running
+/// match's (outside the lobby, where the match has the stage), else the
+/// room's rules now ([`RoomState::rules_now`]).
+pub enum StageOf<'a> {
+    InMatch(&'a Match),
+    Rules(&'a MatchRules),
+}
+
+impl<'a> StageOf<'a> {
+    /// [`RoomState::stage_of`].
+    pub fn of(room: &'a RoomState, stage: StageId) -> StageOf<'a> {
+        room.stage_of(stage)
+    }
+}
+
 /// A change of a running match's per-stage rules ([`Match::changes`]).
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct RulesChange {
@@ -1388,17 +1403,31 @@ impl RoomState {
                 .is_some_and(|at| now >= at.after(crate::live::plan::PLAN_OFFERS.wait_ms))
     }
 
-    /// The rules stage `stage` is played under as a member's device reads
-    /// them for its preparation: the running match's for its own stage
-    /// (outside the lobby), else the room's rules now (the next match's in
-    /// the lobby or with no match, else the match's own).
-    pub fn stage_rules(&self, stage: StageId) -> MatchRules {
+    /// The room's rules now: the next match's in the lobby or with no
+    /// match, else the running (or just finished) match's own.
+    pub fn rules_now(&self) -> &MatchRules {
+        match (&self.phase, &self.current) {
+            (Phase::Lobby, _) | (_, None) => &self.next.rules,
+            (_, Some(m)) => &m.rules,
+        }
+    }
+
+    /// Where the rules stage `stage` is played under come from, as a
+    /// member's device reads them for its preparation and the room's
+    /// server for its plan: the running match's for its own stage
+    /// (outside the lobby), else the room's rules now ([`Self::rules_now`]).
+    pub fn stage_of(&self, stage: StageId) -> StageOf<'_> {
         match self.current.as_ref().filter(|_| self.phase != Phase::Lobby) {
-            Some(m) if m.stage_index(stage).is_some() => m.rules_for(stage),
-            _ => match (&self.phase, &self.current) {
-                (Phase::Lobby, _) | (_, None) => self.next.rules.clone(),
-                (_, Some(m)) => m.rules.clone(),
-            },
+            Some(m) if m.stage_index(stage).is_some() => StageOf::InMatch(m),
+            _ => StageOf::Rules(self.rules_now()),
+        }
+    }
+
+    /// The rules stage `stage` is played under ([`Self::stage_of`]).
+    pub fn stage_rules(&self, stage: StageId) -> MatchRules {
+        match self.stage_of(stage) {
+            StageOf::InMatch(m) => m.rules_for(stage),
+            StageOf::Rules(r) => r.clone(),
         }
     }
 

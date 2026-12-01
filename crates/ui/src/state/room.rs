@@ -891,36 +891,6 @@ pub struct StageRules {
     pub play_changed: bool,
 }
 
-/// What of a stage's rules a play is judged by (all but Points): where a
-/// stage's differ from its match's, its battle plan says so
-/// ([`StageRules::play_changed`]): an audience's comparison of its public
-/// view's rules, as a member's of the match's is
-/// (`ddi_battle_plan::play_changed`, which the room's server makes too).
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-struct PlayKey {
-    difficulty: ddi_room::MatchDifficulty,
-    boos: bool,
-    attacks: bool,
-    charts: ddi_room::Charts,
-    easiest: ddi_room::AtEasiest,
-    at_once: ddi_room::AttacksAtOnce,
-    shocks: ddi_room::ShocksPerAttack,
-}
-
-impl PlayKey {
-    fn of_public(r: &PublicRules) -> PlayKey {
-        PlayKey {
-            difficulty: r.difficulty,
-            boos: r.boos,
-            attacks: r.attacks,
-            charts: r.charts,
-            easiest: r.easiest,
-            at_once: r.at_once,
-            shocks: r.shocks,
-        }
-    }
-}
-
 /// The rules of stage `stage` in an audience's public view: its own where
 /// they were changed (and so), else the view's.
 pub fn public_rules_of(v: &PublicView, stage: Option<StageId>) -> (&PublicRules, bool) {
@@ -975,7 +945,11 @@ impl StageRules {
             choice: r.choice,
             repeats: r.repeats,
             changed,
-            play_changed: changed && PlayKey::of_public(r) != PlayKey::of_public(&v.rules),
+            // An audience's comparison of its public view's rules, as a
+            // member's of the match's is (`ddi_battle_plan::play_changed`).
+            play_changed: changed
+                && ddi_battle_plan::PlayKey::of_public(r)
+                    != ddi_battle_plan::PlayKey::of_public(&v.rules),
         }
     }
 
@@ -4314,11 +4288,7 @@ impl RoomClient {
     /// The rules the shown stages play under: the running match's, locked,
     /// else the next match's.
     pub fn rules(&self) -> &MatchRules {
-        let s = self.state();
-        match (&s.phase, &s.current) {
-            (Phase::Lobby, _) | (_, None) => &s.next.rules,
-            (_, Some(m)) => &m.rules,
-        }
+        self.state().rules_now()
     }
 
     /// The running (or just finished) match's locked rules.
@@ -5568,16 +5538,9 @@ impl RoomClient {
         // The stage's own rules: the match's, or a change from it or an
         // earlier stage on (a pick always comes after the change it is
         // played under: a change never lands on a stage once picked).
-        let s = self.state();
-        let (rules, stage_rules) = match s.current.as_ref().filter(|_| s.phase != Phase::Lobby) {
-            Some(m) if m.stage_index(stage).is_some() => {
-                (m.rules_for(stage), StageRules::of_stage(m, stage))
-            }
-            _ => {
-                let r = self.rules().clone();
-                let sr = StageRules::of(&r);
-                (r, sr)
-            }
+        let (rules, stage_rules) = match self.state().stage_of(stage) {
+            ddi_room::StageOf::InMatch(m) => (m.rules_for(stage), StageRules::of_stage(m, stage)),
+            ddi_room::StageOf::Rules(r) => (r.clone(), StageRules::of(r)),
         };
         let settings = crate::state::settings::Settings::load();
         Some(LiveAsk {

@@ -16,7 +16,8 @@
 mod rules;
 pub mod share;
 
-pub use rules::{PlanRules, StageOf, changed_tag, ddi_options, play_changed};
+pub use ddi_room::StageOf;
+pub use rules::{PlanRules, PlayKey, changed_tag, ddi_options, play_changed};
 
 /// The chart model the planner reads, for its users without a dependency
 /// of their own on it (the room's server).

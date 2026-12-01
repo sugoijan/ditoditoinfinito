@@ -3,9 +3,10 @@
 //! room's state by a member's device (`ddi_ui::state::room::StageRules`)
 //! and by the room's server.
 
+use ddi_room::audience::public::PublicRules;
 use ddi_room::{
-    AtEasiest, AttacksAtOnce, Charts, Match, MatchDifficulty, MatchRules, Phase, RoomState,
-    ShocksPerAttack, StageId,
+    AtEasiest, AttacksAtOnce, Charts, Match, MatchDifficulty, MatchRules, RoomState,
+    ShocksPerAttack, StageId, StageOf,
 };
 use serde::{Deserialize, Serialize};
 
@@ -65,9 +66,9 @@ impl PlanRules {
     /// Stage `stage` of the room as its state stands, and whether it is
     /// played with attacks (the only stages with a plan): the running
     /// match's stage, else under the next match's rules
-    /// ([`StageOf`]).
+    /// ([`RoomState::stage_of`]).
     pub fn for_stage(room: &RoomState, stage: StageId) -> (PlanRules, bool) {
-        match StageOf::of(room, stage) {
+        match room.stage_of(stage) {
             StageOf::InMatch(m) => (PlanRules::of_stage(m, stage), m.rules_for(stage).attacks()),
             StageOf::Rules(r) => (PlanRules::of(r), r.attacks()),
         }
@@ -85,27 +86,6 @@ impl PlanRules {
         ddi_engine::rules::presets::ddi()
             .with_ddi(&ddi_options(self.difficulty, self.boos))
             .judge
-    }
-}
-
-/// Where a stage's rules come from, as a member's device reads them
-/// for a stage's preparation: the running match's (outside the lobby,
-/// where the match has the stage), else the room's rules now (the next
-/// match's in the lobby or with no match, else the match's own).
-pub enum StageOf<'a> {
-    InMatch(&'a Match),
-    Rules(&'a MatchRules),
-}
-
-impl<'a> StageOf<'a> {
-    pub fn of(room: &'a RoomState, stage: StageId) -> StageOf<'a> {
-        match room.current.as_ref().filter(|_| room.phase != Phase::Lobby) {
-            Some(m) if m.stage_index(stage).is_some() => StageOf::InMatch(m),
-            _ => StageOf::Rules(match (&room.phase, &room.current) {
-                (Phase::Lobby, _) | (_, None) => &room.next.rules,
-                (_, Some(m)) => &m.rules,
-            }),
-        }
     }
 }
 
@@ -141,9 +121,13 @@ pub fn changed_tag(difficulty: MatchDifficulty, boos: bool, charts: Charts, play
     .to_lowercase()
 }
 
-/// What of a stage's rules a play is judged by (all but Points).
+/// What of a stage's rules a play is judged by (all but Points): where a
+/// stage's differ from its match's, its battle plan says so
+/// ([`play_changed`]). A member's device and the room's server compare
+/// the match's rules ([`PlayKey::of`]), an audience its public view's
+/// ([`PlayKey::of_public`]).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-struct PlayKey {
+pub struct PlayKey {
     difficulty: MatchDifficulty,
     boos: bool,
     attacks: bool,
@@ -154,13 +138,26 @@ struct PlayKey {
 }
 
 impl PlayKey {
-    fn of(r: &MatchRules) -> PlayKey {
+    pub fn of(r: &MatchRules) -> PlayKey {
         PlayKey {
             difficulty: r.difficulty,
             boos: r.boos,
             attacks: r.attacks(),
             charts: r.charts,
             easiest: r.life_out(),
+            at_once: r.at_once,
+            shocks: r.shocks,
+        }
+    }
+
+    /// The same of an audience's public view's rules.
+    pub fn of_public(r: &PublicRules) -> PlayKey {
+        PlayKey {
+            difficulty: r.difficulty,
+            boos: r.boos,
+            attacks: r.attacks,
+            charts: r.charts,
+            easiest: r.easiest,
             at_once: r.at_once,
             shocks: r.shocks,
         }

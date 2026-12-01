@@ -123,7 +123,7 @@ pub use rules::{
 pub use state::{
     Closure, ContentCard, ContentStatus, HostDeparture, HostLeaves, Hosting, Loading, Match,
     MatchEnding, MatchRecord, NextMatchDraft, Participation, Picking, Prep, RoomState, RulesChange,
-    Seat, SitOutReason, Spotlight, Stage, StageContent, StagePlay, StageStanding, Standing,
-    Succession,
+    Seat, SitOutReason, Spotlight, Stage, StageContent, StageOf, StagePlay, StageStanding,
+    Standing, Succession,
 };
 pub use twitch::{TwitchChat, TwitchMirror, TwitchSetting};
