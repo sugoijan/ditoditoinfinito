@@ -760,7 +760,23 @@ impl Screen for DialDialog {
                 pos,
                 ..
             } if self.sliding || target.as_ref().is_some_and(|t| t.within("Track")) => {
+                // A press on a stop's name: that stop (a touch's tap may
+                // come as a press and a release alone).
+                let stop = target
+                    .as_ref()
+                    .and_then(|t| {
+                        t.chain
+                            .iter()
+                            .find_map(|n| n.strip_prefix("Stop")?.parse::<usize>().ok())
+                    })
+                    .and_then(|k| self.spec.stops.get(k).copied());
                 match gesture {
+                    Gesture::Press | Gesture::Tap if stop.is_some() && !self.sliding => {
+                        cx.focus("Track");
+                        if let Some(s) = stop {
+                            self.set(s, root, cx);
+                        }
+                    }
                     Gesture::Press | Gesture::DragStart | Gesture::Tap | Gesture::Drag { .. } => {
                         self.sliding = !matches!(gesture, Gesture::Tap);
                         cx.focus("Track");
