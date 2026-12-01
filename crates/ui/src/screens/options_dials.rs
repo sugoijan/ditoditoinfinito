@@ -28,35 +28,63 @@ use ddi_l10n::msg::options as m;
 
 use super::Env;
 use super::chooser::{MovingFn, StillPicture};
-use super::dial::{DialPicture, DialSpec};
+use super::dial::{DialPicture, DialSpec, Hear};
 use super::frame;
 use super::options_cards_art::{alpha, bar, piece, ring};
 use super::options_model::{OptionsModel, Sample};
 use crate::look::call;
 use crate::state::settings::Settings;
 
+/// What a dial's spec is made from: its row's model, id, key
+/// ([`super::options_room::rule_key`]) and values, and the settings each
+/// value gives, made only for the values shown.
+struct Made<'a> {
+    model: &'a OptionsModel,
+    id: &'a str,
+    key: &'a str,
+    values: &'a [String],
+    at: Rc<dyn Fn(usize) -> Settings>,
+}
+
+/// A dial's stops, step, picture, sentence and what it plays, over the
+/// spec's defaults.
+type Shape = fn(&mut DialSpec, &Made);
+
+/// The rows set by a dial, by key (a key ending in `.` every row whose
+/// id starts so), and their shape.
+const DIALS: &[(&str, Shape)] = &[
+    ("speed", speed_dial),
+    ("volume", volume_dial),
+    ("announcer_volume", volume_dial),
+    ("cover_sudden", cover_dial),
+    ("cover_hidden", cover_dial),
+    ("hand_frame_width", hand_frame_dial),
+    ("hand_frame_height", hand_frame_dial),
+    ("cursor_size", cursor_dial),
+    ("audio_offset", offset_dial),
+    ("visual_offset", offset_dial),
+    ("chat_opacity", chat_dial),
+    ("start_countdown", countdown_dial),
+    ("rule.stages", stages_dial),
+    ("rule.list_size", list_size_dial),
+    ("rule.shocks", shocks_dial),
+    ("rule.at_once", at_once_dial),
+    ("profile.audio.", offset_dial),
+    ("profile.display.", offset_dial),
+];
+
+/// Row `id`'s dial's shape, where a dial sets it.
+fn shape_of(id: &str) -> Option<Shape> {
+    let key = super::options_room::rule_key(id);
+    DIALS
+        .iter()
+        .find(|(k, _)| *k == key || (k.ends_with('.') && id.starts_with(k)))
+        .map(|&(_, shape)| shape)
+}
+
 /// Whether row `id`'s value is a number set by a dial.
 pub fn is_dial(id: &str) -> bool {
-    matches!(
-        super::options_room::rule_key(id).as_ref(),
-        "speed"
-            | "volume"
-            | "announcer_volume"
-            | "cover_sudden"
-            | "cover_hidden"
-            | "hand_frame_width"
-            | "hand_frame_height"
-            | "cursor_size"
-            | "audio_offset"
-            | "visual_offset"
-            | "chat_opacity"
-            | "start_countdown"
-            | "rule.stages"
-            | "rule.list_size"
-            | "rule.shocks"
-            | "rule.at_once"
-    ) || id.starts_with("profile.audio.")
-        || id.starts_with("profile.display.")
+    shape_of(id).is_some()
 }
 
 /// Every index of `n` values whose name `keep` takes.
@@ -81,9 +109,7 @@ pub fn spec(model: &OptionsModel, id: &str) -> Option<DialSpec> {
 
 /// [`spec`] from `rows` (the rows Settings shows now: nothing made again).
 fn spec_in(model: &OptionsModel, id: &str, rows: &[super::data::OptionDef]) -> Option<DialSpec> {
-    if !is_dial(id) {
-        return None;
-    }
+    let shape = shape_of(id)?;
     let row = rows.iter().find(|r| r.id == id && r.also.is_none())?;
     let values: Vec<String> = row.values().to_vec();
     if values.len() < 2 {
@@ -102,6 +128,7 @@ fn spec_in(model: &OptionsModel, id: &str, rows: &[super::data::OptionDef]) -> O
         size: [400.0, 300.0],
         live: false,
         sentence: None,
+        hear: Hear::Nothing,
     };
     // The settings each value gives, made only for the values shown.
     let settings_at = {
@@ -109,192 +136,228 @@ fn spec_in(model: &OptionsModel, id: &str, rows: &[super::data::OptionDef]) -> O
         let id = id.to_string();
         Rc::new(move |i: usize| at(&id, i))
     };
-    let key = super::options_room::rule_key(id);
-    match key.as_ref() {
-        "speed" => {
-            // A stop at each whole speed.
-            spec.stops = stops_where(&values, |_, v| {
-                let s: f64 = v
-                    .trim_start_matches(|c: char| !c.is_ascii_digit())
-                    .parse()
-                    .unwrap_or(0.5);
-                (s - s.round()).abs() < 1e-6
-            });
-            spec.coarse = 2;
-            spec.size = SPEED_PICTURE;
-            spec.live = true;
-            let s = settings_at.clone();
-            spec.picture = DialPicture::Still(Rc::new(move |i| speed_still(&s(i))));
-            let s = settings_at.clone();
-            spec.sentence = Some(Rc::new(move |i| {
-                let seconds = on_screen(&s(i));
-                String::from(m::dial_speed((seconds * 10.0).round() / 10.0))
-            }));
-        }
-        "volume" | "announcer_volume" => {
-            spec.stops = vec![0, 25, 50, 75, 100];
-            spec.coarse = 5;
-            spec.size = [420.0, 300.0];
-            // The volume's sample loops while it is open: its meter
-            // moves; the announcer's says a line now and then: its stands.
-            spec.live = key == "volume" && model.world.sample != Sample::None;
-            let n = values.len();
-            spec.picture = DialPicture::Drawn(Rc::new(move |i| {
-                let level = i as f32 / (n - 1).max(1) as f32;
-                moving(move |env, size, seconds, _| meter(env, size, level, seconds))
-            }));
-            let heard = model.world.sample != Sample::None;
-            spec.sentence = Some(if key == "volume" {
-                // Where no preview can play, no line: the description
-                // over the dial says what the volume is already.
-                Rc::new(move |i| match (i, heard) {
-                    (0, _) => String::from(m::dial_volume_silent()),
-                    (_, true) => String::from(m::dial_volume_heard()),
-                    _ => String::new(),
-                })
-            } else {
-                Rc::new(|i| {
-                    String::from(if i == 0 {
-                        m::dial_volume_silent()
-                    } else {
-                        m::dial_announcer()
-                    })
-                })
-            });
-        }
-        "cover_sudden" | "cover_hidden" => {
-            spec.stops = vec![0, 25, 50, 75, 100];
-            spec.coarse = 5;
-            spec.size = COVER_PICTURE;
-            spec.live = true;
-            let sudden = key == "cover_sudden";
-            let s = settings_at.clone();
-            spec.picture = DialPicture::Still(Rc::new(move |i| cover_still(&s(i), sudden)));
-        }
-        "hand_frame_width" | "hand_frame_height" => {
-            spec.size = [480.0, 300.0];
-            let s = settings_at.clone();
-            spec.picture = DialPicture::Drawn(Rc::new(move |i| {
-                let v = s(i);
-                let (fw, fh) = (v.hand_frame_width, v.hand_frame_height);
-                moving(move |env, size, _, cx| hand_frame(env, size, fw, fh, cx))
-            }));
-        }
-        "cursor_size" => {
-            spec.stops = stops_where(&values, |i, _| i % 16 == 0);
-            spec.coarse = 4;
-            spec.size = [320.0, 260.0];
-            let s = settings_at.clone();
-            spec.picture = DialPicture::Drawn(Rc::new(move |i| {
-                let v = s(i);
-                let (style, px) = (v.cursor_style, v.cursor_size);
-                moving(move |env, size, _, cx| {
-                    super::options_choosers::draw_cursor_at(env, style, px, size, 0.0, false, cx)
-                })
-            }));
-        }
-        "chat_opacity" => {
-            spec.size = [420.0, 300.0];
-            let s = settings_at.clone();
-            spec.picture = DialPicture::Drawn(Rc::new(move |i| {
-                let opacity = f32::from(s(i).chat_opacity) / 100.0;
-                moving(move |env, size, _, _| chat(env, size, opacity))
-            }));
-        }
-        "start_countdown" => {
-            spec.size = [420.0, 220.0];
-            spec.live = true;
-            let s = settings_at.clone();
-            spec.picture = DialPicture::Drawn(Rc::new(move |i| {
-                let seconds = s(i).start_countdown;
-                moving(move |env, size, t, _| countdown(env, size, seconds, t))
-            }));
-            let s = settings_at.clone();
-            spec.sentence = Some(Rc::new(move |i| {
-                let seconds = s(i).start_countdown;
-                String::from(if seconds <= 0.0 {
-                    m::dial_countdown_off()
-                } else {
-                    m::dial_countdown(seconds)
-                })
-            }));
-        }
-        "rule.stages" => {
-            spec.size = [460.0, 220.0];
-            spec.picture = DialPicture::Drawn(Rc::new(|i| {
-                moving(move |env, size, _, _| stages(env, size, i))
-            }));
-            spec.sentence = Some(Rc::new(|i| {
-                String::from(if i == 0 {
-                    m::dial_stages_open()
-                } else {
-                    m::dial_stages(i as f64)
-                })
-            }));
-        }
-        "rule.list_size" => {
-            spec.size = [420.0, 300.0];
-            let sizes = super::options_room::LIST_SIZES;
-            spec.picture = DialPicture::Drawn(Rc::new(move |i| {
-                let n = sizes.get(i).copied().unwrap_or(0) as usize;
-                moving(move |env, size, _, _| songs(env, size, n))
-            }));
-            spec.sentence = Some(Rc::new(move |i| {
-                String::from(m::dial_list_size(sizes.get(i).copied().unwrap_or(0) as f64))
-            }));
-        }
-        "rule.shocks" => {
-            spec.size = [320.0, 320.0];
-            let counts: Vec<usize> = values.iter().map(|v| v.trim().parse().unwrap_or(0)).collect();
-            let c = counts.clone();
-            spec.picture = DialPicture::Drawn(Rc::new(move |i| {
-                let n = c.get(i).copied().unwrap_or(0);
-                moving(move |env, size, _, _| shocks(env, size, n))
-            }));
-            spec.sentence = Some(Rc::new(move |i| {
-                String::from(m::dial_shocks(counts.get(i).copied().unwrap_or(0) as f64))
-            }));
-        }
-        "rule.at_once" => {
-            spec.size = [420.0, 260.0];
-            // 1, 2, 3, then No limit.
-            let counts: Vec<Option<usize>> = values.iter().map(|v| v.trim().parse().ok()).collect();
-            let c = counts.clone();
-            spec.picture = DialPicture::Drawn(Rc::new(move |i| {
-                let n = c.get(i).copied().flatten();
-                moving(move |env, size, _, _| at_once(env, size, n))
-            }));
-            spec.sentence = Some(Rc::new(move |i| {
-                String::from(match counts.get(i).copied().flatten() {
-                    Some(n) => m::dial_at_once(n as f64),
-                    None => m::dial_at_once_any(),
-                })
-            }));
-        }
-        _ => {
-            // The offsets: a millisecond a value, -500 to +500; stops at
-            // -250, -100, 0, +100 and +250.
-            spec.stops = vec![250, 400, 500, 600, 750]
-                .into_iter()
-                .filter(|&i| i < values.len())
-                .collect();
-            spec.coarse = 10;
-            let audio = id == "audio_offset" || id.starts_with("profile.audio.");
-            spec.sentence = Some(Rc::new(move |i| {
-                let ms = i as f64 - 500.0;
-                let n = ms.abs();
-                String::from(match (audio, ms.partial_cmp(&0.0)) {
-                    (true, Some(std::cmp::Ordering::Greater)) => m::dial_audio_later(n),
-                    (true, Some(std::cmp::Ordering::Less)) => m::dial_audio_earlier(n),
-                    (true, _) => m::dial_audio_none(),
-                    (false, Some(std::cmp::Ordering::Greater)) => m::dial_visual_ahead(n),
-                    (false, Some(std::cmp::Ordering::Less)) => m::dial_visual_behind(n),
-                    (false, _) => m::dial_visual_none(),
-                })
-            }));
-        }
-    }
+    let made = Made {
+        model,
+        id,
+        key: &super::options_room::rule_key(id),
+        values: &values,
+        at: settings_at,
+    };
+    (shape)(&mut spec, &made);
     Some(spec)
+}
+
+/// Speed: a stop at each whole speed, the field as it scrolls.
+fn speed_dial(spec: &mut DialSpec, made: &Made) {
+    // A stop at each whole speed.
+    spec.stops = stops_where(made.values, |_, v| {
+        let s: f64 = v
+            .trim_start_matches(|c: char| !c.is_ascii_digit())
+            .parse()
+            .unwrap_or(0.5);
+        (s - s.round()).abs() < 1e-6
+    });
+    spec.coarse = 2;
+    spec.size = SPEED_PICTURE;
+    spec.live = true;
+    let s = made.at.clone();
+    spec.picture = DialPicture::Still(Rc::new(move |i| speed_still(&s(i))));
+    let s = made.at.clone();
+    spec.sentence = Some(Rc::new(move |i| {
+        let seconds = on_screen(&s(i));
+        String::from(m::dial_speed((seconds * 10.0).round() / 10.0))
+    }));
+}
+
+/// The volumes: a meter; the music's sample heard, or the announcer.
+fn volume_dial(spec: &mut DialSpec, made: &Made) {
+    spec.stops = vec![0, 25, 50, 75, 100];
+    spec.coarse = 5;
+    spec.size = [420.0, 300.0];
+    // The volume's sample loops while it is open: its meter
+    // moves; the announcer's says a line now and then: its stands.
+    spec.live = made.key == "volume" && made.model.world.sample != Sample::None;
+    let n = made.values.len();
+    spec.picture = DialPicture::Drawn(Rc::new(move |i| {
+        let level = i as f32 / (n - 1).max(1) as f32;
+        moving(move |env, size, seconds, _| meter(env, size, level, seconds))
+    }));
+    // The music's sample plays at the level shown; the announcer speaks.
+    spec.hear = if made.key == "volume" {
+        Hear::Sample
+    } else {
+        Hear::Announcer
+    };
+    let heard = made.model.world.sample != Sample::None;
+    spec.sentence = Some(if made.key == "volume" {
+        // Where no preview can play, no line: the description
+        // over the dial says what the volume is already.
+        Rc::new(move |i| match (i, heard) {
+            (0, _) => String::from(m::dial_volume_silent()),
+            (_, true) => String::from(m::dial_volume_heard()),
+            _ => String::new(),
+        })
+    } else {
+        Rc::new(|i| {
+            String::from(if i == 0 {
+                m::dial_volume_silent()
+            } else {
+                m::dial_announcer()
+            })
+        })
+    });
+}
+
+/// The lane covers: the field under them.
+fn cover_dial(spec: &mut DialSpec, made: &Made) {
+    spec.stops = vec![0, 25, 50, 75, 100];
+    spec.coarse = 5;
+    spec.size = COVER_PICTURE;
+    spec.live = true;
+    let sudden = made.key == "cover_sudden";
+    let s = made.at.clone();
+    spec.picture = DialPicture::Still(Rc::new(move |i| cover_still(&s(i), sudden)));
+}
+
+/// The dancing hand's frame: its place on the screen.
+fn hand_frame_dial(spec: &mut DialSpec, made: &Made) {
+    spec.size = [480.0, 300.0];
+    let s = made.at.clone();
+    spec.picture = DialPicture::Drawn(Rc::new(move |i| {
+        let v = s(i);
+        let (fw, fh) = (v.hand_frame_width, v.hand_frame_height);
+        moving(move |env, size, _, cx| hand_frame(env, size, fw, fh, cx))
+    }));
+}
+
+/// The cursor's size: the cursor as large.
+fn cursor_dial(spec: &mut DialSpec, made: &Made) {
+    spec.stops = stops_where(made.values, |i, _| i % 16 == 0);
+    spec.coarse = 4;
+    spec.size = [320.0, 260.0];
+    let s = made.at.clone();
+    spec.picture = DialPicture::Drawn(Rc::new(move |i| {
+        let v = s(i);
+        let (style, px) = (v.cursor_style, v.cursor_size);
+        moving(move |env, size, _, cx| {
+            super::options_choosers::draw_cursor_at(env, style, px, size, 0.0, false, cx)
+        })
+    }));
+}
+
+/// The chat's opacity: the chat behind the lanes.
+fn chat_dial(spec: &mut DialSpec, made: &Made) {
+    spec.size = [420.0, 300.0];
+    let s = made.at.clone();
+    spec.picture = DialPicture::Drawn(Rc::new(move |i| {
+        let opacity = f32::from(s(i).chat_opacity) / 100.0;
+        moving(move |env, size, _, _| chat(env, size, opacity))
+    }));
+}
+
+/// Start countdown: the countdown, moving.
+fn countdown_dial(spec: &mut DialSpec, made: &Made) {
+    spec.size = [420.0, 220.0];
+    spec.live = true;
+    let s = made.at.clone();
+    spec.picture = DialPicture::Drawn(Rc::new(move |i| {
+        let seconds = s(i).start_countdown;
+        moving(move |env, size, t, _| countdown(env, size, seconds, t))
+    }));
+    let s = made.at.clone();
+    spec.sentence = Some(Rc::new(move |i| {
+        let seconds = s(i).start_countdown;
+        String::from(if seconds <= 0.0 {
+            m::dial_countdown_off()
+        } else {
+            m::dial_countdown(seconds)
+        })
+    }));
+}
+
+/// A room's Stages: the stages, or Open.
+fn stages_dial(spec: &mut DialSpec, _: &Made) {
+    spec.size = [460.0, 220.0];
+    spec.picture = DialPicture::Drawn(Rc::new(|i| {
+        moving(move |env, size, _, _| stages(env, size, i))
+    }));
+    spec.sentence = Some(Rc::new(|i| {
+        String::from(if i == 0 {
+            m::dial_stages_open()
+        } else {
+            m::dial_stages(i as f64)
+        })
+    }));
+}
+
+/// A room's list size: so many songs.
+fn list_size_dial(spec: &mut DialSpec, _: &Made) {
+    spec.size = [420.0, 300.0];
+    let sizes = super::options_room::LIST_SIZES;
+    spec.picture = DialPicture::Drawn(Rc::new(move |i| {
+        let n = sizes.get(i).copied().unwrap_or(0) as usize;
+        moving(move |env, size, _, _| songs(env, size, n))
+    }));
+    spec.sentence = Some(Rc::new(move |i| {
+        String::from(m::dial_list_size(sizes.get(i).copied().unwrap_or(0) as f64))
+    }));
+}
+
+/// Shocks per attack: so many shocks.
+fn shocks_dial(spec: &mut DialSpec, made: &Made) {
+    spec.size = [320.0, 320.0];
+    let counts: Vec<usize> = made.values.iter().map(|v| v.trim().parse().unwrap_or(0)).collect();
+    let c = counts.clone();
+    spec.picture = DialPicture::Drawn(Rc::new(move |i| {
+        let n = c.get(i).copied().unwrap_or(0);
+        moving(move |env, size, _, _| shocks(env, size, n))
+    }));
+    spec.sentence = Some(Rc::new(move |i| {
+        String::from(m::dial_shocks(counts.get(i).copied().unwrap_or(0) as f64))
+    }));
+}
+
+/// Attacks at once: so many, or no limit.
+fn at_once_dial(spec: &mut DialSpec, made: &Made) {
+    spec.size = [420.0, 260.0];
+    // 1, 2, 3, then No limit.
+    let counts: Vec<Option<usize>> = made.values.iter().map(|v| v.trim().parse().ok()).collect();
+    let c = counts.clone();
+    spec.picture = DialPicture::Drawn(Rc::new(move |i| {
+        let n = c.get(i).copied().flatten();
+        moving(move |env, size, _, _| at_once(env, size, n))
+    }));
+    spec.sentence = Some(Rc::new(move |i| {
+        String::from(match counts.get(i).copied().flatten() {
+            Some(n) => m::dial_at_once(n as f64),
+            None => m::dial_at_once_any(),
+        })
+    }));
+}
+
+/// The offsets: a millisecond a value, -500 to +500; stops at -250,
+/// -100, 0, +100 and +250.
+fn offset_dial(spec: &mut DialSpec, made: &Made) {
+    // The offsets: a millisecond a value, -500 to +500; stops at
+    // -250, -100, 0, +100 and +250.
+    spec.stops = vec![250, 400, 500, 600, 750]
+        .into_iter()
+        .filter(|&i| i < made.values.len())
+        .collect();
+    spec.coarse = 10;
+    let audio = made.id == "audio_offset" || made.id.starts_with("profile.audio.");
+    spec.sentence = Some(Rc::new(move |i| {
+        let ms = i as f64 - 500.0;
+        let n = ms.abs();
+        String::from(match (audio, ms.partial_cmp(&0.0)) {
+            (true, Some(std::cmp::Ordering::Greater)) => m::dial_audio_later(n),
+            (true, Some(std::cmp::Ordering::Less)) => m::dial_audio_earlier(n),
+            (true, _) => m::dial_audio_none(),
+            (false, Some(std::cmp::Ordering::Greater)) => m::dial_visual_ahead(n),
+            (false, Some(std::cmp::Ordering::Less)) => m::dial_visual_behind(n),
+            (false, _) => m::dial_visual_none(),
+        })
+    }));
 }
 
 /// A drawing that may move, its lifetimes as [`MovingFn`]'s.

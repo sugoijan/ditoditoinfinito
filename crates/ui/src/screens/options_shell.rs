@@ -503,7 +503,7 @@ fn call_with(
                     );
                 }
                 Some(super::options_choosers::Entry::Dial(spec)) => {
-                    let host = dial_host(env, model, feed, platform, &id, cx);
+                    let host = dial_host(env, model, feed, platform, &id, spec.hear, cx);
                     cx.overlay(
                         super::dial::DialDialog::new(env.clone(), spec, area.0.get(), host)
                             .following(area),
@@ -742,18 +742,20 @@ fn chooser_host(
 /// inside the press that opened it, at the value shown, following each
 /// value, stopped as it closes (the volume put back where it was not
 /// kept); the announcer's line said at once and again as the value
-/// changes, a line at most every [`ANNOUNCER_EVERY`] seconds.
+/// changes, a line at most every [`ANNOUNCER_EVERY`] seconds: as the
+/// dial's [`super::dial::Hear`] says.
 fn dial_host(
     env: &Env,
     model: &Rc<RefCell<OptionsModel>>,
     feed: &OptionsFeed,
     platform: &Rc<dyn OptionsPlatform>,
     id: &str,
+    hear: super::dial::Hear,
     cx: &mut Cx,
 ) -> super::dial::DialHost {
     let pick = chooser_host(env, model, feed, platform, id).pick;
-    let hear: Option<super::dial::HearFn> = match id {
-        "volume" => {
+    let hear: Option<super::dial::HearFn> = match hear {
+        super::dial::Hear::Sample => {
             let (volume, ready) = {
                 let m = model.borrow();
                 (m.settings.volume, m.world.sample == Sample::Ready)
@@ -784,7 +786,7 @@ fn dial_host(
                 }
             }))
         }
-        "announcer_volume" => {
+        super::dial::Hear::Announcer => {
             let (key, volume, share) = {
                 let s = &model.borrow().settings;
                 (s.announcer.clone(), s.volume, s.announcer_volume)
@@ -809,7 +811,7 @@ fn dial_host(
                 }
             }))
         }
-        _ => None,
+        super::dial::Hear::Nothing => None,
     };
     super::dial::DialHost { pick, hear }
 }

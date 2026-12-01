@@ -74,6 +74,21 @@ pub struct DialSpec {
     /// Whether the picture moves (Speed's notes, a meter, a countdown).
     pub live: bool,
     pub sentence: Option<SentenceFn>,
+    /// What the shell plays as the value changes.
+    pub hear: Hear,
+}
+
+/// What a dial's shell plays as its value changes (`super::options_shell`'s
+/// dial host).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Hear {
+    /// Nothing.
+    #[default]
+    Nothing,
+    /// The music's sample, at the volume shown.
+    Sample,
+    /// The announcer, at its share shown.
+    Announcer,
 }
 
 /// Value `i` shown: the shell hears it (`Some`), or the dial has gone
