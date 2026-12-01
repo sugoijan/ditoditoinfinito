@@ -33,6 +33,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use ddi_noteskin::ini::Ini;
 use ddi_noteskin::params::{Declared, Parameter, Value, Values};
 
+use super::script::{Hold, Stop};
 use super::{Kept, Line};
 use crate::path::RelPathBuf;
 
@@ -467,16 +468,50 @@ impl Kept {
     /// `game`: its script's ([`super::script`]) where it has one that
     /// runs, else its folders' ([`Pool::plain`]); with why its script was
     /// refused, if it was.
+    ///
+    /// On a thread that must not be held (`script::Hold::Short`): Options,
+    /// the announcer studio.
     pub fn pool_with(&self, values: &Values, game: &str) -> (Pool, Option<String>) {
+        let (pool, stop) = self.pool_holding(values, game, Hold::Short);
+        (pool, stop.map(|s| s.why))
+    }
+
+    /// [`Kept::pool_with`], its script run holding its thread as `hold`
+    /// says, and why it stopped, by what (round SF: a stop of the clock
+    /// alone does not stand).
+    pub fn pool_holding(&self, values: &Values, game: &str, hold: Hold) -> (Pool, Option<Stop>) {
         let declared = self.declaration();
         let Some(source) = self.script.as_deref() else {
             return (Pool::plain(self, &declared), None);
         };
         let files: Vec<String> = self.sounds().into_iter().map(ToString::to_string).collect();
         let params = self.script_values(&declared, values);
-        match super::script::run(source, &files, &params, game) {
-            Ok(scripted) => (Pool::scripted(scripted, &declared), None),
-            Err(e) => (Pool::plain(self, &declared), Some(e)),
+        self.pool_of(super::script::run(source, &files, &params, game, hold), &declared)
+    }
+
+    /// [`Kept::pool_holding`] in turns (`script::run_in_turns`): the web's
+    /// page given `pause` between slices.
+    pub async fn pool_in_turns<F: std::future::Future<Output = ()>>(
+        &self,
+        values: &Values,
+        game: &str,
+        pause: impl FnMut() -> F,
+    ) -> (Pool, Option<Stop>) {
+        let declared = self.declaration();
+        let Some(source) = self.script.as_deref() else {
+            return (Pool::plain(self, &declared), None);
+        };
+        let files: Vec<String> = self.sounds().into_iter().map(ToString::to_string).collect();
+        let params = self.script_values(&declared, values);
+        let ran = super::script::run_in_turns(source, &files, &params, game, pause).await;
+        self.pool_of(ran, &declared)
+    }
+
+    /// The pool a script's run came to: its own, or the folders'.
+    fn pool_of(&self, ran: Result<super::script::Scripted, Stop>, declared: &Declaration) -> (Pool, Option<Stop>) {
+        match ran {
+            Ok(scripted) => (Pool::scripted(scripted, declared), None),
+            Err(e) => (Pool::plain(self, declared), Some(e)),
         }
     }
 
@@ -509,11 +544,14 @@ impl Kept {
 
     /// What it offers the player ([`Offered`]), with `values` chosen, the
     /// game's language `game`.
+    ///
+    /// A stop of the clock alone is no refusal (round SF): its folders'
+    /// offer for now, the script tried again at the next.
     pub fn offered(&self, values: &Values, game: &str) -> Offered {
         let declared = self.declaration();
-        let (pool, refused) = self.pool_with(values, game);
+        let (pool, stop) = self.pool_holding(values, game, Hold::Short);
         Offered {
-            refused,
+            refused: stop.filter(Stop::stands).map(|s| s.why),
             ..Offered::of(&pool, &declared, values, game)
         }
     }
@@ -528,13 +566,47 @@ impl Kept {
     /// [`Kept::resolve`], and why its script was refused, if it was (said
     /// in the log; its folders speak instead).
     pub fn resolve_said(&self, values: &Values, game: &str) -> (Kept, Option<String>) {
-        if self.voices.is_empty() && self.ini.is_none() && self.script.is_none() {
+        let (kept, stop) = self.resolve_holding(values, game, Hold::Short);
+        (kept, stop.map(|s| s.why))
+    }
+
+    /// Whether it is a pack of line folders alone (nothing to resolve).
+    fn plain_folders(&self) -> bool {
+        self.voices.is_empty() && self.ini.is_none() && self.script.is_none()
+    }
+
+    /// [`Kept::resolve_said`], its script run holding its thread as `hold`
+    /// says (a thread of its own: `script::Hold::Own`), and why it
+    /// stopped, by what: a stop of the clock alone does not stand
+    /// (`script::Stop::stands`), so a resolution kept for later (song
+    /// select's voice) is made again.
+    pub fn resolve_holding(&self, values: &Values, game: &str, hold: Hold) -> (Kept, Option<Stop>) {
+        if self.plain_folders() {
             // A pack of line folders alone: as it always was.
             return (self.clone(), None);
         }
-        let (pool, refused) = self.pool_with(values, game);
+        let (pool, stop) = self.pool_holding(values, game, hold);
+        (self.resolved(&pool, values, game), stop)
+    }
+
+    /// [`Kept::resolve_holding`] in turns (`script::run_in_turns`).
+    pub async fn resolve_in_turns<F: std::future::Future<Output = ()>>(
+        &self,
+        values: &Values,
+        game: &str,
+        pause: impl FnMut() -> F,
+    ) -> (Kept, Option<Stop>) {
+        if self.plain_folders() {
+            return (self.clone(), None);
+        }
+        let (pool, stop) = self.pool_in_turns(values, game, pause).await;
+        (self.resolved(&pool, values, game), stop)
+    }
+
+    /// Itself as `pool` resolves for `values` and `game`.
+    fn resolved(&self, pool: &Pool, values: &Values, game: &str) -> Kept {
         let chosen = pool.resolve(values, game);
-        let kept = Kept {
+        Kept {
             name: self.name.clone(),
             files: chosen.lines.values().map(Vec::len).sum(),
             lines: chosen.lines,
@@ -545,8 +617,7 @@ impl Kept {
             choice: chosen.key,
             script: None,
             others: Vec::new(),
-        };
-        (kept, refused)
+        }
     }
 }
 

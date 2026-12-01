@@ -472,14 +472,50 @@ The same host's other scripts: a song's scripted backgrounds follow the
 same rules (their load budget is the skins', `LOAD_FUEL` and
 `LOAD_BACKSTOP`; their frames `lua-frame-v1`; nothing lasting followed a
 stop before either: they were off for that play). An announcer's
-`announcer.lua` runs once, in one go, on the thread that resolves the
-pack (1 million fuel, 0.25 s of the clock): a stop of its clock refuses
-the script for that resolution (the pack's folders speak instead),
-nothing is kept, and the next resolution runs it again; on a device slow
-enough to take a quarter of a second it would be refused every time.
-Left as it is: a larger clock there would let a hostile script hold the
-UI thread longer, and running it in turns would change how packs are
-resolved (`docs/plans/announcers.md`).
+`announcer.lua` runs once on the thread that resolves the pack: round SF
+below.
+
+### An announcer's script (round SF, 2026-12-01)
+
+Round LT's rule for an announcer's `announcer.lua`
+(`ddi_library::announcer::script`): its limit is its fuel, `FUEL`, 1
+million, as before and the same on every device; the clock is a backstop
+whose stop (`Failure::Deadline`) is `ddi_noteskin::stops::Cause::Clock`,
+the skins' own cause, never held against the script (`script::Stop`,
+`stands`): the pack's folders speak for that resolution and the next
+tries the script again, song select's voice, which both shells keep for
+the session, made again at its next line (the web's `Menu::again`,
+desktop's `VoiceLoad::again`). How long the clock lets it run depends on
+the thread (`script::Hold`):
+
+- **A thread of its own** (`Hold::Own`: desktop's announcer thread, a
+  play's voice and song select's): `BACKSTOP`, 60 s, far past an honest
+  script (its whole fuel at the fork's dearest work is 0.25 s on a
+  desktop, 25 s on a device a hundred times slower).
+- **In turns** (`run_in_turns`, `Kept::resolve_in_turns`: the web's page,
+  a play's voice and song select's): a slice of `SLICE` (100,000) fuel or
+  `TURN` (8 ms, the skins' `LOAD_TURN`) and a step, then the page's turn
+  (`TimeoutFuture(0)`), until its fuel is spent or `BACKSTOP` passes.
+- **A thread that must not be held, in one go** (`Hold::Short`: Options'
+  offer and the announcer studio's pool, `Kept::pool_with`, `offered`, on
+  both shells' UI thread): `HOLD`, 0.25 s, as before, so a hostile script
+  holds that thread no longer than it did; its stop is the clock's (no
+  refusal in Options' offer: the folders' offer for now, tried again at
+  the next).
+
+The longest a script that loops forever holds a thread
+(`a_script_that_loops_forever_is_stopped_by_its_fuel`, this Mac, the
+test build): its 1 million fuel takes 9–14 ms here; the times scale with
+the device.
+
+| Thread | Before | After |
+|---|---|---|
+| Web page (a play's voice, song select's) | its fuel or 0.25 s, in one go | a turn: 8 ms or 100,000 fuel, and a step (1.0–1.3 ms the longest turn here); ten turns in all |
+| Desktop's announcer thread | its fuel or 0.25 s | its fuel, or 60 s on a device that slow (9 ms here) |
+| Options, the studio (both shells' UI thread) | its fuel or 0.25 s | the same |
+
+So on the web's page the bound got shorter, and nowhere longer but on
+desktop's own announcer thread, which no frame waits on.
 
 ## Later
 

@@ -214,7 +214,13 @@ impl Player {
         // Loaded anew for another announcer or other choices of it.
         let voice_key =
             ddi_library::announcer::pool::voice_key(&key, &values, ddi_l10n::current().tag);
-        if self.menu.as_ref().is_none_or(|(m, _)| m.key() != voice_key) {
+        // Made again where its script was stopped by the clock alone
+        // (round SF: not held against it).
+        if self
+            .menu
+            .as_ref()
+            .is_none_or(|(m, load)| m.key() != voice_key || load.again())
+        {
             let load = crate::play::voice::VoiceLoad::start(
                 key,
                 crate::library::all_folders(),

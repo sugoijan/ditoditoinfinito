@@ -1304,9 +1304,13 @@ return pack
   anything outside the pack.
 - **Its budget:** Lua 5.1's globals and nothing that reaches outside
   (`ddi_lua`), 1,000,000 fuel, 4 MiB, strings of 64 KiB, its source at
-  most 64 KB, and where the shell gives a clock a quarter of a second
-  (the backstop behind the fuel; the shells give theirs and a seed of
-  their randomness for its tables' hashing, `script::set_host`).
+  most 64 KB, and where the shell gives a clock a backstop behind the
+  fuel (the shells give theirs and a seed of their randomness for its
+  tables' hashing, `script::set_host`): since round SF the fuel decides
+  on every device, a stop of the clock alone is not held against the
+  script (tried again at the next resolution), and the web runs it in
+  turns, desktop on its announcer thread (`docs/plans/lua.md`, "An
+  announcer's script").
   `math.random` has a fixed seed: the pool is a function of the files,
   the values, the game's language and the script.
 - **Checked in Rust:** every take's file one of the pack's, every event a

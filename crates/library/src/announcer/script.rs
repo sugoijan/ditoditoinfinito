@@ -43,16 +43,84 @@ use crate::path::RelPathBuf;
 pub const SCRIPT: &str = "announcer.lua";
 /// A script's source, at most, in bytes.
 pub const MAX_SOURCE: usize = 64 << 10;
-/// Fuel a script's one run may spend (about a quarter of a second of the
-/// slowest work at most).
+/// Fuel a script's one run may spend: what decides whether it runs, the
+/// same on every device (`docs/plans/lua.md`, "Slowness is not the
+/// skin's", round LT, applied to announcers in round SF). About a quarter
+/// of a second of the fork's dearest work (0.25 µs a fuel) on a desktop.
 pub const FUEL: u64 = 1_000_000;
 /// Bytes a script's VM may hold.
 pub const MEMORY: usize = 4 << 20;
 /// Its longest string.
 const STRING_LEN: usize = 64 << 10;
-/// Wall-clock seconds a run may take, where the shell gives a clock
-/// ([`set_host`]): the backstop behind the fuel.
-pub const DEADLINE: f64 = 0.25;
+/// Seconds a run on a thread that must not be held ([`Hold::Short`]: the
+/// UI's, where Options and the announcer studio read a pack) may take,
+/// where the shell gives a clock ([`set_host`]): what every run held
+/// before round SF, kept there so that a hostile script holds that thread
+/// no longer than it did. A stop of it is the clock's
+/// ([`Cause::Clock`]): never held against the script, and the next
+/// resolution tries it again.
+pub const HOLD: f64 = 0.25;
+
+/// Seconds of Lua a run that may take its time ([`Hold::Own`], a thread
+/// of its own; [`run_in_turns`], the host's turn between slices) may take
+/// whatever its fuel: only a far backstop, for a cost the fuel would not
+/// see. [`FUEL`] at the fork's dearest work is 0.25 s on a desktop and
+/// 25 s on a device a hundred times slower; an honest pack's script
+/// spends a small part of it. A stop of it is the clock's too.
+pub const BACKSTOP: f64 = 60.0;
+
+/// In turns ([`run_in_turns`]): the host's turn once a slice has run this
+/// long (a skin's load's, `ddi_noteskin::lua::LOAD_TURN`), or
+/// [`SLICE`] fuel, whichever first; the most such a run holds the host's
+/// thread at a time, and one step (a thousand fuel) over.
+pub const TURN: f64 = ddi_noteskin::lua::LOAD_TURN;
+
+/// In turns: the fuel of a slice at most (`ddi_noteskin::lua::LOAD_SLICE`).
+pub const SLICE: u64 = ddi_noteskin::lua::LOAD_SLICE;
+
+/// Why a run stopped, as far as holding it against the script goes: a
+/// skin's Lua's rule, `ddi_noteskin::stops` (`lua-strikes-v1`).
+pub use ddi_noteskin::stops::Cause;
+
+/// How long a run may hold its thread.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Hold {
+    /// A thread that must not be held: [`HOLD`] at most.
+    Short,
+    /// A thread of its own: its fuel decides, [`BACKSTOP`] behind it.
+    Own,
+}
+
+/// Why a script was refused, and by what.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Stop {
+    pub why: String,
+    pub cause: Cause,
+}
+
+impl Stop {
+    /// What the script is or did.
+    fn script(why: impl Into<String>) -> Stop {
+        Stop {
+            why: why.into(),
+            cause: Cause::Skin,
+        }
+    }
+
+    /// Whether the refusal is the script's (an error, its fuel, its
+    /// memory, what it built): it stands. A stop of the clock alone
+    /// ([`Cause::Clock`]) does not: its folders speak for that resolution
+    /// and the next tries the script again.
+    pub fn stands(&self) -> bool {
+        self.cause == Cause::Skin
+    }
+}
+
+impl std::fmt::Display for Stop {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(&self.why)
+    }
+}
 /// Takes a pool may hold, at most.
 pub const MAX_TAKES: usize = 8000;
 /// Lines a take may be said for, at most.
@@ -175,11 +243,50 @@ pub fn is_tag(s: &str) -> bool {
 }
 
 /// Runs `source` over the pack's sound files `files` (paths in it), its
-/// parameters' `values` and the game's language `game`; what it built,
-/// or why it was refused.
-pub fn run(source: &str, files: &[String], values: &Values, game: &str) -> Result<Scripted, String> {
+/// parameters' `values` and the game's language `game`, holding its
+/// thread as `hold` says; what it built, or why it was refused.
+pub fn run(
+    source: &str,
+    files: &[String],
+    values: &Values,
+    game: &str,
+    hold: Hold,
+) -> Result<Scripted, Stop> {
+    let clock = CLOCK.get().copied();
+    let mut now = move || clock.map_or(0.0, |c| c());
+    let now = clock.is_some().then_some(&mut now as &mut dyn FnMut() -> f64);
+    run_on(source, files, values, game, hold, now)
+}
+
+/// [`run`] in turns (round SF, as a skin's load runs where the host gives
+/// turns): a slice of [`SLICE`] fuel or [`TURN`] seconds, then `pause`
+/// (the host's turn) and the next, until it ends, its [`FUEL`] is spent
+/// or [`BACKSTOP`] passes. For the web's page, which must not be held.
+pub async fn run_in_turns<F: std::future::Future<Output = ()>>(
+    source: &str,
+    files: &[String],
+    values: &Values,
+    game: &str,
+    pause: impl FnMut() -> F,
+) -> Result<Scripted, Stop> {
+    let clock = CLOCK.get().copied();
+    let mut now = move || clock.map_or(0.0, |c| c());
+    let now = clock.is_some().then_some(&mut now as &mut dyn FnMut() -> f64);
+    run_turns_on(source, files, values, game, now, pause).await
+}
+
+/// The VM a run of `source` runs on, and its task started.
+fn begin(
+    source: &str,
+    files: &[String],
+    values: &Values,
+    game: &str,
+) -> Result<(Vm, ddi_lua::Task), Stop> {
     if source.len() > MAX_SOURCE {
-        return Err(format!("{SCRIPT} is longer than {} KB", MAX_SOURCE >> 10));
+        return Err(Stop::script(format!(
+            "{SCRIPT} is longer than {} KB",
+            MAX_SOURCE >> 10
+        )));
     }
     let mut vm = Vm::new(Settings {
         memory: MEMORY,
@@ -191,11 +298,11 @@ pub fn run(source: &str, files: &[String], values: &Values, game: &str) -> Resul
     });
     let prelude = vm
         .load("=announcer prelude", PRELUDE.as_bytes())
-        .map_err(|e| e.to_string())?;
+        .map_err(|e| Stop::script(e.to_string()))?;
     let script = vm
         .load(&format!("@{SCRIPT}"), source.as_bytes())
-        .map_err(|e| e.to_string())?;
-    let mut task = vm.start(&prelude, |ctx| {
+        .map_err(|e| Stop::script(e.to_string()))?;
+    let task = vm.start(&prelude, |ctx| {
         let list = Table::new(&ctx);
         for (i, f) in files.iter().enumerate() {
             let _ = list.set(ctx, i as i64 + 1, ctx.intern(f.as_bytes()));
@@ -216,43 +323,113 @@ pub fn run(source: &str, files: &[String], values: &Values, game: &str) -> Resul
             Value::String(ctx.intern(game.as_bytes())),
         ]
     });
-    let clock = CLOCK.get().copied();
-    let start = clock.map_or(0.0, |c| c());
-    let budget = Budget {
-        fuel: FUEL,
-        deadline: if clock.is_some() {
-            start + DEADLINE
-        } else {
-            f64::INFINITY
-        },
-    };
-    let mut now = || clock.map_or(0.0, |c| c());
-    match vm.run(&mut task, budget, &mut now) {
+    Ok((vm, task))
+}
+
+/// A run's end: what it built, or why it stopped.
+fn ended(
+    vm: &mut Vm,
+    task: &ddi_lua::Task,
+    outcome: Outcome,
+    files: &[String],
+) -> Result<Scripted, Stop> {
+    match outcome {
         Outcome::Done => {}
-        Outcome::Paused => return Err(format!("{SCRIPT} used too much fuel")),
-        Outcome::Failed(f) => return Err(f.to_string()),
+        Outcome::Paused => return Err(Stop::script(format!("{SCRIPT} used too much fuel"))),
+        Outcome::Failed(f) => {
+            return Err(Stop {
+                why: f.to_string(),
+                cause: Cause::of(&f),
+            });
+        }
     }
     let records: Vec<Vec<u8>> = {
         let results = task.results().to_vec();
-        vm.lua().enter(|ctx| {
-            let Some(Value::Table(t)) = results.first().map(|r| ctx.fetch(r)) else {
-                return Err("its prelude returned nothing".to_string());
-            };
-            let mut out = Vec::new();
-            for i in 1.. {
-                match t.get_value(ctx, i) {
-                    Value::Nil => break,
-                    Value::String(s) => out.push(s.as_bytes().to_vec()),
-                    _ => return Err("its prelude returned something else".to_string()),
+        vm.lua()
+            .enter(|ctx| {
+                let Some(Value::Table(t)) = results.first().map(|r| ctx.fetch(r)) else {
+                    return Err("its prelude returned nothing".to_string());
+                };
+                let mut out = Vec::new();
+                for i in 1.. {
+                    match t.get_value(ctx, i) {
+                        Value::Nil => break,
+                        Value::String(s) => out.push(s.as_bytes().to_vec()),
+                        _ => return Err("its prelude returned something else".to_string()),
+                    }
+                    if out.len() > MAX_TAKES + MAX_TAGS + 1 {
+                        return Err(format!("more than {MAX_TAKES} takes"));
+                    }
                 }
-                if out.len() > MAX_TAKES + MAX_TAGS + 1 {
-                    return Err(format!("more than {MAX_TAKES} takes"));
-                }
-            }
-            Ok(out)
-        })?
+                Ok(out)
+            })
+            .map_err(Stop::script)?
     };
-    read(&records, files)
+    read(&records, files).map_err(Stop::script)
+}
+
+/// [`run`] on the clock `now` (none: fuel alone).
+fn run_on(
+    source: &str,
+    files: &[String],
+    values: &Values,
+    game: &str,
+    hold: Hold,
+    now: Option<&mut dyn FnMut() -> f64>,
+) -> Result<Scripted, Stop> {
+    let (mut vm, mut task) = begin(source, files, values, game)?;
+    let mut zero = || 0.0;
+    let has_clock = now.is_some();
+    let now: &mut dyn FnMut() -> f64 = match now {
+        Some(n) => n,
+        None => &mut zero,
+    };
+    let limit = match hold {
+        Hold::Short => HOLD,
+        Hold::Own => BACKSTOP,
+    };
+    let deadline = if has_clock { now() + limit } else { f64::INFINITY };
+    let outcome = vm.run(&mut task, Budget { fuel: FUEL, deadline }, now);
+    ended(&mut vm, &task, outcome, files)
+}
+
+/// [`run_in_turns`] on the clock `now` (none: fuel alone, a turn every
+/// [`SLICE`]).
+async fn run_turns_on<F: std::future::Future<Output = ()>>(
+    source: &str,
+    files: &[String],
+    values: &Values,
+    game: &str,
+    now: Option<&mut dyn FnMut() -> f64>,
+    mut pause: impl FnMut() -> F,
+) -> Result<Scripted, Stop> {
+    let (mut vm, mut task) = begin(source, files, values, game)?;
+    let mut zero = || 0.0;
+    let has_clock = now.is_some();
+    let now: &mut dyn FnMut() -> f64 = match now {
+        Some(n) => n,
+        None => &mut zero,
+    };
+    let deadline = if has_clock { now() + BACKSTOP } else { f64::INFINITY };
+    let mut left = FUEL;
+    loop {
+        let pause_at = if has_clock { now() + TURN } else { f64::INFINITY };
+        let before = task.fuel_used();
+        let outcome = vm.run_until(
+            &mut task,
+            Budget {
+                fuel: left.min(SLICE),
+                deadline,
+            },
+            pause_at,
+            &mut *now,
+        );
+        left = left.saturating_sub(task.fuel_used().saturating_sub(before));
+        match outcome {
+            Outcome::Paused if left > 0 => pause().await,
+            outcome => return ended(&mut vm, &task, outcome, files),
+        }
+    }
 }
 
 /// The records a run handed back, read and checked.
@@ -383,4 +560,139 @@ fn take(
         tags: tags.to_vec(),
         weight,
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::cell::Cell;
+    use std::rc::Rc;
+
+    /// A clock of a slow device: 10 ms each time the VM looks at it (after
+    /// every step of a thousand fuel, 10 µs a fuel: forty times the
+    /// fork's dearest work).
+    fn slow() -> impl FnMut() -> f64 {
+        let mut t = 0.0;
+        move || {
+            t += 0.01;
+            t
+        }
+    }
+
+    const HONEST: &str = "local n = 0 for i = 1, 20000 do n = n + i end return Announcer.pack()";
+    const ENDLESS: &str = "while true do end";
+
+    /// Drives `f` to its end, each pause ready at once.
+    fn block_on<T>(f: impl std::future::Future<Output = T>) -> T {
+        let mut f = std::pin::pin!(f);
+        let mut cx = std::task::Context::from_waker(std::task::Waker::noop());
+        loop {
+            if let std::task::Poll::Ready(v) = f.as_mut().poll(&mut cx) {
+                return v;
+            }
+        }
+    }
+
+    /// A pause that counts the turns given.
+    fn counted(turns: &Rc<Cell<u32>>) -> impl FnMut() -> std::future::Ready<()> + use<> {
+        let turns = turns.clone();
+        move || {
+            turns.set(turns.get() + 1);
+            std::future::ready(())
+        }
+    }
+
+    /// Round SF (round LT's rule): on a slow device an honest script is
+    /// not refused by the clock: its fuel decides, the same everywhere,
+    /// on a thread of its own and in turns. On a thread that must not be
+    /// held the clock still stops it at [`HOLD`], and that stop is the
+    /// clock's: it does not stand, and the next resolution tries again.
+    #[test]
+    fn an_honest_script_on_a_slow_device_is_not_refused() {
+        let mut clock = slow();
+        let r = run_on(HONEST, &[], &Values::new(), "en", Hold::Own, Some(&mut clock));
+        assert!(r.is_ok(), "{r:?}");
+        assert!(clock() > HOLD, "it took the slow device longer than {HOLD} s");
+        let mut clock = slow();
+        let turns = Rc::new(Cell::new(0));
+        let r = block_on(run_turns_on(
+            HONEST,
+            &[],
+            &Values::new(),
+            "en",
+            Some(&mut clock),
+            counted(&turns),
+        ));
+        assert!(r.is_ok(), "{r:?}");
+        assert!(turns.get() > 1, "the host had its turns");
+        let mut clock = slow();
+        let stop = run_on(HONEST, &[], &Values::new(), "en", Hold::Short, Some(&mut clock))
+            .unwrap_err();
+        assert_eq!(stop.cause, Cause::Clock, "{stop:?}");
+        assert!(!stop.stands());
+    }
+
+    /// Round SF: a script that loops forever is stopped by its fuel, the
+    /// same on every device, and that refusal stands. On a thread of its
+    /// own it holds it for its whole fuel; in turns, no slice runs more
+    /// than [`SLICE`] fuel (the most it holds the host's thread at a time:
+    /// that, or [`TURN`] and a step, whichever first), [`FUEL`] /
+    /// [`SLICE`] slices in all; on a thread that must not be held, the
+    /// sooner of its fuel and [`HOLD`] (on a slow device the clock's, as
+    /// before). The times printed are this machine's
+    /// (`-- --nocapture`).
+    #[test]
+    fn a_script_that_loops_forever_is_stopped_by_its_fuel() {
+        let started = std::time::Instant::now();
+        let mut real = move || started.elapsed().as_secs_f64();
+        let t0 = real();
+        let stop = run_on(ENDLESS, &[], &Values::new(), "en", Hold::Own, Some(&mut real))
+            .unwrap_err();
+        let own = real() - t0;
+        assert_eq!(stop, Stop::script(format!("{SCRIPT} used too much fuel")));
+        assert!(stop.stands());
+        let t0 = real();
+        let stop = run_on(ENDLESS, &[], &Values::new(), "en", Hold::Short, Some(&mut real))
+            .unwrap_err();
+        let short = real() - t0;
+        assert!(stop.stands() || stop.cause == Cause::Clock, "{stop:?}");
+        // In turns: the longest a turn held the thread, by the clock.
+        let turns = Rc::new(Cell::new(0));
+        let longest = Rc::new(Cell::new(0.0f64));
+        let last = Rc::new(Cell::new(real()));
+        let pause = {
+            let (turns, longest, last) = (turns.clone(), longest.clone(), last.clone());
+            move || {
+                let t = started.elapsed().as_secs_f64();
+                longest.set(longest.get().max(t - last.get()));
+                last.set(t);
+                turns.set(turns.get() + 1);
+                std::future::ready(())
+            }
+        };
+        let t0 = real();
+        let stop = block_on(run_turns_on(
+            ENDLESS,
+            &[],
+            &Values::new(),
+            "en",
+            Some(&mut real),
+            pause,
+        ))
+        .unwrap_err();
+        let in_turns = real() - t0;
+        assert!(stop.stands(), "{stop:?}");
+        assert!(turns.get() as u64 >= FUEL / SLICE - 1, "{} turns", turns.get());
+        // Without a clock a turn is its slice of fuel: exactly FUEL / SLICE.
+        let turns = Rc::new(Cell::new(0));
+        let stop = block_on(run_turns_on(ENDLESS, &[], &Values::new(), "en", None, counted(&turns)))
+            .unwrap_err();
+        assert!(stop.stands());
+        assert_eq!(u64::from(turns.get()), FUEL / SLICE - 1);
+        eprintln!(
+            "an endless script: {own:.3} s on a thread of its own, {short:.3} s on one that \
+             must not be held, {in_turns:.3} s in turns, the longest turn {:.4} s",
+            longest.get()
+        );
+    }
 }

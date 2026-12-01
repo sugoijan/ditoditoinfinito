@@ -47,6 +47,9 @@ enum Arrived {
     /// its tail (`ddi_library::announcer::tail`, measured on the thread).
     Sound(Line, String, Sound, f64),
     Failed(String),
+    /// Its script was stopped by the clock alone (round SF): not held
+    /// against it; a voice kept for later is made again.
+    Again,
 }
 
 /// The tail of an announcer's `sound` as decoded: the seconds after its
@@ -66,6 +69,8 @@ pub struct VoiceLoad {
     rx: Receiver<Arrived>,
     /// The thread ended and all it sent was taken in.
     done: bool,
+    /// [`Arrived::Again`] came: [`VoiceLoad::again`].
+    again: bool,
 }
 
 /// Tests: the decode thread waits this long before it begins, as a
@@ -117,9 +122,18 @@ impl VoiceLoad {
                     return;
                 };
                 let bags: &Mutex<Bags> = test_bags.as_deref().unwrap_or(&BAGS);
-                let (kept, refused) = a.kept.resolve_said(&values, &game);
-                if let Some(why) = refused {
-                    eprintln!("announcer {key}: its script stopped: {why}; its folders speak");
+                // A thread of its own: the script's fuel decides, the
+                // clock a far backstop (round SF, `script::Hold::Own`).
+                let (kept, stop) = a.kept.resolve_holding(
+                    &values,
+                    &game,
+                    ddi_library::announcer::script::Hold::Own,
+                );
+                if let Some(stop) = stop {
+                    eprintln!("announcer {key}: its script stopped: {stop}; its folders speak");
+                    if !stop.stands() {
+                        let _ = tx.send(Arrived::Again);
+                    }
                 }
                 let wanted = match bags.lock() {
                     Ok(mut bags) => of.wanted(&kept, &mut bags),
@@ -164,6 +178,7 @@ impl VoiceLoad {
             voice: Default::default(),
             rx,
             done: false,
+            again: false,
         }
     }
 
@@ -176,6 +191,7 @@ impl VoiceLoad {
                     self.voice.borrow_mut().add_from(line, &file, sound, tail)
                 }
                 Ok(Arrived::Failed(e)) => eprintln!("announcer: {e}"),
+                Ok(Arrived::Again) => self.again = true,
                 Err(mpsc::TryRecvError::Empty) => break,
                 Err(mpsc::TryRecvError::Disconnected) => {
                     self.done = true;
@@ -189,6 +205,12 @@ impl VoiceLoad {
     /// taken in by [`VoiceLoad::poll`].
     pub fn done(&self) -> bool {
         self.done
+    }
+
+    /// Its announcer's script was stopped by the clock alone (round SF):
+    /// a voice kept for later (song select's) is to be made again.
+    pub fn again(&self) -> bool {
+        self.again
     }
 }
 

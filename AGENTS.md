@@ -389,7 +389,9 @@ Rust and the browser are implementation details, not advertised features.
   choices to the lines the session speaks, `announcer/pool.rs`; a
   pack's `announcer.lua` run once at load on the sandboxed Lua to build
   that pool (reuse, tags, weights; refused whole for its folders when it
-  fails), `announcer/script.rs`;
+  fails; its fuel deciding on every device, a stop of the clock alone
+  never held against it, in turns on the web's page, round SF,
+  `script::Hold`, `run_in_turns`), `announcer/script.rs`;
   `docs/plans/announcers.md`; every line,
   when it speaks and what it falls back to, for pack authors:
   `docs/announcer-lines.md`; the announcer studio's drafts, takes

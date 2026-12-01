@@ -107,15 +107,24 @@ fn game_language() -> &'static str {
     ddi_l10n::current().tag
 }
 
-/// Announcer `key` resolved with the player's choices for it; a script
-/// refused is said in the log (its folders speak instead).
-fn resolved(kept: &Kept, key: &str) -> Kept {
+/// Announcer `key` resolved with the player's choices for it, its script
+/// run in turns (round SF: the page is never held more than a turn,
+/// `script::TURN`, and its fuel decides, not this device's speed); a
+/// script refused is said in the log (its folders speak instead), and
+/// whether the stop was the clock's alone (`true`: not held against it,
+/// a resolution kept for later is made again).
+async fn resolved(kept: &Kept, key: &str) -> (Kept, bool) {
     let values = crate::settings::Settings::load().announcer_params(key);
-    let (kept, refused) = kept.resolve_said(&values, game_language());
-    if let Some(why) = refused {
+    let (kept, stop) = kept
+        .resolve_in_turns(&values, game_language(), || {
+            gloo::timers::future::TimeoutFuture::new(0)
+        })
+        .await;
+    let clock = stop.as_ref().is_some_and(|s| !s.stands());
+    if let Some(why) = stop {
         web_sys::console::warn_1(&format!("announcer {key}: its script stopped: {why}").into());
     }
-    kept
+    (kept, clock)
 }
 
 /// The key the chosen announcer's voice is known by now (`None`: Off).
@@ -169,24 +178,28 @@ enum Source {
 /// Announcer `key`'s record as the player's choices resolve it (only
 /// the sounds of the language chosen in its lines), and where its sounds
 /// are.
-async fn open(key: &str) -> Result<(Kept, Source), String> {
+/// And whether its script's stop was the clock's alone ([`resolved`]).
+async fn open(key: &str) -> Result<(Kept, Source, bool), String> {
     if is_bundled(key) {
         let b = bundled()
             .await?
             .into_iter()
             .find(|b| b.kept.key() == key)
             .ok_or_else(|| format!("no announcer {key}"))?;
+        let (kept, clock) = resolved(&b.kept, key).await;
         return Ok((
-            resolved(&b.kept, key),
+            kept,
             Source::Bundled {
                 path: b.path,
                 hashes: b.hashes,
             },
+            clock,
         ));
     }
     let db = Db::open().await?;
     let kept = kept(&db, key).await?;
-    Ok((resolved(&kept, key), Source::Stored(db)))
+    let (kept, clock) = resolved(&kept, key).await;
+    Ok((kept, Source::Stored(db), clock))
 }
 
 /// The bytes of announcer `key`'s sound `path` (a path of
@@ -244,7 +257,16 @@ pub(crate) fn load_voice(
 ) {
     wasm_bindgen_futures::spawn_local(async move {
         let started = async {
-            let (kept, source) = open(&key).await?;
+            let (kept, source, clock) = open(&key).await?;
+            // Round SF: song select's voice made on a script the clock
+            // alone stopped is made again at its next line.
+            if clock && of == For::Menu {
+                MENU.with_borrow_mut(|m| {
+                    if let Some(m) = m.as_mut().filter(|m| Rc::ptr_eq(&m.alive, &alive)) {
+                        m.again = true;
+                    }
+                });
+            }
             let wanted = BAGS.with_borrow_mut(|b| of.wanted(&kept, b));
             loaded(&kept, of, &wanted);
             voice
@@ -357,6 +379,9 @@ struct Menu {
     alive: Rc<Cell<bool>>,
     /// The lines spoken (`__DDI_DEBUG.menuAnnouncer`).
     spoken: Vec<String>,
+    /// Its script's stop was the clock's alone: made again at the next
+    /// line (round SF).
+    again: bool,
 }
 
 /// Seconds on the clock song select's lines are timed on.
@@ -406,7 +431,10 @@ pub(crate) fn announce(line: Line) {
     let Some((key, voice_key)) = chosen_voice_key(&settings) else {
         return;
     };
-    let fresh = MENU.with_borrow(|m| m.as_ref().is_none_or(|m| m.voice.key() != voice_key));
+    let fresh = MENU.with_borrow(|m| {
+        m.as_ref()
+            .is_none_or(|m| m.voice.key() != voice_key || m.again)
+    });
     if fresh {
         let voice = SharedVoice::default();
         let alive = Rc::new(Cell::new(true));
@@ -415,6 +443,7 @@ pub(crate) fn announce(line: Line) {
                 voice: MenuVoice::new(voice_key.clone(), voice.clone()),
                 alive: alive.clone(),
                 spoken: Vec::new(),
+                again: false,
             })
         });
         if let Some(old) = old {
@@ -542,7 +571,7 @@ pub(crate) fn speak_sample(key: &str, volume: f32, share: f32) -> Result<Sample,
     let decoder = audio.borrow().decoder();
     wasm_bindgen_futures::spawn_local(async move {
         let spoke = async {
-            let (kept, source) = open(&key).await?;
+            let (kept, source, _) = open(&key).await?;
             let pick = (js_sys::Math::random() * 1e9) as usize;
             let path = kept
                 .sample(pick)
