@@ -166,8 +166,8 @@ studio-unsorted-help = { $platform ->
 studio-section-select = 選曲画面
 studio-section-play = プレイ中
 studio-section-results = リザルト画面
-studio-section-battle = マルチプレイの対戦
-studio-section-battle-note = マルチプレイの対戦でのみ再生されます。ここで聞ける場面はまだありません。パックにない場合、その場面は画面に小さく表示されます。
+studio-section-battle = バトルで
+studio-section-battle-note = バトルでのみ再生されます。ここで聞ける場面はまだありません。パックにない場合、その場面は画面に小さく表示されます。
 
 studio-line-ready = 準備
 studio-line-here-we-go = スタート
@@ -368,7 +368,7 @@ studio-picker-line-select = { $line } · 選曲画面
 studio-picker-line-play = { $line } · プレイ中
 
 studio-picker-line-results = { $line } · リザルト画面
-studio-picker-line-battle = { $line } · マルチプレイ
+studio-picker-line-battle = { $line } · バトル
 
 studio-picker-note = セリフを選んでいる間、「{ $file }」を再生します。
 
@@ -468,7 +468,7 @@ studio-stage-back = スタジオに戻る
 
 studio-stage-said = ［{ $line }］
 
-studio-caption-start = スタートメニュー：シングルプレイを選びます。
+studio-caption-start = スタートメニュー：フリープレイを選びます。
 studio-caption-select-intro = 選曲画面が表示されます。
 studio-caption-select-new = 一度もプレイしていない（ベストのない）譜面を選びます。
 studio-caption-select-hard = 以前プレイした、レベル10以上の譜面を選びます。

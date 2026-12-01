@@ -1,11 +1,12 @@
 ## The start menu: the game's title over a column of choices, each a wide
 ## button about 380 px wide (the width of about 30 Latin letters).
 
-# Plays alone: opens the song list.
-start-singleplayer = Singleplayer
+# Plays alone: opens the song list. The mode's name, Freeplay, one word.
+start-singleplayer = Freeplay
 
-# Playing together: opens the multiplayer menu.
-start-multiplayer-open = Multiplayer
+# Playing together: opens the Battle home. The mode's name, Battle
+# ("multiplayer" stays a describing word in sentences).
+start-multiplayer-open = Battle
 
 start-options = Settings
 

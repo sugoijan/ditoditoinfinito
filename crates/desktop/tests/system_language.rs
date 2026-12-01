@@ -55,7 +55,7 @@ fn a_japanese_system_gets_japanese_and_old_settings_are_put_back_once() {
         window("ja-JP, en-US"),
         ("ja", Words::English, CursorStyle::PointerTip)
     );
-    assert_eq!(ddi_l10n::msg::start::singleplayer().as_str(), "シングルプレイ");
+    assert_eq!(ddi_l10n::msg::start::singleplayer().as_str(), "フリープレイ");
     assert_eq!(
         ddi_desktop::shell::system_languages(),
         ["ja-JP", "en-US"]

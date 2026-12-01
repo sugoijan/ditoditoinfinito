@@ -163,7 +163,7 @@ options-about-songs = { $platform ->
    *[desktop] The countdown before a song, more charts, and where songs come from
 }
 # Opponents' fields, a room's songs ahead and a host's Twitch chat.
-options-section-multiplayer = Multiplayer
+options-section-multiplayer = Battle
 options-about-multiplayer = During a stage, a room's songs, and Twitch chat
 # Show advanced settings, the language, the menus, the play history,
 # Twitch access, the privacy note, the resets and troubleshooting.
@@ -638,8 +638,8 @@ options-dancing-hand-description = A hand dances along to charts in Single, Solo
 # Under the dancing hand's row while it is on: whether the hand also
 # dances behind the field in a multiplayer stage. On or Off; Off by
 # default.
-options-dancing-hand-multiplayer = Dancing hand in multiplayer
-options-dancing-hand-multiplayer-description = Whether the hand also dances in a multiplayer stage, behind your field. Off saves the work of preparing it while the others' fields keep you busy.
+options-dancing-hand-multiplayer = Dancing hand in Battle
+options-dancing-hand-multiplayer-description = Whether the hand also dances in a Battle stage, behind your field. Off saves the work of preparing it while the others' fields keep you busy.
 
 # How many of the other players' small fields show beside your own in a
 # multiplayer stage: every one that fits at a readable size, or eight at
@@ -647,7 +647,7 @@ options-dancing-hand-multiplayer-description = Whether the hand also dances in a
 options-opponent-fields = Opponents' fields
 options-opponent-fields-all = As many as fit
 options-opponent-fields-eight = Up to eight
-options-opponent-fields-description = In a multiplayer stage, a small field for every opponent the screen has room for, or eight at most: those attacking you or attacked by you and your nearest rivals. Up to eight is lighter for the computer in a large room.
+options-opponent-fields-description = In a Battle stage, a small field for every opponent the screen has room for, or eight at most: those attacking you or attacked by you and your nearest rivals. Up to eight is lighter for the computer in a large room.
 
 # Options → Multiplayer: how much of a room host's Twitch chat shows behind
 # the fields during a play on this device (Off, Emotes, Emotes and
@@ -658,7 +658,7 @@ options-twitch-chat-messages = Emotes and messages
 # Its description, for someone who has never seen the feature: what it
 # shows, whose chat, that the host chooses and each device chooses for
 # itself, the permission on Twitch and where it is disconnected.
-options-twitch-chat-description = In an online room whose host shows their Twitch chat, it moves behind the fields during play; never in singleplayer. Reading chat needs your Twitch permission, asked when you turn this on while signed in; Settings → General disconnects it.
+options-twitch-chat-description = In an online room whose host shows their Twitch chat, it moves behind the fields during play; never in Freeplay. Reading chat needs your Twitch permission, asked when you turn this on while signed in; Settings → General disconnects it.
 # Its description where it is on but this device's Twitch access does not
 # allow reading chat (never allowed, disconnected, or ended by Twitch).
 options-twitch-chat-no-access = Your Twitch access does not allow reading chat, so no chat shows. Turn this Off and on again to allow it on Twitch.

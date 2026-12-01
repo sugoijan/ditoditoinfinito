@@ -54,7 +54,7 @@ options-about-songs = { $platform ->
     [web] 曲が始まる前のカウントダウン、追加する譜面
    *[desktop] 曲が始まる前のカウントダウン、追加する譜面、曲の入手元
 }
-options-section-multiplayer = マルチプレイ
+options-section-multiplayer = バトル
 options-about-multiplayer = ステージ中の表示、ルームの曲、Twitchチャット
 options-section-general = 一般
 options-about-general = 言語、メニュー、データとプライバシー、トラブルシューティング
@@ -319,16 +319,16 @@ options-show-deltas = タイミング誤差の表示
 options-show-deltas-description = 各判定が何ミリ秒早かったか遅かったかを表示します。
 options-dancing-hand = 踊る手
 options-dancing-hand-description = シングル、ソロ、Pumpシングル、Techno 8パネル、5key、7key、9Bkeyの譜面に合わせて手が踊ります（おにぎりは中央のタイル）。同時押しはホールドを含めて最大2つです。
-options-dancing-hand-multiplayer = マルチプレイでの踊る手
-options-dancing-hand-multiplayer-description = マルチプレイのステージでも、自分のフィールドの後ろで手が踊るかどうか。オフにすると、ほかのプレイヤーのフィールドを表示しているあいだ、手を準備する処理を省けます。
+options-dancing-hand-multiplayer = バトルでの踊る手
+options-dancing-hand-multiplayer-description = バトルのステージでも、自分のフィールドの後ろで手が踊るかどうか。オフにすると、ほかのプレイヤーのフィールドを表示しているあいだ、手を準備する処理を省けます。
 options-opponent-fields = 対戦相手のフィールド
 options-opponent-fields-all = 入るだけ
 options-opponent-fields-eight = 8人まで
-options-opponent-fields-description = マルチプレイのステージで、画面に入るだけの対戦相手それぞれに小さなフィールドを表示するか、最大8人（自分を攻撃している人、自分が攻撃した人、順位の近いライバル）にするか。大人数のルームでは「8人まで」のほうがコンピューターの負担が軽くなります。
+options-opponent-fields-description = バトルのステージで、画面に入るだけの対戦相手それぞれに小さなフィールドを表示するか、最大8人（自分を攻撃している人、自分が攻撃した人、順位の近いライバル）にするか。大人数のルームでは「8人まで」のほうがコンピューターの負担が軽くなります。
 options-twitch-chat = ルームでのTwitchチャット
 options-twitch-chat-emotes = エモート
 options-twitch-chat-messages = エモートとメッセージ
-options-twitch-chat-description = ホストがTwitchチャットを表示しているオンラインルームで、プレイ中にフィールドの後ろをチャットが流れます。シングルプレイでは表示されません。チャットを読むにはTwitchでの許可が必要で、サインイン中にオンにすると求められます。Twitchとの接続は「設定 → 一般」で切断できます。
+options-twitch-chat-description = ホストがTwitchチャットを表示しているオンラインルームで、プレイ中にフィールドの後ろをチャットが流れます。フリープレイでは表示されません。チャットを読むにはTwitchでの許可が必要で、サインイン中にオンにすると求められます。Twitchとの接続は「設定 → 一般」で切断できます。
 options-twitch-chat-no-access = Twitchアクセスがチャットの読み取りを許可していないため、チャットは表示されません。一度オフにしてからオンにすると、Twitchで許可できます。
 options-chat-style = チャットの表示
 options-chat-style-across = 横に流れる

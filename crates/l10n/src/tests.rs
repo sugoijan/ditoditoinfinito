@@ -157,13 +157,13 @@ fn writes(pattern: &fluent_syntax::ast::Pattern<&str>, name: &str) -> bool {
 #[test]
 fn messages_are_spoken_in_the_current_language() {
     set_language("en");
-    assert_eq!(msg::start::singleplayer().as_str(), "Singleplayer");
+    assert_eq!(msg::start::singleplayer().as_str(), "Freeplay");
     assert_eq!(
         msg::options::language_system("English").as_str(),
         "As the system (English)"
     );
     set_language("ja");
-    assert_eq!(msg::start::singleplayer().as_str(), "シングルプレイ");
+    assert_eq!(msg::start::singleplayer().as_str(), "フリープレイ");
     assert_eq!(
         msg::common::hint_move("↑↓").as_str(),
         "↑↓ 移動",
@@ -178,8 +178,8 @@ fn messages_are_spoken_in_the_current_language() {
 fn pseudo_languages_mark_messages_and_data() {
     set_language("qps-ploc");
     let text = msg::start::singleplayer();
-    // 12 letters, 5 more as padding.
-    assert_eq!(text.as_str(), "«Šíñĝļépļáýéŕ~~~~~»");
+    // 8 letters, 4 more as padding.
+    assert_eq!(text.as_str(), "«Fŕéépļáý~~~~»");
     // A variable's value is data: as given, inside the message.
     assert_eq!(msg::common::hint_move("↑↓").as_str(), "«↑↓ Móvé~~~»");
     assert_eq!(UiText::data("Song").as_str(), "‹Song›");

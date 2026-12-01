@@ -9,11 +9,11 @@
 ## the footer's right holds the account (sign in, or the name).
 
 # The page's title beside its back icon on a phone (about 20 letters).
-room-home-title = Multiplayer
+room-home-title = Battle
 
 # The page's name in its header, in small capitals: written in capitals
 # where the language has them.
-room-home-heading = MULTIPLAYER
+room-home-heading = BATTLE
 
 # A button: automatic public rooms, not made yet: the button is grayed
 # out.
@@ -1353,7 +1353,7 @@ room-link-left = You left this room.
 # Round BM: the text of the notice titled by one of the two lines above
 # (the room closed, or the player no member any more): its one button,
 # OK, goes to the multiplayer home.
-room-ended-body = You'll go back to the multiplayer home.
+room-ended-body = You'll go back to the Battle home.
 
 # Feedback round AA: the status line, and the notice's title, on a room's
 # page opened by someone not signed in here (the room's page address
@@ -2497,7 +2497,7 @@ room-host-twitch-messages = Emotes and messages
 room-host-twitch-whose = { $login }'s Twitch bans and chat apply.
 # Round TW7: under those rows, always: what Show my Twitch chat does, for a
 # host who has never seen it (each player still chooses on their device).
-room-host-twitch-chat-about = Show my Twitch chat: your channel's chat moves behind the fields during each stage, for the players who turn on Twitch chat in rooms on their own device (Settings → Multiplayer).
+room-host-twitch-chat-about = Show my Twitch chat: your channel's chat moves behind the fields during each stage, for the players who turn on Twitch chat in rooms on their own device (Settings → Battle).
 # Round RD: under those rows, always: the next room this person makes
 # starts with the two rows as they leave them here.
 room-host-twitch-remembered = The next room you make starts with these two as you leave them.

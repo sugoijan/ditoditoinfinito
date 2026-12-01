@@ -3532,7 +3532,7 @@ fn moved_screens_show_no_text_written_in_code() {
         h.run(0.5);
         let texts = h.texts();
         assert!(
-            texts.iter().any(|t| t.starts_with("«Šíñĝļépļáýéŕ")),
+            texts.iter().any(|t| t.starts_with("«Fŕéépļáý")),
             "{texts:?}"
         );
         let left: Vec<&String> = texts.iter().filter(|t| in_code(t)).collect();
@@ -3786,13 +3786,13 @@ fn a_new_language_rebuilds_the_screens_in_place() {
     let mut h = harness();
     h.push(sample::start_screen(&env, true));
     h.run(0.5);
-    assert!(h.texts().iter().any(|t| t == "Singleplayer"));
+    assert!(h.texts().iter().any(|t| t == "Freeplay"));
     ddi_l10n::set_language("ja");
     h.ui.rebuild_all();
     h.run(0.1);
     let texts = h.texts();
-    assert!(texts.iter().any(|t| t == "シングルプレイ"), "{texts:?}");
-    assert!(!texts.iter().any(|t| t == "Singleplayer"), "{texts:?}");
+    assert!(texts.iter().any(|t| t == "フリープレイ"), "{texts:?}");
+    assert!(!texts.iter().any(|t| t == "Freeplay"), "{texts:?}");
     ddi_l10n::set_language("en");
 }
 

@@ -341,8 +341,8 @@ studio-section-results = On the results screen
 # The lines heard only in multiplayer battles (against other players or
 # CPUs), then a note under the heading: the studio has no scene for them
 # yet, so their Hear buttons are missing.
-studio-section-battle = In multiplayer battles
-studio-section-battle-note = Heard only in multiplayer battles. There is no scene to hear them in here yet; where a pack has none of these, the game shows the moment quietly on screen.
+studio-section-battle = In Battle
+studio-section-battle-note = Heard only in Battle. There is no scene to hear them in here yet; where a pack has none of these, the game shows the moment quietly on screen.
 
 ## The lines' names: a zone's heading, a choice in the line picker, the
 ## scene's heading in quotes ("“Ready”"). Short: about 28 letters. Most
@@ -684,7 +684,7 @@ studio-picker-line-results = { $line } · Results screen
 
 # Variables:
 #   $line (String) - the line's name (studio-line-…)
-studio-picker-line-battle = { $line } · Multiplayer
+studio-picker-line-battle = { $line } · Battle
 
 # Under the title.
 # Variables:
@@ -954,7 +954,7 @@ studio-stage-said = [{ $line }]
 ## The scenes' captions: what happens on the screen shown, a sentence under
 ## the picture (one line, cut with "…" where it runs long).
 
-studio-caption-start = The start menu: Singleplayer is chosen.
+studio-caption-start = The start menu: Freeplay is chosen.
 studio-caption-select-intro = Song select comes in.
 studio-caption-select-new = A chart never played (no best on it) is chosen.
 studio-caption-select-hard = A chart of level 10 or more, played before, is chosen.

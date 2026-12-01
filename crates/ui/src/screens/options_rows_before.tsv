@@ -86,7 +86,7 @@ full-Web-ddi	Advanced	simplify_center	Advanced	Without center	Off|Where missing|
 full-Web-ddi	Advanced	convert_pump_single	Advanced	Pump on 5 keys	Off|On	1	Some(1)	7f9003151d15a81f	in Song list
 full-Web-ddi	Advanced	convert_five_keys	Advanced	5 keys on Pump	Off|On	1	Some(1)	df5931905fbe08e3	in Song list
 full-Web-ddi	Advanced	opponent_fields	Advanced	Opponents' fields	As many as fit|Up to eight	0	Some(0)	cdcb67d9d157876f	in Multiplayer
-full-Web-ddi	Advanced	dancing_hand_multiplayer	Advanced	Dancing hand in multiplayer	Off|On	0	Some(0)	7e3d2695df5b1ab5	in Multiplayer
+full-Web-ddi	Advanced	dancing_hand_multiplayer	Advanced	Dancing hand in Battle	Off|On	0	Some(0)	7e3d2695df5b1ab5	in Multiplayer
 full-Web-ddi	Advanced	room_ahead	Basic	Room songs ahead	Everything|Likely next|Off	0	Some(0)	a22f8ee9227b2cb2	in Multiplayer
 full-Web-ddi	Advanced	twitch_chat	Basic	Twitch chat in rooms	Off|Emotes|Emotes and messages	2	Some(0)	4750939466761cf5	in Multiplayer
 full-Web-ddi	Advanced	chat_style	Advanced	Chat style	Across|Falling	0	Some(0)	e9c1e3056f548d7e	in Multiplayer
@@ -267,7 +267,7 @@ full-Web-itg	Advanced	simplify_center	Advanced	Without center	Off|Where missing|
 full-Web-itg	Advanced	convert_pump_single	Advanced	Pump on 5 keys	Off|On	1	Some(1)	ec92aca6c9e4b7f6	in Song list
 full-Web-itg	Advanced	convert_five_keys	Advanced	5 keys on Pump	Off|On	1	Some(1)	468cebd19be6efda	in Song list
 full-Web-itg	Advanced	opponent_fields	Advanced	Opponents' fields	As many as fit|Up to eight	0	Some(0)	cc7c694533f4f6a6	in Multiplayer
-full-Web-itg	Advanced	dancing_hand_multiplayer	Advanced	Dancing hand in multiplayer	Off|On	0	Some(0)	db06540f05a80878	in Multiplayer
+full-Web-itg	Advanced	dancing_hand_multiplayer	Advanced	Dancing hand in Battle	Off|On	0	Some(0)	db06540f05a80878	in Multiplayer
 full-Web-itg	Advanced	room_ahead	Basic	Room songs ahead	Everything|Likely next|Off	0	Some(0)	3ca8d0744d0c53b3	in Multiplayer
 full-Web-itg	Advanced	twitch_chat	Basic	Twitch chat in rooms	Off|Emotes|Emotes and messages	2	Some(0)	401d770f12eb9df2	in Multiplayer
 full-Web-itg	Advanced	chat_style	Advanced	Chat style	Across|Falling	0	Some(0)	f2f933adef09224f	in Multiplayer
@@ -442,7 +442,7 @@ full-Desktop-ddi	Advanced	convert_five_keys	Advanced	5 keys on Pump	Off|On	1	Som
 full-Desktop-ddi	Advanced	folders.0	Basic	Songs	Remove	0	None	-	in Song list
 full-Desktop-ddi	Advanced	folders.add	Basic	Song folders	Add…|Read again	0	None	-	in Song list
 full-Desktop-ddi	Advanced	opponent_fields	Advanced	Opponents' fields	As many as fit|Up to eight	0	Some(0)	cdcb67d9d157876f	in Multiplayer
-full-Desktop-ddi	Advanced	dancing_hand_multiplayer	Advanced	Dancing hand in multiplayer	Off|On	0	Some(0)	7e3d2695df5b1ab5	in Multiplayer
+full-Desktop-ddi	Advanced	dancing_hand_multiplayer	Advanced	Dancing hand in Battle	Off|On	0	Some(0)	7e3d2695df5b1ab5	in Multiplayer
 full-Desktop-ddi	Advanced	room_ahead	Basic	Room songs ahead	Everything|Likely next|Off	0	Some(0)	a22f8ee9227b2cb2	in Multiplayer
 full-Desktop-ddi	Advanced	twitch_chat	Basic	Twitch chat in rooms	Off|Emotes|Emotes and messages	2	Some(0)	4750939466761cf5	in Multiplayer
 full-Desktop-ddi	Advanced	chat_style	Advanced	Chat style	Across|Falling	0	Some(0)	e9c1e3056f548d7e	in Multiplayer
@@ -622,7 +622,7 @@ full-Desktop-itg	Advanced	convert_five_keys	Advanced	5 keys on Pump	Off|On	1	Som
 full-Desktop-itg	Advanced	folders.0	Basic	Songs	Remove	0	None	-	in Song list
 full-Desktop-itg	Advanced	folders.add	Basic	Song folders	Add…|Read again	0	None	-	in Song list
 full-Desktop-itg	Advanced	opponent_fields	Advanced	Opponents' fields	As many as fit|Up to eight	0	Some(0)	cc7c694533f4f6a6	in Multiplayer
-full-Desktop-itg	Advanced	dancing_hand_multiplayer	Advanced	Dancing hand in multiplayer	Off|On	0	Some(0)	db06540f05a80878	in Multiplayer
+full-Desktop-itg	Advanced	dancing_hand_multiplayer	Advanced	Dancing hand in Battle	Off|On	0	Some(0)	db06540f05a80878	in Multiplayer
 full-Desktop-itg	Advanced	room_ahead	Basic	Room songs ahead	Everything|Likely next|Off	0	Some(0)	3ca8d0744d0c53b3	in Multiplayer
 full-Desktop-itg	Advanced	twitch_chat	Basic	Twitch chat in rooms	Off|Emotes|Emotes and messages	2	Some(0)	401d770f12eb9df2	in Multiplayer
 full-Desktop-itg	Advanced	chat_style	Advanced	Chat style	Across|Falling	0	Some(0)	f2f933adef09224f	in Multiplayer
@@ -783,7 +783,7 @@ new-Web	Advanced	simplify_center	Advanced	Without center	Off|Where missing|All	1
 new-Web	Advanced	convert_pump_single	Advanced	Pump on 5 keys	Off|On	1	Some(1)	605532035763c54e	in Song list
 new-Web	Advanced	convert_five_keys	Advanced	5 keys on Pump	Off|On	1	Some(1)	c2636ba7119a1f7a	in Song list
 new-Web	Advanced	opponent_fields	Advanced	Opponents' fields	As many as fit|Up to eight	0	Some(0)	4113bf9212fc3ee6	in Multiplayer
-new-Web	Advanced	dancing_hand_multiplayer	Advanced	Dancing hand in multiplayer	Off|On	0	Some(0)	47c0775c8dde81e0	in Multiplayer
+new-Web	Advanced	dancing_hand_multiplayer	Advanced	Dancing hand in Battle	Off|On	0	Some(0)	47c0775c8dde81e0	in Multiplayer
 new-Web	Advanced	room_ahead	Basic	Room songs ahead	Everything|Likely next|Off	0	Some(0)	41e12dafae2d76b9	in Multiplayer
 new-Web	Advanced	twitch_chat	Basic	Twitch chat in rooms	Off|Emotes|Emotes and messages	0	Some(0)	a1168a54a730c9ef	in Multiplayer
 new-Web	Advanced	show_advanced	Basic	Show advanced settings	Off|On	0	Some(0)	25a723ddd51c36a1	in Interface
@@ -932,7 +932,7 @@ new-Desktop	Advanced	convert_five_keys	Advanced	5 keys on Pump	Off|On	1	Some(1)	
 new-Desktop	Advanced	folders.0	Basic	Songs	Remove	0	None	-	in Song list
 new-Desktop	Advanced	folders.add	Basic	Song folders	Add…|Read again	0	None	-	in Song list
 new-Desktop	Advanced	opponent_fields	Advanced	Opponents' fields	As many as fit|Up to eight	0	Some(0)	4113bf9212fc3ee6	in Multiplayer
-new-Desktop	Advanced	dancing_hand_multiplayer	Advanced	Dancing hand in multiplayer	Off|On	0	Some(0)	47c0775c8dde81e0	in Multiplayer
+new-Desktop	Advanced	dancing_hand_multiplayer	Advanced	Dancing hand in Battle	Off|On	0	Some(0)	47c0775c8dde81e0	in Multiplayer
 new-Desktop	Advanced	room_ahead	Basic	Room songs ahead	Everything|Likely next|Off	0	Some(0)	41e12dafae2d76b9	in Multiplayer
 new-Desktop	Advanced	twitch_chat	Basic	Twitch chat in rooms	Off|Emotes|Emotes and messages	0	Some(0)	a1168a54a730c9ef	in Multiplayer
 new-Desktop	Advanced	show_advanced	Basic	Show advanced settings	Off|On	0	Some(0)	25a723ddd51c36a1	in Interface

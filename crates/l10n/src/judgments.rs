@@ -215,7 +215,7 @@ mod tests {
             let miss = crate::in_language(ja, crate::msg::judgments::miss);
             assert_eq!(ddi_word(6, false).as_deref(), Some(miss.as_str()));
             assert_eq!(crate::current().tag, "en");
-            assert_eq!(crate::msg::start::singleplayer().as_str(), "Singleplayer");
+            assert_eq!(crate::msg::start::singleplayer().as_str(), "Freeplay");
             set_words(Words::Game);
             assert_eq!(word(Word::Late(3)).unwrap().as_str(), "Great");
         });

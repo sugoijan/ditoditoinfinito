@@ -200,7 +200,7 @@ fn the_start_menu_opens_multiplayer() {
     h.tap(PointerKind::Touch, "Multiplayer");
     let texts = h.texts();
     assert_eq!(*calls.borrow(), [Choice::Multiplayer, Choice::Multiplayer]);
-    assert!(texts.iter().any(|t| t == "Multiplayer"), "{texts:?}");
+    assert!(texts.iter().any(|t| t == "Battle"), "{texts:?}");
     assert!(!texts.iter().any(|t| t.contains("Coming soon")));
 }
 
@@ -6492,7 +6492,8 @@ fn the_rooms_screens_draw_as_pinned() {
 /// status line and the terms of use's button at the tabs' row's right
 /// end. Round ST1 moved all ten: the footer's link says Settings, the
 /// Rules pop-up's sentence "their own settings", Host options' Twitch
-/// line Settings → Multiplayer.
+/// line Settings → Multiplayer, and again in round ST1b: Settings →
+/// Battle.
 const PINNED: [(&str, u64); 10] = [
     ("select", 1005626675484684762),
     ("rules", 16717419059898814128),
@@ -6503,7 +6504,7 @@ const PINNED: [(&str, u64); 10] = [
     ("online-select", 6081082560843691016),
     ("online-member", 7178141469703460546),
     ("online-players", 15629401575676480002),
-    ("host", 5793640465597751110),
+    ("host", 3736781325843291758),
 ];
 
 /// The first `make(k)` whose "You" badge is drawn (the local player's

@@ -1,8 +1,8 @@
 ## The start menu.
 
-start-singleplayer = シングルプレイ
+start-singleplayer = フリープレイ
 
-start-multiplayer-open = マルチプレイ
+start-multiplayer-open = バトル
 
 start-options = 設定
 

@@ -3,9 +3,9 @@
 
 ## The multiplayer home.
 
-room-home-title = マルチプレイ
+room-home-title = バトル
 
-room-home-heading = マルチプレイ
+room-home-heading = バトル
 
 room-home-practice = CPU練習
 
@@ -633,7 +633,7 @@ room-server-updating = サーバーを更新しています。しばらくして
 
 room-link-left = このルームから退出しました。
 
-room-ended-body = マルチプレイのホームに戻ります。
+room-ended-body = バトルのホームに戻ります。
 room-link-sign-in-to-enter = このルームに入るにはサインインしてください。
 room-sign-in-to-enter-body = ルームには招待リンクから入ります。すでにこのルームのメンバーなら、Twitchでサインインすると戻れます。そうでなければ、ホストに招待リンクをもらってください。
 room-link-not-a-member = このルームのメンバーではありません。ホストに招待リンクをもらってください。
@@ -1056,7 +1056,7 @@ room-host-twitch-chat = 自分のTwitchチャットを表示
 room-host-twitch-emotes = エモート
 room-host-twitch-messages = エモートとメッセージ
 room-host-twitch-whose = { $login }のTwitchのバンとチャットが使われます。
-room-host-twitch-chat-about = 自分のTwitchチャットを表示：各ステージの間、自分のチャンネルのチャットがフィールドの後ろを流れます。表示されるのは、自分のデバイスで「ルームでのTwitchチャット」をオンにしたプレイヤーだけです（設定 → マルチプレイ）。
+room-host-twitch-chat-about = 自分のTwitchチャットを表示：各ステージの間、自分のチャンネルのチャットがフィールドの後ろを流れます。表示されるのは、自分のデバイスで「ルームでのTwitchチャット」をオンにしたプレイヤーだけです（設定 → バトル）。
 room-host-twitch-remembered = 次に作るルームは、この2つをここで最後に選んだ設定で始まります。
 room-twitch-chat-no-access = ホストのチャットを見るには、Twitchで許可してください。
 room-twitch-chat-allow = Twitchで許可
