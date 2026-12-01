@@ -1522,6 +1522,12 @@ impl GameCanvas {
                 };
                 self.settings = self.play_settings();
                 self.hand_stale = true;
+                // Calibration's page says the delays of these (round SF):
+                // the sound output as this play probed it.
+                ddi_ui::screens::calibration::set_in_use(ddi_ui::screens::calibration::InUse {
+                    audio: Some(profile.audio.id.clone()),
+                    display: Some(profile.display.id.clone()),
+                });
                 self.devices = Some(profile);
                 // New devices play on the defaults, kept as their profile
                 // from now (no banner, no step: `quiet-calibration.md`); a

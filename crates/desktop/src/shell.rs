@@ -1563,6 +1563,11 @@ impl Shell {
                 self.play.refresh_hint = refresh_rate(&s.window);
                 self.pacer.set_refresh_hint(self.play.refresh_hint);
             }
+            // Calibration's page says the delays of these (round SF).
+            ddi_ui::screens::calibration::set_in_use(ddi_ui::screens::calibration::InUse {
+                audio: audio.as_ref().map(|a| a.id.clone()),
+                display: display.as_ref().map(|d| d.id.clone()),
+            });
             if self.play.watcher.probe(audio, display) && self.play.playing() {
                 self.play.feed.borrow_mut().device_changed = true;
             }

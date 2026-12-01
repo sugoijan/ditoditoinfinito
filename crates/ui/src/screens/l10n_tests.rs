@@ -3666,7 +3666,7 @@ fn moved_screens_show_no_text_written_in_code() {
     let mut docs = vec![
         (
             "calibration",
-            super::calibration::doc(&settings, 250.0, &runs),
+            super::calibration::doc(&settings, 250.0, &runs, &Default::default()),
         ),
         ("the credits", credits::waiting(None)),
         ("the credits", credits::waiting(Some("No such file"))),

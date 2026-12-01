@@ -89,9 +89,38 @@ pub fn last_runs() -> Vec<String> {
     LAST_RUNS.with_borrow(Clone::clone)
 }
 
+/// The devices in use now, as the shell knows them: their fingerprints'
+/// ids (`ddi_platform::DeviceFingerprint::id`, as `Settings`' profiles are
+/// kept by); `None` where the shell does not know it (the web's sound
+/// output before a play has probed it).
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct InUse {
+    pub audio: Option<String>,
+    pub display: Option<String>,
+}
+
+thread_local! {
+    /// The devices in use now as the shell last said ([`set_in_use`]).
+    static IN_USE: RefCell<InUse> = RefCell::new(InUse::default());
+}
+
+/// The shell says which devices are in use now (desktop each time it
+/// looks at them; the web its screen and the sound output its last play
+/// probed): the menu built after it ([`stored_doc`]) says their delays.
+pub fn set_in_use(in_use: InUse) {
+    IN_USE.with_borrow_mut(|u| *u = in_use);
+}
+
+/// The devices in use as the shell last said ([`set_in_use`]).
+pub fn in_use() -> InUse {
+    IN_USE.with_borrow(Clone::clone)
+}
+
 /// The menu for `settings`; `max_ms`: the largest offset a run measures;
-/// `last`: what the last runs came to ([`last_runs`]).
-pub fn doc(settings: &Settings, max_ms: f64, last: &[String]) -> PageDoc {
+/// `last`: what the last runs came to ([`last_runs`]); `in_use`: the
+/// devices in use now ([`InUse`]), whose delays the Basic level's sentence
+/// says.
+pub fn doc(settings: &Settings, max_ms: f64, last: &[String], in_use: &InUse) -> PageDoc {
     let s = settings;
     let mut b = Vec::new();
     if !last.is_empty() {
@@ -155,18 +184,37 @@ pub fn doc(settings: &Settings, max_ms: f64, last: &[String]) -> PageDoc {
         }
     } else {
         // Basic (`docs/plans/ui-levels.md`, stage 2): this device's
-        // delays in a sentence (the sound output and the display seen
-        // last, else the defaults); the defaults and every device's list
-        // are the Advanced level's, as their rows in Options are.
-        let latest = |list: &[crate::state::settings::OffsetProfile], default: f64| {
-            list.iter()
+        // delays in a sentence (round SF: the sound output and the display
+        // in use, as the shell says, `in_use`; one in use with no profile
+        // yet plays on the defaults; one the shell does not know, the one
+        // seen last, else the defaults); the defaults and every device's
+        // list are the Advanced level's, as their rows in Options are.
+        let now = |list: &[crate::state::settings::OffsetProfile],
+                   found: Option<&crate::state::settings::OffsetProfile>,
+                   id: Option<&String>,
+                   default: f64| match id {
+            Some(_) => found.map_or(default, |p| p.offset),
+            None => list
+                .iter()
                 .max_by(|a, b| a.last_seen.total_cmp(&b.last_seen))
-                .map_or(default, |p| p.offset)
+                .map_or(default, |p| p.offset),
         };
+        let audio = in_use.audio.as_ref();
+        let display = in_use.display.as_ref();
         b.push(Block::Text(
             pm::calibration_this_device(
-                ms(latest(&s.audio_profiles, s.audio_offset)),
-                ms(latest(&s.display_profiles, s.visual_offset)),
+                ms(now(
+                    &s.audio_profiles,
+                    audio.and_then(|id| s.audio_profile(id)),
+                    audio,
+                    s.audio_offset,
+                )),
+                ms(now(
+                    &s.display_profiles,
+                    display.and_then(|id| s.display_profile(id)),
+                    display,
+                    s.visual_offset,
+                )),
             )
             .into(),
         ));
@@ -194,6 +242,7 @@ pub fn stored_doc() -> PageDoc {
         &Settings::load(),
         ddi_engine::calibration::MAX_OFFSET * 1000.0,
         &last_runs(),
+        &in_use(),
     )
 }
 
@@ -276,7 +325,7 @@ mod tests {
             &DeviceFingerprint::new("audio:1", "Headphones"),
             -0.02,
         );
-        let d = doc(&s, 250.0, &[]);
+        let d = doc(&s, 250.0, &[], &InUse::default());
         let texts: Vec<String> = d
             .blocks
             .iter()
@@ -297,7 +346,7 @@ mod tests {
         );
         // Basic: this device's delays in a sentence, no list; the words
         // plain (stage 2).
-        let basic = ddi_l10n::at_level(false, || doc(&s, 250.0, &[]));
+        let basic = ddi_l10n::at_level(false, || doc(&s, 250.0, &[], &InUse::default()));
         let texts: Vec<String> = basic
             .blocks
             .iter()
@@ -323,5 +372,58 @@ mod tests {
         assert_eq!(s.audio_offset, 0.0);
         assert_eq!(s.audio_profiles[0].offset, 0.0);
         assert!(!s.audio_profiles[0].calibrated);
+    }
+
+    /// Round SF (round RL's suspicion): the Basic sentence says the
+    /// delays of the devices in use now, as the shell knows them, not of
+    /// those seen last; a device in use that has no profile yet plays on
+    /// the defaults; one the shell does not know falls back to the one
+    /// seen last.
+    #[test]
+    fn the_basic_sentence_names_the_devices_in_use() {
+        let mut s = Settings {
+            audio_offset: 0.005,
+            visual_offset: 0.0,
+            ..Settings::default()
+        };
+        let speakers = DeviceFingerprint::new("audio:speakers", "Speakers");
+        let headphones = DeviceFingerprint::new("audio:headphones", "Headphones");
+        let screen = DeviceFingerprint::new("display:screen", "Screen");
+        let tv = DeviceFingerprint::new("display:tv", "TV");
+        Settings::set_profile_offset(&mut s.audio_profiles, &speakers, -0.03);
+        Settings::set_profile_offset(&mut s.audio_profiles, &headphones, 0.04);
+        Settings::set_profile_offset(&mut s.display_profiles, &screen, 0.01);
+        Settings::set_profile_offset(&mut s.display_profiles, &tv, 0.06);
+        // The second of each seen last; the first in use now.
+        s.audio_profiles[0].last_seen = 1_000.0;
+        s.audio_profiles[1].last_seen = 2_000.0;
+        s.display_profiles[0].last_seen = 1_000.0;
+        s.display_profiles[1].last_seen = 2_000.0;
+        let sentence = |in_use: &InUse| {
+            ddi_l10n::at_level(false, || doc(&s, 250.0, &[], in_use))
+                .blocks
+                .iter()
+                .find_map(|b| match b {
+                    Block::Text(t) if t.starts_with("This device") => Some(t.clone()),
+                    _ => None,
+                })
+                .unwrap()
+        };
+        let first = InUse {
+            audio: Some(speakers.id.clone()),
+            display: Some(screen.id.clone()),
+        };
+        assert_eq!(sentence(&first), "This device: sound -30 ms, picture +10 ms.");
+        // Not known: the ones seen last, as before.
+        assert_eq!(
+            sentence(&InUse::default()),
+            "This device: sound +40 ms, picture +60 ms."
+        );
+        // A device in use with no profile yet: the defaults it plays on.
+        let new = InUse {
+            audio: Some("audio:new".into()),
+            display: Some(screen.id.clone()),
+        };
+        assert_eq!(sentence(&new), "This device: sound +5 ms, picture +10 ms.");
     }
 }

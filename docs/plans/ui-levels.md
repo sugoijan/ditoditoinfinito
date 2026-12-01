@@ -1462,7 +1462,8 @@ a row changed are placed at Basic, where the row now shows
   this play suggests one 15 ms or more away (`offset_shown`; open
   question 7 as recommended), in plain words.
 - *Calibration's page*: plain words; this device's delays in one
-  sentence (the sound output and display seen last) in place of the
+  sentence (the sound output and display in use, as the shell says,
+  `calibration::InUse`, round SF; else those seen last) in place of the
   defaults and every device's list; where it sent the player to rows
   Basic hides ("by hand in the options", "Timing error of each hit") it
   says how to show them (Show advanced options, Options → Display, then
@@ -2250,7 +2251,13 @@ reveal (round RL), a line each:
   Calibration's Basic sentence still names the devices seen last, not
   those in use: the web knows a device only from a play's sound, and
   desktop's current one (`devices::Devices`' last) would have to reach
-  the page's builder through both shells; left as it is.
+  the page's builder through both shells; left as it is. (Round SF:
+  done. Both shells tell the page the devices in use,
+  `calibration::set_in_use`: desktop each second as it looks at them,
+  the web its screen when the page opens and the sound output as the
+  last play this session probed it; a sound output the web has not
+  probed yet, before any play, is still the one seen last.
+  `the_basic_sentence_names_the_devices_in_use`.)
 - The results' reveal holds a grade's floor exactly (`Counted::text_at`
   forgives floating point's last bits before its cut and holds the
   number between 0 and its value; another ruleset's percent is the

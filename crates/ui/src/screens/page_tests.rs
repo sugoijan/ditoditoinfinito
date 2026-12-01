@@ -90,7 +90,12 @@ fn calibrations_buttons_go_to_the_shell() {
     let state = env.state.clone();
     let calls: Rc<RefCell<Vec<PageCall>>> = Rc::default();
     let c = calls.clone();
-    let doc = super::calibration::doc(&crate::state::settings::Settings::default(), 250.0, &[]);
+    let doc = super::calibration::doc(
+        &crate::state::settings::Settings::default(),
+        250.0,
+        &[],
+        &Default::default(),
+    );
     let page = PageScreen::new(env, "calibration", doc).with_shell(
         Rc::new(move |call, _cx| {
             c.borrow_mut().push(call);

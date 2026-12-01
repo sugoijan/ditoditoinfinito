@@ -124,7 +124,15 @@ impl PagePage {
         let which = ctx.props().which.clone();
         let (name, doc) = match &which {
             Which::Start => ("start", PageDoc::default()),
-            Which::Calibration => ("calibration", calibration::stored_doc()),
+            Which::Calibration => {
+                // This screen now (round SF); the sound output as the
+                // last play probed it, unknown before one.
+                calibration::set_in_use(calibration::InUse {
+                    display: Some(crate::web::display::fingerprint(60.0).id),
+                    ..calibration::in_use()
+                });
+                ("calibration", calibration::stored_doc())
+            }
             Which::Credits => ("credits", ddi_ui::screens::credits::waiting(None)),
             Which::Experimental => ("experimental", PageDoc::default()),
             Which::SharedGone(why) => ("shared", shared_gone_doc(why)),
