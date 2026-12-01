@@ -1096,7 +1096,7 @@ impl Online {
                             // was asked from, already shown (round TB: the
                             // home under a room once took it for a room to
                             // show and pushed a second room over the
-                            // first's Host options); a host's goes on to
+                            // first's Host options, before round ST3); a host's goes on to
                             // make the room (round RD).
                             if !std::mem::take(&mut self.trip) || dest == Dest::Create {
                                 self.resume(dest);

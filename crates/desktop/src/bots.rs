@@ -1313,7 +1313,7 @@ impl Bot {
         );
         let (tx, inbox) = crate::room::news_inbox();
         room.set_inbox(inbox);
-        // The Rules pop-up is a screen's; a bot has read them.
+        // Room settings are a screen's (Settings → This room); a bot has read them.
         room.set_rules_seen(true);
         // Its own chart under Adaptive (round OC): as a CPU of its level
         // starts, unless `--start` says the easiest or the hardest.
@@ -1989,10 +1989,10 @@ impl Bot {
                 Ok(()) => say(format!("Rules: OK ({stages} stages a match)")),
                 Err(why) => say(format!("Rules refused: {why:?}")),
             }
-            // `--everyone` (revision 21): Host options' Who can add songs.
+            // `--everyone` (revision 21): This room's Who can add songs.
             if host.everyone && room.borrow().has_song_list() {
                 match room.borrow_mut().set_who_adds(ddi_room::WhoAdds::Everyone) {
-                    Ok(()) => say("Host options: everyone can add songs".into()),
+                    Ok(()) => say("Room settings: everyone can add songs".into()),
                     Err(why) => say(format!("Who can add songs refused: {why:?}")),
                 }
             }

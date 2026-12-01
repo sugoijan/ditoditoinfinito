@@ -241,7 +241,6 @@ fn practice_opens_straight_on_song_select_with_its_settings_behind_their_button(
     press(&mut h, "Choice.practice");
     assert_eq!(top(&h), "select");
     let v = view(&env);
-    assert!(!v.rules_open, "{v:?}");
     assert_eq!((v.view.as_str(), v.phase.as_str()), ("select", "lobby"));
     assert!(v.host);
     // The defaults: four stages, three CPUs, on the players panel.

@@ -392,7 +392,7 @@ pub struct Settings {
     /// Data's Disconnect. Kept across signing out.
     pub twitch_used: BTreeMap<String, u64>,
     /// Round RD: the room's Twitch setting this device's host last left
-    /// Host options' two rows at ("Twitch bans", "Show my Twitch chat"),
+    /// Host options' two rows at, before round ST3 ("Twitch bans", "Show my Twitch chat"),
     /// Off included, which a new online room starts with
     /// (`crate::state::twitch::host_wanted`); none until a host chose:
     /// Bans and Emotes. Forgotten with the settings.

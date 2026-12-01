@@ -6,7 +6,7 @@
 //! what it keeps up with, never a skill rating, played with a person's
 //! shape since `cpu-levels-v2`, a level number kept in a roster meaning
 //! the current level; shown as five stars, `crate::stars`). A match's CPUs are a roster
-//! of them (`ddi_room::CpuMode::Roster`), edited in the Rules pop-up: Add
+//! of them (`ddi_room::CpuMode::Roster`), edited in the CPU opponents' roster (Settings → This room): Add
 //! random, or Add custom by level (several at once) or by name.
 
 use std::sync::OnceLock;

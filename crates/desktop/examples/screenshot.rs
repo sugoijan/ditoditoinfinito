@@ -96,7 +96,7 @@ struct Animation {
 struct Practice {
     seed: u64,
     /// The match's rules changed from the defaults a new practice room
-    /// has (`ddi_room::MatchRules`' fields, as the Rules pop-up would
+    /// has (`ddi_room::MatchRules`' fields, as This room would
     /// save them; its roster is the settings' `practice_roster`, the
     /// one a player's last practice room was left with).
     #[serde(default)]

@@ -40,7 +40,7 @@ room-sign-in-title = Sign in
 room-sign-in-for-private = Private rooms are invite-only and are played as your Twitch identity. Sign in with Twitch to make one.
 # Round RD: the same dialog's text where the sign-in also asks Twitch for
 # what a new room's "Twitch bans" needs (a new room starts with them on;
-# Host options is the room's dialog where they are turned off).
+# This room (Settings) is where where they are turned off).
 room-sign-in-for-private-host = Private rooms are invite-only and are played as your Twitch identity. Sign in with Twitch to make one. Twitch will also ask to let the game see who is banned or timed out in your channel, so they are kept out of your room (Settings → This room → Twitch bans).
 
 # The sign-in dialog's text when opened from the footer's Sign in.
@@ -272,16 +272,11 @@ room-pick-use-missing = { $count ->
    *[other] Pick for stage { $number } ({ $count } players don't have it yet)
 }
 
-## The Rules pop-up: this match's rules, locked while it runs, and the
+## This room (Settings): this match's rules, locked while it runs, and the
 ## next match's, which can change.
 
-room-rules-title = Rules
 
-# The section of the rules the running match plays by.
-room-rules-this-match = This match · locked
 
-# The section of the rules the next match will play by.
-room-rules-next-match = Next match
 
 # Rows' labels (about 20 letters each).
 room-rules-stages = Stages
@@ -389,19 +384,12 @@ room-rules-clears-note = Applying clears readiness.
 room-rules-less = −
 room-rules-more = +
 
-# The buttons that choose the previous and the next value of a rule (one
-# sign each).
-room-rules-previous = ‹
-room-rules-next = ›
 
 # The button that saves the changes.
 room-rules-apply = Apply
 
-# The Rules pop-up's title while a match is running: its rows are the
-# next match's (the running match keeps its rules).
-room-rules-title-next = Rules for the next match
 
-# The first line at the top of the Rules pop-up while a match is running;
+# The first line at the top of This room (Settings) while a match is running;
 # the running match's rules follow on the next line (as
 # room-rules-locked-line writes them), which cannot change.
 # Variables:
@@ -412,15 +400,6 @@ room-rules-running = { $stages ->
    *[other] This match is on stage { $number } of { $stages } and keeps these rules:
 }
 
-# The line under those: the pop-up's rows are for the next match. Where a
-# row's value differs from the running match's, a small dot (●) marks it,
-# which the sentence explains (keep the dot).
-# Variables:
-#   $marked (String) - "yes" when some row is marked, else "no"
-room-rules-running-next = { $marked ->
-    [yes] The rows below are for the next match. ● marks what differs from this one.
-   *[no] The rows below are for the next match.
-}
 
 # A button beside Apply while a match is running (about 20 letters):
 # saves the rules and stops the running match, so that the next song
@@ -434,16 +413,11 @@ room-rules-restart-body = This match stops now, and its points so far won't carr
 room-rules-restart-confirm = Restart match
 
 ## Changing a running match's rules from a later stage on (where the
-## room's authority takes such a change): the Rules pop-up's edits go to
+## room's authority takes such a change): This room's edits go to
 ## the running match from a stage not begun yet, or to the next match.
 
-# The Rules pop-up's title while its rows change the running match's rules
-# from a later stage on.
-# Variables:
-#   $number (Number) - the stage the changes apply from, from 1
-room-rules-title-from = Rules from stage { $number }
 
-# The first line at the top of the Rules pop-up while a match is running
+# The first line at the top of This room (Settings) while a match is running
 # in a room whose rules can change from a later stage on; the rules of the
 # stage the match is on follow on the next line (as room-rules-locked-line
 # writes them).
@@ -455,19 +429,8 @@ room-rules-running-stage = { $stages ->
    *[other] This match is on stage { $number } of { $stages }, under these rules:
 }
 
-# The line under those where the pop-up's rows change the running match's
-# rules from a later stage on (the stage named: one nobody has readied or
-# loaded for yet). Where a row's value differs from that stage's rules, a
-# small dot (●) marks it, which the sentence explains (keep the dot).
-# Variables:
-#   $number (Number) - the stage the changes apply from, from 1
-#   $marked (String) - "yes" when some row is marked, else "no"
-room-rules-running-from-points = { $marked ->
-    [yes] What you change below applies from stage { $number } on. ● marks what you changed.
-   *[no] What you change below applies from stage { $number } on.
-}
 
-# A row at the top of the Rules pop-up while a match is running: where its
+# A row at the top of This room (Settings) while a match is running: where its
 # changes go. Its label (about 16 letters), then one of its two values
 # (about 16 letters each).
 room-rules-destination = Changes apply
@@ -618,29 +581,29 @@ room-leave = Leave room
 # Remove co-host, or Let play) and Make host.
 room-roles = Roles
 
-# A row's label in Host options (about 22 letters): what the room does
+# A row's label in This room (about 22 letters): what the room does
 # when its host leaves it or stays disconnected. Its value is one of the
-# two below, changed with the arrows beside it.
+# two below.
 room-host-leaves = If the host leaves
 
 # Its two values (about 16 letters each).
 room-host-leaves-pass = Pass it on
 room-host-leaves-close = Close the room
 
-# What each value does, in one sentence: under the row in Host options,
+# What each value does, in one sentence: under the row in This room,
 # and as a quiet line in everyone's Players pop-up (wrapped, about 60
 # letters a line).
 room-host-leaves-pass-about = If the host leaves, a co-host becomes the host, or else the player who joined first.
 room-host-leaves-close-about = If the host leaves, the room closes for everyone.
 
-# The heading over the other players' rows in Host options (small, about
+# The heading over the other players' rows in Roles (small, about
 # 20 letters): each row has the buttons below.
 room-host-people = Other players
 
 # In place of the rows when the host is alone in the room.
 room-host-nobody = Nobody else is here yet.
 
-# Buttons on another player's row in Host options (about 14 letters
+# Buttons on another player's row in Roles (about 14 letters
 # each): make them a co-host, make a co-host an ordinary player again,
 # and hand the room over to them (asked once more first).
 room-make-co-host = Make co-host
@@ -648,7 +611,7 @@ room-make-co-host = Make co-host
 # watch-only link: lets them choose Play.
 room-let-play = Let play
 # Under the name of someone who came by the watch-only link and may not
-# play until let (Host options).
+# play until let (Roles).
 room-host-watch-only = Watch-only link
 room-remove-co-host = Remove co-host
 room-make-host = Make host
@@ -1614,7 +1577,7 @@ room-status-pick-new-match = Match over. Pick a song to start the next match.
 room-status-stopped-pick = Match stopped. Pick a song to start the next match.
 
 # The same where the next match has other rules than the stopped one (as
-# after the Rules pop-up's Apply and restart).
+# after This room's Apply and restart).
 room-status-stopped-new-rules = Match stopped. Pick a song to start the next match under the new rules.
 
 ## One picker at a time: one player chooses the room's songs (its host at
@@ -1763,9 +1726,6 @@ room-refused-host-only = Only the host can do that.
 # A pop-up's title saying why something was refused.
 room-refused-title = Not possible
 
-# The Rules pop-up as it opens by itself on entering: applies and closes
-# (short).
-room-rules-ok = OK
 
 # The running match's rules, in one line.
 # Variables:
@@ -2126,14 +2086,14 @@ room-watched-note = You watched this stage.
 ## members who watch are not part of it.
 
 # How many watch with the room's audience: on the invite's page, the
-# audience's page and Host options.
+# audience's page and This room.
 # Variables:
 #   $count (Number) - people watching as the audience
 room-audience-watching = { $count ->
     [one] One person watching
    *[other] { $count } watching
 }
-# Host options' line when the host has closed the audience.
+# This room's line when the host has closed the audience.
 room-audience-closed-short = Audience closed
 # The room's status line (song select, a stage's prompt) with how many
 # watch after it, between stages.
@@ -2149,12 +2109,9 @@ room-status-with-audience = { $count ->
 room-copy-audience-invite = Copy audience link
 # The status line after it.
 room-audience-invite-copied = Audience link copied: anyone with it can watch.
-# Host options: the audience's row, its label alone or with how many watch.
+# This room: the audience's row, its label alone or with how many watch.
 room-host-audience = Audience
-# Variables:
-#   $state (String) - how many watch, or that it is closed (room-audience-watching, room-audience-closed-short)
-room-host-audience-line = Audience · { $state }
-# Host options' button (about 20 letters): sends everyone watching with
+# This room's button (about 20 letters): sends everyone watching with
 # the audience away and lets nobody in.
 room-audience-close = Close the audience
 # The same button once closed.
@@ -2249,7 +2206,7 @@ room-audience-players = { $count ->
    *[other] { $count } players
 }
 
-# Refused (in the Rules pop-up, or on the room's status line): someone else
+# Refused (in This room (Settings), or on the room's status line): someone else
 # changed the rules while this player's edit was open; nothing of theirs
 # was applied and the pop-up now shows the rules as they are.
 room-refused-rules-changed = Someone else changed the rules meanwhile. Here they are now: check them, then Apply again.
@@ -2372,7 +2329,7 @@ room-refused-song-gone = That song isn't in the room's list any more.
 # Refused: the song can't be listed as it is (too many charts, say).
 room-refused-song-invalid = That song can't be added to the room.
 
-## Host options: the room's song list's size and what an addition to a full
+## This room (Host options before round ST3): the room's song list's size and what an addition to a full
 ## list does (the owner's settings).
 
 # The row's label (about 24 letters).
@@ -2486,14 +2443,14 @@ room-kicked-body = You can come back to this room by its invite link.
 room-link-not-admitted = You can't join this room.
 # The notice's text under that title.
 room-not-admitted-body = Other rooms can still be joined by their invite links.
-# Host options' row (round TW1): whose Twitch lists keep people out of the
+# This room's row (round TW1): whose Twitch lists keep people out of the
 # room; the room's owner's setting (about 20 letters).
 room-host-twitch-bans = Twitch bans
 # Its values, and the chat row's Off (about 14 letters each).
 room-host-twitch-off = Off
 room-host-twitch-bans-only = Bans
 room-host-twitch-bans-blocks = Bans and blocks
-# Host options' row: how much of the host's Twitch chat the room may show
+# This room's row: how much of the host's Twitch chat the room may show
 # behind the play (each player still chooses for their own device).
 room-host-twitch-chat = Show my Twitch chat
 room-host-twitch-emotes = Emotes
@@ -2505,9 +2462,6 @@ room-host-twitch-whose = { $login }'s Twitch bans and chat apply.
 # Round TW7: under those rows, always: what Show my Twitch chat does, for a
 # host who has never seen it (each player still chooses on their device).
 room-host-twitch-chat-about = Show my Twitch chat: your channel's chat moves behind the fields during each stage, for the players who turn on Twitch chat in rooms on their own device (Settings → Battle).
-# Round RD: under those rows, always: the next room this person makes
-# starts with the two rows as they leave them here.
-room-host-twitch-remembered = The next room you make starts with these two as you leave them.
 # Round TW7: the status line, once, where the room shows its host's chat
 # and this player's device has Twitch chat in rooms on (Options → Multiplayer),
 # but their Twitch access does not allow reading chat (round FX: with a
@@ -2542,13 +2496,13 @@ room-chat-trouble-not-allowed = Twitch chat could not show: only an administrato
 room-twitch-not-connected = Twitch access was not connected: nothing changed.
 # Round RD: the status line once, in a room just made, where it was to start
 # with Twitch bans on and Twitch did not allow them (declined, or not asked
-# again this session): they are off; Host options turns them on.
+# again this session): they are off; This room turns them on.
 room-twitch-bans-off = Twitch bans are off: Twitch did not allow them.
 # Round TW3: the status line after a trip through Twitch for this
 # device's "Twitch chat in rooms" (Options → Multiplayer) connected it.
 room-twitch-chat-on = Twitch chat in rooms is on for this device.
 # Desktop, the dialog of a trip through Twitch for the person's Twitch
-# access (a room's Host options, Options' Twitch chat in rooms), while it
+# access (a room's settings (This room), Options' Twitch chat in rooms), while it
 # starts and while the game reads what was allowed.
 room-twitch-connecting = Connecting Twitch access…
 # The same dialog while the browser is open on Twitch's page.
@@ -2585,7 +2539,7 @@ room-twitch-bans-off-by = { $name }'s Twitch bans are off.
 #   $name (String) - that person's name
 room-twitch-setter-left = { $name } left: their Twitch bans and chat are off.
 # Round RL4 (room model revision 22): choosing the next song by the group.
-# The Rules pop-up's row (about 20 letters) and its two values: the host
+# This room's row (about 20 letters) and its two values: the host
 # picks each song (Host), or the players choose and a draw takes one
 # choice (Group).
 room-rules-choice = Song choice

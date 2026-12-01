@@ -313,11 +313,7 @@ impl Screen for RosterDialog {
         c.push(super::dialog::foot_button(&env, "Done", &common::done(), [x, y, w, h]));
         self.env.state.borrow_mut().page_items =
             self.focusables().into_iter().map(|f| f.name).collect();
-        let count = roster.len();
-        publish_dialog(&env, |v| {
-            v.roster_open = true;
-            v.draft = vec![v.draft.first().copied().unwrap_or(0), u16::try_from(count).unwrap_or(u16::MAX)];
-        });
+        publish_dialog(&env, |v| v.roster_open = true);
         fitted_dialog(c, screen, h, scale)
     }
 
@@ -444,7 +440,7 @@ impl Drop for RosterDialog {
 }
 
 /// Add custom (M7b): several CPUs at a level at once, or one by its name,
-/// into the Rules pop-up's roster (`draft`).
+/// into the roster's draft (`draft`, [`RosterDialog`]'s).
 pub struct AddCpuDialog {
     env: Env,
     room: SharedRoom,

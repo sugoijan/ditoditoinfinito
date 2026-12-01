@@ -120,13 +120,10 @@ room-chart-unsupported-title = CPU非対応
 room-pick-use = ステージ{ $number }に決定
 room-pick-use-missing = ステージ{ $number }に決定（{ $count }人がまだ持っていません）
 
-## The Rules pop-up.
+## This room (Settings): the match rules.
 
-room-rules-title = ルール
 
-room-rules-this-match = この対戦 · 固定
 
-room-rules-next-match = 次の対戦
 
 room-rules-stages = ステージ数
 room-rules-stages-open = オープン
@@ -187,22 +184,15 @@ room-rules-clears-note = 適用すると準備OKが解除されます。
 room-rules-less = −
 room-rules-more = +
 
-room-rules-previous = ‹
-room-rules-next = ›
 
 room-rules-apply = 適用
 
-room-rules-title-next = 次の対戦のルール
 
 room-rules-running = { $stages ->
     [0] この対戦はステージ{ $number }です。ルールは次のまま変わりません：
    *[other] この対戦はステージ{ $number } / { $stages }です。ルールは次のまま変わりません：
 }
 
-room-rules-running-next = { $marked ->
-    [yes] 以下は次の対戦のルールです。●はこの対戦と異なる項目です。
-   *[no] 以下は次の対戦のルールです。
-}
 
 room-rules-apply-restart = 適用してやり直す
 
@@ -210,17 +200,12 @@ room-rules-restart-title = 対戦をやり直しますか？
 room-rules-restart-body = この対戦は今すぐ中止され、これまでのポイントは引き継がれません。次に選ばれた曲から、このルールで新しい対戦が始まります。
 room-rules-restart-confirm = やり直す
 
-room-rules-title-from = ステージ{ $number }からのルール
 
 room-rules-running-stage = { $stages ->
     [0] この対戦はステージ{ $number }です。現在のルール：
    *[other] この対戦はステージ{ $number } / { $stages }です。現在のルール：
 }
 
-room-rules-running-from-points = { $marked ->
-    [yes] 以下で変更した項目はステージ{ $number }から適用されます。●は変更した項目です。
-   *[no] 以下で変更した項目はステージ{ $number }から適用されます。
-}
 
 room-rules-destination = 変更の適用先
 room-rules-destination-stage = ステージ{ $number }から
@@ -790,7 +775,6 @@ room-refused-too-few = ステージを始めるにはプレイヤーが足りま
 room-refused-host-only = ホストだけが行えます。
 room-refused-title = できません
 
-room-rules-ok = OK
 
 room-rules-locked-line = { $stages ->
     [0] ステージ数オープン
@@ -941,7 +925,6 @@ room-status-with-audience = { $status } · { $count }人が観戦中
 room-copy-audience-invite = 観客用リンクをコピー
 room-audience-invite-copied = 観客用リンクをコピーしました。誰でも観戦できます。
 room-host-audience = 観客席
-room-host-audience-line = 観客席 · { $state }
 room-audience-close = 観客席を閉じる
 room-audience-open = 観客席を開く
 room-audience-closed-notice = 観客席を閉じました。いまは誰も観戦していません。
@@ -1017,7 +1000,7 @@ room-refused-song-not-ready = その曲はまだアップロード中です。
 room-refused-song-gone = その曲はもうルームのリストにありません。
 room-refused-song-invalid = その曲はルームに追加できません。
 
-## Host options: the room's song list.
+## This room: the room's song list.
 
 room-host-list-size = ルームの曲の上限
 room-host-list-size-value = { $count }曲
@@ -1058,7 +1041,6 @@ room-host-twitch-emotes = エモート
 room-host-twitch-messages = エモートとメッセージ
 room-host-twitch-whose = { $login }のTwitchのバンとチャットが使われます。
 room-host-twitch-chat-about = 自分のTwitchチャットを表示：各ステージの間、自分のチャンネルのチャットがフィールドの後ろを流れます。表示されるのは、自分のデバイスで「ルームでのTwitchチャット」をオンにしたプレイヤーだけです（設定 → バトル）。
-room-host-twitch-remembered = 次に作るルームは、この2つをここで最後に選んだ設定で始まります。
 room-twitch-chat-no-access = ホストのチャットを見るには、Twitchで許可してください。
 room-twitch-chat-allow = Twitchで許可
 room-twitch-chat-allow-more = Twitchチャットを許可

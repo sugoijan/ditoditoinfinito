@@ -285,7 +285,7 @@ impl Home {
         self.dialog.set(true);
         // Round RD: a host's trip through Twitch, asked for by making a
         // private room signed in without the access its Twitch bans need,
-        // shows as Host options' trips do (desktop's code to type); the
+        // shows as This room's Twitch trips do (desktop's code to type); the
         // room is made when it ends.
         let host_trip = self.online.borrow().host_trip();
         let dialog = if host_trip {
@@ -456,7 +456,7 @@ impl Screen for Home {
         let now = cx.wall_ms();
         // A room entered is the home's to show only while the home is
         // shown (round TB: under a room, the end of the room's trip through
-        // Twitch once pushed a second room over the first's Host options).
+        // Twitch once pushed a second room over the first's Host options, before round ST3).
         let current = cx.is_current_screen();
         let (redirect, entered) = {
             let mut o = self.online.borrow_mut();
@@ -672,7 +672,7 @@ impl SignInDialog {
     }
 
     /// Desktop's trip through Twitch for the person's Twitch access
-    /// (round TW3: a room's Host options, Options' "Twitch chat in
+    /// (round TW3: a room's Twitch settings, This room's since round ST3, Options' "Twitch chat in
     /// rooms"), already started (`Online::connect_twitch_for`): where it
     /// stands, the attempt's code to type in the browser's page, Cancel,
     /// Try again. It runs the online state itself (Options has no room

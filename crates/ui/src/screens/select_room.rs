@@ -817,7 +817,7 @@ impl SelectScreen {
 
     /// The room's per-frame part of `update` (before anything else: the
     /// songs to prepare and upload go to the shell whatever covers the
-    /// screen). Where it is the current screen: the Rules pop-up once,
+    /// screen). Where it is the current screen: This room once (the hidden option),
     /// results not seen yet, the stage's prompt; the others' song kept on
     /// the host's; the host's resting song told the room.
     pub(super) fn room_update(&mut self, root: &mut Actor, cx: &mut Cx) {

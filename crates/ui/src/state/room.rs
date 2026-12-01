@@ -1512,7 +1512,7 @@ pub struct RoomClient {
     /// dropped).
     spotlight_loaded: Option<(ContentId, Picked)>,
     spotlight_asked: Option<(ContentId, String)>,
-    /// The Rules pop-up opened by itself on entering (M7b).
+    /// Settings on This room opened by itself on entering (the hidden option; M7b's Rules pop-up before).
     rules_seen: bool,
     /// Practice's: the player's signed-in display name, where they are
     /// signed in (the shell's, [`RoomClient::set_own_name`]); an online
@@ -2829,7 +2829,7 @@ impl RoomClient {
         // room is not the next room's by itself; This room's "Keep as my
         // defaults" makes it so.
         self.set_twitch(mirror, chat);
-        // Round RD2: Host options taken in hand: what the access's end
+        // Round RD2: the Twitch rows taken in hand: what the access's end
         // took is no longer put back by itself.
         if let Some(room) = self.online_link().map(|l| l.room_id().to_string()) {
             crate::state::twitch::forget_lost_bans(&room);
@@ -2837,7 +2837,7 @@ impl RoomClient {
         self.lost_after = None;
     }
 
-    /// The room's Twitch setting as Host options show it and build the
+    /// The room's Twitch setting as This room shows it and builds the
     /// next change on (round TB): the one this player asked until the room
     /// says it (a trip through Twitch on the way, the answer in flight),
     /// else the room's. Each change asks for the whole setting, so a
@@ -2933,7 +2933,7 @@ impl RoomClient {
         let (online, room) = (link.online().clone(), link.room_id().to_string());
         // Round RD: this room was just made here asking for Twitch bans,
         // and the host's access did not allow them: said once, quietly
-        // (nothing asked again; Host options turns them on).
+        // (nothing asked again; This room turns them on).
         let made = online.borrow_mut().take_made(&room);
         if made.is_some() {
             self.start_from_defaults();
@@ -2968,7 +2968,7 @@ impl RoomClient {
             self.version += 1;
             self.set_link_notice(Some(LinkNotice::TwitchNotConnected));
             // Round RD2 (the maintainer, 2026-11-25): a trip for the bans
-            // declined, canceled or failed (a row of Host options, or the
+            // declined, canceled or failed (a Twitch card of This room, or the
             // offer to put back what the access's end took) leaves the
             // next room's "Twitch bans" as this room has them, so nothing
             // is asked again; what the end took is not put back.
@@ -3080,7 +3080,7 @@ impl RoomClient {
     ///   were, with no press, and forgotten once the room has them.
     ///
     /// Forgotten too where the room's setting is no longer this player's
-    /// to change, or Host options' rows were pressed. Never during a
+    /// to change, or This room's Twitch cards were pressed. Never during a
     /// trip or a setting asked.
     fn settle_lost_bans(&mut self) {
         if !self.is_online() || self.link_state() != LinkState::Connected {
@@ -4238,7 +4238,7 @@ impl RoomClient {
         PromptExit::Withdraw
     }
 
-    /// Whether the Rules pop-up has opened by itself since the player came
+    /// Whether This room has opened by itself since the player came
     /// into the room (M7b: once, until they leave and come back).
     pub fn rules_seen(&self) -> bool {
         self.rules_seen
@@ -4469,7 +4469,7 @@ impl RoomClient {
         self.state().songs.who_adds
     }
 
-    /// The owner's Who can add songs (Host options).
+    /// The owner's Who can add songs (This room's).
     pub fn set_who_adds(&mut self, who: ddi_room::WhoAdds) -> Result<(), Refusal> {
         self.send(Command::SetWhoAdds { who })
     }
@@ -6508,7 +6508,7 @@ impl RoomClient {
     }
 
     /// Whether the local player may save `rules` for the next match and
-    /// stop the running match as one change (the Rules pop-up's "Apply
+    /// stop the running match as one change (This room's "Apply
     /// and restart"): an operator, while a match runs (Stop match's
     /// phases: a stage's readiness, countdown and play, its song's end,
     /// the intermission).
@@ -6518,7 +6518,7 @@ impl RoomClient {
     }
 
     /// Whether the running match's per-stage rules may be changed from a
-    /// later stage on here (the Rules pop-up's "From stage N", Points
+    /// later stage on here (This room's "From stage N", Points
     /// too, the maintainer, 2026-11-13): the player may edit rules, and a
     /// stage is left for it to land on.
     pub fn may_change_stage_rules(&self) -> bool {
@@ -6573,7 +6573,7 @@ impl RoomClient {
     }
 
     /// The room's revision now: what an edit begun now is based on
-    /// (the Rules pop-up keeps it from when it opened).
+    /// (This room keeps it from when its rules were copied).
     pub fn revision(&self) -> Revision {
         self.state().revision
     }

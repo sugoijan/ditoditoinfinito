@@ -134,51 +134,6 @@ pub struct RoomView {
     /// its pop-over shows.
     pub panel: Option<String>,
     pub popover: Option<usize>,
-    /// The Rules pop-up is open (`first`: the one entering opens, Reset
-    /// and OK); its draft (stages, CPUs) and what the room says of it.
-    pub rules_open: bool,
-    pub rules_first: bool,
-    pub draft: Vec<u16>,
-    /// The draft's difficulty (`easy`, `normal`, `hard`), Boos and
-    /// Attacks.
-    pub draft_rules: Option<(String, bool, bool)>,
-    /// The draft's Points choice (`strong`, `medium`, `mild`) where the
-    /// room offers it.
-    pub draft_points: Option<String>,
-    /// The draft's Charts choice (`as_picked`, `adaptive`) where the
-    /// room offers it.
-    pub draft_charts: Option<String>,
-    /// The draft's Attacks at once (`one`, `two`, `three`, `no_limit`),
-    /// where its row shows (attacks offered and On, the authority honoring
-    /// it).
-    pub draft_at_once: Option<String>,
-    /// The draft's Shocks per attack (`two`, `four`, `six`, `eight`),
-    /// where its row shows (with Attacks at once).
-    pub draft_shocks: Option<String>,
-    /// The Rules pop-up's Song choice and Repeats as edited (revision 22;
-    /// none where not offered).
-    pub draft_choice: Option<(String, String)>,
-    pub rules_problem: Option<String>,
-    /// While a match runs, the pop-up says so at its top (`rules_running`),
-    /// marks the rows whose draft differs from the running match's
-    /// (`stages`, `difficulty`, `boos`, `charts`, `cpus`, `attacks`, `points`), and offers
-    /// Apply and restart to who may use it (`restart_offered`).
-    pub rules_running: bool,
-    pub rules_changed: Vec<String>,
-    pub restart_offered: bool,
-    /// During a match whose room takes changes from a later stage on:
-    /// where the pop-up's edits go (`stage`, `next`), the stage a change
-    /// lands on (its number), and the stage's rules as edited
-    /// (difficulty, Boos, Attacks, Charts).
-    pub rules_destination: Option<String>,
-    pub rules_from: Option<u16>,
-    pub stage_draft_rules: Option<(String, bool, bool, String)>,
-    /// The stage's Points as edited where Points may change from a later
-    /// stage (`strong`, `medium`, `mild`), and, where it differs from the
-    /// stage before, that stage's (the sentence under the row says the
-    /// totals shift).
-    pub stage_draft_points: Option<String>,
-    pub points_shift: Option<String>,
     /// The roster pop-ups: Add custom, Players, the stage's standings.
     pub add_open: bool,
     /// The CPU opponents' roster (round ST3, opened from Settings).
@@ -197,7 +152,7 @@ pub struct RoomView {
     /// room ([`DueDialog`]): the stage's number, and whether it is the
     /// player's to watch only.
     pub due_open: Option<(u16, bool)>,
-    /// The host's: Host options is open; the local player may change the
+    /// The host's: Roles is open; the local player may change the
     /// room's hosts (an online room's owner); and what the room does when
     /// its host leaves (`pass_on`, `close`; none: a room that does not
     /// pass on, or practice).
@@ -1188,7 +1143,7 @@ pub struct PlayerRow {
     /// A person's id in the room (none: a CPU).
     pub id: Option<u64>,
     /// The Players pop-up of the room's host: a tap on this row opens
-    /// Host options (the row is drawn on a faint plate named
+    /// Roles (the row is drawn on a faint plate named
     /// [`person_row_name`]). Set by the pop-up, never by the rows' maker.
     pub manage: bool,
     /// The Players pop-up with Moderate on (revision 18): the row has a
@@ -3788,25 +3743,8 @@ pub fn publish(env: &Env, room: &SharedRoom, view: &str, items: Vec<String>) {
     let mut st = env.state.borrow_mut();
     let kept = st.room.take().unwrap_or_default();
     st.room = Some(RoomView {
-        rules_open: kept.rules_open,
-        rules_first: kept.rules_first,
-        draft: kept.draft,
-        draft_rules: kept.draft_rules,
-        draft_points: kept.draft_points,
-        draft_charts: kept.draft_charts,
-        draft_at_once: kept.draft_at_once,
-        draft_shocks: kept.draft_shocks,
-        draft_choice: kept.draft_choice,
-        rules_problem: kept.rules_problem,
-        rules_running: kept.rules_running,
-        rules_changed: kept.rules_changed,
-        restart_offered: kept.restart_offered,
-        rules_destination: kept.rules_destination,
-        rules_from: kept.rules_from,
-        stage_draft_rules: kept.stage_draft_rules,
-        stage_draft_points: kept.stage_draft_points,
-        points_shift: kept.points_shift,
         add_open: kept.add_open,
+        roster_open: kept.roster_open,
         players_open: kept.players_open,
         standings_open: kept.standings_open,
         host_open: kept.host_open,
@@ -4192,7 +4130,7 @@ pub(crate) struct RuleGates {
 }
 
 /// The rows whose rules differ from `before` to `after`, among those
-/// `gates` covers, in the Rules pop-up's order (`stages`, `difficulty`,
+/// `gates` covers, in This room's order of old (`stages`, `difficulty`,
 /// `boos`, `charts`, `cpus`, `attacks`, `at_once`, `shocks`, `points`).
 pub(crate) fn rules_diff(
     before: &ddi_room::MatchRules,

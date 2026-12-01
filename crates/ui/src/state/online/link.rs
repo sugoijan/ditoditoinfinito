@@ -28,7 +28,7 @@ pub enum LinkNotice {
     JoinedToWatch,
     /// More's Copy audience link.
     AudienceInviteCopied,
-    /// Host options' Close the audience / Open the audience.
+    /// This room's Close the audience / Open the audience.
     AudienceClosed,
     AudienceOpened,
     /// Back by "Use this device" (round AC): said for
@@ -79,7 +79,7 @@ pub enum LinkNotice {
     /// (the host's last choice, or the default), and the host's Twitch
     /// access did not allow them (declined at Twitch, or never asked this
     /// session): the room has them off, said once for
-    /// [`JOINED_TO_WATCH_MS`]; Host options turns them on.
+    /// [`JOINED_TO_WATCH_MS`]; This room turns them on.
     TwitchBansOff,
     /// Room model revision 22 (round RL4b): the room took this player's
     /// song choice away, not by their own doing (Song choice turned to
