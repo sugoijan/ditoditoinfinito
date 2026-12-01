@@ -3334,3 +3334,33 @@ fn every_number_opens_a_dial() {
         }
     }
 }
+
+/// The picture backlog (round ST4, for round ST5): every row at Advanced,
+/// in every world the record knows, that opens neither a chooser of
+/// pictures, a dial nor an On/Off chooser, by section; printed.
+/// `cargo test -p ddi-ui --lib picture_backlog -- --ignored --nocapture`.
+#[test]
+#[ignore]
+fn picture_backlog() {
+    let mut seen = std::collections::BTreeMap::new();
+    for m in super::options_levels::tests::fullest() {
+        let d = m.data_at(Level::Advanced);
+        for s in &d.sections {
+            for o in &s.options {
+                if o.also.is_some() || d.choosers.contains(&o.id) {
+                    continue;
+                }
+                let kind = match &o.kind {
+                    super::data::OptionKind::Actions(_) => "things",
+                    _ if super::options::cards::is_switch(o) => "flips",
+                    _ => "words",
+                };
+                seen.entry((s.id.clone(), o.id.clone()))
+                    .or_insert((o.label.clone(), kind));
+            }
+        }
+    }
+    for ((section, id), (label, kind)) in seen {
+        println!("{section}\t{id}\t{label}\t{kind}");
+    }
+}
