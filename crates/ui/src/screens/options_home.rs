@@ -30,7 +30,7 @@ use ddi_actor::{Actor, Kind};
 use ddi_l10n::msg::{common, options as m};
 
 use super::super::data::{Findable, OptionsData};
-use super::super::{footer, frame, ground, header, left, right};
+use super::super::{footer, frame, ground, left, right};
 use super::{LEVEL_ITEM, OptionsCall, OptionsScreen, View};
 use crate::gesture::Gesture;
 use crate::hit;
@@ -219,27 +219,8 @@ impl OptionsScreen {
         let mut children = vec![ground(&env, screen)];
         children.extend(self.find_parts());
         children.push(self.home_area(cx));
-        let margin = env.metric("Margin", 32.0);
-        if p.compact {
-            children.push(super::super::back_button(
-                &env,
-                [40.0, 40.0],
-                [12.0 + 20.0, 24.0],
-            ));
-            children.push(left(
-                env.text("Title", &m::title(), 16.0, 700, "Text"),
-                64.0,
-                24.0,
-            ));
-            let mut n = env.text("Saved", "", 12.0, 400, "Muted");
-            call(&mut n, "maxwidth", &[screen[0] - 200.0]);
-            super::ellipsize(&mut n);
-            children.push(right(n, screen[0] - 92.0, 24.0));
-        } else {
-            children.push(header(&env, cx, screen[0], &m::header()));
-            let mut n = env.text("Saved", "", 13.0, 400, "Muted");
-            call(&mut n, "maxwidth", &[screen[0] - 600.0]);
-            children.push(right(n, screen[0] - margin - 80.0, 32.0));
+        children.extend(self.bars(cx, [200.0, 92.0]));
+        if !p.compact {
             let (section, open, find) = (m::hint_section(), m::hint_open(), m::hint_find());
             let (back, more, calibrate) = (common::back(), common::more(), common::calibrate());
             let links = [

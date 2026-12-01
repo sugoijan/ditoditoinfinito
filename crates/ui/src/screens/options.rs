@@ -482,6 +482,35 @@ impl OptionsScreen {
         r
     }
 
+    /// Settings' bars as the home and a section show them: on a phone the
+    /// Back button, the title and Saved (`saved`: how much narrower than
+    /// the screen it is at the most, and how far from the screen's right
+    /// it ends); else the header and Saved.
+    pub(super) fn bars(&self, cx: &mut Cx, saved: [f32; 2]) -> Vec<Actor> {
+        let env = &self.env;
+        let screen = self.places.screen;
+        let mut out = Vec::new();
+        if self.places.compact {
+            out.push(super::back_button(env, [40.0, 40.0], [12.0 + 20.0, 24.0]));
+            out.push(left(
+                env.text("Title", &m::title(), 16.0, 700, "Text"),
+                64.0,
+                24.0,
+            ));
+            let mut n = env.text("Saved", "", 12.0, 400, "Muted");
+            call(&mut n, "maxwidth", &[screen[0] - saved[0]]);
+            ellipsize(&mut n);
+            out.push(right(n, screen[0] - saved[1], 24.0));
+        } else {
+            let margin = env.metric("Margin", 32.0);
+            out.push(header(env, cx, screen[0], &m::header()));
+            let mut n = env.text("Saved", "", 13.0, 400, "Muted");
+            call(&mut n, "maxwidth", &[screen[0] - 600.0]);
+            out.push(right(n, screen[0] - margin - 80.0, 32.0));
+        }
+        out
+    }
+
     fn build_tree(&mut self, cx: &mut Cx) -> Actor {
         if self.view == View::Home {
             return self.build_home(cx);
@@ -500,18 +529,9 @@ impl OptionsScreen {
             "Description",
             [dx, dy],
         ));
-        let margin = env.metric("Margin", 32.0);
+        // A phone's Saved leaves room for Preview beside More.
+        children.extend(self.bars(cx, [300.0, 180.0]));
         if p.compact {
-            children.push(super::back_button(&env, [40.0, 40.0], [12.0 + 20.0, 24.0]));
-            children.push(left(
-                env.text("Title", &m::title(), 16.0, 700, "Text"),
-                64.0,
-                24.0,
-            ));
-            let mut n = env.text("Saved", "", 12.0, 400, "Muted");
-            call(&mut n, "maxwidth", &[screen[0] - 300.0]);
-            ellipsize(&mut n);
-            children.push(right(n, screen[0] - 180.0, 24.0));
             // Preview, beside More: a phone has no P key.
             if self.data.preview_layout.is_some() {
                 let label = m::hint_preview();
@@ -525,10 +545,6 @@ impl OptionsScreen {
                 ));
             }
         } else {
-            children.push(header(&env, cx, screen[0], &m::header()));
-            let mut n = env.text("Saved", "", 13.0, 400, "Muted");
-            call(&mut n, "maxwidth", &[screen[0] - 600.0]);
-            children.push(right(n, screen[0] - margin - 80.0, 32.0));
             children.push(self.section_footer(cx));
         }
         children.push(super::more_button(&env, [screen[0] - 44.0, 28.0]));
