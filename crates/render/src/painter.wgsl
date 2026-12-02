@@ -62,7 +62,8 @@ struct Instance {
     @location(11) shape2: vec4<f32>,
     // Bit 6: a motion blur along blur.xy, in the rect's units (our
     // extension; never in perspective). Bit 7: the vivid material's
-    // seconds and phase in blur.zw.
+    // seconds and phase in blur.zw. Bit 9: a curve's piece, its cubic in
+    // `shape`, its stroke and fill in `shape2`'s x and y (`graph`).
     @location(12) blur: vec4<f32>,
 };
 
@@ -204,6 +205,52 @@ fn cut_at(in: VsOut, local: vec2<f32>) -> f32 {
     return a;
 }
 
+// A piece of a smooth curve (bit 9, `ddi_actor::Graph`): how much of the
+// pixel lies on its stroke or in its fill. Its cubic (`shape`) gives the
+// curve's height in fractions of the rect's from its middle, over u from
+// the rect's left edge (0) to its right (1); `shape2.x` is half the
+// stroke's width in the same fractions, `shape2.y` the fill (0 none, 1
+// below the curve, 2 between it and its mirror in the middle line).
+// Distances are the curve's own, along its normal to first order, in
+// pixels: the edges anti-aliased wherever the curve goes.
+fn graph(in: VsOut) -> f32 {
+    let lo = min(in.rect.xy, in.rect.zw);
+    let hi = max(in.rect.xy, in.rect.zw);
+    let size = max(hi - lo, vec2<f32>(1e-6));
+    let mid = (lo.y + hi.y) * 0.5;
+    let u = clamp((in.local.x - lo.x) / size.x, 0.0, 1.0);
+    let c = in.shape;
+    let y = c.x + u * (c.y + u * (c.z + u * c.w));
+    let dy = c.y + u * (2.0 * c.z + u * 3.0 * c.w);
+    // The slope on the screen, and what a pixel off the curve vertically
+    // is along its normal.
+    let slope = dy * size.y * in.ppu.y / (size.x * max(in.ppu.x, 1e-6));
+    let along = inverseSqrt(1.0 + slope * slope);
+    let curve = mid + y * size.y;
+    let stroke = in.shape2.x * size.y * in.ppu.y;
+    let fill = in.shape2.y;
+    var a = 0.0;
+    if (fill > 1.5) {
+        // Between the curve and its mirror.
+        let reach = abs(curve - mid);
+        let off = abs(in.local.y - mid);
+        let s = (reach - off) * in.ppu.y * along;
+        a = clamp(0.5 + s, 0.0, 1.0);
+        if (stroke > 0.0) {
+            a = max(a, clamp(stroke + 0.5 - abs(s), 0.0, 1.0));
+        }
+    } else {
+        let s = (in.local.y - curve) * in.ppu.y * along;
+        if (fill > 0.5) {
+            a = clamp(0.5 + s, 0.0, 1.0);
+        }
+        if (stroke > 0.0) {
+            a = max(a, clamp(stroke + 0.5 - abs(s), 0.0, 1.0));
+        }
+    }
+    return a;
+}
+
 // One tap of a motion blur: the quad's color at `uv` and `local`, as
 // `fs_main` makes it before the saturation, nothing outside the quad.
 fn tap(in: VsOut, uv: vec2<f32>, local: vec2<f32>, lod: f32) -> vec4<f32> {
@@ -289,6 +336,9 @@ fn fs_main(in: VsOut) -> @location(0) vec4<f32> {
     }
     if ((in.mode & 16u) != 0u) {
         out.a = out.a * cut(in);
+    }
+    if ((in.mode & 512u) != 0u) {
+        out.a = out.a * graph(in);
     }
     if ((in.mode & 32u) != 0u) {
         let grey = dot(out.rgb, vec3<f32>(0.2126, 0.7152, 0.0722));

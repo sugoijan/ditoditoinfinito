@@ -66,6 +66,15 @@ fn run_zoom(transform: &crate::draw2d::Affine) -> f32 {
     (steps / 4.0).exp2()
 }
 
+/// A curve's fill as the shader reads it (`painter.wgsl`'s `graph`).
+fn graph_fill(fill: ddi_actor::GraphFill) -> f32 {
+    match fill {
+        ddi_actor::GraphFill::None => 0.0,
+        ddi_actor::GraphFill::Below => 1.0,
+        ddi_actor::GraphFill::Mirrored => 2.0,
+    }
+}
+
 /// Instance mode bits (`painter.wgsl`).
 const COVERAGE: u32 = 1;
 const UNTEXTURED: u32 = 2;
@@ -80,6 +89,9 @@ const BLUR: u32 = 64;
 const VIVID: u32 = 128;
 /// Vivid paint anchored to the viewport, independent of the quad transform.
 const VIVID_SCREEN: u32 = 256;
+/// A piece of a smooth curve (`ddi_actor::Graph`): its cubic in `shape`,
+/// its stroke and fill in `shape2`'s x and y.
+const GRAPH: u32 = 512;
 
 #[repr(C)]
 #[derive(Clone, Copy, Debug, Pod, Zeroable)]
@@ -1064,6 +1076,20 @@ impl Painter {
                             // Only the palette repeats (every 4 s); the
                             // evolving noise's time never wraps.
                             let clock = sh.vivid.map_or([0.0; 2], ddi_actor::Vivid::clock);
+                            // A curve's piece: its cubic in place of the
+                            // cut (never both: a curve is not cut).
+                            let (mode, shape, shape2) = match sh.graph {
+                                Some(g) => (
+                                    (mode & !CUT) | GRAPH,
+                                    g.y,
+                                    [g.stroke, graph_fill(g.fill), sh.saturation, 0.0],
+                                ),
+                                None => (
+                                    mode,
+                                    [sh.radius[0], sh.radius[1], sh.soft[0], sh.soft[1]],
+                                    [sh.outline[0], sh.outline[1], sh.saturation, 0.0],
+                                ),
+                            };
                             Instance {
                                 axes,
                                 origin,
@@ -1072,8 +1098,8 @@ impl Painter {
                                 uv,
                                 colors: colors.map(pack),
                                 w: sh.vivid.map_or(Instance::BASE.w, |v| v.rect),
-                                shape: [sh.radius[0], sh.radius[1], sh.soft[0], sh.soft[1]],
-                                shape2: [sh.outline[0], sh.outline[1], sh.saturation, 0.0],
+                                shape,
+                                shape2,
                                 blur: [q.blur[0], q.blur[1], clock[0], clock[1]],
                                 ..Instance::BASE
                             }

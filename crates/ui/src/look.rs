@@ -307,6 +307,33 @@ pub fn with_alpha(c: Rgba, a: f32) -> Rgba {
     [c[0], c[1], c[2], c[3] * a]
 }
 
+/// A smooth curve through `values` from `x0` to `x1` (round PX-B,
+/// [`ddi_actor::curve`]): a frame `name` of its pieces, each a quad the 2D
+/// pass cuts to the curve, in `color`. No straight segment anywhere.
+pub fn curve(
+    name: &str,
+    values: &[f32],
+    [x0, x1]: [f32; 2],
+    style: ddi_actor::curve::Style,
+    color: Rgba,
+) -> Actor {
+    let pieces = ddi_actor::curve::pieces(values, x0, x1, style)
+        .into_iter()
+        .enumerate()
+        .map(|(k, p)| {
+            let [l, t, r, b] = p.rect;
+            let mut q = quad_at(&format!("{name}{k}"), [r - l, b - t], color, [(l + r) / 2.0, (t + b) / 2.0]);
+            if let Kind::Sprite(s) = &mut q.kind {
+                s.shape.graph = Some(p.graph);
+            }
+            q
+        })
+        .collect();
+    let mut f = named(Kind::Frame(pieces), name);
+    f.decoration = true;
+    f
+}
+
 /// A quad centered on `at`.
 pub fn quad_at(name: &str, size: [f32; 2], color: Rgba, at: [f32; 2]) -> Actor {
     let mut a = quad(name, size, color);

@@ -1227,7 +1227,7 @@ pub const METHODS: &[&str] = &[
 /// `cornerradius`, `softedge`, `outline`, `saturation`): sizes are the
 /// sprite's own units (before zoom). The plain values draw StepMania's
 /// quad, exactly.
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Copy, PartialEq)]
 pub struct Shape {
     /// The corners' radius (capped at half the shorter side).
     pub radius: f32,
@@ -1243,6 +1243,56 @@ pub struct Shape {
     pub vivid: Option<Vivid>,
     /// Draw nothing while the 2D pass is loading the sprite's image.
     pub hide_unloaded: bool,
+    /// A piece of a smooth curve instead of the quad's rectangle
+    /// ([`Graph`]; the 2D pass alone draws it).
+    pub graph: Option<Graph>,
+}
+
+/// A piece of a smooth curve drawn in a sprite's quad (our extension, the
+/// 2D pass's, round PX-B): a function of the quad's width, `y(u) = y[0] +
+/// y[1] u + y[2] u² + y[3] u³` from its left edge (`u` 0) to its right
+/// (`u` 1), `y` in the sprite's own units from its middle (down
+/// positive). Pieces side by side whose cubics meet with their slopes
+/// (`crate::curve`) draw one curve with no corner anywhere: no straight
+/// segment one could count. Each pixel's coverage is worked out from the
+/// curve itself, edges anti-aliased.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Graph {
+    pub y: [f32; 4],
+    /// Half the stroke's width along the curve, in units (0: no stroke).
+    pub stroke: f32,
+    pub fill: GraphFill,
+}
+
+/// What of a [`Graph`]'s quad is filled besides its stroke.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum GraphFill {
+    /// Nothing: the stroke alone.
+    #[default]
+    None,
+    /// From the curve down to the quad's bottom edge.
+    Below,
+    /// Between the curve and its mirror in the quad's middle line
+    /// (`|y| <= |y(u)|`: an envelope, a waveform's), the stroke along both.
+    Mirrored,
+}
+
+impl std::fmt::Debug for Shape {
+    /// As derived, `graph` only where there is one: the debug text of every
+    /// shape without a curve (which tests pin) unchanged.
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let mut d = f.debug_struct("Shape");
+        d.field("radius", &self.radius)
+            .field("soft", &self.soft)
+            .field("outline", &self.outline)
+            .field("saturation", &self.saturation)
+            .field("vivid", &self.vivid)
+            .field("hide_unloaded", &self.hide_unloaded);
+        if let Some(g) = &self.graph {
+            d.field("graph", g);
+        }
+        d.finish()
+    }
 }
 
 impl Shape {
@@ -1253,6 +1303,7 @@ impl Shape {
         saturation: 1.0,
         vivid: None,
         hide_unloaded: false,
+        graph: None,
     };
 
     pub fn is_plain(&self) -> bool {

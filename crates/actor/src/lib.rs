@@ -23,6 +23,7 @@ mod actor;
 pub mod background;
 pub mod commands;
 pub mod count;
+pub mod curve;
 pub mod model;
 pub mod rain;
 pub mod rect;

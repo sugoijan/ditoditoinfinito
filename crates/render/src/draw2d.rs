@@ -115,7 +115,7 @@ pub struct Quad {
 /// How a quad is cut and colored beyond StepMania's (actors'
 /// `ddi_actor::Shape`), in its rectangle's units, per axis. [`Shape::NONE`]
 /// draws exactly as before.
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Copy, PartialEq)]
 pub struct Shape {
     pub radius: [f32; 2],
     /// A soft edge each way of the shape, which is the rectangle inset by
@@ -127,6 +127,28 @@ pub struct Shape {
     pub saturation: f32,
     pub vivid: Option<ddi_actor::Vivid>,
     pub hide_unloaded: bool,
+    /// A piece of a smooth curve instead of the rectangle
+    /// (`ddi_actor::Graph`), its `y` and `stroke` in fractions of the
+    /// rectangle's height (the rectangle's middle at 0).
+    pub graph: Option<ddi_actor::Graph>,
+}
+
+impl std::fmt::Debug for Shape {
+    /// As derived, `graph` only where there is one (pinned draw lists'
+    /// text unchanged).
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let mut d = f.debug_struct("Shape");
+        d.field("radius", &self.radius)
+            .field("soft", &self.soft)
+            .field("outline", &self.outline)
+            .field("saturation", &self.saturation)
+            .field("vivid", &self.vivid)
+            .field("hide_unloaded", &self.hide_unloaded);
+        if let Some(g) = &self.graph {
+            d.field("graph", g);
+        }
+        d.finish()
+    }
 }
 
 impl Shape {
@@ -137,6 +159,7 @@ impl Shape {
         saturation: 1.0,
         vivid: None,
         hide_unloaded: false,
+        graph: None,
     };
 
     /// Cut (corners, edge or outline).
@@ -160,6 +183,16 @@ impl Shape {
             saturation: s.saturation,
             vivid: s.vivid,
             hide_unloaded: s.hide_unloaded,
+            // In fractions of the height (the quad is drawn as the unit
+            // square).
+            graph: s.graph.map(|g| {
+                let k = if size[1] > 0.0 { 1.0 / size[1] } else { 0.0 };
+                ddi_actor::Graph {
+                    y: g.y.map(|c| c * k),
+                    stroke: g.stroke * k,
+                    fill: g.fill,
+                }
+            }),
         }
     }
 }
