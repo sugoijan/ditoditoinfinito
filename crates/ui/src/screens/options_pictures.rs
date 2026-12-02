@@ -10,7 +10,7 @@
 //! | Opponents' fields (`opponent_fields`) | the screen in a Battle stage: your field in its middle, the opponents' small fields at its sides, as many as fit or eight | 2D pass | no |
 //! | Chat style (`chat_style`) | the chat crossing the screen behind the field, from the right or falling from the top | 2D pass (`Picture::Moving`) | both |
 //! | Field + hand layout (`hand_layout`) | the screen, the field and the hand's frame where each layout puts them | 2D pass | no |
-//! | Field position (`field_place`) | the screen and the field where it goes | 2D pass | no |
+//! | Field position (`field_place`) | the whole play screen, the field where it goes, over a mock background (round PX-A) | the game's renderer (`super::options_scenes`) | the focused one |
 //! | Bindings for (`bind_layout`) | the style's targets, in its lanes' shapes | 2D pass | no |
 //! | A controller's Button hints (`pad_style.N`) | its face buttons as that family's art draws them | 2D pass (the hints' atlas) | no |
 
@@ -92,20 +92,21 @@ pub fn spec(model: &OptionsModel, id: &str, rows: &[OptionDef], make: Make) -> O
                 .collect();
             ([400.0, 225.0], 2, Liveness::All, pictures)
         }
-        "hand_layout" | "field_place" => {
-            let hand = id == "hand_layout";
+        "hand_layout" => {
             let pictures = each()
                 .map(|s| {
                     let field = s.hand_layout.field().unwrap_or(s.field_place).center();
-                    let frame = hand.then(|| s.hand_frame());
+                    let frame = Some(s.hand_frame());
                     drawn(Rc::new(move |env, size, cx| screen(env, size, field, frame, cx)))
                 })
                 .collect();
-            if hand {
-                ([270.0, 152.0], 4, Liveness::Stills, pictures)
-            } else {
-                ([220.0, 124.0], 5, Liveness::Stills, pictures)
-            }
+            ([270.0, 152.0], 4, Liveness::Stills, pictures)
+        }
+        // The whole play screen the game draws (round PX-A), over a mock
+        // background, the field's band dark enough to see.
+        "field_place" => {
+            let pictures = each().map(super::options_scenes::field_place).collect();
+            ([300.0, 169.0], 3, Liveness::Focused, pictures)
         }
         "bind_layout" => {
             let layouts = model.bind_layouts();

@@ -3,8 +3,9 @@
 //! in the look's colors, with no words but the number a play shows (Score
 //! display) and a song's place in a sequence (Repeats). Numbers drawn are
 //! the rules' own: the windows from a ruleset's judge table, a miss's share
-//! of the life, the awards from the room's table, the notes' places from
-//! the engine's scroll action and lane map.
+//! of the life, the awards from the room's table. (Turn's and Scroll
+//! action's are the game's own scenes since round PX-A,
+//! `super::options_scenes`.)
 
 use ddi_actor::Actor;
 use ddi_engine::rules::Ruleset;
@@ -97,72 +98,6 @@ fn glyph(layout: &ddi_chart::Layout, lane: usize, s: f32, at: [f32; 2], color: [
     };
     call(&mut a, "xy", &at);
     a
-}
-
-/// A color a lane's notes are told apart by in a diagram.
-fn lane_color(env: &Env, lane: usize) -> [f32; 4] {
-    let names = ["Accent", "Gold", "Attack.Line", "Graph.Line", "Danger", "Secondary", "Text", "Muted"];
-    env.color(names[lane % names.len()])
-}
-
-/// Turn: the chart's arrows above, one a lane in its color, and where
-/// each comes in the play below, from the engine's own lane map (Shuffle
-/// one such order: a new one each play).
-pub fn turn(env: &Env, [w, h]: [f32; 2], layout: &ddi_chart::Layout, turn: ddi_engine::transform::Turn, cx: &mut Cx) -> Actor {
-    let n = layout.lane_count().max(1);
-    let lane = (w * 0.9 / n as f32).min(h * 0.3);
-    let s = lane * 0.78;
-    let x = |l: usize| (l as f32 - (n as f32 - 1.0) / 2.0) * lane;
-    let (top, bottom) = (-h * 0.3, h * 0.3);
-    let map = ddi_engine::transform::lane_map(layout, turn, 7);
-    let shuffle = turn == ddi_engine::transform::Turn::Shuffle;
-    let mut c = Vec::new();
-    for (to, &from) in map.iter().enumerate() {
-        let from = usize::from(from);
-        let color = lane_color(env, from);
-        // Its line from where it was to where it comes.
-        let line = if shuffle { alpha(color, 0.35) } else { alpha(color, 0.6) };
-        c.push(bar(&format!("Way{to}"), [x(from), top + s * 0.55], [x(to), bottom - s * 0.55], (s * 0.07).max(1.4), line));
-        // In its new lane: that lane's arrow, in the color it came with.
-        c.push(glyph(layout, to, s, [x(to), bottom], color, cx));
-    }
-    for l in 0..n {
-        c.push(glyph(layout, l, s, [x(l), top], lane_color(env, l), cx));
-    }
-    frame("Turn", c)
-}
-
-/// Scroll action: one lane, its target at the top, notes a beat apart in
-/// time drawn where the engine's scroll action puts them, a faint mark
-/// beside each where it would be at one steady speed.
-pub fn scroll(env: &Env, [w, h]: [f32; 2], action: ddi_engine::ScrollAction, cx: &mut Cx) -> Actor {
-    let layout = ddi_chart::Layout::dance_single();
-    let beats = 6usize;
-    let s = (w * 0.2).min(h * 0.1);
-    let top = -h / 2.0 + s * 0.6;
-    let room = h - s * 1.2;
-    // The farthest any action draws the seventh beat: one scale for all.
-    let far = [
-        ddi_engine::ScrollAction::Normal,
-        ddi_engine::ScrollAction::Boost,
-        ddi_engine::ScrollAction::Brake,
-        ddi_engine::ScrollAction::Wave,
-    ]
-    .iter()
-    .map(|a| a.adjust(beats as f64))
-    .fold(0.0f64, f64::max);
-    let k = room / far.max(1.0) as f32;
-    let mut c = Vec::new();
-    c.push(glyph(&layout, 1, s, [0.0, top], env.color("Secondary"), cx));
-    for d in 1..=beats {
-        let steady = top + d as f32 * k;
-        c.push(piece(&format!("Steady{d}"), [s * 0.5, 1.5], [-s * 1.1, steady], env.color("Line2"), 0.0));
-        let y = top + action.adjust(d as f64) as f32 * k;
-        if y <= h / 2.0 {
-            c.push(glyph(&layout, 1, s * 0.8, [0.0, y], env.color("Accent"), cx));
-        }
-    }
-    frame("Scroll", c)
 }
 
 /// A hold of `s` across from `top` to `bottom` at `x`: its head an arrow,

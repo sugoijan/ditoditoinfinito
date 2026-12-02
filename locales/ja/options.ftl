@@ -1032,3 +1032,4 @@ options-explain-full-refuse = 曲が外されるまで、新しい曲は追加�
 options-explain-bans-off = Twitchを理由に入れなくなる人はいません。
 options-explain-bans-bans = 自分のチャンネルでバンされた人は入れません。
 options-explain-bans-blocks = 自分のチャンネルでバンされた人と、自分がブロックした人は入れません。
+options-scene-lyric = ネオンの雨の下で 明るくなるまで踊ろう

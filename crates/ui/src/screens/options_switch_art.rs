@@ -3,7 +3,9 @@
 //! as `super::options_cards_art`'s first nine do, for its On/Off chooser's
 //! tiles and its card alike. Each fills `size` around its middle, in the
 //! look's colors, with no words; `on` matters only to a drawing of two
-//! sides (Play or watch).
+//! sides (Play or watch). The rows about what a play looks like are a
+//! scene the game draws since round PX-A (`super::options_scenes`): their
+//! drawings went.
 
 use ddi_actor::Actor;
 
@@ -216,50 +218,6 @@ pub fn intent(env: &Env, [w, h]: [f32; 2], play: bool, _cx: &mut Cx) -> Actor {
     frame("Watch", c)
 }
 
-/// The timing error of each hit: a note on its target, under it a bar
-/// with the beat's middle marked and the hit a little early of it.
-pub fn deltas(env: &Env, [w, h]: [f32; 2], _on: bool, _cx: &mut Cx) -> Actor {
-    let s = w * 0.3;
-    let mut c = target("Target", s, [0.0, -h * 0.16], env);
-    c.push(piece("Note", [s * 0.8, s * 0.8], [0.0, -h * 0.16], env.color("Accent"), s * 0.18));
-    let track = [w * 0.8, (h * 0.03).max(2.0)];
-    let y = h * 0.26;
-    c.push(piece("Scale", track, [0.0, y], env.color("Line2"), track[1] / 2.0));
-    c.push(piece("Middle", [2.0, h * 0.14], [0.0, y], env.color("Secondary"), 0.0));
-    c.push(piece("Hit", [(w * 0.05).max(3.0), h * 0.18], [-w * 0.16, y], env.color("Gold"), 1.5));
-    frame("Deltas", c)
-}
-
-/// Receptor snap: a note exactly on its target, the places it would have
-/// been drawn a frame before and after faint above and below.
-pub fn snap(env: &Env, [w, h]: [f32; 2], _on: bool, _cx: &mut Cx) -> Actor {
-    let s = w * 0.42;
-    let mut c = Vec::new();
-    for (k, dy) in [-0.22f32, 0.22].into_iter().enumerate() {
-        c.push(piece(
-            &format!("Ghost{k}"),
-            [s * 0.8, s * 0.8],
-            [0.0, h * dy],
-            alpha(env.color("Text"), 0.22),
-            s * 0.18,
-        ));
-    }
-    c.extend(target("Target", s, [0.0, 0.0], env));
-    c.push(piece("Note", [s * 0.8, s * 0.8], [0.0, 0.0], env.color("Accent"), s * 0.18));
-    // Two marks from the faint places to the target.
-    let thick = (w * 0.03).max(1.5);
-    for (k, from) in [-0.34f32, 0.34].into_iter().enumerate() {
-        c.push(bar(
-            &format!("To{k}"),
-            [s * 0.75, h * from],
-            [s * 0.75, h * from * 0.4],
-            thick,
-            env.color("Muted"),
-        ));
-    }
-    frame("Snap", c)
-}
-
 /// A strip of film, `size` at `at`: its frame, its sprocket holes, a
 /// picture in it.
 fn film(name: &str, env: &Env, [w, h]: [f32; 2], at: [f32; 2], tint: [f32; 4]) -> Vec<Actor> {
@@ -325,46 +283,6 @@ pub fn over_pictures(env: &Env, [w, h]: [f32; 2], _on: bool, _cx: &mut Cx) -> Ac
         ));
     }
     frame("OverPictures", c)
-}
-
-/// A mine, its spikes round it, `s` across at `at`.
-fn mine(env: &Env, s: f32, at: [f32; 2]) -> Vec<Actor> {
-    let mut c = vec![piece("Mine", [s * 0.62, s * 0.62], at, env.color("Danger"), s * 0.31)];
-    let thick = (s * 0.08).max(1.4);
-    for k in 0..8 {
-        let a = k as f32 * std::f32::consts::FRAC_PI_4;
-        let (sin, cos) = a.sin_cos();
-        c.push(bar(
-            &format!("Spike{k}"),
-            [at[0] + cos * s * 0.3, at[1] + sin * s * 0.3],
-            [at[0] + cos * s * 0.48, at[1] + sin * s * 0.48],
-            thick,
-            env.color("Danger"),
-        ));
-    }
-    c
-}
-
-/// Waves going out from `at`, larger as they go (a sound).
-fn waves(env: &Env, at: [f32; 2], w: f32, h: f32) -> Vec<Actor> {
-    let thick = (w * 0.045).max(2.0);
-    let mut c = Vec::new();
-    for k in 0..3 {
-        let x = at[0] + k as f32 * w * 0.12;
-        let r = h * (0.08 + 0.06 * k as f32);
-        let color = alpha(env.color("Text"), 0.9 - 0.22 * k as f32);
-        c.push(bar(&format!("Wave{k}.Up"), [x, at[1] - r], [x + r * 0.45, at[1]], thick, color));
-        c.push(bar(&format!("Wave{k}.Down"), [x + r * 0.45, at[1]], [x, at[1] + r], thick, color));
-    }
-    c
-}
-
-/// A sound when a mine is stepped on: the mine, sound going out from it.
-pub fn mine_sound(env: &Env, [w, h]: [f32; 2], _on: bool, _cx: &mut Cx) -> Actor {
-    let s = w * 0.36;
-    let mut c = mine(env, s, [-w * 0.2, 0.0]);
-    c.extend(waves(env, [-w * 0.2 + s * 0.62, 0.0], w, h));
-    frame("MineSound", c)
 }
 
 /// Controllers read every millisecond: a controller under a close comb of
@@ -477,22 +395,6 @@ pub fn without_onigiri(env: &Env, [w, h]: [f32; 2], _on: bool, _cx: &mut Cx) -> 
     frame("WithoutOnigiri", c)
 }
 
-/// No stretch: two pads side by side, a combination across both (its far
-/// note faint, left out) outlined as Limit jumps outlines what it changes.
-pub fn no_stretch(env: &Env, [w, h]: [f32; 2], _on: bool, _cx: &mut Cx) -> Actor {
-    let fw = w * 0.92;
-    let (mut c, lane) = targets(env, 8, fw, 0.0, -h * 0.3);
-    let s = lane * 0.76;
-    let y = h * 0.14;
-    let near = -fw / 2.0 + 0.5 * lane;
-    let far = -fw / 2.0 + 7.5 * lane;
-    c.push(piece("Near", [s, s], [near, y], env.color("Accent"), s * 0.18));
-    c.push(piece("Far", [s, s], [far, y], alpha(env.color("Text"), 0.22), s * 0.18));
-    let ring_w = far - near + lane;
-    c.extend(ring("Outline", [ring_w, lane * 1.1], [0.0, y], (lane * 0.08).max(1.2), env.color("Chooser.Simplified")));
-    frame("NoStretch", c)
-}
-
 /// The hand in a Battle stage: the hand on its mat, the others' small
 /// fields at each side.
 pub fn hand_in_battle(env: &Env, [w, h]: [f32; 2], on: bool, _cx: &mut Cx) -> Actor {
@@ -573,100 +475,4 @@ pub fn profanity(env: &Env, [w, h]: [f32; 2], _on: bool, _cx: &mut Cx) -> Actor 
         c.push(bar(&format!("Zig{k}"), [x, a], [x + s * 0.66, b], thick, env.color("Accent")));
     }
     frame("Profanity", c)
-}
-
-/// An arrow (a chevron pointing up), `s` across at `at`.
-fn chevron(name: &str, s: f32, at: [f32; 2], thick: f32, color: [f32; 4]) -> Vec<Actor> {
-    let tip = [at[0], at[1] - s * 0.36];
-    vec![
-        bar(&format!("{name}.L"), [at[0] - s * 0.4, at[1] + s * 0.1], tip, thick, color),
-        bar(&format!("{name}.R"), [at[0] + s * 0.4, at[1] + s * 0.1], tip, thick, color),
-        bar(&format!("{name}.Stem"), [at[0], at[1] + s * 0.42], tip, thick, color),
-    ]
-}
-
-/// Each note charged by its timing: arrows of a phrase, each glowing more
-/// as it nears its beat.
-pub fn charge(env: &Env, [w, h]: [f32; 2], _on: bool, _cx: &mut Cx) -> Actor {
-    let s = w * 0.36;
-    let mut c = Vec::new();
-    for (k, (y, glow)) in [(-0.28f32, 0.2f32), (0.02, 0.5), (0.3, 0.9)].into_iter().enumerate() {
-        let at = [0.0, h * y];
-        c.push(piece(&format!("Glow{k}"), [s * (0.8 + glow * 0.5), s * (0.8 + glow * 0.5)], at, alpha(env.color("Accent"), 0.15 + 0.35 * glow), s * 0.4));
-        c.extend(chevron(&format!("Arrow{k}"), s * 0.8, at, (s * 0.12).max(1.5), env.color("Text")));
-    }
-    frame("Charge", c)
-}
-
-/// The onigiri note: a rice ball, its band of nori.
-pub fn onigiri(env: &Env, [w, h]: [f32; 2], _on: bool, _cx: &mut Cx) -> Actor {
-    let s = w.min(h) * 0.62;
-    let mut ball = piece("Ball", [s, s * 0.92], [0.0, 0.0], env.color("Text"), s * 0.42);
-    crate::look::call(&mut ball, "zoomy", &[1.0]);
-    let band = piece("Nori", [s * 0.5, s * 0.36], [0.0, s * 0.24], env.color("Plate2"), s * 0.06);
-    frame("Onigiri", vec![ball, band])
-}
-
-/// Shock arrows: an arrow drawn violet, a spark through it.
-pub fn shock_arrows(env: &Env, [w, h]: [f32; 2], _on: bool, _cx: &mut Cx) -> Actor {
-    let s = w.min(h) * 0.62;
-    let violet = env.color("Attack.Line");
-    let mut c = vec![piece("Glow", [s, s], [0.0, 0.0], alpha(env.color("Attack.Glow"), 0.45), s * 0.3)];
-    c.extend(chevron("Arrow", s, [0.0, 0.0], (s * 0.12).max(1.5), violet));
-    c.push(bar("Spark0", [-s * 0.2, -s * 0.05], [0.0, s * 0.08], (s * 0.06).max(1.2), env.color("Text")));
-    c.push(bar("Spark1", [0.0, s * 0.08], [s * 0.2, -s * 0.05], (s * 0.06).max(1.2), env.color("Text")));
-    frame("ShockArrows", c)
-}
-
-/// A burst on a target: its rays out from it, `s` across at `at`, turned
-/// by `turn` degrees.
-fn burst(name: &str, env: &Env, s: f32, at: [f32; 2], turn: f32, color: [f32; 4]) -> Vec<Actor> {
-    let thick = (s * 0.07).max(1.4);
-    let mut c = target(&format!("{name}.Target"), s * 0.6, at, env);
-    for k in 0..8 {
-        let a = (k as f32 * 45.0 + turn).to_radians();
-        let (sin, cos) = a.sin_cos();
-        let (r0, r1) = (s * 0.36, s * if k % 2 == 0 { 0.6 } else { 0.5 });
-        c.push(bar(
-            &format!("{name}.Ray{k}"),
-            [at[0] + cos * r0, at[1] + sin * r0],
-            [at[0] + cos * r1, at[1] + sin * r1],
-            thick,
-            color,
-        ));
-    }
-    c
-}
-
-/// Explosions: a hit's burst on its target.
-pub fn explosions(env: &Env, [w, h]: [f32; 2], _on: bool, _cx: &mut Cx) -> Actor {
-    let s = w.min(h) * 0.8;
-    frame("Explosions", burst("Burst", env, s, [0.0, 0.0], 0.0, env.color("Gold")))
-}
-
-/// The receptors' insides filled.
-pub fn receptor_fill(env: &Env, [w, h]: [f32; 2], _on: bool, _cx: &mut Cx) -> Actor {
-    let lane = w * 0.92 / 2.0;
-    let s = (lane * 0.78).min(h * 0.6);
-    let mut c = Vec::new();
-    for l in 0..2 {
-        let x = (l as f32 - 0.5) * lane;
-        c.push(piece(&format!("Fill{l}"), [s, s], [x, 0.0], alpha(env.color("Accent"), 0.4), s * 0.18));
-        c.extend(target(&format!("Target{l}"), s, [x, 0.0], env));
-    }
-    frame("ReceptorFill", c)
-}
-
-/// Bursts that vary: three, each turned and sized its own way.
-pub fn hit_variation(env: &Env, [w, h]: [f32; 2], _on: bool, _cx: &mut Cx) -> Actor {
-    let s = w * 0.32;
-    let mut c = Vec::new();
-    for (k, (turn, scale, y)) in [(0.0f32, 1.0f32, -0.24f32), (20.0, 0.8, 0.02), (35.0, 1.1, 0.28)]
-        .into_iter()
-        .enumerate()
-    {
-        let x = (k as f32 - 1.0) * w * 0.28;
-        c.extend(burst(&format!("Burst{k}"), env, s * scale, [x, h * y], turn, env.color(if k == 1 { "Accent" } else { "Gold" })));
-    }
-    frame("HitVariation", c)
 }

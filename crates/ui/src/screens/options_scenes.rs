@@ -1,0 +1,672 @@
+//! Settings' pictures drawn by the game itself (round PX-A,
+//! `docs/plans/ui-levels.md`, section 26): for a row that changes what a
+//! play looks like, each tile is a small play staged for it
+//! ([`ddi_engine::demo::scene::Scene`]: a few notes and the presses that
+//! judge them, some late, one stray, a mine stepped on), played by the
+//! engine's own player under the rules and options that tile's choice
+//! gives and drawn by the field preview as a play draws it, in the
+//! player's skin. Tiles of one row show the same scene and differ only by
+//! the setting.
+//!
+//! | Row | Scene | Framing | Live |
+//! |---|---|---|---|
+//! | Reverse | a stream of notes hit on time | the field | both tiles |
+//! | Scroll action | quarter notes stepping across the lanes | the field | every tile |
+//! | Turn | a staircase, a jump and a hold | the field | the focused one |
+//! | Practice | the life emptied by misses, then notes hit | the field and the HUD | both |
+//! | Boos | notes hit, two stray presses | the field and the HUD | both |
+//! | Dancing☆Onigiri's Gauge | hits, four misses, hits | the field and the HUD | the focused one |
+//! | Dancing☆Onigiri's Excessive | a note pressed far too early, then on time | the field and the HUD | every tile |
+//! | Charge by note timing | notes of every timing, slowly | the field | both |
+//! | Onigiri note | notes in Dancing☆Onigiri 5's onigiri lane | the field | both |
+//! | Shock arrows | mines coming down every lane | the field | both |
+//! | Explosions | jumps and taps hit | the field | both |
+//! | Receptor interior | notes reaching two receptors | the receptors close up | both |
+//! | Vary bursts | a staircase hit again and again | the field | both |
+//! | Field position | a stream hit on time | the whole screen over a mock background | the focused one |
+//! | Ghost of your best | a stream hit better than the best | the field, the HUD, the score's side | both |
+//! | Lyrics | a stream and a line of lyrics | the whole screen | both |
+//! | Timing error of each hit | hits a little late and early | the field and the HUD | both |
+//! | Receptor snap | a fast note's frames around its arrival | five frames side by side | both (stepped) |
+//! | Assist clap, Mine sound | rows hit on the beat; a mine stepped on | the field (and the HUD) | both |
+//!
+//! No stretch is a phrase through the game's own transform on Double, as
+//! Limit jumps' tiles are (`super::options_choosers`).
+
+use ddi_engine::demo::scene::{BEAT as B, Framing, Scene, SceneKind, SceneNote, ScenePress, SceneSound};
+
+use super::chooser::{DrawFn, Picture, StillPicture};
+use super::options_model::OptionsModel;
+use crate::state::settings::Settings;
+
+/// The rows a scene draws, as On/Off tiles, and their pictures' size.
+const SWITCHES: &[(&str, [f32; 2])] = &[
+    ("reverse", UPRIGHT),
+    ("ddi.practice", UPRIGHT),
+    ("ddi.boos", UPRIGHT),
+    ("skin.NoteTimedCharge", UPRIGHT),
+    ("skin.Onigiri", UPRIGHT),
+    ("skin.ShockArrows", UPRIGHT),
+    ("skin.Explosions", UPRIGHT),
+    ("skin.ReceptorFill", [360.0, 300.0]),
+    ("skin.HitVariation", [360.0, 300.0]),
+    ("ghost", [420.0, 300.0]),
+    ("lyrics", [400.0, 225.0]),
+    ("show_deltas", UPRIGHT),
+    ("receptor_snap", [480.0, 220.0]),
+    ("assist_clap", UPRIGHT),
+    ("mine_sound", UPRIGHT),
+    ("no_stretch", [400.0, 360.0]),
+];
+
+/// An On/Off tile's picture where it is the field (as the drawings were
+/// made for: a card's upright picture).
+const UPRIGHT: [f32; 2] = [340.0, 400.0];
+
+/// The field's framing in most tiles: the lanes most of the width, the
+/// receptors near the top.
+const FIELD: Framing = Framing::Field {
+    lane: 0.21,
+    at: 0.5,
+    receptors: 0.13,
+    hud: false,
+};
+
+/// The field and the HUD around it: the gauge over the receptors, the
+/// judgment in the middle.
+const WITH_HUD: Framing = Framing::Field {
+    lane: 0.17,
+    at: 0.5,
+    receptors: 0.225,
+    hud: true,
+};
+
+/// Whether switch row `id` (its key) is drawn by a scene, and its
+/// picture's size.
+pub fn switch_picture(id: &str) -> Option<[f32; 2]> {
+    let key = super::options_room::rule_key(id);
+    SWITCHES.iter().find(|(k, _)| *k == key).map(|(_, size)| *size)
+}
+
+/// The keys of the switches drawn by a scene (tests, the report).
+#[cfg(test)]
+pub fn switches() -> Vec<&'static str> {
+    SWITCHES.iter().map(|(k, _)| *k).collect()
+}
+
+/// Switch row `id`'s side `on` (value 1 On, 0 Off) as its scene draws it,
+/// where it is drawn by one.
+pub fn switch(model: &OptionsModel, id: &str, on: bool) -> Option<Picture> {
+    switch_picture(id)?;
+    let settings = model.preview_settings_with(id, usize::from(on));
+    if id == "no_stretch" {
+        return Some(super::options_choosers::stretch_phrase(settings));
+    }
+    let (settings, scene) = scene_of(id, settings)?;
+    let over: Option<DrawFn> = None;
+    Some(StillPicture::scene(settings, scene, over))
+}
+
+/// The scene row `id` shows for a choice that gives `settings`, and the
+/// settings it is played in (the notes alone: the player's Appearance,
+/// covers and simplifications, which would hide them, left out; Single
+/// read downwards, but where the row is about the direction).
+pub fn scene_of(id: &str, mut s: Settings) -> Option<(Settings, Scene)> {
+    super::options_choosers::plain_notes(&mut s);
+    let turn = s.transform.turn;
+    s.transform = Default::default();
+    s.style = "dance-single".into();
+    s.speed = 1.5;
+    if id != "reverse" {
+        s.reverse = false;
+    }
+    let scene = match &*super::options_room::rule_key(id) {
+        "reverse" => stream_scene(FIELD),
+        "scroll_action" => {
+            let mut sc = periodic(&[(0, 0), (B, 1), (2 * B, 2), (3 * B, 3)], 4 * B, B, FIELD);
+            sc.framing = Framing::Field {
+                lane: 0.23,
+                at: 0.5,
+                receptors: 0.1,
+                hud: false,
+            };
+            sc
+        }
+        "turn" => {
+            s.transform.turn = turn;
+            let pat: &[(i64, u8)] = &[(0, 0), (B / 2, 1), (B, 2), (3 * B / 2, 3), (2 * B, 0), (2 * B, 2)];
+            let mut sc = periodic(pat, 4 * B, B, FIELD);
+            // A hold in the right lane closes each phrase.
+            for k in 0..4 {
+                sc.notes.push(SceneNote {
+                    tick: B + k * 4 * B + 3 * B,
+                    lane: 3,
+                    kind: SceneKind::Hold(B / 2),
+                });
+            }
+            sc.notes.sort_by_key(|n| (n.tick, n.lane));
+            sc.presses = Scene::hit_all(&sc.notes, &[]);
+            sc.framing = Framing::Field {
+                lane: 0.22,
+                at: 0.5,
+                receptors: 0.1,
+                hud: false,
+            };
+            sc
+        }
+        "ddi.practice" => {
+            // At Normal's drain, so that the same misses empty it.
+            s.ddi.difficulty = Default::default();
+            practice_scene()
+        }
+        "ddi.boos" => boos_scene(),
+        "danoni.gauge" => {
+            s.ruleset_mode = ddi_engine::rules::presets::RulesetMode::AllDanoni;
+            gauge_scene()
+        }
+        "danoni.excessive" => {
+            s.ruleset_mode = ddi_engine::rules::presets::RulesetMode::AllDanoni;
+            excessive_scene()
+        }
+        "skin.NoteTimedCharge" => charge_scene(),
+        "skin.Onigiri" => onigiri_scene(),
+        "skin.ShockArrows" => mines_scene(),
+        "skin.Explosions" => {
+            let pat: &[(i64, u8)] = &[(0, 0), (0, 3), (B / 2, 1), (B, 2), (3 * B / 2, 1), (2 * B, 1), (2 * B, 2), (5 * B / 2, 3), (3 * B, 0)];
+            let mut sc = periodic(pat, 4 * B, B, FIELD);
+            // Just after the second copy's jump in the middle lanes.
+            sc.moment = B + 4 * B + 2 * B + 4;
+            sc
+        }
+        "skin.ReceptorFill" => {
+            let mut sc = periodic(&[(0, 1), (B, 2), (2 * B, 1), (3 * B, 2)], 4 * B, B, FIELD);
+            sc.framing = Framing::Field {
+                lane: 0.4,
+                at: 0.5,
+                receptors: 0.3,
+                hud: false,
+            };
+            sc.bpm = 100.0;
+            // The receptors clear, a note on its way to one.
+            sc.moment = B + 4 * B + B / 2;
+            sc
+        }
+        "skin.HitVariation" => {
+            // Every lane at once, again and again: each hit's bursts.
+            let pat: &[(i64, u8)] = &[(0, 0), (0, 1), (0, 2), (0, 3), (B, 1), (B, 2), (3 * B / 2, 0), (3 * B / 2, 3)];
+            let mut sc = periodic(pat, 2 * B, B, FIELD);
+            sc.bpm = 120.0;
+            // Two receptors close up: their bursts' rays.
+            sc.framing = Framing::Field {
+                lane: 0.42,
+                at: 0.5,
+                receptors: 0.5,
+                hud: false,
+            };
+            sc.moment = B + 2 * B + 2;
+            sc
+        }
+        "field_place" => {
+            // The band's darkness and the background's light enough to
+            // see it by (the maintainer's note: a mock background, a
+            // darker field).
+            s.field_filter = s.field_filter.max(0.8);
+            s.bg_brightness = s.bg_brightness.max(0.8);
+            stream_scene(Framing::Screen)
+        }
+        "ghost" => {
+            s.ghost = true;
+            let mut sc = stream_scene(Framing::Field {
+                lane: 0.12,
+                at: 0.32,
+                receptors: 0.2,
+                hud: true,
+            });
+            // The best: the same with two presses a little late.
+            let mut best = sc.presses.clone();
+            for p in best.iter_mut().filter(|p| p.tick >= sc.from).step_by(5).take(3) {
+                p.late = 0.07;
+            }
+            sc.ghost = Some(best);
+            sc.moment = sc.from + 3 * B + B / 2;
+            sc
+        }
+        "lyrics" => {
+            let mut sc = stream_scene(Framing::Screen);
+            s.bg_brightness = s.bg_brightness.max(0.6);
+            sc.lyric = Some(String::from(ddi_l10n::msg::options::scene_lyric()));
+            sc.moment = sc.from + 2 * B;
+            sc
+        }
+        "show_deltas" => deltas_scene(),
+        "receptor_snap" => {
+            s.speed = 8.0;
+            snap_scene()
+        }
+        "assist_clap" => {
+            let pat: &[(i64, u8)] = &[(0, 0), (B, 1), (B, 2), (2 * B, 3), (3 * B, 0), (3 * B, 3)];
+            let mut sc = periodic(pat, 4 * B, B, WITH_HUD);
+            sc.moment = sc.from + 2 * B + 6;
+            sc
+        }
+        "mine_sound" => mine_sound_scene(),
+        _ => return None,
+    };
+    Some((s, scene))
+}
+
+/// `pattern` (ticks in a period, lanes) every `period` ticks from tick
+/// `lead`, four times; the loop the second copy, staged from its start
+/// (the first judged at once), hit on time, still a beat into it.
+fn periodic(pattern: &[(i64, u8)], period: i64, lead: i64, framing: Framing) -> Scene {
+    let notes: Vec<SceneNote> = (0..4)
+        .flat_map(|k| {
+            pattern.iter().map(move |&(t, lane)| SceneNote {
+                tick: lead + k * period + t,
+                lane,
+                kind: SceneKind::Tap,
+            })
+        })
+        .collect();
+    let presses = Scene::hit_all(&notes, &[]);
+    let from = lead + period - B / 4;
+    let mut scene = Scene::new(150.0, notes, presses, period, from + B, framing);
+    scene.from = from;
+    scene
+}
+
+/// A stream of eighths stepping across the lanes and back, a jump each
+/// phrase, hit on time.
+fn stream_scene(framing: Framing) -> Scene {
+    let pat: &[(i64, u8)] = &[
+        (0, 0),
+        (B / 2, 1),
+        (B, 2),
+        (3 * B / 2, 3),
+        (2 * B, 2),
+        (5 * B / 2, 1),
+        (3 * B, 0),
+        (3 * B, 3),
+        (7 * B / 2, 1),
+    ];
+    periodic(pat, 4 * B, B, framing)
+}
+
+/// Practice: four misses before the loop (the life at a tenth), two more
+/// in it (empty), then notes hit: On, the play goes on; Off, it ends.
+fn practice_scene() -> Scene {
+    let notes: Vec<SceneNote> = (0..18)
+        .map(|i| SceneNote {
+            tick: i * B / 2,
+            lane: [0, 1, 2, 3, 2, 1][i as usize % 6],
+            kind: SceneKind::Tap,
+        })
+        .collect();
+    let misses: Vec<(i64, u8)> = notes.iter().take(6).map(|n| (n.tick, n.lane)).collect();
+    let presses = Scene::hit_all(&notes, &misses);
+    let mut sc = Scene::new(150.0, notes, presses, 6 * B, 4 * B + B / 2, WITH_HUD);
+    sc.from = 2 * B + B / 8;
+    sc
+}
+
+/// Boos: quarter notes hit, and two presses where no note is near.
+fn boos_scene() -> Scene {
+    let notes: Vec<SceneNote> = (0..12)
+        .map(|i| SceneNote {
+            tick: B + i * B,
+            lane: [0, 1, 2, 1][i as usize % 4],
+            kind: SceneKind::Tap,
+        })
+        .collect();
+    let mut presses = Scene::hit_all(&notes, &[]);
+    presses.push(ScenePress::at(5 * B + B / 2, 3));
+    presses.push(ScenePress::at(7 * B + B / 2, 3));
+    let mut sc = Scene::new(150.0, notes, presses, 4 * B, 5 * B + B / 2 + 6, WITH_HUD);
+    sc.from = 4 * B + B / 4;
+    sc
+}
+
+/// Dancing☆Onigiri's gauges: eighths hit, four missed, then hit again.
+fn gauge_scene() -> Scene {
+    let notes: Vec<SceneNote> = (0..20)
+        .map(|i| SceneNote {
+            tick: B + i * B / 2,
+            lane: [0, 1, 2, 3][i as usize % 4],
+            kind: SceneKind::Tap,
+        })
+        .collect();
+    let misses: Vec<(i64, u8)> = notes[7..11].iter().map(|n| (n.tick, n.lane)).collect();
+    let presses = Scene::hit_all(&notes, &misses);
+    Scene::new(150.0, notes, presses, 12 * B, 7 * B, WITH_HUD)
+}
+
+/// Excessive: notes pressed far too early (twelve of danoniplus's frames,
+/// outside every window), then on time; the still just after the third
+/// such press.
+fn excessive_scene() -> Scene {
+    let notes: Vec<SceneNote> = [(2 * B, 1), (3 * B, 2), (4 * B, 1), (5 * B, 2), (6 * B, 1)]
+        .into_iter()
+        .map(|(tick, lane)| SceneNote {
+            tick,
+            lane,
+            kind: SceneKind::Tap,
+        })
+        .collect();
+    let mut presses = Scene::hit_all(&notes, &[]);
+    let early = -12.0 / 60.0;
+    for (tick, lane) in [(3 * B, 2), (4 * B, 1), (5 * B, 2)] {
+        presses.push(ScenePress::at(tick, lane).late(early));
+    }
+    // Twelve frames at 150 beats a minute are 30 ticks.
+    Scene::new(150.0, notes, presses, 6 * B, 5 * B - 30 + 4, WITH_HUD)
+}
+
+/// Charge by note timing: notes of every timing (beats, eighths, triplets,
+/// sixteenths) coming slowly.
+fn charge_scene() -> Scene {
+    let pat: &[(i64, u8)] = &[
+        (0, 0),
+        (B / 2, 1),
+        (B + B / 3, 2),
+        (B + 2 * B / 3, 3),
+        (2 * B, 0),
+        (2 * B + B / 4, 1),
+        (3 * B, 2),
+        (3 * B + B / 2, 3),
+    ];
+    let mut sc = periodic(pat, 4 * B, B, FIELD);
+    sc.bpm = 60.0;
+    sc.moment = sc.from + B / 2 + 8;
+    sc
+}
+
+/// The onigiri: notes in Dancing☆Onigiri 5's middle lane, and around it.
+fn onigiri_scene() -> Scene {
+    // Its lanes: Left, Down, Up, Right, then the onigiri.
+    let pat: &[(i64, u8)] = &[(0, 4), (B / 2, 1), (B, 4), (3 * B / 2, 3), (2 * B, 4), (5 * B / 2, 0), (3 * B, 4), (7 * B / 2, 2)];
+    let mut sc = periodic(pat, 4 * B, B, FIELD);
+    sc.layout = Some("danoni-5".into());
+    sc.framing = Framing::Field {
+        lane: 0.18,
+        at: 0.5,
+        receptors: 0.13,
+        hud: false,
+    };
+    sc
+}
+
+/// Mines coming down every lane between taps.
+fn mines_scene() -> Scene {
+    let mut sc = periodic(&[(0, 0), (B, 3), (2 * B, 1), (3 * B, 2)], 4 * B, B, FIELD);
+    let mines: Vec<SceneNote> = (0..4)
+        .flat_map(|k| {
+            [(B / 2, 1), (3 * B / 2, 0), (3 * B / 2, 2), (5 * B / 2, 3), (7 * B / 2, 1)]
+                .into_iter()
+                .map(move |(t, lane)| SceneNote {
+                    tick: B + k * 4 * B + t,
+                    lane,
+                    kind: SceneKind::Mine,
+                })
+        })
+        .collect();
+    sc.notes.extend(mines);
+    sc.notes.sort_by_key(|n| (n.tick, n.lane));
+    sc
+}
+
+/// The timing error: hits a little late and early, the still just after a
+/// late one.
+fn deltas_scene() -> Scene {
+    let mut sc = periodic(&[(0, 0), (B, 1), (2 * B, 2), (3 * B, 3)], 4 * B, B, WITH_HUD);
+    let lates = [0.028, -0.016, 0.041, -0.009];
+    for p in &mut sc.presses {
+        p.late = lates[((p.tick / B) % 4) as usize];
+    }
+    sc.moment = sc.from + B / 4 + 6;
+    sc
+}
+
+/// Receptor snap: a fast note's frames around its arrival at an ordinary
+/// sixty frames a second, side by side, the middle one the closest.
+fn snap_scene() -> Scene {
+    let notes: Vec<SceneNote> = (0..6)
+        .map(|k| SceneNote {
+            tick: 2 * B + k * 2 * B,
+            lane: 1,
+            kind: SceneKind::Tap,
+        })
+        .collect();
+    let presses = Scene::hit_all(&notes, &[]);
+    let mut sc = Scene::new(
+        180.0,
+        notes,
+        presses,
+        2 * B,
+        4 * B,
+        Framing::Strip {
+            frames: 5,
+            lane: 0.78,
+            at: 0.5 + 0.5 * 0.78,
+            receptors: 0.3,
+        },
+    );
+    sc.from = 3 * B;
+    sc
+}
+
+/// The mine sound: mines between taps, one stepped on.
+fn mine_sound_scene() -> Scene {
+    let mut sc = periodic(&[(0, 0), (B, 3), (2 * B, 1), (3 * B, 2)], 4 * B, B, WITH_HUD);
+    let mines: Vec<SceneNote> = (0..4)
+        .flat_map(|k| {
+            [(B / 2, 2), (5 * B / 2, 0)].into_iter().map(move |(t, lane)| SceneNote {
+                tick: B + k * 4 * B + t,
+                lane,
+                kind: SceneKind::Mine,
+            })
+        })
+        .collect();
+    // The second copy's first mine stepped on.
+    let stepped = B + 4 * B + B / 2;
+    sc.presses.push(ScenePress::at(stepped, 2));
+    sc.notes.extend(mines);
+    sc.notes.sort_by_key(|n| (n.tick, n.lane));
+    sc.moment = stepped + 6;
+    sc
+}
+
+/// When row `id`'s scene for its value `i` makes its sounds, seconds into
+/// its loop: the assist clap's rows where the value turns it on, the mine
+/// sound where it does (a later round plays them in step with the
+/// picture; nothing here is heard).
+pub fn sounds(model: &OptionsModel, id: &str, i: usize) -> Vec<(f64, SceneSound)> {
+    let Some((s, scene)) = scene_of(id, model.preview_settings_with(id, i)) else {
+        return Vec::new();
+    };
+    let layout = scene.layout.clone().unwrap_or_else(|| s.style.clone());
+    let Some(chart) = ddi_engine::demo::song(&layout, 150.0).and_then(|song| song.charts.into_iter().next()) else {
+        return Vec::new();
+    };
+    let rules = s.ruleset_for(&chart).key();
+    let Some(play) = ddi_engine::demo::scene::ScenePlay::new(&scene, &layout, s.play_options(None), &rules) else {
+        return Vec::new();
+    };
+    play.sounds()
+        .into_iter()
+        .filter(|(_, sound)| match sound {
+            SceneSound::Clap => s.assist_clap,
+            SceneSound::Mine => s.mine_sound,
+        })
+        .collect()
+}
+
+/// The tiles of an Explained row drawn by its scene (Scroll action, Turn,
+/// Dancing☆Onigiri's Gauge and Excessive): the scene each value's settings
+/// give, those `wanted`.
+pub fn explained(model: &OptionsModel, id: &str, n: usize, wanted: impl Fn(usize) -> bool) -> Vec<Option<Picture>> {
+    let at = model.previewer();
+    (0..n)
+        .map(|i| {
+            if !wanted(i) {
+                return None;
+            }
+            let (s, scene) = scene_of(id, at(id, i))?;
+            Some(StillPicture::scene(s, scene, None))
+        })
+        .collect()
+}
+
+/// Field position's tile for the settings `s` give: the whole screen.
+pub fn field_place(s: Settings) -> Picture {
+    match scene_of("field_place", s.clone()) {
+        Some((s, scene)) => StillPicture::scene(s, scene, None),
+        None => Picture::words(),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use super::super::options_model::World;
+    use ddi_engine::demo::scene::ScenePlay;
+
+    fn model(settings: Settings) -> OptionsModel {
+        OptionsModel::new(settings, World::default())
+    }
+
+    /// Row `id`'s scene for its value `i` played as the field preview
+    /// plays it: its rules from the settings that value gives.
+    fn play(m: &OptionsModel, id: &str, i: usize) -> ScenePlay {
+        let (s, scene) = scene_of(id, m.preview_settings_with(id, i)).expect("a scene");
+        let layout = scene.layout.clone().unwrap_or_else(|| s.style.clone());
+        let chart = ddi_engine::demo::song(&layout, 150.0).unwrap().charts.remove(0);
+        let rules = s.ruleset_for(&chart).key();
+        ScenePlay::new(&scene, &layout, s.play_options(None), &rules).expect("played")
+    }
+
+    /// Every frame of a loop, a 60th of a second apart.
+    fn frames(p: &mut ScenePlay) -> Vec<ddi_engine::demo::DemoFrame> {
+        let n = (p.length() * 60.0) as usize;
+        (0..n).map(|k| p.step(k as f64 / 60.0)).collect()
+    }
+
+    #[test]
+    fn every_row_a_scene_draws_has_one_for_each_value_and_plays_it() {
+        let m = model(Settings::default());
+        for id in switches().into_iter().filter(|k| *k != "no_stretch") {
+            for i in 0..2 {
+                let mut p = play(&m, id, i);
+                assert!(!frames(&mut p).is_empty(), "{id} {i}");
+            }
+        }
+        let danoni = model(Settings {
+            ruleset_mode: ddi_engine::rules::presets::RulesetMode::AllDanoni,
+            ..Settings::default()
+        });
+        for id in ["danoni.gauge", "danoni.excessive"] {
+            let mut p = play(&danoni, id, 1);
+            assert!(frames(&mut p).iter().any(|f| !f.frame.notes.is_empty()), "{id}");
+        }
+        for id in ["turn", "scroll_action", "field_place"] {
+            let mut p = play(&m, id, 1);
+            assert!(!frames(&mut p).is_empty(), "{id}");
+        }
+    }
+
+    /// Practice: Off, the empty life ends the play (the field cleared,
+    /// "FAILED"); On, it goes on and the notes after are hit.
+    #[test]
+    fn practice_off_fails_and_on_goes_on() {
+        let m = model(Settings::default());
+        let last = |i| frames(&mut play(&m, "ddi.practice", i)).pop().unwrap().frame;
+        let off = last(0);
+        assert!(off.failed, "Off fails");
+        let on = last(1);
+        assert!(!on.failed);
+        assert!(on.combo >= 4, "{}", on.combo);
+    }
+
+    /// Boos: On, the stray presses are Boos; Off, nothing.
+    #[test]
+    fn boos_on_judge_the_stray_presses() {
+        let m = model(Settings::default());
+        let boos = |i| {
+            frames(&mut play(&m, "ddi.boos", i))
+                .iter()
+                .filter(|f| f.frame.judgement.is_some_and(|j| j.boo))
+                .count()
+        };
+        assert_eq!(boos(0), 0);
+        assert!(boos(1) > 0);
+    }
+
+    /// The timing error's scene: a hit a little late or early at its
+    /// moment, as the HUD writes it.
+    #[test]
+    fn the_deltas_still_shows_a_hit_off_its_beat() {
+        let m = model(Settings::default());
+        let (_, scene) = scene_of("show_deltas", m.preview_settings_with("show_deltas", 1)).unwrap();
+        let mut p = play(&m, "show_deltas", 1);
+        let f = p.step(scene.moment_seconds()).frame;
+        let j = f.judgement.expect("a judgment at its moment");
+        assert!(j.delta_seconds.abs() > 0.005, "{}", j.delta_seconds);
+    }
+
+    /// The ghost's lead is worked out from the best's play: ahead.
+    #[test]
+    fn the_ghosts_lead_is_ahead_of_a_worse_best() {
+        let m = model(Settings::default());
+        let (_, scene) = scene_of("ghost", m.preview_settings_with("ghost", 1)).unwrap();
+        let mut p = play(&m, "ghost", 1);
+        p.step(scene.moment_seconds());
+        match p.ghost_lead() {
+            Some(ddi_engine::demo::scene::GhostLead::Ddi { points, .. }) => assert!(points > 0),
+            other => panic!("{other:?}"),
+        }
+    }
+
+    /// Where the scenes' sounds fall: the clap on each row only where the
+    /// assist clap is On, the mine sound only where it is On, once (the
+    /// mine stepped on).
+    #[test]
+    fn a_scene_says_when_its_sounds_fall() {
+        let m = model(Settings::default());
+        assert!(sounds(&m, "assist_clap", 0).is_empty());
+        let claps = sounds(&m, "assist_clap", 1);
+        assert!(claps.len() >= 4 && claps.iter().all(|s| s.1 == SceneSound::Clap), "{claps:?}");
+        assert!(claps.windows(2).all(|w| w[0].0 < w[1].0));
+        assert!(sounds(&m, "mine_sound", 0).is_empty());
+        let mines = sounds(&m, "mine_sound", 1);
+        assert_eq!(mines.len(), 1, "{mines:?}");
+        assert_eq!(mines[0].1, SceneSound::Mine);
+    }
+
+    /// Receptor snap: at the strip's middle frame the note is on its
+    /// receptor where On, a third of a frame short where Off.
+    #[test]
+    fn receptor_snap_puts_the_closest_frame_on_the_receptor() {
+        let m = model(Settings::default());
+        let at = |i| {
+            let (_, scene) = scene_of("receptor_snap", m.preview_settings_with("receptor_snap", i)).unwrap();
+            let mut p = play(&m, "receptor_snap", i);
+            let t = scene.moment_seconds() - 0.35 / scene.fps;
+            let f = p.step(t).frame;
+            f.notes.iter().map(|n| n.y).fold(f32::MAX, f32::min)
+        };
+        let (off, on) = (at(0), at(1));
+        assert!(on.abs() < 1e-6, "{on}");
+        assert!(off > 0.05, "{off}");
+    }
+
+    /// The switches a scene draws keep their sentences (`SwitchArt`'s
+    /// lines); the drawings they replaced are gone but Reverse's, which
+    /// Gameplay's home tile still shows.
+    #[test]
+    fn a_scene_switch_has_its_lines_and_no_drawing() {
+        for id in switches() {
+            let art = super::super::options_cards_art::switch(id, true).expect(id);
+            assert!(!art.line(true).is_empty() && !art.line(false).is_empty(), "{id}");
+            assert_eq!(art.draw.is_some(), id == "reverse", "{id}");
+        }
+    }
+}

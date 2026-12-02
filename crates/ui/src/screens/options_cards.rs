@@ -173,12 +173,13 @@ impl Default for Pictures {
 /// A switch's card: its side's drawing, faded and struck through by the
 /// card where its Off is the thing absent (the On/Off chooser's Off tile
 /// is the same, `options_cards_art::side`).
-fn switch_art(art: super::super::options_cards_art::SwitchArt, on: bool) -> Art {
-    let draw: DrawFn = Rc::new(move |env, size, cx| (art.draw)(env, size, on || !art.sides, cx));
-    Art::Drawn {
+fn switch_art(art: super::super::options_cards_art::SwitchArt, on: bool) -> Option<Art> {
+    let f = art.draw?;
+    let draw: DrawFn = Rc::new(move |env, size, cx| f(env, size, on || !art.sides, cx));
+    Some(Art::Drawn {
         draw,
         on: on || art.sides,
-    }
+    })
 }
 
 /// A card's still's source: one a row.
@@ -526,7 +527,15 @@ impl OptionsScreen {
                 let ids = super::super::options_tree::branch(&sec.id)?.picture;
                 ids.iter().find_map(|id| {
                     let o = sec.options.iter().find(|o| o.is_home(id))?;
-                    let a = self.art_of(o)?;
+                    // A row whose card is a scene the game draws (Reverse,
+                    // round PX-A) keeps its drawing for the home's tile.
+                    let a = self
+                        .art_of(o)
+                        .filter(|a| matches!(a, Art::Drawn { .. }))
+                        .or_else(|| {
+                            super::super::options_cards_art::switch(&o.id, true)
+                                .and_then(|art| switch_art(art, o.index == 1))
+                        })?;
                     matches!(a, Art::Drawn { .. }).then(|| (sec.id.clone(), a))
                 })
             })
@@ -559,7 +568,7 @@ impl OptionsScreen {
                     on: true,
                 }),
             },
-            Some(CardPicture::Switch { art, on }) => Some(switch_art(art, on)),
+            Some(CardPicture::Switch { art, on }) => switch_art(art, on),
             Some(CardPicture::Dial {
                 picture,
                 value,
@@ -579,7 +588,7 @@ impl OptionsScreen {
             // a switch's drawing all the same.
             None if self.pictures.is_none() => super::super::options_cards_art::switch(&o.id, true)
                 .filter(|_| is_switch(o))
-                .map(|art| switch_art(art, o.index == 1)),
+                .and_then(|art| switch_art(art, o.index == 1)),
             None => None,
         }
     }

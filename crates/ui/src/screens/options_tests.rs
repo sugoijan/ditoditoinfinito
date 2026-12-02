@@ -1694,28 +1694,28 @@ fn a_tap_on_a_card_opens_its_chooser_and_a_tap_outside_closes_it() {
         ddi_l10n::judgments::words(),
         stored().judgment_words.words()
     );
-    // A card without pictures opens its choices as tiles of words (round
-    // ST2's interim chooser): nothing for the shell to draw.
+    // Field position's chooser: the whole screen the game draws for each
+    // place (round PX-A), a still each for the shell.
     let place = rows.iter().position(|o| o == "field_place").unwrap();
     r.h.tap(PointerKind::Touch, &format!("Option{place}"));
     r.h.run(0.2);
-    let c = chooser(&r).expect("the chooser of words");
+    let c = chooser(&r).expect("the chooser");
     assert_eq!(c.rows, ["field_place"]);
     assert_eq!(c.tiles, ["Center", "Left", "Right", "Near left", "Near right"]);
-    assert_eq!((c.stills, c.drawn), (0, 5));
+    assert_eq!((c.stills, c.drawn), (5, 0));
     r.h.tap(PointerKind::Touch, "Tile2");
     r.h.run(0.3);
     assert!(chooser(&r).is_none());
     assert_eq!(r.state.borrow().option_id, "field_place");
     assert_eq!(r.state.borrow().value, "Right");
-    // A switch's card opens its On/Off chooser (round ST4): two drawn
-    // tiles, the other one tapped.
+    // A switch's card opens its On/Off chooser (round ST4): two tiles,
+    // the game's own scene each (round PX-A), the other one tapped.
     let receptor = rows.iter().position(|o| o == "receptor_snap").unwrap();
     let before = stored().receptor_snap;
     r.h.tap(PointerKind::Touch, &format!("Option{receptor}"));
     r.h.run(0.2);
     let c = chooser(&r).expect("the On/Off chooser");
-    assert_eq!((c.tiles.len(), c.stills, c.drawn), (2, 0, 2));
+    assert_eq!((c.tiles.len(), c.stills, c.drawn), (2, 2, 0));
     r.h.tap(PointerKind::Touch, if before { "Tile0" } else { "Tile1" });
     r.h.run(0.3);
     assert!(chooser(&r).is_none());
@@ -2816,10 +2816,11 @@ fn a_cards_picture_is_its_choosers_still_a_drawing_or_its_words() {
     assert_eq!(kind(&r, "skin.Colors"), "still");
     assert_eq!(kind(&r, "bg_brightness"), "still");
     assert_eq!(kind(&r, "ddi.words"), "drawn");
-    assert_eq!(kind(&r, "lyrics"), "drawn");
-    assert_eq!(kind(&r, "ghost"), "drawn-off");
-    // Round ST5: Field position a drawing; Background videos words alone.
-    assert_eq!(kind(&r, "field_place"), "drawn");
+    // Round PX-A: the field's rows a scene the game draws, a still each
+    // (a switch's whichever its side); Background videos words alone.
+    assert_eq!(kind(&r, "lyrics"), "still");
+    assert_eq!(kind(&r, "ghost"), "still");
+    assert_eq!(kind(&r, "field_place"), "still");
     assert_eq!(kind(&r, "video"), "words");
     // The stills asked of the shell as a chooser's are, one a row, at the
     // chooser's natural size; the cards fill in as they come.
@@ -2843,17 +2844,17 @@ fn a_cards_picture_is_its_choosers_still_a_drawing_or_its_words() {
     assert_eq!(cards(&r).drawn, c.stills);
     let i = card_of(&r, "noteskin");
     assert!(r.h.ui.actor(&format!("Option{i}.Picture")).is_some());
-    // A switch turned On (its On/Off chooser, On picked): its drawing
-    // whole.
+    // A switch turned On (its On/Off chooser, On picked): its On side's
+    // still.
     r.row("ghost");
-    assert_eq!(cards(&r).pictures[card_of(&r, "ghost")], "drawn-off");
+    assert_eq!(cards(&r).pictures[card_of(&r, "ghost")], "still");
     r.h.key("Enter", "Enter");
     r.h.run(0.2);
     r.h.key("ArrowRight", "ArrowRight");
     r.h.key("Enter", "Enter");
     r.h.run(0.3);
     assert!(stored().ghost);
-    assert_eq!(cards(&r).pictures[card_of(&r, "ghost")], "drawn");
+    assert_eq!(cards(&r).pictures[card_of(&r, "ghost")], "still");
 }
 
 /// Every switch shown at Basic that has no chooser draws the thing it
@@ -3651,9 +3652,12 @@ fn a_card_picture_makes_one_tile() {
     // previews each value (its outline needs every cut), an Explained
     // row its sentences and its windows' widest.
     // Round PX-B: the home's tiles draw their own pictures, fewer rows'
-    // cards made for them ((14, 42, 33), (17, 17, 47), (4, 5, 19) before).
+    // cards made for them. Round PX-A: a switch a scene draws makes its
+    // side's tile (one, and a copy of the model for its settings) where
+    // it drew a drawing. ((14, 42, 33), (17, 17, 47), (4, 5, 19)) before
+    // the two.
     let made = (gameplay, look, drag);
-    assert_eq!(made, ((13, 40, 25), (16, 15, 39), (3, 5, 11)));
+    assert_eq!(made, ((20, 57, 25), (27, 26, 39), (6, 8, 11)));
 }
 
 /// A live dial's drawing is made once a value: Start countdown's, moving,

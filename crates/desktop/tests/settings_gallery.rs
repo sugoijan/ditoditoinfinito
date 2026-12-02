@@ -16,7 +16,8 @@
 //!
 //! Ignored, and writes nothing without `DDI_GALLERY=<dir>`:
 //! `DDI_GALLERY=<dir> cargo test -p ddi-desktop --test settings_gallery
-//! -- --ignored` (`DDI_GALLERY_ONLY=Look,Room` those sections alone).
+//! -- --ignored` (`DDI_GALLERY_ONLY=Look,Room` those sections alone;
+//! `DDI_GALLERY_STILLS=1` with motion reduced, every tile its still).
 //! Skipped where there is no GPU adapter. Run again after the pictures
 //! are redone: the manifest is the same run to run (live pictures may
 //! differ by a few pixels). Nothing here changes what a player sees.
@@ -1023,7 +1024,10 @@ fn settings_gallery() {
         names: HashMap::new(),
         problems: Vec::new(),
     };
-    // English, Advanced, motion as it is (not reduced), a fresh store.
+    // English, Advanced, motion as it is (not reduced; with
+    // `DDI_GALLERY_STILLS=1` reduced, so that every tile is its still at
+    // its moment, as a card shows it), a fresh store.
+    let stills = std::env::var_os("DDI_GALLERY_STILLS").is_some();
     ddi_platform::storage::install(Rc::new(ddi_platform::storage::MemoryStore::default()));
     assert!(ddi_l10n::set_language("en"));
     ddi_l10n::set_advanced(true);
@@ -1031,6 +1035,11 @@ fn settings_gallery() {
         Settings {
             level: Level::Advanced,
             language: Some("en".into()),
+            reduced_motion: if stills {
+                ddi_ui::state::settings::ReducedMotion::On
+            } else {
+                Default::default()
+            },
             ..Settings::default()
         }
         .save();
@@ -1049,7 +1058,7 @@ fn settings_gallery() {
     }
     let ids = {
         let w = window(&mut gpu, None, None);
-        assert!(!w.env.reduced(), "motion reduced");
+        assert_eq!(w.env.reduced(), stills, "motion reduced");
         w.env.state.borrow().option_sections.clone()
     };
     for id in &ids {

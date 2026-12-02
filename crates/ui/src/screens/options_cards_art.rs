@@ -6,7 +6,10 @@
 //! same picture faded and struck through for Off ([`struck`]); one whose
 //! two states are each a thing of its own (Reverse: arrows rising to the
 //! top or falling to the bottom; Play or watch) draws each side
-//! ([`SwitchArt::sides`]).
+//! ([`SwitchArt::sides`]). A switch about what a play looks like is a
+//! scene the game draws instead (round PX-A, `super::options_scenes`): its
+//! entry keeps its lines and has no drawing, but Reverse's, which
+//! Gameplay's home tile shows.
 //!
 //! Each drawing fills a picture `size` virtual pixels around its middle
 //! (`[0, 0]`), as a chooser's [`DrawFn`] does, in the look's colors and
@@ -34,7 +37,9 @@ type Line = fn() -> ddi_l10n::UiText;
 /// A switch's drawing.
 #[derive(Clone, Copy)]
 pub struct SwitchArt {
-    pub draw: Draw,
+    /// `None`: its tiles and its card are a scene the game draws
+    /// (`super::options_scenes`, round PX-A).
+    pub draw: Option<Draw>,
     /// Off is a thing of its own, drawn as itself; else Off is the On
     /// picture faded and struck through.
     pub sides: bool,
@@ -56,41 +61,41 @@ impl SwitchArt {
 /// name): the drawing, whether Off is drawn as a thing of its own, and the
 /// lines under Off's tile and On's.
 #[rustfmt::skip]
-const SWITCHES: &[(&str, Draw, bool, Line, Line)] = &[
-    ("dancing_hand", hand, false, m::side_dancing_hand_off, m::side_dancing_hand_on),
-    ("lyrics", lyrics, false, m::side_lyrics_off, m::side_lyrics_on),
-    ("ghost", ghost, false, m::side_ghost_off, m::side_ghost_on),
-    ("reverse", reverse, true, m::side_reverse_off, m::side_reverse_on),
-    ("ddi.practice", practice, false, m::side_practice_off, m::side_practice_on),
-    ("assist_clap", clap, false, m::side_clap_off, m::side_clap_on),
-    ("usage_stats", statistics, false, m::side_usage_stats_off, m::side_usage_stats_on),
-    ("error_reports", error_report, false, m::side_error_reports_off, m::side_error_reports_on),
-    ("show_advanced", more_settings, false, m::side_show_advanced_off, m::side_show_advanced_on),
-    ("ddi.boos", more::boos, false, m::side_boos_off, m::side_boos_on),
-    ("rule.boos", more::boos, false, m::side_boos_off, m::side_boos_on),
-    ("rule.attacks", more::attacks, false, m::side_attacks_off, m::side_attacks_on),
-    ("rule.mid_match", more::mid_match, false, m::side_mid_match_off, m::side_mid_match_on),
-    ("rule.intent", more::intent, true, m::side_intent_off, m::side_intent_on),
-    ("show_deltas", more::deltas, false, m::side_deltas_off, m::side_deltas_on),
-    ("receptor_snap", more::snap, false, m::side_snap_off, m::side_snap_on),
-    ("random_movies", more::movies, false, m::side_movies_off, m::side_movies_on),
-    ("generated_over_pictures", more::over_pictures, false, m::side_over_pictures_off, m::side_over_pictures_on),
-    ("mine_sound", more::mine_sound, false, m::side_mine_sound_off, m::side_mine_sound_on),
-    ("fast_pad_poll", more::fast_poll, false, m::side_fast_poll_off, m::side_fast_poll_on),
-    ("convert_pump_single", more::pump_on_five, false, m::side_pump_on_five_off, m::side_pump_on_five_on),
-    ("convert_five_keys", more::five_on_pump, false, m::side_five_on_pump_off, m::side_five_on_pump_on),
-    ("simplify_onigiri", more::without_onigiri, false, m::side_without_onigiri_off, m::side_without_onigiri_on),
-    ("no_stretch", more::no_stretch, false, m::side_no_stretch_off, m::side_no_stretch_on),
-    ("dancing_hand_multiplayer", more::hand_in_battle, false, m::side_hand_in_battle_off, m::side_hand_in_battle_on),
-    ("chat_names", more::chat_names, false, m::side_chat_names_off, m::side_chat_names_on),
-    ("debug", more::debug, false, m::side_debug_off, m::side_debug_on),
-    ("announcer.tag.profanity", more::profanity, false, m::side_profanity_off, m::side_profanity_on),
-    ("skin.NoteTimedCharge", more::charge, false, m::side_charge_off, m::side_charge_on),
-    ("skin.Onigiri", more::onigiri, false, m::side_onigiri_off, m::side_onigiri_on),
-    ("skin.ShockArrows", more::shock_arrows, false, m::side_shock_arrows_off, m::side_shock_arrows_on),
-    ("skin.Explosions", more::explosions, false, m::side_explosions_off, m::side_explosions_on),
-    ("skin.ReceptorFill", more::receptor_fill, false, m::side_receptor_fill_off, m::side_receptor_fill_on),
-    ("skin.HitVariation", more::hit_variation, false, m::side_hit_variation_off, m::side_hit_variation_on),
+const SWITCHES: &[(&str, Option<Draw>, bool, Line, Line)] = &[
+    ("dancing_hand", Some(hand), false, m::side_dancing_hand_off, m::side_dancing_hand_on),
+    ("lyrics", None, false, m::side_lyrics_off, m::side_lyrics_on),
+    ("ghost", None, false, m::side_ghost_off, m::side_ghost_on),
+    ("reverse", Some(reverse), true, m::side_reverse_off, m::side_reverse_on),
+    ("ddi.practice", None, false, m::side_practice_off, m::side_practice_on),
+    ("assist_clap", None, false, m::side_clap_off, m::side_clap_on),
+    ("usage_stats", Some(statistics), false, m::side_usage_stats_off, m::side_usage_stats_on),
+    ("error_reports", Some(error_report), false, m::side_error_reports_off, m::side_error_reports_on),
+    ("show_advanced", Some(more_settings), false, m::side_show_advanced_off, m::side_show_advanced_on),
+    ("ddi.boos", None, false, m::side_boos_off, m::side_boos_on),
+    ("rule.boos", Some(more::boos), false, m::side_boos_off, m::side_boos_on),
+    ("rule.attacks", Some(more::attacks), false, m::side_attacks_off, m::side_attacks_on),
+    ("rule.mid_match", Some(more::mid_match), false, m::side_mid_match_off, m::side_mid_match_on),
+    ("rule.intent", Some(more::intent), true, m::side_intent_off, m::side_intent_on),
+    ("show_deltas", None, false, m::side_deltas_off, m::side_deltas_on),
+    ("receptor_snap", None, false, m::side_snap_off, m::side_snap_on),
+    ("random_movies", Some(more::movies), false, m::side_movies_off, m::side_movies_on),
+    ("generated_over_pictures", Some(more::over_pictures), false, m::side_over_pictures_off, m::side_over_pictures_on),
+    ("mine_sound", None, false, m::side_mine_sound_off, m::side_mine_sound_on),
+    ("fast_pad_poll", Some(more::fast_poll), false, m::side_fast_poll_off, m::side_fast_poll_on),
+    ("convert_pump_single", Some(more::pump_on_five), false, m::side_pump_on_five_off, m::side_pump_on_five_on),
+    ("convert_five_keys", Some(more::five_on_pump), false, m::side_five_on_pump_off, m::side_five_on_pump_on),
+    ("simplify_onigiri", Some(more::without_onigiri), false, m::side_without_onigiri_off, m::side_without_onigiri_on),
+    ("no_stretch", None, false, m::side_no_stretch_off, m::side_no_stretch_on),
+    ("dancing_hand_multiplayer", Some(more::hand_in_battle), false, m::side_hand_in_battle_off, m::side_hand_in_battle_on),
+    ("chat_names", Some(more::chat_names), false, m::side_chat_names_off, m::side_chat_names_on),
+    ("debug", Some(more::debug), false, m::side_debug_off, m::side_debug_on),
+    ("announcer.tag.profanity", Some(more::profanity), false, m::side_profanity_off, m::side_profanity_on),
+    ("skin.NoteTimedCharge", None, false, m::side_charge_off, m::side_charge_on),
+    ("skin.Onigiri", None, false, m::side_onigiri_off, m::side_onigiri_on),
+    ("skin.ShockArrows", None, false, m::side_shock_arrows_off, m::side_shock_arrows_on),
+    ("skin.Explosions", None, false, m::side_explosions_off, m::side_explosions_on),
+    ("skin.ReceptorFill", None, false, m::side_receptor_fill_off, m::side_receptor_fill_on),
+    ("skin.HitVariation", None, false, m::side_hit_variation_off, m::side_hit_variation_on),
 ];
 
 /// The drawing of switch row `id`, where it has one. `bundled_skin`: the
@@ -118,16 +123,18 @@ pub fn drawn() -> Vec<&'static str> {
 }
 
 /// Side `on` of `art` as a tile or a card draws it: Off of a switch whose
-/// Off is the thing absent faded and struck through.
-pub fn side(art: SwitchArt, on: bool) -> DrawFn {
-    Rc::new(move |env, size, cx| {
-        let a = (art.draw)(env, size, on || !art.sides, cx);
+/// Off is the thing absent faded and struck through; `None` where a scene
+/// draws it.
+pub fn side(art: SwitchArt, on: bool) -> Option<DrawFn> {
+    let draw = art.draw?;
+    Some(Rc::new(move |env, size, cx| {
+        let a = draw(env, size, on || !art.sides, cx);
         if on || art.sides {
             a
         } else {
             struck(env, size, a)
         }
-    })
+    }))
 }
 
 /// `picture`, `size` around its middle, faded and struck through, corner
@@ -229,93 +236,6 @@ pub(super) fn hand(env: &Env, [w, h]: [f32; 2], _on: bool, _cx: &mut Cx) -> Acto
     frame("Hand", c)
 }
 
-/// A line of a song's words over the field, the part sung lit.
-fn lyrics(env: &Env, [w, h]: [f32; 2], _on: bool, _cx: &mut Cx) -> Actor {
-    let line = (h * 0.07).max(3.0);
-    let text = env.color("Text");
-    let mut c = Vec::new();
-    // A note: its head and its stem.
-    let head = [w * 0.22, w * 0.16];
-    let at = [-w * 0.08, -h * 0.18];
-    c.push(piece("NoteHead", head, at, env.color("Accent"), head[1] / 2.0));
-    let stem_x = at[0] + head[0] / 2.0 - line * 0.35;
-    c.push(piece(
-        "NoteStem",
-        [line * 0.7, h * 0.24],
-        [stem_x, at[1] - h * 0.12],
-        env.color("Accent"),
-        0.0,
-    ));
-    c.push(bar(
-        "NoteFlag",
-        [stem_x, at[1] - h * 0.23],
-        [stem_x + w * 0.14, at[1] - h * 0.14],
-        line * 0.7,
-        env.color("Accent"),
-    ));
-    // The words: the first line, sung to its middle, the next one quiet.
-    let first = w * 0.78;
-    let y = h * 0.14;
-    c.push(piece("Line0", [first, line], [0.0, y], alpha(text, 0.85), line / 2.0));
-    let sung = first * 0.48;
-    c.push(piece(
-        "Sung",
-        [sung, line],
-        [-first / 2.0 + sung / 2.0, y],
-        env.color("Accent"),
-        line / 2.0,
-    ));
-    c.push(piece(
-        "Line1",
-        [w * 0.58, line],
-        [0.0, y + line * 2.4],
-        env.color("Muted"),
-        line / 2.0,
-    ));
-    frame("Lyrics", c)
-}
-
-/// The score beside the best's: two bars, the best one gold.
-fn ghost(env: &Env, [w, h]: [f32; 2], _on: bool, _cx: &mut Cx) -> Actor {
-    let thick = (h * 0.11).max(4.0);
-    let left = -w * 0.38;
-    let full = w * 0.76;
-    let mut c = Vec::new();
-    for (k, (share, color, y)) in [
-        (1.0, env.color("Text"), -h * 0.12),
-        (0.74, env.color("Gold"), h * 0.12),
-    ]
-    .into_iter()
-    .enumerate()
-    {
-        c.push(piece(
-            &format!("Track{k}"),
-            [full, thick],
-            [0.0, y],
-            env.color("Line2"),
-            thick / 2.0,
-        ));
-        let len = full * share;
-        c.push(piece(
-            &format!("Bar{k}"),
-            [len, thick],
-            [left + len / 2.0, y],
-            color,
-            thick / 2.0,
-        ));
-    }
-    // How far ahead: a mark from the best's end to the score's.
-    let x = left + full * 0.74;
-    c.push(piece(
-        "Ahead",
-        [2.0, h * 0.42],
-        [x, 0.0],
-        alpha(env.color("Gold"), 0.8),
-        0.0,
-    ));
-    frame("Ghost", c)
-}
-
 /// The arrows on their way to the targets: falling to them at the bottom
 /// (On, Reverse), or rising to them at the top (Off), a fading trail
 /// behind each; drawn as the game's own arrow outlines.
@@ -347,56 +267,6 @@ fn reverse(env: &Env, [w, h]: [f32; 2], on: bool, cx: &mut Cx) -> Actor {
         c.push(more::arrow(l, s, [x, y], color, cx));
     }
     frame("Reverse", c)
-}
-
-/// An empty life that does not end the play: the gauge at zero, the notes
-/// still coming.
-fn practice(env: &Env, [w, h]: [f32; 2], _on: bool, _cx: &mut Cx) -> Actor {
-    let mut c = Vec::new();
-    let gauge = [w * 0.8, (h * 0.1).max(5.0)];
-    let gy = -h * 0.34;
-    c.extend(ring("Gauge", gauge, [0.0, gy], 1.4, env.color("Danger")));
-    c.push(piece(
-        "Empty",
-        [2.0, gauge[1] - 2.0],
-        [-gauge[0] / 2.0 + 2.0, gy],
-        env.color("Danger"),
-        0.0,
-    ));
-    // The lane goes on: three notes down to the target.
-    let s = w * 0.22;
-    let target = h * 0.32;
-    c.extend(ring("Target", [s, s], [0.0, target], 1.6, env.color("Secondary")));
-    for k in 0..3 {
-        let y = target - s * 1.25 * (k + 1) as f32;
-        c.push(piece(
-            &format!("Note{k}"),
-            [s * 0.86, s * 0.6],
-            [0.0, y],
-            alpha(env.color("Accent"), 1.0 - 0.22 * k as f32),
-            s * 0.18,
-        ));
-    }
-    frame("Practice", c)
-}
-
-/// A clap on time with a note: the note on its target, the sound going
-/// out from it.
-fn clap(env: &Env, [w, h]: [f32; 2], _on: bool, _cx: &mut Cx) -> Actor {
-    let s = w * 0.28;
-    let at = [-w * 0.2, 0.0];
-    let mut c = ring("Target", [s, s], at, 1.6, env.color("Secondary"));
-    c.push(piece("Note", [s * 0.8, s * 0.8], at, env.color("Accent"), s * 0.18));
-    // Three waves, larger as they go.
-    let thick = (w * 0.045).max(2.0);
-    for k in 0..3 {
-        let x = at[0] + s * 0.75 + k as f32 * w * 0.12;
-        let r = h * (0.08 + 0.06 * k as f32);
-        let color = alpha(env.color("Text"), 0.9 - 0.22 * k as f32);
-        c.push(bar(&format!("Wave{k}.Up"), [x, -r], [x + r * 0.45, 0.0], thick, color));
-        c.push(bar(&format!("Wave{k}.Down"), [x + r * 0.45, 0.0], [x, r], thick, color));
-    }
-    frame("Clap", c)
 }
 
 /// Totals going out: a small chart of bars and an arrow up from it.

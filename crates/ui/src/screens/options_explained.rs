@@ -13,8 +13,9 @@
 //! | Row | Diagram |
 //! |---|---|
 //! | Timing difficulty (yours, a room's, When you host's), Judge difficulty, Ruleset, Dancing☆Onigiri's Judge range | the windows around the beat in the judgments' colors, from the ruleset's own table; Timing difficulty also what a miss takes of the life |
-//! | Turn | where each lane's arrows go, from the engine's own lane map |
-//! | Scroll action | evenly timed notes where the engine's scroll action draws them |
+//! | Turn | a phrase played through each turn by the game itself, drawn in the player's skin (round PX-A, `super::options_scenes`) |
+//! | Scroll action | notes stepping across the lanes, played and drawn by the game under each action, moving |
+//! | Dancing☆Onigiri's Gauge, Excessive | the game's own play of hits, misses and early stray presses under each choice, its gauge and judgments drawn by the HUD (round PX-A) |
 //! | Holds | a hold judged at its end, or at ticks while held |
 //! | Life, Battery lives | a bar, or so many lives |
 //! | Fail | the song's line, where an empty life ends it |
@@ -29,8 +30,7 @@
 //!
 //! Words alone (a diagram would only repeat the sentence): Charts with
 //! their own speed, Rules for each chart, Life difficulty, DDR gauge,
-//! Dancing☆Onigiri's Gauge and Excessive, Background videos, the
-//! announcer, Language, Graphics.
+//! Background videos, the announcer, Language, Graphics.
 
 use std::rc::Rc;
 
@@ -38,7 +38,7 @@ use ddi_engine::rules::Ruleset;
 use ddi_l10n::UiText;
 use ddi_l10n::msg::options as m;
 
-use super::chooser::{DrawFn, Picture, Spec, Tile};
+use super::chooser::{DrawFn, Liveness, Picture, Spec, Tile};
 use super::data::OptionDef;
 use super::options_choosers::Make;
 use super::options_explained_art as art;
@@ -79,6 +79,10 @@ enum Draws {
     Made(fn(&OptionsModel, &str, &OptionDef, Make) -> Vec<Option<DrawFn>>),
     /// None ([`Diagram::None`]): the sentence says it all.
     Nothing,
+    /// A scene the game plays and draws, a value (round PX-A,
+    /// `super::options_scenes`), its tiles moving as the row's liveness
+    /// says.
+    Scene(Liveness),
 }
 
 /// A row that opens an Explained chooser: its key (a room's rule and
@@ -124,7 +128,7 @@ const ROWS: &[Row] = &[
     },
     Row {
         key: "turn",
-        size: ([220.0, 200.0], 5),
+        size: ([200.0, 300.0], 5),
         says: Says::Each(&[
             m::explain_turn_off,
             m::explain_turn_mirror,
@@ -132,18 +136,18 @@ const ROWS: &[Row] = &[
             m::explain_turn_right,
             m::explain_turn_shuffle,
         ]),
-        draws: Draws::Made(turns),
+        draws: Draws::Scene(Liveness::Focused),
     },
     Row {
         key: "scroll_action",
-        size: ([200.0, 240.0], 4),
+        size: ([210.0, 330.0], 4),
         says: Says::Each(&[
             m::explain_scroll_normal,
             m::explain_scroll_boost,
             m::explain_scroll_brake,
             m::explain_scroll_wave,
         ]),
-        draws: Draws::Made(scrolls),
+        draws: Draws::Scene(Liveness::All),
     },
     Row {
         key: "holds",
@@ -347,19 +351,19 @@ const ROWS: &[Row] = &[
     },
     Row {
         key: "danoni.gauge",
-        size: WORDS,
+        size: ([200.0, 250.0], 5),
         says: Says::Made(danoni_gauges),
-        draws: Draws::Nothing,
+        draws: Draws::Scene(Liveness::Focused),
     },
     Row {
         key: "danoni.excessive",
-        size: WORDS,
+        size: ([260.0, 260.0], 3),
         says: Says::Each(&[
             m::explain_excessive_chart,
             m::explain_excessive_off,
             m::explain_excessive_on,
         ]),
-        draws: Draws::Nothing,
+        draws: Draws::Scene(Liveness::All),
     },
     Row {
         key: "video",
@@ -433,25 +437,31 @@ pub fn spec(model: &OptionsModel, id: &str, rows: &[OptionDef], make: Make) -> O
         Says::Nothing => Vec::new(),
     };
     let (picture, columns) = entry.size;
-    let drawings: Vec<Option<DrawFn>> = match entry.draws {
+    let mut live = Liveness::Stills;
+    let pictures: Vec<Option<Picture>> = match entry.draws {
         Draws::Each(each) => (0..n)
-            .map(|i| make.wants(&row, i).then(|| each(i)))
+            .map(|i| make.wants(&row, i).then(|| Picture::Drawn(each(i))))
             .collect(),
-        Draws::Made(made) => made(model, key, &row, make),
+        Draws::Made(made) => made(model, key, &row, make)
+            .into_iter()
+            .map(|d| d.map(Picture::Drawn))
+            .collect(),
         Draws::Nothing => vec![None; n],
+        Draws::Scene(liveness) => {
+            live = liveness;
+            super::options_scenes::explained(model, &row.id, n, |i| make.wants(&row, i))
+        }
     };
     let tiles = (0..n)
         .filter(|&i| make.wants(&row, i))
         .map(|i| {
             let note = sentences.get(i).cloned().unwrap_or_default();
-            let picture = match drawings.get(i).cloned().flatten() {
-                Some(d) => Picture::Drawn(d),
-                None => Picture::words(),
-            };
+            let picture = pictures.get(i).cloned().flatten().unwrap_or_else(Picture::words);
             Tile::of(&row, i, note, picture)
         })
         .collect();
     Some(Spec {
+        live,
         lead: lead(key, &row),
         // A room's rules say theirs at length (the Rules pop-up's lines).
         notes: if key.starts_with("rule.") { 5 } else { 4 },
@@ -612,40 +622,6 @@ fn windows(model: &OptionsModel, key: &str, row: &OptionDef, make: Make) -> Vec<
         .map(|(i, (w, loss))| {
             let d: DrawFn = Rc::new(move |env, size, _| art::windows(env, size, &w, widest, loss));
             make.wants(row, i).then_some(d)
-        })
-        .collect()
-}
-
-/// Where each lane's arrows go, in each value's style's layout.
-fn turns(model: &OptionsModel, _: &str, row: &OptionDef, make: Make) -> Vec<Option<DrawFn>> {
-    let at = model.previewer();
-    (0..row.values().len())
-        .map(|i| {
-            if !make.wants(row, i) {
-                return None;
-            }
-            let s = at(&row.id, i);
-            let layout = ddi_chart::Layout::builtin(&s.style)
-                .filter(|l| l.lane_count() <= 8)
-                .unwrap_or_else(ddi_chart::Layout::dance_single);
-            let turn = s.transform.turn;
-            let d: DrawFn = Rc::new(move |env, size, cx| art::turn(env, size, &layout, turn, cx));
-            Some(d)
-        })
-        .collect()
-}
-
-/// Evenly timed notes where each value's scroll action draws them.
-fn scrolls(model: &OptionsModel, _: &str, row: &OptionDef, make: Make) -> Vec<Option<DrawFn>> {
-    let at = model.previewer();
-    (0..row.values().len())
-        .map(|i| {
-            if !make.wants(row, i) {
-                return None;
-            }
-            let action = at(&row.id, i).scroll_action;
-            let d: DrawFn = Rc::new(move |env, size, cx| art::scroll(env, size, action, cx));
-            Some(d)
         })
         .collect()
 }

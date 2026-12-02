@@ -93,6 +93,7 @@ pub mod options_levels;
 pub mod options_choosers;
 pub mod options_explained;
 pub mod options_pictures;
+pub mod options_scenes;
 pub mod options_things;
 mod options_explained_art;
 pub mod options_cards_art;

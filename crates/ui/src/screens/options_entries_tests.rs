@@ -244,11 +244,10 @@ impl Drawings {
             }
             Some(CardPicture::Switch { art, on }) => {
                 for side in [false, true] {
-                    let a = super::options_cards_art::side(art, side)(
-                        &self.env,
-                        [120.0, 120.0],
-                        &mut Self::cx(),
-                    );
+                    let Some(draw) = super::options_cards_art::side(art, side) else {
+                        continue;
+                    };
+                    let a = draw(&self.env, [120.0, 120.0], &mut Self::cx());
                     self.drawn(&format!("{name}.card.{side}"), &a);
                 }
                 format!("switch sides {} on {on}", art.sides)

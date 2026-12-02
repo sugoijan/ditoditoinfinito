@@ -245,6 +245,10 @@ pub fn card(model: &OptionsModel, id: &str, sections: &[OptionSection]) -> Optio
                 natural,
             })
         }
+        // A switch a scene draws: its side's still, as its tile.
+        Kind::Switch if super::options_scenes::switch_picture(id).is_some() => {
+            current_in(model, id, rows).map(|(tile, natural)| CardPicture::Tile(tile, natural))
+        }
         Kind::Switch => {
             let art = switch_art(model, id)?;
             let on = rows.iter().find(|r| r.id == id)?.index == 1;
@@ -335,14 +339,23 @@ fn switch_spec(model: &OptionsModel, id: &str, rows: &[OptionDef], make: Make) -
     if row.values().len() != 2 {
         return None;
     }
+    // Drawn by the game itself (round PX-A): each side's scene, both
+    // moving on one clock.
+    let scene = super::options_scenes::switch_picture(id);
     let tiles = (0..2)
         .filter(|&i| make.wants(row, i))
-        .map(|i| {
-            let picture = Picture::Drawn(super::options_cards_art::side(art, i == 1));
-            Tile::of(row, i, art.line(i == 1), picture)
+        .filter_map(|i| {
+            let picture = match scene {
+                Some(_) => super::options_scenes::switch(model, id, i == 1)?,
+                None => Picture::Drawn(super::options_cards_art::side(art, i == 1)?),
+            };
+            Some(Tile::of(row, i, art.line(i == 1), picture))
         })
         .collect();
-    Some(Spec::of_row(row, tiles, SWITCH_PICTURE, 2))
+    Some(Spec {
+        live: if scene.is_some() { Liveness::All } else { Liveness::Stills },
+        ..Spec::of_row(row, tiles, scene.unwrap_or(SWITCH_PICTURE), 2)
+    })
 }
 
 /// An On/Off tile's picture: two side by side as large as the room
@@ -510,7 +523,8 @@ fn spec_in(
                 .collect();
             let cuts: Vec<TransformOptions> = previews.iter().map(|s| s.transform).collect();
             // The rows some choice changes: marked in every tile alike.
-            let rows = Rc::new(rows_changed(&notes, &cuts));
+            let single = Layout::dance_single();
+            let rows = Rc::new(rows_changed(&notes, &cuts, &single));
             for ((i, label), mut settings) in main.values().iter().enumerate().zip(previews) {
                 if !make.wants(&main, i) {
                     continue;
@@ -519,14 +533,14 @@ fn spec_in(
                 settings.style = "dance-single".into();
                 settings.reverse = false;
                 plain_notes(&mut settings);
-                let kept = kept_by(&notes, &cuts[i]);
-                let phrase = phrase_still(&notes, &kept);
+                let kept = kept_by(&notes, &cuts[i], &single);
+                let phrase = phrase_still(&notes, &kept, 4, PHRASE_PICTURE);
                 let over = {
                     let (notes, kept, rows, phrase) =
                         (notes.clone(), kept.clone(), rows.clone(), phrase.clone());
                     let mark = phrase_mark();
                     Rc::new(move |env: &Env, size: [f32; 2], _: &mut Cx| {
-                        mark_phrase(env, mark, &phrase, &notes, &kept, &rows, size)
+                        mark_phrase(env, mark, &phrase, &notes, &kept, &rows, 4, size)
                     }) as super::chooser::DrawFn
                 };
                 spec.tiles.push(Tile {
@@ -947,6 +961,55 @@ pub fn showcase(lanes: usize, size: [f32; 2]) -> ddi_engine::demo::Phrase {
     }
 }
 
+/// No stretch's tile for the settings a side gives (round PX-A): a phrase
+/// of wide jumps on Double, as the game's own transform leaves it, the
+/// notes left out faint and the rows it changes outlined, as Limit jumps'
+/// tiles are, in the player's skin.
+pub(super) fn stretch_phrase(mut settings: Settings) -> Picture {
+    const B: i64 = ddi_chart::TICKS_PER_BEAT;
+    const PICTURE: [f32; 2] = [400.0, 360.0];
+    let tap = |tick: i64, lane: u8| Note::new(Tick(tick), lane, NoteKind::Tap);
+    // A jump on one pad, one across the middle, one from end to end, two
+    // more across both pads, and single steps between.
+    let notes = vec![
+        tap(0, 0),
+        tap(0, 3),
+        tap(B / 2, 2),
+        tap(B, 3),
+        tap(B, 4),
+        tap(3 * B / 2, 5),
+        tap(2 * B, 0),
+        tap(2 * B, 7),
+        tap(5 * B / 2, 6),
+        tap(3 * B, 1),
+        tap(3 * B, 6),
+        tap(7 * B / 2, 2),
+        tap(7 * B / 2, 5),
+    ];
+    let double = Layout::builtin("dance-double").unwrap_or_else(Layout::dance_single);
+    let on = settings.transform.no_stretch;
+    let cuts = [
+        TransformOptions::default(),
+        TransformOptions {
+            no_stretch: true,
+            ..TransformOptions::default()
+        },
+    ];
+    let rows = Rc::new(rows_changed(&notes, &cuts, &double));
+    let kept = kept_by(&notes, &cuts[usize::from(on)], &double);
+    settings.style = "dance-double".into();
+    settings.reverse = false;
+    plain_notes(&mut settings);
+    let lanes = double.lane_count();
+    let phrase = phrase_still(&notes, &kept, lanes, PICTURE);
+    let mark = phrase_mark();
+    let drawn = phrase.clone();
+    let over = Rc::new(move |env: &Env, size: [f32; 2], _: &mut Cx| {
+        mark_phrase(env, mark, &drawn, &notes, &kept, &rows, lanes, size)
+    }) as super::chooser::DrawFn;
+    StillPicture::field_alone(settings, phrase, Some(over))
+}
+
 /// How a phrase's tiles mark the rows a choice changes (the maintainer
 /// chooses: `docs/plans/ui-levels.md`, section 16).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -983,13 +1046,13 @@ fn phrase_mark() -> PhraseMark {
 }
 
 /// What the game's own transform keeps of `notes` under `cut` (no turn:
-/// the lanes stay), as a play's would.
-fn kept_by(notes: &[Note], cut: &TransformOptions) -> Vec<Note> {
+/// the lanes stay), as a play of `layout` would.
+fn kept_by(notes: &[Note], cut: &TransformOptions, layout: &Layout) -> Vec<Note> {
     let opts = TransformOptions {
         turn: transform::Turn::Off,
         ..*cut
     };
-    transform::apply(notes, &Layout::dance_single(), &opts, 0).notes
+    transform::apply(notes, layout, &opts, 0).notes
 }
 
 /// A row's notes as `(lane, long)`, sorted.
@@ -1004,10 +1067,10 @@ fn row_of(notes: &[Note], tick: Tick) -> Vec<(u8, bool)> {
 }
 
 /// The rows (by tick) some choice of `cuts` changes.
-fn rows_changed(notes: &[Note], cuts: &[TransformOptions]) -> Vec<Tick> {
+fn rows_changed(notes: &[Note], cuts: &[TransformOptions], layout: &Layout) -> Vec<Tick> {
     let mut ticks: Vec<Tick> = notes.iter().map(|n| n.tick).collect();
     ticks.dedup();
-    let kept: Vec<Vec<Note>> = cuts.iter().map(|c| kept_by(notes, c)).collect();
+    let kept: Vec<Vec<Note>> = cuts.iter().map(|c| kept_by(notes, c, layout)).collect();
     ticks
         .into_iter()
         .filter(|&t| kept.iter().any(|k| row_of(k, t) != row_of(notes, t)))
@@ -1017,7 +1080,7 @@ fn rows_changed(notes: &[Note], cuts: &[TransformOptions]) -> Vec<Tick> {
 /// The phrase drawn for a choice that keeps `kept` of `notes`: each note
 /// as the skin draws it, those left out faint (a long note made a tap: its
 /// body faint under its head), the faint ones first.
-fn phrase_still(notes: &[Note], kept: &[Note]) -> ddi_engine::demo::Phrase {
+fn phrase_still(notes: &[Note], kept: &[Note], lanes: usize, [w, h]: [f32; 2]) -> ddi_engine::demo::Phrase {
     use ddi_engine::demo::{Phrase, PhraseNote};
     const FAINT: f32 = 0.22;
     let mut faint = Vec::new();
@@ -1047,10 +1110,9 @@ fn phrase_still(notes: &[Note], kept: &[Note]) -> ddi_engine::demo::Phrase {
         .max()
         .unwrap_or(1)
         .max(1) as f32;
-    let [w, h] = PHRASE_PICTURE;
     // The lanes the width (an outline's room at each side), the beats
     // down to the picture's end.
-    let (lane, receptors, lead) = (0.24, 0.09, 1.1);
+    let (lane, receptors, lead) = (0.96 / lanes.max(1) as f32, 0.09, 1.1);
     let arrow = w * lane;
     let beats = last / ddi_chart::TICKS_PER_BEAT as f32;
     let beat = ((h * (1.0 - receptors) - (lead + 0.7) * arrow) / arrow / beats).max(0.5);
@@ -1069,6 +1131,7 @@ fn phrase_still(notes: &[Note], kept: &[Note]) -> ddi_engine::demo::Phrase {
 /// notes some choice changes (quiet where this one keeps it as it is, in
 /// the accent where it simplifies it), under [`PhraseMark::Darken`]
 /// everything but those rows darkened.
+#[allow(clippy::too_many_arguments)]
 fn mark_phrase(
     env: &Env,
     mark: PhraseMark,
@@ -1076,9 +1139,9 @@ fn mark_phrase(
     notes: &[Note],
     kept: &[Note],
     rows: &[Tick],
+    lanes: usize,
     size: [f32; 2],
 ) -> ddi_actor::Actor {
-    let lanes = 4;
     let [arrow, ..] = phrase.place(size, lanes);
     let at = |lane: u8, tick: Tick| {
         let [x, y] = phrase.at(size, lanes, lane, tick.0);
@@ -1351,12 +1414,13 @@ mod tests {
             ..TransformOptions::default()
         };
         let cuts = [cut(AtOnce::Any), cut(AtOnce::Two), cut(AtOnce::One)];
-        let rows = rows_changed(&notes, &cuts);
+        let single = Layout::dance_single();
+        let rows = rows_changed(&notes, &cuts, &single);
         assert_eq!(rows.len(), 3, "the two pairs and the three at once");
         let size = PHRASE_PICTURE;
         let rings = |c: &TransformOptions| {
-            let kept = kept_by(&notes, c);
-            let phrase = phrase_still(&notes, &kept);
+            let kept = kept_by(&notes, c, &single);
+            let phrase = phrase_still(&notes, &kept, 4, PHRASE_PICTURE);
             let mark = mark_phrase(
                 &env,
                 PhraseMark::Outline,
@@ -1364,6 +1428,7 @@ mod tests {
                 &notes,
                 &kept,
                 &rows,
+                4,
                 size,
             );
             let arrow = phrase.place(size, 4)[0];
