@@ -276,14 +276,15 @@ pub fn strip(id: &str, on: bool, volume: f32) -> super::chooser::DrawFn {
                 },
             ],
         };
-        let inset = (w * 0.02).max(4.0);
+        // Along the picture's bottom, its whole width, opaque: the field
+        // ends at it (its notes come up from behind its edge).
         let sh = h * STRIP;
-        let y = h / 2.0 - inset - sh / 2.0;
-        let mut plate = piece("StripPlate", [w - 2.0 * inset, sh], [0.0, 0.0], alpha(env.color("Plate2"), 0.94), 6.0);
+        let y = h / 2.0 - sh / 2.0;
+        let mut plate = piece("StripPlate", [w, sh], [0.0, 0.0], env.color("Plate2"), 0.0);
         plate.decoration = true;
-        let mut edge = piece("StripEdge", [w - 2.0 * inset - 12.0, 1.0], [0.0, -sh / 2.0], alpha(env.color("Line2"), 0.9), 0.0);
+        let mut edge = piece("StripEdge", [w, 1.0], [0.0, -sh / 2.0], alpha(env.color("Line2"), 0.9), 0.0);
         edge.decoration = true;
-        let spectrum = draw(env, "Spectrum", [w - 2.0 * inset, sh], w - 2.0 * inset - 20.0, sh * 0.42, &lines);
+        let spectrum = draw(env, "Spectrum", [w, sh], w - 20.0, sh * 0.42, &lines);
         let mut f = frame("Strip", vec![plate, edge, spectrum]);
         crate::look::call(&mut f, "y", &[y]);
         frame("StripOver", vec![f])

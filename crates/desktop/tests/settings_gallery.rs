@@ -1067,7 +1067,13 @@ fn held(w: &mut Window, gpu: &mut Gpu, name: &str, at: f64) -> bool {
     use ddi_ui::state::sound_preview;
     for _ in 0..WAIT {
         if sound_preview::heard().is_some_and(|h| h.scene == name) {
-            sound_preview::hold_at(Some(at));
+            // Held, then moved by a hair for half a second: every live
+            // tile is drawn again at the second held (one a frame is
+            // readied, and a focus moved readies them again).
+            for k in 0..30 {
+                sound_preview::hold_at(Some(at + k as f64 * 1e-6));
+                w.tick(gpu);
+            }
             return true;
         }
         w.tick(gpu);
