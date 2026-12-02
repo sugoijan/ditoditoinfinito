@@ -253,9 +253,10 @@ fn controls(env: &Env, [w, h]: [f32; 2], cx: &mut Cx) -> Actor {
     let edge = env.color("Line2");
     let line = (w * 0.016).max(1.0);
     // (name, size, middle, corner radius, turn in degrees)
+    type Shape = (String, [f32; 2], [f32; 2], f32, f32);
     let gw = bw * 0.3;
     let gh = bh * 1.02;
-    let shapes: Vec<(String, [f32; 2], [f32; 2], f32, f32)> = [-1.0f32, 1.0]
+    let shapes: Vec<Shape> = [-1.0f32, 1.0]
         .into_iter()
         .map(|side| {
             (

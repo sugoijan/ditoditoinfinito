@@ -623,20 +623,18 @@ impl OptionsScreen {
             },
             Some(CardPicture::Switch { art, on }) => switch_art(art, on),
             Some(CardPicture::Lane {
-                picture,
+                picture: Picture::Still(sp),
                 natural,
                 source: shared,
                 crop,
                 caps,
-            }) => match picture {
-                Picture::Still(sp) => Some(Art::Still {
-                    still: Box::new(sp.request(source(&shared), [0, 0], false)),
-                    over: None,
-                    natural,
-                    lane: Some((crop, Rc::new(caps))),
-                }),
-                _ => None,
-            },
+            }) => Some(Art::Still {
+                still: Box::new(sp.request(source(&shared), [0, 0], false)),
+                over: None,
+                natural,
+                lane: Some((crop, Rc::new(caps))),
+            }),
+            Some(CardPicture::Lane { .. }) => None,
             Some(CardPicture::Dial {
                 picture,
                 value,

@@ -87,3 +87,68 @@ fn the_homes_stills_come_and_a_lanes_card_shows_its_receptor() {
         assert!(w.ui.actor(&format!("Option{i}.Keys")).is_some(), "lane {lane}: its keys");
     }
 }
+
+/// Round PX-E's pages for review (`DDI_OFFSCREEN_PPM=<dir>`; nothing
+/// otherwise): the home, then Gameplay, Look and Controls from their top
+/// a page at a time, with the cards' stills in, in English and Japanese,
+/// at 1280×720 and upright (780×1688).
+#[test]
+fn round_px_e_pages() {
+    if std::env::var_os("DDI_OFFSCREEN_PPM").is_none() {
+        return;
+    }
+    common::indexes();
+    let Some(adapter) = common::gpu::adapter_or_skip() else {
+        return;
+    };
+    let (device, queue) = gpu::device(&adapter).unwrap();
+    let mut gpu = Gpu::new(device, queue, FORMAT);
+    for lang in ["en", "ja"] {
+        assert!(ddi_l10n::set_language(lang));
+        for size in [[1280, 720], [780, 1688]] {
+            ddi_platform::storage::install(Rc::new(ddi_platform::storage::MemoryStore::default()));
+            Settings {
+                level: Level::Advanced,
+                language: Some(lang.into()),
+                ..Settings::default()
+            }
+            .save();
+            let ratio = common::settings::phone_ratio(size);
+            let mut w = common::settings::settings_window(&mut gpu, size, ratio, |_| {});
+            if size[0] > size[1] {
+                w.until(&mut gpu, "every still of the home's", |env| {
+                    let [asked, drawn] = env.state.borrow().home_stills;
+                    asked == 6 && drawn == asked
+                });
+            }
+            w.shot(&mut gpu, "px-e-home", lang);
+            for section in ["Gameplay", "Look", "Controls"] {
+                let mut w = common::settings::settings_window(&mut gpu, size, ratio, |_| {});
+                open_section(&mut gpu, &mut w, section);
+                let rows = w.env.state.borrow().option_rows.clone();
+                let mut page = 0;
+                loop {
+                    w.stills_in(&mut gpu);
+                    w.shot(&mut gpu, &format!("px-e-{}-{page}", section.to_lowercase()), lang);
+                    let at = rows
+                        .iter()
+                        .position(|r| *r == w.env.state.borrow().option_id)
+                        .unwrap_or(0);
+                    if at + 1 >= rows.len() || page >= 8 {
+                        break;
+                    }
+                    let before = w.env.state.borrow().scroll;
+                    for _ in 0..6 {
+                        w.key(&mut gpu, "ArrowDown", "ArrowDown");
+                    }
+                    w.frames(&mut gpu, 2);
+                    page += 1;
+                    if w.env.state.borrow().scroll == before && page > 1 {
+                        break;
+                    }
+                }
+            }
+        }
+    }
+    let _ = ddi_l10n::set_language("en");
+}
