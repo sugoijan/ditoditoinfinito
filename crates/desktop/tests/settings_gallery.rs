@@ -1155,6 +1155,7 @@ fn settings_gallery() {
     // its moment, as a card shows it), a fresh store.
     let stills = std::env::var_os("DDI_GALLERY_STILLS").is_some();
     ddi_platform::storage::install(Rc::new(ddi_platform::storage::MemoryStore::default()));
+    // `DDI_GALLERY_LANG=ja` for a language's pictures.
     let lang = std::env::var("DDI_GALLERY_LANG").unwrap_or_else(|_| "en".into());
     assert!(ddi_l10n::set_language(&lang), "no language {lang}");
     ddi_l10n::set_advanced(true);
