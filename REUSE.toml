@@ -228,6 +228,15 @@ path = ["assets/fonts/NotoSansCJKjp-*-ja.otf"]
 SPDX-FileCopyrightText = "2014-2021 Adobe (http://www.adobe.com/)"
 SPDX-License-Identifier = "OFL-1.1"
 
+# Settings' General tile's 語 (round PX-B): the glyph's outline cut from
+# Noto Sans CJK JP Bold (assets/fonts/NotoSansCJKjp-Bold-ja.otf) with
+# ttf-parser 0.25.1, its y turned to SVG's and its box centered in a
+# 1000-unit view, filled white; its notice beside it.
+[[annotations]]
+path = ["assets/ui/language.svg", "assets/ui/language-NOTICE.txt"]
+SPDX-FileCopyrightText = "2014-2021 Adobe (http://www.adobe.com/)"
+SPDX-License-Identifier = "OFL-1.1"
+
 # --- Bundled demo songs (OutFox Serenity, pinned commit in each PROVENANCE.toml) ---
 
 [[annotations]]

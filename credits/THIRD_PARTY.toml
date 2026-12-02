@@ -105,6 +105,17 @@ commit = "80c3c47"
 license_url = "https://github.com/cwtickle/danoniplus/blob/80c3c47/LICENSE"
 
 [[code]]
+name = "Noto Sans CJK JP (a glyph's outline)"
+what = "The outline of 語 (U+8A9E), cut from the bundled Noto Sans CJK JP Bold with ttf-parser 0.25.1 into an SVG drawing (its y turned to SVG's, its box centered in a 1000-unit view, filled white): the language on Settings' General tile, drawn in every language without the Japanese faces loaded."
+files = ["assets/ui/language.svg"]
+spdx = "OFL-1.1"
+holders = ["2014-2021 Adobe (http://www.adobe.com/)"]
+source = "https://github.com/notofonts/noto-cjk"
+commit = "523d033d6cb47f4a80c58a35753646f5c3608a78"
+license_url = "https://openfontlicense.org/open-font-license-official-text/"
+notice = "assets/ui/language-NOTICE.txt"
+
+[[code]]
 name = "Noto Sans (Ruffle importer worker)"
 what = "The optional native importer worker embeds Ruffle's pinned subset/merge of Noto Sans and Noto Sans Math. Their exact copyright and OFL notices are packaged with the worker; font binaries remain generated build artifacts."
 files = ["tools/danoni-importer/licenses/NotoSans-OFL.txt"]

@@ -514,6 +514,15 @@ impl OptionsScreen {
             .sections
             .iter()
             .filter_map(|sec| {
+                // A drawing of the section's own (round PX-B), else a
+                // row's card's picture.
+                let row_art = |id: &str| match sec.options.iter().find(|o| o.is_home(id)).and_then(|o| self.art_of(o)) {
+                    Some(Art::Drawn { draw, .. }) => Some(draw),
+                    _ => None,
+                };
+                if let Some(draw) = super::super::options_home_art::art(&sec.id, &sec.options, &row_art) {
+                    return Some((sec.id.clone(), Art::Drawn { draw, on: true }));
+                }
                 let ids = super::super::options_tree::branch(&sec.id)?.picture;
                 ids.iter().find_map(|id| {
                     let o = sec.options.iter().find(|o| o.is_home(id))?;

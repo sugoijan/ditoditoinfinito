@@ -96,6 +96,7 @@ pub mod options_pictures;
 pub mod options_things;
 mod options_explained_art;
 pub mod options_cards_art;
+mod options_home_art;
 mod options_switch_art;
 pub mod options_dials;
 pub mod options_model;

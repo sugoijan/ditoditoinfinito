@@ -25,3 +25,18 @@ fn the_volume_icon_has_a_cell_per_level() {
     };
     assert!((1..4).all(|c| speaker(c) == speaker(0)));
 }
+
+/// Settings' General tile's 語 (`assets/ui/language.svg`, round PX-B) in
+/// the same subset: drawn, inside its square, about as much ink as the
+/// glyph has.
+#[test]
+fn the_language_glyph_is_drawn_in_the_subset() {
+    let text = include_str!("../../../assets/ui/language.svg");
+    assert_eq!(ddi_noteskin::svg::check(text).unwrap(), (64, 64));
+    let rgba = ddi_noteskin::raster::rasterize(text, 64, 64).unwrap();
+    let ink = rgba.chunks(4).filter(|p| p[3] > 128).count();
+    assert!((900..2600).contains(&ink), "{ink}");
+    // Its four edges clear: the glyph is inside the square.
+    let edge = (0..64).flat_map(|i| [(i, 0), (i, 63), (0, i), (63, i)]);
+    assert!(edge.into_iter().all(|(x, y)| rgba[(y * 64 + x) * 4 + 3] < 128));
+}
