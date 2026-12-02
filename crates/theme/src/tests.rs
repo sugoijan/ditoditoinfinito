@@ -394,6 +394,9 @@ fn every_tunable_is_used_and_every_one_asked_for_is_there() {
     // The note choosers' Outline (Options' choosers are not opened here).
     let _ = theme.color("Chooser.Kept");
     let _ = theme.color("Chooser.Simplified");
+    // The ground under a still (Settings' cards, choosers, dials and the
+    // home's tiles drawn by the game, none of them in yet here).
+    let _ = theme.color("Preview");
     let _ = theme.color("Editor.Audio.Rms");
     // Which design a window gets: short or narrow, the compact one.
     assert_eq!(screens::design_for(&*theme, [390.0, 844.0]), COMPACT);
