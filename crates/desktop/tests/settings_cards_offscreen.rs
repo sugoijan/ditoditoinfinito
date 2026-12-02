@@ -85,10 +85,12 @@ fn sections_as_cards() {
                     w.shot(&mut gpu, &format!("home-{lv}"), lang);
                 }
                 for id in &ids {
-                    if !wide && !["Gameplay", "Look"].contains(&id.as_str()) {
+                    // Every shape for a section `DDI_CARDS_ONLY` names.
+                    let named = only.as_ref().is_some_and(|o| o.split(',').any(|x| x == id));
+                    if !wide && !named && !["Gameplay", "Look"].contains(&id.as_str()) {
                         continue;
                     }
-                    if only.as_ref().is_some_and(|o| !o.split(',').any(|x| x == id)) {
+                    if only.is_some() && !named {
                         continue;
                     }
                     let mut w = settings_window(&mut gpu, size);
