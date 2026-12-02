@@ -6,11 +6,13 @@
 //!   moving at the speed shown (live, at the field's demo tempo, 150 beats
 //!   a minute), and how long an arrow is on screen at that speed with the
 //!   player's other settings ([`ddi_engine::battle::reading_horizon`]).
-//! - **Volume**, **Announcer volume**: the waveform of what plays (round
-//!   PX-B): the shell plays the music with the announcer over it at the
-//!   level shown (`options_shell`, `crate::state::sound_preview`), and the
-//!   picture draws what is heard of it, the voice over the music, in
-//!   curves ([`waves`]).
+//! - **Volume**, **Announcer volume**: the spectrum of what plays (round
+//!   PX-D; PX-B's waveform before it): the shell plays the music with the
+//!   announcer over it at the level shown (`options_shell`,
+//!   `crate::state::sound_preview`), and the picture draws what is heard
+//!   of it now, a line a band, the music's and the voice's interleaved,
+//!   their peaks' outline over them ([`spectrum`],
+//!   [`super::options_spectrum`]).
 //! - **Sudden+ and Hidden+ heights**: the field, notes travelling under
 //!   the cover at the height shown.
 //! - **Hand frame width and height**: the whole play screen with the
@@ -35,15 +37,14 @@ use super::chooser::{MovingFn, StillPicture};
 use super::dial::{DialPicture, DialSpec, Hear};
 use super::frame;
 use super::options_cards_art::{alpha, bar, piece, ring};
-use super::options_model::{OptionsModel, Sample};
+use super::options_model::OptionsModel;
 use crate::look::call;
 use crate::state::settings::Settings;
 
-/// What a dial's spec is made from: its row's model, id, key
+/// What a dial's spec is made from: its row's id, key
 /// ([`super::options_room::rule_key`]) and values, and the settings each
 /// value gives, made only for the values shown.
 struct Made<'a> {
-    model: &'a OptionsModel,
     id: &'a str,
     key: &'a str,
     values: &'a [String],
@@ -134,6 +135,7 @@ fn spec_in(model: &OptionsModel, id: &str, rows: &[super::data::OptionDef]) -> O
         sentence: None,
         detail: None,
         hear: Hear::Nothing,
+        action: None,
     };
     // The settings each value gives, made only for the values shown.
     let settings_at = {
@@ -142,7 +144,6 @@ fn spec_in(model: &OptionsModel, id: &str, rows: &[super::data::OptionDef]) -> O
         Rc::new(move |i: usize| at(&id, i))
     };
     let made = Made {
-        model,
         id,
         key: &super::options_room::rule_key(id),
         values: &values,
@@ -184,13 +185,16 @@ fn volume_dial(spec: &mut DialSpec, made: &Made) {
     // It moves while the preview plays (and rests where none is heard).
     spec.live = true;
     let s = made.at.clone();
+    // One analysis for the dial, whatever value it shows.
+    let analysis = super::options_spectrum::shared();
     spec.picture = DialPicture::Drawn(Rc::new(move |i| {
         let v = s(i);
         let levels = crate::state::sound_preview::Levels {
             volume: v.volume,
             voice: v.announcer_volume,
         };
-        moving(move |env, size, seconds, _| waves(env, size, levels, seconds))
+        let a = analysis.clone();
+        moving(move |env, size, seconds, _| spectrum(env, size, &a, levels, seconds))
     }));
     let volume = made.key == "volume";
     spec.hear = if volume { Hear::Volume } else { Hear::AnnouncerVolume };
@@ -204,24 +208,22 @@ fn volume_dial(spec: &mut DialSpec, made: &Made) {
             String::from(m::muted())
         }
     }));
-    // Where the preview can play: desktop's player, the web's sample song.
-    let heard = made.model.world.sample != Sample::None
-        || made.model.world.platform == super::data::Platform::Desktop;
+    // What the sentence says of the sound is true only while the preview
+    // is heard (round PX-D): before it is in, or where the browser
+    // refused it, none (the description over the dial says what the
+    // volume is already). The dial reads it again each frame.
+    let heard = || crate::state::sound_preview::heard().is_some_and(|h| h.scene == "mix");
     spec.sentence = Some(if volume {
-        // Where no preview can play, no line: the description
-        // over the dial says what the volume is already.
-        Rc::new(move |i| match (i, heard) {
-            (0, _) => String::from(m::dial_volume_silent()),
-            (_, true) => String::from(m::dial_volume_heard()),
+        Rc::new(move |i| match i {
+            0 => String::from(m::dial_volume_silent()),
+            _ if heard() => String::from(m::dial_volume_heard()),
             _ => String::new(),
         })
     } else {
-        Rc::new(|i| {
-            String::from(if i == 0 {
-                m::dial_announcer_silent()
-            } else {
-                m::dial_announcer()
-            })
+        Rc::new(move |i| match i {
+            _ if !heard() => String::new(),
+            0 => String::from(m::dial_announcer_silent()),
+            _ => String::from(m::dial_announcer()),
         })
     });
 }
@@ -383,6 +385,20 @@ fn offset_dial(spec: &mut DialSpec, made: &Made) {
             (false, _) => m::dial_visual_none(),
         })
     }));
+    // A known device's: its Forget in its dial (round PX-D; the
+    // device's own row of it went).
+    if made.id.starts_with("profile.") {
+        spec.action = Some(super::dial::DialAction {
+            label: String::from(m::profile_forget()),
+            line: String::from(m::profile_forget_description()),
+        });
+    }
+}
+
+/// The action row a known device's dial's Forget presses (`forget.<kind>.<n>`
+/// for `profile.<kind>.<n>`), where `id` is one.
+pub fn forget_of(id: &str) -> Option<String> {
+    id.strip_prefix("profile.").map(|rest| format!("forget.{rest}"))
 }
 
 /// A drawing that may move, its lifetimes as [`MovingFn`]'s.
@@ -474,6 +490,7 @@ fn speed_still(s: &Settings) -> StillPicture {
         over: None,
         generated: false,
         scene: None,
+        moves: false,
     }
 }
 
@@ -492,129 +509,46 @@ fn cover_still(s: &Settings, sudden: bool) -> StillPicture {
         over: None,
         generated: false,
         scene: None,
+        moves: false,
     }
 }
 
-/// The seconds of sound the waveform shows, the newest at its right.
-const WAVE_SECONDS: f64 = 3.0;
-/// Points the curves pass through across it.
-const WAVE_POINTS: usize = 72;
-
-/// What the volumes' preview sounds like (round PX-B), `size` around its
-/// middle: the waveform of the last [`WAVE_SECONDS`] heard, the newest at
-/// the right edge, each sound's envelope mirrored about the middle line in
-/// smooth curves ([`crate::look::curve`]): the music, the announcer's
-/// voice over it, the game's own sounds (a clap, a mine) over both; each
-/// at the level heard, on a scale of decibels (silence the middle line,
-/// full scale the picture's height). From what the shell plays, as heard
-/// (`crate::state::sound_preview::heard`) while it moves (`seconds` past
-/// 0); standing still (a card, reduced motion) a still wave at `levels`;
-/// moving with nothing heard (not decoded yet, the browser refused it),
-/// the middle line alone.
-fn waves(env: &Env, [w, h]: [f32; 2], levels: crate::state::sound_preview::Levels, seconds: f64) -> Actor {
-    use crate::state::sound_preview::{Track, heard, shown};
-    use ddi_actor::GraphFill;
-    use ddi_actor::curve::Style;
-    let half = h * 0.4;
-    let x = [-w * 0.44, w * 0.44];
-    let mut c = vec![piece("Middle", [w * 0.88, 1.0], [0.0, 0.0], alpha(env.color("Muted"), 0.6), 0.0)];
-    let mut n = WAVE_POINTS;
-    // Each track's half-heights across, oldest first.
-    let tracks: Vec<(Track, Vec<f32>)> = if seconds > 0.0 {
-        let Some(heard) = heard() else {
-            return frame("Waves", c);
-        };
-        [Track::Music, Track::Voice, Track::Events]
-            .into_iter()
-            .map(|t| {
-                let v = (0..n)
-                    .map(|k| {
-                        let ago = WAVE_SECONDS * (1.0 - k as f64 / (n - 1) as f64);
-                        shown(heard.level(t, ago)) * half
-                    })
-                    .collect();
-                (t, v)
-            })
-            .collect()
+/// What the volumes' preview sounds like now (round PX-D): the spectrum
+/// of the music and of the announcer's voice over it, as heard, their
+/// lines interleaved ([`super::options_spectrum`]), from what the shell
+/// plays (`crate::state::sound_preview::heard`) while it moves
+/// (`seconds` past 0); standing still (a card, reduced motion) a still
+/// spectrum of each at `levels`; moving with nothing heard (not decoded
+/// yet, the browser refused it), every line flat.
+fn spectrum(
+    env: &Env,
+    [w, h]: [f32; 2],
+    analysis: &super::options_spectrum::Shared,
+    levels: crate::state::sound_preview::Levels,
+    seconds: f64,
+) -> Actor {
+    use super::options_spectrum::{self as sp, Line, Source, Still};
+    let sources = [Source::Music, Source::Voice];
+    let lines = if seconds > 0.0 {
+        match crate::state::sound_preview::heard().filter(|h| h.scene == "mix") {
+            Some(h) => sp::heard_lines(analysis, &h, &sources),
+            None => sp::resting(&sources),
+        }
     } else {
-        // A still wave: a phrase of music under a word, at the levels, in
-        // fewer points (a card's picture is small).
-        n = 26;
-        let music = shown(levels.volume * 0.7);
-        let voice = shown(levels.volume * levels.voice * 0.8);
-        let at = |k: usize, f: &dyn Fn(f32) -> f32| f(k as f32 / (n - 1) as f32);
-        let m: Vec<f32> = (0..n)
-            .map(|k| {
-                at(k, &|u| {
-                    let beat = (u * 6.0 * std::f32::consts::PI).sin().abs();
-                    (0.6 + 0.3 * beat + 0.1 * (u * 11.0).sin()) * music * half
-                })
-            })
-            .collect();
-        let v: Vec<f32> = (0..n)
-            .map(|k| {
-                at(k, &|u| {
-                    let word = ((u - 0.62) / 0.24).clamp(-1.0, 1.0);
-                    let shape = (1.0 - word * word).max(0.0);
-                    shape * (0.8 + 0.2 * (u * 19.0).sin()) * voice * half
-                })
-            })
-            .collect();
-        vec![(Track::Music, m), (Track::Voice, v)]
+        vec![
+            Line {
+                source: Source::Music,
+                now: sp::still_bands(Still::Music, levels.volume),
+                peak: None,
+            },
+            Line {
+                source: Source::Voice,
+                now: sp::still_bands(Still::Voice, levels.volume * levels.voice),
+                peak: None,
+            },
+        ]
     };
-    let step = (x[1] - x[0]) / (n - 1) as f32;
-    for (t, v) in &tracks {
-        let (name, color) = match t {
-            Track::Music => ("Music", env.color("Accent")),
-            Track::Voice => ("Voice", env.color("Gold")),
-            Track::Events => ("Events", env.color("Text")),
-        };
-        // Softened a little (no corner where a sound starts), then drawn
-        // where it sounds: each stretch of it a curve of its own, from
-        // the silence before it to the silence after.
-        let v: Vec<f32> = (0..n)
-            .map(|k| {
-                let at = |d: isize| v[(k as isize + d).clamp(0, n as isize - 1) as usize];
-                0.25 * at(-1) + 0.5 * at(0) + 0.25 * at(1)
-            })
-            .collect();
-        let mut runs = Vec::new();
-        let mut k = 0;
-        while k < n {
-            if v[k] <= 0.5 {
-                k += 1;
-                continue;
-            }
-            let from = k.saturating_sub(1);
-            while k < n && v[k] > 0.5 {
-                k += 1;
-            }
-            runs.push((from, k.min(n - 1)));
-        }
-        for (r, (a, b)) in runs.into_iter().enumerate() {
-            if b <= a {
-                continue;
-            }
-            let part = &v[a..=b];
-            let span = [x[0] + step * a as f32, x[0] + step * b as f32];
-            let fill = Style {
-                stroke: 0.0,
-                fill: GraphFill::Mirrored,
-                base: 0.0,
-            };
-            c.push(crate::look::curve(&format!("{name}Fill{r}"), part, span, fill, alpha(color, 0.3)));
-            // Its edges, a stroke along each.
-            let line = Style {
-                stroke: (h * 0.005).max(0.8),
-                fill: GraphFill::None,
-                base: 0.0,
-            };
-            let up: Vec<f32> = part.iter().map(|y| -y).collect();
-            c.push(crate::look::curve(&format!("{name}Top{r}"), &up, span, line, color));
-            c.push(crate::look::curve(&format!("{name}Bottom{r}"), part, span, line, color));
-        }
-    }
-    frame("Waves", c)
+    sp::draw(env, "Waves", [w, h], w * 0.88, h * 0.4, &lines)
 }
 
 /// The edge of the hand's `frame` over a play screen's picture `size`

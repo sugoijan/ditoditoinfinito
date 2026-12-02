@@ -301,7 +301,7 @@ pub const TREE: &[Branch] = &[
             },
             Group {
                 name: m::group_known_devices,
-                entries: &[Family(&["profile.", "forget."])],
+                entries: &[Family(&["profile."])],
             },
         ],
         also: &[],

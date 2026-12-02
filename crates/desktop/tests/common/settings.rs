@@ -291,6 +291,21 @@ pub fn settings_window_in(
     room: Option<ddi_ui::state::room::SharedRoom>,
     setup: impl FnOnce(&mut Window),
 ) -> Window {
+    settings_window_heard(gpu, size, ratio, songs, room, None, setup)
+}
+
+/// [`settings_window_in`] with `player` its sound previews' (a headless
+/// one on a test's clock, which `setup`'s frames move), where one is
+/// given; else nothing is heard.
+pub fn settings_window_heard(
+    gpu: &mut Gpu,
+    size: [u32; 2],
+    ratio: f32,
+    songs: Option<Rc<ddi_desktop::songs::Songs>>,
+    room: Option<ddi_ui::state::room::SharedRoom>,
+    player: Option<ddi_desktop::preview::SharedPlayer>,
+    setup: impl FnOnce(&mut Window),
+) -> Window {
     ddi_ui::screens::options::forget_last_section();
     let fold: ddi_ui::dev_widgets::FoldFn =
         Rc::new(|s: &str| ddi_library::search::Fold::nfkd(&ddi_library::search::Nfkd, s));
@@ -298,9 +313,9 @@ pub fn settings_window_in(
     let css = [size[0] as f32 / ratio, size[1] as f32 / ratio];
     ui.handle(UiEvent::Resize { size: css, ratio });
     ui.set_design(ddi_ui::screens::design_for(&*env.look, css));
-    // No sound device: nothing is heard.
+    // No sound device: nothing is heard but through a headless player.
     let in_room = room.is_some();
-    let (screen, shared) = ddi_desktop::options::screen_in(&env, None, songs, room);
+    let (screen, shared) = ddi_desktop::options::screen_in(&env, player, songs, room);
     ui.push(screen);
     let mut w = Window {
         shared: Some(shared),

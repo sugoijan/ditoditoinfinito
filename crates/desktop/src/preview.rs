@@ -210,10 +210,12 @@ impl Player {
         self.close();
         let rate = self.audio.sample_rate();
         let music = song.filter(|_| scene.music).map(|song| {
+            // From where the scene puts its beats (round PX-D).
+            let from = (song.from + scene.music_from).max(0.0);
             self.decoder.decode_for(
                 &song.music,
-                song.from,
-                Some(song.from + scene.length),
+                from,
+                Some(from + scene.length),
                 rate,
                 song.target,
             )

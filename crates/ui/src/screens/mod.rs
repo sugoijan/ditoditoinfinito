@@ -106,6 +106,8 @@ pub mod options_plugins;
 pub mod options_room;
 pub mod options_shell;
 pub mod options_sounds;
+pub mod options_spectrum;
+pub mod options_calibration;
 pub mod options_tree;
 #[cfg(test)]
 mod options_entries_tests;

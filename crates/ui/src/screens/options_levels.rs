@@ -84,7 +84,6 @@ pub const LEVELS: &[(&str, Level)] = &[
     ("audio_offset", Advanced),
     ("visual_offset", Advanced),
     ("profile.", Advanced),
-    ("forget.", Advanced),
     // Sound.
     ("volume", Basic),
     ("sample", Basic),

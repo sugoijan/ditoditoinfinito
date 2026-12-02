@@ -156,13 +156,18 @@ fn rig_full(size: [f32; 2], design: [f32; 2], level: Level, base: Option<Surface
 /// Settings on default settings stored at `level`, on its home, over
 /// `base` where given.
 fn rig_home(size: [f32; 2], design: [f32; 2], level: Level, base: Option<Surfacer>) -> Rig {
-    storage::install(Rc::new(MemoryStore::default()));
-    super::options::forget_last_section();
-    Settings {
+    let settings = Settings {
         level,
         ..Settings::default()
-    }
-    .save();
+    };
+    rig_stored(size, design, settings, base)
+}
+
+/// [`rig_home`] on `settings` stored.
+fn rig_stored(size: [f32; 2], design: [f32; 2], settings: Settings, base: Option<Surfacer>) -> Rig {
+    storage::install(Rc::new(MemoryStore::default()));
+    super::options::forget_last_section();
+    settings.save();
     let fold: FoldFn = Rc::new(|s: &str| {
         FOLDS.set(FOLDS.get() + 1);
         ddi_library::search::Fold::nfkd(&ddi_library::search::Nfkd, s)
@@ -3739,4 +3744,70 @@ fn the_cards_lay_out_and_copy_only_what_they_use() {
     // Before round S4C (4, 70): the state's columns laid every band out,
     // and each frame copied the name of each of Look's 7 stills asked.
     assert_eq!((arrow, frames), (3, 0));
+}
+
+/// A known device's Forget is in its offset's dial (round PX-D): no card
+/// of its own; the dial's button, reached from the track by Up, forgets
+/// the device (its row gone, the other kept), the dial closed; Back
+/// forgets nothing.
+#[test]
+fn a_known_devices_dial_forgets_it() {
+    use crate::state::settings::OffsetProfile;
+    let known = |id: &str| OffsetProfile {
+        id: id.into(),
+        label: id.into(),
+        facts: Some(ddi_platform::DeviceFacts::Described(id.into())),
+        offset: 0.012,
+        calibrated: true,
+        last_seen: 0.0,
+    };
+    let settings = Settings {
+        level: Level::Advanced,
+        audio_profiles: vec![known("audio:a")],
+        display_profiles: vec![known("display:a")],
+        ..Settings::default()
+    };
+    let mut r = rig_stored([1280.0, 720.0], DESIGN, settings, None);
+    r.h.key("Enter", "Enter");
+    r.h.run(0.3);
+    r.section("Sound");
+    let rows = r.state.borrow().option_rows.clone();
+    assert!(rows.iter().any(|id| id == "profile.audio.0"), "{rows:?}");
+    assert!(!rows.iter().any(|id| id.starts_with("forget.")), "{rows:?}");
+    // Back: nothing forgotten.
+    r.row("profile.audio.0");
+    r.h.key("Enter", "Enter");
+    r.h.run(0.2);
+    assert!(dial(&r).is_some());
+    assert!(r.h.ui.visible_bounds("Action").is_some(), "its Forget shows");
+    r.h.key("Escape", "Escape");
+    r.h.run(0.3);
+    assert!(dial(&r).is_none());
+    assert_eq!(r.model.borrow().settings.audio_profiles.len(), 1);
+    // Up from the track to Forget, then Enter.
+    r.h.key("Enter", "Enter");
+    r.h.run(0.2);
+    r.h.key("ArrowUp", "ArrowUp");
+    assert_eq!(r.h.ui.focused(), Some("Action"));
+    r.h.key("Enter", "Enter");
+    r.h.run(0.3);
+    assert!(dial(&r).is_none(), "closed");
+    let m = r.model.borrow();
+    assert!(m.settings.audio_profiles.is_empty());
+    assert_eq!(m.settings.display_profiles.len(), 1);
+    drop(m);
+    assert!(!r.state.borrow().option_rows.iter().any(|id| id == "profile.audio.0"));
+    assert!(r.state.borrow().option_rows.iter().any(|id| id == "profile.display.0"));
+}
+
+/// The Default offsets' dials have nothing to forget.
+#[test]
+fn the_default_offsets_have_no_forget() {
+    let mut r = rig([1280.0, 720.0], DESIGN);
+    r.section("Sound");
+    r.row("audio_offset");
+    r.h.key("Enter", "Enter");
+    r.h.run(0.2);
+    assert!(dial(&r).is_some());
+    assert!(r.h.ui.visible_bounds("Action").is_none());
 }

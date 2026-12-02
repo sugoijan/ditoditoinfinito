@@ -831,8 +831,18 @@ fn dial_host(
     cx: &mut Cx,
 ) -> super::dial::DialHost {
     let pick = chooser_host(env, model, feed, platform, id).pick;
+    // A known device's Forget (round PX-D): its action row's, which is
+    // no row of its own any more.
+    let act = super::options_dials::forget_of(id).map(|forget| {
+        let (m, f) = (model.clone(), feed.clone());
+        let act: Rc<dyn Fn(&mut Cx)> = Rc::new(move |cx: &mut Cx| {
+            m.borrow_mut().action(&forget, 0);
+            send(&m, &f, cx);
+        });
+        act
+    });
     if hear == super::dial::Hear::Nothing {
-        return super::dial::DialHost { pick, hear: None };
+        return super::dial::DialHost { pick, hear: None, act };
     }
     let opened = levels(&model.borrow());
     // A song sample playing gives way to the preview.
@@ -866,6 +876,7 @@ fn dial_host(
     super::dial::DialHost {
         pick,
         hear: Some(hear),
+        act,
     }
 }
 

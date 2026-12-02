@@ -1553,13 +1553,8 @@ impl OptionsModel {
                     },
                     m::profile_description(),
                 ));
-                rows.push(actions(
-                    &format!("forget.{kind}.{i}"),
-                    "",
-                    [m::profile_forget()],
-                    "",
-                    m::profile_forget_description(),
-                ));
+                // Its Forget is in its dial (round PX-D: `forget.<kind>.<n>`
+                // pressed from there, `options_dials::forget_of`).
             }
         }
         part("Timing", rows)

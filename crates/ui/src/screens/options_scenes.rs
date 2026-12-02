@@ -119,7 +119,14 @@ pub fn switch(model: &OptionsModel, id: &str, on: bool) -> Option<Picture> {
     if id == "no_stretch" {
         return Some(super::options_choosers::stretch_phrase(settings));
     }
+    let volume = model.settings.volume;
     let (settings, scene) = scene_of(id, settings)?;
+    // Assist clap and Mine sound: a strip under the play, the spectrum of
+    // what the tile plays (round PX-D).
+    if super::options_sounds::has_scenes(id) {
+        let strip = super::options_spectrum::strip(id, on, volume);
+        return Some(StillPicture::heard(settings, scene, strip));
+    }
     let over: Option<DrawFn> = None;
     Some(StillPicture::scene(settings, scene, over))
 }
@@ -267,9 +274,15 @@ pub fn scene_of(id: &str, mut s: Settings) -> Option<(Settings, Scene)> {
             let pat: &[(i64, u8)] = &[(0, 0), (B, 1), (B, 2), (2 * B, 3), (3 * B, 0), (3 * B, 3)];
             let mut sc = periodic(pat, 4 * B, B, WITH_HUD);
             sc.moment = sc.from + 2 * B + 6;
+            // At the sample song's tempo: heard over its music.
+            sc.bpm = super::options_sounds::SAMPLE_BPM;
             sc
         }
-        "mine_sound" => mine_sound_scene(),
+        "mine_sound" => {
+            let mut sc = mine_sound_scene();
+            sc.bpm = super::options_sounds::SAMPLE_BPM;
+            sc
+        }
         "dancing_hand" => {
             let on = s.dancing_hand_for("dance-single");
             return Some(hand_screen(s, on.then_some(SceneHand::Frame)));
@@ -572,7 +585,29 @@ fn mine_sound_scene() -> Scene {
 /// sound where it does (a later round plays them in step with the
 /// picture; nothing here is heard).
 pub fn sounds(model: &OptionsModel, id: &str, i: usize) -> Vec<(f64, SceneSound)> {
-    let Some((s, scene)) = scene_of(id, model.preview_settings_with(id, i)) else {
+    let s = model.preview_settings_with(id, i);
+    let sound = sound_of(id);
+    let heard = match sound {
+        SceneSound::Clap => s.assist_clap,
+        SceneSound::Mine => s.mine_sound,
+    };
+    if !heard {
+        return Vec::new();
+    }
+    scene_sounds(id, s).into_iter().map(|t| (t, sound)).collect()
+}
+
+/// Which sound row `id`'s scene makes.
+fn sound_of(id: &str) -> SceneSound {
+    if id == "mine_sound" { SceneSound::Mine } else { SceneSound::Clap }
+}
+
+/// When row `id`'s scene played in `settings` makes its row's sound
+/// (the clap's on Assist clap's, the mine sound's on Mine sound's),
+/// seconds into its loop, whatever the settings say of the sound (the
+/// sounds of the tiles, `super::options_sounds`).
+pub fn scene_sounds(id: &str, settings: Settings) -> Vec<f64> {
+    let Some((s, scene)) = scene_of(id, settings) else {
         return Vec::new();
     };
     let layout = scene.layout.clone().unwrap_or_else(|| s.style.clone());
@@ -583,12 +618,11 @@ pub fn sounds(model: &OptionsModel, id: &str, i: usize) -> Vec<(f64, SceneSound)
     let Some(play) = ddi_engine::demo::scene::ScenePlay::new(&scene, &layout, s.play_options(None), &rules) else {
         return Vec::new();
     };
+    let wanted = sound_of(id);
     play.sounds()
         .into_iter()
-        .filter(|(_, sound)| match sound {
-            SceneSound::Clap => s.assist_clap,
-            SceneSound::Mine => s.mine_sound,
-        })
+        .filter(|(_, sound)| *sound == wanted)
+        .map(|(t, _)| t)
         .collect()
 }
 

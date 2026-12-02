@@ -224,6 +224,18 @@ pub fn current_in(model: &OptionsModel, id: &str, rows: &[OptionDef]) -> Option<
 /// `sections` (those Settings shows now): a dial's picture, an On/Off
 /// row's drawing (round ST4), else its chooser's tile ([`current_in`]).
 pub fn card(model: &OptionsModel, id: &str, sections: &[OptionSection]) -> Option<CardPicture> {
+    // Calibration's card, a card of one action, its picture of its own
+    // (round PX-D, `super::options_calibration`).
+    if id == super::options::CALIBRATE {
+        let tile = Tile {
+            group: 0,
+            value: 0,
+            label: String::new(),
+            note: String::new(),
+            picture: super::options_calibration::still(&model.settings),
+        };
+        return Some(CardPicture::Tile(tile, super::options_calibration::NATURAL));
+    }
     let kind = kind(model, id)?;
     // The rows it reads, in the order shown (a second showing too).
     let ids = reads(kind, id);

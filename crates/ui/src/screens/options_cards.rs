@@ -548,7 +548,7 @@ impl OptionsScreen {
         let picture = self
             .pictures
             .as_ref()
-            .filter(|_| self.data.choosers.contains(&o.id))
+            .filter(|_| self.data.choosers.contains(&o.id) || o.id == super::CALIBRATE)
             .and_then(|f| f(&o.id, &self.data.sections));
         let still = |id: &str, sp: chooser::StillPicture, natural: [f32; 2]| {
             let over = sp.over.clone();

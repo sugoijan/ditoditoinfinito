@@ -104,6 +104,18 @@ fn heard_in(gpu: &mut Gpu, w: &mut Window, player: &SharedPlayer) {
     panic!("never heard: {:?}", player.borrow().given());
 }
 
+/// Frames until scene `name` is heard (its music decoded on a thread).
+fn heard_scene(gpu: &mut Gpu, w: &mut Window, name: &str) {
+    for _ in 0..common::SKIN_FRAMES {
+        if sound_preview::heard().is_some_and(|h| h.scene == name) {
+            return;
+        }
+        w.tick(gpu);
+        std::thread::sleep(std::time::Duration::from_millis(2));
+    }
+    panic!("{name} never heard");
+}
+
 /// The dial's value stepped (Left or Right) until it is `to`.
 fn dial_to(gpu: &mut Gpu, w: &mut Window, to: usize) {
     for _ in 0..200 {
@@ -167,7 +179,9 @@ fn the_volume_dials_play_and_draw_what_is_heard() {
                     for _ in 0..common::SKIN_FRAMES {
                         w.tick(&mut gpu);
                         let at = player.borrow().heard().map_or(0.0, |h| h.at);
-                        drawn = w.ui.bounds_of("DialPicture", "MusicFill0").is_some();
+                        // The music's peaks' outline: only where its
+                        // spectrum rose above the middle line.
+                        drawn = w.ui.bounds_of("DialPicture", "MusicPeakFill0").is_some();
                         if (2.0..2.3).contains(&at) {
                             break;
                         }
@@ -176,8 +190,8 @@ fn the_volume_dials_play_and_draw_what_is_heard() {
                     let shown = ddi_ui::state::settings::slider_to_volume(value as f32 / 100.0);
                     let level = if id == "volume" { heard.levels.volume } else { heard.levels.voice };
                     assert!((level - shown).abs() < 1e-6, "{id} {name}: {level} for {shown}");
-                    // Muted (the game's Volume at 0): nothing drawn but the
-                    // middle line; else the music's curves.
+                    // Muted (the game's Volume at 0): the lines rest flat,
+                    // no peaks; else the music's spectrum.
                     let silent = id == "volume" && value == 0;
                     assert_eq!(drawn, !silent, "{id} {name}");
                     w.shot(&mut gpu, &format!("dial-{id}-{name}"), lang);
@@ -197,6 +211,215 @@ fn the_volume_dials_play_and_draw_what_is_heard() {
                 }
             }
         }
+    }
+    let _ = ddi_l10n::set_language("en");
+}
+
+/// Assist clap's and Mine sound's tiles (round PX-D): the focused tile
+/// plays its scene (the sample song's music from where the scene's bar
+/// is, and on the On tile the game's clap or mine sound at the seconds
+/// the scene's play makes them), given to the mixer at exactly those
+/// seconds; the Off tile the music alone; the live tiles' clock the
+/// second heard; the strip under the heard tile drawing the sound's
+/// peaks once one played; all of it stopped as the chooser closes.
+#[test]
+fn the_clap_and_mine_tiles_play_their_scenes() {
+    use ddi_ui::screens::options_sounds;
+    common::indexes();
+    let Some(adapter) = common::gpu::adapter_or_skip() else {
+        return;
+    };
+    let (device, queue) = gpu::device(&adapter).unwrap();
+    let mut gpu = Gpu::new(device, queue, FORMAT);
+    assert!(ddi_l10n::set_language("en"));
+    for (id, what) in [("assist_clap", "clap"), ("mine_sound", "mine")] {
+        store(Level::Advanced, "en", 0.6);
+        let (mut w, player) = window(&mut gpu, [1280, 720]);
+        open_section(&mut gpu, &mut w, "Sound");
+        to_row(&mut gpu, &mut w, id);
+        w.key(&mut gpu, "Enter", "Enter");
+        w.open_drawn(&mut gpu);
+        // The chosen tile focused and heard (Mine sound is On by
+        // default), then Off: the music alone.
+        let chosen = usize::from(id == "mine_sound" && Settings::default().mine_sound);
+        heard_scene(&mut gpu, &mut w, options_sounds::scene_name(id, chosen));
+        if chosen == 1 {
+            w.key(&mut gpu, "ArrowLeft", "ArrowLeft");
+        }
+        let off = options_sounds::scene_name(id, 0);
+        heard_scene(&mut gpu, &mut w, off);
+        let given = player.borrow().given();
+        let from = given.iter().rposition(|l| l.starts_with(&format!("{off} master"))).expect("Off's mix");
+        let given = &given[from..];
+        assert!(given.iter().any(|l| l.starts_with(&format!("{off} master 0.600"))), "{given:?}");
+        assert!(!given.iter().any(|l| l.contains(&format!(" {what} at "))), "{given:?}");
+        // On: the cues at the scene's seconds, each loop.
+        w.key(&mut gpu, "ArrowRight", "ArrowRight");
+        let on = options_sounds::scene_name(id, 1);
+        heard_scene(&mut gpu, &mut w, on);
+        let scene = options_sounds::tile_scene(id, 1).expect("its scene");
+        let given = player.borrow().given();
+        let start = given.iter().rposition(|l| l.starts_with(&format!("{on} master"))).expect("the On tile's mix");
+        let given = &given[start..];
+        assert!(given.iter().any(|l| l == &format!("made {what}")), "{given:?}");
+        let ats: Vec<f64> = given
+            .iter()
+            .filter(|l| l.starts_with("loop 0 ") && l.contains(&format!(" {what} at ")))
+            .map(|l| {
+                let plus = l.split("(+").nth(1).expect("its second");
+                plus.split(')').next().unwrap().parse().unwrap()
+            })
+            .collect();
+        let want: Vec<f64> = scene.cues.iter().map(|c| c.at).collect();
+        assert_eq!(ats.len(), want.len(), "{given:?}");
+        for (a, b) in ats.iter().zip(&want) {
+            assert!((a - b).abs() < 0.0006, "{a} for {b}");
+        }
+        assert!(given.iter().any(|l| l.starts_with("loop 0 music")), "{given:?}");
+        if std::env::var_os("DDI_OFFSCREEN_PPM").is_some() {
+            let record: Vec<String> = given.iter().take(24).cloned().collect();
+            println!("{id}:\n  {}", record.join("\n  "));
+        }
+        // The live tiles' clock is the second heard; the strip draws the
+        // sound's peaks once one has played.
+        let mut peaks = false;
+        for _ in 0..(scene.length * 60.0) as usize + 30 {
+            w.tick(&mut gpu);
+            let heard = sound_preview::heard().expect("heard");
+            assert_eq!(options_sounds::clock(id), Some(heard.at));
+            if w.ui.bounds_of("Tile1", "EventsPeakFill0").is_some() {
+                peaks = true;
+                break;
+            }
+        }
+        assert!(peaks, "{id}: the strip never drew its sound");
+        assert!(w.ui.bounds_of("Tile0", "EventsPeakFill0").is_none(), "Off shows no sound");
+        if std::env::var_os("DDI_OFFSCREEN_PPM").is_some() {
+            w.shot(&mut gpu, &format!("{id}-tiles"), "en");
+        }
+        // A clip of the On tile heard for one loop of its sound.
+        if let Some(clips) = std::env::var_os("DDI_SOUND_CLIP").map(PathBuf::from) {
+            let dir = clips.join(id);
+            let _ = std::fs::remove_dir_all(&dir);
+            std::fs::create_dir_all(&dir).expect("the clip's folder");
+            w.clip = Some((dir, 0));
+            w.frames(&mut gpu, (scene.length * 60.0) as usize);
+            w.clip = None;
+        }
+        close(&mut gpu, &mut w);
+        let given = player.borrow().given();
+        assert_eq!(given.last().map(String::as_str), Some("stopped"), "{given:?}");
+        assert!(sound_preview::heard().is_none());
+    }
+}
+
+/// The sample song the clap's and the mine's tiles play is the one their
+/// scenes are timed for: [`options_sounds::SAMPLE_BPM`] through its
+/// preview's first four bars, its preview starting on a bar line.
+#[test]
+fn the_sample_song_keeps_the_scenes_tempo() {
+    let id = ddi_ui::screens::sample::bundled().into_iter().map(|s| s.id).next().expect("a bundled song");
+    let song = PreviewSong::bundled(&id).expect("its preview");
+    let dir = song.music.parent().unwrap();
+    let chart = std::fs::read_dir(dir)
+        .unwrap()
+        .flatten()
+        .map(|e| e.path())
+        .find(|p| p.extension().is_some_and(|e| e == "ssc" || e == "sm"))
+        .expect("its simfile");
+    let ext = chart.extension().unwrap().to_str().unwrap().to_string();
+    let parsed = ddi_chart::formats::sm::parse_simfile(&std::fs::read_to_string(&chart).unwrap(), &ext).unwrap();
+    let bpm = ddi_ui::screens::options_sounds::SAMPLE_BPM;
+    let beat = parsed.timing.beat_at(song.from);
+    assert!((beat / 4.0 - (beat / 4.0).round()).abs() < 1e-3, "{id}: preview at beat {beat}");
+    let later = parsed.timing.beat_at(song.from + 16.0 * 60.0 / bpm);
+    assert!((later - beat - 16.0).abs() < 1e-3, "{id}: {beat} → {later}");
+}
+
+/// Calibration's picture (round PX-D) in its two forms, drawn as the
+/// game draws a chooser's tiles: the still (the card's) and the
+/// animation (a beat at a quarter speed), side by side, the animation the
+/// focused, live tile; with `DDI_OFFSCREEN_PPM` their pictures and, with
+/// `DDI_SOUND_CLIP`, the animation's frames. Its card's still is the
+/// gallery's. The longest frame while they come, and over a second of the
+/// animation, printed.
+#[test]
+fn calibration_pictures() {
+    use ddi_ui::screens::chooser::{Area, ChooserDialog, Group, Host, Liveness, Spec, Tile};
+    use ddi_ui::screens::options_calibration as cal;
+    common::indexes();
+    let Some(adapter) = common::gpu::adapter_or_skip() else {
+        return;
+    };
+    let (device, queue) = gpu::device(&adapter).unwrap();
+    let mut gpu = Gpu::new(device, queue, FORMAT);
+    for lang in ["en", "ja"] {
+        assert!(ddi_l10n::set_language(lang));
+        store(Level::Basic, lang, 0.6);
+        let (mut w, _player) = window(&mut gpu, [2560, 1440]);
+        open_section(&mut gpu, &mut w, "Sound");
+        to_row(&mut gpu, &mut w, "calibrate");
+        let settings = w.shared.as_ref().unwrap().model.borrow().settings.clone();
+        let tile = |value, picture| Tile {
+            group: 0,
+            value,
+            label: String::new(),
+            note: String::new(),
+            picture,
+        };
+        let spec = Spec {
+            title: String::from(ddi_l10n::msg::options::calibration()),
+            lead: String::from(ddi_l10n::msg::options::calibration_description()),
+            legend: String::new(),
+            groups: vec![Group {
+                id: "calibrate".into(),
+                heading: None,
+                chosen: 1,
+            }],
+            tiles: vec![tile(0, cal::still(&settings)), tile(1, cal::animated(&settings))],
+            picture: cal::NATURAL,
+            columns: 2,
+            live: Liveness::Focused,
+            notes: 2,
+        };
+        let area = Area {
+            screen: [1280.0, 720.0],
+            zoom: 1.0,
+            panel: [0.0, 56.0, 1280.0, 608.0],
+            upright: false,
+        };
+        let host = Host {
+            pick: Rc::new(|_, _, _| {}),
+            respec: Rc::new(|| None),
+            sound: None,
+        };
+        let longest = w.longest;
+        w.longest = 0.0;
+        assert!(w.ui.push_dialog(ChooserDialog::new(w.env.clone(), spec, area, host)));
+        w.open_drawn(&mut gpu);
+        w.frames(&mut gpu, 60);
+        println!("calibration {lang}: longest frame while it came {:.1} ms (before: {:.1})", w.longest * 1e3, longest * 1e3);
+        let pixels = w.tick(&mut gpu);
+        for (k, name) in ["still", "animated"].into_iter().enumerate() {
+            if let Some((img, size)) = crop(&w, &pixels, &format!("Tile{k}")) {
+                common::shot(&format!("calibration-{name}-{lang}.png"), &img, size);
+            }
+        }
+        w.shot(&mut gpu, "calibration-tiles", lang);
+        w.longest = 0.0;
+        if lang == "en"
+            && let Some(clips) = std::env::var_os("DDI_SOUND_CLIP").map(PathBuf::from)
+        {
+            let dir = clips.join("calibration");
+            let _ = std::fs::remove_dir_all(&dir);
+            std::fs::create_dir_all(&dir).expect("the clip's folder");
+            w.clip = Some((dir, 0));
+            w.frames(&mut gpu, 480);
+            w.clip = None;
+        } else {
+            w.frames(&mut gpu, 60);
+        }
+        println!("calibration {lang}: longest frame while it moved {:.1} ms", w.longest * 1e3);
     }
     let _ = ddi_l10n::set_language("en");
 }

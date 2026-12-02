@@ -93,6 +93,7 @@ pub(crate) fn start(scene: Scene, levels: Levels, song: Option<ManifestEntry>, a
         given.push("made mine".into());
     }
     let (length, music_on, line_on) = (scene.length, scene.music, wants(Part::Line));
+    let music_from = scene.music_from;
     MIX.with_borrow_mut(|m| {
         *m = Some(Mix {
             generation,
@@ -119,6 +120,8 @@ pub(crate) fn start(scene: Scene, levels: Levels, song: Option<ManifestEntry>, a
             if entry.preview.is_some() {
                 from = 0.0;
             }
+            // From where the scene puts its beats (round PX-D).
+            let from = (from + music_from).max(0.0);
             let bytes = crate::songs::load_preview_music(&entry).await?;
             decoder.resume().await;
             let target = ddi_session::music_target_of(&entry);
@@ -348,6 +351,10 @@ pub(crate) fn debug() -> serde_json::Value {
             "started": m.start.is_some(),
             "given": m.given,
             "errors": m.errors,
+            // The scene's own cues and where its music starts (round
+            // PX-D: the walks compare them with what the graph was given).
+            "cues": m.scene.cues.iter().map(|c| serde_json::json!([c.at, format!("{:?}", c.part)])).collect::<Vec<_>>(),
+            "musicFrom": m.scene.music_from,
         }),
         None => serde_json::json!({
             "scene": null,

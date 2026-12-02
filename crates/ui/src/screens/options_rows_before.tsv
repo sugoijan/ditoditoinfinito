@@ -47,9 +47,7 @@ full-Web-ddi	Advanced	calibrate	Basic	Calibration	Calibrate	0	None	-	in Timing
 full-Web-ddi	Advanced	audio_offset	Advanced	Default audio offset	1001 values #fa54cbcd20232380	500	Some(500)	8036c10aa3945d8d	in Timing
 full-Web-ddi	Advanced	visual_offset	Advanced	Default visual offset	1001 values #fa54cbcd20232380	500	Some(500)	88585bfe73de46a1	in Timing
 full-Web-ddi	Advanced	profile.audio.0	Advanced	Audio: audio:a	1001 values #fa54cbcd20232380	510	None	dccc3293478fa989	in Timing
-full-Web-ddi	Advanced	forget.audio.0	Advanced		Forget	0	None	-	in Timing
 full-Web-ddi	Advanced	profile.display.0	Advanced	Display: display:a	1001 values #fa54cbcd20232380	510	None	5f70e864e25d4405	in Timing
-full-Web-ddi	Advanced	forget.display.0	Advanced		Forget	0	None	-	in Timing
 full-Web-ddi	Advanced	volume	Basic	Volume	101 values #735cc38ecf9a39e1	69	Some(69)	7b92e3d167d0df3d	in Sound
 full-Web-ddi	Advanced	sample	Basic	Sample	Play a sample	0	None	-	in Sound
 full-Web-ddi	Advanced	assist_clap	Basic	Assist clap	Off|On	0	Some(0)	223b6d739d368ec3	in Sound
@@ -228,9 +226,7 @@ full-Web-itg	Advanced	calibrate	Basic	Calibration	Calibrate	0	None	-	in Timing
 full-Web-itg	Advanced	audio_offset	Advanced	Default audio offset	1001 values #fa54cbcd20232380	500	Some(500)	9824c42780faa490	in Timing
 full-Web-itg	Advanced	visual_offset	Advanced	Default visual offset	1001 values #fa54cbcd20232380	500	Some(500)	54031d58628efcbc	in Timing
 full-Web-itg	Advanced	profile.audio.0	Advanced	Audio: audio:a	1001 values #fa54cbcd20232380	510	None	a797c19d4f333abc	in Timing
-full-Web-itg	Advanced	forget.audio.0	Advanced		Forget	0	None	-	in Timing
 full-Web-itg	Advanced	profile.display.0	Advanced	Display: display:a	1001 values #fa54cbcd20232380	510	None	eb032b1652ab62e8	in Timing
-full-Web-itg	Advanced	forget.display.0	Advanced		Forget	0	None	-	in Timing
 full-Web-itg	Advanced	volume	Basic	Volume	101 values #735cc38ecf9a39e1	69	Some(69)	104e1c149d36b33c	in Sound
 full-Web-itg	Advanced	sample	Basic	Sample	Play a sample	0	None	-	in Sound
 full-Web-itg	Advanced	assist_clap	Basic	Assist clap	Off|On	0	Some(0)	18233848011095ba	in Sound
@@ -401,9 +397,7 @@ full-Desktop-ddi	Advanced	calibrate	Basic	Calibration	Calibrate	0	None	-	in Timi
 full-Desktop-ddi	Advanced	audio_offset	Advanced	Default audio offset	1001 values #fa54cbcd20232380	500	Some(500)	8036c10aa3945d8d	in Timing
 full-Desktop-ddi	Advanced	visual_offset	Advanced	Default visual offset	1001 values #fa54cbcd20232380	500	Some(500)	88585bfe73de46a1	in Timing
 full-Desktop-ddi	Advanced	profile.audio.0	Advanced	Audio: audio:a	1001 values #fa54cbcd20232380	510	None	dccc3293478fa989	in Timing
-full-Desktop-ddi	Advanced	forget.audio.0	Advanced		Forget	0	None	-	in Timing
 full-Desktop-ddi	Advanced	profile.display.0	Advanced	Display: display:a	1001 values #fa54cbcd20232380	510	None	5f70e864e25d4405	in Timing
-full-Desktop-ddi	Advanced	forget.display.0	Advanced		Forget	0	None	-	in Timing
 full-Desktop-ddi	Advanced	volume	Basic	Volume	101 values #735cc38ecf9a39e1	69	Some(69)	7b92e3d167d0df3d	in Sound
 full-Desktop-ddi	Advanced	sample	Basic	Sample	Play a sample	0	None	-	in Sound
 full-Desktop-ddi	Advanced	assist_clap	Basic	Assist clap	Off|On	0	Some(0)	223b6d739d368ec3	in Sound
@@ -581,9 +575,7 @@ full-Desktop-itg	Advanced	calibrate	Basic	Calibration	Calibrate	0	None	-	in Timi
 full-Desktop-itg	Advanced	audio_offset	Advanced	Default audio offset	1001 values #fa54cbcd20232380	500	Some(500)	9824c42780faa490	in Timing
 full-Desktop-itg	Advanced	visual_offset	Advanced	Default visual offset	1001 values #fa54cbcd20232380	500	Some(500)	54031d58628efcbc	in Timing
 full-Desktop-itg	Advanced	profile.audio.0	Advanced	Audio: audio:a	1001 values #fa54cbcd20232380	510	None	a797c19d4f333abc	in Timing
-full-Desktop-itg	Advanced	forget.audio.0	Advanced		Forget	0	None	-	in Timing
 full-Desktop-itg	Advanced	profile.display.0	Advanced	Display: display:a	1001 values #fa54cbcd20232380	510	None	eb032b1652ab62e8	in Timing
-full-Desktop-itg	Advanced	forget.display.0	Advanced		Forget	0	None	-	in Timing
 full-Desktop-itg	Advanced	volume	Basic	Volume	101 values #735cc38ecf9a39e1	69	Some(69)	104e1c149d36b33c	in Sound
 full-Desktop-itg	Advanced	sample	Basic	Sample	Play a sample	0	None	-	in Sound
 full-Desktop-itg	Advanced	assist_clap	Basic	Assist clap	Off|On	0	Some(0)	18233848011095ba	in Sound

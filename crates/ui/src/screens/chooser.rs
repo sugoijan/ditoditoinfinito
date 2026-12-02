@@ -181,6 +181,9 @@ pub struct StillPicture {
     pub generated: bool,
     /// A scene played in the settings ([`StillPicture::scene`]).
     pub scene: Option<ddi_engine::demo::scene::Scene>,
+    /// Its `over` drawn again each frame while the tile is live (it shows
+    /// what is heard: [`StillPicture::heard`]).
+    pub moves: bool,
 }
 
 /// A tile's framing is its still's: [`StillPicture::field`], the field
@@ -267,6 +270,7 @@ impl StillPicture {
             over: None,
             generated: false,
             scene: None,
+            moves: false,
         }))
     }
 
@@ -279,6 +283,7 @@ impl StillPicture {
             over: None,
             generated: true,
             scene: None,
+            moves: false,
         }))
     }
 
@@ -294,6 +299,7 @@ impl StillPicture {
             over,
             generated: false,
             scene: None,
+            moves: false,
         }))
     }
 
@@ -311,6 +317,25 @@ impl StillPicture {
             over,
             generated: false,
             scene: Some(scene),
+            moves: false,
+        }))
+    }
+
+    /// [`StillPicture::scene`] whose `over` shows what is heard of the
+    /// tile's sound (round PX-D: the strip under Assist clap's and Mine
+    /// sound's scenes), drawn again each frame while the tile is live.
+    pub fn heard(
+        settings: Settings,
+        scene: ddi_engine::demo::scene::Scene,
+        over: DrawFn,
+    ) -> Picture {
+        Picture::Still(Box::new(StillPicture {
+            settings,
+            phrase: None,
+            over: Some(over),
+            generated: false,
+            scene: Some(scene),
+            moves: true,
         }))
     }
 }
@@ -990,9 +1015,26 @@ impl ChooserDialog {
         p
     }
 
-    /// The live moving tiles drawn again as they are now.
+    /// The live moving tiles drawn again as they are now, and what a live
+    /// still shows of its sound over it.
     fn move_tiles(&self, root: &mut Actor, cx: &mut Cx) {
         for i in 0..self.spec.tiles.len() {
+            if let Picture::Still(still) = &self.spec.tiles[i].picture
+                && let (true, Some(draw)) = (still.moves, &still.over)
+                && self.shown[i]
+                && self.is_live(i)
+            {
+                let mut fresh = draw(&self.env, self.places[i].picture, cx);
+                fresh.name = "Over".into();
+                let h = self.places[i].picture[1] + self.label_h;
+                call(&mut fresh, "y", &[-h / 2.0 + self.places[i].picture[1] / 2.0]);
+                if let Some(t) = hit::find_mut(root, &Self::tile_name(i))
+                    && let Some(o) = hit::find_mut(t, "Over")
+                {
+                    *o = fresh;
+                }
+                continue;
+            }
             if matches!(self.spec.tiles[i].picture, Picture::Moving(_)) && self.is_live(i) {
                 let fresh = self.moving(i, cx);
                 if let Some(t) = hit::find_mut(root, &Self::tile_name(i))
@@ -1141,7 +1183,12 @@ impl ChooserDialog {
     /// Tiles whose still (or first live frame) came since: their
     /// pictures in.
     fn fill_in(&mut self, root: &mut Actor, cx: &mut Cx) {
-        self.stills.clock.set(cx.time());
+        // The live tiles' clock: where they play a sound, the second of it
+        // heard (round PX-D: the picture follows the audio clock), else
+        // the screens'.
+        let row = self.spec.groups.first().map_or("", |g| g.id.as_str());
+        let heard = self.host.sound.as_ref().and_then(|_| super::options_sounds::clock(row));
+        self.stills.clock.set(heard.unwrap_or_else(|| cx.time()));
         let drawn: Vec<usize> = {
             let d = self.stills.drawn.borrow();
             (0..self.spec.tiles.len())

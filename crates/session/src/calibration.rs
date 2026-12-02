@@ -288,6 +288,18 @@ pub fn click_track<A: AudioBackend>(audio: &A, song: &Song) -> Option<A::Buffer>
 mod tests {
     use super::*;
 
+    /// Settings' Calibration picture draws this click: its copy in the UI
+    /// (which cannot depend on the session) is the same, sample for
+    /// sample (round PX-D).
+    #[test]
+    fn the_settings_picture_draws_this_click() {
+        use ddi_ui::screens::options_calibration as picture;
+        assert_eq!(picture::NOTE_CLICK, NOTE_CLICK);
+        for rate in [44_100.0, 48_000.0] {
+            assert_eq!(picture::click(rate, NOTE_CLICK), click(rate, NOTE_CLICK));
+        }
+    }
+
     /// Gaps must all exceed twice the judge window (no overlap) and must not
     /// be uniform (a press stream one note off has to produce misses).
     #[test]

@@ -3033,6 +3033,7 @@ fn walk_dial(
     let host = DialHost {
         pick: Rc::new(|_, _, _| {}),
         hear: None,
+        act: None,
     };
     let [w, h] = size;
     let area = Area {

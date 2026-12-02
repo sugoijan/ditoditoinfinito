@@ -17,7 +17,8 @@
 //! Ignored, and writes nothing without `DDI_GALLERY=<dir>`:
 //! `DDI_GALLERY=<dir> cargo test -p ddi-desktop --test settings_gallery
 //! -- --ignored` (`DDI_GALLERY_ONLY=Look,Room` those sections alone;
-//! `DDI_GALLERY_STILLS=1` with motion reduced, every tile its still).
+//! `DDI_GALLERY_STILLS=1` with motion reduced, every tile its still;
+//! `DDI_GALLERY_LANG=ja` in another language than English).
 //! Skipped where there is no GPU adapter. Run again after the pictures
 //! are redone: the manifest is the same run to run (live pictures may
 //! differ by a few pixels). Nothing here changes what a player sees.
@@ -28,9 +29,11 @@ use std::cell::{Cell, RefCell};
 use std::collections::{BTreeMap, HashMap};
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
+use std::sync::Arc;
+use std::sync::atomic::{AtomicU64, Ordering};
 
 use common::online::{ROOM, Scene, Songs, library, person};
-use common::settings::{FORMAT, Window, settings_window_in};
+use common::settings::{FORMAT, Window, settings_window_heard};
 use ddi_desktop::gpu::{self, Gpu};
 use ddi_room::fake::FakeServer;
 use ddi_room::{Clock, Command, Identity, Intent, ManualClock, ParticipantId, RoomPolicy};
@@ -601,6 +604,18 @@ fn chooser_tiles(
     spec: &Spec,
     explained_none: bool,
 ) -> Vec<Value> {
+    // Assist clap's and Mine sound's (round PX-D): the On tile heard, held
+    // just after its first clap or mine sound, so that its strip shows it.
+    let sounds = ddi_ui::screens::options_sounds::has_scenes(id);
+    if sounds {
+        use ddi_ui::screens::options_sounds::{scene_name, tile_scene};
+        w.key(gpu, "ArrowRight", "ArrowRight");
+        let first = tile_scene(id, 1).and_then(|s| s.cues.first().map(|c| c.at)).unwrap_or(0.0);
+        if !held(w, gpu, scene_name(id, 1), first + 0.06) {
+            out.problem(format!("{}: {id}: its On tile never heard", place.slug));
+        }
+        w.frames(gpu, SETTLE);
+    }
     let n = w.env.state.borrow().chooser.as_ref().map_or(0, |c| c.tiles.len());
     if n != spec.tiles.len() {
         out.problem(format!(
@@ -661,6 +676,9 @@ fn chooser_tiles(
         }
         tiles.push(v);
     }
+    if sounds {
+        ddi_ui::state::sound_preview::hold_at(None);
+    }
     tiles
 }
 
@@ -702,8 +720,20 @@ fn dial(
         }
         shots.push((which, v));
     };
+    // The volumes' (round PX-D): what plays held at a second of the
+    // announcer's line over the music, so that the spectrum shows both.
+    let sound = matches!(id, "volume" | "announcer_volume");
+    if sound && !held(w, gpu, "mix", 2.05) {
+        out.problem(format!("{}: {id}: its preview never heard", place.slug));
+    }
     take(w, gpu, out, 1, "now", false);
     take(w, gpu, out, 3, "whole", true);
+    if sound {
+        // The same without the peaks' outline, for the comparison.
+        ddi_ui::screens::options_spectrum::set_outline(false);
+        take(w, gpu, out, 4, "now, without the peaks' outline", false);
+        ddi_ui::screens::options_spectrum::set_outline(true);
+    }
     for _ in 0..n + 2 {
         if value(w) == Some(0) {
             break;
@@ -720,6 +750,9 @@ fn dial(
         w.tick(gpu);
     }
     take(w, gpu, out, 2, "greatest", false);
+    if sound {
+        ddi_ui::state::sound_preview::hold_at(None);
+    }
     shots.sort_by_key(|(k, _)| *k);
     shots.into_iter().map(|(_, v)| v).collect()
 }
@@ -767,11 +800,30 @@ thread_local! {
 
 /// Settings' window at the gallery's size, on its held clock, `each`
 /// run before each frame.
-fn window(gpu: &mut Gpu, room: Option<SharedRoom>, each: Option<Box<dyn FnMut()>>) -> Window {
+fn window(gpu: &mut Gpu, room: Option<SharedRoom>, mut each: Option<Box<dyn FnMut()>>) -> Window {
     let songs = SONGS.with(|s| s.borrow().clone());
-    let mut w = settings_window_in(gpu, SIZE, RATIO, songs, room, move |w| {
+    // Its sound previews through a player with no device, on a clock the
+    // frames move a 60th of a second (round PX-D: the volumes' dials and
+    // the clap's and mine's tiles drawn at a second held,
+    // `sound_preview::hold_at`).
+    let clock = Arc::new(AtomicU64::new(1_000_000_000));
+    let c = clock.clone();
+    let audio = ddi_desktop::audio::Audio::headless(1.0, Some(Arc::new(move || c.load(Ordering::Relaxed))));
+    let player: ddi_desktop::preview::SharedPlayer = Rc::new(RefCell::new(ddi_desktop::preview::Player::with(
+        audio,
+        ddi_desktop::preview::PreviewSong::bundled,
+    )));
+    let p = player.clone();
+    let frame: Box<dyn FnMut()> = Box::new(move || {
+        clock.fetch_add(1_000_000_000 / 60, Ordering::Relaxed);
+        p.borrow_mut().tick();
+        if let Some(f) = &mut each {
+            f();
+        }
+    });
+    let mut w = settings_window_heard(gpu, SIZE, RATIO, songs, room, Some(player), move |w| {
         w.ui.set_clock(CLOCK);
-        w.each_frame = each;
+        w.each_frame = Some(frame);
     });
     // Only the frames cropped are read back.
     w.unread(gpu);
@@ -996,6 +1048,34 @@ fn commit() -> String {
         .unwrap_or_default()
 }
 
+/// A device the game has met, calibrated: its offset +18 ms.
+fn known(id: String, facts: ddi_platform::DeviceFacts) -> ddi_ui::state::settings::OffsetProfile {
+    ddi_ui::state::settings::OffsetProfile {
+        id,
+        label: String::new(),
+        facts: Some(facts),
+        offset: 0.018,
+        calibrated: true,
+        last_seen: 1_764_000_000_000.0,
+    }
+}
+
+/// Frames until a sound preview named `name` is heard (its music decoded
+/// on a thread), then what is heard held at its second `at`; whether it
+/// was.
+fn held(w: &mut Window, gpu: &mut Gpu, name: &str, at: f64) -> bool {
+    use ddi_ui::state::sound_preview;
+    for _ in 0..WAIT {
+        if sound_preview::heard().is_some_and(|h| h.scene == name) {
+            sound_preview::hold_at(Some(at));
+            return true;
+        }
+        w.tick(gpu);
+        std::thread::sleep(std::time::Duration::from_millis(2));
+    }
+    false
+}
+
 #[test]
 #[ignore = "an export for review: DDI_GALLERY=<dir>"]
 fn settings_gallery() {
@@ -1029,17 +1109,33 @@ fn settings_gallery() {
     // its moment, as a card shows it), a fresh store.
     let stills = std::env::var_os("DDI_GALLERY_STILLS").is_some();
     ddi_platform::storage::install(Rc::new(ddi_platform::storage::MemoryStore::default()));
-    assert!(ddi_l10n::set_language("en"));
+    let lang = std::env::var("DDI_GALLERY_LANG").unwrap_or_else(|_| "en".into());
+    assert!(ddi_l10n::set_language(&lang), "no language {lang}");
     ddi_l10n::set_advanced(true);
     let fresh = || {
         Settings {
             level: Level::Advanced,
-            language: Some("en".into()),
+            language: Some(lang.clone()),
             reduced_motion: if stills {
                 ddi_ui::state::settings::ReducedMotion::On
             } else {
                 Default::default()
             },
+            // One known sound output and one display (round PX-D: their
+            // offsets' cards, each dial with its Forget).
+            audio_profiles: vec![known(ddi_platform::devices::desktop_audio_id("CoreAudio", "Speakers", 48_000, 12), ddi_platform::DeviceFacts::Audio {
+                name: Some("Speakers".into()),
+                rate: 48_000,
+                latency_ms: 12,
+                link: None,
+            })],
+            display_profiles: vec![known(ddi_platform::devices::desktop_display_id(Some("Built-in display"), 1512, 982, 2.0), ddi_platform::DeviceFacts::Display {
+                name: Some("Built-in display".into()),
+                width: 1512,
+                height: 982,
+                scale_percent: 200,
+                refresh_hz: None,
+            })],
             ..Settings::default()
         }
         .save();
@@ -1139,7 +1235,7 @@ fn settings_gallery() {
         "layout": [SIZE[0] as f32 / RATIO, SIZE[1] as f32 / RATIO],
         "margin": MARGIN * RATIO,
         "commit": commit(),
-        "language": "en",
+        "language": lang,
         "level": "Advanced",
         "atlases": list,
         "entries": out.entries,

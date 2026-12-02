@@ -83,6 +83,18 @@ pub struct DialSpec {
     pub detail: Option<SentenceFn>,
     /// What the shell plays as the value changes.
     pub hear: Hear,
+    /// A button of its own under the number (round PX-D: a known device's
+    /// Forget), where it has one.
+    pub action: Option<DialAction>,
+}
+
+/// A dial's button of its own: its word and a quiet line under it of what
+/// it does. Pressed, the dial closes and its host does it
+/// ([`DialHost::act`]).
+#[derive(Clone, Debug, PartialEq)]
+pub struct DialAction {
+    pub label: String,
+    pub line: String,
 }
 
 /// What a dial's shell plays as its value changes (`super::options_shell`'s
@@ -108,6 +120,8 @@ pub type HearFn = Rc<dyn Fn(Option<usize>, &mut Cx)>;
 pub struct DialHost {
     pub pick: ChoosePick,
     pub hear: Option<HearFn>,
+    /// Its button pressed ([`DialSpec::action`]), after the dial closed.
+    pub act: Option<Rc<dyn Fn(&mut Cx)>>,
 }
 
 /// A dial as the shells' debug views and the tests read it.
@@ -268,8 +282,9 @@ impl DialDialog {
         match &self.spec.picture {
             DialPicture::None => {}
             DialPicture::Drawn(make) => {
+                // Live from its first frame (0 is standing still).
                 let seconds = match (self.is_live(), self.opened) {
-                    (true, Some(at)) => (cx.time() - at).max(0.0),
+                    (true, Some(at)) => (cx.time() - at).max(1e-6),
                     _ => 0.0,
                 };
                 let mut p = self.drawing(make)(env, [w, h], seconds, cx);
@@ -311,7 +326,8 @@ impl DialDialog {
     }
 
     /// The number set large and its sentence, `[x, y, w]` their column's
-    /// top left and width, centred where `centred`.
+    /// top left and width, centred where `centred`; its button under them
+    /// where it has one.
     fn number(&self, [x, y, w]: [f32; 3], centred: bool) -> Vec<Actor> {
         let env = &self.env;
         let mut out = Vec::new();
@@ -348,6 +364,19 @@ impl DialDialog {
                 look::ellipsized(&mut t, w);
                 out.push(place(t, top + 11.0));
                 top += 24.0;
+            }
+        }
+        if let Some(a) = &self.spec.action {
+            // Its button, then its line, kept above the track.
+            let floor = self.track[1] - 34.0;
+            let at = (top + 14.0).min(floor - 52.0).max(y);
+            let bw = (look::mono_width(&a.label, 14.0) + 40.0).max(120.0).min(w);
+            let bx = if centred { x + w / 2.0 } else { x + bw / 2.0 };
+            out.push(super::dialog::button(env, "Action", &a.label, [bx, at + 20.0], bw, "Button"));
+            let mut t = env.text("ActionLine", &a.line, 13.0, 500, "Muted");
+            look::ellipsized(&mut t, w);
+            if at + 56.0 <= floor + 20.0 {
+                out.push(place(t, at + 40.0 + 16.0));
             }
         }
         out
@@ -515,6 +544,16 @@ impl DialDialog {
         super::chooser::uncover(&self.env, true);
     }
 
+    /// Its button pressed: closed with nothing kept, then its host does
+    /// what the button says (in the same press).
+    fn act(&mut self, cx: &mut Cx) {
+        self.end(cx);
+        cx.close(false);
+        if let Some(act) = self.host.act.clone() {
+            act(cx);
+        }
+    }
+
     /// Back: nothing changed.
     fn cancel(&mut self, cx: &mut Cx) {
         self.end(cx);
@@ -656,12 +695,32 @@ impl Screen for DialDialog {
                 *p = fresh;
             }
         }
+        // A sentence that says what is heard follows it (round PX-D: the
+        // volumes' say music plays only while it is heard).
+        if self.spec.hear != Hear::Nothing
+            && let Some(s) = &self.spec.sentence
+        {
+            let now = s(self.value);
+            let shown = self.env.state.borrow().dial.as_ref().map(|d| d.sentence != now);
+            if shown == Some(true) {
+                self.refresh(root, cx);
+            }
+        }
     }
 
     fn focusables(&self) -> Vec<Focusable> {
         let mut track = Focusable::new("Track");
-        track.up = Some("Close".into());
         let mut close = Focusable::new("Close");
+        if self.spec.action.is_some() {
+            // Its button between the track and Done.
+            let mut action = Focusable::new("Action");
+            track.up = Some("Action".into());
+            action.up = Some("Close".into());
+            action.down = Some("Track".into());
+            close.down = Some("Action".into());
+            return vec![track, action, close];
+        }
+        track.up = Some("Close".into());
         close.down = Some("Track".into());
         vec![track, close]
     }
@@ -684,6 +743,10 @@ impl Screen for DialDialog {
         match input {
             Input::Activate { name } if name == "Close" || name == "Track" => {
                 self.keep(cx);
+                Handled::Yes
+            }
+            Input::Activate { name } if name == "Action" => {
+                self.act(cx);
                 Handled::Yes
             }
             input if super::chooser::dismisses(input) => {
