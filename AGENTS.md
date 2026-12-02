@@ -63,7 +63,12 @@ Rust and the browser are implementation details, not advertised features.
   `PlayLog::policies`, `Player::set_policy_at`: a number of the
   battle's own, nothing judged by it;
   `reading_horizon`, how long a play's notes are shown before they are
-  judged); a match's "Charts: Adaptive" (`ladder.rs`, `ADAPTIVE`, which
+  judged); a small play staged for a picture in Settings
+  (`demo/scene.rs`, round PX-A: `Scene`'s notes and presses, some late,
+  stray or on a mine, played by `ScenePlay` on the real `Player`, staged
+  from part-way as the announcer studio's plays are, looped; the ghost's
+  lead from a second play, `ScenePlay::ghost_lead`; when its clap and
+  mine sounds fall, `ScenePlay::sounds`; presentation only); a match's "Charts: Adaptive" (`ladder.rs`, `ADAPTIVE`, which
   is `ADAPTIVE_V5`: sixteen bars back up to a rung whose life ran out, a
   rung closed once life ran out on it twice, `Step::closes`, a step up
   early after four bars with 90% of their taps in the three best
@@ -150,7 +155,11 @@ Rust and the browser are implementation details, not advertised features.
   cached menu Gaussian images (`crates/render/src/gaussian.rs`, recorded once
   on upload before mipmaps, keyed separately from sharp images), Settings'
   field preview (`crates/render/src/field_preview.rs`: the demo chart drawn as
-  play draws it into a texture the 2D pass shows) and song select's
+  play draws it into a texture the 2D pass shows; a Settings scene too,
+  `field_preview/scene.rs`, `FieldPreview::draw_scene`: the field alone,
+  or with the play's HUD placed round it, `RenderOptions::preview_hud`,
+  or the whole screen over a mock background, or a strip of the frames
+  round a note's arrival copied in a cell a frame) and song select's
   preview movie's picture (`crates/render/src/movie_picture.rs`, the same
   way), a song's scripts' movies drawn into textures their quads sample
   (`crates/render/src/script_movies.rs`, a converter of its own) and
@@ -614,17 +623,26 @@ Rust and the browser are implementation details, not advertised features.
   `chooser::Host::sound` and `options_sounds.rs`, no row's yet; an
   On/Off row's two tiles, each its
   side's drawing and line, `options_cards_art::switch`,
-  `options_switch_art.rs`, a row with no drawing flipping in place,
+  `options_switch_art.rs`, or, for a row about what a play looks like,
+  its side's scene the game plays and draws, `options_scenes.rs` (round
+  PX-A, section 26: a few notes and the presses that judge them under the
+  rules and options that side gives, in the player's skin, both tiles
+  moving; Reverse, Practice, Boos, No stretch's phrase on Double, Infinito's
+  six parameters, Ghost, Lyrics, Timing error, Receptor snap's strip of
+  frames, Assist clap, Mine sound), a row with no drawing flipping in place,
   `options_tests::FLIPS`; since round ST5 a rule or a choice that needs
   a sentence an Explained chooser, `options_explained.rs`, a tile a
   choice with a small diagram of the 2D pass (`options_explained_art.rs`:
-  the windows from the ruleset's own judge table, the engine's lane map
-  and scroll action, the room's award table…) or none where it would say
+  the windows from the ruleset's own judge table, the room's award
+  table…), a scene the game plays (Turn, Scroll action,
+  Dancing☆Onigiri's Gauge and Excessive, `options_scenes::explained`) or
+  none where it would say
   nothing more (`Diagram::None`), and its sentence (the row's own words
   for that value where it has them, a room's rules' lines, else
   `options-explain-*`); Background frame, Opponents' fields, Chat style,
-  Field + hand layout, Field position, Bindings for and a controller's
-  Button hints choosers of pictures, `options_pictures.rs`; a card of
+  Field + hand layout, Field position (the whole play screen the game
+  draws over a mock background, round PX-A), Bindings for and a
+  controller's Button hints choosers of pictures, `options_pictures.rs`; a card of
   several buttons a panel of its actions in the chooser's frame,
   `options_things.rs`, a pick pressing that button as the card did,
   `options::THINGS_PRESS`, a card of one action opening what it opens;
@@ -1236,7 +1254,10 @@ Rust and the browser are implementation details, not advertised features.
   `render` (`ddi-shell`), so neither keeps a copy: a play's
   `RenderOptions` and Options' field preview's options and skin from the
   settings, a chooser's stills drawn by a field preview of their own
-  (`crates/shell/src/stills.rs`, one a frame, kept for the session), the skin a play readies with its parameters' values (the
+  (`crates/shell/src/stills.rs`, one a frame, kept for the session; a
+  Settings scene's too, `Still::scene`, its lyric drawn over it by the
+  lyrics' own 2D pass with each shell's text, `Stills::set_text`; one live
+  tile readied a frame), the skin a play readies with its parameters' values (the
   preview's the same, `play_skins`), the note colors as the renderer has them, the ghost's lead as
   the HUD shows it, and a work's layers' textures
   (`crates/shell/src/stage.rs`, generic over each shell's decoded content:
@@ -3300,7 +3321,8 @@ card shows its choice's still (`options_choosers::current_in`), its dial's
 picture, a drawing (`options_cards_art.rs`, `options_switch_art.rs`: every
 On/Off row's thing, faded and struck through when Off, or its Off side
 where Off is a thing of its own; an Explained row's diagram,
-`options_explained_art.rs`) or its value in words. No field preview beside the
+`options_explained_art.rs`), its side's scene's still where the game
+draws the row (`options_scenes.rs`, round PX-A) or its value in words. No field preview beside the
 cards: P (the footer's Preview link, a phone's Preview button) shows it
 over the whole area with every setting applied, its Left and Right (P,
 Shift+P) changing the layout it shows, Back closing it, on both shells.

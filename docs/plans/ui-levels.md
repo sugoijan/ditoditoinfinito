@@ -3322,6 +3322,151 @@ change):
 - Upright, a tall Explained tile (Scroll action) is shrunk to the room's
   floor and scrolled; held sideways its top shows only when scrolled to.
 
+## 26. Settings: the field's pictures drawn by the game (round PX-A)
+
+The maintainer reviewed every picture of Settings on 2026-12-02 (part 1:
+Home, Gameplay, Look, Sound) and asked that a setting changing what a
+play looks like be shown by **the game itself**, drawn by its renderer in
+a small realistic scenario, not by a schematic drawing ("Many of those
+look too close to the mock"). This round redoes Gameplay's eight rows and
+Look's eleven so; Sound's Assist clap and Mine sound get their scenes
+(the picture only: playing their sounds is a later round's). Every row
+keeps its id, words, values, level and effect (`options_rows_tests.rs`'s
+record unchanged); one message is new (`options-scene-lyric`, a line of
+invented lyrics, English and a Japanese draft).
+
+**One mechanism: a scene** (`ddi_engine::demo::scene`). A `Scene` is a
+few notes and the presses that judge them (each at its tick with an
+offset: some late, a stray one, a mine stepped on, a note left to pass;
+in the chart's lanes, turned as the play turns them), its tempo, a loop
+and the moment its still shows, what of the play its picture frames
+(`Framing`: the field alone; the field and the HUD placed round it as a
+play places it; the whole screen; a strip of frames), and where it needs
+them a best play's presses (the ghost) and a line of lyrics. `ScenePlay`
+plays it on the engine's own `Player` under the rules and options the
+tile's settings give (their ruleset, fail policy included, their scroll,
+turn, receptor snap…), staged from part-way as the announcer studio's
+plays are (`Player::start_staged`: a scene may begin with the life low),
+looped. Why this one: the Options demo (`Demo`) plays one fixed chart
+and the phrases (`Phrase`) judge nothing; a scene is the cheapest way
+that is still the real thing (the real judge, life, score, judgments
+and the skin's hit effects), and it reuses the field preview, its skin
+loading and the stills' queue as they are. Presentation only: nothing
+judged in a scene is kept, counted, logged or heard.
+
+**Drawn by the field preview** (`ddi_render::field_preview::draw_scene`,
+`field_preview/scene.rs`): a still is the scene at its moment, its skin's
+effects played in over the second before; a live tile runs on the
+chooser's clock round the loop. `RenderOptions::preview_hud` draws the
+play's HUD (gauge, judgment and its timing error, combo, score and the
+ghost's line) around a preview's geometry. The whole screen is drawn over
+a mock background of our own (`field_preview::mock`: a dusk, lights,
+hills). A strip renders a frame of the play a drawn frame into a cell
+(a renderer's buffers hold one frame's data per submission) and copies
+the cells in. A scene's lyric is drawn over its picture by the lyrics'
+own 2D pass (`ddi_render::lyrics`, StepMania's look, the bright copy
+wiping across as the loop goes), with each shell's text
+(`ddi_shell::stills::Stills::set_text`). The shells' stills
+(`ddi_shell::stills`) take a still's scene (`Still::scene`), keep it by
+what it shows, and ready one live tile a frame.
+
+| Row | Its tiles now | Framing | Moving | Still's moment |
+|---|---|---|---|---|
+| Reverse | a stream of eighths hit on time, notes rising to the receptors or falling to them | the field | both, one clock | a beat into the loop |
+| Scroll action (Explained) | quarter notes stepping across the lanes under each action | the field | every tile | a beat in |
+| No stretch | a phrase of wide jumps on Double through the game's own transform, what is left out faint and outlined as Limit jumps' tiles show it (`options_choosers::stretch_phrase`) | the phrase (real skin) | no | — |
+| Turn (Explained) | a staircase, a jump and a hold through each turn | the field | the focused one | a beat in |
+| Practice | the life emptied by misses (four before the loop, two in it), then notes hit: Off FAILED and the field cleared, On the play going on | field and HUD | both | after three hits past zero |
+| Boos | quarter notes hit and two stray presses: On "Boo" in its color, the life and the score lower; Off the hit's word | field and HUD | both | just after the first stray press |
+| Dancing☆Onigiri's Gauge (Explained) | eighths hit, four missed, hit again, under each gauge (SuddenDeath FAILED) | field and HUD | the focused one | just after the misses |
+| Dancing☆Onigiri's Excessive (Explained) | notes pressed twelve frames early, then on time: the life lower where it counts (the game draws no word for it) | field and HUD | every tile | just after the third early press |
+| Charge by note timing | notes of every timing at 60 beats a minute | the field | both | half a beat in |
+| Onigiri note | notes in Dancing☆Onigiri 5's onigiri lane and around it | the field | both | a beat in |
+| Shock arrows | mines coming down every lane between taps (lane-shaped where On) | the field | both | a beat in |
+| Explosions | jumps and taps hit | the field | both | just after a jump |
+| Receptor interior | notes reaching two receptors, close up | receptors | both | half a beat before a hit |
+| Vary bursts | every lane at once, again and again, close up | receptors | both | just after a quad |
+| Field position (Pictures) | a stream hit, the whole play screen, the field where each place puts it, over the mock background, the field's band at least 80 % dark | whole screen | the focused one | a beat in |
+| Ghost of your best | a stream hit better than a best with three late presses: the lead under the score (On alone) | field and HUD, the field left of the middle | both | three and a half beats in |
+| Lyrics | a stream and the invented line wiping across (On alone) | whole screen | both | two beats in |
+| Timing error of each hit | hits a little late and early: the milliseconds under the judgment (On alone) | field and HUD | both | just after a hit |
+| Receptor snap | a note at 8x and 180 beats a minute at 60 frames a second: five frames side by side, the middle one the closest to its arrival (On: on the receptor; Off: a third of a frame short) | a strip | both: stepped slowly, a frame of the play every 0.4 s round the arrival, scrolling | the five frames round the arrival |
+| Assist clap, Mine sound | rows hit on the beat; mines between taps, one stepped on (the life drops, the skin's discharge) | field and HUD | both | after a row; just after the mine |
+
+Where each scene's sounds fall is said (`ScenePlay::sounds`,
+`options_scenes::sounds`: the clap on each row of notes, the mine sound
+where one is stepped on, each only where its row is On), for the round
+that plays them in step with the picture. The two tiles of Assist clap
+and of Mine sound are the same picture until then.
+
+**What it costs.** Desktop offscreen (the test build, Metal), load
+average 16 to 23: a chooser drawn in 0.01–0.46 s (0.01–0.03 s where its
+stills came with the cards), its longest frame 4–206 ms; a frame with its
+live tiles 2.7–8.3 ms (p95 3.0–14.3). Look's cards fill with 18 stills in
+1.22 s (round ST2: 6), Gameplay's 14 in 2.13 s cold (one 338 ms frame, the
+skin read and uploaded, as before). One copy of the skin's textures held
+(163 MB), as before. Headless browsers on the release bundle under a load
+average of 23 to 68 (the walk, `target/scratch/mp/px/a/walks/scenes.mjs`):
+a chooser drawn in 41–732 ms; Chrome's longest frame while it comes
+133–167 ms where the tiles want another skin variant or layout, 17 ms
+where not; Firefox's 150–193 ms and 17–51 ms; a second with the live
+tiles 8.4–22 ms mean, but a single 150–240 ms frame in most rows. The
+target of a frame under 50 ms while pictures come is **not met** where a
+chooser's tiles need a skin the stills' previews do not hold yet (a
+parameter's other value, Reverse, Double, Dancing☆Onigiri 5, Dancing☆
+Onigiri's colors): that skin's load and upload in one frame, the staging
+section 17 and 22 left open. Reading one live tile a frame halved the
+openings' long frames' count; the skin's upload over frames is the
+remedy.
+
+**Tests.** `options_scenes::tests` (every scene plays for each value;
+Practice Off fails and On goes on; Boos judged; the timing error at its
+moment; the ghost's lead and none Off; the lyric On alone; the sounds'
+times; receptor snap's middle frame on the receptor); the engine's
+`demo::scene::tests` (presses judged and looped, staging, sounds, the
+ghost from two plays, presses through a turn); `field_preview::scene`'s;
+the earlier tests where a row's picture became a scene; desktop's
+`settings_scenes_offscreen` (every scene row opened from its card, its
+stills and live tiles waited for as states; `DDI_SCENES_CLIP`,
+`DDI_SCENES_COSTS`); the gallery takes `DDI_GALLERY_STILLS=1` (motion
+reduced, every tile its still).
+
+A card whose still is asked anew (Look's scenes change with Background
+brightness) is now filled in again when it comes: its source was left
+among those shown, so the cards' state never told it came
+(`options_cards::ask_card_stills`).
+
+**Choices made where the brief left them** (each a line or two):
+
+- A scene, not the play's own `PlayView`: the field preview already draws
+  a play's frame in the player's skin into a texture; the play view needs
+  a session, its audio and a shell's host.
+- The HUD in a scene follows its preview's geometry (`preview_hud`): the
+  gauge over the field, the judgment in the picture's middle, the score at
+  its right edge, as a narrow screen shows them.
+- Receptor snap: still, five frames side by side; live, the same strip
+  scrolling a frame of the play every 0.4 s round the arrival (both
+  shown).
+- Field position: the band at least 80 % dark and the background at least
+  80 % bright in its tiles, whatever the player chose.
+- Practice's scene is played at Normal's drain whatever the player's
+  Timing difficulty, so that the same misses empty the life.
+- Reverse's drawing stays as Gameplay's home tile (marked fine; round
+  PX-B's); its card and tiles are the scene.
+
+**Not done, and questions.**
+
+- The long frames above (a skin variant's upload in one frame).
+- *Question*: the game draws no word for Dancing☆Onigiri's Excessive
+  (its judge names have no stray word): its tiles show the life alone.
+  Should it show one, as danoniplus does?
+- The HUD's timing error says "ms early"/"ms late" in English in every
+  language (`ddi_render::scene`): not a message.
+- Vary bursts' difference is small at a tile's size (the burst's rays
+  turned); the live tiles show it better than the still.
+- Assist clap's and Mine sound's tiles are the same picture until their
+  sounds play.
+
 ## 27. Settings: sound you can hear, and the home's tiles (round PX-B)
 
 The maintainer reviewed every picture Settings shows (2026-12-02, the
