@@ -1227,7 +1227,7 @@ impl OptionsScreen {
             let (top, bottom) = (26.0, by - 16.0);
             let zoom = ((bottom - top) / 28.0).clamp(0.6, 1.0);
             let y = (top + bottom).min(104.0) / 2.0;
-            out.extend(self.lane_keys(&name, caps, tx, w - tx - 10.0, y, zoom, cx));
+            out.extend(self.lane_keys(&name, caps, [tx, y], w - tx - 10.0, zoom, cx));
         } else if !o.note.is_empty() {
             let mut n = env.text(&format!("{name}.Note"), &o.note, 12.0, 400, "Secondary");
             look::ellipsized(&mut n, w - tx - 10.0);
@@ -1237,9 +1237,9 @@ impl OptionsScreen {
     }
 
     /// A lane's keys or controls `caps` from `x`, `width` at most, along
-    /// `y` (their middle): as many as fit, the rest counted, or a word
-    /// where none plays it.
-    fn lane_keys(&self, name: &str, caps: &[crate::keycaps::Keycap], x: f32, width: f32, y: f32, zoom: f32, cx: &mut Cx) -> Vec<Actor> {
+    /// `y` (their middle), `zoom` their size: as many as fit, the rest
+    /// counted, or a word where none plays it.
+    fn lane_keys(&self, name: &str, caps: &[crate::keycaps::Keycap], [x, y]: [f32; 2], width: f32, zoom: f32, cx: &mut Cx) -> Vec<Actor> {
         let env = &self.env;
         let mut out = Vec::new();
         if caps.is_empty() {
