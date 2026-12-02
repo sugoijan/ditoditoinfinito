@@ -60,7 +60,7 @@ pub fn judgement_word<'a>(names: &'a JudgeNames, flash: &JudgementFlash) -> (&'a
     if flash.boo {
         return (
             names.boo.as_deref().unwrap_or(""),
-            names.palette.colors().boo,
+            names.boo_color.unwrap_or(names.palette.colors().boo),
         );
     }
     // ITG FA+: a Fantastic outside the 15 ms window is a white one; DDI's

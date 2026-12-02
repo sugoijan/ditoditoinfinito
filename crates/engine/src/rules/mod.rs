@@ -824,6 +824,11 @@ pub struct JudgeNames {
     /// "Boo"). `None`: a stray press shows no word, counted or not.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub boo: Option<String>,
+    /// The color [`JudgeNames::boo`]'s word is shown in where the ruleset
+    /// gives it one of its own (Dancing☆Onigiri's Excessive); `None`: the
+    /// set's Boo color ([`colors::TierColors::boo`]).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub boo_color: Option<colors::Rgba>,
     /// The set of colors the tiers are shown in ([`colors`]): DDI's own,
     /// else StepMania's.
     #[serde(default, skip_serializing_if = "colors::Palette::is_stepmania")]
@@ -839,6 +844,7 @@ impl JudgeNames {
             w0: None,
             early: None,
             boo: None,
+            boo_color: None,
             palette: colors::Palette::StepMania,
         }
     }

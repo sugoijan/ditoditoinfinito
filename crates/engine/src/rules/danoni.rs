@@ -34,6 +34,16 @@ const DEFAULT_FRZ_ATTEMPT: u32 = 5;
 /// of a miss's damage (`mainWindow.js` 2491–2493, `lifeDamage`).
 const EXCESSIVE_FACTOR: f64 = 0.25;
 
+/// What danoniplus writes at an Excessive press: the word "Excessive" in
+/// the label beside the judgment (`displayDiff`, `mainWindow.js` at
+/// v51.2.2 `80c3c47`, the label `diffJ`, class `common_Excessive`; shown
+/// where its Fast/Slow display is on),
+/// in Kita's color (`danoni_main.css`: `.common_excessive`,
+/// `var(--common-kita)`, `#ffff99`). The game shows it as it shows a Boo,
+/// in the judgment's place ([`JudgeNames::boo`]): presentation only.
+pub const EXCESSIVE_WORD: &str = "Excessive";
+const EXCESSIVE_COLOR: super::colors::Rgba = super::colors::rgb(0xffff99);
+
 /// danoniplus's selectable judge ranges (`g_judgRanges`,
 /// `danoni_constants.js` 1149–1154).
 #[derive(Copy, Clone, Debug, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
@@ -805,11 +815,12 @@ pub fn ruleset(chart: Option<&Chart>, options: &DanoniOptions) -> Ruleset {
         )),
         fail,
         grades: grades(),
-        names: JudgeNames::new(
-            ["Perfect", "Great", "Good", "Bad", "—", "Miss"],
-            "O.K.",
-            "N.G.",
-        ),
+        names: JudgeNames {
+            // An Excessive press's word, where Excessive is on.
+            boo: excessive.then(|| EXCESSIVE_WORD.into()),
+            boo_color: excessive.then_some(EXCESSIVE_COLOR),
+            ..JudgeNames::new(["Perfect", "Great", "Good", "Bad", "—", "Miss"], "O.K.", "N.G.")
+        },
         // Without a chart: danoniplus's defaults for none in particular
         // ([`super::presets::danoni`]), which a key builds again so.
         danoni: chart.map(|_| options.clone()),
