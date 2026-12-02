@@ -958,14 +958,14 @@ mod tests {
     }
 
     /// The switches a scene draws keep their sentences (`SwitchArt`'s
-    /// lines); the drawings they replaced are gone but Reverse's, which
-    /// Gameplay's home tile still shows.
+    /// lines); the drawings they replaced are gone (Reverse's too, since
+    /// the home's Gameplay and Battle tiles are the game's, round PX-E).
     #[test]
     fn a_scene_switch_has_its_lines_and_no_drawing() {
         for id in switches() {
             let art = super::super::options_cards_art::switch(id, true).expect(id);
             assert!(!art.line(true).is_empty() && !art.line(false).is_empty(), "{id}");
-            assert_eq!(art.draw.is_some(), id == "reverse", "{id}");
+            assert!(art.draw.is_none(), "{id}");
         }
     }
 }

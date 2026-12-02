@@ -3113,7 +3113,10 @@ fn the_homes_look_tile_shows_its_arrows_once_idle() {
     r.h.run(1.5);
     let asked = cards_asked(&r).expect("the home's picture asked");
     let sources: Vec<&str> = asked.stills.iter().map(|s| s.source.as_str()).collect();
-    assert_eq!(sources, ["card-still/noteskin"]);
+    // Round PX-E: Look's skins (the player's the Arrows card's own still;
+    // the others, where the world has them, after), Gameplay's and
+    // Battle's fields.
+    assert_eq!(sources, ["card-still/noteskin", "card-still/home.Gameplay", "card-still/home.Multiplayer"]);
     let look = r
         .state
         .borrow()
@@ -3662,9 +3665,11 @@ fn a_card_picture_makes_one_tile() {
     // side's tile (one, and a copy of the model for its settings) where
     // it drew a drawing. ((14, 42, 33), (17, 17, 47), (4, 5, 19)) before
     // the two. Round PX-C: Look's hand and background rows scenes too,
-    // (27, 26, 39) in Look before it.
+    // (27, 26, 39) in Look before it. Round PX-E: the home's Gameplay
+    // and Battle tiles are the game's stills, no Reverse card made for
+    // them (two fewer everywhere).
     let made = (gameplay, look, drag);
-    assert_eq!(made, ((20, 57, 25), (32, 31, 39), (6, 8, 11)));
+    assert_eq!(made, ((18, 55, 23), (30, 29, 37), (4, 6, 9)));
 }
 
 /// A live dial's drawing is made once a value: Start countdown's, moving,

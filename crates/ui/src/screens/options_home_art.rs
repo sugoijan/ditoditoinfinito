@@ -50,11 +50,16 @@ const LOOK_OTHERS: [&str; 5] = ["Dake", "Peters-DDR", "DanOni", "Delta", "Alpha-
 /// Gameplay's tile's still: its natural size.
 pub const GAMEPLAY_PICTURE: [f32; 2] = [200.0, 300.0];
 
+/// Battle's tile's fields' still: its natural size (a field narrower than
+/// Gameplay's, the miniatures' shape).
+pub const BATTLE_PICTURE: [f32; 2] = [100.0, 270.0];
+
 /// The home's tiles' stills the game draws (round PX-E), asked by a name
 /// of their own through the shell's pictures (`options_choosers::card`):
 /// `home.Gameplay`, the play's field in the player's skin and settings, a
 /// stream of notes reaching the receptors (Reverse as chosen); and
-/// `home.Look.<k>`, Look's skins' showcase of notes on Single (0 the
+/// `home.Multiplayer`, the same play in a narrower field for Battle's
+/// tile's fields; `home.Look.<k>`, Look's skins' showcase of notes on Single (0 the
 /// player's skin, then the others of [`LOOK_OTHERS`]).
 pub fn home_still(model: &super::options_model::OptionsModel, id: &str) -> Option<super::options::CardPicture> {
     use super::chooser::Tile;
@@ -65,6 +70,17 @@ pub fn home_still(model: &super::options_model::OptionsModel, id: &str) -> Optio
         note: String::new(),
         picture,
     };
+    if id == "home.Multiplayer" {
+        let (settings, mut scene) = super::options_scenes::scene_of("reverse", model.settings.clone())?;
+        scene.framing = ddi_engine::demo::scene::Framing::Field {
+            lane: 0.245,
+            at: 0.5,
+            receptors: 0.07,
+            hud: false,
+        };
+        let picture = super::chooser::StillPicture::scene(settings, scene, None);
+        return Some(super::options::CardPicture::Tile(tile(picture), BATTLE_PICTURE));
+    }
     if id == "home.Gameplay" {
         let (settings, scene) = super::options_scenes::scene_of("reverse", model.settings.clone())?;
         let picture = super::chooser::StillPicture::scene(settings, scene, None);
@@ -113,7 +129,6 @@ pub fn art(id: &str, rows: &[OptionDef], art_of: &dyn Fn(&str) -> Option<DrawFn>
         }
         "Controls" => Some(Rc::new(controls)),
         "Songs" => Some(Rc::new(|env, size, _| songs(env, size))),
-        "Multiplayer" => Some(Rc::new(battle)),
         "General" => {
             let cursor = art_of("cursor_style");
             Some(Rc::new(move |env, size, cx| general(env, size, cursor.as_ref(), cx)))
@@ -350,12 +365,8 @@ fn songs(env: &Env, [w, h]: [f32; 2]) -> Actor {
 
 /// Battle: Gameplay's tile's field in the middle, four small fields round
 /// it (two a side), each with its life above it.
-fn battle(env: &Env, [w, h]: [f32; 2], cx: &mut Cx) -> Actor {
+pub fn battle(env: &Env, [w, h]: [f32; 2], field: &dyn Fn([f32; 2], &mut Cx) -> Option<Actor>, cx: &mut Cx) -> Actor {
     let mut c = Vec::new();
-    let field = |env: &Env, size: [f32; 2], cx: &mut Cx| -> Option<Actor> {
-        let art = super::options_cards_art::switch("reverse", true)?;
-        Some((art.draw?)(env, size, false, cx))
-    };
     let life = |name: &str, width: f32, at: [f32; 2], share: f32, env: &Env| -> Vec<Actor> {
         let t = (width * 0.07).max(1.5);
         vec![
@@ -372,7 +383,7 @@ fn battle(env: &Env, [w, h]: [f32; 2], cx: &mut Cx) -> Actor {
     // The play's own field.
     let mw = w * 0.5;
     let mh = h * 0.86;
-    if let Some(mut f) = field(env, [mw, mh], cx) {
+    if let Some(mut f) = field([mw, mh], cx) {
         call(&mut f, "y", &[h * 0.05]);
         c.push(f);
     }
@@ -385,7 +396,7 @@ fn battle(env: &Env, [w, h]: [f32; 2], cx: &mut Cx) -> Actor {
         let x = side * (mw / 2.0 + w * 0.03 + sw / 2.0);
         let y = -h * 0.22 + row as f32 * h * 0.47;
         c.extend(ring(&format!("Mini{k}.Edge"), [sw + 2.0, sh], [x, y], 0.8, alpha(env.color("Line2"), 0.8)));
-        if let Some(mut f) = field(env, [sw, sh * 0.92], cx) {
+        if let Some(mut f) = field([sw, sh * 0.92], cx) {
             call(&mut f, "xy", &[x, y + sh * 0.04]);
             f.base_alpha = 0.85;
             c.push(f);

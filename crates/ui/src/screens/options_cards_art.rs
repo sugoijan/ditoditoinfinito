@@ -65,7 +65,7 @@ const SWITCHES: &[(&str, Option<Draw>, bool, Line, Line)] = &[
     ("dancing_hand", None, false, m::side_dancing_hand_off, m::side_dancing_hand_on),
     ("lyrics", None, false, m::side_lyrics_off, m::side_lyrics_on),
     ("ghost", None, false, m::side_ghost_off, m::side_ghost_on),
-    ("reverse", Some(reverse), true, m::side_reverse_off, m::side_reverse_on),
+    ("reverse", None, true, m::side_reverse_off, m::side_reverse_on),
     ("ddi.practice", None, false, m::side_practice_off, m::side_practice_on),
     ("assist_clap", None, false, m::side_clap_off, m::side_clap_on),
     ("usage_stats", Some(statistics), false, m::side_usage_stats_off, m::side_usage_stats_on),
@@ -200,39 +200,6 @@ pub(super) fn ring(name: &str, size: [f32; 2], at: [f32; 2], line: f32, color: [
 
 /// A color at `a` of its alpha.
 pub(super) use crate::look::with_alpha as alpha;
-
-/// The arrows on their way to the targets: falling to them at the bottom
-/// (On, Reverse), or rising to them at the top (Off), a fading trail
-/// behind each; drawn as the game's own arrow outlines.
-fn reverse(env: &Env, [w, h]: [f32; 2], on: bool, cx: &mut Cx) -> Actor {
-    let lane = w * 0.94 / 4.0;
-    let s = (lane * 0.9).min(h * 0.24);
-    let mut c = Vec::new();
-    // Down the picture where they fall, up where they rise.
-    let dir = if on { 1.0 } else { -1.0 };
-    let targets = dir * (h / 2.0 - s * 0.62);
-    for l in 0..4 {
-        let x = (l as f32 - 1.5) * lane;
-        c.push(more::arrow(l, s, [x, targets], alpha(env.color("Secondary"), 0.6), cx));
-    }
-    // Two notes on their way, a trail behind each.
-    for (l, y) in [(0usize, 0.04), (2, -0.24)] {
-        let x = (l as f32 - 1.5) * lane;
-        let y = dir * h * y;
-        let color = env.color(if l == 0 { "Accent" } else { "Text" });
-        for j in 1..3 {
-            c.push(more::arrow(
-                l,
-                s * (1.0 - 0.12 * j as f32),
-                [x, y - dir * j as f32 * s * 0.5],
-                alpha(color, 0.32 - 0.12 * j as f32),
-                cx,
-            ));
-        }
-        c.push(more::arrow(l, s, [x, y], color, cx));
-    }
-    frame("Reverse", c)
-}
 
 /// Totals going out: a small chart of bars and an arrow up from it.
 fn statistics(env: &Env, [w, h]: [f32; 2], _on: bool, _cx: &mut Cx) -> Actor {

@@ -503,17 +503,30 @@ impl OptionsScreen {
         // arrows) a skin each, Gameplay's its field.
         let mut home = Vec::new();
         if let Some(look) = self.data.sections.iter().find(|s| s.options.iter().any(|o| o.is_home(HOME_PICTURE))) {
+            // The player's own: the Arrows card's still where it is on
+            // Single's four lanes (one still for both), else its own.
+            let arrows = look
+                .options
+                .iter()
+                .find(|o| o.is_home(HOME_PICTURE))
+                .and_then(|o| self.art_of(o))
+                .filter(|a| matches!(a, Art::Still { still, .. } if still.settings.style == "dance-single"));
             let skins: Vec<Art> = (0..super::super::options_home_art::LOOK_SKINS)
-                .map_while(|k| self.home_art(&format!("home.Look.{k}")))
+                .map_while(|k| match (k, &arrows) {
+                    (0, Some(a)) => Some(a.clone()),
+                    _ => self.home_art(&format!("home.Look.{k}")),
+                })
                 .collect();
             if !skins.is_empty() {
                 home.push((look.id.clone(), skins));
             }
         }
-        if self.data.sections.iter().any(|s| s.id == "Gameplay")
-            && let Some(a) = self.home_art("home.Gameplay")
-        {
-            home.push(("Gameplay".to_string(), vec![a]));
+        for id in ["Gameplay", "Multiplayer"] {
+            if self.data.sections.iter().any(|s| s.id == id)
+                && let Some(a) = self.home_art(&format!("home.{id}"))
+            {
+                home.push((id.to_string(), vec![a]));
+            }
         }
         self.pics.home = home;
         // Every section's (round ST4): a drawing of the 2D pass of a
@@ -537,8 +550,7 @@ impl OptionsScreen {
                 let ids = super::super::options_tree::branch(&sec.id)?.picture;
                 ids.iter().find_map(|id| {
                     let o = sec.options.iter().find(|o| o.is_home(id))?;
-                    // A row whose card is a scene the game draws (Reverse,
-                    // round PX-A) keeps its drawing for the home's tile.
+                    // A row's drawing, or its switch's.
                     let a = self
                         .art_of(o)
                         .filter(|a| matches!(a, Art::Drawn { .. }))
@@ -1069,7 +1081,9 @@ impl OptionsScreen {
         if !arts.first().is_some_and(shown) {
             return None;
         }
-        let mut p = if arts.len() == 1 {
+        let mut p = if s.id == "Multiplayer" {
+            self.battle_picture(&arts[0], size, at, cx)
+        } else if arts.len() == 1 {
             self.picture(i, &arts[0], size, at, cx)
         } else {
             let others: Vec<&Art> = arts.iter().map(|a| if shown(a) { a } else { &arts[0] }).collect();
@@ -1077,6 +1091,29 @@ impl OptionsScreen {
         };
         p.name = format!("Tile{i}.Picture");
         Some(p)
+    }
+
+    /// Battle's tile (round PX-E): a field among four, each the game's
+    /// still of a play in the player's skin (`home.Multiplayer`).
+    fn battle_picture(&self, art: &Art, [pw, ph]: [f32; 2], at: [f32; 2], cx: &mut Cx) -> Actor {
+        let env = &self.env;
+        let mut ground = quad("Ground", [pw, ph], env.color("Preview"));
+        call(&mut ground, "cornerradius", &[6.0]);
+        let Art::Still { still, natural, .. } = art else {
+            return frame("Picture", vec![ground]);
+        };
+        let zoom = self.places.zoom;
+        let field = |[w, h]: [f32; 2], cx: &mut Cx| -> Option<Actor> {
+            let k = (w / natural[0]).min(h / natural[1]);
+            let texture = cx.texture(&still.source, natural[0].max(natural[1]) * zoom);
+            let mut sprite = ddi_actor::Sprite::new(texture, Vec::new(), [natural[0] * k, natural[1] * k]);
+            sprite.shape.hide_unloaded = true;
+            Some(look::named(ddi_actor::Kind::Sprite(sprite), "Field"))
+        };
+        let tile = super::super::options_home_art::battle(env, [pw, ph], &field, cx);
+        let mut f = frame("Picture", vec![ground, tile]);
+        call(&mut f, "xy", &at);
+        f
     }
 
     /// Look's tile (round PX-E): its skins' stills (each a showcase of the
