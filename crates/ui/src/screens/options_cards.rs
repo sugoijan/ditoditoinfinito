@@ -657,6 +657,9 @@ impl OptionsScreen {
                 let before = self.pics.asked.stills.iter().find(|x| x.source == s.source);
                 if before.is_some_and(|b| b != s) || (again && before.is_none()) {
                     drawn.remove(&s.source);
+                    // Filled in again when it comes (and the cards' state
+                    // told so: round PX-A's scenes change with more rows).
+                    self.pics.shown.remove(&s.source);
                 }
             }
         }

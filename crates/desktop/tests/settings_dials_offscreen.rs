@@ -57,7 +57,11 @@ fn targets(w: &Window) -> Vec<(String, &'static str)> {
         }
         if ddi_ui::screens::options_dials::is_dial(id) {
             out.push((id.clone(), "dial"));
-        } else if pictures.get(i).is_some_and(|p| p.starts_with("drawn")) {
+        } else if pictures.get(i).is_some_and(|p| p.starts_with("drawn"))
+            // A switch the game draws a scene for (round PX-A): its card
+            // a still.
+            || ddi_ui::screens::options_scenes::switch_picture(id).is_some()
+        {
             out.push((id.clone(), "switch?"));
         }
     }
