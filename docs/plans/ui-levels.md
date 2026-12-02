@@ -3321,3 +3321,141 @@ change):
   picture: the wide ones (the windows, the room's rules) are small there.
 - Upright, a tall Explained tile (Scroll action) is shrunk to the room's
   floor and scrolled; held sideways its top shows only when scrolled to.
+
+## 27. Settings: sound you can hear, and the home's tiles (round PX-B)
+
+The maintainer reviewed every picture Settings shows (2026-12-02, the
+gallery of `3cea5ffd`): "for some of the sound 'wave' depictions we
+should use curves instead of stitched segments", the Volume dial's meter
+"isn't great and the dB count is overlapped by the slider … being able
+to actually hear what the result of the volume sounds like is something
+that no visual can replace, so we should have a preview with both music
+and the announcer, but then it'd be useful to show a waveform
+visualization of the audio preview that's being played"; the announcer
+shown as `bundled:clank` in one place and "Mr. Clank" in another; and
+five of the home's tiles "wrong idea". This round does those; the
+field's pictures are round PX-A's.
+
+**A curve in the 2D pass** (`ddi_actor::curve`, `ddi_actor::Graph`,
+`ddi_ui::look::curve`). A sprite's quad may be cut to a piece of a curve:
+a cubic `y(u)` over the quad's width, stroked, filled below it or between
+it and its mirror (an envelope). A curve through values at equally spaced
+places is the uniform Catmull–Rom spline through them, one quad a span,
+each span's cubic meeting the next with its slope: no corner anywhere and
+no straight segment to count. The painter carries the cubic in the
+instance's `shape`, its stroke and fill in `shape2` (mode bit 512), and
+`painter.wgsl`'s `graph` works out each pixel's coverage from the
+curve's own distance (to first order along its normal), anti-aliased.
+Shapes without a curve print and draw exactly as before (their debug
+text unchanged, so no pin moved).
+
+**The sound preview** (`ddi_ui::state::sound_preview`). A *scene* is a
+loop of a few seconds: the sample song's excerpt (the bundled song the
+Sample row and the generated backgrounds' choosers use, from its
+preview's start, faded over 80 ms at the loop's ends) and *cues* at
+seconds of it: a line of the announcer chosen (`Part::Line`, on the
+voice's bus), the assist clap and the mine sound
+(`ddi_session::sounds::clap`, `mine`, made in code). *Levels*: the game's
+Volume (the master's gain; muted is 0) and the announcer's share. Each
+shell plays a scene on its audio clock, each loop scheduled a second
+ahead of its start (`sound_preview::plays`: a line only once the one
+before has ended), and while it plays answers *what is heard*
+(`sound_preview::heard`, through the listener the shell installs): the
+loop's second at the clock's now less the output's latency, the levels,
+and the *waves*, each part's mean square in 10 ms bins of the loop made
+from the very samples handed to the mixer. Desktop: `preview::Player`'s
+`mix` (`crates/desktop/src/preview/mix.rs`; the music decoded on the
+decoder's thread, the line read and decoded on a thread, the voice's
+share followed by `gain_to`). The web: `crate::sound_preview`, an audio
+context of its own made and resumed inside the press, the buffers
+decoded after, the loops scheduled from a 100 ms timer;
+`__DDI_DEBUG.options.preview` says the scene, the context's state, what
+the graph was given and what is heard. Nothing plays on the start menu;
+leaving Settings, opening Calibrate, the studio or a demo, or the page
+going away stops it.
+
+**The volumes' dials.** Volume's and Announcer volume's dials play the
+same scene (`sound_preview::mix`: eight seconds of music, a line a second
+and a half in), started inside the press that opened the dial at the
+levels stored (a song sample playing gives way); each value shown is the
+level it plays at (Volume's the game's Volume, Announcer volume's the
+voice's share), nothing stored until Enter; however the dial closes the
+preview stops and the volume is put back. The picture is the waveform of
+the last three seconds heard, the newest at the right edge: the music's
+envelope (its RMS, smoothed) mirrored about the middle line in the
+accent's color, the voice's over it in gold, the event sounds over both,
+each at the level heard on a scale of decibels (54 dB from silence at the
+middle line to full scale), in smooth curves; each sound drawn where it
+sounds (no line where it is silent). Where nothing is heard (not decoded
+yet, the browser refused the sound) the middle line rests alone; standing
+still (a card, reduced motion) a still wave at the levels. The decibels
+are a line of their own under the number; the sentence says what plays
+(Announcer volume at 0: "The announcer says nothing; the music plays
+on."). On a card the note (the decibels) sits above a slider's track,
+never under its knob.
+
+**A chooser's tiles' sounds** (for the next round). `chooser::Host` has
+`sound`: told the focused tile's row and value as the chooser opens
+(`ChooserDialog::sound_now`, called by Settings inside the opening press)
+and as the focus moves, `None` as it closes however it closes.
+`options_shell::tile_sound` plays `options_sounds::tile_scene(row, value)`
+at the settings' levels through `OptionsPlatform::preview`. No row has a
+scene yet (`options_sounds::TILES` is empty): Assist clap's tile gets one
+by a line there, its cues `Part::Clap` at the seconds its picture's notes
+are hit, the picture reading `sound_preview::heard()`'s `at` to follow
+what is heard.
+
+**The announcer's name.** Shown by its name in the UI's language wherever
+a person sees it; before the shell has listed the announcers the
+built-in's comes from its own `announcer.ini`
+(`ddi_library::announcer::built_in_name`). The rows' record changed in
+those two lines alone.
+
+**The home's tiles** (`options_home_art.rs`; Gameplay's, Look's and the
+level's as they were):
+
+| Tile | Its picture |
+|---|---|
+| Sound | the quick volume's speaker at the level set (`ui/volume.svg`'s cell) over a still waveform in curves as loud as the level set (muted: the middle line) |
+| Controls | a controller (body and grips in the plates' colors, the hints' plus-shaped D-pad and A B X Y from `ui/controllers.png`) over the arrow keys as the footer's caps draw them |
+| Songs | song select's list in small: five rows' plates, banners, titles and artists in the look's row colors, the chosen one raised and outlined |
+| Battle | Gameplay's tile's field (Reverse's drawing) with four smaller ones, two a side, each with its life above it |
+| General | 語 (`ui/language.svg`: the glyph's outline cut from the bundled Noto Sans CJK JP Bold, so it shows in every language and on the web before the Japanese faces load; OFL-1.1, `REUSE.toml`, `credits/THIRD_PARTY.toml`), an eye struck through, the cursor chosen as its chooser draws it |
+
+A phone's home has no pictures (its tiles are too short), as before.
+
+**Tests.** `sound_preview`'s own (levels by bin, round the loop, the
+levels heard, the clock's loop second, a line waiting for the one before,
+the ends faded, the listener); `curve`'s (through every value, slopes
+meeting, boxed about the base); `options_tests`'
+`the_volume_dial_plays_its_preview_at_the_level_shown_and_stops_it`,
+`the_announcer_volume_dial_plays_the_voice_over_the_music`,
+`a_chooser_plays_the_focused_tiles_sound_and_stops_it`; desktop's
+`preview::tests::a_preview_loops_the_music_with_a_line_over_it_and_says_what_is_heard`
+(what the mixer was given, the waves of the samples handed over, the
+levels followed, the next loop scheduled ahead, all stopped),
+`settings_sound_offscreen` (both dials through the real player on a
+clock the test moves, at three levels, the waveform drawn and not drawn
+muted, the listener let go; the pictures and clips), `volume_art`'s
+language glyph; the web walk `target/scratch/mp/px/b/walks/sound.mjs`.
+
+**Nobody has heard it.** The tests run without a sound device and the
+browsers muted: what was proven is what the mixer and the Web Audio graph
+were given, when, at which gains, and what the pictures read back.
+
+**Choices made where the brief left them.**
+
+- The scene: eight seconds, one line at 1.5 s, for both dials.
+- The waveform: the last three seconds, newest at the right; the music's
+  RMS (it follows the beat, where peaks of mastered music are flat), on a
+  54 dB scale; the voice in gold over the music.
+- 語 for the language (文 was the other candidate).
+- Four small fields round Battle's (six were too small at a tile's size).
+
+**Questions.**
+
+- Should stepping Announcer volume say a line at once, as before, rather
+  than wait for the loop's next one (up to eight seconds)?
+- The waveform shows the whole window at the levels heard now, not at the
+  levels each part was heard at.
+- The phone's home has no pictures at all: give it some?

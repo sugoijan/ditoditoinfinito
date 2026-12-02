@@ -448,8 +448,10 @@ Rust and the browser are implementation details, not advertised features.
   sprite states, eases, commands as metrics write them, a model's meshes,
   bones and animated textures, and what is drawn (with our own
   extensions for the theme: sprites' `cornerradius`, `softedge`,
-  `outline`, `saturation`; text's `ellipsis` and letter spacing), and a
-  number counting toward its value (`count.rs`, round AN: the play HUD's
+  `outline`, `saturation`; text's `ellipsis` and letter spacing; a
+  smooth curve as quads cut to cubics, `curve.rs`, `Graph`, round PX-B,
+  the 2D pass's `graph` in `painter.wgsl`, no straight segment one could
+  count), and a number counting toward its value (`count.rs`, round AN: the play HUD's
   score, `ddi_render`'s `score_count`, and the results' numbers as their
   grade is revealed; drawing only, a function of the time). Pure,
   natively tested;
@@ -580,7 +582,12 @@ Rust and the browser are implementation details, not advertised features.
   `options_cards_art.rs`, or its words; `ThemeState::cards`; since round
   ST4 a number's card its dial's picture and an On/Off card its
   drawing, `options::CardPicture`; the home's tiles a drawing of a
-  current choice each, Look's arrows' still as before); a section's
+  current choice each, Look's arrows' still as before; since round PX-B
+  Sound's, Controls', Songs', Battle's and General's drawings of their
+  own, `options_home_art.rs`: the speaker over a waveform, a controller
+  over the arrow keys, the song list in small, a field among four,
+  語 (`assets/ui/language.svg`, Noto Sans CJK JP's outline, OFL) with an
+  eye struck through and the cursor); a section's
   Back the home on its tile, the home's the caller; a section one step of
   the web's history, `Screen::back_steps`; Ctrl+Comma (the comma's
   character) and the Mac's app menu's Settings… open it from a screen
@@ -596,8 +603,16 @@ Rust and the browser are implementation details, not advertised features.
   `options_dials.rs`, one large picture of the number's effect following
   it live, the number, a sentence and a track with stops, Left and Right
   its step, Shift, minus and plus, a pad's triggers by one, Enter keeping
-  it, Back nothing, the volumes' sample played at the level shown by the
-  shell, `options_shell::dial_host`; an On/Off row's two tiles, each its
+  it, Back nothing; the volumes' dials, round PX-B, playing music with
+  the announcer over it at the level shown, its waveform as heard drawn
+  in curves, `options_shell::dial_host` over `state/sound_preview.rs`:
+  a scene's loop and its cues (a line, the clap, the mine sound) each
+  shell plays on its audio clock, `OptionsPlatform::preview`, desktop's
+  `preview/mix.rs`, the web's `sound_preview.rs`
+  (`__DDI_DEBUG.options.preview`), and what is heard of it,
+  `sound_preview::heard`; a chooser's tiles' the same through
+  `chooser::Host::sound` and `options_sounds.rs`, no row's yet; an
+  On/Off row's two tiles, each its
   side's drawing and line, `options_cards_art::switch`,
   `options_switch_art.rs`, a row with no drawing flipping in place,
   `options_tests::FLIPS`; since round ST5 a rule or a choice that needs
