@@ -104,6 +104,7 @@ pub fn render_options(settings: &Settings) -> RenderOptions {
         background_reveal: None,
         field_filter: settings.field_filter,
         preview: None,
+        preview_hud: false,
         ghost: None,
         ddi_percent: settings.ddi_percent(),
         score_count: Some(ddi_theme::score_count()),

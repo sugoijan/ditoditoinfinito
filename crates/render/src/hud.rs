@@ -535,7 +535,7 @@ impl Hud {
         quit: Option<[f32; 3]>,
     ) {
         let battle = self.battle;
-        self.visible = opts.preview.is_none();
+        self.visible = opts.preview.is_none() || opts.preview_hud;
         if !self.visible {
             self.reset();
             return;

@@ -869,7 +869,7 @@ impl Renderer {
         let overlay_at =
             (self.background.has_overlay() && !back.is_empty()).then_some(back.len());
         // The score shown: counting toward the play's (none in a preview).
-        let shown_score = if opts.preview.is_none() {
+        let shown_score = if opts.preview.is_none() || opts.preview_hud {
             crate::score_count::ScoreCount::shown(
                 &mut self.score_count,
                 frame,

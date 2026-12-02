@@ -354,10 +354,12 @@ impl PictureTarget {
             size,
             format,
             1,
-            // Read back by tests.
+            // Read back by tests; a Settings scene's strip copies its
+            // frames in (`crate::field_preview::FieldPreview::draw_scene`).
             wgpu::TextureUsages::RENDER_ATTACHMENT
                 | wgpu::TextureUsages::TEXTURE_BINDING
-                | wgpu::TextureUsages::COPY_SRC,
+                | wgpu::TextureUsages::COPY_SRC
+                | wgpu::TextureUsages::COPY_DST,
             &[],
         );
         let view = texture.create_view(&wgpu::TextureViewDescriptor::default());

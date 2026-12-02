@@ -61,6 +61,11 @@ pub struct Still {
     /// ([`StillPicture::generated`]): its look in their palette filling
     /// the picture, at one moment of a bundled song's music.
     pub generated: bool,
+    /// A small play staged for the picture ([`StillPicture::scene`]):
+    /// its notes judged by the presses it names, drawn by the field
+    /// preview as a play draws them, at its moment (live: round its loop
+    /// on [`Stills::clock`]).
+    pub scene: Option<ddi_engine::demo::scene::Scene>,
 }
 
 /// The messages a shell broadcasts with a new GPU device: desktop's
@@ -174,6 +179,8 @@ pub struct StillPicture {
     pub over: Option<DrawFn>,
     /// The settings' generated background alone ([`StillPicture::generated`]).
     pub generated: bool,
+    /// A scene played in the settings ([`StillPicture::scene`]).
+    pub scene: Option<ddi_engine::demo::scene::Scene>,
 }
 
 /// A tile's framing is its still's: [`StillPicture::field`], the field
@@ -249,6 +256,7 @@ impl StillPicture {
             size,
             live,
             generated: self.generated,
+            scene: self.scene,
         }
     }
 
@@ -258,6 +266,7 @@ impl StillPicture {
             phrase: None,
             over: None,
             generated: false,
+            scene: None,
         }))
     }
 
@@ -269,6 +278,7 @@ impl StillPicture {
             phrase: None,
             over: None,
             generated: true,
+            scene: None,
         }))
     }
 
@@ -283,6 +293,24 @@ impl StillPicture {
             phrase: Some(phrase),
             over,
             generated: false,
+            scene: None,
+        }))
+    }
+
+    /// `scene` played in `settings` (their rules, options, skin and look)
+    /// and drawn as a play draws it (round PX-A: a Settings row's picture
+    /// drawn by the game's own renderer), `over` drawn over it.
+    pub fn scene(
+        settings: Settings,
+        scene: ddi_engine::demo::scene::Scene,
+        over: Option<DrawFn>,
+    ) -> Picture {
+        Picture::Still(Box::new(StillPicture {
+            settings,
+            phrase: None,
+            over,
+            generated: false,
+            scene: Some(scene),
         }))
     }
 }
@@ -1073,7 +1101,8 @@ impl ChooserDialog {
             if let Picture::Still(still) = &self.spec.tiles[i].picture
                 && let Some(p) = self.places.get(i)
             {
-                let live = self.is_live(i) && (still.phrase.is_some() || still.generated);
+                let live = self.is_live(i)
+                    && (still.phrase.is_some() || still.generated || still.scene.is_some());
                 stills.push(StillPicture::request(
                     (**still).clone(),
                     self.source(i),

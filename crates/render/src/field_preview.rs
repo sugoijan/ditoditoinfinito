@@ -42,6 +42,9 @@ use ddi_engine::rules::colors::Palette;
 use ddi_engine::rules::{JudgeNames, RulesetKey, presets};
 
 use crate::background::Backdrop;
+
+mod scene;
+pub use scene::{STRIP_STEP, mock};
 use crate::noteskin::{NoteLayer, NoteskinPlay};
 use crate::renderer::{Renderer, SkinBlending};
 use crate::scene::{ColorScheme, RenderOptions};
@@ -210,6 +213,10 @@ pub struct FieldPreview {
     target: crate::gpu::PictureTarget,
     /// The plate behind the field.
     plate: usize,
+    /// The mock background behind a whole screen's scene ([`mock`]).
+    mock: usize,
+    /// A Settings scene being drawn ([`FieldPreview::draw_scene`]).
+    scene: Option<scene::SceneRun>,
     /// The demo's time, and the host's at the last frame.
     demo_time: f64,
     last: Option<f64>,
@@ -240,6 +247,10 @@ impl FieldPreview {
         let plate = renderer.add_background_image(device, [w, h], |texture| {
             crate::gpu::write_rgba(queue, texture, [w, h], &rgba);
         });
+        let (mw, mh, mock_rgba) = mock();
+        let mock = renderer.add_background_image(device, [mw, mh], |texture| {
+            crate::gpu::write_rgba(queue, texture, [mw, mh], &mock_rgba);
+        });
         let options = FieldPreviewOptions::default();
         let mut preview = FieldPreview {
             renderer,
@@ -250,6 +261,8 @@ impl FieldPreview {
             noteskin: None,
             target: crate::gpu::PictureTarget::default(),
             plate,
+            mock,
+            scene: None,
             demo_time: 0.0,
             last: None,
             stepped: None,

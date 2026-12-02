@@ -17,6 +17,8 @@ use crate::player::{PlayOptions, Player};
 use crate::rules::{RulesetKey, presets};
 use crate::scroll::{ScrollOptions, SpeedMod};
 
+pub mod scene;
+
 /// Beats before the first note.
 const LEAD_IN: i64 = 4;
 /// Wider layouts leave room to inspect the caps between long-note groups.

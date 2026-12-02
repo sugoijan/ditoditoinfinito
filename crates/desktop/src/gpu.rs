@@ -137,6 +137,12 @@ impl Gpu {
     pub fn new(device: wgpu::Device, queue: wgpu::Queue, format: wgpu::TextureFormat) -> Gpu {
         let mut painter = Painter::new(&device, &queue, format);
         painter.set_rasterizer(Box::new(CosmicRasterizer::with_families(&faces(), true)));
+        let mut chooser = ddi_shell::stills::Stills::default();
+        // A scene's lyrics (round PX-A), drawn as a play's are.
+        chooser.set_text(Box::new(|| {
+            Some(Box::new(CosmicRasterizer::with_families(&faces(), true))
+                as Box<dyn ddi_render::RunRasterizer>)
+        }));
         Gpu {
             device,
             queue,
@@ -148,7 +154,7 @@ impl Gpu {
             editor: Default::default(),
             editor_audio: Default::default(),
             stills: Default::default(),
-            chooser: Default::default(),
+            chooser,
             stills_asked: Default::default(),
             music_wanted: false,
         }

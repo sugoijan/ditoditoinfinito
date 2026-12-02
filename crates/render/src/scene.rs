@@ -371,6 +371,11 @@ pub struct RenderOptions {
     /// noteskin's, or the built-in arrows where it has none), as placed by
     /// this geometry, over the clear color (a skin's preview).
     pub preview: Option<Preview>,
+    /// With [`RenderOptions::preview`], the play's HUD too (its gauge,
+    /// judgment, combo and score), placed around the preview's geometry as
+    /// a play places it around its field: a Settings scene's picture
+    /// (`crate::field_preview::FieldPreview::draw_scene`).
+    pub preview_hud: bool,
     /// The ghost: how far the score is ahead of (or behind) the chart's
     /// best play at the same point, drawn under the score.
     pub ghost: Option<ScoreDelta>,
@@ -1218,7 +1223,7 @@ pub fn build_into(
     // Its mask layers, over the field and under the HUD.
     quads.extend_from_slice(stage.1);
     order.quads(quads.len());
-    if opts.preview.is_some() {
+    if opts.preview.is_some() && !opts.preview_hud {
         order.sprites(instances.len());
         *out = SceneOutput {
             instances,

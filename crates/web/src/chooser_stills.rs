@@ -28,7 +28,19 @@ fn with<T>(gfx: &Gfx, f: impl FnOnce(&mut Stills<Load>) -> T) -> T {
     SLOT.with(|slot| {
         let mut slot = slot.borrow_mut();
         if slot.as_ref().is_none_or(|(g, _)| *g != gfx.generation) {
-            *slot = Some((gfx.generation, Stills::default()));
+            let mut stills = Stills::default();
+            // A scene's lyrics (round PX-A), drawn as a play's are.
+            let gl = gfx.is_gl();
+            stills.set_text(Box::new(move || {
+                match crate::web::text::CanvasRasterizer::new(gl) {
+                    Ok(r) => Some(Box::new(r) as Box<dyn ddi_render::RunRasterizer>),
+                    Err(e) => {
+                        web_sys::console::warn_1(&format!("scene lyrics: no text: {e}").into());
+                        None
+                    }
+                }
+            }));
+            *slot = Some((gfx.generation, stills));
         }
         let (_, stills) = slot.as_mut().expect("made above");
         f(stills)

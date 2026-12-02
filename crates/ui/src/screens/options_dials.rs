@@ -464,6 +464,7 @@ fn speed_still(s: &Settings) -> StillPicture {
         phrase: Some(phrase),
         over: None,
         generated: false,
+        scene: None,
     }
 }
 
@@ -481,6 +482,7 @@ fn cover_still(s: &Settings, sudden: bool) -> StillPicture {
         phrase: Some(super::options_choosers::travel(4, COVER_PICTURE)),
         over: None,
         generated: false,
+        scene: None,
     }
 }
 

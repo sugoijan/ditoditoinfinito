@@ -32,6 +32,8 @@ use ddi_library::generative::{Look, Palette, Series, Signals};
 use ddi_noteskin::lua::Env;
 use ddi_render::generative::GenerativePipeline;
 use ddi_render::field_preview::{FieldPreview, FieldPreviewOptions, SkinWant};
+use ddi_engine::demo::scene::Scene;
+use ddi_render::{DrawList, Painter, RunRasterizer};
 use ddi_ui::screens::chooser::{Stills as Wanted, StillsInbox};
 
 use crate::field_preview::{SkinLoad, SkinSlot};
@@ -64,6 +66,8 @@ struct Job {
     /// A generated background's look and palette rather than the field
     /// (`Still::generated`): drawn by the generative pass, no skin.
     generated: Option<(Look, Palette)>,
+    /// A scene played and drawn (`Still::scene`, round PX-A).
+    scene: Option<Scene>,
 }
 
 /// The stills asked for and those drawn, by what they show (`T`: a
@@ -156,10 +160,20 @@ impl<T: Clone> Queue<T> {
 /// What a still is drawn from: its options, its skin and the key the
 /// cache knows it by.
 fn job_of(still: &ddi_ui::screens::chooser::Still) -> Job {
-    let options = FieldPreviewOptions {
+    let mut options = FieldPreviewOptions {
         still: true,
         ..crate::field_preview_options(&still.settings)
     };
+    // A scene on a layout of its own (an Onigiri lane): its rules and its
+    // skin readied for that layout.
+    if let Some(layout) = still.scene.as_ref().and_then(|s| s.layout.as_ref()) {
+        let mut settings = still.settings.clone();
+        settings.style = layout.clone();
+        options = FieldPreviewOptions {
+            still: true,
+            ..crate::field_preview_options(&settings)
+        };
+    }
     let want = crate::field_preview_skin(&still.settings, &options);
     let generated = still.generated.then(|| {
         (
@@ -173,7 +187,10 @@ fn job_of(still: &ddi_ui::screens::chooser::Still) -> Job {
     });
     let key = match generated {
         Some(g) => format!("generated|{g:?}|{:?}", still.size),
-        None => format!("{options:?}|{want:?}|{:?}|{:?}", still.size, still.phrase),
+        None => format!(
+            "{options:?}|{want:?}|{:?}|{:?}|{:?}",
+            still.size, still.phrase, still.scene
+        ),
     };
     Job {
         source: still.source.clone(),
@@ -183,6 +200,7 @@ fn job_of(still: &ddi_ui::screens::chooser::Still) -> Job {
         size: still.size,
         phrase: still.phrase.clone(),
         generated,
+        scene: still.scene.clone(),
     }
 }
 
@@ -372,7 +390,16 @@ pub struct Stills<L: SkinLoad> {
     /// The generated tiles' pass and music (round CH5).
     generative: Option<GenerativePipeline>,
     music: MusicState,
+    /// The 2D pass a scene's lyrics are drawn over it by, made with the
+    /// first ([`Stills::set_text`]'s rasterizer), and what makes the
+    /// rasterizer.
+    lyrics: Option<(Painter, DrawList)>,
+    text: Option<TextMaker>,
 }
+
+/// What makes the text a scene's lyrics are drawn with (a shell's own:
+/// the browser's canvas, cosmic-text), once one is wanted.
+pub type TextMaker = Box<dyn FnMut() -> Option<Box<dyn RunRasterizer>>>;
 
 impl<L: SkinLoad> Default for Stills<L> {
     fn default() -> Stills<L> {
@@ -389,11 +416,19 @@ impl<L: SkinLoad> Default for Stills<L> {
             release: false,
             generative: None,
             music: MusicState::Unasked,
+            lyrics: None,
+            text: None,
         }
     }
 }
 
 impl<L: SkinLoad> Stills<L> {
+    /// What makes the text scenes' lyrics are drawn with (each shell's,
+    /// told once).
+    pub fn set_text(&mut self, make: TextMaker) {
+        self.text = Some(make);
+    }
+
     /// A chooser's stills ([`Queue::want`]) and live tiles (a request to
     /// warm alone changes nothing else): the load running given up when
     /// nothing is wanted any more, the live tiles no longer asked for
@@ -629,6 +664,11 @@ impl<L: SkinLoad> Stills<L> {
         mut install: impl FnMut(&mut FieldPreview, L::Skin),
     ) -> Vec<(String, wgpu::Texture)> {
         self.tidy();
+        // The lyrics' 2D pass: one frame of its draws from here (the last
+        // frame's were submitted with it).
+        if let Some((p, _)) = &mut self.lyrics {
+            p.submitted();
+        }
         let new = || FieldPreview::new(device, queue, float, &[ddi_render::HUD_FONT]);
         if self.warm {
             // Made ahead, while Options idles, one a frame: the first
@@ -710,11 +750,26 @@ impl<L: SkinLoad> Stills<L> {
             if !preview.warm(device, encoder) {
                 continue;
             }
-            let Some(phrase) = &live.job.phrase else {
-                continue;
-            };
             show_options(preview, &live.job.options);
-            preview.draw_phrase(device, queue, encoder, live.job.size, phrase, Some(beats));
+            if let Some(scene) = &live.job.scene {
+                preview.draw_scene(device, queue, encoder, live.job.size, scene, Some(clock));
+                if let Some(t) = preview.texture() {
+                    draw_lyrics(
+                        &mut self.lyrics,
+                        &mut self.text,
+                        &*preview,
+                        scene,
+                        Some(clock),
+                        (device, queue, encoder),
+                        t,
+                    );
+                }
+            } else {
+                let Some(phrase) = &live.job.phrase else {
+                    continue;
+                };
+                preview.draw_phrase(device, queue, encoder, live.job.size, phrase, Some(beats));
+            }
             if live.registered != Some(preview.generation())
                 && let Some(t) = preview.texture()
             {
@@ -762,9 +817,30 @@ impl<L: SkinLoad> Stills<L> {
             return Vec::new();
         }
         show_options(preview, &job.options);
-        match &job.phrase {
-            Some(phrase) => preview.draw_phrase(device, queue, encoder, job.size, phrase, None),
-            None => {
+        match (&job.scene, &job.phrase) {
+            (Some(scene), _) => {
+                // A strip takes a frame a cell: the still waits till whole.
+                if !preview.draw_scene(device, queue, encoder, job.size, scene, None) {
+                    return Vec::new();
+                }
+                let scene = scene.clone();
+                if let Some(t) = preview.texture() {
+                    let t = t.clone();
+                    draw_lyrics(
+                        &mut self.lyrics,
+                        &mut self.text,
+                        &*preview,
+                        &scene,
+                        None,
+                        (device, queue, encoder),
+                        &t,
+                    );
+                }
+            }
+            (None, Some(phrase)) => {
+                preview.draw_phrase(device, queue, encoder, job.size, phrase, None)
+            }
+            (None, None) => {
                 preview.seek(STILL_SECONDS);
                 // The host's time held: the demo stays where it was sought.
                 preview.draw(device, queue, encoder, job.size, 0.0);
@@ -811,6 +887,81 @@ fn ready_skin<L: SkinLoad>(
     slot.ready()
 }
 
+/// A scene's line of lyrics drawn over its picture `target` by the 2D
+/// pass, as a play's lyrics are (`ddi_render::lyrics`, StepMania's
+/// look: centered near the screen's foot, the bright copy wiping across it
+/// as the loop goes on): its painter made with the first, the text from
+/// the shell's maker.
+fn draw_lyrics(
+    lyrics: &mut Option<(Painter, DrawList)>,
+    text: &mut Option<TextMaker>,
+    preview: &FieldPreview,
+    scene: &Scene,
+    clock: Option<f64>,
+    (device, queue, encoder): (&wgpu::Device, &wgpu::Queue, &mut wgpu::CommandEncoder),
+    target: &wgpu::Texture,
+) {
+    let Some(line) = &scene.lyric else {
+        return;
+    };
+    if lyrics.is_none() {
+        let Some(raster) = text.as_mut().and_then(|make| make()) else {
+            return;
+        };
+        let mut painter = Painter::new(device, queue, ddi_render::field_preview::FORMAT);
+        painter.set_rasterizer(raster);
+        *lyrics = Some((painter, DrawList::new()));
+    }
+    let Some((painter, list)) = lyrics.as_mut() else {
+        return;
+    };
+    list.clear();
+    let size = [target.width() as f32, target.height() as f32];
+    let geo = preview.scene_geometry(scene, size);
+    let place = ddi_render::lyrics::Place::for_play(
+        &geo,
+        preview.layout(),
+        (ddi_engine::lyrics::FIELD_HEIGHT * 16.0 / 9.0, ddi_engine::lyrics::FIELD_HEIGHT),
+        None,
+        1.0,
+    );
+    let t = match clock {
+        Some(c) => scene.looped(c),
+        None => scene.moment_seconds(),
+    };
+    let lines = [ddi_engine::lyrics::LyricLine {
+        depth: 0,
+        top: false,
+        text: line.as_str().into(),
+        align: ddi_engine::lyrics::LyricAlign::Center,
+        size: LYRIC_SIZE,
+        opacity: 1.0,
+        look: ddi_engine::lyrics::LyricLook::StepMania {
+            color: [1.0, 1.0, 1.0],
+            wipe: (t / scene.seconds()).clamp(0.0, 1.0) as f32,
+        },
+    }];
+    {
+        let mut measure = painter.measure(1.0);
+        ddi_render::lyrics::draw(list, &lines, &place, &mut measure);
+    }
+    let view = target.create_view(&wgpu::TextureViewDescriptor::default());
+    painter.draw(
+        device,
+        queue,
+        encoder,
+        &view,
+        [target.width(), target.height()],
+        1.0,
+        None,
+        list,
+        &mut |_, _| {},
+    );
+}
+
+/// A scene's lyric's size, in px of a 500 px tall field (as a track's).
+const LYRIC_SIZE: f32 = 30.0;
+
 /// `options` shown on `preview`, copied only where it shows others.
 fn show_options(preview: &mut FieldPreview, options: &FieldPreviewOptions) {
     if preview.options() != options {
@@ -839,6 +990,7 @@ mod tests {
                     phrase: None,
                     live: false,
                     generated: false,
+                    scene: None,
                 })
                 .collect(),
             ..Wanted::default()
