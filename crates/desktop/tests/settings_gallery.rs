@@ -1082,15 +1082,15 @@ fn known(id: String, facts: ddi_platform::DeviceFacts) -> ddi_ui::state::setting
     }
 }
 
-/// Frames until a sound preview named `name` is heard (its music decoded
-/// on a thread), then what is heard held at its second `at`; whether it
-/// was.
 thread_local! {
     /// The gallery's preview player (what it was given, said where a
     /// picture's sound never came).
     static PLAYER: RefCell<Option<ddi_desktop::preview::SharedPlayer>> = const { RefCell::new(None) };
 }
 
+/// Frames until a sound preview named `name` is heard (its music decoded
+/// on a thread), then what is heard held at its second `at`; whether it
+/// was.
 fn held(w: &mut Window, gpu: &mut Gpu, name: &str, at: f64) -> bool {
     use ddi_ui::state::sound_preview;
     for _ in 0..WAIT {

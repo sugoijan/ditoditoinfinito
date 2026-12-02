@@ -46,7 +46,7 @@ pub const SOUND_AT: f64 = 0.055;
 
 /// The scene's tempo and a beat's ticks.
 const BPM: f64 = 120.0;
-const B: i64 = ddi_chart::TICKS_PER_BEAT as i64;
+const B: i64 = ddi_chart::TICKS_PER_BEAT;
 /// The lane the note comes down and the key presses (Down).
 const LANE: u8 = 1;
 /// A lane's share of the picture's width.

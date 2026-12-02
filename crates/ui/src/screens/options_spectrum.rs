@@ -216,9 +216,9 @@ pub fn draw(env: &Env, name: &str, [_, h]: [f32; 2], width: f32, half: f32, line
                 }
             }
         }
-        for k in 0..BANDS {
-            let tall = (2.0 * line.now[k] * half).max(lw);
-            let a = if line.now[k] > 0.0 { 1.0 } else { 0.45 };
+        for (k, &now) in line.now.iter().enumerate() {
+            let tall = (2.0 * now * half).max(lw);
+            let a = if now > 0.0 { 1.0 } else { 0.45 };
             c.push(piece(&format!("{label}{k}"), [lw, tall], [x(k), 0.0], alpha(color, a), lw / 2.0));
         }
     }

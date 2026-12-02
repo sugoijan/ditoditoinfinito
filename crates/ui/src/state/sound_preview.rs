@@ -229,7 +229,7 @@ impl Waves {
             *kept = vec![0.0; len];
         }
         let first = (at * own).round().max(0.0) as usize;
-        for j in first..len {
+        for (j, kept) in kept.iter_mut().enumerate().take(len).skip(first) {
             let i = ((j as f64 / own - at) * rate).round();
             if i < 0.0 {
                 continue;
@@ -239,7 +239,7 @@ impl Waves {
                 break;
             }
             let frame = &samples[i * channels..(i + 1) * channels];
-            kept[j] += frame.iter().sum::<f32>() / channels as f32 * gain;
+            *kept += frame.iter().sum::<f32>() / channels as f32 * gain;
         }
     }
 

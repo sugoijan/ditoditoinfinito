@@ -121,8 +121,11 @@ pub struct DialHost {
     pub pick: ChoosePick,
     pub hear: Option<HearFn>,
     /// Its button pressed ([`DialSpec::action`]), after the dial closed.
-    pub act: Option<Rc<dyn Fn(&mut Cx)>>,
+    pub act: Option<ActFn>,
 }
+
+/// A dial's button's press ([`DialHost::act`]).
+pub type ActFn = Rc<dyn Fn(&mut Cx)>;
 
 /// A dial as the shells' debug views and the tests read it.
 #[derive(Clone, Debug, Default, PartialEq)]
