@@ -144,9 +144,10 @@ pub(super) struct Pictures {
     pub shown: HashSet<String>,
     /// Asked for again at the next update (uncovered, a new device).
     pub again: bool,
-    /// The home's picture (Mock G): Look's tile shows its arrows' still,
-    /// the Arrows card's own, asked once the home has idled.
-    pub home: Option<Art>,
+    /// The home's tiles' stills the game draws (round PX-E), by section
+    /// id, asked once the home has idled: Look's skins (the player's
+    /// first), Gameplay's field.
+    pub home: Vec<(String, Vec<Art>)>,
     /// The other sections' tiles' drawings, by section id (round ST4).
     pub homes: Vec<(String, Art)>,
 }
@@ -164,7 +165,7 @@ impl Default for Pictures {
             alive,
             shown: HashSet::new(),
             again: false,
-            home: None,
+            home: Vec::new(),
             homes: Vec::new(),
         }
     }
@@ -498,15 +499,23 @@ impl OptionsScreen {
             }
         }
         self.pics.art = art;
-        // The home's: the arrows' (in their home).
-        self.pics.home = self
-            .data
-            .sections
-            .iter()
-            .flat_map(|s| &s.options)
-            .find(|o| o.is_home(HOME_PICTURE))
-            .and_then(|o| self.art_of(o))
-            .filter(|a| matches!(a, Art::Still { .. }));
+        // The home's stills (round PX-E): Look's (the section of the
+        // arrows) a skin each, Gameplay's its field.
+        let mut home = Vec::new();
+        if let Some(look) = self.data.sections.iter().find(|s| s.options.iter().any(|o| o.is_home(HOME_PICTURE))) {
+            let skins: Vec<Art> = (0..super::super::options_home_art::LOOK_SKINS)
+                .map_while(|k| self.home_art(&format!("home.Look.{k}")))
+                .collect();
+            if !skins.is_empty() {
+                home.push((look.id.clone(), skins));
+            }
+        }
+        if self.data.sections.iter().any(|s| s.id == "Gameplay")
+            && let Some(a) = self.home_art("home.Gameplay")
+        {
+            home.push(("Gameplay".to_string(), vec![a]));
+        }
+        self.pics.home = home;
         // Every section's (round ST4): a drawing of the 2D pass of a
         // current choice (`options_tree::Branch::picture`), nothing for
         // the shell to draw.
@@ -514,6 +523,7 @@ impl OptionsScreen {
             .data
             .sections
             .iter()
+            .filter(|sec| !self.pics.home.iter().any(|(id, _)| *id == sec.id))
             .filter_map(|sec| {
                 // A drawing of the section's own (round PX-B), else a
                 // row's card's picture.
@@ -540,6 +550,26 @@ impl OptionsScreen {
                 })
             })
             .collect();
+    }
+
+    /// A home tile's still the game draws (`options_home_art::home_still`,
+    /// its name `id`), asked of the shell as any card's.
+    fn home_art(&self, id: &str) -> Option<Art> {
+        use super::CardPicture;
+        match self.pictures.as_ref()?(id, &self.data.sections)? {
+            CardPicture::Tile(tile, natural) => match tile.picture {
+                Picture::Still(sp) => {
+                    let over = sp.over.clone();
+                    Some(Art::Still {
+                        still: Box::new(sp.request(source(id), [0, 0], false)),
+                        over,
+                        natural,
+                    })
+                }
+                _ => None,
+            },
+            _ => None,
+        }
     }
 
     /// What row `o`'s card shows of its choice, from the rows shown.
@@ -602,15 +632,25 @@ impl OptionsScreen {
         }
         let k = self.places.zoom * cx.viewport().scale;
         let mut stills: Vec<Still> = Vec::new();
-        // The home's picture, once it has idled (its renderers made
-        // ahead first: nothing loads under its entrance).
-        if self.view == super::View::Home
-            && self.warmed
-            && let Some(Art::Still { still, natural, .. }) = &self.pics.home
-        {
-            let mut s = (**still).clone();
-            s.size = chooser::px(*natural, k);
-            stills.push(s);
+        // The home's pictures, once it has idled (its renderers made
+        // ahead first: nothing loads under its entrance): the player's
+        // skin's first, then Gameplay's field (the same skin), then the
+        // other skins, one skin readied after another.
+        if self.view == super::View::Home && self.warmed {
+            let mut order: Vec<&Art> = Vec::new();
+            for (_, arts) in &self.pics.home {
+                order.extend(arts.first());
+            }
+            for (_, arts) in &self.pics.home {
+                order.extend(arts.iter().skip(1));
+            }
+            for art in order {
+                if let Art::Still { still, natural, .. } = art {
+                    let mut s = (**still).clone();
+                    s.size = chooser::px(*natural, k);
+                    stills.push(s);
+                }
+            }
         }
         if self.view == super::View::Section {
             // The focused card's first, then in order.
@@ -1022,19 +1062,55 @@ impl OptionsScreen {
             p.name = format!("Tile{i}.Picture");
             return Some(p);
         }
-        if !s.options.iter().any(|o| o.is_home(HOME_PICTURE)) {
+        let (_, arts) = self.pics.home.iter().find(|(id, _)| *id == s.id)?;
+        let shown = |a: &Art| matches!(a, Art::Still { still, .. } if self.pics.shown.contains(&still.source));
+        // The first (the player's skin) shows once it is in, the others
+        // as each comes.
+        if !arts.first().is_some_and(shown) {
             return None;
         }
-        let art = self.pics.home.as_ref()?;
-        let Art::Still { still, .. } = art else {
-            return None;
+        let mut p = if arts.len() == 1 {
+            self.picture(i, &arts[0], size, at, cx)
+        } else {
+            let others: Vec<&Art> = arts.iter().map(|a| if shown(a) { a } else { &arts[0] }).collect();
+            self.skins_picture(&others, size, at, cx)
         };
-        if !self.pics.shown.contains(&still.source) {
-            return None;
-        }
-        let mut p = self.picture(i, art, size, at, cx);
         p.name = format!("Tile{i}.Picture");
         Some(p)
+    }
+
+    /// Look's tile (round PX-E): its skins' stills (each a showcase of the
+    /// same notes on Single's four lanes) cut by the 2D pass, a lane each.
+    fn skins_picture(&self, arts: &[&Art], [pw, ph]: [f32; 2], at: [f32; 2], cx: &mut Cx) -> Actor {
+        let env = &self.env;
+        let mut parts = Vec::new();
+        let mut ground = quad("Ground", [pw, ph], env.color("Preview"));
+        call(&mut ground, "cornerradius", &[6.0]);
+        parts.push(ground);
+        let Some(Art::Still { natural, .. }) = arts.first() else {
+            return frame("Picture", parts);
+        };
+        let k = (pw / natural[0]).min(ph / natural[1]);
+        let [fw, fh] = [natural[0] * k, natural[1] * k];
+        // Single's four lanes, the skins in turn where fewer came.
+        let lanes = 4;
+        for p in 0..lanes {
+            let Art::Still { still, natural, .. } = arts[p % arts.len()] else {
+                continue;
+            };
+            let texture = cx.texture(&still.source, natural[0].max(natural[1]) * self.places.zoom);
+            let [u, v] = [p as f32 / lanes as f32, (p + 1) as f32 / lanes as f32];
+            let mut sprite = ddi_actor::Sprite::new(texture, Vec::new(), [fw / lanes as f32, fh]);
+            sprite.custom = Some([u, 0.0, v, 1.0]);
+            sprite.shape.hide_unloaded = true;
+            let mut a = look::named(ddi_actor::Kind::Sprite(sprite), &format!("Skin{p}"));
+            call(&mut a, "xy", &[-fw / 2.0 + fw * (u + v) / 2.0, 0.0]);
+            parts.push(a);
+        }
+        let mut f = frame("Picture", parts);
+        f.clip = Some([-pw / 2.0, -ph / 2.0, pw / 2.0, ph / 2.0]);
+        call(&mut f, "xy", &at);
+        f
     }
 
     /// An action card's buttons along its foot, the one lit as minus and

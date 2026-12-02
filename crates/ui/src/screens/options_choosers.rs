@@ -236,6 +236,10 @@ pub fn card(model: &OptionsModel, id: &str, sections: &[OptionSection]) -> Optio
         };
         return Some(CardPicture::Tile(tile, super::options_calibration::NATURAL));
     }
+    // The home's tiles' stills (round PX-E).
+    if id.starts_with("home.") {
+        return super::options_home_art::home_still(model, id);
+    }
     let kind = kind(model, id)?;
     // The rows it reads, in the order shown (a second showing too).
     let ids = reads(kind, id);
@@ -404,19 +408,7 @@ fn spec_in(
     // The pump skins' row (Pump single): on a pump layout, so that each
     // tile draws the pump skin it names.
     let pump = id == "pump_noteskin";
-    let shown = |mut settings: Settings, picture: [f32; 2]| {
-        if pump {
-            if !settings.style.starts_with("pump") {
-                settings.style = "pump-single".into();
-            }
-        } else if settings.noteskin_for(&settings.style) != settings.noteskin.as_deref() {
-            settings.style = "dance-single".into();
-        }
-        let lanes = style_layout(&settings).lane_count();
-        settings.reverse = false;
-        plain_notes(&mut settings);
-        StillPicture::field_alone(settings, showcase(lanes, picture), None)
-    };
+    let shown = |settings: Settings, picture: [f32; 2]| showcase_in(settings, pump, picture);
     match kind {
         Kind::Arrows => {
             // Five a row at 1280×720, two rows of them.
@@ -923,7 +915,24 @@ fn phrase(id: &str) -> Vec<Note> {
 /// which keeps its shape).
 const PHRASE_PICTURE: [f32; 2] = [270.0, 380.0];
 /// An Arrows tile's and a Note colors tile's.
-const ARROWS_PICTURE: [f32; 2] = [220.0, 330.0];
+pub(super) const ARROWS_PICTURE: [f32; 2] = [220.0, 330.0];
+
+/// The showcase of the notes in `settings`' skin (the Arrows chooser's
+/// tiles, Look's home tile), the field alone, `picture` big, on the
+/// layout the skin is for (a pump layout for the pump skins' row).
+pub(super) fn showcase_in(mut settings: Settings, pump: bool, picture: [f32; 2]) -> Picture {
+    if pump {
+        if !settings.style.starts_with("pump") {
+            settings.style = "pump-single".into();
+        }
+    } else if settings.noteskin_for(&settings.style) != settings.noteskin.as_deref() {
+        settings.style = "dance-single".into();
+    }
+    let lanes = style_layout(&settings).lane_count();
+    settings.reverse = false;
+    plain_notes(&mut settings);
+    StillPicture::field_alone(settings, showcase(lanes, picture), None)
+}
 const PARAM_PICTURE: [f32; 2] = [300.0, 390.0];
 
 /// The notes an Arrows or Note colors tile shows, for `lanes` lanes on a

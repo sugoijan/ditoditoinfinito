@@ -883,6 +883,11 @@ impl OptionsScreen {
         st.notice = self.data.notice.clone();
         st.scroll = 0.0;
         st.find = self.home.query.clone();
+        {
+            let drawn = self.pics.asked.drawn.borrow();
+            let asked = &self.pics.asked.stills;
+            st.home_stills = [asked.len(), asked.iter().filter(|s| drawn.contains(&s.source)).count()];
+        }
         st.found = match &self.home.index {
             Some(index) if !self.home.query.trim().is_empty() => self
                 .home

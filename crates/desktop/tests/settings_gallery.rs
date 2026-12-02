@@ -863,6 +863,13 @@ fn home(gpu: &mut Gpu, out: &mut Out) {
         if !wait(&mut w, gpu, |w| w.ui.actor(&name).is_some()) {
             out.problem("home: Look's tile's picture never came".into());
         }
+        // Every still of the home's in (Look's other skins come after).
+        if !wait(&mut w, gpu, |w| {
+            let [asked, drawn] = w.env.state.borrow().home_stills;
+            asked > 0 && drawn == asked
+        }) {
+            out.problem("home: the home's stills never all came".into());
+        }
     }
     w.frames(gpu, w.settle);
     let pixels = w.read(gpu);
@@ -883,7 +890,7 @@ fn home(gpu: &mut Gpu, out: &mut Out) {
         };
         let name = text_of(&w, &format!("{tile}.Name")).unwrap_or_default();
         let art = if w.ui.actor(&format!("{tile}.Picture")).is_some() {
-            if sid == "Look" { "still" } else { "drawing" }
+            if sid == "Look" || sid == "Gameplay" { "still" } else { "drawing" }
         } else {
             "words"
         };

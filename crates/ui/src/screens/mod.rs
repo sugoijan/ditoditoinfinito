@@ -324,6 +324,9 @@ pub struct ThemeState {
     pub dial: Option<dial::DialState>,
     /// Settings' section as cards (round ST2), while one shows.
     pub cards: Option<CardsState>,
+    /// Settings' home's stills (round PX-E: Look's skins, Gameplay's
+    /// field): how many are asked of the shell, and how many are in.
+    pub home_stills: [usize; 2],
 }
 
 /// A section of Settings as cards (`options_cards.rs`), as the shells'

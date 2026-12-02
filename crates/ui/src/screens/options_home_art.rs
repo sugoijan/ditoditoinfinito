@@ -37,6 +37,67 @@ use super::options_cards_art::{alpha, bar, piece, ring};
 use crate::look::{call, quad};
 use crate::screen::Cx;
 
+/// Look's tile: how many skins it shows, a lane each (Single's four),
+/// the player's first (round PX-E: by lanes read better than by bands
+/// across the picture, which cut the notes in two).
+pub const LOOK_SKINS: usize = 4;
+
+/// The bundled skins Look's tile shows beside the player's, in this
+/// order (those the player's is not), as far as [`LOOK_SKINS`] goes:
+/// skins unlike each other and the default (flat, layered, outlined).
+const LOOK_OTHERS: [&str; 5] = ["Dake", "Peters-DDR", "DanOni", "Delta", "Alpha-Arrows"];
+
+/// Gameplay's tile's still: its natural size.
+pub const GAMEPLAY_PICTURE: [f32; 2] = [200.0, 300.0];
+
+/// The home's tiles' stills the game draws (round PX-E), asked by a name
+/// of their own through the shell's pictures (`options_choosers::card`):
+/// `home.Gameplay`, the play's field in the player's skin and settings, a
+/// stream of notes reaching the receptors (Reverse as chosen); and
+/// `home.Look.<k>`, Look's skins' showcase of notes on Single (0 the
+/// player's skin, then the others of [`LOOK_OTHERS`]).
+pub fn home_still(model: &super::options_model::OptionsModel, id: &str) -> Option<super::options::CardPicture> {
+    use super::chooser::Tile;
+    let tile = |picture| Tile {
+        group: 0,
+        value: 0,
+        label: String::new(),
+        note: String::new(),
+        picture,
+    };
+    if id == "home.Gameplay" {
+        let (settings, scene) = super::options_scenes::scene_of("reverse", model.settings.clone())?;
+        let picture = super::chooser::StillPicture::scene(settings, scene, None);
+        return Some(super::options::CardPicture::Tile(tile(picture), GAMEPLAY_PICTURE));
+    }
+    let k: usize = id.strip_prefix("home.Look.")?.parse().ok()?;
+    let mut settings = match k {
+        0 => model.settings.clone(),
+        k => model.preview_settings_with("noteskin", look_skin(model, k)?),
+    };
+    // On Single's four lanes, whatever the player plays, so that the
+    // skins' lanes line up.
+    settings.style = "dance-single".into();
+    let picture = super::options_choosers::showcase_in(settings, false, super::options_choosers::ARROWS_PICTURE);
+    Some(super::options::CardPicture::Tile(tile(picture), super::options_choosers::ARROWS_PICTURE))
+}
+
+/// The Arrows row's value of Look's tile's `k`th other skin (from 1),
+/// `None` past them.
+fn look_skin(model: &super::options_model::OptionsModel, k: usize) -> Option<usize> {
+    if k == 0 || k >= LOOK_SKINS {
+        return None;
+    }
+    let player = model.settings.noteskin.as_deref().unwrap_or(crate::state::settings::INFINITO);
+    let keys: Vec<(usize, String)> = (1..).map_while(|i| model.arrows_skin(i).map(|key| (i, key))).collect();
+    LOOK_OTHERS
+        .iter()
+        .map(|name| ddi_noteskin::bundled::key("dance", name, true))
+        .filter(|key| key != player)
+        .filter_map(|key| keys.iter().find(|(_, k)| *k == key).map(|(i, _)| *i))
+        .nth(k - 1)
+}
+
 /// Section `id`'s tile's drawing, from its rows (their values as chosen)
 /// and, for a row's own card picture, `art_of`; `None` where the section
 /// keeps a row's picture.
@@ -158,31 +219,47 @@ fn pad_cell(col: usize, row: usize) -> [f32; 4] {
 /// Controls: a controller over the arrow keys.
 fn controls(env: &Env, [w, h]: [f32; 2], cx: &mut Cx) -> Actor {
     let mut c = Vec::new();
-    // The controller: a body and its grips, in the plates' colors.
-    let bw = w * 0.94;
-    let bh = bw * 0.5;
-    let cy = -h * 0.17;
-    let body = env.color("Plate2");
+    // The controller: a body and its two grips, one silhouette in the
+    // plates' colors outlined once (each piece drawn wider in the
+    // outline's color first, then all of them filled over it).
+    let bw = w * 0.9;
+    let bh = bw * 0.46;
+    let cy = -h * 0.19;
+    let fill = env.color("Plate2");
     let edge = env.color("Line2");
-    for side in [-1.0f32, 1.0] {
-        let mut grip = piece(&format!("Grip{side}"), [bw * 0.3, bh * 1.05], [side * bw * 0.31, cy + bh * 0.32], body, bw * 0.15);
-        call(&mut grip, "rotationz", &[side * -18.0]);
-        c.push(grip);
+    let line = (w * 0.016).max(1.0);
+    // (name, size, middle, corner radius, turn in degrees)
+    let gw = bw * 0.3;
+    let gh = bh * 1.02;
+    let shapes: Vec<(String, [f32; 2], [f32; 2], f32, f32)> = [-1.0f32, 1.0]
+        .into_iter()
+        .map(|side| {
+            (
+                format!("Grip{side}"),
+                [gw, gh],
+                [side * bw * 0.3, cy + bh * 0.4],
+                gw / 2.0,
+                side * -20.0,
+            )
+        })
+        .chain(std::iter::once(("Body".to_string(), [bw, bh], [0.0, cy], bh * 0.46, 0.0)))
+        .collect();
+    for (layer, grow, color) in [("Edge", line * 2.0, edge), ("Fill", 0.0, fill)] {
+        for (name, [sw, sh], at, radius, turn) in &shapes {
+            let mut p = piece(&format!("{name}.{layer}"), [sw + grow, sh + grow], *at, color, radius + grow / 2.0);
+            call(&mut p, "rotationz", &[*turn]);
+            c.push(p);
+        }
     }
-    c.push(piece("Body", [bw, bh], [0.0, cy], body, bh * 0.42));
-    let mut outline = quad("Outline", [bw, bh], edge);
-    call(&mut outline, "cornerradius", &[bh * 0.42]);
-    call(&mut outline, "outline", &[1.2]);
-    call(&mut outline, "xy", &[0.0, cy]);
-    c.push(outline);
     // Its D-pad and face buttons, the hints' own art.
     let source = "ui/controllers.png";
     let d = bh * 0.66;
     c.push(cell(source, 2048.0, pad_cell(12, 6), [d, d], [-bw * 0.25, cy], [1.0; 4], cx));
-    let b = bh * 0.32;
+    // The face buttons in a tight diamond, as a controller has them.
+    let b = bh * 0.33;
     let face = [bw * 0.25, cy];
     for (col, [dx, dy]) in [(0usize, [0.0, 1.0]), (1, [1.0, 0.0]), (2, [-1.0, 0.0]), (3, [0.0, -1.0])] {
-        c.push(cell(source, 2048.0, pad_cell(col, 0), [b, b], [face[0] + dx * b * 0.92, face[1] + dy * b * 0.92], [1.0; 4], cx));
+        c.push(cell(source, 2048.0, pad_cell(col, 0), [b, b], [face[0] + dx * b * 0.76, face[1] + dy * b * 0.76], [1.0; 4], cx));
     }
     // The arrow keys as the footer's caps draw them: Up over Left, Down,
     // Right.
@@ -203,44 +280,70 @@ fn controls(env: &Env, [w, h]: [f32; 2], cx: &mut Cx) -> Actor {
     frame("ControlsTile", c)
 }
 
-/// Songs: song select's list in small, its rows' parts in the look's
-/// colors, the chosen one raised and outlined.
+/// Songs: song select's list in small, placed by the list's own wheel
+/// (`look::wheel`, the look's `Select.Wheel.*` rows: each row's drift
+/// right and fade by its distance from the chosen one, the chosen one
+/// taller, raised and outlined), its rows' parts in the look's colors.
 fn songs(env: &Env, [w, h]: [f32; 2]) -> Actor {
+    let look = &*env.look;
+    let pitch = crate::look::metric(look, "Select.Wheel.Row", 56.0);
+    let big = crate::look::metric(look, "Select.Wheel.Selected", 76.0);
+    let row = pitch - crate::look::metric(look, "Select.Wheel.Gap", 6.0);
+    let reach = 3i32;
+    // Each row's top and height in the list's own units, as the list
+    // places them: its middle a pitch a row from the chosen one's, moved
+    // by the wheel, its plate growing down from its top.
+    let rows: Vec<(i32, crate::look::WheelPlace, f32, f32)> = (-reach..=reach)
+        .map(|d| {
+            let place = crate::look::wheel(look, "Wheel", d as f32);
+            let height = if d == 0 { big } else { row };
+            (d, place, d as f32 * pitch + place.y - row / 2.0, height)
+        })
+        .collect();
+    let top = rows.iter().map(|r| r.2).fold(f32::INFINITY, f32::min);
+    let bottom = rows.iter().map(|r| r.2 + r.3).fold(f32::NEG_INFINITY, f32::max);
+    // The list's units to the picture's.
+    let k = h * 0.96 / (bottom - top);
+    let list_w = w * 0.96 / k;
+    let mid = (top + bottom) / 2.0;
+    let hues = ["Gold", "Accent", "Gold", "Secondary", "Attack.Line", "Accent", "Secondary"];
+    let lengths = [0.74, 0.86, 0.7, 0.92, 0.64, 0.8, 0.68];
     let mut c = Vec::new();
-    let n = 5;
-    let gap = (h * 0.025).max(2.0);
-    let row_h = (h - gap * (n as f32 + 0.5)) / (n as f32 + 0.25);
-    let hues = ["Accent", "Gold", "Secondary", "Attack.Line", "Accent"];
-    let mut y = -h / 2.0 + gap;
-    for k in 0..n {
-        let chosen = k == 2;
-        let rh = if chosen { row_h * 1.25 } else { row_h };
-        let at = [0.0, y + rh / 2.0];
-        let rw = w * 0.96;
+    for (n, (d, place, y, height)) in rows.into_iter().enumerate() {
+        let chosen = d == 0;
+        // Moved right, the row keeps its right edge (the list's plates
+        // narrow so).
+        let rw = (list_w - place.x) * k;
+        let rh = height * k;
+        let at = [(-list_w / 2.0 + place.x) * k + rw / 2.0, (y - mid) * k + rh / 2.0];
+        let mut parts = Vec::new();
         let plate = env.color(if chosen { "Raised" } else { "Row" });
-        c.push(piece(&format!("Row{k}"), [rw, rh], at, plate, (rh * 0.2).min(4.0)));
+        parts.push(piece(&format!("Row{n}"), [rw, rh], at, plate, (rh * 0.2).min(4.0)));
         if chosen {
-            let mut o = quad(&format!("Chosen{k}"), [rw + 3.0, rh + 3.0], env.color("Accent"));
+            let mut o = quad(&format!("Chosen{n}"), [rw + 3.0, rh + 3.0], env.color("Accent"));
             call(&mut o, "cornerradius", &[(rh * 0.2).min(4.0) + 1.5]);
             call(&mut o, "outline", &[1.4]);
             call(&mut o, "xy", &at);
-            c.push(o);
+            parts.push(o);
         }
         // Its banner at the left (a song's colors, faint), its title and
         // its artist beside it.
-        let bh = rh * 0.62;
-        let bw = (bh * 2.2).min(rw * 0.38);
-        let bx = -rw / 2.0 + rh * 0.19 + bw / 2.0;
-        c.push(piece(&format!("Banner{k}"), [bw, bh], [bx, at[1]], env.color("BannerEmpty"), 2.0));
-        c.push(piece(&format!("Art{k}"), [bw * 0.7, bh * 0.5], [bx, at[1]], alpha(env.color(hues[k]), 0.45), 1.5));
+        let bh = rh * 0.7;
+        let bw = (bh * 2.6).min(rw * 0.42);
+        let bx = at[0] - rw / 2.0 + rh * 0.15 + bw / 2.0;
+        parts.push(piece(&format!("Banner{n}"), [bw, bh], [bx, at[1]], env.color("BannerEmpty"), 1.5));
+        parts.push(piece(&format!("Art{n}"), [bw * 0.7, bh * 0.5], [bx, at[1]], alpha(env.color(hues[n]), 0.45), 1.0));
         let tx = bx + bw / 2.0 + rh * 0.2;
-        let room = rw / 2.0 - tx - rh * 0.2;
-        let line = (rh * 0.13).max(1.6);
-        let title = room * [0.86, 0.7, 0.92, 0.64, 0.8][k];
-        c.push(piece(&format!("Title{k}"), [title, line], [tx + title / 2.0, at[1] - rh * 0.14], alpha(env.color("Text"), if chosen { 0.95 } else { 0.7 }), line / 2.0));
+        let room = at[0] + rw / 2.0 - tx - rh * 0.2;
+        let line = (rh * 0.13).max(1.4);
+        let title = room * lengths[n];
+        parts.push(piece(&format!("Title{n}"), [title, line], [tx + title / 2.0, at[1] - rh * 0.14], alpha(env.color("Text"), if chosen { 0.95 } else { 0.75 }), line / 2.0));
         let sub = title * 0.62;
-        c.push(piece(&format!("Artist{k}"), [sub, line * 0.8], [tx + sub / 2.0, at[1] + rh * 0.16], env.color("Muted"), line / 2.0));
-        y += rh + gap;
+        parts.push(piece(&format!("Artist{n}"), [sub, line * 0.8], [tx + sub / 2.0, at[1] + rh * 0.16], env.color("Muted"), line / 2.0));
+        // Faded by its distance, as the wheel fades it.
+        let mut r = frame(&format!("Song{n}"), parts);
+        r.base_alpha = place.alpha;
+        c.push(r);
     }
     frame("SongsTile", c)
 }
@@ -292,28 +395,44 @@ fn battle(env: &Env, [w, h]: [f32; 2], cx: &mut Cx) -> Actor {
     frame("BattleTile", c)
 }
 
-/// General: the cursor chosen, the language's kanji and an eye struck
-/// through (privacy).
+/// General's board: its columns (two, three rows; or three, two rows).
+const BOARD_COLUMNS: usize = 2;
+
+/// General: a checkerboard, its squares of one color holding the
+/// language's kanji, the cursor chosen and an eye struck through
+/// (privacy), read as lines: blank, language; cursor, blank; blank,
+/// privacy (on three columns: language, blank, cursor; blank, privacy,
+/// blank).
 fn general(env: &Env, [w, h]: [f32; 2], cursor: Option<&DrawFn>, cx: &mut Cx) -> Actor {
     let mut c = Vec::new();
-    let s = (w * 0.46).min(h * 0.3);
+    let cols = BOARD_COLUMNS;
+    let rows = 6 / cols;
+    let q = (w / cols as f32).min(h / rows as f32).floor();
+    let at = |r: usize, k: usize| {
+        [
+            (k as f32 - (cols as f32 - 1.0) / 2.0) * q,
+            (r as f32 - (rows as f32 - 1.0) / 2.0) * q,
+        ]
+    };
+    // The symbols' squares: the board's lighter color.
+    let (lang, pointer, privacy) = if cols == 2 { ((0, 1), (1, 0), (2, 1)) } else { ((0, 0), (0, 2), (1, 1)) };
+    let lit = |r: usize, k: usize| (r + k) % 2 == (lang.0 + lang.1) % 2;
+    for r in 0..rows {
+        for k in 0..cols {
+            let color = if lit(r, k) { env.color("Raised") } else { env.color("Ground") };
+            c.push(piece(&format!("Square{r}{k}"), [q, q], at(r, k), color, 0.0));
+        }
+    }
+    let s = q * 0.62;
     // 語, the language: our drawing of its outline (no text that may fall
     // back to another face).
-    let kanji = cell(
-        "ui/language.svg",
-        s * 2.0,
-        [0.0, 0.0, 1.0, 1.0],
-        [s, s],
-        [-w * 0.24, -h * 0.26],
-        env.color("Secondary"),
-        cx,
-    );
+    let kanji = cell("ui/language.svg", s * 2.0, [0.0, 0.0, 1.0, 1.0], [s, s], at(lang.0, lang.1), env.color("Secondary"), cx);
     c.push(kanji);
-    c.push(eye(env, s, [w * 0.24, -h * 0.26]));
+    c.push(eye(env, q * 0.78, at(privacy.0, privacy.1)));
     // The cursor chosen, as its chooser draws it.
     if let Some(draw) = cursor {
-        let mut p = draw(env, [w, h * 0.56], cx);
-        call(&mut p, "y", &[h * 0.2]);
+        let mut p = draw(env, [q * 1.5, q * 1.5], cx);
+        call(&mut p, "xy", &at(pointer.0, pointer.1));
         c.push(p);
     }
     frame("GeneralTile", c)
@@ -347,7 +466,7 @@ fn eye(env: &Env, s: f32, at: [f32; 2]) -> Actor {
     // Struck through: the ground's gap, then the stroke.
     let a = [-s * 0.4, -s * 0.38];
     let b = [s * 0.4, s * 0.38];
-    c.push(bar("Gap", a, b, s * 0.16, env.color("Preview")));
+    c.push(bar("Gap", a, b, s * 0.16, env.color("Raised")));
     c.push(bar("Slash", a, b, (s * 0.07).max(1.2), color));
     let mut f = frame("Eye", c);
     call(&mut f, "xy", &at);
