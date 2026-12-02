@@ -1,25 +1,34 @@
 //! The pictures of Settings' home's tiles (round PX-B,
-//! `docs/plans/ui-levels.md`, section 27; round ST4's Mock G before it):
-//! for five sections a drawing of its own of what the section holds, at
-//! its current choice where it has one, from the game's own art where it
-//! has it. Gameplay's (its arrows falling, Reverse's drawing), Look's (the
-//! arrows' still) and This room's stay as they were (a row's card's
-//! picture, `options_tree::Branch::picture`).
+//! `docs/plans/ui-levels.md`, section 27; round ST4's Mock G before it;
+//! round PX-E, section 30): for four sections a drawing of its own of what
+//! the section holds, at its current choice where it has one, from the
+//! game's own art where it has it; for three the game's own render, a
+//! still asked of the shell's stills ([`home_still`]). This room's stays a
+//! row's card's picture (`options_tree::Branch::picture`).
 //!
+//! - **Gameplay** (a still): the play's field in the player's skin and
+//!   settings, a stream of notes reaching the receptors.
+//! - **Look** (stills): [`LOOK_SKINS`] bundled skins' showcases of the same
+//!   notes on Single, the player's first, cut by the 2D pass a lane each.
 //! - **Sound**: the volume's speaker at the level set (song select's own
 //!   icon, `ui/volume.svg`) over a waveform in smooth curves, as loud as the
 //!   level set.
 //! - **Controls**: a controller (its D-pad and face buttons from the
-//!   controller hints' art, `ui/controllers.png`) over the arrow keys as
-//!   the footer's key caps draw them.
-//! - **Songs**: song select's list in small: its rows' plates, banners,
-//!   titles and the chosen row raised and outlined.
-//! - **Battle**: Gameplay's tile's field with four small fields round it,
-//!   as a stage shows its opponents, each with its life above it.
-//! - **General**: the cursor chosen (its chooser's drawing), 語 (the
-//!   language; `ui/language.svg`, the glyph's outline from the bundled
-//!   Noto Sans CJK JP Bold, so it shows in every language) and an eye
-//!   struck through (privacy).
+//!   controller hints' art, `ui/controllers.png`; its body and grips one
+//!   outlined silhouette) over the arrow keys as the footer's key caps draw
+//!   them.
+//! - **Songs**: song select's list in small, its rows placed and faded on
+//!   the list's own curve round the chosen one (`look::wheel`, the theme's
+//!   `Wheel.*`): plates, banners, titles, the chosen row raised and
+//!   outlined.
+//! - **Battle**: a field among four small ones, as a stage shows its
+//!   opponents, each with its life above it; the fields the game's still
+//!   of a play in the player's skin (`home.Multiplayer`).
+//! - **General**: a board of three rows by two columns, its symbols on the
+//!   squares of one color: 語 top right (the language; `ui/language.svg`,
+//!   the glyph's outline from the bundled Noto Sans CJK JP Bold, so it
+//!   shows in every language), the cursor chosen middle left (its
+//!   chooser's drawing), an eye struck through bottom right (privacy).
 //!
 //! Each fills its picture `size` around its middle, as a chooser's
 //! [`DrawFn`] does, with no words.
