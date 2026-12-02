@@ -2825,6 +2825,12 @@ fn publish_now(h: &Host) {
         );
         set(&o, "level", st.options_level.as_str().into());
         set(&o, "sections", strings(&st.option_sections));
+        // The home's stills asked and in (round PX-E).
+        let home = js_sys::Array::new();
+        for n in st.home_stills {
+            home.push(&(n as u32).into());
+        }
+        set(&o, "homeStills", home.into());
         // Settings' home or a section (round ST1), a second showing's
         // home, and the home's find field: what is typed, what it found
         // (`section/id`), the result focused.
