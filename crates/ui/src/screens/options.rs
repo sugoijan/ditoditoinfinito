@@ -1068,6 +1068,7 @@ impl OptionsScreen {
         let host = super::chooser::Host {
             pick,
             respec: Rc::new(|| None),
+            sound: None,
         };
         let lit = o.index;
         cx.overlay(

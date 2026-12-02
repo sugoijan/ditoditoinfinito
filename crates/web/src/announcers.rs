@@ -202,6 +202,20 @@ async fn open(key: &str) -> Result<(Kept, Source, bool), String> {
     Ok((kept, Source::Stored(db), clock))
 }
 
+/// A line of announcer `key` (`Kept::sample`, as the player's choices
+/// resolve it) read: its path and its bytes (a sound preview's, round
+/// PX-B, `crate::sound_preview`).
+pub(crate) async fn sample_line(key: &str) -> Result<(String, Vec<u8>), String> {
+    let (kept, source, _) = open(key).await?;
+    let pick = (js_sys::Math::random() * 1e9) as usize;
+    let path = kept
+        .sample(pick)
+        .ok_or("the announcer has no sounds")?
+        .to_string();
+    let bytes = sound(&source, key, &path).await?;
+    Ok((path, bytes))
+}
+
 /// The bytes of announcer `key`'s sound `path` (a path of
 /// [`Kept::lines`]).
 async fn sound(source: &Source, key: &str, path: &str) -> Result<Vec<u8>, String> {

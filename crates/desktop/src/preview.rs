@@ -30,6 +30,8 @@ use ddi_ui::state::settings::Settings;
 use crate::audio::decoder::Decoder;
 use crate::audio::{Audio, Sound};
 
+pub mod mix;
+
 /// Wait after a selection before its preview loads.
 const SETTLE: Duration = Duration::from_millis(SETTLE_MS as u64);
 /// The pause between loops, seconds.
@@ -140,6 +142,11 @@ pub struct Player {
     epoch: Instant,
     /// The announcer studio's voice, while its scene shows song select.
     staged: Option<StagedVoice<Sound>>,
+    /// A chooser's or a dial's preview playing (round PX-B).
+    mix: Option<mix::Mix>,
+    /// What the previews' mixes gave the mixer, in order, for the record
+    /// (`mix::Mix::given`).
+    pub mixed: Vec<String>,
 }
 
 pub type SharedPlayer = Rc<RefCell<Player>>;
@@ -176,7 +183,74 @@ impl Player {
             menu: None,
             epoch: Instant::now(),
             staged: None,
+            mix: None,
+            mixed: Vec::new(),
         }
+    }
+
+    /// A chooser's or a dial's preview (round PX-B): `scene` looping at
+    /// `levels` from now, its music `song`'s preview from its start, its
+    /// lines `line` (an announcer's sound); in place of the song preview
+    /// and any preview before. `None`: what plays stopped. Whether it is
+    /// on its way.
+    pub fn preview(
+        &mut self,
+        scene: Option<ddi_ui::state::sound_preview::Scene>,
+        levels: ddi_ui::state::sound_preview::Levels,
+        song: Option<PreviewSong>,
+        line: Option<(crate::library::announcers::DiskAnnouncer, ddi_library::path::RelPathBuf)>,
+    ) -> bool {
+        if let Some(mut m) = self.mix.take() {
+            m.stop(&mut self.audio);
+            self.mixed.append(&mut m.given);
+        }
+        let Some(scene) = scene else {
+            return false;
+        };
+        self.close();
+        let rate = self.audio.sample_rate();
+        let music = song.filter(|_| scene.music).map(|song| {
+            self.decoder.decode_for(
+                &song.music,
+                song.from,
+                Some(song.from + scene.length),
+                rate,
+                song.target,
+            )
+        });
+        let line = line.map(|(a, sound)| {
+            crate::os::background("ddi-announcer", None, move || {
+                a.reader().and_then(|r| {
+                    let bytes = r.read(&a.name_in_reader(&sound))?;
+                    crate::audio::decoder::sound(bytes, sound.extension(), Default::default(), rate)
+                })
+            })
+        });
+        self.mix = Some(mix::Mix::new(&mut self.audio, scene, levels, music, line));
+        true
+    }
+
+    /// The preview playing follows `levels`.
+    pub fn preview_levels(&mut self, levels: ddi_ui::state::sound_preview::Levels) {
+        if let Some(m) = &mut self.mix {
+            m.set_levels(&mut self.audio, levels);
+        }
+    }
+
+    /// What is heard of the preview playing, if any.
+    pub fn heard(&self) -> Option<ddi_ui::state::sound_preview::Heard> {
+        self.mix.as_ref()?.heard(&self.audio)
+    }
+
+    /// The preview playing's record so far (what the mixer was given),
+    /// with those before.
+    pub fn given(&self) -> Vec<String> {
+        let mut v = self.mixed.clone();
+        if let Some(m) = &self.mix {
+            v.extend(m.given.iter().cloned());
+            v.extend(m.errors.iter().map(|e| format!("error {e}")));
+        }
+        v
     }
 
     /// The announcer studio's voice speaks song select's lines from now
@@ -400,6 +474,20 @@ impl Player {
         let waiting = self.voice.is_some() || self.menu.as_ref().is_some_and(|(m, _)| m.waiting());
         let voice = waiting.then(|| now + Duration::from_millis(8));
         if self.paused {
+            // A play paused the song's preview; a dial's may play on
+            // (Settings over a play's results).
+            if self.mix.is_some() {
+                while let Some(done) = self.decoder.poll() {
+                    if let Some(m) = &mut self.mix {
+                        m.decoded(done.id, &done.result);
+                    }
+                }
+                if let Some(m) = &mut self.mix {
+                    m.tick(&mut self.audio);
+                }
+                let soon = now + Duration::from_millis(8);
+                return Some(voice.map_or(soon, |v| v.min(soon)));
+            }
             return voice;
         }
         if let Some(at) = self.settle {
@@ -419,6 +507,9 @@ impl Player {
             }
         }
         while let Some(done) = self.decoder.poll() {
+            if self.mix.as_mut().is_some_and(|m| m.decoded(done.id, &done.result)) {
+                continue;
+            }
             let Some((id, song)) = self.job.take_if(|(id, _)| *id == done.id) else {
                 continue;
             };
@@ -439,6 +530,12 @@ impl Player {
             self.replay();
         }
         let mut next = self.playing.as_ref().map(|p| p.again);
+        // A preview: its line's decode and its loops, often.
+        if let Some(m) = &mut self.mix {
+            m.tick(&mut self.audio);
+            let soon = now + Duration::from_millis(if m.waiting() { 8 } else { 100 });
+            next = Some(next.map_or(soon, |n| n.min(soon)));
+        }
         if let Some(v) = voice {
             next = Some(next.map_or(v, |n| n.min(v)));
         }
@@ -545,6 +642,68 @@ mod tests {
         }
         assert_eq!(p.errors, Vec::<String>::new());
         assert_eq!(p.spoken, ["select music intro/a.wav"]);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// The volumes' preview (round PX-B): the sample song's excerpt and
+    /// an announcer's line scheduled on the audio clock, loop after loop,
+    /// at the levels given; what is heard read from the clock and the
+    /// samples handed over; the levels followed; all of it stopped. No
+    /// device: what the mixer was given is read instead.
+    #[test]
+    fn a_preview_loops_the_music_with_a_line_over_it_and_says_what_is_heard() {
+        use ddi_ui::state::sound_preview::{Levels, Track, mix};
+        let dir = std::env::temp_dir()
+            .join("ddi-library-tests")
+            .join(format!("preview-mix-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        // A loud 0.5 s line.
+        let samples: Vec<f32> = (0..24_000).map(|i| if i % 48 < 24 { 0.5 } else { -0.5 }).collect();
+        let wav = ddi_library::wav::write(&[samples], 48_000);
+        let at = dir.join("Announcers/Voice/gameplay ready");
+        std::fs::create_dir_all(&at).unwrap();
+        std::fs::write(at.join("a.wav"), &wav).unwrap();
+        let found = crate::library::announcers::in_folder(&dir);
+        let a = found[0].clone();
+        let line = a.kept.sample(0).unwrap().to_rel_path_buf();
+        let mut p = Player::with(Audio::silent(0.8), PreviewSong::bundled);
+        let levels = Levels { volume: 0.5, voice: 0.25 };
+        let song = PreviewSong::bundled("sweeteners");
+        assert!(p.preview(Some(mix()), levels, song, Some((a, line))));
+        let until = Instant::now() + Duration::from_secs(30);
+        while p.heard().is_none() && Instant::now() < until {
+            p.tick();
+            std::thread::sleep(Duration::from_millis(5));
+        }
+        let heard = p.heard().expect("heard once in");
+        let given = p.given();
+        assert_eq!(given[0], "mix master 0.500", "{given:?}");
+        let music = given.iter().find(|l| l.starts_with("loop 0 music")).expect("the music");
+        assert!(music.contains("for 8.000"), "{music}");
+        let line = given.iter().find(|l| l.starts_with("loop 0 line")).expect("the line");
+        assert!(line.contains("(+1.500) for 0.500 gain 0.250 on the voice's bus"), "{line}");
+        assert!(heard.at >= 0.0 && heard.at < 8.0);
+        // The waves are the samples handed over: the line from 1.5 s.
+        assert!(heard.waves.level(Track::Voice, 1.7, 0.0) > 0.45);
+        assert_eq!(heard.waves.level(Track::Voice, 1.0, 0.0), 0.0);
+        assert!(heard.waves.music.iter().any(|&v| v > 0.05), "the music's samples");
+        // The levels followed.
+        p.preview_levels(Levels { volume: 0.25, voice: 0.25 });
+        p.preview_levels(Levels { volume: 0.25, voice: 1.0 });
+        let given = p.given();
+        assert!(given.iter().any(|l| l == "master 0.250"), "{given:?}");
+        assert!(given.iter().any(|l| l == "voice 1.000"), "{given:?}");
+        assert_eq!(p.heard().unwrap().levels.voice, 1.0);
+        // The next loop is scheduled a second before it starts.
+        let start = Instant::now();
+        while !p.given().iter().any(|l| l.starts_with("loop 1 music")) {
+            assert!(start.elapsed() < Duration::from_secs(20), "{:?}", p.given());
+            p.tick();
+            std::thread::sleep(Duration::from_millis(20));
+        }
+        p.preview(None, levels, None, None);
+        assert!(p.heard().is_none());
+        assert_eq!(p.given().last().map(String::as_str), Some("stopped"));
         let _ = std::fs::remove_dir_all(&dir);
     }
 

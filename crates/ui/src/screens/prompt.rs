@@ -1101,7 +1101,11 @@ impl PromptScreen {
                 self.env.clone(),
                 spec,
                 self.chooser_place.0.get(),
-                super::chooser::Host { pick, respec },
+                super::chooser::Host {
+                    pick,
+                    respec,
+                    sound: None,
+                },
             )
             .following(self.chooser_place.clone())
             .dismissed_by(dismiss),

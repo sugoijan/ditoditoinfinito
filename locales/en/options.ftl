@@ -1797,13 +1797,17 @@ options-room-apply-description = Apply makes these changes the room's rules for 
 #   $seconds (Number) - seconds, one decimal
 options-dial-speed = In a song of average tempo, an arrow is on screen for about { $seconds } seconds before you hit it.
     .advanced = At 150 BPM, a note is in view for about { $seconds } s before its beat.
-# Under Volume's number in its dial: a song's preview plays while it is
-# open (where none can play here, no line: the description says what the
-# volume is), and at 0.
-options-dial-volume-heard = A song's preview plays at this volume while this is open.
+# Under Volume's number in its dial: music with the announcer speaking
+# over it plays while it is open (where none can play here, no line: the
+# description says what the volume is), and at 0.
+options-dial-volume-heard = Music plays at this volume while this is open, the announcer speaking over it.
 options-dial-volume-silent = No sound at all.
-# Under the announcer's volume in its dial.
-options-dial-announcer = The announcer says a line at this volume as you change it.
+# Under the announcer's volume in its dial: while it is open, music plays
+# and the announcer speaks over it at the share shown.
+options-dial-announcer = While this is open, the announcer speaks over the music at this volume.
+# Under the announcer's volume in its dial at 0: the voice is silent, the
+# music goes on playing.
+options-dial-announcer-silent = The announcer says nothing; the music plays on.
 # Under an audio offset's number in its dial (Advanced).
 # Variables:
 #   $ms (Number) - milliseconds, without a sign

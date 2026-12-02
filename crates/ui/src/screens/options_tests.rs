@@ -64,6 +64,26 @@ impl OptionsPlatform for Fake {
             .borrow_mut()
             .push(format!("announce {key} {volume:.2} {share:.3} {}", cx.in_gesture()));
     }
+    fn preview(
+        &self,
+        scene: Option<&crate::state::sound_preview::Scene>,
+        levels: crate::state::sound_preview::Levels,
+        cx: &mut Cx,
+    ) -> bool {
+        self.log.borrow_mut().push(format!(
+            "preview {} {:.3} {:.3} {}",
+            scene.map_or("stop", |s| s.name),
+            levels.volume,
+            levels.voice,
+            cx.in_gesture()
+        ));
+        scene.is_some()
+    }
+    fn preview_levels(&self, levels: crate::state::sound_preview::Levels) {
+        self.log
+            .borrow_mut()
+            .push(format!("levels {:.3} {:.3}", levels.volume, levels.voice));
+    }
     fn export(&self) {
         self.log.borrow_mut().push("export".into());
     }
@@ -1832,6 +1852,7 @@ fn stills_of(id: &str, reduced: bool) -> super::chooser::Stills {
     let host = Host {
         pick: Rc::new(|_, _, _| {}),
         respec: Rc::new(|| None),
+        sound: None,
     };
     let area = Area {
         screen: [1280.0, 720.0],
@@ -3194,44 +3215,40 @@ fn the_speed_dial_moves_its_notes_at_the_speed_shown_and_keeps_it_on_enter() {
     assert_eq!(r.state.borrow().value, "×3");
 }
 
-/// The volume's dial plays the row's own sample (round ST4): started
-/// inside the press that opened it at the volume stored, following each
-/// value shown, stopped as it closes; Back puts the sample's volume back
-/// and stores nothing, Enter stores the value shown. Its meter moves
-/// while it is open (a drawing).
+/// The volume's dial plays the volumes' preview (rounds ST4 and PX-B):
+/// the music with the announcer over it, started inside the press that
+/// opened it at the levels stored, following each value shown, stopped as
+/// it closes; Back puts the volume back and stores nothing, Enter stores
+/// the value shown. Its picture is the waveform of what is heard (a
+/// drawing that moves), its decibels under the number.
 #[test]
-fn the_volume_dial_plays_its_sample_at_the_level_shown_and_stops_it() {
+fn the_volume_dial_plays_its_preview_at_the_level_shown_and_stops_it() {
     let mut r = rig([1280.0, 720.0], DESIGN);
     r.section("Sound");
     r.row("volume");
     let stored_volume = stored().volume;
+    let voice = stored().announcer_volume;
     r.fake.log.borrow_mut().clear();
     r.h.key("Enter", "Enter");
     r.h.run(0.2);
     let d = dial(&r).expect("Volume's dial");
     assert_eq!(d.picture, "drawn");
-    assert!(d.live, "its meter moves while the sample plays");
-    // Started inside the press, at the volume stored.
-    assert!(
-        r.fake.log.borrow().iter().any(|l| l == &format!("sample true {stored_volume:.2} true")),
-        "{:?}",
-        r.fake.log.borrow()
-    );
+    assert!(d.live, "its waveform moves while the preview plays");
+    // Started inside the press, at the levels stored.
+    let started = format!("preview mix {stored_volume:.3} {voice:.3} true");
+    assert!(r.logged(&started), "{:?}", r.fake.log.borrow());
     r.h.key("ArrowLeft", "ArrowLeft");
     let shown = crate::state::settings::slider_to_volume(d.value.saturating_sub(5) as f32 / 100.0);
-    assert!(
-        r.fake.log.borrow().iter().any(|l| l == &format!("volume {shown:.3}")),
-        "{:?}",
-        r.fake.log.borrow()
-    );
+    assert!(r.logged(&format!("levels {shown:.3} {voice:.3}")), "{:?}", r.fake.log.borrow());
+    assert!(r.logged(&format!("volume {shown:.3}")), "{:?}", r.fake.log.borrow());
     assert_eq!(stored().volume, stored_volume);
     r.h.key("Escape", "Escape");
     r.h.run(0.3);
     let log = r.fake.log.borrow().clone();
-    assert!(log.iter().any(|l| l.starts_with("sample false")), "{log:?}");
+    assert!(log.iter().any(|l| l.starts_with("preview stop")), "{log:?}");
     assert_eq!(log.iter().rev().find(|l| l.starts_with("volume")), Some(&format!("volume {stored_volume:.3}")));
     assert_eq!(stored().volume, stored_volume);
-    // Enter keeps the value shown; the sample stops.
+    // Enter keeps the value shown; the preview stops.
     r.fake.log.borrow_mut().clear();
     r.h.key("Enter", "Enter");
     r.h.run(0.2);
@@ -3239,14 +3256,22 @@ fn the_volume_dial_plays_its_sample_at_the_level_shown_and_stops_it() {
     r.h.key("Enter", "Enter");
     r.h.run(0.3);
     assert!(stored().volume < stored_volume);
-    assert!(r.logged("sample false"), "{:?}", r.fake.log.borrow());
+    assert!(r.logged("preview stop"), "{:?}", r.fake.log.borrow());
     assert!(dial(&r).is_none());
+    // Settings left: nothing plays.
+    r.fake.log.borrow_mut().clear();
+    r.h.key("Escape", "Escape");
+    r.h.run(0.3);
+    r.h.key("Escape", "Escape");
+    r.h.run(0.3);
+    assert!(r.logged("preview stop"), "{:?}", r.fake.log.borrow());
 }
 
-/// The announcer's volume dial says a line at once, inside the press, and
-/// again as its value changes, a line at most every 1.2 s (round ST4).
+/// The announcer's volume dial plays the same preview (round PX-B): the
+/// voice over the music, the voice's share following the value shown, the
+/// game's Volume as stored; stopped as it closes.
 #[test]
-fn the_announcer_volume_dial_says_a_line_as_it_changes() {
+fn the_announcer_volume_dial_plays_the_voice_over_the_music() {
     let mut r = rig([1280.0, 720.0], DESIGN);
     r.section("Sound");
     r.row("announcer");
@@ -3256,21 +3281,72 @@ fn the_announcer_volume_dial_says_a_line_as_it_changes() {
     }
     assert!(stored().announcer.is_some());
     r.row("announcer_volume");
+    let (volume, voice) = (stored().volume, stored().announcer_volume);
     r.fake.log.borrow_mut().clear();
     r.h.key("Enter", "Enter");
     r.h.run(0.2);
-    assert_eq!(dial(&r).expect("its dial").row, "announcer_volume");
-    let said = |r: &Rig| r.fake.log.borrow().iter().filter(|l| l.starts_with("announce")).count();
-    assert_eq!(said(&r), 1, "{:?}", r.fake.log.borrow());
-    assert!(r.fake.log.borrow()[0].ends_with(" true"));
+    let d = dial(&r).expect("its dial");
+    assert_eq!(d.row, "announcer_volume");
+    assert!(r.logged(&format!("preview mix {volume:.3} {voice:.3} true")), "{:?}", r.fake.log.borrow());
+    assert!(!r.fake.log.borrow().iter().any(|l| l.starts_with("announce")), "no line of its own");
     r.h.key("ArrowLeft", "ArrowLeft");
-    assert_eq!(said(&r), 1, "not again at once");
-    r.h.run(1.3);
-    r.h.key("ArrowLeft", "ArrowLeft");
-    assert_eq!(said(&r), 2);
+    let shown = crate::state::settings::slider_to_volume(d.value.saturating_sub(5) as f32 / 100.0);
+    assert!(r.logged(&format!("levels {volume:.3} {shown:.3}")), "{:?}", r.fake.log.borrow());
     r.h.key("Escape", "Escape");
     r.h.run(0.3);
+    assert!(r.logged("preview stop"), "{:?}", r.fake.log.borrow());
     assert!(dial(&r).is_none());
+    assert_eq!(stored().announcer_volume, voice);
+}
+
+/// A chooser whose host has a sound plays the focused tile's (round
+/// PX-B): as the focus moves (inside its press; as it opens, Settings asks
+/// it inside the opening press, `ChooserDialog::sound_now`), and stops as
+/// it closes, however it closes.
+#[test]
+fn a_chooser_plays_the_focused_tiles_sound_and_stops_it() {
+    use super::chooser::{Area, ChooserDialog, Host};
+    storage::install(Rc::new(MemoryStore::default()));
+    let model = OptionsModel::new(Settings::default(), World::default());
+    let fold: FoldFn = Rc::new(|s: &str| s.to_string());
+    let env = Env::new(Rc::new(Plain), fold);
+    let Some(super::options_choosers::Entry::Tiles(spec)) = super::options_choosers::entry(&model, "assist_clap") else {
+        panic!("its chooser");
+    };
+    let log: Rc<RefCell<Vec<String>>> = Rc::default();
+    let l = log.clone();
+    let host = Host {
+        pick: Rc::new(|_, _, _| {}),
+        respec: Rc::new(|| None),
+        sound: Some(Rc::new(move |tile: Option<(&str, usize)>, cx: &mut Cx| {
+            l.borrow_mut().push(match tile {
+                Some((row, value)) => format!("{row} {value} {}", cx.in_gesture()),
+                None => "stop".into(),
+            });
+        })),
+    };
+    let area = Area {
+        screen: [1280.0, 720.0],
+        zoom: 1.0,
+        panel: [32.0, 80.0, 1216.0, 592.0],
+        upright: false,
+    };
+    for close in ["Escape", "Enter"] {
+        log.borrow_mut().clear();
+        let mut h = Harness::new(DESIGN, [1280.0, 720.0], 1.0, TextMode::Mirror);
+        let dialog = ChooserDialog::new(env.clone(), spec.clone(), area, host.clone());
+        h.push(dialog);
+        h.run(0.2);
+        h.key("ArrowRight", "ArrowRight");
+        h.key("ArrowLeft", "ArrowLeft");
+        h.key(close, close);
+        h.run(0.3);
+        assert_eq!(
+            *log.borrow(),
+            ["assist_clap 1 true", "assist_clap 0 true", "stop"],
+            "closed by {close}"
+        );
+    }
 }
 
 /// An offset's dial has no picture: the number, its sentence (which way,
@@ -3574,8 +3650,10 @@ fn a_card_picture_makes_one_tile() {
     // ((52, 63, 127), (69, 67, 127), (11, 12, 127)). A phrase still
     // previews each value (its outline needs every cut), an Explained
     // row its sentences and its windows' widest.
+    // Round PX-B: the home's tiles draw their own pictures, fewer rows'
+    // cards made for them ((14, 42, 33), (17, 17, 47), (4, 5, 19) before).
     let made = (gameplay, look, drag);
-    assert_eq!(made, ((14, 42, 33), (17, 17, 47), (4, 5, 19)));
+    assert_eq!(made, ((13, 40, 25), (16, 15, 39), (3, 5, 11)));
 }
 
 /// A live dial's drawing is made once a value: Start countdown's, moving,

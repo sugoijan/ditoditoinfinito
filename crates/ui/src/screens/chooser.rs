@@ -458,7 +458,17 @@ pub type RespecFn = Rc<dyn Fn() -> Option<Spec>>;
 pub struct Host {
     pub pick: ChoosePick,
     pub respec: RespecFn,
+    /// What plays while a tile shows (round PX-B), told the focused
+    /// tile's row and value as the chooser opens ([`ChooserDialog::sound_now`],
+    /// inside the press that opened it) and as the focus moves (inside its
+    /// press), and `None` as it closes, however it closes; `None`: the
+    /// tiles play nothing (`options_shell::tile_sound`).
+    pub sound: Option<SoundFn>,
 }
+
+/// A chooser's sound: the focused tile's row and value, or `None` once it
+/// has closed.
+pub type SoundFn = Rc<dyn Fn(Option<(&str, usize)>, &mut Cx)>;
 
 /// Which choosers stay open after a pick, with Done in Close's place
 /// (the maintainer tries it live, 2026-11-29; the one line to flip).
@@ -1133,15 +1143,27 @@ impl ChooserDialog {
     }
 
     /// The focus on tile `i`: where the focused tile is the live one, it
-    /// moves with it.
+    /// moves with it; its sound plays.
     fn follow(&mut self, i: usize, root: &mut Actor, cx: &mut Cx) {
         if self.focus != i {
             self.focus = i;
             if self.spec.live == Liveness::Focused {
                 self.relive(root, cx);
             }
+            self.sound_now(cx);
         }
         self.publish();
+    }
+
+    /// The focused tile's sound played (inside the press that opened the
+    /// chooser or moved its focus), where its host has one.
+    pub fn sound_now(&self, cx: &mut Cx) {
+        let (Some(sound), Some(t)) = (&self.host.sound, self.spec.tiles.get(self.focus)) else {
+            return;
+        };
+        if let Some(g) = self.spec.groups.get(t.group) {
+            sound(Some((&g.id, t.value)), cx);
+        }
     }
 
     /// Leaves without a change: what is still to draw is given up.
@@ -1153,6 +1175,11 @@ impl ChooserDialog {
     fn end(&mut self, cx: &mut Cx) {
         if !self.done && !self.stills.stills.is_empty() {
             cx.request(UiRequest::Stills(Stills::default()));
+        }
+        if !self.done
+            && let Some(sound) = &self.host.sound
+        {
+            sound(None, cx);
         }
         self.done = true;
         uncover(&self.env, false);

@@ -521,6 +521,33 @@ fn sample_song() -> Option<String> {
     sample::bundled().into_iter().map(|s| s.id).next()
 }
 
+impl Desktop {
+    /// A line of announcer `key` (`Kept::sample`, as the player's choices
+    /// have it, its language) and the announcer that says it.
+    fn line_of(
+        &self,
+        key: &str,
+    ) -> Option<(crate::library::announcers::DiskAnnouncer, ddi_library::path::RelPathBuf)> {
+        let found = self.0.found.borrow();
+        let a = found.iter().find(|a| a.key() == key)?;
+        let pick = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map_or(0, |d| d.subsec_nanos() as usize);
+        let kept = a.kept.resolve(
+            &self.0.model.borrow().settings.announcer_params(key),
+            ddi_l10n::current().tag,
+        );
+        let line = kept.sample(pick)?.to_rel_path_buf();
+        Some((a.clone(), line))
+    }
+
+    /// A line of the announcer chosen, where one is.
+    fn line(&self) -> Option<(crate::library::announcers::DiskAnnouncer, ddi_library::path::RelPathBuf)> {
+        let key = self.0.model.borrow().settings.announcer.clone()?;
+        self.line_of(&key)
+    }
+}
+
 impl OptionsPlatform for Desktop {
     fn sample(&self, play: bool, volume: f32, _cx: &mut Cx) -> bool {
         let (Some(sound), Some(song)) = (&self.0.sound, sample_song()) else {
@@ -557,22 +584,48 @@ impl OptionsPlatform for Desktop {
         let Some(sound) = &self.0.sound else {
             return;
         };
-        let found = self.0.found.borrow();
-        let Some(a) = found.iter().find(|a| a.key() == key) else {
-            return;
-        };
-        let pick = std::time::SystemTime::now()
-            .duration_since(std::time::UNIX_EPOCH)
-            .map_or(0, |d| d.subsec_nanos() as usize);
-        // As the player's choices have it (its language).
-        let kept = a.kept.resolve(
-            &self.0.model.borrow().settings.announcer_params(key),
-            ddi_l10n::current().tag,
-        );
-        if let Some(line) = kept.sample(pick) {
+        if let Some((a, line)) = self.line_of(key) {
             let mut p = sound.borrow_mut();
             p.set_volume(volume);
-            p.announce(a, line, share);
+            p.announce(&a, &line, share);
+        }
+    }
+
+    /// The volumes' preview and a chooser's tiles' (round PX-B): the
+    /// sample song's excerpt, a line of the announcer chosen (as the
+    /// player's choices have it), the event sounds, looping on the audio
+    /// clock ([`crate::preview::mix`]); what is heard of it answered to
+    /// the pictures while it plays.
+    fn preview(
+        &self,
+        scene: Option<&ddi_ui::state::sound_preview::Scene>,
+        levels: ddi_ui::state::sound_preview::Levels,
+        _cx: &mut Cx,
+    ) -> bool {
+        use ddi_ui::state::sound_preview;
+        let Some(sound) = &self.0.sound else {
+            return false;
+        };
+        let Some(scene) = scene else {
+            sound_preview::listen(None);
+            sound.borrow_mut().preview(None, levels, None, None);
+            return false;
+        };
+        let song = sample_song().and_then(|id| crate::preview::PreviewSong::bundled(&id));
+        let line = self.line();
+        let on = sound
+            .borrow_mut()
+            .preview(Some(scene.clone()), levels, song, line);
+        let player = Rc::downgrade(sound);
+        sound_preview::listen(Some(Rc::new(move || {
+            player.upgrade()?.try_borrow().ok()?.heard()
+        })));
+        on
+    }
+
+    fn preview_levels(&self, levels: ddi_ui::state::sound_preview::Levels) {
+        if let Some(sound) = &self.0.sound {
+            sound.borrow_mut().preview_levels(levels);
         }
     }
 

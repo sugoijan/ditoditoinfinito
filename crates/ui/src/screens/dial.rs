@@ -19,7 +19,9 @@
 //!   entry's too ([`DialSpec::live`]); never under reduced motion.
 //! - **Sound** ([`DialHost::hear`]): an entry whose picture is heard (the
 //!   volumes) tells its shell each value shown and, as it closes, that it
-//!   is gone; the shell started the sound inside the press that opened it.
+//!   is gone; the shell started the sound inside the press that opened it
+//!   (round PX-B: the music with the announcer over it, its waveform the
+//!   picture, `crate::state::sound_preview`).
 //! - **However it goes**, its stills are given up ([`Stills::owner`]) and
 //!   Settings uncovered.
 
@@ -77,6 +79,8 @@ pub struct DialSpec {
     /// Whether the picture moves (Speed's notes, a meter, a countdown).
     pub live: bool,
     pub sentence: Option<SentenceFn>,
+    /// A line under the number, quieter (a volume's decibels).
+    pub detail: Option<SentenceFn>,
     /// What the shell plays as the value changes.
     pub hear: Hear,
 }
@@ -88,10 +92,11 @@ pub enum Hear {
     /// Nothing.
     #[default]
     Nothing,
-    /// The music's sample, at the volume shown.
-    Sample,
-    /// The announcer, at its share shown.
-    Announcer,
+    /// The volumes' preview (the music, the announcer over it), at the
+    /// game's Volume shown.
+    Volume,
+    /// The same preview, the announcer at its share shown.
+    AnnouncerVolume,
 }
 
 /// Value `i` shown: the shell hears it (`Some`), or the dial has gone
@@ -325,9 +330,20 @@ impl DialDialog {
         };
         out.push(place(n, y + size * 0.6));
         let mut top = y + size * 1.2 + 10.0;
+        if let Some(d) = &self.spec.detail {
+            let mut t = env.text("Detail", &d(self.value), 18.0, 600, "Muted");
+            look::ellipsized(&mut t, w);
+            out.push(place(t, top + 4.0));
+            top += 34.0;
+        }
         if let Some(s) = &self.spec.sentence {
             let text = s(self.value);
+            // Never down to the track (its stops' names under it).
+            let floor = self.track[1] - 30.0;
             for (i, l) in super::dialog::wrap_lines(&text, w, 16.0).iter().take(4).enumerate() {
+                if top + 22.0 > floor && i > 0 {
+                    break;
+                }
                 let mut t = env.text(&format!("Sentence{i}"), l, 16.0, 500, "Secondary");
                 look::ellipsized(&mut t, w);
                 out.push(place(t, top + 11.0));
@@ -565,7 +581,7 @@ impl Screen for DialDialog {
             self.centred = true;
         } else if tall {
             // The picture over the number (an upright phone).
-            let words = 150.0;
+            let words = if self.spec.detail.is_some() { 184.0 } else { 150.0 };
             let k = (rw / nw).min((rh - words).max(rh * 0.4) / nh);
             let (pw, ph) = (nw * k, nh * k);
             self.picture_box = [rx + (rw - pw) / 2.0, ry, pw, ph];

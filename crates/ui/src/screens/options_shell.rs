@@ -47,6 +47,23 @@ pub trait OptionsPlatform {
     /// at `share` of the music volume `volume`, inside the press that
     /// chose it or moved its volume (`docs/plans/announcers.md`, step 3).
     fn announce(&self, _key: &str, _volume: f32, _share: f32, _cx: &mut Cx) {}
+    /// Plays `scene` over and over at `levels` (round PX-B,
+    /// [`crate::state::sound_preview`]), in place of any preview or sample
+    /// playing, inside the press that opened the dial or moved the focus
+    /// (a browser starts sound only there; where it refuses, nothing
+    /// plays and nothing is heard); `None` stops it. While it plays, the
+    /// platform answers [`crate::state::sound_preview::heard`]. Whether
+    /// it plays (or is on its way, decoding).
+    fn preview(
+        &self,
+        _scene: Option<&crate::state::sound_preview::Scene>,
+        _levels: crate::state::sound_preview::Levels,
+        _cx: &mut Cx,
+    ) -> bool {
+        false
+    }
+    /// The preview playing follows `levels` from now.
+    fn preview_levels(&self, _levels: crate::state::sound_preview::Levels) {}
     /// Downloads the play history (the platform says how it went, in
     /// the model's notice, later).
     fn export(&self);
@@ -143,6 +160,7 @@ pub const LEAVE_CONFIRMED: &str = "Options.RoomLeaveConfirmed";
 /// sample stopped, back to the screen that opened it.
 fn leave_now(model: &Rc<RefCell<OptionsModel>>, platform: &Rc<dyn OptionsPlatform>, cx: &mut Cx) {
     model.borrow_mut().end_visit();
+    platform.preview(None, levels(&model.borrow()), cx);
     platform.sample(false, model.borrow().settings.volume, cx);
     platform.leave(Leave::Back, cx);
 }
@@ -509,11 +527,13 @@ fn call_with(
             match entry {
                 Some(super::options_choosers::Entry::Tiles(spec)) => {
                     let host = chooser_host(env, model, feed, platform, &id);
-                    cx.overlay(
+                    let dialog =
                         super::chooser::ChooserDialog::new(env.clone(), spec, area.0.get(), host)
-                            .following(area),
-                        true,
-                    );
+                            .following(area);
+                    // Its focused tile's sound, inside the press that
+                    // opened it.
+                    dialog.sound_now(cx);
+                    cx.overlay(dialog, true);
                 }
                 Some(super::options_choosers::Entry::Dial(spec)) => {
                     let host = dial_host(env, model, feed, platform, &id, spec.hear, cx);
@@ -538,6 +558,7 @@ fn call_with(
         Act::Nothing => {}
         Act::Calibrate | Act::Demo { .. } | Act::Studio | Act::Experimental => {
             let volume = model.borrow().settings.volume;
+            platform.preview(None, levels(&model.borrow()), cx);
             platform.sample(false, volume, cx);
             if model.borrow().world.sample != Sample::None {
                 model.borrow_mut().world.sample = Sample::Ready;
@@ -741,22 +762,65 @@ fn chooser_host(
         p.changed(&m.borrow());
         send(&m, &f, cx);
     });
-    let (m, id) = (model.clone(), id.to_string());
-    let respec = Rc::new(move || match super::options_choosers::entry(&m.borrow(), &id) {
+    let (m, row) = (model.clone(), id.to_string());
+    let respec = Rc::new(move || match super::options_choosers::entry(&m.borrow(), &row) {
         Some(super::options_choosers::Entry::Tiles(spec)) => Some(spec),
         _ => None,
     });
-    super::chooser::Host { pick, respec }
+    super::chooser::Host {
+        pick,
+        respec,
+        sound: tile_sound(model, platform, id),
+    }
+}
+
+/// The levels a preview plays at on `model`'s settings: the game's Volume
+/// and the announcer's share of it.
+fn levels(model: &OptionsModel) -> crate::state::sound_preview::Levels {
+    crate::state::sound_preview::Levels {
+        volume: model.settings.volume,
+        voice: model.settings.announcer_volume,
+    }
+}
+
+/// What a chooser of row `id` plays while a tile shows (round PX-B): the
+/// focused tile's scene ([`super::options_sounds::tile_scene`], by its
+/// row and value) at the settings' levels, started when it opens and as
+/// the focus moves (inside those presses), stopped as it closes; `None`
+/// where no tile of the row has a scene.
+fn tile_sound(
+    model: &Rc<RefCell<OptionsModel>>,
+    platform: &Rc<dyn OptionsPlatform>,
+    id: &str,
+) -> Option<super::chooser::SoundFn> {
+    if !super::options_sounds::has_scenes(id) {
+        return None;
+    }
+    let (m, p) = (model.clone(), platform.clone());
+    let playing = Rc::new(std::cell::Cell::new(false));
+    Some(Rc::new(move |tile: Option<(&str, usize)>, cx: &mut Cx| {
+        let levels = levels(&m.borrow());
+        match tile.and_then(|(row, value)| super::options_sounds::tile_scene(row, value)) {
+            Some(scene) => playing.set(p.preview(Some(&scene), levels, cx)),
+            None => {
+                if playing.replace(false) {
+                    p.preview(None, levels, cx);
+                }
+            }
+        }
+    }))
 }
 
 /// A dial's host over Settings' `model` (round ST4): its value kept as
 /// its row would keep it (as a chooser's pick), and where its picture is
-/// heard the row's own sample: the volume's song preview started here,
-/// inside the press that opened it, at the value shown, following each
-/// value, stopped as it closes (the volume put back where it was not
-/// kept); the announcer's line said at once and again as the value
-/// changes, a line at most every [`ANNOUNCER_EVERY`] seconds: as the
-/// dial's [`super::dial::Hear`] says.
+/// heard the volumes' preview (round PX-B, `docs/plans/ui-levels.md`,
+/// section 27): the music with the announcer over it
+/// ([`crate::state::sound_preview::mix`]), started here, inside the press
+/// that opened the dial, at the levels stored; each value shown is the
+/// level it plays at (Volume's the game's Volume, Announcer volume's the
+/// voice's share), the dial's own number and nothing stored; as the dial
+/// closes the preview stops and the platform's volume is put back to the
+/// setting (the value kept, or the one it opened with).
 fn dial_host(
     env: &Env,
     model: &Rc<RefCell<OptionsModel>>,
@@ -767,71 +831,43 @@ fn dial_host(
     cx: &mut Cx,
 ) -> super::dial::DialHost {
     let pick = chooser_host(env, model, feed, platform, id).pick;
-    let hear: Option<super::dial::HearFn> = match hear {
-        super::dial::Hear::Sample => {
-            let (volume, ready) = {
-                let m = model.borrow();
-                (m.settings.volume, m.world.sample == Sample::Ready)
-            };
-            // Started now, inside the press (a browser starts sound only
-            // there); one already playing goes on.
-            let started = ready && platform.sample(true, volume, cx);
-            if started {
-                model.borrow_mut().world.sample = Sample::Playing;
-                send(model, feed, cx);
+    if hear == super::dial::Hear::Nothing {
+        return super::dial::DialHost { pick, hear: None };
+    }
+    let opened = levels(&model.borrow());
+    // A song sample playing gives way to the preview.
+    if model.borrow().world.sample == Sample::Playing {
+        platform.sample(false, opened.volume, cx);
+        model.borrow_mut().world.sample = Sample::Ready;
+        send(model, feed, cx);
+    }
+    // Started now, inside the press (a browser starts sound only there).
+    let scene = crate::state::sound_preview::mix();
+    platform.preview(Some(&scene), opened, cx);
+    let (m, p) = (model.clone(), platform.clone());
+    let hear: super::dial::HearFn = Rc::new(move |value: Option<usize>, cx: &mut Cx| match value {
+        Some(i) => {
+            let shown = crate::state::settings::slider_to_volume(i as f32 / 100.0);
+            let mut levels = levels(&m.borrow());
+            match hear {
+                super::dial::Hear::Volume => levels.volume = shown,
+                _ => levels.voice = shown,
             }
-            let (m, f, p) = (model.clone(), feed.clone(), platform.clone());
-            Some(Rc::new(move |value: Option<usize>, cx: &mut Cx| match value {
-                Some(i) => p.volume(crate::state::settings::slider_to_volume(i as f32 / 100.0)),
-                None => {
-                    // The volume kept (or not): the sample as it is.
-                    let volume = m.borrow().settings.volume;
-                    p.volume(volume);
-                    if started {
-                        p.sample(false, volume, cx);
-                        let mut mm = m.borrow_mut();
-                        if mm.world.sample == Sample::Playing {
-                            mm.world.sample = Sample::Ready;
-                        }
-                        drop(mm);
-                        send(&m, &f, cx);
-                    }
-                }
-            }))
+            p.volume(levels.volume);
+            p.preview_levels(levels);
         }
-        super::dial::Hear::Announcer => {
-            let (key, volume, share) = {
-                let s = &model.borrow().settings;
-                (s.announcer.clone(), s.volume, s.announcer_volume)
-            };
-            let Some(key) = key else {
-                return super::dial::DialHost { pick, hear: None };
-            };
-            let last = Rc::new(std::cell::Cell::new(f64::NEG_INFINITY));
-            if cx.in_gesture() {
-                platform.announce(&key, volume, share, cx);
-                last.set(cx.time());
-            }
-            let p = platform.clone();
-            Some(Rc::new(move |value: Option<usize>, cx: &mut Cx| {
-                if let Some(i) = value
-                    && cx.in_gesture()
-                    && cx.time() - last.get() >= ANNOUNCER_EVERY
-                {
-                    let share = crate::state::settings::slider_to_volume(i as f32 / 100.0);
-                    p.announce(&key, volume, share, cx);
-                    last.set(cx.time());
-                }
-            }))
+        None => {
+            // The value kept (or not): the volume as it is stored.
+            let levels = levels(&m.borrow());
+            p.preview(None, levels, cx);
+            p.volume(levels.volume);
         }
-        super::dial::Hear::Nothing => None,
-    };
-    super::dial::DialHost { pick, hear }
+    });
+    super::dial::DialHost {
+        pick,
+        hear: Some(hear),
+    }
 }
-
-/// The announcer's dial says a line at most this often (seconds), so
-/// that stepping it does not pile lines on each other.
-const ANNOUNCER_EVERY: f64 = 1.2;
 
 /// What Settings' cards show of each row's current choice (round ST2): its
 /// chooser's tile for it, made from the rows shown

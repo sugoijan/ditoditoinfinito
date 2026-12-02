@@ -918,7 +918,14 @@ impl OptionsScreen {
         if !foot.is_empty() && !matches!(o.kind, OptionKind::Actions(_)) {
             let mut f = env.text(&format!("{name}.Foot"), &foot, 11.0, 400, "Faint");
             look::ellipsized(&mut f, tw);
-            inner.push(left(f, tx, h - 14.0));
+            // A slider's track runs along the foot: its note above it
+            // (round PX-B: a volume's decibels were under its knob).
+            let y = if matches!(o.kind, OptionKind::Slider(_)) {
+                (h - 33.0).max(value_y + 20.0)
+            } else {
+                h - 14.0
+            };
+            inner.push(left(f, tx, y));
         }
         if o.changed() && o.also.is_none() {
             let mut dot = quad(&format!("{name}.Changed"), [7.0, 7.0], env.color("Accent"));

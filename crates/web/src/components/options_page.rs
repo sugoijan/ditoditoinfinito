@@ -391,6 +391,9 @@ impl Component for OptionsPage {
         crate::history::watch(None);
         stop_sample(&self.shared);
         self.shared.voice.borrow_mut().take();
+        // A preview playing stops with the page, however it is left.
+        ddi_ui::state::sound_preview::listen(None);
+        crate::sound_preview::stop();
         self.ui.destroy(&["options", "ui"]);
     }
 }
@@ -573,6 +576,38 @@ impl OptionsPlatform for Web {
         if let Some(p) = self.0.sample.borrow().as_ref() {
             p.set_volume(volume);
         }
+    }
+
+    /// The volumes' preview and a chooser's tiles' (round PX-B,
+    /// [`crate::sound_preview`]): its context made inside the press, as
+    /// the volume sample's; a pad's press on a page with no activation
+    /// yet plays nothing (nothing is heard, the picture rests).
+    fn preview(
+        &self,
+        scene: Option<&ddi_ui::state::sound_preview::Scene>,
+        levels: ddi_ui::state::sound_preview::Levels,
+        cx: &mut Cx,
+    ) -> bool {
+        use ddi_ui::state::sound_preview;
+        let Some(scene) = scene else {
+            sound_preview::listen(None);
+            crate::sound_preview::stop();
+            return false;
+        };
+        if (!cx.in_gesture() || cx.menu_from_pad()) && !crate::web::autoplay::may_start() {
+            return false;
+        }
+        // The song sample's context gives way.
+        stop_sample(&self.0);
+        let song = self.0.sample_song.borrow().clone();
+        let announcer = self.0.model.borrow().settings.announcer.clone();
+        let on = crate::sound_preview::start(scene.clone(), levels, song, announcer);
+        sound_preview::listen(Some(Rc::new(crate::sound_preview::heard)));
+        on
+    }
+
+    fn preview_levels(&self, levels: ddi_ui::state::sound_preview::Levels) {
+        crate::sound_preview::set_levels(levels);
     }
 
     /// A context made inside the press (as the volume sample's), the line
@@ -776,6 +811,10 @@ fn debug_into(shared: &Shared, obj: &js_sys::Object) {
         .into(),
     );
     set(&o, "playing", shared.sample.borrow().is_some().into());
+    // The sound preview (round PX-B): what its graph was given.
+    if let Ok(v) = js_sys::JSON::parse(&crate::sound_preview::debug().to_string()) {
+        set(&o, "preview", v);
+    }
     let skins = js_sys::Array::new();
     for (k, _) in &m.world.noteskins {
         skins.push(&k.as_str().into());
