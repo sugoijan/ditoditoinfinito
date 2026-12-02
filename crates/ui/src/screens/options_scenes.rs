@@ -627,10 +627,9 @@ fn press_mark(settings: &Settings, lane: usize) -> DrawFn {
         let arrow = share * w;
         let x = w * at + (lane as f32 - 1.5) * arrow - w / 2.0;
         let y = receptors * h - 0.72 * arrow - h / 2.0;
-        let (mut key, kw) = super::key_hint(env, "PressKey", &[cap], "", cx);
-        // Pushed, as the start prompt's diagram presses it, round its
-        // middle.
-        crate::look::call(&mut key, "xy", &[-kw / 2.0, 2.271 * 26.0 / 32.0]);
+        let (mut key, _) = super::key_hint(env, "PressKey", &[cap], "", cx);
+        // Pushed, as the start prompt's diagram presses it.
+        crate::look::call(&mut key, "y", &[2.271 * 26.0 / 32.0]);
         let mut size = super::frame("PressKeySize", vec![key]);
         crate::look::call(&mut size, "zoom", &[(arrow / 44.0).max(0.4)]);
         let mut f = super::frame("PressKeyAt", vec![size]);
