@@ -36,11 +36,17 @@ pub(super) struct SceneRun {
     cells: Vec<(wgpu::Texture, i64)>,
     /// A live strip's last frame drawn.
     last_frame: Option<i64>,
+    /// Whether the cells are a live strip's (`Some(true)`) or a still's.
+    strip_live: Option<bool>,
 }
 
 /// How long each frame of a live strip is shown, seconds of the clock:
 /// stepped slowly, a frame at a time.
 pub const STRIP_STEP: f64 = 0.4;
+
+/// How many frames before and after the still's a live strip steps
+/// through.
+const STRIP_AROUND: i64 = 3;
 
 impl FieldPreview {
     /// Draws `scene` into the texture, `size` pixels (a chooser's tile,
@@ -79,6 +85,7 @@ impl FieldPreview {
                 stepped: None,
                 cells: Vec::new(),
                 last_frame: None,
+                strip_live: None,
             });
         }
         if let Framing::Strip { frames, .. } = scene.framing {
@@ -265,12 +272,22 @@ impl FieldPreview {
         frames: u8,
         clock: Option<f64>,
     ) -> bool {
+        let n = usize::from(frames);
+        let cell = [(size[0] / u32::from(frames)).max(1), size[1]];
+        // Cells of another size (the card's still, then a tile's), or of
+        // the other kind (a still's, a live strip's), are drawn again.
+        if let Some(r) = self.scene.as_mut() {
+            let other_kind = r.strip_live.replace(clock.is_some()) != Some(clock.is_some());
+            let other_size = r.cells.iter().any(|(t, _)| [t.width(), t.height()] != cell);
+            if other_kind || other_size {
+                r.cells.clear();
+                r.last_frame = None;
+            }
+        }
         let Some(run) = self.scene.as_ref() else {
             return true;
         };
         let scene = run.scene.clone();
-        let n = usize::from(frames);
-        let cell = [(size[0] / u32::from(frames)).max(1), size[1]];
         let fps = scene.fps.max(1.0);
         // The frames' grid: the moment falls a third of a frame after the
         // one drawn closest to it, so that, without the snap, no frame
@@ -281,9 +298,12 @@ impl FieldPreview {
         // Which frame of the play the strip ends at now.
         let last = match clock {
             None => n as i64 - 1,
+            // Live: round the note's arrival, from a few frames before the
+            // still's to a few after (the note coming, on its receptor or
+            // not, gone), a frame of the play every step.
             Some(c) => {
-                let span = (scene.seconds() * fps).floor().max(n as f64) as i64;
-                n as i64 - 1 + ((c / STRIP_STEP).floor() as i64).rem_euclid(span - n as i64 + 1)
+                let around = STRIP_AROUND;
+                n as i64 - 1 - around + ((c / STRIP_STEP).floor() as i64).rem_euclid(2 * around + 1)
             }
         };
         // The frame to draw now, if any: a still's next cell, a live
@@ -323,19 +343,24 @@ impl FieldPreview {
             self.render_scene(device, queue, encoder, Some(&view), cell_size, &step, &scene);
             self.frames += 1;
             let r = self.scene.as_mut().expect("there");
+            // The last `n` drawn, in the order drawn (a live strip round
+            // its window again scrolls on).
             r.cells.push((texture, k));
-            r.cells.sort_by_key(|(_, k)| *k);
             if r.cells.len() > n {
                 r.cells.remove(0);
             }
             r.last_frame = Some(k);
         }
-        // The cells side by side, oldest at the left.
+        // The cells side by side, oldest at the left (a live strip's first
+        // cells, before `n` are drawn, at the right, the rest still
+        // empty).
         let r = self.scene.as_ref().expect("there");
         let Some(target) = self.target.texture() else {
             return true;
         };
+        let skip = n.saturating_sub(r.cells.len());
         for (i, (cell_texture, _)) in r.cells.iter().enumerate() {
+            let i = i + skip;
             encoder.copy_texture_to_texture(
                 cell_texture.as_image_copy(),
                 wgpu::TexelCopyTextureInfo {

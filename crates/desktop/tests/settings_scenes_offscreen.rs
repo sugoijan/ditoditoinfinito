@@ -122,11 +122,11 @@ fn every_scene_row_opens_its_scenes() {
                     let _ = std::fs::remove_dir_all(&dir);
                     std::fs::create_dir_all(&dir).expect("the clip's folder");
                     w.clip = Some((dir, 0));
-                    w.frames(&mut gpu, 90);
+                    w.frames(&mut gpu, 72);
                     for _ in 1..c.tiles.len() {
                         w.key(&mut gpu, "ArrowRight", "ArrowRight");
                         drawn(&mut gpu, &mut w);
-                        w.frames(&mut gpu, 90);
+                        w.frames(&mut gpu, 72);
                     }
                     w.clip = None;
                 }
