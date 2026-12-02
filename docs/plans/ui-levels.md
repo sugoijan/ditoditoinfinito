@@ -3711,6 +3711,7 @@ use a stronger look than the player's (the default "field and lines"
 over a bright picture is faint at tile size); and whether Dancing hand
 in Battle's On tile should be drawn larger, the hand behind the field
 being small and dim at that size, as in a stage.
+
 ## 29. Settings: sound seen as it is heard (round PX-D)
 
 The maintainer's second pass over the pictures (2026-12-02, the gallery of
