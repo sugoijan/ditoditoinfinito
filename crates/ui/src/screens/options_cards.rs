@@ -1222,7 +1222,12 @@ impl OptionsScreen {
         if let Some(Art::Still { lane: Some((_, caps)), .. }) = self.pics.art.get(&o.id) {
             // A lane's card: its keys or controls as the shortcut
             // indicators draw them, in its note's place (round PX-E).
-            out.extend(self.lane_keys(&name, caps, tx, w - tx - 10.0, 52.0, cx));
+            // Between its name and its buttons: at full size in a tall
+            // card, smaller where a card is short (upright).
+            let (top, bottom) = (26.0, by - 16.0);
+            let zoom = ((bottom - top) / 28.0).clamp(0.6, 1.0);
+            let y = (top + bottom).min(104.0) / 2.0;
+            out.extend(self.lane_keys(&name, caps, tx, w - tx - 10.0, y, zoom, cx));
         } else if !o.note.is_empty() {
             let mut n = env.text(&format!("{name}.Note"), &o.note, 12.0, 400, "Secondary");
             look::ellipsized(&mut n, w - tx - 10.0);
@@ -1234,7 +1239,7 @@ impl OptionsScreen {
     /// A lane's keys or controls `caps` from `x`, `width` at most, along
     /// `y` (their middle): as many as fit, the rest counted, or a word
     /// where none plays it.
-    fn lane_keys(&self, name: &str, caps: &[crate::keycaps::Keycap], x: f32, width: f32, y: f32, cx: &mut Cx) -> Vec<Actor> {
+    fn lane_keys(&self, name: &str, caps: &[crate::keycaps::Keycap], x: f32, width: f32, y: f32, zoom: f32, cx: &mut Cx) -> Vec<Actor> {
         let env = &self.env;
         let mut out = Vec::new();
         if caps.is_empty() {
@@ -1247,6 +1252,7 @@ impl OptionsScreen {
         // keys; fewer and the rest counted where they do not fit.
         for shown in (1..=caps.len()).rev() {
             let (mut hint, w) = super::super::key_hint(env, &format!("{name}.Keys"), &caps[..shown], "", cx);
+            let w = w * zoom;
             let rest = caps.len() - shown;
             let count = if rest > 0 { 28.0 } else { 0.0 };
             if w + count > width && shown > 1 {
@@ -1254,6 +1260,9 @@ impl OptionsScreen {
             }
             // A hint stands round its middle.
             call(&mut hint, "xy", &[x + w / 2.0, y]);
+            if zoom < 1.0 {
+                call(&mut hint, "zoom", &[zoom]);
+            }
             out.push(hint);
             if rest > 0 {
                 let mut t = env.text(&format!("{name}.KeysMore"), &m::lane_keys_more(rest as i64), 12.0, 600, "Secondary");
