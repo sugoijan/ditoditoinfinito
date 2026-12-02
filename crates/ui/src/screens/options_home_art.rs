@@ -251,7 +251,7 @@ fn battle(env: &Env, [w, h]: [f32; 2], cx: &mut Cx) -> Actor {
     let mut c = Vec::new();
     let field = |env: &Env, size: [f32; 2], cx: &mut Cx| -> Option<Actor> {
         let art = super::options_cards_art::switch("reverse", true)?;
-        Some((art.draw)(env, size, false, cx))
+        Some((art.draw?)(env, size, false, cx))
     };
     let life = |name: &str, width: f32, at: [f32; 2], share: f32, env: &Env| -> Vec<Actor> {
         let t = (width * 0.07).max(1.5);
