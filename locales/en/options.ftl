@@ -958,6 +958,16 @@ options-key-add = Add key
 options-key-clear = Clear
 options-key-description = Add key takes the next key you press for this lane (Escape cancels); a key plays one lane only.
 
+# A lane's card (a key's or a controller's): what shows in the place of
+# its keys where none plays the lane yet. Short: a card is about 150
+# pixels wide.
+options-lane-keys-none = Nothing set
+
+# A lane's card: the keys or buttons that did not fit beside the others,
+# counted (shown as "+2" after two keycaps).
+# $count (Number) - how many more
+options-lane-keys-more = +{ $count }
+
 options-fast-pad-poll = Poll every millisecond
 options-fast-pad-poll-description = Polls controllers every millisecond during play: smoother timing, more CPU.
 

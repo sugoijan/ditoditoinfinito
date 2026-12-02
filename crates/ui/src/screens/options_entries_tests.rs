@@ -242,6 +242,22 @@ impl Drawings {
                     digest(&text)
                 )
             }
+            Some(CardPicture::Lane {
+                picture,
+                natural,
+                source,
+                crop,
+                caps,
+            }) => {
+                let p = self.picture(&format!("{name}.card"), &picture, natural);
+                let caps: Vec<String> = caps.iter().map(|c| c.label()).collect();
+                format!(
+                    "lane {source} {} {} {p} [{}]",
+                    rounded(&format!("{natural:?}")),
+                    rounded(&format!("{crop:?}")),
+                    caps.join(" ")
+                )
+            }
             Some(CardPicture::Switch { art, on }) => {
                 for side in [false, true] {
                     let Some(draw) = super::options_cards_art::side(art, side) else {

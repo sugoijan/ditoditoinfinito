@@ -115,6 +115,10 @@ pub(super) enum Art {
         still: Box<Still>,
         over: Option<DrawFn>,
         natural: [f32; 2],
+        /// A lane's binding card's cut of the still (round PX-E: one still
+        /// of a layout's receptors for all its lanes' cards), and the keys
+        /// or controls shown in place of its note.
+        lane: Option<([f32; 4], Rc<Vec<crate::keycaps::Keycap>>)>,
     },
     /// A drawing of the 2D pass at the picture's size (the chooser's own,
     /// or what a switch adds), `on` false where it is to show faded and
@@ -184,6 +188,11 @@ fn switch_art(art: super::super::options_cards_art::SwitchArt, on: bool) -> Opti
 }
 
 /// A card's still's source: one a row.
+/// Whether row `id` binds one lane (its card a lane's, round PX-E).
+fn is_lane(id: &str) -> bool {
+    id.starts_with("keys.lane.") || id.strip_prefix("pad.").is_some_and(|r| r.contains(".lane."))
+}
+
 fn source(id: &str) -> String {
     format!("card-still/{id}")
 }
@@ -576,6 +585,7 @@ impl OptionsScreen {
                         still: Box::new(sp.request(source(id), [0, 0], false)),
                         over,
                         natural,
+                        lane: None,
                     })
                 }
                 _ => None,
@@ -590,7 +600,7 @@ impl OptionsScreen {
         let picture = self
             .pictures
             .as_ref()
-            .filter(|_| self.data.choosers.contains(&o.id) || o.id == super::CALIBRATE)
+            .filter(|_| self.data.choosers.contains(&o.id) || o.id == super::CALIBRATE || is_lane(&o.id))
             .and_then(|f| f(&o.id, &self.data.sections));
         let still = |id: &str, sp: chooser::StillPicture, natural: [f32; 2]| {
             let over = sp.over.clone();
@@ -598,6 +608,7 @@ impl OptionsScreen {
                 still: Box::new(sp.request(source(id), [0, 0], false)),
                 over,
                 natural,
+                lane: None,
             }
         };
         match picture {
@@ -611,6 +622,21 @@ impl OptionsScreen {
                 }),
             },
             Some(CardPicture::Switch { art, on }) => switch_art(art, on),
+            Some(CardPicture::Lane {
+                picture,
+                natural,
+                source: shared,
+                crop,
+                caps,
+            }) => match picture {
+                Picture::Still(sp) => Some(Art::Still {
+                    still: Box::new(sp.request(source(&shared), [0, 0], false)),
+                    over: None,
+                    natural,
+                    lane: Some((crop, Rc::new(caps))),
+                }),
+                _ => None,
+            },
             Some(CardPicture::Dial {
                 picture,
                 value,
@@ -763,7 +789,12 @@ impl OptionsScreen {
         let grid = self.grid();
         for i in 0..self.options().len() {
             let id = self.options()[i].id.clone();
-            if !came.contains(&source(&id)) {
+            // Its still's (a lane's card's is its layout's, shared).
+            let own = match self.pics.art.get(&id) {
+                Some(Art::Still { still, .. }) => still.source.clone(),
+                _ => source(&id),
+            };
+            if !came.contains(&own) {
                 continue;
             }
             let Some(place) = grid.places.get(i).copied().flatten() else {
@@ -960,10 +991,10 @@ impl OptionsScreen {
         match &o.kind {
             // A card read alone (round ST3) shows no buttons to press.
             OptionKind::Actions(_) if o.locked => {
-                inner.extend(self.card_buttons(i, o, &[], [w, h], tx));
+                inner.extend(self.card_buttons(i, o, &[], [w, h], tx, cx));
             }
             OptionKind::Actions(buttons) => {
-                inner.extend(self.card_buttons(i, o, buttons, [w, h], tx));
+                inner.extend(self.card_buttons(i, o, buttons, [w, h], tx, cx));
             }
             kind => {
                 let numbers =
@@ -1027,12 +1058,15 @@ impl OptionsScreen {
         call(&mut ground, "cornerradius", &[6.0]);
         parts.push(ground);
         match art {
-            Art::Still { still, over, natural } => {
+            Art::Still { still, over, natural, lane } => {
                 if self.pics.shown.contains(&still.source) {
-                    // The chooser's picture, whole, as large as fits.
-                    let k = (pw / natural[0]).min(ph / natural[1]);
-                    let fit = [natural[0] * k, natural[1] * k];
-                    let (p, over) = chooser::still_drawn(
+                    // The chooser's picture, whole, as large as fits (a
+                    // lane's cut of it, for a lane's card).
+                    let cut = lane.as_ref().map(|(crop, _)| [natural[0] * (crop[2] - crop[0]), natural[1] * (crop[3] - crop[1])]);
+                    let shown = cut.unwrap_or(*natural);
+                    let k = (pw / shown[0]).min(ph / shown[1]);
+                    let fit = [shown[0] * k, shown[1] * k];
+                    let (mut p, over) = chooser::still_drawn(
                         env,
                         &still.source,
                         fit,
@@ -1041,6 +1075,11 @@ impl OptionsScreen {
                         over.as_ref(),
                         cx,
                     );
+                    if let Some((crop, _)) = lane
+                        && let ddi_actor::Kind::Sprite(sprite) = &mut p.kind
+                    {
+                        sprite.custom = Some(*crop);
+                    }
                     parts.push(p);
                     parts.extend(over);
                 } else {
@@ -1152,7 +1191,7 @@ impl OptionsScreen {
 
     /// An action card's buttons along its foot, the one lit as minus and
     /// plus choose (focused), and its note above them.
-    fn card_buttons(&self, i: usize, o: &OptionDef, buttons: &[String], [w, h]: [f32; 2], tx: f32) -> Vec<Actor> {
+    fn card_buttons(&self, i: usize, o: &OptionDef, buttons: &[String], [w, h]: [f32; 2], tx: f32, cx: &mut Cx) -> Vec<Actor> {
         let env = &self.env;
         let name = card_name(i);
         let mut out = Vec::new();
@@ -1164,7 +1203,8 @@ impl OptionsScreen {
             .iter()
             .map(|b| look::mono_width(b, 13.0) + 20.0)
             .collect();
-        let room = w - 20.0 - 6.0 * buttons.len().saturating_sub(1) as f32;
+        // Beside the picture where there is one.
+        let room = w - tx.max(10.0) - 10.0 - 6.0 * buttons.len().saturating_sub(1) as f32;
         let total: f32 = natural.iter().sum();
         let k = if total > room { room / total } else { 1.0 };
         for (j, b) in buttons.iter().enumerate().rev() {
@@ -1181,10 +1221,48 @@ impl OptionsScreen {
             out.push(a);
             bx -= bw + 6.0;
         }
-        if !o.note.is_empty() {
+        if let Some(Art::Still { lane: Some((_, caps)), .. }) = self.pics.art.get(&o.id) {
+            // A lane's card: its keys or controls as the shortcut
+            // indicators draw them, in its note's place (round PX-E).
+            out.extend(self.lane_keys(&name, caps, tx, w - tx - 10.0, 52.0, cx));
+        } else if !o.note.is_empty() {
             let mut n = env.text(&format!("{name}.Note"), &o.note, 12.0, 400, "Secondary");
             look::ellipsized(&mut n, w - tx - 10.0);
             out.push(left(n, tx, 52.0));
+        }
+        out
+    }
+
+    /// A lane's keys or controls `caps` from `x`, `width` at most, along
+    /// `y` (their middle): as many as fit, the rest counted, or a word
+    /// where none plays it.
+    fn lane_keys(&self, name: &str, caps: &[crate::keycaps::Keycap], x: f32, width: f32, y: f32, cx: &mut Cx) -> Vec<Actor> {
+        let env = &self.env;
+        let mut out = Vec::new();
+        if caps.is_empty() {
+            let mut t = env.text(&format!("{name}.Keys"), &m::lane_keys_none(), 12.0, 400, "Faint");
+            look::ellipsized(&mut t, width);
+            out.push(left(t, x, y));
+            return out;
+        }
+        // All of them on one hint, as the footer's shortcuts set several
+        // keys; fewer and the rest counted where they do not fit.
+        for shown in (1..=caps.len()).rev() {
+            let (mut hint, w) = super::super::key_hint(env, &format!("{name}.Keys"), &caps[..shown], "", cx);
+            let rest = caps.len() - shown;
+            let count = if rest > 0 { 28.0 } else { 0.0 };
+            if w + count > width && shown > 1 {
+                continue;
+            }
+            // A hint stands round its middle.
+            call(&mut hint, "xy", &[x + w / 2.0, y]);
+            out.push(hint);
+            if rest > 0 {
+                let mut t = env.text(&format!("{name}.KeysMore"), &m::lane_keys_more(rest as i64), 12.0, 600, "Secondary");
+                look::ellipsized(&mut t, count);
+                out.push(left(t, x + w + 4.0, y));
+            }
+            break;
         }
         out
     }

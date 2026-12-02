@@ -2429,6 +2429,47 @@ impl OptionsModel {
         buttons
     }
 
+    /// A lane's binding card's picture (round PX-E): for `keys.lane.<n>`
+    /// and a controller's `pad.<j>.lane.<n>`, the layout the lane is
+    /// drawn on (Bindings for's), the lane in it, and the keys or
+    /// controls that play it, as the shortcut indicators draw them.
+    pub(crate) fn lane_binding(&self, id: &str) -> Option<(Layout, usize, Vec<crate::keycaps::Keycap>)> {
+        use crate::keycaps::Keycap;
+        let layout = &self.bind_layout;
+        if let Some(lane) = id.strip_prefix("keys.lane.") {
+            let lane: usize = lane.parse().ok()?;
+            let keys = self.settings.controls.keyboard(layout);
+            let caps = keys.get(lane)?.iter().map(|c| super::prompt_controls::keycap(c)).collect();
+            return Some((layout.clone(), lane, caps));
+        }
+        let (j, row) = id.strip_prefix("pad.")?.split_once(".lane.")?;
+        let (j, row): (usize, usize) = (j.parse().ok()?, row.parse().ok()?);
+        let (pid, standard, count) = self.pads().into_iter().nth(j)?;
+        let pads = self.pads_with(&pid, standard, count);
+        let device = pads.iter().find(|p| p.id == pid)?;
+        let style = self.settings.controller_styles.get(&pid).copied().unwrap_or_default();
+        let family = crate::controller_hints::presentation(device, style);
+        // As `pad_rows` lists them: a one-pad controller's rows its pad's
+        // lanes, in order.
+        let (lane, table) = match self.pad_use(&pid, &pads) {
+            PadUse::OnePad { pad, single } => (layout.lanes_of_pad(pad).nth(row)?, single),
+            PadUse::Table { table, .. } => (row, table),
+            PadUse::Unused => (row, Vec::new()),
+        };
+        if lane >= layout.lanes.len() {
+            return None;
+        }
+        let caps = table
+            .get(row)
+            .map(|cs| {
+                cs.iter()
+                    .map(|c| Keycap::Controller(crate::controller_hints::Cap::control(device, family, c)))
+                    .collect()
+            })
+            .unwrap_or_default();
+        Some((layout.clone(), lane, caps))
+    }
+
     /// A controller's lane rows' buttons: one more control (while it is
     /// connected) and Clear, or none where it plays one pad of the
     /// layout with its bindings of the one-pad layout (changed there).
@@ -4629,6 +4670,48 @@ mod tests {
         );
         m.set_announcers_kept(&[built_in()], false);
         m
+    }
+
+    /// A lane's binding card (round PX-E): every row binding one lane, the
+    /// keyboard's and a controller's, names its lane on Bindings for's
+    /// layout and what plays it, as the rows list them; nothing else does.
+    #[test]
+    fn a_lanes_card_has_its_lane_and_what_plays_it() {
+        use crate::keycaps::Keycap;
+        let m = model();
+        let data = m.data();
+        let lanes: Vec<&str> = data
+            .sections
+            .iter()
+            .flat_map(|s| &s.options)
+            .map(|o| o.id.as_str())
+            .filter(|id| m.lane_binding(id).is_some())
+            .collect();
+        assert_eq!(
+            lanes,
+            [
+                "keys.lane.0", "keys.lane.1", "keys.lane.2", "keys.lane.3",
+                "pad.0.lane.0", "pad.0.lane.1", "pad.0.lane.2", "pad.0.lane.3"
+            ]
+        );
+        let (layout, lane, caps) = m.lane_binding("keys.lane.0").unwrap();
+        assert_eq!((layout.id.as_str(), lane), ("dance-single", 0));
+        let keys = m.settings.controls.keyboard(&layout);
+        assert_eq!(caps.len(), keys[0].len());
+        assert!(caps.iter().all(|c| !matches!(c, Keycap::Controller(_))));
+        let (_, lane, caps) = m.lane_binding("pad.0.lane.3").unwrap();
+        assert_eq!(lane, 3);
+        assert!(!caps.is_empty() && caps.iter().all(|c| matches!(c, Keycap::Controller(_))));
+        // Its card: the layout's receptors cut to the lane.
+        let Some(super::super::options::CardPicture::Lane { source, crop, natural, .. }) =
+            super::super::options_choosers::card(&m, "keys.lane.2", &data.sections)
+        else {
+            panic!("a lane's card");
+        };
+        assert_eq!(source, "lanes.dance-single");
+        assert_eq!(crop, [0.5, 0.0, 0.75, 1.0]);
+        assert_eq!(natural, [256.0, 64.0]);
+        assert!(m.lane_binding("keys.lane.4").is_none() && m.lane_binding("pad.9.lane.0").is_none());
     }
 
     /// The built-in announcer as the shells keep it: its two voices, its

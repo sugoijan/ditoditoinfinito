@@ -240,6 +240,10 @@ pub fn card(model: &OptionsModel, id: &str, sections: &[OptionSection]) -> Optio
     if id.starts_with("home.") {
         return super::options_home_art::home_still(model, id);
     }
+    // A lane's binding card (round PX-E).
+    if let Some((layout, lane, caps)) = model.lane_binding(id) {
+        return Some(lane_card(model, &layout, lane, caps));
+    }
     let kind = kind(model, id)?;
     // The rows it reads, in the order shown (a second showing too).
     let ids = reads(kind, id);
@@ -916,6 +920,36 @@ fn phrase(id: &str) -> Vec<Note> {
 const PHRASE_PICTURE: [f32; 2] = [270.0, 380.0];
 /// An Arrows tile's and a Note colors tile's.
 pub(super) const ARROWS_PICTURE: [f32; 2] = [220.0, 330.0];
+
+/// A lane's binding card's picture (round PX-E): the receptors of
+/// `layout` in the player's skin for it, turned as the play turns them,
+/// with no notes (one still a layout, its lanes' cards each cutting out
+/// its own), and the keys or controls `caps` that play lane `lane`.
+fn lane_card(model: &OptionsModel, layout: &ddi_chart::Layout, lane: usize, caps: Vec<crate::keycaps::Keycap>) -> CardPicture {
+    const CELL: f32 = 64.0;
+    let n = layout.lanes.len().max(1);
+    let mut settings = model.settings.clone();
+    settings.style = layout.id.clone();
+    settings.reverse = false;
+    plain_notes(&mut settings);
+    let phrase = ddi_engine::demo::Phrase {
+        notes: Vec::new(),
+        lane: 1.0 / n as f32,
+        receptors: 0.5,
+        lead: 1.0,
+        beat: 1.0,
+        period: None,
+    };
+    let picture = StillPicture::field_alone(settings, phrase, None);
+    let u = |l: usize| l as f32 / n as f32;
+    CardPicture::Lane {
+        picture,
+        natural: [CELL * n as f32, CELL],
+        source: format!("lanes.{}", layout.id),
+        crop: [u(lane), 0.0, u(lane + 1), 1.0],
+        caps,
+    }
+}
 
 /// The showcase of the notes in `settings`' skin (the Arrows chooser's
 /// tiles, Look's home tile), the field alone, `picture` big, on the

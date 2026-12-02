@@ -88,6 +88,17 @@ pub enum CardPicture {
         art: super::options_cards_art::SwitchArt,
         on: bool,
     },
+    /// A lane's binding card (round PX-E): a still of the layout's
+    /// receptors (`natural` big, shared by its lanes' cards as `source`),
+    /// the lane's cut of it (`crop`, as a sprite's `[u0, v0, u1, v1]`),
+    /// and the keys or controls that play it.
+    Lane {
+        picture: super::chooser::Picture,
+        natural: [f32; 2],
+        source: String,
+        crop: [f32; 4],
+        caps: Vec<crate::keycaps::Keycap>,
+    },
     /// A dial's picture of `value`, at its natural size (round ST4).
     Dial {
         picture: super::dial::DialPicture,
