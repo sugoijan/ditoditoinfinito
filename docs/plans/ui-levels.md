@@ -3711,3 +3711,167 @@ use a stronger look than the player's (the default "field and lines"
 over a bright picture is faint at tile size); and whether Dancing hand
 in Battle's On tile should be drawn larger, the hand behind the field
 being small and dim at that size, as in a stage.
+## 29. Settings: sound seen as it is heard (round PX-D)
+
+The maintainer's second pass over the pictures (2026-12-02, the gallery of
+`de7eea83`) on Sound: the volumes' waveform "moves in a way that's not
+obvious what the audio at the current instant should be … what I had in
+mind was to show the frequency waveform at the current instant as
+vertical lines centered at the neutral horizontal line … interpolate the
+lines of the bgm and the announcer so they never overlap … even show the
+maximal outline"; Assist clap and Mine sound "can't be only the context
+… a narrow horizontal strip below the rendered gameplay … the Off would
+show and sound no clap, and the On would show the clap when it is played
+(as well as sound it)"; Calibration a picture of what it puts right; and
+a known device's Forget in its own card.
+
+**The spectrum of the instant** (`ddi_ui::screens::options_spectrum`,
+`sound_preview::Analysis`). What plays is PX-B's, unchanged. The picture
+is now one vertical line a frequency band, 24 bands from 40 Hz to
+16 kHz on a logarithmic scale (`sound_preview::BANDS`, `band_edges`),
+each centered on the middle line and as tall as its band is loud now on
+a 60 dB scale tilted 3 dB an octave about 1 kHz (so that music reads
+level across), the music's lines (Accent) and the voice's (Gold)
+interleaved, a slot each, so neither hides the other. Each source's
+spectrum is the Hann-windowed transform (`ddi_library::fft::RealFft`,
+2048 points above 32 kHz, else 1024) of its own samples, which the waves
+now keep per track (`Waves::samples`, mono, at the gain each sound was
+given), centered on the second heard (the audio clock less the output's
+latency) and scaled by the level it is heard at: Volume moves every
+line, Announcer volume the voice's alone; muted, or with nothing heard
+(the browser refused, still decoding), every line rests flat as a dot.
+Nothing travels: a frame draws the instant.
+
+The **peaks' outline**: over the lines, each source's loudest per band
+over the last 1.5 s, falling 0.7 of the height a second, drawn as a soft
+mirrored body and a curve along each edge (`ddi_actor::curve`), only
+where it rises off the middle line. Kept (`options_spectrum::set_outline`
+draws without it for the comparison): without it a short sound (a clap
+is 120 ms) is gone between two looks, and the music's lines flicker with
+the beat; with it each source's shape of the last moment stays readable
+while the lines show the instant. It is computed from hops 20 ms apart
+over the window, each transform made once and kept (`Hops`), so that a
+held second always draws the same picture and nothing depends on the
+frames before.
+
+Costs (`spectrum_cost`, release): 0.14 ms a frame for two sources, the
+first frame 5.4 ms (every hop of the peaks' window). No allocation a
+frame: the transform's buffers, the hops' ring and the bands are kept.
+While the pictures come, a dial's or a chooser's opening has one or two
+frames of 133–184 ms in headless Chrome and Firefox and 52–115 ms on
+desktop offscreen in a test build (the session's first scene still, as
+in rounds PX-A and PX-B); then frames at the display's rate (p95
+16.7 ms in Chrome, 10.6 ms in Firefox). Not met: no frame over 50 ms.
+
+**The sentence**, both shells: Volume's "Music plays at this volume
+while this is open, the announcer speaking over it." and Announcer
+volume's sentences are said only while the preview is heard (Volume at
+0 still says "No sound at all.") (`sound_preview::heard`), so a refused first press
+(a controller's on the web) says nothing false; the dial refreshes its
+sentence once the sound comes or goes.
+
+**Assist clap and Mine sound** (`options_sounds.rs`). Each tile is PX-A's
+scene with a strip along its bottom (a fifth of its height, opaque, the
+field ending at its edge): the same
+lines, the music in Accent and the row's sound in the text color. The
+focused tile is heard: the sample song (Beatucada, 122 BPM,
+`SAMPLE_BPM`; desktop's `the_sample_song_keeps_the_scenes_tempo` holds
+its preview to a bar line and that tempo for four bars) from as far
+into a bar as the picture's moment is into the scene's
+(`Scene::music_from`, new: seconds from the preview's start, which each
+shell adds), four of the scene's loops a loop of the sound (a bar each),
+and on the On tile the game's own clap (`ddi_session::sounds::clap`) on
+every row the scene's play hits, or its mine sound where it steps on
+the mine (`ScenePlay::sounds`, `options_scenes::scene_sounds`), at
+Volume. The Off tile plays the music alone and its strip shows no
+sound, there being none. The live tiles' clock is the second heard
+(`options_sounds::clock`, set by the chooser as its stills' clock), so
+the notes and their presses follow the audio clock; nothing heard, the
+tiles stand at their moment. The tiles not heard and the card draw a
+still strip (a still spectrum of music and, On, the sound's shape,
+`options_spectrum::still_bands`). PX-B's rules hold: started in the
+press that moved the focus or opened the chooser, stopped however it
+closes, never on the start menu, at Volume, silent and resting where a
+browser refuses; the card plays nothing.
+
+**Calibration's picture** (`options_calibration.rs`). Three things that
+should happen at one instant, on one time axis 250 ms wide, a white
+line at the instant the game's clock says (the critical line), each
+a little off it with a gold mark from the line to its moment:
+
+- the picture: a note reaching its receptor in the player's skin, a
+  scene played by the engine and drawn by the field preview (only its
+  lane shown), 35 ms early;
+- the sound: calibration's own click (`ddi_session::calibration::click`,
+  copied as `options_calibration::click` and held equal by the session's
+  test) as the chart editor's audio view draws a waveform, each column
+  its loudest span (`Editor.Audio.Wave`) and its mean (`Editor.Audio.Rms`),
+  55 ms late;
+- the press: the lane's key (Down) as the footer's caps draw it, down
+  as the start prompt's diagram presses it, 20 ms late.
+
+Two forms: the still (`still`, the card's: each one at its moment), and
+the animation (`animated`: a beat at a quarter speed, the note coming
+up, a cursor sweeping the axis, the waveform drawn as it is reached,
+the key going down, each mark lit as it comes and the line as the cursor
+crosses it). The card carries the still: a card is a still in Settings,
+and the animation reads only large. A moving card on focus is the
+maintainer's to decide (it would cost the field preview's live tile on
+the section's page).
+
+**Forget in a known device's dial.** A known output's or display's
+offset dial (`profile.<kind>.<n>`) has a button of its own under its
+number (`DialSpec::action`, `DialAction`, `DialHost::act`: the words
+and line Forget had), between the track and Done for keys and a
+controller (Up from the track), pressed by touch; it closes the dial
+and does what the Forget card did (`forget.<kind>.<n>`'s action,
+`options_dials::forget_of`). The separate Forget cards went (the rows'
+record loses their eight lines). The Default offsets have nothing to
+forget and are as they were.
+
+**Tests.** `ddi-ui`: `the_waves_keep_each_tracks_samples`,
+`a_tone_shows_in_its_band`, `a_short_sound_leaves_a_falling_peak`,
+`what_is_heard_may_be_held_at_a_second`, `a_still_spectrum_follows_its_gain`,
+`a_tiles_sound_falls_where_its_picture_makes_it`,
+`the_three_fall_off_the_line_in_order`, `a_known_devices_dial_forgets_it`,
+`the_default_offsets_have_no_forget`; `ddi-session`:
+`the_settings_picture_draws_this_click`; desktop's
+`settings_sound_offscreen`: the volumes' dials (the peaks drawn, none
+muted), `the_clap_and_mine_tiles_play_their_scenes` (each cue given to
+the mixer at the scene's second, Off without one, the clock the second
+heard, the strip's peaks, stopped), `the_sample_song_keeps_the_scenes_tempo`,
+`calibration_pictures` (both forms, their frames' times); the web walks
+(`target/scratch/mp/px/d/walks/`) in Chrome, Chrome under the
+user-activation autoplay policy and Firefox: each cue given to the graph
+at its scene's second, Off without one, stopped on close, the sentences,
+Forget pressed. The gallery's export holds what is heard at a second
+(`sound_preview::hold_at`, TESTS AND TOOLS ONLY), takes in what the
+platform's threads found each frame as the window does (the announcers:
+the volumes' line, the announcer's rows) and seeds one known output and
+one display; `DDI_GALLERY_LANG=ja` draws it in another language.
+
+**Nobody has heard it.** What was proven is what desktop's mixer and the
+web's graph were given, when and at which gains, against the scenes'
+own seconds, and what the pictures read back.
+
+Not proven: a browser that refuses the first press. Headless Chrome
+counted the fake pad's press as a user activation, so its sound played;
+the sentence follows what is heard either way.
+
+**Choices made where the brief left them.**
+
+- The outline kept, for the reason above.
+- 24 bands from 40 Hz to 16 kHz; a 60 dB scale tilted 3 dB an octave.
+- The calibration's offsets: the picture 35 ms early, the sound 55 ms
+  late, the press 20 ms late, on 250 ms; the note in the Down lane.
+- The strip's sound in the text color (white), so that a clap reads
+  over the music's accent.
+
+**Questions.**
+
+- Should the Calibration card move while focused (the animation)? It
+  would cost a live field preview on the section's page.
+- Should the small offsets be labeled in milliseconds in the picture
+  (new messages)?
+- The Default offsets' dials have no picture of their own; the
+  maintainer liked them as they are, so none was added.

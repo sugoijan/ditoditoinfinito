@@ -618,14 +618,23 @@ Rust and the browser are implementation details, not advertised features.
   it live, the number, a sentence and a track with stops, Left and Right
   its step, Shift, minus and plus, a pad's triggers by one, Enter keeping
   it, Back nothing; the volumes' dials, round PX-B, playing music with
-  the announcer over it at the level shown, its waveform as heard drawn
-  in curves, `options_shell::dial_host` over `state/sound_preview.rs`:
+  the announcer over it at the level shown, since round PX-D its
+  spectrum of the instant heard, a line a band, the music's and the
+  voice's interleaved, each source's peaks a curve over them
+  (`options_spectrum.rs`, `sound_preview::Analysis`),
+  `options_shell::dial_host` over `state/sound_preview.rs`:
   a scene's loop and its cues (a line, the clap, the mine sound) each
   shell plays on its audio clock, `OptionsPlatform::preview`, desktop's
   `preview/mix.rs`, the web's `sound_preview.rs`
   (`__DDI_DEBUG.options.preview`), and what is heard of it,
-  `sound_preview::heard`; a chooser's tiles' the same through
-  `chooser::Host::sound` and `options_sounds.rs`, no row's yet; an
+  `sound_preview::heard` (`hold_at` for the gallery, TESTS AND TOOLS
+  ONLY); a chooser's tiles' the same through `chooser::Host::sound` and
+  `options_sounds.rs`: Assist clap's and Mine sound's focused tile its
+  scene's music with the clap or the mine sound where its play makes
+  them, the tiles moving on the second heard and a strip of the same
+  spectrum under each (round PX-D); a known device's offset dial its
+  Forget, `DialSpec::action`; Calibration's card three offsets from one
+  instant, `options_calibration.rs`; an
   On/Off row's two tiles, each its
   side's drawing and line, `options_cards_art::switch`,
   `options_switch_art.rs`, or, for a row about what a play looks like,
