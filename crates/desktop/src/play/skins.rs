@@ -468,6 +468,9 @@ pub struct Read {
     record_failures: bool,
     sizes: ProbeSizes,
     decoded: HashMap<(usize, String), Rgba>,
+    /// Their pixels' hashes, made on the threads that decoded them
+    /// (`ddi_noteskin::report::pixels_hash`).
+    pixels_hashes: HashMap<(usize, String), u64>,
     /// Parts' documents drawn, each once.
     documents: SameDocuments,
     pixels: u64,
@@ -562,6 +565,7 @@ fn read_inner(
         record_failures,
         sizes,
         decoded: HashMap::new(),
+        pixels_hashes: HashMap::new(),
         documents: SameDocuments::default(),
         pixels: 0,
         report: ImageReport::default(),
@@ -700,7 +704,11 @@ impl Read {
                                 .unwrap_or_default();
                             let result = bytes
                                 .map_err(|e| e.to_string())
-                                .and_then(|b| decode_kept(owner, &hash, &b, svg));
+                                .and_then(|b| decode_kept(owner, &hash, &b, svg))
+                                .map(|(rgba, size)| {
+                                    let pixels = ddi_noteskin::report::pixels_hash(rgba.size, &rgba.data);
+                                    (rgba, size, pixels)
+                                });
                             out.push((n, hash, result));
                         }
                     })
@@ -717,11 +725,12 @@ impl Read {
             let cost = &mut self.report.images[*at];
             cost.hash = hash;
             match result {
-                Ok((rgba, size)) => {
+                Ok((rgba, size, pixels)) => {
                     cost.own = size;
                     cost.decoded = (rgba.size[0], rgba.size[1]);
                     cost.outcome = Outcome::Kept;
                     self.sizes.sizes.insert((*i, path.clone()), size);
+                    self.pixels_hashes.insert((*i, path.clone()), pixels);
                     self.decoded.insert((*i, path.clone()), rgba);
                 }
                 Err(e) => {
@@ -870,7 +879,28 @@ async fn build_in(mut r: Read, layout: &Layout, pause: Option<&mut Pause>) -> Op
         return None;
     };
     let (mut images, same) = play.take_images(&mut r.decoded, &r.documents.same);
-    share_images(&mut play, &mut images, &r.names, &mut r.report, same);
+    // Each image's pixels' hash as its reading thread made it (round
+    // PX-C: hashing 60 Mpx here held the window's thread 40 to 70 ms in
+    // one turn); made here for any it did not.
+    let hashes: Vec<Option<u64>> = play
+        .texture_keys()
+        .iter()
+        .map(|k| match k {
+            ddi_noteskin::build::TextureKey::Skin {
+                dir: ddi_noteskin::Dir::Folder(f),
+                path,
+            } => {
+                let key = (*f, path.clone());
+                let source = match r.documents.same.get(&key) {
+                    Some(first) => (key.0, first.clone()),
+                    None => key,
+                };
+                r.pixels_hashes.get(&source).copied()
+            }
+            _ => None,
+        })
+        .collect();
+    share_images(&mut play, &mut images, &hashes, &r.names, &mut r.report, same);
     for n in &play.notes {
         eprintln!("noteskin {}: {n}", r.name);
     }
@@ -892,6 +922,7 @@ async fn build_in(mut r: Read, layout: &Layout, pause: Option<&mut Pause>) -> Op
 fn share_images(
     play: &mut NoteskinPlay,
     images: &mut [Option<Rgba>],
+    hashes: &[Option<u64>],
     names: &[String],
     report: &mut ImageReport,
     same: Vec<(usize, usize)>,
@@ -901,7 +932,13 @@ fn share_images(
     let pixels = play.share_textures(
         |i| {
             let image = images.get(i)?.as_ref()?;
-            Some(ddi_noteskin::report::pixels_hash(image.size, &image.data))
+            Some(
+                hashes
+                    .get(i)
+                    .copied()
+                    .flatten()
+                    .unwrap_or_else(|| ddi_noteskin::report::pixels_hash(image.size, &image.data)),
+            )
         },
         |a, b| match (&images[a], &images[b]) {
             (Some(a), Some(b)) => a.size == b.size && a.data == b.data,

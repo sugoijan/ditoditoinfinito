@@ -40,6 +40,7 @@ pub mod field_preview;
 pub mod generative;
 
 pub mod hand;
+pub mod hand_scene;
 pub mod opponents;
 pub mod play_pointers;
 pub mod play_view;

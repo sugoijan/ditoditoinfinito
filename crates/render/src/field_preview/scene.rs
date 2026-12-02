@@ -40,6 +40,17 @@ pub(super) struct SceneRun {
     strip_live: Option<bool>,
 }
 
+/// What a shell puts beside a scene ([`FieldPreview::draw_scene_with`]):
+/// given the renderer, the device, the frame's encoder, the field's
+/// geometry in the picture and the play's frame.
+pub type SceneExtras<'a> = &'a mut dyn FnMut(
+    &mut crate::Renderer,
+    &wgpu::Device,
+    &mut wgpu::CommandEncoder,
+    &FieldGeometry,
+    &ddi_engine::frame::Frame,
+);
+
 /// How long each frame of a live strip is shown, seconds of the clock:
 /// stepped slowly, a frame at a time.
 pub const STRIP_STEP: f64 = 0.4;
@@ -63,10 +74,30 @@ impl FieldPreview {
         scene: &Scene,
         clock: Option<f64>,
     ) -> bool {
+        self.draw_scene_with(device, queue, encoder, size, scene, clock, &mut |_, _, _, _, _| {})
+    }
+
+    /// [`FieldPreview::draw_scene`], `extras` putting beside the scene
+    /// what the shell draws of it (round PX-C) once its frame is stepped
+    /// and before it is drawn: the dancing hand as the field's underlay,
+    /// the opponents' miniatures ([`SceneExtras`]). Neither stays for the
+    /// next picture.
+    #[allow(clippy::too_many_arguments)]
+    pub fn draw_scene_with(
+        &mut self,
+        device: &wgpu::Device,
+        queue: &wgpu::Queue,
+        encoder: &mut wgpu::CommandEncoder,
+        size: [u32; 2],
+        scene: &Scene,
+        clock: Option<f64>,
+        extras: SceneExtras,
+    ) -> bool {
         let limit = device.limits().max_texture_dimension_2d;
         let size = size.map(|v| v.clamp(1, limit));
         self.target.ensure(device, "ddi-field-preview", size, FORMAT);
         self.renderer.set_field_underlay(device, encoder, None);
+        self.renderer.set_miniatures(Vec::new());
         let (layout, play, rules) = self.options.demo_key();
         let key = (layout.to_string(), play, rules.clone());
         let fresh = self
@@ -107,7 +138,10 @@ impl FieldPreview {
             return true;
         };
         let view_size = size.map(|v| v as f32);
+        let geometry = self.scene_geometry(scene, view_size);
+        extras(&mut self.renderer, device, encoder, &geometry, &step.frame);
         self.render_scene(device, queue, encoder, None, view_size, &step, scene);
+        self.renderer.set_miniatures(Vec::new());
         self.frames += 1;
         true
     }
@@ -185,7 +219,7 @@ impl FieldPreview {
             Framing::Screen => {
                 opts.place = o.place;
                 opts.background = o.background;
-                opts.backdrop = Backdrop::image(self.mock);
+                opts.backdrop = self.scene_backdrop.unwrap_or(Backdrop::image(self.mock));
                 opts.frame_aspect = o.frame_aspect;
                 opts.field_filter = o.field_filter;
                 None
@@ -426,49 +460,145 @@ fn ghost_delta(lead: GhostLead, percent: bool) -> ScoreDelta {
 pub fn mock() -> (u32, u32, Vec<u8>) {
     let (w, h) = (320u32, 180u32);
     let mut rgba = Vec::with_capacity((w * h * 4) as usize);
-    // Soft lights: their place, size and color.
-    const LIGHTS: [([f32; 2], f32, [f32; 3]); 7] = [
-        ([0.12, 0.22], 0.07, [1.0, 0.75, 0.45]),
-        ([0.30, 0.12], 0.05, [0.95, 0.55, 0.85]),
-        ([0.52, 0.30], 0.09, [1.0, 0.85, 0.55]),
-        ([0.70, 0.16], 0.06, [0.6, 0.8, 1.0]),
-        ([0.86, 0.28], 0.08, [1.0, 0.6, 0.7]),
-        ([0.42, 0.50], 0.05, [0.7, 0.95, 0.9]),
-        ([0.94, 0.08], 0.04, [1.0, 0.95, 0.7]),
-    ];
     for y in 0..h {
         for x in 0..w {
-            let (u, v) = (x as f32 / w as f32, y as f32 / h as f32);
-            // A dusk: violet above, coral at the horizon.
-            let sky = [
-                0.30 + 0.55 * v,
-                0.18 + 0.30 * v * v,
-                0.55 - 0.15 * v,
-            ];
-            let mut c = sky;
-            for (at, r, color) in LIGHTS {
-                let (dx, dy) = ((u - at[0]) * 16.0 / 9.0, v - at[1]);
-                let d = (dx * dx + dy * dy).sqrt() / r;
-                let glow = (1.0 - d).clamp(0.0, 1.0).powf(1.5) * 0.6 + (-d * d).exp() * 0.25;
-                for k in 0..3 {
-                    c[k] += glow * color[k];
-                }
-            }
-            // Two lines of hills, the nearer darker.
-            let far = 0.66 + 0.06 * (u * 9.0).sin() + 0.03 * (u * 23.0 + 1.0).sin();
-            let near = 0.80 + 0.05 * (u * 5.0 + 2.0).sin() + 0.02 * (u * 31.0).sin();
-            if v > near {
-                c = [0.10, 0.06, 0.16];
-            } else if v > far {
-                c = [0.22, 0.12, 0.30];
-            }
-            for k in c {
+            for k in mock_at(x as f32 / w as f32, y as f32 / h as f32) {
                 rgba.push((k.clamp(0.0, 1.0) * 255.0).round() as u8);
             }
             rgba.push(255);
         }
     }
     (w, h, rgba)
+}
+
+/// The mock's lights: their place, size and color.
+const LIGHTS: [([f32; 2], f32, [f32; 3]); 7] = [
+    ([0.12, 0.22], 0.07, [1.0, 0.75, 0.45]),
+    ([0.30, 0.12], 0.05, [0.95, 0.55, 0.85]),
+    ([0.52, 0.30], 0.09, [1.0, 0.85, 0.55]),
+    ([0.70, 0.16], 0.06, [0.6, 0.8, 1.0]),
+    ([0.86, 0.28], 0.08, [1.0, 0.6, 0.7]),
+    ([0.42, 0.50], 0.05, [0.7, 0.95, 0.9]),
+    ([0.94, 0.08], 0.04, [1.0, 0.95, 0.7]),
+];
+
+/// A light's glow at `d` of its size from it.
+fn glow(d: f32) -> f32 {
+    (1.0 - d).clamp(0.0, 1.0).powf(1.5) * 0.6 + (-d * d).exp() * 0.25
+}
+
+/// The mock's sky at height `v` (a dusk: violet above, coral at the
+/// horizon), or its hills where `[u, v]` is on them (the nearer darker),
+/// the hills' lines moved `sway` (far, near) of the width.
+fn sky_or_hill(u: f32, v: f32, [far_sway, near_sway]: [f32; 2]) -> ([f32; 3], bool) {
+    let (uf, un) = (u + far_sway, u + near_sway);
+    let far = 0.66 + 0.06 * (uf * 9.0).sin() + 0.03 * (uf * 23.0 + 1.0).sin();
+    let near = 0.80 + 0.05 * (un * 5.0 + 2.0).sin() + 0.02 * (un * 31.0).sin();
+    if v > near {
+        ([0.10, 0.06, 0.16], true)
+    } else if v > far {
+        ([0.22, 0.12, 0.30], true)
+    } else {
+        ([0.30 + 0.55 * v, 0.18 + 0.30 * v * v, 0.55 - 0.15 * v], false)
+    }
+}
+
+/// The mock's color at `[u, v]` of the picture.
+fn mock_at(u: f32, v: f32) -> [f32; 3] {
+    let (mut c, hill) = sky_or_hill(u, v, [0.0, 0.0]);
+    if !hill {
+        for (at, r, color) in LIGHTS {
+            let (dx, dy) = ((u - at[0]) * 16.0 / 9.0, v - at[1]);
+            let g = glow((dx * dx + dy * dy).sqrt() / r);
+            for k in 0..3 {
+                c[k] += g * color[k];
+            }
+        }
+    }
+    c
+}
+
+/// The size of [`mock_movie`]'s frames.
+pub const MOCK_MOVIE: [u32; 2] = [256, 144];
+
+/// How long [`mock_movie`] runs before it starts again, seconds.
+pub const MOCK_MOVIE_LOOP: f64 = 6.0;
+
+/// A frame of a movie of our own making (round PX-C: the backdrops of
+/// Settings' movie rows, no movie being bundled): the mock picture
+/// ([`mock`]) moving, its lights drifting and breathing and the hills
+/// swaying, `t` seconds in (a loop of [`MOCK_MOVIE_LOOP`]), as a decoder
+/// hands a movie's frames to the backdrop: 8-bit YUV 4:2:0 planes
+/// ([`crate::Renderer::set_video_frame`]), BT.709, full range,
+/// [`MOCK_MOVIE`] big.
+pub fn mock_movie(t: f64) -> Vec<u8> {
+    let [w, h] = MOCK_MOVIE.map(|v| v as usize);
+    let turn = (t.rem_euclid(MOCK_MOVIE_LOOP) / MOCK_MOVIE_LOOP * std::f64::consts::TAU) as f32;
+    let sway = [0.03 * turn.sin(), 0.06 * turn.sin()];
+    let uv = |x: usize, y: usize| ((x as f32 + 0.5) / w as f32, (y as f32 + 0.5) / h as f32);
+    let mut rgb = Vec::with_capacity(w * h);
+    let mut sky = Vec::with_capacity(w * h);
+    for y in 0..h {
+        for x in 0..w {
+            let (u, v) = uv(x, y);
+            let (c, hill) = sky_or_hill(u, v, sway);
+            rgb.push(c);
+            sky.push(!hill);
+        }
+    }
+    // Each light on a loop of its own, whole turns a loop, its glow made
+    // only where it reaches (three of its sizes).
+    for (k, (at, r, color)) in LIGHTS.into_iter().enumerate() {
+        let (turns, phase) = ((k % 3 + 1) as f32, k as f32 * 1.7);
+        let a = turn * turns + phase;
+        let at = [at[0] + 0.04 * a.sin(), at[1] + 0.025 * (a * 2.0).cos()];
+        let r = r * (1.0 + 0.3 * (turn * turns * 2.0 + phase).sin());
+        let reach = [3.0 * r * 9.0 / 16.0, 3.0 * r];
+        let span = |c: f32, d: f32, n: usize| {
+            let lo = (((c - d) * n as f32).floor().max(0.0)) as usize;
+            let hi = (((c + d) * n as f32).ceil().max(0.0) as usize).min(n);
+            lo..hi
+        };
+        for y in span(at[1], reach[1], h) {
+            for x in span(at[0], reach[0], w) {
+                let i = y * w + x;
+                if !sky[i] {
+                    continue;
+                }
+                let (u, v) = uv(x, y);
+                let (dx, dy) = ((u - at[0]) * 16.0 / 9.0, v - at[1]);
+                let g = glow((dx * dx + dy * dy).sqrt() / r);
+                for c in 0..3 {
+                    rgb[i][c] += g * color[c];
+                }
+            }
+        }
+    }
+    let luma = |[r, g, b]: [f32; 3]| 0.2126 * r + 0.7152 * g + 0.0722 * b;
+    let byte = |v: f32| (v * 255.0).round().clamp(0.0, 255.0) as u8;
+    let rgb: Vec<[f32; 3]> = rgb.into_iter().map(|c| c.map(|k| k.clamp(0.0, 1.0))).collect();
+    let mut planes = Vec::with_capacity(w * h * 3 / 2);
+    planes.extend(rgb.iter().map(|&c| byte(luma(c))));
+    let (cw, ch) = (w / 2, h / 2);
+    let mut u_plane = Vec::with_capacity(cw * ch);
+    let mut v_plane = Vec::with_capacity(cw * ch);
+    for y in 0..ch {
+        for x in 0..cw {
+            let mut sum = [0.0f32; 3];
+            for (dx, dy) in [(0, 0), (1, 0), (0, 1), (1, 1)] {
+                let c = rgb[(2 * y + dy) * w + 2 * x + dx];
+                for k in 0..3 {
+                    sum[k] += c[k] / 4.0;
+                }
+            }
+            let l = luma(sum);
+            u_plane.push(byte((sum[2] - l) / 1.8556 + 0.5));
+            v_plane.push(byte((sum[0] - l) / 1.5748 + 0.5));
+        }
+    }
+    planes.extend(u_plane);
+    planes.extend(v_plane);
+    planes
 }
 
 #[cfg(test)]
@@ -491,6 +621,23 @@ mod tests {
         // over it shows wherever the field is put.
         assert!((0.25..0.6).contains(&mean), "{mean}");
         assert!(hi - lo > 0.5, "{lo} {hi}");
+    }
+
+    #[test]
+    fn the_mock_movie_moves_and_starts_on_the_mock() {
+        let a = mock_movie(0.0);
+        let b = mock_movie(1.0);
+        // It loops.
+        assert_eq!(mock_movie(MOCK_MOVIE_LOOP), a);
+        let [w, h] = MOCK_MOVIE.map(|v| v as usize);
+        assert_eq!(a.len(), w * h * 3 / 2);
+        let changed = a[..w * h].iter().zip(&b[..w * h]).filter(|(x, y)| x.abs_diff(**y) > 8).count();
+        assert!(changed > w * h / 20, "{changed}");
+        // Its first frame's light is the picture's.
+        let (mw, mh, rgba) = mock();
+        let mean_mock = rgba.chunks(4).map(|p| 0.2126 * f32::from(p[0]) + 0.7152 * f32::from(p[1]) + 0.0722 * f32::from(p[2])).sum::<f32>() / (mw * mh) as f32;
+        let mean_movie = a[..w * h].iter().map(|&y| f32::from(y)).sum::<f32>() / (w * h) as f32;
+        assert!((mean_mock - mean_movie).abs() < 3.0, "{mean_mock} {mean_movie}");
     }
 
     #[test]

@@ -131,6 +131,8 @@ pub struct Gpu {
     stills_asked: ddi_ui::screens::chooser::StillsInbox,
     /// The chooser's generated tiles wait for their music.
     music_wanted: bool,
+    /// The scenes' backdrops wait for their song's picture.
+    picture_wanted: bool,
 }
 
 impl Gpu {
@@ -139,9 +141,28 @@ impl Gpu {
         painter.set_rasterizer(Box::new(CosmicRasterizer::with_families(&faces(), true)));
         let mut chooser = ddi_shell::stills::Stills::default();
         // A scene's lyrics (round PX-A), drawn as a play's are.
-        chooser.set_text(Box::new(|| {
-            Some(Box::new(CosmicRasterizer::with_families(&faces(), true))
-                as Box<dyn ddi_render::RunRasterizer>)
+        // Its fonts read on a thread of its own from here (round PX-C:
+        // the system's fonts read on the frame held it near 100 ms), taken
+        // when a lyric first asks, long after.
+        let (tx, rx) = std::sync::mpsc::channel();
+        std::thread::Builder::new()
+            .name("ddi-lyric-text".into())
+            .spawn(move || {
+                let mut raster = CosmicRasterizer::with_families(&faces(), true);
+                // Its faces found and read for the lyric's words in both
+                // scripts, as its first measure would on the frame.
+                let style = ddi_actor::text::TextStyle::new(ddi_render::lyrics::FONT, 40.0);
+                for words in ["Under the neon rain", "ネオンの雨の下で"] {
+                    ddi_render::RunRasterizer::measure(&mut raster, words, &style, 1.0);
+                }
+                let _ = tx.send(raster);
+            })
+            .ok();
+        chooser.set_text(Box::new(move || {
+            let raster = rx
+                .recv()
+                .unwrap_or_else(|_| CosmicRasterizer::with_families(&faces(), true));
+            Some(Box::new(raster) as Box<dyn ddi_render::RunRasterizer>)
         }));
         Gpu {
             device,
@@ -157,6 +178,7 @@ impl Gpu {
             chooser,
             stills_asked: Default::default(),
             music_wanted: false,
+            picture_wanted: false,
         }
     }
 
@@ -187,11 +209,14 @@ impl Gpu {
             // native backend.
             Some(wgpu::TextureFormat::Rgba16Float),
             crate::field_preview::Load::start,
-            |preview, prepared| {
-                let images = prepared.images;
-                preview.set_noteskin(device, queue, Some(prepared.play), |renderer, play| {
-                    crate::play::view::upload_noteskin(renderer, device, queue, play, &images);
-                });
+            // Its textures put on a few a frame (round PX-C).
+            |prepared| {
+                let mut staged = ddi_shell::stage::StagedSkin::new(
+                    prepared.play,
+                    prepared.images,
+                    Box::new(|_: crate::play::view::Rgba| {}),
+                );
+                Box::new(move |preview, device, queue, budget| staged.step(preview, device, queue, budget))
             },
         );
         for (source, texture) in drawn {
@@ -206,6 +231,14 @@ impl Gpu {
         {
             self.chooser.set_music(music);
             self.music_wanted = false;
+        }
+        // The scenes' song picture (round PX-C), the same way.
+        self.picture_wanted |= self.chooser.wants_picture();
+        if self.picture_wanted
+            && let Some(picture) = crate::chooser_music::picture()
+        {
+            self.chooser.set_picture(picture);
+            self.picture_wanted = false;
         }
     }
 

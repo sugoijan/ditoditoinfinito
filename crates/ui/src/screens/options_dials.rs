@@ -13,8 +13,10 @@
 //!   curves ([`waves`]).
 //! - **Sudden+ and Hidden+ heights**: the field, notes travelling under
 //!   the cover at the height shown.
-//! - **Hand frame width and height**: the screen, the field and the hand's
-//!   frame at the share shown.
+//! - **Hand frame width and height**: the whole play screen with the
+//!   dancing hand playing in its frame at the share shown (round PX-C,
+//!   the game's own hand, `super::options_scenes::hand_picture`), the
+//!   frame's edge outlined, live.
 //! - **Cursor size**: the pointer drawn at the size shown.
 //! - **Chat opacity**: the chat behind the lanes at the opacity shown.
 //! - **Start countdown**: the Start button filling as the countdown does.
@@ -235,14 +237,21 @@ fn cover_dial(spec: &mut DialSpec, made: &Made) {
     spec.picture = DialPicture::Still(Rc::new(move |i| cover_still(&s(i), sudden)));
 }
 
-/// The dancing hand's frame: its place on the screen.
+/// The dancing hand's frame: the play's screen with the hand in it at
+/// the size shown, its edge outlined.
 fn hand_frame_dial(spec: &mut DialSpec, made: &Made) {
-    spec.size = [480.0, 300.0];
+    spec.size = [480.0, 270.0];
+    spec.live = true;
     let s = made.at.clone();
-    spec.picture = DialPicture::Drawn(Rc::new(move |i| {
+    spec.picture = DialPicture::Still(Rc::new(move |i| {
         let v = s(i);
-        let (fw, fh) = (v.hand_frame_width, v.hand_frame_height);
-        moving(move |env, size, _, cx| hand_frame(env, size, fw, fh, cx))
+        let frame = v.hand_frame();
+        let mut picture = match super::options_scenes::hand_picture(v) {
+            super::chooser::Picture::Still(p) => *p,
+            _ => unreachable!("a scene is a still"),
+        };
+        picture.over = Some(Rc::new(move |env, size, _| hand_frame_edge(env, size, frame)));
+        picture
     }));
 }
 
@@ -608,29 +617,21 @@ fn waves(env: &Env, [w, h]: [f32; 2], levels: crate::state::sound_preview::Level
     frame("Waves", c)
 }
 
-/// The screen (16:9), the field in its middle and the hand's frame,
-/// `width` and `height` percent of the screen, aligned to the bottom.
-fn hand_frame(env: &Env, [w, h]: [f32; 2], width: u8, height: u8, cx: &mut crate::screen::Cx) -> Actor {
-    let sw = (w * 0.92).min(h * 0.92 * 16.0 / 9.0);
-    let sh = sw * 9.0 / 16.0;
-    let mut c = vec![piece("Screen", [sw, sh], [0.0, 0.0], env.color("Play.Field"), 4.0)];
-    c.extend(ring("Edge", [sw, sh], [0.0, 0.0], 1.2, env.color("Line2")));
-    // The field: four lanes in the middle, its targets near the top.
-    let lane = sh * 0.11;
-    for l in 0..4 {
-        let x = (l as f32 - 1.5) * lane;
-        c.extend(ring(&format!("Target{l}"), [lane * 0.8, lane * 0.8], [x, -sh * 0.38], 1.0, env.color("Secondary")));
-    }
-    let fw = sw * f32::from(width) / 100.0;
-    let fh = sh * f32::from(height) / 100.0;
-    let margin = sh * 0.03;
-    let fy = sh / 2.0 - margin - fh / 2.0;
-    c.push(piece("Frame", [fw, fh], [0.0, fy], alpha(env.color("Accent"), 0.16), 3.0));
-    c.extend(ring("FrameEdge", [fw, fh], [0.0, fy], 2.0, env.color("Accent")));
-    let mut hand = super::options_cards_art::hand(env, [fw.min(fh * 1.4), fh], true, cx);
-    call(&mut hand, "y", &[fy]);
-    c.push(hand);
-    frame("HandFrame", c)
+/// The edge of the hand's `frame` over a play screen's picture `size`
+/// across (the play's place for it on a screen of that shape).
+fn hand_frame_edge(env: &Env, [w, h]: [f32; 2], frame: ddi_character::appearance::HandFrame) -> Actor {
+    // The frame's margins are a 720-high screen's.
+    let k = h / 720.0;
+    let logical = [(w / k).round() as u32, 720];
+    let [x, y, fw, fh] = frame.rect(logical).map(|v| v * k);
+    let mut f = frame_of_edge(env, [fw, fh], [x + fw / 2.0 - w / 2.0, y + fh / 2.0 - h / 2.0]);
+    f.decoration = true;
+    f
+}
+
+/// A frame's outline `size` at `at` (from the picture's middle).
+fn frame_of_edge(env: &Env, size: [f32; 2], at: [f32; 2]) -> Actor {
+    frame("HandFrame", ring("FrameEdge", size, at, 1.6, alpha(env.color("Accent"), 0.9)))
 }
 
 /// The chat behind the lanes at `opacity` (0 to 1): the lanes and their

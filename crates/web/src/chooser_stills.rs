@@ -8,8 +8,6 @@
 
 use std::cell::RefCell;
 
-use ddi_render::Renderer;
-use ddi_render::noteskin::NoteskinPlay;
 use ddi_shell::stills::Stills;
 use ddi_ui::screens::chooser::StillsInbox;
 
@@ -21,6 +19,8 @@ thread_local! {
     static SLOT: RefCell<Option<(u64, Stills<Load>)>> = const { RefCell::new(None) };
     /// The generated tiles wait for their music (`crate::chooser_music`).
     static MUSIC_WANTED: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+    /// The scenes' backdrops wait for their song's picture.
+    static PICTURE_WANTED: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
 }
 
 /// The stills on `gfx`'s device: made again where they were on another.
@@ -40,6 +40,9 @@ fn with<T>(gfx: &Gfx, f: impl FnOnce(&mut Stills<Load>) -> T) -> T {
                     }
                 }
             }));
+            // The scenes' dancing hand prepares a slice of each frame by
+            // the page's clock (round PX-C).
+            stills.set_host_clock(std::rc::Rc::new(crate::web::clock::PerformanceClock::seconds()));
             *slot = Some((gfx.generation, stills));
         }
         let (_, stills) = slot.as_mut().expect("made above");
@@ -73,24 +76,18 @@ pub(crate) fn frame(gfx: &Gfx, encoder: &mut wgpu::CommandEncoder, inbox: &mut S
             encoder,
             gfx.float_format(),
             |key, layout, env| Load::start(key, layout, env, || {}),
-            |preview, prepared| {
-                let images = prepared.images;
-                preview.set_noteskin(
-                    &gfx.device,
-                    &gfx.queue,
-                    Some(prepared.play),
-                    |renderer: &mut Renderer, play: &mut NoteskinPlay| {
-                        crate::game_loop::upload_noteskin(
-                            renderer,
-                            &gfx.device,
-                            &gfx.queue,
-                            play,
-                            &images,
-                        );
-                    },
+            // Its textures put on a few a frame (round PX-C), each image
+            // closed once the frame that copied it is submitted.
+            |prepared| {
+                let images = prepared.images.into_iter().map(|i| i.map(crate::stage::Kept));
+                let mut staged = ddi_shell::stage::StagedSkin::new(
+                    prepared.play,
+                    images,
+                    Box::new(|k: crate::stage::Kept| {
+                        crate::web::screen::close_after_submit(std::iter::once(k.0));
+                    }),
                 );
-                // On the device once the frame is submitted.
-                crate::web::screen::close_after_submit(images.into_iter().flatten());
+                Box::new(move |preview, device, queue, budget| staged.step(preview, device, queue, budget))
             },
         );
         // The Generated background's tiles' music, made once a session
@@ -104,9 +101,26 @@ pub(crate) fn frame(gfx: &Gfx, encoder: &mut wgpu::CommandEncoder, inbox: &mut S
             s.set_music(music);
             MUSIC_WANTED.set(false);
         }
+        // The scenes' song picture (round PX-C), the same way.
+        if s.wants_picture() {
+            PICTURE_WANTED.set(true);
+        }
+        if PICTURE_WANTED.get()
+            && let Some(picture) = crate::chooser_music::picture()
+        {
+            s.set_picture(picture);
+            PICTURE_WANTED.set(false);
+        }
         drawn
     });
     register(gfx, drawn);
+}
+
+/// The scenes' hands prepared this session (round PX-C): each one's
+/// readiness, the seconds its preparation took and the most a frame gave
+/// it, why it cannot show (`__DDI_DEBUG.ui.sceneHands`).
+pub(crate) fn hands() -> Vec<(bool, f64, f64, Option<String>)> {
+    SLOT.with(|slot| slot.borrow().as_ref().map(|(_, s)| s.hands_report()).unwrap_or_default())
 }
 
 /// Whether stills wait to be drawn.

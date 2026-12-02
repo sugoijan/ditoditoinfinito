@@ -2817,11 +2817,12 @@ fn a_cards_picture_is_its_choosers_still_a_drawing_or_its_words() {
     assert_eq!(kind(&r, "bg_brightness"), "still");
     assert_eq!(kind(&r, "ddi.words"), "drawn");
     // Round PX-A: the field's rows a scene the game draws, a still each
-    // (a switch's whichever its side); Background videos words alone.
+    // (a switch's whichever its side); Background videos too since round
+    // PX-C (its words alone before).
     assert_eq!(kind(&r, "lyrics"), "still");
     assert_eq!(kind(&r, "ghost"), "still");
     assert_eq!(kind(&r, "field_place"), "still");
-    assert_eq!(kind(&r, "video"), "words");
+    assert_eq!(kind(&r, "video"), "still");
     // The stills asked of the shell as a chooser's are, one a row, at the
     // chooser's natural size; the cards fill in as they come.
     let asked = r
@@ -3655,9 +3656,10 @@ fn a_card_picture_makes_one_tile() {
     // cards made for them. Round PX-A: a switch a scene draws makes its
     // side's tile (one, and a copy of the model for its settings) where
     // it drew a drawing. ((14, 42, 33), (17, 17, 47), (4, 5, 19)) before
-    // the two.
+    // the two. Round PX-C: Look's hand and background rows scenes too,
+    // (27, 26, 39) in Look before it.
     let made = (gameplay, look, drag);
-    assert_eq!(made, ((20, 57, 25), (27, 26, 39), (6, 8, 11)));
+    assert_eq!(made, ((20, 57, 25), (32, 31, 39), (6, 8, 11)));
 }
 
 /// A live dial's drawing is made once a value: Start countdown's, moving,

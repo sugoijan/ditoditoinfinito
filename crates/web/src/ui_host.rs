@@ -2382,6 +2382,20 @@ fn publish_now(h: &Host) {
         }
         set(&ui, "fieldPreviewDrawn", f.into());
     }
+    // The Settings scenes' dancing hands (round PX-C): `[{ready,
+    // spentMs, mostMs, failure}]`, a loop each.
+    {
+        let a = js_sys::Array::new();
+        for (ready, spent, most, failure) in crate::chooser_stills::hands() {
+            let o = js_sys::Object::new();
+            set(&o, "ready", ready.into());
+            set(&o, "spentMs", (spent * 1000.0).into());
+            set(&o, "mostMs", (most * 1000.0).into());
+            set(&o, "failure", failure.map_or(JsValue::NULL, |f| f.as_str().into()));
+            a.push(&o);
+        }
+        set(&ui, "sceneHands", a.into());
+    }
     // The skins' textures held on the device, one copy a skin
     // (`ddi_render::skin_store`): `{skins, users, bytes, shared, adopted}`.
     {

@@ -206,6 +206,35 @@ impl RuntimePreview {
         };
         Self::from_notes(source, timing, 3., origin, duration, layout, rules)
     }
+    /// The hand for `notes` on `timing` in built-in layout `layout`
+    /// alone, every note judged as the standard rules judge it: a
+    /// Settings picture's scene (round PX-C, `crate::hand_scene`), whose
+    /// notes are hit on time, as a play's are cut ([`Self::for_player`]).
+    pub(crate) fn for_notes(
+        notes: &[ddi_chart::Note],
+        timing: ddi_chart::TimingMap,
+        layout: &str,
+    ) -> Result<Self, String> {
+        let lanes =
+            ddi_chart::Layout::builtin(layout).ok_or("dancing hand layout is not built in")?;
+        if lanes.lane_count() != ddi_hand_plan::layout_lanes(layout)? {
+            return Err("dancing hand layout/lane count mismatch".into());
+        }
+        let source = ddi_hand_plan::prepare_notes(notes, &lanes);
+        let first = source
+            .first()
+            .map(|n| timing.seconds_at(n.tick))
+            .ok_or("dancing hand has no notes")?;
+        let last = source
+            .iter()
+            .map(|n| timing.seconds_at(n.kind.hold_end().unwrap_or(n.tick)))
+            .fold(first, f64::max);
+        let origin = (first - 0.5).min(0.);
+        let mut timing = timing;
+        timing.offset_seconds += origin;
+        let duration = last + 3. - origin;
+        Self::from_notes(source, timing, 3., origin, duration, layout, ddi_hand_plan::standard_rules())
+    }
     fn from_notes(
         source: Vec<ddi_chart::Note>,
         timing: ddi_chart::TimingMap,

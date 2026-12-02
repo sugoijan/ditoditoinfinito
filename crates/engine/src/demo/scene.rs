@@ -55,6 +55,41 @@ pub struct Scene {
     /// A line of lyrics over the play (its text, a message), from the
     /// loop's start to its end.
     pub lyric: Option<String>,
+    /// The dancing hand playing the scene's notes beside the field, and
+    /// where (round PX-C): drawn by the shell from the hand's own
+    /// preparation of these notes (`ddi_shell::hand_scene`), never by the
+    /// engine; [`Framing::Screen`] alone.
+    pub hand: Option<SceneHand>,
+    /// Opponents' small fields at the field's sides, as a Battle stage
+    /// shows them, each the scene's play ([`Framing::Screen`] alone).
+    pub opponents: u8,
+    /// What the backdrop of a [`Framing::Screen`] scene shows (round
+    /// PX-C): drawn by the shell, never by the engine.
+    pub backdrop: SceneBackdrop,
+}
+
+/// A whole screen's backdrop ([`Scene::backdrop`]).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum SceneBackdrop {
+    /// The field preview's mock picture of our own.
+    #[default]
+    Mock,
+    /// A bundled song's own background picture.
+    Song,
+    /// The generated background drawn over that picture, at a moment of
+    /// the song's music.
+    Generated,
+    /// A movie playing.
+    Movie,
+}
+
+/// Where a scene's dancing hand goes ([`Scene::hand`]).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum SceneHand {
+    /// In the frame the player's settings give it, as a solo play.
+    Frame,
+    /// Behind the field, past its receptors, as a Battle stage shows it.
+    BehindField,
 }
 
 /// A note of a scene: its tick, its lane, what it is.
@@ -180,6 +215,9 @@ impl Scene {
             framing,
             ghost: None,
             lyric: None,
+            hand: None,
+            opponents: 0,
+            backdrop: SceneBackdrop::Mock,
         }
     }
 

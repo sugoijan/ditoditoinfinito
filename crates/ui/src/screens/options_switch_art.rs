@@ -11,7 +11,7 @@ use ddi_actor::Actor;
 
 use super::Env;
 use super::frame;
-use super::options_cards_art::{alpha, bar, hand, piece, ring};
+use super::options_cards_art::{alpha, bar, piece, ring};
 use crate::screen::Cx;
 
 /// An arrow of Single's lane `lane` (Left, Down, Up, Right), `s` across at
@@ -218,73 +218,6 @@ pub fn intent(env: &Env, [w, h]: [f32; 2], play: bool, _cx: &mut Cx) -> Actor {
     frame("Watch", c)
 }
 
-/// A strip of film, `size` at `at`: its frame, its sprocket holes, a
-/// picture in it.
-fn film(name: &str, env: &Env, [w, h]: [f32; 2], at: [f32; 2], tint: [f32; 4]) -> Vec<Actor> {
-    let mut c = vec![piece(name, [w, h], at, env.color("Plate2"), 3.0)];
-    c.push(piece(&format!("{name}.Picture"), [w * 0.72, h * 0.62], at, tint, 2.0));
-    for k in 0..4 {
-        let x = at[0] - w * 0.36 + k as f32 * w * 0.24;
-        for (j, y) in [-0.42f32, 0.42].into_iter().enumerate() {
-            c.push(piece(
-                &format!("{name}.Hole{k}.{j}"),
-                [w * 0.08, h * 0.08],
-                [x, at[1] + h * y],
-                env.color("Line2"),
-                1.0,
-            ));
-        }
-    }
-    c
-}
-
-/// Random movies: films one behind another, a new one coming to the
-/// front.
-pub fn movies(env: &Env, [w, h]: [f32; 2], _on: bool, _cx: &mut Cx) -> Actor {
-    let size = [w * 0.62, h * 0.42];
-    let mut c = Vec::new();
-    for (k, (dx, dy, tint)) in [
-        (-0.14, -0.2, alpha(env.color("Muted"), 0.6)),
-        (0.0, 0.0, alpha(env.color("Secondary"), 0.7)),
-        (0.14, 0.2, alpha(env.color("Accent"), 0.85)),
-    ]
-    .into_iter()
-    .enumerate()
-    {
-        let mut f = frame(&format!("Film{k}"), film(&format!("F{k}"), env, size, [w * dx, h * dy], tint));
-        crate::look::call(&mut f, "rotationz", &[(k as f32 - 1.0) * 6.0]);
-        c.push(f);
-    }
-    frame("Movies", c)
-}
-
-/// The generated background over a song's own picture: a picture (hills
-/// and a sun) with the music's lines across it.
-pub fn over_pictures(env: &Env, [w, h]: [f32; 2], _on: bool, _cx: &mut Cx) -> Actor {
-    let pw = w * 0.84;
-    let ph = h * 0.6;
-    let mut c = vec![piece("Picture", [pw, ph], [0.0, 0.0], env.color("Plate2"), 3.0)];
-    c.push(piece("Sun", [ph * 0.26, ph * 0.26], [pw * 0.26, -ph * 0.2], env.color("Gold"), ph * 0.13));
-    let thick = (h * 0.04).max(2.0);
-    c.push(bar("Hill0", [-pw * 0.42, ph * 0.38], [-pw * 0.1, -ph * 0.1], thick, env.color("Secondary")));
-    c.push(bar("Hill1", [-pw * 0.1, -ph * 0.1], [pw * 0.2, ph * 0.38], thick, env.color("Secondary")));
-    // The lines, drawn over it.
-    for (k, (y, color)) in [(-0.3f32, "Accent"), (0.0, "Attack.Line"), (0.28, "Accent")]
-        .into_iter()
-        .enumerate()
-    {
-        let y0 = ph * y;
-        c.push(bar(
-            &format!("Line{k}"),
-            [-pw * 0.48, y0 + ph * 0.08],
-            [pw * 0.48, y0 - ph * 0.08],
-            (thick * 0.8).max(1.5),
-            alpha(env.color(color), 0.85),
-        ));
-    }
-    frame("OverPictures", c)
-}
-
 /// Controllers read every millisecond: a controller under a close comb of
 /// ticks.
 pub fn fast_poll(env: &Env, [w, h]: [f32; 2], _on: bool, _cx: &mut Cx) -> Actor {
@@ -393,17 +326,6 @@ pub fn without_onigiri(env: &Env, [w, h]: [f32; 2], _on: bool, _cx: &mut Cx) -> 
         ));
     }
     frame("WithoutOnigiri", c)
-}
-
-/// The hand in a Battle stage: the hand on its mat, the others' small
-/// fields at each side.
-pub fn hand_in_battle(env: &Env, [w, h]: [f32; 2], on: bool, _cx: &mut Cx) -> Actor {
-    let mut c = mini_field("Left", env, [w * 0.2, h * 0.5], [-w * 0.38, -h * 0.1]);
-    c.extend(mini_field("Right", env, [w * 0.2, h * 0.5], [w * 0.38, -h * 0.1]));
-    let mut hand = hand(env, [w * 0.6, h], on, _cx);
-    hand.name = "Hand".into();
-    c.push(hand);
-    frame("HandInBattle", c)
 }
 
 /// A chat message: its writer's name, then its words.

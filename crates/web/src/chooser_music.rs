@@ -98,3 +98,57 @@ async fn make() -> Result<ChooserMusic, String> {
     );
     Ok(made)
 }
+
+/// The scenes' song picture (round PX-C, `ddi_shell::stills::ScenePicture`):
+/// the same bundled song's background picture, decoded by the browser
+/// (made smaller), once a session, the first time a scene's backdrop
+/// wants it; kept for the session.
+enum PictureState {
+    Idle,
+    Making,
+    Made(Option<std::rc::Rc<web_sys::ImageBitmap>>),
+}
+
+thread_local! {
+    static PICTURE: RefCell<PictureState> = const { RefCell::new(PictureState::Idle) };
+}
+
+/// The picture's longest side, pixels: as large as a tile shows it.
+const PICTURE_SIDE: u32 = 640;
+
+/// The picture once made (`Some(None)`: none could be), its making begun
+/// at the first call; `None` meanwhile.
+pub(crate) fn picture() -> Option<Option<ddi_shell::stills::ScenePicture>> {
+    PICTURE.with(|s| {
+        let mut s = s.borrow_mut();
+        if matches!(*s, PictureState::Idle) {
+            *s = PictureState::Making;
+            wasm_bindgen_futures::spawn_local(async {
+                let made = make_picture().await;
+                if let Err(e) = &made {
+                    web_sys::console::warn_1(&format!("chooser picture: {e}").into());
+                }
+                PICTURE.with(|s| *s.borrow_mut() = PictureState::Made(made.ok().map(Rc::new)));
+            });
+        }
+        match &*s {
+            PictureState::Made(m) => Some(m.clone().map(|bitmap| ddi_shell::stills::ScenePicture {
+                size: [bitmap.width(), bitmap.height()],
+                write: Box::new(move |queue, texture| {
+                    crate::web::gfx::copy_bitmap(queue, &bitmap, texture, bitmap.width(), bitmap.height());
+                }),
+            })),
+            _ => None,
+        }
+    })
+}
+
+/// The first bundled song's background picture, decoded.
+async fn make_picture() -> Result<web_sys::ImageBitmap, String> {
+    let manifest = crate::songs::load_manifest().await?;
+    let entry = manifest.songs.first().ok_or("no bundled song")?.clone();
+    let blob = crate::songs::load_background(&entry, &ddi_library::backgrounds::BgImage::Song, &[], None)
+        .await?
+        .ok_or("no background")?;
+    crate::web::image::decode(&blob, PICTURE_SIDE).await
+}

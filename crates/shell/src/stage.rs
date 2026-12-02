@@ -96,6 +96,121 @@ pub fn upload_noteskin<C: StageContent>(
     renderer.share_noteskin(share, play.texture_ids().to_vec());
 }
 
+/// A skin's textures put on a field preview a few a frame (round PX-C:
+/// Settings' stills, whose skin variants uploaded whole held a frame 30 to
+/// 45 ms): the skin put on at its first step, its textures adopted at
+/// once where the device holds them already (`ddi_render::skin_store`),
+/// else uploaded a budget of pixels a step, in the order
+/// [`upload_noteskin`] uploads them, and shared once all are in. Nothing
+/// should be drawn with it until [`StagedSkin::step`] says it is in. A
+/// play's own skin is uploaded whole, as before ([`upload_noteskin`]).
+pub struct StagedSkin<C> {
+    play: Option<NoteskinPlay>,
+    images: Vec<Option<C>>,
+    next: usize,
+    share: Option<ddi_render::skin_store::ShareKey>,
+    /// What becomes of an image once uploaded, or given up (the web's
+    /// closed after the frame's submission).
+    release: Box<dyn FnMut(C)>,
+}
+
+impl<C: StageContent> StagedSkin<C> {
+    /// `play` and its decoded `images` (in texture order; none for
+    /// built-in art), to be put on a preview.
+    pub fn new(
+        play: NoteskinPlay,
+        images: impl IntoIterator<Item = Option<C>>,
+        release: Box<dyn FnMut(C)>,
+    ) -> StagedSkin<C> {
+        let mut images: Vec<Option<C>> = images.into_iter().collect();
+        images.resize_with(play.texture_keys().len(), || None);
+        StagedSkin {
+            play: Some(play),
+            images,
+            next: 0,
+            share: None,
+            release,
+        }
+    }
+
+    /// Puts it on `preview` (the first step) and its next textures, about
+    /// `budget` pixels of them (at least one): whether it is all in.
+    pub fn step(
+        &mut self,
+        preview: &mut ddi_render::field_preview::FieldPreview,
+        device: &wgpu::Device,
+        queue: &wgpu::Queue,
+        budget: u64,
+    ) -> bool {
+        if let Some(play) = self.play.take() {
+            let uploaded: Vec<bool> = play
+                .texture_keys()
+                .iter()
+                .zip(&self.images)
+                .map(|(k, i)| matches!(k, ddi_noteskin::build::TextureKey::BuiltIn(_)) || i.is_some())
+                .collect();
+            let mut adopted = false;
+            let mut share = None;
+            preview.set_noteskin(device, queue, Some(play), |renderer, play| {
+                share = play
+                    .content_key(&uploaded)
+                    .map(|content| renderer.share_key(content));
+                adopted = share
+                    .as_ref()
+                    .is_some_and(|key| renderer.adopt_noteskin(device, key, play));
+            });
+            self.share = share;
+            if adopted {
+                self.next = self.images.len();
+                for image in self.images.drain(..).flatten() {
+                    (self.release)(image);
+                }
+                return true;
+            }
+        }
+        let Some((renderer, play)) = preview.noteskin_parts() else {
+            return true;
+        };
+        let keys = play.texture_keys().to_vec();
+        let mut spent = 0u64;
+        while self.next < keys.len() && (spent == 0 || spent < budget) {
+            let i = self.next;
+            self.next += 1;
+            let id = match (&keys[i], self.images.get_mut(i).and_then(Option::take)) {
+                (ddi_noteskin::build::TextureKey::BuiltIn(name), _) => {
+                    spent += 1;
+                    renderer.add_builtin_art(device, queue, name)
+                }
+                (_, Some(image)) => {
+                    let [w, h] = image.size();
+                    spent += u64::from(w.max(1)) * u64::from(h.max(1));
+                    let id = image.upload(renderer, device, queue, play.texture_mipmaps(i));
+                    (self.release)(image);
+                    id
+                }
+                (_, None) => continue,
+            };
+            play.set_texture(i, id);
+        }
+        if self.next < keys.len() {
+            return false;
+        }
+        if !self.images.is_empty() {
+            self.images.clear();
+            renderer.share_noteskin(self.share.take(), play.texture_ids().to_vec());
+        }
+        true
+    }
+}
+
+impl<C> Drop for StagedSkin<C> {
+    fn drop(&mut self) {
+        for image in self.images.drain(..).flatten() {
+            (self.release)(image);
+        }
+    }
+}
+
 /// The layers in a play: the contents decoded, their textures, the
 /// play's timeline.
 pub struct StageView<C> {

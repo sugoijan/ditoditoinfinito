@@ -367,9 +367,9 @@ const ROWS: &[Row] = &[
     },
     Row {
         key: "video",
-        size: WORDS,
+        size: ([320.0, 180.0], 3),
         says: Says::Each(&[m::explain_video_auto, m::explain_video_on, m::explain_video_off]),
-        draws: Draws::Nothing,
+        draws: Draws::Scene(Liveness::Focused),
     },
     Row {
         key: "announcer",

@@ -8,7 +8,7 @@
 //! `DDI_OFFSCREEN_PPM=<dir>` keeps the pictures; `DDI_SCENES_CLIP=<dir>`
 //! the clips' frames (`<row>/<n>.png`, 30 a second: the chooser opened,
 //! the focus on each tile in turn); `DDI_SCENES_COSTS=1` prints the costs
-//! table's desktop column.
+//! table's desktop column; `DDI_SCENES_ONLY=<id>,…` those rows alone.
 
 mod common;
 
@@ -42,6 +42,12 @@ const ROWS: &[(&str, &str, bool)] = &[
     ("Look", "lyrics", false),
     ("Look", "show_deltas", false),
     ("Look", "receptor_snap", false),
+    ("Look", "video", false),
+    ("Look", "random_movies", false),
+    ("Look", "generated_over_pictures", false),
+    ("Look", "dancing_hand", false),
+    ("Look", "hand_layout", false),
+    ("Multiplayer", "dancing_hand_multiplayer", false),
     ("Sound", "assist_clap", false),
     ("Sound", "mine_sound", false),
 ];
@@ -84,20 +90,41 @@ fn every_scene_row_opens_its_scenes() {
     assert!(ddi_l10n::set_language("en"));
     let clips = std::env::var_os("DDI_SCENES_CLIP").map(PathBuf::from);
     let costs = std::env::var_os("DDI_SCENES_COSTS").is_some();
+    let only: Option<Vec<String>> = std::env::var("DDI_SCENES_ONLY")
+        .ok()
+        .map(|v| v.split(',').map(str::to_string).collect());
     for danoni in [false, true] {
         settings_at(danoni);
-        for section in ["Gameplay", "Look", "Sound"] {
+        for section in ["Gameplay", "Look", "Sound", "Multiplayer"] {
             let rows: Vec<&str> = ROWS
                 .iter()
                 .filter(|(s, _, d)| *s == section && *d == danoni)
+                .filter(|(_, r, _)| only.as_ref().is_none_or(|o| o.iter().any(|x| x == r)))
                 .map(|(_, r, _)| *r)
                 .collect();
             if rows.is_empty() {
                 continue;
             }
             let mut w = common::settings::settings_window(&mut gpu, [1280, 720], 1.0, |_| {});
+            // The home drawn first: the process's first frame (its fonts
+            // and the painter's first images) is not the pictures'.
+            w.longest = 0.0;
+            w.frames(&mut gpu, 2);
+            if costs {
+                println!("the home's first frames: longest {:.0} ms", w.longest * 1000.0);
+            }
+            w.longest = 0.0;
+            let (t, frames) = (Instant::now(), w.frames);
             open_section(&mut gpu, &mut w, section);
             w.stills_in(&mut gpu);
+            if costs {
+                println!(
+                    "{section}: its cards' pictures in {:.2} s, {} frames, longest frame {:.0} ms",
+                    t.elapsed().as_secs_f64(),
+                    w.frames - frames,
+                    w.longest * 1000.0
+                );
+            }
             for id in rows {
                 to_row(&mut gpu, &mut w, id);
                 let (open, longest) = w.opened(&mut gpu);
@@ -116,6 +143,15 @@ fn every_scene_row_opens_its_scenes() {
                         gpu.chooser.skins_held(),
                         gpu.chooser.live(),
                     );
+                    // The dancing hand's loops (round PX-C): ready, the
+                    // seconds their preparation took and its longest slice.
+                    for (ready, spent, most, failed) in gpu.chooser.hands_report() {
+                        println!(
+                            "  hand loop: ready {ready}, prepared in {:.0} ms, longest slice {:.1} ms, {failed:?}",
+                            spent * 1000.0,
+                            most * 1000.0
+                        );
+                    }
                 }
                 if let Some(dir) = &clips {
                     let dir = dir.join(id.replace('.', "-"));

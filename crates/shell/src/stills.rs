@@ -32,11 +32,13 @@ use ddi_library::generative::{Look, Palette, Series, Signals};
 use ddi_noteskin::lua::Env;
 use ddi_render::generative::GenerativePipeline;
 use ddi_render::field_preview::{FieldPreview, FieldPreviewOptions, SkinWant};
-use ddi_engine::demo::scene::Scene;
+use ddi_character::appearance::HandFrame;
+use ddi_engine::demo::scene::{Scene, SceneBackdrop, SceneHand};
 use ddi_render::{DrawList, Painter, RunRasterizer};
 use ddi_ui::screens::chooser::{Stills as Wanted, StillsInbox};
 
 use crate::field_preview::{SkinLoad, SkinSlot};
+use crate::hand_scene::{HandDraw, HandLoops, Prepared};
 
 /// The demo's second every still shows (the one Options' preview holds
 /// under reduced motion on the web): notes of each kind in view, a hold
@@ -53,6 +55,16 @@ pub const LIVE_MOST: usize = 4;
 /// The spare previews kept for the next live tiles.
 pub const SPARE: usize = 2;
 
+/// A skin being put on a preview over several frames (round PX-C: the
+/// shell's [`crate::stage::StagedSkin`]): a step puts on about the
+/// budget's pixels of its textures; whether it is all in.
+pub type Staging = Box<dyn FnMut(&mut FieldPreview, &wgpu::Device, &wgpu::Queue, u64) -> bool>;
+
+/// The pixels of a skin's textures put on a preview a frame (round PX-C:
+/// Infinito's 60 Mpx whole took a frame 30 to 45 ms; a few milliseconds
+/// a frame so).
+pub const STAGE_PIXELS: u64 = 8_000_000;
+
 /// A still to draw.
 #[derive(Clone, Debug)]
 struct Job {
@@ -68,6 +80,13 @@ struct Job {
     generated: Option<(Look, Palette)>,
     /// A scene played and drawn (`Still::scene`, round PX-A).
     scene: Option<Scene>,
+    /// Its dancing hand's place and the settings' frame for it (round
+    /// PX-C, `crate::hand_scene`), where its scene has one.
+    hand: Option<(SceneHand, HandFrame)>,
+    /// The generated background's look and palette a scene's backdrop
+    /// draws over the song's picture (round PX-C,
+    /// [`SceneBackdrop::Generated`]).
+    over: Option<(Look, Palette)>,
 }
 
 /// The stills asked for and those drawn, by what they show (`T`: a
@@ -185,10 +204,25 @@ fn job_of(still: &ddi_ui::screens::chooser::Still) -> Job {
             still.settings.generated_palette,
         )
     });
+    let hand = still
+        .scene
+        .as_ref()
+        .and_then(|s| s.hand)
+        .map(|place| (place, still.settings.hand_frame()));
+    let over = still
+        .scene
+        .as_ref()
+        .filter(|s| s.backdrop == SceneBackdrop::Generated)
+        .map(|_| {
+            (
+                still.settings.generated_background.look().unwrap_or(Look::Field),
+                still.settings.generated_palette,
+            )
+        });
     let key = match generated {
         Some(g) => format!("generated|{g:?}|{:?}", still.size),
         None => format!(
-            "{options:?}|{want:?}|{:?}|{:?}|{:?}",
+            "{options:?}|{want:?}|{:?}|{:?}|{:?}|{hand:?}|{over:?}",
             still.size, still.phrase, still.scene
         ),
     };
@@ -201,6 +235,8 @@ fn job_of(still: &ddi_ui::screens::chooser::Still) -> Job {
         phrase: still.phrase.clone(),
         generated,
         scene: still.scene.clone(),
+        hand,
+        over,
     }
 }
 
@@ -308,6 +344,148 @@ enum MusicState {
     Failed,
 }
 
+/// A bundled song's own background picture, for the scenes' backdrops
+/// (round PX-C, [`SceneBackdrop::Song`] and [`SceneBackdrop::Generated`]):
+/// read by each shell off the frame (the song [`ChooserMusic`] is made
+/// from), its size and how it is copied to a texture.
+pub struct ScenePicture {
+    pub size: [u32; 2],
+    pub write: PictureWrite,
+}
+
+/// How a [`ScenePicture`] is copied to its texture.
+pub type PictureWrite = Box<dyn Fn(&wgpu::Queue, &wgpu::Texture)>;
+
+/// The scenes' song picture: asked of the shell, in, or not to be had
+/// (the mock picture then).
+#[derive(Default)]
+enum PictureState {
+    #[default]
+    Unasked,
+    Asked,
+    Ready(Rc<ScenePicture>),
+    Failed,
+}
+
+/// Frames a second of the scenes' movie ([`SceneBackdrop::Movie`]).
+const MOVIE_FPS: f64 = 24.0;
+
+/// The scenes' movie's frames made so far (each made once, when first
+/// shown: `ddi_render::field_preview::mock_movie`), kept for the session.
+#[derive(Default)]
+struct MovieFrames {
+    frames: HashMap<u32, Rc<Vec<u8>>>,
+}
+
+impl MovieFrames {
+    /// The frame `t` seconds in, round the loop.
+    fn at(&mut self, t: f64) -> Rc<Vec<u8>> {
+        let lap = ddi_render::field_preview::MOCK_MOVIE_LOOP;
+        let n = (lap * MOVIE_FPS).round() as u32;
+        let i = ((t.rem_euclid(lap) * MOVIE_FPS) as u32).min(n - 1);
+        self.frames
+            .entry(i)
+            .or_insert_with(|| Rc::new(ddi_render::field_preview::mock_movie(f64::from(i) / MOVIE_FPS)))
+            .clone()
+    }
+}
+
+/// What the scenes' backdrops are drawn from (round PX-C): the song's
+/// picture, its music, the generative pass and the movie's frames.
+struct Backdrops<'a> {
+    picture: Option<Option<Rc<ScenePicture>>>,
+    music: Option<Option<Rc<ChooserMusic>>>,
+    generative: &'a mut Option<GenerativePipeline>,
+    movie: &'a mut MovieFrames,
+}
+
+/// The texture a scene's generated backdrop is drawn into.
+const GENERATED_BACKDROP: [u32; 2] = [640, 360];
+
+/// `job`'s scene's backdrop put on `preview` (`clock` as for
+/// [`draw_scene_job`]): `None` while what it is drawn from is not in.
+fn set_backdrop(
+    preview: &mut FieldPreview,
+    from: &mut Backdrops,
+    (device, queue, encoder): (&wgpu::Device, &wgpu::Queue, &mut wgpu::CommandEncoder),
+    job: &Job,
+    scene: &Scene,
+    clock: Option<f64>,
+) -> Option<()> {
+    use ddi_render::Backdrop;
+    // The song's picture, on this preview's renderer once it is in (the
+    // mock's place kept where there is none to be had).
+    let song = |preview: &mut FieldPreview, picture: &Option<Rc<ScenePicture>>| {
+        picture.as_ref().map(|p| {
+            preview
+                .scene_background("song", |r| {
+                    let id = r.add_background_image(device, p.size, |t| (p.write)(queue, t));
+                    (id, None)
+                })
+                .0
+        })
+    };
+    let backdrop = match scene.backdrop {
+        SceneBackdrop::Mock => None,
+        SceneBackdrop::Song => {
+            let picture = from.picture.clone()?;
+            song(preview, &picture).map(Backdrop::image)
+        }
+        SceneBackdrop::Generated => {
+            let picture = from.picture.clone()?;
+            let music = from.music.clone()?;
+            let picture = song(preview, &picture);
+            let (look, palette) = job.over.unwrap_or((Look::Field, Palette::default()));
+            let (id, texture) = preview.scene_background("generated", |r| {
+                let [w, h] = GENERATED_BACKDROP;
+                let texture = r.create_generated_texture(device, w, h);
+                (r.add_generated(device, &texture), Some(texture))
+            });
+            let view = texture?.create_view(&wgpu::TextureViewDescriptor::default());
+            // As a play draws it: over the song's picture, at the play's
+            // light, a moment of the music (its loudest for a still).
+            let t = match (&music, clock) {
+                (Some(m), Some(c)) => m.looped(c),
+                (Some(m), None) => m.moment,
+                (None, c) => c.unwrap_or(0.0),
+            };
+            let signals = match &music {
+                Some(m) => m.signals(t),
+                None => Signals::beat_only(t, t * 2.0),
+            };
+            let pipeline = from
+                .generative
+                .get_or_insert_with(|| GenerativePipeline::new(device, queue));
+            let renderer = preview.renderer_mut();
+            pipeline.set_picture(device, picture.and_then(|p| renderer.background_picture(p)));
+            let brightness = job.options.background;
+            let frame = ddi_render::generative::Frame {
+                look,
+                palette,
+                signals: &signals,
+                light: crate::generative::light(brightness),
+                picture: pipeline.has_picture(),
+                picture_brightness: brightness,
+            };
+            pipeline.draw(queue, encoder, &view, GENERATED_BACKDROP, &frame);
+            renderer.background_texture_changed();
+            Some(Backdrop::image(id))
+        }
+        SceneBackdrop::Movie => {
+            let [w, h] = ddi_render::field_preview::MOCK_MOVIE;
+            let (id, _) = preview.scene_background("movie", |r| (r.add_video(device, w, h), None));
+            // A still shows the movie a second in.
+            let planes = from.movie.at(clock.unwrap_or(1.0));
+            preview
+                .renderer_mut()
+                .set_video_frame(device, queue, id, w, h, &planes, true, true);
+            Some(Backdrop::image(id))
+        }
+    };
+    preview.set_scene_backdrop(backdrop);
+    Some(())
+}
+
 /// A generated tile's texture of `size` (the generative pass's format,
 /// shown by the painter).
 fn generated_texture(device: &wgpu::Device, size: [u32; 2]) -> wgpu::Texture {
@@ -365,6 +543,10 @@ struct Live<L> {
     /// frame (it runs on from its still's moment).
     generated: Option<wgpu::Texture>,
     since: Option<f64>,
+    /// Its scene's dancing hand drawn (round PX-C).
+    hand: HandDraw,
+    /// Its skin being put on its preview (round PX-C).
+    staging: Option<Staging>,
 }
 
 /// The stills' preview, its skin and their queue; the live tiles.
@@ -395,7 +577,22 @@ pub struct Stills<L: SkinLoad> {
     /// rasterizer.
     lyrics: Option<(Painter, DrawList)>,
     text: Option<TextMaker>,
+    /// The scenes' dancing hand (round PX-C): its loops prepared this
+    /// session, the stills' drawing of it, and the host's clock its
+    /// preparation keeps its share of a frame by ([`Stills::set_host_clock`]).
+    hands: HandLoops,
+    hand: HandDraw,
+    host_clock: Option<HostClock>,
+    /// The scenes' backdrops' song picture and movie (round PX-C).
+    picture: PictureState,
+    movie: MovieFrames,
+    /// The stills' preview's skin being put on it (round PX-C).
+    staging: Option<Staging>,
 }
+
+/// A shell's clock, host seconds, that the hand's preparation is bounded
+/// by ([`Stills::set_host_clock`]).
+pub type HostClock = Rc<dyn Fn() -> f64>;
 
 /// What makes the text a scene's lyrics are drawn with (a shell's own:
 /// the browser's canvas, cosmic-text), once one is wanted.
@@ -418,6 +615,12 @@ impl<L: SkinLoad> Default for Stills<L> {
             music: MusicState::Unasked,
             lyrics: None,
             text: None,
+            hands: HandLoops::default(),
+            hand: HandDraw::default(),
+            host_clock: None,
+            picture: PictureState::Unasked,
+            movie: MovieFrames::default(),
+            staging: None,
         }
     }
 }
@@ -427,6 +630,31 @@ impl<L: SkinLoad> Stills<L> {
     /// told once).
     pub fn set_text(&mut self, make: TextMaker) {
         self.text = Some(make);
+    }
+
+    /// The host's clock (seconds) the scenes' hand prepares by, a slice
+    /// of each frame (each shell's, told once; natively, without one, the
+    /// process's own; on the web nothing of the hand is prepared until
+    /// told).
+    pub fn set_host_clock(&mut self, clock: HostClock) {
+        self.host_clock = Some(clock);
+    }
+
+    /// The host's clock, where there is one.
+    fn host_clock(&mut self) -> Option<HostClock> {
+        #[cfg(not(target_arch = "wasm32"))]
+        if self.host_clock.is_none() {
+            let start = std::time::Instant::now();
+            self.host_clock = Some(Rc::new(move || start.elapsed().as_secs_f64()));
+        }
+        self.host_clock.clone()
+    }
+
+    /// The scenes' hands' preparation so far (each loop's readiness,
+    /// seconds spent and the most one frame took, why it failed), for
+    /// the costs' measures and the debug state.
+    pub fn hands_report(&self) -> Vec<(bool, f64, f64, Option<String>)> {
+        self.hands.report()
     }
 
     /// A chooser's stills ([`Queue::want`]) and live tiles (a request to
@@ -514,6 +742,8 @@ impl<L: SkinLoad> Stills<L> {
                     registered: None,
                     generated: None,
                     since: None,
+                    hand: HandDraw::default(),
+                    staging: None,
                 });
             }
         }
@@ -548,6 +778,7 @@ impl<L: SkinLoad> Stills<L> {
     pub fn pending(&self) -> bool {
         self.queue.pending()
             || !self.live.is_empty()
+            || self.hands.preparing()
             || self.warm
             || !self.to_empty.is_empty()
             || self.release
@@ -590,12 +821,49 @@ impl<L: SkinLoad> Stills<L> {
         if !matches!(self.music, MusicState::Unasked) {
             return false;
         }
-        let wants = self.queue.jobs.iter().any(|j| j.generated.is_some())
-            || self.live.iter().any(|l| l.job.generated.is_some());
+        let wants = |j: &Job| j.generated.is_some() || j.over.is_some();
+        let wants = self.queue.jobs.iter().any(wants) || self.live.iter().any(|l| wants(&l.job));
         if wants {
             self.music = MusicState::Asked;
         }
         wants
+    }
+
+    /// Whether a scene's backdrop wants the song's picture and it was
+    /// never asked for: `true` once, the shell then reading it off the
+    /// frame and handing it over ([`Stills::set_picture`]).
+    pub fn wants_picture(&mut self) -> bool {
+        if !matches!(self.picture, PictureState::Unasked) {
+            return false;
+        }
+        let wants = |j: &Job| {
+            j.scene
+                .as_ref()
+                .is_some_and(|s| matches!(s.backdrop, SceneBackdrop::Song | SceneBackdrop::Generated))
+        };
+        let wants = self.queue.jobs.iter().any(wants) || self.live.iter().any(|l| wants(&l.job));
+        if wants {
+            self.picture = PictureState::Asked;
+        }
+        wants
+    }
+
+    /// The song's picture the scenes' backdrops show (`None`: none to be
+    /// had: the mock picture then).
+    pub fn set_picture(&mut self, picture: Option<ScenePicture>) {
+        self.picture = match picture {
+            Some(p) => PictureState::Ready(Rc::new(p)),
+            None => PictureState::Failed,
+        };
+    }
+
+    /// The song's picture in, or given up.
+    fn picture(&self) -> Option<Option<Rc<ScenePicture>>> {
+        match &self.picture {
+            PictureState::Ready(p) => Some(Some(p.clone())),
+            PictureState::Failed => Some(None),
+            PictureState::Unasked | PictureState::Asked => None,
+        }
     }
 
     /// The music the Generated background's tiles are drawn on (`None`:
@@ -631,7 +899,7 @@ impl<L: SkinLoad> Stills<L> {
         encoder: &mut wgpu::CommandEncoder,
         float: Option<wgpu::TextureFormat>,
         start: impl FnMut(&str, &Layout, Env) -> L,
-        install: impl FnMut(&mut FieldPreview, L::Skin),
+        install: impl FnMut(L::Skin) -> Staging,
     ) -> Vec<(String, wgpu::Texture)> {
         let (wanted, warm) = inbox.take();
         let mut out = Vec::new();
@@ -661,7 +929,7 @@ impl<L: SkinLoad> Stills<L> {
         encoder: &mut wgpu::CommandEncoder,
         float: Option<wgpu::TextureFormat>,
         mut start: impl FnMut(&str, &Layout, Env) -> L,
-        mut install: impl FnMut(&mut FieldPreview, L::Skin),
+        mut install: impl FnMut(L::Skin) -> Staging,
     ) -> Vec<(String, wgpu::Texture)> {
         self.tidy();
         // The lyrics' 2D pass: one frame of its draws from here (the last
@@ -688,6 +956,7 @@ impl<L: SkinLoad> Stills<L> {
         if std::mem::take(&mut self.release)
             && let Some(p) = &mut self.preview
         {
+            self.staging = None;
             p.set_noteskin(device, queue, None, |_, _| {});
         }
         // Previews given back: their skins let go before they wait as
@@ -700,7 +969,9 @@ impl<L: SkinLoad> Stills<L> {
         // The live tiles, on the chooser's clock (150 beats a minute).
         let beats = self.clock.get() * ddi_render::field_preview::BPM / 60.0;
         let music = self.music();
+        let picture = self.picture();
         let clock = self.clock.get();
+        let host = self.host_clock();
         // One live tile a frame is readied (its preview made, its skin
         // put on it): two at once made one long frame of both (round
         // PX-A's scenes, two or four live tiles a chooser).
@@ -749,6 +1020,7 @@ impl<L: SkinLoad> Stills<L> {
             if !ready_skin(
                 &mut live.skin,
                 preview,
+                &mut live.staging,
                 &live.job.want,
                 device,
                 queue,
@@ -762,7 +1034,23 @@ impl<L: SkinLoad> Stills<L> {
             }
             show_options(preview, &live.job.options);
             if let Some(scene) = &live.job.scene {
-                preview.draw_scene(device, queue, encoder, live.job.size, scene, Some(clock));
+                let mut backdrops = Backdrops {
+                    picture: picture.clone(),
+                    music: music.clone(),
+                    generative: &mut self.generative,
+                    movie: &mut self.movie,
+                };
+                let Some(_) = draw_scene_job(
+                    preview,
+                    (&mut self.hands, &mut live.hand, host.as_deref()),
+                    &mut backdrops,
+                    (device, queue, encoder),
+                    &live.job,
+                    scene,
+                    Some(clock),
+                ) else {
+                    continue;
+                };
                 if let Some(t) = preview.texture() {
                     draw_lyrics(
                         &mut self.lyrics,
@@ -800,8 +1088,13 @@ impl<L: SkinLoad> Stills<L> {
         encoder: &mut wgpu::CommandEncoder,
         new: &dyn Fn() -> FieldPreview,
         start: &mut impl FnMut(&str, &Layout, Env) -> L,
-        install: &mut impl FnMut(&mut FieldPreview, L::Skin),
+        install: &mut impl FnMut(L::Skin) -> Staging,
     ) -> Vec<(String, wgpu::Texture)> {
+        if self.queue.next().is_none() {
+            return Vec::new();
+        }
+        let host = self.host_clock();
+        let (picture, music) = (self.picture(), self.music());
         let Some(job) = self.queue.next() else {
             return Vec::new();
         };
@@ -819,7 +1112,7 @@ impl<L: SkinLoad> Stills<L> {
             return self.queue.done(target);
         }
         let preview = self.preview.get_or_insert_with(new);
-        if !ready_skin(&mut self.skin, preview, &job.want, device, queue, start, install) {
+        if !ready_skin(&mut self.skin, preview, &mut self.staging, &job.want, device, queue, start, install) {
             return Vec::new();
         }
         // Its skin's pipelines made a few a frame first (round ST2).
@@ -829,8 +1122,24 @@ impl<L: SkinLoad> Stills<L> {
         show_options(preview, &job.options);
         match (&job.scene, &job.phrase) {
             (Some(scene), _) => {
-                // A strip takes a frame a cell: the still waits till whole.
-                if !preview.draw_scene(device, queue, encoder, job.size, scene, None) {
+                // A strip takes a frame a cell, a hand its preparation:
+                // the still waits till whole.
+                let mut backdrops = Backdrops {
+                    picture,
+                    music,
+                    generative: &mut self.generative,
+                    movie: &mut self.movie,
+                };
+                let drawn = draw_scene_job(
+                    preview,
+                    (&mut self.hands, &mut self.hand, host.as_deref()),
+                    &mut backdrops,
+                    (device, queue, encoder),
+                    job,
+                    scene,
+                    None,
+                );
+                if drawn != Some(true) {
                     return Vec::new();
                 }
                 let scene = scene.clone();
@@ -876,23 +1185,98 @@ impl<L: SkinLoad> Stills<L> {
     }
 }
 
+/// `job`'s `scene` drawn on `preview` (`clock` `None` its still, else
+/// live on the chooser's clock), with its dancing hand and its opponents'
+/// miniatures where it has them (round PX-C, `crate::hand_scene`): whether
+/// the picture is whole; `None` while its hand is prepared (`host` the
+/// clock it prepares by; none yet, it waits).
+#[allow(clippy::too_many_arguments)]
+fn draw_scene_job(
+    preview: &mut FieldPreview,
+    (hands, draw, host): (&mut HandLoops, &mut HandDraw, Option<&dyn Fn() -> f64>),
+    backdrops: &mut Backdrops,
+    (device, queue, encoder): (&wgpu::Device, &wgpu::Queue, &mut wgpu::CommandEncoder),
+    job: &Job,
+    scene: &Scene,
+    clock: Option<f64>,
+) -> Option<bool> {
+    set_backdrop(preview, backdrops, (device, queue, encoder), job, scene, clock)?;
+    let layout = scene.layout.clone().unwrap_or_else(|| job.options.layout.clone());
+    let hand = match job.hand {
+        Some(place) => match hands.get(scene, &layout, host?) {
+            Prepared::Ready(l) => Some((l, place)),
+            Prepared::Waiting => return None,
+            Prepared::Absent => None,
+        },
+        None => None,
+    };
+    if hand.is_none() && scene.opponents == 0 {
+        return Some(preview.draw_scene(device, queue, encoder, job.size, scene, clock));
+    }
+    let span = Layout::builtin(&layout).map_or(4.0, |l| ddi_render::scene::field_span(&l));
+    let reverse = job.options.play.scroll.reverse;
+    let at = clock.map_or_else(|| scene.moment_seconds(), |c| scene.looped(c));
+    let size = job.size;
+    let opponents = scene.opponents;
+    Some(preview.draw_scene_with(
+        device,
+        queue,
+        encoder,
+        size,
+        scene,
+        clock,
+        &mut |renderer, device, encoder, geo, frame| {
+            if let Some((l, place)) = hand
+                && let Some((t, rect)) = draw.draw(
+                    device,
+                    queue,
+                    encoder,
+                    l,
+                    at,
+                    clock.unwrap_or(at),
+                    place,
+                    size,
+                    geo,
+                    span,
+                    reverse,
+                )
+            {
+                renderer.set_field_underlay(device, encoder, Some((t, rect, 1.0)));
+            }
+            renderer.set_miniatures(crate::hand_scene::miniatures(opponents, frame, size, geo, span, reverse));
+        },
+    ))
+}
+
 /// `want`'s skin readied on `slot` for `preview` (wanted for its own
 /// layout, its load stepped, what came put on the preview): whether it is
 /// in.
+#[allow(clippy::too_many_arguments)]
 fn ready_skin<L: SkinLoad>(
     slot: &mut SkinSlot<L>,
     preview: &mut FieldPreview,
+    staging: &mut Option<Staging>,
     want: &SkinWant,
     device: &wgpu::Device,
     queue: &wgpu::Queue,
     start: &mut impl FnMut(&str, &Layout, Env) -> L,
-    install: &mut impl FnMut(&mut FieldPreview, L::Skin),
+    install: &mut impl FnMut(L::Skin) -> Staging,
 ) -> bool {
     slot.want_own_layout(want);
     match slot.step(start) {
-        Some(Some(skin)) => install(preview, skin),
-        Some(None) => preview.set_noteskin(device, queue, None, |_, _| {}),
+        Some(Some(skin)) => *staging = Some(install(skin)),
+        Some(None) => {
+            *staging = None;
+            preview.set_noteskin(device, queue, None, |_, _| {});
+        }
         None => {}
+    }
+    // Its textures put on a budget a frame (round PX-C).
+    if let Some(stage) = staging {
+        if !stage(preview, device, queue, STAGE_PIXELS) {
+            return false;
+        }
+        *staging = None;
     }
     slot.ready()
 }

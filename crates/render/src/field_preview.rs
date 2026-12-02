@@ -44,7 +44,7 @@ use ddi_engine::rules::{JudgeNames, RulesetKey, presets};
 use crate::background::Backdrop;
 
 mod scene;
-pub use scene::{STRIP_STEP, mock};
+pub use scene::{MOCK_MOVIE, MOCK_MOVIE_LOOP, STRIP_STEP, SceneExtras, mock, mock_movie};
 use crate::noteskin::{NoteLayer, NoteskinPlay};
 use crate::renderer::{Renderer, SkinBlending};
 use crate::scene::{ColorScheme, RenderOptions};
@@ -215,6 +215,12 @@ pub struct FieldPreview {
     plate: usize,
     /// The mock background behind a whole screen's scene ([`mock`]).
     mock: usize,
+    /// What a whole screen's scene shows in the mock's place where its
+    /// shell gives one ([`FieldPreview::set_scene_backdrop`]), and the
+    /// backgrounds it registered for it, by name, with the texture it
+    /// draws into where it does ([`FieldPreview::scene_background`]).
+    scene_backdrop: Option<Backdrop>,
+    scene_backgrounds: Vec<(&'static str, usize, Option<wgpu::Texture>)>,
     /// A Settings scene being drawn ([`FieldPreview::draw_scene`]).
     scene: Option<scene::SceneRun>,
     /// The demo's time, and the host's at the last frame.
@@ -262,6 +268,8 @@ impl FieldPreview {
             target: crate::gpu::PictureTarget::default(),
             plate,
             mock,
+            scene_backdrop: None,
+            scene_backgrounds: Vec::new(),
             scene: None,
             demo_time: 0.0,
             last: None,
@@ -578,6 +586,34 @@ impl FieldPreview {
         self.renderer.warm(device, encoder, layer)
     }
 
+    /// What whole screens' scenes show behind them from now on: `None`,
+    /// the mock picture (round PX-C: a song's picture, a movie, the
+    /// generated background over a picture, registered by the shell).
+    pub fn set_scene_backdrop(&mut self, backdrop: Option<Backdrop>) {
+        self.scene_backdrop = backdrop;
+    }
+
+    /// The background `name` the shell registered on this preview's
+    /// renderer for its scenes' backdrops, made by `make` the first time
+    /// (its id, and a texture it draws into where it does): its id and
+    /// texture.
+    pub fn scene_background(
+        &mut self,
+        name: &'static str,
+        make: impl FnOnce(&mut Renderer) -> (usize, Option<wgpu::Texture>),
+    ) -> (usize, Option<&wgpu::Texture>) {
+        let at = match self.scene_backgrounds.iter().position(|(n, ..)| *n == name) {
+            Some(at) => at,
+            None => {
+                let (id, texture) = make(&mut self.renderer);
+                self.scene_backgrounds.push((name, id, texture));
+                self.scene_backgrounds.len() - 1
+            }
+        };
+        let (_, id, texture) = &self.scene_backgrounds[at];
+        (*id, texture.as_ref())
+    }
+
     /// The renderer, for the shell to put a noteskin's textures on (as
     /// play does) inside [`FieldPreview::set_noteskin`].
     pub fn renderer_mut(&mut self) -> &mut Renderer {
@@ -601,6 +637,15 @@ impl FieldPreview {
         self.phrase_settled = false;
         // At the same time, the effects under way played on the new skin.
         self.replay();
+    }
+
+    /// The renderer and the noteskin put on it, for the shell to put the
+    /// skin's textures on over several frames after
+    /// [`FieldPreview::set_noteskin`] (`ddi_shell::stage::StagedSkin`,
+    /// round PX-C).
+    pub fn noteskin_parts(&mut self) -> Option<(&mut Renderer, &mut NoteskinPlay)> {
+        let play = self.noteskin.as_mut()?;
+        Some((&mut self.renderer, play))
     }
 
     /// The noteskin drawn, if any.

@@ -29,11 +29,20 @@
 //! | Timing error of each hit | hits a little late and early | the field and the HUD | both |
 //! | Receptor snap | a fast note's frames around its arrival | five frames side by side | both (stepped) |
 //! | Assist clap, Mine sound | rows hit on the beat; a mine stepped on | the field (and the HUD) | both |
+//! | Dancing hand (round PX-C) | a stream hit on time, the hand playing it in its frame | the whole screen over a mock background | both |
+//! | Dancing hand in Battle | the same, the hand behind the field, four opponents' fields beside it | the whole screen | both |
+//!
+//! Field + hand layout's tiles and the hand frame's dials are the same
+//! scene with the hand ([`hand_screen`]; `super::options_pictures`,
+//! `super::options_dials`): the hand the game's own, prepared and drawn by
+//! the shell (`ddi_shell::hand_scene`).
 //!
 //! No stretch is a phrase through the game's own transform on Double, as
 //! Limit jumps' tiles are (`super::options_choosers`).
 
-use ddi_engine::demo::scene::{BEAT as B, Framing, Scene, SceneKind, SceneNote, ScenePress, SceneSound};
+use ddi_engine::demo::scene::{
+    BEAT as B, Framing, Scene, SceneBackdrop, SceneHand, SceneKind, SceneNote, ScenePress, SceneSound,
+};
 
 use super::chooser::{DrawFn, Picture, StillPicture};
 use super::options_model::OptionsModel;
@@ -57,7 +66,14 @@ const SWITCHES: &[(&str, [f32; 2])] = &[
     ("assist_clap", UPRIGHT),
     ("mine_sound", UPRIGHT),
     ("no_stretch", [400.0, 360.0]),
+    ("dancing_hand", SCREEN),
+    ("dancing_hand_multiplayer", SCREEN),
+    ("random_movies", SCREEN),
+    ("generated_over_pictures", SCREEN),
 ];
+
+/// A whole screen's picture (16:9).
+const SCREEN: [f32; 2] = [400.0, 225.0];
 
 /// An On/Off tile's picture where it is the field (as the drawings were
 /// made for: a card's upright picture).
@@ -254,9 +270,81 @@ pub fn scene_of(id: &str, mut s: Settings) -> Option<(Settings, Scene)> {
             sc
         }
         "mine_sound" => mine_sound_scene(),
+        "dancing_hand" => {
+            let on = s.dancing_hand_for("dance-single");
+            return Some(hand_screen(s, on.then_some(SceneHand::Frame)));
+        }
+        // The backgrounds' rows (round PX-C): the play's screen over what
+        // its backdrop shows under the choice.
+        "video" => {
+            let movies = s.video != crate::state::settings::VideoMode::Off;
+            return Some(backdrop_screen(s, if movies { SceneBackdrop::Movie } else { SceneBackdrop::Song }));
+        }
+        "random_movies" => {
+            // A song of no background changes: one of the movies where
+            // they are on and movies play, its own picture else.
+            let movies = s.random_movies && s.video != crate::state::settings::VideoMode::Off;
+            return Some(backdrop_screen(s, if movies { SceneBackdrop::Movie } else { SceneBackdrop::Song }));
+        }
+        "generated_over_pictures" => {
+            let over = s.generated_over_pictures && s.generated_background.look().is_some();
+            return Some(backdrop_screen(s, if over { SceneBackdrop::Generated } else { SceneBackdrop::Song }));
+        }
+        "dancing_hand_multiplayer" => {
+            // A stage: the field in the middle, four opponents beside it;
+            // the hand where the player has it in a stage.
+            s.field_place = Default::default();
+            let on = s.dancing_hand_in("dance-single", true);
+            let filter = s.field_filter;
+            let (mut s, mut sc) = hand_screen(s, on.then_some(SceneHand::BehindField));
+            // The hand behind the field seen through the player's own
+            // filter, as a stage shows it, on both sides.
+            s.field_filter = filter;
+            sc.opponents = 4;
+            return Some((s, sc));
+        }
         _ => return None,
     };
     Some((s, scene))
+}
+
+/// The whole play screen in `s` over the mock background (as Field
+/// position's), a stream hit on time, the dancing hand playing it where
+/// `hand` says (round PX-C); the still on a jump, both fingers down.
+/// Field + hand layout's tiles and the frame's dials draw it too.
+pub fn hand_screen(mut s: Settings, hand: Option<SceneHand>) -> (Settings, Scene) {
+    super::options_choosers::plain_notes(&mut s);
+    s.transform = Default::default();
+    s.style = "dance-single".into();
+    s.speed = 1.5;
+    s.reverse = false;
+    s.field_filter = s.field_filter.max(0.8);
+    s.bg_brightness = s.bg_brightness.max(0.8);
+    let mut sc = stream_scene(Framing::Screen);
+    // The second copy's jump at the field's ends.
+    sc.moment = B + 4 * B + 3 * B;
+    sc.hand = hand;
+    (s, sc)
+}
+
+/// A background row's tile (round PX-C): the play's screen, the field
+/// where the player puts it, over `backdrop` (a bundled song's picture,
+/// the generated background over it, a movie), the stream hit on time.
+fn backdrop_screen(mut s: Settings, backdrop: SceneBackdrop) -> (Settings, Scene) {
+    // The background seen as a play shows it, a little brighter than
+    // dimmed to the faintest.
+    s.bg_brightness = s.bg_brightness.max(0.6);
+    let mut sc = stream_scene(Framing::Screen);
+    sc.backdrop = backdrop;
+    (s, sc)
+}
+
+/// Field + hand layout's tile, a hand frame's dial: [`hand_screen`] with
+/// the hand in its frame where the settings `s` play it.
+pub fn hand_picture(s: Settings) -> Picture {
+    let on = s.dancing_hand_for("dance-single");
+    let (s, sc) = hand_screen(s, on.then_some(SceneHand::Frame));
+    StillPicture::scene(s, sc, None)
 }
 
 /// `pattern` (ticks in a period, lanes) every `period` ticks from tick
@@ -672,6 +760,52 @@ mod tests {
         let (off, on) = (at(0), at(1));
         assert!(on.abs() < 1e-6, "{on}");
         assert!(off > 0.05, "{off}");
+    }
+
+    /// The hand's rows (round PX-C): On the hand where the setting puts
+    /// it, Off none, the two sides the same scene at the same moment
+    /// otherwise; in Battle a stage with opponents on both sides.
+    #[test]
+    fn the_hand_rows_play_the_hand_where_it_is_on() {
+        let m = model(Settings::default());
+        let side = |id: &str, i| scene_of(id, m.preview_settings_with(id, i)).unwrap();
+        let ((_, off), (_, on)) = (side("dancing_hand", 0), side("dancing_hand", 1));
+        assert_eq!((off.hand, on.hand), (None, Some(SceneHand::Frame)));
+        assert_eq!((off.moment, off.notes.len()), (on.moment, on.notes.len()));
+        let ((_, off), (_, on)) = (side("dancing_hand_multiplayer", 0), side("dancing_hand_multiplayer", 1));
+        assert_eq!((off.hand, on.hand), (None, Some(SceneHand::BehindField)));
+        assert_eq!((off.opponents, on.opponents), (4, 4));
+        // The still on a jump: two notes at its moment, both fingers down.
+        let at = on.notes.iter().filter(|n| n.tick == on.moment).count();
+        assert_eq!(at, 2, "{:?}", on.notes);
+    }
+
+    /// The background rows (round PX-C): each side's backdrop as a play
+    /// under it shows one.
+    #[test]
+    fn the_background_rows_show_what_the_play_shows() {
+        use crate::state::settings::VideoMode;
+        let m = model(Settings::default());
+        let backdrop = |id: &str, i| scene_of(id, m.preview_settings_with(id, i)).unwrap().1.backdrop;
+        let video: Vec<SceneBackdrop> = (0..3).map(|i| backdrop("video", i)).collect();
+        let modes: Vec<VideoMode> = (0..3).map(|i| m.preview_settings_with("video", i).video).collect();
+        for (b, mode) in video.iter().zip(&modes) {
+            let want = if *mode == VideoMode::Off { SceneBackdrop::Song } else { SceneBackdrop::Movie };
+            assert_eq!(*b, want, "{mode:?}");
+        }
+        assert!(modes.contains(&VideoMode::Off));
+        assert_eq!(
+            (backdrop("random_movies", 0), backdrop("random_movies", 1)),
+            (SceneBackdrop::Song, SceneBackdrop::Movie)
+        );
+        assert_eq!(
+            (backdrop("generated_over_pictures", 0), backdrop("generated_over_pictures", 1)),
+            (SceneBackdrop::Song, SceneBackdrop::Generated)
+        );
+        // With movies off, Random movies has nothing to play: its picture.
+        let off = model(Settings { video: VideoMode::Off, ..Settings::default() });
+        let (_, sc) = scene_of("random_movies", off.preview_settings_with("random_movies", 1)).unwrap();
+        assert_eq!(sc.backdrop, SceneBackdrop::Song);
     }
 
     /// The switches a scene draws keep their sentences (`SwitchArt`'s

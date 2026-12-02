@@ -32,6 +32,21 @@ impl StageContent for Image<'_> {
     }
 }
 
+/// An image copied to its texture and then closed by its owner, after
+/// the frame's submission (a skin's put on a preview over frames,
+/// `ddi_shell::stage::StagedSkin`).
+pub(crate) struct Kept(pub(crate) web_sys::ImageBitmap);
+
+impl StageContent for Kept {
+    fn size(&self) -> [u32; 2] {
+        Image(&self.0).size()
+    }
+
+    fn write(&self, queue: &wgpu::Queue, texture: &wgpu::Texture, size: [u32; 2]) {
+        Image(&self.0).write(queue, texture, size);
+    }
+}
+
 impl Drop for Bitmap {
     fn drop(&mut self) {
         self.0.close();

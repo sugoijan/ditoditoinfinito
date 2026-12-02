@@ -113,3 +113,77 @@ fn make() -> Result<ChooserMusic, String> {
     );
     Ok(made)
 }
+
+/// The scenes' song picture (round PX-C, `ddi_shell::stills::ScenePicture`):
+/// the same bundled song's background picture, read and made smaller on a
+/// thread of its own, once a run, the first time a scene's backdrop wants
+/// it; kept for the run.
+enum PictureState {
+    Idle,
+    Making(Receiver<Option<([u32; 2], Vec<u8>)>>),
+    Made(Option<std::sync::Arc<([u32; 2], Vec<u8>)>>),
+}
+
+thread_local! {
+    static PICTURE: RefCell<PictureState> = const { RefCell::new(PictureState::Idle) };
+}
+
+/// The picture's longest side, pixels: as large as a tile shows it.
+const PICTURE_SIDE: u32 = 640;
+
+/// The picture once made (`Some(None)`: none could be), its making begun
+/// on a thread at the first call; `None` meanwhile.
+pub fn picture() -> Option<Option<ddi_shell::stills::ScenePicture>> {
+    PICTURE.with(|s| {
+        let mut s = s.borrow_mut();
+        if matches!(*s, PictureState::Idle) {
+            let (tx, rx) = std::sync::mpsc::channel();
+            let made = std::thread::Builder::new()
+                .name("ddi-chooser-picture".into())
+                .spawn(move || {
+                    let made = make_picture();
+                    if let Err(e) = &made {
+                        eprintln!("chooser picture: {e}");
+                    }
+                    let _ = tx.send(made.ok());
+                });
+            *s = match made {
+                Ok(_) => PictureState::Making(rx),
+                Err(e) => {
+                    eprintln!("chooser picture: no thread: {e}");
+                    PictureState::Made(None)
+                }
+            };
+        }
+        if let PictureState::Making(rx) = &*s {
+            match rx.try_recv() {
+                Ok(m) => *s = PictureState::Made(m.map(std::sync::Arc::new)),
+                Err(TryRecvError::Disconnected) => *s = PictureState::Made(None),
+                Err(TryRecvError::Empty) => {}
+            }
+        }
+        match &*s {
+            PictureState::Made(m) => Some(m.clone().map(|image| ddi_shell::stills::ScenePicture {
+                size: image.0,
+                write: Box::new(move |queue, texture| {
+                    ddi_render::write_rgba(queue, texture, image.0, &image.1);
+                }),
+            })),
+            _ => None,
+        }
+    })
+}
+
+/// The first bundled song's background picture, its longest side at most
+/// [`PICTURE_SIDE`].
+fn make_picture() -> Result<([u32; 2], Vec<u8>), String> {
+    let background = ddi_ui::screens::sample::bundled()
+        .into_iter()
+        .next()
+        .and_then(|s| s.background)
+        .ok_or("no bundled background")?;
+    let bytes = std::fs::read(crate::images::assets().join(&background)).map_err(|e| e.to_string())?;
+    let image = image::load_from_memory(&bytes).map_err(|e| e.to_string())?;
+    let image = image.thumbnail(PICTURE_SIDE, PICTURE_SIDE).to_rgba8();
+    Ok(([image.width(), image.height()], image.into_raw()))
+}

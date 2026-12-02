@@ -62,7 +62,7 @@ impl SwitchArt {
 /// lines under Off's tile and On's.
 #[rustfmt::skip]
 const SWITCHES: &[(&str, Option<Draw>, bool, Line, Line)] = &[
-    ("dancing_hand", Some(hand), false, m::side_dancing_hand_off, m::side_dancing_hand_on),
+    ("dancing_hand", None, false, m::side_dancing_hand_off, m::side_dancing_hand_on),
     ("lyrics", None, false, m::side_lyrics_off, m::side_lyrics_on),
     ("ghost", None, false, m::side_ghost_off, m::side_ghost_on),
     ("reverse", Some(reverse), true, m::side_reverse_off, m::side_reverse_on),
@@ -78,15 +78,15 @@ const SWITCHES: &[(&str, Option<Draw>, bool, Line, Line)] = &[
     ("rule.intent", Some(more::intent), true, m::side_intent_off, m::side_intent_on),
     ("show_deltas", None, false, m::side_deltas_off, m::side_deltas_on),
     ("receptor_snap", None, false, m::side_snap_off, m::side_snap_on),
-    ("random_movies", Some(more::movies), false, m::side_movies_off, m::side_movies_on),
-    ("generated_over_pictures", Some(more::over_pictures), false, m::side_over_pictures_off, m::side_over_pictures_on),
+    ("random_movies", None, false, m::side_movies_off, m::side_movies_on),
+    ("generated_over_pictures", None, false, m::side_over_pictures_off, m::side_over_pictures_on),
     ("mine_sound", None, false, m::side_mine_sound_off, m::side_mine_sound_on),
     ("fast_pad_poll", Some(more::fast_poll), false, m::side_fast_poll_off, m::side_fast_poll_on),
     ("convert_pump_single", Some(more::pump_on_five), false, m::side_pump_on_five_off, m::side_pump_on_five_on),
     ("convert_five_keys", Some(more::five_on_pump), false, m::side_five_on_pump_off, m::side_five_on_pump_on),
     ("simplify_onigiri", Some(more::without_onigiri), false, m::side_without_onigiri_off, m::side_without_onigiri_on),
     ("no_stretch", None, false, m::side_no_stretch_off, m::side_no_stretch_on),
-    ("dancing_hand_multiplayer", Some(more::hand_in_battle), false, m::side_hand_in_battle_off, m::side_hand_in_battle_on),
+    ("dancing_hand_multiplayer", None, false, m::side_hand_in_battle_off, m::side_hand_in_battle_on),
     ("chat_names", Some(more::chat_names), false, m::side_chat_names_off, m::side_chat_names_on),
     ("debug", Some(more::debug), false, m::side_debug_off, m::side_debug_on),
     ("announcer.tag.profanity", Some(more::profanity), false, m::side_profanity_off, m::side_profanity_on),
@@ -200,41 +200,6 @@ pub(super) fn ring(name: &str, size: [f32; 2], at: [f32; 2], line: f32, color: [
 
 /// A color at `a` of its alpha.
 pub(super) use crate::look::with_alpha as alpha;
-
-/// The dancing hand: its two fingers on the mat, each on a lit tile.
-pub(super) fn hand(env: &Env, [w, h]: [f32; 2], _on: bool, _cx: &mut Cx) -> Actor {
-    let t = (w * 0.24).min(h * 0.15);
-    let gap = t * 0.16;
-    // The mat's middle row, low in the picture.
-    let mid = h / 2.0 - 1.5 * t - gap - h * 0.06;
-    let mut c = Vec::new();
-    let lit = [1usize, 5];
-    let mut centres = [[0.0; 2]; 9];
-    for (k, centre) in centres.iter_mut().enumerate() {
-        let (r, col) = (k / 3, k % 3);
-        let at = [
-            (col as f32 - 1.0) * (t + gap),
-            mid + (r as f32 - 1.0) * (t + gap),
-        ];
-        *centre = at;
-        let color = if lit.contains(&k) {
-            alpha(env.color("Accent"), 0.85)
-        } else {
-            env.color("Line2")
-        };
-        c.push(piece(&format!("Mat{k}"), [t, t], at, color, t * 0.18));
-    }
-    // The palm above the mat, two fingers down to the lit tiles.
-    let skin = alpha(env.color("Text"), 0.9);
-    let palm = [-w * 0.04, -h * 0.33];
-    c.push(piece("Palm", [w * 0.42, h * 0.16], palm, skin, w * 0.2));
-    for (j, k) in lit.into_iter().enumerate() {
-        let tip = centres[k];
-        let from = [palm[0] + (j as f32 - 0.5) * w * 0.16, palm[1] + h * 0.03];
-        c.push(bar(&format!("Finger{j}"), from, tip, t * 0.4, skin));
-    }
-    frame("Hand", c)
-}
 
 /// The arrows on their way to the targets: falling to them at the bottom
 /// (On, Reverse), or rising to them at the top (Off), a fading trail

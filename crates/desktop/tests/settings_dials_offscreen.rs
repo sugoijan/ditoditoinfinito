@@ -194,8 +194,8 @@ fn cards_and_home_with_the_drawings() {
 
 /// The clips (`DDI_DIALS_CLIP`): Speed's dial changing (Right, Right,
 /// Shift+Right, Left, Enter), Reverse's On/Off chooser picked (Enter,
-/// Left, Enter), and a card stepped by minus and plus (Speed's, then
-/// Sudden+ height's).
+/// Left, Enter), a card stepped by minus and plus (Speed's, then
+/// Sudden+ height's), and the hand frame's dials stepped (round PX-C).
 #[test]
 fn clips() {
     let Some(clips) = std::env::var_os("DDI_DIALS_CLIP").map(PathBuf::from) else {
@@ -275,7 +275,27 @@ fn clips() {
         w.stills_in(&mut gpu);
         w.frames(&mut gpu, 20);
     }
-    w.clip = None;
+    w.clip = None;    // The hand's frame (round PX-C): each dial stepped down and back up,
+    // the hand playing in its frame at each size.
+    let mut w = settings_window(&mut gpu, [1280, 720]);
+    open_section(&mut gpu, &mut w, "Look");
+    for id in ["hand_frame_width", "hand_frame_height"] {
+        to_row(&mut gpu, &mut w, id);
+        clip(&mut w, &format!("{id}-dial"));
+        w.key(&mut gpu, "Enter", "Enter");
+        w.open_drawn(&mut gpu);
+        w.frames(&mut gpu, 60);
+        for k in ["ArrowLeft", "ArrowLeft", "ArrowLeft", "ArrowRight", "ArrowRight", "ArrowRight"] {
+            w.key(&mut gpu, k, k);
+            w.open_drawn(&mut gpu);
+            w.frames(&mut gpu, 45);
+        }
+        w.key(&mut gpu, "Enter", "Enter");
+        w.until(&mut gpu, "closed", |env| env.state.borrow().dial.is_none());
+        w.stills_in(&mut gpu);
+        w.frames(&mut gpu, 15);
+        w.clip = None;
+    }
 }
 
 /// The costs table's desktop column (`DDI_DIALS_COSTS=1`, printed): each

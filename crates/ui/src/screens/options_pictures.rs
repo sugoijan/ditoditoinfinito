@@ -9,7 +9,7 @@
 //! | Background frame (`background_frame`) | a generated background (the player's look, else the default one) filling a wide screen, the frame's shape lit and the rest darkened, as a play shows the rest blurred | still (`StillPicture::generated`) with a drawing over it | no |
 //! | Opponents' fields (`opponent_fields`) | the screen in a Battle stage: your field in its middle, the opponents' small fields at its sides, as many as fit or eight | 2D pass | no |
 //! | Chat style (`chat_style`) | the chat crossing the screen behind the field, from the right or falling from the top | 2D pass (`Picture::Moving`) | both |
-//! | Field + hand layout (`hand_layout`) | the screen, the field and the hand's frame where each layout puts them | 2D pass | no |
+//! | Field + hand layout (`hand_layout`) | the whole play screen over the mock background, the field where the layout puts it and the dancing hand playing in its frame (round PX-C) | the game's renderer and the hand's own picture (`super::options_scenes::hand_picture`) | the focused one |
 //! | Field position (`field_place`) | the whole play screen, the field where it goes, over a mock background (round PX-A) | the game's renderer (`super::options_scenes`) | the focused one |
 //! | Bindings for (`bind_layout`) | the style's targets, in its lanes' shapes | 2D pass | no |
 //! | A controller's Button hints (`pad_style.N`) | its face buttons as that family's art draws them | 2D pass (the hints' atlas) | no |
@@ -93,14 +93,8 @@ pub fn spec(model: &OptionsModel, id: &str, rows: &[OptionDef], make: Make) -> O
             ([400.0, 225.0], 2, Liveness::All, pictures)
         }
         "hand_layout" => {
-            let pictures = each()
-                .map(|s| {
-                    let field = s.hand_layout.field().unwrap_or(s.field_place).center();
-                    let frame = Some(s.hand_frame());
-                    drawn(Rc::new(move |env, size, cx| screen(env, size, field, frame, cx)))
-                })
-                .collect();
-            ([270.0, 152.0], 4, Liveness::Stills, pictures)
+            let pictures = each().map(super::options_scenes::hand_picture).collect();
+            ([270.0, 152.0], 4, Liveness::Focused, pictures)
         }
         // The whole play screen the game draws (round PX-A), over a mock
         // background, the field's band dark enough to see.
@@ -288,27 +282,6 @@ fn chat_moving(env: &Env, size: [f32; 2], falling: bool, seconds: f64) -> Actor 
     let mut f = frame("Chat", c);
     f.clip = Some([-sw / 2.0, -sh / 2.0, sw / 2.0, sh / 2.0]);
     f
-}
-
-/// The screen, the field where `field` (a share of the width) puts its
-/// middle, and the hand's frame where it has one.
-fn screen(env: &Env, size: [f32; 2], field_at: f32, hand: Option<ddi_character::appearance::HandFrame>, cx: &mut Cx) -> Actor {
-    let ([sw, sh], mut c) = screen_box(env, size, 16.0 / 9.0);
-    let fw = sw * 0.24;
-    let fx = -sw / 2.0 + sw * field_at;
-    if let Some(f) = hand {
-        let w = sw * f.width;
-        let h = sh * f.height;
-        let x = -sw / 2.0 + sw * f.center;
-        let y = sh / 2.0 - sh * 0.03 - h / 2.0;
-        c.push(piece("Frame", [w, h], [x, y], alpha(env.color("Accent"), 0.14), 3.0));
-        c.extend(ring("FrameEdge", [w, h], [x, y], 1.6, env.color("Accent")));
-        let mut art = super::options_cards_art::hand(env, [w.min(h * 1.4), h * 0.9], true, cx);
-        call(&mut art, "xy", &[x, y]);
-        c.push(art);
-    }
-    c.extend(field("Field", env, [fw, sh * 0.98], [fx, 0.0], false));
-    frame("Screen", c)
 }
 
 /// A style's targets in a row, each lane's shape as play draws its
