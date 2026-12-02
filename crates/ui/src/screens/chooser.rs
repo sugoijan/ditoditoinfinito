@@ -342,6 +342,7 @@ impl StillPicture {
             settings,
             phrase: None,
             over: Some(over),
+            over_live: None,
             generated: false,
             scene: Some(scene),
             moves: true,
