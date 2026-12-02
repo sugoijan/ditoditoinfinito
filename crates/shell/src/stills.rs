@@ -677,7 +677,9 @@ impl<L: SkinLoad> Stills<L> {
                 self.preview = Some(new());
                 return Vec::new();
             }
-            if self.spare.is_empty() && self.live.is_empty() {
+            // Spares for the live tiles (a chooser's two or more, round
+            // PX-A), one a frame.
+            if self.spare.len() < SPARE && self.live.is_empty() {
                 self.spare.push(new());
                 return Vec::new();
             }
@@ -699,6 +701,10 @@ impl<L: SkinLoad> Stills<L> {
         let beats = self.clock.get() * ddi_render::field_preview::BPM / 60.0;
         let music = self.music();
         let clock = self.clock.get();
+        // One live tile a frame is readied (its preview made, its skin
+        // put on it): two at once made one long frame of both (round
+        // PX-A's scenes, two or four live tiles a chooser).
+        let mut readying = false;
         for live in &mut self.live {
             if let Some(g) = live.job.generated {
                 // Drawn once its music is in (or given up), from its
@@ -731,6 +737,10 @@ impl<L: SkinLoad> Stills<L> {
                         d.borrow_mut().insert(live.job.source.clone());
                     }
                 }
+                continue;
+            }
+            let settling = live.preview.is_none() || !live.skin.skin_in();
+            if settling && std::mem::replace(&mut readying, true) {
                 continue;
             }
             let preview = live

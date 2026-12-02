@@ -215,7 +215,6 @@ pub fn scene_of(id: &str, mut s: Settings) -> Option<(Settings, Scene)> {
             stream_scene(Framing::Screen)
         }
         "ghost" => {
-            s.ghost = true;
             let mut sc = stream_scene(Framing::Field {
                 lane: 0.12,
                 at: 0.32,
@@ -227,14 +226,18 @@ pub fn scene_of(id: &str, mut s: Settings) -> Option<(Settings, Scene)> {
             for p in best.iter_mut().filter(|p| p.tick >= sc.from).step_by(5).take(3) {
                 p.late = 0.07;
             }
-            sc.ghost = Some(best);
+            // Its line where the choice shows it (Off: the score alone).
+            sc.ghost = s.ghost.then_some(best);
             sc.moment = sc.from + 3 * B + B / 2;
             sc
         }
         "lyrics" => {
             let mut sc = stream_scene(Framing::Screen);
             s.bg_brightness = s.bg_brightness.max(0.6);
-            sc.lyric = Some(String::from(ddi_l10n::msg::options::scene_lyric()));
+            // Its line where the choice shows lyrics (Off: the play alone).
+            sc.lyric = s
+                .lyrics
+                .then(|| String::from(ddi_l10n::msg::options::scene_lyric()));
             sc.moment = sc.from + 2 * B;
             sc
         }
@@ -573,6 +576,15 @@ mod tests {
         }
     }
 
+    /// Lyrics: the line over the play where they are On alone.
+    #[test]
+    fn the_lyric_shows_where_lyrics_are_on() {
+        let m = model(Settings::default());
+        let lyric = |i| scene_of("lyrics", m.preview_settings_with("lyrics", i)).unwrap().1.lyric;
+        assert!(lyric(0).is_none());
+        assert!(lyric(1).is_some_and(|l| !l.is_empty()));
+    }
+
     /// Practice: Off, the empty life ends the play (the field cleared,
     /// "FAILED"); On, it goes on and the notes after are hit.
     #[test]
@@ -612,10 +624,13 @@ mod tests {
         assert!(j.delta_seconds.abs() > 0.005, "{}", j.delta_seconds);
     }
 
-    /// The ghost's lead is worked out from the best's play: ahead.
+    /// The ghost's lead is worked out from the best's play: ahead; Off,
+    /// none.
     #[test]
     fn the_ghosts_lead_is_ahead_of_a_worse_best() {
         let m = model(Settings::default());
+        let (_, off) = scene_of("ghost", m.preview_settings_with("ghost", 0)).unwrap();
+        assert!(off.ghost.is_none());
         let (_, scene) = scene_of("ghost", m.preview_settings_with("ghost", 1)).unwrap();
         let mut p = play(&m, "ghost", 1);
         p.step(scene.moment_seconds());
