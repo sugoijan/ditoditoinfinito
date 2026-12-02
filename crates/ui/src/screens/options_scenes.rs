@@ -73,10 +73,11 @@ const FIELD: Framing = Framing::Field {
 };
 
 /// The field and the HUD around it: the gauge over the receptors, the
-/// judgment in the middle.
+/// judgment in the middle; the field a little left of the middle, so that
+/// the score at the picture's right edge clears its last lane.
 const WITH_HUD: Framing = Framing::Field {
-    lane: 0.17,
-    at: 0.5,
+    lane: 0.15,
+    at: 0.4,
     receptors: 0.225,
     hud: true,
 };
