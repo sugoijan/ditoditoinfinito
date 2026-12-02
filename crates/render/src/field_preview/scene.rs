@@ -38,6 +38,9 @@ pub(super) struct SceneRun {
     last_frame: Option<i64>,
     /// Whether the cells are a live strip's (`Some(true)`) or a still's.
     strip_live: Option<bool>,
+    /// A strip's live pane ([`Framing::Strip`]'s `pane`): its texture and
+    /// the frame of the play it shows.
+    pane: Option<(wgpu::Texture, i64)>,
 }
 
 /// What a shell puts beside a scene ([`FieldPreview::draw_scene_with`]):
@@ -117,10 +120,11 @@ impl FieldPreview {
                 cells: Vec::new(),
                 last_frame: None,
                 strip_live: None,
+                pane: None,
             });
         }
-        if let Framing::Strip { frames, .. } = scene.framing {
-            return self.draw_strip(device, queue, encoder, size, frames.max(1), clock);
+        if let Framing::Strip { frames, pane, .. } = scene.framing {
+            return self.draw_strip(device, queue, encoder, size, frames.max(1), pane, clock);
         }
         let at = match clock {
             Some(c) => scene.looped(c),
@@ -296,7 +300,11 @@ impl FieldPreview {
     /// middle one the closest to the moment (a note's arrival), side by
     /// side. A still draws one cell a call (whole once every cell is in);
     /// a live strip steps a frame of the play every [`STRIP_STEP`] of the
-    /// clock, the newest at the right.
+    /// clock, the newest at the right. With a `pane` (a share of the
+    /// width at the left), the cells are the still's whatever the clock,
+    /// and the pane steps a frame of the play every [`STRIP_STEP`] round
+    /// the arrival where live, the closest frame where still.
+    #[allow(clippy::too_many_arguments)]
     fn draw_strip(
         &mut self,
         device: &wgpu::Device,
@@ -304,18 +312,29 @@ impl FieldPreview {
         encoder: &mut wgpu::CommandEncoder,
         size: [u32; 2],
         frames: u8,
+        pane: f32,
         clock: Option<f64>,
     ) -> bool {
         let n = usize::from(frames);
-        let cell = [(size[0] / u32::from(frames)).max(1), size[1]];
+        let pane_w = if pane > 0.0 {
+            ((size[0] as f32 * pane).round() as u32).clamp(1, size[0].saturating_sub(n as u32).max(1))
+        } else {
+            0
+        };
+        let cell = [((size[0] - pane_w) / u32::from(frames)).max(1), size[1]];
+        // The cells move only in a live strip without a pane.
+        let live_cells = clock.is_some() && pane_w == 0;
         // Cells of another size (the card's still, then a tile's), or of
         // the other kind (a still's, a live strip's), are drawn again.
         if let Some(r) = self.scene.as_mut() {
-            let other_kind = r.strip_live.replace(clock.is_some()) != Some(clock.is_some());
+            let other_kind = r.strip_live.replace(live_cells) != Some(live_cells);
             let other_size = r.cells.iter().any(|(t, _)| [t.width(), t.height()] != cell);
             if other_kind || other_size {
                 r.cells.clear();
                 r.last_frame = None;
+            }
+            if r.pane.as_ref().is_some_and(|(t, _)| [t.width(), t.height()] != [pane_w, size[1]]) {
+                r.pane = None;
             }
         }
         let Some(run) = self.scene.as_ref() else {
@@ -329,27 +348,39 @@ impl FieldPreview {
         let moment = scene.moment_seconds();
         let first = moment - 0.35 / fps - ((n / 2) as f64) / fps;
         let time = |k: i64| first + k as f64 / fps;
+        // Live: round the note's arrival, from a few frames before the
+        // still's to a few after (the note coming, on its receptor or
+        // not, gone), a frame of the play every step.
+        let stepping = |c: f64, end: i64| {
+            let around = STRIP_AROUND;
+            end - around + ((c / STRIP_STEP).floor() as i64).rem_euclid(2 * around + 1)
+        };
         // Which frame of the play the strip ends at now.
         let last = match clock {
-            None => n as i64 - 1,
-            // Live: round the note's arrival, from a few frames before the
-            // still's to a few after (the note coming, on its receptor or
-            // not, gone), a frame of the play every step.
-            Some(c) => {
-                let around = STRIP_AROUND;
-                n as i64 - 1 - around + ((c / STRIP_STEP).floor() as i64).rem_euclid(2 * around + 1)
-            }
+            Some(c) if live_cells => stepping(c, n as i64 - 1),
+            _ => n as i64 - 1,
         };
         // The frame to draw now, if any: a still's next cell, a live
-        // strip's newest when it moved on.
-        let want: Option<i64> = match clock {
-            None => {
-                let drawn = run.cells.len() as i64;
-                (drawn < n as i64).then_some(drawn)
-            }
-            Some(_) => (run.last_frame != Some(last)).then_some(last),
+        // strip's newest when it moved on; then the pane's.
+        let want: Option<i64> = if live_cells {
+            (run.last_frame != Some(last)).then_some(last)
+        } else {
+            let drawn = run.cells.len() as i64;
+            (drawn < n as i64).then_some(drawn)
         };
-        if let Some(k) = want {
+        let pane_frame = match clock {
+            Some(c) => stepping(c, (n / 2) as i64),
+            None => (n / 2) as i64,
+        };
+        let pane_wanted = pane_w > 0 && run.pane.as_ref().map(|p| p.1) != Some(pane_frame);
+        // One frame of the play drawn a call (a renderer's buffers hold
+        // one frame's data a submission): a cell first, else the pane.
+        let draw = match want {
+            Some(k) => Some((k, cell, false)),
+            None if pane_wanted => Some((pane_frame, [pane_w, size[1]], true)),
+            None => None,
+        };
+        if let Some((k, at_size, for_pane)) = draw {
             let t = time(k).max(0.0);
             // Each frame stepped to from the loop's start, as a play's
             // frames come.
@@ -364,7 +395,7 @@ impl FieldPreview {
             let texture = crate::gpu::texture_2d(
                 device,
                 "ddi-scene-cell",
-                cell,
+                at_size,
                 FORMAT,
                 1,
                 wgpu::TextureUsages::RENDER_ATTACHMENT
@@ -373,48 +404,54 @@ impl FieldPreview {
                 &[],
             );
             let view = texture.create_view(&wgpu::TextureViewDescriptor::default());
-            let cell_size = cell.map(|v| v as f32);
-            self.render_scene(device, queue, encoder, Some(&view), cell_size, &step, &scene);
+            self.render_scene(device, queue, encoder, Some(&view), at_size.map(|v| v as f32), &step, &scene);
             self.frames += 1;
             let r = self.scene.as_mut().expect("there");
-            // The last `n` drawn, in the order drawn (a live strip round
-            // its window again scrolls on).
-            r.cells.push((texture, k));
-            if r.cells.len() > n {
-                r.cells.remove(0);
+            if for_pane {
+                r.pane = Some((texture, k));
+            } else {
+                // The last `n` drawn, in the order drawn (a live strip
+                // round its window again scrolls on).
+                r.cells.push((texture, k));
+                if r.cells.len() > n {
+                    r.cells.remove(0);
+                }
+                r.last_frame = Some(k);
             }
-            r.last_frame = Some(k);
         }
-        // The cells side by side, oldest at the left (a live strip's first
-        // cells, before `n` are drawn, at the right, the rest still
-        // empty).
+        // The pane at the left, then the cells side by side, oldest at
+        // the left (a live strip's first cells, before `n` are drawn, at
+        // the right, the rest still empty).
         let r = self.scene.as_ref().expect("there");
         let Some(target) = self.target.texture() else {
             return true;
         };
-        let skip = n.saturating_sub(r.cells.len());
-        for (i, (cell_texture, _)) in r.cells.iter().enumerate() {
-            let i = i + skip;
+        let mut copy = |source: &wgpu::Texture, x: u32, [w, h]: [u32; 2]| {
             encoder.copy_texture_to_texture(
-                cell_texture.as_image_copy(),
+                source.as_image_copy(),
                 wgpu::TexelCopyTextureInfo {
                     texture: target,
                     mip_level: 0,
-                    origin: wgpu::Origin3d {
-                        x: i as u32 * cell[0],
-                        y: 0,
-                        z: 0,
-                    },
+                    origin: wgpu::Origin3d { x, y: 0, z: 0 },
                     aspect: wgpu::TextureAspect::All,
                 },
                 wgpu::Extent3d {
-                    width: cell[0].min(target.width().saturating_sub(i as u32 * cell[0])),
-                    height: cell[1].min(target.height()),
+                    width: w.min(target.width().saturating_sub(x)),
+                    height: h.min(target.height()),
                     depth_or_array_layers: 1,
                 },
             );
+        };
+        if let Some((t, _)) = &r.pane {
+            copy(t, 0, [pane_w, size[1]]);
         }
-        clock.is_some() || r.cells.len() >= n
+        let skip = n.saturating_sub(r.cells.len());
+        for (i, (cell_texture, _)) in r.cells.iter().enumerate() {
+            let i = i + skip;
+            copy(cell_texture, pane_w + i as u32 * cell[0], cell);
+        }
+        let pane_in = pane_w == 0 || r.pane.is_some();
+        clock.is_some() || (r.cells.len() >= n && pane_in)
     }
 }
 

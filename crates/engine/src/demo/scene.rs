@@ -161,12 +161,17 @@ pub enum Framing {
     Screen,
     /// `frames` frames of the play side by side, one drawn frame apart,
     /// the middle one the closest to the moment's note, each framed as
-    /// [`Framing::Field`] frames the field (no HUD) in its own share.
+    /// [`Framing::Field`] frames the field (no HUD) in its own share;
+    /// with a `pane` (a share of the width, at the left), the frames are
+    /// stills that never move and the pane the one live part: the play a
+    /// drawn frame at a time round the note's arrival (still, the closest
+    /// frame).
     Strip {
         frames: u8,
         lane: f32,
         at: f32,
         receptors: f32,
+        pane: f32,
     },
 }
 

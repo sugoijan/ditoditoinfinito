@@ -14,7 +14,7 @@
 //! | Scroll action | quarter notes stepping across the lanes | the field | every tile |
 //! | Turn | a staircase, a jump and a hold | the field | the focused one |
 //! | Practice | the life emptied by misses, then notes hit | the field and the HUD | both |
-//! | Boos | notes hit, two stray presses | the field and the HUD | both |
+//! | Boos | notes hit, a rest, a stray press on the right arrow | the field and the HUD | both |
 //! | Dancing☆Onigiri's Gauge | hits, four misses, hits | the field and the HUD | the focused one |
 //! | Dancing☆Onigiri's Excessive | a note pressed far too early, then on time | the field and the HUD | every tile |
 //! | Charge by note timing | notes of every timing, slowly | the field | both |
@@ -27,7 +27,7 @@
 //! | Ghost of your best | a stream hit better than the best | the field, the HUD, the score's side | both |
 //! | Lyrics | a stream and a line of lyrics | the whole screen | both |
 //! | Timing error of each hit | hits a little late and early | the field and the HUD | both |
-//! | Receptor snap | a fast note's frames around its arrival | five frames side by side | both (stepped) |
+//! | Receptor snap | a fast note's frames around its arrival | a pane, then three frames side by side, the closest marked | the pane alone (stepped) |
 //! | Assist clap, Mine sound | rows hit on the beat; a mine stepped on | the field (and the HUD) | both |
 //! | Dancing hand (round PX-C) | a stream hit on time, the hand playing it in its frame | the whole screen over a mock background | both |
 //! | Dancing hand in Battle | the same, the hand behind the field, four opponents' fields beside it | the whole screen | both |
@@ -127,7 +127,14 @@ pub fn switch(model: &OptionsModel, id: &str, on: bool) -> Option<Picture> {
         let strip = super::options_spectrum::strip(id, on, volume);
         return Some(StillPicture::heard(settings, scene, strip));
     }
-    let over: Option<DrawFn> = None;
+    // Receptor snap's closest frame marked; a stray press's key over its
+    // receptor.
+    let over: Option<DrawFn> = match &*super::options_room::rule_key(id) {
+        "receptor_snap" => Some(snap_mark()),
+        "ddi.boos" => Some(press_mark(&settings, 3)),
+        "danoni.excessive" => Some(press_mark(&settings, 2)),
+        _ => None,
+    };
     Some(StillPicture::scene(settings, scene, over))
 }
 
@@ -190,6 +197,9 @@ pub fn scene_of(id: &str, mut s: Settings) -> Option<(Settings, Scene)> {
         }
         "danoni.excessive" => {
             s.ruleset_mode = ddi_engine::rules::presets::RulesetMode::AllDanoni;
+            // Faster, so that the note pressed too early is still clear of
+            // its receptor.
+            s.speed = 5.0;
             excessive_scene()
         }
         "skin.NoteTimedCharge" => charge_scene(),
@@ -414,20 +424,32 @@ fn practice_scene() -> Scene {
     sc
 }
 
-/// Boos: quarter notes hit, and two presses where no note is near.
+/// A stray press's still, ticks after it: its receptor at its deepest
+/// (Infinito's press: its receptor at 0.9 of its size for a 60th of a
+/// second, then back over four), the press held down
+/// ([`STRAY_HELD`]), the word just come up.
+const STRAY_SEEN: i64 = 1;
+/// Ticks a stray press is held.
+const STRAY_HELD: i64 = 12;
+
+/// Boos: quarter notes hit, a rest long enough for their last word to
+/// go (a flash's second), a press on the right arrow where no note is near (its receptor
+/// pressed; On, the Boo and the life it costs; Off, nothing more), then
+/// notes again.
 fn boos_scene() -> Scene {
-    let notes: Vec<SceneNote> = (0..12)
-        .map(|i| SceneNote {
-            tick: B + i * B,
-            lane: [0, 1, 2, 1][i as usize % 4],
+    let stray = 6 * B + 3 * B / 4;
+    let notes: Vec<SceneNote> = [(B, 0), (2 * B, 1), (3 * B, 2), (4 * B, 1), (8 * B, 0), (9 * B, 1), (9 * B + B / 2, 2), (10 * B, 1), (11 * B, 0)]
+        .into_iter()
+        .map(|(tick, lane)| SceneNote {
+            tick,
+            lane,
             kind: SceneKind::Tap,
         })
         .collect();
     let mut presses = Scene::hit_all(&notes, &[]);
-    presses.push(ScenePress::at(5 * B + B / 2, 3));
-    presses.push(ScenePress::at(7 * B + B / 2, 3));
-    let mut sc = Scene::new(150.0, notes, presses, 4 * B, 5 * B + B / 2 + 6, WITH_HUD);
-    sc.from = 4 * B + B / 4;
+    presses.push(ScenePress::at(stray, 3).held(STRAY_HELD));
+    let mut sc = Scene::new(150.0, notes, presses, 4 * B, stray + STRAY_SEEN, WITH_HUD);
+    sc.from = 5 * B + B / 4;
     sc
 }
 
@@ -445,11 +467,14 @@ fn gauge_scene() -> Scene {
     Scene::new(150.0, notes, presses, 12 * B, 7 * B, WITH_HUD)
 }
 
-/// Excessive: notes pressed far too early (twelve of danoniplus's frames,
-/// outside every window), then on time; the still just after the third
-/// such press.
+/// Excessive: notes hit, a rest long enough for their last word to go,
+/// then a note pressed far too early (twelve of danoniplus's frames, half
+/// a beat at 150 beats a minute, outside every window: its receptor
+/// pressed; On, the Excessive word and the life it costs; Off, nothing
+/// more) and hit on time; the still just after the early press.
 fn excessive_scene() -> Scene {
-    let notes: Vec<SceneNote> = [(2 * B, 1), (3 * B, 2), (4 * B, 1), (5 * B, 2), (6 * B, 1)]
+    let note = 5 * B;
+    let notes: Vec<SceneNote> = [(B, 0), (B + B / 2, 1), (note, 2), (6 * B, 1), (6 * B + B / 2, 0), (7 * B, 1), (8 * B, 2)]
         .into_iter()
         .map(|(tick, lane)| SceneNote {
             tick,
@@ -458,12 +483,11 @@ fn excessive_scene() -> Scene {
         })
         .collect();
     let mut presses = Scene::hit_all(&notes, &[]);
-    let early = -12.0 / 60.0;
-    for (tick, lane) in [(3 * B, 2), (4 * B, 1), (5 * B, 2)] {
-        presses.push(ScenePress::at(tick, lane).late(early));
-    }
-    // Twelve frames at 150 beats a minute are 30 ticks.
-    Scene::new(150.0, notes, presses, 6 * B, 5 * B - 30 + 4, WITH_HUD)
+    let early = note - B / 2;
+    presses.push(ScenePress::at(early, 2).held(STRAY_HELD));
+    let mut sc = Scene::new(150.0, notes, presses, 4 * B, early + STRAY_SEEN, WITH_HUD);
+    sc.from = 3 * B + B / 4;
+    sc
 }
 
 /// Charge by note timing: notes of every timing (beats, eighths, triplets,
@@ -531,8 +555,15 @@ fn deltas_scene() -> Scene {
     sc
 }
 
+/// Receptor snap's frames: the stills beside the pane.
+const SNAP_FRAMES: u8 = 3;
+/// Receptor snap's pane: its share of the picture's width, at the left.
+const SNAP_PANE: f32 = 0.25;
+
 /// Receptor snap: a fast note's frames around its arrival at an ordinary
-/// sixty frames a second, side by side, the middle one the closest.
+/// sixty frames a second, side by side (stills that never move), the
+/// middle one the closest, beside a pane where the note arrives a drawn
+/// frame at a time.
 fn snap_scene() -> Scene {
     let notes: Vec<SceneNote> = (0..6)
         .map(|k| SceneNote {
@@ -549,14 +580,64 @@ fn snap_scene() -> Scene {
         2 * B,
         4 * B,
         Framing::Strip {
-            frames: 5,
+            frames: SNAP_FRAMES,
             lane: 0.78,
             at: 0.5 + 0.5 * 0.78,
             receptors: 0.3,
+            pane: SNAP_PANE,
         },
     );
     sc.from = 3 * B;
     sc
+}
+
+/// Receptor snap's mark over its picture: the closest frame outlined, a
+/// line between the pane and the stills.
+fn snap_mark() -> DrawFn {
+    std::rc::Rc::new(|env, [w, h], _cx| {
+        let cell = w * (1.0 - SNAP_PANE) / f32::from(SNAP_FRAMES);
+        let mid = -w / 2.0 + w * SNAP_PANE + cell * (f32::from(SNAP_FRAMES / 2) + 0.5);
+        let line = (w * 0.006).max(1.5);
+        let mut mark = crate::look::quad("Closest", [cell - line, h - line], env.color("Accent"));
+        crate::look::call(&mut mark, "outline", &[line]);
+        crate::look::call(&mut mark, "cornerradius", &[4.0]);
+        crate::look::call(&mut mark, "x", &[mid]);
+        let mut split = crate::look::quad("Split", [line, h], crate::look::with_alpha(env.color("Line2"), 0.9));
+        crate::look::call(&mut split, "x", &[-w / 2.0 + w * SNAP_PANE]);
+        super::frame("SnapMark", vec![split, mark])
+    })
+}
+
+/// A stray press's key (round PX-E): the key the player plays lane
+/// `lane` of the scene's layout with, as the shortcut indicators draw it,
+/// pushed down, over the lane's receptor (the skin's own pressed look,
+/// Infinito's a tenth smaller for a 60th of a second, does not read in a
+/// still). For [`WITH_HUD`]'s field, at any size.
+fn press_mark(settings: &Settings, lane: usize) -> DrawFn {
+    let cap = ddi_chart::Layout::builtin(&settings.style)
+        .and_then(|layout| settings.controls.keyboard(&layout).get(lane).and_then(|k| k.first().cloned()))
+        .map(|code| super::prompt_controls::keycap(&code));
+    std::rc::Rc::new(move |env, [w, h], cx| {
+        let Some(cap) = cap.clone() else {
+            return super::frame("PressMark", Vec::new());
+        };
+        let Framing::Field { lane: share, at, receptors, .. } = WITH_HUD else {
+            unreachable!()
+        };
+        let arrow = share * w;
+        let x = w * at + (lane as f32 - 1.5) * arrow - w / 2.0;
+        let y = receptors * h - 0.72 * arrow - h / 2.0;
+        let (mut key, kw) = super::key_hint(env, "PressKey", &[cap], "", cx);
+        // Pushed, as the start prompt's diagram presses it, round its
+        // middle.
+        crate::look::call(&mut key, "xy", &[-kw / 2.0, 2.271 * 26.0 / 32.0]);
+        let mut size = super::frame("PressKeySize", vec![key]);
+        crate::look::call(&mut size, "zoom", &[(arrow / 44.0).max(0.4)]);
+        let mut f = super::frame("PressKeyAt", vec![size]);
+        crate::look::call(&mut f, "xy", &[x, y]);
+        // The picture places the drawing over it by its outer frame.
+        super::frame("PressMark", vec![f])
+    })
 }
 
 /// The mine sound: mines between taps, one stepped on.
@@ -637,7 +718,9 @@ pub fn explained(model: &OptionsModel, id: &str, n: usize, wanted: impl Fn(usize
                 return None;
             }
             let (s, scene) = scene_of(id, at(id, i))?;
-            Some(StillPicture::scene(s, scene, None))
+            // Excessive's early press's key over its receptor.
+            let over = (super::options_room::rule_key(id) == "danoni.excessive").then(|| press_mark(&s, 2));
+            Some(StillPicture::scene(s, scene, over))
         })
         .collect()
 }
@@ -733,6 +816,38 @@ mod tests {
         };
         assert_eq!(boos(0), 0);
         assert!(boos(1) > 0);
+    }
+
+    /// Boos' and Excessive's stills: the stray press's receptor held down
+    /// in both; On, its word (the Boo, Excessive in danoniplus's color)
+    /// and less life; Off, no word at all and the life kept.
+    #[test]
+    fn a_stray_press_shows_its_receptor_and_its_word_where_on() {
+        let ddi = model(Settings::default());
+        let danoni = model(Settings {
+            ruleset_mode: ddi_engine::rules::presets::RulesetMode::AllDanoni,
+            ..Settings::default()
+        });
+        // Excessive's values: From the chart, Off, On.
+        for (m, id, lane, word, off_on) in [(&ddi, "ddi.boos", 3, "Boo", [0, 1]), (&danoni, "danoni.excessive", 2, "Excessive", [1, 2])] {
+            let still = |i| {
+                let (settings, scene) = scene_of(id, m.preview_settings_with(id, i)).unwrap();
+                let chart = ddi_engine::demo::song("dance-single", 150.0).unwrap().charts.remove(0);
+                let rules = settings.ruleset_for(&chart);
+                let f = play(m, id, i).step(scene.moment_seconds()).frame;
+                (f, rules)
+            };
+            let (off, _) = still(off_on[0]);
+            let (on, rules) = still(off_on[1]);
+            for f in [&off, &on] {
+                assert!(f.receptors[lane].pressed, "{id}: the receptor pressed");
+            }
+            assert!(off.judgement.is_none(), "{id} Off: {:?}", off.judgement);
+            let j = on.judgement.unwrap_or_else(|| panic!("{id}: a word On"));
+            assert!(j.boo && j.age < 0.1, "{id}: {j:?}");
+            assert_eq!(rules.names.boo.as_deref(), Some(word), "{id}");
+            assert!(on.life < off.life, "{id}: {} {}", on.life, off.life);
+        }
     }
 
     /// The timing error's scene: a hit a little late or early at its
