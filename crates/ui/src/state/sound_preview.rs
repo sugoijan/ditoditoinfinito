@@ -180,6 +180,11 @@ impl Waves {
         }
     }
 
+    /// Whether a sound of track `t` was added.
+    pub fn has(&self, t: Track) -> bool {
+        !self.samples[t.index()].is_empty()
+    }
+
     fn track(&mut self, t: Track) -> &mut Vec<f32> {
         match t {
             Track::Music => &mut self.music,

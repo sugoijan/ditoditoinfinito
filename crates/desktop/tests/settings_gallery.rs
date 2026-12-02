@@ -813,6 +813,7 @@ fn window(gpu: &mut Gpu, room: Option<SharedRoom>, mut each: Option<Box<dyn FnMu
         audio,
         ddi_desktop::preview::PreviewSong::bundled,
     )));
+    PLAYER.with(|k| *k.borrow_mut() = Some(player.clone()));
     let p = player.clone();
     let frame: Box<dyn FnMut()> = Box::new(move || {
         clock.fetch_add(1_000_000_000 / 60, Ordering::Relaxed);
@@ -823,10 +824,31 @@ fn window(gpu: &mut Gpu, room: Option<SharedRoom>, mut each: Option<Box<dyn FnMu
     });
     let mut w = settings_window_heard(gpu, SIZE, RATIO, songs, room, Some(player), move |w| {
         w.ui.set_clock(CLOCK);
-        w.each_frame = Some(frame);
+        // What the platform's threads found taken in each frame, as the
+        // window does (the announcers, whose line the volumes play).
+        let shared = w.shared.clone();
+        let mut frame = frame;
+        w.each_frame = Some(Box::new(move || {
+            frame();
+            if let Some(s) = &shared {
+                s.take_pending();
+            }
+        }));
     });
     // Only the frames cropped are read back.
     w.unread(gpu);
+    // The announcers found (on a thread) before anything is read: their
+    // rows and the line the volumes play.
+    for _ in 0..WAIT {
+        if w.shared.as_ref().is_some_and(|s| !s.model.borrow().world.announcer_offers.is_empty()) {
+            // The rows changed: told to the screens, as the window does.
+            w.ui.broadcast(ddi_ui::Message::new(ddi_ui::screens::options::OPTIONS_CHANGED));
+            w.tick(gpu);
+            break;
+        }
+        w.tick(gpu);
+        std::thread::sleep(std::time::Duration::from_millis(2));
+    }
     w
 }
 
@@ -1063,10 +1085,19 @@ fn known(id: String, facts: ddi_platform::DeviceFacts) -> ddi_ui::state::setting
 /// Frames until a sound preview named `name` is heard (its music decoded
 /// on a thread), then what is heard held at its second `at`; whether it
 /// was.
+thread_local! {
+    /// The gallery's preview player (what it was given, said where a
+    /// picture's sound never came).
+    static PLAYER: RefCell<Option<ddi_desktop::preview::SharedPlayer>> = const { RefCell::new(None) };
+}
+
 fn held(w: &mut Window, gpu: &mut Gpu, name: &str, at: f64) -> bool {
     use ddi_ui::state::sound_preview;
     for _ in 0..WAIT {
-        if sound_preview::heard().is_some_and(|h| h.scene == name) {
+        // Heard, and the voice's line in where the scene says one (it is
+        // decoded on a thread).
+        let voiced = |h: &sound_preview::Heard| name != "mix" || h.waves.has(sound_preview::Track::Voice);
+        if sound_preview::heard().is_some_and(|h| h.scene == name && voiced(&h)) {
             // Held, then moved by a hair for half a second: every live
             // tile is drawn again at the second held (one a frame is
             // readied, and a focus moved readies them again).
@@ -1079,6 +1110,8 @@ fn held(w: &mut Window, gpu: &mut Gpu, name: &str, at: f64) -> bool {
         w.tick(gpu);
         std::thread::sleep(std::time::Duration::from_millis(2));
     }
+    let given = PLAYER.with(|k| k.borrow().as_ref().map(|p| p.borrow().given()));
+    eprintln!("gallery: {name} never heard as wanted: {given:?}");
     false
 }
 
