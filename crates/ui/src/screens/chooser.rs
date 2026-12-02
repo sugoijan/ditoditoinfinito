@@ -177,6 +177,11 @@ pub struct StillPicture {
     pub settings: Settings,
     pub phrase: Option<ddi_engine::demo::Phrase>,
     pub over: Option<DrawFn>,
+    /// What is drawn over it in `over`'s place where its live frames show,
+    /// drawn again each frame on the chooser's clock (the clock its live
+    /// frames are drawn on): a mark that follows a scene's loop (round
+    /// PX-E: a stray press's key down only round the press).
+    pub over_live: Option<MovingFn>,
     /// The settings' generated background alone ([`StillPicture::generated`]).
     pub generated: bool,
     /// A scene played in the settings ([`StillPicture::scene`]).
@@ -268,6 +273,7 @@ impl StillPicture {
             settings,
             phrase: None,
             over: None,
+            over_live: None,
             generated: false,
             scene: None,
             moves: false,
@@ -281,6 +287,7 @@ impl StillPicture {
             settings,
             phrase: None,
             over: None,
+            over_live: None,
             generated: true,
             scene: None,
             moves: false,
@@ -297,6 +304,7 @@ impl StillPicture {
             settings,
             phrase: Some(phrase),
             over,
+            over_live: None,
             generated: false,
             scene: None,
             moves: false,
@@ -315,6 +323,7 @@ impl StillPicture {
             settings,
             phrase: None,
             over,
+            over_live: None,
             generated: false,
             scene: Some(scene),
             moves: false,
@@ -957,6 +966,7 @@ impl ChooserDialog {
                 );
                 call(&mut p, "y", &[top]);
                 parts.push(p);
+                let over = self.over_live(i, cx).or(over);
                 if let Some(mut o) = over {
                     call(&mut o, "y", &[top]);
                     parts.push(o);
@@ -1015,19 +1025,41 @@ impl ChooserDialog {
         p
     }
 
+    /// Still tile `i`'s over as it is now where its live frames show and
+    /// it has one that follows them ([`StillPicture::over_live`]).
+    fn over_live(&self, i: usize, cx: &mut Cx) -> Option<Actor> {
+        let Picture::Still(still) = &self.spec.tiles[i].picture else {
+            return None;
+        };
+        let draw = still.over_live.as_ref().filter(|_| self.live_shown[i] && self.is_live(i))?;
+        let mut o = draw(&self.env, self.places[i].picture, cx.time(), cx);
+        o.name = "Over".into();
+        Some(o)
+    }
+
     /// The live moving tiles drawn again as they are now, and what a live
-    /// still shows of its sound over it.
+    /// still shows over its frames (its sound's strip, a press's key).
     fn move_tiles(&self, root: &mut Actor, cx: &mut Cx) {
         for i in 0..self.spec.tiles.len() {
-            if let Picture::Still(still) = &self.spec.tiles[i].picture
-                && let (true, Some(draw)) = (still.moves, &still.over)
-                && self.shown[i]
-                && self.is_live(i)
-            {
-                let mut fresh = draw(&self.env, self.places[i].picture, cx);
-                fresh.name = "Over".into();
-                let h = self.places[i].picture[1] + self.label_h;
-                call(&mut fresh, "y", &[-h / 2.0 + self.places[i].picture[1] / 2.0]);
+            // A live still's over that follows its frames (a press's key,
+            // round PX-E), else what it shows of its sound (round PX-D).
+            let fresh = match self.over_live(i, cx) {
+                Some(o) => Some(o),
+                None => match &self.spec.tiles[i].picture {
+                    Picture::Still(still) if still.moves && self.shown[i] && self.is_live(i) => {
+                        still.over.as_ref().map(|draw| {
+                            let mut o = draw(&self.env, self.places[i].picture, cx);
+                            o.name = "Over".into();
+                            o
+                        })
+                    }
+                    _ => None,
+                },
+            };
+            if let Some(mut fresh) = fresh {
+                let Place { picture, .. } = self.places[i];
+                let h = picture[1] + self.label_h;
+                call(&mut fresh, "y", &[-h / 2.0 + picture[1] / 2.0]);
                 if let Some(t) = hit::find_mut(root, &Self::tile_name(i))
                     && let Some(o) = hit::find_mut(t, "Over")
                 {

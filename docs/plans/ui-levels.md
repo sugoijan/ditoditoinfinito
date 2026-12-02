@@ -3946,9 +3946,15 @@ moment after it. The press shows as the key the player plays that lane
 with, as the shortcut indicators draw it, pushed down, just above the
 lane's receptor (`options_scenes::press_mark`: an over of the scene's picture;
 Infinito's own pressed look, a tenth smaller for a 60th of a second,
-does not read in a still). Boos: Right pressed between notes; Off, the
-key and nothing else; On, "Boo" in its color and the life lower. The
-key stays over its receptor through the loop in the moving tiles.
+does not read in a still, and it has no held look to keep). Boos:
+Right pressed between notes; Off, the key and nothing else; On, "Boo"
+in its color and the life lower. In a moving tile the key shows the
+press: it comes up a quarter of a second before it, is pushed down at
+the press's second and held a third of a second, lets go for a quarter
+of a second and is gone for the rest of the loop
+(`StillPicture::over_live`, drawn each frame on the chooser's clock,
+the one the scene's frames are drawn on); the still (the cards, reduced
+motion) keeps it down.
 
 Excessive: danoniplus writes "Excessive" at an excessive press, in the
 label beside the judgment where its Fast/Slow display is on

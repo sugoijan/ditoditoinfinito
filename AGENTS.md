@@ -654,8 +654,9 @@ Rust and the browser are implementation details, not advertised features.
   moving; Reverse, Practice, Boos, No stretch's phrase on Double, Infinito's
   six parameters, Ghost, Lyrics, Timing error, Receptor snap's live pane
   beside still frames round the arrival, the snap's frame marked, Assist
-  clap, Mine sound; a stray press's key pushed just above its receptor,
-  `options_scenes::press_mark`, round PX-E), a row with no drawing flipping in place,
+  clap, Mine sound; a stray press's key just above its receptor, pushed
+  down only round the press where the tile moves,
+  `options_scenes::press_mark`, `StillPicture::over_live`, round PX-E), a row with no drawing flipping in place,
   `options_tests::FLIPS`; since round ST5 a rule or a choice that needs
   a sentence an Explained chooser, `options_explained.rs`, a tile a
   choice with a small diagram of the 2D pass (`options_explained_art.rs`:
