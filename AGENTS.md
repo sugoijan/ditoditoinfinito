@@ -159,7 +159,12 @@ Rust and the browser are implementation details, not advertised features.
   `field_preview/scene.rs`, `FieldPreview::draw_scene`: the field alone,
   or with the play's HUD placed round it, `RenderOptions::preview_hud`,
   or the whole screen over a mock background, or a strip of the frames
-  round a note's arrival copied in a cell a frame) and song select's
+  round a note's arrival copied in a cell a frame; round PX-C: over what
+  the scene's `SceneBackdrop` says, the mock, a song's picture, the
+  generated background over it or a movie, `set_scene_backdrop`, the
+  movie our own made in code, `mock_movie`, through the backdrop's movie
+  path; the dancing hand and opponents' miniatures drawn into it,
+  `draw_scene_with`, `SceneExtras`) and song select's
   preview movie's picture (`crates/render/src/movie_picture.rs`, the same
   way), a song's scripts' movies drawn into textures their quads sample
   (`crates/render/src/script_movies.rs`, a converter of its own) and
@@ -1257,7 +1262,14 @@ Rust and the browser are implementation details, not advertised features.
   (`crates/shell/src/stills.rs`, one a frame, kept for the session; a
   Settings scene's too, `Still::scene`, its lyric drawn over it by the
   lyrics' own 2D pass with each shell's text, `Stills::set_text`; one live
-  tile readied a frame), the skin a play readies with its parameters' values (the
+  tile readied a frame; a skin put on their preview a budget of textures
+  a frame, `stage::StagedSkin`, `STAGE_PIXELS`; a scene's dancing hand,
+  `crates/shell/src/hand_scene.rs`: the play's hand runtime for the
+  scene's notes, `dance_runtime::RuntimePreview::for_notes`, run once to
+  the loop's end off a play and its poses kept for the session, drawn by
+  `hand::Host`, a picture waiting for it and without it where it cannot
+  play, `__DDI_DEBUG.ui.sceneHands`; round PX-C,
+  `docs/plans/ui-levels.md` section 28), the skin a play readies with its parameters' values (the
   preview's the same, `play_skins`), the note colors as the renderer has them, the ghost's lead as
   the HUD shows it, and a work's layers' textures
   (`crates/shell/src/stage.rs`, generic over each shell's decoded content:

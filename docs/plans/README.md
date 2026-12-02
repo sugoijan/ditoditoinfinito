@@ -827,7 +827,11 @@ so.
   a controller's Button hints), and a card of several actions opening a
   panel of them in the chooser's frame: no row but an announcer pack's
   own parameters opens the interim chooser of words; the other open
-  questions waiting.
+  questions waiting. Section 28, round PX-C (2026-12-02): every picture
+  of the dancing hand in Settings the game's own hand playing a scene,
+  the background rows the play's screen over a song's picture, the
+  generated background or a movie made in code, and the stills' skin
+  readied over several frames; merged once the maintainer has looked.
   An inventory of every option (126 kinds of row,
   93 stored settings) and of 52 places outside Options with the genre's
   jargon or technical detail; a rule sorting them into Basic (the

@@ -3604,3 +3604,110 @@ were given, when, at which gains, and what the pictures read back.
 - The waveform shows the whole window at the levels heard now, not at the
   levels each part was heard at.
 - The phone's home has no pictures at all: give it some?
+
+## 28. Settings: the dancing hand and the backgrounds drawn by the game (round PX-C)
+
+The maintainer, of the pictures of the dancing hand: "for the ones that
+depict the dancing hand, I think we can just use a render of the hand";
+and the three background rows marked "Use a real render". This round
+makes every picture of the hand in Settings the game's own hand, the
+three background rows the play's screen over what its backdrop shows,
+and readies a skin for Settings' stills over several frames (round
+PX-A's long frame). Every row keeps its id, words, values, level and
+effect (`options_rows_tests.rs`'s record unchanged); no message is new.
+
+**The hand in a scene.** PX-A's one mechanism grows: a `Scene` says
+where the dancing hand plays (`Scene::hand`, `SceneHand::Frame`: in the
+frame the settings give it, as a solo play; `SceneHand::BehindField`:
+behind the field as a Battle stage shows it), how many opponents'
+miniatures a stage shows beside the field (`Scene::opponents`) and what
+its backdrop is (`Scene::backdrop`, `SceneBackdrop`: the mock, a bundled
+song's picture, the generated background over it, a movie). The hand is
+the play's own: `ddi_shell::hand_scene` prepares it as a play does
+(`dance_runtime::RuntimePreview`, its planner and its motion
+cooperatively, at most 6 ms of a frame) for the scene's notes, runs it
+to the end of the scene's loop on a timeline of its own at sixty frames
+a second and keeps its poses over the loop for the session
+(`HandLoops`: one loop for every picture of the hand, since they all
+play the same phrase on Single); every picture then samples them, a
+still at its moment (a jump, both fingers down), a live tile round its
+loop. It is drawn by the play's own picture of the hand
+(`ddi_shell::hand::Host`) into the field's underlay where the scene's
+geometry puts its frame (`ddi_render::field_preview::SceneExtras`), the
+miniatures by the play's (`ddi_shell::opponents`). Until the loop is
+ready a picture with the hand waits (the tile's usual not-yet state),
+never drawn without it nor with a hand of another moment; where the
+hand cannot play the scene (a layout it does not place, its preparation
+failed) the picture is the screen without it. The one hook the hand
+needed is in the shell, not in its crates: `RuntimePreview::for_notes`,
+a hand for given notes on a given timing (a play's is made from its
+chart and the player's options); `crates/character/`, `hand-plan/`,
+`hand-pose/` and `dance-mat/` are unchanged.
+
+**The backdrops.** The scene's backdrop is put on the field preview's
+renderer as a play puts its own (`FieldPreview::set_scene_backdrop`,
+`scene_background`): the song's picture (the first bundled song's
+background, decoded off the frame by each shell, `chooser_music::picture`,
+desktop's thread, the web's image decoder) as a background image; the
+generated background drawn over that picture by the generative pass with
+the play's light and the player's look and colors, at a moment of
+`ChooserMusic` (the still at its loudest, a live tile on its loop); a
+movie through the backdrop's movie path (`Renderer::add_video`,
+`set_video_frame`, I420). **What stands for a movie**: no bundled song
+has a movie and the game bundles none, so the movie is ours, made in
+code: `field_preview::mock_movie`, the mock background with its lights
+drifting and breathing and its hills swaying, 256×144, 24 frames a
+second, a six-second loop, converted to I420 as a decoder's frame is
+and uploaded as one. It is not a song's picture and it moves; a small
+clip of our own bundled with provenance would show a movie more
+plainly, at a cost on the web page's size: the maintainer's decision.
+
+| Row | Its tiles now | Moving | Still's moment |
+|---|---|---|---|
+| Dancing hand | the whole play screen over the mock, a stream hit on time; On the hand playing it in its frame beside the field, Off the same screen without it | both, one clock | the second copy's jump, both fingers down |
+| Field + hand layout (Pictures) | the same screen as each layout draws it: the field where it goes, the hand in its frame | the focused one | the same |
+| Hand frame width, Hand frame height (dials) | the same screen with the hand in its frame at the size shown, the frame's edge outlined, following the dial as it is stepped | live | the same |
+| Dancing hand in Battle | a stage: the field in the middle, four opponents' miniatures, the hand behind the field where On, seen through the player's own field filter | both | the same |
+| Background videos (Explained) | the play's screen over the movie (Automatic, On) or the song's picture (Off) | the focused one | a second into the movie |
+| Random movies | the movie where On and movies play, the song's picture else | both | the same |
+| Over song backgrounds | the song's picture, with the generated background over it where On | both | the music's loudest moment |
+
+**A skin readied over several frames.** A skin's textures for Settings'
+stills are put on the stills' preview a budget a frame
+(`ddi_shell::stage::StagedSkin`, `stills::STAGE_PIXELS`, 8 million
+pixels a frame; adopted at once where the device holds them already,
+`skin_store`; shared once all are in), the still waiting meanwhile; on
+desktop each image's pixels' hash is made on the thread that decoded it
+(it was made on the window's thread, 40 to 70 ms for Infinito), and the
+lyrics' text faces are read on a thread of their own. A play's own skin
+loads as before.
+
+**Costs** (2026-12-02, a machine shared with other builds, load average
+10 to 37; desktop a test build on Metal, the browsers the release bundle
+headless, Chrome on WebGPU and Firefox on WebGL2):
+
+| | Desktop | Chrome | Firefox |
+|---|---|---|---|
+| Look's cards' pictures all in | 2.1 s | 2.7 s | 4.7 s |
+| the hand's loop prepared (its longest slice) | 388 ms (10 ms) | 372 ms (9.5 ms) | 373 ms (9 ms) |
+| the first picture of the hand, from opening Look | 2.1 s | 2.6 s | 4.6 s |
+| Look's longest frame while its cards fill | 79 ms (the section's first layout, its text; 283 ms before this round's staging) | 150 ms, 4 frames over 50 ms | 180 ms, 8 over 50 ms |
+| a chooser of these rows drawn in | 0.01 to 0.05 s | 0.06 to 0.1 s | 0.06 to 0.11 s |
+| a frame with its live tiles, mean (p95) | 5.5 to 8.5 ms (7 to 19) | 16.7 ms (vsync) | 8.5 to 16.4 ms (10 to 27) |
+
+What is left: on the web a chooser with two live tiles (Dancing hand,
+Random movies, Over song backgrounds, Dancing hand in Battle, and older
+ones such as Ghost and Shock arrows alike) takes one or two main-thread
+tasks of about 150 ms as it opens (Chrome's long tasks: none at rest on
+the home or a section), which looks like the second live tile's own
+renderer being made; one live tile, warmed ahead, opens without it.
+Desktop's longest frame in a section is its first layout's text, not
+the pictures.
+
+Questions for the maintainer: whether a small movie clip of our own
+should be bundled for Background videos and Random movies in place of
+the mock made in code; whether Over song backgrounds' On tile should
+use a stronger look than the player's (the default "field and lines"
+over a bright picture is faint at tile size); and whether Dancing hand
+in Battle's On tile should be drawn larger, the hand behind the field
+being small and dim at that size, as in a stage.
