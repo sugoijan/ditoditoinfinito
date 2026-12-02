@@ -839,6 +839,21 @@ pub const BUILT_IN_FOLDER: &str = "Clank";
 /// The built-in announcer's key, the `announcer` setting's default.
 pub const BUILT_IN: &str = "bundled:clank";
 
+/// The built-in announcer's own `announcer.ini` (its names: data, not a
+/// translation).
+const BUILT_IN_INI: &str = include_str!("../../../assets/announcers/Clank/announcer.ini");
+
+/// The built-in announcer's name in UI language `ui` ("Mr. Clank",
+/// "ガキンさん"), read from its own `announcer.ini` as any pack's is
+/// (round PX-B: what Settings shows before the shell has listed the
+/// announcers, never its key).
+pub fn built_in_name(ui: &str) -> String {
+    pool::Declaration::parse(BUILT_IN_INI)
+        .name(ui)
+        .unwrap_or(BUILT_IN_FOLDER)
+        .to_string()
+}
+
 /// A bundled announcer in [`Index`].
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Bundled {
@@ -1256,3 +1271,14 @@ pub mod tail;
 
 #[cfg(test)]
 mod tests;
+
+#[cfg(test)]
+mod built_in_tests {
+    #[test]
+    fn the_built_in_announcer_has_its_name_in_each_language() {
+        assert_eq!(super::built_in_name("en"), "Mr. Clank");
+        assert_eq!(super::built_in_name("ja"), "ガキンさん");
+        assert_eq!(super::built_in_name("ja-JP"), "ガキンさん");
+        assert_eq!(super::built_in_name("qps-ploc"), "Mr. Clank");
+    }
+}

@@ -699,11 +699,15 @@ impl OptionsModel {
         {
             return name.to_string();
         }
-        self.world
-            .announcers
-            .iter()
-            .find(|(k, _)| k == key)
-            .map_or_else(|| key.to_string(), |(_, n)| n.clone())
+        if let Some((_, n)) = self.world.announcers.iter().find(|(k, _)| k == key) {
+            return n.clone();
+        }
+        // The built-in's own name before the shell has listed it (round
+        // PX-B: never its key).
+        if key == ddi_library::announcer::BUILT_IN {
+            return ddi_library::announcer::built_in_name(ddi_l10n::current().tag);
+        }
+        key.to_string()
     }
 
     /// The rows, at the level the settings say.
@@ -1621,9 +1625,10 @@ impl OptionsModel {
             None => 0,
             Some(k) => listed(k).map_or_else(
                 // Not listed yet (desktop's folders are walked after the
-                // screen opens): shown by its key meanwhile.
+                // screen opens): shown by its name as it can be known
+                // meanwhile (the built-in's own; another's key).
                 || {
-                    names.push(UiText::data(k).into());
+                    names.push(UiText::data(self.announcer_name(k)).into());
                     names.len() - 1
                 },
                 |i| i + 1,

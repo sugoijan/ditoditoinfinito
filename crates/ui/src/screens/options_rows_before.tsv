@@ -762,7 +762,7 @@ new-Web	Advanced	volume	Basic	Volume	101 values #735cc38ecf9a39e1	69	Some(69)	86
 new-Web	Advanced	sample	Basic	Sample	Play a sample	0	None	-	in Sound
 new-Web	Advanced	assist_clap	Basic	Assist clap	Off|On	0	Some(0)	a15aed108d4ba19a	in Sound
 new-Web	Advanced	mine_sound	Advanced	Mine sound	Off|On	1	Some(1)	97a37e14e7795504	in Sound
-new-Web	Advanced	announcer	Basic	Announcer	Off|bundled:clank	1	Some(1)	60c0b6d04c96ec2f	in Sound
+new-Web	Advanced	announcer	Basic	Announcer	Off|Mr. Clank	1	Some(1)	60c0b6d04c96ec2f	in Sound
 new-Web	Advanced	announcer_volume	Basic	Announcer volume	101 values #735cc38ecf9a39e1	100	Some(100)	1b9c53592ffdf7f0	in Sound
 new-Web	Advanced	announcer.studio	Basic	Your own announcer	Make one…	0	None	-	in Sound
 new-Web	Advanced	bind_layout	Basic	Bindings for	Single|Solo|Double|Pump single|Pump half-double|Pump double|Techno 8-panel	0	Some(0)	3f6437a9c8ef4bb5	in Controls
@@ -909,7 +909,7 @@ new-Desktop	Advanced	volume	Basic	Volume	101 values #735cc38ecf9a39e1	69	Some(69
 new-Desktop	Advanced	sample	Basic	Sample	Play a sample	0	None	-	in Sound
 new-Desktop	Advanced	assist_clap	Basic	Assist clap	Off|On	0	Some(0)	a15aed108d4ba19a	in Sound
 new-Desktop	Advanced	mine_sound	Advanced	Mine sound	Off|On	1	Some(1)	97a37e14e7795504	in Sound
-new-Desktop	Advanced	announcer	Basic	Announcer	Off|bundled:clank	1	Some(1)	60c0b6d04c96ec2f	in Sound
+new-Desktop	Advanced	announcer	Basic	Announcer	Off|Mr. Clank	1	Some(1)	60c0b6d04c96ec2f	in Sound
 new-Desktop	Advanced	announcer_volume	Basic	Announcer volume	101 values #735cc38ecf9a39e1	100	Some(100)	1b9c53592ffdf7f0	in Sound
 new-Desktop	Advanced	announcer.studio	Basic	Your own announcer	Make one…	0	None	-	in Sound
 new-Desktop	Advanced	bind_layout	Basic	Bindings for	Single|Solo|Double|Pump single|Pump half-double|Pump double|Techno 8-panel	0	Some(0)	3f6437a9c8ef4bb5	in Controls
