@@ -601,7 +601,17 @@ Rust and the browser are implementation details, not advertised features.
   own, `options_home_art.rs`: the speaker over a waveform, a controller
   over the arrow keys, the song list in small, a field among four,
   語 (`assets/ui/language.svg`, Noto Sans CJK JP's outline, OFL) with an
-  eye struck through and the cursor); a section's
+  eye struck through and the cursor; since round PX-E, section 30,
+  Gameplay's tile, Battle's fields and Look's four bundled skins a lane
+  each, the player's first, stills the game draws,
+  `options_home_art::home_still`, asked once the home has idled,
+  `Pictures::home`, `ThemeState::home_stills`, `homeStills` on the web;
+  Controls' controller one outlined silhouette, Songs' rows on the
+  list's own curve, General's a board three by two); a lane's binding
+  card (`keys.lane.<n>`, `pad.<j>.lane.<n>`) its receptor cut from one
+  still of its layout's, `CardPicture::Lane`, `OptionsModel::lane_binding`,
+  and its keys or buttons as the shortcut indicators draw them, a "+N"
+  past what fits; a section's
   Back the home on its tile, the home's the caller; a section one step of
   the web's history, `Screen::back_steps`; Ctrl+Comma (the comma's
   character) and the Mac's app menu's Settings… open it from a screen
@@ -642,14 +652,19 @@ Rust and the browser are implementation details, not advertised features.
   PX-A, section 26: a few notes and the presses that judge them under the
   rules and options that side gives, in the player's skin, both tiles
   moving; Reverse, Practice, Boos, No stretch's phrase on Double, Infinito's
-  six parameters, Ghost, Lyrics, Timing error, Receptor snap's strip of
-  frames, Assist clap, Mine sound), a row with no drawing flipping in place,
+  six parameters, Ghost, Lyrics, Timing error, Receptor snap's live pane
+  beside still frames round the arrival, the snap's frame marked, Assist
+  clap, Mine sound; a stray press's key pushed just above its receptor,
+  `options_scenes::press_mark`, round PX-E), a row with no drawing flipping in place,
   `options_tests::FLIPS`; since round ST5 a rule or a choice that needs
   a sentence an Explained chooser, `options_explained.rs`, a tile a
   choice with a small diagram of the 2D pass (`options_explained_art.rs`:
   the windows from the ruleset's own judge table, the room's award
   table…), a scene the game plays (Turn, Scroll action,
-  Dancing☆Onigiri's Gauge and Excessive, `options_scenes::explained`) or
+  Dancing☆Onigiri's Gauge and Excessive, `options_scenes::explained`;
+  Excessive's press shows danoniplus's word "Excessive" in its yellow
+  where a Boo shows, `danoni::EXCESSIVE_WORD`, `JudgeNames::boo_color`,
+  presentation only) or
   none where it would say
   nothing more (`Diagram::None`), and its sentence (the row's own words
   for that value where it has them, a room's rules' lines, else

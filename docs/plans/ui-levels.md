@@ -3876,3 +3876,130 @@ the sentence follows what is heard either way.
   (new messages)?
 - The Default offsets' dials have no picture of their own; the
   maintainer liked them as they are, so none was added.
+
+## 30. Settings: the home's tiles, three scenes again, the lanes' cards (round PX-E)
+
+The maintainer's second pass over the pictures (2026-12-02): the home's
+Gameplay tile "feels a bit off, kind of like a new noteskin that's not
+available … I'm now leaning into rendering it with the game's look";
+Look's "could be even better by using 2 or 3 (or even 4?) different
+noteskins … stripes or … the lanes"; Controls' controller "the handles
+should have a border and connect better … the 4 buttons should be a
+little bit less spread apart"; Songs' "could use the same curving on the
+items sizes"; General's symbols "as if they were on a 2x3 checkers
+board on the same color"; Boos' and Excessive's stray press seen on its
+receptor, with no word left from an earlier note, and On never
+"Perfect"; Receptor snap "split into a small vertical pane that is
+animated and the stills on the side"; and a lane's binding card "the
+receptor arrow associated with the action and each key or button as we
+would show them in the shortcut indicators". This round does those; the
+hand and the backgrounds are round PX-C's, Sound's round PX-D's.
+
+**The home's stills.** Three tiles are now the game's own render, a
+still each asked of the shells' stills as a card's is
+(`options_home_art::home_still`, routed from `options_choosers::card`
+by pseudo ids):
+
+| Tile | Still | What it draws |
+|---|---|---|
+| Gameplay | `home.Gameplay` | Reverse's scene (`options_scenes::scene_of`) in the player's skin and settings, framed for the upright tile |
+| Battle | `home.Multiplayer` | the same scene, narrower lanes, as each of the five fields of PX-B's composition (one field among four, each with its life above it) |
+| Look | `home.Look.0` to `.3` | four bundled skins' showcases of the same notes on Single (`options_choosers::showcase_in`): the player's skin, then three of Dake, Peters-DDR, DanOni, Delta, Alpha-Arrows (the first three not the player's); the 2D pass cuts lane *k* from skin *k*'s still (a sprite's uv), so the four arrows read as one field in four skins |
+
+They are asked only once the home has had no input for a second (the
+cards' own warm rule), the first of each tile first, Look's other skins
+after, one at a time; Look's tile shows from its first still (the
+player's skin in every lane until the others come), Battle's and
+Gameplay's once theirs is in. Look's first still is the Arrows card's
+own where the player plays Single (one still for both). They are kept
+for the session as every still is; a visit that leaves first asks for
+nothing more. `ThemeState::home_stills` (`[asked, drawn]`, the web's
+`__DDI_DEBUG.ui.theme.homeStills`) says how far they are.
+
+Look's variants were drawn as sheets at the tile's size (two, three and
+four skins, by lanes and by horizontal stripes): stripes cut each arrow
+across, which reads as a broken arrow at 84 px; two skins say little;
+three repeat the player's skin in a fourth lane. Four, a lane each, was
+kept. Reverse's drawing (`options_cards_art`), which Gameplay's and
+Battle's tiles were built on, went.
+
+**The drawings redone** (`options_home_art.rs`):
+
+- *Controls*: the body and both grips one silhouette (each drawn as an
+  outline in `Line2` under a fill in `Plate2`, the grips turned 20°
+  and overlapping the body, so the outline runs round the whole), the
+  face buttons in a tight diamond a third of the body's height apart.
+- *Songs*: the rows placed, scaled and faded by the list's own curve
+  round the chosen one (`look::wheel` over the theme's `Wheel.*`, the
+  function song select's list uses), the chosen row raised and outlined.
+- *General*: a board of three rows by two columns, the symbols on the
+  squares of one color (語 top right, the cursor middle left, the eye
+  struck through bottom right), the others the ground's color. Two rows
+  by three were drawn too; the tile is upright, where three columns
+  leave bands empty above and below, so three by two was kept (the
+  maintainer chooses).
+
+**Boos and Excessive.** Each scene is staged so that no judgment word is
+up at the stray press: the notes before it are hit early enough for
+their word to go, the press falls in a rest, and the still is taken a
+moment after it. The press shows as the key the player plays that lane
+with, as the shortcut indicators draw it, pushed down, just above the
+lane's receptor (`options_scenes::press_mark`: an over of the scene's picture;
+Infinito's own pressed look, a tenth smaller for a 60th of a second,
+does not read in a still). Boos: Right pressed between notes; Off, the
+key and nothing else; On, "Boo" in its color and the life lower. The
+key stays over its receptor through the loop in the moving tiles.
+
+Excessive: danoniplus writes "Excessive" at an excessive press, in the
+label beside the judgment where its Fast/Slow display is on
+(`displayDiff`, `mainWindow.js` at v51.2.2 `80c3c47`, the label
+`diffJ`, class `common_Excessive`, `#ffff99`). The game now shows it as
+it shows a Boo, in the judgment's place, in that yellow
+(`danoni::EXCESSIVE_WORD`, `JudgeNames::boo` where Excessive is on,
+`JudgeNames::boo_color`, read by the field's judgment drawing): a
+presentation of what was already judged; nothing judged, scored, kept or
+replayed changes. It shows whatever the Fast/Slow display, unlike
+danoniplus. The scene: Up pressed half a beat before its note (outside
+every window), the note hit on time after; Off, the key; On, the word
+and the life's quarter of a miss.
+
+**Receptor snap.** Each tile is now a pane on its left (a quarter of the
+tile), the one live part, stepping a frame of the play every
+`STRIP_STEP` (0.4 s) through the frames round the note's arrival, and
+beside it three still frames round the arrival, the middle one, where
+the snap happens, outlined in the accent (`Framing::Strip::pane`,
+`FieldPreview::draw_strip`; `options_scenes::snap_mark`). Under reduced
+motion the pane rests on the snap's frame.
+
+**The lanes' binding cards.** Every card that binds one lane: the
+keyboard's `keys.lane.<n>` and each controller's `pad.<j>.lane.<n>`
+("Any device", `bind.any`, is an action, not a lane's card). Its picture
+is its lane's receptor as the play draws it, in the player's skin, for
+the style "Bindings for" names: one still of the layout's receptors
+(`card-still/lanes.<layout>`, 64 px a lane, no notes), each card cut to
+its lane by the 2D pass (`CardPicture::Lane`, its `crop`), so a layout's
+cards cost one still. In the note's place, its keys or buttons as the
+shortcut indicators draw them (`OptionsModel::lane_binding`: a key's cap,
+a controller's button its family's glyph, through `key_hint`), as many
+as fit, then "+N" (`options-lane-keys-more`), "Nothing set"
+(`options-lane-keys-none`) where none plays the lane. Its words, tiles
+and actions are as before.
+
+**Costs** (load average 17–24; `target/scratch/mp/st/NOTE.md`, "Round
+PX-E"): on desktop the home's first still came 1.1–3.4 s after the
+window (cold), all six 0.3–0.6 s later; the frame that loads the
+player's skin into the stills' preview took 252–598 ms, the other five
+stills at most 43–57 ms; in Chrome all six in 2.7–3.2 s with two or
+three frames of 133 ms; in Playwright's Firefox 8.8–9.7 s with frames
+up to 466 ms. Not met: no frame over 50 ms while they come (a skin's
+load lands in one frame; round PX-C's staging is the remedy). A lane's
+cards cost one still for the layout; the three scenes' choosers open in
+0.01–0.03 s with no frame over 11 ms (their skin already held).
+
+**Tests.** `a_stray_press_shows_its_receptor_and_its_word_where_on`
+(the word under each side, nothing else up, the press's mark),
+`a_lanes_card_has_its_lane_and_what_plays_it`, the home's pins in
+`options_tests`, desktop's `settings_home_offscreen` (the home's six
+stills come, the player's first; Look's four lanes; the lanes' cards'
+receptors and keys; the costs with `DDI_HOME_COSTS=1`; round PX-E's
+pages with `DDI_OFFSCREEN_PPM`).
