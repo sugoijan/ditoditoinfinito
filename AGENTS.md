@@ -602,7 +602,8 @@ Rust and the browser are implementation details, not advertised features.
   over the arrow keys, the song list in small, a field among four,
   語 (`assets/ui/language.svg`, Noto Sans CJK JP's outline, OFL) with an
   eye struck through and the cursor; since round PX-E, section 30,
-  Gameplay's tile, Battle's fields and Look's four bundled skins a lane
+  Gameplay's tile, Battle's fields (the opponents four moments of a
+  calmer play cut from one still) and Look's four bundled skins a lane
   each, the player's first, stills the game draws,
   `options_home_art::home_still`, asked once the home has idled,
   `Pictures::home`, `ThemeState::home_stills`, `homeStills` on the web;

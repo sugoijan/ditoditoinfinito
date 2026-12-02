@@ -3903,14 +3903,22 @@ by pseudo ids):
 | Tile | Still | What it draws |
 |---|---|---|
 | Gameplay | `home.Gameplay` | Reverse's scene (`options_scenes::scene_of`) in the player's skin and settings, framed for the upright tile |
-| Battle | `home.Multiplayer` | the same scene, narrower lanes, as each of the five fields of PX-B's composition (one field among four, each with its life above it) |
+| Battle | `home.Multiplayer` | the same scene, narrower lanes, as the middle field of PX-B's composition (one field among four, each with its life above it) |
+| Battle | `home.Multiplayer.others` | the four small fields: a calmer play of their own (quarter notes, rests and a jump now and then, taps alone, at a speed of 4, nothing repeating within its loop), one still for the four, a strip of four frames of it 1.3 beats apart (`Framing::Strip`), the 2D pass cutting a frame for each field (a sprite's uv) |
 | Look | `home.Look.0` to `.3` | four bundled skins' showcases of the same notes on Single (`options_choosers::showcase_in`): the player's skin, then three of Dake, Peters-DDR, DanOni, Delta, Alpha-Arrows (the first three not the player's); the 2D pass cuts lane *k* from skin *k*'s still (a sprite's uv), so the four arrows read as one field in four skins |
 
 They are asked only once the home has had no input for a second (the
 cards' own warm rule), the first of each tile first, Look's other skins
-after, one at a time; Look's tile shows from its first still (the
-player's skin in every lane until the others come), Battle's and
-Gameplay's once theirs is in. Look's first still is the Arrows card's
+after Battle's opponents' (the player's skin too: asked after another
+skin it made the preview ready the player's again, a 90 ms frame), one
+at a time; Look's tile shows from its first still (the player's skin
+in every lane until the others come), Battle's and Gameplay's once
+theirs is in (Battle's opponents the player's field until theirs is:
+when the five were one still, every opponent played the same moment,
+and the small ones read as noise). The opponents' still costs a frame
+a cell, four frames of 2 to 9 ms, and a 400×270 texture at the home's
+zoom; on desktop the home's stills all in by 1.4 s, its longest frame
+after the first still 35 to 45 ms, as before. Look's first still is the Arrows card's
 own where the player plays Single (one still for both). They are kept
 for the session as every still is; a visit that leaves first asks for
 nothing more. `ThemeState::home_stills` (`[asked, drawn]`, the web's

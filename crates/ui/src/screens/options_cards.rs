@@ -534,7 +534,9 @@ impl OptionsScreen {
             if self.data.sections.iter().any(|s| s.id == id)
                 && let Some(a) = self.home_art(&format!("home.{id}"))
             {
-                home.push((id.to_string(), vec![a]));
+                // Battle's opponents' fields a still of their own.
+                let others = (id == "Multiplayer").then(|| self.home_art("home.Multiplayer.others")).flatten();
+                home.push((id.to_string(), std::iter::once(a).chain(others).collect()));
             }
         }
         self.pics.home = home;
@@ -670,16 +672,24 @@ impl OptionsScreen {
         let mut stills: Vec<Still> = Vec::new();
         // The home's pictures, once it has idled (its renderers made
         // ahead first: nothing loads under its entrance): the player's
-        // skin's first, then Gameplay's field (the same skin), then the
-        // other skins, one skin readied after another.
+        // skin's first, then Gameplay's field and Battle's (the same
+        // skin), Battle's opponents' (the same skin again: before the
+        // others, which would have the preview ready the player's skin
+        // once more, a long frame), then the other skins, one skin
+        // readied after another.
         if self.view == super::View::Home && self.warmed {
             let mut order: Vec<&Art> = Vec::new();
             for (_, arts) in &self.pics.home {
                 order.extend(arts.first());
             }
-            for (_, arts) in &self.pics.home {
-                order.extend(arts.iter().skip(1));
-            }
+            let skin = |a: &Art| match a {
+                Art::Still { still, .. } => still.settings.noteskin.clone(),
+                _ => None,
+            };
+            let player = order.first().and_then(|a| skin(a));
+            let extras = || self.pics.home.iter().flat_map(|(_, arts)| arts.iter().skip(1));
+            order.extend(extras().filter(|a| skin(a) == player));
+            order.extend(extras().filter(|a| skin(a) != player));
             for art in order {
                 if let Art::Still { still, natural, .. } = art {
                     let mut s = (**still).clone();
@@ -1119,7 +1129,7 @@ impl OptionsScreen {
             return None;
         }
         let mut p = if s.id == "Multiplayer" {
-            self.battle_picture(&arts[0], size, at, cx)
+            self.battle_picture(&arts[0], arts.get(1).filter(|a| shown(a)), size, at, cx)
         } else if arts.len() == 1 {
             self.picture(i, &arts[0], size, at, cx)
         } else {
@@ -1130,9 +1140,12 @@ impl OptionsScreen {
         Some(p)
     }
 
-    /// Battle's tile (round PX-E): a field among four, each the game's
-    /// still of a play in the player's skin (`home.Multiplayer`).
-    fn battle_picture(&self, art: &Art, [pw, ph]: [f32; 2], at: [f32; 2], cx: &mut Cx) -> Actor {
+    /// Battle's tile (round PX-E): a field among four, the game's still of
+    /// a play in the player's skin (`home.Multiplayer`), the four each a
+    /// cell of the opponents' still (`home.Multiplayer.others`: a calmer
+    /// play at four other moments), the player's own field's still in
+    /// theirs until it is in.
+    fn battle_picture(&self, art: &Art, others: Option<&Art>, [pw, ph]: [f32; 2], at: [f32; 2], cx: &mut Cx) -> Actor {
         let env = &self.env;
         let mut ground = quad("Ground", [pw, ph], env.color("Preview"));
         call(&mut ground, "cornerradius", &[6.0]);
@@ -1140,10 +1153,19 @@ impl OptionsScreen {
             return frame("Picture", vec![ground]);
         };
         let zoom = self.places.zoom;
-        let field = |[w, h]: [f32; 2], cx: &mut Cx| -> Option<Actor> {
+        let field = |k: Option<usize>, [w, h]: [f32; 2], cx: &mut Cx| -> Option<Actor> {
+            let (source, cell, uv) = match (k, others) {
+                (Some(k), Some(Art::Still { still, natural: whole, .. })) => {
+                    let cells = (whole[0] / natural[0]).round().max(1.0);
+                    let c = (k % cells as usize) as f32;
+                    (&still.source, *whole, Some([c / cells, 0.0, (c + 1.0) / cells, 1.0]))
+                }
+                _ => (&still.source, *natural, None),
+            };
             let k = (w / natural[0]).min(h / natural[1]);
-            let texture = cx.texture(&still.source, natural[0].max(natural[1]) * zoom);
+            let texture = cx.texture(source, cell[0].max(cell[1]) * zoom);
             let mut sprite = ddi_actor::Sprite::new(texture, Vec::new(), [natural[0] * k, natural[1] * k]);
+            sprite.custom = uv;
             sprite.shape.hide_unloaded = true;
             Some(look::named(ddi_actor::Kind::Sprite(sprite), "Field"))
         };

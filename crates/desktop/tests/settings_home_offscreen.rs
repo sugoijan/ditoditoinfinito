@@ -51,7 +51,7 @@ fn the_homes_stills_come_and_a_lanes_card_shows_its_receptor() {
     w.longest = 0.0;
     w.until(&mut gpu, "every still of the home's", |env| {
         let [asked, drawn] = env.state.borrow().home_stills;
-        asked == 6 && drawn == asked
+        asked == 7 && drawn == asked
     });
     let all = t.elapsed().as_secs_f64();
     let longest = w.longest;
@@ -68,7 +68,7 @@ fn the_homes_stills_come_and_a_lanes_card_shows_its_receptor() {
     let (mean, p95) = w.second_of_frames(&mut gpu);
     if std::env::var_os("DDI_HOME_COSTS").is_some() {
         eprintln!(
-            "home: Look's first skin in {first:.2} s (longest frame {:.0} ms), all six stills in {all:.2} s (longest frame after the first {:.0} ms); then a frame {mean:.1} ms (p95 {p95:.1}); stills' previews holding {held} skin(s)",
+            "home: Look's first skin in {first:.2} s (longest frame {:.0} ms), all seven stills in {all:.2} s (longest frame after the first {:.0} ms); then a frame {mean:.1} ms (p95 {p95:.1}); stills' previews holding {held} skin(s)",
             longest_first * 1000.0,
             longest * 1000.0
         );
@@ -118,7 +118,7 @@ fn round_px_e_pages() {
             if size[0] > size[1] {
                 w.until(&mut gpu, "every still of the home's", |env| {
                     let [asked, drawn] = env.state.borrow().home_stills;
-                    asked == 6 && drawn == asked
+                    asked == 7 && drawn == asked
                 });
             }
             w.shot(&mut gpu, "px-e-home", lang);

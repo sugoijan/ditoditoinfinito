@@ -22,8 +22,9 @@
 //!   `Wheel.*`): plates, banners, titles, the chosen row raised and
 //!   outlined.
 //! - **Battle**: a field among four small ones, as a stage shows its
-//!   opponents, each with its life above it; the fields the game's still
-//!   of a play in the player's skin (`home.Multiplayer`).
+//!   opponents, each with its life above it; the field the game's still
+//!   of a play in the player's skin (`home.Multiplayer`), the small ones
+//!   four moments of a calmer play, one still (`home.Multiplayer.others`).
 //! - **General**: a board of three rows by two columns, its symbols on the
 //!   squares of one color: 語 top right (the language; `ui/language.svg`,
 //!   the glyph's outline from the bundled Noto Sans CJK JP Bold, so it
@@ -63,12 +64,23 @@ pub const GAMEPLAY_PICTURE: [f32; 2] = [200.0, 300.0];
 /// Gameplay's, the miniatures' shape).
 pub const BATTLE_PICTURE: [f32; 2] = [100.0, 270.0];
 
+/// Battle's tile's opponents' still: four fields side by side, each a
+/// cell of [`BATTLE_PICTURE`]'s size, one still for the four.
+pub const BATTLE_OTHERS: [f32; 2] = [4.0 * BATTLE_PICTURE[0], BATTLE_PICTURE[1]];
+
+/// The opponents' fields' scroll speed (theirs, not the player's).
+const OTHERS_SPEED: f64 = 4.0;
+
+/// Seconds between the opponents' fields' moments of their play.
+const OTHERS_APART: f64 = 1.3 * 60.0 / 150.0;
+
 /// The home's tiles' stills the game draws (round PX-E), asked by a name
 /// of their own through the shell's pictures (`options_choosers::card`):
 /// `home.Gameplay`, the play's field in the player's skin and settings, a
 /// stream of notes reaching the receptors (Reverse as chosen); and
 /// `home.Multiplayer`, the same play in a narrower field for Battle's
-/// tile's fields; `home.Look.<k>`, Look's skins' showcase of notes on Single (0 the
+/// tile's own field, and `home.Multiplayer.others` its opponents'
+/// ([`opponents_scene`]); `home.Look.<k>`, Look's skins' showcase of notes on Single (0 the
 /// player's skin, then the others of [`LOOK_OTHERS`]).
 pub fn home_still(model: &super::options_model::OptionsModel, id: &str) -> Option<super::options::CardPicture> {
     use super::chooser::Tile;
@@ -79,6 +91,14 @@ pub fn home_still(model: &super::options_model::OptionsModel, id: &str) -> Optio
         note: String::new(),
         picture,
     };
+    if id == "home.Multiplayer.others" {
+        let (mut settings, _) = super::options_scenes::scene_of("reverse", model.settings.clone())?;
+        // Spread out, so that a few notes read in a field a fifth of the
+        // tile wide.
+        settings.speed = OTHERS_SPEED;
+        let picture = super::chooser::StillPicture::scene(settings, opponents_scene(), None);
+        return Some(super::options::CardPicture::Tile(tile(picture), BATTLE_OTHERS));
+    }
     if id == "home.Multiplayer" {
         let (settings, mut scene) = super::options_scenes::scene_of("reverse", model.settings.clone())?;
         scene.framing = ddi_engine::demo::scene::Framing::Field {
@@ -105,6 +125,59 @@ pub fn home_still(model: &super::options_model::OptionsModel, id: &str) -> Optio
     settings.style = "dance-single".into();
     let picture = super::options_choosers::showcase_in(settings, false, super::options_choosers::ARROWS_PICTURE);
     Some(super::options::CardPicture::Tile(tile(picture), super::options_choosers::ARROWS_PICTURE))
+}
+
+/// Battle's tile's opponents: a calmer play than the player's stream
+/// (quarter notes and eighths' rests, a jump now and then, taps alone: a
+/// hold's body is a blob at their size; nothing repeating within the
+/// loop), drawn as a strip of four frames of it [`OTHERS_APART`]
+/// seconds apart, a cell an opponent: four plays of the same chart at
+/// other places in it, one still.
+fn opponents_scene() -> ddi_engine::demo::scene::Scene {
+    use ddi_engine::demo::scene::{BEAT as B, Framing, Scene, SceneKind, SceneNote};
+    // Half beats and lanes.
+    let at: &[(i64, u8)] = &[
+        (2, 0),
+        (4, 2),
+        (6, 1),
+        (8, 3),
+        (11, 1),
+        (12, 0),
+        (12, 3),
+        (14, 2),
+        (16, 1),
+        (18, 0),
+        (21, 2),
+        (22, 3),
+        (24, 1),
+        (26, 2),
+        (28, 0),
+        (28, 2),
+        (30, 3),
+        (32, 1),
+        (34, 2),
+    ];
+    let notes: Vec<SceneNote> = at
+        .iter()
+        .map(|&(half, lane)| SceneNote {
+            tick: half * B / 2,
+            lane,
+            kind: SceneKind::Tap,
+        })
+        .collect();
+    let presses = Scene::hit_all(&notes, &[]);
+    let from = 4 * B;
+    let framing = Framing::Strip {
+        frames: 4,
+        lane: 0.245,
+        at: 0.5,
+        receptors: 0.07,
+        pane: 0.0,
+    };
+    let mut sc = Scene::new(150.0, notes, presses, 8 * B, from + 5 * B, framing);
+    sc.from = from;
+    sc.fps = 1.0 / OTHERS_APART;
+    sc
 }
 
 /// The Arrows row's value of Look's tile's `k`th other skin (from 1),
@@ -373,9 +446,14 @@ fn songs(env: &Env, [w, h]: [f32; 2]) -> Actor {
     frame("SongsTile", c)
 }
 
-/// Battle: Gameplay's tile's field in the middle, four small fields round
-/// it (two a side), each with its life above it.
-pub fn battle(env: &Env, [w, h]: [f32; 2], field: &dyn Fn([f32; 2], &mut Cx) -> Option<Actor>, cx: &mut Cx) -> Actor {
+/// Draws Battle's tile's field `k` (`None` the player's own, `Some(k)` an
+/// opponent's) `size` big, around its middle.
+pub type BattleField<'a> = &'a dyn Fn(Option<usize>, [f32; 2], &mut Cx) -> Option<Actor>;
+
+/// Battle: Gameplay's tile's field in the middle (`field(None, …)`), four
+/// small fields round it (two a side, `field(Some(k), …)`), each with its
+/// life above it.
+pub fn battle(env: &Env, [w, h]: [f32; 2], field: BattleField, cx: &mut Cx) -> Actor {
     let mut c = Vec::new();
     let life = |name: &str, width: f32, at: [f32; 2], share: f32, env: &Env| -> Vec<Actor> {
         let t = (width * 0.07).max(1.5);
@@ -393,7 +471,7 @@ pub fn battle(env: &Env, [w, h]: [f32; 2], field: &dyn Fn([f32; 2], &mut Cx) -> 
     // The play's own field.
     let mw = w * 0.5;
     let mh = h * 0.86;
-    if let Some(mut f) = field([mw, mh], cx) {
+    if let Some(mut f) = field(None, [mw, mh], cx) {
         call(&mut f, "y", &[h * 0.05]);
         c.push(f);
     }
@@ -406,7 +484,7 @@ pub fn battle(env: &Env, [w, h]: [f32; 2], field: &dyn Fn([f32; 2], &mut Cx) -> 
         let x = side * (mw / 2.0 + w * 0.03 + sw / 2.0);
         let y = -h * 0.22 + row as f32 * h * 0.47;
         c.extend(ring(&format!("Mini{k}.Edge"), [sw + 2.0, sh], [x, y], 0.8, alpha(env.color("Line2"), 0.8)));
-        if let Some(mut f) = field([sw, sh * 0.92], cx) {
+        if let Some(mut f) = field(Some(k), [sw, sh * 0.92], cx) {
             call(&mut f, "xy", &[x, y + sh * 0.04]);
             f.base_alpha = 0.85;
             c.push(f);
@@ -492,4 +570,47 @@ fn eye(env: &Env, s: f32, at: [f32; 2]) -> Actor {
     let mut f = frame("Eye", c);
     call(&mut f, "xy", &at);
     f
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use ddi_engine::demo::scene::{BEAT, Framing};
+
+    /// Battle's opponents: four moments of their play, each inside its
+    /// loop, each showing notes on their way, no two alike (as the strip
+    /// times its cells: a third of a frame before each step from the
+    /// moment, `field_preview::scene`).
+    #[test]
+    fn the_opponents_fields_show_four_other_moments() {
+        let sc = opponents_scene();
+        let Framing::Strip { frames, .. } = sc.framing else {
+            panic!("a strip")
+        };
+        assert_eq!(frames, 4);
+        let beat = 60.0 / sc.bpm;
+        let shown: Vec<Vec<(i64, u8)>> = (0..4)
+            .map(|k| {
+                let t = sc.moment_seconds() - 0.35 / sc.fps + (k as f64 - 2.0) / sc.fps;
+                assert!(t > 0.0 && t < sc.seconds(), "{t}");
+                // Song ticks at the cell's second, and the notes within the
+                // two beats coming.
+                let now = sc.from as f64 + t / beat * BEAT as f64;
+                let mut on: Vec<(i64, u8)> = sc
+                    .notes
+                    .iter()
+                    .filter(|n| (n.tick as f64) >= now && (n.tick as f64) < now + 2.0 * BEAT as f64)
+                    .map(|n| (((n.tick as f64 - now) / (BEAT as f64 / 4.0)).round() as i64, n.lane))
+                    .collect();
+                on.sort();
+                assert!(!on.is_empty(), "cell {k}");
+                on
+            })
+            .collect();
+        for a in 0..4 {
+            for b in a + 1..4 {
+                assert_ne!(shown[a], shown[b], "cells {a} and {b}");
+            }
+        }
+    }
 }

@@ -3114,9 +3114,18 @@ fn the_homes_look_tile_shows_its_arrows_once_idle() {
     let asked = cards_asked(&r).expect("the home's picture asked");
     let sources: Vec<&str> = asked.stills.iter().map(|s| s.source.as_str()).collect();
     // Round PX-E: Look's skins (the player's the Arrows card's own still;
-    // the others, where the world has them, after), Gameplay's and
-    // Battle's fields.
-    assert_eq!(sources, ["card-still/noteskin", "card-still/home.Gameplay", "card-still/home.Multiplayer"]);
+    // the others, where the world has them, after Battle's opponents'),
+    // Gameplay's and Battle's fields, then Battle's opponents' (one still
+    // for four, the player's skin).
+    assert_eq!(
+        sources,
+        [
+            "card-still/noteskin",
+            "card-still/home.Gameplay",
+            "card-still/home.Multiplayer",
+            "card-still/home.Multiplayer.others"
+        ]
+    );
     let look = r
         .state
         .borrow()
