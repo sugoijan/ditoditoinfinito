@@ -199,6 +199,9 @@ pub struct ChatView {
     last: Option<Last>,
     /// Milliseconds the last frame's chat took ([`ChatView::set_ms`]).
     ms: f64,
+    /// Frames are drawn into the layer (else only taken in and placed: a
+    /// Settings picture's chat played on to its moment, round PX-H).
+    drawing: bool,
 }
 
 /// What a frame did that is not read again from the overlay and the
@@ -243,7 +246,24 @@ impl ChatView {
             clock: ddi_chat::anim::Clock::default(),
             last: None,
             ms: 0.0,
+            drawing: true,
         }
+    }
+
+    /// Its emotes' atlas given to `painter` again (a 2D pass several
+    /// views draw with, each its own atlas: Settings' pictures' chats,
+    /// round PX-H).
+    pub fn lend_atlas(&self, device: &wgpu::Device, painter: &mut Painter) {
+        if let Some(t) = &self.atlas {
+            painter.set_external_image(device, ATLAS_SOURCE, Some(t));
+        }
+    }
+
+    /// Whether the next frames are drawn into the layer, or only take in
+    /// the chat's events and place its items (round PX-H: a picture's chat
+    /// played on to its moment, drawn there alone).
+    pub fn set_drawing(&mut self, drawing: bool) {
+        self.drawing = drawing;
     }
 
     /// Whether it is the view of `chat` (round SD: a stage's layer made
@@ -447,6 +467,9 @@ impl ChatView {
                 &|e| cache.readiness(e),
                 &mut |t| measure.measure(t, &style).advance,
             );
+        }
+        if !self.drawing {
+            return;
         }
         self.list.clear();
         let atlas_id = painter.texture(TextureKey {

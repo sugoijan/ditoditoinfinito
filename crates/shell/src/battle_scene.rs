@@ -1,0 +1,398 @@
+//! A Settings scene's Battle stage (round PX-H, `docs/plans/ui-levels.md`,
+//! section 33): what a stage draws round the play, from the scene's own
+//! description ([`SceneBattle`]) rather than a room: the opponents'
+//! fields as the play places and chooses them (`crate::opponents`), each
+//! a calmer play at a moment of its own, the player's attack power over
+//! the life gauge, an attack on its way (its line from the sender's
+//! field, `crate::attack_links`, and the warning by the receptors,
+//! `crate::battle_cue`), the chart line under the gauge, and the player's
+//! own field out of the stage or failed and playing on. The scene's
+//! shocks are in its play already (`ddi_engine::demo::scene`).
+//!
+//! Presentation only: nothing here is judged, kept or sent.
+
+use ddi_actor::text::TextMeasure;
+use ddi_chart::Layout;
+use ddi_engine::demo::scene::{BEAT, Scene, SceneBattle, SceneLifeOut, ScenePlay};
+use ddi_engine::frame::Frame;
+use ddi_engine::player::PlayOptions;
+use ddi_engine::rules::RulesetKey;
+use ddi_render::FieldGeometry;
+use ddi_render::draw2d::DrawList;
+use ddi_render::scene::Miniature;
+use ddi_session::battle::{Incoming, Link, OpponentView, Targeting};
+
+use crate::attack_links::{self, ATTACK_LINKS_V1, Routes};
+use crate::battle_cue::{self, Cue};
+use crate::opponents::{self, Fields, Flashes, Locks, Memo, OwnOut, ScoreShown, Shown};
+use crate::rivals::{Ladder, Rivals, Standing};
+
+/// A picture's logical pixel: its height over a 720 px screen's.
+const SCREEN_TALL: f32 = 720.0;
+
+/// What a scene's stage shows at a moment ([`stage`]): what the renderer
+/// draws (the miniatures, the bar, the lines under the miniatures) and
+/// what the 2D pass draws over the picture ([`draw`]).
+pub struct Staged {
+    pub minis: Vec<Miniature>,
+    pub bar: Option<ddi_render::BattleBar>,
+    pub links: Vec<attack_links::Shown>,
+    fields: Option<Fields>,
+    shown: Option<Shown>,
+    cue: Option<Cue>,
+    own_out: Option<OwnOut>,
+    chart: Option<(String, Option<(bool, f32)>)>,
+    waiting: Option<String>,
+    policy: Option<Targeting>,
+    geo: FieldGeometry,
+    span: f32,
+    ratio: f32,
+}
+
+/// The opponents' life, score (as a share of the most) and combo by
+/// seat: a field of a stage some way in, a few struggling.
+const LIFE: [f32; 12] = [0.82, 0.55, 0.94, 0.38, 0.7, 0.62, 0.88, 0.47, 0.76, 0.3, 0.66, 0.9];
+const COMBO: [u32; 12] = [42, 7, 118, 0, 23, 64, 3, 90, 31, 2, 15, 77];
+/// Their attack power, where the stage has attacks.
+const POWER: [f32; 12] = [0.4, 0.15, 0.8, 0.05, 0.55, 0.3, 1.0, 0.2, 0.65, 0.1, 0.35, 0.7];
+
+/// Seconds at `tick` of a scene at `bpm` (its tempo is constant).
+fn seconds(tick: i64, bpm: f64) -> f64 {
+    tick as f64 / BEAT as f64 * 60.0 / bpm
+}
+
+/// The scene's stage at its play's frame `frame` (`t` seconds into its
+/// loop), in a picture `size` big whose field is `geo` (`span` lanes
+/// wide); the opponents' calmer play on `layout` with `options` under
+/// `rules`, each seat at a moment of its own. `reduced`: reduced motion
+/// (a still is drawn as one).
+#[allow(clippy::too_many_arguments)]
+pub fn stage(
+    scene: &Scene,
+    battle: &SceneBattle,
+    frame: &Frame,
+    (layout, options, rules): (&str, PlayOptions, &RulesetKey),
+    size: [u32; 2],
+    geo: &FieldGeometry,
+    span: f32,
+    reduced: bool,
+) -> Staged {
+    let ratio = (size[1] as f32 / SCREEN_TALL).max(0.01);
+    let reverse = geo.direction < 0.0;
+    let song = frame.song_time;
+    let attacks = battle.power.is_some();
+    // Clear of the HUD and the quit button's place (shown or not), and
+    // of the warning's where the stage has attacks, as a play's.
+    let mut keep_out = ddi_render::scene::hud_areas(geo, span);
+    if let Some(l) = Layout::builtin(layout) {
+        let [x, y, r] = ddi_render::scene::quit_button(geo, &l, ratio, [0.0; 4]);
+        keep_out.push([x - r, y - r, x + r, y + r]);
+    }
+    let line_keep = keep_out.len();
+    if attacks {
+        keep_out.push(battle_cue::place(geo, span));
+    }
+    let n = usize::from(scene.opponents);
+    let most = if battle.up_to_eight { opponents::ROOM_OPPONENTS } else { usize::MAX };
+    let views: Vec<OpponentView> = (0..n).map(|seat| view(seat, attacks)).collect();
+    let life_now = frame.life;
+    let out_now = battle.life_out == Some(SceneLifeOut::Out) && life_now <= 0.0;
+    let me = Standing {
+        life: if out_now { 0.0 } else { life_now },
+        out: out_now,
+        score: 0.5,
+        out_at: if out_now { song } else { f64::INFINITY },
+        rank: ddi_room::rules::RankBy::Life,
+    };
+    let standings: Vec<Standing> = views
+        .iter()
+        .map(|v| Standing {
+            life: v.life,
+            out: v.out,
+            score: v.score,
+            out_at: f64::INFINITY,
+            rank: ddi_room::rules::RankBy::Life,
+        })
+        .collect();
+    let seats: Vec<usize> = (0..n).collect();
+    let mut ladder: Option<Ladder> = None;
+    let fields = opponents::arrange_up_to(n, most, geo, span, reverse, ratio, &keep_out).map(|mut f| {
+        let (l, _) = opponents::choose(
+            &mut f,
+            &opponents::Choosing {
+                shown: &seats,
+                grid: false,
+                page: 0,
+                pinned: &[],
+                time: 0.0,
+                reduced: true,
+            },
+            &mut Rivals::default(),
+            || (standings.clone(), Some(me)),
+        );
+        ladder = l;
+        f
+    });
+    // Each field a moment of the calmer play of its own: a stride round
+    // its loop no two seats share, every other mirrored.
+    let mut minis = Vec::new();
+    if let Some(f) = &fields {
+        let others = others_scene(scene, battle);
+        if let Some(mut play) = ScenePlay::new(&others, layout, options, rules) {
+            let len = play.length();
+            let times: Vec<f64> = f
+                .slots
+                .iter()
+                .map(|s| (song + len * (0.13 + 0.618_034 * s.seat as f64)).rem_euclid(len))
+                .collect();
+            let frames = play.moments(&times);
+            for (slot, mut mf) in f.slots.iter().zip(frames) {
+                let Some(v) = views.get(slot.seat) else {
+                    continue;
+                };
+                if slot.seat % 2 == 1 {
+                    let last = mf.lanes.saturating_sub(1);
+                    for note in &mut mf.notes {
+                        note.lane = last - note.lane.min(last);
+                    }
+                    mf.receptors.reverse();
+                }
+                mf.life = v.life;
+                mf.combo = v.combo;
+                mf.judgement = None;
+                mf.visible_range = f.range;
+                // Only the notes in the field's own height, faded at its
+                // ends, as a stream's field draws them (`FieldFeed::frame`).
+                let range = f.range;
+                mf.notes.retain(|n| n.y <= range && n.y >= -0.6);
+                for n in &mut mf.notes {
+                    n.alpha *= ((range - n.y) / 0.8).min((n.y + 0.6) / 0.6).clamp(0.0, 1.0);
+                }
+                minis.push(Miniature {
+                    frame: mf,
+                    geometry: slot.field,
+                    panel: slot.panel,
+                    seat: slot.seat,
+                    combo: f.carry.combo,
+                    plain: !f.carry.skin_notes,
+                    fit_combo: f.dense,
+                    battle: v.power.map(|(power, charged)| ddi_render::BattleBar { power, charged }),
+                });
+            }
+        }
+    }
+    // The attacks against the player: the one on its way now, those
+    // behind it, and their links from their senders' fields.
+    let bpm = scene.bpm;
+    let standing: Vec<(usize, f64, f64, f64, u8)> = battle
+        .attacks
+        .iter()
+        .enumerate()
+        .filter_map(|(i, a)| {
+            let seen = seconds(a.seen, bpm);
+            let first = a.shocks.iter().map(|s| s.0).min().map(|t| seconds(t, bpm))?;
+            let clear = a.shocks.iter().map(|s| s.0).max().map(|t| seconds(t, bpm) + 0.2)?;
+            (attacks && seen <= song && song < clear).then_some((i, seen, first, clear, a.shocks.len() as u8))
+        })
+        .collect();
+    let in_sight = frame.notes.iter().any(|n| {
+        n.note_index >= ddi_engine::battle::HAZARD_INDEX_BASE
+            && n.alpha > 0.0
+            && (0.0..=geo.height).contains(&geo.y(n.y))
+    });
+    let cue = standing.first().and_then(|&(_, seen, first, clear, shocks)| {
+        battle_cue::cue(
+            Some(Incoming {
+                shocks,
+                committed: seen,
+                first,
+                clear,
+                behind: (standing.len() - 1) as u16,
+            }),
+            song,
+            in_sight,
+            reduced,
+        )
+    });
+    // A sender among the fields at the right.
+    let senders: Vec<usize> = fields
+        .iter()
+        .flat_map(|f| f.slots.iter().filter(|s| !s.left).map(|s| s.seat))
+        .filter(|&s| s < n)
+        .collect();
+    let link_list: Vec<Link> = standing
+        .iter()
+        .enumerate()
+        .filter_map(|(k, &(i, seen, first, clear, _))| {
+            let from = usize::from(battle.attacks[i].from);
+            let seat = *senders.get(from % senders.len().max(1))?;
+            Some(Link {
+                attack: i as u32,
+                seat,
+                outgoing: false,
+                shown_from: seen,
+                first,
+                clear,
+                chained: k > 0,
+            })
+        })
+        .collect();
+    let links = match &fields {
+        Some(f) => attack_links::shown(
+            &link_list,
+            &attack_links::Layout {
+                geo,
+                span,
+                fields: f,
+                ratio,
+                keep_out: &keep_out[..line_keep],
+            },
+            &mut Routes::default(),
+            song,
+            reduced,
+            ATTACK_LINKS_V1,
+        ),
+        None => Vec::new(),
+    };
+    let shown = fields.as_ref().map(|_| {
+        use ddi_l10n::msg::room as m;
+        Shown {
+            opponents: views.clone(),
+            out: m::play_out().into(),
+            left: (m::play_forfeit().into(), m::table_left().into()),
+            failed: m::play_failed().into(),
+            ladder: ladder.map(|l| {
+                let words: String = match l.place {
+                    Some(place) => m::play_ladder(place, l.of, l.still_in).into(),
+                    None => m::play_ladder_field(l.of, l.still_in).into(),
+                };
+                (words, l)
+            }),
+            named: links.iter().filter(|l| l.outline > 0.0).map(|l| l.seat).collect(),
+            score: ScoreShown::Sum,
+            ..Shown::default()
+        }
+    });
+    // The player's life run out: their field out of the stage, dimmed and
+    // saying so; or failed and playing on, said under the gauge.
+    let own_out = out_now.then(|| OwnOut {
+        panel: ddi_render::scene::band_box(geo, span),
+        mark: ddi_l10n::msg::room::play_out().into(),
+        skip: None,
+        dimmed: true,
+        veil: opponents::OUT_VEIL,
+    });
+    let waiting = (battle.life_out == Some(SceneLifeOut::PlayOn) && life_now <= 0.0)
+        .then(|| String::from(ddi_l10n::msg::room::play_failed_on()));
+    // The chart line: the chart before the step, then after it, bright a
+    // moment with a chevron down.
+    let chart = battle.chart.as_ref().map(|(before, after, at)| {
+        let at = seconds(*at, bpm);
+        if song < at {
+            (before.clone(), None)
+        } else {
+            let k = battle_cue::chart_emphasis(song - at, reduced);
+            (after.clone(), Some((false, k)))
+        }
+    });
+    Staged {
+        minis,
+        bar: battle.power.map(|p| ddi_render::BattleBar {
+            power: p.clamp(0.0, 1.0),
+            charged: p >= 1.0,
+        }),
+        links,
+        fields,
+        shown,
+        cue: cue.filter(|_| !out_now),
+        own_out,
+        chart,
+        waiting,
+        policy: attacks.then_some(Targeting::Spread),
+        geo: *geo,
+        span,
+        ratio,
+    }
+}
+
+/// Opponent `seat`'s view: a roster CPU's name and level (data), its
+/// life, score and combo, its attack power where the stage has attacks.
+fn view(seat: usize, attacks: bool) -> OpponentView {
+    let catalog = ddi_ui::state::cpu_roster::catalog();
+    let cpu = catalog.get(seat % catalog.len().max(1));
+    let k = seat % LIFE.len();
+    let score = 0.55 + 0.4 * f64::from(LIFE[(k + 5) % LIFE.len()]);
+    OpponentView {
+        participant: ddi_room::ParticipantId(seat as u64 + 1),
+        name: cpu.map_or_else(|| "CPU".into(), |c| c.name.as_str().into()),
+        level: cpu.map(|c| c.level),
+        life: LIFE[k],
+        out: false,
+        left: false,
+        failed: false,
+        score,
+        sum: Some((score * 7_000_000.0).round() as i64),
+        combo: COMBO[k],
+        power: attacks.then(|| (POWER[k], POWER[k] >= 1.0)),
+    }
+}
+
+/// The calmer play the opponents' fields show ([`SceneBattle::others`]),
+/// every note hit, looped over its own notes; the scene itself where it
+/// names none.
+fn others_scene(scene: &Scene, battle: &SceneBattle) -> Scene {
+    if battle.others.is_empty() {
+        let mut s = scene.clone();
+        s.battle = None;
+        s.opponents = 0;
+        s.hand = None;
+        return s;
+    }
+    let end = battle.others.iter().map(|n| n.tick).max().unwrap_or(0) + BEAT;
+    let presses = Scene::hit_all(&battle.others, &[]);
+    Scene::new(scene.bpm, battle.others.clone(), presses, end, 0, scene.framing)
+}
+
+/// Draws over the picture what the 2D pass draws of `staged`: the
+/// opponents' names, scores and ladder, the player's own field out, the
+/// outlines where the attack lines land, the warning, the policy, the
+/// chart line and the line under the gauge.
+pub fn draw(list: &mut DrawList, staged: &Staged, measure: &mut dyn TextMeasure) {
+    let (geo, span, ratio) = (&staged.geo, staged.span, staged.ratio);
+    if let (Some(shown), Some(fields)) = (&staged.shown, &staged.fields) {
+        opponents::draw_fields(
+            list,
+            shown,
+            fields,
+            &Flashes::default(),
+            &Locks::default(),
+            ratio,
+            measure,
+            &mut Memo::default(),
+        );
+    }
+    if let Some(o) = &staged.own_out {
+        opponents::draw_own_out(list, o, ratio, measure);
+    }
+    if let Some(fields) = &staged.fields {
+        attack_links::draw(list, &staged.links, fields, ratio);
+    }
+    if let Some(cue) = &staged.cue {
+        battle_cue::draw(list, cue, geo, span);
+    }
+    let clear = staged.policy.map(|p| {
+        battle_cue::draw_policy(list, &battle_cue::policy_word(p), None, geo, span, ratio, measure)
+    });
+    let below = battle_cue::waiting_below_fits(geo, span, ratio);
+    let (chart, row) = match (&staged.chart, &staged.waiting) {
+        (Some(_), Some(_)) if below => (staged.chart.as_ref(), Some(1)),
+        (Some(_), Some(_)) => (None, Some(0)),
+        (chart, waiting) => (chart.as_ref(), waiting.as_ref().map(|_| 0)),
+    };
+    if let Some((text, step)) = chart {
+        battle_cue::draw_chart(list, text, *step, clear.unwrap_or(0.0), geo, span, ratio, measure);
+    }
+    if let (Some(text), Some(row)) = (&staged.waiting, row) {
+        battle_cue::draw_waiting_row(list, text, geo, span, ratio, row, measure);
+    }
+}

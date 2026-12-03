@@ -86,6 +86,7 @@ impl Gpu {
             reverse: false,
             params: Default::default(),
             palette: Default::default(),
+            shocks: false,
         };
         let layout = want.layout();
         let mut name = "built-in".to_string();

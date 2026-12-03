@@ -33,7 +33,9 @@
 
 pub mod attack_links;
 pub mod battle_cue;
+pub mod battle_scene;
 pub mod chat;
+pub mod chat_scene;
 pub mod dance;
 pub mod editor_field;
 pub mod field_preview;

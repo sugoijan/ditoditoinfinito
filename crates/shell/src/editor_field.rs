@@ -98,6 +98,7 @@ pub fn skin(settings: &Settings, picture: &FieldPicture) -> SkinWant {
         layout: picture.layout.clone(),
         reverse: picture.reverse,
         palette: settings.ruleset().key().palette(),
+        shocks: false,
     }
 }
 

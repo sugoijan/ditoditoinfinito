@@ -95,6 +95,9 @@ struct Job {
     parts: Option<Box<[Job; 2]>>,
     /// A part of a pair: kept, never given to the painter.
     part: bool,
+    /// The room's chat behind its scene's play, as its settings show it,
+    /// and whether motion is reduced (round PX-H, [`crate::chat_scene`]).
+    chat: Option<(ddi_session::chat::ChatConfig, bool)>,
 }
 
 /// The stills asked for and those drawn, by what they show (`T`: a
@@ -259,7 +262,15 @@ fn job_of(still: &ddi_ui::screens::chooser::Still) -> Job {
             ..crate::field_preview_options(&settings)
         };
     }
-    let want = crate::field_preview_skin(&still.settings, &options);
+    let mut want = crate::field_preview_skin(&still.settings, &options);
+    // A Battle stage's scene with shocks: its skin readied for them (round
+    // PX-H; a stage without, the skin every other picture has, no second
+    // load of it).
+    want.shocks = still
+        .scene
+        .as_ref()
+        .and_then(|s| s.battle.as_ref())
+        .is_some_and(|b| !b.attacks.is_empty());
     let generated = still.generated.then(|| {
         (
             still
@@ -294,10 +305,17 @@ fn job_of(still: &ddi_ui::screens::chooser::Still) -> Job {
             hand: still.settings.touch_hand,
             size: still.settings.touch_size,
         });
+    let chat = still
+        .scene
+        .as_ref()
+        .filter(|s| s.chat)
+        .and_then(|_| crate::chat_scene::config(&still.settings))
+        .map(|c| (c, still.settings.reduced_motion.reduced(false)));
+    let chat_key = chat.as_ref().map(|(c, r)| crate::chat_scene::key(c, *r));
     let key = match generated {
         Some(g) => format!("generated|{g:?}|{:?}", still.size),
         None => format!(
-            "{options:?}|{want:?}|{:?}|{:?}|{:?}|{hand:?}|{over:?}|{touch:?}",
+            "{options:?}|{want:?}|{:?}|{:?}|{:?}|{hand:?}|{over:?}|{touch:?}|{chat_key:?}",
             still.size, still.phrase, still.scene
         ),
     };
@@ -315,6 +333,7 @@ fn job_of(still: &ddi_ui::screens::chooser::Still) -> Job {
         touch,
         parts: None,
         part: false,
+        chat,
     }
 }
 
@@ -697,6 +716,8 @@ struct Live<L> {
     /// Its scene's touch controls' lights (round PX-G): each lit a moment
     /// after its press, as a play's.
     touch: crate::touch_controls::TouchView,
+    /// Its scene's chat played on (round PX-H).
+    chat: Option<crate::chat_scene::SceneChat>,
 }
 
 /// The stills' preview, its skin and their queue; the live tiles.
@@ -741,6 +762,9 @@ pub struct Stills<L: SkinLoad> {
     movie: MovieFrames,
     /// The stills' preview's skin being put on it (round PX-C).
     staging: Option<Staging>,
+    /// The 2D pass the scenes' chats draw with (round PX-H), made with
+    /// the first.
+    chat_painter: Option<Painter>,
 }
 
 /// A shell's clock, host seconds, that the hand's preparation is bounded
@@ -775,6 +799,7 @@ impl<L: SkinLoad> Default for Stills<L> {
             picture: PictureState::Unasked,
             movie: MovieFrames::default(),
             staging: None,
+            chat_painter: None,
         }
     }
 }
@@ -899,6 +924,7 @@ impl<L: SkinLoad> Stills<L> {
                     hand: HandDraw::default(),
                     staging: None,
                     touch: Default::default(),
+                    chat: None,
                 });
             }
         }
@@ -1198,6 +1224,18 @@ impl<L: SkinLoad> Stills<L> {
                     generative: &mut self.generative,
                     movie: &mut self.movie,
                 };
+                let mut staged = None;
+                if let Some((config, reduced)) = &live.job.chat {
+                    if self.chat_painter.is_none()
+                        && let Some(raster) = self.text.as_mut().and_then(|make| make())
+                    {
+                        self.chat_painter = Some(crate::chat_scene::painter(device, queue, raster));
+                    }
+                    if live.chat.is_none() {
+                        live.chat = Some(crate::chat_scene::SceneChat::new(config.clone(), *reduced));
+                    }
+                }
+                let chat = live.chat.as_mut().zip(self.chat_painter.as_mut());
                 let Some((_, touch)) = draw_scene_job(
                     preview,
                     (&mut self.hands, &mut live.hand, host.as_deref()),
@@ -1206,6 +1244,8 @@ impl<L: SkinLoad> Stills<L> {
                     &live.job,
                     scene,
                     Some(clock),
+                    &mut staged,
+                    chat,
                 ) else {
                     continue;
                 };
@@ -1215,13 +1255,13 @@ impl<L: SkinLoad> Stills<L> {
                 }
                 if let Some(t) = preview.texture() {
                     draw_lyrics(
-                        &mut self.lyrics,
-                        &mut self.text,
+                        (&mut self.lyrics, &mut self.text),
                         &*preview,
                         scene,
                         Some(clock),
                         (device, queue, encoder),
                         t,
+                        staged.as_ref(),
                     );
                 }
             } else {
@@ -1301,6 +1341,23 @@ impl<L: SkinLoad> Stills<L> {
                     generative: &mut self.generative,
                     movie: &mut self.movie,
                 };
+                let mut staged = None;
+                // Its chat played from the start to the still's moment.
+                if job.chat.is_some()
+                    && self.chat_painter.is_none()
+                    && let Some(raster) = self.text.as_mut().and_then(|make| make())
+                {
+                    self.chat_painter = Some(crate::chat_scene::painter(device, queue, raster));
+                }
+                // A chat's still waits for the shell's text (none drawn
+                // without it is kept as that still).
+                if job.chat.is_some() && self.chat_painter.is_none() {
+                    return Vec::new();
+                }
+                let mut chat = job
+                    .chat
+                    .as_ref()
+                    .map(|(config, reduced)| crate::chat_scene::SceneChat::new(config.clone(), *reduced));
                 let drawn = draw_scene_job(
                     preview,
                     (&mut self.hands, &mut self.hand, host.as_deref()),
@@ -1309,6 +1366,8 @@ impl<L: SkinLoad> Stills<L> {
                     job,
                     scene,
                     None,
+                    &mut staged,
+                    chat.as_mut().zip(self.chat_painter.as_mut()),
                 );
                 let Some((true, touch)) = drawn else {
                     return Vec::new();
@@ -1323,13 +1382,13 @@ impl<L: SkinLoad> Stills<L> {
                         draw_touch(&mut self.touch, &mut view, shown, 0.0, (device, queue, encoder), &t);
                     }
                     draw_lyrics(
-                        &mut self.lyrics,
-                        &mut self.text,
+                        (&mut self.lyrics, &mut self.text),
                         &*preview,
                         &scene,
                         None,
                         (device, queue, encoder),
                         &t,
+                        staged.as_ref(),
                     );
                 }
             }
@@ -1377,8 +1436,19 @@ fn draw_scene_job(
     job: &Job,
     scene: &Scene,
     clock: Option<f64>,
+    staged: &mut Option<crate::battle_scene::Staged>,
+    chat: Option<(&mut crate::chat_scene::SceneChat, &mut Painter)>,
 ) -> Option<(bool, Option<TouchShown>)> {
     set_backdrop(preview, backdrops, (device, queue, encoder), job, scene, clock)?;
+    *staged = None;
+    // The room's chat behind the play is the scene's alone (round PX-H).
+    match chat {
+        Some((c, painter)) => c.draw((device, queue, encoder), painter, preview.renderer_mut(), job.size, clock),
+        None => preview.renderer_mut().set_chat_layer(device, None),
+    }
+    // A Battle stage's bar and lines are the scene's alone (round PX-H).
+    preview.renderer_mut().set_battle_bar(None);
+    preview.renderer_mut().under_miniatures().clear();
     let layout = scene.layout.clone().unwrap_or_else(|| job.options.layout.clone());
     // The touch controls placed as a play places them, the receptors'
     // row above them where the play's would be (round PX-G).
@@ -1400,9 +1470,10 @@ fn draw_scene_job(
         },
         None => None,
     };
-    if hand.is_none() && scene.opponents == 0 && touch.is_none() {
+    if hand.is_none() && scene.opponents == 0 && touch.is_none() && scene.battle.is_none() {
         return Some((preview.draw_scene(device, queue, encoder, job.size, scene, clock), None));
     }
+    let play_key = (job.options.layout.clone(), job.options.play, job.options.rules.clone());
     let span = Layout::builtin(&layout).map_or(4.0, |l| ddi_render::scene::field_span(&l));
     let reverse = job.options.play.scroll.reverse;
     let at = clock.map_or_else(|| scene.moment_seconds(), |c| scene.looped(c));
@@ -1434,7 +1505,30 @@ fn draw_scene_job(
             {
                 renderer.set_field_underlay(device, encoder, Some((t, rect, 1.0)));
             }
-            renderer.set_miniatures(crate::hand_scene::miniatures(opponents, frame, size, geo, span, reverse));
+            match &scene.battle {
+                Some(battle) => {
+                    let (l, o, r) = &play_key;
+                    let st = crate::battle_scene::stage(
+                        scene,
+                        battle,
+                        frame,
+                        (&scene.layout.clone().unwrap_or_else(|| l.clone()), *o, r),
+                        size,
+                        geo,
+                        span,
+                        clock.is_none(),
+                    );
+                    renderer.set_battle_bar(st.bar);
+                    let under = renderer.under_miniatures();
+                    under.clear();
+                    crate::attack_links::draw_behind(under, &st.links, (size[1] as f32 / 720.0).max(0.01));
+                    renderer.set_miniatures(st.minis.clone());
+                    *staged = Some(st);
+                }
+                None => renderer.set_miniatures(crate::hand_scene::miniatures(
+                    opponents, frame, size, geo, span, reverse,
+                )),
+            }
             held = frame.receptors.iter().map(|r| r.pressed).collect();
         },
     );
@@ -1551,17 +1645,17 @@ fn ready_skin<L: SkinLoad>(
 /// as the loop goes on): its painter made with the first, the text from
 /// the shell's maker.
 fn draw_lyrics(
-    lyrics: &mut Option<(Painter, DrawList)>,
-    text: &mut Option<TextMaker>,
+    (lyrics, text): (&mut Option<(Painter, DrawList)>, &mut Option<TextMaker>),
     preview: &FieldPreview,
     scene: &Scene,
     clock: Option<f64>,
     (device, queue, encoder): (&wgpu::Device, &wgpu::Queue, &mut wgpu::CommandEncoder),
     target: &wgpu::Texture,
+    staged: Option<&crate::battle_scene::Staged>,
 ) {
-    let Some(line) = &scene.lyric else {
+    if scene.lyric.is_none() && staged.is_none() {
         return;
-    };
+    }
     if lyrics.is_none() {
         let Some(raster) = text.as_mut().and_then(|make| make()) else {
             return;
@@ -1574,6 +1668,10 @@ fn draw_lyrics(
         return;
     };
     list.clear();
+    if let Some(st) = staged {
+        let mut measure = painter.measure(1.0);
+        crate::battle_scene::draw(list, st, &mut measure);
+    }
     let size = [target.width() as f32, target.height() as f32];
     let geo = preview.scene_geometry(scene, size);
     let place = ddi_render::lyrics::Place::for_play(
@@ -1587,7 +1685,7 @@ fn draw_lyrics(
         Some(c) => scene.looped(c),
         None => scene.moment_seconds(),
     };
-    let lines = [ddi_engine::lyrics::LyricLine {
+    let lines: Vec<ddi_engine::lyrics::LyricLine> = scene.lyric.iter().map(|line| ddi_engine::lyrics::LyricLine {
         depth: 0,
         top: false,
         text: line.as_str().into(),
@@ -1598,7 +1696,7 @@ fn draw_lyrics(
             color: [1.0, 1.0, 1.0],
             wipe: (t / scene.seconds()).clamp(0.0, 1.0) as f32,
         },
-    }];
+    }).collect();
     {
         let mut measure = painter.measure(1.0);
         ddi_render::lyrics::draw(list, &lines, &place, &mut measure);

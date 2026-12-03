@@ -157,6 +157,10 @@ pub struct SkinWant {
     /// The set of colors the play's ruleset shows its tiers in, which
     /// the skin's hit effects may take (`NOTESKIN:GetJudgmentColor`).
     pub palette: Palette,
+    /// The play may be given a battle's shocks (a Settings scene of a
+    /// Battle stage, round PX-H): the skin loads its `Tap Shock`
+    /// (`ddi_noteskin::lua::Env::shocks`).
+    pub shocks: bool,
 }
 
 impl SkinWant {
@@ -168,6 +172,7 @@ impl SkinWant {
             reverse: options.play.scroll.reverse,
             params: Default::default(),
             palette: options.rules.palette(),
+            shocks: false,
         }
     }
 
@@ -197,6 +202,7 @@ impl SkinWant {
             reversed: self.reverse,
             params: self.params.clone(),
             judgment_colors: crate::noteskin::judgment_colors(self.palette),
+            shocks: self.shocks,
             ..env
         }
     }
