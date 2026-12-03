@@ -98,6 +98,11 @@ struct Job {
     /// The room's chat behind its scene's play, as its settings show it,
     /// and whether motion is reduced (round PX-H, [`crate::chat_scene`]).
     chat: Option<(ddi_session::chat::ChatConfig, bool)>,
+    /// Whether its settings reduce motion: a Battle stage's motion (an
+    /// attack's line's pulse, the warning growing, the chart line's
+    /// brightness) drawn at its moment in a still where they do not, as
+    /// reduced motion has it where they do (round PX-H).
+    reduced: bool,
 }
 
 /// The stills asked for and those drawn, by what they show (`T`: a
@@ -312,11 +317,15 @@ fn job_of(still: &ddi_ui::screens::chooser::Still) -> Job {
         .and_then(|_| crate::chat_scene::config(&still.settings))
         .map(|c| (c, still.settings.reduced_motion.reduced(false)));
     let chat_key = chat.as_ref().map(|(c, r)| crate::chat_scene::key(c, *r));
+    let reduced = still.settings.reduced_motion.reduced(false);
     let key = match generated {
         Some(g) => format!("generated|{g:?}|{:?}", still.size),
         None => format!(
-            "{options:?}|{want:?}|{:?}|{:?}|{:?}|{hand:?}|{over:?}|{touch:?}|{chat_key:?}",
-            still.size, still.phrase, still.scene
+            "{options:?}|{want:?}|{:?}|{:?}|{:?}|{hand:?}|{over:?}|{touch:?}|{chat_key:?}|{}",
+            still.size,
+            still.phrase,
+            still.scene,
+            reduced && still.scene.as_ref().is_some_and(|s| s.battle.is_some())
         ),
     };
     Job {
@@ -334,6 +343,7 @@ fn job_of(still: &ddi_ui::screens::chooser::Still) -> Job {
         parts: None,
         part: false,
         chat,
+        reduced,
     }
 }
 
@@ -1516,7 +1526,7 @@ fn draw_scene_job(
                         size,
                         geo,
                         span,
-                        clock.is_none(),
+                        job.reduced,
                     );
                     renderer.set_battle_bar(st.bar);
                     let under = renderer.under_miniatures();

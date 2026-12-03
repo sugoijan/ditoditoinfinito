@@ -75,11 +75,16 @@ const SWITCHES: &[(&str, [f32; 2])] = &[
     ("simplify_onigiri", super::options_versions::PICTURE),
     ("convert_pump_single", super::options_versions::PICTURE),
     ("convert_five_keys", super::options_versions::PICTURE),
-    ("rule.attacks", SCREEN),
+    ("rule.attacks", STAGE),
 ];
 
 /// A whole screen's picture (16:9).
 const SCREEN: [f32; 2] = [400.0, 225.0];
+
+/// A small Battle stage's whole screen (4:3, round PX-H): a screen of that
+/// shape, so that the player's own field, its gauge and power bar, the
+/// warning and the shocks take more of the picture.
+pub const STAGE: [f32; 2] = [400.0, 300.0];
 
 /// An On/Off tile's picture where it is the field (as the drawings were
 /// made for: a card's upright picture).

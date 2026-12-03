@@ -340,7 +340,7 @@ fn list_size_dial(spec: &mut DialSpec, _: &Made) {
 fn shocks_dial(spec: &mut DialSpec, made: &Made) {
     // A stage the game plays and draws, the same attack as so many shocks
     // among the notes (round PX-H, `super::options_battle`).
-    spec.size = [480.0, 270.0];
+    spec.size = [480.0, 360.0];
     spec.live = true;
     let counts: Vec<usize> = made.values.iter().map(|v| v.trim().parse().unwrap_or(0)).collect();
     let c = counts.clone();
@@ -358,7 +358,7 @@ fn shocks_dial(spec: &mut DialSpec, made: &Made) {
 fn at_once_dial(spec: &mut DialSpec, made: &Made) {
     // A stage the game plays and draws, so many attacks standing (round
     // PX-H, `super::options_battle`).
-    spec.size = [480.0, 270.0];
+    spec.size = [480.0, 360.0];
     spec.live = true;
     // 1, 2, 3, then No limit.
     let counts: Vec<Option<usize>> = made.values.iter().map(|v| v.trim().parse().ok()).collect();

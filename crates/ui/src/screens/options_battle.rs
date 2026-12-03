@@ -132,6 +132,12 @@ fn stage_of(s: &Settings, opponents: u8, (beats, misses): (i64, &[i64]), length:
     let (notes, presses) = stream(beats, misses);
     let mut sc = Scene::new(BPM, notes, presses, length, moment, Framing::Screen);
     sc.from = FROM;
+    stage_with(s, opponents, sc, attacks)
+}
+
+/// The play `sc` made a stage of `opponents` opponents, as `s` shows them,
+/// with attacks where `attacks`.
+fn stage_with(s: &Settings, opponents: u8, mut sc: Scene, attacks: bool) -> Scene {
     sc.opponents = opponents;
     sc.battle = Some(SceneBattle {
         up_to_eight: s.opponent_fields == OpponentFields::UpToEight,
@@ -183,24 +189,49 @@ pub fn opponent_fields(s: Settings) -> Picture {
     StillPicture::scene(s, sc, None)
 }
 
-/// The beat an attack is seen at, and the first beat its shocks may be in
-/// (past the reading horizon at the pictures' speed).
-const SEEN: i64 = FROM + B;
+/// The opponents of a stage whose point is the player's own field (the
+/// attacks against them, their life running out): a small room's, so
+/// that its own field, its gauge, its power bar, the warning and the
+/// shocks are what the picture is about.
+const SMALL: u8 = 4;
+
+/// The tick the attack scenes' stills show: two beats after an attack's
+/// warning would first show at the loop's start ([`ATTACK_FROM`]), its
+/// first shocks in sight.
+const ATTACK_MOMENT: i64 = 7 * B;
+
+/// The tick an attack is seen at: a moment before the still, so that the
+/// still has its line with the pulse half way along it (the pulse runs
+/// 0.6 s, `ddi_shell::attack_links`), the warning grown to its size.
+const SEEN: i64 = ATTACK_MOMENT - 3 * B / 4;
+
+/// The attack scenes' loop starts a beat before the attack is seen.
+const ATTACK_FROM: i64 = SEEN - B;
+
+/// The first beat an attack's shocks may be in: in sight at the still.
 const SHOCKS_FROM: u32 = 8;
 
 /// A stage's attack of `shocks` shocks on its way, `n` standing at once
-/// (the stage `s` as When you host's or the room's rules give it): the
-/// loop from before it is seen to past its last shock, still two beats
-/// after it is seen (its line, the warning, its first shocks coming).
+/// (the stage `s` as When you host's or the room's rules give it), on a
+/// small stage: the loop from a beat before they are seen to past the
+/// last shock of one attack, or, with several, to just before the first
+/// has cleared, so that all of them stand for most of it; still a moment
+/// after they are seen (the line's pulse, the warning, the first shocks
+/// in sight).
 fn attack_scene(s: &Settings, n: usize, shocks: usize) -> Scene {
-    let mut sc = stage(s, 44, &[], 4 * B, SEEN + 2 * B, true);
+    let mut sc = stage_of(s, SMALL, (44, &[]), 4 * B, ATTACK_MOMENT, true);
+    sc.from = ATTACK_FROM;
     let attacks = attacks_in(&sc, s, n, shocks, SEEN, SHOCKS_FROM);
-    let end = attacks
-        .iter()
-        .flat_map(|a| a.shocks.iter().map(|c| c.0))
-        .max()
-        .unwrap_or(SEEN + 8 * B);
-    sc.length = (end + 2 * B - FROM).max(8 * B);
+    let last = |a: &SceneAttack| a.shocks.iter().map(|c| c.0).max();
+    let end = match attacks.as_slice() {
+        // Past the last shock, the warning gone.
+        [one] => last(one).map_or(SEEN + 8 * B, |t| t + 2 * B),
+        // Before the first clears (0.2 s, half a beat, past its last
+        // shock): every one of them still standing.
+        [first, ..] => last(first).map_or(SEEN + 8 * B, |t| t + B / 4),
+        [] => SEEN + 8 * B,
+    };
+    sc.length = (end - ATTACK_FROM).max(6 * B);
     if let Some(b) = &mut sc.battle {
         b.attacks = attacks;
     }
@@ -211,18 +242,12 @@ fn attack_scene(s: &Settings, n: usize, shocks: usize) -> Scene {
 /// same stage with none of it.
 pub fn attacks(model: &OptionsModel, id: &str, on: bool) -> (Settings, Scene) {
     let s = stage_settings(model.settings.clone());
-    let shocks = shocks_of(model, id);
-    if on {
-        let sc = attack_scene(&s, 1, shocks);
-        (s, sc)
-    } else {
-        let mut sc = attack_scene(&s, 1, shocks);
-        if let Some(b) = &mut sc.battle {
-            b.power = None;
-            b.attacks.clear();
-        }
-        (s, sc)
+    let mut sc = attack_scene(&s, 1, shocks_of(model, id));
+    if !on && let Some(b) = &mut sc.battle {
+        b.power = None;
+        b.attacks.clear();
     }
+    (s, sc)
 }
 
 /// The shocks an attack has under the rules row `id` shows.
@@ -248,10 +273,20 @@ pub fn at_once(s: Settings, n: Option<usize>) -> Picture {
     StillPicture::scene(s, sc, None)
 }
 
+/// The loop of When life runs out starts after sixteen beats played well
+/// (the score above zero, the life full).
+const LIFE_FROM: i64 = FROM + 16 * B;
+
 /// When life runs out's tile for value `i` (Play on, Out: `AtEasiest`'s
-/// order): the life running out, then what the value does; under the
-/// rules' Adaptive charts after a step down to the easiest chart (its line
-/// under the gauge changing, the life given half back).
+/// order), on a small stage: every note missed from a beat into the loop,
+/// the life running out, then what the value does; still once it has run
+/// out (failed and playing on, its notes still coming and missed; or the
+/// field out of the stage), and for a few seconds more. Under the rules' Adaptive charts the stage's
+/// chart steps down first, as a stage's play does (the engine's own
+/// ladder: the old chart's notes taken away, the breather, half the life
+/// back), and the life runs out on the easiest chart's first notes; the
+/// still a moment after the step's boundary, the chart line bright with
+/// its chevron.
 pub fn life_out(model: &OptionsModel, id: &str, i: usize) -> (Settings, Scene) {
     let play_on = ddi_room::AtEasiest::ALL.get(i) == Some(&ddi_room::AtEasiest::PlayOn);
     let adaptive = ddi_room::Charts::ALL.get(super::options_room::rule_now(model, id, "charts"))
@@ -260,21 +295,95 @@ pub fn life_out(model: &OptionsModel, id: &str, i: usize) -> (Settings, Scene) {
     // Played on at no life, or ended there.
     s.ddi.practice = play_on;
     s.ddi.difficulty = Default::default();
-    // Sixteen beats played well (the score above zero, the life full),
-    // then eleven notes missed from a beat into the loop: the life runs
-    // out, then the notes hit again; the still seven beats into the loop.
-    let from = FROM + 16 * B;
-    let misses: Vec<i64> = (0..11).map(|k| from + B + k * B / 2).collect();
-    let mut sc = stage(&s, 40, &misses, 8 * B, from + 7 * B, true);
+    let from = LIFE_FROM;
+    let out = if play_on { SceneLifeOut::PlayOn } else { SceneLifeOut::Out };
+    // The stage's chart: the stream to five beats into the loop, then a
+    // rest and quarters; hit to a beat into the loop, then every note
+    // missed, the life gone with the stream's last.
+    let (stream_notes, _) = stream(28, &[]);
+    let mut notes: Vec<SceneNote> = stream_notes.into_iter().filter(|n| n.tick <= from + 5 * B).collect();
+    notes.extend(quarters(from + 7 * B, from + 40 * B));
+    let lead: Vec<SceneNote> = notes.iter().filter(|n| n.tick <= from + B / 2).copied().collect();
+    let presses = Scene::hit_all(&lead, &[]);
+    let mut sc = Scene::new(BPM, notes, presses, 15 * B, from, Framing::Screen);
     sc.from = from;
+    let mut sc = stage_with(&s, SMALL, sc, true);
     if let Some(b) = &mut sc.battle {
-        b.life_out = Some(if play_on { SceneLifeOut::PlayOn } else { SceneLifeOut::Out });
-        b.chart = adaptive.then(|| {
+        b.life_out = Some(out);
+    }
+    if !adaptive {
+        // The still past it: the miss's word the last shown, the notes
+        // that passed gone over the top, the next coming; and eight beats
+        // more of it.
+        sc.moment = from + 13 * B / 2;
+        return (s, sc);
+    }
+    // Under Adaptive the play steps down instead; the boundary found by
+    // playing it.
+    if let Some(b) = &mut sc.battle {
+        b.easier = easier(None);
+    }
+    let boundary = step_boundary(&s, &sc).unwrap_or(from + 12 * B);
+    // The easiest chart from the boundary: four notes at once and one a
+    // sixteenth later, missed (the life, half given back, gone with them),
+    // then a rest and quarters, missed too; the still as the life has run
+    // out there, the chart line still bright, the notes that passed gone
+    // over the top, and eight beats more of it.
+    if let Some(b) = &mut sc.battle {
+        b.easier = easier(Some(boundary));
+        b.chart = Some({
             let name = |d: ddi_chart::Difficulty, meter: u32| format!("{} {meter}", d.name().to_uppercase());
-            (name(ddi_chart::Difficulty::Easy, 3), name(ddi_chart::Difficulty::Beginner, 1), from)
+            (name(ddi_chart::Difficulty::Easy, 3), name(ddi_chart::Difficulty::Beginner, 1), boundary)
         });
     }
+    sc.moment = boundary + 13 * B / 8;
+    sc.length = (boundary + 10 * B - from).max(12 * B);
     (s, sc)
+}
+
+/// Quarters across the lanes from tick `from` to before `to`.
+fn quarters(from: i64, to: i64) -> impl Iterator<Item = SceneNote> {
+    (from..to).step_by(B as usize).enumerate().map(|(k, tick)| SceneNote {
+        tick,
+        lane: [0, 2, 1, 3][k % 4],
+        kind: SceneKind::Tap,
+    })
+}
+
+/// The easiest chart of When life runs out's ladder: quarters across the
+/// lanes; from `rows` on four notes at once and one a sixteenth later
+/// (the life given back on the step gone with them, missed), then a rest
+/// and quarters again.
+fn easier(rows: Option<i64>) -> Vec<SceneNote> {
+    let end = LIFE_FROM + 60 * B;
+    let Some(r) = rows else {
+        return quarters(0, end).collect();
+    };
+    let tap = |tick, lane| SceneNote {
+        tick,
+        lane,
+        kind: SceneKind::Tap,
+    };
+    let mut out: Vec<SceneNote> = quarters(0, r).collect();
+    out.extend((0..4).map(|lane| tap(r, lane)));
+    out.push(tap(r + B / 4, 1));
+    out.extend(quarters(r + 2 * B, end));
+    out
+}
+
+/// The tick at which the play of `sc` under `s` steps down (its first
+/// step's boundary), as the engine plays it.
+fn step_boundary(s: &Settings, sc: &Scene) -> Option<i64> {
+    let rules = rules_of(s)?;
+    let mut play = ddi_engine::demo::scene::ScenePlay::new(sc, "dance-single", s.play_options(None), &rules)?;
+    let length = play.length();
+    let mut t = 0.0;
+    while t < length && play.steps().is_empty() {
+        t += 0.05;
+        play.step(t);
+    }
+    let step = play.steps().first()?;
+    Some((step.boundary * sc.bpm / 60.0 * B as f64).round() as i64)
 }
 
 /// The opponents of the chat's stage: a small room's, so that the chat
@@ -360,9 +469,23 @@ mod tests {
             for w in all.windows(2) {
                 assert!(w[0].last().unwrap().0 < w[1][0].0, "{n:?}: one after another");
             }
-            // Every shock within the loop.
             let end = sc.from + sc.length;
-            assert!(all.iter().flatten().all(|c| c.0 < end), "{n:?}");
+            let first_last = all[0].last().unwrap().0;
+            if want == 1 {
+                // Every shock within the loop.
+                assert!(all.iter().flatten().all(|c| c.0 < end), "{n:?}");
+            } else {
+                // Every one standing until the loop ends, before the
+                // first clears (0.2 s past its last shock), for most of
+                // the loop.
+                assert!(end > first_last && end < first_last + B / 2, "{n:?}");
+                assert!((end - SEEN) * 10 >= sc.length * 6, "{n:?}");
+            }
+            // A small stage; the still with the line's pulse (0.3 s after
+            // it is seen) and the shocks in sight.
+            assert_eq!(sc.opponents, SMALL);
+            assert!(sc.moment > SEEN && sc.moment - SEEN < B, "{n:?}");
+            assert!(all[0][0].0 - sc.moment < 2 * B, "{n:?}");
         }
     }
 
@@ -384,6 +507,19 @@ mod tests {
         assert!(on.life <= 0.0 && out.life <= 0.0, "{} {}", on.life, out.life);
         assert!(!on.failed, "Play on plays on");
         assert!(out.failed, "Out ends it");
+        // No good word at the still: a miss's, the last judged.
+        for f in [&on, &out] {
+            assert!(f.judgement.as_ref().is_none_or(|j| j.judgement == ddi_engine::rules::Judgement::Miss));
+        }
+        assert!(!on.notes.is_empty(), "notes still coming");
+        assert_eq!(sc_on.opponents, SMALL);
+        // Under Adaptive the chart line's step is the play's own, the
+        // still a moment past its boundary (bright, `CHART_EMPHASIS`).
+        let (s, sc) = life_out(&m, "host.easiest", 0);
+        if let Some((_, _, at)) = &sc.battle.as_ref().unwrap().chart {
+            assert_eq!(step_boundary(&s, &sc), Some(*at));
+            assert!(sc.moment > *at && sc.moment - at <= 2 * B, "{} {at}", sc.moment);
+        }
         assert_eq!(sc_on.battle.as_ref().unwrap().life_out, Some(SceneLifeOut::PlayOn));
         assert_eq!(sc_out.battle.as_ref().unwrap().life_out, Some(SceneLifeOut::Out));
         let adaptive = crate::screens::options_room::rule_now(&m, "host.easiest", "charts");

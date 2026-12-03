@@ -105,6 +105,12 @@ pub struct SceneBattle {
     /// before tick `.2`, then the one after it, a step down (song select's
     /// names, data).
     pub chart: Option<(String, String, i64)>,
+    /// An easier chart, the play's ladder's one rung below it (Charts:
+    /// Adaptive): its life run out there, the play steps down to it as a
+    /// stage's does ([`Player::add_rung`]: the old chart's notes taken
+    /// away, the breather, half the life back, its notes from the
+    /// boundary on; [`ScenePlay::steps`]). Empty: no ladder.
+    pub easier: Vec<SceneNote>,
 }
 
 /// An attack against the player in a scene ([`SceneBattle::attacks`]):
@@ -348,31 +354,43 @@ impl Scene {
     /// The song the scene plays on layout `layout`: its notes at its
     /// tempo.
     fn song(&self, layout: &str) -> Song {
-        let mut notes: Vec<Note> = self
-            .notes
-            .iter()
-            .map(|n| {
-                let kind = match n.kind {
-                    SceneKind::Tap => NoteKind::Tap,
-                    SceneKind::Hold(len) => NoteKind::HoldHead {
-                        end: Tick(n.tick + len),
-                    },
-                    SceneKind::Mine => NoteKind::Mine,
-                };
-                Note::new(Tick(n.tick), n.lane, kind)
-            })
-            .collect();
-        notes.sort_by_key(|n| (n.tick, n.lane));
-        Song::generated(
+        let mut song = Song::generated(
             "Settings scene",
             TimingMap::constant(self.bpm, 0.0),
             Chart {
                 name: "scene".into(),
-                ..Chart::plain(layout, Difficulty::Beginner, 1, notes)
+                ..Chart::plain(layout, Difficulty::Beginner, 1, chart_notes(&self.notes))
             },
             "generated",
-        )
+        );
+        // A stage's easier chart (round PX-H), the ladder's rung below.
+        if let Some(b) = self.battle.as_ref().filter(|b| !b.easier.is_empty()) {
+            song.charts.push(Chart {
+                name: "easier".into(),
+                ..Chart::plain(layout, Difficulty::Beginner, 1, chart_notes(&b.easier))
+            });
+        }
+        song
     }
+}
+
+/// A scene's notes as a chart's, in order.
+fn chart_notes(notes: &[SceneNote]) -> Vec<Note> {
+    let mut notes: Vec<Note> = notes
+        .iter()
+        .map(|n| {
+            let kind = match n.kind {
+                SceneKind::Tap => NoteKind::Tap,
+                SceneKind::Hold(len) => NoteKind::HoldHead {
+                    end: Tick(n.tick + len),
+                },
+                SceneKind::Mine => NoteKind::Mine,
+            };
+            Note::new(Tick(n.tick), n.lane, kind)
+        })
+        .collect();
+    notes.sort_by_key(|n| (n.tick, n.lane));
+    notes
 }
 
 /// Lane edges `(song seconds, lane, pressed)`, in order.
@@ -441,6 +459,13 @@ impl ScenePlay {
     /// The scene played.
     pub fn scene(&self) -> &Scene {
         &self.scene
+    }
+
+    /// The steps its play has made so far, as a stage's play keeps them
+    /// ([`Player::steps`]: when its life ran out, the boundary its next
+    /// chart's notes start at), song seconds.
+    pub fn steps(&self) -> &[crate::ladder::Step] {
+        self.player.steps()
     }
 
     /// Its hit effects shown as autoplay's.
@@ -662,6 +687,10 @@ fn start(
         }
     }));
     autoplay::sort_edges(&mut edges);
+    // A stage's easier chart (round PX-H): the ladder's rung below.
+    if song.charts.len() > 1 {
+        let _ = player.add_rung(song, 1);
+    }
     // A stage's shocks (round PX-H), put in as an attack delivers them,
     // those from the loop's start on; a shock the play cannot take (in
     // its window already) is left out.
@@ -817,6 +846,49 @@ mod tests {
         assert_eq!(shocks(&scene), 4);
         scene.battle = None;
         assert_eq!(shocks(&scene), 0);
+    }
+
+    /// A stage's easier chart is the play's ladder: its life run out, the
+    /// play steps down as a stage's does, half the life back.
+    #[test]
+    fn a_stage_scene_steps_down_to_its_easier_chart() {
+        let notes: Vec<SceneNote> = (0..60)
+            .map(|i| SceneNote {
+                tick: BEAT + i * BEAT / 2,
+                lane: (i % 4) as u8,
+                kind: SceneKind::Tap,
+            })
+            .collect();
+        let easier: Vec<SceneNote> = (0..30)
+            .map(|i| SceneNote {
+                tick: i * BEAT,
+                lane: (i % 4) as u8,
+                kind: SceneKind::Tap,
+            })
+            .collect();
+        // Nothing pressed: the life runs out.
+        let mut scene = Scene::new(150.0, notes, Vec::new(), 28 * BEAT, 6 * BEAT, Framing::Screen);
+        let rules = presets::ddi().key();
+        let steps = |scene: &Scene| {
+            let mut play = ScenePlay::new(scene, "dance-single", PlayOptions::default(), &rules).unwrap();
+            let mut t = 0.0;
+            let mut life_back = false;
+            while t < play.length() {
+                let f = play.step(t).frame;
+                life_back |= !play.steps().is_empty() && (f.life - 0.5).abs() < 0.01;
+                t += 0.05;
+            }
+            (play.steps().iter().map(|s| (s.at, s.boundary)).collect::<Vec<_>>(), life_back)
+        };
+        assert_eq!(steps(&scene).0, vec![]);
+        scene.battle = Some(SceneBattle {
+            easier,
+            ..SceneBattle::default()
+        });
+        let (made, life_back) = steps(&scene);
+        assert_eq!(made.len(), 1, "{made:?}");
+        assert!(made[0].1 > made[0].0, "{made:?}");
+        assert!(life_back);
     }
 
     #[test]

@@ -260,7 +260,7 @@ const ROWS: &[Row] = &[
     },
     Row {
         key: "rule.easiest",
-        size: ([400.0, 225.0], 2),
+        size: (super::options_scenes::STAGE, 2),
         says: Says::Room,
         draws: Draws::Scene(Liveness::Focused),
     },
