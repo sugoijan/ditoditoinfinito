@@ -66,6 +66,11 @@ pub struct Scene {
     /// What the backdrop of a [`Framing::Screen`] scene shows (round
     /// PX-C): drawn by the shell, never by the engine.
     pub backdrop: SceneBackdrop,
+    /// The touch controls over the screen as the settings choose them,
+    /// each lit while the play holds its lane (round PX-G): placed and
+    /// drawn by the shell as a play's are (`ddi_shell::touch_controls`),
+    /// never by the engine; [`Framing::Screen`] alone.
+    pub touch: bool,
 }
 
 /// A whole screen's backdrop ([`Scene::backdrop`]).
@@ -223,6 +228,7 @@ impl Scene {
             hand: None,
             opponents: 0,
             backdrop: SceneBackdrop::Mock,
+            touch: false,
         }
     }
 

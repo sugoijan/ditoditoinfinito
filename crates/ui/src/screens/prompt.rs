@@ -2313,6 +2313,42 @@ impl Drop for PromptScreen {
     }
 }
 
+/// The start prompt's card as a play's screen shows it before Start,
+/// for a picture of it (round PX-G: Settings' Start countdown shows the
+/// part round its buttons): built by the prompt's own code
+/// ([`PromptScreen`]'s `card`) from `state` on a screen `screen` big,
+/// placed as the prompt places it; with the rectangle Start covers there.
+/// What is behind it: [`screen_backdrop`]; Start's fill: [`fill_start`].
+pub fn screen_card(env: &Env, state: PromptState, screen: [f32; 2], cx: &mut Cx) -> (Actor, Option<[f32; 4]>) {
+    // The prompt's view the session publishes is never this picture's.
+    let kept = env.state.borrow_mut().prompt.take();
+    let shared = Rc::new(RefCell::new(state));
+    let mut prompt = PromptScreen::new(env.clone(), shared.clone(), Rc::new(|_, _| {}));
+    prompt.screen = screen;
+    let state = shared.borrow().clone();
+    let (card, ..) = prompt.card(&state, cx);
+    drop(prompt);
+    env.state.borrow_mut().prompt = kept;
+    let start = crate::hit::find(&card, "Start").and_then(|p| crate::hit::bounds_deep(&card, &crate::hit::IDENTITY, &p));
+    (card, start)
+}
+
+/// The song's picture behind a [`screen_card`] of `state` on a screen
+/// `screen` big, as the prompt shows it at rest (its entrance over).
+pub fn screen_backdrop(env: &Env, state: &PromptState, screen: [f32; 2], cx: &mut Cx) -> Actor {
+    let state = PromptState {
+        reveal: 1.0,
+        ..state.clone()
+    };
+    picture(env, screen, &state, true, cx)
+}
+
+/// Start's background in a [`screen_card`] filled to `fraction` from
+/// the left as the countdown fills it, or not at all.
+pub fn fill_start(picture: &mut Actor, fraction: Option<f32>) {
+    fill_button(picture, "Start", fraction);
+}
+
 /// Button `button`'s background filled to `fraction` from the left
 /// (`look::countdown_button`'s `CountdownFill`), or not at all.
 fn fill_button(root: &mut Actor, button: &str, fraction: Option<f32>) {

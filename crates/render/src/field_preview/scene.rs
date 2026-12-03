@@ -222,6 +222,7 @@ impl FieldPreview {
         let clear = match scene.framing {
             Framing::Screen => {
                 opts.place = o.place;
+                opts.receptor_floor = self.scene_floor;
                 opts.background = o.background;
                 opts.backdrop = self.scene_backdrop.unwrap_or(Backdrop::image(self.mock));
                 opts.frame_aspect = o.frame_aspect;
@@ -292,7 +293,9 @@ impl FieldPreview {
             | Framing::Strip {
                 lane, at, receptors, ..
             } => geometry(size, span, [lane, at, receptors], reverse),
-            Framing::Screen => FieldGeometry::placed(size[0], size[1], span, reverse, self.options.place),
+            Framing::Screen => {
+                FieldGeometry::placed(size[0], size[1], span, reverse, self.options.place).lifted(self.scene_floor)
+            }
         }
     }
 

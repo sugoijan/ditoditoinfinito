@@ -221,6 +221,10 @@ pub struct FieldPreview {
     /// draws into where it does ([`FieldPreview::scene_background`]).
     scene_backdrop: Option<Backdrop>,
     scene_backgrounds: Vec<(&'static str, usize, Option<wgpu::Texture>)>,
+    /// Where a whole screen's scene's receptors' row stays above (round
+    /// PX-G: the touch controls the shell draws over it, under Reverse on
+    /// an upright screen; [`crate::RenderOptions::receptor_floor`]).
+    scene_floor: Option<f32>,
     /// A Settings scene being drawn ([`FieldPreview::draw_scene`]).
     scene: Option<scene::SceneRun>,
     /// The demo's time, and the host's at the last frame.
@@ -270,6 +274,7 @@ impl FieldPreview {
             mock,
             scene_backdrop: None,
             scene_backgrounds: Vec::new(),
+            scene_floor: None,
             scene: None,
             demo_time: 0.0,
             last: None,
@@ -591,6 +596,13 @@ impl FieldPreview {
     /// generated background over a picture, registered by the shell).
     pub fn set_scene_backdrop(&mut self, backdrop: Option<Backdrop>) {
         self.scene_backdrop = backdrop;
+    }
+
+    /// Where whole screens' scenes' receptors' row stays above from now
+    /// on, in the picture's pixels (round PX-G: the touch controls drawn
+    /// over it; `None`, where play places it).
+    pub fn set_scene_floor(&mut self, floor: Option<f32>) {
+        self.scene_floor = floor;
     }
 
     /// The background `name` the shell registered on this preview's

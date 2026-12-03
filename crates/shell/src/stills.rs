@@ -87,6 +87,14 @@ struct Job {
     /// draws over the song's picture (round PX-C,
     /// [`SceneBackdrop::Generated`]).
     over: Option<(Look, Palette)>,
+    /// The touch controls the settings choose, drawn over the scene as a
+    /// play draws them (round PX-G, [`Scene::touch`]).
+    touch: Option<ddi_ui::touch_controls::Choice>,
+    /// A pair's two parts (round PX-G, `Still::beside`): drawn first as
+    /// stills of their own, kept by their keys, then put side by side.
+    parts: Option<Box<[Job; 2]>>,
+    /// A part of a pair: kept, never given to the painter.
+    part: bool,
 }
 
 /// The stills asked for and those drawn, by what they show (`T`: a
@@ -121,7 +129,15 @@ impl<T: Clone> Queue<T> {
             let job = job_of(still);
             match self.kept.get(&job.key) {
                 Some(t) => ready.push((still.source.clone(), t.clone())),
-                None => self.jobs.push_back(job),
+                None => {
+                    // A pair's parts first, each once.
+                    for part in job.parts.iter().flat_map(|p| p.iter()) {
+                        if !self.kept.contains_key(&part.key) && !self.jobs.iter().any(|j| j.key == part.key) {
+                            self.jobs.push_back(part.clone());
+                        }
+                    }
+                    self.jobs.push_back(job);
+                }
             }
         }
         self.tell(&ready);
@@ -143,6 +159,10 @@ impl<T: Clone> Queue<T> {
         let Some(job) = self.jobs.pop_front() else {
             return Vec::new();
         };
+        if job.part {
+            self.keep(job.key, t);
+            return Vec::new();
+        }
         let mut ready = vec![(job.source.clone(), t.clone())];
         self.jobs.retain(|j| {
             let same = j.key == job.key;
@@ -151,15 +171,38 @@ impl<T: Clone> Queue<T> {
             }
             !same
         });
-        self.kept.insert(job.key.clone(), t);
-        self.order.push_back(job.key);
+        self.keep(job.key, t);
+        self.tell(&ready);
+        ready
+    }
+
+    fn keep(&mut self, key: String, t: T) {
+        self.kept.insert(key.clone(), t);
+        self.order.retain(|k| *k != key);
+        self.order.push_back(key);
         while self.order.len() > KEPT {
             if let Some(old) = self.order.pop_front() {
                 self.kept.remove(&old);
             }
         }
-        self.tell(&ready);
-        ready
+    }
+
+    /// The next job's parts' stills, where it is a pair whose parts are
+    /// drawn; a part gone meanwhile is asked for again first.
+    fn parts_of_next(&mut self) -> Option<Option<[T; 2]>> {
+        let parts = self.jobs.front()?.parts.clone()?;
+        let [a, b] = &*parts;
+        match (self.kept.get(&a.key), self.kept.get(&b.key)) {
+            (Some(x), Some(y)) => Some(Some([x.clone(), y.clone()])),
+            _ => {
+                for p in [b, a] {
+                    if !self.kept.contains_key(&p.key) {
+                        self.jobs.push_front(p.clone());
+                    }
+                }
+                Some(None)
+            }
+        }
     }
 
     /// Forgets the still drawn as `key` shows: asked for again, it is
@@ -179,6 +222,29 @@ impl<T: Clone> Queue<T> {
 /// What a still is drawn from: its options, its skin and the key the
 /// cache knows it by.
 fn job_of(still: &ddi_ui::screens::chooser::Still) -> Job {
+    if let Some(beside) = &still.beside {
+        // A pair: each part a still of its own at its share of the width.
+        let [w, h] = still.size;
+        let half = ((w as f32) * (1.0 - ddi_ui::screens::chooser::PAIR_GAP) / 2.0).round().max(1.0) as u32;
+        let part = |s: &ddi_ui::screens::chooser::Still| {
+            let mut s = s.clone();
+            s.beside = None;
+            s.size = [half, h];
+            s.live = false;
+            let mut job = job_of(&s);
+            job.source = job.key.clone();
+            job.part = true;
+            job
+        };
+        let (a, b) = (part(still), part(beside));
+        let mut job = part(still);
+        job.source = still.source.clone();
+        job.part = false;
+        job.size = still.size;
+        job.key = format!("pair|{}|{}|{:?}", a.key, b.key, still.size);
+        job.parts = Some(Box::new([a, b]));
+        return job;
+    }
     let mut options = FieldPreviewOptions {
         still: true,
         ..crate::field_preview_options(&still.settings)
@@ -219,10 +285,19 @@ fn job_of(still: &ddi_ui::screens::chooser::Still) -> Job {
                 still.settings.generated_palette,
             )
         });
+    let touch = still
+        .scene
+        .as_ref()
+        .filter(|s| s.touch)
+        .map(|_| ddi_ui::touch_controls::Choice {
+            style: still.settings.touch_controls,
+            hand: still.settings.touch_hand,
+            size: still.settings.touch_size,
+        });
     let key = match generated {
         Some(g) => format!("generated|{g:?}|{:?}", still.size),
         None => format!(
-            "{options:?}|{want:?}|{:?}|{:?}|{:?}|{hand:?}|{over:?}",
+            "{options:?}|{want:?}|{:?}|{:?}|{:?}|{hand:?}|{over:?}|{touch:?}",
             still.size, still.phrase, still.scene
         ),
     };
@@ -237,7 +312,79 @@ fn job_of(still: &ddi_ui::screens::chooser::Still) -> Job {
         scene: still.scene.clone(),
         hand,
         over,
+        touch,
+        parts: None,
+        part: false,
     }
+}
+
+/// A pair's picture `size` big (round PX-G): `a` at its left, `b` at
+/// its right, clear between.
+fn pair_texture(
+    device: &wgpu::Device,
+    encoder: &mut wgpu::CommandEncoder,
+    size: [u32; 2],
+    a: &wgpu::Texture,
+    b: &wgpu::Texture,
+) -> wgpu::Texture {
+    let limit = device.limits().max_texture_dimension_2d;
+    let [w, h] = [size[0].clamp(1, limit), size[1].clamp(1, limit)];
+    let t = device.create_texture(&wgpu::TextureDescriptor {
+        label: Some("ddi-chooser-pair"),
+        size: wgpu::Extent3d {
+            width: w,
+            height: h,
+            depth_or_array_layers: 1,
+        },
+        mip_level_count: 1,
+        sample_count: 1,
+        dimension: wgpu::TextureDimension::D2,
+        format: a.format(),
+        usage: wgpu::TextureUsages::RENDER_ATTACHMENT
+            | wgpu::TextureUsages::TEXTURE_BINDING
+            | wgpu::TextureUsages::COPY_SRC
+            | wgpu::TextureUsages::COPY_DST,
+        view_formats: &[],
+    });
+    let view = t.create_view(&wgpu::TextureViewDescriptor::default());
+    drop(encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
+        label: Some("ddi-chooser-pair-clear"),
+        color_attachments: &[Some(wgpu::RenderPassColorAttachment {
+            view: &view,
+            depth_slice: None,
+            resolve_target: None,
+            ops: wgpu::Operations {
+                load: wgpu::LoadOp::Clear(wgpu::Color::TRANSPARENT),
+                store: wgpu::StoreOp::Store,
+            },
+        })],
+        depth_stencil_attachment: None,
+        timestamp_writes: None,
+        occlusion_query_set: None,
+        multiview_mask: None,
+    }));
+    for (part, x) in [(a, 0), (b, w.saturating_sub(b.width()))] {
+        if part.format() != t.format() {
+            continue;
+        }
+        let pw = part.width().min(w - x.min(w));
+        let ph = part.height().min(h);
+        encoder.copy_texture_to_texture(
+            part.as_image_copy(),
+            wgpu::TexelCopyTextureInfo {
+                texture: &t,
+                mip_level: 0,
+                origin: wgpu::Origin3d { x, y: 0, z: 0 },
+                aspect: wgpu::TextureAspect::All,
+            },
+            wgpu::Extent3d {
+                width: pw,
+                height: ph,
+                depth_or_array_layers: 1,
+            },
+        );
+    }
+    t
 }
 
 /// A bundled song's music, analyzed for the Generated background's
@@ -547,6 +694,9 @@ struct Live<L> {
     hand: HandDraw,
     /// Its skin being put on its preview (round PX-C).
     staging: Option<Staging>,
+    /// Its scene's touch controls' lights (round PX-G): each lit a moment
+    /// after its press, as a play's.
+    touch: crate::touch_controls::TouchView,
 }
 
 /// The stills' preview, its skin and their queue; the live tiles.
@@ -577,6 +727,9 @@ pub struct Stills<L: SkinLoad> {
     /// rasterizer.
     lyrics: Option<(Painter, DrawList)>,
     text: Option<TextMaker>,
+    /// The 2D pass scenes' touch controls are drawn over them by (round
+    /// PX-G), made with the first, and the glyphs' atlas in it.
+    touch: Option<TouchPass>,
     /// The scenes' dancing hand (round PX-C): its loops prepared this
     /// session, the stills' drawing of it, and the host's clock its
     /// preparation keeps its share of a frame by ([`Stills::set_host_clock`]).
@@ -615,6 +768,7 @@ impl<L: SkinLoad> Default for Stills<L> {
             music: MusicState::Unasked,
             lyrics: None,
             text: None,
+            touch: None,
             hands: HandLoops::default(),
             hand: HandDraw::default(),
             host_clock: None,
@@ -744,6 +898,7 @@ impl<L: SkinLoad> Stills<L> {
                     since: None,
                     hand: HandDraw::default(),
                     staging: None,
+                    touch: Default::default(),
                 });
             }
         }
@@ -937,6 +1092,9 @@ impl<L: SkinLoad> Stills<L> {
         if let Some((p, _)) = &mut self.lyrics {
             p.submitted();
         }
+        if let Some(t) = &mut self.touch {
+            t.painter.submitted();
+        }
         let new = || FieldPreview::new(device, queue, float, &[ddi_render::HUD_FONT]);
         if self.warm {
             // Made ahead, while Options idles, one a frame: the first
@@ -1040,7 +1198,7 @@ impl<L: SkinLoad> Stills<L> {
                     generative: &mut self.generative,
                     movie: &mut self.movie,
                 };
-                let Some(_) = draw_scene_job(
+                let Some((_, touch)) = draw_scene_job(
                     preview,
                     (&mut self.hands, &mut live.hand, host.as_deref()),
                     &mut backdrops,
@@ -1051,6 +1209,10 @@ impl<L: SkinLoad> Stills<L> {
                 ) else {
                     continue;
                 };
+                if let (Some(shown), Some(t)) = (touch, preview.texture()) {
+                    let t = t.clone();
+                    draw_touch(&mut self.touch, &mut live.touch, shown, clock, (device, queue, encoder), &t);
+                }
                 if let Some(t) = preview.texture() {
                     draw_lyrics(
                         &mut self.lyrics,
@@ -1095,6 +1257,15 @@ impl<L: SkinLoad> Stills<L> {
         }
         let host = self.host_clock();
         let (picture, music) = (self.picture(), self.music());
+        // A pair: its parts side by side once both are drawn.
+        if let Some(parts) = self.queue.parts_of_next() {
+            let Some([a, b]) = parts else {
+                return Vec::new();
+            };
+            let size = self.queue.next().map_or([1, 1], |j| j.size);
+            let t = pair_texture(device, encoder, size, &a, &b);
+            return self.queue.done(t);
+        }
         let Some(job) = self.queue.next() else {
             return Vec::new();
         };
@@ -1139,12 +1310,18 @@ impl<L: SkinLoad> Stills<L> {
                     scene,
                     None,
                 );
-                if drawn != Some(true) {
+                let Some((true, touch)) = drawn else {
                     return Vec::new();
-                }
+                };
                 let scene = scene.clone();
                 if let Some(t) = preview.texture() {
                     let t = t.clone();
+                    if let Some(shown) = touch {
+                        // A still's lights as they are at its moment: lit
+                        // where the lane is held.
+                        let mut view = crate::touch_controls::TouchView::default();
+                        draw_touch(&mut self.touch, &mut view, shown, 0.0, (device, queue, encoder), &t);
+                    }
                     draw_lyrics(
                         &mut self.lyrics,
                         &mut self.text,
@@ -1188,8 +1365,9 @@ impl<L: SkinLoad> Stills<L> {
 /// `job`'s `scene` drawn on `preview` (`clock` `None` its still, else
 /// live on the chooser's clock), with its dancing hand and its opponents'
 /// miniatures where it has them (round PX-C, `crate::hand_scene`): whether
-/// the picture is whole; `None` while its hand is prepared (`host` the
-/// clock it prepares by; none yet, it waits).
+/// the picture is whole, and its touch controls to draw over it where it
+/// has them (round PX-G, [`draw_touch`]); `None` while its hand is
+/// prepared (`host` the clock it prepares by; none yet, it waits).
 #[allow(clippy::too_many_arguments)]
 fn draw_scene_job(
     preview: &mut FieldPreview,
@@ -1199,9 +1377,21 @@ fn draw_scene_job(
     job: &Job,
     scene: &Scene,
     clock: Option<f64>,
-) -> Option<bool> {
+) -> Option<(bool, Option<TouchShown>)> {
     set_backdrop(preview, backdrops, (device, queue, encoder), job, scene, clock)?;
     let layout = scene.layout.clone().unwrap_or_else(|| job.options.layout.clone());
+    // The touch controls placed as a play places them, the receptors'
+    // row above them where the play's would be (round PX-G).
+    preview.set_scene_floor(None);
+    let touch = job.touch.and_then(|choice| {
+        let layout = Layout::builtin(&layout)?;
+        let size = job.size.map(|v| v as f32);
+        let geo = preview.scene_geometry(scene, size);
+        let (controls, ratio) = crate::touch_controls::scene_controls(&layout, choice, size, &geo)?;
+        let floor = crate::play_view::receptor_floor(&controls, &layout, job.options.play.scroll.reverse, size, ratio);
+        preview.set_scene_floor(floor);
+        Some((controls, ratio, layout))
+    });
     let hand = match job.hand {
         Some(place) => match hands.get(scene, &layout, host?) {
             Prepared::Ready(l) => Some((l, place)),
@@ -1210,15 +1400,16 @@ fn draw_scene_job(
         },
         None => None,
     };
-    if hand.is_none() && scene.opponents == 0 {
-        return Some(preview.draw_scene(device, queue, encoder, job.size, scene, clock));
+    if hand.is_none() && scene.opponents == 0 && touch.is_none() {
+        return Some((preview.draw_scene(device, queue, encoder, job.size, scene, clock), None));
     }
     let span = Layout::builtin(&layout).map_or(4.0, |l| ddi_render::scene::field_span(&l));
     let reverse = job.options.play.scroll.reverse;
     let at = clock.map_or_else(|| scene.moment_seconds(), |c| scene.looped(c));
     let size = job.size;
     let opponents = scene.opponents;
-    Some(preview.draw_scene_with(
+    let mut held: Vec<bool> = Vec::new();
+    let whole = preview.draw_scene_with(
         device,
         queue,
         encoder,
@@ -1244,8 +1435,81 @@ fn draw_scene_job(
                 renderer.set_field_underlay(device, encoder, Some((t, rect, 1.0)));
             }
             renderer.set_miniatures(crate::hand_scene::miniatures(opponents, frame, size, geo, span, reverse));
+            held = frame.receptors.iter().map(|r| r.pressed).collect();
         },
-    ))
+    );
+    let touch = touch.map(|(controls, ratio, layout)| TouchShown {
+        controls,
+        ratio,
+        glyphs: layout.lanes.iter().map(|l| l.glyph.clone()).collect(),
+        held,
+    });
+    Some((whole, touch))
+}
+
+/// A scene's touch controls to draw over its picture (round PX-G): where
+/// they are (logical pixels, `ratio` the picture's a logical one), each
+/// lane's glyph and whether its lane is held at the frame drawn.
+pub struct TouchShown {
+    controls: ddi_ui::touch_controls::Controls,
+    ratio: f32,
+    glyphs: Vec<ddi_chart::layout::Glyph>,
+    held: Vec<bool>,
+}
+
+/// The 2D pass scenes' touch controls are drawn by, and the glyphs'
+/// atlas in it.
+struct TouchPass {
+    painter: Painter,
+    list: DrawList,
+    glyphs: ddi_render::texture_cache::TextureId,
+}
+
+/// A scene's touch controls `shown` drawn over its picture `target` by
+/// the 2D pass, as a play's view draws them (`crate::touch_controls`,
+/// the play's look), `view` their lights at `now` (the chooser's clock).
+fn draw_touch(
+    pass: &mut Option<TouchPass>,
+    view: &mut crate::touch_controls::TouchView,
+    shown: TouchShown,
+    now: f64,
+    (device, queue, encoder): (&wgpu::Device, &wgpu::Queue, &mut wgpu::CommandEncoder),
+    target: &wgpu::Texture,
+) {
+    let pass = pass.get_or_insert_with(|| {
+        let mut painter = Painter::new(device, queue, ddi_render::field_preview::FORMAT);
+        let glyphs = crate::touch_controls::glyph_texture(&mut painter, device, queue);
+        TouchPass {
+            painter,
+            list: DrawList::new(),
+            glyphs,
+        }
+    });
+    pass.list.clear();
+    view.draw(
+        &mut pass.list,
+        &shown.controls,
+        &shown.glyphs,
+        pass.glyphs,
+        &shown.held,
+        now,
+        shown.ratio,
+        // A live tile is never drawn under reduced motion.
+        false,
+        crate::touch_controls::Look::default(),
+    );
+    let tv = target.create_view(&wgpu::TextureViewDescriptor::default());
+    pass.painter.draw(
+        device,
+        queue,
+        encoder,
+        &tv,
+        [target.width(), target.height()],
+        1.0,
+        None,
+        &pass.list,
+        &mut |_, _| {},
+    );
 }
 
 /// `want`'s skin readied on `slot` for `preview` (wanted for its own
@@ -1385,6 +1649,7 @@ mod tests {
                     live: false,
                     generated: false,
                     scene: None,
+                    beside: None,
                 })
                 .collect(),
             ..Wanted::default()
@@ -1417,6 +1682,32 @@ mod tests {
         );
         assert!(!q.pending());
         assert_eq!(again.drawn.borrow().len(), 2);
+    }
+
+    #[test]
+    fn a_pairs_parts_are_drawn_first_kept_and_never_given() {
+        let mut q: Queue<u32> = Queue::default();
+        let mut w = wanted(&[Some("bundled:Infinito"), Some("bundled:Delta")]);
+        // The first a pair of Infinito's still and Delta's; the second
+        // Delta's alone, at the pair's size.
+        let delta = w.stills[1].clone();
+        w.stills[0].beside = Some(Box::new(delta));
+        q.want(&w);
+        let keys: Vec<(bool, bool)> = q.jobs.iter().map(|j| (j.part, j.parts.is_some())).collect();
+        assert_eq!(keys, [(true, false), (true, false), (false, true), (false, false)]);
+        assert!(q.done(1).is_empty());
+        assert!(q.done(2).is_empty());
+        assert_eq!(q.parts_of_next(), Some(Some([1, 2])));
+        assert_eq!(q.done(3), [("still/0".to_string(), 3)]);
+        // A part forgotten: asked for again before the pair.
+        let mut q2: Queue<u32> = Queue::default();
+        q2.want(&w);
+        q2.done(1);
+        q2.done(2);
+        let part = q2.kept.keys().next().cloned().unwrap();
+        q2.forget(&part);
+        assert_eq!(q2.parts_of_next(), Some(None));
+        assert!(q2.next().is_some_and(|j| j.part));
     }
 
     #[test]

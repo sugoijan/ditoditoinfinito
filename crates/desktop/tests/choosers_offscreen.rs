@@ -46,6 +46,8 @@ fn live_tiles(row: &str, tiles: usize) -> (usize, usize) {
         "noteskin" | "pump_noteskin" | "appearance" | "generated_background"
         | "generated_palette" => (1, 1),
         "skin.Colors" | "lane_cover" => (tiles, tiles),
+        // A phone's screen with its touch controls (round PX-G).
+        "touch_controls" => (1, 1),
         "cursor_style" => (1, 0),
         _ => (0, 0),
     }
@@ -399,6 +401,11 @@ fn costs() {
             ("Look", "generated_background"),
             ("Look", "generated_palette"),
             ("General", "cursor_style"),
+            // Round PX-G: a phone's screen; a chart beside its version.
+            ("Controls", "touch_controls"),
+            ("Songs", "simplify_onigiri"),
+            ("Songs", "convert_pump_single"),
+            ("Songs", "simplify_center"),
         ] {
             if only.as_deref().is_some_and(|o| !o.split(',').any(|o| o == row)) {
                 continue;
@@ -411,7 +418,11 @@ fn costs() {
                 frame(&mut ui, &mut gpu);
             }
             let rows = env.state.borrow().option_rows.clone();
-            let at = rows.iter().position(|r| r == row).unwrap();
+            // A row the platform does not show (the touch rows).
+            let Some(at) = rows.iter().position(|r| r == row) else {
+                println!("{row}: not shown here");
+                continue;
+            };
             let from = rows
                 .iter()
                 .position(|r| *r == env.state.borrow().option_id)
@@ -483,6 +494,7 @@ fn costs() {
                     "generated_background" => ("generated", 2),
                     "appearance" => ("appearance", 2),
                     "cursor_style" => ("cursor", 0),
+                    "touch_controls" => ("touch", 2),
                     _ => ("", 0),
                 };
                 if !name.is_empty() {

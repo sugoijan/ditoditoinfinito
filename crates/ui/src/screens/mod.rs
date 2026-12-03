@@ -100,6 +100,7 @@ pub mod options_cards_art;
 mod options_home_art;
 mod options_switch_art;
 pub mod options_dials;
+pub mod options_countdown;
 pub mod options_model;
 #[cfg(not(target_arch = "wasm32"))]
 pub mod options_plugins;
@@ -109,6 +110,8 @@ pub mod options_sounds;
 pub mod options_spectrum;
 pub mod options_calibration;
 pub mod options_tree;
+pub mod options_touch;
+pub mod options_versions;
 #[cfg(test)]
 mod options_entries_tests;
 #[cfg(test)]

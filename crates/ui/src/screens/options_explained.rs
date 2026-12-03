@@ -79,6 +79,10 @@ enum Draws {
     Made(fn(&OptionsModel, &str, &OptionDef, Make) -> Vec<Option<DrawFn>>),
     /// None ([`Diagram::None`]): the sentence says it all.
     Nothing,
+    /// A picture the game draws a value (round PX-G: Without center's
+    /// chart beside its version, `super::options_versions`), made from
+    /// the model, the row's id and the value.
+    Stills(fn(&OptionsModel, &str, usize) -> Option<Picture>),
     /// A scene the game plays and draws, a value (round PX-A,
     /// `super::options_scenes`), its tiles moving as the row's liveness
     /// says.
@@ -196,13 +200,15 @@ const ROWS: &[Row] = &[
     },
     Row {
         key: "simplify_center",
-        size: WIDE,
+        size: (super::options_versions::CENTER_PICTURE, 3),
         says: Says::Each(&[
             m::explain_center_off,
             m::explain_center_missing,
             m::explain_center_all,
         ]),
-        draws: Draws::Each(|i| Rc::new(move |env, size, _| art::center(env, size, i))),
+        draws: Draws::Stills(|model, row, i| {
+            super::options_versions::picture(row, i, &model.preview_settings_with(row, i))
+        }),
     },
     Row {
         key: "room_ahead",
@@ -447,6 +453,9 @@ pub fn spec(model: &OptionsModel, id: &str, rows: &[OptionDef], make: Make) -> O
             .map(|d| d.map(Picture::Drawn))
             .collect(),
         Draws::Nothing => vec![None; n],
+        Draws::Stills(make_one) => (0..n)
+            .map(|i| make.wants(&row, i).then(|| make_one(model, &row.id, i)).flatten())
+            .collect(),
         Draws::Scene(liveness) => {
             live = liveness;
             super::options_scenes::explained(model, &row.id, n, |i| make.wants(&row, i))

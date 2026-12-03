@@ -273,6 +273,35 @@ pub fn draw_glyph(
     list.quad(q);
 }
 
+/// A phone as Settings' scenes show one (round PX-G): a common phone's
+/// screen held upright, CSS pixels (390 × 844, as many of today's
+/// phones), and its safe area's insets (top, right, bottom, left: the
+/// camera's notch and the home indicator), held upright and sideways.
+pub const PHONE: [f32; 2] = [390.0, 844.0];
+pub const PHONE_INSETS: [f32; 4] = [47.0, 0.0, 34.0, 0.0];
+pub const PHONE_INSETS_SIDEWAYS: [f32; 4] = [0.0, 47.0, 21.0, 47.0];
+
+/// The touch controls `choice` places for `layout` over a Settings scene's
+/// picture `size` pixels big, taken for a [`PHONE`]'s screen (upright or
+/// sideways by its shape), its field where `geo` has it, as a play's view
+/// places them (`crate::play_view`): the controls (logical pixels) and the
+/// picture's pixels a logical one; `None` for the columns, which a play
+/// draws nothing of.
+pub fn scene_controls(
+    layout: &ddi_chart::layout::Layout,
+    choice: ddi_ui::touch_controls::Choice,
+    [w, h]: [f32; 2],
+    geo: &ddi_render::FieldGeometry,
+) -> Option<(Controls, f32)> {
+    let upright = h >= w;
+    let ratio = (w.min(h) / PHONE[0]).max(f32::MIN_POSITIVE);
+    let insets = if upright { PHONE_INSETS } else { PHONE_INSETS_SIDEWAYS };
+    let span = ddi_render::scene::field_span(layout);
+    let field = [geo.left / ratio, (geo.left + geo.arrow * span) / ratio];
+    let screen = ddi_ui::touch_controls::Screen::new([w / ratio, h / ratio], insets).with_field(field);
+    ddi_ui::touch_controls::plan(layout, screen, choice).map(|c| (c, ratio))
+}
+
 /// The glyphs' atlas in `painter` (put in, made once a process, where it
 /// is not loaded): its texture, for [`TouchView::draw`].
 pub fn glyph_texture(painter: &mut Painter, device: &wgpu::Device, queue: &wgpu::Queue) -> TextureId {

@@ -22,8 +22,9 @@
 //!   in the player's skin, its lanes the tile's width.
 //! - **Judgment words** (`ddi.words`): DDI's words in their tiers' colors.
 //! - **Touch controls** (`touch_controls`, `touch_size`, `touch_hand`):
-//!   a phone held upright with the controls placed as play places them
-//!   ([`crate::touch_controls::plan`]).
+//!   a play's screen on a phone held upright, the controls placed and
+//!   drawn over it by the game as a play's are (round PX-G,
+//!   [`super::options_touch`]).
 
 use std::rc::Rc;
 
@@ -373,7 +374,12 @@ fn switch_spec(model: &OptionsModel, id: &str, rows: &[OptionDef], make: Make) -
         })
         .collect();
     Some(Spec {
-        live: if scene.is_some() { Liveness::All } else { Liveness::Stills },
+        // A chart beside its version is a still (round PX-G).
+        live: if scene.is_some() && !super::options_versions::drawn(id) {
+            Liveness::All
+        } else {
+            Liveness::Stills
+        },
         ..Spec::of_row(row, tiles, scene.unwrap_or(SWITCH_PICTURE), 2)
     })
 }
@@ -580,19 +586,17 @@ fn spec_in(
             }
         }
         Kind::Touch => {
+            // A play's screen on a phone held upright, its touch controls
+            // drawn over it by the game (round PX-G,
+            // `super::options_touch`): Extra button's always, on a layout
+            // with an extra button where the player's has none.
             spec.title = row("touch_controls").map_or(spec.title, |r| r.label);
             spec.lead = row("touch_controls").map_or(spec.lead, |r| r.description);
-            spec.picture = [170.0, 310.0];
+            spec.picture = super::options_touch::PICTURE;
             spec.columns = 3;
+            spec.live = Liveness::Focused;
             spec.groups.clear();
-            let layout = style_layout(&model.settings);
-            let odd = layout.lane_count() % 2 == 1;
-            let ids: &[&str] = if odd {
-                &["touch_controls", "touch_size", "touch_hand"]
-            } else {
-                &["touch_controls", "touch_size"]
-            };
-            for (g, rid) in ids.iter().enumerate() {
+            for (g, rid) in ["touch_controls", "touch_size", "touch_hand"].iter().enumerate() {
                 let Some(r) = row(rid) else {
                     continue;
                 };
@@ -600,20 +604,18 @@ fn spec_in(
                     heading: Some(r.label.clone()),
                     ..one(rid, r.index)
                 });
+                let layout = super::options_touch::layout_for(rid, &model.settings.style);
                 for (i, label) in r.values().iter().enumerate() {
                     if !make.wants(&r, i) {
                         continue;
                     }
                     let s = model.preview_settings_with(rid, i);
-                    let layout = layout.clone();
                     spec.tiles.push(Tile {
                         group: g,
                         value: i,
                         label: label.clone(),
                         note: String::new(),
-                        picture: Picture::Drawn(Rc::new(move |env, size, cx| {
-                            draw_touch(env, &layout, &s, size, cx)
-                        })),
+                        picture: super::options_touch::picture(rid, s, &layout),
                     });
                 }
             }
@@ -1135,7 +1137,7 @@ fn rows_changed(notes: &[Note], cuts: &[TransformOptions], layout: &Layout) -> V
 /// The phrase drawn for a choice that keeps `kept` of `notes`: each note
 /// as the skin draws it, those left out faint (a long note made a tap: its
 /// body faint under its head), the faint ones first.
-fn phrase_still(notes: &[Note], kept: &[Note], lanes: usize, [w, h]: [f32; 2]) -> ddi_engine::demo::Phrase {
+pub(super) fn phrase_still(notes: &[Note], kept: &[Note], lanes: usize, [w, h]: [f32; 2]) -> ddi_engine::demo::Phrase {
     use ddi_engine::demo::{Phrase, PhraseNote};
     const FAINT: f32 = 0.22;
     let mut faint = Vec::new();
@@ -1344,106 +1346,6 @@ fn draw_words(env: &Env, words: ddi_l10n::judgments::Words, size: [f32; 2]) -> d
         w - 16.0,
     );
     let mut f = super::frame("Words", parts);
-    f.decoration = true;
-    f
-}
-
-/// The touch controls `s` chooses for `layout` on a phone held upright,
-/// `size` across, as play places them: the screen's outline, the
-/// receptors where the field has them, then the buttons or the pad (the
-/// columns for the old style) with their lanes' glyphs.
-fn draw_touch(
-    env: &Env,
-    layout: &Layout,
-    s: &Settings,
-    size: [f32; 2],
-    cx: &mut Cx,
-) -> ddi_actor::Actor {
-    use crate::touch_controls::{self as tc, Choice};
-    // A common phone's screen (CSS pixels), held upright.
-    const PHONE: [f32; 2] = [390.0, 844.0];
-    let [w, h] = size;
-    let k = ((w - 8.0) / PHONE[0]).min((h - 8.0) / PHONE[1]);
-    let [pw, ph] = [PHONE[0] * k, PHONE[1] * k];
-    let line = env.color("Line2");
-    let mut parts = Vec::new();
-    let mut screen = quad("", [pw + 4.0, ph + 4.0], line);
-    call(&mut screen, "cornerradius", &[14.0]);
-    parts.push(screen);
-    let mut inside = quad("", [pw, ph], env.color("Preview"));
-    call(&mut inside, "cornerradius", &[12.0]);
-    parts.push(inside);
-    let at = |x: f32, y: f32| [x * k - pw / 2.0, y * k - ph / 2.0];
-    let texture = cx.texture(tc::glyphs::SOURCE, 256.0);
-    // The field: its receptors a tenth of the height apart, near the top.
-    let n = layout.lane_count();
-    let arrow = (PHONE[0] - 40.0).min(PHONE[1] * 0.1 * n as f32) / n.max(1) as f32;
-    let left = (PHONE[0] - arrow * n as f32) / 2.0;
-    let order = tc::receptor_order(layout);
-    for (col, &l) in order.iter().enumerate() {
-        if let Some(g) = tc::glyph(layout, l) {
-            let mut r = super::prompt_controls::glyph_sprite(
-                g,
-                texture,
-                arrow * k * 0.8,
-                [1.0, 1.0, 1.0, 0.4],
-            );
-            call(&mut r, "xy", &at(left + (col as f32 + 0.5) * arrow, 120.0));
-            parts.push(r);
-        }
-    }
-    let choice = Choice {
-        style: s.touch_controls,
-        hand: s.touch_hand,
-        size: s.touch_size,
-    };
-    match tc::plan(
-        layout,
-        tc::Screen::new(PHONE, [47.0, 0.0, 34.0, 0.0]),
-        choice,
-    ) {
-        Some(plan) => {
-            for t in &plan.targets {
-                let [x, y] = t.center();
-                let [tw, th] = t.size();
-                let lit = t.lane.is_some();
-                let mut q = quad(
-                    "",
-                    [tw * k, th * k],
-                    [1.0, 1.0, 1.0, if lit { 0.22 } else { 0.08 }],
-                );
-                call(&mut q, "cornerradius", &[(tw.min(th) * k * 0.18).max(1.0)]);
-                call(&mut q, "xy", &at(x, y));
-                parts.push(q);
-                if let Some(g) = t.lane.and_then(|l| tc::glyph(layout, l)) {
-                    let side = tw.min(th) * k * 0.7;
-                    let mut a = super::prompt_controls::glyph_sprite(
-                        g,
-                        texture,
-                        side,
-                        [1.0, 1.0, 1.0, 0.9],
-                    );
-                    call(&mut a, "xy", &at(x, y));
-                    parts.push(a);
-                }
-            }
-        }
-        // The old columns: the field's lanes down the whole screen.
-        None => {
-            for col in 0..n {
-                let x = left + (col as f32 + 0.5) * arrow;
-                let mut q = quad(
-                    "",
-                    [(arrow - 6.0) * k, (PHONE[1] - 200.0) * k],
-                    [1.0, 1.0, 1.0, 0.1],
-                );
-                call(&mut q, "cornerradius", &[4.0]);
-                call(&mut q, "xy", &at(x, 200.0 + (PHONE[1] - 200.0) / 2.0));
-                parts.push(q);
-            }
-        }
-    }
-    let mut f = super::frame("Touch", parts);
     f.decoration = true;
     f
 }

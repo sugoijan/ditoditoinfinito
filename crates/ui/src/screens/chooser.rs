@@ -66,7 +66,16 @@ pub struct Still {
     /// preview as a play draws them, at its moment (live: round its loop
     /// on [`Stills::clock`]).
     pub scene: Option<ddi_engine::demo::scene::Scene>,
+    /// A second still drawn beside this one in the same picture (round
+    /// PX-G, [`StillPicture::pair`]): this one in the left part, that one
+    /// in the right, [`PAIR_GAP`] of the width between; each drawn as a
+    /// still of its own (its own layout and skin), then put together.
+    pub beside: Option<Box<Still>>,
 }
+
+/// The share of a pair's width between its two stills
+/// ([`StillPicture::pair`]): each is `(1 - PAIR_GAP) / 2` of it.
+pub const PAIR_GAP: f32 = 0.12;
 
 /// The messages a shell broadcasts with a new GPU device: desktop's
 /// recovery from a lost one, and the web's (a new device, a new canvas).
@@ -189,6 +198,9 @@ pub struct StillPicture {
     /// Its `over` drawn again each frame while the tile is live (it shows
     /// what is heard: [`StillPicture::heard`]).
     pub moves: bool,
+    /// A still drawn beside it in the same picture
+    /// ([`StillPicture::pair`]).
+    pub beside: Option<Box<StillPicture>>,
 }
 
 /// A tile's framing is its still's: [`StillPicture::field`], the field
@@ -257,14 +269,48 @@ impl StillPicture {
     /// This picture asked of the shell as `source`, `size` pixels big,
     /// drawn `live` too.
     pub fn request(self, source: String, size: [u32; 2], live: bool) -> Still {
+        // A pair is drawn once, never live.
+        let beside = self.beside.map(|b| Box::new(b.request(String::new(), size, false)));
         Still {
             source,
             settings: self.settings,
             phrase: self.phrase,
             size,
-            live,
+            live: live && beside.is_none(),
             generated: self.generated,
             scene: self.scene,
+            beside,
+        }
+    }
+
+    /// Two stills side by side in one picture (round PX-G: a chart and
+    /// the version the game makes of it, each in its layout's skin):
+    /// `left` in the left part, `right` in the right, [`PAIR_GAP`] of the
+    /// width between them, `over` drawn over the whole. Each part is
+    /// drawn for its share of the picture (its phrase made for that
+    /// shape); never live.
+    pub fn pair(left: StillPicture, right: StillPicture, over: Option<DrawFn>) -> Picture {
+        Picture::Still(Box::new(StillPicture {
+            over,
+            over_live: None,
+            moves: false,
+            beside: Some(Box::new(right)),
+            ..left
+        }))
+    }
+
+    /// The field alone, `phrase` in it, for a part of a
+    /// [`StillPicture::pair`].
+    pub fn phrase_part(settings: Settings, phrase: ddi_engine::demo::Phrase) -> StillPicture {
+        StillPicture {
+            settings,
+            phrase: Some(phrase),
+            over: None,
+            over_live: None,
+            generated: false,
+            scene: None,
+            moves: false,
+            beside: None,
         }
     }
 
@@ -277,6 +323,7 @@ impl StillPicture {
             generated: false,
             scene: None,
             moves: false,
+            beside: None,
         }))
     }
 
@@ -291,6 +338,7 @@ impl StillPicture {
             generated: true,
             scene: None,
             moves: false,
+            beside: None,
         }))
     }
 
@@ -308,6 +356,7 @@ impl StillPicture {
             generated: false,
             scene: None,
             moves: false,
+            beside: None,
         }))
     }
 
@@ -327,6 +376,7 @@ impl StillPicture {
             generated: false,
             scene: Some(scene),
             moves: false,
+            beside: None,
         }))
     }
 
@@ -346,6 +396,7 @@ impl StillPicture {
             generated: false,
             scene: Some(scene),
             moves: true,
+            beside: None,
         }))
     }
 }

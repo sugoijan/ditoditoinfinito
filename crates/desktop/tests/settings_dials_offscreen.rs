@@ -296,6 +296,24 @@ fn clips() {
         w.frames(&mut gpu, 15);
         w.clip = None;
     }
+    // Start countdown (round PX-G): the prompt's Start filling at 3 s,
+    // then at 5 s, Off, and 3 s again.
+    let mut w = settings_window(&mut gpu, [1280, 720]);
+    open_section(&mut gpu, &mut w, "Songs");
+    to_row(&mut gpu, &mut w, "start_countdown");
+    clip(&mut w, "start_countdown-dial");
+    w.key(&mut gpu, "Enter", "Enter");
+    w.open_drawn(&mut gpu);
+    w.frames(&mut gpu, 240);
+    for (k, n) in [("ArrowRight", 200), ("ArrowLeft", 20), ("ArrowLeft", 75), ("ArrowRight", 130)] {
+        w.key(&mut gpu, k, k);
+        w.open_drawn(&mut gpu);
+        w.frames(&mut gpu, n);
+    }
+    w.key(&mut gpu, "Escape", "Escape");
+    w.until(&mut gpu, "closed", |env| env.state.borrow().dial.is_none());
+    w.frames(&mut gpu, 15);
+    w.clip = None;
 }
 
 /// The costs table's desktop column (`DDI_DIALS_COSTS=1`, printed): each

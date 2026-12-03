@@ -288,10 +288,7 @@ fn countdown_dial(spec: &mut DialSpec, made: &Made) {
     spec.size = [420.0, 220.0];
     spec.live = true;
     let s = made.at.clone();
-    spec.picture = DialPicture::Drawn(Rc::new(move |i| {
-        let seconds = s(i).start_countdown;
-        moving(move |env, size, t, _| countdown(env, size, seconds, t))
-    }));
+    spec.picture = DialPicture::Drawn(Rc::new(move |i| super::options_countdown::picture(s(i).start_countdown)));
     let s = made.at.clone();
     spec.sentence = Some(Rc::new(move |i| {
         let seconds = s(i).start_countdown;
@@ -493,6 +490,7 @@ fn speed_still(s: &Settings) -> StillPicture {
         generated: false,
         scene: None,
         moves: false,
+        beside: None,
     }
 }
 
@@ -513,6 +511,7 @@ fn cover_still(s: &Settings, sudden: bool) -> StillPicture {
         generated: false,
         scene: None,
         moves: false,
+        beside: None,
     }
 }
 
@@ -597,28 +596,6 @@ fn chat(env: &Env, [w, h]: [f32; 2], opacity: f32) -> Actor {
         c.push(piece(&format!("Text{k}"), [w * text, line], [tx + w * text / 2.0, y], alpha(env.color("Text"), opacity * 0.9), line / 2.0));
     }
     frame("Chat", c)
-}
-
-/// The Start button as the start prompt shows it, its background filling
-/// as the countdown of `total` seconds runs, `seconds` in (round over and
-/// over, a second's pause between; full and still at 0); Off, unfilled.
-fn countdown(env: &Env, [w, h]: [f32; 2], total: f32, seconds: f64) -> Actor {
-    let bw = w * 0.7;
-    let bh = (h * 0.34).min(64.0);
-    let mut c = vec![piece("Button", [bw, bh], [0.0, 0.0], env.color("Plate2"), bh * 0.22)];
-    c.extend(ring("Edge", [bw, bh], [0.0, 0.0], 1.4, env.color("Line2")));
-    if total > 0.0 {
-        let cycle = f64::from(total) + 1.0;
-        let t = if seconds > 0.0 { (seconds % cycle) as f32 } else { total };
-        let f = (t / total).clamp(0.0, 1.0);
-        if f > 0.0 {
-            c.push(piece("Fill", [bw * f, bh], [-bw / 2.0 + bw * f / 2.0, 0.0], alpha(env.color("Accent"), 0.55), bh * 0.22));
-        }
-    }
-    let mut label = env.text("Label", &ddi_l10n::msg::prompt::start(), (bh * 0.42).min(22.0), 700, "Text");
-    call(&mut label, "maxwidth", &[bw - 16.0]);
-    c.push(label);
-    frame("Countdown", c)
 }
 
 /// A match's stages: `n` boxes in rows; none (Open) a row that fades out

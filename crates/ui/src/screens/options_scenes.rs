@@ -71,6 +71,10 @@ const SWITCHES: &[(&str, [f32; 2])] = &[
     ("dancing_hand_multiplayer", SCREEN),
     ("random_movies", SCREEN),
     ("generated_over_pictures", SCREEN),
+    // A chart beside the version the game makes of it (round PX-G).
+    ("simplify_onigiri", super::options_versions::PICTURE),
+    ("convert_pump_single", super::options_versions::PICTURE),
+    ("convert_five_keys", super::options_versions::PICTURE),
 ];
 
 /// A whole screen's picture (16:9).
@@ -130,6 +134,9 @@ pub fn switch(model: &OptionsModel, id: &str, on: bool) -> Option<Picture> {
     }
     if id == "no_stretch" {
         return Some(super::options_choosers::stretch_phrase(settings));
+    }
+    if super::options_versions::drawn(id) {
+        return super::options_versions::picture(id, usize::from(on), &settings);
     }
     let volume = model.settings.volume;
     let (settings, scene) = scene_of(id, settings)?;
@@ -815,7 +822,12 @@ mod tests {
     #[test]
     fn every_row_a_scene_draws_has_one_for_each_value_and_plays_it() {
         let m = model(Settings::default());
-        for id in switches().into_iter().filter(|k| *k != "no_stretch") {
+        // No Stretch's and the More charts rows' are phrases (round PX-G,
+        // `super::super::options_versions`).
+        for id in switches()
+            .into_iter()
+            .filter(|k| *k != "no_stretch" && !super::super::options_versions::drawn(k))
+        {
             for i in 0..2 {
                 let mut p = play(&m, id, i);
                 assert!(!frames(&mut p).is_empty(), "{id} {i}");

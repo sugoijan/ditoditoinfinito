@@ -264,35 +264,6 @@ pub fn radar(env: &Env, [w, h]: [f32; 2], spokes: usize) -> Actor {
     frame("Radar", c)
 }
 
-/// Without center: a song's Single charts by difficulty (filled), and
-/// those added from its Pump charts (outlined): none, only where Single
-/// has none, or at every one.
-pub fn center(env: &Env, [w, h]: [f32; 2], kind: usize) -> Actor {
-    let n = 5usize;
-    let gap = w * 0.03;
-    let cell = ((w * 0.86 - gap * (n - 1) as f32) / n as f32).min(h * 0.32);
-    let x = |k: usize| (k as f32 - (n as f32 - 1.0) / 2.0) * (cell + gap);
-    let original = [false, true, true, true, false];
-    let mut c = Vec::new();
-    for (k, &has) in original.iter().enumerate() {
-        let y = -h * 0.2;
-        if has {
-            c.push(piece(&format!("Single{k}"), [cell, cell * 0.7], [x(k), y], alpha(env.color("Secondary"), 0.85), 4.0));
-        } else {
-            c.extend(ring(&format!("None{k}"), [cell, cell * 0.7], [x(k), y], 1.0, alpha(env.color("Line2"), 0.5)));
-        }
-        let added = match kind {
-            1 => !has,
-            2 => true,
-            _ => false,
-        };
-        if added {
-            c.extend(ring(&format!("Added{k}"), [cell, cell * 0.7], [x(k), h * 0.22], 2.0, env.color("Accent")));
-        }
-    }
-    frame("Center", c)
-}
-
 /// Room songs ahead: the room's list, a dot a song, those fetched before
 /// they are picked lit: all, the likely next eight, none.
 pub fn ahead(env: &Env, [w, h]: [f32; 2], kind: usize) -> Actor {
