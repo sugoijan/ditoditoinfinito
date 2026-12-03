@@ -429,17 +429,47 @@ fn first_visits() {
             run.shell.offscreen_key("ArrowDown", "ArrowDown");
             run.step();
         }
+        let menu = run.top();
+        let pressed = std::time::Instant::now();
         run.shell.offscreen_key("Enter", "Enter");
+        let press_ms = pressed.elapsed().as_secs_f64() * 1000.0;
         let mut times = Vec::new();
-        for _ in 0..125 {
+        // The frame the screen came in, and the first it was whole.
+        let mut came: Option<usize> = None;
+        let mut seen: Option<usize> = None;
+        for i in 0..125 {
             let at = std::time::Instant::now();
             run.t += FRAME;
             run.shell.offscreen_poll();
             run.shell
                 .offscreen_frame(run.t, HostTime(run.t), FRAME as f32, false);
             times.push(at.elapsed().as_secs_f64() * 1000.0);
+            if came.is_none() && run.top() != menu {
+                came = Some(i);
+            }
+            if seen.is_none()
+                && came.is_some()
+                && run
+                    .shell
+                    .ui
+                    .actor("Header")
+                    .is_some_and(|h| h.current().diffuse()[3] >= 1.0)
+            {
+                seen = Some(i);
+            }
             std::thread::sleep(Duration::from_millis(16).saturating_sub(at.elapsed()));
         }
+        let alpha = run
+            .shell
+            .ui
+            .actor("Header")
+            .map(|h| h.current().diffuse()[3]);
+        eprintln!(
+            "{name}: the press {press_ms:.1} ms; first frame after it {:.1} ms; the screen in at #{came:?} ({:.1} ms), whole at #{seen:?}; held {}; Header alpha at the end {alpha:?}",
+            times[0],
+            came.map_or(0.0, |i| times[i]),
+            run.shell.ui.holding(),
+        );
         let long: Vec<String> = times
             .iter()
             .enumerate()
