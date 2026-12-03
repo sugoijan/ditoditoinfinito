@@ -145,6 +145,33 @@ fn the_loader_waits_for_a_held_step_and_its_bar_keeps_moving() {
         "in only at the cap: {:.3}",
         run.t - released
     );
+    // The screens after the menu come in as ever: none is held for a
+    // loader that is gone (the first press focuses, the second opens
+    // song select, which is seen).
+    for _ in 0..30 {
+        run.step();
+    }
+    run.shell.offscreen_key("Enter", "Enter");
+    run.step();
+    run.shell.offscreen_key("Enter", "Enter");
+    for _ in 0..60 {
+        run.step();
+    }
+    assert_ne!(run.top(), start, "the menu's choice opened nothing");
+    assert!(
+        !run.shell.ui.holding(),
+        "a screen after the loader held for it"
+    );
+    let header = run
+        .shell
+        .ui
+        .actor("Header")
+        .expect("the next screen's header");
+    assert_eq!(
+        header.current().diffuse()[3],
+        1.0,
+        "the screen after the menu stayed unseen"
+    );
 
     // 2. The history held past its cap: the menu comes in without it and
     // it goes on behind (read once released, taken in by the loop).
@@ -215,8 +242,9 @@ fn the_loader_waits_for_a_held_step_and_its_bar_keeps_moving() {
 /// (`DDI_OPENING_SHEETS=<dir> cargo test -p ddi-desktop --test opening
 /// sheets -- --ignored`): for each size, language and motion, a slow start
 /// (the history held 1.5 s: the first frame, the bar at a few points, the
-/// reveal's frames, the menu after) and a quick one (nothing held), each a
-/// PNG of frames left to right, top to bottom, at half size.
+/// reveal's frames, the menu after, then song select opened from it) and
+/// a quick one (nothing held), each a PNG of frames left to right, top to
+/// bottom, at half size.
 #[test]
 #[ignore]
 fn sheets() {
@@ -323,6 +351,14 @@ fn sheet(adapter: &wgpu::Adapter, size: [u32; 2], reduced: bool, slow: bool) -> 
     }
     for i in 0..30 {
         frame(&mut shell, &mut t, i % 6 == 5);
+    }
+    // Past the menu: the first press focuses, the second opens song
+    // select; the screens changing, then song select at rest.
+    shell.offscreen_key("Enter", "Enter");
+    frame(&mut shell, &mut t, false);
+    shell.offscreen_key("Enter", "Enter");
+    for i in 0..60 {
+        frame(&mut shell, &mut t, i == 20 || i == 59);
     }
     ddi_desktop::history::set_threaded_for_tests(None);
     frames

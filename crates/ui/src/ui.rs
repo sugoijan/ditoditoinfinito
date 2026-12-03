@@ -908,8 +908,9 @@ impl Ui {
     /// Whether screens pushed from now on keep their parts' entrances
     /// (each part's `On`, as `screens::transitions` sets it, with an
     /// `Off`) for [`Ui::reveal`], the parts unseen meanwhile: a screen
-    /// built under the web's loader comes in as the loader fades, not
-    /// under it.
+    /// built under a shell's loader comes in as the loader goes, not
+    /// under it. [`Ui::reveal`] ends it: a screen pushed after it has its
+    /// usual entrance.
     pub fn hold_entrances(&mut self, yes: bool) {
         self.hold_entrances = yes;
     }
@@ -937,8 +938,11 @@ impl Ui {
     }
 
     /// Plays the entrances [`Ui::hold_entrances`] kept, every layer's,
-    /// and gives each part its `On` back for its next.
+    /// and gives each part its `On` back for its next; no screen pushed
+    /// from now on is held (the loader is gone: one held then would wait
+    /// for a reveal that never comes, unseen).
     pub fn reveal(&mut self) {
+        self.hold_entrances = false;
         if !self.held {
             return;
         }

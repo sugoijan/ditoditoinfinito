@@ -632,6 +632,13 @@ mod tests {
         h.key("Enter", "Enter");
         h.run(0.5);
         assert_eq!(h.ui.layers().last().unwrap().name, "options");
+        // Seen: nothing pushed after the reveal waits for another.
+        assert!(!h.ui.holding(), "a screen after the reveal was held");
+        assert_eq!(
+            h.actor("Header").current().diffuse()[3],
+            1.0,
+            "the screen after the reveal stayed unseen"
+        );
         h.key("Escape", "Escape");
         let mut frames = 0;
         while h.ui.layers().last().unwrap().name != "start" {
