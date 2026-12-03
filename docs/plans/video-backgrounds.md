@@ -938,6 +938,17 @@ both shells keep the backdrop's texture list
 (`ddi_session::movies::BackdropTextures`) until an image or a movie
 changes rather than building it every frame.
 
+## Settings' movie tiles: a stand-in until a bundled song has a movie
+
+Settings' Background videos and Random movies show the play's screen
+over a movie (`docs/plans/ui-levels.md`, section 28). No bundled song has
+a movie, so that movie is a stand-in made in code
+(`ddi_render::field_preview::mock_movie`). The maintainer (2026-12-03):
+"we should mark to update this when (and we eventually should) have a
+built-in song that has a background video." **When a bundled song has a
+movie**, those tiles show that song's movie, decoded as a play decodes
+it, and the stand-in goes.
+
 ## Without the module
 
 The app must keep working when `target/video/ddivideo.wasm` is absent

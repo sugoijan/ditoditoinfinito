@@ -3661,6 +3661,13 @@ second, a six-second loop, converted to I420 as a decoder's frame is
 and uploaded as one. It is not a song's picture and it moves; a small
 clip of our own bundled with provenance would show a movie more
 plainly, at a cost on the web page's size: the maintainer's decision.
+**To do once a bundled song has a movie** (the maintainer, 2026-12-03:
+"we should mark to update this when (and we eventually should) have a
+built-in song that has a background video"): Background videos' and
+Random movies' tiles show that song's movie, decoded as a play decodes
+it, and the stand-in (`mock_movie`) goes. The same note is in
+`docs/plans/video-backgrounds.md`, "Settings' movie tiles", and at
+`mock_movie`.
 
 | Row | Its tiles now | Moving | Still's moment |
 |---|---|---|---|
@@ -4162,3 +4169,104 @@ outline's), `a_stray_press_ring_shows_only_round_its_press`, desktop's
 sound's); `settings_scenes_offscreen` opens `host.boos`'s scene too;
 `the_rooms_screens_draw_as_pinned`'s "settings", "roster", "add" and
 "add-level" pinned again (This room's cards).
+
+## 32. Settings: touch controls, Start countdown and the More charts drawn by the game (round PX-G)
+
+The maintainer's third pass (2026-12-03) tagged eight rows "Use a real
+render": the three touch controls rows (Controls), Start countdown
+("I think we should crop the pre-start screen which makes it much more
+obvious where this start button appears") and the four More charts rows
+(Songs). Each picture is now the game's own drawing; the 2D drawings
+they replace are gone (`options_choosers::draw_touch`,
+`options_switch_art`'s `pump_on_five`, `five_on_pump`, `without_onigiri`,
+`options_explained_art::center`, `options_dials`' countdown drawing).
+
+| Row | Its picture now | Drawn by | Moving |
+|---|---|---|---|
+| Touch controls (Buttons, Pad, Columns) | a play's screen as a phone held upright shows it (390 × 844, drawn at half that): notes across the lanes and a jump, hit on time, over the mock background, the tile's touch controls over the field, each lit while the scene holds its lane; Columns' tile has none (a play draws none for Columns) | the scene (`options_touch::scene`, `Framing::Screen`), the field preview (receptors lifted over the controls as a play lifts them, `FieldPreview::set_scene_floor`), the controls placed by `ddi_ui::touch_controls::plan` and drawn by `ddi_shell::touch_controls::TouchView` with the game's glyph atlas | the focused tile (the scene's clock); the still is the second copy's jump, its two controls lit |
+| Extra button (Left, Right) | the same on Dancing☆Onigiri 5 keys where the player's style has an even number of lanes (the extra button is the fifth lane's), else on the player's style; Buttons whatever Touch controls says (the button is theirs) | the same | the same |
+| Touch controls size (Smaller, Standard, Larger) | the same screen, the controls at each size | the same | the same |
+| Start countdown (dial: Off, 3, 5, 10 s) | the start prompt's card cut round its buttons (Back, Start, Calibrate's link, the last rows of options) over the song's picture, as a play opened from song select shows it before Start: Some Things Must's Hard chart and a new player's options; Start's background filling as the countdown fills it; Off the button with no fill | the prompt's own code: `prompt::screen_card` (the card, `PromptScreen::card`, on the design screen), `prompt::screen_backdrop` (the song's picture as the prompt draws it), `prompt::fill_start` (the countdown's fill, the prompt's `fill_button`) | live: Start fills over the seconds shown, holds full 0.8 s and starts over; the card's still is 60% filled |
+| Without onigiri (Off, On) | On: a 7 keys phrase in the player's skin for 7 keys beside the Solo version the game makes of it, the onigiri notes left out outlined on the original, an arrow between, each field named (the version "Solo · Without onigiri", as song select names it); Off: the original alone | each field a still of the field preview (`StillPicture::phrase`) of the layout, in the skin the player has for it; the version made by `Song::generated` + `add_chart_versions` (the library's own derivation, `ddi_chart::simplify`); the two stills put side by side by the stills (a pair, `chooser::pair`) | still |
+| Without center (Off, Where missing, All) | the same for a pump single phrase and its Single version; under it two songs as song select would list them: the first has Pump single alone, the second Pump single and Single; Where missing adds "Single · Without center" to the first alone, All to both | the same | still |
+| Pump on 5 keys (Off, On) | a pump single phrase beside its 5 keys version | the same | still |
+| 5 keys on Pump (Off, On) | a 5 keys phrase beside its pump single version | the same | still |
+
+**Touch controls.** A scene may ask for touch controls (`Scene::touch`,
+`Framing::Screen` alone). The shells' stills place them for the tile's
+size as a play on a phone would (`ddi_shell::touch_controls::
+scene_controls`: the phone's insets, `PHONE_INSETS`, its zoom against a
+390-wide phone; the field's edges from the scene's geometry), lift the
+field's receptors above them (`play_view::receptor_floor`'s rule, through
+`FieldPreview::set_scene_floor`), draw the scene, then draw the controls
+over the still or the live tile's texture with a 2D painter of their own
+(`TouchPass`, the glyph atlas put in it once by
+`touch_controls::glyph_texture`, the same `ddi:touch-glyphs` source the
+play serves), lit for the lanes the scene's frame holds
+(`frame.receptors[..].pressed`). The phone is 390 × 844 CSS pixels: the
+screen of many current phones (iPhone 12 to 16, Pixel's similar), so the
+controls' sizes read as on a phone; drawn at 195 × 422 in the chooser.
+
+**Start countdown.** The prompt's card could not be built without its
+screen: `PromptScreen`'s `card` is private and reads the screen's size
+and its state. The seam is three functions in `prompt.rs` and nothing
+else changed in the prompt: `screen_card(env, state, screen, cx)`
+(builds a `PromptScreen` on `state` with no action, sets its screen,
+calls its own `card`, puts back the session's published prompt view,
+which the screen's `Drop` clears, and returns the card with Start's
+rectangle), `screen_backdrop(env, state, screen, cx)` (the prompt's own
+`picture` at rest) and `fill_start(actor, fraction)` (the prompt's
+`fill_button` on Start). `options_countdown` builds the card once a
+language and level (a thread's cache: building it makes a model of the
+play's options), fills Start each frame and cuts the picture round the
+card's lower right corner, its left edge fading into the dial's ground.
+
+**More charts.** A tile's picture may be two stills side by side
+(`chooser::Still::beside`, `StillPicture::beside`, made by
+`chooser::pair`; `PAIR_GAP`, 12% of the width between them). The stills
+draw each half as a still of its own (its own key, kept for the session,
+never given to a tile alone) and then copy the two into one texture, the
+pair's (`stills::pair_texture`); a pair is never live. The 2D pass's
+overlay (`StillPicture::over`) draws the outlines, the names, the arrow
+and Without center's song rows over the pair. Each half is drawn with the
+player's settings on its layout (`options_versions::part_settings`: the
+style the layout, the skin the one the settings keep for it, notes
+alone), loaded by the stills' previews as any chooser's. Off's tile is the original alone
+at the same lane size.
+Extra button's two tiles differ as the game places the buttons: the
+lanes stay in their order and the thumb named gets the odd button (on
+Right side the right thumb has three, on Left side the left), so the
+difference reads as where the gap between the thumbs falls. The touch
+chooser opens with the strip of the row it was opened from first (its
+tiles are tall: at 1280×720 one strip is in view, the others below).
+
+**Costs** (load average 11–19; `target/scratch/mp/st/NOTE.md`, "Round
+PX-G"). Desktop (Metal, test build): Songs' cards (four pairs) in
+2.2–2.5 s, longest frame 41–66 ms; Controls' 0.3–0.5 s, 36–82 ms; the
+touch chooser's last still 0.7–1.0 s, longest 41–47 ms, its live tile
+4.5–5.0 ms a frame; the More charts choosers 0.6–1.1 s, longest
+34–54 ms; the countdown's dial 1 ms, 4–5 ms a frame. Chrome (WebGPU):
+Songs' cards 2.1–3.1 s with frames up to 167–483 ms; the choosers
+0.3–1.3 s with frames up to 150–267 ms (Pump on 5 keys, its stills
+already in, 60 ms). Firefox (WebGL2): Songs' cards 3.0–5.3 s, frames up
+to 201–406 ms; the choosers 0.5–2.3 s, frames up to 156–413 ms. A visit
+to Songs left at once loads nothing in either browser (no skin file
+asked, the skins held the same). Not met: no frame over 50 ms while the
+pictures come; the frames over it are the stills' preview readied for
+another layout (7 keys, Solo, Pump single, 5 keys) and a skin's other
+game (pump's), each landing in one frame (round PX-C's staging covers a
+skin's textures, not a layout's readying).
+
+**Tests.** `options_touch`'s `the_still_is_a_jump_and_extra_buttons_layout_is_odd`,
+`options_countdown`'s `the_fill_counts_then_holds_and_the_still_is_part_way`,
+`options_versions`' `each_row_has_its_version_made_by_the_game` (the
+version is the derivation's layout and leaves out what it should), the
+stills' `a_pairs_parts_are_drawn_first_kept_and_never_given`; desktop's
+gallery, `choosers_offscreen` (the touch and More charts choosers' costs
+and the touch clip), `settings_dials_offscreen` (the countdown's clip).
+
+**For the maintainer.** The phone's size (390 × 844); whether Without
+center's two song rows say enough without a sentence; whether Start
+countdown's crop should show the whole card (it is cut round the
+buttons as asked: the last option rows show above them); the HUD's
+judgment and combo over the touch tiles' field (a play draws them so).

@@ -571,6 +571,11 @@ pub const MOCK_MOVIE_LOOP: f64 = 6.0;
 /// hands a movie's frames to the backdrop: 8-bit YUV 4:2:0 planes
 /// ([`crate::Renderer::set_video_frame`]), BT.709, full range,
 /// [`MOCK_MOVIE`] big.
+///
+/// A stand-in until a bundled song has a movie: then Background videos'
+/// and Random movies' tiles show that song's movie and this goes (the
+/// maintainer, 2026-12-03; `docs/plans/video-backgrounds.md`, "Settings'
+/// movie tiles").
 pub fn mock_movie(t: f64) -> Vec<u8> {
     let [w, h] = MOCK_MOVIE.map(|v| v as usize);
     let turn = (t.rem_euclid(MOCK_MOVIE_LOOP) / MOCK_MOVIE_LOOP * std::f64::consts::TAU) as f32;

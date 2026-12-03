@@ -543,6 +543,10 @@ Rust and the browser are implementation details, not advertised features.
   a larger translucent card (`ready-card-v1`, the look's `Dialog.Glass`)
   with the players in columns, `room::players_part` drawing the players
   panel's line, `room::player_line`.
+  Its card is built outside its screen for Settings' Start countdown
+  dial (round PX-G, `prompt::screen_card`, `screen_backdrop`,
+  `fill_start`; `options_countdown.rs`: cut round its buttons, Start
+  filling at the dial's value).
   `docs/plans/start-prompt.md`) with their sample
   data, options' rows made from the settings and the shell every
   platform shares (`options_model.rs`, `options_shell.rs`, the bind
@@ -663,7 +667,11 @@ Rust and the browser are implementation details, not advertised features.
   beside still frames round the arrival, the snap's frame marked, Assist
   clap, Mine sound; a stray press's key just above its receptor, pushed
   down only round the press where the tile moves,
-  `options_scenes::press_mark`, `StillPicture::over_live`, round PX-E), a row with no drawing flipping in place,
+  `options_scenes::press_mark`, `StillPicture::over_live`, round PX-E;
+  the More charts rows a chart's phrase beside the version the game's
+  own derivation makes of it, each in the player's skin for its layout,
+  two stills put side by side, `options_versions.rs`, `chooser::pair`,
+  round PX-G), a row with no drawing flipping in place,
   `options_tests::FLIPS`; since round ST5 a rule or a choice that needs
   a sentence an Explained chooser, `options_explained.rs`, a tile a
   choice with a small diagram of the 2D pass (`options_explained_art.rs`:
@@ -1294,7 +1302,14 @@ Rust and the browser are implementation details, not advertised features.
   (`crates/shell/src/stills.rs`, one a frame, kept for the session; a
   Settings scene's too, `Still::scene`, its lyric drawn over it by the
   lyrics' own 2D pass with each shell's text, `Stills::set_text`; one live
-  tile readied a frame; a skin put on their preview a budget of textures
+  tile readied a frame; a pair's two parts drawn as stills of their own
+  and copied side by side, `Still::beside`, round PX-G; a scene's touch
+  controls, `Scene::touch`, placed for a phone held upright,
+  `touch_controls::scene_controls`, the receptors lifted over them,
+  `FieldPreview::set_scene_floor`, drawn over it by
+  `touch_controls::TouchView` with the play's glyphs, lit where the
+  scene holds its lane, Settings' touch rows, `options_touch.rs`;
+  a skin put on their preview a budget of textures
   a frame, `stage::StagedSkin`, `STAGE_PIXELS`; a scene's dancing hand,
   `crates/shell/src/hand_scene.rs`: the play's hand runtime for the
   scene's notes, `dance_runtime::RuntimePreview::for_notes`, run once to
