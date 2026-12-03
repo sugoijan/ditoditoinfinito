@@ -589,17 +589,21 @@ fn spec_in(
             // A play's screen on a phone held upright, its touch controls
             // drawn over it by the game (round PX-G,
             // `super::options_touch`): Extra button's always, on a layout
-            // with an extra button where the player's has none.
-            spec.title = row("touch_controls").map_or(spec.title, |r| r.label);
-            spec.lead = row("touch_controls").map_or(spec.lead, |r| r.description);
+            // with an extra button where the player's has none. The row
+            // opened first, its words the chooser's (its tiles are tall:
+            // the focus, on the first strip's choice, starts on it).
+            spec.title = row(id).map_or(spec.title, |r| r.label);
+            spec.lead = row(id).map_or(spec.lead, |r| r.description);
             spec.picture = super::options_touch::PICTURE;
             spec.columns = 3;
             spec.live = Liveness::Focused;
             spec.groups.clear();
-            for (g, rid) in ["touch_controls", "touch_size", "touch_hand"].iter().enumerate() {
+            let rest = ["touch_controls", "touch_size", "touch_hand"].into_iter().filter(|r| *r != id);
+            for rid in std::iter::once(id).chain(rest) {
                 let Some(r) = row(rid) else {
                     continue;
                 };
+                let g = spec.groups.len();
                 spec.groups.push(Group {
                     heading: Some(r.label.clone()),
                     ..one(rid, r.index)
