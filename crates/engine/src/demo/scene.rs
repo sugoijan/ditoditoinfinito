@@ -71,6 +71,70 @@ pub struct Scene {
     /// drawn by the shell as a play's are (`ddi_shell::touch_controls`),
     /// never by the engine; [`Framing::Screen`] alone.
     pub touch: bool,
+    /// A Battle stage round the play (round PX-H): its shocks put into the
+    /// play ([`Player::add_hazards`]), the rest drawn by the shell as a
+    /// stage draws it (`ddi_shell::battle_scene`); [`Framing::Screen`]
+    /// alone.
+    pub battle: Option<SceneBattle>,
+    /// A room's Twitch chat behind the play (round PX-H): the shell plays
+    /// the picture's own scripted chat into it, shown as the scene's
+    /// settings show a chat. Presentation only.
+    pub chat: bool,
+}
+
+/// A Battle stage round a scene's play ([`Scene::battle`]), described
+/// rather than run: no room, no ledger, nothing judged but the scene's own
+/// play. Presentation only.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct SceneBattle {
+    /// The opponents' fields ([`Scene::opponents`] of them) shown eight at
+    /// most, with the ladder's strip of everyone's life (Settings' "Up to
+    /// eight"), else every one that fits.
+    pub up_to_eight: bool,
+    /// The calmer play the opponents' fields show, each at a moment of its
+    /// own, at the scene's tempo (empty: the scene's own play).
+    pub others: Vec<SceneNote>,
+    /// The player's attack power, a share of the bar; `None`: a stage
+    /// without attacks (no bar, no warning, no line).
+    pub power: Option<f32>,
+    /// Attacks against the player, in order.
+    pub attacks: Vec<SceneAttack>,
+    /// What happens once the player's life runs out.
+    pub life_out: Option<SceneLifeOut>,
+    /// The chart line under the gauge (Charts: Adaptive): the chart played
+    /// before tick `.2`, then the one after it, a step down (song select's
+    /// names, data).
+    pub chart: Option<(String, String, i64)>,
+}
+
+/// An attack against the player in a scene ([`SceneBattle::attacks`]):
+/// from the opponent `from` (among those whose fields stand at the right),
+/// its warning shown from tick `seen`, its shocks at their ticks in chart
+/// lanes.
+#[derive(Clone, Debug, PartialEq)]
+pub struct SceneAttack {
+    pub from: u8,
+    pub seen: i64,
+    pub shocks: Vec<(i64, u8)>,
+}
+
+/// What a scene's stage does once the player's life runs out
+/// ([`SceneBattle::life_out`]), as a match's "When life runs out" says.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum SceneLifeOut {
+    /// Failed and playing on to the song's end.
+    PlayOn,
+    /// Out of the stage: the field dimmed, saying so.
+    Out,
+}
+
+impl SceneBattle {
+    /// Every shock of its attacks, in order.
+    pub fn shocks(&self) -> Vec<(i64, u8)> {
+        let mut out: Vec<(i64, u8)> = self.attacks.iter().flat_map(|a| a.shocks.iter().copied()).collect();
+        out.sort();
+        out
+    }
 }
 
 /// A whole screen's backdrop ([`Scene::backdrop`]).
@@ -229,6 +293,8 @@ impl Scene {
             opponents: 0,
             backdrop: SceneBackdrop::Mock,
             touch: false,
+            battle: None,
+            chat: false,
         }
     }
 
@@ -260,6 +326,23 @@ impl Scene {
                 SceneKind::Mine => None,
             })
             .collect()
+    }
+
+    /// An attack of `shocks` shocks as the engine's own placement puts it
+    /// into this scene's chart on `layout` under `rules`
+    /// ([`crate::battle::schedule_of`], seed `seed`): the first section
+    /// starting at beat `beat` or later with room for it, its shocks
+    /// `(tick, chart lane)` in order; none where none has room (round
+    /// PX-H).
+    pub fn placed(&self, layout: &str, rules: &RulesetKey, shocks: usize, beat: u32, seed: u64) -> Vec<(i64, u8)> {
+        let song = self.song(layout);
+        let judge = rules.build(&song.charts[0]).judge;
+        crate::battle::schedule_of(&song, 0, &judge, seed, shocks)
+            .into_iter()
+            .flatten()
+            .find(|s| s.start_beat >= beat)
+            .map(|s| s.cells.iter().map(|c| (c.tick.0, c.lane)).collect())
+            .unwrap_or_default()
     }
 
     /// The song the scene plays on layout `layout`: its notes at its
@@ -483,6 +566,21 @@ impl ScenePlay {
         out
     }
 
+    /// The play's frames at `times` seconds into its loop, in their order:
+    /// a stage's opponents' fields, each at a moment of its own (round
+    /// PX-H). Played through them from the loop's start, the earliest
+    /// first, and left at the last.
+    pub fn moments(&mut self, times: &[f64]) -> Vec<crate::frame::Frame> {
+        let mut order: Vec<usize> = (0..times.len()).collect();
+        order.sort_by(|&a, &b| times[a].total_cmp(&times[b]));
+        self.rewind();
+        let mut out: Vec<Option<crate::frame::Frame>> = vec![None; times.len()];
+        for i in order {
+            out[i] = Some(self.step(times[i]).frame);
+        }
+        out.into_iter().flatten().collect()
+    }
+
     /// Starts the loop again: a fresh play, judged anew from its start,
     /// its events numbered on.
     pub fn rewind(&mut self) {
@@ -564,6 +662,23 @@ fn start(
         }
     }));
     autoplay::sort_edges(&mut edges);
+    // A stage's shocks (round PX-H), put in as an attack delivers them,
+    // those from the loop's start on; a shock the play cannot take (in
+    // its window already) is left out.
+    if let Some(b) = &scene.battle {
+        let shocks: Vec<crate::battle::Hazard> = b
+            .shocks()
+            .into_iter()
+            .filter(|&(tick, _)| timing.seconds_at(Tick(tick)) > from + 0.25)
+            .map(|(tick, l)| crate::battle::Hazard {
+                tick: Tick(tick),
+                lane: lane(l),
+            })
+            .collect();
+        if !shocks.is_empty() {
+            let _ = player.add_hazards(&shocks);
+        }
+    }
     player.clock_sample(ClockSample {
         context_time: 0.0,
         host_time: HostTime(0.0),
@@ -656,6 +771,52 @@ mod tests {
         let at = play.step(0.0).frame;
         assert!(at.life < 0.1, "{}", at.life);
         assert_eq!(play.step(1.0).frame.combo, 1);
+    }
+
+    /// Round PX-H: a stage's attack placed by the engine's own placement
+    /// comes into the scene's play as shocks, drawn numbered from the
+    /// hazards' base (as a stage's are), and nothing of a scene without
+    /// one.
+    #[test]
+    fn a_stage_scene_plays_its_attack_as_shocks() {
+        let notes: Vec<SceneNote> = (0..40)
+            .map(|i| SceneNote {
+                tick: BEAT + i * BEAT / 2,
+                lane: (i % 4) as u8,
+                kind: SceneKind::Tap,
+            })
+            .collect();
+        let presses = Scene::hit_all(&notes, &[]);
+        let mut scene = Scene::new(150.0, notes, presses, 16 * BEAT, 6 * BEAT, Framing::Screen);
+        let rules = presets::ddi().key();
+        let cells = scene.placed("dance-single", &rules, 4, 4, 7);
+        assert_eq!(cells.len(), 4, "{cells:?}");
+        assert!(cells.windows(2).all(|w| w[0].0 <= w[1].0), "{cells:?}");
+        scene.battle = Some(SceneBattle {
+            attacks: vec![SceneAttack {
+                from: 0,
+                seen: BEAT,
+                shocks: cells.clone(),
+            }],
+            ..SceneBattle::default()
+        });
+        let shocks = |scene: &Scene| {
+            let mut play = ScenePlay::new(scene, "dance-single", PlayOptions::default(), &rules).unwrap();
+            let mut seen = std::collections::BTreeSet::new();
+            let mut t = 0.0;
+            while t < play.length() {
+                for n in play.step(t).frame.notes {
+                    if n.note_index >= crate::battle::HAZARD_INDEX_BASE {
+                        seen.insert(n.note_index);
+                    }
+                }
+                t += 1.0 / 30.0;
+            }
+            seen.len()
+        };
+        assert_eq!(shocks(&scene), 4);
+        scene.battle = None;
+        assert_eq!(shocks(&scene), 0);
     }
 
     #[test]
