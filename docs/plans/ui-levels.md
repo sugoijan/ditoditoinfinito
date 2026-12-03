@@ -4017,3 +4017,148 @@ cards cost one still for the layout; the three scenes' choosers open in
 stills come, the player's first; Look's four lanes; the lanes' cards'
 receptors and keys; the costs with `DDI_HOME_COSTS=1`; round PX-E's
 pages with `DDI_OFFSCREEN_PPM`).
+
+## 31. Settings: the controller, a stray press's ring, sound's outline, the match's rules (round PX-F)
+
+The maintainer's third pass over the pictures (`settings-pictures-f.md`):
+the home's controller "one closed shape … shaded as the keycaps are,
+nothing glossy"; General's symbols on one ground, no board of squares;
+a stray press's key leaving the place between the receptors and the
+life gauge; the volumes' and the strips' outline the loudest a sound
+ever is, not peaks that fall; Poll every millisecond with the same
+controller over a line of time; and the match's Charts, Points and Song
+choice drawn with what song select and the room already show. Controls'
+touch rows and Songs' are round PX-G's, the rest of Battle's round
+PX-H's.
+
+**The controller** (`assets/ui/controller.svg`, made by
+`tools/controller-design/body.py`, `--check` to compare): one closed
+path, the shoulders' and grips' circles joined by their outer tangents
+and the notch between the grips by its inner ones, so no corner shows
+where a grip meets the body; a darker wall under the face (5 units deep,
+the keycaps' way of showing a key's side), a lighter top face, a soft
+rim light along the top; no highlight, no gloss. The D-pad and the face
+buttons are still the controller hints' own art over it, at places the
+generator names (`options_home_art::controller`, shared by the home's
+tile and Poll every millisecond). Three colorings were drawn as sheets:
+the keycaps' deep gray (kept: the same plastic as the arrow keys under
+it, and the hints' charcoal buttons read on it), the hints' charcoal
+(the buttons sink into the body) and the theme's plum (too little
+against the tile's ground). Four silhouettes were tried; the second
+(shoulders 38, grips 24, the notch 42) kept, the grips splayed enough
+to read at 84 px.
+
+**General**: the three symbols keep their places in three rows by two
+columns, on the picture's own uniform ground (`Preview`).
+
+**A stray press** (Boos, Excessive, and since this round a match's
+Stray presses, `host.boos` and `room.boos`): the keycap between the
+receptors and the life gauge went. Three ways were drawn side by side:
+(a) the receptor's own pressed look (Infinito's is a 0.9 zoom for a
+60th of a second: nothing reads at a tile's size), (b) a ring round the
+receptor, drawn by the 2D pass, and (c) a key elsewhere (under the
+field, or under the receptor: far from what it presses, floating over
+notes). (b) was kept: the press is seen on the receptor itself and
+nothing sits between the receptors and the gauge. The ring
+(`options_scenes::press_mark`) is gold, round, from the press for a
+third of a second at the receptor's size, then grows by a third and
+fades over a fifth of a second; still pictures (cards, reduced motion,
+the gallery) show it at its press. Every tile that showed the key shows
+the ring (`pressed`). Nothing judged changes. `host.boos` and
+`room.boos` now play Boos' scene under DDI with the side's Boos, as the
+player's own row does (`options_scenes::SWITCHES`), so a match's rule
+and the player's are one picture and one path; their drawing of a gauge
+over four squares went.
+
+**The sounds' outline** (Volume, Announcer volume, the strips under
+Assist clap and Mine sound): PX-D's falling peaks went. Each sound's
+outline is now the loudest each of its bands is over the whole of that
+sound (the music's loop, the announcer's line, the clap, the mine
+sound), read by the spectrum's own transform from the sound's own
+samples every 10 ms, once a session (`sound_preview::outline`, keyed by
+`sound_preview::Sound`), and drawn always: before the clap's first press
+in the loop, between the announcer's lines, and where the browser
+refused the sound (the web decodes on its context without waiting for
+it to run). It is shown at the level the picture gives the source (the
+dial's value, the game's Volume), so it moves with the dial at once;
+the lines play inside it and nothing in it moves. The shells hand over
+each preview's waves as they make them (`sound_preview::made`) and the
+game's two sounds as Settings opens (`ddi_shell::sound_outlines`, read
+whole at once, about a millisecond); a loop's outline is read
+`OUTLINE_STEP` (24) hops each time a picture asks, so no frame carries
+it. A strip's Off side shows the music's outline alone, its On side the
+clap's or the mine sound's too, heard or not. What plays is unchanged.
+A card drawn before any preview has played this session has no music
+outline (the music is decoded only when a dial or a chooser plays it).
+
+**Poll every millisecond** (`options_switch_art::fast_poll`): the
+controller above a line of time; On, the polls even and dense; Off, a
+few and uneven; a press under the line (gold) and the poll that catches
+it lit, Off with the wait drawn from the press to it. The two sides are
+things of their own, so neither is struck through (`sides: true`).
+
+**The match's rules** (`options_explained_art.rs`):
+
+- *Charts*: the four rungs labeled as song select labels a chart (the
+  difficulty's color and a number: Easy 4, Medium 7, Hard 10, Challenge
+  13), the numbers kept under the rungs' spacing at a card's size; As
+  picked one level line, Adaptive one smooth curve (`ddi_actor::curve`,
+  smoothstep steps over 14% of the width) up two rungs, to the top and
+  back.
+- *Points*: the bars in the table's order, best first, each as long as
+  its share of the most points to the power 1.6
+  (`options_explained_art::points_length`): the middle places, where
+  Strong, Medium and Mild differ, differ more to the eye; the first
+  place's bar gold and labeled "1st place" (`options-scene-first-place`,
+  1位).
+- *Song choice*: no stacked transparency. Two designs were drawn: (A)
+  the people on the left, each with an opaque arrow to the row they
+  choose, Host one person with the host's house picking a row, Group
+  three players' arrows and the drawn row outlined gold; (B) the people
+  beside the rows, a mark on the edge of each chosen row. (A) was kept:
+  it reads "one person picks" and "each chooses" literally at a tile's
+  size; (B)'s marks are a few pixels and the people crowd the list. The
+  list is the home's Songs tile's (`options_home_art::song_list`,
+  `look::wheel`'s curve).
+
+**Records.** `options_rows_before.tsv` is unchanged. In
+`options_entries_before.tsv` every block changes: `fast_pad_poll`'s card
+says `sides true`, and `host.boos` and `room.boos` open a scene's tiles
+(`card tile 0 … #…`) where they had a switch's drawings; the drawings'
+blocks lose one line each (Boos' two card drawings are one scene's
+still now).
+
+**Costs** (load average 6–24 while measured). The outline: the
+spectrum and both outlines 66 µs a frame for two sources (release,
+native, `spectrum_cost`); an 8-second loop's outline whole in 27 ms
+spread over its asks, at most 1.5 ms an ask at the step of 40 then,
+and 24 now; the clap's and the mine sound's read whole as Settings
+opens, about a millisecond. Desktop offscreen (Metal, test build):
+Boos', Excessive's and a match's Stray presses' choosers drawn in
+0.01–0.55 s, longest frame 33 / 6 / 5 ms, a frame with their live tiles
+5.5–8.7 ms (p95 8.4–16.0); Assist clap's and Mine sound's 5 and 4 ms;
+Battle's cards in 0.09 s with one 76 ms frame (the first scene still
+there, `host.boos`'s, where it had a drawing); the home as in round
+PX-E (the first skin's frame 634 ms, the others 21 ms). Chrome
+(headless, WebGPU), this round's bundle against `00f1953e`'s, the same
+walk alternated (Gameplay's cards, Boos' chooser, with and without
+Controls' Poll every millisecond first): the same frames, 133–150 ms
+three or four times as stills come, in both; Battle's section has one
+or two such frames now (the scene still) where it had none; every
+chooser of this round (Poll every millisecond, Charts, Points, Song
+choice) and the dials 16.8 ms longest once open. Firefox (Playwright's,
+WebGL2): the choosers 17–30 ms longest, the home 375 ms as before.
+Not met, as before: no frame over 50 ms while a section's stills come.
+No new texture but the controller's body (one SVG, 200×141 units), no
+new still but `host.boos`'s and `room.boos`'s scene, no new
+live tile but theirs (two).
+
+**Tests.** `a_sound_s_outline_is_its_loudest_over_the_whole_of_it`,
+`a_part_made_alone_has_its_outline` (in place of
+`a_short_sound_leaves_a_falling_peak`), `spectrum_cost` (with the
+outline's), `a_stray_press_ring_shows_only_round_its_press`, desktop's
+`the_controller_body_is_drawn_in_the_subset` (`volume_art`) and
+`settings_sound_offscreen` (the outline drawn, Off's without the
+sound's); `settings_scenes_offscreen` opens `host.boos`'s scene too;
+`the_rooms_screens_draw_as_pinned`'s "settings", "roster", "add" and
+"add-level" pinned again (This room's cards).

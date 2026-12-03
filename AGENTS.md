@@ -607,8 +607,11 @@ Rust and the browser are implementation details, not advertised features.
   each, the player's first, stills the game draws,
   `options_home_art::home_still`, asked once the home has idled,
   `Pictures::home`, `ThemeState::home_stills`, `homeStills` on the web;
-  Controls' controller one outlined silhouette, Songs' rows on the
-  list's own curve, General's a board three by two); a lane's binding
+  Songs' rows on the list's own curve; since round PX-F, section 31,
+  Controls' controller one closed shaded body, `assets/ui/controller.svg`
+  made by `tools/controller-design/body.py`, with the hints' buttons
+  over it, `options_home_art::controller`, and General's symbols on one
+  ground); a lane's binding
   card (`keys.lane.<n>`, `pad.<j>.lane.<n>`) its receptor cut from one
   still of its layout's, `CardPicture::Lane`, `OptionsModel::lane_binding`,
   and its keys or buttons as the shortcut indicators draw them, a "+N"
@@ -631,8 +634,11 @@ Rust and the browser are implementation details, not advertised features.
   it, Back nothing; the volumes' dials, round PX-B, playing music with
   the announcer over it at the level shown, since round PX-D its
   spectrum of the instant heard, a line a band, the music's and the
-  voice's interleaved, each source's peaks a curve over them
-  (`options_spectrum.rs`, `sound_preview::Analysis`),
+  voice's interleaved, since round PX-F each source's outline a curve
+  round them: the loudest each band of that sound is over the whole of
+  it, read once a session and shown at the source's level
+  (`options_spectrum.rs`, `sound_preview::Analysis`,
+  `sound_preview::outline`, `made`, `ddi_shell::sound_outlines`),
   `options_shell::dial_host` over `state/sound_preview.rs`:
   a scene's loop and its cues (a line, the clap, the mine sound) each
   shell plays on its audio clock, `OptionsPlatform::preview`, desktop's

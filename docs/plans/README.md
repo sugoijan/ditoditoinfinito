@@ -832,6 +832,12 @@ so.
   the background rows the play's screen over a song's picture, the
   generated background or a movie made in code, and the stills' skin
   readied over several frames; merged once the maintainer has looked.
+  Section 31, round PX-F (2026-12-03): the home's controller one shaded
+  body, a stray press a ring round its receptor (a match's Stray
+  presses Boos' own scene), each sound's outline its loudest over the
+  whole of it, Poll every millisecond over a line of time, and the
+  match's Charts, Points and Song choice drawn as the room shows them;
+  waiting for the maintainer's look.
   An inventory of every option (126 kinds of row,
   93 stored settings) and of 52 places outside Options with the genre's
   jargon or technical detail; a rule sorting them into Basic (the
