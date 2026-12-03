@@ -2,7 +2,8 @@
 //! section 22) as the desktop window draws them, offscreen on this
 //! machine's GPU: each section at Basic and at Advanced from its top to
 //! its end, at 1280×720 in English and Japanese, Gameplay, Look and the
-//! home at 1688×780 and 780×1688 in English; a second place's card, a
+//! home at 1688×780 and 780×1688 in English (the sections
+//! `DDI_CARDS_ONLY` names at every shape in both); a second place's card, a
 //! changed card, the chooser of words, the Preview at three layouts. The
 //! cards' stills are waited for as a state. Skipped where there is no GPU
 //! adapter (CI). `DDI_OFFSCREEN_PPM=<dir>` keeps the pictures
@@ -55,7 +56,8 @@ fn sections_as_cards() {
         assert!(ddi_l10n::set_language(lang));
         let shapes: &[[u32; 2]] = if quick {
             &[[1280, 720]]
-        } else if lang == "en" {
+        } else if lang == "en" || only.is_some() {
+            // Every language at every shape for the sections named.
             &[[1280, 720], [1688, 780], [780, 1688]]
         } else {
             &[[1280, 720]]
