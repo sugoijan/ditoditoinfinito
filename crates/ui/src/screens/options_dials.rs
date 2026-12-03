@@ -39,7 +39,6 @@ use super::dial::{DialPicture, DialSpec, Hear};
 use super::frame;
 use super::options_cards_art::{alpha, piece, ring};
 use super::options_model::OptionsModel;
-use crate::look::call;
 use crate::state::settings::Settings;
 
 /// What a dial's spec is made from: its row's id, key
