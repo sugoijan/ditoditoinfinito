@@ -200,24 +200,29 @@ impl Field {
     fn ready_skin(&mut self, device: &wgpu::Device, queue: &wgpu::Queue) {
         // Half floats render and blend on every native backend (WebGPU's
         // core features).
+        use crate::start_log::part;
         let preview = self.preview.get_or_insert_with(|| {
-            FieldPreview::new(
-                device,
-                queue,
-                Some(wgpu::TextureFormat::Rgba16Float),
-                &[ddi_render::HUD_FONT],
-            )
+            part("field preview: its renderer made", || {
+                FieldPreview::new(
+                    device,
+                    queue,
+                    Some(wgpu::TextureFormat::Rgba16Float),
+                    &[ddi_render::HUD_FONT],
+                )
+            })
         });
         preview.set_options(self.options.clone());
         preview.set_receptors(self.receptors.clone());
-        let skin = self.skin.step(Load::start);
+        let skin = part("field preview: its skin's step", || self.skin.step(Load::start));
         if let Some(prepared) = skin {
             let (play, images) = match prepared {
                 Some(p) => (Some(p.play), p.images),
                 None => (None, Vec::new()),
             };
-            preview.set_noteskin(device, queue, play, |renderer, play| {
-                crate::play::view::upload_noteskin(renderer, device, queue, play, &images);
+            part("field preview: its skin put on", || {
+                preview.set_noteskin(device, queue, play, |renderer, play| {
+                    crate::play::view::upload_noteskin(renderer, device, queue, play, &images);
+                })
             });
         }
     }
@@ -257,14 +262,16 @@ impl Field {
         if ready {
             let size = [w.round().max(1.0) as u32, h.round().max(1.0) as u32];
 
-            preview.draw_with_underlay(
-                device,
-                queue,
-                encoder,
-                size,
-                self.start.elapsed().as_secs_f64(),
-                |r, d, q, e, s, t| self.hand.draw(r, d, q, e, s, t),
-            );
+            crate::start_log::part("field preview: drawn", || {
+                preview.draw_with_underlay(
+                    device,
+                    queue,
+                    encoder,
+                    size,
+                    self.start.elapsed().as_secs_f64(),
+                    |r, d, q, e, s, t| self.hand.draw(r, d, q, e, s, t),
+                )
+            });
         }
         if let Some(r) = &self.receptor_ready {
             r.set(ready && preview.texture().is_some());

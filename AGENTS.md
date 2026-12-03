@@ -3043,7 +3043,11 @@ Rust and the browser are implementation details, not advertised features.
   `--lose-device-after S`, `--video-check FILE [--reference REF.yuv]
   [--frames] [--decoder auto|software|videotoolbox|mediafoundation|mediafoundation-auto|both]`, `--pacing block|late` (a play's frame pacing),
   `--in-flight 1|2` (defaults: late with two when a display link is
-  available, block with one elsewhere), `--pacing-report` (block and late with one and two in
+  available, block with one elsewhere), `DDI_START_LOG=1` (the start as
+  a timeline on stderr, `src/start_log.rs`; without a window, `cargo run
+  -p ddi-desktop --example start_timeline`; TESTING ONLY,
+  `DDI_START_UNFOCUSED=1`, the window made without the focus;
+  `docs/plans/desktop.md`, "The app's opening"), `--pacing-report` (block and late with one and two in
   flight, 4 s each in turn on Fifo, a table of each printed when the
   play ends; `docs/plans/desktop.md`, "Frame pacing"). **Agents' runs of the app set
   `DDI_HOME=$PWD/target/scratch/<name>/home`** (never the maintainer's

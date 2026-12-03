@@ -2854,6 +2854,44 @@ and the maintainer's checks in one place; PLAN.md's phase 9 row and
 decisions; AGENTS.md's desktop and web paragraphs rewritten shorter (the
 details live here and in the code's docs).
 
+## The app's opening (round DS-A)
+
+Phase 1, 2026-12-03: measured, nothing changed yet. `DDI_START_LOG=1`
+prints the start as a timeline on stderr (`src/start_log.rs`): a first
+line saying the build's profile, the load average and whether this
+executable (its path, size and modification time, in the cache folder's
+`start-log-seen.txt`) was started before; a `context:` line (song
+folders, the library's cache, the play history's files); a line a step
+with its milliseconds since the process started (the system's own start
+time where it gives one) and its own; the marks "first frame
+presented", "first frame drawn with every image it asked for", "screens
+at rest", "settled", the window shown and focused; then every frame or
+turn over 20 ms in the first 10 s with its parts. Off, each call reads a
+flag. `cargo run -p ddi-desktop --example start_timeline` runs the same
+start without a window on an offscreen device (`ddi_desktop::prepare`,
+`start_beside`; `--select-at S`, `--probe-fonts`, `--probe-audio`,
+`--make-plays N`). TESTING ONLY, `DDI_START_UNFOCUSED=1` makes the
+window without taking the focus (not key, the app not activated over
+the one in front); macOS may then never show it, so it measures the
+start up to the window and not its first present.
+
+What it found on the `desktop` profile (Apple silicon, load 6 to 16):
+from the process's start, the first frame presented at 1.2 to 1.8 s.
+The largest waits: macOS showing the window after it is ready (0 to
+0.9 s, wgpu giving no frame while `NSWindow.occlusionState` says
+hidden, the shell idle meanwhile); Metal compiling the pipelines on the
+first frame of some new builds (up to 1.2 s, mostly the field preview's
+renderer, made on the start menu's first frame); the first frame's text
+layout, cosmic-text matching fonts (100 to 260 ms, and as much on song
+select's first frame); the play history read on the window's thread
+before the window (124 to 374 ms at 3000 plays); the fonts read twice
+(the painter's, 37 to 107 ms, and the lyrics' thread's, 85 to 212 ms);
+the sound device looked up on the window's thread (55 to 77 ms, the
+stream unmeasured); the importer hashing its bundle at every start on its
+thread (about 300 MB). Phase 2 (the window first, the first frame's work
+during macOS's wait, a loader in the real painter, readiness and the
+reveal) waits for the maintainer's go.
+
 ## 8. Dependencies
 
 Added or changed, all compatible with MIT distribution:

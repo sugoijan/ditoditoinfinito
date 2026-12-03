@@ -137,8 +137,14 @@ pub struct Gpu {
 
 impl Gpu {
     pub fn new(device: wgpu::Device, queue: wgpu::Queue, format: wgpu::TextureFormat) -> Gpu {
-        let mut painter = Painter::new(&device, &queue, format);
-        painter.set_rasterizer(Box::new(CosmicRasterizer::with_families(&faces(), true)));
+        use crate::start_log::span;
+        let mut painter = span("painter made (its pipelines)", || {
+            Painter::new(&device, &queue, format)
+        });
+        let fonts = span("fonts read (the system's and the bundled)", || {
+            CosmicRasterizer::with_families(&faces(), true)
+        });
+        painter.set_rasterizer(Box::new(fonts));
         let mut chooser = ddi_shell::stills::Stills::default();
         // A scene's lyrics (round PX-A), drawn as a play's are.
         // Its fonts read on a thread of its own from here (round PX-C:
@@ -148,13 +154,16 @@ impl Gpu {
         std::thread::Builder::new()
             .name("ddi-lyric-text".into())
             .spawn(move || {
-                let mut raster = CosmicRasterizer::with_families(&faces(), true);
-                // Its faces found and read for the lyric's words in both
-                // scripts, as its first measure would on the frame.
-                let style = ddi_actor::text::TextStyle::new(ddi_render::lyrics::FONT, 40.0);
-                for words in ["Under the neon rain", "ネオンの雨の下で"] {
-                    ddi_render::RunRasterizer::measure(&mut raster, words, &style, 1.0);
-                }
+                let raster = span("fonts read again for scenes' lyrics", || {
+                    let mut raster = CosmicRasterizer::with_families(&faces(), true);
+                    // Its faces found and read for the lyric's words in both
+                    // scripts, as its first measure would on the frame.
+                    let style = ddi_actor::text::TextStyle::new(ddi_render::lyrics::FONT, 40.0);
+                    for words in ["Under the neon rain", "ネオンの雨の下で"] {
+                        ddi_render::RunRasterizer::measure(&mut raster, words, &style, 1.0);
+                    }
+                    raster
+                });
                 let _ = tx.send(raster);
             })
             .ok();
@@ -294,30 +303,36 @@ impl Gpu {
         size: [u32; 2],
         scene: Option<&mut Scene<'_>>,
     ) {
-        self.receive(false);
+        use crate::start_log::part;
+        part("images put on the device", || self.receive(false));
         let scale = ui.viewport().scale;
-        ddi_shell::ui_list(ui, &mut self.painter, &mut self.list);
+        part("layout and text", || {
+            ddi_shell::ui_list(ui, &mut self.painter, &mut self.list)
+        });
         let mut encoder = self
             .device
             .create_command_encoder(&wgpu::CommandEncoderDescriptor { label: Some("ui") });
         // The field preview's frame, before the painter shows it.
+        // (Its parts timed within: `field preview: …`.)
         self.field
             .draw(&self.device, &self.queue, &mut encoder, &mut self.painter);
         // A chooser's stills, one a frame, before the painter shows them.
-        self.draw_stills(&mut encoder);
+        part("stills", || self.draw_stills(&mut encoder));
         // The editor's field, when its picture changed.
         self.editor
             .draw(&self.device, &self.queue, &mut encoder, &mut self.painter);
         self.editor_audio
             .draw(&self.device, &self.queue, &mut self.painter);
         // Song select's preview movie's frame, the same way.
-        self.movie.draw(
-            &self.device,
-            &self.queue,
-            &mut encoder,
-            &mut self.painter,
-            ui,
-        );
+        part("preview movie", || {
+            self.movie.draw(
+                &self.device,
+                &self.queue,
+                &mut encoder,
+                &mut self.painter,
+                ui,
+            )
+        });
         let clear = match scene {
             Some(scene) => {
                 scene(&self.device, &self.queue, &mut encoder);
@@ -325,18 +340,20 @@ impl Gpu {
             }
             None => Some(CLEAR),
         };
-        self.painter.draw(
-            &self.device,
-            &self.queue,
-            &mut encoder,
-            target,
-            size,
-            scale,
-            clear,
-            &self.list,
-            &mut |_slot, _encoder| {},
-        );
-        self.queue.submit(Some(encoder.finish()));
+        part("painter", || {
+            self.painter.draw(
+                &self.device,
+                &self.queue,
+                &mut encoder,
+                target,
+                size,
+                scale,
+                clear,
+                &self.list,
+                &mut |_slot, _encoder| {},
+            )
+        });
+        part("submit", || self.queue.submit(Some(encoder.finish())));
         self.painter.submitted();
         // Images the draw asked for, decoded off this thread.
         let limit = self.painter.max_texture_side();

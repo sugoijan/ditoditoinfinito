@@ -252,18 +252,24 @@ impl Imports {
             .name("ddi-danoni-client".into())
             .spawn(move || {
                 let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-                    let executable = bundle::locate()?;
-                    client::run(
-                        &executable,
-                        paths()?,
-                        url,
-                        offline,
-                        origins,
-                        &token,
-                        &state,
-                        requests,
-                        &*wake,
-                    )
+                    // The start's timeline: the bundle checked (its files
+                    // hashed) and the catalog read through the helper.
+                    let executable =
+                        crate::start_log::span("importer: its bundle checked", bundle::locate)?;
+                    let paths = paths()?;
+                    crate::start_log::span("importer: its helper ran", || {
+                        client::run(
+                            &executable,
+                            paths,
+                            url,
+                            offline,
+                            origins,
+                            &token,
+                            &state,
+                            requests,
+                            &*wake,
+                        )
+                    })
                 }));
                 let failed = |problem| Finished {
                     report: Some(Report::failed(problem)),

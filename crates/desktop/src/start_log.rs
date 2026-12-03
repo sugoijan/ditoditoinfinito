@@ -1,0 +1,386 @@
+//! `DDI_START_LOG=1`: the app's start as a timeline on stderr, one line
+//! a step, for runs by hand and the start's measurements
+//! (`docs/plans/desktop.md`, "The app's opening"). Each line says the
+//! milliseconds since the process started (as the system says it: on
+//! macOS the process's creation, so what the system does before `main`
+//! shows; on Linux to a hundredth of a second; else since `main`) and,
+//! for a step that takes time, how long it took:
+//!
+//! ```text
+//! [start    412.3 ms] window made: 38.2 ms
+//! [start    980.1 ms] library: listed from its cache: 4.1 ms (ddi-library)
+//! [start   1203.9 ms] long frame: 61.0 ms (update 0.4, layout and text 55.2, painter 3.1, present 1.2)
+//! ```
+//!
+//! A step on another thread than the window's names its thread. Then,
+//! for the first [`WINDOW_S`] seconds, every frame and every turn of the
+//! loop over [`LONG_MS`] with what it did. Nothing at all where the
+//! variable is not `1`: each call is a load of a flag.
+
+use std::cell::RefCell;
+use std::sync::OnceLock;
+use std::time::{Duration, Instant};
+
+/// How long after the start the long frames and turns are logged.
+pub const WINDOW_S: f64 = 10.0;
+/// A frame or a turn of the loop longer than this is logged.
+pub const LONG_MS: f64 = 20.0;
+
+static ON: OnceLock<bool> = OnceLock::new();
+static ORIGIN: OnceLock<(Instant, &'static str)> = OnceLock::new();
+
+/// Whether the timeline is on (`DDI_START_LOG=1`).
+pub fn on() -> bool {
+    *ON.get_or_init(|| std::env::var("DDI_START_LOG").is_ok_and(|v| v == "1"))
+}
+
+/// The timeline's origin taken and its first line written: called first
+/// in `main` (`crate::run`, after `paths::players_run`, so the cache
+/// folder is the player's); later calls do nothing. The first line says
+/// what tells starts apart: the build's profile, the system's load, and
+/// whether this executable (its path, size and modification time) was
+/// started before with the timeline on ([`seen_before`]).
+pub fn init() {
+    if !on() {
+        return;
+    }
+    let first = ORIGIN.get().is_none();
+    let (_, from) = origin();
+    if first {
+        line(
+            Instant::now(),
+            &format!(
+                "main: build {}{}; load average {}; this executable {}; times from {from}",
+                env!("DDI_BUILD_PROFILE"),
+                if cfg!(feature = "video") {
+                    " with video"
+                } else {
+                    ""
+                },
+                load_average().map_or_else(
+                    || "unknown".to_string(),
+                    |[a, b, c]| format!("{a:.2} {b:.2} {c:.2}")
+                ),
+                match seen_before() {
+                    Some(true) => "started before with the timeline on",
+                    Some(false) => "never started before with the timeline on (a new build?)",
+                    None => "not known to have started before",
+                },
+            ),
+        );
+    }
+}
+
+/// What the start reads that a reader needs beside its times (after the
+/// settings are read): the song folders, the library's cache file, the
+/// play history's files.
+pub fn context(folders: usize, cache: Option<u64>, plays_files: Option<usize>) {
+    if !on() {
+        return;
+    }
+    line(
+        Instant::now(),
+        &format!(
+            "context: {folders} song folders in the settings (--songs not counted); the library's cache {}; the play history {}",
+            cache.map_or_else(
+                || "none (a first start: every song read)".to_string(),
+                |b| format!("{:.1} MB", b as f64 / 1e6)
+            ),
+            plays_files.map_or_else(
+                || "none".to_string(),
+                |n| format!("{n} files (about {} plays)", n / 2)
+            ),
+        ),
+    );
+}
+
+/// TESTING ONLY, `DDI_START_UNFOCUSED=1`: the window made without
+/// taking the focus (not active; on macOS the app not activated over the
+/// one in front), for measuring a start on a machine someone is using.
+/// What it leaves out: the activation itself and anything macOS does only
+/// for the app in front (the window may also be drawn behind others, so
+/// its first frames may wait for it to be shown: "no frame from the
+/// surface yet").
+pub fn unfocused() -> bool {
+    static UNFOCUSED: OnceLock<bool> = OnceLock::new();
+    *UNFOCUSED.get_or_init(|| std::env::var_os("DDI_START_UNFOCUSED").is_some_and(|v| v == "1"))
+}
+
+/// The system's load averages over 1, 5 and 15 minutes.
+fn load_average() -> Option<[f64; 3]> {
+    #[cfg(unix)]
+    {
+        let mut l = [0.0f64; 3];
+        // SAFETY: three writable doubles.
+        let n = unsafe { libc::getloadavg(l.as_mut_ptr(), 3) };
+        (n == 3).then_some(l)
+    }
+    #[cfg(not(unix))]
+    {
+        None
+    }
+}
+
+/// Whether this executable was started before with the timeline on: its
+/// path, size and modification time looked for in the cache folder's
+/// `start-log-seen.txt`, and added there when not (`None`: no cache
+/// folder, or no executable to look at). A rebuilt executable is a new
+/// one; a start without the timeline is not counted.
+fn seen_before() -> Option<bool> {
+    let exe = std::env::current_exe().ok()?;
+    let meta = std::fs::metadata(&exe).ok()?;
+    let modified = meta
+        .modified()
+        .ok()?
+        .duration_since(std::time::UNIX_EPOCH)
+        .ok()?
+        .as_nanos();
+    let key = format!("{modified} {} {}", meta.len(), exe.display());
+    let file = crate::paths::cache_dir()?.join("start-log-seen.txt");
+    let known = std::fs::read_to_string(&file).unwrap_or_default();
+    if known.lines().any(|l| l == key) {
+        return Some(true);
+    }
+    use std::io::Write as _;
+    let _ = std::fs::create_dir_all(file.parent()?);
+    let mut f = std::fs::OpenOptions::new()
+        .create(true)
+        .append(true)
+        .open(&file)
+        .ok()?;
+    let _ = writeln!(f, "{key}");
+    Some(false)
+}
+
+/// Where the times count from: the process's start where the system
+/// gives it, else the first call.
+fn origin() -> (Instant, &'static str) {
+    *ORIGIN.get_or_init(|| {
+        let now = Instant::now();
+        match process_age() {
+            // A process paused in a debugger for long, or a clock set
+            // back: counted from here.
+            Some(age) if age < Duration::from_secs(600) => (
+                now.checked_sub(age).unwrap_or(now),
+                "the process's start",
+            ),
+            _ => (now, "main"),
+        }
+    })
+}
+
+/// Milliseconds from the origin to `at`.
+pub fn ms_at(at: Instant) -> f64 {
+    let (o, _) = origin();
+    at.checked_duration_since(o)
+        .map_or(0.0, |d| d.as_secs_f64() * 1000.0)
+}
+
+/// Milliseconds since the origin.
+pub fn ms() -> f64 {
+    ms_at(Instant::now())
+}
+
+fn line(at: Instant, text: &str) {
+    let thread = std::thread::current();
+    match thread.name() {
+        Some("main") | None => eprintln!("[start {:>8.1} ms] {text}", ms_at(at)),
+        Some(name) => eprintln!("[start {:>8.1} ms] {text} ({name})", ms_at(at)),
+    }
+}
+
+/// A moment: `step` now.
+pub fn mark(step: &str) {
+    if on() {
+        line(Instant::now(), step);
+    }
+}
+
+/// `step` now, once a run (the first frame, the first list).
+pub fn once(step: &'static str) {
+    if !on() {
+        return;
+    }
+    static SEEN: std::sync::Mutex<Vec<&'static str>> = std::sync::Mutex::new(Vec::new());
+    let mut seen = SEEN.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+    if !seen.contains(&step) {
+        seen.push(step);
+        drop(seen);
+        line(Instant::now(), step);
+    }
+}
+
+/// `f` timed as `step`: a line at its end with how long it took.
+pub fn span<T>(step: &str, f: impl FnOnce() -> T) -> T {
+    if !on() {
+        return f();
+    }
+    let t = Instant::now();
+    let r = f();
+    took(step, t.elapsed());
+    r
+}
+
+/// `step` took `d`, ending now (timed elsewhere: on its thread).
+pub fn took(step: &str, d: Duration) {
+    if on() {
+        line(
+            Instant::now(),
+            &format!("{step}: {:.1} ms", d.as_secs_f64() * 1000.0),
+        );
+    }
+}
+
+/// Whether the timeline is on and its first [`WINDOW_S`] seconds still
+/// are (what is logged then alone: each image decoded).
+pub fn early() -> bool {
+    in_window()
+}
+
+/// Whether the first [`WINDOW_S`] seconds are still on.
+fn in_window() -> bool {
+    on() && ms() < WINDOW_S * 1000.0
+}
+
+thread_local! {
+    /// The parts of the frame or turn under way, in their order, summed by
+    /// name.
+    static PARTS: RefCell<Vec<(&'static str, f64)>> = const { RefCell::new(Vec::new()) };
+}
+
+/// `f` timed as part `name` of the frame or turn under way, within the
+/// first [`WINDOW_S`] seconds.
+pub fn part<T>(name: &'static str, f: impl FnOnce() -> T) -> T {
+    if !in_window() {
+        return f();
+    }
+    let t = Instant::now();
+    let r = f();
+    let ms = t.elapsed().as_secs_f64() * 1000.0;
+    PARTS.with_borrow_mut(|p| match p.iter_mut().find(|(n, _)| *n == name) {
+        Some((_, m)) => *m += ms,
+        None => p.push((name, ms)),
+    });
+    r
+}
+
+/// The frame or turn (`kind`) that began at `started` is over: logged
+/// with its parts where it took longer than [`LONG_MS`] within the first
+/// [`WINDOW_S`] seconds; its parts forgotten.
+pub fn end(kind: &str, started: Instant) {
+    if !on() {
+        return;
+    }
+    let parts = PARTS.with_borrow_mut(std::mem::take);
+    if !in_window() {
+        return;
+    }
+    let total = started.elapsed().as_secs_f64() * 1000.0;
+    if total <= LONG_MS {
+        return;
+    }
+    let mut shown: Vec<String> = parts
+        .iter()
+        .filter(|(_, ms)| *ms >= 0.5)
+        .map(|(n, ms)| format!("{n} {ms:.1}"))
+        .collect();
+    let counted: f64 = parts.iter().map(|(_, ms)| ms).sum();
+    if total - counted >= 0.5 {
+        shown.push(format!("other {:.1}", total - counted));
+    }
+    line(
+        Instant::now(),
+        &format!("long {kind}: {total:.1} ms ({})", shown.join(", ")),
+    );
+}
+
+/// How long ago the process started, as the system says (`None` where it
+/// does not).
+fn process_age() -> Option<Duration> {
+    let started = process_start()?;
+    std::time::SystemTime::now().duration_since(started).ok()
+}
+
+/// When the process was made (macOS: its creation, `proc_pidinfo`).
+#[cfg(target_os = "macos")]
+fn process_start() -> Option<std::time::SystemTime> {
+    // SAFETY: `info` is a plain C struct, zeroed, and the call writes at
+    // most `size` bytes into it.
+    let (n, info) = unsafe {
+        let mut info: libc::proc_bsdinfo = std::mem::zeroed();
+        let size = std::mem::size_of::<libc::proc_bsdinfo>() as libc::c_int;
+        let n = libc::proc_pidinfo(
+            libc::getpid(),
+            libc::PROC_PIDTBSDINFO,
+            0,
+            (&raw mut info).cast(),
+            size,
+        );
+        (n == size, info)
+    };
+    n.then(|| {
+        std::time::UNIX_EPOCH
+            + Duration::from_secs(info.pbi_start_tvsec)
+            + Duration::from_micros(info.pbi_start_tvusec)
+    })
+}
+
+/// When the process was made (Linux: `/proc/self/stat`'s start in clock
+/// ticks after the boot, against `/proc/uptime`; a hundredth of a second
+/// at best).
+#[cfg(target_os = "linux")]
+fn process_start() -> Option<std::time::SystemTime> {
+    let stat = std::fs::read_to_string("/proc/self/stat").ok()?;
+    // The fields after the command's name, which is in parentheses.
+    let after = &stat[stat.rfind(')')? + 2..];
+    // Field 22 of the whole line, the 20th after the name.
+    let ticks: f64 = after.split_whitespace().nth(19)?.parse().ok()?;
+    let uptime: f64 = std::fs::read_to_string("/proc/uptime")
+        .ok()?
+        .split_whitespace()
+        .next()?
+        .parse()
+        .ok()?;
+    // SAFETY: a plain query.
+    let hz = unsafe { libc::sysconf(libc::_SC_CLK_TCK) };
+    if hz <= 0 {
+        return None;
+    }
+    let age = uptime - ticks / hz as f64;
+    (age >= 0.0).then(|| std::time::SystemTime::now() - Duration::from_secs_f64(age))
+}
+
+/// When the process was made (Windows: `GetProcessTimes`' creation).
+#[cfg(windows)]
+fn process_start() -> Option<std::time::SystemTime> {
+    use windows_sys::Win32::Foundation::FILETIME;
+    use windows_sys::Win32::System::Threading::{GetCurrentProcess, GetProcessTimes};
+    let zero = FILETIME {
+        dwLowDateTime: 0,
+        dwHighDateTime: 0,
+    };
+    let (mut created, mut exited, mut kernel, mut user) = (zero, zero, zero, zero);
+    // SAFETY: the process's own pseudo handle and four writable FILETIMEs.
+    let ok = unsafe {
+        GetProcessTimes(
+            GetCurrentProcess(),
+            &mut created,
+            &mut exited,
+            &mut kernel,
+            &mut user,
+        )
+    };
+    if ok == 0 {
+        return None;
+    }
+    // 100 ns intervals since 1601-01-01.
+    let t = (u64::from(created.dwHighDateTime) << 32) | u64::from(created.dwLowDateTime);
+    const TO_UNIX: u64 = 116_444_736_000_000_000;
+    let since_unix = t.checked_sub(TO_UNIX)?;
+    Some(std::time::UNIX_EPOCH + Duration::from_nanos(since_unix * 100))
+}
+
+#[cfg(not(any(target_os = "macos", target_os = "linux", windows)))]
+fn process_start() -> Option<std::time::SystemTime> {
+    None
+}

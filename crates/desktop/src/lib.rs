@@ -61,6 +61,7 @@ pub mod share;
 pub mod shell;
 pub mod songs;
 pub mod sources;
+pub mod start_log;
 pub mod store;
 pub mod studio;
 #[cfg(feature = "video")]
@@ -279,11 +280,113 @@ pub fn run() {
     // The player's own run: its folders the platform's where no
     // `DDI_HOME` moves them (a test's, an example's never are).
     paths::players_run();
+    // `DDI_START_LOG=1`: the start's timeline from here (`start_log`).
+    start_log::init();
     // The importer staged beside the app kept while it runs (a rebuild's
     // pruning leaves it).
     #[cfg(danoni_importer)]
-    danoni::hold_staged();
+    start_log::span("importer's staged bundle held", danoni::hold_staged);
     let args: Vec<String> = std::env::args().skip(1).collect();
+    let Some(Prepared {
+        mut shell,
+        probe,
+        fake_pad,
+    }) = prepare(&args)
+    else {
+        return;
+    };
+    let event_loop = match start_log::span("event loop made", || {
+        let mut builder = winit::event_loop::EventLoop::builder();
+        // TESTING ONLY, `DDI_START_UNFOCUSED=1` (`start_log::unfocused`):
+        // the app neither activated nor its window made key, so that a
+        // measured start takes no focus from the person at the machine.
+        #[cfg(target_os = "macos")]
+        if start_log::unfocused() {
+            use winit::platform::macos::EventLoopBuilderExtMacOS;
+            builder.with_activate_ignoring_other_apps(false);
+        }
+        builder.build()
+    }) {
+        Ok(l) => l,
+        Err(e) => {
+            eprintln!("no event loop: {e}");
+            std::process::exit(1);
+        }
+    };
+    // Controllers on their thread, waking the loop with their news; with
+    // `--fake-pad <script>`, a scripted standard pad instead
+    // (`input::script`).
+    let proxy = std::sync::Mutex::new(event_loop.create_proxy());
+    start_beside(
+        &mut shell,
+        std::sync::Arc::new(move || {
+            if let Ok(p) = proxy.lock() {
+                let _ = p.send_event(());
+            }
+        }),
+        fake_pad.as_deref(),
+    );
+    // The lines printed as the game quits; the process ends after them,
+    // its window still open (`Shell::exit`, `quit.rs`).
+    shell.on_exit = Some(Box::new(move |shell: &shell::Shell| report(shell, probe)));
+    start_log::mark("event loop runs");
+    if let Err(e) = event_loop.run_app(&mut shell) {
+        eprintln!("event loop: {e}");
+    }
+    let _ = ddi_platform::storage::flush();
+    if let Some(e) = &shell.error {
+        eprintln!("{e}");
+        std::process::exit(1);
+    }
+    // The loop ended without the shell's quit.
+    if let Some(last) = shell.on_exit.take() {
+        last(&shell);
+    }
+}
+
+/// A timed run's samples of the audio clock: its thread and its stop.
+pub type Probe = Option<(
+    std::sync::Arc<std::sync::atomic::AtomicBool>,
+    std::thread::JoinHandle<Vec<ddi_platform::ClockSample>>,
+)>;
+
+/// What [`prepare`] made for the window's run.
+pub struct Prepared {
+    /// The shell, its screens built, its window not made yet.
+    pub shell: shell::Shell,
+    /// A timed run's samples of the audio clock (`--seconds`).
+    pub probe: Probe,
+    /// `--fake-pad`'s script.
+    pub fake_pad: Option<String>,
+}
+
+/// What the window's loop has beside it from its start, woken by `wake`:
+/// a play's song read, the library's scan (its cache's list first, on its
+/// thread) and the controllers' thread (`fake`: `--fake-pad`'s script).
+pub fn start_beside(
+    shell: &mut shell::Shell,
+    wake: std::sync::Arc<dyn Fn() + Send + Sync>,
+    fake: Option<&str>,
+) {
+    // A song read for a play, its pictures: the loop wakes.
+    shell.play.wake = Some(wake.clone());
+    if let Some(songs) = &shell.songs {
+        start_log::span("library's scan started", || songs.start(wake.clone()));
+    }
+    start_log::span("controllers' thread started", || {
+        shell
+            .input
+            .start_pads(Box::new(move || wake()), fake)
+    });
+}
+
+/// Everything the window's run does before its event loop, in order: the
+/// arguments read (and the runs that open no window run and end here),
+/// the data folder's lock, the settings, the library made, the shell and
+/// its screens built. `None`: the run is over (it printed why). The
+/// start's measurements run it too (`examples/start_timeline.rs`).
+pub fn prepare(args: &[String]) -> Option<Prepared> {
+    let args = args.to_vec();
     let a = args::Args(&args);
     #[cfg(windows)]
     if !args.is_empty() {
@@ -293,7 +396,7 @@ pub fn run() {
         Ok(r) => r,
         Err(e) => {
             eprintln!("CPU: {e}");
-            return;
+            return None;
         }
     };
     if a.has("--danoni-bundle-info") {
@@ -303,7 +406,7 @@ pub fn run() {
         let mut info = serde_json::json!({"enabled":false});
         info["iconVariant"] = env!("DDI_ICON_VARIANT").into();
         println!("{info}");
-        return;
+        return None;
     }
     if a.has("--danoni-importer-check") {
         // The importer's cache folder in use by this run: an app open on
@@ -327,7 +430,7 @@ pub fn run() {
             std::process::exit(2);
         }
         #[cfg(danoni_importer)]
-        return;
+        return None;
     }
     if a.has("--source-check") {
         // The plugins' caches in use by this run's plugins: an app open on
@@ -340,7 +443,7 @@ pub fn run() {
     // it. A run without a window takes none and may run beside the app,
     // so it reads the settings and never writes them.
     let utility = instance::utility(&args);
-    instance::start(&args);
+    start_log::span("data folder's lock taken", || instance::start(&args));
     clock::epoch();
     // Announcers' scripts: the clock behind their fuel, and a seed they
     // cannot know for their tables' hashing.
@@ -371,15 +474,30 @@ pub fn run() {
             }
         }
         None => {
-            store::install();
+            start_log::span("settings read", store::install);
+            if start_log::on() {
+                start_log::context(
+                    library::all_folders().len(),
+                    library::cache_dir()
+                        .and_then(|d| std::fs::metadata(d.join(library::CACHE_FILE)).ok())
+                        .map(|m| m.len()),
+                    history::plays_dir()
+                        .and_then(|d| std::fs::read_dir(d).ok())
+                        .map(Iterator::count),
+                );
+            }
             // The cache folder kept to its cap, on a thread of its own.
-            cache::start(ddi_ui::state::settings::Settings::load().cache_cap_bytes());
+            start_log::span("cache folder's thread started", || {
+                cache::start(ddi_ui::state::settings::Settings::load().cache_cap_bytes())
+            });
             // Rooms' songs downloaded ahead by a run that ended in its
             // room (a crash, a quit there), and songs fetched then: the
             // folder's one app moves them aside at once and deletes them
             // on the cache's thread.
-            share::clear_stores();
-            sources::clear_store();
+            start_log::span("rooms' and sources' stores moved aside", || {
+                share::clear_stores();
+                sources::clear_store();
+            });
         }
     }
     // DEVELOPMENT TOOL: `--mp-bots …`, simulated players in a private
@@ -627,9 +745,11 @@ pub fn run() {
     // folders: song select, options, the multiplayer's), unless `--sample`
     // asks for the sample data; `--songs <dir>` adds a folder for this run.
     let songs = shell::opens_on_library(&screen, a.has("--sample")).then(|| {
-        songs::Songs::new(a.values("--songs").map(std::path::PathBuf::from).collect())
-            // The song sources, where any is on (`sources`).
-            .with_sources()
+        let songs = start_log::span("library's state made", || {
+            songs::Songs::new(a.values("--songs").map(std::path::PathBuf::from).collect())
+        });
+        // The song sources, where any is on (`sources`).
+        start_log::span("song sources made", || songs.with_sources())
     });
     // A play or a test opened from here: no first start's offer over it.
     if let Some(s) = &songs
@@ -652,8 +772,10 @@ pub fn run() {
         }
     }
     // What an earlier run left half extracted.
-    play::load::clean_stale_parts();
-    let mut shell = shell::Shell::named_with(&screen, volume, songs, true);
+    start_log::span("half-extracted files cleaned", play::load::clean_stale_parts);
+    let mut shell = start_log::span("shell and its screens made", || {
+        shell::Shell::named_with(&screen, volume, songs, true)
+    });
     shell.play.master = volume;
     shell.play.start_when_ready = a.has("--start");
     // `--bias MS`: autoplay presses that late (negative: early), as the
@@ -743,67 +865,16 @@ pub fn run() {
         });
         Some((stop, thread))
     });
-    let event_loop = match winit::event_loop::EventLoop::new() {
-        Ok(l) => l,
-        Err(e) => {
-            eprintln!("no event loop: {e}");
-            std::process::exit(1);
-        }
-    };
-    // Controllers on their thread, waking the loop with their news; with
-    // `--fake-pad <script>`, a scripted standard pad instead
-    // (`input::script`).
-    let proxy = event_loop.create_proxy();
-    {
-        // A song read for a play, its pictures: the loop wakes.
-        let proxy = std::sync::Mutex::new(proxy.clone());
-        shell.play.wake = Some(std::sync::Arc::new(move || {
-            if let Ok(p) = proxy.lock() {
-                let _ = p.send_event(());
-            }
-        }));
-    }
-    if let Some(songs) = &shell.songs {
-        let proxy = std::sync::Mutex::new(proxy.clone());
-        songs.start(std::sync::Arc::new(move || {
-            if let Ok(p) = proxy.lock() {
-                let _ = p.send_event(());
-            }
-        }));
-    }
-    let fake = a.value("--fake-pad").map(str::to_string);
-    shell.input.start_pads(
-        Box::new(move || {
-            let _ = proxy.send_event(());
-        }),
-        fake.as_deref(),
-    );
-    // The lines printed as the game quits; the process ends after them,
-    // its window still open (`Shell::exit`, `quit.rs`).
-    shell.on_exit = Some(Box::new(move |shell: &shell::Shell| report(shell, probe)));
-    if let Err(e) = event_loop.run_app(&mut shell) {
-        eprintln!("event loop: {e}");
-    }
-    let _ = ddi_platform::storage::flush();
-    if let Some(e) = &shell.error {
-        eprintln!("{e}");
-        std::process::exit(1);
-    }
-    // The loop ended without the shell's quit.
-    if let Some(last) = shell.on_exit.take() {
-        last(&shell);
-    }
+    Some(Prepared {
+        shell,
+        probe,
+        fake_pad: a.value("--fake-pad").map(str::to_string),
+    })
 }
 
 /// What a run did, printed as it quits (the summary `--seconds` runs are
 /// read by), with the audio clock's samples of a timed run.
-fn report(
-    shell: &shell::Shell,
-    probe: Option<(
-        std::sync::Arc<std::sync::atomic::AtomicBool>,
-        std::thread::JoinHandle<Vec<ddi_platform::ClockSample>>,
-    )>,
-) {
+fn report(shell: &shell::Shell, probe: Probe) {
     // A play still running when the window closed.
     if let Some(text) = shell.pacing_text() {
         println!("{text}");

@@ -165,7 +165,10 @@ impl Songs {
     pub fn new(extra: Vec<PathBuf>) -> Rc<Songs> {
         // Their noteskins too.
         crate::library::set_extra_folders(&extra);
-        let (plays, rework) = crate::history::open().unzip();
+        let (plays, rework) = crate::start_log::span("play history read", crate::history::open).unzip();
+        if let Some(p) = &plays {
+            crate::start_log::mark(&format!("play history: {} plays", p.history().len()));
+        }
         Rc::new(Songs {
             #[cfg(danoni_importer)]
             imports: RefCell::default(),
@@ -173,15 +176,15 @@ impl Songs {
             plays,
             rework: RefCell::new(rework),
             feed: SharedFeed::default(),
-            hidden: RefCell::new(Hidden::load()),
+            hidden: RefCell::new(crate::start_log::span("songs removed from the list read", Hidden::load)),
             extra: RefCell::new(extra),
             show_from: RefCell::default(),
             wake: RefCell::default(),
             offered: Cell::new(false),
             select_shown: Cell::new(false),
             notices: RefCell::default(),
-            bundled: crate::library::bundled(),
-            place: RefCell::new(MenuPlace::load()),
+            bundled: crate::start_log::span("bundled songs' index read", crate::library::bundled),
+            place: RefCell::new(crate::start_log::span("song list's place read", MenuPlace::load)),
             warm: RefCell::default(),
             history_seen: Cell::new(u64::MAX),
             history_sent: Cell::new(None),
@@ -854,6 +857,7 @@ impl Songs {
                 if let (Some(songs), Some(library)) =
                     (news.songs, self.library.borrow_mut().as_mut())
                 {
+                    crate::start_log::once("importer: its songs listed");
                     library.set_managed(songs);
                     let ids = news.restore.iter().map(String::as_str).collect::<Vec<_>>();
                     if !ids.is_empty()

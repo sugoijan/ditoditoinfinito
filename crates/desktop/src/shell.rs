@@ -312,6 +312,12 @@ pub struct Shell {
     has_focus: bool,
     /// The restore's signals last logged (`DDI_WINDOW_LOG`).
     restore_logged: Option<window_state::restore::Signals>,
+    /// The start's timeline saw everything in (`crate::start_log`).
+    start_settled: bool,
+    /// Offscreen, each frame is drawn again once the images it asked for
+    /// are in (the README's video; on by default); off, as a window's
+    /// frame is drawn (the start's measurements).
+    pub offscreen_waits: bool,
 }
 
 impl Shell {
@@ -351,7 +357,9 @@ impl Shell {
         let sound: SharedPlayer = Rc::new(RefCell::new(match songs {
             // Previews of the library's songs too.
             Some(_) => Player::with(
-                crate::audio::Audio::new(volume),
+                crate::start_log::span("sound device opened", || {
+                    crate::audio::Audio::new(volume)
+                }),
                 crate::library::preview_song,
             ),
             None => Player::new(volume),
@@ -370,7 +378,9 @@ impl Shell {
             play.chart_loaded = Some(Rc::new(move |id, song| songs.chart_loaded(id, song)));
         }
         let ui = if let Some(songs) = songs.as_ref().filter(|_| LIBRARY_SCREENS.contains(&name)) {
-            let (ui, env, look) = library_ui_with(name, fold, sound.clone(), songs, quit);
+            let (ui, env, look) = crate::start_log::span("screens built", || {
+                library_ui_with(name, fold, sound.clone(), songs, quit)
+            });
             // Calibration's menu, opened again when a test leaves.
             {
                 let (songs, sound) = (songs.clone(), sound.clone());
@@ -469,6 +479,8 @@ impl Shell {
             restore_on: None,
             has_focus: false,
             restore_logged: None,
+            start_settled: false,
+            offscreen_waits: true,
             sound,
             input,
             songs,
@@ -611,6 +623,9 @@ impl Shell {
                 attributes = attributes.with_fullscreen(fullscreen.clone());
             }
         }
+        if crate::start_log::unfocused() {
+            attributes = attributes.with_active(false);
+        }
         #[cfg(target_os = "windows")]
         let attributes = {
             use winit::platform::windows::WindowAttributesExtWindows;
@@ -631,8 +646,7 @@ impl Shell {
                 .with_window_icon(window_icon(64))
                 .with_name(APP_ID, APP_ID)
         };
-        let window = event_loop
-            .create_window(attributes)
+        let window = crate::start_log::span("window made", || event_loop.create_window(attributes))
             .map_err(|e| e.to_string())?;
         window_log(|| {
             format!(
@@ -657,12 +671,13 @@ impl Shell {
     fn with_gpu(&mut self, window: Arc<Window>) -> Result<(), String> {
         // The old surface goes before a new one is made on the window.
         self.target = None;
-        let instance = gpu::instance();
-        let surface = instance
-            .create_surface(window.clone())
+        use crate::start_log::span;
+        let instance = span("GPU instance made", gpu::instance);
+        let surface = span("surface made", || instance.create_surface(window.clone()))
             .map_err(|e| e.to_string())?;
-        let adapter = gpu::adapter(&instance, Some(&surface)).ok_or("no GPU adapter")?;
-        let (device, queue) = gpu::device(&adapter)?;
+        let adapter = span("GPU adapter found", || gpu::adapter(&instance, Some(&surface)))
+            .ok_or("no GPU adapter")?;
+        let (device, queue) = span("GPU device made", || gpu::device(&adapter))?;
         let caps = surface.get_capabilities(&adapter);
         let format = gpu::plain_format(&caps.formats).ok_or("no surface format")?;
         let size = window.inner_size();
@@ -689,7 +704,7 @@ impl Shell {
         if srgb_view {
             config.view_formats = vec![srgb];
         }
-        surface.configure(&device, &config);
+        span("surface configured", || surface.configure(&device, &config));
         self.watch_device(&device);
         self.scale = window.scale_factor();
         self.play.display = display_fingerprint(&window);
@@ -697,7 +712,9 @@ impl Shell {
         self.pacer.set_refresh_hint(self.play.refresh_hint);
         self.play.graphics = format!("{:?}", adapter.get_info().backend);
         crate::online::set_gpu(adapter.get_info().backend);
-        let link = crate::display_link::DisplayLink::new(&window, self.play.refresh_hint);
+        let link = span("display link made", || {
+            crate::display_link::DisplayLink::new(&window, self.play.refresh_hint)
+        });
         if let Some(l) = &link {
             l.run(self.play_on);
         }
@@ -715,12 +732,13 @@ impl Shell {
                 self.pacer.in_flight(),
             )];
         }
+        let gpu = span("painter and fonts made", || Gpu::new(device, queue, format));
         self.target = Some(Target::Window(Surface {
             link,
             window,
             surface,
             config,
-            gpu: Gpu::new(device, queue, format),
+            gpu,
             formats: crate::play::view::Formats::of(format, srgb_view),
             modes: caps.present_modes,
         }));
@@ -1253,6 +1271,13 @@ impl Shell {
     }
 
     fn redraw(&mut self) {
+        let started = Instant::now();
+        self.redraw_inner();
+        crate::start_log::end("frame", started);
+        self.note_start();
+    }
+
+    fn redraw_inner(&mut self) {
         self.pending = false;
         if self.occluded {
             self.occluded_skips += 1;
@@ -1280,14 +1305,14 @@ impl Shell {
                 crate::clock::now_ms(),
             );
         });
-        self.ui.update(dt);
+        crate::start_log::part("update", || self.ui.update(dt));
         let r = self.ui.take_requests();
-        self.run(r);
+        crate::start_log::part("requests", || self.run(r));
         let Some(s) = self.target.as_mut().and_then(Target::window_mut) else {
             return;
         };
         let acquire = crate::clock::now().0;
-        let frame = match s.surface.get_current_texture() {
+        let frame = match crate::start_log::part("acquire", || s.surface.get_current_texture()) {
             wgpu::CurrentSurfaceTexture::Success(f) => f,
             wgpu::CurrentSurfaceTexture::Suboptimal(f) => {
                 s.surface.configure(&s.gpu.device, &s.config);
@@ -1301,6 +1326,11 @@ impl Shell {
             // looked at again soon; the pacing's report starts with the
             // first frame presented.
             wgpu::CurrentSurfaceTexture::Occluded => {
+                if crate::start_log::early() && self.frames == 0 {
+                    crate::start_log::once(
+                        "no frame from the surface yet (the window not shown): asked again every 50 ms",
+                    );
+                }
                 self.retry_at = Some(Instant::now() + OCCLUDED_RETRY);
                 return;
             }
@@ -1390,7 +1420,7 @@ impl Shell {
         self.loaded = s.gpu.images_ready();
         s.window.pre_present_notify();
         let present = crate::clock::now().0;
-        s.gpu.queue.present(frame);
+        crate::start_log::part("present", || s.gpu.queue.present(frame));
         if paced && let Some(sample) = sample {
             let record = self.pacer.presented(sample, present, crate::clock::now().0);
             if let Some(r) = &mut self.pacing_report {
@@ -1421,13 +1451,17 @@ impl Shell {
         if let Some(songs) = &self.songs {
             // Stale plays worked out again (song select's bests follow
             // in the poll), never during a play.
-            songs.rework(self.play.playing(), !self.play.idle());
+            crate::start_log::part("stale plays", || {
+                songs.rework(self.play.playing(), !self.play.idle())
+            });
             // Nothing new starts in a song source during a play.
             songs.sources_quiet(self.play.playing());
             // Chart ratings, never started during a play.
-            self.ratings
-                .poll(self.play.playing(), songs.wake.borrow().as_ref());
-            songs.poll(&mut self.ui);
+            crate::start_log::part("ratings", || {
+                self.ratings
+                    .poll(self.play.playing(), songs.wake.borrow().as_ref())
+            });
+            crate::start_log::part("library's news", || songs.poll(&mut self.ui));
             // `--edit`: the editor once the library has the song.
             if let Some((env, _)) = &self.theme
                 && let Some((id, chart)) = songs.edit_ready()
@@ -1470,7 +1504,8 @@ impl Shell {
         // The controllers' news (their thread woke the loop): a play's
         // own while it runs, else the menus'.
         let playing = self.play.playing();
-        for edge in self.input.poll(&mut self.ui) {
+        let edges = crate::start_log::part("controllers", || self.input.poll(&mut self.ui));
+        for edge in edges {
             if edge.pressed {
                 self.hide_pointer(true);
             }
@@ -1490,7 +1525,7 @@ impl Shell {
                 self.send(e);
             }
         }
-        self.poll_play();
+        crate::start_log::part("play", || self.poll_play());
         if let Some(settings) = self.input.take_edited()
             && let Some(gpu) = self.gpu_mut()
         {
@@ -1512,7 +1547,7 @@ impl Shell {
             }
         }
         // Sound moves on (a preview settled, decoded, looped).
-        let sound_at = self.sound.borrow_mut().tick();
+        let sound_at = crate::start_log::part("sound", || self.sound.borrow_mut().tick());
         Polled::Wake(sound_at.into_iter().chain(studio_at).min())
     }
 
@@ -1966,13 +2001,17 @@ impl ApplicationHandler for Shell {
         if self.target.is_some() {
             return;
         }
-        if let Err(e) = self.open(event_loop) {
+        crate::start_log::mark("the loop's first resume: the window is made");
+        if let Err(e) = crate::start_log::span("window and its GPU ready", || self.open(event_loop)) {
             self.error = Some(e);
             event_loop.exit();
         }
         // After the app is up: keys' own times (macOS), and ⌘Q and the
         // Dock's Quit quitting as the start menu's Quit does.
-        self.input.monitored = crate::keyboard::monitor::install();
+        self.input.monitored = crate::start_log::span(
+            "keys' own times and Quit routed",
+            crate::keyboard::monitor::install,
+        );
         crate::quit::route();
     }
 
@@ -1999,11 +2038,19 @@ impl ApplicationHandler for Shell {
             }
             WindowEvent::Focused(f) => {
                 window_log(|| format!("focused {f}"));
+                if f {
+                    crate::start_log::once("window focused");
+                }
                 self.has_focus = f;
                 self.focused(f);
             }
             WindowEvent::Occluded(o) => {
                 window_log(|| format!("occluded {o}"));
+                crate::start_log::once(if o {
+                    "window occluded"
+                } else {
+                    "window shown (not occluded)"
+                });
                 // A play stops when its window stays hidden, as the web's
                 // does with its page (its frames stop); a moment hidden
                 // (a fullscreen Space's transition) does not stop it.
@@ -2212,6 +2259,17 @@ impl ApplicationHandler for Shell {
     }
 
     fn about_to_wait(&mut self, event_loop: &ActiveEventLoop) {
+        let started = Instant::now();
+        self.turn(event_loop);
+        crate::start_log::end("turn of the loop", started);
+        self.note_start();
+    }
+}
+
+impl Shell {
+    /// A turn of the loop, between its events and its sleep
+    /// ([`ApplicationHandler::about_to_wait`]).
+    fn turn(&mut self, event_loop: &ActiveEventLoop) {
         crate::app_menu::follow_language();
         // The app menu's Settings… (⌘,): enabled where the screen up may
         // open them, carried out as the screen's own button would (asked
@@ -2248,7 +2306,7 @@ impl ApplicationHandler for Shell {
         // The window's display and the sound device looked at again: a
         // window's alone (offscreen, the frames run on a fixed clock with
         // no device to change under them).
-        let watch_at = self.watch_devices();
+        let watch_at = crate::start_log::part("devices looked at", || self.watch_devices());
         if let Some(limit) = self.quit_after {
             if self.start.elapsed().as_secs_f64() >= limit {
                 self.request_quit();
@@ -2289,7 +2347,7 @@ impl ApplicationHandler for Shell {
         // (review 2026-11-22, room-client 4), looked at again soon.
         let leaving_at = crate::online::drive_leaving()
             .then(|| Instant::now() + std::time::Duration::from_millis(100));
-        let window_at = self.write_window(false);
+        let window_at = crate::start_log::part("window's place kept", || self.write_window(false));
         let restore_at = self.drive_restore();
         if let Some(at) = wake
             .into_iter()
@@ -2546,7 +2604,10 @@ pub fn system_languages() -> Vec<String> {
 /// The theme's look, its environment (motion reduced as the settings
 /// say) and a UI for its screens.
 fn theme_base(fold: FoldFn) -> (Ui, ThemeEnv, Rc<ddi_theme::Infinito>) {
-    let look = Rc::new(ddi_theme::Infinito::new());
+    let look = Rc::new(crate::start_log::span(
+        "theme's look made",
+        ddi_theme::Infinito::new,
+    ));
     let mut env = ThemeEnv::new(look.clone(), fold);
     env.platform = theme_screens::data::Platform::Desktop;
     let settings = ddi_ui::state::settings::Settings::load();
@@ -2742,6 +2803,51 @@ fn title_screen(
     )
 }
 
+impl Shell {
+    /// The start's timeline (`DDI_START_LOG=1`, `crate::start_log`): the
+    /// first frame, the first with all its images, the screens at rest,
+    /// the library's first list, and "settled" once all of them are, with
+    /// no skin, image or sound still loading for the screen up.
+    fn note_start(&mut self) {
+        use crate::start_log::once;
+        if self.start_settled || !crate::start_log::on() {
+            return;
+        }
+        if self.frames == 0 {
+            return;
+        }
+        once(match self.target {
+            Some(Target::Offscreen(_)) => "first frame drawn (offscreen)",
+            _ => "first frame presented",
+        });
+        let images = self.target.as_ref().is_some_and(|t| !t.gpu().loading());
+        if images {
+            once("first frame drawn with every image it asked for");
+        }
+        let at_rest = self.ui.settled();
+        if at_rest {
+            once("screens at rest (no screen in a transition)");
+        }
+        let listed = match &self.songs {
+            None => true,
+            Some(s) => s
+                .library
+                .borrow()
+                .as_ref()
+                .is_some_and(|l| l.from_cache || !l.scanning),
+        };
+        let skin = !self
+            .target
+            .as_ref()
+            .is_some_and(|t| t.gpu().field.reading());
+        let sound = !self.sound.borrow().loading();
+        if images && at_rest && listed && skin && sound {
+            self.start_settled = true;
+            once("settled: the screen at rest with its images, the library listed, no skin or sound loading");
+        }
+    }
+}
+
 /// Driving the shell with no window and no event loop, frame by frame on
 /// a clock the caller runs (the README's video, `examples/screenshot.rs`):
 /// the same polls as the loop's and the same drawing as a window's frame,
@@ -2831,12 +2937,27 @@ impl Shell {
         dt: f32,
         read: bool,
     ) -> Option<Vec<u8>> {
+        let started = Instant::now();
+        let pixels = self.offscreen_frame_inner(clock, now, dt, read);
+        crate::start_log::end("frame (offscreen)", started);
+        self.note_start();
+        pixels
+    }
+
+    fn offscreen_frame_inner(
+        &mut self,
+        clock: f64,
+        now: ddi_platform::HostTime,
+        dt: f32,
+        read: bool,
+    ) -> Option<Vec<u8>> {
         self.ui.set_clock(clock);
         self.ui.set_wall_ms((clock * 1000.0).max(0.0) as u64);
-        self.ui.update(dt);
+        crate::start_log::part("update", || self.ui.update(dt));
         let r = self.ui.take_requests();
-        self.run(r);
+        crate::start_log::part("requests", || self.run(r));
         let env = self.theme.as_ref().map(|(e, _)| e.clone());
+        let waits = self.offscreen_waits;
         let Some(Target::Offscreen(o)) = self.target.as_mut() else {
             return None;
         };
@@ -2882,8 +3003,9 @@ impl Shell {
             }
             o.gpu.draw(&mut self.ui, &o.plain, size);
             // Drawn again with the images it asked for, never with their
-            // placeholders.
-            if o.gpu.loading() {
+            // placeholders (but where it is drawn as a window's frame,
+            // the start's measurements).
+            if waits && o.gpu.loading() {
                 o.gpu.wait_images();
                 self.ui.update(0.0);
                 o.gpu.draw(&mut self.ui, &o.plain, size);
@@ -2891,6 +3013,12 @@ impl Shell {
             self.play.release_picture(&mut o.gpu.painter, &o.gpu.device);
         }
         let pixels = read.then(|| gpu::read_rgba(&o.gpu.device, &o.gpu.queue, &o.texture));
+        // As a window's present: the frame's work done.
+        if !waits {
+            crate::start_log::part("present", || {
+                let _ = o.gpu.device.poll(wgpu::PollType::wait_indefinitely());
+            });
+        }
         self.frames += 1;
         self.sync_play_mode();
         let r = self.ui.take_requests();

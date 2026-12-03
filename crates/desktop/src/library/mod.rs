@@ -1389,7 +1389,9 @@ impl Library {
             .spawn(move || {
                 let stale = || current.load(Ordering::SeqCst) != generation;
                 let start = Instant::now();
-                let cache = cache_path.as_deref().and_then(load_cache);
+                let cache = crate::start_log::span("library: its cache read", || {
+                    cache_path.as_deref().and_then(load_cache)
+                });
                 if listed_first && let Some(c) = &cache {
                     // Only the folders listed now.
                     let roots: Vec<CachedRoot> = c
@@ -1401,23 +1403,37 @@ impl Library {
                     let mut r = Report::default();
                     let songs = first_wins(&roots, &mut r);
                     let ms = start.elapsed().as_secs_f64() * 1000.0;
+                    crate::start_log::took(
+                        &format!("library: {} songs listed from its cache", songs.len()),
+                        start.elapsed(),
+                    );
                     if tx.send((generation, News::Cached(songs, ms))).is_err() {
                         return;
                     }
                     wake();
                 }
+                let scan = Instant::now();
                 let Ok((songs, mut report, kept)) =
                     scan_all(&folders, cache.as_ref(), &force, &stale)
                 else {
                     return;
                 };
                 report.ms = start.elapsed().as_secs_f64() * 1000.0;
+                crate::start_log::took(
+                    &format!(
+                        "library: {} songs scanned, {} parsed, {} from the cache",
+                        songs.len(),
+                        report.parsed,
+                        report.reused
+                    ),
+                    scan.elapsed(),
+                );
                 if let Some(p) = &cache_path {
                     let _saving = SAVING.lock();
                     if stale() {
                         return;
                     }
-                    save_cache(p, &kept);
+                    crate::start_log::span("library: its cache written", || save_cache(p, &kept));
                 }
                 let _ = tx.send((generation, News::Scanned(songs, report)));
                 wake();
@@ -1437,6 +1453,7 @@ impl Library {
             }
             match news {
                 News::Cached(songs, ms) => {
+                    crate::start_log::once("library: its cache's list taken by the window's thread");
                     // A scan done first keeps its newer list.
                     if self.scanning {
                         self.folder_songs = songs;
@@ -1446,6 +1463,7 @@ impl Library {
                     }
                 }
                 News::Scanned(songs, mut report) => {
+                    crate::start_log::once("library: its scan's list taken by the window's thread");
                     self.folder_songs = songs;
                     report.cached_ms = self.cached_ms;
                     self.report = report;

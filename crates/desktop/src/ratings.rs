@@ -33,6 +33,7 @@ impl Ratings {
         let Some(job) = ratings::next() else {
             return;
         };
+        crate::start_log::once("chart ratings: the first song to rate handed to its thread");
         let (tx, _) = self.worker.get_or_insert_with(|| spawn(wake.cloned()));
         if let Err(e) = tx.send(job) {
             // The thread is gone: nothing more is rated this run.

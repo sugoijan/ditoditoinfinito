@@ -13,6 +13,15 @@ fn main() {
     println!("cargo:rustc-check-cfg=cfg(ddi_icon_dev)");
     let icon_variant = ddi_icon::Variant::for_build().expect("icon variant");
     println!("cargo:rustc-env=DDI_ICON_VARIANT={}", icon_variant.name());
+    // The build's profile by its folder's name (`debug`, `desktop`…), for
+    // the start's timeline (`src/start_log.rs`).
+    let out = PathBuf::from(env::var_os("OUT_DIR").unwrap());
+    println!(
+        "cargo:rustc-env=DDI_BUILD_PROFILE={}",
+        profile_dir(&out)
+            .file_name()
+            .map_or_else(String::new, |n| n.to_string_lossy().into_owned())
+    );
     if icon_variant == ddi_icon::Variant::Dev {
         println!("cargo:rustc-cfg=ddi_icon_dev");
     }

@@ -55,9 +55,17 @@ impl Loader {
                             };
                             // A decoder that panics fails the image (its
                             // placeholder stays) and the thread goes on.
+                            let t = std::time::Instant::now();
                             let image = std::panic::catch_unwind(|| decode(&source, side))
                                 .ok()
                                 .flatten();
+                            // The start's timeline: each image decoded early.
+                            if crate::start_log::early() {
+                                crate::start_log::took(
+                                    &format!("image decoded: {source} ({side} px)"),
+                                    t.elapsed(),
+                                );
+                            }
                             if done.send((id, image)).is_err() {
                                 return;
                             }
