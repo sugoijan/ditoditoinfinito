@@ -44,6 +44,9 @@ pub struct StartScreen {
     background_animating: bool,
     /// The title stands in place on the first entrance ([`Self::in_place`]).
     in_place: bool,
+    /// Where the first choice lands, for a shell's loader bar
+    /// ([`Screen::loader_place`]).
+    first_choice: Option<[f32; 3]>,
     /// What the debug state was last told: the hints' keys (`None`: the
     /// keyboard's) and the compact layout.
     published: Option<(Option<[String; 2]>, bool)>,
@@ -62,6 +65,7 @@ impl StartScreen {
             background_time: 0.0,
             background_animating: false,
             in_place: false,
+            first_choice: None,
             published: None,
         }
     }
@@ -71,8 +75,9 @@ impl StartScreen {
         self
     }
 
-    /// `yes`: the screen comes up under the web page's loader, which
-    /// shows the title where this screen's lands, so the title stands
+    /// `yes`: the screen comes up under a loader (the web page's, which
+    /// shows the title where this screen's lands; desktop's, which is
+    /// this screen with its choices held), so the title stands
     /// in place from the first frame rather than sliding in from the
     /// top; its entrance is kept for the next times (the screen coming
     /// back from another). The choices still come in from below.
@@ -169,6 +174,11 @@ impl StartScreen {
         }
         call(&mut title, "xy", &[w / 2.0, top + title_height / 2.0]);
         children.push(title);
+        self.first_choice = Some([
+            w / 2.0 * zoom,
+            (top + header + row / 2.0) * zoom,
+            width * zoom,
+        ]);
         let mut choices = Vec::new();
         for (i, (id, label, component)) in entries.iter().enumerate() {
             choices.push(env.component(
@@ -248,6 +258,12 @@ impl StartScreen {
 impl Screen for StartScreen {
     fn defer_initial_focus(&self) -> bool {
         true
+    }
+
+    /// A shell's loader bar where the first choice lands (the web's
+    /// loader draws its own there, `site/boot.js`).
+    fn loader_place(&self) -> Option<[f32; 3]> {
+        self.first_choice
     }
 
     /// Its Settings choice.

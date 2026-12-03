@@ -54,6 +54,8 @@ fn main() {
     let Some(Prepared { mut shell, .. }) = ddi_desktop::prepare(&args) else {
         return;
     };
+    // The fonts' thread, as the app's run starts it after its settings.
+    ddi_desktop::fonts::start(ddi_l10n::current());
     let woke = Arc::new(AtomicBool::new(false));
     {
         let woke = woke.clone();

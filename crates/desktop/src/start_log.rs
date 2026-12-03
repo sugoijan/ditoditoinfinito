@@ -152,20 +152,25 @@ fn seen_before() -> Option<bool> {
     Some(false)
 }
 
-/// Where the times count from: the process's start where the system
-/// gives it, else the first call.
+/// Where the times count from: `main` (round DS-A, phase 2). Under
+/// `cargo run` the process's start is cargo's (it replaces itself with
+/// the game), so a time from it counts cargo's check and any compile; the
+/// first line says how long the process ran before `main` instead.
 fn origin() -> (Instant, &'static str) {
     *ORIGIN.get_or_init(|| {
         let now = Instant::now();
-        match process_age() {
-            // A process paused in a debugger for long, or a clock set
-            // back: counted from here.
-            Some(age) if age < Duration::from_secs(600) => (
-                now.checked_sub(age).unwrap_or(now),
-                "the process's start",
+        let before = match process_age() {
+            Some(age) if age >= Duration::from_millis(50) => format!(
+                "main, {:.0} ms after the process started (whatever ran in this process before the game: under `cargo run`, cargo's own work and any compile)",
+                age.as_secs_f64() * 1000.0
             ),
-            _ => (now, "main"),
-        }
+            Some(age) => format!(
+                "main, {:.1} ms after the process started",
+                age.as_secs_f64() * 1000.0
+            ),
+            None => "main (the process's start unknown)".to_string(),
+        };
+        (now, Box::leak(before.into_boxed_str()))
     })
 }
 
@@ -202,7 +207,9 @@ pub fn once(step: &'static str) {
         return;
     }
     static SEEN: std::sync::Mutex<Vec<&'static str>> = std::sync::Mutex::new(Vec::new());
-    let mut seen = SEEN.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+    let mut seen = SEEN
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
     if !seen.contains(&step) {
         seen.push(step);
         drop(seen);

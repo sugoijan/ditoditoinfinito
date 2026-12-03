@@ -976,6 +976,16 @@ fn plays_are_imported_from_the_history_row_inside_the_press() {
         m.action("history.export", 2),
         super::options_model::Act::Confirm(Reset::History)
     );
+    // While the history is still being read (desktop's start): said, and
+    // nothing offered, Re-judge neither.
+    m.world.reading_plays = true;
+    assert_eq!(row(&m).note, "reading the play history…");
+    assert_eq!(row(&m).kind, super::data::OptionKind::Actions(vec![]));
+    assert_eq!(
+        m.action("history.export", 0),
+        super::options_model::Act::Nothing
+    );
+    assert_eq!(m.action("rejudge", 0), super::options_model::Act::Nothing);
 }
 
 #[test]

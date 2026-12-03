@@ -302,6 +302,13 @@ pub trait Screen {
         false
     }
 
+    /// Where a shell's loader bar goes over this screen, in the screen's
+    /// virtual pixels: its center and width (`None`: the middle of the
+    /// screen; the start menu's is where its first choice lands).
+    fn loader_place(&self) -> Option<[f32; 3]> {
+        None
+    }
+
     /// What the first press focuses on a screen that defers its focus
     /// ([`Screen::defer_initial_focus`]), where it is not the first shown
     /// control (the multiplayer home's first entry that opens something,

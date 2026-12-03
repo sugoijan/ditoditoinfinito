@@ -1126,6 +1126,9 @@ options-history-import = Import…
 options-history-reset = Reset
 options-history-importing = importing plays…
 options-history-none = no plays kept yet
+# The play history's rows while it is still being read at the app's
+# start (desktop): nothing is offered until it is in.
+options-history-reading = reading the play history…
 
 # Variables:
 #   $count (Number) - plays kept

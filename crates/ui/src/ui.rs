@@ -328,6 +328,9 @@ pub struct Ui {
     /// ([`Ui::hold_entrances`]), and one has.
     hold_entrances: bool,
     held: bool,
+    /// A shell's loader bar over the screens: its progress and opacity
+    /// ([`Ui::set_loader_bar`]).
+    loader_bar: Option<(f32, f32)>,
     input_time: Option<f64>,
     active_time: f64,
     active_animating: bool,
@@ -417,6 +420,7 @@ impl Ui {
             wall_ms: None,
             hold_entrances: false,
             held: false,
+            loader_bar: None,
             input_time: None,
             active_time: 0.0,
             active_animating: false,
@@ -908,6 +912,23 @@ impl Ui {
     /// under it.
     pub fn hold_entrances(&mut self, yes: bool) {
         self.hold_entrances = yes;
+    }
+
+    /// A shell's loader bar over the screens while it readies the first
+    /// (desktop's window, round DS-A): `progress` done, 0 to 1, at
+    /// `alpha`; `None` draws none. Placed where the top screen says
+    /// ([`Screen::loader_place`]), drawn by the look
+    /// ([`Look::loader_bar`](crate::look::Look::loader_bar)).
+    pub fn set_loader_bar(&mut self, bar: Option<(f32, f32)>) {
+        if self.loader_bar != bar {
+            self.loader_bar = bar;
+            self.touch();
+        }
+    }
+
+    /// The loader's bar as set ([`Ui::set_loader_bar`]).
+    pub fn loader_bar(&self) -> Option<(f32, f32)> {
+        self.loader_bar
     }
 
     /// Whether entrances are held for [`Ui::reveal`].
@@ -1464,6 +1485,44 @@ impl Ui {
             .and_then(|l| l.screen.presentation())
     }
 
+    /// The loader's bar ([`Ui::set_loader_bar`]) over every layer.
+    fn draw_loader_bar(&self, view: &View, transform: Affine, out: &mut Vec<Drawn>) {
+        let Some((progress, alpha)) = self.loader_bar.filter(|b| b.1 > 0.0) else {
+            return;
+        };
+        let Some(p) = self.decoration_presentation() else {
+            return;
+        };
+        let place = self
+            .layers
+            .last()
+            .and_then(|l| l.screen.loader_place())
+            .unwrap_or_else(|| {
+                let [w, h] = [self.viewport.screen.width, self.viewport.screen.height];
+                [w / 2.0, h / 2.0, (w - 32.0).min(380.0)]
+            });
+        let bar = crate::look::LoaderBar {
+            width: place[2],
+            progress: progress.clamp(0.0, 1.0),
+            seconds: if p.reduced_motion {
+                0.0
+            } else {
+                self.active_time
+            },
+        };
+        let Some(mut art) = p.look.loader_bar(&bar) else {
+            return;
+        };
+        art.set_position([place[0], place[1], 0.0]);
+        art.draw_in(
+            view,
+            transform,
+            [1.0, 1.0, 1.0, alpha],
+            [1.0, 1.0, 1.0, 0.0],
+            out,
+        );
+    }
+
     fn draw_pointer(
         &mut self,
         view: &View,
@@ -1627,6 +1686,7 @@ impl Ui {
                 self.out.push(UiRequest::SetImeCursorArea(css));
             }
         }
+        self.draw_loader_bar(&view, base, &mut out);
         let pointer_animating = self.draw_pointer(&view, base, measure, &mut out);
         self.active_animating = active_animating || pointer_animating;
         self.dirty = false;

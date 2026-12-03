@@ -18,8 +18,8 @@ use std::time::{Duration, Instant};
 use ddi_chart::{ChartDigest, Song};
 use ddi_platform::history::{PlayStore, Reply};
 use ddi_ui::state::history::{
-    FOCUS_STEP_MS, ImportReport, PASS_STEP_MS, PlayImport, PlaySummary, Plays, REWORK_BATCH,
-    ReworkStep, Reworked, Reworker, rework_entries,
+    FOCUS_STEP_MS, History, ImportReport, PASS_STEP_MS, PlayImport, PlaySummary, Plays,
+    REWORK_BATCH, ReworkStep, Reworked, Reworker, rework_entries,
 };
 
 use crate::plays::FilePlayStore;
@@ -91,8 +91,8 @@ pub fn move_plays(old: &Path, new: &Path) -> std::io::Result<Moved> {
     Ok(m)
 }
 
-/// The history, loaded (the file store answers at once), and what works
-/// its stale plays out again.
+/// The history, read on a thread ([`poll`] takes it), and what works its
+/// stale plays out again.
 pub fn open() -> Option<(Rc<Plays>, Rework)> {
     let dir = plays_dir()?;
     // Linux's config and data folders differ: plays move before anything
@@ -119,16 +119,128 @@ pub fn open() -> Option<(Rc<Plays>, Rework)> {
     }
     let store = FilePlayStore::new(dir);
     let rework = Rework::new(store.clone());
-    let plays = Plays::new(Rc::new(store));
-    plays.load(|r| {
-        if let Err(e) = r {
-            eprintln!("history: {e}");
+    let plays = Plays::new(Rc::new(store.clone()));
+    // The summaries read and parsed on a thread of their own (round
+    // DS-A: a large history on a busy disk must not hold the window
+    // back), taken by the window's thread in `poll` (`Plays::loaded`
+    // false meanwhile: whatever the history decides waits for it).
+    // A run with no window (the tests, the tools) reads it here, as
+    // before: nothing of theirs waits on a thread.
+    let threaded = THREADED
+        .with(|t| t.get())
+        .unwrap_or_else(crate::boot::window_run);
+    if !threaded {
+        plays.load(report);
+        plays.rejudge_asked();
+        return Some((plays, rework));
+    }
+    let (tx, rx) = mpsc::channel();
+    let spawned = std::thread::Builder::new()
+        .name("ddi-history".into())
+        .spawn(move || {
+            let read = crate::start_log::span("play history read (on its thread)", || {
+                let (got, answer) = mpsc::channel();
+                store.summaries(Box::new(move |r| {
+                    let _ = got.send(r);
+                }));
+                answer
+                    .recv()
+                    .unwrap_or_else(|_| Err("no answer".into()))
+                    .map(History::from_summaries)
+            });
+            // TESTS ONLY: the history held back (`crate::boot::hold`).
+            crate::boot::hold::wait(crate::boot::hold::Step::History);
+            let _ = tx.send(read);
+            if let Some(wake) = WAKE.lock().ok().and_then(|w| w.clone()) {
+                wake();
+            }
+        });
+    match spawned {
+        Ok(_) => LOADING.with_borrow_mut(|l| *l = Some((plays.clone(), rx))),
+        Err(_) => {
+            plays.load(report);
+            plays.rejudge_asked();
         }
-    });
+    }
+    Some((plays, rework))
+}
+
+fn report(r: Result<(), String>) {
+    if let Err(e) = r {
+        eprintln!("history: {e}");
+    }
+}
+
+thread_local! {
+    /// TESTS ONLY: whether [`open`] reads on a thread on this thread
+    /// (`None`: the window's run does).
+    static THREADED: std::cell::Cell<Option<bool>> = const { std::cell::Cell::new(None) };
+}
+
+/// TESTS ONLY: [`open`] on this thread reads on its own thread (`true`),
+/// as the window's run does, or here (`false`).
+pub fn set_threaded_for_tests(threaded: Option<bool>) {
+    THREADED.with(|t| t.set(threaded));
+}
+
+/// The history being read on its thread, and its answer.
+type Loading = (Rc<Plays>, Receiver<Result<History, String>>);
+
+thread_local! {
+    static LOADING: std::cell::RefCell<Option<Loading>> = const { std::cell::RefCell::new(None) };
+}
+
+/// What wakes the event loop once the history is read.
+static WAKE: std::sync::Mutex<Option<Arc<dyn Fn() + Send + Sync>>> = std::sync::Mutex::new(None);
+
+/// The event loop woken by `wake` once the history is read.
+pub fn set_wake(wake: Arc<dyn Fn() + Send + Sync>) {
+    if let Ok(mut w) = WAKE.lock() {
+        *w = Some(wake);
+    }
+}
+
+/// The history in once its thread has read it (each turn of the loop);
+/// whether it came now.
+pub fn poll() -> bool {
+    let Some(read) = LOADING.with_borrow(|l| l.as_ref().map(|(_, rx)| rx.try_recv())) else {
+        return false;
+    };
+    let read = match read {
+        Ok(read) => read,
+        Err(mpsc::TryRecvError::Empty) => return false,
+        Err(mpsc::TryRecvError::Disconnected) => Err("its thread ended".into()),
+    };
+    let Some((plays, _)) = LOADING.with_borrow_mut(Option::take) else {
+        return false;
+    };
+    match read {
+        Ok(history) => {
+            crate::start_log::part("play history taken", || plays.load_read(history, report));
+            crate::start_log::mark(&format!("play history in: {} plays", plays.history().len()));
+        }
+        // As the store's own answer: nothing in, the history stays as
+        // it is (as before).
+        Err(e) => eprintln!("history: {e}"),
+    }
     // The settings moved from ITG to DDI: the ITG plays kept are judged
     // again under DDI (the first steps work them out).
     plays.rejudge_asked();
-    Some((plays, rework))
+    true
+}
+
+/// The history being read let go (every play is being removed): what
+/// its thread reads is dropped, and the history counts as read, empty.
+pub fn forget_reading() {
+    if let Some((plays, _)) = LOADING.with_borrow_mut(Option::take) {
+        plays.load_read(History::default(), report);
+    }
+}
+
+/// Whether the history is still being read (a play's Start waits for it:
+/// its ghost, its Prior and its bests are the history's).
+pub fn reading() -> bool {
+    LOADING.with_borrow(Option::is_some)
 }
 
 /// Song `id`'s chart alone (no music); where that song is gone, a song's

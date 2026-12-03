@@ -701,7 +701,9 @@ fn scan_songs(
     if stale() {
         return Err(Superseded);
     }
-    scan_levels(root, files, paths, &songs, listing, cached, out, report, stale);
+    scan_levels(
+        root, files, paths, &songs, listing, cached, out, report, stale,
+    );
     // Refresh even reused songs: a cover can change without a song changing.
     let mut covers = HashMap::new();
     for cached in &mut out.songs {
@@ -984,11 +986,22 @@ pub fn works_and_levels(
     scan_works(&root, files, paths, None, None, &mut out, &mut report, stop);
     let songs = pack::find_songs(paths, fallback);
     scan_levels(
-        &root, files, paths, &songs, None, None, &mut out, &mut report, stop,
+        &root,
+        files,
+        paths,
+        &songs,
+        None,
+        None,
+        &mut out,
+        &mut report,
+        stop,
     );
     (
         out.songs.into_iter().map(|c| c.song).collect(),
-        out.failed.into_iter().map(|(at, why, _)| (at, why)).collect(),
+        out.failed
+            .into_iter()
+            .map(|(at, why, _)| (at, why))
+            .collect(),
     )
 }
 
@@ -1388,6 +1401,8 @@ impl Library {
             .name("ddi-library".into())
             .spawn(move || {
                 let stale = || current.load(Ordering::SeqCst) != generation;
+                // TESTS ONLY: the library held back (`boot::hold`).
+                crate::boot::hold::wait(crate::boot::hold::Step::Library);
                 let start = Instant::now();
                 let cache = crate::start_log::span("library: its cache read", || {
                     cache_path.as_deref().and_then(load_cache)
@@ -1441,6 +1456,11 @@ impl Library {
     }
 
     /// Takes the scan's news; whether the list changed.
+    /// Whether a list is in: the cache's, or a scan's.
+    pub fn listed(&self) -> bool {
+        !self.scanning || self.from_cache
+    }
+
     pub fn take(&mut self) -> bool {
         let Some(rx) = &self.rx else {
             return false;
@@ -1453,7 +1473,9 @@ impl Library {
             }
             match news {
                 News::Cached(songs, ms) => {
-                    crate::start_log::once("library: its cache's list taken by the window's thread");
+                    crate::start_log::once(
+                        "library: its cache's list taken by the window's thread",
+                    );
                     // A scan done first keeps its newer list.
                     if self.scanning {
                         self.folder_songs = songs;

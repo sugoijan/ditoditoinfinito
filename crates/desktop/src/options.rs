@@ -25,10 +25,10 @@ use ddi_ui::state::settings::Settings;
 use ddi_ui::{Cx, Ui};
 
 use crate::library::announcers::DiskAnnouncer;
+use crate::preview::SharedPlayer;
 use crate::sources::plugins;
 use ddi_ui::screens::options::OptionsCall;
 use ddi_ui::screens::options_plugins as section;
-use crate::preview::SharedPlayer;
 
 /// What the options screen and the shell share.
 pub struct Shared {
@@ -171,10 +171,9 @@ impl Shared {
             OptionsCall::Action { id, button } if id == section::FOLDER => {
                 if *button == 0 {
                     if let Err(e) = plugins::open_folder() {
-                        self.model.borrow_mut().notice = msg::plugins_notice_not_opened(
-                            ddi_ui::screens::errors::error_text(&e),
-                        )
-                        .into();
+                        self.model.borrow_mut().notice =
+                            msg::plugins_notice_not_opened(ddi_ui::screens::errors::error_text(&e))
+                                .into();
                     }
                 } else {
                     self.read_plugins(true);
@@ -202,7 +201,11 @@ impl Shared {
                     return;
                 };
                 let on = *index == 1;
-                let name = plugin.manifest.name.get(ddi_l10n::current().tag).to_string();
+                let name = plugin
+                    .manifest
+                    .name
+                    .get(ddi_l10n::current().tag)
+                    .to_string();
                 if !on {
                     self.switch(&plugin, false, &name);
                 } else if !plugins::switched_on().contains(plugin.id()) {
@@ -238,12 +241,12 @@ impl Shared {
     /// Plugin `p` switched as asked, and the notice says so.
     fn switch(&self, p: &ddi_source_host::Installed, on: bool, name: &str) {
         use ddi_l10n::msg::sources as msg;
-        let notice = match plugins::switch_plugin(self.songs.as_deref(), &self.installed(), p.id(), on)
-        {
-            Ok(()) if on => msg::plugins_notice_on(name),
-            Ok(()) => msg::plugins_notice_off(name),
-            Err(e) => ddi_ui::screens::errors::error_text(&e.to_string()),
-        };
+        let notice =
+            match plugins::switch_plugin(self.songs.as_deref(), &self.installed(), p.id(), on) {
+                Ok(()) if on => msg::plugins_notice_on(name),
+                Ok(()) => msg::plugins_notice_off(name),
+                Err(e) => ddi_ui::screens::errors::error_text(&e.to_string()),
+            };
         self.model.borrow_mut().notice = notice.into();
     }
 
@@ -294,13 +297,16 @@ impl Shared {
                 (None, Some(n)) => Some(ddi_l10n::msg::options::notice_importing_kept(n).into()),
                 (None, None) => None,
             };
+            let reading = crate::history::reading();
             if m.world.importing_plays == importing.is_some()
+                && m.world.reading_plays == reading
                 && m.world.plays == plays
                 && notice.as_ref().is_none_or(|n| *n == m.notice)
             {
                 return;
             }
             m.world.importing_plays = importing.is_some();
+            m.world.reading_plays = reading;
             m.world.plays = plays;
             if let Some(n) = notice {
                 m.notice = n;
@@ -429,6 +435,7 @@ pub fn screen_in(
             .as_ref()
             .and_then(|s| s.plays.as_ref())
             .map_or(0, |p| p.history().len()),
+        reading_plays: crate::history::reading(),
         folders: songs.as_ref().map(|s| {
             s.folders()
                 .iter()
@@ -507,9 +514,8 @@ impl Desktop {
         let wake = self.0.songs.as_ref().and_then(|s| s.wake.borrow().clone());
         let rx = crate::os::background("ddi-shares", wake, move || {
             let result = match delete {
-                Some(id) => {
-                    crate::share::delete(&token, &id).and_then(|()| crate::share::shares_listing(&token))
-                }
+                Some(id) => crate::share::delete(&token, &id)
+                    .and_then(|()| crate::share::shares_listing(&token)),
                 None => crate::share::shares_listing(&token),
             };
             (token, result)
@@ -529,7 +535,10 @@ impl Desktop {
     fn line_of(
         &self,
         key: &str,
-    ) -> Option<(crate::library::announcers::DiskAnnouncer, ddi_library::path::RelPathBuf)> {
+    ) -> Option<(
+        crate::library::announcers::DiskAnnouncer,
+        ddi_library::path::RelPathBuf,
+    )> {
         let found = self.0.found.borrow();
         let a = found.iter().find(|a| a.key() == key)?;
         let pick = std::time::SystemTime::now()
@@ -544,7 +553,12 @@ impl Desktop {
     }
 
     /// A line of the announcer chosen, where one is.
-    fn line(&self) -> Option<(crate::library::announcers::DiskAnnouncer, ddi_library::path::RelPathBuf)> {
+    fn line(
+        &self,
+    ) -> Option<(
+        crate::library::announcers::DiskAnnouncer,
+        ddi_library::path::RelPathBuf,
+    )> {
         let key = self.0.model.borrow().settings.announcer.clone()?;
         self.line_of(&key)
     }
@@ -760,6 +774,8 @@ impl OptionsPlatform for Desktop {
         {
             let (shared, p) = (self.0.clone(), plays.clone());
             let alone = *reset == Reset::History;
+            // A history still being read is never merged in after it.
+            crate::history::forget_reading();
             plays.remove_all(move |r| {
                 {
                     let mut m = shared.model.borrow_mut();

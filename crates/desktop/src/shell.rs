@@ -55,6 +55,10 @@ thread_local! {
 /// yet for a frame again.
 const OCCLUDED_RETRY: std::time::Duration = std::time::Duration::from_millis(50);
 
+/// The same while the first frame is still being prepared under the
+/// window's loader (`crate::boot`): its images and fonts looked for.
+const PREPARE_RETRY: std::time::Duration = std::time::Duration::from_millis(16);
+
 /// How long to wait before asking the surface for a frame again.
 const RETRY: std::time::Duration = std::time::Duration::from_millis(250);
 
@@ -318,6 +322,17 @@ pub struct Shell {
     /// are in (the README's video; on by default); off, as a window's
     /// frame is drawn (the start's measurements).
     pub offscreen_waits: bool,
+    /// The window's loader (`crate::boot`): the player's window run's
+    /// alone, from its first frame until its screens are in.
+    loader: Option<crate::boot::Loader>,
+    /// Where the first frame is prepared while the window is not shown
+    /// yet (its pipelines, images and text readied without a surface
+    /// frame).
+    prepared: Option<wgpu::Texture>,
+    /// winit said the window shows (`Occluded(false)`).
+    said_shown: bool,
+    /// The loader's preloading started (`step_loader`).
+    preloading: bool,
 }
 
 impl Shell {
@@ -357,8 +372,10 @@ impl Shell {
         let sound: SharedPlayer = Rc::new(RefCell::new(match songs {
             // Previews of the library's songs too.
             Some(_) => Player::with(
-                crate::start_log::span("sound device opened", || {
-                    crate::audio::Audio::new(volume)
+                // Its device opened on a thread (round DS-A): the window
+                // never waits for it; the menus are silent until it is in.
+                crate::start_log::span("sound device's thread started", || {
+                    crate::audio::Audio::deferred(volume)
                 }),
                 crate::library::preview_song,
             ),
@@ -432,6 +449,8 @@ impl Shell {
             }
             ui
         };
+        // The loader follows reduced motion as the screens do.
+        let reduced = theme.as_ref().is_some_and(|(env, _)| env.reduced());
         Shell {
             ui,
             dev,
@@ -481,6 +500,11 @@ impl Shell {
             restore_logged: None,
             start_settled: false,
             offscreen_waits: true,
+            loader: crate::boot::window_run()
+                .then(|| crate::boot::Loader::new(crate::boot::Expected::load(), reduced)),
+            prepared: None,
+            said_shown: false,
+            preloading: false,
             sound,
             input,
             songs,
@@ -626,6 +650,13 @@ impl Shell {
         if crate::start_log::unfocused() {
             attributes = attributes.with_active(false);
         }
+        // macOS: made hidden, its ground and its opening set, then shown
+        // (`window_os::ground`: an animation chosen once it is ordered
+        // front is too late).
+        let show_after = cfg!(target_os = "macos") && self.theme.is_some();
+        if show_after {
+            attributes = attributes.with_visible(false);
+        }
         #[cfg(target_os = "windows")]
         let attributes = {
             use winit::platform::windows::WindowAttributesExtWindows;
@@ -659,6 +690,17 @@ impl Shell {
                 window_said(&window)
             )
         });
+        // The theme's ground from the window's first pixel (`crate::boot`).
+        if let Some((_, look)) = &self.theme {
+            use ddi_ui::look::Look;
+            if let Some(c) = look.color("Ground") {
+                let animate = std::env::var_os("DDI_WINDOW_ZOOM").is_some();
+                window_os::ground(&window, [c[0], c[1], c[2]], animate);
+            }
+        }
+        if show_after {
+            window.set_visible(true);
+        }
         #[cfg(all(target_os = "macos", ddi_icon_dev))]
         dev_dock_icon();
         let window = Arc::new(window);
@@ -675,8 +717,10 @@ impl Shell {
         let instance = span("GPU instance made", gpu::instance);
         let surface = span("surface made", || instance.create_surface(window.clone()))
             .map_err(|e| e.to_string())?;
-        let adapter = span("GPU adapter found", || gpu::adapter(&instance, Some(&surface)))
-            .ok_or("no GPU adapter")?;
+        let adapter = span("GPU adapter found", || {
+            gpu::adapter(&instance, Some(&surface))
+        })
+        .ok_or("no GPU adapter")?;
         let (device, queue) = span("GPU device made", || gpu::device(&adapter))?;
         let caps = surface.get_capabilities(&adapter);
         let format = gpu::plain_format(&caps.formats).ok_or("no surface format")?;
@@ -732,7 +776,18 @@ impl Shell {
                 self.pacer.in_flight(),
             )];
         }
-        let gpu = span("painter and fonts made", || Gpu::new(device, queue, format));
+        let mut gpu = span("painter made, its fonts taken", || {
+            Gpu::new(device, queue, format)
+        });
+        // Options' field preview's renderer not made under the loader
+        // (`Field::hold`).
+        if self
+            .loader
+            .as_ref()
+            .is_some_and(crate::boot::Loader::waiting)
+        {
+            gpu.field.hold();
+        }
         self.target = Some(Target::Window(Surface {
             link,
             window,
@@ -1008,6 +1063,16 @@ impl Shell {
     }
 
     fn send(&mut self, event: UiEvent) {
+        // Nothing is pressed under the loader (closing the window and
+        // the app's Quit are not the screens').
+        if self
+            .loader
+            .as_ref()
+            .is_some_and(crate::boot::Loader::waiting)
+            && !matches!(event, UiEvent::Focus(_) | UiEvent::Resize { .. })
+        {
+            return;
+        }
         let out = self.ui.handle(event);
         self.run(out.requests);
     }
@@ -1250,7 +1315,8 @@ impl Shell {
                 || s.gpu.movie.busy()
                 || s.gpu.editor.busy()
         }) || self.play.playing()
-            || self.play.prompt_changed();
+            || self.play.prompt_changed()
+            || self.loader.is_some();
         if self.occluded || self.pending || !(self.ui.needs_redraw() || self.loaded || field) {
             return;
         }
@@ -1267,6 +1333,84 @@ impl Shell {
             s.window.request_redraw();
             self.pending = true;
             self.asked += 1;
+        }
+    }
+
+    /// The window's loader a frame (`crate::boot`): its bar over the
+    /// screens, the screens brought in once ready, then Options' field
+    /// preview's renderer readied and the weights kept for the next start.
+    fn step_loader(&mut self, now: f64) {
+        let Some(gpu) = self.target.as_ref().map(Target::gpu) else {
+            return;
+        };
+        let report = crate::boot::Report {
+            fonts: gpu.fonts_drawn(),
+            requested: gpu.images_asked(),
+            decoded: gpu.images_in(),
+            settled: self.ui.settled(),
+            pipelines: gpu.field.pipelines_ready(),
+            history: !crate::history::reading(),
+            library: self.songs.as_ref().is_none_or(|s| s.has_list()),
+            playing: self.play.playing(),
+        };
+        let Some(loader) = self.loader.as_mut() else {
+            return;
+        };
+        // The first frame shown: what the next screens need readied under
+        // the loader, off this thread (the preview's pipelines, waited
+        // for) or in steps (the settings' skin for Single on it, as the
+        // web's preload readies it for the prompt's diagram: not waited
+        // for, `crate::boot`).
+        if loader.was_presented() && !self.preloading {
+            self.preloading = true;
+            // TESTS ONLY: a step that must run on the window's thread,
+            // standing in for one, held here after the loader's first
+            // frame (`DDI_HOLD=window:MS`): the loader is on screen and
+            // still meanwhile, never a window without it.
+            if let Some(held) = crate::boot::hold::take_window() {
+                crate::start_log::span("TESTS ONLY: the window's thread held", || {
+                    std::thread::sleep(held)
+                });
+            }
+            if let Some(t) = self.target.as_mut() {
+                let gpu = t.gpu_mut();
+                let (device, queue) = (gpu.device.clone(), gpu.queue.clone());
+                gpu.field.release(&device, &queue);
+            }
+            if let Some(t) = self.target.as_mut()
+                && t.gpu().field.wants_nothing()
+            {
+                let gpu = t.gpu_mut();
+                let settings = ddi_ui::state::settings::Settings::load();
+                let layout = ddi_chart::layout::Layout::dance_single();
+                gpu.field
+                    .warm(&ddi_ui::screens::prompt_controls::Controls::new(
+                        &layout, &settings,
+                    ));
+            }
+        }
+        let frame = loader.step(now, &report);
+        let measured = loader.measured();
+        self.ui.set_loader_bar(frame.bar);
+        if frame.bar.is_some() {
+            crate::start_log::once("loader's bar shown");
+        }
+        if frame.reveal {
+            crate::start_log::mark(&if report.all_in() {
+                "screens come in: everything in".to_string()
+            } else {
+                format!("screens come in: a cap or a play ({report:?})")
+            });
+            self.ui.reveal();
+            measured.save();
+            // What competes with the start, after it.
+            if let Some(songs) = &self.songs {
+                songs.start_importer();
+            }
+        }
+        if frame.done {
+            self.loader = None;
+            self.ui.set_loader_bar(None);
         }
     }
 
@@ -1299,15 +1443,13 @@ impl Shell {
         self.last = Some(now);
         self.idle_since = None;
         WALL_ORIGIN.with(|o| {
-            o.borrow_mut().frame(
-                &mut self.ui,
-                crate::clock::now().0,
-                crate::clock::now_ms(),
-            );
+            o.borrow_mut()
+                .frame(&mut self.ui, crate::clock::now().0, crate::clock::now_ms());
         });
         crate::start_log::part("update", || self.ui.update(dt));
         let r = self.ui.take_requests();
         crate::start_log::part("requests", || self.run(r));
+        self.step_loader(self.start.elapsed().as_secs_f64() * 1000.0);
         let Some(s) = self.target.as_mut().and_then(Target::window_mut) else {
             return;
         };
@@ -1328,10 +1470,57 @@ impl Shell {
             wgpu::CurrentSurfaceTexture::Occluded => {
                 if crate::start_log::early() && self.frames == 0 {
                     crate::start_log::once(
-                        "no frame from the surface yet (the window not shown): asked again every 50 ms",
+                        "no frame from the surface yet (the window not shown): its first frame \
+                         prepared meanwhile",
                     );
                 }
-                self.retry_at = Some(Instant::now() + OCCLUDED_RETRY);
+                // The first frame readied without a surface frame while
+                // the window is not shown yet (macOS shows it a few
+                // hundred milliseconds after it is made): drawn into a
+                // texture of the surface's, so that its pipelines, images
+                // and text are in when the window shows (winit's
+                // `Occluded(false)` asks for that frame at once).
+                let preparing =
+                    self.frames == 0 && self.loader.as_ref().is_some_and(|l| !l.ready());
+                // winit said it shows: the surface's frame looked for at
+                // each refresh until it comes.
+                let showing = self.frames == 0 && self.said_shown;
+                if showing && crate::start_log::early() {
+                    crate::start_log::once("no frame from the surface yet though the window shows");
+                }
+                if preparing {
+                    let size = [s.config.width, s.config.height];
+                    let texture = self.prepared.get_or_insert_with(|| {
+                        s.gpu.device.create_texture(&wgpu::TextureDescriptor {
+                            label: Some("first frame prepared"),
+                            size: wgpu::Extent3d {
+                                width: size[0],
+                                height: size[1],
+                                depth_or_array_layers: 1,
+                            },
+                            mip_level_count: 1,
+                            sample_count: 1,
+                            dimension: wgpu::TextureDimension::D2,
+                            format: s.config.format,
+                            usage: wgpu::TextureUsages::RENDER_ATTACHMENT,
+                            view_formats: &[],
+                        })
+                    });
+                    let view = texture.create_view(&wgpu::TextureViewDescriptor::default());
+                    let size = [texture.width(), texture.height()];
+                    crate::start_log::part("first frame prepared", || {
+                        s.gpu.draw(&mut self.ui, &view, size)
+                    });
+                    self.loaded = s.gpu.images_ready();
+                }
+                self.retry_at = Some(
+                    Instant::now()
+                        + if preparing || showing {
+                            PREPARE_RETRY
+                        } else {
+                            OCCLUDED_RETRY
+                        },
+                );
                 return;
             }
             other => {
@@ -1421,6 +1610,12 @@ impl Shell {
         s.window.pre_present_notify();
         let present = crate::clock::now().0;
         crate::start_log::part("present", || s.gpu.queue.present(frame));
+        if let Some(l) = &mut self.loader
+            && !l.was_presented()
+        {
+            l.presented(self.start.elapsed().as_secs_f64() * 1000.0);
+            self.prepared = None;
+        }
         if paced && let Some(sample) = sample {
             let record = self.pacer.presented(sample, present, crate::clock::now().0);
             if let Some(r) = &mut self.pacing_report {
@@ -1449,6 +1644,9 @@ impl Shell {
         // The library's news (its scan woke the loop), and the options
         // screen open over it.
         if let Some(songs) = &self.songs {
+            // The history in from its thread (song select's bests follow
+            // in its poll, by the history's generation).
+            crate::start_log::part("play history", crate::history::poll);
             // Stale plays worked out again (song select's bests follow
             // in the poll), never during a play.
             crate::start_log::part("stale plays", || {
@@ -1748,9 +1946,10 @@ impl Shell {
                     let landed = pointers.down(id, press, &places, || lane(None), &mut sink);
                     (landed.taken, landed.touch)
                 }
-                PointerPhase::Move => {
-                    (pointers.moved(id, at, |old| lane(Some(old)), &mut sink), false)
-                }
+                PointerPhase::Move => (
+                    pointers.moved(id, at, |old| lane(Some(old)), &mut sink),
+                    false,
+                ),
                 PointerPhase::Up | PointerPhase::Cancel => {
                     let cancel = phase == PointerPhase::Cancel;
                     (pointers.up(id, at, cancel, &mut sink), false)
@@ -2002,7 +2201,8 @@ impl ApplicationHandler for Shell {
             return;
         }
         crate::start_log::mark("the loop's first resume: the window is made");
-        if let Err(e) = crate::start_log::span("window and its GPU ready", || self.open(event_loop)) {
+        if let Err(e) = crate::start_log::span("window and its GPU ready", || self.open(event_loop))
+        {
             self.error = Some(e);
             event_loop.exit();
         }
@@ -2063,6 +2263,10 @@ impl ApplicationHandler for Shell {
                     self.hidden.hide(Instant::now());
                 } else if !o {
                     self.shown();
+                    // The frame at once (prepared meanwhile), not at the
+                    // next try.
+                    self.retry_at = None;
+                    self.said_shown = true;
                 }
                 if o != self.occluded {
                     crate::online::set_hidden(o);
@@ -2399,8 +2603,7 @@ impl Shell {
         let audience = self.occluded
             && !self.play.prompts_unseen()
             && self.ui.layers().iter().any(|l| l.name == "audience");
-        if self.occluded
-            && (self.play.plays_on_unseen() || self.play.prompts_unseen() || audience)
+        if self.occluded && (self.play.plays_on_unseen() || self.play.prompts_unseen() || audience)
         {
             if let Some(env) = self.theme.as_ref().map(|(e, _)| e.clone()) {
                 let now = crate::clock::now();
@@ -2618,6 +2821,9 @@ fn theme_base(fold: FoldFn) -> (Ui, ThemeEnv, Rc<ddi_theme::Infinito>) {
     env.follow_cursor(&settings);
     let mut ui = Ui::new(theme_screens::DESIGN, TextMode::Own, false);
     ui.set_focus_ring(false);
+    // The window's run: the screens come in once the loader has them
+    // ready (`crate::boot`).
+    ui.hold_entrances(crate::boot::window_run());
     // Ctrl and the comma open Settings on Windows and Linux; on macOS the
     // app menu's Settings… has ⌘, (`crate::app_menu`), the window none.
     #[cfg(not(target_os = "macos"))]
@@ -2801,6 +3007,9 @@ fn title_screen(
             }
         }),
     )
+    // The title in place from the window's first frame, its rain behind
+    // it, as the web's loader shows them (`crate::boot`).
+    .in_place(crate::boot::window_run())
 }
 
 impl Shell {
@@ -2843,7 +3052,9 @@ impl Shell {
         let sound = !self.sound.borrow().loading();
         if images && at_rest && listed && skin && sound {
             self.start_settled = true;
-            once("settled: the screen at rest with its images, the library listed, no skin or sound loading");
+            once(
+                "settled: the screen at rest with its images, the library listed, no skin or sound loading",
+            );
         }
     }
 }
@@ -2907,6 +3118,28 @@ impl Shell {
             || self.sound.borrow().loading()
     }
 
+    /// TESTS ONLY: the window's loader over the offscreen frames, on
+    /// their clock (`crate::boot`): the screens' entrances held, input
+    /// held back, the field preview held, until it reveals them.
+    pub fn with_loader_for_tests(&mut self, reduced: bool) {
+        self.loader = Some(crate::boot::Loader::new(
+            crate::boot::Expected::default(),
+            reduced,
+        ));
+        self.ui.hold_entrances(true);
+        if let Some(t) = self.target.as_mut() {
+            t.gpu_mut().field.hold();
+        }
+    }
+
+    /// TESTS ONLY: the loader's state (`None`: gone): whether it waits
+    /// and the bar it shows.
+    pub fn loader_for_tests(&self) -> Option<(bool, Option<(f32, f32)>)> {
+        self.loader
+            .as_ref()
+            .map(|l| (l.waiting(), self.ui.loader_bar()))
+    }
+
     /// What the loop does between frames ([`Shell::poll_once`]).
     pub fn offscreen_poll(&mut self) {
         // No quit is asked for offscreen: the library never drains.
@@ -2956,6 +3189,8 @@ impl Shell {
         crate::start_log::part("update", || self.ui.update(dt));
         let r = self.ui.take_requests();
         crate::start_log::part("requests", || self.run(r));
+        // A test's loader, on the frames' clock.
+        self.step_loader(clock * 1000.0);
         let env = self.theme.as_ref().map(|(e, _)| e.clone());
         let waits = self.offscreen_waits;
         let Some(Target::Offscreen(o)) = self.target.as_mut() else {
@@ -3013,6 +3248,10 @@ impl Shell {
             self.play.release_picture(&mut o.gpu.painter, &o.gpu.device);
         }
         let pixels = read.then(|| gpu::read_rgba(&o.gpu.device, &o.gpu.queue, &o.texture));
+        // A test's loader: this frame shown.
+        if let Some(l) = &mut self.loader {
+            l.presented(clock * 1000.0);
+        }
         // As a window's present: the frame's work done.
         if !waits {
             crate::start_log::part("present", || {

@@ -106,8 +106,24 @@ pub struct Presentation<'a> {
     pub cursor: (crate::state::settings::CursorStyle, f32),
 }
 
+/// A shell's loader bar, drawn over the first screen while the app
+/// readies it ([`Ui::set_loader_bar`](crate::Ui::set_loader_bar)): how
+/// wide it is, how much is done (0 to 1) and the paint's clock (seconds;
+/// 0 under reduced motion).
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct LoaderBar {
+    pub width: f32,
+    pub progress: f32,
+    pub seconds: f64,
+}
+
 /// A look: components by name.
 pub trait Look {
+    /// The loader's bar, centered on its place: `None` draws none.
+    fn loader_bar(&self, _bar: &LoaderBar) -> Option<Actor> {
+        None
+    }
+
     /// Component `name` built for `spec`; `None` to use the plain one.
     fn component(&self, _name: &str, _spec: &Spec) -> Option<Actor> {
         None

@@ -32,6 +32,7 @@ pub mod radar;
 pub use ddi_rating::radar_table;
 pub mod hit;
 pub mod keycaps;
+pub mod loader;
 pub mod look;
 pub mod message;
 pub mod nav;

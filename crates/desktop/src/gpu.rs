@@ -133,6 +133,13 @@ pub struct Gpu {
     music_wanted: bool,
     /// The scenes' backdrops wait for their song's picture.
     picture_wanted: bool,
+    /// The menus' fonts, while their thread reads them (`crate::fonts`).
+    fonts_coming: Option<std::sync::mpsc::Receiver<CosmicRasterizer>>,
+    /// A frame was drawn with the menus' fonts.
+    fonts_drawn: bool,
+    /// Images asked for, and put on the device (or failed), so far.
+    asked: usize,
+    got: usize,
 }
 
 impl Gpu {
@@ -141,32 +148,50 @@ impl Gpu {
         let mut painter = span("painter made (its pipelines)", || {
             Painter::new(&device, &queue, format)
         });
-        let fonts = span("fonts read (the system's and the bundled)", || {
-            CosmicRasterizer::with_families(&faces(), true)
-        });
-        painter.set_rasterizer(Box::new(fonts));
-        let mut chooser = ddi_shell::stills::Stills::default();
-        // A scene's lyrics (round PX-A), drawn as a play's are.
-        // Its fonts read on a thread of its own from here (round PX-C:
-        // the system's fonts read on the frame held it near 100 ms), taken
-        // when a lyric first asks, long after.
-        let (tx, rx) = std::sync::mpsc::channel();
-        std::thread::Builder::new()
-            .name("ddi-lyric-text".into())
-            .spawn(move || {
-                let raster = span("fonts read again for scenes' lyrics", || {
-                    let mut raster = CosmicRasterizer::with_families(&faces(), true);
-                    // Its faces found and read for the lyric's words in both
-                    // scripts, as its first measure would on the frame.
-                    let style = ddi_actor::text::TextStyle::new(ddi_render::lyrics::FONT, 40.0);
-                    for words in ["Under the neon rain", "ネオンの雨の下で"] {
-                        ddi_render::RunRasterizer::measure(&mut raster, words, &style, 1.0);
-                    }
-                    raster
+        // The fonts: in from the thread that reads them before the window
+        // (`crate::fonts`), or coming (the painter draws no text until
+        // they are: the loader's first frame needs none), or read here
+        // where no thread was started (a run with no window).
+        let fonts_coming = match crate::fonts::menus() {
+            crate::fonts::Menus::In(fonts) => {
+                painter.set_rasterizer(fonts);
+                None
+            }
+            crate::fonts::Menus::Coming(rx) => Some(rx),
+            crate::fonts::Menus::NotStarted => {
+                let fonts = span("fonts read (the system's and the bundled)", || {
+                    CosmicRasterizer::with_families(&faces(), true)
                 });
-                let _ = tx.send(raster);
-            })
-            .ok();
+                painter.set_rasterizer(Box::new(fonts));
+                None
+            }
+        };
+        let mut chooser = ddi_shell::stills::Stills::default();
+        // A scene's lyrics (round PX-A), drawn as a play's are: the fonts
+        // thread's sibling, else read on a thread of their own from here
+        // (round PX-C: the system's fonts read on the frame held it near
+        // 100 ms), taken when a lyric first asks, long after.
+        let rx = crate::fonts::lyrics().unwrap_or_else(|| {
+            let (tx, rx) = std::sync::mpsc::channel();
+            std::thread::Builder::new()
+                .name("ddi-lyric-text".into())
+                .spawn(move || {
+                    let raster = span("fonts read again for scenes' lyrics", || {
+                        let mut raster = CosmicRasterizer::with_families(&faces(), true);
+                        // Its faces found and read for the lyric's words in
+                        // both scripts, as its first measure would on the
+                        // frame.
+                        let style = ddi_actor::text::TextStyle::new(ddi_render::lyrics::FONT, 40.0);
+                        for words in ["Under the neon rain", "ネオンの雨の下で"] {
+                            ddi_render::RunRasterizer::measure(&mut raster, words, &style, 1.0);
+                        }
+                        raster
+                    });
+                    let _ = tx.send(raster);
+                })
+                .ok();
+            rx
+        });
         chooser.set_text(Box::new(move || {
             let raster = rx
                 .recv()
@@ -188,7 +213,52 @@ impl Gpu {
             stills_asked: Default::default(),
             music_wanted: false,
             picture_wanted: false,
+            fonts_coming,
+            fonts_drawn: false,
+            asked: 0,
+            got: 0,
         }
+    }
+
+    /// Whether a frame was drawn with the menus' fonts.
+    pub fn fonts_drawn(&self) -> bool {
+        self.fonts_drawn
+    }
+
+    /// Images asked for so far.
+    pub fn images_asked(&self) -> usize {
+        self.asked
+    }
+
+    /// Images put on the device (or failed) so far.
+    pub fn images_in(&self) -> usize {
+        self.got
+    }
+
+    /// Whether the menus' fonts are in (the painter draws text).
+    pub fn fonts_in(&self) -> bool {
+        self.fonts_coming.is_none()
+    }
+
+    /// The menus' fonts put on the painter once the thread has them
+    /// (`crate::fonts`); whether they came now.
+    fn take_fonts(&mut self) -> bool {
+        let Some(rx) = &self.fonts_coming else {
+            return false;
+        };
+        let fonts = match crate::fonts::try_take(rx) {
+            crate::fonts::Taken::Fonts(fonts) => fonts,
+            crate::fonts::Taken::NotYet => return false,
+            // The thread is gone without them: read here.
+            crate::fonts::Taken::Never => Box::new(crate::start_log::span(
+                "fonts read (their thread failed)",
+                || CosmicRasterizer::with_families(&faces(), true),
+            )),
+        };
+        crate::start_log::mark("fonts in: the menus' text drawn");
+        self.painter.set_rasterizer(fonts);
+        self.fonts_coming = None;
+        true
     }
 
     /// A chooser's stills (none: given up), taken at the next frame:
@@ -225,7 +295,9 @@ impl Gpu {
                     prepared.images,
                     Box::new(|_: crate::play::view::Rgba| {}),
                 );
-                Box::new(move |preview, device, queue, budget| staged.step(preview, device, queue, budget))
+                Box::new(move |preview, device, queue, budget| {
+                    staged.step(preview, device, queue, budget)
+                })
             },
         );
         for (source, texture) in drawn {
@@ -275,6 +347,7 @@ impl Gpu {
             self.images.take()
         };
         let n = decoded.len();
+        self.got += n;
         for (id, image) in decoded {
             match image {
                 Some((size, rgba)) => {
@@ -304,6 +377,7 @@ impl Gpu {
         scene: Option<&mut Scene<'_>>,
     ) {
         use crate::start_log::part;
+        self.take_fonts();
         part("images put on the device", || self.receive(false));
         let scale = ui.viewport().scale;
         part("layout and text", || {
@@ -362,15 +436,21 @@ impl Gpu {
             .stills
             .serve(&mut self.painter, &self.device, &self.queue, requests);
         // The touch controls' glyphs (the prompt's diagram) are made, not read.
-        let requests =
-            ddi_shell::touch_controls::serve(&mut self.painter, &self.device, &self.queue, requests);
+        let requests = ddi_shell::touch_controls::serve(
+            &mut self.painter,
+            &self.device,
+            &self.queue,
+            requests,
+        );
         for (id, key) in requests {
             let side = match key.max_side {
                 0 => limit,
                 s => s.min(limit),
             };
             self.images.request(id, &key.source, side);
+            self.asked += 1;
         }
+        self.fonts_drawn |= self.fonts_coming.is_none();
     }
 
     /// Draws `ui` into a texture of `size` and reads it back: RGBA rows.

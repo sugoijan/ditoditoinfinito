@@ -55,6 +55,8 @@ impl Loader {
                             };
                             // A decoder that panics fails the image (its
                             // placeholder stays) and the thread goes on.
+                            // TESTS ONLY: images held back (`boot::hold`).
+                            crate::boot::hold::wait(crate::boot::hold::Step::Images);
                             let t = std::time::Instant::now();
                             let image = std::panic::catch_unwind(|| decode(&source, side))
                                 .ok()

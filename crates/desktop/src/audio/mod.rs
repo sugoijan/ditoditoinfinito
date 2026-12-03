@@ -140,7 +140,14 @@ pub struct Audio {
     headless: bool,
     /// Where the host clock is read (`crate::clock::now_ns`, or a test's).
     clock: Option<HostClock>,
+    /// Its device being opened on a thread ([`Audio::deferred`]), taken
+    /// by [`Audio::tick`].
+    opening: Option<std::sync::mpsc::Receiver<Opened>>,
 }
+
+/// A device opened on a thread ([`Audio::deferred`]): the HAL's latencies
+/// read with it, and its stream.
+type Opened = (Option<hal::Latency>, Result<Live, String>);
 
 /// No device is opened by this process ([`set_headless`]).
 static HEADLESS: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
@@ -181,6 +188,70 @@ impl Audio {
         audio
     }
 
+    /// [`Audio::new`] with its device opened on a thread (round DS-A:
+    /// 0.6 s on this Mac, before the window). The same device, opened by
+    /// the same call with the same readings ([`Audio::reopen`]'s), only
+    /// not on the window's thread; until [`Audio::tick`] takes it in it is
+    /// silent and not running (no fingerprint, so no device profile is
+    /// kept for it). Under [`set_headless`], [`Audio::new`]'s at once.
+    /// TESTS ONLY: `crate::boot::hold`'s `Sound` holds it back.
+    pub fn deferred(master: f32) -> Audio {
+        if HEADLESS.load(Ordering::Relaxed) {
+            return Audio::new(master);
+        }
+        let mut audio = Audio::silent(master);
+        audio.error = Some("being opened".into());
+        audio.offline = false;
+        let now = AudioBackend::now(&audio);
+        let gain = audio.master;
+        let (tx, rx) = std::sync::mpsc::channel();
+        let spawned = std::thread::Builder::new()
+            .name("ddi-sound-open".into())
+            .spawn(move || {
+                let opened = crate::start_log::span("sound device opened (on its thread)", || {
+                    let hal = hal::output_latency();
+                    (hal, open(gain, now, hal))
+                });
+                crate::boot::hold::wait(crate::boot::hold::Step::Sound);
+                let _ = tx.send(opened);
+            });
+        match spawned {
+            Ok(_) => audio.opening = Some(rx),
+            Err(_) => audio.reopen(),
+        }
+        audio
+    }
+
+    /// Whether the device is still being opened ([`Audio::deferred`]).
+    pub fn pending(&self) -> bool {
+        self.opening.is_some()
+    }
+
+    /// The device [`Audio::deferred`] opened, taken in once it is.
+    fn take_opened(&mut self) -> bool {
+        let Some(rx) = &self.opening else {
+            return false;
+        };
+        let (hal, opened) = match rx.try_recv() {
+            Ok(o) => o,
+            Err(std::sync::mpsc::TryRecvError::Empty) => return false,
+            Err(std::sync::mpsc::TryRecvError::Disconnected) => {
+                (None, Err("the sound device's thread ended".into()))
+            }
+        };
+        self.opening = None;
+        self.hal = hal;
+        match opened {
+            Ok(live) => {
+                self.live = Some(live);
+                self.error = None;
+            }
+            Err(e) => self.error = Some(e),
+        }
+        self.checked = Instant::now();
+        true
+    }
+
     /// No device, and none ever opened: silent; the timeline starts at 0
     /// now and runs with the host's clock (tests).
     pub fn silent(master: f32) -> Audio {
@@ -202,6 +273,7 @@ impl Audio {
             offline: true,
             headless: false,
             clock: None,
+            opening: None,
         }
     }
 
@@ -548,6 +620,9 @@ impl Audio {
     /// again and a failed or replaced device is opened again (whether it
     /// was: the sounds playing are gone).
     pub fn tick(&mut self) -> bool {
+        if self.opening.is_some() {
+            return self.take_opened();
+        }
         if let Some(live) = &mut self.live {
             while live.returned.pop().is_ok() {}
         }

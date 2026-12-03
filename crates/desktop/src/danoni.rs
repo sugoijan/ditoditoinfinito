@@ -247,10 +247,18 @@ impl Imports {
         let offline = self.offline;
         // The importer's cache folder in use while its helper runs: the
         // cache's cap waits for it (`crate::cache`).
-        let held = crate::paths::cache_dir().map(|c| crate::cache::hold(&c.join(crate::cache::plan::DANONI)));
+        let held = crate::paths::cache_dir()
+            .map(|c| crate::cache::hold(&c.join(crate::cache::plan::DANONI)));
         match std::thread::Builder::new()
             .name("ddi-danoni-client".into())
             .spawn(move || {
+                // Below the game: its hash and its helper never take the
+                // window's frames (round DS-A).
+                // The catalog read at the start alone: an import a
+                // person asked for keeps the game's own priority.
+                if url.is_none() {
+                    crate::boot::lower_this_thread();
+                }
                 let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
                     // The start's timeline: the bundle checked (its files
                     // hashed) and the catalog read through the helper.

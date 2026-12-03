@@ -62,6 +62,25 @@ pub fn enter_fullscreen(window: &Window, on: Option<winit::monitor::MonitorHandl
     Asked::Winit
 }
 
+/// The window's ground before its first frame is shown, the theme's
+/// `Ground` (`rgb`, encoded sRGB), rather than the system's window color
+/// (macOS: the window's background color, under the layer drawn into;
+/// elsewhere winit offers none). With `animate` false, macOS opens it
+/// without its zoom (the window's animation behavior None): it shows,
+/// and can be drawn into, once it is on the screen.
+pub fn ground(window: &Window, rgb: [f32; 3], animate: bool) {
+    #[cfg(target_os = "macos")]
+    if let Some(w) = imp::ns_window(window) {
+        let [r, g, b] = rgb.map(f64::from);
+        let color = objc2_app_kit::NSColor::colorWithSRGBRed_green_blue_alpha(r, g, b, 1.0);
+        w.setBackgroundColor(Some(&color));
+        if !animate {
+            w.setAnimationBehavior(objc2_app_kit::NSWindowAnimationBehavior::None);
+        }
+    }
+    let _ = (window, rgb, animate);
+}
+
 #[cfg(target_os = "macos")]
 mod imp {
     use objc2::rc::Retained;

@@ -1,0 +1,354 @@
+//! The app's opening under its loader (round DS-A, `ddi_desktop::boot`)
+//! with steps held back on purpose (`boot::hold`, TESTS ONLY), so that
+//! nothing here depends on this machine's speed: the loader's frames keep
+//! coming while a step is held, its bar shows and keeps moving, never
+//! back and never full; nothing is pressed under it; the screens come in
+//! once what they need is in, and what has no bound (the play history
+//! and the library's list) waits at most its cap and then goes on
+//! behind the menu, the history taken in after; what is bounded (the
+//! images) is waited for. A window closed under the loader quits at once.
+//!
+//! The offscreen shell is given the window's loader
+//! (`Shell::with_loader_for_tests`) on its frames' clock: 16 ms a frame,
+//! the frames paced by the wall clock too, so that the threads' work
+//! (the images, the preview's pipelines, the skin) comes in at its own
+//! pace beside them. Skipped where there is no GPU adapter (CI).
+
+mod common;
+
+use std::rc::Rc;
+use std::time::Duration;
+
+use ddi_desktop::boot::{self, hold};
+use ddi_desktop::gpu;
+use ddi_desktop::shell::Shell;
+use ddi_platform::HostTime;
+use ddi_platform::storage::{self, MemoryStore};
+
+const SIZE: [u32; 2] = [1280, 720];
+const FRAME: f64 = 0.016;
+
+struct Run {
+    shell: Shell,
+    t: f64,
+}
+
+impl Run {
+    fn new(adapter: &wgpu::Adapter) -> Run {
+        let (device, queue) = gpu::device(adapter).unwrap();
+        // The history read on its thread, as the window's run reads it.
+        ddi_desktop::history::set_threaded_for_tests(Some(true));
+        let songs = ddi_desktop::songs::Songs::new(Vec::new());
+        songs.start(std::sync::Arc::new(|| {}));
+        // Built as the window's run builds them: the entrances held for the
+        // loader, the start menu's title in place.
+        ddi_desktop::boot::set_window_run();
+        let mut shell = Shell::named_with("start", Some(0.0), Some(songs), true);
+        shell.offscreen(device, queue, SIZE);
+        // Drawn as a window's frames: never waiting for images.
+        shell.offscreen_waits = false;
+        shell.with_loader_for_tests(false);
+        Run { shell, t: 0.0 }
+    }
+
+    /// One turn of the loop and a frame, 16 ms on.
+    fn step(&mut self) {
+        std::thread::sleep(Duration::from_millis(16));
+        self.t += FRAME;
+        self.shell.offscreen_poll();
+        self.shell
+            .offscreen_frame(self.t, HostTime(self.t), FRAME as f32, false);
+    }
+
+    fn waiting(&self) -> bool {
+        self.shell.loader_for_tests().is_some_and(|(w, _)| w)
+    }
+
+    fn bar(&self) -> Option<f32> {
+        self.shell
+            .loader_for_tests()
+            .and_then(|(_, b)| b)
+            .map(|b| b.0)
+    }
+
+    fn top(&self) -> String {
+        self.shell
+            .ui
+            .layers()
+            .last()
+            .map(|l| l.name.clone())
+            .unwrap_or_default()
+    }
+}
+
+#[test]
+fn the_loader_waits_for_a_held_step_and_its_bar_keeps_moving() {
+    common::indexes();
+    ddi_desktop::audio::set_headless(true);
+    let dir = std::env::temp_dir().join(format!("ddi-opening-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    // SAFETY: set before any thread of this test reads the environment.
+    unsafe { std::env::set_var("DDI_HOME", dir.join("home")) };
+    storage::install(Rc::new(MemoryStore::default()));
+    let Some(adapter) = common::gpu::adapter_or_skip() else {
+        return;
+    };
+
+    // 1. The history held until released: the loader waits through
+    // the bar's threshold, its bar moving every frame, never back, never
+    // full; a key pressed under it reaches nothing.
+    hold::hold(hold::Step::History, None);
+    let mut run = Run::new(&adapter);
+    let start = run.top();
+    let mut last = 0.0f32;
+    let mut shown_at = None;
+    while run.t < 2.0 {
+        run.step();
+        assert!(run.waiting(), "in at {:.3} with the history held", run.t);
+        if let Some(p) = run.bar() {
+            shown_at.get_or_insert(run.t);
+            assert!(p >= last, "back from {last} to {p} at {:.3}", run.t);
+            if run.t > shown_at.unwrap() + FRAME {
+                assert!(p > last, "standing at {p} at {:.3}", run.t);
+            }
+            assert!(f64::from(p) < boot::SHARE, "full at {:.3}", run.t);
+            last = p;
+        }
+        if (run.t - 1.0).abs() < FRAME / 2.0 {
+            run.shell.offscreen_key("Enter", "Enter");
+            run.shell.offscreen_key("ArrowDown", "ArrowDown");
+        }
+    }
+    let shown_at = shown_at.expect("the bar shown");
+    assert!(
+        shown_at * 1000.0 >= boot::SHOW_BAR_AFTER_MS,
+        "the bar before its threshold: {shown_at}"
+    );
+    assert_eq!(run.top(), start, "nothing pressed under the loader");
+    assert!(ddi_desktop::history::reading());
+    // Released: the history in, the screens in soon after, the bar
+    // filled on the way.
+    hold::release(hold::Step::History);
+    let released = run.t;
+    while run.waiting() && run.t < released + 5.0 {
+        run.step();
+        if let Some(p) = run.bar() {
+            assert!(p >= last, "back at {:.3}", run.t);
+            last = p;
+        }
+    }
+    assert!(!run.waiting(), "in after the history came");
+    assert!(!ddi_desktop::history::reading());
+    assert!(
+        run.t - released < boot::BEHIND_CAP_MS / 1000.0,
+        "in only at the cap: {:.3}",
+        run.t - released
+    );
+
+    // 2. The history held past its cap: the menu comes in without it and
+    // it goes on behind (read once released, taken in by the loop).
+    hold::hold(hold::Step::History, None);
+    let mut run = Run::new(&adapter);
+    while run.waiting() && run.t < 6.0 {
+        run.step();
+    }
+    assert!(!run.waiting(), "in at the history's cap");
+    assert!(
+        run.t * 1000.0 >= boot::BEHIND_CAP_MS,
+        "in before the cap: {:.3}",
+        run.t
+    );
+    assert!(ddi_desktop::history::reading(), "still behind the menu");
+    hold::release(hold::Step::History);
+    let released = run.t;
+    while ddi_desktop::history::reading() && run.t < released + 5.0 {
+        run.step();
+    }
+    assert!(!ddi_desktop::history::reading(), "taken in behind the menu");
+
+    // 3. The library's list held past its cap: the same (song select's
+    // reading line says so behind the menu).
+    hold::hold(hold::Step::Library, None);
+    let mut run = Run::new(&adapter);
+    while run.waiting() && run.t < 6.0 {
+        run.step();
+    }
+    assert!(!run.waiting(), "in at the library's cap");
+    assert!(run.t * 1000.0 >= boot::BEHIND_CAP_MS);
+    hold::release(hold::Step::Library);
+
+    // 4. The images held (bounded): waited for past the history's cap,
+    // the bar moving; released, the screens come in.
+    hold::hold(hold::Step::Images, None);
+    let mut run = Run::new(&adapter);
+    let mut last = 0.0f32;
+    while run.t < 3.5 {
+        run.step();
+        assert!(run.waiting(), "in at {:.3} with the images held", run.t);
+        if let Some(p) = run.bar() {
+            assert!(p >= last && f64::from(p) < boot::SHARE);
+            last = p;
+        }
+    }
+    hold::release(hold::Step::Images);
+    let released = run.t;
+    while run.waiting() && run.t < released + 5.0 {
+        run.step();
+    }
+    assert!(!run.waiting(), "in once the images came");
+
+    // 5. The window closed under the loader: the app quits at once.
+    hold::hold(hold::Step::History, None);
+    let mut run = Run::new(&adapter);
+    for _ in 0..5 {
+        run.step();
+    }
+    assert!(run.waiting());
+    run.shell.close_requested();
+    assert!(run.shell.quitting(), "a close under the loader quits");
+    hold::release(hold::Step::History);
+    ddi_desktop::history::set_threaded_for_tests(None);
+}
+
+/// TESTS AND TOOLS ONLY: the loader's sheets, to look at
+/// (`DDI_OPENING_SHEETS=<dir> cargo test -p ddi-desktop --test opening
+/// sheets -- --ignored`): for each size, language and motion, a slow start
+/// (the history held 1.5 s: the first frame, the bar at a few points, the
+/// reveal's frames, the menu after) and a quick one (nothing held), each a
+/// PNG of frames left to right, top to bottom, at half size.
+#[test]
+#[ignore]
+fn sheets() {
+    let Ok(out) = std::env::var("DDI_OPENING_SHEETS") else {
+        return;
+    };
+    let out = std::path::PathBuf::from(out);
+    std::fs::create_dir_all(&out).unwrap();
+    common::indexes();
+    ddi_desktop::audio::set_headless(true);
+    let dir = std::env::temp_dir().join(format!("ddi-opening-sheets-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    if std::env::var_os("DDI_HOME").is_none() {
+        // SAFETY: set before any thread of this test reads the environment.
+        unsafe { std::env::set_var("DDI_HOME", dir.join("home")) };
+    }
+    let Some(adapter) = common::gpu::adapter_or_skip() else {
+        return;
+    };
+    for (size, size_name) in [([1280u32, 720u32], "1280x720"), ([800, 500], "800x500")] {
+        for lang in ["en", "ja"] {
+            for reduced in [false, true] {
+                if reduced && (lang == "ja" || size_name != "1280x720") {
+                    continue;
+                }
+                for slow in [true, false] {
+                    let store = Rc::new(MemoryStore::default());
+                    storage::install(store);
+                    let mut settings = ddi_ui::state::settings::Settings::load();
+                    settings.reduced_motion = if reduced {
+                        ddi_ui::state::settings::ReducedMotion::On
+                    } else {
+                        ddi_ui::state::settings::ReducedMotion::Off
+                    };
+                    settings.save();
+                    ddi_l10n::force(lang);
+                    let frames = sheet(&adapter, size, reduced, slow);
+                    let name = format!(
+                        "{}-{size_name}-{lang}{}.png",
+                        if slow { "slow" } else { "quick" },
+                        if reduced { "-reduced" } else { "" }
+                    );
+                    write_sheet(&out.join(name), size, &frames);
+                }
+            }
+        }
+    }
+}
+
+/// The frames of one start (see [`sheets`]).
+fn sheet(adapter: &wgpu::Adapter, size: [u32; 2], reduced: bool, slow: bool) -> Vec<Vec<u8>> {
+    let (device, queue) = gpu::device(adapter).unwrap();
+    ddi_desktop::history::set_threaded_for_tests(Some(true));
+    if slow {
+        hold::hold(hold::Step::History, None);
+    }
+    let songs = ddi_desktop::songs::Songs::new(Vec::new());
+    songs.start(std::sync::Arc::new(|| {}));
+    // Built as the window's run builds them: the entrances held for the
+    // loader, the start menu's title in place.
+    ddi_desktop::boot::set_window_run();
+    let mut shell = Shell::named_with("start", Some(0.0), Some(songs), true);
+    shell.offscreen(device, queue, size);
+    shell.offscreen_waits = false;
+    shell.with_loader_for_tests(reduced);
+    let mut t = 0.0;
+    let mut frames = Vec::new();
+    let mut frame = |shell: &mut Shell, t: &mut f64, keep: bool| {
+        std::thread::sleep(Duration::from_millis(16));
+        *t += FRAME;
+        shell.offscreen_poll();
+        let rgba = shell.offscreen_frame(*t, HostTime(*t), FRAME as f32, keep);
+        if let Some(rgba) = rgba {
+            frames.push(rgba);
+        }
+    };
+    let waiting = |shell: &Shell| shell.loader_for_tests().is_some_and(|(w, _)| w);
+    // The first frame as the window presents it: one prepared while the
+    // window is not shown yet (its images asked for and decoded
+    // meanwhile), then the first presented; then (slow) the bar at a few
+    // points.
+    frame(&mut shell, &mut t, false);
+    std::thread::sleep(Duration::from_millis(150));
+    frame(&mut shell, &mut t, true);
+    if slow {
+        let marks = [0.3, 0.6, 1.0, 1.45];
+        let mut next = 0;
+        while t < 1.5 {
+            let keep = next < marks.len() && t >= marks[next];
+            if keep {
+                next += 1;
+            }
+            frame(&mut shell, &mut t, keep);
+        }
+        hold::release(hold::Step::History);
+    }
+    // The bar's last stretch and the reveal, every third frame, then the
+    // menu after.
+    let mut n = 0;
+    while waiting(&shell) && t < 10.0 {
+        n += 1;
+        frame(&mut shell, &mut t, n % 3 == 0);
+    }
+    for i in 0..30 {
+        frame(&mut shell, &mut t, i % 6 == 5);
+    }
+    ddi_desktop::history::set_threaded_for_tests(None);
+    frames
+}
+
+/// `frames` at half size in a grid of four columns.
+fn write_sheet(path: &std::path::Path, size: [u32; 2], frames: &[Vec<u8>]) {
+    let (w, h) = (size[0] / 2, size[1] / 2);
+    let columns = 4u32;
+    let rows = (frames.len() as u32).div_ceil(columns);
+    let gap = 4;
+    let mut sheet = image::RgbaImage::from_pixel(
+        columns * (w + gap) + gap,
+        rows * (h + gap) + gap,
+        image::Rgba([90, 90, 90, 255]),
+    );
+    for (i, rgba) in frames.iter().enumerate() {
+        let img = image::RgbaImage::from_raw(size[0], size[1], rgba.clone()).unwrap();
+        let small = image::imageops::thumbnail(&img, w, h);
+        let (c, r) = (i as u32 % columns, i as u32 / columns);
+        image::imageops::overlay(
+            &mut sheet,
+            &small,
+            i64::from(gap + c * (w + gap)),
+            i64::from(gap + r * (h + gap)),
+        );
+    }
+    sheet.save(path).unwrap();
+}

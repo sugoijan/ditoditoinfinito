@@ -165,10 +165,8 @@ impl Songs {
     pub fn new(extra: Vec<PathBuf>) -> Rc<Songs> {
         // Their noteskins too.
         crate::library::set_extra_folders(&extra);
-        let (plays, rework) = crate::start_log::span("play history read", crate::history::open).unzip();
-        if let Some(p) = &plays {
-            crate::start_log::mark(&format!("play history: {} plays", p.history().len()));
-        }
+        let (plays, rework) =
+            crate::start_log::span("play history's thread started", crate::history::open).unzip();
         Rc::new(Songs {
             #[cfg(danoni_importer)]
             imports: RefCell::default(),
@@ -176,7 +174,10 @@ impl Songs {
             plays,
             rework: RefCell::new(rework),
             feed: SharedFeed::default(),
-            hidden: RefCell::new(crate::start_log::span("songs removed from the list read", Hidden::load)),
+            hidden: RefCell::new(crate::start_log::span(
+                "songs removed from the list read",
+                Hidden::load,
+            )),
             extra: RefCell::new(extra),
             show_from: RefCell::default(),
             wake: RefCell::default(),
@@ -184,7 +185,10 @@ impl Songs {
             select_shown: Cell::new(false),
             notices: RefCell::default(),
             bundled: crate::start_log::span("bundled songs' index read", crate::library::bundled),
-            place: RefCell::new(crate::start_log::span("song list's place read", MenuPlace::load)),
+            place: RefCell::new(crate::start_log::span(
+                "song list's place read",
+                MenuPlace::load,
+            )),
             warm: RefCell::default(),
             history_seen: Cell::new(u64::MAX),
             history_sent: Cell::new(None),
@@ -470,11 +474,17 @@ impl Songs {
     /// Starts the scan (the cache's list first); `wake` wakes the loop.
     pub fn start(&self, wake: Arc<dyn Fn() + Send + Sync>) {
         *self.wake.borrow_mut() = Some(wake.clone());
+        crate::history::set_wake(wake.clone());
         if let Ok(mut w) = self.sources_wake.lock() {
             *w = Some(wake.clone());
         }
+        // The importer's catalog: under the window's loader not before the
+        // menu has come in (`Songs::start_importer`, round DS-A: its
+        // bundle's hash and its helper ran beside the first frame).
         #[cfg(danoni_importer)]
-        self.imports.borrow_mut().load(wake.clone());
+        if !crate::boot::window_run() {
+            self.imports.borrow_mut().load(wake.clone());
+        }
         crate::library::set_preview_wake(wake.clone());
         let library = Library::start(
             self.scanned(),
@@ -962,6 +972,24 @@ impl Songs {
         room
     }
 
+    /// The importer's catalog read once the window's loader has revealed
+    /// the menu (`Shell`'s reveal): its bundle hashed in full and its
+    /// helper run, on its thread, below the game's priority
+    /// (`crate::boot::lower_this_thread`). An import asked for before
+    /// starts its own, as before.
+    pub fn start_importer(&self) {
+        #[cfg(danoni_importer)]
+        if let Some(wake) = self.wake.borrow().clone() {
+            self.imports.borrow_mut().load(wake);
+        }
+    }
+
+    /// Song select has a list to show: the cache's, or a scan's (the
+    /// loader waits for it, `crate::boot`).
+    pub fn has_list(&self) -> bool {
+        self.library.borrow().as_ref().is_some_and(Library::listed)
+    }
+
     /// The library knows its songs (no scan running): the history's
     /// stale plays look for their charts only then.
     fn listed_all(&self) -> bool {
@@ -1374,7 +1402,12 @@ pub fn screen(env: &Env, songs: &Rc<Songs>, sound: Option<SharedPlayer>) -> Sele
             // Find songs (`crate::sources`), while a source is on.
             if matches!(&call, SelectCall::Open(what) if what == "find-songs") {
                 if songs.finding() {
-                    cx.push(crate::sources::find::screen(&env, &songs, sound.clone(), None));
+                    cx.push(crate::sources::find::screen(
+                        &env,
+                        &songs,
+                        sound.clone(),
+                        None,
+                    ));
                 }
                 return;
             }

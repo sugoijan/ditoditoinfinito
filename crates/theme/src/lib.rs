@@ -366,8 +366,6 @@ fn max_width(a: &mut Actor, w: f32) {
     ddi_ui::look::ellipsized(a, w.max(1.0));
 }
 
-
-
 /// The song's heart's height on song select's song side (wide, and a
 /// phone's or a room's short side).
 const FAVORITE: f32 = 24.0;
@@ -1082,9 +1080,17 @@ impl Infinito {
         // StepMania's set's tiers, then DDI's (`Judgement.Ddi.W0` …), and
         // the Boos' row under DDI (`Judgement.Boo`).
         let ddi = ddi_engine::rules::colors::DDI.named("Judgement.Ddi.");
-        let ddi = ddi.iter().map(|(k, _)| k.clone()).filter(|k| !k.ends_with("Boo"));
+        let ddi = ddi
+            .iter()
+            .map(|(k, _)| k.clone())
+            .filter(|k| !k.ends_with("Boo"));
         let boo = std::iter::once("Judgement.Boo".to_string());
-        for key in JUDGEMENTS.iter().map(|j| format!("Judgement.{j}")).chain(ddi).chain(boo) {
+        for key in JUDGEMENTS
+            .iter()
+            .map(|j| format!("Judgement.{j}"))
+            .chain(ddi)
+            .chain(boo)
+        {
             let c = rgba(self.c(&key));
             command_of(&mut name, &key, &format!("diffuse,{c}"));
             command_of(&mut bar, &key, &format!("diffuse,{c};diffusealpha,0.85"));
@@ -1164,6 +1170,29 @@ impl Look for Infinito {
 
     fn pointer(&self, spec: &ddi_ui::cursor::Spec) -> Option<Actor> {
         cursor::actor(spec)
+    }
+
+    /// The web loader's bar (`site/boot-art.js`): the line, its done part
+    /// painted as the focused button's outline is.
+    fn loader_bar(&self, bar: &ddi_ui::look::LoaderBar) -> Option<Actor> {
+        let w = bar.width.max(1.0);
+        let done = bar.progress.clamp(0.04, 1.0) * w;
+        let track = ddi_ui::look::quad("LoaderTrack", [w, 2.0], self.c("Line2"));
+        let mut fill = ddi_ui::look::quad("LoaderDone", [done, 6.0], [1.0; 4]);
+        fill.set_position([(done - w) / 2.0, 0.0, 0.0]);
+        if let Kind::Sprite(s) = &mut fill.kind {
+            s.shape.radius = 3.0;
+            s.shape.vivid = Some(ddi_actor::Vivid {
+                time: bar.seconds as f32,
+                phase_offset: 0.0,
+                evolution_speed: self.m("Active.EvolutionSpeed"),
+                screen_space: true,
+                rect: [-64.0, -64.0, 64.0, 64.0],
+            });
+        }
+        let mut a = Actor::new(Kind::Frame(vec![track, fill]));
+        a.name = "LoaderBar".into();
+        Some(a)
     }
 
     fn image(&self, name: &str) -> Option<&str> {
@@ -1421,7 +1450,10 @@ impl Look for Infinito {
             "Panel" => self.panel(spec),
             "Dialog.Glass" => {
                 let [w, h] = spec.size;
-                let p = round(plate("Plate", [0.0, 0.0], [w, h], self.c("Panel.Glass")), 12.0);
+                let p = round(
+                    plate("Plate", [0.0, 0.0], [w, h], self.c("Panel.Glass")),
+                    12.0,
+                );
                 let edge = outline_r("Edge", [0.0, 0.0, w, h], 1.0, self.c("Line"), 12.0);
                 frame("", vec![p, edge])
             }

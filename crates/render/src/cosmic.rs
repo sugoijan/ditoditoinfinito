@@ -97,6 +97,23 @@ impl CosmicRasterizer {
         }
     }
 
+    /// Another rasterizer over the same faces, matched for the same
+    /// locale: the database copied, no font read again (desktop reads the
+    /// system's fonts once, on a thread, for the UI and the lyrics).
+    pub fn sibling(&self) -> CosmicRasterizer {
+        CosmicRasterizer {
+            fonts: FontSystem::new_with_locale_and_db(
+                self.fonts.locale().to_string(),
+                self.fonts.db().clone(),
+            ),
+            swash: SwashCache::new(),
+            staging: vec![0; (PAGE * PAGE) as usize],
+            system_locale: self.system_locale.clone(),
+            matched: Vec::new(),
+            coverage: HashMap::new(),
+        }
+    }
+
     /// The face `family` gives `weight` and slant.
     fn face(&mut self, family: &str, weight: u16, italic: bool) -> Option<fontdb::ID> {
         if let Some(m) = self
@@ -556,6 +573,29 @@ mod tests {
         let medium = r.face("Noto Sans CJK JP", 600, false);
         let regular = r.face("Noto Sans CJK JP", 400, false);
         assert!(medium.is_some() && medium != regular);
+    }
+
+    /// A sibling has the same faces, matched for the same locale: it
+    /// measures as the rasterizer it came from, in both scripts, after a
+    /// change of language too.
+    #[test]
+    fn a_sibling_measures_as_the_rasterizer_it_came_from() {
+        let mut r = bundled();
+        r.set_language("ja");
+        let mut s = r.sibling();
+        assert_eq!(s.fonts.locale(), r.fonts.locale());
+        let style = TextStyle::new("Iosevka Term, Noto Sans CJK JP, sans-serif", 20.0);
+        for text in ["Freeplay", "言語を選ぶ"] {
+            assert_eq!(
+                s.measure(text, &style, 1.0).advance,
+                r.measure(text, &style, 1.0).advance
+            );
+        }
+        s.set_language("en");
+        assert_eq!(
+            s.measure("Freeplay", &style, 1.0).advance,
+            r.measure("Freeplay", &style, 1.0).advance
+        );
     }
 
     /// With no system face (a Linux with none installed) nothing panics:

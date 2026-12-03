@@ -198,7 +198,10 @@ impl Player {
         scene: Option<ddi_ui::state::sound_preview::Scene>,
         levels: ddi_ui::state::sound_preview::Levels,
         song: Option<PreviewSong>,
-        line: Option<(crate::library::announcers::DiskAnnouncer, ddi_library::path::RelPathBuf)>,
+        line: Option<(
+            crate::library::announcers::DiskAnnouncer,
+            ddi_library::path::RelPathBuf,
+        )>,
     ) -> bool {
         if let Some(mut m) = self.mix.take() {
             m.stop(&mut self.audio);
@@ -448,8 +451,20 @@ impl Player {
     /// Moves things on: the settle wait, the decode, the loops, the
     /// device. When to call again (`None`: on the next event).
     pub fn tick(&mut self) -> Option<Instant> {
-        self.audio.tick();
+        let pending = self.audio.pending();
+        if self.audio.tick() && pending {
+            // The device in (`Audio::deferred`): the preview that played
+            // into nothing meanwhile starts again.
+            self.loaded = None;
+            self.playing = None;
+            self.refind();
+        }
         let now = Instant::now();
+        // Looked at again soon while the device is being opened.
+        let opening = self
+            .audio
+            .pending()
+            .then(|| now + Duration::from_millis(50));
         if let Some((rx, label, share)) = &self.voice {
             match rx.try_recv() {
                 Ok(Ok(sound)) => {
@@ -509,7 +524,11 @@ impl Player {
             }
         }
         while let Some(done) = self.decoder.poll() {
-            if self.mix.as_mut().is_some_and(|m| m.decoded(done.id, &done.result)) {
+            if self
+                .mix
+                .as_mut()
+                .is_some_and(|m| m.decoded(done.id, &done.result))
+            {
                 continue;
             }
             let Some((id, song)) = self.job.take_if(|(id, _)| *id == done.id) else {
@@ -547,7 +566,7 @@ impl Player {
         }
         // The device is looked at once a second: a stream that failed,
         // or no device at all, is tried again.
-        let check = now + Duration::from_secs(1);
+        let check = opening.unwrap_or(now + Duration::from_secs(1));
         Some(next.map_or(check, |n| n.min(check)))
     }
 
@@ -660,7 +679,9 @@ mod tests {
             .join(format!("preview-mix-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         // A loud 0.5 s line.
-        let samples: Vec<f32> = (0..24_000).map(|i| if i % 48 < 24 { 0.5 } else { -0.5 }).collect();
+        let samples: Vec<f32> = (0..24_000)
+            .map(|i| if i % 48 < 24 { 0.5 } else { -0.5 })
+            .collect();
         let wav = ddi_library::wav::write(&[samples], 48_000);
         let at = dir.join("Announcers/Voice/gameplay ready");
         std::fs::create_dir_all(&at).unwrap();
@@ -669,7 +690,10 @@ mod tests {
         let a = found[0].clone();
         let line = a.kept.sample(0).unwrap().to_rel_path_buf();
         let mut p = Player::with(Audio::silent(0.8), PreviewSong::bundled);
-        let levels = Levels { volume: 0.5, voice: 0.25 };
+        let levels = Levels {
+            volume: 0.5,
+            voice: 0.25,
+        };
         let song = PreviewSong::bundled("sweeteners");
         assert!(p.preview(Some(mix()), levels, song, Some((a, line))));
         let until = Instant::now() + Duration::from_secs(30);
@@ -680,18 +704,36 @@ mod tests {
         let heard = p.heard().expect("heard once in");
         let given = p.given();
         assert_eq!(given[0], "mix master 0.500", "{given:?}");
-        let music = given.iter().find(|l| l.starts_with("loop 0 music")).expect("the music");
+        let music = given
+            .iter()
+            .find(|l| l.starts_with("loop 0 music"))
+            .expect("the music");
         assert!(music.contains("for 8.000"), "{music}");
-        let line = given.iter().find(|l| l.starts_with("loop 0 line")).expect("the line");
-        assert!(line.contains("(+1.500) for 0.500 gain 0.250 on the voice's bus"), "{line}");
+        let line = given
+            .iter()
+            .find(|l| l.starts_with("loop 0 line"))
+            .expect("the line");
+        assert!(
+            line.contains("(+1.500) for 0.500 gain 0.250 on the voice's bus"),
+            "{line}"
+        );
         assert!(heard.at >= 0.0 && heard.at < 8.0);
         // The waves are the samples handed over: the line from 1.5 s.
         assert!(heard.waves.level(Track::Voice, 1.7, 0.0) > 0.45);
         assert_eq!(heard.waves.level(Track::Voice, 1.0, 0.0), 0.0);
-        assert!(heard.waves.music.iter().any(|&v| v > 0.05), "the music's samples");
+        assert!(
+            heard.waves.music.iter().any(|&v| v > 0.05),
+            "the music's samples"
+        );
         // The levels followed.
-        p.preview_levels(Levels { volume: 0.25, voice: 0.25 });
-        p.preview_levels(Levels { volume: 0.25, voice: 1.0 });
+        p.preview_levels(Levels {
+            volume: 0.25,
+            voice: 0.25,
+        });
+        p.preview_levels(Levels {
+            volume: 0.25,
+            voice: 1.0,
+        });
         let given = p.given();
         assert!(given.iter().any(|l| l == "master 0.250"), "{given:?}");
         assert!(given.iter().any(|l| l == "voice 1.000"), "{given:?}");

@@ -38,6 +38,9 @@ impl Pipe {
                 .stderr(Stdio::piped()),
         )
         .map_err(start)?;
+        // Below the game too where the thread starting it is
+        // (`crate::boot::lower_this_thread`: the start's catalog).
+        crate::boot::lower_child(child.id());
         // Establish ownership before fallible pipe/thread setup. A partial setup
         // failure must kill and reap the child, rather than merely dropping it.
         let stderr = Arc::new(Mutex::new(VecDeque::new()));

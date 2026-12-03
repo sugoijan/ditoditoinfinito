@@ -48,6 +48,17 @@ impl SkinLoad for Load {
     }
 }
 
+/// The preview's renderer. Half floats render and blend on every native
+/// backend (WebGPU's core features).
+fn new_preview(device: &wgpu::Device, queue: &wgpu::Queue) -> FieldPreview {
+    FieldPreview::new(
+        device,
+        queue,
+        Some(wgpu::TextureFormat::Rgba16Float),
+        &[ddi_render::HUD_FONT],
+    )
+}
+
 /// The preview, while a screen shows it.
 pub struct Field {
     preview: Option<FieldPreview>,
@@ -64,6 +75,32 @@ pub struct Field {
     /// The texture generation the painter was given.
     registered: Option<u64>,
     start: Instant,
+    /// When its renderer may be made ([`Making`]).
+    making: Making,
+    /// A skin read while nothing shows the preview, put on at the next
+    /// frame rather than this one (round DS-A: the two together came to
+    /// 35 ms under the loader).
+    put_next: Option<Option<Prepared>>,
+}
+
+/// When the preview's renderer is made (round DS-A). Its pipelines took
+/// a second to compile on a new build's first start, on the start menu's
+/// first frame, which never shows the preview.
+#[derive(Default)]
+pub enum Making {
+    /// On the first frame (a run with no window: the tests and tools, as
+    /// before).
+    #[default]
+    AtOnce,
+    /// Not before the loader's first frame is shown ([`Field::release`]),
+    /// unless a screen shows it before.
+    Held,
+    /// Its pipelines compiled on a thread by a renderer made there and
+    /// let go (the system's shader cache then has them), under the
+    /// loader; the preview's own made once that one is done.
+    Warming(std::sync::mpsc::Receiver<()>),
+    /// Made now, or as soon as a frame asks.
+    Now,
 }
 
 impl Default for Field {
@@ -79,6 +116,8 @@ impl Default for Field {
             receptor_ready: None,
             registered: None,
             start: Instant::now(),
+            making: Making::AtOnce,
+            put_next: None,
         }
     }
 }
@@ -95,7 +134,62 @@ impl Field {
             receptors: self.receptors.clone(),
             receptor_ready: self.receptor_ready.clone(),
             skin: self.skin.for_new_device(),
+            // Made again as soon as a frame asks: the window is long up.
+            making: Making::Now,
             ..Field::default()
+        }
+    }
+
+    /// Its renderer not made before [`Field::release`] unless a screen
+    /// shows it (the window's run, under its loader).
+    pub fn hold(&mut self) {
+        self.making = Making::Held;
+    }
+
+    /// Whether the renderer's pipelines are compiled (or no longer held
+    /// back): what the loader waits for.
+    pub fn pipelines_ready(&self) -> bool {
+        self.preview.is_some() || matches!(self.making, Making::AtOnce | Making::Now)
+    }
+
+    /// The loader's first frame shown: the renderer's pipelines compiled
+    /// on a thread, then the renderer made on a frame after.
+    pub fn release(&mut self, device: &wgpu::Device, queue: &wgpu::Queue) {
+        if !matches!(self.making, Making::Held) {
+            return;
+        }
+        let (tx, rx) = std::sync::mpsc::channel();
+        let (device, queue) = (device.clone(), queue.clone());
+        let spawned = std::thread::Builder::new()
+            .name("ddi-preview-warm".into())
+            .spawn(move || {
+                crate::start_log::span("field preview: its pipelines compiled", || {
+                    drop(new_preview(&device, &queue));
+                });
+                let _ = tx.send(());
+            });
+        self.making = match spawned {
+            Ok(_) => Making::Warming(rx),
+            Err(_) => Making::Now,
+        };
+    }
+
+    /// Whether the renderer may be made on this frame.
+    fn may_make(&mut self) -> bool {
+        // A screen showing it, or a skin wanted for one: now.
+        if self.rect.is_some() {
+            return true;
+        }
+        match &self.making {
+            Making::AtOnce | Making::Now => true,
+            Making::Held => false,
+            Making::Warming(rx) => match rx.try_recv() {
+                Err(std::sync::mpsc::TryRecvError::Empty) => false,
+                _ => {
+                    self.making = Making::Now;
+                    true
+                }
+            },
         }
     }
 
@@ -145,10 +239,16 @@ impl Field {
         self.options = self.skin.warm(controls);
     }
 
+    /// No skin wanted or shown yet (the loader readies the settings' one
+    /// only then: a screen's own comes first).
+    pub fn wants_nothing(&self) -> bool {
+        self.skin.ready() && self.skin.shown().is_none()
+    }
+
     /// Whether frames must go on: the demo plays, or the skin wanted is
     /// not in yet (its read started and polled by the frames).
     pub fn animating(&self) -> bool {
-        !self.skin.ready() || (self.rect.is_some() && self.receptors.is_none())
+        !self.ready() || (self.rect.is_some() && self.receptors.is_none())
     }
 
     /// The noteskin drawn (`None`: the built-in arrows), its name.
@@ -176,7 +276,7 @@ impl Field {
     /// Whether the skin in is the one wanted, readied for the layout
     /// wanted.
     pub fn ready(&self) -> bool {
-        self.skin.ready()
+        self.skin.ready() && self.put_next.is_none()
     }
 
     /// The layout the skin in was readied for (tests).
@@ -198,22 +298,32 @@ impl Field {
     /// let go), made and put on the preview once it comes; the one shown
     /// until then.
     fn ready_skin(&mut self, device: &wgpu::Device, queue: &wgpu::Queue) {
-        // Half floats render and blend on every native backend (WebGPU's
-        // core features).
         use crate::start_log::part;
+        if self.preview.is_none() && !self.may_make() {
+            // Its skin read once it is made (nothing is lost meanwhile).
+            return;
+        }
         let preview = self.preview.get_or_insert_with(|| {
             part("field preview: its renderer made", || {
-                FieldPreview::new(
-                    device,
-                    queue,
-                    Some(wgpu::TextureFormat::Rgba16Float),
-                    &[ddi_render::HUD_FONT],
-                )
+                new_preview(device, queue)
             })
         });
         preview.set_options(self.options.clone());
         preview.set_receptors(self.receptors.clone());
-        let skin = part("field preview: its skin's step", || self.skin.step(Load::start));
+        let skin = match self.put_next.take() {
+            Some(prepared) => Some(prepared),
+            None => {
+                let skin = part("field preview: its skin's step", || {
+                    self.skin.step(Load::start)
+                });
+                // Shown nowhere: its upload a frame of its own.
+                if skin.is_some() && self.rect.is_none() {
+                    self.put_next = skin;
+                    return;
+                }
+                skin
+            }
+        };
         if let Some(prepared) = skin {
             let (play, images) = match prepared {
                 Some(p) => (Some(p.play), p.images),

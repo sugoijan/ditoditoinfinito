@@ -61,14 +61,23 @@ impl Plays {
     pub fn load(self: &Rc<Self>, done: impl FnOnce(Result<(), String>) + 'static) {
         let me = self.clone();
         self.store.summaries(Box::new(move |r| match r {
-            Ok(list) => {
-                me.loaded.set(true);
-                me.history.borrow_mut().merge(History::from_summaries(list));
-                me.changed();
-                me.recover(done);
-            }
+            Ok(list) => me.load_read(History::from_summaries(list), done),
             Err(e) => done(Err(e)),
         }));
+    }
+
+    /// [`Plays::load`] with the summaries read and parsed elsewhere (a
+    /// shell's thread: `History` is plain data), added to what was
+    /// recorded meanwhile; then the unreadable rebuilt from their records.
+    pub fn load_read(
+        self: &Rc<Self>,
+        read: History,
+        done: impl FnOnce(Result<(), String>) + 'static,
+    ) {
+        self.loaded.set(true);
+        self.history.borrow_mut().merge(read);
+        self.changed();
+        self.recover(done);
     }
 
     /// Summaries from the records of the plays whose summary is missing or

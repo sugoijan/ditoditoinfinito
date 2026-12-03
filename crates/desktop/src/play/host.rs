@@ -54,6 +54,8 @@ pub struct Device<'a> {
 /// backgrounds) made, its prompt, its sound opened.
 struct Readied {
     request: Request,
+    /// The prompt's timing hint worked out with the history in.
+    timing_known: bool,
     prompt: SharedPrompt,
     loading: Option<Loading>,
     /// When the song was asked for, and the output's rate it is read at.
@@ -628,7 +630,10 @@ impl Host {
         let Stage::Playing(r, ..) = &self.stage else {
             return None;
         };
-        r.view.as_ref()?.ladder_drawn().map(|(words, _)| words.clone())
+        r.view
+            .as_ref()?
+            .ladder_drawn()
+            .map(|(words, _)| words.clone())
     }
 
     /// The attack warning the play's last frame drew, and its status
@@ -922,7 +927,8 @@ impl Host {
         let mut prompt = PromptScreen::new(env.clone(), r.prompt.clone(), act).over_select();
         // Its play options' rows open their choosers (round CH5).
         if let Some(o) = &r.options {
-            prompt = prompt.with_choosers(ddi_ui::screens::prompt_options::chooser_source(o.clone()));
+            prompt =
+                prompt.with_choosers(ddi_ui::screens::prompt_options::chooser_source(o.clone()));
         }
         // A room's stage (M7b): its prompt is the readiness check (a
         // stage watched with the audience has none: it counts down).
@@ -990,6 +996,7 @@ impl Host {
                 ..PromptState::default()
             }));
             let mut readied = Readied {
+                timing_known: !crate::history::reading(),
                 // Started once the library knows the song (a folder's
                 // songs come with its scan).
                 loading: None,
@@ -1198,8 +1205,7 @@ impl Host {
                         // tried again, or off after a second stop), and so
                         // is a stand-in for one whose load ran out of time.
                         if let (Some(v), Some(loaded)) = (r.view.as_ref(), r.loaded.clone())
-                            && v
-                                .noteskin()
+                            && v.noteskin()
                                 .is_some_and(|n| n.lua_failure().is_some() || n.stand_in())
                         {
                             let settings = r.settings();
@@ -1247,7 +1253,9 @@ impl Host {
     /// else what the kept plays on the devices say and whether both are
     /// calibrated, in a line.
     fn timing_hint(&self, request: &Request) -> Option<String> {
-        if !request.purpose().shows_timing_hint(request.auto) {
+        // None while the history is being read (round DS-A): the line
+        // comes once it is in (`ready`), never from an empty history.
+        if !request.purpose().shows_timing_hint(request.auto) || crate::history::reading() {
             return None;
         }
         // The devices watched.
@@ -1286,6 +1294,17 @@ impl Host {
     /// is, and offers Start once all is ready.
     fn ready(&mut self, r: &mut Readied, dev: Option<Device<'_>>, ui: &Ui, reduced: bool) {
         r.ready = false;
+        // The timing hint once the history is in (none before: `timing_hint`).
+        if !r.timing_known && !crate::history::reading() {
+            r.timing_known = true;
+            let timing = self.timing_hint(&r.request);
+            let mut p = r.prompt.borrow_mut();
+            if p.info.timing != timing {
+                let mut info = p.info.clone();
+                info.timing = timing;
+                p.set_info(info);
+            }
+        }
         // A replay refused: the prompt says why, nothing loads.
         if r.request.refused.is_some() {
             return;
@@ -1577,10 +1596,13 @@ impl Host {
         // audience's page's backdrop once the stage is over
         // (`audience-page-v1`; a generated still is drawn for the play
         // alone, so the page keeps its last picture or the rain then).
-        if let Some(p) = picture.as_ref().filter(|p| !p.source.starts_with("generated-still:"))
+        if let Some(p) = picture
+            .as_ref()
+            .filter(|p| !p.source.starts_with("generated-still:"))
             && let Some(seat) = r.request.stage_room.as_ref().and_then(|s| s.seat())
         {
-            seat.borrow_mut().set_backdrop(Some((p.source.clone(), p.aspect)));
+            seat.borrow_mut()
+                .set_backdrop(Some((p.source.clone(), p.aspect)));
         }
         // The dancing hand readied for the play as it now is: again when
         // the play's options change, or after a reset (a new view, the
@@ -1617,6 +1639,10 @@ impl Host {
             (!images_done, "pictures"),
             (scripts, "scripts"),
             (!sound, "audio"),
+            // Its ghost, its Prior and its bests are the history's
+            // (round DS-A: read on a thread): the loading screen after
+            // Start until it is in.
+            (crate::history::reading(), "history"),
             // A covered window draws no frame: its play never waits
             // for the hand (`Preview::holds_start`).
             (view.dance.holds_start(!self.unseen), "dancing hand"),
@@ -1689,11 +1715,15 @@ impl Host {
             .as_ref()
             .is_some_and(|(a, at)| a.running() || at.elapsed() >= SOUND_WAIT);
         let scripts = matches!(r.scripts, SongScripts::Unread | SongScripts::Loading(_));
-        let waiting: Vec<String> = [(scripts, "scripts"), (!sound, "audio")]
-            .into_iter()
-            .filter(|(w, _)| *w)
-            .map(|(_, n)| n.to_string())
-            .collect();
+        let waiting: Vec<String> = [
+            (scripts, "scripts"),
+            (!sound, "audio"),
+            (crate::history::reading(), "history"),
+        ]
+        .into_iter()
+        .filter(|(w, _)| *w)
+        .map(|(_, n)| n.to_string())
+        .collect();
         r.ready = waiting.is_empty();
         r.prompt.borrow_mut().set_waiting(waiting);
     }
@@ -2408,9 +2438,10 @@ impl Host {
             video_off,
             video_trouble: video_trouble.as_ref(),
             save_error: save_error.as_deref(),
-            hand_gone: r.view.as_ref().is_some_and(|v| {
-                v.hand_load().step() == ddi_session::hand_load::HandStep::Gone
-            }),
+            hand_gone: r
+                .view
+                .as_ref()
+                .is_some_and(|v| v.hand_load().step() == ddi_session::hand_load::HandStep::Gone),
             replay: replay.as_deref().map(|rp| ReplayShown {
                 replay: rp,
                 kind: ddi_ui::screens::data::ResultsKind::Replay,
@@ -2426,7 +2457,9 @@ impl Host {
             // A stage's: how it went for the player, as the room
             // confirmed it.
             stage: play.request.stage.as_ref().map(|order| StageShown {
-                mark: room.as_ref().and_then(|room| room.borrow().mark_of(order.stage)),
+                mark: room
+                    .as_ref()
+                    .and_then(|room| room.borrow().mark_of(order.stage)),
                 drawn_by_final_attack: play
                     .session
                     .battle()

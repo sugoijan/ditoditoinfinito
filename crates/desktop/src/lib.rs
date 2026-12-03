@@ -24,6 +24,7 @@
 pub mod app_menu;
 pub mod args;
 pub mod audio;
+pub mod boot;
 pub mod bots;
 pub mod cache;
 pub mod calibrate;
@@ -36,6 +37,7 @@ pub mod editor;
 pub mod editor_audio;
 pub mod editor_field;
 pub mod field_preview;
+pub mod fonts;
 pub mod gpu;
 pub mod history;
 pub mod images;
@@ -66,8 +68,8 @@ pub mod store;
 pub mod studio;
 #[cfg(feature = "video")]
 pub mod video;
-pub mod window_state;
 pub mod window_os;
+pub mod window_state;
 
 /// `--video-check FILE [--reference REF.yuv] [--frames]
 /// [--decoder auto|software|videotoolbox|mediafoundation|mediafoundation-auto|both]`: the exit code.
@@ -280,6 +282,10 @@ pub fn run() {
     // The player's own run: its folders the platform's where no
     // `DDI_HOME` moves them (a test's, an example's never are).
     paths::players_run();
+    // Its window opens with the loader (`boot`); TESTS ONLY, its steps
+    // held back by `DDI_HOLD`.
+    boot::set_window_run();
+    boot::hold::from_env();
     // `DDI_START_LOG=1`: the start's timeline from here (`start_log`).
     start_log::init();
     // The importer staged beside the app kept while it runs (a rebuild's
@@ -295,6 +301,12 @@ pub fn run() {
     else {
         return;
     };
+    // The text's fonts read on a thread of their own while the window is
+    // made, matched for the language the settings chose (`fonts`).
+    start_log::span(
+        "fonts' thread started",
+        || fonts::start(ddi_l10n::current()),
+    );
     let event_loop = match start_log::span("event loop made", || {
         let mut builder = winit::event_loop::EventLoop::builder();
         // TESTING ONLY, `DDI_START_UNFOCUSED=1` (`start_log::unfocused`):
@@ -374,9 +386,7 @@ pub fn start_beside(
         start_log::span("library's scan started", || songs.start(wake.clone()));
     }
     start_log::span("controllers' thread started", || {
-        shell
-            .input
-            .start_pads(Box::new(move || wake()), fake)
+        shell.input.start_pads(Box::new(move || wake()), fake)
     });
 }
 
@@ -465,7 +475,12 @@ pub fn prepare(args: &[String]) -> Option<Prepared> {
     match utility {
         Some(utility) => {
             store::install_reading();
-            for flag in ["--sharing", "--sources", "--mp-rules-first", "--mp-watch-link"] {
+            for flag in [
+                "--sharing",
+                "--sources",
+                "--mp-rules-first",
+                "--mp-watch-link",
+            ] {
                 if a.has(flag) {
                     eprintln!(
                         "{flag} is not saved by a run that opens no window ({utility}): start the game with it"
@@ -519,10 +534,12 @@ pub fn prepare(args: &[String]) -> Option<Prepared> {
         std::process::exit(2);
     }
     let pacing = a.has("--pacing").then(|| {
-        a.value("--pacing").and_then(pacing::Mode::parse).unwrap_or_else(|| {
-            eprintln!("--pacing takes block or late");
-            std::process::exit(2);
-        })
+        a.value("--pacing")
+            .and_then(pacing::Mode::parse)
+            .unwrap_or_else(|| {
+                eprintln!("--pacing takes block or late");
+                std::process::exit(2);
+            })
     });
     let in_flight = a.has("--in-flight").then(|| match a.value("--in-flight") {
         Some("1") => 1,
@@ -676,7 +693,10 @@ pub fn prepare(args: &[String]) -> Option<Prepared> {
             }
             Err(e) => eprintln!("{p} live chat: {e}"),
         }
-    } else if let Some(login) = a.value("--mp-dev-chat").and_then(|v| v.strip_prefix("live:")) {
+    } else if let Some(login) = a
+        .value("--mp-dev-chat")
+        .and_then(|v| v.strip_prefix("live:"))
+    {
         // TESTING ONLY (round TW7): the live chat's development script
         // with another channel named, for the maintainer to test with a
         // busy channel: that channel's live chat in solo plays and CPU
@@ -686,13 +706,17 @@ pub fn prepare(args: &[String]) -> Option<Prepared> {
         // person's own Twitch access, for administrators only.
         let p = ddi_chat::live::LOG_PREFIX;
         let Some(login) = ddi_ui::state::twitch::named_login(login) else {
-            eprintln!("--mp-dev-chat live:<login> takes a Twitch login (letters, digits, underscores)");
+            eprintln!(
+                "--mp-dev-chat live:<login> takes a Twitch login (letters, digits, underscores)"
+            );
             std::process::exit(2);
         };
         eprintln!(
             "{p} live chat: {login}'s channel (the development override; our server allows it for administrators only) in solo plays, CPU practice's stages and an online room's stages on this device; turn on Options → Multiplayer → Twitch chat in rooms"
         );
-        ddi_ui::state::twitch::set_dev_live(Some(ddi_ui::state::twitch::DevLive::Channel { login }));
+        ddi_ui::state::twitch::set_dev_live(Some(ddi_ui::state::twitch::DevLive::Channel {
+            login,
+        }));
     } else if a.value("--mp-dev-chat") == Some("global") {
         let from = ddi_ui::state::settings::Settings::load().chat_emotes_from;
         let at = a.value("--mp-dev-chat-at").map(str::to_string);
@@ -771,8 +795,14 @@ pub fn prepare(args: &[String]) -> Option<Prepared> {
             }
         }
     }
-    // What an earlier run left half extracted.
-    start_log::span("half-extracted files cleaned", play::load::clean_stale_parts);
+    // What an earlier run left half extracted (an hour old at least, so
+    // never what this run writes), on a thread: the window never waits
+    // for a folder of many files on a busy disk.
+    start_log::span("half-extracted files' cleaning started", || {
+        let _ = std::thread::Builder::new()
+            .name("ddi-clean-parts".into())
+            .spawn(play::load::clean_stale_parts);
+    });
     let mut shell = start_log::span("shell and its screens made", || {
         shell::Shell::named_with(&screen, volume, songs, true)
     });

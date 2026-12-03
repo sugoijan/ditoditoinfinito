@@ -98,6 +98,10 @@ pub struct World {
     pub importing: bool,
     /// Plays are being imported (the history's row says so).
     pub importing_plays: bool,
+    /// The play history is still being read (desktop reads it on a
+    /// thread at the start, round DS-A): its rows say so and offer
+    /// nothing until it is in.
+    pub reading_plays: bool,
     /// The song folders the library reads in place (desktop), and what
     /// the last scan found; `None` where songs are imported instead (the
     /// web).
@@ -161,6 +165,7 @@ impl World {
             plays,
             importing,
             importing_plays,
+            reading_plays,
             folders,
             library_note,
             share_url,
@@ -187,6 +192,7 @@ impl World {
             && *plays == o.plays
             && *importing == o.importing
             && *importing_plays == o.importing_plays
+            && *reading_plays == o.reading_plays
             && *folders == o.folders
             && *library_note == o.library_note
             && *share_url == o.share_url
@@ -1466,15 +1472,18 @@ impl OptionsModel {
         }
         // The kept plays judged again under the rules chosen now.
         let plays = self.world.plays;
+        let reading = self.world.reading_plays;
         rows.push(actions(
             REJUDGE,
             m::rejudge(),
-            if plays == 0 {
+            if plays == 0 || reading {
                 vec![]
             } else {
                 vec![m::rejudge_button()]
             },
-            if plays == 0 {
+            if reading {
+                m::history_reading()
+            } else if plays == 0 {
                 m::history_none()
             } else {
                 m::history_plays(plays)
@@ -2764,10 +2773,14 @@ impl OptionsModel {
                 actions(
                     "history.export",
                     m::history(),
+                    // Nothing offered while the history is read.
                     history_buttons(plays, w.importing_plays)
                         .iter()
+                        .filter(|_| !w.reading_plays)
                         .map(|b| b.label()),
-                    if w.importing_plays {
+                    if w.reading_plays {
+                        m::history_reading()
+                    } else if w.importing_plays {
                         m::history_importing()
                     } else if plays == 0 {
                         m::history_none()
@@ -3246,6 +3259,7 @@ impl OptionsModel {
             ("privacy", _) => Act::Privacy,
             ("terms", _) => Act::Terms,
             ("twitch", _) if self.world.twitch.connected() => Act::Confirm(Reset::Twitch),
+            ("history.export", _) if self.world.reading_plays => Act::Nothing,
             ("history.export", b) => {
                 let buttons = history_buttons(self.world.plays, self.world.importing_plays);
                 match buttons.get(b) {
@@ -3255,7 +3269,7 @@ impl OptionsModel {
                     None => Act::Nothing,
                 }
             }
-            (REJUDGE, _) if self.world.plays > 0 => {
+            (REJUDGE, _) if self.world.plays > 0 && !self.world.reading_plays => {
                 self.notice = m::notice_rejudge(self.world.plays).into();
                 Act::Rejudge
             }
