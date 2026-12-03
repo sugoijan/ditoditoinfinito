@@ -90,6 +90,7 @@ pub mod online_home;
 pub mod options;
 pub mod options_dialogs;
 pub mod options_levels;
+pub mod options_battle;
 pub mod options_choosers;
 pub mod options_explained;
 pub mod options_pictures;

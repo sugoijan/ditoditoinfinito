@@ -314,6 +314,26 @@ fn clips() {
     w.until(&mut gpu, "closed", |env| env.state.borrow().dial.is_none());
     w.frames(&mut gpu, 15);
     w.clip = None;
+    // A match's Shocks per attack and Attacks at once (round PX-H): the
+    // stage played at each value, stepped up and back.
+    let mut w = settings_window(&mut gpu, [1280, 720]);
+    open_section(&mut gpu, &mut w, "Multiplayer");
+    for id in ["host.shocks", "host.at_once"] {
+        to_row(&mut gpu, &mut w, id);
+        clip(&mut w, &format!("{id}-dial"));
+        w.key(&mut gpu, "Enter", "Enter");
+        w.open_drawn(&mut gpu);
+        w.frames(&mut gpu, 60);
+        for k in ["ArrowLeft", "ArrowRight", "ArrowRight", "ArrowRight", "ArrowLeft"] {
+            w.key(&mut gpu, k, k);
+            w.open_drawn(&mut gpu);
+            w.frames(&mut gpu, 60);
+        }
+        w.key(&mut gpu, "Escape", "Escape");
+        w.until(&mut gpu, "closed", |env| env.state.borrow().dial.is_none());
+        w.frames(&mut gpu, 15);
+        w.clip = None;
+    }
 }
 
 /// The costs table's desktop column (`DDI_DIALS_COSTS=1`, printed): each
@@ -342,6 +362,8 @@ fn costs() {
             ("Look", "dancing_hand"),
             ("General", "cursor_size"),
             ("Songs", "start_countdown"),
+            ("Multiplayer", "host.shocks"),
+            ("Multiplayer", "host.at_once"),
         ] {
             let mut w = settings_window(&mut gpu, size);
             open_section(&mut gpu, &mut w, section);

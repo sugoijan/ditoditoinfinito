@@ -504,7 +504,13 @@ fn this_rooms_explained_choosers() {
             continue;
         };
         assert_eq!(chooser.rows, std::slice::from_ref(&id));
-        assert!(chooser.drawn == chooser.tiles.len(), "{id}: drawn");
+        // A scene's tiles are stills the shells draw (no stills here:
+        // When life runs out's, round PX-H, drawn by
+        // `settings_scenes_offscreen`); every drawing drawn.
+        assert!(
+            chooser.drawn == chooser.tiles.len() || chooser.stills == chooser.tiles.len(),
+            "{id}: drawn"
+        );
         shots.keep(ui, WIDE, &format!("explained-{}", id.replace('.', "-")), "en");
         opened.push(id.clone());
         key(ui, "Escape", "Escape");

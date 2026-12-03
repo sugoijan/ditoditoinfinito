@@ -75,6 +75,7 @@ const SWITCHES: &[(&str, [f32; 2])] = &[
     ("simplify_onigiri", super::options_versions::PICTURE),
     ("convert_pump_single", super::options_versions::PICTURE),
     ("convert_five_keys", super::options_versions::PICTURE),
+    ("rule.attacks", SCREEN),
 ];
 
 /// A whole screen's picture (16:9).
@@ -120,6 +121,12 @@ pub fn switches() -> Vec<&'static str> {
 /// where it is drawn by one.
 pub fn switch(model: &OptionsModel, id: &str, on: bool) -> Option<Picture> {
     switch_picture(id)?;
+    // A match's Attacks (round PX-H): a stage with an attack on its way,
+    // or without any; the value is the rules', not the settings'.
+    if super::options_room::rule_key(id) == "rule.attacks" {
+        let (settings, scene) = super::options_battle::attacks(model, id, on);
+        return Some(StillPicture::scene(settings, scene, None));
+    }
     let mut settings = model.preview_settings_with(id, usize::from(on));
     if super::options_room::rule_key(id) == "rule.boos" {
         // A room's Boos (round PX-F): Boos' own scene under the match's
@@ -775,7 +782,12 @@ pub fn explained(model: &OptionsModel, id: &str, n: usize, wanted: impl Fn(usize
             if !wanted(i) {
                 return None;
             }
-            let (s, scene) = scene_of(id, at(id, i))?;
+            // When life runs out (round PX-H): its value is the rules'.
+            let (s, scene) = match &*super::options_room::rule_key(id) {
+                "rule.easiest" => super::options_battle::life_out(model, id, i),
+                "twitch_chat" => super::options_battle::chat(at(id, i)),
+                _ => scene_of(id, at(id, i))?,
+            };
             // Excessive's early press's ring round its receptor.
             Some(match super::options_room::rule_key(id) == "danoni.excessive" {
                 true => pressed(s, scene, 2),
@@ -806,7 +818,11 @@ mod tests {
     /// Row `id`'s scene for its value `i` played as the field preview
     /// plays it: its rules from the settings that value gives.
     fn play(m: &OptionsModel, id: &str, i: usize) -> ScenePlay {
-        let (s, scene) = scene_of(id, m.preview_settings_with(id, i)).expect("a scene");
+        let (s, scene) = match &*super::super::options_room::rule_key(id) {
+            "rule.attacks" => super::super::options_battle::attacks(m, id, i == 1),
+            "rule.easiest" => super::super::options_battle::life_out(m, id, i),
+            _ => scene_of(id, m.preview_settings_with(id, i)).expect("a scene"),
+        };
         let layout = scene.layout.clone().unwrap_or_else(|| s.style.clone());
         let chart = ddi_engine::demo::song(&layout, 150.0).unwrap().charts.remove(0);
         let rules = s.ruleset_for(&chart).key();

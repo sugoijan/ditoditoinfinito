@@ -73,7 +73,7 @@ const SWITCHES: &[(&str, Option<Draw>, bool, Line, Line)] = &[
     ("show_advanced", Some(more_settings), false, m::side_show_advanced_off, m::side_show_advanced_on),
     ("ddi.boos", None, false, m::side_boos_off, m::side_boos_on),
     ("rule.boos", None, false, m::side_boos_off, m::side_boos_on),
-    ("rule.attacks", Some(more::attacks), false, m::side_attacks_off, m::side_attacks_on),
+    ("rule.attacks", None, false, m::side_attacks_off, m::side_attacks_on),
     ("rule.mid_match", Some(more::mid_match), false, m::side_mid_match_off, m::side_mid_match_on),
     ("rule.intent", Some(more::intent), true, m::side_intent_off, m::side_intent_on),
     ("show_deltas", None, false, m::side_deltas_off, m::side_deltas_on),

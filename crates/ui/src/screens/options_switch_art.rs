@@ -44,55 +44,6 @@ fn mini_field(name: &str, env: &Env, [w, h]: [f32; 2], at: [f32; 2]) -> Vec<Acto
     c
 }
 
-/// A shock: a violet diamond with a spark through it, `s` across.
-fn shock(name: &str, env: &Env, s: f32, at: [f32; 2]) -> Vec<Actor> {
-    let violet = env.color("Attack.Line");
-    let mut d = piece(name, [s * 0.7, s * 0.7], at, violet, s * 0.1);
-    crate::look::call(&mut d, "rotationz", &[45.0]);
-    vec![
-        d,
-        bar(
-            &format!("{name}.Spark"),
-            [at[0] - s * 0.18, at[1] - s * 0.22],
-            [at[0] + s * 0.18, at[1] + s * 0.22],
-            (s * 0.1).max(1.2),
-            env.color("Text"),
-        ),
-    ]
-}
-
-/// Attacks: a field's power sent to another's, shocks landing in its
-/// lanes.
-pub fn attacks(env: &Env, [w, h]: [f32; 2], _on: bool, _cx: &mut Cx) -> Actor {
-    let fw = w * 0.36;
-    let fh = h * 0.7;
-    let mut c = mini_field("From", env, [fw, fh], [-w * 0.3, h * 0.08]);
-    c.extend(mini_field("To", env, [fw, fh], [w * 0.3, h * 0.08]));
-    // The sender's power, full, along its field's top.
-    c.push(piece(
-        "Power",
-        [fw, (h * 0.05).max(3.0)],
-        [-w * 0.3, h * 0.08 - fh / 2.0 - h * 0.06],
-        env.color("Attack.Line"),
-        1.0,
-    ));
-    // The way the attack goes, over the top, its glow under it.
-    let a = [-w * 0.18, -h * 0.34];
-    let b = [w * 0.18, -h * 0.34];
-    let thick = (w * 0.03).max(2.0);
-    c.push(bar("Glow", a, b, thick * 3.0, alpha(env.color("Attack.Glow"), 0.5)));
-    c.push(bar("Line", a, b, thick, env.color("Attack.Line")));
-    c.push(bar("Head0", [b[0] - thick * 3.0, b[1] - thick * 2.5], b, thick, env.color("Attack.Line")));
-    c.push(bar("Head1", [b[0] - thick * 3.0, b[1] + thick * 2.5], b, thick, env.color("Attack.Line")));
-    // Shocks coming down the receiver's lanes.
-    let lane = fw / 4.0;
-    for (k, (l, y)) in [(0usize, 0.0), (2, 0.18), (3, -0.08)].into_iter().enumerate() {
-        let x = w * 0.3 - fw / 2.0 + (l as f32 + 0.5) * lane;
-        c.extend(shock(&format!("Shock{k}"), env, lane, [x, h * (0.1 + y)]));
-    }
-    frame("Attacks", c)
-}
-
 /// Joining during a match: the stages in a row, those played filled, and
 /// a person coming in at the next one.
 pub fn mid_match(env: &Env, [w, h]: [f32; 2], _on: bool, _cx: &mut Cx) -> Actor {

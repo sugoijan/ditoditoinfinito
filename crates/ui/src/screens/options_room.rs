@@ -992,6 +992,16 @@ pub fn explains(model: &super::options_model::OptionsModel, key: &str) -> Option
     Some((0..(rule.names)().len()).map(|i| sentence(i, list)).collect())
 }
 
+/// The index rule `key` (`charts`) has now where row `id` shows it: When
+/// you host's, else the room's as edited (round PX-H: a rule's pictures
+/// read the rules beside it, as When life runs out reads Charts).
+pub fn rule_now(model: &super::options_model::OptionsModel, id: &str, key: &str) -> usize {
+    match &model.room {
+        Some(part) if !id.starts_with(HOST_PREFIX) => part.edited_rules().rule_index(key),
+        _ => model.settings.host_defaults().rule_index(key),
+    }
+}
+
 /// Whether rule `key` (`rule.charts`) says a sentence of its own for each
 /// value ([`explains`]): its row's description is then that value's
 /// sentence, and what follows it.

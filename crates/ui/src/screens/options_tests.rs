@@ -3676,9 +3676,11 @@ fn a_card_picture_makes_one_tile() {
     // the two. Round PX-C: Look's hand and background rows scenes too,
     // (27, 26, 39) in Look before it. Round PX-E: the home's Gameplay
     // and Battle tiles are the game's stills, no Reverse card made for
-    // them (two fewer everywhere).
+    // them (two fewer everywhere). Round PX-H: Opponents' fields (shown
+    // in Look too) a stage the game plays, its tiles each value's
+    // settings (one more model copy in Look, 29 before).
     let made = (gameplay, look, drag);
-    assert_eq!(made, ((18, 55, 23), (30, 29, 37), (4, 6, 9)));
+    assert_eq!(made, ((18, 55, 23), (30, 30, 37), (4, 6, 9)));
 }
 
 /// A live dial's drawing is made once a value: Start countdown's, moving,

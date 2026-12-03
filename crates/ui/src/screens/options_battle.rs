@@ -1,0 +1,414 @@
+//! Settings' pictures of a Battle stage (round PX-H, `docs/plans/ui-levels.md`,
+//! section 33): each a stage's whole screen the game plays and draws, the
+//! player's field in the middle and the opponents' fields at its sides, as
+//! a stage places and chooses them. The scene describes the stage
+//! ([`SceneBattle`]: its opponents, the player's attack power, the attacks
+//! on their way and their shocks, what happens once the life runs out,
+//! the chart line); the engine plays it, the shocks put into the play as
+//! an attack delivers them, and the shell draws what a stage draws round
+//! it (`ddi_shell::battle_scene`).
+//!
+//! | Row | Tiles | Live |
+//! |---|---|---|
+//! | Opponents' fields | sixteen opponents: every one a field, or eight with the ladder's strip of everyone's life | the focused one |
+//! | Attacks (When you host, This room) | On: the bar over the life, an attack on its way from a field at the right (its line, the warning by the receptors) and its shocks among the notes; Off: the same stage without any of it | both |
+//! | Shocks per attack | the same attack as 2, 4, 6 or 8 shocks, placed by the engine's own placement | the dial's |
+//! | Attacks at once | 1, 2, 3 or five attacks standing, the warning with those behind it, their shocks one section after another | the dial's |
+//! | Twitch chat in rooms | a small room's stage, the room's chat behind it: none, its emotes, or its messages | the focused one |
+//! | When life runs out | the life running out: failed and playing on, or the field out of the stage; under Adaptive charts after a step down to the easiest chart | the focused one |
+
+use ddi_engine::demo::scene::{
+    BEAT as B, Framing, Scene, SceneAttack, SceneBattle, SceneKind, SceneLifeOut, SceneNote,
+};
+
+use super::chooser::{Picture, StillPicture};
+use super::options_model::OptionsModel;
+use crate::state::settings::{OpponentFields, Settings};
+
+/// The opponents a stage's picture has: more than a room of nine's eight,
+/// so that the two ways of showing them differ.
+pub const OPPONENTS: u8 = 16;
+
+/// The stage's tempo.
+const BPM: f64 = 150.0;
+
+/// The beat the loop starts on.
+const FROM: i64 = 4 * B;
+
+/// `s` made a stage's: Single at a speed that reads at a picture's size,
+/// the field in the middle, its band and the background as a stage shows
+/// them, played under DDI (a stage's ruleset whatever the player's).
+fn stage_settings(mut s: Settings) -> Settings {
+    super::options_choosers::plain_notes(&mut s);
+    s.transform = Default::default();
+    s.style = "dance-single".into();
+    s.speed = 1.5;
+    s.reverse = false;
+    s.field_place = Default::default();
+    s.field_filter = s.field_filter.max(0.8);
+    s.bg_brightness = s.bg_brightness.max(0.6);
+    s.ruleset = crate::state::settings::DEFAULT_RULESET.into();
+    s.ruleset_mode = Default::default();
+    s.ddi.practice = false;
+    s
+}
+
+/// A stream of eighths across the lanes, a jump each phrase, `beats` long
+/// from beat 1, hit on time but at `misses` (ticks: every note there left
+/// to pass).
+fn stream(beats: i64, misses: &[i64]) -> (Vec<SceneNote>, Vec<ddi_engine::demo::scene::ScenePress>) {
+    let pat: &[(i64, u8)] = &[
+        (0, 0),
+        (B / 2, 1),
+        (B, 2),
+        (3 * B / 2, 3),
+        (2 * B, 2),
+        (5 * B / 2, 1),
+        (3 * B, 0),
+        (3 * B, 3),
+        (7 * B / 2, 1),
+    ];
+    let notes: Vec<SceneNote> = (0..(beats + 3) / 4)
+        .flat_map(|k| {
+            pat.iter().map(move |&(t, lane)| SceneNote {
+                tick: B + k * 4 * B + t,
+                lane,
+                kind: SceneKind::Tap,
+            })
+        })
+        .filter(|n| n.tick < B + beats * B)
+        .collect();
+    let missed: Vec<(i64, u8)> = notes
+        .iter()
+        .filter(|n| misses.contains(&n.tick))
+        .map(|n| (n.tick, n.lane))
+        .collect();
+    let presses = Scene::hit_all(&notes, &missed);
+    (notes, presses)
+}
+
+/// The opponents' calmer play (quarters and eighths' rests, a jump now
+/// and then), each field at a moment of its own.
+fn others() -> Vec<SceneNote> {
+    let at: &[(i64, u8)] = &[
+        (2, 0),
+        (4, 2),
+        (6, 1),
+        (8, 3),
+        (11, 1),
+        (12, 0),
+        (12, 3),
+        (14, 2),
+        (16, 1),
+        (18, 0),
+        (21, 2),
+        (22, 3),
+        (24, 1),
+        (26, 2),
+        (28, 0),
+        (28, 2),
+        (30, 3),
+        (32, 1),
+        (34, 2),
+    ];
+    at.iter()
+        .map(|&(half, lane)| SceneNote {
+            tick: half * B / 2,
+            lane,
+            kind: SceneKind::Tap,
+        })
+        .collect()
+}
+
+/// A stage's scene of `beats` of the stream (misses at `misses`), the
+/// loop `length` ticks from [`FROM`], still at `moment`, its opponents
+/// shown as `s` says, with attacks where `attacks`.
+fn stage(s: &Settings, beats: i64, misses: &[i64], length: i64, moment: i64, attacks: bool) -> Scene {
+    stage_of(s, OPPONENTS, (beats, misses), length, moment, attacks)
+}
+
+/// [`stage`] with `opponents` opponents.
+fn stage_of(s: &Settings, opponents: u8, (beats, misses): (i64, &[i64]), length: i64, moment: i64, attacks: bool) -> Scene {
+    let (notes, presses) = stream(beats, misses);
+    let mut sc = Scene::new(BPM, notes, presses, length, moment, Framing::Screen);
+    sc.from = FROM;
+    sc.opponents = opponents;
+    sc.battle = Some(SceneBattle {
+        up_to_eight: s.opponent_fields == OpponentFields::UpToEight,
+        others: others(),
+        power: attacks.then_some(0.55),
+        ..SceneBattle::default()
+    });
+    sc
+}
+
+/// The rules key, settings and chart the scene is played under, for the
+/// engine's own placement of its shocks.
+fn rules_of(s: &Settings) -> Option<ddi_engine::rules::RulesetKey> {
+    let chart = ddi_engine::demo::song("dance-single", BPM)?.charts.into_iter().next()?;
+    Some(s.ruleset_for(&chart).key())
+}
+
+/// Attacks of `shocks` shocks each, `n` of them standing at once, seen
+/// at `seen` and placed one section after another from `beat` on by the
+/// engine's own placement (each from another field at the right).
+fn attacks_in(sc: &Scene, s: &Settings, n: usize, shocks: usize, seen: i64, beat: u32) -> Vec<SceneAttack> {
+    let Some(rules) = rules_of(s) else {
+        return Vec::new();
+    };
+    let mut out = Vec::new();
+    let mut from = beat;
+    for k in 0..n {
+        let cells = sc.placed("dance-single", &rules, shocks, from, 7);
+        let Some(&(last, _)) = cells.last() else {
+            break;
+        };
+        // The next where this one has cleared (attacks against one player
+        // chain, never in the same region).
+        from = (last / B) as u32 + 1;
+        out.push(SceneAttack {
+            from: k as u8,
+            seen,
+            shocks: cells,
+        });
+    }
+    out
+}
+
+/// Opponents' fields' tile for the settings `s` give: a stage some way in,
+/// every opponent's field or eight with the ladder.
+pub fn opponent_fields(s: Settings) -> Picture {
+    let s = stage_settings(s);
+    let sc = stage(&s, 24, &[], 8 * B, FROM + 3 * B, true);
+    StillPicture::scene(s, sc, None)
+}
+
+/// The beat an attack is seen at, and the first beat its shocks may be in
+/// (past the reading horizon at the pictures' speed).
+const SEEN: i64 = FROM + B;
+const SHOCKS_FROM: u32 = 8;
+
+/// A stage's attack of `shocks` shocks on its way, `n` standing at once
+/// (the stage `s` as When you host's or the room's rules give it): the
+/// loop from before it is seen to past its last shock, still two beats
+/// after it is seen (its line, the warning, its first shocks coming).
+fn attack_scene(s: &Settings, n: usize, shocks: usize) -> Scene {
+    let mut sc = stage(s, 44, &[], 4 * B, SEEN + 2 * B, true);
+    let attacks = attacks_in(&sc, s, n, shocks, SEEN, SHOCKS_FROM);
+    let end = attacks
+        .iter()
+        .flat_map(|a| a.shocks.iter().map(|c| c.0))
+        .max()
+        .unwrap_or(SEEN + 8 * B);
+    sc.length = (end + 2 * B - FROM).max(8 * B);
+    if let Some(b) = &mut sc.battle {
+        b.attacks = attacks;
+    }
+    sc
+}
+
+/// Attacks' tile: On, an attack of the rules' shocks on its way; Off, the
+/// same stage with none of it.
+pub fn attacks(model: &OptionsModel, id: &str, on: bool) -> (Settings, Scene) {
+    let s = stage_settings(model.settings.clone());
+    let shocks = shocks_of(model, id);
+    if on {
+        let sc = attack_scene(&s, 1, shocks);
+        (s, sc)
+    } else {
+        let mut sc = attack_scene(&s, 1, shocks);
+        if let Some(b) = &mut sc.battle {
+            b.power = None;
+            b.attacks.clear();
+        }
+        (s, sc)
+    }
+}
+
+/// The shocks an attack has under the rules row `id` shows.
+fn shocks_of(model: &OptionsModel, id: &str) -> usize {
+    let i = super::options_room::rule_now(model, id, "shocks");
+    ddi_room::ShocksPerAttack::ALL
+        .get(i)
+        .map_or(4, |s| s.count() as usize)
+}
+
+/// Shocks per attack's dial at `count` shocks.
+pub fn shocks(s: Settings, count: usize) -> Picture {
+    let s = stage_settings(s);
+    let sc = attack_scene(&s, 1, count.max(1));
+    StillPicture::scene(s, sc, None)
+}
+
+/// Attacks at once's dial at `n` attacks (`None`: no limit, five shown),
+/// each of four shocks.
+pub fn at_once(s: Settings, n: Option<usize>) -> Picture {
+    let s = stage_settings(s);
+    let sc = attack_scene(&s, n.unwrap_or(5), 4);
+    StillPicture::scene(s, sc, None)
+}
+
+/// When life runs out's tile for value `i` (Play on, Out: `AtEasiest`'s
+/// order): the life running out, then what the value does; under the
+/// rules' Adaptive charts after a step down to the easiest chart (its line
+/// under the gauge changing, the life given half back).
+pub fn life_out(model: &OptionsModel, id: &str, i: usize) -> (Settings, Scene) {
+    let play_on = ddi_room::AtEasiest::ALL.get(i) == Some(&ddi_room::AtEasiest::PlayOn);
+    let adaptive = ddi_room::Charts::ALL.get(super::options_room::rule_now(model, id, "charts"))
+        == Some(&ddi_room::Charts::Adaptive);
+    let mut s = stage_settings(model.settings.clone());
+    // Played on at no life, or ended there.
+    s.ddi.practice = play_on;
+    s.ddi.difficulty = Default::default();
+    // Sixteen beats played well (the score above zero, the life full),
+    // then eleven notes missed from a beat into the loop: the life runs
+    // out, then the notes hit again; the still seven beats into the loop.
+    let from = FROM + 16 * B;
+    let misses: Vec<i64> = (0..11).map(|k| from + B + k * B / 2).collect();
+    let mut sc = stage(&s, 40, &misses, 8 * B, from + 7 * B, true);
+    sc.from = from;
+    if let Some(b) = &mut sc.battle {
+        b.life_out = Some(if play_on { SceneLifeOut::PlayOn } else { SceneLifeOut::Out });
+        b.chart = adaptive.then(|| {
+            let name = |d: ddi_chart::Difficulty, meter: u32| format!("{} {meter}", d.name().to_uppercase());
+            (name(ddi_chart::Difficulty::Easy, 3), name(ddi_chart::Difficulty::Beginner, 1), from)
+        });
+    }
+    (s, sc)
+}
+
+/// The opponents of the chat's stage: a small room's, so that the chat
+/// behind the fields reads.
+const CHAT_OPPONENTS: u8 = 3;
+
+/// Twitch chat in rooms' tile for the settings `s` give (round PX-H): a
+/// room's stage with the room's chat behind it, as the device shows it
+/// (none for Off), the picture's own scripted chat (`ddi_shell::chat_scene`).
+pub fn chat(s: Settings) -> (Settings, Scene) {
+    let s = stage_settings(s);
+    let mut sc = stage_of(&s, CHAT_OPPONENTS, (24, &[]), 8 * B, FROM + 3 * B, false);
+    sc.chat = true;
+    (s, sc)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::screens::options_model::World;
+    use ddi_engine::demo::scene::ScenePlay;
+
+    fn model(settings: Settings) -> OptionsModel {
+        OptionsModel::new(settings, World::default())
+    }
+
+    fn scene_of(p: Picture) -> (Settings, Scene) {
+        match p {
+            Picture::Still(p) => (p.settings, p.scene.expect("a scene")),
+            _ => panic!("a scene is a still"),
+        }
+    }
+
+    fn shocks(sc: &Scene) -> Vec<Vec<(i64, u8)>> {
+        sc.battle.as_ref().map_or_else(Vec::new, |b| b.attacks.iter().map(|a| a.shocks.clone()).collect())
+    }
+
+    /// The same stage at the same moment, its opponents every one a field
+    /// or eight at most.
+    #[test]
+    fn opponent_fields_tiles_are_one_moment_shown_two_ways() {
+        let tile = |f| {
+            scene_of(opponent_fields(Settings {
+                opponent_fields: f,
+                ..Settings::default()
+            }))
+            .1
+        };
+        let (all, eight) = (tile(OpponentFields::AsManyAsFit), tile(OpponentFields::UpToEight));
+        assert_eq!(all.opponents, OPPONENTS);
+        assert!(usize::from(OPPONENTS) > 8);
+        assert!(!all.battle.as_ref().unwrap().up_to_eight);
+        assert!(eight.battle.as_ref().unwrap().up_to_eight);
+        let mut same = eight.clone();
+        same.battle.as_mut().unwrap().up_to_eight = false;
+        assert_eq!(same, all, "the same stage and moment");
+    }
+
+    /// Attacks: On, an attack of the rules' shocks on its way and the
+    /// power bar; Off, neither. Shocks per attack's dial: the engine's
+    /// placement gives each count. Attacks at once: so many attacks, each
+    /// after the one before has cleared.
+    #[test]
+    fn the_attack_rules_scenes_carry_their_attacks() {
+        let m = model(Settings::default());
+        let (_, on) = attacks(&m, "host.attacks", true);
+        let (_, off) = attacks(&m, "host.attacks", false);
+        let want = ddi_room::ShocksPerAttack::ALL[crate::screens::options_room::rule_now(&m, "host.attacks", "shocks")].count() as usize;
+        let on_shocks = shocks(&on);
+        assert_eq!(on_shocks.len(), 1);
+        assert_eq!(on_shocks[0].len(), want);
+        assert!(on.battle.as_ref().unwrap().power.is_some());
+        assert!(shocks(&off).is_empty());
+        assert!(off.battle.as_ref().unwrap().power.is_none());
+        for n in [2, 4, 6, 8] {
+            let (_, sc) = scene_of(super::shocks(Settings::default(), n));
+            assert_eq!(shocks(&sc).iter().map(Vec::len).collect::<Vec<_>>(), vec![n], "{n}");
+        }
+        for (n, want) in [(Some(1), 1), (Some(2), 2), (Some(3), 3), (None, 5)] {
+            let (_, sc) = scene_of(at_once(Settings::default(), n));
+            let all = shocks(&sc);
+            assert_eq!(all.len(), want, "{n:?}");
+            for w in all.windows(2) {
+                assert!(w[0].last().unwrap().0 < w[1][0].0, "{n:?}: one after another");
+            }
+            // Every shock within the loop.
+            let end = sc.from + sc.length;
+            assert!(all.iter().flatten().all(|c| c.0 < end), "{n:?}");
+        }
+    }
+
+    /// When life runs out: the life runs out in both; Play on plays on
+    /// (failed, not ended), Out ends it; under Adaptive charts the chart's
+    /// line, under As picked none.
+    #[test]
+    fn when_life_runs_out_plays_on_or_ends() {
+        let m = model(Settings::default());
+        let played = |i| {
+            let (s, sc) = life_out(&m, "host.easiest", i);
+            let chart = ddi_engine::demo::song("dance-single", BPM).unwrap().charts.remove(0);
+            let rules = s.ruleset_for(&chart).key();
+            let mut p = ScenePlay::new(&sc, "dance-single", s.play_options(None), &rules).unwrap();
+            (p.step(sc.moment_seconds()).frame, sc)
+        };
+        let (on, sc_on) = played(0);
+        let (out, sc_out) = played(1);
+        assert!(on.life <= 0.0 && out.life <= 0.0, "{} {}", on.life, out.life);
+        assert!(!on.failed, "Play on plays on");
+        assert!(out.failed, "Out ends it");
+        assert_eq!(sc_on.battle.as_ref().unwrap().life_out, Some(SceneLifeOut::PlayOn));
+        assert_eq!(sc_out.battle.as_ref().unwrap().life_out, Some(SceneLifeOut::Out));
+        let adaptive = crate::screens::options_room::rule_now(&m, "host.easiest", "charts");
+        assert_eq!(
+            sc_on.battle.as_ref().unwrap().chart.is_some(),
+            ddi_room::Charts::ALL[adaptive] == ddi_room::Charts::Adaptive
+        );
+        let mut s = Settings::default();
+        let mut h = s.host_defaults();
+        h.charts = ddi_room::Charts::AsPicked;
+        s.hosting = Some(h);
+        let (_, picked) = life_out(&model(s), "host.easiest", 0);
+        assert!(picked.battle.unwrap().chart.is_none());
+    }
+
+    /// Twitch chat in rooms: the stage's scene shows the chat (the shell
+    /// draws it where the settings' level is not Off).
+    #[test]
+    fn the_chat_tile_is_a_stage_with_the_chat() {
+        let (s, sc) = chat(Settings {
+            twitch_chat: ddi_chat::Level::Emotes,
+            ..Settings::default()
+        });
+        assert!(sc.chat);
+        assert_eq!(s.twitch_chat, ddi_chat::Level::Emotes);
+        assert_eq!(sc.opponents, CHAT_OPPONENTS);
+    }
+}

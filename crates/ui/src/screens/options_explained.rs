@@ -218,17 +218,17 @@ const ROWS: &[Row] = &[
             m::explain_ahead_likely,
             m::explain_ahead_off,
         ]),
-        draws: Draws::Each(|i| Rc::new(move |env, size, _| art::ahead(env, size, i))),
+        draws: Draws::Each(|i| Rc::new(move |env, size, _| art::room_songs(env, size, i))),
     },
     Row {
         key: "twitch_chat",
-        size: WIDE,
+        size: ([352.0, 198.0], 3),
         says: Says::Each(&[
             m::explain_chat_off,
             m::explain_chat_emotes,
             m::explain_chat_messages,
         ]),
-        draws: Draws::Each(|i| Rc::new(move |env, size, _| art::chat(env, size, i))),
+        draws: Draws::Scene(Liveness::Focused),
     },
     Row {
         key: "chat_emotes_from",
@@ -260,9 +260,9 @@ const ROWS: &[Row] = &[
     },
     Row {
         key: "rule.easiest",
-        size: ([270.0, 130.0], 4),
+        size: ([400.0, 225.0], 2),
         says: Says::Room,
-        draws: Draws::Each(|i| Rc::new(move |env, size, _| art::fail(env, size, if i == 0 { 1 } else { 0 }))),
+        draws: Draws::Scene(Liveness::Focused),
     },
     Row {
         key: "rule.points",

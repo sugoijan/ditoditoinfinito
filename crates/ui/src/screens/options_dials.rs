@@ -37,7 +37,7 @@ use super::Env;
 use super::chooser::{MovingFn, StillPicture};
 use super::dial::{DialPicture, DialSpec, Hear};
 use super::frame;
-use super::options_cards_art::{alpha, bar, piece, ring};
+use super::options_cards_art::{alpha, piece, ring};
 use super::options_model::OptionsModel;
 use crate::look::call;
 use crate::state::settings::Settings;
@@ -258,6 +258,14 @@ fn hand_frame_dial(spec: &mut DialSpec, made: &Made) {
     }));
 }
 
+/// A scene's picture as a dial's still.
+fn still(p: super::chooser::Picture) -> super::chooser::StillPicture {
+    match p {
+        super::chooser::Picture::Still(p) => *p,
+        _ => unreachable!("a scene is a still"),
+    }
+}
+
 /// The cursor's size: the cursor as large.
 fn cursor_dial(spec: &mut DialSpec, made: &Made) {
     spec.stops = stops_where(made.values, |i, _| i % 16 == 0);
@@ -330,12 +338,16 @@ fn list_size_dial(spec: &mut DialSpec, _: &Made) {
 
 /// Shocks per attack: so many shocks.
 fn shocks_dial(spec: &mut DialSpec, made: &Made) {
-    spec.size = [320.0, 320.0];
+    // A stage the game plays and draws, the same attack as so many shocks
+    // among the notes (round PX-H, `super::options_battle`).
+    spec.size = [480.0, 270.0];
+    spec.live = true;
     let counts: Vec<usize> = made.values.iter().map(|v| v.trim().parse().unwrap_or(0)).collect();
     let c = counts.clone();
-    spec.picture = DialPicture::Drawn(Rc::new(move |i| {
-        let n = c.get(i).copied().unwrap_or(0);
-        moving(move |env, size, _, _| shocks(env, size, n))
+    let s = made.at.clone();
+    spec.picture = DialPicture::Still(Rc::new(move |i| {
+        let n = c.get(i).copied().unwrap_or(4);
+        still(super::options_battle::shocks(s(i), n))
     }));
     spec.sentence = Some(Rc::new(move |i| {
         String::from(m::dial_shocks(counts.get(i).copied().unwrap_or(0) as f64))
@@ -344,13 +356,17 @@ fn shocks_dial(spec: &mut DialSpec, made: &Made) {
 
 /// Attacks at once: so many, or no limit.
 fn at_once_dial(spec: &mut DialSpec, made: &Made) {
-    spec.size = [420.0, 260.0];
+    // A stage the game plays and draws, so many attacks standing (round
+    // PX-H, `super::options_battle`).
+    spec.size = [480.0, 270.0];
+    spec.live = true;
     // 1, 2, 3, then No limit.
     let counts: Vec<Option<usize>> = made.values.iter().map(|v| v.trim().parse().ok()).collect();
     let c = counts.clone();
-    spec.picture = DialPicture::Drawn(Rc::new(move |i| {
+    let s = made.at.clone();
+    spec.picture = DialPicture::Still(Rc::new(move |i| {
         let n = c.get(i).copied().flatten();
-        moving(move |env, size, _, _| at_once(env, size, n))
+        still(super::options_battle::at_once(s(i), n))
     }));
     spec.sentence = Some(Rc::new(move |i| {
         String::from(match counts.get(i).copied().flatten() {
@@ -635,45 +651,3 @@ fn songs(env: &Env, [w, h]: [f32; 2], n: usize) -> Actor {
     frame("Songs", c)
 }
 
-/// `n` shocks in four lanes under their targets.
-fn shocks(env: &Env, [w, h]: [f32; 2], n: usize) -> Actor {
-    let fw = w * 0.7;
-    let lane = fw / 4.0;
-    let mut c = Vec::new();
-    for l in 0..4 {
-        let x = -fw / 2.0 + (l as f32 + 0.5) * lane;
-        c.extend(ring(&format!("Target{l}"), [lane * 0.78, lane * 0.78], [x, -h * 0.38], 1.2, env.color("Secondary")));
-    }
-    let violet = env.color("Attack.Line");
-    for k in 0..n {
-        let l = [0usize, 2, 1, 3, 2, 0, 3, 1][k % 8];
-        let x = -fw / 2.0 + (l as f32 + 0.5) * lane;
-        let y = -h * 0.2 + k as f32 * h * 0.62 / 8.0;
-        let mut d = piece(&format!("Shock{k}"), [lane * 0.5, lane * 0.5], [x, y], violet, lane * 0.08);
-        call(&mut d, "rotationz", &[45.0]);
-        c.push(d);
-    }
-    frame("Shocks", c)
-}
-
-/// Attacks waiting against one player: a field and `n` attacks' arrows
-/// coming at it (no limit: more of them, fading).
-fn at_once(env: &Env, [w, h]: [f32; 2], n: Option<usize>) -> Actor {
-    let fw = w * 0.22;
-    let fh = h * 0.8;
-    let mut c = ring("Field", [fw, fh], [w * 0.3, 0.0], 1.4, env.color("Line2"));
-    let count = n.unwrap_or(6);
-    let violet = env.color("Attack.Line");
-    let thick = (h * 0.025).max(2.0);
-    for k in 0..count {
-        let y = (k as f32 - (count as f32 - 1.0) / 2.0) * h * 0.13;
-        let fade = if n.is_none() { 1.0 - k as f32 * 0.14 } else { 1.0 };
-        let color = alpha(violet, fade);
-        let a = [-w * 0.42, y];
-        let b = [w * 0.3 - fw / 2.0 - w * 0.03, y];
-        c.push(bar(&format!("Attack{k}"), a, b, thick, color));
-        c.push(bar(&format!("Head{k}a"), [b[0] - thick * 3.0, y - thick * 2.4], b, thick, color));
-        c.push(bar(&format!("Head{k}b"), [b[0] - thick * 3.0, y + thick * 2.4], b, thick, color));
-    }
-    frame("AtOnce", c)
-}

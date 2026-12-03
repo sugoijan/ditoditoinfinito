@@ -5205,12 +5205,16 @@ fn the_rooms_screens_draw_as_pinned() {
 /// Stray presses' card is Boos' scene with its ring, Charts' rungs are
 /// numbered in their difficulty's colors with Adaptive's way one curve,
 /// Points' first place is named and the bars' lengths follow a curve.
+/// Round PX-H moved the same four again:
+/// This room's Attacks, Shocks per attack, Attacks at once and When life
+/// runs out show a stage the game plays (`options_battle`) on their cards
+/// in their drawings' place.
 const PINNED: [(&str, u64); 11] = [
     ("select", 5436321311824790697),
-    ("settings", 17301257371928143572),
-    ("roster", 13884415590358764657),
-    ("add", 13163175636746947108),
-    ("add-level", 13614915425971163582),
+    ("settings", 16082427281326607068),
+    ("roster", 10682907292889343028),
+    ("add", 6314533111836377227),
+    ("add-level", 18000748615597958484),
     ("players", 7171847764628328067),
     ("standings", 11580427332905264268),
     ("online-select", 11709184829505241454),

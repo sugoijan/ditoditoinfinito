@@ -264,25 +264,102 @@ pub fn radar(env: &Env, [w, h]: [f32; 2], spokes: usize) -> Actor {
     frame("Radar", c)
 }
 
-/// Room songs ahead: the room's list, a dot a song, those fetched before
-/// they are picked lit: all, the likely next eight, none.
-pub fn ahead(env: &Env, [w, h]: [f32; 2], kind: usize) -> Actor {
-    let (per, rows) = (8usize, 3usize);
-    let s = (w * 0.86 / per as f32).min(h * 0.8 / rows as f32);
-    let lit = match kind {
-        0 => per * rows,
-        1 => 8,
-        _ => 0,
-    };
+/// Room songs ahead (round PX-H): the room's Room songs list as its song
+/// select draws it, placed by the list's own wheel (`look::wheel`, as
+/// the home's Songs tile), each row's title and its line as the room
+/// writes it (`select_room`: the artist, who added it, and its state on
+/// this device, "On this device" or "Not loaded yet"; the picker's
+/// resting song "… is on it"). `kind` is Room songs ahead's value:
+/// Everything, every song on this device; Likely next, the one the
+/// picker is on and the newest added; Off, none (each read once it is
+/// picked).
+pub fn room_songs(env: &Env, [w, h]: [f32; 2], kind: usize) -> Actor {
+    use ddi_l10n::msg::room as rm;
+    let look = &*env.look;
+    let pitch = crate::look::metric(look, "Select.Wheel.Row", 56.0);
+    let big = crate::look::metric(look, "Select.Wheel.Selected", 76.0);
+    let row = pitch - crate::look::metric(look, "Select.Wheel.Gap", 6.0);
+    // The songs shown, by title as the list sorts them: title, artist,
+    // who added it (a roster name; `None` the player), and whether it is
+    // among the newest added.
+    let names: Vec<&str> = crate::state::cpu_roster::catalog().iter().map(|c| &*c.name).collect();
+    let name = |k: usize| names.get(k).copied().unwrap_or("Mika").to_string();
+    #[rustfmt::skip]
+    let songs: [(&str, &str, Option<usize>, bool); 5] = [
+        ("Afterglow Relay", "Noon Lantern", Some(0), false),
+        ("Blue Static", "Kasa", None, true),
+        ("Clockwork Garden", "Ivy Meridian", Some(1), false),
+        ("Daybreak Circuit", "Ribbon", Some(2), true),
+        ("Echo Parade", "Tamsin Vale", Some(0), false),
+    ];
+    // The one the picker rests on: the middle row, outlined as chosen.
+    let spot = 2usize;
+    let reach = 2i32;
+    let rows: Vec<(i32, crate::look::WheelPlace, f32, f32)> = (-reach..=reach)
+        .map(|d| {
+            let place = crate::look::wheel(look, "Wheel", d as f32);
+            let height = if d == 0 { big } else { row };
+            (d, place, d as f32 * pitch + place.y - row / 2.0, height)
+        })
+        .collect();
+    let top = rows.iter().map(|r| r.2).fold(f32::INFINITY, f32::min);
+    let bottom = rows.iter().map(|r| r.2 + r.3).fold(f32::NEG_INFINITY, f32::max);
+    let k = h * 0.96 / (bottom - top);
+    let list_w = w * 0.98 / k;
+    let mid = (top + bottom) / 2.0;
+    let hues = ["Gold", "Accent", "Secondary", "Attack.Line", "Accent"];
     let mut c = Vec::new();
-    for k in 0..per * rows {
-        let (r, col) = (k / per, k % per);
-        let x = (col as f32 - (per as f32 - 1.0) / 2.0) * s;
-        let y = (r as f32 - (rows as f32 - 1.0) / 2.0) * s;
-        let color = if k < lit { env.color("Accent") } else { alpha(env.color("Line2"), 0.6) };
-        c.push(piece(&format!("Song{k}"), [s * 0.62, s * 0.62], [x, y], color, s * 0.31));
+    for (n, (d, place, y, height)) in rows.into_iter().enumerate() {
+        let chosen = d == 0;
+        let (title, artist, by, newest) = songs[n];
+        let here = match kind {
+            0 => true,
+            1 => n == spot || newest,
+            _ => false,
+        };
+        let state = if here { rm::song_ready() } else { rm::song_not_loaded() };
+        let by = match by {
+            None => rm::song_added_by_you(),
+            Some(i) => rm::song_added_by(name(i + 3)),
+        };
+        let line = if n == spot {
+            rm::song_line_spotlight(artist, state, by, name(0))
+        } else {
+            rm::song_line(artist, state, by)
+        };
+        let rw = (list_w - place.x) * k;
+        let rh = height * k;
+        let at = [(-list_w / 2.0 + place.x) * k + rw / 2.0, (y - mid) * k + rh / 2.0];
+        let mut parts = Vec::new();
+        let plate = env.color(if chosen { "Raised" } else { "Row" });
+        parts.push(piece(&format!("Row{n}"), [rw, rh], at, plate, (rh * 0.2).min(4.0)));
+        if chosen {
+            let mut o = crate::look::quad(&format!("Chosen{n}"), [rw + 3.0, rh + 3.0], env.color("Accent"));
+            call(&mut o, "cornerradius", &[(rh * 0.2).min(4.0) + 1.5]);
+            call(&mut o, "outline", &[1.4]);
+            call(&mut o, "xy", &at);
+            parts.push(o);
+        }
+        // Its banner at the left, its title and its line beside it.
+        let bh = rh * 0.7;
+        let bw = (bh * 2.4).min(rw * 0.3);
+        let bx = at[0] - rw / 2.0 + rh * 0.15 + bw / 2.0;
+        parts.push(piece(&format!("Banner{n}"), [bw, bh], [bx, at[1]], env.color("BannerEmpty"), 1.5));
+        parts.push(piece(&format!("Art{n}"), [bw * 0.7, bh * 0.5], [bx, at[1]], alpha(env.color(hues[n]), 0.45), 1.0));
+        let tx = bx + bw / 2.0 + rh * 0.2;
+        let room = at[0] + rw / 2.0 - tx - rh * 0.15;
+        let size = (rh * 0.3).min(16.0);
+        let mut t = env.text(&format!("Title{n}"), &ddi_l10n::UiText::data(title), size, 600, "Text");
+        call(&mut t, "maxwidth", &[room]);
+        parts.push(super::left(t, tx, at[1] - rh * 0.17));
+        let mut l = env.text(&format!("Line{n}"), &line, size * 0.72, 400, if here { "Text" } else { "Muted" });
+        call(&mut l, "maxwidth", &[room]);
+        parts.push(super::left(l, tx, at[1] + rh * 0.2));
+        let mut r = frame(&format!("Song{n}"), parts);
+        r.base_alpha = place.alpha;
+        c.push(r);
     }
-    frame("Ahead", c)
+    frame("RoomSongs", c)
 }
 
 /// An emote: a small rounded shape in `color`, `s` across at `at`, two

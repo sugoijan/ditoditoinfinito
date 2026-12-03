@@ -7,7 +7,7 @@
 //! | Row | Tiles | Drawn by | Live |
 //! |---|---|---|---|
 //! | Background frame (`background_frame`) | a generated background (the player's look, else the default one) filling a wide screen, the frame's shape lit and the rest darkened, as a play shows the rest blurred | still (`StillPicture::generated`) with a drawing over it | no |
-//! | Opponents' fields (`opponent_fields`) | the screen in a Battle stage: your field in its middle, the opponents' small fields at its sides, as many as fit or eight | 2D pass | no |
+//! | Opponents' fields (`opponent_fields`) | a Battle stage's whole screen, sixteen opponents: every one a field, or eight with the ladder's strip (round PX-H) | the game's renderer (`super::options_battle`) | the focused one |
 //! | Chat style (`chat_style`) | the chat crossing the screen behind the field, from the right or falling from the top | 2D pass (`Picture::Moving`) | both |
 //! | Field + hand layout (`hand_layout`) | the whole play screen over the mock background, the field where the layout puts it and the dancing hand playing in its frame (round PX-C) | the game's renderer and the hand's own picture (`super::options_scenes::hand_picture`) | the focused one |
 //! | Field position (`field_place`) | the whole play screen, the field where it goes, over a mock background (round PX-A) | the game's renderer (`super::options_scenes`) | the focused one |
@@ -75,12 +75,11 @@ pub fn spec(model: &OptionsModel, id: &str, rows: &[OptionDef], make: Make) -> O
             // on a 16:9 one, 16:9 and the whole screen are the same.
             ([290.0, 134.0], 4, Liveness::Stills, pictures)
         }
+        // A stage the game plays and draws (round PX-H), sixteen
+        // opponents beside the player's field.
         "opponent_fields" => {
-            let pictures = wanted
-                .iter()
-                .map(|&i| drawn(Rc::new(move |env, size, _| opponents(env, size, i == 1))))
-                .collect();
-            ([400.0, 225.0], 2, Liveness::Stills, pictures)
+            let pictures = each().map(super::options_battle::opponent_fields).collect();
+            ([400.0, 225.0], 2, Liveness::Focused, pictures)
         }
         "chat_style" => {
             let pictures = wanted
@@ -204,30 +203,6 @@ fn screen_box(env: &Env, [w, h]: [f32; 2], aspect: f32) -> ([f32; 2], Vec<Actor>
     let mut c = vec![piece("Screen", [sw, sh], [0.0, 0.0], env.color("Play.Field"), 4.0)];
     c.extend(ring("Edge", [sw, sh], [0.0, 0.0], 1.2, env.color("Line2")));
     ([sw, sh], c)
-}
-
-/// A Battle stage's screen: your field in its middle, the opponents'
-/// small fields at its sides, eight (`eight`) or as many as fit.
-fn opponents(env: &Env, size: [f32; 2], eight: bool) -> Actor {
-    let ([sw, sh], mut c) = screen_box(env, size, 16.0 / 9.0);
-    let fw = sw * 0.24;
-    c.extend(field("You", env, [fw, sh], [0.0, 0.0], true));
-    // A side: columns by rows of small fields, each in its field's shape.
-    let (cols, rows) = if eight { (2, 2) } else { (3, 4) };
-    let room = (sw - fw) / 2.0 - sw * 0.02;
-    let gap = sw * 0.01;
-    let mh = ((sh - gap * (rows + 1) as f32) / rows as f32).min((room - gap * (cols + 1) as f32) / cols as f32 * 2.0);
-    let mw = mh / 2.0;
-    for side in [-1.0f32, 1.0] {
-        for r in 0..rows {
-            for k in 0..cols {
-                let x = side * (fw / 2.0 + gap + room / 2.0) + (k as f32 - (cols as f32 - 1.0) / 2.0) * (mw + gap * 2.0);
-                let y = (r as f32 - (rows as f32 - 1.0) / 2.0) * (mh + gap * 2.0);
-                c.extend(field(&format!("Mini{side}.{r}.{k}"), env, [mw, mh], [x, y], true));
-            }
-        }
-    }
-    frame("Opponents", c)
 }
 
 /// An emote of the chat: a small round shape with eyes.

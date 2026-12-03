@@ -51,6 +51,11 @@ const ROWS: &[(&str, &str, bool)] = &[
     // A match's Stray presses: Boos' scene under the match's rule (round
     // PX-F).
     ("Multiplayer", "host.boos", false),
+    // A Battle stage's (round PX-H, `ddi_ui::screens::options_battle`).
+    ("Multiplayer", "opponent_fields", false),
+    ("Multiplayer", "twitch_chat", false),
+    ("Multiplayer", "host.attacks", false),
+    ("Multiplayer", "host.easiest", false),
     ("Sound", "assist_clap", false),
     ("Sound", "mine_sound", false),
 ];
