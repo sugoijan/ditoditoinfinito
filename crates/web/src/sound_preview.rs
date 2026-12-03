@@ -10,7 +10,9 @@
 //!
 //! What is heard ([`heard`]) is the loop's second at the clock's now less
 //! the output's latency, while the context runs (a browser that refused
-//! the sound leaves it suspended: nothing is heard, the picture rests), and
+//! the sound leaves it suspended: nothing is heard, the picture rests,
+//! though its sounds are decoded and their outlines kept all the same,
+//! `sound_preview::made`), and
 //! the waves of the very buffers handed to the graph. What the graph was
 //! given is written down ([`debug`], `__DDI_DEBUG.options.preview`).
 
@@ -123,7 +125,9 @@ pub(crate) fn start(scene: Scene, levels: Levels, song: Option<ManifestEntry>, a
             // From where the scene puts its beats (round PX-D).
             let from = (from + music_from).max(0.0);
             let bytes = crate::songs::load_preview_music(&entry).await?;
-            decoder.resume().await;
+            // Decoded whether or not the context runs (round PX-F: where
+            // the browser refused the sound, its waves are still made, for
+            // the spectra's outline; a suspended context decodes).
             let target = ddi_session::music_target_of(&entry);
             let buffer = decoder.decode(&bytes, target).await?;
             Ok::<_, String>((buffer, from))
@@ -237,7 +241,10 @@ impl Mix {
                 w.add(track, at, &s, c, r, 1.0);
             }
         }
-        self.waves = Some(Rc::new(w));
+        let w = Rc::new(w);
+        // Its sounds' outlines kept, heard or not (round PX-F).
+        sound_preview::made(&self.scene, &w);
+        self.waves = Some(w);
         self.start = Some(self.audio.context().current_time() + ddi_session::preview::LEAD);
         self.schedule_ahead();
     }

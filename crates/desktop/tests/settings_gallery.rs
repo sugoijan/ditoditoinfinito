@@ -729,9 +729,9 @@ fn dial(
     take(w, gpu, out, 1, "now", false);
     take(w, gpu, out, 3, "whole", true);
     if sound {
-        // The same without the peaks' outline, for the comparison.
+        // The same without the sounds' outline, for the comparison.
         ddi_ui::screens::options_spectrum::set_outline(false);
-        take(w, gpu, out, 4, "now, without the peaks' outline", false);
+        take(w, gpu, out, 4, "now, without the sounds' outline", false);
         ddi_ui::screens::options_spectrum::set_outline(true);
     }
     for _ in 0..n + 2 {

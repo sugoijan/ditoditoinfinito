@@ -60,6 +60,18 @@ use ddi_render::{ColorScheme, DrawList, Painter, RenderOptions, ScoreDelta, Text
 use ddi_ui::state::history::GhostDelta;
 use ddi_ui::state::settings::{BackgroundFrame, INFINITO, NoteColors, Settings};
 
+/// The game's own sounds' outlines kept for Settings' spectra (round
+/// PX-F, `ddi_ui::state::sound_preview::made_part`): the clap and the mine
+/// sound made as a play makes them, read once a session, so that the
+/// Assist clap strip's On side shows the clap's outline before it ever
+/// sounds. Each shell calls it as Settings opens.
+pub fn sound_outlines() {
+    use ddi_ui::state::sound_preview::{Part, made_part};
+    let rate = 48_000.0;
+    made_part(Part::Clap, &ddi_session::sounds::clap(rate), f64::from(rate));
+    made_part(Part::Mine, &ddi_session::sounds::mine(rate), f64::from(rate));
+}
+
 /// Where the renderer showed the HUD's parts, as the announcer studio's
 /// picture of a play rings them.
 pub fn play_spots(s: ddi_render::HudSpots) -> ddi_ui::screens::stage::PlaySpots {

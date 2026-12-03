@@ -8,10 +8,14 @@
 //!   scale of decibels; two sources' lines interleaved, each in its color
 //!   (the music the accent, the voice gold, the game's own sounds white),
 //!   so that neither hides the other.
-//! - Over them, each source's peaks: a smooth curve through the loudest
-//!   each band was over the last moments, falling slowly
-//!   ([`crate::state::sound_preview::Analysis`]), so that a short sound
-//!   (a clap) leaves a trace ([`OUTLINE`]).
+//! - Under them, each source's outline (round PX-F; PX-D's falling peaks
+//!   before it): a smooth curve through the loudest each band of that
+//!   sound is over the whole of it (the music's loop, the announcer's
+//!   line, the clap), read once from its own samples by the same
+//!   transform and kept for the session
+//!   ([`crate::state::sound_preview::outline`]), at the level the picture
+//!   gives the source; drawn whether the sound plays or not, so the lines
+//!   play inside a shape that stands still ([`OUTLINE`]).
 //! - Live, from the samples the shell handed its mixer at the second it
 //!   says is heard (`sound_preview::heard`, its audio clock less the
 //!   output's latency); each source at the level it is heard at, so that
@@ -29,15 +33,15 @@ use ddi_actor::{Actor, GraphFill};
 use super::Env;
 use super::frame;
 use super::options_cards_art::{alpha, piece};
-use crate::state::sound_preview::{Analysis, BANDS, Heard, SPECTRUM_DB, Track};
+use crate::state::sound_preview::{self as preview, Analysis, BANDS, Heard, SPECTRUM_DB, Sound, Track};
 
 thread_local! {
-    /// Whether the peaks' outline is drawn (the review's sheets draw the
+    /// Whether the sounds' outline is drawn (the review's sheets draw the
     /// dial without it too: [`set_outline`]).
     static OUTLINE: Cell<bool> = const { Cell::new(true) };
 }
 
-/// TESTS AND TOOLS ONLY: the peaks' outline drawn or not (the review's
+/// TESTS AND TOOLS ONLY: the sounds' outline drawn or not (the review's
 /// comparison; drawn by default).
 pub fn set_outline(on: bool) {
     OUTLINE.set(on);
@@ -120,40 +124,31 @@ pub fn still_bands(kind: Still, gain: f32) -> [f32; BANDS] {
     out
 }
 
-/// A source's bands as drawn: now and, where they are drawn, its peaks.
+/// A source's bands as drawn: now and, where it is known, its sound's
+/// outline at the level drawn.
 pub struct Line {
     pub source: Source,
     pub now: [f32; BANDS],
-    pub peak: Option<[f32; BANDS]>,
+    pub outline: Option<[f32; BANDS]>,
 }
 
-/// The lines of `sources` as `heard` (its spectrum through `analysis`).
-pub fn heard_lines(analysis: &RefCell<Analysis>, heard: &Heard, sources: &[Source]) -> Vec<Line> {
-    let mut a = analysis.borrow_mut();
-    sources
-        .iter()
-        .map(|&source| {
-            let (mut now, mut peak) = ([0.0; BANDS], [0.0; BANDS]);
-            a.bands(heard, source.track(), &mut now, &mut peak);
-            Line {
-                source,
-                now,
-                peak: Some(peak),
-            }
-        })
-        .collect()
+impl Line {
+    /// `source`'s line, `now`, with `sound`'s outline at `gain` where it
+    /// is known (and drawn: [`set_outline`]).
+    pub fn of(source: Source, now: [f32; BANDS], sound: Option<&Sound>, gain: f32) -> Line {
+        let outline = sound
+            .filter(|_| OUTLINE.get())
+            .and_then(preview::outline)
+            .map(|most| preview::outline_shown(&most, gain));
+        Line { source, now, outline }
+    }
 }
 
-/// Flat lines of `sources` (nothing heard).
-pub fn resting(sources: &[Source]) -> Vec<Line> {
-    sources
-        .iter()
-        .map(|&source| Line {
-            source,
-            now: [0.0; BANDS],
-            peak: None,
-        })
-        .collect()
+/// `source`'s bands as `heard` now (its spectrum through `analysis`).
+pub fn heard_now(analysis: &RefCell<Analysis>, heard: &Heard, source: Source) -> [f32; BANDS] {
+    let mut now = [0.0; BANDS];
+    analysis.borrow_mut().bands(heard, source.track(), &mut now);
+    now
 }
 
 /// The spectrum `lines` draw, `[w, h]` around its middle, its lines
@@ -165,7 +160,6 @@ pub fn draw(env: &Env, name: &str, [_, h]: [f32; 2], width: f32, half: f32, line
     let lw = (slot * 0.56).max(1.0);
     let x0 = -width / 2.0;
     let mut c = vec![piece("Middle", [width + lw, 1.0], [0.0, 0.0], alpha(env.color("Muted"), 0.5), 0.0)];
-    let outline = OUTLINE.get();
     for (s, line) in lines.iter().enumerate() {
         let color = env.color(line.source.color());
         let label = line.source.name();
@@ -173,11 +167,11 @@ pub fn draw(env: &Env, name: &str, [_, h]: [f32; 2], width: f32, half: f32, line
         // A band's place, one beyond either end too (where a run of
         // peaks at an end comes down to the middle line).
         let xf = |k: f32| x0 + (k * n as f32 + s as f32 + 0.5) * slot;
-        // The peaks first, under the lines: a soft body between their
-        // two edges and a stroke along each, where they rise off the
+        // The outline first, under the lines: a soft body between its
+        // two edges and a stroke along each, where it rises off the
         // middle line.
-        if outline && let Some(peak) = &line.peak {
-            let v: Vec<f32> = peak.iter().map(|p| p.max(0.0) * half).collect();
+        if let Some(most) = &line.outline {
+            let v: Vec<f32> = most.iter().map(|p| p.max(0.0) * half).collect();
             let mut k = 0;
             let mut run = 0;
             while k < BANDS {
@@ -203,15 +197,15 @@ pub fn draw(env: &Env, name: &str, [_, h]: [f32; 2], width: f32, half: f32, line
                         fill: GraphFill::Mirrored,
                         base: 0.0,
                     };
-                    c.push(crate::look::curve(&format!("{label}PeakFill{run}"), part, span, fill, alpha(color, 0.14)));
+                    c.push(crate::look::curve(&format!("{label}OutlineFill{run}"), part, span, fill, alpha(color, 0.14)));
                     let stroke = Style {
                         stroke: (h * 0.006).max(1.0),
                         fill: GraphFill::None,
                         base: 0.0,
                     };
                     let up: Vec<f32> = part.iter().map(|y| -y).collect();
-                    c.push(crate::look::curve(&format!("{label}PeakTop{run}"), &up, span, stroke, alpha(color, 0.8)));
-                    c.push(crate::look::curve(&format!("{label}PeakBottom{run}"), part, span, stroke, alpha(color, 0.8)));
+                    c.push(crate::look::curve(&format!("{label}OutlineTop{run}"), &up, span, stroke, alpha(color, 0.8)));
+                    c.push(crate::look::curve(&format!("{label}OutlineBottom{run}"), part, span, stroke, alpha(color, 0.8)));
                     run += 1;
                 }
             }
@@ -250,32 +244,29 @@ pub const STRIP: f32 = 0.2;
 /// live while the tile's own sound is heard (its scene's name,
 /// `super::options_sounds::scene_name`); else a still of them at the
 /// game's `volume` (the card, a tile not focused, nothing heard yet), the
-/// row's sound there only on its On side.
+/// row's sound there only on its On side. Under them each sound's outline
+/// (round PX-F), the music's always and the row's sound's on its On side
+/// alone, whether it sounds or not.
 pub fn strip(id: &str, on: bool, volume: f32) -> super::chooser::DrawFn {
-    let name = super::options_sounds::scene_name(id, usize::from(on));
-    let kind = match (on, id) {
-        (false, _) => Still::Silent,
-        (true, "mine_sound") => Still::Mine,
-        (true, _) => Still::Clap,
+    let value = usize::from(on);
+    let name = super::options_sounds::scene_name(id, value);
+    let (kind, part) = match (on, id) {
+        (false, _) => (Still::Silent, None),
+        (true, "mine_sound") => (Still::Mine, Some(preview::Part::Mine)),
+        (true, _) => (Still::Clap, Some(preview::Part::Clap)),
     };
+    let music = super::options_sounds::tile_scene(id, value).map(|s| Sound::music_of(&s));
+    let event = part.map(Sound::Part);
     let analysis = shared();
     Rc::new(move |env, [w, h], _| {
-        let sources = [Source::Music, Source::Events];
-        let lines = match crate::state::sound_preview::heard().filter(|h| h.scene == name) {
-            Some(h) => heard_lines(&analysis, &h, &sources),
-            None => vec![
-                Line {
-                    source: Source::Music,
-                    now: still_bands(Still::Music, volume),
-                    peak: None,
-                },
-                Line {
-                    source: Source::Events,
-                    now: still_bands(kind, volume),
-                    peak: None,
-                },
-            ],
+        let (music_now, event_now) = match preview::heard().filter(|h| h.scene == name) {
+            Some(h) => (heard_now(&analysis, &h, Source::Music), heard_now(&analysis, &h, Source::Events)),
+            None => (still_bands(Still::Music, volume), still_bands(kind, volume)),
         };
+        let lines = [
+            Line::of(Source::Music, music_now, music.as_ref(), volume),
+            Line::of(Source::Events, event_now, event.as_ref(), volume),
+        ];
         // Along the picture's bottom, its whole width, opaque: the field
         // ends at it (its notes come up from behind its edge).
         let sh = h * STRIP;

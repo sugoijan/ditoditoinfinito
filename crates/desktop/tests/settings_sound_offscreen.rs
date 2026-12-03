@@ -179,9 +179,10 @@ fn the_volume_dials_play_and_draw_what_is_heard() {
                     for _ in 0..common::SKIN_FRAMES {
                         w.tick(&mut gpu);
                         let at = player.borrow().heard().map_or(0.0, |h| h.at);
-                        // The music's peaks' outline: only where its
-                        // spectrum rose above the middle line.
-                        drawn = w.ui.bounds_of("DialPicture", "MusicPeakFill0").is_some();
+                        // The music's outline (round PX-F): its loudest
+                        // over the whole loop, at the level shown, once
+                        // read whole.
+                        drawn = w.ui.bounds_of("DialPicture", "MusicOutlineFill0").is_some();
                         if (2.0..2.3).contains(&at) {
                             break;
                         }
@@ -191,7 +192,7 @@ fn the_volume_dials_play_and_draw_what_is_heard() {
                     let level = if id == "volume" { heard.levels.volume } else { heard.levels.voice };
                     assert!((level - shown).abs() < 1e-6, "{id} {name}: {level} for {shown}");
                     // Muted (the game's Volume at 0): the lines rest flat,
-                    // no peaks; else the music's spectrum.
+                    // no outline; else the music's outline.
                     let silent = id == "volume" && value == 0;
                     assert_eq!(drawn, !silent, "{id} {name}");
                     w.shot(&mut gpu, &format!("dial-{id}-{name}"), lang);
@@ -220,8 +221,9 @@ fn the_volume_dials_play_and_draw_what_is_heard() {
 /// is, and on the On tile the game's clap or mine sound at the seconds
 /// the scene's play makes them), given to the mixer at exactly those
 /// seconds; the Off tile the music alone; the live tiles' clock the
-/// second heard; the strip under the heard tile drawing the sound's
-/// peaks once one played; all of it stopped as the chooser closes.
+/// second heard; the strip under the On tile drawing the sound's outline
+/// (round PX-F) whether it sounds or not, under the Off tile none; all of
+/// it stopped as the chooser closes.
 #[test]
 fn the_clap_and_mine_tiles_play_their_scenes() {
     use ddi_ui::screens::options_sounds;
@@ -281,19 +283,21 @@ fn the_clap_and_mine_tiles_play_their_scenes() {
             println!("{id}:\n  {}", record.join("\n  "));
         }
         // The live tiles' clock is the second heard; the strip draws the
-        // sound's peaks once one has played.
-        let mut peaks = false;
+        // sound's outline, read whole within a few frames.
+        let mut outlined = false;
         for _ in 0..(scene.length * 60.0) as usize + 30 {
             w.tick(&mut gpu);
             let heard = sound_preview::heard().expect("heard");
             assert_eq!(options_sounds::clock(id), Some(heard.at));
-            if w.ui.bounds_of("Tile1", "EventsPeakFill0").is_some() {
-                peaks = true;
+            if w.ui.bounds_of("Tile1", "EventsOutlineFill0").is_some() {
+                outlined = true;
                 break;
             }
         }
-        assert!(peaks, "{id}: the strip never drew its sound");
-        assert!(w.ui.bounds_of("Tile0", "EventsPeakFill0").is_none(), "Off shows no sound");
+        assert!(outlined, "{id}: the strip never drew its sound's outline");
+        assert!(w.ui.bounds_of("Tile0", "EventsOutlineFill0").is_none(), "Off shows no sound");
+        // The music's outline under both.
+        assert!(w.ui.bounds_of("Tile0", "MusicOutlineFill0").is_some(), "Off: the music's outline");
         if std::env::var_os("DDI_OFFSCREEN_PPM").is_some() {
             w.shot(&mut gpu, &format!("{id}-tiles"), "en");
         }

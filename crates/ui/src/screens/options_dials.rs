@@ -11,8 +11,9 @@
 //!   announcer over it at the level shown (`options_shell`,
 //!   `crate::state::sound_preview`), and the picture draws what is heard
 //!   of it now, a line a band, the music's and the voice's interleaved,
-//!   their peaks' outline over them ([`spectrum`],
-//!   [`super::options_spectrum`]).
+//!   each in its sound's outline at the level shown (round PX-F: the
+//!   loudest each band of the music's loop and of the line is, kept for
+//!   the session; [`spectrum`], [`super::options_spectrum`]).
 //! - **Sudden+ and Hidden+ heights**: the field, notes travelling under
 //!   the cover at the height shown.
 //! - **Hand frame width and height**: the whole play screen with the
@@ -521,7 +522,9 @@ fn cover_still(s: &Settings, sudden: bool) -> StillPicture {
 /// plays (`crate::state::sound_preview::heard`) while it moves
 /// (`seconds` past 0); standing still (a card, reduced motion) a still
 /// spectrum of each at `levels`; moving with nothing heard (not decoded
-/// yet, the browser refused it), every line flat.
+/// yet, the browser refused it), every line flat. Under them each sound's
+/// outline at `levels` (round PX-F), where it is known, heard or not: the
+/// dial's value moves it at once.
 fn spectrum(
     env: &Env,
     [w, h]: [f32; 2],
@@ -530,26 +533,23 @@ fn spectrum(
     seconds: f64,
 ) -> Actor {
     use super::options_spectrum::{self as sp, Line, Source, Still};
-    let sources = [Source::Music, Source::Voice];
-    let lines = if seconds > 0.0 {
-        match crate::state::sound_preview::heard().filter(|h| h.scene == "mix") {
-            Some(h) => sp::heard_lines(analysis, &h, &sources),
-            None => sp::resting(&sources),
+    use crate::state::sound_preview::{self as preview, BANDS, Sound};
+    let (music, voice) = if seconds > 0.0 {
+        match preview::heard().filter(|h| h.scene == "mix") {
+            Some(h) => (sp::heard_now(analysis, &h, Source::Music), sp::heard_now(analysis, &h, Source::Voice)),
+            None => ([0.0; BANDS], [0.0; BANDS]),
         }
     } else {
-        vec![
-            Line {
-                source: Source::Music,
-                now: sp::still_bands(Still::Music, levels.volume),
-                peak: None,
-            },
-            Line {
-                source: Source::Voice,
-                now: sp::still_bands(Still::Voice, levels.volume * levels.voice),
-                peak: None,
-            },
-        ]
+        (
+            sp::still_bands(Still::Music, levels.volume),
+            sp::still_bands(Still::Voice, levels.volume * levels.voice),
+        )
     };
+    let loop_music = Sound::music_of(&preview::mix());
+    let lines = [
+        Line::of(Source::Music, music, Some(&loop_music), levels.volume),
+        Line::of(Source::Voice, voice, Some(&Sound::Line), levels.volume * levels.voice),
+    ];
     sp::draw(env, "Waves", [w, h], w * 0.88, h * 0.4, &lines)
 }
 

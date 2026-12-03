@@ -17,6 +17,13 @@
 //!   plays, made from the very samples it handed its mixer.
 //! - A picture reads [`heard`] each frame; where nothing plays (the sound
 //!   refused, not decoded yet, reduced motion) it gets `None` and rests.
+//! - Each sound's outline (round PX-F, [`outline`]): the loudest each of
+//!   its bands is over the whole of it, read once from its own samples by
+//!   the spectrum's transform, a share each time it is asked for, and kept
+//!   for the session, whether it plays or not. The shells hand over each
+//!   preview's waves as they make them ([`made`], whether or not its
+//!   context runs) and the game's own sounds as Settings opens
+//!   ([`made_part`]).
 //!
 //! Nothing here plays a sound: the shells do. Pure, natively tested.
 
@@ -322,13 +329,14 @@ pub const TILT_DB: f32 = 3.0;
 /// most of the way up).
 pub const FULL_BAND: f32 = 0.05;
 
-/// How long a peak is remembered (seconds) and how fast it falls (the
-/// picture's half height a second).
-pub const PEAK_SECONDS: f64 = 1.5;
-pub const PEAK_FALL: f32 = 0.7;
+/// The steps an outline is read at (seconds): under half the transform's
+/// window, so that a short sound's loudest moment is caught (round PX-F).
+pub const OUTLINE_HOP: f64 = 0.01;
 
-/// The steps the peaks are kept at (seconds).
-pub const HOP: f64 = 0.02;
+/// The hops an outline reads each time it is asked for, until it is whole
+/// (a frame's share of its work: an outline of an eight-second loop is
+/// whole after some thirty-four asks).
+pub const OUTLINE_STEP: usize = 24;
 
 /// Band `k`'s frequencies, lowest and highest (Hz).
 pub fn band_edges(k: usize) -> (f64, f64) {
@@ -407,28 +415,14 @@ impl Transform {
     }
 }
 
-/// A track's bands at each [`HOP`] of the loop, made as they are first
-/// wanted.
-#[derive(Default)]
-struct Hops {
-    at: Vec<[f32; BANDS]>,
-    made: Vec<bool>,
-}
-
 /// The spectrum of what a preview plays as heard (round PX-D): each
-/// track's bands from its own samples about the second heard, and the
-/// peaks each band reached over the last [`PEAK_SECONDS`], falling
-/// [`PEAK_FALL`] a second since. A function of the waves, the second and
-/// the levels alone (the peaks read from the bands at each [`HOP`] before
-/// it, kept once made), so a picture of a given second is always the same
-/// and a test can pin it. Its transform and stores are made once; a frame
-/// allocates nothing.
+/// track's bands from its own samples about the second heard. A function
+/// of the waves, the second and the levels alone, so a picture of a given
+/// second is always the same and a test can pin it. Its transform is made
+/// once; a frame allocates nothing.
 #[derive(Default)]
 pub struct Analysis {
     transform: Option<Transform>,
-    /// The waves the hops are of (their address while held) and the hops.
-    of: Option<Rc<Waves>>,
-    hops: [Hops; 3],
     scratch: [f32; BANDS],
 }
 
@@ -438,12 +432,11 @@ impl Analysis {
     }
 
     /// `track`'s spectrum as `heard`: each band's share of the picture's
-    /// half height now (`now`) and its peak's (`peak`), at the level the
-    /// track is heard at ([`Heard::gain`]; muted, nothing).
-    pub fn bands(&mut self, heard: &Heard, track: Track, now: &mut [f32; BANDS], peak: &mut [f32; BANDS]) {
+    /// half height now (`now`), at the level the track is heard at
+    /// ([`Heard::gain`]; muted, nothing).
+    pub fn bands(&mut self, heard: &Heard, track: Track, now: &mut [f32; BANDS]) {
         let waves = &heard.waves;
         *now = [0.0; BANDS];
-        *peak = [0.0; BANDS];
         let samples = &waves.samples[track.index()];
         let gain = heard.gain(track);
         if samples.is_empty() || waves.rate <= 0.0 || gain <= 0.0 {
@@ -452,47 +445,198 @@ impl Analysis {
         if self.transform.as_ref().is_none_or(|t| t.rate != waves.rate) {
             self.transform = Some(Transform::new(waves.rate));
         }
-        if !self.of.as_ref().is_some_and(|w| Rc::ptr_eq(w, waves)) {
-            let n = (waves.length / HOP).round().max(1.0) as usize;
-            for h in &mut self.hops {
-                h.at.clear();
-                h.at.resize(n, [0.0; BANDS]);
-                h.made.clear();
-                h.made.resize(n, false);
-            }
-            self.of = Some(waves.clone());
-        }
         let Some(t) = self.transform.as_mut() else {
             return;
         };
         let g2 = gain * gain;
-        let rate = waves.rate;
-        t.bands(samples, (heard.at * rate).round() as isize, &mut self.scratch);
+        t.bands(samples, (heard.at * waves.rate).round() as isize, &mut self.scratch);
         for k in 0..BANDS {
             now[k] = band_shown(k, self.scratch[k] * g2);
-            peak[k] = now[k];
-        }
-        // The peaks: each hop's bands, fallen by its age.
-        let hops = &mut self.hops[track.index()];
-        let n = hops.at.len() as isize;
-        let last = (heard.at / HOP).floor() as isize;
-        let steps = (PEAK_SECONDS / HOP).round() as isize;
-        for d in 0..steps {
-            let j = (last - d).rem_euclid(n) as usize;
-            if !hops.made[j] {
-                t.bands(samples, (j as f64 * HOP * rate).round() as isize, &mut hops.at[j]);
-                hops.made[j] = true;
-            }
-            let age = (heard.at - (last - d) as f64 * HOP) as f32;
-            let fallen = PEAK_FALL * age;
-            for k in 0..BANDS {
-                let v = band_shown(k, hops.at[j][k] * g2) - fallen;
-                if v > peak[k] {
-                    peak[k] = v;
-                }
-            }
         }
     }
+}
+
+/// A sound whose outline is kept (round PX-F): the loudest each band of
+/// it is over the whole of it, read once from its own samples and kept
+/// for the session, whether it plays or not.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub enum Sound {
+    /// The music of a loop: where it starts in the song's preview and how
+    /// long it is, in milliseconds (a scene's [`Scene::music_from`] and
+    /// [`Scene::length`]).
+    Music { from_ms: i64, length_ms: i64 },
+    /// The announcer's line a preview says.
+    Line,
+    /// One of the game's own sounds (the clap, the mine sound).
+    Part(Part),
+}
+
+impl Sound {
+    /// The music of `scene`'s loop.
+    pub fn music_of(scene: &Scene) -> Sound {
+        Sound::Music {
+            from_ms: (scene.music_from * 1000.0).round() as i64,
+            length_ms: (scene.length * 1000.0).round() as i64,
+        }
+    }
+}
+
+/// The samples an outline is read from.
+#[derive(Clone)]
+enum Samples {
+    /// A track of a preview's waves.
+    Track(Rc<Waves>, usize),
+    /// A sound of its own, silence round it.
+    Own(Rc<[f32]>),
+}
+
+impl Samples {
+    fn get(&self) -> &[f32] {
+        match self {
+            Samples::Track(w, t) => &w.samples[*t],
+            Samples::Own(s) => s,
+        }
+    }
+}
+
+/// An outline being read, then whole.
+struct Outline {
+    samples: Samples,
+    rate: f64,
+    /// The hops read so far, and the loudest each band was at them.
+    next: usize,
+    most: [f32; BANDS],
+    whole: bool,
+}
+
+thread_local! {
+    static OUTLINES: RefCell<Vec<(Sound, Outline)>> = const { RefCell::new(Vec::new()) };
+    static OUTLINE_TRANSFORM: RefCell<Option<Transform>> = const { RefCell::new(None) };
+}
+
+/// A shell made `waves` for `scene` (whether or not it is heard): each of
+/// its sounds kept for its outline, its music, its line and the game's
+/// sound its cues play. A sound already kept stays as it is (the same
+/// sound, the same outline), but a line, which a new preview may change.
+pub fn made(scene: &Scene, waves: &Rc<Waves>) {
+    if waves.rate <= 0.0 {
+        return;
+    }
+    let part = scene.cues.iter().map(|c| c.part).find(|&p| p != Part::Line);
+    for (track, sound) in [
+        (Track::Music, scene.music.then(|| Sound::music_of(scene))),
+        (Track::Voice, Some(Sound::Line)),
+        (Track::Events, part.map(Sound::Part)),
+    ] {
+        let Some(sound) = sound else { continue };
+        if !waves.has(track) {
+            continue;
+        }
+        keep(sound, Samples::Track(waves.clone(), track.index()), waves.rate);
+    }
+}
+
+/// A shell made one of the game's sounds, `part`, at `rate` (one channel):
+/// kept for its outline (the first one made; the same sound each time),
+/// read whole now.
+pub fn made_part(part: Part, samples: &[f32], rate: f64) {
+    if rate <= 0.0 || OUTLINES.with_borrow(|o| o.iter().any(|(s, _)| *s == Sound::Part(part))) {
+        return;
+    }
+    // Silence round it, as its track has it: no window reads round its
+    // end into its start.
+    let pad = 4096;
+    let mut own = vec![0.0f32; samples.len() + 2 * pad];
+    own[pad..pad + samples.len()].copy_from_slice(samples);
+    keep(Sound::Part(part), Samples::Own(own.into()), rate);
+    // A short sound read whole at once (some forty hops, about a
+    // millisecond): a card drawn once has it from the start.
+    outline_now(&Sound::Part(part));
+}
+
+fn keep(sound: Sound, samples: Samples, rate: f64) {
+    OUTLINES.with_borrow_mut(|o| {
+        if let Some((_, kept)) = o.iter_mut().find(|(s, _)| *s == sound) {
+            // The same sound: kept as it is. A line another preview says
+            // instead: read again.
+            let same = kept.rate == rate && kept.samples.get() == samples.get();
+            if same || sound != Sound::Line {
+                return;
+            }
+            *kept = fresh(samples, rate);
+            return;
+        }
+        o.push((sound, fresh(samples, rate)));
+    });
+}
+
+fn fresh(samples: Samples, rate: f64) -> Outline {
+    Outline {
+        samples,
+        rate,
+        next: 0,
+        most: [0.0; BANDS],
+        whole: false,
+    }
+}
+
+/// `sound`'s outline: the loudest mean square each of its bands reaches
+/// over the whole sound (at a gain of one), once whole; until then `None`,
+/// and this ask reads [`OUTLINE_STEP`] more of its hops. `None` too where
+/// no shell made it yet.
+pub fn outline(sound: &Sound) -> Option<[f32; BANDS]> {
+    OUTLINES.with_borrow_mut(|o| {
+        let (_, kept) = o.iter_mut().find(|(s, _)| s == sound)?;
+        if kept.whole {
+            return Some(kept.most);
+        }
+        let samples = kept.samples.clone();
+        let samples = samples.get();
+        let hops = ((samples.len() as f64 / kept.rate) / OUTLINE_HOP).ceil().max(1.0) as usize;
+        OUTLINE_TRANSFORM.with_borrow_mut(|t| {
+            if t.as_ref().is_none_or(|t| t.rate != kept.rate) {
+                *t = Some(Transform::new(kept.rate));
+            }
+            let t = t.as_mut()?;
+            let mut bands = [0.0; BANDS];
+            let end = (kept.next + OUTLINE_STEP).min(hops);
+            for j in kept.next..end {
+                t.bands(samples, (j as f64 * OUTLINE_HOP * kept.rate).round() as isize, &mut bands);
+                for k in 0..BANDS {
+                    kept.most[k] = kept.most[k].max(bands[k]);
+                }
+            }
+            kept.next = end;
+            kept.whole = end == hops;
+            Some(())
+        })?;
+        kept.whole.then_some(kept.most)
+    })
+}
+
+/// `sound`'s outline read whole at once (a picture drawn once, a test).
+pub fn outline_now(sound: &Sound) -> Option<[f32; BANDS]> {
+    loop {
+        if let Some(o) = outline(sound) {
+            return Some(o);
+        }
+        if !OUTLINES.with_borrow(|o| o.iter().any(|(s, _)| s == sound)) {
+            return None;
+        }
+    }
+}
+
+/// An outline as a spectrum shows it at `gain` (the level its source is
+/// heard at): each band's share of the picture's half height.
+pub fn outline_shown(most: &[f32; BANDS], gain: f32) -> [f32; BANDS] {
+    let g2 = gain * gain;
+    std::array::from_fn(|k| if gain > 0.0 { band_shown(k, most[k] * g2) } else { 0.0 })
+}
+
+/// TESTS ONLY: every outline forgotten.
+#[cfg(test)]
+pub fn forget_outlines() {
+    OUTLINES.with_borrow_mut(Vec::clear);
 }
 
 /// What a shell answers while it plays a preview.
@@ -650,30 +794,54 @@ mod tests {
     }
 
     /// The spectrum's cost (a measurement: `cargo test --release -p
-    /// ddi-ui --lib spectrum_cost -- --ignored --nocapture`): its first
-    /// frame (every hop of the peaks' second and a half) and a frame
-    /// after, two sources, at 60 frames a second.
+    /// ddi-ui --lib spectrum_cost -- --ignored --nocapture`): a frame of
+    /// two sources at 60 frames a second, and an eight-second loop's
+    /// outline, each ask's share of it and the whole.
     #[test]
     #[ignore = "a measurement"]
     fn spectrum_cost() {
         let waves = tones(8.0, 440.0, 0.5);
         let mut a = Analysis::new();
-        let (mut now, mut peak) = ([0.0; BANDS], [0.0; BANDS]);
-        let t = std::time::Instant::now();
-        for track in [Track::Music, Track::Events] {
-            a.bands(&heard_at(&waves, 2.0, 1.0), track, &mut now, &mut peak);
-        }
-        let first = t.elapsed();
+        let mut now = [0.0; BANDS];
         let frames = 600;
         let t = std::time::Instant::now();
         for f in 0..frames {
             let at = 2.0 + f as f64 / 60.0;
             for track in [Track::Music, Track::Events] {
-                a.bands(&heard_at(&waves, at % 8.0, 1.0), track, &mut now, &mut peak);
+                a.bands(&heard_at(&waves, at % 8.0, 1.0), track, &mut now);
             }
         }
         let each = t.elapsed() / frames;
-        println!("spectrum: first frame {first:?}, then {each:?} a frame (two sources)");
+        forget_outlines();
+        made(&scene_of(8.0), &waves);
+        let sound = Sound::Music { from_ms: 0, length_ms: 8000 };
+        let (mut asks, mut most) = (0, std::time::Duration::ZERO);
+        let t = std::time::Instant::now();
+        loop {
+            let s = std::time::Instant::now();
+            let done = outline(&sound).is_some();
+            most = most.max(s.elapsed());
+            asks += 1;
+            if done {
+                break;
+            }
+        }
+        let whole = t.elapsed();
+        println!(
+            "spectrum: {each:?} a frame (two sources); an 8 s outline whole in {whole:?} over {asks} asks, at most {most:?} an ask"
+        );
+        forget_outlines();
+    }
+
+    /// A scene of `length` seconds with music and a clap at 1 s.
+    fn scene_of(length: f64) -> Scene {
+        Scene {
+            name: "t",
+            length,
+            music: true,
+            music_from: 0.0,
+            cues: vec![Cue { at: 1.0, part: Part::Clap }],
+        }
     }
 
     fn heard_at(waves: &Rc<Waves>, at: f64, volume: f32) -> Heard {
@@ -708,8 +876,8 @@ mod tests {
     fn a_tone_shows_in_its_band() {
         let waves = tones(4.0, 440.0, 0.5);
         let mut a = Analysis::new();
-        let (mut now, mut peak) = ([0.0; BANDS], [0.0; BANDS]);
-        a.bands(&heard_at(&waves, 2.5, 1.0), Track::Music, &mut now, &mut peak);
+        let mut now = [0.0; BANDS];
+        a.bands(&heard_at(&waves, 2.5, 1.0), Track::Music, &mut now);
         let k = band_of(440.0);
         let top = (0..BANDS).max_by(|&x, &y| now[x].total_cmp(&now[y])).unwrap();
         assert_eq!(top, k, "{now:?}");
@@ -718,45 +886,83 @@ mod tests {
         let expect = band_shown(k, 0.125);
         assert!((now[k] - expect).abs() < 0.03, "{} {expect}", now[k]);
         assert!(now[k.saturating_sub(4)] < now[k] - 0.4 && now[k + 4] < now[k] - 0.4, "{now:?}");
-        // A steady tone: its peak is its level now.
-        assert!((peak[k] - now[k]).abs() < 0.02, "{} {}", peak[k], now[k]);
         // Half the volume: 6 dB down on a scale of SPECTRUM_DB.
-        a.bands(&heard_at(&waves, 2.5, 0.5), Track::Music, &mut now, &mut peak);
+        a.bands(&heard_at(&waves, 2.5, 0.5), Track::Music, &mut now);
         assert!((now[k] - (expect - 6.0206 / SPECTRUM_DB)).abs() < 0.03, "{}", now[k]);
-        a.bands(&heard_at(&waves, 2.5, 0.0), Track::Music, &mut now, &mut peak);
+        a.bands(&heard_at(&waves, 2.5, 0.0), Track::Music, &mut now);
         assert_eq!(now, [0.0; BANDS]);
-        assert_eq!(peak, [0.0; BANDS]);
         // The voice has nothing.
-        a.bands(&heard_at(&waves, 2.5, 1.0), Track::Voice, &mut now, &mut peak);
+        a.bands(&heard_at(&waves, 2.5, 1.0), Track::Voice, &mut now);
         assert_eq!(now, [0.0; BANDS]);
     }
 
-    /// A short sound shows while it sounds and its peak stays a moment
-    /// after, falling, gone past PEAK_SECONDS; the same second is always
-    /// the same picture, whatever was asked before.
+    /// A sound's outline is the loudest each band of it is over the whole
+    /// of it, whatever second is heard: a short burst's band stands as
+    /// high as the burst at its loudest, the tone's as the tone; read a
+    /// share an ask until whole, then kept (the same each time); shown at
+    /// a gain as the bands now are, muted nothing.
     #[test]
-    fn a_short_sound_leaves_a_falling_peak() {
+    fn a_sound_s_outline_is_its_loudest_over_the_whole_of_it() {
+        forget_outlines();
         let waves = tones(4.0, 440.0, 0.5);
-        let k = band_of(2000.0);
+        made(&scene_of(4.0), &waves);
+        let (tone, burst) = (band_of(440.0), band_of(2000.0));
+        // The burst's loudest moment, as the spectrum shows it.
         let mut a = Analysis::new();
-        let (mut now, mut peak) = ([0.0; BANDS], [0.0; BANDS]);
-        a.bands(&heard_at(&waves, 1.03, 1.0), Track::Events, &mut now, &mut peak);
-        let during = now[k];
-        assert!(during > 0.5, "{now:?}");
-        a.bands(&heard_at(&waves, 1.5, 1.0), Track::Events, &mut now, &mut peak);
-        assert_eq!(now[k], 0.0, "over");
-        let after = peak[k];
-        assert!(after > during - PEAK_FALL * 0.5 - 0.05 && after < during, "{after} {during}");
-        a.bands(&heard_at(&waves, 1.9, 1.0), Track::Events, &mut now, &mut peak);
-        assert!(peak[k] < after - 0.2, "falling: {} {after}", peak[k]);
-        a.bands(&heard_at(&waves, 2.7, 1.0), Track::Events, &mut now, &mut peak);
-        assert_eq!(peak[k], 0.0, "gone");
-        // Asked afresh: the same.
-        let mut b = Analysis::new();
-        let (mut now2, mut peak2) = ([0.0; BANDS], [0.0; BANDS]);
-        b.bands(&heard_at(&waves, 1.5, 1.0), Track::Events, &mut now2, &mut peak2);
-        a.bands(&heard_at(&waves, 1.5, 1.0), Track::Events, &mut now, &mut peak);
-        assert_eq!((now, peak), (now2, peak2));
+        let mut now = [0.0; BANDS];
+        let loudest = (0..80)
+            .map(|j| {
+                a.bands(&heard_at(&waves, 0.98 + j as f64 * 0.001, 1.0), Track::Events, &mut now);
+                now[burst]
+            })
+            .fold(0.0, f32::max);
+        assert!(loudest > 0.5, "{loudest}");
+        let events = Sound::Part(Part::Clap);
+        let mut asks = 0;
+        let most = loop {
+            asks += 1;
+            if let Some(m) = outline(&events) {
+                break m;
+            }
+            assert!(asks < 1000);
+        };
+        assert!(asks > 2, "read in shares: {asks}");
+        let shown = outline_shown(&most, 1.0);
+        assert!((shown[burst] - loudest).abs() < 0.03, "{} {loudest}", shown[burst]);
+        assert!(shown[band_of(200.0)] < shown[burst] - 0.4, "{shown:?}");
+        // The music's: the tone's band as the tone now.
+        let music = outline_now(&Sound::music_of(&scene_of(4.0))).unwrap();
+        a.bands(&heard_at(&waves, 2.5, 1.0), Track::Music, &mut now);
+        assert!((outline_shown(&music, 1.0)[tone] - now[tone]).abs() < 0.02);
+        // Half the gain: 6 dB down; muted: nothing.
+        let (full, half) = (outline_shown(&music, 0.5), outline_shown(&music, 0.25));
+        assert!(full[tone] < 1.0, "{full:?}");
+        assert!((half[tone] - (full[tone] - 6.0206 / SPECTRUM_DB)).abs() < 0.01);
+        assert_eq!(outline_shown(&most, 0.0), [0.0; BANDS]);
+        // Kept: the same again, and the same waves made again change
+        // nothing.
+        made(&scene_of(4.0), &waves);
+        assert_eq!(outline(&events), Some(most));
+        // A sound nobody made: none.
+        assert_eq!(outline_now(&Sound::Line), None);
+        forget_outlines();
+    }
+
+    /// The game's own sound made by a shell: kept once, read whole.
+    #[test]
+    fn a_part_made_alone_has_its_outline() {
+        forget_outlines();
+        let burst: Vec<f32> =
+            (0..2880).map(|i| 0.5 * (std::f64::consts::TAU * 2000.0 * i as f64 / 48_000.0).sin() as f32).collect();
+        made_part(Part::Mine, &burst, 48_000.0);
+        let most = outline_now(&Sound::Part(Part::Mine)).unwrap();
+        let shown = outline_shown(&most, 1.0);
+        let top = (0..BANDS).max_by(|&x, &y| shown[x].total_cmp(&shown[y])).unwrap();
+        assert_eq!(top, band_of(2000.0));
+        // Made again (another shell's rate): the first kept.
+        made_part(Part::Mine, &[0.0; 100], 44_100.0);
+        assert_eq!(outline_now(&Sound::Part(Part::Mine)), Some(most));
+        forget_outlines();
     }
 
     /// What is heard held at a second (the review's export): the clock's

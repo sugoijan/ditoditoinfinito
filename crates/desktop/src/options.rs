@@ -413,6 +413,8 @@ pub fn screen_in(
     songs: Option<Rc<crate::songs::Songs>>,
     room: Option<ddi_ui::state::room::SharedRoom>,
 ) -> (OptionsScreen, Rc<Shared>) {
+    // The game's own sounds' outlines for the spectra (round PX-F).
+    ddi_shell::sound_outlines();
     // The bundled skins at once; the folders' when their walk is done.
     let bundled = crate::library::noteskins::bundled();
     let noteskins = crate::library::noteskins::choices(&bundled);

@@ -173,7 +173,10 @@ impl Mix {
         let now = audio.context_time();
         let start = *self.start.get_or_insert(now + ddi_session::preview::LEAD);
         if self.waves.is_none() {
-            self.waves = Some(Rc::new(self.make_waves()));
+            let waves = Rc::new(self.make_waves());
+            // Its sounds' outlines kept, heard or not (round PX-F).
+            sound_preview::made(&self.scene, &waves);
+            self.waves = Some(waves);
         }
         let length = self.scene.length;
         self.playing.retain(|&(_, end, _)| end > now);

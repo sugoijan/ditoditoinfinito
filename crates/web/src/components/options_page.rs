@@ -110,6 +110,8 @@ impl Component for OptionsPage {
     type Properties = ();
 
     fn create(ctx: &Context<Self>) -> Self {
+        // The game's own sounds' outlines for the spectra (round PX-F).
+        ddi_shell::sound_outlines();
         ctx.link().send_future(async {
             let shared = match crate::web::idb::Db::open().await {
                 Ok(db) => crate::songs::shared_paths(&db).await.map_or(0, |p| p.len()),
