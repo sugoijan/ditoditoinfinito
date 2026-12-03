@@ -40,3 +40,19 @@ fn the_language_glyph_is_drawn_in_the_subset() {
     let edge = (0..64).flat_map(|i| [(i, 0), (i, 63), (0, i), (63, i)]);
     assert!(edge.into_iter().all(|(x, y)| rgba[(y * 64 + x) * 4 + 3] < 128));
 }
+
+/// Settings' controller (`assets/ui/controller.svg`, round PX-F, made by
+/// `tools/controller-design/body.py`) in the same subset: one body,
+/// wider than tall, its middle filled and its notch between the grips
+/// clear.
+#[test]
+fn the_controller_body_is_drawn_in_the_subset() {
+    let text = include_str!("../../../assets/ui/controller.svg");
+    let (w, h) = ddi_noteskin::svg::check(text).unwrap();
+    assert!(w > h, "{w}×{h}");
+    let rgba = ddi_noteskin::raster::rasterize(text, w, h).unwrap();
+    let alpha = |x: u32, y: u32| rgba[((y * w + x) * 4 + 3) as usize];
+    assert_eq!(alpha(w / 2, h / 3), 255, "the body");
+    assert_eq!(alpha(w / 2, h - 2), 0, "the notch between the grips");
+    assert_eq!(alpha(1, 1), 0, "a corner");
+}

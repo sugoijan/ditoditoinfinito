@@ -14,8 +14,8 @@
 //!   icon, `ui/volume.svg`) over a waveform in smooth curves, as loud as the
 //!   level set.
 //! - **Controls**: a controller (its D-pad and face buttons from the
-//!   controller hints' art, `ui/controllers.png`; its body and grips one
-//!   outlined silhouette) over the arrow keys as the footer's key caps draw
+//!   controller hints' art, `ui/controllers.png`; its body one shaded
+//!   silhouette, `ui/controller.svg`, round PX-F) over the arrow keys as the footer's key caps draw
 //!   them.
 //! - **Songs**: song select's list in small, its rows placed and faded on
 //!   the list's own curve round the chosen one (`look::wheel`, the theme's
@@ -25,8 +25,8 @@
 //!   opponents, each with its life above it; the field the game's still
 //!   of a play in the player's skin (`home.Multiplayer`), the small ones
 //!   four moments of a calmer play, one still (`home.Multiplayer.others`).
-//! - **General**: a board of three rows by two columns, its symbols on the
-//!   squares of one color: 語 top right (the language; `ui/language.svg`,
+//! - **General**: three rows by two columns on the picture's uniform
+//!   ground (round PX-F: no board of squares): 語 top right (the language; `ui/language.svg`,
 //!   the glyph's outline from the bundled Noto Sans CJK JP Bold, so it
 //!   shows in every language), the cursor chosen middle left (its
 //!   chooser's drawing), an eye struck through bottom right (privacy).
@@ -313,52 +313,45 @@ fn pad_cell(col: usize, row: usize) -> [f32; 4] {
     ]
 }
 
-/// Controls: a controller over the arrow keys.
-fn controls(env: &Env, [w, h]: [f32; 2], cx: &mut Cx) -> Actor {
-    let mut c = Vec::new();
-    // The controller: a body and its two grips, one silhouette in the
-    // plates' colors outlined once (each piece drawn wider in the
-    // outline's color first, then all of them filled over it).
-    let bw = w * 0.9;
-    let bh = bw * 0.46;
-    let cy = -h * 0.19;
-    let fill = env.color("Plate2");
-    let edge = env.color("Line2");
-    let line = (w * 0.016).max(1.0);
-    // (name, size, middle, corner radius, turn in degrees)
-    type Shape = (String, [f32; 2], [f32; 2], f32, f32);
-    let gw = bw * 0.3;
-    let gh = bh * 1.02;
-    let shapes: Vec<Shape> = [-1.0f32, 1.0]
-        .into_iter()
-        .map(|side| {
-            (
-                format!("Grip{side}"),
-                [gw, gh],
-                [side * bw * 0.3, cy + bh * 0.4],
-                gw / 2.0,
-                side * -20.0,
-            )
-        })
-        .chain(std::iter::once(("Body".to_string(), [bw, bh], [0.0, cy], bh * 0.46, 0.0)))
-        .collect();
-    for (layer, grow, color) in [("Edge", line * 2.0, edge), ("Fill", 0.0, fill)] {
-        for (name, [sw, sh], at, radius, turn) in &shapes {
-            let mut p = piece(&format!("{name}.{layer}"), [sw + grow, sh + grow], *at, color, radius + grow / 2.0);
-            call(&mut p, "rotationz", &[*turn]);
-            c.push(p);
-        }
-    }
-    // Its D-pad and face buttons, the hints' own art.
+/// The controller body's picture (`assets/ui/controller.svg`, made by
+/// `tools/controller-design/body.py`): its box's width and height in its
+/// own units (the wall under the face included), and the middles of its
+/// D-pad and face buttons there.
+const CONTROLLER_BOX: [f32; 2] = [200.0, 141.0];
+const CONTROLLER_DPAD: [f32; 2] = [60.0, 50.0];
+const CONTROLLER_FACE: [f32; 2] = [140.0, 50.0];
+
+/// A controller `width` across, its picture's middle at `at` (round PX-F):
+/// one body, its shoulders and grips joined by their tangents and shaded
+/// as the keycaps are (a lighter top face over a darker wall), with the
+/// controller hints' own D-pad and face buttons (`ui/controllers.png`)
+/// on it. Its height is `width` × [`controller_height`].
+pub(super) fn controller(name: &str, width: f32, at: [f32; 2], cx: &mut Cx) -> Actor {
+    let [bw, bh] = CONTROLLER_BOX;
+    let k = width / bw;
+    let place = |p: [f32; 2]| [at[0] + (p[0] - bw / 2.0) * k, at[1] + (p[1] - bh / 2.0) * k];
+    let mut c = vec![cell("ui/controller.svg", width * 2.0, [0.0, 0.0, 1.0, 1.0], [width, bh * k], at, [1.0; 4], cx)];
     let source = "ui/controllers.png";
-    let d = bh * 0.66;
-    c.push(cell(source, 2048.0, pad_cell(12, 6), [d, d], [-bw * 0.25, cy], [1.0; 4], cx));
+    let d = 58.0 * k;
+    c.push(cell(source, 2048.0, pad_cell(12, 6), [d, d], place(CONTROLLER_DPAD), [1.0; 4], cx));
     // The face buttons in a tight diamond, as a controller has them.
-    let b = bh * 0.33;
-    let face = [bw * 0.25, cy];
+    let b = 30.0 * k;
+    let face = place(CONTROLLER_FACE);
     for (col, [dx, dy]) in [(0usize, [0.0, 1.0]), (1, [1.0, 0.0]), (2, [-1.0, 0.0]), (3, [0.0, -1.0])] {
         c.push(cell(source, 2048.0, pad_cell(col, 0), [b, b], [face[0] + dx * b * 0.76, face[1] + dy * b * 0.76], [1.0; 4], cx));
     }
+    frame(name, c)
+}
+
+/// A [`controller`]'s height over its width.
+pub(super) fn controller_height() -> f32 {
+    CONTROLLER_BOX[1] / CONTROLLER_BOX[0]
+}
+
+/// Controls: a controller over the arrow keys.
+fn controls(env: &Env, [w, h]: [f32; 2], cx: &mut Cx) -> Actor {
+    let bw = w * 0.9;
+    let mut c = vec![controller("Controller", bw, [0.0, -h * 0.19 + bw * 0.12], cx)];
     // The arrow keys as the footer's caps draw them: Up over Left, Down,
     // Right.
     use crate::keycaps::{Arrow, Keycap, KeyboardKey};
@@ -382,12 +375,21 @@ fn controls(env: &Env, [w, h]: [f32; 2], cx: &mut Cx) -> Actor {
 /// (`look::wheel`, the look's `Select.Wheel.*` rows: each row's drift
 /// right and fade by its distance from the chosen one, the chosen one
 /// taller, raised and outlined), its rows' parts in the look's colors.
-fn songs(env: &Env, [w, h]: [f32; 2]) -> Actor {
+fn songs(env: &Env, size: [f32; 2]) -> Actor {
+    let (rows, _) = song_list(env, size, "Accent", 3);
+    frame("SongsTile", rows)
+}
+
+/// Song select's list in small, `size` around its middle, `reach` rows
+/// either side of the chosen one (outlined in `outline`): the rows' actors,
+/// and each row's middle and size by its distance from the chosen one
+/// (`-reach..=reach`), for marks placed beside them (round PX-F: Songs'
+/// tile and a room's Song choice draw the same list).
+pub(super) fn song_list(env: &Env, [w, h]: [f32; 2], outline: &str, reach: i32) -> (Vec<Actor>, Vec<(i32, [f32; 4])>) {
     let look = &*env.look;
     let pitch = crate::look::metric(look, "Select.Wheel.Row", 56.0);
     let big = crate::look::metric(look, "Select.Wheel.Selected", 76.0);
     let row = pitch - crate::look::metric(look, "Select.Wheel.Gap", 6.0);
-    let reach = 3i32;
     // Each row's top and height in the list's own units, as the list
     // places them: its middle a pitch a row from the chosen one's, moved
     // by the wheel, its plate growing down from its top.
@@ -407,18 +409,21 @@ fn songs(env: &Env, [w, h]: [f32; 2]) -> Actor {
     let hues = ["Gold", "Accent", "Gold", "Secondary", "Attack.Line", "Accent", "Secondary"];
     let lengths = [0.74, 0.86, 0.7, 0.92, 0.64, 0.8, 0.68];
     let mut c = Vec::new();
-    for (n, (d, place, y, height)) in rows.into_iter().enumerate() {
+    let mut places = Vec::new();
+    for (d, place, y, height) in rows {
+        let n = (d + 3).clamp(0, 6) as usize;
         let chosen = d == 0;
         // Moved right, the row keeps its right edge (the list's plates
         // narrow so).
         let rw = (list_w - place.x) * k;
         let rh = height * k;
         let at = [(-list_w / 2.0 + place.x) * k + rw / 2.0, (y - mid) * k + rh / 2.0];
+        places.push((d, [at[0], at[1], rw, rh]));
         let mut parts = Vec::new();
         let plate = env.color(if chosen { "Raised" } else { "Row" });
         parts.push(piece(&format!("Row{n}"), [rw, rh], at, plate, (rh * 0.2).min(4.0)));
         if chosen {
-            let mut o = quad(&format!("Chosen{n}"), [rw + 3.0, rh + 3.0], env.color("Accent"));
+            let mut o = quad(&format!("Chosen{n}"), [rw + 3.0, rh + 3.0], env.color(outline));
             call(&mut o, "cornerradius", &[(rh * 0.2).min(4.0) + 1.5]);
             call(&mut o, "outline", &[1.4]);
             call(&mut o, "xy", &at);
@@ -443,7 +448,7 @@ fn songs(env: &Env, [w, h]: [f32; 2]) -> Actor {
         r.base_alpha = place.alpha;
         c.push(r);
     }
-    frame("SongsTile", c)
+    (c, places)
 }
 
 /// Draws Battle's tile's field `k` (`None` the player's own, `Some(k)` an
@@ -494,12 +499,12 @@ pub fn battle(env: &Env, [w, h]: [f32; 2], field: BattleField, cx: &mut Cx) -> A
     frame("BattleTile", c)
 }
 
-/// General's board: its columns (two, three rows; or three, two rows).
+/// General's places: its columns (two, three rows; or three, two rows).
 const BOARD_COLUMNS: usize = 2;
 
-/// General: a checkerboard, its squares of one color holding the
-/// language's kanji, the cursor chosen and an eye struck through
-/// (privacy), read as lines: blank, language; cursor, blank; blank,
+/// General: on the picture's uniform ground, the language's kanji, the
+/// cursor chosen and an eye struck through (privacy), placed as on a
+/// board, read as lines: blank, language; cursor, blank; blank,
 /// privacy (on three columns: language, blank, cursor; blank, privacy,
 /// blank).
 fn general(env: &Env, [w, h]: [f32; 2], cursor: Option<&DrawFn>, cx: &mut Cx) -> Actor {
@@ -513,15 +518,9 @@ fn general(env: &Env, [w, h]: [f32; 2], cursor: Option<&DrawFn>, cx: &mut Cx) ->
             (r as f32 - (rows as f32 - 1.0) / 2.0) * q,
         ]
     };
-    // The symbols' squares: the board's lighter color.
+    // The symbols on the picture's own ground, uniform (no board of
+    // squares, round PX-F).
     let (lang, pointer, privacy) = if cols == 2 { ((0, 1), (1, 0), (2, 1)) } else { ((0, 0), (0, 2), (1, 1)) };
-    let lit = |r: usize, k: usize| (r + k) % 2 == (lang.0 + lang.1) % 2;
-    for r in 0..rows {
-        for k in 0..cols {
-            let color = if lit(r, k) { env.color("Raised") } else { env.color("Ground") };
-            c.push(piece(&format!("Square{r}{k}"), [q, q], at(r, k), color, 0.0));
-        }
-    }
     let s = q * 0.62;
     // 語, the language: our drawing of its outline (no text that may fall
     // back to another face).
@@ -562,10 +561,10 @@ fn eye(env: &Env, s: f32, at: [f32; 2]) -> Actor {
     ];
     let p = s * 0.3;
     c.push(piece("Pupil", [p, p], [0.0, 0.0], color, p / 2.0));
-    // Struck through: the ground's gap, then the stroke.
+    // Struck through: the picture's ground as a gap, then the stroke.
     let a = [-s * 0.4, -s * 0.38];
     let b = [s * 0.4, s * 0.38];
-    c.push(bar("Gap", a, b, s * 0.16, env.color("Raised")));
+    c.push(bar("Gap", a, b, s * 0.16, env.color("Preview")));
     c.push(bar("Slash", a, b, (s * 0.07).max(1.2), color));
     let mut f = frame("Eye", c);
     call(&mut f, "xy", &at);
