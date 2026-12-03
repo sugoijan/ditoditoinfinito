@@ -1,6 +1,7 @@
 //! Start countdown's picture (round PX-G, `docs/plans/ui-levels.md`,
 //! section 32): the start prompt as a play opened from song select shows
-//! it, cut round its buttons, built by the prompt's own code
+//! it, its card whole over the song's picture, built
+//! by the prompt's own code
 //! ([`super::prompt::screen_picture`]) from a sample play (Some Things
 //! Must's Hard chart over its picture, a new player's options), Start's
 //! background filling as the countdown fills it
@@ -20,15 +21,12 @@ use crate::look::call;
 use crate::screen::Cx;
 use crate::state::settings::Settings;
 
-/// The screen the prompt is built on, and the part of it shown at a
-/// picture's natural size (the dial's 420 wide): the card's lower right
-/// corner with its buttons, its last rows and the song's picture past it.
+/// The screen the prompt is built on.
 const SCREEN: [f32; 2] = super::DESIGN;
-const WIDTH: f32 = 420.0;
 
-/// How far past the card's corner the cut goes: some of the song's
-/// picture shows, so that the card reads as a card over a screen.
-const PAST: [f32; 2] = [40.0, 28.0];
+/// The song's picture shown round the card (screen pixels), so that the
+/// card reads as a card over a screen: both its sides in the picture.
+const MARGIN: f32 = 16.0;
 
 /// Where the still stands: this much of the countdown past.
 const STILL_AT: f32 = 0.6;
@@ -36,17 +34,13 @@ const STILL_AT: f32 = 0.6;
 /// How long the live picture holds Start full before it counts again.
 const HOLD: f64 = 0.8;
 
-/// How wide the cut's left edge fades into the dial's ground (natural
-/// pixels): the card goes on past it.
-const FADE: f32 = 72.0;
-
 /// The picture for a countdown of `seconds` (0: Off).
 pub fn picture(seconds: f32) -> MovingFn {
     Rc::new(move |env: &Env, size: [f32; 2], t: f64, cx: &mut Cx| {
-        let (state, mut card, start) = built(env, cx);
+        let (state, mut card, shape) = built(env, cx);
         super::prompt::fill_start(&mut card, fill(seconds, t));
         let backdrop = super::prompt::screen_backdrop(env, &state, SCREEN, cx);
-        cut(env, super::frame("PromptPicture", vec![backdrop, card]), start, size)
+        cut(backdrop, card, &shape, size)
     })
 }
 
@@ -58,26 +52,43 @@ thread_local! {
     static BUILT: RefCell<Option<Built>> = const { RefCell::new(None) };
 }
 
-/// The sample's state, its card and Start's place, and the language and
-/// level they were built in.
-type Built = ((&'static str, bool), PromptState, Actor, Option<[f32; 4]>);
+/// The card's place on the screen.
+#[derive(Clone, Copy, Debug)]
+struct Shape {
+    card: [f32; 4],
+}
 
-/// The sample's state, its card and Start's place on the screen, built
-/// once a language and level.
-fn built(env: &Env, cx: &mut Cx) -> (PromptState, Actor, Option<[f32; 4]>) {
+impl Shape {
+    fn of(card: &Actor) -> Shape {
+        let id = &crate::hit::IDENTITY;
+        let plate = crate::hit::find(card, "Card").and_then(|p| crate::hit::bounds_deep(card, id, &p));
+        Shape {
+            card: plate.unwrap_or([SCREEN[0] * 0.25, SCREEN[1] * 0.25, SCREEN[0] * 0.75, SCREEN[1] * 0.75]),
+        }
+    }
+}
+
+/// The sample's state, its card and its shape, and the language and
+/// level they were built in.
+type Built = ((&'static str, bool), PromptState, Actor, Shape);
+
+/// The sample's state, its card and its shape on the screen, built once
+/// a language and level.
+fn built(env: &Env, cx: &mut Cx) -> (PromptState, Actor, Shape) {
     let key = (ddi_l10n::current().tag, ddi_l10n::advanced());
     let had = BUILT.with_borrow(|b| {
         b.as_ref()
             .filter(|(k, ..)| *k == key)
-            .map(|(_, state, card, start)| (state.clone(), card.clone(), *start))
+            .map(|(_, state, card, shape)| (state.clone(), card.clone(), *shape))
     });
     if let Some(had) = had {
         return had;
     }
     let state = sample(env);
-    let (card, start) = super::prompt::screen_card(env, state.clone(), SCREEN, cx);
-    BUILT.with_borrow_mut(|b| *b = Some((key, state.clone(), card.clone(), start)));
-    (state, card, start)
+    let (card, _) = super::prompt::screen_card(env, state.clone(), SCREEN, cx);
+    let shape = Shape::of(&card);
+    BUILT.with_borrow_mut(|b| *b = Some((key, state.clone(), card.clone(), shape)));
+    (state, card, shape)
 }
 
 /// Start's fill `t` seconds into the live picture (0: the still).
@@ -92,26 +103,21 @@ fn fill(seconds: f32, t: f64) -> Option<f32> {
     Some(((into / f64::from(seconds)) as f32).clamp(0.0, 1.0))
 }
 
-/// `shown` cut to `size` round its card's lower right corner (where
-/// Start is), its middle at the picture's middle.
-fn cut(env: &Env, shown: Actor, start: Option<[f32; 4]>, [w, h]: [f32; 2]) -> Actor {
-    let zoom = w / WIDTH;
-    let cut = [WIDTH, h / zoom];
-    // Start's right edge and bottom are the card's but for its margin
-    // (24): the corner, then a little past it.
-    let [_, _, r, b] = start.unwrap_or([0.0, 0.0, SCREEN[0] * 0.75, SCREEN[1] * 0.75]);
-    let right = (r + 24.0 + PAST[0]).min(SCREEN[0]);
-    let bottom = (b + 24.0 + PAST[1]).min(SCREEN[1]);
-    let mid = [right - cut[0] / 2.0, bottom - cut[1] / 2.0];
-    let mut inner = super::frame("Prompt", vec![shown]);
+/// The card over `backdrop` shown whole in a picture `size` big, as
+/// large as fits with the song's picture round it: both its sides in the
+/// picture, so that it reads as the start prompt's card and where Start
+/// sits in it, and no word or control cut (round PX-G's follow-up; its
+/// lower part across its width with the top cut between rows was
+/// compared at the dial's size, its Start no larger and the card no
+/// longer one).
+fn cut(backdrop: Actor, card: Actor, shape: &Shape, [w, h]: [f32; 2]) -> Actor {
+    let [l, t, r, b] = shape.card;
+    let zoom = (w / (r - l + 2.0 * MARGIN)).min(h / (b - t + 2.0 * MARGIN));
+    let mid = [(l + r) / 2.0, (t + b) / 2.0];
+    let mut inner = super::frame("Prompt", vec![super::frame("PromptPicture", vec![backdrop, card])]);
     call(&mut inner, "xy", &[-mid[0] * zoom, -mid[1] * zoom]);
     call(&mut inner, "zoom", &[zoom]);
-    // The left edge fades into the ground: the card goes on past it.
-    let ground = env.color("Preview");
-    let mut fade = crate::look::quad("Fade", [FADE * zoom, h], ground);
-    call(&mut fade, "diffuserightedge", &[ground[0], ground[1], ground[2], 0.0]);
-    call(&mut fade, "xy", &[-w / 2.0 + FADE * zoom / 2.0, 0.0]);
-    let mut outer = super::frame("StartCountdown", vec![inner, fade]);
+    let mut outer = super::frame("StartCountdown", vec![inner]);
     outer.clip = Some([-w / 2.0, -h / 2.0, w / 2.0, h / 2.0]);
     outer
 }
@@ -168,5 +174,59 @@ mod tests {
         assert_eq!(fill(3.0, 3.4), Some(1.0));
         let again = fill(3.0, 3.0 + HOLD + 0.3).unwrap();
         assert!((again - 0.1).abs() < 1e-4);
+    }
+
+    /// The card shows whole, both its sides in the picture, and nothing
+    /// of it is cut by the picture's edges: every part inside the
+    /// picture (round PX-G's follow-up), at the dial's size, a card's
+    /// thumbnail, shorter and wider, in English and Japanese.
+    #[test]
+    fn the_card_shows_whole_across_and_no_row_is_cut() {
+        for lang in ["en", "ja"] {
+            assert!(ddi_l10n::set_language(lang));
+            let env = super::super::test_kit::env();
+            let mut cx = Cx::new(
+                false,
+                ddi_actor::screen::Viewport::new(SCREEN, SCREEN, 1.0),
+                0.0,
+                0.0,
+                None,
+                Rc::default(),
+            );
+            let (_, card, shape) = built(&env, &mut cx);
+            for size in [[420.0, 220.0], [132.0, 162.0], [420.0, 160.0], [720.0, 200.0]] {
+                {
+                    let a = cut(super::super::frame("Backdrop", vec![]), card.clone(), &shape, size);
+                    let id = &crate::hit::IDENTITY;
+                    let clip = [-size[0] / 2.0, -size[1] / 2.0, size[0] / 2.0, size[1] / 2.0];
+                    let inside = |b: [f32; 4]| {
+                        b[0] >= clip[0] - 0.5 && b[2] <= clip[2] + 0.5 && b[1] >= clip[1] - 0.5 && b[3] <= clip[3] + 0.5
+                    };
+                    let at = |n: &str| crate::hit::find(&a, n).and_then(|p| crate::hit::bounds_deep(&a, id, &p));
+                    let plate = at("Card").unwrap();
+                    assert!(plate[0] > clip[0] && plate[2] < clip[2], "{lang} {size:?}: {plate:?}");
+                    assert!(inside(plate), "{lang} {size:?}: {plate:?}");
+                    let start = at("Start").unwrap();
+                    assert!(inside(start), "{lang} {size:?}: Start {start:?}");
+                    let path = crate::hit::find(&a, "Card").unwrap();
+                    let parent = &path[..path.len() - 1];
+                    let holder = crate::hit::actor_at(&a, parent).unwrap();
+                    for (i, c) in holder.children().iter().enumerate() {
+                        let mut p = parent.to_vec();
+                        p.push(i);
+                        if c.name == "Card" || !c.visible {
+                            continue;
+                        }
+                        let m = crate::hit::transform_of(&a, id, &p).unwrap();
+                        let y = crate::hit::apply(&m, [0.0, 0.0])[1];
+                        assert!(y > clip[1] + 2.0 && y < clip[3] - 2.0, "{lang} {size:?}: {} at {y}", c.name);
+                        if let Some(b) = crate::hit::bounds_deep(&a, id, &p) {
+                            assert!(inside(b), "{lang} {size:?}: {} {b:?}", c.name);
+                        }
+                    }
+                }
+            }
+        }
+        assert!(ddi_l10n::set_language("en"));
     }
 }

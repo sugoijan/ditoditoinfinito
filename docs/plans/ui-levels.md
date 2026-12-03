@@ -4186,7 +4186,7 @@ they replace are gone (`options_choosers::draw_touch`,
 | Touch controls (Buttons, Pad, Columns) | a play's screen as a phone held upright shows it (390 × 844, drawn at half that): notes across the lanes and a jump, hit on time, over the mock background, the tile's touch controls over the field, each lit while the scene holds its lane; Columns' tile has none (a play draws none for Columns) | the scene (`options_touch::scene`, `Framing::Screen`), the field preview (receptors lifted over the controls as a play lifts them, `FieldPreview::set_scene_floor`), the controls placed by `ddi_ui::touch_controls::plan` and drawn by `ddi_shell::touch_controls::TouchView` with the game's glyph atlas | the focused tile (the scene's clock); the still is the second copy's jump, its two controls lit |
 | Extra button (Left, Right) | the same on Dancing☆Onigiri 5 keys where the player's style has an even number of lanes (the extra button is the fifth lane's), else on the player's style; Buttons whatever Touch controls says (the button is theirs) | the same | the same |
 | Touch controls size (Smaller, Standard, Larger) | the same screen, the controls at each size | the same | the same |
-| Start countdown (dial: Off, 3, 5, 10 s) | the start prompt's card cut round its buttons (Back, Start, Calibrate's link, the last rows of options) over the song's picture, as a play opened from song select shows it before Start: Some Things Must's Hard chart and a new player's options; Start's background filling as the countdown fills it; Off the button with no fill | the prompt's own code: `prompt::screen_card` (the card, `PromptScreen::card`, on the design screen), `prompt::screen_backdrop` (the song's picture as the prompt draws it), `prompt::fill_start` (the countdown's fill, the prompt's `fill_button`) | live: Start fills over the seconds shown, holds full 0.8 s and starts over; the card's still is 60% filled |
+| Start countdown (dial: Off, 3, 5, 10 s) | the start prompt's card whole (its title, chart, rows of options, Calibrate's link, Back and Start), as large as fits with the song's picture round it, as a play opened from song select shows it before Start: Some Things Must's Hard chart and a new player's options; Start's background filling as the countdown fills it; Off the button with no fill | the prompt's own code: `prompt::screen_card` (the card, `PromptScreen::card`, on the design screen), `prompt::screen_backdrop` (the song's picture as the prompt draws it), `prompt::fill_start` (the countdown's fill, the prompt's `fill_button`) | live: Start fills over the seconds shown, holds full 0.8 s and starts over; the card's still is 60% filled |
 | Without onigiri (Off, On) | On: a 7 keys phrase in the player's skin for 7 keys beside the Solo version the game makes of it, the onigiri notes left out outlined on the original, an arrow between, each field named (the version "Solo · Without onigiri", as song select names it); Off: the original alone | each field a still of the field preview (`StillPicture::phrase`) of the layout, in the skin the player has for it; the version made by `Song::generated` + `add_chart_versions` (the library's own derivation, `ddi_chart::simplify`); the two stills put side by side by the stills (a pair, `chooser::pair`) | still |
 | Without center (Off, Where missing, All) | the same for a pump single phrase and its Single version; under it two songs as song select would list them: the first has Pump single alone, the second Pump single and Single; Where missing adds "Single · Without center" to the first alone, All to both | the same | still |
 | Pump on 5 keys (Off, On) | a pump single phrase beside its 5 keys version | the same | still |
@@ -4218,8 +4218,15 @@ rectangle), `screen_backdrop(env, state, screen, cx)` (the prompt's own
 `picture` at rest) and `fill_start(actor, fraction)` (the prompt's
 `fill_button` on Start). `options_countdown` builds the card once a
 language and level (a thread's cache: building it makes a model of the
-play's options), fills Start each frame and cuts the picture round the
-card's lower right corner, its left edge fading into the dial's ground.
+play's options), fills Start each frame and shows the card whole, as
+large as fits with 16 pixels of the song's picture round it (the
+follow-up: a cut through its rows cut words, "×2.5" and "Calibrate", and
+in Japanese left Calibrate's link out; a cut may never pass through a
+word or a control). Its lower part across its whole width, the top cut
+between rows and faded, was compared at the dial's size: the card is no
+larger that way (its width decides at the dial's shape) and no longer
+reads as the prompt's, so the whole card was kept; on a card's thumbnail
+it is small, its Start's fill still showing.
 
 **More charts.** A tile's picture may be two stills side by side
 (`chooser::Still::beside`, `StillPicture::beside`, made by
@@ -4239,6 +4246,11 @@ Right side the right thumb has three, on Left side the left), so the
 difference reads as where the gap between the thumbs falls. The touch
 chooser opens with the strip of the row it was opened from first (its
 tiles are tall: at 1280×720 one strip is in view, the others below).
+A chooser's rows are laid out with their strip's heading (the
+follow-up): the room a row is sized for leaves the heading's 30 pixels,
+and a row taller than the room shows from its heading, so where the lead
+takes two lines the first strip's heading is no longer scrolled half out
+over it (every chooser of strips: `chooser::lay_out`, `reveal`).
 
 **Costs** (load average 11–19; `target/scratch/mp/st/NOTE.md`, "Round
 PX-G"). Desktop (Metal, test build): Songs' cards (four pairs) in
@@ -4258,7 +4270,12 @@ game (pump's), each landing in one frame (round PX-C's staging covers a
 skin's textures, not a layout's readying).
 
 **Tests.** `options_touch`'s `the_still_is_a_jump_and_extra_buttons_layout_is_odd`,
-`options_countdown`'s `the_fill_counts_then_holds_and_the_still_is_part_way`,
+`options_countdown`'s `the_fill_counts_then_holds_and_the_still_is_part_way`
+and `the_card_shows_whole_across_and_no_row_is_cut` (both sides in the
+picture, every part inside it, at the dial's size, a thumbnail, shorter
+and wider, English and Japanese), Options'
+`a_choosers_strips_start_under_its_lead` (1280×720, 960×600 and
+800×720, English and `qps-ploc`, choosers of several strips and one),
 `options_versions`' `each_row_has_its_version_made_by_the_game` (the
 version is the derivation's layout and leaves out what it should), the
 stills' `a_pairs_parts_are_drawn_first_kept_and_never_given`; desktop's
@@ -4267,6 +4284,5 @@ and the touch clip), `settings_dials_offscreen` (the countdown's clip).
 
 **For the maintainer.** The phone's size (390 × 844); whether Without
 center's two song rows say enough without a sentence; whether Start
-countdown's crop should show the whole card (it is cut round the
-buttons as asked: the last option rows show above them); the HUD's
+countdown's whole card is large enough on a card's thumbnail; the HUD's
 judgment and combo over the touch tiles' field (a play draws them so).
