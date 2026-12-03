@@ -48,6 +48,9 @@ const ROWS: &[(&str, &str, bool)] = &[
     ("Look", "dancing_hand", false),
     ("Look", "hand_layout", false),
     ("Multiplayer", "dancing_hand_multiplayer", false),
+    // A match's Stray presses: Boos' scene under the match's rule (round
+    // PX-F).
+    ("Multiplayer", "host.boos", false),
     ("Sound", "assist_clap", false),
     ("Sound", "mine_sound", false),
 ];

@@ -28,68 +28,6 @@ pub fn arrow(lane: usize, s: f32, at: [f32; 2], color: [f32; 4], cx: &mut Cx) ->
     a
 }
 
-/// A target's outline (a receptor), `s` across at `at`.
-fn target(name: &str, s: f32, at: [f32; 2], env: &Env) -> Vec<Actor> {
-    ring(name, [s, s], at, (s * 0.06).max(1.2), env.color("Secondary"))
-}
-
-/// A field of `lanes` lanes `w` wide, its targets at `y`.
-fn targets(env: &Env, lanes: usize, w: f32, x0: f32, y: f32) -> (Vec<Actor>, f32) {
-    let lane = w / lanes as f32;
-    let s = lane * 0.78;
-    let mut c = Vec::new();
-    for l in 0..lanes {
-        c.extend(target(
-            &format!("Target{l}"),
-            s,
-            [x0 - w / 2.0 + (l as f32 + 0.5) * lane, y],
-            env,
-        ));
-    }
-    (c, lane)
-}
-
-/// A press that hits no note counts: a target pressed (lit) with no note
-/// near it, a piece of the life gone.
-pub fn boos(env: &Env, [w, h]: [f32; 2], _on: bool, _cx: &mut Cx) -> Actor {
-    let mut c = Vec::new();
-    let gauge = [w * 0.8, (h * 0.09).max(4.0)];
-    let gy = -h * 0.34;
-    c.extend(ring("Gauge", gauge, [0.0, gy], 1.4, env.color("Line2")));
-    let full = gauge[0] - 4.0;
-    c.push(piece(
-        "Life",
-        [full * 0.62, gauge[1] - 4.0],
-        [-full / 2.0 + full * 0.31, gy],
-        env.color("Accent"),
-        0.0,
-    ));
-    c.push(piece(
-        "Lost",
-        [full * 0.14, gauge[1] - 4.0],
-        [-full / 2.0 + full * 0.69, gy],
-        env.color("Danger"),
-        0.0,
-    ));
-    let (t, lane) = targets(env, 4, w * 0.92, 0.0, h * 0.3);
-    c.extend(t);
-    // The second lane pressed: its target lit, a flash above it.
-    let x = -w * 0.46 + 1.5 * lane;
-    let s = lane * 0.78;
-    c.push(piece("Pressed", [s * 0.86, s * 0.86], [x, h * 0.3], alpha(env.color("Danger"), 0.55), s * 0.16));
-    for k in 0..3 {
-        let a = (k as f32 - 1.0) * 0.5;
-        c.push(bar(
-            &format!("Flash{k}"),
-            [x + a * s * 0.4, h * 0.3 - s * 0.62],
-            [x + a * s * 0.9, h * 0.3 - s * 1.1],
-            (s * 0.08).max(1.5),
-            env.color("Danger"),
-        ));
-    }
-    frame("Boos", c)
-}
-
 /// A small field (`lanes` lanes `w` wide) at `at`, its targets at its top.
 fn mini_field(name: &str, env: &Env, [w, h]: [f32; 2], at: [f32; 2]) -> Vec<Actor> {
     let mut c = ring(name, [w, h], at, 1.2, env.color("Line2"));
@@ -218,25 +156,52 @@ pub fn intent(env: &Env, [w, h]: [f32; 2], play: bool, _cx: &mut Cx) -> Actor {
     frame("Watch", c)
 }
 
-/// Controllers read every millisecond: a controller under a close comb of
-/// ticks.
-pub fn fast_poll(env: &Env, [w, h]: [f32; 2], _on: bool, _cx: &mut Cx) -> Actor {
-    let body = [w * 0.62, h * 0.24];
-    let y = h * 0.16;
-    let mut c = vec![
-        piece("Body", body, [0.0, y], env.color("Secondary"), body[1] * 0.45),
-        piece("GripL", [body[1] * 0.9, body[1] * 1.3], [-body[0] * 0.38, y + body[1] * 0.35], env.color("Secondary"), body[1] * 0.45),
-        piece("GripR", [body[1] * 0.9, body[1] * 1.3], [body[0] * 0.38, y + body[1] * 0.35], env.color("Secondary"), body[1] * 0.45),
-        piece("Pad", [body[1] * 0.4, body[1] * 0.4], [-body[0] * 0.22, y], env.color("Plate2"), 1.5),
-        piece("Button", [body[1] * 0.32, body[1] * 0.32], [body[0] * 0.22, y], env.color("Accent"), body[1] * 0.16),
-    ];
-    let n = 12;
-    for k in 0..n {
-        let x = -w * 0.4 + k as f32 * w * 0.8 / (n - 1) as f32;
-        let tall = if k % 4 == 0 { 0.16 } else { 0.1 };
-        c.push(piece(&format!("Tick{k}"), [(w * 0.012).max(1.2), h * tall], [x, -h * 0.3], env.color("Accent"), 0.0));
+/// Where a controller is read along [`fast_poll`]'s time, in shares of
+/// its width: every millisecond, close and even; or as the system's own
+/// polling does, sparse and uneven.
+const POLLS_ON: usize = 22;
+const POLLS_OFF: &[f32] = &[0.02, 0.17, 0.38, 0.47, 0.71, 0.9];
+/// [`fast_poll`]'s press, a share of its time.
+const POLL_PRESS: f32 = 0.5;
+
+/// Controllers read every millisecond (round PX-F): the controller (the
+/// home's Controls tile's, `options_home_art::controller`) over a line of
+/// time, a mark each time it is read: close and even On, sparse and
+/// uneven Off (each side a thing of its own). A press under the line, and
+/// the reading that catches it lit: at once On, late Off.
+pub fn fast_poll(env: &Env, [w, h]: [f32; 2], on: bool, cx: &mut Cx) -> Actor {
+    let cw = (w * 0.66).min(h * 0.5 / super::options_home_art::controller_height());
+    let mut c = vec![super::options_home_art::controller("Controller", cw, [0.0, -h * 0.16], cx)];
+    let (x0, x1) = (-w * 0.42, w * 0.42);
+    let y = h * 0.3;
+    let tall = h * 0.16;
+    let thin = (w * 0.008).max(1.0);
+    c.push(piece("Time", [x1 - x0, thin], [0.0, y], env.color("Line2"), 0.0));
+    let polls: Vec<f32> = if on {
+        (0..POLLS_ON).map(|k| k as f32 / (POLLS_ON - 1) as f32).collect()
+    } else {
+        POLLS_OFF.to_vec()
+    };
+    let caught = polls.iter().copied().find(|&t| t >= POLL_PRESS).unwrap_or(1.0);
+    let x = |t: f32| x0 + (x1 - x0) * t;
+    for (k, &t) in polls.iter().enumerate() {
+        let lit = t == caught;
+        let (color, tall) = if lit { (env.color("Gold"), tall * 1.3) } else { (env.color("Accent"), tall) };
+        c.push(piece(&format!("Poll{k}"), [(w * 0.009).max(1.2), tall], [x(t), y - tall / 2.0], color, 0.0));
     }
-    frame("FastPoll", c)
+    // The press: a mark under the line, and the wait until it is read.
+    let s = h * 0.05;
+    c.push(piece("Press", [s, s], [x(POLL_PRESS), y + s * 1.2], env.color("Gold"), s / 2.0));
+    if caught > POLL_PRESS {
+        c.push(piece(
+            "Wait",
+            [x(caught) - x(POLL_PRESS), thin * 2.0],
+            [(x(caught) + x(POLL_PRESS)) / 2.0, y + s * 1.2],
+            alpha(env.color("Gold"), 0.6),
+            thin,
+        ));
+    }
+    frame(if on { "FastPoll" } else { "SlowPoll" }, c)
 }
 
 /// Pump's five panels, `s` a panel, around `at`: the corners and the

@@ -62,6 +62,7 @@ const SWITCHES: &[(&str, [f32; 2])] = &[
     ("ghost", [420.0, 300.0]),
     ("lyrics", [400.0, 225.0]),
     ("show_deltas", UPRIGHT),
+    ("rule.boos", UPRIGHT),
     ("receptor_snap", [480.0, 220.0]),
     ("assist_clap", UPRIGHT),
     ("mine_sound", UPRIGHT),
@@ -115,7 +116,18 @@ pub fn switches() -> Vec<&'static str> {
 /// where it is drawn by one.
 pub fn switch(model: &OptionsModel, id: &str, on: bool) -> Option<Picture> {
     switch_picture(id)?;
-    let settings = model.preview_settings_with(id, usize::from(on));
+    let mut settings = model.preview_settings_with(id, usize::from(on));
+    if super::options_room::rule_key(id) == "rule.boos" {
+        // A room's Boos (round PX-F): Boos' own scene under the match's
+        // ruleset, DDI at its Normal timing, never Practice, Boos the
+        // row's value.
+        settings.ruleset = crate::state::settings::DEFAULT_RULESET.into();
+        settings.ruleset_mode = ddi_engine::rules::presets::RulesetMode::AllStepMania;
+        settings.ddi = ddi_engine::rules::ddi::DdiOptions {
+            boos: on,
+            ..Default::default()
+        };
+    }
     if id == "no_stretch" {
         return Some(super::options_choosers::stretch_phrase(settings));
     }
@@ -127,21 +139,21 @@ pub fn switch(model: &OptionsModel, id: &str, on: bool) -> Option<Picture> {
         let strip = super::options_spectrum::strip(id, on, volume);
         return Some(StillPicture::heard(settings, scene, strip));
     }
-    // Receptor snap's closest frame marked; a stray press's key over its
+    // Receptor snap's closest frame marked; a stray press's ring round its
     // receptor.
     match &*super::options_room::rule_key(id) {
         "receptor_snap" => Some(StillPicture::scene(settings, scene, Some(snap_mark()))),
-        "ddi.boos" => Some(pressed(settings, scene, 3)),
+        "ddi.boos" | "rule.boos" => Some(pressed(settings, scene, 3)),
         "danoni.excessive" => Some(pressed(settings, scene, 2)),
         _ => Some(StillPicture::scene(settings, scene, None)),
     }
 }
 
-/// `scene` in `settings`, the key of its stray press on lane `lane` over
-/// that lane's receptor ([`press_mark`]): down in the still, and where
+/// `scene` in `settings`, its stray press on lane `lane` marked round
+/// that lane's receptor ([`press_mark`]): held in the still, and where
 /// its frames move, only round the press.
 fn pressed(settings: Settings, scene: Scene, lane: usize) -> Picture {
-    let (still, live) = press_mark(&settings, &scene, lane);
+    let (still, live) = press_mark(&scene, lane);
     let mut picture = StillPicture::scene(settings, scene, Some(still));
     if let Picture::Still(p) = &mut picture {
         p.over_live = Some(live);
@@ -201,7 +213,7 @@ pub fn scene_of(id: &str, mut s: Settings) -> Option<(Settings, Scene)> {
             s.ddi.difficulty = Default::default();
             practice_scene()
         }
-        "ddi.boos" => boos_scene(),
+        "ddi.boos" | "rule.boos" => boos_scene(),
         "danoni.gauge" => {
             s.ruleset_mode = ddi_engine::rules::presets::RulesetMode::AllDanoni;
             gauge_scene()
@@ -619,22 +631,19 @@ fn snap_mark() -> DrawFn {
     })
 }
 
-/// A stray press's key (round PX-E): the key the player plays lane
-/// `lane` of the scene's layout with, as the shortcut indicators draw it,
-/// over the lane's receptor (the skin's own pressed look, Infinito's a
-/// tenth smaller for a 60th of a second, does not read in a still, nor
-/// is there a held look to keep). The still's pushed down; the live
-/// one's, on the chooser's clock as the scene's frames are drawn on it
-/// ([`Scene::looped`]), comes up a moment before the press, is pushed
-/// down at its second and held [`PRESS_SHOWN`] seconds, then lets go and
-/// goes until the loop's next press. For [`WITH_HUD`]'s field, at any
-/// size.
-fn press_mark(settings: &Settings, scene: &Scene, lane: usize) -> (DrawFn, MovingFn) {
-    let cap = ddi_chart::Layout::builtin(&settings.style)
-        .and_then(|layout| settings.controls.keyboard(&layout).get(lane).and_then(|k| k.first().cloned()))
-        .map(|code| super::prompt_controls::keycap(&code));
-    let draw = std::rc::Rc::new(move |env: &super::Env, [w, h]: [f32; 2], down: Option<bool>, cx: &mut crate::screen::Cx| {
-        let (Some(cap), Some(down)) = (cap.clone(), down) else {
+/// A stray press's mark (round PX-F; a key over the receptor in round
+/// PX-E): a ring round the receptor of lane `lane`, in the theme's gold
+/// (the skin's own pressed look, Infinito's a tenth smaller for a 60th
+/// of a second, does not read in a still, nor is there a held look to
+/// keep). The still's held; the live one's, on the chooser's clock as
+/// the scene's frames are drawn on it ([`Scene::looped`]), comes at the
+/// press's second, is held [`PRESS_SHOWN`] seconds, then lets go, widening
+/// and fading over [`PRESS_FADE`], and is gone until the loop's next
+/// press. Nothing between the receptors and the life gauge. For
+/// [`WITH_HUD`]'s field, at any size.
+fn press_mark(scene: &Scene, lane: usize) -> (DrawFn, MovingFn) {
+    let draw = move |env: &super::Env, [w, h]: [f32; 2], after: Option<f32>| {
+        let Some(after) = after else {
             return super::frame("PressMark", Vec::new());
         };
         let Framing::Field { lane: share, at, receptors, .. } = WITH_HUD else {
@@ -642,51 +651,42 @@ fn press_mark(settings: &Settings, scene: &Scene, lane: usize) -> (DrawFn, Movin
         };
         let arrow = share * w;
         let x = w * at + (lane as f32 - 1.5) * arrow - w / 2.0;
-        let y = receptors * h - 0.72 * arrow - h / 2.0;
-        let (mut key, _) = super::key_hint(env, "PressKey", &[cap], "", cx);
-        if down {
-            // Pushed, as the start prompt's diagram presses it.
-            crate::look::call(&mut key, "y", &[2.271 * 26.0 / 32.0]);
-        }
-        let mut size = super::frame("PressKeySize", vec![key]);
-        crate::look::call(&mut size, "zoom", &[(arrow / 44.0).max(0.4)]);
-        let mut f = super::frame(if down { "PressKeyDown" } else { "PressKeyUp" }, vec![size]);
-        crate::look::call(&mut f, "xy", &[x, y]);
+        let y = receptors * h - h / 2.0;
+        let s = arrow * (1.08 + 0.3 * after);
+        let mut ring = crate::look::quad("PressRing", [s, s], env.color("Gold"));
+        crate::look::call(&mut ring, "outline", &[(arrow * 0.06).max(1.5)]);
+        crate::look::call(&mut ring, "cornerradius", &[s / 2.0]);
+        crate::look::call(&mut ring, "xy", &[x, y]);
+        ring.base_alpha = 1.0 - after;
         // The picture places the drawing over it by its outer frame.
-        super::frame("PressMark", vec![f])
-    });
-    let still: DrawFn = {
-        let draw = draw.clone();
-        std::rc::Rc::new(move |env, size, cx| draw(env, size, Some(true), cx))
+        super::frame("PressMark", vec![ring])
     };
+    let still: DrawFn = std::rc::Rc::new(move |env, size, _cx| draw(env, size, Some(0.0)));
     let press = scene
         .presses
         .iter()
         .find(|p| p.lane as usize == lane && p.hold > 0)
         .map(|p| (p.tick - scene.from) as f64 / B as f64 * 60.0 / scene.bpm);
     let scene = scene.clone();
-    let live: MovingFn = std::rc::Rc::new(move |env, size, clock, cx| {
-        let down = press.and_then(|press| press_state(scene.looped(clock) - press, scene.seconds()));
-        draw(env, size, down, cx)
+    let live: MovingFn = std::rc::Rc::new(move |env, size, clock, _cx| {
+        let after = press.and_then(|press| press_state(scene.looped(clock) - press, scene.seconds()));
+        draw(env, size, after)
     });
     (still, live)
 }
 
-/// Seconds a stray press's key is shown pushed down.
+/// Seconds a stray press's ring is held.
 const PRESS_SHOWN: f64 = 1.0 / 3.0;
-/// Seconds its key shows up before the press and after it lets go.
-const PRESS_AROUND: f64 = 0.25;
+/// Seconds it widens and fades once the press lets go.
+const PRESS_FADE: f64 = 0.2;
 
-/// A stray press's key `since` seconds after the press (round a loop of
-/// `loop_s` seconds): pushed down (`Some(true)`), up just before and
-/// after (`Some(false)`), or gone (`None`).
-fn press_state(since: f64, loop_s: f64) -> Option<bool> {
-    let since = since.rem_euclid(loop_s);
-    let since = if since > loop_s - PRESS_AROUND { since - loop_s } else { since };
-    match since {
-        s if s < 0.0 => Some(false),
-        s if s < PRESS_SHOWN => Some(true),
-        s if s < PRESS_SHOWN + PRESS_AROUND => Some(false),
+/// A stray press's ring `since` seconds after the press (round a loop of
+/// `loop_s` seconds): held (`Some(0.0)`), let go and that share of its
+/// fade gone (`Some(0.0..1.0)`), or gone (`None`).
+fn press_state(since: f64, loop_s: f64) -> Option<f32> {
+    match since.rem_euclid(loop_s) {
+        s if s < PRESS_SHOWN => Some(0.0),
+        s if s < PRESS_SHOWN + PRESS_FADE => Some(((s - PRESS_SHOWN) / PRESS_FADE) as f32),
         _ => None,
     }
 }
@@ -769,7 +769,7 @@ pub fn explained(model: &OptionsModel, id: &str, n: usize, wanted: impl Fn(usize
                 return None;
             }
             let (s, scene) = scene_of(id, at(id, i))?;
-            // Excessive's early press's key over its receptor.
+            // Excessive's early press's ring round its receptor.
             Some(match super::options_room::rule_key(id) == "danoni.excessive" {
                 true => pressed(s, scene, 2),
                 false => StillPicture::scene(s, scene, None),
@@ -903,33 +903,34 @@ mod tests {
         }
     }
 
-    /// A stray press's key where the scene moves: up a moment before the
-    /// press, down from its second for a third of a second, up as it lets
-    /// go, then gone round the rest of the loop; the still's moment (the
-    /// press's tick and one) within the time it is down.
+    /// A stray press's ring where the scene moves: nothing before the
+    /// press, held from its second for a third of a second, widening and
+    /// fading as it lets go, then gone round the rest of the loop; the
+    /// still's moment (the press's tick and one) within the time it is
+    /// held.
     #[test]
-    fn a_stray_press_key_is_down_only_round_its_press() {
+    fn a_stray_press_ring_shows_only_round_its_press() {
         for (scene, lane) in [(boos_scene(), 3u8), (excessive_scene(), 2)] {
             let press = scene.presses.iter().find(|p| p.lane == lane && p.hold > 0).unwrap();
             let at = (press.tick - scene.from) as f64 / B as f64 * 60.0 / scene.bpm;
             let len = scene.seconds();
-            assert_eq!(press_state(scene.moment_seconds() - at, len), Some(true));
-            assert_eq!(press_state(-0.1, len), Some(false));
-            assert_eq!(press_state(0.0, len), Some(true));
-            assert_eq!(press_state(0.32, len), Some(true));
-            assert_eq!(press_state(0.4, len), Some(false));
-            assert_eq!(press_state(0.7, len), None);
+            assert_eq!(press_state(scene.moment_seconds() - at, len), Some(0.0));
+            assert_eq!(press_state(-0.1, len), None);
+            assert_eq!(press_state(0.0, len), Some(0.0));
+            assert_eq!(press_state(0.32, len), Some(0.0));
+            let fading = press_state(0.4, len).unwrap();
+            assert!(fading > 0.0 && fading < 1.0, "{fading}");
+            assert_eq!(press_state(0.6, len), None);
             assert_eq!(press_state(-0.5, len), None);
-            // Round the loop: the second before the press is the loop's end.
-            assert_eq!(press_state(len - 0.1, len), Some(false));
-            assert_eq!(press_state(len + 0.1, len), Some(true));
-            // Down for about a third of a second of the loop, gone for
-            // nearly half of its 1.6.
+            // Round the loop: a loop on is the same press.
+            assert_eq!(press_state(len + 0.1, len), Some(0.0));
+            // Held for about a third of a second of the loop, gone for
+            // more than half of its 1.6.
             let steps = 1000;
-            let down = (0..steps).filter(|k| press_state(*k as f64 / steps as f64 * len, len) == Some(true)).count();
+            let down = (0..steps).filter(|k| press_state(*k as f64 / steps as f64 * len, len) == Some(0.0)).count();
             let gone = (0..steps).filter(|k| press_state(*k as f64 / steps as f64 * len, len).is_none()).count();
             assert!((down as f64 / steps as f64 * len - PRESS_SHOWN).abs() < 0.01, "{down}");
-            assert!(gone * 5 > steps * 2, "{gone}");
+            assert!(gone * 2 > steps, "{gone}");
         }
     }
 
