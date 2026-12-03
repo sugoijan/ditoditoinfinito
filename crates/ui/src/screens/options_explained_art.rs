@@ -396,53 +396,95 @@ pub fn motion(env: &Env, [w, h]: [f32; 2], kind: usize) -> Actor {
     frame("Motion", c)
 }
 
-/// A rung of a song's charts, by difficulty, easiest at the bottom.
-const RUNGS: usize = 4;
+/// The charts [`ladder`] draws, easiest at the bottom: each one's
+/// difficulty (its color in song select, `Difficulty.*`) and number.
+const RUNGS: [(&str, u8); 4] = [("Easy", 4), ("Medium", 7), ("Hard", 10), ("Challenge", 13)];
+/// The rung played along [`ladder`]'s Adaptive way, a share of the stage
+/// at a time: steps up after a while, one down, then up again.
+const ADAPTIVE_WAY: [(f32, usize); 4] = [(0.0, 1), (0.3, 2), (0.55, 3), (0.72, 2)];
 
-/// Charts: a song's charts as rungs, and the chart a player is on through
-/// the stage: the one picked all along, or up and down with their play.
+/// Charts: a song's charts as rungs, each one's difficulty and number at
+/// its start as song select shows a chart (round PX-F), and the chart a
+/// player is on through the stage: the one picked all along, or up and
+/// down with their play, one smooth way (`ddi_actor::curve`) with no
+/// joins.
 pub fn ladder(env: &Env, [w, h]: [f32; 2], adaptive: bool) -> Actor {
-    let (x0, x1) = (-w * 0.42, w * 0.42);
-    let y = |r: usize| h * 0.36 - r as f32 * h * 0.72 / (RUNGS - 1) as f32;
+    let n = RUNGS.len();
+    // Under the rungs' spacing (a third of 0.72 of the height) at every
+    // size, a card's small picture too.
+    let size = (h * 0.16).min(22.0);
+    let x0 = -w * 0.44 + size * 1.7;
+    let x1 = w * 0.44;
+    let y = |r: usize| h * 0.36 - r as f32 * h * 0.72 / (n - 1) as f32;
     let mut c = Vec::new();
-    for r in 0..RUNGS {
-        c.push(piece(&format!("Rung{r}"), [x1 - x0, 1.4], [0.0, y(r)], env.color("Line2"), 0.0));
+    for (r, (difficulty, meter)) in RUNGS.into_iter().enumerate() {
+        let color = format!("Difficulty.{difficulty}");
+        c.push(piece(&format!("Rung{r}"), [x1 - x0, 1.4], [(x0 + x1) / 2.0, y(r)], alpha(env.color(&color), 0.5), 0.0));
+        let t = env.numbers(&format!("Meter{r}"), &meter.to_string(), size, &color);
+        c.push(super::right(t, x0 - size * 0.4, y(r)));
     }
-    let path: &[(f32, usize)] = if adaptive {
-        &[(0.0, 1), (0.3, 1), (0.3, 2), (0.55, 2), (0.55, 3), (0.72, 3), (0.72, 2), (1.0, 2)]
-    } else {
-        &[(0.0, 1), (1.0, 1)]
+    // The way: the rung at each moment, eased from one to the next over a
+    // short step, sampled closely enough for the curve to keep the steps'
+    // shape.
+    let samples = 97;
+    let ease = 0.14;
+    let rung_at = |t: f32| -> f32 {
+        if !adaptive {
+            return y(1);
+        }
+        let mut v = y(ADAPTIVE_WAY[0].1);
+        for w in ADAPTIVE_WAY.windows(2) {
+            let (at, to) = w[1];
+            let from = y(w[0].1);
+            let u = ((t - at) / ease + 0.5).clamp(0.0, 1.0);
+            let s = u * u * (3.0 - 2.0 * u);
+            if t >= at - ease / 2.0 {
+                v = from + (y(to) - from) * s;
+            }
+        }
+        v
     };
-    let thick = (h * 0.05).max(3.0);
-    for k in 1..path.len() {
-        let (a, b) = (path[k - 1], path[k]);
-        c.push(bar(
-            &format!("Path{k}"),
-            [x0 + (x1 - x0) * a.0, y(a.1)],
-            [x0 + (x1 - x0) * b.0, y(b.1)],
-            thick,
-            env.color("Accent"),
-        ));
-    }
+    let values: Vec<f32> = (0..samples).map(|k| rung_at(k as f32 / (samples - 1) as f32)).collect();
+    let thick = (h * 0.018).max(1.2);
+    let style = ddi_actor::curve::Style {
+        stroke: thick,
+        fill: ddi_actor::GraphFill::None,
+        base: 0.0,
+    };
+    c.push(crate::look::curve("Way", &values, [x0, x1], style, env.color("Accent")));
     frame("Ladder", c)
 }
 
-/// Points: what each place of a stage of sixteen earns, best first, from
-/// the room's own table.
+/// How long a bar of [`points`] is for its share of the most points: the
+/// share to the power 1.6, so the middle places, where the three tables
+/// differ, differ more to the eye (round PX-F; the order and the table's
+/// numbers are the table's own).
+pub fn points_length(share: f32) -> f32 {
+    share.clamp(0.0, 1.0).powf(1.6)
+}
+
+/// Points: what each place of a stage of many earns, best first, from
+/// the room's own table, the first place's bar in gold and named.
 pub fn points(env: &Env, [w, h]: [f32; 2], awards: &[u64]) -> Actor {
     let n = awards.len().max(1);
     let most = awards.iter().copied().max().unwrap_or(1).max(1) as f32;
-    let gap = w * 0.008;
+    let gap = w * 0.006;
     let bw = (w * 0.9 - gap * (n - 1) as f32) / n as f32;
     let base = h * 0.4;
-    let tall = h * 0.8;
+    let tall = h * 0.78;
     let mut c = Vec::new();
     for (k, &a) in awards.iter().enumerate() {
-        let bh = (tall * a as f32 / most).max(2.0);
+        let bh = (tall * points_length(a as f32 / most)).max(2.0);
         let x = -w * 0.45 + bw / 2.0 + k as f32 * (bw + gap);
         let color = if k == 0 { env.color("Gold") } else { env.color("Accent") };
         c.push(piece(&format!("Place{k}"), [bw, bh], [x, base - bh / 2.0], color, bw * 0.2));
     }
+    // The first place's name, beside its bar's top.
+    let size = (h * 0.12).clamp(9.0, 18.0);
+    let first: String = ddi_l10n::msg::options::scene_first_place().into();
+    let mut t = env.text("FirstPlace", &first, size, 700, "Gold");
+    call(&mut t, "maxwidth", &[w * 0.5]);
+    c.push(super::left(t, -w * 0.45 + bw + gap * 2.0 + size * 0.3, base - tall + size * 0.55));
     c.push(piece("Base", [w * 0.92, 1.5], [0.0, base + 1.0], env.color("Muted"), 0.0));
     frame("Points", c)
 }
@@ -460,7 +502,55 @@ fn song(name: &str, s: f32, at: [f32; 2], color: [f32; 4]) -> Actor {
     piece(name, [s * 0.9, s * 0.62], at, color, s * 0.1)
 }
 
-/// An arrow from `a` to `b`.
+/// The players [`choice`] draws under Group: their colors, and the row of
+/// the room's list each chose (by its distance from the one drawn).
+const CHOOSERS: [(&str, i32); 3] = [("Secondary", -2), ("Attack.Line", 0), ("Radar.Line", 1)];
+
+/// Song choice (round PX-F): the room's song list as song select draws it
+/// (the home's Songs tile's, `options_home_art::song_list`), the people at
+/// its left: Host, one person with the host's golden house (the players
+/// panel's mark) and an arrow to the row they pick, outlined; Group,
+/// three players, an arrow each to the row they chose, and the row drawn
+/// under the draw's band (the reveal's reel) outlined in gold. Every
+/// shape opaque: nothing shows through another.
+pub fn choice(env: &Env, [w, h]: [f32; 2], group: bool) -> Actor {
+    let list = [w * 0.6, h * 0.96];
+    let lx = w / 2.0 - list[0] / 2.0;
+    let (rows, places) = super::options_home_art::song_list(env, list, if group { "Gold" } else { "Accent" }, 3);
+    let row_of = |d: i32| places.iter().find(|(k, _)| *k == d).map(|(_, r)| *r).unwrap_or_default();
+    let mut c = Vec::new();
+    if group {
+        // The draw's band across the list, behind its rows.
+        let r = row_of(0);
+        c.push(piece("Band", [list[0], r[3] * 1.35], [lx, r[1]], env.color("Plate2"), 3.0));
+    }
+    let mut list_actor = frame("List", rows);
+    call(&mut list_actor, "x", &[lx]);
+    c.push(list_actor);
+    let s = (h * 0.24).min(w * 0.12);
+    let x = -w * 0.4;
+    let thick = (s * 0.07).max(1.5);
+    // Where an arrow ends: just left of row `r`.
+    let end = |r: [f32; 4]| [lx + r[0] - r[2] / 2.0 - s * 0.1, r[1]];
+    if group {
+        for (k, (color, d)) in CHOOSERS.into_iter().enumerate() {
+            let y = (k as f32 - 1.0) * h * 0.3;
+            c.extend(person(&format!("Player{k}"), s * 0.8, [x, y], env.color(color)));
+            c.extend(arrow_to(&format!("To{k}"), [x + s * 0.5, y], end(row_of(d)), thick, env.color(color)));
+        }
+    } else {
+        let r = row_of(0);
+        c.extend(person("Host", s, [x, r[1]], env.color("Secondary")));
+        let mut house = super::select::panel_mark(env, super::select::PanelMark::House(super::room::HostMark::Host));
+        call(&mut house, "zoom", &[s / 28.0]);
+        call(&mut house, "xy", &[x + s * 0.34, r[1] - s * 0.44]);
+        c.push(house);
+        c.extend(arrow_to("Picks", [x + s * 0.55, r[1]], end(r), thick, env.color("Muted")));
+    }
+    frame("Choice", c)
+}
+
+/// An arrow from `a` to `b`: its shaft and head one opaque color.
 fn arrow_to(name: &str, a: [f32; 2], b: [f32; 2], thick: f32, color: [f32; 4]) -> Vec<Actor> {
     let d = [b[0] - a[0], b[1] - a[1]];
     let len = (d[0] * d[0] + d[1] * d[1]).sqrt().max(0.1);
@@ -473,34 +563,6 @@ fn arrow_to(name: &str, a: [f32; 2], b: [f32; 2], thick: f32, color: [f32; 4]) -
         bar(&format!("{name}.H0"), [back[0] + side[0] * head * 0.6, back[1] + side[1] * head * 0.6], b, thick, color),
         bar(&format!("{name}.H1"), [back[0] - side[0] * head * 0.6, back[1] - side[1] * head * 0.6], b, thick, color),
     ]
-}
-
-/// Song choice: the host picks a song; or each player chooses one, and
-/// one of the choices is drawn.
-pub fn choice(env: &Env, [w, h]: [f32; 2], group: bool) -> Actor {
-    let s = (h * 0.34).min(w * 0.16);
-    let mut c = Vec::new();
-    let line = alpha(env.color("Muted"), 0.9);
-    let thick = (s * 0.06).max(1.5);
-    let target = [w * 0.34, 0.0];
-    if group {
-        for k in 0..3 {
-            let y = (k as f32 - 1.0) * h * 0.32;
-            let at = [-w * 0.36, y];
-            c.extend(person(&format!("Player{k}"), s * 0.8, at, env.color("Secondary")));
-            c.push(song(&format!("Chosen{k}"), s * 0.6, [-w * 0.14, y], env.color("Line2")));
-            c.extend(arrow_to(&format!("To{k}"), [-w * 0.06, y], [w * 0.08, y * 0.4], thick, line));
-        }
-        // The draw: a die between the choices and the song drawn.
-        c.extend(ring("Die", [s * 0.6, s * 0.6], [w * 0.14, 0.0], 2.0, env.color("Text")));
-        c.push(piece("Pip", [s * 0.12, s * 0.12], [w * 0.14, 0.0], env.color("Text"), s * 0.06));
-        c.push(song("Drawn", s, target, env.color("Accent")));
-    } else {
-        c.extend(person("Host", s, [-w * 0.3, 0.0], env.color("Gold")));
-        c.extend(arrow_to("Picks", [-w * 0.18, 0.0], [w * 0.2, 0.0], thick, line));
-        c.push(song("Picked", s, target, env.color("Accent")));
-    }
-    frame("Choice", c)
 }
 
 /// Repeats: five stages' songs as letters, by the rule: repeats anywhere,

@@ -5201,13 +5201,16 @@ fn the_rooms_screens_draw_as_pinned() {
 /// match's Stages, Shocks per attack and Attacks at once their dials').
 /// Round ST5 moved the same four: This room's Explained rules (Timing
 /// difficulty, Charts, When life runs out, Points, the attack policy)
-/// draw their diagrams on their cards.
+/// draw their diagrams on their cards. Round PX-F moved the same four:
+/// Stray presses' card is Boos' scene with its ring, Charts' rungs are
+/// numbered in their difficulty's colors with Adaptive's way one curve,
+/// Points' first place is named and the bars' lengths follow a curve.
 const PINNED: [(&str, u64); 11] = [
     ("select", 5436321311824790697),
-    ("settings", 6066653128850488514),
-    ("roster", 1309975329365341883),
-    ("add", 18083934185155027674),
-    ("add-level", 7761988753684612887),
+    ("settings", 17301257371928143572),
+    ("roster", 13884415590358764657),
+    ("add", 13163175636746947108),
+    ("add-level", 13614915425971163582),
     ("players", 7171847764628328067),
     ("standings", 11580427332905264268),
     ("online-select", 11709184829505241454),

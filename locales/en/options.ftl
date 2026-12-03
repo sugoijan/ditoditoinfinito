@@ -2086,6 +2086,10 @@ options-explain-full-refuse = A new song is refused until one is removed.
 options-explain-bans-off = Nobody is kept out for Twitch.
 options-explain-bans-bans = People banned on your channel are kept out.
 options-explain-bans-blocks = People banned on your channel or blocked by you are kept out.
+# A room's Points (and When you host's), on each tile's picture (round
+# PX-F): the name beside the first, gold bar of the stage's places, the
+# most points a stage gives.
+options-scene-first-place = 1st place
 # Settings → Look → Lyrics, the On tile's picture (round PX-A): a line of
 # lyrics invented for the picture, drawn over a small play as a song's
 # lyrics are (the words wiping from left to right as it plays). From no
