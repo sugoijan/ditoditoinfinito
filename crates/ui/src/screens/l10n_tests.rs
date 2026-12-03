@@ -2790,6 +2790,11 @@ fn find_walk(env: &Env, harness: &dyn Fn() -> Harness, found: &mut BTreeSet<Stri
             note: Some(Note::Changed),
             ..full.clone()
         },
+        // The play history still being read.
+        FindView {
+            played_reading: true,
+            ..full.clone()
+        },
         // Songs played before: the chosen source's (more than are shown,
         // more than are listed), then sources not on, each way.
         FindView {

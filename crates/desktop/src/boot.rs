@@ -6,10 +6,10 @@
 //! once what the next screens need is in, as the web's preload has it:
 //! the menus' fonts in and drawn, every image the screen asked for, the
 //! field preview's pipelines compiled, the library's list and the play
-//! history. The settings' skin is readied on the preview from the first
-//! frame shown too, but not waited for: it took 0.6 s at every start,
-//! which would put a bar on every start for a prompt a person reaches
-//! seconds later at the soonest. A bar shows only where
+//! history, and the settings' skin readied on the preview for the prompt
+//! and Settings (about 0.6 s: a bar is then seen on most starts, which the
+//! maintainer chose over a first prompt or Settings waiting for it,
+//! round DS-A's follow-up). A bar shows only where
 //! that takes longer than [`SHOW_BAR_AFTER_MS`] past the first frame
 //! shown, and then moves at a bounded pace, never back, held under
 //! [`SHARE`] until everything is in.
@@ -61,6 +61,9 @@ pub struct Expected {
     pub settle_ms: f64,
     /// The field preview's pipelines compiled (a second on a new build).
     pub pipelines_ms: f64,
+    /// The settings' skin readied on the field preview (the prompt's and
+    /// Settings').
+    pub skin_ms: f64,
     /// The play history read.
     pub history_ms: f64,
     /// The library's list (its cache's, or its scan's).
@@ -74,6 +77,7 @@ impl Default for Expected {
             image_ms: 40.0,
             settle_ms: 50.0,
             pipelines_ms: 300.0,
+            skin_ms: 600.0,
             history_ms: 50.0,
             library_ms: 50.0,
         }
@@ -105,6 +109,7 @@ impl Expected {
             self.image_ms,
             self.settle_ms,
             self.pipelines_ms,
+            self.skin_ms,
             self.history_ms,
             self.library_ms,
         ]
@@ -126,6 +131,8 @@ pub struct Report {
     pub settled: bool,
     /// The field preview's pipelines compiled.
     pub pipelines: bool,
+    /// The settings' skin readied on the field preview.
+    pub skin: bool,
     /// The play history read, and the library's list in (no bound: each
     /// waited for at most [`BEHIND_CAP_MS`]).
     pub history: bool,
@@ -142,11 +149,11 @@ impl Report {
     }
 
     fn bounded_in(&self) -> bool {
-        self.fonts && self.decoded >= self.requested && self.settled && self.pipelines
+        self.fonts && self.decoded >= self.requested && self.settled && self.pipelines && self.skin
     }
 
     /// As the shared rule's parts (`ddi_ui::loader`), weighted by `e`.
-    fn parts(&self, e: &Expected) -> [Part; 6] {
+    fn parts(&self, e: &Expected) -> [Part; 7] {
         use Bound::{Behind, Waited};
         [
             Part::one("fonts", e.fonts_ms, self.fonts, Waited),
@@ -159,6 +166,7 @@ impl Report {
             },
             Part::one("settle", e.settle_ms, self.settled, Waited),
             Part::one("pipelines", e.pipelines_ms, self.pipelines, Waited),
+            Part::one("skin", e.skin_ms, self.skin, Waited),
             Part::one("history", e.history_ms, self.history, Behind),
             Part::one("library", e.library_ms, self.library, Behind),
         ]
@@ -215,6 +223,7 @@ impl Loader {
                 "images" => &mut e.image_ms,
                 "settle" => &mut e.settle_ms,
                 "pipelines" => &mut e.pipelines_ms,
+                "skin" => &mut e.skin_ms,
                 "history" => &mut e.history_ms,
                 "library" => &mut e.library_ms,
                 _ => continue,
@@ -230,6 +239,39 @@ impl Loader {
         self.inner
             .step(now, &report.parts(&self.expected), report.playing)
     }
+}
+
+/// Whether a key's event reaches the screens: none under the loader
+/// (`waiting`), and none of a key pressed under it until it is pressed
+/// again (its repeats and its release after the reveal included: a key
+/// held through the reveal does nothing). `held`: the keys pressed under
+/// it and not let go.
+pub fn key_passes(
+    held: &mut std::collections::HashSet<String>,
+    waiting: bool,
+    code: &str,
+    down: bool,
+    repeat: bool,
+) -> bool {
+    if waiting {
+        if down {
+            held.insert(code.to_string());
+        } else {
+            held.remove(code);
+        }
+        return false;
+    }
+    if held.contains(code) {
+        if down && !repeat {
+            held.remove(code);
+            return true;
+        }
+        if !down {
+            held.remove(code);
+        }
+        return false;
+    }
+    true
 }
 
 /// The calling thread below the game's priority, for work that may run

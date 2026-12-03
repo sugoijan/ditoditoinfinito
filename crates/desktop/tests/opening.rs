@@ -352,3 +352,71 @@ fn write_sheet(path: &std::path::Path, size: [u32; 2], frames: &[Vec<u8>]) {
     }
     sheet.save(path).unwrap();
 }
+
+/// TESTS AND TOOLS ONLY: the first visits' frames after the opening, to
+/// measure what the preload saves (`DDI_OPENING_VISITS=1 cargo test
+/// --release -p ddi-desktop --test opening first_visits -- --ignored
+/// --nocapture`): the menu's way to song select and to Settings, each
+/// frame's time on the window's thread for 2 s after the press, the
+/// fonts read on their thread as the window's run reads them.
+#[test]
+#[ignore]
+fn first_visits() {
+    if std::env::var_os("DDI_OPENING_VISITS").is_none() {
+        return;
+    }
+    common::indexes();
+    ddi_desktop::audio::set_headless(true);
+    let Some(adapter) = common::gpu::adapter_or_skip() else {
+        return;
+    };
+    for (name, downs) in [("song select", 0), ("Settings", 2)] {
+        storage::install(Rc::new(MemoryStore::default()));
+        let en = ddi_l10n::offered(false)
+            .into_iter()
+            .find(|l| l.tag == "en")
+            .unwrap();
+        ddi_desktop::fonts::start_for_tests(en);
+        let mut run = Run::new(&adapter);
+        let opened = std::time::Instant::now();
+        while run.waiting() && run.t < 10.0 {
+            run.step();
+        }
+        let up = opened.elapsed();
+        // The menu at rest, then the presses: the first focuses.
+        for _ in 0..30 {
+            run.step();
+        }
+        run.shell.offscreen_key("Enter", "Enter");
+        run.step();
+        for _ in 0..downs {
+            run.shell.offscreen_key("ArrowDown", "ArrowDown");
+            run.step();
+        }
+        run.shell.offscreen_key("Enter", "Enter");
+        let mut times = Vec::new();
+        for _ in 0..125 {
+            let at = std::time::Instant::now();
+            run.t += FRAME;
+            run.shell.offscreen_poll();
+            run.shell
+                .offscreen_frame(run.t, HostTime(run.t), FRAME as f32, false);
+            times.push(at.elapsed().as_secs_f64() * 1000.0);
+            std::thread::sleep(Duration::from_millis(16).saturating_sub(at.elapsed()));
+        }
+        let long: Vec<String> = times
+            .iter()
+            .enumerate()
+            .filter(|(_, t)| **t > 20.0)
+            .map(|(i, t)| format!("#{i} {t:.1}"))
+            .collect();
+        let max = times.iter().copied().fold(0.0, f64::max);
+        eprintln!(
+            "{name}: loader up {:.0} ms; after the press: max {max:.1} ms, over 20 ms: {} [{}]; top {}",
+            up.as_secs_f64() * 1000.0,
+            long.len(),
+            long.join(", "),
+            run.top()
+        );
+    }
+}

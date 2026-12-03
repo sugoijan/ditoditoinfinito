@@ -231,6 +231,10 @@ sources-pack-fetched = Fetched this session
 # The subheading over the songs played before from the source chosen.
 sources-played-heading = Played before
 
+# Under "Played before" while the play history is still being read at the
+# app's start (a moment): the songs played before come once it is in.
+sources-played-reading = Reading your plays…
+
 # The subheading over the songs played before from a source that is not
 # on now (switched off, or no longer installed).
 # Variables:

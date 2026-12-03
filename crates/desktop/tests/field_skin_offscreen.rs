@@ -152,12 +152,18 @@ fn a_skin_picked_shows_once_read() {
     loop {
         frame(&mut field);
         assert_ne!(field.skin_name().as_deref(), Some("Delta"));
-        if field.skin_name().as_deref() == Some("Infinito") && !field.reading() {
+        // In once all its textures are on (a budget of them a frame).
+        if field.skin_name().as_deref() == Some("Infinito") && !field.reading() && field.ready() {
             break;
         }
         frames += 1;
         assert!(frames < 500);
         std::thread::sleep(std::time::Duration::from_millis(5));
+    }
+    // Drawn from then on.
+    for _ in 0..4 {
+        frame(&mut field);
+        assert_ne!(field.skin_name().as_deref(), Some("Delta"));
     }
     assert!(field.frames() >= 4);
 }

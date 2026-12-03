@@ -58,6 +58,8 @@ const OCCLUDED_RETRY: std::time::Duration = std::time::Duration::from_millis(50)
 /// The same while the first frame is still being prepared under the
 /// window's loader (`crate::boot`): its images and fonts looked for.
 const PREPARE_RETRY: std::time::Duration = std::time::Duration::from_millis(16);
+/// How long after it is made a window not reported shown is said to be.
+const UNSHOWN_SAY: std::time::Duration = std::time::Duration::from_secs(2);
 
 /// How long to wait before asking the surface for a frame again.
 const RETRY: std::time::Duration = std::time::Duration::from_millis(250);
@@ -331,6 +333,13 @@ pub struct Shell {
     prepared: Option<wgpu::Texture>,
     /// winit said the window shows (`Occluded(false)`).
     said_shown: bool,
+    /// Keys pressed under the loader and still held: their repeats and
+    /// their release never reach the screens (round DS-A: a key held
+    /// through the reveal does nothing; it is pressed again to count).
+    under_loader: std::collections::HashSet<String>,
+    /// When the window was made, until it is reported shown (or said
+    /// not to be, once: the timeline's line with its state).
+    unshown_since: Option<Instant>,
     /// The loader's preloading started (`step_loader`).
     preloading: bool,
 }
@@ -504,6 +513,8 @@ impl Shell {
                 .then(|| crate::boot::Loader::new(crate::boot::Expected::load(), reduced)),
             prepared: None,
             said_shown: false,
+            under_loader: Default::default(),
+            unshown_since: None,
             preloading: false,
             sound,
             input,
@@ -653,7 +664,10 @@ impl Shell {
         // macOS: made hidden, its ground and its opening set, then shown
         // (`window_os::ground`: an animation chosen once it is ordered
         // front is too late).
-        let show_after = cfg!(target_os = "macos") && self.theme.is_some();
+        // TESTING ONLY, `DDI_WINDOW_PLAIN=1`: made visible as before
+        // phase 2, its ground set at once after.
+        let plain = std::env::var_os("DDI_WINDOW_PLAIN").is_some();
+        let show_after = cfg!(target_os = "macos") && self.theme.is_some() && !plain;
         if show_after {
             attributes = attributes.with_visible(false);
         }
@@ -694,13 +708,22 @@ impl Shell {
         if let Some((_, look)) = &self.theme {
             use ddi_ui::look::Look;
             if let Some(c) = look.color("Ground") {
-                let animate = std::env::var_os("DDI_WINDOW_ZOOM").is_some();
+                // Its opening chosen only before it is ordered front.
+                let animate = !show_after || std::env::var_os("DDI_WINDOW_ZOOM").is_some();
                 window_os::ground(&window, [c[0], c[1], c[2]], animate);
             }
         }
         if show_after {
             window.set_visible(true);
         }
+        if crate::start_log::early() {
+            crate::start_log::mark(&format!(
+                "the window's state once made{}: {}",
+                if show_after { " and ordered front" } else { "" },
+                window_os::state(&window)
+            ));
+        }
+        self.unshown_since = Some(Instant::now());
         #[cfg(all(target_os = "macos", ddi_icon_dev))]
         dev_dock_icon();
         let window = Arc::new(window);
@@ -1349,6 +1372,8 @@ impl Shell {
             decoded: gpu.images_in(),
             settled: self.ui.settled(),
             pipelines: gpu.field.pipelines_ready(),
+            // Readied from the first frame shown (asked for there).
+            skin: self.preloading && gpu.field.ready(),
             history: !crate::history::reading(),
             library: self.songs.as_ref().is_none_or(|s| s.has_list()),
             playing: self.play.playing(),
@@ -2262,6 +2287,15 @@ impl ApplicationHandler for Shell {
                 if o && self.play.playing() {
                     self.hidden.hide(Instant::now());
                 } else if !o {
+                    if !self.said_shown
+                        && crate::start_log::early()
+                        && let Some(w) = self.window()
+                    {
+                        crate::start_log::mark(&format!(
+                            "the window's state as shown: {}",
+                            window_os::state(&w.window)
+                        ));
+                    }
                     self.shown();
                     // The frame at once (prepared meanwhile), not at the
                     // next try.
@@ -2408,6 +2442,12 @@ impl ApplicationHandler for Shell {
                     }
                     return;
                 }
+                // A key pressed under the loader: nothing of it later.
+                let waiting = self.loader.as_ref().is_some_and(crate::boot::Loader::waiting);
+                if !crate::boot::key_passes(&mut self.under_loader, waiting, &code, down, event.repeat)
+                {
+                    return;
+                }
                 // Whether a field was typed into before this key: a key
                 // that opens one (`/` for search) does not type itself.
                 let was_typing = self.typing;
@@ -2464,6 +2504,24 @@ impl ApplicationHandler for Shell {
 
     fn about_to_wait(&mut self, event_loop: &ActiveEventLoop) {
         let started = Instant::now();
+        // A window not reported shown some seconds after it was made: said
+        // once, with its state (round DS-A).
+        if self.said_shown || self.frames > 0 {
+            self.unshown_since = None;
+        } else if let Some(at) = self.unshown_since
+            && at.elapsed() >= UNSHOWN_SAY
+        {
+            self.unshown_since = None;
+            if let Some(s) = self.window() {
+                let line = format!(
+                    "the window not shown {:.1} s after it was made: {}",
+                    UNSHOWN_SAY.as_secs_f64(),
+                    window_os::state(&s.window)
+                );
+                crate::start_log::mark(&line);
+                window_log(|| line.clone());
+            }
+        }
         self.turn(event_loop);
         crate::start_log::end("turn of the loop", started);
         self.note_start();

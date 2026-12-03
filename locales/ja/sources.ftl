@@ -114,6 +114,7 @@ sources-added-to-room = { $songs }曲をルームに追加しました。この�
 sources-pack-fetched = 今回取得した曲
 
 sources-played-heading = 前にプレイした曲
+sources-played-reading = プレイの記録を読み込み中…
 sources-played-heading-from = { $source }で前にプレイした曲
 sources-played-best = ベスト { $best }
 sources-played-last = 最後のプレイ { $when }

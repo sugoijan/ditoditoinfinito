@@ -77,10 +77,11 @@ pub struct Field {
     start: Instant,
     /// When its renderer may be made ([`Making`]).
     making: Making,
-    /// A skin read while nothing shows the preview, put on at the next
-    /// frame rather than this one (round DS-A: the two together came to
-    /// 35 ms under the loader).
-    put_next: Option<Option<Prepared>>,
+    /// A skin read, put on the preview a budget of its textures a frame
+    /// (`ddi_shell::stage::StagedSkin`, as the choosers' stills are; round
+    /// DS-A: put on at once it took 18 to 41 ms of a frame, under the
+    /// loader too).
+    staging: Option<ddi_shell::stage::StagedSkin<crate::play::view::Rgba>>,
 }
 
 /// When the preview's renderer is made (round DS-A). Its pipelines took
@@ -117,7 +118,7 @@ impl Default for Field {
             registered: None,
             start: Instant::now(),
             making: Making::AtOnce,
-            put_next: None,
+            staging: None,
         }
     }
 }
@@ -204,7 +205,8 @@ impl Field {
 
     /// A pick's skin is being read.
     pub fn reading(&self) -> bool {
-        self.skin.loading()
+        // Its textures being put on count as reading it (round DS-A).
+        self.skin.loading() || self.staging.is_some()
     }
 
     pub fn set_options(&mut self, options: FieldPreviewOptions) {
@@ -276,7 +278,7 @@ impl Field {
     /// Whether the skin in is the one wanted, readied for the layout
     /// wanted.
     pub fn ready(&self) -> bool {
-        self.skin.ready() && self.put_next.is_none()
+        self.skin.ready() && self.staging.is_none()
     }
 
     /// The layout the skin in was readied for (tests).
@@ -310,30 +312,32 @@ impl Field {
         });
         preview.set_options(self.options.clone());
         preview.set_receptors(self.receptors.clone());
-        let skin = match self.put_next.take() {
-            Some(prepared) => Some(prepared),
-            None => {
-                let skin = part("field preview: its skin's step", || {
-                    self.skin.step(Load::start)
-                });
-                // Shown nowhere: its upload a frame of its own.
-                if skin.is_some() && self.rect.is_none() {
-                    self.put_next = skin;
-                    return;
-                }
-                skin
+        if let Some(staged) = &mut self.staging {
+            // The skin being put on: its next textures.
+            if part("field preview: its skin put on (a step)", || {
+                staged.step(preview, device, queue, ddi_shell::stills::STAGE_PIXELS)
+            }) {
+                self.staging = None;
             }
-        };
-        if let Some(prepared) = skin {
-            let (play, images) = match prepared {
-                Some(p) => (Some(p.play), p.images),
-                None => (None, Vec::new()),
-            };
-            part("field preview: its skin put on", || {
-                preview.set_noteskin(device, queue, play, |renderer, play| {
-                    crate::play::view::upload_noteskin(renderer, device, queue, play, &images);
-                })
-            });
+            return;
+        }
+        let skin = part("field preview: its skin's step", || {
+            self.skin.step(Load::start)
+        });
+        match skin {
+            Some(Some(p)) => {
+                // Its first textures on the next frame: the step that
+                // made it and their upload never on one frame.
+                self.staging = Some(ddi_shell::stage::StagedSkin::new(
+                    p.play,
+                    p.images,
+                    Box::new(|_: crate::play::view::Rgba| {}),
+                ));
+            }
+            Some(None) => {
+                preview.set_noteskin(device, queue, None, |_, _| {});
+            }
+            None => {}
         }
     }
 

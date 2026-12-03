@@ -66,6 +66,13 @@ pub fn start(language: &'static ddi_l10n::Language) {
     }
 }
 
+/// TESTS ONLY: the thread started again for another shell in the same
+/// process (each window run starts it once).
+pub fn start_for_tests(language: &'static ddi_l10n::Language) {
+    *COMING.lock().unwrap_or_else(|e| e.into_inner()) = None;
+    start(language);
+}
+
 /// The menus' fonts as they stand: in, coming, or never asked for.
 pub enum Menus {
     In(Box<CosmicRasterizer>),
@@ -131,9 +138,12 @@ fn warm(raster: &mut CosmicRasterizer, language: &'static ddi_l10n::Language) {
     use ddi_l10n::msg::start;
     use ddi_ui::look::Look;
     raster.set_language(language.tag);
-    let (stack, words) = ddi_l10n::in_language(language, || {
+    let (stack, numbers, words) = ddi_l10n::in_language(language, || {
         let look = ddi_theme::Infinito::new();
         let stack = look.font_for("Text");
+        let numbers = look
+            .font_for("Numbers")
+            .zip(look.metric("Numbers.Weight"));
         let words = [
             start::singleplayer(),
             start::multiplayer_open(),
@@ -143,13 +153,31 @@ fn warm(raster: &mut CosmicRasterizer, language: &'static ddi_l10n::Language) {
         ]
         .map(|t| t.as_str().to_string())
         .join(" ");
-        (stack, words)
+        (stack, numbers, words)
     });
+    if let Some((stack, weight)) = numbers {
+        let mut style = TextStyle::new(stack, 20.0);
+        style.weight = weight as u16;
+        raster.measure("0123456789.,%:+-x", &style, 1.0);
+    }
     if let Some(stack) = stack {
         for weight in WEIGHTS {
             let mut style = TextStyle::new(stack.clone(), 20.0);
             style.weight = weight;
             raster.measure(&words, &style, 1.0);
+        }
+        // Song select's and Settings' text too, so that their first frames
+        // only draw (round DS-A's follow-up: song select's first frame
+        // 168 to 185 ms, then 66 to 71; Settings' 64 to 81, then under
+        // 40; 110 to 750 ms more on this thread, under the bar).
+        let ascii: String = (' '..='~').collect();
+        for italic in [false, true] {
+            for weight in [400, 500, 600, 700, 800] {
+                let mut style = TextStyle::new(stack.clone(), 20.0);
+                style.weight = weight;
+                style.italic = italic;
+                raster.measure(&ascii, &style, 1.0);
+            }
         }
     }
 }

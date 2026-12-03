@@ -751,6 +751,57 @@ mod tests {
         let _ = std::fs::remove_dir_all(&dir);
     }
 
+    /// A dial's preview asked while the device is still being opened
+    /// (round DS-A: `Audio::deferred`) starts once it is in, from its
+    /// first loop, nothing scheduled into the device meanwhile.
+    #[test]
+    fn a_preview_asked_while_the_device_opens_starts_once_it_is_in() {
+        use ddi_ui::state::sound_preview::{Levels, mix};
+        let (audio, open) = Audio::opening_for_tests(0.8);
+        let mut p = Player::with(audio, PreviewSong::bundled);
+        let levels = Levels {
+            volume: 0.5,
+            voice: 0.25,
+        };
+        assert!(p.preview(
+            Some(mix()),
+            levels,
+            PreviewSong::bundled("sweeteners"),
+            None
+        ));
+        // The music decoded meanwhile, the device still not in.
+        let until = Instant::now() + Duration::from_secs(30);
+        while p.mix.as_ref().is_some_and(|m| m.waiting()) && Instant::now() < until {
+            p.tick();
+            std::thread::sleep(Duration::from_millis(5));
+        }
+        for _ in 0..20 {
+            p.tick();
+            std::thread::sleep(Duration::from_millis(5));
+        }
+        let given = p.given();
+        assert!(!given.iter().any(|l| l.starts_with("loop")), "{given:?}");
+        assert!(p.heard().is_none());
+        open();
+        let at = p.audio.context_time();
+        let until = Instant::now() + Duration::from_secs(10);
+        while !p.given().iter().any(|l| l.starts_with("loop 0 music")) {
+            assert!(Instant::now() < until, "{:?}", p.given());
+            p.tick();
+            std::thread::sleep(Duration::from_millis(5));
+        }
+        let given = p.given();
+        let music = given.iter().find(|l| l.starts_with("loop 0 music")).unwrap();
+        let t0: f64 = music
+            .trim_start_matches("loop 0 music at ")
+            .split(' ')
+            .next()
+            .unwrap()
+            .parse()
+            .unwrap();
+        assert!(t0 >= at, "{music} from {at}");
+    }
+
     #[test]
     fn leaving_during_settle_or_decode_cannot_start_a_preview() {
         for decoding in [false, true] {

@@ -167,10 +167,16 @@ impl Mix {
                 Err(TryRecvError::Empty) => {}
             }
         }
-        if self.waiting() {
+        // Nothing scheduled into a device still being opened (round DS-A:
+        // a dial opened under the loader's last moments): started once it
+        // is in, at the level asked for.
+        if self.waiting() || audio.pending() {
             return;
         }
         let now = audio.context_time();
+        if self.start.is_none() {
+            audio.set_master_volume(self.levels.volume);
+        }
         let start = *self.start.get_or_insert(now + ddi_session::preview::LEAD);
         if self.waves.is_none() {
             let waves = Rc::new(self.make_waves());

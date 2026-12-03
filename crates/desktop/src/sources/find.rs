@@ -1520,6 +1520,7 @@ impl FindModel for Finder {
             note: self.note.clone(),
             room: self.room.is_some(),
             played: self.played_sections(&offered),
+            played_reading: self.plays.is_some() && crate::history::reading(),
         }
     }
 

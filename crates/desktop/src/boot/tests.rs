@@ -19,6 +19,7 @@ fn ready(requested: usize) -> Report {
         decoded: requested,
         settled: true,
         pipelines: true,
+        skin: true,
         history: true,
         library: true,
         playing: false,
@@ -253,13 +254,14 @@ fn what_has_no_bound_is_waited_for_up_to_its_cap() {
 /// for until it comes, up to `CAP_MS`.
 #[test]
 fn what_is_bounded_is_waited_for_until_it_comes() {
-    for held in ["fonts", "pipelines"] {
+    for held in ["fonts", "pipelines", "skin"] {
         for _ in 0..3 {
             let mut l = Loader::new(Expected::default(), false);
             l.presented(0.0);
             let r = Report {
                 fonts: held != "fonts",
                 pipelines: held != "pipelines",
+                skin: held != "skin",
                 ..ready(2)
             };
             // Past the history's cap, still waiting.
@@ -327,4 +329,27 @@ fn a_child_of_a_lowered_thread_is_lowered() {
     assert_eq!(nice(lowered.id()), nice(std::process::id()).max(10));
     assert_eq!(nice(plain.id()), nice(std::process::id()));
     let _ = (plain.kill(), lowered.kill(), plain.wait(), lowered.wait());
+}
+
+/// A key pressed under the loader never reaches the screens: not as it is
+/// pressed, nor its repeats or its release after the reveal; pressed again
+/// it does.
+#[test]
+fn a_key_held_through_the_reveal_does_nothing() {
+    let mut held = std::collections::HashSet::new();
+    assert!(!key_passes(&mut held, true, "ArrowDown", true, false));
+    assert!(!key_passes(&mut held, true, "ArrowDown", true, true));
+    // Revealed, still held: the system's repeats.
+    assert!(!key_passes(&mut held, false, "ArrowDown", true, true));
+    assert!(!key_passes(&mut held, false, "ArrowDown", true, true));
+    // Another key passes.
+    assert!(key_passes(&mut held, false, "Enter", true, false));
+    // Let go, then pressed again.
+    assert!(!key_passes(&mut held, false, "ArrowDown", false, false));
+    assert!(key_passes(&mut held, false, "ArrowDown", true, false));
+    assert!(key_passes(&mut held, false, "ArrowDown", false, false));
+    // Pressed and let go under it: nothing after.
+    assert!(!key_passes(&mut held, true, "KeyA", true, false));
+    assert!(!key_passes(&mut held, true, "KeyA", false, false));
+    assert!(held.is_empty());
 }

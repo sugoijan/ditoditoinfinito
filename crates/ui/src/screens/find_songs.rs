@@ -295,6 +295,9 @@ pub struct FindView {
     /// The songs played before: the chosen source's first, then those of
     /// sources not on now (none from a room).
     pub played: Vec<PlayedSection>,
+    /// The play history is still being read (desktop's start, round
+    /// DS-A): its songs played before are said to be coming, not none.
+    pub played_reading: bool,
 }
 
 /// What a press asks of the model: each result and song played before by
@@ -503,6 +506,10 @@ pub fn doc(view: &FindView) -> PageDoc {
         }
         Some(Note::Changed) => blocks.push(Block::Note(m::changed().into())),
         None => {}
+    }
+    if view.played_reading {
+        blocks.push(Block::Subheading(m::played_heading().into()));
+        blocks.push(Block::Muted(m::played_reading().into()));
     }
     for section in &view.played {
         played_blocks(section, view.busy.is_some(), view.room, &mut blocks);

@@ -222,6 +222,18 @@ impl Audio {
         audio
     }
 
+    /// TESTS ONLY: a silent output being opened, as [`Audio::deferred`]'s
+    /// is, until the closure returned is called (then silent, never
+    /// opened: no device is touched).
+    pub fn opening_for_tests(master: f32) -> (Audio, impl FnOnce()) {
+        let mut audio = Audio::silent(master);
+        let (tx, rx) = std::sync::mpsc::channel::<Opened>();
+        audio.opening = Some(rx);
+        (audio, move || {
+            let _ = tx.send((None, Err("no output (a test's)".into())));
+        })
+    }
+
     /// Whether the device is still being opened ([`Audio::deferred`]).
     pub fn pending(&self) -> bool {
         self.opening.is_some()

@@ -81,6 +81,32 @@ pub fn ground(window: &Window, rgb: [f32; 3], animate: bool) {
     let _ = (window, rgb, animate);
 }
 
+/// The window's state as the system has it, for the timeline when the
+/// window was not reported shown (macOS: visible, occlusion, key, the
+/// app active, the window's level, on the active Space).
+pub fn state(window: &Window) -> String {
+    #[cfg(target_os = "macos")]
+    if let Some(w) = imp::ns_window(window) {
+        let active = objc2::MainThreadMarker::new()
+            .map(|m| objc2_app_kit::NSApplication::sharedApplication(m).isActive());
+        return format!(
+            "visible {}, occlusion visible {}, key {}, app active {:?}, level {}, on the active Space {}",
+            w.isVisible(),
+            w.occlusionState()
+                .contains(objc2_app_kit::NSWindowOcclusionState::Visible),
+            w.isKeyWindow(),
+            active,
+            w.level(),
+            w.isOnActiveSpace(),
+        );
+    }
+    format!(
+        "visible {:?}, focused {}",
+        window.is_visible(),
+        window.has_focus()
+    )
+}
+
 #[cfg(target_os = "macos")]
 mod imp {
     use objc2::rc::Retained;

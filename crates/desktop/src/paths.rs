@@ -259,13 +259,13 @@ fn ended_before_locks(pid: &str, entry: &std::fs::DirEntry) -> bool {
 /// The player's own home folder and application-data folder (macOS's
 /// `~/Library/Application Support`, Windows's `%APPDATA%`), where the
 /// first start's offer looks for other games' song folders
-/// (`crate::library::offer`): only for the player's own run, never for
-/// a test's, whatever its `DDI_HOME`.
+/// (`crate::library::offer`): only for the player's own run in their own
+/// folders ([`players_folders`]), never for a test's, nor for a run whose
+/// `DDI_HOME` names another home (round DS-A: an agent's run of the game
+/// on a scratch home looked in the player's folders here).
 #[allow(clippy::disallowed_methods)] // The one place they are asked for.
 pub fn players_user_folders() -> Option<(Option<PathBuf>, Option<PathBuf>)> {
-    PLAYERS
-        .load(Ordering::SeqCst)
-        .then(|| (dirs::home_dir(), dirs::data_dir()))
+    players_folders().then(|| (dirs::home_dir(), dirs::data_dir()))
 }
 
 /// The configuration folder (`storage.json`): `~/Library/Application
