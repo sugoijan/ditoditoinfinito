@@ -2892,6 +2892,129 @@ thread (about 300 MB). Phase 2 (the window first, the first frame's work
 during macOS's wait, a loader in the real painter, readiness and the
 reveal) waits for the maintainer's go.
 
+Phase 2, 2026-12-03: built. The maintainer's rule: respond at once and
+show that work goes on, rather than make every step cheaper; any step
+may take seconds on another machine (a disk under heavy writes, a busy
+CPU, a cold cache), so none sits between the launch and the loader's
+first frame, and none stalls the loader once it shows.
+
+What the start does now, in order: the data folder's lock and the
+settings (the window's place, reduced motion, the language); the play
+history's thread started (`history::open`, `ddi-history`: read and
+parsed there, taken by the loop, `history::poll`); the small files song
+select is built from (the removed songs, the bundled songs' index, the
+list's place: a few milliseconds); the sound device's thread started
+(`Audio::deferred`, `ddi-sound-open`: the same device opened by the same
+call with the same readings, 0.6 s measured; until it is in the menus
+are silent and no device profile is kept for it, and a song's preview
+starts again once it is); the screens built, their entrances held
+(`Ui::hold_entrances`, the start menu's title in place); the fonts'
+thread (`fonts.rs`, `ddi-fonts`: the system's and the bundled faces read
+once, matched for the start menu's two weights in the UI's language,
+handed to the painter, then a sibling for the lyrics, the database
+copied); the event loop; the window made hidden, its ground the theme's
+and macOS's opening animation off (`window_os::ground`), then shown;
+the GPU and the painter. While macOS has not shown the window (wgpu
+gives no frame), the first frame is drawn into a texture of the
+surface's format and size, which compiles the painter's pipelines and
+uploads what it asked for; the surface is asked again at each refresh
+until winit says the window shows (`Occluded(false)`), and the first
+present follows at once. Nothing is drawn into a hidden window.
+
+The loader (its rule `ddi_ui::loader`, platform-free and pure, on a
+clock it is given, its bar paced with the web's loader's numbers, and a
+starting point, zero here, the pre-loader's share on the web; the
+desktop's parts in `boot.rs`; only the player's window run has one,
+`boot::window_run`; the same on macOS, Windows and Linux but for the
+window made hidden and shown on its ground, macOS's alone): the screens come in once the
+menus' fonts are drawn, every image the screen asked for is in, no
+screen is in a transition, the field preview's pipelines are compiled
+(on a thread from the first frame shown, a renderer made there and let
+go, `Field::release`; the preview's own is made on a frame after, 13
+ms), the library has a list (its cache's or its scan's) and the history
+is in. The last two have no bound: each is waited for at most
+`BEHIND_CAP_MS` (3 s) past the first frame shown, then goes on behind
+the menu; everything else at most `CAP_MS` (8 s). The settings' skin is
+readied on the preview for Single from the first frame shown (as the
+web's preload does) but not waited for: 0.6 s at every start would put a
+bar on every start. A bar shows only where the screens are not in by
+`SHOW_BAR_AFTER_MS` (150 ms) past the first frame shown; it fades in
+over 200 ms (at once under reduced motion), its progress weighted by
+what each part took at the last start (`ddi.desktop.start.v1`: the
+fonts, an image, the screen at rest, the pipelines, the history, the
+list; guesses the first time), moving at a bounded pace, never back,
+held under 0.95 and creeping on a little past what is reported,
+then filled over 240 ms once ready and faded out over 150 ms as the
+screens come in. It is drawn where the start menu's first choice lands
+(`Screen::loader_place`), in the active outline's Vivid paint over a
+track (`Look::loader_bar`). Nothing is pressed under it (only focus and
+resizes reach the screens); closing the window and Quit work at once.
+Runs with no window (the tests, the tools, `Shell::offscreen` and the
+screenshot tool) have no loader, read the history and their fonts
+where they are needed as before, and make the preview at once.
+
+Behind the menu, where a person meets what is still coming: song
+select's reading line for the list; Settings' history rows say "reading
+the play history…" and offer nothing until it is in
+(`World::reading_plays`); a play's Start waits on the loading screen
+for the history (its ghost, Prior and bests), the prompt's timing hint
+coming once it is in, never from an empty history; deleting the history
+meanwhile drops what the thread reads (`history::forget_reading`).
+TESTS ONLY, `boot::hold` holds a step (the fonts, the history, the
+images, the library, the sound) until released, and `DDI_HOLD=history:
+5000` does so by hand; `tests/opening.rs` drives the offscreen shell
+with the window's loader (`Shell::with_loader_for_tests`) through each,
+and its ignored `sheets` draws the loader's pictures
+(`DDI_OPENING_SHEETS=<dir>`).
+
+The importer's catalog (its bundle hashed in full, then its helper
+run) starts once the loader has revealed the menu, on its thread below
+the game (`boot::lower_this_thread`: macOS's background band, `nice` 10
+on Linux; the helper process `nice` 10, `boot::lower_child`); an import
+a person asks for keeps the game's priority. Only the maintainer's
+build with the importer runs it for real: the agents' builds are
+`DDI_IMPORTER_TEST_ONLY`.
+
+Left as they were: Settings' pictures are drawn when Settings asks for
+them (warming them under the loader would put the stills' renderers and
+a skin's upload on loader frames); a play still opens its own sound
+device on the window's thread as its prompt readies.
+
+The timeline (`DDI_START_LOG=1`) counts from `main`; its first line says
+how long the process ran before it, which under `cargo run` is cargo's
+own check and any compile (cargo replaces itself with the game).
+
+What stays on the window's thread before the loader's first frame, and
+why: the data folder's lock and the settings (the window's place and
+the language, under a millisecond); the small files song select is
+built from and the screens (about 10 ms); AppKit's event loop (35 to 70
+ms) and the window (40 to 170 ms), the GPU's device and surface and the
+painter (10 to 20 ms), which the frame needs; the keyboard monitor and
+Quit's route (under 0.1 ms). After it: everything else. A step that must
+run there after the first frame holds the loader still for its
+duration, never a window without it (TESTS ONLY, `DDI_HOLD=window:MS`:
+measured with 5 s, the loader's first frame on screen and still).
+
+The web's Rust half (`crates/web/src/boot.rs`: its settling, weights,
+`ddi.boot.v1`, `ddi.preload.v1`) still has its own rule; moving it onto
+`ddi_ui::loader` (`Loader::starting_at` with the pre-loader's share,
+its parts the textures, the manifest, the index and the skin) is left,
+to be checked on the web's loader in Chrome and Firefox. The page's
+script (`site/boot-art.js`) keeps its own copy of the pacing numbers.
+
+Not built: the loader drawn from a thread of its own. wgpu 30's Metal
+surface asks AppKit from the thread that acquires a frame (the layer's
+view's `window`, then the window's `occlusionState`, both main-thread
+only) and turns off the drawable's timeout (`allowsNextDrawableTimeout`
+false), and a resize or a scale change sets the layer's drawable size
+from the thread that configures, outside the main thread's Core
+Animation transaction; the UI core and its screens are bound to their
+thread (thread-local storage, languages and settings, `Rc`s), so a
+second thread would need a second, self-contained loader picture and
+its own textures. The person sees, during a blocked acquire before the
+first frame, the window's ground in the theme's color (set before the
+window is shown); after it, the last frame presented.
+
 ## 8. Dependencies
 
 Added or changed, all compatible with MIT distribution:

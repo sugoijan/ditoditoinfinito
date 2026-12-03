@@ -1585,6 +1585,22 @@ Rust and the browser are implementation details, not advertised features.
   again a few times, `window_state/restore.rs`, `window_os.rs`;
   `DDI_WINDOW_LOG=1` says what the window was told and said; "The
   window as it was left");
+  opened under a loader as the web's (`boot.rs` over `ddi_ui::loader`, the shells' rule, round DS-A,
+  `docs/plans/desktop.md`, "The app's opening": the window made hidden
+  on the theme's ground, its first frame drawn while macOS has not shown
+  it and presented once winit says it shows; the start menu's title and
+  rain in place, their entrances held, a bar only past 150 ms, weighted
+  from the last start, `ddi.desktop.start.v1`, never back, under 0.95
+  until ready; ready once the fonts, the images, the field preview's
+  pipelines, the library's list and the history are in, those two at
+  most 3 s, all at most 8 s; nothing pressed under it; only the player's
+  window run, `boot::window_run`, has one; the fonts read on a thread,
+  `fonts.rs`, the history, `history::open`, and the sound device,
+  `Audio::deferred`, the same device opened the same way, no profile
+  kept until it is in; the importer's catalog after the reveal, below
+  the game, `boot::lower_this_thread`; TESTS ONLY, `boot::hold`,
+  `DDI_HOLD=history:5000` and `window:MS`, `tests/opening.rs`;
+  `DDI_START_LOG=1` the start's timeline, times from `main`);
   sound through cpal with
   our own mixer (the announcer on a bus of its own after the master,
   which the fail's and a work's fades leave alone), the clock from CoreAudio's host time and latencies

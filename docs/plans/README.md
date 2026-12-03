@@ -744,7 +744,13 @@ so.
   place, maximized and fullscreen kept and checked against the displays
   at start; fullscreen borderless everywhere, no exclusive choice
   offered; left: the maintainer's run by hand, Windows and Linux run,
-  macOS's in-place fullscreen measured.
+  macOS's in-place fullscreen measured. The app's opening (round DS-A, 2026-12-03): a
+  loader as the web's, the window on the theme's ground from its first
+  pixel, the fonts, the history and the sound device read off the
+  window's thread, the importer's catalog after the reveal; left: the
+  loader drawn from a thread of its own (wgpu's Metal acquire asks
+  AppKit from the calling thread), the maintainer's run with the
+  importer, Windows and Linux run.
 - [Packaging and releases](packaging.md) (2026-10-21): done; the release
   workflow's first run waits for a tag, and the first release is on
   hold (the maintainer, 2026-11-25). An ad hoc signed `.app` (zip,
