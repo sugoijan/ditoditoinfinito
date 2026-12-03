@@ -7,6 +7,9 @@
 //! and the library's list) waits at most its cap and then goes on
 //! behind the menu, the history taken in after; what is bounded (the
 //! images) is waited for. A window closed under the loader quits at once.
+//! Whatever brought the screens in (everything in, a cap, a play started
+//! at once), the screens after it come in as ever, seen: none is held for
+//! a loader that is gone.
 //!
 //! The offscreen shell is given the window's loader
 //! (`Shell::with_loader_for_tests`) on its frames' clock: 16 ms a frame,
@@ -35,6 +38,12 @@ struct Run {
 
 impl Run {
     fn new(adapter: &wgpu::Adapter) -> Run {
+        Run::on(adapter, "start")
+    }
+
+    /// The window's run opened on `screen` (`--play` opens on song
+    /// select, the prompt over it).
+    fn on(adapter: &wgpu::Adapter, screen: &str) -> Run {
         let (device, queue) = gpu::device(adapter).unwrap();
         // The history read on its thread, as the window's run reads it.
         ddi_desktop::history::set_threaded_for_tests(Some(true));
@@ -43,7 +52,7 @@ impl Run {
         // Built as the window's run builds them: the entrances held for the
         // loader, the start menu's title in place.
         ddi_desktop::boot::set_window_run();
-        let mut shell = Shell::named_with("start", Some(0.0), Some(songs), true);
+        let mut shell = Shell::named_with(screen, Some(0.0), Some(songs), true);
         shell.offscreen(device, queue, SIZE);
         // Drawn as a window's frames: never waiting for images.
         shell.offscreen_waits = false;
@@ -69,6 +78,40 @@ impl Run {
             .loader_for_tests()
             .and_then(|(_, b)| b)
             .map(|b| b.0)
+    }
+
+    /// Past the menu after the reveal: the first press focuses, the
+    /// second opens the choice (song select); that screen is seen, never
+    /// held for a loader that is gone.
+    fn past_the_menu(&mut self, why: &str) {
+        let menu = self.top();
+        for _ in 0..30 {
+            self.step();
+        }
+        self.shell.offscreen_key("Enter", "Enter");
+        self.step();
+        self.shell.offscreen_key("Enter", "Enter");
+        for _ in 0..60 {
+            self.step();
+        }
+        assert_ne!(self.top(), menu, "{why}: the menu's choice opened nothing");
+        self.seen(why);
+    }
+
+    /// The top screen is in: nothing held, its header whole.
+    fn seen(&self, why: &str) {
+        assert!(!self.shell.ui.holding(), "{why}: a screen held");
+        let header = self
+            .shell
+            .ui
+            .actor("Header")
+            .unwrap_or_else(|| panic!("{why}: no header on {}", self.top()));
+        assert_eq!(
+            header.current().diffuse()[3],
+            1.0,
+            "{why}: {} stayed unseen",
+            self.top()
+        );
     }
 
     fn top(&self) -> String {
@@ -193,6 +236,8 @@ fn the_loader_waits_for_a_held_step_and_its_bar_keeps_moving() {
         run.step();
     }
     assert!(!ddi_desktop::history::reading(), "taken in behind the menu");
+    // In by the cap, the screens after the menu come in as ever.
+    run.past_the_menu("after the history's cap");
 
     // 3. The library's list held past its cap: the same (song select's
     // reading line says so behind the menu).
@@ -235,6 +280,48 @@ fn the_loader_waits_for_a_held_step_and_its_bar_keeps_moving() {
     run.shell.close_requested();
     assert!(run.shell.quitting(), "a close under the loader quits");
     hold::release(hold::Step::History);
+
+    // 6. A play asked for at the start (`--play SONG --start`): its
+    // frames are its own, so the loader reveals as it starts, the images
+    // still held (well before their cap); what comes after the play (its
+    // results, quit) is seen, nothing held for the loader that went.
+    hold::hold(hold::Step::Images, None);
+    let mut run = Run::on(&adapter, "select");
+    *run.shell.play.requested.borrow_mut() =
+        Some(ddi_desktop::play::Request::song("beatucada", 2, true));
+    run.shell.play.start_when_ready = true;
+    while !run.shell.play.playing() && run.t < 10.0 {
+        run.step();
+    }
+    assert!(
+        run.shell.play.playing(),
+        "the play never started: {}",
+        run.top()
+    );
+    for _ in 0..30 {
+        run.step();
+    }
+    assert!(!run.waiting(), "a play kept the loader");
+    assert!(
+        run.t * 1000.0 < boot::CAP_MS,
+        "in only at the cap: {:.3}",
+        run.t
+    );
+    run.shell.offscreen_key("Escape", "Escape");
+    run.step();
+    run.shell.offscreen_key("Escape", "Escape");
+    while run.top() != "results" && run.t < 30.0 {
+        run.step();
+    }
+    assert_eq!(run.top(), "results", "the quit's results");
+    for _ in 0..60 {
+        run.step();
+    }
+    hold::release(hold::Step::Images);
+    for _ in 0..60 {
+        run.step();
+    }
+    run.seen("after a play revealed it");
     ddi_desktop::history::set_threaded_for_tests(None);
 }
 
