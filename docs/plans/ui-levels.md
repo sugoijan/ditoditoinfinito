@@ -4286,3 +4286,147 @@ and the touch clip), `settings_dials_offscreen` (the countdown's clip).
 center's two song rows say enough without a sentence; whether Start
 countdown's whole card is large enough on a card's thumbnail; the HUD's
 judgment and combo over the touch tiles' field (a play draws them so).
+
+## 33. Settings: Battle's pictures drawn by the game (round PX-H)
+
+The maintainer's pass over Battle's pictures (2026-12-03): Opponents'
+fields, the match's attack rules and Twitch chat in rooms, "use a real
+render"; Room songs ahead, "wrong idea, hard to read". The match's
+other rules, the home's tiles, Sound, Controls' and Songs' rows are
+other rounds'.
+
+**A stage staged for a picture.** A Settings scene
+(`ddi_engine::demo::scene::Scene`) may now be a Battle stage:
+`Scene::battle`, a `SceneBattle` (presentation only: nothing judged,
+kept or sent beyond the scene's own play):
+
+- `up_to_eight`: the opponents' fields as Settings → Battle's
+  "Opponents' fields" draws them (`opponents::arrange_up_to`), so both
+  tiles of that row are one stage;
+- `others`: the opponents' calmer play (quarter and eighth notes, a
+  jump now and then), one play each field shows at a moment of its own,
+  so the fields never move together (`ScenePlay::moments`);
+- `power`: the attack power bar over the life gauge (`hud::BattleBar`);
+- `attacks`: attacks against the player, each a sender's field, the
+  song time it is seen and its shocks (`SceneAttack`), put into the
+  scene's play as a stage's are (`Player::add_hazards` from
+  `HAZARD_INDEX_BASE`), placed by the engine's own placement for the
+  rules shown (`Scene::placed`, `battle::schedule_of`, one section after
+  another as a recipient's attacks chain);
+- `life_out`: what the play does when its life runs out, Play on
+  (failed, played on) or Out (its field dimmed with Out,
+  `opponents::draw_own_out`);
+- `chart`: under Charts: Adaptive the chart line under the gauge
+  stepping down at a beat (`battle_cue::draw_chart`).
+
+`Scene::chat` puts a room's Twitch chat behind it. The shell draws the
+stage as a play draws one (`ddi_shell::battle_scene`: the miniatures,
+their names, stars, scores and life, the ladder's strip, the warning
+and the glyphs of the attacks behind it, the links from their senders,
+the senders outlined, the status line), into the stills' picture with
+the lyrics' 2D pass; a scene with attacks readies the player's skin for
+shocks (`SkinWant::shocks`, the skin's `Tap Shock`), one without keeps
+the skin every other picture has.
+
+**The rows** (`options_battle.rs`; 150 BPM, Single, the player's skin
+and speed, DDI):
+
+| Row | What it shows | Moving |
+|---|---|---|
+| Opponents' fields (Battle; Look's "From other sections" too) | a stage with 16 opponents, one moment: As many as fit, sixteen small fields; Up to eight, eight larger with the ladder's strip | the focused tile |
+| Attacks (`host.attacks`, `room.attacks`) | On: the power bar, an attack of the rules' Shocks per attack on its way (its warning, its link from a sender at the right, the sender outlined), its shocks among the notes; Off: the same stage with none of it | both tiles |
+| Shocks per attack (dial) | the same attack as 2, 4, 6 or 8 shocks, the warning's dots saying as many | live |
+| Attacks at once (dial) | 1, 2, 3, or five for No limit, attacks of four shocks seen at once, one section after another; the warning's smaller glyphs for those behind the nearest | live |
+| When life runs out (`host.easiest`, `room.easiest`) | sixteen beats played well, then eleven misses: Play on, the life at zero, "Failed: playing on", the play going on; Out, FAILED and Out over the field; under Adaptive the chart line stepping down (BEGINNER 1 after EASY 3) | the focused tile |
+| Twitch chat in rooms | a three-opponent stage; Off, no chat; Emotes and Emotes and messages, the room's chat behind it as the device shows it (style, names, opacity) | the focused tile |
+| Room songs ahead | the room's song list as the room's song select draws its rows (`look::wheel`), five songs, the picker's mark on the middle one, each row's line in the room's words: Everything, every row "On this device"; Likely next, the picker's song and the newest; Off, none | still |
+
+Their drawings went: Attacks' On/Off drawing
+(`options_switch_art::attacks`, `shock`), the Shocks per attack and
+Attacks at once dials' drawings (`options_dials`' `shocks`, `at_once`),
+Opponents' fields' picture (`options_pictures`' `opponents`) and Room
+songs ahead's dots (`options_explained_art::ahead`). When life runs out
+no longer borrows Fail's diagram (`art::fail`, still Fail's), nor
+Twitch chat in rooms the chat's drawing (`art::chat`, still This room's
+"Show my Twitch chat", `rule.twitch_chat`).
+
+**Why Room songs ahead's dots failed.** A row of dots, some lit, said
+"some songs downloaded" with nothing a person knows from the room: no
+song, no list, no picker, and three rows of dots differing by how many
+were lit, at 400 px a tile the dots a few pixels each. The list is the
+thing the setting changes, in the words its rows already say.
+
+**The chat's seam.** A picture's chat is a scripted chat
+(`ddi_shell::chat_scene::picture_script`, `ddi_chat::script`: seven
+emotes, still and animated, every picture made by code, `shape:` and
+`anim:`), handed to the chat's own layer (`ChatLayer` with
+`ChatSource::Script`) and drawn by the play's view (`ChatView`) into
+the layer the backdrop shows under the field. It never sets the testing
+switch (`ddi_session::chat::set_scripted`); it works offline and for
+someone never signed in; `picture_script` is where real emotes would
+come in. A still plays the chat on in tenths of a second to its moment
+(six seconds in), drawing only the last (`ChatView::set_drawing`); the
+pictures' chats share one 2D pass, each lending it its emotes' atlas
+(`ChatView::lend_atlas`). Its words are Latin letters alone so that a
+still's first text needs no other face.
+
+**Real emotes, not built** (read from the code and the providers'
+public documentation; nothing was asked of Twitch, the providers or our
+server):
+
+- A signed-in player's device can already read 7TV's, BTTV's and FFZ's
+  global and channel sets directly and, refused there, through our
+  server's emote proxy (`GET <api>/emotes/<provider>/<path>`, signed in,
+  240 a minute, 2 MiB, kept 24 h); Twitch's own globals only through
+  the server's `emotes/twitch-api/chat/emotes/global`, which asks Helix
+  with the app's token (marked unverified in the code). The picture
+  would need the global-emotes demo's loading (`ddi_chat::global`) given
+  to its script in place of `shape:` images.
+- An anonymous player: Twitch's globals need a token, so the server's
+  one route would have to open to anonymous callers with a limit of its
+  own (the proxy refuses them today); the other providers' global lists
+  and every image are public, but BTTV's images refuse a browser's
+  cross-origin read, so they too need the proxy. The privacy note's
+  "The game sends nothing about you or your plays to my server" stays
+  true, but its Twitch chat part speaks only of a host's chat shown
+  during play: Settings pictures that reach Twitch and three providers
+  for a player who never chose to connect would be a new thing to say,
+  and the maintainer's decision. Freeplay needs none of it.
+- A fixed list of well-known global emotes' ids: Twitch's images by id
+  need no token, nor do the others'; the list goes stale as the
+  providers change their globals, the images are still fetched at run
+  time (the same privacy question), and the pictures and names are the
+  providers' (credited, and kept up).
+
+**Costs** (desktop offscreen, Apple GPU; `target/scratch/mp/st/NOTE.md`,
+"Round PX-H"): on desktop the Battle section's cards' pictures in
+1.3–1.8 s, its longest frame 103–107 ms (the first stills, the stage's
+skin readied); a scene's chooser drawn in 0.01–0.11 s, a frame with it
+open 3–8 ms (p95 under 13 ms); the longest frame opening a chooser 5–9 ms
+(Opponents' fields, Attacks), 49–75 ms (When life runs out), 51–54 ms
+(Twitch chat: its first still, the chat played on six seconds; 62 ms
+before its words were Latin alone, 199 ms before its steps drew only the
+last); the dials drawn in 0.25–0.56 s, a step 0.26–0.68 s, frames up to
+65 ms (the skin's shocks variant). Chrome (release bundle): the section
+in 2.6 s with five or six frames of 133–150 ms, a chooser drawn in
+0.01–0.37 s, one 133–150 ms frame each while open; Firefox (WebGL2): the
+section in 3.7–4.1 s (10–13 frames over 50 ms), the dials' first open
+1.2–1.5 s with a 331–558 ms frame (the skin's shocks variant), Twitch
+chat's first open a frame of 416 ms. Textures: a tile's still at its
+size (400×225 logical, 352×198 for the chat's three), a live tile one
+more, the chat's emote atlas 2048×2048 a picture's chat while it lives.
+Not met: no frame over 50 ms while pictures come (the skin's load and a
+chat's first text land in one frame).
+
+**Tests.** `a_stage_scene_plays_its_attack_as_shocks` (engine),
+`opponent_fields_tiles_are_one_moment_shown_two_ways`,
+`the_attack_rules_scenes_carry_their_attacks`,
+`when_life_runs_out_plays_on_or_ends`,
+`the_chat_tile_is_a_stage_with_the_chat` (`options_battle`),
+`a_pictures_chat_follows_the_settings_and_never_the_switch` (shell);
+desktop's `settings_scenes_offscreen` draws the four scene rows,
+`settings_dials_offscreen` clips and costs the two dials. The warning's
+count of attacks behind (past three) is drawn only once a pixel tall
+(`battle_cue::draw`: scaling in from nothing, a text of size zero
+stopped desktop's text layout, met by No limit's live dial;
+`it_sits_beside_the_receptors_and_follows_reverse`).

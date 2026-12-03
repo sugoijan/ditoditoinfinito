@@ -68,7 +68,14 @@ Rust and the browser are implementation details, not advertised features.
   stray or on a mine, played by `ScenePlay` on the real `Player`, staged
   from part-way as the announcer studio's plays are, looped; the ghost's
   lead from a second play, `ScenePlay::ghost_lead`; when its clap and
-  mine sounds fall, `ScenePlay::sounds`; presentation only); a match's "Charts: Adaptive" (`ladder.rs`, `ADAPTIVE`, which
+  mine sounds fall, `ScenePlay::sounds`; a Battle stage's, round PX-H,
+  `Scene::battle`, `SceneBattle`: opponents shown as Opponents' fields
+  says, their calmer play at moments of its own, `ScenePlay::moments`,
+  the power bar, attacks put into the play as shocks,
+  `Player::add_hazards`, placed by the engine's placement,
+  `Scene::placed`, the life running out, Play on or Out, the Adaptive
+  chart line; `Scene::chat`, a room's chat behind it; presentation
+  only); a match's "Charts: Adaptive" (`ladder.rs`, `ADAPTIVE`, which
   is `ADAPTIVE_V5`: sixteen bars back up to a rung whose life ran out, a
   rung closed once life ran out on it twice, `Step::closes`, a step up
   early after four bars with 90% of their taps in the three best
@@ -671,7 +678,10 @@ Rust and the browser are implementation details, not advertised features.
   the More charts rows a chart's phrase beside the version the game's
   own derivation makes of it, each in the player's skin for its layout,
   two stills put side by side, `options_versions.rs`, `chooser::pair`,
-  round PX-G), a row with no drawing flipping in place,
+  round PX-G;
+  Battle's stages, `options_battle.rs`, round PX-H: Opponents' fields,
+  Attacks, Shocks per attack's and Attacks at once's dials, When life
+  runs out, Twitch chat in rooms), a row with no drawing flipping in place,
   `options_tests::FLIPS`; since round ST5 a rule or a choice that needs
   a sentence an Explained chooser, `options_explained.rs`, a tile a
   choice with a small diagram of the 2D pass (`options_explained_art.rs`:
@@ -1309,6 +1319,14 @@ Rust and the browser are implementation details, not advertised features.
   `FieldPreview::set_scene_floor`, drawn over it by
   `touch_controls::TouchView` with the play's glyphs, lit where the
   scene holds its lane, Settings' touch rows, `options_touch.rs`;
+  a scene's Battle stage drawn as a play draws one,
+  `crates/shell/src/battle_scene.rs` (the miniatures, the ladder's
+  strip, the warning, the links, Out), its skin readied for shocks where
+  it has attacks, `SkinWant::shocks`, and a room's chat behind it,
+  `crates/shell/src/chat_scene.rs` (a scripted chat handed to the chat's
+  own layer, never the testing switch, `picture_script` the seam where
+  real emotes would come in; the play's `ChatView`, one 2D pass for the
+  pictures' chats, `ChatView::lend_atlas`, `set_drawing`), round PX-H;
   a skin put on their preview a budget of textures
   a frame, `stage::StagedSkin`, `STAGE_PIXELS`; a scene's dancing hand,
   `crates/shell/src/hand_scene.rs`: the play's hand runtime for the
