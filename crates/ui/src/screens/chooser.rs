@@ -873,6 +873,10 @@ impl ChooserDialog {
     /// group on rows of its own under its heading.
     fn lay_out(&mut self, w: f32, room: f32) {
         let [pw, ph] = self.spec.picture;
+        // A strip's heading over its first row: a row shows whole with it
+        // (never a heading scrolled half out over the lead; round PX-G).
+        let headed = self.spec.groups.len() > 1 || self.spec.groups.iter().any(|g| g.heading.is_some());
+        let room = room - if headed { HEADING } else { 0.0 };
         // Columns as many as fit once a row is short enough for the room
         // (a phone held sideways has more of them, smaller).
         let short = ((room - 12.0 - LABEL) / ph).clamp(0.35, 1.0);
@@ -1188,6 +1192,11 @@ impl ChooserDialog {
         let bottom = p.at[1] + half;
         let max = (self.height - self.room).max(0.0);
         self.scroll = super::scroll_showing(self.scroll, top, bottom, self.room, max);
+        // Taller than the room (the smallest tiles still): its top shows,
+        // the heading whole, rather than its foot.
+        if bottom - top > self.room {
+            self.scroll = top.clamp(0.0, max);
+        }
     }
 
     fn clamp_scroll(&mut self) {

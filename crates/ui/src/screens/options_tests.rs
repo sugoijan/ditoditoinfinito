@@ -3825,3 +3825,51 @@ fn the_default_offsets_have_no_forget() {
     assert!(dial(&r).is_some());
     assert!(r.h.ui.visible_bounds("Action").is_none());
 }
+
+/// A chooser's strips start under its lead, however many lines it takes
+/// (round PX-G): each strip's heading whole below the lead's last line,
+/// at 1280×720, narrower, and in `qps-ploc` (longer words, more lines),
+/// for choosers of several strips and of one.
+#[test]
+fn a_choosers_strips_start_under_its_lead() {
+    for lang in ["en", "qps-ploc"] {
+        assert!(ddi_l10n::set_language(lang));
+        for size in [[1280.0, 720.0], [960.0, 600.0], [800.0, 720.0]] {
+            for (section, row) in [
+                ("Controls", "touch_controls"),
+                ("Controls", "touch_size"),
+                ("Look", "bg_brightness"),
+                ("Look", "noteskin"),
+            ] {
+                let mut r = rig(size, DESIGN);
+                r.section(section);
+                r.row(row);
+                r.h.key("Enter", "Enter");
+                r.h.run(0.2);
+                assert!(chooser(&r).is_some(), "{lang} {size:?} {row}");
+                let at = |n: &str| r.h.ui.bounds(n);
+                let lead = (0..6).filter_map(|i| at(&format!("Lead{i}"))).map(|b| b[3]).fold(0.0, f32::max);
+                let clip = at("GridClip").expect("the grid");
+                // The grid's band (its focus ring's room too) under the lead.
+                assert!(clip[1] >= lead, "{lang} {size:?} {row}: grid {clip:?} under the lead's {lead}");
+                for g in 0..4 {
+                    let Some(h) = at(&format!("Heading{g}")) else {
+                        continue;
+                    };
+                    // Shown whole, or scrolled out of the clip whole (none of it in
+                    // the focus ring's band over the grid).
+                    let shown = h[1] >= clip[1] + 8.0 && h[1] >= lead;
+                    let gone = h[3] <= clip[1] || h[1] >= clip[3];
+                    assert!(shown || gone, "{lang} {size:?} {row}: heading {g} {h:?}, grid {clip:?}, lead {lead}");
+                }
+                // The focused tile's row shows with its heading: the first
+                // heading whole where the first strip is focused.
+                if chooser(&r).unwrap().focus == 0 && at("Heading0").is_some() {
+                    let h = at("Heading0").unwrap();
+                    assert!(h[1] >= clip[1] + 8.0, "{lang} {size:?} {row}: {h:?} {clip:?}");
+                }
+            }
+        }
+    }
+    assert!(ddi_l10n::set_language("en"));
+}
