@@ -160,7 +160,9 @@ pub fn draw(list: &mut DrawList, cue: &Cue, geo: &FieldGeometry, span: f32) {
     for i in 0..glyphs {
         small_bolt(list, -0.04 + f32::from(i) * 0.24);
     }
-    if cue.behind > BEHIND_GLYPHS {
+    // The count once it is a pixel tall (scaling in from nothing, a text
+    // of size zero stopped desktop's text layout: round PX-H).
+    if cue.behind > BEHIND_GLYPHS && h * 0.24 * k >= 1.0 {
         let mut style = TextStyle::new(ddi_l10n::font_stack(FACE), h * 0.24 * k);
         style.weight = 700;
         let [x, y] = at(0.76, 0.22);
@@ -998,5 +1000,10 @@ mod tests {
         assert!(list.commands.iter().any(
             |cmd| matches!(cmd, Command::Text(t) if t.text.as_ref() == "×5")
         ));
+        // Scaling in from nothing: no count under a pixel tall (round
+        // PX-H: a text of size zero stopped desktop's text layout).
+        list.clear();
+        draw(&mut list, &Cue { behind: 5, scale: 1e-4, ..c }, &geo, 4.0);
+        assert!(!list.commands.iter().any(|cmd| matches!(cmd, Command::Text(_))));
     }
 }
