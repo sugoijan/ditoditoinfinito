@@ -193,8 +193,14 @@ impl CosmicRasterizer {
         if self.fonts.db().is_empty() {
             return (0.0, 0.0, Vec::new());
         }
+        // A run too small to lay out (a size scaling in from nothing, or no
+        // number at all): nothing drawn and no room taken, where
+        // cosmic-text would panic on a line height of 0.
+        if !crate::text_atlas::lays_out(style, scale) {
+            return (0.0, 0.0, Vec::new());
+        }
         let size = (style.size() * scale).max(1.0);
-        let metrics = Metrics::new(size, style.line_height() * scale);
+        let metrics = Metrics::new(size, (style.line_height() * scale).max(size));
         let families = families(&style.family);
         let spans = if families.len() > 1 {
             self.spans(text, &families, style.weight, style.italic)
@@ -459,6 +465,38 @@ mod tests {
     const TERM: &[u8] = include_bytes!("../../../assets/fonts/IosevkaTerm-Regular-latin.ttf");
     const NOTO: &[u8] = include_bytes!("../../../assets/fonts/NotoSansCJKjp-Regular-ja.otf");
     const NOTO_MEDIUM: &[u8] = include_bytes!("../../../assets/fonts/NotoSansCJKjp-Medium-ja.otf");
+
+    /// A run at a size of 0, a tiny one or none at all measures and
+    /// draws nothing, never a panic (cosmic-text asserts a line height
+    /// above 0); one at the least size it lays out has its ink.
+    #[test]
+    fn a_run_too_small_to_lay_out_draws_nothing() {
+        let mut r = bundled();
+        let page = PageRect {
+            x: 0,
+            y: 0,
+            width: 64,
+            height: 32,
+        };
+        // A size of 0 or a tiny one, and a scale that makes a run so, or
+        // is no number.
+        let sizes = [0.0, 1e-6, 1e-3, 0.2, -3.0, f32::NAN];
+        let scales = [0.0, 1e-6, 1e-3, 0.01, -3.0, f32::NAN, f32::INFINITY];
+        let runs = sizes
+            .iter()
+            .map(|&size| (size, 1.0))
+            .chain(scales.iter().map(|&scale| (12.0, scale)));
+        for (size, scale) in runs {
+            let style = TextStyle::new("Iosevka Term", size);
+            let m = r.measure("×3", &style, scale);
+            assert_eq!((m.advance, m.ink, m.baseline), (0.0, [0.0; 4], 0.0), "{size} {scale}");
+            r.draw("×3", &style, scale, [4.0, 20.0], page);
+            assert!(r.staging().iter().all(|&c| c == 0), "{size} {scale}");
+        }
+        let least = TextStyle::new("Iosevka Term", crate::text_atlas::MIN_RUN_SIZE);
+        assert!(r.measure("×3", &least, 1.0).advance > 0.0);
+        assert!(r.measure("×3", &TextStyle::new("Iosevka Term", 12.0), 1.0).advance > 0.0);
+    }
 
     #[test]
     fn families_are_read_from_a_css_stack() {

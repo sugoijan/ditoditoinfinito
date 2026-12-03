@@ -208,6 +208,11 @@ impl TextPipeline {
         // One key refilled for each item: no text copied but a new entry's.
         let key = &mut self.key;
         for item in items {
+            // Too small to lay out (cosmic-text panics on a line height
+            // of 0): not shaped, so not drawn below either.
+            if !(item.size.is_finite() && item.size >= crate::text_atlas::MIN_RUN_SIZE) {
+                continue;
+            }
             key.set(item);
             let entry = match self.cache.get_mut(key) {
                 Some(entry) => entry,

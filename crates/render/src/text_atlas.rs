@@ -31,6 +31,20 @@ pub const PAGE: u32 = 2048;
 /// Blank texels around a run's measured ink.
 pub const PAD: u32 = 2;
 
+/// The least size a run is set at, physical pixels: one smaller (a size
+/// scaling in from nothing, as a warning's count does) or no number at all
+/// is measured as nothing and never drawn, by the cache and by the
+/// rasterizers alike (cosmic-text panics on a line height of 0; a
+/// browser's canvas ignores a font it cannot read).
+pub const MIN_RUN_SIZE: f32 = 0.5;
+
+/// Whether a run in `style` at `scale` is large enough to lay out
+/// ([`MIN_RUN_SIZE`], a finite size).
+pub fn lays_out(style: &TextStyle, scale: f32) -> bool {
+    let size = style.size() * scale;
+    size.is_finite() && size >= MIN_RUN_SIZE
+}
+
 /// Draws runs for the cache. Coordinates and metrics are physical pixels:
 /// a run is set at `style.size() × scale`.
 pub trait RunRasterizer {
@@ -236,6 +250,10 @@ impl RunCache {
     ) -> RunMetrics {
         // Keyed by the style asked for: the one it is set in follows from
         // it and the text, worked out only for a run not known yet.
+        // Too small to lay out: nothing ([`MIN_RUN_SIZE`]).
+        if !lays_out(style, scale) {
+            return RunMetrics::default();
+        }
         let key = RunKey::new(text, style, scale);
         if let Some(run) = self.runs.get(&key) {
             return run.placed.metrics;
@@ -267,7 +285,7 @@ impl RunCache {
             self.pages[run.placed.page].last_used = frame;
             return Some(run.placed);
         }
-        if text.trim().is_empty() {
+        if text.trim().is_empty() || !lays_out(style, scale) {
             return None;
         }
         let style = &*set_in(style, text);
@@ -576,6 +594,24 @@ mod tests {
         assert_eq!((d.cell.y, e.cell.x), (0, d.cell.right()));
         c.flush(&mut f);
         assert_eq!(f.flushed[2..], [(0, d.cell.union(e.cell))]);
+    }
+
+    /// A run too small to lay out (a size scaling in from nothing) is
+    /// measured as nothing and never drawn nor asked of the rasterizer.
+    #[test]
+    fn a_run_too_small_to_lay_out_is_nothing() {
+        let mut c = RunCache::new(256, 256 * 256);
+        let mut f = Fake::default();
+        c.begin_frame();
+        for (size, scale) in [(0.0, 1.0), (12.0, 0.0), (12.0, 1e-4), (0.2, 1.0), (12.0, f32::NAN), (12.0, f32::INFINITY)] {
+            let style = TextStyle::new("sans-serif", size);
+            assert_eq!(c.place(&s("×3"), &style, scale, &mut f), None, "{size} {scale}");
+            let m = c.measure(&s("×3"), &style, scale, &mut |t, st, k| f.measure(t, st, k));
+            assert_eq!(m.advance, 0.0, "{size} {scale}");
+        }
+        assert_eq!((f.measured, f.drawn.len()), (0, 0));
+        let least = TextStyle::new("sans-serif", MIN_RUN_SIZE);
+        assert!(c.place(&s("×3"), &least, 1.0, &mut f).is_some());
     }
 
     #[test]
