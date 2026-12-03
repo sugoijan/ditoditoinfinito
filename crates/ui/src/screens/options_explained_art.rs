@@ -272,7 +272,10 @@ pub fn radar(env: &Env, [w, h]: [f32; 2], spokes: usize) -> Actor {
 /// resting song "… is on it"). `kind` is Room songs ahead's value:
 /// Everything, every song on this device; Likely next, the one the
 /// picker is on and the newest added; Off, none (each read once it is
-/// picked).
+/// picked). A row not on this device is dimmed whole (its banner, title
+/// and line), and each row ends in the players panel's state icon
+/// (`select::state_icon`): Ready's filled disc with its check where the
+/// song is on this device, Not ready's open ring where it is not.
 pub fn room_songs(env: &Env, [w, h]: [f32; 2], kind: usize) -> Actor {
     use ddi_l10n::msg::room as rm;
     let look = &*env.look;
@@ -340,20 +343,40 @@ pub fn room_songs(env: &Env, [w, h]: [f32; 2], kind: usize) -> Actor {
             call(&mut o, "xy", &at);
             parts.push(o);
         }
+        // A row not on this device dimmed whole.
+        let dim = if here { 1.0 } else { 0.4 };
         // Its banner at the left, its title and its line beside it.
         let bh = rh * 0.7;
         let bw = (bh * 2.4).min(rw * 0.3);
         let bx = at[0] - rw / 2.0 + rh * 0.15 + bw / 2.0;
-        parts.push(piece(&format!("Banner{n}"), [bw, bh], [bx, at[1]], env.color("BannerEmpty"), 1.5));
-        parts.push(piece(&format!("Art{n}"), [bw * 0.7, bh * 0.5], [bx, at[1]], alpha(env.color(hues[n]), 0.45), 1.0));
+        parts.push(piece(&format!("Banner{n}"), [bw, bh], [bx, at[1]], alpha(env.color("BannerEmpty"), dim), 1.5));
+        parts.push(piece(&format!("Art{n}"), [bw * 0.7, bh * 0.5], [bx, at[1]], alpha(env.color(hues[n]), 0.45 * dim), 1.0));
+        // Its state at its end, the players panel's icon (14 px) at the
+        // row's scale.
+        let icon = (rh * 0.34).min(18.0);
+        let ix = at[0] + rw / 2.0 - rh * 0.15 - icon / 2.0;
+        let mut ic = super::select::state_icon(
+            env,
+            if here {
+                super::room::StateIcon::Ready
+            } else {
+                super::room::StateIcon::NotReady
+            },
+        );
+        call(&mut ic, "zoom", &[icon / 14.0]);
+        call(&mut ic, "xy", &[ix, at[1]]);
+        ic.base_alpha = dim;
+        parts.push(ic);
         let tx = bx + bw / 2.0 + rh * 0.2;
-        let room = at[0] + rw / 2.0 - tx - rh * 0.15;
+        let room = ix - icon / 2.0 - rh * 0.2 - tx;
         let size = (rh * 0.3).min(16.0);
         let mut t = env.text(&format!("Title{n}"), &ddi_l10n::UiText::data(title), size, 600, "Text");
         call(&mut t, "maxwidth", &[room]);
+        t.base_alpha = dim;
         parts.push(super::left(t, tx, at[1] - rh * 0.17));
-        let mut l = env.text(&format!("Line{n}"), &line, size * 0.72, 400, if here { "Text" } else { "Muted" });
+        let mut l = env.text(&format!("Line{n}"), &line, size * 0.72, 400, "Text");
         call(&mut l, "maxwidth", &[room]);
+        l.base_alpha = dim;
         parts.push(super::left(l, tx, at[1] + rh * 0.2));
         let mut r = frame(&format!("Song{n}"), parts);
         r.base_alpha = place.alpha;
