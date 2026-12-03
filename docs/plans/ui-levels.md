@@ -4317,7 +4317,12 @@ kept or sent beyond the scene's own play):
   (failed, played on) or Out (its field dimmed with Out,
   `opponents::draw_own_out`);
 - `chart`: under Charts: Adaptive the chart line under the gauge
-  stepping down at a beat (`battle_cue::draw_chart`).
+  stepping down (`battle_cue::draw_chart`);
+- `easier`: under Adaptive an easier chart of the scene's own, a rung
+  of the play's ladder (`Player::add_rung`), so that the play steps
+  down at zero life as a stage's does (half the life back, the old
+  notes taken away, the easier chart's from its boundary;
+  `ScenePlay::steps`), the chart line's step at that boundary.
 
 `Scene::chat` puts a room's Twitch chat behind it. The shell draws the
 stage as a play draws one (`ddi_shell::battle_scene`: the miniatures,
@@ -4334,12 +4339,12 @@ and speed, DDI):
 | Row | What it shows | Moving |
 |---|---|---|
 | Opponents' fields (Battle; Look's "From other sections" too) | a stage with 16 opponents, one moment: As many as fit, sixteen small fields; Up to eight, eight larger with the ladder's strip | the focused tile |
-| Attacks (`host.attacks`, `room.attacks`) | On: the power bar, an attack of the rules' Shocks per attack on its way (its warning, its link from a sender at the right, the sender outlined), its shocks among the notes; Off: the same stage with none of it | both tiles |
+| Attacks (`host.attacks`, `room.attacks`) | a small stage (four opponents, 4:3); On: the power bar, an attack of the rules' Shocks per attack on its way (its warning, its link from a sender at the right, the sender outlined), its shocks among the notes; Off: the same stage with none of it | both tiles |
 | Shocks per attack (dial) | the same attack as 2, 4, 6 or 8 shocks, the warning's dots saying as many | live |
 | Attacks at once (dial) | 1, 2, 3, or five for No limit, attacks of four shocks seen at once, one section after another; the warning's smaller glyphs for those behind the nearest | live |
-| When life runs out (`host.easiest`, `room.easiest`) | sixteen beats played well, then eleven misses: Play on, the life at zero, "Failed: playing on", the play going on; Out, FAILED and Out over the field; under Adaptive the chart line stepping down (BEGINNER 1 after EASY 3) | the focused tile |
+| When life runs out (`host.easiest`, `room.easiest`) | a small stage; a few beats played well, then misses: Play on, the still after the life ran out (the gauge empty, a Miss, "Failed: playing on", notes still coming, the missed ones gone over the top); Out, FAILED and Out over the field; under Adaptive the still the step down (BEGINNER 1 after EASY 3, the line bright with its chevron), then the easier chart's misses | the focused tile |
 | Twitch chat in rooms | a three-opponent stage; Off, no chat; Emotes and Emotes and messages, the room's chat behind it as the device shows it (style, names, opacity) | the focused tile |
-| Room songs ahead | the room's song list as the room's song select draws its rows (`look::wheel`), five songs, the picker's mark on the middle one, each row's line in the room's words: Everything, every row "On this device"; Likely next, the picker's song and the newest; Off, none | still |
+| Room songs ahead | the room's song list as the room's song select draws its rows (`look::wheel`), five songs, the picker's mark on the middle one, each row's line in the room's words: Everything, every row "On this device"; Likely next, the picker's song and the newest; Off, none. A row not on the device dimmed whole (its chip, title and line at 40%), each row ending with the players panel's state icon (`select::state_icon`): `StateIcon::Ready`'s filled tick on this device, `NotReady`'s empty ring not loaded | still |
 
 Their drawings went: Attacks' On/Off drawing
 (`options_switch_art::attacks`, `shock`), the Shocks per attack and
@@ -4349,6 +4354,20 @@ songs ahead's dots (`options_explained_art::ahead`). When life runs out
 no longer borrows Fail's diagram (`art::fail`, still Fail's), nor
 Twitch chat in rooms the chat's drawing (`art::chat`, still This room's
 "Show my Twitch chat", `rule.twitch_chat`).
+
+**The stage's size.** Opponents' fields alone keeps sixteen
+opponents: it is about them. The attack rules (Attacks, Shocks per
+attack, Attacks at once) and When life runs out play on a stage of four
+(`options_battle::SMALL`) in a 4:3 tile (`options_scenes::STAGE`,
+400×300; the dials' pictures 480×360), so that the player's own field,
+gauge, power bar, warning and shocks are as large as the tile allows;
+at sixteen they were a sliver and Attacks' On and Off hard to tell
+apart. An attack's still is just after its warning is seen, the line
+from its sender at its pulse and its shocks in view; Attacks at once's
+loop ends before the first attack's last shock passes, so the warning
+says the whole count for most of the loop. A still draws with the
+settings' reduced motion, not as reduced because it is a still, so the
+link's pulse and the chart line's brightness show in it.
 
 **Why Room songs ahead's dots failed.** A row of dots, some lit, said
 "some songs downloaded" with nothing a person knows from the room: no
@@ -4429,4 +4448,16 @@ desktop's `settings_scenes_offscreen` draws the four scene rows,
 count of attacks behind (past three) is drawn only once a pixel tall
 (`battle_cue::draw`: scaling in from nothing, a text of size zero
 stopped desktop's text layout, met by No limit's live dial;
-`it_sits_beside_the_receptors_and_follows_reverse`).
+`it_sits_beside_the_receptors_and_follows_reverse`). A real play could
+meet the same, so the root is guarded too: a run under
+`text_atlas::MIN_RUN_SIZE` (half a pixel), or of a size or scale not
+finite, is measured as nothing and placed nowhere (`RunCache::measure`,
+`place`), laid out as nothing by desktop's rasterizer before
+cosmic-text sees it (`cosmic::layout`; cosmic-text panics on a line
+height of 0), and skipped by the HUD's glyphon text (`text::prepare`).
+Tests `a_run_too_small_to_lay_out_draws_nothing` (cosmic: sizes 0,
+1e-6, 1e-3, 0.2, negative and NaN, scales 0 to infinity) and
+`a_run_too_small_to_lay_out_is_nothing` (the atlas). The web's canvas
+takes a zero size as a font of 0 px and ignores a font string it
+cannot read, so it never panicked; the atlas's guard stands before it
+too.

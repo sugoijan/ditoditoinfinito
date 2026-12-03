@@ -841,8 +841,9 @@ so.
   Section 33, round PX-H (2026-12-03): Battle's pictures stages the
   game plays and draws (Opponents' fields, the match's attack rules,
   When life runs out, Twitch chat in rooms with a scripted chat behind
-  it), Room songs ahead the room's song list; real emotes reported, not
-  built. An inventory of every option (126 kinds of row,
+  it; the attack rules and the life on a small stage of four), Room
+  songs ahead the room's song list, rows not on the device dimmed;
+  real emotes reported, not built. An inventory of every option (126 kinds of row,
   93 stored settings) and of 52 places outside Options with the genre's
   jargon or technical detail; a rule sorting them into Basic (the
   default) and Advanced, switched by an ordinary On/Off row, Basic

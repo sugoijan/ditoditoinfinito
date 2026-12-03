@@ -73,8 +73,10 @@ Rust and the browser are implementation details, not advertised features.
   says, their calmer play at moments of its own, `ScenePlay::moments`,
   the power bar, attacks put into the play as shocks,
   `Player::add_hazards`, placed by the engine's placement,
-  `Scene::placed`, the life running out, Play on or Out, the Adaptive
-  chart line; `Scene::chat`, a room's chat behind it; presentation
+  `Scene::placed`, the life running out, Play on or Out, under
+  Adaptive a step down to an easier chart of its own,
+  `SceneBattle::easier`, on the engine's ladder, `Player::add_rung`,
+  `ScenePlay::steps`; `Scene::chat`, a room's chat behind it; presentation
   only); a match's "Charts: Adaptive" (`ladder.rs`, `ADAPTIVE`, which
   is `ADAPTIVE_V5`: sixteen bars back up to a rung whose life ran out, a
   rung closed once life ran out on it twice, `Step::closes`, a step up
@@ -150,7 +152,10 @@ Rust and the browser are implementation details, not advertised features.
   glyphon text) and the 2D pass
   the menus move onto (`docs/plans/ui-core.md`): a draw list, its painter,
   the texture cache and the text atlas (runs measured and drawn by the
-  platform: the browser on the web, cosmic-text natively; drawn over a
+  platform: the browser on the web, cosmic-text natively; a run under
+  `text_atlas::MIN_RUN_SIZE` drawn as nothing, there, in
+  `cosmic::layout` and in the HUD's glyphon text, where cosmic-text
+  would panic; drawn over a
   play too, through an sRGB surface where there is no plain view, for
   Dancing☆Onigiri's lyrics, `crates/render/src/lyrics.rs`),
   a layer over the backdrop and under the field, composited by the
