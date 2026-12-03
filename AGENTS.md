@@ -1591,16 +1591,22 @@ Rust and the browser are implementation details, not advertised features.
   it and presented once winit says it shows; the start menu's title and
   rain in place, their entrances held, a bar only past 150 ms, weighted
   from the last start, `ddi.desktop.start.v1`, never back, under 0.95
-  until ready; ready once the fonts, the images, the field preview's
-  pipelines, the library's list and the history are in, those two at
-  most 3 s, all at most 8 s; nothing pressed under it; only the player's
+  until ready; ready once the fonts (matched for song select's and
+  Settings' text too), the images, the field preview's pipelines and the
+  settings' skin on it (a budget of its textures a frame), the library's
+  list and the history are in, those two at most 3 s, all at most 8 s;
+  nothing pressed under it, nor a key held through the reveal,
+  `boot::key_passes`; only the player's
   window run, `boot::window_run`, has one; the fonts read on a thread,
   `fonts.rs`, the history, `history::open`, and the sound device,
   `Audio::deferred`, the same device opened the same way, no profile
   kept until it is in; the importer's catalog after the reveal, below
   the game, `boot::lower_this_thread`; TESTS ONLY, `boot::hold`,
   `DDI_HOLD=history:5000` and `window:MS`, `tests/opening.rs`;
-  `DDI_START_LOG=1` the start's timeline, times from `main`);
+  `DDI_START_LOG=1` the start's timeline, times from `main`, with the
+  window's state as it is ordered front and shows, and once if it has
+  not shown 2 s after it was made; TESTING ONLY, `DDI_WINDOW_PLAIN=1`
+  the window made visible as before the loader);
   sound through cpal with
   our own mixer (the announcer on a bus of its own after the master,
   which the fail's and a work's fades leave alone), the clock from CoreAudio's host time and latencies
@@ -1734,7 +1740,8 @@ Rust and the browser are implementation details, not advertised features.
   a link nor another user's; `ddi-homes/` on Windows), made fresh once a
   process and locked by it while it runs (those whose lock is free
   removed, on every system; `tests/paths.rs`), nor does it look in the player's folders for other
-  games' songs (`offer::Bases::here`); the system's folders are asked
+  games' songs (`offer::Bases::here`; nor does the player's own run
+  under `DDI_HOME`); the system's folders are asked
   for in `paths.rs` alone (the root `clippy.toml`'s
   `disallowed-methods`).
   The cache folder kept to the

@@ -2911,6 +2911,11 @@ starts again once it is); the screens built, their entrances held
 (`Ui::hold_entrances`, the start menu's title in place); the fonts'
 thread (`fonts.rs`, `ddi-fonts`: the system's and the bundled faces read
 once, matched for the start menu's two weights in the UI's language,
+then for the text faces' weights 400 to 800, upright and italic, and the
+numbers' face, so that song select's and Settings' first frames only
+draw (song select's first frame took 168 to 185 ms in layout and text
+before, 7 to 23 ms after; Settings' 64 to 81 ms, then under 40; 110 to
+750 ms more on that thread, under the bar or before the window shows),
 handed to the painter, then a sibling for the lyrics, the database
 copied); the event loop; the window made hidden, its ground the theme's
 and macOS's opening animation off (`window_os::ground`), then shown;
@@ -2936,8 +2941,13 @@ is in. The last two have no bound: each is waited for at most
 `BEHIND_CAP_MS` (3 s) past the first frame shown, then goes on behind
 the menu; everything else at most `CAP_MS` (8 s). The settings' skin is
 readied on the preview for Single from the first frame shown (as the
-web's preload does) but not waited for: 0.6 s at every start would put a
-bar on every start. A bar shows only where the screens are not in by
+web's preload does) and waited for (the follow-up, the maintainer's
+choice: the prompt's diagram and Settings show it from their first
+frame); it is put on the preview a budget of its textures a frame
+(`ddi_shell::stage::StagedSkin`, 8 Mpx, as the choosers' stills are),
+never all on one frame (that took 18 to 41 ms). A warm later start's
+loader is then up about 0.5 to 0.8 s past the first frame, its bar
+seen. A bar shows only where the screens are not in by
 `SHOW_BAR_AFTER_MS` (150 ms) past the first frame shown; it fades in
 over 200 ms (at once under reduced motion), its progress weighted by
 what each part took at the last start (`ddi.desktop.start.v1`: the
@@ -2949,6 +2959,9 @@ screens come in. It is drawn where the start menu's first choice lands
 (`Screen::loader_place`), in the active outline's Vivid paint over a
 track (`Look::loader_bar`). Nothing is pressed under it (only focus and
 resizes reach the screens); closing the window and Quit work at once.
+A key pressed under it never reaches the screens after the reveal
+either: not its repeats while it is held, nor its release; pressed again
+it counts (`boot::key_passes`).
 Runs with no window (the tests, the tools, `Shell::offscreen` and the
 screenshot tool) have no loader, read the history and their fonts
 where they are needed as before, and make the preview at once.
@@ -2958,7 +2971,11 @@ select's reading line for the list; Settings' history rows say "reading
 the play history…" and offer nothing until it is in
 (`World::reading_plays`); a play's Start waits on the loading screen
 for the history (its ghost, Prior and bests), the prompt's timing hint
-coming once it is in, never from an empty history; deleting the history
+coming once it is in, never from an empty history; Find songs' Played
+before says "Reading your plays…" (`FindView::played_reading`); a
+Settings dial's or a chooser's sound asked while the sound device is
+still being opened starts once it is in, from its first loop
+(`preview::mix`, `Audio::pending`); deleting the history
 meanwhile drops what the thread reads (`history::forget_reading`).
 TESTS ONLY, `boot::hold` holds a step (the fonts, the history, the
 images, the library, the sound) until released, and `DDI_HOLD=history:
@@ -2977,8 +2994,30 @@ build with the importer runs it for real: the agents' builds are
 
 Left as they were: Settings' pictures are drawn when Settings asks for
 them (warming them under the loader would put the stills' renderers and
-a skin's upload on loader frames); a play still opens its own sound
-device on the window's thread as its prompt readies.
+a skin's upload on loader frames, to save one frame of 24 to 32 ms on
+Settings' first visit: measured with the ignored `first_visits` of
+`tests/opening.rs`, `DDI_OPENING_VISITS=1`); a play's own pipelines
+are not compiled ahead (a new build's first start compiled the preview's
+in 14 to 38 ms, Metal keeping compiled shaders across builds whose
+shaders did not change; a play started under the loader had no frame
+over 33 ms of its own); a
+play still opens its own sound device on the window's thread as its
+prompt readies.
+
+When the window shows is macOS's: between the window ordered front
+and its first `Occluded(false)` 0.2 to 1.8 s went on this busy machine,
+the same for a window made hidden and shown after as for one made
+visible (`DDI_WINDOW_PLAIN=1`, TESTING ONLY, makes it visible as before,
+its ground set at once after), and in both the app is not yet active
+nor the window key when it is ordered front, and both are once it
+shows. Where another app's fullscreen Space is in front, macOS switches
+Spaces to show it, which takes most of a second; the first acquire
+after it may block as long (733 to 758 ms measured). A person sees the
+theme's ground in the window throughout, then the loader's frame the
+moment one can be had. The timeline says the window's state as it is
+ordered front and as it shows (visible, occlusion, key, the app
+active, its level, on the active Space), and once, two seconds after
+the window was made, that it has not shown, with that state.
 
 The timeline (`DDI_START_LOG=1`) counts from `main`; its first line says
 how long the process ran before it, which under `cargo run` is cargo's
