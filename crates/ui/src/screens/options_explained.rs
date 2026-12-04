@@ -25,7 +25,8 @@
 //! | Room songs ahead | the room's songs, those fetched ahead lit |
 //! | Twitch chat in rooms, Show my Twitch chat | the chat behind the lanes |
 //! | Emotes from | one set of emotes, or four |
-//! | A room's Charts, When life runs out, Points, Song choice, Repeats, If the host leaves, Who can add songs, When the list is full, Twitch bans, Attack policy | what happens, drawn simply (Points from the award table itself) |
+//! | A room's Charts, When life runs out, Points, Song choice, Repeats, Attack policy | what happens, drawn simply (Points from the award table itself) |
+//! | If the host leaves, Who can add songs, When the list is full, Twitch bans | the room's own screens under each value: its players panel, its song list's tabs, status line and rows, the notice someone kept out or left by a closed room gets (round PX-K, `super::options_room_art`) |
 //! | Reduced motion | a menu sliding, or standing |
 //!
 //! Words alone (a diagram would only repeat the sentence): Charts with
@@ -42,6 +43,7 @@ use super::chooser::{DrawFn, Liveness, Picture, Spec, Tile};
 use super::data::OptionDef;
 use super::options_choosers::Make;
 use super::options_explained_art as art;
+use super::options_room_art as room_art;
 use super::options_model::OptionsModel;
 use crate::state::settings::Settings;
 
@@ -289,27 +291,27 @@ const ROWS: &[Row] = &[
     },
     Row {
         key: "rule.host_leaves",
-        size: WIDE,
+        size: ([320.0, 200.0], 2),
         says: Says::Room,
-        draws: Draws::Each(|i| Rc::new(move |env, size, _| art::host_leaves(env, size, i == 1))),
+        draws: Draws::Each(|i| Rc::new(move |env, size, _| room_art::host_leaves(env, size, i == 1))),
     },
     Row {
         key: "rule.who_adds",
-        size: WIDE,
+        size: ([360.0, 250.0], 2),
         says: Says::Room,
-        draws: Draws::Each(|i| Rc::new(move |env, size, _| art::who_adds(env, size, i == 1))),
+        draws: Draws::Each(|i| Rc::new(move |env, size, cx| room_art::who_adds(env, size, i == 1, cx))),
     },
     Row {
         key: "rule.when_full",
-        size: WIDE,
+        size: ([360.0, 250.0], 2),
         says: Says::Each(&[m::explain_full_remove, m::explain_full_refuse]),
-        draws: Draws::Each(|i| Rc::new(move |env, size, _| art::when_full(env, size, i == 1))),
+        draws: Draws::Each(|i| Rc::new(move |env, size, cx| room_art::when_full(env, size, i == 1, cx))),
     },
     Row {
         key: "rule.twitch_bans",
-        size: WIDE,
+        size: ([340.0, 160.0], 3),
         says: Says::Each(&[m::explain_bans_off, m::explain_bans_bans, m::explain_bans_blocks]),
-        draws: Draws::Each(|i| Rc::new(move |env, size, _| art::bans(env, size, i))),
+        draws: Draws::Each(|i| Rc::new(move |env, size, _| room_art::bans(env, size, i))),
     },
     Row {
         key: "rule.twitch_chat",

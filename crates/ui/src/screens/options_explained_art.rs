@@ -333,56 +333,97 @@ pub fn room_songs(env: &Env, [w, h]: [f32; 2], kind: usize) -> Actor {
         let rw = (list_w - place.x) * k;
         let rh = height * k;
         let at = [(-list_w / 2.0 + place.x) * k + rw / 2.0, (y - mid) * k + rh / 2.0];
-        let mut parts = Vec::new();
-        let plate = env.color(if chosen { "Raised" } else { "Row" });
-        parts.push(piece(&format!("Row{n}"), [rw, rh], at, plate, (rh * 0.2).min(4.0)));
-        if chosen {
-            let mut o = crate::look::quad(&format!("Chosen{n}"), [rw + 3.0, rh + 3.0], env.color("Accent"));
-            call(&mut o, "cornerradius", &[(rh * 0.2).min(4.0) + 1.5]);
-            call(&mut o, "outline", &[1.4]);
-            call(&mut o, "xy", &at);
-            parts.push(o);
-        }
-        // A row not on this device dimmed whole.
-        let dim = if here { 1.0 } else { 0.4 };
-        // Its banner at the left, its title and its line beside it.
-        let bh = rh * 0.7;
-        let bw = (bh * 2.4).min(rw * 0.3);
-        let bx = at[0] - rw / 2.0 + rh * 0.15 + bw / 2.0;
-        parts.push(piece(&format!("Banner{n}"), [bw, bh], [bx, at[1]], alpha(env.color("BannerEmpty"), dim), 1.5));
-        parts.push(piece(&format!("Art{n}"), [bw * 0.7, bh * 0.5], [bx, at[1]], alpha(env.color(hues[n]), 0.45 * dim), 1.0));
-        // Its state at its end, the players panel's icon (14 px) at the
-        // row's scale.
-        let icon = (rh * 0.34).min(18.0);
-        let ix = at[0] + rw / 2.0 - rh * 0.15 - icon / 2.0;
-        let mut ic = super::select::state_icon(
+        let parts = song_row(
             env,
-            if here {
-                super::room::StateIcon::Ready
-            } else {
-                super::room::StateIcon::NotReady
+            n,
+            at,
+            [rw, rh],
+            &SongRow {
+                title,
+                line: line.into(),
+                icon: Some(if here {
+                    super::room::StateIcon::Ready
+                } else {
+                    super::room::StateIcon::NotReady
+                }),
+                chosen,
+                // A row not on this device dimmed whole.
+                dim: if here { 1.0 } else { 0.4 },
+                hue: hues[n],
             },
         );
-        call(&mut ic, "zoom", &[icon / 14.0]);
-        call(&mut ic, "xy", &[ix, at[1]]);
-        ic.base_alpha = dim;
-        parts.push(ic);
-        let tx = bx + bw / 2.0 + rh * 0.2;
-        let room = ix - icon / 2.0 - rh * 0.2 - tx;
-        let size = (rh * 0.3).min(16.0);
-        let mut t = env.text(&format!("Title{n}"), &ddi_l10n::UiText::data(title), size, 600, "Text");
-        call(&mut t, "maxwidth", &[room]);
-        t.base_alpha = dim;
-        parts.push(super::left(t, tx, at[1] - rh * 0.17));
-        let mut l = env.text(&format!("Line{n}"), &line, size * 0.72, 400, "Text");
-        call(&mut l, "maxwidth", &[room]);
-        l.base_alpha = dim;
-        parts.push(super::left(l, tx, at[1] + rh * 0.2));
         let mut r = frame(&format!("Song{n}"), parts);
         r.base_alpha = place.alpha;
         c.push(r);
     }
     frame("RoomSongs", c)
+}
+
+/// A song's row as the room's list draws it ([`room_songs`]; also round
+/// PX-K's pictures of the room's rules, `super::options_room_art`).
+pub(super) struct SongRow<'a> {
+    /// Its title (data).
+    pub title: &'a str,
+    /// The line under it.
+    pub line: String,
+    /// The players panel's state icon at its end, where it has one.
+    pub icon: Option<super::room::StateIcon>,
+    /// The row the list rests on: outlined.
+    pub chosen: bool,
+    /// The whole row's opacity (a song not on this device dimmed).
+    pub dim: f32,
+    /// Its banner's color, a look's name.
+    pub hue: &'static str,
+}
+
+/// [`SongRow`] `row`, `[rw, rh]` around `at`, its parts named by `n`: its
+/// plate, its outline where chosen, its banner at the left, its title and
+/// line beside it, its state icon at its end.
+pub(super) fn song_row(env: &Env, n: usize, at: [f32; 2], [rw, rh]: [f32; 2], row: &SongRow) -> Vec<Actor> {
+    let mut parts = Vec::new();
+    let plate = env.color(if row.chosen { "Raised" } else { "Row" });
+    parts.push(piece(&format!("Row{n}"), [rw, rh], at, plate, (rh * 0.2).min(4.0)));
+    if row.chosen {
+        let mut o = crate::look::quad(&format!("Chosen{n}"), [rw + 3.0, rh + 3.0], env.color("Accent"));
+        call(&mut o, "cornerradius", &[(rh * 0.2).min(4.0) + 1.5]);
+        call(&mut o, "outline", &[1.4]);
+        call(&mut o, "xy", &at);
+        parts.push(o);
+    }
+    let dim = row.dim;
+    // Its banner at the left, its title and its line beside it.
+    let bh = rh * 0.7;
+    let bw = (bh * 2.4).min(rw * 0.3);
+    let bx = at[0] - rw / 2.0 + rh * 0.15 + bw / 2.0;
+    parts.push(piece(&format!("Banner{n}"), [bw, bh], [bx, at[1]], alpha(env.color("BannerEmpty"), dim), 1.5));
+    parts.push(piece(&format!("Art{n}"), [bw * 0.7, bh * 0.5], [bx, at[1]], alpha(env.color(row.hue), 0.45 * dim), 1.0));
+    // Its state at its end, the players panel's icon (14 px) at the
+    // row's scale.
+    let icon = (rh * 0.34).min(18.0);
+    let ix = at[0] + rw / 2.0 - rh * 0.15 - icon / 2.0;
+    let end = match row.icon {
+        Some(state) => {
+            let mut ic = super::select::state_icon(env, state);
+            call(&mut ic, "zoom", &[icon / 14.0]);
+            call(&mut ic, "xy", &[ix, at[1]]);
+            ic.base_alpha = dim;
+            parts.push(ic);
+            ix - icon / 2.0
+        }
+        None => ix + icon / 2.0,
+    };
+    let tx = bx + bw / 2.0 + rh * 0.2;
+    let room = end - rh * 0.2 - tx;
+    let size = (rh * 0.3).min(16.0);
+    let mut t = env.text(&format!("Title{n}"), &ddi_l10n::UiText::data(row.title), size, 600, "Text");
+    call(&mut t, "maxwidth", &[room]);
+    t.base_alpha = dim;
+    parts.push(super::left(t, tx, at[1] - rh * 0.17));
+    let mut l = env.text(&format!("Line{n}"), &row.line, size * 0.72, 400, "Text");
+    call(&mut l, "maxwidth", &[room]);
+    l.base_alpha = dim;
+    parts.push(super::left(l, tx, at[1] + rh * 0.2));
+    parts
 }
 
 /// An emote: a small rounded shape in `color`, `s` across at `at`, two
@@ -539,11 +580,6 @@ fn person(name: &str, s: f32, at: [f32; 2], color: [f32; 4]) -> Vec<Actor> {
     ]
 }
 
-/// A song: a small card.
-fn song(name: &str, s: f32, at: [f32; 2], color: [f32; 4]) -> Actor {
-    piece(name, [s * 0.9, s * 0.62], at, color, s * 0.1)
-}
-
 /// The players [`choice`] draws under Group: their colors, and the row of
 /// the room's list each chose (by its distance from the one drawn).
 const CHOOSERS: [(&str, i32); 3] = [("Secondary", -2), ("Attack.Line", 0), ("Radar.Line", 1)];
@@ -592,135 +628,6 @@ pub fn choice(env: &Env, [w, h]: [f32; 2], group: bool) -> Actor {
     frame("Choice", c)
 }
 
-/// Repeats: five stages' songs as letters, by the rule: repeats anywhere,
-/// never twice in a row, or each once in a match.
-pub fn repeats(env: &Env, [w, h]: [f32; 2], kind: usize) -> Actor {
-    let order: [&str; 5] = match kind {
-        0 => ["A", "B", "B", "A", "C"],
-        1 => ["A", "B", "A", "C", "B"],
-        _ => ["A", "B", "C", "D", "E"],
-    };
-    let n = order.len();
-    let gap = w * 0.03;
-    let cell = ((w * 0.86 - gap * (n - 1) as f32) / n as f32).min(h * 0.6);
-    let mut c = Vec::new();
-    for (k, letter) in order.iter().enumerate() {
-        let x = (k as f32 - (n as f32 - 1.0) / 2.0) * (cell + gap);
-        let again = order[..k].contains(letter);
-        let color = if again { env.color("Gold") } else { env.color("Secondary") };
-        c.push(piece(&format!("Stage{k}"), [cell, cell], [x, 0.0], alpha(color, 0.3), cell * 0.16));
-        c.extend(ring(&format!("Edge{k}"), [cell, cell], [x, 0.0], 1.4, color));
-        let mut t = env.text(&format!("Song{k}"), &ddi_l10n::UiText::data(letter), cell * 0.5, 700, "Text");
-        call(&mut t, "xy", &[x, 0.0]);
-        c.push(t);
-    }
-    frame("Repeats", c)
-}
-
-/// If the host leaves: the hosting passed on to another person; or the
-/// room closed for everyone.
-pub fn host_leaves(env: &Env, [w, h]: [f32; 2], close: bool) -> Actor {
-    let s = (h * 0.42).min(w * 0.16);
-    let mut c = Vec::new();
-    let thick = (s * 0.06).max(1.5);
-    // The host going, faded, on the left.
-    c.extend(person("Host", s, [-w * 0.34, 0.0], alpha(env.color("Gold"), 0.35)));
-    if close {
-        for k in 0..3 {
-            let at = [w * (0.02 + 0.16 * k as f32), 0.0];
-            c.extend(person(&format!("Player{k}"), s * 0.8, at, alpha(env.color("Secondary"), 0.3)));
-        }
-        let (a, b) = ([-w * 0.06, -h * 0.36], [w * 0.42, h * 0.36]);
-        c.extend(cross("Closed", a, b, thick * 1.6, env.color("Danger")));
-    } else {
-        c.push(arrow("Passed", [-w * 0.22, -h * 0.1], [w * 0.02, -h * 0.1], thick, env.color("Gold")));
-        c.extend(person("NewHost", s, [w * 0.16, 0.0], env.color("Gold")));
-        c.extend(person("Player", s * 0.8, [w * 0.36, h * 0.04], env.color("Secondary")));
-    }
-    frame("HostLeaves", c)
-}
-
-/// Who can add songs: the hosts alone, or everyone, a plus over each who
-/// may.
-pub fn who_adds(env: &Env, [w, h]: [f32; 2], everyone: bool) -> Actor {
-    let s = (h * 0.4).min(w * 0.17);
-    let mut c = Vec::new();
-    let who = [("Gold", true), ("Silver", true), ("Secondary", false), ("Secondary", false)];
-    for (k, (color, host)) in who.iter().enumerate() {
-        let x = (k as f32 - 1.5) * w * 0.22;
-        let color = if *color == "Silver" { env.color("Text") } else { env.color(color) };
-        c.extend(person(&format!("Person{k}"), s, [x, h * 0.1], color));
-        if *host || everyone {
-            let y = -h * 0.3;
-            let p = s * 0.32;
-            c.push(piece(&format!("Plus{k}.H"), [p, p * 0.28], [x, y], env.color("Accent"), 1.0));
-            c.push(piece(&format!("Plus{k}.V"), [p * 0.28, p], [x, y], env.color("Accent"), 1.0));
-        }
-    }
-    frame("WhoAdds", c)
-}
-
-/// When the list is full: a full row of songs and a new one: the oldest
-/// leaves to make room, or the new one is refused.
-pub fn when_full(env: &Env, [w, h]: [f32; 2], refuse: bool) -> Actor {
-    let n = 6usize;
-    let s = (w * 0.6 / n as f32).min(h * 0.3);
-    let lx = -w * 0.14;
-    let ly = h * 0.16;
-    let x = |k: usize| lx + (k as f32 - (n as f32 - 1.0) / 2.0) * s * 1.1;
-    let mut c = ring("List", [s * 1.1 * n as f32 + s * 0.3, s * 0.95], [lx, ly], 1.4, env.color("Line2"));
-    let thick = (s * 0.1).max(1.5);
-    let new = [w * 0.38, ly];
-    if refuse {
-        for k in 0..n {
-            c.push(song(&format!("Song{k}"), s, [x(k), ly], env.color("Secondary")));
-        }
-        c.push(song("New", s, new, alpha(env.color("Accent"), 0.5)));
-        let d = s * 0.42;
-        let (a, b) = ([new[0] - d, ly - d], [new[0] + d, ly + d]);
-        c.extend(cross("No", a, b, thick * 1.4, env.color("Danger")));
-    } else {
-        // The oldest lifted out of the list, the rest moved along, the
-        // new one coming in at the end.
-        let out = [x(0) - s * 0.2, -h * 0.3];
-        c.push(song("Oldest", s, out, alpha(env.color("Secondary"), 0.35)));
-        c.push(arrow("Out", [x(0), ly - s * 0.45], [out[0] + s * 0.1, out[1] + s * 0.4], thick, env.color("Muted")));
-        for k in 1..n {
-            c.push(song(&format!("Song{k}"), s, [x(k - 1), ly], env.color("Secondary")));
-        }
-        c.push(song("New", s, [x(n - 1), ly], env.color("Accent")));
-        c.push(arrow("In", [new[0] + s * 0.3, ly], [x(n - 1) + s * 0.6, ly], thick, env.color("Accent")));
-    }
-    frame("WhenFull", c)
-}
-
-/// Twitch bans: people coming to the room's door; none kept out, those
-/// banned kept out, those banned or blocked kept out.
-pub fn bans(env: &Env, [w, h]: [f32; 2], kind: usize) -> Actor {
-    let s = (h * 0.38).min(w * 0.14);
-    let mut c = vec![piece("Door", [3.0, h * 0.8], [-w * 0.06, 0.0], env.color("Line2"), 0.0)];
-    let thick = (s * 0.06).max(1.5);
-    // Inside, the room's people; outside, those it keeps out.
-    for k in 0..3 {
-        let x = -w * 0.38 + k as f32 * w * 0.1;
-        c.extend(person(&format!("In{k}"), s * 0.8, [x, 0.0], env.color("Secondary")));
-    }
-    let out = match kind {
-        0 => 0,
-        1 => 1,
-        _ => 2,
-    };
-    for k in 0..out {
-        let x = w * 0.12 + k as f32 * w * 0.2;
-        c.extend(person(&format!("Out{k}"), s, [x, 0.0], alpha(env.color("Danger"), 0.8)));
-        let mut sign = piece(&format!("No{k}"), [s * 0.5, s * 0.5], [x, -s * 0.66], env.color("Danger"), s * 0.25);
-        call(&mut sign, "outline", &[thick]);
-        c.push(sign);
-        c.push(bar(&format!("Slash{k}"), [x - s * 0.17, -s * 0.83], [x + s * 0.17, -s * 0.49], thick, env.color("Danger")));
-    }
-    frame("Bans", c)
-}
-
 /// Attack policy: you on the left, three opponents on the right, your
 /// attack to whom the policy picks: the one attacked least (the others
 /// marked), the one who attacked you last, or the top score.
@@ -760,4 +667,29 @@ pub fn policy(env: &Env, [w, h]: [f32; 2], kind: usize) -> Actor {
     }
     c.push(arrow("Yours", [me[0] + s * 0.7, -s * 0.1], [w * 0.3 - s * 0.6, ys[target]], thick * 1.3, violet));
     frame("Policy", c)
+}
+
+/// Repeats: five stages' songs as letters, by the rule: repeats anywhere,
+/// never twice in a row, or each once in a match.
+pub fn repeats(env: &Env, [w, h]: [f32; 2], kind: usize) -> Actor {
+    let order: [&str; 5] = match kind {
+        0 => ["A", "B", "B", "A", "C"],
+        1 => ["A", "B", "A", "C", "B"],
+        _ => ["A", "B", "C", "D", "E"],
+    };
+    let n = order.len();
+    let gap = w * 0.03;
+    let cell = ((w * 0.86 - gap * (n - 1) as f32) / n as f32).min(h * 0.6);
+    let mut c = Vec::new();
+    for (k, letter) in order.iter().enumerate() {
+        let x = (k as f32 - (n as f32 - 1.0) / 2.0) * (cell + gap);
+        let again = order[..k].contains(letter);
+        let color = if again { env.color("Gold") } else { env.color("Secondary") };
+        c.push(piece(&format!("Stage{k}"), [cell, cell], [x, 0.0], alpha(color, 0.3), cell * 0.16));
+        c.extend(ring(&format!("Edge{k}"), [cell, cell], [x, 0.0], 1.4, color));
+        let mut t = env.text(&format!("Song{k}"), &ddi_l10n::UiText::data(letter), cell * 0.5, 700, "Text");
+        call(&mut t, "xy", &[x, 0.0]);
+        c.push(t);
+    }
+    frame("Repeats", c)
 }
