@@ -1344,34 +1344,28 @@ impl GameLoop {
 
     /// The debug overlay's text.
     fn debug_text(&self, host_now: HostTime) -> String {
-        let mut text = format!(
-            "{} · {:.0} fps · worst {:.1} ms · {}×{}",
+        let mut text = ddi_ui::debug_overlay::frames_line(
             self.backend_name(),
             self.view.fps.fps,
             self.view.fps.worst_last,
-            self.gfx.size().0,
-            self.gfx.size().1
+            [self.gfx.size().0, self.gfx.size().1],
         );
         if let Some(s) = &self.session {
             let p = &s.player;
             let clock = p.clock();
             let r = p.results_brief();
-            let last = s
-                .last_delta
-                .map(|d| format!("{:+.1}", d * 1000.0))
-                .unwrap_or_else(|| "—".into());
-            text.push_str(&format!(
-                "\nsong {:.2} s · frame {:.1} ms · out-latency {:.1} ms · drift {:+.1} ms\nerror: last {} ms · mean {:+.1} ms · σ {:.1} ms · fast/slow {}/{}",
-                clock.heard_now(host_now),
-                s.frame_interval() * 1000.0,
-                clock.output_latency() * 1000.0,
-                clock.drift().unwrap_or(0.0) * 1000.0,
-                last,
-                r.mean_delta * 1000.0,
-                r.stddev_delta * 1000.0,
-                r.fast,
-                r.slow
-            ));
+            text.push('\n');
+            text.push_str(&ddi_ui::debug_overlay::play_lines(&ddi_ui::debug_overlay::PlayFacts {
+                song: clock.heard_now(host_now),
+                frame_ms: s.frame_interval() * 1000.0,
+                latency_ms: clock.output_latency() * 1000.0,
+                drift_ms: clock.drift().unwrap_or(0.0) * 1000.0,
+                last_ms: s.last_delta.map(|d| d * 1000.0),
+                mean_ms: r.mean_delta * 1000.0,
+                sigma_ms: r.stddev_delta * 1000.0,
+                fast: r.fast,
+                slow: r.slow,
+            }));
         }
         let movies = &self.view.movies;
         if movies.module_status().is_some() || movies.stats().decoded > 0 {
@@ -1426,11 +1420,8 @@ impl GameLoop {
             }
         }
         if let Some(d) = self.session.as_ref().and_then(|s| s.devices.as_ref()) {
-            text.push_str(&format!(
-                "\naudio: {} · display: {}",
-                d.audio.label(),
-                d.display.label()
-            ));
+            text.push('\n');
+            text.push_str(&ddi_ui::debug_overlay::devices_line(&d.audio.label(), &d.display.label()));
         }
         text
     }

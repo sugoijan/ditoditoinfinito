@@ -22,6 +22,7 @@
 
 pub mod back_stack;
 pub mod cursor;
+pub mod debug_overlay;
 pub mod dev;
 pub mod dev_widgets;
 pub mod event;

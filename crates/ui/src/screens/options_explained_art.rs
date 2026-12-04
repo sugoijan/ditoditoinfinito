@@ -396,35 +396,6 @@ fn emote(name: &str, s: f32, at: [f32; 2], color: [f32; 4], round: bool) -> Vec<
     ]
 }
 
-/// The chat behind the lanes during play: nothing, its emotes, or its
-/// emotes and messages.
-pub fn chat(env: &Env, [w, h]: [f32; 2], kind: usize) -> Actor {
-    let mut c = vec![piece("Ground", [w, h], [0.0, 0.0], env.color("Play.Field"), 6.0)];
-    let fw = w * 0.36;
-    let s = (h * 0.13).min(w * 0.07);
-    if kind >= 1 {
-        let colors = ["Gold", "Accent", "Graph.Line", "Attack.Line", "Gold"];
-        for (k, (x, y)) in [(-0.38f32, -0.3f32), (0.3, -0.12), (-0.2, 0.28), (0.4, 0.3), (0.02, 0.08)].into_iter().enumerate() {
-            c.extend(emote(&format!("Emote{k}"), s, [w * x, h * y], env.color(colors[k]), k % 2 == 0));
-        }
-    }
-    if kind >= 2 {
-        let line = (h * 0.055).max(3.0);
-        for (k, (x, y, len)) in [(-0.22f32, -0.08f32, 0.36f32), (0.18, 0.1, 0.42), (-0.1, 0.42, 0.3)].into_iter().enumerate() {
-            let x0 = w * x - w * len / 2.0;
-            c.push(piece(&format!("Name{k}"), [w * 0.08, line], [x0 + w * 0.04, h * y], alpha(env.color("Accent"), 0.8), line / 2.0));
-            c.push(piece(&format!("Text{k}"), [w * (len - 0.1), line], [x0 + w * 0.1 + w * (len - 0.1) / 2.0, h * y], alpha(env.color("Text"), 0.6), line / 2.0));
-        }
-    }
-    // The lanes over it, the chat behind them.
-    c.push(piece("Lanes", [fw, h], [0.0, 0.0], alpha(env.color("Ground"), 0.78), 0.0));
-    for l in 0..4 {
-        let x = -fw / 2.0 + (l as f32 + 0.5) * fw / 4.0;
-        c.extend(ring(&format!("Target{l}"), [fw * 0.18, fw * 0.18], [x, -h * 0.36], 1.0, env.color("Secondary")));
-    }
-    frame("Chat", c)
-}
-
 /// Emotes from: one provider's emotes, or four providers'.
 pub fn emotes(env: &Env, [w, h]: [f32; 2], others: bool) -> Actor {
     let s = (h * 0.3).min(w * 0.16);

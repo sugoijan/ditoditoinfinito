@@ -313,13 +313,15 @@ const ROWS: &[Row] = &[
     },
     Row {
         key: "rule.twitch_chat",
-        size: WIDE,
+        size: ([352.0, 198.0], 3),
         says: Says::Each(&[
             m::explain_host_chat_off,
             m::explain_host_chat_emotes,
             m::explain_host_chat_messages,
         ]),
-        draws: Draws::Each(|i| Rc::new(move |env, size, _| art::chat(env, size, i))),
+        // A room's stage with its chat behind it (round PX-I), as Twitch
+        // chat in rooms draws it.
+        draws: Draws::Scene(Liveness::Focused),
     },
     Row {
         key: "rule.policy",

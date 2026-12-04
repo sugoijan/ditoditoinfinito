@@ -102,11 +102,7 @@ impl PlaySession {
 
     /// Audio state for the debug overlay (see [`WebAudio::status_line`]).
     pub(crate) fn audio_status(&self) -> String {
-        format!(
-            "{} · volume {:.2}",
-            self.core.audio().status_line(),
-            self.core.volume()
-        )
+        self.core.audio().status_line(self.core.volume())
     }
 
     /// Builds the session and schedules the start on the audio clock.

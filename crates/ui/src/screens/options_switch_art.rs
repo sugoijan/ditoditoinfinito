@@ -2,10 +2,10 @@
 //! section 24): every On/Off row at either level draws the thing it adds,
 //! as `super::options_cards_art`'s first nine do, for its On/Off chooser's
 //! tiles and its card alike. Each fills `size` around its middle, in the
-//! look's colors, with no words; `on` matters only to a drawing of two
-//! sides (Play or watch). The rows about what a play looks like are a
-//! scene the game draws since round PX-A (`super::options_scenes`): their
-//! drawings went.
+//! look's colors, with no words. The rows about what a play looks like
+//! are a scene the game draws since round PX-A (`super::options_scenes`):
+//! their drawings went, and Play or watch's and Debug overlay's in round
+//! PX-I.
 
 use ddi_actor::Actor;
 
@@ -13,36 +13,6 @@ use super::Env;
 use super::frame;
 use super::options_cards_art::{alpha, bar, piece, ring};
 use crate::screen::Cx;
-
-/// An arrow of Single's lane `lane` (Left, Down, Up, Right), `s` across at
-/// `at`: the game's own outline, as the touch controls and the start
-/// menu's rain draw it.
-pub fn arrow(lane: usize, s: f32, at: [f32; 2], color: [f32; 4], cx: &mut Cx) -> Actor {
-    let layout = ddi_chart::Layout::dance_single();
-    let texture = cx.texture(crate::touch_controls::glyphs::SOURCE, 256.0);
-    let mut a = match crate::touch_controls::glyph(&layout, lane) {
-        Some(g) => super::prompt_controls::glyph_sprite(g, texture, s, color),
-        None => piece("", [s * 0.8, s * 0.8], [0.0, 0.0], color, s * 0.18),
-    };
-    crate::look::call(&mut a, "xy", &at);
-    a
-}
-
-/// A small field (`lanes` lanes `w` wide) at `at`, its targets at its top.
-fn mini_field(name: &str, env: &Env, [w, h]: [f32; 2], at: [f32; 2]) -> Vec<Actor> {
-    let mut c = ring(name, [w, h], at, 1.2, env.color("Line2"));
-    let lane = w / 4.0;
-    for l in 0..4 {
-        c.push(piece(
-            &format!("{name}.T{l}"),
-            [lane * 0.6, lane * 0.6],
-            [at[0] - w / 2.0 + (l as f32 + 0.5) * lane, at[1] - h / 2.0 + lane * 0.6],
-            env.color("Secondary"),
-            lane * 0.12,
-        ));
-    }
-    c
-}
 
 /// Joining during a match: the stages in a row, those played filled, and
 /// a person coming in at the next one.
@@ -73,38 +43,6 @@ pub fn mid_match(env: &Env, [w, h]: [f32; 2], _on: bool, _cx: &mut Cx) -> Actor 
     c.push(bar("ArrowL", [x - s * 0.18, tip[1] - s * 0.18], tip, thick, env.color("Accent")));
     c.push(bar("ArrowR", [x + s * 0.18, tip[1] - s * 0.18], tip, thick, env.color("Accent")));
     frame("MidMatch", c)
-}
-
-/// Play or watch: your own field with its notes (Play), or an eye over
-/// the others' fields (Watch).
-pub fn intent(env: &Env, [w, h]: [f32; 2], play: bool, _cx: &mut Cx) -> Actor {
-    let mut c = Vec::new();
-    if play {
-        let fw = w * 0.86;
-        let lane = fw / 4.0;
-        let s = (lane * 0.9).min(h * 0.22);
-        for l in 0..4 {
-            let x = -fw / 2.0 + (l as f32 + 0.5) * lane;
-            c.push(arrow(l, s, [x, -h / 2.0 + s * 0.62], alpha(env.color("Secondary"), 0.6), _cx));
-        }
-        for (k, (l, y)) in [(0usize, -0.04), (3, 0.14), (1, 0.32)].into_iter().enumerate() {
-            let x = -fw / 2.0 + (l as f32 + 0.5) * lane;
-            let color = env.color(if k == 0 { "Accent" } else { "Text" });
-            c.push(arrow(l, s, [x, h * y], color, _cx));
-        }
-        return frame("Play", c);
-    }
-    // The others' fields, small, under an eye.
-    for k in 0..3 {
-        let x = (k as f32 - 1.0) * w * 0.3;
-        c.extend(mini_field(&format!("Field{k}"), env, [w * 0.24, h * 0.42], [x, h * 0.22]));
-    }
-    let eye = [w * 0.42, h * 0.24];
-    let ey = -h * 0.26;
-    c.extend(ring("Eye", eye, [0.0, ey], (h * 0.025).max(1.4), env.color("Text")));
-    let pupil = eye[1] * 0.62;
-    c.push(piece("Pupil", [pupil, pupil], [0.0, ey], env.color("Accent"), pupil / 2.0));
-    frame("Watch", c)
 }
 
 /// Where a controller is read along [`fast_poll`]'s time, in shares of
@@ -170,29 +108,6 @@ pub fn chat_names(env: &Env, [w, h]: [f32; 2], _on: bool, _cx: &mut Cx) -> Actor
         c.push(piece(&format!("Text{k}"), [w * text, line], [tx + w * text / 2.0, y], alpha(env.color("Text"), 0.8), line / 2.0));
     }
     frame("ChatNames", c)
-}
-
-/// The debug overlay: a box in the corner, lines of numbers and a graph
-/// of frame times.
-pub fn debug(env: &Env, [w, h]: [f32; 2], _on: bool, _cx: &mut Cx) -> Actor {
-    let bw = w * 0.84;
-    let bh = h * 0.72;
-    let mut c = vec![piece("Box", [bw, bh], [0.0, 0.0], alpha(env.color("Plate2"), 0.9), 3.0)];
-    let line = (h * 0.045).max(2.0);
-    for (k, share) in [0.6f32, 0.45, 0.7].into_iter().enumerate() {
-        let y = -bh * 0.36 + k as f32 * line * 2.2;
-        c.push(piece(&format!("Line{k}"), [bw * share, line], [-bw * 0.42 + bw * share / 2.0, y], env.color("Secondary"), 1.0));
-    }
-    let n = 14;
-    let base = bh * 0.38;
-    for k in 0..n {
-        let tall = [0.3f32, 0.32, 0.28, 0.3, 0.6, 0.31, 0.29, 0.3, 0.33, 0.3, 0.28, 0.45, 0.3, 0.29][k];
-        let bh2 = bh * 0.4 * tall;
-        let x = -bw * 0.42 + k as f32 * bw * 0.84 / (n - 1) as f32;
-        let color = if tall > 0.4 { env.color("Danger") } else { env.color("Accent") };
-        c.push(piece(&format!("Frame{k}"), [bw * 0.04, bh2], [x, base - bh2 / 2.0], color, 0.0));
-    }
-    frame("Debug", c)
 }
 
 /// The announcer's coarse words: a speech bubble with marks in it.

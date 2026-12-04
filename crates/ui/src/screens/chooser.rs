@@ -269,14 +269,16 @@ impl StillPicture {
     /// This picture asked of the shell as `source`, `size` pixels big,
     /// drawn `live` too.
     pub fn request(self, source: String, size: [u32; 2], live: bool) -> Still {
-        // A pair is drawn once, never live.
+        // A pair is drawn once, never live; nor a part of a screen (round
+        // PX-I, `Scene::part`).
         let beside = self.beside.map(|b| Box::new(b.request(String::new(), size, false)));
+        let part = self.scene.as_ref().is_some_and(|s| s.part.is_some());
         Still {
             source,
             settings: self.settings,
             phrase: self.phrase,
             size,
-            live: live && beside.is_none(),
+            live: live && beside.is_none() && !part,
             generated: self.generated,
             scene: self.scene,
             beside,

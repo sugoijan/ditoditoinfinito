@@ -163,21 +163,18 @@ impl WebAudio {
 
     /// One line for the debug overlay: context state, sample rate, master
     /// gain and the peak output level right now, so "no sound" can be told
-    /// apart into "the game outputs nothing" and "the output goes nowhere".
-    pub(crate) fn status_line(&self) -> String {
+    /// apart into "the game outputs nothing" and "the output goes nowhere";
+    /// then the play's `volume` (`ddi_ui::debug_overlay::audio_line`).
+    pub(crate) fn status_line(&self, volume: f32) -> String {
         let mut samples = vec![0.0f32; ANALYSER_SIZE];
         self.analyser.get_float_time_domain_data(&mut samples);
         let peak = samples.iter().fold(0.0f32, |m, v| m.max(v.abs()));
-        let level = if peak > 0.0 {
-            format!("{:.1} dBFS", 20.0 * peak.log10())
-        } else {
-            "silent".into()
-        };
-        format!(
-            "audio: {:?} · {} Hz · master {:.2} · output peak {level}",
-            self.ctx.state(),
+        ddi_ui::debug_overlay::audio_line(
+            &format!("{:?}", self.ctx.state()),
             self.ctx.sample_rate(),
-            self.master.gain().value()
+            self.master.gain().value(),
+            (peak > 0.0).then(|| 20.0 * peak.log10()),
+            volume,
         )
     }
 

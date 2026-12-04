@@ -31,6 +31,7 @@
 //! | Assist clap, Mine sound | rows hit on the beat; a mine stepped on | the field (and the HUD) | both |
 //! | Dancing hand (round PX-C) | a stream hit on time, the hand playing it in its frame | the whole screen over a mock background | both |
 //! | Dancing hand in Battle | the same, the hand behind the field, four opponents' fields beside it | the whole screen | both |
+//! | Debug overlay (round PX-I) | Field position's stream, the web's overlay over its lower left corner (On) or nothing (Off) | the screen's lower left quarter | stills |
 //!
 //! Field + hand layout's tiles and the hand frame's dials are the same
 //! scene with the hand ([`hand_screen`]; `super::options_pictures`,
@@ -76,6 +77,10 @@ const SWITCHES: &[(&str, [f32; 2])] = &[
     ("convert_pump_single", super::options_versions::PICTURE),
     ("convert_five_keys", super::options_versions::PICTURE),
     ("rule.attacks", STAGE),
+    // Play or watch (round PX-I): the stage played or watched.
+    ("rule.intent", STAGE),
+    // Debug overlay (round PX-I): the screen's corner where it stands.
+    ("debug", SCREEN),
 ];
 
 /// A whole screen's picture (16:9).
@@ -132,6 +137,11 @@ pub fn switch(model: &OptionsModel, id: &str, on: bool) -> Option<Picture> {
         let (settings, scene) = super::options_battle::attacks(model, id, on);
         return Some(StillPicture::scene(settings, scene, None));
     }
+    // Play or watch (round PX-I): Watch its second value.
+    if super::options_room::rule_key(id) == "rule.intent" {
+        let (settings, scene) = super::options_battle::intent(model, id, on);
+        return Some(StillPicture::scene(settings, scene, None));
+    }
     let mut settings = model.preview_settings_with(id, usize::from(on));
     if super::options_room::rule_key(id) == "rule.boos" {
         // A room's Boos (round PX-F): Boos' own scene under the match's
@@ -162,10 +172,87 @@ pub fn switch(model: &OptionsModel, id: &str, on: bool) -> Option<Picture> {
     // receptor.
     match &*super::options_room::rule_key(id) {
         "receptor_snap" => Some(StillPicture::scene(settings, scene, Some(snap_mark()))),
+        "debug" => {
+            let over = on.then(|| debug_overlay(&scene, volume));
+            Some(StillPicture::scene(settings, scene, over))
+        }
         "ddi.boos" | "rule.boos" => Some(pressed(settings, scene, 3)),
         "danoni.excessive" => Some(pressed(settings, scene, 2)),
         _ => Some(StillPicture::scene(settings, scene, None)),
     }
+}
+
+/// The part of the play's screen Debug overlay's tiles show (round
+/// PX-I): its lower left quarter, where the overlay stands, the field's
+/// left lanes beside it, so that its text reads at a tile's size.
+pub const DEBUG_PART: [f32; 4] = [0.0, 0.5, 0.5, 1.0];
+
+/// The web's debug overlay over a [`DEBUG_PART`] of a play's screen 720
+/// pixels tall (round PX-I), as its page draws it (`site/styles.css`'s
+/// `.debug-hud`: 12 px from the left and 8 from the bottom, 12 px
+/// monospace text a line of 16.8, white at three quarters over black at
+/// 0.35, 4.8 and 8 px of padding, corners of 6), its lines by the
+/// overlay's own formatting (`crate::debug_overlay`): the scene's song
+/// second at its moment and the player's volume as they are; the rest a
+/// plausible play's on a 1280×720 window (WebGPU, 60 frames a second,
+/// a 48 kHz output), fixed, since no play runs.
+fn debug_overlay(scene: &Scene, volume: f32) -> DrawFn {
+    use crate::debug_overlay as d;
+    let song = scene.moment as f64 / B as f64 * 60.0 / scene.bpm;
+    let text = [
+        d::frames_line("WebGPU", 60.0, 17.4, [1280, 720]),
+        d::play_lines(&d::PlayFacts {
+            song,
+            frame_ms: 16.7,
+            latency_ms: 21.3,
+            drift_ms: 0.2,
+            last_ms: Some(-4.0),
+            mean_ms: 1.6,
+            sigma_ms: 9.2,
+            fast: 14,
+            slow: 11,
+        }),
+        d::audio_line("Running", 48000.0, 1.0, Some(-9.8), volume),
+        d::devices_line("48 kHz · ~21 ms output latency (wired/built-in?)", "1280×720 (1×), ~60 Hz"),
+    ]
+    .join("\n");
+    std::rc::Rc::new(move |env, [w, h], _| {
+        // A developer's numbers, English as the overlay's (data).
+        let lines: Vec<String> = text.lines().map(|l| String::from(ddi_l10n::UiText::data(l))).collect();
+        let [l, t, r, b] = DEBUG_PART;
+        // Screen pixels to the tile's: the screen 720 tall.
+        let u = h / (b - t) / 720.0;
+        let x = |sx: f32| -w / 2.0 + (sx * u - l * w / (r - l));
+        let y = |sy: f32| -h / 2.0 + (sy * u - t * h / (b - t));
+        let (font, line, pad) = (12.0 * u, 16.8 * u, [8.0 * u, 4.8 * u]);
+        // Iosevka Term's advance is half an em.
+        let most = lines.iter().map(|l| l.chars().count()).max().unwrap_or(0) as f32;
+        let bw = most * font * 0.5 + 2.0 * pad[0];
+        let bh = lines.len() as f32 * line + 2.0 * pad[1];
+        let (left, bottom) = (x(12.0), y(720.0 - 8.0));
+        let mut c = vec![super::options_cards_art::piece(
+            "Box",
+            [bw, bh],
+            [left + bw / 2.0, bottom - bh / 2.0],
+            [0.0, 0.0, 0.0, 0.35],
+            6.0 * u,
+        )];
+        let ink = [1.0, 1.0, 1.0, 0.75];
+        for (k, text) in lines.iter().enumerate() {
+            let mut a = crate::look::text_weighted(
+                &crate::look::font_for(&*env.look, "Text"),
+                400,
+                &format!("Line{k}"),
+                text,
+                font,
+                ink,
+            );
+            crate::look::call(&mut a, "xy", &[left + pad[0], bottom - bh + pad[1] + (k as f32 + 0.5) * line]);
+            crate::look::call(&mut a, "halign", &[0.0]);
+            c.push(a);
+        }
+        super::frame("Debug", c)
+    })
 }
 
 /// `scene` in `settings`, its stray press on lane `lane` marked round
@@ -289,6 +376,16 @@ pub fn scene_of(id: &str, mut s: Settings) -> Option<(Settings, Scene)> {
             s.field_filter = s.field_filter.max(0.8);
             s.bg_brightness = s.bg_brightness.max(0.8);
             stream_scene(Framing::Screen)
+        }
+        // Debug overlay (round PX-I): Field position's play screen, its
+        // lower left corner where the web's overlay stands; both sides the
+        // same picture, the overlay drawn over On's.
+        "debug" => {
+            s.field_filter = s.field_filter.max(0.8);
+            s.bg_brightness = s.bg_brightness.max(0.8);
+            let mut sc = stream_scene(Framing::Screen);
+            sc.part = Some(DEBUG_PART);
+            sc
         }
         "ghost" => {
             let mut sc = stream_scene(Framing::Field {
@@ -791,6 +888,9 @@ pub fn explained(model: &OptionsModel, id: &str, n: usize, wanted: impl Fn(usize
             let (s, scene) = match &*super::options_room::rule_key(id) {
                 "rule.easiest" => super::options_battle::life_out(model, id, i),
                 "twitch_chat" => super::options_battle::chat(at(id, i)),
+                // Show my Twitch chat (round PX-I): the same stage at the
+                // level the room allows.
+                "rule.twitch_chat" => super::options_battle::host_chat(model, i),
                 _ => scene_of(id, at(id, i))?,
             };
             // Excessive's early press's ring round its receptor.
@@ -820,11 +920,31 @@ mod tests {
         OptionsModel::new(settings, World::default())
     }
 
+    /// Debug overlay (round PX-I): both sides the one play's screen cut
+    /// to its lower left quarter, a still; On the overlay over it.
+    #[test]
+    fn debug_overlay_s_sides_are_one_screen_with_and_without_it() {
+        let m = model(Settings::default());
+        let side = |on| match switch(&m, "debug", on) {
+            Some(Picture::Still(p)) => *p,
+            _ => panic!("a still"),
+        };
+        let (off, on) = (side(false), side(true));
+        assert_eq!(off.scene, on.scene);
+        let scene = on.scene.clone().unwrap();
+        assert_eq!(scene.part, Some(DEBUG_PART));
+        assert_eq!(scene.framing, Framing::Screen);
+        assert!(off.over.is_none() && on.over.is_some());
+        // Never live: drawn whole, then cut.
+        assert!(!on.request("debug".into(), [400, 225], true).live);
+    }
+
     /// Row `id`'s scene for its value `i` played as the field preview
     /// plays it: its rules from the settings that value gives.
     fn play(m: &OptionsModel, id: &str, i: usize) -> ScenePlay {
         let (s, scene) = match &*super::super::options_room::rule_key(id) {
             "rule.attacks" => super::super::options_battle::attacks(m, id, i == 1),
+            "rule.intent" => super::super::options_battle::intent(m, id, i == 1),
             "rule.easiest" => super::super::options_battle::life_out(m, id, i),
             _ => scene_of(id, m.preview_settings_with(id, i)).expect("a scene"),
         };

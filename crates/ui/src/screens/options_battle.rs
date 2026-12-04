@@ -15,6 +15,8 @@
 //! | Shocks per attack | the same attack as 2, 4, 6 or 8 shocks, placed by the engine's own placement | the dial's |
 //! | Attacks at once | 1, 2, 3 or five attacks standing, the warning with those behind it, their shocks one section after another | the dial's |
 //! | Twitch chat in rooms | a small room's stage, the room's chat behind it: none, its emotes, or its messages | the focused one |
+//! | Play or watch (This room) | a small stage at one moment: played, the player's field among the opponents'; or watched, the same opponents' fields in a spectator's grid | both |
+//! | Show my Twitch chat (When you host, This room) | Twitch chat in rooms' stage at the level the room allows | the focused one |
 //! | When life runs out | the life running out: failed and playing on, or the field out of the stage; under Adaptive charts after a step down to the easiest chart | the focused one |
 
 use ddi_engine::demo::scene::{
@@ -250,6 +252,21 @@ pub fn attacks(model: &OptionsModel, id: &str, on: bool) -> (Settings, Scene) {
     (s, sc)
 }
 
+/// Play or watch's tile (`room.intent`, round PX-I): one small stage at
+/// one moment, played (the player's field, its gauge and the opponents'
+/// fields at its sides) or watched (the same opponents' fields in a
+/// spectator's grid over the whole screen, the status line's hint), the
+/// power bars where the room's rules have attacks.
+pub fn intent(model: &OptionsModel, id: &str, watch: bool) -> (Settings, Scene) {
+    let s = stage_settings(model.settings.clone());
+    let attacks = super::options_room::rule_now(model, id, "attacks") == 1;
+    let mut sc = stage_of(&s, SMALL, (24, &[]), 8 * B, FROM + 3 * B, attacks);
+    if let Some(b) = &mut sc.battle {
+        b.watched = watch;
+    }
+    (s, sc)
+}
+
 /// The shocks an attack has under the rules row `id` shows.
 fn shocks_of(model: &OptionsModel, id: &str) -> usize {
     let i = super::options_room::rule_now(model, id, "shocks");
@@ -386,6 +403,19 @@ fn step_boundary(s: &Settings, sc: &Scene) -> Option<i64> {
     Some((step.boundary * sc.bpm / 60.0 * B as f64).round() as i64)
 }
 
+/// Show my Twitch chat's tile (`host.twitch_chat`, This room's too;
+/// round PX-I): the stage and moment of Twitch chat in rooms' tiles
+/// ([`chat`]), the chat at the level the room allows (`i`, one of
+/// [`ddi_room::TwitchChat::ALL`]) in this device's style, as a device
+/// that shows all of it shows the room's. Its pictures are Twitch chat
+/// in rooms' of the same level, and share their stills.
+pub fn host_chat(model: &OptionsModel, i: usize) -> (Settings, Scene) {
+    let level = ddi_room::TwitchChat::ALL.get(i).copied().unwrap_or_default();
+    let mut s = model.settings.clone();
+    s.twitch_chat = crate::state::twitch::level_of(level);
+    chat(s)
+}
+
 /// The opponents of the chat's stage: a small room's, so that the chat
 /// behind the fields reads.
 const CHAT_OPPONENTS: u8 = 3;
@@ -419,6 +449,44 @@ mod tests {
 
     fn shocks(sc: &Scene) -> Vec<Vec<(i64, u8)>> {
         sc.battle.as_ref().map_or_else(Vec::new, |b| b.attacks.iter().map(|a| a.shocks.clone()).collect())
+    }
+
+    /// Play or watch (round PX-I): one stage at one moment, played or
+    /// watched, nothing else different.
+    #[test]
+    fn play_or_watch_is_one_stage_played_or_watched() {
+        let m = model(Settings::default());
+        let (s, play) = intent(&m, "room.intent", false);
+        let (s2, watch) = intent(&m, "room.intent", true);
+        assert_eq!(s, s2);
+        assert_eq!(play.opponents, SMALL);
+        assert!(!play.battle.as_ref().unwrap().watched);
+        assert!(watch.battle.as_ref().unwrap().watched);
+        let mut same = watch.clone();
+        same.battle.as_mut().unwrap().watched = false;
+        assert_eq!(same, play, "the same stage and moment");
+        // The room's attacks: the power bars.
+        assert!(play.battle.as_ref().unwrap().power.is_some());
+    }
+
+    /// Show my Twitch chat (round PX-I): Twitch chat in rooms' stage and
+    /// moment at the level the room allows, the same picture (so the same
+    /// still) as that row's tile of the level.
+    #[test]
+    fn show_my_chat_is_the_chat_tile_at_the_room_s_level() {
+        let m = model(Settings::default());
+        for (i, level) in [ddi_chat::Level::Off, ddi_chat::Level::Emotes, ddi_chat::Level::Messages]
+            .into_iter()
+            .enumerate()
+        {
+            let mine = host_chat(&m, i);
+            let theirs = chat(Settings {
+                twitch_chat: level,
+                ..m.settings.clone()
+            });
+            assert_eq!(mine, theirs, "{level:?}");
+            assert!(mine.1.chat);
+        }
     }
 
     /// The same stage at the same moment, its opponents every one a field
