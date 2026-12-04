@@ -91,7 +91,7 @@ pub struct Scene {
 /// A Battle stage round a scene's play ([`Scene::battle`]), described
 /// rather than run: no room, no ledger, nothing judged but the scene's own
 /// play. Presentation only.
-#[derive(Clone, Debug, Default, PartialEq)]
+#[derive(Clone, Default, PartialEq)]
 pub struct SceneBattle {
     /// The opponents' fields ([`Scene::opponents`] of them) shown eight at
     /// most, with the ladder's strip of everyone's life (Settings' "Up to
@@ -123,6 +123,63 @@ pub struct SceneBattle {
     /// own (no HUD, no bar), the status line its hint; the scene's own
     /// play is played and not drawn.
     pub watched: bool,
+    /// The player's own attacks and the policy that sends them (round
+    /// PX-K, Targeting's pictures); `None`: none sent, the policy as a
+    /// stage starts.
+    pub sending: Option<SceneSending>,
+}
+
+impl std::fmt::Debug for SceneBattle {
+    /// As derived, `sending` only where there is one: the debug text of
+    /// every stage without it (which records keep) unchanged.
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let mut d = f.debug_struct("SceneBattle");
+        d.field("up_to_eight", &self.up_to_eight)
+            .field("others", &self.others)
+            .field("power", &self.power)
+            .field("attacks", &self.attacks)
+            .field("life_out", &self.life_out)
+            .field("chart", &self.chart)
+            .field("easier", &self.easier)
+            .field("watched", &self.watched);
+        if let Some(sending) = &self.sending {
+            d.field("sending", sending);
+        }
+        d.finish()
+    }
+}
+
+/// The player's own attacks in a scene ([`SceneBattle::sending`]): the
+/// attack policy the stage shows under the gauge (a `ddi_session`
+/// policy's code: 0 Spread, 1 Retaliate, 2 Top score), the attacks sent
+/// in order, and the opponents' scores where the scene names them.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct SceneSending {
+    pub policy: u8,
+    pub sent: Vec<SceneSent>,
+    /// The opponents' scores by seat, each a share of the most a chart
+    /// gives (empty: the stage's own).
+    pub scores: Vec<f64>,
+}
+
+/// An attack the player sent ([`SceneSending::sent`]): to `to`, launched
+/// at tick `at` (its line from then), over at tick `clear` (the
+/// recipient outlined until then).
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct SceneSent {
+    pub to: SceneTo,
+    pub at: i64,
+    pub clear: i64,
+}
+
+/// Whom a sent attack goes to ([`SceneSent::to`]).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum SceneTo {
+    /// The opponent in seat `.0`.
+    Seat(u8),
+    /// Whoever sent the attack against the player numbered `.0` in
+    /// [`SceneBattle::attacks`] (an answer to it).
+    SenderOf(usize),
 }
 
 /// An attack against the player in a scene ([`SceneBattle::attacks`]):

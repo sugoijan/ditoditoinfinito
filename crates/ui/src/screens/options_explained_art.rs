@@ -628,47 +628,6 @@ pub fn choice(env: &Env, [w, h]: [f32; 2], group: bool) -> Actor {
     frame("Choice", c)
 }
 
-/// Attack policy: you on the left, three opponents on the right, your
-/// attack to whom the policy picks: the one attacked least (the others
-/// marked), the one who attacked you last, or the top score.
-pub fn policy(env: &Env, [w, h]: [f32; 2], kind: usize) -> Actor {
-    let s = (h * 0.24).min(w * 0.12);
-    let mut c = Vec::new();
-    let me = [-w * 0.36, 0.0];
-    c.extend(person("You", s * 1.2, me, env.color("Accent")));
-    let violet = env.color("Attack.Line");
-    let thick = (s * 0.08).max(1.5);
-    let ys = [-h * 0.32, 0.0, h * 0.32];
-    let target = match kind {
-        0 => 1,
-        1 => 2,
-        _ => 0,
-    };
-    for (k, &y) in ys.iter().enumerate() {
-        let at = [w * 0.3, y];
-        let color = if kind == 2 && k == 0 { env.color("Gold") } else { env.color("Secondary") };
-        c.extend(person(&format!("Rival{k}"), s, at, color));
-        match kind {
-            // Spread: the others already attacked (their marks).
-            0 if k != target => {
-                c.push(piece(&format!("Taken{k}"), [s * 0.3, s * 0.3], [at[0] + s * 0.6, y - s * 0.3], violet, s * 0.06));
-            }
-            // Top score: a bar a score, the top one longest.
-            2 => {
-                let len = s * [1.4, 0.9, 0.6][k];
-                c.push(piece(&format!("Score{k}"), [len, s * 0.16], [at[0] + s * 0.5 + len / 2.0, y], alpha(color, 0.7), 1.0));
-            }
-            _ => {}
-        }
-    }
-    if kind == 1 {
-        // Their attack on you, then yours back.
-        c.push(arrow("Theirs", [w * 0.22, ys[2] + s * 0.3], [me[0] + s * 0.7, s * 0.4], thick, alpha(violet, 0.4)));
-    }
-    c.push(arrow("Yours", [me[0] + s * 0.7, -s * 0.1], [w * 0.3 - s * 0.6, ys[target]], thick * 1.3, violet));
-    frame("Policy", c)
-}
-
 /// Repeats: five stages' songs as letters, by the rule: repeats anywhere,
 /// never twice in a row, or each once in a match.
 pub fn repeats(env: &Env, [w, h]: [f32; 2], kind: usize) -> Actor {

@@ -17,10 +17,12 @@
 //! | Twitch chat in rooms | a small room's stage, the room's chat behind it: none, its emotes, or its messages | the focused one |
 //! | Play or watch (This room) | a small stage at one moment: played, the player's field among the opponents'; or watched, the same opponents' fields in a spectator's grid | both |
 //! | Show my Twitch chat (When you host, This room) | Twitch chat in rooms' stage at the level the room allows | the focused one |
+//! | Targeting (When you host, This room) | the player's own attack launched, its line to the opponent the policy chose: Spread the one with none of the player's still to come, Retaliate whoever just attacked them, Top score the plainly highest score | the focused one |
 //! | When life runs out | the life running out: failed and playing on, or the field out of the stage; under Adaptive charts after a step down to the easiest chart | the focused one |
 
 use ddi_engine::demo::scene::{
-    BEAT as B, Framing, Scene, SceneAttack, SceneBattle, SceneKind, SceneLifeOut, SceneNote,
+    BEAT as B, Framing, Scene, SceneAttack, SceneBattle, SceneKind, SceneLifeOut, SceneNote, SceneSending,
+    SceneSent, SceneTo,
 };
 
 use super::chooser::{Picture, StillPicture};
@@ -263,6 +265,67 @@ pub fn intent(model: &OptionsModel, id: &str, watch: bool) -> (Settings, Scene) 
     let mut sc = stage_of(&s, SMALL, (24, &[]), 8 * B, FROM + 3 * B, attacks);
     if let Some(b) = &mut sc.battle {
         b.watched = watch;
+    }
+    (s, sc)
+}
+
+/// Targeting's tile for policy `i` (`Targeting::ALL`'s order: Spread,
+/// Retaliate, Top score; round PX-K), on the attack scenes' small stage:
+/// the player's attack launched a moment before the still, its line from
+/// the player's field to the recipient's as a stage draws it (the pulse
+/// half way), the recipient outlined, the policy's word under the gauge,
+/// the power bar just spent. Whom it goes to is what the policy chose:
+/// Spread, the one opponent with no attack of the player's still to come
+/// (the three others outlined by theirs, their lines gone); Retaliate,
+/// whoever just attacked the player (that attack's line, its warning and
+/// its shocks on their way); Top score, the opponent whose score is
+/// plainly the highest.
+pub fn policy(model: &OptionsModel, i: usize) -> (Settings, Scene) {
+    let s = stage_settings(model.settings.clone());
+    let mut sc = attack_scene(&s, 1, 4);
+    let incoming = sc.battle.as_ref().map(|b| b.attacks.clone()).unwrap_or_default();
+    let clear = sc.from + sc.length + 4 * B;
+    let now = |to| SceneSent { to, at: SEEN, clear };
+    let (sent, scores, attacks) = match i {
+        // Spread: an attack of the player's still to come on three of
+        // them, sent well before the loop (their lines over), the new one
+        // to the fourth, the first at the left (each policy's tile sends
+        // it to someone else).
+        0 => {
+            let mut sent: Vec<SceneSent> = (1..SMALL)
+                .map(|k| SceneSent {
+                    to: SceneTo::Seat(k),
+                    at: ATTACK_FROM - (8 - 2 * i64::from(k)) * B,
+                    clear,
+                })
+                .collect();
+            sent.push(now(SceneTo::Seat(0)));
+            (sent, Vec::new(), Vec::new())
+        }
+        // Retaliate: the attack against the player, from the last of
+        // them, seen a beat before the answer goes back to its sender.
+        1 => {
+            let mut attacks = incoming;
+            for a in &mut attacks {
+                a.from = 1;
+                a.seen = SEEN - B;
+            }
+            (vec![now(SceneTo::SenderOf(0))], Vec::new(), attacks)
+        }
+        // Top score: one score far above the rest.
+        _ => {
+            let scores = vec![0.52, 0.6, 0.93, 0.57];
+            (vec![now(SceneTo::Seat(2))], scores, Vec::new())
+        }
+    };
+    if let Some(b) = &mut sc.battle {
+        b.power = Some(0.08);
+        b.attacks = attacks;
+        b.sending = Some(SceneSending {
+            policy: i.min(2) as u8,
+            sent,
+            scores,
+        });
     }
     (s, sc)
 }

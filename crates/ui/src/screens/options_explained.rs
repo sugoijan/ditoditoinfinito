@@ -25,8 +25,9 @@
 //! | Room songs ahead | the room's songs, those fetched ahead lit |
 //! | Twitch chat in rooms, Show my Twitch chat | the chat behind the lanes |
 //! | Emotes from | one set of emotes, or four |
-//! | A room's Charts, When life runs out, Points, Song choice, Repeats, Attack policy | what happens, drawn simply (Points from the award table itself) |
+//! | A room's Charts, When life runs out, Points, Song choice, Repeats | what happens, drawn simply (Points from the award table itself) |
 //! | If the host leaves, Who can add songs, When the list is full, Twitch bans | the room's own screens under each value: its players panel, its song list's tabs, status line and rows, the notice someone kept out or left by a closed room gets (round PX-K, `super::options_room_art`) |
+//! | Targeting | the player's attack going where the policy sends it, drawn by the game as a stage draws it (round PX-K, `super::options_battle::policy`) |
 //! | Reduced motion | a menu sliding, or standing |
 //!
 //! Words alone (a diagram would only repeat the sentence): Charts with
@@ -327,9 +328,11 @@ const ROWS: &[Row] = &[
     },
     Row {
         key: "rule.policy",
-        size: WIDE,
+        size: ([352.0, 198.0], 3),
         says: Says::Room,
-        draws: Draws::Each(|i| Rc::new(move |env, size, _| art::policy(env, size, i))),
+        // The player's attack going where the policy sends it, as a
+        // stage draws it (round PX-K).
+        draws: Draws::Scene(Liveness::Focused),
     },
     Row {
         key: "speed_source",

@@ -5216,13 +5216,15 @@ fn the_rooms_screens_draw_as_pinned() {
 /// pop-over saying when they play. Round PX-K moved the same four: the
 /// arrows drawn on Song choice's, If the host leaves', When the list is
 /// full's and the attack policy's cards are one shape
-/// (`options_cards_art::arrow`).
+/// (`options_cards_art::arrow`); and again: the attack policy's card is
+/// a stage the game plays, the player's attack sent where the policy
+/// sends it (`options_battle::policy`).
 const PINNED: [(&str, u64); 11] = [
     ("select", 5436321311824790697),
-    ("settings", 18431751071241506542),
-    ("roster", 11406963292953403420),
-    ("add", 9211196232037567524),
-    ("add-level", 17664638781268595663),
+    ("settings", 2178639500305112366),
+    ("roster", 14750798556985566143),
+    ("add", 7109770894341984513),
+    ("add-level", 12766335762655198597),
     ("players", 7171847764628328067),
     ("standings", 11580427332905264268),
     ("online-select", 11709184829505241454),

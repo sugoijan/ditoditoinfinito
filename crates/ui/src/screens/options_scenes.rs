@@ -891,6 +891,9 @@ pub fn explained(model: &OptionsModel, id: &str, n: usize, wanted: impl Fn(usize
                 // Show my Twitch chat (round PX-I): the same stage at the
                 // level the room allows.
                 "rule.twitch_chat" => super::options_battle::host_chat(model, i),
+                // Targeting (round PX-K): the policy's choice of whom to
+                // attack.
+                "rule.policy" => super::options_battle::policy(model, i),
                 _ => scene_of(id, at(id, i))?,
             };
             // Excessive's early press's ring round its receptor.
@@ -946,6 +949,7 @@ mod tests {
             "rule.attacks" => super::super::options_battle::attacks(m, id, i == 1),
             "rule.intent" => super::super::options_battle::intent(m, id, i == 1),
             "rule.easiest" => super::super::options_battle::life_out(m, id, i),
+            "rule.policy" => super::super::options_battle::policy(m, i),
             _ => scene_of(id, m.preview_settings_with(id, i)).expect("a scene"),
         };
         let layout = scene.layout.clone().unwrap_or_else(|| s.style.clone());

@@ -13,7 +13,7 @@
 
 use ddi_actor::text::TextMeasure;
 use ddi_chart::Layout;
-use ddi_engine::demo::scene::{BEAT, Scene, SceneBattle, SceneLifeOut, ScenePlay};
+use ddi_engine::demo::scene::{BEAT, Scene, SceneBattle, SceneLifeOut, ScenePlay, SceneTo};
 use ddi_engine::frame::Frame;
 use ddi_engine::player::PlayOptions;
 use ddi_engine::rules::RulesetKey;
@@ -100,7 +100,15 @@ pub fn stage(
     }
     let n = usize::from(scene.opponents);
     let most = if battle.up_to_eight { opponents::ROOM_OPPONENTS } else { usize::MAX };
-    let views: Vec<OpponentView> = (0..n).map(|seat| view(seat, attacks)).collect();
+    let mut views: Vec<OpponentView> = (0..n).map(|seat| view(seat, attacks)).collect();
+    // The scores a scene names (Targeting's Top score: the leader's
+    // plainly the highest).
+    if let Some(sending) = &battle.sending {
+        for (v, &score) in views.iter_mut().zip(&sending.scores) {
+            v.score = score;
+            v.sum = Some((score * 7_000_000.0).round() as i64);
+        }
+    }
     let life_now = frame.life;
     let out_now = battle.life_out == Some(SceneLifeOut::Out) && life_now <= 0.0;
     let me = Standing {
@@ -232,15 +240,17 @@ pub fn stage(
         .flat_map(|f| f.slots.iter().filter(|s| !s.left).map(|s| s.seat))
         .filter(|&s| s < n)
         .collect();
-    let link_list: Vec<Link> = standing
+    let sender_of = |i: usize| {
+        let from = usize::from(battle.attacks.get(i)?.from);
+        senders.get(from % senders.len().max(1)).copied()
+    };
+    let mut link_list: Vec<Link> = standing
         .iter()
         .enumerate()
         .filter_map(|(k, &(i, seen, first, clear, _))| {
-            let from = usize::from(battle.attacks[i].from);
-            let seat = *senders.get(from % senders.len().max(1))?;
             Some(Link {
                 attack: i as u32,
-                seat,
+                seat: sender_of(i)?,
                 outgoing: false,
                 shown_from: seen,
                 first,
@@ -249,6 +259,28 @@ pub fn stage(
             })
         })
         .collect();
+    // The player's own attacks (round PX-K): each to its recipient from
+    // its launch, the line a moment, the recipient outlined until it is
+    // over.
+    let sent = battle.sending.iter().flat_map(|s| s.sent.iter().enumerate());
+    for (k, a) in sent.filter(|_| attacks && !watched) {
+        let (at, clear) = (seconds(a.at, bpm), seconds(a.clear, bpm));
+        let seat = match a.to {
+            SceneTo::Seat(seat) => Some(usize::from(seat)).filter(|&s| s < n),
+            SceneTo::SenderOf(i) => sender_of(i),
+        };
+        if let Some(seat) = seat.filter(|_| at <= song && song < clear) {
+            link_list.push(Link {
+                attack: 1000 + k as u32,
+                seat,
+                outgoing: true,
+                shown_from: at,
+                first: at,
+                clear,
+                chained: false,
+            });
+        }
+    }
     let links = match &fields {
         Some(f) => attack_links::shown(
             &link_list,
@@ -323,7 +355,13 @@ pub fn stage(
         own_out,
         chart: chart.filter(|_| !watched),
         waiting: waiting.filter(|_| !watched),
-        policy: (attacks && !watched).then_some(Targeting::Spread),
+        policy: (attacks && !watched).then(|| {
+            battle
+                .sending
+                .as_ref()
+                .and_then(|s| ddi_session::battle::policy_of(s.policy))
+                .unwrap_or(Targeting::Spread)
+        }),
         geo: *geo,
         span,
         ratio,
@@ -461,5 +499,64 @@ mod tests {
             Some(String::from(ddi_l10n::msg::room::watch_hint()))
         );
         assert!(play.shown.as_ref().is_some_and(|s| s.label.is_none()));
+    }
+
+    /// Targeting's tiles (round PX-K), at their stills' moment: the
+    /// player's attack launched a moment before, its line going to the
+    /// opponent the policy chose, the policy's word the tile's. Spread:
+    /// to the one opponent with none of the player's attacks still to
+    /// come, the three others outlined by theirs, their lines over;
+    /// Retaliate: back to whoever sent the attack on its way to the
+    /// player (its line too); Top score: to the opponent whose score is
+    /// the highest by far. Each to another opponent.
+    #[test]
+    fn targeting_s_tiles_send_the_attack_where_each_policy_does() {
+        use ddi_ui::screens::options_model::{OptionsModel, World};
+        use ddi_ui::state::settings::Settings;
+        let model = OptionsModel::new(Settings::default(), World::default());
+        let mut targets = Vec::new();
+        for i in 0..3 {
+            let (settings, sc) = ddi_ui::screens::options_battle::policy(&model, i);
+            let rules = ddi_engine::rules::presets::ddi().key();
+            let options = settings.play_options(None);
+            let mut play = ScenePlay::new(&sc, "dance-single", options, &rules).expect("a play");
+            let frame = play.step(sc.moment_seconds()).frame;
+            let span = 4.0;
+            let geo = FieldGeometry::new(400.0, 300.0, span, false);
+            let battle = sc.battle.clone().expect("a stage");
+            let staged = stage(&sc, &battle, &frame, ("dance-single", options, &rules), [400, 300], &geo, span, false);
+            assert_eq!(staged.policy, ddi_session::battle::policy_of(i as u8), "{i}");
+            let out: Vec<_> = staged.links.iter().filter(|l| l.outgoing).collect();
+            let lined: Vec<_> = out.iter().filter(|l| l.line > 0.0).collect();
+            assert_eq!(lined.len(), 1, "{i}: one line, the attack just sent");
+            let to = lined[0].seat;
+            targets.push(to);
+            assert!(out.iter().all(|l| l.outline > 0.0), "{i}: the recipients outlined");
+            let views: Vec<_> = staged.shown.as_ref().expect("fields").opponents.clone();
+            match i {
+                0 => {
+                    let others: Vec<usize> = out.iter().filter(|l| l.line == 0.0).map(|l| l.seat).collect();
+                    assert_eq!(others.len(), 3, "the three attacked before");
+                    assert!(!others.contains(&to));
+                }
+                1 => {
+                    let incoming: Vec<_> = staged.links.iter().filter(|l| !l.outgoing).collect();
+                    assert!(incoming.iter().any(|l| l.seat == to && l.line > 0.0), "back to its sender");
+                    assert!(staged.cue.is_some(), "its warning");
+                }
+                _ => {
+                    let top = (0..views.len()).max_by(|&a, &b| views[a].score.total_cmp(&views[b].score));
+                    assert_eq!(top, Some(to));
+                    let mut scores: Vec<f64> = views.iter().map(|v| v.score).collect();
+                    scores.sort_by(f64::total_cmp);
+                    assert!(scores[3] - scores[2] > 0.2, "plainly the highest");
+                }
+            }
+        }
+        // Each policy's attack goes to someone else, so that no two tiles
+        // look alike.
+        targets.sort();
+        targets.dedup();
+        assert_eq!(targets.len(), 3, "{targets:?}");
     }
 }
