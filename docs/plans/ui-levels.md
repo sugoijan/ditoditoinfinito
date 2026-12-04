@@ -4802,6 +4802,200 @@ before it in the same hour: at 1280×720 Gameplay 1.71 s (longest frame
 before, its longest frame 27–34 ms. The whole run (three sizes, both
 levels) drew 183 stills, each key once, as before the swap.
 
+## 37. Settings: the room's own screens, Targeting played, Reduced motion's frames, one arrow (round PX-K)
+
+The maintainer's pass of 2026-12-03 over the room rules and two more:
+If the host leaves ("wrong idea"), Who can add songs ("hard to read"),
+When the list is full ("use a real render", "hard to read, wrong idea",
+"the arrow tip looks bad"), Twitch bans ("hard to read", "doesn't look
+great"), Reduced motion ("use a real render"); Targeting, whose
+diagram of dots and lines said nothing a person meets in a stage; and
+every arrow kept in a picture. Each room row is the same under When you
+host (`host.*`) and This room (`room.*`); Targeting is This room's alone
+(`room.policy`, in You; there is no `host.policy`).
+
+**The room's own screens** (`options_room_art.rs`, new). The four room
+rows are drawn from the room's own screen parts, laid out at the
+screens' own sizes in a canvas of their own and scaled into the
+picture, as Joining during a match's is (round PX-J): the players panel
+(`select::panel_rows`, its state icons, its houses, its pop-over), the
+room's song list as its song select draws it (its tabs and the terms'
+button, its status line, its notice, its rows placed by the wheel,
+`options_explained_art::song_row`, now shared with Room songs ahead's
+picture, and the footer's key hints), and the notice the room gives
+someone it no longer has (`room::EndedDialog`'s parts through
+`dialog::shell`, `dialog_body`, `button_rows`). Every word is the room's
+own message; names are the CPU roster's invented ones, titles and
+artists invented too. Nothing of these is hit or measured: the footer's
+hints are given back to the debug state as the screen's own.
+
+| Row | Tiles |
+|---|---|
+| If the host leaves | Pass it on: the players panel once the host has gone, their row marked Left and faded, the golden house on the next person's row (outlined, the panel's pop-over saying Host), the head counting the three left; Close the room: the room's panel dimmed under the notice every member gets, "This room has closed." with "You'll go back to the Battle home." and OK |
+| Who can add songs | the room's My songs tab as someone who isn't a host sees it. Hosts: the status line saying who is choosing, the room's songs' notice, no Enter among the hints; Everyone: "Add songs to the room here. You've added 0 of the 50 songs you can add." (the count the sentence beside it says, half the room's list, else When you host's: `options_room::list_rules`), the upload notice, Enter's "Add to the room" |
+| When the list is full | Remove the oldest: Room songs, the oldest song on its way out (faded, moved right), the new one in its place by title, "Added by you · Uploading" with its loading icon; Refuse new songs: My songs saying "The room's song list is full. A song must be removed first." No arrow: the list says it |
+| Twitch bans | the host's players panel (Off: everyone in it); Bans: one fewer, and beside it the notice the room gives the one it keeps out, "You can't join this room." with "Other rooms can still be joined by their invite links.", that person's name on a plate over it; Bans and blocks: two fewer, both names over the one notice |
+
+**Why each failed, and the two ideas.** If the host leaves showed
+houses and an arrow between figures: a picture of an idea, nothing a
+person meets. Idea A, built: what everyone in the room sees afterwards,
+the players panel or the notice; the two values look nothing alike at a
+card's size (a list against a dialog). Idea B, weighed: the same panel
+before and after, side by side; it said the change twice and was too
+small to read in one tile. Who can add songs drew people with plus
+signs: hard to read and not the room. A, built: the My songs tab as a
+plain member sees it, the status line and Enter's hint saying who may
+add. B, weighed: the Players pop-up's rows with a mark on those who may
+add; there is no such mark in the game. When the list is full drew a
+list with an arrow out: A, built, the real list, the oldest leaving and
+the new one in, or the refusal in the room's words; B, weighed, the
+upload's own refusal dialog; the game says it on the status line, not
+in a dialog. Twitch bans drew a crossed figure: A, built, the host's
+panel and the notice the kept-out person gets, one notice with the
+names of those it is shown to (a first version cascaded one notice per
+person, which overlapped and was harder to read, so it went); B,
+weighed, the Twitch-side words (a ban list); not a screen of ours.
+
+**Targeting played** (`options_battle::policy`, `Draws::Scene`, the
+focused tile live, its three tiles 352×198 on one line as Show my
+Twitch chat's). A stage the game plays (`attack_scene`, four
+opponents), the player's attack launched a moment before the still,
+drawn by the play's own attack links (`attack_links::shown`) from the
+real field to the real miniature, each tile's policy word under the
+gauge: Spread, three opponents already outlined by the player's attacks
+still to come (their lines over) and the new one to the fourth, at the
+left; Retaliate, the attack coming at the player from the right (its
+warning and its line) and the answer going back to its sender; Top
+score, to the opponent whose score is far above the rest (the
+miniatures' scores show it). Each policy sends to someone else, so no
+two tiles look alike. For this the scene says what the player sent
+(`ddi_engine::demo::scene::SceneBattle::sending`, a new field:
+`SceneSending { policy, sent, scores }`, `SceneSent { to, at, clear }`,
+`SceneTo::{Seat, SenderOf}`; `SceneBattle`'s `Debug` written out so
+that its text is unchanged where nothing is sent), and
+`ddi_shell::battle_scene::stage` draws those as outgoing links (the
+line 1.5 s, then the outline while the attack lasts) and the policy's
+word. The play's lines are its own, thin at a tile's size; the
+outlines and the warning carry the rest. The start prompt's
+`Opt.room.targeting` row has no picture (it steps in place), so it is
+unchanged.
+
+**Reduced motion** (`options_explained_art::motion`, three cells a
+tile). The start menu's own art, its title (Vivid's paint at a time of
+its own) over its rain, as a strip of three moments: Off, the title
+sliding in, faded and higher, then at rest with the paint and the rain
+moved on; On, the same moment three times; As the system, the moving
+strip inside a screen's outline on its stand, since desktop has no
+system setting (Auto moves) and the web's follows the browser. Each
+tile is a still even in a chooser that moves, so the strip is what says
+"this moves".
+
+**One arrow** (`options_cards_art::arrow`, `arrow_profile`). An arrow is
+one shape: quads whose curves are its half-width
+(`GraphFill::Mirrored`), a round tail, a shaft, a bevel out to a head
+1.7 shafts wide each side, its point; each piece's right edge the next
+one's left at the same width, so no seam and no overlap at any size or
+opacity (the old one, a bar and two bars for a head, overlapped at the
+tip and doubled its alpha there). A short arrow shortens its head and
+bevel, never drops them. Every picture keeping an arrow draws it: Song
+choice (`host.choice`, `room.choice`) and Send usage statistics' card
+(in a commit of its own, as round PX-L redraws that picture); the
+pictures this round redrew have none. In a gallery drawn before and
+after with motion reduced (`DDI_GALLERY_STILLS=1`, 154 entries), the
+fine rows whose crops changed are those two, each looked at: the same
+picture, the arrow's head now one filled shape where two bars crossed.
+Other crops that differed (Show advanced settings' tiles, the dancing
+hand's, the volumes' dials) differ run to run or by the text atlas's
+packing (see "Noticed" below), not by this round's code. Tests:
+`an_arrow_is_one_shape_whose_sides_meet_at_its_point` (the geometry at
+six sizes, from 4 px to 500), `a_drawn_arrow_is_its_pieces_alone`.
+
+**Records.** `options_entries_before.tsv`: its 40 lines are the
+blocks' hashes, and every block holds a row that changed, so all 40
+moved. Row by row (the record's `entries` and `drawings` written before
+and after): the lines of If the host leaves, Who can add songs, When the
+list is full, Twitch bans (`host.*` in all ten worlds, `room.*` in the
+three with a room), Targeting (`room.policy`, the one world that shows
+it) and Reduced motion (ten) changed in both; Song choice (`host.choice`,
+`room.choice`) and Send usage statistics (`usage_stats`) in `drawings`
+alone, their arrows. No other row's lines moved. The rows' record
+(`options_rows_tests`) is unchanged: no row came or went.
+`room_tests::PINNED`: "settings" and the three drawn over it moved twice
+(the arrows; Targeting's card).
+
+**Costs.** Desktop offscreen (Apple GPU, a debug build, the machine shared:
+load average 85 to 91). The room rows' and Reduced motion's choosers,
+drawings of the 2D pass, are drawn in 1 to 6 ms, no frame over 0 ms
+waiting, a frame while open 5 to 13 ms (p95 up to 56). Targeting's,
+three stills of a stage the game plays: the first stage chooser opened
+in a session pays for the stills' renderer and the skin, whichever it
+is (When life runs out first: 2.9 to 3.1 s, longest frame 250 to
+369 ms; Targeting first: 3.0 to 8.1 s, 101 to 349 ms); Targeting after
+it 1.9 to 7.8 s, longest 107 to 199 ms, where When life runs out after
+Targeting is 0.03 to 0.19 s, 17 to 133 ms; opened again, 0.01 to
+0.03 s, 3 to 15 ms. So the rule of no frame over 50 ms while pictures
+come is not met by Targeting's first opening, as it was not by round
+PX-H's stages (49 to 75 ms then, on a quieter machine): its three
+stills are three stages of their own, each with the links drawn. An
+earlier run of the same build on a quieter machine: 1.0 to 1.9 s,
+longest 55 to 191 ms. The web's release build (both shapes, both
+languages): in Chrome the room rows' and Reduced motion's choosers drawn
+in 16 to 103 ms, frames 16.7 to 33.4 ms; Targeting's first opening 1.4
+to 1.6 s with 3 or 4 frames of 150 to 183 ms, then 16.7 ms while its
+tile plays. In Firefox the room rows 34 to 805 ms, the first opening of
+a session a few frames of 50 to 313 ms; Targeting 3.1 to 4.3 s with 12
+to 18 frames over 50 ms (up to 730 ms), then 9 to 21 ms on average
+while it plays.
+
+**The dusk sky elsewhere (a study, nothing built).** Where a background
+that is not the song's own shows today:
+
+| Where | What shows today |
+|---|---|
+| A play or its start prompt, song with no background picture (none named, one that never loaded, the time before a first change) | the generated background drawn from the music (Settings → Look → Generated background, the Field look by default), darkened as a picture, behind the band |
+| A play under calibration, a Dancing☆Onigiri work, Generated background Off, brightness Off | the plain ground (#05020d), no band |
+| Song select's base | the ground with the song's picture blurred at 0.2 over it; nothing more where the song has none |
+| Settings' Preview (P) and the Background brightness and Behind the arrows tiles | the field preview's plate (indigo to teal, light bands) |
+| Settings' scenes and phrases (rounds PX-A, PX-I) | the dusk sky, Field position's mock background (`ddi_render::field_preview::mock`, 320×180) |
+| Settings' movie tiles | the movie made in code (`mock_movie`) |
+| The menus | the theme's ground and the start menu's rain (the brand) |
+| The web's loader | the brand's art: title, rain, bar |
+| The audience's page | the menu's rain, then the last watched stage's picture |
+
+Real renders (desktop offscreen, Beatucada's Challenge chart at 12 s,
+its picture taken away for the first two): `px/k/study-sky-play-no-picture.png`
+(today's generated stand-in, the dusk sky in its place, the song's own
+picture for reference), `px/k/study-sky-plain-ground.png` (the plain
+ground, the dusk sky behind the band) and
+`px/k/study-sky-settings-preview.png` (Settings' Preview over its plate,
+the dusk sky in its place).
+
+Recommendation: keep the plain ground where it is (calibration wants
+nothing behind the arrows; a work's own layers and Generated Off are
+the player's choice) and keep the generated stand-in in a play (it
+follows the music; the dusk sky is a still). The one place the dusk sky
+fits is Settings' Preview, whose plate is now the odd one out beside
+Settings' own scenes on the dusk sky; there it would say "a background
+goes here" as every picture around it does. Before it shows full
+screen anywhere the mock wants drawing at the screen's size: at 320×180
+its hills step visibly at 1280×720 (the study's renders show it).
+
+**Noticed, not changed.** Text drawn smaller than it was rasterized
+shows thin slivers of its atlas neighbors under some words (a line
+under "Turn", a dash over "Scroll action" on Show advanced settings'
+tiles; under the status line in the room's pictures once): the text
+pages have no mipmaps and a cell's padding (`text_atlas::PAD`, 2 px)
+is less than what linear filtering reads at that scale, so which words
+show it depends on how the atlas was packed. And at 1280×720, Battle's
+"From other sections" heading sits under the card row above it (as in
+round PX-J's pictures).
+
+**Later.** Settings' movie tiles (Background videos, Random movies) show
+a movie made in code until a bundled song has a background video; then
+they show that song's movie and the stand-in goes. The note is kept in
+`docs/plans/video-backgrounds.md`, "Settings' movie tiles: a stand-in
+until a bundled song has a movie" (and section 28 here); no plan for
+bundling songs exists yet, so it lives there.
 
 ## 38. Settings: languages named, the cursor's button, Twitch's logo weighed, usage statistics in plain words (round PX-L)
 

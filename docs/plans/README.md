@@ -865,9 +865,16 @@ so.
   during a match the room's players panel with a newcomer.
   Section 36, round PX-I (2026-12-04): the pictures framed round the
   field over Field position's mock background behind the play's band,
-  the phrases' stills too. An inventory of every option (126 kinds of row,
-  93 stored settings) and of 52 places outside Options with the genre's
-  jargon or technical detail; a rule sorting them into Basic (the
+  the phrases' stills too.
+  Section 37, round PX-K (2026-12-04): If the host leaves, Who can add
+  songs, When the list is full and Twitch bans drawn as the room's own
+  players panel, song list and notices; Targeting a stage the game
+  plays, the attack sent where each policy sends it; Reduced motion
+  three frames of the start menu; every arrow one shape; a study of the
+  dusk sky where a background is not the song's own, nothing built.
+  An inventory of every option (126 kinds of row, 93 stored settings)
+  and of 52 places outside Options with the genre's jargon or technical
+  detail; a rule sorting them into Basic (the
   default) and Advanced, switched by an ordinary On/Off row, Basic
   hiding and never removing; two wordings in one message (a Fluent
   `.advanced` attribute); a tree of 12 sections; a chooser showing a

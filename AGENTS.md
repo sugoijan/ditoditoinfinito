@@ -705,8 +705,13 @@ Rust and the browser are implementation details, not advertised features.
   a sentence an Explained chooser, `options_explained.rs`, a tile a
   choice with a small diagram of the 2D pass (`options_explained_art.rs`:
   the windows from the ruleset's own judge table, the room's award
-  table…), a scene the game plays (Turn, Scroll action,
-  Dancing☆Onigiri's Gauge and Excessive, `options_scenes::explained`;
+  table…; an arrow one shape, `options_cards_art::arrow`, round PX-K),
+  the room's own screens (If the host leaves, Who can add songs, When
+  the list is full and Twitch bans: its players panel, song list and
+  notices, `options_room_art.rs`, round PX-K), a scene the game plays
+  (Turn, Scroll action, Targeting's attack sent where its policy sends
+  it, `options_battle::policy`, Dancing☆Onigiri's Gauge and Excessive,
+  `options_scenes::explained`;
   Excessive's press shows danoniplus's word "Excessive" in its yellow
   where a Boo shows, `danoni::EXCESSIVE_WORD`, `JudgeNames::boo_color`,
   presentation only) or
