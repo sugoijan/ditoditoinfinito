@@ -32,10 +32,13 @@
 //!   and the global ones, read directly and through the proxy (round TW6).
 //! - [`script`]: the scripted chat the tests and the studies play
 //!   (TESTING ONLY, C16): EventSub messages on a clock, never Twitch.
-//! - [`global`]: the global-emotes demo (TESTING ONLY, round TW5): the
-//!   four providers' real global sets read by the real chat's code, a
-//!   scripted chat of an assortment of them, and what each provider
-//!   answered.
+//! - [`global`]: the four providers' global sets read
+//!   ([`global::GlobalSets`], a real path since round EM) and the
+//!   global-emotes demo over them (TESTING ONLY, round TW5): a scripted
+//!   chat of an assortment of them, and what each provider answered.
+//! - [`picture`]: the emotes of Settings' pictures of a room's chat
+//!   (round EM): real global ones picked, and the bundled fallback's
+//!   index (the maintainer's samples, Noto's emoji).
 //!
 //! No I/O: the shells bring the sockets, the fetches and the drawing.
 
@@ -48,6 +51,7 @@ pub mod global;
 pub mod item;
 pub mod live;
 pub mod overlay;
+pub mod picture;
 pub mod script;
 
 use serde::{Deserialize, Serialize};

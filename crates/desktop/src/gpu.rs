@@ -167,6 +167,9 @@ impl Gpu {
             }
         };
         let mut chooser = ddi_shell::stills::Stills::default();
+        // Settings' pictures' emotes (round EM): the bundled ones read in
+        // place, real ones fetched only where this run may ask.
+        ddi_shell::picture_emotes::install(Box::new(crate::chat::PictureIo::default()));
         // A scene's lyrics (round PX-A), drawn as a play's are: the fonts
         // thread's sibling, else read on a thread of their own from here
         // (round PX-C: the system's fonts read on the frame held it near

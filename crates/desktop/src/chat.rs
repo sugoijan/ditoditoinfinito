@@ -33,6 +33,9 @@
 //! `--mp-dev-chat-record DIR` writes every raw socket frame to a file
 //! there (the chat's messages in them: only where the maintainer asks).
 
+mod picture;
+pub use picture::{PictureIo, set_at as set_picture_at};
+
 use std::io::Cursor;
 use std::sync::mpsc::{Receiver, Sender, channel};
 use std::time::{Duration, Instant};

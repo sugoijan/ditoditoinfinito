@@ -44,6 +44,7 @@ pub mod generative;
 pub mod hand;
 pub mod hand_scene;
 pub mod opponents;
+pub mod picture_emotes;
 pub mod play_pointers;
 pub mod play_view;
 pub mod play_volume;

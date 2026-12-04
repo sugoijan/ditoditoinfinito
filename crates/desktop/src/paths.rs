@@ -52,6 +52,12 @@ pub fn home() -> Option<PathBuf> {
         .map(PathBuf::from)
 }
 
+/// Whether this is the player's own run ([`players_run`]): never a test,
+/// an example or a tool, with or without `DDI_HOME`.
+pub fn is_players_run() -> bool {
+    PLAYERS.load(Ordering::SeqCst)
+}
+
 /// Whether this run keeps its things in the player's own folders: the
 /// player's run ([`players_run`]) with no `DDI_HOME`.
 pub fn players_folders() -> bool {

@@ -661,6 +661,8 @@ pub fn prepare(args: &[String]) -> Option<Prepared> {
         .value("--mp-dev-chat-socket")
         .map_or_else(|| ddi_chat::live::EVENTSUB_URL.to_string(), str::to_string);
     let chat_at = a.value("--mp-dev-chat-at").map(str::to_string);
+    // Settings' pictures' emotes from there too (round EM).
+    chat::set_picture_at(chat_at.clone());
     ddi_session::chat::set_live(Some(chat::live_setup(chat_socket, share::base(), chat_at)));
     // Round TW7: the live chat's report kept in the data folder too
     // (`chat-report.txt`, replaced each run), so it can be sent later.

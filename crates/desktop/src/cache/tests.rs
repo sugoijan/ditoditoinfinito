@@ -141,6 +141,7 @@ fn only_the_app_s_kinds_are_counted_and_cleared() {
     file(&root.join("previews/song-1-2.ogg"), 50);
     file(&root.join("previews/.song-9.part"), 5);
     file(&root.join("plugins/example/state"), 60);
+    file(&root.join("emotes/00112233aabbccdd"), 30);
     file(&root.join("danoni/network/index.json"), 70);
     file(&root.join("danoni/network/blobs/sha256/ab"), 700);
     file(&root.join("danoni/staging/ipc-1-2-3/out"), 80);
@@ -163,6 +164,7 @@ fn only_the_app_s_kinds_are_counted_and_cleared() {
         [
             ("danoni/network".to_string(), Kind::ImportDownloads, 770),
             ("danoni/staging/ipc-1-2-3".into(), Kind::ImportWork, 80),
+            ("emotes/00112233aabbccdd".into(), Kind::Emote, 30),
             (crate::library::CACHE_FILE.into(), Kind::Library, 5),
             ("movies/0123.mp4".into(), Kind::Movie, 400),
             ("movies/0124.mp4-1-0.part".into(), Kind::Partial, 40),
@@ -179,7 +181,7 @@ fn only_the_app_s_kinds_are_counted_and_cleared() {
     let Done {
         used, kept, freed, ..
     } = pass(&root, Some(0), u64::MAX / 2);
-    assert_eq!(freed, 770 + 80 + 400 + 60 + 50 + 1100 + 10);
+    assert_eq!(freed, 770 + 80 + 400 + 60 + 50 + 1100 + 10 + 30);
     assert_eq!(used, 5 + 40 + 5 + 2000 + 3000);
     assert_eq!(kept, used);
     for gone in [
@@ -190,6 +192,7 @@ fn only_the_app_s_kinds_are_counted_and_cleared() {
         "danoni/network",
         "danoni/staging/ipc-1-2-3",
         "sources-check-99999",
+        "emotes/00112233aabbccdd",
     ] {
         assert!(!root.join(gone).exists(), "{gone}");
     }

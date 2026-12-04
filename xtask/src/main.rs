@@ -11,6 +11,7 @@ mod announcers;
 mod boot_check;
 mod boot_minify;
 mod credits;
+mod emotes;
 mod icons;
 mod l10n;
 mod noteskins;
@@ -76,6 +77,14 @@ enum Commands {
     /// PROVENANCE.toml) and generate target/announcers/index.json.
     #[command(name = "gen-announcers")]
     GenAnnouncers {
+        /// Fail instead of writing when the output would change (CI check).
+        #[arg(long)]
+        check: bool,
+    },
+    /// Generate target/emotes/index.json from assets/emotes/ (Settings'
+    /// pictures' bundled emotes: the maintainer's samples, Noto's emoji).
+    #[command(name = "gen-emotes")]
+    GenEmotes {
         /// Fail instead of writing when the output would change (CI check).
         #[arg(long)]
         check: bool,
@@ -634,6 +643,7 @@ fn main() -> Result<()> {
         Commands::GenSongs { check } => songs::gen_songs(check),
         Commands::GenNoteskins { check } => noteskins::gen_noteskins(check),
         Commands::GenAnnouncers { check } => announcers::gen_announcers(check),
+        Commands::GenEmotes { check } => emotes::gen_emotes(check),
         Commands::GenCredits { check } => credits::gen_credits(check),
         Commands::StageVideo { dest } => stage_video(dest),
         Commands::StageOpus { dest } => stage_worker(dest, "opus-worker"),

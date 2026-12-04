@@ -7744,6 +7744,7 @@ dependencies = [
  "anyhow",
  "clap",
  "ddi-chart",
+ "ddi-chat",
  "ddi-icon",
  "ddi-l10n",
  "ddi-library",

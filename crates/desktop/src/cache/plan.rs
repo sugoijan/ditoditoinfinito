@@ -28,6 +28,9 @@ pub const PREVIEWS: &str = "previews";
 pub const PLUGINS: &str = "plugins";
 /// The URL importer's downloads and work folders (`crate::danoni`).
 pub const DANONI: &str = "danoni";
+/// Settings' pictures' emotes' answers from the providers, a file each
+/// (`crate::chat`'s `picture`, round EM).
+pub const EMOTES: &str = "emotes";
 /// What the app removes, moved here first and deleted off the frame.
 pub const TRASH: &str = ".ddi-trash";
 /// The lock file another process holds shared in a folder it uses
@@ -65,6 +68,9 @@ pub enum Kind {
     /// `danoni/staging/<job>/`: an import's work folder, left by one that
     /// stopped.
     ImportWork,
+    /// `emotes/<hash>`: a provider's answer for Settings' pictures (a set
+    /// or an emote's image), read again from the provider.
+    Emote,
     /// `library-v1.json`: the song list of the player's own folders, made
     /// again only by reading every folder again (minutes for a large
     /// library): kept.
@@ -141,6 +147,7 @@ pub fn scan(root: &Path) -> Vec<Unit> {
             MOVIES => children(&path, &mut units, |n| partial(n).unwrap_or(Kind::Movie)),
             PREVIEWS => children(&path, &mut units, |n| partial(n).unwrap_or(Kind::Preview)),
             PLUGINS => children(&path, &mut units, |_| Kind::PluginCache),
+            EMOTES => children(&path, &mut units, |_| Kind::Emote),
             DANONI if real_dir(&path) => {
                 whole(&path.join("network"), Kind::ImportDownloads, &mut units);
                 children(&path.join("staging"), &mut units, |_| Kind::ImportWork);

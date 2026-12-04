@@ -19,6 +19,8 @@
 //! -- --ignored` (`DDI_GALLERY_ONLY=Look,Room` those sections alone;
 //! `DDI_GALLERY_STILLS=1` with motion reduced, every tile its still;
 //! `DDI_GALLERY_LANG=ja` in another language than English;
+//! `DDI_GALLERY_ARRIVAL=<dir>` with `DDI_GALLERY_CLIP_ROWS` their first
+//! frames from the open, a frame each;
 //! `DDI_GALLERY_CLIP=<dir>` with `DDI_GALLERY_CLIP_ROWS=<id>,…` those
 //! choosers' frames for clips).
 //! Skipped where there is no GPU adapter. Run again after the pictures
@@ -568,7 +570,43 @@ fn row(
     if !opens {
         return e;
     }
+    // `DDI_GALLERY_ARRIVAL=<dir>` with `DDI_GALLERY_CLIP_ROWS=<id>,…`: the
+    // chooser's first frames from its open, a frame each (round EM: a chat
+    // picture's emotes arriving, with `DDI_PICTURE_EMOTES_AT` and its
+    // `DDI_PICTURE_EMOTES_DELAY_MS`; the pictures' emotes forgotten first,
+    // as at a session's start).
+    let arrival = std::env::var("DDI_GALLERY_ARRIVAL")
+        .ok()
+        .filter(|_| std::env::var("DDI_GALLERY_CLIP_ROWS").is_ok_and(|r| r.split(',').any(|x| x == id)));
+    if arrival.is_some() {
+        ddi_shell::picture_emotes::reset(Some(Box::new(ddi_desktop::chat::PictureIo::default())));
+    }
     w.key(gpu, "Enter", "Enter");
+    if let Some(dir) = arrival {
+        let dir = PathBuf::from(dir).join(&stem);
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).expect("the clip's folder");
+        // Each frame's time (its tick: the screens, the stills, the
+        // pictures' emotes taken in; not the read back) said at the end.
+        let mut longest = std::time::Duration::ZERO;
+        let mut total = std::time::Duration::ZERO;
+        for k in 0..150 {
+            let pixels = w.read(gpu);
+            image::save_buffer(dir.join(format!("{k:05}.png")), &pixels, w.size[0], w.size[1], image::ColorType::Rgba8)
+                .expect("a clip's frame");
+            let at = std::time::Instant::now();
+            w.tick(gpu);
+            let took = at.elapsed();
+            longest = longest.max(took);
+            total += took;
+        }
+        eprintln!(
+            "arrival {id}: 150 frames, longest {:.1} ms, mean {:.1} ms; {}",
+            longest.as_secs_f64() * 1000.0,
+            total.as_secs_f64() * 1000.0 / 150.0,
+            ddi_shell::picture_emotes::report()
+        );
+    }
     if !open_drawn(w, gpu) {
         out.problem(format!("{}: {id}: its chooser never drawn", place.slug));
         close(w, gpu);

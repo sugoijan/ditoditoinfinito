@@ -6,19 +6,24 @@
 //! style, names and opacity.
 //!
 //! What it shows is [`picture_script`]: a scripted chat
-//! (`ddi_chat::script`) whose emotes are pictures made by code, never a
-//! provider's, played on the picture's own clock. It is handed to the
-//! chat's layer directly, never through the testing switch
+//! (`ddi_chat::script`) played on the picture's own clock. Who says what
+//! and when is the script's; since round EM its emotes are those
+//! [`crate::picture_emotes`] has in (real global ones once a chooser
+//! asked for them, else the bundled fallback: the maintainer's samples
+//! and Noto's emoji), their images answered from its store, never
+//! fetched by the picture itself; where it has none (a test, the shells
+//! before their side is installed), the shapes made by code. It is handed
+//! to the chat's layer directly, never through the testing switch
 //! (`ddi_session::chat::set_scripted`), so a play's chat is unchanged.
-//! [`picture_script`] is the one seam where a picture's emotes come from:
-//! real emotes would be read there.
+//! [`picture_script`] is the one seam where a picture's emotes come from.
 
+use ddi_chat::cache::Fetch;
 use ddi_chat::script::Script;
 use ddi_render::{Painter, RunRasterizer};
 use ddi_session::chat::{ChatConfig, ChatLayer, ChatSource};
 use ddi_ui::state::settings::Settings;
 
-use crate::chat::ChatView;
+use crate::chat::{ChatView, Decoded};
 
 /// The picture's chat: a few chatters, emotes still and animated (every
 /// picture made by code: `shape:` and `anim:`), a short burst of emotes
@@ -54,10 +59,12 @@ loop 12
 11.0 say dee ddiJam ddiBounce
 ";
 
-/// The chat a Settings picture shows: [`PICTURE`]. Where real emotes
-/// would come in (they need a fetch: see the round's report).
+/// The chat a Settings picture shows: [`PICTURE`], its emotes those
+/// [`crate::picture_emotes::shown`] has in (round EM), else its own
+/// shapes.
 pub fn picture_script() -> Script {
-    Script::parse(PICTURE).expect("the picture's chat script reads")
+    let script = Script::parse(PICTURE).expect("the picture's chat script reads");
+    script.with_emotes(&crate::picture_emotes::shown())
 }
 
 /// The chat `settings` show behind a picture's play: none where "Twitch
@@ -73,11 +80,17 @@ pub fn config(settings: &Settings) -> Option<ChatConfig> {
     })
 }
 
-/// How the chat shows in a job's key (its script is the picture's own).
+/// How the chat shows in a job's key (its script is the picture's own,
+/// its emotes those of [`crate::picture_emotes::version`]).
 pub fn key(config: &ChatConfig, reduced: bool) -> String {
     format!(
-        "{:?}|{:?}|{}|{:?}|{}|{reduced}",
-        config.level, config.style, config.names, config.emotes_from, config.opacity
+        "{:?}|{:?}|{}|{:?}|{}|{reduced}|emotes {}",
+        config.level,
+        config.style,
+        config.names,
+        config.emotes_from,
+        config.opacity,
+        crate::picture_emotes::version()
     )
 }
 
@@ -107,6 +120,10 @@ pub struct SceneChat {
     since: Option<(f64, f64)>,
     /// The chat's second last drawn.
     at: f64,
+    /// Its images asked for and not in yet, and those in to hand over
+    /// at the next step ([`crate::picture_emotes::answer`]).
+    waiting: Vec<Fetch>,
+    back: Vec<(Fetch, Option<Decoded>)>,
 }
 
 impl SceneChat {
@@ -121,6 +138,8 @@ impl SceneChat {
             view,
             since: None,
             at: 0.0,
+            waiting: Vec::new(),
+            back: Vec::new(),
         }
     }
 
@@ -160,6 +179,16 @@ impl SceneChat {
             // Only the last step drawn into the layer.
             self.view.set_drawing(t >= to);
             self.layer.advance(t);
+            // Its images from the pictures' store: those in handed over
+            // at the next step, those not yet asked again then.
+            for f in std::mem::take(&mut self.waiting) {
+                match crate::picture_emotes::answer(&f.url) {
+                    Some(d) => self.back.push((f, d)),
+                    None => self.waiting.push(f),
+                }
+            }
+            let fetched = std::mem::take(&mut self.back);
+            let (waiting, back) = (&mut self.waiting, &mut self.back);
             self.view.frame(
                 (device, queue, &mut *encoder),
                 painter,
@@ -168,8 +197,14 @@ impl SceneChat {
                 (size, ddi_render::field_preview::FORMAT),
                 &area,
                 t,
-                &mut |_| false,
-                Vec::new(),
+                &mut |f| {
+                    match crate::picture_emotes::answer(&f.url) {
+                        Some(d) => back.push((f.clone(), d)),
+                        None => waiting.push(f.clone()),
+                    }
+                    true
+                },
+                fetched,
             );
             if t >= to {
                 break;

@@ -328,7 +328,21 @@ pub(crate) fn take() -> Vec<(Fetch, Option<Decoded>)> {
 }
 
 async fn decode(url: &str) -> Result<Decoded, String> {
-    let bytes = read(url).await?;
+    decode_counted(url).await.0
+}
+
+/// [`decode`], and the bytes read (Settings' pictures' emotes count them,
+/// round EM).
+pub(crate) async fn decode_counted(url: &str) -> (Result<Decoded, String>, usize) {
+    let bytes = match read(url).await {
+        Ok(b) => b,
+        Err(e) => return (Err(e), 0),
+    };
+    let n = bytes.len();
+    (decode_bytes(url, bytes).await, n)
+}
+
+async fn decode_bytes(url: &str, bytes: Vec<u8>) -> Result<Decoded, String> {
     let buffer = Uint8Array::from(&bytes[..]).buffer();
     let probe = anim::probe(&bytes).map_err(|e| e.to_string())?;
     let size = decode_size(probe.size);
@@ -360,7 +374,7 @@ const READ_WAIT_MS: u32 = 8_000;
 /// more, else read piece by piece and stopped once past it, so an answer
 /// larger than an emote is never held whole; given up after
 /// [`READ_WAIT_MS`] (a failure: tried through the proxy where it may be).
-async fn read(url: &str) -> Result<Vec<u8>, String> {
+pub(crate) async fn read(url: &str) -> Result<Vec<u8>, String> {
     let too_large = || anim::Refusal::TooLarge.to_string();
     let abort = web_sys::AbortController::new().map_err(|e| format!("{e:?}"))?;
     let signal = abort.signal();
@@ -570,6 +584,8 @@ pub(crate) fn script(what: &str, images: Option<&str>, socket: Option<&str>) {
         }
         ok
     });
+    // Settings' pictures' emotes from there too (round EM).
+    crate::picture_emotes::set_at(images);
     if what == "0" {
         // No script: a player's live chat, its socket and the providers'
         // addresses where a test points them at local fakes (round TW7:

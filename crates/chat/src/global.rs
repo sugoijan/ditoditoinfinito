@@ -1,5 +1,7 @@
-//! The global-emotes demo (TESTING ONLY, round TW5): a scripted chat whose
-//! emotes are real ones, read from the four providers' global sets by the
+//! The four providers' global emote sets read ([`GlobalSets`]: a real path
+//! since round EM, Settings' pictures of a room's chat, [`crate::picture`])
+//! and the global-emotes demo over them (TESTING ONLY, round TW5): a
+//! scripted chat whose emotes are real ones, read from the four providers' global sets by the
 //! code the real chat will use, for the maintainer to run (the web's
 //! `mpfakechat=global`, desktop's `--mp-dev-chat global`). Sans-IO: the
 //! shells make the reads [`Demo::start`] asks for and hand the answers
@@ -50,9 +52,18 @@ pub struct SetRead {
     pub via: Via,
 }
 
+/// The four providers' global sets read (the demo's, and since round EM
+/// Settings' pictures of a room's chat, [`crate::picture`]): each set
+/// asked once, directly first and through our server's proxy after a
+/// failure (C4), Twitch's own only through our server; "Emotes from:
+/// Twitch" asks no other provider.
+pub struct GlobalSets {
+    reads: Reads,
+}
+
 /// The demo's reads and what they gave.
 pub struct Demo {
-    reads: Reads,
+    sets: GlobalSets,
 }
 
 /// The line a shell says of a read's answer (its log): the provider, the
@@ -97,11 +108,11 @@ pub(crate) fn stable(id: &str) -> u64 {
         .fold(0xcbf2_9ce4_8422_2325, |h, b| (h ^ u64::from(b)).wrapping_mul(0x100_0000_01b3))
 }
 
-impl Demo {
-    /// The demo's reads under the device's "Emotes from", our server's
-    /// API at `api` (none: no proxy); TESTING ONLY, every provider's
-    /// address served from `at` instead (its proxy at `<at>api`).
-    pub fn new(from: EmotesFrom, api: Option<String>, at: Option<String>) -> Demo {
+impl GlobalSets {
+    /// The sets under the device's "Emotes from", our server's API at
+    /// `api` (none: no proxy); TESTING ONLY, every provider's address
+    /// served from `at` instead (its proxy at `<at>api`).
+    pub fn new(from: EmotesFrom, api: Option<String>, at: Option<String>) -> GlobalSets {
         let mut reads = Reads::new(api, at);
         reads.sets = ORDER
             .into_iter()
@@ -117,10 +128,24 @@ impl Demo {
                 Some(Set::new(p, false, at, state))
             })
             .collect();
-        Demo { reads }
+        GlobalSets { reads }
     }
 
-    /// The proxy's base the demo's images are asked through.
+    /// The sets for someone not signed in (round EM): our server is never
+    /// asked (its proxy and Twitch's list need a sign-in), so Twitch's set
+    /// is not asked at all and the others only directly.
+    pub fn signed_out(from: EmotesFrom, at: Option<String>) -> GlobalSets {
+        let mut sets = GlobalSets::new(from, None, at);
+        sets.reads.api = None;
+        for s in &mut sets.reads.sets {
+            if s.provider == Provider::Twitch {
+                s.state = State::NotAsked;
+            }
+        }
+        sets
+    }
+
+    /// The proxy's base the sets' images are asked through.
     pub fn api(&self) -> Option<&str> {
         self.reads.api.as_deref()
     }
@@ -154,9 +179,15 @@ impl Demo {
         self.reads.done()
     }
 
-    /// The emotes chosen: from each set read, [`ANIMATED`] animated and
-    /// [`STILL`] still ones by a hash of their ids, a word taken once.
-    pub fn chosen(&self) -> List {
+    /// An assortment of each set read: `animated` animated emotes and
+    /// `still` still ones a provider, in the providers' order (Twitch,
+    /// 7TV, BetterTTV, FrankerFaceZ), each provider's taken in the order
+    /// of a hash of their ids (FNV-1a, then the id: the same every run,
+    /// whatever order a provider lists them in), animated ones first, a
+    /// word another provider's emote already took left out, a word with
+    /// a space never; a provider with fewer animated ones than wanted
+    /// gives as many more still ones.
+    pub fn assortment(&self, animated: usize, still: usize) -> List {
         let mut out: List = Vec::new();
         for set in &self.reads.sets {
             let mut list: Vec<&(String, Emote, Image)> = set
@@ -166,10 +197,10 @@ impl Demo {
                 .collect();
             list.sort_by_key(|(_, e, _)| (stable(&e.id), e.id.clone()));
             let mut taken = 0;
-            for animated in [true, false] {
-                let most = if animated { ANIMATED } else { STILL };
+            for moving in [true, false] {
+                let most = if moving { animated } else { still };
                 let mut n = 0;
-                for (w, e, i) in list.iter().filter(|(_, e, _)| e.animated == animated) {
+                for (w, e, i) in list.iter().filter(|(_, e, _)| e.animated == moving) {
                     if n == most {
                         break;
                     }
@@ -183,7 +214,7 @@ impl Demo {
             }
             // Fewer animated ones than wanted: more still ones in their
             // place.
-            let more = (ANIMATED + STILL).saturating_sub(taken);
+            let more = (animated + still).saturating_sub(taken);
             let extra: Vec<_> = list
                 .iter()
                 .filter(|(w, e, _)| !e.animated && !out.iter().any(|(had, ..)| had == w))
@@ -195,18 +226,12 @@ impl Demo {
         out
     }
 
-    /// The chat to play now: the emotes chosen from the sets read so far
-    /// ([`Script::global`]).
-    pub fn script(&self) -> Script {
-        Script::global(&self.chosen(), self.reads.api.clone())
-    }
-
     /// What each provider answered, for the debug state: whether its set
     /// was read and how (`read`, `failed`, `asked`, `waiting`, `not asked`
-    /// under "Emotes from: Twitch"), why each way failed, the emotes it
-    /// gave, how many of them animated, and those chosen.
-    pub fn report(&self) -> Value {
-        let chosen = self.chosen();
+    /// under "Emotes from: Twitch" or signed out), why each way failed,
+    /// the emotes it gave, how many of them animated, and those of
+    /// `chosen` it gave.
+    pub fn report(&self, chosen: &List) -> Value {
         Value::Array(
             self.reads
                 .sets
@@ -228,6 +253,55 @@ impl Demo {
                 })
                 .collect(),
         )
+    }
+}
+
+impl Demo {
+    /// The demo's reads under the device's "Emotes from", our server's
+    /// API at `api` (none: no proxy); TESTING ONLY, every provider's
+    /// address served from `at` instead (its proxy at `<at>api`).
+    pub fn new(from: EmotesFrom, api: Option<String>, at: Option<String>) -> Demo {
+        Demo {
+            sets: GlobalSets::new(from, api, at),
+        }
+    }
+
+    /// The proxy's base the demo's images are asked through.
+    pub fn api(&self) -> Option<&str> {
+        self.sets.api()
+    }
+
+    /// The reads to make now (each set once, a proxy's after a direct
+    /// failure).
+    pub fn start(&mut self) -> Vec<SetRead> {
+        self.sets.start()
+    }
+
+    /// A read ended ([`GlobalSets::answered`]).
+    pub fn answered(&mut self, provider: Provider, via: Via, answer: Result<String, String>) {
+        self.sets.answered(provider, via, answer);
+    }
+
+    /// Whether every read has ended.
+    pub fn done(&self) -> bool {
+        self.sets.done()
+    }
+
+    /// The emotes chosen: from each set read, [`ANIMATED`] animated and
+    /// [`STILL`] still ones by a hash of their ids, a word taken once.
+    pub fn chosen(&self) -> List {
+        self.sets.assortment(ANIMATED, STILL)
+    }
+
+    /// The chat to play now: the emotes chosen from the sets read so far
+    /// ([`Script::global`]).
+    pub fn script(&self) -> Script {
+        Script::global(&self.chosen(), self.sets.reads.api.clone())
+    }
+
+    /// What each provider answered ([`GlobalSets::report`]).
+    pub fn report(&self) -> Value {
+        self.sets.report(&self.chosen())
     }
 }
 
@@ -319,6 +393,54 @@ mod tests {
         assert_eq!(report[1]["emotes"], 11);
         assert_eq!(report[1]["animated"], 7);
         assert_eq!(report[1]["chosen_animated"], 6);
+    }
+
+    /// Round EM (Settings' pictures): signed out, our server is never
+    /// asked (Twitch's set not at all, the others directly and never
+    /// again through the proxy); "Emotes from: Twitch" asks Twitch's
+    /// alone; the pictures' assortment is one animated and three still a
+    /// provider, more still ones where one has no animated one.
+    #[test]
+    fn whom_the_pictures_ask_and_what_they_take() {
+        let mut out = GlobalSets::signed_out(EmotesFrom::TwitchAndOthers, None);
+        assert_eq!(out.api(), None);
+        let reads = out.start();
+        assert_eq!(
+            reads.iter().map(|r| (r.provider, r.via)).collect::<Vec<_>>(),
+            [(Provider::SevenTv, Via::Direct), (Provider::Bttv, Via::Direct), (Provider::Ffz, Via::Direct)]
+        );
+        for r in &reads {
+            out.answered(r.provider, r.via, Err("offline".into()));
+        }
+        assert!(out.start().is_empty(), "no proxy signed out");
+        assert!(out.done());
+        assert!(out.assortment(1, 3).is_empty());
+        let report = out.report(&Vec::new());
+        assert_eq!(report[0]["set"], "not asked");
+        // Signed out and Twitch alone: nobody at all.
+        let mut none = GlobalSets::signed_out(EmotesFrom::TwitchOnly, None);
+        assert!(none.start().is_empty());
+        assert!(none.done());
+        // Signed in, Twitch alone: Twitch's set through our server.
+        let mut twitch = GlobalSets::new(EmotesFrom::TwitchOnly, Some("https://api.test".into()), None);
+        let reads = twitch.start();
+        assert_eq!(
+            reads.iter().map(|r| (r.provider, r.via, r.url.as_str())).collect::<Vec<_>>(),
+            [(Provider::Twitch, Via::Proxy, "https://api.test/emotes/twitch-api/chat/emotes/global")]
+        );
+        // Signed in, all four: the pictures' assortment.
+        let mut all = GlobalSets::new(EmotesFrom::TwitchAndOthers, Some("https://api.test".into()), None);
+        for r in all.start() {
+            all.answered(r.provider, r.via, Ok(answer(r.provider)));
+        }
+        let chosen = all.assortment(1, 3);
+        for p in ORDER {
+            let mine: Vec<_> = chosen.iter().filter(|(_, e, _)| e.provider == p).collect();
+            let animated = mine.iter().filter(|(_, e, _)| e.animated).count();
+            let want = if p == Provider::Ffz { (4, 0) } else { (4, 1) };
+            assert_eq!((mine.len(), animated), want, "{p:?}");
+        }
+        assert_eq!(all.assortment(1, 3), chosen, "the same every time");
     }
 
     /// A direct failure, or an answer no emote is read from, is asked

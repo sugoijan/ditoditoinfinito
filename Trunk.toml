@@ -55,6 +55,13 @@ stage = "pre_build"
 command = "cargo"
 command_arguments = ["run", "-p", "xtask", "--", "gen-announcers"]
 
+# Settings' pictures' bundled emotes' index from assets/emotes/ (round EM),
+# fetched the first time a chat picture is wanted.
+[[hooks]]
+stage = "pre_build"
+command = "cargo"
+command_arguments = ["run", "-p", "xtask", "--", "gen-emotes"]
+
 # credits/CREDITS.md (checked in) and target/credits/credits.json (bundled) from
 # REUSE.toml + PROVENANCE.toml files.
 [[hooks]]

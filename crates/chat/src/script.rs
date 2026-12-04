@@ -473,6 +473,84 @@ impl Script {
 }
 
 impl Script {
+    /// The same chat with `emotes` (word, emote, image) in place of its
+    /// own (Settings' pictures, round EM, `ddi_shell::chat_scene`): each
+    /// of its emotes, in order, given one of `emotes` (an animated one in
+    /// an animated one's place where there is one left, a still one in a
+    /// still one's, else the next left, then from the first again), its
+    /// word in every step that says it; every one of `emotes` known to
+    /// it, so that its floods send them too. Who says what and when is
+    /// unchanged. Without `emotes`, itself.
+    pub fn with_emotes(&self, emotes: &[(String, Emote, Image)]) -> Script {
+        if emotes.is_empty() {
+            return self.clone();
+        }
+        let mut used = vec![false; emotes.len()];
+        let mut words: Vec<(String, String)> = Vec::new();
+        for (k, mine) in self.emotes.iter().enumerate() {
+            let pick = |want: Option<bool>, used: &[bool]| {
+                (0..emotes.len()).find(|&i| !used[i] && want.is_none_or(|a| emotes[i].1.animated == a))
+            };
+            let i = pick(Some(mine.animated), &used)
+                .or_else(|| pick(None, &used))
+                .unwrap_or(k % emotes.len());
+            used[i] = true;
+            words.push((mine.word.clone(), emotes[i].0.clone()));
+        }
+        let swap = |word: &str| {
+            words
+                .iter()
+                .find(|(old, _)| old == word)
+                .map_or_else(|| word.to_string(), |(_, new)| new.clone())
+        };
+        let steps = self
+            .steps
+            .iter()
+            .map(|(at, step)| {
+                let step = match step {
+                    Step::Say { label, chatter, text } => Step::Say {
+                        label: label.clone(),
+                        chatter: chatter.clone(),
+                        text: text.split(' ').map(swap).collect::<Vec<_>>().join(" "),
+                    },
+                    Step::Flood {
+                        rate,
+                        seconds,
+                        emotes,
+                        animated,
+                        word,
+                        wall,
+                    } => Step::Flood {
+                        rate: *rate,
+                        seconds: *seconds,
+                        emotes: *emotes,
+                        animated: *animated,
+                        word: word.as_deref().map(swap),
+                        wall: *wall,
+                    },
+                    other => other.clone(),
+                };
+                (*at, step)
+            })
+            .collect();
+        Script {
+            ceiling: self.ceiling,
+            emotes: emotes
+                .iter()
+                .map(|(word, e, image)| ScriptEmote {
+                    word: word.clone(),
+                    provider: e.provider,
+                    id: e.id.clone(),
+                    image: image.clone(),
+                    animated: e.animated,
+                })
+                .collect(),
+            steps,
+            period: self.period,
+            online: self.online.clone(),
+        }
+    }
+
     /// The global-emotes demo's chat (round TW5, TESTING ONLY): `emotes`
     /// (word, emote, image: real ones, from the providers' global sets),
     /// their images asked directly and through `api`'s proxy after a
@@ -969,6 +1047,53 @@ mod tests {
         let c = events(&mut p, 3.0);
         assert!(matches!(c[0], Message::Notification(Event::ClearUser { .. })));
         assert_eq!(c[1], Message::Notification(Event::Clear));
+    }
+
+    /// Round EM: another set of emotes in a script's place, its steps'
+    /// words swapped, an animated one in an animated one's place where
+    /// there is one, every one known; none: the script itself.
+    #[test]
+    fn a_script_takes_other_emotes_in_its_places() {
+        let s = Script::parse(
+            "emote Spin 7tv a anim:circle:ff0000:4:50\n\
+             emote Dot twitch b shape:circle:00ff00\n\
+             emote Bar ffz c shape:bar:0000ff:2\n\
+             0.5 say alice hi Spin Dot\n\
+             1.0 hype 2 1 Spin\n\
+             2.0 say bob Bar Barn\n",
+        )
+        .unwrap();
+        assert_eq!(s.with_emotes(&[]), s);
+        let e = |w: &str, p, animated| {
+            let e = Emote::new(p, w);
+            (w.to_string(), if animated { e.moving() } else { e }, image(&format!("u/{w}")))
+        };
+        let swapped = s.with_emotes(&[
+            e("😂", Provider::Test, false),
+            e("Wave", Provider::Bttv, true),
+            e("❤", Provider::Test, false),
+            e("Extra", Provider::Test, false),
+        ]);
+        let words: Vec<String> = swapped.emotes().into_iter().map(|(w, ..)| w).collect();
+        assert_eq!(words, ["😂", "Wave", "❤", "Extra"]);
+        let texts: Vec<String> = swapped
+            .steps
+            .iter()
+            .map(|(_, st)| match st {
+                Step::Say { text, .. } => text.clone(),
+                Step::Flood { word, .. } => word.clone().unwrap_or_default(),
+                _ => String::new(),
+            })
+            .collect();
+        // Spin (animated) took Wave; Dot the first still, Bar the next;
+        // a word that only starts like one is kept.
+        assert_eq!(texts, ["hi Wave 😂", "Wave", "❤ Barn"]);
+        assert_eq!(swapped.period, s.period);
+        assert!(!swapped.online());
+        // Fewer than its places: from the first again.
+        let one = s.with_emotes(&[e("😂", Provider::Test, false)]);
+        let Step::Say { text, .. } = &one.steps[0].1 else { panic!() };
+        assert_eq!(text, "hi 😂 😂");
     }
 
     #[test]

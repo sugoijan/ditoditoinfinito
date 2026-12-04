@@ -2419,6 +2419,11 @@ fn publish_now(h: &Host) {
         set(&o, "adopted", (st.adopted as f64).into());
         set(&ui, "skinTextures", o.into());
     }
+    // Settings' pictures' emotes (round EM): what they show, whom they
+    // asked, the requests and bytes, what is kept.
+    if let Ok(v) = js_sys::JSON::parse(&ddi_shell::picture_emotes::report().to_string()) {
+        set(&ui, "pictureEmotes", v);
+    }
     set(&ui, "sounds", (h.sounds as f64).into());
     set(
         &ui,

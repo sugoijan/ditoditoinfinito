@@ -28,6 +28,8 @@ fn with<T>(gfx: &Gfx, f: impl FnOnce(&mut Stills<Load>) -> T) -> T {
     SLOT.with(|slot| {
         let mut slot = slot.borrow_mut();
         if slot.as_ref().is_none_or(|(g, _)| *g != gfx.generation) {
+            // Settings' pictures' emotes (round EM), once a session.
+            ddi_shell::picture_emotes::install(Box::new(crate::picture_emotes::WebPictureIo));
             let mut stills = Stills::default();
             // A scene's lyrics (round PX-A), drawn as a play's are.
             let gl = gfx.is_gl();

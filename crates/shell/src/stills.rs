@@ -247,6 +247,17 @@ impl<T: Clone> Queue<T> {
     }
 }
 
+/// A chooser's tiles' sources (`ddi_ui::screens::chooser`): only their
+/// opening asks the providers for the pictures' emotes, never a card's
+/// (`card-still/`).
+const CHOOSER_STILL: &str = "chooser-still/";
+
+/// Whether `still` shows a room's chat (its scene's, where its settings
+/// show one).
+fn shows_chat(still: &ddi_ui::screens::chooser::Still) -> bool {
+    still.scene.as_ref().is_some_and(|s| s.chat) && still.settings.twitch_chat != ddi_chat::Level::Off
+}
+
 /// What a still is drawn from: its options, its skin and the key the
 /// cache knows it by.
 fn job_of(still: &ddi_ui::screens::chooser::Still) -> Job {
@@ -871,6 +882,11 @@ pub struct Stills<L: SkinLoad> {
     /// The 2D pass the scenes' chats draw with (round PX-H), made with
     /// the first.
     chat_painter: Option<Painter>,
+    /// The last stills asked for and the pictures' emotes' version they
+    /// were asked under (round EM): asked again once it moves, so that a
+    /// chat's still is drawn again once, by its key.
+    last: Option<Wanted>,
+    emotes_version: u64,
 }
 
 /// A shell's clock, host seconds, that the hand's preparation is bounded
@@ -906,6 +922,8 @@ impl<L: SkinLoad> Default for Stills<L> {
             movie: MovieFrames::default(),
             staging: None,
             chat_painter: None,
+            last: None,
+            emotes_version: 0,
         }
     }
 }
@@ -952,6 +970,23 @@ impl<L: SkinLoad> Stills<L> {
             return Vec::new();
         }
         self.owner = wanted.owner.clone();
+        self.last = (!wanted.stills.is_empty()).then(|| wanted.clone());
+        self.emotes_version = crate::picture_emotes::version();
+        // The pictures' emotes (round EM): their fallback read for any
+        // chat's picture, the providers asked only for a chooser's.
+        let chats = wanted.stills.iter().filter(|s| shows_chat(s));
+        let mut any = false;
+        let mut chooser = false;
+        for s in chats {
+            any = true;
+            chooser |= s.source.starts_with(CHOOSER_STILL);
+        }
+        if any {
+            crate::picture_emotes::want_fallback();
+        }
+        if chooser {
+            crate::picture_emotes::open();
+        }
         // Another chooser's set (or the same chooser's after a pick): the
         // live tiles kept are told to it again.
         let new_set = !self
@@ -1065,6 +1100,7 @@ impl<L: SkinLoad> Stills<L> {
     pub fn pending(&self) -> bool {
         self.queue.pending()
             || !self.live.is_empty()
+            || crate::picture_emotes::busy()
             || self.hands.preparing()
             || self.warm
             || !self.to_empty.is_empty()
@@ -1193,6 +1229,7 @@ impl<L: SkinLoad> Stills<L> {
         if let Some(wanted) = wanted {
             out.extend(self.want(&wanted));
         }
+        out.extend(self.follow_emotes());
         if warm {
             out.extend(self.want(&Wanted::warm()));
         }
@@ -1201,6 +1238,20 @@ impl<L: SkinLoad> Stills<L> {
             out.extend(self.step(device, queue, encoder, float, start, install));
         }
         out
+    }
+
+    /// The pictures' emotes' frame (round EM): what came back taken in;
+    /// where what they show changed, the last stills asked for again
+    /// (those with a chat drawn again by their new key, once, the old
+    /// picture shown meanwhile; the rest given at once as they were).
+    pub fn follow_emotes(&mut self) -> Vec<(String, wgpu::Texture)> {
+        crate::picture_emotes::pump();
+        if crate::picture_emotes::version() != self.emotes_version
+            && let Some(last) = self.last.clone()
+        {
+            return self.want(&last);
+        }
+        Vec::new()
     }
 
     /// Readies the next still's skin (`start` starting its load the
@@ -1331,13 +1382,21 @@ impl<L: SkinLoad> Stills<L> {
                     movie: &mut self.movie,
                 };
                 let mut staged = None;
+                // A chat's live tile waits for the pictures' bundled emotes
+                // as its still does (round EM: never the placeholders).
+                if live.job.chat.is_some() && crate::picture_emotes::settling() {
+                    continue;
+                }
                 if let Some((config, reduced)) = &live.job.chat {
                     if self.chat_painter.is_none()
                         && let Some(raster) = self.text.as_mut().and_then(|make| make())
                     {
                         self.chat_painter = Some(crate::chat_scene::painter(device, queue, raster));
                     }
-                    if live.chat.is_none() {
+                    // Made again where what it shows changed (its settings,
+                    // or the pictures' emotes, round EM).
+                    let key = crate::chat_scene::key(config, *reduced);
+                    if !live.chat.as_ref().is_some_and(|c| c.shows(&key)) {
                         live.chat = Some(crate::chat_scene::SceneChat::new(config.clone(), *reduced));
                     }
                 }
@@ -1468,8 +1527,10 @@ impl<L: SkinLoad> Stills<L> {
                     self.chat_painter = Some(crate::chat_scene::painter(device, queue, raster));
                 }
                 // A chat's still waits for the shell's text (none drawn
-                // without it is kept as that still).
-                if job.chat.is_some() && self.chat_painter.is_none() {
+                // without it is kept as that still), and a few frames for
+                // the pictures' bundled emotes (round EM: then asked for
+                // again under their version).
+                if job.chat.is_some() && (self.chat_painter.is_none() || crate::picture_emotes::settling()) {
                     return Vec::new();
                 }
                 let mut chat = job
@@ -2066,6 +2127,78 @@ mod tests {
         s.live[0].registered = Some(1);
         s.want(&again);
         assert_eq!(s.live[0].registered, Some(1));
+    }
+
+    /// Round EM: a card's chat picture reads the bundled emotes alone, a
+    /// chooser's asks the providers too; once what the pictures show
+    /// changes, the stills are asked again once, by their new key.
+    #[test]
+    fn a_chat_still_follows_the_pictures_emotes() {
+        use ddi_ui::screens::options_battle;
+        let log = crate::picture_emotes::tests::fake_signed_in();
+        let still = |source: &str| {
+            let (settings, scene) = options_battle::chat(Settings {
+                twitch_chat: ddi_chat::Level::Emotes,
+                ..Settings::default()
+            });
+            Still {
+                source: source.into(),
+                settings,
+                size: [160, 90],
+                phrase: None,
+                live: false,
+                generated: false,
+                scene: Some(scene),
+                beside: None,
+            }
+        };
+        let words = |st: &Stills<Never>| -> Vec<Vec<String>> {
+            st.queue
+                .jobs
+                .iter()
+                .filter_map(|j| j.chat.as_ref())
+                .map(|(c, _)| match &c.source {
+                    ddi_session::chat::ChatSource::Script(s) => s.emotes().into_iter().map(|(w, ..)| w).collect(),
+                    _ => Vec::new(),
+                })
+                .collect()
+        };
+        let mut st: Stills<Never> = Stills::default();
+        let cards = Wanted {
+            stills: vec![still("card-still/twitch_chat")],
+            ..Wanted::default()
+        };
+        st.want(&cards);
+        let first = st.queue.jobs[0].key.clone();
+        assert!(words(&st)[0][0].starts_with("ddi"), "the shapes before the emoji are in");
+        for _ in 0..5 {
+            st.follow_emotes();
+        }
+        assert_eq!(log.borrow().index_asked, 1);
+        assert!(log.borrow().reads.is_empty(), "a card asks no provider");
+        assert_eq!(st.queue.jobs.len(), 1, "asked again once");
+        assert_ne!(st.queue.jobs[0].key, first);
+        assert_eq!(words(&st)[0][..3], ["😂", "🔥", "❤"]);
+        // Nothing moves: nothing asked again.
+        let key = st.queue.jobs[0].key.clone();
+        st.follow_emotes();
+        assert_eq!(st.queue.jobs[0].key, key);
+        // A chooser's tiles: the providers asked, the real ones first once
+        // in.
+        let tiles = Wanted {
+            stills: vec![still("chooser-still/twitch_chat/Emotes")],
+            ..Wanted::default()
+        };
+        st.want(&tiles);
+        assert!(st.pending());
+        for _ in 0..20 {
+            st.follow_emotes();
+        }
+        assert_eq!(log.borrow().reads.len(), 4);
+        assert!(!crate::picture_emotes::busy());
+        let w = &words(&st)[0];
+        assert_eq!(w.len(), 16 + 3, "{w:?}");
+        assert!(!w[0].starts_with("ddi") && w[0] != "😂");
     }
 
     /// The Generated background's tiles (round CH5): drawn apart by look,
