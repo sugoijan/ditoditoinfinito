@@ -2794,6 +2794,96 @@ fn the_find_field_finds_settings_by_their_names() {
     assert!(r.h.ui.bounds("Tile0").is_some());
 }
 
+/// The find field left is left to see: once its typing ends (Escape, a
+/// press on nothing, something opened over the home) the focus is off it,
+/// so it never looks typed into while Backspace and Escape are Back; its
+/// × clears it and goes on typing; and whatever ended the typing, `/`
+/// starts it again.
+#[test]
+fn the_find_field_left_never_looks_typed_into() {
+    let leaves = |r: &Rig| {
+        let log = r.fake.log.borrow();
+        log.iter().filter(|l| l.starts_with("leave")).count()
+    };
+    let typing = |r: &Rig| r.h.ui.text_field().is_some();
+    // Escape with something found: the focus on what it found.
+    let mut r = rig_home([1280.0, 720.0], DESIGN, Level::Advanced, None);
+    r.h.key("Slash", "/");
+    assert!(typing(&r));
+    r.h.sync("volume", [6, 6], None);
+    r.h.run(0.05);
+    r.h.key("Escape", "Escape");
+    r.h.run(0.05);
+    assert!(!typing(&r));
+    assert_eq!(r.h.ui.focused(), Some("FoundList"));
+    assert_eq!(leaves(&r), 0, "the first Escape only ends the typing");
+    assert_eq!(r.state.borrow().find, "volume");
+    // Escape with nothing typed: the tile it came from.
+    let mut r = rig_home([1280.0, 720.0], DESIGN, Level::Advanced, None);
+    r.h.key("Slash", "/");
+    r.h.key("Escape", "Escape");
+    r.h.run(0.05);
+    assert!(!typing(&r));
+    assert_eq!(r.h.ui.focused(), Some("Tile0"));
+    assert_eq!(leaves(&r), 0);
+    // A press on nothing.
+    let mut r = rig_home([1280.0, 720.0], DESIGN, Level::Advanced, None);
+    r.h.tap(PointerKind::Mouse, "Find");
+    r.h.run(0.05);
+    assert!(typing(&r));
+    assert_eq!(r.h.ui.focused(), Some("Find"));
+    let [l, _, _, b] = r.h.ui.bounds("Find").expect("the field");
+    r.h.tap_at(PointerKind::Mouse, [l / 2.0, b]);
+    r.h.run(0.05);
+    assert!(!typing(&r));
+    assert_eq!(r.h.ui.focused(), Some("Tile0"));
+    // The platform's own blur (the window left).
+    r.h.key("Slash", "/");
+    assert!(typing(&r));
+    r.h.send(UiEvent::Text(crate::event::TextEvent::Blurred));
+    r.h.run(0.05);
+    assert!(!typing(&r));
+    assert_eq!(r.h.ui.focused(), Some("Tile0"));
+    // Its ×: cleared, and typed into still.
+    r.h.key("Slash", "/");
+    r.h.sync("volume", [6, 6], None);
+    r.h.run(0.05);
+    r.h.tap(PointerKind::Mouse, "FindClear");
+    r.h.run(0.05);
+    assert_eq!(r.state.borrow().find, "");
+    assert!(typing(&r), "the × leaves the field typed into");
+    assert_eq!(r.h.ui.focused(), Some("Find"));
+    r.h.sync("revers", [6, 6], None);
+    r.h.run(0.05);
+    assert_eq!(r.state.borrow().find, "revers");
+    assert_eq!(leaves(&r), 0);
+    // More opened over it by a controller: the typing ends, and the
+    // screen knows, so `/` types again once More is closed.
+    let mut r = rig_home([1280.0, 720.0], DESIGN, Level::Advanced, None);
+    r.h.key("Slash", "/");
+    r.h.pad(MenuAction::More, true);
+    r.h.pad(MenuAction::More, false);
+    r.h.run(0.3);
+    assert!(!typing(&r));
+    r.h.key("Escape", "Escape");
+    r.h.run(0.3);
+    assert_eq!(leaves(&r), 0, "Escape closed More");
+    r.h.key("Slash", "/");
+    r.h.run(0.05);
+    assert!(typing(&r), "`/` starts typing again");
+    assert_eq!(r.h.ui.focused(), Some("Find"));
+    // A controller's direction while typing: the field is left with its
+    // text, the focus where the direction leads.
+    r.h.sync("volume", [6, 6], None);
+    r.h.run(0.05);
+    r.h.pad(MenuAction::Down, true);
+    r.h.pad(MenuAction::Down, false);
+    r.h.run(0.05);
+    assert!(!typing(&r));
+    assert_eq!(r.h.ui.focused(), Some("FoundList"));
+    assert_eq!(r.state.borrow().find, "volume");
+}
+
 /// At Basic a result shown only at Advanced is listed with a quiet mark,
 /// and opening it shows that row in its section for the rest of the
 /// visit, focused, the level as it was; the visit's end hides it again.

@@ -2148,9 +2148,11 @@ impl Ui {
         let id = self.next_id;
         self.next_id += 1;
         // A screen or a dialog over the field being typed into ends the
-        // typing (a popup, such as its autocomplete, does not).
-        if (!overlay || modal) && self.text.is_some() {
-            self.stop_text();
+        // typing (a popup, such as its autocomplete, does not), and its
+        // screen hears it as a press elsewhere: told nothing, it would go
+        // on believing it is typed into.
+        if !overlay || modal {
+            self.end_typing(true);
         }
         let viewport = if self.building_chrome {
             self.viewport

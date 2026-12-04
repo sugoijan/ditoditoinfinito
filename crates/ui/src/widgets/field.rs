@@ -101,6 +101,12 @@ impl SearchField {
         format!("{}.Text", self.name)
     }
 
+    /// Whether it is being typed into: from its activation until its
+    /// Escape, a blur, [`SearchField::stop`] or a refusal.
+    pub fn typing(&self) -> bool {
+        self.typing
+    }
+
     pub fn popup_open(&self) -> bool {
         self.popup.borrow().open
     }

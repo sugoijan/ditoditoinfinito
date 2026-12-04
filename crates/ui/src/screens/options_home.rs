@@ -90,7 +90,6 @@ pub(super) struct Home {
     /// shell's own sections after the tree's.
     pub(super) tile: usize,
     find: SearchField,
-    typing: bool,
     query: String,
     /// What the query found: places in the index, in the order shown.
     found: Vec<usize>,
@@ -119,7 +118,6 @@ impl Home {
         Home {
             tile: 0,
             find,
-            typing: false,
             query: String::new(),
             found: Vec::new(),
             found_focus: 0,
@@ -604,9 +602,8 @@ impl OptionsScreen {
         if i >= self.data.sections.len() {
             return;
         }
-        if self.home.typing {
+        if self.home.find.typing() {
             self.home.find.stop(root, cx);
-            self.home.typing = false;
         }
         self.view = View::Section;
         self.section = i;
@@ -715,9 +712,8 @@ impl OptionsScreen {
             return;
         };
         self.home.found_focus = j;
-        if self.home.typing {
+        if self.home.find.typing() {
             self.home.find.stop(root, cx);
-            self.home.typing = false;
         }
         let shown = self.data.sections.iter().position(|s| s.id == f.section).and_then(|i| {
             let r = self.data.sections[i]
@@ -749,7 +745,22 @@ impl OptionsScreen {
         };
         let none = |_: &str| Vec::new();
         self.home.find.input(&activate, root, cx, &none);
-        self.home.typing = true;
+    }
+
+    /// Typing in the find field ended and the focus is still on it
+    /// (Escape, a press on nothing, something opened over the home): the
+    /// focus goes to what it found, else to the tile. Left on the field,
+    /// its ring would show it as typed into still, while Backspace and
+    /// Escape are Back.
+    fn find_left(&mut self, cx: &mut Cx) {
+        if cx.focused() != Some("Find") {
+            return;
+        }
+        if self.home.query.trim().is_empty() {
+            cx.focus(tile_name(self.home.tile));
+        } else {
+            cx.focus("FoundList");
+        }
     }
 
     /// The find's text changed: what it finds, shown.
@@ -764,15 +775,21 @@ impl OptionsScreen {
         self.home_refresh(root, cx);
     }
 
-    /// The find cleared (its ×).
+    /// The find cleared (its ×), and typed into: a press on the × ended
+    /// the typing as any press outside the field does, and a field left
+    /// focused without it would take the next Backspace as Back.
     fn clear_find(&mut self, root: &mut Actor, cx: &mut Cx) {
         self.home.find.text.clear();
-        if self.home.typing {
+        if self.home.find.typing() {
             cx.set_text("");
         }
         crate::widgets::set_text(root, &self.home.find.text_actor(), "");
         self.found_changed(String::new(), root, cx);
-        cx.focus("Find");
+        if self.home.find.typing() {
+            cx.focus("Find");
+        } else {
+            self.begin_find(root, cx);
+        }
     }
 
     pub(super) fn home_focusables(&self) -> Vec<Focusable> {
@@ -912,8 +929,9 @@ impl OptionsScreen {
                     change,
                     crate::screen::TextChange::Cancel | crate::screen::TextChange::Blurred
                 )
+                && !self.home.find.typing()
             {
-                self.home.typing = false;
+                self.find_left(cx);
             }
             match event {
                 Some(FieldEvent::Changed(t)) => self.found_changed(t, root, cx),
@@ -927,14 +945,27 @@ impl OptionsScreen {
             }
             return handled;
         }
+        // Typing could not start (a controller's press in a browser, which
+        // starts it only from a key or a tap): the field keeps the focus.
+        if let Input::NeedsGesture(crate::UiRequest::StartTextInput { .. }) = input {
+            self.home.find.refused(root);
+            return Handled::Yes;
+        }
+        // A controller's button while typing (keys are the field's): the
+        // field is left with its text, and the button does what it does.
+        if matches!(input, Input::Menu { .. }) && self.home.find.typing() {
+            self.home.find.stop(root, cx);
+        }
         let on_found = cx.focused() == Some("FoundList");
         match input {
             // Down from the field being typed into: its results.
             Input::Key(k)
-                if self.home.typing && k.down && k.key == "ArrowDown" && !self.home.found.is_empty() =>
+                if self.home.find.typing()
+                    && k.down
+                    && k.key == "ArrowDown"
+                    && !self.home.found.is_empty() =>
             {
                 self.home.find.stop(root, cx);
-                self.home.typing = false;
                 self.home.found_focus = 0;
                 cx.focus("FoundList");
                 self.home_refresh(root, cx);
@@ -944,7 +975,7 @@ impl OptionsScreen {
                 if k.down
                     && !k.repeat
                     && !k.composing
-                    && !self.home.typing
+                    && !self.home.find.typing()
                     && !k.modifiers.any_but_shift()
                     && k.key == "/" =>
             {
