@@ -188,6 +188,8 @@
         <p>To show emotes, your device asks 7TV, BetterTTV and FrankerFaceZ for emote lists: the channel's lists and their global lists. It also asks these three services and Twitch for the emote pictures. So these services see your device's address.</p>
         <p>If a direct request fails, my server asks in place of your device. Then the services see the server's address instead. The server keeps each emote picture or list that it gets in this way for one day at most. It does not store who asked for it.</p>
         <p>If you set Settings → Battle → Emotes from to Twitch, your device does not ask the other three services.</p>
+        <p>Settings shows pictures of a room's chat. When Twitch chat in rooms is on and you open the choices of one of these settings, your device asks for emotes to show in the pictures. It asks the same services in the same way as above, but only for their global lists and a few of their pictures, never for a channel's. It asks Twitch only through my server, and my server only while you are signed in.</p>
+        <p>When Twitch chat in rooms is off, your device asks nobody: the pictures show emoji that come with the game. In the desktop app, the game keeps what it receives in its cache folder on your device, and asks again after one day.</p>
 
         <h2>Removing someone from a room</h2>
         <p>The host and the co-hosts of a room can remove a member. The game calls this Kick. Everyone in the room is told who was removed and who removed them. Nothing else is kept. The removed person can come back by the room's invite link.</p>
@@ -458,6 +460,8 @@
         <p>エモートを表示するために、デバイスは、7TV、BetterTTV、FrankerFaceZに、エモートの一覧を問い合わせます。チャンネルの一覧と、それぞれのサービス全体の一覧です。また、この3つのサービスとTwitchに、エモートの画像を問い合わせます。そのため、これらのサービスには、あなたのデバイスのアドレスが伝わります。</p>
         <p>直接の問い合わせがうまくいかないときは、サーバーが代わりに問い合わせます。そのときは、サービスには、サーバーのアドレスが伝わります。サーバーは、こうして取得したエモートの画像や一覧を、長くても1日間保存します。だれが問い合わせたかは保存しません。</p>
         <p>「設定 → バトル → エモートの取得元」を「Twitch」にすると、デバイスは、ほかの3つのサービスに問い合わせません。</p>
+        <p>設定には、ルームのチャットを表す画像があります。「ルームでのTwitchチャット」がオンのときに、これらの設定の選択肢を開くと、デバイスは、画像に表示するエモートを問い合わせます。問い合わせる先と方法は上と同じですが、問い合わせるのは、それぞれのサービス全体の一覧と、いくつかの画像だけです。チャンネルのエモートは問い合わせません。Twitchにはサーバーを通してだけ問い合わせ、サーバーにはサインインしている間だけ問い合わせます。</p>
+        <p>「ルームでのTwitchチャット」がオフのときは、どこにも問い合わせません。画像には、ゲームに含まれている絵文字を表示します。デスクトップアプリでは、ゲームは、受け取ったものをデバイスのキャッシュフォルダーに保存し、1日たつと問い合わせ直します。</p>
 
         <h2>ルームから退出させる</h2>
         <p>ルームのホストと共同ホストは、メンバーをルームから外すことができます。ゲームでは、これを「退出させる」と呼びます。ルームの全員に、だれがだれを退出させたかを伝えます。それ以外は何も保存しません。退出させられた人は、ルームの招待リンクから戻ることができます。</p>

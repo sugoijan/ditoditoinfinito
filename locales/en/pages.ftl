@@ -685,7 +685,9 @@ pages-privacy-twitch =
 # (round TW7).
 pages-privacy-twitch-chat-heading = A host's Twitch chat on your device
 
-# "Emotes from" and "Twitch" are Settings → Battle's row and its value.
+# "Emotes from" and "Twitch" are Settings → Battle's row and its value;
+# "Twitch chat in rooms" its row too (round EM: Settings' chat pictures, a
+# draft for the maintainer's approval).
 pages-privacy-twitch-chat =
     When your device shows a host's Twitch chat during play, the game on your device connects directly to Twitch. Twitch sends the chat's messages to your device. So Twitch sees:
     • your device's address
@@ -702,6 +704,10 @@ pages-privacy-twitch-chat =
     If a direct request fails, my server asks in place of your device. Then the services see the server's address instead. The server keeps each emote picture or list that it gets in this way for one day at most. It does not store who asked for it.
 
     If you set Settings → Battle → Emotes from to Twitch, your device does not ask the other three services.
+
+    Settings shows pictures of a room's chat. When Twitch chat in rooms is on and you open the choices of one of these settings, your device asks for emotes to show in the pictures. It asks the same services in the same way as above, but only for their global lists and a few of their pictures, never for a channel's. It asks Twitch only through my server, and my server only while you are signed in.
+
+    When Twitch chat in rooms is off, your device asks nobody: the pictures show emoji that come with the game. In the desktop app, the game keeps what it receives in its cache folder on your device, and asks again after one day.
 
 # The part on a host's Kick.
 pages-privacy-kick-heading = Removing someone from a room
