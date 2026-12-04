@@ -2614,7 +2614,7 @@ no provider, asked again once by its new key, a chooser asks);
 `a_testing_base_is_this_machines_alone` (desktop), and the cache's scan
 with an `emotes/` file.
 
-### Emoji in a live room's chat as emotes (designed, not built)
+### Emoji in a live room's chat as emotes (designed here; built in round EM2, below)
 
 - **Found by Unicode's rules.** A message's text after C11's filters is
   cut into extended grapheme clusters (`unicode-segmentation`, already
@@ -2642,3 +2642,125 @@ with an `emotes/` file.
   it would change what a room's chat shows for every player: the
   maintainer's call. Room model: no revision is needed; it is
   presentation on each device alone, nothing sent or agreed.
+
+## Round EM2 (2026-12-04): emoji in a room's chat drawn as emotes
+
+The maintainer's decision on the design above: build it, from Noto's
+whole `png/72` set. An emoji in a message's text is now drawn as an
+emote behind the play, on both shells.
+
+**The set.** `assets/emotes/noto/` holds every file of Noto Emoji's
+`2D/png/72/` at commit `99701e07d3`, byte-identical: 3,750 PNGs of 72 by
+72 pixels, 11,664,483 bytes (18.1 MB on disk), Apache-2.0 (the README's
+and `2D/svg/LICENSE`'s word; its `PROVENANCE.toml` says why, how it was
+fetched and how to check it: the upstream's tree hash of the folder is
+the one these files make, and a digest of their SHA-256 listing).
+Round EM's eight are among them, the same bytes; Settings' pictures'
+fallback still takes those eight alone, in the same order
+(`ddi_chat::picture::PICTURE_EMOJI`; `index.json` unchanged), so the
+pictures do not change. The credits name the folder
+(`credits/THIRD_PARTY.toml`'s `files` may now name a folder, ending in
+`/`).
+
+**No flags.** Noto keeps them apart (`third_party/region-flags`, 359
+images from Wikipedia, 1,000 to 1,235 pixels wide). Its README says
+"Public Domain", its own notice that each was checked to be in the
+public domain or exempt and lists those that were not explicitly so
+(Armenia, Azerbaijan, Jersey, Kyrgyzstan, Kazakhstan, Moldova, Mexico,
+Malaysia, Serbia, Mayotte, two US states, 32 Mexican states); their
+pages, kept beside them (357 for 359 images), tag 322 public domain or
+CC0 and 35 CC BY-SA, GFDL or CC BY (Afghanistan, Mauritania, 31 Mexican
+states, South Dakota, Utah); two images have no page. That is not an explicit free licence for every
+file, so none is bundled. A flag is still one piece (one emote, counted
+as any), its image none: it draws nothing and nothing is asked for;
+its letters are not shown either.
+
+**What is an emoji** (`ddi_chat::emoji`). After C11's filters, a text
+fragment's words that no set names are cut into extended grapheme
+clusters (`unicode-segmentation`). A cluster is an emoji where the set
+has its file: its code points in hex, U+FE0F left out, joined by `_`
+(Noto's names), looked up in a table `xtask gen-emotes` writes from the
+folder, `crates/chat/src/emoji/noto.txt` (3,748 sequences, 61,869
+bytes; 10.5 KB gzipped, 4.7 KB with brotli; in both shells by
+`include_str!`, read once as a chat with emoji begins). The table marks
+the 219 single characters Unicode presents as text unless asked (no
+`Emoji_Presentation`: the digits, `#`, `*`, ©, ®, ™, ❤, ☺…, from
+`unicode-properties` 0.1.5, Unicode 18.0, at generation only: no
+Unicode data in the game); those are emoji only with U+FE0F after them,
+so a plain "1", "#" or "❤" stays text. Left out of the table: the lone
+combining keycap (U+20E3) and Noto's private-use character (U+FE82B).
+ZWJ sequences (a family, a profession, a couple with tones), skin tones,
+hair, gender and keycaps (with or without U+FE0F) are each one cluster
+and one emote. A test file of Unicode's is not bundled; the tests name
+their cases.
+
+**The overlay** (`ddi_chat::item`): each emoji a piece, `Provider::Emoji`
+with its stem as id, inline in its line under "Emotes and messages",
+alone under "Emotes" (the text around it not drawn, as a provider's
+emote), counted by `chat-overlay-v2`'s 24 a message with the providers'
+(a run of thirty brings its first 24); an emoji in a line of text is one
+of its sixty graphemes. A message's deletion or a user's clear takes
+them with it. Emoji show whatever "Emotes from" says: they are not a
+service's emotes; the row's words ("Each image is fetched from where it
+is kept, which sees this device's address") are still true, unchanged.
+
+**Loading.** An emoji's image goes through the chat's cache as any
+emote's (`EmoteSets::set_emoji_base`, from `PlayHost::emoji_base`):
+desktop reads `assets/emotes/noto/emoji_u<stem>.png` in place on the
+fetch thread when first met and decodes it there; the web fetches
+`emotes/noto/emoji_u<stem>.png` beside the page (same origin, the
+browser's cache), one file when first met, never in the first load and
+never a list. No proxy (`Image::proxy` none) and no provider. A file
+that fails draws nothing. The web's site copies the folder as before
+(`site/index.html`'s `copy-dir`); nothing changes in `index.html` or the
+first load.
+
+**Privacy.** The privacy note needs no new sentence: it already says
+the pictures show "emoji that come with the game", and the game's own
+site serves the game's files throughout (songs, skins, banners)
+without the note naming its host. What the host's logs can tell (that
+some chat on a device showed a given emoji) is noted for the maintainer.
+
+**Room model.** No revision: what each device draws, nothing sent or
+agreed.
+
+**Testing.** The scripted chat's `emoji` (one alone, a ZWJ family, skin
+tones, keycaps, flags, a run of thirty, the text-presentation
+characters that stay text, emoji beside the providers' emotes, a
+deletion), and for frames `emoji-burst` (120 emoji first met, 30
+messages in 1.5 s) and `emote-burst` (the same as 7TV emotes whose
+images are the same files, `images_at`); an EventSub fixture with emoji
+in a text fragment (`tests/fixtures/chat-message-emoji.json`). Tests:
+`ddi_chat::emoji`'s five, `item`'s `emoji_are_pieces_of_their_own`,
+`emoji_count_against_a_messages_emotes`,
+`a_messages_emoji_from_twitchs_frames`, `script`'s
+`the_emoji_script_brings_emoji_of_every_kind`,
+`the_two_bursts_bring_the_same_images`; xtask's
+`the_emoji_table_is_fresh`; desktop's `emoji_are_drawn_from_the_assets`
+(offscreen, both styles and levels) and the ignored
+`emoji_burst_frames`.
+
+**What it costs.** The repository grows by 11.7 MB of objects (its pack
+was 239 MB). Every desktop package carries the folder (the whole
+`assets/` is copied): 11.66 MB more in the folder, about 11.5 MB in a
+`.tar.gz` and 12.4 MB in a zip (the PNGs are compressed already; the
+`.dmg` as the zip). The published site grows by the same 11.66 MB, 3,750
+files (111.0 MB in all with it), none of it in the first load (the
+first load asks for nothing under `emotes/`; `xtask check-boot` passes,
+12,418 bytes gzipped of 12,552); copying the folder takes Trunk's
+`copy-dir` about 3 s (`cp -R` of it: 2.7 to 3.6 s here), a release build
+with the wasm already built 47 s in all.
+
+**Frames.** A burst of 120 emoji met for the first time (30 messages
+in 1.5 s) costs what the same burst of provider emotes whose images
+are the same files costs: on the web (the frame recorder, 1280×720,
+the play's frames from its second to its tenth second) the longest
+frames were 1.8 ms either way in Chrome (5.1 ms once for the emotes)
+and 21 to 33 ms either way in Firefox (its clock's milliseconds, a busy
+machine); desktop offscreen (a debug build, four runs each on a busy
+machine) 3.6 to 45 ms for the emoji and 4.3 to 44 ms for the emotes,
+the noise of the machine, with no difference between the two. The
+images are read and decoded off the frame on both shells, as an
+emote's; the table is read as the chat begins, not in a frame of a
+burst (read in the first frame that met an emoji it cost one frame
+about 10 ms in a debug build).

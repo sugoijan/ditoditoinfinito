@@ -113,7 +113,9 @@ so.
   starting with the host's last choice, else Bans and Emotes, the bans'
   permission asked where a room is made (at its sign-in, or one trip at
   creation) and never where one is joined, the room made whatever
-  Twitch answers, and the chat asking nothing of the host. Not yet run against real Twitch: the
+  Twitch answers, and the chat asking nothing of the host; round EM2
+  (2026-12-04) emoji in a room's chat drawn as emotes from Noto's whole
+  72-pixel set, bundled (11.7 MB, no flags). Not yet run against real Twitch: the
   ban and block mirror's calls, and the web's chat sockets ("Still
   unverified"). A streaming host's Twitch bans and blocks
   keeping people out of the room (the host's token on the server, checked

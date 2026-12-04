@@ -1910,7 +1910,15 @@ Rust and the browser are implementation details, not advertised features.
   huge refused, or their first frame still), the frames kept and which
   is drawn when (`anim.rs`, round TW4), a message made into an item
   after C11's filters
-  (`item.rs`: every emote a piece of its own, 24 a message),
+  (`item.rs`: every emote a piece of its own, 24 a message; an emoji
+  in its text, one a grapheme cluster, an emote too, round EM2,
+  `emoji.rs`: a cluster is one where Noto's whole 72-pixel set,
+  `assets/emotes/noto/`, has its file, known from the table `xtask
+  gen-emotes` writes, `emoji/noto.txt`, a character presented as text
+  only with U+FE0F, a flag a piece with no image; its image the game's
+  own `emotes/` folder's, `EmoteSets::set_emoji_base`,
+  `PlayHost::emoji_base`: desktop's assets read in place, the web's
+  site fetched one file when first met, never a provider or the proxy),
   `chat-overlay-v2`'s budgets (round DE: `chat-overlay-v1`'s of round
   TW5 tripled; no emote summarized, budgets in emotes), the moderation events and the two motions over the whole
   screen on the host's clock (`overlay.rs`: Across, Falling, reduced
