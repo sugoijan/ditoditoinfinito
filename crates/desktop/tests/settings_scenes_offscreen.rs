@@ -56,6 +56,11 @@ const ROWS: &[(&str, &str, bool)] = &[
     ("Multiplayer", "twitch_chat", false),
     ("Multiplayer", "host.attacks", false),
     ("Multiplayer", "host.easiest", false),
+    // Show my Twitch chat: Twitch chat in rooms' stage (round PX-I).
+    ("Multiplayer", "host.twitch_chat", false),
+    // Debug overlay: the play's screen's corner, cut from a still of it
+    // (round PX-I, `Scene::part`).
+    ("General", "debug", false),
     ("Sound", "assist_clap", false),
     ("Sound", "mine_sound", false),
 ];
@@ -103,7 +108,7 @@ fn every_scene_row_opens_its_scenes() {
         .map(|v| v.split(',').map(str::to_string).collect());
     for danoni in [false, true] {
         settings_at(danoni);
-        for section in ["Gameplay", "Look", "Sound", "Multiplayer"] {
+        for section in ["Gameplay", "Look", "Sound", "Multiplayer", "General"] {
             let rows: Vec<&str> = ROWS
                 .iter()
                 .filter(|(s, _, d)| *s == section && *d == danoni)

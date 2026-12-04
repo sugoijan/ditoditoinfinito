@@ -18,7 +18,9 @@
 //! `DDI_GALLERY=<dir> cargo test -p ddi-desktop --test settings_gallery
 //! -- --ignored` (`DDI_GALLERY_ONLY=Look,Room` those sections alone;
 //! `DDI_GALLERY_STILLS=1` with motion reduced, every tile its still;
-//! `DDI_GALLERY_LANG=ja` in another language than English).
+//! `DDI_GALLERY_LANG=ja` in another language than English;
+//! `DDI_GALLERY_CLIP=<dir>` with `DDI_GALLERY_CLIP_ROWS=<id>,…` those
+//! choosers' frames for clips).
 //! Skipped where there is no GPU adapter. Run again after the pictures
 //! are redone: the manifest is the same run to run (live pictures may
 //! differ by a few pixels). Nothing here changes what a player sees.
@@ -678,6 +680,37 @@ fn chooser_tiles(
     }
     if sounds {
         ddi_ui::state::sound_preview::hold_at(None);
+    }
+    // `DDI_GALLERY_CLIP=<dir>` with `DDI_GALLERY_CLIP_ROWS=<id>,…`: those
+    // choosers' frames, the focus on each tile in turn, 30 a second
+    // (`<stem>/<n>.png`; round PX-I, for the rows only This room shows).
+    if let Ok(dir) = std::env::var("DDI_GALLERY_CLIP")
+        && std::env::var("DDI_GALLERY_CLIP_ROWS").is_ok_and(|r| r.split(',').any(|x| x == id))
+    {
+        let dir = PathBuf::from(dir).join(stem);
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).expect("the clip's folder");
+        for _ in 0..n {
+            if w.env.state.borrow().chooser.as_ref().is_none_or(|c| c.focus == 0) {
+                break;
+            }
+            w.key(gpu, "ArrowLeft", "ArrowLeft");
+            w.tick(gpu);
+        }
+        // (The window draws unread: each kept frame read back.)
+        let mut kept = 0;
+        for k in 0..n {
+            if k > 0 {
+                w.key(gpu, "ArrowRight", "ArrowRight");
+            }
+            for _ in 0..36 {
+                let pixels = w.read(gpu);
+                image::save_buffer(dir.join(format!("{kept:05}.png")), &pixels, w.size[0], w.size[1], image::ColorType::Rgba8)
+                    .expect("a clip's frame");
+                kept += 1;
+                w.tick(gpu);
+            }
+        }
     }
     tiles
 }
