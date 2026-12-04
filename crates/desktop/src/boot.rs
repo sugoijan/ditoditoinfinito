@@ -8,12 +8,14 @@
 //! field preview's pipelines compiled, the library's list and the play
 //! history, the window as it was left (fullscreen put back and its
 //! transition over, macOS; in at once elsewhere and for a windowed start;
-//! round DS-A, phase 3), and the settings' skin readied on the preview
-//! for the prompt and Settings: for at most [`SKIN_WAIT_MS`] from the
-//! first frame shown, and not at all where it took longer than that at
-//! the last start (then readied behind the menu, its time measured and
-//! remembered all the same), as the web waits for its skin. A bar shows
-//! only where
+//! round DS-A, phase 3), the settings' skin readied on the preview
+//! for the prompt and Settings (for at most [`SKIN_WAIT_MS`] from the
+//! first frame shown, past it readied behind the menu, its time measured
+//! and remembered all the same, as the web waits for its skin), and what
+//! the first screens' first frames would stop for (round DS-A, phase 4:
+//! the skin's drawing on the preview, a play's view made ahead with its
+//! pipelines and the skin's materials, a step a frame on the window's
+//! thread; for at most [`AHEAD_WAIT_MS`]). A bar shows only where
 //! that takes longer than [`SHOW_BAR_AFTER_MS`] past the first frame
 //! shown, and then moves at a bounded pace, never back, held under
 //! [`SHARE`] until everything is in.
@@ -76,6 +78,12 @@ pub struct Expected {
     /// over (measured only where a restore was wanted; a windowed start
     /// has nothing to wait for and leaves it as it was).
     pub window_ms: f64,
+    /// The settings' skin readied to draw on the field preview: its
+    /// materials' pipelines and its atlas, a frame drawn out of sight.
+    pub drawn_ms: f64,
+    /// A play's view made ahead for the first prompt, its pipelines and
+    /// the skin's materials' made.
+    pub play_view_ms: f64,
 }
 
 impl Default for Expected {
@@ -89,6 +97,8 @@ impl Default for Expected {
             history_ms: 50.0,
             library_ms: 50.0,
             window_ms: WINDOW_GUESS_MS,
+            drawn_ms: 900.0,
+            play_view_ms: 1000.0,
         }
     }
 }
@@ -99,13 +109,29 @@ impl Default for Expected {
 /// runs, 2026-12-04).
 pub const WINDOW_GUESS_MS: f64 = 1500.0;
 
-/// The settings' skin is waited for only where the last start readied it
-/// within this long of the first frame shown (ms), and at most this long:
-/// past it the menu comes in and the skin is readied behind it, as the
-/// web's preload does past its own bound (round DS-A, phase 3: 0.45 to
-/// 0.6 s on an idle machine, 1.6 to 1.9 s on the maintainer's loaded one,
-/// where waiting bought nothing the player could see).
-pub const SKIN_WAIT_MS: f64 = 1000.0;
+/// The settings' skin is waited for at most this long from the first
+/// frame shown (ms), whatever the last start took: past it the menu comes
+/// in and the skin is readied behind it, as the web's preload does past
+/// its own bound. Round DS-A, phase 4: the maintainer would rather wait
+/// up to about 5 s under the loader than meet the screens readying after
+/// it (it took 0.45 to 0.6 s on an idle machine and 1.6 to 1.9 s on the
+/// maintainer's loaded one; phase 3's bound of 1 s, and skipping it where
+/// the last start took longer, left it to the prompt).
+pub const SKIN_WAIT_MS: f64 = 5000.0;
+
+/// What is readied ahead once the skin is in (its drawing, a play's
+/// view) is waited for at most this long from the first frame shown (ms):
+/// the skin's bound and a second and a half for its steps (0.2 to 0.4 s
+/// measured after the skin at load 20 to 27, a frame each step).
+pub const AHEAD_WAIT_MS: f64 = SKIN_WAIT_MS + 1500.0;
+
+/// Whether what the first screens' first frames would stop for is
+/// readied ahead under the loader ([`AHEAD_WAIT_MS`]): always, but where
+/// `DDI_LOADER_AHEAD=0` says not (TESTS ONLY: the first visits walked
+/// without it, to compare, `tests/opening.rs`).
+pub fn ahead() -> bool {
+    std::env::var("DDI_LOADER_AHEAD").map_or(true, |v| v != "0")
+}
 
 /// The skin's time measured after the loader was gone (from the first
 /// frame shown, ms), kept for the next start's decision.
@@ -144,6 +170,8 @@ impl Expected {
             self.history_ms,
             self.library_ms,
             self.window_ms,
+            self.drawn_ms,
+            self.play_view_ms,
         ]
         .iter()
         .all(|v| v.is_finite() && (0.0..=CAP_MS).contains(v))
@@ -165,6 +193,10 @@ pub struct Report {
     pub pipelines: bool,
     /// The settings' skin readied on the field preview.
     pub skin: bool,
+    /// What is readied ahead once it is ([`Expected::drawn_ms`],
+    /// [`Expected::play_view_ms`]).
+    pub drawn: bool,
+    pub play_view: bool,
     /// The play history read, and the library's list in (no bound: each
     /// waited for at most [`BEHIND_CAP_MS`]).
     pub history: bool,
@@ -191,20 +223,23 @@ impl Report {
             && self.settled
             && self.pipelines
             && self.skin
+            && self.drawn
+            && self.play_view
             && self.window
     }
 
     /// As the shared rule's parts (`ddi_ui::loader`), weighted by `e`:
-    /// the skin waited for only where the last start had it within
-    /// [`SKIN_WAIT_MS`], and at most that long (else not at all, readied
-    /// behind the menu); the window's restore only where one is wanted.
-    fn parts(&self, e: &Expected) -> [Part; 8] {
+    /// the skin waited for at most [`SKIN_WAIT_MS`] and what is readied
+    /// after it at most [`AHEAD_WAIT_MS`]; the window's restore only where
+    /// one is wanted.
+    fn parts(&self, e: &Expected) -> [Part; 10] {
         use Bound::{Behind, For, Waited};
-        let skin = if e.skin_ms <= SKIN_WAIT_MS {
-            Part::one("skin", e.skin_ms, self.skin, For(SKIN_WAIT_MS))
+        let (skin_bound, ahead_bound) = if hold::is_unbounded() {
+            (Waited, Waited)
         } else {
-            Part::one("skin", 0.0, true, Waited)
+            (For(SKIN_WAIT_MS), For(AHEAD_WAIT_MS))
         };
+        let skin = Part::one("skin", e.skin_ms, self.skin, skin_bound);
         let window = if self.window_wanted {
             Part::one("window", e.window_ms, self.window, Waited)
         } else {
@@ -222,6 +257,8 @@ impl Report {
             Part::one("settle", e.settle_ms, self.settled, Waited),
             Part::one("pipelines", e.pipelines_ms, self.pipelines, Waited),
             skin,
+            Part::one("drawn", e.drawn_ms, self.drawn, ahead_bound),
+            Part::one("play view", e.play_view_ms, self.play_view, ahead_bound),
             window,
             Part::one("history", e.history_ms, self.history, Behind),
             Part::one("library", e.library_ms, self.library, Behind),
@@ -303,6 +340,8 @@ impl Loader {
                 "history" => &mut e.history_ms,
                 "library" => &mut e.library_ms,
                 "window" => &mut e.window_ms,
+                "drawn" => &mut e.drawn_ms,
+                "play view" => &mut e.play_view_ms,
                 _ => continue,
             };
             *slot = ms;
@@ -442,14 +481,19 @@ pub mod hold {
         /// The sound device's opening (on the window's thread, after its
         /// first frame: looked at, never waited for).
         Sound,
+        /// What is readied ahead under the loader (round DS-A, phase 4:
+        /// the skin's drawing, the play's view made ahead), on the
+        /// window's thread a step a frame: no step taken while held.
+        Ahead,
     }
 
-    const STEPS: [Step; 5] = [
+    const STEPS: [Step; 6] = [
         Step::Fonts,
         Step::History,
         Step::Images,
         Step::Library,
         Step::Sound,
+        Step::Ahead,
     ];
 
     /// Each step's hold: none, until released, or until a time.
@@ -460,7 +504,7 @@ pub mod hold {
         Until(Instant),
     }
 
-    static HELD: Mutex<[Held; 5]> = Mutex::new([Held::No; 5]);
+    static HELD: Mutex<[Held; 6]> = Mutex::new([Held::No; 6]);
     static CHANGED: Condvar = Condvar::new();
 
     fn index(step: Step) -> usize {
@@ -474,6 +518,20 @@ pub mod hold {
             None => Held::UntilReleased,
             Some(t) => Held::Until(Instant::now() + t),
         };
+    }
+
+    static UNBOUNDED: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+    /// TESTS ONLY: the skin and what is readied after it waited for
+    /// without their bounds (but the loader's cap), so that a test that
+    /// meets the screens after the reveal finds them readied whatever this
+    /// machine's speed (`tests/opening.rs`).
+    pub fn unbounded(on: bool) {
+        UNBOUNDED.store(on, std::sync::atomic::Ordering::Relaxed);
+    }
+
+    pub(super) fn is_unbounded() -> bool {
+        UNBOUNDED.load(std::sync::atomic::Ordering::Relaxed)
     }
 
     /// Lets `step` go on.
@@ -514,8 +572,8 @@ pub mod hold {
     }
 
     /// `DDI_HOLD`'s holds (TESTS ONLY): `step:ms` pairs separated by
-    /// commas, the steps `fonts`, `history`, `images`, `library` and
-    /// `sound`.
+    /// commas, the steps `fonts`, `history`, `images`, `library`, `sound`
+    /// and `ahead`.
     static WINDOW: Mutex<Option<Duration>> = Mutex::new(None);
 
     /// TESTS ONLY: how long the window's thread is held once, after the
@@ -540,6 +598,7 @@ pub mod hold {
                 "images" => Step::Images,
                 "library" => Step::Library,
                 "sound" => Step::Sound,
+                "ahead" => Step::Ahead,
                 "window" => {
                     if let Ok(ms) = ms.parse::<u64>() {
                         eprintln!(

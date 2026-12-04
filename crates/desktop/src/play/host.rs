@@ -85,6 +85,8 @@ struct Readied {
     /// The skin being read on its thread, then made in turns, for its
     /// layout.
     skin: Option<super::skins::Readying>,
+    /// Then put on the view a budget a frame.
+    staging: Option<SkinStaging>,
     /// When its drawing was made (the pictures are waited for a while).
     view_made: Option<Instant>,
     /// A work's layers' contents, read on a thread.
@@ -398,6 +400,46 @@ pub struct Host {
     /// ([`super::Request::seat`]) and none from the keys. Never set by the
     /// app.
     pub seat: Option<(ddi_chart::ChartDigest, Rc<ddi_engine::history::PlayLog>)>,
+    /// A play's view made ahead under the loader for the first prompt
+    /// ([`Host::ready_ahead`]), once its pipelines were compiled on a
+    /// thread (`Err`: being compiled there).
+    ahead: Option<Result<Ahead, Receiver<()>>>,
+}
+
+/// A play's view made ahead under the window's loader (round DS-A,
+/// phase 4), its pipelines and the settings' skin's materials made, for
+/// the first prompt to take: its first frame then makes no renderer (10
+/// to 20 ms) and its play's first frame compiles nothing (36 to 59 ms
+/// before).
+struct Ahead {
+    view: View,
+    formats: Formats,
+    /// Its pipelines and its materials are made.
+    done: bool,
+}
+
+/// What a frame under the loader gives readying a play's view
+/// ([`Host::ready_ahead`]).
+const AHEAD_SHARE: Duration = Duration::from_millis(4);
+
+impl Ahead {
+    fn new(dev: Device<'_>) -> Ahead {
+        Ahead {
+            view: crate::start_log::part("a play's view made ahead", || {
+                View::new(dev.device, dev.queue, dev.formats)
+            }),
+            formats: dev.formats,
+            done: false,
+        }
+    }
+}
+
+/// A play's skin being put on its view ([`ddi_shell::stage::StagedSkin`]).
+struct SkinStaging {
+    skin: ddi_shell::stage::StagedSkin<super::view::Rgba>,
+    /// What a Lua stop counts against.
+    key: String,
+    budget: ddi_shell::stage::StageBudget,
 }
 
 impl Default for Host {
@@ -436,6 +478,7 @@ impl Default for Host {
             scene_results: Duration::from_secs_f64(in_play::RESULTS_SECONDS),
             headless: false,
             seat: None,
+            ahead: None,
         }
     }
 }
@@ -448,6 +491,97 @@ impl Host {
             plays,
             ..Host::default()
         }
+    }
+
+    /// Under the window's loader, a step a frame (round DS-A, phase 4): a
+    /// play's view made for the first prompt to take, with its pipelines
+    /// and the materials of the settings' skin (`materials`: those of the
+    /// skin the field preview has, none for the built-in arrows; `None`
+    /// while it is not in). They are compiled first on a thread, by a
+    /// renderer made there and let go (as the field preview's are,
+    /// `field_preview::Field::release`): made on the window's thread a
+    /// step took up to 340 ms; then the view is made and readied here, a
+    /// few pipelines a step, from what the device and the system keep of
+    /// that compile. Whether it is all made. Nothing once a prompt is up
+    /// or a play runs: theirs make their own.
+    pub fn ready_ahead(
+        &mut self,
+        dev: Device<'_>,
+        materials: Option<&[ddi_render::material::Compiled]>,
+    ) -> bool {
+        if !matches!(self.stage, Stage::Idle) {
+            return true;
+        }
+        if crate::boot::hold::held(crate::boot::hold::Step::Ahead) {
+            return false;
+        }
+        let Some(materials) = materials else {
+            return false;
+        };
+        match &mut self.ahead {
+            None => {
+                let (tx, rx) = mpsc::channel();
+                let (device, queue) = (dev.device.clone(), dev.queue.clone());
+                let (formats, list) = (dev.formats, materials.to_vec());
+                let spawned = std::thread::Builder::new()
+                    .name("ddi-play-warm".into())
+                    .spawn(move || {
+                        crate::start_log::span(
+                            "a play's pipelines and the skin's materials compiled",
+                            || {
+                                let mut r = ddi_render::Renderer::new(
+                                    &device,
+                                    &queue,
+                                    formats.view,
+                                    formats.blending(),
+                                    &[ddi_render::HUD_FONT],
+                                );
+                                while !r.warm_materials(&device, &list) {}
+                            },
+                        );
+                        let _ = tx.send(());
+                    });
+                if spawned.is_ok() {
+                    self.ahead = Some(Err(rx));
+                    return false;
+                }
+                // No thread: made here, a step a frame.
+                self.ahead = Some(Ok(Ahead::new(dev)));
+                false
+            }
+            Some(Err(rx)) => {
+                if matches!(rx.try_recv(), Err(mpsc::TryRecvError::Empty)) {
+                    return false;
+                }
+                self.ahead = Some(Ok(Ahead::new(dev)));
+                false
+            }
+            Some(Ok(a)) => {
+                if a.done {
+                    return true;
+                }
+                let formats = a.formats;
+                // Steps while a share of the frame is left (each a few
+                // pipelines, from what the thread compiled).
+                let began = Instant::now();
+                crate::start_log::part("a play's view readied ahead (a step)", || {
+                    while !a.done && began.elapsed() < AHEAD_SHARE {
+                        a.view
+                            .warm(dev.device, dev.queue, formats.plain.unwrap_or(formats.view));
+                        if a.view.warmed() && a.view.warm_materials(dev.device, materials) {
+                            a.done = true;
+                            crate::start_log::mark("a play's view readied ahead");
+                        }
+                    }
+                });
+                a.done
+            }
+        }
+    }
+
+    /// Whether a view made ahead waits for the first prompt (tests).
+    pub fn has_view_ahead(&self) -> bool {
+        matches!(self.ahead, Some(Ok(_)))
     }
 }
 
@@ -1016,6 +1150,7 @@ impl Host {
                 still_source: ddi_shell::generative::still_source(),
                 first_beat: None,
                 skin: None,
+                staging: None,
                 stage: None,
                 view_made: None,
                 scripts: SongScripts::Unread,
@@ -1210,6 +1345,7 @@ impl Host {
                         {
                             let settings = r.settings();
                             r.skin = read_skin(&loaded, &r.request, &settings, self.wake.clone());
+                            r.staging = None;
                         }
                         // The sound opens again behind the prompt.
                         r.started = false;
@@ -1404,7 +1540,10 @@ impl Host {
         }
         // The sound opens while the rest is readied.
         if r.audio.is_none() {
-            r.audio = Some((self.open_audio(), Instant::now()));
+            r.audio = Some((
+                crate::start_log::part("prompt: sound opened", || self.open_audio()),
+                Instant::now(),
+            ));
         }
         // The song's scripts: their files read on threads, their Lua run
         // here a turn a poll (the prompt keeps drawing).
@@ -1418,7 +1557,8 @@ impl Host {
                     };
             }
             if let SongScripts::Loading(l) = &mut r.scripts
-                && let Some(ready) = l.poll(super::scripts::LUA_TURN)
+                && let Some(ready) =
+                    crate::start_log::part("prompt: scripts", || l.poll(super::scripts::LUA_TURN))
             {
                 r.scripts = SongScripts::Held(ready.map(Box::new));
             }
@@ -1460,7 +1600,16 @@ impl Host {
             .borrow_mut()
             .set_bindings(layout.as_ref(), &settings);
         if r.view.is_none() {
-            let mut view = View::new(dev.device, dev.queue, formats);
+            let _made = crate::start_log::Timed::new("prompt: view made");
+            // The one made ahead under the loader where it was made for
+            // these formats; else a new one.
+            let mut view = match self.ahead.take() {
+                Some(Ok(a)) if a.formats == formats => {
+                    crate::start_log::mark("the prompt took the play's view made ahead");
+                    a.view
+                }
+                _ => View::new(dev.device, dev.queue, formats),
+            };
             view.set_test_seconds(self.test_seconds.clone());
             view.set_load_ms(self.load_ms);
             view.set_song(&loaded, &settings);
@@ -1487,6 +1636,7 @@ impl Host {
             // The skin is read on a thread (its images decoded there);
             // until it comes the prompt says it loads.
             r.skin = read_skin(&loaded, &r.request, &settings, self.wake.clone());
+            r.staging = None;
             // A work's layers' images and texts, on theirs.
             if settings.bg_brightness > 0.0 && r.request.calibration.is_none() {
                 let contents =
@@ -1511,6 +1661,7 @@ impl Host {
                     || before.reverse != now.reverse;
                 if skin {
                     r.skin = read_skin(&loaded, &r.request, &settings, self.wake.clone());
+                    r.staging = None;
                 }
                 let mut info = full_info(&r.request, &loaded, &settings);
                 info.timing = self.timing_hint(&r.request);
@@ -1533,10 +1684,41 @@ impl Host {
         if let Some(readying) = &mut r.skin
             && let Some(ready) = readying.poll()
         {
-            let made = ready.map(|p| (p.play, p.images, p.strike));
-            view.set_noteskin(dev.device, dev.queue, made);
-            view.start();
             r.skin = None;
+            match ready {
+                // Its textures put on a budget a frame (round DS-A, phase
+                // 4: whole, a frame of 65 to 75 ms, and as long again of
+                // the GPU's), the play waiting for it as for its read.
+                Some(p) => {
+                    r.staging = Some(SkinStaging {
+                        skin: ddi_shell::stage::StagedSkin::new(
+                            p.play,
+                            p.images,
+                            Box::new(|_: super::view::Rgba| {}),
+                        ),
+                        key: p.strike,
+                        budget: ddi_shell::stage::StageBudget::new(),
+                    });
+                }
+                None => {
+                    view.set_noteskin(dev.device, dev.queue, None);
+                    view.start();
+                }
+            }
+        }
+        if let Some(st) = &mut r.staging {
+            let began = Instant::now();
+            let done = crate::start_log::part("prompt: the play's skin put on (a step)", || {
+                st.skin
+                    .step(&mut **view, dev.device, dev.queue, st.budget.pixels())
+            });
+            st.budget.step(began.elapsed().as_secs_f64() * 1000.0);
+            if done {
+                let key = std::mem::take(&mut st.key);
+                view.set_noteskin_key(key);
+                view.start();
+                r.staging = None;
+            }
         }
         // The song's pictures as they come; all read (or not to wait
         // for longer) once their thread is done.
@@ -1564,7 +1746,17 @@ impl Host {
         }
         let images_done = images_done || r.view_made.is_some_and(|t| t.elapsed() >= PICTURES_WAIT);
         // On the device now: the frame's shape knows the picture.
-        view.prepare(dev.device, dev.queue);
+        crate::start_log::part("prompt: view prepared", || {
+            view.prepare(dev.device, dev.queue)
+        });
+        // What the play's first frames would stop for made a few a frame
+        // once its skin is on (as the web's prompt does; round DS-A,
+        // phase 4: the first play's first frame took 50 to 120 ms).
+        if r.skin.is_none() && r.staging.is_none() {
+            crate::start_log::part("prompt: the play readied (a step)", || {
+                view.warm(dev.device, dev.queue, formats.plain.unwrap_or(formats.view))
+            });
+        }
         // The prompt's picture, as the play opens on it (a test shows
         // none): the song's, else its generated background's first
         // frame held still (self-lit, as the play draws it).
@@ -1576,12 +1768,14 @@ impl Host {
                 .get_or_insert_with(|| first_beat(&loaded, &r.request, &settings));
             let v = ui.viewport();
             let aspect = frame.unwrap_or(v.physical[0] / v.physical[1].max(1.0));
-            r.still = view.generated_still(
-                (ddi_library::backgrounds::PLAY_START, first),
-                settings.bg_brightness,
-                reduced,
-                aspect,
-            );
+            r.still = crate::start_log::part("prompt: generated still", || {
+                view.generated_still(
+                    (ddi_library::backgrounds::PLAY_START, first),
+                    settings.bg_brightness,
+                    reduced,
+                    aspect,
+                )
+            });
         }
         let picture = ddi_shell::generative::prompt_picture(
             r.picture
@@ -1611,6 +1805,7 @@ impl Host {
             let config = r
                 .request
                 .session_config(&settings, self.watcher.for_play(), r.play_seed);
+            let _t = crate::start_log::Timed::new("prompt: hand preload");
             view.dance.preload(
                 &loaded.song,
                 r.request.song_shift(&settings),
@@ -1620,13 +1815,15 @@ impl Host {
             );
         }
         let at = Instant::now();
-        view.dance.preload_work(
-            dev.device,
-            dev.queue,
-            formats.plain.unwrap_or(formats.view),
-            ui.viewport().physical.map(|v| v.max(1.) as u32),
-            &|| at.elapsed().as_secs_f64(),
-        );
+        crate::start_log::part("prompt: hand's work", || {
+            view.dance.preload_work(
+                dev.device,
+                dev.queue,
+                formats.plain.unwrap_or(formats.view),
+                ui.viewport().physical.map(|v| v.max(1.) as u32),
+                &|| at.elapsed().as_secs_f64(),
+            )
+        });
         let sound = r
             .audio
             .as_ref()
@@ -1635,7 +1832,7 @@ impl Host {
         // during a play); Start never does.
         let scripts = matches!(r.scripts, SongScripts::Unread | SongScripts::Loading(_));
         let waiting: Vec<String> = [
-            (r.skin.is_some(), "noteskin"),
+            (r.skin.is_some() || r.staging.is_some(), "noteskin"),
             (!images_done, "pictures"),
             (scripts, "scripts"),
             (!sound, "audio"),

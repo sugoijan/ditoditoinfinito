@@ -96,6 +96,40 @@ pub fn upload_noteskin<C: StageContent>(
     renderer.share_noteskin(share, play.texture_ids().to_vec());
 }
 
+/// What a skin is put on over several frames ([`StagedSkin`]): a field
+/// preview, or a play's view (round DS-A, phase 4).
+pub trait SkinHolder {
+    /// `play` put on, the textures of the one before let go, `upload`
+    /// given the renderer and the play at once (to adopt the textures
+    /// the device holds already).
+    fn put_noteskin(
+        &mut self,
+        device: &wgpu::Device,
+        queue: &wgpu::Queue,
+        play: NoteskinPlay,
+        upload: &mut dyn FnMut(&mut Renderer, &mut NoteskinPlay),
+    );
+
+    /// The renderer and the noteskin put on it.
+    fn noteskin_parts(&mut self) -> Option<(&mut Renderer, &mut NoteskinPlay)>;
+}
+
+impl SkinHolder for ddi_render::field_preview::FieldPreview {
+    fn put_noteskin(
+        &mut self,
+        device: &wgpu::Device,
+        queue: &wgpu::Queue,
+        play: NoteskinPlay,
+        upload: &mut dyn FnMut(&mut Renderer, &mut NoteskinPlay),
+    ) {
+        self.set_noteskin(device, queue, Some(play), |r, p| upload(r, p));
+    }
+
+    fn noteskin_parts(&mut self) -> Option<(&mut Renderer, &mut NoteskinPlay)> {
+        ddi_render::field_preview::FieldPreview::noteskin_parts(self)
+    }
+}
+
 /// A skin's textures put on a field preview a few a frame (round PX-C:
 /// Settings' stills, whose skin variants uploaded whole held a frame 30 to
 /// 45 ms): the skin put on at its first step, its textures adopted at
@@ -103,7 +137,9 @@ pub fn upload_noteskin<C: StageContent>(
 /// else uploaded a budget of pixels a step, in the order
 /// [`upload_noteskin`] uploads them, and shared once all are in. Nothing
 /// should be drawn with it until [`StagedSkin::step`] says it is in. A
-/// play's own skin is uploaded whole, as before ([`upload_noteskin`]).
+/// play's own skin is put on so too on desktop, behind its prompt (round
+/// DS-A, phase 4: uploaded whole it held a frame 65 to 75 ms); the web's
+/// is uploaded whole, as before ([`upload_noteskin`]).
 pub struct StagedSkin<C> {
     play: Option<NoteskinPlay>,
     images: Vec<Option<C>>,
@@ -137,7 +173,7 @@ impl<C: StageContent> StagedSkin<C> {
     /// `budget` pixels of them (at least one): whether it is all in.
     pub fn step(
         &mut self,
-        preview: &mut ddi_render::field_preview::FieldPreview,
+        preview: &mut impl SkinHolder,
         device: &wgpu::Device,
         queue: &wgpu::Queue,
         budget: u64,
@@ -151,7 +187,7 @@ impl<C: StageContent> StagedSkin<C> {
                 .collect();
             let mut adopted = false;
             let mut share = None;
-            preview.set_noteskin(device, queue, Some(play), |renderer, play| {
+            preview.put_noteskin(device, queue, play, &mut |renderer, play| {
                 share = play
                     .content_key(&uploaded)
                     .map(|content| renderer.share_key(content));

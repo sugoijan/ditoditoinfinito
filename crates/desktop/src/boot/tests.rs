@@ -20,6 +20,8 @@ fn ready(requested: usize) -> Report {
         settled: true,
         pipelines: true,
         skin: true,
+        drawn: true,
+        play_view: true,
         history: true,
         library: true,
         window_wanted: false,
@@ -320,42 +322,97 @@ fn the_window_as_it_was_left_is_waited_for_where_wanted() {
     assert_eq!(l.measured().window_ms, 1200.0 - FRAME);
 }
 
-/// The settings' skin: waited for at most `SKIN_WAIT_MS` where the last
-/// start had it within that, not at all where it took longer; its time
-/// measured from the first frame shown either way.
+/// The settings' skin: waited for at most `SKIN_WAIT_MS` whatever the
+/// last start took (round DS-A, phase 4); its time measured from the
+/// first frame shown, whether it came under the loader or after it.
 #[test]
-fn the_skin_is_waited_for_on_its_last_time_and_at_most_its_bound() {
+fn the_skin_is_waited_for_up_to_its_bound_whatever_the_last_start_took() {
     let held = Report {
         skin: false,
         ..ready(1)
     };
-    // Quick last time: waited for, up to its bound.
-    let mut l = Loader::new(Expected::default(), false);
-    l.presented(0.0);
-    let mut revealed = None;
-    for (t, f) in run(&mut l, 0.0, SKIN_WAIT_MS + 1000.0, &held) {
-        if f.reveal {
-            revealed = Some(t);
-            break;
+    for last in [600.0, SKIN_WAIT_MS + 500.0, CAP_MS] {
+        for _ in 0..3 {
+            let mut l = Loader::new(
+                Expected {
+                    skin_ms: last,
+                    ..Expected::default()
+                },
+                false,
+            );
+            l.presented(0.0);
+            let mut revealed = None;
+            for (t, f) in run(&mut l, 0.0, SKIN_WAIT_MS + 1000.0, &held) {
+                if f.reveal {
+                    revealed = Some(t);
+                    break;
+                }
+            }
+            let at = revealed.expect("in at the skin's bound");
+            assert!(
+                (SKIN_WAIT_MS..=SKIN_WAIT_MS + FINISH_MS + FRAME).contains(&at),
+                "last {last}: in at {at}"
+            );
+            // Not in: its remembered time stays until it is measured.
+            assert!(!l.skin_measured());
+            assert_eq!(l.measured().skin_ms, last);
         }
     }
-    let at = revealed.expect("in at the skin's bound");
-    assert!(
-        (SKIN_WAIT_MS..=SKIN_WAIT_MS + FINISH_MS + FRAME).contains(&at),
-        "in at {at}"
-    );
-    // Slow last time: not waited for; measured as it comes.
-    let slow = Expected {
-        skin_ms: SKIN_WAIT_MS + 500.0,
-        ..Expected::default()
-    };
-    let mut l = Loader::new(slow, true);
+    // Measured as it comes.
+    let mut l = Loader::new(Expected::default(), true);
     l.presented(0.0);
-    assert!(l.step(FRAME, &held).reveal, "a slow skin was waited for");
-    assert!(!l.skin_measured());
-    assert_eq!(l.measured().skin_ms, slow.skin_ms);
+    assert!(!l.step(FRAME, &held).reveal);
     l.step(700.0, &ready(1));
     assert_eq!(l.measured().skin_ms, 700.0);
+}
+
+/// What is readied ahead once the skin is in (its drawing, a play's
+/// view): waited for until it comes, at most `AHEAD_WAIT_MS`, and its
+/// time measured for the next start's pace.
+#[test]
+fn what_is_readied_ahead_is_waited_for_up_to_its_bound() {
+    for held in ["drawn", "play view"] {
+        for _ in 0..3 {
+            let r = Report {
+                drawn: held != "drawn",
+                play_view: held != "play view",
+                ..ready(1)
+            };
+            let mut l = Loader::new(Expected::default(), false);
+            l.presented(0.0);
+            let mut revealed = None;
+            let mut last = 0.0f32;
+            for (t, f) in run(&mut l, 0.0, AHEAD_WAIT_MS + 1000.0, &r) {
+                if let Some((p, _)) = f.bar {
+                    assert!(p >= last, "{held}: back at {t}");
+                    last = p;
+                }
+                if f.reveal {
+                    revealed = Some(t);
+                    break;
+                }
+            }
+            let at = revealed.expect("in at its bound");
+            assert!(
+                (AHEAD_WAIT_MS..=AHEAD_WAIT_MS + FINISH_MS + FRAME).contains(&at),
+                "{held}: in at {at}"
+            );
+            // Coming in time: in then, and measured.
+            let mut l = Loader::new(Expected::default(), true);
+            l.presented(0.0);
+            assert!(!l.step(FRAME, &r).reveal, "{held}");
+            assert!(l.step(1300.0, &ready(1)).reveal, "{held}");
+            let m = l.measured();
+            let ms = if held == "drawn" {
+                m.drawn_ms
+            } else {
+                m.play_view_ms
+            };
+            // From the loader's first step.
+            assert_eq!(ms, 1300.0 - FRAME, "{held}");
+            assert!(m.sane());
+        }
+    }
 }
 
 /// A thread lowered for background work (the importer's): it says so,

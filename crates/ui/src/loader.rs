@@ -37,11 +37,16 @@ pub const FINISH_MS: f64 = 240.0;
 /// The bar's fade out as the screens come in (none under reduced motion).
 pub const FADE_OUT_MS: f64 = 150.0;
 /// Should something never come: the screens come in this long past the
-/// first frame shown whatever is missing.
-pub const CAP_MS: f64 = 8000.0;
-/// What has no bound ([`Bound::Behind`]) is waited for this long past the
-/// first frame shown, then goes on behind the screens.
-pub const BEHIND_CAP_MS: f64 = 3000.0;
+/// first frame shown whatever is missing (round DS-A, phase 4: the
+/// skin's own bound, 5 s, and what is readied with it after, the
+/// window's restore beside them, with room to spare; 8 s before).
+pub const CAP_MS: f64 = 10000.0;
+/// What has no bound ([`Bound::Behind`]: a first scan of a large library,
+/// a history on a stalled disk) is waited for this long past the first
+/// frame shown, then goes on behind the screens (round DS-A, phase 4: as
+/// long as the skin's bound, so that nothing waited for at most comes in
+/// sooner than what is waited for; 3 s before).
+pub const BEHIND_CAP_MS: f64 = 5000.0;
 
 /// The share of what is reported the bar shows while waiting (the web's
 /// `CAP`). It closes a gap by [`RATE`] of it a second, at least [`FLOOR`]

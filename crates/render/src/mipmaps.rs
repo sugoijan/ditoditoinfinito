@@ -40,6 +40,11 @@ impl Mipmaps {
         }
     }
 
+    /// The pipelines made so far (one a format).
+    pub(crate) fn made(&self) -> usize {
+        self.pipelines.len()
+    }
+
     /// Fills `texture`'s levels below the first, each drawn from the one
     /// above it through views in `format` (the texture's own, or one of
     /// its view formats).

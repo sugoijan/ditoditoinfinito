@@ -314,6 +314,8 @@ pub(crate) fn blend_state(blend: QuadBlend) -> wgpu::BlendState {
 /// [`Pipelines`] holds a pipeline for.
 const BLENDS: usize = QuadBlend::NoEffect as usize + 1;
 const STENCILS: usize = 7;
+/// How many pipelines a [`Pipelines`] holds at most.
+pub(crate) const PIPELINE_SLOTS: usize = BLENDS * STENCILS;
 
 /// Where a stencil case is among a blend's pipelines.
 const fn stencil_index(kind: Option<Kind>) -> usize {
@@ -351,6 +353,11 @@ impl Pipelines {
         pipeline: wgpu::RenderPipeline,
     ) {
         self.made[Self::index(key)] = Some(pipeline);
+    }
+
+    /// Whether the pipeline at `i` (below [`PIPELINE_SLOTS`]) is made.
+    pub(crate) fn slot(&self, i: usize) -> bool {
+        self.made[i].is_some()
     }
 
     pub(crate) fn get(&self, key: (QuadBlend, Option<Kind>)) -> Option<&wgpu::RenderPipeline> {

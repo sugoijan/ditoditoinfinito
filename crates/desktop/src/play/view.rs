@@ -34,7 +34,7 @@ pub struct Rgba {
 
 /// The surface's formats: the view the scene draws through (sRGB, when
 /// the surface has one) and the plain one skins blend through.
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Formats {
     pub view: wgpu::TextureFormat,
     pub plain: Option<wgpu::TextureFormat>,
@@ -72,7 +72,7 @@ impl Formats {
         }
     }
 
-    fn blending(&self) -> SkinBlending {
+    pub(crate) fn blending(&self) -> SkinBlending {
         match (self.encoded, self.plain) {
             (Some(f), _) => SkinBlending::Encoded(f),
             (None, Some(p)) => SkinBlending::PlainView(p),

@@ -414,6 +414,7 @@ impl Gpu {
             }
             None => Some(CLEAR),
         };
+        let made = self.painter.pipelines_made();
         part("painter", || {
             self.painter.draw(
                 &self.device,
@@ -427,6 +428,13 @@ impl Gpu {
                 &mut |_slot, _encoder| {},
             )
         });
+        if crate::start_log::early() && self.painter.pipelines_made() > made {
+            crate::start_log::mark(&format!(
+                "the painter made {} pipelines on this frame ({} in all)",
+                self.painter.pipelines_made() - made,
+                self.painter.pipelines_made()
+            ));
+        }
         part("submit", || self.queue.submit(Some(encoder.finish())));
         self.painter.submitted();
         // Images the draw asked for, decoded off this thread.

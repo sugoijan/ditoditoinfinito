@@ -674,6 +674,17 @@ impl Painter {
         self.format
     }
 
+    /// The pipelines this painter has made so far (its quads' by blend
+    /// and stencil, the cached Gaussian's, the mipmaps' by format): each
+    /// is made on its first use, a shader compiled on the frame that
+    /// first draws with it.
+    pub fn pipelines_made(&self) -> usize {
+        let quads = (0..crate::textured::PIPELINE_SLOTS)
+            .filter(|i| self.gpu.pipelines.slot(*i))
+            .count();
+        quads + usize::from(self.gpu.gaussian.is_some()) + self.gpu.mipmaps.made()
+    }
+
     /// The device was lost and this is the new one (to draw to `format`):
     /// every texture and run is gone, ids stay, and they are loaded and
     /// drawn again as they are shown.

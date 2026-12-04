@@ -244,9 +244,18 @@ pub fn early() -> bool {
     in_window()
 }
 
-/// Whether the first [`WINDOW_S`] seconds are still on.
+/// Whether the first [`WINDOW_S`] seconds are still on (TESTING ONLY,
+/// `DDI_START_LOG_SECONDS`: another number of seconds, for a walk of the
+/// screens after the opening).
 fn in_window() -> bool {
-    on() && ms() < WINDOW_S * 1000.0
+    static SECONDS: OnceLock<f64> = OnceLock::new();
+    let seconds = *SECONDS.get_or_init(|| {
+        std::env::var("DDI_START_LOG_SECONDS")
+            .ok()
+            .and_then(|s| s.parse().ok())
+            .unwrap_or(WINDOW_S)
+    });
+    on() && ms() < seconds * 1000.0
 }
 
 thread_local! {
@@ -269,6 +278,35 @@ pub fn part<T>(name: &'static str, f: impl FnOnce() -> T) -> T {
         None => p.push((name, ms)),
     });
     r
+}
+
+/// A part ([`part`]) timed from its making to its drop, for a stretch of
+/// code that returns early or ends in the middle of a block.
+pub struct Timed {
+    name: &'static str,
+    at: Option<Instant>,
+}
+
+impl Timed {
+    pub fn new(name: &'static str) -> Timed {
+        Timed {
+            name,
+            at: in_window().then(Instant::now),
+        }
+    }
+}
+
+impl Drop for Timed {
+    fn drop(&mut self) {
+        if let Some(at) = self.at {
+            let ms = at.elapsed().as_secs_f64() * 1000.0;
+            let name = self.name;
+            PARTS.with_borrow_mut(|p| match p.iter_mut().find(|(n, _)| *n == name) {
+                Some((_, m)) => *m += ms,
+                None => p.push((name, ms)),
+            });
+        }
+    }
 }
 
 /// The frame or turn (`kind`) that began at `started` is over: logged

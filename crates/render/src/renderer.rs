@@ -222,6 +222,23 @@ impl Renderer {
         self.textured.warm_pipelines(device, PIPELINES)
     }
 
+    /// [`Renderer::warm`] for a skin not put on yet, of `materials` (a
+    /// skin another renderer has, `NoteLayer::skin_materials`): its
+    /// materials registered and their pipelines made, a few a call;
+    /// whether all are. Its quads find them by their source once the skin
+    /// is put on (round DS-A, phase 4: a play's view made ahead).
+    pub fn warm_materials(
+        &mut self,
+        device: &wgpu::Device,
+        materials: &[crate::material::Compiled],
+    ) -> bool {
+        const PIPELINES: usize = 3;
+        if !self.textured.warm_material(device, materials) {
+            return false;
+        }
+        self.textured.warm_pipelines(device, PIPELINES)
+    }
+
     /// Lets the textures kept at the frame's size go (offscreen, the
     /// stencil), for a renderer not drawing for a while: the next frame
     /// makes them again. Dropped, not destroyed: an encoder not yet

@@ -135,6 +135,23 @@ impl<L: SkinLoad> SkinSlot<L> {
         Some(skin)
     }
 
+    /// Starts the load wanted, as [`SkinSlot::step`] would, without
+    /// polling it: a read begun before the frame that takes it (the
+    /// desktop's loader, from its first frame presented, round DS-A,
+    /// phase 4).
+    pub fn begin(&mut self, start: impl FnOnce(&str, &Layout, Env) -> L) {
+        let Some((want, layout)) = &self.wanted else {
+            return;
+        };
+        if self.shown == self.wanted || self.loading.is_some() {
+            return;
+        }
+        if let Some(key) = &want.key {
+            let load = start(key, layout, want.env(layout));
+            self.loading = Some((want.clone(), layout.clone(), load));
+        }
+    }
+
     /// Nothing is wanted, or the skin wanted is shown.
     pub fn ready(&self) -> bool {
         self.wanted.is_none() || self.shown == self.wanted

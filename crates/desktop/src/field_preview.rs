@@ -88,6 +88,11 @@ pub struct Field {
     /// Its steps so far: their time, their count, when the first began
     /// (for the start's timeline).
     staged: (f64, u32, Option<Instant>),
+    /// Under the loader (round DS-A, phase 4): what drawing the skin in
+    /// would stop for made ahead ([`Field::draw_ahead`]), and whether it
+    /// was, with a frame drawn once out of sight.
+    ahead: bool,
+    drawn_ahead: bool,
 }
 
 /// When the preview's renderer is made (round DS-A). Its pipelines took
@@ -110,6 +115,10 @@ pub enum Making {
     Now,
 }
 
+/// What a frame under the loader gives readying the skin to draw
+/// ([`Field::draw_ahead`]).
+const AHEAD_SHARE: std::time::Duration = std::time::Duration::from_millis(4);
+
 impl Default for Field {
     fn default() -> Field {
         Field {
@@ -127,6 +136,8 @@ impl Default for Field {
             staging: None,
             budget: Default::default(),
             staged: (0.0, 0, None),
+            ahead: false,
+            drawn_ahead: false,
         }
     }
 }
@@ -247,6 +258,43 @@ impl Field {
     /// from its first frame.
     pub fn warm(&mut self, controls: &Controls) {
         self.options = self.skin.warm(controls);
+    }
+
+    /// Begins reading the skin wanted on its thread now, before the
+    /// frame that makes the preview takes it (the loader's: a fullscreen
+    /// start's next frame waited 0.85 s for the system's transition).
+    pub fn begin_reading(&mut self) {
+        self.skin.begin(Load::start);
+    }
+
+    /// Once the skin is in, what its first frames would stop for (its
+    /// materials' pipelines, its atlas) made a few a frame, then a frame
+    /// drawn out of sight (the loader's, round DS-A, phase 4: the start
+    /// prompt's diagram's first frame took 45 ms more for them).
+    pub fn draw_ahead(&mut self) {
+        self.ahead = true;
+    }
+
+    /// Whether what [`Field::draw_ahead`] asked for is done (or was never
+    /// asked for).
+    pub fn drawn_ahead(&self) -> bool {
+        !self.ahead || self.drawn_ahead
+    }
+
+    /// The materials of the skin it has (none for the built-in arrows),
+    /// once the skin wanted is in: for a play's view made ahead.
+    pub fn skin_materials(&self) -> Option<Vec<ddi_render::material::Compiled>> {
+        use ddi_render::noteskin::NoteLayer;
+        if !self.ready() {
+            return None;
+        }
+        let preview = self.preview.as_ref()?;
+        Some(
+            preview
+                .noteskin()
+                .map(|n| n.skin_materials().to_vec())
+                .unwrap_or_default(),
+        )
     }
 
     /// No skin wanted or shown yet (the loader readies the settings' one
@@ -380,6 +428,43 @@ impl Field {
         painter: &mut Painter,
     ) {
         self.ready_skin(device, queue);
+        if self.ahead
+            && !self.drawn_ahead
+            && self.ready()
+            && !crate::boot::hold::held(crate::boot::hold::Step::Ahead)
+            && let Some(preview) = &mut self.preview
+        {
+            use crate::start_log::part;
+            // Steps while a share of the frame is left (each a few
+            // pipelines, from what the warm thread compiled).
+            let began = Instant::now();
+            let done = part("field preview: readied to draw (a step)", || {
+                loop {
+                    if preview.warm(device, encoder) {
+                        break true;
+                    }
+                    if began.elapsed() >= AHEAD_SHARE {
+                        break false;
+                    }
+                }
+            });
+            if done {
+                if self.rect.is_none() {
+                    part("field preview: drawn once out of sight", || {
+                        preview.draw_with_underlay(
+                            device,
+                            queue,
+                            encoder,
+                            [256, 256],
+                            self.start.elapsed().as_secs_f64(),
+                            |_, _, _, _, _, _| {},
+                        )
+                    });
+                }
+                crate::start_log::mark("the preview's skin readied to draw");
+                self.drawn_ahead = true;
+            }
+        }
         let Some([_, _, w, h]) = self.rect else {
             if self.registered.take().is_some() {
                 painter.set_external_image(device, SOURCE, None);

@@ -599,6 +599,36 @@ pub struct PlayView<H: PlayHost> {
     playing_at: Option<f64>,
 }
 
+/// A play's skin put on its view over several frames, behind the
+/// prompt (`crate::stage::StagedSkin`; round DS-A, phase 4): as
+/// [`PlayView::set_noteskin`], its textures uploaded by the stages.
+impl<H: PlayHost> crate::stage::SkinHolder for PlayView<H> {
+    fn put_noteskin(
+        &mut self,
+        device: &wgpu::Device,
+        queue: &wgpu::Queue,
+        mut play: NoteskinPlay,
+        upload: &mut dyn FnMut(&mut Renderer, &mut NoteskinPlay),
+    ) {
+        self.warmed = false;
+        self.renderer.clear_noteskin_textures();
+        self.stage.forget_textures();
+        self.scripts.forget_textures();
+        let srgb = self.renderer.skin_colors_linear();
+        self.noteskin_key.clear();
+        play.set_srgb(srgb);
+        upload(&mut self.renderer, &mut play);
+        self.noteskin = Some(play);
+        self.renderer
+            .set_skins_drawn(device, queue, self.skins_drawn());
+    }
+
+    fn noteskin_parts(&mut self) -> Option<(&mut Renderer, &mut NoteskinPlay)> {
+        let play = self.noteskin.as_mut()?;
+        Some((&mut self.renderer, play))
+    }
+}
+
 impl<H: PlayHost> PlayView<H> {
     pub fn new(host: H, renderer: Renderer) -> PlayView<H> {
         PlayView {
@@ -804,6 +834,30 @@ impl<H: PlayHost> PlayView<H> {
         });
         self.renderer
             .set_skins_drawn(device, queue, self.skins_drawn());
+    }
+
+    /// The key of the noteskin put on through [`crate::stage::StagedSkin`]
+    /// (its [`crate::stage::SkinHolder`] puts the play on without it).
+    pub fn set_noteskin_key(&mut self, key: String) {
+        self.noteskin_key = key;
+    }
+
+    /// Makes a little more of what drawing a skin with `materials` would
+    /// stop for (its materials' pipelines), before the skin is put on: a
+    /// view made ahead for a play of the skin a field preview has (round
+    /// DS-A, phase 4); whether it is all made.
+    pub fn warm_materials(
+        &mut self,
+        device: &wgpu::Device,
+        materials: &[ddi_render::material::Compiled],
+    ) -> bool {
+        self.renderer.warm_materials(device, materials)
+    }
+
+    /// Whether what the play's first frames would stop for is made
+    /// ([`PlayView::warm`]).
+    pub fn warmed(&self) -> bool {
+        self.warmed
     }
 
     /// The noteskin drawn, if any, and its key.

@@ -342,6 +342,11 @@ pub struct Shell {
     unshown_since: Option<Instant>,
     /// The loader's preloading started (`step_loader`).
     preloading: bool,
+    /// A play's view made ahead under the loader, or nothing to make
+    /// (`play::host::Host::ready_ahead`).
+    play_ahead: bool,
+    /// Whether the screens came in with everything in (`None`: not yet).
+    revealed_all_in: Option<bool>,
     /// The window as it was left, for the loader (round DS-A, phase 3):
     /// in, fullscreen being put back, or its transition under way.
     arrival: Arrived,
@@ -556,6 +561,8 @@ impl Shell {
             under_loader: Default::default(),
             unshown_since: None,
             preloading: false,
+            play_ahead: false,
+            revealed_all_in: None,
             arrival: Arrived::In,
             restore_took: false,
             restore_wanted: false,
@@ -1554,6 +1561,11 @@ impl Shell {
             pipelines: gpu.field.pipelines_ready(),
             // Readied from the first frame shown (asked for there).
             skin: self.preloading && gpu.field.ready(),
+            // What the first screens' first frames would stop for, readied
+            // ahead once the skin is in (round DS-A, phase 4); none for a
+            // play started at once, whose frames are its own.
+            drawn: self.preloading && gpu.field.drawn_ahead(),
+            play_view: self.preloading && self.play_ahead,
             history: !crate::history::reading(),
             library: self.songs.as_ref().is_none_or(|s| s.has_list()),
             window_wanted: self.window_for_tests.is_some() || self.restore_wanted,
@@ -1562,41 +1574,22 @@ impl Shell {
                 .unwrap_or(matches!(self.arrival, Arrived::In)),
             playing: self.play.playing(),
         };
+        if self.loader.as_ref().is_some_and(|l| l.was_presented()) {
+            self.begin_preload();
+        }
         let Some(loader) = self.loader.as_mut() else {
             return;
         };
-        // The first frame shown: what the next screens need readied under
-        // the loader, off this thread (the preview's pipelines, waited
-        // for) or in steps (the settings' skin for Single on it, as the
-        // web's preload readies it for the prompt's diagram: not waited
-        // for, `crate::boot`).
-        if loader.was_presented() && !self.preloading {
-            self.preloading = true;
-            // TESTS ONLY: a step that must run on the window's thread,
-            // standing in for one, held here after the loader's first
-            // frame (`DDI_HOLD=window:MS`): the loader is on screen and
-            // still meanwhile, never a window without it.
-            if let Some(held) = crate::boot::hold::take_window() {
-                crate::start_log::span("TESTS ONLY: the window's thread held", || {
-                    std::thread::sleep(held)
-                });
+        // A play's view made ahead for the first prompt, a step a frame
+        // (none once a prompt is up or a play runs).
+        if self.preloading && !self.play_ahead && loader.waiting() {
+            if let Some(t) = self.target.as_ref() {
+                let materials = t.gpu().field.skin_materials();
+                self.play_ahead = self.play.ready_ahead(t.device(), materials.as_deref());
             }
-            if let Some(t) = self.target.as_mut() {
-                let gpu = t.gpu_mut();
-                let (device, queue) = (gpu.device.clone(), gpu.queue.clone());
-                gpu.field.release(&device, &queue);
-            }
-            if let Some(t) = self.target.as_mut()
-                && t.gpu().field.wants_nothing()
-            {
-                let gpu = t.gpu_mut();
-                let settings = ddi_ui::state::settings::Settings::load();
-                let layout = ddi_chart::layout::Layout::dance_single();
-                gpu.field
-                    .warm(&ddi_ui::screens::prompt_controls::Controls::new(
-                        &layout, &settings,
-                    ));
-            }
+        } else if self.preloading && !loader.waiting() {
+            // Past the reveal nothing more is made ahead.
+            self.play_ahead = true;
         }
         let frame = loader.step(now, &report);
         let measured = loader.measured();
@@ -1611,6 +1604,7 @@ impl Shell {
                 format!("screens come in: a bound, a cap or a play ({report:?})")
             });
             self.ui.reveal();
+            self.revealed_all_in = Some(report.all_in());
             measured.save();
             // The skin readied behind the menu: its time measured once in.
             if !loader.skin_measured() {
@@ -1623,6 +1617,50 @@ impl Shell {
         if frame.done {
             self.loader = None;
             self.ui.set_loader_bar(None);
+        }
+    }
+
+    /// The first frame shown (as it is presented, or on the loader's next
+    /// step): what the next screens need readied under the loader, off
+    /// this thread (the preview's pipelines, the settings' skin's read)
+    /// or in steps (the skin for Single on the preview, as the web's
+    /// preload readies it for the prompt's diagram, then what its first
+    /// frames and a play's would stop for, `crate::boot`). Begun at the
+    /// present, the threads do not wait for the next frame, which a
+    /// fullscreen start's transition held 0.85 s.
+    fn begin_preload(&mut self) {
+        if self.preloading {
+            return;
+        }
+        self.preloading = true;
+        // TESTS ONLY: a step that must run on the window's thread,
+        // standing in for one, held here after the loader's first
+        // frame (`DDI_HOLD=window:MS`): the loader is on screen and
+        // still meanwhile, never a window without it.
+        if let Some(held) = crate::boot::hold::take_window() {
+            crate::start_log::span("TESTS ONLY: the window's thread held", || {
+                std::thread::sleep(held)
+            });
+        }
+        let Some(t) = self.target.as_mut() else {
+            return;
+        };
+        let gpu = t.gpu_mut();
+        let (device, queue) = (gpu.device.clone(), gpu.queue.clone());
+        gpu.field.release(&device, &queue);
+        if gpu.field.wants_nothing() {
+            let settings = ddi_ui::state::settings::Settings::load();
+            let layout = ddi_chart::layout::Layout::dance_single();
+            gpu.field
+                .warm(&ddi_ui::screens::prompt_controls::Controls::new(
+                    &layout, &settings,
+                ));
+        }
+        gpu.field.begin_reading();
+        if crate::boot::ahead() {
+            gpu.field.draw_ahead();
+        } else {
+            self.play_ahead = true;
         }
     }
 
@@ -1864,6 +1902,7 @@ impl Shell {
         {
             l.presented(self.start.elapsed().as_secs_f64() * 1000.0);
             self.prepared = None;
+            self.begin_preload();
         }
         if paced && let Some(sample) = sample {
             let record = self.pacer.presented(sample, present, crate::clock::now().0);
@@ -3447,11 +3486,52 @@ impl Shell {
         }
     }
 
+    /// TESTS ONLY: what would still arrive into view on a later frame
+    /// (images decoding, a chooser's stills to draw, the field preview's
+    /// skin, a sound, the play's song): empty where the screen is whole.
+    pub fn arriving_for_tests(&self) -> Vec<&'static str> {
+        let mut what = Vec::new();
+        if let Some(t) = self.target.as_ref() {
+            let g = t.gpu();
+            if g.loading() {
+                what.push("images");
+            }
+            if g.chooser.stills_waiting() {
+                what.push("stills");
+            }
+            if g.field.reading() || (g.field.shown() && !g.field.ready()) {
+                what.push("field preview's skin");
+            }
+        }
+        if self.play.wants_poll() {
+            what.push("the play's song");
+        }
+        if self.sound.borrow().loading() {
+            what.push("a sound");
+        }
+        what
+    }
+
     /// TESTS ONLY: the window's restore as the loader sees it, for an
     /// offscreen shell (which has no window to restore): `Some(in)`, a
     /// restore wanted and whether it is over, its transition too.
     pub fn window_restore_for_tests(&mut self, state: Option<bool>) {
         self.window_for_tests = state;
+    }
+
+    /// TESTS ONLY: whether the screens came in with everything in
+    /// (`None`: not yet), and whether a play's view made ahead still
+    /// waits for the first prompt.
+    pub fn revealed_for_tests(&self) -> (Option<bool>, bool) {
+        (self.revealed_all_in, self.play.has_view_ahead())
+    }
+
+    /// TESTS ONLY: the field preview's skin readied to draw under the
+    /// loader (`field_preview::Field::draw_ahead`).
+    pub fn drawn_ahead_for_tests(&self) -> bool {
+        self.target
+            .as_ref()
+            .is_some_and(|t| t.gpu().field.drawn_ahead() && t.gpu().field.ready())
     }
 
     /// TESTS ONLY: the loader's state (`None`: gone): whether it waits
@@ -3464,8 +3544,10 @@ impl Shell {
 
     /// What the loop does between frames ([`Shell::poll_once`]).
     pub fn offscreen_poll(&mut self) {
+        let started = Instant::now();
         // No quit is asked for offscreen: the library never drains.
         let _ = self.poll_once();
+        crate::start_log::end("turn (offscreen)", started);
     }
 
     /// A key pressed and let go, as a window's keyboard sends it: the
