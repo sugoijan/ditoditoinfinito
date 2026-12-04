@@ -340,11 +340,13 @@ pub fn when_full(env: &Env, size: [f32; 2], refuse: bool, cx: &mut Cx) -> Actor 
             dim: 1.0,
             hue,
         };
+        // The song just added, uploading (invented, as the others).
+        let (title, artist) = ("Glass Harbor", "Kasa");
         let new = SongRow {
-            line: rm::song_line(UiText::data("Kasa"), rm::song_uploading(), rm::song_added_by_you()).into(),
+            line: rm::song_line(UiText::data(artist), rm::song_uploading(), rm::song_added_by_you()).into(),
             icon: Some(StateIcon::Loading(0.4)),
             chosen: true,
-            ..row("Glass Harbor", "Kasa", String::new(), "Accent")
+            ..row(title, artist, String::new(), "Accent")
         };
         // Sorted by title, as the list is: the oldest second, on its way
         // out to the right; the new one in its place by title.
