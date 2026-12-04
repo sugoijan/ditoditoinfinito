@@ -825,6 +825,10 @@ pub struct ChooserDialog {
     /// The chooser's clock when it opened: a moving tile's motion runs
     /// from it.
     opened: Option<f64>,
+    /// Where it previews the pointer ([`Spec::pointer`]): the tile the
+    /// mouse is in, and whether it is on the picture's button
+    /// ([`super::options_choosers::POINTER_BUTTON`], round PX-L).
+    pointed: Option<(usize, bool)>,
 }
 
 #[cfg(test)]
@@ -883,6 +887,7 @@ impl ChooserDialog {
             reduced,
             dismiss: None,
             opened: None,
+            pointed: None,
         }
     }
 
@@ -1119,7 +1124,19 @@ impl ChooserDialog {
         let mut p = draw(&self.env, picture, seconds, cx);
         p.name = "Picture".into();
         call(&mut p, "y", &[-h / 2.0 + picture[1] / 2.0]);
+        if let Some((_, on_button)) = self.pointed.filter(|(t, _)| *t == i) {
+            pointed_at(&mut p, on_button);
+        }
         p
+    }
+
+    /// The tile the mouse is in, and whether on its picture's button, as
+    /// `target` says; `None` where the chooser previews no pointer.
+    fn pointed_by(&self, target: Option<&crate::hit::Target>) -> Option<(usize, bool)> {
+        self.spec.pointer.as_ref()?;
+        let t = target?;
+        let i = t.chain.iter().find_map(|n| Self::tile_of(n))?;
+        Some((i, t.within(super::options_choosers::POINTER_BUTTON)))
     }
 
     /// Still tile `i`'s over as it is now where its live frames show and
@@ -1538,6 +1555,28 @@ impl ChooserDialog {
     }
 }
 
+/// A picture previewing the pointer while the pointer itself is in its
+/// tile (round PX-L): its drawn pointers hidden
+/// ([`super::options_choosers::DRAWN_POINTER`]), its button lit only
+/// where the pointer is on it, as a button under the mouse is.
+fn pointed_at(picture: &mut Actor, on_button: bool) {
+    fn walk(a: &mut Actor, on_button: bool) {
+        if a.name.starts_with(super::options_choosers::DRAWN_POINTER) {
+            a.visible = false;
+            return;
+        }
+        if a.name == super::options_choosers::POINTER_BUTTON {
+            crate::widgets::play(a, if on_button { "GainFocus" } else { "LoseFocus" });
+            a.finish_tweening();
+            return;
+        }
+        for c in a.children_mut() {
+            walk(c, on_button);
+        }
+    }
+    walk(picture, on_button);
+}
+
 impl Screen for ChooserDialog {
     fn presentation(&self) -> Option<crate::look::Presentation<'_>> {
         Some(self.env.presentation())
@@ -1548,6 +1587,19 @@ impl Screen for ChooserDialog {
         let i = target.chain.iter().find_map(|n| Self::tile_of(n))?;
         let tile = self.spec.tiles.get(i)?;
         Some(pointer(tile.value))
+    }
+
+    /// Where the chooser previews a pointer (round PX-L): over a tile's
+    /// button the form the pointer takes over anything pressable, else
+    /// in the tile its plain form (the tile is pressed as before: a press
+    /// on the button picks it as a press beside it does).
+    fn cursor(&self, target: &crate::hit::Target) -> Option<crate::request::Cursor> {
+        let (_, on_button) = self.pointed_by(Some(target))?;
+        Some(if on_button {
+            crate::request::Cursor::Pointer
+        } else {
+            crate::request::Cursor::Default
+        })
     }
 
     fn name(&self) -> &str {
@@ -1664,6 +1716,20 @@ impl Screen for ChooserDialog {
 
     fn input(&mut self, input: &Input, root: &mut Actor, cx: &mut Cx) -> Handled {
         match input {
+            // The mouse in a tile that previews the pointer, or on its
+            // button (round PX-L): the tiles it left and came to drawn
+            // again, its drawn pointers hidden while the pointer itself
+            // is there.
+            Input::Hover { target } if self.spec.pointer.is_some() => {
+                let now = self.pointed_by(target.as_ref());
+                if now != self.pointed && !self.done {
+                    let before = std::mem::replace(&mut self.pointed, now);
+                    for i in [before, now].into_iter().flatten().map(|(i, _)| i) {
+                        self.redraw_moving(i, root, cx);
+                    }
+                }
+                Handled::No
+            }
             Input::Activate { name } if name == "Close" => {
                 self.cancel(cx);
                 Handled::Yes

@@ -2173,3 +2173,9 @@ options-stats-slip-never = Each is one value from a fixed list, or a range: neve
 # and every language needs one for it (a test fails otherwise).
 options-language-name-en = English
 options-language-name-ja = Japanese
+# The word on the theme's button drawn in each of the Cursor chooser's
+# tiles (round PX-L): over that button the pointer takes the form it has
+# over anything that can be pressed, beside it its plain form. A sample
+# button that does nothing of its own: any short word a button could
+# say (about 10 characters).
+options-chooser-cursor-button = Button

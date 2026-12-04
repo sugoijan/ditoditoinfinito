@@ -2478,6 +2478,108 @@ fn the_cursor_chooser_previews_each_tile_under_the_pointer_until_it_goes() {
     }
 }
 
+/// Cursor (round PX-L): each tile's picture a button of the theme with
+/// the pointer drawn twice, its plain form on the ground and its
+/// pressable one on the button. With the mouse in a tile the drawn
+/// pointers hide and the pointer itself is the tile's: on the button its
+/// pressable form, beside it its plain one; nothing stored by looking; a
+/// press on the button picks the tile as a press beside it does; and once
+/// the chooser goes, however it goes, the next screen has the player's
+/// pointer, its forms its own again.
+#[test]
+fn the_cursor_choosers_button_shows_the_pressable_form_under_the_pointer() {
+    use crate::state::settings::CursorStyle;
+    use super::options_choosers::{DRAWN_POINTER, POINTER_BUTTON};
+    let shown = |r: &Rig, tile: usize, part: &str| -> bool {
+        let t = r.h.actor(&format!("Tile{tile}"));
+        let path = crate::hit::find(t, part).unwrap_or_else(|| panic!("{part} in Tile{tile}"));
+        crate::hit::actor_at(t, &path).unwrap().visible
+    };
+    for way in ["back", "pick", "surface"] {
+        let go = Rc::new(std::cell::Cell::new(false));
+        let mut r = rig_full([1280.0, 720.0], DESIGN, Level::Advanced, Some(Surfacer { go: go.clone() }));
+        let own = (CursorStyle::PointerTip, 40.0);
+        r.env.cursor.set(own);
+        r.section("General");
+        r.row("cursor_style");
+        r.h.key("Enter", "Enter");
+        r.h.run(0.3);
+        assert!(chooser(&r).is_some(), "{way}");
+        // Every tile a button; the theme's two drawn, plain and pressable,
+        // while the mouse is elsewhere (the system's tile its words).
+        for tile in 0..3 {
+            assert!(r.h.ui.bounds_of(&format!("Tile{tile}"), POINTER_BUTTON).is_some(), "{way}: {tile}");
+            assert!(shown(&r, tile, &format!("{DRAWN_POINTER}0")), "{way}: {tile}");
+        }
+        assert!(shown(&r, 0, &format!("{DRAWN_POINTER}1")), "{way}");
+        for (tile, style) in [(0, CursorStyle::PointerTip), (1, CursorStyle::InfinitoArrow), (2, CursorStyle::System)] {
+            let name = format!("Tile{tile}");
+            let b = r.h.ui.bounds_of(&name, POINTER_BUTTON).unwrap();
+            let t = r.h.ui.bounds(&name).unwrap();
+            // In the tile, off the button (its top left corner's ground):
+            // the tile's pointer in its plain form, its drawn ones hidden.
+            r.h.hover([t[0] + 12.0, t[1] + 12.0]);
+            r.h.run(0.05);
+            assert_eq!(r.h.ui.pointer_shown(), Some((style, 40.0)), "{way}: {tile}");
+            assert!(!r.h.ui.pointer_pressable(), "{way}: {tile} beside its button");
+            assert!(!shown(&r, tile, &format!("{DRAWN_POINTER}0")), "{way}: {tile} drawn hidden");
+            // On the button: its pressable form.
+            r.h.hover([(b[0] + b[2]) / 2.0, (b[1] + b[3]) / 2.0]);
+            r.h.run(0.05);
+            assert_eq!(r.h.ui.pointer_shown(), Some((style, 40.0)), "{way}: {tile} button");
+            assert!(r.h.ui.pointer_pressable(), "{way}: {tile} on its button");
+            // Back beside it: plain again.
+            r.h.hover([t[0] + 12.0, t[1] + 12.0]);
+            r.h.run(0.05);
+            assert!(!r.h.ui.pointer_pressable(), "{way}: {tile} beside it again");
+        }
+        // Off the tiles: the player's; the drawn pointers back.
+        let title = r.h.ui.bounds("Title").expect("the chooser's title");
+        r.h.hover([title[0] + 2.0, (title[1] + title[3]) / 2.0]);
+        r.h.run(0.05);
+        assert_eq!(r.h.ui.pointer_shown(), Some(own), "{way}: off the tiles");
+        assert!(shown(&r, 2, &format!("{DRAWN_POINTER}0")), "{way}: drawn again");
+        assert_eq!(Settings::load().cursor_style, CursorStyle::PointerTip, "{way}: nothing kept");
+        let b = r.h.ui.bounds_of("Tile1", POINTER_BUTTON).unwrap();
+        let at = [(b[0] + b[2]) / 2.0, (b[1] + b[3]) / 2.0];
+        r.h.hover(at);
+        r.h.run(0.05);
+        match way {
+            "back" => {
+                r.h.key("Escape", "Escape");
+            }
+            // A click on the button picks its tile.
+            "pick" => {
+                r.h.tap_at(PointerKind::Mouse, at);
+            }
+            _ => go.set(true),
+        }
+        r.h.run(1.0);
+        assert!(
+            !r.h.ui.layers().iter().any(|l| l.name == super::chooser::NAME),
+            "{way}: the chooser's layer gone"
+        );
+        let stored = Settings::load().cursor_style;
+        if way == "pick" {
+            assert_eq!(stored, CursorStyle::InfinitoArrow, "picked by its button");
+            r.env.follow_cursor(&Settings::load());
+        } else {
+            assert_eq!(stored, CursorStyle::PointerTip, "{way}: nothing kept");
+        }
+        // The mouse where the button was, and elsewhere: the screen under
+        // it, the player's pointer, its form the screen's own.
+        let player = r.env.cursor.get();
+        for at in [at, [640.0, 360.0], [100.0, 100.0], [1200.0, 650.0]] {
+            r.h.hover(at);
+            r.h.run(0.05);
+            assert!(r.h.ui.pointer_shown().is_none_or(|p| p == player), "{way}: at {at:?}");
+        }
+        r.h.hover([2.0, 400.0]);
+        r.h.run(0.05);
+        assert!(!r.h.ui.pointer_pressable(), "{way}: plain on the ground");
+    }
+}
+
 /// Cursor size's dial (round PX-J): with the mouse over its picture the
 /// pointer is at the size shown; off it, and once the dial goes, the
 /// player's.

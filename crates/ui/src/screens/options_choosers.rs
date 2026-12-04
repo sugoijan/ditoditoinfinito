@@ -784,11 +784,18 @@ pub fn travel(lanes: usize, size: [f32; 2]) -> ddi_engine::demo::Phrase {
     }
 }
 
-/// The menus' pointer in style `style` at size `px`, drawn as large as a
-/// tile `size` across allows (its size chosen read as how large it is
-/// against the others), `seconds` into its charge (0, still: fully
-/// charged, as under reduced motion); the system's pointer a plain outline
-/// with its words.
+/// What the Cursor chooser's tiles and card show (round PX-L): a small
+/// piece of a screen at twice its size, a button of the theme and the
+/// menus' pointer in style `style` at size `px` twice, in its two forms:
+/// its plain one on the ground ([`DRAWN_POINTER`]`0`) and the one it
+/// takes over anything that can be pressed on the button
+/// ([`DRAWN_POINTER`]`1`), `seconds` into that one's charge (0, still:
+/// fully charged, as under reduced motion), the button lit as a button
+/// under the mouse is. The system's pointer, which the game cannot draw,
+/// its words in the plain one's place over the same button. While the
+/// mouse is in a tile the pointer itself is that tile's
+/// ([`super::chooser::ChooserDialog`]: its drawn pointers hidden, the
+/// button lit only under it, the pointer's form following).
 pub(super) fn draw_cursor(
     env: &Env,
     style: crate::state::settings::CursorStyle,
@@ -797,28 +804,99 @@ pub(super) fn draw_cursor(
     seconds: f64,
     cx: &mut Cx,
 ) -> ddi_actor::Actor {
-    draw_cursor_at(env, style, px, size, seconds, true, cx)
+    use crate::state::settings::CursorStyle;
+    let [w, h] = size;
+    // The scene in a square of 150, at the screen's own proportions (the
+    // button as Settings' cards draw theirs, the pointer at its size).
+    let side = 150.0;
+    let mut parts = Vec::new();
+    let label: String = m::chooser_cursor_button().into();
+    let bw = (crate::look::mono_width(&label, 13.0) + 28.0).clamp(72.0, 120.0);
+    let by = 34.0;
+    let mut button = crate::look::component(&*env.look, "Button", &crate::look::Spec::new([bw, 30.0], &label));
+    button.name = POINTER_BUTTON.into();
+    if let Some(l) = crate::widgets::part(&mut button, "Label") {
+        crate::look::ellipsized(l, bw - 12.0);
+    }
+    call(&mut button, "xy", &[0.0, by]);
+    crate::widgets::play(&mut button, "GainFocus");
+    button.finish_tweening();
+    parts.push(button);
+    // Where each form's tip is: the plain one up and left on the ground,
+    // the pressable one on the button's right half.
+    let plain_at = [-34.0, -36.0];
+    let press_at = [bw * 0.22, by + 2.0];
+    if style == CursorStyle::System {
+        let text = m::chooser_system_pointer();
+        // (Wide enough for a Japanese line of nine: システムのカーソル.)
+        let lines = super::dialog::wrap_lines(&text, side - 8.0, 15.0);
+        let n = lines.len().min(2);
+        let mut words = Vec::new();
+        for (i, line) in lines.iter().take(2).enumerate() {
+            let mut t = env.text("", line, 15.0, 600, "Secondary");
+            call(&mut t, "maxwidth", &[side - 6.0]);
+            call(&mut t, "y", &[-26.0 + (i as f32 - (n as f32 - 1.0) / 2.0) * 20.0]);
+            words.push(t);
+        }
+        let mut f = super::frame(&format!("{DRAWN_POINTER}0"), words);
+        f.decoration = true;
+        parts.push(f);
+    } else {
+        let look = env.presentation().look;
+        for (k, at) in [plain_at, press_at].into_iter().enumerate() {
+            let spec = crate::cursor::Spec {
+                style,
+                size: px,
+                pos: at,
+                seconds,
+                // The plain form never charges.
+                stage: if k == 0 { 0 } else { crate::cursor::charge(seconds) },
+                reduced_motion: seconds == 0.0,
+                hit: None,
+            };
+            // (Empty where the look draws no pointer of its own.)
+            let art: Vec<_> = look
+                .pointer(&spec)
+                .map(|mut art| {
+                    bind_art(&mut art, look, cx);
+                    art
+                })
+                .into_iter()
+                .collect();
+            let mut f = super::frame(&format!("{DRAWN_POINTER}{k}"), art);
+            f.decoration = true;
+            parts.push(f);
+        }
+    }
+    let mut f = super::frame("Cursor", parts);
+    call(&mut f, "zoom", &[w.min(h) / side]);
+    f
 }
 
-/// [`draw_cursor`], the art four times the size chosen where `magnify`,
-/// else at its own size (Cursor size's dial: the pointer as it will be).
+/// The button in the Cursor chooser's pictures ([`draw_cursor`]), over
+/// which the pointer takes its pressable form.
+pub const POINTER_BUTTON: &str = "PointerButton";
+
+/// The pointers drawn in the Cursor chooser's pictures, the plain one
+/// `…0` and the pressable one `…1` ([`draw_cursor`]), hidden while the
+/// pointer itself is in their tile.
+pub const DRAWN_POINTER: &str = "DrawnPointer";
+
+/// The menus' pointer in style `style` at its size `px`, alone in a
+/// picture `size` (Cursor size's dial: the pointer as it will be),
+/// `seconds` into its charge; the system's pointer a plain outline with
+/// its words.
 pub(super) fn draw_cursor_at(
     env: &Env,
     style: crate::state::settings::CursorStyle,
     px: f32,
     size: [f32; 2],
     seconds: f64,
-    magnify: bool,
     cx: &mut Cx,
 ) -> ddi_actor::Actor {
     use crate::state::settings::CursorStyle;
     let [w, h] = size;
     let mut parts = Vec::new();
-    // Four times the size chosen, so that the sizes read against each
-    // other, within the tile (the art is about half its cell: the
-    // largest size then fills most of it).
-    let fit = 1.6 * w.min(h) * 56.0 / 96.0 / 64.0;
-    let big = if magnify { px * fit.min(4.0) } else { px };
     if style == CursorStyle::System {
         let side = 0.62 * w.min(h);
         let mut outline = quad("", [side, side * 0.7], env.color("Muted"));
@@ -838,7 +916,7 @@ pub(super) fn draw_cursor_at(
         let look = env.presentation().look;
         let spec = crate::cursor::Spec {
             style,
-            size: big,
+            size: px,
             pos: [0.0, 0.0],
             seconds,
             stage: crate::cursor::charge(seconds),
@@ -851,7 +929,7 @@ pub(super) fn draw_cursor_at(
             // middle (`ddi_theme`'s cursor: the tip at 16 of 96), the art
             // itself a little left of and above it: its middle put in the
             // tile's.
-            let cell = big * 96.0 / 56.0;
+            let cell = px * 96.0 / 56.0;
             call(&mut art, "xy", &[-cell / 3.0 + cell * 0.08, -cell / 3.0 + cell * 0.04]);
             parts.push(art);
         }

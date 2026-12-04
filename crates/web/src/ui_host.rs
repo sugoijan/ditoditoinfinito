@@ -2304,7 +2304,7 @@ fn publish_now(h: &Host) {
     set(&ui, "ring", h.ui.focus_ring_shown().into());
     // The pointer as it shows (round PX-J: a chooser's tile previews its
     // own): the page's CSS cursor, the style and size drawn or asked for,
-    // and whether the theme draws it.
+    // whether the theme draws it, and in which form.
     let pointer = js_sys::Object::new();
     set(&pointer, "css", h.cursor.into());
     if let Some((style, size)) = h.ui.pointer_shown() {
@@ -2312,6 +2312,8 @@ fn publish_now(h: &Host) {
         set(&pointer, "size", f64::from(size).into());
     }
     set(&pointer, "drawn", h.ui.pointer_drawn().into());
+    // Its form over what can be pressed (round PX-L).
+    set(&pointer, "pressable", h.ui.pointer_pressable().into());
     set(&ui, "pointer", pointer.into());
     if let Some((name, field)) = h.ui.text_field() {
         let t = js_sys::Object::new();

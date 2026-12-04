@@ -301,7 +301,7 @@ fn cursor_dial(spec: &mut DialSpec, made: &Made) {
         let v = s(i);
         let (style, px) = (v.cursor_style, v.cursor_size);
         moving(move |env, size, _, cx| {
-            super::options_choosers::draw_cursor_at(env, style, px, size, 0.0, false, cx)
+            super::options_choosers::draw_cursor_at(env, style, px, size, 0.0, cx)
         })
     }));
 }

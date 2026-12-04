@@ -1513,6 +1513,14 @@ impl Ui {
         self.custom_pointer()
     }
 
+    /// Whether the pointer shows the form it takes over what can be
+    /// pressed (the theme's charging, the system's hand) rather than its
+    /// plain one, by what the mouse is over now (round PX-L: the Cursor
+    /// chooser's button).
+    pub fn pointer_pressable(&self) -> bool {
+        self.mouse.is_some() && self.cursor == Cursor::Pointer
+    }
+
     /// The presentation of the layer the decorations are drawn from.
     fn decoration_presentation(&self) -> Option<crate::look::Presentation<'_>> {
         self.decoration_layer()
