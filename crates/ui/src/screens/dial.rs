@@ -86,6 +86,10 @@ pub struct DialSpec {
     /// A button of its own under the number (round PX-D: a known device's
     /// Forget), where it has one.
     pub action: Option<DialAction>,
+    /// The pointer shown while the mouse is over the picture, by the value
+    /// shown (round PX-J: Cursor size's, the pointer at that size), in
+    /// place of the player's.
+    pub pointer: Option<super::chooser::PointerFn>,
 }
 
 /// A dial's button of its own: its word and a quiet line under it of what
@@ -579,6 +583,15 @@ impl DialDialog {
 impl Screen for DialDialog {
     fn presentation(&self) -> Option<crate::look::Presentation<'_>> {
         Some(self.env.presentation())
+    }
+
+    fn pointer_preview(&self, target: &crate::hit::Target) -> Option<crate::cursor::Preview> {
+        let pointer = self.spec.pointer.as_ref()?;
+        target
+            .chain
+            .iter()
+            .any(|n| n == "DialPicture")
+            .then(|| pointer(self.value))
     }
 
     fn name(&self) -> &str {

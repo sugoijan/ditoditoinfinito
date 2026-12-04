@@ -2397,6 +2397,129 @@ fn the_cursor_chooser_is_drawn_and_its_focused_tile_charges() {
     assert!(chooser(&r).is_none());
 }
 
+/// Cursor (round PX-J): with the mouse in a tile the pointer is that
+/// tile's cursor at the player's size; off the tiles, the player's own;
+/// nothing stored until a pick; and once the chooser goes, however it
+/// goes (its Back, a pick, the screen under Settings surfacing), the
+/// pointer is the player's again, the mouse left where it was.
+#[test]
+fn the_cursor_chooser_previews_each_tile_under_the_pointer_until_it_goes() {
+    use crate::state::settings::CursorStyle;
+    for way in ["back", "pick", "surface"] {
+        let go = Rc::new(std::cell::Cell::new(false));
+        let mut r = rig_full([1280.0, 720.0], DESIGN, Level::Advanced, Some(Surfacer { go: go.clone() }));
+        let own = (CursorStyle::PointerTip, 40.0);
+        r.env.cursor.set(own);
+        r.section("General");
+        r.row("cursor_style");
+        r.h.key("Enter", "Enter");
+        r.h.run(0.3);
+        assert!(chooser(&r).is_some(), "{way}");
+        assert_eq!(r.h.ui.pointer_shown(), Some(own), "{way}: nothing hovered yet");
+        // Each tile its own cursor, at the player's size.
+        for (tile, style) in [
+            (2, CursorStyle::System),
+            (1, CursorStyle::InfinitoArrow),
+            (0, CursorStyle::PointerTip),
+            (2, CursorStyle::System),
+        ] {
+            r.h.hover(r.h.centre(&format!("Tile{tile}")));
+            r.h.run(0.05);
+            assert_eq!(r.h.ui.pointer_shown(), Some((style, 40.0)), "{way}: tile {tile}");
+        }
+        // Off the tiles (the chooser's title): the player's.
+        let title = r.h.ui.bounds("Title").expect("the chooser's title");
+        r.h.hover([title[0] + 2.0, (title[1] + title[3]) / 2.0]);
+        r.h.run(0.05);
+        assert_eq!(r.h.ui.pointer_shown(), Some(own), "{way}: off the tiles");
+        // Nothing stored by looking.
+        r.h.hover(r.h.centre("Tile1"));
+        r.h.run(0.05);
+        assert_eq!(Settings::load().cursor_style, CursorStyle::PointerTip, "{way}");
+        let at = r.h.centre("Tile1");
+        match way {
+            "back" => {
+                r.h.key("Escape", "Escape");
+            }
+            // A click on the tile picks it.
+            "pick" => {
+                r.h.tap(PointerKind::Mouse, "Tile1");
+            }
+            _ => go.set(true),
+        }
+        r.h.run(1.0);
+        assert!(
+            !r.h.ui.layers().iter().any(|l| l.name == super::chooser::NAME),
+            "{way}: the chooser's layer gone"
+        );
+        // The mouse still where the tile was: the screen under it now.
+        r.h.hover(at);
+        r.h.run(0.05);
+        let stored = Settings::load().cursor_style;
+        if way == "pick" {
+            assert_eq!(stored, CursorStyle::InfinitoArrow, "picked");
+            // The shells follow the setting (`Env::follow_cursor`).
+            r.env.follow_cursor(&Settings::load());
+        } else {
+            assert_eq!(stored, CursorStyle::PointerTip, "{way}: nothing kept");
+        }
+        let player = r.env.cursor.get();
+        assert!(
+            r.h.ui.pointer_shown().is_none_or(|p| p == player),
+            "{way}: the player's again, {:?}",
+            r.h.ui.pointer_shown()
+        );
+        // And on the next frames, wherever the mouse goes.
+        for at in [[640.0, 360.0], [100.0, 100.0], [1200.0, 650.0]] {
+            r.h.hover(at);
+            r.h.run(0.05);
+            assert!(r.h.ui.pointer_shown().is_none_or(|p| p == player), "{way}: at {at:?}");
+        }
+    }
+}
+
+/// Cursor size's dial (round PX-J): with the mouse over its picture the
+/// pointer is at the size shown; off it, and once the dial goes, the
+/// player's.
+#[test]
+fn cursor_sizes_dial_shows_the_pointer_at_its_size_over_its_picture() {
+    use crate::state::settings::CursorStyle;
+    let mut r = rig([1280.0, 720.0], DESIGN);
+    let own = (CursorStyle::PointerTip, 28.0);
+    r.env.cursor.set(own);
+    r.section("General");
+    r.row("cursor_size");
+    r.h.key("Enter", "Enter");
+    r.h.run(0.3);
+    let d = dial(&r).expect("its dial");
+    assert_eq!(d.row, "cursor_size");
+    let picture = r.h.centre("DialPicture");
+    r.h.hover(picture);
+    r.h.run(0.05);
+    assert_eq!(r.h.ui.pointer_shown(), Some(own), "at the size it opened with");
+    // Larger by a step: the pointer follows the size shown.
+    r.h.key("ArrowRight", "ArrowRight");
+    r.h.run(0.1);
+    r.h.hover([picture[0] + 1.0, picture[1]]);
+    r.h.run(0.05);
+    assert_eq!(r.h.ui.pointer_shown(), Some((own.0, 32.0)));
+    // Off the picture: the player's.
+    r.h.hover([20.0, 20.0]);
+    r.h.run(0.05);
+    assert_eq!(r.h.ui.pointer_shown(), Some(own));
+    r.h.hover(picture);
+    r.h.run(0.05);
+    assert_eq!(r.h.ui.pointer_shown(), Some((own.0, 32.0)));
+    // Back: nothing kept, the player's size.
+    r.h.key("Escape", "Escape");
+    r.h.run(0.5);
+    assert!(dial(&r).is_none());
+    r.h.hover([picture[0] - 1.0, picture[1]]);
+    r.h.run(0.05);
+    assert_eq!(r.h.ui.pointer_shown(), Some(own));
+    assert_eq!(Settings::load().cursor_size, 28.0);
+}
+
 /// Appearance and Lane cover (round CH5): the lanes alone, notes
 /// travelling down them the whole height of the field, each tile the
 /// row's choice; Appearance's focused tile live, Lane cover's four all

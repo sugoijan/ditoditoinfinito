@@ -21,6 +21,27 @@ pub struct Spec {
     pub hit: Option<Hit>,
 }
 
+/// The pointer a screen shows for what the mouse is over now, in place of
+/// the player's own (round PX-J: Settings' Cursor chooser, each tile its
+/// own cursor while the pointer is in it; `Screen::pointer_preview`). Read
+/// again with every hover, so it ends with what asked for it, however that
+/// goes: nothing is stored, and nothing of it outlives its screen.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct Preview {
+    /// The style shown (`None`: the player's).
+    pub style: Option<CursorStyle>,
+    /// The size shown, in CSS pixels as the setting has it (`None`: the
+    /// player's).
+    pub size: Option<f32>,
+}
+
+impl Preview {
+    /// The style and size shown over the player's `own`.
+    pub fn over(self, own: (CursorStyle, f32)) -> (CursorStyle, f32) {
+        (self.style.unwrap_or(own.0), self.size.unwrap_or(own.1))
+    }
+}
+
 pub fn charge(seconds: f64) -> u8 {
     [3, 0, 1, 2][((seconds * 2.0).rem_euclid(1.0) * 4.0).floor() as usize]
 }

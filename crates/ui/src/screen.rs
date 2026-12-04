@@ -426,6 +426,15 @@ pub trait Screen {
         None
     }
 
+    /// The pointer previewed over `target` in place of the player's own
+    /// (round PX-J: the Cursor chooser's tiles): asked with every hover,
+    /// so it lasts only while the pointer is there and this screen takes
+    /// the hover.
+    fn pointer_preview(&self, target: &crate::hit::Target) -> Option<crate::cursor::Preview> {
+        let _ = target;
+        None
+    }
+
     /// The chrome's: whether a pointer on `target` goes on to what is
     /// under it (a line that only informs, such as the devices' toast,
     /// must not swallow taps on the screen's footer).

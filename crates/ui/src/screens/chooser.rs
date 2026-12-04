@@ -461,7 +461,14 @@ pub struct Spec {
     /// The most lines a tile's note takes (an Explained tile's sentence,
     /// round ST5: up to four; elsewhere two).
     pub notes: usize,
+    /// The pointer shown while the mouse is over a tile, by the tile's
+    /// value (round PX-J: Cursor's tiles, each its own cursor), in place
+    /// of the player's; `None`, the player's everywhere.
+    pub pointer: Option<PointerFn>,
 }
+
+/// The pointer a chooser previews over its tile of value `v` ([`Spec::pointer`]).
+pub type PointerFn = Rc<dyn Fn(usize) -> crate::cursor::Preview>;
 
 impl Spec {
     /// The chooser of one row's values: titled and led by the row's label
@@ -488,6 +495,7 @@ impl Spec {
             columns,
             live: Liveness::Stills,
             notes: 2,
+            pointer: None,
         }
     }
 
@@ -1502,6 +1510,13 @@ impl ChooserDialog {
 impl Screen for ChooserDialog {
     fn presentation(&self) -> Option<crate::look::Presentation<'_>> {
         Some(self.env.presentation())
+    }
+
+    fn pointer_preview(&self, target: &crate::hit::Target) -> Option<crate::cursor::Preview> {
+        let pointer = self.spec.pointer.as_ref()?;
+        let i = target.chain.iter().find_map(|n| Self::tile_of(n))?;
+        let tile = self.spec.tiles.get(i)?;
+        Some(pointer(tile.value))
     }
 
     fn name(&self) -> &str {

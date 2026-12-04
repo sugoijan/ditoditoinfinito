@@ -136,6 +136,7 @@ fn spec_in(model: &OptionsModel, id: &str, rows: &[super::data::OptionDef]) -> O
         detail: None,
         hear: Hear::Nothing,
         action: None,
+        pointer: None,
     };
     // The settings each value gives, made only for the values shown.
     let settings_at = {
@@ -271,6 +272,12 @@ fn cursor_dial(spec: &mut DialSpec, made: &Made) {
     spec.coarse = 4;
     spec.size = [320.0, 260.0];
     let s = made.at.clone();
+    // Over the picture the pointer is at the size shown (round PX-J).
+    let at = made.at.clone();
+    spec.pointer = Some(Rc::new(move |i: usize| crate::cursor::Preview {
+        style: None,
+        size: Some(at(i).cursor_size),
+    }));
     spec.picture = DialPicture::Drawn(Rc::new(move |i| {
         let v = s(i);
         let (style, px) = (v.cursor_style, v.cursor_size);

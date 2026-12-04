@@ -304,6 +304,10 @@ pub struct Ui {
     cursor: Cursor,
     sent_cursor: Cursor,
     pointer_art: crate::cursor::State,
+    /// The pointer the screen under the mouse previews in place of the
+    /// player's own ([`Screen::pointer_preview`], round PX-J), worked out
+    /// with the cursor for each hover.
+    pointer_preview: Option<crate::cursor::Preview>,
     repeater: Repeater,
     ring_shown: bool,
     draw_ring: bool,
@@ -404,6 +408,7 @@ impl Ui {
             cursor: Cursor::Default,
             sent_cursor: Cursor::Default,
             pointer_art: crate::cursor::State::default(),
+            pointer_preview: None,
             repeater: Repeater::default(),
             ring_shown: false,
             draw_ring: true,
@@ -1458,6 +1463,10 @@ impl Ui {
                     .map_or(Cursor::Default, |layer| cursor_over(&*layer.screen, t)),
                 _ => Cursor::Default,
             };
+            self.pointer_preview = match &self.hover {
+                Some((l, Some(t))) => self.layer(*l).and_then(|layer| layer.screen.pointer_preview(t)),
+                _ => None,
+            };
             self.cursor_for = self.hover.clone();
         }
         let cursor = self.cursor;
@@ -1477,9 +1486,31 @@ impl Ui {
             && self.mouse.is_some()
             && matches!(self.cursor, Cursor::Default | Cursor::Pointer)
             && self.decoration_presentation().is_some_and(|p| {
-                p.cursor.0 != crate::state::settings::CursorStyle::System
+                self.pointer_look(p.cursor).0 != crate::state::settings::CursorStyle::System
                     && p.look.image("PointerMask").is_some()
             })
+    }
+
+    /// The pointer's style and size as drawn over the player's `own`: a
+    /// screen's preview where the mouse is over one ([`Screen::pointer_preview`]).
+    fn pointer_look(
+        &self,
+        own: (crate::state::settings::CursorStyle, f32),
+    ) -> (crate::state::settings::CursorStyle, f32) {
+        self.pointer_preview.map_or(own, |p| p.over(own))
+    }
+
+    /// The pointer's style and size as it shows now: the player's (the
+    /// screens' presentation), or what the screen under the mouse
+    /// previews (round PX-J). `None` where no screen presents one.
+    pub fn pointer_shown(&self) -> Option<(crate::state::settings::CursorStyle, f32)> {
+        self.decoration_presentation().map(|p| self.pointer_look(p.cursor))
+    }
+
+    /// Whether the pointer is drawn as the theme's art now (else the
+    /// system's own, or none).
+    pub fn pointer_drawn(&self) -> bool {
+        self.custom_pointer()
     }
 
     /// The presentation of the layer the decorations are drawn from.
@@ -1553,9 +1584,10 @@ impl Ui {
         } else {
             crate::cursor::charge(seconds)
         };
+        let (style, size) = self.pointer_look(p.cursor);
         let spec = crate::cursor::Spec {
-            style: p.cursor.0,
-            size: p.cursor.1 * self.virtual_per_css(),
+            style,
+            size: size * self.virtual_per_css(),
             pos,
             seconds,
             stage,

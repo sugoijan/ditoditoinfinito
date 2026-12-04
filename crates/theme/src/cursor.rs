@@ -134,6 +134,8 @@ mod tests {
     struct Page {
         env: Env,
         actions: Rc<Cell<u32>>,
+        /// The pointer previewed over Button (round PX-J).
+        preview: Rc<Cell<Option<ddi_ui::cursor::Preview>>>,
     }
     impl Screen for Page {
         fn name(&self) -> &str {
@@ -161,6 +163,9 @@ mod tests {
         fn cursor(&self, target: &ddi_ui::Target) -> Option<Cursor> {
             target.within("Text").then_some(Cursor::Text)
         }
+        fn pointer_preview(&self, target: &ddi_ui::Target) -> Option<ddi_ui::cursor::Preview> {
+            target.within("Button").then(|| self.preview.get()).flatten()
+        }
         fn input(&mut self, input: &Input, _: &mut Actor, _: &mut Cx) -> Handled {
             if let Input::Activate { name } = input
                 && name == "Button"
@@ -181,9 +186,58 @@ mod tests {
         h.push(Page {
             env: env.clone(),
             actions: actions.clone(),
+            preview: PREVIEW.with(|p| p.clone()),
         });
         h.run(0.2);
         (h, env, actions)
+    }
+    thread_local! {
+        static PREVIEW: Rc<Cell<Option<ddi_ui::cursor::Preview>>> = Rc::default();
+    }
+    fn art_width(h: &Harness) -> Option<f32> {
+        h.drawn.iter().find_map(|d| match d {
+            Drawn::Quad(q)
+                if q.shape.vivid.is_some()
+                    && h.ui
+                        .texture_source(q.texture)
+                        .is_some_and(|s| &*s.source == "ui/cursors.svg") =>
+            {
+                Some(q.size[0] * h.ui.viewport().scale / h.ui.viewport().ratio)
+            }
+            _ => None,
+        })
+    }
+    /// Round PX-J: a screen's preview over its target replaces the
+    /// player's pointer there alone; the System preview is the native
+    /// pointer, the theme's art hidden; off the target the player's again.
+    #[test]
+    fn a_previewed_pointer_shows_over_its_target_alone() {
+        PREVIEW.with(|p| p.set(None));
+        let (mut h, env, _) = rig();
+        env.cursor.set((CursorStyle::PointerTip, 28.0));
+        let preview = PREVIEW.with(|p| p.clone());
+        preview.set(Some(ddi_ui::cursor::Preview {
+            style: Some(CursorStyle::System),
+            size: None,
+        }));
+        assert!(h.hover([100.0, 100.0]).contains(&UiRequest::SetCursor(Cursor::Pointer)));
+        h.frame(0.0);
+        assert_eq!(art_width(&h), None, "the native pointer, no art");
+        assert!(h.hover([700.0, 300.0]).contains(&UiRequest::SetCursor(Cursor::Hidden)));
+        h.frame(0.0);
+        assert!(art_width(&h).is_some(), "the player's art again");
+        preview.set(Some(ddi_ui::cursor::Preview {
+            style: Some(CursorStyle::InfinitoArrow),
+            size: Some(56.0),
+        }));
+        h.hover([100.0, 100.0]);
+        h.frame(0.0);
+        let wide = art_width(&h).unwrap();
+        h.hover([700.0, 300.0]);
+        h.frame(0.0);
+        let own = art_width(&h).unwrap();
+        assert!((wide / own - 2.0).abs() < 0.01, "{wide} {own}");
+        PREVIEW.with(|p| p.set(None));
     }
     fn shines(h: &Harness) -> usize {
         h.drawn
