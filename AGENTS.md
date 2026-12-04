@@ -668,7 +668,14 @@ Rust and the browser are implementation details, not advertised features.
   scene's music with the clap or the mine sound where its play makes
   them, the tiles moving on the second heard and a strip of the same
   spectrum under each (round PX-D); a known device's offset dial its
-  Forget, `DialSpec::action`; Calibration's card three offsets from one
+  Forget, `DialSpec::action`, and a default offset's dial one forgetting
+  every known device of its kind (`forget.audio`, `forget.display`,
+  round PX-J); Show advanced settings' tiles Gameplay's cards as Settings
+  draws them at each level, the renamed card outlined
+  (`options_level_picture.rs`), Send usage statistics' the report's
+  fields in the privacy note's words, Joining during a match's the
+  room's players panel with a newcomer (`select::panel_rows`,
+  `panel_popover`; round PX-J); Calibration's card three offsets from one
   instant, `options_calibration.rs`; an
   On/Off row's two tiles, each its
   side's drawing and line, `options_cards_art::switch`,
@@ -976,7 +983,11 @@ Rust and the browser are implementation details, not advertised features.
   menu pointer is a shared UI overlay (`ui::cursor`, `theme::cursor`,
   `assets/ui/cursors.svg`): Settings → General chooses Infinito cursor
   (the default since 2026-11-17, stored as `PointerTip`, once named
-  Pointer tip), Infinito arrow or System and a logical-pixel size. Enabled targets charge at
+  Pointer tip), Infinito arrow or System and a logical-pixel size; while
+  the mouse is in a Cursor chooser's tile that tile's pointer shows, and
+  over Cursor size's dial's picture the dial's size, nothing stored
+  (`Screen::pointer_preview`, `cursor::Preview`, `Ui::pointer_shown`;
+  the web's `__DDI_DEBUG.ui.pointer`; round PX-J). Enabled targets charge at
   120 BPM; mouse-down shines at the hotspot without changing activation.
   Text/drag cursors stay native; touch, keyboard/controller input and focus loss
   hide the overlay. Reduced motion freezes paint/charge and burst growth. The

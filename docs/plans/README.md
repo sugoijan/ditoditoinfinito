@@ -854,7 +854,13 @@ so.
   play's at that moment (Boos' coral trail), Start countdown's
   picture the card's corner round Start, Show my Twitch chat, Play or
   watch and Debug overlay drawn by the game; a study of the pictures on
-  a plain ground, nothing changed. An inventory of every option (126 kinds of row,
+  a plain ground, nothing changed.
+  Section 35, round PX-J (2026-12-04): a Forget of every known device
+  of its kind in each default offset's dial; Show advanced settings
+  drawn as Gameplay's cards at each level, the renamed card outlined;
+  each Cursor tile's pointer shown while the mouse is in it; Send usage
+  statistics the report's fields in the privacy note's words; Joining
+  during a match the room's players panel with a newcomer. An inventory of every option (126 kinds of row,
   93 stored settings) and of 52 places outside Options with the genre's
   jargon or technical detail; a rule sorting them into Basic (the
   default) and Advanced, switched by an ordinary On/Off row, Basic

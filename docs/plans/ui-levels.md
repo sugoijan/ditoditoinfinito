@@ -4591,3 +4591,123 @@ PX-I".
 (`options_countdown`), `the_lines_are_the_overlay_s`
 (`debug_overlay`); desktop's `settings_scenes_offscreen` draws Show my
 Twitch chat and Debug overlay too.
+
+## 35. Settings: Forget in the default offsets, the level, the cursor, usage statistics, joining during a match (round PX-J)
+
+The maintainer's pass of 2026-12-03 over five rows: the default
+offsets' dials ("put the 'forget' button in this card instead of it
+being separate … the visualization is good"), Show advanced settings
+and Send usage statistics ("wrong idea"), Joining during a match
+("wrong idea, hard to read"); and the cursor, whose tiles should show
+their pointer. Everything else in Settings is other rounds'.
+
+**Forget in the default offsets' dials.** No Forget stood apart any
+more: round PX-D had put each known device's Forget into its own dial
+(`profile.*`), and those dials are marked fine. What the default
+offsets' dials lacked was any Forget at all. Each now has one
+(`DialSpec::action`, `options_dials::spec_in`), shown only while the
+game knows a device of its kind: Default audio offset's forgets every
+known sound output (`forget.audio`), Default visual offset's every
+known display (`forget.display`), their offsets with them, the other
+kind and both defaults kept. Its words are the device's Forget's, its
+line says how many and what follows
+(`options-offset-forget-audio-description`, `…-display-description`:
+"Forgets the 2 sound outputs the game knows and their offsets: next
+time, each plays on this default, and the game suggests
+calibrating."). It forgets more than one device, so it is listed as a
+decision: like a device's own Forget it is not asked first (a dial's
+action runs at once, `options_shell::dial_host`), and each device's
+dial still forgets that device alone. The rows' record
+(`options_rows_tests`) is unchanged: no row came or went.
+
+**Why Show advanced settings' picture failed, and the two ideas.**
+Three stacked rectangles, pink at On, faded and struck at Off, said
+"more of something" with nothing a person meets in Settings: neither
+the cards nor their words. The setting changes two things: how many
+rows show, and the words they use. Idea A, built: the same section,
+Gameplay, drawn small by Settings' own cards code over the default
+settings at each level (`options_level_picture.rs`: an `OptionsScreen`
+laid out at 1280×720's cards area and cut, cached a few at a time),
+Off its few cards in plain words, On the same among many in the
+genre's, Fewer notes, which Advanced calls Notes, outlined in both so
+the renamed card is seen at once; nothing of it is hit or measured
+(its actors renamed `Level.*`, decorations). Idea B, weighed: a pair
+of words, the plain and the genre's ("Fewer notes" / "Notes"), as the
+home's level tile flips them; it shows the words and not that rows
+appear, and the home's tile already says it. The row's tiles are its
+two sides (`sides`), Off no longer struck.
+
+**The cursor's tiles show their pointer.** While the mouse is in a
+Cursor chooser's tile, the pointer is that tile's (Infinito cursor,
+Infinito arrow, or the system's own over System, which the shell gets
+as a native pointer), at the player's size; over Cursor size's dial's
+picture, the dial's size. Elsewhere, and once the chooser or the dial
+closes by any way (Back, a pick, a screen surfacing), the player's
+own. Nothing is stored until a pick. One seam for both shells:
+`Screen::pointer_preview(target)` asked of the hovered layer as the UI
+works out the pointer (`Ui::refresh_cursor`), its `cursor::Preview`
+(`style`, `size`) laid over the player's in `Ui::pointer_look`, which
+both drawing the theme's pointer and asking the shell for a native one
+read (`Ui::custom_pointer`); a chooser's `Spec::pointer`, a dial's
+`DialSpec::pointer`. `Ui::pointer_shown` and `pointer_drawn` say what
+shows (the web's `__DDI_DEBUG.ui.pointer`). How it feels (headless
+Chrome and Firefox, the page's own pointer moved through the tiles,
+`px/j/clip-cursor_*.avif`): the pointer changes with the tile at once,
+small over the tile's large art of the same pointer; System shows the
+system's hand, as over any button; leaving a tile gives the player's
+back with no flicker. The dial's preview follows each step under a
+still mouse.
+
+**Why Send usage statistics' picture failed.** A bar chart and an
+arrow up read as "numbers going up", a dashboard, not as the small
+fixed report the game sends. Built: the report as a slip of its real
+fields under the privacy note's own heading ("What the game sends for
+the totals", the app's on desktop), one line a field as the note lists
+them for that shell (the web's browser, phone or tablet, WebGPU or
+WebGL2, touch screen; the app's Metal, Vulkan, DirectX 12 or OpenGL,
+hidden window, kept-alive connection), ending in the note's "never a
+name, an account, an address, a room or a song", with an arrow up to a
+server; Off the same slip faded and struck (nothing leaves). At a
+card's size its words are bars as long as they are. Every line is a
+message (`options-stats-slip-*`, English and Japanese) taken from the
+note's wording and saying nothing it does not; nothing is sent to draw
+it. Weighed: two columns, "sent" and a struck "never sent" (names,
+accounts, rooms, songs); it puts the things not sent first, and the
+note says those in one line.
+
+**Why Joining during a match's picture failed, and what replaced it.**
+Abstract squares in rows could be stages, seats or players, and Off
+was the same picture struck. Built: the room's players panel as it is
+drawn during a running match (`select::panel_rows`, made a free
+function of the panel for this), cut to four rows: two players and
+"You" playing with their places, and someone who came in during the
+match, sat out (`StateIcon::SatOut`), outlined, with the panel's own
+pop-over over their row saying when they play: "Next song" On, "Next
+match" Off (`room-next-song`, `room-next-match`; `select::panel_popover`).
+The names are the CPU roster's (data). No new words. Both sides drawn
+as themselves; When you host's row draws the same.
+
+**Records and pins.** `options_entries_before.tsv`: 40 lines changed,
+all for these rows (Show advanced settings, Send usage statistics,
+`host.mid_match`, `room.mid_match`: their tiles' and cards' drawings,
+and "sides" true for all but usage statistics); no other row's
+drawings moved. `room_tests`' pins for This room's Settings and the
+three dialogs over it moved for Joining during a match's card.
+
+**Costs.** Desktop offscreen (Apple GPU): General's cards at rest 2–10
+ms a frame (p95 under 22 ms) at 1280×720, 1688×780 and 780×1688,
+within the machine's noise with and without the level picture; Battle
+and Sound as before. Chrome (release): each new chooser drawn in 9–57
+ms, frames ≤ 33 ms while it opens; the cursor's hover no frame over 17
+ms. Firefox (WebGL2): the choosers 49–84 ms, frames ≤ 33 ms; hover ≤ 50
+ms. No frame over 50 ms in these.
+
+**Tests.** `a_default_offsets_dial_forgets_the_devices_of_its_kind`,
+`the_cursor_chooser_previews_each_tile_under_the_pointer_until_it_goes`
+(Back, a pick, a screen surfacing; the next screen's pointer the
+player's), `cursor_sizes_dial_shows_the_pointer_at_its_size_over_its_picture`,
+`show_advanced_settings_shows_gameplays_cards_at_each_level`,
+`usage_statistics_shows_the_slip_of_what_is_sent`,
+`joining_during_a_match_shows_the_newcomer_in_the_players_panel`
+(`options_tests`); `a_previewed_pointer_shows_over_its_target_alone`
+(theme: the art at the preview's size, System's native pointer).
