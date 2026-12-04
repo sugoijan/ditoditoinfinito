@@ -301,7 +301,8 @@ const ROWS: &[Row] = &[
         key: "rule.who_adds",
         size: ([360.0, 250.0], 2),
         says: Says::Room,
-        draws: Draws::Each(|i| Rc::new(move |env, size, cx| room_art::who_adds(env, size, i == 1, cx))),
+        // The count someone who isn't a host may add is the sentence's.
+        draws: Draws::Made(who_adds),
     },
     Row {
         key: "rule.when_full",
@@ -646,6 +647,19 @@ fn windows(model: &OptionsModel, key: &str, row: &OptionDef, make: Make) -> Vec<
         .enumerate()
         .map(|(i, (w, loss))| {
             let d: DrawFn = Rc::new(move |env, size, _| art::windows(env, size, &w, widest, loss));
+            make.wants(row, i).then_some(d)
+        })
+        .collect()
+}
+
+/// Who can add songs' pictures: My songs' line counting the songs
+/// someone who isn't a host may add as the sentence beside it does (the
+/// room's list, else When you host's, [`super::options_room::list_rules`]).
+fn who_adds(model: &OptionsModel, _key: &str, row: &OptionDef, make: Make) -> Vec<Option<DrawFn>> {
+    let half = u32::try_from(super::options_room::list_rules(model).per_person()).unwrap_or(u32::MAX);
+    (0..row.values().len())
+        .map(|i| {
+            let d: DrawFn = Rc::new(move |env, size, cx| room_art::who_adds(env, size, i == 1, half, cx));
             make.wants(row, i).then_some(d)
         })
         .collect()

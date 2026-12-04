@@ -48,10 +48,6 @@ const NOTICE_LINE: f32 = 17.0;
 const NOTICE_PAD: f32 = 6.0;
 const NOTICE_SIZE: f32 = 13.0;
 
-/// How many songs someone who isn't a host may add in the pictures (half
-/// of a list of 24).
-const HALF: u32 = 12;
-
 /// Roster name `k` (invented names, data).
 fn name(k: usize) -> String {
     let catalog = crate::state::cpu_roster::catalog();
@@ -295,11 +291,11 @@ fn my_songs() -> Vec<(SongRow<'static>, [f32; 2])> {
 /// what the room's songs are, and nothing for Enter; Everyone: "Add songs
 /// to the room here. You've added 0 of the 12 songs you can add.", the
 /// upload's notice, and Enter's "Add to the room".
-pub fn who_adds(env: &Env, size: [f32; 2], everyone: bool, cx: &mut Cx) -> Actor {
+pub fn who_adds(env: &Env, size: [f32; 2], everyone: bool, half: u32, cx: &mut Cx) -> Actor {
     let w = 520.0;
     let mut c = Vec::new();
     let (status, notice): (String, String) = if everyone {
-        (rm::status_my_songs_count(0, HALF).into(), rm::upload_notice().into())
+        (rm::status_my_songs_count(0, half).into(), rm::upload_notice().into())
     } else {
         (rm::status_picker_first(name(0)).into(), rm::songs_notice().into())
     };
@@ -462,16 +458,45 @@ mod tests {
     #[test]
     fn who_can_add_songs_is_my_songs_with_enter_or_without() {
         let size = [360.0, 250.0];
-        let hosts = drawn(|env, cx| who_adds(env, size, false, cx));
-        let everyone = drawn(|env, cx| who_adds(env, size, true, cx));
+        let hosts = drawn(|env, cx| who_adds(env, size, false, 50, cx));
+        let everyone = drawn(|env, cx| who_adds(env, size, true, 50, cx));
         let add = String::from(rm::add_song_use());
         assert!(everyone.contains(&add) && !hosts.contains(&add));
-        assert!(everyone.contains(&String::from(rm::status_my_songs_count(0, HALF))));
+        assert!(everyone.contains(&String::from(rm::status_my_songs_count(0, 50))));
         assert!(everyone.contains(&String::from(rm::upload_notice()).chars().take(30).collect::<String>()));
         assert!(hosts.contains(&String::from(rm::status_picker_first(name(0)))));
         assert!(hosts.contains(&String::from(rm::songs_notice()).chars().take(30).collect::<String>()));
         for d in [&hosts, &everyone] {
             assert!(d.contains(&String::from(rm::tab_my_songs())) && d.contains("Glass Harbor"));
+        }
+    }
+
+    /// Who can add songs' Everyone counts the songs someone who isn't a
+    /// host may add as its sentence does: half of When you host's list,
+    /// at the default size and at 24.
+    #[test]
+    fn who_can_add_songs_counts_as_its_sentence_does() {
+        use super::super::chooser::Picture;
+        use super::super::options_choosers::Make;
+        use super::super::options_model::{OptionsModel, World};
+        use crate::state::settings::Settings;
+        for (size, half) in [(None, 50), (Some(24), 12)] {
+            let mut settings = Settings::default();
+            if let Some(size) = size {
+                let mut hosting = settings.host_defaults();
+                hosting.list.size = size;
+                settings.hosting = Some(hosting);
+            }
+            let model = OptionsModel::new(settings, World::default());
+            let rows: Vec<_> = model.rows_by_id(&["host.who_adds"]).collect();
+            let spec = super::super::options_explained::spec(&model, "host.who_adds", &rows, Make::All).expect("a chooser");
+            let Picture::Drawn(draw) = &spec.tiles[1].picture else {
+                panic!("a drawing");
+            };
+            let everyone = drawn(|env, cx| draw(env, [360.0, 250.0], cx));
+            assert!(everyone.contains(&String::from(rm::status_my_songs_count(0, half))), "{size:?}");
+            let said = super::super::options_room::explains(&model, "rule.who_adds").expect("its sentences");
+            assert!(said[1].contains(&half.to_string()), "{said:?}");
         }
     }
 

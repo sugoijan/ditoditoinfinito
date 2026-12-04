@@ -983,13 +983,17 @@ pub fn explains(model: &super::options_model::OptionsModel, key: &str) -> Option
     let Said::Each(sentence) = rule.said else {
         return None;
     };
-    // The list's rules Who can add songs is about: the room's, else When
-    // you host's.
-    let list = match &model.room {
+    let list = list_rules(model);
+    Some((0..(rule.names)().len()).map(|i| sentence(i, list)).collect())
+}
+
+/// The list's rules Who can add songs is about: the room's, else When
+/// you host's.
+pub fn list_rules(model: &super::options_model::OptionsModel) -> ddi_room::ListRules {
+    match &model.room {
         Some(part) => part.room.borrow().song_list_rules(),
         None => model.settings.host_defaults().list,
-    };
-    Some((0..(rule.names)().len()).map(|i| sentence(i, list)).collect())
+    }
 }
 
 /// The index rule `key` (`charts`) has now where row `id` shows it: When
