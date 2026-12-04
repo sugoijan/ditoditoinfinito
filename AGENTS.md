@@ -673,7 +673,10 @@ Rust and the browser are implementation details, not advertised features.
   round PX-J); Show advanced settings' tiles Gameplay's cards as Settings
   draws them at each level, the renamed card outlined
   (`options_level_picture.rs`), Send usage statistics' the report's
-  fields in the privacy note's words, Joining during a match's the
+  fields each with the values it can take, those of a reconnect under a
+  line of their own, On going up into a cloud of one shape, the upload's
+  arrow cut out of it (`assets/ui/cloud-upload.svg`), Off the slip
+  alone and faded (round PX-L), Joining during a match's the
   room's players panel with a newcomer (`select::panel_rows`,
   `panel_popover`; round PX-J); Calibration's card three offsets from one
   instant, `options_calibration.rs`; an
@@ -922,7 +925,10 @@ Rust and the browser are implementation details, not advertised features.
   build script) left out of the web's build;
   the pseudo-languages `qps-ploc` (accented, 40% longer, « », data ‹ ›)
   and `qps-wide`. A change of language rebuilds every screen in place
-  (`Cx::rebuild_screens`, `Ui::rebuild_all`). A language's script beyond
+  (`Cx::rebuild_screens`, `Ui::rebuild_all`). Each shipped language is
+  named in every other (`options-language-name-<tag>`: Settings'
+  Language shows it, quieter, under the language's own name, round
+  PX-L; `ddi_l10n`'s tests fail a language added without them). A language's script beyond
   Iosevka Term's is drawn in its faces (`languages.toml`'s `faces` and
   `[[face]]`s; Japanese: Noto Sans CJK JP, cut to what the messages use
   into `assets/fonts/` by `xtask l10n fonts`), which `ddi_l10n::font_stack`
@@ -988,10 +994,15 @@ Rust and the browser are implementation details, not advertised features.
   `assets/ui/cursors.svg`): Settings → General chooses Infinito cursor
   (the default since 2026-11-17, stored as `PointerTip`, once named
   Pointer tip), Infinito arrow or System and a logical-pixel size; while
-  the mouse is in a Cursor chooser's tile that tile's pointer shows, and
+  the mouse is in a Cursor chooser's tile that tile's pointer shows, its
+  pressable form over the tile's button and its plain one beside it
+  (round PX-L: each tile a button of the theme with both forms drawn,
+  `options_choosers::POINTER_BUTTON`, hidden while the mouse is there,
+  System's words kept, `SYSTEM_WORDS`;
+  `Screen::cursor`, `Ui::pointer_pressable`), and
   over Cursor size's dial's picture the dial's size, nothing stored
   (`Screen::pointer_preview`, `cursor::Preview`, `Ui::pointer_shown`;
-  the web's `__DDI_DEBUG.ui.pointer`; round PX-J). Enabled targets charge at
+  the web's `__DDI_DEBUG.ui.pointer`, `.pressable`; round PX-J). Enabled targets charge at
   120 BPM; mouse-down shines at the hotspot without changing activation.
   Text/drag cursors stay native; touch, keyboard/controller input and focus loss
   hide the overlay. Reduced motion freezes paint/charge and burst growth. The

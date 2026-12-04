@@ -4802,3 +4802,94 @@ before it in the same hour: at 1280×720 Gameplay 1.71 s (longest frame
 before, its longest frame 27–34 ms. The whole run (three sizes, both
 levels) drew 183 stills, each key once, as before the swap.
 
+
+## 38. Settings: languages named, the cursor's button, Twitch's logo weighed, usage statistics in plain words (round PX-L)
+
+The maintainer's pass over four General rows: Language (each language
+named in the UI's language too), Cursor (a button in each tile, the
+pointer's pressable form over it), Twitch access ("Maybe we should
+include a Twitch logo") and Send usage statistics (clearer, shorter
+terms, as "Your OS name (Windows, Linux, ...)", "App type (desktop,
+web)"; a cloud with the upload's arrow as one clean shape; Off, nothing
+leaving).
+
+**Language.** Under each language's own name, quieter, its name in the
+UI's language where the two differ: "Japanese" under 日本語 in English,
+英語 under English in Japanese; nothing under the UI's own language, the
+system's choice or the pseudo-languages. The names are messages, one a
+shipped language in every language (`options-language-name-<tag>`,
+`options_model::language_name_id`), read by id
+(`OptionsModel::language_subtitles`): the Explained chooser's notes
+(`options_explained::languages`) and the card's foot line (the row's
+`note`). `ddi_l10n`'s test `every_offered_language_is_named_in_every_
+offered_language` fails where a language listed in `languages.toml`
+lacks a name in any other, so a language added there brings its names.
+
+**Cursor.** Each tile is a small piece of a screen at twice its size: a
+button of the theme (`options_choosers::POINTER_BUTTON`, the look's
+`Button`, lit as one under the mouse) and the pointer drawn twice
+(`DRAWN_POINTER0`, `…1`): its plain form on the ground, its pressable
+one, charging as anywhere, on the button; the card shows the chosen
+tile's. The system's tile says "Your system's pointer" in the plain
+one's place over the same button: the game cannot draw the system's
+arrow or hand, and with the mouse in the tile the real ones show over
+the words, which stay (`SYSTEM_WORDS`). While
+the mouse is in a tile the chooser hides its drawn pointers and the
+pointer itself is the tile's style (round PX-J's preview): over the
+button its pressable form (`ChooserDialog::cursor`, `Cursor::Pointer`;
+the system's hand, the theme's charge), beside it its plain one, the
+button lit only under it (`pointed_at`, the tiles redrawn as the mouse
+comes and goes, `Input::Hover`). A press anywhere in the tile picks it,
+on the button as beside it: the button is a picture of one, the tile
+the thing pressed. Nothing is stored by looking; however the chooser
+goes the next screen has the player's pointer
+(`the_cursor_choosers_button_shows_the_pressable_form_under_the_pointer`).
+`Ui::pointer_pressable` says which form shows, and the web's
+`__DDI_DEBUG.ui.pointer.pressable`. Cursor size's dial is unchanged: it
+shows the pointer alone at the size it will be, and a button there would
+need the dial's own hover and pointer handling. The home's General tile keeps
+its own drawing of the cursor chosen, at its size (`options_home_art`,
+`draw_cursor_at` with its magnifier), never the Cursor card's scene: a
+button there would say nothing of the section.
+
+**Twitch's logo, weighed and not built.** The repository bundles art
+only under a licence declared in its upstream files ("Licensing and
+attribution"). Simple Icons' Twitch entry names its source and
+guidelines (`https://brand.twitch.tv`) and no licence; its disclaimer
+says its CC0 does not cover the icons' marks and asks users to seek
+permission; and CC0 itself waives no trademark. Twitch's own brand
+guidelines are a page drawn by script that could not be read here, and
+its developer agreement allows its marks only as the guidelines say.
+So no logo is bundled: a sketch of the card with the logo's place
+marked, and nothing of Twitch's drawn, is in the round's notes for the
+maintainer to decide (to read the guidelines, or to ask Twitch, before
+any mark is drawn).
+
+**Send usage statistics.** The slip lists each thing sent with the
+values it can take, the shell's own (`ddi_room::client_stats`; the
+web's and the app's differ as the privacy note's lists do): "App type
+(desktop, web)", "Your OS name (Windows, macOS, Linux)" (the web's
+"(Windows, Android, iOS, …)"), "Device type", "Graphics", the web's
+"Touch screen (yes, no)", "Game version (0.1.0)" (the build's own),
+"Connections and tries (1, 2, 3–4, …)", then under "On a reconnect,
+about the last one:" how it ended, how long it lasted, the time hidden
+or in the background, keep-alive and the round trip: those are sent
+only from a second connection on, about the one before. The note's
+"never a name…" stays under it. On, the slip goes up into a cloud,
+`assets/ui/cloud-upload.svg`: one path, three circles on a flat base
+with the arrow cut out of it, its tip one point, nothing over anything
+(`volume_art.rs`, `the_upload_cloud_is_one_shape_with_its_arrow_cut_out`);
+Off, the slip alone and faded where it stood, no cloud and no arrow:
+nothing leaves. The row's tiles are its two sides (`sides`), Off no
+longer struck. The privacy note and the terms are unchanged.
+
+**Records and costs.** The rows' record (`options_entries_before.tsv`)
+moved in 40 lines, for these rows alone and no row's own digest:
+Language's tiles (its notes), Send usage statistics' `sides`, and the
+drawings of Cursor (its card and tiles, in Settings and the prompt's
+list) and of Send usage statistics. Desktop General at rest 3–8 ms (p95
+≤ 20 ms), its one still in 0.03 s; the choosers in headless Chrome 10–121
+ms to drawn (Language's first, its faces), Firefox 45–200 ms on a machine
+at a load of 40–90; hovering the Cursor tiles, Chrome's frames ≤ 33 ms,
+Firefox's up to 117 ms at that load (10 of 463 frames over 50 ms on a
+second run).
