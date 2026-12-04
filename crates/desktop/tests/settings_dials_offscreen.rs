@@ -97,6 +97,51 @@ fn open(gpu: &mut Gpu, w: &mut Window, id: &str) -> Option<&'static str> {
     kind
 }
 
+/// The parts Start countdown's picture shown now cuts (round PX-I,
+/// again: none), its text measured by the painter (a live dial's picture
+/// is made again after the frame's measuring): the topmost one, a dial's
+/// over the cards.
+fn countdown_cuts(gpu: &mut Gpu, w: &Window) -> Vec<String> {
+    let mut picture = w.ui.actor("StartCountdown").expect("Start countdown's picture").clone();
+    picture.measure(&mut gpu.painter.measure(1.0));
+    ddi_ui::screens::options_countdown::cut_parts(&picture)
+}
+
+/// Start countdown's picture as the window draws it, in the theme's look
+/// and faces (round PX-I, again): its edges through no word and no
+/// control, on its card in Songs and in Gameplay's "From other sections"
+/// and in its dial, at 1280×720, 1688×780 and 780×1688, in English and
+/// Japanese; judged from the parts' rects as measured.
+#[test]
+fn start_countdown_cuts_no_word() {
+    common::indexes();
+    let Some(adapter) = common::gpu::adapter_or_skip() else {
+        return;
+    };
+    let (device, queue) = gpu::device(&adapter).unwrap();
+    let mut gpu = Gpu::new(device, queue, FORMAT);
+    for lang in ["en", "ja"] {
+        assert!(ddi_l10n::set_language(lang));
+        for size in [[1280, 720], [1688, 780], [780, 1688]] {
+            settings_at(Level::Advanced, lang);
+            for section in ["Gameplay", "Songs"] {
+                let mut w = settings_window(&mut gpu, size);
+                open_section(&mut gpu, &mut w, section);
+                to_row(&mut gpu, &mut w, "start_countdown");
+                w.frames(&mut gpu, 4);
+                let cuts = countdown_cuts(&mut gpu, &w);
+                assert!(cuts.is_empty(), "{lang} {size:?} {section}'s card: {cuts:#?}");
+                if section == "Songs" {
+                    assert_eq!(open(&mut gpu, &mut w, "start_countdown"), Some("dial"));
+                    let cuts = countdown_cuts(&mut gpu, &w);
+                    assert!(cuts.is_empty(), "{lang} {size:?} the dial: {cuts:#?}");
+                }
+            }
+        }
+    }
+    assert!(ddi_l10n::set_language("en"));
+}
+
 /// The five shown in Japanese and on phones too.
 const FIVE: [&str; 5] = ["speed", "volume", "reverse", "cover_sudden", "dancing_hand"];
 

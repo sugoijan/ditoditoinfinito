@@ -4493,17 +4493,32 @@ hand's rows, the volumes' spectrum at its moment, one pixel of Room
 songs ahead, Points' card).
 
 **Start countdown's corner.** The picture is the card's lower right
-corner (`options_countdown::Shape::region`): a quarter of the card's
-area (`AREA`) in the picture's shape, its right and bottom edges
-`MARGIN` (16 px) past the card's, so the song's picture shows past them.
-Where a wide picture would show Back whole it moves right, more of the
-screen past the card (up to `PAST`, 120 px), so that its left edge cuts
-through Back's middle; smaller only past that, larger only where Start
-would lack `ROOM` (40 px) left of it and above it; never larger than the
-card with its margins. The dial's picture (722×386) shows 0.250 of the
-card, 88 px of the screen past it; the card's (132×162) 0.252; a
-picture wider than 2:1 is widened past Back by Start's room above it.
-The cut is the picture's edge: a fade over the cut edges was compared
+corner, its rectangle chosen from the card's own layout
+(`options_countdown::Shape::region`), never by a fixed fraction: round
+PX-G's rule stands, no word and no control cut. Its right and bottom
+edges are 12 to 64 px past the card's (`PAST`), so the card's edge and
+corner show over the song's picture; its left and top edges lie in the
+gaps between the card's parts (each part, a line of text, a modifier's
+row whole, a button, `CLEAR`, 3 px, from every edge, whole inside or
+whole outside: the parts' rects measured as the theme's face draws
+them, `Estimate`, before the painter has); Start is whole inside. Of
+those rectangles it takes one with Back whole inside, then one with a
+modifier's row whole and an area within a fifth to two fifths of the
+card's (`AREA_RANGE`), the nearest a quarter (`AREA`), then the least
+screen past the card. A dial's picture (21:11, at every screen size)
+shows Fewer notes ◂ Off ▸, Back and Start and the card's corner: a
+third of the card's area, its left edge in the 8 px between the
+modifiers' two columns, its top just above that row, 38 px of the
+screen at the right and 12 below. A card's picture (66×84) is too
+narrow for Back beside Start without a picture as tall as the card,
+which would cut the title: it shows Start alone with the corner, 64 px
+of the screen below. The first version moved the picture right until
+its edge cut through Back's middle, which round PX-G had already
+refused; `start_countdown_s_picture_cuts_no_word_at_any_size` (the
+sizes the picture is drawn at, both languages, from the rects) and
+desktop's `start_countdown_cuts_no_word` (the theme's look and faces)
+fail where an edge passes through a part (`cut_parts`). The cut is the
+picture's edge: a fade over the cut edges was compared
 (`px/i/start_countdown-fade.png`) and read as a vignette over the card.
 Off shows Start with no fill; the Gameplay row's card and dial are the
 same picture.

@@ -3693,6 +3693,52 @@ fn a_card_picture_makes_one_tile() {
     assert_eq!(made, ((18, 55, 23), (30, 30, 37), (4, 6, 9)));
 }
 
+/// Start countdown's picture cuts no word and no control at any size it
+/// is drawn at (round PX-I, again): its card in Songs and in Gameplay's
+/// "From other sections", and its dial, on a 1280×720, a 1688×780 and a
+/// 780×1688 screen, in English and Japanese; judged from the parts'
+/// rects, its text measured as the picture measures it before the
+/// painter (`options_countdown::cuts_at`).
+#[test]
+fn start_countdown_s_picture_cuts_no_word_at_any_size() {
+    for lang in ["en", "ja"] {
+        assert!(ddi_l10n::set_language(lang));
+        let mut seen = Vec::new();
+        for size in [[1280.0, 720.0], [1688.0, 780.0], [780.0, 1688.0]] {
+            let mut r = rig(size, DESIGN);
+            super::options_countdown::drawn_sizes();
+            for section in ["Gameplay", "Songs"] {
+                r.section(section);
+                r.row("start_countdown");
+                r.h.run(0.3);
+            }
+            r.h.key("Enter", "Enter");
+            r.h.run(0.3);
+            assert_eq!(dial(&r).expect("its dial").row, "start_countdown");
+            let sizes = super::options_countdown::drawn_sizes();
+            assert!(sizes.iter().any(|s| s[0] > s[1]), "{lang} {size:?}: no dial in {sizes:?}");
+            assert!(sizes.iter().any(|s| s[0] < s[1]), "{lang} {size:?}: no card in {sizes:?}");
+            let mut cx = Cx::new(
+                false,
+                ddi_actor::screen::Viewport::new(DESIGN, DESIGN, 1.0),
+                0.0,
+                0.0,
+                None,
+                Rc::default(),
+            );
+            for s in sizes {
+                let cuts = super::options_countdown::cuts_at(&r.env, s, &mut cx);
+                assert!(cuts.is_empty(), "{lang} {size:?}, a picture {s:?}: {cuts:#?}");
+                seen.push(s);
+            }
+        }
+        if std::env::var_os("DDI_COUNTDOWN_SHARES").is_some() {
+            eprintln!("{lang}: drawn at {seen:?}");
+        }
+    }
+    assert!(ddi_l10n::set_language("en"));
+}
+
 /// A live dial's drawing is made once a value: Start countdown's, moving,
 /// is not made again each frame.
 #[test]
