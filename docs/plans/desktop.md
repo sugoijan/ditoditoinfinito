@@ -1395,6 +1395,53 @@ tested as plain data; the shell's part in `shell.rs`'s `open`,
   The same machine runs elsewhere and finds the window fullscreen at its
   first turn (winit made it so). Tested as plain data on given times
   (`window_state/restore/tests.rs`); the window itself by hand only.
+- **Under the loader, in one transition (round DS-A, phase 3,
+  2026-12-04).** The maintainer's starts as a player starts the app (no
+  `--seconds`, both displays showing other apps' fullscreen Spaces, the
+  game left fullscreen): the window appeared on a desktop Space, the
+  loader ran, the menu came in, and only then was fullscreen asked for,
+  so the menu was shown, taken away by a second Space switch and usable
+  about two seconds after its reveal. The request itself held the
+  window's thread: `toggleFullScreen:` answered after 206 ms in our
+  timed run and after 373 and 609 ms in the maintainer's (their "long
+  turn of the loop … (other …)": the restore was not a part of the
+  timeline then). Now:
+  - **asked before the window is first shown** (macOS): made hidden at
+    its saved frame, asked for fullscreen through winit, then ordered
+    front, so that it opens straight into its fullscreen Space, as apps
+    the system restores do (`Restore::asked_early`). Its frame is the
+    saved one, which leaving fullscreen goes back to (winit's
+    `with_fullscreen` would make it at the display's frame); the request
+    counts as the restore's first, so the window's changes during its
+    transition are the system's, it is confirmed by the window's own
+    state and, refused, asked again once the window has settled, as
+    before; the player's key, resize or move still ends it. In the timed
+    runs with `DDI_WINDOW_RESTORE=1` the window took fullscreen at once
+    and was in its Space 0.4 to 0.6 s after it showed, one transition;
+    asked once settled (`DDI_WINDOW_EARLY=0`, TESTING ONLY, the old way)
+    it showed on a desktop Space, was occluded 0.7 s by the second switch
+    and was in 1.1 s after the first frame;
+  - **the loader waits for it**: a part of the loader's rule (`boot`'s
+    `window`), in at once for a windowed start and on Windows and Linux
+    (made fullscreen from the start); on macOS in once the restore took,
+    was given up, or was ended by the player or a play, and the window's
+    transition is over (`restore::Arrival`: on its Space, in view, and
+    steady for 0.3 s at a size other than the one it was made at, or
+    steady at all where it did not take; 2.5 s after the restore ended at
+    the latest, `ARRIVAL_LIMIT`, a window that never settles not holding
+    the menu); bounded as the loader is, by its 8 s cap, the restore's
+    own give-up (about six seconds over four requests) coming first. Its
+    time is remembered in `ddi.desktop.start.v1` (`window_ms`) only where
+    a restore was wanted, so a windowed player's bar is as before;
+  - **the timeline says it**: the window as it was left (windowed, in at
+    once; fullscreen, put back; not read on a timed run), each request
+    with the signals it saw and how it was made, took, given up or ended
+    by the player, the window's transition as its signals change, and
+    "the window as it was left: in";
+  - **`DDI_WINDOW_RESTORE=1`** (TESTING ONLY, beside `DDI_WINDOW_PLAIN`):
+    a run that remembers no window (`--seconds`) opens as the saved state
+    says, fullscreen included, and saves nothing, so a timed start
+    includes the restore.
 - **`DDI_WINDOW_LOG=1`** prints to stderr, with the host clock's seconds,
   what the window was told and what it said: the displays, what was read
   and how the window is made, its creation, each focus, occlusion,
@@ -3040,6 +3087,67 @@ The web's Rust half (`crates/web/src/boot.rs`: its settling, weights,
 its parts the textures, the manifest, the index and the skin) is left,
 to be checked on the web's loader in Chrome and Firefox. The page's
 script (`site/boot-art.js`) keeps its own copy of the pacing numbers.
+
+### Phase 3: the opening as a player starts the app (2026-12-04)
+
+The maintainer's two starts as a player starts the app (no `--seconds`,
+fullscreen left, every display showing another app's fullscreen Space)
+had costs no run of ours included; what they were and what was done:
+
+- **The fullscreen restore** ran after the reveal and took the menu
+  away: now asked before the window is first shown and waited for by
+  the loader ("The window as it was left", "Under the loader, in one
+  transition").
+- **The 0.4 to 0.6 s stand-still** ("long turn of the loop … (other
+  …)", just after the skin's line): the restore's request,
+  `toggleFullScreen:`, which AppKit answers only once it has begun its
+  transition (206 ms measured here in a turn now parted "window's
+  restore"). Asked before the window shows, it falls before the
+  loader's first frame. Every section of a turn is now a part of the
+  timeline (the app menu, the device polled, the restore, the frames
+  asked for), so nothing of ours is "other".
+- **No bar for 860 ms** after the first frame: no frames, the system's.
+  The timeline now says each stretch over 100 ms in the first ten
+  seconds without a frame presented, with why (`start_log::Gaps`): the
+  window occluded and for how long, frames not drawn, no frame from the
+  surface, frames asked for and begun, the longest a request waited to
+  begin, the loop's turns and the longest turn and frame. In every run
+  here the gaps under the loader were a frame asked for that began 100
+  to 600 ms later with a single turn of the loop meanwhile (AppKit
+  holding the main thread's run loop while it switches Spaces, so
+  winit's queued redraw waits), and acquires that blocked 160 to 360 ms
+  (wgpu's Metal surface waits for a drawable with no timeout while the
+  compositor keeps them through a transition).
+- **The skin's textures** go on at a budget that follows what each
+  step takes (`ddi_shell::stage::StageBudget`: 4 ms aimed at, between
+  0.5 and 16 Mpx, starting at 4) rather than a fixed 8 Mpx: Infinito's
+  went on in 6 steps of 22 ms in all. A frame's acquire is no measure:
+  the maintainer's frames waited 30 ms there with no skin going in.
+- **The skin's wait** has a bound of its own and a remembered time that
+  decides (`boot::SKIN_WAIT_MS`, 1 s from the first frame shown, the
+  web's rule at a quarter of its 4 s): waited for where the last start
+  had it within that, not at all where it took longer (then readied
+  behind the menu, its time measured once in and remembered for the
+  next start). Where its time goes (timed runs here, 8 cores, load
+  average 5 to 6): read on its thread 330 to 480 ms, of which its 404
+  SVG documents drawn and hashed on 8 threads 220 to 350 ms; made on
+  the window's thread 15 ms in one turn; put on the preview 22 ms in 6
+  steps over 60 to 200 ms of frames. A disk cache of the drawings (40
+  Mpx, 160 MB as RGBA, about 60 MB compressed) would save most of the
+  drawing and cost a read of that size, a cache key by the skin's files
+  and the drawing scale, and its own eviction: not built.
+- **The importer's catalog** starts 3 s after the reveal
+  (`IMPORTER_AFTER_MS`), never while a play is on (a play then delays
+  it), rather than at the reveal's frame, where the fullscreen
+  transition and the first presses were. Its frames could not be
+  measured here: the agents' builds leave the importer out
+  (`DDI_IMPORTER_TEST_ONLY`).
+- **AppKit's launch** ("event loop made", 61 to 420 ms, then 60 to 220
+  ms to the loop's first resume) is winit's `EventLoop::new` and
+  `NSApplication`'s own `finishLaunching` (winit makes the app menu
+  there); nothing of ours runs in either (the app menu is named in our
+  turns after it, `app_menu::follow_language`; the keyboard monitor and
+  Quit's route after the window, under 0.1 ms).
 
 Not built: the loader drawn from a thread of its own. wgpu 30's Metal
 surface asks AppKit from the thread that acquires a frame (the layer's

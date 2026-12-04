@@ -1580,9 +1580,12 @@ Rust and the browser are implementation details, not advertised features.
   `ddi.desktop.window.v1`, checked against the displays present at start,
   a new window on the primary display where it would be unusable; never
   for a `--seconds` run; fullscreen borderless on every system, ⌃⌘F on
-  macOS and F11 elsewhere in the menus; fullscreen put back once the
-  window has settled, confirmed by the window's own state and asked
-  again a few times, `window_state/restore.rs`, `window_os.rs`;
+  macOS and F11 elsewhere in the menus; on macOS fullscreen asked for
+  before the window is first shown, so it opens straight into its
+  fullscreen Space (`Restore::asked_early`; TESTING ONLY,
+  `DDI_WINDOW_EARLY=0` asks once it has settled), confirmed by the
+  window's own state and asked again a few times once it has settled,
+  `window_state/restore.rs`, `window_os.rs`;
   `DDI_WINDOW_LOG=1` says what the window was told and said; "The
   window as it was left");
   opened under a loader as the web's (`boot.rs` over `ddi_ui::loader`, the shells' rule, round DS-A,
@@ -1592,21 +1595,30 @@ Rust and the browser are implementation details, not advertised features.
   rain in place, their entrances held, a bar only past 150 ms, weighted
   from the last start, `ddi.desktop.start.v1`, never back, under 0.95
   until ready; ready once the fonts (matched for song select's and
-  Settings' text too), the images, the field preview's pipelines and the
-  settings' skin on it (a budget of its textures a frame), the library's
-  list and the history are in, those two at most 3 s, all at most 8 s;
+  Settings' text too), the images, the field preview's pipelines, the
+  window as it was left (fullscreen put back and its transition over,
+  `restore::Arrival`; in at once windowed and off macOS) and the
+  settings' skin on it (its textures a budget a step that follows what
+  the steps take, `ddi_shell::stage::StageBudget`; waited for at most
+  1 s, `boot::SKIN_WAIT_MS`, and not at all where the last start took
+  longer), the library's list and the history are in, those two at most
+  3 s, all at most 8 s;
   nothing pressed under it, nor a key held through the reveal,
   `boot::key_passes`; only the player's
   window run, `boot::window_run`, has one; the fonts read on a thread,
   `fonts.rs`, the history, `history::open`, and the sound device,
   `Audio::deferred`, the same device opened the same way, no profile
-  kept until it is in; the importer's catalog after the reveal, below
-  the game, `boot::lower_this_thread`; TESTS ONLY, `boot::hold`,
+  kept until it is in; the importer's catalog 3 s after the reveal and
+  never over a play, below the game, `boot::lower_this_thread`; TESTS ONLY, `boot::hold`,
   `DDI_HOLD=history:5000` and `window:MS`, `tests/opening.rs`;
   `DDI_START_LOG=1` the start's timeline, times from `main`, with the
   window's state as it is ordered front and shows, and once if it has
-  not shown 2 s after it was made; TESTING ONLY, `DDI_WINDOW_PLAIN=1`
-  the window made visible as before the loader);
+  not shown 2 s after it was made, the restore's every step, every part
+  of a long turn, and each stretch over 100 ms without a frame
+  presented with why, `start_log::Gaps`; TESTING ONLY,
+  `DDI_WINDOW_PLAIN=1` the window made visible as before the loader,
+  `DDI_WINDOW_RESTORE=1` a `--seconds` run opened as the saved window
+  says, fullscreen included, saving nothing);
   sound through cpal with
   our own mixer (the announcer on a bus of its own after the master,
   which the fail's and a work's fades leave alone), the clock from CoreAudio's host time and latencies
@@ -3062,7 +3074,8 @@ Rust and the browser are implementation details, not advertised features.
   stands for the system's languages, `shell::system_languages`),
   `--volume V`, `--seconds N` (quits, printing the
   library, the clock's latency and jitter, the devices, the plays; its
-  window neither opens as the last one was left nor is remembered),
+  window neither opens as the last one was left, but with
+  `DDI_WINDOW_RESTORE=1`, nor is remembered),
   `--lose-device-after S`, `--video-check FILE [--reference REF.yuv]
   [--frames] [--decoder auto|software|videotoolbox|mediafoundation|mediafoundation-auto|both]`, `--pacing block|late` (a play's frame pacing),
   `--in-flight 1|2` (defaults: late with two when a display link is
