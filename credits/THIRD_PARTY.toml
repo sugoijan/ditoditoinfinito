@@ -216,17 +216,8 @@ license_url = "https://github.com/etternagame/etterna/blob/2d706147cc4bcf95a8ceb
 
 [[code]]
 name = "Noto Emoji"
-what = "Eight of its emoji images (72-pixel PNG renders, byte-identical), the emotes Settings' pictures of a room's chat show where real ones are not to be had (assets/emotes/noto/PROVENANCE.toml)."
-files = [
-  "assets/emotes/noto/emoji_u1f389.png",
-  "assets/emotes/noto/emoji_u1f44f.png",
-  "assets/emotes/noto/emoji_u1f4af.png",
-  "assets/emotes/noto/emoji_u1f525.png",
-  "assets/emotes/noto/emoji_u1f602.png",
-  "assets/emotes/noto/emoji_u1f60d.png",
-  "assets/emotes/noto/emoji_u1f64c.png",
-  "assets/emotes/noto/emoji_u2764.png",
-]
+what = "Every image of its 72-pixel emoji set (3,750 PNG renders, byte-identical; no flags): an emoji in a room's chat drawn as an emote behind the play, and the emotes Settings' pictures of a room's chat show where real ones are not to be had (assets/emotes/noto/PROVENANCE.toml)."
+files = ["assets/emotes/noto/"]
 spdx = "Apache-2.0"
 holders = ["2013 Google LLC"]
 source = "https://github.com/googlefonts/noto-emoji"

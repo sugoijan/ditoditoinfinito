@@ -1,9 +1,12 @@
-# A few of Noto's emoji, the emotes Settings' pictures of a room's chat
-# show where real ones are not to be had (round EM, `ddi_chat::picture`,
-# `docs/plans/multiplayer-twitch.md`, "Round EM"). The PNG files are
-# byte-identical copies of the upstream's 72-pixel renders
-# (2D/png/72/emoji_u<code points>.png); LICENSE is the upstream's
-# 2D/svg/LICENSE, the notice beside the images' sources, byte-identical.
+# Noto's emoji, every image of its 72-pixel set: the emotes an emoji in a
+# room's chat is drawn as behind the play (round EM2, `ddi_chat::emoji`),
+# and the few Settings' pictures of a room's chat show where real emotes
+# are not to be had (round EM, `ddi_chat::picture::PICTURE_EMOJI`;
+# `docs/plans/multiplayer-twitch.md`, "Round EM" and "Round EM2"). The PNG
+# files are byte-identical copies of the upstream's 2D/png/72/ at the
+# commit below, every file of it (3,750, 11,664,483 bytes, each 72 by 72
+# pixels); LICENSE is the upstream's 2D/svg/LICENSE, the notice beside the
+# images' sources, byte-identical.
 #
 # The upstream README (at the commit below) says: "Emoji fonts (under the
 # fonts subdirectory) are under the SIL Open Font License, version 1.1.
@@ -14,12 +17,26 @@
 # OFL"). These images are taken as Apache-2.0, as the README and the
 # notice beside their sources say; the OFL would allow the same use.
 #
-# Retrieved 2026-12-04 from raw.githubusercontent.com with a generic
-# client name, one file a request:
-#   https://raw.githubusercontent.com/googlefonts/noto-emoji/<commit>/2D/png/72/<file>
-# Chosen: eight emoji people send in a chat's hype, so the pictures read
-# as a chat (😂 🔥 🎉 ❤ 👏 😍 💯 🙌). No flags (Noto keeps their images
-# apart, in third_party/region-flags).
+# Retrieved 2026-12-04 with git (a generic client, no account, no
+# personal details), the commit alone, its blobs only for the folders
+# taken:
+#   git init && git remote add origin https://github.com/googlefonts/noto-emoji.git
+#   git fetch --depth 1 --filter=blob:none origin <commit>
+#   git sparse-checkout set --no-cone /2D/png/72/ /2D/svg/LICENSE
+#   git checkout FETCH_HEAD
+#   cp 2D/png/72/*.png assets/emotes/noto/
+# (Round EM's eight, the same files, were fetched one by one from
+# raw.githubusercontent.com before; they are among these.)
+#
+# Checked against the upstream: the upstream's tree of 2D/png/72 is
+# `png72_tree` below, and the same tree is made from these files alone:
+#   for f in emoji_u*.png; do printf "100644 blob %s\t%s\n" "$(git hash-object $f)" "$f"; done | git mktree --missing
+# and the listing of their SHA-256 sums hashes to `png72_listing_sha256`:
+#   shasum -a 256 emoji_u*.png | LC_ALL=C sort -k2 | shasum -a 256
+#
+# No flags: Noto keeps their images apart, in third_party/region-flags,
+# under a folder declared "Public Domain" whose own pages tag some flags
+# CC BY-SA or GFDL (docs/plans/multiplayer-twitch.md, "Round EM2").
 
 name = "Noto Emoji"
 holders = ["2013 Google LLC"]
@@ -28,39 +45,12 @@ commit = "99701e07d3d1fe1bdbcdb14964547f0fd592966f"
 retrieved = "2026-12-04"
 license = "Apache-2.0"
 license_url = "https://github.com/googlefonts/noto-emoji/blob/99701e07d3d1fe1bdbcdb14964547f0fd592966f/2D/svg/LICENSE"
+upstream_folder = "2D/png/72"
+files = 3750
+bytes = 11664483
+png72_tree = "8903b971d5f0d423772337472abcec3314a462b3"
+png72_listing_sha256 = "56a36f18d8a9e4671b81ab6eee3193079e52365c0e3a4e885a1da7f835e81241"
 modifications = []
-
-[[file]]
-path = "emoji_u1f602.png"
-sha256 = "09581b1674a41b6cfc183721975012d38605f0f7f83ca47ba096d880a4c8d931"
-
-[[file]]
-path = "emoji_u1f525.png"
-sha256 = "464e6930bba48b018144dbe79665cd00724dae4af22d1dc7a6f765b56dde00cb"
-
-[[file]]
-path = "emoji_u1f389.png"
-sha256 = "3766520ad6b2342f489a6dc2851334bf9b8a283c8eb0319e2e6a80104d199afc"
-
-[[file]]
-path = "emoji_u2764.png"
-sha256 = "e78ea73b759d205976781e2ece7cb425780b058d144001680535eee5a5d44999"
-
-[[file]]
-path = "emoji_u1f44f.png"
-sha256 = "40f21ecf163dd0a6b242825fc1f09ee810f391f0b5173361147a28024ce0d9d6"
-
-[[file]]
-path = "emoji_u1f60d.png"
-sha256 = "5389f695c6d8e902a3179c14a375981447abeea2ce4ec8e7deacaad0c25a5fd3"
-
-[[file]]
-path = "emoji_u1f4af.png"
-sha256 = "4357dd752e2cfaec9957194297205e3f04cd74f0af321b33361cf185369a9565"
-
-[[file]]
-path = "emoji_u1f64c.png"
-sha256 = "c1a0d79354520c0fb7107de2a4ed15c7212f71f0c196f7dbb70d35e06da2e9f2"
 
 [[file]]
 path = "LICENSE"

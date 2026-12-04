@@ -848,7 +848,7 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 ### Noto Emoji
 
-Eight of its emoji images (72-pixel PNG renders, byte-identical), the emotes Settings' pictures of a room's chat show where real ones are not to be had (assets/emotes/noto/PROVENANCE.toml). Source: https://github.com/googlefonts/noto-emoji at commit `99701e07d3d1fe1bdbcdb14964547f0fd592966f`; licence: [Apache License 2.0](https://github.com/googlefonts/noto-emoji/blob/99701e07d3d1fe1bdbcdb14964547f0fd592966f/2D/svg/LICENSE). Files: `assets/emotes/noto/emoji_u1f389.png`, `assets/emotes/noto/emoji_u1f44f.png`, `assets/emotes/noto/emoji_u1f4af.png`, `assets/emotes/noto/emoji_u1f525.png`, `assets/emotes/noto/emoji_u1f602.png`, `assets/emotes/noto/emoji_u1f60d.png`, `assets/emotes/noto/emoji_u1f64c.png`, `assets/emotes/noto/emoji_u2764.png`.
+Every image of its 72-pixel emoji set (3,750 PNG renders, byte-identical; no flags): an emoji in a room's chat drawn as an emote behind the play, and the emotes Settings' pictures of a room's chat show where real ones are not to be had (assets/emotes/noto/PROVENANCE.toml). Source: https://github.com/googlefonts/noto-emoji at commit `99701e07d3d1fe1bdbcdb14964547f0fd592966f`; licence: [Apache License 2.0](https://github.com/googlefonts/noto-emoji/blob/99701e07d3d1fe1bdbcdb14964547f0fd592966f/2D/svg/LICENSE). Files: `assets/emotes/noto/`.
 
 <details><summary>Notice</summary>
 
