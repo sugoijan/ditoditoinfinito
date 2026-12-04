@@ -4348,6 +4348,12 @@ const REDUCED_MOTION: [Labeled<ReducedMotion>; 3] = [
     (ReducedMotion::Off, common::off),
 ];
 /// The default first (the Infinito cursor, since 2026-11-17).
+/// The cursor style of Cursor's value `i` (Settings' General tile draws
+/// the cursor chosen, `options_home_art`).
+pub(crate) fn cursor_at(i: usize) -> CursorStyle {
+    at(&CURSORS, i)
+}
+
 const CURSORS: [Labeled<CursorStyle>; 3] = [
     (CursorStyle::PointerTip, m::cursor_pointer),
     (CursorStyle::InfinitoArrow, m::cursor_infinito),

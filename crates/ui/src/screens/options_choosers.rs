@@ -882,21 +882,30 @@ pub const POINTER_BUTTON: &str = "PointerButton";
 /// pointer itself is in their tile.
 pub const DRAWN_POINTER: &str = "DrawnPointer";
 
-/// The menus' pointer in style `style` at its size `px`, alone in a
-/// picture `size` (Cursor size's dial: the pointer as it will be),
-/// `seconds` into its charge; the system's pointer a plain outline with
-/// its words.
-pub(super) fn draw_cursor_at(
+/// The menus' pointer in style `style` at size `px` alone, `seconds`
+/// into its charge (0, still: fully charged); the system's pointer a
+/// plain outline with its words. Where `magnify`, drawn as large as a
+/// picture `size` across allows (the sizes read against each other:
+/// Settings' General tile, `options_home_art`), else at its own size
+/// (Cursor size's dial: the pointer as it will be). The Cursor chooser's
+/// tiles draw it with a button, [`draw_cursor`] (round PX-L).
+pub(crate) fn draw_cursor_at(
     env: &Env,
     style: crate::state::settings::CursorStyle,
     px: f32,
     size: [f32; 2],
     seconds: f64,
+    magnify: bool,
     cx: &mut Cx,
 ) -> ddi_actor::Actor {
     use crate::state::settings::CursorStyle;
     let [w, h] = size;
     let mut parts = Vec::new();
+    // Four times the size chosen, so that the sizes read against each
+    // other, within the tile (the art is about half its cell: the
+    // largest size then fills most of it).
+    let fit = 1.6 * w.min(h) * 56.0 / 96.0 / 64.0;
+    let big = if magnify { px * fit.min(4.0) } else { px };
     if style == CursorStyle::System {
         let side = 0.62 * w.min(h);
         let mut outline = quad("", [side, side * 0.7], env.color("Muted"));
@@ -916,7 +925,7 @@ pub(super) fn draw_cursor_at(
         let look = env.presentation().look;
         let spec = crate::cursor::Spec {
             style,
-            size: px,
+            size: big,
             pos: [0.0, 0.0],
             seconds,
             stage: crate::cursor::charge(seconds),
@@ -929,7 +938,7 @@ pub(super) fn draw_cursor_at(
             // middle (`ddi_theme`'s cursor: the tip at 16 of 96), the art
             // itself a little left of and above it: its middle put in the
             // tile's.
-            let cell = px * 96.0 / 56.0;
+            let cell = big * 96.0 / 56.0;
             call(&mut art, "xy", &[-cell / 3.0 + cell * 0.08, -cell / 3.0 + cell * 0.04]);
             parts.push(art);
         }

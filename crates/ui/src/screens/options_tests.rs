@@ -4003,9 +4003,12 @@ fn a_card_picture_makes_one_tile() {
     // and Battle tiles are the game's stills, no Reverse card made for
     // them (two fewer everywhere). Round PX-H: Opponents' fields (shown
     // in Look too) a stage the game plays, its tiles each value's
-    // settings (one more model copy in Look, 29 before).
+    // settings (one more model copy in Look, 29 before). Round PX-L: the
+    // home's General tile draws the cursor chosen by itself, no Cursor
+    // card's tile made for it (one fewer everywhere,
+    // ((18, 55, 23), (30, 30, 37), (4, 6, 9)) before).
     let made = (gameplay, look, drag);
-    assert_eq!(made, ((18, 55, 23), (30, 30, 37), (4, 6, 9)));
+    assert_eq!(made, ((17, 54, 22), (29, 29, 36), (3, 5, 8)));
 }
 
 /// Start countdown's picture cuts no word and no control at any size it

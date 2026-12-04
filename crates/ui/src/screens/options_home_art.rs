@@ -196,10 +196,9 @@ fn look_skin(model: &super::options_model::OptionsModel, k: usize) -> Option<usi
         .nth(k - 1)
 }
 
-/// Section `id`'s tile's drawing, from its rows (their values as chosen)
-/// and, for a row's own card picture, `art_of`; `None` where the section
-/// keeps a row's picture.
-pub fn art(id: &str, rows: &[OptionDef], art_of: &dyn Fn(&str) -> Option<DrawFn>) -> Option<DrawFn> {
+/// Section `id`'s tile's drawing, from its rows (their values as
+/// chosen); `None` where the section keeps a row's picture.
+pub fn art(id: &str, rows: &[OptionDef]) -> Option<DrawFn> {
     match id {
         "Sound" => {
             // The volume's slider position, a hundredth a step.
@@ -212,7 +211,20 @@ pub fn art(id: &str, rows: &[OptionDef], art_of: &dyn Fn(&str) -> Option<DrawFn>
         "Controls" => Some(Rc::new(controls)),
         "Songs" => Some(Rc::new(|env, size, _| songs(env, size))),
         "General" => {
-            let cursor = art_of("cursor_style");
+            // The cursor chosen alone, at its size, as large as its place
+            // allows (not its card's picture, which since round PX-L
+            // shows it over a button).
+            let cursor: Option<DrawFn> = rows.iter().find(|o| o.is_home("cursor_style")).map(|o| {
+                let style = super::options_model::cursor_at(o.index);
+                let px = rows
+                    .iter()
+                    .find(|o| o.is_home("cursor_size"))
+                    .map_or(crate::state::settings::Settings::default().cursor_size, |o| (o.index.min(48) + 16) as f32);
+                let draw: DrawFn = Rc::new(move |env, size, cx| {
+                    super::options_choosers::draw_cursor_at(env, style, px, size, 0.0, true, cx)
+                });
+                draw
+            });
             Some(Rc::new(move |env, size, cx| general(env, size, cursor.as_ref(), cx)))
         }
         _ => None,
