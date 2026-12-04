@@ -738,7 +738,9 @@ Rust and the browser are implementation details, not advertised features.
   preview, the background at each side: Behind the arrows),
   `field_alone` (the lanes the tile's width, a made-up phrase,
   `ddi_engine::demo::Phrase`, in the player's skin,
-  `FieldPreview::draw_phrase`, the player's Appearance on its notes and
+  `FieldPreview::draw_phrase`, over the mock background behind the
+  play's band as the scenes are, but a lane's binding card's receptor
+  on the card's own ground, the player's Appearance on its notes and
   the lane covers over them: Arrows', Pump single's and Note colors' a
   showcase of every kind of note, `options_choosers::showcase`, those
   two left out there; Appearance's and Lane cover's a stream of notes

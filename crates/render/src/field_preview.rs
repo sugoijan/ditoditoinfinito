@@ -550,11 +550,24 @@ impl FieldPreview {
             }
             skin.update(&frame, [].iter(), false);
         }
+        // Over the scenes' backdrop where the still's settings give it a
+        // brightness, the play's band behind the lanes, as a field-framed
+        // scene (round PX-I); else on the tile's own ground.
+        let over = self.options.background > 0.0;
         let background = self.renderer.skin.background;
-        self.renderer.skin.background = wgpu::Color::TRANSPARENT;
+        if !over {
+            self.renderer.skin.background = wgpu::Color::TRANSPARENT;
+        }
         let opts = RenderOptions {
             note_colors: self.options.note_colors,
-            background: 0.0,
+            background: self.options.background,
+            // (The mock alone: a phrase is no scene of a song.)
+            backdrop: if over {
+                Backdrop::image(self.mock)
+            } else {
+                RenderOptions::default().backdrop
+            },
+            field_filter: if over { self.options.field_filter } else { 0.0 },
             no_hud: true,
             preview: Some(Preview {
                 geometry: FieldGeometry {

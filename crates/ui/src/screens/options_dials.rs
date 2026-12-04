@@ -530,7 +530,7 @@ fn speed_still(s: &Settings) -> StillPicture {
     super::options_choosers::plain_notes(&mut settings);
     let phrase = speed_phrase(s.speed as f32, SPEED_PICTURE);
     StillPicture {
-        settings,
+        settings: super::chooser::phrase_over_backdrop(settings),
         phrase: Some(phrase),
         over: None,
         over_live: None,
@@ -551,7 +551,7 @@ fn cover_still(s: &Settings, sudden: bool) -> StillPicture {
     settings.appearance = Default::default();
     settings.lane_cover.mode = if sudden { CoverMode::Sudden } else { CoverMode::Hidden };
     StillPicture {
-        settings,
+        settings: super::chooser::phrase_over_backdrop(settings),
         phrase: Some(super::options_choosers::travel(4, COVER_PICTURE)),
         over: None,
         over_live: None,

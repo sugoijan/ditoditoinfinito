@@ -4740,3 +4740,30 @@ Shock arrows); Sound's Assist clap and Mine sound; Controls' and
 Sound's Calibration card; Boos as a match rule (When you host, This
 room); the home's Gameplay and Battle tiles.
 
+**The phrases** (`FieldPreview::draw_phrase`: the field alone, its notes
+made up). Over the same mock behind the same band, at least the same
+values (`StillPicture::field_alone` and `phrase_part`, Speed's and the
+cover heights' dials' stills): Gameplay's Appearance, Lane cover, Speed
+and the cover heights, Limit jumps, Fewer notes, No long notes, No
+stretch; Look's Arrows, Pump single's arrows, Note colors (Infinito's
+Colors); Songs' four More charts rows; the home's Look tile; the start
+prompt's rows of the same. A phrase is no scene of a song, so it shows
+the mock alone, never a song's picture. A lane's binding card keeps the
+card's own ground: its receptor is cut out beside its keys' caps, a
+mark of the lane rather than a picture of a play (its still drawn at a
+brightness of 0, the same picture as before under a new key). Kept in a
+commit of its own, so that it can go alone.
+
+**Not swapped.** Pictures whose subject is the background (Background
+brightness and Behind the arrows, `StillPicture::field`: the field
+preview over the background at each value; Generated background's
+looks and palettes; Field position, Background frame and the rest of
+the whole screen's scenes, which stand on the mock or the backdrop
+their row chooses: Dancing hand, Lyrics, Video, Random movies, Over
+song backgrounds, Debug overlay, the touch controls); drawings of the
+2D pass (the On/Off rows' drawings, the Explained rows' diagrams, the
+home's other tiles, the judgment words); the Battle stages (Opponents'
+fields, Attacks, Shocks per attack, Attacks at once, When life runs
+out, Twitch chat in rooms, Show my Twitch chat, Play or watch: whole
+screens with their own backdrop).
+

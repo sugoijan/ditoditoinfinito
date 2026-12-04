@@ -186,6 +186,13 @@ pub enum Picture {
 /// the values the study showed the maintainer).
 pub const SCENE_BACKDROP: [f32; 2] = [0.6, 0.8];
 
+/// `settings` for a phrase's picture (the field alone, its notes made up):
+/// over the mock background as a scene framed round the field is
+/// ([`over_backdrop`]).
+pub(super) fn phrase_over_backdrop(settings: Settings) -> Settings {
+    backdrop_at_least(settings)
+}
+
 /// `settings` for a picture of `scene`: a scene framed round the field
 /// shows the scenes' backdrop round it at least as [`SCENE_BACKDROP`]
 /// says; a whole screen's as its settings say.
@@ -329,7 +336,7 @@ impl StillPicture {
     /// [`StillPicture::pair`].
     pub fn phrase_part(settings: Settings, phrase: ddi_engine::demo::Phrase) -> StillPicture {
         StillPicture {
-            settings,
+            settings: phrase_over_backdrop(settings),
             phrase: Some(phrase),
             over: None,
             over_live: None,
@@ -375,7 +382,7 @@ impl StillPicture {
         over: Option<DrawFn>,
     ) -> Picture {
         Picture::Still(Box::new(StillPicture {
-            settings,
+            settings: phrase_over_backdrop(settings),
             phrase: Some(phrase),
             over,
             over_live: None,

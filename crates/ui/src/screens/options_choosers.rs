@@ -956,7 +956,14 @@ fn lane_card(model: &OptionsModel, layout: &ddi_chart::Layout, lane: usize, caps
         beat: 1.0,
         period: None,
     };
-    let picture = StillPicture::field_alone(settings, phrase, None);
+    let band = settings.field_filter;
+    let mut picture = StillPicture::field_alone(settings, phrase, None);
+    // A receptor cut out on the card's own ground, as a key's cap beside
+    // it: a mark of the lane, not a picture of a play (no backdrop).
+    if let Picture::Still(p) = &mut picture {
+        p.settings.bg_brightness = 0.0;
+        p.settings.field_filter = band;
+    }
     let u = |l: usize| l as f32 / n as f32;
     CardPicture::Lane {
         picture,
