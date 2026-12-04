@@ -236,6 +236,14 @@ pub trait PlayHost {
     fn take_emotes(&mut self) -> Vec<(ddi_chat::cache::Fetch, Option<crate::chat::Decoded>)> {
         Vec::new()
     }
+
+    /// The address of the game's own `emotes/` folder, ending in `/`, the
+    /// chat's emoji drawn from (round EM2, `ddi_chat::emoji`): desktop's
+    /// assets folder, the web's site; none where this shell has none (an
+    /// emoji then draws nothing, as an emote whose image never comes).
+    fn emoji_base(&self) -> Option<String> {
+        None
+    }
 }
 
 /// What a frame is drawn into.
@@ -1286,7 +1294,9 @@ impl<H: PlayHost> PlayView<H> {
                 // (Made again for a layer made anew: another channel's,
                 // round SD.)
                 if self.chat.as_ref().is_none_or(|v| !v.shows(chat)) {
-                    self.chat = Some(crate::chat::ChatView::new(chat, render.reduced_motion));
+                    let mut view = crate::chat::ChatView::new(chat, render.reduced_motion);
+                    view.set_emoji_base(self.host.emoji_base());
+                    self.chat = Some(view);
                 }
                 if !self.ensure_overlay(device, queue, target.format) {
                     self.renderer.set_chat_layer(device, None);

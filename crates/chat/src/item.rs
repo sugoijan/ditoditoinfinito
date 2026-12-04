@@ -81,13 +81,37 @@ enum Word {
 }
 
 /// Splits `text` into words and the spaces between them, matching
-/// `sets`' words as emotes.
+/// `sets`' words as emotes, and each emoji of the rest an emote of its own
+/// (round EM2, [`crate::emoji`]: one a grapheme cluster).
 fn split_text(text: &str, sets: &EmoteSets, out: &mut Vec<Word>) {
     for token in text.split_keeping_spaces() {
         match sets.word(token).filter(|_| !token.trim().is_empty()) {
             Some(e) => out.push(Word::Emote(e.clone())),
-            None => out.push(Word::Text(token.to_string())),
+            None => split_emoji(token, out),
         }
+    }
+}
+
+/// `token`'s emoji as emotes, the text between them as it is.
+fn split_emoji(token: &str, out: &mut Vec<Word>) {
+    if token.is_ascii() {
+        out.push(Word::Text(token.to_string()));
+        return;
+    }
+    let mut text = String::new();
+    for g in token.graphemes(true) {
+        match crate::emoji::emote(g) {
+            Some(e) => {
+                if !text.is_empty() {
+                    out.push(Word::Text(std::mem::take(&mut text)));
+                }
+                out.push(Word::Emote(e));
+            }
+            None => text.push_str(g),
+        }
+    }
+    if !text.is_empty() {
+        out.push(Word::Text(text));
     }
 }
 
@@ -404,11 +428,18 @@ mod tests {
         let first = text.graphemes(true).next().unwrap();
         assert!(first.chars().count() <= 1 + MOST_MARKS, "{} chars", first.chars().count());
         assert!(text.ends_with("algo"));
-        for plain in ["nai\u{0308}ve", "กิ่ง", "👨‍👩‍👧‍👦 family", "क्षि"] {
+        for plain in ["nai\u{0308}ve", "กิ่ง", "क्षि"] {
             let m = message(vec![t(plain)]);
             let c = content(&m, &sets(), Level::Messages, false, CUT).unwrap();
             assert_eq!(c.pieces, [Piece::Text(plain.into())], "{plain}");
         }
+        // An emoji's family with its joiners is one piece (round EM2).
+        let m = message(vec![t("👨‍👩‍👧‍👦 family")]);
+        let c = content(&m, &sets(), Level::Messages, false, CUT).unwrap();
+        assert_eq!(
+            c.pieces,
+            [emoji("1f468_200d_1f469_200d_1f467_200d_1f466"), Piece::Text(" family".into())]
+        );
     }
 
     #[test]
@@ -498,13 +529,13 @@ mod tests {
         };
         assert_eq!(s.graphemes(true).count(), 61);
         assert!(s.ends_with('…'));
-        // A family emoji is one grapheme.
+        // A family emoji is one grapheme, an emote of its own (round
+        // EM2): a message of 65 is a row of the first ones.
         let family = "👨‍👩‍👧".repeat(65);
         let c = content(&message(vec![t(&family)]), &sets(), Level::Messages, false, CUT).unwrap();
-        let Piece::Text(s) = &c.pieces[0] else {
-            panic!()
-        };
-        assert_eq!(s.graphemes(true).count(), 61);
+        assert!(c.emote_only());
+        assert_eq!(c.pieces.len(), CUT.emotes);
+        assert_eq!(c.left_out, 65 - CUT.emotes);
     }
 
     #[test]
@@ -535,10 +566,108 @@ mod tests {
     #[test]
     fn every_script_stays_text() {
         let s = sets();
-        for line in ["مرحبا بالجميع", "こんにちは、みなさん！", "🎉🎉 nice 🎶", "Привет"] {
+        for line in ["مرحبا بالجميع", "こんにちは、みなさん！", "Привет", "1st place (#1) * © ™ ❤ ☺"] {
             let c = content(&message(vec![t(line)]), &s, Level::Messages, false, CUT).unwrap();
             assert_eq!(c.pieces, [Piece::Text(line.into())]);
         }
+    }
+
+    fn emoji(stem: &str) -> Piece {
+        Piece::Emote(Emote::new(Provider::Emoji, stem))
+    }
+
+    /// Round EM2: each emoji in a message's text a piece of its own (its
+    /// grapheme cluster: a family, a skin tone, a keycap, a flag), inline
+    /// in a line of text; under "Emotes" the emoji alone, as a provider's
+    /// emotes; text-presentation characters stay text.
+    #[test]
+    fn emoji_are_pieces_of_their_own() {
+        let s = sets();
+        let line = "🎉🎉 nice 🎶";
+        let c = content(&message(vec![t(line)]), &s, Level::Messages, false, CUT).unwrap();
+        assert_eq!(c.pieces, [emoji("1f389"), emoji("1f389"), Piece::Text(" nice ".into()), emoji("1f3b6")]);
+        let family = "👨\u{200d}👩\u{200d}👧\u{200d}👦";
+        let line = format!("gg{family} 👍🏽 keys:#\u{fe0f}\u{20e3} 🇯🇵 (#1) ❤ ❤\u{fe0f} catJAM");
+        let c = content(&message(vec![t(&line)]), &s, Level::Messages, false, CUT).unwrap();
+        assert_eq!(
+            c.pieces,
+            [
+                Piece::Text("gg".into()),
+                emoji("1f468_200d_1f469_200d_1f467_200d_1f466"),
+                Piece::Text(" ".into()),
+                emoji("1f44d_1f3fd"),
+                Piece::Text(" keys:".into()),
+                emoji("0023_20e3"),
+                Piece::Text(" ".into()),
+                emoji("1f1ef_1f1f5"),
+                Piece::Text(" (#1) ❤ ".into()),
+                emoji("2764"),
+                Piece::Text(" ".into()),
+                Piece::Emote(Emote::new(Provider::SevenTv, "c")),
+            ]
+        );
+        let c = content(&message(vec![t(&line)]), &s, Level::Emotes, false, CUT).unwrap();
+        assert_eq!(c.emotes().count(), 6);
+        assert!(c.pieces.iter().all(|p| matches!(p, Piece::Emote(_))));
+        // A message of emoji alone is a row of emotes, under either level.
+        let c = content(&message(vec![t("😂 😂 🔥")]), &s, Level::Messages, false, CUT).unwrap();
+        assert!(c.emote_only());
+        assert_eq!(c.pieces, [emoji("1f602"), emoji("1f602"), emoji("1f525")]);
+        // Text alone, under "Emotes": no item; a word of a set wins.
+        assert_eq!(content(&message(vec![t("1 # ©")]), &s, Level::Emotes, false, CUT), Err(Left::Empty));
+    }
+
+    /// Round EM2: emoji count against a message's emotes as a provider's
+    /// do (`chat-overlay-v2`'s 24): a run of thirty brings its first 24,
+    /// the rest left out; with Twitch's emotes they share the budget; a
+    /// moderation event takes them with their message (an item's id).
+    #[test]
+    fn emoji_count_against_a_messages_emotes() {
+        let s = sets();
+        let cut = Cut { emotes: 24, graphemes: 60 };
+        let run = "🔥".repeat(30);
+        let c = content(&message(vec![t(&run)]), &s, Level::Messages, false, cut).unwrap();
+        assert_eq!(c.pieces.len(), 24);
+        assert_eq!(c.left_out, 6);
+        let mixed = vec![kappa(), t(&format!(" {}", "😂".repeat(25)))];
+        let c = content(&message(mixed), &s, Level::Emotes, false, cut).unwrap();
+        assert_eq!(c.emotes().count(), 24);
+        assert_eq!(c.emotes().next(), Some(&Emote::twitch("25")));
+        assert_eq!(c.left_out, 2);
+        assert_eq!(c.message_id, "m1");
+        // In a line of text an emoji is one grapheme of its sixty.
+        let long = format!("{}{}", "a".repeat(58), "😂😂😂");
+        let c = content(&message(vec![t(&long)]), &s, Level::Messages, false, cut).unwrap();
+        assert_eq!(c.emotes().count(), 2, "{:?}", c.pieces);
+    }
+
+    /// Round EM2: a message as Twitch sends it (the fake socket's frames,
+    /// `tests/fixtures/chat-message-emoji.json`) has its emoji in a text
+    /// fragment beside Twitch's own emotes.
+    #[test]
+    fn a_messages_emoji_from_twitchs_frames() {
+        let path = format!("{}/tests/fixtures/chat-message-emoji.json", env!("CARGO_MANIFEST_DIR"));
+        let text = std::fs::read_to_string(path).unwrap();
+        let crate::eventsub::Message::Notification(crate::eventsub::Event::Message(m)) =
+            crate::eventsub::parse(&text).unwrap()
+        else {
+            panic!("a chat message")
+        };
+        let c = content(&m, &EmoteSets::default(), Level::Messages, false, CUT).unwrap();
+        assert_eq!(
+            c.pieces,
+            [
+                Piece::Text("gg ".into()),
+                Piece::Emote(Emote::twitch("25")),
+                Piece::Text(" ".into()),
+                emoji("1f525"),
+                emoji("1f525"),
+                Piece::Text(" ".into()),
+                emoji("1f469_200d_1f4bb"),
+                Piece::Text(" ".into()),
+                emoji("1f1fa_1f1f8"),
+            ]
+        );
     }
 
     /// Round TW4: a Twitch emote offered animated is drawn from its

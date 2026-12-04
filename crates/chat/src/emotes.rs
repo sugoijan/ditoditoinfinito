@@ -34,6 +34,9 @@ pub enum Provider {
     /// The scripted chat's (TESTING ONLY): its image named by the script,
     /// never fetched from a provider.
     Test,
+    /// An emoji in a message's text (round EM2, [`crate::emoji`]): not a
+    /// provider, the game's own image of it, its id its sequence's stem.
+    Emoji,
 }
 
 impl Provider {
@@ -45,7 +48,7 @@ impl Provider {
             Provider::SevenTv => Some("7tv"),
             Provider::Bttv => Some("bttv"),
             Provider::Ffz => Some("ffz"),
-            Provider::Test => None,
+            Provider::Test | Provider::Emoji => None,
         }
     }
 
@@ -56,7 +59,7 @@ impl Provider {
             Provider::SevenTv => Some(barbed::EmoteProvider::SevenTv),
             Provider::Bttv => Some(barbed::EmoteProvider::BetterTtv),
             Provider::Ffz => Some(barbed::EmoteProvider::FrankerFaceZ),
-            Provider::Test => None,
+            Provider::Test | Provider::Emoji => None,
         }
     }
 
@@ -67,7 +70,7 @@ impl Provider {
             Provider::SevenTv => "cdn.7tv.app",
             Provider::Bttv => "cdn.betterttv.net",
             Provider::Ffz => "cdn.frankerfacez.com",
-            Provider::Test => "",
+            Provider::Test | Provider::Emoji => "",
         }
     }
 }
@@ -195,6 +198,9 @@ pub struct EmoteSets {
     /// here instead (`<at><host>/<path>`, as the live chat's sets' with
     /// `mpfakechatimg` and `--mp-dev-chat-at`).
     served_from: Option<String>,
+    /// The game's own `emotes/` folder emoji are drawn from (round EM2,
+    /// [`crate::emoji::image`]), ending in `/`; none: an emoji has no image.
+    emoji: Option<String>,
 }
 
 /// Which of a channel's or the global sets a list came from, and whose:
@@ -262,6 +268,13 @@ impl EmoteSets {
         self.served_from = at;
     }
 
+    /// Emoji drawn from the game's own `emotes/` folder at `base` (round
+    /// EM2), whatever else the sets ask (the scripted chat's too: it is
+    /// the game's own file, never a provider's).
+    pub fn set_emoji_base(&mut self, base: Option<String>) {
+        self.emoji = base;
+    }
+
     /// `emote`'s image is `image` (the scripted chat's own pictures).
     pub fn set_image(&mut self, emote: Emote, image: Image) {
         self.overrides.insert(emote, image);
@@ -272,6 +285,9 @@ impl EmoteSets {
     pub fn image(&self, emote: &Emote) -> Option<Image> {
         if let Some(i) = self.overrides.get(emote) {
             return Some(i.clone());
+        }
+        if emote.provider == Provider::Emoji {
+            return crate::emoji::image(self.emoji.as_deref()?, &emote.id);
         }
         if self.offline {
             return None;
@@ -322,7 +338,7 @@ pub fn set_addresses(provider: Provider, channel: &str) -> Vec<Image> {
         Provider::SevenTv => (seventv::user_url(channel), seventv::GLOBAL_SET_URL),
         Provider::Bttv => (bttv::channel_url(channel), bttv::GLOBAL_URL),
         Provider::Ffz => (ffz::room_url(channel), ffz::GLOBAL_URL),
-        Provider::Twitch | Provider::Test => return Vec::new(),
+        Provider::Twitch | Provider::Test | Provider::Emoji => return Vec::new(),
     };
     own.map_or_else(Vec::new, |own| vec![Image::set_at(&own), Image::set_at(global)])
 }
@@ -342,7 +358,7 @@ pub fn global_address(provider: Provider) -> Option<Image> {
         Provider::SevenTv => Image::set_at(seventv::GLOBAL_SET_URL),
         Provider::Bttv => Image::set_at(bttv::GLOBAL_URL),
         Provider::Ffz => Image::set_at(ffz::GLOBAL_URL),
-        Provider::Test => return None,
+        Provider::Test | Provider::Emoji => return None,
     })
 }
 

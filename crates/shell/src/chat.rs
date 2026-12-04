@@ -202,6 +202,9 @@ pub struct ChatView {
     /// Frames are drawn into the layer (else only taken in and placed: a
     /// Settings picture's chat played on to its moment, round PX-H).
     drawing: bool,
+    /// The game's own `emotes/` folder the chat's emoji are drawn from
+    /// (round EM2, `ddi_chat::emoji`); none: they draw nothing.
+    emoji: Option<String>,
 }
 
 /// What a frame did that is not read again from the overlay and the
@@ -247,7 +250,27 @@ impl ChatView {
             last: None,
             ms: 0.0,
             drawing: true,
+            emoji: None,
         }
+    }
+
+    /// The chat's emoji drawn from the game's own `emotes/` folder at
+    /// `base` (ending in `/`; round EM2): its images asked of the shell as
+    /// any emote's, through the cache. None: an emoji draws nothing.
+    pub fn set_emoji_base(&mut self, base: Option<String>) {
+        if base.is_some() {
+            // The table read now rather than in a frame of a burst.
+            ddi_chat::emoji::len();
+        }
+        self.emoji = base;
+        let sets = self.with_emoji(self.overlay.sets().clone());
+        self.overlay.set_sets(sets);
+    }
+
+    /// `sets` with the emoji's folder.
+    fn with_emoji(&self, mut sets: ddi_chat::emotes::EmoteSets) -> ddi_chat::emotes::EmoteSets {
+        sets.set_emoji_base(self.emoji.clone());
+        sets
     }
 
     /// Its emotes' atlas given to `painter` again (a 2D pass several
@@ -303,6 +326,7 @@ impl ChatView {
                 ddi_chat::emotes::Provider::SevenTv,
                 ddi_chat::emotes::Provider::Bttv,
                 ddi_chat::emotes::Provider::Ffz,
+                ddi_chat::emotes::Provider::Emoji,
             ]
             .into_iter()
             .map(|p| (ddi_chat::global::provider_name(p), self.cache.counts_by(p)))
@@ -391,7 +415,8 @@ impl ChatView {
         }
         if chat.sets_version() != self.sets_version {
             self.sets_version = chat.sets_version();
-            self.overlay.set_sets(chat.sets().clone());
+            let sets = self.with_emoji(chat.sets().clone());
+            self.overlay.set_sets(sets);
         }
         for (n, at, event) in chat.since(self.seen) {
             self.overlay.receive(event, at, accepting);

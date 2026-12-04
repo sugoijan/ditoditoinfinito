@@ -82,7 +82,9 @@ enum Commands {
         check: bool,
     },
     /// Generate target/emotes/index.json from assets/emotes/ (Settings'
-    /// pictures' bundled emotes: the maintainer's samples, Noto's emoji).
+    /// pictures' bundled emotes: the maintainer's samples, Noto's emoji)
+    /// and crates/chat/src/emoji/noto.txt (the table of Noto's emoji a
+    /// room's chat draws as emotes).
     #[command(name = "gen-emotes")]
     GenEmotes {
         /// Fail instead of writing when the output would change (CI check).

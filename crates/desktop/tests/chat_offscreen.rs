@@ -151,7 +151,15 @@ fn play(s: &Scenario) -> Option<Played> {
             Some(format!("{}/", dir.display())),
         ))
     } else {
-        ddi_chat::script::Script::builtin(s.script)
+        // Round EM2's measure: the burst's provider emotes are the same
+        // files as its emoji, in the assets.
+        ddi_chat::script::Script::builtin(s.script).map(|mut script| {
+            if s.script == "emote-burst" {
+                let noto = ddi_desktop::images::assets().join("emotes").join("noto");
+                script.images_at(&format!("{}/", noto.display()));
+            }
+            script
+        })
     };
     ddi_session::chat::set_scripted(script);
     ddi_shell::chat::set_look(s.look);
@@ -632,13 +640,93 @@ fn the_global_emotes_demo_plays_from_its_fixtures() {
         return;
     };
     assert!(p.layer && p.emotes > 10, "{p:?}");
-    for (provider, [ready, _, failed, animated]) in &p.providers {
+    // The demo says no emoji (round EM2: their row is the game's own).
+    for (provider, [ready, _, failed, animated]) in p.providers.iter().filter(|(p, _)| *p != "emoji") {
         assert!(*ready >= 3, "{provider}: {:?}", p.providers);
         // FrankerFaceZ's globals had no animated emote on 2026-11-20.
         assert_eq!(*animated >= 1, *provider != "ffz", "{provider}: animated {:?}", p.providers);
         assert_eq!(*failed, 0, "{provider}");
     }
     assert!(p.proxied.iter().any(|h| h == "cdn.betterttv.net"), "{:?}", p.proxied);
+}
+
+/// Round EM2: a chat's emoji drawn as emotes from the assets' own Noto
+/// images, read in place when first met, in both styles and both levels:
+/// a family, skin tones and keycaps are images; a flag (the set has none)
+/// is never asked for and draws nothing; the characters presented as text
+/// stay in the text; under "Emotes" no text is drawn and the emoji are.
+#[test]
+fn emoji_are_drawn_from_the_assets() {
+    for (level, style) in [
+        (Level::Messages, Style::Across),
+        (Level::Messages, Style::Falling),
+        (Level::Emotes, Style::Across),
+        (Level::Emotes, Style::Falling),
+    ] {
+        let s = Scenario {
+            level,
+            style,
+            script: "emoji",
+            shots: vec![4.0, 9.0],
+            look: Some(ddi_chat::overlay::LOOK_LARGER),
+            ..Scenario::new(&format!("em2-emoji-{level:?}-{style:?}"))
+        };
+        let Some(p) = play(&s) else {
+            return;
+        };
+        let emoji = p.providers.iter().find(|(n, _)| *n == "emoji").map(|(_, c)| *c).unwrap();
+        let [ready, _, failed, _] = emoji;
+        assert!(ready >= 12, "{}: {:?}", s.name, p.providers);
+        // The flags: two, never asked for, failed at once.
+        assert_eq!(failed, 2, "{}: {:?}", s.name, p.providers);
+        assert!(p.proxied.is_empty(), "{:?}", p.proxied);
+        let has = |needle: &str| p.texts.iter().any(|t| t.contains(needle));
+        if level == Level::Messages {
+            // (A line may find no room in a style; where it shows, the
+            // characters presented as text are in its text.)
+            assert!(has("nice") && has("family"), "{}: {:?}", s.name, p.texts);
+            for t in p.texts.iter().filter(|t| t.contains("stays text")) {
+                assert!(t.contains("(#1) * © ™ ❤ stays text"), "{t}");
+            }
+            assert!(!p.texts.iter().any(|t| t.contains('😂') || t.contains('🇯')), "{:?}", p.texts);
+        } else {
+            assert!(!has("stays text") && !has("family"), "{}: {:?}", s.name, p.texts);
+        }
+        assert!(p.emotes >= 10, "{}: {p:?}", s.name);
+    }
+}
+
+/// Round EM2's measure: the longest frames while a burst of 120 emoji
+/// met for the first time comes in (30 messages in 1.5 s), against the
+/// same burst as 7TV emotes whose images are the same files. `cargo test
+/// -p ddi-desktop --test chat_offscreen -- --ignored --nocapture
+/// emoji_burst` (under the watchdog, a scratch `DDI_HOME`).
+#[test]
+#[ignore]
+fn emoji_burst_frames() {
+    for script in ["emoji-burst", "emote-burst", "emoji-burst", "emote-burst"] {
+        let s = Scenario {
+            script,
+            measure: Some(3.0),
+            shots: vec![6.0],
+            ..Scenario::new(&format!("em2-{script}"))
+        };
+        let Some(p) = play(&s) else {
+            return;
+        };
+        let mut record = p.record.clone();
+        record.sort_by(f64::total_cmp);
+        let top: Vec<String> = record.iter().rev().take(3).map(|v| format!("{v:.2}")).collect();
+        let chat_max = p.chat_ms.iter().copied().fold(0.0, f64::max);
+        eprintln!(
+            "{script}: frames {} ({} measured), longest {:?} ms, chat's part at most {chat_max:.2} ms; images {:?}",
+            stat(&p.record),
+            p.record.len(),
+            top,
+            p.images
+        );
+        assert!(p.images.0 >= 120, "{script}: {:?}", p.images);
+    }
 }
 
 /// Each item's emotes at one frame, in order, by item.

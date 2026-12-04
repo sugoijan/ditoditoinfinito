@@ -36,6 +36,10 @@
 //!   ([`global::GlobalSets`], a real path since round EM) and the
 //!   global-emotes demo over them (TESTING ONLY, round TW5): a scripted
 //!   chat of an assortment of them, and what each provider answered.
+//! - [`emoji`]: emoji in a message's text drawn as emotes (round EM2):
+//!   which clusters are, by Unicode's rules over the table of Noto's
+//!   images the game carries, and each one's image among the game's own
+//!   files.
 //! - [`picture`]: the emotes of Settings' pictures of a room's chat
 //!   (round EM): real global ones picked, and the bundled fallback's
 //!   index (the maintainer's samples, Noto's emoji).
@@ -45,6 +49,7 @@
 pub mod anim;
 pub mod cache;
 pub mod channel;
+pub mod emoji;
 pub mod emotes;
 pub mod eventsub;
 pub mod global;

@@ -27,6 +27,9 @@ ddi-chart.workspace = true
 ddi-library.workspace = true
 # The bundled emotes' index (`gen-emotes`), read as the game reads it.
 ddi-chat.workspace = true
+# Which of Noto's emoji Unicode presents as text unless U+FE0F follows
+# (`Emoji_Presentation`), for the chat's table of them (`gen-emotes`).
+unicode-properties = { version = "0.1.5", default-features = false, features = ["emoji"] }
 # The bundled songs' MSD, written into their manifest (`gen-songs`).
 ddi-msd.workspace = true
 ddi-rating.workspace = true

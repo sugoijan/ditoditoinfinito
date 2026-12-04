@@ -64,6 +64,12 @@ impl PlayHost for Browser {
         crate::chat::take()
     }
 
+    /// The site's own `emotes/` beside the page (round EM2: a chat's emoji,
+    /// one file fetched when first met, kept by the browser's cache).
+    fn emoji_base(&self) -> Option<String> {
+        Some("emotes/".into())
+    }
+
     fn lua_stopped(&mut self, key: &str, why: &str) {
         let (key, why) = (key.to_string(), why.to_string());
         wasm_bindgen_futures::spawn_local(async move {

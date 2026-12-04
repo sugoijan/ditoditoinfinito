@@ -86,6 +86,7 @@ pub fn provider_name(p: Provider) -> &'static str {
         Provider::Bttv => "bttv",
         Provider::Ffz => "ffz",
         Provider::Test => "test",
+        Provider::Emoji => "emoji",
     }
 }
 

@@ -41,6 +41,19 @@ pub const EXTENSIONS: [&str; 5] = ["png", "gif", "webp", "jpg", "jpeg"];
 /// emoji.
 pub const SAMPLES: &str = "samples";
 pub const NOTO: &str = "noto";
+/// The emoji the pictures take of Noto's whole set (round EM2: the folder
+/// holds every image, [`crate::emoji`]): eight people send in a chat's
+/// hype (😂 🔥 🎉 ❤ 👏 😍 💯 🙌), in file name order.
+pub const PICTURE_EMOJI: [&str; 8] = [
+    "emoji_u1f389.png",
+    "emoji_u1f44f.png",
+    "emoji_u1f4af.png",
+    "emoji_u1f525.png",
+    "emoji_u1f602.png",
+    "emoji_u1f60d.png",
+    "emoji_u1f64c.png",
+    "emoji_u2764.png",
+];
 
 /// Where a fallback emote comes from.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -112,21 +125,17 @@ pub fn emoji_word(name: &str) -> Option<String> {
 /// joined by `_`, the emoji presentation selector (U+FE0F) left out as
 /// Noto's file names leave it (`❤️`: `emoji_u2764.png`).
 pub fn emoji_file(grapheme: &str) -> String {
-    let hex: Vec<String> = grapheme
-        .chars()
-        .filter(|&c| c != '\u{fe0f}')
-        .map(|c| format!("{:x}", c as u32).trim_start_matches('0').to_string())
-        .map(|h| format!("{h:0>4}"))
-        .collect();
-    format!("emoji_u{}.png", hex.join("_"))
+    crate::emoji::file(&crate::emoji::stem(grapheme))
 }
 
 impl Index {
     /// The index of the folders' files: `samples` (file name and bytes,
     /// each read before it is taken: an image the decoder refuses is
     /// skipped, as is a name that is no word or a word taken), at most
-    /// [`SAMPLES_MOST`], then `emoji` (Noto's file names); each kind by
-    /// file name. What was skipped and why, beside it.
+    /// [`SAMPLES_MOST`], then `emoji` (Noto's file names: those of
+    /// [`PICTURE_EMOJI`] among them, the rest of the set passed over in
+    /// silence); each kind by file name. What was skipped and why, beside
+    /// it.
     pub fn from_files(samples: &[(String, Vec<u8>)], emoji: &[String]) -> (Index, Vec<Skipped>) {
         let mut skipped = Vec::new();
         let mut emotes: Vec<Entry> = Vec::new();
@@ -166,7 +175,10 @@ impl Index {
                 animated: matches!(probe.verdict(), Verdict::Animated(_)),
             });
         }
-        let mut emoji: Vec<&String> = emoji.iter().collect();
+        let mut emoji: Vec<&String> = emoji
+            .iter()
+            .filter(|n| emoji_word(n).is_none() || PICTURE_EMOJI.contains(&n.as_str()))
+            .collect();
         emoji.sort();
         for name in emoji {
             match emoji_word(name) {
@@ -298,7 +310,14 @@ mod tests {
             ("Beta_2.webp".to_string(), b"RIFF\0\0\0\0WEBPnope".to_vec()),
             ("ok.png".to_string(), png()),
         ];
-        let emoji = vec!["emoji_u1f602.png".to_string(), "emoji_u2764.png".into(), "LICENSE".into()];
+        let emoji = vec![
+            "emoji_u1f602.png".to_string(),
+            "emoji_u2764.png".into(),
+            "LICENSE".into(),
+            // Of the set, but not one the pictures take: passed over.
+            "emoji_u1f600.png".into(),
+            "emoji_u0023_20e3.png".into(),
+        ];
         let (index, skipped) = Index::from_files(&samples, &emoji);
         let words: Vec<(&str, Kind)> = index.emotes.iter().map(|e| (e.word.as_str(), e.kind)).collect();
         assert_eq!(

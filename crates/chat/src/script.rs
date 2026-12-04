@@ -222,6 +222,32 @@ loop 10
 0.0 animated-wall 60 8 30
 ";
 
+/// Round EM2: emoji drawn as emotes, of every kind: one alone, a ZWJ
+/// family, skin tones, a keycap (its `#` written after a letter: ` #` would
+/// start a comment), flags (the set has none: they draw nothing), a run of
+/// thirty past a message's 24, emoji beside the providers' emotes, and the
+/// characters Unicode presents as text, which stay text; then a message of
+/// them deleted and a user's cleared, as any.
+const EMOJI: &str = "\
+ceiling messages
+loop 12
+0.0 say ann gg 😂
+0.6 say ben family night 👨\u{200d}👩\u{200d}👧\u{200d}👦
+1.2 say cid 👍🏻 👍🏽 👍🏿 nice
+1.8 say dot press keys:#\u{fe0f}\u{20e3} then 1\u{fe0f}\u{20e3}
+2.4 say eve from 🇯🇵 and 🇫🇷 hi
+3.0 say fay 🔥🔥🔥🔥🔥🔥🔥🔥🔥🔥🔥🔥🔥🔥🔥🔥🔥🔥🔥🔥🔥🔥🔥🔥🔥🔥🔥🔥🔥🔥
+3.6 say gus 1st place (#1) * © ™ ❤ stays text, ❤\u{fe0f} does not
+4.2 say hal Kappa 🙌 catJAM 💯 PartyKappa
+4.8 say @gone ivy this 🎉 is deleted
+5.4 say jo 🎉🎉🎉
+6.0 say kim 👩\u{200d}💻 🧑🏽\u{200d}🚀 😮\u{200d}💨 ❤\u{fe0f}\u{200d}🔥
+6.6 delete @gone
+7.2 say lee 😍 😍
+8.0 emotes 6 2
+10.0 say mia last one 🙂
+";
+
 /// A flood, then its moderation.
 const FLOOD: &str = "\
 ceiling messages
@@ -232,9 +258,45 @@ loop 12
 9.0 clear
 ";
 
+/// Round EM2's measure: a burst of 120 emoji met for the first time, 30
+/// messages of four in a second and a half from the fifth second, again
+/// every 20 seconds
+/// (`emoji-burst`); or the same burst with each emoji a 7TV emote of its
+/// own whose image is the same file (`emote-burst`, given its folder by
+/// [`Script::images_at`]: the game's own `emotes/noto/`), so that the
+/// two differ only in the way an image is found.
+fn burst_of_emoji(as_emotes: bool) -> String {
+    let picks: Vec<String> = crate::emoji::TABLE
+        .lines()
+        .filter(|l| !l.starts_with("//") && !l.contains(' ') && !l.contains('_'))
+        .step_by(7)
+        .take(120)
+        .map(str::to_string)
+        .collect();
+    let mut out = String::from("ceiling messages\nloop 20\n");
+    let word = |i: usize, stem: &str| {
+        if as_emotes {
+            format!("eb{i}")
+        } else {
+            char::from_u32(u32::from_str_radix(stem, 16).unwrap()).unwrap().to_string()
+        }
+    };
+    if as_emotes {
+        for (i, stem) in picks.iter().enumerate() {
+            out.push_str(&format!("emote eb{i} 7tv emoji_u{stem} shape:circle:808080\n"));
+        }
+    }
+    for (m, four) in picks.chunks(4).enumerate() {
+        let words: Vec<String> = four.iter().enumerate().map(|(k, s)| word(m * 4 + k, s)).collect();
+        out.push_str(&format!("{:.2} say b{m} {}\n", 5.0 + m as f64 * 0.05, words.join(" ")));
+    }
+    out
+}
+
 impl Script {
     /// A built-in script by name (`demo`, `emotes`, `animated`, `burst`,
-    /// `flood`, `wall`, `animated-wall`),
+    /// `flood`, `wall`, `animated-wall`, `emoji`, `emoji-burst`,
+    /// `emote-burst`),
     /// or a rate:
     /// a number of messages a second, mixed.
     pub fn builtin(name: &str) -> Option<Script> {
@@ -246,6 +308,9 @@ impl Script {
             "flood" => FLOOD.to_string(),
             "wall" => WALL.to_string(),
             "animated-wall" => ANIMATED_WALL.to_string(),
+            "emoji" => EMOJI.to_string(),
+            "emoji-burst" => burst_of_emoji(false),
+            "emote-burst" => burst_of_emoji(true),
             rate => {
                 let r: f64 = rate.parse().ok().filter(|r: &f64| r.is_finite() && *r > 0.0)?;
                 format!("ceiling messages\nloop 10\n0.0 flood {} 10\n", r.min(200.0))
@@ -1124,6 +1189,87 @@ mod tests {
         let chatters: std::collections::HashSet<&str> = messages.iter().map(|m| &*m.chatter_id).collect();
         assert!(chatters.len() > 10, "{}", chatters.len());
         assert!(Script::parse("0.0 hype 20 1").is_err());
+    }
+
+    /// Round EM2: the `emoji` script's messages as items: each kind of
+    /// emoji a piece of its own (its own file's image, offline too: the
+    /// game's own), a flag a piece with no image, a run of thirty cut to
+    /// the message's 24, the text-presentation characters left as text.
+    #[test]
+    fn the_emoji_script_brings_emoji_of_every_kind() {
+        use crate::item::{Cut, Piece, content};
+        let s = Script::builtin("emoji").unwrap();
+        let mut sets = s.sets();
+        sets.set_emoji_base(Some("emotes/".into()));
+        let mut p = Player::new(s);
+        let messages: Vec<crate::eventsub::ChatMessage> = events(&mut p, 11.0)
+            .into_iter()
+            .filter_map(|m| match m {
+                Message::Notification(Event::Message(c)) => Some(c),
+                _ => None,
+            })
+            .collect();
+        let cut = Cut { emotes: 24, graphemes: 60 };
+        let items: Vec<(String, crate::item::Content)> = messages
+            .iter()
+            .filter_map(|m| Some((m.chatter_name.clone(), content(m, &sets, Level::Messages, false, cut).ok()?)))
+            .collect();
+        let of = |who: &str| &items.iter().find(|(n, _)| n == who).unwrap().1;
+        let ids = |who: &str| -> Vec<String> {
+            of(who).emotes().filter(|e| e.provider == Provider::Emoji).map(|e| e.id.clone()).collect()
+        };
+        assert_eq!(ids("ann"), ["1f602"]);
+        assert_eq!(ids("ben"), ["1f468_200d_1f469_200d_1f467_200d_1f466"]);
+        assert_eq!(ids("cid"), ["1f44d_1f3fb", "1f44d_1f3fd", "1f44d_1f3ff"]);
+        assert_eq!(ids("dot"), ["0023_20e3", "0031_20e3"]);
+        assert_eq!(ids("eve"), ["1f1ef_1f1f5", "1f1eb_1f1f7"]);
+        assert_eq!((ids("fay").len(), of("fay").left_out), (24, 6));
+        assert_eq!(ids("gus"), ["2764"]);
+        let gus = of("gus");
+        assert!(matches!(&gus.pieces[0], Piece::Text(t) if t == "1st place (#1) * © ™ ❤ stays text, "));
+        assert_eq!(of("hal").emotes().count(), 5);
+        assert_eq!(ids("kim").len(), 4);
+        // Each one's image is the set's file, but a flag's: none.
+        for (_, c) in &items {
+            for e in c.emotes().filter(|e| e.provider == Provider::Emoji) {
+                let flag = e.id.starts_with("1f1");
+                assert_eq!(sets.image(e).is_none(), flag, "{}", e.id);
+            }
+        }
+        assert_eq!(sets.image(&Emote::new(Provider::Emoji, "1f602")).unwrap().url, "emotes/noto/emoji_u1f602.png");
+        // Without the folder, an emoji has no image (nothing is asked).
+        assert_eq!(Script::builtin("emoji").unwrap().sets().image(&Emote::new(Provider::Emoji, "1f602")), None);
+    }
+
+    /// Round EM2: the two bursts are the same messages, one of emoji,
+    /// one of provider emotes whose images are the same files.
+    #[test]
+    fn the_two_bursts_bring_the_same_images() {
+        use crate::item::{Cut, content};
+        let cut = Cut { emotes: 24, graphemes: 60 };
+        let mut urls = Vec::new();
+        for (name, base) in [("emoji-burst", None), ("emote-burst", Some("emotes/noto/"))] {
+            let mut s = Script::builtin(name).unwrap();
+            if let Some(b) = base {
+                s.images_at(b);
+            }
+            let mut sets = s.sets();
+            sets.set_emoji_base(Some("emotes/".into()));
+            let mut p = Player::new(s);
+            let mut these = Vec::new();
+            for m in events(&mut p, 6.6) {
+                if let Message::Notification(Event::Message(c)) = m {
+                    let item = content(&c, &sets, Level::Messages, false, cut).unwrap();
+                    assert!(item.emote_only());
+                    these.extend(item.emotes().map(|e| sets.image(e).unwrap().url));
+                }
+            }
+            urls.push(these);
+        }
+        assert_eq!(urls[0].len(), 120);
+        assert_eq!(urls[0], urls[1]);
+        let distinct: std::collections::HashSet<_> = urls[0].iter().collect();
+        assert_eq!(distinct.len(), 120);
     }
 
     #[test]

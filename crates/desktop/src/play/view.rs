@@ -179,6 +179,12 @@ impl PlayHost for Desktop {
         self.emotes.take()
     }
 
+    /// The assets' `emotes/` folder, read in place (round EM2: a chat's
+    /// emoji, each file read and decoded on a thread when first met).
+    fn emoji_base(&self) -> Option<String> {
+        Some(format!("{}/", crate::images::assets().join("emotes").display()))
+    }
+
     fn before_render(&mut self, device: &wgpu::Device, encoder: &wgpu::CommandEncoder) {
         #[cfg(feature = "video")]
         crate::video::protect_external_frames(device, encoder);
