@@ -228,6 +228,14 @@ path = ["assets/fonts/NotoSansCJKjp-*-ja.otf"]
 SPDX-FileCopyrightText = "2014-2021 Adobe (http://www.adobe.com/)"
 SPDX-License-Identifier = "OFL-1.1"
 
+# Settings' pictures' bundled emotes (round EM): eight of Noto's emoji
+# images, byte-identical, with the upstream's notice beside their sources
+# (assets/emotes/noto/PROVENANCE.toml, credits/THIRD_PARTY.toml).
+[[annotations]]
+path = ["assets/emotes/noto/*.png", "assets/emotes/noto/LICENSE"]
+SPDX-FileCopyrightText = "2013 Google LLC"
+SPDX-License-Identifier = "Apache-2.0"
+
 # Settings' General tile's 語 (round PX-B): the glyph's outline cut from
 # Noto Sans CJK JP Bold (assets/fonts/NotoSansCJKjp-Bold-ja.otf) with
 # ttf-parser 0.25.1, its y turned to SVG's and its box centered in a

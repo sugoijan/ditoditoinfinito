@@ -1,0 +1,18 @@
+# Copy to PROVENANCE.toml beside your emotes and fill in. Our own drawings
+# are the project's work: the licence is the one you choose for them (the
+# repository's assets are MIT unless REUSE.toml says otherwise; CC0 or
+# CC BY 4.0 would suit art meant to be reused too).
+
+name = "Sample emotes"
+holders = ["2026 <your name>"]
+license = "MIT"
+made = "2026-12-01"
+# How they were made (the tools, the references you drew from).
+made_with = ""
+modifications = []
+
+# One entry a file.
+[[file]]
+path = "ddiWave.png"
+# What it shows, in a few words.
+what = ""
