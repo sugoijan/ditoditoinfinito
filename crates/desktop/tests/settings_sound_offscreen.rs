@@ -385,6 +385,7 @@ fn calibration_pictures() {
             columns: 2,
             live: Liveness::Focused,
             notes: 2,
+            pointer: None,
         };
         let area = Area {
             screen: [1280.0, 720.0],
