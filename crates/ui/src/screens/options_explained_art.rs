@@ -12,7 +12,7 @@ use ddi_engine::rules::Ruleset;
 
 use super::Env;
 use super::frame;
-use super::options_cards_art::{alpha, bar, cross, piece, ring};
+use super::options_cards_art::{alpha, arrow, bar, cross, piece, ring};
 use crate::look::call;
 use crate::screen::Cx;
 
@@ -578,7 +578,7 @@ pub fn choice(env: &Env, [w, h]: [f32; 2], group: bool) -> Actor {
         for (k, (color, d)) in CHOOSERS.into_iter().enumerate() {
             let y = (k as f32 - 1.0) * h * 0.3;
             c.extend(person(&format!("Player{k}"), s * 0.8, [x, y], env.color(color)));
-            c.extend(arrow_to(&format!("To{k}"), [x + s * 0.5, y], end(row_of(d)), thick, env.color(color)));
+            c.push(arrow(&format!("To{k}"), [x + s * 0.5, y], end(row_of(d)), thick, env.color(color)));
         }
     } else {
         let r = row_of(0);
@@ -587,24 +587,9 @@ pub fn choice(env: &Env, [w, h]: [f32; 2], group: bool) -> Actor {
         call(&mut house, "zoom", &[s / 28.0]);
         call(&mut house, "xy", &[x + s * 0.34, r[1] - s * 0.44]);
         c.push(house);
-        c.extend(arrow_to("Picks", [x + s * 0.55, r[1]], end(r), thick, env.color("Muted")));
+        c.push(arrow("Picks", [x + s * 0.55, r[1]], end(r), thick, env.color("Muted")));
     }
     frame("Choice", c)
-}
-
-/// An arrow from `a` to `b`: its shaft and head one opaque color.
-fn arrow_to(name: &str, a: [f32; 2], b: [f32; 2], thick: f32, color: [f32; 4]) -> Vec<Actor> {
-    let d = [b[0] - a[0], b[1] - a[1]];
-    let len = (d[0] * d[0] + d[1] * d[1]).sqrt().max(0.1);
-    let u = [d[0] / len, d[1] / len];
-    let side = [-u[1], u[0]];
-    let head = thick * 3.0;
-    let back = [b[0] - u[0] * head, b[1] - u[1] * head];
-    vec![
-        bar(name, a, b, thick, color),
-        bar(&format!("{name}.H0"), [back[0] + side[0] * head * 0.6, back[1] + side[1] * head * 0.6], b, thick, color),
-        bar(&format!("{name}.H1"), [back[0] - side[0] * head * 0.6, back[1] - side[1] * head * 0.6], b, thick, color),
-    ]
 }
 
 /// Repeats: five stages' songs as letters, by the rule: repeats anywhere,
@@ -648,7 +633,7 @@ pub fn host_leaves(env: &Env, [w, h]: [f32; 2], close: bool) -> Actor {
         let (a, b) = ([-w * 0.06, -h * 0.36], [w * 0.42, h * 0.36]);
         c.extend(cross("Closed", a, b, thick * 1.6, env.color("Danger")));
     } else {
-        c.extend(arrow_to("Passed", [-w * 0.22, -h * 0.1], [w * 0.02, -h * 0.1], thick, env.color("Gold")));
+        c.push(arrow("Passed", [-w * 0.22, -h * 0.1], [w * 0.02, -h * 0.1], thick, env.color("Gold")));
         c.extend(person("NewHost", s, [w * 0.16, 0.0], env.color("Gold")));
         c.extend(person("Player", s * 0.8, [w * 0.36, h * 0.04], env.color("Secondary")));
     }
@@ -699,12 +684,12 @@ pub fn when_full(env: &Env, [w, h]: [f32; 2], refuse: bool) -> Actor {
         // new one coming in at the end.
         let out = [x(0) - s * 0.2, -h * 0.3];
         c.push(song("Oldest", s, out, alpha(env.color("Secondary"), 0.35)));
-        c.extend(arrow_to("Out", [x(0), ly - s * 0.45], [out[0] + s * 0.1, out[1] + s * 0.4], thick, env.color("Muted")));
+        c.push(arrow("Out", [x(0), ly - s * 0.45], [out[0] + s * 0.1, out[1] + s * 0.4], thick, env.color("Muted")));
         for k in 1..n {
             c.push(song(&format!("Song{k}"), s, [x(k - 1), ly], env.color("Secondary")));
         }
         c.push(song("New", s, [x(n - 1), ly], env.color("Accent")));
-        c.extend(arrow_to("In", [new[0] + s * 0.3, ly], [x(n - 1) + s * 0.6, ly], thick, env.color("Accent")));
+        c.push(arrow("In", [new[0] + s * 0.3, ly], [x(n - 1) + s * 0.6, ly], thick, env.color("Accent")));
     }
     frame("WhenFull", c)
 }
@@ -771,8 +756,8 @@ pub fn policy(env: &Env, [w, h]: [f32; 2], kind: usize) -> Actor {
     }
     if kind == 1 {
         // Their attack on you, then yours back.
-        c.extend(arrow_to("Theirs", [w * 0.22, ys[2] + s * 0.3], [me[0] + s * 0.7, s * 0.4], thick, alpha(violet, 0.4)));
+        c.push(arrow("Theirs", [w * 0.22, ys[2] + s * 0.3], [me[0] + s * 0.7, s * 0.4], thick, alpha(violet, 0.4)));
     }
-    c.extend(arrow_to("Yours", [me[0] + s * 0.7, -s * 0.1], [w * 0.3 - s * 0.6, ys[target]], thick * 1.3, violet));
+    c.push(arrow("Yours", [me[0] + s * 0.7, -s * 0.1], [w * 0.3 - s * 0.6, ys[target]], thick * 1.3, violet));
     frame("Policy", c)
 }

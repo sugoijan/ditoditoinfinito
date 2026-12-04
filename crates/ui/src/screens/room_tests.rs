@@ -5213,13 +5213,16 @@ fn the_rooms_screens_draw_as_pinned() {
 /// their drawings' place (`options_battle::intent`, `host_chat`). Round
 /// PX-J moved the same four: Joining during a match's card is the room's
 /// players panel with someone come in during the match, the panel's
-/// pop-over saying when they play.
+/// pop-over saying when they play. Round PX-K moved the same four: the
+/// arrows drawn on Song choice's, If the host leaves', When the list is
+/// full's and the attack policy's cards are one shape
+/// (`options_cards_art::arrow`).
 const PINNED: [(&str, u64); 11] = [
     ("select", 5436321311824790697),
-    ("settings", 2643998754898497197),
-    ("roster", 1738129299602832167),
-    ("add", 11692855163347340384),
-    ("add-level", 18188458266411468645),
+    ("settings", 18431751071241506542),
+    ("roster", 11406963292953403420),
+    ("add", 9211196232037567524),
+    ("add-level", 17664638781268595663),
     ("players", 7171847764628328067),
     ("standings", 11580427332905264268),
     ("online-select", 11709184829505241454),

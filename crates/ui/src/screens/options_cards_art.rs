@@ -170,6 +170,98 @@ pub(super) fn bar(name: &str, a: [f32; 2], b: [f32; 2], thick: f32, color: [f32;
     q
 }
 
+/// An arrow from `a` to `b` (round PX-K), its shaft `thick` wide: one
+/// shape of one fill, its outline a function of the distance along it
+/// ([`arrow_profile`]) drawn as the 2D pass draws a smooth curve's fill
+/// between it and its mirror, in pieces side by side that neither overlap
+/// nor leave a gap. Its tail round, its shaft, a short bevel out to the
+/// head's width and the head narrowing to its point at `b`: no stroke
+/// laid over another, so it looks the same at any opacity, and every edge
+/// anti-aliased, the tip's two sides meeting at one point.
+pub(super) fn arrow(name: &str, a: [f32; 2], b: [f32; 2], thick: f32, color: [f32; 4]) -> Actor {
+    let d = [b[0] - a[0], b[1] - a[1]];
+    let length = (d[0] * d[0] + d[1] * d[1]).sqrt();
+    let pieces = arrow_profile(length, thick)
+        .into_iter()
+        .enumerate()
+        .map(|(k, p)| {
+            let [l, t, r, bottom] = p.rect;
+            let mut q = crate::look::quad_at(
+                &format!("{name}.{k}"),
+                [r - l, bottom - t],
+                color,
+                [(l + r) / 2.0, (t + bottom) / 2.0],
+            );
+            if let ddi_actor::Kind::Sprite(s) = &mut q.kind {
+                s.shape.graph = Some(p.graph);
+            }
+            q
+        })
+        .collect();
+    let mut f = frame(name, pieces);
+    call(&mut f, "rotationz", &[d[1].atan2(d[0]).to_degrees()]);
+    call(&mut f, "xy", &a);
+    f
+}
+
+/// [`arrow`]'s outline for an arrow `length` long whose shaft is `thick`
+/// wide, along the x axis from its tail at 0 to its point at `length`:
+/// pieces whose curves are its half-width (`GraphFill::Mirrored` about
+/// y 0), in order, each one's right edge the next one's left. The head
+/// 3.4 shafts wide and about as long (never more than 0.6 of the
+/// arrow), the bevel from the shaft out to it a little less than half a
+/// shaft. Nothing for an arrow shorter than its shaft is wide.
+pub(super) fn arrow_profile(length: f32, thick: f32) -> Vec<ddi_actor::curve::Piece> {
+    use ddi_actor::curve::{Piece, Style, pieces};
+    use ddi_actor::{Graph, GraphFill};
+    let half = thick / 2.0;
+    if length.is_nan() || thick.is_nan() || thick <= 0.0 || length <= thick {
+        return Vec::new();
+    }
+    let wide = thick * 1.7;
+    // What is past the round tail: the head, the bevel and the shaft,
+    // each shorter on a short arrow, none of them nothing.
+    let rest = length - half;
+    let head = (thick * 3.4).min(rest * 0.6);
+    let bevel = (thick * 0.45).min(rest * 0.2);
+    // Room past the outline for its edge's anti-aliasing.
+    let margin = 2.0;
+    let fill = |l: f32, r: f32, y0: f32, y1: f32| Piece {
+        rect: [l, -(y0.max(y1) + margin), r, y0.max(y1) + margin],
+        graph: Graph {
+            y: [y0, y1 - y0, 0.0, 0.0],
+            stroke: 0.0,
+            fill: GraphFill::Mirrored,
+        },
+    };
+    // The round tail: a half circle's half-heights through a smooth
+    // curve, flat where the shaft begins.
+    let circle: Vec<f32> = (0..=3)
+        .map(|k| {
+            let x = half * k as f32 / 3.0;
+            (half * half - (half - x) * (half - x)).max(0.0).sqrt()
+        })
+        .collect();
+    let mut out = pieces(
+        &circle,
+        0.0,
+        half,
+        Style {
+            stroke: 0.0,
+            fill: GraphFill::Mirrored,
+            base: 0.0,
+        },
+    );
+    let neck = length - head;
+    let shoulder = neck - bevel;
+    if shoulder > half {
+        out.push(fill(half, shoulder, half, half));
+    }
+    out.push(fill(shoulder, neck, half, wide));
+    out.push(fill(neck, length, wide, 0.0));
+    out
+}
+
 /// A cross from corner `a` to corner `b`, `thick` (its bars `{name}0`
 /// and `{name}1`): a thing refused or stopped.
 pub(super) fn cross(
@@ -343,3 +435,73 @@ fn error_report(env: &Env, [w, h]: [f32; 2], _on: bool, _cx: &mut Cx) -> Actor {
     frame("ErrorReport", c)
 }
 
+
+#[cfg(test)]
+mod arrow_tests {
+    use super::*;
+    use ddi_actor::GraphFill;
+    use ddi_actor::curve::at;
+
+    /// The arrow's outline (round PX-K): pieces side by side from its
+    /// tail to its point, no overlap and no gap, its width continuous
+    /// from one to the next (one shape), its fill one, no stroke laid
+    /// over it, its two sides meeting at the point.
+    #[test]
+    fn an_arrow_is_one_shape_whose_sides_meet_at_its_point() {
+        for (length, thick) in [(200.0, 3.0), (60.0, 2.0), (12.0, 3.0), (31.0, 1.5), (4.0, 3.5), (500.0, 8.0)] {
+            let p = arrow_profile(length, thick);
+            if length <= thick {
+                assert!(p.is_empty());
+                continue;
+            }
+            assert!(p.len() >= 3, "{length} {thick}");
+            assert!(p[0].rect[0].abs() < 1e-4);
+            assert!((p.last().unwrap().rect[2] - length).abs() < 1e-4);
+            let half = |k: usize, u: f32| at(p[k].graph.y, u).abs();
+            for k in 0..p.len() {
+                let [l, t, r, b] = p[k].rect;
+                assert!(r > l, "{length} {thick}: piece {k} has a width");
+                // About the axis, one fill, no stroke.
+                assert!((t + b).abs() < 1e-4);
+                assert_eq!(p[k].graph.fill, GraphFill::Mirrored);
+                assert_eq!(p[k].graph.stroke, 0.0);
+                // Inside its box.
+                for j in 0..=8 {
+                    assert!(half(k, j as f32 / 8.0) < b, "{length} {thick}: {k}");
+                }
+                if k + 1 < p.len() {
+                    // Side by side: no gap, no overlap, one width.
+                    assert!((r - p[k + 1].rect[0]).abs() < 1e-4, "{length} {thick}: {k}");
+                    assert!((half(k, 1.0) - half(k + 1, 0.0)).abs() < 1e-3, "{length} {thick}: joint {k}");
+                }
+            }
+            // The tail round from nothing, the point nothing.
+            assert!(half(0, 0.0) < 1e-3);
+            assert!(half(p.len() - 1, 1.0) < 1e-4);
+            // The head wider than the shaft.
+            let widest = (0..p.len()).map(|k| half(k, 0.0).max(half(k, 1.0))).fold(0.0f32, f32::max);
+            assert!((widest - thick * 1.7).abs() < 1e-3);
+        }
+    }
+
+    /// The drawn arrow: its pieces alone, each one quad of the one color,
+    /// none named twice.
+    #[test]
+    fn a_drawn_arrow_is_its_pieces_alone() {
+        let a = arrow("A", [10.0, 20.0], [110.0, 60.0], 3.0, [1.0, 0.5, 0.25, 0.4]);
+        let n = arrow_profile((100.0f32 * 100.0 + 40.0 * 40.0).sqrt(), 3.0).len();
+        let ddi_actor::Kind::Frame(parts) = &a.kind else {
+            panic!("a frame");
+        };
+        assert_eq!(parts.len(), n);
+        let mut names: Vec<&str> = parts.iter().map(|q| q.name.as_str()).collect();
+        names.dedup();
+        assert_eq!(names.len(), n);
+        for q in parts {
+            let ddi_actor::Kind::Sprite(s) = &q.kind else {
+                panic!("a quad");
+            };
+            assert!(s.shape.graph.is_some());
+        }
+    }
+}
