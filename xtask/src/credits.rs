@@ -81,7 +81,13 @@ fn code_credits(root: &Path) -> Result<Vec<CodeCredit>> {
     let mut out = Vec::new();
     for c in tp.code {
         for f in &c.files {
-            if !root.join(f).is_file() {
+            // A folder (named with its `/`) where every file of it is the
+            // entry's (Noto's emoji, thousands of images).
+            let there = match f.strip_suffix('/') {
+                Some(dir) => root.join(dir).is_dir(),
+                None => root.join(f).is_file(),
+            };
+            if !there {
                 bail!("THIRD_PARTY.toml: {}: {f} does not exist", c.name);
             }
         }
