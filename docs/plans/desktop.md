@@ -1529,6 +1529,7 @@ file) is left alone and not counted.
 | `movies/<hash>.<ext>` | a movie taken out of a zip | a play | `trim_movies` | 2 GiB (`MOVIE_CACHE`) | goes, least recently used first; kept while a play or the preview has it (`MovieAt`'s hold) |
 | `movies/*.part` | a movie being taken out | a play | an hour old, at the start | | counted, never removed |
 | `previews/<song>-<stamp>.<ext>` | a preview's music out of a zip, a level or a fetched song | song select | `clean_previews` | 64 files | goes; kept while it is made ready or plays (`Prepared`'s and `PreviewSong`'s hold, at most the 48 previews made ready) |
+| `emotes/<hash>` | a provider's answer for Settings' chat pictures, a set or an emote's image (`chat::PictureIo`, round EM) | a chooser with a chat picture | never | none | goes, least recently used first; read again for a day, then asked again |
 | `plugins/<id>/` | a plugin's own cache (`Dirs::cache`) | the plugin | never | none | goes whole; kept for any run that made a plugin host (before a plugin can start) |
 | `danoni/network/` | the URL importer's downloads (an HTTP replay cache) | an import | never | none | goes whole, only while no import runs here and its `.writer.lock` can be had |
 | `danoni/staging/<job>/` | an import's work folder | an import | the import's end | none | goes whole while no import runs |

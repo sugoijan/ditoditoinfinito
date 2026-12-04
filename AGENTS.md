@@ -1353,8 +1353,13 @@ Rust and the browser are implementation details, not advertised features.
   it has attacks, `SkinWant::shocks`, and a room's chat behind it,
   `crates/shell/src/chat_scene.rs` (a scripted chat handed to the chat's
   own layer, never the testing switch, `picture_script` the seam where
-  real emotes would come in; the play's `ChatView`, one 2D pass for the
-  pictures' chats, `ChatView::lend_atlas`, `set_drawing`), round PX-H;
+  real emotes come in, round EM: `crate::picture_emotes`, the bundled
+  emoji and samples, then the providers' real global emotes once a
+  chooser with a chat picture opens where the device may show chat,
+  over each shell's `Io`, a still asked again once by its new key,
+  `docs/plans/multiplayer-twitch.md`, "Round EM"; the play's `ChatView`,
+  one 2D pass for the pictures' chats, `ChatView::lend_atlas`,
+  `set_drawing`), round PX-H;
   a skin put on their preview a budget of textures
   a frame, `stage::StagedSkin`, `STAGE_PIXELS`; a scene's dancing hand,
   `crates/shell/src/hand_scene.rs`: the play's hand runtime for the
@@ -1924,7 +1929,12 @@ Rust and the browser are implementation details, not advertised features.
   (`script.rs`, TESTING ONLY; its
   animated emotes drawn in code, `anim:`, and as GIF and WebP files made
   by code, `cargo run -p ddi-desktop --example chat_images -- <dir>`)
-  and the global-emotes demo (`global.rs`, TESTING ONLY: the four
+  and the four providers' global sets read as a room's chat reads
+  them (`global.rs`: `GlobalSets`, asked by Settings' chat pictures
+  since round EM, signed out never our server, and their pick,
+  `assortment`), Settings' chat pictures' bundled emotes, emoji and the
+  maintainer's samples (`picture.rs`, `Index`, round EM), and the
+  global-emotes demo (`global.rs`, TESTING ONLY: the four
   providers' real global sets read by the real parsers, Twitch's
   through our server's `emotes/twitch-api/chat/emotes/global`; fixtures
   shaped as the providers' answers recorded 2026-11-20, names and ids
@@ -3011,7 +3021,11 @@ Rust and the browser are implementation details, not advertised features.
   `announcer.ini` and a voice a language, `en/` (Mr. Clank) and `ja/`
   (ガキンさん), each made by `kokoro.py pack --bundle` with the
   `PROVENANCE.toml` it writes (`docs/plans/announcers.md`, "Packs of our
-  own", "One built-in announcer, on by default").
+  own", "One built-in announcer, on by default"); `assets/emotes/`
+  Settings' chat pictures' emotes (round EM): `noto/` eight of Noto's
+  emoji images (Apache-2.0), `samples/` the maintainer's own (a README
+  and a `PROVENANCE.template.toml`; empty, the emoji alone), read in
+  place by desktop, indexed for the web by `xtask gen-emotes`.
 
 ## Commands
 
@@ -3294,8 +3308,8 @@ Rust and the browser are implementation details, not advertised features.
   without it); `just video-check [file]` checks it on a file
   or on generated clips against the `ffmpeg` command's decode.
 - `cargo run -p xtask -- gen-songs` / `gen-noteskins` / `gen-announcers` /
-  `gen-credits` regenerate the song manifest, the bundled noteskins' and
-  announcers' indexes and the credits (Trunk runs them before every build; CI checks `credits/CREDITS.md` and
+  `gen-emotes` / `gen-credits` regenerate the song manifest, the bundled noteskins', announcers' and the chat pictures' emotes'
+  indexes and the credits (Trunk runs them before every build; CI checks `credits/CREDITS.md` and
   `credits/THIRD_PARTY_RUST.md` are fresh). Infinito's SVG, WGSL and Lua
   sources live in `assets/noteskins/dance/Infinito/`; its experimental
   authoring playground is kept separately. The old `gen-dito` command is retired.

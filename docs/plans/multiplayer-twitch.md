@@ -2474,3 +2474,171 @@ room, use the device's own chat permission for the chat (the room's chat
 asks nothing of its host), and expect `scope_missing` for the chat's
 subscription where the device has no chat permission. Back-to-back runs
 can meet the sign-in attempts' limit (`429`); a minute apart they pass.
+
+## Round EM (2026-12-04): real emotes and emoji in Settings' chat pictures
+
+The pictures of a room's chat in Settings (Battle's "Twitch chat in
+rooms", When you host's and This room's "Show my Twitch chat": every
+picture drawn through `ddi_shell::chat_scene`) showed the scripted
+chat's placeholder shapes. The maintainer's decision: real global emotes
+fetched at run time, emoji (Noto's) bundled as the fallback, a place for
+their own sample emotes, never third-party emotes at build time or in
+the repository. Chat style's tiles and the opacity dial are schematic
+drawings of the 2D pass (`options_pictures::chat_moving`), not
+`chat_scene`: unchanged.
+
+**The seam stays `picture_script`.** The picture's chat is still the
+scripted `PICTURE` (who says what when); `Script::with_emotes` puts
+other emotes in its places (each of the script's emotes, in order, takes
+the next unused one of the same animatedness, else the next unused, else
+they repeat; the words swapped in its lines and its flood). What it is
+given is `ddi_shell::picture_emotes::shown()`: the real ones that are in,
+providers taking turns, then the fallback's. With nothing to give (no
+fallback read, or none bundled) the script keeps its own shapes: the
+tests' and a build without assets'. A chat's still and live tile wait
+for the fallback's read (a few frames, `SETTLE_MOST`, 240 at most), so a
+person never sees the placeholders. The still's key carries
+`picture_emotes::version()`, which moves only when what is shown
+changes: a still is asked again once, by its new key, the old picture
+shown until the new one is drawn (no flash).
+
+**Who is asked, and when** (`ddi_shell::picture_emotes`, its shells'
+`Io`: desktop's `crate::chat::PictureIo`, the web's
+`crate::picture_emotes::WebPictureIo`):
+
+- A card's still (`card-still/…`) and Settings' home read the bundled
+  fallback alone; the providers are asked once a chooser's stills with a
+  chat are wanted (`chooser-still/…`, `Stills::want`), once a session
+  for a given "Emotes from", sign-in and testing base. Once in, a card
+  shows them too.
+- Only where the device may show chat: "Twitch chat in rooms" not Off
+  (and, on desktop, the player's own run: never a test, an example or a
+  tool). Off, the pictures show the fallback and nothing is asked.
+- Through `ddi_chat::global::GlobalSets` (the global-emotes demo's
+  readers made a real path; the demo now wraps it): 7TV and FFZ
+  directly, BTTV directly then through our server's proxy, Twitch's set
+  through our server alone, as a room's chat asks. Signed out
+  (`GlobalSets::signed_out`): our server is never asked (every
+  `/emotes/…` route needs a sign-in), so not Twitch's set, and the other
+  three only directly. "Emotes from: Twitch": the other three are not
+  asked. The web knows a sign-in only where this session made the
+  online state (`online::signed_in_name`); otherwise it asks as signed
+  out. No server change.
+- The images through `ddi_chat::cache::EmoteCache` (a direct failure
+  once through the proxy where there is one), read and decoded as a
+  stage's are (desktop's `chat::read` and `decode` on a thread each,
+  the web's fetch and `ImageDecoder`), `anim-limits-v0` before any
+  decode.
+
+**What is picked** (`GlobalSets::assortment`, `picture::ANIMATED` 1 and
+`STILL` 3 a provider): each provider's global set as received, sorted by
+a stable hash of the emote's id (FNV-1a), the animated ones first; a
+word taken once, words with spaces passed over; a provider short of
+animated ones gives still ones in their place. Never a channel's.
+
+**Requests and bytes.** A first open signed in: 4 set reads and 16
+images (20 requests); signed out 3 and 12 (15); "Emotes from: Twitch"
+signed in 1 and 4; the fallback's 8 emoji (24,232 bytes) and on the web
+its index (`emotes/index.json`, 643 bytes). The sets' and images'
+bytes are the providers' (none fetched for this round): each image at
+most `anim::MOST_BYTES` (2 MiB) by the limits, in practice a few KB
+still and tens of KB animated. Over the local fake (code-made images,
+`chat_images global`), the first open made 5 set reads, 24 images, 9
+failed directly then through the proxy as the fake has them, 91,619
+bytes read, 933,888 bytes kept decoded.
+
+**Frames.** Decoding never runs on the frame; the frame takes the
+answers in (`picture_emotes::pump`, in `Stills::frame`) and draws a
+still a frame as before. In the gallery's arrival clip (desktop,
+offscreen, 150 frames from the chooser's open with an 800 ms testing
+delay on each answer): longest frame 19.3 ms, mean 1.9 ms (load 7.3).
+
+**Kept.** In memory for the session, at most `KEPT_MOST` (96) images
+and `KEPT_BYTES` (16 MiB) decoded (an animation past it keeps its first
+frame, else the image is not kept). Desktop also keeps each answer from
+a provider in the cache folder's `emotes/<hash of the address>`, read
+instead of asking again for a day (`DISK_FRESH`), a kind of its own
+under the cache's rule (`cache::plan::EMOTES`, `Kind::Emote`: found by
+name, least recently used first, never during a play). The web adds
+nothing: the browser's HTTP cache keeps the answers as the providers
+and our proxy (a day) allow.
+
+**The fallback** (`assets/emotes/`, `ddi_chat::picture`):
+
+- Images over a font, on these numbers (Noto Emoji at
+  `99701e07d3d1fe1bdbcdb14964547f0fd592966f`): `png/72` 3,750 files,
+  11.66 MB (about 3.1 KB each; no flags); `png/32` 4.95 MB; `png/128`
+  21.4 MB; the SVGs 41.7 MB; `NotoColorEmoji.ttf` (CBDT) 10.7 MB;
+  `Noto-COLRv1.ttf` 5.04 MB (3.04 MB without flags, the flags alone
+  0.87 MB). The chat's decoder already takes PNG on both shells; our
+  text atlas is coverage only (R8), so a color font would need renderer
+  work on both shells, and the browser's own emoji font is the system's,
+  not Noto's. The SVGs are not in the emote decoder's formats.
+- The set: eight 72-pixel PNGs, byte-identical (😂 🔥 🎉 ❤ 👏 😍 💯 🙌),
+  24,232 bytes, Apache-2.0 (the image resources' licence, per the
+  upstream README and `2D/svg/LICENSE`; the root licence, OFL-1.1, is
+  the font's), `assets/emotes/noto/PROVENANCE.toml`, `REUSE.toml`,
+  `credits/THIRD_PARTY.toml`. The web copies the folder beside the page
+  (`emotes/`), fetched only when a chat picture is first wanted; nothing
+  is added to the page's first bytes or the first screens' load.
+- The maintainer's samples: `assets/emotes/samples/` (its README and a
+  `PROVENANCE.template.toml`). Files dropped there (PNG, APNG, GIF, WebP,
+  JPEG; at most 2 MiB and 1024 px a side, drawn 64 px tall and up to four
+  times as wide; 24 at most, by name) are the fallback's first emotes,
+  each file's name its word, beside the emoji, with no code change: desktop
+  reads the folders in place, the web's index is written by
+  `xtask gen-emotes` (a Trunk pre-build hook) into
+  `target/emotes/index.json`. Empty: the emoji alone.
+- The gallery's export (`DDI_GALLERY`) shows the emoji fallback (no
+  network either way); with `DDI_PICTURE_EMOTES_AT=<the fake's folder>/`
+  and `DDI_PICTURE_EMOTES_SIGNED_IN=1` the "real" ones from the local
+  fake, and `DDI_GALLERY_ARRIVAL=<dir>` with `DDI_GALLERY_CLIP_ROWS` a
+  chooser's first frames from its open (`DDI_PICTURE_EMOTES_DELAY_MS`
+  holding each answer). TESTING ONLY: a testing base is taken only on
+  this machine (a folder, `127.0.0.1`, `localhost`); desktop's
+  `--mp-dev-chat-at` and the web's `mpfakechatimg` serve the pictures
+  too.
+
+**Tests** (each run three times): `whom_the_pictures_ask_and_what_they_take`
+(chat), the `picture` module's (chat: the index, the samples' names and
+limits, emoji file names), `a_script_takes_other_emotes_in_its_places`
+(chat); `the_providers_are_asked_only_when_a_chooser_opens`,
+`signed_out_and_twitch_alone_ask_whom_they_should`,
+`offline_shows_the_fallback_and_nothing_waits`,
+`an_empty_fallback_shows_nothing_of_its_own`, `what_is_kept_is_bounded`,
+`turned_off_the_real_ones_go` (shell's `picture_emotes`),
+`a_chat_still_follows_the_pictures_emotes` (shell's stills: a card asks
+no provider, asked again once by its new key, a chooser asks);
+`the_samples_folder_empty_and_with_files`, `the_bundled_emotes_read`
+(xtask); `the_bundled_emotes_read_in_place`,
+`a_testing_base_is_this_machines_alone` (desktop), and the cache's scan
+with an `emotes/` file.
+
+### Emoji in a live room's chat as emotes (designed, not built)
+
+- **Found by Unicode's rules.** A message's text after C11's filters is
+  cut into extended grapheme clusters (`unicode-segmentation`, already
+  the chat's); a cluster is an emoji where it is one of Noto's file
+  names (`picture::emoji_file`: its code points in hex, FE0F left out,
+  joined by `_`), which covers ZWJ sequences, skin-tone modifiers and
+  keycaps as single clusters; flags are pairs of regional indicators,
+  one cluster each. One piece a grapheme, counted by
+  `chat-overlay-v2`'s budgets as any emote (24 a message); in "Emotes"
+  mode an emoji piece shows and the text around it does not, as a
+  provider's emote does.
+- **What it costs.** A live chat may send any emoji, so a curated set
+  is not enough: the whole `png/72` set is 11.66 MB in 3,750 files; the
+  flags are not in it (`third_party/region-flags`, public domain, 81.5
+  MB as upstream ships them; resized to 72 px about 0.5 MB more, a
+  recorded modification). Desktop: shipped in the package's assets,
+  read when first met, nothing loaded ahead. Web: copied beside the page
+  and fetched one file at a time when an emoji is first met (about 3 KB
+  each, kept by the browser's cache), the file's name made from the
+  grapheme, so no index is needed: a missing file (404) is drawn as
+  nothing, as an unknown emote. The site's size grows by 11.7 MB, none
+  of it in the first load.
+- **Not built.** The size question has no clear answer yet (11.7 MB more
+  on every package and the published site, for a picture of a chat) and
+  it would change what a room's chat shows for every player: the
+  maintainer's call. Room model: no revision is needed; it is
+  presentation on each device alone, nothing sent or agreed.

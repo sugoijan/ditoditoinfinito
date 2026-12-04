@@ -4462,6 +4462,14 @@ takes a zero size as a font of 0 px and ignores a font string it
 cannot read, so it never panicked; the atlas's guard stands before it
 too.
 
+**Round EM (2026-12-04): the chat's emotes.** The chat pictures' emotes
+are no longer the scripted shapes: Noto's emoji bundled
+(`assets/emotes/`), the maintainer's own samples beside them where their
+folder has some, and the providers' real global emotes once a chooser
+with a chat picture is opened where the device may show chat
+(`ddi_shell::picture_emotes`; `docs/plans/multiplayer-twitch.md`, "Round
+EM"). A still is asked again once, by its new key, when they arrive.
+
 ## 34. Settings: Boos' trail, Start countdown's corner, three rows played (round PX-I)
 
 The maintainer's pass of 2026-12-03 over five rows: Boos and Excessive,
