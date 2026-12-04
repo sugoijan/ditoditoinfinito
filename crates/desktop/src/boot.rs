@@ -6,10 +6,14 @@
 //! once what the next screens need is in, as the web's preload has it:
 //! the menus' fonts in and drawn, every image the screen asked for, the
 //! field preview's pipelines compiled, the library's list and the play
-//! history, and the settings' skin readied on the preview for the prompt
-//! and Settings (about 0.6 s: a bar is then seen on most starts, which the
-//! maintainer chose over a first prompt or Settings waiting for it,
-//! round DS-A's follow-up). A bar shows only where
+//! history, the window as it was left (fullscreen put back and its
+//! transition over, macOS; in at once elsewhere and for a windowed start;
+//! round DS-A, phase 3), and the settings' skin readied on the preview
+//! for the prompt and Settings: for at most [`SKIN_WAIT_MS`] from the
+//! first frame shown, and not at all where it took longer than that at
+//! the last start (then readied behind the menu, its time measured and
+//! remembered all the same), as the web waits for its skin. A bar shows
+//! only where
 //! that takes longer than [`SHOW_BAR_AFTER_MS`] past the first frame
 //! shown, and then moves at a bounded pace, never back, held under
 //! [`SHARE`] until everything is in.
@@ -68,6 +72,10 @@ pub struct Expected {
     pub history_ms: f64,
     /// The library's list (its cache's, or its scan's).
     pub library_ms: f64,
+    /// The window as it was left: fullscreen put back and its transition
+    /// over (measured only where a restore was wanted; a windowed start
+    /// has nothing to wait for and leaves it as it was).
+    pub window_ms: f64,
 }
 
 impl Default for Expected {
@@ -80,8 +88,31 @@ impl Default for Expected {
             skin_ms: 600.0,
             history_ms: 50.0,
             library_ms: 50.0,
+            window_ms: WINDOW_GUESS_MS,
         }
     }
+}
+
+/// What the window's restore is guessed to take before one was measured
+/// (ms): the system's Space switch to the window and its transition into
+/// fullscreen, about a second each on a loaded machine (the maintainer's
+/// runs, 2026-12-04).
+pub const WINDOW_GUESS_MS: f64 = 1500.0;
+
+/// The settings' skin is waited for only where the last start readied it
+/// within this long of the first frame shown (ms), and at most this long:
+/// past it the menu comes in and the skin is readied behind it, as the
+/// web's preload does past its own bound (round DS-A, phase 3: 0.45 to
+/// 0.6 s on an idle machine, 1.6 to 1.9 s on the maintainer's loaded one,
+/// where waiting bought nothing the player could see).
+pub const SKIN_WAIT_MS: f64 = 1000.0;
+
+/// The skin's time measured after the loader was gone (from the first
+/// frame shown, ms), kept for the next start's decision.
+pub fn remember_skin(ms: f64) {
+    let mut e = Expected::load();
+    e.skin_ms = ms.clamp(0.0, CAP_MS);
+    e.save();
 }
 
 /// Where the last start's [`Expected`] is kept (desktop's storage).
@@ -112,6 +143,7 @@ impl Expected {
             self.skin_ms,
             self.history_ms,
             self.library_ms,
+            self.window_ms,
         ]
         .iter()
         .all(|v| v.is_finite() && (0.0..=CAP_MS).contains(v))
@@ -137,6 +169,11 @@ pub struct Report {
     /// waited for at most [`BEHIND_CAP_MS`]).
     pub history: bool,
     pub library: bool,
+    /// The window as it was left (`crate::window_state::restore`):
+    /// whether fullscreen is to be put back (`window_wanted`), and whether
+    /// that is over, its transition too (in at once where it is not).
+    pub window_wanted: bool,
+    pub window: bool,
     /// A play runs (`--play … --start`): its frames are the play's, the
     /// screens come in at once.
     pub playing: bool,
@@ -149,12 +186,30 @@ impl Report {
     }
 
     fn bounded_in(&self) -> bool {
-        self.fonts && self.decoded >= self.requested && self.settled && self.pipelines && self.skin
+        self.fonts
+            && self.decoded >= self.requested
+            && self.settled
+            && self.pipelines
+            && self.skin
+            && self.window
     }
 
-    /// As the shared rule's parts (`ddi_ui::loader`), weighted by `e`.
-    fn parts(&self, e: &Expected) -> [Part; 7] {
-        use Bound::{Behind, Waited};
+    /// As the shared rule's parts (`ddi_ui::loader`), weighted by `e`:
+    /// the skin waited for only where the last start had it within
+    /// [`SKIN_WAIT_MS`], and at most that long (else not at all, readied
+    /// behind the menu); the window's restore only where one is wanted.
+    fn parts(&self, e: &Expected) -> [Part; 8] {
+        use Bound::{Behind, For, Waited};
+        let skin = if e.skin_ms <= SKIN_WAIT_MS {
+            Part::one("skin", e.skin_ms, self.skin, For(SKIN_WAIT_MS))
+        } else {
+            Part::one("skin", 0.0, true, Waited)
+        };
+        let window = if self.window_wanted {
+            Part::one("window", e.window_ms, self.window, Waited)
+        } else {
+            Part::one("window", 0.0, true, Waited)
+        };
         [
             Part::one("fonts", e.fonts_ms, self.fonts, Waited),
             Part {
@@ -166,7 +221,8 @@ impl Report {
             },
             Part::one("settle", e.settle_ms, self.settled, Waited),
             Part::one("pipelines", e.pipelines_ms, self.pipelines, Waited),
-            Part::one("skin", e.skin_ms, self.skin, Waited),
+            skin,
+            window,
             Part::one("history", e.history_ms, self.history, Behind),
             Part::one("library", e.library_ms, self.library, Behind),
         ]
@@ -179,6 +235,10 @@ impl Report {
 pub struct Loader {
     inner: ddi_ui::loader::Loader,
     expected: Expected,
+    /// A restore was wanted (the window's time measured only then).
+    window_wanted: bool,
+    /// When the skin was in, ms after the first frame shown.
+    skin_at: Option<f64>,
 }
 
 impl Loader {
@@ -186,6 +246,8 @@ impl Loader {
         Loader {
             inner: ddi_ui::loader::Loader::new(reduced),
             expected,
+            window_wanted: false,
+            skin_at: None,
         }
     }
 
@@ -214,21 +276,39 @@ impl Loader {
         self.inner.target()
     }
 
-    /// The weights measured this start (where they were), for the next.
+    /// When the first frame was shown (the clock [`Loader::step`] is
+    /// given).
+    pub fn presented_at(&self) -> Option<f64> {
+        self.inner.presented_at()
+    }
+
+    /// Whether the skin's time was measured.
+    pub fn skin_measured(&self) -> bool {
+        self.skin_at.is_some()
+    }
+
+    /// The weights measured this start (where they were), for the next:
+    /// the skin's from the first frame shown, as it came (whether waited
+    /// for or not); the window's only where a restore was wanted.
     pub fn measured(&self) -> Expected {
         let mut e = self.expected;
         for (id, ms) in self.inner.measured() {
             let slot = match id {
+                "skin" => continue,
+                "window" if !self.window_wanted => continue,
                 "fonts" => &mut e.fonts_ms,
                 "images" => &mut e.image_ms,
                 "settle" => &mut e.settle_ms,
                 "pipelines" => &mut e.pipelines_ms,
-                "skin" => &mut e.skin_ms,
                 "history" => &mut e.history_ms,
                 "library" => &mut e.library_ms,
+                "window" => &mut e.window_ms,
                 _ => continue,
             };
             *slot = ms;
+        }
+        if let Some(ms) = self.skin_at {
+            e.skin_ms = ms.min(CAP_MS);
         }
         e
     }
@@ -236,6 +316,13 @@ impl Loader {
     /// The frame at `now` (ms on the clock [`Loader::presented`] is told
     /// by) after `report`.
     pub fn step(&mut self, now: f64, report: &Report) -> Frame {
+        self.window_wanted |= report.window_wanted;
+        if report.skin
+            && self.skin_at.is_none()
+            && let Some(p) = self.inner.presented_at()
+        {
+            self.skin_at = Some((now - p).max(0.0));
+        }
         self.inner
             .step(now, &report.parts(&self.expected), report.playing)
     }

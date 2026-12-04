@@ -211,6 +211,63 @@ impl<C> Drop for StagedSkin<C> {
     }
 }
 
+/// How many pixels of a skin's textures a frame puts on, following what
+/// its steps take (round DS-A, phase 3: a fixed 8 Mpx a step took 5 to 11
+/// ms of the maintainer's loaded machine's frames, and twice that of a
+/// cold one's): each step says how long it took; one over
+/// [`StageBudget::AIM_MS`] shrinks the next in proportion, one well under
+/// it grows it by a quarter, between [`StageBudget::MIN`] and
+/// [`StageBudget::MAX`]. What the GPU does with the pixels (their copies
+/// and mipmaps) is the GPU's, met at a later frame's acquire with
+/// whatever else the machine draws: the frame's whole length is no
+/// measure of the step's own (the maintainer's frames waited 30 ms at
+/// their acquire with no skin going in at all).
+#[derive(Clone, Copy, Debug)]
+pub struct StageBudget {
+    pixels: f64,
+}
+
+impl StageBudget {
+    /// A step's time aimed at (ms): a quarter of a 60 Hz frame.
+    pub const AIM_MS: f64 = 4.0;
+    /// The least put on a frame (pixels): a skin goes in whatever its
+    /// steps take (Infinito's 40 Mpx in 80 frames at most).
+    pub const MIN: f64 = 500_000.0;
+    /// The most (pixels).
+    pub const MAX: f64 = 16_000_000.0;
+    /// The first step's (pixels): half of round PX-C's fixed budget.
+    pub const START: f64 = 4_000_000.0;
+
+    pub fn new() -> StageBudget {
+        StageBudget {
+            pixels: Self::START,
+        }
+    }
+
+    /// The pixels the next step may put on.
+    pub fn pixels(&self) -> u64 {
+        self.pixels as u64
+    }
+
+    /// A step took `ms`.
+    pub fn step(&mut self, ms: f64) {
+        let next = if ms > Self::AIM_MS {
+            self.pixels * (Self::AIM_MS / ms).max(0.25)
+        } else if ms < Self::AIM_MS * 0.75 {
+            self.pixels * 1.25
+        } else {
+            self.pixels
+        };
+        self.pixels = next.clamp(Self::MIN, Self::MAX);
+    }
+}
+
+impl Default for StageBudget {
+    fn default() -> Self {
+        StageBudget::new()
+    }
+}
+
 /// The layers in a play: the contents decoded, their textures, the
 /// play's timeline.
 pub struct StageView<C> {
@@ -323,6 +380,34 @@ mod tests {
     impl Drop for Counted {
         fn drop(&mut self) {
             self.0.set(self.0.get() + 1);
+        }
+    }
+
+    /// A machine where a step costs `per_mpx` ms a million pixels and
+    /// `base` ms whatever it puts on: after its first few, no step is
+    /// much over the aim (or the least budget's cost, where that is
+    /// more), and a 40 Mpx skin goes in within a bounded number of steps,
+    /// on a quick machine and on a loaded one alike.
+    #[test]
+    fn the_budget_follows_what_the_steps_take() {
+        for (base, per_mpx) in [(0.1, 0.3), (0.5, 1.2), (1.0, 4.0), (2.0, 9.0)] {
+            let mut b = StageBudget::new();
+            let mut left = 40_000_000u64;
+            let mut steps = 0;
+            let mut over = 0;
+            let bound = (StageBudget::AIM_MS * 1.5).max(base + per_mpx * StageBudget::MIN / 1e6);
+            while left > 0 {
+                let put = b.pixels().min(left);
+                left -= put;
+                let ms = base + per_mpx * put as f64 / 1e6;
+                if steps > 3 && ms > bound {
+                    over += 1;
+                }
+                b.step(ms);
+                steps += 1;
+                assert!(steps <= 80, "{base} {per_mpx}: {steps} steps");
+            }
+            assert_eq!(over, 0, "{base} {per_mpx}: {over} steps over");
         }
     }
 

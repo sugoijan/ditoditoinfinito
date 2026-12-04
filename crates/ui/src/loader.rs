@@ -57,12 +57,15 @@ pub const CREEP: f64 = 0.3;
 pub const AHEAD: f64 = 0.04;
 
 /// How long the rule waits for a part.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Bound {
     /// Until it is in (or [`CAP_MS`]).
     Waited,
     /// At most [`BEHIND_CAP_MS`]: then it goes on behind the screens.
     Behind,
+    /// At most this long (ms) after the first frame shown: then it goes
+    /// on behind the screens (the desktop's skin, round DS-A, phase 3).
+    For(f64),
 }
 
 /// One part of the wait as a shell reports it this frame.
@@ -169,6 +172,12 @@ impl Loader {
         }
     }
 
+    /// When the first frame was shown (the clock [`Loader::step`] is
+    /// given).
+    pub fn presented_at(&self) -> Option<f64> {
+        self.presented_at
+    }
+
     /// Whether the first frame was shown.
     pub fn was_presented(&self) -> bool {
         self.presented_at.is_some()
@@ -227,12 +236,14 @@ impl Loader {
         // behind the screens.
         let behind = self.presented_at.is_some_and(|p| now - p >= BEHIND_CAP_MS);
         let capped = self.presented_at.is_some_and(|p| now - p >= CAP_MS);
+        let shown_for = self.presented_at.map(|p| now - p);
         let counts = |p: &Part| {
-            if p.bound == Bound::Behind && behind {
-                p.asked
-            } else {
-                p.done.min(p.asked)
-            }
+            let past = match p.bound {
+                Bound::Waited => false,
+                Bound::Behind => behind,
+                Bound::For(ms) => shown_for.is_some_and(|s| s >= ms),
+            };
+            if past { p.asked } else { p.done.min(p.asked) }
         };
         // What is done, weighted by what each part is expected to take.
         let total = parts
@@ -402,7 +413,11 @@ mod tests {
     /// at its cap, one waited for is waited for until the cap of all.
     #[test]
     fn the_bar_moves_never_back_and_waits_by_bound() {
-        for (bound, cap) in [(Bound::Behind, BEHIND_CAP_MS), (Bound::Waited, CAP_MS)] {
+        for (bound, cap) in [
+            (Bound::Behind, BEHIND_CAP_MS),
+            (Bound::Waited, CAP_MS),
+            (Bound::For(1000.0), 1000.0),
+        ] {
             let mut l = Loader::new(false);
             l.presented(0.0);
             let (mut t, mut last) = (0.0, 0.0f32);

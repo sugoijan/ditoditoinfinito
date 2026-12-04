@@ -7,8 +7,10 @@
 //! and the library's list) waits at most its cap and then goes on
 //! behind the menu, the history taken in after; what is bounded (the
 //! images) is waited for. A window closed under the loader quits at once.
-//! Whatever brought the screens in (everything in, a cap, a play started
-//! at once), the screens after it come in as ever, seen: none is held for
+//! The window left fullscreen is waited for (its restore faked: an
+//! offscreen shell has no window). Whatever brought the screens in
+//! (everything in, a cap, a play started at once), the screens after it
+//! come in as ever, seen: none is held for
 //! a loader that is gone.
 //!
 //! The offscreen shell is given the window's loader
@@ -281,7 +283,40 @@ fn the_loader_waits_for_a_held_step_and_its_bar_keeps_moving() {
     assert!(run.shell.quitting(), "a close under the loader quits");
     hold::release(hold::Step::History);
 
-    // 6. A play asked for at the start (`--play SONG --start`): its
+    // 6. The window left fullscreen, being put back (faked: an offscreen
+    // shell has no window): the screens wait for it under the loader,
+    // the bar moving every frame, and come in once it is in; what comes
+    // after is seen.
+    let mut run = Run::new(&adapter);
+    run.shell.window_restore_for_tests(Some(false));
+    let mut last = 0.0f32;
+    let mut shown_at = None;
+    while run.t < 3.0 {
+        run.step();
+        assert!(run.waiting(), "in at {:.3} under the restore", run.t);
+        if let Some(p) = run.bar() {
+            shown_at.get_or_insert(run.t);
+            if run.t > shown_at.unwrap() + FRAME {
+                assert!(p > last, "standing at {p} at {:.3}", run.t);
+            }
+            assert!(f64::from(p) < boot::SHARE);
+            last = p;
+        }
+    }
+    run.shell.window_restore_for_tests(Some(true));
+    let put_back = run.t;
+    while run.waiting() && run.t < put_back + 2.0 {
+        run.step();
+    }
+    assert!(!run.waiting(), "in once the window was");
+    assert!(
+        run.t - put_back < 0.5,
+        "in {:.3} s after the window",
+        run.t - put_back
+    );
+    run.past_the_menu("after the window's restore");
+
+    // 7. A play asked for at the start (`--play SONG --start`): its
     // frames are its own, so the loader reveals as it starts, the images
     // still held (well before their cap); what comes after the play (its
     // results, quit) is seen, nothing held for the loader that went.

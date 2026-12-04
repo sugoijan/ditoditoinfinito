@@ -250,3 +250,88 @@ fn flapping_occlusion_is_waited_out_and_never_waited_on_forever() {
 fn close_to(a: f64, b: f64) -> bool {
     (a - b).abs() < 0.21
 }
+
+/// The window's transition after a restore that took: over only once the
+/// window shows its new frame again, steady; a refusal or the player's
+/// choice once the window is steady; never past the limit.
+#[test]
+fn the_transition_is_over_once_the_window_shows_its_new_frame() {
+    let small = [2560, 1440];
+    let whole = [3456, 2234];
+    // Took: the style already fullscreen, the window still its old size
+    // and in view (the transition not begun yet): not over.
+    let mut a = Arrival::new(10.0, true, small);
+    assert!(!a.see(&full(), small, 10.0));
+    assert!(!a.see(&full(), small, 10.5), "over before its frame changed");
+    // Occluded through the transition, then shown at the display's size.
+    let hidden = Signals {
+        visible: false,
+        ..full()
+    };
+    assert!(!a.see(&hidden, small, 10.6));
+    assert!(!a.see(&full(), whole, 11.2));
+    assert!(!a.see(&full(), whole, 11.2 + QUIET - 0.01));
+    assert!(a.see(&full(), whole, 11.2 + QUIET));
+
+    // Its frame changed before the restore saw it take (asked before it
+    // was shown): over once it is on its Space and steady.
+    let mut a = Arrival::new(10.0, true, small);
+    let away = Signals {
+        on_space: false,
+        ..full()
+    };
+    assert!(!a.see(&away, whole, 10.0));
+    assert!(!a.see(&away, whole, 11.0), "over off its Space");
+    assert!(!a.see(&full(), whole, 11.4));
+    assert!(a.see(&full(), whole, 11.4 + QUIET));
+
+    // Given up or ended by the player: once the window is steady.
+    let mut a = Arrival::new(10.0, false, small);
+    assert!(!a.see(&settled(), small, 10.0));
+    assert!(a.see(&settled(), small, 10.0 + QUIET));
+
+    // A window that never shows again: over at the limit, at the latest.
+    let mut a = Arrival::new(10.0, true, small);
+    let mut now = 10.0;
+    while !a.see(&hidden, small, now) {
+        let next = a.wake(now);
+        assert!(next > now, "woke for {next} at {now}");
+        now = next;
+        assert!(now <= 10.0 + ARRIVAL_LIMIT + 1e-9, "past the limit: {now}");
+    }
+    assert!(close(now, 10.0 + ARRIVAL_LIMIT), "{now}");
+}
+
+/// Asked before it was shown: its transition (a frame changed, not
+/// settled) is the system's; taken, done; refused, asked again once the
+/// window settles, as a request made later would be.
+#[test]
+fn a_request_made_before_the_window_shows_is_confirmed_as_any() {
+    for _ in 0..3 {
+        let mut r = Restore::new(0.0);
+        r.asked_early(0.0);
+        assert_eq!(r.tries(), 1);
+        let moving = Signals {
+            focused: false,
+            on_space: false,
+            ..settled()
+        };
+        // Its frame changing during the switch is not the player's.
+        assert_eq!(r.frame_changed(&moving, 0.2), Act::Nothing);
+        assert_eq!(r.see(&moving, 0.3), Act::Nothing);
+        assert_eq!(r.see(&full(), 1.1), Act::Took { tries: 1 });
+        assert!(!r.active());
+
+        // Refused: nothing until its wait is over and the window settled.
+        let mut r = Restore::new(0.0);
+        r.asked_early(0.0);
+        let acts = idle(&mut r, moving, 0.0, 2.0);
+        assert!(acts.is_empty(), "{acts:?}");
+        let acts = idle(&mut r, settled(), 2.0, 2.0 + QUIET + POLL);
+        assert_eq!(acts.len(), 1);
+        assert!((2.0 + QUIET..=2.0 + QUIET + POLL).contains(&acts[0].0), "{acts:?}");
+        assert_eq!(acts[0].1, Act::Ask { tries: 2 });
+        // The player's key still wins.
+        assert_eq!(r.toggled(), Act::Stopped(Why::Toggled));
+    }
+}

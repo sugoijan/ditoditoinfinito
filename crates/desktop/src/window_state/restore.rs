@@ -39,6 +39,13 @@ pub const SETTLE_LIMIT: f64 = 5.0;
 /// player's (s).
 pub const TRANSITION: f64 = 1.5;
 
+/// Whether fullscreen is asked for before the window is first shown
+/// ([`Restore::asked_early`]); TESTING ONLY, `DDI_WINDOW_EARLY=0` asks
+/// once it has settled, as before.
+pub fn early_request() -> bool {
+    std::env::var_os("DDI_WINDOW_EARLY").is_none_or(|v| v != "0")
+}
+
 /// What the shell reads of the window each turn.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct Signals {
@@ -129,6 +136,17 @@ impl Restore {
             began: now,
             last: None,
             since: now,
+        }
+    }
+
+    /// The window was asked for fullscreen at `now` before it was first
+    /// shown (round DS-A, phase 3: one transition, straight into its
+    /// fullscreen Space, rather than a desktop Space's and then
+    /// fullscreen's): the first request, confirmed and made again as any
+    /// other, the window's changes meanwhile the system's.
+    pub fn asked_early(&mut self, now: f64) {
+        if self.state == State::Waiting {
+            self.state = State::Asked { tries: 1, at: now };
         }
     }
 
@@ -259,6 +277,79 @@ impl Restore {
             }
             State::GaveUp | State::Done => None,
         }
+    }
+}
+
+/// How long after a restore's end the window's own transition may take
+/// before it is taken as over (s): macOS's into fullscreen takes about
+/// 0.7 s, more on a loaded machine (the maintainer's, 2026-12-04: about
+/// 0.75 s from the request to the window shown again); a window that
+/// never says so does not hold the opening longer (round DS-A, phase 3).
+pub const ARRIVAL_LIMIT: f64 = 2.5;
+
+/// A restore over (it took, was given up, or the player chose otherwise):
+/// whether the window's own transition is over, so that the opening's
+/// loader shows the menu in the window as it will stay (round DS-A,
+/// phase 3, `crate::boot`). Over once the window is in view on the active
+/// Space and nothing of it (in view, Space, fullscreen, its size) changed
+/// for [`QUIET`]; where it took, once its size has changed from the size
+/// it had when the restore ended (the transition's frame, which macOS
+/// gives at its end) too; or [`ARRIVAL_LIMIT`] after the end.
+#[derive(Clone, Debug)]
+pub struct Arrival {
+    ended: f64,
+    took: bool,
+    size: [u32; 2],
+    resized: bool,
+    last: Option<(bool, bool, bool, [u32; 2])>,
+    since: f64,
+}
+
+impl Arrival {
+    /// The restore ended at `now` (`took`: into fullscreen), the window
+    /// made at `size` (its inner size, pixels, before fullscreen: a
+    /// transition that took is over once the window has another, which
+    /// may be before the restore saw it take).
+    pub fn new(now: f64, took: bool, size: [u32; 2]) -> Arrival {
+        Arrival {
+            ended: now,
+            took,
+            size,
+            resized: false,
+            last: None,
+            since: now,
+        }
+    }
+
+    /// Whether the window changed since the last turn (for the start's
+    /// timeline).
+    pub fn changed(&self, s: &Signals, size: [u32; 2]) -> bool {
+        self.last != Some((s.visible, s.on_space, s.fullscreen, size))
+    }
+
+    /// The loop's turn at `now`, the window as `s` and `size`: whether
+    /// its transition is over.
+    pub fn see(&mut self, s: &Signals, size: [u32; 2], now: f64) -> bool {
+        let key = (s.visible, s.on_space, s.fullscreen, size);
+        if self.last != Some(key) {
+            self.last = Some(key);
+            self.since = now;
+        }
+        self.resized |= size != self.size;
+        let steady = s.visible && s.on_space && now - self.since >= QUIET;
+        (steady && (!self.took || self.resized)) || now - self.ended >= ARRIVAL_LIMIT
+    }
+
+    /// When the loop should come back without an event (s).
+    pub fn wake(&self, now: f64) -> f64 {
+        let quiet = self.since + QUIET;
+        let next = if quiet > now {
+            quiet.min(now + POLL)
+        } else {
+            now + POLL
+        };
+        let end = self.ended + ARRIVAL_LIMIT;
+        if end > now { next.min(end) } else { next }
     }
 }
 

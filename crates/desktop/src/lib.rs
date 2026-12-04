@@ -877,7 +877,12 @@ pub fn prepare(args: &[String]) -> Option<Prepared> {
         shell.quit_after = a.parsed("--seconds");
     }
     // The window as it was left, but for a timed run (`window_state`).
-    shell.window_memory = window_state::remembers(a);
+    shell.window_saves = window_state::remembers(a);
+    // TESTING ONLY, `DDI_WINDOW_RESTORE=1`: a timed run (`--seconds`)
+    // opens as the saved window says, fullscreen included, and saves
+    // nothing, so that its timeline includes the restore (round DS-A,
+    // phase 3).
+    shell.window_memory = shell.window_saves || window_state::restore_for_testing();
     // A timed run samples the audio clock every millisecond.
     let probe = shell.quit_after.and_then(|_| {
         let probe = shell.sound.borrow().audio.probe()?;

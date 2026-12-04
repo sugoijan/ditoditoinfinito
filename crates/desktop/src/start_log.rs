@@ -274,17 +274,19 @@ pub fn part<T>(name: &'static str, f: impl FnOnce() -> T) -> T {
 /// The frame or turn (`kind`) that began at `started` is over: logged
 /// with its parts where it took longer than [`LONG_MS`] within the first
 /// [`WINDOW_S`] seconds; its parts forgotten.
-pub fn end(kind: &str, started: Instant) {
+/// Its length (ms; 0 where the timeline is off or its first seconds are
+/// over), for the gaps between frames ([`Gaps`]).
+pub fn end(kind: &str, started: Instant) -> f64 {
     if !on() {
-        return;
+        return 0.0;
     }
     let parts = PARTS.with_borrow_mut(std::mem::take);
     if !in_window() {
-        return;
+        return 0.0;
     }
     let total = started.elapsed().as_secs_f64() * 1000.0;
     if total <= LONG_MS {
-        return;
+        return total;
     }
     let mut shown: Vec<String> = parts
         .iter()
@@ -299,6 +301,146 @@ pub fn end(kind: &str, started: Instant) {
         Instant::now(),
         &format!("long {kind}: {total:.1} ms ({})", shown.join(", ")),
     );
+    total
+}
+
+/// A stretch between frames presented longer than this, in the first
+/// [`WINDOW_S`] seconds, is said with why (round DS-A, phase 3).
+pub const GAP_MS: f64 = 100.0;
+
+/// The gaps between the window's frames presented (round DS-A, phase 3:
+/// one start showed no bar for 860 ms after its first frame, and nothing
+/// said whether frames were drawn): what happened since the last frame
+/// presented, said with the next one where they are more than [`GAP_MS`]
+/// apart. The shell tells it each thing as it happens.
+#[derive(Debug, Default)]
+pub struct Gaps {
+    last: Option<Instant>,
+    /// Frames asked for (`request_redraw`), and frames begun.
+    asked: u32,
+    begun: u32,
+    /// Frames not drawn: the window occluded (winit's); no frame from the
+    /// surface (wgpu's `Occluded`: not shown, or a Space switch); a retry
+    /// waited for.
+    skipped: u32,
+    no_surface: u32,
+    /// The window said occluded meanwhile, and for how long.
+    occluded_since: Option<Instant>,
+    occluded_ms: f64,
+    /// The longest turn of the loop and frame meanwhile (ms), and the
+    /// turns.
+    turn_ms: f64,
+    frame_ms: f64,
+    turns: u32,
+    /// The longest a frame asked for waited to begin (ms; macOS: a
+    /// request is delivered at the run loop's next pass, which a Space's
+    /// switch holds), and the first request's time.
+    waited_ms: f64,
+    asked_at: Option<Instant>,
+}
+
+impl Gaps {
+    pub fn asked(&mut self) {
+        self.asked += 1;
+        self.asked_at.get_or_insert_with(Instant::now);
+    }
+
+    pub fn begun(&mut self) {
+        self.begun += 1;
+        if let Some(at) = self.asked_at.take() {
+            self.waited_ms = self.waited_ms.max(at.elapsed().as_secs_f64() * 1000.0);
+        }
+    }
+
+    pub fn skipped(&mut self) {
+        self.skipped += 1;
+    }
+
+    pub fn no_surface(&mut self) {
+        self.no_surface += 1;
+    }
+
+    /// The window was said occluded (`true`) or shown.
+    pub fn occluded(&mut self, yes: bool) {
+        if yes {
+            self.occluded_since.get_or_insert_with(Instant::now);
+        } else if let Some(since) = self.occluded_since.take() {
+            self.occluded_ms += since.elapsed().as_secs_f64() * 1000.0;
+        }
+    }
+
+    pub fn turn(&mut self, ms: f64) {
+        self.turn_ms = self.turn_ms.max(ms);
+        self.turns += 1;
+    }
+
+    pub fn frame(&mut self, ms: f64) {
+        self.frame_ms = self.frame_ms.max(ms);
+    }
+
+    /// A frame was presented now: the gap since the last said where it
+    /// was long, in the first seconds.
+    pub fn presented(&mut self) {
+        let now = Instant::now();
+        let last = self.last.replace(now);
+        let mut occluded_ms = self.occluded_ms;
+        if let Some(since) = self.occluded_since {
+            occluded_ms += now.duration_since(since).as_secs_f64() * 1000.0;
+            self.occluded_since = Some(now);
+        }
+        let seen = std::mem::take(self);
+        self.last = Some(now);
+        self.occluded_since = seen.occluded_since;
+        let Some(last) = last else {
+            return;
+        };
+        let gap = now.duration_since(last).as_secs_f64() * 1000.0;
+        if gap <= GAP_MS || !in_window() {
+            return;
+        }
+        let mut why = Vec::new();
+        if occluded_ms >= 1.0 {
+            why.push(format!(
+                "the window occluded {occluded_ms:.0} ms ({} frames not drawn)",
+                seen.skipped
+            ));
+        } else if seen.skipped > 0 {
+            why.push(format!("{} frames not drawn: the window occluded", seen.skipped));
+        }
+        if seen.no_surface > 0 {
+            why.push(format!(
+                "no frame from the surface {} times (the window not on screen: a Space switch, hidden)",
+                seen.no_surface
+            ));
+        }
+        if seen.asked == 0 {
+            why.push("no frame asked for".to_string());
+        } else if seen.begun + 1 < seen.asked {
+            why.push(format!(
+                "{} frames asked for, {} begun (asked and not delivered)",
+                seen.asked, seen.begun
+            ));
+        } else {
+            why.push(format!("{} frames asked for, {} begun", seen.asked, seen.begun));
+        }
+        if seen.waited_ms > LONG_MS {
+            why.push(format!(
+                "a frame asked for waited {:.0} ms to begin (the system held its request)",
+                seen.waited_ms
+            ));
+        }
+        why.push(format!("{} turns of the loop", seen.turns));
+        if seen.turn_ms > LONG_MS || seen.frame_ms > LONG_MS {
+            why.push(format!(
+                "the window's thread busy: longest turn {:.0} ms, longest frame {:.0} ms (said above)",
+                seen.turn_ms, seen.frame_ms
+            ));
+        }
+        line(
+            now,
+            &format!("no frame presented for {gap:.0} ms: {}", why.join("; ")),
+        );
+    }
 }
 
 /// How long ago the process started, as the system says (`None` where it

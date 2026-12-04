@@ -82,6 +82,12 @@ pub struct Field {
     /// DS-A: put on at once it took 18 to 41 ms of a frame, under the
     /// loader too).
     staging: Option<ddi_shell::stage::StagedSkin<crate::play::view::Rgba>>,
+    /// How much of it a frame puts on, following what its steps take
+    /// (round DS-A, phase 3).
+    budget: ddi_shell::stage::StageBudget,
+    /// Its steps so far: their time, their count, when the first began
+    /// (for the start's timeline).
+    staged: (f64, u32, Option<Instant>),
 }
 
 /// When the preview's renderer is made (round DS-A). Its pipelines took
@@ -119,6 +125,8 @@ impl Default for Field {
             start: Instant::now(),
             making: Making::AtOnce,
             staging: None,
+            budget: Default::default(),
+            staged: (0.0, 0, None),
         }
     }
 }
@@ -314,9 +322,26 @@ impl Field {
         preview.set_receptors(self.receptors.clone());
         if let Some(staged) = &mut self.staging {
             // The skin being put on: its next textures.
-            if part("field preview: its skin put on (a step)", || {
-                staged.step(preview, device, queue, ddi_shell::stills::STAGE_PIXELS)
-            }) {
+            let budget = self.budget.pixels();
+            let began = Instant::now();
+            let done = part("field preview: its skin put on (a step)", || {
+                staged.step(preview, device, queue, budget)
+            });
+            let ms = began.elapsed().as_secs_f64() * 1000.0;
+            self.budget.step(ms);
+            self.staged.0 += ms;
+            self.staged.1 += 1;
+            let first = *self.staged.2.get_or_insert(began);
+            if done {
+                if crate::start_log::early() {
+                    crate::start_log::mark(&format!(
+                        "the preview's skin put on: {:.1} ms in {} steps, over {:.0} ms",
+                        self.staged.0,
+                        self.staged.1,
+                        first.elapsed().as_secs_f64() * 1000.0
+                    ));
+                }
+                self.staged = (0.0, 0, None);
                 self.staging = None;
             }
             return;

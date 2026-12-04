@@ -684,7 +684,11 @@ impl Read {
             .map_or(1, |n| n.get())
             .clamp(1, 8)
             .min(admitted.len());
-        let mut decoded: Vec<_> = std::thread::scope(|scope| {
+        let drawn = format!(
+            "skin {owner}: its {} images read, drawn and hashed on {threads} threads",
+            admitted.len()
+        );
+        let mut decoded: Vec<_> = crate::start_log::span(&drawn, || std::thread::scope(|scope| {
             let workers: Vec<_> = (0..threads)
                 .map(|_| {
                     scope.spawn(|| {
@@ -718,7 +722,7 @@ impl Read {
                 .into_iter()
                 .flat_map(|w| w.join().unwrap_or_default())
                 .collect()
-        });
+        }));
         decoded.sort_by_key(|(n, _, _)| *n);
         for (n, hash, result) in decoded {
             let (i, path, _, at) = &admitted[n];
@@ -770,15 +774,27 @@ pub const BUILD_TURN: Duration = Duration::from_millis(6);
 /// second pass gives the loop its turn every `ddi_noteskin::lua::LOAD_TURN`
 /// or `LOAD_SLICE` fuel, and a poll runs for about [`BUILD_TURN`], so a
 /// skin, however its Lua behaves, never holds the window for longer.
-pub struct Building(Pin<Box<dyn Future<Output = Option<Prepared>>>>);
+pub struct Building(
+    Pin<Box<dyn Future<Output = Option<Prepared>>>>,
+    /// The window's thread's time in it, its polls, and when it began
+    /// (for the start's timeline).
+    Duration,
+    u32,
+    Instant,
+);
 
 impl Building {
     pub fn new(r: Read, layout: &Layout) -> Building {
         let layout = layout.clone();
-        Building(Box::pin(async move {
-            let mut pause = host_turn;
-            build_in(r, &layout, Some(&mut pause)).await
-        }))
+        Building(
+            Box::pin(async move {
+                let mut pause = host_turn;
+                build_in(r, &layout, Some(&mut pause)).await
+            }),
+            Duration::ZERO,
+            0,
+            Instant::now(),
+        )
     }
 
     /// Makes it on for about [`BUILD_TURN`]: the skin once made (`None`
@@ -786,10 +802,25 @@ impl Building {
     pub fn poll(&mut self) -> Option<Option<Prepared>> {
         let started = Instant::now();
         let mut cx = Context::from_waker(Waker::noop());
+        self.2 += 1;
         loop {
             match self.0.as_mut().poll(&mut cx) {
-                Poll::Ready(p) => return Some(p),
-                Poll::Pending if started.elapsed() >= BUILD_TURN => return None,
+                Poll::Ready(p) => {
+                    self.1 += started.elapsed();
+                    if crate::start_log::early() {
+                        crate::start_log::mark(&format!(
+                            "a skin made on the window's thread: {:.1} ms in {} turns, over {:.0} ms",
+                            self.1.as_secs_f64() * 1000.0,
+                            self.2,
+                            self.3.elapsed().as_secs_f64() * 1000.0
+                        ));
+                    }
+                    return Some(p);
+                }
+                Poll::Pending if started.elapsed() >= BUILD_TURN => {
+                    self.1 += started.elapsed();
+                    return None;
+                }
                 Poll::Pending => {}
             }
         }
@@ -1069,7 +1100,9 @@ impl Reading {
                 let skins = crate::library::noteskins::all(&folders);
                 let r = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
                     let (key, env) = pick(&skins)?;
-                    read(&key, &layout, env, &skins)
+                    crate::start_log::span(&format!("skin {key} read on its thread"), || {
+                        read(&key, &layout, env, &skins)
+                    })
                 }))
                 .unwrap_or_else(|panic| {
                     let why = panic

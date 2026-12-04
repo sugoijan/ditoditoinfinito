@@ -342,7 +342,47 @@ pub struct Shell {
     unshown_since: Option<Instant>,
     /// The loader's preloading started (`step_loader`).
     preloading: bool,
+    /// The window as it was left, for the loader (round DS-A, phase 3):
+    /// in, fullscreen being put back, or its transition under way.
+    arrival: Arrived,
+    /// The restore's last act was that it took.
+    restore_took: bool,
+    /// Fullscreen was to be put back at the start.
+    restore_wanted: bool,
+    /// The window's inner size as it was made (pixels).
+    made_size: [u32; 2],
+    /// The window's state is saved as it changes (`window_memory`'s
+    /// runs, but for `DDI_WINDOW_RESTORE=1`'s, TESTING ONLY).
+    pub window_saves: bool,
+    /// TESTS ONLY: the window's restore as the loader sees it (`Some`:
+    /// wanted, and whether it is in), for an offscreen shell.
+    window_for_tests: Option<bool>,
+    /// The skin readied behind the menu: its time measured once in, from
+    /// the first frame shown (ms on the loader's clock).
+    skin_watch: Option<f64>,
+    /// When the importer's catalog is read (ms on the loader's clock): a
+    /// while after the reveal, with no play on (round DS-A, phase 3).
+    importer_at: Option<f64>,
+    /// The gaps between frames presented, for the start's timeline.
+    gaps: crate::start_log::Gaps,
 }
+
+/// The window as it was left, as the loader waits for it (round DS-A,
+/// phase 3, `crate::boot`).
+#[derive(Debug)]
+enum Arrived {
+    /// Nothing to wait for: windowed, put back, or not remembered.
+    In,
+    /// Fullscreen being put back (`Shell::restore`).
+    Restoring,
+    /// The restore over, the window's own transition under way.
+    Settling(window_state::restore::Arrival),
+}
+
+/// How long after the reveal the importer's catalog waits (ms): the
+/// bundle's hash and its helper (a second each on the maintainer's
+/// machine) after the menu's first seconds, not on its first frames.
+const IMPORTER_AFTER_MS: f64 = 3000.0;
 
 impl Shell {
     pub fn new() -> Shell {
@@ -516,6 +556,15 @@ impl Shell {
             under_loader: Default::default(),
             unshown_since: None,
             preloading: false,
+            arrival: Arrived::In,
+            restore_took: false,
+            restore_wanted: false,
+            made_size: [0, 0],
+            window_saves: false,
+            window_for_tests: None,
+            skin_watch: None,
+            importer_at: None,
+            gaps: Default::default(),
             sound,
             input,
             songs,
@@ -553,6 +602,11 @@ impl Shell {
         let primary = event_loop
             .primary_monitor()
             .and_then(|p| monitors.iter().position(|m| *m == p));
+        if !self.window_memory {
+            crate::start_log::mark(
+                "the window as it was left: not read (a timed run; DDI_WINDOW_RESTORE=1 reads it, TESTING ONLY)",
+            );
+        }
         let read = self
             .window_memory
             .then(|| {
@@ -586,11 +640,32 @@ impl Shell {
                 // otherwise: a restore refused is tried again next time.
                 writes.want_fullscreen(made.fullscreen_on.clone());
                 self.restore = Some(window_state::restore::Restore::new(crate::clock::now().0));
+                self.arrival = Arrived::Restoring;
+                self.restore_wanted = true;
                 self.restore_on = placement
                     .fullscreen
                     .flatten()
                     .and_then(|i| monitors.get(i).cloned());
             }
+            crate::start_log::mark(&format!(
+                "the window as it was left: {}{}",
+                if made.fullscreen {
+                    if cfg!(target_os = "macos") {
+                        "fullscreen, put back (the loader waits for it)"
+                    } else {
+                        "fullscreen, made so from the start"
+                    }
+                } else if placement.maximized {
+                    "maximized, in at once"
+                } else {
+                    "windowed, in at once"
+                },
+                if self.window_saves {
+                    ""
+                } else {
+                    " (TESTING ONLY, DDI_WINDOW_RESTORE=1: read for this run, nothing saved)"
+                }
+            ));
             self.window_writes = Some(writes);
             window_log(|| {
                 let shown: Vec<String> = displays
@@ -704,6 +779,7 @@ impl Shell {
                 window_said(&window)
             )
         });
+        self.made_size = window.inner_size().into();
         // The theme's ground from the window's first pixel (`crate::boot`).
         if let Some((_, look)) = &self.theme {
             use ddi_ui::look::Look;
@@ -712,6 +788,26 @@ impl Shell {
                 let animate = !show_after || std::env::var_os("DDI_WINDOW_ZOOM").is_some();
                 window_os::ground(&window, [c[0], c[1], c[2]], animate);
             }
+        }
+        // Fullscreen put back: asked for before the window is first
+        // ordered front, so that it opens straight into its fullscreen
+        // Space (one transition) rather than on a desktop Space and then
+        // into fullscreen (round DS-A, phase 3). Its frame is the saved
+        // one, which leaving fullscreen goes back to; a refusal is seen by
+        // the window's own state and asked again (`window_state::restore`).
+        // TESTING ONLY, `DDI_WINDOW_EARLY=0`: asked once the window has
+        // settled, as round WN2 did.
+        if show_after
+            && window_state::restore::early_request()
+            && let Some(r) = &mut self.restore
+        {
+            let how = window_os::enter_fullscreen(&window, self.restore_on.clone());
+            r.asked_early(crate::clock::now().0);
+            window_log(|| format!("asked for fullscreen before it is shown ({how:?})"));
+            crate::start_log::mark(&format!(
+                "the window's restore: fullscreen asked for before the window is shown ({how:?}): {}",
+                window_os::state(&window)
+            ));
         }
         if show_after {
             window.set_visible(true);
@@ -950,6 +1046,14 @@ impl Shell {
         }
     }
 
+    /// The window's state put back by the player (the fullscreen key,
+    /// or a frame of their own): the loader goes on.
+    fn restore_ended_by_player(&mut self) {
+        if matches!(self.arrival, Arrived::Restoring) {
+            self.restore_over(crate::clock::now().0);
+        }
+    }
+
     /// What the restore reads of the window this turn.
     fn signals_of(&self, w: &Window) -> window_state::restore::Signals {
         window_state::restore::Signals {
@@ -967,24 +1071,78 @@ impl Shell {
         let w = self.window().map(|s| s.window.clone())?;
         let signals = self.signals_of(&w);
         let now = crate::clock::now().0;
-        let r = self.restore.as_mut()?;
-        let act = r.see(&signals, now);
-        let wake = r.wake(now);
-        if act == window_state::restore::Act::Nothing {
-            // What it waits on, each time that changes.
-            if self.restore_logged != Some(signals) {
-                self.restore_logged = Some(signals);
-                window_log(|| format!("restore waits ({signals:?}): {}", window_said(&w)));
+        let mut wake = None;
+        if let Some(r) = self.restore.as_mut() {
+            let act = r.see(&signals, now);
+            wake = r.wake(now);
+            if act == window_state::restore::Act::Nothing {
+                // What it waits on, each time that changes.
+                if self.restore_logged != Some(signals) {
+                    self.restore_logged = Some(signals);
+                    window_log(|| format!("restore waits ({signals:?}): {}", window_said(&w)));
+                    crate::start_log::mark(&format!(
+                        "the window's restore waits: {}",
+                        said_signals(&signals)
+                    ));
+                }
+            } else {
+                window_log(|| format!("restore {act:?} ({signals:?})"));
+                self.restore_did(act, &w);
             }
-        } else {
-            window_log(|| format!("restore {act:?} ({signals:?})"));
-            self.restore_did(act, &w);
+            if self.restore.as_ref().is_some_and(|r| !r.active()) {
+                self.restore = None;
+            }
         }
-        if self.restore.as_ref().is_some_and(|r| !r.active()) {
-            self.restore = None;
+        // The restore over: the window's own transition, then the window
+        // as it was left is in (`crate::boot`).
+        if matches!(self.arrival, Arrived::Restoring)
+            && self.restore.as_ref().is_none_or(|r| !r.asking())
+        {
+            self.restore_over(now);
+        }
+        if let Arrived::Settling(a) = &mut self.arrival {
+            let size: [u32; 2] = w.inner_size().into();
+            if a.changed(&signals, size) {
+                crate::start_log::mark(&format!(
+                    "the window's transition: {}, {}×{}",
+                    said_signals(&signals),
+                    size[0],
+                    size[1]
+                ));
+            }
+            if a.see(&signals, size, now) {
+                self.arrival = Arrived::In;
+                crate::start_log::mark(&format!(
+                    "the window as it was left: in ({})",
+                    said_signals(&signals)
+                ));
+            } else {
+                let at = a.wake(now);
+                wake = Some(wake.map_or(at, |w: f64| w.min(at)));
+            }
         }
         let at = wake?;
         crate::clock::epoch().checked_add(std::time::Duration::try_from_secs_f64(at).ok()?)
+    }
+
+    /// The restore asks no more: on macOS the window's transition waited
+    /// for (`window_state::restore::Arrival`), elsewhere in at once.
+    fn restore_over(&mut self, now: f64) {
+        if cfg!(target_os = "macos") {
+            crate::start_log::mark(if self.restore_took {
+                "the window's restore took: its transition into fullscreen waited for"
+            } else {
+                "the window's restore asks no more: the window waited for to settle"
+            });
+            self.arrival = Arrived::Settling(window_state::restore::Arrival::new(
+                now,
+                self.restore_took,
+                self.made_size,
+            ));
+        } else {
+            self.arrival = Arrived::In;
+            crate::start_log::mark("the window as it was left: in");
+        }
     }
 
     /// What the restore decided, done.
@@ -1001,20 +1159,36 @@ impl Shell {
                         window_said(w)
                     )
                 });
+                crate::start_log::mark(&format!(
+                    "the window's restore: fullscreen asked for (try {tries}, {how:?}; {})",
+                    said_signals(&self.signals_of(w))
+                ));
             }
-            Act::Took { .. } => {
+            Act::Took { tries } => {
+                self.restore_took = true;
+                crate::start_log::mark(&format!(
+                    "the window's restore: fullscreen took (after {tries} requests)"
+                ));
                 if let Some(writes) = &mut self.window_writes {
                     writes.released(now);
                 }
             }
             Act::Stopped(Why::Toggled | Why::Frame) => {
                 window_log(|| format!("restore stopped by the player ({act:?})"));
+                crate::start_log::mark(&format!(
+                    "the window's restore: ended by the player ({act:?})"
+                ));
                 if let Some(writes) = &mut self.window_writes {
                     writes.released(now);
                 }
             }
             // Fullscreen still what was left: kept as wanted.
-            Act::GaveUp { .. } | Act::Stopped(Why::Play) => {}
+            Act::GaveUp { tries } => crate::start_log::mark(&format!(
+                "the window's restore: given up after {tries} requests refused (fullscreen kept as wanted)"
+            )),
+            Act::Stopped(Why::Play) => {
+                crate::start_log::mark("the window's restore: stopped for a play");
+            }
         }
     }
 
@@ -1024,7 +1198,11 @@ impl Shell {
         let writes = self.window_writes.as_mut()?;
         let now = crate::clock::now().0;
         let due = if last { writes.last() } else { writes.due(now) };
-        if let Some(state) = &due {
+        if let Some(state) = &due
+            && !self.window_saves
+        {
+            window_log(|| format!("not saved (DDI_WINDOW_RESTORE=1, TESTING ONLY): {state:?}"));
+        } else if let Some(state) = &due {
             window_log(|| format!("saved{}: {state:?}", if last { " at quit" } else { "" }));
             if let Err(e) = ddi_platform::storage::save(
                 ddi_platform::storage::Area::Local,
@@ -1052,6 +1230,7 @@ impl Shell {
             let act = r.toggled();
             self.restore_did(act, &w);
             self.restore = None;
+            self.restore_ended_by_player();
         }
         if window_os::is_fullscreen(&w) {
             w.set_fullscreen(None);
@@ -1356,6 +1535,7 @@ impl Shell {
             s.window.request_redraw();
             self.pending = true;
             self.asked += 1;
+            self.gaps.asked();
         }
     }
 
@@ -1376,6 +1556,10 @@ impl Shell {
             skin: self.preloading && gpu.field.ready(),
             history: !crate::history::reading(),
             library: self.songs.as_ref().is_none_or(|s| s.has_list()),
+            window_wanted: self.window_for_tests.is_some() || self.restore_wanted,
+            window: self
+                .window_for_tests
+                .unwrap_or(matches!(self.arrival, Arrived::In)),
             playing: self.play.playing(),
         };
         let Some(loader) = self.loader.as_mut() else {
@@ -1424,14 +1608,17 @@ impl Shell {
             crate::start_log::mark(&if report.all_in() {
                 "screens come in: everything in".to_string()
             } else {
-                format!("screens come in: a cap or a play ({report:?})")
+                format!("screens come in: a bound, a cap or a play ({report:?})")
             });
             self.ui.reveal();
             measured.save();
-            // What competes with the start, after it.
-            if let Some(songs) = &self.songs {
-                songs.start_importer();
+            // The skin readied behind the menu: its time measured once in.
+            if !loader.skin_measured() {
+                self.skin_watch = loader.presented_at();
             }
+            // What competes with the start, after it: a while after the
+            // reveal (`Shell::after_loader`).
+            self.importer_at = Some(now + IMPORTER_AFTER_MS);
         }
         if frame.done {
             self.loader = None;
@@ -1439,17 +1626,52 @@ impl Shell {
         }
     }
 
+    /// After the loader's reveal (`now`, ms on its clock): the skin's time
+    /// measured once it is in, for the next start (`boot::SKIN_WAIT_MS`),
+    /// and the importer's catalog read once its while has passed, never
+    /// over a play.
+    /// When it wants the loop again.
+    fn after_loader(&mut self) -> Option<Instant> {
+        if self.loader.is_some() {
+            return None;
+        }
+        let now = self.start.elapsed().as_secs_f64() * 1000.0;
+        let skin = self
+            .target
+            .as_ref()
+            .is_some_and(|t| t.gpu().field.ready());
+        if let Some(from) = self.skin_watch
+            && skin
+        {
+            self.skin_watch = None;
+            crate::start_log::mark("the settings' skin in, behind the menu");
+            crate::boot::remember_skin(now - from);
+        }
+        if self.importer_at.is_some_and(|at| now >= at) && !self.play.playing() {
+            self.importer_at = None;
+            crate::start_log::mark("the importer's catalog started (a while after the reveal)");
+            if let Some(songs) = &self.songs {
+                songs.start_importer();
+            }
+        }
+        let at = self.importer_at?;
+        Some(self.start + std::time::Duration::from_secs_f64(at.max(now) / 1000.0))
+    }
+
     fn redraw(&mut self) {
         let started = Instant::now();
         self.redraw_inner();
-        crate::start_log::end("frame", started);
+        let ms = crate::start_log::end("frame", started);
+        self.gaps.frame(ms);
         self.note_start();
     }
 
     fn redraw_inner(&mut self) {
         self.pending = false;
+        self.gaps.begun();
         if self.occluded {
             self.occluded_skips += 1;
+            self.gaps.skipped();
             return;
         }
         let now = Instant::now();
@@ -1493,6 +1715,7 @@ impl Shell {
             // looked at again soon; the pacing's report starts with the
             // first frame presented.
             wgpu::CurrentSurfaceTexture::Occluded => {
+                self.gaps.no_surface();
                 if crate::start_log::early() && self.frames == 0 {
                     crate::start_log::once(
                         "no frame from the surface yet (the window not shown): its first frame \
@@ -1635,6 +1858,7 @@ impl Shell {
         s.window.pre_present_notify();
         let present = crate::clock::now().0;
         crate::start_log::part("present", || s.gpu.queue.present(frame));
+        self.gaps.presented();
         if let Some(l) = &mut self.loader
             && !l.was_presented()
         {
@@ -1687,14 +1911,14 @@ impl Shell {
             crate::start_log::part("library's news", || songs.poll(&mut self.ui));
             // `--edit`: the editor once the library has the song.
             if let Some((env, _)) = &self.theme
-                && let Some((id, chart)) = songs.edit_ready()
+                && let Some((id, chart)) = crate::start_log::part("editor asked", || songs.edit_ready())
             {
                 match crate::editor::screen(env, songs, &id, chart) {
                     Ok(screen) => self.ui.push(screen),
                     Err(e) => eprintln!("--edit {id}: {e}"),
                 }
             }
-            let invalidated = crate::library::take_invalidated_previews();
+            let invalidated = crate::start_log::part("previews", crate::library::take_invalidated_previews);
             if !invalidated.is_empty() {
                 self.sound.borrow_mut().invalidate(&invalidated);
             }
@@ -1721,7 +1945,7 @@ impl Shell {
             if let Some(c) = songs.warm.borrow_mut().take()
                 && let Some(t) = &mut self.target
             {
-                t.gpu_mut().field.warm(&c);
+                crate::start_log::part("skin readied ahead", || t.gpu_mut().field.warm(&c));
             }
         }
         // The controllers' news (their thread woke the loop): a play's
@@ -1758,7 +1982,7 @@ impl Shell {
         let mut studio_at = None;
         let studio = self.songs.as_ref().and_then(|s| s.studio.borrow().clone());
         if let Some(studio) = studio {
-            let (requests, at) = studio.poll(&mut self.ui);
+            let (requests, at) = crate::start_log::part("studio", || studio.poll(&mut self.ui));
             self.run(requests);
             studio_at = at;
             if studio.left()
@@ -2271,11 +2495,24 @@ impl ApplicationHandler for Shell {
             }
             WindowEvent::Occluded(o) => {
                 window_log(|| format!("occluded {o}"));
-                crate::start_log::once(if o {
-                    "window occluded"
+                self.gaps.occluded(o);
+                if self.frames > 0 {
+                    // Each change once frames are drawn (a Space switch,
+                    // fullscreen's transition).
+                    if crate::start_log::early() {
+                        crate::start_log::mark(if o {
+                            "window occluded"
+                        } else {
+                            "window shown again"
+                        });
+                    }
                 } else {
-                    "window shown (not occluded)"
-                });
+                    crate::start_log::once(if o {
+                        "window occluded"
+                    } else {
+                        "window shown (not occluded)"
+                    });
+                }
                 // A play stops when its window stays hidden, as the web's
                 // does with its page (its frames stop); a moment hidden
                 // (a fullscreen Space's transition) does not stop it.
@@ -2523,7 +2760,8 @@ impl ApplicationHandler for Shell {
             }
         }
         self.turn(event_loop);
-        crate::start_log::end("turn of the loop", started);
+        let ms = crate::start_log::end("turn of the loop", started);
+        self.gaps.turn(ms);
         self.note_start();
     }
 }
@@ -2532,12 +2770,15 @@ impl Shell {
     /// A turn of the loop, between its events and its sleep
     /// ([`ApplicationHandler::about_to_wait`]).
     fn turn(&mut self, event_loop: &ActiveEventLoop) {
-        crate::app_menu::follow_language();
-        // The app menu's Settings… (⌘,): enabled where the screen up may
-        // open them, carried out as the screen's own button would (asked
-        // only where there is an app menu).
-        #[cfg(target_os = "macos")]
-        crate::app_menu::settings_enabled(self.ui.settings_available());
+        use crate::start_log::part;
+        part("app menu", || {
+            crate::app_menu::follow_language();
+            // The app menu's Settings… (⌘,): enabled where the screen up
+            // may open them, carried out as the screen's own button would
+            // (asked only where there is an app menu).
+            #[cfg(target_os = "macos")]
+            crate::app_menu::settings_enabled(self.ui.settings_available());
+        });
         if crate::app_menu::settings_asked() && self.ui.open_settings(true) {
             let out = self.ui.take_requests();
             self.run(out);
@@ -2557,7 +2798,7 @@ impl Shell {
             self.lose_device_after = None;
             self.lose_device();
         }
-        self.recover_device();
+        part("device polled", || self.recover_device());
         let wake = match self.poll_once() {
             Polled::Exit => {
                 self.exit(event_loop);
@@ -2610,12 +2851,14 @@ impl Shell {
         let leaving_at = crate::online::drive_leaving()
             .then(|| Instant::now() + std::time::Duration::from_millis(100));
         let window_at = crate::start_log::part("window's place kept", || self.write_window(false));
-        let restore_at = self.drive_restore();
+        let restore_at = part("window's restore", || self.drive_restore());
+        let after_at = crate::start_log::part("after the loader", || self.after_loader());
         if let Some(at) = wake
             .into_iter()
             .chain(watch_at)
             .chain(window_at)
             .chain(restore_at)
+            .chain(after_at)
             .chain(sound_at)
             .chain(rework_at)
             .chain(leaving_at)
@@ -2627,13 +2870,15 @@ impl Shell {
                 _ => event_loop.set_control_flow(ControlFlow::WaitUntil(at)),
             }
         }
-        self.loaded |= self.window_mut().is_some_and(|s| s.gpu.images_ready());
-        let field = self.window().is_some_and(|s| {
-            s.gpu.field.animating()
-                || s.gpu.stills_pending()
-                || s.gpu.movie.busy()
-                || s.gpu.editor.busy()
-        }) || self.play.playing();
+        let field = part("frames wanted", || {
+            self.loaded |= self.window_mut().is_some_and(|s| s.gpu.images_ready());
+            self.window().is_some_and(|s| {
+                s.gpu.field.animating()
+                    || s.gpu.stills_pending()
+                    || s.gpu.movie.busy()
+                    || s.gpu.editor.busy()
+            }) || self.play.playing()
+        });
         if self.play.playing() && !self.occluded {
             match self.pace() {
                 // Blocking frames come one after another (each waits for
@@ -2689,9 +2934,9 @@ impl Shell {
         if self.occluded || !(self.ui.needs_redraw() || self.loaded || field) {
             // Idle: the next frame starts its clock afresh.
             self.last = None;
-            self.wake_ui(event_loop);
+            part("screens' wake", || self.wake_ui(event_loop));
         }
-        self.ask();
+        part("frame asked for", || self.ask());
     }
 }
 
@@ -2910,6 +3155,18 @@ fn window_log(line: impl FnOnce() -> String) {
 }
 
 /// What the window says of its fullscreen, its Space and its frame.
+/// The restore's signals in words, for the start's timeline.
+fn said_signals(s: &window_state::restore::Signals) -> String {
+    format!(
+        "focused {}, in view {}, on the active Space {}, fullscreen {}{}",
+        s.focused,
+        s.visible,
+        s.on_space,
+        s.fullscreen,
+        if s.playing { ", a play on" } else { "" }
+    )
+}
+
 fn window_said(w: &Window) -> String {
     format!(
         "fullscreen {} (winit {:?}), on the active Space {}, maximized {}, minimized {:?}, inner {:?}, outer {:?}",
@@ -3188,6 +3445,13 @@ impl Shell {
         if let Some(t) = self.target.as_mut() {
             t.gpu_mut().field.hold();
         }
+    }
+
+    /// TESTS ONLY: the window's restore as the loader sees it, for an
+    /// offscreen shell (which has no window to restore): `Some(in)`, a
+    /// restore wanted and whether it is over, its transition too.
+    pub fn window_restore_for_tests(&mut self, state: Option<bool>) {
+        self.window_for_tests = state;
     }
 
     /// TESTS ONLY: the loader's state (`None`: gone): whether it waits

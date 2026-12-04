@@ -688,6 +688,15 @@ pub fn remembers(a: crate::args::Args) -> bool {
     !a.has("--seconds")
 }
 
+/// TESTING ONLY, `DDI_WINDOW_RESTORE=1`: a run that does not remember the
+/// window ([`remembers`]: a timed one) opens as the saved state says all
+/// the same, fullscreen put back as for a player, and saves nothing: a
+/// timed start that includes the restore (round DS-A, phase 3). Beside
+/// `DDI_WINDOW_PLAIN` and `DDI_WINDOW_LOG`.
+pub fn restore_for_testing() -> bool {
+    std::env::var_os("DDI_WINDOW_RESTORE").is_some_and(|v| v == "1")
+}
+
 /// The key that enters and leaves fullscreen where the system has a
 /// usual one: ⌃⌘F on macOS (Apple's, the Window menu's Enter Full
 /// Screen), F11 on Windows and Linux (as browsers and file managers
