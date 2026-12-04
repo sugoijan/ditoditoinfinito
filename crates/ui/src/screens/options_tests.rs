@@ -3995,16 +3995,77 @@ fn a_known_devices_dial_forgets_it() {
     assert!(r.state.borrow().option_rows.iter().any(|id| id == "profile.display.0"));
 }
 
-/// The Default offsets' dials have nothing to forget.
+/// A default offset's dial has Forget (round PX-J) where the game knows
+/// devices of its kind: every one of them forgotten, so that each plays
+/// on the default, the devices of the other kind and the defaults kept,
+/// the default's value unchanged; Back forgets nothing; with none known,
+/// no Forget.
 #[test]
-fn the_default_offsets_have_no_forget() {
-    let mut r = rig([1280.0, 720.0], DESIGN);
-    r.section("Sound");
-    r.row("audio_offset");
-    r.h.key("Enter", "Enter");
-    r.h.run(0.2);
-    assert!(dial(&r).is_some());
-    assert!(r.h.ui.visible_bounds("Action").is_none());
+fn a_default_offsets_dial_forgets_the_devices_of_its_kind() {
+    use crate::state::settings::OffsetProfile;
+    let known = |id: &str| OffsetProfile {
+        id: id.into(),
+        label: id.into(),
+        facts: Some(ddi_platform::DeviceFacts::Described(id.into())),
+        offset: 0.012,
+        calibrated: true,
+        last_seen: 0.0,
+    };
+    for (row, kind) in [("audio_offset", "audio"), ("visual_offset", "display")] {
+        let settings = Settings {
+            level: Level::Advanced,
+            audio_profiles: vec![known("audio:a"), known("audio:b")],
+            display_profiles: vec![known("display:a"), known("display:b")],
+            audio_offset: 0.02,
+            visual_offset: -0.01,
+            ..Settings::default()
+        };
+        let mut r = rig_stored([1280.0, 720.0], DESIGN, settings, None);
+        r.h.key("Enter", "Enter");
+        r.h.run(0.3);
+        r.section("Sound");
+        r.row(row);
+        r.h.key("Enter", "Enter");
+        r.h.run(0.2);
+        assert!(dial(&r).is_some(), "{row}");
+        assert!(r.h.ui.visible_bounds("Action").is_some(), "{row}: its Forget shows");
+        let line = r.h.texts().join(" ");
+        let devices = if kind == "audio" { "2 sound outputs" } else { "2 displays" };
+        assert!(line.contains(devices), "{row}: {line}");
+        // Back: nothing forgotten.
+        r.h.key("Escape", "Escape");
+        r.h.run(0.3);
+        assert!(dial(&r).is_none());
+        assert_eq!(r.model.borrow().settings.audio_profiles.len(), 2);
+        assert_eq!(r.model.borrow().settings.display_profiles.len(), 2);
+        // Up from the track to Forget, then Enter.
+        r.h.key("Enter", "Enter");
+        r.h.run(0.2);
+        r.h.key("ArrowUp", "ArrowUp");
+        assert_eq!(r.h.ui.focused(), Some("Action"));
+        r.h.key("Enter", "Enter");
+        r.h.run(0.3);
+        assert!(dial(&r).is_none(), "{row}: closed");
+        let m = r.model.borrow();
+        let (gone, kept) = if kind == "audio" {
+            (&m.settings.audio_profiles, &m.settings.display_profiles)
+        } else {
+            (&m.settings.display_profiles, &m.settings.audio_profiles)
+        };
+        assert!(gone.is_empty(), "{row}");
+        assert_eq!(kept.len(), 2, "{row}: the other kind kept");
+        assert_eq!((m.settings.audio_offset, m.settings.visual_offset), (0.02, -0.01));
+        drop(m);
+        assert_eq!(Settings::load().audio_profiles.is_empty(), kind == "audio", "{row}: saved");
+        let rows = r.state.borrow().option_rows.clone();
+        assert!(!rows.iter().any(|id| id.starts_with(&format!("profile.{kind}."))), "{rows:?}");
+        // Opened again: nothing left to forget.
+        r.row(row);
+        r.h.key("Enter", "Enter");
+        r.h.run(0.2);
+        assert!(dial(&r).is_some());
+        assert!(r.h.ui.visible_bounds("Action").is_none(), "{row}: none known, no Forget");
+    }
 }
 
 /// A chooser's strips start under its lead, however many lines it takes

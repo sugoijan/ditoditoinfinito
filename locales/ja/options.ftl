@@ -278,6 +278,8 @@ options-profile-default = 既定値
 options-profile-description = オフセットは音声の経路とディスプレイごとに保存され、曲の開始時に合うものが選ばれます。
 options-profile-forget = 削除
 options-profile-forget-description = このデバイスの登録とオフセットを削除します。次に使うときは既定値でプレイし、キャリブレーションを勧めます。
+options-offset-forget-audio-description = 登録済みの音声出力 { $count } 件とそのオフセットを削除します。次に使うときはこの既定値でプレイし、キャリブレーションを勧めます。
+options-offset-forget-display-description = 登録済みのディスプレイ { $count } 件とそのオフセットを削除します。次に使うときはこの既定値でプレイし、キャリブレーションを勧めます。
 
 ## Sound.
 

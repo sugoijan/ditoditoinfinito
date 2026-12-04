@@ -583,6 +583,25 @@ options-profile-description = Offsets are kept per audio path and per display; t
 options-profile-forget = Forget
 options-profile-forget-description = Forgets this device and its offset: next time, it plays on the default, and the game suggests calibrating.
 
+# Under the Forget button in Default audio offset's dial (the same word
+# as a device's Forget): forgets every sound output the game knows, so
+# that each plays on this default next time.
+# Variables:
+#   $count (Number): how many sound outputs the game knows (1 or more).
+options-offset-forget-audio-description = { $count ->
+        [one] Forgets the one sound output the game knows and its offset: next time, it plays on this default, and the game suggests calibrating.
+       *[other] Forgets the { $count } sound outputs the game knows and their offsets: next time, each plays on this default, and the game suggests calibrating.
+    }
+
+# Under the Forget button in Default visual offset's dial: the same for
+# the displays.
+# Variables:
+#   $count (Number): how many displays the game knows (1 or more).
+options-offset-forget-display-description = { $count ->
+        [one] Forgets the one display the game knows and its offset: next time, it plays on this default, and the game suggests calibrating.
+       *[other] Forgets the { $count } displays the game knows and their offsets: next time, each plays on this default, and the game suggests calibrating.
+    }
+
 ## Sound.
 
 # The game's one volume: the music, the sounds (claps, mines, a song's

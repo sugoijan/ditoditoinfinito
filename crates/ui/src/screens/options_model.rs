@@ -3319,6 +3319,16 @@ impl OptionsModel {
                         }
                         _ => Act::Nothing,
                     },
+                    // A default offset's Forget (round PX-J): every
+                    // known device of its kind.
+                    ["forget", kind] => {
+                        if *kind == "audio" {
+                            self.settings.audio_profiles.clear();
+                        } else if *kind == "display" {
+                            self.settings.display_profiles.clear();
+                        }
+                        Act::Done
+                    }
                     ["forget", kind, n] => {
                         let list = if *kind == "audio" {
                             &mut self.settings.audio_profiles

@@ -413,12 +413,37 @@ fn offset_dial(spec: &mut DialSpec, made: &Made) {
             line: String::from(m::profile_forget_description()),
         });
     }
+    // A default's (round PX-J): the known devices of its kind, every one,
+    // so that each plays on it (the same word; each device's own Forget
+    // stays in its dial). None where the game knows none.
+    let known = (made.at)(spec.chosen);
+    let count = match made.id {
+        "audio_offset" => known.audio_profiles.len(),
+        "visual_offset" => known.display_profiles.len(),
+        _ => 0,
+    };
+    if count > 0 {
+        spec.action = Some(super::dial::DialAction {
+            label: String::from(m::profile_forget()),
+            line: String::from(if audio {
+                m::offset_forget_audio_description(count as f64)
+            } else {
+                m::offset_forget_display_description(count as f64)
+            }),
+        });
+    }
 }
 
-/// The action row a known device's dial's Forget presses (`forget.<kind>.<n>`
-/// for `profile.<kind>.<n>`), where `id` is one.
+/// The action row a dial's Forget presses: a known device's
+/// (`forget.<kind>.<n>` for `profile.<kind>.<n>`), or a default offset's,
+/// every known device of its kind (`forget.audio`, `forget.display`;
+/// round PX-J), where `id` is one.
 pub fn forget_of(id: &str) -> Option<String> {
-    id.strip_prefix("profile.").map(|rest| format!("forget.{rest}"))
+    match id {
+        "audio_offset" => Some("forget.audio".into()),
+        "visual_offset" => Some("forget.display".into()),
+        _ => id.strip_prefix("profile.").map(|rest| format!("forget.{rest}")),
+    }
 }
 
 /// A drawing that may move, its lifetimes as [`MovingFn`]'s.
