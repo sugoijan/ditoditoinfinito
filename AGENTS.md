@@ -1623,9 +1623,17 @@ Rust and the browser are implementation details, not advertised features.
   `restore::Arrival`; in at once windowed and off macOS) and the
   settings' skin on it (its textures a budget a step that follows what
   the steps take, `ddi_shell::stage::StageBudget`; waited for at most
-  1 s, `boot::SKIN_WAIT_MS`, and not at all where the last start took
-  longer), the library's list and the history are in, those two at most
-  3 s, all at most 8 s;
+  5 s, `boot::SKIN_WAIT_MS`), what the first screens' first frames would
+  stop for, a step a frame (the skin readied to draw on the preview,
+  `field_preview::Field::draw_ahead`, and a play's view made with its
+  pipelines and the skin's materials for the first prompt to take,
+  `play::host::Host::ready_ahead`, its pipelines compiled first on the
+  thread `ddi-play-warm`; at most `boot::AHEAD_WAIT_MS`, 6.5 s; round
+  DS-A, phase 4; the skin's read and the preview's pipelines asked for
+  as the first frame is presented, `Shell::begin_preload`), the library's list and the history are in, those
+  two at most 5 s, all at most 10 s; a prompt's skin put on its view a
+  budget a frame too (`ddi_shell::stage::SkinHolder`), its play's
+  pipelines made behind it;
   nothing pressed under it, nor a key held through the reveal,
   `boot::key_passes`; only the player's
   window run, `boot::window_run`, has one; the fonts read on a thread,
@@ -1633,7 +1641,11 @@ Rust and the browser are implementation details, not advertised features.
   `Audio::deferred`, the same device opened the same way, no profile
   kept until it is in; the importer's catalog 3 s after the reveal and
   never over a play, below the game, `boot::lower_this_thread`; TESTS ONLY, `boot::hold`,
-  `DDI_HOLD=history:5000` and `window:MS`, `tests/opening.rs`;
+  `DDI_HOLD=history:5000`, `window:MS` and `ahead:MS`, `boot::hold::unbounded`,
+  `DDI_LOADER_AHEAD=0` (nothing readied ahead, to compare),
+  `tests/opening.rs` (its ignored `first_visits_walk`,
+  `DDI_OPENING_WALK=1`, the first visits after the reveal, frame by
+  frame);
   `DDI_START_LOG=1` the start's timeline, times from `main`, with the
   window's state as it is ordered front and shows, and once if it has
   not shown 2 s after it was made, the restore's every step, every part

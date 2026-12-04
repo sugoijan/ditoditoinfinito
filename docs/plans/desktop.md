@@ -2985,10 +2985,12 @@ screen is in a transition, the field preview's pipelines are compiled
 go, `Field::release`; the preview's own is made on a frame after, 13
 ms), the library has a list (its cache's or its scan's) and the history
 is in. The last two have no bound: each is waited for at most
-`BEHIND_CAP_MS` (3 s) past the first frame shown, then goes on behind
-the menu; everything else at most `CAP_MS` (8 s). The settings' skin is
+`BEHIND_CAP_MS` (5 s since phase 4; 3 s before) past the first frame
+shown, then goes on behind the menu; everything else at most `CAP_MS`
+(10 s since phase 4; 8 s before). The settings' skin is
 readied on the preview for Single from the first frame shown (as the
-web's preload does) and waited for (the follow-up, the maintainer's
+web's preload does) and waited for, at most `boot::SKIN_WAIT_MS` (5 s
+since phase 4) (the follow-up, the maintainer's
 choice: the prompt's diagram and Settings show it from their first
 frame); it is put on the preview a budget of its textures a frame
 (`ddi_shell::stage::StagedSkin`, 8 Mpx, as the choosers' stills are),
@@ -3043,13 +3045,11 @@ Left as they were: Settings' pictures are drawn when Settings asks for
 them (warming them under the loader would put the stills' renderers and
 a skin's upload on loader frames, to save one frame of 24 to 32 ms on
 Settings' first visit: measured with the ignored `first_visits` of
-`tests/opening.rs`, `DDI_OPENING_VISITS=1`); a play's own pipelines
-are not compiled ahead (a new build's first start compiled the preview's
-in 14 to 38 ms, Metal keeping compiled shaders across builds whose
-shaders did not change; a play started under the loader had no frame
-over 33 ms of its own); a
+`tests/opening.rs`, `DDI_OPENING_VISITS=1`; see phase 4 for the home's
+pictures); a
 play still opens its own sound device on the window's thread as its
-prompt readies.
+prompt readies. (A play's own pipelines and view are made under the
+loader since phase 4.)
 
 When the window shows is macOS's: between the window ordered front
 and its first `Occluded(false)` 0.2 to 1.8 s went on this busy machine,
@@ -3123,12 +3123,12 @@ had costs no run of ours included; what they were and what was done:
   0.5 and 16 Mpx, starting at 4) rather than a fixed 8 Mpx: Infinito's
   went on in 6 steps of 22 ms in all. A frame's acquire is no measure:
   the maintainer's frames waited 30 ms there with no skin going in.
-- **The skin's wait** has a bound of its own and a remembered time that
-  decides (`boot::SKIN_WAIT_MS`, 1 s from the first frame shown, the
+- **The skin's wait** had a bound of its own and a remembered time that
+  decided (`boot::SKIN_WAIT_MS`, 1 s from the first frame shown, the
   web's rule at a quarter of its 4 s): waited for where the last start
   had it within that, not at all where it took longer (then readied
   behind the menu, its time measured once in and remembered for the
-  next start). Where its time goes (timed runs here, 8 cores, load
+  next start). Phase 4 waits for it always, at most 5 s. Where its time goes (timed runs here, 8 cores, load
   average 5 to 6): read on its thread 330 to 480 ms, of which its 404
   SVG documents drawn and hashed on 8 threads 220 to 350 ms; made on
   the window's thread 15 ms in one turn; put on the preview 22 ms in 6
@@ -3161,6 +3161,84 @@ second thread would need a second, self-contained loader picture and
 its own textures. The person sees, during a blocked acquire before the
 first frame, the window's ground in the theme's color (set before the
 window is shown); after it, the last frame presented.
+
+### Phase 4: readied under the loader (2026-12-04)
+
+The maintainer would rather wait up to about 5 s more under the loader
+than meet the first screens readying after it. What each first visit
+cost after the reveal, measured frame by frame offscreen (the ignored
+`first_visits_walk` of `tests/opening.rs`, `DDI_OPENING_WALK=1`, with
+`DDI_START_LOG=1 DDI_START_LOG_SECONDS=120` for each long frame's parts;
+`desktop` profile, 1280×720, load average 9 to 41), and what became of
+it:
+
+| First visit | What it cost | Where it runs now | Loader time | Held for a player who never visits |
+|---|---|---|---|---|
+| Song select from the menu | its banners decoded (in by its 13th frame, inside its entrance); frames of 20 to 40 ms | left as it was: the song's own, cheap | none | none |
+| The prompt's controls diagram | the preview's first draw of the skin: its materials and atlas, 45 to 48 ms and as much of the GPU's | under the loader, a few pipelines a step for at most 4 ms a frame (`Field::draw_ahead`), then a frame drawn out of sight | 0.2 to 0.4 s after the skin | nothing (its target let go) |
+| The prompt's play view | its renderer made, 17 to 20 ms | made under the loader for the first prompt to take (`Host::ready_ahead`) | one frame | one renderer, no textures |
+| The play's pipelines | the play's first frame, 36 to 59 ms (124 ms at load 26) | compiled on a thread under the loader (`ddi-play-warm`, a renderer made and let go, 45 to 70 ms), then made on the view a step a frame from what the system kept | 0.1 to 0.3 s | the view's pipelines |
+| The play's skin on its view | uploaded whole on one frame, 25 to 75 ms and as much of the GPU's | put on a budget a frame behind the prompt (`ddi_shell::stage::SkinHolder`), the play waiting for it as for its read; its atlas packed behind the prompt (`PlayView::warm`, as the web's prompt does) | none | none |
+| The play's skin read again | 145 to 360 ms on its thread, its 404 SVGs drawn again (27 to 94 ms) | left: a thread, behind the prompt, and the play's textures are of another kind than the preview's | none | none |
+| The hand's first frame | 2 to 18 ms, once 705 ms (its renderer's first frame, uncompiled) | left: the hand's own preparation | none | none |
+| Settings' home pictures | asked once the home has idled a second (by design), four skins read and drawn | left: four skins' textures and the stills' renderers for a player who may never open Settings | none | 4 skins |
+| A section, a chooser, P, the multiplayer home | nothing over a frame of their own | as they were | none | none |
+
+The skin is waited for again, always, for at most `boot::SKIN_WAIT_MS`
+(5 s, never skipped for the last start's time, which still paces the
+bar); what is readied after it at most `boot::AHEAD_WAIT_MS` (6.5 s);
+the history and the library's list at most `BEHIND_CAP_MS` (5 s: no
+part with a bound should wait longer than the skin, and a first scan of
+a large folder still goes on behind the menu); everything at most
+`CAP_MS` (10 s: the skin's bound and what follows it, with the window's
+restore beside them, measured at 1.5 to 3 s, and room to spare). Each
+new part is the loader's with its own remembered time
+(`ddi.desktop.start.v1`'s `drawn_ms`, `play_view_ms`), and nothing of
+it is longer than a frame on the window's thread (a step made the play's
+pipelines there took up to 340 ms, hence the thread). TESTS ONLY:
+`boot::hold`'s `Ahead` step (`DDI_HOLD=ahead:MS`), `hold::unbounded`
+(no bound but the cap, for a test meeting the screens after the reveal)
+and `DDI_LOADER_AHEAD=0` (nothing readied ahead, to compare).
+
+Before and after, alternated in one session (the same test binary for
+"before", built at phase 3's code; worst frame on the window's thread,
+ms, three pairs; load average at the start of each pair):
+
+| Visit | Before | After | Loads |
+|---|---|---|---|
+| The prompt | 72, 69, 81 | 35, 28, 33 | 11, 9, 8 |
+| The first play's first frame | 36, 38, 51 | 9, 27, 9 | |
+| Song select | 24, 22, 49 | 22, 24, 26 | |
+| Settings' home, a section, a chooser, P, the multiplayer home | 31 at most | 35 at most, 22 but for the home | |
+| The loader, up | 0.87, 1.30, 1.20 s | 1.87, 1.48, 1.39 s | |
+
+An earlier pair of three at load 12 to 26: the prompt 77, 60, 76 against
+33, 23, 28 ms, the first play's first frame 39, 36, 39 against 20, 8, 14
+ms, the loader 1.0 to 1.2 s against 1.8 to 3.1 s. The prompt's frames
+left over 20 ms are the GPU's (the song's own skin going on) and the
+skin's Lua made in its turns, 15 to 22 ms; its picture and its skin are
+the song's own.
+
+In the app (`--silent --seconds 8`, a home of its own, load average 13
+to 14), the screens came in after the first frame presented: windowed,
+1.36 s on a new build's first start and 1.23 s on a warm one (phase 3's
+build, warm, beside it: 1.59 s); fullscreen put back, 1.69 s (0.85 s
+after the window was in). The steps under the loader took 2.5 to 5 ms
+of their frames; the frames over 20 ms there waited in the acquire.
+Seen there: a fullscreen start draws no frame through the system's
+transition, and the preview's pipelines and the skin were asked for on
+the frame after the first (0.85 s later). They are asked for as the
+first frame is presented now (`Shell::begin_preload`,
+`Field::begin_reading`), so the skin is read during the transition: the
+screens then came in 0.76 and 1.07 s after the window was in (load 7),
+against 0.84 s (load 13) before; the steps that need frames still wait
+for the transition's end.
+
+A disk cache of the skin's drawings (Infinito's 404 SVG documents, 60
+Mpx) would save 30 to 420 ms of the read on its thread (up to 660 ms
+at load 26), at the first start and again at each prompt's read of
+it, for a cache of about 60 MB compressed keyed by the skin's files and
+the drawing scale: not built.
 
 ## 8. Dependencies
 
