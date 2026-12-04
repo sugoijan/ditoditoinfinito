@@ -860,7 +860,9 @@ so.
   drawn as Gameplay's cards at each level, the renamed card outlined;
   each Cursor tile's pointer shown while the mouse is in it; Send usage
   statistics the report's fields in the privacy note's words; Joining
-  during a match the room's players panel with a newcomer. An inventory of every option (126 kinds of row,
+  during a match the room's players panel with a newcomer.
+  Section 36, round PX-I (2026-12-04): the pictures framed round the
+  field over Field position's mock background behind the play's band. An inventory of every option (126 kinds of row,
   93 stored settings) and of 52 places outside Options with the genre's
   jargon or technical detail; a rule sorting them into Basic (the
   default) and Advanced, switched by an ordinary On/Off row, Basic

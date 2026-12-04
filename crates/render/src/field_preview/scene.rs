@@ -249,7 +249,16 @@ impl FieldPreview {
             | Framing::Strip {
                 lane, at, receptors, ..
             } => {
-                opts.background = 0.0;
+                // Over the scenes' backdrop where the still's settings give
+                // it a brightness, as a play over its background (round
+                // PX-I: Field position's mock, the play's band keeping the
+                // lanes readable); else on the tile's own ground.
+                let over = o.background > 0.0;
+                opts.background = o.background;
+                if over {
+                    opts.backdrop = self.scene_backdrop.unwrap_or(Backdrop::image(self.mock));
+                    opts.field_filter = o.field_filter;
+                }
                 opts.preview = Some(Preview {
                     geometry: geometry(
                         [w, h],
@@ -260,11 +269,14 @@ impl FieldPreview {
                     receptors: true,
                 });
                 opts.preview_hud = scene.framing.hud();
-                // The tile's own ground shows round the field.
-                Some(std::mem::replace(
-                    &mut self.renderer.skin.background,
-                    wgpu::Color::TRANSPARENT,
-                ))
+                // The tile's own ground shows round the field where there
+                // is no backdrop.
+                (!over).then(|| {
+                    std::mem::replace(
+                        &mut self.renderer.skin.background,
+                        wgpu::Color::TRANSPARENT,
+                    )
+                })
             }
         };
         let view = match view {

@@ -683,7 +683,9 @@ Rust and the browser are implementation details, not advertised features.
   its side's scene the game plays and draws, `options_scenes.rs` (round
   PX-A, section 26: a few notes and the presses that judge them under the
   rules and options that side gives, in the player's skin, both tiles
-  moving; Reverse, Practice, Boos, No stretch's phrase on Double, Infinito's
+  moving; framed round the field, over Field position's mock background
+  behind the play's band, at least `chooser::SCENE_BACKDROP`, as a play
+  over its background, round PX-I, section 36; Reverse, Practice, Boos, No stretch's phrase on Double, Infinito's
   six parameters, Ghost, Lyrics, Timing error, Receptor snap's live pane
   beside still frames round the arrival, the snap's frame marked, Assist
   clap, Mine sound; a stray press's key just above its receptor, pushed

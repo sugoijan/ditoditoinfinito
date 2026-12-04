@@ -179,6 +179,30 @@ pub enum Picture {
     Moving(MovingFn),
 }
 
+/// The least brightness of the backdrop a picture framed round the field
+/// is drawn at, and the least darkness of the play's band over it (round
+/// PX-I: the field-framed pictures over Field position's mock background,
+/// as a play over its background, the band keeping the lanes readable;
+/// the values the study showed the maintainer).
+pub const SCENE_BACKDROP: [f32; 2] = [0.6, 0.8];
+
+/// `settings` for a picture of `scene`: a scene framed round the field
+/// shows the scenes' backdrop round it at least as [`SCENE_BACKDROP`]
+/// says; a whole screen's as its settings say.
+fn over_backdrop(settings: Settings, scene: &ddi_engine::demo::scene::Scene) -> Settings {
+    match scene.framing {
+        ddi_engine::demo::scene::Framing::Screen => settings,
+        _ => backdrop_at_least(settings),
+    }
+}
+
+/// `settings` with the backdrop and the band at least [`SCENE_BACKDROP`].
+fn backdrop_at_least(mut settings: Settings) -> Settings {
+    settings.bg_brightness = settings.bg_brightness.max(SCENE_BACKDROP[0]);
+    settings.field_filter = settings.field_filter.max(SCENE_BACKDROP[1]);
+    settings
+}
+
 /// A still's picture: the settings it is drawn with, the phrase drawn
 /// where it is one, and what is drawn over it.
 #[derive(Clone)]
@@ -371,7 +395,7 @@ impl StillPicture {
         over: Option<DrawFn>,
     ) -> Picture {
         Picture::Still(Box::new(StillPicture {
-            settings,
+            settings: over_backdrop(settings, &scene),
             phrase: None,
             over,
             over_live: None,
@@ -391,7 +415,7 @@ impl StillPicture {
         over: DrawFn,
     ) -> Picture {
         Picture::Still(Box::new(StillPicture {
-            settings,
+            settings: over_backdrop(settings, &scene),
             phrase: None,
             over: Some(over),
             over_live: None,

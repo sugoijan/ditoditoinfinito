@@ -4712,3 +4712,31 @@ player's), `cursor_sizes_dial_shows_the_pointer_at_its_size_over_its_picture`,
 `joining_during_a_match_shows_the_newcomer_in_the_players_panel`
 (`options_tests`); `a_previewed_pointer_shows_over_its_target_alone`
 (theme: the art at the preview's size, System's native pointer).
+
+## 36. Settings: the pictures over the play's backdrop (round PX-I)
+
+The maintainer, shown section 34's study of the pictures on a plain
+ground: "I like the generic backdrop." The pictures framed round the
+field are drawn over Field position's mock background (the one the
+whole screen's scenes stand on), the play's band over it keeping the
+lanes readable, as a play over its background.
+
+**The scenes** (`Framing::Field` and `Framing::Strip`). A still of a
+scene framed round the field is drawn at a backdrop brightness of at
+least 0.6 under a band of at least 0.8, the study's values
+(`chooser::SCENE_BACKDROP`, set on the still's settings by
+`StillPicture::scene` and `heard`, so its key changes with them);
+`FieldPreview::render_scene` then draws the scenes' backdrop (the mock,
+or what the shell registered for the scene) with the band, the field
+filter, rather than the tile's transparent ground. The whole screen's
+scenes are as they were. The receptors' flashes and the explosions now
+show: on the transparent ground they did not (Explosions' and Vary
+bursts' On tiles showed none; Reverse's, Ghost's, Timing error's and
+Assist clap's receptor flashes were lost). Rows: Gameplay's Reverse,
+Turn, Scroll action, Practice, Boos, Gauge, Excessive; Look's Ghost,
+Timing error, Receptor snap and Infinito's six parameters (Explosions,
+Vary bursts, Charge by note timing, Onigiri note, Receptor interior,
+Shock arrows); Sound's Assist clap and Mine sound; Controls' and
+Sound's Calibration card; Boos as a match rule (When you host, This
+room); the home's Gameplay and Battle tiles.
+
