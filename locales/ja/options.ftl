@@ -1039,3 +1039,30 @@ options-explain-bans-bans = 自分のチャンネルでバンされた人は入�
 options-explain-bans-blocks = 自分のチャンネルでバンされた人と、自分がブロックした人は入れません。
 options-scene-first-place = 1位
 options-scene-lyric = ネオンの雨の下で 明るくなるまで踊ろう
+options-stats-slip-client = { $platform ->
+    [web] ブラウザーで動くゲームであること
+   *[desktop] アプリであること
+}
+options-stats-slip-system = システム
+options-stats-slip-device = { $platform ->
+    [web] スマートフォン、タブレット、コンピューターのどれか
+   *[desktop] デバイスがコンピューターであること
+}
+options-stats-slip-drawing = { $platform ->
+    [web] WebGPUかWebGL2か
+   *[desktop] Metal、Vulkan、DirectX 12、OpenGLのどれか
+}
+options-stats-slip-touch = タッチスクリーンかどうか
+options-stats-slip-version = ゲームのバージョン
+options-stats-slip-connections = 何回接続したか、何回試したか
+options-stats-slip-ended = 前の接続がどう終わり、どのくらい続いたか
+options-stats-slip-away = { $platform ->
+    [web] ページがバックグラウンドにあった時間
+   *[desktop] ウィンドウが隠れていた時間
+}
+options-stats-slip-alive = { $platform ->
+    [web] 接続を保つメッセージに答えがあったか
+   *[desktop] アプリが自分で接続を保っていること
+}
+options-stats-slip-round-trip = サーバーまでの往復時間
+options-stats-slip-never = どれも、決まった一覧の中の値か、範囲です。名前、アカウント、アドレス、ルーム、曲は入っていません。

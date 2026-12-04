@@ -151,6 +151,25 @@ fn spec_in(model: &OptionsModel, id: &str, rows: &[super::data::OptionDef]) -> O
         at: settings_at,
     };
     (shape)(&mut spec, &made);
+    // A default offset's Forget (round PX-J): the known devices of its
+    // kind, every one, so that each plays on it (the same word; each
+    // device's own Forget stays in its dial). None where the game knows
+    // none.
+    let known = match id {
+        "audio_offset" => model.settings.audio_profiles.len(),
+        "visual_offset" => model.settings.display_profiles.len(),
+        _ => 0,
+    };
+    if known > 0 {
+        spec.action = Some(super::dial::DialAction {
+            label: String::from(m::profile_forget()),
+            line: String::from(if id == "audio_offset" {
+                m::offset_forget_audio_description(known as f64)
+            } else {
+                m::offset_forget_display_description(known as f64)
+            }),
+        });
+    }
     Some(spec)
 }
 
@@ -411,25 +430,6 @@ fn offset_dial(spec: &mut DialSpec, made: &Made) {
         spec.action = Some(super::dial::DialAction {
             label: String::from(m::profile_forget()),
             line: String::from(m::profile_forget_description()),
-        });
-    }
-    // A default's (round PX-J): the known devices of its kind, every one,
-    // so that each plays on it (the same word; each device's own Forget
-    // stays in its dial). None where the game knows none.
-    let known = (made.at)(spec.chosen);
-    let count = match made.id {
-        "audio_offset" => known.audio_profiles.len(),
-        "visual_offset" => known.display_profiles.len(),
-        _ => 0,
-    };
-    if count > 0 {
-        spec.action = Some(super::dial::DialAction {
-            label: String::from(m::profile_forget()),
-            line: String::from(if audio {
-                m::offset_forget_audio_description(count as f64)
-            } else {
-                m::offset_forget_display_description(count as f64)
-            }),
         });
     }
 }

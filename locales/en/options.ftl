@@ -2118,3 +2118,49 @@ options-scene-first-place = 1st place
 # song: write a line of your own that sounds like a dance song's, about as
 # long, and not a translation of these words if another fits better.
 options-scene-lyric = Under the neon rain we dance until the morning
+
+# Send usage statistics' picture (round PX-J): what the game sends a room's
+# server for the usage totals, as a short list, each line a shorter form
+# of a line of the privacy note's list ("What the game sends for the
+# totals", pages-privacy-stats-game); keep each within about 40 letters
+# and say nothing the note does not. Lines with $platform: the web's
+# (a browser) and the desktop app's differ as the note's do.
+# Variables:
+#   $platform (String) - web or desktop
+options-stats-slip-client = { $platform ->
+    [web] That it is the game in a browser
+   *[desktop] That it is the app
+}
+options-stats-slip-system = Your system
+# Variables:
+#   $platform (String) - web or desktop
+options-stats-slip-device = { $platform ->
+    [web] Phone, tablet or computer
+   *[desktop] That your device is a computer
+}
+# Variables:
+#   $platform (String) - web or desktop
+options-stats-slip-drawing = { $platform ->
+    [web] WebGPU or WebGL2
+   *[desktop] Metal, Vulkan, DirectX 12 or OpenGL
+}
+# The web's alone: whether the screen is a touch screen.
+options-stats-slip-touch = Touch screen or not
+options-stats-slip-version = The game's version
+options-stats-slip-connections = How often it connected, in how many tries
+options-stats-slip-ended = How its last connection ended and lasted
+# Variables:
+#   $platform (String) - web or desktop
+options-stats-slip-away = { $platform ->
+    [web] How long the page was in the background
+   *[desktop] How long the window was hidden
+}
+# Variables:
+#   $platform (String) - web or desktop
+options-stats-slip-alive = { $platform ->
+    [web] Whether keep-alive messages were answered
+   *[desktop] That the app keeps its connection alive
+}
+options-stats-slip-round-trip = The round trip to my server
+# Under the list, quieter: the privacy note's own words.
+options-stats-slip-never = Each is one value from a fixed list, or a range: never a name, an account, an address, a room or a song.

@@ -70,11 +70,11 @@ const SWITCHES: &[(&str, Option<Draw>, bool, Line, Line)] = &[
     ("assist_clap", None, false, m::side_clap_off, m::side_clap_on),
     ("usage_stats", Some(statistics), false, m::side_usage_stats_off, m::side_usage_stats_on),
     ("error_reports", Some(error_report), false, m::side_error_reports_off, m::side_error_reports_on),
-    ("show_advanced", Some(more_settings), false, m::side_show_advanced_off, m::side_show_advanced_on),
+    ("show_advanced", Some(more::level), true, m::side_show_advanced_off, m::side_show_advanced_on),
     ("ddi.boos", None, false, m::side_boos_off, m::side_boos_on),
     ("rule.boos", None, false, m::side_boos_off, m::side_boos_on),
     ("rule.attacks", None, false, m::side_attacks_off, m::side_attacks_on),
-    ("rule.mid_match", Some(more::mid_match), false, m::side_mid_match_off, m::side_mid_match_on),
+    ("rule.mid_match", Some(more::mid_match), true, m::side_mid_match_off, m::side_mid_match_on),
     ("rule.intent", None, true, m::side_intent_off, m::side_intent_on),
     ("show_deltas", None, false, m::side_deltas_off, m::side_deltas_on),
     ("receptor_snap", None, false, m::side_snap_off, m::side_snap_on),
@@ -201,30 +201,102 @@ pub(super) fn ring(name: &str, size: [f32; 2], at: [f32; 2], line: f32, color: [
 /// A color at `a` of its alpha.
 pub(super) use crate::look::with_alpha as alpha;
 
-/// Totals going out: a small chart of bars and an arrow up from it.
+/// Send usage statistics (round PX-J): what is sent, as a plain slip of
+/// its lines in the privacy note's words (the note's heading over them,
+/// the shell's own list: the web's or the app's), and under them the
+/// note's "never a name…", the slip's top joined to the server it goes
+/// to by an arrow. Off is the slip faded and struck: none of it leaves.
+/// Small (a card), its lines are bars as long as their words.
 fn statistics(env: &Env, [w, h]: [f32; 2], _on: bool, _cx: &mut Cx) -> Actor {
-    let mut c = Vec::new();
-    let base = h * 0.32;
-    let bw = w * 0.16;
-    for (k, share) in [0.35, 0.6, 0.45].into_iter().enumerate() {
-        let bh = h * 0.42 * share / 0.6;
-        let x = (k as f32 - 1.0) * bw * 1.4;
-        c.push(piece(
-            &format!("Bar{k}"),
-            [bw, bh],
-            [x, base - bh / 2.0],
-            env.color("Secondary"),
-            2.0,
-        ));
+    use ddi_l10n::msg::options as om;
+    let platform = env.platform.l10n();
+    let mut items: Vec<String> = vec![
+        om::stats_slip_client(platform).into(),
+        om::stats_slip_system().into(),
+        om::stats_slip_device(platform).into(),
+        om::stats_slip_drawing(platform).into(),
+    ];
+    if env.platform == super::data::Platform::Web {
+        items.push(om::stats_slip_touch().into());
     }
-    c.push(piece("Base", [w * 0.7, 1.6], [0.0, base + 1.0], env.color("Muted"), 0.0));
-    let thick = (w * 0.05).max(2.0);
-    let top = -h * 0.36;
+    items.extend([
+        om::stats_slip_version().into(),
+        om::stats_slip_connections().into(),
+        om::stats_slip_ended().into(),
+        om::stats_slip_away(platform).into(),
+        om::stats_slip_alive(platform).into(),
+        om::stats_slip_round_trip().into(),
+    ]);
+    let heading: String = ddi_l10n::msg::pages::privacy_stats_game_heading(platform).into();
+    let never: String = om::stats_slip_never().into();
+    // The slip at its own size, then scaled into the picture.
+    let sw = 300.0;
+    let pad = 14.0;
+    let (size, lh) = (12.0, 17.0);
+    let text_w = sw - 2.0 * pad - 12.0;
+    let lines: Vec<Vec<String>> = items.iter().map(|t| super::dialog::wrap_lines(t, text_w, size)).collect();
+    let never_lines = super::dialog::wrap_lines(&never, sw - 2.0 * pad, 11.0);
+    let heading_h = 24.0;
+    let list_h: f32 = lines.iter().map(|l| l.len().max(1) as f32 * lh).sum();
+    let slip_h = pad + heading_h + list_h + 10.0 + never_lines.len() as f32 * 15.0 + pad;
+    let server_h = 44.0;
+    let arrow_h = 34.0;
+    let total = server_h + arrow_h + slip_h;
+    let k = (w * 0.92 / sw).min(h * 0.94 / total);
+    let small = sw * k < 150.0;
+    let top = -total / 2.0;
+    let mut c = Vec::new();
+    // The server: two stacked units, each with a light.
+    for u in 0..2 {
+        let y = top + 10.0 + u as f32 * 22.0;
+        c.extend(ring(&format!("Server{u}"), [96.0, 18.0], [0.0, y], 1.6, env.color("Secondary")));
+        c.push(piece(&format!("Server{u}.Light"), [5.0, 5.0], [34.0, y], env.color("Accent"), 2.5));
+        c.push(piece(&format!("Server{u}.Slot"), [40.0, 2.0], [-16.0, y], env.color("Muted"), 1.0));
+    }
+    // The arrow up from the slip to it.
     let accent = env.color("Accent");
-    c.push(bar("Shaft", [0.0, top], [0.0, -h * 0.08], thick, accent));
-    c.push(bar("HeadL", [-w * 0.1, top + w * 0.1], [0.0, top], thick, accent));
-    c.push(bar("HeadR", [w * 0.1, top + w * 0.1], [0.0, top], thick, accent));
-    frame("Statistics", c)
+    let (a0, a1) = (top + server_h + arrow_h - 4.0, top + server_h + 4.0);
+    c.push(bar("Shaft", [0.0, a0], [0.0, a1], 3.0, accent));
+    c.push(bar("HeadL", [-9.0, a1 + 9.0], [0.0, a1], 3.0, accent));
+    c.push(bar("HeadR", [9.0, a1 + 9.0], [0.0, a1], 3.0, accent));
+    // The slip.
+    let sy = top + server_h + arrow_h;
+    let mut plate = piece("Slip", [sw, slip_h], [0.0, sy + slip_h / 2.0], env.color("Plate2"), 8.0);
+    plate.name = "Slip".into();
+    c.push(plate);
+    let mut edge = crate::look::quad("Slip.Edge", [sw, slip_h], env.color("Line2"));
+    call(&mut edge, "cornerradius", &[8.0]);
+    call(&mut edge, "outline", &[1.0]);
+    call(&mut edge, "xy", &[0.0, sy + slip_h / 2.0]);
+    c.push(edge);
+    let x0 = -sw / 2.0 + pad;
+    let text = |c: &mut Vec<Actor>, name: &str, t: &str, size: f32, weight: u16, color: &str, at: [f32; 2]| {
+        if small {
+            // As long as its words, as thick as their letters.
+            let len = crate::look::mono_width(t, size).min(sw - 2.0 * pad - (at[0] - x0));
+            c.push(piece(name, [len, size * 0.5], [at[0] + len / 2.0, at[1]], alpha(env.color(color), 0.8), size * 0.25));
+        } else {
+            c.push(super::left(env.text(name, &ddi_l10n::UiText::data(t), size, weight, color), at[0], at[1]));
+        }
+    };
+    let mut y = sy + pad + heading_h / 2.0 - 2.0;
+    text(&mut c, "Heading", &heading, 13.0, 700, "Text", [x0, y]);
+    y = sy + pad + heading_h + lh / 2.0;
+    for (i, item) in lines.iter().enumerate() {
+        c.push(piece(&format!("Dot{i}"), [4.0, 4.0], [x0 + 3.0, y], env.color("Accent"), 2.0));
+        for (j, l) in item.iter().enumerate() {
+            text(&mut c, &format!("Item{i}.{j}"), l, size, 400, "Secondary", [x0 + 12.0, y]);
+            y += lh;
+        }
+    }
+    y += 10.0 - lh / 2.0 + 15.0 / 2.0;
+    for (j, l) in never_lines.iter().enumerate() {
+        text(&mut c, &format!("Never{j}"), l, 11.0, 400, "Muted", [x0, y]);
+        y += 15.0;
+    }
+    let mut f = frame("Statistics", c);
+    call(&mut f, "zoom", &[k]);
+    f
 }
 
 /// A report of something gone wrong: a page with a warning mark.
@@ -247,19 +319,3 @@ fn error_report(env: &Env, [w, h]: [f32; 2], _on: bool, _cx: &mut Cx) -> Actor {
     frame("ErrorReport", c)
 }
 
-/// Settings behind settings: cards stacked, the hidden ones lit.
-fn more_settings(env: &Env, [w, h]: [f32; 2], _on: bool, _cx: &mut Cx) -> Actor {
-    let card = [w * 0.6, h * 0.22];
-    let mut c = Vec::new();
-    for k in (0..3).rev() {
-        let at = [w * 0.06 * k as f32 - w * 0.06, -h * 0.22 + k as f32 * h * 0.2];
-        let color = if k == 0 {
-            env.color("Plate2")
-        } else {
-            alpha(env.color("Accent"), 0.35 + 0.2 * k as f32)
-        };
-        c.push(piece(&format!("Card{k}"), card, at, color, 3.0));
-        c.extend(ring(&format!("Edge{k}"), card, at, 1.2, env.color("Line2")));
-    }
-    frame("MoreSettings", c)
-}

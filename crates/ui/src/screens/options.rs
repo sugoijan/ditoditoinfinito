@@ -53,6 +53,9 @@ pub use home::{forget_last_section, last_section};
 
 #[path = "options_cards.rs"]
 pub(crate) mod cards;
+/// Show advanced settings' picture: Gameplay's cards at each level.
+#[path = "options_level_picture.rs"]
+pub(crate) mod level_picture;
 
 /// The texture the shell draws the field's preview into.
 pub const FIELD_PREVIEW: &str = "field-preview";

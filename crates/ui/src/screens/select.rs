@@ -82,7 +82,7 @@ mod favorites_mode;
 /// A room's players panel (the wide layout's right part).
 #[path = "select_players.rs"]
 mod players;
-pub use players::{Mark as PanelMark, mark as panel_mark, state_icon};
+pub use players::{Mark as PanelMark, Shown as PanelShown, mark as panel_mark, panel_rows, popover as panel_popover, state_icon};
 /// The wide layout's players panel's head (a tap opens the Players
 /// pop-up) and its handle (folds it).
 pub const PANEL_HEAD: &str = players::HEAD;

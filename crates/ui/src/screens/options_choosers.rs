@@ -39,7 +39,7 @@ use super::options::CardPicture;
 use super::options_model::OptionsModel;
 use crate::look::{call, quad};
 use crate::screen::Cx;
-use crate::state::settings::{BUNDLED, CursorStyle, Settings};
+use crate::state::settings::{BUNDLED, Settings};
 
 /// How a row's chooser draws its tiles.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -667,13 +667,12 @@ fn spec_in(
             spec.live = Liveness::Focused;
             // The pointer over a tile is that tile's cursor (round PX-J),
             // at the player's size: nothing kept until a pick.
-            let styles: Rc<Vec<CursorStyle>> = Rc::new(
-                (0..main.values().len())
-                    .map(|i| model.preview_settings_with(id, i).cursor_style)
-                    .collect(),
-            );
+            // (Worked out when the pointer comes to a tile: nothing made
+            // for a card's picture.)
+            let at = model.previewer();
+            let row = id.to_string();
             spec.pointer = Some(Rc::new(move |v: usize| crate::cursor::Preview {
-                style: styles.get(v).copied(),
+                style: Some(at(&row, v).cursor_style),
                 size: None,
             }));
             for (i, label) in main.values().iter().enumerate() {

@@ -4115,3 +4115,112 @@ fn a_choosers_strips_start_under_its_lead() {
     }
     assert!(ddi_l10n::set_language("en"));
 }
+
+/// Round PX-J's drawings: side `on` of row `id`'s On/Off picture, `size`
+/// large, on the web's or the desktop's wording, as its text (the actor's
+/// whole tree, written out).
+fn side_drawn(id: &str, on: bool, size: [f32; 2], platform: super::data::Platform) -> String {
+    let mut env = Env::new(Rc::new(Plain), Rc::new(|s: &str| s.to_string()));
+    env.platform = platform;
+    let art = super::options_cards_art::switch(id, true).expect("its drawing");
+    let draw = super::options_cards_art::side(art, on).expect("drawn");
+    let mut cx = Cx::new(
+        false,
+        ddi_actor::screen::Viewport::new([1280.0, 720.0], [1280.0, 720.0], 1.0),
+        0.0,
+        0.0,
+        None,
+        Rc::default(),
+    );
+    format!("{:?}", draw(&env, size, &mut cx))
+}
+
+/// The words a drawing written out by [`side_drawn`] says, one run after
+/// another.
+fn words_of(drawn: &str) -> String {
+    drawn
+        .split("text: \"")
+        .skip(1)
+        .filter_map(|t| t.split('"').next())
+        .collect::<Vec<_>>()
+        .join(" ")
+}
+
+/// Joining during a match (round PX-J): the room's players panel, the
+/// newcomer's row outlined and their pop-over saying "Next song" On,
+/// "Next match" Off; the others playing; a drawing of two sides (Off not
+/// struck through).
+#[test]
+fn joining_during_a_match_shows_the_newcomer_in_the_players_panel() {
+    assert!(ddi_l10n::set_language("en"));
+    let on = side_drawn("rule.mid_match", true, [340.0, 400.0], super::data::Platform::Web);
+    let off = side_drawn("rule.mid_match", false, [340.0, 400.0], super::data::Platform::Web);
+    for (side, text, other) in [(&on, "Next song", "Next match"), (&off, "Next match", "Next song")] {
+        assert!(side.contains(text), "{text}");
+        assert!(!side.contains(other), "{other}");
+        assert!(side.contains("Newcomer") && side.contains("Players.Popover"));
+        assert!(side.contains("Players3.Icon") && side.contains("Players0.Place"));
+        assert!(!side.contains("Strike"), "two sides: Off drawn as itself");
+    }
+    // This room's row and When you host's alike.
+    assert!(super::options_cards_art::switch("room.mid_match", true).is_some_and(|a| a.sides));
+    assert!(super::options_cards_art::switch("host.mid_match", true).is_some_and(|a| a.sides));
+}
+
+/// Send usage statistics (round PX-J): the slip of what is sent, under
+/// the privacy note's heading, the shell's own list (the web's touch
+/// screen, the app's graphics), ending in the note's "never a name";
+/// Off the same slip struck through. Small (a card), bars in the words'
+/// place.
+#[test]
+fn usage_statistics_shows_the_slip_of_what_is_sent() {
+    use super::data::Platform;
+    assert!(ddi_l10n::set_language("en"));
+    let web = side_drawn("usage_stats", true, [340.0, 400.0], Platform::Web);
+    let desktop = side_drawn("usage_stats", true, [340.0, 400.0], Platform::Desktop);
+    assert!(web.contains("What the game sends for the totals"));
+    assert!(desktop.contains("What the app sends for the totals"));
+    assert!(web.contains("Touch screen or not") && !desktop.contains("Touch screen or not"));
+    assert!(desktop.contains("Metal, Vulkan, DirectX 12 or OpenGL"));
+    for side in [&web, &desktop] {
+        let words = words_of(side);
+        assert!(words.contains("never a name, an account, an address, a room or a song"), "{words}");
+        assert!(!side.contains("Strike"));
+    }
+    let off = side_drawn("usage_stats", false, [340.0, 400.0], Platform::Web);
+    assert!(off.contains("Strike"), "Off: struck through");
+    let card = side_drawn("usage_stats", true, [66.0, 140.0], Platform::Web);
+    assert!(!card.contains("Touch screen or not"), "a card's lines are bars");
+    assert!(card.contains("Item0.0"));
+}
+
+/// Show advanced settings (round PX-J): Gameplay's cards as Settings
+/// draws them, fewer at Basic (Off) than at Advanced (On), the renamed
+/// card outlined in both: Fewer notes, which Advanced calls Notes; its
+/// actors named apart and never hit, so the General card drawing it opens
+/// its own chooser.
+#[test]
+fn show_advanced_settings_shows_gameplays_cards_at_each_level() {
+    use super::data::Platform;
+    assert!(ddi_l10n::set_language("en"));
+    let off = side_drawn("show_advanced", false, [340.0, 400.0], Platform::Web);
+    let on = side_drawn("show_advanced", true, [340.0, 400.0], Platform::Web);
+    let cards = |s: &str| (0..80).filter(|i| s.contains(&format!("\"Level.Option{i}.Plate\""))).count();
+    assert!(cards(&off) >= 3 && cards(&on) > cards(&off), "{} {}", cards(&off), cards(&on));
+    assert!(off.contains("Renamed") && on.contains("Renamed"));
+    assert!(words_of(&off).contains("Fewer notes"), "{}", words_of(&off));
+    assert!(words_of(&on).split(' ').any(|w| w == "Notes"), "Advanced's word: {}", words_of(&on));
+    assert!(!words_of(&on).contains("Fewer notes"));
+    assert!(!off.contains("Strike") && !on.contains("Strike"));
+    // In Settings: its card opens its own chooser.
+    let mut r = rig([1280.0, 720.0], DESIGN);
+    r.section("General");
+    r.row("show_advanced");
+    r.h.run(0.3);
+    let i = r.state.borrow().option_rows.iter().position(|id| id == "show_advanced").unwrap();
+    r.h.tap(PointerKind::Mouse, &format!("Option{i}.Hit"));
+    r.h.run(0.3);
+    let c = chooser(&r).expect("its chooser");
+    assert_eq!(c.rows, ["show_advanced"]);
+    assert!(r.h.ui.bounds("Level.Option0").is_none(), "nothing of the picture hit or measured");
+}

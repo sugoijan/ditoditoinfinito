@@ -324,7 +324,7 @@ fn hit(name: &str, size: [f32; 2], at: [f32; 2]) -> Actor {
 
 /// What the panel shows of the room: its rows in the panel's order and
 /// the count.
-pub(super) struct Shown {
+pub struct Shown {
     pub rows: Vec<PlayerRow>,
     pub cap: u16,
 }
@@ -421,8 +421,22 @@ impl SelectScreen {
     }
 
     /// The open panel's head and rows.
-    fn panel_rows(&self, c: &mut Vec<Actor>, shown: &Shown, [x, y, w, h]: [f32; 4]) {
-        let env = &self.env;
+    fn panel_rows(&self, c: &mut Vec<Actor>, shown: &Shown, rect: [f32; 4]) {
+        panel_rows(&self.env, c, shown, rect);
+    }
+
+    /// A row's words in a small plate left of the panel's line, at the
+    /// row's height ([`popover`]), kept on the screen.
+    fn popover(&self, p: &PlayerRow, line: f32, cy: f32) -> Actor {
+        let [_, sh] = self.layout.screen;
+        popover(&self.env, p, line - 10.0, cy, (72.0, sh - 48.0))
+    }
+}
+
+/// The open panel's head and rows, its column at `[x, y, w, h]` (also
+/// Settings' picture of Joining during a match, round PX-J).
+pub fn panel_rows(env: &Env, c: &mut Vec<Actor>, shown: &Shown, [x, y, w, h]: [f32; 4]) {
+    {
         let title: String = m::players().into();
         c.push(hit(HEAD, [w, 22.0], [x + w / 2.0, y + 12.0]));
         // The head's words are its look alone: a tap on them is the head's
@@ -524,12 +538,14 @@ impl SelectScreen {
             c.push(left(env.text("Players.MoreText", &text, 13.0, 600, "Muted"), x + 29.0, cy));
         }
     }
+}
 
-    /// A row's words in a small plate left of the panel's line, at the
-    /// row's height: the name, then the role, seat and points, then what
-    /// they are doing, then the attack policy.
-    fn popover(&self, p: &PlayerRow, line: f32, cy: f32) -> Actor {
-        let env = &self.env;
+/// A row's words in a small plate ending at `x1`, at the height of the
+/// row whose middle is `cy`, its top kept within `(top, bottom)`: the name,
+/// then the role, seat and points, then what they are doing, then the
+/// attack policy.
+pub fn popover(env: &Env, p: &PlayerRow, x1: f32, cy: f32, (top, bottom): (f32, f32)) -> Actor {
+    {
         let mut lines: Vec<(String, f32, u16, &str)> = vec![(p.name.clone(), 14.0, 700, "Text")];
         if !p.sub.is_empty() {
             lines.push((p.sub.clone(), 12.0, 400, "Secondary"));
@@ -551,10 +567,8 @@ impl SelectScreen {
             + 2.0 * pad;
         let lh = 18.0;
         let h = lines.len() as f32 * lh + 2.0 * pad - 4.0;
-        let x1 = line - 10.0;
         let x0 = x1 - w;
-        let [_, sh] = self.layout.screen;
-        let y0 = (cy - lh / 2.0 - pad).clamp(72.0, sh - 48.0 - h);
+        let y0 = (cy - lh / 2.0 - pad).clamp(top, (bottom - h).max(top));
         let mut parts = Vec::new();
         let mut plate = look::quad_at("Plate", [w, h], env.color("Plate2"), [x0 + w / 2.0, y0 + h / 2.0]);
         call(&mut plate, "cornerradius", &[8.0]);

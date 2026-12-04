@@ -5210,13 +5210,16 @@ fn the_rooms_screens_draw_as_pinned() {
 /// runs out show a stage the game plays (`options_battle`) on their cards
 /// in their drawings' place. Round PX-I moved the same four: Play or
 /// watch's card and Show my Twitch chat's are a stage the game plays in
-/// their drawings' place (`options_battle::intent`, `host_chat`).
+/// their drawings' place (`options_battle::intent`, `host_chat`). Round
+/// PX-J moved the same four: Joining during a match's card is the room's
+/// players panel with someone come in during the match, the panel's
+/// pop-over saying when they play.
 const PINNED: [(&str, u64); 11] = [
     ("select", 5436321311824790697),
-    ("settings", 11051260748153163496),
-    ("roster", 2662447371604109870),
-    ("add", 9169995699224885945),
-    ("add-level", 15131662698716814191),
+    ("settings", 2643998754898497197),
+    ("roster", 1738129299602832167),
+    ("add", 11692855163347340384),
+    ("add-level", 18188458266411468645),
     ("players", 7171847764628328067),
     ("standings", 11580427332905264268),
     ("online-select", 11709184829505241454),

@@ -14,35 +14,85 @@ use super::frame;
 use super::options_cards_art::{alpha, bar, piece, ring};
 use crate::screen::Cx;
 
-/// Joining during a match: the stages in a row, those played filled, and
-/// a person coming in at the next one.
-pub fn mid_match(env: &Env, [w, h]: [f32; 2], _on: bool, _cx: &mut Cx) -> Actor {
-    let n = 5;
-    let gap = w * 0.03;
-    let s = ((w * 0.9 - gap * (n - 1) as f32) / n as f32).min(h * 0.3);
-    let y = h * 0.22;
+/// Joining during a match (round PX-J): the room's own players panel as
+/// song select draws it while a match is played (`select::panel_rows`),
+/// cut to its head and four rows: you (the host) and two others playing,
+/// with their places, and someone who has just come in, outlined, their
+/// row's words in the panel's own pop-over (`select::panel_popover`):
+/// "Next song" On (seated from the next stage), "Next match" Off.
+pub fn mid_match(env: &Env, [w, h]: [f32; 2], on: bool, _cx: &mut Cx) -> Actor {
+    use super::room::{HostMark, Marks, PlayerRow, StateIcon, Tone};
+    use ddi_l10n::msg::room as rm;
+    let names: Vec<&str> = crate::state::cpu_roster::catalog().iter().map(|c| &*c.name).collect();
+    let name = |k: usize| String::from(ddi_l10n::UiText::data(names.get(k).copied().unwrap_or("Mika")));
+    let row = |name: String, me: bool, place: Option<u16>, icon: StateIcon| PlayerRow {
+        name,
+        badge: false,
+        sub: String::new(),
+        level: None,
+        state: String::new(),
+        me,
+        ready: false,
+        cpu: false,
+        plays: icon == StateIcon::Playing,
+        place,
+        points: None,
+        role: String::new(),
+        status: String::new(),
+        tone: Tone::Plain,
+        policy: String::new(),
+        chart: None,
+        id: None,
+        manage: false,
+        kick: false,
+        marks: Marks {
+            host: me.then_some(HostMark::Host),
+            ..Marks::default()
+        },
+        bot: false,
+        icon,
+    };
+    let seat: String = if on { rm::next_song() } else { rm::next_match() }.into();
+    let newcomer = PlayerRow {
+        sub: seat.clone(),
+        status: seat,
+        ..row(name(3), false, None, StateIcon::SatOut)
+    };
+    let shown = super::select::PanelShown {
+        rows: vec![
+            row(name(0), false, Some(1), StateIcon::Playing),
+            row(String::from(rm::you()), true, Some(2), StateIcon::Playing),
+            row(name(1), false, Some(3), StateIcon::Playing),
+            newcomer.clone(),
+        ],
+        cap: 8,
+    };
+    // The panel at its own size (the column 176 wide), then scaled into
+    // the picture: its head, the four rows (24 each, under 30 of head),
+    // the pop-over under the newcomer's row.
+    let (cw, ch) = (176.0, 186.0);
+    let (x, y) = (-cw / 2.0, -ch / 2.0);
     let mut c = Vec::new();
-    let x0 = -(s * n as f32 + gap * (n - 1) as f32) / 2.0 + s / 2.0;
-    for k in 0..n {
-        let x = x0 + k as f32 * (s + gap);
-        if k < 2 {
-            c.push(piece(&format!("Stage{k}"), [s, s], [x, y], env.color("Secondary"), s * 0.18));
-        } else {
-            let color = if k == 2 { env.color("Accent") } else { env.color("Line2") };
-            c.extend(ring(&format!("Stage{k}"), [s, s], [x, y], (s * 0.07).max(1.2), color));
-        }
-    }
-    // A person over the next stage, an arrow down into it.
-    let x = x0 + 2.0 * (s + gap);
-    let head = s * 0.42;
-    c.push(piece("Head", [head, head], [x, -h * 0.34], env.color("Text"), head / 2.0));
-    c.push(piece("Body", [head * 1.7, head * 1.1], [x, -h * 0.34 + head * 1.05], env.color("Text"), head * 0.5));
-    let thick = (s * 0.08).max(1.5);
-    let tip = [x, y - s * 0.62];
-    c.push(bar("Arrow", [x, -h * 0.34 + head * 1.8], tip, thick, env.color("Accent")));
-    c.push(bar("ArrowL", [x - s * 0.18, tip[1] - s * 0.18], tip, thick, env.color("Accent")));
-    c.push(bar("ArrowR", [x + s * 0.18, tip[1] - s * 0.18], tip, thick, env.color("Accent")));
-    frame("MidMatch", c)
+    super::select::panel_rows(env, &mut c, &shown, [x, y, cw, 200.0]);
+    let last = y + 30.0 + 3.0 * 24.0 + 12.0;
+    let mut mark = crate::look::quad("Newcomer", [cw + 10.0, 24.0], env.color("Accent"));
+    crate::look::call(&mut mark, "cornerradius", &[6.0]);
+    crate::look::call(&mut mark, "outline", &[1.5]);
+    crate::look::call(&mut mark, "xy", &[x + cw / 2.0, last]);
+    c.push(mark);
+    let top = last + 12.0 + 8.0;
+    c.push(super::select::panel_popover(env, &newcomer, x + cw, top + 19.0, (top, top + 80.0)));
+    let k = (w * 0.92 / (cw + 12.0)).min(h * 0.92 / ch);
+    let mut f = frame("MidMatch", c);
+    crate::look::call(&mut f, "zoom", &[k]);
+    f
+}
+
+/// Show advanced settings (round PX-J): Gameplay's cards as Settings
+/// draws them, few in plain words Off, many in the genre's words On
+/// (`super::options::level_picture`).
+pub fn level(env: &Env, size: [f32; 2], on: bool, cx: &mut Cx) -> Actor {
+    super::options::level_picture::level_cards(env, size, on, cx)
 }
 
 /// Where a controller is read along [`fast_poll`]'s time, in shares of

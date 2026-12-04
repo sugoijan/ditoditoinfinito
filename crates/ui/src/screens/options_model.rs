@@ -566,6 +566,12 @@ impl OptionsModel {
         m
     }
 
+    /// A model of `settings` in `world` that changes nothing stored (a
+    /// picture's: Show advanced settings' cards, round PX-J).
+    pub fn transient(settings: Settings, world: World) -> OptionsModel {
+        OptionsModel::bare(settings, world, Layout::dance_single(), None)
+    }
+
     /// A model of `settings` in `world`, its layouts given, out of any
     /// room and nothing focused, revealed or kept: transient (a copy that
     /// changes nothing stored), unless made otherwise.
