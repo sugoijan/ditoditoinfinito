@@ -4767,3 +4767,30 @@ fields, Attacks, Shocks per attack, Attacks at once, When life runs
 out, Twitch chat in rooms, Show my Twitch chat, Play or watch: whole
 screens with their own backdrop).
 
+**Records.** `options_entries_before.tsv`: 24 lines changed, all
+`entries` (the stills' settings in them), none of `drawings`; 20 with
+the scenes, the 4 of the start prompt's rows with the phrases. The rows
+whose lines changed: the scenes' (`reverse`, `turn`, `scroll_action`,
+`ddi.practice`, `ddi.boos`, `host.boos`, `room.boos`, `danoni.gauge`,
+`danoni.excessive`, `ghost`, `show_deltas`, `receptor_snap`,
+`skin.Explosions`, `skin.HitVariation`, `skin.NoteTimedCharge`,
+`skin.Onigiri`, `skin.ReceptorFill`, `skin.ShockArrows`, `assist_clap`,
+`mine_sound`, `calibrate`) and the phrases' (`appearance`, `lane_cover`,
+`speed` with `cover_hidden` and `cover_sudden`, `at_once`, `cut`,
+`no_holds`, `no_stretch`, `noteskin`, `pump_noteskin`, `skin.Colors`,
+`simplify_onigiri`, `simplify_center`, `convert_five_keys`,
+`convert_pump_single`, the start prompt's `appearance`, `lane_cover`,
+`cut`, `noteskin`, `pump_noteskin`), and the lane binding cards'
+(`keys.lane.*`, `pad.0.lane.*`: a new key, the same picture). No other
+row's lines moved.
+
+**Costs.** The stills' keys change, so each is drawn once a session
+again, as before the swap. Desktop offscreen (Apple GPU, load average
+7 to 8), each section's first pictures at Advanced, after the swap and
+before it in the same hour: at 1280×720 Gameplay 1.71 s (longest frame
+283 ms; 1.98 s and 311 before), Look 1.41 s (78; 1.69 and 90), Songs
+1.67 s (35; 1.66 and 34), Battle 0.92 s (56; 0.89 and 53), Controls
+0.29 s both; at 1688×780 and 780×1688 every section within 0.05 s of
+before, its longest frame 27–34 ms. The whole run (three sizes, both
+levels) drew 183 stills, each key once, as before the swap.
+
