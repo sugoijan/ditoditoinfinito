@@ -838,7 +838,9 @@ pub(super) fn draw_cursor(
             call(&mut t, "y", &[-26.0 + (i as f32 - (n as f32 - 1.0) / 2.0) * 20.0]);
             words.push(t);
         }
-        let mut f = super::frame(&format!("{DRAWN_POINTER}0"), words);
+        // Words, not a pointer: they stay while the mouse is in the
+        // tile, the real pointer over them.
+        let mut f = super::frame(SYSTEM_WORDS, words);
         f.decoration = true;
         parts.push(f);
     } else {
@@ -881,6 +883,10 @@ pub const POINTER_BUTTON: &str = "PointerButton";
 /// `…0` and the pressable one `…1` ([`draw_cursor`]), hidden while the
 /// pointer itself is in their tile.
 pub const DRAWN_POINTER: &str = "DrawnPointer";
+
+/// The system's tile's words in the plain pointer's place, kept while the
+/// mouse is in the tile.
+pub const SYSTEM_WORDS: &str = "SystemWords";
 
 /// The menus' pointer in style `style` at size `px` alone, `seconds`
 /// into its charge (0, still: fully charged); the system's pointer a

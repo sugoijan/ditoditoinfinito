@@ -2489,7 +2489,7 @@ fn the_cursor_chooser_previews_each_tile_under_the_pointer_until_it_goes() {
 #[test]
 fn the_cursor_choosers_button_shows_the_pressable_form_under_the_pointer() {
     use crate::state::settings::CursorStyle;
-    use super::options_choosers::{DRAWN_POINTER, POINTER_BUTTON};
+    use super::options_choosers::{DRAWN_POINTER, POINTER_BUTTON, SYSTEM_WORDS};
     let shown = |r: &Rig, tile: usize, part: &str| -> bool {
         let t = r.h.actor(&format!("Tile{tile}"));
         let path = crate::hit::find(t, part).unwrap_or_else(|| panic!("{part} in Tile{tile}"));
@@ -2507,9 +2507,10 @@ fn the_cursor_choosers_button_shows_the_pressable_form_under_the_pointer() {
         assert!(chooser(&r).is_some(), "{way}");
         // Every tile a button; the theme's two drawn, plain and pressable,
         // while the mouse is elsewhere (the system's tile its words).
+        let plain = |tile: usize| if tile == 2 { SYSTEM_WORDS.to_string() } else { format!("{DRAWN_POINTER}0") };
         for tile in 0..3 {
             assert!(r.h.ui.bounds_of(&format!("Tile{tile}"), POINTER_BUTTON).is_some(), "{way}: {tile}");
-            assert!(shown(&r, tile, &format!("{DRAWN_POINTER}0")), "{way}: {tile}");
+            assert!(shown(&r, tile, &plain(tile)), "{way}: {tile}");
         }
         assert!(shown(&r, 0, &format!("{DRAWN_POINTER}1")), "{way}");
         for (tile, style) in [(0, CursorStyle::PointerTip), (1, CursorStyle::InfinitoArrow), (2, CursorStyle::System)] {
@@ -2517,12 +2518,13 @@ fn the_cursor_choosers_button_shows_the_pressable_form_under_the_pointer() {
             let b = r.h.ui.bounds_of(&name, POINTER_BUTTON).unwrap();
             let t = r.h.ui.bounds(&name).unwrap();
             // In the tile, off the button (its top left corner's ground):
-            // the tile's pointer in its plain form, its drawn ones hidden.
+            // the tile's pointer in its plain form, its drawn ones hidden
+            // (the system's words kept).
             r.h.hover([t[0] + 12.0, t[1] + 12.0]);
             r.h.run(0.05);
             assert_eq!(r.h.ui.pointer_shown(), Some((style, 40.0)), "{way}: {tile}");
             assert!(!r.h.ui.pointer_pressable(), "{way}: {tile} beside its button");
-            assert!(!shown(&r, tile, &format!("{DRAWN_POINTER}0")), "{way}: {tile} drawn hidden");
+            assert_eq!(shown(&r, tile, &plain(tile)), tile == 2, "{way}: {tile} drawn hidden, words kept");
             // On the button: its pressable form.
             r.h.hover([(b[0] + b[2]) / 2.0, (b[1] + b[3]) / 2.0]);
             r.h.run(0.05);
@@ -2538,7 +2540,7 @@ fn the_cursor_choosers_button_shows_the_pressable_form_under_the_pointer() {
         r.h.hover([title[0] + 2.0, (title[1] + title[3]) / 2.0]);
         r.h.run(0.05);
         assert_eq!(r.h.ui.pointer_shown(), Some(own), "{way}: off the tiles");
-        assert!(shown(&r, 2, &format!("{DRAWN_POINTER}0")), "{way}: drawn again");
+        assert!(shown(&r, 1, &format!("{DRAWN_POINTER}0")), "{way}: drawn again");
         assert_eq!(Settings::load().cursor_style, CursorStyle::PointerTip, "{way}: nothing kept");
         let b = r.h.ui.bounds_of("Tile1", POINTER_BUTTON).unwrap();
         let at = [(b[0] + b[2]) / 2.0, (b[1] + b[3]) / 2.0];
