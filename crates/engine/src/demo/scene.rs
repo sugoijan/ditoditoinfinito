@@ -80,6 +80,12 @@ pub struct Scene {
     /// the picture's own scripted chat into it, shown as the scene's
     /// settings show a chat. Presentation only.
     pub chat: bool,
+    /// The part of a [`Framing::Screen`] scene's screen its picture shows
+    /// (round PX-I: the debug overlay's corner, its text read at a tile's
+    /// size), as shares of it, left, top, right and bottom: the whole
+    /// screen drawn as large as that makes it, then cut. A still alone,
+    /// never live. `None`: the whole screen.
+    pub part: Option<[f32; 4]>,
 }
 
 /// A Battle stage round a scene's play ([`Scene::battle`]), described
@@ -111,6 +117,12 @@ pub struct SceneBattle {
     /// away, the breather, half the life back, its notes from the
     /// boundary on; [`ScenePlay::steps`]). Empty: no ladder.
     pub easier: Vec<SceneNote>,
+    /// Watched rather than played (round PX-I, Play or watch's Watch):
+    /// the stage as a spectator's device draws it, every competitor's
+    /// field in the grid over the whole screen and none of the player's
+    /// own (no HUD, no bar), the status line its hint; the scene's own
+    /// play is played and not drawn.
+    pub watched: bool,
 }
 
 /// An attack against the player in a scene ([`SceneBattle::attacks`]):
@@ -301,6 +313,7 @@ impl Scene {
             touch: false,
             battle: None,
             chat: false,
+            part: None,
         }
     }
 
@@ -529,9 +542,15 @@ impl ScenePlay {
         if let Some(last) = events.last() {
             self.seq = last.seq - base + 1;
         }
+        let mut frame = self.player.frame(HostTime(t));
+        // Watched (round PX-I): a spectator's frame, nothing judged shown.
+        let watched = self.scene.battle.as_ref().is_some_and(|b| b.watched);
+        if watched {
+            frame.watched(true);
+        }
         DemoFrame {
-            frame: self.player.frame(HostTime(t)),
-            events: if silent { Vec::new() } else { events },
+            frame,
+            events: if silent || watched { Vec::new() } else { events },
         }
     }
 
@@ -846,6 +865,45 @@ mod tests {
         assert_eq!(shocks(&scene), 4);
         scene.battle = None;
         assert_eq!(shocks(&scene), 0);
+    }
+
+    /// A stage watched (round PX-I, Play or watch): the play goes on
+    /// unseen, its frame a spectator's (no notes, judgment, combo, score
+    /// or life) and no events for the skin, past the moment it would
+    /// have judged.
+    #[test]
+    fn a_watched_stage_s_frame_is_a_spectator_s() {
+        let notes: Vec<SceneNote> = (0..16)
+            .map(|i| SceneNote {
+                tick: BEAT + i * BEAT / 2,
+                lane: (i % 4) as u8,
+                kind: SceneKind::Tap,
+            })
+            .collect();
+        let presses = Scene::hit_all(&notes, &[]);
+        let scene = Scene::new(150.0, notes, presses, 8 * BEAT, 2 * BEAT, Framing::Screen);
+        let rules = presets::ddi().key();
+        let run = |watched: bool| {
+            let mut sc = scene.clone();
+            sc.battle = Some(SceneBattle {
+                watched,
+                ..SceneBattle::default()
+            });
+            let mut play = ScenePlay::new(&sc, "dance-single", PlayOptions::default(), &rules).unwrap();
+            let mut events = 0;
+            let mut t = 0.0;
+            while t < 2.0 {
+                events += play.step(t).events.len();
+                t += 1.0 / 30.0;
+            }
+            (play.step(2.0).frame, events)
+        };
+        let (played, played_events) = run(false);
+        assert!(played.combo > 0 && !played.notes.is_empty() && played_events > 0);
+        let (watched, watched_events) = run(true);
+        assert_eq!((watched.combo, watched.life, watched_events), (0, 0.0, 0));
+        assert!(watched.notes.is_empty() && watched.judgement.is_none());
+        assert_eq!(watched.song_time, played.song_time);
     }
 
     /// A stage's easier chart is the play's ladder: its life run out, the

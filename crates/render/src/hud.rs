@@ -275,6 +275,19 @@ impl Motion {
         self.at = now;
         self.song = song;
     }
+
+    /// [`Motion::update`] for a frame stepped through and not drawn (a
+    /// Settings scene's still played in over the second before its
+    /// moment, round PX-I): the life's trails, the recovery, the combo's
+    /// pulse and full life's Vivid follow it as a drawn frame's would,
+    /// so that a still shows what a play's HUD shows at that moment of
+    /// that play; the gauge's texture (its evolution and phase) stands
+    /// where it began, as a still's always did.
+    fn follow(&mut self, now: f64, song: f64, life: f32, combo: u32, reduced: bool) {
+        let texture = (self.evolution, self.phase);
+        self.update(now, song, life, combo, reduced);
+        (self.evolution, self.phase) = texture;
+    }
 }
 
 #[repr(C)]
@@ -460,6 +473,17 @@ impl Hud {
     pub fn reset(&mut self) {
         self.motion = None;
         self.minis.motions.clear();
+    }
+
+    /// The play's gauge stepped to `frame` at `now` without drawing it
+    /// ([`Motion::follow`]): a still's second before its moment, so
+    /// that the frame it draws shows the trails a play would.
+    pub fn follow(&mut self, frame: &Frame, now: f64, reduced: bool) {
+        let life = frame.life.clamp(0.0, 1.0);
+        let m = self
+            .motion
+            .get_or_insert_with(|| Motion::new(now, frame.song_time, life, frame.combo));
+        m.follow(now, frame.song_time, life, frame.combo, reduced);
     }
 
     /// The miniatures' life gauges and combos for this frame, on a
@@ -912,6 +936,39 @@ mod tests {
         assert_eq!(m.fill, 1.0);
         assert_eq!(m.full, 1.0);
         assert_eq!(m.trail_alpha, 0.0);
+    }
+
+    /// A still stepped through its last second (round PX-I): a loss just
+    /// before its moment stands as the damage trail, whole, the gauge
+    /// already down; the texture where a fresh gauge's is; drawn at the
+    /// last step's second, nothing moves further. Without a loss, the
+    /// gauge a still always showed.
+    #[test]
+    fn a_still_followed_shows_the_trail_a_play_shows_and_keeps_its_texture() {
+        let fresh = Motion::new(5.0, 5.0, 0.6, 3);
+        let mut m = Motion::new(4.0, 4.0, 0.62, 3);
+        let mut t = 4.0;
+        while t < 4.99 {
+            m.follow(t, t, 0.62, 3, false);
+            t += 1.0 / 30.0;
+        }
+        // The Boo, seen at the moment's own step.
+        m.follow(5.0, 5.0, 0.6, 3, false);
+        m.update(5.0, 5.0, 0.6, 3, false);
+        assert_eq!(m.fill, 0.6);
+        assert_eq!((m.trail, m.trail_alpha), (0.62, 1.0));
+        assert_eq!((m.evolution, m.phase), (fresh.evolution, fresh.phase));
+        // No loss in the second: the gauge a fresh one draws.
+        let mut quiet = Motion::new(4.0, 4.0, 0.6, 3);
+        quiet.follow(4.5, 4.5, 0.6, 3, false);
+        quiet.follow(5.0, 5.0, 0.6, 3, false);
+        quiet.update(5.0, 5.0, 0.6, 3, false);
+        let mut f = fresh;
+        f.update(5.0, 5.0, 0.6, 3, false);
+        assert_eq!(
+            (quiet.fill, quiet.trail, quiet.trail_alpha, quiet.full, quiet.evolution, quiet.phase),
+            (f.fill, f.trail, f.trail_alpha, f.full, f.evolution, f.phase)
+        );
     }
 
     #[test]

@@ -95,6 +95,10 @@ struct Job {
     parts: Option<Box<[Job; 2]>>,
     /// A part of a pair: kept, never given to the painter.
     part: bool,
+    /// A part of a screen's scene (round PX-I, `Scene::part`): the part
+    /// shown, as shares of the whole, and the whole drawn first as a
+    /// still of its own at the size that makes the part this one's.
+    crop: Option<([f32; 4], Box<Job>)>,
     /// The room's chat behind its scene's play, as its settings show it,
     /// and whether motion is reduced (round PX-H, [`crate::chat_scene`]).
     chat: Option<(ddi_session::chat::ChatConfig, bool)>,
@@ -138,8 +142,10 @@ impl<T: Clone> Queue<T> {
             match self.kept.get(&job.key) {
                 Some(t) => ready.push((still.source.clone(), t.clone())),
                 None => {
-                    // A pair's parts first, each once.
-                    for part in job.parts.iter().flat_map(|p| p.iter()) {
+                    // A pair's parts first, each once; a part of a
+                    // screen's whole.
+                    let whole = job.crop.iter().map(|(_, w)| &**w);
+                    for part in job.parts.iter().flat_map(|p| p.iter()).chain(whole) {
                         if !self.kept.contains_key(&part.key) && !self.jobs.iter().any(|j| j.key == part.key) {
                             self.jobs.push_back(part.clone());
                         }
@@ -191,6 +197,20 @@ impl<T: Clone> Queue<T> {
         while self.order.len() > KEPT {
             if let Some(old) = self.order.pop_front() {
                 self.kept.remove(&old);
+            }
+        }
+    }
+
+    /// The next job's whole screen's still, where it is a part of one
+    /// whose whole is drawn; a whole gone meanwhile is asked for again
+    /// first.
+    fn whole_of_next(&mut self) -> Option<Option<T>> {
+        let (_, whole) = self.jobs.front()?.crop.clone()?;
+        match self.kept.get(&whole.key) {
+            Some(t) => Some(Some(t.clone())),
+            None => {
+                self.jobs.push_front(*whole);
+                Some(None)
             }
         }
     }
@@ -251,6 +271,31 @@ fn job_of(still: &ddi_ui::screens::chooser::Still) -> Job {
         job.size = still.size;
         job.key = format!("pair|{}|{}|{:?}", a.key, b.key, still.size);
         job.parts = Some(Box::new([a, b]));
+        return job;
+    }
+    if let Some(crop) = still.scene.as_ref().and_then(|s| s.part) {
+        // A part of a screen (round PX-I): the whole screen a still of
+        // its own as large as makes the part this picture's size.
+        let [l, t, r, b] = crop;
+        let [w, h] = still.size;
+        let mut s = still.clone();
+        if let Some(scene) = &mut s.scene {
+            scene.part = None;
+        }
+        s.size = [
+            (w as f32 / (r - l).max(0.05)).round().max(1.0) as u32,
+            (h as f32 / (b - t).max(0.05)).round().max(1.0) as u32,
+        ];
+        s.live = false;
+        let mut whole = job_of(&s);
+        whole.source = whole.key.clone();
+        whole.part = true;
+        let mut job = whole.clone();
+        job.source = still.source.clone();
+        job.part = false;
+        job.size = still.size;
+        job.key = format!("crop|{}|{crop:?}|{:?}", whole.key, still.size);
+        job.crop = Some((crop, Box::new(whole)));
         return job;
     }
     let mut options = FieldPreviewOptions {
@@ -342,6 +387,7 @@ fn job_of(still: &ddi_ui::screens::chooser::Still) -> Job {
         touch,
         parts: None,
         part: false,
+        crop: None,
         chat,
         reduced,
     }
@@ -414,6 +460,56 @@ fn pair_texture(
         );
     }
     t
+}
+
+/// A picture `size` big cut from `whole` (round PX-I, `Scene::part`):
+/// the part `crop` names (shares of it: left, top, right, bottom), texel
+/// for texel.
+fn crop_texture(
+    device: &wgpu::Device,
+    encoder: &mut wgpu::CommandEncoder,
+    size: [u32; 2],
+    [l, t, ..]: [f32; 4],
+    whole: &wgpu::Texture,
+) -> wgpu::Texture {
+    let limit = device.limits().max_texture_dimension_2d;
+    let [w, h] = [size[0].clamp(1, limit), size[1].clamp(1, limit)];
+    let out = device.create_texture(&wgpu::TextureDescriptor {
+        label: Some("ddi-chooser-part"),
+        size: wgpu::Extent3d {
+            width: w,
+            height: h,
+            depth_or_array_layers: 1,
+        },
+        mip_level_count: 1,
+        sample_count: 1,
+        dimension: wgpu::TextureDimension::D2,
+        format: whole.format(),
+        usage: wgpu::TextureUsages::RENDER_ATTACHMENT
+            | wgpu::TextureUsages::TEXTURE_BINDING
+            | wgpu::TextureUsages::COPY_SRC
+            | wgpu::TextureUsages::COPY_DST,
+        view_formats: &[],
+    });
+    let x = ((l * whole.width() as f32).round() as u32).min(whole.width().saturating_sub(1));
+    let y = ((t * whole.height() as f32).round() as u32).min(whole.height().saturating_sub(1));
+    let cw = w.min(whole.width() - x);
+    let ch = h.min(whole.height() - y);
+    encoder.copy_texture_to_texture(
+        wgpu::TexelCopyTextureInfo {
+            texture: whole,
+            mip_level: 0,
+            origin: wgpu::Origin3d { x, y, z: 0 },
+            aspect: wgpu::TextureAspect::All,
+        },
+        out.as_image_copy(),
+        wgpu::Extent3d {
+            width: cw,
+            height: ch,
+            depth_or_array_layers: 1,
+        },
+    );
+    out
 }
 
 /// A bundled song's music, analyzed for the Generated background's
@@ -1314,6 +1410,18 @@ impl<L: SkinLoad> Stills<L> {
             };
             let size = self.queue.next().map_or([1, 1], |j| j.size);
             let t = pair_texture(device, encoder, size, &a, &b);
+            return self.queue.done(t);
+        }
+        // A part of a screen: cut from its whole once that is drawn.
+        if let Some(whole) = self.queue.whole_of_next() {
+            let Some(whole) = whole else {
+                return Vec::new();
+            };
+            let (size, crop) = self
+                .queue
+                .next()
+                .map_or(([1, 1], [0.0, 0.0, 1.0, 1.0]), |j| (j.size, j.crop.as_ref().map_or([0.0, 0.0, 1.0, 1.0], |c| c.0)));
+            let t = crop_texture(device, encoder, size, crop, &whole);
             return self.queue.done(t);
         }
         let Some(job) = self.queue.next() else {

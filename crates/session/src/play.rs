@@ -2580,17 +2580,7 @@ impl<A: AudioBackend, I: Inputs> PlaySession<A, I> {
             large.failed = false;
             return large;
         }
-        frame.notes.clear();
-        frame.receptors.fill(ddi_engine::frame::ReceptorState::default());
-        frame.judgement = None;
-        frame.holds = Default::default();
-        frame.failed = false;
-        frame.danger = false;
-        if w.why.spectates() {
-            frame.combo = 0;
-            frame.score = Default::default();
-            frame.life = 0.0;
-        }
+        frame.watched(w.why.spectates());
         frame
     }
 

@@ -797,6 +797,13 @@ impl Renderer {
         self.score_count = None;
     }
 
+    /// The HUD's gauge stepped to `frame` (at its song second) without
+    /// drawing it: a still played in over the frames before its own
+    /// (a Settings scene's, round PX-I), so that its trails are a play's.
+    pub fn follow_hud(&mut self, frame: &ddi_engine::frame::Frame, reduced: bool) {
+        self.hud.follow(frame, frame.song_time, reduced);
+    }
+
     /// Encode a full frame into `view` (`width × height` pixels); skins'
     /// quads into `plain_view`, the same texture's plain view, when the
     /// renderer was made for it, or, without one, the frame offscreen and

@@ -137,7 +137,9 @@ impl FieldPreview {
         {
             r.stepped = None;
         }
-        let step = self.step_scene(at);
+        // A still's HUD follows its last second as a play's would (its
+        // trails); a live picture's follows the frames it draws.
+        let step = self.step_scene(at, clock.is_none());
         let Some(step) = step else {
             return true;
         };
@@ -152,8 +154,12 @@ impl FieldPreview {
 
     /// The scene stepped to `at` seconds into its loop, the skin updated
     /// on the way (from its start where it was started again or went
-    /// back: the last [`WARM_UP`] seconds a step at a time).
-    fn step_scene(&mut self, at: f64) -> Option<DemoFrame> {
+    /// back: the last [`WARM_UP`] seconds a step at a time), and with
+    /// `follow_hud` the HUD's gauge too, at each step and the last
+    /// (round PX-I: a still's life trails as a play's at that moment; the
+    /// gauge drawn after it at the last step's second, so nothing moves
+    /// further when it is drawn).
+    fn step_scene(&mut self, at: f64, follow_hud: bool) -> Option<DemoFrame> {
         let reverse = self.options.play.scroll.reverse;
         let autoplay = self.options.autoplay_flashes;
         let run = self.scene.as_mut()?;
@@ -171,10 +177,15 @@ impl FieldPreview {
             }
         };
         let mut skin = self.noteskin.as_mut();
+        let renderer = &mut self.renderer;
         let mut step = |t: f64| {
             let s = run.play.step(t);
             if let Some(p) = skin.as_deref_mut() {
                 p.update(&s.frame, s.events.iter(), reverse);
+            }
+            if follow_hud {
+                // Drawn without reduced motion, as `render_scene` draws.
+                renderer.follow_hud(&s.frame, false);
             }
             s
         };
@@ -227,6 +238,9 @@ impl FieldPreview {
                 opts.backdrop = self.scene_backdrop.unwrap_or(Backdrop::image(self.mock));
                 opts.frame_aspect = o.frame_aspect;
                 opts.field_filter = o.field_filter;
+                // A stage watched (round PX-I): the fields' grid alone, no
+                // field of the player's own and no HUD, as a spectator's.
+                opts.no_field = scene.battle.as_ref().is_some_and(|b| b.watched);
                 None
             }
             Framing::Field {
@@ -392,7 +406,7 @@ impl FieldPreview {
             {
                 r.stepped = None;
             }
-            let Some(step) = self.step_scene(t) else {
+            let Some(step) = self.step_scene(t, false) else {
                 return true;
             };
             let texture = crate::gpu::texture_2d(

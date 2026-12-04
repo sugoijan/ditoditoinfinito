@@ -81,15 +81,21 @@ pub fn stage(
     let reverse = geo.direction < 0.0;
     let song = frame.song_time;
     let attacks = battle.power.is_some();
+    let watched = battle.watched;
     // Clear of the HUD and the quit button's place (shown or not), and
-    // of the warning's where the stage has attacks, as a play's.
-    let mut keep_out = ddi_render::scene::hud_areas(geo, span);
+    // of the warning's where the stage has attacks, as a play's; a
+    // watcher's grid of the quit button's alone, as a spectator's.
+    let mut keep_out = if watched {
+        Vec::new()
+    } else {
+        ddi_render::scene::hud_areas(geo, span)
+    };
     if let Some(l) = Layout::builtin(layout) {
         let [x, y, r] = ddi_render::scene::quit_button(geo, &l, ratio, [0.0; 4]);
         keep_out.push([x - r, y - r, x + r, y + r]);
     }
     let line_keep = keep_out.len();
-    if attacks {
+    if attacks && !watched {
         keep_out.push(battle_cue::place(geo, span));
     }
     let n = usize::from(scene.opponents);
@@ -116,12 +122,17 @@ pub fn stage(
         .collect();
     let seats: Vec<usize> = (0..n).collect();
     let mut ladder: Option<Ladder> = None;
-    let fields = opponents::arrange_up_to(n, most, geo, span, reverse, ratio, &keep_out).map(|mut f| {
+    let arranged = if watched {
+        opponents::arrange_grid(n, most, geo, span, reverse, ratio, &keep_out)
+    } else {
+        opponents::arrange_up_to(n, most, geo, span, reverse, ratio, &keep_out)
+    };
+    let fields = arranged.map(|mut f| {
         let (l, _) = opponents::choose(
             &mut f,
             &opponents::Choosing {
                 shown: &seats,
-                grid: false,
+                grid: watched,
                 page: 0,
                 pinned: &[],
                 time: 0.0,
@@ -192,7 +203,8 @@ pub fn stage(
             let seen = seconds(a.seen, bpm);
             let first = a.shocks.iter().map(|s| s.0).min().map(|t| seconds(t, bpm))?;
             let clear = a.shocks.iter().map(|s| s.0).max().map(|t| seconds(t, bpm) + 0.2)?;
-            (attacks && seen <= song && song < clear).then_some((i, seen, first, clear, a.shocks.len() as u8))
+            (attacks && !watched && seen <= song && song < clear)
+                .then_some((i, seen, first, clear, a.shocks.len() as u8))
         })
         .collect();
     let in_sight = frame.notes.iter().any(|n| {
@@ -270,12 +282,15 @@ pub fn stage(
             }),
             named: links.iter().filter(|l| l.outline > 0.0).map(|l| l.seat).collect(),
             score: ScoreShown::Sum,
+            // A watcher's status line: how to follow someone, as a
+            // spectator's first seconds say it (`play_view::watch_label`).
+            label: watched.then(|| m::watch_hint().into()),
             ..Shown::default()
         }
     });
     // The player's life run out: their field out of the stage, dimmed and
     // saying so; or failed and playing on, said under the gauge.
-    let own_out = out_now.then(|| OwnOut {
+    let own_out = (out_now && !watched).then(|| OwnOut {
         panel: ddi_render::scene::band_box(geo, span),
         mark: ddi_l10n::msg::room::play_out().into(),
         skip: None,
@@ -297,7 +312,7 @@ pub fn stage(
     });
     Staged {
         minis,
-        bar: battle.power.map(|p| ddi_render::BattleBar {
+        bar: battle.power.filter(|_| !watched).map(|p| ddi_render::BattleBar {
             power: p.clamp(0.0, 1.0),
             charged: p >= 1.0,
         }),
@@ -306,9 +321,9 @@ pub fn stage(
         shown,
         cue: cue.filter(|_| !out_now),
         own_out,
-        chart,
-        waiting,
-        policy: attacks.then_some(Targeting::Spread),
+        chart: chart.filter(|_| !watched),
+        waiting: waiting.filter(|_| !watched),
+        policy: (attacks && !watched).then_some(Targeting::Spread),
         geo: *geo,
         span,
         ratio,
@@ -394,5 +409,57 @@ pub fn draw(list: &mut DrawList, staged: &Staged, measure: &mut dyn TextMeasure)
     }
     if let (Some(text), Some(row)) = (&staged.waiting, row) {
         battle_cue::draw_waiting_row(list, text, geo, span, ratio, row, measure);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use ddi_engine::demo::scene::{Framing, SceneKind, SceneNote};
+
+    /// A small stage at one moment, played or watched (round PX-I, Play or
+    /// watch): watched, the same opponents' fields in a spectator's grid,
+    /// larger than beside a field of one's own, the status line's hint
+    /// and nothing of the player's own (no bar, no policy).
+    #[test]
+    fn a_watched_stage_is_the_spectator_s_grid() {
+        let notes: Vec<SceneNote> = (0..16)
+            .map(|k| SceneNote {
+                tick: BEAT + k * BEAT / 2,
+                lane: (k % 4) as u8,
+                kind: SceneKind::Tap,
+            })
+            .collect();
+        let presses = Scene::hit_all(&notes, &[]);
+        let mut scene = Scene::new(150.0, notes, presses, 8 * BEAT, 3 * BEAT, Framing::Screen);
+        scene.opponents = 4;
+        let staged = |watched: bool| {
+            let mut sc = scene.clone();
+            sc.battle = Some(SceneBattle {
+                power: Some(0.55),
+                watched,
+                ..SceneBattle::default()
+            });
+            let rules = ddi_engine::rules::presets::ddi().key();
+            let mut play = ScenePlay::new(&sc, "dance-single", PlayOptions::default(), &rules).expect("a play");
+            let frame = play.step(1.0).frame;
+            let size = [400, 300];
+            let span = 4.0;
+            let geo = FieldGeometry::new(400.0, 300.0, span, false);
+            let battle = sc.battle.clone().unwrap();
+            stage(&sc, &battle, &frame, ("dance-single", PlayOptions::default(), &rules), size, &geo, span, true)
+        };
+        let (play, watch) = (staged(false), staged(true));
+        assert!(play.bar.is_some() && play.policy.is_some());
+        assert!(watch.bar.is_none() && watch.policy.is_none());
+        assert_eq!(play.minis.len(), 4);
+        assert_eq!(watch.minis.len(), 4);
+        let lane = |s: &Staged| s.minis[0].geometry.arrow;
+        assert!(lane(&watch) > lane(&play), "{} {}", lane(&watch), lane(&play));
+        assert_eq!(
+            watch.shown.as_ref().and_then(|s| s.label.clone()),
+            Some(String::from(ddi_l10n::msg::room::watch_hint()))
+        );
+        assert!(play.shown.as_ref().is_some_and(|s| s.label.is_none()));
     }
 }

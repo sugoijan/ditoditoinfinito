@@ -263,3 +263,25 @@ pub struct Frame {
     /// The lane covers, drawn over the notes ([`crate::cover`]).
     pub cover: CoverView,
 }
+
+impl Frame {
+    /// The frame of a player who watches rather than plays (`ddi_session`'s
+    /// `PlaySession::frame` while a stage is watched): nothing of their own
+    /// field (its notes, receptors, judgments, holds, Out and danger);
+    /// with `spectates`, a spectator who never played it, no combo,
+    /// score or life either. The song's time and beat kept. Settings'
+    /// picture of Play or watch draws its Watch side so (round PX-I).
+    pub fn watched(&mut self, spectates: bool) {
+        self.notes.clear();
+        self.receptors.fill(ReceptorState::default());
+        self.judgement = None;
+        self.holds = Default::default();
+        self.failed = false;
+        self.danger = false;
+        if spectates {
+            self.combo = 0;
+            self.score = Default::default();
+            self.life = 0.0;
+        }
+    }
+}
