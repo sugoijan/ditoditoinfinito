@@ -76,8 +76,10 @@ Rust and the browser are implementation details, not advertised features.
   `Scene::placed`, the life running out, Play on or Out, under
   Adaptive a step down to an easier chart of its own,
   `SceneBattle::easier`, on the engine's ladder, `Player::add_rung`,
-  `ScenePlay::steps`; `Scene::chat`, a room's chat behind it; presentation
-  only); a match's "Charts: Adaptive" (`ladder.rs`, `ADAPTIVE`, which
+  `ScenePlay::steps`; watched as a spectator's grid,
+  `SceneBattle::watched`, round PX-I; `Scene::chat`, a room's chat
+  behind it; `Scene::part`, a part of the screen a still shows, round
+  PX-I; presentation only); a match's "Charts: Adaptive" (`ladder.rs`, `ADAPTIVE`, which
   is `ADAPTIVE_V5`: sixteen bars back up to a rung whose life ran out, a
   rung closed once life ran out on it twice, `Step::closes`, a step up
   early after four bars with 90% of their taps in the three best
@@ -766,6 +768,9 @@ Rust and the browser are implementation details, not advertised features.
   `screens/code_plate.rs` desktop's sign-in code large on a plate that
   copies it when pressed (the sign-in dialog's, the Twitch access trip's
   and an invite page's, `page::Block::Code`);
+  `crates/ui/src/debug_overlay.rs` the debug overlay's lines, one
+  formatting for the web's overlay and Settings' picture of it (round
+  PX-I; desktop draws no overlay);
   `crates/ui/src/radar.rs` a chart's skill radar (MSD's seven skillsets
   as shares of its overall, drawn from quads: the fill seven triangles
   cut by turned frame clips; the theme's `Radar.*` colors; each spoke's
@@ -1318,7 +1323,10 @@ Rust and the browser are implementation details, not advertised features.
   Settings scene's too, `Still::scene`, its lyric drawn over it by the
   lyrics' own 2D pass with each shell's text, `Stills::set_text`; one live
   tile readied a frame; a pair's two parts drawn as stills of their own
-  and copied side by side, `Still::beside`, round PX-G; a scene's touch
+  and copied side by side, `Still::beside`, round PX-G; a part of a
+  screen cut from a still of the whole, `Scene::part`, never live, round
+  PX-I; a still's HUD played in over its last second as a play's, its
+  life's trails, `Renderer::follow_hud`, round PX-I; a scene's touch
   controls, `Scene::touch`, placed for a phone held upright,
   `touch_controls::scene_controls`, the receptors lifted over them,
   `FieldPreview::set_scene_floor`, drawn over it by

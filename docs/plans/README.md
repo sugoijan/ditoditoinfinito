@@ -849,7 +849,12 @@ so.
   When life runs out, Twitch chat in rooms with a scripted chat behind
   it; the attack rules and the life on a small stage of four), Room
   songs ahead the room's song list, rows not on the device dimmed;
-  real emotes reported, not built. An inventory of every option (126 kinds of row,
+  real emotes reported, not built.
+  Section 34, round PX-I (2026-12-04): a still's life gauge as a
+  play's at that moment (Boos' coral trail), Start countdown's
+  picture the card's corner round Start, Show my Twitch chat, Play or
+  watch and Debug overlay drawn by the game; a study of the pictures on
+  a plain ground, nothing changed. An inventory of every option (126 kinds of row,
   93 stored settings) and of 52 places outside Options with the genre's
   jargon or technical detail; a rule sorting them into Basic (the
   default) and Advanced, switched by an ordinary On/Off row, Basic

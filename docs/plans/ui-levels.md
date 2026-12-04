@@ -4461,3 +4461,118 @@ Tests `a_run_too_small_to_lay_out_draws_nothing` (cosmic: sizes 0,
 takes a zero size as a font of 0 px and ignores a font string it
 cannot read, so it never panicked; the atlas's guard stands before it
 too.
+
+## 34. Settings: Boos' trail, Start countdown's corner, three rows played (round PX-I)
+
+The maintainer's pass of 2026-12-03 over five rows: Boos and Excessive,
+"show the coral trail"; Start countdown, "crop it to about a quarter of
+the area, so the Start button is more in focus but still the rest of the
+window is recognizable"; Show my Twitch chat and Play or watch, "use a
+real render"; Debug overlay, "wrong idea". A study of the pictures that
+stand on a plain ground was asked too, and nothing changed by it.
+
+**A still's HUD as a play's at that moment.** A still's life gauge was
+drawn by a HUD made fresh at the draw: whatever the play had just done,
+no damage or recovery trail. Its motion now follows the scene's play
+over the last second a still is played in from (`step_scene`'s steps,
+`Renderer::follow_hud`, `Hud::follow`), as a play's does frame by
+frame, so a still shows the trail a play shows at that second; the
+gauge's texture (its evolution and phase) is kept as a fresh one's, so
+that nothing else of a still moves. Boos' On tile, just after the stray
+press counted, shows the coral trail of the life it cost; Off and an
+exempt press none; Excessive the same. A Boo costs 2 of 100 life, so the
+trail is narrow: about 2 px each side of the gauge on a tile (a
+decision for the maintainer: it is what a play shows). Every other still
+whose moment follows a change of life changed with it: the blue recovery
+trail where life was rising (the touch controls' rows, Opponents' fields,
+the attack rules' stages and dials), coral where it fell (Gauge, Mine
+sound, When life runs out at zero life). Nothing else changed: compared
+by the pictures' hashes with the base, the only other differences are
+those that differ between two exports of the same code (the dancing
+hand's rows, the volumes' spectrum at its moment, one pixel of Room
+songs ahead, Points' card).
+
+**Start countdown's corner.** The picture is the card's lower right
+corner (`options_countdown::Shape::region`): a quarter of the card's
+area (`AREA`) in the picture's shape, its right and bottom edges
+`MARGIN` (16 px) past the card's, so the song's picture shows past them.
+Where a wide picture would show Back whole it moves right, more of the
+screen past the card (up to `PAST`, 120 px), so that its left edge cuts
+through Back's middle; smaller only past that, larger only where Start
+would lack `ROOM` (40 px) left of it and above it; never larger than the
+card with its margins. The dial's picture (722×386) shows 0.250 of the
+card, 88 px of the screen past it; the card's (132×162) 0.252; a
+picture wider than 2:1 is widened past Back by Start's room above it.
+The cut is the picture's edge: a fade over the cut edges was compared
+(`px/i/start_countdown-fade.png`) and read as a vignette over the card.
+Off shows Start with no fill; the Gameplay row's card and dial are the
+same picture.
+
+**Show my Twitch chat** (`host.twitch_chat`, This room's row) is
+Twitch chat in rooms' stage (`options_battle::chat`) at the room's
+level, one tile each for Off, Emotes and Emotes and messages
+(`options_battle::host_chat`): the room's ceiling, as its host sets it,
+not limited by the device's own Twitch chat in rooms. Its keys are its
+own scenes' (the chat's level is in the scene), so no two pictures share
+one. Its drawing (`options_explained_art::chat`) went.
+
+**Play or watch** (`room.intent`): one small stage, one moment, played
+or watched (`options_battle::intent`, `SceneBattle::watched`). Play: the
+player's field with the opponents' miniatures beside it, the power bar
+where the room has attacks. Watch: the spectator's grid as a watched
+stage draws it (`opponents::arrange_grid`, `RenderOptions::no_field`),
+the fields larger, the status line's "Tab or tap a field to follow one
+player" (`room::watch_hint`), and the frame a spectator's session gives
+(`Frame::watched`, shared with `PlaySession::frame`: no notes, judgment,
+combo, score or life of one's own). Both tiles move. Its drawings
+(`options_switch_art::intent`) went.
+
+**Debug overlay** (`debug`). Today's picture was a schematic panel of
+bars, no play behind it, nothing the overlay says: it read as a chart of
+something. Now the row is a play's screen (the mock background, the
+field, the HUD) with, on its On side, the overlay as the web draws it
+(its box, its type, its five lines; `site/styles.css`'s `.debug-hud`)
+in the screen's lower left quarter, which the picture shows
+(`Scene::part`, `DEBUG_PART`: a part of the whole screen's still, cut
+from it, never live; `ddi_shell::stills`' crop jobs), so that the text
+is large enough to read. The lines are the overlay's own formatting
+(`ddi_ui::debug_overlay`, which the web's overlay now writes through):
+the song's second at the still's moment and the player's volume are
+real; the rest are fixed plausible values (WebGPU, 60 fps, a worst
+frame of 17.4 ms, 1280×720, the latencies, the timing error's numbers,
+the sound's line and the devices' line). Desktop draws no overlay
+(the row there offers only the pseudo-languages). Its drawing
+(`options_switch_art::debug`) went.
+
+**The plain ground** (a study; nothing changed). Of the pictures the
+game draws, those on the tile's plain ground rather than a backdrop are
+the field-framed scenes and phrases: Gameplay's Appearance, Limit
+jumps, Fewer notes, Excessive, Gauge, Boos, Practice, Lane cover, No
+long notes, No stretch, Reverse, Scroll action, Speed, Turn; Look's
+Ghost, Arrows, Receptor snap, Timing error, Note colors, Explosions,
+Vary bursts, Charge by note timing, Onigiri note, Receptor interior,
+Shock arrows; Songs' four More charts rows; Sound's Assist clap and
+Mine sound; Boos as a match rule (When you host, This room). The sheet
+(`px/i/study-generic-backdrop.png`) shows eight of them as they are and
+over the mock with the play's field filter. The cost of the swap: every
+field-framed still drawn again (their keys change with the backdrop, so
+each is remade once a session, as today); the phrases' stills (Arrows,
+Note colors, Appearance, Lane cover, the transforms) are drawn by
+`draw_phrase`, which has no backdrop and would need one. Over the mock
+the receptors' flashes and the explosions show, which on the
+transparent ground do not (Explosions' On tile shows none today).
+
+**Costs** (desktop offscreen, Apple GPU, the machine heavily loaded,
+load average about 40): see `target/scratch/mp/st/NOTE.md`, "Round
+PX-I".
+
+**Tests.** `a_still_followed_shows_the_trail_a_play_shows_and_keeps_its_texture`
+(render), `a_watched_stage_s_frame_is_a_spectator_s` (engine),
+`a_watched_stage_is_the_spectator_s_grid` (shell),
+`play_or_watch_is_one_stage_played_or_watched`,
+`show_my_chat_is_the_chat_tile_at_the_room_s_level` (`options_battle`),
+`debug_overlay_s_sides_are_one_screen_with_and_without_it`
+(`options_scenes`), `the_picture_is_the_card_s_corner_round_start`
+(`options_countdown`), `the_lines_are_the_overlay_s`
+(`debug_overlay`); desktop's `settings_scenes_offscreen` draws Show my
+Twitch chat and Debug overlay too.
