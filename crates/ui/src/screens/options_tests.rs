@@ -4359,11 +4359,13 @@ fn joining_during_a_match_shows_the_newcomer_in_the_players_panel() {
     assert!(super::options_cards_art::switch("host.mid_match", true).is_some_and(|a| a.sides));
 }
 
-/// Send usage statistics (round PX-J): the slip of what is sent, under
-/// the privacy note's heading, the shell's own list (the web's touch
-/// screen, the app's graphics), ending in the note's "never a name";
-/// Off the same slip struck through. Small (a card), bars in the words'
-/// place.
+/// Send usage statistics (rounds PX-J and PX-L): the slip of what is
+/// sent, under the privacy note's heading, the shell's own list, each
+/// thing with the values it can take (the web's touch screen, the app's
+/// graphics), those a reconnect adds under a line of their own, ending in
+/// the note's "never a name"; On the slip going up into the cloud, Off
+/// the slip alone and faded, no cloud and nothing struck. Small (a card),
+/// bars in the words' place.
 #[test]
 fn usage_statistics_shows_the_slip_of_what_is_sent() {
     use super::data::Platform;
@@ -4372,17 +4374,32 @@ fn usage_statistics_shows_the_slip_of_what_is_sent() {
     let desktop = side_drawn("usage_stats", true, [340.0, 400.0], Platform::Desktop);
     assert!(web.contains("What the game sends for the totals"));
     assert!(desktop.contains("What the app sends for the totals"));
-    assert!(web.contains("Touch screen or not") && !desktop.contains("Touch screen or not"));
-    assert!(desktop.contains("Metal, Vulkan, DirectX 12 or OpenGL"));
+    // (A line too long for the slip wraps: its words read as one.)
+    let (web_words, desktop_words) = (words_of(&web), words_of(&desktop));
+    assert!(web_words.contains("Touch screen (yes, no)") && !desktop_words.contains("Touch screen"));
+    assert!(desktop_words.contains("Graphics (Metal, Vulkan, DirectX 12, OpenGL)"), "{desktop_words}");
+    assert!(web_words.contains("Graphics (WebGPU, WebGL2)"), "{web_words}");
+    assert!(desktop_words.contains("Your OS name (Windows, macOS, Linux)"), "{desktop_words}");
     for side in [&web, &desktop] {
         let words = words_of(side);
+        assert!(words.contains("App type (desktop, web)"), "{words}");
+        assert!(words.contains(&format!("Game version ({})", env!("CARGO_PKG_VERSION"))), "{words}");
+        // What only a reconnect sends, after the line saying so.
+        let reconnect = words.find("On a reconnect, about the last one:").expect("the reconnect's line");
+        let lasted = words.find("How long it lasted (ranges)").expect("lasted");
+        let connections = words.find("Connections and tries").expect("connections");
+        assert!(connections < reconnect && reconnect < lasted, "{words}");
         assert!(words.contains("never a name, an account, an address, a room or a song"), "{words}");
+        assert!(side.contains("\"Cloud\""), "On: the cloud");
         assert!(!side.contains("Strike"));
     }
     let off = side_drawn("usage_stats", false, [340.0, 400.0], Platform::Web);
-    assert!(off.contains("Strike"), "Off: struck through");
+    assert!(!off.contains("\"Cloud\""), "Off: no cloud");
+    assert!(!off.contains("Strike"), "Off: drawn as itself, nothing struck");
+    assert!(words_of(&off).contains("Touch screen (yes, no)"), "Off: the slip alone");
+    assert!(super::options_cards_art::switch("usage_stats", true).is_some_and(|a| a.sides));
     let card = side_drawn("usage_stats", true, [66.0, 140.0], Platform::Web);
-    assert!(!card.contains("Touch screen or not"), "a card's lines are bars");
+    assert!(!card.contains("Touch screen (yes"), "a card's lines are bars");
     assert!(card.contains("Item0.0"));
 }
 

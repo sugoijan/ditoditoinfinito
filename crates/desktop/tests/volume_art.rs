@@ -56,3 +56,32 @@ fn the_controller_body_is_drawn_in_the_subset() {
     assert_eq!(alpha(w / 2, h - 2), 0, "the notch between the grips");
     assert_eq!(alpha(1, 1), 0, "a corner");
 }
+
+/// Send usage statistics' cloud (`assets/ui/cloud-upload.svg`, round
+/// PX-L) in the same subset: one shape, its arrow cut out of it, the
+/// arrow's tip a single point; the cloud filled about it, the corners
+/// clear.
+#[test]
+fn the_upload_cloud_is_one_shape_with_its_arrow_cut_out() {
+    let text = include_str!("../../../assets/ui/cloud-upload.svg");
+    assert_eq!(ddi_noteskin::svg::check(text).unwrap(), (188, 120));
+    let rgba = ddi_noteskin::raster::rasterize(text, 188, 120).unwrap();
+    // The viewBox is 12 14 94 60, drawn twice its size.
+    let alpha = |x: f32, y: f32| rgba[((((y - 14.0) * 2.0) as usize) * 188 + ((x - 12.0) * 2.0) as usize) * 4 + 3];
+    // The arrow cut out: its shaft, its head, just under its tip.
+    for (x, y) in [(56.0, 55.0), (56.0, 40.0), (50.0, 44.5), (62.0, 44.5), (56.0, 32.0)] {
+        assert_eq!(alpha(x, y), 0, "the arrow at {x},{y}");
+    }
+    // The cloud about it: beside the shaft, under it, over the tip, the
+    // three bumps.
+    for (x, y) in [(45.0, 55.0), (67.0, 55.0), (56.0, 67.0), (56.0, 22.0), (25.0, 60.0), (90.0, 60.0)] {
+        assert_eq!(alpha(x, y), 255, "the cloud at {x},{y}");
+    }
+    // Its corners and below the flat base clear.
+    for (x, y) in [(13.0, 15.0), (105.0, 15.0), (13.0, 73.0), (105.0, 73.0), (56.0, 73.5)] {
+        assert_eq!(alpha(x, y), 0, "clear at {x},{y}");
+    }
+    // One path, one fill: nothing drawn over anything else.
+    assert_eq!(text.matches("<path").count(), 1);
+    assert!(!text.contains("opacity"));
+}

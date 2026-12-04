@@ -1039,32 +1039,34 @@ options-explain-bans-bans = 自分のチャンネルでバンされた人は入�
 options-explain-bans-blocks = 自分のチャンネルでバンされた人と、自分がブロックした人は入れません。
 options-scene-first-place = 1位
 options-scene-lyric = ネオンの雨の下で 明るくなるまで踊ろう
-options-stats-slip-client = { $platform ->
-    [web] ブラウザーで動くゲームであること
-   *[desktop] アプリであること
+options-stats-slip-client = アプリの種類（デスクトップ、ウェブ）
+options-stats-slip-system = { $platform ->
+    [web] OSの名前（Windows、Android、iOS など）
+   *[desktop] OSの名前（Windows、macOS、Linux）
 }
-options-stats-slip-system = システム
 options-stats-slip-device = { $platform ->
-    [web] スマートフォン、タブレット、コンピューターのどれか
-   *[desktop] デバイスがコンピューターであること
+    [web] デバイスの種類（スマートフォン、タブレット、コンピューター）
+   *[desktop] デバイスの種類（コンピューター）
 }
 options-stats-slip-drawing = { $platform ->
-    [web] WebGPUかWebGL2か
-   *[desktop] Metal、Vulkan、DirectX 12、OpenGLのどれか
+    [web] グラフィックス（WebGPU、WebGL2）
+   *[desktop] グラフィックス（Metal、Vulkan、DirectX 12、OpenGL）
 }
-options-stats-slip-touch = タッチスクリーンかどうか
-options-stats-slip-version = ゲームのバージョン
-options-stats-slip-connections = 何回接続したか、何回試したか
-options-stats-slip-ended = 前の接続がどう終わり、どのくらい続いたか
+options-stats-slip-touch = タッチスクリーン（あり、なし）
+options-stats-slip-version = ゲームのバージョン（{ $version }）
+options-stats-slip-connections = 接続の回数と試した回数（1、2、3〜4 など）
+options-stats-slip-reconnect = 再接続したときは、前の接続について：
+options-stats-slip-ended = どう終わったか（閉じた、途切れた など、コード）
+options-stats-slip-lasted = 続いた時間（範囲）
 options-stats-slip-away = { $platform ->
-    [web] ページがバックグラウンドにあった時間
-   *[desktop] ウィンドウが隠れていた時間
+    [web] バックグラウンドにあった時間（範囲）
+   *[desktop] ウィンドウが隠れていた時間（範囲）
 }
 options-stats-slip-alive = { $platform ->
-    [web] 接続を保つメッセージに答えがあったか
-   *[desktop] アプリが自分で接続を保っていること
+    [web] 接続を保つメッセージへの答え（あり、なし）
+   *[desktop] 接続を保つメッセージ（アプリが自分で保つ）
 }
-options-stats-slip-round-trip = サーバーまでの往復時間
+options-stats-slip-round-trip = サーバーまでの往復時間（範囲）
 options-stats-slip-never = どれも、決まった一覧の中の値か、範囲です。名前、アカウント、アドレス、ルーム、曲は入っていません。
 options-language-name-en = 英語
 options-language-name-ja = 日本語

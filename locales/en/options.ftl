@@ -18,6 +18,7 @@ options-language-system = As the system ({ $language })
 
 options-language-description = The language of the menus. Scores and grades read the same in every language; judgment words are English unless chosen otherwise.
 
+
 # The switch between the settings most players need (Off, the default)
 # and every setting (On), first in General: a row's label,
 # its values Off and On, as the other switches' are; also the title of
@@ -2119,49 +2120,63 @@ options-scene-first-place = 1st place
 # long, and not a translation of these words if another fits better.
 options-scene-lyric = Under the neon rain we dance until the morning
 
-# Send usage statistics' picture (round PX-J): what the game sends a room's
-# server for the usage totals, as a short list, each line a shorter form
-# of a line of the privacy note's list ("What the game sends for the
-# totals", pages-privacy-stats-game); keep each within about 40 letters
-# and say nothing the note does not. Lines with $platform: the web's
-# (a browser) and the desktop app's differ as the note's do.
+# Send usage statistics' picture (rounds PX-J and PX-L): what the game
+# sends a room's server for the usage totals, as a short list, each line
+# naming one thing sent and, in parentheses, the values it can take
+# (ddi_room::client_stats; the privacy note's list, "What the game sends
+# for the totals", pages-privacy-stats-game, says the same at length).
+# Keep each within about 40 letters and say nothing the note does not.
+# Lines with $platform: the web's (a browser) and the desktop app's
+# differ as the note's do.
+options-stats-slip-client = App type (desktop, web)
 # Variables:
 #   $platform (String) - web or desktop
-options-stats-slip-client = { $platform ->
-    [web] That it is the game in a browser
-   *[desktop] That it is the app
+options-stats-slip-system = { $platform ->
+    [web] Your OS name (Windows, Android, iOS, …)
+   *[desktop] Your OS name (Windows, macOS, Linux)
 }
-options-stats-slip-system = Your system
 # Variables:
 #   $platform (String) - web or desktop
 options-stats-slip-device = { $platform ->
-    [web] Phone, tablet or computer
-   *[desktop] That your device is a computer
+    [web] Device type (phone, tablet, computer)
+   *[desktop] Device type (computer)
 }
+# How the game draws (the graphics interface it uses).
 # Variables:
 #   $platform (String) - web or desktop
 options-stats-slip-drawing = { $platform ->
-    [web] WebGPU or WebGL2
-   *[desktop] Metal, Vulkan, DirectX 12 or OpenGL
+    [web] Graphics (WebGPU, WebGL2)
+   *[desktop] Graphics (Metal, Vulkan, DirectX 12, OpenGL)
 }
 # The web's alone: whether the screen is a touch screen.
-options-stats-slip-touch = Touch screen or not
-options-stats-slip-version = The game's version
-options-stats-slip-connections = How often it connected, in how many tries
-options-stats-slip-ended = How its last connection ended and lasted
+options-stats-slip-touch = Touch screen (yes, no)
+# Variables:
+#   $version (String) - the game's version as it is sent, digits and dots ("0.1.0")
+options-stats-slip-version = Game version ({ $version })
+# How many times it connected to the room, and how many tries this
+# connection took, each as a number or a range.
+options-stats-slip-connections = Connections and tries (1, 2, 3–4, …)
+# Over the lines that follow it, quieter: they are sent only when the game
+# connects again, and say how its previous connection to the room went.
+options-stats-slip-reconnect = On a reconnect, about the last one:
+# How the previous connection ended, and its close code.
+options-stats-slip-ended = How it ended (closed, dropped…, code)
+options-stats-slip-lasted = How long it lasted (ranges)
 # Variables:
 #   $platform (String) - web or desktop
 options-stats-slip-away = { $platform ->
-    [web] How long the page was in the background
-   *[desktop] How long the window was hidden
+    [web] Time in the background (ranges)
+   *[desktop] Time the window was hidden (ranges)
 }
+# Keep-alive messages check that a connection still works (the privacy
+# note's words); the desktop app's connection keeps itself alive.
 # Variables:
 #   $platform (String) - web or desktop
 options-stats-slip-alive = { $platform ->
-    [web] Whether keep-alive messages were answered
-   *[desktop] That the app keeps its connection alive
+    [web] Keep-alive checks (answered or not)
+   *[desktop] Keep-alive checks (the app's own)
 }
-options-stats-slip-round-trip = The round trip to my server
+options-stats-slip-round-trip = Round trip to my server (ranges)
 # Under the list, quieter: the privacy note's own words.
 options-stats-slip-never = Each is one value from a fixed list, or a range: never a name, an account, an address, a room or a song.
 # Each of the UI's languages named in the UI's language (round PX-L):

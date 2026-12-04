@@ -68,7 +68,7 @@ const SWITCHES: &[(&str, Option<Draw>, bool, Line, Line)] = &[
     ("reverse", None, true, m::side_reverse_off, m::side_reverse_on),
     ("ddi.practice", None, false, m::side_practice_off, m::side_practice_on),
     ("assist_clap", None, false, m::side_clap_off, m::side_clap_on),
-    ("usage_stats", Some(statistics), false, m::side_usage_stats_off, m::side_usage_stats_on),
+    ("usage_stats", Some(statistics), true, m::side_usage_stats_off, m::side_usage_stats_on),
     ("error_reports", Some(error_report), false, m::side_error_reports_off, m::side_error_reports_on),
     ("show_advanced", Some(more::level), true, m::side_show_advanced_off, m::side_show_advanced_on),
     ("ddi.boos", None, false, m::side_boos_off, m::side_boos_on),
@@ -201,32 +201,40 @@ pub(super) fn ring(name: &str, size: [f32; 2], at: [f32; 2], line: f32, color: [
 /// A color at `a` of its alpha.
 pub(super) use crate::look::with_alpha as alpha;
 
-/// Send usage statistics (round PX-J): what is sent, as a plain slip of
-/// its lines in the privacy note's words (the note's heading over them,
-/// the shell's own list: the web's or the app's), and under them the
-/// note's "never a name…", the slip's top joined to the server it goes
-/// to by an arrow. Off is the slip faded and struck: none of it leaves.
-/// Small (a card), its lines are bars as long as their words.
-fn statistics(env: &Env, [w, h]: [f32; 2], _on: bool, _cx: &mut Cx) -> Actor {
+/// Send usage statistics (rounds PX-J and PX-L): what is sent, as a
+/// plain slip of its lines (the privacy note's heading over them, the
+/// shell's own list: the web's or the app's, each thing sent with the
+/// values it can take; those sent only on a reconnect under a line saying
+/// so), and under them the note's "never a name…". On, the slip goes up
+/// into a cloud (`assets/ui/cloud-upload.svg`: one shape, the upload's
+/// arrow cut out of it); Off, the slip alone and faded, no cloud: none of
+/// it leaves. Small (a card), its lines are bars as long as their words.
+fn statistics(env: &Env, [w, h]: [f32; 2], on: bool, cx: &mut Cx) -> Actor {
     use ddi_l10n::msg::options as om;
     let platform = env.platform.l10n();
+    let web = env.platform == super::data::Platform::Web;
+    // What is sent with every report, then what only a reconnect adds.
     let mut items: Vec<String> = vec![
-        om::stats_slip_client(platform).into(),
-        om::stats_slip_system().into(),
+        om::stats_slip_client().into(),
+        om::stats_slip_system(platform).into(),
         om::stats_slip_device(platform).into(),
         om::stats_slip_drawing(platform).into(),
     ];
-    if env.platform == super::data::Platform::Web {
+    if web {
         items.push(om::stats_slip_touch().into());
     }
     items.extend([
-        om::stats_slip_version().into(),
+        om::stats_slip_version(env!("CARGO_PKG_VERSION")).into(),
         om::stats_slip_connections().into(),
+    ]);
+    let again: Vec<String> = vec![
         om::stats_slip_ended().into(),
+        om::stats_slip_lasted().into(),
         om::stats_slip_away(platform).into(),
         om::stats_slip_alive(platform).into(),
         om::stats_slip_round_trip().into(),
-    ]);
+    ];
+    let reconnect: String = om::stats_slip_reconnect().into();
     let heading: String = ddi_l10n::msg::pages::privacy_stats_game_heading(platform).into();
     let never: String = om::stats_slip_never().into();
     // The slip at its own size, then scaled into the picture.
@@ -234,41 +242,41 @@ fn statistics(env: &Env, [w, h]: [f32; 2], _on: bool, _cx: &mut Cx) -> Actor {
     let pad = 14.0;
     let (size, lh) = (12.0, 17.0);
     let text_w = sw - 2.0 * pad - 12.0;
-    let lines: Vec<Vec<String>> = items.iter().map(|t| super::dialog::wrap_lines(t, text_w, size)).collect();
+    let wrap = |t: &String| super::dialog::wrap_lines(t, text_w, size);
+    let lines: Vec<Vec<String>> = items.iter().map(wrap).collect();
+    let again_lines: Vec<Vec<String>> = again.iter().map(wrap).collect();
+    let reconnect_lines = super::dialog::wrap_lines(&reconnect, sw - 2.0 * pad, 11.0);
     let never_lines = super::dialog::wrap_lines(&never, sw - 2.0 * pad, 11.0);
     let heading_h = 24.0;
-    let list_h: f32 = lines.iter().map(|l| l.len().max(1) as f32 * lh).sum();
+    let count = |l: &[Vec<String>]| -> f32 { l.iter().map(|l| l.len().max(1) as f32 * lh).sum() };
+    let list_h = count(&lines) + 6.0 + reconnect_lines.len() as f32 * 15.0 + count(&again_lines);
     let slip_h = pad + heading_h + list_h + 10.0 + never_lines.len() as f32 * 15.0 + pad;
-    let server_h = 44.0;
-    let arrow_h = 34.0;
-    let total = server_h + arrow_h + slip_h;
+    // The cloud over the slip (its room kept Off too: the slip stays put
+    // and only the cloud goes).
+    let cloud = [94.0, 60.0];
+    let cloud_room = cloud[1] + 14.0;
+    let total = cloud_room + slip_h;
     let k = (w * 0.92 / sw).min(h * 0.94 / total);
     let small = sw * k < 150.0;
     let top = -total / 2.0;
     let mut c = Vec::new();
-    // The server: two stacked units, each with a light.
-    for u in 0..2 {
-        let y = top + 10.0 + u as f32 * 22.0;
-        c.extend(ring(&format!("Server{u}"), [96.0, 18.0], [0.0, y], 1.6, env.color("Secondary")));
-        c.push(piece(&format!("Server{u}.Light"), [5.0, 5.0], [34.0, y], env.color("Accent"), 2.5));
-        c.push(piece(&format!("Server{u}.Slot"), [40.0, 2.0], [-16.0, y], env.color("Muted"), 1.0));
+    if on {
+        let mut s = ddi_actor::Sprite::new(cx.texture("ui/cloud-upload.svg", cloud[0] * k * 2.0), Vec::new(), cloud);
+        s.shape.hide_unloaded = true;
+        let mut a = crate::look::named(ddi_actor::Kind::Sprite(s), "Cloud");
+        call(&mut a, "diffuse", &env.color("Accent"));
+        call(&mut a, "xy", &[0.0, top + cloud[1] / 2.0]);
+        c.push(a);
     }
-    // The arrow up from the slip to it.
-    let accent = env.color("Accent");
-    let (a0, a1) = (top + server_h + arrow_h - 4.0, top + server_h + 4.0);
-    c.push(bar("Shaft", [0.0, a0], [0.0, a1], 3.0, accent));
-    c.push(bar("HeadL", [-9.0, a1 + 9.0], [0.0, a1], 3.0, accent));
-    c.push(bar("HeadR", [9.0, a1 + 9.0], [0.0, a1], 3.0, accent));
     // The slip.
-    let sy = top + server_h + arrow_h;
-    let mut plate = piece("Slip", [sw, slip_h], [0.0, sy + slip_h / 2.0], env.color("Plate2"), 8.0);
-    plate.name = "Slip".into();
-    c.push(plate);
+    let sy = top + cloud_room;
+    let mut slip = Vec::new();
+    slip.push(piece("Slip", [sw, slip_h], [0.0, sy + slip_h / 2.0], env.color("Plate2"), 8.0));
     let mut edge = crate::look::quad("Slip.Edge", [sw, slip_h], env.color("Line2"));
     call(&mut edge, "cornerradius", &[8.0]);
     call(&mut edge, "outline", &[1.0]);
     call(&mut edge, "xy", &[0.0, sy + slip_h / 2.0]);
-    c.push(edge);
+    slip.push(edge);
     let x0 = -sw / 2.0 + pad;
     let text = |c: &mut Vec<Actor>, name: &str, t: &str, size: f32, weight: u16, color: &str, at: [f32; 2]| {
         if small {
@@ -280,20 +288,36 @@ fn statistics(env: &Env, [w, h]: [f32; 2], _on: bool, _cx: &mut Cx) -> Actor {
         }
     };
     let mut y = sy + pad + heading_h / 2.0 - 2.0;
-    text(&mut c, "Heading", &heading, 13.0, 700, "Text", [x0, y]);
+    text(&mut slip, "Heading", &heading, 13.0, 700, "Text", [x0, y]);
     y = sy + pad + heading_h + lh / 2.0;
-    for (i, item) in lines.iter().enumerate() {
-        c.push(piece(&format!("Dot{i}"), [4.0, 4.0], [x0 + 3.0, y], env.color("Accent"), 2.0));
-        for (j, l) in item.iter().enumerate() {
-            text(&mut c, &format!("Item{i}.{j}"), l, size, 400, "Secondary", [x0 + 12.0, y]);
-            y += lh;
+    let list = |slip: &mut Vec<Actor>, y: &mut f32, lines: &[Vec<String>], from: usize| {
+        for (i, item) in lines.iter().enumerate() {
+            let i = from + i;
+            slip.push(piece(&format!("Dot{i}"), [4.0, 4.0], [x0 + 3.0, *y], env.color("Accent"), 2.0));
+            for (j, l) in item.iter().enumerate() {
+                text(slip, &format!("Item{i}.{j}"), l, size, 400, "Secondary", [x0 + 12.0, *y]);
+                *y += lh;
+            }
         }
-    }
-    y += 10.0 - lh / 2.0 + 15.0 / 2.0;
-    for (j, l) in never_lines.iter().enumerate() {
-        text(&mut c, &format!("Never{j}"), l, 11.0, 400, "Muted", [x0, y]);
+    };
+    list(&mut slip, &mut y, &lines, 0);
+    y += 6.0 - lh / 2.0 + 15.0 / 2.0;
+    for (j, l) in reconnect_lines.iter().enumerate() {
+        text(&mut slip, &format!("Reconnect{j}"), l, 11.0, 600, "Muted", [x0, y]);
         y += 15.0;
     }
+    y += lh / 2.0 - 15.0 / 2.0;
+    list(&mut slip, &mut y, &again_lines, lines.len());
+    y += 10.0 - lh / 2.0 + 15.0 / 2.0;
+    for (j, l) in never_lines.iter().enumerate() {
+        text(&mut slip, &format!("Never{j}"), l, 11.0, 400, "Muted", [x0, y]);
+        y += 15.0;
+    }
+    let mut slip = frame("Slip", slip);
+    if !on {
+        slip.base_alpha = 0.45;
+    }
+    c.push(slip);
     let mut f = frame("Statistics", c);
     call(&mut f, "zoom", &[k]);
     f
