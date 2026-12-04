@@ -345,3 +345,25 @@ fn a_message_named_at_run_time_is_found_only_where_english_has_it() {
     assert_ne!(message(id), Some(english), "in Japanese");
     set_language("en");
 }
+
+/// Round PX-L: every language the UI offers (shipped or a preview) is
+/// named in every such language, its own included, by
+/// `options-language-name-<tag>` (Settings' Language row shows a
+/// language's name in the UI's language under its own), so a language
+/// added to `locales/languages.toml` cannot ship without its names.
+#[test]
+fn every_offered_language_is_named_in_every_offered_language() {
+    let offered: Vec<&'static Language> = LANGUAGES.iter().filter(|l| l.status != Status::Pseudo).collect();
+    assert!(offered.len() >= 2);
+    for named in &offered {
+        let id = format!("options-language-name-{}", named.tag.to_ascii_lowercase());
+        for language in &offered {
+            assert!(
+                bundle(language).has_message(&id),
+                "{id} is missing in {} (locales/{}/options.ftl)",
+                language.tag,
+                language.tag
+            );
+        }
+    }
+}

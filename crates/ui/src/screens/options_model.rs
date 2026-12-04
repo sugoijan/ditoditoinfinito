@@ -3829,14 +3829,43 @@ impl OptionsModel {
             .as_deref()
             .and_then(|t| languages.iter().position(|l| l.tag.eq_ignore_ascii_case(t)))
             .map_or(0, |i| i + 1);
-        row(
+        let mut def = row(
             "language",
             m::language(),
             OptionKind::Choices(names),
             index,
             m::language_description(),
-        )
+        );
+        // The language chosen named in the UI's language under its own
+        // name, where they differ (round PX-L; the system's choice none).
+        def.note = self.language_subtitles().swap_remove(index);
+        def
     }
+
+    /// Under each of the Language row's values, its language's name in
+    /// the UI's language where that is not the language itself (round
+    /// PX-L: "Japanese" under 日本語 in English); empty for the system's
+    /// choice, the UI's own language and the pseudo-languages.
+    pub(crate) fn language_subtitles(&self) -> Vec<String> {
+        let mut out = vec![String::new()];
+        out.extend(self.languages().into_iter().map(|l| language_named_here(l).unwrap_or_default()));
+        out
+    }
+}
+
+/// The message naming the language of `tag`
+/// (`options-language-name-<tag>`, round PX-L).
+pub(crate) fn language_name_id(tag: &str) -> String {
+    format!("options-language-name-{}", tag.to_ascii_lowercase())
+}
+
+/// Language `l` named in the UI's language, where it is another language
+/// than the UI's and not a pseudo-language.
+fn language_named_here(l: &ddi_l10n::Language) -> Option<String> {
+    if l.status == ddi_l10n::Status::Pseudo || l.tag.eq_ignore_ascii_case(ddi_l10n::current().tag) {
+        return None;
+    }
+    ddi_l10n::message(&language_name_id(l.tag)).map(String::from)
 }
 
 /// The pump skins of `skins`, or the others.

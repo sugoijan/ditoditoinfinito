@@ -2164,3 +2164,12 @@ options-stats-slip-alive = { $platform ->
 options-stats-slip-round-trip = The round trip to my server
 # Under the list, quieter: the privacy note's own words.
 options-stats-slip-never = Each is one value from a fixed list, or a range: never a name, an account, an address, a room or a song.
+# Each of the UI's languages named in the UI's language (round PX-L):
+# the Language row's tiles and card show it, quieter, under the
+# language's own name where the two differ ("Japanese" under 日本語 in
+# English, 英語 under English in Japanese). One message a language of
+# locales/languages.toml, by its tag in lowercase
+# (options-language-name-<tag>): a language added there needs one here,
+# and every language needs one for it (a test fails otherwise).
+options-language-name-en = English
+options-language-name-ja = Japanese

@@ -564,10 +564,18 @@ fn danoni_gauges(model: &OptionsModel, _: &str, row: &OptionDef) -> Vec<String> 
         .collect()
 }
 
-/// The system's language says it is; the others are their own names.
-fn languages(_: &OptionsModel, _: &str, row: &OptionDef) -> Vec<String> {
+/// The system's language says it is; under each other language's own
+/// name, its name in the UI's language where they differ (round PX-L).
+fn languages(model: &OptionsModel, _: &str, row: &OptionDef) -> Vec<String> {
+    let mut named = model.language_subtitles();
     (0..row.values().len())
-        .map(|i| if i == 0 { String::from(m::explain_language_system()) } else { String::new() })
+        .map(|i| {
+            if i == 0 {
+                String::from(m::explain_language_system())
+            } else {
+                named.get_mut(i).map(std::mem::take).unwrap_or_default()
+            }
+        })
         .collect()
 }
 

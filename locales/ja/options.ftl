@@ -1066,3 +1066,5 @@ options-stats-slip-alive = { $platform ->
 }
 options-stats-slip-round-trip = サーバーまでの往復時間
 options-stats-slip-never = どれも、決まった一覧の中の値か、範囲です。名前、アカウント、アドレス、ルーム、曲は入っていません。
+options-language-name-en = 英語
+options-language-name-ja = 日本語

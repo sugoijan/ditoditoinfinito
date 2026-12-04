@@ -4008,6 +4008,52 @@ fn the_language_row_offers_pseudo_languages_with_the_debug_overlay() {
     assert_eq!(model.settings.language, None);
 }
 
+/// Round PX-L: under each language's own name, quieter, its name in the
+/// UI's language where they differ: "Japanese" under 日本語 in English,
+/// 英語 under English in Japanese; none under the UI's own language, the
+/// system's choice (its own sentence) or a pseudo-language. The card says
+/// it of the language chosen (its note).
+#[test]
+fn each_language_is_named_in_the_ui_language_under_its_own() {
+    use super::options_choosers::Make;
+    storage::install(Rc::new(MemoryStore::default()));
+    let rows = |model: &OptionsModel| -> Vec<super::data::OptionDef> {
+        model.data().sections.into_iter().flat_map(|s| s.options).collect()
+    };
+    let tiles = |model: &OptionsModel| -> Vec<(String, String)> {
+        let spec = super::options_explained::spec(model, "language", &rows(model), Make::All).expect("Explained");
+        spec.tiles.into_iter().map(|t| (t.label, t.note)).collect()
+    };
+    let note = |model: &OptionsModel| rows(model).into_iter().find(|o| o.id == "language").unwrap().note;
+    for tag in ["en", "ja"] {
+        ddi_l10n::set_language(tag);
+        let settings = Settings {
+            debug: true,
+            ..Settings::default()
+        };
+        let mut model = OptionsModel::new(settings, World::default());
+        let system = String::from(ddi_l10n::msg::options::explain_language_system());
+        let (english, japanese) = if tag == "en" { ("", "Japanese") } else { ("英語", "") };
+        let got = tiles(&model);
+        assert_eq!(got[0].1, system, "{tag}");
+        assert_eq!(got[1], ("English".to_string(), english.to_string()), "{tag}");
+        assert_eq!(got[2], ("日本語".to_string(), japanese.to_string()), "{tag}");
+        // The pseudo-languages (offered with the debug overlay) need none.
+        assert_eq!(got.len(), 5, "{tag}: {got:?}");
+        assert!(got[3..].iter().all(|(_, n)| n.is_empty()), "{tag}: {got:?}");
+        // The card: the system's choice says nothing more; a language
+        // other than the UI's is named under it.
+        assert_eq!(note(&model), "", "{tag}");
+        let other = if tag == "en" { "ja" } else { "en" };
+        model.settings.language = Some(other.into());
+        let named = if tag == "en" { "Japanese" } else { "英語" };
+        assert_eq!(note(&model), named, "{tag}");
+        model.settings.language = Some(tag.into());
+        assert_eq!(note(&model), "", "{tag}");
+    }
+    ddi_l10n::set_language("en");
+}
+
 #[test]
 fn styles_and_lanes_are_named_by_their_messages() {
     use super::data::{lane_name, style_name};
