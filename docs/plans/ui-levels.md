@@ -4587,8 +4587,9 @@ PX-I".
 `play_or_watch_is_one_stage_played_or_watched`,
 `show_my_chat_is_the_chat_tile_at_the_room_s_level` (`options_battle`),
 `debug_overlay_s_sides_are_one_screen_with_and_without_it`
-(`options_scenes`), `the_picture_is_the_card_s_corner_round_start`
-(`options_countdown`), `the_lines_are_the_overlay_s`
+(`options_scenes`), `the_picture_is_the_card_s_corner_and_cuts_no_word`
+(`options_countdown`), `start_countdown_s_picture_cuts_no_word_at_any_size`
+(`options_tests`), `the_lines_are_the_overlay_s`
 (`debug_overlay`); desktop's `settings_scenes_offscreen` draws Show my
 Twitch chat and Debug overlay too.
 
