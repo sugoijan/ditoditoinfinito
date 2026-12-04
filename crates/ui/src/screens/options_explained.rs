@@ -28,7 +28,7 @@
 //! | A room's Charts, When life runs out, Points, Song choice, Repeats | what happens, drawn simply (Points from the award table itself) |
 //! | If the host leaves, Who can add songs, When the list is full, Twitch bans | the room's own screens under each value: its players panel, its song list's tabs, status line and rows, the notice someone kept out or left by a closed room gets (round PX-K, `super::options_room_art`) |
 //! | Targeting | the player's attack going where the policy sends it, drawn by the game as a stage draws it (round PX-K, `super::options_battle::policy`) |
-//! | Reduced motion | a menu sliding, or standing |
+//! | Reduced motion | three frames of the start menu's title and rain: coming in and moving on, or held still |
 //!
 //! Words alone (a diagram would only repeat the sentence): Charts with
 //! their own speed, Rules for each chart, Life difficulty, DDR gauge,
@@ -241,13 +241,14 @@ const ROWS: &[Row] = &[
     },
     Row {
         key: "reduced_motion",
-        size: ([300.0, 150.0], 4),
+        size: ([300.0, 270.0], 3),
         says: Says::Each(&[
             m::explain_motion_system,
             m::explain_motion_on,
             m::explain_motion_off,
         ]),
-        draws: Draws::Each(|i| Rc::new(move |env, size, _| art::motion(env, size, i))),
+        // Three frames of the start menu's title and rain (round PX-K).
+        draws: Draws::Each(|i| Rc::new(move |env, size, cx| art::motion(env, size, i, cx))),
     },
     Row {
         key: "rule.difficulty",

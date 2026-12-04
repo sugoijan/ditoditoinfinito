@@ -454,27 +454,87 @@ pub fn emotes(env: &Env, [w, h]: [f32; 2], others: bool) -> Actor {
     frame("Emotes", c)
 }
 
-/// Reduced motion: as the device says (a screen with the setting's
-/// mark), on (a menu standing still), off (a menu sliding in).
-pub fn motion(env: &Env, [w, h]: [f32; 2], kind: usize) -> Actor {
-    let mut c = Vec::new();
-    let card = [w * 0.42, h * 0.5];
-    match kind {
-        0 => {
-            c.extend(ring("Screen", [w * 0.62, h * 0.7], [0.0, -h * 0.04], 2.0, env.color("Line2")));
-            c.push(piece("Stand", [w * 0.18, h * 0.06], [0.0, h * 0.38], env.color("Line2"), 2.0));
-            c.push(piece("Card", [card[0] * 0.8, card[1] * 0.6], [0.0, -h * 0.04], alpha(env.color("Secondary"), 0.7), 6.0));
+/// The start menu's canvas [`motion`] crops a frame from: its title and
+/// the rain round it.
+const MENU: [f32; 2] = [640.0, 190.0];
+/// [`motion`]'s frames: the paint's and the rain's clock at each, and
+/// how far above its place the title still is (its entrance).
+const MOVING: [(f64, f32); 3] = [(0.6, 52.0), (2.1, 0.0), (3.6, 0.0)];
+/// What reduced motion holds: everything at zero, the title in place.
+const HELD: [(f64, f32); 3] = [(0.0, 0.0); 3];
+
+/// One frame of the start menu ([`MENU`] big, its top left at zero, cut
+/// to it): its ground, its rain at the clock `time`, its title (the
+/// look's own, its Vivid paint at `time`) `above` its place, fading in
+/// as it comes.
+fn menu_frame(env: &Env, name: &str, (time, above): (f64, f32), cx: &mut Cx) -> Actor {
+    let mut c = vec![super::ground(env, MENU)];
+    if let Some(mut rain) = env.look.component("TitleMenu.Background", &crate::look::Spec::new(MENU, "")) {
+        if let Some(source) = env.look.image("TitleMenu.Background") {
+            let texture = cx.texture(source, 1024.0);
+            super::sprites_mut(&mut rain, &mut |s| s.texture = texture);
         }
-        1 => {
-            c.push(piece("Card", card, [0.0, 0.0], alpha(env.color("Secondary"), 0.8), 8.0));
+        env.look.animate_component("TitleMenu.Background", &mut rain, MENU, time);
+        c.push(rain);
+    }
+    let spec = crate::look::Spec::new(
+        [
+            env.metric("TitleMenu.TitleWidth", 520.0),
+            env.metric("TitleMenu.TitleHeight", 104.0),
+        ],
+        ddi_l10n::msg::common::game_name(),
+    );
+    if let Some(mut title) = env.look.component("TitleMenu.Title", &spec) {
+        if let Some(source) = env.look.image("TitleMenu.Title") {
+            let texture = cx.texture(source, spec.size[0].max(spec.size[1]));
+            super::sprites_mut(&mut title, &mut |s| s.texture = texture);
         }
-        _ => {
-            for k in 0..3 {
-                let y = (k as f32 - 1.0) * card[1] * 0.3;
-                c.push(bar(&format!("Trail{k}"), [-w * 0.44, y], [-w * 0.12, y], 2.5, alpha(env.color("Accent"), 0.3 + 0.2 * k as f32)));
+        super::sprites_mut(&mut title, &mut |s| {
+            if let Some(vivid) = &mut s.shape.vivid {
+                vivid.time = time as f32;
             }
-            c.push(piece("Card", card, [w * 0.12, 0.0], alpha(env.color("Secondary"), 0.8), 8.0));
-        }
+        });
+        call(&mut title, "xy", &[MENU[0] / 2.0, MENU[1] / 2.0 - above]);
+        title.base_alpha = 1.0 - (above / 80.0).clamp(0.0, 0.7);
+        c.push(title);
+    }
+    let mut f = frame(name, c);
+    f.clip = Some([0.0, 0.0, MENU[0], MENU[1]]);
+    f
+}
+
+/// Reduced motion (round PX-K): the start menu's own title over its own
+/// rain at three moments a little apart, one above the other as a film's
+/// frames. Off: the title coming in from above, then its paint and the
+/// rain moving on from frame to frame; On: the three frames alike,
+/// nothing moving (reduced motion holds the paint and the rain at zero
+/// and the title in place); As the system: in a screen's outline, the
+/// frames moving, as a device that asks for nothing has them (desktop's
+/// always; a browser's unless the system asks for less motion). A
+/// still's frames, so that every tile says what it does when every tile
+/// is a still.
+pub fn motion(env: &Env, [w, h]: [f32; 2], kind: usize, cx: &mut Cx) -> Actor {
+    let mut c = Vec::new();
+    let system = kind == 0;
+    let (aw, ah) = if system { (w * 0.74, h * 0.72) } else { (w * 0.9, h * 0.92) };
+    let gap = (ah * 0.04).max(2.0);
+    let cell = [aw, (ah - 2.0 * gap) / 3.0];
+    let k = (cell[0] / MENU[0]).min(cell[1] / MENU[1]);
+    let top = if system { -h * 0.06 } else { 0.0 } - ah / 2.0;
+    let times = if kind == 1 { HELD } else { MOVING };
+    for (i, t) in times.into_iter().enumerate() {
+        let mut f = menu_frame(env, &format!("Frame{i}"), t, cx);
+        call(&mut f, "xy", &[-MENU[0] / 2.0, -MENU[1] / 2.0]);
+        let y = top + i as f32 * (cell[1] + gap) + cell[1] / 2.0;
+        let mut at = frame(&format!("At{i}"), vec![f]);
+        call(&mut at, "zoom", &[k]);
+        call(&mut at, "xy", &[0.0, y]);
+        c.push(at);
+    }
+    if system {
+        let screen = [aw + w * 0.06, ah + h * 0.08];
+        c.extend(ring("Screen", screen, [0.0, -h * 0.06], 2.0, env.color("Line2")));
+        c.push(piece("Stand", [w * 0.18, h * 0.05], [0.0, -h * 0.06 + screen[1] / 2.0 + h * 0.06], env.color("Line2"), 2.0));
     }
     frame("Motion", c)
 }
