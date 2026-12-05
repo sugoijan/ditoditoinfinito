@@ -45,7 +45,7 @@ use super::data::OptionDef;
 use super::options_choosers::Make;
 use super::options_explained_art as art;
 use super::options_room_art as room_art;
-use super::options_model::OptionsModel;
+use super::options_model::{OptionsModel, SystemMotion};
 use crate::state::settings::Settings;
 
 /// What an Explained tile draws over its sentence.
@@ -90,6 +90,10 @@ enum Draws {
     /// `super::options_scenes`), its tiles moving as the row's liveness
     /// says.
     Scene(Liveness),
+    /// A picture a value made from the model (moving or not), its tiles
+    /// moving as the liveness says (round PX-M: Reduced motion's, which
+    /// follow what the system says now).
+    Pictures(fn(&OptionsModel, usize) -> Option<Picture>, Liveness),
 }
 
 /// A row that opens an Explained chooser: its key (a room's rule and
@@ -242,14 +246,25 @@ const ROWS: &[Row] = &[
     },
     Row {
         key: "reduced_motion",
-        size: ([300.0, 270.0], 3),
-        says: Says::Each(&[
-            m::explain_motion_system,
-            m::explain_motion_on,
-            m::explain_motion_off,
-        ]),
-        // Three frames of the start menu's title and rain (round PX-K).
-        draws: Draws::Each(|i| Rc::new(move |env, size, cx| art::motion(env, size, i, cx))),
+        size: ([300.0, 290.0], 3),
+        // As the system's sentence says where the system is not asked
+        // (round PX-M).
+        says: Says::Made(|model, _, _| {
+            let system = if model.world.system_motion == SystemMotion::Unknown {
+                m::explain_motion_unknown()
+            } else {
+                m::explain_motion_system()
+            };
+            [system, m::explain_motion_on(), m::explain_motion_off()]
+                .into_iter()
+                .map(String::from)
+                .collect()
+        }),
+        // The start menu's title, rain and focused choice (round PX-K's
+        // frames): Off moving, On held, As the system as the system says
+        // now (round PX-M); never moving while the player's own reduced
+        // motion is in effect (the frames, and a line that it would move).
+        draws: Draws::Pictures(motion_picture, Liveness::All),
     },
     Row {
         key: "rule.difficulty",
@@ -470,6 +485,10 @@ pub fn spec(model: &OptionsModel, id: &str, rows: &[OptionDef], make: Make) -> O
             live = liveness;
             super::options_scenes::explained(model, &row.id, n, |i| make.wants(&row, i))
         }
+        Draws::Pictures(make_one, liveness) => {
+            live = liveness;
+            (0..n).map(|i| make.wants(&row, i).then(|| make_one(model, i)).flatten()).collect()
+        }
     };
     let tiles = (0..n)
         .filter(|&i| make.wants(&row, i))
@@ -485,6 +504,27 @@ pub fn spec(model: &OptionsModel, id: &str, rows: &[OptionDef], make: Make) -> O
         // A room's rules say theirs at length (the Rules pop-up's lines).
         notes: if key.starts_with("rule.") { 5 } else { 4 },
         ..Spec::of_row(&row, tiles, picture, columns)
+    })
+}
+
+/// Reduced motion's value `i` (As the system, On, Off): the start menu's
+/// art moving where that value moves it (As the system: where the system
+/// asks for nothing, or cannot be asked), else held still (round PX-M).
+fn motion_picture(model: &OptionsModel, i: usize) -> Option<Picture> {
+    let system = i == 0;
+    let moves = match i {
+        0 => !model.world.system_motion.reduces(),
+        1 => false,
+        _ => true,
+    };
+    Some(if moves {
+        Picture::Moving(Rc::new(move |env, size, seconds, cx| {
+            art::motion(env, size, art::Motion { system, moves, seconds }, cx)
+        }))
+    } else {
+        Picture::Drawn(Rc::new(move |env, size, cx| {
+            art::motion(env, size, art::Motion { system, moves, seconds: 0.0 }, cx)
+        }))
     })
 }
 
@@ -670,4 +710,105 @@ fn who_adds(model: &OptionsModel, _key: &str, row: &OptionDef, make: Make) -> Ve
 fn miss_share(difficulty: ddi_engine::rules::ddi::Difficulty) -> f32 {
     use ddi_engine::rules::ddi::{LIFE_MAX, LIFE_MISS};
     (LIFE_MISS * difficulty.loss_factor() / LIFE_MAX) as f32
+}
+
+#[cfg(test)]
+mod motion_tests {
+    use std::rc::Rc;
+
+    use super::*;
+    use crate::look::Plain;
+    use crate::screen::Cx;
+    use crate::screens::Env;
+    use crate::screens::options_choosers::Make;
+    use crate::screens::options_model::World;
+
+    fn model(system_motion: SystemMotion) -> OptionsModel {
+        OptionsModel::new(
+            Settings::default(),
+            World {
+                system_motion,
+                ..World::default()
+            },
+        )
+    }
+
+    fn row(m: &OptionsModel) -> OptionDef {
+        m.data()
+            .sections
+            .iter()
+            .flat_map(|s| s.options.iter())
+            .find(|o| o.is_home("reduced_motion"))
+            .expect("Reduced motion's row")
+            .clone()
+    }
+
+    fn drawn(p: &Picture, reduced: bool, seconds: f64) -> String {
+        assert!(ddi_l10n::set_language("en"));
+        let env = Env::new(Rc::new(Plain), Rc::new(|s: &str| s.to_string()));
+        env.reduced_motion.set(reduced);
+        let mut cx = Cx::new(
+            false,
+            ddi_actor::screen::Viewport::new([1280.0, 720.0], [1280.0, 720.0], 1.0),
+            0.0,
+            0.0,
+            None,
+            Rc::default(),
+        );
+        let a = match p {
+            Picture::Moving(f) => f(&env, [300.0, 290.0], seconds, &mut cx),
+            Picture::Drawn(f) => f(&env, [300.0, 290.0], &mut cx),
+            _ => panic!("a drawing"),
+        };
+        crate::testing::rounded(&format!("{a:?}"))
+    }
+
+    /// Round PX-M: As the system says what the system says now, or that
+    /// it cannot be asked; the record's worlds (nothing told) keep the
+    /// plain words.
+    #[test]
+    fn as_the_system_says_the_system_s_setting() {
+        assert!(ddi_l10n::set_language("en"));
+        let first = |s| row(&model(s)).values()[0].clone();
+        assert_eq!(first(SystemMotion::Untold), String::from(m::reduced_motion_system()));
+        assert_eq!(first(SystemMotion::Known(true)), "As the system (now On)");
+        assert_eq!(first(SystemMotion::Known(false)), "As the system (now Off)");
+        assert_eq!(first(SystemMotion::Unknown), String::from(m::reduced_motion_system_unknown()));
+        let spec = spec(&model(SystemMotion::Unknown), "reduced_motion", &[row(&model(SystemMotion::Unknown))], Make::All)
+            .expect("a chooser");
+        assert_eq!(spec.tiles[0].note, String::from(m::explain_motion_unknown()));
+    }
+
+    /// Off moves, On is held, As the system as the system says; a moving
+    /// tile changes with its second and is the frames at 0 (its card);
+    /// under the player's own reduced motion a moving value's picture says
+    /// in a line that it would move.
+    #[test]
+    fn off_moves_on_holds_and_reduced_motion_holds_off_with_a_line() {
+        for (system, moves) in [
+            (SystemMotion::Known(false), true),
+            (SystemMotion::Known(true), false),
+            (SystemMotion::Unknown, true),
+        ] {
+            let m = model(system);
+            let spec = spec(&m, "reduced_motion", &[row(&m)], Make::All).expect("a chooser");
+            assert_eq!(spec.live, Liveness::All);
+            let p = |i: usize| spec.tiles[i].picture.clone();
+            assert_eq!(matches!(p(0), Picture::Moving(_)), moves, "{system:?}");
+            assert!(matches!(p(1), Picture::Drawn(_)));
+            assert!(matches!(p(2), Picture::Moving(_)));
+        }
+        let m = model(SystemMotion::Known(false));
+        let spec = spec(&m, "reduced_motion", &[row(&m)], Make::All).expect("a chooser");
+        let (on, off) = (spec.tiles[1].picture.clone(), spec.tiles[2].picture.clone());
+        assert_ne!(drawn(&off, false, 0.0), drawn(&off, false, 1.3));
+        assert_eq!(drawn(&off, false, 0.0), drawn(&off, false, 0.0));
+        let would = String::from(m::motion_would_move());
+        assert!(!drawn(&off, false, 0.0).contains(&would));
+        assert!(drawn(&off, true, 0.0).contains(&would));
+        assert!(!drawn(&on, true, 0.0).contains(&would));
+        // On's three frames are one frame: nothing moves between them.
+        let held = drawn(&on, false, 0.0);
+        assert!(held.contains("MotionChoice"));
+    }
 }

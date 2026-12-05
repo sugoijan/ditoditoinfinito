@@ -53,6 +53,28 @@ pub enum Sample {
     Playing,
 }
 
+/// What the system says of reduced motion, as the shell knows it (round
+/// PX-M): Reduced motion's "As the system" says it in words and draws it.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum SystemMotion {
+    /// Nothing told (the records' worlds): "As the system" alone.
+    #[default]
+    Untold,
+    /// The shell cannot ask the system (desktop): "As the system" then
+    /// moves as Off does, and says so.
+    Unknown,
+    /// The system's setting now: whether it asks for less motion (the
+    /// web's `prefers-reduced-motion`, followed while Settings is open).
+    Known(bool),
+}
+
+impl SystemMotion {
+    /// Whether "As the system" reduces motion now.
+    pub fn reduces(self) -> bool {
+        self == SystemMotion::Known(true)
+    }
+}
+
 /// What the shell knows.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct World {
@@ -122,6 +144,8 @@ pub struct World {
     /// as given (`docs/plans/ui-levels.md`: an Advanced section, as
     /// desktop's Plugins page will be, shows at Advanced alone).
     pub sections: Vec<OptionSection>,
+    /// The system's reduced motion (round PX-M).
+    pub system_motion: SystemMotion,
     /// Counts its copies ([`WORLD_COPIES`]), for the tests that count them.
     #[cfg(test)]
     pub(crate) copies: WorldCopies,
@@ -172,6 +196,7 @@ impl World {
             privacy_signal,
             twitch,
             sections,
+            system_motion,
             #[cfg(test)]
                 copies: _,
         } = self;
@@ -198,6 +223,7 @@ impl World {
             && *share_url == o.share_url
             && *privacy_signal == o.privacy_signal
             && *twitch == o.twitch
+            && *system_motion == o.system_motion
             && *sections == o.sections
     }
 
@@ -1830,10 +1856,19 @@ impl OptionsModel {
             m::bg_brightness_description(),
         );
         let menus = self.language_row();
+        // As the system says what the system says now, where the shell
+        // knows (round PX-M).
+        let mut motion_labels: Vec<UiText> = labels(&REDUCED_MOTION).collect();
+        motion_labels[0] = match self.world.system_motion {
+            SystemMotion::Untold => m::reduced_motion_system(),
+            SystemMotion::Unknown => m::reduced_motion_system_unknown(),
+            SystemMotion::Known(true) => m::reduced_motion_system_now_on(),
+            SystemMotion::Known(false) => m::reduced_motion_system_now_off(),
+        };
         let motion = choice(
             "reduced_motion",
             m::reduced_motion(),
-            labels(&REDUCED_MOTION),
+            motion_labels,
             pos(&REDUCED_MOTION, s.reduced_motion),
             m::reduced_motion_description(),
         );

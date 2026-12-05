@@ -445,6 +445,9 @@ pub fn screen_in(
         library_note: songs.as_ref().map(|s| s.folders_note()).unwrap_or_default(),
         share_url: crate::share::base(),
         twitch: crate::online::twitch_row(),
+        // Desktop asks no system for reduced motion (round PX-M): As the
+        // system says so, and moves as Off does.
+        system_motion: ddi_ui::screens::options_model::SystemMotion::Unknown,
         ..World::default()
     };
     let mut model = OptionsModel::new(Settings::load(), world);

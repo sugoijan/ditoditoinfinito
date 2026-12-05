@@ -9,6 +9,7 @@
 
 use ddi_actor::Actor;
 use ddi_engine::rules::Ruleset;
+use ddi_l10n::msg::options as m;
 
 use super::Env;
 use super::frame;
@@ -426,19 +427,37 @@ pub(super) fn song_row(env: &Env, n: usize, at: [f32; 2], [rw, rh]: [f32; 2], ro
     parts
 }
 
-/// The start menu's canvas [`motion`] crops a frame from: its title and
-/// the rain round it.
-const MENU: [f32; 2] = [640.0, 190.0];
-/// [`motion`]'s frames: the paint's and the rain's clock at each, and
-/// how far above its place the title still is (its entrance).
-const MOVING: [(f64, f32); 3] = [(0.6, 52.0), (2.1, 0.0), (3.6, 0.0)];
-/// What reduced motion holds: everything at zero, the title in place.
-const HELD: [(f64, f32); 3] = [(0.0, 0.0); 3];
+/// The start menu's canvas [`motion`] crops a frame from: its title, its
+/// first choice focused under it and the rain round them.
+const MENU: [f32; 2] = [640.0, 250.0];
+/// [`motion`]'s frames: the clock of each at its start (the paint's, the
+/// rain's, the focus outline's and the entrance's).
+const MOVING: [f64; 3] = [0.6, 2.1, 3.6];
+/// How often the title and the choice come in again while a tile moves,
+/// and how long their entrance takes (seconds).
+const ENTRANCE_EVERY: f64 = 4.5;
+const ENTRANCE: f64 = 1.2;
+/// How far above its place the title starts its entrance (the choice as
+/// far below).
+const ENTRANCE_FROM: f32 = 80.0;
+
+/// The menu's clock and how far its title and choice still are from
+/// their places at the menu's second `t` (held: zero and none).
+fn menu_moment(t: f64, moves: bool) -> (f64, f32) {
+    if !moves {
+        return (0.0, 0.0);
+    }
+    let u = ((t % ENTRANCE_EVERY) / ENTRANCE).clamp(0.0, 1.0) as f32;
+    let eased = u * u * (3.0 - 2.0 * u);
+    (t, ENTRANCE_FROM * (1.0 - eased))
+}
 
 /// One frame of the start menu ([`MENU`] big, its top left at zero, cut
 /// to it): its ground, its rain at the clock `time`, its title (the
-/// look's own, its Vivid paint at `time`) `above` its place, fading in
-/// as it comes.
+/// theme's Vivid paint at `time` too) `above` its place and faded as it
+/// comes in, and its first choice coming up from below, focused (the
+/// theme's moving outline at `time`): every kind of motion reduced
+/// motion stops in the menus.
 fn menu_frame(env: &Env, name: &str, (time, above): (f64, f32), cx: &mut Cx) -> Actor {
     let mut c = vec![super::ground(env, MENU)];
     if let Some(mut rain) = env.look.component("TitleMenu.Background", &crate::look::Spec::new(MENU, "")) {
@@ -456,6 +475,7 @@ fn menu_frame(env: &Env, name: &str, (time, above): (f64, f32), cx: &mut Cx) -> 
         ],
         ddi_l10n::msg::common::game_name(),
     );
+    let fade = 1.0 - (above / ENTRANCE_FROM).clamp(0.0, 0.7);
     if let Some(mut title) = env.look.component("TitleMenu.Title", &spec) {
         if let Some(source) = env.look.image("TitleMenu.Title") {
             let texture = cx.texture(source, spec.size[0].max(spec.size[1]));
@@ -466,36 +486,84 @@ fn menu_frame(env: &Env, name: &str, (time, above): (f64, f32), cx: &mut Cx) -> 
                 vivid.time = time as f32;
             }
         });
-        call(&mut title, "xy", &[MENU[0] / 2.0, MENU[1] / 2.0 - above]);
-        title.base_alpha = 1.0 - (above / 80.0).clamp(0.0, 0.7);
+        call(&mut title, "xy", &[MENU[0] / 2.0, 88.0 - above]);
+        title.base_alpha = fade;
         c.push(title);
     }
+    let mut choice = env.component(
+        "TitleMenu.Primary",
+        "Button",
+        &crate::look::Spec::new([280.0, 46.0], ddi_l10n::msg::start::singleplayer()),
+        "MotionChoice",
+        [MENU[0] / 2.0, 196.0 + above * 0.6],
+    );
+    choice.base_alpha = fade;
+    c.push(choice);
     let mut f = frame(name, c);
+    env.look.active_element(&mut f, Some("MotionChoice"), time);
+    // The screen's own focus clears every outline by its name each frame:
+    // this one is the picture's, under a name of its own.
+    rename_outline(&mut f);
     f.clip = Some([0.0, 0.0, MENU[0], MENU[1]]);
     f
 }
 
-/// Reduced motion (round PX-K): the start menu's own title over its own
-/// rain at three moments a little apart, one above the other as a film's
-/// frames. Off: the title coming in from above, then its paint and the
-/// rain moving on from frame to frame; On: the three frames alike,
-/// nothing moving (reduced motion holds the paint and the rain at zero
-/// and the title in place); As the system: in a screen's outline, the
-/// frames moving, as a device that asks for nothing has them (desktop's
-/// always; a browser's unless the system asks for less motion). A
-/// still's frames, so that every tile says what it does when every tile
-/// is a still.
-pub fn motion(env: &Env, [w, h]: [f32; 2], kind: usize, cx: &mut Cx) -> Actor {
+/// The focus outline [`menu_frame`] borrowed from the look, renamed so
+/// that the screen's focus (which hides every outline by the look's name
+/// before drawing its own) leaves it. Its paint is anchored to the outline itself rather than the screen,
+/// so that three frames at three heights are alike where nothing moves.
+fn rename_outline(a: &mut Actor) {
+    if a.name == "ActiveOutline" {
+        a.name = "MotionOutline".into();
+        super::sprites_mut(a, &mut |s| {
+            if let Some(vivid) = &mut s.shape.vivid {
+                vivid.screen_space = false;
+                vivid.rect = [-15.0, -3.0, 15.0, 3.0];
+            }
+        });
+    }
+    for c in a.children_mut() {
+        rename_outline(c);
+    }
+}
+
+/// What [`motion`] draws: As the system's (in a screen's outline) or a
+/// value's own, moving or held, and the tile's second.
+pub struct Motion {
+    pub system: bool,
+    pub moves: bool,
+    pub seconds: f64,
+}
+
+/// Reduced motion (rounds PX-K and PX-M): the start menu's own title,
+/// first choice and rain at three moments a little apart, one above the
+/// other as a film's frames. Where the value moves the menus (Off; As
+/// the system where the system asks for nothing or cannot be asked), the
+/// title and the choice come in and the paint, the rain and the focus
+/// outline move on from frame to frame, and on with the tile's second;
+/// where it holds them (On; As the system where the system asks for
+/// less) the three frames are alike and still. While the player's own
+/// reduced motion is in effect a moving value's tile stands still (the
+/// chooser never moves it then), its frames saying the motion, and a
+/// line under them says that it moves. A card is drawn at its second 0:
+/// the frames.
+pub fn motion(env: &Env, [w, h]: [f32; 2], how: Motion, cx: &mut Cx) -> Actor {
     let mut c = Vec::new();
-    let system = kind == 0;
-    let (aw, ah) = if system { (w * 0.74, h * 0.72) } else { (w * 0.9, h * 0.92) };
+    let Motion { system, moves, seconds } = how;
+    let note = moves && env.reduced();
+    let line = (h * 0.07).clamp(9.0, 13.0);
+    let room = if note { line * 1.8 } else { 0.0 };
+    let (aw, ah) = if system {
+        (w * 0.74, (h - room) * 0.72)
+    } else {
+        (w * 0.9, (h - room) * 0.92)
+    };
     let gap = (ah * 0.04).max(2.0);
     let cell = [aw, (ah - 2.0 * gap) / 3.0];
     let k = (cell[0] / MENU[0]).min(cell[1] / MENU[1]);
-    let top = if system { -h * 0.06 } else { 0.0 } - ah / 2.0;
-    let times = if kind == 1 { HELD } else { MOVING };
-    for (i, t) in times.into_iter().enumerate() {
-        let mut f = menu_frame(env, &format!("Frame{i}"), t, cx);
+    let top = if system { -h * 0.06 } else { 0.0 } - ah / 2.0 - room / 2.0;
+    for (i, start) in MOVING.into_iter().enumerate() {
+        let mut f = menu_frame(env, &format!("Frame{i}"), menu_moment(start + seconds, moves), cx);
         call(&mut f, "xy", &[-MENU[0] / 2.0, -MENU[1] / 2.0]);
         let y = top + i as f32 * (cell[1] + gap) + cell[1] / 2.0;
         let mut at = frame(&format!("At{i}"), vec![f]);
@@ -505,8 +573,15 @@ pub fn motion(env: &Env, [w, h]: [f32; 2], kind: usize, cx: &mut Cx) -> Actor {
     }
     if system {
         let screen = [aw + w * 0.06, ah + h * 0.08];
-        c.extend(ring("Screen", screen, [0.0, -h * 0.06], 2.0, env.color("Line2")));
-        c.push(piece("Stand", [w * 0.18, h * 0.05], [0.0, -h * 0.06 + screen[1] / 2.0 + h * 0.06], env.color("Line2"), 2.0));
+        let mid = -h * 0.06 - room / 2.0;
+        c.extend(ring("Screen", screen, [0.0, mid], 2.0, env.color("Line2")));
+        c.push(piece("Stand", [w * 0.18, h * 0.05], [0.0, mid + screen[1] / 2.0 + h * 0.06], env.color("Line2"), 2.0));
+    }
+    if note {
+        let mut t = env.text("WouldMove", &m::motion_would_move(), line, 400, "Secondary");
+        call(&mut t, "maxwidth", &[w * 0.94]);
+        call(&mut t, "xy", &[0.0, h / 2.0 - line]);
+        c.push(t);
     }
     frame("Motion", c)
 }

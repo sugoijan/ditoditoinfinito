@@ -5318,3 +5318,26 @@ places too. Each card shows its choice's still; on opening, no frame
 of the five chat choosers took over 50 ms offscreen (the longest 23 ms,
 Twitch chat in rooms' own 8 ms).
 
+**Reduced motion again.** "As the system" says what the system says now
+where the shell knows it (`World::system_motion`, `SystemMotion`): the
+web reads `prefers-reduced-motion` and follows its change while Settings
+is open ("As the system (now On)", "… (now Off)"); desktop asks no
+system (it never has: its play and menus take the system as asking for
+nothing), so there it says "As the system (unknown here, so Off)" and
+its sentence that the app cannot ask the system here, so menus and art
+move. Reading macOS's own setting (`NSWorkspace`'s
+`accessibilityDisplayShouldReduceMotion`) would change what desktop
+does everywhere, not only this row: left for the maintainer. The
+pictures are the start menu's title, its first choice focused and the
+rain round them, three frames one above the other (round PX-K's, the
+choice and its outline added): Off moves, the title and the choice
+coming in again every 4.5 s, the paint, the rain and the focus outline
+moving on, each frame at its own moment; On holds the three frames
+alike and still; As the system draws whichever the system gives now in
+a screen's outline. While the player's own reduced motion is in effect
+no tile moves (the coordinator's call, the maintainer's to overrule):
+Off then stands as its frames, which differ, and a line under them
+says "Shown still for you; this moves." A card is its choice's picture
+at its second 0: the frames, differing where the choice moves the
+menus.
+

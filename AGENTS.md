@@ -727,7 +727,13 @@ Rust and the browser are implementation details, not advertised features.
   `options_scenes::explained`;
   Excessive's press shows danoniplus's word "Excessive" in its yellow
   where a Boo shows, `danoni::EXCESSIVE_WORD`, `JudgeNames::boo_color`,
-  presentation only) or
+  presentation only), a picture the model makes a value, moving or not
+  (`Draws::Pictures`: Reduced motion's start menu, Off moving, On held,
+  As the system as the system says now, `World::system_motion`, the
+  web following `prefers-reduced-motion` while Settings is open,
+  desktop asking no system and saying so; under the player's own
+  reduced motion no tile moves, Off its frames and a line that it
+  moves; round PX-M) or
   none where it would say
   nothing more (`Diagram::None`), and its sentence (the row's own words
   for that value where it has them, a room's rules' lines, else

@@ -30,7 +30,7 @@ use ddi_l10n::msg::options as m;
 use ddi_ui::screens::Env as ThemeEnv;
 use ddi_ui::screens::errors::error_text;
 use ddi_ui::screens::options::{OPTIONS_CHANGED, OptionsFeed, OptionsScreen};
-use ddi_ui::screens::options_model::{OptionsModel, Reset, Sample, World};
+use ddi_ui::screens::options_model::{OptionsModel, Reset, Sample, SystemMotion, World};
 use ddi_ui::screens::options_shell::{self, Leave, OptionsPlatform, SHARES_CHANGED, SharesFeed};
 use ddi_ui::{Cx, UiRequest};
 use gloo::events::{EventListener, EventListenerOptions};
@@ -58,6 +58,9 @@ pub(crate) enum Msg {
     Noteskins(Result<crate::noteskins::Choices, String>),
     Announcers(Result<Vec<ddi_library::announcer::Kept>, String>),
     AnnouncerRemoved(Result<(), String>),
+    /// The system's reduced motion changed (round PX-M): As the system's
+    /// words and picture follow it.
+    SystemMotion(bool),
     PadsTick,
     ImportChanged,
     HistoryChanged,
@@ -148,6 +151,7 @@ impl Component for OptionsPage {
             share_url: crate::share::base(),
             privacy_signal: crate::errors::privacy_signal(),
             twitch: crate::online::twitch_row(),
+            system_motion: SystemMotion::Known(crate::web::display::system_reduced()),
             ..World::default()
         };
         let shared = Rc::new(Shared {
@@ -238,6 +242,13 @@ impl Component for OptionsPage {
                 let pads = g.connected();
                 if pads != s.model.borrow().world.connected {
                     s.model.borrow_mut().world.connected = pads;
+                    send(s);
+                }
+            }
+            Msg::SystemMotion(reduce) => {
+                let now = SystemMotion::Known(reduce);
+                if now != s.model.borrow().world.system_motion {
+                    s.model.borrow_mut().world.system_motion = now;
                     send(s);
                 }
             }
@@ -403,6 +414,17 @@ impl Component for OptionsPage {
 impl OptionsPage {
     fn start(&mut self, ctx: &Context<Self>) {
         self._listeners = import_listeners(ctx.root(), &self.shared, ctx);
+        // The system's reduced motion, followed while Settings is open.
+        if let Some(q) = crate::web::display::reduced_motion_query() {
+            let link = ctx.link().clone();
+            self._listeners.push(EventListener::new(&q, "change", move |e| {
+                let reduce = js_sys::Reflect::get(e, &"matches".into())
+                    .ok()
+                    .and_then(|v| v.as_bool())
+                    .unwrap_or(false);
+                link.send_message(Msg::SystemMotion(reduce));
+            }));
+        }
         let theme = ui_host::theme_host();
         let env = theme.env().clone();
         *self.shared.env.borrow_mut() = Some(env.clone());

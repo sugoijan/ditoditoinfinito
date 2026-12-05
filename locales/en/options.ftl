@@ -834,6 +834,13 @@ options-reduced-motion = Reduced motion
 
 # As the system's accessibility setting says.
 options-reduced-motion-system = As the system
+# Reduced motion's first value where the game knows the system's setting
+# (a browser): what the system says now, On (less motion) or Off.
+options-reduced-motion-system-now-on = As the system (now On)
+options-reduced-motion-system-now-off = As the system (now Off)
+# Reduced motion's first value where the game cannot ask the system (the
+# desktop app): it then moves as with Off.
+options-reduced-motion-system-unknown = As the system (unknown here, so Off)
 options-reduced-motion-description = No slides in the menus, and their art held still.
 
 # The mouse pointer in the menus.
@@ -2078,6 +2085,12 @@ options-explain-graphics-webgl2 = Always WebGL2, for a browser whose WebGPU misb
 options-explain-motion-system = Follows this device's setting.
 options-explain-motion-on = Nothing slides, and the art stands still.
 options-explain-motion-off = Menus slide in and out, and the art moves.
+# As the system's sentence where the game cannot ask the system (the
+# desktop app).
+options-explain-motion-unknown = This app can't ask the system here, so menus and art move.
+# Under Reduced motion's Off picture while the player's own reduced motion
+# is in effect: the picture is held still for them. One short line.
+options-motion-would-move = Shown still for you; this moves.
 # Chart ratings (Advanced): From the song, MSD, DDI estimate. MSD and DDI
 # are names, as written.
 options-explain-ratings-song = The number the chart's maker gave it.
