@@ -11554,8 +11554,9 @@ metrics and what feeds each.
   (the web's from its User-Agent, touch points and screen, read on the
   device and never sent: an iPad asking for desktop pages is a tablet,
   `client_stats::web_device`), WebGPU or WebGL2 (desktop: Metal, Vulkan,
-  DirectX 12, OpenGL), touch, the build (`CARGO_PKG_VERSION`), the
-  socket's number in the room and the tickets it took; and the previous
+  DirectX 12, OpenGL), touch (the web's alone since round TF, below),
+  the build (`CARGO_PKG_VERSION`), the socket's number in the room and
+  the tickets it took; and the previous
   socket's fate as the client saw it: closed or dropped and its code, the
   keep-alive's verdict or the client starting over, its life, the time
   the page was hidden while it lived (the web's `visibilitychange`,
@@ -11585,6 +11586,27 @@ metrics and what feeds each.
   Japanese unverified.
 - **Not done**: steps 3 (the per-room session log) and 4 (error reports,
   Global Privacy Control): built 2026-11-18, the two sections below.
+- **Round TF (2026-12-05): touch is the web's alone.** The privacy note
+  says of the app's report "It says nothing about a touch screen.", and
+  the app sent `touch: "unknown"`, which the server's reader required.
+  The maintainer chose to make the code agree with the note: the field
+  is optional (`ClientStats::touch`, `ClientKind::touch`, an `Option`,
+  left out of the JSON where none, as `prev` is; a present value still
+  held to `TOUCH`), the desktop and the bots send no `touch` key at all,
+  and the web's report is the same text as before, byte for byte. The
+  schema `s` stays 1 and the room model's revision 25: a server that
+  predates it refuses the newer app's report whole (counted as refused;
+  the socket, the room and the client go on as ever), and the server of
+  the same round counts a missing touch as `unknown`, the value the app
+  sent until then (ddi-server's `stats::TOUCH_UNSAID`): server first.
+  Tests: `client_stats`'s
+  `the_apps_report_says_nothing_of_touch_and_the_webs_is_as_before`
+  (the reports as the code before wrote them, kept as fixtures) and
+  `a_report_without_touch_is_still_refused_over_anything_else`; the UI's
+  `the_statistics_slip_says_what_a_report_carries` and desktop's
+  `the_apps_report_has_no_touch_and_matches_settings_slip`, which hold
+  Settings' slip (`options_cards_art::statistics_slip`, the keys its
+  lines stand for) to what each shell's report carries, field by field.
 
 ## Usage statistics, step 3: a room's session log (2026-11-18)
 

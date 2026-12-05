@@ -2417,7 +2417,7 @@ fn a_usage_report_goes_once_a_socket_and_says_how_the_last_one_ended() {
         system: "android",
         form: "phone",
         gpu: "webgl2",
-        touch: "yes",
+        touch: Some("yes"),
         build: "0.1.0",
     };
     let clock = ManualClock::new(1_000);

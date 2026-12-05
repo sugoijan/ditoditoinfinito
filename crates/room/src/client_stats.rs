@@ -10,7 +10,7 @@
 //!
 //! The wire: its own envelope, `{"v":2,"stats":{…}}` ([`ClientStatsEnvelope`]),
 //! one a socket, sent once its first snapshot came, only where the person
-//! left Options' "Usage statistics" on and the shell said what it is. Not
+//! left Settings' "Send usage statistics" on and the shell said what it is. Not
 //! inside `live`: a room's reader closes a socket on a frame it cannot read
 //! (4400), and the server never closes one over a report: it tells one by
 //! its prefix ([`is_stats`]), takes or drops it, and answers nothing. A
@@ -25,6 +25,16 @@
 //! keep-alive's state on it, the room clock's round trip, the tickets it
 //! took to get a socket again, and, from the shell, how long the page was
 //! hidden while it lived.
+//!
+//! **Touch is the web's alone** (round TF, 2026-12-05): a browser says
+//! whether its screen is a touch screen; the app and the bots say nothing
+//! of one, the key left out of their report, as the privacy note says
+//! ("It says nothing about a touch screen."). A report without it reads
+//! and checks; a present one is still held to [`TOUCH`]. The schema stays
+//! 1 and the room model's revision 25: a server that predates this
+//! refuses only the app's report (counted as refused, nothing else
+//! follows), and one after it reads every older client's, counting a
+//! missing touch as `unknown`, the value the app sent until then.
 
 use serde::{Deserialize, Serialize};
 
@@ -42,6 +52,7 @@ pub const FORMS: [&str; 4] = ["phone", "tablet", "computer", "unknown"];
 pub const GPUS: [&str; 9] = [
     "webgpu", "webgl2", "metal", "vulkan", "dx12", "gl", "other", "none", "unknown",
 ];
+/// A browser's touch screen (the app's report has none, [`ClientStats::touch`]).
 pub const TOUCH: [&str; 3] = ["yes", "no", "unknown"];
 /// This socket's number in the room since the client joined it.
 pub const NTHS: [&str; 5] = ["1", "2", "3-4", "5-10", "gt10"];
@@ -134,14 +145,16 @@ pub fn valid_build(b: &str) -> bool {
 }
 
 /// What a client is, as its shell says (every value from the lists above;
-/// [`ClientKind::checked`] puts anything else to `unknown`).
+/// [`ClientKind::checked`] puts anything else to `unknown`). `touch` the
+/// web's alone: none for the app and the bots, which say nothing of a
+/// touch screen.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct ClientKind {
     pub app: &'static str,
     pub system: &'static str,
     pub form: &'static str,
     pub gpu: &'static str,
-    pub touch: &'static str,
+    pub touch: Option<&'static str>,
     pub build: &'static str,
 }
 
@@ -157,7 +170,7 @@ impl ClientKind {
             system: pick(self.system, &SYSTEMS, "unknown"),
             form: pick(self.form, &FORMS, "unknown"),
             gpu: pick(self.gpu, &GPUS, "unknown"),
-            touch: pick(self.touch, &TOUCH, "unknown"),
+            touch: self.touch.map(|t| pick(t, &TOUCH, "unknown")),
             build: if valid_build(self.build) {
                 self.build
             } else {
@@ -231,7 +244,10 @@ pub struct ClientStats {
     pub system: String,
     pub form: String,
     pub gpu: String,
-    pub touch: String,
+    /// The web's alone (yes, no; unknown where it could not say): left out
+    /// of the JSON where none, as the app's and the bots' reports are.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub touch: Option<String>,
     pub build: String,
     pub nth: String,
     pub tries: String,
@@ -262,7 +278,7 @@ impl ClientStats {
             && SYSTEMS.contains(&self.system.as_str())
             && FORMS.contains(&self.form.as_str())
             && GPUS.contains(&self.gpu.as_str())
-            && TOUCH.contains(&self.touch.as_str())
+            && self.touch.as_deref().is_none_or(|t| TOUCH.contains(&t))
             && valid_build(&self.build)
             && NTHS.contains(&self.nth.as_str())
             && TRIES.contains(&self.tries.as_str())
@@ -453,7 +469,7 @@ impl Tracker {
             system: k.system.into(),
             form: k.form.into(),
             gpu: k.gpu.into(),
-            touch: k.touch.into(),
+            touch: k.touch.map(Into::into),
             build: k.build.into(),
             nth: nth(n).into(),
             tries: tries(t).into(),
@@ -472,7 +488,7 @@ mod tests {
             system: "ios",
             form: "tablet",
             gpu: "webgpu",
-            touch: "yes",
+            touch: Some("yes"),
             build: "0.1.0",
         }
     }
@@ -542,6 +558,9 @@ mod tests {
                 "\"form\":\"tablet\",\"name\":\"Kirarin\"",
             ),
             ("\"s\":1", "\"s\":9"),
+            ("\"touch\":\"yes\"", "\"touch\":\"maybe\""),
+            ("\"touch\":\"yes\"", "\"touch\":\"\""),
+            ("\"touch\":\"yes\"", "\"touch\":1"),
         ] {
             let bad = text.replace(from, to);
             assert_ne!(bad, text);
@@ -549,6 +568,114 @@ mod tests {
         }
         let long = text.replace("\"0.1.0\"", &format!("\"{}\"", "1".repeat(2_000)));
         assert_eq!(read(&long), Some(None));
+    }
+
+    /// The app's kind (and a bot's): no touch at all (round TF).
+    fn app_kind() -> ClientKind {
+        ClientKind {
+            app: "desktop",
+            system: "macos",
+            form: "computer",
+            gpu: "metal",
+            touch: None,
+            build: "0.1.0",
+        }
+    }
+
+    /// A report's text for a client of `kind` on its second socket (the
+    /// first dropped after 90 s, the page shown throughout).
+    fn second_report(kind: &ClientKind) -> String {
+        let mut t = Tracker::default();
+        t.set_hidden(false, 0);
+        t.opening(0, 0);
+        t.synced();
+        let _ = t.take(Some(kind));
+        t.ended(
+            90_000,
+            Ending::Closed(1006),
+            KeepAliveSeen {
+                own: kind.app != "web",
+                sent: 3,
+                awaiting: false,
+            },
+            Some(42),
+        );
+        t.opening(91_000, 3);
+        t.synced();
+        ClientStatsEnvelope::text(t.take(Some(kind)).unwrap())
+    }
+
+    /// Reports as the game wrote them before round TF (made by that code:
+    /// the web's and the app's on a second socket), kept as written.
+    const WEB_BEFORE: &str = r#"{"v":2,"stats":{"s":1,"app":"web","system":"android","form":"phone","gpu":"webgl2","touch":"yes","build":"0.1.0","nth":"2","tries":"1","prev":{"fate":"dropped","code":"1006","life":"1-5m","hidden":"0","at_end":"visible","keepalive":"answered","rtt":"20-50"}}}"#;
+    const APP_BEFORE: &str = r#"{"v":2,"stats":{"s":1,"app":"desktop","system":"macos","form":"computer","gpu":"metal","touch":"unknown","build":"0.1.0","nth":"2","tries":"1","prev":{"fate":"dropped","code":"1006","life":"1-5m","hidden":"0","at_end":"visible","keepalive":"own","rtt":"20-50"}}}"#;
+
+    /// Round TF: the app's report has no `touch` key (not null, not
+    /// empty) and reads and checks; the web's is the same text as before,
+    /// byte for byte; reports older clients sent still read.
+    #[test]
+    fn the_apps_report_says_nothing_of_touch_and_the_webs_is_as_before() {
+        let app = second_report(&app_kind());
+        assert!(!app.contains("touch"), "{app}");
+        assert_eq!(app, APP_BEFORE.replace("\"touch\":\"unknown\",", ""));
+        let read_app = read(&app).expect("a report").expect("taken");
+        assert_eq!(read_app.touch, None);
+        assert!(read_app.check());
+        assert_eq!(ClientStatsEnvelope::text(read_app), app);
+        let web = ClientKind {
+            system: "android",
+            form: "phone",
+            gpu: "webgl2",
+            ..kind()
+        };
+        assert_eq!(second_report(&web), WEB_BEFORE);
+        let read_web = read(WEB_BEFORE).expect("a report").expect("taken");
+        assert_eq!(read_web.touch.as_deref(), Some("yes"));
+        // An older app's, which said `unknown`: read as it said.
+        let older = read(APP_BEFORE).expect("a report").expect("taken");
+        assert_eq!(older.touch.as_deref(), Some("unknown"));
+        assert_eq!(ClientStatsEnvelope::text(older), APP_BEFORE);
+        // A kind whose touch is outside the list says `unknown`, as before;
+        // none stays none.
+        let odd = ClientKind {
+            touch: Some("maybe"),
+            ..kind()
+        };
+        assert_eq!(odd.checked().touch, Some("unknown"));
+        assert_eq!(app_kind().checked().touch, None);
+    }
+
+    /// Without `touch`, the rest is held as ever: a value outside its
+    /// list or an unknown key refuses the report whole.
+    #[test]
+    fn a_report_without_touch_is_still_refused_over_anything_else() {
+        let app = second_report(&app_kind());
+        for (from, to) in [
+            ("\"gpu\":\"metal\"", "\"gpu\":\"voodoo\""),
+            ("\"app\":\"desktop\"", "\"app\":\"Kirarin\""),
+            (
+                "\"form\":\"computer\"",
+                "\"form\":\"computer\",\"name\":\"Kirarin\"",
+            ),
+            (
+                "\"form\":\"computer\"",
+                "\"form\":\"computer\",\"touch\":\"maybe\"",
+            ),
+            ("\"s\":1", "\"s\":2"),
+        ] {
+            let bad = app.replace(from, to);
+            assert_ne!(bad, app);
+            assert_eq!(read(&bad), Some(None), "{bad}");
+        }
+        // Each listed value, put back, reads.
+        for t in TOUCH {
+            let with = app.replace(
+                "\"gpu\":\"metal\"",
+                &format!("\"gpu\":\"metal\",\"touch\":\"{t}\""),
+            );
+            let r = read(&with).expect("a report").expect("taken");
+            assert_eq!(r.touch.as_deref(), Some(t));
+        }
     }
 
     #[test]

@@ -776,10 +776,10 @@ pages-privacy-stats-game-heading = { $platform ->
    *[desktop] What the app sends for the totals
 }
 
-# What the game itself sends for the totals, and the Options row that
-# turns it off (options-usage-stats, "Send usage statistics", in the Data
-# section). The site's page adds a list of how the desktop app's report
-# differs.
+# What the game itself sends for the totals, and the Settings row that
+# turns it off (options-usage-stats, "Send usage statistics", in Settings →
+# General's Online and privacy group). The site's page adds a list of how
+# the desktop app's report differs (it says nothing of a touch screen).
 # Variables:
 #   $platform (String) - web or desktop (desktop's says nothing of a browser or a site)
 pages-privacy-stats-game = { $platform ->
@@ -832,7 +832,7 @@ pages-privacy-stats-game = { $platform ->
 # session log keeps, by seat numbers alone, for 14 days).
 pages-privacy-sessions-heading = A room's session log
 
-# Send usage statistics is the Options row (options-usage-stats), named
+# Send usage statistics is the Settings row (options-usage-stats), named
 # as it reads there.
 pages-privacy-sessions =
     Each room keeps a short log of its session. It is there so that problems in a room can be understood afterwards. For example, the log can show why people lost their connection. The log holds:

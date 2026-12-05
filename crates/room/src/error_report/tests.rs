@@ -264,7 +264,7 @@ fn a_report_is_made_scrubbed() {
         system: "ios",
         form: "phone",
         gpu: "webgpu",
-        touch: "yes",
+        touch: Some("yes"),
         build: "0.1.0",
     };
     let r = report(

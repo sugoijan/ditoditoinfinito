@@ -1,5 +1,5 @@
 //! The usage report (the stats proposal's step 2, room model revision 13,
-//! `ddi_room::client_stats`): sent once a socket where Options' Usage
+//! `ddi_room::client_stats`): sent once a socket where Settings' Send usage
 //! statistics is on and the shell said what kind of client it is; with the
 //! row Off, nothing leaves.
 
@@ -18,7 +18,7 @@ fn kind() -> ClientKind {
         system: "ios",
         form: "tablet",
         gpu: "webgpu",
-        touch: "yes",
+        touch: Some("yes"),
         build: "0.1.0",
     }
 }
@@ -78,4 +78,54 @@ fn with_the_row_off_nothing_is_sent() {
 #[test]
 fn a_shell_that_says_nothing_of_itself_sends_nothing() {
     assert_eq!(reports_with(true, false), 0);
+}
+
+/// The keys a report of `kind` carries (its schema `s` aside), as sent.
+pub(crate) fn report_keys(kind: &ClientKind) -> Vec<String> {
+    let mut t = ddi_room::client_stats::Tracker::default();
+    t.opening(0, 0);
+    t.synced();
+    let text = ddi_room::client_stats::ClientStatsEnvelope::text(t.take(Some(kind)).unwrap());
+    let v: serde_json::Value = serde_json::from_str(&text).unwrap();
+    v["stats"]
+        .as_object()
+        .unwrap()
+        .keys()
+        .filter(|k| *k != "s")
+        .cloned()
+        .collect()
+}
+
+/// The keys Settings' statistics slip shows for a shell, as a sorted list.
+pub(crate) fn slip_keys(web: bool) -> Vec<String> {
+    let mut keys: Vec<String> = crate::screens::options_cards_art::statistics_slip(web)
+        .into_iter()
+        .flatten()
+        .map(|k| (*k).to_string())
+        .collect();
+    keys.sort();
+    keys
+}
+
+/// Round TF: Settings' picture of the list says exactly what a report
+/// carries, field by field: the web's with its touch, the app's without
+/// (`ddi_desktop`'s own test holds its real kind to the same list).
+#[test]
+fn the_statistics_slip_says_what_a_report_carries() {
+    let mut web = report_keys(&kind());
+    web.sort();
+    assert!(web.contains(&"touch".to_string()));
+    assert_eq!(web, slip_keys(true));
+    let app = ClientKind {
+        app: "desktop",
+        system: "macos",
+        form: "computer",
+        gpu: "metal",
+        touch: None,
+        build: "0.1.0",
+    };
+    let mut app = report_keys(&app);
+    app.sort();
+    assert!(!app.contains(&"touch".to_string()));
+    assert_eq!(app, slip_keys(false));
 }

@@ -326,9 +326,10 @@ pub(crate) fn current() -> SharedOnline {
 }
 
 /// What kind of client this page is, for a room's usage report
-/// (`ddi_room::client_stats`; sent only where Options' Usage statistics
-/// is on): the browser's User-Agent, touch points and screen read here
-/// into the report's fixed lists, never sent as such.
+/// (`ddi_room::client_stats`; sent only where Settings' Send usage
+/// statistics is on): the browser's User-Agent, touch points and screen
+/// read here into the report's fixed lists, never sent as such (touch the
+/// web's alone: the app's report says nothing of a touch screen).
 pub(crate) fn client_kind() -> ddi_room::client_stats::ClientKind {
     let window = web_sys::window();
     let navigator = window.as_ref().map(|w| w.navigator());
@@ -351,7 +352,7 @@ pub(crate) fn client_kind() -> ddi_room::client_stats::ClientKind {
         system,
         form,
         gpu,
-        touch: if touch > 0 { "yes" } else { "no" },
+        touch: Some(if touch > 0 { "yes" } else { "no" }),
         build: env!("CARGO_PKG_VERSION"),
     }
 }

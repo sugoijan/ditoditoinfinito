@@ -216,7 +216,9 @@ pub fn set_hidden(hidden: bool) {
 
 /// What kind of client this run is (`desktop`, or a bot's `bot`), for a
 /// room's usage report (`ddi_room::client_stats`; sent only where
-/// Options' Usage statistics is on).
+/// Settings' Send usage statistics is on). It says nothing of a touch
+/// screen (round TF): its report has no `touch` key, as the privacy note
+/// says.
 pub fn client_kind(app: &'static str) -> ddi_room::client_stats::ClientKind {
     let system = if cfg!(target_os = "macos") {
         "macos"
@@ -237,7 +239,7 @@ pub fn client_kind(app: &'static str) -> ddi_room::client_stats::ClientKind {
         system,
         form: if app == "bot" { "unknown" } else { "computer" },
         gpu,
-        touch: "unknown",
+        touch: None,
         build: env!("CARGO_PKG_VERSION"),
     }
 }
@@ -797,6 +799,46 @@ fn run_socket(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Round TF: the app's report and a bot's say nothing of a touch
+    /// screen (no `touch` key at all, as the privacy note says) and carry
+    /// exactly what Settings' statistics slip shows for the app, field by
+    /// field (`ddi_ui::screens::options_cards_art::statistics_slip`).
+    #[test]
+    fn the_apps_report_has_no_touch_and_matches_settings_slip() {
+        use ddi_room::client_stats::{ClientStatsEnvelope, Tracker};
+        let mut slip: Vec<String> = ddi_ui::screens::options_cards_art::statistics_slip(false)
+            .into_iter()
+            .flatten()
+            .map(|k| (*k).to_string())
+            .collect();
+        slip.sort();
+        for app in ["desktop", "bot"] {
+            let kind = client_kind(app);
+            assert_eq!(kind.touch, None);
+            let mut t = Tracker::default();
+            t.opening(0, 0);
+            t.synced();
+            let report = t.take(Some(&kind)).expect("a report");
+            let text = ClientStatsEnvelope::text(report);
+            assert!(!text.contains("touch"), "{text}");
+            assert_eq!(
+                ddi_room::client_stats::read(&text).map(|r| r.is_some()),
+                Some(true),
+                "taken: {text}"
+            );
+            let v: serde_json::Value = serde_json::from_str(&text).unwrap();
+            let mut keys: Vec<String> = v["stats"]
+                .as_object()
+                .unwrap()
+                .keys()
+                .filter(|k| *k != "s")
+                .cloned()
+                .collect();
+            keys.sort();
+            assert_eq!(keys, slip, "{app}");
+        }
+    }
 
     /// An online room left is let go whole: the stage it handed to the
     /// play host last no longer holds its client (and with it its

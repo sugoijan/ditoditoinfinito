@@ -293,6 +293,21 @@ pub(super) fn ring(name: &str, size: [f32; 2], at: [f32; 2], line: f32, color: [
 /// A color at `a` of its alpha.
 pub(super) use crate::look::with_alpha as alpha;
 
+/// The report's keys (`ddi_room::client_stats::ClientStats`' fields, its
+/// schema `s` aside) each of the statistics slip's first lines stands
+/// for, in the slip's order: what every report carries, as the web
+/// (`web`) or the app sends it. Touch is the web's alone: the app's report
+/// says nothing of a touch screen (round TF), as the privacy note says.
+/// What a reconnect adds (`prev`) is the slip's lines after it.
+pub fn statistics_slip(web: bool) -> Vec<&'static [&'static str]> {
+    let mut keys: Vec<&'static [&'static str]> = vec![&["app"], &["system"], &["form"], &["gpu"]];
+    if web {
+        keys.push(&["touch"]);
+    }
+    keys.extend([&["build"][..], &["nth", "tries"]]);
+    keys
+}
+
 /// Send usage statistics (rounds PX-J and PX-L): what is sent, as a
 /// plain slip of its lines (the privacy note's heading over them, the
 /// shell's own list: the web's or the app's, each thing sent with the
@@ -306,19 +321,18 @@ fn statistics(env: &Env, [w, h]: [f32; 2], on: bool, cx: &mut Cx) -> Actor {
     let platform = env.platform.l10n();
     let web = env.platform == super::data::Platform::Web;
     // What is sent with every report, then what only a reconnect adds.
-    let mut items: Vec<String> = vec![
-        om::stats_slip_client().into(),
-        om::stats_slip_system(platform).into(),
-        om::stats_slip_device(platform).into(),
-        om::stats_slip_drawing(platform).into(),
-    ];
-    if web {
-        items.push(om::stats_slip_touch().into());
-    }
-    items.extend([
-        om::stats_slip_version(env!("CARGO_PKG_VERSION")).into(),
-        om::stats_slip_connections().into(),
-    ]);
+    let items: Vec<String> = statistics_slip(web)
+        .iter()
+        .map(|keys| match keys[0] {
+            "app" => om::stats_slip_client().into(),
+            "system" => om::stats_slip_system(platform).into(),
+            "form" => om::stats_slip_device(platform).into(),
+            "gpu" => om::stats_slip_drawing(platform).into(),
+            "touch" => om::stats_slip_touch().into(),
+            "build" => om::stats_slip_version(env!("CARGO_PKG_VERSION")).into(),
+            _ => om::stats_slip_connections().into(),
+        })
+        .collect();
     let again: Vec<String> = vec![
         om::stats_slip_ended().into(),
         om::stats_slip_lasted().into(),
