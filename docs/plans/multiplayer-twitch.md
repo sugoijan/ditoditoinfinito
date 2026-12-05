@@ -2764,3 +2764,59 @@ images are read and decoded off the frame on both shells, as an
 emote's; the table is read as the chat begins, not in a frame of a
 burst (read in the first frame that met an emoji it cost one frame
 about 10 ms in a debug build).
+
+## Round EM3 (2026-12-05): Noto's flags drawn as emotes
+
+The maintainer, on round EM2's finding that the flags were left out:
+"Let's add the proper attribution and include Noto's flags and treat
+them as normal emotes." The folder's "Public Domain" declaration is
+accepted by that decision; what each flag's own page asks is credited.
+
+**The set.** Every flag an emoji names: Unicode's RGI flag sequences
+(259 pairs of regional indicators) and its three tag sequences
+(England, Scotland, Wales), 262 in all, each as Noto's color font draws
+it: its waved drawing from `third_party/region-flags/waved-svg/` at
+commit `99701e07d3`, rendered 72 by 72 pixels beside `png/72`'s images
+(`rsvg-convert -w 72 -h 72`, then `oxipng -o max --strip all`; the same
+bytes twice from the sources), named as the set names its files
+(`emoji_u1f1ef_1f1f5.png`). 262 files, 635,519 bytes; none left out.
+
+**Their terms** (`assets/emotes/noto/PROVENANCE.toml`, `[flags]` and a
+`[[flag]]` a flag: its page and what the page's licence templates say).
+The folder says public domain, and keeps each flag's Wikimedia Commons
+page (2017) in `html/`: 209 public domain there (among them the PD-1923,
+PD-PRC-exempt and PD-ROC-exempt ones, and the ten the folder's LICENSE
+names as exempt under a national law), 43 dedicated CC0 1.0, two
+CC BY-SA 4.0 alone (Afghanistan, Mauritania), two with no page (Sark,
+Martinique: the folder's declaration alone). No flag an emoji names is
+GFDL alone or under anything outside the accepted licences, so none is
+left out; Germany's page keeps a 2006 revision's "Permission=GFDL" in
+its upload log, its file tagged public domain. `REUSE.toml` says
+`LicenseRef-PublicDomain` (a text of its own in `LICENSES/`), `CC0-1.0`
+for the 43 and `CC-BY-SA-4.0` for the two; the folder's LICENSE is kept
+byte-identical beside them (`region-flags-LICENSE`), and the two CC BY-SA
+flags' attribution in `flags-CC-BY-SA-NOTICE.txt`. The Credits name
+"Noto Emoji's flags" (public domain, the folder's LICENSE as its notice)
+and "Flag of Afghanistan" and "Flag of Mauritania" (CC BY-SA 4.0, their
+authors as their pages name them, their pages, the changes); `xtask
+gen-credits` takes a file name with `*` in `THIRD_PARTY.toml`'s `files`.
+
+**Drawn as emotes.** With the files in the table (`emoji/noto.txt`,
+4,010 sequences, 65,103 bytes, 3,234 more in each shell's binary) a
+flag is an emoji like any other: inline under "Emotes and messages",
+alone under "Emotes", counted in a message's 24, read or fetched when
+first met. A flag the set has no image for is still possible (a pair of
+letters Unicode names no flag, 🇦🇦; a subdivision other than the three):
+it is left out of its message whole, no piece and no letters, nothing
+drawn and nothing asked for, and a message of such alone is no item
+(`ddi_chat::emoji::hidden`). The scripted chat's `emoji` shows flags,
+the three tag sequences and a pair that is none.
+
+**What it weighs.** The site grows by the 262 files, about 0.64 MB
+(5,167 files, 111.7 MB in all); a desktop package by the same files
+(about 0.62 MB in a tar.gz, 0.67 MB in a zip). Nothing of it is in the
+web's first load: `check-boot` 12,421 bytes gzipped of 12,552, and a
+first load in Chrome and Firefox asks for nothing under `emotes/`; a
+flag's file is fetched when a message first shows it.
+
+**Room model.** No revision: what each device draws.
