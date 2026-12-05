@@ -3361,7 +3361,7 @@ chooser's clock round the loop. `RenderOptions::preview_hud` draws the
 play's HUD (gauge, judgment and its timing error, combo, score and the
 ghost's line) around a preview's geometry. The whole screen is drawn over
 a mock background of our own (`field_preview::mock`: a dusk, lights,
-hills). A strip renders a frame of the play a drawn frame into a cell
+hills; since round SK the dusk sky drawn for real, section 39). A strip renders a frame of the play a drawn frame into a cell
 (a renderer's buffers hold one frame's data per submission) and copies
 the cells in. A scene's lyric is drawn over its picture by the lyrics'
 own 2D pass (`ddi_render::lyrics`, StepMania's look, the bright copy
@@ -5153,3 +5153,53 @@ stand on the same lines as the card's (referring to Twitch's service,
 unaltered, its clear space kept, no endorsement implied). Screenshots or
 store pages showing the card are marketing material, which the Trademark
 Guidelines generally do not approve for logos.
+
+## 40. The dusk sky, the game's own background (round SK)
+
+The maintainer, of the Settings pictures' mock background (fifth pass of
+the picture review): "I actually like this background more than the
+other generic backgrounds we use. Maybe we should use it in other
+places as well." Offered the three places of section 37's study, all
+three ("for the dusk sky I meant nowhere else besides the places where
+it was offered"): Settings' Preview (P), plays on the plain ground, and
+songs with no picture. A mock is inspiration: the sky is drawn by the
+game for real.
+
+**The sky drawn for real** (`ddi_library::generative::Look::Sky`,
+`generative.wgsl`'s `sky`): one more look of the generated backgrounds'
+pass, drawn into its texture at the frame's size, so it is sharp at any
+size and costs no picture; WebGL2 too (the shader checked with naga and
+written as GLSL ES 3.00, as the other looks).
+- **What it is.** A dusk gradient (deep indigo above, violet, mauve,
+  rose, an amber horizon) with the warmth of a sun just set a little
+  right of the middle; faint stars above, fewer toward the horizon; the
+  mock's seven soft lights where it had them; three ridges of hills as
+  smooth curves (each the sum of three waves, the farther lighter and
+  hazed at its crest, each darker further down), the amber showing
+  between them. Lengths are of the largest 16:9 box the frame holds, so
+  a phone held upright shows a slice of the same sky, not a squashed
+  one. A dither under a code value keeps the long gradients from
+  banding once darkened.
+- **How it differs from the mock.** The mock was 320×180, its hills
+  one step a pixel (visible at 1280×720 in section 37's renders), two
+  ridges of one shape, no stars, no horizon glow, a flatter gradient.
+  The sky keeps its colors' range and lights, adds a third ridge, the
+  haze, the stars and the glow, and is sharp at 4K.
+- **Living or still** (`SKY`: `SKY_LIVING`, `SKY_STILL`, a parameter
+  away): while it lives, the lights breathe (a tenth of their size and
+  light, each on a period of 11 to 33 s) and drift a little, the stars
+  twinkle; every motion is 0 at second 0, so the living sky starts as
+  the still one, and a frame is a function of the song second alone.
+  The music may lift the lights (`Sky::music`, 0 as built: the sky then
+  needs no analysis of the music). Still under reduced motion.
+- **Darkened as a picture.** Its texture is registered with the
+  backdrop as a picture is darkened (`Renderer::add_generated_picture`):
+  drawn at full light, then dimmed by the player's brightness, the
+  field filter's band and the entrance exactly as a song's picture,
+  where the four music looks dim themselves.
+- **Settings' pictures** draw it too (`FieldPreview::sky`: the still
+  sky at the frame's size, drawn when first asked at that size), in
+  place of the mock: the scenes framed as a screen and round the field,
+  and the phrases over a background. The mock's picture is gone; the
+  movie made in code (`mock_movie`) keeps its own small dusk.
+

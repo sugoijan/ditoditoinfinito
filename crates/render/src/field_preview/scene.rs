@@ -3,7 +3,8 @@
 //! the presses that judge them ([`ddi_engine::demo::scene`]), played by the
 //! engine's own player under the preview's options and drawn by this
 //! renderer as a play draws it, in the preview's skin: the field alone or
-//! with the play's HUD around it, the whole screen over a mock background,
+//! with the play's HUD around it, the whole screen over the dusk sky (the
+//! generated backgrounds' sky, round SK),
 //! or a strip of the frames around a note's arrival.
 //!
 //! A still is the scene at its moment, its skin's effects played in over
@@ -214,7 +215,8 @@ impl FieldPreview {
         step: &DemoFrame,
         scene: &Scene,
     ) {
-        let o = &self.options;
+        // (A copy: the sky below is drawn by `self`.)
+        let o = &self.options.clone();
         let reverse = o.play.scroll.reverse;
         let ghost = self
             .scene
@@ -235,7 +237,10 @@ impl FieldPreview {
                 opts.place = o.place;
                 opts.receptor_floor = self.scene_floor;
                 opts.background = o.background;
-                opts.backdrop = self.scene_backdrop.unwrap_or(Backdrop::image(self.mock));
+                opts.backdrop = match self.scene_backdrop {
+                    Some(b) => b,
+                    None => Backdrop::image(self.sky(device, queue, encoder, [w, h])),
+                };
                 opts.frame_aspect = o.frame_aspect;
                 opts.field_filter = o.field_filter;
                 // A stage watched (round PX-I): the fields' grid alone, no
@@ -251,12 +256,15 @@ impl FieldPreview {
             } => {
                 // Over the scenes' backdrop where the still's settings give
                 // it a brightness, as a play over its background (round
-                // PX-I: Field position's mock, the play's band keeping the
+                // PX-I: the dusk sky, the play's band keeping the
                 // lanes readable); else on the tile's own ground.
                 let over = o.background > 0.0;
                 opts.background = o.background;
                 if over {
-                    opts.backdrop = self.scene_backdrop.unwrap_or(Backdrop::image(self.mock));
+                    opts.backdrop = match self.scene_backdrop {
+                        Some(b) => b,
+                        None => Backdrop::image(self.sky(device, queue, encoder, [w, h])),
+                    };
                     opts.field_filter = o.field_filter;
                 }
                 opts.preview = Some(Preview {
@@ -519,25 +527,8 @@ fn ghost_delta(lead: GhostLead, percent: bool) -> ScoreDelta {
     }
 }
 
-/// The mock background behind a whole screen's scene, 16:9: a song's
-/// picture of our own (a dusk over hills, lights in the sky), brighter and
-/// busier than the plate, so that the field's band shows over it. Encoded
-/// RGBA rows.
-pub fn mock() -> (u32, u32, Vec<u8>) {
-    let (w, h) = (320u32, 180u32);
-    let mut rgba = Vec::with_capacity((w * h * 4) as usize);
-    for y in 0..h {
-        for x in 0..w {
-            for k in mock_at(x as f32 / w as f32, y as f32 / h as f32) {
-                rgba.push((k.clamp(0.0, 1.0) * 255.0).round() as u8);
-            }
-            rgba.push(255);
-        }
-    }
-    (w, h, rgba)
-}
-
-/// The mock's lights: their place, size and color.
+/// The movie's lights: their place, size and color (the dusk sky's,
+/// `generative.wgsl`'s `sky`, as the 320×180 mock had them).
 const LIGHTS: [([f32; 2], f32, [f32; 3]); 7] = [
     ([0.12, 0.22], 0.07, [1.0, 0.75, 0.45]),
     ([0.30, 0.12], 0.05, [0.95, 0.55, 0.85]),
@@ -553,7 +544,7 @@ fn glow(d: f32) -> f32 {
     (1.0 - d).clamp(0.0, 1.0).powf(1.5) * 0.6 + (-d * d).exp() * 0.25
 }
 
-/// The mock's sky at height `v` (a dusk: violet above, coral at the
+/// The movie's sky at height `v` (a dusk: violet above, coral at the
 /// horizon), or its hills where `[u, v]` is on them (the nearer darker),
 /// the hills' lines moved `sway` (far, near) of the width.
 fn sky_or_hill(u: f32, v: f32, [far_sway, near_sway]: [f32; 2]) -> ([f32; 3], bool) {
@@ -569,21 +560,6 @@ fn sky_or_hill(u: f32, v: f32, [far_sway, near_sway]: [f32; 2]) -> ([f32; 3], bo
     }
 }
 
-/// The mock's color at `[u, v]` of the picture.
-fn mock_at(u: f32, v: f32) -> [f32; 3] {
-    let (mut c, hill) = sky_or_hill(u, v, [0.0, 0.0]);
-    if !hill {
-        for (at, r, color) in LIGHTS {
-            let (dx, dy) = ((u - at[0]) * 16.0 / 9.0, v - at[1]);
-            let g = glow((dx * dx + dy * dy).sqrt() / r);
-            for k in 0..3 {
-                c[k] += g * color[k];
-            }
-        }
-    }
-    c
-}
-
 /// The size of [`mock_movie`]'s frames.
 pub const MOCK_MOVIE: [u32; 2] = [256, 144];
 
@@ -591,8 +567,9 @@ pub const MOCK_MOVIE: [u32; 2] = [256, 144];
 pub const MOCK_MOVIE_LOOP: f64 = 6.0;
 
 /// A frame of a movie of our own making (round PX-C: the backdrops of
-/// Settings' movie rows, no movie being bundled): the mock picture
-/// ([`mock`]) moving, its lights drifting and breathing and the hills
+/// Settings' movie rows, no movie being bundled): the Settings pictures'
+/// first mock background (a dusk over hills, now drawn for real as the
+/// generated backgrounds' sky) moving, its lights drifting and breathing and the hills
 /// swaying, `t` seconds in (a loop of [`MOCK_MOVIE_LOOP`]), as a decoder
 /// hands a movie's frames to the backdrop: 8-bit YUV 4:2:0 planes
 /// ([`crate::Renderer::set_video_frame`]), BT.709, full range,
@@ -677,25 +654,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn the_mock_background_is_bright_enough_to_see_the_band_over() {
-        let (w, h, rgba) = mock();
-        assert_eq!(rgba.len(), (w * h * 4) as usize);
-        let lum: Vec<f32> = rgba
-            .chunks(4)
-            .map(|p| (f32::from(p[0]) + f32::from(p[1]) + f32::from(p[2])) / 765.0)
-            .collect();
-        let mean = lum.iter().sum::<f32>() / lum.len() as f32;
-        let (lo, hi) = lum
-            .iter()
-            .fold((1.0f32, 0.0f32), |(l, h), v| (l.min(*v), h.max(*v)));
-        // A picture with light in it and dark hills: the darker band
-        // over it shows wherever the field is put.
-        assert!((0.25..0.6).contains(&mean), "{mean}");
-        assert!(hi - lo > 0.5, "{lo} {hi}");
-    }
-
-    #[test]
-    fn the_mock_movie_moves_and_starts_on_the_mock() {
+    fn the_mock_movie_moves_and_loops() {
         let a = mock_movie(0.0);
         let b = mock_movie(1.0);
         // It loops.
@@ -704,11 +663,6 @@ mod tests {
         assert_eq!(a.len(), w * h * 3 / 2);
         let changed = a[..w * h].iter().zip(&b[..w * h]).filter(|(x, y)| x.abs_diff(**y) > 8).count();
         assert!(changed > w * h / 20, "{changed}");
-        // Its first frame's light is the picture's.
-        let (mw, mh, rgba) = mock();
-        let mean_mock = rgba.chunks(4).map(|p| 0.2126 * f32::from(p[0]) + 0.7152 * f32::from(p[1]) + 0.0722 * f32::from(p[2])).sum::<f32>() / (mw * mh) as f32;
-        let mean_movie = a[..w * h].iter().map(|&y| f32::from(y)).sum::<f32>() / (w * h) as f32;
-        assert!((mean_mock - mean_movie).abs() < 3.0, "{mean_mock} {mean_movie}");
     }
 
     #[test]

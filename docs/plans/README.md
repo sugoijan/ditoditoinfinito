@@ -876,6 +876,9 @@ so.
   Section 39, round TL (2026-12-05): Twitch's Glitch on Twitch access's
   card, Twitch's own file as its brand guidelines allow, whole in every
   state, under a licence reference of its own.
+  Section 40, round SK (2026-12-05): the dusk sky drawn for real by
+  the generated backgrounds' pass (any size, WebGL2 too), Settings'
+  pictures on it in place of the 320×180 mock.
   An inventory of every option (126 kinds of row, 93 stored settings)
   and of 52 places outside Options with the genre's jargon or technical
   detail; a rule sorting them into Basic (the

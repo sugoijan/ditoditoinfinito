@@ -172,9 +172,12 @@ Rust and the browser are implementation details, not advertised features.
   play draws it into a texture the 2D pass shows; a Settings scene too,
   `field_preview/scene.rs`, `FieldPreview::draw_scene`: the field alone,
   or with the play's HUD placed round it, `RenderOptions::preview_hud`,
-  or the whole screen over a mock background, or a strip of the frames
+  or the whole screen over the dusk sky (round SK: the generated
+  backgrounds' sky, drawn at the frame's size, still, darkened as a
+  picture, `FieldPreview::sky`; the 320×180 mock it replaced is gone),
+  or a strip of the frames
   round a note's arrival copied in a cell a frame; round PX-C: over what
-  the scene's `SceneBackdrop` says, the mock, a song's picture, the
+  the scene's `SceneBackdrop` says, the sky, a song's picture, the
   generated background over it or a movie, `set_scene_backdrop`, the
   movie our own made in code, `mock_movie`, through the backdrop's movie
   path; the dancing hand and opponents' miniatures drawn into it,
@@ -192,7 +195,11 @@ Rust and the browser are implementation details, not advertised features.
   in the background frame (`crates/render/src/scripted.rs`); generated
   backgrounds drawn into a texture of encoded values the backdrop shows
   as a picture, self-lit (`crates/render/src/generative.rs`,
-  `generative.wgsl`: the look, then the lines' and outlines' strokes);
+  `generative.wgsl`: the look, then the lines' and outlines' strokes;
+  the dusk sky, round SK, `sky`: gradient, horizon glow, stars, lights
+  and three ridges of hills as smooth curves, lengths of the largest
+  16:9 box, dithered, darkened by the backdrop as a picture is,
+  `Renderer::add_generated_picture`);
   skins'
   materials (`crates/render/src/material.rs`: a WGSL `paint` checked for
   WebGL2 with naga, drawn by the textured pipeline,
@@ -464,8 +471,9 @@ Rust and the browser are implementation details, not advertised features.
   both shells' transports drive, `share/upload.rs`;
   `docs/plans/shared-songs.md`), the music's analysis a generated
   background follows (`music.rs`, made at a play's load; its transform,
-  `fft.rs`, the chart editor's too) and those backgrounds' four looks
-  with the study's approved values (`generative.rs`: `stands_in`, never
+  `fft.rs`, the chart editor's too) and those backgrounds' looks, the
+  dusk sky (round SK, `Look::Sky`, `SKY`: living or still, a parameter
+  away) and the four with the study's approved values (`generative.rs`: `stands_in`, never
   for a Dancing☆Onigiri work; `Series`, every smoothing, peak and clock
   made over the analysis, so a frame is a function of the song second;
   `docs/plans/phase-8-gaps.md`, step 5), and the schema of
@@ -688,7 +696,7 @@ Rust and the browser are implementation details, not advertised features.
   its side's scene the game plays and draws, `options_scenes.rs` (round
   PX-A, section 26: a few notes and the presses that judge them under the
   rules and options that side gives, in the player's skin, both tiles
-  moving; framed round the field, over Field position's mock background
+  moving; framed round the field, over the dusk sky
   behind the play's band, at least `chooser::SCENE_BACKDROP`, as a play
   over its background, round PX-I, section 36; Reverse, Practice, Boos, No stretch's phrase on Double, Infinito's
   six parameters, Ghost, Lyrics, Timing error, Receptor snap's live pane
@@ -722,7 +730,7 @@ Rust and the browser are implementation details, not advertised features.
   for that value where it has them, a room's rules' lines, else
   `options-explain-*`); Background frame, Opponents' fields, Chat style,
   Field + hand layout, Field position (the whole play screen the game
-  draws over a mock background, round PX-A), Bindings for and a
+  draws over the dusk sky, round PX-A), Bindings for and a
   controller's Button hints choosers of pictures, `options_pictures.rs`; a card of
   several buttons a panel of its actions in the chooser's frame,
   `options_things.rs`, a pick pressing that button as the card did,
@@ -748,7 +756,7 @@ Rust and the browser are implementation details, not advertised features.
   preview, the background at each side: Behind the arrows),
   `field_alone` (the lanes the tile's width, a made-up phrase,
   `ddi_engine::demo::Phrase`, in the player's skin,
-  `FieldPreview::draw_phrase`, over the mock background behind the
+  `FieldPreview::draw_phrase`, over the dusk sky behind the
   play's band as the scenes are, but a lane's binding card's receptor
   on the card's own ground, the player's Appearance on its notes and
   the lane covers over them: Arrows', Pump single's and Note colors' a

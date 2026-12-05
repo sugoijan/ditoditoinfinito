@@ -44,7 +44,7 @@ use ddi_engine::rules::{JudgeNames, RulesetKey, presets};
 use crate::background::Backdrop;
 
 mod scene;
-pub use scene::{MOCK_MOVIE, MOCK_MOVIE_LOOP, STRIP_STEP, SceneExtras, mock, mock_movie};
+pub use scene::{MOCK_MOVIE, MOCK_MOVIE_LOOP, STRIP_STEP, SceneExtras, mock_movie};
 use crate::noteskin::{NoteLayer, NoteskinPlay};
 use crate::renderer::{Renderer, SkinBlending};
 use crate::scene::{ColorScheme, RenderOptions};
@@ -208,6 +208,16 @@ impl SkinWant {
     }
 }
 
+/// The dusk sky as the preview's backdrop: its pass, the texture it was
+/// drawn into, that texture's size and its id among the renderer's
+/// backgrounds.
+struct SkyBackdrop {
+    pipeline: crate::generative::GenerativePipeline,
+    texture: wgpu::Texture,
+    size: [u32; 2],
+    id: usize,
+}
+
 /// The preview's state.
 pub struct FieldPreview {
     renderer: Renderer,
@@ -219,8 +229,11 @@ pub struct FieldPreview {
     target: crate::gpu::PictureTarget,
     /// The plate behind the field.
     plate: usize,
-    /// The mock background behind a whole screen's scene ([`mock`]).
-    mock: usize,
+    /// The dusk sky behind a whole screen's scene and a phrase over a
+    /// background (round SK: the generated backgrounds' sky, as a play
+    /// without a picture shows it), drawn at the frame's size when first
+    /// asked at it ([`FieldPreview::sky`]).
+    sky: Option<SkyBackdrop>,
     /// What a whole screen's scene shows in the mock's place where its
     /// shell gives one ([`FieldPreview::set_scene_backdrop`]), and the
     /// backgrounds it registered for it, by name, with the texture it
@@ -263,10 +276,6 @@ impl FieldPreview {
         let plate = renderer.add_background_image(device, [w, h], |texture| {
             crate::gpu::write_rgba(queue, texture, [w, h], &rgba);
         });
-        let (mw, mh, mock_rgba) = mock();
-        let mock = renderer.add_background_image(device, [mw, mh], |texture| {
-            crate::gpu::write_rgba(queue, texture, [mw, mh], &mock_rgba);
-        });
         let options = FieldPreviewOptions::default();
         let mut preview = FieldPreview {
             renderer,
@@ -277,7 +286,7 @@ impl FieldPreview {
             noteskin: None,
             target: crate::gpu::PictureTarget::default(),
             plate,
-            mock,
+            sky: None,
             scene_backdrop: None,
             scene_backgrounds: Vec::new(),
             scene_floor: None,
@@ -554,6 +563,11 @@ impl FieldPreview {
         // brightness, the play's band behind the lanes, as a field-framed
         // scene (round PX-I); else on the tile's own ground.
         let over = self.options.background > 0.0;
+        let sky = if over {
+            self.sky(device, queue, encoder, size.map(|v| v as f32))
+        } else {
+            0
+        };
         let background = self.renderer.skin.background;
         if !over {
             self.renderer.skin.background = wgpu::Color::TRANSPARENT;
@@ -561,9 +575,9 @@ impl FieldPreview {
         let opts = RenderOptions {
             note_colors: self.options.note_colors,
             background: self.options.background,
-            // (The mock alone: a phrase is no scene of a song.)
+            // (The sky alone: a phrase is no scene of a song.)
             backdrop: if over {
-                Backdrop::image(self.mock)
+                Backdrop::image(sky)
             } else {
                 RenderOptions::default().backdrop
             },
@@ -610,8 +624,61 @@ impl FieldPreview {
         self.renderer.warm(device, encoder, layer)
     }
 
+    /// The dusk sky's id among the renderer's backgrounds, drawn for a
+    /// picture of `size` pixels: at its background frame's size, made (or
+    /// made and drawn again) when first asked at that size, the still
+    /// sky ([`ddi_library::generative::Look::Sky`] at its second 0),
+    /// darkened as a picture by the options' brightness.
+    fn sky(
+        &mut self,
+        device: &wgpu::Device,
+        queue: &wgpu::Queue,
+        encoder: &mut wgpu::CommandEncoder,
+        [w, h]: [f32; 2],
+    ) -> usize {
+        let frame = crate::background::frame_rect(w, h, self.options.frame_aspect)
+            .map_or([w, h], |r| [r[2], r[3]]);
+        let limit = device.limits().max_texture_dimension_2d;
+        let size = frame.map(|v| (v.round() as u32).clamp(1, limit));
+        if let Some(sky) = &self.sky
+            && sky.size == size
+        {
+            return sky.id;
+        }
+        let texture = self
+            .renderer
+            .create_generated_texture(device, size[0], size[1]);
+        let mut sky = match self.sky.take() {
+            Some(mut sky) => {
+                self.renderer.replace_generated(device, sky.id, &texture);
+                sky.texture = texture;
+                sky.size = size;
+                sky
+            }
+            None => SkyBackdrop {
+                pipeline: crate::generative::GenerativePipeline::new(device, queue),
+                id: self.renderer.add_generated_picture(device, &texture),
+                texture,
+                size,
+            },
+        };
+        let signals = ddi_library::generative::Signals::beat_only(0.0, 0.0);
+        let view = sky.texture.create_view(&Default::default());
+        sky.pipeline.draw(
+            queue,
+            encoder,
+            &view,
+            size,
+            &crate::generative::Frame::sky(&signals),
+        );
+        self.renderer.background_texture_changed();
+        let id = sky.id;
+        self.sky = Some(sky);
+        id
+    }
+
     /// What whole screens' scenes show behind them from now on: `None`,
-    /// the mock picture (round PX-C: a song's picture, a movie, the
+    /// the dusk sky (round PX-C: a song's picture, a movie, the
     /// generated background over a picture, registered by the shell).
     pub fn set_scene_backdrop(&mut self, backdrop: Option<Backdrop>) {
         self.scene_backdrop = backdrop;

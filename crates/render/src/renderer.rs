@@ -300,6 +300,16 @@ impl Renderer {
         self.background.add_generated(device, texture)
     }
 
+    /// Registers a generated background's texture darkened as a song's
+    /// picture is, by the player's brightness (the dusk sky); returns its id.
+    pub fn add_generated_picture(
+        &mut self,
+        device: &wgpu::Device,
+        texture: &wgpu::Texture,
+    ) -> usize {
+        self.background.add_generated_picture(device, texture)
+    }
+
     /// Generated background `id` draws from `texture` now.
     pub fn replace_generated(&mut self, device: &wgpu::Device, id: usize, texture: &wgpu::Texture) {
         self.background.replace_generated(device, id, texture);

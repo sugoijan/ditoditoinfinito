@@ -217,8 +217,11 @@ struct Image {
     video: Option<Video>,
     /// A generated background ([`BackgroundPipeline::add_generated`]):
     /// its texture holds encoded values on any target, and it is drawn
-    /// at full brightness (its pass dims it itself).
+    /// at full brightness (its pass dims it itself)…
     generated: bool,
+    /// …unless it is darkened as a song's picture is, by the player's
+    /// brightness (the dusk sky, [`BackgroundPipeline::add_generated_picture`]).
+    as_picture: bool,
 }
 
 /// One-pixel images of a color: the black base and the plain backdrop.
@@ -645,6 +648,7 @@ impl BackgroundPipeline {
                 nv12: false,
             }),
             generated: false,
+            as_picture: false,
         });
         self.images.len() - 1
     }
@@ -903,6 +907,19 @@ impl BackgroundPipeline {
         id
     }
 
+    /// Registers a generated background's texture darkened as a song's
+    /// picture is, by the player's brightness (the dusk sky, drawn at full
+    /// light: `ddi_library::generative::Look::as_picture`); returns its id.
+    pub fn add_generated_picture(
+        &mut self,
+        device: &wgpu::Device,
+        texture: &wgpu::Texture,
+    ) -> usize {
+        let id = self.add_generated(device, texture);
+        self.images[id].as_picture = true;
+        id
+    }
+
     /// Generated background `id` draws from `texture` now (another
     /// size).
     pub fn replace_generated(&mut self, device: &wgpu::Device, id: usize, texture: &wgpu::Texture) {
@@ -910,6 +927,7 @@ impl BackgroundPipeline {
             self.revision = self.revision.wrapping_add(1);
             self.images[id] = Image {
                 generated: true,
+                as_picture: self.images[id].as_picture,
                 ..self.make_image(device, texture)
             };
             self.base_size = None;
@@ -1047,6 +1065,7 @@ impl BackgroundPipeline {
             height: size.height as f32,
             video: None,
             generated: false,
+            as_picture: false,
         }
     }
 
@@ -1212,10 +1231,11 @@ impl BackgroundPipeline {
             .filter_map(|(k, l)| l.map(|v| (k as u64, v)))
         {
             let image = self.image(draw.id).expect("validated");
-            // A generated background dims itself.
+            // A generated background dims itself, but the sky, darkened as
+            // a picture.
             let lit = BASE_ALPHA + (1.0 - BASE_ALPHA) * reveal.position.clamp(0.0, 1.0);
             let (b, source_linear) = if image.generated {
-                (lit, false)
+                (if image.as_picture { b } else { lit }, false)
             } else {
                 (b, self.srgb)
             };

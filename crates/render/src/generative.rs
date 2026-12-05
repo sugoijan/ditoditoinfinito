@@ -11,7 +11,9 @@
 use bytemuck::{Pod, Zeroable};
 // The start menu's rain outlines and line weights.
 use ddi_actor::rain::{self, ARROW, LINE_WEIGHTS as WEIGHTS, ONIGIRI, seed};
-use ddi_library::generative::{BAR_COUNT, BARS, FIELD, KALEIDOSCOPE, Look, Palette, RAIN, Signals};
+use ddi_library::generative::{
+    BAR_COUNT, BARS, FIELD, KALEIDOSCOPE, Look, Palette, RAIN, SKY, Signals, Sky,
+};
 use ddi_library::music::BANDS;
 
 /// The generated texture's format: encoded values, as the study's canvas
@@ -40,6 +42,21 @@ pub struct Frame<'a> {
     pub picture_brightness: f32,
 }
 
+impl Frame<'_> {
+    /// A frame of the dusk sky ([`Look::Sky`]) at song second `t`, at
+    /// full light: what the backdrop then darkens as a picture.
+    pub fn sky(signals: &Signals) -> Frame<'_> {
+        Frame {
+            look: Look::Sky,
+            palette: Palette::default(),
+            signals,
+            light: 1.0,
+            picture: false,
+            picture_brightness: 1.0,
+        }
+    }
+}
+
 /// `generative.wgsl`'s `Look`.
 #[repr(C)]
 #[derive(Clone, Copy, Debug, Pod, Zeroable)]
@@ -58,6 +75,8 @@ struct LookUniform {
     field: [f32; 4],
     bar_shape: [f32; 4],
     bar_more: [f32; 4],
+    sky: [f32; 4],
+    sky2: [f32; 4],
     bars: [[f32; 4]; BAR_COUNT / 4],
     peaks: [[f32; 4]; BAR_COUNT / 4],
     bar_colors: [[f32; 4]; BAR_COUNT],
@@ -124,6 +143,7 @@ fn look_uniform(
         Look::Kaleidoscope => 1.0,
         Look::Field => 2.0,
         Look::Rain => 3.0,
+        Look::Sky => 4.0,
     };
     let mut u = LookUniform::zeroed();
     u.size = [w, h, h / 540.0, light];
@@ -193,6 +213,9 @@ fn look_uniform(
     let b = BARS;
     u.bar_shape = [b.height, b.gap, b.segments, b.segment_gap];
     u.bar_more = [b.opacity, BAR_COUNT as f32, 0.0, 0.0];
+    let (sky, sky2) = sky_uniform(&SKY, s);
+    u.sky = sky;
+    u.sky2 = sky2;
     for i in 0..BAR_COUNT {
         u.bars[i / 4][i % 4] = s.bars[i];
         u.peaks[i / 4][i % 4] = s.peaks[i];
@@ -200,6 +223,19 @@ fn look_uniform(
         u.bar_colors[i] = with(scaled(c, light), 1.0);
     }
     u
+}
+
+/// The sky's two parts of the look's uniform under `sky`'s motion, at
+/// `s`'s song second: still, every motion 0 and the second too, so a
+/// still sky is the same picture at any second.
+fn sky_uniform(sky: &Sky, s: &Signals) -> ([f32; 4], [f32; 4]) {
+    if !sky.living() {
+        return ([0.0; 4], [0.0; 4]);
+    }
+    (
+        [s.time, sky.breath, sky.drift, sky.music * s.loudness],
+        [sky.twinkle, 0.0, 0.0, 0.0],
+    )
 }
 
 /// The field's lines: their strokes and the strokes' uniform head.
@@ -676,7 +712,7 @@ impl GenerativePipeline {
                 rain(frame, size_f, &mut self.strokes);
                 2 * (POINTS as u32 + 1)
             }
-            Look::Bars | Look::Kaleidoscope => 0,
+            Look::Bars | Look::Kaleidoscope | Look::Sky => 0,
         };
         self.strokes.truncate(MAX_STROKES);
         if !self.strokes.is_empty() {
@@ -908,6 +944,29 @@ mod tests {
         let m = 0.62 * KALEIDOSCOPE.piece;
         assert!(pic.kaleido[2] >= m && pic.kaleido[2] <= 640.0 / 480.0 - m);
         assert!(pic.kaleido[3] >= m && pic.kaleido[3] <= 1.0 - m);
+    }
+
+    /// The dusk sky (round SK): look 4, its motion from the song second
+    /// while it lives; still, the same uniform at any second.
+    #[test]
+    fn the_sky_lives_on_the_song_second_or_holds_still() {
+        let mut s = Signals::beat_only(12.5, 25.0);
+        s.loudness = 1.0;
+        let u = look_uniform(&Frame::sky(&s), [1280.0, 720.0], None, false);
+        assert_eq!((u.flags[0], u.size[3]), (4.0, 1.0));
+        let living = ddi_library::generative::SKY_LIVING;
+        let (sky, sky2) = sky_uniform(&living, &s);
+        assert_eq!(sky, [12.5, living.breath, living.drift, living.music]);
+        assert_eq!(sky2[0], living.twinkle);
+        // Another second, another frame.
+        assert_ne!(sky_uniform(&living, &Signals::beat_only(13.0, 26.0)).0, sky);
+        // Still: nothing of the second or the music.
+        let still = ddi_library::generative::SKY_STILL;
+        assert_eq!(sky_uniform(&still, &s), ([0.0; 4], [0.0; 4]));
+        assert_eq!(
+            sky_uniform(&still, &Signals::beat_only(99.0, 1.0)),
+            sky_uniform(&still, &s)
+        );
     }
 
     #[test]

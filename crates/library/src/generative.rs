@@ -1,9 +1,13 @@
 //! Generative backgrounds (`docs/plans/phase-8-gaps.md`, steps 4 and 5):
 //! what stands in for a song's missing background, drawn from its music
-//! alone (decision 6), never from the play. Four looks, as the design
-//! study chose them (`tools/background-design/approved.json`), each in
-//! one of the study's palettes:
+//! alone (decision 6), never from the play. The dusk sky, and four looks
+//! as the design study chose them (`tools/background-design/approved.json`),
+//! each in one of the study's palettes:
 //!
+//! - [`Look::Sky`]: a dusk over hills with lights in the sky, its own
+//!   colors, drawn and darkened as a song's picture would be (round SK,
+//!   `docs/plans/ui-levels.md` section 40); the lights may breathe
+//!   slowly ([`SKY`]);
 //! - [`Look::Bars`]: segmented spectrum bars along the bottom;
 //! - [`Look::Kaleidoscope`]: a rosette of two mirrors over a turning,
 //!   wandering piece of a picture (pieces of glass without one);
@@ -35,6 +39,9 @@ pub fn stands_in(song: &Song) -> bool {
 /// A generative background's look.
 #[derive(Copy, Clone, Debug, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub enum Look {
+    /// The dusk sky: a picture of our own more than a visualization,
+    /// drawn at any size.
+    Sky,
     Bars,
     Kaleidoscope,
     #[default]
@@ -43,7 +50,33 @@ pub enum Look {
 }
 
 impl Look {
-    pub const ALL: [Look; 4] = [Look::Bars, Look::Kaleidoscope, Look::Field, Look::Rain];
+    pub const ALL: [Look; 5] = [
+        Look::Sky,
+        Look::Bars,
+        Look::Kaleidoscope,
+        Look::Field,
+        Look::Rain,
+    ];
+
+    /// Whether it is darkened as a song's picture is (the backdrop dims it
+    /// by the player's brightness, as it dims a picture), rather than
+    /// dimming itself: the sky, which stands in as a picture would.
+    pub fn as_picture(self) -> bool {
+        self == Look::Sky
+    }
+
+    /// Whether its frames change with the song second under `sky`'s
+    /// motion: the four looks always; the sky only while it lives.
+    pub fn moves(self, sky: &Sky) -> bool {
+        self != Look::Sky || sky.living()
+    }
+
+    /// Whether it follows the music's analysis (a song's music is then
+    /// analyzed at load): the four looks; the sky where its lights lift
+    /// with the music.
+    pub fn follows_music(self, sky: &Sky) -> bool {
+        self != Look::Sky || (sky.living() && sky.music > 0.0)
+    }
 }
 
 /// The study's palettes, mostly dark and of few hues: its Vivid left out
@@ -261,6 +294,50 @@ pub const RAIN: Rain = Rain {
     wave_attack: 0.02,
     wave_release: 0.25,
 };
+
+/// The dusk sky (round SK): the Settings pictures' mock background
+/// (2026-12-02) drawn for real at any size, its lights breathing and
+/// drifting a little on the song second's own slow clocks while it
+/// lives, and lifting quietly with the music's loudness. Nothing moves
+/// at 0: a still sky, drawn once and kept.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Sky {
+    /// How much the lights breathe (of their size and light).
+    pub breath: f32,
+    /// How far the lights drift, of the sky's height.
+    pub drift: f32,
+    /// How much the stars twinkle (of their light).
+    pub twinkle: f32,
+    /// How much brighter the lights are at the music's loudest.
+    pub music: f32,
+}
+
+impl Sky {
+    /// Whether anything of it moves.
+    pub fn living(&self) -> bool {
+        self.breath > 0.0 || self.drift > 0.0 || self.twinkle > 0.0 || self.music > 0.0
+    }
+}
+
+/// The sky that moves: a slow breath, a little drift and twinkle, no
+/// music.
+pub const SKY_LIVING: Sky = Sky {
+    breath: 0.12,
+    drift: 0.012,
+    twinkle: 0.35,
+    music: 0.0,
+};
+
+/// The still sky.
+pub const SKY_STILL: Sky = Sky {
+    breath: 0.0,
+    drift: 0.0,
+    twinkle: 0.0,
+    music: 0.0,
+};
+
+/// The sky the game draws.
+pub const SKY: Sky = SKY_LIVING;
 
 /// The bands the study calls the bass and the treble.
 const BASS: std::ops::Range<usize> = 0..6;
@@ -498,6 +575,26 @@ mod tests {
         assert!(!stands_in(&song));
         song.source.format = SourceFormat::Ffr;
         assert!(stands_in(&song));
+    }
+
+    /// The dusk sky (round SK) is darkened as a picture; it moves only
+    /// while it lives and follows the music only where its lights lift
+    /// with it; the four looks always do both.
+    #[test]
+    fn the_sky_moves_only_while_it_lives() {
+        assert!(Look::Sky.as_picture());
+        assert!(!Look::Field.as_picture());
+        assert!(SKY_LIVING.living() && !SKY_STILL.living());
+        assert!(Look::Sky.moves(&SKY_LIVING) && !Look::Sky.moves(&SKY_STILL));
+        assert!(!Look::Sky.follows_music(&SKY_LIVING));
+        let music = Sky {
+            music: 0.2,
+            ..SKY_LIVING
+        };
+        assert!(Look::Sky.follows_music(&music));
+        for look in [Look::Bars, Look::Kaleidoscope, Look::Field, Look::Rain] {
+            assert!(look.moves(&SKY_STILL) && look.follows_music(&SKY_STILL));
+        }
     }
 
     #[test]
