@@ -102,6 +102,328 @@ const ONLINE: Where = Where {
     room: Some("online"),
 };
 
+/// This room as a co-host and as a plain player of the online room (round
+/// PX-M): the rows they may not change read, never opened.
+const ONLINE_COHOST: Where = Where {
+    name: "This room",
+    slug: "this-room-online-cohost",
+    room: Some("online"),
+};
+const ONLINE_PLAYER: Where = Where {
+    name: "This room",
+    slug: "this-room-online-player",
+    room: Some("online"),
+};
+
+/// Where row `id` of `place` shows: When you host's rules in Battle out
+/// of a room.
+fn place_of(place: &Where, id: &str) -> Where {
+    if place.room.is_none() && id.starts_with("host.") {
+        HOSTING
+    } else {
+        place.clone()
+    }
+}
+
+/// A row exported, by its place and id.
+fn seen_key(place: &Where, id: &str) -> String {
+    format!("{}|{id}", place.slug)
+}
+
+/// The default state's slug: its files keep their names.
+const DEFAULT: &str = "default";
+
+/// A state Settings is walked in (round PX-M: the rows that show only in
+/// another state than the default one, `docs/plans/ui-levels.md`,
+/// section 41): its name in the manifest (`profile`), its slug, the
+/// sections walked, the rows exported again whatever an earlier state
+/// exported (ids starting so: a skin's parameters, a layout's lanes), the
+/// settings it stores and what it gives the window's world.
+struct Profile {
+    name: String,
+    slug: String,
+    sections: Vec<&'static str>,
+    again: Vec<&'static str>,
+    settings: Box<dyn Fn(&mut Settings)>,
+    world: Box<WorldFn>,
+}
+
+/// What a state gives the window's world once it is open.
+type WorldFn = dyn Fn(&mut Window, &mut Gpu);
+
+impl Profile {
+    fn new(name: &str, slug: &str, sections: &[&'static str]) -> Profile {
+        Profile {
+            name: name.into(),
+            slug: slug.into(),
+            sections: sections.to_vec(),
+            again: Vec::new(),
+            settings: Box::new(|_| {}),
+            world: Box::new(|_, _| {}),
+        }
+    }
+
+    fn again(mut self, prefixes: &[&'static str]) -> Profile {
+        self.again = prefixes.to_vec();
+        self
+    }
+
+    fn settings(mut self, f: impl Fn(&mut Settings) + 'static) -> Profile {
+        self.settings = Box::new(f);
+        self
+    }
+
+    fn world(mut self, f: impl Fn(&mut Window, &mut Gpu) + 'static) -> Profile {
+        self.world = Box::new(f);
+        self
+    }
+
+    /// Whether row `id` is exported in this state (`seen`: an earlier
+    /// state exported it).
+    fn wants(&self, id: &str, seen: bool) -> bool {
+        self.slug == DEFAULT || !seen || self.again.iter().any(|p| id == *p || id.starts_with(p))
+    }
+}
+
+/// The world of Settings' model changed (`f`), told to the screens as
+/// the shell tells them (after the folders' skins are listed, which
+/// would put the world's back).
+fn change_world(
+    w: &mut Window,
+    gpu: &mut Gpu,
+    f: impl FnOnce(&mut ddi_ui::screens::options_model::World),
+) {
+    wait(w, gpu, |w| {
+        w.shared
+            .as_ref()
+            .is_some_and(|s| s.model.borrow().world.noteskins_listed)
+    });
+    let shared = w.shared.clone().expect("shared");
+    f(&mut shared.model.borrow_mut().world);
+    *shared.feed.borrow_mut() = Some(shared.model.borrow().data());
+    w.ui.broadcast(ddi_ui::Message::new(
+        ddi_ui::screens::options::OPTIONS_CHANGED,
+    ));
+    w.tick(gpu);
+}
+
+/// A controller connected, as the gallery's other tests connect one.
+fn pad(index: u32, id: &str) -> ddi_engine::ConnectedPad {
+    ddi_engine::ConnectedPad {
+        vendor_product: None,
+        id: id.into(),
+        index,
+        standard: true,
+    }
+}
+
+const XBOX: &str = "Xbox Wireless Controller (STANDARD GAMEPAD Vendor: 045e Product: 0b13)";
+const DUALSENSE: &str =
+    "DualSense Wireless Controller (STANDARD GAMEPAD Vendor: 054c Product: 0ce6)";
+
+/// The states beyond the default one, in the order walked.
+fn profiles() -> Vec<Profile> {
+    let one_pad = |w: &mut Window, gpu: &mut Gpu| {
+        let shared = w.shared.clone().expect("shared");
+        shared.set_pads(vec![pad(0, XBOX)], &mut w.ui);
+        w.tick(gpu);
+    };
+    let mut out = vec![
+        Profile::new(
+            "Twitch chat in rooms on (Emotes and messages)",
+            "chat",
+            &["Multiplayer"],
+        )
+        .settings(|s| s.twitch_chat = ddi_chat::Level::Messages),
+        Profile::new(
+            "a lane cover on (Hidden+ and Sudden+)",
+            "lane-cover",
+            &["Gameplay"],
+        )
+        .settings(|s| {
+            s.lane_cover = ddi_engine::LaneCover {
+                mode: ddi_engine::CoverMode::HiddenSudden,
+                ..Default::default()
+            }
+        }),
+        Profile::new("StepMania's rules chosen (ITG)", "stepmania", &["Gameplay"])
+            .settings(|s| s.ruleset = "itg".into()),
+        Profile::new("a controller connected", "controller", &["Controls"]).world(one_pad),
+        Profile::new(
+            "two controllers connected",
+            "two-controllers",
+            &["Controls"],
+        )
+        .world(|w, gpu| {
+            let shared = w.shared.clone().expect("shared");
+            shared.set_pads(vec![pad(0, XBOX), pad(1, DUALSENSE)], &mut w.ui);
+            w.tick(gpu);
+        }),
+    ];
+    // Every other layout's lanes, keyboard and controller (Bindings for).
+    for id in [
+        "dance-solo",
+        "dance-double",
+        "pump-single",
+        "pump-halfdouble",
+        "pump-double",
+        "techno-single8",
+        "danoni-5",
+        "danoni-7",
+        "danoni-9A",
+        "danoni-9B",
+    ] {
+        let Some(layout) = ddi_chart::Layout::builtin(id) else {
+            continue;
+        };
+        let style = id.to_string();
+        out.push(
+            Profile::new(
+                &format!("Bindings for {id}, a controller connected"),
+                &format!("bind-{}", slug(id)),
+                &["Controls"],
+            )
+            .again(&["keys.lane.", "pad.0.lane."])
+            .settings(move |s| s.style = style.clone())
+            .world(move |w, gpu| {
+                let l = layout.clone();
+                change_world(w, gpu, |world| {
+                    if !world.library_styles.iter().any(|x| x.id == l.id) {
+                        world.library_styles.push(l);
+                    }
+                });
+                let shared = w.shared.clone().expect("shared");
+                shared.model.borrow_mut().follow_style();
+                shared.set_pads(vec![pad(0, XBOX)], &mut w.ui);
+                *shared.feed.borrow_mut() = Some(shared.model.borrow().data());
+                w.ui.broadcast(ddi_ui::Message::new(
+                    ddi_ui::screens::options::OPTIONS_CHANGED,
+                ));
+                w.tick(gpu);
+            }),
+        );
+    }
+    out.extend([
+        Profile::new(
+            "two sound outputs and two displays known",
+            "two-devices",
+            &["Sound"],
+        )
+        .settings(|s| {
+            s.audio_profiles.push(known(
+                ddi_platform::devices::desktop_audio_id("CoreAudio", "Headphones", 44_100, 6),
+                ddi_platform::DeviceFacts::Audio {
+                    name: Some("Headphones".into()),
+                    rate: 44_100,
+                    latency_ms: 6,
+                    link: None,
+                },
+            ));
+            s.display_profiles.push(known(
+                ddi_platform::devices::desktop_display_id(
+                    Some("External display"),
+                    2560,
+                    1440,
+                    1.0,
+                ),
+                ddi_platform::DeviceFacts::Display {
+                    name: Some("External display".into()),
+                    width: 2560,
+                    height: 1440,
+                    scale_percent: 100,
+                    refresh_hz: None,
+                },
+            ));
+        }),
+        Profile::new(
+            "an announcer of the player's own with a tag and a parameter",
+            "own-announcer",
+            &["Sound"],
+        )
+        .settings(|s| s.announcer = Some(OWN_ANNOUNCER.into()))
+        .world(|w, gpu| {
+            let shared = w.shared.clone().expect("shared");
+            shared
+                .model
+                .borrow_mut()
+                .set_announcers_kept(&[own_announcer()], true);
+            change_world(w, gpu, |world| {
+                world.made_announcers = vec![OWN_ANNOUNCER.into()]
+            });
+        }),
+        Profile::new(
+            "the web's rows (imported skins, the sample, error reports)",
+            "web",
+            &["Look", "Sound", "General"],
+        )
+        .settings(|s| {
+            s.noteskin = Some("dance/mine".into());
+            s.pump_noteskin = Some("pump/cmd".into());
+        })
+        .world(|w, gpu| {
+            change_world(w, gpu, |world| {
+                world.platform = ddi_ui::screens::data::Platform::Web;
+                world.sample = ddi_ui::screens::options_model::Sample::Ready;
+                world.noteskins.push(("dance/mine".into(), "Mine".into()));
+                world.noteskins.push(("pump/cmd".into(), "cmd".into()));
+            });
+        }),
+        Profile::new("Peters-DDR chosen", "peters-ddr", &["Look"])
+            .again(&["skin."])
+            .settings(|s| s.noteskin = Some(ddi_noteskin::bundled::PETERS_DDR.into())),
+        Profile::new(
+            "sharing by link on, the experimental settings opened once",
+            "sharing",
+            &["General"],
+        )
+        .settings(|s| {
+            s.sharing = true;
+            s.experimental_seen = true;
+        }),
+        Profile::new(
+            "signed in with Twitch (bans, blocks and chat granted)",
+            "signed-in",
+            &["General", "Multiplayer"],
+        )
+        .again(&["twitch", "twitch_chat"])
+        .settings(|s| s.twitch_chat = ddi_chat::Level::Messages)
+        .world(|w, gpu| {
+            change_world(w, gpu, |world| {
+                world.twitch = ddi_ui::screens::options_model::TwitchRow {
+                    signed_in: true,
+                    features: vec!["bans".into(), "blocks".into(), "chat".into()],
+                    login: "ddi_player".into(),
+                };
+            });
+        }),
+        Profile::new("reduced motion On", "reduced-motion", &["General"])
+            .again(&["reduced_motion"])
+            .settings(|s| s.reduced_motion = ddi_ui::state::settings::ReducedMotion::On),
+    ]);
+    out
+}
+
+/// The player's own announcer of the `own-announcer` state: a tag and a
+/// parameter of its own, as the record's fullest worlds have one.
+const OWN_ANNOUNCER: &str = "mine";
+
+fn own_announcer() -> ddi_library::announcer::Kept {
+    let mut kept = ddi_library::announcer::Kept {
+        name: "Mine".into(),
+        ini: Some("[Parameters]\nList=Mood\n[Parameter Mood]\nType=Choice\nLabel=Mood\nChoices=Normal,Calm\n".into()),
+        script: Some(
+            "local p = Announcer.pack() \
+             p:take('gameplay ready/a.ogg', { tags = { 'profanity' } }) \
+             p:tag('profanity', { label = 'Profanity', default = false }) return p"
+                .into(),
+        ),
+        ..ddi_library::announcer::Kept::default()
+    };
+    kept.lines
+        .insert("gameplay ready".into(), vec!["gameplay ready/a.ogg".into()]);
+    kept
+}
+
 /// What the run made: the entries, the files (by name, with their
 /// atlas's key), what went wrong.
 struct Out {
@@ -110,9 +432,18 @@ struct Out {
     files: Vec<(String, String)>,
     names: HashMap<String, usize>,
     problems: Vec<String>,
+    /// Rows exported by the states before this one (place and id), and
+    /// those exported by this one.
+    seen: std::collections::HashSet<String>,
+    walked: Vec<String>,
 }
 
 impl Out {
+    /// The state ended: what it exported counts as seen.
+    fn state_done(&mut self) {
+        self.seen.extend(self.walked.drain(..));
+    }
+
     /// A file's name made unique (lower case, ASCII).
     fn name(&mut self, stem: &str) -> String {
         let n = self.names.entry(stem.to_string()).or_insert(0);
@@ -417,16 +748,19 @@ fn row(
     place: &Where,
     section: &(String, String),
     o: &OptionDef,
+    profile: &Profile,
 ) -> Value {
     let id = o.id.clone();
-    // When you host's rules, in Battle out of a room.
-    let place = if place.room.is_none() && id.starts_with("host.") {
-        HOSTING
+    let place = place_of(place, &id);
+    // The default state's names as they were (the review page's keys);
+    // another state's under its own name, in atlases of their own.
+    let suffix = if profile.slug == DEFAULT {
+        String::new()
     } else {
-        place.clone()
+        format!("--{}", profile.slug)
     };
-    let atlas = format!("{}-{}", place.slug, slug(&section.0));
-    let stem = format!("{}-{}-{}", place.slug, slug(&section.0), slug(&id));
+    let atlas = format!("{}-{}{suffix}", place.slug, slug(&section.0));
+    let stem = format!("{}-{}-{}{suffix}", place.slug, slug(&section.0), slug(&id));
     let model = w.shared.as_ref().expect("shared").model.clone();
     let data = model.borrow().data();
     let choosers = data.choosers.clone();
@@ -470,6 +804,7 @@ fn row(
         "value": o.value(),
         "card": [],
         "tiles": [],
+        "profile": profile.name,
     });
     if let Some(r) = place.room {
         e["room"] = json!(r);
@@ -828,8 +1163,11 @@ fn dial(
     shots.into_iter().map(|(_, v)| v).collect()
 }
 
-/// The open section's rows, each in the order the screen shows them.
-fn section(w: &mut Window, gpu: &mut Gpu, out: &mut Out, place: &Where) {
+/// The open section's rows, each in the order the screen shows them:
+/// under a state other than the default one, those no earlier state
+/// exported (by place and id) and those the state shows otherwise
+/// ([`Profile::again`]).
+fn section(w: &mut Window, gpu: &mut Gpu, out: &mut Out, place: &Where, profile: &Profile) {
     stills_in(w, gpu);
     w.frames(gpu, w.settle);
     let (id, rows) = {
@@ -850,13 +1188,21 @@ fn section(w: &mut Window, gpu: &mut Gpu, out: &mut Out, place: &Where) {
         out.problem(format!("{}: {id}: the screen's rows {rows:?}, the model's {ids:?}", place.slug));
     }
     let (t, frames) = (std::time::Instant::now(), w.frames);
+    let mut walked = 0;
     for o in &defs {
-        let e = row(w, gpu, out, place, &(id.clone(), name.clone()), o);
+        let key = seen_key(&place_of(place, &o.id), &o.id);
+        if !profile.wants(&o.id, out.seen.contains(&key)) {
+            continue;
+        }
+        walked += 1;
+        let e = row(w, gpu, out, place, &(id.clone(), name.clone()), o, profile);
         out.entries.push(e);
+        out.walked.push(key);
     }
     println!(
-        "gallery: {} {id}: {} rows, {} frames in {:.0} s",
+        "gallery: {} {id} ({}): {walked} of {} rows, {} frames in {:.0} s",
         place.slug,
+        profile.slug,
         defs.len(),
         w.frames - frames,
         t.elapsed().as_secs_f64()
@@ -1030,6 +1376,33 @@ fn online_scene() -> Scene {
     };
     scene.run(5.0);
     scene
+}
+
+/// This room in the online room over the fake room, as person `who`
+/// of it (0 alice, its host; 1 bob, a co-host; 2 carol).
+fn online_room(
+    gpu: &mut Gpu,
+    out: &mut Out,
+    fresh: &dyn Fn(),
+    who: usize,
+    place: &Where,
+    profile: &Profile,
+) {
+    fresh();
+    let scene = Rc::new(RefCell::new(online_scene()));
+    let room = scene.borrow().people[who].room.clone();
+    room.borrow_mut().set_rules_seen(true);
+    let ticked = scene.clone();
+    let each: Box<dyn FnMut()> = Box::new(move || {
+        let s = ticked.borrow();
+        s.clock.advance(16);
+        let now = s.clock.now().0;
+        for p in &s.people {
+            p.room.borrow_mut().tick(now);
+        }
+    });
+    let mut w = window(gpu, Some(room), Some(each));
+    section(&mut w, gpu, out, place, profile);
 }
 
 /// Each crop's atlas and place in it, by its file's name.
@@ -1220,6 +1593,8 @@ fn settings_gallery() {
         files: Vec::new(),
         names: HashMap::new(),
         problems: Vec::new(),
+        seen: Default::default(),
+        walked: Vec::new(),
     };
     // English, Advanced, motion as it is (not reduced; with
     // `DDI_GALLERY_STILLS=1` reduced, so that every tile is its still at
@@ -1230,34 +1605,38 @@ fn settings_gallery() {
     let lang = std::env::var("DDI_GALLERY_LANG").unwrap_or_else(|_| "en".into());
     assert!(ddi_l10n::set_language(&lang), "no language {lang}");
     ddi_l10n::set_advanced(true);
-    let fresh = || {
-        Settings {
-            level: Level::Advanced,
-            language: Some(lang.clone()),
-            reduced_motion: if stills {
-                ddi_ui::state::settings::ReducedMotion::On
-            } else {
-                Default::default()
-            },
-            // One known sound output and one display (round PX-D: their
-            // offsets' cards, each dial with its Forget).
-            audio_profiles: vec![known(ddi_platform::devices::desktop_audio_id("CoreAudio", "Speakers", 48_000, 12), ddi_platform::DeviceFacts::Audio {
+    let base = || Settings {
+        level: Level::Advanced,
+        language: Some(lang.clone()),
+        reduced_motion: if stills {
+            ddi_ui::state::settings::ReducedMotion::On
+        } else {
+            Default::default()
+        },
+        // One known sound output and one display (round PX-D: their
+        // offsets' cards, each dial with its Forget).
+        audio_profiles: vec![known(
+            ddi_platform::devices::desktop_audio_id("CoreAudio", "Speakers", 48_000, 12),
+            ddi_platform::DeviceFacts::Audio {
                 name: Some("Speakers".into()),
                 rate: 48_000,
                 latency_ms: 12,
                 link: None,
-            })],
-            display_profiles: vec![known(ddi_platform::devices::desktop_display_id(Some("Built-in display"), 1512, 982, 2.0), ddi_platform::DeviceFacts::Display {
+            },
+        )],
+        display_profiles: vec![known(
+            ddi_platform::devices::desktop_display_id(Some("Built-in display"), 1512, 982, 2.0),
+            ddi_platform::DeviceFacts::Display {
                 name: Some("Built-in display".into()),
                 width: 1512,
                 height: 982,
                 scale_percent: 200,
                 refresh_hz: None,
-            })],
-            ..Settings::default()
-        }
-        .save();
+            },
+        )],
+        ..Settings::default()
     };
+    let fresh = || base().save();
     fresh();
     // A library with one song folder (`/Songs`, as the entries' record
     // has it: none on this machine, so nothing is read and no path of
@@ -1266,6 +1645,7 @@ fn settings_gallery() {
     let songs = ddi_desktop::songs::Songs::new(Vec::new());
     songs.skip_offer();
     SONGS.with(|s| *s.borrow_mut() = Some(songs));
+    let default = Profile::new("default", DEFAULT, &[]);
     // The home, then every section, each in a window of its own.
     if wanted("Home") {
         home(&mut gpu, &mut out);
@@ -1282,11 +1662,12 @@ fn settings_gallery() {
         fresh();
         let mut w = window(&mut gpu, None, None);
         common::settings::open_section(&mut gpu, &mut w, id);
-        section(&mut w, &mut gpu, &mut out, &SETTINGS);
+        section(&mut w, &mut gpu, &mut out, &SETTINGS, &default);
     }
     // This room as its host: CPU practice (the run's practice room, on a
     // clock the frames move), then an online room over the fake room.
-    if wanted(ddi_ui::screens::options_room::SECTION) {
+    let room = ddi_ui::screens::options_room::SECTION;
+    if wanted(room) {
         fresh();
         let now = Rc::new(Cell::new(1_700_000_000_000u64));
         let clock = now.clone();
@@ -1300,24 +1681,50 @@ fn settings_gallery() {
             ticked.borrow_mut().tick(now.get());
         });
         let mut w = window(&mut gpu, Some(room), Some(each));
-        section(&mut w, &mut gpu, &mut out, &PRACTICE);
+        section(&mut w, &mut gpu, &mut out, &PRACTICE, &default);
         drop(w);
         ddi_desktop::room::discard();
-        fresh();
-        let scene = Rc::new(RefCell::new(online_scene()));
-        let room = scene.borrow().people[0].room.clone();
-        room.borrow_mut().set_rules_seen(true);
-        let ticked = scene.clone();
-        let each: Box<dyn FnMut()> = Box::new(move || {
-            let s = ticked.borrow();
-            s.clock.advance(16);
-            let now = s.clock.now().0;
-            for p in &s.people {
-                p.room.borrow_mut().tick(now);
+        online_room(&mut gpu, &mut out, &fresh, 0, &ONLINE, &default);
+    }
+    out.state_done();
+    // Round PX-M: every other state, the rows it shows that no earlier
+    // state did (and those it shows otherwise), in the sections it
+    // changes; This room as a co-host and as a plain player.
+    // (`DDI_GALLERY_STATES=chat,web` those alone; `none` none.)
+    let states: Option<Vec<String>> = std::env::var("DDI_GALLERY_STATES")
+        .ok()
+        .map(|v| v.split(',').map(str::to_string).collect());
+    let state_wanted = |slug: &str| states.as_ref().is_none_or(|o| o.iter().any(|x| x == slug));
+    for profile in profiles() {
+        if !state_wanted(&profile.slug) {
+            continue;
+        }
+        for id in &profile.sections {
+            if !wanted(id) || !ids.iter().any(|s| s == id) {
+                continue;
             }
-        });
-        let mut w = window(&mut gpu, Some(room), Some(each));
-        section(&mut w, &mut gpu, &mut out, &ONLINE);
+            let mut s = base();
+            (profile.settings)(&mut s);
+            s.save();
+            let mut w = window(&mut gpu, None, None);
+            (profile.world)(&mut w, &mut gpu);
+            common::settings::open_section(&mut gpu, &mut w, id);
+            section(&mut w, &mut gpu, &mut out, &SETTINGS, &profile);
+        }
+        out.state_done();
+    }
+    if wanted(room) {
+        for (who, place, name, slug) in [
+            (1, &ONLINE_COHOST, "a co-host of an online room", "co-host"),
+            (2, &ONLINE_PLAYER, "a player of an online room", "player"),
+        ] {
+            if !state_wanted(slug) {
+                continue;
+            }
+            let profile = Profile::new(name, slug, &[]);
+            online_room(&mut gpu, &mut out, &fresh, who, place, &profile);
+            out.state_done();
+        }
     }
     // Each entry's reading, then the atlases.
     for e in &mut out.entries {

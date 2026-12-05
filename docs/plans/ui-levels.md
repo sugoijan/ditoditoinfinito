@@ -5256,3 +5256,34 @@ and with it the odd one out of section 37's study: the Background
 brightness and Behind the arrows tiles, which are the preview's stills,
 show the same background.
 
+## 41. Settings: the rows the review never saw, the chat drawn by the game, Reduced motion again (round PX-M)
+
+The seventh pass of the picture review (2026-12-05) found Battle's chat
+rows drawn as sketches and asked what else the review page had never
+shown: it is made from the gallery export, which walked Settings in one
+state, so a row that shows only in another state never reached it.
+
+**The gallery in every state** (`crates/desktop/tests/settings_gallery.rs`,
+`Profile`). After the default state (the home, each section, This room
+as practice's and an online room's host), Settings is walked again in
+each state that shows rows the default does not, exporting only those
+rows (and, for the states that change them, a skin's parameters, a
+layout's lanes, Twitch's rows, Reduced motion); each entry's `profile`
+names its state, the default's files keep their names and another
+state's are `…--<state>` in atlases of their own. The states: Twitch
+chat in rooms on (the four chat rows); a lane cover on (its two
+dials); StepMania's rules (`holds`, `fail`, `life`, `judge`,
+`life_type`, `lives`, `ddr_gauge`); one controller and two (`pad.N`,
+`pad_style.N`, its lanes, Start and Back); every other built-in layout
+chosen with a controller (Bindings for: each lane's keyboard and
+controller card); two known sound outputs and displays; an announcer of
+the player's own with a tag and a parameter (`announcer.tag.*`,
+`announcer.param.*`, `announcer.remove`); the web's rows (an imported
+skin's Remove, Pump arrows, the sample, error reports: the model asked
+as the web asks it, the skins pretend keys the stand-in skin draws);
+Peters-DDR chosen (its two parameters); sharing on and the experimental
+settings opened once (`share.*`, `experimental`); signed in with
+Twitch; reduced motion On; This room as a co-host and as a plain player
+of the online room (the rows they may not change read, never opened).
+`DDI_GALLERY_STATES=chat,web` walks those alone.
+

@@ -3307,7 +3307,9 @@ Rust and the browser are implementation details, not advertised features.
   `DDI_GALLERY=<dir>` (`--test settings_gallery -- --ignored`: every
   picture Settings shows cropped as drawn at a scale of 2, each row's
   card, chooser tiles and dial, with `manifest.json` and atlases, for
-  review),
+  review; walked in every state a row shows in, each entry's `profile`
+  the state, round PX-M: `DDI_GALLERY_ONLY=<sections>`,
+  `DDI_GALLERY_STATES=<states>`),
   `DDI_MOVIE_SONGS`, `DDI_AUDIO_DEVICE_TESTS=1`, `DDI_OFFSCREEN_PPM=<dir>`
   (keeps the offscreen pictures). The VideoToolbox comparisons
   (`video_native*`) run on a Mac only: CI sets `DDI_SKIP_VT=1`, its

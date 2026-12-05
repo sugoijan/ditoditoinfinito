@@ -882,6 +882,8 @@ so.
   background's default, Off gone, stored Off and Field moved once;
   Settings' Preview (P) over the player's generated background, the
   plate gone.
+  Section 41, round PX-M (2026-12-05): the gallery export walked in
+  every state a row shows in (`profile`), so the review sees every row.
   An inventory of every option (126 kinds of row, 93 stored settings)
   and of 52 places outside Options with the genre's jargon or technical
   detail; a rule sorting them into Basic (the
