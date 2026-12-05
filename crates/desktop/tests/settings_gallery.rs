@@ -399,6 +399,9 @@ fn profiles() -> Vec<Profile> {
         Profile::new("reduced motion On", "reduced-motion", &["General"])
             .again(&["reduced_motion"])
             .settings(|s| s.reduced_motion = ddi_ui::state::settings::ReducedMotion::On),
+        // A browser without the Gamepad API: the one line saying so.
+        Profile::new("no controllers supported (a browser without them)", "no-pads", &["Controls"])
+            .world(|w, gpu| change_world(w, gpu, |world| world.pads_supported = false)),
     ]);
     out
 }
@@ -1333,6 +1336,7 @@ fn home(gpu: &mut Gpu, out: &mut Out) {
             "name": name,
             "level": "Basic",
             "kind": "home",
+            "profile": "default",
             "description": about,
             "card": [v],
             "tiles": [],
