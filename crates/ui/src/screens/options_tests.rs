@@ -877,6 +877,98 @@ fn a_tap_on_the_rows_empty_space_presses_nothing() {
     assert_eq!(r.top(), "confirm");
 }
 
+/// Twitch access's card (round TL): Twitch's Glitch in its picture in each
+/// of its states (signed out, signed in with nothing connected, connected),
+/// in General and in Battle's second place alike: never inside what the
+/// card fades (with nothing connected it has nothing to press and
+/// fades), never tinted, faded or struck, its proportions kept, its clear space inside
+/// the picture, no narrower than its least.
+#[test]
+fn twitch_access_shows_the_glitch_whole_in_every_state() {
+    use super::options_cards_art::{GLITCH_CLEAR, GLITCH_LEAST, GLITCH_TALL, TWITCH_GLITCH};
+    use super::options_model::TwitchRow;
+    fn names(a: &ddi_actor::Actor, out: &mut Vec<String>) {
+        out.push(a.name.clone());
+        if let ddi_actor::Kind::Frame(children) = &a.kind {
+            for c in children {
+                names(c, out);
+            }
+        }
+    }
+    let mut r = rig([1280.0, 720.0], DESIGN);
+    let states = [
+        TwitchRow::default(),
+        TwitchRow {
+            signed_in: true,
+            features: Vec::new(),
+            login: "someone".into(),
+        },
+        TwitchRow {
+            signed_in: true,
+            features: vec!["bans".into(), "chat".into()],
+            login: "someone".into(),
+        },
+    ];
+    for (k, row) in states.into_iter().enumerate() {
+        r.model.borrow_mut().world.twitch = row;
+        *r.feed.borrow_mut() = Some(r.model.borrow().data());
+        r.h.ui
+            .broadcast(crate::Message::new(super::options::OPTIONS_CHANGED));
+        r.h.run(0.1);
+        for section in ["General", "Multiplayer"] {
+            r.section(section);
+            r.row("twitch");
+            r.h.run(0.1);
+            let i = r
+                .state
+                .borrow()
+                .option_rows
+                .iter()
+                .position(|id| id == "twitch")
+                .unwrap();
+            let card = format!("Option{i}");
+            let content = r.h.ui.actor(&format!("{card}.Content")).unwrap();
+            // With nothing to press (nothing connected) the card fades:
+            // the mark is outside what fades.
+            assert_eq!(content.base_alpha < 1.0, k < 2, "{section} {k}");
+            let mut inside = Vec::new();
+            names(content, &mut inside);
+            let mark = |n: &String| n.ends_with(".Picture") || n == "Glitch";
+            assert!(!inside.iter().any(mark), "{section} {k}");
+            let picture = r.h.ui.actor(&format!("{card}.Picture")).unwrap();
+            assert_eq!(picture.base_alpha, 1.0);
+            let mut drawn = Vec::new();
+            names(picture, &mut drawn);
+            assert!(!drawn.iter().any(|n| n == "Strike"), "{section} {k}: {drawn:?}");
+            let glitch = r.h.ui.actor("Glitch").expect("the Glitch");
+            assert_eq!(glitch.base_alpha, 1.0);
+            assert_eq!(glitch.current().diffuse(), [1.0; 4], "its own colors");
+            let ddi_actor::Kind::Sprite(s) = &glitch.kind else {
+                panic!("a sprite");
+            };
+            let source = r.h.ui.texture_source(s.texture).expect("its image");
+            assert_eq!(&*source.source, TWITCH_GLITCH);
+            // Nothing done to it: no outline, cut, soft edge, paint or
+            // change of saturation.
+            let shape = (s.shape.radius, s.shape.soft, s.shape.outline);
+            assert_eq!((shape, s.shape.saturation), ((0.0, 0.0, 0.0), 1.0));
+            assert!(s.shape.vivid.is_none() && s.shape.graph.is_none());
+            assert_eq!(glitch.base_rotation, [0.0; 3]);
+            // Its proportions, its least, its clear space in the picture.
+            let g = r.h.ui.bounds("Glitch").unwrap();
+            let p = r.h.ui.bounds(&format!("{card}.Picture")).unwrap();
+            let (gw, gh) = (g[2] - g[0], g[3] - g[1]);
+            assert!((gh / gw - GLITCH_TALL).abs() < 1e-3, "{gw}×{gh}");
+            assert!(gw >= GLITCH_LEAST, "{gw}");
+            let x = gw * GLITCH_CLEAR;
+            let body = gw * 2300.0 / 2400.0;
+            assert!(g[0] - p[0] >= x && p[2] - g[2] >= x, "{g:?} in {p:?}");
+            assert!(g[1] - p[1] >= x, "{g:?} in {p:?}");
+            assert!(p[3] - (g[1] + body) >= 1.5 * x, "{g:?} in {p:?}");
+        }
+    }
+}
+
 /// The last cursor `requests` set, if any.
 fn cursor_in(requests: &[UiRequest]) -> Option<crate::request::Cursor> {
     requests.iter().rev().find_map(|r| match r {

@@ -251,6 +251,103 @@ fn a_cards_states_the_chooser_of_words_and_the_preview() {
     }
 }
 
+/// Twitch access's card (round TL) in each of its states, signed out,
+/// signed in with nothing connected and connected, in English and
+/// Japanese at 1280×720 and on a phone held upright: Twitch's Glitch drawn
+/// in its own colors (its frame Twitch Purple, its inside white) whatever
+/// the card's state, where nothing is connected too (the card fades).
+/// Its pictures (`DDI_OFFSCREEN_PPM`): the screen, `twitch-<state>-…`, and
+/// the card alone, `twitch-card-<state>-…`.
+#[test]
+fn twitch_access_shows_the_glitch_in_every_state() {
+    use ddi_ui::screens::options_model::TwitchRow;
+    common::indexes();
+    let Some(adapter) = common::gpu::adapter_or_skip() else {
+        return;
+    };
+    let (device, queue) = gpu::device(&adapter).unwrap();
+    let mut gpu = Gpu::new(device, queue, FORMAT);
+    let states = [
+        ("signed-out", TwitchRow::default()),
+        (
+            "nothing-connected",
+            TwitchRow {
+                signed_in: true,
+                features: Vec::new(),
+                login: "someone".into(),
+            },
+        ),
+        (
+            "connected",
+            TwitchRow {
+                signed_in: true,
+                features: vec!["bans".into(), "chat".into()],
+                login: "someone".into(),
+            },
+        ),
+    ];
+    for lang in ["en", "ja"] {
+        assert!(ddi_l10n::set_language(lang));
+        for size in [[1280, 720], [780, 1688]] {
+            settings_at(Level::Advanced, lang);
+            let mut w = settings_window(&mut gpu, size);
+            open_section(&mut gpu, &mut w, "General");
+            for (state, row) in &states {
+                let shared = w.shared.clone().unwrap();
+                shared.model.borrow_mut().world.twitch = row.clone();
+                *shared.feed.borrow_mut() = Some(shared.model.borrow().data());
+                let changed = ddi_ui::screens::options::OPTIONS_CHANGED;
+                w.ui.broadcast(ddi_ui::Message::new(changed));
+                common::settings::to_row(&mut gpu, &mut w, "twitch");
+                w.frames(&mut gpu, w.settle);
+                let pixels = w.read(&mut gpu);
+                let [sw, sh] = w.size;
+                let name = format!("twitch-{state}-{lang}-{sw}x{sh}.png");
+                common::shot(&name, &pixels, w.size);
+                let vp = *w.ui.viewport();
+                let i = w
+                    .env
+                    .state
+                    .borrow()
+                    .option_rows
+                    .iter()
+                    .position(|r| r == "twitch")
+                    .unwrap();
+                // The card alone.
+                let card = w.ui.bounds(&format!("Option{i}")).expect("the card");
+                let a = vp.to_physical([card[0] - 6.0, card[1] - 6.0]);
+                let b = vp.to_physical([card[2] + 6.0, card[3] + 6.0]);
+                let (x0, y0) = (a[0].max(0.0) as u32, a[1].max(0.0) as u32);
+                let (x1, y1) = ((b[0] as u32).min(sw), (b[1] as u32).min(sh));
+                let px = &pixels;
+                let cut: Vec<u8> = (y0..y1)
+                    .flat_map(|y| {
+                        let row = ((y * sw + x0) * 4) as usize..((y * sw + x1) * 4) as usize;
+                        px[row].iter().copied()
+                    })
+                    .collect();
+                let name = format!("twitch-card-{state}-{lang}-{sw}x{sh}.png");
+                common::shot(&name, &cut, [x1 - x0, y1 - y0]);
+                // The Glitch drawn: its frame's left bar purple, its
+                // inside white, at full strength whatever the card's state.
+                let g = w.ui.bounds("Glitch").expect("the Glitch");
+                let at = |u: f32, v: f32| {
+                    let p = vp.to_physical([g[0] + u * (g[2] - g[0]), g[1] + v * (g[3] - g[1])]);
+                    let k = ((p[1] as u32 * sw + p[0] as u32) * 4) as usize;
+                    [pixels[k], pixels[k + 1], pixels[k + 2]]
+                };
+                let near = |c: [u8; 3], want: [u8; 3]| {
+                    c.iter().zip(want).all(|(a, b)| a.abs_diff(b) <= 6)
+                };
+                let (frame, inside) = (at(0.125, 0.4), at(0.33, 0.15));
+                assert!(near(frame, [0x91, 0x46, 0xff]), "{state} {lang} {size:?}: {frame:?}");
+                assert!(near(inside, [0xff, 0xff, 0xff]), "{state} {lang} {size:?}: {inside:?}");
+            }
+        }
+    }
+    let _ = ddi_l10n::set_language("en");
+}
+
 /// Frames until the Preview shows the layout it names, `lanes` lanes,
 /// drawn in its skin readied for it (a state, never a time).
 fn preview_shows(gpu: &mut Gpu, w: &mut Window, lanes: usize) {

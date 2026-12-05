@@ -268,6 +268,11 @@ impl Drawings {
                 }
                 format!("switch sides {} on {on}", art.sides)
             }
+            Some(CardPicture::Mark(draw)) => {
+                let a = draw(&self.env, [66.0, 84.0], &mut Self::cx());
+                self.drawn(&format!("{name}.card"), &a);
+                "mark".into()
+            }
             Some(CardPicture::Dial {
                 picture,
                 value,

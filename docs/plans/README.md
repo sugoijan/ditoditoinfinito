@@ -873,6 +873,9 @@ so.
   plays, the attack sent where each policy sends it; Reduced motion
   three frames of the start menu; every arrow one shape; a study of the
   dusk sky where a background is not the song's own, nothing built.
+  Section 39, round TL (2026-12-05): Twitch's Glitch on Twitch access's
+  card, Twitch's own file as its brand guidelines allow, whole in every
+  state, under a licence reference of its own.
   An inventory of every option (126 kinds of row, 93 stored settings)
   and of 52 places outside Options with the genre's jargon or technical
   detail; a rule sorting them into Basic (the

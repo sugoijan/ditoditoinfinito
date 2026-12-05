@@ -124,6 +124,9 @@ pub(super) enum Art {
     /// or what a switch adds), `on` false where it is to show faded and
     /// struck through.
     Drawn { draw: DrawFn, on: bool },
+    /// A brand's mark (round TL, `options_cards_art::mark`): drawn whole,
+    /// outside what the card fades, never struck or tinted.
+    Mark { draw: DrawFn },
 }
 
 impl Art {
@@ -132,6 +135,7 @@ impl Art {
             Art::Still { .. } => "still",
             Art::Drawn { on: true, .. } => "drawn",
             Art::Drawn { on: false, .. } => "drawn-off",
+            Art::Mark { .. } => "mark",
         }
     }
 }
@@ -598,7 +602,12 @@ impl OptionsScreen {
         let picture = self
             .pictures
             .as_ref()
-            .filter(|_| self.data.choosers.contains(&o.id) || o.id == super::CALIBRATE || is_lane(&o.id))
+            .filter(|_| {
+                self.data.choosers.contains(&o.id)
+                    || o.id == super::CALIBRATE
+                    || is_lane(&o.id)
+                    || super::super::options_cards_art::mark(&o.id).is_some()
+            })
             .and_then(|f| f(&o.id, &self.data.sections));
         let still = |id: &str, sp: chooser::StillPicture, natural: [f32; 2]| {
             let over = sp.over.clone();
@@ -620,6 +629,7 @@ impl OptionsScreen {
                 }),
             },
             Some(CardPicture::Switch { art, on }) => switch_art(art, on),
+            Some(CardPicture::Mark(draw)) => Some(Art::Mark { draw }),
             Some(CardPicture::Lane {
                 picture: Picture::Still(sp),
                 natural,
@@ -962,7 +972,16 @@ impl OptionsScreen {
         let tx = if let Some(art) = art {
             let ph = h - 2.0 * PAD;
             let pw = PICTURE_W.min(w * 0.36);
-            inner.push(self.picture(i, art, [pw, ph], [PAD + pw / 2.0, h / 2.0], cx));
+            let at = [PAD + pw / 2.0, h / 2.0];
+            let picture = self.picture(i, art, [pw, ph], at, cx);
+            // A brand's mark outside what fades (a card with nothing to
+            // press, Twitch access with nothing connected): its owner's
+            // colors whole.
+            if matches!(art, Art::Mark { .. }) {
+                c.push(picture);
+            } else {
+                inner.push(picture);
+            }
             PAD + pw + 10.0
         } else {
             14.0
@@ -1100,6 +1119,11 @@ impl OptionsScreen {
                 } else {
                     super::super::options_cards_art::struck(env, size, p)
                 });
+            }
+            Art::Mark { draw } => {
+                let mut p = draw(env, size, cx);
+                p.name = "Picture".into();
+                parts.push(p);
             }
         }
         let mut f = frame(&format!("{}.Picture", card_name(i)), parts);

@@ -317,7 +317,7 @@ fn card_art(picture: &str, strip: bool) -> &'static str {
     match picture {
         _ if strip => "state",
         "still" => "still",
-        "drawn" | "drawn-off" => "drawing",
+        "drawn" | "drawn-off" | "mark" => "drawing",
         _ => "words",
     }
 }

@@ -449,6 +449,65 @@ fn error_report(env: &Env, [w, h]: [f32; 2], _on: bool, _cx: &mut Cx) -> Actor {
     frame("ErrorReport", c)
 }
 
+/// A brand's mark on a row's card (round TL), where the row is about that
+/// brand's service and its owner's guidelines allow it there: General's
+/// Twitch access, Twitch's Glitch ([`twitch_glitch`]). Never a switch's
+/// drawing: the card draws a mark whole, outside what it fades, and
+/// nothing strikes, tints or outlines it (`options_cards::Art::Mark`).
+pub fn mark(id: &str) -> Option<DrawFn> {
+    (id == "twitch").then(|| Rc::new(twitch_glitch) as DrawFn)
+}
+
+/// Twitch's Glitch as Twitch's brand package ships it
+/// (`assets/ui/twitch-glitch.svg`: "glitch_flat_purple.svg", its colors,
+/// Twitch Purple and white, unchanged; only what our SVG reader refuses
+/// written as plain attributes, `REUSE.toml` and `credits/THIRD_PARTY.toml`
+/// say how).
+pub const TWITCH_GLITCH: &str = "ui/twitch-glitch.svg";
+
+/// The Glitch's height over its width (its view box, 2400 × 2800).
+pub const GLITCH_TALL: f32 = 2800.0 / 2400.0;
+
+/// The Glitch's clear space, in its widths, from Twitch's Logo Usage
+/// Guidelines v3.0 (page 2, "Clearspace"): `x`, a third of its width,
+/// above it and on each side, and one and a half `x` below the bubble's
+/// body (the bubble 2300 of its 2800 units; its tail reaches into that
+/// space, as the guidelines draw it).
+pub const GLITCH_CLEAR: f32 = 1.0 / 3.0;
+const GLITCH_BODY: f32 = 2300.0 / 2400.0;
+
+/// Its whole room with its clear space, in its widths: wide, tall.
+pub const GLITCH_ROOM: [f32; 2] = [
+    1.0 + 2.0 * GLITCH_CLEAR,
+    GLITCH_CLEAR + GLITCH_BODY + 1.5 * GLITCH_CLEAR,
+];
+
+/// The narrowest it is drawn, in virtual pixels (the guidelines name no
+/// least size; ours keeps its eyes two pixels wide at a scale of 1); where
+/// a picture is smaller, it is not drawn at all.
+pub const GLITCH_LEAST: f32 = 24.0;
+
+/// Twitch's Glitch in a picture `size` around its middle: as large as fits
+/// with its clear space kept inside the picture (at most 92 % of it), its
+/// proportions kept, in its own colors (the sprite's diffuse white, at full
+/// opacity), never turned, outlined or given an effect; nothing where it
+/// would be narrower than [`GLITCH_LEAST`].
+pub fn twitch_glitch(_env: &Env, [w, h]: [f32; 2], cx: &mut Cx) -> Actor {
+    let gw = (w / GLITCH_ROOM[0]).min(h / GLITCH_ROOM[1]) * 0.92;
+    if gw < GLITCH_LEAST {
+        return frame("TwitchGlitch", Vec::new());
+    }
+    let size = [gw, gw * GLITCH_TALL];
+    // Its room centered: the Glitch a clear space below the room's top.
+    let top = -gw * GLITCH_ROOM[1] / 2.0 + gw * GLITCH_CLEAR;
+    let texture = cx.texture(TWITCH_GLITCH, size[1] * 2.0);
+    let mut s = ddi_actor::Sprite::new(texture, Vec::new(), size);
+    s.shape.hide_unloaded = true;
+    let mut a = crate::look::named(ddi_actor::Kind::Sprite(s), "Glitch");
+    call(&mut a, "xy", &[0.0, top + size[1] / 2.0]);
+    frame("TwitchGlitch", vec![a])
+}
+
 
 #[cfg(test)]
 mod arrow_tests {

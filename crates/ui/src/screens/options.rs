@@ -108,6 +108,10 @@ pub enum CardPicture {
         value: usize,
         natural: [f32; 2],
     },
+    /// A brand's mark (round TL, `super::options_cards_art::mark`): drawn
+    /// whole at the picture's size, never faded, struck or tinted with the
+    /// card's state.
+    Mark(super::chooser::DrawFn),
 }
 
 /// What the screen asks of its shell.

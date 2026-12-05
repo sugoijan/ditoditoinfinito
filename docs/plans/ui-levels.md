@@ -5087,3 +5087,69 @@ ms to drawn (Language's first, its faces), Firefox 45–200 ms on a machine
 at a load of 40–90; hovering the Cursor tiles, Chrome's frames ≤ 33 ms,
 Firefox's up to 117 ms at that load (10 of 463 frames over 50 ms on a
 second run).
+
+## 39. Settings: Twitch's logo on Twitch access (round TL)
+
+Section 38 left Twitch's mark unbuilt until Twitch's own guidelines were
+read. The maintainer read them and decided (2026-12-05): "For the Twitch
+logo I've read the guidelines and it seems good and we should be fully
+compliant already." This round read them again before building.
+
+**What Twitch's documents say that bears on us**, read 2026-12-05:
+
+- The Trademark Guidelines (`legal.twitch.com/legal/trademark/`, last
+  modified 2018-07-11): "Do use Twitch Brand Assets to refer to Twitch,
+  our services and websites, our apps and anything else we offer"; "Do
+  provide a reference to Twitch as the source whenever and wherever
+  possible"; "Don't modify or alter Twitch Brand Assets in any way, such
+  as changing the color or design of our logos"; "Don't use Twitch Brand
+  Assets in a way that suggests an affiliation, partnership, sponsorship
+  or endorsement"; logos are "generally" not approved in third-party
+  marketing materials (ads, product demos, websites as advertising); "In-
+  Game Items" need a separate agreement; their legal line "TWITCH, the
+  TWITCH Logo, the Glitch Logo, and/or TWITCHTV are trademarks of Twitch
+  Interactive, Inc. or its affiliates." They ask for no trademark line
+  where the mark shows.
+- The Developer Services Agreement (last modified 2024-12-04), which the
+  game's Twitch sign-in and chat come under: II.B.2.ii licenses a
+  developer to "Use and display Twitch Marks in accordance with the
+  Twitch Trademark Guidelines solely to attribute Twitch's offerings as
+  the source of the Program Materials"; Schedule 1: "be honest about
+  your relationship with Twitch".
+- The Logo Usage Guidelines (Speedrun Edition) v3.0 (12.14.23), the PDF
+  in the brand package at `brand.twitch.com` (the site is now only the
+  package's download): the Glitch "The quickest way of saying 'Twitch'";
+  its clear space `x`, a third of its width, above and beside it, `1.5x`
+  below the bubble's body; its colors Twitch Purple (#9146FF), Black Ops
+  (#000000), Ice (#F0F0FF) and white, its purple Glitch (white inside)
+  shown on Black Ops; never stretched, masked with imagery, given colors
+  of insufficient contrast, given effects, turned to another angle or
+  shown low-resolution. No least size is named.
+
+**Built.** The Glitch beside General's Twitch access (the row that
+connects the player's Twitch account, a Twitch service it refers to) and
+on its second place in Battle, in every state: signed out, signed in with
+nothing connected, connected. Twitch's own file
+(`assets/ui/twitch-glitch.svg`, the package's purple Glitch, Twitch
+Purple with its white inside), only its style classes written as fill
+attributes and a size given for our SVG reader, drawn pixel for pixel the
+same (`REUSE.toml` has the command). On the picture's near-black ground
+(the look's `Preview`, #0f0d14), as the guidelines show it on Black Ops;
+as large as fits with its clear space inside the picture, its proportions
+kept, at least 24 px wide (`options_cards_art::GLITCH_LEAST`, ours: the
+guidelines name none), drawn from the vector at the screen's resolution.
+The card's states are said by its words and its button: a card with
+nothing to press fades (nothing connected), and the mark is drawn outside what
+fades (`CardPicture::Mark`, `Art::Mark`), never faded, struck, tinted or
+outlined (`twitch_access_shows_the_glitch_whole_in_every_state`). The row
+has no chooser and no panel; its Disconnect's confirmation is unchanged.
+No message changed. The mark is credited as a trademark under a licence
+reference of its own (`LicenseRef-Twitch-Brand`), never as free art.
+
+**Left for the maintainer.** The "Sign in with Twitch" buttons (the
+multiplayer home's account, the sign-in dialog, an invite's page) carry
+no Glitch; the guidelines say nothing of buttons, so a Glitch there would
+stand on the same lines as the card's (referring to Twitch's service,
+unaltered, its clear space kept, no endorsement implied). Screenshots or
+store pages showing the card are marketing material, which the Trademark
+Guidelines generally do not approve for logos.

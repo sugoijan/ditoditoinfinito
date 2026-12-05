@@ -676,7 +676,9 @@ Rust and the browser are implementation details, not advertised features.
   fields each with the values it can take, those of a reconnect under a
   line of their own, On going up into a cloud of one shape, the upload's
   arrow cut out of it (`assets/ui/cloud-upload.svg`), Off the slip
-  alone and faded (round PX-L), Joining during a match's the
+  alone and faded (round PX-L), Twitch access's card Twitch's Glitch
+  in every state, drawn whole outside what the card fades
+  (`options_cards_art::mark`, `CardPicture::Mark`, round TL), Joining during a match's the
   room's players panel with a newcomer (`select::panel_rows`,
   `panel_popover`; round PX-J); Calibration's card three offsets from one
   instant, `options_calibration.rs`; an

@@ -237,6 +237,11 @@ pub fn card(model: &OptionsModel, id: &str, sections: &[OptionSection]) -> Optio
         };
         return Some(CardPicture::Tile(tile, super::options_calibration::NATURAL));
     }
+    // A brand's mark (round TL: Twitch access's Glitch), whatever the
+    // card's state.
+    if let Some(draw) = super::options_cards_art::mark(id) {
+        return Some(CardPicture::Mark(draw));
+    }
     // The home's tiles' stills (round PX-E).
     if id.starts_with("home.") {
         return super::options_home_art::home_still(model, id);
