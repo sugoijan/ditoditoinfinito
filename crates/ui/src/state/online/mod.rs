@@ -878,7 +878,7 @@ impl Online {
         }
     }
 
-    /// The home's Private room: made at once when signed in, else after
+    /// The home's New room: made at once when signed in, else after
     /// signing in (round RD: a sign-in that asks Twitch for what the new
     /// room's "Twitch bans" needs too). Signed in without it, one trip
     /// through Twitch for it first (never where the host's choice is off,

@@ -2373,7 +2373,7 @@ Rust and the browser are implementation details, not advertised features.
   (`Settings::room_twitch`, `ddi_ui::state::twitch::host_wanted`), else
   Bans and Emotes, given by the server's `POST /rooms {twitch}` only as
   far as the maker's access grants it, the room made whatever Twitch
-  answers; the sign-in from Private room states `purpose=host` (the
+  answers; the sign-in from New room states `purpose=host` (the
   server's fixed set, `moderation:read`), one signed in without it is
   sent through Twitch once at creation (`Online::host_trip`), joining
   asks nothing new, and the room's chat asks nothing of its host, no
@@ -2569,9 +2569,9 @@ Rust and the browser are implementation details, not advertised features.
   menu's Battle (`Multiplayer`, the choice's id) opens the
   multiplayer home (`ddi_ui::screens::online_home::Home`: the start
   menu's column and rain under
-  the bars; Find match and Browse rooms grayed "Coming soon", Private
-  room, Join by link (a page with the invite field) and, last, CPU
-  practice, the first key focusing Private room, `Screen::first_focus`;
+  the bars; Quickplay and Public rooms grayed "Coming soon", New
+  room, Join room (a page with the invite field) and, last, CPU
+  practice, the first key focusing New room, `Screen::first_focus`;
   the account at the footer's right, Sign in with Twitch or the name
   with Sign out; `SignInDialog` asks for a sign-in where one is needed
   and follows it through). `crates/ui/src/state/room.rs` is the room's
@@ -2708,7 +2708,7 @@ Rust and the browser are implementation details, not advertised features.
   desktop's attempt polled, the web's page left for the server's
   sign-in), and what both shells keep of it, `online::Kept` (the online
   state, the room by id, the audience's seat by link, each made by the
-  shell's makers, let go when left), `screens/online.rs` Join by link
+  shell's makers, let go when left), `screens/online.rs` Join room
   and an invite's page as pages fed by it (`OnlineScreen`, a `FedPage`;
   `OnlineCall` to the shell). The audience (`docs/plans/multiplayer-audience.md`):
   `crates/ui/src/state/audience.rs`, `AudienceClient`, a seat over the

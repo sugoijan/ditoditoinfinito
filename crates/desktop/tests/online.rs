@@ -3,7 +3,7 @@
 //! identity provider (`http://127.0.0.1:8787/ditoditoinfinito/api`); the
 //! test is skipped without it. Two people sign in through desktop's
 //! attempt (the system browser played by plain HTTP here, the provider
-//! told who it is), one makes a room from the home's Private room, the
+//! told who it is), one makes a room from the home's New room, the
 //! other reads its invite and joins; both connect through desktop's socket
 //! and see each other. M5d and revision 17: the host adds a bundled song
 //! (as an imported one) to the room's list, desktop's upload sends it
@@ -213,7 +213,7 @@ fn desktop_signs_in_makes_a_room_and_a_guest_joins_it() {
     };
     let suffix = now() % 100_000;
     let (host_name, guest_name) = (format!("deskhost{suffix}"), format!("deskguest{suffix}"));
-    // The host: Private room signs in first, then the room is made.
+    // The host: New room signs in first, then the room is made.
     let host = person(&api);
     host.borrow_mut().check();
     until(&host, |o| {

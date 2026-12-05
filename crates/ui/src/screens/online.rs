@@ -2,7 +2,7 @@
 //! online rooms (`docs/plans/multiplayer-prototype-progress.md`, M5c,
 //! M7a). The home is a column of choices in the start menu's style
 //! ([`super::online_home`]); the others are pages ([`PageScreen`]) made
-//! from the [`Online`] state and made again as it changes. Join by link
+//! from the [`Online`] state and made again as it changes. Join room
 //! has a field for an invite link; an invite's page shows the room it is
 //! for before signing in (its name, host, whether a newcomer can join
 //! now) and joins it. Signing in on desktop waits on the page while the
@@ -167,7 +167,7 @@ fn sign_in_blocks(online: &Online, blocks: &mut Vec<Block>, retry: bool, copied:
     }
 }
 
-/// Join by link: the field, Open invite, and what was pasted when it was
+/// Join room: the field, Open invite, and what was pasted when it was
 /// no invite.
 fn join_doc(draft: &Draft) -> PageDoc {
     let mut blocks = vec![
@@ -438,7 +438,7 @@ fn invite_doc(online: &Online, copied: bool) -> PageDoc {
     }
 }
 
-/// Join by link or an invite's page, over the online state: what the page
+/// Join room or an invite's page, over the online state: what the page
 /// follows and hands on to the shell.
 pub struct OnlinePageModel {
     online: SharedOnline,
@@ -481,7 +481,7 @@ impl OnlinePageModel {
             Rc::new(move |call, cx| {
                 let mut o = online.borrow_mut();
                 match call {
-                    // Join by link is over the home: back to it.
+                    // Join room is over the home: back to it.
                     PageCall::Leave if !matches!(which, OnlinePage::Invite(_)) => {
                         cx.close(true);
                         return None;
@@ -620,13 +620,13 @@ impl PageModel for OnlinePageModel {
     }
 }
 
-/// Join by link or an invite's page, over the online state: a page fed
+/// Join room or an invite's page, over the online state: a page fed
 /// by it ([`FedPage`]). The multiplayer home is a screen of its own
 /// ([`super::online_home::Home`]).
 pub type OnlineScreen = FedPage<OnlinePageModel>;
 
 impl OnlineScreen {
-    /// The page `which` (Join by link or an invite's; the home's own
+    /// The page `which` (Join room or an invite's; the home's own
     /// screen is [`super::online_home::Home`]) as `online` stands.
     pub fn new(env: Env, online: SharedOnline, which: OnlinePage, shell: OnlineShell) -> Self {
         OnlinePageModel::page(env, online, which, shell)

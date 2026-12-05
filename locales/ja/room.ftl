@@ -9,18 +9,18 @@ room-home-heading = バトル
 
 room-home-practice = CPU練習
 
-room-home-private = プライベートルーム
+room-home-private = ルームを作る
 
-room-home-find = マッチング · 近日公開
-room-home-browse = ルームを見る · 近日公開
-room-home-join = リンクで参加
+room-home-find = クイックプレイ · 近日公開
+room-home-browse = 公開ルーム · 近日公開
+room-home-join = ルームに参加
 room-sign-in-title = サインイン
 room-sign-in-for-private = プライベートルームは招待制で、Twitchのアカウントでプレイします。作るにはTwitchでサインインしてください。
 room-sign-in-for-private-host = プライベートルームは招待制で、Twitchのアカウントでプレイします。作るにはTwitchでサインインしてください。あわせてTwitchから、チャンネルでバンやタイムアウトされた人をゲームが確認できるように、許可を求められます。その人たちはルームに入れなくなります（設定 → このルーム → Twitchのバン）。
 room-sign-in-for-account = Twitchでサインインすると、プライベートルームを作ったり招待に参加したりできます。CPU練習にアカウントは不要です。
 room-sign-in-terms = サインインすると、利用規約に同意したことになります。
-room-join-title = リンクで参加
-room-join-heading = リンクで参加
+room-join-title = ルームに参加
+room-join-heading = ルームに参加
 
 ## The room.
 

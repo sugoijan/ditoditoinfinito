@@ -17,25 +17,25 @@ room-home-heading = BATTLE
 
 # A button: automatic public rooms, not made yet: the button is grayed
 # out.
-room-home-find = Find match · Coming soon
+room-home-find = Quickplay · Coming soon
 
 # A button: a list of public rooms, not made yet: grayed out.
-room-home-browse = Browse rooms · Coming soon
+room-home-browse = Public rooms · Coming soon
 
 # A button: opens the practice room.
 room-home-practice = CPU practice
 
 # A button: makes an invite-only online room (asking to sign in first
 # when signed out).
-room-home-private = Private room
+room-home-private = New room
 
 # A button: opens a page to paste an invite link into.
-room-home-join = Join by link
+room-home-join = Join room
 
 # The sign-in dialog's title, asked for when something needs a sign-in.
 room-sign-in-title = Sign in
 
-# The sign-in dialog's text when Private room was chosen signed out
+# The sign-in dialog's text when New room was chosen signed out
 # (wrapped, about 60 letters a line).
 room-sign-in-for-private = Private rooms are invite-only and are played as your Twitch identity. Sign in with Twitch to make one.
 # Round RD: the same dialog's text where the sign-in also asks Twitch for
@@ -55,10 +55,10 @@ room-sign-in-for-account = Sign in with Twitch to make private rooms and join in
 # About 60 letters a line in the dialog, wrapped.
 room-sign-in-terms = Signing in means that you agree to the terms of use.
 
-# The join-by-link page: its title beside its back icon on a phone, and
+# The page Join room opens (an invite link is pasted there): its title beside its back icon on a phone, and
 # its name in its header, in small capitals.
-room-join-title = Join by link
-room-join-heading = JOIN BY LINK
+room-join-title = Join room
+room-join-heading = JOIN ROOM
 
 ## The room: the players at the left, the selected stage's song and chart
 ## in the middle, the match's stages as a list at the right, Ready and

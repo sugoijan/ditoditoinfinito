@@ -264,6 +264,7 @@ first.
 | English | 日本語 |
 | --- | --- |
 | room / private room | ルーム / プライベートルーム |
+| the Battle menu: Quickplay / Public rooms / New room / Join room / CPU practice | クイックプレイ / 公開ルーム / ルームを作る / ルームに参加 / CPU練習 (the maintainer's English names of 2026-12-05; the Japanese a draft) |
 | host / co-host / admin | ホスト / 共同ホスト / 管理者 |
 | match | 対戦 (never 試合: two rounds wrote both; 対戦 was the older and commoner) |
 | battle (the provisional mode, in its note) | バトル |

@@ -1,6 +1,6 @@
 //! From the multiplayer home into a private room, frame by frame
 //! (`docs/plans/multiplayer-prototype-progress.md`, "Feedback round D"):
-//! the home's Private room pressed signed in, the room made by the fake
+//! the home's New room pressed signed in, the room made by the fake
 //! server's HTTP after a moment, the room's song select pushed (desktop)
 //! or a page of its own with the bars carried (the web), its first answer
 //! a moment after that. Every frame is drawn offscreen on this machine's
@@ -113,7 +113,7 @@ fn from_the_home_into_a_private_room_frame_by_frame() {
                 .borrow_mut()
                 .fault(ParticipantId(1), Fault::Delay(lag));
             // Round RD: alice's access has what a new room's Twitch bans
-            // need, so Private room makes the room at once (no trip).
+            // need, so New room makes the room at once (no trip).
             server
                 .borrow_mut()
                 .grant_twitch(&Identity::new("dev:alice"), &["bans"]);

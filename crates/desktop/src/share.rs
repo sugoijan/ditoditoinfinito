@@ -130,7 +130,7 @@ fn download_over(share: &str) {
 /// How long an answer may take to begin (its status and headers), and a
 /// small answer's body to come whole (review3 desktop-2: a connection
 /// opened and gone quiet must fail as unreachable, never hang the thread
-/// waiting on it: a room's ticket then asked again, Private room's
+/// waiting on it: a room's ticket then asked again, New room's
 /// creation said failed, a share's read failing with Retry).
 pub const ANSWER_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(30);
 

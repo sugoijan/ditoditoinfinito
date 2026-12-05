@@ -2,11 +2,11 @@
 //! M7a): a centered column of choices in the start menu's style, over the
 //! start menu's outline rain, under the shared header and over the shared
 //! footer. Every entry `docs/plans/multiplayer-ui.md` plans for the menu is
-//! there: Find match and Browse rooms grayed out ("Coming soon", focusable
-//! and inert), Private room, Join by link and, last, CPU practice (the
-//! maintainer, 2026-11-14); the first key focuses Private room. The account sits at the footer's right: Sign in
+//! there: Quickplay and Public rooms grayed out ("Coming soon", focusable
+//! and inert), New room, Join room and, last, CPU practice (the
+//! maintainer, 2026-11-14); the first key focuses New room. The account sits at the footer's right: Sign in
 //! with Twitch, or the signed-in name opening Sign out. Signing in is
-//! asked for where it is needed ([`SignInDialog`]: Private room signed
+//! asked for where it is needed ([`SignInDialog`]: New room signed
 //! out, the footer's Sign in), and the dialog follows the sign-in through
 //! (desktop's wait for the browser, a cancel, a failure). Focus waits for
 //! the first key, as the start menu's; hover moves it.
@@ -376,8 +376,8 @@ impl Screen for Home {
         true
     }
 
-    /// The first key focuses Private room, the first entry that opens
-    /// something (Find match and Browse rooms are Coming soon).
+    /// The first key focuses New room, the first entry that opens
+    /// something (Quickplay and Public rooms are Coming soon).
     fn first_focus(&self) -> Option<String> {
         Some(choice(PRIVATE))
     }

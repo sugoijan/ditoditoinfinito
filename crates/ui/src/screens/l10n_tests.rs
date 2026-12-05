@@ -1812,7 +1812,7 @@ fn online_walk(env: &Env, harness: &dyn Fn() -> Harness, found: &mut BTreeSet<St
     shown(&mut h, found);
     r.online.borrow_mut().private_room();
     shown(&mut h, found);
-    // Join by link, its field and its refusal; the home's sign-in dialog
+    // Join room, its field and its refusal; the home's sign-in dialog
     // asked for from the footer, signed out.
     let r = rig(Platform::Web, Box::new(|_| err(401, "signed_out")));
     let mut h = harness();
@@ -2311,7 +2311,7 @@ fn online_walk(env: &Env, harness: &dyn Fn() -> Harness, found: &mut BTreeSet<St
     shown(&mut hb, found);
     // Feedback round AA: a room's address opened by someone never in it,
     // signed out (the notice, More), then signed in and no member; and
-    // Join by link given a room's address.
+    // Join room given a room's address.
     {
         let eve_id = Identity::new("dev:eve");
         server.borrow_mut().sign_out(&eve_id);

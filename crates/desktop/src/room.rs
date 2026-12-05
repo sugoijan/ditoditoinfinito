@@ -524,7 +524,7 @@ pub fn discard() {
 }
 
 /// The multiplayer home (`crate::online`): CPU practice opens the
-/// practice room; Private room signs in (the system browser) and makes an
+/// practice room; New room signs in (the system browser) and makes an
 /// online room; the invite field opens an invite's page. Its songs come
 /// from `songs` (the library), else from the sample songs.
 pub fn home(env: &Env, songs: Option<Rc<Songs>>, sound: Option<SharedPlayer>) -> Home {

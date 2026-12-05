@@ -196,9 +196,9 @@ fn the_start_menu_opens_multiplayer() {
 }
 
 /// The multiplayer home's order (the maintainer, 2026-11-14: "CPU
-/// practice could be the last option"): Find match and Browse rooms
-/// (Coming soon), Private room, Join by link, CPU practice; the first key
-/// focuses Private room, the first that opens something.
+/// practice could be the last option"): Quickplay and Public rooms
+/// (Coming soon), New room, Join room, CPU practice; the first key
+/// focuses New room, the first that opens something.
 #[test]
 fn the_home_lists_cpu_practice_last_and_the_first_key_focuses_private_room() {
     let env = env();
