@@ -32,6 +32,7 @@
 //! | Dancing hand (round PX-C) | a stream hit on time, the hand playing it in its frame | the whole screen over a mock background | both |
 //! | Dancing hand in Battle | the same, the hand behind the field, four opponents' fields beside it | the whole screen | both |
 //! | Debug overlay (round PX-I) | Field position's stream, the web's overlay over its lower left corner (On) or nothing (Off) | the screen's lower left quarter | stills |
+//! | Chatter names (round PX-M) | Twitch chat in rooms' stage, its chat's messages with their names or without (`super::options_battle::chat_row`) | the whole screen | both, on one clock |
 //!
 //! Field + hand layout's tiles and the hand frame's dials are the same
 //! scene with the hand ([`hand_screen`]; `super::options_pictures`,
@@ -81,6 +82,8 @@ const SWITCHES: &[(&str, [f32; 2])] = &[
     ("rule.intent", STAGE),
     // Debug overlay (round PX-I): the screen's corner where it stands.
     ("debug", SCREEN),
+    // Chatter names (round PX-M): a room's stage with its chat behind it.
+    ("chat_names", SCREEN),
 ];
 
 /// A whole screen's picture (16:9).
@@ -143,6 +146,12 @@ pub fn switch(model: &OptionsModel, id: &str, on: bool) -> Option<Picture> {
         return Some(StillPicture::scene(settings, scene, None));
     }
     let mut settings = model.preview_settings_with(id, usize::from(on));
+    // Chatter names (round PX-M): Twitch chat in rooms' stage and chat,
+    // with names or without.
+    if id == "chat_names" {
+        let (settings, scene) = super::options_battle::chat_row(id, settings);
+        return Some(StillPicture::scene(settings, scene, None));
+    }
     if super::options_room::rule_key(id) == "rule.boos" {
         // A room's Boos (round PX-F): Boos' own scene under the match's
         // ruleset, DDI at its Normal timing, never Practice, Boos the
@@ -889,6 +898,9 @@ pub fn explained(model: &OptionsModel, id: &str, n: usize, wanted: impl Fn(usize
             let (s, scene) = match &*super::options_room::rule_key(id) {
                 "rule.easiest" => super::options_battle::life_out(model, id, i),
                 "twitch_chat" => super::options_battle::chat(at(id, i)),
+                // Emotes from (round PX-M): the same stage, the chat's
+                // emotes Twitch's alone or the others' too.
+                "chat_emotes_from" => super::options_battle::chat_row(id, at(id, i)),
                 // Show my Twitch chat (round PX-I): the same stage at the
                 // level the room allows.
                 "rule.twitch_chat" => super::options_battle::host_chat(model, i),
@@ -951,6 +963,7 @@ mod tests {
             "rule.intent" => super::super::options_battle::intent(m, id, i == 1),
             "rule.easiest" => super::super::options_battle::life_out(m, id, i),
             "rule.policy" => super::super::options_battle::policy(m, i),
+            "chat_names" => super::super::options_battle::chat_row(id, m.preview_settings_with(id, i)),
             _ => scene_of(id, m.preview_settings_with(id, i)).expect("a scene"),
         };
         let layout = scene.layout.clone().unwrap_or_else(|| s.style.clone());

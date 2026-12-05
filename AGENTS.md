@@ -1386,7 +1386,11 @@ Rust and the browser are implementation details, not advertised features.
   emoji and samples, then the providers' real global emotes once a
   chooser with a chat picture opens where the device may show chat,
   over each shell's `Io`, a still asked again once by its new key,
-  `docs/plans/multiplayer-twitch.md`, "Round EM"; the play's `ChatView`,
+  `docs/plans/multiplayer-twitch.md`, "Round EM"; round PX-M: the chat's
+  own rows drawn by it too, Chat style, Chatter names, Emotes from (Twitch
+  alone the others' words left words, `Script::twitch_only`) and Chat
+  opacity's dial (its opacity put on a chat played,
+  `SceneChat::set_opacity`), a chooser's tiles on one clock; the play's `ChatView`,
   one 2D pass for the pictures' chats, `ChatView::lend_atlas`,
   `set_drawing`), round PX-H;
   a skin put on their preview a budget of textures

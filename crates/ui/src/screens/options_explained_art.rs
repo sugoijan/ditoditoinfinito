@@ -426,34 +426,6 @@ pub(super) fn song_row(env: &Env, n: usize, at: [f32; 2], [rw, rh]: [f32; 2], ro
     parts
 }
 
-/// An emote: a small rounded shape in `color`, `s` across at `at`, two
-/// eyes on it.
-fn emote(name: &str, s: f32, at: [f32; 2], color: [f32; 4], round: bool) -> Vec<Actor> {
-    let eye = [0.0, 0.0, 0.0, 0.7];
-    vec![
-        piece(name, [s, s], at, color, if round { s / 2.0 } else { s * 0.22 }),
-        piece(&format!("{name}.Eye0"), [s * 0.14, s * 0.2], [at[0] - s * 0.17, at[1] - s * 0.08], eye, s * 0.07),
-        piece(&format!("{name}.Eye1"), [s * 0.14, s * 0.2], [at[0] + s * 0.17, at[1] - s * 0.08], eye, s * 0.07),
-    ]
-}
-
-/// Emotes from: one provider's emotes, or four providers'.
-pub fn emotes(env: &Env, [w, h]: [f32; 2], others: bool) -> Actor {
-    let s = (h * 0.3).min(w * 0.16);
-    let mut c = Vec::new();
-    let sets: &[(&str, bool)] = if others {
-        &[("Attack.Line", false), ("Accent", true), ("Graph.Line", false), ("Gold", true)]
-    } else {
-        &[("Attack.Line", false)]
-    };
-    let n = sets.len();
-    for (k, (color, round)) in sets.iter().enumerate() {
-        let x = (k as f32 - (n as f32 - 1.0) / 2.0) * s * 1.4;
-        c.extend(emote(&format!("Set{k}"), s, [x, 0.0], env.color(color), *round));
-    }
-    frame("Emotes", c)
-}
-
 /// The start menu's canvas [`motion`] crops a frame from: its title and
 /// the rain round it.
 const MENU: [f32; 2] = [640.0, 190.0];

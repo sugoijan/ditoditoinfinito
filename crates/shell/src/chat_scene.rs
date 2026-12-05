@@ -16,8 +16,18 @@
 //! to the chat's layer directly, never through the testing switch
 //! (`ddi_session::chat::set_scripted`), so a play's chat is unchanged.
 //! [`picture_script`] is the one seam where a picture's emotes come from.
+//!
+//! Round PX-M: the chat's own rows draw it too (Chat style, Chatter
+//! names, Emotes from, Chat opacity), so a picture's chat follows the
+//! picture's "Emotes from" ([`picture_script`]: Twitch alone leaves the
+//! other providers' words as words) and its tiles play on one clock
+//! ([`SceneChat::draw`]'s `clock`: seconds since the chooser's chats
+//! began), its opacity changed without playing it again
+//! ([`SceneChat::set_opacity`], a dial's steps).
 
+use ddi_chat::EmotesFrom;
 use ddi_chat::cache::Fetch;
+use ddi_chat::emotes::{List, Provider};
 use ddi_chat::script::Script;
 use ddi_render::{Painter, RunRasterizer};
 use ddi_session::chat::{ChatConfig, ChatLayer, ChatSource};
@@ -61,10 +71,38 @@ loop 12
 
 /// The chat a Settings picture shows: [`PICTURE`], its emotes those
 /// [`crate::picture_emotes::shown`] has in (round EM), else its own
-/// shapes.
-pub fn picture_script() -> Script {
+/// shapes; under "Emotes from: Twitch" (`from`, round PX-M) as a device
+/// that shows Twitch's emotes alone has it: the other providers' words
+/// stay words, and its two Twitch places take Twitch's own emotes where
+/// they are in (a signed-in player's), else the first of the bundled ones
+/// (the bundled emoji belong to no provider: fewer of them, the rest
+/// words, so that the two choices differ as they do in a real chat).
+pub fn picture_script(from: EmotesFrom) -> Script {
     let script = Script::parse(PICTURE).expect("the picture's chat script reads");
-    script.with_emotes(&crate::picture_emotes::shown())
+    let shown = crate::picture_emotes::shown();
+    match from {
+        EmotesFrom::TwitchAndOthers => script.with_emotes(&shown),
+        EmotesFrom::TwitchOnly => {
+            let mine = script.twitch_only();
+            let places = mine.emotes().len();
+            let twitch: List = shown
+                .iter()
+                .filter(|(_, e, _)| e.provider == Provider::Twitch)
+                .cloned()
+                .collect();
+            let picked: List = if twitch.is_empty() {
+                shown
+                    .iter()
+                    .filter(|(_, e, _)| e.provider == Provider::Test)
+                    .take(places)
+                    .cloned()
+                    .collect()
+            } else {
+                twitch
+            };
+            mine.with_emotes(&picked)
+        }
+    }
 }
 
 /// The chat `settings` show behind a picture's play: none where "Twitch
@@ -76,20 +114,25 @@ pub fn config(settings: &Settings) -> Option<ChatConfig> {
         names: settings.chat_names,
         emotes_from: settings.chat_emotes_from,
         opacity: f32::from(settings.chat_opacity.min(100)) / 100.0,
-        source: ChatSource::Script(picture_script()),
+        source: ChatSource::Script(picture_script(settings.chat_emotes_from)),
     })
 }
 
 /// How the chat shows in a job's key (its script is the picture's own,
 /// its emotes those of [`crate::picture_emotes::version`]).
 pub fn key(config: &ChatConfig, reduced: bool) -> String {
+    format!("{}|{}", play_key(config, reduced), config.opacity)
+}
+
+/// How the chat plays, its opacity aside (a chat played is kept through a
+/// change of opacity alone: Chat opacity's dial, round PX-M).
+fn play_key(config: &ChatConfig, reduced: bool) -> String {
     format!(
-        "{:?}|{:?}|{}|{:?}|{}|{reduced}|emotes {}",
+        "{:?}|{:?}|{}|{:?}|{reduced}|emotes {}",
         config.level,
         config.style,
         config.names,
         config.emotes_from,
-        config.opacity,
         crate::picture_emotes::version()
     )
 }
@@ -116,8 +159,6 @@ pub struct SceneChat {
     key: String,
     layer: ChatLayer,
     view: ChatView,
-    /// The picture's clock at its first frame, and the chat's second then.
-    since: Option<(f64, f64)>,
     /// The chat's second last drawn.
     at: f64,
     /// Its images asked for and not in yet, and those in to hand over
@@ -129,29 +170,35 @@ pub struct SceneChat {
 impl SceneChat {
     /// The chat `config` shows (`reduced`: motion reduced).
     pub fn new(config: ChatConfig, reduced: bool) -> SceneChat {
-        let key = key(&config, reduced);
+        let key = play_key(&config, reduced);
         let layer = ChatLayer::new(config);
         let view = ChatView::new(&layer, reduced);
         SceneChat {
             key,
             layer,
             view,
-            since: None,
             at: 0.0,
             waiting: Vec::new(),
             back: Vec::new(),
         }
     }
 
-    /// Whether it shows `key`'s chat.
-    pub fn shows(&self, key: &str) -> bool {
-        self.key == key
+    /// Whether it plays the chat `config` shows (its opacity aside: put
+    /// on it by [`SceneChat::set_opacity`]).
+    pub fn shows(&self, config: &ChatConfig, reduced: bool) -> bool {
+        self.key == play_key(config, reduced)
     }
 
-    /// The chat at the picture's clock `clock` (`None`: its still, at
-    /// [`STILL_AT`]) drawn into its layer, which `renderer` shows under
-    /// the field: played on from where it was, a still's from its start
-    /// in steps.
+    /// Its layer's opacity from now on, the chat played on as it was.
+    pub fn set_opacity(&mut self, opacity: f32) {
+        self.layer.set_opacity(opacity);
+    }
+
+    /// The chat at `clock` (`None`: its still, at [`STILL_AT`]; else the
+    /// seconds since the chooser's chats began, from the still's moment,
+    /// so that tiles begun together play on one clock) drawn into its
+    /// layer, which `renderer` shows under the field: played on from
+    /// where it was, a still's from its start in steps.
     pub fn draw(
         &mut self,
         (device, queue, encoder): (&wgpu::Device, &wgpu::Queue, &mut wgpu::CommandEncoder),
@@ -160,14 +207,8 @@ impl SceneChat {
         size: [u32; 2],
         clock: Option<f64>,
     ) {
-        let to = match clock {
-            None => STILL_AT,
-            Some(c) => {
-                // A live tile starts where its still stands.
-                let (c0, s0) = *self.since.get_or_insert((c, STILL_AT));
-                s0 + (c - c0).max(0.0)
-            }
-        };
+        // A live tile starts where its still stands.
+        let to = STILL_AT + clock.unwrap_or(0.0).max(0.0);
         let ratio = (size[1] as f32 / 720.0).max(0.01);
         let area = crate::chat::area(size, ratio);
         // Played on to `to` in steps (a still and a live tile's first
@@ -235,7 +276,7 @@ mod tests {
         assert!(!ddi_session::chat::scripted(), "the testing switch is never set");
         // The script's every picture is made by code: no provider's
         // address to fetch, nothing asked online.
-        let script = picture_script();
+        let script = picture_script(EmotesFrom::TwitchAndOthers);
         assert!(!script.online());
         let emotes = script.emotes();
         assert!(!emotes.is_empty());
@@ -246,5 +287,40 @@ mod tests {
                 image.url
             );
         }
+    }
+
+    /// Emotes from (round PX-M): Twitch alone knows the script's Twitch
+    /// emotes alone, the others' words left as words; the two choices'
+    /// stills differ by their keys, and a change of opacity alone plays
+    /// the same chat.
+    #[test]
+    fn twitch_alone_shows_fewer_emotes_than_with_the_others() {
+        let at = |from| Settings {
+            twitch_chat: ddi_chat::Level::Messages,
+            chat_emotes_from: from,
+            ..Settings::default()
+        };
+        let all = picture_script(EmotesFrom::TwitchAndOthers);
+        let twitch = picture_script(EmotesFrom::TwitchOnly);
+        assert_eq!(all.emotes().len(), 7);
+        let words: Vec<String> = twitch.emotes().into_iter().map(|(w, ..)| w).collect();
+        assert_eq!(words, ["ddiWave", "ddiStar"]);
+        assert!(
+            twitch
+                .emotes()
+                .iter()
+                .all(|(_, e, _)| e.provider == ddi_chat::emotes::Provider::Twitch)
+        );
+        let (a, b) = (
+            config(&at(EmotesFrom::TwitchAndOthers)).unwrap(),
+            config(&at(EmotesFrom::TwitchOnly)).unwrap(),
+        );
+        assert_ne!(key(&a, false), key(&b, false));
+        let mut dim = a.clone();
+        dim.opacity = 0.2;
+        assert_ne!(key(&a, false), key(&dim, false));
+        let chat = SceneChat::new(a, false);
+        assert!(chat.shows(&dim, false));
+        assert!(!chat.shows(&b, false));
     }
 }

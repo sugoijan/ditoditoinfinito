@@ -235,9 +235,10 @@ const ROWS: &[Row] = &[
     },
     Row {
         key: "chat_emotes_from",
-        size: ([300.0, 150.0], 4),
+        // Twitch chat in rooms' stage and chat (round PX-M), as its tiles.
+        size: ([400.0, 225.0], 2),
         says: Says::Each(&[m::explain_emotes_twitch, m::explain_emotes_others]),
-        draws: Draws::Each(|i| Rc::new(move |env, size, _| art::emotes(env, size, i == 1))),
+        draws: Draws::Scene(Liveness::All),
     },
     Row {
         key: "reduced_motion",

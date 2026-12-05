@@ -925,6 +925,7 @@ fn row(
         // pictures' emotes taken in; not the read back) said at the end.
         let mut longest = std::time::Duration::ZERO;
         let mut total = std::time::Duration::ZERO;
+        let mut over = Vec::new();
         for k in 0..150 {
             let pixels = w.read(gpu);
             image::save_buffer(dir.join(format!("{k:05}.png")), &pixels, w.size[0], w.size[1], image::ColorType::Rgba8)
@@ -934,9 +935,13 @@ fn row(
             let took = at.elapsed();
             longest = longest.max(took);
             total += took;
+            // Round PX-M: the frames over 50 ms on opening, by number.
+            if took.as_millis() > 50 {
+                over.push(format!("{k}: {:.0} ms", took.as_secs_f64() * 1000.0));
+            }
         }
         eprintln!(
-            "arrival {id}: 150 frames, longest {:.1} ms, mean {:.1} ms; {}",
+            "arrival {id}: 150 frames, longest {:.1} ms, mean {:.1} ms, over 50 ms {over:?}; {}",
             longest.as_secs_f64() * 1000.0,
             total.as_secs_f64() * 1000.0 / 150.0,
             ddi_shell::picture_emotes::report()

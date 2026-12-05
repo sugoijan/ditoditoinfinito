@@ -1082,6 +1082,12 @@ impl ChatLayer {
         &self.config
     }
 
+    /// Its opacity from now on (`0..=1`), nothing else of it changed:
+    /// Settings' Chat opacity dial over a picture's chat (round PX-M).
+    pub fn set_opacity(&mut self, opacity: f32) {
+        self.config.opacity = opacity.clamp(0.0, 1.0);
+    }
+
     /// The emote sets words are matched by.
     pub fn sets(&self) -> &EmoteSets {
         &self.sets

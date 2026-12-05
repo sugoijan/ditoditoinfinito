@@ -493,6 +493,20 @@ pub fn chat(s: Settings) -> (Settings, Scene) {
     (s, sc)
 }
 
+/// A tile of the chat's own rows (round PX-M: Chat style, Chatter names,
+/// Emotes from, Chat opacity) for the settings `s` give: Twitch chat in
+/// rooms' stage and chat ([`chat`]), the chat as the device shows it but,
+/// for Chatter names, with its messages (a name is a message's: at
+/// "Emotes" alone the two sides would be one picture).
+pub fn chat_row(id: &str, mut s: Settings) -> (Settings, Scene) {
+    if s.twitch_chat == ddi_chat::Level::Off
+        || (id == "chat_names" && s.twitch_chat == ddi_chat::Level::Emotes)
+    {
+        s.twitch_chat = ddi_chat::Level::Messages;
+    }
+    chat(s)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -664,6 +678,23 @@ mod tests {
         s.hosting = Some(h);
         let (_, picked) = life_out(&model(s), "host.easiest", 0);
         assert!(picked.battle.unwrap().chart.is_none());
+    }
+
+    /// The chat's own rows (round PX-M): Twitch chat in rooms' stage, the
+    /// settings each tile gives; Chatter names with the messages shown.
+    #[test]
+    fn the_chat_rows_are_the_chat_tile_s_stage() {
+        let s = Settings {
+            twitch_chat: ddi_chat::Level::Emotes,
+            ..Settings::default()
+        };
+        let (names, sc) = chat_row("chat_names", s.clone());
+        assert!(sc.chat);
+        assert_eq!(names.twitch_chat, ddi_chat::Level::Messages);
+        let (style, sc2) = chat_row("chat_style", s.clone());
+        assert_eq!(style.twitch_chat, ddi_chat::Level::Emotes);
+        assert_eq!(sc2, chat(s).1);
+        assert_eq!(sc, sc2);
     }
 
     /// Twitch chat in rooms: the stage's scene shows the chat (the shell

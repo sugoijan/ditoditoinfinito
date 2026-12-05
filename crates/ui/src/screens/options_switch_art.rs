@@ -143,23 +143,6 @@ pub fn fast_poll(env: &Env, [w, h]: [f32; 2], on: bool, cx: &mut Cx) -> Actor {
     frame(if on { "FastPoll" } else { "SlowPoll" }, c)
 }
 
-/// A chat message: its writer's name, then its words.
-pub fn chat_names(env: &Env, [w, h]: [f32; 2], _on: bool, _cx: &mut Cx) -> Actor {
-    let line = (h * 0.08).max(3.0);
-    let mut c = Vec::new();
-    for (k, (name, text, color)) in [(0.22f32, 0.42f32, "Accent"), (0.3, 0.3, "Gold"), (0.18, 0.5, "Attack.Line")]
-        .into_iter()
-        .enumerate()
-    {
-        let y = (k as f32 - 1.0) * h * 0.26;
-        let x0 = -w * 0.44;
-        c.push(piece(&format!("Name{k}"), [w * name, line], [x0 + w * name / 2.0, y], env.color(color), line / 2.0));
-        let tx = x0 + w * name + w * 0.04;
-        c.push(piece(&format!("Text{k}"), [w * text, line], [tx + w * text / 2.0, y], alpha(env.color("Text"), 0.8), line / 2.0));
-    }
-    frame("ChatNames", c)
-}
-
 /// The announcer's coarse words: a speech bubble with marks in it.
 pub fn profanity(env: &Env, [w, h]: [f32; 2], _on: bool, _cx: &mut Cx) -> Actor {
     let bw = w * 0.8;

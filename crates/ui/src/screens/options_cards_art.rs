@@ -87,7 +87,7 @@ const SWITCHES: &[(&str, Option<Draw>, bool, Line, Line)] = &[
     ("simplify_onigiri", None, false, m::side_without_onigiri_off, m::side_without_onigiri_on),
     ("no_stretch", None, false, m::side_no_stretch_off, m::side_no_stretch_on),
     ("dancing_hand_multiplayer", None, false, m::side_hand_in_battle_off, m::side_hand_in_battle_on),
-    ("chat_names", Some(more::chat_names), false, m::side_chat_names_off, m::side_chat_names_on),
+    ("chat_names", None, false, m::side_chat_names_off, m::side_chat_names_on),
     ("debug", None, false, m::side_debug_off, m::side_debug_on),
     ("announcer.tag.profanity", Some(more::profanity), false, m::side_profanity_off, m::side_profanity_on),
     ("skin.NoteTimedCharge", None, false, m::side_charge_off, m::side_charge_on),

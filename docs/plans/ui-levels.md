@@ -5287,3 +5287,34 @@ Twitch; reduced motion On; This room as a co-host and as a plain player
 of the online room (the rows they may not change read, never opened).
 `DDI_GALLERY_STATES=chat,web` walks those alone.
 
+**Battle's chat rows drawn by the game.** Chat style, Chatter names,
+Emotes from and Chat opacity show Twitch chat in rooms' own stage
+(`options_battle::chat_row`: three opponents beside the player's field)
+with the room's chat behind it, the game's own chat layer
+(`ddi_shell::chat_scene`), never a drawing; the sketches are gone.
+Chat style's two tiles are the chat across and falling; Chatter names'
+the chat without and with its names (at "Emotes" alone the messages
+shown, a name being a message's); Emotes from's two the same chat as a
+device that shows Twitch's emotes alone has it (`Script::twitch_only`:
+the other providers' words stay words, their floods text) and with the
+others' too; Chat opacity a dial over one large picture of it at the
+opacity shown, live, the chat played on as the dial moves
+(`SceneChat::set_opacity`: no replay for a step). A chooser's chats
+begun within a second of its first play on one clock
+(`ddi_shell::stills`), so that the two sides of a row move together;
+the overlay places each item by those already shown, so where names
+make messages wider later items take other places, and the two sides
+differ there too. Offline (every test and the gallery) the pictures'
+emotes are the bundled emoji, which belong to no provider: under
+Twitch the script's two Twitch places take the first two of them and
+its five others' places stay words, under Twitch and others all seven
+places take emoji. Where the real global sets are in (the player's own
+run, chat on): a signed-in device's Twitch tile shows Twitch's global
+emotes; a signed-out device reads no Twitch set, so its Twitch tile
+shows two emoji while its other tile shows the third-party globals;
+and a device whose own choice is "Twitch" reads Twitch's set alone, so
+its "Twitch and others" tile puts Twitch's emotes in the others'
+places too. Each card shows its choice's still; on opening, no frame
+of the five chat choosers took over 50 ms offscreen (the longest 23 ms,
+Twitch chat in rooms' own 8 ms).
+

@@ -620,6 +620,24 @@ impl Script {
         }
     }
 
+    /// The same chat as a device whose "Emotes from" is Twitch alone
+    /// shows it (Settings' pictures, round PX-M): the other providers'
+    /// emotes left out of what it knows, so that their words stay words
+    /// in its lines and its floods send Twitch's alone, as a real chat's
+    /// third-party words do on such a device. Who says what and when is
+    /// unchanged.
+    pub fn twitch_only(&self) -> Script {
+        Script {
+            emotes: self
+                .emotes
+                .iter()
+                .filter(|e| e.provider == Provider::Twitch)
+                .cloned()
+                .collect(),
+            ..self.clone()
+        }
+    }
+
     /// The global-emotes demo's chat (round TW5, TESTING ONLY): `emotes`
     /// (word, emote, image: real ones, from the providers' global sets),
     /// their images asked directly and through `api`'s proxy after a
@@ -1163,6 +1181,48 @@ mod tests {
         let one = s.with_emotes(&[e("😂", Provider::Test, false)]);
         let Step::Say { text, .. } = &one.steps[0].1 else { panic!() };
         assert_eq!(text, "hi 😂 😂");
+    }
+
+    /// Round PX-M: Twitch's emotes alone, the other providers' words left
+    /// as words (in its lines and its hype), its floods sending Twitch's
+    /// alone; then other emotes in Twitch's places only.
+    #[test]
+    fn twitch_alone_keeps_the_others_words_as_words() {
+        let s = Script::parse(
+            "emote Spin 7tv a anim:circle:ff0000:4:50\n\
+             emote Dot twitch b shape:circle:00ff00\n\
+             emote Bar ffz c shape:bar:0000ff:2\n\
+             0.5 say alice hi Spin Dot\n\
+             1.0 hype 2 1 Spin\n\
+             1.5 emotes 4 1\n",
+        )
+        .unwrap();
+        let only = s.twitch_only();
+        let words: Vec<String> = only.emotes().into_iter().map(|(w, ..)| w).collect();
+        assert_eq!(words, ["Dot"]);
+        assert_eq!(only.steps, s.steps);
+        assert_eq!(only.period, s.period);
+        // Only Dot is sent as an emote; Spin stays text in every message.
+        let mut p = Player::new(only.clone());
+        p.due(0.0);
+        let msgs = p.due(3.0);
+        assert!(msgs.len() > 3, "{msgs:?}");
+        for m in &msgs {
+            assert!(
+                !m.contains(r#""id":"a""#) && !m.contains(r#""id":"c""#),
+                "{m}"
+            );
+        }
+        assert!(msgs.iter().any(|m| m.contains("hi Spin Dot")));
+        let swapped = only.with_emotes(&[(
+            "😂".to_string(),
+            Emote::new(Provider::Test, "😂"),
+            image("u/x"),
+        )]);
+        let Step::Say { text, .. } = &swapped.steps[0].1 else {
+            panic!()
+        };
+        assert_eq!(text, "hi Spin 😂");
     }
 
     #[test]

@@ -829,9 +829,15 @@ struct Live<L> {
     /// Its scene's touch controls' lights (round PX-G): each lit a moment
     /// after its press, as a play's.
     touch: crate::touch_controls::TouchView,
-    /// Its scene's chat played on (round PX-H).
+    /// Its scene's chat played on (round PX-H), and the chooser's clock
+    /// its chat counts from (round PX-M).
     chat: Option<crate::chat_scene::SceneChat>,
+    chat_since: Option<f64>,
 }
+
+/// How soon after a chooser's first live chat another tile's chat begins
+/// on the same clock (seconds; round PX-M).
+const CHAT_TOGETHER: f64 = 1.0;
 
 /// The stills' preview, its skin and their queue; the live tiles.
 pub struct Stills<L: SkinLoad> {
@@ -844,6 +850,9 @@ pub struct Stills<L: SkinLoad> {
     /// textures are large: Infinito's about 60 Mpx).
     to_empty: Vec<FieldPreview>,
     clock: Rc<std::cell::Cell<f64>>,
+    /// The chooser's clock at its live tiles' first chat (round PX-M):
+    /// the chats of tiles begun with it count from it.
+    chat_since: Option<f64>,
     /// Made ahead at the next step (Options idles).
     warm: bool,
     /// The chooser whose stills these are, alive while it is
@@ -903,6 +912,7 @@ impl<L: SkinLoad> Default for Stills<L> {
             spare: Vec::new(),
             to_empty: Vec::new(),
             clock: Rc::default(),
+            chat_since: None,
             warm: false,
             owner: std::rc::Weak::new(),
             release: false,
@@ -990,6 +1000,9 @@ impl<L: SkinLoad> Stills<L> {
             .drawn
             .as_ref()
             .is_some_and(|d| Rc::ptr_eq(d, &wanted.drawn));
+        if new_set {
+            self.chat_since = None;
+        }
         let ready = self.queue.want(wanted);
         if !self.queue.pending() {
             self.skin.cancel();
@@ -1062,6 +1075,7 @@ impl<L: SkinLoad> Stills<L> {
                     staging: None,
                     touch: Default::default(),
                     chat: None,
+                    chat_since: None,
                 });
             }
         }
@@ -1390,13 +1404,33 @@ impl<L: SkinLoad> Stills<L> {
                         self.chat_painter = Some(crate::chat_scene::painter(device, queue, raster));
                     }
                     // Made again where what it shows changed (its settings,
-                    // or the pictures' emotes, round EM).
-                    let key = crate::chat_scene::key(config, *reduced);
-                    if !live.chat.as_ref().is_some_and(|c| c.shows(&key)) {
-                        live.chat = Some(crate::chat_scene::SceneChat::new(config.clone(), *reduced));
+                    // or the pictures' emotes, round EM), its opacity alone
+                    // put on it (round PX-M: a dial's steps). Tiles begun
+                    // within a second of the chooser's first chat play on
+                    // its clock, one clock for them all (the two sides of
+                    // Chatter names differ by the names alone); one begun
+                    // later (a focus moved) on its own, so that it never
+                    // plays a long way on in one frame.
+                    match &mut live.chat {
+                        Some(c) if c.shows(config, *reduced) => c.set_opacity(config.opacity),
+                        _ => {
+                            let first = *self.chat_since.get_or_insert(clock);
+                            live.chat_since = Some(if clock - first < CHAT_TOGETHER {
+                                first
+                            } else {
+                                clock
+                            });
+                            live.chat =
+                                Some(crate::chat_scene::SceneChat::new(config.clone(), *reduced));
+                        }
                     }
                 }
-                let chat = live.chat.as_mut().zip(self.chat_painter.as_mut());
+                let chat_clock = clock - live.chat_since.unwrap_or(clock);
+                let chat = live
+                    .chat
+                    .as_mut()
+                    .zip(self.chat_painter.as_mut())
+                    .map(|(c, p)| (c, p, Some(chat_clock)));
                 let Some((_, touch)) = draw_scene_job(
                     preview,
                     (&mut self.hands, &mut live.hand, host.as_deref()),
@@ -1542,7 +1576,9 @@ impl<L: SkinLoad> Stills<L> {
                     scene,
                     None,
                     &mut staged,
-                    chat.as_mut().zip(self.chat_painter.as_mut()),
+                    chat.as_mut()
+                        .zip(self.chat_painter.as_mut())
+                        .map(|(c, p)| (c, p, None)),
                 );
                 let Some((true, touch)) = drawn else {
                     return Vec::new();
@@ -1612,13 +1648,19 @@ fn draw_scene_job(
     scene: &Scene,
     clock: Option<f64>,
     staged: &mut Option<crate::battle_scene::Staged>,
-    chat: Option<(&mut crate::chat_scene::SceneChat, &mut Painter)>,
+    chat: Option<(&mut crate::chat_scene::SceneChat, &mut Painter, Option<f64>)>,
 ) -> Option<(bool, Option<TouchShown>)> {
     set_backdrop(preview, backdrops, (device, queue, encoder), job, scene, clock)?;
     *staged = None;
     // The room's chat behind the play is the scene's alone (round PX-H).
     match chat {
-        Some((c, painter)) => c.draw((device, queue, encoder), painter, preview.renderer_mut(), job.size, clock),
+        Some((c, painter, at)) => c.draw(
+            (device, queue, encoder),
+            painter,
+            preview.renderer_mut(),
+            job.size,
+            at,
+        ),
         None => preview.renderer_mut().set_chat_layer(device, None),
     }
     // A Battle stage's bar and lines are the scene's alone (round PX-H).

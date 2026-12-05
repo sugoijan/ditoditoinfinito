@@ -306,13 +306,16 @@ fn cursor_dial(spec: &mut DialSpec, made: &Made) {
     }));
 }
 
-/// The chat's opacity: the chat behind the lanes.
+/// The chat's opacity: Twitch chat in rooms' stage with the room's chat
+/// behind it at the opacity shown, the game's own chat layer (round PX-M),
+/// moving.
 fn chat_dial(spec: &mut DialSpec, made: &Made) {
-    spec.size = [420.0, 300.0];
+    spec.size = [480.0, 270.0];
+    spec.live = true;
     let s = made.at.clone();
-    spec.picture = DialPicture::Drawn(Rc::new(move |i| {
-        let opacity = f32::from(s(i).chat_opacity) / 100.0;
-        moving(move |env, size, _, _| chat(env, size, opacity))
+    spec.picture = DialPicture::Still(Rc::new(move |i| {
+        let (settings, scene) = super::options_battle::chat_row("chat_opacity", s(i));
+        still(super::chooser::StillPicture::scene(settings, scene, None))
     }));
 }
 
@@ -614,35 +617,6 @@ fn hand_frame_edge(env: &Env, [w, h]: [f32; 2], frame: ddi_character::appearance
 /// A frame's outline `size` at `at` (from the picture's middle).
 fn frame_of_edge(env: &Env, size: [f32; 2], at: [f32; 2]) -> Actor {
     frame("HandFrame", ring("FrameEdge", size, at, 1.6, alpha(env.color("Accent"), 0.9)))
-}
-
-/// The chat behind the lanes at `opacity` (0 to 1): the lanes and their
-/// targets, messages across them at that opacity.
-fn chat(env: &Env, [w, h]: [f32; 2], opacity: f32) -> Actor {
-    let mut c = vec![piece("Ground", [w, h], [0.0, 0.0], env.color("Play.Field"), 8.0)];
-    let fw = w * 0.4;
-    c.push(piece("Lanes", [fw, h], [0.0, 0.0], alpha(env.color("Ground"), 0.7), 0.0));
-    for l in 0..4 {
-        let x = -fw / 2.0 + (l as f32 + 0.5) * fw / 4.0;
-        c.extend(ring(&format!("Target{l}"), [fw * 0.18, fw * 0.18], [x, -h * 0.36], 1.0, env.color("Secondary")));
-    }
-    let line = (h * 0.06).max(3.0);
-    for (k, (x, name, text, color)) in [
-        (-0.3f32, 0.12f32, 0.3f32, "Accent"),
-        (0.05, 0.1, 0.36, "Gold"),
-        (-0.15, 0.14, 0.26, "Attack.Line"),
-        (0.12, 0.09, 0.32, "Accent"),
-    ]
-    .into_iter()
-    .enumerate()
-    {
-        let y = -h * 0.18 + k as f32 * h * 0.17;
-        let x0 = w * x - w * (name + text) / 2.0;
-        c.push(piece(&format!("Name{k}"), [w * name, line], [x0 + w * name / 2.0, y], alpha(env.color(color), opacity), line / 2.0));
-        let tx = x0 + w * name + w * 0.02;
-        c.push(piece(&format!("Text{k}"), [w * text, line], [tx + w * text / 2.0, y], alpha(env.color("Text"), opacity * 0.9), line / 2.0));
-    }
-    frame("Chat", c)
 }
 
 /// A match's stages: `n` boxes in rows; none (Open) a row that fades out

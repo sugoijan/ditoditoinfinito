@@ -8,7 +8,7 @@
 //! |---|---|---|---|
 //! | Background frame (`background_frame`) | a generated background (the player's look, else the default one) filling a wide screen, the frame's shape lit and the rest darkened, as a play shows the rest blurred | still (`StillPicture::generated`) with a drawing over it | no |
 //! | Opponents' fields (`opponent_fields`) | a Battle stage's whole screen, sixteen opponents: every one a field, or eight with the ladder's strip (round PX-H) | the game's renderer (`super::options_battle`) | the focused one |
-//! | Chat style (`chat_style`) | the chat crossing the screen behind the field, from the right or falling from the top | 2D pass (`Picture::Moving`) | both |
+//! | Chat style (`chat_style`) | Twitch chat in rooms' stage, the game's chat layer behind it crossing from the right or falling from the top (round PX-M, `super::options_battle::chat_row`) | a scene | both, on one clock |
 //! | Field + hand layout (`hand_layout`) | the whole play screen over the mock background, the field where the layout puts it and the dancing hand playing in its frame (round PX-C) | the game's renderer and the hand's own picture (`super::options_scenes::hand_picture`) | the focused one |
 //! | Field position (`field_place`) | the whole play screen, the field where it goes, over a mock background (round PX-A) | the game's renderer (`super::options_scenes`) | the focused one |
 //! | Bindings for (`bind_layout`) | the style's targets, in its lanes' shapes | 2D pass | no |
@@ -19,10 +19,10 @@ use std::rc::Rc;
 use ddi_actor::Actor;
 
 use super::Env;
-use super::chooser::{DrawFn, Liveness, MovingFn, Picture, Spec, StillPicture, Tile};
+use super::chooser::{DrawFn, Liveness, Picture, Spec, StillPicture, Tile};
 use super::data::OptionDef;
 use super::frame;
-use super::options_cards_art::{alpha, piece, ring};
+use super::options_cards_art::{piece, ring};
 use super::options_choosers::Make;
 use super::options_model::OptionsModel;
 use crate::look::call;
@@ -77,12 +77,13 @@ pub fn spec(model: &OptionsModel, id: &str, rows: &[OptionDef], make: Make) -> O
             let pictures = each().map(super::options_battle::opponent_fields).collect();
             ([400.0, 225.0], 2, Liveness::Focused, pictures)
         }
+        // Twitch chat in rooms' stage with the room's chat behind it, the
+        // game's own chat layer (round PX-M), across or falling.
         "chat_style" => {
-            let pictures = wanted
-                .iter()
-                .map(|&i| {
-                    let m: MovingFn = Rc::new(move |env, size, t, _| chat_moving(env, size, i == 1, t));
-                    Picture::Moving(m)
+            let pictures = each()
+                .map(|s| {
+                    let (s, scene) = super::options_battle::chat_row(id, s);
+                    StillPicture::scene(s, scene, None)
                 })
                 .collect();
             ([400.0, 225.0], 2, Liveness::All, pictures)
@@ -167,91 +168,6 @@ fn frame_over(env: &Env, [w, h]: [f32; 2], shape: crate::state::settings::Backgr
     }
     let mut f = frame("Over", c);
     f.decoration = true;
-    f
-}
-
-/// A small field: `lanes` lanes `w` wide and `h` tall at `at`, its targets
-/// at its top and a few notes, a life bar over it where `life`.
-fn field(name: &str, env: &Env, [w, h]: [f32; 2], at: [f32; 2], life: bool) -> Vec<Actor> {
-    let mut c = vec![piece(&format!("{name}.Ground"), [w, h], at, alpha(env.color("Ground"), 0.85), 0.0)];
-    let lane = w / 4.0;
-    let s = lane * 0.66;
-    for l in 0..4 {
-        let x = at[0] - w / 2.0 + (l as f32 + 0.5) * lane;
-        c.push(piece(&format!("{name}.T{l}"), [s, s], [x, at[1] - h / 2.0 + lane * 0.7], env.color("Secondary"), s * 0.2));
-        let y = at[1] - h / 2.0 + lane * 0.7 + (0.25 + 0.17 * ((l * 3) % 4) as f32) * h;
-        if y + s / 2.0 < at[1] + h / 2.0 {
-            c.push(piece(&format!("{name}.N{l}"), [s, s], [x, y], env.color("Accent"), s * 0.2));
-        }
-    }
-    if life {
-        let lh = (h * 0.03).max(1.5);
-        c.push(piece(&format!("{name}.Life"), [w * 0.8, lh], [at[0] - w * 0.1, at[1] - h / 2.0 - lh * 1.5], env.color("Graph.Line"), 0.0));
-    }
-    c
-}
-
-/// A wide screen's outline `size` across: its width and height and the
-/// parts under it.
-fn screen_box(env: &Env, [w, h]: [f32; 2], aspect: f32) -> ([f32; 2], Vec<Actor>) {
-    let sw = (w * 0.96).min(h * 0.96 * aspect);
-    let sh = sw / aspect;
-    let mut c = vec![piece("Screen", [sw, sh], [0.0, 0.0], env.color("Play.Field"), 4.0)];
-    c.extend(ring("Edge", [sw, sh], [0.0, 0.0], 1.2, env.color("Line2")));
-    ([sw, sh], c)
-}
-
-/// An emote of the chat: a small round shape with eyes.
-fn emote(name: &str, s: f32, at: [f32; 2], color: [f32; 4]) -> Vec<Actor> {
-    let eye = [0.0, 0.0, 0.0, 0.7];
-    vec![
-        piece(name, [s, s], at, color, s * 0.3),
-        piece(&format!("{name}.E0"), [s * 0.14, s * 0.2], [at[0] - s * 0.17, at[1] - s * 0.08], eye, s * 0.07),
-        piece(&format!("{name}.E1"), [s * 0.14, s * 0.2], [at[0] + s * 0.17, at[1] - s * 0.08], eye, s * 0.07),
-    ]
-}
-
-/// The chat during a stage, `seconds` in (still at 0): emotes and
-/// messages crossing the screen from the right (Across) or falling from
-/// the top (`falling`), behind the field.
-fn chat_moving(env: &Env, size: [f32; 2], falling: bool, seconds: f64) -> Actor {
-    let ([sw, sh], mut c) = screen_box(env, size, 16.0 / 9.0);
-    let s = sh * 0.11;
-    let line = (sh * 0.04).max(2.0);
-    let colors = ["Gold", "Accent", "Graph.Line", "Attack.Line"];
-    // Each item: where it starts along its way (0 to 1), its lane across
-    // the other way, whether it is a message.
-    let items: [(f32, f32, bool); 8] = [
-        (0.05, 0.18, false),
-        (0.2, 0.62, true),
-        (0.33, 0.35, false),
-        (0.46, 0.82, false),
-        (0.58, 0.12, true),
-        (0.7, 0.5, false),
-        (0.82, 0.72, true),
-        (0.93, 0.28, false),
-    ];
-    let t = (seconds / 6.0) as f32;
-    for (k, &(start, across, message)) in items.iter().enumerate() {
-        let along = (start + t).fract();
-        let at = if falling {
-            [-sw / 2.0 + across * sw, -sh / 2.0 - s + along * (sh + 2.0 * s)]
-        } else {
-            [sw / 2.0 + s * 2.0 - along * (sw + s * 4.0), -sh / 2.0 + across * sh]
-        };
-        let color = env.color(colors[k % colors.len()]);
-        if message {
-            c.push(piece(&format!("Name{k}"), [s * 0.9, line], [at[0] - s * 0.9, at[1]], alpha(color, 0.85), line / 2.0));
-            c.push(piece(&format!("Text{k}"), [s * 2.2, line], [at[0] + s * 0.8, at[1]], alpha(env.color("Text"), 0.6), line / 2.0));
-        } else {
-            c.extend(emote(&format!("Emote{k}"), s, at, color));
-        }
-    }
-    // The field over it: the chat moves behind it.
-    c.extend(field("Field", env, [sw * 0.24, sh], [0.0, 0.0], false));
-    // Kept to the screen.
-    let mut f = frame("Chat", c);
-    f.clip = Some([-sw / 2.0, -sh / 2.0, sw / 2.0, sh / 2.0]);
     f
 }
 
