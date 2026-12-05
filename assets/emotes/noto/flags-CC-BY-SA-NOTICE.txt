@@ -1,0 +1,22 @@
+Two of the flags in this folder are licensed under the Creative Commons
+Attribution-ShareAlike 4.0 International licence (CC BY-SA 4.0,
+https://creativecommons.org/licenses/by-sa/4.0/). The licence's full
+text is in the game's sources as LICENSES/CC-BY-SA-4.0.txt.
+
+emoji_u1f1e6_1f1eb.png, the flag of Afghanistan
+  From "Flag of Afghanistan.svg" on Wikimedia Commons,
+  https://commons.wikimedia.org/wiki/File:Flag_of_Afghanistan.svg
+  Author, as its page names it: "Various" (uploaded by TFerenczy and
+  Tcfc2349, August 2017).
+
+emoji_u1f1f2_1f1f7.png, the flag of Mauritania
+  From "Flag of Mauritania.svg" on Wikimedia Commons,
+  https://commons.wikimedia.org/wiki/File:Flag_of_Mauritania.svg
+  Author, as its page names it: todobanderas.com (http://todobanderas.com;
+  uploaded by Zscout370, August 2017).
+
+Changes: each was drawn waved by Noto Emoji for its color font
+(third_party/region-flags/waved-svg/ at googlefonts/noto-emoji commit
+99701e07d3d1fe1bdbcdb14964547f0fd592966f), then rendered by Dito Dito
+Infinito as a 72 by 72 pixel PNG (rsvg-convert, then oxipng). These
+images are licensed under CC BY-SA 4.0 as well. There is no warranty.

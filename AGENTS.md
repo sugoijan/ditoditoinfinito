@@ -1931,7 +1931,10 @@ Rust and the browser are implementation details, not advertised features.
   `emoji.rs`: a cluster is one where Noto's whole 72-pixel set,
   `assets/emotes/noto/`, has its file, known from the table `xtask
   gen-emotes` writes, `emoji/noto.txt`, a character presented as text
-  only with U+FE0F, a flag a piece with no image; its image the game's
+  only with U+FE0F, every flag an emoji names among them since round EM3
+  (Noto's waved region flags rendered 72 px, public domain, two CC BY-SA
+  4.0: `assets/emotes/noto/PROVENANCE.toml`'s `[[flag]]`), a flag the set
+  lacks left out with its letters, `emoji::hidden`; its image the game's
   own `emotes/` folder's, `EmoteSets::set_emoji_base`,
   `PlayHost::emoji_base`: desktop's assets read in place, the web's
   site fetched one file when first met, never a provider or the proxy),

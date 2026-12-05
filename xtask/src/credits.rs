@@ -82,9 +82,12 @@ fn code_credits(root: &Path) -> Result<Vec<CodeCredit>> {
     for c in tp.code {
         for f in &c.files {
             // A folder (named with its `/`) where every file of it is the
-            // entry's (Noto's emoji, thousands of images).
+            // entry's, or a file name with `*` in it where every file of
+            // its folder it matches is (Noto's emoji and its flags,
+            // hundreds of images each): at least one must be there.
             let there = match f.strip_suffix('/') {
                 Some(dir) => root.join(dir).is_dir(),
+                None if f.contains('*') => matches_any(&root.join(f))?,
                 None => root.join(f).is_file(),
             };
             if !there {
@@ -126,6 +129,45 @@ fn code_credits(root: &Path) -> Result<Vec<CodeCredit>> {
         });
     }
     Ok(out)
+}
+
+/// Whether a file of `pattern`'s folder matches its name, where `*` stands
+/// for any run of characters (the folder itself is named plainly).
+fn matches_any(pattern: &Path) -> Result<bool> {
+    let (Some(dir), Some(name)) = (pattern.parent(), pattern.file_name()) else {
+        return Ok(false);
+    };
+    let name = name.to_string_lossy();
+    if !dir.is_dir() {
+        return Ok(false);
+    }
+    for e in fs::read_dir(dir).with_context(|| dir.display().to_string())? {
+        let e = e?;
+        if e.file_type()?.is_file() && wildcard(&name, &e.file_name().to_string_lossy()) {
+            return Ok(true);
+        }
+    }
+    Ok(false)
+}
+
+/// `text` matched by `pattern`, `*` any run of characters.
+fn wildcard(pattern: &str, text: &str) -> bool {
+    let mut parts = pattern.split('*');
+    let first = parts.next().unwrap_or("");
+    let Some(mut rest) = text.strip_prefix(first) else {
+        return false;
+    };
+    let parts: Vec<&str> = parts.collect();
+    let Some((last, middle)) = parts.split_last() else {
+        return rest.is_empty();
+    };
+    for p in middle {
+        match rest.find(p) {
+            Some(i) => rest = &rest[i + p.len()..],
+            None => return false,
+        }
+    }
+    rest.len() >= last.len() && rest.ends_with(last)
 }
 
 /// `video/FFMPEG.toml`: the fields the credits name (the build script
@@ -223,6 +265,7 @@ fn license_name(spdx: &str) -> String {
         "Unlicense" => "The Unlicense".into(),
         "Apache-2.0 WITH LLVM-exception" => "Apache 2.0 with LLVM Exceptions".into(),
         "LicenseRef-StepMania" => "StepMania's licence (MIT-style)".into(),
+        "LicenseRef-PublicDomain" => "Public domain".into(),
         other => other.into(),
     }
 }
@@ -682,4 +725,26 @@ pub(crate) fn gen_credits(check: bool) -> Result<()> {
 /// Written only where it differs ([`crate::generated`]).
 fn write_if_changed(path: &Path, content: &str) -> Result<()> {
     crate::generated(path, content, false, "", "").map(|_| ())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A credited file name's `*` (round EM3: Noto's flags beside its
+    /// emoji) is any run of characters, and nothing else is loose.
+    #[test]
+    fn a_wildcard_names_its_files_alone() {
+        let flags = "emoji_u1f1*_1f1*.png";
+        assert!(wildcard(flags, "emoji_u1f1ef_1f1f5.png"));
+        assert!(!wildcard(flags, "emoji_u1f1ef.png"));
+        assert!(!wildcard(flags, "emoji_u1f600.png"));
+        assert!(!wildcard(flags, "emoji_u1f1ef_1f1f5.png.txt"));
+        assert!(wildcard("emoji_u*.png", "emoji_u1f600.png"));
+        assert!(wildcard("a*", "a") && wildcard("*", "") && wildcard("ab", "ab"));
+        assert!(!wildcard("ab", "abc") && !wildcard("a*b*b", "ab"));
+        let root = crate::repo_root();
+        assert!(matches_any(&root.join("assets/emotes/noto").join(flags)).unwrap());
+        assert!(!matches_any(&root.join("assets/emotes/noto/nothing*here.png")).unwrap());
+    }
 }

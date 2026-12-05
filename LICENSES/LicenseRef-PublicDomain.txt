@@ -1,0 +1,12 @@
+Public domain
+
+A file under this identifier is in the public domain as its source
+declares it: free of copyright, or exempt from it, so that no licence is
+needed to copy, modify or distribute it. Where the source names an author
+or a page, the repository credits them as a courtesy.
+
+Noto Emoji's region flags (assets/emotes/noto/, the flags' files named in
+REUSE.toml) are declared so by their upstream folder,
+https://github.com/googlefonts/noto-emoji/tree/99701e07d3d1fe1bdbcdb14964547f0fd592966f/third_party/region-flags
+("License: Public Domain", README.third_party), whose LICENSE is kept
+byte-identical beside them as assets/emotes/noto/region-flags-LICENSE.

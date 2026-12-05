@@ -216,11 +216,44 @@ license_url = "https://github.com/etternagame/etterna/blob/2d706147cc4bcf95a8ceb
 
 [[code]]
 name = "Noto Emoji"
-what = "Every image of its 72-pixel emoji set (3,750 PNG renders, byte-identical; no flags): an emoji in a room's chat drawn as an emote behind the play, and the emotes Settings' pictures of a room's chat show where real ones are not to be had (assets/emotes/noto/PROVENANCE.toml)."
-files = ["assets/emotes/noto/"]
+what = "Every image of its 72-pixel emoji set (3,750 PNG renders, byte-identical): an emoji in a room's chat drawn as an emote behind the play, and the emotes Settings' pictures of a room's chat show where real ones are not to be had (assets/emotes/noto/PROVENANCE.toml). The flags beside them are not this set's: they are credited below."
+files = ["assets/emotes/noto/emoji_u*.png", "assets/emotes/noto/LICENSE"]
 spdx = "Apache-2.0"
 holders = ["2013 Google LLC"]
 source = "https://github.com/googlefonts/noto-emoji"
 commit = "99701e07d3d1fe1bdbcdb14964547f0fd592966f"
 license_url = "https://github.com/googlefonts/noto-emoji/blob/99701e07d3d1fe1bdbcdb14964547f0fd592966f/2D/svg/LICENSE"
 notice = "assets/emotes/noto/LICENSE"
+
+[[code]]
+name = "Noto Emoji's flags"
+what = "Every flag an emoji names (262: those of countries and regions, and of England, Scotland and Wales), as Noto's color font draws them: its waved drawings from its third_party/region-flags folder, rendered 72 pixels tall by us (rsvg-convert, then oxipng; assets/emotes/noto/PROVENANCE.toml): a flag in a room's chat drawn as an emote behind the play. The folder declares them public domain, drawn from Wikimedia Commons, and keeps each flag's Commons page in its html/ (43 of them are dedicated CC0 1.0 there). The flags of Afghanistan and Mauritania are CC BY-SA 4.0: credited below."
+files = ["assets/emotes/noto/emoji_u1f1*_1f1*.png", "assets/emotes/noto/emoji_u1f3f4_e0067_*.png", "assets/emotes/noto/region-flags-LICENSE"]
+spdx = "LicenseRef-PublicDomain"
+holders = ["region-flags: Shervin Afshar, Behdad Esfahbod, Behnam Esfahbod, Roozbeh Pournader", "the flags' Wikimedia Commons authors"]
+source = "https://github.com/googlefonts/noto-emoji/tree/99701e07d3d1fe1bdbcdb14964547f0fd592966f/third_party/region-flags"
+commit = "99701e07d3d1fe1bdbcdb14964547f0fd592966f"
+license_url = "https://github.com/googlefonts/noto-emoji/blob/99701e07d3d1fe1bdbcdb14964547f0fd592966f/third_party/region-flags/LICENSE"
+notice = "assets/emotes/noto/region-flags-LICENSE"
+
+[[code]]
+name = "Flag of Afghanistan"
+what = "Its image among Noto Emoji's flags (assets/emotes/noto/emoji_u1f1e6_1f1eb.png): \"Flag of Afghanistan.svg\" from Wikimedia Commons, by its authors (its page says \"Various\"; uploaded by TFerenczy and Tcfc2349, 2017), licensed CC BY-SA 4.0; drawn waved by Noto Emoji and rendered 72 pixels tall by us, and our image is CC BY-SA 4.0 too."
+files = ["assets/emotes/noto/emoji_u1f1e6_1f1eb.png", "assets/emotes/noto/flags-CC-BY-SA-NOTICE.txt"]
+spdx = "CC-BY-SA-4.0"
+holders = ["Wikimedia Commons contributors (author: Various)"]
+source = "https://commons.wikimedia.org/wiki/File:Flag_of_Afghanistan.svg"
+commit = "99701e07d3d1fe1bdbcdb14964547f0fd592966f"
+license_url = "https://creativecommons.org/licenses/by-sa/4.0/"
+notice = "assets/emotes/noto/flags-CC-BY-SA-NOTICE.txt"
+
+[[code]]
+name = "Flag of Mauritania"
+what = "Its image among Noto Emoji's flags (assets/emotes/noto/emoji_u1f1f2_1f1f7.png): \"Flag of Mauritania.svg\" from Wikimedia Commons, by todobanderas.com as its page names the author (uploaded by Zscout370, 2017), licensed CC BY-SA 4.0; drawn waved by Noto Emoji and rendered 72 pixels tall by us, and our image is CC BY-SA 4.0 too."
+files = ["assets/emotes/noto/emoji_u1f1f2_1f1f7.png", "assets/emotes/noto/flags-CC-BY-SA-NOTICE.txt"]
+spdx = "CC-BY-SA-4.0"
+holders = ["todobanderas.com"]
+source = "https://commons.wikimedia.org/wiki/File:Flag_of_Mauritania.svg"
+commit = "99701e07d3d1fe1bdbcdb14964547f0fd592966f"
+license_url = "https://creativecommons.org/licenses/by-sa/4.0/"
+notice = "assets/emotes/noto/flags-CC-BY-SA-NOTICE.txt"

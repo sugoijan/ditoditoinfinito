@@ -29,14 +29,17 @@
 # raw.githubusercontent.com before; they are among these.)
 #
 # Checked against the upstream: the upstream's tree of 2D/png/72 is
-# `png72_tree` below, and the same tree is made from these files alone:
-#   for f in emoji_u*.png; do printf "100644 blob %s\t%s\n" "$(git hash-object $f)" "$f"; done | git mktree --missing
+# `png72_tree` below, and the same tree is made from these files alone
+# (the folder's flags, `[flags]` below, left out of the listing):
+#   png72() { ls emoji_u*.png | grep -v -e '^emoji_u1f1.._1f1..\.png$' -e '^emoji_u1f3f4_e0067_'; }
+#   png72 | while read f; do printf "100644 blob %s\t%s\n" "$(git hash-object $f)" "$f"; done | git mktree --missing
 # and the listing of their SHA-256 sums hashes to `png72_listing_sha256`:
-#   shasum -a 256 emoji_u*.png | LC_ALL=C sort -k2 | shasum -a 256
+#   shasum -a 256 $(png72) | LC_ALL=C sort -k2 | shasum -a 256
 #
-# No flags: Noto keeps their images apart, in third_party/region-flags,
-# under a folder declared "Public Domain" whose own pages tag some flags
-# CC BY-SA or GFDL (docs/plans/multiplayer-twitch.md, "Round EM2").
+# The flags beside them (round EM3) are not Noto's 2D set and not under
+# its licence: they come from Noto's third_party/region-flags, declared
+# public domain, two of them CC BY-SA 4.0. See `[flags]` and the
+# `[[flag]]` table at the end of this file.
 
 name = "Noto Emoji"
 holders = ["2013 Google LLC"]
@@ -55,3 +58,1918 @@ modifications = []
 [[file]]
 path = "LICENSE"
 sha256 = "611ceab36dae96644ca84e8ace6873821790192bf6f73b0d0624a21b24b4b332"
+
+# ---- The flags (round EM3, docs/plans/multiplayer-twitch.md, "Round EM3")
+#
+# Every flag an emoji names: Unicode's RGI_Emoji_Flag_Sequence (259 pairs
+# of regional indicators) and RGI_Emoji_Tag_Sequence (England, Scotland,
+# Wales), 262 in all (the lists as the regress crate 0.11.1 carries
+# Unicode's data). Each is Noto's own waved drawing of it, from
+# third_party/region-flags/waved-svg/ (the form Noto's color font shows:
+# the flag on a wave, its outline and shading), rendered 72 by 72 pixels
+# to sit beside 2D/png/72's images and named as they are
+# (emoji_u1f1ef_1f1f5.png, emoji_u1f3f4_e0067_e0062_e0065_e006e_e0067_e007f.png),
+# so that `xtask gen-emotes`' table finds them as any sequence. Every flag
+# an emoji names has one; none was left out.
+#
+# Their terms. The folder's README.third_party says "License: Public
+# Domain"; its LICENSE (byte-identical here as region-flags-LICENSE) says
+# "The flags in this package were downloaded from Wikipedia and checked to
+# be in Public Domain or otherwise exempt from Copyright", names those that
+# were exempt under a national law rather than tagged public domain (of the
+# emoji's flags: AM AZ JE KG KZ MD MX MY RS YT), and points to html/ "for
+# individual details". html/ keeps each flag's Wikimedia Commons page as it
+# was fetched (2017); each was read (the [[flag]] table below: the page,
+# and what its licence templates say). The maintainer accepted the
+# folder's declaration (2026-12-05: "Let's add the proper attribution and
+# include Noto's flags"); the flags whose pages say more are credited as
+# their pages ask:
+# - AF (Afghanistan) and MR (Mauritania): CC BY-SA 4.0 alone on their
+#   pages. Bundled under it, credited by name in credits/THIRD_PARTY.toml
+#   (author as the page names it, the page, the licence, the changes);
+#   their 72-pixel renders are under CC BY-SA 4.0 too (REUSE.toml).
+# - 43 tagged CC0 1.0 on their pages (6 of them also public domain), which
+#   asks for no attribution; REUSE.toml says CC0-1.0 for them.
+# - CQ (Sark) and MQ (Martinique): no page in html/; the folder's
+#   declaration alone.
+# - DE (Germany): its page's upload log keeps a 2006 revision's
+#   "Permission=GFDL"; the file's own template is public domain.
+# - The rest (209, among them those of PD-1923, PD-PRC-exempt and
+#   PD-ROC-exempt): public domain on their pages.
+# The README's "2023 Update" says flags are now taken from governments
+# rather than Wikipedia, so a flag's image may be newer than its page (the
+# depth-1 fetch keeps no history to tell which). The waved drawings are
+# Noto's (Google's, for its color font) in the same folder under its
+# declaration; it gives no other notice for them.
+#
+# Retrieved 2026-12-05 with git, as above (a generic client, no account,
+# no personal details), into an empty folder, the PNG folder left out:
+#   git fetch --depth 1 --filter=blob:none origin <commit>
+#   git sparse-checkout set --no-cone '/third_party/region-flags/*' '!/third_party/region-flags/png/'
+#   git checkout FETCH_HEAD
+# Made by rsvg-convert 2.63.2 (cairo 1.18.6) and oxipng 10.2.1, both from
+# Homebrew, on macOS; run twice from the sources, the same bytes:
+#   for f in third_party/region-flags/waved-svg/*.svg; do rsvg-convert -w 72 -h 72 -o "OUT/$(basename "$f" .svg).png" "$f"; done
+#   oxipng -q -o max --strip all OUT/*.png
+#   cp OUT/*.png assets/emotes/noto/
+# The listing of their SHA-256 sums hashes to `listing_sha256`:
+#   flags() { ls emoji_u*.png | grep -e '^emoji_u1f1.._1f1..\.png$' -e '^emoji_u1f3f4_e0067_'; }
+#   shasum -a 256 $(flags) | LC_ALL=C sort -k2 | shasum -a 256
+
+[flags]
+upstream_folder = "third_party/region-flags/waved-svg"
+waved_svg_tree = "2fc9b9b95546fbe3bd6a2725cc9a338cf4e18e01"
+retrieved = "2026-12-05"
+license = "LicenseRef-PublicDomain"
+declaration_url = "https://github.com/googlefonts/noto-emoji/blob/99701e07d3d1fe1bdbcdb14964547f0fd592966f/third_party/region-flags/README.third_party"
+license_url = "https://github.com/googlefonts/noto-emoji/blob/99701e07d3d1fe1bdbcdb14964547f0fd592966f/third_party/region-flags/LICENSE"
+pages_url = "https://github.com/googlefonts/noto-emoji/tree/99701e07d3d1fe1bdbcdb14964547f0fd592966f/third_party/region-flags/html"
+authors = ["Shervin Afshar", "Behdad Esfahbod", "Behnam Esfahbod", "Roozbeh Pournader"]
+files = 262
+bytes = 635519
+listing_sha256 = "9da17dbd8235951b2fa7bd56d02f450666a9b4ddac46d36cd48699cc7e4082d2"
+modifications = [
+  "Rendered from the waved SVG to a 72 by 72 PNG with rsvg-convert 2.63.2: rsvg-convert -w 72 -h 72 -o OUT/<name>.png <name>.svg",
+  "Recompressed losslessly with oxipng 10.2.1: oxipng -q -o max --strip all OUT/*.png",
+]
+
+[[flags.file]]
+path = "region-flags-LICENSE"
+upstream = "third_party/region-flags/LICENSE"
+sha256 = "73af5be6e2ea006b75bebfd2f463f252c5ce8c94024c639dbdd97f0456272a5a"
+
+# Each flag: its code, file, terms (public domain, or CC-BY-SA-4.0), what
+# its page in html/ says, the page, and for a CC BY-SA one its credit.
+[[flag]]
+code = "AC"
+file = "emoji_u1f1e6_1f1e8.png"
+terms = "public domain"
+note = "public domain on its page"
+page = "https://commons.wikimedia.org/wiki/File:Flag_of_Ascension_Island_PD.svg"
+
+[[flag]]
+code = "AD"
+file = "emoji_u1f1e6_1f1e9.png"
+terms = "public domain"
+note = "public domain on its page"
+page = "https://commons.wikimedia.org/wiki/File:Flag_of_Andorra.svg"
+
+[[flag]]
+code = "AE"
+file = "emoji_u1f1e6_1f1ea.png"
+terms = "public domain"
+note = "public domain on its page"
+page = "https://commons.wikimedia.org/wiki/File:Flag_of_the_United_Arab_Emirates.svg"
+
+[[flag]]
+code = "AF"
+file = "emoji_u1f1e6_1f1eb.png"
+terms = "CC-BY-SA-4.0"
+note = "CC BY-SA 4.0 alone on its page"
+page = "https://commons.wikimedia.org/wiki/File:Flag_of_Afghanistan.svg"
+credit = "Wikimedia Commons contributors (its page names the author \"Various\"; uploaded by TFerenczy and Tcfc2349, August 2017)"
+
+[[flag]]
+code = "AG"
+file = "emoji_u1f1e6_1f1ec.png"
+terms = "public domain"
+note = "public domain on its page"
+page = "https://commons.wikimedia.org/wiki/File:Flag_of_Antigua_and_Barbuda.svg"
+
+[[flag]]
+code = "AI"
+file = "emoji_u1f1e6_1f1ee.png"
+terms = "public domain"
+note = "CC0 1.0 on its page"
+page = "https://commons.wikimedia.org/wiki/File:Flag_of_Anguilla.svg"
+
+[[flag]]
+code = "AL"
+file = "emoji_u1f1e6_1f1f1.png"
+terms = "public domain"
+note = "public domain on its page"
+page = "https://commons.wikimedia.org/wiki/File:Flag_of_Albania.svg"
+
+[[flag]]
+code = "AM"
+file = "emoji_u1f1e6_1f1f2.png"
+terms = "public domain"
+note = "public domain on its page; named in the folder's LICENSE as exempt under national law"
+page = "https://commons.wikimedia.org/wiki/File:Flag_of_Armenia.svg"
+
+[[flag]]
+code = "AO"
+file = "emoji_u1f1e6_1f1f4.png"
+terms = "public domain"
+note = "public domain on its page"
+page = "https://commons.wikimedia.org/wiki/File:Flag_of_Angola.svg"
+
+[[flag]]
+code = "AQ"
+file = "emoji_u1f1e6_1f1f6.png"
+terms = "public domain"
+note = "CC0 1.0 on its page"
+page = "https://commons.wikimedia.org/wiki/File:Flag_of_Antarctica.svg"
+
+[[flag]]
+code = "AR"
+file = "emoji_u1f1e6_1f1f7.png"
+terms = "public domain"
+note = "public domain on its page"
+page = "https://commons.wikimedia.org/wiki/File:Flag_of_Argentina.svg"
+
+[[flag]]
+code = "AS"
+file = "emoji_u1f1e6_1f1f8.png"
+terms = "public domain"
+note = "CC0 1.0 on its page (and public domain)"
+page = "https://commons.wikimedia.org/wiki/File:Flag_of_American_Samoa.svg"
+
+[[flag]]
+code = "AT"
+file = "emoji_u1f1e6_1f1f9.png"
+terms = "public domain"
+note = "public domain on its page"
+page = "https://commons.wikimedia.org/wiki/File:Flag_of_Austria.svg"
+
+[[flag]]
+code = "AU"
+file = "emoji_u1f1e6_1f1fa.png"
+terms = "public domain"
+note = "public domain on its page"
+page = "https://commons.wikimedia.org/wiki/File:Flag_of_Australia.svg"
+
+[[flag]]
+code = "AW"
+file = "emoji_u1f1e6_1f1fc.png"
+terms = "public domain"
+note = "public domain on its page"
+page = "https://commons.wikimedia.org/wiki/File:Flag_of_Aruba.svg"
+
+[[flag]]
+code = "AX"
+file = "emoji_u1f1e6_1f1fd.png"
+terms = "public domain"
+note = "public domain on its page"
+page = "https://commons.wikimedia.org/wiki/File:Flag_of_%C3%85land.svg"
+
+[[flag]]
+code = "AZ"
+file = "emoji_u1f1e6_1f1ff.png"
+terms = "public domain"
+note = "public domain on its page; named in the folder's LICENSE as exempt under national law"
+page = "https://commons.wikimedia.org/wiki/File:Flag_of_Azerbaijan.svg"
+
+[[flag]]
+code = "BA"
+file = "emoji_u1f1e7_1f1e6.png"
+terms = "public domain"
+note = "public domain on its page"
+page = "https://commons.wikimedia.org/wiki/File:Flag_of_Bosnia_and_Herzegovina.svg"
+
+[[flag]]
+code = "BB"
+file = "emoji_u1f1e7_1f1e7.png"
+terms = "public domain"
+note = "public domain on its page"
+page = "https://commons.wikimedia.org/wiki/File:Flag_of_Barbados.svg"
+
+[[flag]]
+code = "BD"
+file = "emoji_u1f1e7_1f1e9.png"
+terms = "public domain"
+note = "public domain on its page"
+page = "https://commons.wikimedia.org/wiki/File:Flag_of_Bangladesh.svg"
+
+[[flag]]
+code = "BE"
+file = "emoji_u1f1e7_1f1ea.png"
+terms = "public domain"
+note = "public domain on its page"
+page = "https://commons.wikimedia.org/wiki/File:Flag_of_Belgium.svg"
+
+[[flag]]
+code = "BF"
+file = "emoji_u1f1e7_1f1eb.png"
+terms = "public domain"
+note = "public domain on its page"
+page = "https://commons.wikimedia.org/wiki/File:Flag_of_Burkina_Faso.svg"
+
+[[flag]]
+code = "BG"
+file = "emoji_u1f1e7_1f1ec.png"
+terms = "public domain"
+note = "public domain on its page"
+page = "https://commons.wikimedia.org/wiki/File:Flag_of_Bulgaria.svg"
+
+[[flag]]
+code = "BH"
+file = "emoji_u1f1e7_1f1ed.png"
+terms = "public domain"
+note = "public domain on its page"
+page = "https://commons.wikimedia.org/wiki/File:Flag_of_Bahrain.svg"
+
+[[flag]]
+code = "BI"
+file = "emoji_u1f1e7_1f1ee.png"
+terms = "public domain"
+note = "public domain on its page"
+page = "https://commons.wikimedia.org/wiki/File:Flag_of_Burundi.svg"
+
+[[flag]]
+code = "BJ"
+file = "emoji_u1f1e7_1f1ef.png"
+terms = "public domain"
+note = "public domain on its page"
+page = "https://commons.wikimedia.org/wiki/File:Flag_of_Benin.svg"
+
+[[flag]]
+code = "BL"
+file = "emoji_u1f1e7_1f1f1.png"
+terms = "public domain"
+note = "public domain on its page"
+page = "https://commons.wikimedia.org/wiki/File:Flag_of_France.svg"
+
+[[flag]]
+code = "BM"
+file = "emoji_u1f1e7_1f1f2.png"
+terms = "public domain"
+note = "public domain on its page"
+page = "https://commons.wikimedia.org/wiki/File:Flag_of_Bermuda.svg"
+
+[[flag]]
+code = "BN"
+file = "emoji_u1f1e7_1f1f3.png"
+terms = "public domain"
+note = "CC0 1.0 on its page"
+page = "https://commons.wikimedia.org/wiki/File:Flag_of_Brunei.svg"
+
+[[flag]]
+code = "BO"
+file = "emoji_u1f1e7_1f1f4.png"
+terms = "public domain"
+note = "public domain on its page"
+page = "https://commons.wikimedia.org/wiki/File:Flag_of_Bolivia.svg"
+
+[[flag]]
+code = "BQ"
+file = "emoji_u1f1e7_1f1f6.png"
+terms = "public domain"
+note = "public domain on its page"
+page = "https://commons.wikimedia.org/wiki/File:Flag_of_the_Netherlands.svg"
+
+[[flag]]
+code = "BR"
+file = "emoji_u1f1e7_1f1f7.png"
+terms = "public domain"
+note = "public domain on its page"
+page = "https://commons.wikimedia.org/wiki/File:Flag_of_Brazil.svg"
+
+[[flag]]
+code = "BS"
+file = "emoji_u1f1e7_1f1f8.png"
+terms = "public domain"
+note = "public domain on its page"
+page = "https://commons.wikimedia.org/wiki/File:Flag_of_the_Bahamas.svg"
+
+[[flag]]
+code = "BT"
+file = "emoji_u1f1e7_1f1f9.png"
+terms = "public domain"
+note = "public domain on its page"
+page = "https://commons.wikimedia.org/wiki/File:Flag_of_Bhutan.svg"
+
+[[flag]]
+code = "BV"
+file = "emoji_u1f1e7_1f1fb.png"
+terms = "public domain"
+note = "public domain on its page"
+page = "https://commons.wikimedia.org/wiki/File:Flag_of_Norway.svg"
+
+[[flag]]
+code = "BW"
+file = "emoji_u1f1e7_1f1fc.png"
+terms = "public domain"
+note = "public domain on its page"
+page = "https://commons.wikimedia.org/wiki/File:Flag_of_Botswana.svg"
+
+[[flag]]
+code = "BY"
+file = "emoji_u1f1e7_1f1fe.png"
+terms = "public domain"
+note = "public domain on its page"
+page = "https://commons.wikimedia.org/wiki/File:Flag_of_Belarus.svg"
+
+[[flag]]
+code = "BZ"
+file = "emoji_u1f1e7_1f1ff.png"
+terms = "public domain"
+note = "public domain on its page"
+page = "https://commons.wikimedia.org/wiki/File:Flag_of_Belize.svg"
+
+[[flag]]
+code = "CA"
+file = "emoji_u1f1e8_1f1e6.png"
+terms = "public domain"
+note = "public domain on its page"
+page = "https://commons.wikimedia.org/wiki/File:Flag_of_Canada.svg"
+
+[[flag]]
+code = "CC"
+file = "emoji_u1f1e8_1f1e8.png"
+terms = "public domain"
+note = "public domain on its page"
+page = "https://commons.wikimedia.org/wiki/File:Flag_of_the_Cocos_(Keeling)_Islands.svg"
+
+[[flag]]
+code = "CD"
+file = "emoji_u1f1e8_1f1e9.png"
+terms = "public domain"
+note = "public domain on its page"
+page = "https://commons.wikimedia.org/wiki/File:Flag_of_the_Democratic_Republic_of_the_Congo.svg"
+
+[[flag]]
+code = "CF"
+file = "emoji_u1f1e8_1f1eb.png"
+terms = "public domain"
+note = "public domain on its page"
+page = "https://commons.wikimedia.org/wiki/File:Flag_of_the_Central_African_Republic.svg"
+
+[[flag]]
+code = "CG"
+file = "emoji_u1f1e8_1f1ec.png"
+terms = "public domain"
+note = "public domain on its page"
+page = "https://commons.wikimedia.org/wiki/File:Flag_of_the_Republic_of_the_Congo.svg"
+
+[[flag]]
+code = "CH"
+file = "emoji_u1f1e8_1f1ed.png"
+terms = "public domain"
+note = "public domain on its page"
+page = "https://commons.wikimedia.org/wiki/File:Flag_of_Switzerland.svg"
+
+[[flag]]
+code = "CI"
+file = "emoji_u1f1e8_1f1ee.png"
+terms = "public domain"
+note = "public domain on its page"
+page = "https://commons.wikimedia.org/wiki/File:Flag_of_C%C3%B4te_d%27Ivoire.svg"
+
+[[flag]]
+code = "CK"
+file = "emoji_u1f1e8_1f1f0.png"
+terms = "public domain"
+note = "public domain on its page"
+page = "https://commons.wikimedia.org/wiki/File:Flag_of_the_Cook_Islands.svg"
+
+[[flag]]
+code = "CL"
+file = "emoji_u1f1e8_1f1f1.png"
+terms = "public domain"
+note = "public domain on its page"
+page = "https://commons.wikimedia.org/wiki/File:Flag_of_Chile.svg"
+
+[[flag]]
+code = "CM"
+file = "emoji_u1f1e8_1f1f2.png"
+terms = "public domain"
+note = "public domain on its page"
+page = "https://commons.wikimedia.org/wiki/File:Flag_of_Cameroon.svg"
+
+[[flag]]
+code = "CN"
+file = "emoji_u1f1e8_1f1f3.png"
+terms = "public domain"
+note = "public domain on its page (PD-PRC-exempt)"
+page = "https://commons.wikimedia.org/wiki/File:Flag_of_the_People%27s_Republic_of_China.svg"
+
+[[flag]]
+code = "CO"
+file = "emoji_u1f1e8_1f1f4.png"
+terms = "public domain"
+note = "public domain on its page"
+page = "https://commons.wikimedia.org/wiki/File:Flag_of_Colombia.svg"
+
+[[flag]]
+code = "CP"
+file = "emoji_u1f1e8_1f1f5.png"
+terms = "public domain"
+note = "public domain on its page"
+page = "https://commons.wikimedia.org/wiki/File:Flag_of_France.svg"
+
+[[flag]]
+code = "CQ"
+file = "emoji_u1f1e8_1f1f6.png"
+terms = "public domain"
+note = "no page of its own in html/: the folder's declaration alone"
+
+[[flag]]
+code = "CR"
+file = "emoji_u1f1e8_1f1f7.png"
+terms = "public domain"
+note = "public domain on its page"
+page = "https://commons.wikimedia.org/wiki/File:Flag_of_Costa_Rica.svg"
+
+[[flag]]
+code = "CU"
+file = "emoji_u1f1e8_1f1fa.png"
+terms = "public domain"
+note = "public domain on its page"
+page = "https://commons.wikimedia.org/wiki/File:Flag_of_Cuba.svg"
+
+[[flag]]
+code = "CV"
+file = "emoji_u1f1e8_1f1fb.png"
+terms = "public domain"
+note = "public domain on its page"
+page = "https://commons.wikimedia.org/wiki/File:Flag_of_Cape_Verde.svg"
+
+[[flag]]
+code = "CW"
+file = "emoji_u1f1e8_1f1fc.png"
+terms = "public domain"
+note = "public domain on its page"
+page = "https://commons.wikimedia.org/wiki/File:Flag_of_Cura%C3%A7ao.svg"
+
+[[flag]]
+code = "CX"
+file = "emoji_u1f1e8_1f1fd.png"
+terms = "public domain"
+note = "public domain on its page"
+page = "https://commons.wikimedia.org/wiki/File:Flag_of_Christmas_Island.svg"
+
+[[flag]]
+code = "CY"
+file = "emoji_u1f1e8_1f1fe.png"
+terms = "public domain"
+note = "public domain on its page"
+page = "https://commons.wikimedia.org/wiki/File:Flag_of_Cyprus.svg"
+
+[[flag]]
+code = "CZ"
+file = "emoji_u1f1e8_1f1ff.png"
+terms = "public domain"
+note = "public domain on its page"
+page = "https://commons.wikimedia.org/wiki/File:Flag_of_the_Czech_Republic.svg"
+
+[[flag]]
+code = "DE"
+file = "emoji_u1f1e9_1f1ea.png"
+terms = "public domain"
+note = "public domain on its page"
+page = "https://commons.wikimedia.org/wiki/File:Flag_of_Germany.svg"
+
+[[flag]]
+code = "DG"
+file = "emoji_u1f1e9_1f1ec.png"
+terms = "public domain"
+note = "CC0 1.0 on its page"
+page = "https://commons.wikimedia.org/wiki/File:Flag_of_the_British_Indian_Ocean_Territory.svg"
+
+[[flag]]
+code = "DJ"
+file = "emoji_u1f1e9_1f1ef.png"
+terms = "public domain"
+note = "CC0 1.0 on its page"
+page = "https://commons.wikimedia.org/wiki/File:Flag_of_Djibouti.svg"
+
+[[flag]]
+code = "DK"
+file = "emoji_u1f1e9_1f1f0.png"
+terms = "public domain"
+note = "public domain on its page"
+page = "https://commons.wikimedia.org/wiki/File:Flag_of_Denmark.svg"
+
+[[flag]]
+code = "DM"
+file = "emoji_u1f1e9_1f1f2.png"
+terms = "public domain"
+note = "CC0 1.0 on its page"
+page = "https://commons.wikimedia.org/wiki/File:Flag_of_Dominica.svg"
+
+[[flag]]
+code = "DO"
+file = "emoji_u1f1e9_1f1f4.png"
+terms = "public domain"
+note = "public domain on its page"
+page = "https://commons.wikimedia.org/wiki/File:Flag_of_the_Dominican_Republic.svg"
+
+[[flag]]
+code = "DZ"
+file = "emoji_u1f1e9_1f1ff.png"
+terms = "public domain"
+note = "public domain on its page"
+page = "https://commons.wikimedia.org/wiki/File:Flag_of_Algeria.svg"
+
+[[flag]]
+code = "EA"
+file = "emoji_u1f1ea_1f1e6.png"
+terms = "public domain"
+note = "CC0 1.0 on its page"
+page = "https://commons.wikimedia.org/wiki/File:Flag_of_Spain.svg"
+
+[[flag]]
+code = "EC"
+file = "emoji_u1f1ea_1f1e8.png"
+terms = "public domain"
+note = "CC0 1.0 on its page (and public domain)"
+page = "https://commons.wikimedia.org/wiki/File:Flag_of_Ecuador.svg"
+
+[[flag]]
+code = "EE"
+file = "emoji_u1f1ea_1f1ea.png"
+terms = "public domain"
+note = "public domain on its page"
+page = "https://commons.wikimedia.org/wiki/File:Flag_of_Estonia.svg"
+
+[[flag]]
+code = "EG"
+file = "emoji_u1f1ea_1f1ec.png"
+terms = "public domain"
+note = "CC0 1.0 on its page"
+page = "https://commons.wikimedia.org/wiki/File:Flag_of_Egypt.svg"
+
+[[flag]]
+code = "EH"
+file = "emoji_u1f1ea_1f1ed.png"
+terms = "public domain"
+note = "public domain on its page"
+page = "https://commons.wikimedia.org/wiki/File:Flag_of_the_Sahrawi_Arab_Democratic_Republic.svg"
+
+[[flag]]
+code = "ER"
+file = "emoji_u1f1ea_1f1f7.png"
+terms = "public domain"
+note = "CC0 1.0 on its page"
+page = "https://commons.wikimedia.org/wiki/File:Flag_of_Eritrea.svg"
+
+[[flag]]
+code = "ES"
+file = "emoji_u1f1ea_1f1f8.png"
+terms = "public domain"
+note = "CC0 1.0 on its page"
+page = "https://commons.wikimedia.org/wiki/File:Flag_of_Spain.svg"
+
+[[flag]]
+code = "ET"
+file = "emoji_u1f1ea_1f1f9.png"
+terms = "public domain"
+note = "public domain on its page"
+page = "https://commons.wikimedia.org/wiki/File:Flag_of_Ethiopia.svg"
+
+[[flag]]
+code = "EU"
+file = "emoji_u1f1ea_1f1fa.png"
+terms = "public domain"
+note = "public domain on its page"
+page = "https://commons.wikimedia.org/wiki/File:Flag_of_Europe.svg"
+
+[[flag]]
+code = "FI"
+file = "emoji_u1f1eb_1f1ee.png"
+terms = "public domain"
+note = "public domain on its page"
+page = "https://commons.wikimedia.org/wiki/File:Flag_of_Finland.svg"
+
+[[flag]]
+code = "FJ"
+file = "emoji_u1f1eb_1f1ef.png"
+terms = "public domain"
+note = "CC0 1.0 on its page"
+page = "https://commons.wikimedia.org/wiki/File:Flag_of_Fiji.svg"
+
+[[flag]]
+code = "FK"
+file = "emoji_u1f1eb_1f1f0.png"
+terms = "public domain"
+note = "CC0 1.0 on its page"
+page = "https://commons.wikimedia.org/wiki/File:Flag_of_the_Falkland_Islands.svg"
+
+[[flag]]
+code = "FM"
+file = "emoji_u1f1eb_1f1f2.png"
+terms = "public domain"
+note = "public domain on its page"
+page = "https://commons.wikimedia.org/wiki/File:Flag_of_the_Federated_States_of_Micronesia.svg"
+
+[[flag]]
+code = "FO"
+file = "emoji_u1f1eb_1f1f4.png"
+terms = "public domain"
+note = "public domain on its page"
+page = "https://commons.wikimedia.org/wiki/File:Flag_of_the_Faroe_Islands.svg"
+
+[[flag]]
+code = "FR"
+file = "emoji_u1f1eb_1f1f7.png"
+terms = "public domain"
+note = "public domain on its page"
+page = "https://commons.wikimedia.org/wiki/File:Flag_of_France.svg"
+
+[[flag]]
+code = "GA"
+file = "emoji_u1f1ec_1f1e6.png"
+terms = "public domain"
+note = "public domain on its page"
+page = "https://commons.wikimedia.org/wiki/File:Flag_of_Gabon.svg"
+
+[[flag]]
+code = "GB"
+file = "emoji_u1f1ec_1f1e7.png"
+terms = "public domain"
+note = "public domain on its page (PD-1923)"
+page = "https://commons.wikimedia.org/wiki/File:Flag_of_the_United_Kingdom.svg"
+
+[[flag]]
+code = "GD"
+file = "emoji_u1f1ec_1f1e9.png"
+terms = "public domain"
+note = "public domain on its page"
+page = "https://commons.wikimedia.org/wiki/File:Flag_of_Grenada.svg"
+
+[[flag]]
+code = "GE"
+file = "emoji_u1f1ec_1f1ea.png"
+terms = "public domain"
+note = "public domain on its page"
+page = "https://commons.wikimedia.org/wiki/File:Flag_of_Georgia.svg"
+
+[[flag]]
+code = "GF"
+file = "emoji_u1f1ec_1f1eb.png"
+terms = "public domain"
+note = "public domain on its page"
+page = "https://commons.wikimedia.org/wiki/File:Flag_of_French_Guiana.svg"
+
+[[flag]]
+code = "GG"
+file = "emoji_u1f1ec_1f1ec.png"
+terms = "public domain"
+note = "CC0 1.0 on its page"
+page = "https://commons.wikimedia.org/wiki/File:Flag_of_Guernsey.svg"
+
+[[flag]]
+code = "GH"
+file = "emoji_u1f1ec_1f1ed.png"
+terms = "public domain"
+note = "public domain on its page"
+page = "https://commons.wikimedia.org/wiki/File:Flag_of_Ghana.svg"
+
+[[flag]]
+code = "GI"
+file = "emoji_u1f1ec_1f1ee.png"
+terms = "public domain"
+note = "public domain on its page"
+page = "https://commons.wikimedia.org/wiki/File:Flag_of_Gibraltar.svg"
+
+[[flag]]
+code = "GL"
+file = "emoji_u1f1ec_1f1f1.png"
+terms = "public domain"
+note = "public domain on its page"
+page = "https://commons.wikimedia.org/wiki/File:Flag_of_Greenland.svg"
+
+[[flag]]
+code = "GM"
+file = "emoji_u1f1ec_1f1f2.png"
+terms = "public domain"
+note = "public domain on its page"
+page = "https://commons.wikimedia.org/wiki/File:Flag_of_The_Gambia.svg"
+
+[[flag]]
+code = "GN"
+file = "emoji_u1f1ec_1f1f3.png"
+terms = "public domain"
+note = "public domain on its page"
+page = "https://commons.wikimedia.org/wiki/File:Flag_of_Guinea.svg"
+
+[[flag]]
+code = "GP"
+file = "emoji_u1f1ec_1f1f5.png"
+terms = "public domain"
+note = "public domain on its page"
+page = "https://commons.wikimedia.org/wiki/File:Flag_of_Guadeloupe_(local).svg"
+
+[[flag]]
+code = "GQ"
+file = "emoji_u1f1ec_1f1f6.png"
+terms = "public domain"
+note = "CC0 1.0 on its page"
+page = "https://commons.wikimedia.org/wiki/File:Flag_of_Equatorial_Guinea.svg"
+
+[[flag]]
+code = "GR"
+file = "emoji_u1f1ec_1f1f7.png"
+terms = "public domain"
+note = "public domain on its page"
+page = "https://commons.wikimedia.org/wiki/File:Flag_of_Greece.svg"
+
+[[flag]]
+code = "GS"
+file = "emoji_u1f1ec_1f1f8.png"
+terms = "public domain"
+note = "CC0 1.0 on its page"
+page = "https://commons.wikimedia.org/wiki/File:Flag_of_South_Georgia_and_the_South_Sandwich_Islands.svg"
+
+[[flag]]
+code = "GT"
+file = "emoji_u1f1ec_1f1f9.png"
+terms = "public domain"
+note = "public domain on its page"
+page = "https://commons.wikimedia.org/wiki/File:Flag_of_Guatemala.svg"
+
+[[flag]]
+code = "GU"
+file = "emoji_u1f1ec_1f1fa.png"
+terms = "public domain"
+note = "public domain on its page"
+page = "https://commons.wikimedia.org/wiki/File:Flag_of_Guam.svg"
+
+[[flag]]
+code = "GW"
+file = "emoji_u1f1ec_1f1fc.png"
+terms = "public domain"
+note = "public domain on its page"
+page = "https://commons.wikimedia.org/wiki/File:Flag_of_Guinea-Bissau.svg"
+
+[[flag]]
+code = "GY"
+file = "emoji_u1f1ec_1f1fe.png"
+terms = "public domain"
+note = "public domain on its page"
+page = "https://commons.wikimedia.org/wiki/File:Flag_of_Guyana.svg"
+
+[[flag]]
+code = "HK"
+file = "emoji_u1f1ed_1f1f0.png"
+terms = "public domain"
+note = "public domain on its page (PD-PRC-exempt)"
+page = "https://commons.wikimedia.org/wiki/File:Flag_of_Hong_Kong.svg"
+
+[[flag]]
+code = "HM"
+file = "emoji_u1f1ed_1f1f2.png"
+terms = "public domain"
+note = "public domain on its page"
+page = "https://commons.wikimedia.org/wiki/File:Flag_of_Australia.svg"
+
+[[flag]]
+code = "HN"
+file = "emoji_u1f1ed_1f1f3.png"
+terms = "public domain"
+note = "public domain on its page"
+page = "https://commons.wikimedia.org/wiki/File:Flag_of_Honduras.svg"
+
+[[flag]]
+code = "HR"
+file = "emoji_u1f1ed_1f1f7.png"
+terms = "public domain"
+note = "CC0 1.0 on its page (and public domain)"
+page = "https://commons.wikimedia.org/wiki/File:Flag_of_Croatia.svg"
+
+[[flag]]
+code = "HT"
+file = "emoji_u1f1ed_1f1f9.png"
+terms = "public domain"
+note = "public domain on its page"
+page = "https://commons.wikimedia.org/wiki/File:Flag_of_Haiti.svg"
+
+[[flag]]
+code = "HU"
+file = "emoji_u1f1ed_1f1fa.png"
+terms = "public domain"
+note = "public domain on its page"
+page = "https://commons.wikimedia.org/wiki/File:Flag_of_Hungary.svg"
+
+[[flag]]
+code = "IC"
+file = "emoji_u1f1ee_1f1e8.png"
+terms = "public domain"
+note = "public domain on its page"
+page = "https://commons.wikimedia.org/wiki/File:Flag_of_the_Canary_Islands_(simple).svg"
+
+[[flag]]
+code = "ID"
+file = "emoji_u1f1ee_1f1e9.png"
+terms = "public domain"
+note = "public domain on its page"
+page = "https://commons.wikimedia.org/wiki/File:Flag_of_Indonesia.svg"
+
+[[flag]]
+code = "IE"
+file = "emoji_u1f1ee_1f1ea.png"
+terms = "public domain"
+note = "public domain on its page"
+page = "https://commons.wikimedia.org/wiki/File:Flag_of_Ireland.svg"
+
+[[flag]]
+code = "IL"
+file = "emoji_u1f1ee_1f1f1.png"
+terms = "public domain"
+note = "public domain on its page"
+page = "https://commons.wikimedia.org/wiki/File:Flag_of_Israel.svg"
+
+[[flag]]
+code = "IM"
+file = "emoji_u1f1ee_1f1f2.png"
+terms = "public domain"
+note = "CC0 1.0 on its page"
+page = "https://commons.wikimedia.org/wiki/File:Flag_of_the_Isle_of_Man.svg"
+
+[[flag]]
+code = "IN"
+file = "emoji_u1f1ee_1f1f3.png"
+terms = "public domain"
+note = "public domain on its page"
+page = "https://commons.wikimedia.org/wiki/File:Flag_of_India.svg"
+
+[[flag]]
+code = "IO"
+file = "emoji_u1f1ee_1f1f4.png"
+terms = "public domain"
+note = "CC0 1.0 on its page"
+page = "https://commons.wikimedia.org/wiki/File:Flag_of_the_British_Indian_Ocean_Territory.svg"
+
+[[flag]]
+code = "IQ"
+file = "emoji_u1f1ee_1f1f6.png"
+terms = "public domain"
+note = "public domain on its page"
+page = "https://commons.wikimedia.org/wiki/File:Flag_of_Iraq.svg"
+
+[[flag]]
+code = "IR"
+file = "emoji_u1f1ee_1f1f7.png"
+terms = "public domain"
+note = "public domain on its page"
+page = "https://commons.wikimedia.org/wiki/File:Flag_of_Iran.svg"
+
+[[flag]]
+code = "IS"
+file = "emoji_u1f1ee_1f1f8.png"
+terms = "public domain"
+note = "public domain on its page"
+page = "https://commons.wikimedia.org/wiki/File:Flag_of_Iceland.svg"
+
+[[flag]]
+code = "IT"
+file = "emoji_u1f1ee_1f1f9.png"
+terms = "public domain"
+note = "public domain on its page"
+page = "https://commons.wikimedia.org/wiki/File:Flag_of_Italy.svg"
+
+[[flag]]
+code = "JE"
+file = "emoji_u1f1ef_1f1ea.png"
+terms = "public domain"
+note = "public domain on its page; named in the folder's LICENSE as exempt under national law"
+page = "https://commons.wikimedia.org/wiki/File:Flag_of_Jersey.svg"
+
+[[flag]]
+code = "JM"
+file = "emoji_u1f1ef_1f1f2.png"
+terms = "public domain"
+note = "public domain on its page"
+page = "https://commons.wikimedia.org/wiki/File:Flag_of_Jamaica.svg"
+
+[[flag]]
+code = "JO"
+file = "emoji_u1f1ef_1f1f4.png"
+terms = "public domain"
+note = "public domain on its page"
+page = "https://commons.wikimedia.org/wiki/File:Flag_of_Jordan.svg"
+
+[[flag]]
+code = "JP"
+file = "emoji_u1f1ef_1f1f5.png"
+terms = "public domain"
+note = "public domain on its page"
+page = "https://commons.wikimedia.org/wiki/File:Flag_of_Japan.svg"
+
+[[flag]]
+code = "KE"
+file = "emoji_u1f1f0_1f1ea.png"
+terms = "public domain"
+note = "public domain on its page"
+page = "https://commons.wikimedia.org/wiki/File:Flag_of_Kenya.svg"
+
+[[flag]]
+code = "KG"
+file = "emoji_u1f1f0_1f1ec.png"
+terms = "public domain"
+note = "public domain on its page; named in the folder's LICENSE as exempt under national law"
+page = "https://commons.wikimedia.org/wiki/File:Flag_of_Kyrgyzstan.svg"
+
+[[flag]]
+code = "KH"
+file = "emoji_u1f1f0_1f1ed.png"
+terms = "public domain"
+note = "CC0 1.0 on its page"
+page = "https://commons.wikimedia.org/wiki/File:Flag_of_Cambodia.svg"
+
+[[flag]]
+code = "KI"
+file = "emoji_u1f1f0_1f1ee.png"
+terms = "public domain"
+note = "public domain on its page"
+page = "https://commons.wikimedia.org/wiki/File:Flag_of_Kiribati.svg"
+
+[[flag]]
+code = "KM"
+file = "emoji_u1f1f0_1f1f2.png"
+terms = "public domain"
+note = "public domain on its page"
+page = "https://commons.wikimedia.org/wiki/File:Flag_of_the_Comoros.svg"
+
+[[flag]]
+code = "KN"
+file = "emoji_u1f1f0_1f1f3.png"
+terms = "public domain"
+note = "public domain on its page"
+page = "https://commons.wikimedia.org/wiki/File:Flag_of_Saint_Kitts_and_Nevis.svg"
+
+[[flag]]
+code = "KP"
+file = "emoji_u1f1f0_1f1f5.png"
+terms = "public domain"
+note = "public domain on its page"
+page = "https://commons.wikimedia.org/wiki/File:Flag_of_North_Korea.svg"
+
+[[flag]]
+code = "KR"
+file = "emoji_u1f1f0_1f1f7.png"
+terms = "public domain"
+note = "public domain on its page"
+page = "https://commons.wikimedia.org/wiki/File:Flag_of_South_Korea.svg"
+
+[[flag]]
+code = "KW"
+file = "emoji_u1f1f0_1f1fc.png"
+terms = "public domain"
+note = "public domain on its page"
+page = "https://commons.wikimedia.org/wiki/File:Flag_of_Kuwait.svg"
+
+[[flag]]
+code = "KY"
+file = "emoji_u1f1f0_1f1fe.png"
+terms = "public domain"
+note = "public domain on its page"
+page = "https://commons.wikimedia.org/wiki/File:Flag_of_the_Cayman_Islands.svg"
+
+[[flag]]
+code = "KZ"
+file = "emoji_u1f1f0_1f1ff.png"
+terms = "public domain"
+note = "public domain on its page; named in the folder's LICENSE as exempt under national law"
+page = "https://commons.wikimedia.org/wiki/File:Flag_of_Kazakhstan.svg"
+
+[[flag]]
+code = "LA"
+file = "emoji_u1f1f1_1f1e6.png"
+terms = "public domain"
+note = "public domain on its page"
+page = "https://commons.wikimedia.org/wiki/File:Flag_of_Laos.svg"
+
+[[flag]]
+code = "LB"
+file = "emoji_u1f1f1_1f1e7.png"
+terms = "public domain"
+note = "public domain on its page"
+page = "https://commons.wikimedia.org/wiki/File:Flag_of_Lebanon.svg"
+
+[[flag]]
+code = "LC"
+file = "emoji_u1f1f1_1f1e8.png"
+terms = "public domain"
+note = "public domain on its page"
+page = "https://commons.wikimedia.org/wiki/File:Flag_of_Saint_Lucia.svg"
+
+[[flag]]
+code = "LI"
+file = "emoji_u1f1f1_1f1ee.png"
+terms = "public domain"
+note = "public domain on its page"
+page = "https://commons.wikimedia.org/wiki/File:Flag_of_Liechtenstein.svg"
+
+[[flag]]
+code = "LK"
+file = "emoji_u1f1f1_1f1f0.png"
+terms = "public domain"
+note = "public domain on its page"
+page = "https://commons.wikimedia.org/wiki/File:Flag_of_Sri_Lanka.svg"
+
+[[flag]]
+code = "LR"
+file = "emoji_u1f1f1_1f1f7.png"
+terms = "public domain"
+note = "public domain on its page"
+page = "https://commons.wikimedia.org/wiki/File:Flag_of_Liberia.svg"
+
+[[flag]]
+code = "LS"
+file = "emoji_u1f1f1_1f1f8.png"
+terms = "public domain"
+note = "public domain on its page"
+page = "https://commons.wikimedia.org/wiki/File:Flag_of_Lesotho.svg"
+
+[[flag]]
+code = "LT"
+file = "emoji_u1f1f1_1f1f9.png"
+terms = "public domain"
+note = "public domain on its page"
+page = "https://commons.wikimedia.org/wiki/File:Flag_of_Lithuania.svg"
+
+[[flag]]
+code = "LU"
+file = "emoji_u1f1f1_1f1fa.png"
+terms = "public domain"
+note = "public domain on its page"
+page = "https://commons.wikimedia.org/wiki/File:Flag_of_Luxembourg.svg"
+
+[[flag]]
+code = "LV"
+file = "emoji_u1f1f1_1f1fb.png"
+terms = "public domain"
+note = "public domain on its page"
+page = "https://commons.wikimedia.org/wiki/File:Flag_of_Latvia.svg"
+
+[[flag]]
+code = "LY"
+file = "emoji_u1f1f1_1f1fe.png"
+terms = "public domain"
+note = "public domain on its page"
+page = "https://commons.wikimedia.org/wiki/File:Flag_of_Libya.svg"
+
+[[flag]]
+code = "MA"
+file = "emoji_u1f1f2_1f1e6.png"
+terms = "public domain"
+note = "public domain on its page"
+page = "https://commons.wikimedia.org/wiki/File:Flag_of_Morocco.svg"
+
+[[flag]]
+code = "MC"
+file = "emoji_u1f1f2_1f1e8.png"
+terms = "public domain"
+note = "public domain on its page"
+page = "https://commons.wikimedia.org/wiki/File:Flag_of_Monaco.svg"
+
+[[flag]]
+code = "MD"
+file = "emoji_u1f1f2_1f1e9.png"
+terms = "public domain"
+note = "public domain on its page; named in the folder's LICENSE as exempt under national law"
+page = "https://commons.wikimedia.org/wiki/File:Flag_of_Moldova.svg"
+
+[[flag]]
+code = "ME"
+file = "emoji_u1f1f2_1f1ea.png"
+terms = "public domain"
+note = "public domain on its page"
+page = "https://commons.wikimedia.org/wiki/File:Flag_of_Montenegro.svg"
+
+[[flag]]
+code = "MF"
+file = "emoji_u1f1f2_1f1eb.png"
+terms = "public domain"
+note = "public domain on its page"
+page = "https://commons.wikimedia.org/wiki/File:Flag_of_France.svg"
+
+[[flag]]
+code = "MG"
+file = "emoji_u1f1f2_1f1ec.png"
+terms = "public domain"
+note = "public domain on its page"
+page = "https://commons.wikimedia.org/wiki/File:Flag_of_Madagascar.svg"
+
+[[flag]]
+code = "MH"
+file = "emoji_u1f1f2_1f1ed.png"
+terms = "public domain"
+note = "public domain on its page"
+page = "https://commons.wikimedia.org/wiki/File:Flag_of_the_Marshall_Islands.svg"
+
+[[flag]]
+code = "MK"
+file = "emoji_u1f1f2_1f1f0.png"
+terms = "public domain"
+note = "public domain on its page"
+page = "https://commons.wikimedia.org/wiki/File:Flag_of_Macedonia.svg"
+
+[[flag]]
+code = "ML"
+file = "emoji_u1f1f2_1f1f1.png"
+terms = "public domain"
+note = "public domain on its page"
+page = "https://commons.wikimedia.org/wiki/File:Flag_of_Mali.svg"
+
+[[flag]]
+code = "MM"
+file = "emoji_u1f1f2_1f1f2.png"
+terms = "public domain"
+note = "CC0 1.0 on its page"
+page = "https://commons.wikimedia.org/wiki/File:Flag_of_Myanmar.svg"
+
+[[flag]]
+code = "MN"
+file = "emoji_u1f1f2_1f1f3.png"
+terms = "public domain"
+note = "public domain on its page"
+page = "https://commons.wikimedia.org/wiki/File:Flag_of_Mongolia.svg"
+
+[[flag]]
+code = "MO"
+file = "emoji_u1f1f2_1f1f4.png"
+terms = "public domain"
+note = "public domain on its page (PD-PRC-exempt)"
+page = "https://commons.wikimedia.org/wiki/File:Flag_of_Macau.svg"
+
+[[flag]]
+code = "MP"
+file = "emoji_u1f1f2_1f1f5.png"
+terms = "public domain"
+note = "CC0 1.0 on its page"
+page = "https://commons.wikimedia.org/wiki/File:Flag_of_the_Northern_Mariana_Islands.svg"
+
+[[flag]]
+code = "MQ"
+file = "emoji_u1f1f2_1f1f6.png"
+terms = "public domain"
+note = "no page of its own in html/: the folder's declaration alone"
+
+[[flag]]
+code = "MR"
+file = "emoji_u1f1f2_1f1f7.png"
+terms = "CC-BY-SA-4.0"
+note = "CC BY-SA 4.0 alone on its page"
+page = "https://commons.wikimedia.org/wiki/File:Flag_of_Mauritania.svg"
+credit = "todobanderas.com, as its Wikimedia Commons page names the author (uploaded by Zscout370, August 2017)"
+
+[[flag]]
+code = "MS"
+file = "emoji_u1f1f2_1f1f8.png"
+terms = "public domain"
+note = "CC0 1.0 on its page"
+page = "https://commons.wikimedia.org/wiki/File:Flag_of_Montserrat.svg"
+
+[[flag]]
+code = "MT"
+file = "emoji_u1f1f2_1f1f9.png"
+terms = "public domain"
+note = "CC0 1.0 on its page"
+page = "https://commons.wikimedia.org/wiki/File:Flag_of_Malta.svg"
+
+[[flag]]
+code = "MU"
+file = "emoji_u1f1f2_1f1fa.png"
+terms = "public domain"
+note = "public domain on its page"
+page = "https://commons.wikimedia.org/wiki/File:Flag_of_Mauritius.svg"
+
+[[flag]]
+code = "MV"
+file = "emoji_u1f1f2_1f1fb.png"
+terms = "public domain"
+note = "public domain on its page"
+page = "https://commons.wikimedia.org/wiki/File:Flag_of_Maldives.svg"
+
+[[flag]]
+code = "MW"
+file = "emoji_u1f1f2_1f1fc.png"
+terms = "public domain"
+note = "public domain on its page"
+page = "https://commons.wikimedia.org/wiki/File:Flag_of_Malawi.svg"
+
+[[flag]]
+code = "MX"
+file = "emoji_u1f1f2_1f1fd.png"
+terms = "public domain"
+note = "public domain on its page; named in the folder's LICENSE as exempt under national law"
+page = "https://commons.wikimedia.org/wiki/File:Flag_of_Mexico.svg"
+
+[[flag]]
+code = "MY"
+file = "emoji_u1f1f2_1f1fe.png"
+terms = "public domain"
+note = "public domain on its page; named in the folder's LICENSE as exempt under national law"
+page = "https://commons.wikimedia.org/wiki/File:Flag_of_Malaysia.svg"
+
+[[flag]]
+code = "MZ"
+file = "emoji_u1f1f2_1f1ff.png"
+terms = "public domain"
+note = "CC0 1.0 on its page"
+page = "https://commons.wikimedia.org/wiki/File:Flag_of_Mozambique.svg"
+
+[[flag]]
+code = "NA"
+file = "emoji_u1f1f3_1f1e6.png"
+terms = "public domain"
+note = "public domain on its page"
+page = "https://commons.wikimedia.org/wiki/File:Flag_of_Namibia.svg"
+
+[[flag]]
+code = "NC"
+file = "emoji_u1f1f3_1f1e8.png"
+terms = "public domain"
+note = "public domain on its page"
+page = "https://commons.wikimedia.org/wiki/File:Flag_of_FLNKS.svg"
+
+[[flag]]
+code = "NE"
+file = "emoji_u1f1f3_1f1ea.png"
+terms = "public domain"
+note = "public domain on its page"
+page = "https://commons.wikimedia.org/wiki/File:Flag_of_Niger.svg"
+
+[[flag]]
+code = "NF"
+file = "emoji_u1f1f3_1f1eb.png"
+terms = "public domain"
+note = "CC0 1.0 on its page"
+page = "https://commons.wikimedia.org/wiki/File:Flag_of_Norfolk_Island.svg"
+
+[[flag]]
+code = "NG"
+file = "emoji_u1f1f3_1f1ec.png"
+terms = "public domain"
+note = "public domain on its page"
+page = "https://commons.wikimedia.org/wiki/File:Flag_of_Nigeria.svg"
+
+[[flag]]
+code = "NI"
+file = "emoji_u1f1f3_1f1ee.png"
+terms = "public domain"
+note = "public domain on its page"
+page = "https://commons.wikimedia.org/wiki/File:Flag_of_Nicaragua.svg"
+
+[[flag]]
+code = "NL"
+file = "emoji_u1f1f3_1f1f1.png"
+terms = "public domain"
+note = "public domain on its page"
+page = "https://commons.wikimedia.org/wiki/File:Flag_of_the_Netherlands.svg"
+
+[[flag]]
+code = "NO"
+file = "emoji_u1f1f3_1f1f4.png"
+terms = "public domain"
+note = "public domain on its page"
+page = "https://commons.wikimedia.org/wiki/File:Flag_of_Norway.svg"
+
+[[flag]]
+code = "NP"
+file = "emoji_u1f1f3_1f1f5.png"
+terms = "public domain"
+note = "public domain on its page"
+page = "https://commons.wikimedia.org/wiki/File:Flag_of_Nepal.svg"
+
+[[flag]]
+code = "NR"
+file = "emoji_u1f1f3_1f1f7.png"
+terms = "public domain"
+note = "public domain on its page"
+page = "https://commons.wikimedia.org/wiki/File:Flag_of_Nauru.svg"
+
+[[flag]]
+code = "NU"
+file = "emoji_u1f1f3_1f1fa.png"
+terms = "public domain"
+note = "public domain on its page"
+page = "https://commons.wikimedia.org/wiki/File:Flag_of_Niue.svg"
+
+[[flag]]
+code = "NZ"
+file = "emoji_u1f1f3_1f1ff.png"
+terms = "public domain"
+note = "public domain on its page"
+page = "https://commons.wikimedia.org/wiki/File:Flag_of_New_Zealand.svg"
+
+[[flag]]
+code = "OM"
+file = "emoji_u1f1f4_1f1f2.png"
+terms = "public domain"
+note = "CC0 1.0 on its page"
+page = "https://commons.wikimedia.org/wiki/File:Flag_of_Oman.svg"
+
+[[flag]]
+code = "PA"
+file = "emoji_u1f1f5_1f1e6.png"
+terms = "public domain"
+note = "public domain on its page"
+page = "https://commons.wikimedia.org/wiki/File:Flag_of_Panama.svg"
+
+[[flag]]
+code = "PE"
+file = "emoji_u1f1f5_1f1ea.png"
+terms = "public domain"
+note = "public domain on its page"
+page = "https://commons.wikimedia.org/wiki/File:Flag_of_Peru.svg"
+
+[[flag]]
+code = "PF"
+file = "emoji_u1f1f5_1f1eb.png"
+terms = "public domain"
+note = "CC0 1.0 on its page"
+page = "https://commons.wikimedia.org/wiki/File:Flag_of_French_Polynesia.svg"
+
+[[flag]]
+code = "PG"
+file = "emoji_u1f1f5_1f1ec.png"
+terms = "public domain"
+note = "public domain on its page"
+page = "https://commons.wikimedia.org/wiki/File:Flag_of_Papua_New_Guinea.svg"
+
+[[flag]]
+code = "PH"
+file = "emoji_u1f1f5_1f1ed.png"
+terms = "public domain"
+note = "public domain on its page"
+page = "https://commons.wikimedia.org/wiki/File:Flag_of_the_Philippines.svg"
+
+[[flag]]
+code = "PK"
+file = "emoji_u1f1f5_1f1f0.png"
+terms = "public domain"
+note = "public domain on its page"
+page = "https://commons.wikimedia.org/wiki/File:Flag_of_Pakistan.svg"
+
+[[flag]]
+code = "PL"
+file = "emoji_u1f1f5_1f1f1.png"
+terms = "public domain"
+note = "public domain on its page"
+page = "https://commons.wikimedia.org/wiki/File:Flag_of_Poland.svg"
+
+[[flag]]
+code = "PM"
+file = "emoji_u1f1f5_1f1f2.png"
+terms = "public domain"
+note = "public domain on its page"
+page = "https://commons.wikimedia.org/wiki/File:Flag_of_Saint-Pierre_and_Miquelon.svg"
+
+[[flag]]
+code = "PN"
+file = "emoji_u1f1f5_1f1f3.png"
+terms = "public domain"
+note = "public domain on its page"
+page = "https://commons.wikimedia.org/wiki/File:Flag_of_the_Pitcairn_Islands.svg"
+
+[[flag]]
+code = "PR"
+file = "emoji_u1f1f5_1f1f7.png"
+terms = "public domain"
+note = "public domain on its page"
+page = "https://commons.wikimedia.org/wiki/File:Flag_of_Puerto_Rico.svg"
+
+[[flag]]
+code = "PS"
+file = "emoji_u1f1f5_1f1f8.png"
+terms = "public domain"
+note = "public domain on its page"
+page = "https://commons.wikimedia.org/wiki/File:Flag_of_Palestine.svg"
+
+[[flag]]
+code = "PT"
+file = "emoji_u1f1f5_1f1f9.png"
+terms = "public domain"
+note = "public domain on its page (PD-1923)"
+page = "https://commons.wikimedia.org/wiki/File:Flag_of_Portugal.svg"
+
+[[flag]]
+code = "PW"
+file = "emoji_u1f1f5_1f1fc.png"
+terms = "public domain"
+note = "public domain on its page"
+page = "https://commons.wikimedia.org/wiki/File:Flag_of_Palau.svg"
+
+[[flag]]
+code = "PY"
+file = "emoji_u1f1f5_1f1fe.png"
+terms = "public domain"
+note = "CC0 1.0 on its page"
+page = "https://commons.wikimedia.org/wiki/File:Flag_of_Paraguay.svg"
+
+[[flag]]
+code = "QA"
+file = "emoji_u1f1f6_1f1e6.png"
+terms = "public domain"
+note = "public domain on its page"
+page = "https://commons.wikimedia.org/wiki/File:Flag_of_Qatar.svg"
+
+[[flag]]
+code = "RE"
+file = "emoji_u1f1f7_1f1ea.png"
+terms = "public domain"
+note = "public domain on its page"
+page = "https://commons.wikimedia.org/wiki/File:Flag_of_R%C3%A9union.svg"
+
+[[flag]]
+code = "RO"
+file = "emoji_u1f1f7_1f1f4.png"
+terms = "public domain"
+note = "public domain on its page"
+page = "https://commons.wikimedia.org/wiki/File:Flag_of_Romania.svg"
+
+[[flag]]
+code = "RS"
+file = "emoji_u1f1f7_1f1f8.png"
+terms = "public domain"
+note = "public domain on its page; named in the folder's LICENSE as exempt under national law"
+page = "https://commons.wikimedia.org/wiki/File:Flag_of_Serbia.svg"
+
+[[flag]]
+code = "RU"
+file = "emoji_u1f1f7_1f1fa.png"
+terms = "public domain"
+note = "public domain on its page"
+page = "https://commons.wikimedia.org/wiki/File:Flag_of_Russia.svg"
+
+[[flag]]
+code = "RW"
+file = "emoji_u1f1f7_1f1fc.png"
+terms = "public domain"
+note = "public domain on its page"
+page = "https://commons.wikimedia.org/wiki/File:Flag_of_Rwanda.svg"
+
+[[flag]]
+code = "SA"
+file = "emoji_u1f1f8_1f1e6.png"
+terms = "public domain"
+note = "CC0 1.0 on its page"
+page = "https://commons.wikimedia.org/wiki/File:Flag_of_Saudi_Arabia.svg"
+
+[[flag]]
+code = "SB"
+file = "emoji_u1f1f8_1f1e7.png"
+terms = "public domain"
+note = "public domain on its page"
+page = "https://commons.wikimedia.org/wiki/File:Flag_of_the_Solomon_Islands.svg"
+
+[[flag]]
+code = "SC"
+file = "emoji_u1f1f8_1f1e8.png"
+terms = "public domain"
+note = "public domain on its page"
+page = "https://commons.wikimedia.org/wiki/File:Flag_of_Seychelles.svg"
+
+[[flag]]
+code = "SD"
+file = "emoji_u1f1f8_1f1e9.png"
+terms = "public domain"
+note = "public domain on its page"
+page = "https://commons.wikimedia.org/wiki/File:Flag_of_Sudan.svg"
+
+[[flag]]
+code = "SE"
+file = "emoji_u1f1f8_1f1ea.png"
+terms = "public domain"
+note = "public domain on its page"
+page = "https://commons.wikimedia.org/wiki/File:Flag_of_Sweden.svg"
+
+[[flag]]
+code = "SG"
+file = "emoji_u1f1f8_1f1ec.png"
+terms = "public domain"
+note = "public domain on its page"
+page = "https://commons.wikimedia.org/wiki/File:Flag_of_Singapore.svg"
+
+[[flag]]
+code = "SH"
+file = "emoji_u1f1f8_1f1ed.png"
+terms = "public domain"
+note = "public domain on its page"
+page = "https://commons.wikimedia.org/wiki/File:Flag_of_Saint_Helena.svg"
+
+[[flag]]
+code = "SI"
+file = "emoji_u1f1f8_1f1ee.png"
+terms = "public domain"
+note = "public domain on its page"
+page = "https://commons.wikimedia.org/wiki/File:Flag_of_Slovenia.svg"
+
+[[flag]]
+code = "SJ"
+file = "emoji_u1f1f8_1f1ef.png"
+terms = "public domain"
+note = "public domain on its page"
+page = "https://commons.wikimedia.org/wiki/File:Flag_of_Norway.svg"
+
+[[flag]]
+code = "SK"
+file = "emoji_u1f1f8_1f1f0.png"
+terms = "public domain"
+note = "public domain on its page"
+page = "https://commons.wikimedia.org/wiki/File:Flag_of_Slovakia.svg"
+
+[[flag]]
+code = "SL"
+file = "emoji_u1f1f8_1f1f1.png"
+terms = "public domain"
+note = "public domain on its page"
+page = "https://commons.wikimedia.org/wiki/File:Flag_of_Sierra_Leone.svg"
+
+[[flag]]
+code = "SM"
+file = "emoji_u1f1f8_1f1f2.png"
+terms = "public domain"
+note = "public domain on its page"
+page = "https://commons.wikimedia.org/wiki/File:Flag_of_San_Marino.svg"
+
+[[flag]]
+code = "SN"
+file = "emoji_u1f1f8_1f1f3.png"
+terms = "public domain"
+note = "public domain on its page"
+page = "https://commons.wikimedia.org/wiki/File:Flag_of_Senegal.svg"
+
+[[flag]]
+code = "SO"
+file = "emoji_u1f1f8_1f1f4.png"
+terms = "public domain"
+note = "public domain on its page"
+page = "https://commons.wikimedia.org/wiki/File:Flag_of_Somalia.svg"
+
+[[flag]]
+code = "SR"
+file = "emoji_u1f1f8_1f1f7.png"
+terms = "public domain"
+note = "public domain on its page"
+page = "https://commons.wikimedia.org/wiki/File:Flag_of_Suriname.svg"
+
+[[flag]]
+code = "SS"
+file = "emoji_u1f1f8_1f1f8.png"
+terms = "public domain"
+note = "public domain on its page"
+page = "https://commons.wikimedia.org/wiki/File:Flag_of_South_Sudan.svg"
+
+[[flag]]
+code = "ST"
+file = "emoji_u1f1f8_1f1f9.png"
+terms = "public domain"
+note = "public domain on its page"
+page = "https://commons.wikimedia.org/wiki/File:Flag_of_Sao_Tome_and_Principe.svg"
+
+[[flag]]
+code = "SV"
+file = "emoji_u1f1f8_1f1fb.png"
+terms = "public domain"
+note = "public domain on its page"
+page = "https://commons.wikimedia.org/wiki/File:Flag_of_El_Salvador.svg"
+
+[[flag]]
+code = "SX"
+file = "emoji_u1f1f8_1f1fd.png"
+terms = "public domain"
+note = "public domain on its page"
+page = "https://commons.wikimedia.org/wiki/File:Flag_of_Sint_Maarten.svg"
+
+[[flag]]
+code = "SY"
+file = "emoji_u1f1f8_1f1fe.png"
+terms = "public domain"
+note = "public domain on its page"
+page = "https://commons.wikimedia.org/wiki/File:Flag_of_Syria.svg"
+
+[[flag]]
+code = "SZ"
+file = "emoji_u1f1f8_1f1ff.png"
+terms = "public domain"
+note = "CC0 1.0 on its page"
+page = "https://commons.wikimedia.org/wiki/File:Flag_of_Swaziland.svg"
+
+[[flag]]
+code = "TA"
+file = "emoji_u1f1f9_1f1e6.png"
+terms = "public domain"
+note = "public domain on its page"
+page = "https://commons.wikimedia.org/wiki/File:Flag_of_Tristan_da_Cunha.svg"
+
+[[flag]]
+code = "TC"
+file = "emoji_u1f1f9_1f1e8.png"
+terms = "public domain"
+note = "public domain on its page"
+page = "https://commons.wikimedia.org/wiki/File:Flag_of_the_Turks_and_Caicos_Islands.svg"
+
+[[flag]]
+code = "TD"
+file = "emoji_u1f1f9_1f1e9.png"
+terms = "public domain"
+note = "public domain on its page"
+page = "https://commons.wikimedia.org/wiki/File:Flag_of_Chad.svg"
+
+[[flag]]
+code = "TF"
+file = "emoji_u1f1f9_1f1eb.png"
+terms = "public domain"
+note = "public domain on its page"
+page = "https://commons.wikimedia.org/wiki/File:Flag_of_France.svg"
+
+[[flag]]
+code = "TG"
+file = "emoji_u1f1f9_1f1ec.png"
+terms = "public domain"
+note = "public domain on its page"
+page = "https://commons.wikimedia.org/wiki/File:Flag_of_Togo.svg"
+
+[[flag]]
+code = "TH"
+file = "emoji_u1f1f9_1f1ed.png"
+terms = "public domain"
+note = "public domain on its page"
+page = "https://commons.wikimedia.org/wiki/File:Flag_of_Thailand.svg"
+
+[[flag]]
+code = "TJ"
+file = "emoji_u1f1f9_1f1ef.png"
+terms = "public domain"
+note = "CC0 1.0 on its page (and public domain)"
+page = "https://commons.wikimedia.org/wiki/File:Flag_of_Tajikistan.svg"
+
+[[flag]]
+code = "TK"
+file = "emoji_u1f1f9_1f1f0.png"
+terms = "public domain"
+note = "public domain on its page"
+page = "https://commons.wikimedia.org/wiki/File:Flag_of_Tokelau.svg"
+
+[[flag]]
+code = "TL"
+file = "emoji_u1f1f9_1f1f1.png"
+terms = "public domain"
+note = "public domain on its page"
+page = "https://commons.wikimedia.org/wiki/File:Flag_of_East_Timor.svg"
+
+[[flag]]
+code = "TM"
+file = "emoji_u1f1f9_1f1f2.png"
+terms = "public domain"
+note = "CC0 1.0 on its page (and public domain)"
+page = "https://commons.wikimedia.org/wiki/File:Flag_of_Turkmenistan.svg"
+
+[[flag]]
+code = "TN"
+file = "emoji_u1f1f9_1f1f3.png"
+terms = "public domain"
+note = "public domain on its page"
+page = "https://commons.wikimedia.org/wiki/File:Flag_of_Tunisia.svg"
+
+[[flag]]
+code = "TO"
+file = "emoji_u1f1f9_1f1f4.png"
+terms = "public domain"
+note = "CC0 1.0 on its page"
+page = "https://commons.wikimedia.org/wiki/File:Flag_of_Tonga.svg"
+
+[[flag]]
+code = "TR"
+file = "emoji_u1f1f9_1f1f7.png"
+terms = "public domain"
+note = "public domain on its page"
+page = "https://commons.wikimedia.org/wiki/File:Flag_of_Turkey.svg"
+
+[[flag]]
+code = "TT"
+file = "emoji_u1f1f9_1f1f9.png"
+terms = "public domain"
+note = "public domain on its page"
+page = "https://commons.wikimedia.org/wiki/File:Flag_of_Trinidad_and_Tobago.svg"
+
+[[flag]]
+code = "TV"
+file = "emoji_u1f1f9_1f1fb.png"
+terms = "public domain"
+note = "CC0 1.0 on its page"
+page = "https://commons.wikimedia.org/wiki/File:Flag_of_Tuvalu.svg"
+
+[[flag]]
+code = "TW"
+file = "emoji_u1f1f9_1f1fc.png"
+terms = "public domain"
+note = "public domain on its page (PD-ROC-exempt)"
+page = "https://commons.wikimedia.org/wiki/File:Flag_of_the_Republic_of_China.svg"
+
+[[flag]]
+code = "TZ"
+file = "emoji_u1f1f9_1f1ff.png"
+terms = "public domain"
+note = "public domain on its page"
+page = "https://commons.wikimedia.org/wiki/File:Flag_of_Tanzania.svg"
+
+[[flag]]
+code = "UA"
+file = "emoji_u1f1fa_1f1e6.png"
+terms = "public domain"
+note = "public domain on its page"
+page = "https://commons.wikimedia.org/wiki/File:Flag_of_Ukraine.svg"
+
+[[flag]]
+code = "UG"
+file = "emoji_u1f1fa_1f1ec.png"
+terms = "public domain"
+note = "CC0 1.0 on its page"
+page = "https://commons.wikimedia.org/wiki/File:Flag_of_Uganda.svg"
+
+[[flag]]
+code = "UM"
+file = "emoji_u1f1fa_1f1f2.png"
+terms = "public domain"
+note = "public domain on its page"
+page = "https://commons.wikimedia.org/wiki/File:Flag_of_the_United_States.svg"
+
+[[flag]]
+code = "UN"
+file = "emoji_u1f1fa_1f1f3.png"
+terms = "public domain"
+note = "public domain on its page"
+page = "https://commons.wikimedia.org/wiki/File:Flag_of_the_United_Nations.svg"
+
+[[flag]]
+code = "US"
+file = "emoji_u1f1fa_1f1f8.png"
+terms = "public domain"
+note = "public domain on its page"
+page = "https://commons.wikimedia.org/wiki/File:Flag_of_the_United_States.svg"
+
+[[flag]]
+code = "UY"
+file = "emoji_u1f1fa_1f1fe.png"
+terms = "public domain"
+note = "public domain on its page"
+page = "https://commons.wikimedia.org/wiki/File:Flag_of_Uruguay.svg"
+
+[[flag]]
+code = "UZ"
+file = "emoji_u1f1fa_1f1ff.png"
+terms = "public domain"
+note = "public domain on its page"
+page = "https://commons.wikimedia.org/wiki/File:Flag_of_Uzbekistan.svg"
+
+[[flag]]
+code = "VA"
+file = "emoji_u1f1fb_1f1e6.png"
+terms = "public domain"
+note = "CC0 1.0 on its page"
+page = "https://commons.wikimedia.org/wiki/File:Flag_of_the_Vatican_City.svg"
+
+[[flag]]
+code = "VC"
+file = "emoji_u1f1fb_1f1e8.png"
+terms = "public domain"
+note = "public domain on its page"
+page = "https://commons.wikimedia.org/wiki/File:Flag_of_Saint_Vincent_and_the_Grenadines.svg"
+
+[[flag]]
+code = "VE"
+file = "emoji_u1f1fb_1f1ea.png"
+terms = "public domain"
+note = "public domain on its page"
+page = "https://commons.wikimedia.org/wiki/File:Flag_of_Venezuela.svg"
+
+[[flag]]
+code = "VG"
+file = "emoji_u1f1fb_1f1ec.png"
+terms = "public domain"
+note = "CC0 1.0 on its page"
+page = "https://commons.wikimedia.org/wiki/File:Flag_of_the_British_Virgin_Islands.svg"
+
+[[flag]]
+code = "VI"
+file = "emoji_u1f1fb_1f1ee.png"
+terms = "public domain"
+note = "CC0 1.0 on its page (and public domain)"
+page = "https://commons.wikimedia.org/wiki/File:Flag_of_the_United_States_Virgin_Islands.svg"
+
+[[flag]]
+code = "VN"
+file = "emoji_u1f1fb_1f1f3.png"
+terms = "public domain"
+note = "public domain on its page"
+page = "https://commons.wikimedia.org/wiki/File:Flag_of_Vietnam.svg"
+
+[[flag]]
+code = "VU"
+file = "emoji_u1f1fb_1f1fa.png"
+terms = "public domain"
+note = "public domain on its page"
+page = "https://commons.wikimedia.org/wiki/File:Flag_of_Vanuatu.svg"
+
+[[flag]]
+code = "WF"
+file = "emoji_u1f1fc_1f1eb.png"
+terms = "public domain"
+note = "public domain on its page"
+page = "https://commons.wikimedia.org/wiki/File:Flag_of_Wallis_and_Futuna.svg"
+
+[[flag]]
+code = "WS"
+file = "emoji_u1f1fc_1f1f8.png"
+terms = "public domain"
+note = "public domain on its page"
+page = "https://commons.wikimedia.org/wiki/File:Flag_of_Samoa.svg"
+
+[[flag]]
+code = "XK"
+file = "emoji_u1f1fd_1f1f0.png"
+terms = "public domain"
+note = "public domain on its page"
+page = "https://commons.wikimedia.org/wiki/File:Flag_of_Kosovo_GovOutline_PD.svg"
+
+[[flag]]
+code = "YE"
+file = "emoji_u1f1fe_1f1ea.png"
+terms = "public domain"
+note = "CC0 1.0 on its page"
+page = "https://commons.wikimedia.org/wiki/File:Flag_of_Yemen.svg"
+
+[[flag]]
+code = "YT"
+file = "emoji_u1f1fe_1f1f9.png"
+terms = "public domain"
+note = "public domain on its page; named in the folder's LICENSE as exempt under national law"
+page = "https://commons.wikimedia.org/wiki/File:Flag_of_Mayotte_(local).svg"
+
+[[flag]]
+code = "ZA"
+file = "emoji_u1f1ff_1f1e6.png"
+terms = "public domain"
+note = "public domain on its page"
+page = "https://commons.wikimedia.org/wiki/File:Flag_of_South_Africa.svg"
+
+[[flag]]
+code = "ZM"
+file = "emoji_u1f1ff_1f1f2.png"
+terms = "public domain"
+note = "CC0 1.0 on its page"
+page = "https://commons.wikimedia.org/wiki/File:Flag_of_Zambia.svg"
+
+[[flag]]
+code = "ZW"
+file = "emoji_u1f1ff_1f1fc.png"
+terms = "public domain"
+note = "public domain on its page"
+page = "https://commons.wikimedia.org/wiki/File:Flag_of_Zimbabwe.svg"
+
+[[flag]]
+code = "GB-ENG"
+file = "emoji_u1f3f4_e0067_e0062_e0065_e006e_e0067_e007f.png"
+terms = "public domain"
+note = "public domain on its page"
+page = "https://commons.wikimedia.org/wiki/File:Flag_of_England.svg"
+
+[[flag]]
+code = "GB-SCT"
+file = "emoji_u1f3f4_e0067_e0062_e0073_e0063_e0074_e007f.png"
+terms = "public domain"
+note = "public domain on its page"
+page = "https://commons.wikimedia.org/wiki/File:Flag_of_Scotland.svg"
+
+[[flag]]
+code = "GB-WLS"
+file = "emoji_u1f3f4_e0067_e0062_e0077_e006c_e0073_e007f.png"
+terms = "public domain"
+note = "CC0 1.0 on its page"
+page = "https://commons.wikimedia.org/wiki/File:Flag_of_Wales.svg"

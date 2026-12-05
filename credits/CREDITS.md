@@ -848,7 +848,7 @@ USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 ### Noto Emoji
 
-Every image of its 72-pixel emoji set (3,750 PNG renders, byte-identical; no flags): an emoji in a room's chat drawn as an emote behind the play, and the emotes Settings' pictures of a room's chat show where real ones are not to be had (assets/emotes/noto/PROVENANCE.toml). Source: https://github.com/googlefonts/noto-emoji at commit `99701e07d3d1fe1bdbcdb14964547f0fd592966f`; licence: [Apache License 2.0](https://github.com/googlefonts/noto-emoji/blob/99701e07d3d1fe1bdbcdb14964547f0fd592966f/2D/svg/LICENSE). Files: `assets/emotes/noto/`.
+Every image of its 72-pixel emoji set (3,750 PNG renders, byte-identical): an emoji in a room's chat drawn as an emote behind the play, and the emotes Settings' pictures of a room's chat show where real ones are not to be had (assets/emotes/noto/PROVENANCE.toml). The flags beside them are not this set's: they are credited below. Source: https://github.com/googlefonts/noto-emoji at commit `99701e07d3d1fe1bdbcdb14964547f0fd592966f`; licence: [Apache License 2.0](https://github.com/googlefonts/noto-emoji/blob/99701e07d3d1fe1bdbcdb14964547f0fd592966f/2D/svg/LICENSE). Files: `assets/emotes/noto/emoji_u*.png`, `assets/emotes/noto/LICENSE`.
 
 <details><summary>Notice</summary>
 
@@ -866,6 +866,139 @@ distributed under the License is distributed on an "AS IS" BASIS,
 WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
 See the License for the specific language governing permissions and
 limitations under the License.
+```
+
+</details>
+
+### Noto Emoji's flags
+
+Every flag an emoji names (262: those of countries and regions, and of England, Scotland and Wales), as Noto's color font draws them: its waved drawings from its third_party/region-flags folder, rendered 72 pixels tall by us (rsvg-convert, then oxipng; assets/emotes/noto/PROVENANCE.toml): a flag in a room's chat drawn as an emote behind the play. The folder declares them public domain, drawn from Wikimedia Commons, and keeps each flag's Commons page in its html/ (43 of them are dedicated CC0 1.0 there). The flags of Afghanistan and Mauritania are CC BY-SA 4.0: credited below. Source: https://github.com/googlefonts/noto-emoji/tree/99701e07d3d1fe1bdbcdb14964547f0fd592966f/third_party/region-flags at commit `99701e07d3d1fe1bdbcdb14964547f0fd592966f`; licence: [Public domain](https://github.com/googlefonts/noto-emoji/blob/99701e07d3d1fe1bdbcdb14964547f0fd592966f/third_party/region-flags/LICENSE). Files: `assets/emotes/noto/emoji_u1f1*_1f1*.png`, `assets/emotes/noto/emoji_u1f3f4_e0067_*.png`, `assets/emotes/noto/region-flags-LICENSE`.
+
+<details><summary>Notice</summary>
+
+```text
+== Copying ==
+
+The flags in this package were downloaded from Wikipedia and checked to be in
+Public Domain or otherwise exempt from Copyright.  In particular, the following
+are not explicitly tagged as "public_domain" or were tagged according to some
+national law which made them Public Domain in that nation (e.g. `{{PD-AM-exempt}}`)
+
+	AM	https://commons.wikimedia.org/wiki/File:Flag_of_Armenia.svg
+	AZ	https://commons.wikimedia.org/wiki/File:Flag_of_Azerbaijan.svg
+	JE	https://commons.wikimedia.org/wiki/File:Flag_of_Jersey.svg
+	KG	https://commons.wikimedia.org/wiki/File:Flag_of_Kyrgyzstan.svg
+	KZ	https://commons.wikimedia.org/wiki/File:Flag_of_Kazakhstan.svg
+	MD	https://commons.wikimedia.org/wiki/File:Flag_of_Moldova.svg
+	MX	https://commons.wikimedia.org/wiki/File:Flag_of_Mexico.svg
+	MY	https://commons.wikimedia.org/wiki/File:Flag_of_Malaysia.svg
+	RS	https://commons.wikimedia.org/wiki/File:Flag_of_Serbia.svg
+	YT	https://commons.wikimedia.org/wiki/File:Flag_of_Mayotte_(local).svg
+
+	US-SD	https://commons.wikimedia.org/wiki/File:Flag_of_South_Dakota.svg
+	US-UT	https://commons.wikimedia.org/wiki/File:Flag_of_Utah.svg
+
+	MX-AGU	https://commons.wikimedia.org/wiki/File:Flag_of_Aguascalientes.svg
+	MX-BCN	https://commons.wikimedia.org/wiki/File:Flag_of_Baja_California.svg
+	MX-BCS	https://commons.wikimedia.org/wiki/File:Flag_of_Baja_California_Sur.svg
+	MX-CAM	https://commons.wikimedia.org/wiki/File:Flag_of_Campeche.svg
+	MX-CHH	https://commons.wikimedia.org/wiki/File:Flag_of_Chihuahua.svg
+	MX-CHP	https://commons.wikimedia.org/wiki/File:Flag_of_Chiapas.svg
+	MX-CMX	https://commons.wikimedia.org/wiki/File:Flag_of_Mexican_Federal_District.svg
+	MX-COA	https://commons.wikimedia.org/wiki/File:Flag_of_Coahuila.svg
+	MX-COL	https://commons.wikimedia.org/wiki/File:Flag_of_Colima.svg
+	MX-DUR	https://commons.wikimedia.org/wiki/File:Flag_of_Durango.svg
+	MX-GRO	https://commons.wikimedia.org/wiki/File:Flag_of_Guerrero.svg
+	MX-GUA	https://commons.wikimedia.org/wiki/File:Flag_of_Guanajuato.svg
+	MX-HID	https://commons.wikimedia.org/wiki/File:Flag_of_Hidalgo.svg
+	MX-JAL	https://commons.wikimedia.org/wiki/File:Flag_of_Jalisco.svg
+	MX-MEX	https://commons.wikimedia.org/wiki/File:Flag_of_México.svg
+	MX-MIC	https://commons.wikimedia.org/wiki/File:Flag_of_Michoacan.svg
+	MX-MOR	https://commons.wikimedia.org/wiki/File:Flag_of_Morelos.svg
+	MX-NAY	https://commons.wikimedia.org/wiki/File:Flag_of_Nayarit.svg
+	MX-NLE	https://commons.wikimedia.org/wiki/File:Flag_of_Nuevo_Leon.svg
+	MX-OAX	https://commons.wikimedia.org/wiki/File:Flag_of_Oaxaca.svg
+	MX-PUE	https://commons.wikimedia.org/wiki/File:Flag_of_Puebla.svg
+	MX-QUE	https://commons.wikimedia.org/wiki/File:Flag_of_Queretaro.svg
+	MX-ROO	https://commons.wikimedia.org/wiki/File:Flag_of_Quintana_Roo.svg
+	MX-SIN	https://commons.wikimedia.org/wiki/File:Flag_of_Sinaloa.svg
+	MX-SLP	https://commons.wikimedia.org/wiki/File:Flag_of_San_Luis_Potosi.svg
+	MX-SON	https://commons.wikimedia.org/wiki/File:Flag_of_Sonora.svg
+	MX-TAB	https://commons.wikimedia.org/wiki/File:Flag_of_Tabasco.svg
+	MX-TAM	https://commons.wikimedia.org/wiki/File:Flag_of_Tamaulipas.svg
+	MX-TLA	https://commons.wikimedia.org/wiki/File:Flag_of_Tlaxcala.svg
+	MX-VER	https://commons.wikimedia.org/wiki/File:Flag_of_Veracruz.svg
+	MX-YUC	https://commons.wikimedia.org/wiki/File:Flag_of_Yucatan.svg
+	MX-ZAC	https://commons.wikimedia.org/wiki/File:Flag_of_Zacatecas.svg
+
+For individual details, revision history, and information on contributors, see 
+files in `html/`.
+```
+
+</details>
+
+### Flag of Afghanistan
+
+Its image among Noto Emoji's flags (assets/emotes/noto/emoji_u1f1e6_1f1eb.png): "Flag of Afghanistan.svg" from Wikimedia Commons, by its authors (its page says "Various"; uploaded by TFerenczy and Tcfc2349, 2017), licensed CC BY-SA 4.0; drawn waved by Noto Emoji and rendered 72 pixels tall by us, and our image is CC BY-SA 4.0 too. Source: https://commons.wikimedia.org/wiki/File:Flag_of_Afghanistan.svg at commit `99701e07d3d1fe1bdbcdb14964547f0fd592966f`; licence: [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/). Files: `assets/emotes/noto/emoji_u1f1e6_1f1eb.png`, `assets/emotes/noto/flags-CC-BY-SA-NOTICE.txt`.
+
+<details><summary>Notice</summary>
+
+```text
+Two of the flags in this folder are licensed under the Creative Commons
+Attribution-ShareAlike 4.0 International licence (CC BY-SA 4.0,
+https://creativecommons.org/licenses/by-sa/4.0/). The licence's full
+text is in the game's sources as LICENSES/CC-BY-SA-4.0.txt.
+
+emoji_u1f1e6_1f1eb.png, the flag of Afghanistan
+  From "Flag of Afghanistan.svg" on Wikimedia Commons,
+  https://commons.wikimedia.org/wiki/File:Flag_of_Afghanistan.svg
+  Author, as its page names it: "Various" (uploaded by TFerenczy and
+  Tcfc2349, August 2017).
+
+emoji_u1f1f2_1f1f7.png, the flag of Mauritania
+  From "Flag of Mauritania.svg" on Wikimedia Commons,
+  https://commons.wikimedia.org/wiki/File:Flag_of_Mauritania.svg
+  Author, as its page names it: todobanderas.com (http://todobanderas.com;
+  uploaded by Zscout370, August 2017).
+
+Changes: each was drawn waved by Noto Emoji for its color font
+(third_party/region-flags/waved-svg/ at googlefonts/noto-emoji commit
+99701e07d3d1fe1bdbcdb14964547f0fd592966f), then rendered by Dito Dito
+Infinito as a 72 by 72 pixel PNG (rsvg-convert, then oxipng). These
+images are licensed under CC BY-SA 4.0 as well. There is no warranty.
+```
+
+</details>
+
+### Flag of Mauritania
+
+Its image among Noto Emoji's flags (assets/emotes/noto/emoji_u1f1f2_1f1f7.png): "Flag of Mauritania.svg" from Wikimedia Commons, by todobanderas.com as its page names the author (uploaded by Zscout370, 2017), licensed CC BY-SA 4.0; drawn waved by Noto Emoji and rendered 72 pixels tall by us, and our image is CC BY-SA 4.0 too. Source: https://commons.wikimedia.org/wiki/File:Flag_of_Mauritania.svg at commit `99701e07d3d1fe1bdbcdb14964547f0fd592966f`; licence: [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/). Files: `assets/emotes/noto/emoji_u1f1f2_1f1f7.png`, `assets/emotes/noto/flags-CC-BY-SA-NOTICE.txt`.
+
+<details><summary>Notice</summary>
+
+```text
+Two of the flags in this folder are licensed under the Creative Commons
+Attribution-ShareAlike 4.0 International licence (CC BY-SA 4.0,
+https://creativecommons.org/licenses/by-sa/4.0/). The licence's full
+text is in the game's sources as LICENSES/CC-BY-SA-4.0.txt.
+
+emoji_u1f1e6_1f1eb.png, the flag of Afghanistan
+  From "Flag of Afghanistan.svg" on Wikimedia Commons,
+  https://commons.wikimedia.org/wiki/File:Flag_of_Afghanistan.svg
+  Author, as its page names it: "Various" (uploaded by TFerenczy and
+  Tcfc2349, August 2017).
+
+emoji_u1f1f2_1f1f7.png, the flag of Mauritania
+  From "Flag of Mauritania.svg" on Wikimedia Commons,
+  https://commons.wikimedia.org/wiki/File:Flag_of_Mauritania.svg
+  Author, as its page names it: todobanderas.com (http://todobanderas.com;
+  uploaded by Zscout370, August 2017).
+
+Changes: each was drawn waved by Noto Emoji for its color font
+(third_party/region-flags/waved-svg/ at googlefonts/noto-emoji commit
+99701e07d3d1fe1bdbcdb14964547f0fd592966f), then rendered by Dito Dito
+Infinito as a 72 by 72 pixel PNG (rsvg-convert, then oxipng). These
+images are licensed under CC BY-SA 4.0 as well. There is no warranty.
 ```
 
 </details>

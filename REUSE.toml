@@ -237,6 +237,81 @@ path = ["assets/emotes/noto/emoji_u*.png", "assets/emotes/noto/LICENSE"]
 SPDX-FileCopyrightText = "2013 Google LLC"
 SPDX-License-Identifier = "Apache-2.0"
 
+# Noto's region flags beside them (round EM3): every flag an emoji names,
+# Noto's waved drawings rendered 72 pixels tall, declared public domain by
+# their upstream folder (its LICENSE beside them, byte-identical); the
+# 43 whose Commons pages say CC0 1.0 are so; Afghanistan's and
+# Mauritania's are CC BY-SA 4.0 (assets/emotes/noto/PROVENANCE.toml's
+# [flags] and [[flag]], credits/THIRD_PARTY.toml). After the set's
+# annotation: the last that matches a file is its.
+[[annotations]]
+path = [
+  "assets/emotes/noto/emoji_u1f1*_1f1*.png",
+  "assets/emotes/noto/emoji_u1f3f4_e0067_*.png",
+  "assets/emotes/noto/region-flags-LICENSE",
+]
+SPDX-FileCopyrightText = "Noto Emoji's region-flags (Shervin Afshar, Behdad Esfahbod, Behnam Esfahbod, Roozbeh Pournader), from Wikimedia Commons; public domain"
+SPDX-License-Identifier = "LicenseRef-PublicDomain"
+
+[[annotations]]
+path = [
+  "assets/emotes/noto/emoji_u1f1e6_1f1ee.png",
+  "assets/emotes/noto/emoji_u1f1e6_1f1f6.png",
+  "assets/emotes/noto/emoji_u1f1e6_1f1f8.png",
+  "assets/emotes/noto/emoji_u1f1e7_1f1f3.png",
+  "assets/emotes/noto/emoji_u1f1e9_1f1ec.png",
+  "assets/emotes/noto/emoji_u1f1e9_1f1ef.png",
+  "assets/emotes/noto/emoji_u1f1e9_1f1f2.png",
+  "assets/emotes/noto/emoji_u1f1ea_1f1e6.png",
+  "assets/emotes/noto/emoji_u1f1ea_1f1e8.png",
+  "assets/emotes/noto/emoji_u1f1ea_1f1ec.png",
+  "assets/emotes/noto/emoji_u1f1ea_1f1f7.png",
+  "assets/emotes/noto/emoji_u1f1ea_1f1f8.png",
+  "assets/emotes/noto/emoji_u1f1eb_1f1ef.png",
+  "assets/emotes/noto/emoji_u1f1eb_1f1f0.png",
+  "assets/emotes/noto/emoji_u1f1ec_1f1ec.png",
+  "assets/emotes/noto/emoji_u1f1ec_1f1f6.png",
+  "assets/emotes/noto/emoji_u1f1ec_1f1f8.png",
+  "assets/emotes/noto/emoji_u1f1ed_1f1f7.png",
+  "assets/emotes/noto/emoji_u1f1ee_1f1f2.png",
+  "assets/emotes/noto/emoji_u1f1ee_1f1f4.png",
+  "assets/emotes/noto/emoji_u1f1f0_1f1ed.png",
+  "assets/emotes/noto/emoji_u1f1f2_1f1f2.png",
+  "assets/emotes/noto/emoji_u1f1f2_1f1f5.png",
+  "assets/emotes/noto/emoji_u1f1f2_1f1f8.png",
+  "assets/emotes/noto/emoji_u1f1f2_1f1f9.png",
+  "assets/emotes/noto/emoji_u1f1f2_1f1ff.png",
+  "assets/emotes/noto/emoji_u1f1f3_1f1eb.png",
+  "assets/emotes/noto/emoji_u1f1f4_1f1f2.png",
+  "assets/emotes/noto/emoji_u1f1f5_1f1eb.png",
+  "assets/emotes/noto/emoji_u1f1f5_1f1fe.png",
+  "assets/emotes/noto/emoji_u1f1f8_1f1e6.png",
+  "assets/emotes/noto/emoji_u1f1f8_1f1ff.png",
+  "assets/emotes/noto/emoji_u1f1f9_1f1ef.png",
+  "assets/emotes/noto/emoji_u1f1f9_1f1f2.png",
+  "assets/emotes/noto/emoji_u1f1f9_1f1f4.png",
+  "assets/emotes/noto/emoji_u1f1f9_1f1fb.png",
+  "assets/emotes/noto/emoji_u1f1fa_1f1ec.png",
+  "assets/emotes/noto/emoji_u1f1fb_1f1e6.png",
+  "assets/emotes/noto/emoji_u1f1fb_1f1ec.png",
+  "assets/emotes/noto/emoji_u1f1fb_1f1ee.png",
+  "assets/emotes/noto/emoji_u1f1fe_1f1ea.png",
+  "assets/emotes/noto/emoji_u1f1ff_1f1f2.png",
+  "assets/emotes/noto/emoji_u1f3f4_e0067_e0062_e0077_e006c_e0073_e007f.png",
+]
+SPDX-FileCopyrightText = "Wikimedia Commons contributors, each flag's page; dedicated to the public domain"
+SPDX-License-Identifier = "CC0-1.0"
+
+[[annotations]]
+path = "assets/emotes/noto/emoji_u1f1e6_1f1eb.png"
+SPDX-FileCopyrightText = "Wikimedia Commons contributors, File:Flag of Afghanistan.svg (author: Various)"
+SPDX-License-Identifier = "CC-BY-SA-4.0"
+
+[[annotations]]
+path = "assets/emotes/noto/emoji_u1f1f2_1f1f7.png"
+SPDX-FileCopyrightText = "todobanderas.com, File:Flag of Mauritania.svg on Wikimedia Commons"
+SPDX-License-Identifier = "CC-BY-SA-4.0"
+
 # Settings' General tile's 語 (round PX-B): the glyph's outline cut from
 # Noto Sans CJK JP Bold (assets/fonts/NotoSansCJKjp-Bold-ja.otf) with
 # ttf-parser 0.25.1, its y turned to SVG's and its box centered in a

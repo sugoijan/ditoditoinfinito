@@ -92,7 +92,8 @@ fn split_text(text: &str, sets: &EmoteSets, out: &mut Vec<Word>) {
     }
 }
 
-/// `token`'s emoji as emotes, the text between them as it is.
+/// `token`'s emoji as emotes, the text between them as it is; a flag the
+/// set has no image for left out whole (round EM3, [`crate::emoji::hidden`]).
 fn split_emoji(token: &str, out: &mut Vec<Word>) {
     if token.is_ascii() {
         out.push(Word::Text(token.to_string()));
@@ -107,6 +108,7 @@ fn split_emoji(token: &str, out: &mut Vec<Word>) {
                 }
                 out.push(Word::Emote(e));
             }
+            None if crate::emoji::hidden(g) => {}
             None => text.push_str(g),
         }
     }
@@ -639,6 +641,29 @@ mod tests {
         let long = format!("{}{}", "a".repeat(58), "😂😂😂");
         let c = content(&message(vec![t(&long)]), &s, Level::Messages, false, cut).unwrap();
         assert_eq!(c.emotes().count(), 2, "{:?}", c.pieces);
+    }
+
+    /// Round EM3: a flag the set has an image for is a piece as any emoji;
+    /// one it has none for (a pair of letters Unicode names no flag) is
+    /// left out whole, its letters too, so a message of such flags alone
+    /// is no item under either level and takes no slot, and it counts
+    /// against nothing.
+    #[test]
+    fn a_flag_without_an_image_is_left_out() {
+        let s = sets();
+        let c = content(&message(vec![t("🇯🇵🇫🇷")]), &s, Level::Emotes, false, CUT).unwrap();
+        assert_eq!(c.pieces, [emoji("1f1ef_1f1f5"), emoji("1f1eb_1f1f7")]);
+        for level in [Level::Messages, Level::Emotes] {
+            assert_eq!(content(&message(vec![t("🇦🇦 🇿🇿")]), &s, level, false, CUT), Err(Left::Empty));
+        }
+        let c = content(&message(vec![t("gg 🇦🇦 🇯🇵")]), &s, Level::Messages, false, CUT).unwrap();
+        assert_eq!(c.pieces, [Piece::Text("gg ".into()), emoji("1f1ef_1f1f5")]);
+        let c = content(&message(vec![t("gg 🇦🇦 🇯🇵")]), &s, Level::Emotes, false, CUT).unwrap();
+        assert_eq!(c.pieces, [emoji("1f1ef_1f1f5")]);
+        let cut = Cut { emotes: 2, graphemes: 60 };
+        let c = content(&message(vec![t("🇦🇦🇯🇵🇦🇦🇫🇷🇩🇪")]), &s, Level::Emotes, false, cut).unwrap();
+        assert_eq!(c.pieces, [emoji("1f1ef_1f1f5"), emoji("1f1eb_1f1f7")]);
+        assert_eq!(c.left_out, 1);
     }
 
     /// Round EM2: a message as Twitch sends it (the fake socket's frames,

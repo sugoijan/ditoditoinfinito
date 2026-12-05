@@ -652,9 +652,11 @@ fn the_global_emotes_demo_plays_from_its_fixtures() {
 
 /// Round EM2: a chat's emoji drawn as emotes from the assets' own Noto
 /// images, read in place when first met, in both styles and both levels:
-/// a family, skin tones and keycaps are images; a flag (the set has none)
-/// is never asked for and draws nothing; the characters presented as text
-/// stay in the text; under "Emotes" no text is drawn and the emoji are.
+/// a family, skin tones and keycaps are images, and since round EM3 flags
+/// too (England's, Scotland's and Wales' among them); a pair Unicode names
+/// no flag is never asked for and draws nothing, its letters neither; the
+/// characters presented as text stay in the text; under "Emotes" no text
+/// is drawn and the emoji are.
 #[test]
 fn emoji_are_drawn_from_the_assets() {
     for (level, style) in [
@@ -676,9 +678,10 @@ fn emoji_are_drawn_from_the_assets() {
         };
         let emoji = p.providers.iter().find(|(n, _)| *n == "emoji").map(|(_, c)| *c).unwrap();
         let [ready, _, failed, _] = emoji;
-        assert!(ready >= 12, "{}: {:?}", s.name, p.providers);
-        // The flags: two, never asked for, failed at once.
-        assert_eq!(failed, 2, "{}: {:?}", s.name, p.providers);
+        // Twelve and more of the emoji, and the nine flags (round EM3).
+        assert!(ready >= 21, "{}: {:?}", s.name, p.providers);
+        // Nothing failed: the flag Unicode names none of is never asked.
+        assert_eq!(failed, 0, "{}: {:?}", s.name, p.providers);
         assert!(p.proxied.is_empty(), "{:?}", p.proxied);
         let has = |needle: &str| p.texts.iter().any(|t| t.contains(needle));
         if level == Level::Messages {
@@ -688,7 +691,11 @@ fn emoji_are_drawn_from_the_assets() {
             for t in p.texts.iter().filter(|t| t.contains("stays text")) {
                 assert!(t.contains("(#1) * © ™ ❤ stays text"), "{t}");
             }
-            assert!(!p.texts.iter().any(|t| t.contains('😂') || t.contains('🇯')), "{:?}", p.texts);
+            assert!(
+                !p.texts.iter().any(|t| t.contains('😂') || t.contains('🇯') || t.contains('🇦')),
+                "{:?}",
+                p.texts
+            );
         } else {
             assert!(!has("stays text") && !has("family"), "{}: {:?}", s.name, p.texts);
         }

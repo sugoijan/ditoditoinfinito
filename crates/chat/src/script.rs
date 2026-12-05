@@ -224,10 +224,12 @@ loop 10
 
 /// Round EM2: emoji drawn as emotes, of every kind: one alone, a ZWJ
 /// family, skin tones, a keycap (its `#` written after a letter: ` #` would
-/// start a comment), flags (the set has none: they draw nothing), a run of
-/// thirty past a message's 24, emoji beside the providers' emotes, and the
-/// characters Unicode presents as text, which stay text; then a message of
-/// them deleted and a user's cleared, as any.
+/// start a comment), flags (round EM3: drawn, England's, Scotland's and
+/// Wales' too; a pair Unicode names no flag left out, its letters too, and
+/// a message of such alone no item), a run of thirty past a message's 24,
+/// emoji beside the providers' emotes, and the characters Unicode presents
+/// as text, which stay text; then a message of them deleted and a user's
+/// cleared, as any.
 const EMOJI: &str = "\
 ceiling messages
 loop 12
@@ -244,6 +246,8 @@ loop 12
 6.0 say kim 👩\u{200d}💻 🧑🏽\u{200d}🚀 😮\u{200d}💨 ❤\u{fe0f}\u{200d}🔥
 6.6 delete @gone
 7.2 say lee 😍 😍
+7.6 say ned flags 🇧🇷 🇰🇷 🇺🇦 🇺🇳 🏴\u{e0067}\u{e0062}\u{e0065}\u{e006e}\u{e0067}\u{e007f} 🏴\u{e0067}\u{e0062}\u{e0073}\u{e0063}\u{e0074}\u{e007f} 🏴\u{e0067}\u{e0062}\u{e0077}\u{e006c}\u{e0073}\u{e007f} and 🇦🇦 is none
+7.8 say ola 🇦🇦 🇿🇿
 8.0 emotes 6 2
 10.0 say mia last one 🙂
 ";
@@ -1193,8 +1197,10 @@ mod tests {
 
     /// Round EM2: the `emoji` script's messages as items: each kind of
     /// emoji a piece of its own (its own file's image, offline too: the
-    /// game's own), a flag a piece with no image, a run of thirty cut to
-    /// the message's 24, the text-presentation characters left as text.
+    /// game's own), a flag too (round EM3), one Unicode names no flag left
+    /// out with its letters, a message of such alone no item, a run of
+    /// thirty cut to the message's 24, the text-presentation characters
+    /// left as text.
     #[test]
     fn the_emoji_script_brings_emoji_of_every_kind() {
         use crate::item::{Cut, Piece, content};
@@ -1229,11 +1235,30 @@ mod tests {
         assert!(matches!(&gus.pieces[0], Piece::Text(t) if t == "1st place (#1) * © ™ ❤ stays text, "));
         assert_eq!(of("hal").emotes().count(), 5);
         assert_eq!(ids("kim").len(), 4);
-        // Each one's image is the set's file, but a flag's: none.
+        assert_eq!(
+            ids("ned"),
+            [
+                "1f1e7_1f1f7",
+                "1f1f0_1f1f7",
+                "1f1fa_1f1e6",
+                "1f1fa_1f1f3",
+                "1f3f4_e0067_e0062_e0065_e006e_e0067_e007f",
+                "1f3f4_e0067_e0062_e0073_e0063_e0074_e007f",
+                "1f3f4_e0067_e0062_e0077_e006c_e0073_e007f",
+            ]
+        );
+        assert!(
+            of("ned").pieces.iter().all(|p| !matches!(p, Piece::Text(t) if t.contains('🇦'))),
+            "{:?}",
+            of("ned").pieces
+        );
+        // A message of flags Unicode names none of is no item.
+        assert!(messages.iter().any(|m| m.chatter_name == "ola"));
+        assert!(!items.iter().any(|(n, _)| n == "ola"));
+        // Each one's image is the set's file, a flag's too.
         for (_, c) in &items {
             for e in c.emotes().filter(|e| e.provider == Provider::Emoji) {
-                let flag = e.id.starts_with("1f1");
-                assert_eq!(sets.image(e).is_none(), flag, "{}", e.id);
+                assert!(sets.image(e).is_some(), "{}", e.id);
             }
         }
         assert_eq!(sets.image(&Emote::new(Provider::Emoji, "1f602")).unwrap().url, "emotes/noto/emoji_u1f602.png");

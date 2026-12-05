@@ -2,7 +2,8 @@
 //! `docs/plans/multiplayer-twitch.md`, "Round EM2"): an emoji in a
 //! message's text (after C11's filters) is a piece of its own, drawn from
 //! Noto's 72-pixel image of it (`assets/emotes/noto/`, every image of the
-//! set), counted by `chat-overlay-v2`'s budgets as a provider's emote is.
+//! set, and since round EM3 every flag an emoji names, from Noto's waved
+//! flags), counted by `chat-overlay-v2`'s budgets as a provider's emote is.
 //! Emoji are the game's own, not a provider's: they show whatever
 //! "Emotes from" says, and nobody else is asked for them.
 //!
@@ -18,9 +19,11 @@
 //! only with U+FE0F after it ([`TABLE`]'s ` text` mark), so a plain "1" or
 //! "#" stays text; a sequence of several (a keycap's, a ZWJ sequence, a
 //! skin tone's) is one where the set has it. A flag (two regional
-//! indicators, or a subdivision's tag sequence) is an emoji whether or not
-//! the set has it: the set has none, so it draws nothing, as an emote
-//! whose image never comes, its letters not shown either.
+//! indicators, or a subdivision's tag sequence) is one where the set has
+//! it: every flag Unicode names (round EM3). One the set lacks (a pair of
+//! letters Unicode names no flag, a subdivision other than England,
+//! Scotland or Wales) is [`hidden`]: no piece and no text, nothing drawn
+//! and nothing asked for, so a message of such flags alone takes no slot.
 //!
 //! **Its image** is `<base>noto/emoji_u<stem>.png` ([`image`]): the
 //! shell's assets folder on desktop, read in place when first met; the
@@ -118,7 +121,7 @@ pub fn is_flag(cluster: &str) -> bool {
 }
 
 /// The emote `cluster` (one extended grapheme cluster) is drawn as, if it
-/// is an emoji: its id its [`stem`] (hex and `_` alone).
+/// is an emoji the set has: its id its [`stem`] (hex and `_` alone).
 pub fn emote(cluster: &str) -> Option<Emote> {
     // Plain ASCII is never an emoji by itself (its digits and marks are
     // text unless U+FE0F follows, which makes a cluster of two).
@@ -130,7 +133,14 @@ pub fn emote(cluster: &str) -> Option<Emote> {
         Some(e) => !e.text || cluster.contains('\u{fe0f}'),
         None => false,
     };
-    (known || is_flag(cluster)).then(|| Emote::new(Provider::Emoji, stem))
+    known.then(|| Emote::new(Provider::Emoji, stem))
+}
+
+/// Whether `cluster` is a flag the set has no image for: left out of its
+/// message whole (neither a piece nor its letters), so nothing is drawn or
+/// asked for, and a message of such flags alone is no item.
+pub fn hidden(cluster: &str) -> bool {
+    is_flag(cluster) && emote(cluster).is_none()
 }
 
 /// Whether `text` holds an emoji at all (a quick look before it is cut).
@@ -139,8 +149,8 @@ pub fn any_in(text: &str) -> bool {
 }
 
 /// An emoji emote's image under `base` (the `emotes/` folder's address,
-/// ending in `/`): none where the set has no file for it (a flag), or for
-/// an id that is no stem.
+/// ending in `/`): none where the set has no file for it, or for an id that
+/// is no stem.
 pub fn image(base: &str, id: &str) -> Option<Image> {
     let stem_like = !id.is_empty() && id.bytes().all(|b| b.is_ascii_hexdigit() || b == b'_');
     if !stem_like || entry(id).is_none() {
@@ -225,22 +235,51 @@ mod tests {
         assert!(drawn("⌚") && drawn("☕") && drawn("⚽"));
     }
 
-    /// A flag is an emoji (one piece) whose image the set lacks: it draws
-    /// nothing and is never asked for; two letters are not one.
+    /// Round EM3: every flag Unicode names is drawn from the set (a pair
+    /// of regional indicators, England's, Scotland's and Wales' tag
+    /// sequences), one piece each; two letters are not one.
     #[test]
-    fn flags_are_pieces_that_draw_nothing() {
-        for f in ["🇯🇵", "🇺🇸", "🇫🇷", "🇪🇺", "🏴\u{e0067}\u{e0062}\u{e0065}\u{e006e}\u{e0067}\u{e007f}"] {
+    fn flags_are_drawn() {
+        for f in [
+            "🇯🇵", "🇺🇸", "🇫🇷", "🇪🇺", "🇺🇳", "🇦🇫", "🇲🇷", "🇨🇶", "🇲🇶", "🇧🇻",
+            "🏴\u{e0067}\u{e0062}\u{e0065}\u{e006e}\u{e0067}\u{e007f}",
+            "🏴\u{e0067}\u{e0062}\u{e0073}\u{e0063}\u{e0074}\u{e007f}",
+            "🏴\u{e0067}\u{e0062}\u{e0077}\u{e006c}\u{e0073}\u{e007f}",
+        ] {
             let gs: Vec<&str> = f.graphemes(true).collect();
             assert_eq!(gs.len(), 1, "{f}");
             let e = emote(f).unwrap_or_else(|| panic!("{f}"));
             assert_eq!(e.provider, Provider::Emoji);
-            assert!(image("emotes/", &e.id).is_none(), "{f}");
+            assert!(image("emotes/", &e.id).is_some(), "{f}");
+            assert!(!hidden(f), "{f}");
         }
+        assert_eq!(image("emotes/", "1f1ef_1f1f5").unwrap().url, "emotes/noto/emoji_u1f1ef_1f1f5.png");
         // A lone regional indicator is the set's letter in a box (it has
         // Emoji_Presentation and Noto draws it), drawn.
         assert!(drawn("🇯"));
-        assert!(!is("JP"));
+        assert!(!is("JP") && !hidden("JP"));
         assert!(is("🏴"), "the black flag itself is in the set");
+        assert!(!hidden("🏴"));
+    }
+
+    /// Round EM3: a flag the set has no image for (a pair of regional
+    /// indicators Unicode names no flag; a subdivision's tag sequence
+    /// other than the three) is no emote and is hidden: nothing drawn,
+    /// nothing asked for.
+    #[test]
+    fn a_flag_without_an_image_draws_nothing() {
+        for f in [
+            "🇦🇦",
+            "🇿🇿",
+            "🇽🇽",
+            "🏴\u{e0075}\u{e0073}\u{e0074}\u{e0078}\u{e007f}",
+        ] {
+            assert_eq!(f.graphemes(true).count(), 1, "{f}");
+            assert!(is_flag(f), "{f}");
+            assert!(emote(f).is_none(), "{f}");
+            assert!(hidden(f), "{f}");
+            assert!(image("emotes/", &stem(f)).is_none(), "{f}");
+        }
     }
 
     /// Unknown sequences (not in the set) stay text, an id that is no
