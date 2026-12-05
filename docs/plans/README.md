@@ -878,7 +878,8 @@ so.
   state, under a licence reference of its own.
   Section 40, round SK (2026-12-05): the dusk sky drawn for real by
   the generated backgrounds' pass (any size, WebGL2 too), Settings'
-  pictures on it in place of the 320×180 mock.
+  pictures on it in place of the 320×180 mock; the sky Generated
+  background's default, Off gone, stored Off and Field moved once.
   An inventory of every option (126 kinds of row, 93 stored settings)
   and of 52 places outside Options with the genre's jargon or technical
   detail; a rule sorting them into Basic (the

@@ -794,16 +794,20 @@ options-video-description = Some songs have a video that plays behind the arrows
 options-random-movies = Random movies
 options-random-movies-description = Videos from a RandomMovies folder play behind songs without background changes, a new one every four measures, as StepMania plays them.
 
-# A background drawn from the music.
+# A background drawn in place of a missing song background: a dusk sky
+# of the game's own, or one of four drawn from the music.
 options-generated-background = Generated background
+# The first choice and the default: a calm evening sky over hills, with
+# a few soft lights.
+options-generated-background-sky = Dusk sky
 options-generated-background-bars = Spectrum bars
 options-generated-background-kaleidoscope = Kaleidoscope
 options-generated-background-field = Field and lines
 options-generated-background-rain = Outline rain
-options-generated-background-description = Drawn from the music in place of a missing song background (not for Dancing☆Onigiri works, whose layers are their background). Off shows the plain ground.
+options-generated-background-description = Shown in place of a missing song background: a calm dusk sky, or a picture drawn from the music (not for Dancing☆Onigiri works, whose layers are their background).
 
 options-generated-over-pictures = Over song backgrounds
-options-generated-over-pictures-description = Draws the generated background over a song's own background picture too (the kaleidoscope folds the picture).
+options-generated-over-pictures-description = Draws a picture made from the music over a song's own background picture too (the kaleidoscope folds the picture). The dusk sky never covers a song's picture.
 
 # The generated background's palette, by names of colors.
 options-generated-palette = Generated colors
@@ -812,7 +816,7 @@ options-generated-palette-dusk = Dusk
 options-generated-palette-moss = Moss
 options-generated-palette-ember = Ember
 options-generated-palette-mono = Mono
-options-generated-palette-description = The generated background's colors.
+options-generated-palette-description = The colors of the pictures drawn from the music (the dusk sky keeps its own).
 
 # The shape backgrounds fill (4:3, 16:9, …).
 options-background-frame = Background frame

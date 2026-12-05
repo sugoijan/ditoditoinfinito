@@ -334,11 +334,7 @@ fn job_of(still: &ddi_ui::screens::chooser::Still) -> Job {
         .is_some_and(|b| !b.attacks.is_empty());
     let generated = still.generated.then(|| {
         (
-            still
-                .settings
-                .generated_background
-                .look()
-                .unwrap_or(Look::Field),
+            still.settings.generated_background.look(),
             still.settings.generated_palette,
         )
     });
@@ -353,7 +349,7 @@ fn job_of(still: &ddi_ui::screens::chooser::Still) -> Job {
         .filter(|s| s.backdrop == SceneBackdrop::Generated)
         .map(|_| {
             (
-                still.settings.generated_background.look().unwrap_or(Look::Field),
+                still.settings.generated_background.look(),
                 still.settings.generated_palette,
             )
         });

@@ -2,9 +2,10 @@
 //! background's first frame, held still, as its picture (the maintainer,
 //! 2026-11-06; `docs/plans/phase-8-gaps.md`, step 5): drawn by the shell
 //! for the 2D pass when it asks (`ddi_shell::generative::Stills`), the
-//! kaleidoscope folding the song's jacket where it has one; none with
-//! the generated background off. As the window runs it (`play::host`
-//! with the UI core's prompt), offscreen on a fake clock with no sound
+//! kaleidoscope folding the song's jacket where it has one; the dusk sky
+//! (round SK, the default) darkened by the backgrounds' brightness as a
+//! song's picture is; none with the backgrounds off. As the window runs
+//! it (`play::host` with the UI core's prompt), offscreen on a fake clock with no sound
 //! device, song folders made here. Skipped where there is no GPU adapter
 //! (CI). `DDI_OFFSCREEN_PPM=<dir>` keeps the pictures.
 
@@ -50,16 +51,18 @@ fn song(dir: &Path, name: &str, jacket: bool) {
     std::fs::write(song.join("music.wav"), wav).unwrap();
 }
 
-/// The prompt of song `id` with `look`, drawn once ready: what it says
-/// its backdrop is, and its pixels.
+/// The prompt of song `id` with `look` at the backgrounds' brightness
+/// `brightness`, drawn once ready: what it says its backdrop is, and its
+/// pixels.
 fn prompt(
     gpu: &mut Gpu,
     id: &str,
-    look: GeneratedBackground,
+    (look, brightness): (GeneratedBackground, f32),
     name: &str,
 ) -> (Option<String>, Vec<u8>) {
     Settings {
         generated_background: look,
+        bg_brightness: brightness,
         ..Settings::default()
     }
     .save();
@@ -83,7 +86,7 @@ fn prompt(
         ui.update(0.05);
         let pictures = host.prompt_ready();
         let shown = env.state.borrow().backdrop.is_some();
-        if pictures && (shown || look == GeneratedBackground::Off) {
+        if pictures && (shown || brightness == 0.0) {
             break;
         }
         std::thread::sleep(std::time::Duration::from_millis(20));
@@ -146,29 +149,39 @@ fn the_prompt_shows_the_generated_backgrounds_first_frame() {
     let mut gpu = Gpu::new(device, queue, wgpu::TextureFormat::Rgba8Unorm);
 
     use GeneratedBackground::*;
-    // The field and lines (the default): its still in the picture's
-    // place, lit.
-    let (backdrop, field) = prompt(&mut gpu, &id("Bare"), Field, "field");
-    assert!(
-        backdrop
-            .as_deref()
-            .is_some_and(|b| b.starts_with("generated-still:")),
-        "{backdrop:?}"
-    );
+    let still = |b: &Option<String>| {
+        b.as_deref()
+            .is_some_and(|b| b.starts_with("generated-still:"))
+    };
+    let at = Settings::default().bg_brightness;
+    // The dusk sky (the default): its still in the picture's place, lit,
+    // and brighter at full brightness, as a picture.
+    let (backdrop, sky) = prompt(&mut gpu, &id("Bare"), (Sky, at), "sky");
+    assert!(still(&backdrop), "{backdrop:?}");
+    let (lit, dim) = left_edge(&sky);
+    assert!(lit > 0.9, "sky: {lit}");
+    let (_, bright) = prompt(&mut gpu, &id("Bare"), (Sky, 1.0), "sky-bright");
+    let (_, bright) = left_edge(&bright);
+    let sum = |c: [f64; 3]| c.iter().sum::<f64>();
+    assert!(sum(bright) > sum(dim) * 1.5, "sky: {dim:?} {bright:?}");
+
+    // The field and lines: its still in the picture's place, lit.
+    let (backdrop, field) = prompt(&mut gpu, &id("Bare"), (Field, at), "field");
+    assert!(still(&backdrop), "{backdrop:?}");
     let (lit, _) = left_edge(&field);
     assert!(lit > 0.9, "field: {lit}");
 
     // The kaleidoscope: glass in the palette's blue gray, or the jacket
     // folded, red.
-    let (_, glass) = prompt(&mut gpu, &id("Bare"), Kaleidoscope, "glass");
+    let (_, glass) = prompt(&mut gpu, &id("Bare"), (Kaleidoscope, at), "glass");
     let (_, [gr, _, gb]) = left_edge(&glass);
     assert!(gb > gr, "glass: {gr} {gb}");
-    let (_, jacket) = prompt(&mut gpu, &id("Jacketed"), Kaleidoscope, "jacket");
+    let (_, jacket) = prompt(&mut gpu, &id("Jacketed"), (Kaleidoscope, at), "jacket");
     let (lit, [jr, _, jb]) = left_edge(&jacket);
     assert!(lit > 0.9 && jr > jb * 1.3, "jacket: {lit} {jr} {jb}");
 
-    // Off: the ground, no picture.
-    let (backdrop, off) = prompt(&mut gpu, &id("Bare"), Off, "off");
+    // The backgrounds off: the ground, no picture.
+    let (backdrop, off) = prompt(&mut gpu, &id("Bare"), (Sky, 0.0), "off");
     assert_eq!(backdrop, None);
     let (lit, _) = left_edge(&off);
     assert!(lit < 0.05, "off: {lit}");

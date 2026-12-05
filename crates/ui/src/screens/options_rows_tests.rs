@@ -17,6 +17,9 @@
 //! When you host's rows added at its end, nothing else of it touched;
 //! on 2026-12-02 (round PX-D) a known device's Forget row's lines
 //! (`forget.<kind>.<n>`) taken out, its button in the device's dial now;
+//! on 2026-12-05 (round SK) Generated background's first choice the dusk
+//! sky, its default, in Off's place, and every effect's digest anew for
+//! the settings' new field (`sky_moved`), each line's section kept;
 //! write it again only on purpose, for a change that adds,
 //! removes or renames a row or changes its level: `DDI_WRITE_OPTIONS_ROWS=<file> cargo test -p
 //! ddi-ui --lib options_rows_tests`.

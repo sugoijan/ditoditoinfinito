@@ -749,7 +749,7 @@ pub(crate) mod tests {
                 s.chat_names = true;
             },
             |s| s.dancing_hand_multiplayer = true,
-            |s| s.generated_background = crate::state::settings::GeneratedBackground::Off,
+            |s| s.generated_background = crate::state::settings::GeneratedBackground::Rain,
             |s| s.generated_palette = crate::state::settings::Palette::Mono,
             |s| s.set_infinito_param("Explosions", ParamValue::Bool(false)),
         ];

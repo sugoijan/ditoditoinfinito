@@ -36,6 +36,9 @@ const OLD_DEFAULT_RULESET: &str = "itg";
 /// the web page's loader reads (`site/boot.js`).
 pub const DEFAULTS_RESET: &str = "defaults_reset_2026_11_17";
 
+/// The name [`Settings::sky_moved`] is stored by.
+pub const SKY_MOVED: &str = "sky_moved";
+
 /// The name [`Settings::announcer_moved`] is stored by.
 pub const ANNOUNCER_MOVED: &str = "announcer_moved";
 /// The announcer new settings have: the built-in one.
@@ -158,17 +161,30 @@ pub struct Settings {
     /// behind a song without background changes, for a `-random-`
     /// change, in place of a file found nowhere.
     pub random_movies: bool,
-    /// What a song without a background shows in its place, drawn from
-    /// its music (`docs/plans/phase-8-gaps.md`, step 5): a look, or
-    /// nothing (the plain ground). Never for a Dancing☆Onigiri work.
+    /// What a song without a background shows in its place
+    /// (`docs/plans/phase-8-gaps.md`, step 5): the dusk sky (the default
+    /// since round SK, `docs/plans/ui-levels.md` section 40), or a look
+    /// drawn from its music. Never for a Dancing☆Onigiri work. The plain
+    /// ground is no choice any more (a stored Off reads as the sky).
     #[serde(deserialize_with = "ddi_engine::lenient")]
     pub generated_background: GeneratedBackground,
     /// The generated background over a song's own picture too, as a
-    /// visualizer.
+    /// visualizer (the four music looks; the sky never covers a song's
+    /// picture).
     pub generated_over_pictures: bool,
-    /// The generated background's colors.
+    /// The generated background's colors (the four music looks; the sky
+    /// keeps its own).
     #[serde(deserialize_with = "ddi_engine::lenient")]
     pub generated_palette: Palette,
+    /// The move to the dusk sky was made, once ([`SKY_MOVED`]): settings
+    /// stored before it with the plain ground (Off, which went) or the old
+    /// default, the field and lines, got the sky; a choice of another look
+    /// stayed (a default and a choice cannot be told apart, see
+    /// `ruleset`, so a field and lines chosen moved too). Settings stored
+    /// before it lack the field and read `false`; a look chosen after it
+    /// stays.
+    #[serde(default = "not_yet")]
+    pub sky_moved: bool,
     /// The shape backgrounds and movies are fitted into.
     #[serde(deserialize_with = "ddi_engine::lenient")]
     pub background_frame: BackgroundFrame,
@@ -805,24 +821,26 @@ pub enum VideoMode {
 /// ([`Settings::generated_background`]).
 #[derive(Copy, Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub enum GeneratedBackground {
-    /// The plain ground, as before.
-    Off,
+    /// The dusk sky (round SK). Off, the plain ground, went with it: a
+    /// stored Off reads as the sky.
+    #[default]
+    #[serde(alias = "Off")]
+    Sky,
     Bars,
     Kaleidoscope,
-    #[default]
     Field,
     Rain,
 }
 
 impl GeneratedBackground {
-    /// Its look (`None`: off).
-    pub fn look(self) -> Option<Look> {
+    /// Its look.
+    pub fn look(self) -> Look {
         match self {
-            GeneratedBackground::Off => None,
-            GeneratedBackground::Bars => Some(Look::Bars),
-            GeneratedBackground::Kaleidoscope => Some(Look::Kaleidoscope),
-            GeneratedBackground::Field => Some(Look::Field),
-            GeneratedBackground::Rain => Some(Look::Rain),
+            GeneratedBackground::Sky => Look::Sky,
+            GeneratedBackground::Bars => Look::Bars,
+            GeneratedBackground::Kaleidoscope => Look::Kaleidoscope,
+            GeneratedBackground::Field => Look::Field,
+            GeneratedBackground::Rain => Look::Rain,
         }
     }
 }
@@ -1054,6 +1072,7 @@ impl Default for Settings {
             video: VideoMode::Auto,
             random_movies: true,
             generated_background: GeneratedBackground::default(),
+            sky_moved: true,
             generated_over_pictures: false,
             generated_palette: Palette::default(),
             background_frame: BackgroundFrame::Auto,
@@ -1349,6 +1368,18 @@ impl Settings {
             if self.ruleset == OLD_DEFAULT_RULESET {
                 self.ruleset = DEFAULT_RULESET.into();
                 self.rejudge_from = Some(OLD_DEFAULT_RULESET.into());
+            }
+        }
+        // The dusk sky, the generated background's first choice and its
+        // default (round SK): settings on the old default, the field and
+        // lines, move once (a default and a choice cannot be told apart,
+        // see `ruleset`); Off, which went, reads as the sky already
+        // (`GeneratedBackground`'s alias); another look was chosen and
+        // stays.
+        if !self.sky_moved {
+            self.sky_moved = true;
+            if self.generated_background == GeneratedBackground::Field {
+                self.generated_background = GeneratedBackground::Sky;
             }
         }
         // The defaults of 2026-11-17 (the system's language, English
@@ -2307,6 +2338,63 @@ mod tests {
         s.chart_ratings = ChartRatings::FromSong;
         s.save();
         assert_eq!(Settings::load().chart_ratings, ChartRatings::FromSong);
+    }
+
+    /// The dusk sky (round SK): the generated background's default and
+    /// first choice. Stored before the move, the plain ground (Off, which
+    /// went) and the old default (the field and lines) read as the sky,
+    /// marked; the three other looks stay; a second load changes nothing;
+    /// the field and lines chosen after the mark stay; a stored Off after
+    /// it is the sky too (nothing can store it any more).
+    #[test]
+    fn the_generated_background_moves_to_the_dusk_sky_once() {
+        storage::install(Rc::new(MemoryStore::default()));
+        assert_eq!(Settings::default().generated_background, GeneratedBackground::Sky);
+        assert!(Settings::default().sky_moved);
+        let stored = |look: Option<&str>, marked: bool| {
+            let mut v = serde_json::to_value(Settings::default()).unwrap();
+            let o = v.as_object_mut().unwrap();
+            if !marked {
+                assert!(o.remove(SKY_MOVED).is_some());
+            }
+            o.remove("generated_background");
+            if let Some(look) = look {
+                o.insert("generated_background".into(), look.into());
+            }
+            o.insert("speed".into(), 2.5.into());
+            storage::set(Area::Local, KEY, &v.to_string()).unwrap();
+        };
+        for (before, after) in [
+            (None, GeneratedBackground::Sky),
+            (Some("Off"), GeneratedBackground::Sky),
+            (Some("Field"), GeneratedBackground::Sky),
+            (Some("Bars"), GeneratedBackground::Bars),
+            (Some("Kaleidoscope"), GeneratedBackground::Kaleidoscope),
+            (Some("Rain"), GeneratedBackground::Rain),
+            (Some("nonsense"), GeneratedBackground::Sky),
+        ] {
+            stored(before, false);
+            let s = Settings::load();
+            assert_eq!(s.generated_background, after, "{before:?}");
+            assert!(s.sky_moved, "{before:?}");
+            // The rest as stored.
+            assert_eq!(s.speed, 2.5);
+            // Stored so: a second load reads it as it is.
+            let kept: serde_json::Value =
+                serde_json::from_str(&storage::get(Area::Local, KEY).unwrap()).unwrap();
+            assert_eq!(kept[SKY_MOVED], true, "{before:?}");
+            assert_eq!(Settings::load(), s);
+        }
+        // Chosen after the move: the field and lines stay.
+        stored(Some("Field"), true);
+        assert_eq!(Settings::load().generated_background, GeneratedBackground::Field);
+        let mut s = Settings::load();
+        s.generated_background = GeneratedBackground::Field;
+        s.save();
+        assert_eq!(Settings::load().generated_background, GeneratedBackground::Field);
+        // Off after it: the sky, Off being no choice any more.
+        stored(Some("Off"), true);
+        assert_eq!(Settings::load().generated_background, GeneratedBackground::Sky);
     }
 
     #[test]

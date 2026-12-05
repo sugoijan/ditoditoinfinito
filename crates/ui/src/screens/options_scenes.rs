@@ -449,7 +449,8 @@ pub fn scene_of(id: &str, mut s: Settings) -> Option<(Settings, Scene)> {
             return Some(backdrop_screen(s, if movies { SceneBackdrop::Movie } else { SceneBackdrop::Song }));
         }
         "generated_over_pictures" => {
-            let over = s.generated_over_pictures && s.generated_background.look().is_some();
+            // The sky never covers a song's picture (round SK).
+            let over = s.generated_over_pictures && !s.generated_background.look().as_picture();
             return Some(backdrop_screen(s, if over { SceneBackdrop::Generated } else { SceneBackdrop::Song }));
         }
         "dancing_hand_multiplayer" => {
@@ -1188,10 +1189,23 @@ mod tests {
             (backdrop("random_movies", 0), backdrop("random_movies", 1)),
             (SceneBackdrop::Song, SceneBackdrop::Movie)
         );
+        // The sky (the default) never goes over a song's picture; a look
+        // drawn from the music does (round SK).
         assert_eq!(
             (backdrop("generated_over_pictures", 0), backdrop("generated_over_pictures", 1)),
-            (SceneBackdrop::Song, SceneBackdrop::Generated)
+            (SceneBackdrop::Song, SceneBackdrop::Song)
         );
+        let field = model(Settings {
+            generated_background: crate::state::settings::GeneratedBackground::Field,
+            ..Settings::default()
+        });
+        let over = |i| {
+            scene_of("generated_over_pictures", field.preview_settings_with("generated_over_pictures", i))
+                .unwrap()
+                .1
+                .backdrop
+        };
+        assert_eq!((over(0), over(1)), (SceneBackdrop::Song, SceneBackdrop::Generated));
         // With movies off, Random movies has nothing to play: its picture.
         let off = model(Settings { video: VideoMode::Off, ..Settings::default() });
         let (_, sc) = scene_of("random_movies", off.preview_settings_with("random_movies", 1)).unwrap();

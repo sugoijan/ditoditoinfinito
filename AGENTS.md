@@ -749,8 +749,8 @@ Rust and the browser are implementation details, not advertised features.
   `PlayOptions::chooser`: only the strips of rows the prompt shows); a
   tile a still, `UiRequest::Stills`, drawn by the
   shell's own preview, `ddi_shell::stills`, kept for the session, or a
-  drawing of the 2D pass (the judgment words, the touch controls, Off
-  of Generated background), or one that moves where it is live
+  drawing of the 2D pass (the judgment words, the touch controls), or
+  one that moves where it is live
   (`chooser::Picture::Moving`: the cursor's art, charging); a
   still's framing its entry's, `StillPicture::field` (the field
   preview, the background at each side: Behind the arrows),
@@ -3707,13 +3707,17 @@ and NV12 upload methods invalidate their own filtered copies. The field
 filter darkens only a drawn background (`Renderer::render`'s
 `filter_path`, `Backdrop::shows`). Where the song background would show
 and there is none (no `#BACKGROUND`, a picture that never loaded, the
-time before a first change), a generated background drawn from the
-music stands in, darkened as a picture (Settings → Look → Generated
-background, the field and lines by default, `ddi_shell::generative`;
-over a song's own picture too with Over song backgrounds; the
-kaleidoscope folds the song's jacket, else its banner, else glass), and
-the prompt shows its first frame held still in the picture's place, the
-play's entrance carrying on from it; with it Off,
+time before a first change), a generated background stands in,
+darkened as a picture (Settings → Look → Generated background,
+`ddi_shell::generative`: the dusk sky by default since round SK, drawn
+at full light and darkened by the brightness exactly as a song's
+picture, needing no analysis of the music; or one of four looks drawn
+from the music, over a song's own picture too with Over song
+backgrounds, which the sky never covers; the kaleidoscope folds the
+song's jacket, else its banner, else glass; Off went with round SK, a
+stored Off and the old default, the field and lines, moved to the sky
+once, `Settings::sky_moved`), and the prompt shows its first frame held
+still in the picture's place, the play's entrance carrying on from it;
 for a Dancing☆Onigiri work, in calibration, or with brightness Off the
 play is on the one #05020d ground with no band, as the prompt shows it
 (`docs/plans/overlays.md`, "Field filter").

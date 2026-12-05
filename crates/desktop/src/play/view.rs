@@ -329,8 +329,8 @@ impl View {
     }
 
     /// The song's generated background under `settings`
-    /// (`ddi_shell::generative::wanted`): none for a work, when turned
-    /// off, with the backgrounds off or in `calibration`. Its music is
+    /// (`ddi_shell::generative::wanted`): none for a work, with the
+    /// backgrounds off or in `calibration`. Its music is
     /// analyzed on a thread where it may show (no picture, or over it);
     /// until then it runs on the beat alone.
     pub fn set_generated(&mut self, loaded: &Loaded, settings: &Settings, calibration: bool) {

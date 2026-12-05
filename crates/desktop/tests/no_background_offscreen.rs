@@ -1,7 +1,8 @@
-//! A song without a background plays on one ground, with the generated
-//! background turned off (`generated_background_offscreen.rs` has it on,
-//! the default): the field filter
-//! darkens a background behind the lanes, and over the plain ground
+//! A song without a background plays on one ground where no generated
+//! background stands in (in calibration, as here, with the backgrounds'
+//! brightness at 0, or for a Dancing☆Onigiri work; elsewhere the dusk
+//! sky does since round SK, `generated_background_offscreen.rs`): the
+//! field filter darkens a background behind the lanes, and over the plain ground
 //! alone (no `#BACKGROUND`, a picture that is not there, the time before
 //! a song's first change, backgrounds' brightness at 0) it draws nothing,
 //! so the lanes and the screen around them are the same color, whatever
@@ -13,7 +14,7 @@
 
 use std::path::Path;
 
-use ddi_ui::state::settings::{BackgroundFrame, GeneratedBackground, Settings};
+use ddi_ui::state::settings::{BackgroundFrame, Settings};
 
 mod common;
 use common::offscreen_play::{H, OffscreenPlay, W, load, pixel};
@@ -86,12 +87,12 @@ fn play(
         bg_brightness: brightness,
         field_filter: filter,
         background_frame: BackgroundFrame::Screen,
-        generated_background: GeneratedBackground::Off,
         ..Settings::default()
     };
     let loaded = load(root);
     let mut p = OffscreenPlay::new(adapter, loaded.clone(), &settings);
-    p.view.set_generated(&loaded, &settings, false);
+    // As calibration has it: no generated background.
+    p.view.set_generated(&loaded, &settings, true);
     let mut out = Vec::new();
     p.run(
         times,

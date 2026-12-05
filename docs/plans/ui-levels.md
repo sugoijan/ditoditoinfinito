@@ -5203,3 +5203,41 @@ written as GLSL ES 3.00, as the other looks).
   and the phrases over a background. The mock's picture is gone; the
   movie made in code (`mock_movie`) keeps its own small dusk.
 
+**The default, and Off gone** (`Settings::generated_background`,
+`GeneratedBackground::Sky`): the sky is Generated background's first
+choice and its default; the four looks drawn from the music stay after
+it; Off, the plain ground, went (a song with no picture of its own
+always has something behind it now, but in calibration, with the
+backgrounds' brightness at 0 and for a Dancing☆Onigiri work). Settings
+stored before it move once, marked (`Settings::sky_moved`, as
+`rules_moved` and `ratings_moved`): a stored Off reads as the sky (the
+name kept as an alias of it, so a stored Off after the mark is the sky
+too: nothing can store it any more), and so does the old default, the
+field and lines (a default and a choice cannot be told apart in what is
+stored, so a field and lines chosen moved too: the one choice that
+changes without the player's asking); Spectrum bars, Kaleidoscope and
+Outline rain stay; the field and lines chosen after the mark stays.
+- **Over song backgrounds** is for the four looks: the sky never covers
+  a song's own picture (it is a picture itself), so with the sky the
+  row changes nothing; Generated colors likewise colors the four looks,
+  the sky keeping its own (its chooser shows the palettes on the field
+  and lines while the sky is chosen). Both rows stay shown: Settings
+  hides no row by another's value, both are Advanced, and their
+  sentences say so ("The dusk sky never covers a song's picture", "the
+  dusk sky keeps its own").
+- **The start prompt** shows the sky's first frame held still in the
+  picture's place, darkened by the brightness as it darkens a song's
+  picture (`ddi_shell::generative::still_light`), so the play's entrance
+  carries on from it.
+- **Words.** "Dusk sky" (ja 夕暮れの空); the row's sentence says what
+  stands in ("a calm dusk sky, or a picture drawn from the music"),
+  Off's "Off shows the plain ground." gone.
+- **Records.** Settings' rows record (`options_rows_before.tsv`):
+  Generated background's six lines (its choices, value and default),
+  and every row's effect digest, the stored settings having a new field;
+  each line's section kept. The entries' record
+  (`options_entries_before.tsv`): 34 of its block digests, every still's
+  settings now naming the sky; with the old default held and the mark
+  left out of the digest, only Generated background, Over song
+  backgrounds and Generated colors changed, in every world.
+

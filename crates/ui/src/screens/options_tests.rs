@@ -2775,25 +2775,25 @@ fn the_note_choosers_draw_their_notes_without_hidden_or_a_cover() {
     }
 }
 
-/// Generated background and its colors (round CH5): Off (the play's plain
-/// ground, drawn by the 2D pass) and the four looks, or the look chosen in
-/// each palette, each the generated background alone filling the tile (no
-/// field), the focused one live; none under reduced motion.
+/// Generated background and its colors (round CH5; round SK): the dusk
+/// sky first and the four looks, or the look chosen in each palette (the
+/// field and lines where the sky, which keeps its own colors, is chosen),
+/// each the generated background alone filling the tile (no field), the
+/// focused one live; none under reduced motion.
 #[test]
 fn the_generated_backgrounds_choosers_show_each_look_and_palette() {
     use crate::state::settings::GeneratedBackground;
     let looks = stills_of("generated_background", false);
-    assert_eq!(looks.stills.len(), 4, "Off is drawn, not a still");
+    assert_eq!(looks.stills.len(), 5, "the sky and the four looks");
     assert!(looks.stills.iter().all(|s| s.generated && s.phrase.is_none()));
     let mut seen: Vec<GeneratedBackground> =
         looks.stills.iter().map(|s| s.settings.generated_background).collect();
     seen.sort_by_key(|g| format!("{g:?}"));
     seen.dedup();
-    assert_eq!(seen.len(), 4);
-    assert!(!seen.contains(&GeneratedBackground::Off));
-    // The focused one (the chosen look, Field by default) live, first.
+    assert_eq!(seen.len(), 5);
+    // The focused one (the chosen look, the sky by default) live, first.
     assert!(looks.stills[0].live);
-    assert_eq!(looks.stills[0].settings.generated_background, GeneratedBackground::Field);
+    assert_eq!(looks.stills[0].settings.generated_background, GeneratedBackground::Sky);
     assert_eq!(looks.stills.iter().filter(|s| s.live).count(), 1);
     let palettes = stills_of("generated_palette", false);
     assert_eq!(palettes.stills.len(), 5);

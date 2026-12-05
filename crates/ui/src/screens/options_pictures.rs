@@ -56,12 +56,8 @@ pub fn spec(model: &OptionsModel, id: &str, rows: &[OptionDef], make: Make) -> O
     let (picture, columns, live, pictures): ([f32; 2], usize, Liveness, Vec<Picture>) = match id {
         "background_frame" => {
             let pictures = each()
-                .map(|mut s| {
-                    // The player's look, or the default one where it is
-                    // Off: a picture to fit, whichever it is.
-                    if s.generated_background.look().is_none() {
-                        s.generated_background = Default::default();
-                    }
+                .map(|s| {
+                    // The player's look: a picture to fit, whichever it is.
                     let shape = s.background_frame;
                     let over: DrawFn = Rc::new(move |env, size, _| frame_over(env, size, shape));
                     let mut p = StillPicture::generated(s);

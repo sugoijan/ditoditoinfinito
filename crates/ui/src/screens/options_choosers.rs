@@ -39,7 +39,7 @@ use super::options::CardPicture;
 use super::options_model::OptionsModel;
 use crate::look::{call, quad};
 use crate::screen::Cx;
-use crate::state::settings::{BUNDLED, Settings};
+use crate::state::settings::{BUNDLED, GeneratedBackground, Settings};
 
 /// How a row's chooser draws its tiles.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -698,9 +698,10 @@ fn spec_in(
             }
         }
         Kind::Generated => {
-            // Off and the four looks, or the look chosen in each palette:
-            // each the look itself filling the tile at one moment of a
-            // bundled song's music, the focused one running on it.
+            // The dusk sky and the four looks, or the look chosen in each
+            // palette: each the look itself filling the tile at one moment
+            // of a bundled song's music, the focused one running on it.
+            // (Off, the plain ground, went with round SK.)
             spec.picture = [300.0, 169.0];
             spec.columns = 3;
             spec.live = Liveness::Focused;
@@ -709,22 +710,12 @@ fn spec_in(
                     continue;
                 }
                 let mut settings = model.preview_settings_with(id, i);
-                let picture = if settings.generated_background.look().is_none() {
-                    if id == "generated_palette" {
-                        // The palette of no look: shown on the default one.
-                        settings.generated_background = Default::default();
-                        StillPicture::generated(settings)
-                    } else {
-                        // Off: the play's plain ground.
-                        Picture::Drawn(Rc::new(|env, size, _| {
-                            let mut q = quad("Ground", size, env.color("Play.Field"));
-                            call(&mut q, "cornerradius", &[8.0]);
-                            q
-                        }))
-                    }
-                } else {
-                    StillPicture::generated(settings)
-                };
+                if id == "generated_palette" && settings.generated_background.look().as_picture() {
+                    // The sky keeps its own colors: the palettes shown on
+                    // the field and lines, a look they color.
+                    settings.generated_background = GeneratedBackground::Field;
+                }
+                let picture = StillPicture::generated(settings);
                 spec.tiles.push(Tile {
                     group: 0,
                     value: i,

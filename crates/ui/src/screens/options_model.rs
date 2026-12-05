@@ -4327,7 +4327,7 @@ const FIELD_PLACES: [Labeled<FieldPlace>; 5] = [
 ];
 
 const GENERATED: [Labeled<GeneratedBackground>; 5] = [
-    (GeneratedBackground::Off, common::off),
+    (GeneratedBackground::Sky, m::generated_background_sky),
     (GeneratedBackground::Bars, m::generated_background_bars),
     (
         GeneratedBackground::Kaleidoscope,

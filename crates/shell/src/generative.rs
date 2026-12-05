@@ -7,12 +7,17 @@
 //! the beat alone. The kaleidoscope folds the song's cover (its jacket,
 //! else its banner: [`cover`]) where it has no background; the start
 //! prompt shows the look's first frame, held still ([`Still`],
-//! [`Stills`]).
+//! [`Stills`]). The dusk sky (round SK, `docs/plans/ui-levels.md` section
+//! 39) is one of its looks, the default: drawn at full light and darkened
+//! by the backdrop as a song's picture is
+//! ([`ddi_library::generative::Look::as_picture`]), needing no analysis
+//! while its lights do not follow the music, and drawn once and held
+//! where it does not move ([`SKY`]).
 
 use std::rc::Rc;
 
 use ddi_library::backgrounds::BgImage;
-use ddi_library::generative::{Look, Palette, Series, Signals, stands_in};
+use ddi_library::generative::{Look, Palette, SKY, Series, Signals, stands_in};
 use ddi_library::manifest::ManifestEntry;
 use ddi_library::path::RelPathBuf;
 use ddi_render::generative::{FORMAT, Frame, GenerativePipeline};
@@ -34,25 +39,26 @@ pub struct Want {
     pub over: bool,
 }
 
-/// The generated background `song` gets under `settings`: none when it
-/// is turned off, with the backgrounds off, in calibration
-/// (`calibration`: nothing may cue the player) or for a
-/// Dancing☆Onigiri work (decision 5).
+/// The generated background `song` gets under `settings`: none with the
+/// backgrounds off, in calibration (`calibration`: nothing may cue the
+/// player) or for a Dancing☆Onigiri work (decision 5). The sky never goes
+/// over a song's own picture (round SK).
 pub fn wanted(settings: &Settings, song: &ddi_chart::Song, calibration: bool) -> Option<Want> {
-    let look = settings.generated_background.look()?;
+    let look = settings.generated_background.look();
     let shown = settings.bg_brightness > 0.0 && !calibration;
     (shown && stands_in(song)).then_some(Want {
         look,
         palette: settings.generated_palette,
-        over: settings.generated_over_pictures,
+        over: settings.generated_over_pictures && !look.as_picture(),
     })
 }
 
 /// Whether a song with a background picture (`has_picture`) needs its
 /// music analyzed for `want`: when the look may show, standing in for no
-/// picture or going over it.
+/// picture or going over it, and follows the music (the sky as built
+/// does not).
 pub fn needs_music(want: Option<Want>, has_picture: bool) -> bool {
-    want.is_some_and(|w| w.over || !has_picture)
+    want.is_some_and(|w| (w.over || !has_picture) && w.look.follows_music(&SKY))
 }
 
 /// The picture the kaleidoscope folds where a song has no background of
@@ -90,6 +96,29 @@ pub fn light(brightness: f32) -> f32 {
     (brightness / FULL_AT).clamp(0.0, 1.0)
 }
 
+/// How bright `look` is drawn into its texture under background
+/// brightness `brightness`: the sky at full light, the backdrop darkening
+/// it as a picture; the four looks by [`light`].
+pub fn drawn_light(look: Look, brightness: f32) -> f32 {
+    if look.as_picture() {
+        1.0
+    } else {
+        light(brightness)
+    }
+}
+
+/// How bright the start prompt's still of `look` is drawn, the prompt
+/// showing it at full brightness ([`prompt_picture`]): the sky darkened
+/// by `brightness` as the prompt darkens a song's picture (both scale the
+/// encoded values), the four looks as they are drawn ([`light`]).
+pub fn still_light(look: Look, brightness: f32) -> f32 {
+    if look.as_picture() {
+        brightness.clamp(0.0, 1.0)
+    } else {
+        light(brightness)
+    }
+}
+
 /// The texture's size for a frame of `frame` pixels (the background
 /// frame's, or the screen's): the frame's own, its shape kept within
 /// `most` pixels a side (the device's largest texture; WebGL2 may allow
@@ -117,13 +146,13 @@ pub struct Generated {
     picture: Option<usize>,
     /// Frames drawn.
     drawn: u64,
-    /// What the texture holds while motion is reduced (the picture held
-    /// still): drawing it again would change nothing.
+    /// What the texture holds while its frame is held (motion reduced,
+    /// or the still sky): drawing it again would change nothing.
     held: Option<Held>,
 }
 
 /// A held frame's inputs: the wanted look, the analysis, the picture,
-/// the brightness and the texture's size.
+/// the light it is drawn at and the texture's size.
 type Held = (Want, u32, Option<usize>, u32, [u32; 2]);
 
 /// What the debug state says of it.
@@ -184,6 +213,9 @@ impl Generated {
             debug_assert_eq!(texture.format(), FORMAT);
             match self.id {
                 Some(id) => renderer.replace_generated(device, id, &texture),
+                None if self.want.look.as_picture() => {
+                    self.id = Some(renderer.add_generated_picture(device, &texture))
+                }
                 None => self.id = Some(renderer.add_generated(device, &texture)),
             }
             let view = texture.create_view(&Default::default());
@@ -252,10 +284,20 @@ impl Generated {
         );
     }
 
+    /// Whether its frame is held still: under reduced motion, or for a
+    /// look that does not move (the still sky).
+    fn holds(&self, reduced: bool) -> bool {
+        reduced || !self.want.look.moves(&SKY)
+    }
+
     /// The signals at song second `t`, beat `beat`: held at the start
-    /// for reduced motion.
+    /// for reduced motion and for a look that does not move.
     fn signals(&self, t: f64, beat: f64, reduced: bool) -> Signals {
-        let (t, beat) = if reduced { (0.0, 0.0) } else { (t, beat) };
+        let (t, beat) = if self.holds(reduced) {
+            (0.0, 0.0)
+        } else {
+            (t, beat)
+        };
         match &self.series {
             Some(s) => s.at(t, beat),
             None => Signals::beat_only(t, beat),
@@ -282,6 +324,7 @@ impl Generated {
         (song, cover): (Option<usize>, Option<usize>),
     ) {
         let signals = self.signals(t, beat, reduced);
+        let holds = self.holds(reduced);
         let Some((_, view, size)) = self.texture.as_ref() else {
             return;
         };
@@ -296,13 +339,8 @@ impl Generated {
             );
             self.picture = picture;
         }
-        let held = reduced.then_some((
-            self.want,
-            self.analyses,
-            picture,
-            brightness.to_bits(),
-            *size,
-        ));
+        let light = drawn_light(self.want.look, brightness);
+        let held = holds.then_some((self.want, self.analyses, picture, light.to_bits(), *size));
         if held.is_some() && held == self.held {
             return;
         }
@@ -311,7 +349,7 @@ impl Generated {
             look: self.want.look,
             palette: self.want.palette,
             signals: &signals,
-            light: light(brightness),
+            light,
             picture: pipeline.has_picture(),
             picture_brightness: brightness,
         };
@@ -344,7 +382,7 @@ impl Generated {
         Some(Still {
             want: self.want,
             signals: self.signals(t, beat, reduced),
-            light: light(brightness),
+            light: still_light(self.want.look, brightness),
             aspect,
             picture: picture.map(|(view, size, linear)| (view.clone(), size, linear)),
             cover,
@@ -612,7 +650,7 @@ mod tests {
         let want = wanted(&settings, &song("sm"), false).unwrap();
         assert_eq!(
             (want.look, want.palette, want.over),
-            (Look::Field, Palette::Ink, false)
+            (Look::Sky, Palette::Ink, false)
         );
         assert_eq!(wanted(&settings, &song("danoni"), false), None);
         // Never in calibration, nor with the backgrounds off.
@@ -622,8 +660,46 @@ mod tests {
             ..settings.clone()
         };
         assert_eq!(wanted(&dark, &song("sm"), false), None);
-        settings.generated_background = ddi_ui::state::settings::GeneratedBackground::Off;
-        assert_eq!(wanted(&settings, &song("sm"), false), None);
+        // The sky never goes over a song's own picture; the looks may.
+        settings.generated_over_pictures = true;
+        assert!(!wanted(&settings, &song("sm"), false).unwrap().over);
+        settings.generated_background = ddi_ui::state::settings::GeneratedBackground::Rain;
+        let want = wanted(&settings, &song("sm"), false).unwrap();
+        assert_eq!((want.look, want.over), (Look::Rain, true));
+    }
+
+    /// The dusk sky (round SK): no analysis of the music (its lights do
+    /// not follow it as built), drawn at full light for the backdrop to
+    /// darken as a picture, its prompt's still darkened by the brightness
+    /// as a song's picture; its frame a function of the song second while
+    /// it lives, held at second 0 under reduced motion and when still.
+    #[test]
+    fn the_sky_is_a_picture_of_the_song_second_held_under_reduced_motion() {
+        let sky = Want {
+            look: Look::Sky,
+            palette: Palette::Ink,
+            over: false,
+        };
+        assert!(!needs_music(Some(sky), false));
+        assert!(!needs_cover(Some(sky), false));
+        assert_eq!(folded(sky, Some(3), Some(7)), None);
+        assert_eq!(drawn_light(Look::Sky, 0.2), 1.0);
+        assert_eq!(drawn_light(Look::Field, 0.2), 0.5);
+        assert_eq!(still_light(Look::Sky, 0.2), 0.2);
+        assert_eq!(still_light(Look::Sky, 1.0), 1.0);
+        assert_eq!(still_light(Look::Field, 0.2), 0.5);
+        let g = Generated::new(sky);
+        let at = |t: f64, reduced: bool| g.signals(t, t * 2.0, reduced);
+        if SKY.living() {
+            assert_ne!(at(5.0, false), at(0.0, false));
+            assert_eq!(at(5.0, false), at(5.0, false));
+        } else {
+            assert_eq!(at(5.0, false), at(0.0, false));
+        }
+        assert_eq!(at(5.0, true), at(0.0, false));
+        assert_eq!(at(12.0, true), at(5.0, true));
+        assert!(g.holds(true));
+        assert_eq!(g.holds(false), !SKY.living());
     }
 
     #[test]

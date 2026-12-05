@@ -1,8 +1,11 @@
 //! A song without a background gets a generated one, drawn from its
 //! music (`docs/plans/phase-8-gaps.md`, step 5): each look shows, the
 //! field filter darkens it behind the lanes as it darkens a picture, the
-//! same song second draws the same picture, brightness 0 and Off show
-//! the plain ground, over a song's picture the visualizer leaves the
+//! same song second draws the same picture, the dusk sky (round SK, the
+//! default) fills the screen with no analysis of the music and is
+//! darkened by the backgrounds' brightness as a picture, never over a
+//! song's own, brightness 0 shows the plain ground, over a song's
+//! picture the visualizer leaves the
 //! picture as it would show without it, and the kaleidoscope folds the
 //! song's jacket where it has one. Song folders made here, played
 //! autoplayed on a fake clock with no sound device and drawn offscreen
@@ -194,6 +197,43 @@ fn a_song_without_a_background_gets_one_drawn_from_its_music() {
         assert_ne!(frames[0], frames[1], "{look:?} moves");
     }
 
+    // The dusk sky: the whole screen, no analysis; moving while it
+    // lives, drawn once and held where it is still; darkened by the
+    // backgrounds' brightness as a picture.
+    let (sky, debug) = play(&adapter, &bare, "Sky", &settings(Sky), &times);
+    let debug = debug.expect("a generated background");
+    assert_eq!(debug.look, "Sky");
+    assert!(debug.analyzed.is_none(), "{debug:?}");
+    for (t, f) in times.iter().zip(&sky) {
+        let (share, colors) = beside(f, 0..H);
+        assert!(share >= 0.9 && colors > 3, "Sky at {t}: {share} {colors}");
+    }
+    let living = ddi_library::generative::SKY.living();
+    assert_eq!(
+        sky[0] != sky[1],
+        living,
+        "the sky moves only while it lives"
+    );
+    if !living {
+        assert_eq!(debug.drawn, 1, "{debug:?}");
+    }
+    let bright = Settings {
+        bg_brightness: 1.0,
+        ..settings(Sky)
+    };
+    let (lit, _) = play(&adapter, &bare, "Sky-bright", &bright, &times[..1]);
+    let sum = |f: &[u8]| -> u64 {
+        (0..H)
+            .step_by(8)
+            .flat_map(|y| (4..232).step_by(8).map(move |x| (x, y)))
+            .map(|at| pixel(f, at).iter().map(|v| u64::from(*v)).sum::<u64>())
+            .sum()
+    };
+    assert!(
+        sum(&lit[0]) > sum(&sky[0]) * 3 / 2,
+        "brighter at full brightness"
+    );
+
     // The same second draws the same picture; the filter darkens it
     // behind the lanes.
     let (a, _) = play(&adapter, &bare, "field-a", &settings(Field), &times[..1]);
@@ -218,12 +258,13 @@ fn a_song_without_a_background_gets_one_drawn_from_its_music() {
         );
     }
 
-    // Off, and backgrounds at brightness 0: the plain ground, none made.
-    let dark = Settings {
+    // Backgrounds at brightness 0: the plain ground, none made, whatever
+    // the look.
+    let dark = |look| Settings {
         bg_brightness: 0.0,
-        ..settings(Field)
+        ..settings(look)
     };
-    for (name, s) in [("off", settings(Off)), ("dark", dark)] {
+    for (name, s) in [("dark-sky", dark(Sky)), ("dark", dark(Field))] {
         let (frames, debug) = play(&adapter, &bare, name, &s, &times[..1]);
         // Above the HUD's title watermark, at the bottom left.
         assert_eq!(beside(&frames[0], 0..H - 40).0, 0.0, "{name}");
@@ -247,6 +288,14 @@ fn a_song_without_a_background_gets_one_drawn_from_its_music() {
     let (with, debug) = play(&adapter, &pictured, "pictured-over", &over, &times[..1]);
     assert!(debug.is_some_and(|d| d.drawn > 0 && d.analyzed.is_some()));
     let near = |a: [u8; 3], b: [u8; 3]| a.iter().zip(b).all(|(a, b)| a.abs_diff(b) <= 2);
+    // The sky never goes over a song's picture: the picture as it is.
+    let sky_over = Settings {
+        generated_over_pictures: true,
+        ..settings(Sky)
+    };
+    let (kept, debug) = play(&adapter, &pictured, "pictured-sky", &sky_over, &times[..1]);
+    assert!(debug.is_some_and(|d| d.drawn == 0 && d.analyzed.is_none()));
+    assert_eq!(kept[0], plain[0], "the song's picture, unchanged");
     let top = pixel(&plain[0], (20, 20));
     assert!(top != GROUND && near(pixel(&with[0], (20, 20)), top));
     let changed = (4..232)

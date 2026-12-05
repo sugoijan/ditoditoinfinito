@@ -530,6 +530,14 @@ kept; the field and lines is the default, Ink the default palette).
 - **Settings:** Options → Backgrounds → Generated background (Off, Spectrum
   bars, Kaleidoscope, Field and lines, Outline rain), Over song
   backgrounds (off), Generated colors (the study's quiet palettes).
+  Since round SK (2026-12-05, `docs/plans/ui-levels.md` section 40):
+  the dusk sky first and the default, Off gone (a stored Off and the old
+  default, Field and lines, moved to the sky once,
+  `Settings::sky_moved`; Bars, Kaleidoscope and Rain kept); the sky is
+  registered as a picture is darkened (`Renderer::add_generated_picture`),
+  needs no analysis while its lights do not follow the music and never
+  goes over a song's picture; Over song backgrounds and Generated colors
+  are for the four looks.
 - **Size and cost:** the background frame's size, within the device's
   largest texture.
 - **Checks:** `crates/desktop/tests/generated_background_offscreen.rs`
