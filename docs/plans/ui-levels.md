@@ -5241,3 +5241,18 @@ Outline rain stay; the field and lines chosen after the mark stays.
   left out of the digest, only Generated background, Over song
   backgrounds and Generated colors changed, in every world.
 
+**Settings' Preview** (P, both shells; `FieldPreviewOptions::backdrop`,
+`PreviewLook`, made by `ddi_shell::preview_look`): behind the field the
+generated background the player's song without a picture would get,
+the sky by default or the look chosen, drawn as a play draws it (the
+sky at full light and darkened by the brightness as a picture, a look
+by the brightness), fitted to the background frame chosen and under the
+field filter's band. The demo has no music: a look's own clocks run on
+the music's analysis, so behind the preview the four looks stand nearly
+still (the kaleidoscope turns on the demo's beat); the sky breathes
+while it lives; still under reduced motion (the web's system preference
+too). The plate the preview had (indigo to teal, light bands) is gone,
+and with it the odd one out of section 37's study: the Background
+brightness and Behind the arrows tiles, which are the preview's stills,
+show the same background.
+

@@ -240,7 +240,8 @@ pub fn ui_list(ui: &mut ddi_ui::Ui, painter: &mut Painter, list: &mut DrawList) 
 }
 
 /// The background frames' shapes in the field preview, as a play fits a
-/// background; the automatic one fits the preview's plate, which is 16:9.
+/// background; the automatic one fits the generated background behind
+/// it (round SK), drawn 16:9 there.
 fn preview_frame_aspect(frame: BackgroundFrame) -> Option<f32> {
     match frame {
         BackgroundFrame::Screen => None,
@@ -275,6 +276,21 @@ pub fn field_preview_options(settings: &Settings) -> FieldPreviewOptions {
         frame_aspect: preview_frame_aspect(settings.background_frame),
         ddi_percent: settings.ddi_percent(),
         still: false,
+        backdrop: Some(preview_look(settings)),
+    }
+}
+
+/// What stands behind the field preview's field (round SK): the generated
+/// background a song without a picture gets under `settings`, drawn as a
+/// play draws it ([`generative::drawn_light`]), moving on the demo's beat
+/// where it moves and motion is not reduced.
+pub fn preview_look(settings: &Settings) -> ddi_render::field_preview::PreviewLook {
+    let look = settings.generated_background.look();
+    ddi_render::field_preview::PreviewLook {
+        look,
+        palette: settings.generated_palette,
+        light: generative::drawn_light(look, settings.bg_brightness),
+        moves: !settings.reduced_motion.reduced(false) && look.moves(&ddi_library::generative::SKY),
     }
 }
 
@@ -512,6 +528,27 @@ mod tests {
             settings.background_frame = frame;
             assert_eq!(field_preview_options(&settings).frame_aspect, aspect);
         }
+    }
+
+    /// Behind the preview's field (round SK): the generated background
+    /// the settings give a song without a picture, as a play draws it:
+    /// the sky at full light (the backdrop darkens it), a look by the
+    /// brightness; moving where it moves and motion is not reduced.
+    #[test]
+    fn the_preview_stands_the_players_generated_background_behind_the_field() {
+        use ddi_library::generative::{Look, SKY};
+        use ddi_ui::state::settings::{GeneratedBackground, ReducedMotion};
+        let mut settings = Settings {
+            bg_brightness: 0.2,
+            ..Settings::default()
+        };
+        let b = field_preview_options(&settings).backdrop.unwrap();
+        assert_eq!((b.look, b.light, b.moves), (Look::Sky, 1.0, SKY.living()));
+        settings.generated_background = GeneratedBackground::Rain;
+        let b = field_preview_options(&settings).backdrop.unwrap();
+        assert_eq!((b.look, b.light, b.moves), (Look::Rain, 0.5, true));
+        settings.reduced_motion = ReducedMotion::On;
+        assert!(!field_preview_options(&settings).backdrop.unwrap().moves);
     }
 
     /// The preview and a play pass the skin the same values of its

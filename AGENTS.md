@@ -169,7 +169,10 @@ Rust and the browser are implementation details, not advertised features.
   cached menu Gaussian images (`crates/render/src/gaussian.rs`, recorded once
   on upload before mipmaps, keyed separately from sharp images), Settings'
   field preview (`crates/render/src/field_preview.rs`: the demo chart drawn as
-  play draws it into a texture the 2D pass shows; a Settings scene too,
+  play draws it into a texture the 2D pass shows, over the generated
+  background the player's song without a picture gets, the dusk sky by
+  default, round SK, `PreviewLook`, `ddi_shell::preview_look`, at the
+  brightness, frame and filter chosen; a Settings scene too,
   `field_preview/scene.rs`, `FieldPreview::draw_scene`: the field alone,
   or with the play's HUD placed round it, `RenderOptions::preview_hud`,
   or the whole screen over the dusk sky (round SK: the generated

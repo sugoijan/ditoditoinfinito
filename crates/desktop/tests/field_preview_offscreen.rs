@@ -2,7 +2,9 @@
 //! machine's GPU, under a few option sets: Reverse moves the receptors
 //! to the bottom, Hidden blanks the notes near them, a Mirror turn swaps
 //! the lanes' notes, the background's brightness and the field filter
-//! show; and the 2D pass draws the preview's texture as an image.
+//! show over the dusk sky, or the look the player chose moving on the
+//! demo's beat (round SK); and the 2D pass draws the preview's texture as
+//! an image.
 //! Skipped where there is no GPU adapter (CI). `DDI_OFFSCREEN_PPM=<dir>`
 //! keeps the pictures.
 
@@ -229,6 +231,52 @@ fn the_preview_follows_the_options() {
     let (beside, filtered) = plate(&lit_bg);
     assert!((beside - bright).abs() < 0.02, "{beside} {bright}");
     assert!(filtered < under * 0.5, "{filtered} {under}");
+
+    // Behind it, the dusk sky still (none given: Settings' scenes'), or
+    // the look the player chose (round SK): the sky's the same at any
+    // second, the kaleidoscope turning on the demo's beat (no music to
+    // follow: a look's clocks run on its analysis).
+    use ddi_library::generative::{Look, Palette};
+    use ddi_render::field_preview::PreviewLook;
+    let margin = |p: &[u8]| -> Vec<u8> {
+        (0..SIZE[1])
+            .flat_map(|y| (0..geo.left as u32 - 4).map(move |x| (x, y)))
+            .flat_map(|(x, y)| {
+                let i = ((y * SIZE[0] + x) * 4) as usize;
+                p[i..i + 3].to_vec()
+            })
+            .collect()
+    };
+    let open = FieldPreviewOptions {
+        background: 1.0,
+        ..bare.clone()
+    };
+    let behind = |look: Look, moves: bool| FieldPreviewOptions {
+        backdrop: Some(PreviewLook {
+            look,
+            palette: Palette::Ink,
+            light: 1.0,
+            moves,
+        }),
+        ..open.clone()
+    };
+    let sky = margin(&gpu.frame(&mut preview, &open, 0.5));
+    assert_eq!(sky, margin(&gpu.frame(&mut preview, &open, 2.1)));
+    let still = behind(Look::Sky, false);
+    assert_eq!(sky, margin(&gpu.frame(&mut preview, &still, 2.1)));
+    let field = behind(Look::Kaleidoscope, true);
+    let (a0, a1) = (
+        margin(&gpu.frame(&mut preview, &field, 0.5)),
+        margin(&gpu.frame(&mut preview, &field, 2.1)),
+    );
+    assert_ne!(a0, sky, "the look chosen, not the sky");
+    assert_ne!(a0, a1, "the look moves on the demo's beat");
+    let held = behind(Look::Kaleidoscope, false);
+    assert_eq!(
+        margin(&gpu.frame(&mut preview, &held, 0.5)),
+        margin(&gpu.frame(&mut preview, &held, 2.1)),
+        "held still under reduced motion"
+    );
 
     // The 2D pass draws the texture under its source, as an image.
     let mut painter = Painter::new(device, queue, wgpu::TextureFormat::Rgba8Unorm);

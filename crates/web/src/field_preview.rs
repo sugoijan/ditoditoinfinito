@@ -194,7 +194,16 @@ impl FieldPreviewHost {
     /// meanwhile.
     pub(crate) fn set_settings(&mut self, settings: &Settings) {
         self.preview.set_receptors(None);
-        let options = self.skin.set_settings(settings);
+        let mut options = self.skin.set_settings(settings);
+        // The look behind the field still where the system reduces
+        // motion too (round SK; the settings alone cannot say).
+        if settings
+            .reduced_motion
+            .reduced(crate::web::display::system_reduced())
+            && let Some(b) = &mut options.backdrop
+        {
+            b.moves = false;
+        }
         self.hand.set_settings(settings);
         self.preview.set_options(options);
     }

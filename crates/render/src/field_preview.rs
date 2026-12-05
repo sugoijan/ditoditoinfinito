@@ -14,8 +14,10 @@
 //! player's [`PlayOptions`], played by the demo as by a play); the
 //! ruleset (how the demo's hits are judged, and named); the note colors,
 //! the field filter and the timing error under the judgement; the
-//! background's brightness and the frame it is fitted into, over a plate
-//! of our own (the demo has no song background: [`plate`]). The arrows
+//! background's brightness and the frame it is fitted into, over the
+//! generated background a song without a picture gets (the demo has no
+//! song background; round SK: the dusk sky by default, or the look the
+//! player chose, [`PreviewLook`]). The arrows
 //! are the shell's to load, the way play loads them, and hand over
 //! ([`FieldPreview::set_noteskin`]); without one the built-in arrows
 //! draw. A change shows at the next frame; the demo is played again (at
@@ -108,6 +110,26 @@ pub struct FieldPreviewOptions {
     /// A still for a chooser's tile (`ddi_shell::stills`): the field over
     /// its background without the HUD (`RenderOptions::no_hud`).
     pub still: bool,
+    /// What stands behind the field (round SK): the generated background
+    /// the player's song without a picture gets; `None`, the still dusk
+    /// sky.
+    pub backdrop: Option<PreviewLook>,
+}
+
+/// The generated background behind the preview's field, as a play of a
+/// song without a picture shows it (`ddi_shell::field_preview_options`
+/// from the settings).
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct PreviewLook {
+    pub look: ddi_library::generative::Look,
+    pub palette: ddi_library::generative::Palette,
+    /// How bright it is drawn into its texture (`ddi_shell::generative::
+    /// drawn_light`: the sky at full light, darkened by the backdrop as
+    /// a picture; a look drawn from the music by the brightness).
+    pub light: f32,
+    /// Whether it moves, on the demo's beat (no music to follow): not
+    /// under reduced motion, nor for a still sky, nor in a still.
+    pub moves: bool,
 }
 
 impl Default for FieldPreviewOptions {
@@ -125,6 +147,7 @@ impl Default for FieldPreviewOptions {
             frame_aspect: None,
             ddi_percent: false,
             still: false,
+            backdrop: None,
         }
     }
 }
@@ -208,15 +231,25 @@ impl SkinWant {
     }
 }
 
-/// The dusk sky as the preview's backdrop: its pass, the texture it was
-/// drawn into, that texture's size and its id among the renderer's
-/// backgrounds.
+/// A generated background as the preview's backdrop: its pass, the
+/// texture it was drawn into, that texture's size, its id among the
+/// renderer's backgrounds and what it was last drawn with (its look,
+/// colors, light and second).
 struct SkyBackdrop {
     pipeline: crate::generative::GenerativePipeline,
     texture: wgpu::Texture,
     size: [u32; 2],
     id: usize,
+    drawn: Option<Drawn>,
 }
+
+/// What a [`SkyBackdrop`] holds: its look, colors, light and second.
+type Drawn = (
+    ddi_library::generative::Look,
+    ddi_library::generative::Palette,
+    u32,
+    u64,
+);
 
 /// The preview's state.
 pub struct FieldPreview {
@@ -227,13 +260,15 @@ pub struct FieldPreview {
     names: JudgeNames,
     noteskin: Option<NoteskinPlay>,
     target: crate::gpu::PictureTarget,
-    /// The plate behind the field.
-    plate: usize,
-    /// The dusk sky behind a whole screen's scene and a phrase over a
-    /// background (round SK: the generated backgrounds' sky, as a play
-    /// without a picture shows it), drawn at the frame's size when first
-    /// asked at it ([`FieldPreview::sky`]).
+    /// The dusk sky behind a whole screen's scene, a phrase over a
+    /// background and the field (round SK: the generated backgrounds'
+    /// sky, as a play without a picture shows it), drawn at the frame's
+    /// size when first asked at it ([`FieldPreview::sky`]); registered as
+    /// a picture is darkened.
     sky: Option<SkyBackdrop>,
+    /// A look drawn from the music behind the field where the player
+    /// chose one ([`PreviewLook`]), self-lit as a play draws it.
+    look: Option<SkyBackdrop>,
     /// What a whole screen's scene shows in the mock's place where its
     /// shell gives one ([`FieldPreview::set_scene_backdrop`]), and the
     /// backgrounds it registered for it, by name, with the texture it
@@ -271,11 +306,7 @@ impl FieldPreview {
         fonts: &[&'static [u8]],
     ) -> FieldPreview {
         let blending = SkinBlending::for_picture(float);
-        let mut renderer = Renderer::new(device, queue, FORMAT, blending, fonts);
-        let (w, h, rgba) = plate();
-        let plate = renderer.add_background_image(device, [w, h], |texture| {
-            crate::gpu::write_rgba(queue, texture, [w, h], &rgba);
-        });
+        let renderer = Renderer::new(device, queue, FORMAT, blending, fonts);
         let options = FieldPreviewOptions::default();
         let mut preview = FieldPreview {
             renderer,
@@ -285,8 +316,8 @@ impl FieldPreview {
             names: presets::itg().names,
             noteskin: None,
             target: crate::gpu::PictureTarget::default(),
-            plate,
             sky: None,
+            look: None,
             scene_backdrop: None,
             scene_backgrounds: Vec::new(),
             scene_floor: None,
@@ -634,46 +665,116 @@ impl FieldPreview {
         device: &wgpu::Device,
         queue: &wgpu::Queue,
         encoder: &mut wgpu::CommandEncoder,
+        size: [f32; 2],
+    ) -> usize {
+        let sky = PreviewLook {
+            look: ddi_library::generative::Look::Sky,
+            palette: Default::default(),
+            light: 1.0,
+            moves: false,
+        };
+        self.generated(device, queue, encoder, size, sky, 0.0)
+    }
+
+    /// What stands behind the field for a picture of `size` pixels at the
+    /// demo's second `t`: the options' [`PreviewLook`], else the still
+    /// sky.
+    fn backdrop(
+        &mut self,
+        device: &wgpu::Device,
+        queue: &wgpu::Queue,
+        encoder: &mut wgpu::CommandEncoder,
+        size: [f32; 2],
+        t: f64,
+    ) -> usize {
+        match self.options.backdrop {
+            Some(look) => {
+                let moves = look.moves && !self.options.still;
+                let t = if moves { t } else { 0.0 };
+                self.generated(device, queue, encoder, size, look, t)
+            }
+            None => self.sky(device, queue, encoder, size),
+        }
+    }
+
+    /// Generated background `want`'s id among the renderer's backgrounds,
+    /// drawn for a picture of `[w, h]` pixels at second `t` (the demo's
+    /// beat, two a second): at its background frame's size, drawn again
+    /// only when its size, look, colors, light or second changed; the sky
+    /// registered as a picture is darkened, the looks self-lit, each in a
+    /// slot of its own.
+    fn generated(
+        &mut self,
+        device: &wgpu::Device,
+        queue: &wgpu::Queue,
+        encoder: &mut wgpu::CommandEncoder,
         [w, h]: [f32; 2],
+        want: PreviewLook,
+        t: f64,
     ) -> usize {
         let frame = crate::background::frame_rect(w, h, self.options.frame_aspect)
             .map_or([w, h], |r| [r[2], r[3]]);
         let limit = device.limits().max_texture_dimension_2d;
         let size = frame.map(|v| (v.round() as u32).clamp(1, limit));
-        if let Some(sky) = &self.sky
-            && sky.size == size
-        {
-            return sky.id;
-        }
-        let texture = self
-            .renderer
-            .create_generated_texture(device, size[0], size[1]);
-        let mut sky = match self.sky.take() {
-            Some(mut sky) => {
-                self.renderer.replace_generated(device, sky.id, &texture);
-                sky.texture = texture;
-                sky.size = size;
-                sky
-            }
-            None => SkyBackdrop {
-                pipeline: crate::generative::GenerativePipeline::new(device, queue),
-                id: self.renderer.add_generated_picture(device, &texture),
-                texture,
-                size,
-            },
+        let picture = want.look.as_picture();
+        let drawn = (want.look, want.palette, want.light.to_bits(), t.to_bits());
+        let slot = if picture {
+            &mut self.sky
+        } else {
+            &mut self.look
         };
-        let signals = ddi_library::generative::Signals::beat_only(0.0, 0.0);
-        let view = sky.texture.create_view(&Default::default());
-        sky.pipeline.draw(
+        if let Some(b) = slot.as_ref()
+            && b.size == size
+            && b.drawn == Some(drawn)
+        {
+            return b.id;
+        }
+        let renderer = &mut self.renderer;
+        let mut b = match slot.take() {
+            Some(b) if b.size == size => b,
+            Some(mut b) => {
+                let texture = renderer.create_generated_texture(device, size[0], size[1]);
+                renderer.replace_generated(device, b.id, &texture);
+                b.texture = texture;
+                b.size = size;
+                b
+            }
+            None => {
+                let texture = renderer.create_generated_texture(device, size[0], size[1]);
+                let id = if picture {
+                    renderer.add_generated_picture(device, &texture)
+                } else {
+                    renderer.add_generated(device, &texture)
+                };
+                SkyBackdrop {
+                    pipeline: crate::generative::GenerativePipeline::new(device, queue),
+                    id,
+                    texture,
+                    size,
+                    drawn: None,
+                }
+            }
+        };
+        let signals = ddi_library::generative::Signals::beat_only(t, t * 2.0);
+        let view = b.texture.create_view(&Default::default());
+        b.pipeline.draw(
             queue,
             encoder,
             &view,
             size,
-            &crate::generative::Frame::sky(&signals),
+            &crate::generative::Frame {
+                look: want.look,
+                palette: want.palette,
+                signals: &signals,
+                light: want.light,
+                picture: false,
+                picture_brightness: 1.0,
+            },
         );
-        self.renderer.background_texture_changed();
-        let id = sky.id;
-        self.sky = Some(sky);
+        renderer.background_texture_changed();
+        b.drawn = Some(drawn);
+        let id = b.id;
+        *slot = Some(b);
         id
     }
 
@@ -875,6 +976,13 @@ impl FieldPreview {
             reverse,
         );
         self.stepped = Some(self.demo_time);
+        let backdrop = self.backdrop(
+            device,
+            queue,
+            encoder,
+            size.map(|v| v as f32),
+            self.demo_time,
+        );
         let o = &self.options;
         let opts = RenderOptions {
             reverse,
@@ -882,7 +990,7 @@ impl FieldPreview {
             place: o.place,
             note_colors: o.note_colors,
             background: o.background,
-            backdrop: Backdrop::image(self.plate),
+            backdrop: Backdrop::image(backdrop),
             frame_aspect: o.frame_aspect,
             field_filter: o.field_filter,
             ddi_percent: o.ddi_percent,
@@ -946,34 +1054,6 @@ pub fn step_to(
     step(to)
 }
 
-/// The plate behind the field, standing in for a song's background (the
-/// demo has none), 16:9: a dark gradient with soft light bands, so its
-/// brightness, its frame and the field filter over it show. Encoded
-/// RGBA rows.
-pub fn plate() -> (u32, u32, Vec<u8>) {
-    let (w, h) = (320u32, 180u32);
-    let mut rgba = Vec::with_capacity((w * h * 4) as usize);
-    for y in 0..h {
-        for x in 0..w {
-            let (u, v) = (x as f32 / w as f32, y as f32 / h as f32);
-            // Indigo at the top left to teal at the bottom right.
-            let t = (u + v) / 2.0;
-            let base = [0.16 + 0.04 * t, 0.12 + 0.30 * t, 0.36 + 0.10 * t];
-            // Diagonal bands of light, and a glow off centre.
-            let band = ((u * 3.0 - v * 1.6) * std::f32::consts::TAU).sin() * 0.5 + 0.5;
-            let (dx, dy) = (u - 0.68, v - 0.35);
-            let glow = (-(dx * dx * 6.0 + dy * dy * 14.0)).exp();
-            for (k, c) in base.iter().enumerate() {
-                let tint = [0.55, 0.35, 0.85][k];
-                let value = c + 0.10 * band.powi(3) + 0.45 * glow * tint;
-                rgba.push((value.clamp(0.0, 1.0) * 255.0).round() as u8);
-            }
-            rgba.push(255);
-        }
-    }
-    (w, h, rgba)
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -996,21 +1076,5 @@ mod tests {
         assert_eq!(c.layout().lane_count(), 5);
         c.layout = "nothing".into();
         assert_eq!(c.layout().lane_count(), 4);
-    }
-
-    #[test]
-    fn the_plate_is_dark_and_varied() {
-        let (w, h, rgba) = plate();
-        assert_eq!(rgba.len(), (w * h * 4) as usize);
-        let lum: Vec<f32> = rgba
-            .chunks(4)
-            .map(|p| (f32::from(p[0]) + f32::from(p[1]) + f32::from(p[2])) / 765.0)
-            .collect();
-        let mean = lum.iter().sum::<f32>() / lum.len() as f32;
-        let (lo, hi) = lum
-            .iter()
-            .fold((1.0f32, 0.0f32), |(l, h), v| (l.min(*v), h.max(*v)));
-        assert!(mean < 0.45, "{mean}");
-        assert!(hi - lo > 0.15, "{lo} {hi}");
     }
 }
