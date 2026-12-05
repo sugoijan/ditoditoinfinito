@@ -117,9 +117,10 @@ objc2-core-audio = { version = "0.3.2", default-features = false, features = ["s
 # Keys' own times (`src/keyboard.rs`): an `NSEvent` local monitor; the
 # pointer hidden until the mouse moves (`NSCursor`, `src/shell.rs`); ⌘Q
 # and the quit Apple Event routed to the shell's quit (`src/quit.rs`);
-# the window's own fullscreen and Space (`src/window_os.rs`).
+# the window's own fullscreen and Space (`src/window_os.rs`); the
+# system's reduced motion (`NSWorkspace`'s accessibility, `src/os.rs`).
 objc2 = "0.6.5"
-objc2-app-kit = { version = "0.3.2", default-features = false, features = ["std", "NSApplication", "NSColor", "NSImage", "NSCursor", "NSEvent", "NSMenu", "NSMenuItem", "NSResponder", "NSView", "NSWindow", "block2", "objc2-core-foundation", "objc2-quartz-core"] }
+objc2-app-kit = { version = "0.3.2", default-features = false, features = ["std", "NSAccessibility", "NSApplication", "NSColor", "NSImage", "NSCursor", "NSEvent", "NSMenu", "NSMenuItem", "NSResponder", "NSView", "NSWindow", "NSWorkspace", "block2", "objc2-core-foundation", "objc2-quartz-core"] }
 block2 = "0.6.2"
 # The display's refreshes for the pacing (`src/display_link.rs`): the
 # window's view's `CADisplayLink` (macOS 14), on the main run loop.
@@ -142,10 +143,10 @@ windows = { version = "0.62.2", optional = true, features = ["Win32_Foundation",
 
 # The console a Windows build was started from, for its flags' output
 # (`attach_console`, `src/lib.rs`), and the process's start for the
-# start's timeline (`src/start_log.rs`); already in the build through
-# others.
+# start's timeline (`src/start_log.rs`), and the system's animations for
+# reduced motion (`src/os.rs`); already in the build through others.
 [target.'cfg(windows)'.dependencies]
-windows-sys = { version = "0.61.2", features = ["Win32_Foundation", "Win32_Security", "Win32_Storage_FileSystem", "Win32_System_Console", "Win32_System_Threading"] }
+windows-sys = { version = "0.61.2", features = ["Win32_Foundation", "Win32_Security", "Win32_Storage_FileSystem", "Win32_System_Console", "Win32_System_Threading", "Win32_UI_WindowsAndMessaging"] }
 
 # The player's time zone for the plays list's dates (`localtime_r`,
 # `src/play/replays.rs`); already in the build through others.

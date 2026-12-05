@@ -382,6 +382,13 @@ impl Shared {
             *self.found.borrow_mut() = found;
             self.refresh();
         }
+        // The system's reduced motion read again (the window came back):
+        // As the system's words and picture follow it (round PX-M).
+        let system = crate::shell::system_motion();
+        if self.model.borrow().world.system_motion != system {
+            self.model.borrow_mut().world.system_motion = system;
+            self.refresh();
+        }
         self.pending.replace(false)
     }
 
@@ -447,7 +454,11 @@ pub fn screen_in(
         twitch: crate::online::twitch_row(),
         // Desktop asks no system for reduced motion (round PX-M): As the
         // system says so, and moves as Off does.
-        system_motion: ddi_ui::screens::options_model::SystemMotion::Unknown,
+        // Read again as Settings opens (round PX-M).
+        system_motion: {
+            crate::shell::read_system_motion();
+            crate::shell::system_motion()
+        },
         ..World::default()
     };
     let mut model = OptionsModel::new(Settings::load(), world);
@@ -822,9 +833,8 @@ impl OptionsPlatform for Desktop {
     }
 
     fn motion(&self, model: &OptionsModel) {
-        self.0
-            .env
-            .follow_motion(model.settings.reduced_motion, false);
+        let system = ddi_ui::state::settings::system_motion().unwrap_or(false);
+        self.0.env.follow_motion(model.settings.reduced_motion, system);
     }
 
     /// Back to the caller under it, or calibration's menu above it;

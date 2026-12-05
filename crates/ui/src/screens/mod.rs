@@ -432,6 +432,14 @@ impl Env {
         self.state.borrow_mut().reduced_motion_setting = setting as usize;
     }
 
+    /// The system's reduced motion changed (round PX-M): motion follows
+    /// it with the setting last followed.
+    pub fn follow_system_motion(&self, system: bool) {
+        let setting = self.state.borrow().reduced_motion_setting;
+        let setting = crate::state::settings::ReducedMotion::from_index(setting);
+        self.reduced_motion.set(setting.reduced(system));
+    }
+
     pub fn metric(&self, name: &str, default: f32) -> f32 {
         look::metric(&*self.look, name, default)
     }

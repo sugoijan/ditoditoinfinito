@@ -802,6 +802,42 @@ impl ReducedMotion {
             ReducedMotion::Off => false,
         }
     }
+
+    /// Whether motion is reduced with the system's preference as the
+    /// shell last told it ([`set_system_motion`]; none told: the system
+    /// asks for nothing).
+    pub fn in_effect(self) -> bool {
+        self.reduced(system_motion().unwrap_or(false))
+    }
+
+    /// The setting at its index (`Env`'s state keeps the index).
+    pub fn from_index(i: usize) -> ReducedMotion {
+        match i {
+            1 => ReducedMotion::On,
+            2 => ReducedMotion::Off,
+            _ => ReducedMotion::Auto,
+        }
+    }
+}
+
+thread_local! {
+    /// The system's reduced motion as the shell read it last: `None`
+    /// where it cannot be asked (round PX-M).
+    static SYSTEM_MOTION: std::cell::Cell<Option<bool>> = const { std::cell::Cell::new(None) };
+}
+
+/// The shell tells what the system says of reduced motion (`None`: it
+/// cannot be asked), on the thread that runs the screens and plays: the
+/// web from `prefers-reduced-motion`, desktop from the system's
+/// accessibility setting (round PX-M). Whether it changed.
+pub fn set_system_motion(reduce: Option<bool>) -> bool {
+    SYSTEM_MOTION.with(|c| c.replace(reduce) != reduce)
+}
+
+/// What the shell last told of the system's reduced motion on this
+/// thread (none told: `None`).
+pub fn system_motion() -> Option<bool> {
+    SYSTEM_MOTION.with(std::cell::Cell::get)
 }
 
 /// Whether background-change movies play.

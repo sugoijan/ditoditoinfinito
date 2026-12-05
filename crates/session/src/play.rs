@@ -987,7 +987,7 @@ impl<A: AudioBackend, I: Inputs> PlaySession<A, I> {
         }
         // A locked lane keeps its mine's effect up, unless motion is
         // reduced (the hit's one effect then).
-        player.set_lock_effect(!settings.reduced_motion.reduced(false));
+        player.set_lock_effect(!settings.reduced_motion.in_effect());
         player.judge_all_in(any_lane);
         // The autoplayer presses the transformed chart's lanes (a staged
         // play's as its touches say).

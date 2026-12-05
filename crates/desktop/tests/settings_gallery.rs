@@ -207,6 +207,16 @@ fn change_world(
     w.tick(gpu);
 }
 
+/// The system says `reduce` of reduced motion, as desktop's shell tells
+/// it once read (the gallery reads no system: a test's run asks none).
+fn system_motion(w: &mut Window, gpu: &mut Gpu, reduce: bool) {
+    ddi_ui::state::settings::set_system_motion(Some(reduce));
+    w.env.follow_system_motion(reduce);
+    change_world(w, gpu, |world| {
+        world.system_motion = ddi_ui::screens::options_model::SystemMotion::Known(reduce);
+    });
+}
+
 /// A controller connected, as the gallery's other tests connect one.
 fn pad(index: u32, id: &str) -> ddi_engine::ConnectedPad {
     ddi_engine::ConnectedPad {
@@ -399,6 +409,15 @@ fn profiles() -> Vec<Profile> {
         Profile::new("reduced motion On", "reduced-motion", &["General"])
             .again(&["reduced_motion"])
             .settings(|s| s.reduced_motion = ddi_ui::state::settings::ReducedMotion::On),
+        // The system's reduced motion as the shell read it (round PX-M):
+        // As the system's words and pictures, and the player's motion
+        // under As the system, for each.
+        Profile::new("the system's reduced motion On", "system-motion-on", &["General"])
+            .again(&["reduced_motion"])
+            .world(|w, gpu| system_motion(w, gpu, true)),
+        Profile::new("the system's reduced motion Off", "system-motion-off", &["General"])
+            .again(&["reduced_motion"])
+            .world(|w, gpu| system_motion(w, gpu, false)),
         // A browser without the Gamepad API: the one line saying so.
         Profile::new("no controllers supported (a browser without them)", "no-pads", &["Controls"])
             .world(|w, gpu| change_world(w, gpu, |world| world.pads_supported = false)),
@@ -1719,6 +1738,8 @@ fn settings_gallery() {
             (profile.world)(&mut w, &mut gpu);
             common::settings::open_section(&mut gpu, &mut w, id);
             section(&mut w, &mut gpu, &mut out, &SETTINGS, &profile);
+            // Nothing told of the system for the next state.
+            ddi_ui::state::settings::set_system_motion(None);
         }
         out.state_done();
     }

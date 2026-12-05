@@ -104,7 +104,7 @@ pub fn render_options(settings: &Settings) -> RenderOptions {
     RenderOptions {
         reverse: settings.reverse,
         place: settings.field_place,
-        reduced_motion: settings.reduced_motion.reduced(false),
+        reduced_motion: settings.reduced_motion.in_effect(),
         hud_time: None,
         hide_notes: false,
         show_deltas: settings.show_deltas,
@@ -290,7 +290,7 @@ pub fn preview_look(settings: &Settings) -> ddi_render::field_preview::PreviewLo
         look,
         palette: settings.generated_palette,
         light: generative::drawn_light(look, settings.bg_brightness),
-        moves: !settings.reduced_motion.reduced(false) && look.moves(&ddi_library::generative::SKY),
+        moves: !settings.reduced_motion.in_effect() && look.moves(&ddi_library::generative::SKY),
     }
 }
 

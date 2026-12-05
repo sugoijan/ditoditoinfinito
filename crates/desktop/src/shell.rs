@@ -2148,6 +2148,15 @@ impl Shell {
             }
             self.send(UiEvent::Text(TextEvent::Blurred));
         }
+        // The system's reduced motion is changed in its settings, away
+        // from the window: read again as the window comes back (round
+        // PX-M), the screens following it at once.
+        if f && read_system_motion() {
+            if let Some((env, _)) = &self.theme {
+                env.follow_system_motion(ddi_ui::state::settings::system_motion().unwrap_or(false));
+            }
+            self.ui.broadcast(Message::new("ReducedMotion"));
+        }
         self.send(UiEvent::Focus(f));
     }
 
@@ -3146,8 +3155,53 @@ pub fn system_languages() -> Vec<String> {
     }
 }
 
+/// The system's reduced motion read again (round PX-M: at the start, as
+/// the window gets the focus back, as Settings opens) and told to the
+/// screens' and plays' shared code (`ddi_ui::state::settings::
+/// set_system_motion`): `None` where it cannot be asked
+/// ([`crate::os::system_reduces_motion`]). TESTING:
+/// `DDI_SYSTEM_REDUCED_MOTION` (`on`, `off`, `unknown`) stands for it;
+/// a run that is not the player's own (a test, an example, a tool) asks
+/// no system without it, so that none depends on the machine's setting.
+/// Whether it changed.
+pub fn read_system_motion() -> bool {
+    let given = std::env::var("DDI_SYSTEM_REDUCED_MOTION").ok();
+    let read = system_motion_from(
+        given.as_deref(),
+        crate::paths::is_players_run(),
+        crate::os::system_reduces_motion,
+    );
+    ddi_ui::state::settings::set_system_motion(read)
+}
+
+/// [`read_system_motion`]'s rule: what the testing variable gives
+/// (`on`, `off`, anything else unknown), else the system's own in the
+/// player's run alone (`ask` called only then).
+fn system_motion_from(
+    given: Option<&str>,
+    players_run: bool,
+    ask: impl FnOnce() -> Option<bool>,
+) -> Option<bool> {
+    match given {
+        Some("on") => Some(true),
+        Some("off") => Some(false),
+        Some(_) => None,
+        None if players_run => ask(),
+        None => None,
+    }
+}
+
+/// What Settings' As the system says of the system now (as last read).
+pub fn system_motion() -> ddi_ui::screens::options_model::SystemMotion {
+    use ddi_ui::screens::options_model::SystemMotion;
+    match ddi_ui::state::settings::system_motion() {
+        Some(reduce) => SystemMotion::Known(reduce),
+        None => SystemMotion::Unknown,
+    }
+}
+
 /// The theme's look, its environment (motion reduced as the settings
-/// say) and a UI for its screens.
+/// and the system say) and a UI for its screens.
 fn theme_base(fold: FoldFn) -> (Ui, ThemeEnv, Rc<ddi_theme::Infinito>) {
     let look = Rc::new(crate::start_log::span(
         "theme's look made",
@@ -3159,7 +3213,11 @@ fn theme_base(fold: FoldFn) -> (Ui, ThemeEnv, Rc<ddi_theme::Infinito>) {
     // The UI's language: the settings' choice, else the system's.
     ddi_l10n::set_system_languages(system_languages());
     settings.choose_language();
-    env.follow_motion(settings.reduced_motion, false);
+    read_system_motion();
+    env.follow_motion(
+        settings.reduced_motion,
+        ddi_ui::state::settings::system_motion().unwrap_or(false),
+    );
     env.follow_cursor(&settings);
     let mut ui = Ui::new(theme_screens::DESIGN, TextMode::Own, false);
     ui.set_focus_ring(false);
@@ -3887,5 +3945,29 @@ mod tests {
             ..Modifiers::default()
         };
         assert!(!types_text(true, true, true, false, cmd));
+    }
+
+    /// Round PX-M: the testing variable says on, off or unknown whatever
+    /// the run; without it only the player's own run asks the system, so
+    /// that no test depends on this machine's setting.
+    #[test]
+    fn the_system_s_reduced_motion_is_asked_in_the_player_s_run_alone() {
+        let never = || -> Option<bool> { panic!("asked the system") };
+        for players in [false, true] {
+            assert_eq!(system_motion_from(Some("on"), players, never), Some(true));
+            assert_eq!(system_motion_from(Some("off"), players, never), Some(false));
+            assert_eq!(system_motion_from(Some("unknown"), players, never), None);
+        }
+        assert_eq!(system_motion_from(None, false, never), None);
+        assert_eq!(system_motion_from(None, true, || Some(true)), Some(true));
+        assert_eq!(system_motion_from(None, true, || None), None);
+        // As the system's words as the screens get them.
+        use ddi_ui::screens::options_model::SystemMotion;
+        ddi_ui::state::settings::set_system_motion(Some(true));
+        assert_eq!(system_motion(), SystemMotion::Known(true));
+        ddi_ui::state::settings::set_system_motion(Some(false));
+        assert_eq!(system_motion(), SystemMotion::Known(false));
+        ddi_ui::state::settings::set_system_motion(None);
+        assert_eq!(system_motion(), SystemMotion::Unknown);
     }
 }

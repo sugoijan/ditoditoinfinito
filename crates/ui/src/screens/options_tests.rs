@@ -1980,6 +1980,72 @@ fn stills_of(id: &str, reduced: bool) -> super::chooser::Stills {
         .expect("stills asked for")
 }
 
+/// Round PX-M: an open Reduced motion chooser says what the system says
+/// as the shell tells it a change (the rows sent again): its first tile's
+/// words and its sentence follow, with nothing reopened.
+#[test]
+fn an_open_reduced_motion_chooser_follows_the_system() {
+    use super::chooser::{Area, ChooserDialog, Host};
+    use super::options_choosers::Entry;
+    use super::options_model::SystemMotion;
+    storage::install(Rc::new(MemoryStore::default()));
+    assert!(ddi_l10n::set_language("en"));
+    let world = World {
+        system_motion: SystemMotion::Known(false),
+        ..World::default()
+    };
+    let settings = Settings {
+        level: Level::Advanced,
+        ..Settings::default()
+    };
+    let model = Rc::new(RefCell::new(OptionsModel::new(settings, world)));
+    let fold: FoldFn = Rc::new(|s: &str| s.to_string());
+    let env = Env::new(Rc::new(Plain), fold);
+    let Some(Entry::Tiles(spec)) = super::options_choosers::entry(&model.borrow(), "reduced_motion") else {
+        panic!("its chooser");
+    };
+    let m = model.clone();
+    let host = Host {
+        pick: Rc::new(|_, _, _| {}),
+        respec: Rc::new(move || match super::options_choosers::entry(&m.borrow(), "reduced_motion") {
+            Some(Entry::Tiles(spec)) => Some(spec),
+            _ => None,
+        }),
+        sound: None,
+    };
+    let area = Area {
+        screen: [1280.0, 720.0],
+        zoom: 1.0,
+        panel: [32.0, 80.0, 1216.0, 592.0],
+        upright: false,
+    };
+    let mut h = Harness::new(DESIGN, [1280.0, 720.0], 1.0, TextMode::Mirror);
+    h.push(ChooserDialog::new(env.clone(), spec, area, host));
+    h.run(0.2);
+    let first = || env.state.borrow().chooser.as_ref().map(|c| c.tiles[0].clone());
+    let said = |h: &Harness, text: &str| h.texts().join(" ").contains(text);
+    assert_eq!(first().as_deref(), Some("As the system (now Off)"));
+    let tell = |h: &mut Harness, now: SystemMotion| {
+        model.borrow_mut().world.system_motion = now;
+        h.ui.broadcast(crate::message::Message::new(super::options::OPTIONS_CHANGED));
+        h.run(0.2);
+    };
+    tell(&mut h, SystemMotion::Known(true));
+    assert_eq!(first().as_deref(), Some("As the system (now On)"));
+    tell(&mut h, SystemMotion::Unknown);
+    assert_eq!(
+        first(),
+        Some(String::from(ddi_l10n::msg::options::reduced_motion_system_unknown()))
+    );
+    assert!(said(&h, &String::from(ddi_l10n::msg::options::explain_motion_unknown())));
+    // The same words again: nothing made again.
+    tell(&mut h, SystemMotion::Unknown);
+    assert_eq!(
+        first(),
+        Some(String::from(ddi_l10n::msg::options::reduced_motion_system_unknown()))
+    );
+}
+
 /// Each chooser's entry says which of its tiles move (round CH3): every
 /// Note colors tile, on one clock, each a showcase of the notes, the
 /// lanes the tile's width; Arrows' focused tile alone; the phrases and

@@ -779,6 +779,31 @@ mod motion_tests {
         assert_eq!(spec.tiles[0].note, String::from(m::explain_motion_unknown()));
     }
 
+    /// Round PX-M: As the system is the system's choice where the shell
+    /// told it, and none (motion as it is) where it could not ask.
+    #[test]
+    fn as_the_system_resolves_to_what_the_system_says() {
+        use crate::state::settings::{ReducedMotion, set_system_motion, system_motion};
+        for (told, reduced) in [(Some(true), true), (Some(false), false), (None, false)] {
+            set_system_motion(told);
+            assert_eq!(system_motion(), told);
+            assert_eq!(ReducedMotion::Auto.in_effect(), reduced, "{told:?}");
+            assert!(ReducedMotion::On.in_effect());
+            assert!(!ReducedMotion::Off.in_effect());
+            let env = Env::new(Rc::new(Plain), Rc::new(|s: &str| s.to_string()));
+            env.follow_motion(ReducedMotion::Auto, told.unwrap_or(false));
+            assert_eq!(env.reduced(), reduced);
+            env.follow_system_motion(!reduced);
+            assert_eq!(env.reduced(), !reduced);
+            env.follow_motion(ReducedMotion::Off, false);
+            env.follow_system_motion(true);
+            assert!(!env.reduced());
+        }
+        assert!(!set_system_motion(None));
+        assert!(set_system_motion(Some(true)));
+        set_system_motion(None);
+    }
+
     /// Off moves, On is held, As the system as the system says; a moving
     /// tile changes with its second and is the frames at 0 (its card);
     /// under the player's own reduced motion a moving value's picture says

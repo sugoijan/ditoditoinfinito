@@ -5321,13 +5321,30 @@ Twitch chat in rooms' own 8 ms).
 **Reduced motion again.** "As the system" says what the system says now
 where the shell knows it (`World::system_motion`, `SystemMotion`): the
 web reads `prefers-reduced-motion` and follows its change while Settings
-is open ("As the system (now On)", "… (now Off)"); desktop asks no
-system (it never has: its play and menus take the system as asking for
-nothing), so there it says "As the system (unknown here, so Off)" and
-its sentence that the app cannot ask the system here, so menus and art
-move. Reading macOS's own setting (`NSWorkspace`'s
-`accessibilityDisplayShouldReduceMotion`) would change what desktop
-does everywhere, not only this row: left for the maintainer. The
+is open ("As the system (now On)", "… (now Off)"); desktop asks the
+system too since round PX-M's follow-up (`crate::shell::
+read_system_motion`, `crate::os::system_reduces_motion`: macOS's Reduce
+motion, `NSWorkspace`'s `accessibilityDisplayShouldReduceMotion`;
+Windows' Animation effects, `SPI_GETCLIENTAREAANIMATION`, off meaning
+reduced; Linux none, its desktops' settings being behind D-Bus, which
+the game does not speak), at the start, as Settings opens and each time
+the window gets the focus back (the setting is changed in the system's
+settings, away from the window), so it says "(now On)" or "(now Off)"
+there too, and "As the system (unknown here, so Off)" with its sentence
+that the app cannot ask the system where it cannot (Linux). What it
+read is told to the screens' and plays' shared code
+(`ddi_ui::state::settings::set_system_motion`,
+`ReducedMotion::in_effect`): a player whose system reduces motion and
+whose setting is As the system (the default) now has every screen,
+every play's effects and Settings' pictures held still on desktop, as
+the web always had; before, desktop took the system as asking for
+nothing. A run that is not the player's own (a test, an example, a
+tool) asks no system, so that none depends on the machine's setting;
+TESTING: `DDI_SYSTEM_REDUCED_MOTION=on|off|unknown` stands for it in
+any run. An open chooser follows the rows sent again
+(`OPTIONS_CHANGED`): its words made again where a tile's name, note or
+the lead says something else, so that As the system's "(now …)" changes
+with the chooser open, on both shells. The
 pictures are the start menu's title, its first choice focused and the
 rain round them, three frames one above the other (round PX-K's, the
 choice and its outline added): Off moves, the title and the choice

@@ -731,7 +731,15 @@ Rust and the browser are implementation details, not advertised features.
   (`Draws::Pictures`: Reduced motion's start menu, Off moving, On held,
   As the system as the system says now, `World::system_motion`, the
   web following `prefers-reduced-motion` while Settings is open,
-  desktop asking no system and saying so; under the player's own
+  desktop asking the system at the start, as Settings opens and as the
+  window gets the focus back, `ddi_desktop::shell::read_system_motion`
+  (macOS's Reduce motion, Windows' Animation effects, Linux unknown and
+  said so; only the player's own run asks, TESTING
+  `DDI_SYSTEM_REDUCED_MOTION=on|off|unknown`), what was read told to the
+  shared code, `ddi_ui::state::settings::set_system_motion`,
+  `ReducedMotion::in_effect`, so As the system holds every screen and a
+  play's effects still on desktop where the system reduces motion; an
+  open chooser's words following the rows sent again; under the player's own
   reduced motion no tile moves, Off its frames and a line that it
   moves; round PX-M) or
   none where it would say
@@ -3170,7 +3178,9 @@ Rust and the browser are implementation details, not advertised features.
   `--fake-pad "1.0:13+,1.1:13-"`, `--silent` (no sound device: plays run
   on the host clock), `--lang TAG` (the UI's language for the run: `ja`,
   `qps-ploc`, `qps-wide`; TESTING, `DDI_SYSTEM_LANGUAGES=ja-JP,en-US`
-  stands for the system's languages, `shell::system_languages`),
+  stands for the system's languages, `shell::system_languages`;
+  TESTING, `DDI_SYSTEM_REDUCED_MOTION=on|off|unknown` for the system's
+  reduced motion, `shell::read_system_motion`),
   `--volume V`, `--seconds N` (quits, printing the
   library, the clock's latency and jitter, the devices, the plays; its
   window neither opens as the last one was left, but with

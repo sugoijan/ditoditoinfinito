@@ -367,9 +367,9 @@ fn job_of(still: &ddi_ui::screens::chooser::Still) -> Job {
         .as_ref()
         .filter(|s| s.chat)
         .and_then(|_| crate::chat_scene::config(&still.settings))
-        .map(|c| (c, still.settings.reduced_motion.reduced(false)));
+        .map(|c| (c, still.settings.reduced_motion.in_effect()));
     let chat_key = chat.as_ref().map(|(c, r)| crate::chat_scene::key(c, *r));
-    let reduced = still.settings.reduced_motion.reduced(false);
+    let reduced = still.settings.reduced_motion.in_effect();
     let key = match generated {
         Some(g) => format!("generated|{g:?}|{:?}", still.size),
         None => format!(

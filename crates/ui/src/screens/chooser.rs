@@ -813,6 +813,9 @@ pub struct ChooserDialog {
     /// note where one needs them: an On/Off tile's meaning).
     label_h: f32,
     done: bool,
+    /// A pick made its rows again: the rows sent for it are not made a
+    /// second time ([`ChooserDialog::follow_rows`]).
+    respecced: bool,
     /// Alive while the dialog is: its stills' owner ([`Stills::owner`]).
     alive: Rc<()>,
     /// Where Options says it goes now, followed ([`ChooserArea`]).
@@ -882,6 +885,7 @@ impl ChooserDialog {
             focus,
             label_h: LABEL,
             done: false,
+            respecced: false,
             alive,
             follow: None,
             reduced,
@@ -1435,7 +1439,10 @@ impl ChooserDialog {
         (self.host.pick)(&id, value, cx);
         let group = t.group;
         match (self.host.respec)() {
-            Some(spec) => self.spec = spec,
+            Some(spec) => {
+                self.spec = spec;
+                self.respecced = true;
+            }
             None => self.spec.groups[group].chosen = value,
         }
         let n = self.spec.tiles.len();
@@ -1456,6 +1463,28 @@ impl ChooserDialog {
         super::finish_all(root);
         cx.focus(Self::tile_name(self.focus));
         self.publish();
+    }
+
+    /// The chooser's rows made again by its host: where a tile's name or
+    /// note or the lead says something else now, the tiles taken as made
+    /// and drawn again, the focus where it was; else nothing.
+    fn follow_rows(&mut self, root: &mut Actor, cx: &mut Cx) {
+        if std::mem::take(&mut self.respecced) {
+            return;
+        }
+        let Some(spec) = (self.host.respec)() else {
+            return;
+        };
+        let words = |s: &Spec| {
+            let tiles: Vec<(&str, &str)> = s.tiles.iter().map(|t| (t.label.as_str(), t.note.as_str())).collect();
+            (s.title.clone(), s.lead.clone(), format!("{tiles:?}"))
+        };
+        if words(&spec) == words(&self.spec) {
+            return;
+        }
+        self.spec = spec;
+        self.focus = self.focus.min(self.spec.tiles.len().saturating_sub(1));
+        self.ask_afresh(root, cx);
     }
 
     /// Every tile without its picture and asked for again (a new device),
@@ -1711,6 +1740,12 @@ impl Screen for ChooserDialog {
         // pictures the painter had are gone, every tile asked again.
         if new_device(m) && !self.done {
             self.ask_afresh(root, cx);
+        }
+        // Settings' rows changed under it (round PX-M: the system's
+        // reduced motion, which As the system names): its words made
+        // again, and its tiles where they say something else now.
+        if m.name == super::options::OPTIONS_CHANGED && !self.done {
+            self.follow_rows(root, cx);
         }
     }
 

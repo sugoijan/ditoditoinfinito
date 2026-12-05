@@ -24,6 +24,39 @@ pub fn background<T: Send + 'static>(
     rx
 }
 
+/// Whether the system asks for reduced motion (round PX-M): macOS's
+/// Reduce motion (`NSWorkspace`'s `accessibilityDisplayShouldReduceMotion`),
+/// Windows' "Animation effects" off (`SPI_GETCLIENTAREAANIMATION`); `None`
+/// where it cannot be asked (Linux: its desktops' settings are behind
+/// D-Bus, which the game does not speak). Read through
+/// [`crate::shell::read_system_motion`], never by a test.
+pub fn system_reduces_motion() -> Option<bool> {
+    #[cfg(target_os = "macos")]
+    {
+        let workspace = objc2_app_kit::NSWorkspace::sharedWorkspace();
+        Some(workspace.accessibilityDisplayShouldReduceMotion())
+    }
+    #[cfg(windows)]
+    {
+        use windows_sys::Win32::UI::WindowsAndMessaging::{SPI_GETCLIENTAREAANIMATION, SystemParametersInfoW};
+        let mut animations: windows_sys::core::BOOL = 0;
+        // SAFETY: the action writes one BOOL where it is pointed.
+        let read = unsafe {
+            SystemParametersInfoW(
+                SPI_GETCLIENTAREAANIMATION,
+                0,
+                (&raw mut animations).cast(),
+                0,
+            )
+        };
+        (read != 0).then_some(animations == 0)
+    }
+    #[cfg(not(any(target_os = "macos", windows)))]
+    {
+        None
+    }
+}
+
 /// Opens `url` in the system's browser; a link relative to the site (the
 /// credits' `video/…` files, served next to the web app) as the file it
 /// is built from in this checkout (`target/…`), when it is there.
@@ -275,5 +308,22 @@ pub fn spawn(command: &mut Command) -> std::io::Result<std::process::Child> {
             }
             spawned => return spawned,
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    /// The system's reduced motion as this machine says it now (round
+    /// PX-M): asked by hand only, since a test must not depend on it
+    /// (`cargo test -p ddi-desktop --lib system_s_reduced_motion --
+    /// --ignored --nocapture`); on macOS compare `defaults read
+    /// com.apple.universalaccess reduceMotion`.
+    #[test]
+    #[ignore = "reads this machine's own setting"]
+    fn prints_the_system_s_reduced_motion() {
+        let read = super::system_reduces_motion();
+        println!("system reduced motion: {read:?}");
+        #[cfg(any(target_os = "macos", windows))]
+        assert!(read.is_some());
     }
 }

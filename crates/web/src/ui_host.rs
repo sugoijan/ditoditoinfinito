@@ -659,6 +659,8 @@ pub(crate) fn theme_host_with(fold: FoldFn) -> ThemeHost {
     let look = Rc::new(ddi_theme::Infinito::new());
     let env = ThemeEnv::new(look.clone(), fold);
     let system = system_reduced();
+    // The screens' and plays' shared code reads it too (round PX-M).
+    ddi_ui::state::settings::set_system_motion(Some(system));
     env.follow_motion(settings.reduced_motion, system);
     env.follow_cursor(&settings);
     ThemeHost {
@@ -790,6 +792,7 @@ fn theme_listeners(host: &Rc<RefCell<Host>>, listeners: &mut Vec<EventListener>)
                 && let Some(t) = &h.theme
             {
                 t.system_reduced.set(reduce);
+                ddi_ui::state::settings::set_system_motion(Some(reduce));
                 let setting = crate::settings::Settings::load().reduced_motion;
                 t.env.reduced_motion.set(setting.reduced(reduce));
                 h.ui.broadcast(Message::new("ReducedMotion"));
