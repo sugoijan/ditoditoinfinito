@@ -85,3 +85,42 @@ fn the_upload_cloud_is_one_shape_with_its_arrow_cut_out() {
     assert_eq!(text.matches("<path").count(), 1);
     assert!(!text.contains("opacity"));
 }
+
+/// Twitch's Glitch (`assets/ui/twitch-glitch.svg`, round TL: Twitch's own
+/// "glitch_flat_purple.svg", only what the subset refuses written as plain
+/// attributes) in the same subset: its size, its two colors as Twitch
+/// ships them, Twitch Purple and white, where its shapes put them, and
+/// nothing else of its file's colors or effects.
+#[test]
+fn the_twitch_glitch_is_drawn_in_its_own_colors_in_the_subset() {
+    let text = include_str!("../../../assets/ui/twitch-glitch.svg");
+    assert_eq!(ddi_noteskin::svg::check(text).unwrap(), (240, 280));
+    let rgba = ddi_noteskin::raster::rasterize(text, 240, 280).unwrap();
+    // Its view box (2400 × 2800) a tenth: a pixel's middle.
+    let px = |x: usize, y: usize| -> [u8; 4] {
+        let i = (y * 240 + x) * 4;
+        [rgba[i], rgba[i + 1], rgba[i + 2], rgba[i + 3]]
+    };
+    let purple = [0x91, 0x46, 0xff, 255];
+    let white = [255, 255, 255, 255];
+    // The bubble's frame, an eye, the tail: purple.
+    for (x, y) in [(30, 100), (125, 85), (180, 85), (65, 270), (230, 50)] {
+        assert_eq!(px(x, y), purple, "purple at {x},{y}");
+    }
+    // Inside the bubble, beside the eyes: white.
+    for (x, y) in [(80, 40), (155, 85), (200, 120)] {
+        assert_eq!(px(x, y), white, "white at {x},{y}");
+    }
+    // The cut corners and beside the tail: clear.
+    for (x, y) in [(2, 2), (237, 277), (237, 200), (30, 270)] {
+        assert_eq!(px(x, y)[3], 0, "clear at {x},{y}");
+    }
+    // Twitch's two colors alone, no opacity or effect.
+    for c in ["#9146FF", "#FFFFFF"] {
+        assert!(text.contains(&format!("fill=\"{c}\"")), "{c}");
+    }
+    assert_eq!(text.matches("fill=\"#").count(), 4);
+    for no in ["opacity", "filter", "stroke", "transform"] {
+        assert!(!text.contains(no), "{no}");
+    }
+}

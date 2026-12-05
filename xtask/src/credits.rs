@@ -66,6 +66,9 @@ struct ThirdPartyCode {
     spdx: String,
     holders: Vec<String>,
     source: String,
+    /// The upstream commit; empty where there is none (a brand's file from
+    /// its owner's package, round TL), and then not said.
+    #[serde(default)]
     commit: String,
     license_url: String,
     /// A file holding the notice; for MIT it may be omitted (the notice is
@@ -266,6 +269,10 @@ fn license_name(spdx: &str) -> String {
         "Apache-2.0 WITH LLVM-exception" => "Apache 2.0 with LLVM Exceptions".into(),
         "LicenseRef-StepMania" => "StepMania's licence (MIT-style)".into(),
         "LicenseRef-PublicDomain" => "Public domain".into(),
+        // A brand's mark, used as its owner's guidelines allow: no licence.
+        "LicenseRef-Twitch-Brand" => {
+            "Twitch's brand guidelines (a trademark, not a licence)".into()
+        }
         other => other.into(),
     }
 }
@@ -572,12 +579,16 @@ fn render_markdown(c: &CreditsJson) -> String {
         md.push_str("\n## Code from other projects\n\n");
         for k in &c.code {
             let _ = writeln!(md, "### {}\n", k.name);
+            let at = if k.commit.is_empty() {
+                String::new()
+            } else {
+                format!(" at commit `{}`", k.commit)
+            };
             let _ = writeln!(
                 md,
-                "{} Source: {} at commit `{}`; licence: [{}]({}). Files: {}.\n",
+                "{} Source: {}{at}; licence: [{}]({}). Files: {}.\n",
                 k.what,
                 k.source,
-                k.commit,
                 k.license,
                 k.license_url,
                 k.files

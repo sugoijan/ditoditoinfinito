@@ -1,0 +1,29 @@
+Twitch's Glitch logo (assets/ui/twitch-glitch.svg)
+
+TWITCH, the TWITCH Logo, the Glitch Logo, and/or TWITCHTV are trademarks of
+Twitch Interactive, Inc. or its affiliates.
+
+This file is not covered by this project's licence (MIT) or by any free
+licence. It is Twitch's Glitch logo, a trademark of Twitch Interactive, Inc.,
+taken from Twitch's brand package (https://brand.twitch.com/, Twitch-Brand.zip,
+"Twitch Logos/02. Glitch/01. Twitch Purple/glitch_flat_purple.svg"; the
+package retrieved 2026-12-05, SHA-256
+d892d03a52af30f5734c8f39fa4e46f07f48a79b5b7432441f833028e4cd14a8). The game
+shows it only beside the row of its settings that manages a player's Twitch
+access, to refer to Twitch's service, as Twitch's brand guidelines allow:
+
+- Twitch's Trademark Guidelines: https://legal.twitch.com/legal/trademark/
+- Twitch's Logo Usage Guidelines (Speedrun Edition), v3.0 of 12.14.23, in the
+  brand package at https://brand.twitch.com/
+- The Twitch Developer Services Agreement, section II.B.2.ii (Twitch Marks
+  displayed as the Trademark Guidelines say):
+  https://legal.twitch.com/legal/developer-agreement/
+
+It is drawn unaltered: its shape and Twitch's colors as shipped, never
+recolored, stretched, turned, faded or given an effect, with its clear space
+kept. Its use implies no affiliation with, sponsorship by or endorsement from
+Twitch.
+
+Whoever reuses or redistributes this project may use the mark only as Twitch's
+guidelines allow them, and should remove it where they do not. Twitch may
+change or withdraw what its guidelines allow at any time.

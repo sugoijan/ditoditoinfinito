@@ -672,6 +672,46 @@ THE FONT SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR 
 
 </details>
 
+### Twitch's Glitch logo (a trademark)
+
+Twitch's Glitch logo beside Settings' Twitch access, the row that manages a player's Twitch account, referring to Twitch's service. TWITCH, the TWITCH Logo, the Glitch Logo, and/or TWITCHTV are trademarks of Twitch Interactive, Inc. or its affiliates. Used as Twitch's brand guidelines allow, under no free licence and not under the game's MIT licence; its use implies no affiliation with or endorsement by Twitch. Twitch's own file from its brand package (Twitch Logos/02. Glitch/01. Twitch Purple/glitch_flat_purple.svg), drawn unaltered: its style classes written as fill attributes and a width and height given for the game's SVG reader, pixel for pixel the same. Source: https://brand.twitch.com/; licence: [Twitch's brand guidelines (a trademark, not a licence)](https://legal.twitch.com/legal/trademark/). Files: `assets/ui/twitch-glitch.svg`.
+
+<details><summary>Notice</summary>
+
+```text
+Twitch's Glitch logo (assets/ui/twitch-glitch.svg)
+
+TWITCH, the TWITCH Logo, the Glitch Logo, and/or TWITCHTV are trademarks of
+Twitch Interactive, Inc. or its affiliates.
+
+This file is not covered by this project's licence (MIT) or by any free
+licence. It is Twitch's Glitch logo, a trademark of Twitch Interactive, Inc.,
+taken from Twitch's brand package (https://brand.twitch.com/, Twitch-Brand.zip,
+"Twitch Logos/02. Glitch/01. Twitch Purple/glitch_flat_purple.svg"; the
+package retrieved 2026-12-05, SHA-256
+d892d03a52af30f5734c8f39fa4e46f07f48a79b5b7432441f833028e4cd14a8). The game
+shows it only beside the row of its settings that manages a player's Twitch
+access, to refer to Twitch's service, as Twitch's brand guidelines allow:
+
+- Twitch's Trademark Guidelines: https://legal.twitch.com/legal/trademark/
+- Twitch's Logo Usage Guidelines (Speedrun Edition), v3.0 of 12.14.23, in the
+  brand package at https://brand.twitch.com/
+- The Twitch Developer Services Agreement, section II.B.2.ii (Twitch Marks
+  displayed as the Trademark Guidelines say):
+  https://legal.twitch.com/legal/developer-agreement/
+
+It is drawn unaltered: its shape and Twitch's colors as shipped, never
+recolored, stretched, turned, faded or given an effect, with its clear space
+kept. Its use implies no affiliation with, sponsorship by or endorsement from
+Twitch.
+
+Whoever reuses or redistributes this project may use the mark only as Twitch's
+guidelines allow them, and should remove it where they do not. Twitch may
+change or withdraw what its guidelines allow at any time.
+```
+
+</details>
+
 ### Noto Sans (Ruffle importer worker)
 
 The optional native importer worker embeds Ruffle's pinned subset/merge of Noto Sans and Noto Sans Math. Their exact copyright and OFL notices are packaged with the worker; font binaries remain generated build artifacts. Source: https://github.com/notofonts/notofonts.github.io at commit `eb3fdd45f361e6ae8bb5e5ac75f90f7482d02c80`; licence: [SIL Open Font License 1.1](https://openfontlicense.org/open-font-license-official-text/). Files: `tools/danoni-importer/licenses/NotoSans-OFL.txt`.

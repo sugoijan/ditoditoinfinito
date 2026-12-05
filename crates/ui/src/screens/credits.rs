@@ -432,9 +432,13 @@ pub fn doc(c: &Credits, platform: super::data::Platform) -> PageDoc {
         for (i, k) in c.code.iter().enumerate() {
             b.push(Block::Subheading(data(&k.name)));
             b.push(Block::Text(data(&k.what)));
-            b.push(Block::Muted(
-                pm::credits_holders_commit(k.holders.join("; "), short(&k.commit)).into(),
-            ));
+            // A brand's file has no commit (round TL): its holders alone.
+            let holders = k.holders.join("; ");
+            b.push(Block::Muted(if k.commit.is_empty() {
+                data(&holders)
+            } else {
+                pm::credits_holders_commit(holders, short(&k.commit)).into()
+            }));
             b.push(Block::Link {
                 label: pm::credits_source_link().into(),
                 url: k.source.clone(),

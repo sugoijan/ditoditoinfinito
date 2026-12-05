@@ -3752,6 +3752,18 @@ play is on the one #05020d ground with no band, as the prompt shows it
   `assets/fonts/`; menus load files, while play embeds ExtraBold judgments
   and SemiBold numbers) or
   the licences above, declared upstream; subsetting is a modification.
+- A brand's mark (Twitch's Glitch beside Settings' Twitch access,
+  `assets/ui/twitch-glitch.svg`, round TL): only on the maintainer's
+  decision, only as its owner's own guidelines allow, read first; its
+  owner's own file, never altered in what it draws (a change our SVG
+  reader needs recorded with its command and checked pixel for pixel),
+  never faded, recolored or struck with a card's state; never filed under
+  a free licence: a licence reference of its own
+  (`LicenseRef-Twitch-Brand`, its text in `LICENSES/` saying whose mark it
+  is, under which guidelines, and that the game's licence does not cover
+  it) and the owner's trademark line in the credits. Not in marketing
+  material (the README, screenshots, store pages) unless its guidelines
+  allow that too.
 - Each song or skin directory keeps the upstream files byte-identical plus
   `PROVENANCE.toml` (source URL, pinned commit, retrieval date, licences per
   part, exclusions, modifications). In that file, `excluded` and

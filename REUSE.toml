@@ -321,6 +321,25 @@ path = ["assets/ui/language.svg", "assets/ui/language-NOTICE.txt"]
 SPDX-FileCopyrightText = "2014-2021 Adobe (http://www.adobe.com/)"
 SPDX-License-Identifier = "OFL-1.1"
 
+# Settings' Twitch access card (round TL): Twitch's Glitch logo, a
+# trademark of Twitch Interactive, Inc., used as Twitch's brand guidelines
+# allow; under no free licence (LICENSES/LicenseRef-Twitch-Brand.txt).
+# Twitch's own file, from https://brand.twitch.com/uploads/Twitch-Brand.zip
+# (retrieved 2026-12-05, SHA-256 d892d03a52af30f5734c8f39fa4e46f07f48a79b5b7432441f833028e4cd14a8),
+# "Twitch Brand/Twitch Logos/02. Glitch/01. Twitch Purple/glitch_flat_purple.svg"
+# (SHA-256 7d18ac0c4b836855f913d51e88e97cb3cf2e0deabe8b21ef5c744a5dbe40e078).
+# Modified only where our SVG reader refuses it (classes and style), drawn
+# pixel for pixel the same (rsvg-convert at 120, 480 and 1200 wide):
+#   sed -e '/<style/,/<\/style>/d' \
+#       -e 's/ style="enable-background:new 0 0 2400 2800;"//' \
+#       -e 's/class="st0"/fill="#FFFFFF"/' -e 's/class="st1"/fill="#9146FF"/' \
+#       -e 's/viewBox="0 0 2400 2800"/width="240" height="280" viewBox="0 0 2400 2800"/' \
+#       glitch_flat_purple.svg > assets/ui/twitch-glitch.svg
+[[annotations]]
+path = "assets/ui/twitch-glitch.svg"
+SPDX-FileCopyrightText = "Twitch Interactive, Inc."
+SPDX-License-Identifier = "LicenseRef-Twitch-Brand"
+
 # --- Bundled demo songs (OutFox Serenity, pinned commit in each PROVENANCE.toml) ---
 
 [[annotations]]

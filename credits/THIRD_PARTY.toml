@@ -116,6 +116,16 @@ license_url = "https://openfontlicense.org/open-font-license-official-text/"
 notice = "assets/ui/language-NOTICE.txt"
 
 [[code]]
+name = "Twitch's Glitch logo (a trademark)"
+what = "Twitch's Glitch logo beside Settings' Twitch access, the row that manages a player's Twitch account, referring to Twitch's service. TWITCH, the TWITCH Logo, the Glitch Logo, and/or TWITCHTV are trademarks of Twitch Interactive, Inc. or its affiliates. Used as Twitch's brand guidelines allow, under no free licence and not under the game's MIT licence; its use implies no affiliation with or endorsement by Twitch. Twitch's own file from its brand package (Twitch Logos/02. Glitch/01. Twitch Purple/glitch_flat_purple.svg), drawn unaltered: its style classes written as fill attributes and a width and height given for the game's SVG reader, pixel for pixel the same."
+files = ["assets/ui/twitch-glitch.svg"]
+spdx = "LicenseRef-Twitch-Brand"
+holders = ["Twitch Interactive, Inc."]
+source = "https://brand.twitch.com/"
+license_url = "https://legal.twitch.com/legal/trademark/"
+notice = "LICENSES/LicenseRef-Twitch-Brand.txt"
+
+[[code]]
 name = "Noto Sans (Ruffle importer worker)"
 what = "The optional native importer worker embeds Ruffle's pinned subset/merge of Noto Sans and Noto Sans Math. Their exact copyright and OFL notices are packaged with the worker; font binaries remain generated build artifacts."
 files = ["tools/danoni-importer/licenses/NotoSans-OFL.txt"]
