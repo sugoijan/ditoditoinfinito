@@ -53,6 +53,12 @@ unsafe impl std::alloc::GlobalAlloc for Counting {
 #[global_allocator]
 static GLOBAL: Counting = Counting;
 
+thread_local! {
+    /// The quit button (and the volume) shown in the pictures, as after
+    /// the mouse moved (round PC's pictures).
+    static SHOW_QUIT: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+
 fn ppm(size: [u32; 2], name: &str, pixels: &[u8]) {
     common::shot(&format!("{name}.ppm"), pixels, size);
 }
@@ -266,6 +272,9 @@ fn play(s: &Scenario) -> Option<Played> {
         let now = clock.fetch_add(step, Ordering::SeqCst) + step;
         let start = Instant::now();
         let allocated = ALLOCATIONS.load(Ordering::Relaxed);
+        if s.name.contains("phone") {
+            host.scale = 3.0;
+        }
         let mut encoder = device.create_command_encoder(&Default::default());
         host.draw_play(
             &dev(),
@@ -328,6 +337,16 @@ fn play(s: &Scenario) -> Option<Played> {
             };
             // The text's fonts are read on a thread: real time for them.
             std::thread::sleep(std::time::Duration::from_millis(200));
+            if SHOW_QUIT.get() {
+                host.feed.borrow_mut().pointer_at = Some(Instant::now());
+                common::rig::draw(&mut host, &dev(), &target, &mut ui, &env, now);
+                if let Some(f) = host.opponent_fields() {
+                    for slot in &f.slots {
+                        let [x, y, w, h] = slot.rect;
+                        eprintln!("PC slot {} {} {x} {y} {w} {h}", s.name, slot.left);
+                    }
+                }
+            }
             let _ = device.poll(wgpu::PollType::wait_indefinitely());
             // The same frame drawn with the skins' quads in their own
             // order, then put in fewer batches (`ddi_render`'s
@@ -374,6 +393,52 @@ fn play(s: &Scenario) -> Option<Played> {
     }
     let _ = device.poll(wgpu::PollType::wait_indefinitely());
     Some(played)
+}
+
+/// Round PC's pictures: a stage with 1 to 8, 16 and 72 CPUs at
+/// 1280×720 (with attacks, a practice room's default; eight without
+/// too), the quit button and the volume shown, a phone held upright and
+/// on its side, the slots' places printed (`PC slot`). Under
+/// `DDI_OFFSCREEN_PPM=<dir>`; `DDI_PC_ONLY=<names>` for some.
+#[test]
+#[ignore]
+fn stage_corner_pictures() {
+    SHOW_QUIT.set(true);
+    let only = std::env::var("DDI_PC_ONLY").ok();
+    let mut runs: Vec<(String, [u32; 2], u16, bool)> = Vec::new();
+    for n in [1u16, 2, 3, 4, 6, 8, 16, 72] {
+        runs.push((format!("pc-{n}"), [1280, 720], n, true));
+    }
+    runs.push(("pc-8-no-attacks".into(), [1280, 720], 8, false));
+    runs.push(("pc-3-phone-upright".into(), [1170, 2532], 3, true));
+    runs.push(("pc-8-phone-upright".into(), [1170, 2532], 8, true));
+    runs.push(("pc-8-phone-side".into(), [2532, 1170], 8, true));
+    runs.push(("pc-8-1920".into(), [1920, 1080], 8, true));
+    for (name, size, cpus, attacks) in runs {
+        if only.as_ref().is_some_and(|o| !o.split(',').any(|x| x == name)) {
+            continue;
+        }
+        let name: &'static str = Box::leak(name.into_boxed_str());
+        let Some(played) = play(&Scenario {
+            name,
+            size,
+            cpus,
+            level: 7,
+            skin: None,
+            lives: None,
+            hand: false,
+            chart: 0,
+            shots: &[8.0],
+            measure: None,
+            lyrics: false,
+            attacks,
+            up_to_eight: false,
+            letgo_shot: false,
+        }) else {
+            return;
+        };
+        eprintln!("PC {name}: {} slots, lane {}", played.slots, played.lane);
+    }
 }
 
 /// A room of 73 in practice (72 CPUs, the cap) at 1280×720: every
@@ -467,9 +532,11 @@ fn eight_cpus_get_miniature_fields_beside_the_play() {
     assert_eq!(played.slots, 8);
     assert!(!played.rotating);
     // In the play's field's proportion, ten lanes tall, two rows of two a
-    // side: lanes of 28 (42 on fields six lanes tall before part C of
-    // the feedback round, 32 on seven before the round).
-    assert_eq!(played.lane, 28.0);
+    // side: lanes of 29 (28 before round PC moved the quit button to the
+    // top-left corner and let the watermark yield; 42 on fields six
+    // lanes tall before part C of the feedback round, 32 on seven before
+    // the round).
+    assert_eq!(played.lane, 29.0);
 }
 
 #[test]

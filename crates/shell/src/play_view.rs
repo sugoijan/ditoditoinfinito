@@ -1449,21 +1449,35 @@ impl<H: PlayHost> PlayView<H> {
             .and_then(|(c, _)| receptor_floor(c, &session.layout, render.reverse, [w, h], screen.ratio));
         let geo = geo.lifted(render.receptor_floor);
         self.receptors = [geo.receptor_y / screen.ratio, geo.lift() / screen.ratio];
-        // The quit button, clear of the field's receptors and the insets
-        // (and above the touch controls of the screen's left half while
-        // they show: the quit button is at the left).
+        // In a room's stage the player plays (round PC: not a spectator's
+        // grid) the quit button and the volume are in the top-left
+        // corner, where the field leaves room for them
+        // (`crate::play_corner`), placed whether they show or not: the
+        // miniatures keep clear of them.
+        let corner = (session.battle().is_some() && spectator.is_none())
+            .then(|| {
+                let insets = screen.quit.unwrap_or([0.0; 4]);
+                crate::play_corner::place(&geo, &session.layout, screen.ratio, insets)
+            })
+            .flatten();
+        // Elsewhere the quit button, clear of the field's receptors and
+        // the insets (and above the touch controls of the screen's left
+        // half while they show: the quit button is at the left).
         let lifted = touch
             .as_ref()
-            .filter(|(_, s)| s.shown)
+            .filter(|(_, s)| s.shown && corner.is_none())
             .and_then(|(c, _)| {
                 let r = screen.ratio.max(f32::MIN_POSITIVE);
                 c.left_group(w / r).map(|g| h / r - g[1])
             });
-        let quit = screen.quit.map(|mut insets| {
-            if let Some(by) = lifted {
-                insets[2] = insets[2].max(by);
+        let quit = screen.quit.map(|mut insets| match corner {
+            Some(c) => c.quit,
+            None => {
+                if let Some(by) = lifted {
+                    insets[2] = insets[2].max(by);
+                }
+                ddi_render::scene::quit_button(&geo, &session.layout, screen.ratio, insets)
             }
-            ddi_render::scene::quit_button(&geo, &session.layout, screen.ratio, insets)
         });
         self.touch_frame = touch
             .as_ref()
@@ -1489,6 +1503,10 @@ impl<H: PlayHost> PlayView<H> {
                 )
             })
             .map(|q| {
+                // The corner's: beside the quit button.
+                if let Some(c) = corner {
+                    return c.volume;
+                }
                 // Above the quit button, away from the touch controls
                 // under it, where there is room above it (under Reverse
                 // the quit button is at the top, the volume as ever).
@@ -1509,13 +1527,17 @@ impl<H: PlayHost> PlayView<H> {
             .filter(|_| screen.lyrics)
             .zip(self.playing_at)
             .map(|(track, t)| {
-                let place = ddi_render::lyrics::Place::for_play(
+                let mut place = ddi_render::lyrics::Place::for_play(
                     &geo,
                     &session.layout,
                     track.stage(),
                     quit,
                     screen.ratio,
                 );
+                // The corner's volume beside the quit button too.
+                if let Some(c) = corner.filter(|_| volume_place.is_some()) {
+                    place.keep_out.push(c.keep_out());
+                }
                 (track.at(t), place)
             })
             .filter(|(lines, _)| !lines.is_empty());
@@ -1578,21 +1600,24 @@ impl<H: PlayHost> PlayView<H> {
         let mut keep_out = if grid {
             Vec::new()
         } else {
-            ddi_render::scene::hud_areas(&geo, span)
+            crate::opponents::hud_keep_out(&geo, span)
         };
-        let quit_place = quit.unwrap_or_else(|| {
-            ddi_render::scene::quit_button(&geo, &session.layout, screen.ratio, [0.0; 4])
-        });
-        keep_out.push({
-            let [x, y, r] = quit_place;
-            [x - r, y - r, x + r, y + r]
+        keep_out.push(match corner {
+            // The corner's controls (`crate::play_corner`).
+            Some(c) => c.keep_out(),
+            None => {
+                let [x, y, r] = quit.unwrap_or_else(|| {
+                    ddi_render::scene::quit_button(&geo, &session.layout, screen.ratio, [0.0; 4])
+                });
+                [x - r, y - r, x + r, y + r]
+            }
         });
         // The touch controls while they show (and the volume lifted above
         // the quit button with them).
         if let Some((c, _)) = touch.as_ref().filter(|(_, s)| s.shown) {
             let r = screen.ratio;
             keep_out.extend(c.groups.iter().map(|g| g.map(|v| v * r)));
-            if let Some(v) = volume_place {
+            if let Some(v) = volume_place.filter(|_| corner.is_none()) {
                 let [x, y, vr] = v.button;
                 keep_out.push([x - vr, y - vr, x + vr, y + vr]);
             }

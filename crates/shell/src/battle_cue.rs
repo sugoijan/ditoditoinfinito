@@ -633,6 +633,15 @@ mod tests {
                 let [qx, qy, qr] = ddi_render::scene::quit_button(&geo, &layout, ratio, [0.0; 4]);
                 let clear = qx + qr <= l || qx - qr >= r || qy + qr <= t || qy - qr >= b;
                 assert!(clear, "{w}x{h} reverse {reverse}: quit {qx} {qy} {qr}, label {l} {t} {r} {b}");
+                // And of the top-left corner's controls (round PC).
+                if let Some(c) = crate::play_corner::place(&geo, &layout, ratio, [0.0; 4]) {
+                    let [cl, ct, cr, cb] = c.keep_out();
+                    let [vl, vt, vr, vb] = c.volume.plate;
+                    for [x0, y0, x1, y1] in [[cl, ct, cr, cb], [vl, vt, vr, vb]] {
+                        let clear = x1 <= l || x0 >= r || y1 <= t || y0 >= b;
+                        assert!(clear, "{w}x{h} reverse {reverse}: the corner {x0} {y0} {x1} {y1}");
+                    }
+                }
                 let mut list = DrawList::new();
                 let mut m = ddi_actor::text::FixedMeasure;
                 draw_policy(&mut list, "Spread", None, &geo, 4.0, ratio, &mut m);

@@ -570,6 +570,7 @@ impl Grid {
 }
 
 /// One side of the play's field.
+#[derive(Clone)]
 struct Side {
     /// Its rooms: what its keep-outs leave, each one avoided either by
     /// height (the room ends above or below it) or by width (beside it).
@@ -667,6 +668,59 @@ impl Side {
             .max()
             .unwrap_or(0)
     }
+}
+
+/// The ways both sides' slots may go together (round PC, `lined-up-v1`:
+/// the maintainer, 2026-12-05, "we should make them so they do line
+/// up"), each with how its rows are lined up ([`Level`]): each room of
+/// the left's with each of the right's, both from the lower of their two
+/// tops (each to its own bottom), or both to the higher of their two
+/// bottoms (each from its own top), so that the two sides' rows stand
+/// level row for row whatever each side keeps clear of (the score and
+/// the attack warning at the right, the quit button and the volume at
+/// the left; the status line under the right side, the ladder under the
+/// left); a side's own rooms where the other has no slot (`counts`).
+fn paired(sides: &[Side; 2], counts: [usize; 2]) -> Vec<([Side; 2], Level)> {
+    if counts[0] == 0 || counts[1] == 0 {
+        return vec![(sides.clone(), Level::Top)];
+    }
+    let mut pairs: Vec<([Side; 2], Level)> = Vec::new();
+    let mut seen: Vec<[Region; 2]> = Vec::new();
+    for level in [Level::Top, Level::Bottom] {
+        for &l in &sides[0].regions {
+            for &r in &sides[1].regions {
+                let both = match level {
+                    Level::Top => {
+                        let top = l[1].max(r[1]);
+                        [[l[0], top, l[2], l[3]], [r[0], top, r[2], r[3]]]
+                    }
+                    Level::Bottom => {
+                        let bottom = l[3].min(r[3]);
+                        [[l[0], l[1], l[2], bottom], [r[0], r[1], r[2], bottom]]
+                    }
+                };
+                if both.iter().any(|b| b[3] <= b[1]) || seen.contains(&both) {
+                    continue;
+                }
+                seen.push(both);
+                let with = |s: &Side, region: Region| Side {
+                    regions: vec![region],
+                    ..s.clone()
+                };
+                pairs.push(([with(&sides[0], both[0]), with(&sides[1], both[1])], level));
+            }
+        }
+    }
+    pairs
+}
+
+/// How the two sides' rows are lined up ([`paired`]): from one top (a
+/// side with fewer rows level with the other's first ones), or to one
+/// bottom (level with its last ones).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+enum Level {
+    Top,
+    Bottom,
 }
 
 /// `share` of `of`, within the bounds.
@@ -787,20 +841,33 @@ pub fn arrange_up_to(
     let whole = |lane: f32| (lane * ratio).floor() / ratio;
     let lane_for = |counts: [usize; 2], rows: f32, dense: bool| {
         let (s, ..) = sides(counts, dense);
-        let mut lane = whole(
-            s[0].lane(counts[0], rows)
-                .min(s[1].lane(counts[1], rows))
-                .min(cap),
-        );
+        let pairs = paired(&s, counts);
+        let best = pairs
+            .iter()
+            .map(|(p, _)| p[0].lane(counts[0], rows).min(p[1].lane(counts[1], rows)))
+            .fold(0.0, f32::max);
+        let mut lane = whole(best.min(cap));
         // A whole pixel under a side's largest may be a taller label's
         // (the stars under the name): down to one both sides fit.
         let fit = |lane: f32| {
-            (0..2).all(|i| counts[i] == 0 || s[i].grid(counts[i], lane, rows).is_some())
+            pairs.iter().any(|(p, _)| {
+                (0..2).all(|i| counts[i] == 0 || p[i].grid(counts[i], lane, rows).is_some())
+            })
         };
         while lane > 0.0 && !fit(lane) {
             lane -= 1.0 / ratio;
         }
         lane.max(0.0)
+    };
+    // How many slots each side holds at the lane `least` with the other
+    // (their rooms paired, [`paired`]).
+    let holds = |least: f32, rows: f32, dense: bool| -> [usize; 2] {
+        let s = [side(0, wide(0), dense), side(1, wide(1), dense)];
+        paired(&s, [1, 1])
+            .iter()
+            .map(|(p, _)| [p[0].holds(least, rows), p[1].holds(least, rows)])
+            .max_by_key(|h| h[0] + h[1])
+            .unwrap_or([0, 0])
     };
     let split = |k: usize| [k.div_ceil(2), k / 2];
     // A large field shown whole, or as many of it as fit at the least:
@@ -824,10 +891,7 @@ pub fn arrange_up_to(
             rows -= 1.0;
         }
         // As many as fit at the least, in the play's proportion.
-        let holds = [
-            side(0, wide(0), true).holds(MINI_LANE_ALL, rows_play),
-            side(1, wide(1), true).holds(MINI_LANE_ALL, rows_play),
-        ];
+        let holds = holds(MINI_LANE_ALL, rows_play, true);
         let mut k = want.min(holds[0] + holds[1]);
         while k > ROOM_OPPONENTS {
             let c = split_by_holds(k, holds);
@@ -863,10 +927,7 @@ pub fn arrange_up_to(
             }
             if lane < least {
                 // As many as fit at the least lane; the rest take turns.
-                let holds = [
-                    side(0, wide(0), false).holds(least, rows_play),
-                    side(1, wide(1), false).holds(least, rows_play),
-                ];
+                let holds = holds(least, rows_play, false);
                 let shown = n.min(holds[0] + holds[1]);
                 if shown == 0 {
                     return None;
@@ -879,31 +940,62 @@ pub fn arrange_up_to(
     };
     let shown = counts[0] + counts[1];
     let (sides, under, reserved) = sides(counts, dense);
-    let grids: Vec<Option<Grid>> = (0..2)
-        .map(|s| {
+    // Of the paired rooms both sides fit in, the fewest columns, then
+    // the rooms nearest the field, lined up from the top first.
+    let mut chosen: Option<([Option<Grid>; 2], Level)> = None;
+    let mut rank = (usize::MAX, f32::MAX, Level::Bottom);
+    for (p, level) in paired(&sides, counts) {
+        let g: [Option<Grid>; 2] = [0, 1].map(|s| {
             (counts[s] > 0)
-                .then(|| sides[s].grid(counts[s], lane, rows))
+                .then(|| p[s].grid(counts[s], lane, rows))
                 .flatten()
-        })
-        .collect();
-    if grids
-        .iter()
-        .zip(&counts)
-        .any(|(g, &k)| k > 0 && g.is_none())
-    {
-        return None;
+        });
+        if g.iter().zip(&counts).any(|(g, &k)| k > 0 && g.is_none()) {
+            continue;
+        }
+        let cols = g.iter().flatten().map(|g| g.cols).max().unwrap_or(0);
+        let near: f32 = g
+            .iter()
+            .enumerate()
+            .filter_map(|(s, g)| g.map(|g| if s == 0 { -g.region[2] } else { g.region[0] }))
+            .sum();
+        let this = (cols, near, level);
+        if chosen.is_none() || this.partial_cmp(&rank) == Some(std::cmp::Ordering::Less) {
+            rank = this;
+            chosen = Some((g, level));
+        }
     }
+    let (grids, level) = chosen?;
     // One size for all.
     let wide = slot_lanes(span);
     let top = label(lane, dense, wide);
     let (sw, sh) = (wide * lane, top + rows * lane);
     let px = |v: f32| v * ratio;
-    // Both sides' blocks on one middle where their rooms allow (the
-    // middle of the room both sides share), else moved into their own.
-    let shared = grids.iter().flatten().fold([0.0_f32, f32::MAX], |m, g| {
-        [m[0].max(g.region[1]), m[1].min(g.region[3])]
-    });
-    let middle = (shared[0] + shared[1]) / 2.0;
+    // Both sides' rows level: one gap between rows (the smaller of the
+    // two sides'), the blocks from one top (or to one bottom) in the
+    // middle of where every side's block fits in its room.
+    let row_gap = grids.iter().flatten().map(|g| g.gap).fold(f32::MAX, f32::min);
+    let block_of = |g: &Grid| g.rows as f32 * sh + (g.rows as f32 - 1.0) * row_gap;
+    let tops: Vec<f32> = {
+        let placed = grids.iter().flatten();
+        match level {
+            Level::Top => {
+                let lo = placed.clone().map(|g| g.region[1]).fold(f32::MIN, f32::max);
+                let hi = placed.map(|g| g.region[3] - block_of(g)).fold(f32::MAX, f32::min);
+                let y0 = (lo + hi.max(lo)) / 2.0;
+                grids.iter().map(|_| y0).collect()
+            }
+            Level::Bottom => {
+                let lo = placed.clone().map(|g| g.region[1] + block_of(g)).fold(f32::MIN, f32::max);
+                let hi = placed.map(|g| g.region[3]).fold(f32::MAX, f32::min);
+                let end = (lo.min(hi) + hi) / 2.0;
+                grids
+                    .iter()
+                    .map(|g| g.map_or(0.0, |g| end - block_of(&g)))
+                    .collect()
+            }
+        }
+    };
     let mut slots = Vec::with_capacity(shown);
     let mut status = None;
     let mut ladder = None;
@@ -915,9 +1007,9 @@ pub fn arrange_up_to(
         let k = counts[s];
         let gap = g.gap;
         let used = g.cols as f32 * sw + (g.cols as f32 - 1.0) * gap;
-        let block = g.rows as f32 * sh + (g.rows as f32 - 1.0) * gap;
-        let [left, top_, right, bottom] = g.region;
-        let y0 = (middle - block / 2.0).min(bottom - block).max(top_);
+        let block = block_of(&g);
+        let y0 = tops[s];
+        let [left, _, right, _] = g.region;
         // Against the field's side of its room.
         let x0 = if s == 0 { right - used } else { left };
         // (Under the slots, a room's gap below them.)
@@ -933,7 +1025,7 @@ pub fn arrange_up_to(
         }
         for i in 0..k {
             let (row, col) = ((i / g.cols) as f32, (i % g.cols) as f32);
-            let at = [x0 + col * (sw + gap), y0 + row * (sh + gap)];
+            let at = [x0 + col * (sw + gap), y0 + row * (sh + row_gap)];
             slots.push(slot_at(seat, at, [sw, sh], (lane, span), top, reverse, ratio, s == 0));
             seat += 1;
         }
@@ -974,6 +1066,19 @@ pub fn arrange_up_to(
         dense,
         page: None,
     })
+}
+
+/// What a stage's miniatures keep clear of of the play's HUD
+/// (`ddi_render::scene::hud_areas`, target pixels): its life gauge and
+/// its score, not its watermark, which yields to them (round PC: hidden
+/// where a miniature covers it, `ddi_render`'s HUD), so that the left
+/// side's bottom is no higher than the right side's, where the status
+/// line is ([`paired`]).
+pub fn hud_keep_out(geo: &FieldGeometry, span: f32) -> Vec<[f32; 4]> {
+    let mark = ddi_render::scene::watermark_area(geo);
+    let mut areas = ddi_render::scene::hud_areas(geo, span);
+    areas.retain(|a| *a != mark);
+    areas
 }
 
 /// The rooms `whole` (`[left, top, right, bottom]`, logical pixels, on a
@@ -2182,13 +2287,24 @@ pub(crate) mod tests {
         [x, y, x + w, y + h]
     }
 
-    /// The play's own keep-outs: its HUD, the quit button's place and,
+    /// The top-left corner's controls' keep-out in a stage
+    /// (`crate::play_corner`), else the quit button's old place.
+    pub(crate) fn controls(g: &FieldGeometry, ratio: f32) -> [f32; 4] {
+        let single = ddi_chart::Layout::dance_single();
+        crate::play_corner::place(g, &single, ratio, [0.0; 4]).map_or_else(
+            || {
+                let [x, y, r] = ddi_render::scene::quit_button(g, &single, ratio, [0.0; 4]);
+                [x - r, y - r, x + r, y + r]
+            },
+            |c| c.keep_out(),
+        )
+    }
+
+    /// The play's own keep-outs: its HUD, the corner's controls and,
     /// with `attacks`, the attack warning's.
     pub(crate) fn keep(g: &FieldGeometry, ratio: f32, attacks: bool) -> Vec<[f32; 4]> {
-        let mut k = ddi_render::scene::hud_areas(g, 4.0);
-        let [x, y, r] =
-            ddi_render::scene::quit_button(g, &ddi_chart::Layout::dance_single(), ratio, [0.0; 4]);
-        k.push([x - r, y - r, x + r, y + r]);
+        let mut k = hud_keep_out(g, 4.0);
+        k.push(controls(g, ratio));
         if attacks {
             k.push(crate::battle_cue::place(g, 4.0));
         }
@@ -2485,7 +2601,11 @@ pub(crate) mod tests {
             for n in 1..=8 {
                 let grid = arrange_grid(n, usize::MAX, &g, 4.0, false, 1.0, &keep_grid(&g, 1.0)).unwrap();
                 let side = arrange(n, &g, 4.0, false, 1.0, &keep(&g, 1.0, true)).unwrap();
-                assert!(grid.lane > side.lane, "{n}: {} and {}", grid.lane, side.lane);
+                // (Within a pixel since round PC, where seven are as
+                // large or a pixel larger beside the field: the corner's
+                // controls and the watermark leave a player's miniatures
+                // the bottom-left corner.)
+                assert!(grid.lane + 1.0 >= side.lane, "{n}: {} and {}", grid.lane, side.lane);
             }
         }
     }
@@ -2731,8 +2851,11 @@ pub(crate) mod tests {
         // a side, eight two rows of two (four in a row would be 24 and
         // 37).
         for (w, h, lanes) in [
-            (1280.0, 720.0, [36.0, 36.0, 36.0, 33.0, 28.0]),
-            (1920.0, 1080.0, [54.0, 54.0, 54.0, 52.0, 46.0]),
+            // (Eight 29 and 48 since round PC: the watermark yields to
+            // them and the quit button left the bottom-left corner; 28
+            // and 46 before.)
+            (1280.0, 720.0, [36.0, 36.0, 36.0, 33.0, 29.0]),
+            (1920.0, 1080.0, [54.0, 54.0, 54.0, 52.0, 48.0]),
         ] {
             let g = geo(w, h);
             let k = keep(&g, 1.0, false);
@@ -3167,25 +3290,25 @@ pub(crate) mod tests {
                 1280.0,
                 720.0,
                 1.0,
-                &[(9, 25.0, (3, 2)), (16, 23.0, (4, 2)), (24, 16.0, (4, 3)), (36, 15.0, (6, 3)), (48, 12.0, (6, 4)), (72, 11.0, (9, 4))],
+                &[(9, 25.0, (3, 2)), (16, 23.0, (4, 2)), (24, 16.0, (6, 2)), (36, 15.0, (6, 3)), (48, 12.0, (6, 4)), (72, 11.0, (9, 4))],
             ),
             (
                 1920.0,
                 1080.0,
                 1.0,
-                &[(9, 41.0, (3, 2)), (16, 37.0, (4, 2)), (24, 26.0, (4, 3)), (36, 24.0, (6, 3)), (48, 19.0, (6, 4)), (72, 17.0, (9, 4))],
+                &[(9, 40.0, (3, 2)), (16, 36.0, (4, 2)), (24, 26.0, (6, 2)), (36, 23.0, (6, 3)), (48, 19.0, (8, 3)), (72, 17.0, (9, 4))],
             ),
             (
                 2560.0,
                 1440.0,
                 1.0,
-                &[(9, 56.0, (3, 2)), (16, 52.0, (4, 2)), (24, 35.0, (4, 3)), (36, 33.0, (6, 3)), (48, 26.0, (6, 4)), (72, 23.0, (9, 4))],
+                &[(9, 55.0, (3, 2)), (16, 52.0, (4, 2)), (24, 35.0, (5, 3)), (36, 32.0, (6, 3)), (48, 26.0, (8, 3)), (72, 23.0, (9, 4))],
             ),
             (
                 844.0,
                 390.0,
                 3.0,
-                &[(9, 40.0 / 3.0, (5, 1)), (16, 37.0 / 3.0, (4, 2)), (24, 11.0, (6, 2)), (36, 31.0 / 3.0, (6, 3))],
+                &[(9, 41.0 / 3.0, (3, 2)), (16, 12.0, (4, 2)), (24, 11.0, (6, 2)), (36, 10.0, (6, 3))],
             ),
         ];
         for (w, h, ratio, rows) in table {
@@ -3837,12 +3960,12 @@ pub(crate) mod tests {
             got.push((name, fnv(&ddi_ui::testing::rounded(&drawn))));
         }
         let want: [(&str, u64); 6] = [
-            ("8-1280x720@1", 0x6870f9babf29f2fe),
-            ("3-844x390@3", 0xf595570eddf7313f),
-            ("8-390x844@3", 0xaeb47b12d28c2388),
-            ("24-1280x720@1", 0xeb7c929dada8103f),
-            ("72-1920x1080@1", 0x3309c9c262379e68),
-            ("12-1280x720@1-grid", 0x0912e86416b4c2ba),
+            ("8-1280x720@1", 0xe9ccce3b1d27f936),
+            ("3-844x390@3", 0xfddb71b5635ab54e),
+            ("8-390x844@3", 0x88f6be15e861cbea),
+            ("24-1280x720@1", 0x912732e9b04fe9e5),
+            ("72-1920x1080@1", 0x34a1bda23b84f7d),
+            ("12-1280x720@1-grid", 0x912e86416b4c2ba),
         ];
         let got_: Vec<(&str, u64)> = got.iter().map(|(n, h)| (n.as_str(), *h)).collect();
         assert_eq!(got_, want, "{got_:#x?}");
@@ -3884,6 +4007,192 @@ pub(crate) mod tests {
                 h = fnv(h, &ddi_ui::testing::rounded(&format!("{:?}", large_slot(3, &g, 4.0))));
             }
         }
-        assert_eq!(h, 0x28d0_4389_2fb9_c312, "{h:#x}");
+        assert_eq!(h, 0x9ae9_73de_9832_0932, "{h:#x}");
+    }
+
+    /// Each side's rows' tops (target pixels), from the top.
+    fn row_tops(f: &Fields, left: bool) -> Vec<f32> {
+        let mut tops: Vec<f32> = Vec::new();
+        for s in f.slots.iter().filter(|s| s.left == left) {
+            if !tops.iter().any(|t| (t - s.rect[1]).abs() < 0.01) {
+                tops.push(s.rect[1]);
+            }
+        }
+        tops.sort_by(f32::total_cmp);
+        tops
+    }
+
+    /// Round PC (`lined-up-v1`): the miniatures beside the field stand
+    /// level, row for row, on the left and on the right, at every size
+    /// and count (an odd one's lone slot level with its row, a large
+    /// field's and "Up to eight"'s too), whether the touch controls show
+    /// or not, clear of the score, the corner's controls, the gauge, the
+    /// warning and the status line.
+    #[test]
+    fn the_two_sides_rows_stand_level() {
+        let mut checked = 0;
+        for (w, h, ratio) in SIZES {
+            for reverse in [false, true] {
+                for attacks in [false, true] {
+                    let g =
+                        FieldGeometry::placed(w * ratio, h * ratio, 4.0, reverse, Default::default());
+                    let touch = w < 900.0 && ratio > 1.0;
+                    let ks = if touch {
+                        vec![keep(&g, ratio, attacks), keep_touch(&g, ratio, attacks)]
+                    } else {
+                        vec![keep(&g, ratio, attacks)]
+                    };
+                    for k in &ks {
+                        for n in [1, 2, 3, 4, 5, 6, 7, 8, 9, 16, 33, 72] {
+                            for most in [ROOM_OPPONENTS, usize::MAX] {
+                                let what = format!(
+                                    "{w}x{h}@{ratio} reverse {reverse} attacks {attacks} n {n} most {most}"
+                                );
+                                let Some(f) = arrange_up_to(n, most, &g, 4.0, reverse, ratio, k) else {
+                                    continue;
+                                };
+                                // Every row of the side with fewer rows
+                                // level with one of the other's, in a run:
+                                // the first ones or the last ones.
+                                let (l, r) = (row_tops(&f, true), row_tops(&f, false));
+                                let (fewer, more) = if l.len() <= r.len() { (&l, &r) } else { (&r, &l) };
+                                if !fewer.is_empty() {
+                                    let from = more
+                                        .iter()
+                                        .position(|t| (t - fewer[0]).abs() < 0.01)
+                                        .unwrap_or_else(|| panic!("{what}: {l:?} {r:?}"));
+                                    assert!(from == 0 || from + fewer.len() == more.len(), "{what}: {l:?} {r:?}");
+                                    for (a, b) in fewer.iter().zip(&more[from..]) {
+                                        assert!((a - b).abs() < 0.01, "{what}: {l:?} {r:?}");
+                                    }
+                                }
+                                for s in &f.slots {
+                                    let b = ltrb(s.rect);
+                                    for k in k.iter() {
+                                        assert!(!overlaps(b, *k), "{what}: {b:?} over {k:?}");
+                                    }
+                                }
+                                if n <= ROOM_OPPONENTS {
+                                    sound(&f, &g, k, reverse, &what);
+                                }
+                                // The status line and the ladder clear of
+                                // every slot.
+                                for s in &f.slots {
+                                    let b = ltrb(s.rect);
+                                    assert!(!overlaps(b, ltrb(f.status)), "{what}: the status");
+                                    if let Some(l) = f.ladder {
+                                        assert!(!overlaps(b, ltrb(l)), "{what}: the ladder");
+                                    }
+                                }
+                                checked += 1;
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        assert!(checked > 400, "{checked}");
+        // Three at 1280×720: two on the left, one on the right, level
+        // with the left's first row (once between the left's two).
+        let g = geo(1280.0, 720.0);
+        let k = keep(&g, 1.0, true);
+        let f = arrange(3, &g, 4.0, false, 1.0, &k).unwrap();
+        let (l, r) = (row_tops(&f, true), row_tops(&f, false));
+        assert_eq!(r.len(), 1);
+        assert!(l.iter().any(|t| (t - r[0]).abs() < 0.01), "{l:?} {r:?}");
+        // A phone held upright, where the score pushed the right side's
+        // three hundred pixels down before.
+        let g = geo(390.0 * 3.0, 844.0 * 3.0);
+        let f = arrange(3, &g, 4.0, false, 3.0, &keep(&g, 3.0, false)).unwrap();
+        assert_eq!(row_tops(&f, true)[0], row_tops(&f, false)[0]);
+    }
+
+    /// The play's keep-outs on a phone whose touch controls show (the
+    /// Buttons, under the thumbs), as a stage's frame makes them.
+    fn keep_touch(g: &FieldGeometry, ratio: f32, attacks: bool) -> Vec<[f32; 4]> {
+        let (w, h) = (g.width / ratio, g.height / ratio);
+        let field = [g.left / ratio, (g.left + g.arrow * 4.0) / ratio];
+        let place = ddi_ui::touch_controls::Screen::new([w, h], [0.0; 4]).with_field(field);
+        let c = ddi_ui::touch_controls::plan(
+            &ddi_chart::Layout::dance_single(),
+            place,
+            Default::default(),
+        )
+        .unwrap();
+        let mut k = hud_keep_out(g, 4.0);
+        k.push(controls(g, ratio));
+        k.extend(c.groups.iter().map(|grp| grp.map(|v| v * ratio)));
+        if attacks {
+            k.push(crate::battle_cue::place(g, 4.0));
+        }
+        k
+    }
+
+    /// The lanes a stage's miniatures have, and how far its two sides'
+    /// rows are from level (the largest difference between the tops of
+    /// a row on the left and the same row on the right, logical pixels),
+    /// for round PC's table: `cargo test -p ddi-shell --lib
+    /// print_the_lane_table -- --ignored --nocapture`.
+    #[test]
+    #[ignore]
+    fn print_the_lane_table() {
+        let tops = |f: &Fields, left: bool, ratio: f32| -> Vec<f32> {
+            let ys: std::collections::BTreeSet<i64> = f
+                .slots
+                .iter()
+                .filter(|s| s.left == left)
+                .map(|s| (s.rect[1] / ratio * 10.0).round() as i64)
+                .collect();
+            ys.into_iter().map(|y| y as f32 / 10.0).collect()
+        };
+        for (w, h, ratio, touch) in [
+            (1280.0, 720.0, 1.0, false),
+            (1920.0, 1080.0, 1.0, false),
+            (2560.0, 1080.0, 1.0, false),
+            (3440.0, 1440.0, 1.0, false),
+            (1024.0, 768.0, 1.0, false),
+            (844.0, 390.0, 3.0, false),
+            (844.0, 390.0, 3.0, true),
+            (390.0, 844.0, 3.0, false),
+            (390.0, 844.0, 3.0, true),
+        ] {
+            for reverse in [false, true] {
+                for attacks in [false, true] {
+                    let g = FieldGeometry::placed(w * ratio, h * ratio, 4.0, reverse, Default::default());
+                    let k = if touch {
+                        keep_touch(&g, ratio, attacks)
+                    } else {
+                        keep(&g, ratio, attacks)
+                    };
+                    let mut line = format!(
+                        "{w}x{h}@{ratio}{} {} {}:",
+                        if touch { " touch" } else { "" },
+                        if reverse { "reverse" } else { "normal" },
+                        if attacks { "attacks" } else { "no-attacks" }
+                    );
+                    for n in [1, 2, 3, 4, 6, 8, 16, 72] {
+                        let Some(f) = arrange(n, &g, 4.0, reverse, ratio, &k) else {
+                            line += &format!(" {n}=none");
+                            continue;
+                        };
+                        let (l, r) = (tops(&f, true, ratio), tops(&f, false, ratio));
+                        // Each row of the side with fewer rows from the
+                        // nearest of the other's.
+                        let (fewer, more) = if l.len() <= r.len() { (&l, &r) } else { (&r, &l) };
+                        let off = fewer
+                            .iter()
+                            .map(|a| more.iter().map(|b| (a - b).abs()).fold(f32::MAX, f32::min))
+                            .fold(0.0_f32, f32::max);
+                        line += &format!(
+                            " {n}={}{}{}",
+                            f.lane,
+                            if f.slots.len() < n { format!("({})", f.slots.len()) } else { String::new() },
+                            if off > 0.05 { format!("~{off:.0}") } else { String::new() }
+                        );
+                    }
+                    println!("{line}");
+                }
+            }
+        }
     }
 }

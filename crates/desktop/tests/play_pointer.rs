@@ -424,3 +424,76 @@ fn two_fingers_on_the_quit_button_are_one_press() {
     w.frames(4);
     assert_eq!(w.watching().map(|x| x.0), Some(Watching::Left));
 }
+
+/// Round PC: in a stage the quit button and the volume are in the
+/// window's top-left corner (the volume's button beside the quit button,
+/// its slider dropping into the window), shown once the mouse moved,
+/// pressed there; a press in the quit button's old corner, the bottom
+/// left beside the field, is not the play's. Two clicks on the quit
+/// button there quit (a forfeit, watched on).
+#[test]
+fn a_stages_quit_button_and_volume_are_in_the_top_left_corner() {
+    use ddi_session::play::Watching;
+    let mut w = Window::new();
+    w.start(true);
+    w.frames(8);
+    assert!(w.shell.play.feed.borrow().quit_at.is_none(), "not before the mouse moved");
+    w.shell.play.feed.borrow_mut().pointer_at = Some(std::time::Instant::now());
+    w.frames(2);
+    if !w.draws.drawn() {
+        let mut feed = w.shell.play.feed.borrow_mut();
+        feed.quit_at = Some([30.0, 30.0, 22.0]);
+        feed.volume_at = Some(ddi_shell::play_volume::VolumeAt {
+            button: [82.0, 30.0, 22.0],
+            plate: None,
+        });
+    }
+    let quit = w.shell.play.feed.borrow().quit_at.expect("the quit button");
+    let at = w.shell.play.feed.borrow().volume_at.expect("the volume");
+    // Drawn at this scale: the corner's places in the cursor's units.
+    assert_eq!(quit, [30.0, 30.0, 22.0], "the corner");
+    assert_eq!(at.button[1], quit[1], "beside it, on its row: {at:?}");
+    assert!(at.button[0] > quit[0] + quit[2] && at.button[0] < LOGICAL[0] / 4.0, "{at:?}");
+    // The old corner (the bottom left, beside the field) is not the
+    // play's any more.
+    let old = [quit[0] + 10.0, LOGICAL[1] - 40.0];
+    assert!(!w.shell.play_pointer(PointerPhase::Down, old));
+    assert!(!w.shell.play_pointer(PointerPhase::Up, old));
+    // The volume's slider opens down from its button.
+    let b = [at.button[0], at.button[1]];
+    assert!(w.shell.play_pointer(PointerPhase::Down, b));
+    assert!(w.shell.play_pointer(PointerPhase::Up, b));
+    w.frames(2);
+    if !w.draws.drawn() {
+        w.shell.play.feed.borrow_mut().volume_at = Some(ddi_shell::play_volume::VolumeAt {
+            button: [82.0, 30.0, 22.0],
+            plate: Some([60.0, 60.0, 104.0, 230.0]),
+        });
+    }
+    let plate = w.shell.play.feed.borrow().volume_at.and_then(|a| a.plate).expect("the slider");
+    assert!(plate[1] >= at.button[1] + at.button[2] && plate[3] <= LOGICAL[1], "{plate:?}");
+    w.draws.shot("pc-desktop-stage-corner.png");
+    // A press on the slider sets the level; the play's log has none of it.
+    let before = w.shell.play.running().expect("playing").session.volume();
+    let low = [(plate[0] + plate[2]) / 2.0, plate[3] - 8.0];
+    assert!(w.shell.play_pointer(PointerPhase::Down, low));
+    assert!(w.shell.play_pointer(PointerPhase::Up, low));
+    w.frames(2);
+    let after = w.shell.play.running().expect("playing").session.volume();
+    assert!(after < before, "{before} {after}");
+    // Closed by a press elsewhere on the play (not the play's either).
+    w.frames(70);
+    w.shell.play.feed.borrow_mut().pointer_at = Some(std::time::Instant::now());
+    w.frames(2);
+    assert_eq!(w.watching(), None);
+    // Two clicks on the quit button in the corner: the quit.
+    let q = [quit[0], quit[1]];
+    for _ in 0..2 {
+        assert!(w.shell.play_pointer(PointerPhase::Down, q));
+        w.frame();
+        assert!(w.shell.play_pointer(PointerPhase::Up, q));
+        w.frame();
+    }
+    w.frames(4);
+    assert_eq!(w.watching().map(|x| x.0), Some(Watching::Left));
+}

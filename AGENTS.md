@@ -1450,7 +1450,15 @@ Rust and the browser are implementation details, not advertised features.
   (`battle_cue::draw_chart`, `Battle::chart_line`, `chart_shown`; the
   waiting line then a line lower, or in its place where that would
   reach the receptors, `waiting_below_fits`),
-  `crates/shell/src/battle_cue.rs`; the volume beside the quit
+  `crates/shell/src/battle_cue.rs`; in a room's stage the player plays
+  the quit button in the screen's top-left corner, inside the safe area,
+  and the volume beside it on its row (below it on a phone held upright),
+  its slider dropping into the screen, the same buttons doing the same,
+  `crates/shell/src/play_corner.rs` (round PC: `play_corner::place`,
+  none where the corner would reach the field's band, a Double on a
+  phone held upright, which keeps the old place; what the miniatures,
+  the lyrics and the attack lines keep clear of there,
+  `Corner::keep_out`); the volume beside the quit
   button, pointer only, showing with it, but on a touch screen never in
   a room's stage (`play_volume::offered`) (round AB,
   `crates/shell/src/play_volume.rs`: its button and slider drawn by the
@@ -1504,12 +1512,19 @@ Rust and the browser are implementation details, not advertised features.
   size (eight at most; each a small copy of the play's field, in its
   proportion, `opponents::rows_for`: as many lanes tall, ten on a wide
   screen, eight to twelve where a window's shape gives another; as large
-  as each side's room clear of the HUD, the quit button's place and the
+  as each side's room clear of the HUD (its gauge and score; the
+  watermark yields, hidden under a miniature, `hud_keep_out`), the quit
+  button's place (the top-left corner's controls in a stage) and the
   attack warning's allows, up to half the play's lane,
   `MINI_LANE_SHARE`, so a few opponents are no larger than many: lanes
-  of 36, 36, 36, 33 and 28 px for 1, 2, 4, 6 and 8 at 1280×720 (without
+  of 36, 36, 36, 33 and 29 px for 1, 2, 4, 6 and 8 at 1280×720 (without
   the attack warning's place; a stage with attacks, a practice room's
-  default, keeps it clear beside the field: 25 px for eight); lanes of
+  default, keeps it clear beside the field: 25 px for eight); the two
+  sides' rows level row for row (`lined-up-v1`, round PC,
+  `opponents::paired`: each side's room cut to the other's top, or to
+  its bottom, so whatever pushes one side pushes both; a side with
+  fewer rows level with the other's first ones, or last ones; one gap
+  between rows); lanes of
   8 px at the least, in the margins a phone held upright leaves), with lyrics
   over the play too, a status line under the right side (beside the
   watermark where the sides are too narrow for words) for

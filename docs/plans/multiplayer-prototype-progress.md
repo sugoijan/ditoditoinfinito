@@ -15763,3 +15763,36 @@ Open: the two deadlines (10 s, 8 s) and the planner's bounds are the
 maintainer's to confirm; what the Workers runtime does to rooms sharing
 an isolate with a planner that traps is the platform's (the planner is
 bounded and refuses rather than panics on everything tried).
+
+## Round PC: the stage's corner and level miniatures (2026-12-05, no change to the room model)
+
+The maintainer: "The X and volume controls mid-stage should move to the
+top-left corner." and "During a battle the miniatures to the right and to
+the left of the main field don't line up, it looks like the score pushes
+the right ones down … we should make them so they do line up".
+
+- **The corner.** In a room's stage the player plays, the quit button is
+  in the screen's top-left corner, inside the safe area, the volume's
+  button beside it on its row (below it on a phone held upright, where
+  the row would reach the field), its slider dropping into the screen
+  (`ddi_shell::play_corner`). The same buttons, shown and pressed as
+  before; only where they are drawn and hit-tested changed. A spectator's
+  grid keeps the old place. Where the corner would reach the field's band
+  (a Double on a phone held upright) both keep their old places.
+- **Level rows, `lined-up-v1`.** Each side's slots were centered on the
+  middle of the height both sides share and then moved into their own
+  room, so the score and the attack warning pushed the right side down
+  and the quit button and the watermark pushed the left side up. Now each
+  room of the left side is paired with each of the right's
+  (`opponents::paired`), both cut to the lower of their tops (or the
+  higher of their bottoms), and both sides placed from one top (or to
+  one bottom) with one gap between rows: every row of the side with
+  fewer rows is level with the other's first (or last) ones, an odd
+  count's lone slot level with its row. The corner balances the score
+  across the screen, and the watermark no longer pushes the left side:
+  a stage's miniatures keep clear of the gauge and the score alone
+  (`opponents::hud_keep_out`), the HUD hiding the watermark under a
+  miniature. Past eight, "Up to eight"'s rotation and the followed view
+  take the same rule; a spectator's grid is one block, level already.
+  Lanes at 1280×720: 36, 36, 36, 33, 29 for 1, 2, 4, 6, 8 (28 before for
+  eight), with attacks 25 for eight as before.

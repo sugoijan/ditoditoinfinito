@@ -101,7 +101,10 @@ notes, and nothing was drawn. Desktop had no touch play at all.
   receptor (since round TC2 the start menu's rain outlines, one shape
   each, below), lit while held. The quit button and the volume move
   above the left group while the controls show, and a stage's
-  opponents' fields keep clear of them. Nothing is drawn under the legacy
+  opponents' fields keep clear of them. In a room's stage the player
+  plays (round PC, 2026-12-05) the quit button is in the screen's
+  top-left corner instead, away from every group (`ddi_shell::play_corner`),
+  the room left above a left pad (`QUIT_ROOM`) then unused. Nothing is drawn under the legacy
   columns.
 - **Touch as an input source** (`ddi_ui::controller_hints::Source::Touch`):
   a finger or a pen on the menus or the play makes it the source, a key

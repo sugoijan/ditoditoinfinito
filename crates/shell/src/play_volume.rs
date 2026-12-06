@@ -87,12 +87,35 @@ pub fn place(quit: [f32; 3], size: [f32; 2], ratio: f32) -> Place {
 /// [`place`] below the quit button (`down`) or above it, whatever half
 /// it is in: above it while touch controls show under it
 /// (`docs/plans/touch-controls.md`).
-pub fn place_way(quit: [f32; 3], [w, h]: [f32; 2], ratio: f32, down: bool) -> Place {
+pub fn place_way(quit: [f32; 3], size: [f32; 2], ratio: f32, down: bool) -> Place {
     let [qx, qy, r] = quit;
     let gap = GAP * ratio;
     let way = if down { 1.0 } else { -1.0 };
     let by = qy + way * (2.0 * r + gap);
-    let button = [qx, by, r];
+    from([qx, by, r], size, ratio, down)
+}
+
+/// The button beside the quit button `quit` (target pixels: middle and
+/// radius) on its row, toward the screen's middle from the top-left
+/// corner (`crate::play_corner`), `ratio` target pixels a logical one.
+pub fn beside(quit: [f32; 3], ratio: f32) -> [f32; 3] {
+    let [qx, qy, r] = quit;
+    [qx + 2.0 * r + GAP * ratio, qy, r]
+}
+
+/// [`place`] beside the quit button on its row ([`beside`]), its slider
+/// dropping from it into the screen where it fits, else beside it, on a
+/// target `size` wide and tall (`crate::play_corner`).
+pub fn place_beside(quit: [f32; 3], size: [f32; 2], ratio: f32) -> Place {
+    from(beside(quit, ratio), size, ratio, true)
+}
+
+/// The control whose button is `button`, its slider along the way down
+/// (`down`) or up from it where it fits, else beside it, on the screen.
+fn from(button: [f32; 3], [w, h]: [f32; 2], ratio: f32, down: bool) -> Place {
+    let [qx, by, r] = button;
+    let gap = GAP * ratio;
+    let way = if down { 1.0 } else { -1.0 };
     let pw = PLATE_W * ratio;
     let ph = (TRACK + 2.0 * PAD + VALUE_ROOM) * ratio;
     let margin = 8.0 * ratio;

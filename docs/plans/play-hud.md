@@ -37,7 +37,9 @@ than the window, and fills from the middle out, by the curve above
 
 The score sits below the gauge row to keep long scores clear on narrow
 screens. Lyrics reserve the gauge, score/ghost and watermark bounds; the
-mark hides if it intersects receptors or the touch quit button. Combo
+mark hides if it intersects receptors or the touch quit button, and in a
+stage under a miniature (round PC: the miniatures no longer keep clear
+of it, so both sides end at one bottom). Combo
 numbers fit the viewport, including ten digits. Life loss/recovery is
 clipped against true life even when the transitions interrupt one another.
 
@@ -140,6 +142,19 @@ lanes').
   button's place, not of this button: a keep-out for it moved the stage's
   layouts (eight fields to seven on a 360×640 phone, 28 to 26 px lanes for
   eight at 1280×720), so it is drawn over a miniature while it shows.
+  Round PC (2026-12-05) changed this for a stage: the maintainer, "The X
+  and volume controls mid-stage should move to the top-left corner". In
+  a room's stage the player plays the quit button is in the screen's
+  top-left corner (8 px in from the edges and the safe area), the
+  volume's button beside it on its row, its slider dropping from it into
+  the screen; on a phone held upright, where that row would reach the
+  field, below it, as before drawn over what is there while it shows
+  (`ddi_shell::play_corner`). Beside it on the quit button's row the
+  volume costs the miniatures no height, so the corner's keep-out holds
+  both buttons (`Corner::keep_out`); the miniatures, the lyrics and the
+  attack lines keep clear of it as of the score across the screen.
+  Where the corner would reach the field's band (a Double on a phone
+  held upright) both keep their old places.
 - **Tests.** `ddi_shell::play_volume`'s own (its place at several quit
   buttons, presses, drags, closing), the session's above, desktop's
   `play_volume` offscreen test (the prompt's control and the play's

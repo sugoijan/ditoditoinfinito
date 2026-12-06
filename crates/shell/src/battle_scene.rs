@@ -88,11 +88,20 @@ pub fn stage(
     let mut keep_out = if watched {
         Vec::new()
     } else {
-        ddi_render::scene::hud_areas(geo, span)
+        opponents::hud_keep_out(geo, span)
     };
     if let Some(l) = Layout::builtin(layout) {
-        let [x, y, r] = ddi_render::scene::quit_button(geo, &l, ratio, [0.0; 4]);
-        keep_out.push([x - r, y - r, x + r, y + r]);
+        // A stage played: the top-left corner's controls (round PC).
+        let corner = (!watched)
+            .then(|| crate::play_corner::place(geo, &l, ratio, [0.0; 4]))
+            .flatten();
+        keep_out.push(match corner {
+            Some(c) => c.keep_out(),
+            None => {
+                let [x, y, r] = ddi_render::scene::quit_button(geo, &l, ratio, [0.0; 4]);
+                [x - r, y - r, x + r, y + r]
+            }
+        });
     }
     let line_keep = keep_out.len();
     if attacks && !watched {

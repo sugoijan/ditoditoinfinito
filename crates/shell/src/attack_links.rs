@@ -1688,7 +1688,7 @@ mod tests {
                     let what = format!("{w}x{h}@{ratio} reverse {reverse} n {n}");
                     // The line's own keep-outs: the HUD and the quit
                     // button (the warning's place is where it ends).
-                    let mut own = ddi_render::scene::hud_areas(&g, 4.0);
+                    let mut own = crate::opponents::hud_keep_out(&g, 4.0);
                     own.push(k[own.len()]);
                     let layout = Layout {
                         geo: &g,
