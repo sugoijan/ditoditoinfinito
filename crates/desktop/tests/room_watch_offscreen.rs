@@ -217,7 +217,9 @@ fn a_practice_stage_is_watched_from_the_grid_and_a_seat_to_its_results() {
         let w = rig.host.watch().expect("a watched stage");
         assert_eq!((w.view, w.focus), ("grid", None));
         assert_eq!(w.fields.len(), 3);
-        assert_eq!(w.lane, 63.0, "three in a row at 1280×720");
+        // (65 since round PC put the quit button in the top-left corner;
+        // 63 before.)
+        assert_eq!(w.lane, 65.0, "three in a row at 1280×720");
         assert_eq!(
             w.label.as_deref(),
             Some("Tab or tap a field to follow one player")
