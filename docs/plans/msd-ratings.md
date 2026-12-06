@@ -492,7 +492,7 @@ count and the scalar's full-precision eligibility decision.
 |---|---|
 | Up to 900, or through 1,200 without playable mines | All eight |
 | 901–1,200 with playable mines | None |
-| 1,201–3,200 | Evasion on the mine densities below, JackSpeed, Chordjack, Technical, Handstream, Stamina where its display-sensitivity check passes, Stream where its pattern and display-sensitivity checks pass, and Jumpstream with a two-head row and either raw cost ≤1 Accuracy pp or a full-precision scalar of at least 16 |
+| 1,201–3,200 | Evasion on the mine densities below, JackSpeed, Chordjack, Technical, Handstream, Stamina, Stream where its pattern and display-sensitivity checks pass, and Jumpstream with a two-head row and either raw cost ≤1 Accuracy pp or a full-precision scalar of at least 16 |
 | 3,201–4,800 | Stream, Handstream, Stamina |
 | 4,801–8,000 with an exact 19.0 | Stream, Jumpstream, Handstream, Stamina, JackSpeed |
 
@@ -515,7 +515,9 @@ rounding, and radar mapping. Its scope is the displayed-level spoke only.
 For Stamina at 1,201–3,200 notes, vary the chart level by −0.25, 0 and +0.25
 (clamped to 1–19) and the signed matched cost by −2, 0 and +2 Accuracy
 points. All nine displayed labels must stay within 1.5 points of the original
-and all radii within 0.08. A passing spoke uses the original cost.
+and all radii within 0.08 to use the original cost. Otherwise the worker uses
+the shared lane calculation with Stamina alone weakened to 0.75, including
+its effect on hold endurance.
 
 For Technical at 1,201–3,200 notes, the ratings worker computes the expected
 raw Accuracy difference between balanced play and Technical weakened to 0.75

@@ -331,7 +331,7 @@ pub struct ChartEstimate {
 
 /// Cache version for qualification of the scalar and displayed profile and
 /// for the matched-profile readout. Kept with the estimator and scale IDs.
-pub const PROFILE_RULE: &str = "lane-matched-profile-v14";
+pub const PROFILE_RULE: &str = "lane-matched-profile-v15";
 
 /// The skill profile of a chart estimated at `decimal` (1 to 19) from the
 /// estimator's `means` (a row a CPU level, 1 to 10: the balanced Accuracy,
@@ -351,7 +351,7 @@ pub fn matched_profile(decimal: f64, means: &[[f64; 9]; 10]) -> [f64; 8] {
 
 impl ChartEstimate {
     /// Reads the scalar, its qualification, and the per-skill states from
-    /// estimator JSON. Numeric spokes use the qualified Jumpstream, JackSpeed, Chordjack, Technical or Evasion costs when
+    /// estimator JSON. Numeric spokes use the qualified Jumpstream, Stamina, JackSpeed, Chordjack, Technical or Evasion costs when
     /// supplied and [`matched_profile`] of the means otherwise.
     /// Older estimates carry a single qualification flag for the full profile.
     pub fn from_rating_json(json: &str) -> Option<ChartEstimate> {
@@ -360,6 +360,7 @@ impl ChartEstimate {
             numeric: u8,
             inactive: u8,
             jumpstream_cost_pp: Option<f64>,
+            stamina_cost_pp: Option<f64>,
             jackspeed_cost_pp: Option<f64>,
             chordjack_cost_pp: Option<f64>,
             technical_cost_pp: Option<f64>,
@@ -383,6 +384,7 @@ impl ChartEstimate {
             numeric: u8::MAX,
             inactive: 0,
             jumpstream_cost_pp: None,
+            stamina_cost_pp: None,
             jackspeed_cost_pp: None,
             chordjack_cost_pp: None,
             technical_cost_pp: None,
@@ -392,6 +394,9 @@ impl ChartEstimate {
             let mut costs = matched_profile(e.decimal, &e.means);
             if let Some(cost) = m.jumpstream_cost_pp {
                 costs[1] = cost.max(0.0);
+            }
+            if let Some(cost) = m.stamina_cost_pp {
+                costs[3] = cost.max(0.0);
             }
             if let Some(cost) = m.jackspeed_cost_pp {
                 costs[4] = cost.max(0.0);

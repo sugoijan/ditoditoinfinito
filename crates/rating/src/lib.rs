@@ -61,6 +61,9 @@ pub struct MatchedSpokes {
     /// Signed display cost for a qualified 1,201–3,200-note Jumpstream spoke.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub jumpstream_cost_pp: Option<f64>,
+    /// Signed Stamina fallback cost when the network cost fails the display-stability check.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub stamina_cost_pp: Option<f64>,
     /// Signed JackSpeed cost when weakening JackSpeed alone at the displayed level.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub jackspeed_cost_pp: Option<f64>,
@@ -83,6 +86,7 @@ impl MatchedSpokes {
         means: &[[f64; 9]; 10],
     ) -> Self {
         let mut jumpstream_cost_pp = None;
+        let mut stamina_cost_pp = None;
         let mut jackspeed_cost_pp = None;
         let mut chordjack_cost_pp = None;
         let mut technical_cost_pp = None;
@@ -93,7 +97,7 @@ impl MatchedSpokes {
                 let stream = opportunity[0]
                     && stream::pattern_qualifies(chart)
                     && radar::stream_display_stable(decimal, means);
-                let stamina = radar::stamina_display_stable(decimal, means);
+                let stable_stamina = radar::stamina_display_stable(decimal, means);
                 if opportunity[1] {
                     jumpstream_cost_pp = jumpstream::display_cost(chart, decimal, means);
                 }
@@ -102,6 +106,7 @@ impl MatchedSpokes {
                     && (mines_per_head < 0.20
                         || (decimal == 19. && (0.25..=1.).contains(&mines_per_head)));
                 [
+                    stamina_cost_pp,
                     jackspeed_cost_pp,
                     chordjack_cost_pp,
                     technical_cost_pp,
@@ -109,13 +114,19 @@ impl MatchedSpokes {
                 ] = technical::display_costs(
                     chart,
                     decimal,
-                    [opportunity[4], opportunity[5], opportunity[6], evasion],
+                    [
+                        opportunity[3] && !stable_stamina,
+                        opportunity[4],
+                        opportunity[5],
+                        opportunity[6],
+                        evasion,
+                    ],
                 );
                 (u8::from(evasion_cost_pp.is_some()) << 7)
                     | (u8::from(technical_cost_pp.is_some()) << 6)
                     | (u8::from(chordjack_cost_pp.is_some()) << 5)
                     | (u8::from(jackspeed_cost_pp.is_some()) << 4)
-                    | (u8::from(stamina) << 3)
+                    | (u8::from(stable_stamina || stamina_cost_pp.is_some()) << 3)
                     | 0b0000_0100
                     | (u8::from(jumpstream_cost_pp.is_some()) << 1)
                     | u8::from(stream)
@@ -134,6 +145,7 @@ impl MatchedSpokes {
             numeric: validated & !inactive,
             inactive,
             jumpstream_cost_pp,
+            stamina_cost_pp,
             jackspeed_cost_pp,
             chordjack_cost_pp,
             technical_cost_pp,
@@ -499,29 +511,35 @@ mod tests {
             "0003", "0100", "0011", "1000", "0001",
         ]
         .join("\n");
-        let song = parse_sm(&format!(
-            "#BPMS:0=210;#NOTES:dance-single::Hard:1::{};",
-            vec![measure; 88].join(",\n")
-        ))
-        .unwrap();
+        let measures = vec![measure; 88].join(",\n");
+        let song_at = |bpm| {
+            parse_sm(&format!(
+                "#BPMS:0={bpm};#NOTES:dance-single::Hard:1::{measures};"
+            ))
+            .unwrap()
+        };
+        let song = song_at(210);
         let chart = features::extract(&song, 0).unwrap();
         // Independently recorded with the qualified reference, at a fractional
         // ability (both adjacent levels needed) and the upper plateau.
-        for (decimal, jack, technical, evasion) in [
+        for (decimal, stamina, jack, technical, evasion) in [
             (
                 17.37,
+                38.02939256667603,
                 2.07030734264083,
                 2.924199507873387,
                 2.9713698762280427,
             ),
             (
                 19.,
+                30.598072189021526,
                 3.583873665408298,
                 2.3965194803164795,
                 1.2126272335377495,
             ),
         ] {
-            let [j, c, t, e] = technical::display_costs(&chart, decimal, [true; 4]);
+            let [s, j, c, t, e] = technical::display_costs(&chart, decimal, [true; 5]);
+            assert!((s.unwrap() - stamina).abs() < 1e-8);
             assert!((j.unwrap() - jack).abs() < 1e-8);
             assert_eq!(c, Some(0.));
             assert!((t.unwrap() - technical).abs() < 1e-8);
@@ -531,6 +549,7 @@ mod tests {
         let matched = estimate.matched_spokes.as_ref().unwrap();
         let stored =
             ChartEstimate::from_rating_json(&serde_json::to_string(&estimate).unwrap()).unwrap();
+        assert!(matched.stamina_cost_pp.is_none()); // The network spoke is stable on this chart.
         for (axis, cost) in [
             (4, matched.jackspeed_cost_pp),
             (5, matched.chordjack_cost_pp),
@@ -542,6 +561,19 @@ mod tests {
                 ProfileSpoke::Numeric(((cost.unwrap().max(0.) * 100.).round() / 100.) as f32)
             );
         }
+
+        // At this tempo the network fails the Stamina display check on the same pattern.
+        let fallback = super::estimate(&song_at(135), 0).unwrap();
+        let cost = fallback
+            .matched_spokes
+            .as_ref()
+            .unwrap()
+            .stamina_cost_pp
+            .unwrap();
+        assert!((cost - 3.7282580467347253).abs() < 1e-8);
+        let stored =
+            ChartEstimate::from_rating_json(&serde_json::to_string(&fallback).unwrap()).unwrap();
+        assert_eq!(stored.profile.unwrap()[3], ProfileSpoke::Numeric(3.73));
     }
 
     #[test]

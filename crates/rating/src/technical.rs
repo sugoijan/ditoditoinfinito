@@ -1,4 +1,4 @@
-//! Expected JackSpeed, Chordjack, Technical and Evasion costs at the chart's displayed level.
+//! Expected Stamina, JackSpeed, Chordjack, Technical and Evasion costs at the chart's displayed level.
 //! Propagate the frozen timing laws through per-lane head assignment and mine locks.
 use super::{features::Chart, prior::erf};
 use ddi_engine::cpu::HOLD_MODEL_V1 as HOLD;
@@ -599,8 +599,8 @@ fn estimate(
     }
     let a = &CPU_LEVELS_V2.levels[level];
     let m = a.model;
-    // Only Technical changes the hold endurance term in these comparisons.
-    let endurance = skills.values()[6].sqrt();
+    let strengths = skills.values();
+    let endurance = (strengths[3] * strengths[6]).sqrt();
     let floor = a.floor * HOLD.drop_share / endurance;
     let drop = g
         .rows
@@ -692,10 +692,10 @@ fn compress_wall(ms: &mut Vec<f64>) -> Vec<usize> {
     *ms = reps;
     counts
 }
-/// Signed JackSpeed, Chordjack, Technical and Evasion costs, respectively, relative to the same balanced play.
-pub(super) fn display_costs(chart: &Chart, decimal: f64, requested: [bool; 4]) -> [Option<f64>; 4] {
-    if requested == [false; 4] {
-        return [None; 4];
+/// Signed Stamina, JackSpeed, Chordjack, Technical and Evasion costs, respectively, relative to the same balanced play.
+pub(super) fn display_costs(chart: &Chart, decimal: f64, requested: [bool; 5]) -> [Option<f64>; 5] {
+    if requested == [false; 5] {
+        return [None; 5];
     }
     let mut g = Geometry {
         notes: Vec::new(),
@@ -735,9 +735,9 @@ pub(super) fn display_costs(chart: &Chart, decimal: f64, requested: [bool; 4]) -
         let mut play =
             |skills: &Skills| estimate(&g, level, skills, &meta, &counts, &plans, &mut grids);
         let Some(balanced) = play(&Skills::default()) else {
-            return [None; 4];
+            return [None; 5];
         };
-        for (axis, total) in [4, 5, 6, 7].into_iter().zip(&mut totals) {
+        for (axis, total) in [3, 4, 5, 6, 7].into_iter().zip(&mut totals) {
             let Some(parts) = total else { continue };
             let mut strengths = [1.; 8];
             strengths[axis] = 0.75;
@@ -758,8 +758,9 @@ pub(super) fn display_costs(chart: &Chart, decimal: f64, requested: [bool; 4]) -
             }
         }
     }
-    let [jackspeed, chordjack, technical, evasion] = totals;
+    let [stamina, jackspeed, chordjack, technical, evasion] = totals;
     [
+        stamina.map(|parts| parts.iter().sum::<f64>()),
         jackspeed.map(|parts| parts.iter().sum::<f64>()),
         chordjack.map(|parts| parts.iter().sum::<f64>()),
         technical.map(|parts| calibrated_cost(parts, decimal)),
