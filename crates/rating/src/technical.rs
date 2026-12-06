@@ -1,4 +1,4 @@
-//! Expected Chordjack and Technical costs at the chart's displayed level.
+//! Expected Chordjack, Technical and Evasion costs at the chart's displayed level.
 //! Propagate the frozen timing laws through per-lane head assignment and mine locks.
 use super::{features::Chart, prior::erf};
 use ddi_engine::cpu::HOLD_MODEL_V1 as HOLD;
@@ -20,6 +20,7 @@ struct Lane {
     mines: Vec<f64>,
 }
 struct Geometry {
+    notes: Vec<(f64, u8)>,
     lanes: [Lane; 4],
     rows: Vec<(f64, RowDemand)>,
 }
@@ -101,14 +102,20 @@ fn repeated(p: f64, n: usize) -> f64 {
         1. - (1. - p).powf(n as f64)
     }
 }
+#[derive(Clone, Copy)]
+struct MineRisk {
+    count: usize,
+    free_hit: f64,
+    held_hit: f64,
+}
+
 fn events(
     g: &Geometry,
     lane: usize,
-    level: usize,
     ls: &[Law],
     meta: &[Meta],
     drops: &HoldDrops,
-    mult: &[usize],
+    risks: &[MineRisk],
 ) -> Vec<Event> {
     let l = &g.lanes[lane];
     let hs = &l.heads;
@@ -134,15 +141,14 @@ fn events(
         return ev;
     }
     let alive = |i: usize, t: f64| survival(g, hs[i], t, lane, drops, ls);
-    // Evasion is 1 in both paired conditions, so response(hit) is exactly the table value.
     let m = &MINE_RESPONSE_V1;
-    let hit = m.table.response(m.table.avoidance(level)).hit;
     for (k, &t) in ms.iter().enumerate() {
         let j = hs.partition_point(|&h| h < t);
         let prev = j.checked_sub(1);
         let following = hs.get(j).copied().unwrap_or(f64::INFINITY);
         let beside =
             prev.is_some_and(|i| hs[i] >= t - m.lane_window) || following <= t + m.lane_window;
+        let risk = risks[k];
         let mut decided = 0.;
         if let Some(i) = prev {
             let end = meta[i].end;
@@ -157,13 +163,13 @@ fn events(
                         / (1. - l.omit).max(1e-12);
                     let down =
                         (1. - interval(l, t - hs[i], 1.) / (1. - l.omit).max(1e-12)).clamp(0., 1.);
-                    let held = (hit * down + (1. - hit) * late).clamp(0., 1.);
+                    let held = (risk.held_hit * down + (1. - risk.held_hit) * late).clamp(0., 1.);
                     if held > 0. {
                         ev.push(Event {
                             at: t,
                             source: Source::Held,
                             timing: Timing::Fixed,
-                            emit: repeated(decided * held, mult[k]),
+                            emit: repeated(decided * held, risk.count),
                             head: i,
                             mine: k,
                             short: false,
@@ -175,7 +181,7 @@ fn events(
                             at: grab,
                             source: Source::Regrab,
                             timing: Timing::Fixed,
-                            emit: alive(i, grab) * (1. - hit) * (1. - late),
+                            emit: alive(i, grab) * (1. - risk.held_hit) * (1. - late),
                             head: i,
                             mine: k,
                             short: true,
@@ -189,7 +195,7 @@ fn events(
                 at: t,
                 source: Source::Deliberate,
                 timing: Timing::Uniform,
-                emit: repeated(hit * (1. - decided), mult[k]),
+                emit: repeated(risk.free_hit * (1. - decided), risk.count),
                 head: usize::MAX,
                 mine: k,
                 short: true,
@@ -275,8 +281,7 @@ fn body_worth(
     idx: usize,
     md: Meta,
     drops: &HoldDrops,
-    level: usize,
-    mult: &[usize],
+    risks: &[MineRisk],
 ) -> (f64, f64) {
     let l = &g.lanes[lane];
     let start = l.heads[idx];
@@ -290,10 +295,6 @@ fn body_worth(
     } else {
         ddi::HOLD_GRACE_UNITS
     });
-    let accepted = MINE_RESPONSE_V1
-        .table
-        .response(MINE_RESPONSE_V1.table.avoidance(level))
-        .hit;
     let next = l.heads.get(idx + 1).copied().unwrap_or(f64::INFINITY);
     let stop = if md.roll {
         end.min(next - HOLD.roll_stop)
@@ -329,7 +330,8 @@ fn body_worth(
             // For hold bodies, lifting and regrabbing before the judge's grace normally suffices.
             // If the player remains on the mine a lane lock interrupts the hold.
             if !md.roll {
-                alive *= (1. - accepted).powf(mult[hazard] as f64);
+                let risk = risks[hazard];
+                alive *= (1. - risk.held_hit).powf(risk.count as f64);
             }
             hazard += 1;
         }
@@ -597,7 +599,7 @@ fn estimate(
     }
     let a = &CPU_LEVELS_V2.levels[level];
     let m = a.model;
-    // Only Technical changes the hold endurance term in these two comparisons.
+    // Only Technical changes the hold endurance term in these comparisons.
     let endurance = skills.values()[6].sqrt();
     let floor = a.floor * HOLD.drop_share / endurance;
     let drop = g
@@ -619,6 +621,31 @@ fn estimate(
         per_row: drop,
         floor,
     };
+    let mine_model = &MINE_RESPONSE_V1;
+    let base = mine_model.table.response(mine_model.table.avoidance(level));
+    let evasion = skills.evasion();
+    let risks: [Vec<MineRisk>; 4] = std::array::from_fn(|j| {
+        g.lanes[j]
+            .mines
+            .iter()
+            .zip(&counts[j])
+            .map(|(&time, &count)| {
+                let mut risk = MineRisk {
+                    count,
+                    free_hit: base.hit,
+                    held_hit: base.hit,
+                };
+                if evasion != 1. {
+                    let mut context = mine_model.context(&g.notes, time, j as u8);
+                    risk.free_hit = mine_model.response(base, evasion, context).hit;
+                    // The held lane is occupied even when its head is outside the context window.
+                    context.beside = true;
+                    risk.held_hit = mine_model.response(base, evasion, context).hit;
+                }
+                risk
+            })
+            .collect()
+    });
     let mut stats = Counts::default();
     let worth: Vec<Vec<_>> = meta
         .iter()
@@ -626,7 +653,7 @@ fn estimate(
         .map(|(j, hs)| {
             hs.iter()
                 .enumerate()
-                .map(|(i, &md)| body_worth(g, j, i, md, &drops, level, &counts[j]))
+                .map(|(i, &md)| body_worth(g, j, i, md, &drops, &risks[j]))
                 .collect()
         })
         .collect();
@@ -636,7 +663,7 @@ fn estimate(
         for (v, q) in nodes {
             let laws = laws(g, level, skills, z, v, grids);
             for (j, md) in meta.iter().enumerate() {
-                let ev = events(g, j, level, &laws, md, &drops, &counts[j]);
+                let ev = events(g, j, &laws, md, &drops, &risks[j]);
                 let res = lane(g, j, &laws, md, &ev, &worth[j], &plans[j])?;
                 stats.accumulate(res, p * q);
             }
@@ -665,12 +692,13 @@ fn compress_wall(ms: &mut Vec<f64>) -> Vec<usize> {
     *ms = reps;
     counts
 }
-/// Signed Chordjack and Technical costs, respectively, relative to the same balanced play.
-pub(super) fn display_costs(chart: &Chart, decimal: f64, requested: [bool; 2]) -> [Option<f64>; 2] {
-    if requested == [false; 2] {
-        return [None; 2];
+/// Signed Chordjack, Technical and Evasion costs, respectively, relative to the same balanced play.
+pub(super) fn display_costs(chart: &Chart, decimal: f64, requested: [bool; 3]) -> [Option<f64>; 3] {
+    if requested == [false; 3] {
+        return [None; 3];
     }
     let mut g = Geometry {
+        notes: Vec::new(),
         lanes: Default::default(),
         rows: Vec::new(),
     };
@@ -687,6 +715,7 @@ pub(super) fn display_costs(chart: &Chart, decimal: f64, requested: [bool; 2]) -
             }
             if (taps | holds | rolls | lifts) & bit != 0 {
                 lane.heads.push(row.time);
+                g.notes.push((row.time, j as u8));
                 meta[j].push(Meta {
                     end: row.time + row.durations[j],
                     roll: rolls & bit != 0,
@@ -706,13 +735,13 @@ pub(super) fn display_costs(chart: &Chart, decimal: f64, requested: [bool; 2]) -
         let mut play =
             |skills: &Skills| estimate(&g, level, skills, &meta, &counts, &plans, &mut grids);
         let Some(balanced) = play(&Skills::default()) else {
-            return [None; 2];
+            return [None; 3];
         };
-        for (axis, total) in [5, 6].into_iter().zip(&mut totals) {
+        for (axis, total) in [5, 6, 7].into_iter().zip(&mut totals) {
             let Some(parts) = total else { continue };
-            let mut strengths = [1.; 7];
+            let mut strengths = [1.; 8];
             strengths[axis] = 0.75;
-            let Some(weak) = play(&Skills::new(strengths).unwrap()) else {
+            let Some(weak) = play(&Skills::from_values(&strengths).unwrap()) else {
                 *total = None;
                 continue;
             };
@@ -729,10 +758,11 @@ pub(super) fn display_costs(chart: &Chart, decimal: f64, requested: [bool; 2]) -
             }
         }
     }
-    let [chordjack, technical] = totals;
+    let [chordjack, technical, evasion] = totals;
     [
         chordjack.map(|parts| parts.iter().sum::<f64>()),
         technical.map(|parts| calibrated_cost(parts, decimal)),
+        evasion.map(|parts| parts.iter().sum::<f64>()),
     ]
     .map(|cost| cost.filter(|v| v.is_finite()))
 }

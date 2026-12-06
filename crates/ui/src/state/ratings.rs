@@ -1211,7 +1211,7 @@ mod tests {
     /// without one kept as such, and forgotten when a name changes.
     #[test]
     fn estimates_are_kept_by_digest_and_forgotten_by_a_new_estimator() {
-        let p = [1.25, 0.0, 0.0, 3.5, 12.29, 0.0, 0.01, 0.0];
+        let p = [1.25, 0.0, 0.0, 3.5, 12.29, 0.0, 0.01, 0.65];
         let mut partial = estimate_of(19.0, Some(p));
         partial.studied = false;
         let spokes = partial.profile.as_mut().unwrap();
@@ -1277,12 +1277,12 @@ mod tests {
         assert_eq!(standing("a", Some(digest(5)), "dance-double", true), Standing::NoLayout);
         // MSD is not made under the estimate, nor read.
         assert!(!wants_msd());
-        // The restored Technical cost satisfies a request for the same chart in another song.
+        // The restored profile satisfies a request for the same chart in another song.
         want_first("another", 1, Some(digest(5)), "dance-single", true);
         assert!(next().is_none());
         // A previous qualification rule also requires recomputation.
         let mut stored: StoredEstimates = storage::load(Area::Local, ESTIMATE_KEY).unwrap();
-        stored.rule = "stamina-matched-profile-v9".into();
+        stored.rule = "chordjack-matched-profile-v12".into();
         storage::save(Area::Local, ESTIMATE_KEY, &stored).unwrap();
         reset();
         storage::install(store);

@@ -67,6 +67,9 @@ pub struct MatchedSpokes {
     /// Signed Technical cost from the qualified lane readout at this chart level.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub technical_cost_pp: Option<f64>,
+    /// Signed cost when weakening Evasion alone on a qualified mine-bearing chart.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub evasion_cost_pp: Option<f64>,
 }
 
 impl MatchedSpokes {
@@ -79,6 +82,7 @@ impl MatchedSpokes {
         let mut jumpstream_cost_pp = None;
         let mut chordjack_cost_pp = None;
         let mut technical_cost_pp = None;
+        let mut evasion_cost_pp = None;
         let validated = match chart.source_notes {
             _ if chart.matched_profile_studied => u8::MAX,
             1201..=3200 => {
@@ -89,9 +93,17 @@ impl MatchedSpokes {
                 if opportunity[1] {
                     jumpstream_cost_pp = jumpstream::display_cost(chart, decimal, means);
                 }
-                [chordjack_cost_pp, technical_cost_pp] =
-                    technical::display_costs(chart, decimal, [opportunity[5], opportunity[6]]);
-                (u8::from(technical_cost_pp.is_some()) << 6)
+                let mines_per_head = chart.mines as f64 / chart.heads;
+                let evasion = opportunity[7]
+                    && (mines_per_head < 0.20
+                        || (decimal == 19. && (0.25..=1.).contains(&mines_per_head)));
+                [chordjack_cost_pp, technical_cost_pp, evasion_cost_pp] = technical::display_costs(
+                    chart,
+                    decimal,
+                    [opportunity[5], opportunity[6], evasion],
+                );
+                (u8::from(evasion_cost_pp.is_some()) << 7)
+                    | (u8::from(technical_cost_pp.is_some()) << 6)
                     | (u8::from(chordjack_cost_pp.is_some()) << 5)
                     | (u8::from(stamina) << 3)
                     | 0b0000_0100
@@ -114,6 +126,7 @@ impl MatchedSpokes {
             jumpstream_cost_pp,
             chordjack_cost_pp,
             technical_cost_pp,
+            evasion_cost_pp,
         }
     }
 }
@@ -416,6 +429,56 @@ mod tests {
     }
 
     #[test]
+    fn evasion_qualification_uses_playable_heads_and_the_unrounded_chart_level() {
+        for (heads, mines, decimal, numeric) in [
+            (1199, 1, 16., false),
+            (1200, 1, 16., true),
+            (1600, 319, 16., true),
+            (1600, 320, 19., false),
+            (1600, 399, 19., false),
+            (1600, 400, 18.999, false),
+            (1600, 400, 19., true),
+            (1600, 1600, 19., true),
+            (1500, 1501, 19., false),
+            (1601, 1600, 19., false),
+        ] {
+            let mut rows: Vec<_> = (0..heads)
+                .map(|i| {
+                    if heads + i < mines {
+                        "1MM0"
+                    } else if i < mines {
+                        "1M00"
+                    } else {
+                        "1000"
+                    }
+                })
+                .collect();
+            rows.resize(rows.len().next_multiple_of(16), "0000");
+            let measures = rows
+                .chunks(16)
+                .map(|r| r.join("\n"))
+                .collect::<Vec<_>>()
+                .join(",\n");
+            let song = parse_sm(&format!(
+                "#BPMS:0=180;#NOTES:dance-single::Hard:1::{measures};"
+            ))
+            .unwrap();
+            let chart = features::extract(&song, 0).unwrap();
+            assert_eq!(chart.source_notes, heads + mines);
+            let mut opportunity = [false; 8];
+            opportunity[7] = true;
+            let spokes = MatchedSpokes::for_chart(&chart, opportunity, decimal, &[[0.; 9]; 10]);
+            assert_eq!(
+                spokes.evasion_cost_pp.is_some(),
+                numeric,
+                "{mines} / {decimal}"
+            );
+            assert_eq!(spokes.numeric & 128 != 0, numeric);
+            assert_eq!(spokes.inactive & 128, 0);
+        }
+    }
+
+    #[test]
     fn lane_spokes_match_the_frozen_readouts_and_survive_display_rounding() {
         use ddi_library::manifest::{ChartEstimate, ProfileSpoke};
 
@@ -433,10 +496,14 @@ mod tests {
         let chart = features::extract(&song, 0).unwrap();
         // Independently recorded with the qualified reference, at a fractional
         // ability (both adjacent levels needed) and the upper plateau.
-        for (decimal, technical) in [(17.37, 2.924199507873387), (19., 2.3965194803164795)] {
-            let [c, t] = technical::display_costs(&chart, decimal, [true; 2]);
+        for (decimal, technical, evasion) in [
+            (17.37, 2.924199507873387, 2.9713698762280427),
+            (19., 2.3965194803164795, 1.2126272335377495),
+        ] {
+            let [c, t, e] = technical::display_costs(&chart, decimal, [true; 3]);
             assert_eq!(c, Some(0.));
             assert!((t.unwrap() - technical).abs() < 1e-8);
+            assert!((e.unwrap() - evasion).abs() < 1e-8);
         }
         let estimate = estimate(&song, 0).unwrap();
         let matched = estimate.matched_spokes.as_ref().unwrap();
@@ -445,6 +512,7 @@ mod tests {
         for (axis, cost) in [
             (5, matched.chordjack_cost_pp),
             (6, matched.technical_cost_pp),
+            (7, matched.evasion_cost_pp),
         ] {
             assert_eq!(
                 stored.profile.unwrap()[axis],
