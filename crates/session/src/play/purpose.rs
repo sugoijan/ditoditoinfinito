@@ -51,10 +51,11 @@ impl Purpose {
 
     /// Its results reveal their grade, their line said as it lands
     /// (round AN, `SessionConfig::results_line_waits`): a play finished,
-    /// never a calibration test, a replay, a scene or a room's stage
-    /// (whose results open on the standings).
+    /// a room's stage's too (round SR: the stage's battle line after it),
+    /// never a calibration test, a replay or a scene. A watched stage has
+    /// no grade of its own: the shells leave it out.
     pub fn reveals_grade(self) -> bool {
-        !(self.replay || self.calibration || self.scene || self.stage)
+        !(self.replay || self.calibration || self.scene)
     }
 
     /// Whether the start prompt's quiet line suggests calibrating or not

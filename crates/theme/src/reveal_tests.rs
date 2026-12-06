@@ -267,3 +267,69 @@ fn a_grade_of_two_words_lands_on_two_lines() {
     assert_eq!(revealed.1, "Dito");
     assert_eq!(revealed.2, at_once.actor("Grade").current().pos);
 }
+
+/// A room's stage, started and not yet confirmed, of a practice room of
+/// one CPU (round SR: its results reveal the grade too).
+fn stage() -> (ddi_ui::state::room::SharedRoom, ddi_ui::state::room::StageOrder) {
+    use ddi_ui::screens::data::{ChartEntry, Difficulty, SongEntry};
+    let room = ddi_ui::state::room::RoomClient::shared(0, 1);
+    let song = SongEntry {
+        id: "single".into(),
+        title: "Single Song".into(),
+        charts: vec![ChartEntry {
+            style: "dance-single".into(),
+            difficulty: Difficulty::Hard,
+            meter: 9,
+            notes: 300,
+            digest: Some(ddi_chart::ChartDigest(0xabc0)),
+            ..ChartEntry::default()
+        }],
+        ..SongEntry::default()
+    };
+    let order = {
+        let mut r = room.borrow_mut();
+        r.set_rules_seen(true);
+        r.pick(&song, &song.charts[0]).unwrap();
+        for job in r.take_load_jobs() {
+            r.finish_load(&job, Ok(()));
+        }
+        r.set_ready(true).unwrap();
+        let now = r.now_ms() + 3_000;
+        r.tick(now);
+        r.take_stage_order().expect("the stage's order")
+    };
+    (room, order)
+}
+
+/// Round SR: a room's stage's results reveal the grade as a play's do,
+/// in the same parts (the wheel, the score counting, the lamp), the
+/// shell told once as it lands; its standings wait for it.
+#[test]
+fn a_stages_grade_climbs_and_lands_too() {
+    let env = env();
+    let state = env.state.clone();
+    let log: Log = Rc::default();
+    let (room, order) = stage();
+    let mut data = revealed();
+    data.kind = ResultsKind::Stage;
+    let mut h = Harness::new(DESIGN, [1280.0, 720.0], 1.0, TextMode::Mirror);
+    h.push(ResultsScreen::new(env, data, actions(&log)).with_room(room, order.stage));
+    h.run(0.1);
+    assert!(state.borrow().revealing);
+    assert_eq!(grade(&h), "D");
+    assert!(h.actor("GradeWheel").visible);
+    let mut seen = vec![grade(&h)];
+    for _ in 0..400 {
+        h.run(1.0 / 60.0);
+        let g = grade(&h);
+        if seen.last() != Some(&g) {
+            seen.push(g);
+        }
+    }
+    assert_eq!(seen, ["D", "C", "B", "A"]);
+    assert_eq!(*log.borrow(), ["landed"]);
+    assert_eq!(text(&h, "Score"), "6123456");
+    assert_eq!(h.actor("Lamp").base_alpha, 1.0);
+    let stage = state.borrow().stage.clone().expect("the standings");
+    assert_eq!(stage.reorder, "before", "the room has not confirmed it");
+}

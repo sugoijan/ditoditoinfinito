@@ -5218,7 +5218,10 @@ fn the_rooms_screens_draw_as_pinned() {
 /// full's and the attack policy's cards are one shape
 /// (`options_cards_art::arrow`); and again: the attack policy's card is
 /// a stage the game plays, the player's attack sent where the policy
-/// sends it (`options_battle::policy`).
+/// sends it (`options_battle::policy`). Round SR moved "standings" (a first
+/// stage's, so no moves): the names further right, after the room a later
+/// stage's lines take for their move in the match (a triangle up or down
+/// and the places moved, or a dash).
 const PINNED: [(&str, u64); 11] = [
     ("select", 5436321311824790697),
     ("settings", 2178639500305112366),
@@ -5226,7 +5229,7 @@ const PINNED: [(&str, u64); 11] = [
     ("add", 7109770894341984513),
     ("add-level", 12766335762655198597),
     ("players", 7171847764628328067),
-    ("standings", 11580427332905264268),
+    ("standings", 12058842794926005798),
     ("online-select", 11709184829505241454),
     ("online-member", 156942511563482286),
     ("online-players", 1607281157864589186),

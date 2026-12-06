@@ -397,9 +397,13 @@ stopping at the actual grade (in a way that it's not obvious whether the
 last change will happen or not)."
 
 - **Where.** Only on the results of a play just finished
-  (`ResultsKind::Play`, the shells' `Purpose::reveals_grade`): never a
-  replay's, a kept play's, an announcer studio scene's, a room's stage's
-  (they open on the Standings: the stage's grade shows as it is), never
+  (`ResultsKind::Play`, the shells' `Purpose::reveals_grade`), and since
+  round SR (2026-12-05) a room's stage played (`ResultsKind::Stage`: the
+  same code, the stage's battle line waiting with the results' own,
+  `PlaySession::stage_reported`; the Standings open on the match before
+  the stage and move once the grade lands, below): never a
+  replay's, a kept play's, an announcer studio scene's, a watched
+  stage's (no grade of one's own: its Standings move at once), never
   failed (F), quit (QUIT) or a grade outside the ruleset's ladder (FFR's
   none), never under reduced motion; covered by another screen it ends
   (coming back, everything is there).
@@ -479,6 +483,56 @@ last change will happen or not)."
   nothing is revealed.
 - **Clips** for the maintainer (the first version's and the wheel's) are
   kept outside the repository (round AN's note).
+
+### A stage's standings reordered (round SR, 2026-12-05; first version, to tune)
+
+The maintainer: "We should animate the results of a stage in a battle,
+using the same animation for the score and grade, and the standings
+should start with the order before the stage, and after the grade is
+revealed it should show for each player an icon: '-' if no change, a
+green triangle up if the order went up or a red triangle down if a
+player fell, while animating the reordering."
+
+- **The grade** of a stage played is revealed as a play's is (above,
+  the same code); a watched stage has none, its winner's line leading as
+  before.
+- **The table before** (`results_stage.rs`, `ddi_ui::screens::results_reorder`,
+  pure, a function of the seconds since it began): the Standings open on
+  the match as it stood before the stage, in its order (`StageTable::
+  order_before`: the totals of the stages before, ties in the room's own
+  order, by seat), each line's place in the match first and its total
+  before; no award, no stage place, no move. A match's first stage opens
+  as seated, every total 0 and no place.
+- **Then** (once the grade has landed, the room has confirmed the stage
+  and the Standings show; at once where nothing was revealed):
+  `Standing.Delay` later the stage's awards and places come in over
+  `Standing.Award` while the totals count to the match's new ones over
+  `Standing.Count` (whole points in whole steps); after `Standing.Pause`
+  the lines slide to the match's new order over `Standing.Slide`, eased
+  in and out, those going up drawn over those going down, the place in
+  the match changing at the slide's middle and each line's move coming
+  in over its second half with the match's result after the last stage.
+  About 2.2 s in all (0.3, 0.3 / 0.9, 0.15, 0.8 s).
+- **The moves**: by place (tied lines share theirs), shapes of the 2D
+  pass, never glyphs: a triangle up in `Standing.Up` (a green) or down
+  in `Standing.Down` (a red), the places moved small beside it in its
+  color (the maintainer's "may show"; chosen, since a move of five reads
+  differently from one), a flat dash in `Standing.Same` (neutral) where
+  the place stayed. Different by shape as well as color. None on a
+  match's first stage: no line had a place to move from, and a column of
+  dashes would say "unchanged" of places that did not exist.
+- **Past what fits** (a large room's table): the window keeps the
+  player's line in view before as after (`room::window_keeping`), the
+  lines sliding in and out of it at its edges, cut there, the rest
+  counted under it as before; nothing pages during the motion.
+- **Skip and reduced motion.** Any press while it moves (or one that
+  skips the grade's reveal) shows the end; under reduced motion the end
+  at once, the totals not counting.
+- **Once.** It plays once a stage; the room changing the order after it
+  (nothing does today: a confirmed stage's totals are fixed) would slide
+  the lines alone, the moves still against the match before the stage.
+  The pop-up on the room's song select (`StandingsDialog`) and the
+  audience's page show the same moves at rest.
 
 ## Motion (not shown in the mockups)
 

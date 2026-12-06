@@ -1087,11 +1087,16 @@ pub struct StageRow {
     /// How they performed, where it is known (a practice's competitors;
     /// an online starter whose report said so).
     pub detail: Option<RunDetail>,
-    /// Once confirmed: their match total and place after this stage, and
-    /// their place before it (none on the match's first stage).
+    /// Once confirmed: their match total and place after this stage; and
+    /// their place before it, confirmed or not (none on the match's first
+    /// stage, where there was no place yet).
     pub total: Option<Points>,
     pub rank: Option<u16>,
     pub rank_before: Option<u16>,
+    /// Their match total before this stage (0 on its first stage, and for
+    /// a late entrant), confirmed or not (round SR: the standings open on
+    /// the match as it stood).
+    pub total_before: Points,
 }
 
 /// A stage's standings, as its results show them.
@@ -1105,7 +1110,8 @@ pub struct StageTable {
     /// number alone ([`StageTable::of_shown`]).
     pub open_ended: bool,
     /// The room confirmed the outcome: the places, awards and order are
-    /// final. Before, the rows are as seated and fill in as reports come.
+    /// final. Before, the rows are in the match's order before the stage
+    /// and fill in as reports come.
     pub confirmed: bool,
     /// The room offers Adaptive charts ([`RoomClient::adaptive_offered`]):
     /// the rules' words name the charts rule only where it does.
@@ -1122,13 +1128,65 @@ pub struct StageTable {
     /// Round TW7: why this device's Twitch chat could not show during the
     /// stage, where it could not (one quiet line under the standings).
     pub chat: Option<ddi_chat::live::Trouble>,
+    /// The stage's starters in the match's order (round SR,
+    /// [`match_order`]): once confirmed, as the match stands after the
+    /// stage; before, as it stood before it.
     pub rows: Vec<StageRow>,
     /// The match's result, where this was its last stage and the match is
     /// over: everyone in it with their place and total, best first.
     pub result: Option<Vec<(ParticipantId, u16, Points)>>,
 }
 
+/// The match's order (round SR): the highest total first, equal totals
+/// in the room's own tie order, its participants' ids (its seats' order,
+/// as `ddi_room::Match::standings` breaks ties). `key` gives each its
+/// total and id.
+pub fn match_order<T>(items: &mut [T], key: impl Fn(&T) -> (Points, ParticipantId)) {
+    items.sort_by(|a, b| {
+        let ((ta, ia), (tb, ib)) = (key(a), key(b));
+        tb.cmp(&ta).then(ia.cmp(&ib))
+    });
+}
+
+/// The match `m`'s places before its stage `index` (round SR: what a
+/// row's move is from), each participant's from the totals of the stages
+/// before it the room confirmed, equal totals sharing a place; none
+/// before its first stage, which had no places yet. The room's song
+/// select's pop-up's icons are from these, as a stage's standings' are.
+pub fn places_before(m: &ddi_room::Match, index: usize) -> BTreeMap<ParticipantId, u16> {
+    if index == 0 {
+        return BTreeMap::new();
+    }
+    let mut totals: BTreeMap<ParticipantId, Points> =
+        m.roster.keys().map(|&id| (id, Points::ZERO)).collect();
+    for st in m.stages.iter().take(index) {
+        let result = st.play.as_ref().and_then(|p| p.result.as_ref());
+        for p in result.into_iter().flat_map(|r| &r.placements) {
+            if let Some(t) = totals.get_mut(&p.participant) {
+                *t = *t + p.points;
+            }
+        }
+    }
+    totals
+        .iter()
+        .map(|(&id, mine)| {
+            let above = totals.values().filter(|t| *t > mine).count();
+            (id, u16::try_from(above + 1).unwrap_or(u16::MAX))
+        })
+        .collect()
+}
+
 impl StageTable {
+    /// The rows' indexes in the match's order before the stage (round SR:
+    /// where the standings open, and what they move from): the totals
+    /// before it, then the room's tie order. On the match's first stage,
+    /// every total 0: the room's seat order.
+    pub fn order_before(&self) -> Vec<usize> {
+        let mut v: Vec<usize> = (0..self.rows.len()).collect();
+        match_order(&mut v, |&k| (self.rows[k].total_before, self.rows[k].participant));
+        v
+    }
+
     /// The match's count as the title says it: none (0) for an
     /// open-ended match (the messages' `[0]`).
     pub fn of_shown(&self) -> u16 {
@@ -1218,12 +1276,15 @@ impl TableSource<'_> {
             detail: (self.detail)(id),
             total: confirmed.then(|| after.get(&id).copied()).flatten(),
             rank: confirmed.then(|| rank_in(&after, &after_sorted, id)).flatten(),
-            rank_before: (confirmed && index > 0)
+            rank_before: (index > 0)
                 .then(|| rank_in(&before, &before_sorted, id))
                 .flatten(),
+            total_before: before.get(&id).copied().unwrap_or(Points::ZERO),
         };
-        // The stage's order once confirmed; before, as they were seated.
-        let rows: Vec<StageRow> = match own {
+        // The starters (the stage's placements once confirmed; before, as
+        // seated) in the match's order (round SR): as it stands after the
+        // stage once confirmed, as it stood before it until then.
+        let mut rows: Vec<StageRow> = match own {
             Some(result) => result
                 .placements
                 .iter()
@@ -1231,6 +1292,7 @@ impl TableSource<'_> {
                 .collect(),
             None => self.lineup.iter().map(|id| row(*id)).collect(),
         };
+        match_order(&mut rows, |r| (r.total.unwrap_or(r.total_before), r.participant));
         let last = index + 1 == self.of;
         let result = (last && confirmed && self.completed).then(|| {
             (self.standings)()

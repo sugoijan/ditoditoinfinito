@@ -52,10 +52,11 @@ struct Told {
 
 /// What a stage said and showed.
 struct Heard {
-    /// The lines spoken, by folder, in order.
+    /// The lines spoken, by folder, in order: the play's, then the
+    /// results' (round SR: the stage's outcome, as the grade lands).
     spoken: Vec<String>,
-    /// Each spoken line's start, its voice's end and its sound's end
-    /// (context seconds).
+    /// Each of the play's spoken lines' start, its voice's end and its
+    /// sound's end (context seconds).
     ends: Vec<(f64, f64, f64)>,
     /// The player's attack moments as told.
     attacks: Vec<Told>,
@@ -143,9 +144,15 @@ fn stage_with(key_of: &str, language: Option<&str>, folder: Option<PathBuf>) -> 
     }
     draws.wait_gpu();
     ui.update(1.0);
-    // The results' line, once the room confirmed the stage.
-    draws.poll(&mut host, &mut ui, &env);
-    ui.update(0.5);
+    // The results' line, once the room confirmed the stage and the
+    // grade landed (round SR: a stage's is revealed as a play's is).
+    for _ in 0..12 {
+        draws.poll(&mut host, &mut ui, &env);
+        ui.update(0.5);
+        if host.log.iter().any(|l| l.starts_with("results line: ")) {
+            break;
+        }
+    }
     eprintln!("{key_of}: {:#?}", host.log);
     // No line came due before its sound was decoded: what is asserted
     // below is of the voice, never of how fast its thread was.
@@ -197,8 +204,12 @@ fn stage_with(key_of: &str, language: Option<&str>, folder: Option<PathBuf>) -> 
             Some((t[0], t[1], t[2]))
         })
         .collect();
+    // The stage's outcome is said with the results' line, as the grade
+    // lands (round SR), on the play's sound kept for the results.
+    let mut spoken = list("announcer: spoke ");
+    spoken.extend(list("results line: "));
     Some(Heard {
-        spoken: list("announcer: spoke "),
+        spoken,
         ends,
         attacks: marked(list("attacks: ")),
         moments: marked(list("battle: ")),
@@ -385,13 +396,10 @@ fn our_announcers_say_the_battle_lines_in_a_practice_stage() {
         // outcome's line follows), no failed.
         let n = heard.spoken.len();
         assert_eq!(heard.spoken[n - 2], "gameplay full combo w1", "{key}: {:?}", heard.spoken);
-        // `voice-tail-v0`: the outcome, waiting for the full combo's line,
-        // starts where its voice ends, over its reverb's tail (our lines
-        // all have one: their sounds end later than their voices).
-        assert_eq!(heard.ends.len(), n, "{key}");
-        let (full, outcome) = (heard.ends[n - 2], heard.ends[n - 1]);
-        assert!((outcome.0 - full.1).abs() < 1e-3, "{key}: {:?}", heard.ends);
-        assert!(outcome.0 < full.2 - 0.4, "{key}: {:?}", heard.ends);
+        // The outcome is said on the results, as the grade lands (round
+        // SR), on the play's sound kept for them: none of the play's own
+        // lines' ends, which stop at the full combo's.
+        assert_eq!(heard.ends.len(), n - 1, "{key}");
         assert_eq!(said("gameplay cleared") + said("gameplay failed"), 0, "{key}: {:?}", heard.spoken);
         assert!(heard.spoken.iter().any(|l| combo(l)), "{key}: a combo line: {:?}", heard.spoken);
         // The player, autoplayed, steps up: each said by its line.

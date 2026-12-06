@@ -42,6 +42,9 @@ use serde::Serialize;
 
 use super::*;
 use crate::screens::play::Tier;
+use crate::screens::results_reorder::{
+    self as reorder, Moment, Move, ReorderTiming, drawing_order, line_at, line_in,
+};
 use crate::screens::room::points_text;
 use crate::state::history::list_grade;
 use crate::state::room::{RoomClient, SharedRoom, StageRow, StageTable};
@@ -141,6 +144,48 @@ pub(super) struct StageMode {
     /// The due notice's button was pressed here: these results are on
     /// their way back to the room and tell nothing more.
     going: bool,
+    /// The standings' reorder (round SR, `results_reorder.rs`): where it
+    /// is.
+    reorder: Reorder,
+    /// A press skipped the grade's reveal or the reorder, or another
+    /// screen covered the results: the standings show the end at once
+    /// (once the room has confirmed the stage).
+    skipped: bool,
+    timing: ReorderTiming,
+}
+
+/// Where a stage's standings' reorder is (round SR).
+#[derive(Clone, Debug, PartialEq)]
+enum Reorder {
+    /// The match as it stood before the stage: until the grade has landed,
+    /// the room has confirmed the stage and the standings show.
+    Before,
+    /// Sliding from the order `from`, since the screen's age `at`: the
+    /// whole reorder (`full`), or the rows alone, moved again once at rest
+    /// (the room's order changed after it: no second reveal).
+    Moving {
+        at: f32,
+        from: Vec<ParticipantId>,
+        full: bool,
+    },
+    /// At rest in the order `drawn`, the icons shown.
+    After { drawn: Vec<ParticipantId> },
+}
+
+impl Reorder {
+    fn name(&self) -> &'static str {
+        match self {
+            Reorder::Before => "before",
+            Reorder::Moving { .. } => "moving",
+            Reorder::After { .. } => "after",
+        }
+    }
+}
+
+/// A table's starters' ids in its rows' order (the match's after the
+/// stage, once confirmed).
+fn ids(table: &StageTable) -> Vec<ParticipantId> {
+    table.rows.iter().map(|r| r.participant).collect()
 }
 
 /// The stage's standings as the debug state shows them
@@ -166,6 +211,14 @@ pub struct StageView {
     /// results' left side names them (no play of their own).
     pub watched: bool,
     pub stage_winners: Vec<String>,
+    /// The rows' ids in the match's order before the stage (round SR:
+    /// what the standings open on and move from); `rows` are in its order
+    /// after the stage once confirmed.
+    pub order_before: Vec<u64>,
+    /// Where the reorder is (the results' own: `before`, `moving` or
+    /// `after`; `after` where nothing moves, the pop-up's and the
+    /// audience's).
+    pub reorder: String,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Serialize)]
@@ -178,12 +231,24 @@ pub struct StageRowView {
     pub badge: bool,
     /// A CPU's level, from 1.
     pub level: Option<u8>,
+    /// The stage's own place, once confirmed.
     pub place: Option<u16>,
     pub award: Option<String>,
+    /// The match's total and place after the stage, once confirmed.
     pub total: Option<String>,
     pub rank: Option<u16>,
+    /// The match's total and place before the stage (round SR: where the
+    /// standings open; no place before the match's first stage).
+    pub total_before: String,
+    pub rank_before: Option<u16>,
     /// The place in the match moved: `up`, `down` or none.
     pub moved: Option<String>,
+    /// The row's icon once the stage is confirmed (round SR): `up`,
+    /// `down` or `same`; none on the match's first stage. By place, so
+    /// rows tied before and after have the same.
+    pub icon: Option<String>,
+    /// The places moved, where it moved.
+    pub moved_by: Option<u16>,
     /// Their result has come (always, once confirmed).
     pub reported: bool,
     pub score: String,
@@ -205,7 +270,9 @@ pub struct StageRowView {
 enum Col {
     Award,
     Total,
-    Match,
+    /// The stage's own place (round SR: the rows are in the match's
+    /// order, the match's place at their start).
+    Place,
     Score,
     Grade,
     Life,
@@ -223,7 +290,7 @@ impl Col {
         match self {
             Col::Award => "award",
             Col::Total => "total",
-            Col::Match => "match",
+            Col::Place => "place",
             Col::Score => "score",
             Col::Grade => "grade",
             Col::Life => "life",
@@ -239,7 +306,7 @@ impl Col {
         match self {
             Col::Award => m::table_award(),
             Col::Total => m::table_total(),
-            Col::Match => m::table_match(),
+            Col::Place => m::table_place(),
             Col::Score => m::table_score(),
             Col::Grade => m::table_grade(),
             Col::Life => m::table_life(),
@@ -265,7 +332,7 @@ impl Col {
         match self {
             Col::Award => 54.0,
             Col::Total => 50.0,
-            Col::Match => 52.0,
+            Col::Place => 52.0,
             Col::Score => 82.0,
             Col::Grade => 52.0,
             Col::Life => 80.0,
@@ -289,7 +356,7 @@ fn columns(w: f32, attacks: bool) -> Vec<Col> {
     let all = [
         Col::Award,
         Col::Total,
-        Col::Match,
+        Col::Place,
         Col::Score,
         Col::Grade,
         Col::Life,
@@ -306,8 +373,10 @@ fn columns(w: f32, attacks: bool) -> Vec<Col> {
         (Col::Judgments, 700.0),
         (Col::Combo, 640.0),
         (Col::Life, 560.0),
-        (Col::Match, 480.0),
-        (Col::Grade, 400.0),
+        // The stage's own place before its grade (round SR: the lines
+        // are in the match's order, the stage's place a column).
+        (Col::Grade, 480.0),
+        (Col::Place, 400.0),
     ];
     all.into_iter()
         .filter(|c| !dropped.iter().any(|(d, least)| d == c && w < *least))
@@ -495,11 +564,10 @@ fn grade_of<'a>(row: &StageRow, reported: &'a str) -> &'a str {
 fn row_view(r: &dyn TableWho, table: &StageTable, row: &StageRow, percent: bool) -> StageRowView {
     let (name, level) = name_of(r, row.participant);
     let reported = table.confirmed || row.run.is_some() || row.detail.is_some();
-    let moved = match (row.rank, row.rank_before) {
-        (Some(now), Some(before)) if now < before => Some("up".to_string()),
-        (Some(now), Some(before)) if now > before => Some("down".to_string()),
-        _ => None,
-    };
+    let moving = Move::of(row.rank_before, row.rank);
+    let moved = moving
+        .filter(|mv| *mv != Move::Same)
+        .map(|mv| mv.name().to_string());
     let d = row.detail.as_ref();
     StageRowView {
         id: row.participant.0,
@@ -513,7 +581,11 @@ fn row_view(r: &dyn TableWho, table: &StageTable, row: &StageRow, percent: bool)
             .map(|p| m::table_award_value(points_text(p.points)).into()),
         total: row.total.map(|t| points_text(t).into()),
         rank: row.rank,
+        total_before: points_text(row.total_before).into(),
+        rank_before: row.rank_before,
         moved,
+        icon: moving.map(|mv| mv.name().to_string()),
+        moved_by: moving.map(Move::by).filter(|&n| n > 0),
         reported,
         score: if reported {
             score_of(row, percent)
@@ -583,6 +655,12 @@ pub(crate) fn view_of(r: &dyn TableWho, table: &StageTable, tab: Tab, w: f32) ->
             .collect(),
         watched: false,
         stage_winners: stage_winners(r, table),
+        order_before: table
+            .order_before()
+            .into_iter()
+            .map(|k| table.rows[k].participant.0)
+            .collect(),
+        reorder: "after".into(),
     }
 }
 
@@ -680,11 +758,97 @@ pub(crate) struct Drawn {
 }
 
 /// The standings' table from `[x, y]`, `w` wide: the match's result where
-/// there is one, the headings, then a line a starter. `height`: the room
+/// there is one, the headings, then a line a starter, in the match's order
+/// after the stage with each line's move (round SR). `height`: the room
 /// it has (lines sized to it, those that do not fit counted and scrolled
-/// from `first`); `None` on a phone, whose lines are all shown.
+/// from `first`); `None` on a phone, whose lines are all shown. As the
+/// room's pop-up and the audience's page show it: at rest, nothing moving
+/// ([`standings_at`]).
 #[allow(clippy::too_many_arguments)]
 pub(crate) fn standings(
+    env: &Env,
+    r: &dyn TableWho,
+    table: &StageTable,
+    rect: [f32; 3],
+    height: Option<f32>,
+    pointed: Option<ParticipantId>,
+    first: usize,
+    out: &mut Vec<Actor>,
+) -> Drawn {
+    standings_at(env, r, table, rect, height, pointed, first, None, &Moment::AFTER, out)
+}
+
+/// What sits at a line's start (round SR): its place in the match, then
+/// its move's icon and the places moved; the name after.
+const LEAD: f32 = 50.0;
+/// The icon's middle and the places moved's start, from the line's start;
+/// the icon's size.
+const ICON_AT: f32 = 27.0;
+const MOVED_AT: f32 = 33.0;
+const ICON: f32 = 9.0;
+
+/// A line's move in the match as an icon `size` wide around `[x, y]`
+/// (round SR): a triangle up (`Standing.Up`, a green), a triangle down
+/// (`Standing.Down`, a red), a flat dash (`Standing.Same`, neutral).
+/// Shapes of the 2D pass, never glyphs, and different by shape as well as
+/// by color: each triangle a square turned on its corner, stretched and
+/// cut in half by its frame's clip.
+pub(crate) fn move_icon(env: &Env, name: &str, mv: Move, [x, y]: [f32; 2], size: f32) -> Actor {
+    let up = matches!(mv, Move::Up(_));
+    let shape = match mv {
+        Move::Same => {
+            let mut dash = quad_at("", [size, (size * 0.26).max(2.0)], env.color("Standing.Same"), [0.0, 0.0]);
+            call(&mut dash, "cornerradius", &[1.0]);
+            dash
+        }
+        Move::Up(_) | Move::Down(_) => {
+            let color = env.color(if up { "Standing.Up" } else { "Standing.Down" });
+            let (base, height) = (size, size * 0.86);
+            let mut square = crate::look::quad("", [1.0, 1.0], color);
+            call(&mut square, "cornerradius", &[0.04]);
+            call(&mut square, "rotationz", &[45.0]);
+            let mut rhombus = frame("", vec![square]);
+            let k = std::f32::consts::SQRT_2;
+            call(&mut rhombus, "zoomx", &[base / k]);
+            call(&mut rhombus, "zoomy", &[2.0 * height / k]);
+            // Its half toward the point in the clip, the box's middle on
+            // the frame's.
+            call(&mut rhombus, "y", &[if up { height / 2.0 } else { -height / 2.0 }]);
+            let mut cut = frame("Shape", vec![rhombus]);
+            cut.clip = Some([-base / 2.0 - 1.0, -height / 2.0, base / 2.0 + 1.0, height / 2.0]);
+            cut
+        }
+    };
+    let mut f = frame(name, vec![shape]);
+    call(&mut f, "xy", &[x, y]);
+    f.decoration = true;
+    f
+}
+
+/// A line's move after its place in the match, the line starting at
+/// `[x, y]` (round SR): its icon ([`move_icon`], named `name`) and, where
+/// it moved, the places it moved, small in the icon's color (`Moved`).
+pub(crate) fn move_lead(env: &Env, name: &str, mv: Move, [x, y]: [f32; 2]) -> Vec<Actor> {
+    let mut v = vec![move_icon(env, name, mv, [x + ICON_AT, y], ICON)];
+    if mv.by() > 0 {
+        let color = if matches!(mv, Move::Up(_)) {
+            "Standing.Up"
+        } else {
+            "Standing.Down"
+        };
+        let by = env.numbers("Moved", &mv.by().to_string(), 10.0, color);
+        v.push(left(by, x + MOVED_AT, y + 0.5));
+    }
+    v
+}
+
+/// [`standings`] at `moment` of their reorder (round SR,
+/// `results_reorder.rs`), the lines sliding from the order `from` (none:
+/// the match's before the stage) to the match's after it. A table not
+/// confirmed shows the match as it stood before the stage, whatever the
+/// moment.
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn standings_at(
     env: &Env,
     r: &dyn TableWho,
     table: &StageTable,
@@ -692,8 +856,15 @@ pub(crate) fn standings(
     height: Option<f32>,
     pointed: Option<ParticipantId>,
     first: usize,
+    from: Option<&[ParticipantId]>,
+    moment: &Moment,
     out: &mut Vec<Actor>,
 ) -> Drawn {
+    let moment = if table.confirmed {
+        *moment
+    } else {
+        Moment::BEFORE
+    };
     let percent = shows_percent(table);
     let tiers = tiers_of(table);
     let cols = columns(w, table.attacks);
@@ -712,7 +883,10 @@ pub(crate) fn standings(
         .collect();
     let mut ry = y;
     // The match's result on top: the winners, then everyone's final
-    // place and total, three across.
+    // place and total, three across; its room kept from the first, the
+    // result itself coming in with the lines' moves (round SR: after the
+    // reorder, never before it says who won).
+    let result_from = out.len();
     if let Some(result) = &table.result {
         let head = look::tracked(
             env.text("Final.Heading", &m::final_heading(), 11.0, 700, "Faint"),
@@ -778,6 +952,11 @@ pub(crate) fn standings(
         }
         ry += listed.len().div_ceil(across) as f32 * 19.0 + 10.0;
     }
+    if moment.icons < 1.0 {
+        for a in &mut out[result_from..] {
+            call(a, "basealpha", &[moment.icons]);
+        }
+    }
     // Where each column ends, right to left.
     let mut ends = Vec::new();
     let mut end = x + w;
@@ -786,7 +965,7 @@ pub(crate) fn standings(
         end -= col.width_with(table.attacks) + if *col == Col::Score { 12.0 } else { 0.0 };
     }
     let end_of = |col: Col| ends.iter().find(|(c, _)| *c == col).map(|(_, e)| *e);
-    let name_x = x + 28.0;
+    let name_x = x + LEAD;
     let name_room = (end - 8.0 - name_x).max(60.0);
     // The headings.
     let hy = ry + HEAD_H / 2.0;
@@ -836,11 +1015,54 @@ pub(crate) fn standings(
     };
     let first = first.min(rows.len().saturating_sub(shown));
     let top = ry;
+    // Each line's place in the order it slides from (round SR): the
+    // match's before the stage, or the order given; a line it does not
+    // name after those it does.
+    let from_ids: Vec<ParticipantId> = match from {
+        Some(f) => f.to_vec(),
+        None => table
+            .order_before()
+            .into_iter()
+            .map(|k| table.rows[k].participant)
+            .collect(),
+    };
+    let from_slot: Vec<usize> = {
+        let key = |k: usize| {
+            from_ids
+                .iter()
+                .position(|id| *id == table.rows[k].participant)
+                .unwrap_or(from_ids.len() + k)
+        };
+        let mut by: Vec<usize> = (0..rows.len()).collect();
+        by.sort_by_key(|&k| key(k));
+        let mut slot = vec![0; rows.len()];
+        for (s, k) in by.into_iter().enumerate() {
+            slot[k] = s;
+        }
+        slot
+    };
     // The local player's line stays in view however far it is scrolled
-    // (a large field's: the window's last line).
+    // (a large field's: the window's last line), in the order before as
+    // after; a line coming into the window slides in from its edge, and
+    // one leaving slides out of it.
     let me_at = rows.iter().position(|row| row.me);
-    let window = crate::screens::room::window_keeping(rows.len(), first, shown, me_at);
-    for (k, row) in window.into_iter().map(|k| (k, &rows[k])) {
+    let keeping = crate::screens::room::window_keeping;
+    let window_to = keeping(rows.len(), first, shown, me_at);
+    let window_from = keeping(rows.len(), first, shown, me_at.map(|k| from_slot[k]));
+    let lines: Vec<(usize, f32, f32)> = (0..rows.len())
+        .map(|k| (k, line_in(&window_from, from_slot[k]), line_in(&window_to, k)))
+        .collect();
+    let at = |&(_, a, b): &(usize, f32, f32)| line_at(a, b, moment.slide);
+    let seen: Vec<(usize, f32, f32)> = lines
+        .into_iter()
+        .filter(|l| at(l) > -1.0 && at(l) < shown as f32)
+        .collect();
+    let moving = seen.iter().any(|&(_, a, b)| a != b) && moment.slide > 0.0 && moment.slide < 1.0;
+    let order = drawing_order(&seen.iter().map(|&(_, a, b)| (a, b)).collect::<Vec<_>>());
+    let mut line_actors = Vec::new();
+    for (k, pos) in order.into_iter().map(|i| (seen[i].0, at(&seen[i]))) {
+        let row = &rows[k];
+        let ry = top + pos * row_h;
         let id = format!("Stand{k}");
         let mid = if two {
             ry + row_h / 2.0 - 8.0
@@ -859,12 +1081,27 @@ pub(crate) fn standings(
         call(&mut plate, "cornerradius", &[6.0]);
         c.push(plate);
         let color = if row.me { "Text" } else { "Secondary" };
-        if let Some(place) = row.place {
+        // Its place in the match (round SR): before the stage until the
+        // slide's middle, after it from there; its move's icon and the
+        // places moved coming in with the slide's second half.
+        let rank = if moment.after {
+            row.rank.or(row.rank_before)
+        } else {
+            row.rank_before
+        };
+        if let Some(rank) = rank {
             c.push(left(
-                env.numbers("Place", &place.to_string(), 14.0, "Muted"),
+                env.numbers("Rank", &rank.to_string(), 14.0, "Muted"),
                 x,
                 mid,
             ));
+        }
+        let mv = Move::of(row.rank_before, row.rank);
+        if let Some(mv) = mv.filter(|_| moment.icons > 0.0) {
+            for mut a in move_lead(env, "Move", mv, [x, mid]) {
+                call(&mut a, "basealpha", &[moment.icons]);
+                c.push(a);
+            }
         }
         let stars_h = 11.0;
         let stars_w = crate::stars::width(stars_h);
@@ -957,32 +1194,33 @@ pub(crate) fn standings(
                 c.push(right(a, end, mid));
             }
         };
-        if let Some(award) = &row.award {
+        // The stage's award and place coming in (round SR), the total
+        // counting from the match's before the stage to after it.
+        let from = c.len();
+        if let Some(award) = row.award.as_ref().filter(|_| moment.awards > 0.0) {
             number(&mut c, "Award", award, Col::Award, "Accent");
         }
-        if let Some(total) = &row.total {
-            number(&mut c, "Total", total, Col::Total, color);
-        }
-        if let (Some(rank), Some(end)) = (row.rank, end_of(Col::Match)) {
-            // A quiet mark where the place moved.
-            let (mark, mark_color) = match row.moved.as_deref() {
-                Some("up") => ("▲", "Accent"),
-                Some("down") => ("▼", "Faint"),
-                _ => ("", "Faint"),
-            };
-            if !mark.is_empty() {
-                c.push(right(
-                    env.text("Move", mark, 9.0, 400, mark_color),
-                    end,
-                    mid,
-                ));
-            }
+        if let (Some(place), Some(end)) = (row.place.filter(|_| moment.awards > 0.0), end_of(Col::Place)) {
             c.push(right(
-                env.numbers("Rank", &rank.to_string(), 14.0, "Muted"),
-                end - 14.0,
+                env.numbers("Place", &place.to_string(), 14.0, "Muted"),
+                end,
                 mid,
             ));
         }
+        for a in &mut c[from..] {
+            call(a, "basealpha", &[moment.awards]);
+        }
+        let total: String = match table.rows[k].total {
+            Some(after) if moment.totals >= 1.0 => points_text(after).into(),
+            Some(after) => m::points_value(reorder::counted(
+                table.rows[k].total_before.as_f64(),
+                after.as_f64(),
+                moment.totals,
+            ))
+            .into(),
+            None => row.total_before.clone(),
+        };
+        number(&mut c, "Total", &total, Col::Total, color);
         if !row.reported {
             // Their result has not come: quiet, across the performance.
             let from = end_of(Col::Score).map_or(x + w, |e| e - Col::Score.width());
@@ -1043,9 +1281,18 @@ pub(crate) fn standings(
                 }
             }
         }
-        out.push(frame(&id, c));
-        ry += row_h;
+        line_actors.push(frame(&id, c));
     }
+    // Sliding where lines do not all fit: those coming in or leaving cut
+    // at the window's edges.
+    if moving && more {
+        let mut lines = frame("Stand.Lines", line_actors);
+        lines.clip = Some([x - 16.0, top, x + w + 16.0, top + shown as f32 * row_h]);
+        out.push(lines);
+    } else {
+        out.extend(line_actors);
+    }
+    let mut ry = top + shown as f32 * row_h;
     let mut more_at = None;
     if more {
         let below = rows.len() - first - shown;
@@ -1106,6 +1353,26 @@ pub(crate) fn standings(
     }
 }
 
+impl StageMode {
+    /// The order the standings slide from and how far their reorder has
+    /// come at the screen's age `age`.
+    fn moment(&self, age: f32) -> (Option<&[ParticipantId]>, Moment) {
+        match &self.reorder {
+            Reorder::Before => (None, Moment::BEFORE),
+            Reorder::Moving { at, from, full } => {
+                let t = f64::from(age - at);
+                let moment = if *full {
+                    Moment::at(t, &self.timing)
+                } else {
+                    Moment::sliding(t, &self.timing)
+                };
+                (Some(from.as_slice()), moment)
+            }
+            Reorder::After { .. } => (None, Moment::AFTER),
+        }
+    }
+}
+
 impl ResultsScreen {
     /// A stage of `room`'s results (feedback round B): the panels' place
     /// holds the Standings and Graphs tabs.
@@ -1117,9 +1384,9 @@ impl ResultsScreen {
             .stage_table(stage)
             .is_some_and(|t| t.number >= t.of);
         let tab = if last { Tab::Standings } else { CHOSEN.get() };
-        // A stage's results open on its standings: its grade is shown as
-        // it is (round AN).
-        self.reveal = None;
+        // Its grade revealed as a play's is (round SR; the screen's
+        // `reveal`, a play just finished and not under reduced motion),
+        // the standings opening on the match before the stage.
         self.stage = Some(StageMode {
             room,
             stage,
@@ -1132,6 +1399,9 @@ impl ResultsScreen {
             quit_at: None,
             back: None,
             going: false,
+            reorder: Reorder::Before,
+            skipped: false,
+            timing: ReorderTiming::from_env(&self.env),
         });
         self
     }
@@ -1204,6 +1474,8 @@ impl ResultsScreen {
             sm.watched = true;
             sm.tab = Tab::Standings;
         }
+        // No grade of their own to reveal: the standings' reorder leads.
+        self.reveal = None;
         self
     }
 
@@ -1318,7 +1590,8 @@ impl ResultsScreen {
         };
         let (top, pad) = (44.0, 14.0);
         let mut content = Vec::new();
-        let drawn = standings(
+        let (from, moment) = sm.moment(self.age);
+        let drawn = standings_at(
             &self.env,
             &*r,
             &table,
@@ -1326,6 +1599,8 @@ impl ResultsScreen {
             fitted.then_some(h - top - 10.0),
             sm.pointed,
             sm.first,
+            from,
+            &moment,
             &mut content,
         );
         let note: String = if !table.confirmed {
@@ -1419,8 +1694,17 @@ impl ResultsScreen {
     }
 
     /// The stage's part of the screen drawn again (the room changed, the
-    /// tab, the line pointed at).
+    /// tab, the line pointed at), and said.
     fn stage_redraw(&mut self, root: &mut Actor, cx: &mut Cx) {
+        self.stage_draw(root);
+        // The focus stays on a tab's button, by its name.
+        let _ = cx;
+        self.stage_publish();
+    }
+
+    /// The stage's part of the screen drawn again (each frame of the
+    /// standings' reorder too).
+    fn stage_draw(&mut self, root: &mut Actor) {
         if self.compact {
             let (_, _, m) = self.compact_bars();
             let view_w = self.screen[0] - 2.0 * m;
@@ -1439,9 +1723,95 @@ impl ResultsScreen {
                 super::super::refill(old, fresh);
             }
         }
-        // The focus stays on a tab's button, by its name.
-        let _ = cx;
+    }
+
+    /// The standings' reorder moves on (round SR): it begins once the
+    /// grade has landed (at once where nothing was revealed), the room has
+    /// confirmed the stage and the standings show; at the end at once where
+    /// a press skipped, under reduced motion, or once over. At rest, a
+    /// change of the room's order slides the rows again, nothing else.
+    /// Whether it drew.
+    fn stage_reorder(&mut self, changed: bool, root: &mut Actor) -> bool {
+        let (age, landed, reduced) = (self.age, self.landed, self.env.reduced());
+        let Some(sm) = &mut self.stage else {
+            return false;
+        };
+        let table = |sm: &StageMode| sm.room.borrow().stage_table(sm.stage);
+        let next = match &sm.reorder {
+            Reorder::Before if landed && sm.tab == Tab::Standings => {
+                match table(sm).filter(|t| t.confirmed) {
+                    Some(t) if sm.skipped || reduced => Some(Reorder::After { drawn: ids(&t) }),
+                    Some(t) => Some(Reorder::Moving {
+                        at: age,
+                        from: t
+                            .order_before()
+                            .into_iter()
+                            .map(|k| t.rows[k].participant)
+                            .collect(),
+                        full: true,
+                    }),
+                    None => None,
+                }
+            }
+            Reorder::Moving { .. } if sm.moment(age).1.done => {
+                table(sm).map(|t| Reorder::After { drawn: ids(&t) })
+            }
+            Reorder::After { drawn } if changed => match table(sm) {
+                Some(t) if ids(&t) != *drawn => Some(if reduced {
+                    Reorder::After { drawn: ids(&t) }
+                } else {
+                    Reorder::Moving {
+                        at: age,
+                        from: drawn.clone(),
+                        full: false,
+                    }
+                }),
+                _ => None,
+            },
+            _ => None,
+        };
+        let moving = matches!(sm.reorder, Reorder::Moving { .. });
+        let stepped = next.is_some();
+        if let Some(next) = next {
+            sm.reorder = next;
+        }
+        if moving || stepped {
+            self.stage_draw(root);
+            if stepped {
+                self.stage_publish();
+            }
+        }
+        moving || stepped
+    }
+
+    /// Whether the standings are moving (their reorder).
+    pub(super) fn stage_moving(&self) -> bool {
+        self.stage
+            .as_ref()
+            .is_some_and(|sm| matches!(sm.reorder, Reorder::Moving { .. }))
+    }
+
+    /// The standings at their end at once (round SR): a press that
+    /// skipped the reveal or the reorder, or another screen over the
+    /// results; whether they were moving.
+    pub(super) fn stage_skip(&mut self, root: &mut Actor) -> bool {
+        let Some(sm) = &mut self.stage else {
+            return false;
+        };
+        sm.skipped = true;
+        if !matches!(sm.reorder, Reorder::Moving { .. }) {
+            return false;
+        }
+        let drawn = sm
+            .room
+            .borrow()
+            .stage_table(sm.stage)
+            .map(|t| ids(&t))
+            .unwrap_or_default();
+        sm.reorder = Reorder::After { drawn };
+        self.stage_draw(root);
         self.stage_publish();
+        true
     }
 
     /// The stage's per-frame part: the room's messages taken (an online
@@ -1487,8 +1857,14 @@ impl ResultsScreen {
             // Seen here: song select does not pop the standings up again.
             room.borrow_mut().results_shown();
         }
+        // The standings' reorder (round SR), else the room's change drawn.
+        let drew = self.stage_reorder(changed, root);
         if changed {
-            self.stage_redraw(root, cx);
+            if drew {
+                self.stage_publish();
+            } else {
+                self.stage_redraw(root, cx);
+            }
         }
         // The room's next stage is due while the player is still here:
         // told over these results as over Options ([`room::DueDialog`];
@@ -1522,6 +1898,7 @@ impl ResultsScreen {
             };
             let mut view = view_of(&*r, &table, sm.tab, w);
             view.watched = sm.watched;
+            view.reorder = sm.reorder.name().into();
             Some(view)
         });
         self.env.state.borrow_mut().stage = view;

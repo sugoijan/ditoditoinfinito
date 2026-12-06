@@ -262,8 +262,11 @@ impl Request {
             config.set_replay(r);
         }
         config.seat = self.seat.as_deref().cloned();
-        // The results' line waits for their grade where they reveal it.
-        config.results_line_waits = self.purpose().reveals_grade();
+        // The results' line waits for their grade where they reveal it (a
+        // room's stage's too, round SR; never a watched stage's, which has
+        // no grade of the player's own).
+        config.results_line_waits = self.purpose().reveals_grade()
+            && !self.stage.as_ref().is_some_and(|s| s.watching);
         config
     }
 

@@ -1859,13 +1859,14 @@ room-table-waiting = Waiting for everyone's results…
 
 # The table's column headings, in small letters (about 8 letters each):
 # the player; the points the stage awarded; the match total after it; the
-# place in the match after it; the ruleset's score or percent; the grade;
-# life at the end, or when they went out; the longest combo; the counts
-# of each judgment, drawn as a bar.
+# player's place in this stage (the rows are in the match's order, its
+# place at their start without a heading); the ruleset's score or
+# percent; the grade; life at the end, or when they went out; the longest
+# combo; the counts of each judgment, drawn as a bar.
 room-table-player = Player
 room-table-award = Stage
 room-table-total = Total
-room-table-match = Match
+room-table-place = Place
 room-table-score = Score
 room-table-grade = Grade
 room-table-life = Life

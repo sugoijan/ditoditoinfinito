@@ -14283,12 +14283,6 @@ text = "2e6b799af0ef81fa"
 by = "agent"
 date = "2026-11-22"
 
-[room-table-match]
-source = "614215599a5b60a1"
-text = "5c5d7803e52cf6db"
-by = "agent"
-date = "2026-11-22"
-
 [room-table-out]
 source = "12e459f13bbb9bba"
 text = "4a1df1d54e3fa1aa"

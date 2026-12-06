@@ -84,6 +84,14 @@ numbers_weight = 800
 "Attack.Line" = "#d6c2ff"
 "Attack.Glow" = "#8c5cff73"
 "Danger" = "#e8584a"
+# A room's stage's standings (round SR): each starter's move in the match
+# with the stage, a triangle up where their place rose, a triangle down
+# where it fell, a flat dash where it stayed (shapes, never glyphs, so
+# the color is never the only sign; the places moved small beside a
+# triangle, in its color).
+"Standing.Up" = "#62d98b"
+"Standing.Down" = "#f0604f"
+"Standing.Same" = "#8a837d"
 # The ring around what the announcer studio's scenes point at.
 "Mark" = "#ff3b30"
 "Window" = "#5ad1ff12"
@@ -261,6 +269,20 @@ numbers_weight = 800
 # The results' line: said SayAfter seconds after the reveal ends (the
 # grade at rest, every number tied to it counted); at once on a skip.
 "Reveal.SayAfter" = 0
+# A room's stage's standings reordered (round SR,
+# `ddi_ui::screens::results_reorder`): they open on the match before the
+# stage; Delay seconds after the grade has landed (at once where nothing
+# is revealed; once the room confirmed the stage) the stage's places and
+# awards come in over Award seconds while the totals count to the match's
+# new ones over Count; after a Pause the rows slide to the new order over
+# Slide seconds, eased in and out, the places in the match changing at
+# its middle and each row's move coming in over its second half. A press
+# skips to the end; under reduced motion it is the end at once.
+"Standing.Delay" = 0.3
+"Standing.Award" = 0.3
+"Standing.Count" = 0.9
+"Standing.Pause" = 0.15
+"Standing.Slide" = 0.8
 # The start prompt's card, and its loading screen's "Loading" (lower right).
 "Prompt.Width" = 560
 "Prompt.Loading.Size" = 15

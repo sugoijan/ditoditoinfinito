@@ -432,6 +432,14 @@ fn every_tunable_is_used_and_every_one_asked_for_is_there() {
         crate::attack_colors(),
         ["Attack.Line", "Attack.Glow"].map(|n| theme.color(n).unwrap())
     );
+    // A room's stage's standings, their moves and their reorder (round
+    // SR; the walk has no room).
+    for n in ["Standing.Up", "Standing.Down", "Standing.Same"] {
+        assert!(theme.color(n).is_some(), "{n}");
+    }
+    for n in ["Delay", "Award", "Count", "Pause", "Slide"] {
+        assert!(theme.metric(&format!("Standing.{n}")).is_some(), "{n}");
+    }
     let used = theme.used();
     let keys = theme.keys();
     let unused: Vec<&String> = keys.difference(&used).collect();

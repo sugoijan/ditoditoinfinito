@@ -469,6 +469,11 @@ struct HeldLine {
     full_combo: ddi_engine::rules::FullCombo,
     score: f64,
     combo_w4: bool,
+    /// A room's stage's battle line, once the room confirmed it
+    /// ([`PlaySession::stage_reported`]): said after the results' own
+    /// as the grade lands (round SR), the match's ending with it where it
+    /// was the last.
+    stage: Option<Option<ddi_library::announcer::Battle>>,
 }
 
 impl HeldLine {
@@ -481,6 +486,7 @@ impl HeldLine {
             full_combo: e.full_combo,
             score: e.score,
             combo_w4,
+            stage: None,
         }
     }
 
@@ -500,6 +506,17 @@ impl HeldLine {
         };
         announcer.results(audio, now, &ending, grades, self.combo_w4);
     }
+
+    /// The stage's battle line where the room confirmed it: the line said
+    /// (none where nothing was, or no stage).
+    fn say_stage<A: AudioBackend>(
+        &self,
+        announcer: &mut Announcer<A::Buffer>,
+        audio: &mut A,
+        now: f64,
+    ) -> Option<ddi_library::announcer::Line> {
+        announcer.stage_results(audio, now, self.stage?)
+    }
 }
 
 /// The results' line of a play whose sound outlives it
@@ -518,6 +535,7 @@ impl<B> ResultsLine<B> {
         let now = audio.now().context_time;
         let before = self.announcer.report.spoken.len();
         self.held.say(&mut self.announcer, audio, now, &self.grades);
+        self.held.say_stage(&mut self.announcer, audio, now);
         self.announcer.report.spoken[before..]
             .iter()
             .map(|(line, _)| line.clone())
@@ -2160,8 +2178,24 @@ impl<A: AudioBackend, I: Inputs> PlaySession<A, I> {
             return;
         }
         let ending = ending.map(crate::announcer::battle::match_event);
+        // The results' line waits for their grade (round SR): this one
+        // after it, as it lands ([`PlaySession::say_results_line`]).
+        if let Some(held) = self.held_line.as_mut() {
+            held.stage = Some(ending);
+            return;
+        }
         let now = self.audio.now().context_time;
         let said = self.announcer.stage_results(&mut *self.audio, now, ending);
+        self.tell_stage_results(ending, said);
+    }
+
+    /// The stage's results' moments told (`ending`, the match's, and the
+    /// stage's own end), each said by its own chain or not.
+    fn tell_stage_results(
+        &mut self,
+        ending: Option<ddi_library::announcer::Battle>,
+        said: Option<ddi_library::announcer::Line>,
+    ) {
         for event in ending.into_iter().chain(self.stage_end.take()) {
             // Said by its own chain, or not (the match's took its place).
             let line = ddi_library::announcer::Line::Battle(event);
@@ -2338,6 +2372,11 @@ impl<A: AudioBackend, I: Inputs> PlaySession<A, I> {
         };
         let now = audio.now().context_time;
         held.say(&mut self.announcer, audio, now, &self.player.ruleset().grades);
+        // A stage's battle line after it (round SR).
+        if let Some(ending) = held.stage {
+            let said = held.say_stage(&mut self.announcer, audio, now);
+            self.tell_stage_results(ending, said);
+        }
     }
 
     /// [`PlaySession::into_sound`], with the results' line where it still

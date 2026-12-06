@@ -2544,9 +2544,11 @@ impl GameCanvas {
             ));
         }
         // The results' line waits for their grade where they reveal it
-        // (round AN): a song's play finished, never a watched stage's.
+        // (round AN): a song's play finished, a room's stage's too (round
+        // SR), never a watched stage's (no grade of the player's own).
         config.session.results_line_waits = purpose.reveals_grade()
             && ctx.props().watch.is_none()
+            && !ctx.props().room_stage.as_ref().is_some_and(|o| o.watching)
             && matches!(ctx.props().source, SongSource::Song { .. });
         if let Some(r) = self.kept() {
             crate::replay::publish(&r.id, "playing", None, None);

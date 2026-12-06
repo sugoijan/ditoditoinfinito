@@ -1598,6 +1598,19 @@ impl Screen for StandingsDialog {
             None => None,
         };
         let completed = s.phase == Phase::MatchResults;
+        // Each line's move with the stage (round SR): its place in the
+        // match before the stage (this one, or the last the room
+        // confirmed) and now, as its standings' icons say it.
+        let before = s.current.as_ref().and_then(|m| {
+            let index = match self.stage {
+                Some(n) => usize::from(n).checked_sub(1)?,
+                None => m
+                    .stages
+                    .iter()
+                    .rposition(|st| st.play.as_ref().is_some_and(|p| p.result.is_some()))?,
+            };
+            Some(crate::state::room::places_before(m, index))
+        });
         let title: String = match self.stage {
             Some(n) => m::standings_title(n).into(),
             None if completed => m::results_title().into(),
@@ -1668,7 +1681,9 @@ impl Screen for StandingsDialog {
         let stages = standings.first().map_or(0, |st| st.stages.len());
         let cell = 40.0;
         let total_w = 64.0;
-        let show_stages = inner - 36.0 - 120.0 - total_w >= cell * stages as f32;
+        // The place, its move's icon and the places moved, then the name.
+        let lead = 52.0;
+        let show_stages = inner - lead - 120.0 - total_w >= cell * stages as f32;
         let hy = ry + 15.0;
         c.push(right(
             env.text("Total", &m::results_total(), 11.0, 700, "Muted"),
@@ -1713,8 +1728,14 @@ impl Screen for StandingsDialog {
                 x0,
                 cy,
             ));
+            let moved = before.as_ref().and_then(|b| {
+                crate::screens::results_reorder::Move::of(b.get(&st.participant).copied(), Some(st.rank))
+            });
+            if let Some(mv) = moved {
+                c.extend(super::results::stage_move_icon(&env, &format!("Move{k}"), mv, [x0, cy]));
+            }
             let room = inner
-                - 36.0
+                - lead
                 - total_w
                 - if show_stages {
                     cell * stages as f32
@@ -1727,7 +1748,7 @@ impl Screen for StandingsDialog {
                 &name(st.participant),
                 me && r.own_name().is_some(),
                 (14.0, 600, color),
-                [x0 + 36.0, cy],
+                [x0 + lead, cy],
                 room.max(40.0),
             );
             c.extend(parts);

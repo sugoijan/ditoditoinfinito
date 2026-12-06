@@ -62,7 +62,9 @@ mod stage_mode;
 #[cfg(test)]
 pub use stage_mode::forget_tab;
 pub use stage_mode::{StageRowView, StageView, Tab};
-pub(crate) use stage_mode::{TableWho, standings as stage_standings, view_of as stage_view_of};
+pub(crate) use stage_mode::{
+    TableWho, move_lead as stage_move_icon, standings as stage_standings, view_of as stage_view_of,
+};
 
 /// What Retry or Song list does (the play route: play again, go to the
 /// songs).
@@ -189,13 +191,14 @@ struct Revealing {
 
 impl ResultsScreen {
     pub fn new(env: Env, data: ResultsData, actions: ResultsActions) -> ResultsScreen {
-        // The grade revealed only on a play just finished, and never
-        // under reduced motion (`results_reveal.rs`).
+        // The grade revealed only on a play just finished (a room's stage
+        // too, round SR), and never under reduced motion
+        // (`results_reveal.rs`).
         let timing = super::results_reveal::RevealTiming::from_env(&env);
         let reveal = data
             .reveal
             .clone()
-            .filter(|_| data.kind == ResultsKind::Play && !env.reduced())
+            .filter(|_| matches!(data.kind, ResultsKind::Play | ResultsKind::Stage) && !env.reduced())
             .map(|r| {
                 use super::results_reveal::{Schedule, lap_grades, tape};
                 let lap = lap_grades(&r.ladder, timing.lap_grades);
@@ -1712,6 +1715,8 @@ impl ResultsScreen {
         self.show_all(root);
         self.say_at = None;
         self.tell_landed(cx);
+        // A stage's standings too: at their end (round SR).
+        self.stage_skip(root);
     }
 
     /// Everything shown as built, the reveal over (the shell not told).
@@ -1851,7 +1856,10 @@ impl ResultsScreen {
             }
             return Some(false);
         }
-        self.reveal.as_ref()?;
+        // Revealing, or a stage's standings moving (round SR).
+        if self.reveal.is_none() && !self.stage_moving() {
+            return None;
+        }
         match input {
             Input::Pointer {
                 gesture: Gesture::Press,
@@ -1927,6 +1935,7 @@ impl Screen for ResultsScreen {
     fn animating(&self) -> bool {
         self.age < SETTLE
             || self.reveal.is_some()
+            || self.stage_moving()
             || self.say_at.is_some_and(|_| !self.landed)
             || self.live.animating(&self.env)
     }
@@ -2038,6 +2047,8 @@ impl Screen for ResultsScreen {
                 self.finish_reveal(root, cx);
                 self.swallow = pointer;
                 self.env.state.borrow_mut().revealing = false;
+            } else if self.stage_skip(root) {
+                self.swallow = pointer;
             }
             return Handled::Yes;
         }

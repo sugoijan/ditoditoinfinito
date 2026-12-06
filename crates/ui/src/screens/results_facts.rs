@@ -144,10 +144,9 @@ pub fn plan(f: Finished) -> ResultsPlan {
                 .insert(0, ddi_l10n::msg::room::results_drawn_final_attack().into());
         }
     }
-    // The grade revealed only on a play just finished: a replay's and a
-    // kept play's show it at once, and a stage's (its standings first)
-    // too.
-    if data.kind != ResultsKind::Play {
+    // The grade revealed only on a play just finished, a room's stage's
+    // too (round SR): a replay's and a kept play's show it at once.
+    if !matches!(data.kind, ResultsKind::Play | ResultsKind::Stage) {
         data.reveal = None;
     }
     ResultsPlan {

@@ -420,9 +420,24 @@ fn play_voiced(
     auto: bool,
     voice: Option<crate::announcer::SharedVoice<f64>>,
 ) -> (PlaySession<FakeAudio, FakeInputs>, Vec<String>) {
+    play_voiced_waiting(song, settings, room, order, auto, voice, false)
+}
+
+/// [`play_voiced`], the results' line waiting for their grade or not
+/// (`SessionConfig::results_line_waits`, a played stage's since round SR).
+fn play_voiced_waiting(
+    song: &Song,
+    settings: &Settings,
+    room: &mut RoomClient,
+    order: &StageOrder,
+    auto: bool,
+    voice: Option<crate::announcer::SharedVoice<f64>>,
+    waits: bool,
+) -> (PlaySession<FakeAudio, FakeInputs>, Vec<String>) {
     let clock: Clock = Rc::new(RefCell::new(0.0));
     let mut config = SessionConfig::from_settings(settings, auto, None);
     config.opponents = Some(order.setup.clone());
+    config.results_line_waits = waits;
     if !settings.stepmania.is_default() {
         config.stage_rules = Some(rules_of(settings, order, song));
     }
@@ -451,6 +466,64 @@ fn play_voiced(
         .map(|(f, _)| f.clone())
         .collect();
     (s, said)
+}
+
+/// The folders said so far.
+fn said_by(s: &PlaySession<FakeAudio, FakeInputs>) -> Vec<String> {
+    s.announcer_report()
+        .spoken
+        .iter()
+        .map(|(f, _)| f.clone())
+        .collect()
+}
+
+/// Round SR: a played stage's results reveal the grade, and the stage's
+/// battle line waits for it with the results' own (as a solo play's
+/// line does, `SessionConfig::results_line_waits`): nothing of the
+/// stage's end said once the room confirmed it, then said as the grade
+/// lands, once, and told as said; the same where the play's sound outlives
+/// the session (desktop's [`ResultsLine`]).
+#[test]
+fn a_stages_battle_line_waits_for_its_grade() {
+    let song = bundled("beatucada");
+    let settings = Settings::default();
+    let mut room = room(2, 3, 2);
+    let mut now = 0;
+    let order = begin(&song, &mut room, &mut now);
+    let (mut s, said) = play_voiced_waiting(
+        &song,
+        &settings,
+        &mut room,
+        &order,
+        true,
+        Some(voice_of(FULL)),
+        true,
+    );
+    assert_eq!(said.last().map(String::as_str), Some("gameplay full combo"), "{said:?}");
+    let end = s.stage_end.expect("the stage's end, to say");
+    assert!(!told(&s).contains(&end), "not told before it is said");
+    s.say_results_line();
+    let after = said_by(&s);
+    assert_eq!(after.len(), said.len() + 1, "{after:?}");
+    assert!(after.last().unwrap().starts_with("battle "), "{after:?}");
+    assert!(s.battle_told().iter().any(|t| t.event == end && t.spoken()));
+    s.say_results_line();
+    assert_eq!(said_by(&s), after, "once");
+    // Desktop's way: the line moved with the play's sound.
+    let order = begin(&song, &mut room, &mut now);
+    let (s, said) = play_voiced_waiting(
+        &song,
+        &settings,
+        &mut room,
+        &order,
+        true,
+        Some(voice_of(FULL)),
+        true,
+    );
+    assert!(!said.last().unwrap().starts_with("battle "), "{said:?}");
+    let (mut sound, line) = s.into_sound_and_line();
+    let spoken = line.expect("the line waits").say(&mut sound);
+    assert!(spoken.last().is_some_and(|l| l.starts_with("battle ")), "{spoken:?}");
 }
 
 /// What the stage told, by event.

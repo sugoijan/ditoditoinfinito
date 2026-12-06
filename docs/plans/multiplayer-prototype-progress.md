@@ -1883,10 +1883,13 @@ A stage's results (`ResultsScreen::with_room`,
 the stage's room) have two tabs where a play's four graphs are.
 
 - **Standings**, shown first: a table of every starter of the stage, in
-  the stage's order once the room confirmed it: the place; the name (You
+  the match's order (round SR, 2026-12-05: before, the stage's order):
+  the place in the match and its move with the stage (a vector triangle
+  up or down with the places moved, or a flat dash; none on a match's
+  first stage); the name (You
   on a quiet plate, a bot labeled, a CPU's five stars); what the stage
-  awarded ("+12"); the match total after it and the place in the match,
-  with a quiet ▲ or ▼ where that place moved; then how they performed:
+  awarded ("+12"); the match total after it; the stage's own place, a
+  column; then how they performed:
   the ruleset's main number (the percent under ITG FA+, which counts no
   score; a DDI score or its percent as the player's own settings show
   it), the grade (in the lists' short form), life at the end or when it
@@ -1902,8 +1905,17 @@ the stage's room) have two tabs where a play's four graphs are.
   stepped on. The panel's heading says "Stage 2 of 4" and, beside it,
   "points experimental" or, while the room has not confirmed, "Waiting
   for everyone's results…".
+- **Reordered** (round SR, `docs/plans/theme.md`, "A stage's standings
+  reordered"): the table opens on the match as it stood before the
+  stage and, once the player's grade has landed (revealed as a solo
+  play's now) and the room has confirmed the stage, the awards come in,
+  the totals count and the lines slide to the new order, each line's
+  move coming in; a press shows the end, reduced motion at once. The
+  pop-up and the audience's page show the same order and moves, still
+  (`room::places_before` for the pop-up's, which reads the match).
 - **Lines fill in as reports come** (an online stage): before the room
-  confirms, the lines are as seated, with no place, award or total; one
+  confirms, the lines are in the match's order before the stage, with
+  their places and totals before it and no stage place or award; one
   whose result has come shows how they performed, one still playing a
   quiet "Still playing…". The order, places and awards come with the
   room's confirmation. The results screen keeps the room's messages
@@ -1923,15 +1935,18 @@ the stage's room) have two tabs where a play's four graphs are.
   room after, so Enter leaves). The footer says "← → Change tab" (the
   shoulders' art for a controller). The tab chosen is remembered for the
   session in memory, never saved. No animation: the content is swapped,
-  so reduced motion changes nothing.
+  so reduced motion changes nothing (the Standings' reorder, round SR,
+  waits for its tab: opened on Graphs, it plays once Standings show).
 - **Past what fits** (a development practice's field) the lines scroll
   with Up and Down or the wheel, the rest counted ("▼ 8 more").
 - **A phone**: the tabs are in the scrolling column (beside the score
   column sideways, under it upright), the table as tall as its lines
   (30 px). Columns are dropped as the width runs out, in this order: the
-  judgments, the combo, life, the place in the match, the grade; the
+  judgments, the combo, life, the grade, the stage's place (round SR;
+  before, the place in the match and then the grade); the
   text is never smaller. At 844×390 and 390×844 the table shows the
-  place, the name, the award, the total, the score and the grade.
+  place in the match and its move, the name, the award, the total, the
+  stage's place and the score.
 - **Solo results are unchanged**: the same pixels at 1280×720 and
   844×390 before and after (`shots/solo-*-results.png`).
 - **The pop-up on the room's song select**: once the Standings tab

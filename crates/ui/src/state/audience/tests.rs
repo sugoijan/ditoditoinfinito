@@ -1167,9 +1167,14 @@ fn the_audience_s_standings_are_the_members_table() {
     assert_eq!(alice.state().phase, Phase::MatchResults);
     assert_eq!(carol.settled_stage(), Some(second));
     let t = compare(&bob, &carol, second);
-    let result = t.result.expect("the match's result");
+    let result = t.result.clone().expect("the match's result");
     assert_eq!(result.iter().map(|(_, rank, _)| *rank).collect::<Vec<_>>(), [1, 2]);
     assert_eq!(t.rows[0].rank_before, Some(1));
+    // Round SR: each line's move with the stage, the order before it,
+    // the same as the members' (`compare`'s views).
+    let seat = stage_view_of(&PublicWho(carol.view().unwrap()), &t, Tab::Standings, 724.0);
+    assert!(seat.rows.iter().all(|r| r.icon.is_some()), "{seat:?}");
+    assert_eq!(seat.order_before.len(), 2);
     // The first stage's table is still the members'.
     compare(&bob, &carol, first);
 }
@@ -1254,7 +1259,7 @@ fn the_audience_page_brings_the_standings_up_once_a_stage_settles() {
     let table = v.table.expect("the table");
     assert_eq!(
         table.columns,
-        ["award", "total", "match", "score", "grade", "life", "judgments", "sent", "taken", "shocks"]
+        ["award", "total", "place", "score", "grade", "life", "judgments", "sent", "taken", "shocks"]
     );
     assert_eq!(
         table.rows.iter().map(|r| (r.name.as_str(), r.place)).collect::<Vec<_>>(),

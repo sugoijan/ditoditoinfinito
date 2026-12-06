@@ -159,6 +159,11 @@ fn said(h: &Harness, owner: &str, part: &str) -> String {
 }
 
 
+/// Long enough for a stage's standings to be at rest after their reorder
+/// (`results_reorder.rs`: about 2.2 s where no grade is revealed, as
+/// here, the sample results revealing none).
+const AT_REST: f32 = 3.0;
+
 fn view(env: &Env) -> super::results::StageView {
     env.state
         .borrow()
@@ -206,7 +211,7 @@ fn a_stages_results_have_the_standings_and_the_graphs() {
     );
     let mut h = harness();
     h.push(results(&env, &room, &order));
-    h.run(1.0);
+    h.run(AT_REST);
     let v = view(&env);
     assert_eq!(
         (v.tab, v.number, v.of, v.confirmed),
@@ -217,7 +222,7 @@ fn a_stages_results_have_the_standings_and_the_graphs() {
         [
             "award",
             "total",
-            "match",
+            "place",
             "score",
             "grade",
             "life",
@@ -258,7 +263,8 @@ fn a_stages_results_have_the_standings_and_the_graphs() {
     assert_eq!(said(&h, "Stand2", "Award"), "+7");
     assert_eq!(said(&h, "Stand2", "Total"), "7");
     assert_eq!(said(&h, "Stand2", "Rank"), "3");
-    assert_eq!(said(&h, "Stand2", "Move"), "", "no move on the first stage");
+    assert!(inside(&h, "Stand2", "Move").is_none(), "no move on the first stage");
+    assert!(v.rows.iter().all(|r| r.icon.is_none()));
     assert_eq!(said(&h, "Stand2", "Score"), "99.00%");
     assert_eq!(said(&h, "Stand2", "Grade"), "AAA");
     assert_eq!(said(&h, "Stand2", "Life"), "100%");
@@ -310,20 +316,29 @@ fn a_stages_results_have_the_standings_and_the_graphs() {
     );
     let mut h = harness();
     h.push(results(&env, &room, &order));
-    h.run(1.0);
+    h.run(AT_REST);
     assert_eq!(view(&env).tab, Tab::Graphs);
-    // The second stage moved the places: the local player up to first.
+    // The second stage moved the places: the local player first in it,
+    // up to second in the match; the standings opened on the Graphs move
+    // once they show (round SR), the lines in the match's order.
+    assert_eq!(view(&env).reorder, "before");
     h.tap(PointerKind::Mouse, "Tab.Standings");
-    h.run(0.2);
-    assert_eq!(said(&h, "Stand0", "Name"), "You");
-    assert_eq!(said(&h, "Stand0", "Award"), "+12");
-    assert_eq!(said(&h, "Stand0", "Total"), "19");
+    h.run(AT_REST);
+    assert_eq!(view(&env).reorder, "after");
+    assert_eq!(said(&h, "Stand1", "Name"), "You");
+    assert_eq!(said(&h, "Stand1", "Place"), "1");
+    assert_eq!(said(&h, "Stand1", "Award"), "+12");
+    assert_eq!(said(&h, "Stand1", "Total"), "19");
+    assert_eq!(said(&h, "Stand1", "Rank"), "2");
+    assert!(inside(&h, "Stand1", "Move").is_some(), "its move's icon");
+    assert_eq!(said(&h, "Stand1", "Moved"), "1");
+    let v = view(&env);
     assert_eq!(
-        (said(&h, "Stand0", "Rank"), said(&h, "Stand0", "Move")),
-        ("2".into(), "▲".into())
+        v.rows.iter().map(|r| r.icon.as_deref()).collect::<Vec<_>>()[..3],
+        [Some("same"), Some("up"), Some("down")]
     );
-    assert_eq!(view(&env).rows[0].moved.as_deref(), Some("up"));
-    assert_eq!(view(&env).rows[2].moved.as_deref(), Some("down"));
+    assert_eq!(v.rows[1].moved.as_deref(), Some("up"));
+    assert_eq!(v.rows[2].moved.as_deref(), Some("down"));
     h.tap(PointerKind::Mouse, "Tab.Graphs");
     h.run(0.2);
     let order = play(
@@ -333,7 +348,7 @@ fn a_stages_results_have_the_standings_and_the_graphs() {
     );
     let mut h = harness();
     h.push(results(&env, &room, &order));
-    h.run(1.0);
+    h.run(AT_REST);
     assert_eq!(view(&env).tab, Tab::Standings, "the last stage's");
     // The match's result on top: the winner, everyone's place and total.
     let v = view(&env);
@@ -374,7 +389,7 @@ fn the_table_says_ties_those_out_and_those_who_left() {
     let order = play(&room, &[&[0, 1], &[2], &[3]], &how);
     let mut h = harness();
     h.push(results(&env, &room, &order));
-    h.run(1.0);
+    h.run(AT_REST);
     let v = view(&env);
     assert_eq!(v.rows.len(), 4);
     // The tie: both first, the two places' points shared.
@@ -401,7 +416,7 @@ fn the_table_says_ties_those_out_and_those_who_left() {
     let order = play(&room, &[&[1], &[0]], &descending);
     let mut h = harness();
     h.push(results(&env, &room, &order));
-    h.run(1.0);
+    h.run(AT_REST);
     let v = view(&env);
     assert_eq!(v.rows.len(), 2);
     assert_eq!(said(&h, "Stand1", "Name"), "You");
@@ -414,7 +429,7 @@ fn the_table_says_ties_those_out_and_those_who_left() {
     let order = play(&room, &[&[0, 2], &[1]], &descending);
     let mut h = harness();
     h.push(results(&env, &room, &order));
-    h.run(1.0);
+    h.run(AT_REST);
     let v = view(&env);
     assert_eq!(v.winners.len(), 2);
     let line = said(&h, "Panel.Standings", "Final.Winners");
@@ -441,7 +456,7 @@ fn a_forfeit_reads_quit_one_out_f_and_no_percent_is_below_zero() {
     let order = play(&room, &[&[0], &[1], &[2], &[3]], &how);
     let mut h = harness();
     h.push(results(&env, &room, &order));
-    h.run(1.0);
+    h.run(AT_REST);
     let v = view(&env);
     let grades: Vec<_> = v.rows.iter().map(|r| r.grade.clone()).collect();
     assert_eq!(grades, ["AA", "D", "F", "QUIT"]);
@@ -471,7 +486,7 @@ fn the_table_marks_the_chart_a_stepped_player_finished_on() {
     let order = play(&room, &[&[0], &[1], &[2]], &how);
     let mut h = harness();
     h.push(results(&env, &room, &order));
-    h.run(1.0);
+    h.run(AT_REST);
     let v = view(&env);
     assert_eq!(v.rows[1].stepped.as_deref(), Some("↓ Easy"));
     assert_eq!(said(&h, "Stand1", "Stepped"), "↓ Easy");
@@ -510,7 +525,7 @@ fn a_stepped_mark_never_cuts_the_name() {
     ] {
         let mut h = Harness::new(design, size, 1.0, TextMode::Own);
         h.push(results(&env, &room, &order));
-        h.run(1.0);
+        h.run(AT_REST);
         let v = view(&env);
         assert_eq!(v.rows.len(), 9, "{size:?}");
         let mut seen = 0;
@@ -561,7 +576,7 @@ fn a_long_table_scrolls() {
     let order = play(&room, &groups, &descending);
     let mut h = harness();
     h.push(results(&env, &room, &order));
-    h.run(1.0);
+    h.run(AT_REST);
     assert_eq!(view(&env).rows.len(), 21);
     assert!(there(&h, "Stand0") && !there(&h, "Stand20"));
     assert!(there(&h, "Stand.More"));
@@ -665,6 +680,9 @@ fn an_online_stages_lines_fill_in_as_the_reports_come() {
     let v = view(&env);
     assert!(!v.confirmed);
     assert_eq!(v.rows.len(), 2);
+    // Not confirmed: the match as it stood before, nothing moving yet
+    // (round SR).
+    assert_eq!(v.reorder, "before");
     // The player's own line: their signed-in name and the "You" badge.
     assert_eq!(said(&h, "Stand0", "Name"), "alice");
     assert_eq!(said(&h, "Stand0", "Name.BadgeText"), "You");
@@ -693,6 +711,8 @@ fn an_online_stages_lines_fill_in_as_the_reports_come() {
     h.run(0.5);
     let v = view(&env);
     assert!(v.confirmed);
+    // Confirmed: the reorder plays now, once.
+    assert_eq!(v.reorder, "moving");
     assert_eq!(said(&h, "Stand0", "Place"), "1");
     assert_eq!(said(&h, "Stand1", "Place"), "2");
     assert_eq!(said(&h, "Stand1", "Waiting"), "");
@@ -700,6 +720,11 @@ fn an_online_stages_lines_fill_in_as_the_reports_come() {
     assert_eq!(said(&h, "Stand1", "Grade"), "", "he said nothing more");
     assert_eq!(v.winners, ["alice"], "one stage: the match's result too (her own name)");
     assert_eq!(room_unseen(&alice), None, "seen on the results");
+    h.run(AT_REST);
+    assert_eq!(view(&env).reorder, "after");
+    step(400);
+    h.run(0.5);
+    assert_eq!(view(&env).reorder, "after", "never twice");
     // Bob, who never opened the standings (the graphs): his song select
     // still pops them up.
     assert!(room_unseen(&bob).is_some());
@@ -741,14 +766,14 @@ fn with_attacks_the_lines_count_them_and_the_player_s_battle_is_summed_up() {
     );
     let mut h = harness();
     h.push(results(&env, &room, &order));
-    h.run(1.0);
+    h.run(AT_REST);
     let v = view(&env);
     assert_eq!(
         v.columns,
         [
             "award",
             "total",
-            "match",
+            "place",
             "score",
             "grade",
             "life",
@@ -826,7 +851,7 @@ fn with_attacks_the_lines_count_them_and_the_player_s_battle_is_summed_up() {
         .set_stage_summary(order.stage, Some(AttackSummary::default()));
     let mut h = harness();
     h.push(results(&env, &room, &order));
-    h.run(1.0);
+    h.run(AT_REST);
     let v = view(&env);
     assert_eq!(v.rows[0].attacks, None);
     assert!(v.summary.is_empty());
@@ -857,7 +882,8 @@ fn room_unseen(room: &SharedRoom) -> Option<Option<u16>> {
 }
 
 /// A phone: the tabs over the scrolling column, the table with fewer
-/// columns (the judgments, the combo and life go first), its text never
+/// columns (the judgments, the combo and life go first, then the grade,
+/// round SR: the stage's own place kept beside the match's), its text never
 /// smaller; the graphs one under another on the other tab.
 #[test]
 fn a_phones_table_drops_columns() {
@@ -866,12 +892,12 @@ fn a_phones_table_drops_columns() {
     let room = practice(2, 3);
     let order = play(&room, &[&[1], &[0], &[2], &[3]], &descending);
     for (size, columns) in [
-        ([844.0, 390.0], vec!["award", "total", "score", "grade"]),
-        ([390.0, 844.0], vec!["award", "total", "score", "grade"]),
+        ([844.0, 390.0], vec!["award", "total", "place", "score"]),
+        ([390.0, 844.0], vec!["award", "total", "place", "score"]),
     ] {
         let mut h = Harness::new(super::COMPACT, size, 1.0, TextMode::Own);
         h.push(results(&env, &room, &order));
-        h.run(1.0);
+        h.run(AT_REST);
         let v = view(&env);
         assert_eq!(v.columns, columns, "{size:?}");
         assert!(there(&h, "Tab.Standings") && there(&h, "Panel.Standings"));
@@ -979,4 +1005,340 @@ fn a_watched_stages_results_name_the_winner_and_have_no_graphs() {
         ddi_room::Phase::Intermission { .. }
     ));
     assert!(room.borrow().mark_of(order.stage).is_none());
+}
+
+// Round SR: the standings open on the match before the stage and move to
+// it after (`results_reorder.rs`).
+
+/// Where each line of the table stands (its top), by the row it shows.
+fn tops(h: &Harness, rows: usize) -> Vec<f32> {
+    (0..rows)
+        .map(|k| h.ui.bounds(&format!("Stand{k}")).expect("the line")[1])
+        .collect()
+}
+
+/// The rows' indexes from the top of the table down.
+fn drawn_order(h: &Harness, rows: usize) -> Vec<usize> {
+    let t = tops(h, rows);
+    let mut by: Vec<usize> = (0..rows).collect();
+    by.sort_by(|&a, &b| t[a].total_cmp(&t[b]));
+    by
+}
+
+/// The rows' indexes in the match's order before the stage, as the
+/// standings say it (`StageView::order_before`, by id).
+fn before_order(v: &super::results::StageView) -> Vec<usize> {
+    v.order_before
+        .iter()
+        .map(|id| v.rows.iter().position(|r| r.id == *id).expect("a row"))
+        .collect()
+}
+
+/// A match's second stage: the standings open on the match as it stood
+/// before it (the order, the places, the totals; no awards, no icons),
+/// then the awards come and the totals count, the lines slide to the
+/// match's new order and each gets its move: up, down or the same, by its
+/// place; at rest as the room says, everything shown.
+#[test]
+fn the_standings_open_on_the_match_before_the_stage_then_move() {
+    super::results::forget_tab();
+    let env = env();
+    let room = practice(3, 3);
+    // Before: the first CPU, the second, the player, the third.
+    play(&room, &[&[1], &[2], &[0], &[3]], &descending);
+    // The stage: the player first, the third CPU second, the first last.
+    let order = play(&room, &[&[0], &[3], &[2], &[1]], &descending);
+    let mut h = harness();
+    h.push(results(&env, &room, &order));
+    h.run(0.05);
+    let v = view(&env);
+    assert_eq!((v.reorder.as_str(), v.confirmed), ("moving", true));
+    let before = before_order(&v);
+    assert_eq!(drawn_order(&h, 4), before, "drawn in the order before");
+    let me = v.rows.iter().position(|r| r.me).unwrap();
+    assert_eq!(before.iter().position(|&k| k == me), Some(2), "third before");
+    for (k, row) in v.rows.iter().enumerate() {
+        let line = format!("Stand{k}");
+        assert_eq!(said(&h, &line, "Total"), row.total_before, "{line}");
+        let rank = row.rank_before.map(|r| r.to_string()).unwrap_or_default();
+        assert_eq!(said(&h, &line, "Rank"), rank, "{line}");
+        assert_eq!(said(&h, &line, "Award"), "", "{line}: no award yet");
+        assert!(inside(&h, &line, "Move").is_none(), "{line}: no move yet");
+    }
+    // The totals counting: between before and after.
+    h.run(0.6);
+    let v = view(&env);
+    let mine = said(&h, &format!("Stand{me}"), "Total");
+    assert!(!mine.is_empty() && mine != v.rows[me].total_before, "{mine}");
+    assert_eq!(drawn_order(&h, 4), before, "not moved yet");
+    // Sliding: every line between where it was and where it goes.
+    h.run(1.1);
+    assert_eq!(view(&env).reorder, "moving");
+    let mid = tops(&h, 4);
+    h.run(AT_REST);
+    let v = view(&env);
+    assert_eq!(v.reorder, "after");
+    assert_eq!(drawn_order(&h, 4), [0, 1, 2, 3], "the match's order after");
+    let end = tops(&h, 4);
+    let start = {
+        let row_h = end[1] - end[0];
+        let mut t = vec![0.0; 4];
+        for (slot, &k) in before.iter().enumerate() {
+            t[k] = end[0] + slot as f32 * row_h;
+        }
+        t
+    };
+    for k in 0..4 {
+        let (lo, hi) = (start[k].min(end[k]), start[k].max(end[k]));
+        assert!(mid[k] >= lo - 0.5 && mid[k] <= hi + 0.5, "{k}: {mid:?} {start:?} {end:?}");
+    }
+    // At rest: the room's ranks and totals, each line's move by its place.
+    for (k, row) in v.rows.iter().enumerate() {
+        let line = format!("Stand{k}");
+        assert_eq!(said(&h, &line, "Total"), row.total.clone().unwrap());
+        assert_eq!(said(&h, &line, "Rank"), row.rank.unwrap().to_string());
+        let (b, a) = (row.rank_before.unwrap(), row.rank.unwrap());
+        let want = match a.cmp(&b) {
+            std::cmp::Ordering::Less => "up",
+            std::cmp::Ordering::Greater => "down",
+            std::cmp::Ordering::Equal => "same",
+        };
+        assert_eq!(row.icon.as_deref(), Some(want), "{line}");
+        assert!(inside(&h, &line, "Move").is_some(), "{line}");
+        let moved = if a == b { String::new() } else { a.abs_diff(b).to_string() };
+        assert_eq!(said(&h, &line, "Moved"), moved, "{line}");
+        assert_eq!(row.moved_by, (a != b).then(|| a.abs_diff(b)));
+    }
+    assert!(v.rows[me].icon.as_deref() == Some("up"), "{v:?}");
+    let icons: Vec<&str> = v.rows.iter().filter_map(|r| r.icon.as_deref()).collect();
+    assert!(icons.contains(&"down"), "{icons:?}");
+    // Nothing moves twice: at rest it stays.
+    h.run(AT_REST);
+    assert_eq!(view(&env).reorder, "after");
+    assert_eq!(tops(&h, 4), end);
+}
+
+/// The match's first stage had no order before it: the standings open
+/// with the starters as seated, every total 0 and no place, then move to
+/// the stage's order; no icons, since no line had a place to move from.
+#[test]
+fn a_first_stage_opens_as_seated_and_shows_no_moves() {
+    super::results::forget_tab();
+    let env = env();
+    let room = practice(3, 3);
+    let order = play(&room, &[&[2], &[3], &[0], &[1]], &descending);
+    let mut h = harness();
+    h.push(results(&env, &room, &order));
+    h.run(0.05);
+    let v = view(&env);
+    // As seated: the player, then the CPUs in their seats (by id).
+    let seated: Vec<u64> = std::iter::once(order.me)
+        .chain(order.cpus.iter().map(|c| c.participant))
+        .map(|p| p.0)
+        .collect();
+    let mut by_id = seated.clone();
+    by_id.sort_unstable();
+    assert_eq!(v.order_before, by_id);
+    assert_eq!(drawn_order(&h, 4), before_order(&v));
+    for k in 0..4 {
+        assert_eq!(said(&h, &format!("Stand{k}"), "Total"), "0");
+        assert_eq!(said(&h, &format!("Stand{k}"), "Rank"), "");
+    }
+    h.run(AT_REST);
+    let v = view(&env);
+    assert_eq!(v.reorder, "after");
+    assert_eq!(drawn_order(&h, 4), [0, 1, 2, 3]);
+    assert_eq!(
+        v.rows.iter().map(|r| r.place).collect::<Vec<_>>(),
+        [Some(1), Some(2), Some(3), Some(4)]
+    );
+    assert!(v.rows.iter().all(|r| r.icon.is_none()));
+    for k in 0..4 {
+        assert!(inside(&h, &format!("Stand{k}"), "Move").is_none());
+    }
+}
+
+/// Ties: equal totals share a place, before as after, and so their move;
+/// tied lines keep the room's order (by seat) and never swap.
+#[test]
+fn tied_lines_share_their_place_and_their_move() {
+    super::results::forget_tab();
+    let env = env();
+    let room = practice(3, 3);
+    // The first two CPUs tied first, twice.
+    play(&room, &[&[1, 2], &[0], &[3]], &descending);
+    let order = play(&room, &[&[1, 2], &[3], &[0]], &descending);
+    let mut h = harness();
+    h.push(results(&env, &room, &order));
+    h.run(AT_REST);
+    let v = view(&env);
+    let cpu = |i: usize| {
+        v.rows
+            .iter()
+            .position(|r| r.id == order.cpus[i].participant.0)
+            .unwrap()
+    };
+    let (a, b) = (cpu(0), cpu(1));
+    assert_eq!((a, b), (0, 1), "tied first, in seat order");
+    assert_eq!(v.rows[a].rank, v.rows[b].rank);
+    assert_eq!(v.rows[a].rank_before, v.rows[b].rank_before);
+    assert_eq!(v.rows[a].icon, v.rows[b].icon);
+    assert_eq!(v.rows[a].icon.as_deref(), Some("same"));
+    assert_eq!(said(&h, "Stand0", "Rank"), said(&h, "Stand1", "Rank"));
+    let before = before_order(&v);
+    assert_eq!(&before[..2], &[a, b], "tied before too, the same order");
+}
+
+/// Any press while the standings move shows their end at once; a stage
+/// whose grade is revealed opens them on the match before it until the
+/// grade lands, and a press that skips the reveal skips them too.
+#[test]
+fn a_press_skips_the_reorder_to_its_end() {
+    super::results::forget_tab();
+    let env = env();
+    let room = practice(3, 3);
+    play(&room, &[&[1], &[2], &[0], &[3]], &descending);
+    let order = play(&room, &[&[0], &[3], &[2], &[1]], &descending);
+    let mut h = harness();
+    h.push(results(&env, &room, &order));
+    // (A press in the screen's first moments is let go: mashed at the
+    // song's end, `results::SETTLE`.)
+    h.run(0.8);
+    assert_eq!(view(&env).reorder, "moving");
+    h.key("KeyQ", "q");
+    h.run(0.02);
+    let v = view(&env);
+    assert_eq!(v.reorder, "after");
+    assert_eq!(drawn_order(&h, 4), [0, 1, 2, 3]);
+    assert!(v.rows.iter().all(|r| r.icon.is_some()));
+    assert_eq!(view(&env).tab, Tab::Standings, "the press did nothing else");
+    // With the grade revealed: the match before the stage until it lands.
+    let landed: Rc<RefCell<u32>> = Rc::default();
+    let log = landed.clone();
+    let actions = ResultsActions {
+        landed: Some(Rc::new(move |_: &Env, _: &mut crate::Cx| *log.borrow_mut() += 1)
+            as super::results::ActionFn),
+        ..ResultsActions::default()
+    };
+    let revealed = || {
+        let mut data = sample::results();
+        data.kind = ResultsKind::Stage;
+        data.grade = "B".into();
+        data.reveal = Some(super::data::GradeReveal {
+            ladder: ["D", "C", "B", "A"].map(String::from).to_vec(),
+            earned: 2,
+            shares: vec![0.0, 0.5, 0.8, 1.0],
+            score: None,
+            stats: Vec::new(),
+        });
+        data
+    };
+    let mut h = harness();
+    h.push(
+        ResultsScreen::new(env.clone(), revealed(), actions.clone())
+            .with_room(room.clone(), order.stage),
+    );
+    h.run(2.0);
+    assert_eq!(*landed.borrow(), 0, "still revealing");
+    let v = view(&env);
+    assert_eq!(v.reorder, "before");
+    assert_eq!(drawn_order(&h, 4), before_order(&v));
+    // Left to run: the grade lands (the line told once), then the move.
+    h.run(12.0);
+    assert_eq!(*landed.borrow(), 1);
+    assert_eq!(view(&env).reorder, "after");
+    // Skipped: both at once.
+    let mut h = harness();
+    h.push(
+        ResultsScreen::new(env.clone(), revealed(), actions).with_room(room.clone(), order.stage),
+    );
+    h.run(1.0);
+    h.key("KeyQ", "q");
+    h.run(0.02);
+    assert_eq!(*landed.borrow(), 2);
+    assert_eq!(view(&env).reorder, "after");
+    assert_eq!(drawn_order(&h, 4), [0, 1, 2, 3]);
+}
+
+/// Under reduced motion the standings show their end at once: the
+/// match's order after the stage, the icons, the totals not counting.
+#[test]
+fn reduced_motion_shows_the_standings_at_rest() {
+    super::results::forget_tab();
+    let env = env();
+    env.follow_motion(crate::state::settings::ReducedMotion::On, false);
+    let room = practice(3, 3);
+    play(&room, &[&[1], &[2], &[0], &[3]], &descending);
+    let order = play(&room, &[&[0], &[3], &[2], &[1]], &descending);
+    let mut h = harness();
+    h.push(results(&env, &room, &order));
+    h.run(0.02);
+    let v = view(&env);
+    assert_eq!(v.reorder, "after");
+    assert_eq!(drawn_order(&h, 4), [0, 1, 2, 3]);
+    assert!(v.rows.iter().all(|r| r.icon.is_some()));
+    for (k, row) in v.rows.iter().enumerate() {
+        assert_eq!(said(&h, &format!("Stand{k}"), "Total"), row.total.clone().unwrap());
+    }
+}
+
+/// A stage the player watched: no grade of their own, so the standings
+/// move at once, as after a reveal.
+#[test]
+fn a_watched_stages_standings_move_at_once() {
+    super::results::forget_tab();
+    let env = env();
+    let room = practice(3, 3);
+    play(&room, &[&[1], &[2], &[0], &[3]], &descending);
+    let order = play(&room, &[&[0], &[3], &[2], &[1]], &descending);
+    let mut data = sample::results();
+    data.kind = ResultsKind::Stage;
+    data.reveal = Some(super::data::GradeReveal {
+        ladder: ["D", "C"].map(String::from).to_vec(),
+        earned: 1,
+        shares: vec![0.0, 1.0],
+        score: None,
+        stats: Vec::new(),
+    });
+    let mut h = harness();
+    h.push(
+        ResultsScreen::new(env.clone(), data, ResultsActions::default())
+            .with_room(room.clone(), order.stage)
+            .watched(),
+    );
+    h.run(0.05);
+    assert_eq!(view(&env).reorder, "moving");
+    h.run(AT_REST);
+    assert_eq!(view(&env).reorder, "after");
+}
+
+/// The room's song select's pop-up shows the same moves as the results'
+/// table, at rest: each line's place, then its icon where it had a place
+/// before the stage.
+#[test]
+fn the_pop_up_shows_the_same_moves() {
+    super::results::forget_tab();
+    let env = env();
+    let room = practice(3, 3);
+    play(&room, &[&[1], &[2], &[0], &[3]], &descending);
+    let order = play(&room, &[&[0], &[3], &[2], &[1]], &descending);
+    let mut h = harness();
+    h.push(results(&env, &room, &order));
+    h.run(AT_REST);
+    let v = view(&env);
+    let mut h = harness();
+    h.push(super::room_dialogs::StandingsDialog::new(env.clone(), room.clone(), Some(2)));
+    h.run(0.5);
+    for (k, row) in v.rows.iter().enumerate() {
+        let rank = match h.ui.actor(&format!("Rank{k}")).map(|a| &a.kind) {
+            Some(Kind::Text(t)) => t.text().to_string(),
+            _ => String::new(),
+        };
+        assert_eq!(rank, row.rank.unwrap().to_string(), "{k}");
+        assert!(there(&h, &format!("Move{k}")), "{k}: its move");
+        // The same shape: a triangle's cut, or the dash.
+        let shape = h.ui.actor(&format!("Move{k}")).unwrap();
+        let cut = hit::find(shape, "Shape").is_some();
+        assert_eq!(cut, row.icon.as_deref() != Some("same"), "{k}");
+    }
 }

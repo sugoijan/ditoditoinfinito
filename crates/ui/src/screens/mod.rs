@@ -129,6 +129,7 @@ pub mod prompt_controls;
 pub mod prompt_options;
 pub mod results;
 pub mod results_facts;
+pub mod results_reorder;
 pub mod results_reveal;
 pub mod room;
 pub mod room_dialogs;

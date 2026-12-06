@@ -511,7 +511,9 @@ Rust and the browser are implementation details, not advertised features.
   counter's wheel, after two laps the same for every play, and lands, `results_reveal.rs`, round AN, `docs/plans/theme.md`, "The grade
   revealed": the theme's `Reveal.*`, any press skips it, the results'
   line waits for it, `ResultsActions::landed`,
-  `SessionConfig::results_line_waits`),
+  `SessionConfig::results_line_waits`; a room's stage played the same
+  since round SR, its battle line waiting with it,
+  `PlaySession::stage_reported`, a watched stage's none),
   options, the pages for
   calibration's menu and the credits (`page.rs`: headings, text,
   links, buttons, rows of buttons, folds, fields, notes and zones a
@@ -2616,8 +2618,9 @@ Rust and the browser are implementation details, not advertised features.
   its results go back to the room (`ResultsKind::Stage`: no Retry) and
   have two tabs where the graphs are (feedback round B,
   `ResultsScreen::with_room`, `screens/results_stage.rs`): Standings,
-  shown first (every starter in the stage's order with the award, the
-  match's total and place and how they performed: score or percent,
+  shown first (every starter in the match's order, since round SR: the
+  match's place first, then the name, the stage's award, the match's
+  total, the stage's own place, a column, and how they performed: score or percent,
   grade, life or when out, combo, the judgments as one stacked bar in
   the ruleset's tiers' colors, `screens::play::tiers`; with attacks,
   three small columns in the combo's place, Sent, Taken and Shocks
@@ -2625,14 +2628,30 @@ Rust and the browser are implementation details, not advertised features.
   player's own battle in short, `results_stage::summary_lines` from
   `RoomClient::set_stage_summary`; lines filling in
   as an online stage's reports come; the match's result on top after
-  the last stage), and Graphs; Left and Right or the shoulders change
+  the last stage; round SR, `results_reorder.rs`, the theme's
+  `Standing.*`: the table opens on the match as it stood before the
+  stage, its places and totals (a first stage as seated, every total 0,
+  no place), and once the grade has landed (at once where none is
+  revealed: a watched stage, reduced motion), the room has confirmed the
+  stage and the tab shows, the stage's awards and places come in, the
+  totals count, the lines slide to the match's new order (the one going
+  up drawn over), each line's move coming in after its place, a vector
+  triangle up (`Standing.Up`) or down (`Standing.Down`) with the places
+  moved small beside it, or a flat dash (`Standing.Same`), by place
+  (tied lines share it; none on a first stage), and the match's result
+  with them; any press shows the end, reduced motion at once, once a
+  stage, a later change of order only sliding, `StageMode`'s `Reorder`;
+  `StageTable::order_before`, `StageRow::total_before`,
+  `room::match_order`, `room::places_before`), and Graphs; Left and Right or the shoulders change
   the tab, remembered for the session; what it reads is
   `RoomClient::stage_table` (`StageTable`), a practice's competitors'
   details kept by the client (`set_stage_details`, from
   `ddi_session::battle::StageOutcome::details`, `run_detail`), an online
   stage's the room's (`report_played`); `ui.theme.stage` for tests. The
   room's song select pops the standings and the match's results up
-  (`StandingsDialog`) for those who did not see them there; stage plays
+  (`StandingsDialog`, each line's move still, round SR,
+  `results_stage::move_lead`; the audience's page's table the same,
+  at rest) for those who did not see them there; stage plays
   are never kept in the history.
   Watching (`watch-v0`, 2026-11-13): a member chooses Play or Watch for
   themselves (`ddi_room::Intent`; `RoomClient::set_intent`, `watching`,
