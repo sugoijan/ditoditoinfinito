@@ -669,7 +669,8 @@ pub fn distance(tally: &Tally) -> u64 {
 
 /// A play's grade: F when failed; Absolute Dito; else the better of the
 /// percent's grade and the floor, Absolute Dito less the notes'
-/// [`distance`] (never above SSS, never below D).
+/// [`distance`] (never above SSS, never below D). What the next one up
+/// would have taken: [`super::ddi_hint`].
 pub fn grade(view: &ScoreView, tally: &Tally, failed: bool) -> &'static str {
     if failed {
         return FAILED;
@@ -685,76 +686,6 @@ pub fn grade(view: &ScoreView, tally: &Tally, failed: bool) -> &'static str {
     // Absolute Dito is step 0, SSS step 1, … D step 7.
     let floor = distance(tally).clamp(1, GRADES.len() as u64) as usize - 1;
     GRADES[by_percent.min(floor)].0
-}
-
-/// What the next letter up would have taken of a play, as its results
-/// say it under the grade ([`next_grade`]).
-#[derive(Copy, Clone, Debug, PartialEq, Eq)]
-pub enum NextGrade {
-    /// `grade` with at least `needed` hits W1 or better (W0 included), the
-    /// play having had `had`: its W2s made W1 one at a time, then its W3s,
-    /// everything else as played.
-    Hits {
-        grade: &'static str,
-        needed: u32,
-        had: u32,
-    },
-    /// Precision alone cannot reach `grade`, but the same judgments in
-    /// one full combo would.
-    FullCombo { grade: &'static str },
-}
-
-/// The next letter up from a cleared play's (`view`, `tally`) and what it
-/// would have taken: its W2s made W1 one at a time, then its W3s, until
-/// the grade (the percent and the floors, [`grade`]) reaches it. A W2 or a
-/// W3 made W1 keeps the combo, so the combo part stays; the points rise by
-/// 10 and 25. Where that is not enough, a full combo with the same
-/// judgments (the combo part a full combo's) that reaches it says so;
-/// else nothing. Nothing for Absolute Dito and SSS (the next is Absolute
-/// Dito: every tap W0) nor without the view's `max` (a view kept before
-/// `ddi-percent-v1`). The caller leaves out failed, quit and autoplayed
-/// plays.
-pub fn next_grade(view: &DdiScoreView, tally: &Tally) -> Option<NextGrade> {
-    if view.max <= 0 || view.most <= 0 {
-        return None;
-    }
-    let graded = |points: i64, combo: i64, t: &Tally| {
-        let v = DdiScoreView::of(points, view.most, t.w0)
-            .with_max(view.max)
-            .with_combo(combo);
-        let sv = ScoreView {
-            ddi: Some(v),
-            percent: Some(v.fraction()),
-            ..ScoreView::default()
-        };
-        grade(&sv, t, false)
-    };
-    let place = |g: &str| GRADES.iter().position(|&(name, _)| name == g);
-    let now = place(graded(view.points, view.combo, tally))?;
-    if now == 0 {
-        return None;
-    }
-    let next = GRADES[now - 1].0;
-    let reached = |g: &str| place(g).is_some_and(|p| p < now) || g == ABSOLUTE_DITO;
-    let had = tally.count(Judgement::W1);
-    let mut t = *tally;
-    let mut points = view.points;
-    for (from, gain) in [(Judgement::W2, 50 - TAP_POINTS[1]), (Judgement::W3, 50 - TAP_POINTS[2])] {
-        for _ in 0..tally.count(from) {
-            t.taps[from.index()] -= 1;
-            t.taps[Judgement::W1.index()] += 1;
-            points += gain;
-            if reached(graded(points, view.combo, &t)) {
-                return Some(NextGrade::Hits {
-                    grade: next,
-                    needed: t.count(Judgement::W1),
-                    had,
-                });
-            }
-        }
-    }
-    (view.combo < view.max && reached(graded(view.points, view.max, tally)))
-        .then_some(NextGrade::FullCombo { grade: next })
 }
 
 /// [`ABSOLUTE_BOT`] for an autoplay's or a CPU's Absolute Dito, any other
@@ -1192,62 +1123,6 @@ mod tests {
         let w2 = DdiScoreView::of(190, 200, 3).with_max(60).with_combo(60);
         assert_eq!(w2.percent, 9_550);
         assert_eq!(graded(w2, &tally(3, 0, 1, 0)), "SS");
-    }
-
-    /// The next letter: hits W1 or better from W2s then W3s, a full combo
-    /// where precision alone cannot, nothing at SSS or with nothing simple.
-    #[test]
-    fn the_next_letter_counts_hits_then_a_full_combo() {
-        let max = full_combo_points(300);
-        let tally = |w1: u32, w2: u32, w3: u32, miss: u32| {
-            let mut t = Tally::default();
-            t.taps[0] = w1;
-            t.taps[1] = w2;
-            t.taps[2] = w3;
-            t.taps[5] = miss;
-            t
-        };
-        let view = |t: &Tally, combo: i64| {
-            let points: i64 = t.taps.iter().zip(TAP_POINTS).map(|(&n, p)| i64::from(n) * p).sum();
-            DdiScoreView::of(points, 300 * 50, 0).with_max(max).with_combo(combo)
-        };
-        // A full combo of 300: 180 W1, 100 W2, 20 W3, 90 % accurate,
-        // 91.00 %: an S. SS (95) asks 67 of the W2s made W1: 247 W1.
-        let t = tally(180, 100, 20, 0);
-        let v = view(&t, max);
-        assert_eq!(v.percent, 9100);
-        assert_eq!(
-            next_grade(&v, &t),
-            Some(NextGrade::Hits {
-                grade: "SS",
-                needed: 247,
-                had: 180
-            })
-        );
-        // The W2s first, then the W3s: 270 W1, 10 W2, 20 W3 is an SS
-        // (96.40 %); SSS takes the ten W2s and fourteen of the W3s.
-        let t = tally(270, 10, 20, 0);
-        assert_eq!(view(&t, max).percent, 9640);
-        assert_eq!(
-            next_grade(&view(&t, max), &t),
-            Some(NextGrade::Hits {
-                grade: "SSS",
-                needed: 294,
-                had: 270
-            })
-        );
-        // Five misses, six runs: 86.51 %, an A; every hit W1 is still an A
-        // (87.11 %), the same judgments in one run an S (94.30 %).
-        let t = tally(285, 10, 0, 5);
-        let v = view(&t, 5 * full_combo_points(49) + full_combo_points(50));
-        assert_eq!(v.percent, 8651);
-        assert_eq!(next_grade(&v, &t), Some(NextGrade::FullCombo { grade: "S" }));
-        // SSS: nothing (the next is Absolute Dito).
-        let t = tally(300, 0, 0, 0);
-        assert_eq!(next_grade(&view(&t, max), &t), None);
-        // Without a max (kept before): nothing.
-        let t = tally(180, 100, 20, 0);
-        assert_eq!(next_grade(&DdiScoreView::of(13_000, 15_000, 0), &t), None);
     }
 
     /// Life reads none of the points: a Miss still takes 10 on Normal and

@@ -7,6 +7,7 @@
 pub mod colors;
 pub mod danoni;
 pub mod ddi;
+pub mod ddi_hint;
 pub mod ddr;
 pub mod ffr;
 pub mod gauge;

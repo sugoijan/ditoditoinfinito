@@ -142,7 +142,9 @@ Rust and the browser are implementation details, not advertised features.
   `ddi` options, windows on a 1/120 s grid in real seconds (at a music
   rate `ddi::at_rate`), early and late words (`JudgeNames::word`), hold
   units in the chart's seconds, life, the point count's views
-  (`ScoreView::ddi`), grades with floors, `ddi::Lamp`; the judge's lane
+  (`ScoreView::ddi`), grades with floors, `ddi::Lamp`; the next
+  letter's smallest step, `rules/ddi_hint.rs`, `next-hint-v1`, over the
+  combo's course, `Results::course`; the judge's lane
   lock, `JudgeTable::lock`/`Judge::lock_lane`, and Boos' exemptions,
   `EmptyPress::Guarded`; `presets::ddi`, the first of the presets, the
   player's options through `Ruleset::with_ddi`; a locked lane's mine
@@ -3647,8 +3649,15 @@ read it (SSS 99, SS 95, S 89, A 75, B 60, C 42, the floors as before);
 CPUs are tuned and measured by the accuracy (`ScoreView::accuracy`,
 `battle::accuracy`), never the percent. The results show the score or
 the percent, an Accuracy line and a Combo score line, and under the
-grade one quiet line of what the next letter would have taken
-(`ddi::next_grade`, `ResultsData::next_grade`); the absolute score has
+grade one quiet line of the smallest step to the next letter
+(`rules/ddi_hint.rs`, `next-hint-v1`, round GH: of every kind of change,
+more at a tier or better, a full combo, alone or with more at a tier,
+fewer Misses, W5s or W4s, mines or shocks, holds let go or Boos, every
+note Absolute from SSS, the one with the fewest notes changed, then
+fewer kinds, then a fixed order; exact, the least favorable play the
+words allow reaching it and one change fewer not, over the combo's
+course a play keeps, `Results::course`, never stored; a message a kind,
+`results-ddi-next-*`; `ResultsData::next_grade`); the absolute score has
 no line; a person sees the score or the percent and nothing else of it,
 in a room too (`ratio` stays for the sum's own arithmetic).
 `JUDGE_VERSION` 5 judged every kept play again for the combo part and 6

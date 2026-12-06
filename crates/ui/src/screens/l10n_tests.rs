@@ -3847,12 +3847,12 @@ fn moved_screens_show_no_text_written_in_code() {
                     (ddi_l10n::msg::results::ddi_accuracy().into(), "96.60%".into()),
                     (ddi_l10n::msg::results::ddi_combo().into(), "200672".into()),
                 ];
+                // The longest of the next letter's lines.
                 data.next_grade = Some(
-                    ddi_l10n::msg::results::ddi_next_hits(
-                        ddi_l10n::UiText::data("SS"),
-                        310,
-                        ddi_l10n::UiText::data(late),
-                        262,
+                    ddi_l10n::msg::results::ddi_next_absolute_all(
+                        ddi_l10n::UiText::data("AD"),
+                        ddi_l10n::UiText::data(ddi::W0_WORD),
+                        14,
                     )
                     .into(),
                 );

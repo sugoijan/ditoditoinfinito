@@ -99,21 +99,135 @@ results-ddi-combo = Combo score
 results-ddi-accuracy = Accuracy
 
 # DDI's rules: one quiet line under the grade, what the next letter up
-# would have taken with every other judgment as played: so many hits
-# in the second-best tier or better.
+# would have taken, every other judgment as played (`next-hint-v1`: of
+# every kind of change the one with the fewest notes changed; one of the
+# lines below). Room: one line under the grade, 366 pixels on a phone
+# held upright, about 56 letters with the numbers. This one: so many more
+# notes judged in a tier or better.
 # Variables:
 #   $grade (String) - the next letter ("SS"), data
-#   $needed (Number) - the hits that letter needed in that tier or better
+#   $more (Number) - how many more notes in that tier or better it took
 #   $word (String) - that tier's word as the results show it ("Amazing"), data
-#   $had (Number) - how many the play had
-results-ddi-next-hits = { $grade }: at least { $needed } { $word } or better (you had { $had })
+#   $had (Number) - how many the play had in that tier or better
+results-ddi-next-more = { $grade }: { $more } more { $word } or better (you had { $had })
 
-# DDI's rules: the line under the grade where more precision alone would
-# not reach the next letter but the same judgments in one unbroken combo
-# would.
+# The line under the grade (see results-ddi-next-more) for the best tier,
+# which has nothing better: so many more notes judged in it.
 # Variables:
 #   $grade (String) - the next letter ("SS"), data
-results-ddi-next-full-combo = { $grade } needs a full combo here
+#   $more (Number) - how many more notes in that tier it took
+#   $word (String) - that tier's word as the results show it ("Absolute"), data
+#   $had (Number) - how many the play had in it
+results-ddi-next-more-top = { $grade }: { $more } more { $word } (you had { $had })
+
+# The line under the grade (see results-ddi-next-more): the same play in
+# one unbroken combo, every note that broke it hit Great or better and
+# every mine stepped on left.
+# Variables:
+#   $grade (String) - the next letter ("SS"), data
+#   $breaks (Number) - how many times the combo broke in the play
+results-ddi-next-full-combo = { $breaks ->
+    [one] { $grade }: a full combo (it broke { $breaks } time)
+   *[other] { $grade }: a full combo (it broke { $breaks } times)
+}
+
+# The line under the grade (see results-ddi-next-more): a full combo and,
+# besides it, so many more notes in a tier or better. Without what the
+# play had, to keep to one line.
+# Variables:
+#   $grade (String) - the next letter ("SS"), data
+#   $more (Number) - how many more notes in that tier or better it took
+#   $word (String) - that tier's word as the results show it ("Amazing"), data
+results-ddi-next-full-combo-and = { $grade }: a full combo and { $more } more { $word } or better
+
+# The line under the grade (see results-ddi-next-more): so many of the
+# notes judged in a tier that breaks the combo (a Miss) judged instead in
+# the lowest tier that keeps it (Great; better would do too, but Great is
+# enough).
+# Variables:
+#   $grade (String) - the next letter ("SS"), data
+#   $fewer (Number) - how many of them it took
+#   $word (String) - that tier's word as the results show it ("Miss"), data
+#   $great (String) - the lowest tier that keeps the combo ("Great"), data
+#   $had (Number) - how many the play had in that tier
+results-ddi-next-fewer = { $grade }: { $fewer } { $word } made { $great } (you had { $had })
+
+# The line under the grade (see results-ddi-next-more): so many fewer
+# mines stepped on.
+# Variables:
+#   $grade (String) - the next letter ("SS"), data
+#   $fewer (Number) - how many fewer it took
+#   $had (Number) - how many the play stepped on
+results-ddi-next-mines = { $fewer ->
+    [one] { $grade }: { $fewer } fewer mine stepped on (you had { $had })
+   *[other] { $grade }: { $fewer } fewer mines stepped on (you had { $had })
+}
+
+# The line under the grade (see results-ddi-next-more) in a battle's
+# stage, where an attack's shocks count as mines: so many fewer mines or
+# shocks stepped on.
+# Variables:
+#   $grade (String) - the next letter ("SS"), data
+#   $fewer (Number) - how many fewer it took
+#   $had (Number) - how many the play stepped on
+results-ddi-next-mines-shocks = { $fewer ->
+    [one] { $grade }: { $fewer } fewer mine or shock stepped on (you had { $had })
+   *[other] { $grade }: { $fewer } fewer mines or shocks stepped on (you had { $had })
+}
+
+# The line under the grade (see results-ddi-next-more): so many fewer
+# long notes (holds and rolls) let go before their end. With advanced
+# options shown (.advanced) they are holds.
+# Variables:
+#   $grade (String) - the next letter ("SS"), data
+#   $fewer (Number) - how many fewer it took
+#   $had (Number) - how many the play let go
+results-ddi-next-dropped = { $fewer ->
+    [one] { $grade }: { $fewer } fewer long note let go (you had { $had })
+   *[other] { $grade }: { $fewer } fewer long notes let go (you had { $had })
+}
+    .advanced = { $fewer ->
+        [one] { $grade }: { $fewer } fewer hold let go (you had { $had })
+       *[other] { $grade }: { $fewer } fewer holds let go (you had { $had })
+    }
+
+# The line under the grade (see results-ddi-next-more), with stray presses
+# counted against the play on: so many fewer of them. With advanced
+# options shown (.advanced) they are called by the play's words for them.
+# Variables:
+#   $grade (String) - the next letter ("SS"), data
+#   $fewer (Number) - how many fewer it took
+#   $boo (String) - the play's word for one stray press that counted ("Boo"), data
+#   $boos (String) - the results' word for several ("Boos"), data
+#   $had (Number) - how many the play had
+results-ddi-next-boos = { $fewer ->
+    [one] { $grade }: { $fewer } fewer stray press (you had { $had })
+   *[other] { $grade }: { $fewer } fewer stray presses (you had { $had })
+}
+    .advanced = { $fewer ->
+        [one] { $grade }: { $fewer } fewer { $boo } (you had { $had })
+       *[other] { $grade }: { $fewer } fewer { $boos } (you had { $had })
+    }
+
+# The line under the grade (see results-ddi-next-more) on a play one step
+# below the top grade: every note in the best tier.
+# Variables:
+#   $grade (String) - the top grade's short name ("AD"), data
+#   $word (String) - the best tier's word as the results show it ("Absolute"), data
+#   $off (Number) - how many notes were not in it
+results-ddi-next-absolute = { $off ->
+    [one] { $grade }: every note { $word } ({ $off } was not)
+   *[other] { $grade }: every note { $word } ({ $off } were not)
+}
+
+# The line under the grade (see results-ddi-next-absolute) where the play
+# also let go of long notes, stepped on mines or made stray presses that
+# counted: every note in the best tier and none of those mistakes.
+# Variables:
+#   $grade (String) - the top grade's short name ("AD"), data
+#   $word (String) - the best tier's word as the results show it ("Absolute"), data
+#   $changes (Number) - how many notes, long notes, mines and stray presses would have to change
+results-ddi-next-absolute-all = { $grade }: all { $word }, no other mistake ({ $changes } to fix)
 
 # A line of the results' stats: the average of the hits' errors. With
 # advanced options shown (.advanced) its value is "−2.1 ms (σ 9.8)";

@@ -437,23 +437,85 @@ a 100-note chart otherwise all W0 is 96.60% accurate and reads 91.89%
 in the middle of the chart (S) and 96.74% at either end (SS), above the
 C its floor promises; on 300 notes 95.55% (SS), on 1,200 97.58% (SS).
 
-**What the next letter takes** (round U): under the grade the results
-say in one quiet line what the next letter up would have taken
-(`ddi::next_grade`, `ResultsData::next_grade`; both shells through
-`results_facts`): the play's W2s made W1 one at a time, then its W3s,
-everything else as played (they keep the combo, so the combo part
-stays), until the grade (the percent and the floors) reaches it: "SS:
-at least 247 Amazing or better (you had 180)", W1's word in the
-player's judgment words. Where that is not enough but the same
-judgments in one full combo would be, "S needs a full combo here";
-nothing else where nothing simple is true, nor at SSS or Absolute Dito
-(the next is every tap a W0), nor for a failed, quit or autoplayed
-play or another ruleset. Examples (300 notes, full combos unless
-said): 180 W1, 100 W2, 20 W3 is 91.00%, an S, and SS takes 247 W1 (67
-of the W2s); 270 W1, 10 W2, 20 W3 is 96.40%, an SS, and SSS takes 294
-(every W2 and 14 W3s); 285 W1, 10 W2 and five Misses in six runs is
-86.51%, an A: every hit W1 is still an A (87.11%), one run would be an S
-(94.30%), so the line says S needs a full combo.
+**What the next letter takes** (round U; since round GH, 2026-12-05,
+`next-hint-v1`): under the grade the results say in one quiet line the
+smallest step to the next letter up (`ddi_hint::next_hint`,
+`ResultsData::next_grade`; both shells through `results_facts`): of
+every kind of change below, the one that reaches it with the fewest
+notes changed, everything else as played. The kinds:
+
+- **More at a tier or better** (W2, W1, W0): notes below it that kept
+  the combo made that tier (a note that broke it made better would mend
+  the combo too: that is the full-combo kinds' step). "SS: 67 more
+  Amazing or better (you had 180)"; for W0 "S: 1 more Absolute (you had
+  2)".
+- **A full combo**: every note that broke the combo hit Great instead,
+  every mine stepped on left. "SS: a full combo (it broke 1 time)".
+- **A full combo and more at W2 or W1**, offered only where the full
+  combo alone does not reach the letter; its count the breaks and the
+  notes made better together. "SSS: a full combo and 1 more Glorious or
+  better" (without what the play had, to keep to one line on a phone).
+  The only combination: any other pair either
+  is never smaller than one of its parts or would need a search over
+  which breaks and which notes, which the words could not say exactly.
+- **Fewer of a tier that breaks the combo** (Miss, W5, W4), each made
+  Great (the least that keeps the combo, so better would do too). "S: 1
+  Miss made Great (you had 1)".
+- **Fewer mines stepped on** (in a battle's stage "mines or shocks"),
+  **fewer holds let go** (Basic: "long notes"), **fewer Boos** where
+  Boos count (Basic: "stray presses").
+- **Absolute Dito** from SSS: every note W0, every hold kept, no mine
+  and no Boo. "AD: every note Absolute (2 were not)"; where holds, mines
+  or Boos are in it too, "AD: all Absolute, no other mistake (3 to fix)".
+
+Each line fits one line of the results' column on a phone held upright
+(366 pixels at 13, the desktop's 400) at four-figure counts of notes in
+English at both levels and in Japanese, with either setting's judgment
+words (a test, `the_next_letters_lines_fit_one_line_on_a_phone`); in
+the pseudo-language `qps-ploc`, 40% longer by design, the longest line
+keeps all its words, only its padding cut at 1280×720 (pictures,
+`crates/desktop/tests/next_grade_offscreen.rs`).
+
+The floors are no kind of their own: every kind is graded by `grade`,
+floors included, so a step that clears a floor (on a short chart, where
+one Great is a sum of distances the floor reads) is counted as any other
+("S: 1 more Absolute" on four notes, two of them Great).
+
+**Exact**: a kind's count is the least n where the least favorable play
+its words allow reaches the letter, and n−1 does not. Least favorable:
+the notes made better are those just below the tier (W2, then W3; for
+W0 the W1s outside it first), each made exactly that tier; the notes
+made Great are made exactly Great; holds kept are those that lost the
+fewest units. Where the combo part depends on which breaks go (fewer
+Misses, mines, W5s or W4s), the least combo part over every choice of n
+breaks is found by a shortest path over the course of the combo
+(`least_combo`, in whole numbers, its work bounded by `SEARCH_WORK`,
+counts past the bound not offered). Each kind is monotone in n (points,
+the floor's distance and the least combo part never get worse with one
+more change), so the first n reached is the least. The engine's tests
+hold every hint to every way its words allow over many made-up plays
+(`ddi_hint::tests`, by brute force over the notes and the breaks),
+native and under WASI.
+
+**The choice** (`next-hint-v1`): the fewest notes changed; then fewer
+kinds of change (a full combo and more counts two); then a fixed order:
+Boos, holds let go, a full combo, mines, Misses, W5s, W4s, W2 or
+better, W1 or better, W0, the two combinations, Absolute Dito. On the
+same count the lower tier asked for comes first (it asks less of each
+note).
+
+**The course** (`Results::course`, `ddi_hint::Course`): the combo's
+runs in order, what broke each (a tier or a mine) and what each hold
+let go lost, which the player keeps as it scores and a replay of the
+log keeps the same; never kept with a play (the history keeps no
+`Results`), none under another ruleset or for a play staged with a
+combo given, and where it does not agree with the tally and the combo
+part (`ddi_hint::agrees`) there is no line. Under Charts: Adaptive the
+notes as judged count, the rungs together.
+
+Nothing where no change reaches the letter, nor at Absolute Dito, nor
+for a failed, quit or autoplayed play or another ruleset; a stage's
+results show it as the singleplayer results do.
 
 An autoplay or a CPU's play that would be Absolute Dito is
 **Absolute Bot**.
@@ -2084,13 +2146,15 @@ next letter's line are in their sections above, as they are now):
   `accuracy_of`; `DdiScoreView::accuracy` and `max` (a full combo's part
   of the notes shown, from `ScoreCtx::steps` at the start and at each
   step of the ladder), `with_max`; `GRADES` SSS 99, SS 95, S 89, A 75,
-  B 60, C 42; `next_grade` and `NextGrade`. `ScoreView::accuracy` for
+  B 60, C 42; `next_grade` and `NextGrade` (replaced by round GH's
+  `ddi_hint`). `ScoreView::accuracy` for
   what reads accuracy (the CPU tests and studies, `local_cpu`).
   `JUDGE_VERSION` 6. Life untouched (a test).
 - **Screens**: the results' Accuracy line (`results-ddi-accuracy`, ja
   精度, a draft) between Score or Percent and Combo score; the next
-  letter's line under the grade and the lamp (`results-ddi-next-hits`,
-  `results-ddi-next-full-combo`, drafts in Japanese); the HUD's percent,
+  letter's line under the grade and the lamp (then
+  `results-ddi-next-hits` and `results-ddi-next-full-combo`, drafts in
+  Japanese; round GH's lines, `results-ddi-next-*`, since); the HUD's percent,
   Options' preview, song select's lists, the plays list, the ghost's
   lead under the Percent display (now of the percent as shown), a
   stage's miniatures and Standings show the new percent.

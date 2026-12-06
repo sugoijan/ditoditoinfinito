@@ -204,6 +204,55 @@ fn combo_runs_to_great_and_breaks_on_mines() {
     assert_eq!(r.max_combo, 3);
 }
 
+/// The combo's course a play keeps for the next letter's hint
+/// (`rules::ddi_hint`, `next-hint-v1`): its runs, what broke them and what
+/// each hold let go lost, the same judged again from the log (`run`
+/// compares), agreeing with the tally and the combo part; none under
+/// another ruleset, nor for a play staged with a combo given.
+#[test]
+fn the_course_follows_the_combo_and_the_holds_let_go() {
+    use ddi_engine::rules::ddi_hint::{self, Breaker};
+    let mut notes = steady(6);
+    notes.push(mine(4.5, 0));
+    notes.push(hold(2.5, 3.5, 2));
+    notes.push(hold(7.0, 10.0, 3));
+    let s = song(notes);
+    let mut e = edges(&[
+        hit(1.0, 1),
+        hit(2.08, 1),
+        hit(3.12, 1),
+        hit(4.0, 1),
+        hit(4.5, 0),
+        hit(5.0, 1),
+        hit(6.0, 1),
+    ]);
+    // The first hold let go at once (its one unit lost), the second at
+    // 8.5 s (one of its three earned, two lost).
+    e.extend([(2.5, 2, true), (2.6, 2, false), (7.0, 3, true), (8.5, 3, false)]);
+    let (r, _) = run(&s, normal(), e.clone());
+    let c = r.course.clone().expect("a DDI play's course");
+    assert_eq!(c.runs, [3, 1, 3]);
+    assert_eq!(c.breaks, [Breaker::Tap(Judgement::W4), Breaker::Mine]);
+    assert_eq!(c.dropped, [1, 2]);
+    let v = r.score.ddi.unwrap();
+    assert!(ddi_hint::agrees(&v, &r.tally, &c));
+    assert_eq!(c.combo_part(), v.combo);
+    // Another ruleset: none.
+    let (r, _) = run(&s, ddi_engine::rules::presets::itg(), e);
+    assert_eq!(r.course, None);
+    // A play staged with a combo given: none; staged with none: kept.
+    let mut p = Player::new(&s, 0, normal(), PlayOptions::default());
+    p.start_staged(0.0, 3.0, &edges(&[hit(1.0, 1), hit(2.0, 1)]), 40);
+    p.update_at(100.0);
+    assert_eq!(p.results().course, None);
+    let mut p = Player::new(&s, 0, normal(), PlayOptions::default());
+    p.start_staged(0.0, 3.0, &edges(&[hit(1.0, 1), hit(2.0, 1)]), 0);
+    p.update_at(100.0);
+    let r = p.results();
+    let c = r.course.expect("kept");
+    assert!(ddi_hint::agrees(&r.score.ddi.unwrap(), &r.tally, &c));
+}
+
 /// The Boos of `edges` on `notes` with Boos on.
 fn boos(notes: Vec<Note>, e: &[[(f64, u8, bool); 2]]) -> u32 {
     run(&song(notes), with_boos(), edges(e)).0.tally.boo
@@ -914,6 +963,52 @@ fn bundled_charts_autoplay_to_absolute_dito() {
                 assert_eq!(v.absolute, 100 * v.most + i64::from(r.tally.w0), "{name}");
                 assert_eq!(v.combo, ddi::full_combo_points(r.max_combo), "{name}");
                 assert_eq!(v.score, 1_000_000 + v.absolute + v.combo, "{name}");
+                let c = r.course.expect("a course");
+                assert!(ddi_engine::rules::ddi_hint::agrees(&v, &r.tally, &c), "{name}");
+            }
+            // Played roughly (presses late or early by up to 0.15 s, every
+            // seventh left out, holds let go early): the combo's course
+            // follows it, agrees with the tally, is the same from the log
+            // (`run` compares) and its hint is one of the kinds weighed.
+            let rules = ddi(DdiOptions {
+                boos: true,
+                ..DdiOptions::default()
+            });
+            let probe = Player::new(&one, 0, rules.fresh(), PlayOptions::default());
+            let script = autoplay::script(probe.judge().notes(), 0.0);
+            let mut seed = 0x9e37_79b9_7f4a_7c15u64 ^ i as u64;
+            let mut next = || {
+                seed ^= seed << 13;
+                seed ^= seed >> 7;
+                seed ^= seed << 17;
+                seed
+            };
+            let mut rough = Vec::new();
+            let mut held: Vec<Option<f64>> = vec![None; 32];
+            for (k, (t, lane, pressed)) in autoplay::edges(script).into_iter().enumerate() {
+                let lane_i = usize::from(lane);
+                if pressed {
+                    if k % 7 == 3 {
+                        held[lane_i] = None;
+                        continue;
+                    }
+                    let at = t + ((next() % 301) as f64 - 150.0) / 1000.0;
+                    held[lane_i] = Some(at);
+                    rough.push((at.max(0.0), lane, true));
+                } else if let Some(down) = held[lane_i].take() {
+                    let up = if next() % 3 == 0 { down + 0.2 } else { t };
+                    rough.push((up.max(down + 0.01), lane, false));
+                }
+            }
+            let (r, _) = run(&one, rules, rough);
+            let name = format!("{} [{i}] rough", e.file_name().to_string_lossy());
+            let v = r.score.ddi.unwrap();
+            let c = r.course.clone().expect("a course");
+            assert!(ddi_engine::rules::ddi_hint::agrees(&v, &r.tally, &c), "{name}");
+            if let Some(h) = ddi_engine::rules::ddi_hint::next_hint(&v, &r.tally, &c) {
+                let all = ddi_engine::rules::ddi_hint::candidates(&v, &r.tally, &c);
+                assert!(all.contains(&h), "{name}: {h:?}");
+                assert!(all.iter().all(|o| o.change.key() >= h.change.key()), "{name}");
             }
             charts += 1;
         }

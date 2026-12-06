@@ -47,8 +47,33 @@ results-ddi-score = スコア
 results-ddi-percent = パーセント
 results-ddi-combo = コンボスコア
 results-ddi-accuracy = 精度
-results-ddi-next-hits = { $grade }：{ $word }以上が{ $needed }回必要（今回は{ $had }回）
-results-ddi-next-full-combo = { $grade }にはフルコンボが必要です
+results-ddi-next-more = { $grade }：{ $word }以上があと{ $more }回必要（今回は{ $had }回）
+results-ddi-next-more-top = { $grade }：{ $word }があと{ $more }回必要（今回は{ $had }回）
+results-ddi-next-full-combo = { $breaks ->
+   *[other] { $grade }：フルコンボが必要（コンボが{ $breaks }回途切れた）
+}
+results-ddi-next-full-combo-and = { $grade }：フルコンボと、{ $word }以上があと{ $more }回必要
+results-ddi-next-fewer = { $grade }：{ $word }{ $fewer }回を{ $great }に（今回は{ $had }回）
+results-ddi-next-mines = { $fewer ->
+   *[other] { $grade }：踏んだ地雷をあと{ $fewer }個減らす（今回は{ $had }個）
+}
+results-ddi-next-mines-shocks = { $fewer ->
+   *[other] { $grade }：踏んだ地雷とショックを{ $fewer }個減らす（今回は{ $had }個）
+}
+results-ddi-next-dropped = { $fewer ->
+   *[other] { $grade }：離した長押しをあと{ $fewer }回減らす（今回は{ $had }回）
+}
+    .advanced = { $fewer ->
+       *[other] { $grade }：離したホールドをあと{ $fewer }回減らす（今回は{ $had }回）
+    }
+results-ddi-next-boos = { $fewer ->
+   *[other] { $grade }：空打ちをあと{ $fewer }回減らす（今回は{ $had }回）
+}
+    .advanced = { $grade }：{ $boo }をあと{ $fewer }回減らす（今回は{ $had }回）
+results-ddi-next-absolute = { $off ->
+   *[other] { $grade }：全ノーツを{ $word }に（あと{ $off }ノーツ）
+}
+results-ddi-next-absolute-all = { $grade }：全ノーツを{ $word }、失敗なし（あと{ $changes }か所）
 
 results-mean-offset = 平均のタイミング
     .advanced = 平均のずれ

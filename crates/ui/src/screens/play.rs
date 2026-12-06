@@ -754,27 +754,72 @@ pub fn ddi_stats(r: &Results, percent: bool) -> Vec<(String, String)> {
 }
 
 /// The quiet line under a DDI play's grade: what the next letter up would
-/// have taken ([`ddi_engine::rules::ddi::next_grade`]), in hits W1 or
-/// better named by W1's word as the results show it (`names`, in the
-/// player's judgment words), or that it needs a full combo. None for
-/// another ruleset, a failed, quit or autoplayed play, SSS and Absolute
-/// Dito, and where nothing simple is true.
+/// have taken ([`ddi_engine::rules::ddi_hint::next_hint`], `next-hint-v1`:
+/// of every kind of change, the one with the fewest notes changed), a
+/// message a kind, the judgment words as the results show them (`names`,
+/// in the player's judgment words). None for another ruleset, a failed,
+/// quit or autoplayed play, Absolute Dito, a play without its combo's
+/// course (staged with a combo given) and where no change reaches it.
 pub fn ddi_next_grade(r: &Results, names: &JudgeNames, autoplay: bool) -> Option<String> {
-    use ddi_engine::rules::ddi::{NextGrade, next_grade};
+    use ddi_engine::rules::ddi_hint::{Aim, Change, next_hint};
     let d = r.score.ddi.as_ref()?;
     if r.failed || r.quit || autoplay || r.ddi.is_none() {
         return None;
     }
-    Some(match next_grade(d, &r.tally)? {
-        NextGrade::Hits { grade, needed, had } => rm::ddi_next_hits(
-            UiText::data(grade),
-            needed,
-            UiText::data(names.name(Judgement::W1)),
+    let hint = next_hint(d, &r.tally, r.course.as_ref()?)?;
+    let grade = || UiText::data(crate::state::history::list_grade(hint.grade));
+    let w0 = names
+        .w0
+        .as_ref()
+        .map_or(ddi_engine::rules::ddi::W0_WORD, |(inside, _)| inside.as_str());
+    let word = |aim: Aim| {
+        UiText::data(match aim {
+            Aim::W0 => w0,
+            Aim::W1 => names.name(Judgement::W1),
+            Aim::W2 => names.name(Judgement::W2),
+        })
+    };
+    let line = match hint.change {
+        Change::Better { aim: Aim::W0, more, had } => {
+            rm::ddi_next_more_top(grade(), more, word(Aim::W0), had)
+        }
+        Change::Better { aim, more, had } => rm::ddi_next_more(grade(), more, word(aim), had),
+        Change::FullCombo { breaks } => rm::ddi_next_full_combo(grade(), breaks),
+        Change::FullComboAnd { aim, more, .. } => {
+            rm::ddi_next_full_combo_and(grade(), more, word(aim))
+        }
+        Change::Fewer { tier, fewer, had } => rm::ddi_next_fewer(
+            grade(),
+            fewer,
+            UiText::data(names.name(tier)),
+            UiText::data(names.name(Judgement::W3)),
             had,
-        )
-        .into(),
-        NextGrade::FullCombo { grade } => rm::ddi_next_full_combo(UiText::data(grade)).into(),
-    })
+        ),
+        // In a battle's stage its shocks count as mines.
+        Change::Mines { fewer, had } if r.battle_mines.is_some() => {
+            rm::ddi_next_mines_shocks(grade(), fewer, had)
+        }
+        Change::Mines { fewer, had } => rm::ddi_next_mines(grade(), fewer, had),
+        Change::Dropped { fewer, had } => rm::ddi_next_dropped(grade(), fewer, had),
+        Change::Boos { fewer, had } => rm::ddi_next_boos(
+            grade(),
+            fewer,
+            UiText::data(names.boo.as_deref().unwrap_or(ddi_engine::rules::ddi::BOO_WORD)),
+            ddi_l10n::judgments::word(ddi_l10n::judgments::Word::Boos)
+                .unwrap_or_else(|| UiText::data(ddi_engine::rules::ddi::BOOS_WORD)),
+            had,
+        ),
+        Change::Absolute {
+            taps,
+            dropped: 0,
+            mines: 0,
+            boos: 0,
+        } => rm::ddi_next_absolute(grade(), word(Aim::W0), taps),
+        Change::Absolute { .. } => {
+            rm::ddi_next_absolute_all(grade(), word(Aim::W0), hint.change.notes())
+        }
+    };
+    Some(line.into())
 }
 
 /// An FFR play's total score and raw goods, as R^3's results show them
@@ -1099,6 +1144,7 @@ mod tests {
             battle_mines: None,
             ddi: None,
             steps: Vec::new(),
+            course: None,
         }
     }
 
@@ -1259,14 +1305,25 @@ mod tests {
             lamp: Lamp::FullCombo,
             sides: [[0, 0]; 6],
         });
+        // The combo's course: one run of 300, a hold let go of one unit
+        // (and no mine, which would have broken it).
+        r.tally.mine_hit = 0;
+        let mut course = ddi_engine::rules::ddi_hint::Course::new();
+        (0..300).for_each(|_| course.continued());
+        course.let_go(1);
+        r.course = Some(course);
         let d = results_data(&info(&r, &rules, &layout));
         let stat = |label: &str| d.stats.iter().find(|(l, _)| l == label).map(|(_, v)| v.as_str());
         assert_eq!(stat("Percent"), Some("91.00%"));
         assert_eq!(stat("Accuracy"), Some("90.00%"));
         assert_eq!(
             d.next_grade.as_deref(),
-            Some("SS: at least 247 Amazing or better (you had 180)")
+            Some("SS: 67 more Amazing or better (you had 180)")
         );
+        // Without its course (a play staged with a combo given): none.
+        let mut staged = r.clone();
+        staged.course = None;
+        assert_eq!(results_data(&info(&staged, &rules, &layout)).next_grade, None);
         for (failed, quit, auto) in [(true, false, false), (false, true, false), (false, false, true)] {
             let mut r = r.clone();
             r.failed = failed;
@@ -1275,6 +1332,244 @@ mod tests {
             i.autoplay = auto;
             assert_eq!(results_data(&i).next_grade, None);
         }
+    }
+
+    /// A DDI play made up from `spec`, every part of its results as the
+    /// engine would make them: words of notes (`A` an Absolute, `1` an
+    /// Amazing outside it, `2` to `5` the tiers below, `M` a miss), `x` a
+    /// mine stepped on, `d` a hold let go (its one unit lost; `d3` its
+    /// three), `h` a hold
+    /// kept (one unit), `b` a Boo; `*n` repeats a word.
+    fn ddi_play(spec: &str) -> Results {
+        use ddi_engine::rules::ddi::{self, DdiResult, DdiScoreView, Lamp};
+        use ddi_engine::rules::ddi_hint::{Breaker, Course};
+        let mut r = results([0; 6]);
+        let mut t = Tally::default();
+        let mut course = Course::new();
+        let (mut points, mut units) = (0i64, 0i64);
+        for word in spec.split_whitespace() {
+            let (what, n) = word.split_once('*').map_or((word, 1), |(w, n)| (w, n.parse().unwrap()));
+            for _ in 0..n {
+                let c = what.chars().next().unwrap();
+                let tier = match c {
+                    'A' | '1' => Some(Judgement::W1),
+                    '2' => Some(Judgement::W2),
+                    '3' => Some(Judgement::W3),
+                    '4' => Some(Judgement::W4),
+                    '5' => Some(Judgement::W5),
+                    'M' => Some(Judgement::Miss),
+                    _ => None,
+                };
+                if let Some(j) = tier {
+                    t.taps[j.index()] += 1;
+                    t.w0 += u32::from(c == 'A');
+                    points += ddi::TAP_POINTS[j.index()];
+                    if j <= Judgement::W3 {
+                        course.continued();
+                    } else {
+                        course.broke(Breaker::Tap(j));
+                    }
+                    continue;
+                }
+                match c {
+                    'x' => {
+                        t.mine_hit += 1;
+                        points += ddi::MINE_POINTS;
+                        course.broke(Breaker::Mine);
+                    }
+                    'd' => {
+                        let lost = what[1..].parse().unwrap_or(1);
+                        t.let_go += 1;
+                        units += i64::from(lost);
+                        course.let_go(lost);
+                    }
+                    'h' => {
+                        t.held += 1;
+                        t.hold_units += 1;
+                        units += 1;
+                        points += ddi::UNIT_POINTS;
+                    }
+                    'b' => {
+                        t.boo += 1;
+                        points += ddi::BOO_POINTS;
+                    }
+                    _ => panic!("{c}"),
+                }
+            }
+        }
+        let taps = t.total_taps();
+        let view = DdiScoreView::of(points, 50 * (i64::from(taps) + units), t.w0)
+            .with_max(ddi::full_combo_points(taps))
+            .with_combo(course.combo_part());
+        r.tally = t;
+        r.score = ScoreView {
+            percent: Some(view.fraction()),
+            ddi: Some(view),
+            ..ScoreView::default()
+        };
+        r.grade = ddi::grade(&r.score, &t, false).into();
+        r.ddi = Some(DdiResult {
+            lamp: Lamp::of(&t, false, 0),
+            sides: [[0, 0]; 6],
+        });
+        r.course = Some(course);
+        r
+    }
+
+    /// The line under the grade a kind of step each (`next-hint-v1`), in
+    /// English at both levels and in Japanese, the judgment words as the
+    /// player's setting shows them; a battle's stage names shocks with
+    /// its mines.
+    #[test]
+    fn the_next_letter_says_the_smallest_step_in_words() {
+        use ddi_engine::rules::ddi::{self, DdiOptions};
+        ddi_platform::storage::install(std::rc::Rc::new(
+            ddi_platform::storage::MemoryStore::default(),
+        ));
+        let layout = single();
+        let rules = ddi::ruleset(&DdiOptions::default());
+        let boos = ddi::ruleset(&DdiOptions {
+            boos: true,
+            ..DdiOptions::default()
+        });
+        let line = |spec: &str, rules: &Ruleset| {
+            results_data(&info(&ddi_play(spec), rules, &layout)).next_grade
+        };
+        ddi_l10n::set_advanced(false);
+        // Each kind where it is the smallest step (the engine's own
+        // examples, `rules::ddi_hint`'s tests).
+        let cases = [
+            ("A*40 1 2 A*40", "AD: every note Absolute (2 were not)"),
+            ("A*91 d A*26", "AD: all Absolute, no other mistake (1 to fix)"),
+            ("A*114 3 4 1 h 3", "SSS: a full combo and 1 more Glorious or better"),
+            ("A*13 h 4 h A*51 2*49 3 1", "SS: a full combo and 22 more Amazing or better"),
+            ("1 A*51 5 A*67", "SS: a full combo (it broke 1 time)"),
+            ("A*88 x x A*30", "SS: 1 fewer mine stepped on (you had 2)"),
+            ("A*15 d A*83 d A*16", "SSS: 1 fewer long note let go (you had 2)"),
+            ("4 A*49 M A*52 1 d d3 2*10", "S: 1 Miss made Great (you had 1)"),
+            ("x 4 A*71 4 A*48 x", "SS: 2 Good made Great (you had 2)"),
+            ("2 2 A*84 3*14 A*26", "SS: 2 more Glorious or better (you had 112)"),
+            ("A*24 2 A*86 d 3*6", "SSS: 7 more Amazing or better (you had 110)"),
+            ("3 A A 3", "S: 1 more Absolute (you had 2)"),
+        ];
+        for (spec, want) in cases {
+            assert_eq!(line(spec, &rules).as_deref(), Some(want), "{spec}");
+        }
+        let stray = "h A*116 5 h b";
+        assert_eq!(
+            line(stray, &boos).as_deref(),
+            Some("SSS: 1 fewer stray press (you had 1)")
+        );
+        // In a battle's stage the mines are mines or shocks.
+        let mut shocked = ddi_play("A*88 x x A*30");
+        shocked.battle_mines = Some(ddi_engine::player::BattleMines { hit: 1, avoided: 3 });
+        assert_eq!(
+            results_data(&info(&shocked, &rules, &layout)).next_grade.as_deref(),
+            Some("SS: 1 fewer mine or shock stepped on (you had 2)")
+        );
+        // Advanced: the genre's words.
+        ddi_l10n::set_advanced(true);
+        assert_eq!(
+            line(stray, &boos).as_deref(),
+            Some("SSS: 1 fewer Boo (you had 1)")
+        );
+        assert_eq!(
+            line("A*15 d A*83 d A*16", &rules).as_deref(),
+            Some("SSS: 1 fewer hold let go (you had 2)")
+        );
+        // Japanese (at the Basic level), with the judgment words in English (the default) and
+        // then in the menus' language.
+        use ddi_l10n::judgments::{Words, set_words};
+        set_words(Words::English);
+        ddi_l10n::force("ja");
+        assert_eq!(
+            line("1 A*51 5 A*67", &rules).as_deref(),
+            Some("SS：フルコンボが必要（コンボが1回途切れた）")
+        );
+        assert_eq!(
+            line("A*24 2 A*86 d 3*6", &rules).as_deref(),
+            Some("SSS：Amazing以上があと7回必要（今回は110回）")
+        );
+        set_words(Words::Game);
+        assert_eq!(
+            line("A*24 2 A*86 d 3*6", &rules).as_deref(),
+            Some("SSS：アメージング以上があと7回必要（今回は110回）")
+        );
+        ddi_l10n::set_advanced(false);
+        assert_eq!(
+            line("A*15 d A*83 d A*16", &rules).as_deref(),
+            Some("SSS：離した長押しをあと1回減らす（今回は2回）")
+        );
+        ddi_l10n::set_advanced(true);
+        ddi_l10n::unforce();
+        ddi_l10n::choose(Some("en"));
+    }
+
+    /// Each of the next letter's lines fits its one line on a phone held
+    /// upright (the results' column there is 366 pixels at 13: the
+    /// narrowest it is drawn, the desktop's 400) at four-figure counts of
+    /// notes and three-figure counts of breaks, mines, holds and Boos,
+    /// the longest judgment words of each setting, in English at both
+    /// levels and in Japanese.
+    #[test]
+    fn the_next_letters_lines_fit_one_line_on_a_phone() {
+        use ddi_l10n::UiText as T;
+        use ddi_l10n::judgments::{Words, set_words};
+        let (n, m) = (1234, 999);
+        let longest = |words: &[&str]| {
+            words
+                .iter()
+                .copied()
+                .max_by(|a, b| crate::look::mono_width(a, 13.0).total_cmp(&crate::look::mono_width(b, 13.0)))
+                .unwrap()
+                .to_string()
+        };
+        let mut widest = (0.0f32, String::new());
+        for (lang, words) in [("en", Words::English), ("en", Words::In(ddi_l10n::find("ja").unwrap())), ("ja", Words::Game)] {
+            ddi_l10n::force(lang);
+            set_words(words);
+            let rules = ddi_engine::rules::ddi::ruleset(&Default::default());
+            let names = shown_names(&rules.names);
+            let w0 = names.w0.as_ref().map_or(ddi_engine::rules::ddi::W0_WORD, |(inside, _)| inside.as_str());
+            let word = w0.to_string();
+            let aim = longest(&[names.name(Judgement::W1), names.name(Judgement::W2)]);
+            let breaking = longest(&[
+                names.name(Judgement::W4),
+                names.name(Judgement::W5),
+                names.name(Judgement::Miss),
+            ]);
+            let great = names.name(Judgement::W3).to_string();
+            for advanced in [false, true] {
+                ddi_l10n::set_advanced(advanced);
+                let grade = || T::data("SSS");
+                let lines = [
+                    rm::ddi_next_more(grade(), n, T::data(&aim), n),
+                    rm::ddi_next_more_top(grade(), n, T::data(&word), n),
+                    rm::ddi_next_full_combo(grade(), n),
+                    rm::ddi_next_full_combo_and(grade(), n, T::data(&aim)),
+                    rm::ddi_next_fewer(grade(), m, T::data(&breaking), T::data(&great), m),
+                    rm::ddi_next_mines(grade(), m, m),
+                    rm::ddi_next_mines_shocks(grade(), m, m),
+                    rm::ddi_next_dropped(grade(), m, m),
+                    rm::ddi_next_boos(grade(), m, T::data("Boo"), T::data("Boos"), m),
+                    rm::ddi_next_absolute(T::data("AD"), T::data(&word), n),
+                    rm::ddi_next_absolute_all(T::data("AD"), T::data(&word), n),
+                ];
+                for line in lines {
+                    let line = line.to_string();
+                    let w = crate::look::mono_width(&line, 13.0);
+                    if w > widest.0 {
+                        widest = (w, line.clone());
+                    }
+                    assert!(w <= 366.0, "{w}: {line}");
+                }
+            }
+        }
+        println!("widest {widest:?}");
+        set_words(Words::Game);
+        ddi_l10n::set_advanced(true);
+        ddi_l10n::unforce();
+        ddi_l10n::choose(Some("en"));
     }
 
     /// The results' counted score, the text it shows on its way and the

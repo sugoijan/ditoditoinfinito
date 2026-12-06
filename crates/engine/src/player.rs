@@ -19,6 +19,7 @@ use crate::input::InputEvent;
 use crate::judge::{Judge, JudgeEvent, JudgeEventKind, JudgedNote, NoteState};
 use crate::ladder::{ADAPTIVE, AdaptiveRule, Step};
 use crate::rules::ddi::{self, DdiResult, Lamp};
+use crate::rules::ddi_hint::{Breaker, Course};
 use crate::rules::ddr::{DdrClear, flare_points};
 use crate::rules::ffr::FfrResult;
 use crate::rules::{
@@ -185,6 +186,13 @@ pub struct Results {
     /// (`crate::ladder`), in order; none in every play without a ladder.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub steps: Vec<Step>,
+    /// Under DDI's rules, the combo as it ran and the holds let go: what
+    /// the next letter's hint reads (`rules::ddi_hint`, `next-hint-v1`).
+    /// Worked out as the play is scored, the same from its log; never
+    /// kept with a play. `None` under the other rules, for a play staged
+    /// with a combo given, and in [`Player::results_brief`].
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub course: Option<Course>,
 }
 
 /// A play's battle shocks ([`Results::battle_mines`]).
@@ -257,6 +265,10 @@ pub struct Player {
     slow: u32,
     /// Early and late hits per tier ([`DdiResult::sides`]).
     sides: [[u32; 2]; 6],
+    /// Under DDI, the combo as it ran and the holds let go
+    /// ([`Results::course`]); `None` elsewhere, and once a combo is given
+    /// rather than played (a staged play).
+    course: Option<Course>,
     delta_sum: f64,
     delta_sq_sum: f64,
     delta_count: u32,
@@ -518,6 +530,7 @@ impl Player {
             fast: 0,
             slow: 0,
             sides: [[0; 2]; 6],
+            course: None,
             delta_sum: 0.0,
             delta_sq_sum: 0.0,
             delta_count: 0,
@@ -598,6 +611,7 @@ impl Player {
         self.ruleset.score.begin(&self.ctx);
         self.ruleset.gauge.begin(&self.ctx);
         self.timeline.clear();
+        self.course = self.ruleset.is_ddi().then(Course::new);
         self.life = vec![(self.song_offset, self.ruleset.gauge.life())];
         self.scores.clear();
     }
@@ -679,6 +693,11 @@ impl Player {
         self.song_offset = song_offset;
         self.log.start = song_offset;
         if !self.failed {
+            // A combo given is no combo played: the next letter's hint
+            // has no course to read.
+            if combo > self.combo {
+                self.course = None;
+            }
             self.combo = self.combo.max(combo);
             self.max_combo = self.max_combo.max(self.combo);
             self.ctx.combo = self.combo;
@@ -2098,15 +2117,22 @@ impl Player {
             _ => None,
         };
         let w0 = is_w0 == Some(true);
-        // DDI: the units a hold earned, by its outcome (`rules::ddi`).
+        // DDI: the units a hold earned, by its outcome (`rules::ddi`), and
+        // those one let go lost.
+        let mut lost = None;
         self.ctx.units = match (ev.kind, ev.note_index.and_then(|i| self.judge.note(i))) {
             (JudgeEventKind::Held | JudgeEventKind::LetGo, Some(n)) if self.ruleset.is_ddi() => {
                 let dropped = (ev.kind == JudgeEventKind::LetGo).then_some(ev.song_time);
-                ddi::units_earned(n.seconds, n.end_seconds, dropped)
+                let earned = ddi::units_earned(n.seconds, n.end_seconds, dropped);
+                if dropped.is_some() {
+                    lost = Some(ddi::hold_units(n.end_seconds - n.seconds) - earned);
+                }
+                earned
             }
             _ => 0,
         };
         self.tally.hold_units += self.ctx.units;
+        let combo_before = self.combo;
         match ev.kind {
             JudgeEventKind::Tap(j, _) => {
                 if combo.neutral == Some(j) {
@@ -2163,6 +2189,7 @@ impl Player {
             }
         }
         self.max_combo = self.max_combo.max(self.combo);
+        self.follow_course(ev, combo_before, lost);
         self.tally.record_times(&ev.kind, times);
         if w0 {
             self.tally.w0 += times;
@@ -2192,6 +2219,39 @@ impl Player {
                 },
                 ev.song_time,
             ));
+        }
+    }
+
+    /// [`Player::course`] after a scored event under DDI (`combo_before`
+    /// the combo before it, `lost` the units a hold let go lost): a note
+    /// in combo, a break, a hold let go. Anything else the course does not
+    /// know, or a combo that does not follow it, leaves no course (no
+    /// hint is then made of it).
+    fn follow_course(&mut self, ev: &JudgeEvent, combo_before: u32, lost: Option<u32>) {
+        let Some(course) = &mut self.course else {
+            return;
+        };
+        let known = match ev.kind {
+            JudgeEventKind::Tap(j, _)
+                if self.combo == combo_before + 1 && j <= self.ruleset.combo.continue_min =>
+            {
+                course.continued();
+                true
+            }
+            JudgeEventKind::Tap(j, _) if self.combo == 0 && j > self.ruleset.combo.continue_min => {
+                course.broke(Breaker::Tap(j));
+                true
+            }
+            JudgeEventKind::HitMine if self.combo == 0 => {
+                course.broke(Breaker::Mine);
+                true
+            }
+            JudgeEventKind::LetGo => lost.map(|l| course.let_go(l)).is_some(),
+            JudgeEventKind::Held | JudgeEventKind::Boo => true,
+            _ => false,
+        };
+        if !known || course.combo() != self.combo {
+            self.course = None;
         }
     }
 
@@ -2519,6 +2579,7 @@ impl Player {
     pub fn results(&self) -> Results {
         let mut r = self.results_brief();
         r.timeline = self.timeline.clone();
+        r.course = self.course.clone();
         r.life = self.life.iter().map(|&(at, life)| [at as f32, life]).collect();
         r
     }
@@ -2589,6 +2650,7 @@ impl Player {
                 sides: self.sides,
             }),
             steps: self.steps.clone(),
+            course: None,
         }
     }
 

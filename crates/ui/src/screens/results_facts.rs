@@ -212,6 +212,7 @@ mod tests {
             battle_mines: None,
             ddi: None,
             steps: Vec::new(),
+            course: None,
         }
     }
 
