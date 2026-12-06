@@ -1925,7 +1925,7 @@ Rust and the browser are implementation details, not advertised features.
   1,201–3,200 notes Stream also checks chart patterns and the sensitivity of
   the shared numeric display in `ddi_rating::radar`. Stamina in that band checks
   the same display over ±0.25 chart levels and ±2 signed Accuracy points. At 1,201–3,200 notes
-  `ddi_rating::technical` computes the displayed-level Chordjack, Technical and qualified Evasion costs in the
+  `ddi_rating::technical` computes the displayed-level JackSpeed, Chordjack, Technical and qualified Evasion costs in the
   ratings job, cached with the profile by chart digest. Evasion qualifies below 0.20 playable mines
   per head, or from 0.25 through 1.00 at an exact 19. Mine-free charts show it as inactive. In that band Jumpstream
   requires a two-head row. It corrects the matched cost through 1 Accuracy pp

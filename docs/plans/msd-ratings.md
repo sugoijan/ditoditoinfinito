@@ -492,7 +492,7 @@ count and the scalar's full-precision eligibility decision.
 |---|---|
 | Up to 900, or through 1,200 without playable mines | All eight |
 | 901–1,200 with playable mines | None |
-| 1,201–3,200 | Evasion on the mine densities below, Chordjack, Technical, Handstream, Stamina where its display-sensitivity check passes, Stream where its pattern and display-sensitivity checks pass, and Jumpstream with a two-head row and either raw cost ≤1 Accuracy pp or a full-precision scalar of at least 16 |
+| 1,201–3,200 | Evasion on the mine densities below, JackSpeed, Chordjack, Technical, Handstream, Stamina where its display-sensitivity check passes, Stream where its pattern and display-sensitivity checks pass, and Jumpstream with a two-head row and either raw cost ≤1 Accuracy pp or a full-precision scalar of at least 16 |
 | 3,201–4,800 | Stream, Handstream, Stamina |
 | 4,801–8,000 with an exact 19.0 | Stream, Jumpstream, Handstream, Stamina, JackSpeed |
 
@@ -521,8 +521,8 @@ For Technical at 1,201–3,200 notes, the ratings worker computes the expected
 raw Accuracy difference between balanced play and Technical weakened to 0.75
 at the chart’s estimated level. It accounts for head assignment, mine locks
 and long-note credit. The three calibrated costs are averaged before the
-usual radar rounding. Chordjack shares that balanced calculation, weakens Chordjack alone
-to 0.75, and sums the resulting raw score-component losses.
+usual radar rounding. JackSpeed and Chordjack share that balanced calculation. Each weakens
+its own skill to 0.75 and sums the resulting raw score-component losses.
 Evasion shares the same balanced play. It weakens Evasion alone to 0.75,
 accounting for deliberate mine hits, held keys and the heads lost to a lane lock.
 It qualifies below 0.20 playable mines per playable head, and from 0.25 through

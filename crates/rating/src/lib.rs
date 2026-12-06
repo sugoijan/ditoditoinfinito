@@ -61,6 +61,9 @@ pub struct MatchedSpokes {
     /// Signed display cost for a qualified 1,201–3,200-note Jumpstream spoke.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub jumpstream_cost_pp: Option<f64>,
+    /// Signed JackSpeed cost when weakening JackSpeed alone at the displayed level.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub jackspeed_cost_pp: Option<f64>,
     /// Signed Chordjack cost when weakening Chordjack alone at the displayed level.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub chordjack_cost_pp: Option<f64>,
@@ -80,6 +83,7 @@ impl MatchedSpokes {
         means: &[[f64; 9]; 10],
     ) -> Self {
         let mut jumpstream_cost_pp = None;
+        let mut jackspeed_cost_pp = None;
         let mut chordjack_cost_pp = None;
         let mut technical_cost_pp = None;
         let mut evasion_cost_pp = None;
@@ -97,14 +101,20 @@ impl MatchedSpokes {
                 let evasion = opportunity[7]
                     && (mines_per_head < 0.20
                         || (decimal == 19. && (0.25..=1.).contains(&mines_per_head)));
-                [chordjack_cost_pp, technical_cost_pp, evasion_cost_pp] = technical::display_costs(
+                [
+                    jackspeed_cost_pp,
+                    chordjack_cost_pp,
+                    technical_cost_pp,
+                    evasion_cost_pp,
+                ] = technical::display_costs(
                     chart,
                     decimal,
-                    [opportunity[5], opportunity[6], evasion],
+                    [opportunity[4], opportunity[5], opportunity[6], evasion],
                 );
                 (u8::from(evasion_cost_pp.is_some()) << 7)
                     | (u8::from(technical_cost_pp.is_some()) << 6)
                     | (u8::from(chordjack_cost_pp.is_some()) << 5)
+                    | (u8::from(jackspeed_cost_pp.is_some()) << 4)
                     | (u8::from(stamina) << 3)
                     | 0b0000_0100
                     | (u8::from(jumpstream_cost_pp.is_some()) << 1)
@@ -124,6 +134,7 @@ impl MatchedSpokes {
             numeric: validated & !inactive,
             inactive,
             jumpstream_cost_pp,
+            jackspeed_cost_pp,
             chordjack_cost_pp,
             technical_cost_pp,
             evasion_cost_pp,
@@ -496,11 +507,22 @@ mod tests {
         let chart = features::extract(&song, 0).unwrap();
         // Independently recorded with the qualified reference, at a fractional
         // ability (both adjacent levels needed) and the upper plateau.
-        for (decimal, technical, evasion) in [
-            (17.37, 2.924199507873387, 2.9713698762280427),
-            (19., 2.3965194803164795, 1.2126272335377495),
+        for (decimal, jack, technical, evasion) in [
+            (
+                17.37,
+                2.07030734264083,
+                2.924199507873387,
+                2.9713698762280427,
+            ),
+            (
+                19.,
+                3.583873665408298,
+                2.3965194803164795,
+                1.2126272335377495,
+            ),
         ] {
-            let [c, t, e] = technical::display_costs(&chart, decimal, [true; 3]);
+            let [j, c, t, e] = technical::display_costs(&chart, decimal, [true; 4]);
+            assert!((j.unwrap() - jack).abs() < 1e-8);
             assert_eq!(c, Some(0.));
             assert!((t.unwrap() - technical).abs() < 1e-8);
             assert!((e.unwrap() - evasion).abs() < 1e-8);
@@ -510,6 +532,7 @@ mod tests {
         let stored =
             ChartEstimate::from_rating_json(&serde_json::to_string(&estimate).unwrap()).unwrap();
         for (axis, cost) in [
+            (4, matched.jackspeed_cost_pp),
             (5, matched.chordjack_cost_pp),
             (6, matched.technical_cost_pp),
             (7, matched.evasion_cost_pp),
@@ -526,8 +549,8 @@ mod tests {
         use ddi_library::manifest::{ChartEstimate, ProfileSpoke};
         for (notes, numeric) in [
             (1200, 255),
-            (1201, 110),
-            (3200, 110),
+            (1201, 126),
+            (3200, 126),
             (3201, 13),
             (4800, 13),
             (4801, 31),

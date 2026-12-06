@@ -1,4 +1,4 @@
-//! Expected Chordjack, Technical and Evasion costs at the chart's displayed level.
+//! Expected JackSpeed, Chordjack, Technical and Evasion costs at the chart's displayed level.
 //! Propagate the frozen timing laws through per-lane head assignment and mine locks.
 use super::{features::Chart, prior::erf};
 use ddi_engine::cpu::HOLD_MODEL_V1 as HOLD;
@@ -692,10 +692,10 @@ fn compress_wall(ms: &mut Vec<f64>) -> Vec<usize> {
     *ms = reps;
     counts
 }
-/// Signed Chordjack, Technical and Evasion costs, respectively, relative to the same balanced play.
-pub(super) fn display_costs(chart: &Chart, decimal: f64, requested: [bool; 3]) -> [Option<f64>; 3] {
-    if requested == [false; 3] {
-        return [None; 3];
+/// Signed JackSpeed, Chordjack, Technical and Evasion costs, respectively, relative to the same balanced play.
+pub(super) fn display_costs(chart: &Chart, decimal: f64, requested: [bool; 4]) -> [Option<f64>; 4] {
+    if requested == [false; 4] {
+        return [None; 4];
     }
     let mut g = Geometry {
         notes: Vec::new(),
@@ -735,9 +735,9 @@ pub(super) fn display_costs(chart: &Chart, decimal: f64, requested: [bool; 3]) -
         let mut play =
             |skills: &Skills| estimate(&g, level, skills, &meta, &counts, &plans, &mut grids);
         let Some(balanced) = play(&Skills::default()) else {
-            return [None; 3];
+            return [None; 4];
         };
-        for (axis, total) in [5, 6, 7].into_iter().zip(&mut totals) {
+        for (axis, total) in [4, 5, 6, 7].into_iter().zip(&mut totals) {
             let Some(parts) = total else { continue };
             let mut strengths = [1.; 8];
             strengths[axis] = 0.75;
@@ -758,8 +758,9 @@ pub(super) fn display_costs(chart: &Chart, decimal: f64, requested: [bool; 3]) -
             }
         }
     }
-    let [chordjack, technical, evasion] = totals;
+    let [jackspeed, chordjack, technical, evasion] = totals;
     [
+        jackspeed.map(|parts| parts.iter().sum::<f64>()),
         chordjack.map(|parts| parts.iter().sum::<f64>()),
         technical.map(|parts| calibrated_cost(parts, decimal)),
         evasion.map(|parts| parts.iter().sum::<f64>()),
