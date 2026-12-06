@@ -99,16 +99,21 @@ fn the_music_volume_on_the_prompt_and_beside_the_quit_button() {
     frame(&mut shell);
     if !draws.drawn() {
         shell.play.feed.borrow_mut().volume_at = Some(ddi_shell::play_volume::VolumeAt {
-            button: [250.0, 82.0, 22.0],
+            button: [82.0, 30.0, 22.0],
             plate: None,
         });
     }
     let at = shell.play.feed.borrow().volume_at.expect("shown with the quit button");
+    draws.wait_gpu();
+    draws.shot("pc-desktop-solo.png");
     if draws.drawn() {
         let quit = shell.play.feed.borrow().quit_at.expect("the quit button");
-        assert_eq!(at.button[0], quit[0], "beside the quit button: {at:?} {quit:?}");
-        assert!((at.button[1] - quit[1]).abs() >= 2.0 * quit[2], "{at:?} {quit:?}");
-        assert!(at.button[1] < LOGICAL[1] && at.button[0] < LOGICAL[0] / 2.0, "logical: {at:?}");
+        // Both in the top-left corner since round PC, the volume on the
+        // quit button's row to its right.
+        assert_eq!(quit, [30.0, 30.0, 22.0], "the top-left corner");
+        assert_eq!(at.button[1], quit[1], "on the quit button's row: {at:?} {quit:?}");
+        assert!(at.button[0] - quit[0] >= 2.0 * quit[2], "{at:?} {quit:?}");
+        assert!(at.button[0] < LOGICAL[0] / 2.0, "logical: {at:?}");
     }
     // A press on it: the slider opens; the play heard nothing.
     let b = [at.button[0], at.button[1]];
@@ -118,13 +123,13 @@ fn the_music_volume_on_the_prompt_and_beside_the_quit_button() {
     draws.wait_gpu();
     if !draws.drawn() {
         shell.play.feed.borrow_mut().volume_at = Some(ddi_shell::play_volume::VolumeAt {
-            button: [250.0, 82.0, 22.0],
-            plate: Some([228.0, 112.0, 272.0, 292.0]),
+            button: [82.0, 30.0, 22.0],
+            plate: Some([60.0, 56.0, 104.0, 226.0]),
         });
     }
     let at = shell.play.feed.borrow().volume_at.expect("still shown");
     let plate = at.plate.expect("the slider open");
-    // On the screen, along from the button (away from the quit button).
+    // On the screen, below the button.
     assert!(plate[1] >= 0.0 && plate[3] <= LOGICAL[1], "{plate:?}");
     assert!(
         plate[3] <= at.button[1] - at.button[2] || plate[1] >= at.button[1] + at.button[2],

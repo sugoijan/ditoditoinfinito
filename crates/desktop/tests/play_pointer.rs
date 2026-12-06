@@ -207,6 +207,12 @@ fn presses_on_a_watched_stage_follow_a_field_and_go_back() {
     w.start(false);
     w.frames(30);
     assert_eq!(w.watching(), Some((Watching::Spectator, None)));
+    // The grid with the quit button shown (round PC: in the top-left
+    // corner).
+    w.shell.play.feed.borrow_mut().pointer_at = Some(std::time::Instant::now());
+    w.frames(1);
+    w.draws.wait_gpu();
+    w.draws.shot("pc-desktop-grid.png");
     if !w.draws.drawn() {
         w.shell.play.feed.borrow_mut().watch_at = vec![
             (Some(0), [40.0, 100.0, 400.0, 600.0]),

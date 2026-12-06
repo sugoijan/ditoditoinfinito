@@ -142,9 +142,11 @@ lanes').
   button's place, not of this button: a keep-out for it moved the stage's
   layouts (eight fields to seven on a 360×640 phone, 28 to 26 px lanes for
   eight at 1280×720), so it is drawn over a miniature while it shows.
-  Round PC (2026-12-05) changed this for a stage: the maintainer, "The X
-  and volume controls mid-stage should move to the top-left corner". In
-  a room's stage the player plays the quit button is in the screen's
+  Round PC (2026-12-05) changed this: the maintainer, "The X and volume
+  controls mid-stage should move to the top-left corner". In a room's
+  stage, and since a second commit of the round (droppable on its own)
+  in a solo play, a replay, calibration and a watched stage too, the
+  quit button is in the screen's
   top-left corner (8 px in from the edges and the safe area), the
   volume's button beside it on its row, its slider dropping from it into
   the screen; on a phone held upright, where that row would reach the

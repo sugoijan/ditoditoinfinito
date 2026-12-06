@@ -2451,9 +2451,7 @@ pub(crate) mod tests {
     /// The quit button's place alone: what a watched stage's grid keeps
     /// clear of (it has no HUD of its own).
     pub(crate) fn keep_grid(g: &FieldGeometry, ratio: f32) -> Vec<[f32; 4]> {
-        let [x, y, r] =
-            ddi_render::scene::quit_button(g, &ddi_chart::Layout::dance_single(), ratio, [0.0; 4]);
-        vec![[x - r, y - r, x + r, y + r]]
+        vec![controls(g, ratio)]
     }
 
     /// A watched stage's grid (`watch-v0`): one to eight fields over the
@@ -2559,13 +2557,15 @@ pub(crate) mod tests {
         };
         let small = lanes(1280.0, 720.0);
         let large = lanes(1920.0, 1080.0);
-        // (lane, fields in the first row) for one to eight.
+        // (lane, fields in the first row) for one to eight (three of 65
+        // and 101 since round PC, the quit button in the top-left corner;
+        // 63 and 99 before).
         assert_eq!(
             small,
             [
                 (65.0, 1),
                 (65.0, 2),
-                (63.0, 3),
+                (65.0, 3),
                 (57.0, 4),
                 (45.0, 5),
                 (37.0, 6),
@@ -2578,7 +2578,7 @@ pub(crate) mod tests {
             [
                 (101.0, 1),
                 (101.0, 2),
-                (99.0, 3),
+                (101.0, 3),
                 (86.0, 4),
                 (68.0, 5),
                 (56.0, 6),
@@ -3965,7 +3965,7 @@ pub(crate) mod tests {
             ("8-390x844@3", 0x88f6be15e861cbea),
             ("24-1280x720@1", 0x912732e9b04fe9e5),
             ("72-1920x1080@1", 0x34a1bda23b84f7d),
-            ("12-1280x720@1-grid", 0x912e86416b4c2ba),
+            ("12-1280x720@1-grid", 0x26f39dcb9711965b),
         ];
         let got_: Vec<(&str, u64)> = got.iter().map(|(n, h)| (n.as_str(), *h)).collect();
         assert_eq!(got_, want, "{got_:#x?}");
@@ -4007,7 +4007,7 @@ pub(crate) mod tests {
                 h = fnv(h, &ddi_ui::testing::rounded(&format!("{:?}", large_slot(3, &g, 4.0))));
             }
         }
-        assert_eq!(h, 0x9ae9_73de_9832_0932, "{h:#x}");
+        assert_eq!(h, 0x453c_2f4e_600f_c258, "{h:#x}");
     }
 
     /// Each side's rows' tops (target pixels), from the top.

@@ -1449,20 +1449,19 @@ impl<H: PlayHost> PlayView<H> {
             .and_then(|(c, _)| receptor_floor(c, &session.layout, render.reverse, [w, h], screen.ratio));
         let geo = geo.lifted(render.receptor_floor);
         self.receptors = [geo.receptor_y / screen.ratio, geo.lift() / screen.ratio];
-        // In a room's stage the player plays (round PC: not a spectator's
-        // grid) the quit button and the volume are in the top-left
-        // corner, where the field leaves room for them
-        // (`crate::play_corner`), placed whether they show or not: the
-        // miniatures keep clear of them.
-        let corner = (session.battle().is_some() && spectator.is_none())
-            .then(|| {
-                let insets = screen.quit.unwrap_or([0.0; 4]);
-                crate::play_corner::place(&geo, &session.layout, screen.ratio, insets)
-            })
-            .flatten();
-        // Elsewhere the quit button, clear of the field's receptors and
-        // the insets (and above the touch controls of the screen's left
-        // half while they show: the quit button is at the left).
+        // In every play (round PC: a room's stage, then a solo play, a
+        // replay, calibration and a watched stage) the quit button and the
+        // volume are in the top-left corner, where the field leaves room
+        // for them (`crate::play_corner`), placed whether they show or
+        // not: the miniatures keep clear of them.
+        let corner = {
+            let insets = screen.quit.unwrap_or([0.0; 4]);
+            crate::play_corner::place(&geo, &session.layout, screen.ratio, insets)
+        };
+        // Where it does not (a Double on a phone held upright) the quit
+        // button, clear of the field's receptors and the insets (and
+        // above the touch controls of the screen's left half while they
+        // show: the quit button is at the left).
         let lifted = touch
             .as_ref()
             .filter(|(_, s)| s.shown && corner.is_none())

@@ -1450,8 +1450,8 @@ Rust and the browser are implementation details, not advertised features.
   (`battle_cue::draw_chart`, `Battle::chart_line`, `chart_shown`; the
   waiting line then a line lower, or in its place where that would
   reach the receptors, `waiting_below_fits`),
-  `crates/shell/src/battle_cue.rs`; in a room's stage the player plays
-  the quit button in the screen's top-left corner, inside the safe area,
+  `crates/shell/src/battle_cue.rs`; in every play (a room's stage, a
+  solo play, a replay, calibration, a watched stage) the quit button in the screen's top-left corner, inside the safe area,
   and the volume beside it on its row (below it on a phone held upright),
   its slider dropping into the screen, the same buttons doing the same,
   `crates/shell/src/play_corner.rs` (round PC: `play_corner::place`,
@@ -1514,7 +1514,7 @@ Rust and the browser are implementation details, not advertised features.
   screen, eight to twelve where a window's shape gives another; as large
   as each side's room clear of the HUD (its gauge and score; the
   watermark yields, hidden under a miniature, `hud_keep_out`), the quit
-  button's place (the top-left corner's controls in a stage) and the
+  button's place (the top-left corner's controls) and the
   attack warning's allows, up to half the play's lane,
   `MINI_LANE_SHARE`, so a few opponents are no larger than many: lanes
   of 36, 36, 36, 33 and 29 px for 1, 2, 4, 6 and 8 at 1280×720 (without

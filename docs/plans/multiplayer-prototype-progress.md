@@ -15776,8 +15776,11 @@ the right ones down … we should make them so they do line up".
   button beside it on its row (below it on a phone held upright, where
   the row would reach the field), its slider dropping into the screen
   (`ddi_shell::play_corner`). The same buttons, shown and pressed as
-  before; only where they are drawn and hit-tested changed. A spectator's
-  grid keeps the old place. Where the corner would reach the field's band
+  before; only where they are drawn and hit-tested changed. A solo play,
+  a replay, calibration and a watched stage (a spectator's grid among
+  them) took the same corner in a commit of their own after the stage's,
+  which can be dropped: a control that changed corners between a solo
+  play and a stage would be found by nobody. Where the corner would reach the field's band
   (a Double on a phone held upright) both keep their old places.
 - **Level rows, `lined-up-v1`.** Each side's slots were centered on the
   middle of the height both sides share and then moved into their own
