@@ -61,6 +61,9 @@ pub struct MatchedSpokes {
     /// Signed display cost for a qualified 1,201–3,200-note Jumpstream spoke.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub jumpstream_cost_pp: Option<f64>,
+    /// Signed Chordjack cost when weakening Chordjack alone at the displayed level.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub chordjack_cost_pp: Option<f64>,
     /// Signed Technical cost from the qualified lane readout at this chart level.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub technical_cost_pp: Option<f64>,
@@ -74,6 +77,7 @@ impl MatchedSpokes {
         means: &[[f64; 9]; 10],
     ) -> Self {
         let mut jumpstream_cost_pp = None;
+        let mut chordjack_cost_pp = None;
         let mut technical_cost_pp = None;
         let validated = match chart.source_notes {
             _ if chart.matched_profile_studied => u8::MAX,
@@ -85,10 +89,10 @@ impl MatchedSpokes {
                 if opportunity[1] {
                     jumpstream_cost_pp = jumpstream::display_cost(chart, decimal, means);
                 }
-                if opportunity[6] {
-                    technical_cost_pp = technical::display_cost(chart, decimal);
-                }
+                [chordjack_cost_pp, technical_cost_pp] =
+                    technical::display_costs(chart, decimal, [opportunity[5], opportunity[6]]);
                 (u8::from(technical_cost_pp.is_some()) << 6)
+                    | (u8::from(chordjack_cost_pp.is_some()) << 5)
                     | (u8::from(stamina) << 3)
                     | 0b0000_0100
                     | (u8::from(jumpstream_cost_pp.is_some()) << 1)
@@ -108,6 +112,7 @@ impl MatchedSpokes {
             numeric: validated & !inactive,
             inactive,
             jumpstream_cost_pp,
+            chordjack_cost_pp,
             technical_cost_pp,
         }
     }
@@ -411,7 +416,7 @@ mod tests {
     }
 
     #[test]
-    fn technical_matches_the_frozen_lane_readout_and_survives_display_rounding() {
+    fn lane_spokes_match_the_frozen_readouts_and_survive_display_rounding() {
         use ddi_library::manifest::{ChartEstimate, ProfileSpoke};
 
         // Repeated taps, chords and mine conflicts during both a hold and a roll.
@@ -428,22 +433,24 @@ mod tests {
         let chart = features::extract(&song, 0).unwrap();
         // Independently recorded with the qualified reference, at a fractional
         // ability (both adjacent levels needed) and the upper plateau.
-        for (decimal, expected) in [(17.37, 2.924199507873387), (19., 2.3965194803164795)] {
-            assert!((technical::display_cost(&chart, decimal).unwrap() - expected).abs() < 1e-8);
+        for (decimal, technical) in [(17.37, 2.924199507873387), (19., 2.3965194803164795)] {
+            let [c, t] = technical::display_costs(&chart, decimal, [true; 2]);
+            assert_eq!(c, Some(0.));
+            assert!((t.unwrap() - technical).abs() < 1e-8);
         }
         let estimate = estimate(&song, 0).unwrap();
-        let cost = estimate
-            .matched_spokes
-            .as_ref()
-            .unwrap()
-            .technical_cost_pp
-            .unwrap();
+        let matched = estimate.matched_spokes.as_ref().unwrap();
         let stored =
             ChartEstimate::from_rating_json(&serde_json::to_string(&estimate).unwrap()).unwrap();
-        assert_eq!(
-            stored.profile.unwrap()[6],
-            ProfileSpoke::Numeric(((cost.max(0.) * 100.).round() / 100.) as f32)
-        );
+        for (axis, cost) in [
+            (5, matched.chordjack_cost_pp),
+            (6, matched.technical_cost_pp),
+        ] {
+            assert_eq!(
+                stored.profile.unwrap()[axis],
+                ProfileSpoke::Numeric(((cost.unwrap().max(0.) * 100.).round() / 100.) as f32)
+            );
+        }
     }
 
     #[test]
@@ -451,8 +458,8 @@ mod tests {
         use ddi_library::manifest::{ChartEstimate, ProfileSpoke};
         for (notes, numeric) in [
             (1200, 255),
-            (1201, 78),
-            (3200, 78),
+            (1201, 110),
+            (3200, 110),
             (3201, 13),
             (4800, 13),
             (4801, 31),
@@ -484,6 +491,18 @@ mod tests {
                 .unwrap();
             if matches!(notes, 1201 | 3200) {
                 assert_eq!(e.decimal, 19.0);
+                // Independent frozen lane readout on these repeated-chord fixtures.
+                let chordjack = if notes == 1201 {
+                    1.9910085938355433
+                } else {
+                    0.7480055173857898
+                };
+                let matched = e.matched_spokes.unwrap().chordjack_cost_pp.unwrap();
+                assert!((matched - chordjack).abs() < 1e-8);
+                assert_eq!(
+                    profile[5],
+                    ProfileSpoke::Numeric(((chordjack * 100.).round() / 100.) as f32)
+                );
                 let raw = e.means[9][2];
                 assert!(raw > 1.0);
                 assert_eq!(

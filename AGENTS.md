@@ -1925,7 +1925,7 @@ Rust and the browser are implementation details, not advertised features.
   1,201–3,200 notes Stream also checks chart patterns and the sensitivity of
   the shared numeric display in `ddi_rating::radar`. Stamina in that band checks
   the same display over ±0.25 chart levels and ±2 signed Accuracy points. At 1,201–3,200 notes
-  `ddi_rating::technical` computes the displayed-level Technical cost in the
+  `ddi_rating::technical` computes the displayed-level Chordjack and Technical costs in the
   ratings job, cached with the profile by chart digest. In that band Jumpstream
   requires a two-head row. It corrects the matched cost through 1 Accuracy pp
   and shows higher raw costs only at an unrounded chart level of 16 or higher (`ddi_rating`’s `jumpstream` module). See the crate's

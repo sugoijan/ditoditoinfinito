@@ -345,7 +345,7 @@ fn the_ddi_estimate_s_radar_draws_in_the_theme() {
                     .flat_map(|k| ["Number", "Status"].map(|kind| (k, kind)))
                     .filter(|(k, kind)| ui.bounds_of(&format!("Label{k}"), kind).is_some())
                     .collect();
-                assert_eq!(points, [0, 1, 2, 3, 6, 7], "{scene} {lang}: the spokes with a point");
+                assert_eq!(points, [0, 1, 2, 3, 5, 6, 7], "{scene} {lang}: the spokes with a point");
                 assert_eq!(
                     labels,
                     [
@@ -354,7 +354,7 @@ fn the_ddi_estimate_s_radar_draws_in_the_theme() {
                         (2, "Number"),
                         (3, "Number"),
                         (4, "Status"),
-                        (5, "Status"),
+                        (5, "Number"),
                         (6, "Number"),
                         (7, "Status"),
                     ],

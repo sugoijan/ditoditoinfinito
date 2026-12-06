@@ -1,4 +1,4 @@
-//! Expected raw Accuracy lost when Technical alone is weakened at the chart's displayed level.
+//! Expected Chordjack and Technical costs at the chart's displayed level.
 //! Propagate the frozen timing laws through per-lane head assignment and mine locks.
 use super::{features::Chart, prior::erf};
 use ddi_engine::cpu::HOLD_MODEL_V1 as HOLD;
@@ -583,7 +583,7 @@ fn lane(
 fn estimate(
     g: &Geometry,
     level: usize,
-    weak: bool,
+    skills: &Skills,
     meta: &[Vec<Meta>; 4],
     counts: &[Vec<usize>; 4],
     plans: &[Vec<Option<PurePlan>>; 4],
@@ -597,23 +597,20 @@ fn estimate(
     }
     let a = &CPU_LEVELS_V2.levels[level];
     let m = a.model;
-    let strength = if weak { 0.75_f64 } else { 1. };
-    let mut sk = [1.; 7];
-    sk[6] = strength;
-    let sk = Skills::new(sk).unwrap();
-    let floor = a.floor * HOLD.drop_share / strength.sqrt();
+    // Only Technical changes the hold endurance term in these two comparisons.
+    let endurance = skills.values()[6].sqrt();
+    let floor = a.floor * HOLD.drop_share / endurance;
     let drop = g
         .rows
         .iter()
         .zip(&masks)
         .map(|((_, d), &mask)| {
-            let (_, _, load) = row_response(a, &sk, d, m);
+            let (_, _, load) = row_response(a, skills, d, m);
             std::array::from_fn(|j| {
                 let hand = if j < 2 { 3 } else { 12 };
                 let load = load * if mask & hand != 0 { HOLD.same_hand } else { 1. };
-                (m.lapse_over(a.floor, (load - m.onset).max(0.)) * HOLD.drop_share
-                    / strength.sqrt())
-                .min(m.most_lapse)
+                (m.lapse_over(a.floor, (load - m.onset).max(0.)) * HOLD.drop_share / endurance)
+                    .min(m.most_lapse)
             })
         })
         .collect::<Vec<_>>();
@@ -637,7 +634,7 @@ fn estimate(
     let nodes = [(-z3, 1. / 6.), (0., 2. / 3.), (z3, 1. / 6.)];
     for (z, p) in nodes {
         for (v, q) in nodes {
-            let laws = laws(g, level, weak, z, v, grids);
+            let laws = laws(g, level, skills, z, v, grids);
             for (j, md) in meta.iter().enumerate() {
                 let ev = events(g, j, level, &laws, md, &drops, &counts[j]);
                 let res = lane(g, j, &laws, md, &ev, &worth[j], &plans[j])?;
@@ -668,7 +665,11 @@ fn compress_wall(ms: &mut Vec<f64>) -> Vec<usize> {
     *ms = reps;
     counts
 }
-pub(super) fn display_cost(chart: &Chart, decimal: f64) -> Option<f64> {
+/// Signed Chordjack and Technical costs, respectively, relative to the same balanced play.
+pub(super) fn display_costs(chart: &Chart, decimal: f64, requested: [bool; 2]) -> [Option<f64>; 2] {
+    if requested == [false; 2] {
+        return [None; 2];
+    }
     let mut g = Geometry {
         lanes: Default::default(),
         rows: Vec::new(),
@@ -696,28 +697,44 @@ pub(super) fn display_cost(chart: &Chart, decimal: f64) -> Option<f64> {
     let counts = std::array::from_fn(|j| compress_wall(&mut g.lanes[j].mines));
     let plans = pure_plans(&g);
     let (lo, hi, f) = super::radar::matched_levels(decimal);
-    let mut total = [0.; 4];
+    let mut totals = requested.map(|enabled| enabled.then_some([0.; 4]));
     for (level, weight) in [(lo, 1. - f), (hi, f)] {
         if weight <= 0. {
             continue;
         }
         let mut grids = TimingGrids::new();
-        let balanced = estimate(&g, level, false, &meta, &counts, &plans, &mut grids)?;
-        let weak = estimate(&g, level, true, &meta, &counts, &plans, &mut grids)?;
-        // Raw Accuracy is expressed in percentage points. A perfect head earns
-        // 50 points, a miss costs 120 and a mine costs 50 under this teacher.
-        let delta = [
-            2. * (weak.timing_loss - balanced.timing_loss),
-            340. * (balanced.heads - weak.heads),
-            100. * (weak.mine_hits.iter().sum::<f64>() - balanced.mine_hits.iter().sum::<f64>()),
-            100. * (balanced.hold_units - weak.hold_units),
-        ];
-        for (s, v) in total.iter_mut().zip(delta) {
-            *s += weight * v / (chart.heads + chart.units);
+        let mut play =
+            |skills: &Skills| estimate(&g, level, skills, &meta, &counts, &plans, &mut grids);
+        let Some(balanced) = play(&Skills::default()) else {
+            return [None; 2];
+        };
+        for (axis, total) in [5, 6].into_iter().zip(&mut totals) {
+            let Some(parts) = total else { continue };
+            let mut strengths = [1.; 7];
+            strengths[axis] = 0.75;
+            let Some(weak) = play(&Skills::new(strengths).unwrap()) else {
+                *total = None;
+                continue;
+            };
+            // A perfect head earns 50 points, a miss costs 120 and a mine costs 50.
+            let delta = [
+                2. * (weak.timing_loss - balanced.timing_loss),
+                340. * (balanced.heads - weak.heads),
+                100. * (weak.mine_hits.iter().sum::<f64>()
+                    - balanced.mine_hits.iter().sum::<f64>()),
+                100. * (balanced.hold_units - weak.hold_units),
+            ];
+            for (part, change) in parts.iter_mut().zip(delta) {
+                *part += weight * change / (chart.heads + chart.units);
+            }
         }
     }
-    let cost = calibrated_cost(total, decimal);
-    cost.is_finite().then_some(cost)
+    let [chordjack, technical] = totals;
+    [
+        chordjack.map(|parts| parts.iter().sum::<f64>()),
+        technical.map(|parts| calibrated_cost(parts, decimal)),
+    ]
+    .map(|cost| cost.filter(|v| v.is_finite()))
 }
 struct Head {
     center: [f64; 5],

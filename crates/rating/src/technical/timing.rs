@@ -43,18 +43,13 @@ impl Law {
 pub(super) fn laws(
     g: &Geometry,
     level: usize,
-    weak: bool,
+    skills: &Skills,
     z: f64,
     form_z: f64,
     grids: &mut TimingGrids,
 ) -> Vec<Law> {
-    let mut vs = [1.; 7];
-    if weak {
-        vs[6] = 0.75;
-    }
     let a = &CPU_LEVELS_V2.levels[level];
     let m = a.model;
-    let skills = Skills::new(vs).unwrap();
     let first = g.rows[0].0;
     let span = (g.rows.last().unwrap().0 - first).max(1.);
     let mut recent = VecDeque::<(f64, f64)>::new();
@@ -75,7 +70,7 @@ pub(super) fn laws(
                 }
                 effect
             };
-            let (w, om, _) = row_response(a, &skills, &d, m);
+            let (w, om, _) = row_response(a, skills, &d, m);
             let form = 1. + m.form * if form_z > 0. { form_z } else { form_z / 2. };
             let spread =
                 w * form * (1. + m.fatigue_end * ((t - first) / span)) * (1. + m.burst * burst);
