@@ -976,7 +976,9 @@ impl GameLoop {
             // animation clock (ms), the animated emotes ready and their
             // atlas units, and each emote drawn (its item, rect, the
             // cell that showed, its first frame's cell, which names the
-            // emote, whether it moves).
+            // emote, whether it moves; round ES: its id, its image's size
+            // in the atlas, and the layer's size and the target's it was
+            // shown on, `layerFit`).
             "chat": self.view.chat_drawn().map(|c| json!({
                 "shown": c.shown.map(|(l, s)| [format!("{l:?}"), format!("{s:?}")]),
                 "anim_ms": c.anim_ms,
@@ -1061,6 +1063,19 @@ impl GameLoop {
             // shows is the page's, `prompt_backdrop`).
             "still": self.view.pictures().iter().any(|(w, _)| *w == BgImage::Still),
         });
+        // Round ES: each emote drawn's id and its image's size in the
+        // atlas, and the layer's size and the target's it was shown on.
+        if let Some(c) = self.view.chat_drawn() {
+            let chat = &mut debug["chat"];
+            chat["layerSize"] = json!(c.layer);
+            chat["layerFit"] = json!(self.view.renderer.chat_layer_fit());
+            if let Some(list) = chat["emotes_drawn"].as_array_mut() {
+                for (v, e) in list.iter_mut().zip(&c.emotes_drawn) {
+                    v["id"] = json!(e.id);
+                    v["image"] = json!(e.image);
+                }
+            }
+        }
         let mut video = self.view.movies.debug();
         let (update_ms, update_ms_max) = self.view.video_ms();
         video["update_ms"] = json!(update_ms);

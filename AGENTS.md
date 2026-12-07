@@ -1377,7 +1377,11 @@ Rust and the browser are implementation details, not advertised features.
   `render` (`ddi-shell`), so neither keeps a copy: a play's
   `RenderOptions` and Options' field preview's options and skin from the
   settings, a chooser's stills drawn by a field preview of their own
-  (`crates/shell/src/stills.rs`, one a frame, kept for the session; a
+  (`crates/shell/src/stills.rs`, one a frame, kept for the session; each
+  still and live tile's frame showing only what it asks for, whatever
+  its preview drew before: `FieldPreview::forget_scene` lets go of a
+  scene's chat layer, Battle bar, links, miniatures, hand and receptors'
+  floor first, round ES; a
   Settings scene's too, `Still::scene`, its lyric drawn over it by the
   lyrics' own 2D pass with each shell's text, `Stills::set_text`; one live
   tile readied a frame; a pair's two parts drawn as stills of their own
@@ -1477,9 +1481,12 @@ Rust and the browser are implementation details, not advertised features.
   and the HUD in the device's chosen style everywhere (round TW5: an
   ambient effect, nothing routed around, messages on a phone held
   upright too; the field filter's band dims it in the lanes),
-  `chat::area`; every emote drawn by itself, never a count; drawn by the
-  play's own 2D painter, which then draws twice a frame, into a layer
-  the backdrop shows under the field, `Renderer::set_chat_layer`; its
+  `chat::area`; every emote drawn by itself, never a count, at its
+  image's own shape, as large as fits in its place less a pad at every
+  side, centered (round ES, `chat::emote_rect`); drawn by the play's own
+  2D painter, which then draws twice a frame, into a layer of the
+  target's size the backdrop shows under the field texel for texel,
+  `Renderer::set_chat_layer`; its
   emotes from one atlas, `ddi_chat::cache`, fetched through
   `PlayHost::fetch_emote` (read before decoded, `ddi_chat::anim::probe`,
   then decoded off the frame: the web's `ImageDecoder` and
@@ -1977,7 +1984,9 @@ Rust and the browser are implementation details, not advertised features.
   screen on the host's clock (`overlay.rs`: Across, Falling, reduced
   motion's fixed places; the looks shown to the maintainer, `LOOKS`,
   scattered by default), the emote images kept and their atlas cells,
-  an animated emote's frames within their budget, `ANIMATED_UNITS`
+  each at its image's own shape (round ES, `cache::fit`: one wider than
+  four cells as wide as they and less tall, never squeezed), an
+  animated emote's frames within their budget, `ANIMATED_UNITS`
   (`cache.rs`), the live connection to Twitch's EventSub socket as a
   state machine fed frames and time (`live.rs`, `live-chat-v0`, round
   TW6: the welcome subscribed through our server inside Twitch's ten

@@ -750,6 +750,15 @@ impl Host {
         r.view.as_ref().is_some_and(|v| v.chat_layer_drawn())
     }
 
+    /// The chat layer's size and the target's, pixels, as the play's last
+    /// frame drew it (tests; round ES).
+    pub fn chat_layer_fit(&self) -> Option<([u32; 2], [u32; 2])> {
+        let Stage::Playing(r, ..) = &self.stage else {
+            return None;
+        };
+        r.view.as_ref()?.chat_layer_fit()
+    }
+
     /// How many opponents' miniatures the play's last frame drew (tests).
     pub fn miniatures_drawn(&self) -> usize {
         let Stage::Playing(r, ..) = &self.stage else {

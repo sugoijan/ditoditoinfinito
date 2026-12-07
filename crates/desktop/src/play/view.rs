@@ -571,6 +571,11 @@ impl View {
         self.view.renderer.chat_layer_drawn()
     }
 
+    /// The chat layer's size and the target's as the last frame drew it.
+    pub fn chat_layer_fit(&self) -> Option<([u32; 2], [u32; 2])> {
+        self.view.renderer.chat_layer_fit()
+    }
+
     /// Where the last frame drew a stage's opponents' miniature fields.
     pub fn opponent_fields(&self) -> Option<&ddi_shell::opponents::Fields> {
         self.view.opponent_fields()

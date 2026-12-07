@@ -1384,6 +1384,9 @@ impl<L: SkinLoad> Stills<L> {
                 continue;
             }
             show_options(preview, &live.job.options);
+            // The tile's own picture alone: what the preview's last one
+            // set for its scene let go (round ES).
+            preview.forget_scene(device, encoder);
             if let Some(scene) = &live.job.scene {
                 let mut backdrops = Backdrops {
                     picture: picture.clone(),
@@ -1538,6 +1541,9 @@ impl<L: SkinLoad> Stills<L> {
             return Vec::new();
         }
         show_options(preview, &job.options);
+        // This still's own picture alone: what the preview's last one set
+        // for its scene (a room's chat, a stage, a hand) let go (round ES).
+        preview.forget_scene(device, encoder);
         match (&job.scene, &job.phrase) {
             (Some(scene), _) => {
                 // A strip takes a frame a cell, a hand its preparation:

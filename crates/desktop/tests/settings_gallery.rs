@@ -19,6 +19,8 @@
 //! -- --ignored` (`DDI_GALLERY_ONLY=Look,Room` those sections alone;
 //! `DDI_GALLERY_STILLS=1` with motion reduced, every tile its still;
 //! `DDI_GALLERY_LANG=ja` in another language than English;
+//! `DDI_GALLERY_SIZE=3024x1964 DDI_GALLERY_SCALE=2` at another window's
+//! size and scale;
 //! `DDI_GALLERY_ARRIVAL=<dir>` with `DDI_GALLERY_CLIP_ROWS` their first
 //! frames from the open, a frame each;
 //! `DDI_GALLERY_CLIP=<dir>` with `DDI_GALLERY_CLIP_ROWS=<id>,…` those
@@ -52,9 +54,24 @@ use ddi_ui::state::settings::{Level, Settings};
 use image::{ImageEncoder, RgbImage};
 use serde_json::{Value, json};
 
-/// The pictures' pixels and the layout's (a device scale of 2).
-const SIZE: [u32; 2] = [2560, 1440];
-const RATIO: f32 = 2.0;
+/// The pictures' pixels and the layout's (a device scale of 2), or as
+/// `DDI_GALLERY_SIZE=<w>x<h>` (pixels) and `DDI_GALLERY_SCALE=<s>` say
+/// (round ES: the pictures at another window's shape, a phone's).
+fn size() -> [u32; 2] {
+    std::env::var("DDI_GALLERY_SIZE")
+        .ok()
+        .and_then(|v| {
+            let (w, h) = v.split_once('x')?;
+            Some([w.parse().ok()?, h.parse().ok()?])
+        })
+        .unwrap_or([2560, 1440])
+}
+fn ratio() -> f32 {
+    std::env::var("DDI_GALLERY_SCALE")
+        .ok()
+        .and_then(|v| v.parse().ok())
+        .unwrap_or(2.0)
+}
 /// The ground kept around each crop, virtual pixels (the focus outline,
 /// 3 px and a 3 px gap, within it).
 const MARGIN: f32 = 8.0;
@@ -521,7 +538,7 @@ fn crop(w: &Window, pixels: &[u8], name: &str) -> Option<(RgbImage, bool)> {
     let vp = *w.ui.viewport();
     let a = vp.to_physical([vis[0] - MARGIN, vis[1] - MARGIN]);
     let b = vp.to_physical([vis[2] + MARGIN, vis[3] + MARGIN]);
-    let [sw, sh] = SIZE;
+    let [sw, sh] = size();
     let x0 = a[0].floor().clamp(0.0, sw as f32) as u32;
     let y0 = a[1].floor().clamp(0.0, sh as f32) as u32;
     let x1 = b[0].ceil().clamp(0.0, sw as f32) as u32;
@@ -1266,7 +1283,7 @@ fn window(gpu: &mut Gpu, room: Option<SharedRoom>, mut each: Option<Box<dyn FnMu
             f();
         }
     });
-    let mut w = settings_window_heard(gpu, SIZE, RATIO, songs, room, Some(player), move |w| {
+    let mut w = settings_window_heard(gpu, size(), ratio(), songs, room, Some(player), move |w| {
         w.ui.set_clock(CLOCK);
         // What the platform's threads found taken in each frame, as the
         // window does (the announcers, whose line the volumes play).
@@ -1785,10 +1802,10 @@ fn settings_gallery() {
         }
     }
     let manifest = json!({
-        "scale": RATIO,
-        "size": SIZE,
-        "layout": [SIZE[0] as f32 / RATIO, SIZE[1] as f32 / RATIO],
-        "margin": MARGIN * RATIO,
+        "scale": ratio(),
+        "size": size(),
+        "layout": [size()[0] as f32 / ratio(), size()[1] as f32 / ratio()],
+        "margin": MARGIN * ratio(),
         "commit": commit(),
         "language": lang,
         "level": "Advanced",

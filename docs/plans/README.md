@@ -116,7 +116,9 @@ so.
   Twitch answers, and the chat asking nothing of the host; round EM2
   (2026-12-04) emoji in a room's chat drawn as emotes from Noto's whole
   72-pixel set, bundled (11.7 MB), and round EM3 (2026-12-05) every flag
-  an emoji names, Noto's waved flags rendered 72 px (0.6 MB). Not yet run against real Twitch: the
+  an emoji names, Noto's waved flags rendered 72 px (0.6 MB); round ES
+  (2026-12-07) every emote at its image's own shape, and no chat left
+  behind a Settings picture that did not ask for one. Not yet run against real Twitch: the
   ban and block mirror's calls, and the web's chat sockets ("Still
   unverified"). A streaming host's Twitch bans and blocks
   keeping people out of the room (the host's token on the server, checked

@@ -189,6 +189,12 @@ impl SceneChat {
         self.key == play_key(config, reduced)
     }
 
+    /// What its last drawing did (tests, round ES: each emote's rect and
+    /// image).
+    pub fn drawn(&self) -> crate::chat::ChatDrawn {
+        self.view.drawn()
+    }
+
     /// Its layer's opacity from now on, the chat played on as it was.
     pub fn set_opacity(&mut self, opacity: f32) {
         self.layer.set_opacity(opacity);
@@ -207,6 +213,11 @@ impl SceneChat {
         size: [u32; 2],
         clock: Option<f64>,
     ) {
+        // The picture's own size as the field preview draws it (within
+        // the device's largest texture, `draw_scene_with`), so that the
+        // layer is its target texel for texel (round ES).
+        let limit = device.limits().max_texture_dimension_2d;
+        let size = size.map(|v| v.clamp(1, limit));
         // A live tile starts where its still stands.
         let to = STILL_AT + clock.unwrap_or(0.0).max(0.0);
         let ratio = (size[1] as f32 / 720.0).max(0.01);

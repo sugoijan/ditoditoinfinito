@@ -365,6 +365,12 @@ impl Renderer {
         self.background.has_overlay()
     }
 
+    /// The chat layer's size and the target's, pixels, as the last frame
+    /// drew it (round ES).
+    pub fn chat_layer_fit(&self) -> Option<([u32; 2], [u32; 2])> {
+        self.background.overlay_fit()
+    }
+
     /// The backgrounds' own pipeline: what a play's movie decks put their
     /// frames on.
     pub fn background_mut(&mut self) -> &mut BackgroundPipeline {

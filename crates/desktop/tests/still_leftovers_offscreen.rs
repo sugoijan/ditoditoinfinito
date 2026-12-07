@@ -1,0 +1,222 @@
+//! Round ES: a picture of Settings shows only what it was asked to show,
+//! whatever its preview drew before. A chat scene (Twitch chat in rooms'
+//! stage, its chat behind the play) is drawn first on the stills'
+//! previews, then each other kind of picture at other sizes (the field
+//! preview, a phrase of notes in the lanes alone, a scene without a chat,
+//! a pair, and the live tiles' frames); each must be the same, byte for
+//! byte, as the same picture drawn by stills that never drew a chat.
+//! Before, the chat's layer stayed on the preview's renderer and was
+//! drawn, stretched to the next picture's shape, behind every picture
+//! that was no scene (the maintainer saw it behind Sudden+ height's
+//! dial). Offscreen on this machine's GPU, without a sound device;
+//! skipped where there is none (CI).
+
+mod common;
+
+use std::cell::Cell;
+use std::collections::HashMap;
+use std::rc::Rc;
+
+use ddi_desktop::field_preview::Load;
+use ddi_desktop::gpu;
+use ddi_render::cosmic::CosmicRasterizer;
+use ddi_shell::stills::Stills;
+use ddi_ui::screens::chooser::{self, Still, StillsInbox};
+use ddi_ui::state::settings::Settings;
+
+/// The chat's stage (Battle → Twitch chat in rooms' picture).
+fn chat_still(source: &str, size: [u32; 2], live: bool) -> Still {
+    let (settings, scene) = ddi_ui::screens::options_battle::chat(Settings {
+        twitch_chat: ddi_chat::Level::Messages,
+        ..Settings::default()
+    });
+    Still {
+        source: source.into(),
+        settings,
+        size,
+        phrase: None,
+        live,
+        generated: false,
+        scene: Some(scene),
+        beside: None,
+    }
+}
+
+fn plain(source: &str, size: [u32; 2]) -> Still {
+    Still {
+        source: source.into(),
+        settings: Settings::default(),
+        size,
+        phrase: None,
+        live: false,
+        generated: false,
+        scene: None,
+        beside: None,
+    }
+}
+
+/// Every other kind of picture, none of them a chat, at sizes other than
+/// the chat's (a dial's tall picture among them).
+fn others(live: bool) -> Vec<Still> {
+    let size = |s: [u32; 2]| s.map(|v| v as f32);
+    // The field preview's picture.
+    let field = plain("es/field", [400, 300]);
+    // A phrase in the lanes alone, as Sudden+ height's dial draws one.
+    let mut phrase = plain("es/phrase", [180, 420]);
+    phrase.phrase = Some(ddi_ui::screens::options_choosers::travel(4, size(phrase.size)));
+    phrase.live = live;
+    // A scene without a chat (Reverse's).
+    let (settings, scene) = ddi_ui::screens::options_scenes::scene_of("reverse", Settings::default()).expect("a scene");
+    let mut scene_still = plain("es/scene", [320, 400]);
+    scene_still.settings = settings;
+    scene_still.scene = Some(scene);
+    // Two phrases side by side.
+    let mut pair = plain("es/pair", [300, 200]);
+    pair.phrase = Some(ddi_ui::screens::options_choosers::showcase(4, [150.0, 200.0]));
+    let mut right = plain("es/pair-right", [150, 200]);
+    right.phrase = Some(ddi_ui::screens::options_choosers::showcase(4, [150.0, 200.0]));
+    pair.beside = Some(Box::new(right));
+    if live {
+        vec![phrase]
+    } else {
+        vec![field, phrase, scene_still, pair]
+    }
+}
+
+/// A texture's bytes, whatever its format.
+fn bytes(device: &wgpu::Device, queue: &wgpu::Queue, texture: &wgpu::Texture) -> Vec<u8> {
+    let texel = texture.format().block_copy_size(None).expect("a plain format");
+    let row = texture.width() * texel;
+    let padded = row.div_ceil(wgpu::COPY_BYTES_PER_ROW_ALIGNMENT) * wgpu::COPY_BYTES_PER_ROW_ALIGNMENT;
+    let buffer = device.create_buffer(&wgpu::BufferDescriptor {
+        label: Some("es-readback"),
+        size: u64::from(padded * texture.height()),
+        usage: wgpu::BufferUsages::COPY_DST | wgpu::BufferUsages::MAP_READ,
+        mapped_at_creation: false,
+    });
+    let mut encoder = device.create_command_encoder(&wgpu::CommandEncoderDescriptor { label: None });
+    encoder.copy_texture_to_buffer(
+        texture.as_image_copy(),
+        wgpu::TexelCopyBufferInfo {
+            buffer: &buffer,
+            layout: wgpu::TexelCopyBufferLayout {
+                offset: 0,
+                bytes_per_row: Some(padded),
+                rows_per_image: Some(texture.height()),
+            },
+        },
+        texture.size(),
+    );
+    queue.submit(Some(encoder.finish()));
+    let slice = buffer.slice(..);
+    slice.map_async(wgpu::MapMode::Read, |_| {});
+    let _ = device.poll(wgpu::PollType::wait_indefinitely());
+    let data = slice.get_mapped_range().expect("read back");
+    let mut out = Vec::with_capacity((row * texture.height()) as usize);
+    for y in 0..texture.height() {
+        let start = (y * padded) as usize;
+        out.extend_from_slice(&data[start..start + row as usize]);
+    }
+    out
+}
+
+/// Stills as desktop's frame runs them.
+struct Rig {
+    stills: Stills<Load>,
+    inbox: StillsInbox,
+    owner: Rc<()>,
+    clock: Rc<Cell<f64>>,
+}
+
+impl Rig {
+    fn new() -> Rig {
+        let mut stills = Stills::default();
+        stills.set_text(Box::new(|| {
+            Some(Box::new(CosmicRasterizer::with_families(&gpu::faces(), true)) as Box<dyn ddi_render::RunRasterizer>)
+        }));
+        Rig {
+            stills,
+            inbox: StillsInbox::default(),
+            owner: Rc::new(()),
+            clock: Rc::new(Cell::new(0.0)),
+        }
+    }
+
+    /// `asked` drawn, each picture (a live tile's frame by its live source)
+    /// read back once given.
+    fn draw(&mut self, device: &wgpu::Device, queue: &wgpu::Queue, asked: Vec<Still>) -> HashMap<String, Vec<u8>> {
+        let want: Vec<String> = asked
+            .iter()
+            .map(|s| if s.live { chooser::live_source(&s.source) } else { s.source.clone() })
+            .collect();
+        self.inbox.push(chooser::Stills {
+            stills: asked,
+            drawn: Default::default(),
+            clock: self.clock.clone(),
+            warm: false,
+            owner: Rc::downgrade(&self.owner),
+        });
+        let mut got = HashMap::new();
+        for _ in 0..common::SKIN_FRAMES {
+            let mut encoder = device.create_command_encoder(&wgpu::CommandEncoderDescriptor { label: None });
+            let given = self.stills.frame(
+                &mut self.inbox,
+                device,
+                queue,
+                &mut encoder,
+                Some(wgpu::TextureFormat::Rgba16Float),
+                Load::start,
+                |prepared| {
+                    let mut staged = ddi_shell::stage::StagedSkin::new(
+                        prepared.play,
+                        prepared.images,
+                        Box::new(|_: ddi_desktop::play::view::Rgba| {}),
+                    );
+                    Box::new(move |preview, device, queue, budget| staged.step(preview, device, queue, budget))
+                },
+            );
+            queue.submit(Some(encoder.finish()));
+            for (source, texture) in given {
+                if want.contains(&source) {
+                    got.insert(source, bytes(device, queue, &texture));
+                }
+            }
+            ddi_shell::picture_emotes::pump();
+            if want.iter().all(|w| got.contains_key(w)) {
+                return got;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(2));
+        }
+        panic!("never drawn: {:?}", want.iter().filter(|w| !got.contains_key(*w)).collect::<Vec<_>>());
+    }
+}
+
+/// Each picture after a chat's is as without it, for stills and for a
+/// live tile (the live tiles' previews draw a chat's live frames too).
+#[test]
+fn a_picture_shows_no_chat_drawn_before_it() {
+    common::indexes();
+    let Some(adapter) = common::gpu::adapter_or_skip() else {
+        return;
+    };
+    let (device, queue) = gpu::device(&adapter).unwrap();
+    ddi_shell::picture_emotes::install(Box::new(ddi_desktop::chat::PictureIo::default()));
+    for live in [false, true] {
+        let fresh = Rig::new().draw(&device, &queue, others(live));
+        let mut after = Rig::new();
+        let chat = after.draw(&device, &queue, vec![chat_still("es/chat", [640, 360], live)]);
+        assert!(!chat.is_empty());
+        let drawn = after.draw(&device, &queue, others(live));
+        let mut differ = Vec::new();
+        for (source, pixels) in &fresh {
+            let other = &drawn[source];
+            assert_eq!(pixels.len(), other.len(), "{source}");
+            let changed = pixels.chunks(8).zip(other.chunks(8)).filter(|(a, b)| a != b).count();
+            println!("{source} (live {live}): {changed} of {} texels differ", pixels.len() / 8);
+            if changed > 0 {
+                differ.push(source.clone());
+            }
+        }
+        assert!(differ.is_empty(), "drawn with what came before: {differ:?}");
+    }
+}

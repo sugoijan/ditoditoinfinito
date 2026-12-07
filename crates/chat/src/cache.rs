@@ -9,8 +9,10 @@
 //!
 //! The atlas is [`ATLAS`] pixels in rows [`CELL`] tall, each row in
 //! [`CELL`]-wide units; an image is scaled to the row's height and takes
-//! as many units as its width needs, [`WIDEST_UNITS`] at most. When it is
-//! full, the images drawn least recently go.
+//! as many units as its width needs, [`WIDEST_UNITS`] at most, always at
+//! its own shape (round ES: one wider than that is as wide as those units
+//! and less tall than the row, never squeezed). When it is full, the
+//! images drawn least recently go.
 //!
 //! An animated emote's frames (round TW4, [`crate::anim`]) are each a cell
 //! of their own, all animated emotes' frames within [`ANIMATED_UNITS`]: a
@@ -118,12 +120,20 @@ fn host(emote: &Emote, image: &Image) -> String {
     }
 }
 
-/// The size an image of `size` pixels is drawn into the atlas at: the
-/// cell's height, its width in proportion, [`WIDEST_UNITS`] at most.
+/// The size an image of `size` pixels is drawn into the atlas at, its
+/// own shape kept: the cell's height and its width in proportion, or,
+/// for an image wider than [`WIDEST_UNITS`] cells, as wide as those and
+/// its height in proportion (round ES: before, such an image was
+/// squeezed to four times as wide as tall).
 pub fn fit(size: [u32; 2]) -> [u32; 2] {
-    let [w, h] = size.map(|v| v.max(1));
-    let width = (u64::from(w) * u64::from(CELL)).div_ceil(u64::from(h)) as u32;
-    [width.clamp(1, CELL * WIDEST_UNITS), CELL]
+    let [w, h] = size.map(|v| u64::from(v.max(1)));
+    let (cell, widest) = (u64::from(CELL), u64::from(CELL * WIDEST_UNITS));
+    let width = (w * cell).div_ceil(h);
+    if width <= widest {
+        return [width.max(1) as u32, CELL];
+    }
+    let height = ((h * widest + w / 2) / w).clamp(1, cell);
+    [widest as u32, height as u32]
 }
 
 /// The emote images of a session.
@@ -590,7 +600,9 @@ mod tests {
     fn images_fit_the_row_and_wide_ones_take_more_units() {
         assert_eq!(fit([56, 56]), [64, 64]);
         assert_eq!(fit([168, 56]), [192, 64]);
-        assert_eq!(fit([1000, 50]), [256, 64]);
+        // Round ES: wider than four cells, as wide as they are and its
+        // height in proportion.
+        assert_eq!(fit([1000, 50]), [256, 13]);
         let mut c = EmoteCache::new(None);
         c.want(&e(1), &sets());
         c.want(&e(2), &sets());
@@ -608,6 +620,40 @@ mod tests {
             }
         );
         assert_eq!(c.readiness(&e(1)), Readiness::Ready { aspect: 3.0 });
+    }
+
+    /// Round ES: an image goes into the atlas at its own shape, within a
+    /// pixel: the row's height where it is no wider than
+    /// [`WIDEST_UNITS`] units, else those units' width and a height in
+    /// proportion (never squeezed to four times as wide as tall).
+    #[test]
+    fn an_image_keeps_its_shape_in_the_atlas() {
+        for size in [
+            [72, 72],
+            [56, 56],
+            [28, 112],
+            [13, 64],
+            [1, 500],
+            [112, 56],
+            [168, 56],
+            [224, 56],
+            [384, 64],
+            [500, 60],
+            [1000, 50],
+            [4000, 1],
+            [3, 2],
+        ] {
+            let [w, h] = fit(size);
+            assert!(w <= CELL * WIDEST_UNITS && h <= CELL && w >= 1 && h >= 1, "{size:?}: {w}x{h}");
+            assert!(w == CELL * WIDEST_UNITS || h == CELL, "{size:?}: as large as fits, {w}x{h}");
+            // Its width for its height within a pixel (a pixel at least
+            // wide and tall).
+            let want = f64::from(h) * f64::from(size[0]) / f64::from(size[1]);
+            let off = f64::from(w) - want;
+            let off_h = f64::from(h) - f64::from(w) * f64::from(size[1]) / f64::from(size[0]);
+            assert!(off.abs() <= 1.0 || off_h.abs() <= 1.0, "{size:?}: {w}x{h}");
+            assert_eq!(fit([w, h]), [w, h], "{size:?}: fitted again, the same");
+        }
     }
 
     #[test]

@@ -374,6 +374,9 @@ pub struct BackgroundPipeline {
     overlay: Option<Overlay>,
     /// The overlay's parameters as last written (bytes).
     overlay_written: Vec<u8>,
+    /// The overlay's size and the target's the last frame drew it on
+    /// (round ES: for the tests and the debug state).
+    overlay_fit: Option<([u32; 2], [u32; 2])>,
 }
 
 /// A layer over the backdrop and under the field: a texture a painter drew
@@ -513,6 +516,7 @@ impl BackgroundPipeline {
             srgb: linear,
             overlay: None,
             overlay_written: Vec::new(),
+            overlay_fit: None,
         }
     }
 
@@ -822,16 +826,29 @@ impl BackgroundPipeline {
         self.overlay.as_ref().is_some_and(|o| o.opacity > 0.0)
     }
 
+    /// The overlay's size and the target's, pixels, as the last frame
+    /// drew it (none where it drew none).
+    pub fn overlay_fit(&self) -> Option<([u32; 2], [u32; 2])> {
+        self.overlay_fit
+    }
+
     /// The overlay's parameters for this frame: the whole target, the
     /// band as the backdrop's.
-    fn prepare_overlay(&mut self, queue: &wgpu::Queue, band: Option<([f32; 2], f32)>) -> bool {
+    fn prepare_overlay(&mut self, queue: &wgpu::Queue, target: (f32, f32), band: Option<([f32; 2], f32)>) -> bool {
+        self.overlay_fit = None;
         let Some(o) = self.overlay.as_ref().filter(|o| o.opacity > 0.0) else {
             return false;
         };
+        let layer = [o.texture.width(), o.texture.height()];
+        self.overlay_fit = Some((layer, [target.0.round() as u32, target.1.round() as u32]));
         let (band, keep) = band.unwrap_or(([0.0, 0.0], 1.0));
+        // Texel for texel from the target's top left (round ES): a layer
+        // of another size than the target is cut or leaves the rest
+        // clear, never stretched.
+        let uv_scale = [target.0 / layer[0].max(1) as f32, target.1 / layer[1].max(1) as f32];
         let params = Params {
             rect: [0.0, 0.0, 1.0, 1.0],
-            uv_scale: [1.0, 1.0],
+            uv_scale,
             uv_offset: [0.0, 0.0],
             local: [0.0, 0.0, 1.0, 1.0],
             crop: [0.0; 4],
@@ -1142,7 +1159,7 @@ impl BackgroundPipeline {
             alphas: reveal.alphas(),
             ..Default::default()
         };
-        prepared.overlay = self.prepare_overlay(queue, band);
+        prepared.overlay = self.prepare_overlay(queue, (width, height), band);
         if brightness <= 0.0 {
             return prepared;
         }

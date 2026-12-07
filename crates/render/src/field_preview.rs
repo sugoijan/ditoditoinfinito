@@ -508,7 +508,8 @@ impl FieldPreview {
         let size = size.map(|v| v.clamp(1, limit));
         self.target
             .ensure(device, "ddi-field-preview", size, FORMAT);
-        self.renderer.set_field_underlay(device, encoder, None);
+        // No scene's chat, stage or hand under it (round ES).
+        self.forget_scene(device, encoder);
         let Some(demo) = &mut self.demo else {
             return;
         };
@@ -785,6 +786,28 @@ impl FieldPreview {
         self.scene_backdrop = backdrop;
     }
 
+    /// What a whole screen's scene put on this preview for its own
+    /// picture let go (round ES): the room's chat layer, a Battle stage's
+    /// bar, lines and opponents' fields, the dancing hand drawn under the
+    /// field and the receptors' row kept above touch controls. Every
+    /// picture that is no scene starts so ([`FieldPreview::draw`],
+    /// [`FieldPreview::draw_phrase`]), and a scene sets again what it
+    /// shows, so nothing a picture drew before shows in the next one.
+    pub fn forget_scene(&mut self, device: &wgpu::Device, encoder: &mut wgpu::CommandEncoder) {
+        self.forget_scene_over(device);
+        self.renderer.set_field_underlay(device, encoder, None);
+    }
+
+    /// [`FieldPreview::forget_scene`] but for what is drawn under the
+    /// field, which [`FieldPreview::draw_with_underlay`]'s callback owns.
+    fn forget_scene_over(&mut self, device: &wgpu::Device) {
+        self.renderer.set_chat_layer(device, None);
+        self.renderer.set_battle_bar(None);
+        self.renderer.under_miniatures().clear();
+        self.renderer.set_miniatures(Vec::new());
+        self.scene_floor = None;
+    }
+
     /// Where whole screens' scenes' receptors' row stays above from now
     /// on, in the picture's pixels (round PX-G: the touch controls drawn
     /// over it; `None`, where play places it).
@@ -950,6 +973,9 @@ impl FieldPreview {
         let size = size.map(|v| ((v as f32 * scale).round() as u32).clamp(1, limit));
         self.target
             .ensure(device, "ddi-field-preview", size, FORMAT);
+        // No scene's chat or stage over it (round ES; under the field,
+        // what the callback draws).
+        self.forget_scene_over(device);
         if let Some(pose) = self.receptors.clone() {
             self.renderer.set_field_underlay(device, encoder, None);
             self.draw_receptors(device, queue, encoder, size, &pose);

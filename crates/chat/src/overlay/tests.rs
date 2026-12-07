@@ -687,3 +687,44 @@ fn a_lowered_level_takes_the_words_off_and_off_takes_everything() {
     assert!(o.is_empty());
     assert_eq!(o.stats().removed, 0, "not moderation's");
 }
+
+/// Round ES: an emote's place keeps its image's shape where the image is
+/// no wider than [`WIDEST`] and no narrower than a quarter: its width its
+/// height times the image's width over height. Past either the place is
+/// the widest's or the narrowest's, and the image is drawn inside it at
+/// its own shape (`ddi_shell::chat`'s rect).
+#[test]
+fn an_emotes_place_keeps_its_images_shape() {
+    let aspects: [(&str, f32); 10] = [
+        ("a", 0.1),
+        ("b", 0.2),
+        ("c", 0.25),
+        ("d", 0.5),
+        ("e", 1.0),
+        ("f", 1.5),
+        ("g", 3.0),
+        ("h", 4.0),
+        ("i", 6.0),
+        ("j", 12.0),
+    ];
+    let aspect_of = |e: &Emote| aspects.iter().find(|(id, _)| *id == e.id).unwrap().1;
+    for look in LOOKS {
+        let mut o = Overlay::new(rules(look), options(Style::Across, false), EmoteSets::default());
+        let mut seen = std::collections::BTreeSet::new();
+        for (k, (id, _)) in aspects.iter().enumerate() {
+            let now = k as f64 * 0.5;
+            o.receive(&emotes(k as u32 + 1, k as u32 + 1, &[id]), now, true);
+            o.advance(now, &area(), &|e: &Emote| Readiness::Ready { aspect: aspect_of(e) }, &mut measure);
+            for d in o.drawn(now) {
+                for l in d.laid {
+                    let Glyphs::Emote(e) = &l.what else { continue };
+                    let a = aspect_of(e);
+                    let place = l.width / l.height;
+                    assert!((place - a.clamp(0.25, WIDEST)).abs() < 1e-4, "{}: {place} for {a}", look.name);
+                    seen.insert(e.id.clone());
+                }
+            }
+        }
+        assert_eq!(seen.len(), aspects.len(), "{}", look.name);
+    }
+}

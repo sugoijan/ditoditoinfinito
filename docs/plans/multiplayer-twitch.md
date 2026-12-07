@@ -2820,3 +2820,68 @@ first load in Chrome and Firefox asks for nothing under `emotes/`; a
 flag's file is fetched when a message first shows it.
 
 **Room model.** No revision: what each device draws.
+
+## Round ES (2026-12-07): every emote at its image's shape, and no chat a picture did not ask for
+
+The maintainer saw the chat's emoji and a message, squeezed, behind
+Settings' Sudden+ height dial, a picture with no chat in it, and emotes
+drawn at a shape not their image's. Measured first through the real path
+(the session's chat, `ddi_shell::chat::ChatView`, its layer, the
+backdrop, the target read back), on desktop offscreen and in Chrome
+(WebGPU) and Firefox (WebGL2), plays at eight target shapes and pixel
+ratios and Settings' chat pictures at seven sizes, a phone's among them,
+both styles and reduced motion. Four causes, each fixed where it lived:
+
+- **A chat left on a picture's preview.** The stills' previews
+  (`ddi_shell::stills`) cleared the chat layer only before drawing
+  another scene; a picture that is no scene (the field, a phrase in the
+  lanes alone, as a dial's or a chooser's tile, and the live tiles'
+  frames) drew the chat the last scene had left, at that picture's size
+  and so stretched to its shape. Every still and live tile now starts
+  from nothing a picture before it set (`FieldPreview::forget_scene`:
+  the chat layer, a Battle stage's bar, links and miniatures, the hand
+  under the field and the receptors' floor), as do `FieldPreview::draw`
+  and `draw_phrase` themselves. A play already cleared it
+  (`PlayView` without a chat).
+- **The pad taken from the height alone.** `emote_rect` kept 4% of an
+  emote's place clear above and below it and none at its sides: every
+  emote drawn 8.7% wider than its image. Now the image is as large as
+  fits in its place less 4% at every side, centered, at its own shape.
+- **Images wider than four cells squeezed.** `ddi_chat::cache::fit`
+  drew any image 64 pixels tall into at most 256 wide: a 6:1 emote drawn
+  4:1 (0.72 of its shape). Now one wider is as wide as the four cells
+  and less tall, its shape kept; the scripted shapes are made at that
+  size as a decoded image is.
+- **Places narrower than an image.** The overlay's places run from 1:4
+  to 4:1; an image outside them filled its place (a 1:5 emote 1.33 too
+  wide). It is drawn at its own shape inside its place now; the places,
+  the layout and everything a chat shows are as before.
+
+The layer itself was always the target's size; it is drawn texel for
+texel now (`BackgroundPipeline::prepare_overlay`), so a layer of another
+size would be cut, never stretched, and a picture's chat is drawn at the
+picture's size within the device's largest texture, as its field is.
+
+Drawn width over height, over the image's (medians; desktop over
+pictures and plays, the browsers over plays):
+
+| image | before | after |
+|---|---|---|
+| square, 1:2, 2:1, 3:1, animated 3:2 | 1.07–1.09 | 0.99–1.00 |
+| 6:1 | 0.72 | 0.97–0.98 (its 43 px tall cell's rounding) |
+| 1:5 | 1.33 | 1.00–1.02 |
+| Noto's emoji (fit to their pixels, both browsers) | 1.065 | 0.990 |
+
+**Tests.** `crates/desktop/tests/chat_shape_offscreen.rs` (pictures and
+plays at every shape above, each emote's drawn box against its source,
+the layer against its target); `still_leftovers_offscreen.rs` (a chat
+scene drawn, then every other kind of picture on the same previews, each
+the same byte for byte as without the chat; it fails without the fix);
+`ddi_chat`'s `an_image_keeps_its_shape_in_the_atlas` and
+`an_emotes_place_keeps_its_images_shape`; `ddi_shell`'s
+`an_emote_is_drawn_at_its_images_shape`. The scripted chat `shapes`
+(`mpfakechat=shapes`, `--mp-dev-chat shapes`) shows one emote of each
+shape. `DDI_GALLERY_SIZE`, `DDI_GALLERY_SCALE`: the gallery at another
+window's shape.
+
+**Room model.** No revision: what each device draws.

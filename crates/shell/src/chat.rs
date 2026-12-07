@@ -155,6 +155,9 @@ pub struct ChatDrawn {
     pub boxes: Vec<[f32; 4]>,
     /// The layer's opacity.
     pub opacity: f32,
+    /// The layer's size, pixels: the target the items were placed in
+    /// (round ES: shown on its target texel for texel).
+    pub layer: [u32; 2],
     /// Milliseconds this frame's chat took on the main thread.
     pub ms: f64,
 }
@@ -173,6 +176,11 @@ pub struct EmoteDrawn {
     pub first: [u32; 2],
     /// Its provider animates it.
     pub animated: bool,
+    /// Its image's size in the atlas, pixels: the shape the rect keeps
+    /// (round ES).
+    pub image: [u32; 2],
+    /// Its id (its provider's).
+    pub id: String,
 }
 
 /// The chat's view over a play.
@@ -218,6 +226,7 @@ struct Last {
     runs: usize,
     emotes: usize,
     opacity: f32,
+    layer: [u32; 2],
 }
 
 impl ChatView {
@@ -337,6 +346,7 @@ impl ChatView {
             look: self.overlay.rules().look.name,
             rules: self.overlay.rules().name,
             opacity: last.opacity,
+            layer: last.layer,
             ms: self.ms,
             ..ChatDrawn::default()
         };
@@ -354,10 +364,12 @@ impl ChatView {
                         let first = self.cache.cell(e).unwrap_or(cell);
                         drawn.emotes_drawn.push(EmoteDrawn {
                             item: d.id,
-                            rect: emote_rect(&d, l),
+                            rect: emote_rect(&d, l, [cell[2], cell[3]]),
                             cell: [cell[0], cell[1]],
                             first: [first[0], first[1]],
                             animated: e.animated,
+                            image: [cell[2], cell[3]],
+                            id: e.id.clone(),
                         });
                         words.push('◆');
                     }
@@ -510,6 +522,7 @@ impl ChatView {
             runs: 0,
             emotes: 0,
             opacity: 0.0,
+            layer: size,
         };
         // The text first (its shadow, then it), the emotes after, all from
         // the atlas: one batch.
@@ -540,7 +553,7 @@ impl ChatView {
                         let Some(cell) = self.cache.cell_at(e, anim_ms) else {
                             continue;
                         };
-                        let rect = emote_rect(&d, l);
+                        let rect = emote_rect(&d, l, [cell[2], cell[3]]);
                         let [cx, cy, cw, ch] = cell.map(|v| v as f32);
                         let [aw, ah] = ATLAS.map(|v| v as f32);
                         emotes.push(Quad {
@@ -619,16 +632,27 @@ impl ChatView {
     }
 }
 
+/// An emote's share of its place's sides left clear about it.
+const EMOTE_PAD: f32 = 0.04;
+
 /// Where an emote laid in item `d` is drawn, `[left, top, right,
-/// bottom]` target pixels: its own height, centered in the item's.
-fn emote_rect(d: &ddi_chat::overlay::Drawn<'_>, l: &ddi_chat::overlay::Laid) -> [f32; 4] {
+/// bottom]` target pixels, its image `image` pixels in the atlas: its
+/// place (its own height, centered in the item's) less
+/// [`EMOTE_PAD`] at each side, and in it the image as large as fits at
+/// its own shape, centered (round ES: before, the image filled its place
+/// with the pad taken from its height alone, 8.7% wider than its shape,
+/// and filled a place the overlay had widened or narrowed).
+fn emote_rect(d: &ddi_chat::overlay::Drawn<'_>, l: &ddi_chat::overlay::Laid, image: [u32; 2]) -> [f32; 4] {
     let s = d.scale;
     let h = d.height * s;
-    let x = d.x + l.x * s;
     let eh = l.height * s;
-    let pad = eh * 0.04;
-    let top = d.y + (h - eh) / 2.0;
-    [x, top + pad, x + l.width * s, top + eh - pad]
+    let ew = l.width * s;
+    let cx = d.x + l.x * s + ew / 2.0;
+    let cy = d.y + h / 2.0;
+    let (pw, ph) = (ew * (1.0 - 2.0 * EMOTE_PAD), eh * (1.0 - 2.0 * EMOTE_PAD));
+    let aspect = image[0].max(1) as f32 / image[1].max(1) as f32;
+    let (w, h) = if pw > ph * aspect { (ph * aspect, ph) } else { (pw, pw / aspect) };
+    [cx - w / 2.0, cy - h / 2.0, cx + w / 2.0, cy + h / 2.0]
 }
 
 /// Writes a frame of `size` pixels (`rgba`) into `cell` of the atlas
@@ -698,6 +722,64 @@ mod tests {
             source: ChatSource::Script(ddi_chat::script::Script::builtin("demo").unwrap()),
         });
         ChatView::new(&chat, false)
+    }
+
+    /// Round ES: an emote is drawn at its image's own shape, whatever its
+    /// place: as large as fits in the place less its pad at every side,
+    /// centered, for images from 1:5 to 6:1 in places the overlay gave
+    /// them (as wide as the image, the narrowest's, the widest's), at
+    /// items' scales and heights; and an image's atlas cell (its shape
+    /// kept, `ddi_chat::cache::fit`) gives the same.
+    #[test]
+    fn an_emote_is_drawn_at_its_images_shape() {
+        use ddi_chat::cache::fit;
+        use ddi_chat::emotes::{Emote, Provider};
+        use ddi_chat::overlay::{Drawn, Glyphs, Laid};
+        let mut checked = 0;
+        for source in [[64, 64], [72, 72], [112, 56], [56, 112], [13, 64], [384, 64], [224, 32], [28, 140], [1000, 50]] {
+            let image = fit(source);
+            let shape = source[0] as f32 / source[1] as f32;
+            // Within a pixel of the cell's 64 (or its height).
+            assert!(
+                (image[0] as f32 - image[1] as f32 * shape).abs() <= 1.0
+                    || (image[1] as f32 - image[0] as f32 / shape).abs() <= 1.0,
+                "{source:?}: {image:?}"
+            );
+            let aspect = image[0] as f32 / image[1] as f32;
+            for (line, scale, item) in [(30.0, 1.0, 30.0), (48.0, 1.15, 60.0), (19.0, 0.85, 19.0)] {
+                for place in [aspect.clamp(0.25, 4.0), 1.0, 4.0, 0.25] {
+                    let laid = [Laid {
+                        what: Glyphs::Emote(Emote::new(Provider::Twitch, "e")),
+                        x: 7.0,
+                        width: line * place,
+                        height: line,
+                    }];
+                    let d = Drawn {
+                        id: 1,
+                        x: 100.0,
+                        y: 50.0,
+                        scale,
+                        alpha: 1.0,
+                        width: 7.0 + line * place,
+                        height: item,
+                        laid: &laid,
+                    };
+                    let [l, t, r, b] = emote_rect(&d, &laid[0], image);
+                    let (w, h) = (r - l, b - t);
+                    assert!(((w / h) - aspect).abs() < 1e-3 * aspect, "{source:?} in {place}: {w}x{h}");
+                    // In its place less the pad, touching it on one axis.
+                    let (pw, ph) = (line * place * scale, line * scale);
+                    let pad = 1.0 - 2.0 * EMOTE_PAD;
+                    assert!(w <= pw * pad + 1e-3 && h <= ph * pad + 1e-3, "{source:?} in {place}");
+                    assert!((w - pw * pad).abs() < 1e-3 || (h - ph * pad).abs() < 1e-3, "{source:?} in {place}");
+                    // Centered on it.
+                    let (cx, cy) = (100.0 + (7.0 + line * place / 2.0) * scale, 50.0 + item * scale / 2.0);
+                    assert!(((l + r) / 2.0 - cx).abs() < 1e-3 && ((t + b) / 2.0 - cy).abs() < 1e-3);
+                    checked += 1;
+                }
+            }
+        }
+        assert_eq!(checked, 9 * 3 * 4);
     }
 
     /// The chat is shed as the dancing hand's rule reads a late second:

@@ -30,8 +30,9 @@
 //! A `say`'s words naming a `twitch` emote become Twitch emote fragments;
 //! the other providers' words stay text, matched by the sets as real
 //! third-party words are. An image is `shape:<kind>:<rrggbb>[:<aspect>]`
-//! (`circle`, `square`, `triangle`, `diamond`, `bar`; drawn by
-//! [`shape_pixels`]), an animated one
+//! (`circle`, `square`, `triangle`, `diamond`, `bar`, and `fill`, the
+//! whole picture one color, for measuring its drawn shape; an aspect from
+//! 1:8 to 8:1; drawn by [`shape_pixels`]), an animated one
 //! `anim:<kind>:<rrggbb>:<frames>:<ms>[:<aspect>]` (the shape pulsing
 //! with a light sweeping across it, each frame `ms` long; drawn by
 //! [`anim_pixels`], round TW4), or an address a shell fetches (a local
@@ -252,6 +253,34 @@ loop 12
 10.0 say mia last one 🙂
 ";
 
+/// Round ES: emotes each one opaque color edge to edge, of shapes from
+/// 1:5 to 6:1 (past the widest an emote is drawn) and an animated one, for
+/// measuring the shape they are drawn at from the pixels (desktop's
+/// `chat_shape_offscreen`, the web's `mpfakechat=shapes`).
+pub const SHAPES: &str = "\
+ceiling messages
+emote esSquare twitch es-square shape:fill:ff00ff
+emote esWide twitch es-wide shape:fill:00ffff:2
+emote esTall twitch es-tall shape:fill:ffff00:0.5
+emote esWider twitch es-wider shape:fill:00ff00:3
+emote esWidest twitch es-widest shape:fill:ff0000:6
+emote esThin twitch es-thin shape:fill:0000ff:0.2
+emote esMoving twitch es-moving anim:fill:ff8000:4:120:1.5
+loop 12
+0.0 emotes 5 12
+0.2 say ann esSquare esWide esTall
+0.9 say bo esWider esThin
+1.6 say cy esWidest
+2.3 say di esMoving esSquare
+3.0 say ed esTall esTall esWide
+3.7 say fa esThin esWider esMoving
+4.4 say gu esWidest esSquare
+5.1 say hi esWide esTall
+5.8 say io esMoving esWider
+6.5 say jo esSquare esThin
+7.2 animated 4 3
+";
+
 /// A flood, then its moderation.
 const FLOOD: &str = "\
 ceiling messages
@@ -313,6 +342,8 @@ impl Script {
             "wall" => WALL.to_string(),
             "animated-wall" => ANIMATED_WALL.to_string(),
             "emoji" => EMOJI.to_string(),
+            // Its own emotes alone (round ES).
+            "shapes" => return Script::parse(SHAPES).ok(),
             "emoji-burst" => burst_of_emoji(false),
             "emote-burst" => burst_of_emoji(true),
             rate => {
@@ -996,8 +1027,9 @@ fn notification(kind: &str, event: serde_json::Value) -> String {
 
 /// A scripted emote's picture (`shape:<kind>:<rrggbb>[:<aspect>]`): its
 /// size and its RGBA pixels (straight alpha), a plain shape on a clear
-/// ground with a dark rim, [`crate::cache::CELL`] pixels tall. `None` for
-/// anything else.
+/// ground with a dark rim, [`crate::cache::CELL`] pixels tall (less for
+/// one wider than the widest cell, at the atlas's size for it,
+/// [`crate::cache::fit`]). `None` for anything else.
 pub fn shape_pixels(spec: &str) -> Option<([u32; 2], Vec<u8>)> {
     let mut parts = spec.strip_prefix("shape:")?.split(':');
     let kind = parts.next()?;
@@ -1034,15 +1066,23 @@ fn color(hex: &str) -> Option<[u8; 3]> {
     Some([(c >> 16) as u8, (c >> 8) as u8, c as u8])
 }
 
+/// A scripted picture of `aspect` (width over height) at the size the
+/// shells decode an image of that shape to ([`crate::cache::fit`]), as
+/// if it had been fetched and decoded.
 fn shape_size(aspect: f32) -> [u32; 2] {
     let h = crate::cache::CELL;
-    [((h as f32 * aspect.clamp(0.25, 4.0)).round() as u32).max(1), h]
+    crate::cache::fit([((h as f32 * aspect.clamp(0.125, 8.0)).round() as u32).max(1), h])
 }
 
 /// `kind` in `rgb` on a `size` picture, at `scale` of its full size, with
 /// a light band across it at `sweep` (0 to 1, left to right).
 fn draw_shape(kind: &str, rgb: [u8; 3], size: [u32; 2], scale: f32, sweep: Option<f32>) -> Option<Vec<u8>> {
     let [w, h] = size;
+    if kind == "fill" {
+        // The whole picture one opaque color, every frame alike (round
+        // ES: its drawn shape measured from the pixels, edge to edge).
+        return Some([rgb[0], rgb[1], rgb[2], 255].repeat((w * h) as usize));
+    }
     let mut px = vec![0u8; (w * h * 4) as usize];
     let (fw, fh) = (w as f32, h as f32);
     for y in 0..h {
@@ -1095,7 +1135,7 @@ mod tests {
 
     #[test]
     fn the_built_in_scripts_parse() {
-        for name in ["demo", "emotes", "flood", "animated", "burst", "25"] {
+        for name in ["demo", "emotes", "flood", "animated", "burst", "shapes", "25"] {
             let s = Script::builtin(name).unwrap_or_else(|| panic!("{name}"));
             assert!(!s.steps.is_empty(), "{name}");
         }
