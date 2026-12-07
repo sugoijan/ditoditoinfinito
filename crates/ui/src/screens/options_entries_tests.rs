@@ -273,6 +273,11 @@ impl Drawings {
                 self.drawn(&format!("{name}.card"), &a);
                 "mark".into()
             }
+            Some(CardPicture::Control { draw, caps }) => {
+                let a = draw(&self.env, [66.0, 84.0], &mut Self::cx());
+                self.drawn(&format!("{name}.card"), &a);
+                format!("control {}", caps.iter().map(|c| c.label()).collect::<Vec<_>>().join(" "))
+            }
             Some(CardPicture::Dial {
                 picture,
                 value,

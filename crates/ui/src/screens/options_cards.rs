@@ -127,6 +127,13 @@ pub(super) enum Art {
     /// A brand's mark (round TL, `options_cards_art::mark`): drawn whole,
     /// outside what the card fades, never struck or tinted.
     Mark { draw: DrawFn },
+    /// A controller's Start or Back card (round LR): a drawing of what the
+    /// control does, and the control bound to it shown in its note's
+    /// place, as a lane's card shows its controls.
+    Control {
+        draw: DrawFn,
+        caps: Rc<Vec<crate::keycaps::Keycap>>,
+    },
 }
 
 impl Art {
@@ -136,6 +143,7 @@ impl Art {
             Art::Drawn { on: true, .. } => "drawn",
             Art::Drawn { on: false, .. } => "drawn-off",
             Art::Mark { .. } => "mark",
+            Art::Control { .. } => "drawn",
         }
     }
 }
@@ -195,6 +203,13 @@ fn switch_art(art: super::super::options_cards_art::SwitchArt, on: bool) -> Opti
 /// Whether row `id` binds one lane (its card a lane's, round PX-E).
 fn is_lane(id: &str) -> bool {
     id.starts_with("keys.lane.") || id.strip_prefix("pad.").is_some_and(|r| r.contains(".lane."))
+}
+
+/// A controller's Start or Back card (round LR).
+fn is_menu_control(id: &str) -> bool {
+    id.strip_prefix("pad.")
+        .and_then(|r| r.split_once('.'))
+        .is_some_and(|(j, what)| j.parse::<usize>().is_ok() && matches!(what, "start" | "back"))
 }
 
 fn source(id: &str) -> String {
@@ -606,6 +621,9 @@ impl OptionsScreen {
                 self.data.choosers.contains(&o.id)
                     || o.id == super::CALIBRATE
                     || is_lane(&o.id)
+                    || is_menu_control(&o.id)
+                    // An announcer's own parameter's line (round LR).
+                    || o.id.starts_with(super::super::options_model::ANNOUNCER_PARAM)
                     || super::super::options_cards_art::mark(&o.id).is_some()
             })
             .and_then(|f| f(&o.id, &self.data.sections));
@@ -630,6 +648,10 @@ impl OptionsScreen {
             },
             Some(CardPicture::Switch { art, on }) => switch_art(art, on),
             Some(CardPicture::Mark(draw)) => Some(Art::Mark { draw }),
+            Some(CardPicture::Control { draw, caps }) => Some(Art::Control {
+                draw,
+                caps: Rc::new(caps),
+            }),
             Some(CardPicture::Lane {
                 picture: Picture::Still(sp),
                 natural,
@@ -977,7 +999,9 @@ impl OptionsScreen {
             // A brand's mark outside what fades (a card with nothing to
             // press, Twitch access with nothing connected): its owner's
             // colors whole.
-            if matches!(art, Art::Mark { .. }) {
+            // A controller's Start or Back drawn whole too (round LR):
+            // the card has nothing to press, what the control does reads.
+            if matches!(art, Art::Mark { .. } | Art::Control { .. }) {
                 c.push(picture);
             } else {
                 inner.push(picture);
@@ -1015,6 +1039,10 @@ impl OptionsScreen {
             // A card read alone (round ST3) shows no buttons to press.
             OptionKind::Actions(_) if o.locked => {
                 inner.extend(self.card_buttons(i, o, &[], [w, h], tx, cx));
+            }
+            // Its control whole beside its drawing (round LR).
+            OptionKind::Actions(buttons) if matches!(art, Some(Art::Control { .. })) => {
+                c.extend(self.card_buttons(i, o, buttons, [w, h], tx, cx));
             }
             OptionKind::Actions(buttons) => {
                 inner.extend(self.card_buttons(i, o, buttons, [w, h], tx, cx));
@@ -1120,7 +1148,7 @@ impl OptionsScreen {
                     super::super::options_cards_art::struck(env, size, p)
                 });
             }
-            Art::Mark { draw } => {
+            Art::Mark { draw } | Art::Control { draw, .. } => {
                 let mut p = draw(env, size, cx);
                 p.name = "Picture".into();
                 parts.push(p);
@@ -1261,7 +1289,11 @@ impl OptionsScreen {
             out.push(a);
             bx -= bw + 6.0;
         }
-        if let Some(Art::Still { lane: Some((_, caps)), .. }) = self.pics.art.get(&o.id) {
+        let caps = match self.pics.art.get(&o.id) {
+            Some(Art::Still { lane: Some((_, caps)), .. }) | Some(Art::Control { caps, .. }) => Some(caps),
+            _ => None,
+        };
+        if let Some(caps) = caps {
             // A lane's card: its keys or controls as the shortcut
             // indicators draw them, in its note's place (round PX-E).
             // Between its name and its buttons: at full size in a tall

@@ -282,6 +282,34 @@ pub fn strip(id: &str, on: bool, volume: f32) -> super::chooser::DrawFn {
     })
 }
 
+/// An announcer's parameter's tile's picture (round LR, section 42): the
+/// spectrum of its scene ([`super::options_sounds::param_scene`], named
+/// `scene`), the music's and the voice's lines interleaved as the volumes'
+/// dials draw them, live while that scene is heard (the line said under
+/// the tile's value); else a still of a voice over the music at the
+/// game's `volume` and the voice's `share` of it. The music's outline
+/// always, the voice's only while its own line is heard (another tile's
+/// line is another line). Not `live` (the card), always the still.
+pub fn voice(scene: &'static str, volume: f32, share: f32, live: bool) -> super::chooser::MovingFn {
+    let music = Sound::music_of(&preview::mix());
+    let analysis = shared();
+    Rc::new(move |env, [w, h], _, _| {
+        let heard = preview::heard().filter(|h| live && h.scene == scene);
+        let (music_now, voice_now) = match &heard {
+            Some(h) => (heard_now(&analysis, h, Source::Music), heard_now(&analysis, h, Source::Voice)),
+            None => (still_bands(Still::Music, volume), still_bands(Still::Voice, volume * share)),
+        };
+        let line = heard.as_ref().map(|_| Sound::Line);
+        let lines = [
+            Line::of(Source::Music, music_now, Some(&music), volume),
+            Line::of(Source::Voice, voice_now, line.as_ref(), volume * share),
+        ];
+        let mut f = draw(env, "Spectrum", [w, h], w - 24.0, h * 0.42, &lines);
+        f.name = "VoiceSpectrum".into();
+        f
+    })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

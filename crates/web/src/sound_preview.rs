@@ -96,6 +96,9 @@ pub(crate) fn start(scene: Scene, levels: Levels, song: Option<ManifestEntry>, a
     }
     let (length, music_on, line_on) = (scene.length, scene.music, wants(Part::Line));
     let music_from = scene.music_from;
+    // Its line resolved with the scene's own choices where it has them
+    // (an announcer's parameter's tile, round LR).
+    let voice = scene.voice.clone();
     MIX.with_borrow_mut(|m| {
         *m = Some(Mix {
             generation,
@@ -136,7 +139,7 @@ pub(crate) fn start(scene: Scene, levels: Levels, song: Option<ManifestEntry>, a
         let line = match announcer.filter(|_| line_on) {
             Some(key) => Some(
                 async {
-                    let (_, bytes) = crate::announcers::sample_line(&key).await?;
+                    let (_, bytes) = crate::announcers::sample_line(&key, voice.as_ref()).await?;
                     decoder.decode(&bytes, Default::default()).await
                 }
                 .await,

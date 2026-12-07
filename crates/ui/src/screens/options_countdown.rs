@@ -67,6 +67,15 @@ pub fn picture(seconds: f32) -> MovingFn {
     })
 }
 
+/// The same corner with its Start full, the moment it starts (round LR:
+/// a controller's Start card, what its press does on the prompt).
+pub fn started(env: &Env, size: [f32; 2], cx: &mut Cx) -> Actor {
+    let (state, mut card, shape) = built(env, cx);
+    super::prompt::fill_start(&mut card, Some(1.0));
+    let backdrop = super::prompt::screen_backdrop(env, &state, SCREEN, cx);
+    cut(backdrop, card, &shape, size)
+}
+
 #[cfg(test)]
 thread_local! {
     /// Every size the picture was drawn at, for the tests.

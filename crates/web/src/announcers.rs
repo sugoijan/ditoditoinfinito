@@ -21,6 +21,7 @@ use std::rc::Rc;
 
 use ddi_library::announcer::{Bundled, Index, Kept, Line, is_bundled};
 use ddi_library::path::RelPathBuf;
+use ddi_ui::state::settings::Values;
 use ddi_platform::AudioBackend;
 use ddi_session::announcer::scene::director::StagedVoice;
 use ddi_session::announcer::{Bags, For, MenuVoice, SharedVoice};
@@ -113,8 +114,11 @@ fn game_language() -> &'static str {
 /// script refused is said in the log (its folders speak instead), and
 /// whether the stop was the clock's alone (`true`: not held against it,
 /// a resolution kept for later is made again).
-async fn resolved(kept: &Kept, key: &str) -> (Kept, bool) {
-    let values = crate::settings::Settings::load().announcer_params(key);
+async fn resolved(kept: &Kept, key: &str, given: Option<&Values>) -> (Kept, bool) {
+    let values = match given {
+        Some(v) => v.clone(),
+        None => crate::settings::Settings::load().announcer_params(key),
+    };
     let (kept, stop) = kept
         .resolve_in_turns(&values, game_language(), || {
             gloo::timers::future::TimeoutFuture::new(0)
@@ -180,13 +184,19 @@ enum Source {
 /// are.
 /// And whether its script's stop was the clock's alone ([`resolved`]).
 async fn open(key: &str) -> Result<(Kept, Source, bool), String> {
+    open_with(key, None).await
+}
+
+/// [`open`], resolved with `given` in place of the player's choices
+/// where they are given (an announcer's parameter's tile, round LR).
+async fn open_with(key: &str, given: Option<&Values>) -> Result<(Kept, Source, bool), String> {
     if is_bundled(key) {
         let b = bundled()
             .await?
             .into_iter()
             .find(|b| b.kept.key() == key)
             .ok_or_else(|| format!("no announcer {key}"))?;
-        let (kept, clock) = resolved(&b.kept, key).await;
+        let (kept, clock) = resolved(&b.kept, key, given).await;
         return Ok((
             kept,
             Source::Bundled {
@@ -198,15 +208,15 @@ async fn open(key: &str) -> Result<(Kept, Source, bool), String> {
     }
     let db = Db::open().await?;
     let kept = kept(&db, key).await?;
-    let (kept, clock) = resolved(&kept, key).await;
+    let (kept, clock) = resolved(&kept, key, given).await;
     Ok((kept, Source::Stored(db), clock))
 }
 
 /// A line of announcer `key` (`Kept::sample`, as the player's choices
-/// resolve it) read: its path and its bytes (a sound preview's, round
+/// resolve it, or `given` ones) read: its path and its bytes (a sound preview's, round
 /// PX-B, `crate::sound_preview`).
-pub(crate) async fn sample_line(key: &str) -> Result<(String, Vec<u8>), String> {
-    let (kept, source, _) = open(key).await?;
+pub(crate) async fn sample_line(key: &str, given: Option<&Values>) -> Result<(String, Vec<u8>), String> {
+    let (kept, source, _) = open_with(key, given).await?;
     let pick = (js_sys::Math::random() * 1e9) as usize;
     let path = kept
         .sample(pick)

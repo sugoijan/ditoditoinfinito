@@ -508,6 +508,41 @@ pub fn twitch_glitch(_env: &Env, [w, h]: [f32; 2], cx: &mut Cx) -> Actor {
     frame("TwitchGlitch", vec![a])
 }
 
+/// A controller's Start or Back card's picture (round LR): what the
+/// control does, drawn as the game draws it. Start: the start prompt's
+/// corner with its Start button, built by the prompt's own code as Start
+/// countdown's picture is (`super::options_countdown::started`, its
+/// Start full as at the moment it starts): what Start presses before a
+/// play, and the confirm it is in the menus. Back: the screens' Back button (the header's,
+/// [`super::back_button`]) over the play's quit button as the renderer
+/// draws it over a play (`ddi_render::scene::add_quit_button`: a light
+/// rim, a dark disc, a cross), which holding Back presses.
+pub fn menu_control(env: &Env, [w, h]: [f32; 2], start: bool, cx: &mut Cx) -> Actor {
+    if start {
+        let mut p = super::options_countdown::started(env, [w, h], cx);
+        p.name = "StartPicture".into();
+        return frame("MenuControl", vec![p]);
+    }
+    let side = (w * 0.66).min(h * 0.4);
+    let back = super::back_button(env, [side, side], [0.0, -h * 0.22]);
+    // The quit button: its proportions the renderer's (its rim a 22nd of
+    // its radius, at least a pixel; its cross 0.85 of the radius long and
+    // 0.13 of it thick).
+    let r = (w * 0.3).min(h * 0.17);
+    let at = [0.0, h * 0.25];
+    let rim = (r / 22.0).max(1.0);
+    let mut quit = vec![
+        piece("Rim", [r * 2.0, r * 2.0], at, [1.0, 1.0, 1.0, 0.3], r),
+        piece("Disc", [(r - rim) * 2.0, (r - rim) * 2.0], at, [0.0, 0.0, 0.0, 0.6], r - rim),
+    ];
+    for (k, angle) in [45.0f32, -45.0].into_iter().enumerate() {
+        let mut bar = quad(&format!("Cross{k}"), [r * 0.85, r * 0.13], [1.0, 1.0, 1.0, 0.95]);
+        call(&mut bar, "xy", &at);
+        call(&mut bar, "rotationz", &[angle]);
+        quit.push(bar);
+    }
+    frame("MenuControl", vec![back, frame("Quit", quit)])
+}
 
 #[cfg(test)]
 mod arrow_tests {

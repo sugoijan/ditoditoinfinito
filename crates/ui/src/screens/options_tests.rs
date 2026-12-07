@@ -77,6 +77,9 @@ impl OptionsPlatform for Fake {
             levels.voice,
             cx.in_gesture()
         ));
+        if let Some(voice) = scene.and_then(|s| s.voice.as_ref()) {
+            self.log.borrow_mut().push(format!("voice {voice:?}"));
+        }
         scene.is_some()
     }
     fn preview_levels(&self, levels: crate::state::sound_preview::Levels) {
@@ -3956,11 +3959,19 @@ fn picture_backlog() {
                 let what = match (&o.kind, kind(&m, &o.id)) {
                     (super::data::OptionKind::Actions(b), _) if b.len() > 1 => "things: a panel",
                     (super::data::OptionKind::Actions(b), _) if b.len() == 1 => "things: one action",
+                    // A controller's Start and Back: what they do drawn,
+                    // the control bound beside it (round LR).
+                    (super::data::OptionKind::Actions(_), _) if m.menu_binding(&o.id).is_some() => {
+                        "things: says only, drawn"
+                    }
                     (super::data::OptionKind::Actions(_), _) => "things: says only",
                     (_, Some(Kind::Explained)) if diagram(&o.id) == Some(Diagram::None) => "explained: words alone",
                     (_, Some(Kind::Explained)) => "explained: diagram",
                     (_, Some(Kind::Pictures)) => "pictures (round ST5)",
                     (_, Some(Kind::Dial)) => "dial",
+                    // An announcer's own parameter (round LR): words with
+                    // the line each value says.
+                    _ if super::options_sounds::param_has_sound(&m, &o.id) => "words with sound (round LR)",
                     (_, Some(Kind::Switch)) => "on/off",
                     (_, Some(_)) => "pictures",
                     _ if super::options::cards::is_switch(o) => "flips",
@@ -4029,12 +4040,198 @@ fn every_explained_row_opens_a_tile_a_choice_with_its_sentence() {
         "host.points",
         "host.who_adds",
         "host.twitch_bans",
+        "life",
+        "ddr_gauge",
     ] {
         assert!(opened.contains(id), "{id} not opened: {opened:?}");
     }
     // The start prompt's rows step as before.
     let m = OptionsModel::new(Settings::default(), World::default());
     assert!(super::options_choosers::spec(&m, "turn").is_none());
+}
+
+/// Round LR: Life difficulty's and DDR gauge's tiles each draw their own
+/// gauge over the run, the engine's (a tile is the drawing of the course
+/// the value's ruleset gives, worked out again here), so the tiles
+/// differ where the gauges do; each card its value's drawing.
+#[test]
+fn life_difficulty_and_ddr_gauge_draw_their_gauges() {
+    use super::chooser::Picture;
+    use super::options_gauges::{Course, ddr_rules, draw};
+    let env = super::test_kit::env();
+    let mut cx = crate::screen::Cx::new(
+        false,
+        ddi_actor::screen::Viewport::new([1280.0, 720.0], [1280.0, 720.0], 1.0),
+        0.0,
+        0.0,
+        None,
+        Rc::default(),
+    );
+    let size = [270.0, 130.0];
+    let m = super::options_levels::tests::fullest()
+        .into_iter()
+        .find(|m| m.settings.ruleset == "itg")
+        .expect("ITG's world");
+    let d = m.data_at(Level::Advanced);
+    let rows: Vec<_> = d.sections.iter().flat_map(|s| s.options.iter().cloned()).collect();
+    let preset = || ddi_engine::rules::presets::by_id("itg").expect("ITG");
+    for id in ["life", "ddr_gauge"] {
+        let Some(super::options_choosers::Entry::Tiles(spec)) = super::options_choosers::entry(&m, id) else {
+            panic!("{id}: no chooser");
+        };
+        let mut drawn = Vec::new();
+        for t in &spec.tiles {
+            let Picture::Drawn(f) = &t.picture else {
+                panic!("{id}: tile {} draws nothing", t.value);
+            };
+            let a = crate::testing::rounded(&format!("{:?}", f(&env, size, &mut cx)));
+            // The value's own gauge, from the engine.
+            let mut stepmania = m.settings.stepmania;
+            let course = if id == "life" {
+                stepmania.life = t.value as u8 + 1;
+                Course::of(&preset().with_stepmania(&stepmania))
+            } else {
+                Course::of(&ddr_rules(&stepmania, ddi_engine::rules::ddr::DdrGauge::ALL[t.value]))
+            };
+            let reference = if id == "life" { 3 } else { 0 };
+            let behind = (t.value != reference).then(|| {
+                if id == "life" {
+                    stepmania.life = 4;
+                    Course::of(&preset().with_stepmania(&stepmania))
+                } else {
+                    Course::of(&ddr_rules(&stepmania, ddi_engine::rules::ddr::DdrGauge::Normal))
+                }
+            });
+            let want = crate::testing::rounded(&format!("{:?}", draw(&env, size, &course, behind.as_ref())));
+            assert_eq!(a, want, "{id}: tile {}", t.value);
+            drawn.push(a);
+        }
+        let distinct: std::collections::BTreeSet<_> = drawn.iter().collect();
+        assert_eq!(distinct.len(), drawn.len(), "{id}: two values drawn alike");
+        let Some(super::options::CardPicture::Tile(tile, _)) =
+            super::options_choosers::card(&m, id, &d.sections)
+        else {
+            panic!("{id}: its card has no picture");
+        };
+        assert!(matches!(tile.picture, Picture::Drawn(_)), "{id}: its card");
+        let chosen = rows.iter().find(|r| r.id == id).expect("the row").index;
+        assert_eq!(tile.value, chosen, "{id}: its card shows its value");
+    }
+}
+
+/// Round LR: a controller's Start and Back cards draw what the control
+/// does and show the control bound to it as a lane's card shows its
+/// controls; nothing bound, no control shown.
+#[test]
+fn a_controllers_start_and_back_cards_draw_what_they_do() {
+    let env = super::test_kit::env();
+    let mut cx = crate::screen::Cx::new(
+        false,
+        ddi_actor::screen::Viewport::new([1280.0, 720.0], [1280.0, 720.0], 1.0),
+        0.0,
+        0.0,
+        None,
+        Rc::default(),
+    );
+    let mut m = super::options_levels::tests::fullest().remove(0);
+    let d = m.data_at(Level::Advanced);
+    for (id, part) in [("pad.0.start", "StartPicture"), ("pad.0.back", "Quit")] {
+        let Some(super::options::CardPicture::Control { draw, caps }) =
+            super::options_choosers::card(&m, id, &d.sections)
+        else {
+            panic!("{id}: no picture");
+        };
+        assert_eq!(caps.len(), 1, "{id}: its control");
+        let row = d.sections.iter().flat_map(|s| &s.options).find(|o| o.id == id).expect("the row");
+        assert_eq!(caps[0].label(), row.note, "{id}: the control its row names");
+        let a = draw(&env, [66.0, 84.0], &mut cx);
+        assert!(crate::hit::find(&a, part).is_some(), "{id}: {part}");
+    }
+    // Back unbound: the card says so in the controls' place.
+    let mut pad = m.settings.pad_bindings("Pad", true).unwrap_or_default();
+    pad.id = "Pad".into();
+    pad.back = None;
+    m.settings.set_pad_bindings(pad);
+    let d = m.data_at(Level::Advanced);
+    let Some(super::options::CardPicture::Control { caps, .. }) =
+        super::options_choosers::card(&m, "pad.0.back", &d.sections)
+    else {
+        panic!("Back: no picture");
+    };
+    assert!(caps.is_empty());
+    assert!(super::options_choosers::card(&m, "pad.0.lane.0", &d.sections).is_some());
+    assert!(m.menu_binding("pad.0.lane.0").is_none() && m.menu_binding("pad.9.start").is_none());
+}
+
+/// Round LR: an announcer's own parameter (the record's pack's Mood):
+/// each value's tile the spectrum of a line said under that value, the
+/// focused one live; its tile plays the volumes' mix with the line
+/// resolved with that value set and the player's other choices as
+/// stored, nothing stored; the card its value's still. A number's steps
+/// play nothing; another row is no announcer's parameter.
+#[test]
+fn an_announcers_parameter_plays_a_line_under_each_value() {
+    use super::chooser::{Liveness, Picture};
+    use crate::state::settings::ParamValue;
+    storage::install(Rc::new(MemoryStore::default()));
+    let m = super::options_levels::tests::fullest().remove(0);
+    let id = "announcer.param.Mood";
+    let Some(super::options_choosers::Entry::Tiles(spec)) = super::options_choosers::entry(&m, id) else {
+        panic!("Mood's chooser");
+    };
+    assert_eq!(spec.tiles.len(), 2);
+    assert_eq!(spec.live, Liveness::Focused);
+    assert!(spec.tiles.iter().all(|t| matches!(t.picture, Picture::Moving(_))));
+    assert_eq!(
+        spec.tiles.iter().map(|t| t.label.as_str()).collect::<Vec<_>>(),
+        ["Normal", "Calm"]
+    );
+    let d = m.data_at(Level::Advanced);
+    let Some(super::options::CardPicture::Tile(tile, _)) = super::options_choosers::card(&m, id, &d.sections) else {
+        panic!("Mood's card");
+    };
+    assert_eq!(tile.value, 0);
+    // Each tile's sound: the mix, its line said with its value.
+    let fake = Rc::new(Fake {
+        log: RefCell::default(),
+        shares: RefCell::default(),
+    });
+    let platform: Rc<dyn OptionsPlatform> = fake.clone();
+    let model = Rc::new(RefCell::new(m));
+    let sound = options_shell::tile_sound(&model, &platform, id).expect("Mood's tiles sound");
+    let mut cx = Cx::new(
+        false,
+        ddi_actor::screen::Viewport::new([1280.0, 720.0], [1280.0, 720.0], 1.0),
+        0.0,
+        0.0,
+        None,
+        Rc::default(),
+    );
+    for (value, mood) in [(1, "Calm"), (0, "Normal")] {
+        fake.log.borrow_mut().clear();
+        sound(Some((id, value)), &mut cx);
+        let log = fake.log.borrow().clone();
+        let name = super::options_sounds::param_scene_name(value);
+        assert!(log[0].starts_with(&format!("preview {name} ")), "{log:?}");
+        let want: crate::state::settings::Values =
+            [("Mood".to_string(), ParamValue::Text(mood.into()))].into_iter().collect();
+        assert_eq!(log[1], format!("voice {want:?}"), "{log:?}");
+        let scene = super::options_sounds::param_scene(&model.borrow(), id, value).expect("its scene");
+        assert_eq!(
+            (scene.length, scene.cues.clone(), scene.music),
+            {
+                let mix = crate::state::sound_preview::mix();
+                (mix.length, mix.cues, mix.music)
+            }
+        );
+    }
+    sound(None, &mut cx);
+    assert!(fake.log.borrow().iter().any(|l| l.starts_with("preview stop")));
+    assert!(model.borrow().settings.announcer_params("mine").is_empty(), "nothing stored");
+    // No such parameter, or not an announcer's: no sound.
+    assert!(!super::options_sounds::param_has_sound(&model.borrow(), "announcer.param.Nope"));
+    assert!(!super::options_sounds::param_has_sound(&model.borrow(), "volume"));
+    assert!(super::options_sounds::param_scene(&model.borrow(), id, 2).is_none());
 }
 
 /// Settings opened in a room makes its rows again only where This room's

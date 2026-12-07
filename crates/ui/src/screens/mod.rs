@@ -97,6 +97,7 @@ pub mod options_pictures;
 pub mod options_scenes;
 pub mod options_things;
 mod options_explained_art;
+pub mod options_gauges;
 mod options_room_art;
 pub mod options_cards_art;
 mod options_home_art;

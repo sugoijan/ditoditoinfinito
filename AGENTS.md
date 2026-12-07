@@ -648,7 +648,12 @@ Rust and the browser are implementation details, not advertised features.
   card (`keys.lane.<n>`, `pad.<j>.lane.<n>`) its receptor cut from one
   still of its layout's, `CardPicture::Lane`, `OptionsModel::lane_binding`,
   and its keys or buttons as the shortcut indicators draw them, a "+N"
-  past what fits; a section's
+  past what fits; a controller's Start and Back cards (`pad.<j>.start`,
+  `pad.<j>.back`, round LR) the control bound the same way beside a
+  drawing of what it does, `OptionsModel::menu_binding`,
+  `CardPicture::Control`, `options_cards_art::menu_control` (Start the
+  prompt's corner with its Start full, `options_countdown::started`;
+  Back the header's Back over the play's quit button); a section's
   Back the home on its tile, the home's the caller; a section one step of
   the web's history, `Screen::back_steps`; Ctrl+Comma (the comma's
   character) and the Mac's app menu's Settings… open it from a screen
@@ -722,7 +727,9 @@ Rust and the browser are implementation details, not advertised features.
   a sentence an Explained chooser, `options_explained.rs`, a tile a
   choice with a small diagram of the 2D pass (`options_explained_art.rs`:
   the windows from the ruleset's own judge table, the room's award
-  table…; an arrow one shape, `options_cards_art::arrow`, round PX-K),
+  table…; an arrow one shape, `options_cards_art::arrow`, round PX-K;
+  Life difficulty's and DDR gauge's tiles the engine's gauge over one
+  made-up run, `options_gauges.rs`, round LR),
   the room's own screens (If the host leaves, Who can add songs, When
   the list is full and Twitch bans: its players panel, song list and
   notices, `options_room_art.rs`, round PX-K), a scene the game plays
@@ -757,6 +764,9 @@ Rust and the browser are implementation details, not advertised features.
   `options_things.rs`, a pick pressing that button as the card did,
   `options::THINGS_PRESS`, a card of one action opening what it opens;
   an announcer pack's own parameters alone still the chooser of words,
+  each tile since round LR with the spectrum of a line of the pack said
+  under its value, heard on the focused one (`options_sounds::param_scene`,
+  `Scene::voice`, `options_spectrum::voice`),
   `options_tests::picture_backlog`; the start prompt's rows step as before,
   `options_choosers::spec`; while one is up the footer's keys are its,
   `OptionsScreen::chooser_footer`, `docs/plans/ui-levels.md` sections 24

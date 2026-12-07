@@ -18,6 +18,7 @@
 //! | Dancing☆Onigiri's Gauge, Excessive | the game's own play of hits, misses and early stray presses under each choice, its gauge and judgments drawn by the HUD (round PX-A) |
 //! | Holds | a hold judged at its end, or at ticks while held |
 //! | Life, Battery lives | a bar, or so many lives |
+//! | Life difficulty, DDR gauge | one made-up run of judgments through each value's own gauge, the engine's: the life over it on one scale for every tile, or the lives left (round LR, `super::options_gauges`) |
 //! | Fail | the song's line, where an empty life ends it |
 //! | Score display | the number as the play shows it |
 //! | Chart ratings | the radar it comes with |
@@ -31,8 +32,8 @@
 //! | Reduced motion | three frames of the start menu's title and rain: coming in and moving on, or held still |
 //!
 //! Words alone (a diagram would only repeat the sentence): Charts with
-//! their own speed, Rules for each chart, Life difficulty, DDR gauge,
-//! Background videos, the announcer, Language, Graphics.
+//! their own speed, Rules for each chart, Background videos, the
+//! announcer, Language, Graphics.
 
 use std::rc::Rc;
 
@@ -171,6 +172,18 @@ const ROWS: &[Row] = &[
         size: ([270.0, 130.0], 4),
         says: Says::Each(&[m::explain_life_bar, m::explain_life_battery]),
         draws: Draws::Each(|i| Rc::new(move |env, size, _| art::life(env, size, i == 1))),
+    },
+    Row {
+        key: "life",
+        size: ([270.0, 130.0], 4),
+        says: Says::Made(levels),
+        draws: Draws::Made(life_courses),
+    },
+    Row {
+        key: "ddr_gauge",
+        size: ([270.0, 130.0], 4),
+        says: Says::Made(ddr_gauges),
+        draws: Draws::Made(ddr_courses),
     },
     Row {
         key: "lives",
@@ -366,18 +379,6 @@ const ROWS: &[Row] = &[
             m::explain_ruleset_mode_game,
             m::explain_ruleset_mode_danoni,
         ]),
-        draws: Draws::Nothing,
-    },
-    Row {
-        key: "life",
-        size: WORDS,
-        says: Says::Made(levels),
-        draws: Draws::Nothing,
-    },
-    Row {
-        key: "ddr_gauge",
-        size: WORDS,
-        says: Says::Made(ddr_gauges),
         draws: Draws::Nothing,
     },
     Row {
@@ -691,6 +692,30 @@ fn windows(model: &OptionsModel, key: &str, row: &OptionDef, make: Make) -> Vec<
             make.wants(row, i).then_some(d)
         })
         .collect()
+}
+
+/// Life difficulty's diagrams (round LR, [`super::options_gauges`]):
+/// each level's own gauge over the same run, the ruleset's own level (4)
+/// faint behind the others.
+fn life_courses(model: &OptionsModel, _key: &str, row: &OptionDef, make: Make) -> Vec<Option<DrawFn>> {
+    use super::options_gauges::{Course, drawings};
+    let courses = settings_each(model, &row.id, row.values().len())
+        .iter()
+        .map(|s| Course::of(&ruleset_of(s, false)))
+        .collect();
+    let own = usize::from(ddi_engine::rules::StepManiaOptions::DEFAULT_LEVEL - 1);
+    drawings(courses, own, |i| make.wants(row, i))
+}
+
+/// DDR gauge's diagrams (round LR): each gauge as DDR A plays it over the
+/// same run, the normal gauge faint behind the others.
+fn ddr_courses(model: &OptionsModel, _key: &str, row: &OptionDef, make: Make) -> Vec<Option<DrawFn>> {
+    use super::options_gauges::{Course, ddr_rules, drawings};
+    let courses = settings_each(model, &row.id, row.values().len())
+        .iter()
+        .map(|s| Course::of(&ddr_rules(&s.stepmania, s.stepmania.gauge)))
+        .collect();
+    drawings(courses, 0, |i| make.wants(row, i))
 }
 
 /// Who can add songs' pictures: My songs' line counting the songs

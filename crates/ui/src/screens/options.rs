@@ -102,6 +102,13 @@ pub enum CardPicture {
         crop: [f32; 4],
         caps: Vec<crate::keycaps::Keycap>,
     },
+    /// A controller's Start or Back card (round LR): a drawing of what the
+    /// control does (`super::options_cards_art::menu_control`) and the
+    /// control bound to it, as a lane's card shows its controls.
+    Control {
+        draw: super::chooser::DrawFn,
+        caps: Vec<crate::keycaps::Keycap>,
+    },
     /// A dial's picture of `value`, at its natural size (round ST4).
     Dial {
         picture: super::dial::DialPicture,

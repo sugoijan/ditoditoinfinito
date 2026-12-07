@@ -784,23 +784,24 @@ fn levels(model: &OptionsModel) -> crate::state::sound_preview::Levels {
 }
 
 /// What a chooser of row `id` plays while a tile shows (round PX-B): the
-/// focused tile's scene ([`super::options_sounds::tile_scene`], by its
-/// row and value) at the settings' levels, started when it opens and as
+/// focused tile's scene ([`super::options_sounds::scene_for`], by its
+/// row and value; an announcer's parameter's, round LR) at the settings' levels, started when it opens and as
 /// the focus moves (inside those presses), stopped as it closes; `None`
 /// where no tile of the row has a scene.
-fn tile_sound(
+pub(super) fn tile_sound(
     model: &Rc<RefCell<OptionsModel>>,
     platform: &Rc<dyn OptionsPlatform>,
     id: &str,
 ) -> Option<super::chooser::SoundFn> {
-    if !super::options_sounds::has_scenes(id) {
+    if !super::options_sounds::has_scenes(id) && !super::options_sounds::param_has_sound(&model.borrow(), id) {
         return None;
     }
     let (m, p) = (model.clone(), platform.clone());
     let playing = Rc::new(std::cell::Cell::new(false));
     Some(Rc::new(move |tile: Option<(&str, usize)>, cx: &mut Cx| {
         let levels = levels(&m.borrow());
-        match tile.and_then(|(row, value)| super::options_sounds::tile_scene(row, value)) {
+        let scene = tile.and_then(|(row, value)| super::options_sounds::scene_for(&m.borrow(), row, value));
+        match scene {
             Some(scene) => playing.set(p.preview(Some(&scene), levels, cx)),
             None => {
                 if playing.replace(false) {

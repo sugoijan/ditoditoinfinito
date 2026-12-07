@@ -553,28 +553,45 @@ impl Desktop {
         crate::library::announcers::DiskAnnouncer,
         ddi_library::path::RelPathBuf,
     )> {
+        let values = self.0.model.borrow().settings.announcer_params(key);
+        self.line_with(key, &values)
+    }
+
+    /// A line of announcer `key` as `values` resolve it (an announcer's
+    /// parameter's tile, round LR: that value set, nothing stored).
+    fn line_with(
+        &self,
+        key: &str,
+        values: &ddi_ui::state::settings::Values,
+    ) -> Option<(
+        crate::library::announcers::DiskAnnouncer,
+        ddi_library::path::RelPathBuf,
+    )> {
         let found = self.0.found.borrow();
         let a = found.iter().find(|a| a.key() == key)?;
         let pick = std::time::SystemTime::now()
             .duration_since(std::time::UNIX_EPOCH)
             .map_or(0, |d| d.subsec_nanos() as usize);
-        let kept = a.kept.resolve(
-            &self.0.model.borrow().settings.announcer_params(key),
-            ddi_l10n::current().tag,
-        );
+        let kept = a.kept.resolve(values, ddi_l10n::current().tag);
         let line = kept.sample(pick)?.to_rel_path_buf();
         Some((a.clone(), line))
     }
 
-    /// A line of the announcer chosen, where one is.
+    /// A line of the announcer chosen, where one is, as `voice` resolves
+    /// it (a scene's [`Scene::voice`](ddi_ui::state::sound_preview::Scene)),
+    /// else as the player's choices do.
     fn line(
         &self,
+        voice: Option<&ddi_ui::state::settings::Values>,
     ) -> Option<(
         crate::library::announcers::DiskAnnouncer,
         ddi_library::path::RelPathBuf,
     )> {
         let key = self.0.model.borrow().settings.announcer.clone()?;
-        self.line_of(&key)
+        match voice {
+            Some(values) => self.line_with(&key, values),
+            None => self.line_of(&key),
+        }
     }
 }
 
@@ -642,7 +659,7 @@ impl OptionsPlatform for Desktop {
             return false;
         };
         let song = sample_song().and_then(|id| crate::preview::PreviewSong::bundled(&id));
-        let line = self.line();
+        let line = self.line(scene.voice.as_ref());
         let on = sound
             .borrow_mut()
             .preview(Some(scene.clone()), levels, song, line);

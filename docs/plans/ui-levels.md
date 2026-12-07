@@ -3202,14 +3202,14 @@ card shows its diagram in its own shape within the card's picture
 
 Words alone (a diagram would only repeat the sentence): Charts with
 their own speed (the difference is a number), Rules for each chart,
-Life difficulty (seven levels of a drain), DDR gauge (fourteen gauges, a
-sentence each), Dancing☆Onigiri's Gauge (each gauge's numbers from
+Dancing☆Onigiri's Gauge (each gauge's numbers from
 danoniplus's table in words) and Excessive, Background videos, the
 announcer (where each comes from), Language (the tile is its name in its
 own language; the first says it follows the device) and Graphics (the
 same game drawn either way). A number that says itself has no sentence
 (Battery lives, Judge and Life difficulty but their ruleset's own level
-and Justice).
+and Justice). Life difficulty and DDR gauge were words alone here
+until round LR (section 42), which draws each one's gauge over a run.
 
 **The last choosers of pictures** (`options_pictures.rs`, `Kind::Pictures`):
 
@@ -5358,3 +5358,84 @@ says "Shown still for you; this moves." A card is its choice's picture
 at its second 0: the frames, differing where the choice moves the
 menus.
 
+## 42. Settings: Start and Back, the gauges over a run, an announcer's own choices heard (round LR)
+
+The rows the earlier rounds left as words alone that a picture could
+say more of (2026-12-07). Nothing a row does, its id, its values or its
+words changed; no message was added.
+
+**A controller's Start and Back** (`pad.<n>.start`, `pad.<n>.back`,
+Controls). Each card shows the control bound as a lane's card shows its
+own (`OptionsModel::menu_binding`, `CardPicture::Control`: the
+controller atlas's family art, "Nothing set" where none is) beside a
+drawing of what the control does (`options_cards_art::menu_control`).
+Start's is the start prompt's corner built by the prompt's own code, as
+Start countdown's picture is, with its Start full as at the moment it
+starts (`options_countdown::started`): what Start presses before a
+play, and the confirm it is in the menus. Back's is the screens' Back
+button (the header's) over the play's quit button as the renderer draws
+it (a light rim, a dark disc, a cross), which holding Back presses. The
+card has nothing to press, so its words stay faded as before; the
+drawing and the control are drawn whole, as Twitch access's mark is.
+There are no keyboard Start and Back cards in Settings (the menus' keys
+are fixed), so there was nothing to match on the keyboard's side.
+
+**Life difficulty and DDR gauge** (Gameplay, Advanced, under
+StepMania's rules) are Explained choosers with diagrams now
+(`options_gauges.rs`). A tile is the life the engine's own gauge gives
+over one made-up run of 56 judgments (`RUN`: steady, a run of misses
+early, a stumble later, recovering after each), worked out by the
+engine's `GaugeRules` under the ruleset the value makes
+(`Course::of`): Life difficulty's under the player's ruleset with that
+level (`life_rules`, `with_stepmania`; where the ruleset's gauge takes
+no difficulty, a battery, the tiles are alike, which is true), DDR
+gauge's under DDR A with a bar, the one place it plays (`ddr_rules`). On
+one scale for every tile: full and empty lines, the danger line where
+the gauge has one, the life as one smooth curve with a soft fill under
+it, ended where the gauge empties (a red dot; the run's later judgments
+faint, not played); a battery (LIFE4, RISKY) its lives as cells, the
+lost outlined red; Floating Flare's drops a dot each; under the curve
+the run's judgments as dots in the ruleset's colors, a lost life ringed.
+Behind every tile but the reference, the reference's curve faint (the
+ruleset's own level, 4; Normal), so a tile reads as harder or easier
+than the usual. A card is its value's tile. The tiles follow the
+engine: a test works each tile's course out again from the engine and
+compares the drawing (`life_difficulty_and_ddr_gauge_draw_their_gauges`),
+and the module's own tests hold the courses to the rules (the hardest
+level empties on the run, LIFE4 ends with four less three, RISKY fails
+at the first miss, Flare never refills, Floating Flare drops and
+survives).
+
+**An announcer's own parameter** (a pack's `[Parameter …]` of choices
+or a switch; the record's pack's Mood). Its chooser keeps its words, each
+tile now with a spectrum over them (`options_spectrum::voice`): the
+music's and the voice's lines interleaved as the volumes' dials draw
+them, live on the focused tile while its own sound is heard, else a
+still of a voice over the music at the player's levels. The focused tile
+plays the volumes' mix with a line of the announcer said over it,
+picked as the pack's script resolves it with that tile's value set and
+the player's other choices as stored (`options_sounds::param_scene`,
+`OptionsModel::announcer_values_with`, `Scene::voice`; desktop's
+`line_with`, the web's `announcers::open_with`); nothing is stored
+until a tile is picked. A number's steps play nothing (their tiles stay
+words). The card shows its value's spectrum, still. The built-in
+announcer declares only Language, which has its own chooser; Mood is
+the player's own pack's, so this shows only for packs that declare
+parameters.
+
+**Still words, and why** (round PX-M's gallery, `card[].art ==
+"words"`): actions and lists whose card is what they do (Kept plays,
+Your own announcer, Any device, Keyboard and each controller's card,
+the song folders and Add, the plugins' folder, none and This computer,
+CPU opponents and Keep as my defaults, Play history, the three resets,
+Privacy and Terms, Autoplay demo, Sample, the Removes, the sharing rows,
+Experimental settings, Controllers where none can be): a picture would
+only repeat their buttons. The default offsets and the known devices'
+offsets: dials, their card the number, which is the thing. Explained
+rows whose tiles are words alone for their reason (section 25): Charts
+with their own speed, Rules for each chart, the announcer, Language,
+Graphics. Show advanced settings' home tile (the level's own). The
+announcer's Language (words: each its own language's name) might play
+its voice's line heard as Mood now does, a later round's; Peters-DDR's
+Note colors is a skin's parameter, words until its skin asks for tiles
+(`Preview=Tiles`).

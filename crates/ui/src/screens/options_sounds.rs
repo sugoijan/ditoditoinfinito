@@ -16,12 +16,21 @@
 //!   the second of it heard ([`clock`]): the picture follows the audio
 //!   clock.
 //!
+//! - **An announcer's own parameter** (round LR, section 42: a pack's
+//!   `[Parameter …]` of choices or a switch, Mood in the record's own
+//!   pack): each value's tile the volumes' mix, the music with a line of
+//!   the announcer chosen said over it, the line picked from the pack as
+//!   its script resolves it with that value set and the player's other
+//!   choices as stored ([`param_scene`], `Scene::voice`), so that what a
+//!   value changes in what is said is heard tile by tile.
+//!
 //! The volumes' dials play [`crate::state::sound_preview::mix`] through
 //! their own host.
 
 use std::cell::RefCell;
 use std::collections::HashMap;
 
+use super::options_model::OptionsModel;
 use crate::state::settings::Settings;
 use crate::state::sound_preview::{Cue, Part, Scene};
 
@@ -53,6 +62,49 @@ pub fn has_scenes(id: &str) -> bool {
 /// The scene of row `id`'s tile for `value`, where it plays one.
 pub fn tile_scene(id: &str, value: usize) -> Option<Scene> {
     TILES.iter().find(|(k, _)| *k == id).and_then(|(_, f)| f(value))
+}
+
+/// An announcer's parameter's tiles' scenes' names, one a value (a
+/// pack's choices are at most [`ddi_noteskin::params::MAX_CHOICES`]).
+const PARAM_SCENES: [&str; 32] = [
+    "announcer.param.0", "announcer.param.1", "announcer.param.2", "announcer.param.3",
+    "announcer.param.4", "announcer.param.5", "announcer.param.6", "announcer.param.7",
+    "announcer.param.8", "announcer.param.9", "announcer.param.10", "announcer.param.11",
+    "announcer.param.12", "announcer.param.13", "announcer.param.14", "announcer.param.15",
+    "announcer.param.16", "announcer.param.17", "announcer.param.18", "announcer.param.19",
+    "announcer.param.20", "announcer.param.21", "announcer.param.22", "announcer.param.23",
+    "announcer.param.24", "announcer.param.25", "announcer.param.26", "announcer.param.27",
+    "announcer.param.28", "announcer.param.29", "announcer.param.30", "announcer.param.31",
+];
+
+/// Whether announcer parameter row `id`'s tiles each play a line said
+/// under their value (round LR): a choice or a switch of the announcer
+/// chosen, never a number.
+pub fn param_has_sound(model: &OptionsModel, id: &str) -> bool {
+    model.announcer_values_with(id, 0).is_some()
+}
+
+/// Announcer parameter row `id`'s tile for `value`: the volumes' mix
+/// ([`crate::state::sound_preview::mix`]), its line said with that value
+/// set ([`OptionsModel::announcer_values_with`]).
+pub fn param_scene(model: &OptionsModel, id: &str, value: usize) -> Option<Scene> {
+    let voice = model.announcer_values_with(id, value)?;
+    Some(Scene {
+        name: param_scene_name(value),
+        voice: Some(voice),
+        ..crate::state::sound_preview::mix()
+    })
+}
+
+/// The name of an announcer parameter's tile's scene for `value`.
+pub fn param_scene_name(value: usize) -> &'static str {
+    PARAM_SCENES[value % PARAM_SCENES.len()]
+}
+
+/// The scene a chooser's tile of row `id` for `value` plays: its scene
+/// ([`tile_scene`]) or an announcer parameter's ([`param_scene`]).
+pub fn scene_for(model: &OptionsModel, id: &str, value: usize) -> Option<Scene> {
+    tile_scene(id, value).or_else(|| param_scene(model, id, value))
 }
 
 /// The name of row `id`'s tile's scene for `value` (what is heard says
@@ -137,6 +189,7 @@ fn make(id: &str, value: usize) -> Option<Scene> {
         music: true,
         music_from,
         cues,
+        voice: None,
     })
 }
 

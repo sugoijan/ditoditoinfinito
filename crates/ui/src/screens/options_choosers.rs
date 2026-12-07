@@ -250,6 +250,21 @@ pub fn card(model: &OptionsModel, id: &str, sections: &[OptionSection]) -> Optio
     if let Some((layout, lane, caps)) = model.lane_binding(id) {
         return Some(lane_card(model, &layout, lane, caps));
     }
+    // A controller's Start or Back card (round LR): what it does, drawn,
+    // and the control bound to it.
+    if let Some((start, caps)) = model.menu_binding(id) {
+        let draw: super::chooser::DrawFn =
+            Rc::new(move |env, size, cx| super::options_cards_art::menu_control(env, size, start, cx));
+        return Some(CardPicture::Control { draw, caps });
+    }
+    // An announcer's own parameter (round LR): its value's tile's
+    // spectrum, a still.
+    if super::options_sounds::param_has_sound(model, id) {
+        let spec = words_live(model, id, false)?;
+        let chosen = spec.groups.first()?.chosen;
+        let tile = spec.tiles.into_iter().find(|t| t.value == chosen)?;
+        return Some(CardPicture::Tile(tile, spec.picture));
+    }
     let kind = kind(model, id)?;
     // The rows it reads, in the order shown (a second showing too).
     let ids = reads(kind, id);
@@ -294,6 +309,12 @@ pub const WORDS_MOST: usize = 40;
 /// the Dial and Explained kinds): its choices as plain tiles of words,
 /// none where it has fewer than two.
 pub fn words(model: &OptionsModel, id: &str) -> Option<Spec> {
+    words_live(model, id, true)
+}
+
+/// [`words`], an announcer parameter's spectra `live` or (its card's)
+/// stills.
+fn words_live(model: &OptionsModel, id: &str, live: bool) -> Option<Spec> {
     let rows: Vec<OptionDef> = model.rows_by_id(&[id]).collect();
     let row = rows.into_iter().next()?;
     if matches!(row.kind, super::data::OptionKind::Actions(_)) || row.values().len() < 2 {
@@ -312,6 +333,23 @@ pub fn words(model: &OptionsModel, id: &str) -> Option<Spec> {
     }
     shown.sort_unstable();
     shown.dedup();
+    // An announcer's own parameter (round LR): each tile the spectrum of
+    // the line it plays, said under its value, its words under it; the
+    // focused one live while it is heard.
+    if super::options_sounds::param_has_sound(model, id) {
+        let (volume, share) = (model.settings.volume, model.settings.announcer_volume);
+        let tiles = shown
+            .into_iter()
+            .map(|i| {
+                let name = super::options_sounds::param_scene_name(i);
+                let picture = Picture::Moving(super::options_spectrum::voice(name, volume, share, live));
+                Tile::of(&row, i, String::new(), picture)
+            })
+            .collect();
+        let mut spec = Spec::of_row(&row, tiles, [220.0, 96.0], 0);
+        spec.live = Liveness::Focused;
+        return Some(spec);
+    }
     let tiles = shown
         .into_iter()
         .map(|i| Tile::of(&row, i, String::new(), Picture::words()))

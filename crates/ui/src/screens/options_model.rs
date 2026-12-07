@@ -2520,6 +2520,61 @@ impl OptionsModel {
         Some((layout.clone(), lane, caps))
     }
 
+    /// Round LR: the chosen announcer's choices with its parameter row
+    /// `id`'s value `i` in place of the stored one, the rest as stored:
+    /// what that value's tile has its line said with. `None` for another
+    /// row, an announcer that declares no such parameter, a value past
+    /// its last, or a number (its steps no tiles of sound).
+    pub(crate) fn announcer_values_with(
+        &self,
+        id: &str,
+        i: usize,
+    ) -> Option<crate::state::settings::Values> {
+        let name = id.strip_prefix(ANNOUNCER_PARAM)?;
+        let key = self.settings.announcer.clone()?;
+        let p = self
+            .world
+            .announcer_offers
+            .get(&key)?
+            .parameters
+            .iter()
+            .find(|p| p.name == name)?;
+        if matches!(p.kind, ParamKind::Number { .. }) {
+            return None;
+        }
+        let mut stored = self.settings.announcer_params(&key);
+        let (_, values, _) = param_values(p, stored.get(&p.name), None);
+        stored.insert(p.name.clone(), values.get(i)?.clone());
+        Some(stored)
+    }
+
+    /// A controller's Start or Back card's picture (round LR): for
+    /// `pad.<j>.start` and `pad.<j>.back`, whether it is Start, and the
+    /// control bound to it as the shortcut indicators draw it (none where
+    /// nothing is).
+    pub(crate) fn menu_binding(&self, id: &str) -> Option<(bool, Vec<crate::keycaps::Keycap>)> {
+        use crate::keycaps::Keycap;
+        let (j, what) = id.strip_prefix("pad.")?.split_once('.')?;
+        let start = match what {
+            "start" => true,
+            "back" => false,
+            _ => return None,
+        };
+        let j: usize = j.parse().ok()?;
+        let (pid, standard, count) = self.pads().into_iter().nth(j)?;
+        let pads = self.pads_with(&pid, standard, count);
+        let device = pads.iter().find(|p| p.id == pid)?;
+        let style = self.settings.controller_styles.get(&pid).copied().unwrap_or_default();
+        let family = crate::controller_hints::presentation(device, style);
+        let b = self.settings.pad_bindings(&pid, standard).unwrap_or_default();
+        let control = if start { b.start } else { b.back };
+        let caps = control
+            .iter()
+            .map(|c| Keycap::Controller(crate::controller_hints::Cap::control(device, family, c)))
+            .collect();
+        Some((start, caps))
+    }
+
     /// A controller's lane rows' buttons: one more control (while it is
     /// connected) and Clear, or none where it plays one pad of the
     /// layout with its bindings of the one-pad layout (changed there).
