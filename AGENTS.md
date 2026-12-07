@@ -3396,7 +3396,7 @@ Rust and the browser are implementation details, not advertised features.
   `target/fonts/`). `xtask l10n report <tag> [--unverified]
   [--area A]` lists messages for a review pass; `xtask l10n review <tag>
   --by agent|human <ids…>|--area A` records one (`locales/README.md`).
-- `just test` native tests (chart, msd, rating, chat, engine, render, session, shell, room,
+- `just test` native tests (chart, msd, rating, chat, engine, render, session, shell, log, room,
   share-protocol, source-protocol, source-host, source-sdk and the test
   plugins (their host tests start real plugin processes),
   platform with `decode` and, through desktop, `decode-all` (its references against

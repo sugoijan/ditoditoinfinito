@@ -119,6 +119,11 @@ fn lock<T>(m: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
 /// dependencies' `log` records. `false` where a dispatcher was installed
 /// already (this one or another): nothing changes then.
 pub fn install(filter: Filter, clock: Clock) -> bool {
+    // One caller at a time, to the end: a second one (tests' captures on
+    // their threads) returns only once the dispatcher is in, or its first
+    // records would meet no subscriber and their callsites be left out.
+    static INSTALLING: Mutex<()> = Mutex::new(());
+    let _one = lock(&INSTALLING);
     let mut ours = false;
     LOGGER.get_or_init(|| {
         ours = true;
