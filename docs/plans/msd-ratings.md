@@ -491,7 +491,7 @@ count and the scalar's full-precision eligibility decision.
 | Source notes | Skills eligible for a number |
 |---|---|
 | Up to 900, or through 1,200 without playable mines | All eight |
-| 901–1,200 with playable mines | None |
+| 901–1,200 with playable mines | Stamina from the original network cost at an unrounded scalar of exactly 19 |
 | 1,201–3,200 | Evasion on the mine densities below, JackSpeed, Chordjack, Technical, Handstream, Stamina, Stream where its pattern and display-sensitivity checks pass, and Jumpstream with a two-head row and either raw cost ≤1 Accuracy pp or a full-precision scalar of at least 16 |
 | 3,201–4,800 | Stream, Handstream, Stamina |
 | 4,801–8,000 with an exact 19.0 | Stream, Jumpstream, Handstream, Stamina, JackSpeed |

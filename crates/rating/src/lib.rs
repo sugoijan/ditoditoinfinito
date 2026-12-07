@@ -93,6 +93,7 @@ impl MatchedSpokes {
         let mut evasion_cost_pp = None;
         let validated = match chart.source_notes {
             _ if chart.matched_profile_studied => u8::MAX,
+            901..=1200 if chart.mines > 0 && decimal == 19.0 => 1 << 3, // network Stamina
             1201..=3200 => {
                 let stream = opportunity[0]
                     && stream::pattern_qualifies(chart)
@@ -372,6 +373,16 @@ mod tests {
             assert_eq!(stored.scalar, scalar);
             assert_eq!(stored.profile.is_some(), scalar);
             assert_eq!(stored.studied, matched);
+            if scalar && matches!(notes, 901 | 1200) && last_note == "M000" {
+                let chart = features::extract(&song, 0).unwrap();
+                let (_, opportunity) = network::predict(&chart);
+                for (decimal, numeric) in [(18.999, 0), (19.0, 1 << 3)] {
+                    let spokes =
+                        MatchedSpokes::for_chart(&chart, opportunity, decimal, &estimate.means);
+                    assert_eq!(spokes.numeric, numeric);
+                    assert!(spokes.stamina_cost_pp.is_none());
+                }
+            }
             if scalar && matches!(notes, 1201 | 3200) {
                 use ddi_library::manifest::ProfileSpoke;
                 // These single-head charts pass both Stream checks at the band edges.

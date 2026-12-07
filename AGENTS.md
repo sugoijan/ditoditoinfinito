@@ -1920,7 +1920,8 @@ Rust and the browser are implementation details, not advertised features.
   duration and head density at 1,201–4,800, then only an exact 19 through 8,000),
   score curve and calibrated skill profiles (through 900). Song select’s matched-level
   radar carries per-spoke numeric, inactive and unavailable states. Full numeric
-  qualification covers 1,200 mine-free source notes and 900 with mines. Longer
+  qualification covers 1,200 mine-free source notes and 900 with mines. At 901–1,200 notes with playable mines,
+  the original Stamina cost qualifies at an unrounded scalar of exactly 19. Longer
   scalar-qualified charts use the validated skill bands through 8,000. At
   1,201–3,200 notes Stream also checks chart patterns and the sensitivity of
   the shared numeric display in `ddi_rating::radar`. Stamina in that band checks
