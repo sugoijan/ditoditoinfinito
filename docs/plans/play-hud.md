@@ -37,9 +37,9 @@ than the window, and fills from the middle out, by the curve above
 
 The score sits below the gauge row to keep long scores clear on narrow
 screens. Lyrics reserve the gauge, score/ghost and watermark bounds; the
-mark hides if it intersects receptors or the touch quit button, and in a
-stage under a miniature (round PC: the miniatures no longer keep clear
-of it, so both sides end at one bottom). Combo
+mark hides if it intersects receptors or the touch quit button; in a
+stage it shows over a miniature that ends up behind it (round PC: the
+miniatures do not keep clear of it, so both sides end at one bottom). Combo
 numbers fit the viewport, including ten digits. Life loss/recovery is
 clipped against true life even when the transitions interrupt one another.
 

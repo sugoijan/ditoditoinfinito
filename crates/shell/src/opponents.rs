@@ -1070,10 +1070,10 @@ pub fn arrange_up_to(
 
 /// What a stage's miniatures keep clear of of the play's HUD
 /// (`ddi_render::scene::hud_areas`, target pixels): its life gauge and
-/// its score, not its watermark, which yields to them (round PC: hidden
-/// where a miniature covers it, `ddi_render`'s HUD), so that the left
-/// side's bottom is no higher than the right side's, where the status
-/// line is ([`paired`]).
+/// its score, not its watermark (round PC: quiet as it is, it shows over
+/// a miniature that ends up behind it, `ddi_render`'s HUD drawn after
+/// them), so that the left side's bottom is no higher than the right
+/// side's, where the status line is ([`paired`]).
 pub fn hud_keep_out(geo: &FieldGeometry, span: f32) -> Vec<[f32; 4]> {
     let mark = ddi_render::scene::watermark_area(geo);
     let mut areas = ddi_render::scene::hud_areas(geo, span);

@@ -556,7 +556,7 @@ impl Hud {
         layout: &Layout,
         geo: &FieldGeometry,
         opts: RenderOptions,
-        (quit, minis): (Option<[f32; 3]>, &[crate::scene::Miniature]),
+        quit: Option<[f32; 3]>,
     ) {
         let battle = self.battle;
         self.visible = opts.preview.is_none() || opts.preview_hud;
@@ -572,8 +572,7 @@ impl Hud {
             .motion
             .get_or_insert_with(|| Motion::new(now, frame.song_time, life, frame.combo));
         m.update(now, frame.song_time, life, frame.combo, opts.reduced_motion);
-        let shown = (quit, minis);
-        let globals = own_globals(frame, layout, geo, shown, battle, m, now, self.linear, &opts);
+        let globals = own_globals(frame, layout, geo, quit, battle, m, now, self.linear, &opts);
         queue.write_buffer(&self.buffer, 0, bytemuck::bytes_of(&globals));
     }
 
@@ -729,15 +728,15 @@ fn mini_globals(
 }
 
 /// The play's own globals: `frame` on its field `geo` (`layout`'s), the
-/// quit button at `quit` and a stage's `minis` (the watermark hides
-/// under either), the player's `battle` bar, its gauge's `m`otion
-/// updated to `now`.
+/// quit button at `quit` (the watermark hides under it; over a stage's
+/// miniature it shows, drawn after them), the player's `battle` bar, its
+/// gauge's `m`otion updated to `now`.
 #[allow(clippy::too_many_arguments)]
 fn own_globals(
     frame: &Frame,
     layout: &Layout,
     geo: &FieldGeometry,
-    (quit, minis): (Option<[f32; 3]>, &[crate::scene::Miniature]),
+    quit: Option<[f32; 3]>,
     battle: Option<BattleBar>,
     m: &Motion,
     now: f64,
@@ -754,13 +753,12 @@ fn own_globals(
     let overlaps = |r: [f32; 4]| {
         mark[0] < r[2] && mark[0] + mark[2] > r[0] && mark[1] < r[3] && mark[1] + mark[3] > r[1]
     };
-    // Hidden where it would show over the receptors or the quit button,
-    // and under a stage's miniature: they do not keep clear of it (round
-    // PC: the two sides' miniatures share one bottom, the status line's
-    // under the right side).
+    // Hidden where it would show over the receptors or the quit button.
+    // A stage's miniatures do not keep clear of it and it does not yield
+    // to them: quiet as it is, it shows over one that ends up behind it
+    // (the HUD is drawn after them).
     if crate::scene::receptor_rows(geo, layout).any(overlaps)
         || quit.is_some_and(|[x, y, r]| overlaps([x - r, y - r, x + r, y + r]))
-        || minis.iter().any(|m| overlaps(m.panel))
     {
         mark[2] = 0.0;
     }
@@ -1099,8 +1097,7 @@ mod tests {
                     mm.update(t, t, life, f.combo, reduced);
                     let quit = (k == 2).then_some([1200.0, 60.0, 30.0]);
                     let battle = m.battle;
-                    let shown = (quit, &[][..]);
-                    let g = own_globals(&f, &layout, &geo, shown, battle, mm, t, k == 0, &opts);
+                    let g = own_globals(&f, &layout, &geo, quit, battle, mm, t, k == 0, &opts);
                     own = fnv(own, bytemuck::bytes_of(&g));
                 }
             }

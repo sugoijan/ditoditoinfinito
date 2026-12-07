@@ -1513,7 +1513,7 @@ Rust and the browser are implementation details, not advertised features.
   proportion, `opponents::rows_for`: as many lanes tall, ten on a wide
   screen, eight to twelve where a window's shape gives another; as large
   as each side's room clear of the HUD (its gauge and score; the
-  watermark yields, hidden under a miniature, `hud_keep_out`), the quit
+  watermark ignored, shown over a miniature behind it, `hud_keep_out`), the quit
   button's place (the top-left corner's controls) and the
   attack warning's allows, up to half the play's lane,
   `MINI_LANE_SHARE`, so a few opponents are no larger than many: lanes

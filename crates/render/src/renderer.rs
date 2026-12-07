@@ -1031,7 +1031,7 @@ impl Renderer {
         self.textured
             .prepare(device, queue, width as f32, height as f32, &scene.quads);
         self.hud
-            .prepare(queue, frame, layout, &geo, opts, (self.quit_button, &self.miniatures));
+            .prepare(queue, frame, layout, &geo, opts, self.quit_button);
         self.hud.prepare_minis(
             device,
             queue,

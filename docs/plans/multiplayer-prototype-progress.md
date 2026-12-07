@@ -15794,8 +15794,8 @@ the right ones down … we should make them so they do line up".
   count's lone slot level with its row. The corner balances the score
   across the screen, and the watermark no longer pushes the left side:
   a stage's miniatures keep clear of the gauge and the score alone
-  (`opponents::hud_keep_out`), the HUD hiding the watermark under a
-  miniature. Past eight, "Up to eight"'s rotation and the followed view
+  (`opponents::hud_keep_out`), the watermark, quiet as it is, showing
+  over a miniature that ends up behind it. Past eight, "Up to eight"'s rotation and the followed view
   take the same rule; a spectator's grid is one block, level already.
   Lanes at 1280×720: 36, 36, 36, 33, 29 for 1, 2, 4, 6, 8 (28 before for
   eight), with attacks 25 for eight as before.

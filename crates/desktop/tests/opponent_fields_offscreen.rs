@@ -533,7 +533,7 @@ fn eight_cpus_get_miniature_fields_beside_the_play() {
     assert!(!played.rotating);
     // In the play's field's proportion, ten lanes tall, two rows of two a
     // side: lanes of 29 (28 before round PC moved the quit button to the
-    // top-left corner and let the watermark yield; 42 on fields six
+    // top-left corner and the miniatures ignore the watermark; 42 on fields six
     // lanes tall before part C of the feedback round, 32 on seven before
     // the round).
     assert_eq!(played.lane, 29.0);
