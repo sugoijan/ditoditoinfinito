@@ -903,6 +903,7 @@ impl OptionsPlatform for Desktop {
                 ),
                 Rc::new(|cx| cx.close(true)),
                 Some(Rc::new(crate::cache::DesktopCache)),
+                Some(Rc::new(crate::logging::Host)),
             )),
             // Not offered on desktop.
             Leave::Demo { .. } => {}

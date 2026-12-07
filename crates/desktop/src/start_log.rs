@@ -16,6 +16,11 @@
 //! for the first [`WINDOW_S`] seconds, every frame and every turn of the
 //! loop over [`LONG_MS`] with what it did. Nothing at all where the
 //! variable is not `1`: each call is a load of a flag.
+//!
+//! Its lines are the game's logging's records (`ddi_log`, round LG-1): a
+//! step an info event at the target `ddi::start`, a timed one a span with
+//! its `step`, written to stderr as before by `crate::logging::Timeline`
+//! (and, where the run writes one, to the log file too).
 
 use std::cell::RefCell;
 use std::sync::OnceLock;
@@ -44,7 +49,12 @@ pub fn init() {
     if !on() {
         return;
     }
-    let first = ORIGIN.get().is_none();
+    // The first call writes the first line, whoever took the origin
+    // (the logging's install takes it).
+    static FIRST: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(true);
+    let first = FIRST.swap(false, std::sync::atomic::Ordering::Relaxed);
+    // The records' writer (the harness's, which installs nothing else).
+    crate::logging::install();
     let (_, from) = origin();
     if first {
         line(
@@ -186,12 +196,10 @@ pub fn ms() -> f64 {
     ms_at(Instant::now())
 }
 
-fn line(at: Instant, text: &str) {
-    let thread = std::thread::current();
-    match thread.name() {
-        Some("main") | None => eprintln!("[start {:>8.1} ms] {text}", ms_at(at)),
-        Some(name) => eprintln!("[start {:>8.1} ms] {text} ({name})", ms_at(at)),
-    }
+/// A step's line: an info record at `ddi::start` (`crate::logging`
+/// writes it as `[start   412.3 ms] text (thread)`, the time the record's).
+fn line(_at: Instant, text: &str) {
+    ddi_log::info!(target: "ddi::start", "{text}");
 }
 
 /// A moment: `step` now.
@@ -222,10 +230,9 @@ pub fn span<T>(step: &str, f: impl FnOnce() -> T) -> T {
     if !on() {
         return f();
     }
-    let t = Instant::now();
-    let r = f();
-    took(step, t.elapsed());
-    r
+    // A span of the logging's: its record, at its close, is the line.
+    let _step = ddi_log::info_span!(target: "ddi::start", "step", step = step).entered();
+    f()
 }
 
 /// `step` took `d`, ending now (timed elsewhere: on its thread).

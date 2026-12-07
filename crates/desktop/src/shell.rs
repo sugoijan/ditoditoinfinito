@@ -882,6 +882,19 @@ impl Shell {
         self.pacer.set_refresh_hint(self.play.refresh_hint);
         self.play.graphics = format!("{:?}", adapter.get_info().backend);
         crate::online::set_gpu(adapter.get_info().backend);
+        {
+            // The log's line of the graphics (a device's model, never a
+            // person's).
+            let info = adapter.get_info();
+            ddi_log::info!(
+                target: "ddi::gpu",
+                backend = ?info.backend,
+                adapter = %info.name,
+                kind = ?info.device_type,
+                driver = %info.driver_info,
+                "graphics adapter"
+            );
+        }
         let link = span("display link made", || {
             crate::display_link::DisplayLink::new(&window, self.play.refresh_hint)
         });
@@ -1379,6 +1392,7 @@ impl Shell {
             Some(last) => {
                 last(self);
                 let _ = ddi_platform::storage::flush();
+                crate::logging::flush();
                 std::process::exit(0);
             }
             None => event_loop.exit(),
@@ -3092,6 +3106,7 @@ pub fn experimental_screen(
         theme_screens::experimental::stored(),
         Rc::new(|cx| cx.close(true)),
         Some(Rc::new(crate::cache::DesktopCache)),
+        Some(Rc::new(crate::logging::Host)),
     )
 }
 

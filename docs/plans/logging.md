@@ -1,0 +1,224 @@
+# Logging (round LG-1, 2026-12-07)
+
+The first steps of the game's logging, as the maintainer decided on
+2026-12-07 after the research note (`docs/research/logging.md`, round
+LG): the `tracing` facade at the call sites, spans included, a subscriber
+of our own (never `tracing-subscriber`, `tracing-appender` or
+`tracing-web`), a log file on desktop, and the switches. No record ever
+leaves the device: there is no remote sink, and no seam for one.
+
+## The decisions (2026-12-07)
+
+1. `tracing`, not `log`, at the call sites.
+2. Spans now.
+3. Our own subscriber, in `crates/log` (`ddi-log`).
+4. Desktop writes a log file by default: the player's own window run
+   alone, at `info`, one file a run, five runs kept, 4 MiB a file at
+   most, in the cache folder's `logs/`. No file for a utility run, a test,
+   an example or a `--seconds` run.
+5. No remote sink at all.
+6. Five levels:
+   - `error`: something failed and the player sees it or data was lost;
+   - `warn`: something went wrong and was handled;
+   - `info`: a fact of the run (what started, what was chosen, what was
+     found);
+   - `debug`: turned on for one area to find out what it does;
+   - `trace`: per frame or per message, never in a release build.
+7. The switches: `DDI_LOG` (desktop), `log=` (the web's address), and the
+   experimental settings screen (the level; desktop's file on or off and
+   its folder opened; the web's last lines copied). Nothing in Settings'
+   Basic or Advanced rows.
+8. A release build's ceiling is `info` (`release_max_level_info`, for
+   `tracing` and `log` both).
+9. The deterministic crates never log: chart, engine, room, battle-plan,
+   msd, rating, share-protocol, source-protocol, importer-protocol,
+   dance-mat. Session, shell, ui, library and noteskin may later, at their
+   edges; this round adds none there.
+
+## What was built
+
+### `crates/log` (`ddi-log`)
+
+- The facade re-exported (`ddi_log::info!`, `warn_span!`, …): a call site
+  names its target, `ddi::<area>` (`ddi::room`, `ddi::skin`); one without
+  a target is its module's (`ddi_desktop::cache`), which the filter also
+  counts as the game's.
+- The subscriber (`lib.rs`): events with their fields, spans with theirs
+  (recorded at their opening or later), entered and left per thread, a
+  span's record made at its close with how long it was open, on the clock
+  the shell installs (`Clock`: desktop's is the start timeline's origin,
+  the web's `performance.now()`). One global dispatcher
+  (`set_global_default`), installed once a process (`install`). A
+  callsite's interest is decided by the filter and made again when it
+  changes (`set_filter`), so a record left out costs a load and a compare
+  at the call site (see "Measurements").
+- The filter (`filter.rs`), one string, our own reader:
+  `DDI_LOG=info,ddi::room=debug,wgpu=warn`. A bare level is the game's
+  (every target starting `ddi`, `ddi::…` and `ddi_…` alike); the
+  dependencies stay at `warn` unless named (`wgpu=info`) or `*=LEVEL`; a
+  target's longest prefix decides; `off` turns one off. Parts not
+  understood are left out and said once.
+- The records (`record.rs`): see "What a record carries".
+- The writers (`Writer`): `Stderr` (desktop; up to a level of its own and
+  but the targets another writer shows), the browser's console by level
+  (the web shell's), `Ring` (the last 512 records or 256 KiB, for the
+  experimental screen and `__DDI_DEBUG.log`), the file (`file.rs`,
+  desktop's), and the tests' capture (`testing.rs`: a thread's records
+  for that thread's test alone, on a fake clock, `capture("info")`,
+  `advance`).
+- The dependencies' `log` records (`bridge.rs`): our own `log::Log`,
+  through the same filter (the dependencies at `warn`).
+
+### The file (desktop)
+
+`ddi_log::file`: a thread of its own (`ddi-log-file`) fed by a bounded
+channel (1024 records); a full channel drops the record and counts it,
+never blocking the thread that logs, and the file says how many were left
+out. One run is one file, `ddi-<YYYYMMDD>-<HHMMSS>-<process>.001.log`
+(UTC), continued in `.002.log` and on past 4 MiB; the five newest files
+are kept (20 MiB at most), the others of ours removed, nothing else in
+the folder touched. Its first lines: the app's version, the system and
+architecture, the build's profile.
+
+Where: `paths::logs_dir()`, the cache folder's `logs/`. The cache's cap
+knows the name (`cache::plan::LOGS`) and neither counts nor removes it,
+Clear now included: the logs are kept by their own rotation alone, so a
+cap that is full of songs never takes the log that would say why.
+
+Who writes one (`logging::file_wanted`): the player's own run
+(`paths::is_players_run`), opening the window, holding the data folder's
+lock (`instance::held`: a run that could not take it writes none), not a
+`--seconds` run, and with the experimental settings' "Write a log file"
+on (the default). A test, an example or a tool never writes one (they are
+never the player's run); a utility run never holds the lock.
+
+### Desktop (`crates/desktop/src/logging.rs`)
+
+Installed first in `run()` (after `paths::players_run`, before
+`start_log::init`): the filter `info`, `DDI_LOG` over it; stderr shows
+`warn` and above (everything kept where `DDI_LOG` is set), so the
+terminal is as quiet as before (the dependencies' warnings excepted,
+which reached nobody before: winit's and wgpu's among them); the ring;
+the timeline. gilrs is kept to its errors (`logging::GILRS`): its
+warnings name each HID device it cannot open by maker and product. Once the
+settings are read (`logging::settings_read`) their level is followed
+(unless `DDI_LOG` is set), the file opened where the run writes one, and
+one info record says the run started (version, system, architecture,
+build, video). The window's graphics adapter is one info record
+(`ddi::gpu`: backend, the adapter's model, its kind, the driver's
+version). `logging::flush` as the game quits.
+
+The start's timeline (`start_log`, `DDI_START_LOG=1`) is now records:
+a step an info event at `ddi::start`, a timed step (`start_log::span`) a
+span with its `step`, written to stderr exactly as before
+(`[start   412.3 ms] window made: 38.2 ms (thread)`) by
+`logging::Timeline`; `ddi::start` is off unless `DDI_START_LOG=1`, and
+each call still checks `start_log::on()` first.
+
+### The web (`crates/web/src/logging.rs`)
+
+Installed first in `start`: the filter `info`, the address's `log=` over
+it (on any route of the page's first address, kept in `sessionStorage`'s
+`ddi.log` for the tab's session; `log=` alone or `log=0` forgets it);
+the settings' level followed once read. The records go to the console
+by level (`console.error`, `.warn`, `.info`, `.debug`), to the ring
+(`__DDI_DEBUG.log`: `filter`, `given`, `records`, `dropped`, `lines`)
+and, only where `log=` was given, each span to the Performance panel's
+timeline as a `performance.measure` from its opening to its close
+(`<target> <name>`). The boot's preload makes two spans,
+`ddi::boot song manifest` and `ddi::boot skins' index`.
+
+### The experimental settings
+
+Two entries in `experimental.toml`'s new group LOGGING: `log.level`
+(kind `level`: error, warn, info, debug or trace; info by default; both
+shells; the web's action "Copy the last lines", the ring's text on the
+clipboard in the press) and `log.file` (desktop's "Write a log file", On
+by default, stored as `Settings::log_file_off`; its action "Open the log
+folder"); `Settings::log_level`. The screen shows the run's own switch
+where it goes over the level (`DDI_LOG=…`, `log=…`) and the file written
+now (`cache:logs/…`). The words are English data, as the screen's others.
+
+### Call sites moved
+
+One area a shell, each its own commit: desktop's cache folder's lines
+(`cache: …`, `eprintln!` to `ddi_log::warn!`/`info!` at `ddi::cache`)
+and the web's graphics lines (`web/screen.rs`: no graphics, wgpu's
+uncaptured errors, a lost device, no text, a texture that did not decode;
+`console::warn_1`/`error_1` to `ddi_log` at `ddi::screen`). The instance
+refusal's line and every line a test or a tool reads stay as they were.
+
+## What a record carries
+
+`Record` (`crates/log/src/record.rs`): `time` (since the run's clock's
+origin), `level`, `target`, `spans` (the names of the spans around it,
+the outermost first), `message`, `fields` (each a name and a value: a
+signed or unsigned whole number, a number, a yes or no, or a text),
+`kind` (an event, or a span with how long it was open) and `thread` (a
+thread's name where it is not the main one). The file's and stderr's
+line: `  12.345 INFO  ddi::room>stage: joined n=4 took=1.2ms (thread)`.
+
+What a record must never carry, at any level: a person's name, account,
+session, token or sign-in code; a room's invite; chat text; a home folder
+or any path outside the game's own folders (desktop writes a path
+relative to its cache, data or configuration folder, `cache:logs/…`,
+through `logging::relative`, and nothing at all of one outside them); a
+song's file path (a library id instead). What the records of this round
+carry: the app's version, system, architecture, build profile and video
+feature; the graphics backend, adapter model, device kind and driver
+version; the log file's path in the cache folder; `DDI_LOG`'s parts not
+understood; the start timeline's steps (as before, stderr); the cache's
+counts and sizes and the kind of an I/O error; the web's graphics
+failures as wgpu and the browser word them.
+
+## Measurements
+
+Taken 2026-12-07 on the maintainer's Mac (Apple silicon), the machine
+shared with other builds.
+
+The web's release bundle (`trunk build --release`, the app's wasm):
+
+| | raw | brotli -q 11 |
+|---|---:|---:|
+| before (19abd1c43) | 16,554,739 | 5,227,096 |
+| with the logging, ceiling `info` | 16,636,302 (+81,563, +0.49%) | 5,251,304 (+24,208, +0.46%) |
+| the same, ceiling `warn` | 16,632,407 (+77,668) | 5,245,849 (+18,753) |
+
+So the subscriber, the filter, the writers and the bridge are about
+80 KB raw and 19 KB compressed; the `info` records kept in a release
+build (ours and the dependencies') about 4 KB more raw, 5 KB compressed.
+`check-boot` passes: index.html 12,425 bytes gzipped of 12,552.
+
+A call (release, best of five runs of 2,000,000 or 200,000; a writer
+that does nothing):
+
+| | native (aarch64) | wasm32 (Node's WASI) |
+|---|---:|---:|
+| an empty loop's turn | 0.38 ns | 1.11 ns |
+| `info!` left out by the filter | 0.38 ns | 2.14 ns |
+| `debug!` compiled out | 0.33 ns | 0.41 ns |
+| a dependency's `log::info!` left out | 0.50 ns | 2.12 ns |
+| `info_span!` left out | 1.46 ns | 4.30 ns |
+| `warn!` kept, two fields, to a writer | 121 ns | 167 ns |
+| a dependency's `log::warn!` kept | 139 ns | 171 ns |
+| `warn_span!` opened, entered, closed | 208 ns | 295 ns |
+
+A record left out costs nothing measurable; one kept costs a tenth to a
+third of a microsecond before the writers, which is why the hot paths
+never log.
+
+Build times (desktop's `cargo check`, then `cargo build`, then the web's
+release build, each cold in a target folder of its own): 456 s, 1,946 s
+and 1,974 s before, 151 s, 288 s and 465 s after; the load average was
+130 to 140 during the first and 11 to 40 during the second, so the two
+say nothing about the logging's own cost, which is two small crates.
+
+## Later rounds
+
+In order: the session's and the shells' edges (a play's load and its
+outcome, a room's link and its refusals, a skin's Lua stopped, an
+import's report) as records, one area a round; the web's error reports
+fed from `error` records rather than their own calls; desktop's
+remaining `eprintln!` by area; spans over a play's load and a room's
+stage; a JSON-lines form of the file for tools; the privacy note's
+sentence once the maintainer approves it.

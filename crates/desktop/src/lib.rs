@@ -46,6 +46,7 @@ pub mod instance;
 pub mod keyboard;
 pub mod keys;
 pub mod library;
+pub mod logging;
 pub mod online;
 pub mod options;
 pub mod os;
@@ -286,6 +287,8 @@ pub fn run() {
     // held back by `DDI_HOLD`.
     boot::set_window_run();
     boot::hold::from_env();
+    // The logging, before anything logs (`logging`; `DDI_LOG`).
+    logging::install();
     // `DDI_START_LOG=1`: the start's timeline from here (`start_log`).
     start_log::init();
     // The importer staged beside the app kept while it runs (a rebuild's
@@ -346,6 +349,7 @@ pub fn run() {
         eprintln!("event loop: {e}");
     }
     let _ = ddi_platform::storage::flush();
+    logging::flush();
     if let Some(e) = &shell.error {
         eprintln!("{e}");
         std::process::exit(1);
@@ -475,6 +479,8 @@ pub fn prepare(args: &[String]) -> Option<Prepared> {
     match utility {
         Some(utility) => {
             store::install_reading();
+            // Its level followed; no file (no lock held).
+            logging::settings_read(&ddi_ui::state::settings::Settings::load(), true);
             for flag in [
                 "--sharing",
                 "--sources",
@@ -490,6 +496,9 @@ pub fn prepare(args: &[String]) -> Option<Prepared> {
         }
         None => {
             start_log::span("settings read", store::install);
+            // The log's level from the settings, and this run's file
+            // where it writes one (`logging::file_wanted`).
+            logging::settings_read(&ddi_ui::state::settings::Settings::load(), a.has("--seconds"));
             if start_log::on() {
                 start_log::context(
                     library::all_folders().len(),

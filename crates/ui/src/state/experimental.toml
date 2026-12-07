@@ -13,10 +13,11 @@
 #   group     the heading it is listed under, as the screen writes it
 #   name      what it is, a few words
 #   line      what it does, one or two plain sentences
-#   kind      "switch" (on or off), or "gigabytes" (a size, one of
-#             `choices`)
+#   kind      "switch" (on or off), "gigabytes" (a size, one of
+#             `choices`), or "level" (a log level: error, warn, info,
+#             debug or trace)
 #   default   its value in a fresh profile (a switch's true or false, a
-#             size's number of gigabytes)
+#             size's number of gigabytes, a level's name)
 #   choices   a size's choices, rising, in gigabytes (none for a switch)
 #   platforms where it exists: "web", "desktop"
 #   desktop   how desktop's command line sets it (stored), or ""
@@ -24,10 +25,14 @@
 #   play      true where it changes how a play is played, judged or kept
 #             (the screen then says so on its row); none may make a kept
 #             play wrong, which would leave it a flag, off this screen
+#   actions   buttons under it that do something rather than set it, each
+#             `{ id, label, done, platforms }`, `done` the line once it is
+#             done (optional; the shell carries them out)
 #
-# The names and lines are English, shown as data in every language: they
-# are for developers and testers (docs/plans/ui-levels.md, open question
-# 11; locales/README.md). The screen's own words are messages.
+# The names, lines and actions' words are English, shown as data in every
+# language: they are for developers and testers (docs/plans/ui-levels.md,
+# open question 11; locales/README.md). The screen's own words are
+# messages.
 
 [[entry]]
 key = "rooms.rules_first"
@@ -77,3 +82,33 @@ platforms = ["desktop"]
 desktop = ""
 web = ""
 play = false
+
+[[entry]]
+key = "log.level"
+group = "LOGGING"
+name = "Log level"
+line = "How much the game records about what it does, for finding out what went wrong: error, warn, info (the default), debug or trace, each keeping those before it. Its records stay on this device. Other programs' records it uses are kept from warn up. A release build keeps info and above whatever is chosen. DDI_LOG on desktop, or log= in the web's address, goes over this for its run."
+kind = "level"
+default = "info"
+platforms = ["web", "desktop"]
+desktop = ""
+web = ""
+play = false
+actions = [
+  { id = "log.copy", label = "Copy the last lines", done = "The last lines the game recorded are on the clipboard.", platforms = ["web"] },
+]
+
+[[entry]]
+key = "log.file"
+group = "LOGGING"
+name = "Write a log file"
+line = "The game writes its records at the log level above to a file in its cache folder's logs folder, one file a run, the five newest kept (4 MiB each at most). Nothing is sent anywhere: it is there for you to look at, or to send yourself to whoever helps you."
+kind = "switch"
+default = true
+platforms = ["desktop"]
+desktop = ""
+web = ""
+play = false
+actions = [
+  { id = "log.open_folder", label = "Open the log folder", done = "The log folder was opened in the system's file manager.", platforms = ["desktop"] },
+]

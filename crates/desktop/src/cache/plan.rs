@@ -31,6 +31,10 @@ pub const DANONI: &str = "danoni";
 /// Settings' pictures' emotes' answers from the providers, a file each
 /// (`crate::chat`'s `picture`, round EM).
 pub const EMOTES: &str = "emotes";
+/// The log files (`crate::logging`, `paths::logs_dir`): known by name and
+/// never counted against the cap nor removed by it (Clear now included);
+/// their own rotation keeps them to five files of 4 MiB at most.
+pub const LOGS: &str = "logs";
 /// What the app removes, moved here first and deleted off the frame.
 pub const TRASH: &str = ".ddi-trash";
 /// The lock file another process holds shared in a folder it uses
@@ -153,6 +157,8 @@ pub fn scan(root: &Path) -> Vec<Unit> {
                 children(&path.join("staging"), &mut units, |_| Kind::ImportWork);
             }
             n if n == crate::library::CACHE_FILE => whole(&path, Kind::Library, &mut units),
+            // Kept by their own rotation (`ddi_log::file`), not the cap.
+            LOGS => {}
             n if n
                 .strip_prefix(SOURCE_CHECK)
                 .is_some_and(|p| !p.is_empty() && p.bytes().all(|b| b.is_ascii_digit())) =>

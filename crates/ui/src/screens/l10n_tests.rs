@@ -3195,6 +3195,7 @@ fn walk() -> BTreeSet<String> {
                 super::experimental::stored(),
                 Rc::new(|_| {}),
                 None,
+                None,
             ));
             shown(&mut h, &mut found);
             let mut h = harness();

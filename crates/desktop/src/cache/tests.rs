@@ -150,6 +150,7 @@ fn only_the_app_s_kinds_are_counted_and_cleared() {
     file(&root.join("danoni-importer/bundles/x/big"), 9000);
     file(&root.join("unknown/thing"), 8000);
     file(&root.join("notes.txt"), 7000);
+    file(&root.join("logs/ddi-20261207-120000-1.001.log"), 6000);
     let units = plan::scan(&root);
     let mut found: Vec<(String, Kind, u64)> = units
         .iter()
@@ -206,6 +207,7 @@ fn only_the_app_s_kinds_are_counted_and_cleared() {
         "danoni-importer/bundles/x/big",
         "unknown/thing",
         "notes.txt",
+        "logs/ddi-20261207-120000-1.001.log",
     ] {
         assert!(root.join(stays).exists(), "{stays}");
     }

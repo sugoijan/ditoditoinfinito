@@ -369,6 +369,25 @@ Rust and the browser are implementation details, not advertised features.
   target) and, behind `decode-all` (the
   desktop's), every format a simfile's music comes in: MP3 as StepMania
   5.1 decodes it (`crates/platform/src/decode_all.rs`), resampling with rubato.
+- `crates/log/` the game's logging (`ddi-log`, `docs/plans/logging.md`,
+  round LG-1): the `tracing` facade re-exported (`ddi_log::warn!(target:
+  "ddi::skin", …)`, spans too; no `#[instrument]`, tracing's `log`
+  feature off) and a subscriber of our own behind one global dispatcher
+  (`install`, once a process; a record's time and a span's length from
+  the clock the shell installs); one filter from one string, our own
+  reader (`DDI_LOG=info,ddi::room=debug,wgpu=warn`: a bare level the
+  game's targets, `ddi…`; the dependencies at warn unless named;
+  `filter.rs`); the dependencies' `log` records through our own
+  `log::Log` (`bridge.rs`); writers the shells add (`Writer`): `Stderr`,
+  `Ring` (the last 512 records), the file (`file.rs`, desktop's: a thread
+  of its own fed by a bounded channel, a full one dropping and counting,
+  one file a run in parts of 4 MiB, the five newest kept), and the tests'
+  capture (`testing::capture`, a thread's records on a fake clock). A
+  release build keeps `info` and above (`release_max_level_info`, tracing's
+  and log's). Nothing leaves the device; the deterministic crates (chart,
+  engine, room, battle-plan, msd, rating, the protocols, dance-mat) never
+  log, nor do the hot paths. What a record may carry, and never: the plan's
+  "What a record carries". Platform-free, natively tested.
 - `crates/opus-worker/` the web's Ogg Opus fallback (`ddi-opus-worker`, PLAN.md
   decision 9): a worker Trunk builds beside the app (`site/index.html`,
   `data-type="worker"`; `xtask stage-opus`, a step of `xtask
@@ -1639,7 +1658,9 @@ Rust and the browser are implementation details, not advertised features.
   device for the whole app (`crates/web/src/web/screen.rs`: made at boot, moved
   into the page that draws, its last frame held over the next page until
   that page draws, a second at most, made again after a lost device), Web Audio
-  clock, settings in `localStorage` (`crates/web/src/web/kv.rs`), imported songs
+  clock, the logging installed first in `start` (`crates/web/src/logging.rs`:
+  the console by level, the ring in `__DDI_DEBUG.log`, the address's
+  `log=`), settings in `localStorage` (`crates/web/src/web/kv.rs`), imported songs
   and the play history in IndexedDB (`ddi-library` version 4; the plays in
   `plays` and `play_summaries`, `crates/web/src/history.rs`,
   `docs/plans/play-history.md`; imported announcers in `announcers`, their
@@ -1862,6 +1883,16 @@ Rust and the browser are implementation details, not advertised features.
   as they change, `Songs::feed_room`; an item kept for the room from Add
   to room while the room lists it, let go when its entry goes, the
   library has the song or the room is left, `sources/rooms.rs`).
+  The logging (`logging.rs`, `docs/plans/logging.md`): installed first in
+  `run`, stderr at warn (everything kept where `DDI_LOG` says), a ring for
+  the experimental screen, the start's timeline as `ddi::start` records
+  (`start_log`, its lines as before, `logging::Timeline`), the settings'
+  level followed (`logging::settings_read`, `follow`), and a log file in
+  the cache folder's `logs/` (`paths::logs_dir`; never counted or removed
+  by the cache's cap, `cache::plan::LOGS`) for the player's own window run
+  alone, holding the folder's lock, not `--seconds`, with the
+  experimental settings' "Write a log file" on (`logging::file_wanted`);
+  a path in a record relative to the game's folders (`logging::relative`).
   Settings in
   `storage.json` in the config folder; `DDI_HOME` moves the config, data
   and cache folders under it (`paths.rs`). Only the player's own run
@@ -3246,7 +3277,10 @@ Rust and the browser are implementation details, not advertised features.
   `--lose-device-after S`, `--video-check FILE [--reference REF.yuv]
   [--frames] [--decoder auto|software|videotoolbox|mediafoundation|mediafoundation-auto|both]`, `--pacing block|late` (a play's frame pacing),
   `--in-flight 1|2` (defaults: late with two when a display link is
-  available, block with one elsewhere), `DDI_START_LOG=1` (the start as
+  available, block with one elsewhere), `DDI_LOG=FILTER` (the logging's
+  filter for the run, over the experimental settings' level:
+  `DDI_LOG=debug`, `DDI_LOG=info,ddi::room=debug,wgpu=info`; stderr then
+  shows every record kept; `docs/plans/logging.md`), `DDI_START_LOG=1` (the start as
   a timeline on stderr, `src/start_log.rs`; without a window, `cargo run
   -p ddi-desktop --example start_timeline`; TESTING ONLY,
   `DDI_START_UNFOCUSED=1`, the window made without the focus;
@@ -3517,7 +3551,15 @@ pad (`window.__DDI_FAKE_PAD`) or taps at `window.__DDI_DEBUG.ui.rects`, and
 read their state from `__DDI_DEBUG.ui.theme` (published after every
 frame and event where a test drives the page, `navigator.webdriver`;
 otherwise at most a second late, and at once when a screen or dialog
-comes or goes). The testing parameters (`gfx`, `auto`, `bias`,
+comes or goes). The logging's `log=FILTER` (`log=debug`,
+`log=info,ddi::room=debug`; `crates/web/src/logging.rs`): read on any
+route of the page's first address and kept for the tab's session
+(`sessionStorage`'s `ddi.log`; `log=` alone forgets it); every record
+kept goes to the console by level (info and above without it), and with
+it each span is also measured on the Performance panel's timeline
+(`performance.measure`); the ring's last lines in
+`__DDI_DEBUG.log`; a release bundle keeps info and above whatever it
+says. The testing parameters (`gfx`, `auto`, `bias`,
 `slow`, `perf`, `lang`, `msdslow` (chart ratings a song every MS,
 `crate::ratings`), and the multiplayer ones, `mprules`,
 `mpwatchlink`, `mpattacks`, `mpcpus`, `mpdevmines`, `mpfakeseat`,

@@ -218,6 +218,7 @@ impl PagePage {
                 ddi_ui::screens::experimental::stored(),
                 Rc::new(|cx| cx.request(UiRequest::Back)),
                 None,
+                Some(Rc::new(crate::logging::Host)),
             ));
         } else {
             ui.push(screen);

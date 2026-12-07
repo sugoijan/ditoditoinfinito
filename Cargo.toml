@@ -47,6 +47,7 @@ ddi-l10n = { path = "crates/l10n" }
 ddi-room = { path = "crates/room" }
 ddi-battle-plan = { path = "crates/battle-plan" }
 ddi-share-protocol = { path = "crates/share-protocol" }
+ddi-log = { path = "crates/log" }
 
 # lunita, our hardened fork of piccolo (docs/plans/piccolo-fork.md).
 lunita = "0.1"
@@ -99,6 +100,14 @@ fluent-syntax = "0.12.0"
 unic-langid = "0.9.6"
 intl_pluralrules = "7.0.2"
 symphonia = { version = "0.6.1", default-features = false }
+
+# The game's logging (`crates/log`, docs/plans/logging.md): tracing's
+# facade without its `#[instrument]` macros, and the `log` facade the
+# dependencies speak; both capped at `info` in release builds (`debug!` and
+# `trace!` compiled out).
+tracing = { version = "0.1.44", default-features = false, features = ["std", "release_max_level_info"] }
+tracing-core = { version = "0.1.36", default-features = false, features = ["std"] }
+log = { version = "0.4.35", default-features = false, features = ["release_max_level_info"] }
 
 # xtask
 anyhow = "1"

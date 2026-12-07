@@ -656,6 +656,15 @@ so.
 
 ## UI and desktop
 
+- [Logging](logging.md) (2026-12-07): round LG-1 done (decision 119):
+  `crates/log` (`tracing` with a subscriber of our own, the filter,
+  writers for stderr, the console, a ring, desktop's file and the tests'
+  capture), both shells installing it first, desktop's start timeline on
+  its spans, desktop's log file in the cache folder's `logs/` for the
+  player's window run, `DDI_LOG`, the web's `log=` with spans on the
+  Performance panel, and the experimental settings' level and file; one
+  area a shell moved onto it. Later: the session's and the shells' edges,
+  an area a round.
 - [Localization](localization.md) (2026-11-07): steps 1 to 5 done (the
   groundwork; Noto Sans CJK JP's cuts on both shells, the font stack by
   language, Unicode line breaking; every screen's text a message, and

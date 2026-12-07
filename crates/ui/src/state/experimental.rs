@@ -16,7 +16,7 @@
 //! ([`in_options`]).
 
 use crate::screens::data::Platform;
-use crate::state::settings::{self, Settings};
+use crate::state::settings::{self, LogLevel, Settings};
 
 /// An entry of `experimental.toml` (its comment says what each field is).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -31,6 +31,30 @@ pub struct Entry {
     pub desktop_flag: &'static str,
     pub web_address: &'static str,
     pub play: bool,
+    /// Buttons under it that do something (the shell carries them out).
+    pub actions: &'static [Action],
+}
+
+/// A button of an entry's ([`Entry::actions`]): its id, its label and
+/// the line once done (English data), and where it exists.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Action {
+    pub id: &'static str,
+    pub label: &'static str,
+    /// The line once it is done.
+    pub done: &'static str,
+    pub web: bool,
+    pub desktop: bool,
+}
+
+impl Action {
+    /// It exists on `platform`.
+    pub fn on(&self, platform: Platform) -> bool {
+        match platform {
+            Platform::Web => self.web,
+            Platform::Desktop => self.desktop,
+        }
+    }
 }
 
 /// What an entry holds, with its default.
@@ -43,6 +67,8 @@ pub enum Kind {
         default: u32,
         choices: &'static [u32],
     },
+    /// A log level ([`LogLevel`]), by name.
+    Level { default: &'static str },
 }
 
 /// An entry's value.
@@ -50,6 +76,7 @@ pub enum Kind {
 pub enum Value {
     Switch(bool),
     Gigabytes(u32),
+    Level(LogLevel),
 }
 
 include!(concat!(env!("OUT_DIR"), "/experimental.rs"));
@@ -68,6 +95,7 @@ impl Entry {
         match self.kind {
             Kind::Switch { default } => Value::Switch(default),
             Kind::Gigabytes { default, .. } => Value::Gigabytes(default),
+            Kind::Level { default } => Value::Level(LogLevel::from_name(default).unwrap_or_default()),
         }
     }
 }
@@ -89,6 +117,8 @@ pub enum Switch {
     RulesFirst,
     WatchLink,
     Sharing,
+    /// Desktop's log file ([`Settings::log_file_off`], stored inverted).
+    LogFile,
 }
 
 /// The setting switch `key` is bound to (`None`: no such switch in code,
@@ -98,21 +128,15 @@ pub fn switch(key: &str) -> Option<Switch> {
         "rooms.rules_first" => Switch::RulesFirst,
         "rooms.watch_link" => Switch::WatchLink,
         "share.uploader" => Switch::Sharing,
+        "log.file" => Switch::LogFile,
         _ => return None,
     })
 }
 
 impl Switch {
-    /// Every switch, in the order an address's values are kept.
+    /// Every switch an address may give for the page, in the order its
+    /// values are kept.
     pub const ALL: [Switch; 3] = [Switch::RulesFirst, Switch::WatchLink, Switch::Sharing];
-
-    fn field(self, s: &mut Settings) -> &mut bool {
-        match self {
-            Switch::RulesFirst => &mut s.multiplayer_rules_first,
-            Switch::WatchLink => &mut s.multiplayer_watch_link,
-            Switch::Sharing => &mut s.sharing,
-        }
-    }
 
     /// As stored.
     pub fn stored(self, s: &Settings) -> bool {
@@ -120,13 +144,17 @@ impl Switch {
             Switch::RulesFirst => s.multiplayer_rules_first,
             Switch::WatchLink => s.multiplayer_watch_link,
             Switch::Sharing => s.sharing,
+            Switch::LogFile => !s.log_file_off,
         }
     }
 
     /// What an address gave for the page, where it did
-    /// ([`settings::given`]).
+    /// ([`settings::given`]; none gives the log file).
     pub fn given(self) -> Option<bool> {
-        settings::given(self)
+        match self {
+            Switch::LogFile => None,
+            w => settings::given(w),
+        }
     }
 
     /// In effect: the address's for the page, else as stored.
@@ -137,8 +165,15 @@ impl Switch {
     /// Set by the player on the screen: stored, and the page follows it
     /// from now (an address's value for it let go).
     pub fn set(self, s: &mut Settings, on: bool) {
-        *self.field(s) = on;
-        settings::forget_given(self);
+        match self {
+            Switch::RulesFirst => s.multiplayer_rules_first = on,
+            Switch::WatchLink => s.multiplayer_watch_link = on,
+            Switch::Sharing => s.sharing = on,
+            Switch::LogFile => s.log_file_off = !on,
+        }
+        if self != Switch::LogFile {
+            settings::forget_given(self);
+        }
     }
 }
 
@@ -172,11 +207,41 @@ impl Size {
     }
 }
 
+/// Which setting a level is.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum LevelSetting {
+    /// The game's own log level ([`Settings::log_level`]).
+    Log,
+}
+
+/// The setting level `key` is bound to (`None`: no such level in code).
+pub fn level(key: &str) -> Option<LevelSetting> {
+    Some(match key {
+        "log.level" => LevelSetting::Log,
+        _ => return None,
+    })
+}
+
+impl LevelSetting {
+    pub fn stored(self, s: &Settings) -> LogLevel {
+        match self {
+            LevelSetting::Log => s.log_level,
+        }
+    }
+
+    pub fn set(self, s: &mut Settings, l: LogLevel) {
+        match self {
+            LevelSetting::Log => s.log_level = l,
+        }
+    }
+}
+
 /// Entry `e`'s value in effect.
 pub fn value(s: &Settings, e: &Entry) -> Value {
     match e.kind {
         Kind::Switch { .. } => Value::Switch(switch(e.key).is_some_and(|w| w.value(s))),
         Kind::Gigabytes { .. } => Value::Gigabytes(size(e.key).map_or(0, |z| z.stored(s))),
+        Kind::Level { .. } => Value::Level(level(e.key).map_or_else(LogLevel::default, |l| l.stored(s))),
     }
 }
 
@@ -203,6 +268,11 @@ pub fn set(s: &mut Settings, key: &str, value: Value) {
         Value::Gigabytes(gb) => {
             if let Some(z) = size(key) {
                 z.set(s, gb);
+            }
+        }
+        Value::Level(l) => {
+            if let Some(z) = level(key) {
+                z.set(s, l);
             }
         }
     }
@@ -257,6 +327,11 @@ mod tests {
                     assert_eq!(z.stored(&defaults), default, "{}", e.key);
                     Value::Gigabytes(*choices.iter().find(|c| **c != default).unwrap())
                 }
+                Kind::Level { default } => {
+                    let z = level(e.key).unwrap_or_else(|| panic!("{} bound in code", e.key));
+                    assert_eq!(z.stored(&defaults).name(), default, "{}", e.key);
+                    Value::Level(LogLevel::Trace)
+                }
             };
             assert_eq!(value(&defaults, e), e.default(), "{}", e.key);
             assert!(e.web || e.desktop, "{} is somewhere", e.key);
@@ -291,6 +366,39 @@ mod tests {
         set(&mut s, "rooms.watch_link", Value::Switch(true));
         assert!(s.sharing && s.multiplayer_rules_first && s.multiplayer_watch_link);
         assert!(s.sharing_on() && s.rules_first() && s.watch_link());
+        reset_all(&mut s);
+        assert_eq!(s, Settings::default());
+    }
+
+    /// The logging's two entries: the level on both platforms, the file
+    /// desktop's alone and on by default (stored as its Off), each with
+    /// its platform's action, and neither given by an address.
+    #[test]
+    fn the_log_level_and_file() {
+        clear_given();
+        let level = entry("log.level").unwrap();
+        assert!(level.web && level.desktop);
+        assert_eq!(level.default(), Value::Level(LogLevel::Info));
+        let file = entry("log.file").unwrap();
+        assert!(file.desktop && !file.web);
+        assert_eq!(file.default(), Value::Switch(true));
+        let actions = |p: Platform| -> Vec<&str> {
+            entries(p)
+                .flat_map(|e| e.actions.iter().filter(move |a| a.on(p)).map(|a| a.id))
+                .collect()
+        };
+        assert_eq!(actions(Platform::Web), ["log.copy"]);
+        assert_eq!(actions(Platform::Desktop), ["log.open_folder"]);
+        let mut s = Settings::default();
+        set(&mut s, "log.file", Value::Switch(false));
+        assert!(s.log_file_off);
+        assert_eq!(Switch::LogFile.given(), None);
+        set(&mut s, "log.level", Value::Level(LogLevel::Debug));
+        assert_eq!(s.log_level, LogLevel::Debug);
+        assert_eq!(changed_count(&s, Platform::Desktop), 2);
+        assert_eq!(changed_count(&s, Platform::Web), 1);
+        let text = serde_json::to_string(&Settings::default()).unwrap();
+        assert!(!text.contains("log_"), "neither stored at its default");
         reset_all(&mut s);
         assert_eq!(s, Settings::default());
     }

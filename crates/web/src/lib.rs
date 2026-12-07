@@ -51,6 +51,8 @@ mod history;
 #[cfg(target_arch = "wasm32")]
 mod import;
 #[cfg(target_arch = "wasm32")]
+mod logging;
+#[cfg(target_arch = "wasm32")]
 mod mods;
 #[cfg(target_arch = "wasm32")]
 mod movies;
@@ -116,6 +118,8 @@ mod web;
 /// Starts the app in the page (`#app-root`).
 #[cfg(target_arch = "wasm32")]
 pub fn start() {
+    // The logging, before anything logs (`logging`; the address's `log=`).
+    logging::install();
     crash::install_hook();
     router::reset_start_focus();
     // Settings and the song list's place, from the browser's storage.
@@ -145,7 +149,10 @@ pub fn start() {
         })
         .unwrap_or_default();
     ddi_l10n::set_system_languages(languages);
-    settings::Settings::load().choose_language();
+    let stored = settings::Settings::load();
+    stored.choose_language();
+    // The log's level as the settings keep it (`log=` over it).
+    logging::follow(&stored);
     ratings::kick();
     // The app's canvas and device, made once for every route.
     web::screen::boot();

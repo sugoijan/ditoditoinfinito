@@ -1,0 +1,23 @@
+[package]
+name = "ddi-log"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+description = "DitoDitoInfinito: the game's logging, a tracing subscriber of its own with the writers the shells choose (docs/plans/logging.md)"
+
+[dependencies]
+# The facade the game's code speaks (events and spans), without its
+# `#[instrument]` macros or its `log` feature; `release_max_level_info`
+# compiles `debug!` and `trace!` out of every release build, the
+# dependencies' (winit's) included (docs/plans/logging.md).
+tracing = { workspace = true }
+# The subscriber's side of it (`span::Current`), which tracing does not
+# re-export.
+tracing-core = { workspace = true }
+# The dependencies' own records (wgpu, naga, symphonia, ureq…), which
+# reach the same writers through `bridge.rs`; already in both builds,
+# its ceiling the same as tracing's.
+log = { workspace = true }

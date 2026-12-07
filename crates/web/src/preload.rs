@@ -153,8 +153,12 @@ pub(crate) fn start(env: &ThemeEnv, vp: VirtualScreen, gfx: &Rc<Gfx>, warm: bool
     });
     crate::boot::add_unit(RTT_MS);
     crate::boot::add_unit(RTT_MS);
-    wasm_bindgen_futures::spawn_local(async {
+    // The preload's steps as the logging's spans (`ddi_log`; with `log=`
+    // on the Performance panel's timeline).
+    let manifest = ddi_log::info_span!(target: "ddi::boot", "song manifest");
+    wasm_bindgen_futures::spawn_local(async move {
         let _ = crate::songs::load_manifest().await;
+        drop(manifest);
         crate::boot::unit_done(RTT_MS);
     });
     // The skin the settings name, for their style (`poll` reports it),
@@ -203,8 +207,10 @@ pub(crate) fn start(env: &ThemeEnv, vp: VirtualScreen, gfx: &Rc<Gfx>, warm: bool
         load.deferred = warm.then(|| (gfx.clone(), controls, skin.clone()));
     }
     LOAD.with_borrow_mut(|l| *l = Some(load));
+    let index = ddi_log::info_span!(target: "ddi::boot", "skins' index");
     wasm_bindgen_futures::spawn_local(async move {
         let _ = crate::noteskins::bundled().await;
+        drop(index);
         crate::boot::unit_done(RTT_MS);
         // The skins one can pick, for the prompt's options' first frame.
         wasm_bindgen_futures::spawn_local(async {

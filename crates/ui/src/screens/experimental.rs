@@ -15,7 +15,9 @@
 //! choices, the one chosen marked, with Reset); then Reset all and Forget
 //! this screen. A change is kept at once, as Options' are. Desktop's
 //! cache size shows what the cache folder holds and a Clear now, from
-//! the shell's [`CacheHost`].
+//! the shell's [`CacheHost`]; the logging's entries (a level, desktop's
+//! file) what the run's logging is and their actions (open the log
+//! folder, copy the last lines), from the shell's [`LogHost`].
 //!
 //! [`in_options`]: crate::state::experimental::in_options
 
@@ -34,8 +36,9 @@ use super::page::{
 };
 use crate::message::Message;
 use crate::screen::Cx;
+use crate::request::UiRequest;
 use crate::state::experimental::{self as exp, Entry, Kind, Value};
-use crate::state::settings::Settings;
+use crate::state::settings::{LogLevel, Settings};
 
 /// The screen's name (the debug state's `screen`).
 pub const NAME: &str = "experimental";
@@ -90,9 +93,39 @@ pub struct CacheView {
     pub cleared: Option<u64>,
 }
 
+/// The shell's logging, for the logging's entries (`ddi_log`,
+/// `docs/plans/logging.md`): what it is now, the settings followed, and
+/// the entries' actions carried out.
+pub trait LogHost {
+    /// As it is now.
+    fn view(&self) -> LogView;
+    /// The settings as kept now followed (the level; desktop's file on or
+    /// off), unless the run's own switch goes over them.
+    fn follow(&self, settings: &Settings);
+    /// Action `id` of an entry's ([`exp::Action`]) carried out; the text
+    /// to put on the clipboard where it is a copy (in the press, a
+    /// gesture's).
+    fn act(&self, id: &str) -> Option<String>;
+}
+
+/// What the run's logging is ([`LogHost::view`]).
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct LogView {
+    /// The run's own switch where it was given, as given (`DDI_LOG=…`,
+    /// `log=…`): it goes over the level chosen here.
+    pub given: Option<String>,
+    /// The file written now, as a path in the cache folder
+    /// (`logs/ddi-….001.log`); none where none is written.
+    pub file: Option<String>,
+}
+
 /// What a button on the page does.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Press {
+    /// The level `key` set.
+    Level(String, LogLevel),
+    /// An entry's action ([`exp::Action`]), by its id.
+    Act(String),
     /// The switch `key` turned on (`true`) or off.
     Turn(String, bool),
     /// The size `key` set to so many gigabytes.
@@ -122,6 +155,19 @@ pub fn press(id: &str, settings: &Settings) -> Option<Press> {
         let gb = gb.parse().ok().filter(|g| choices.contains(g))?;
         return Some(Press::Size(key.into(), gb));
     }
+    if let Some((key, name)) = id.strip_prefix("level:").and_then(|r| r.rsplit_once(':')) {
+        let Kind::Level { .. } = exp::entry(key)?.kind else {
+            return None;
+        };
+        return Some(Press::Level(key.into(), LogLevel::from_name(name)?));
+    }
+    if let Some(action) = id.strip_prefix("act:") {
+        exp::ENTRIES
+            .iter()
+            .flat_map(|e| e.actions)
+            .find(|a| a.id == action)?;
+        return Some(Press::Act(action.into()));
+    }
     if let Some(key) = id.strip_prefix("reset:") {
         return Some(Press::Reset(key.into()));
     }
@@ -138,8 +184,9 @@ pub fn apply(press: &Press, s: &mut Settings) {
     match press {
         Press::Turn(key, on) => exp::set(s, key, Value::Switch(*on)),
         Press::Size(key, gb) => exp::set(s, key, Value::Gigabytes(*gb)),
-        // The shell's ([`CacheHost::clear`]).
-        Press::ClearCache => {}
+        Press::Level(key, l) => exp::set(s, key, Value::Level(*l)),
+        // The shell's ([`CacheHost::clear`], [`LogHost::act`]).
+        Press::ClearCache | Press::Act(_) => {}
         Press::Reset(key) => exp::reset(s, key),
         Press::ResetAll => exp::reset_all(s),
         Press::Forget => {
@@ -165,12 +212,25 @@ pub fn doc(
     notice: Option<&str>,
     cache: Option<&CacheView>,
 ) -> PageDoc {
+    doc_with(s, platform, notice, cache, None)
+}
+
+/// [`doc`] with the shell's logging (`log`), where it says.
+pub fn doc_with(
+    s: &Settings,
+    platform: Platform,
+    notice: Option<&str>,
+    cache: Option<&CacheView>,
+    log: Option<&LogView>,
+) -> PageDoc {
     let mut b = vec![Block::Note(pm::experimental_warning().into())];
     // The switches' own words are English data (open question 11).
     if ddi_l10n::current().tag != "en" {
         b.push(Block::Muted(pm::experimental_english().into()));
     }
-    if let Some(n) = notice {
+    // An action's line shows under its button; any other at the top.
+    let by_action = |n: &str| exp::ENTRIES.iter().flat_map(|e| e.actions).any(|a| a.done == n);
+    if let Some(n) = notice.filter(|n| !by_action(n)) {
         b.push(Block::Text(n.into()));
     }
     let mut group = None;
@@ -182,7 +242,15 @@ pub fn doc(
         match e.kind {
             Kind::Switch { .. } => entry(&mut b, s, e, platform),
             Kind::Gigabytes { default, choices } => size(&mut b, s, e, default, choices, cache),
+            Kind::Level { .. } => level(&mut b, s, e, log),
         }
+        // What the run's logging writes, under the file's switch.
+        if e.key == "log.file"
+            && let Some(file) = log.and_then(|l| l.file.as_deref())
+        {
+            b.push(Block::Mono(file.into()));
+        }
+        actions(&mut b, e, platform, notice);
     }
     b.push(Block::Gap);
     // What Forget does above its button, so that the focus on the page's
@@ -262,6 +330,56 @@ fn size(
     }
 }
 
+/// Level entry `e`'s blocks: its value against its default, the run's
+/// own switch where it goes over it (`log`), its choices with Reset.
+fn level(b: &mut Vec<Block>, s: &Settings, e: &Entry, log: Option<&LogView>) {
+    let (Value::Level(now), Value::Level(default)) = (exp::value(s, e), e.default()) else {
+        return;
+    };
+    b.push(Block::Subheading(UiText::data(e.name).into()));
+    b.push(Block::Mono(e.key.into()));
+    b.push(Block::Text(UiText::data(e.line).into()));
+    // A level's state is worded as a size's: the value, then its default.
+    b.push(if now == default {
+        Block::Muted(pm::experimental_size_default(UiText::data(now.name())).into())
+    } else {
+        Block::Note(
+            pm::experimental_size_changed(UiText::data(now.name()), UiText::data(default.name()))
+                .into(),
+        )
+    });
+    if let Some(given) = log.and_then(|l| l.given.as_deref()) {
+        b.push(Block::Mono(given.into()));
+    }
+    let mut row: Vec<Action> = LogLevel::ALL
+        .iter()
+        .map(|l| {
+            let a = Action::new(
+                format!("level:{}:{}", e.key, l.name()),
+                String::from(UiText::data(l.name())),
+            );
+            if *l == now { a.primary() } else { a }
+        })
+        .collect();
+    row.push(Action::new(format!("reset:{}", e.key), String::from(common::reset())).off(now == default));
+    b.push(Block::Actions(row));
+}
+
+/// Entry `e`'s actions on `platform`, a row of their own, with the line
+/// of the one just done (`notice`) under it.
+fn actions(b: &mut Vec<Block>, e: &Entry, platform: Platform, notice: Option<&str>) {
+    let shown = || e.actions.iter().filter(|a| a.on(platform));
+    let row: Vec<Action> = shown()
+        .map(|a| Action::new(format!("act:{}", a.id), String::from(UiText::data(a.label))))
+        .collect();
+    if !row.is_empty() {
+        b.push(Block::Actions(row));
+    }
+    if let Some(done) = shown().find(|a| Some(a.done) == notice) {
+        b.push(Block::Text(UiText::data(done.done).into()));
+    }
+}
+
 /// Switch entry `e`'s blocks.
 fn entry(b: &mut Vec<Block>, s: &Settings, e: &Entry, platform: Platform) {
     let switch = exp::switch(e.key);
@@ -320,6 +438,7 @@ pub fn screen(
     store: Store,
     leave: Rc<dyn Fn(&mut Cx)>,
     cache: Option<Rc<dyn CacheHost>>,
+    log: Option<Rc<dyn LogHost>>,
 ) -> FedPage<Model> {
     let platform = env.platform;
     let settings = store(&mut |s| s.experimental_seen = true);
@@ -332,27 +451,55 @@ pub fn screen(
     let model = Model {
         store: store.clone(),
         cache: cache.clone(),
+        log: log.clone(),
         platform,
         notice: notice.clone(),
         edits: edits.clone(),
     };
     // A press made: kept, and the page as it is after it.
     let made: Made = {
-        let (store, notice, cache) = (store.clone(), notice.clone(), cache.clone());
+        let (store, notice, cache, log) = (store.clone(), notice.clone(), cache.clone(), log.clone());
         Rc::new(move |p, cx| {
             if *p == Press::ClearCache
                 && let Some(c) = &cache
             {
                 c.clear();
             }
+            let mut done = None;
+            if let Press::Act(id) = p
+                && let Some(l) = &log
+            {
+                // A copy put on the clipboard in the press itself.
+                if let Some(text) = l.act(id) {
+                    cx.request(UiRequest::CopyText(text));
+                }
+                done = exp::ENTRIES
+                    .iter()
+                    .flat_map(|e| e.actions)
+                    .find(|a| a.id == id)
+                    .map(|a| String::from(UiText::data(a.done)));
+            }
             let after = store(&mut |s| apply(p, s));
-            *notice.borrow_mut() = (*p == Press::Forget).then(|| pm::experimental_forgotten().into());
+            if let Some(l) = &log {
+                l.follow(&after);
+            }
+            *notice.borrow_mut() = match p {
+                Press::Forget => Some(pm::experimental_forgotten().into()),
+                _ => done,
+            };
             edits.set(edits.get() + 1);
             // Options under the screen (desktop's stack) shows the change
             // on the way back (`options_shell::experimental_store`).
             cx.broadcast(Message::new(super::options::OPTIONS_CHANGED));
             let view = cache.as_ref().map(|c| c.view());
-            doc(&after, platform, notice.borrow().as_deref(), view.as_ref())
+            let log_view = log.as_ref().map(|l| l.view());
+            doc_with(
+                &after,
+                platform,
+                notice.borrow().as_deref(),
+                view.as_ref(),
+                log_view.as_ref(),
+            )
         })
     };
     let shell: PageShell = {
@@ -374,8 +521,13 @@ pub fn screen(
         })
     };
     let view = cache.as_ref().map(|c| c.view());
-    let page = PageScreen::new(env.clone(), NAME, doc(&settings, platform, None, view.as_ref()))
-        .with_shell(shell, feed.clone());
+    let log_view = log.as_ref().map(|l| l.view());
+    let page = PageScreen::new(
+        env.clone(),
+        NAME,
+        doc_with(&settings, platform, None, view.as_ref(), log_view.as_ref()),
+    )
+    .with_shell(shell, feed.clone());
     FedPage::fed(page, feed, model).yielding()
 }
 
@@ -383,6 +535,7 @@ pub fn screen(
 pub struct Model {
     store: Store,
     cache: Option<Rc<dyn CacheHost>>,
+    log: Option<Rc<dyn LogHost>>,
     platform: Platform,
     notice: Rc<RefCell<Option<String>>>,
     /// Presses made (each shows its page at once; counted so that the
@@ -398,11 +551,13 @@ impl PageModel for Model {
 
     fn doc(&self) -> PageDoc {
         let view = self.cache.as_ref().map(|c| c.view());
-        doc(
+        let log = self.log.as_ref().map(|l| l.view());
+        doc_with(
             &current(&self.store),
             self.platform,
             self.notice.borrow().as_deref(),
             view.as_ref(),
+            log.as_ref(),
         )
     }
 
@@ -504,7 +659,14 @@ mod tests {
                 exp::entries(platform).filter(|e| matches!(e.kind, Kind::Switch { .. }))
             };
             let off: String = pm::experimental_off_default().into();
-            assert_eq!(t.iter().filter(|x| **x == off).count(), switches().count());
+            let on: String = pm::experimental_on_default().into();
+            let by_default = |on: bool| {
+                switches()
+                    .filter(|e| e.default() == Value::Switch(on))
+                    .count()
+            };
+            assert_eq!(t.iter().filter(|x| **x == off).count(), by_default(false));
+            assert_eq!(t.iter().filter(|x| **x == on).count(), by_default(true));
             // Each entry's Reset off at its default, Reset all too.
             let b = buttons(&d);
             for e in switches() {
@@ -518,6 +680,89 @@ mod tests {
             let flag: String = pm::experimental_flag(UiText::data(share.desktop_flag)).into();
             assert_eq!(t.contains(&flag), platform == Platform::Desktop);
         }
+    }
+
+    /// The logging's entries: the level's five choices and its Reset, the
+    /// run's own switch and the file written shown from the shell, each
+    /// platform's action pressed through to the shell (a copy put on the
+    /// clipboard), and the level kept.
+    #[test]
+    fn the_logging_s_entries() {
+        struct Host(std::cell::RefCell<Vec<String>>);
+        impl LogHost for Host {
+            fn view(&self) -> LogView {
+                LogView {
+                    given: Some("DDI_LOG=debug".into()),
+                    file: Some("cache:logs/ddi-1.001.log".into()),
+                }
+            }
+            fn follow(&self, _: &Settings) {}
+            fn act(&self, id: &str) -> Option<String> {
+                self.0.borrow_mut().push(id.into());
+                (id == "log.copy").then(|| "the lines".into())
+            }
+        }
+        settings::forget_all_given();
+        let s = Settings::default();
+        let host = Host(Default::default());
+        let view = host.view();
+        let d = doc_with(&s, Platform::Desktop, None, None, Some(&view));
+        let t = texts(&d);
+        assert!(t.contains(&"DDI_LOG=debug".to_string()));
+        assert!(t.contains(&"cache:logs/ddi-1.001.log".to_string()));
+        let b = buttons(&d);
+        for l in LogLevel::ALL {
+            assert!(b.contains(&(format!("level:log.level:{}", l.name()), false)));
+        }
+        assert!(b.contains(&("act:log.open_folder".into(), false)));
+        assert!(!b.iter().any(|(id, _)| id == "act:log.copy"), "the web's alone");
+        let web = buttons(&doc_with(&s, Platform::Web, None, None, Some(&view)));
+        assert!(web.contains(&("act:log.copy".into(), false)));
+        assert!(!web.iter().any(|(id, _)| id == "act:log.open_folder"));
+        assert!(!web.iter().any(|(id, _)| id == "turn:log.file"), "no file on the web");
+        // A level pressed is kept, its Reset on.
+        let p = press("level:log.level:debug", &s).unwrap();
+        assert_eq!(p, Press::Level("log.level".into(), LogLevel::Debug));
+        let mut after = s.clone();
+        apply(&p, &mut after);
+        assert_eq!(after.log_level, LogLevel::Debug);
+        assert!(
+            buttons(&doc_with(&after, Platform::Desktop, None, None, None))
+                .contains(&("reset:log.level".into(), false))
+        );
+        assert_eq!(press("level:log.level:loud", &s), None);
+        assert_eq!(press("act:nothing", &s), None);
+        // Through the screen: the copy on the clipboard in the press, and
+        // the line that says it was done.
+        use crate::TextMode;
+        use crate::testing::Harness;
+        storage::install(Rc::new(MemoryStore::default()));
+        let host = Rc::new(host);
+        let mut env = super::super::test_kit::env();
+        env.platform = Platform::Web;
+        let state = env.state.clone();
+        let mut h = Harness::new(super::super::DESIGN, [1280.0, 720.0], 1.0, TextMode::Mirror);
+        h.push(screen(&env, stored(), Rc::new(|_| {}), None, Some(host.clone())));
+        h.run(0.3);
+        let items = state.borrow().page_items.clone();
+        let at = items.iter().position(|i| i == "button:act:log.copy").expect("Copy the last lines");
+        let mut moves = 0;
+        while state.borrow().page_focus != at as i32 {
+            h.key("ArrowDown", "ArrowDown");
+            moves += 1;
+            assert!(moves <= items.len() + 1);
+        }
+        h.key("Enter", "Enter");
+        h.run(0.3);
+        assert_eq!(h.requested(|r| *r == UiRequest::CopyText("the lines".into())), 1);
+        assert_eq!(*host.0.borrow(), ["log.copy"]);
+        let done = exp::ENTRIES
+            .iter()
+            .flat_map(|e| e.actions)
+            .find(|a| a.id == "log.copy")
+            .unwrap()
+            .done;
+        assert!(h.texts().iter().any(|t| t == done), "{:?}", h.texts());
     }
 
     /// The stored settings' store reads them without writing them (a
@@ -622,7 +867,7 @@ mod tests {
         let left: Rc<std::cell::Cell<bool>> = Rc::default();
         let l = left.clone();
         let mut h = Harness::new(super::super::DESIGN, [1280.0, 720.0], 1.0, TextMode::Mirror);
-        h.push(screen(&env, stored(), Rc::new(move |_| l.set(true)), None));
+        h.push(screen(&env, stored(), Rc::new(move |_| l.set(true)), None, None));
         h.run(0.3);
         assert_eq!(state.borrow().screen, NAME);
         assert!(Settings::load().experimental_seen, "marked seen");
@@ -707,7 +952,11 @@ mod tests {
             .blocks
             .iter()
             .flat_map(|b| match b {
-                Block::Actions(a) => a.iter().filter(|a| a.primary).map(|a| a.id.clone()).collect(),
+                Block::Actions(a) => a
+                    .iter()
+                    .filter(|a| a.primary && a.id.starts_with("size:"))
+                    .map(|a| a.id.clone())
+                    .collect(),
                 _ => vec![],
             })
             .collect();
@@ -766,7 +1015,7 @@ mod tests {
         let state = env.state.clone();
         let cache = Rc::new(FakeCache::default());
         let mut h = Harness::new(super::super::DESIGN, [1280.0, 720.0], 1.0, TextMode::Mirror);
-        h.push(screen(&env, stored(), Rc::new(|_| {}), Some(cache.clone())));
+        h.push(screen(&env, stored(), Rc::new(|_| {}), Some(cache.clone()), None));
         h.run(0.3);
         assert_eq!(cache.measured.get(), 1);
         let items = state.borrow().page_items.clone();

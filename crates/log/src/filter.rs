@@ -1,0 +1,348 @@
+//! Which records are kept: a level for the game's own targets, a level
+//! for the dependencies', and levels by target, from one string
+//! (`DDI_LOG` on desktop, the web's `log=`, the experimental settings'
+//! level), parsed here (no `env-filter`, no regex):
+//!
+//! ```text
+//! DDI_LOG=info,ddi::room=debug,wgpu=warn
+//! ```
+//!
+//! Items are separated by commas. A bare level (`off`, `error`, `warn`,
+//! `info`, `debug`, `trace`, any case) is **the game's** level, its
+//! targets' (`ddi`, `ddi::…` and the crates `ddi_…`); the dependencies
+//! stay at [`DEPENDENCIES`] unless named (`wgpu=info`) or given all at
+//! once (`*=debug`). `TARGET=LEVEL` sets a target and everything under
+//! it: a record's target matches an item where it starts with it, as
+//! `env_logger`'s do (`wgpu` covers `wgpu_core` and `wgpu_hal`); the
+//! longest match wins. A bare target (`ddi::chat`) is that target at
+//! `trace`. What cannot be read is left out and said by [`Filter::parse`].
+
+use std::fmt;
+
+/// A record's level, the most severe first.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub enum Level {
+    Error = 1,
+    Warn = 2,
+    Info = 3,
+    Debug = 4,
+    Trace = 5,
+}
+
+impl Level {
+    /// Every level, the most severe first.
+    pub const ALL: [Level; 5] = [
+        Level::Error,
+        Level::Warn,
+        Level::Info,
+        Level::Debug,
+        Level::Trace,
+    ];
+
+    /// Its name in lower case (`warn`), as the filter reads it.
+    pub fn name(self) -> &'static str {
+        match self {
+            Level::Error => "error",
+            Level::Warn => "warn",
+            Level::Info => "info",
+            Level::Debug => "debug",
+            Level::Trace => "trace",
+        }
+    }
+
+    /// Its name as a line shows it (`WARN`).
+    pub fn label(self) -> &'static str {
+        match self {
+            Level::Error => "ERROR",
+            Level::Warn => "WARN",
+            Level::Info => "INFO",
+            Level::Debug => "DEBUG",
+            Level::Trace => "TRACE",
+        }
+    }
+
+    pub(crate) fn from_tracing(l: tracing::Level) -> Level {
+        match l {
+            tracing::Level::ERROR => Level::Error,
+            tracing::Level::WARN => Level::Warn,
+            tracing::Level::INFO => Level::Info,
+            tracing::Level::DEBUG => Level::Debug,
+            _ => Level::Trace,
+        }
+    }
+
+    pub(crate) fn from_log(l: log::Level) -> Level {
+        match l {
+            log::Level::Error => Level::Error,
+            log::Level::Warn => Level::Warn,
+            log::Level::Info => Level::Info,
+            log::Level::Debug => Level::Debug,
+            log::Level::Trace => Level::Trace,
+        }
+    }
+}
+
+impl fmt::Display for Level {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(self.name())
+    }
+}
+
+/// The most a target may record: nothing, or up to a level.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub enum Max {
+    Off,
+    Up(Level),
+}
+
+impl Max {
+    /// `level` is kept under this.
+    pub fn allows(self, level: Level) -> bool {
+        match self {
+            Max::Off => false,
+            Max::Up(max) => level <= max,
+        }
+    }
+
+    /// Read from a level's name, or `off`.
+    pub fn parse(text: &str) -> Option<Max> {
+        let t = text.trim();
+        if t.eq_ignore_ascii_case("off") {
+            return Some(Max::Off);
+        }
+        Level::ALL
+            .into_iter()
+            .find(|l| t.eq_ignore_ascii_case(l.name()))
+            .map(Max::Up)
+    }
+
+    pub fn name(self) -> &'static str {
+        match self {
+            Max::Off => "off",
+            Max::Up(l) => l.name(),
+        }
+    }
+}
+
+/// The game's own targets: `ddi::area` written at a call site, and the
+/// crates' module paths (`ddi_desktop::…`) where none is written.
+pub const OURS: &str = "ddi";
+
+/// The dependencies' level where nothing names them.
+pub const DEPENDENCIES: Max = Max::Up(Level::Warn);
+
+/// The game's level where nothing names it.
+pub const DEFAULT: Max = Max::Up(Level::Info);
+
+/// What [`Filter::parse`] could not read.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Unread(pub Vec<String>);
+
+/// Levels by target.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Filter {
+    /// Where no item matches: the dependencies'.
+    rest: Max,
+    /// `(target, max)`, the longest target first.
+    items: Vec<(String, Max)>,
+}
+
+impl Default for Filter {
+    /// The game's targets at [`DEFAULT`], the dependencies' at
+    /// [`DEPENDENCIES`].
+    fn default() -> Filter {
+        Filter {
+            rest: DEPENDENCIES,
+            items: vec![(OURS.to_string(), DEFAULT)],
+        }
+    }
+}
+
+impl Filter {
+    /// The default with `text`'s items over it, and what was left out.
+    pub fn parse(text: &str) -> (Filter, Unread) {
+        let mut f = Filter::default();
+        let unread = f.apply(text);
+        (f, unread)
+    }
+
+    /// `text`'s items put over this filter's; what could not be read.
+    pub fn apply(&mut self, text: &str) -> Unread {
+        let mut unread = Vec::new();
+        for item in text.split(',').map(str::trim).filter(|i| !i.is_empty()) {
+            match item.split_once('=') {
+                None => match Max::parse(item) {
+                    Some(m) => self.set(OURS, m),
+                    None if is_target(item) => self.set(item, Max::Up(Level::Trace)),
+                    None => unread.push(item.to_string()),
+                },
+                Some((target, level)) => {
+                    let target = target.trim();
+                    match Max::parse(level) {
+                        Some(m) if target == "*" => {
+                            self.rest = m;
+                            self.items.retain(|(t, _)| t != OURS);
+                            self.items.push((OURS.to_string(), m));
+                            self.sort();
+                        }
+                        Some(m) if is_target(target) => self.set(target, m),
+                        _ => unread.push(item.to_string()),
+                    }
+                }
+            }
+        }
+        Unread(unread)
+    }
+
+    /// Target `target` (and everything under it) at `max`.
+    pub fn set(&mut self, target: &str, max: Max) {
+        match self.items.iter_mut().find(|(t, _)| t == target) {
+            Some((_, m)) => *m = max,
+            None => {
+                self.items.push((target.to_string(), max));
+                self.sort();
+            }
+        }
+    }
+
+    /// The game's own level ([`OURS`]).
+    pub fn ours(&self) -> Max {
+        self.max_for(OURS)
+    }
+
+    fn sort(&mut self) {
+        // The longest first, so the first match is the longest; then by
+        // name, so equal filters compare equal.
+        self.items
+            .sort_by(|a, b| b.0.len().cmp(&a.0.len()).then_with(|| a.0.cmp(&b.0)));
+    }
+
+    /// The most `target` records.
+    pub fn max_for(&self, target: &str) -> Max {
+        self.items
+            .iter()
+            .find(|(t, _)| target.starts_with(t.as_str()))
+            .map_or(self.rest, |(_, m)| *m)
+    }
+
+    /// A record of `level` at `target` is kept.
+    pub fn allows(&self, target: &str, level: Level) -> bool {
+        self.max_for(target).allows(level)
+    }
+
+    /// The most any target records (for the facades' run-time ceiling).
+    pub fn most(&self) -> Max {
+        self.items
+            .iter()
+            .map(|(_, m)| *m)
+            .chain([self.rest])
+            .max()
+            .unwrap_or(Max::Off)
+    }
+
+    /// As the filter's string reads it (`warn,ddi=info,…`), the
+    /// dependencies' level first.
+    pub fn text(&self) -> String {
+        let mut parts = vec![format!("*={}", self.rest.name())];
+        let mut items = self.items.clone();
+        items.sort();
+        parts.extend(items.iter().map(|(t, m)| format!("{t}={}", m.name())));
+        parts.join(",")
+    }
+}
+
+/// `t` may be a target: letters, digits, `_`, `-`, `.` and `::`.
+fn is_target(t: &str) -> bool {
+    !t.is_empty()
+        && t.split("::").all(|p| {
+            !p.is_empty()
+                && p.chars()
+                    .all(|c| c.is_ascii_alphanumeric() || matches!(c, '_' | '-' | '.'))
+        })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_default_keeps_ours_at_info_and_theirs_at_warn() {
+        let f = Filter::default();
+        assert!(f.allows("ddi::room", Level::Info));
+        assert!(!f.allows("ddi::room", Level::Debug));
+        assert!(f.allows("ddi_desktop::play", Level::Info));
+        assert!(f.allows("wgpu_core::device", Level::Warn));
+        assert!(!f.allows("wgpu_core::device", Level::Info));
+        assert_eq!(f.most(), Max::Up(Level::Info));
+    }
+
+    #[test]
+    fn levels_by_target_the_longest_winning() {
+        let (f, unread) = Filter::parse("info,ddi::room=debug,wgpu=warn");
+        assert_eq!(unread, Unread(vec![]));
+        assert!(f.allows("ddi::room", Level::Debug));
+        assert!(f.allows("ddi::room::live", Level::Debug), "under it");
+        assert!(!f.allows("ddi::chat", Level::Debug));
+        assert!(f.allows("ddi::chat", Level::Info));
+        assert!(
+            f.allows("wgpu_hal::metal", Level::Warn),
+            "a prefix, as env_logger's"
+        );
+        assert!(!f.allows("wgpu_hal::metal", Level::Info));
+        assert_eq!(f.most(), Max::Up(Level::Debug));
+        let (f, _) = Filter::parse("ddi::room=off,ddi=trace");
+        assert!(!f.allows("ddi::room", Level::Error));
+        assert!(f.allows("ddi::chat", Level::Trace));
+    }
+
+    #[test]
+    fn a_bare_level_is_ours_and_star_is_everyone_s() {
+        let (f, _) = Filter::parse("debug");
+        assert!(f.allows("ddi::x", Level::Debug));
+        assert!(!f.allows("naga::front", Level::Info), "theirs stay at warn");
+        let (f, _) = Filter::parse("*=debug");
+        assert!(f.allows("naga::front", Level::Debug));
+        assert!(f.allows("ddi::x", Level::Debug));
+        let (f, _) = Filter::parse("error");
+        assert!(!f.allows("ddi::x", Level::Warn));
+        assert!(f.allows("winit", Level::Warn), "theirs at warn still");
+        let (f, _) = Filter::parse("off");
+        assert_eq!(f.ours(), Max::Off);
+        assert!(!f.allows("ddi::x", Level::Error));
+    }
+
+    #[test]
+    fn a_bare_target_is_everything_and_the_unreadable_said() {
+        let (f, unread) = Filter::parse(" ddi::chat , WARN,  =info, ddi=loud, a b=info,,");
+        assert!(f.allows("ddi::chat", Level::Trace));
+        assert!(!f.allows("ddi::room", Level::Info), "WARN, any case");
+        assert_eq!(
+            unread,
+            Unread(vec!["=info".into(), "ddi=loud".into(), "a b=info".into()])
+        );
+    }
+
+    #[test]
+    fn later_items_replace_earlier_and_the_text_reads_back() {
+        let mut f = Filter::default();
+        f.apply("ddi::start=off");
+        f.apply("ddi::start=info,trace");
+        assert!(f.allows("ddi::start", Level::Info));
+        assert!(!f.allows("ddi::start", Level::Debug));
+        assert!(f.allows("ddi::room", Level::Trace));
+        let (back, unread) = Filter::parse(&f.text());
+        assert!(unread.0.is_empty());
+        assert_eq!(back, f);
+    }
+
+    #[test]
+    fn levels_order_and_names() {
+        assert!(Level::Error < Level::Trace);
+        assert_eq!(Max::parse("Trace"), Some(Max::Up(Level::Trace)));
+        assert_eq!(Max::parse("verbose"), None);
+        assert!(Max::Off < Max::Up(Level::Error));
+        for l in Level::ALL {
+            assert_eq!(Max::parse(l.name()), Some(Max::Up(l)));
+        }
+    }
+}

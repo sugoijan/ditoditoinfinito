@@ -313,6 +313,13 @@ pub fn cache_dir() -> Option<PathBuf> {
     base()?.cache()
 }
 
+/// The log files' folder (`crate::logging`): the cache folder's `logs/`,
+/// which the cache's cap neither counts nor touches
+/// (`cache::plan::LOGS`): its files are kept by their own rotation.
+pub fn logs_dir() -> Option<PathBuf> {
+    Some(cache_dir()?.join("logs"))
+}
+
 /// Writes `bytes` to `path` whole or not at all: its folder made, a
 /// synced temporary file beside it (`<name>.<process>-<n>.tmp`, removed on a
 /// failure) renamed over it.

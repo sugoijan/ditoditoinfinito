@@ -31,7 +31,21 @@ struct Entry {
     desktop: String,
     web: String,
     play: bool,
+    #[serde(default)]
+    actions: Vec<Action>,
 }
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Action {
+    id: String,
+    label: String,
+    done: String,
+    platforms: Vec<String>,
+}
+
+/// The levels a "level" entry offers, the most severe first.
+const LEVELS: [&str; 5] = ["error", "warn", "info", "debug", "trace"];
 
 fn main() {
     println!("cargo::rerun-if-changed={SOURCE}");
@@ -61,19 +75,48 @@ fn main() {
                     e.choices
                 )
             }
+            ("level", toml::Value::String(level)) => {
+                assert!(e.choices.is_empty(), "{SOURCE}: {}: a level's choices are fixed", e.key);
+                assert!(LEVELS.contains(&level.as_str()), "{SOURCE}: {}: level {level}", e.key);
+                format!("Kind::Level {{ default: {:?} }}", level)
+            }
             (kind, default) => panic!("{SOURCE}: {}: kind {kind} with default {default}", e.key),
         };
-        for p in &e.platforms {
+        let platforms = e.platforms.iter().chain(e.actions.iter().flat_map(|a| &a.platforms));
+        for p in platforms {
             assert!(
                 p == "web" || p == "desktop",
                 "{SOURCE}: {}: platform {p}",
                 e.key
             );
         }
+        for a in &e.actions {
+            assert!(
+                a.platforms.iter().all(|p| e.platforms.contains(p)),
+                "{SOURCE}: {}: action {} where the entry is not",
+                e.key,
+                a.id
+            );
+        }
+        let actions: Vec<String> = e
+            .actions
+            .iter()
+            .map(|a| {
+                format!(
+                    "Action {{ id: {:?}, label: {:?}, done: {:?}, web: {}, desktop: {} }}",
+                    a.id,
+                    a.label,
+                    a.done,
+                    a.platforms.iter().any(|p| p == "web"),
+                    a.platforms.iter().any(|p| p == "desktop"),
+                )
+            })
+            .collect();
         let _ = writeln!(
             out,
             "    Entry {{ key: {:?}, group: {:?}, name: {:?}, line: {:?}, kind: {kind}, \
-             web: {}, desktop: {}, desktop_flag: {:?}, web_address: {:?}, play: {} }},",
+             web: {}, desktop: {}, desktop_flag: {:?}, web_address: {:?}, play: {}, \
+             actions: &[{}] }},",
             e.key,
             e.group,
             e.name,
@@ -83,6 +126,7 @@ fn main() {
             e.desktop,
             e.web,
             e.play,
+            actions.join(", "),
         );
     }
     out.push_str("];\n");

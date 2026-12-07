@@ -33,6 +33,8 @@ ddi-session.workspace = true
 # What both shells do between the settings and the renderer.
 ddi-shell.workspace = true
 ddi-ui.workspace = true
+# The game's logging (`logging.rs`, `docs/plans/logging.md`).
+ddi-log.workspace = true
 ddi-room.workspace = true
 ddi-l10n = { workspace = true, features = ["embed-faces"] }
 # The system's languages, for the UI's (`ddi_l10n::set_system_languages`).

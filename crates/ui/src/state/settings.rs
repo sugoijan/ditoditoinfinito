@@ -502,6 +502,24 @@ pub struct Settings {
         deserialize_with = "cache_cap"
     )]
     pub cache_cap_gb: u32,
+    /// The game's own log level (the experimental settings' `log.level`,
+    /// `docs/plans/logging.md`): what the shells' logging keeps of the
+    /// game's records (`ddi_log`), the dependencies' at warn whatever it
+    /// says. `DDI_LOG` (desktop) and the web's `log=` go over it for their
+    /// run. Left out of the stored settings at its default.
+    #[serde(
+        skip_serializing_if = "LogLevel::is_default",
+        deserialize_with = "ddi_engine::lenient"
+    )]
+    pub log_level: LogLevel,
+    /// Desktop: no log file (the experimental settings' `log.file`, "Write
+    /// a log file", On by default: this is its Off). Left out of the
+    /// stored settings while the file is written.
+    #[serde(
+        skip_serializing_if = "std::ops::Not::not",
+        deserialize_with = "ddi_engine::lenient"
+    )]
+    pub log_file_off: bool,
     /// The CPU roster the last practice room was left with (names,
     /// levels, personalities and policies, in order; never their seeds):
     /// what the next practice room starts with
@@ -537,6 +555,51 @@ pub struct Settings {
     /// (`ddi_room::error_report`). Off, or with the browser's Global
     /// Privacy Control on, none is sent.
     pub error_reports: bool,
+}
+
+/// The game's own log level ([`Settings::log_level`]), the most severe
+/// first; `info` by default. A release build keeps `info` and above
+/// whatever is chosen (`debug` and `trace` are compiled out of it).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum LogLevel {
+    Error,
+    Warn,
+    #[default]
+    Info,
+    Debug,
+    Trace,
+}
+
+impl LogLevel {
+    /// Every level, the most severe first.
+    pub const ALL: [LogLevel; 5] = [
+        LogLevel::Error,
+        LogLevel::Warn,
+        LogLevel::Info,
+        LogLevel::Debug,
+        LogLevel::Trace,
+    ];
+
+    /// Its name as the logs' filter reads it (`DDI_LOG`'s, `log=`'s).
+    pub fn name(self) -> &'static str {
+        match self {
+            LogLevel::Error => "error",
+            LogLevel::Warn => "warn",
+            LogLevel::Info => "info",
+            LogLevel::Debug => "debug",
+            LogLevel::Trace => "trace",
+        }
+    }
+
+    /// The level named `name`, if any.
+    pub fn from_name(name: &str) -> Option<LogLevel> {
+        LogLevel::ALL.into_iter().find(|l| l.name() == name)
+    }
+
+    fn is_default(&self) -> bool {
+        *self == LogLevel::default()
+    }
 }
 
 /// The desktop cache folder's cap in a fresh profile, in gigabytes
@@ -1177,6 +1240,8 @@ impl Default for Settings {
             multiplayer_watch_link: false,
             experimental_seen: false,
             cache_cap_gb: DEFAULT_CACHE_CAP_GB,
+            log_level: LogLevel::Info,
+            log_file_off: false,
             practice_roster: None,
             hosting: None,
             usage_stats: true,
@@ -2254,15 +2319,20 @@ mod tests {
             level_decided: true,
             experimental_seen: true,
             cache_cap_gb: 9,
+            log_level: LogLevel::Debug,
+            log_file_off: true,
             ..Settings::default()
         };
         let text = serde_json::to_string(&base).unwrap();
+        assert!(text.contains(r#""log_level":"debug""#) && text.contains(r#""log_file_off":true"#));
         for (field, bad, read) in [
             ("cache_cap_gb", "-1", DEFAULT_CACHE_CAP_GB),
             ("cache_cap_gb", "2.5", DEFAULT_CACHE_CAP_GB),
             ("cache_cap_gb", r#""big""#, DEFAULT_CACHE_CAP_GB),
             ("level_decided", r#""yes""#, 0),
             ("experimental_seen", "3", 0),
+            ("log_level", r#""loud""#, 0),
+            ("log_file_off", "2", 0),
         ] {
             let mut v: serde_json::Value = serde_json::from_str(&text).unwrap();
             v[field] = serde_json::from_str(bad).unwrap();
@@ -2275,6 +2345,14 @@ mod tests {
                 },
                 "level_decided" => Settings {
                     level_decided: false,
+                    ..base.clone()
+                },
+                "log_level" => Settings {
+                    log_level: LogLevel::Info,
+                    ..base.clone()
+                },
+                "log_file_off" => Settings {
+                    log_file_off: false,
                     ..base.clone()
                 },
                 _ => Settings {

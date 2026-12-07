@@ -1213,6 +1213,7 @@ dependencies = [
  "ddi-importer-protocol",
  "ddi-l10n",
  "ddi-library",
+ "ddi-log",
  "ddi-lua",
  "ddi-noteskin",
  "ddi-platform",
@@ -1343,6 +1344,15 @@ dependencies = [
  "thiserror 2.0.21",
  "toml",
  "unicode-normalization",
+]
+
+[[package]]
+name = "ddi-log"
+version = "0.1.0"
+dependencies = [
+ "log",
+ "tracing",
+ "tracing-core",
 ]
 
 [[package]]
@@ -1618,6 +1628,7 @@ dependencies = [
  "ddi-engine",
  "ddi-l10n",
  "ddi-library",
+ "ddi-log",
  "ddi-lua",
  "ddi-noteskin",
  "ddi-platform",
