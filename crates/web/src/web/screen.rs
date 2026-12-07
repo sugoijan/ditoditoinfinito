@@ -209,7 +209,7 @@ async fn create() {
                 s.state = State::Ready(Rc::new(gfx));
             }
             Err(e) => {
-                web_sys::console::warn_1(&format!("no graphics: {e}").into());
+                ddi_log::error!(target: "ddi::screen", error = %e, "no graphics");
                 s.state = State::Failed(e);
             }
         }
@@ -247,7 +247,7 @@ fn watch(s: &mut Screen, gfx: &Gfx) {
             use std::sync::atomic::{AtomicU32, Ordering};
             static LOGGED: AtomicU32 = AtomicU32::new(0);
             if LOGGED.fetch_add(1, Ordering::Relaxed) < 20 {
-                web_sys::console::error_1(&format!("wgpu: {error}").into());
+                ddi_log::error!(target: "ddi::screen", error = %error, "wgpu");
             }
             wasm_bindgen_futures::spawn_local(async move { check_context(generation) });
         }));
@@ -296,7 +296,7 @@ fn lost(generation: u64, why: &str) {
         if gfx.generation != generation {
             return false;
         }
-        web_sys::console::warn_1(&format!("{why}; making it again").into());
+        ddi_log::warn!(target: "ddi::screen", why, "the graphics device is gone; making it again");
         gfx.mark_lost();
         s.losses += 1;
         s.replacing_lost = true;
@@ -589,7 +589,7 @@ pub(crate) fn with_painter<R>(gfx: &Gfx, f: impl FnOnce(&mut Painter) -> R) -> O
                 let mut p = Painter::new(&gfx.device, &gfx.queue, format);
                 match super::text::CanvasRasterizer::new(gfx.is_gl()) {
                     Ok(r) => p.set_rasterizer(Box::new(r)),
-                    Err(e) => web_sys::console::warn_1(&format!("no text: {e}").into()),
+                    Err(e) => ddi_log::warn!(target: "ddi::screen", error = %e, "no text"),
                 }
                 &mut s.painter.insert((gfx.generation, p)).1
             }
@@ -694,7 +694,7 @@ pub(crate) fn texture_decoded(id: TextureId, result: Result<ImageBitmap, String>
     with(|s| match result {
         Ok(image) => s.decoded.push((id, image)),
         Err(e) => {
-            web_sys::console::warn_1(&format!("texture {}: {e}", id.0).into());
+            ddi_log::warn!(target: "ddi::screen", texture = id.0, error = %e, "a texture did not decode");
             s.failed.push(id);
         }
     });
