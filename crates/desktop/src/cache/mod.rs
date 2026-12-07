@@ -435,7 +435,11 @@ pub(crate) fn discard_in(root: &Path, dir: &Path, threaded: bool) -> std::io::Re
 /// own made first, a store a process may begin using at any time).
 fn discard_one(root: &Path, dir: &Path, threaded: bool, store: bool) -> std::io::Result<bool> {
     let Ok(claimed) = claim_way(root, dir, store) else {
-        eprintln!("cache: keeping {} (another process uses it)", dir.display());
+        ddi_log::info!(
+            target: "ddi::cache",
+            folder = %crate::logging::relative(dir),
+            "kept: another process uses it"
+        );
         return Ok(false);
     };
     if threaded && to_trash(root, dir).is_ok() {
@@ -569,12 +573,13 @@ pub(crate) fn pass_unless(
             if quiet() { Tried::Later } else { go(root, u) }
         });
         if !pass.gone.is_empty() {
-            eprintln!(
-                "cache: {} item(s) removed, {} MB to {} MB (cap {} MB)",
-                pass.gone.len(),
-                pass.before / 1_000_000,
-                pass.after / 1_000_000,
-                cap / 1_000_000
+            ddi_log::info!(
+                target: "ddi::cache",
+                removed = pass.gone.len(),
+                before_mb = pass.before / 1_000_000,
+                after_mb = pass.after / 1_000_000,
+                cap_mb = cap / 1_000_000,
+                "kept to its cap"
             );
         }
         freed = pass.before - pass.after;
@@ -625,7 +630,12 @@ fn go(root: &Path, u: &Unit) -> Tried {
     match to_trash(root, &u.path) {
         Ok(()) => Tried::Gone,
         Err(e) => {
-            eprintln!("cache: keeping {} ({e})", u.path.display());
+            ddi_log::warn!(
+                target: "ddi::cache",
+                item = %crate::logging::relative(&u.path),
+                error = %e.kind(),
+                "kept: it did not move to the trash"
+            );
             Tried::Failed
         }
     }
@@ -723,7 +733,12 @@ pub(crate) fn empty_trash(root: &Path, quiet: &dyn Fn() -> bool) -> bool {
             _ => std::fs::remove_file(&p),
         };
         if let Err(e) = removed {
-            eprintln!("cache: deleting {}: {e}", p.display());
+            ddi_log::warn!(
+                target: "ddi::cache",
+                item = %crate::logging::relative(&p),
+                error = %e.kind(),
+                "the trash's item was not deleted"
+            );
         }
     }
     true
