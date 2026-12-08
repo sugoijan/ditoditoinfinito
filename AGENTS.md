@@ -1067,7 +1067,7 @@ Rust and the browser are implementation details, not advertised features.
   the mouse is in a Cursor chooser's tile that tile's pointer shows, its
   pressable form over the tile's button and its plain one beside it
   (round PX-L: each tile a button of the theme with both forms drawn,
-  `options_choosers::POINTER_BUTTON`, hidden while the mouse is there,
+  `chooser::POINTER_BUTTON`, hidden while the mouse is there,
   System's words kept, `SYSTEM_WORDS`;
   `Screen::cursor`, `Ui::pointer_pressable`), and
   over Cursor size's dial's picture the dial's size, nothing stored
@@ -1420,7 +1420,7 @@ Rust and the browser are implementation details, not advertised features.
   its preview drew before: `FieldPreview::forget_scene` lets go of a
   scene's chat layer, Battle bar, links, miniatures, hand and receptors'
   floor first, round ES; a
-  Settings scene's too, `Still::scene`, its lyric drawn over it by the
+  Settings scene's too, `Subject::Scene`, its lyric drawn over it by the
   lyrics' own 2D pass with each shell's text, `Stills::set_text`; one live
   tile readied a frame; a pair's two parts drawn as stills of their own
   and copied side by side, `Still::beside`, round PX-G; a part of a

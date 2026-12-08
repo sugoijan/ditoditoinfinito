@@ -3367,7 +3367,7 @@ the cells in. A scene's lyric is drawn over its picture by the lyrics'
 own 2D pass (`ddi_render::lyrics`, StepMania's look, the bright copy
 wiping across as the loop goes), with each shell's text
 (`ddi_shell::stills::Stills::set_text`). The shells' stills
-(`ddi_shell::stills`) take a still's scene (`Still::scene`), keep it by
+(`ddi_shell::stills`) take a still's scene (`Subject::Scene`), keep it by
 what it shows, and ready one live tile a frame.
 
 | Row | Its tiles now | Framing | Moving | Still's moment |
@@ -3797,7 +3797,8 @@ every row the scene's play hits, or its mine sound where it steps on
 the mine (`ScenePlay::sounds`, `options_scenes::scene_sounds`), at
 Volume. The Off tile plays the music alone and its strip shows no
 sound, there being none. The live tiles' clock is the second heard
-(`options_sounds::clock`, set by the chooser as its stills' clock), so
+(`options_sounds::clock`, given to the chooser by Settings with the
+sound, `chooser::Host::clock`, as its stills' clock), so
 the notes and their presses follow the audio clock; nothing heard, the
 tiles stand at their moment. The tiles not heard and the card draw a
 still strip (a still spectrum of music and, On, the sound's shape,
@@ -4191,7 +4192,7 @@ they replace are gone (`options_choosers::draw_touch`,
 | Extra button (Left, Right) | the same on Dancing☆Onigiri 5 keys where the player's style has an even number of lanes (the extra button is the fifth lane's), else on the player's style; Buttons whatever Touch controls says (the button is theirs) | the same | the same |
 | Touch controls size (Smaller, Standard, Larger) | the same screen, the controls at each size | the same | the same |
 | Start countdown (dial: Off, 3, 5, 10 s) | the start prompt's card whole (its title, chart, rows of options, Calibrate's link, Back and Start), as large as fits with the song's picture round it, as a play opened from song select shows it before Start: Some Things Must's Hard chart and a new player's options; Start's background filling as the countdown fills it; Off the button with no fill | the prompt's own code: `prompt::screen_card` (the card, `PromptScreen::card`, on the design screen), `prompt::screen_backdrop` (the song's picture as the prompt draws it), `prompt::fill_start` (the countdown's fill, the prompt's `fill_button`) | live: Start fills over the seconds shown, holds full 0.8 s and starts over; the card's still is 60% filled |
-| Without onigiri (Off, On) | On: a 7 keys phrase in the player's skin for 7 keys beside the Solo version the game makes of it, the onigiri notes left out outlined on the original, an arrow between, each field named (the version "Solo · Without onigiri", as song select names it); Off: the original alone | each field a still of the field preview (`StillPicture::phrase`) of the layout, in the skin the player has for it; the version made by `Song::generated` + `add_chart_versions` (the library's own derivation, `ddi_chart::simplify`); the two stills put side by side by the stills (a pair, `chooser::pair`) | still |
+| Without onigiri (Off, On) | On: a 7 keys phrase in the player's skin for 7 keys beside the Solo version the game makes of it, the onigiri notes left out outlined on the original, an arrow between, each field named (the version "Solo · Without onigiri", as song select names it); Off: the original alone | each field a still of the field preview (`Subject::Phrase`) of the layout, in the skin the player has for it; the version made by `Song::generated` + `add_chart_versions` (the library's own derivation, `ddi_chart::simplify`); the two stills put side by side by the stills (a pair, `chooser::pair`) | still |
 | Without center (Off, Where missing, All) | the same for a pump single phrase and its Single version; under it two songs as song select would list them: the first has Pump single alone, the second Pump single and Single; Where missing adds "Single · Without center" to the first alone, All to both | the same | still |
 | Pump on 5 keys (Off, On) | a pump single phrase beside its 5 keys version | the same | still |
 | 5 keys on Pump (Off, On) | a 5 keys phrase beside its pump single version | the same | still |
@@ -5024,7 +5025,7 @@ offered_language` fails where a language listed in `languages.toml`
 lacks a name in any other, so a language added there brings its names.
 
 **Cursor.** Each tile is a small piece of a screen at twice its size: a
-button of the theme (`options_choosers::POINTER_BUTTON`, the look's
+button of the theme (`chooser::POINTER_BUTTON`, the look's
 `Button`, lit as one under the mouse) and the pointer drawn twice
 (`DRAWN_POINTER0`, `…1`): its plain form on the ground, its pressable
 one, charging as anywhere, on the button; the card shows the chosen
