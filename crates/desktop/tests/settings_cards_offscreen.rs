@@ -14,24 +14,18 @@
 mod common;
 
 use std::path::PathBuf;
-use std::rc::Rc;
 use std::time::Instant;
 
 use common::settings::{FORMAT, Window, open_section, pages, phone_ratio};
 use ddi_desktop::gpu::{self, Gpu};
-use ddi_ui::state::settings::{Level, Settings};
+use ddi_ui::state::settings::Level;
 
 fn settings_at(level: Level, lang: &str) {
-    ddi_platform::storage::install(Rc::new(ddi_platform::storage::MemoryStore::default()));
-    let mut settings = Settings {
-        level,
-        language: Some(lang.into()),
-        ..Settings::default()
-    };
-    // A changed card or two (Speed, Turn at Advanced).
-    settings.transform.turn = ddi_engine::Turn::Mirror;
-    settings.speed = 3.0;
-    settings.save();
+    common::settings::store(level, lang, |settings| {
+        // A changed card or two (Speed, Turn at Advanced).
+        settings.transform.turn = ddi_engine::Turn::Mirror;
+        settings.speed = 3.0;
+    });
 }
 
 /// Settings over the start menu, on its home.

@@ -13,38 +13,24 @@
 
 mod common;
 
-use std::rc::Rc;
-
 use common::settings::{FORMAT, Window, close, open_section, pages, phone_ratio, to_row};
 use ddi_desktop::gpu::{self, Gpu};
-use ddi_ui::state::settings::{Level, ReducedMotion, Settings};
+use ddi_ui::state::settings::{Level, ReducedMotion};
 
 /// The player's own announcer, as the gallery's and the record's worlds
 /// have it: a tag and a parameter, Mood, of its own.
 const OWN_ANNOUNCER: &str = "mine";
 
-fn own_announcer() -> ddi_library::announcer::Kept {
-    let mut kept = ddi_library::announcer::Kept {
-        name: "Mine".into(),
-        ini: Some("[Parameters]\nList=Mood\n[Parameter Mood]\nType=Choice\nLabel=Mood\nChoices=Normal,Calm\n".into()),
-        ..ddi_library::announcer::Kept::default()
-    };
-    kept.lines
-        .insert("gameplay ready".into(), vec!["gameplay ready/a.ogg".into()]);
-    kept
-}
-
 fn store(level: Level, lang: &str, reduced: bool) {
-    ddi_platform::storage::install(Rc::new(ddi_platform::storage::MemoryStore::default()));
-    Settings {
-        level,
-        language: Some(lang.into()),
-        ruleset: "itg".into(),
-        announcer: Some(OWN_ANNOUNCER.into()),
-        reduced_motion: if reduced { ReducedMotion::On } else { ReducedMotion::Off },
-        ..Settings::default()
-    }
-    .save();
+    common::settings::store(level, lang, |settings| {
+        settings.ruleset = "itg".into();
+        settings.announcer = Some(OWN_ANNOUNCER.into());
+        settings.reduced_motion = if reduced {
+            ReducedMotion::On
+        } else {
+            ReducedMotion::Off
+        };
+    });
 }
 
 /// Settings over the start menu, a controller connected and the player's
@@ -68,7 +54,7 @@ fn window(gpu: &mut Gpu, size: [u32; 2]) -> Window {
         }
         w.tick(gpu);
     }
-    shared.model.borrow_mut().set_announcers_kept(&[own_announcer()], true);
+    shared.model.borrow_mut().set_announcers_kept(&[common::settings::own_announcer()], true);
     *shared.feed.borrow_mut() = Some(shared.model.borrow().data());
     w.ui.broadcast(ddi_ui::Message::new(ddi_ui::screens::options::OPTIONS_CHANGED));
     w.tick(gpu);

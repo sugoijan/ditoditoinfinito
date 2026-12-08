@@ -14,30 +14,24 @@
 mod common;
 
 use std::path::PathBuf;
-use std::rc::Rc;
 use std::time::Instant;
 
 use common::settings::{FORMAT, Window, close, gone, open_section, pages, phone_ratio, to_row};
 use ddi_desktop::gpu::{self, Gpu};
 use ddi_ui::event::Modifiers;
-use ddi_ui::state::settings::{Level, Settings};
+use ddi_ui::state::settings::Level;
 
 fn settings_at(level: Level, lang: &str) {
-    ddi_platform::storage::install(Rc::new(ddi_platform::storage::MemoryStore::default()));
-    let mut settings = Settings {
-        level,
-        language: Some(lang.into()),
-        ..Settings::default()
-    };
-    // A switch On and one Off on the cards (Reverse On, the rest as new),
-    // a cover at a height of its own.
-    settings.reverse = true;
-    settings.lane_cover.mode = ddi_engine::CoverMode::HiddenSudden;
-    settings.lane_cover.sudden = 35;
-    settings.lane_cover.hidden = 20;
-    // The chat's rows show where the chat is on.
-    settings.twitch_chat = ddi_chat::Level::Messages;
-    settings.save();
+    common::settings::store(level, lang, |settings| {
+        // A switch On and one Off on the cards (Reverse On, the rest as
+        // new), a cover at a height of its own.
+        settings.reverse = true;
+        settings.lane_cover.mode = ddi_engine::CoverMode::HiddenSudden;
+        settings.lane_cover.sudden = 35;
+        settings.lane_cover.hidden = 20;
+        // The chat's rows show where the chat is on.
+        settings.twitch_chat = ddi_chat::Level::Messages;
+    });
 }
 
 /// Settings over the start menu, on its home (no sound device: nothing

@@ -16,11 +16,10 @@
 mod common;
 
 use std::path::PathBuf;
-use std::rc::Rc;
 
 use common::settings::{FORMAT, Window, close, open_section, pages, phone_ratio, to_row};
 use ddi_desktop::gpu::{self, Gpu};
-use ddi_ui::state::settings::{Level, Settings};
+use ddi_ui::state::settings::Level;
 
 /// The rules the settings play under, so that each ruleset's own rows show.
 #[derive(Clone, Copy, PartialEq)]
@@ -31,22 +30,19 @@ enum Rules {
 }
 
 fn settings_at(level: Level, lang: &str, rules: Rules) {
-    ddi_platform::storage::install(Rc::new(ddi_platform::storage::MemoryStore::default()));
-    let mut settings = Settings {
-        level,
-        language: Some(lang.into()),
-        ..Settings::default()
-    };
-    match rules {
-        Rules::Ddi => {}
-        Rules::StepMania => settings.ruleset = "itg".into(),
-        Rules::Danoni => settings.ruleset_mode = ddi_engine::rules::presets::RulesetMode::AllDanoni,
-    }
-    // The chat's rows show where the chat is on; the dancing hand's where
-    // it is.
-    settings.twitch_chat = ddi_chat::Level::Messages;
-    settings.dancing_hand = true;
-    settings.save();
+    common::settings::store(level, lang, |settings| {
+        match rules {
+            Rules::Ddi => {}
+            Rules::StepMania => settings.ruleset = "itg".into(),
+            Rules::Danoni => {
+                settings.ruleset_mode = ddi_engine::rules::presets::RulesetMode::AllDanoni
+            }
+        }
+        // The chat's rows show where the chat is on; the dancing hand's
+        // where it is.
+        settings.twitch_chat = ddi_chat::Level::Messages;
+        settings.dancing_hand = true;
+    });
 }
 
 /// Settings over the start menu, on its home (no sound device: nothing

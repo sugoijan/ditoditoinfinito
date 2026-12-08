@@ -39,15 +39,11 @@ impl Clock {
 }
 
 fn store(level: Level, lang: &str, volume: f32) {
-    ddi_platform::storage::install(Rc::new(ddi_platform::storage::MemoryStore::default()));
-    let s = Settings {
-        level,
+    common::settings::store(level, lang, |settings| {
         // English as the system's (the tests' system languages).
-        language: (lang != "en").then(|| lang.into()),
-        volume,
-        ..Settings::default()
-    };
-    s.save();
+        settings.language = (lang != "en").then(|| lang.into());
+        settings.volume = volume;
+    });
 }
 
 /// Settings over the start menu at `size`, on its home, with a player on
@@ -506,8 +502,8 @@ fn calibration_pictures() {
         println!("calibration {lang}: longest frame while it came {:.1} ms (before: {:.1})", w.longest * 1e3, longest * 1e3);
         let pixels = w.tick(&mut gpu);
         for (k, name) in ["still", "animated"].into_iter().enumerate() {
-            if let Some((img, size)) = crop(&w, &pixels, &format!("Tile{k}")) {
-                common::shot(&format!("calibration-{name}-{lang}.png"), &img, size);
+            if let Some(c) = common::settings::crop(&w, &pixels, &format!("Tile{k}"), 8.0) {
+                common::shot(&format!("calibration-{name}-{lang}.png"), &c.rgba, c.size);
             }
         }
         w.shot(&mut gpu, "calibration-tiles", lang);
@@ -603,8 +599,10 @@ fn the_home_and_the_announcer() {
                     let pixels = w.tick(&mut gpu);
                     let n = w.env.state.borrow().option_sections.len();
                     for i in 0..=n {
-                        if let Some(img) = crop(&w, &pixels, &format!("Tile{i}")) {
-                            common::shot(&format!("tile-{i}-{lv}-{lang}.png"), &img.0, img.1);
+                        if let Some(c) =
+                            common::settings::crop(&w, &pixels, &format!("Tile{i}"), 8.0)
+                        {
+                            common::shot(&format!("tile-{i}-{lv}-{lang}.png"), &c.rgba, c.size);
                         }
                     }
                     continue;
@@ -625,27 +623,4 @@ fn the_home_and_the_announcer() {
         close(&mut gpu, &mut w);
     }
     let _ = ddi_l10n::set_language("en");
-}
-
-/// Actor `name` cropped (8 virtual pixels of ground round it) from
-/// `pixels`, a frame of `w`: RGBA and its size.
-fn crop(w: &Window, pixels: &[u8], name: &str) -> Option<(Vec<u8>, [u32; 2])> {
-    let b = w.ui.visible_bounds(name)?;
-    let vp = *w.ui.viewport();
-    let a = vp.to_physical([b[0] - 8.0, b[1] - 8.0]);
-    let c = vp.to_physical([b[2] + 8.0, b[3] + 8.0]);
-    let [sw, sh] = w.size;
-    let x0 = a[0].floor().clamp(0.0, sw as f32) as u32;
-    let y0 = a[1].floor().clamp(0.0, sh as f32) as u32;
-    let x1 = c[0].ceil().clamp(0.0, sw as f32) as u32;
-    let y1 = c[1].ceil().clamp(0.0, sh as f32) as u32;
-    if x1 <= x0 + 2 || y1 <= y0 + 2 {
-        return None;
-    }
-    let mut out = Vec::with_capacity(((x1 - x0) * (y1 - y0) * 4) as usize);
-    for y in y0..y1 {
-        let i = ((y * sw + x0) * 4) as usize;
-        out.extend_from_slice(&pixels[i..i + ((x1 - x0) * 4) as usize]);
-    }
-    Some((out, [x1 - x0, y1 - y0]))
 }

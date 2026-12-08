@@ -24,16 +24,11 @@ use ddi_ui::event::{KeyEvent, Modifiers, UiEvent};
 use ddi_ui::state::settings::{Level, Settings};
 
 fn settings_at(level: Level, lang: &str) {
-    ddi_platform::storage::install(Rc::new(ddi_platform::storage::MemoryStore::default()));
-    let mut settings = Settings {
-        level,
-        language: Some(lang.into()),
-        show_deltas: true,
-        ..Settings::default()
-    };
-    settings.transform.turn = ddi_engine::Turn::Mirror;
-    settings.speed = 3.0;
-    settings.save();
+    common::settings::store(level, lang, |settings| {
+        settings.show_deltas = true;
+        settings.transform.turn = ddi_engine::Turn::Mirror;
+        settings.speed = 3.0;
+    });
 }
 
 /// Settings over the start menu, on its home, the preview's skin read:

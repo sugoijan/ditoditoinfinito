@@ -15,7 +15,7 @@ use std::time::Instant;
 use ddi_desktop::gpu::Gpu;
 use ddi_ui::event::{KeyEvent, Modifiers, TextEvent, UiEvent};
 use ddi_ui::screens::Env;
-use ddi_ui::state::settings::Settings;
+use ddi_ui::state::settings::{Level, Settings};
 use ddi_ui::{Ui, UiRequest};
 
 pub const FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Rgba8Unorm;
@@ -184,13 +184,22 @@ impl Window {
         Self::apply(self.shared.as_deref(), gpu, out.requests);
     }
 
-    /// Frames until `done` holds, a bounded number: a state, never a time.
-    pub fn until(&mut self, gpu: &mut Gpu, what: &str, done: impl Fn(&Env) -> bool) {
+    /// Frames until `done` holds, a bounded number: a state, never a time;
+    /// whether it did.
+    pub fn try_until(&mut self, gpu: &mut Gpu, done: impl Fn(&Window) -> bool) -> bool {
         for _ in 0..super::SKIN_FRAMES {
-            if done(&self.env) {
-                return;
+            if done(self) {
+                return true;
             }
             self.tick(gpu);
+        }
+        done(self)
+    }
+
+    /// [`Window::try_until`], failing the test where it never holds.
+    pub fn until(&mut self, gpu: &mut Gpu, what: &str, done: impl Fn(&Env) -> bool) {
+        if self.try_until(gpu, |w| done(&w.env)) {
+            return;
         }
         let st = self.env.state.borrow();
         panic!(
@@ -202,25 +211,23 @@ impl Window {
     /// Frames until the section's cards have their stills: the section's
     /// own asked (as many as its cards' stills), and all in.
     pub fn stills_in(&mut self, gpu: &mut Gpu) {
-        self.until(gpu, "the cards' stills", |env| {
-            env.state.borrow().cards.as_ref().is_none_or(|c| {
-                let want = c.pictures.iter().filter(|p| *p == "still").count();
-                c.stills == want && c.drawn == c.stills
-            })
-        });
+        self.until(gpu, "the cards' stills", stills_are_in);
+    }
+
+    /// [`Window::stills_in`], not failing: whether they came.
+    pub fn try_stills_in(&mut self, gpu: &mut Gpu) -> bool {
+        self.try_until(gpu, |w| stills_are_in(&w.env))
     }
 
     /// The dial open drawn: its still in (and moving where it moves), or
     /// its drawing; the chooser open, every tile drawn.
     pub fn open_drawn(&mut self, gpu: &mut Gpu) {
-        self.until(gpu, "the chooser drawn", |env| {
-            let st = env.state.borrow();
-            match (&st.dial, &st.chooser) {
-                (Some(d), _) => d.drawn && (d.picture != "still" || d.live || env.reduced()),
-                (None, Some(c)) => c.drawn == c.tiles.len(),
-                _ => false,
-            }
-        });
+        self.until(gpu, "the chooser drawn", open_is_drawn);
+    }
+
+    /// [`Window::open_drawn`], not failing: whether it was.
+    pub fn try_open_drawn(&mut self, gpu: &mut Gpu) -> bool {
+        self.try_until(gpu, |w| open_is_drawn(&w.env))
     }
 
     /// Every entrance over, then the frame kept as `<what>-<lang>-<w>x<h>.png`.
@@ -256,6 +263,87 @@ impl Window {
             times[times.len() * 95 / 100],
         )
     }
+}
+
+/// The section's cards have their stills ([`Window::stills_in`]).
+fn stills_are_in(env: &Env) -> bool {
+    env.state.borrow().cards.as_ref().is_none_or(|c| {
+        let want = c.pictures.iter().filter(|p| *p == "still").count();
+        c.stills == want && c.drawn == c.stills
+    })
+}
+
+/// The dial or the chooser open is drawn ([`Window::open_drawn`]).
+fn open_is_drawn(env: &Env) -> bool {
+    let st = env.state.borrow();
+    match (&st.dial, &st.chooser) {
+        (Some(d), _) => d.drawn && (d.picture != "still" || d.live || env.reduced()),
+        (None, Some(c)) => c.drawn == c.tiles.len(),
+        _ => false,
+    }
+}
+
+/// The stored settings, in a store of the test's own: Settings at `level`
+/// in `lang`, as `edit` changes them.
+pub fn store(level: Level, lang: &str, edit: impl FnOnce(&mut Settings)) {
+    ddi_platform::storage::install(Rc::new(ddi_platform::storage::MemoryStore::default()));
+    let mut settings = Settings {
+        level,
+        language: Some(lang.into()),
+        ..Settings::default()
+    };
+    edit(&mut settings);
+    settings.save();
+}
+
+/// The player's own announcer: a parameter, Mood, of its own, and a line.
+pub fn own_announcer() -> ddi_library::announcer::Kept {
+    let mut kept = ddi_library::announcer::Kept {
+        name: "Mine".into(),
+        ini: Some("[Parameters]\nList=Mood\n[Parameter Mood]\nType=Choice\nLabel=Mood\nChoices=Normal,Calm\n".into()),
+        ..ddi_library::announcer::Kept::default()
+    };
+    kept.lines
+        .insert("gameplay ready".into(), vec!["gameplay ready/a.ogg".into()]);
+    kept
+}
+
+/// Actor `name` cut from `pixels` (a frame of `w`), `margin` virtual
+/// pixels of ground round what shows of it.
+pub struct Crop {
+    /// RGBA rows.
+    pub rgba: Vec<u8>,
+    pub size: [u32; 2],
+    /// The actor was whole on view (never where it has no bounds).
+    pub whole: bool,
+}
+
+pub fn crop(w: &Window, pixels: &[u8], name: &str, margin: f32) -> Option<Crop> {
+    let vis = w.ui.visible_bounds(name)?;
+    let whole =
+        w.ui.bounds(name)
+            .is_some_and(|all| vis.iter().zip(all).all(|(a, b)| (a - b).abs() < 0.5));
+    let vp = *w.ui.viewport();
+    let a = vp.to_physical([vis[0] - margin, vis[1] - margin]);
+    let b = vp.to_physical([vis[2] + margin, vis[3] + margin]);
+    let [sw, sh] = w.size;
+    let x0 = a[0].floor().clamp(0.0, sw as f32) as u32;
+    let y0 = a[1].floor().clamp(0.0, sh as f32) as u32;
+    let x1 = b[0].ceil().clamp(0.0, sw as f32) as u32;
+    let y1 = b[1].ceil().clamp(0.0, sh as f32) as u32;
+    if x1 <= x0 + 2 || y1 <= y0 + 2 {
+        return None;
+    }
+    let mut rgba = Vec::with_capacity(((x1 - x0) * (y1 - y0) * 4) as usize);
+    for y in y0..y1 {
+        let i = ((y * sw + x0) * 4) as usize;
+        rgba.extend_from_slice(&pixels[i..i + ((x1 - x0) * 4) as usize]);
+    }
+    Some(Crop {
+        rgba,
+        size: [x1 - x0, y1 - y0],
+        whole,
+    })
 }
 
 /// A phone's pixels at a ratio of 2 (an upright one, and 1688×780): its
@@ -375,26 +463,41 @@ pub fn pages(gpu: &mut Gpu, w: &mut Window, what: &str, lang: &str) {
 
 /// The focus moved along the cards to row `id` (its home card).
 pub fn to_row(gpu: &mut Gpu, w: &mut Window, id: &str) {
-    let rows = w.env.state.borrow().option_rows.clone();
-    let at = rows.iter().position(|r| r == id).expect("the row");
-    for _ in 0..200 {
-        let here = {
-            let st = w.env.state.borrow();
-            rows.iter().position(|r| *r == st.option_id).unwrap_or(0)
-        };
-        if here == at {
-            return;
-        }
-        let k = if here < at { "ArrowRight" } else { "ArrowLeft" };
-        w.key(gpu, k, k);
+    if try_to_row(gpu, w, id) {
+        return;
     }
     let st = w.env.state.borrow();
     panic!(
         "never reached {id}: at {} in {:?}, focus {:?}",
         st.option_id,
-        rows,
+        st.option_rows,
         w.ui.focused()
     );
+}
+
+/// [`to_row`], not failing: whether it got there (never where the
+/// section has no such row).
+pub fn try_to_row(gpu: &mut Gpu, w: &mut Window, id: &str) -> bool {
+    for _ in 0..400 {
+        let (here, at) = {
+            let st = w.env.state.borrow();
+            let at = st.option_rows.iter().position(|r| r == id);
+            (st.option_rows.iter().position(|r| *r == st.option_id), at)
+        };
+        let Some(at) = at else {
+            return false;
+        };
+        if here == Some(at) {
+            return true;
+        }
+        let k = if here.unwrap_or(0) < at {
+            "ArrowRight"
+        } else {
+            "ArrowLeft"
+        };
+        w.key(gpu, k, k);
+    }
+    false
 }
 
 /// The open chooser or dial closed (Escape), its layer gone.
@@ -405,6 +508,17 @@ pub fn close(gpu: &mut Gpu, w: &mut Window) {
         st.chooser.is_none() && st.dial.is_none()
     });
     gone(gpu, w);
+}
+
+/// [`close`], not failing: whether it closed and its layer left.
+pub fn try_close(gpu: &mut Gpu, w: &mut Window) -> bool {
+    w.key(gpu, "Escape", "Escape");
+    w.try_until(gpu, |w| {
+        let st = w.env.state.borrow();
+        st.chooser.is_none()
+            && st.dial.is_none()
+            && !w.ui.layers().iter().any(|l| l.name == "chooser")
+    })
 }
 
 /// Frames until the chooser's layer has left (its exit over: the focus is

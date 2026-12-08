@@ -513,10 +513,10 @@ impl Gpu {
 }
 
 /// A texture's pixels read back: its rows, unpadded (empty if the read
-/// fails).
+/// fails), at its format's size of a texel (four bytes where it has none).
 pub fn read_rgba(device: &wgpu::Device, queue: &wgpu::Queue, texture: &wgpu::Texture) -> Vec<u8> {
     let size = [texture.width(), texture.height()];
-    let row = size[0] * 4;
+    let row = size[0] * texture.format().block_copy_size(None).unwrap_or(4);
     let padded =
         row.div_ceil(wgpu::COPY_BYTES_PER_ROW_ALIGNMENT) * wgpu::COPY_BYTES_PER_ROW_ALIGNMENT;
     let buffer = device.create_buffer(&wgpu::BufferDescriptor {
