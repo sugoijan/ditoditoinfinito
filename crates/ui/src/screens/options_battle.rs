@@ -46,8 +46,7 @@ fn stage_settings(mut s: Settings) -> Settings {
     super::options_scenes::scene_settings(&mut s, "dance-single", 1.5);
     s.reverse = false;
     s.field_place = Default::default();
-    s.field_filter = s.field_filter.max(0.8);
-    s.bg_brightness = s.bg_brightness.max(0.6);
+    super::chooser::backdrop_floor(&mut s);
     s.ruleset = crate::state::settings::DEFAULT_RULESET.into();
     s.ruleset_mode = Default::default();
     s.ddi.practice = false;

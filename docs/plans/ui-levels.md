@@ -4742,7 +4742,11 @@ least 0.6 under a band of at least 0.8, the study's values
 `FieldPreview::render_scene` then draws the scenes' backdrop (the mock,
 or what the shell registered for the scene) with the band, the field
 filter, rather than the tile's transparent ground. The whole screen's
-scenes are as they were. The receptors' flashes and the explosions now
+scenes are as they were (since round DP they read the same backdrop
+floor, 0.6, through the one constant, `chooser::backdrop_floor` where
+they darken the band too; Field position, Debug overlay, the hand's
+screen and the touch controls had 0.8 by hand; each band's floor as
+before). The receptors' flashes and the explosions now
 show: on the transparent ground they did not (Explosions' and Vary
 bursts' On tiles showed none; Reverse's, Ghost's, Timing error's and
 Assist clap's receptor flashes were lost). Rows: Gameplay's Reverse,

@@ -228,7 +228,10 @@ pub enum Picture {
 /// is drawn at, and the least darkness of the play's band over it (round
 /// PX-I: the field-framed pictures over Field position's dusk sky,
 /// as a play over its background, the band keeping the lanes readable;
-/// the values the study showed the maintainer).
+/// the values the study showed the maintainer). The whole screen's
+/// scenes read the same floors (round DP: one sky's light for every
+/// picture, [`backdrop_floor`]; a scene that does not darken the band
+/// takes the backdrop's alone).
 pub const SCENE_BACKDROP: [f32; 2] = [0.6, 0.8];
 
 /// `settings` for a picture of `scene`: a scene framed round the field
@@ -243,9 +246,15 @@ fn over_backdrop(settings: Settings, scene: &ddi_engine::demo::scene::Scene) -> 
 
 /// `settings` with the backdrop and the band at least [`SCENE_BACKDROP`].
 fn backdrop_at_least(mut settings: Settings) -> Settings {
-    settings.bg_brightness = settings.bg_brightness.max(SCENE_BACKDROP[0]);
-    settings.field_filter = settings.field_filter.max(SCENE_BACKDROP[1]);
+    backdrop_floor(&mut settings);
     settings
+}
+
+/// The backdrop and the band in `s` raised to [`SCENE_BACKDROP`] where
+/// they are below it.
+pub(super) fn backdrop_floor(s: &mut Settings) {
+    s.bg_brightness = s.bg_brightness.max(SCENE_BACKDROP[0]);
+    s.field_filter = s.field_filter.max(SCENE_BACKDROP[1]);
 }
 
 /// A still's picture: the settings it is drawn with, the phrase drawn
