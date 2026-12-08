@@ -214,6 +214,36 @@ fn a_live_chat_tiles_frames_keep_its_layer() {
     assert_eq!(made, 0, "the layer made again as the tile went on");
 }
 
+/// A live tile asked again with no chat (its settings' Twitch chat in rooms
+/// now Off) shows none (cleanup round S5D, item 5): its frames as a tile's
+/// that never had one. Before, the chat it had played on stayed on the tile
+/// and went on being drawn behind its play.
+#[test]
+fn a_live_tile_that_loses_its_chat_shows_none() {
+    common::indexes();
+    let Some(adapter) = common::gpu::adapter_or_skip() else {
+        return;
+    };
+    let (device, queue) = gpu::device(&adapter).unwrap();
+    ddi_shell::picture_emotes::install(Box::new(ddi_desktop::chat::PictureIo::default()));
+    let with_chat = || chat_still("es/live-off", [640, 360], true);
+    let off = || {
+        let mut still = with_chat();
+        still.settings.twitch_chat = ddi_chat::Level::Off;
+        still
+    };
+    let source = chooser::live_source("es/live-off");
+    let fresh = Rig::new().draw(&device, &queue, vec![off()]);
+    let mut after = Rig::new();
+    after.draw(&device, &queue, vec![with_chat()]);
+    let drawn = after.draw(&device, &queue, vec![off()]);
+    let (a, b) = (&fresh[&source], &drawn[&source]);
+    assert_eq!(a.len(), b.len());
+    let changed = a.chunks(8).zip(b.chunks(8)).filter(|(a, b)| a != b).count();
+    println!("{source}: {changed} of {} texels differ", a.len() / 8);
+    assert_eq!(changed, 0, "the chat it had drawn behind its play");
+}
+
 /// A live Battle tile (Twitch chat in rooms' stage) keeps its opponents'
 /// play (efficiency round S5B, finding 1): made once as it starts, not
 /// again for each of its frames (before, one a frame).

@@ -1574,15 +1574,18 @@ impl<L: SkinLoad> Stills<L> {
                     let chat_since = &mut self.chat_since;
                     let (config, chat, since) = (&live.job.chat, &mut live.chat, &mut live.chat_since);
                     let chat = move || {
-                        if let Some((config, reduced)) = config {
-                            match chat {
-                                Some(c) if c.shows(config, *reduced) => c.set_opacity(config.opacity),
-                                _ => {
-                                    let first = *chat_since.get_or_insert(clock);
-                                    *since = Some(if clock - first < CHAT_TOGETHER { first } else { clock });
-                                    *chat = Some(crate::chat_scene::SceneChat::new(config.clone(), *reduced));
-                                }
+                        match (config, &mut *chat) {
+                            (Some((config, reduced)), Some(c)) if c.shows(config, *reduced) => {
+                                c.set_opacity(config.opacity)
                             }
+                            (Some((config, reduced)), _) => {
+                                let first = *chat_since.get_or_insert(clock);
+                                *since = Some(if clock - first < CHAT_TOGETHER { first } else { clock });
+                                *chat = Some(crate::chat_scene::SceneChat::new(config.clone(), *reduced));
+                            }
+                            // Its job shows no chat (any more): none kept to
+                            // draw behind its play.
+                            (None, _) => *chat = None,
                         }
                         let at = clock - since.unwrap_or(clock);
                         { chat }.as_mut().map(|c| (c, Some(at)))
