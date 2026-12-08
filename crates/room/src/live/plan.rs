@@ -443,16 +443,21 @@ pub const PLAN_OFFERS: PlanOffers = PLAN_OFFERS_V2;
 /// every device still computes its own plan and compares its digest
 /// (a mismatch is `LiveRefusal::PlanMismatch`, as ever).
 ///
-/// The answer counts only within [`AuthorityPlans::answer_ms`] of the ask
-/// (the live side opens the offers itself at that deadline, on the room's
-/// alarm); one later changes nothing. A stage therefore waits on the
+/// The answer counts only within [`AuthorityPlans::answer_ms`] of the
+/// song's availability (the stage's readiness window opening,
+/// `crate::RoomState::window_opened`, which the room's state keeps, so a
+/// live side restarted meanwhile keeps the deadline; the ask's own time
+/// where there is no window) (the live side opens the offers itself at
+/// that deadline, on the room's alarm); one later changes nothing. A stage therefore waits on the
 /// authority at most `answer_ms` past its song's availability, inside its
 /// loading grace (`crate::ReadinessPolicy::loading_grace_ms`, 45 s).
 /// PROVISIONAL.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct AuthorityPlans {
     pub id: &'static str,
-    /// How long after its ask the room takes the authority's answer.
+    /// How long after the stage's song became available (its ask's time
+    /// where the room has no window) the room takes the authority's
+    /// answer.
     pub answer_ms: u64,
 }
 

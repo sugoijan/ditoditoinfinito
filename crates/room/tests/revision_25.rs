@@ -144,7 +144,11 @@ fn the_authoritys_plan_stands_and_no_offer_is_taken_meanwhile() {
     assert_eq!(ask.share.as_deref(), Some("sh123456"));
     assert_eq!(ask.seed, seed_for(&st.r.s.room, st.stage, &song(1).chart));
     assert!(st.server.awaits_answer(st.stage));
-    assert_eq!(st.server.next_wake(), Some(Millis(st.r.now + AUTHORITY_PLANS_V0.answer_ms)));
+    // Due `answer_ms` past the song's availability (the window's opening;
+    // round R3M: so that a restart keeps it), not the ask's tick.
+    let opened = st.r.s.window_opened(st.stage).unwrap();
+    assert!(opened.0 < st.r.now);
+    assert_eq!(st.server.next_wake(), Some(opened.after(AUTHORITY_PLANS_V0.answer_ms)));
     // Asked once.
     assert!(st.tick(1_000).asks.is_empty());
     // Nobody's offer meanwhile: the picker's, an operator's, anyone's
@@ -230,8 +234,10 @@ fn no_plan_then_others_offers_are_seconded_as_v2() {
 fn a_late_answer_changes_nothing() {
     let mut st = Stage::hosted();
     st.available();
+    // Asked 100 ms after the song's availability, due `answer_ms` after
+    // the availability.
     let ask = st.tick(100).asks.remove(0);
-    let out = st.tick(AUTHORITY_PLANS_V0.answer_ms - 1);
+    let out = st.tick(AUTHORITY_PLANS_V0.answer_ms - 101);
     assert!(out.commands.is_empty());
     let out = st.tick(1);
     assert_eq!(out.commands, vec![Command::OpenPlanOffers { stage: st.stage }]);
@@ -310,6 +316,41 @@ fn a_restarted_live_side_asks_again_and_keeps_a_plan_that_stood() {
     st.server = LiveServer::restore(LIVE_V2, st.server.durable());
     assert!(st.tick(100).asks.is_empty());
     assert_eq!(st.server.plan(st.stage), Some(&plan));
+}
+
+/// A live side restarted while its ask is out (round R3M) keeps the ask's
+/// deadline, which the room's state says (its song available when the
+/// stage's window opened): asked again with what is left of it, the
+/// offers open at the ask's own deadline, never a fresh `answer_ms` after
+/// the restart; restarted past it, the offers open at once, nothing asked.
+#[test]
+fn a_restart_while_a_plan_is_asked_keeps_its_deadline() {
+    let mut st = Stage::hosted();
+    st.available();
+    let opened = st.r.s.window_opened(st.stage).unwrap();
+    assert_eq!(st.tick(0).asks.len(), 1);
+    st.tick(AUTHORITY_PLANS_V0.answer_ms - 2_000);
+    st.server = LiveServer::restore(LIVE_V2, st.server.durable());
+    let out = st.tick(0);
+    assert_eq!(out.asks.len(), 1, "asked again");
+    assert!(out.commands.is_empty());
+    assert_eq!(st.server.next_wake(), Some(opened.after(AUTHORITY_PLANS_V0.answer_ms)), "the ask's own deadline");
+    st.tick(1_999);
+    assert!(!st.offers_open(), "not before the deadline");
+    let out = st.tick(1);
+    assert_eq!(out.commands, vec![Command::OpenPlanOffers { stage: st.stage }]);
+    assert!(st.offers_open(), "at the ask's deadline, not a fresh one after the restart");
+    // Restarted past the deadline (the object down meanwhile): the
+    // offers open at once.
+    let mut st = Stage::hosted();
+    st.available();
+    assert_eq!(st.tick(0).asks.len(), 1);
+    st.server = LiveServer::restore(LIVE_V2, st.server.durable());
+    let out = st.tick(AUTHORITY_PLANS_V0.answer_ms + 5_000);
+    assert!(out.asks.is_empty(), "nothing asked past the deadline");
+    assert_eq!(out.commands, vec![Command::OpenPlanOffers { stage: st.stage }]);
+    assert!(st.offers_open());
+    assert_eq!(st.server.next_wake(), None);
 }
 
 /// A stage without attacks needs no plan: nothing is asked, nothing

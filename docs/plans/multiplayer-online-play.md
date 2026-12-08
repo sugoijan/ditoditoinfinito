@@ -324,9 +324,11 @@ its fallback, exactly as built.
   then `Command::OpenPlanOffers` (`Event::PlanOffersOpened`,
   `StageContent::offers_open`) opens the offers at once under
   `plan-offers-v2` as built. An answer counts only for the content it was
-  asked for, within `answer_ms` (10 s) of the ask; at that deadline the
-  live side opens the offers itself (on the room's alarm), and anything
-  later changes nothing.
+  asked for, within `answer_ms` (10 s) of the song's availability (the
+  stage's window opening, which the room's state keeps: a room's object
+  restarted meanwhile asks again with what is left of it, round R3M); at
+  that deadline the live side opens the offers itself (on the room's
+  alarm), and anything later changes nothing.
 - **The fallback is what makes a deploy safe.** A server whose reader is
   older or newer than a device's finds no chart of the device's digest
   and answers "no plan" (tested with a server reading the song without
@@ -336,8 +338,8 @@ its fallback, exactly as built.
 - **The bound on a stage's wait.** The server's request is a request of
   its own, outside the room's object (a fresh object by a unique id,
   never a room's), waited for at most `PLAN_REQUEST_MS` (8 s) by the
-  room's object; the room's own deadline is 10 s from the ask. The ask
-  comes when the song is available, which is when the loading grace
+  room's object; the room's own deadline is 10 s from the song's
+  availability. The ask comes when the song is available, which is when the loading grace
   (45 s, `hosted-deadline-v2`) starts: the devices load the song
   meanwhile, and a device's Loaded waits for the plan, so a stage waits
   on the server at most 10 s past availability, inside the grace (the

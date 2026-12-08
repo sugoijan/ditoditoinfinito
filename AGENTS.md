@@ -2341,7 +2341,8 @@ Rust and the browser are implementation details, not advertised features.
   takes the answer (`LiveServer::answer`): the plan, or none and the
   offers open at once as `plan-offers-v2` (`Command::OpenPlanOffers`,
   `Event::PlanOffersOpened`, `StageContent::offers_open`), also at the
-  rule's deadline (10 s from the ask) on its alarm, a later answer
+  rule's deadline (10 s from the song's availability, kept through a
+  restart) on its alarm, a later answer
   changing nothing; `FakeServer::set_planner` (none: "no plan", so the
   offers' tests are the fallback's), `tests/revision_25.rs`,
   `tests/room-revision-24.json` and `tests/live-durable-revision-24.json`

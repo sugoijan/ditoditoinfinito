@@ -235,7 +235,8 @@ pub struct LiveServer {
     /// Offers kept, not set (`plan-offers-v2`): memory only.
     kept: BTreeMap<StageId, KeptOffers>,
     /// The plans asked of the host (revision 25): memory only (after a
-    /// restart a stage still awaiting one is asked again).
+    /// restart a stage still awaiting one is asked again, its answer due
+    /// when it was before, by the room's state).
     asked: BTreeMap<StageId, Asked>,
 }
 
@@ -436,7 +437,24 @@ impl LiveServer {
                 continue;
             };
             match self.asked.get_mut(&s.id) {
+                // Due `answer_ms` past the song's availability, which the
+                // room's state keeps (its window opened then), so that a
+                // live side that lost its asks (a restart) keeps their
+                // deadline rather than giving them a fresh one; already
+                // past it, the offers open at once.
+                None if room
+                    .window_opened(s.id)
+                    .is_some_and(|o| now >= o.after(rule.answer_ms)) =>
+                {
+                    self.asked.insert(
+                        s.id,
+                        Asked { content_at: s.content_changed_at, due: now, closed: true },
+                    );
+                    out.notes.push(format!("stage {}: the authority's plan came too late", s.id.0));
+                    out.commands.push(Command::OpenPlanOffers { stage: s.id });
+                }
                 None => {
+                    let from = room.window_opened(s.id).map_or(now, |o| o.min(now));
                     out.asks.push(PlanAsk {
                         stage: s.id,
                         content_at: s.content_changed_at,
@@ -448,7 +466,7 @@ impl LiveServer {
                         s.id,
                         Asked {
                             content_at: s.content_changed_at,
-                            due: now.after(rule.answer_ms),
+                            due: from.after(rule.answer_ms),
                             closed: false,
                         },
                     );
