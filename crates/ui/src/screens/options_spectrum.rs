@@ -25,10 +25,11 @@
 //!   kind each source has, at the levels ([`still_bands`]).
 
 use std::cell::{Cell, RefCell};
+use std::collections::HashMap;
 use std::rc::Rc;
 
 use ddi_actor::curve::Style;
-use ddi_actor::{Actor, GraphFill};
+use ddi_actor::{Actor, GraphFill, Rgba};
 use ddi_engine::demo::scene::SceneSound;
 
 use super::Env;
@@ -165,51 +166,11 @@ pub fn draw(env: &Env, name: &str, [_, h]: [f32; 2], width: f32, half: f32, line
         let color = env.color(line.source.color());
         let label = line.source.name();
         let x = |k: usize| x0 + ((k * n + s) as f32 + 0.5) * slot;
-        // A band's place, one beyond either end too (where a run of
-        // peaks at an end comes down to the middle line).
-        let xf = |k: f32| x0 + (k * n as f32 + s as f32 + 0.5) * slot;
         // The outline first, under the lines: a soft body between its
         // two edges and a stroke along each, where it rises off the
         // middle line.
         if let Some(most) = &line.outline {
-            let v: Vec<f32> = most.iter().map(|p| p.max(0.0) * half).collect();
-            let mut k = 0;
-            let mut run = 0;
-            while k < BANDS {
-                if v[k] <= 0.75 {
-                    k += 1;
-                    continue;
-                }
-                let start = k;
-                while k < BANDS && v[k] > 0.75 {
-                    k += 1;
-                }
-                // From the band below the run to the one above it, each
-                // at the middle line where the run meets an end.
-                let mut part: Vec<f32> = Vec::with_capacity(k - start + 2);
-                part.push(if start == 0 { 0.0 } else { v[start - 1] });
-                part.extend_from_slice(&v[start..k]);
-                part.push(if k == BANDS { 0.0 } else { v[k] });
-                let span = [xf(start as f32 - 1.0), xf(k as f32)];
-                {
-                    let part = &part[..];
-                    let fill = Style {
-                        stroke: 0.0,
-                        fill: GraphFill::Mirrored,
-                        base: 0.0,
-                    };
-                    c.push(crate::look::curve(&format!("{label}OutlineFill{run}"), part, span, fill, alpha(color, 0.14)));
-                    let stroke = Style {
-                        stroke: (h * 0.006).max(1.0),
-                        fill: GraphFill::None,
-                        base: 0.0,
-                    };
-                    let up: Vec<f32> = part.iter().map(|y| -y).collect();
-                    c.push(crate::look::curve(&format!("{label}OutlineTop{run}"), &up, span, stroke, alpha(color, 0.8)));
-                    c.push(crate::look::curve(&format!("{label}OutlineBottom{run}"), part, span, stroke, alpha(color, 0.8)));
-                    run += 1;
-                }
-            }
+            c.extend(outline(label, most, Place { h, half, x0, slot, n, s }, color));
         }
         for (k, &now) in line.now.iter().enumerate() {
             let tall = (2.0 * now * half).max(lw);
@@ -218,6 +179,106 @@ pub fn draw(env: &Env, name: &str, [_, h]: [f32; 2], width: f32, half: f32, line
         }
     }
     frame(name, c)
+}
+
+/// Where a spectrum's outline is drawn: the spectrum's height and its
+/// lines' half height, its first slot's left and a slot's width, its
+/// lines and this line's place among them.
+#[derive(Clone, Copy)]
+struct Place {
+    h: f32,
+    half: f32,
+    x0: f32,
+    slot: f32,
+    n: usize,
+    s: usize,
+}
+
+thread_local! {
+    /// The outlines' curves drawn, by everything they are drawn from: an
+    /// outline is its sound's, read once a session, at the level shown,
+    /// so the frames of a picture draw the same ones (at most
+    /// [`OUTLINES_KEPT`], all forgotten past it).
+    static OUTLINES: RefCell<HashMap<(&'static str, Vec<u32>), Vec<Actor>>> = RefCell::default();
+    /// TESTS ONLY: the outlines made and those taken as made before.
+    #[cfg(test)]
+    static OUTLINES_COUNTED: Cell<(usize, usize)> = const { Cell::new((0, 0)) };
+}
+
+/// The most outlines kept ([`OUTLINES`]).
+const OUTLINES_KEPT: usize = 256;
+
+/// The curves of `label`'s outline `most` drawn at `at` in `color`: as
+/// made before for the same, else made.
+fn outline(label: &'static str, most: &[f32; BANDS], at: Place, color: Rgba) -> Vec<Actor> {
+    let Place { h, half, x0, slot, n, s } = at;
+    let key: Vec<u32> = most
+        .iter()
+        .chain(&[h, half, x0, slot, n as f32, s as f32])
+        .chain(&color)
+        .map(|v| v.to_bits())
+        .collect();
+    let key = (label, key);
+    if let Some(made) = OUTLINES.with_borrow(|o| o.get(&key).cloned()) {
+        #[cfg(test)]
+        OUTLINES_COUNTED.set((OUTLINES_COUNTED.get().0, OUTLINES_COUNTED.get().1 + 1));
+        return made;
+    }
+    #[cfg(test)]
+    OUTLINES_COUNTED.set((OUTLINES_COUNTED.get().0 + 1, OUTLINES_COUNTED.get().1));
+    let made = outline_made(label, most, at, color);
+    OUTLINES.with_borrow_mut(|o| {
+        if o.len() >= OUTLINES_KEPT {
+            o.clear();
+        }
+        o.insert(key, made.clone());
+    });
+    made
+}
+
+/// [`outline`]'s curves made.
+fn outline_made(label: &str, most: &[f32; BANDS], Place { h, half, x0, slot, n, s }: Place, color: Rgba) -> Vec<Actor> {
+    let mut c = Vec::new();
+    // A band's place, one beyond either end too (where a run of peaks at
+    // an end comes down to the middle line).
+    let xf = |k: f32| x0 + (k * n as f32 + s as f32 + 0.5) * slot;
+    let v: Vec<f32> = most.iter().map(|p| p.max(0.0) * half).collect();
+    let mut k = 0;
+    let mut run = 0;
+    while k < BANDS {
+        if v[k] <= 0.75 {
+            k += 1;
+            continue;
+        }
+        let start = k;
+        while k < BANDS && v[k] > 0.75 {
+            k += 1;
+        }
+        // From the band below the run to the one above it, each at the
+        // middle line where the run meets an end.
+        let mut part: Vec<f32> = Vec::with_capacity(k - start + 2);
+        part.push(if start == 0 { 0.0 } else { v[start - 1] });
+        part.extend_from_slice(&v[start..k]);
+        part.push(if k == BANDS { 0.0 } else { v[k] });
+        let span = [xf(start as f32 - 1.0), xf(k as f32)];
+        let part = &part[..];
+        let fill = Style {
+            stroke: 0.0,
+            fill: GraphFill::Mirrored,
+            base: 0.0,
+        };
+        c.push(crate::look::curve(&format!("{label}OutlineFill{run}"), part, span, fill, alpha(color, 0.14)));
+        let stroke = Style {
+            stroke: (h * 0.006).max(1.0),
+            fill: GraphFill::None,
+            base: 0.0,
+        };
+        let up: Vec<f32> = part.iter().map(|y| -y).collect();
+        c.push(crate::look::curve(&format!("{label}OutlineTop{run}"), &up, span, stroke, alpha(color, 0.8)));
+        c.push(crate::look::curve(&format!("{label}OutlineBottom{run}"), part, span, stroke, alpha(color, 0.8)));
+        run += 1;
+    }
+    c
 }
 
 /// The tallest line of `lines` now (a test's reading of a picture).
@@ -331,5 +392,28 @@ mod tests {
         assert!((13..=17).contains(&at(still_bands(Still::Clap, 1.0))));
         assert!((4..=8).contains(&at(still_bands(Still::Mine, 1.0))));
         assert!((9..=15).contains(&at(still_bands(Still::Voice, 1.0))));
+    }
+
+    /// An outline is made once for its sound and level, then drawn from
+    /// what was made: each frame of a picture made it again before.
+    #[test]
+    fn an_outline_is_made_once_for_its_sound_and_level() {
+        let env = super::super::test_kit::env();
+        let most: [f32; BANDS] = std::array::from_fn(|k| if k % 5 < 3 { 0.6 } else { 0.0 });
+        let line = |gain: f32| Line {
+            source: Source::Music,
+            now: [0.2; BANDS],
+            outline: Some(most.map(|v| v * gain)),
+        };
+        let draw_at = |gain| draw(&env, "Spectrum", [400.0, 80.0], 380.0, 30.0, &[line(gain)]);
+        OUTLINES.with_borrow_mut(HashMap::clear);
+        OUTLINES_COUNTED.set((0, 0));
+        let frames: Vec<Actor> = (0..10).map(|_| draw_at(1.0)).collect();
+        let other = draw_at(0.5);
+        // Ten frames at one level, one at another: two made, nine taken
+        // as made (before, all eleven were made).
+        assert_eq!(OUTLINES_COUNTED.get(), (2, 9));
+        assert!(frames.windows(2).all(|w| w[0] == w[1]));
+        assert_ne!(frames[0], other);
     }
 }
