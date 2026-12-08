@@ -17,7 +17,7 @@ use ddi_desktop::field_preview::Load;
 use ddi_desktop::gpu;
 use ddi_render::cosmic::CosmicRasterizer;
 use ddi_shell::stills::Stills;
-use ddi_ui::screens::chooser::{self, Still, StillsInbox};
+use ddi_ui::screens::chooser::{self, Still, StillsInbox, Subject};
 use ddi_ui::state::settings::Settings;
 
 /// Receptor snap's still under `settings`.
@@ -27,10 +27,8 @@ fn snap(source: &str, settings: Settings) -> Still {
         source: source.into(),
         settings,
         size: [480, 270],
-        phrase: None,
+        subject: Subject::Scene(Box::new(scene)),
         live: false,
-        generated: false,
-        scene: Some(scene),
         beside: None,
     }
 }

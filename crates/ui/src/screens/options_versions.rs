@@ -145,7 +145,7 @@ pub fn picture(id: &str, value: usize, settings: &Settings) -> Option<Picture> {
     if !on {
         // The original alone, the same size, in the middle.
         let mut alone = left_part;
-        if let Some(p) = &mut alone.phrase {
+        if let Some(p) = alone.subject.phrase_mut() {
             p.lane *= half / size[0];
         }
         alone.over = Some(over);

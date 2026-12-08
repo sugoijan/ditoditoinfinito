@@ -145,11 +145,11 @@ impl Drawings {
             "still {} {} over {} generated {}",
             digest(&settings.to_string()),
             still
-                .phrase
-                .as_ref()
+                .subject
+                .phrase()
                 .map_or("-".to_string(), |p| digest(&rounded(&format!("{p:?}")))),
             still.over.is_some(),
-            still.generated,
+            still.subject.is_generated(),
         )
     }
 

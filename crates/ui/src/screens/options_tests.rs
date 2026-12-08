@@ -1685,7 +1685,7 @@ fn a_chooser_opens_from_its_row_moves_its_focus_and_picks() {
     assert_eq!(asked.stills.len(), 3);
     let faint = |i: usize| {
         let s = asked.stills.iter().find(|s| s.source.ends_with(&format!("/{i}")));
-        let p = s.and_then(|s| s.phrase.clone()).expect("a phrase");
+        let p = s.and_then(|s| s.subject.phrase()).expect("a phrase");
         p.notes.iter().filter(|n| n.alpha < 1.0).count()
     };
     assert_eq!(faint(0), 0);
@@ -1742,7 +1742,7 @@ fn back_leaves_a_chooser_with_nothing_changed_and_its_stills_given_up() {
     assert!(asked.stills.iter().all(|s| s.size[0] > 0 && s.size[1] > 0));
     // The field alone in each skin, a showcase of its notes; the focused
     // tile live, the others stills.
-    assert!(asked.stills.iter().all(|s| s.phrase.is_some()));
+    assert!(asked.stills.iter().all(|s| s.subject.phrase().is_some()));
     let live: Vec<bool> = asked.stills.iter().map(|s| s.live).collect();
     assert_eq!(live, [true, false, false]);
     // The shell draws one: its tile fills in, the others still wait.
@@ -2060,7 +2060,7 @@ fn a_choosers_entry_says_which_tiles_are_live() {
     assert_eq!(live(&colors), colors.stills.len());
     assert!(colors.stills.len() >= 3);
     for s in &colors.stills {
-        let p = s.phrase.as_ref().expect("a showcase");
+        let p = s.subject.phrase().expect("a showcase");
         // The lanes fill the width; it scrolls round.
         assert!((p.lane * 4.0 - 1.0).abs() < 1e-4, "{}", p.lane);
         assert!(p.period.is_some());
@@ -2561,7 +2561,8 @@ fn pump_arrows_open_a_chooser_of_the_pump_skins_on_a_pump_layout() {
             };
             let s = &still.settings;
             assert!(s.style.starts_with("pump"), "{}", s.style);
-            assert_eq!(still.phrase.as_ref().map(|p| (p.lane * 5.0).round()), Some(1.0));
+            let lane = still.subject.phrase().map(|p| (p.lane * 5.0).round());
+            assert_eq!(lane, Some(1.0));
             s.play_skin(&s.style)
         })
         .collect();
@@ -2848,7 +2849,7 @@ fn appearance_and_lane_cover_show_notes_travelling_down_the_lanes() {
     assert_eq!(cover.stills.len(), 4);
     assert_eq!(live(&cover), 4);
     for s in appearance.stills.iter().chain(&cover.stills) {
-        let p = s.phrase.as_ref().expect("a phrase");
+        let p = s.subject.phrase().expect("a phrase");
         assert_eq!(s.settings.style, "dance-single");
         assert!(!s.settings.reverse);
         assert!(p.period.is_some(), "it moves round");
@@ -2898,7 +2899,7 @@ fn the_generated_backgrounds_choosers_show_each_look_and_palette() {
     use crate::state::settings::GeneratedBackground;
     let looks = stills_of("generated_background", false);
     assert_eq!(looks.stills.len(), 5, "the sky and the four looks");
-    assert!(looks.stills.iter().all(|s| s.generated && s.phrase.is_none()));
+    assert!(looks.stills.iter().all(|s| s.subject.is_generated()));
     let mut seen: Vec<GeneratedBackground> =
         looks.stills.iter().map(|s| s.settings.generated_background).collect();
     seen.sort_by_key(|g| format!("{g:?}"));
@@ -2918,7 +2919,7 @@ fn the_generated_backgrounds_choosers_show_each_look_and_palette() {
     seen.sort();
     seen.dedup();
     assert_eq!(seen.len(), 5);
-    assert!(palettes.stills.iter().all(|s| s.generated
+    assert!(palettes.stills.iter().all(|s| s.subject.is_generated()
         && s.settings.generated_background == GeneratedBackground::Field));
     for id in ["generated_background", "generated_palette"] {
         assert!(stills_of(id, true).stills.iter().all(|s| !s.live), "{id}");
@@ -3706,7 +3707,7 @@ fn the_speed_dial_moves_its_notes_at_the_speed_shown_and_keeps_it_on_enter() {
     assert!(d.sentence.contains("2 s"), "{}", d.sentence);
     let asked = stills_asked(&r).expect("its still");
     assert_eq!(asked.stills.len(), 1);
-    assert!(asked.stills[0].live && asked.stills[0].phrase.is_some());
+    assert!(asked.stills[0].live && asked.stills[0].subject.phrase().is_some());
     // The still in, then its live frames: drawn, moving.
     draw_all(&asked, true);
     r.h.run(0.2);

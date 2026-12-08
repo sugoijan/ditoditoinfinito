@@ -50,27 +50,72 @@ pub struct Still {
     pub source: String,
     pub settings: Settings,
     pub size: [u32; 2],
-    /// A made-up phrase of notes drawn in the settings' skin, in the
-    /// field's place, the lanes filling the width its places give.
-    pub phrase: Option<ddi_engine::demo::Phrase>,
+    /// What it draws.
+    pub subject: Subject,
     /// Drawn live too, every frame, its phrase scrolling (or its
-    /// generated background running on), as the image [`live_source`] of
-    /// `source` (the still stays under it).
+    /// generated background running on, its scene round its loop), as the
+    /// image [`live_source`] of `source` (the still stays under it).
     pub live: bool,
-    /// The settings' generated background rather than the field
-    /// ([`StillPicture::generated`]): its look in their palette filling
-    /// the picture, at one moment of a bundled song's music.
-    pub generated: bool,
-    /// A small play staged for the picture ([`StillPicture::scene`]):
-    /// its notes judged by the presses it names, drawn by the field
-    /// preview as a play draws them, at its moment (live: round its loop
-    /// on [`Stills::clock`]).
-    pub scene: Option<ddi_engine::demo::scene::Scene>,
     /// A second still drawn beside this one in the same picture (round
     /// PX-G, [`StillPicture::pair`]): this one in the left part, that one
     /// in the right, [`PAIR_GAP`] of the width between; each drawn as a
     /// still of its own (its own layout and skin), then put together.
     pub beside: Option<Box<Still>>,
+}
+
+/// What a still draws: one of four.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub enum Subject {
+    /// The field as Options' preview draws the settings
+    /// ([`StillPicture::field`]).
+    #[default]
+    Field,
+    /// A made-up phrase of notes drawn in the settings' skin, in the
+    /// field's place, the lanes filling the width its places give.
+    Phrase(ddi_engine::demo::Phrase),
+    /// The settings' generated background rather than the field
+    /// ([`StillPicture::generated`]): its look in their palette filling
+    /// the picture, at one moment of a bundled song's music.
+    Generated,
+    /// A small play staged for the picture ([`StillPicture::scene`]):
+    /// its notes judged by the presses it names, drawn by the field
+    /// preview as a play draws them, at its moment (live: round its loop
+    /// on [`Stills::clock`]).
+    Scene(Box<ddi_engine::demo::scene::Scene>),
+}
+
+impl Subject {
+    pub fn phrase(&self) -> Option<&ddi_engine::demo::Phrase> {
+        match self {
+            Subject::Phrase(p) => Some(p),
+            _ => None,
+        }
+    }
+
+    pub fn phrase_mut(&mut self) -> Option<&mut ddi_engine::demo::Phrase> {
+        match self {
+            Subject::Phrase(p) => Some(p),
+            _ => None,
+        }
+    }
+
+    pub fn scene(&self) -> Option<&ddi_engine::demo::scene::Scene> {
+        match self {
+            Subject::Scene(s) => Some(&**s),
+            _ => None,
+        }
+    }
+
+    pub fn scene_mut(&mut self) -> Option<&mut ddi_engine::demo::scene::Scene> {
+        match self {
+            Subject::Scene(s) => Some(&mut **s),
+            _ => None,
+        }
+    }
+
+    pub fn is_generated(&self) -> bool {
+        matches!(self, Subject::Generated)
+    }
 }
 
 /// The share of a pair's width between its two stills
@@ -186,13 +231,6 @@ pub enum Picture {
 /// the values the study showed the maintainer).
 pub const SCENE_BACKDROP: [f32; 2] = [0.6, 0.8];
 
-/// `settings` for a phrase's picture (the field alone, its notes made up):
-/// over the mock background as a scene framed round the field is
-/// ([`over_backdrop`]).
-pub(super) fn phrase_over_backdrop(settings: Settings) -> Settings {
-    backdrop_at_least(settings)
-}
-
 /// `settings` for a picture of `scene`: a scene framed round the field
 /// shows the scenes' backdrop round it at least as [`SCENE_BACKDROP`]
 /// says; a whole screen's as its settings say.
@@ -215,17 +253,14 @@ fn backdrop_at_least(mut settings: Settings) -> Settings {
 #[derive(Clone)]
 pub struct StillPicture {
     pub settings: Settings,
-    pub phrase: Option<ddi_engine::demo::Phrase>,
+    /// What it draws.
+    pub subject: Subject,
     pub over: Option<DrawFn>,
     /// What is drawn over it in `over`'s place where its live frames show,
     /// drawn again each frame on the chooser's clock (the clock its live
     /// frames are drawn on): a mark that follows a scene's loop (round
     /// PX-E: a stray press's key down only round the press).
     pub over_live: Option<MovingFn>,
-    /// The settings' generated background alone ([`StillPicture::generated`]).
-    pub generated: bool,
-    /// A scene played in the settings ([`StillPicture::scene`]).
-    pub scene: Option<ddi_engine::demo::scene::Scene>,
     /// Its `over` drawn again each frame while the tile is live (it shows
     /// what is heard: [`StillPicture::heard`]).
     pub moves: bool,
@@ -297,21 +332,31 @@ impl Picture {
 }
 
 impl StillPicture {
+    /// A picture of `subject` in `settings`, nothing over it.
+    fn of(settings: Settings, subject: Subject) -> StillPicture {
+        StillPicture {
+            settings,
+            subject,
+            over: None,
+            over_live: None,
+            moves: false,
+            beside: None,
+        }
+    }
+
     /// This picture asked of the shell as `source`, `size` pixels big,
     /// drawn `live` too.
     pub fn request(self, source: String, size: [u32; 2], live: bool) -> Still {
         // A pair is drawn once, never live; nor a part of a screen (round
         // PX-I, `Scene::part`).
         let beside = self.beside.map(|b| Box::new(b.request(String::new(), size, false)));
-        let part = self.scene.as_ref().is_some_and(|s| s.part.is_some());
+        let part = self.subject.scene().is_some_and(|s| s.part.is_some());
         Still {
             source,
             settings: self.settings,
-            phrase: self.phrase,
+            subject: self.subject,
             size,
             live: live && beside.is_none() && !part,
-            generated: self.generated,
-            scene: self.scene,
             beside,
         }
     }
@@ -333,46 +378,20 @@ impl StillPicture {
     }
 
     /// The field alone, `phrase` in it, for a part of a
-    /// [`StillPicture::pair`].
+    /// [`StillPicture::pair`] (or a dial's picture): over the scenes'
+    /// backdrop as a scene framed round the field is ([`over_backdrop`]).
     pub fn phrase_part(settings: Settings, phrase: ddi_engine::demo::Phrase) -> StillPicture {
-        StillPicture {
-            settings: phrase_over_backdrop(settings),
-            phrase: Some(phrase),
-            over: None,
-            over_live: None,
-            generated: false,
-            scene: None,
-            moves: false,
-            beside: None,
-        }
+        StillPicture::of(backdrop_at_least(settings), Subject::Phrase(phrase))
     }
 
     pub fn field(settings: Settings) -> Picture {
-        Picture::Still(Box::new(StillPicture {
-            settings,
-            phrase: None,
-            over: None,
-            over_live: None,
-            generated: false,
-            scene: None,
-            moves: false,
-            beside: None,
-        }))
+        Picture::Still(Box::new(StillPicture::of(settings, Subject::Field)))
     }
 
     /// The generated background `settings` choose (their look in their
     /// palette, at their brightness), filling the picture.
     pub fn generated(settings: Settings) -> Picture {
-        Picture::Still(Box::new(StillPicture {
-            settings,
-            phrase: None,
-            over: None,
-            over_live: None,
-            generated: true,
-            scene: None,
-            moves: false,
-            beside: None,
-        }))
+        Picture::Still(Box::new(StillPicture::of(settings, Subject::Generated)))
     }
 
     /// The field alone, `phrase` in it, `over` drawn over it.
@@ -382,14 +401,8 @@ impl StillPicture {
         over: Option<DrawFn>,
     ) -> Picture {
         Picture::Still(Box::new(StillPicture {
-            settings: phrase_over_backdrop(settings),
-            phrase: Some(phrase),
             over,
-            over_live: None,
-            generated: false,
-            scene: None,
-            moves: false,
-            beside: None,
+            ..StillPicture::phrase_part(settings, phrase)
         }))
     }
 
@@ -402,14 +415,8 @@ impl StillPicture {
         over: Option<DrawFn>,
     ) -> Picture {
         Picture::Still(Box::new(StillPicture {
-            settings: over_backdrop(settings, &scene),
-            phrase: None,
             over,
-            over_live: None,
-            generated: false,
-            scene: Some(scene),
-            moves: false,
-            beside: None,
+            ..StillPicture::of_scene(settings, scene)
         }))
     }
 
@@ -422,15 +429,16 @@ impl StillPicture {
         over: DrawFn,
     ) -> Picture {
         Picture::Still(Box::new(StillPicture {
-            settings: over_backdrop(settings, &scene),
-            phrase: None,
             over: Some(over),
-            over_live: None,
-            generated: false,
-            scene: Some(scene),
             moves: true,
-            beside: None,
+            ..StillPicture::of_scene(settings, scene)
         }))
+    }
+
+    /// `scene` in `settings` over the scenes' backdrop ([`over_backdrop`]).
+    fn of_scene(settings: Settings, scene: ddi_engine::demo::scene::Scene) -> StillPicture {
+        let settings = over_backdrop(settings, &scene);
+        StillPicture::of(settings, Subject::Scene(Box::new(scene)))
     }
 }
 
@@ -1298,8 +1306,7 @@ impl ChooserDialog {
             if let Picture::Still(still) = &self.spec.tiles[i].picture
                 && let Some(p) = self.places.get(i)
             {
-                let live = self.is_live(i)
-                    && (still.phrase.is_some() || still.generated || still.scene.is_some());
+                let live = self.is_live(i) && !matches!(still.subject, Subject::Field);
                 stills.push(StillPicture::request(
                     (**still).clone(),
                     self.source(i),

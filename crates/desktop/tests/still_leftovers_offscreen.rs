@@ -21,7 +21,7 @@ use ddi_desktop::field_preview::Load;
 use ddi_desktop::gpu;
 use ddi_render::cosmic::CosmicRasterizer;
 use ddi_shell::stills::Stills;
-use ddi_ui::screens::chooser::{self, Still, StillsInbox};
+use ddi_ui::screens::chooser::{self, Still, StillsInbox, Subject};
 use ddi_ui::state::settings::Settings;
 
 /// The chat's stage (Battle → Twitch chat in rooms' picture).
@@ -34,10 +34,8 @@ fn chat_still(source: &str, size: [u32; 2], live: bool) -> Still {
         source: source.into(),
         settings,
         size,
-        phrase: None,
+        subject: Subject::Scene(Box::new(scene)),
         live,
-        generated: false,
-        scene: Some(scene),
         beside: None,
     }
 }
@@ -47,10 +45,8 @@ fn plain(source: &str, size: [u32; 2]) -> Still {
         source: source.into(),
         settings: Settings::default(),
         size,
-        phrase: None,
+        subject: Subject::Field,
         live: false,
-        generated: false,
-        scene: None,
         beside: None,
     }
 }
@@ -63,18 +59,20 @@ fn others(live: bool) -> Vec<Still> {
     let field = plain("es/field", [400, 300]);
     // A phrase in the lanes alone, as Sudden+ height's dial draws one.
     let mut phrase = plain("es/phrase", [180, 420]);
-    phrase.phrase = Some(ddi_ui::screens::options_choosers::travel(4, size(phrase.size)));
+    let travel = ddi_ui::screens::options_choosers::travel(4, size(phrase.size));
+    phrase.subject = Subject::Phrase(travel);
     phrase.live = live;
     // A scene without a chat (Reverse's).
     let (settings, scene) = ddi_ui::screens::options_scenes::scene_of("reverse", Settings::default()).expect("a scene");
     let mut scene_still = plain("es/scene", [320, 400]);
     scene_still.settings = settings;
-    scene_still.scene = Some(scene);
+    scene_still.subject = Subject::Scene(Box::new(scene));
     // Two phrases side by side.
     let mut pair = plain("es/pair", [300, 200]);
-    pair.phrase = Some(ddi_ui::screens::options_choosers::showcase(4, [150.0, 200.0]));
+    let showcase = || ddi_ui::screens::options_choosers::showcase(4, [150.0, 200.0]);
+    pair.subject = Subject::Phrase(showcase());
     let mut right = plain("es/pair-right", [150, 200]);
-    right.phrase = Some(ddi_ui::screens::options_choosers::showcase(4, [150.0, 200.0]));
+    right.subject = Subject::Phrase(showcase());
     pair.beside = Some(Box::new(right));
     if live {
         vec![phrase]

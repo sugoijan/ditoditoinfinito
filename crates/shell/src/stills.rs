@@ -35,7 +35,7 @@ use ddi_render::field_preview::{FieldPreview, FieldPreviewOptions, SkinWant};
 use ddi_character::appearance::HandFrame;
 use ddi_engine::demo::scene::{Scene, SceneBackdrop, SceneHand};
 use ddi_render::{DrawList, Painter, RunRasterizer};
-use ddi_ui::screens::chooser::{Stills as Wanted, StillsInbox};
+use ddi_ui::screens::chooser::{Stills as Wanted, StillsInbox, Subject};
 
 use crate::field_preview::{SkinLoad, SkinSlot};
 use crate::hand_scene::{HandDraw, HandLoops, Prepared};
@@ -74,12 +74,8 @@ struct Job {
     options: FieldPreviewOptions,
     want: SkinWant,
     size: [u32; 2],
-    phrase: Option<ddi_engine::demo::Phrase>,
-    /// A generated background's look and palette rather than the field
-    /// (`Still::generated`): drawn by the generative pass, no skin.
-    generated: Option<(Look, Palette)>,
-    /// A scene played and drawn (`Still::scene`, round PX-A).
-    scene: Option<Scene>,
+    /// What it draws.
+    draws: Draws,
     /// Its dancing hand's place and the settings' frame for it (round
     /// PX-C, `crate::hand_scene`), where its scene has one.
     hand: Option<(SceneHand, HandFrame)>,
@@ -103,6 +99,29 @@ struct Job {
     /// brightness) drawn at its moment in a still where they do not, as
     /// reduced motion has it where they do (round PX-H).
     reduced: bool,
+}
+
+/// What a still draws (`Still::subject`).
+#[derive(Clone, Debug)]
+enum Draws {
+    /// The field as Options' preview draws its options.
+    Field,
+    /// A phrase of notes in the field's place.
+    Phrase(ddi_engine::demo::Phrase),
+    /// A generated background's look and palette rather than the field:
+    /// drawn by the generative pass, no skin.
+    Generated(Look, Palette),
+    /// A scene played and drawn (round PX-A).
+    Scene(Box<Scene>),
+}
+
+impl Draws {
+    fn scene(&self) -> Option<&Scene> {
+        match self {
+            Draws::Scene(s) => Some(&**s),
+            _ => None,
+        }
+    }
 }
 
 /// A still made from other stills: each drawn first as a still of its
@@ -280,7 +299,8 @@ const CHOOSER_STILL: &str = "chooser-still/";
 /// Whether `still` shows a room's chat (its scene's, where its settings
 /// show one).
 fn shows_chat(still: &ddi_ui::screens::chooser::Still) -> bool {
-    still.scene.as_ref().is_some_and(|s| s.chat) && still.settings.twitch_chat != ddi_chat::Level::Off
+    still.subject.scene().is_some_and(|s| s.chat)
+        && still.settings.twitch_chat != ddi_chat::Level::Off
 }
 
 /// What a still is drawn from: its options, its skin and the key the
@@ -311,13 +331,13 @@ fn job_of(still: &ddi_ui::screens::chooser::Still) -> Job {
         job.compose = Some(Compose::Pair(Box::new([a, b])));
         return job;
     }
-    if let Some(crop) = still.scene.as_ref().and_then(|s| s.part) {
+    if let Some(crop) = still.subject.scene().and_then(|s| s.part) {
         // A part of a screen (round PX-I): the whole screen a still of
         // its own as large as makes the part this picture's size.
         let [l, t, r, b] = crop;
         let [w, h] = still.size;
         let mut s = still.clone();
-        if let Some(scene) = &mut s.scene {
+        if let Some(scene) = s.subject.scene_mut() {
             scene.part = None;
         }
         s.size = [
@@ -342,7 +362,8 @@ fn job_of(still: &ddi_ui::screens::chooser::Still) -> Job {
     };
     // A scene on a layout of its own (an Onigiri lane): its rules and its
     // skin readied for that layout.
-    if let Some(layout) = still.scene.as_ref().and_then(|s| s.layout.as_ref()) {
+    let scene = still.subject.scene();
+    if let Some(layout) = scene.and_then(|s| s.layout.as_ref()) {
         let mut settings = still.settings.clone();
         settings.style = layout.clone();
         options = FieldPreviewOptions {
@@ -354,57 +375,53 @@ fn job_of(still: &ddi_ui::screens::chooser::Still) -> Job {
     // A Battle stage's scene with shocks: its skin readied for them (round
     // PX-H; a stage without, the skin every other picture has, no second
     // load of it).
-    want.shocks = still
-        .scene
-        .as_ref()
+    want.shocks = scene
         .and_then(|s| s.battle.as_ref())
         .is_some_and(|b| !b.attacks.is_empty());
-    let generated = still.generated.then(|| {
+    let look = || {
         (
             still.settings.generated_background.look(),
             still.settings.generated_palette,
         )
-    });
-    let hand = still
-        .scene
-        .as_ref()
+    };
+    let hand = scene
         .and_then(|s| s.hand)
         .map(|place| (place, still.settings.hand_frame()));
-    let over = still
-        .scene
-        .as_ref()
+    let over = scene
         .filter(|s| s.backdrop == SceneBackdrop::Generated)
-        .map(|_| {
-            (
-                still.settings.generated_background.look(),
-                still.settings.generated_palette,
-            )
-        });
-    let touch = still
-        .scene
-        .as_ref()
+        .map(|_| look());
+    let touch = scene
         .filter(|s| s.touch)
         .map(|_| ddi_ui::touch_controls::Choice {
             style: still.settings.touch_controls,
             hand: still.settings.touch_hand,
             size: still.settings.touch_size,
         });
-    let chat = still
-        .scene
-        .as_ref()
+    let chat = scene
         .filter(|s| s.chat)
         .and_then(|_| crate::chat_scene::config(&still.settings))
         .map(|c| (c, still.settings.reduced_motion.in_effect()));
     let chat_key = chat.as_ref().map(|(c, r)| crate::chat_scene::key(c, *r));
     let reduced = still.settings.reduced_motion.in_effect();
-    let key = match generated {
-        Some(g) => format!("generated|{g:?}|{:?}", still.size),
-        None => format!(
+    let draws = match &still.subject {
+        Subject::Field => Draws::Field,
+        Subject::Phrase(p) => Draws::Phrase(p.clone()),
+        Subject::Generated => {
+            let (look, palette) = look();
+            Draws::Generated(look, palette)
+        }
+        Subject::Scene(s) => Draws::Scene(s.clone()),
+    };
+    let key = match &draws {
+        Draws::Generated(look, palette) => {
+            format!("generated|{:?}|{:?}", (look, palette), still.size)
+        }
+        _ => format!(
             "{options:?}|{want:?}|{:?}|{:?}|{:?}|{hand:?}|{over:?}|{touch:?}|{chat_key:?}|{}",
             still.size,
-            still.phrase,
-            still.scene,
-            reduced && still.scene.as_ref().is_some_and(|s| s.battle.is_some())
+            still.subject.phrase(),
+            scene,
+            reduced && scene.is_some_and(|s| s.battle.is_some())
         ),
     };
     Job {
@@ -413,9 +430,7 @@ fn job_of(still: &ddi_ui::screens::chooser::Still) -> Job {
         options,
         want,
         size: still.size,
-        phrase: still.phrase.clone(),
-        generated,
-        scene: still.scene.clone(),
+        draws,
         hand,
         over,
         touch,
@@ -1155,7 +1170,7 @@ impl<L: SkinLoad> Stills<L> {
                     .stills
                     .iter()
                     .zip(&jobs)
-                    .any(|(s, j)| !s.generated && j.want == w)
+                    .any(|(s, j)| !s.subject.is_generated() && j.want == w)
             });
             if !keeps {
                 self.skin = SkinSlot::default();
@@ -1295,7 +1310,7 @@ impl<L: SkinLoad> Stills<L> {
         if !matches!(self.music, MusicState::Unasked) {
             return false;
         }
-        let wants = |j: &Job| j.generated.is_some() || j.over.is_some();
+        let wants = |j: &Job| matches!(j.draws, Draws::Generated(..)) || j.over.is_some();
         let wants = self.queue.jobs.iter().any(wants) || self.live.iter().any(|l| wants(&l.job));
         if wants {
             self.music = MusicState::Asked;
@@ -1311,9 +1326,9 @@ impl<L: SkinLoad> Stills<L> {
             return false;
         }
         let wants = |j: &Job| {
-            j.scene
-                .as_ref()
-                .is_some_and(|s| matches!(s.backdrop, SceneBackdrop::Song | SceneBackdrop::Generated))
+            j.draws.scene().is_some_and(|s| {
+                matches!(s.backdrop, SceneBackdrop::Song | SceneBackdrop::Generated)
+            })
         };
         let wants = self.queue.jobs.iter().any(wants) || self.live.iter().any(|l| wants(&l.job));
         if wants {
@@ -1477,7 +1492,7 @@ impl<L: SkinLoad> Stills<L> {
         // PX-A's scenes, two or four live tiles a chooser).
         let mut readying = false;
         for live in &mut self.live {
-            if let Some(g) = live.job.generated {
+            if let Draws::Generated(look, palette) = live.job.draws {
                 // Drawn once its music is in (or given up), from its
                 // still's moment on.
                 let Some(music) = &music else {
@@ -1501,6 +1516,7 @@ impl<L: SkinLoad> Stills<L> {
                     .passes
                     .generative
                     .get_or_insert_with(|| GenerativePipeline::new(device, queue));
+                let g = (look, palette);
                 draw_generated(pipeline, device, queue, target, g, music.as_deref(), t);
                 if live.registered.is_none() {
                     live.registered = Some(0);
@@ -1545,55 +1561,56 @@ impl<L: SkinLoad> Stills<L> {
                 live.shows = Some(live.job.key.clone());
                 live.others = Default::default();
             }
-            if let Some(scene) = &live.job.scene {
-                // Its chat made again where what it shows changed (its
-                // settings, or the pictures' emotes, round EM), its
-                // opacity alone put on it (round PX-M: a dial's steps).
-                // Tiles begun within a second of the chooser's first chat
-                // play on its clock, one clock for them all (the two sides
-                // of Chatter names differ by the names alone); one begun
-                // later (a focus moved) on its own, so that it never plays
-                // a long way on in one frame.
-                let chat_since = &mut self.chat_since;
-                let (config, chat, since) = (&live.job.chat, &mut live.chat, &mut live.chat_since);
-                let chat = move || {
-                    if let Some((config, reduced)) = config {
-                        match chat {
-                            Some(c) if c.shows(config, *reduced) => c.set_opacity(config.opacity),
-                            _ => {
-                                let first = *chat_since.get_or_insert(clock);
-                                *since = Some(if clock - first < CHAT_TOGETHER { first } else { clock });
-                                *chat = Some(crate::chat_scene::SceneChat::new(config.clone(), *reduced));
+            match &live.job.draws {
+                Draws::Scene(scene) => {
+                    // Its chat made again where what it shows changed (its
+                    // settings, or the pictures' emotes, round EM), its
+                    // opacity alone put on it (round PX-M: a dial's steps).
+                    // Tiles begun within a second of the chooser's first chat
+                    // play on its clock, one clock for them all (the two sides
+                    // of Chatter names differ by the names alone); one begun
+                    // later (a focus moved) on its own, so that it never plays
+                    // a long way on in one frame.
+                    let chat_since = &mut self.chat_since;
+                    let (config, chat, since) = (&live.job.chat, &mut live.chat, &mut live.chat_since);
+                    let chat = move || {
+                        if let Some((config, reduced)) = config {
+                            match chat {
+                                Some(c) if c.shows(config, *reduced) => c.set_opacity(config.opacity),
+                                _ => {
+                                    let first = *chat_since.get_or_insert(clock);
+                                    *since = Some(if clock - first < CHAT_TOGETHER { first } else { clock });
+                                    *chat = Some(crate::chat_scene::SceneChat::new(config.clone(), *reduced));
+                                }
                             }
                         }
+                        let at = clock - since.unwrap_or(clock);
+                        { chat }.as_mut().map(|c| (c, Some(at)))
+                    };
+                    if self
+                        .passes
+                        .draw_scene(
+                            preview,
+                            (device, queue, encoder),
+                            &live.job,
+                            scene,
+                            picture.clone(),
+                            music.clone(),
+                            (&mut live.hand, host.as_deref()),
+                            &mut live.touch,
+                            &mut live.others,
+                            Some(clock),
+                            chat,
+                        )
+                        .is_none()
+                    {
+                        continue;
                     }
-                    let at = clock - since.unwrap_or(clock);
-                    { chat }.as_mut().map(|c| (c, Some(at)))
-                };
-                if self
-                    .passes
-                    .draw_scene(
-                        preview,
-                        (device, queue, encoder),
-                        &live.job,
-                        scene,
-                        picture.clone(),
-                        music.clone(),
-                        (&mut live.hand, host.as_deref()),
-                        &mut live.touch,
-                        &mut live.others,
-                        Some(clock),
-                        chat,
-                    )
-                    .is_none()
-                {
-                    continue;
                 }
-            } else {
-                let Some(phrase) = &live.job.phrase else {
-                    continue;
-                };
-                preview.draw_phrase(device, queue, encoder, live.job.size, phrase, Some(beats));
+                Draws::Phrase(phrase) => {
+                    preview.draw_phrase(device, queue, encoder, live.job.size, phrase, Some(beats));
+                }
+                Draws::Field | Draws::Generated(..) => continue,
             }
             if live.registered != Some(preview.generation())
                 && let Some(t) = preview.texture()
@@ -1634,7 +1651,7 @@ impl<L: SkinLoad> Stills<L> {
         let Some(job) = self.queue.next() else {
             return Vec::new();
         };
-        if let Some(g) = job.generated {
+        if let Draws::Generated(look, palette) = job.draws {
             // Its music first (or none to be had).
             let Some(music) = self.music() else {
                 return Vec::new();
@@ -1645,6 +1662,7 @@ impl<L: SkinLoad> Stills<L> {
                 .generative
                 .get_or_insert_with(|| GenerativePipeline::new(device, queue));
             let t = music.as_ref().map_or(0.0, |m| m.moment);
+            let g = (look, palette);
             draw_generated(pipeline, device, queue, &target, g, music.as_deref(), t);
             return self.queue.done(target);
         }
@@ -1657,8 +1675,8 @@ impl<L: SkinLoad> Stills<L> {
             return Vec::new();
         }
         show_options(preview, &job.options);
-        match (&job.scene, &job.phrase) {
-            (Some(scene), _) => {
+        match &job.draws {
+            Draws::Scene(scene) => {
                 // This still's own picture alone: what the preview's last
                 // one set for its scene (a room's chat, a stage, a hand)
                 // let go (round ES; a phrase and the field let it go
@@ -1689,10 +1707,11 @@ impl<L: SkinLoad> Stills<L> {
                     return Vec::new();
                 }
             }
-            (None, Some(phrase)) => {
+            Draws::Phrase(phrase) => {
                 preview.draw_phrase(device, queue, encoder, job.size, phrase, None)
             }
-            (None, None) => {
+            Draws::Generated(..) => unreachable!("drawn by the generative pass above"),
+            Draws::Field => {
                 preview.seek(STILL_SECONDS);
                 // The host's time held: the demo stays where it was sought.
                 preview.draw(device, queue, encoder, job.size, 0.0);
@@ -2087,10 +2106,8 @@ mod tests {
                         ..Settings::default()
                     },
                     size: [100, 120],
-                    phrase: None,
+                    subject: Subject::Field,
                     live: false,
-                    generated: false,
-                    scene: None,
                     beside: None,
                 })
                 .collect(),
@@ -2190,8 +2207,8 @@ mod tests {
         };
         let mut q: Queue<u32> = Queue::default();
         let mut w = wanted(&[None, None, None]);
-        w.stills[1].phrase = Some(phrase(1.0));
-        w.stills[2].phrase = Some(phrase(0.2));
+        w.stills[1].subject = Subject::Phrase(phrase(1.0));
+        w.stills[2].subject = Subject::Phrase(phrase(0.2));
         q.want(&w);
         // Three different pictures, though their settings are the same.
         assert_eq!(q.done(1).len(), 1);
@@ -2200,7 +2217,7 @@ mod tests {
         assert!(!q.pending());
         // The same phrase in another skin is drawn again.
         let mut other = wanted(&[Some("bundled:Delta")]);
-        other.stills[0].phrase = Some(phrase(1.0));
+        other.stills[0].subject = Subject::Phrase(phrase(1.0));
         assert!(q.want(&other).is_empty());
         assert!(q.pending());
     }
@@ -2234,7 +2251,7 @@ mod tests {
         let delta = w.stills[1].clone();
         w.stills[0].beside = Some(Box::new(delta));
         w.stills.remove(1);
-        w.stills[1].phrase = Some(ddi_engine::demo::Phrase {
+        w.stills[1].subject = Subject::Phrase(ddi_engine::demo::Phrase {
             notes: Vec::new(),
             lane: 0.25,
             receptors: 0.1,
@@ -2269,7 +2286,7 @@ mod tests {
         let owner = Rc::new(());
         let mut w = wanted(&[None, None]);
         w.owner = Rc::downgrade(&owner);
-        w.stills[0].phrase = Some(ddi_engine::demo::Phrase {
+        w.stills[0].subject = Subject::Phrase(ddi_engine::demo::Phrase {
             notes: Vec::new(),
             lane: 0.25,
             receptors: 0.1,
@@ -2301,7 +2318,7 @@ mod tests {
         let ask = || {
             let mut w = wanted(&[None]);
             w.owner = Rc::downgrade(&owner);
-            w.stills[0].phrase = Some(ddi_engine::demo::Phrase {
+            w.stills[0].subject = Subject::Phrase(ddi_engine::demo::Phrase {
                 notes: Vec::new(),
                 lane: 0.25,
                 receptors: 0.1,
@@ -2344,10 +2361,8 @@ mod tests {
                 source: source.into(),
                 settings,
                 size: [160, 90],
-                phrase: None,
+                subject: Subject::Scene(Box::new(scene)),
                 live: false,
-                generated: false,
-                scene: Some(scene),
                 beside: None,
             }
         };
@@ -2437,7 +2452,7 @@ mod tests {
         use ddi_ui::state::settings::GeneratedBackground;
         let mut w = wanted(&[None, None, None]);
         for (i, s) in w.stills.iter_mut().enumerate() {
-            s.generated = true;
+            s.subject = Subject::Generated;
             s.settings.generated_background = [
                 GeneratedBackground::Bars,
                 GeneratedBackground::Rain,

@@ -1006,8 +1006,8 @@ mod tests {
             _ => panic!("a still"),
         };
         let (off, on) = (side(false), side(true));
-        assert_eq!(off.scene, on.scene);
-        let scene = on.scene.clone().unwrap();
+        assert_eq!(off.subject.scene(), on.subject.scene());
+        let scene = on.subject.scene().cloned().unwrap();
         assert_eq!(scene.part, Some(DEBUG_PART));
         assert_eq!(scene.framing, Framing::Screen);
         assert!(off.over.is_none() && on.over.is_some());
@@ -1294,11 +1294,11 @@ mod tests {
             Some(Picture::Still(p)) => format!(
                 "{:?}|{:?}|{:?}|{}|{}|{}|{}|{}\n",
                 p.settings,
-                p.scene,
-                p.phrase,
+                p.subject.scene(),
+                p.subject.phrase(),
                 p.over.is_some(),
                 p.over_live.is_some(),
-                p.generated,
+                p.subject.is_generated(),
                 p.moves,
                 p.beside.map_or(String::new(), |b| described(Some(Picture::Still(b)))),
             ),
