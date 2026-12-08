@@ -244,6 +244,35 @@ fn a_live_tile_that_loses_its_chat_shows_none() {
     assert_eq!(changed, 0, "the chat it had drawn behind its play");
 }
 
+/// A live tile asked again for a picture that is no scene (a phrase, the
+/// field, a generated background) keeps no chat either (round DP, item
+/// 23): one rule, a tile that shows no chat keeps none, whatever it shows
+/// instead; asked for the chat again, it starts a fresh one. Before, the
+/// chat stayed on the tile, unseen, until a scene without one came.
+#[test]
+fn a_live_tile_that_shows_no_scene_keeps_no_chat() {
+    common::indexes();
+    let Some(adapter) = common::gpu::adapter_or_skip() else {
+        return;
+    };
+    let (device, queue) = gpu::device(&adapter).unwrap();
+    ddi_shell::picture_emotes::install(Box::new(ddi_desktop::chat::PictureIo::default()));
+    let with_chat = || chat_still("es/live-phrase", [640, 360], true);
+    let phrase = || {
+        let mut still = with_chat();
+        still.subject = Subject::Phrase(ddi_ui::screens::options_choosers::travel(4, [640.0, 360.0]));
+        still
+    };
+    let mut rig = Rig::new();
+    rig.draw(&device, &queue, vec![with_chat()]);
+    assert_eq!(rig.stills.live_chats(), 1, "the chat tile's chat");
+    rig.draw(&device, &queue, vec![phrase()]);
+    assert_eq!(rig.stills.live(), 1, "the same tile, now a phrase");
+    assert_eq!(rig.stills.live_chats(), 0, "a phrase's tile keeps no chat");
+    rig.draw(&device, &queue, vec![with_chat()]);
+    assert_eq!(rig.stills.live_chats(), 1, "the chat again, a fresh one");
+}
+
 /// A live Battle tile (Twitch chat in rooms' stage) keeps its opponents'
 /// play (efficiency round S5B, finding 1): made once as it starts, not
 /// again for each of its frames (before, one a frame).

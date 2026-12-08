@@ -1283,6 +1283,11 @@ impl<L: SkinLoad> Stills<L> {
         self.live.len()
     }
 
+    /// How many live tiles keep a chat (what a test counts).
+    pub fn live_chats(&self) -> usize {
+        self.live.iter().filter(|l| l.chat.is_some()).count()
+    }
+
     /// How many of its previews hold a skin (its stills', the live
     /// tiles', the spares'): each its own copy of the skin's textures.
     pub fn skins_held(&self) -> usize {
@@ -1492,6 +1497,12 @@ impl<L: SkinLoad> Stills<L> {
         // PX-A's scenes, two or four live tiles a chooser).
         let mut readying = false;
         for live in &mut self.live {
+            // A tile that shows no chat keeps none, whatever it shows now
+            // (a scene without one, a phrase, a generated background, the
+            // field): its chat let go at once, a later one begun afresh.
+            if live.job.chat.is_none() {
+                live.chat = None;
+            }
             if let Draws::Generated(look, palette) = live.job.draws {
                 // Drawn once its music is in (or given up), from its
                 // still's moment on.
@@ -1583,9 +1594,9 @@ impl<L: SkinLoad> Stills<L> {
                                 *since = Some(if clock - first < CHAT_TOGETHER { first } else { clock });
                                 *chat = Some(crate::chat_scene::SceneChat::new(config.clone(), *reduced));
                             }
-                            // Its job shows no chat (any more): none kept to
-                            // draw behind its play.
-                            (None, _) => *chat = None,
+                            // Its job shows no chat: none kept (let go
+                            // above, whatever the tile shows).
+                            (None, _) => {}
                         }
                         let at = clock - since.unwrap_or(clock);
                         { chat }.as_mut().map(|c| (c, Some(at)))
