@@ -275,23 +275,46 @@ pub fn pump_game(layout: &str, derivation: Option<&Derivation>) -> bool {
     }
 }
 
+// Charts looked at to find which versions a song has, counted in tests:
+// the work `Song::add_chart_versions` does apart from converting.
+#[cfg(test)]
+thread_local! {
+    static LOOKED_AT: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+}
+
+fn looked_at(_charts: usize) {
+    #[cfg(test)]
+    LOOKED_AT.with(|n| n.set(n.get() + _charts));
+}
+
 impl Song {
-    fn has_version(&self, source: usize, kind: Kind) -> bool {
-        self.charts.iter().any(|c| {
-            c.derivation
-                .as_ref()
-                .is_some_and(|d| d.source() == source && d.kind() == kind)
-        })
+    /// Which of the song's charts have a version of `kind` already, by
+    /// index: each chart looked at once, so that a song of many charts
+    /// costs as many steps, not their square (a version naming a chart
+    /// past the song's names none of them).
+    fn with_version(&self, kind: Kind) -> Vec<bool> {
+        looked_at(self.charts.len());
+        let mut has = vec![false; self.charts.len()];
+        for d in self.charts.iter().filter_map(|c| c.derivation.as_ref()) {
+            if d.kind() == kind
+                && let Some(h) = has.get_mut(d.source())
+            {
+                *h = true;
+            }
+        }
+        has
     }
 
     /// Whether every eligible original already has its generated versions.
     /// Empty or invalid conversions need no version. This only reads notes;
     /// it never allocates another chart or changes their order or identity.
     pub fn chart_variants_current(&self) -> bool {
+        let has = KINDS.map(|kind| self.with_version(kind));
         self.charts.iter().enumerate().all(|(source, chart)| {
             KINDS
                 .iter()
-                .all(|&kind| self.has_version(source, kind) || conversion(chart, kind).is_none())
+                .zip(&has)
+                .all(|(&kind, has)| has[source] || conversion(chart, kind).is_none())
         })
     }
 
@@ -300,11 +323,12 @@ impl Song {
     /// chart URLs, stored plays and replays stable.
     pub fn add_chart_versions(&mut self) {
         for kind in KINDS {
+            let has = self.with_version(kind);
             let converted: Vec<_> = self
                 .charts
                 .iter()
                 .enumerate()
-                .filter(|&(i, _)| !self.has_version(i, kind))
+                .filter(|&(i, _)| !has[i])
                 .filter_map(|(i, chart)| convert(chart, i, kind))
                 .collect();
             self.charts.extend(converted);
@@ -732,5 +756,165 @@ mod tests {
         let first = song.clone();
         song.add_chart_versions();
         assert_eq!(song, first);
+    }
+
+    /// A song of `n` charts, every layout a version is made from and one
+    /// none is, some charts empty, some with a lane past their layout's
+    /// (no version of those), in an order drawn from `seed`.
+    fn many_charts(n: usize, seed: u64) -> Song {
+        let layouts = [
+            ("dance-single", "1000"),
+            ("pump-single", "10100"),
+            ("pump-single", "00100"),
+            ("pump-halfdouble", "010010"),
+            ("pump-double", "1000000001"),
+            ("dance-double", "10000001"),
+            ("pump-single", "00000"),
+        ];
+        let mut text = String::from("#TITLE:Many;#OFFSET:0;#BPMS:0=120;\n");
+        let mut x = seed | 1;
+        for _ in 0..n {
+            x ^= x << 13;
+            x ^= x >> 7;
+            x ^= x << 17;
+            let (layout, row) = layouts[(x % layouts.len() as u64) as usize];
+            text.push_str(&format!(
+                "#NOTES:{layout}::Hard:{}::{row}\n0000\n0000\n0000\n;\n",
+                1 + x % 19
+            ));
+        }
+        let mut song = crate::formats::sm::parse_simfile(&text, "sm").unwrap();
+        for (i, chart) in song.charts.iter_mut().enumerate() {
+            if let Some(note) = chart.notes.first_mut().filter(|_| i % 11 == 5) {
+                note.lane = 200;
+            }
+        }
+        let mut x = seed | 1;
+        for k in 0..n / 7 {
+            x ^= x << 13;
+            x ^= x >> 7;
+            x ^= x << 17;
+            let mut keys = make_song(
+                ["5", "7", "9A", "9B"][(x % 4) as usize],
+                "|left_data=60|space_data=90|right_data=120|",
+            )
+            .charts
+            .remove(0);
+            keys.timing = None;
+            let at = (x as usize / 4) % (song.charts.len() + 1);
+            song.charts.insert(at.min(k * 7), keys);
+        }
+        song
+    }
+
+    /// [`Song::add_chart_versions`] as it was before it was made linear
+    /// (`has_version` scanning every chart for each chart and kind): the
+    /// oracle the linear one is held to.
+    fn add_chart_versions_before(song: &mut Song) {
+        for kind in KINDS {
+            let converted: Vec<_> = song
+                .charts
+                .iter()
+                .enumerate()
+                .filter(|&(i, _)| {
+                    !song.charts.iter().any(|c| {
+                        c.derivation
+                            .as_ref()
+                            .is_some_and(|d| d.source() == i && d.kind() == kind)
+                    })
+                })
+                .filter_map(|(i, chart)| convert(chart, i, kind))
+                .collect();
+            song.charts.extend(converted);
+        }
+    }
+
+    fn looked_at_while(f: impl FnOnce()) -> usize {
+        LOOKED_AT.with(|n| n.set(0));
+        f();
+        LOOKED_AT.with(std::cell::Cell::get)
+    }
+
+    #[test]
+    fn versions_are_found_in_work_linear_in_the_charts() {
+        // A shared simfile may hold many thousands of tiny charts within
+        // its bytes: finding which versions a song has looks at each chart
+        // a bounded number of times, not once for every other chart.
+        for n in [10usize, 100, 1_000, 4_000] {
+            let mut song = many_charts(n, 7);
+            let charts = song.charts.len();
+            let work = looked_at_while(|| song.add_chart_versions());
+            assert!(
+                work <= 2 * KINDS.len() * song.charts.len(),
+                "{n} charts ({charts} originals, {} after): {work} looked at",
+                song.charts.len()
+            );
+            let made = song.clone();
+            let work = looked_at_while(|| assert!(song.chart_variants_current()));
+            assert!(work <= 2 * KINDS.len() * song.charts.len(), "{work}");
+            let work = looked_at_while(|| song.add_chart_versions());
+            assert!(work <= 2 * KINDS.len() * song.charts.len(), "{work}");
+            assert_eq!(song, made);
+        }
+    }
+
+    #[test]
+    fn versions_are_those_made_before_they_were_linear() {
+        let mut cases: Vec<Song> = (0..24u64)
+            .map(|seed| many_charts(1 + (seed as usize * 5) % 60, seed))
+            .collect();
+        // Songs part-way: some versions made already (stored before a
+        // later kind came), or a version naming a chart past the song's.
+        for seed in 0..12u64 {
+            let mut song = many_charts(30, 100 + seed);
+            let kind = KINDS[(seed % 4) as usize];
+            let made: Vec<_> = song
+                .charts
+                .iter()
+                .enumerate()
+                .filter(|(i, _)| !(*i as u64 + seed).is_multiple_of(3))
+                .filter_map(|(i, c)| convert(c, i, kind))
+                .collect();
+            song.charts.extend(made);
+            if seed % 2 == 0 {
+                let mut stray = song.charts[0].clone();
+                stray.derivation = Some(kind.derivation(10_000));
+                song.charts.push(stray);
+            }
+            cases.push(song);
+        }
+        for dir in [
+            "beatucada",
+            "into-my-dream",
+            "some-things-must",
+            "sweeteners",
+        ] {
+            let folder = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+                .join("../../assets/songs")
+                .join(dir);
+            for file in std::fs::read_dir(&folder).unwrap() {
+                let path = file.unwrap().path();
+                let ext = path.extension().and_then(|e| e.to_str()).unwrap_or("");
+                if matches!(ext, "sm" | "ssc") {
+                    let text = std::fs::read_to_string(&path).unwrap();
+                    cases.push(crate::formats::sm::parse_simfile(&text, ext).unwrap());
+                }
+            }
+        }
+        assert!(cases.len() > 36);
+        for song in cases {
+            let mut before = song.clone();
+            add_chart_versions_before(&mut before);
+            let mut now = song.clone();
+            now.add_chart_versions();
+            assert_eq!(now, before);
+            for c in 0..now.charts.len() {
+                assert_eq!(now.chart_digest(c), before.chart_digest(c));
+            }
+            // And again, on a song with its versions.
+            add_chart_versions_before(&mut before);
+            now.add_chart_versions();
+            assert_eq!(now, before);
+        }
     }
 }
