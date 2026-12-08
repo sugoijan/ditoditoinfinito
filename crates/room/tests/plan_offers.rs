@@ -8,7 +8,7 @@
 
 mod common;
 
-use common::plan_under;
+use common::{plan_of, plan_under};
 use ddi_room::attacks::ATTACKS;
 use ddi_room::fake::{FakeServer, FakeSocket, SharedFake};
 use ddi_room::live::plan::{BattlePlan, PLAN_OFFERS, seed_for};
@@ -529,4 +529,44 @@ fn the_room_takes_offers_only_from_those_who_may_offer() {
     assert!(!state.may_offer_plan(r.id("olive"), STAGE, opened.after(PLAN_OFFERS.wait_ms)));
     assert!(state.may_offer_plan(r.id("wes"), STAGE, opened.after(PLAN_OFFERS.wait_ms)));
     assert!(state.may_offer_plan(ParticipantId(1), STAGE, opened));
+}
+
+/// The room takes a plan by the shocks its stage is played under, as the
+/// planner and the devices make it (`RoomState::stage_rules`, round R3M):
+/// a stage of the match running while the next match's draft says
+/// another number, and the two states where reading the match running
+/// whatever the phase differed (a stage still in the match after it went
+/// back to the lobby; a stage listed, not yet in the match, outside it),
+/// which no command reaches today but a state may hold.
+#[test]
+fn a_plan_is_taken_by_the_shocks_its_stage_is_played_under() {
+    let mut r = room(&[("ana", Joins::Play)]);
+    let mut next = r.state().next.rules.clone();
+    next.shocks = ddi_room::ShocksPerAttack::Eight;
+    r.devices[0].send(Command::SaveNextRules { rules: next });
+    r.run(500);
+    let state = r.state();
+    let running = state.current.as_ref().unwrap().rules_for(STAGE).shocks;
+    assert_ne!(running, state.next.rules.shocks, "the draft differs from the match");
+    let seed = seed_for(&RoomId::new(ROOM), STAGE, &content().chart);
+    let check = |state: &RoomState, what: &str| {
+        let want = state.stage_rules(STAGE).shocks.count();
+        for shocks in [2, 4, 6, 8] {
+            let plan = plan_of(ATTACKS.id, 20, seed, shocks, |j| j % 2 == 0).with_at_once(Some(3));
+            let mut live = ddi_room::live::LiveServer::new(ddi_room::live::LIVE_V2);
+            let now = state.window_opened(STAGE).unwrap_or(Millis(0));
+            let out = live.receive(state, ParticipantId(1), ClientLive::OfferPlan { stage: STAGE, plan: Box::new(plan) }, now);
+            assert_eq!(!out.commands.is_empty(), shocks == want, "{what}: a plan of {shocks} shocks, the stage's {want}: {:?}", out.reply);
+        }
+    };
+    check(&state, "the match running");
+    let mut lobby = state.clone();
+    lobby.phase = Phase::Lobby;
+    check(&lobby, "back in the lobby");
+    let mut listed = state.clone();
+    let m = listed.current.as_mut().unwrap();
+    let at = m.stage_index(STAGE).unwrap();
+    let stage = m.stages.remove(at);
+    listed.playlist.push(stage);
+    check(&listed, "listed outside the lobby");
 }

@@ -197,7 +197,7 @@ pub struct LiveSnapshot {
 /// own, the stage's seed (round RFa: a plan of another seed is not the
 /// stage's; every other device's digest would differ, and they would sit
 /// it out), rules and classes this build knows, and as many shocks an
-/// attack as the stage's rules say (a match running, or the next one's).
+/// attack as the stage's rules say ([`RoomState::stage_rules`]).
 fn takes(room: &RoomState, stage: StageId, plan: &BattlePlan) -> Result<(), PlanProblem> {
     plan.check()?;
     let content = room
@@ -210,11 +210,9 @@ fn takes(room: &RoomState, stage: StageId, plan: &BattlePlan) -> Result<(), Plan
     if plan.rules().is_none() || power_classes(&plan.classes).is_none() {
         return Err(PlanProblem::UnknownVersion);
     }
-    let shocks = room
-        .current
-        .as_ref()
-        .filter(|m| m.stage(stage).is_some())
-        .map_or_else(|| room.next.rules.shocks, |m| m.rules_for(stage).shocks);
+    // The rules the stage is played under, read as the planner and every
+    // device read them for its plan (`RoomState::stage_of`).
+    let shocks = room.stage_rules(stage).shocks;
     if plan.shock_count() != shocks.count() {
         return Err(PlanProblem::Shocks);
     }
