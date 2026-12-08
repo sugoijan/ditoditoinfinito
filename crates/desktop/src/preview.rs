@@ -202,10 +202,7 @@ impl Player {
         scene: Option<ddi_ui::state::sound_preview::Scene>,
         levels: ddi_ui::state::sound_preview::Levels,
         song: Option<PreviewSong>,
-        line: Option<(
-            crate::library::announcers::DiskAnnouncer,
-            ddi_library::path::RelPathBuf,
-        )>,
+        line: Option<(crate::library::announcers::DiskAnnouncer, LineAsk)>,
     ) -> bool {
         if let Some(mut m) = self.mix.take() {
             m.stop(&mut self.audio);
@@ -227,8 +224,13 @@ impl Player {
                 song.target,
             )
         });
-        let line = line.map(|(a, sound)| {
+        let line = line.map(|(a, ask)| {
             crate::os::background("ddi-announcer", None, move || {
+                let sound = match ask {
+                    LineAsk::Sound(sound) => sound,
+                    LineAsk::Chosen { values, lang, pick } => resolve_line(&a, &values, &lang, pick, ddi_library::announcer::script::Hold::Own)
+                        .ok_or_else(|| "no line for these choices".to_string())?,
+                };
                 a.reader().and_then(|r| {
                     let bytes = r.read(&a.name_in_reader(&sound))?;
                     crate::audio::decoder::sound(bytes, sound.extension(), Default::default(), rate)
@@ -641,6 +643,44 @@ impl Player {
     }
 }
 
+/// A preview's line: one of an announcer's sounds, or the one its
+/// choices pick ([`resolve_line`]), picked on the line's own thread with
+/// its decode, so that a pack's script never runs on the window's (a
+/// dial opened, a parameter's tile focused).
+pub enum LineAsk {
+    Sound(ddi_library::path::RelPathBuf),
+    Chosen {
+        values: ddi_ui::state::settings::Values,
+        lang: String,
+        pick: usize,
+    },
+}
+
+thread_local! {
+    static RESOLVED_HERE: std::cell::Cell<u64> = const { std::cell::Cell::new(0) };
+}
+
+/// TESTS ONLY: how many preview lines this thread picked by resolving an
+/// announcer's choices ([`resolve_line`]): the window's thread picks none.
+pub fn resolved_on_this_thread() -> u64 {
+    RESOLVED_HERE.get()
+}
+
+/// The line of announcer `a` its choices `values` pick for language
+/// `lang` (the `pick`th sample), its pack's script holding this thread as
+/// `hold` says.
+pub fn resolve_line(
+    a: &crate::library::announcers::DiskAnnouncer,
+    values: &ddi_ui::state::settings::Values,
+    lang: &str,
+    pick: usize,
+    hold: ddi_library::announcer::script::Hold,
+) -> Option<ddi_library::path::RelPathBuf> {
+    RESOLVED_HERE.set(RESOLVED_HERE.get() + 1);
+    let (kept, _) = a.kept.resolve_holding(values, lang, hold);
+    kept.sample(pick).map(|s| s.to_rel_path_buf())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -706,7 +746,7 @@ mod tests {
             voice: 0.25,
         };
         let song = PreviewSong::bundled("sweeteners");
-        assert!(p.preview(Some(mix()), levels, song, Some((a, line))));
+        assert!(p.preview(Some(mix()), levels, song, Some((a, LineAsk::Sound(line)))));
         let until = Instant::now() + Duration::from_secs(30);
         while p.heard().is_none() && Instant::now() < until {
             p.tick();

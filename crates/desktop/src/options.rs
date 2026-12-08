@@ -545,7 +545,8 @@ fn sample_song() -> Option<String> {
 
 impl Desktop {
     /// A line of announcer `key` (`Kept::sample`, as the player's choices
-    /// have it, its language) and the announcer that says it.
+    /// have it, its language) and the announcer that says it: picked
+    /// here, as a press chooses the announcer (once a press).
     fn line_of(
         &self,
         key: &str,
@@ -554,45 +555,57 @@ impl Desktop {
         ddi_library::path::RelPathBuf,
     )> {
         let values = self.0.model.borrow().settings.announcer_params(key);
-        self.line_with(key, &values)
+        let found = self.0.found.borrow();
+        let a = found.iter().find(|a| a.key() == key)?;
+        let line = crate::preview::resolve_line(
+            a,
+            &values,
+            ddi_l10n::current().tag,
+            pick(),
+            ddi_library::announcer::script::Hold::Short,
+        )?;
+        Some((a.clone(), line))
     }
 
-    /// A line of announcer `key` as `values` resolve it (an announcer's
-    /// parameter's tile, round LR: that value set, nothing stored).
+    /// The line of announcer `key` as `values` will pick it (an
+    /// announcer's parameter's tile, round LR: that value set, nothing
+    /// stored), picked on the preview's line thread.
     fn line_with(
         &self,
         key: &str,
         values: &ddi_ui::state::settings::Values,
-    ) -> Option<(
-        crate::library::announcers::DiskAnnouncer,
-        ddi_library::path::RelPathBuf,
-    )> {
+    ) -> Option<(crate::library::announcers::DiskAnnouncer, crate::preview::LineAsk)> {
         let found = self.0.found.borrow();
         let a = found.iter().find(|a| a.key() == key)?;
-        let pick = std::time::SystemTime::now()
-            .duration_since(std::time::UNIX_EPOCH)
-            .map_or(0, |d| d.subsec_nanos() as usize);
-        let kept = a.kept.resolve(values, ddi_l10n::current().tag);
-        let line = kept.sample(pick)?.to_rel_path_buf();
-        Some((a.clone(), line))
+        let ask = crate::preview::LineAsk::Chosen {
+            values: values.clone(),
+            lang: ddi_l10n::current().tag.to_string(),
+            pick: pick(),
+        };
+        Some((a.clone(), ask))
     }
 
-    /// A line of the announcer chosen, where one is, as `voice` resolves
+    /// A line of the announcer chosen, where one is, as `voice` will pick
     /// it (a scene's [`Scene::voice`](ddi_ui::state::sound_preview::Scene)),
     /// else as the player's choices do.
     fn line(
         &self,
         voice: Option<&ddi_ui::state::settings::Values>,
-    ) -> Option<(
-        crate::library::announcers::DiskAnnouncer,
-        ddi_library::path::RelPathBuf,
-    )> {
+    ) -> Option<(crate::library::announcers::DiskAnnouncer, crate::preview::LineAsk)> {
         let key = self.0.model.borrow().settings.announcer.clone()?;
-        match voice {
-            Some(values) => self.line_with(&key, values),
-            None => self.line_of(&key),
-        }
+        let values = match voice {
+            Some(values) => values.clone(),
+            None => self.0.model.borrow().settings.announcer_params(&key),
+        };
+        self.line_with(&key, &values)
     }
+}
+
+/// Which of a line's sounds is said (the clock's nanoseconds: any).
+fn pick() -> usize {
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_or(0, |d| d.subsec_nanos() as usize)
 }
 
 impl OptionsPlatform for Desktop {

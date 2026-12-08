@@ -284,6 +284,32 @@ fn a_volume_dial_closed_from_outside_puts_the_volume_back() {
     assert_eq!(Settings::load().volume, 1.0, "nothing stored");
 }
 
+/// A preview's line (a volume's dial, an announcer parameter's tile)
+/// picked by resolving the announcer's choices off the window's thread
+/// (review 3, settings-sound-motion F4: a pack's script never run in a
+/// key's handler), and still said.
+#[test]
+fn a_previews_line_is_picked_off_the_window_thread() {
+    common::indexes();
+    let Some(adapter) = common::gpu::adapter_or_skip() else {
+        return;
+    };
+    let (device, queue) = gpu::device(&adapter).unwrap();
+    let mut gpu = Gpu::new(device, queue, FORMAT);
+    assert!(ddi_l10n::set_language("en"));
+    store(Level::Basic, "en", 1.0);
+    let (mut w, player) = window(&mut gpu, [1280, 720]);
+    listed(&mut gpu, &mut w);
+    open_section(&mut gpu, &mut w, "Sound");
+    to_row(&mut gpu, &mut w, "announcer_volume");
+    let before = ddi_desktop::preview::resolved_on_this_thread();
+    w.key(&mut gpu, "Enter", "Enter");
+    w.open_drawn(&mut gpu);
+    heard_in(&mut gpu, &mut w, &player);
+    assert_eq!(ddi_desktop::preview::resolved_on_this_thread(), before, "resolved on the window's thread");
+    close(&mut gpu, &mut w);
+}
+
 /// Assist clap's and Mine sound's tiles (round PX-D): the focused tile
 /// plays its scene (the sample song's music from where the scene's bar
 /// is, and on the On tile the game's clap or mine sound at the seconds
