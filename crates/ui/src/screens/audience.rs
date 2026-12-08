@@ -563,11 +563,8 @@ fn rows_charted(
                 .unwrap_or_default();
             PlayerRow {
                 name: player_name(v, p.id),
-                badge: false,
-                sub: String::new(),
                 level,
                 state: status.clone(),
-                me: false,
                 ready: level.is_some(),
                 cpu: level.is_some(),
                 plays: !p.out_for_match,
@@ -580,18 +577,13 @@ fn rows_charted(
                 } else {
                     RowTone::Plain
                 },
-                policy: String::new(),
                 chart: if p.out_for_match { None } else { chart_of(p.id) },
-                id: None,
-                manage: false,
-                kick: false,
-                marks: Default::default(),
-                bot: false,
                 icon: if p.out_for_match {
                     super::room::StateIcon::Out
                 } else {
                     super::room::StateIcon::Idle
                 },
+                ..PlayerRow::default()
             }
         })
         .collect();
