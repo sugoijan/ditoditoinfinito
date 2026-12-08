@@ -28,7 +28,7 @@ use crate::opponents::{self, Fields, Flashes, Locks, Memo, OwnOut, ScoreShown, S
 use crate::rivals::{Ladder, Rivals, Standing};
 
 /// A picture's logical pixel: its height over a 720 px screen's.
-const SCREEN_TALL: f32 = 720.0;
+pub(crate) const SCREEN_TALL: f32 = 720.0;
 
 /// What a scene's stage shows at a moment ([`stage`]): what the renderer
 /// draws (the miniatures, the bar, the lines under the miniatures) and
@@ -51,10 +51,27 @@ pub struct Staged {
 
 /// The opponents' life, score (as a share of the most) and combo by
 /// seat: a field of a stage some way in, a few struggling.
-const LIFE: [f32; 12] = [0.82, 0.55, 0.94, 0.38, 0.7, 0.62, 0.88, 0.47, 0.76, 0.3, 0.66, 0.9];
-const COMBO: [u32; 12] = [42, 7, 118, 0, 23, 64, 3, 90, 31, 2, 15, 77];
+pub(crate) const LIFE: [f32; 12] = [0.82, 0.55, 0.94, 0.38, 0.7, 0.62, 0.88, 0.47, 0.76, 0.3, 0.66, 0.9];
+pub(crate) const COMBO: [u32; 12] = [42, 7, 118, 0, 23, 64, 3, 90, 31, 2, 15, 77];
 /// Their attack power, where the stage has attacks.
 const POWER: [f32; 12] = [0.4, 0.15, 0.8, 0.05, 0.55, 0.3, 1.0, 0.2, 0.65, 0.1, 0.35, 0.7];
+
+/// An opponent's field's frame made from a play's `f`: mirrored where
+/// `mirror` (every other seat, so that they differ), at `life` and
+/// `combo`, with no judgment's word.
+pub(crate) fn seat_frame(mut f: Frame, mirror: bool, life: f32, combo: u32) -> Frame {
+    if mirror {
+        let last = f.lanes.saturating_sub(1);
+        for note in &mut f.notes {
+            note.lane = last - note.lane.min(last);
+        }
+        f.receptors.reverse();
+    }
+    f.life = life;
+    f.combo = combo;
+    f.judgement = None;
+    f
+}
 
 /// Seconds at `tick` of a scene at `bpm` (its tempo is constant).
 fn seconds(tick: i64, bpm: f64) -> f64 {
@@ -157,20 +174,11 @@ pub fn stage(
                 .map(|s| (song + len * (0.13 + 0.618_034 * s.seat as f64)).rem_euclid(len))
                 .collect();
             let frames = play.moments(&times);
-            for (slot, mut mf) in f.slots.iter().zip(frames) {
+            for (slot, mf) in f.slots.iter().zip(frames) {
                 let Some(v) = views.get(slot.seat) else {
                     continue;
                 };
-                if slot.seat % 2 == 1 {
-                    let last = mf.lanes.saturating_sub(1);
-                    for note in &mut mf.notes {
-                        note.lane = last - note.lane.min(last);
-                    }
-                    mf.receptors.reverse();
-                }
-                mf.life = v.life;
-                mf.combo = v.combo;
-                mf.judgement = None;
+                let mut mf = seat_frame(mf, slot.seat % 2 == 1, v.life, v.combo);
                 mf.visible_range = f.range;
                 // Only the notes in the field's own height, faded at its
                 // ends, as a stream's field draws them (`FieldFeed::frame`).

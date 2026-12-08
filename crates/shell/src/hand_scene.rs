@@ -345,9 +345,10 @@ impl HandDraw {
     }
 }
 
-/// The logical pixels of a play screen this tall a picture stands for
-/// (its HUD's and the hand frame's margins are a screen's).
-const SCREEN_TALL: f32 = 720.0;
+// The logical pixels of a play screen this tall a picture stands for
+// (its HUD's and the hand frame's margins are a screen's): a Battle
+// stage's.
+use crate::battle_scene::SCREEN_TALL;
 
 /// Where `place` puts the hand in a picture `size` pixels: the settings'
 /// `frame` on a screen of the picture's shape, or behind the field
@@ -388,24 +389,14 @@ pub fn miniatures(
     else {
         return Vec::new();
     };
-    const LIFE: [f32; 8] = [0.82, 0.55, 0.94, 0.38, 0.7, 0.62, 0.88, 0.47];
-    const COMBO: [u32; 8] = [42, 7, 118, 0, 23, 64, 3, 90];
+    // A Battle stage's seats' life and combo, the first eight in turn.
+    let (life, combo) = (crate::battle_scene::LIFE, crate::battle_scene::COMBO);
     fields
         .slots
         .iter()
         .enumerate()
         .map(|(i, slot)| {
-            let mut f = frame.clone();
-            if i % 2 == 1 {
-                let last = f.lanes.saturating_sub(1);
-                for note in &mut f.notes {
-                    note.lane = last - note.lane.min(last);
-                }
-                f.receptors.reverse();
-            }
-            f.life = LIFE[i % LIFE.len()];
-            f.combo = COMBO[i % COMBO.len()];
-            f.judgement = None;
+            let f = crate::battle_scene::seat_frame(frame.clone(), i % 2 == 1, life[i % 8], combo[i % 8]);
             ddi_render::scene::Miniature {
                 frame: f,
                 geometry: slot.field,
