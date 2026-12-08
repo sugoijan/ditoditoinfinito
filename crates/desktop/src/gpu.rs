@@ -129,10 +129,6 @@ pub struct Gpu {
     /// the requests for them until the next frame (merged as the web's).
     pub chooser: ddi_shell::stills::Stills<crate::field_preview::Load>,
     stills_asked: ddi_ui::screens::chooser::StillsInbox,
-    /// The chooser's generated tiles wait for their music.
-    music_wanted: bool,
-    /// The scenes' backdrops wait for their song's picture.
-    picture_wanted: bool,
     /// The menus' fonts, while their thread reads them (`crate::fonts`).
     fonts_coming: Option<std::sync::mpsc::Receiver<CosmicRasterizer>>,
     /// A frame was drawn with the menus' fonts.
@@ -231,6 +227,12 @@ impl Gpu {
         // taken when a lyric first asks, long after.
         let rx = crate::fonts::lyrics().unwrap_or_else(read_text);
         chooser.set_text(text_maker(rx, read_text));
+        // The Generated background's tiles' music and the scenes' song
+        // picture, made once a run on threads (`crate::chooser_music`).
+        chooser.set_sources(ddi_shell::stills::Sources {
+            music: Box::new(crate::chooser_music::music),
+            picture: Box::new(crate::chooser_music::picture),
+        });
         Gpu {
             device,
             queue,
@@ -244,8 +246,6 @@ impl Gpu {
             stills: Default::default(),
             chooser,
             stills_asked: Default::default(),
-            music_wanted: false,
-            picture_wanted: false,
             fonts_coming,
             fonts_drawn: false,
             asked: 0,
@@ -336,23 +336,6 @@ impl Gpu {
         for (source, texture) in drawn {
             self.painter
                 .set_external_image(&self.device, &source, Some(&texture));
-        }
-        // The Generated background's tiles' music, made once a run on a
-        // thread (`crate::chooser_music`), handed over once in.
-        self.music_wanted |= self.chooser.wants_music();
-        if self.music_wanted
-            && let Some(music) = crate::chooser_music::music()
-        {
-            self.chooser.set_music(music);
-            self.music_wanted = false;
-        }
-        // The scenes' song picture (round PX-C), the same way.
-        self.picture_wanted |= self.chooser.wants_picture();
-        if self.picture_wanted
-            && let Some(picture) = crate::chooser_music::picture()
-        {
-            self.chooser.set_picture(picture);
-            self.picture_wanted = false;
         }
     }
 

@@ -856,6 +856,21 @@ pub struct Stills<L: SkinLoad> {
     /// chat's still is drawn again once, by its key.
     last: Option<Wanted>,
     emotes_version: u64,
+    /// Where the shell's music and picture come from
+    /// ([`Stills::set_sources`]), and whether each is waited for.
+    sources: Option<Sources>,
+    music_wanted: bool,
+    picture_wanted: bool,
+}
+
+/// Where a shell makes the Generated background's tiles' music
+/// ([`ChooserMusic`]) and the scenes' song picture ([`ScenePicture`]),
+/// each off the frame once a session: asked at each frame while
+/// [`Stills::wants_music`] (or `wants_picture`) has said it is wanted,
+/// `None` until it is made (`Some(None)`: none could be).
+pub struct Sources {
+    pub music: Box<dyn FnMut() -> Option<Option<Rc<ChooserMusic>>>>,
+    pub picture: Box<dyn FnMut() -> Option<Option<ScenePicture>>>,
 }
 
 /// What the stills and the live tiles draw a scene's picture with, each
@@ -1018,6 +1033,9 @@ impl<L: SkinLoad> Default for Stills<L> {
             staging: None,
             last: None,
             emotes_version: 0,
+            sources: None,
+            music_wanted: false,
+            picture_wanted: false,
         }
     }
 }
@@ -1027,6 +1045,36 @@ impl<L: SkinLoad> Stills<L> {
     /// told once).
     pub fn set_text(&mut self, make: TextMaker) {
         self.passes.text = Some(make);
+    }
+
+    /// Where the music and the picture the tiles want come from (each
+    /// shell's, told once): each frame ([`Stills::frame`]) hands them
+    /// over once they are in.
+    pub fn set_sources(&mut self, sources: Sources) {
+        self.sources = Some(sources);
+    }
+
+    /// The music and the picture wanted since, handed over once their
+    /// [`Sources`] have them.
+    fn follow_sources(&mut self) {
+        let Some(mut sources) = self.sources.take() else {
+            return;
+        };
+        self.music_wanted |= self.wants_music();
+        if self.music_wanted
+            && let Some(music) = (sources.music)()
+        {
+            self.set_music(music);
+            self.music_wanted = false;
+        }
+        self.picture_wanted |= self.wants_picture();
+        if self.picture_wanted
+            && let Some(picture) = (sources.picture)()
+        {
+            self.set_picture(picture);
+            self.picture_wanted = false;
+        }
+        self.sources = Some(sources);
     }
 
     /// The host's clock (seconds) the scenes' hand prepares by, a slice
@@ -1240,10 +1288,10 @@ impl<L: SkinLoad> Stills<L> {
     }
 
     /// Whether the Generated background's tiles want their music and it
-    /// was never asked for: `true` once, the shell then making it off the
-    /// frame ([`MusicExcerpt`]) and handing it over ([`Stills::set_music`];
-    /// one it made before at once).
-    pub fn wants_music(&mut self) -> bool {
+    /// was never asked for: `true` once, the shell's [`Sources`] then
+    /// making it off the frame ([`MusicExcerpt`]), handed over
+    /// ([`Stills::set_music`]) once in (one it made before at once).
+    fn wants_music(&mut self) -> bool {
         if !matches!(self.music, MusicState::Unasked) {
             return false;
         }
@@ -1256,9 +1304,9 @@ impl<L: SkinLoad> Stills<L> {
     }
 
     /// Whether a scene's backdrop wants the song's picture and it was
-    /// never asked for: `true` once, the shell then reading it off the
-    /// frame and handing it over ([`Stills::set_picture`]).
-    pub fn wants_picture(&mut self) -> bool {
+    /// never asked for: `true` once, the shell's [`Sources`] then reading
+    /// it off the frame, handed over ([`Stills::set_picture`]) once in.
+    fn wants_picture(&mut self) -> bool {
         if !matches!(self.picture, PictureState::Unasked) {
             return false;
         }
@@ -1276,7 +1324,7 @@ impl<L: SkinLoad> Stills<L> {
 
     /// The song's picture the scenes' backdrops show (`None`: none to be
     /// had: the mock picture then).
-    pub fn set_picture(&mut self, picture: Option<ScenePicture>) {
+    fn set_picture(&mut self, picture: Option<ScenePicture>) {
         self.picture = match picture {
             Some(p) => PictureState::Ready(Rc::new(p)),
             None => PictureState::Failed,
@@ -1294,7 +1342,7 @@ impl<L: SkinLoad> Stills<L> {
 
     /// The music the Generated background's tiles are drawn on (`None`:
     /// none to be had: they are drawn on the beat alone).
-    pub fn set_music(&mut self, music: Option<Rc<ChooserMusic>>) {
+    fn set_music(&mut self, music: Option<Rc<ChooserMusic>>) {
         self.music = match music {
             Some(m) => MusicState::Ready(m),
             None => MusicState::Failed,
@@ -1314,8 +1362,9 @@ impl<L: SkinLoad> Stills<L> {
     /// for since the last frame (`inbox`: its want or give-up, then the
     /// request to warm) taken, a chooser gone however it went given up,
     /// and while anything is pending the next still and the live tiles
-    /// drawn ([`Stills::step`]): what the painter is to be given now, in
-    /// that order.
+    /// drawn ([`Stills::step`]), then the music and picture wanted taken
+    /// from the shell's [`Sources`]: what the painter is to be given now,
+    /// in that order.
     #[allow(clippy::too_many_arguments)]
     pub fn frame(
         &mut self,
@@ -1340,6 +1389,7 @@ impl<L: SkinLoad> Stills<L> {
         if self.pending() {
             out.extend(self.step(device, queue, encoder, float, start, install));
         }
+        self.follow_sources();
         out
     }
 

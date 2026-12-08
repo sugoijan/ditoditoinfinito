@@ -17,10 +17,6 @@ use crate::web::gfx::Gfx;
 thread_local! {
     /// The stills and the device they were drawn on.
     static SLOT: RefCell<Option<(u64, Stills<Load>)>> = const { RefCell::new(None) };
-    /// The generated tiles wait for their music (`crate::chooser_music`).
-    static MUSIC_WANTED: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
-    /// The scenes' backdrops wait for their song's picture.
-    static PICTURE_WANTED: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
 }
 
 /// The stills on `gfx`'s device: made again where they were on another.
@@ -48,6 +44,12 @@ fn with<T>(gfx: &Gfx, f: impl FnOnce(&mut Stills<Load>) -> T) -> T {
             // The scenes' dancing hand prepares a slice of each frame by
             // the page's clock (round PX-C).
             stills.set_host_clock(std::rc::Rc::new(crate::web::clock::PerformanceClock::seconds()));
+            // The Generated background's tiles' music and the scenes' song
+            // picture, made once a session (`crate::chooser_music`).
+            stills.set_sources(ddi_shell::stills::Sources {
+                music: Box::new(crate::chooser_music::music),
+                picture: Box::new(crate::chooser_music::picture),
+            });
             *slot = Some((gfx.generation, stills));
         }
         let (_, stills) = slot.as_mut().expect("made above");
@@ -74,7 +76,7 @@ fn register(gfx: &Gfx, drawn: Vec<(String, wgpu::Texture)>) {
 /// drawn into `encoder`, and the live tiles.
 pub(crate) fn frame(gfx: &Gfx, encoder: &mut wgpu::CommandEncoder, inbox: &mut StillsInbox) {
     let drawn = with(gfx, |s| {
-        let drawn = s.frame(
+        s.frame(
             inbox,
             &gfx.device,
             &gfx.queue,
@@ -94,29 +96,7 @@ pub(crate) fn frame(gfx: &Gfx, encoder: &mut wgpu::CommandEncoder, inbox: &mut S
                 );
                 Box::new(move |preview, device, queue, budget| staged.step(preview, device, queue, budget))
             },
-        );
-        // The Generated background's tiles' music, made once a session
-        // (`crate::chooser_music`), handed over once in.
-        if s.wants_music() {
-            MUSIC_WANTED.set(true);
-        }
-        if MUSIC_WANTED.get()
-            && let Some(music) = crate::chooser_music::music()
-        {
-            s.set_music(music);
-            MUSIC_WANTED.set(false);
-        }
-        // The scenes' song picture (round PX-C), the same way.
-        if s.wants_picture() {
-            PICTURE_WANTED.set(true);
-        }
-        if PICTURE_WANTED.get()
-            && let Some(picture) = crate::chooser_music::picture()
-        {
-            s.set_picture(picture);
-            PICTURE_WANTED.set(false);
-        }
-        drawn
+        )
     });
     register(gfx, drawn);
 }
