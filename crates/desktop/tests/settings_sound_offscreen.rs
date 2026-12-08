@@ -377,21 +377,27 @@ fn the_clap_and_mine_tiles_play_their_scenes() {
             println!("{id}:\n  {}", record.join("\n  "));
         }
         // The live tiles' clock is the second heard; the strip draws the
-        // sound's outline, read whole within a few frames.
+        // sound's outline, read whole within a few frames, and the music's
+        // under both (some thirty-four frames' reading from when the music
+        // was made: the On tile, its music kept, may be heard before).
         let mut outlined = false;
         for _ in 0..(scene.length * 60.0) as usize + 30 {
             w.tick(&mut gpu);
             let heard = sound_preview::heard().expect("heard");
             assert_eq!(options_sounds::clock(id), Some(heard.at));
-            if w.ui.bounds_of("Tile1", "EventsOutlineFill0").is_some() {
+            if w.ui.bounds_of("Tile1", "EventsOutlineFill0").is_some()
+                && w.ui.bounds_of("Tile0", "MusicOutlineFill0").is_some()
+            {
                 outlined = true;
                 break;
             }
         }
-        assert!(outlined, "{id}: the strip never drew its sound's outline");
+        assert!(
+            w.ui.bounds_of("Tile1", "EventsOutlineFill0").is_some(),
+            "{id}: the strip never drew its sound's outline"
+        );
+        assert!(outlined, "Off: the music's outline");
         assert!(w.ui.bounds_of("Tile0", "EventsOutlineFill0").is_none(), "Off shows no sound");
-        // The music's outline under both.
-        assert!(w.ui.bounds_of("Tile0", "MusicOutlineFill0").is_some(), "Off: the music's outline");
         if std::env::var_os("DDI_OFFSCREEN_PPM").is_some() {
             w.shot(&mut gpu, &format!("{id}-tiles"), "en");
         }
