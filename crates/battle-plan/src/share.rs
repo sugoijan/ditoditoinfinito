@@ -54,8 +54,23 @@ pub const MAX_PLAN_WORK: usize = 24_000_000;
 
 /// The most charts a song read may have (its generated versions
 /// included): far above any real song (a bundled one has 38 with its
-/// versions), a bound on the digests worked out to find the stage's.
+/// versions), a bound on the digests worked out to find the stage's. A
+/// simfile is held to it before it is read too, by the charts its text
+/// opens ([`Census::charts`]): a file of the bound's size could open a
+/// hundred thousand tiny charts, each read and given its versions.
 pub const MAX_SONG_CHARTS: usize = 512;
+
+/// The most pieces a simfile's text may hold ([`Census::pieces`]: its
+/// tags, their parameters and the commas in their values, each a value
+/// or a list's entry its reader keeps), counted before it is read. A
+/// piece of a byte or a few is read into a hundred bytes or more (a tag
+/// about 190, a background change's entry about 380), so that a file of
+/// the bound's size made of nothing else would take hundreds of
+/// megabytes, beyond what the server's isolate has; at this bound such a
+/// file takes under 30 MiB, less than the bound's size of a chart's
+/// shortest rows (about 60 MiB, `examples/measure.rs`). A real simfile
+/// holds a few thousand (the bundled ones 1,100 to 3,100).
+pub const MAX_SIMFILE_PIECES: usize = 100_000;
 
 /// The most notes the plan's charts (the stage's chart, and under Charts:
 /// Adaptive every rung its ladder may take) may have together: a bound on
@@ -99,7 +114,7 @@ pub enum Refusal {
     /// chart, or another song).
     NoChart,
     /// The song is more than the planner takes ([`MAX_SONG_CHARTS`],
-    /// [`MAX_RUNGS`], [`MAX_PLAN_NOTES`], [`MAX_TIMING_EVENTS`],
+    /// [`MAX_SIMFILE_PIECES`], [`MAX_RUNGS`], [`MAX_PLAN_NOTES`], [`MAX_TIMING_EVENTS`],
     /// [`MAX_PLAN_WORK`], or a
     /// rung more than twice as long as a plan may be).
     TooMuch(&'static str),
@@ -221,10 +236,204 @@ fn kind_of(chart: &RelPath) -> Result<Kind, Refusal> {
     }
 }
 
+/// What a simfile's text holds as its reader sees it, counted without
+/// keeping any of it: what [`read_song`] bounds before the text is read.
+/// It walks the text as the readers' lexer does
+/// (`ddi_chart::formats::msd`: `//` comments, `\` escapes, a `#` that
+/// starts a line ending a value left open, a value left open at the end
+/// kept), so that its counts are exactly that lexer's (the tests hold it
+/// to them).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Census {
+    /// The tags (`#NAME:…;`).
+    pub tags: usize,
+    /// The tags that open a chart, by their name as the reader takes it
+    /// (trimmed, any case): `#NOTES` and `#NOTES2` in a `.sm` or `.ssc`
+    /// (an `.ssc` chart's `#NOTEDATA` makes none until its `#NOTES`), a
+    /// style's (`#SINGLE`, `#DOUBLE`, `#COUPLE`, `#SOLO`) in a `.dwi`.
+    /// The reader makes at most one chart of each.
+    pub charts: usize,
+    /// The tags' parameters, each tag's name included.
+    pub params: usize,
+    /// The commas in the tags' values as read (an escaped one included):
+    /// the entries of a list (BPMs, stops, background changes, a chart's
+    /// measures) are as many, and one more.
+    pub commas: usize,
+}
+
+impl Census {
+    /// The values and entries the reader keeps a piece each of.
+    pub fn pieces(&self) -> usize {
+        self.tags + self.params + self.commas
+    }
+}
+
+/// A tag's name as the reader compares it, built as its characters come
+/// without keeping more of it than a chart's tag's name could be: the
+/// whitespace about it left out, any within it one space.
+#[derive(Default)]
+struct Name {
+    text: String,
+    space: bool,
+    long: bool,
+}
+
+impl Name {
+    fn push(&mut self, c: char) {
+        if self.long {
+            return;
+        }
+        if c.is_whitespace() {
+            self.space = !self.text.is_empty();
+            return;
+        }
+        if std::mem::take(&mut self.space) {
+            self.text.push(' ');
+        }
+        self.text.push(c);
+        self.long = self.text.len() > 8;
+    }
+
+    fn is(&self, names: &[&str]) -> bool {
+        !self.long && names.iter().any(|n| self.text.eq_ignore_ascii_case(n))
+    }
+}
+
+/// [`Census`] of simfile text `text` of extension `ext` (`sm`, `ssc`,
+/// `dwi`), as `ddi_chart::formats::sm::parse_simfile` would lex it.
+pub fn census(text: &str, ext: &str) -> Census {
+    let dwi = ext.trim_start_matches('.').eq_ignore_ascii_case("dwi");
+    // `.dwi` is lexed raw: an escape keeps its backslash.
+    let unescape = !dwi;
+    let charts: &[&str] = if dwi {
+        &["SINGLE", "DOUBLE", "COUPLE", "SOLO"]
+    } else {
+        &["NOTES", "NOTES2"]
+    };
+    let text = text.strip_prefix('\u{feff}').unwrap_or(text);
+    let bytes = text.as_bytes();
+    let len = bytes.len();
+    let mut out = Census::default();
+    let mut reading = false;
+    // Of the value being read: its parameter, its name, and whether its
+    // parameter's text since its last line break is blank.
+    let mut param = 0usize;
+    let mut name = Name::default();
+    let mut blank = true;
+    let push = |c: char, param: usize, name: &mut Name, blank: &mut bool, commas: &mut usize| {
+        match c {
+            '\r' | '\n' => *blank = true,
+            ' ' | '\t' => {}
+            _ => *blank = false,
+        }
+        if c == ',' {
+            *commas += 1;
+        }
+        if param == 0 {
+            name.push(c);
+        }
+    };
+    let end_value = |param: usize, name: &Name, out: &mut Census| {
+        out.tags += 1;
+        out.params += param + 1;
+        if name.is(charts) {
+            out.charts += 1;
+        }
+    };
+    let mut i = 0;
+    while i < len {
+        let c = bytes[i];
+        if c == b'/' && bytes.get(i + 1) == Some(&b'/') {
+            i += bytes[i..].iter().position(|&b| b == b'\n').unwrap_or(len - i);
+            continue;
+        }
+        if reading && c == b'#' {
+            if !blank {
+                push('#', param, &mut name, &mut blank, &mut out.commas);
+                i += 1;
+                continue;
+            }
+            end_value(param, &name, &mut out);
+            reading = false;
+        }
+        if !reading && c == b'#' {
+            reading = true;
+            param = 0;
+            name = Name::default();
+            blank = true;
+            i += 1;
+            continue;
+        }
+        if !reading {
+            i += 1;
+            if unescape && c == b'\\' {
+                i += text[i..].chars().next().map_or(0, char::len_utf8);
+            }
+            continue;
+        }
+        match c {
+            b':' => {
+                param += 1;
+                blank = true;
+                i += 1;
+            }
+            b';' => {
+                end_value(param, &name, &mut out);
+                reading = false;
+                i += 1;
+            }
+            b'\\' => {
+                if !unescape {
+                    push('\\', param, &mut name, &mut blank, &mut out.commas);
+                }
+                i += 1;
+                if let Some(escaped) = text[i..].chars().next() {
+                    push(escaped, param, &mut name, &mut blank, &mut out.commas);
+                    i += escaped.len_utf8();
+                }
+            }
+            _ => {
+                let end = bytes[i + 1..]
+                    .iter()
+                    .position(|b| matches!(b, b'/' | b'#' | b':' | b';' | b'\\'))
+                    .map_or(len, |n| i + 1 + n);
+                for ch in text[i..end].chars() {
+                    push(ch, param, &mut name, &mut blank, &mut out.commas);
+                }
+                i = end;
+            }
+        }
+    }
+    if reading {
+        end_value(param, &name, &mut out);
+    }
+    out
+}
+
+/// Simfile text `text` of extension `ext` read by `parse` (the library's
+/// reader, with its generated versions), once its [`census`] is within
+/// the bounds: more charts opened than [`MAX_SONG_CHARTS`] or more pieces
+/// than [`MAX_SIMFILE_PIECES`] are refused before it is read.
+fn read_simfile(
+    text: &str,
+    ext: &str,
+    parse: impl FnOnce(&str, &str) -> Result<Song, ddi_chart::formats::ParseError>,
+) -> Result<Song, Refusal> {
+    let census = census(text, ext);
+    if census.charts > MAX_SONG_CHARTS {
+        return Err(Refusal::TooMuch("charts"));
+    }
+    if census.pieces() > MAX_SIMFILE_PIECES {
+        return Err(Refusal::TooMuch("pieces"));
+    }
+    parse(text, ext).map_err(|e| Refusal::NotAChart(e.to_string()))
+}
+
 /// The song chart file `file` holds (`bytes`, as fetched), read as a
 /// device reads a shared song's: refused where the bytes are larger than
-/// its kind's bound, do not read, or make more charts than
-/// [`MAX_SONG_CHARTS`].
+/// its kind's bound, where a simfile's text holds more than its bounds
+/// ([`read_simfile`]: counted before it is read), where they do not read,
+/// or where they make more charts than [`MAX_SONG_CHARTS`].
 pub fn read_song(entry: &ManifestEntry, file: &ChartFile, bytes: &[u8]) -> Result<Song, Refusal> {
     if bytes.len() as u64 > file.max {
         return Err(Refusal::TooLarge {
@@ -237,7 +446,7 @@ pub fn read_song(entry: &ManifestEntry, file: &ChartFile, bytes: &[u8]) -> Resul
         Kind::Simfile => {
             let text = ddi_library::pack::decode_text(bytes);
             let ext = chart.extension().unwrap_or("sm").to_ascii_lowercase();
-            ddi_library::scan::parse_simfile(&text, &ext).map_err(|e| Refusal::NotAChart(e.to_string()))?
+            read_simfile(&text, &ext, ddi_library::scan::parse_simfile)?
         }
         Kind::StoredLevel => ddi_library::ffr::stored_chart_song(bytes, &entry.title).map_err(Refusal::NotAChart)?,
         Kind::Level => ddi_library::ffr::chart_song(chart, bytes, &entry.title).map_err(Refusal::NotAChart)?,
@@ -398,5 +607,64 @@ pub fn listed(song: &Song, chart: &str, bytes: u64) -> ShareSongDoc {
             bytes: bytes as f64,
             url: String::new(),
         }],
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// `n` of the smallest charts a `.sm` reader takes, each a chart of
+    /// pump single of one note (which gets two versions).
+    fn tiny_charts(n: usize) -> String {
+        "#NOTES:pump-single::Hard:1::10000;".repeat(n)
+    }
+
+    #[test]
+    fn a_simfile_of_too_many_charts_is_refused_before_it_is_read() {
+        // A file near the bytes' bound made of nothing but the smallest
+        // charts: about 123,000 of them. The reader is never called.
+        let text = tiny_charts(MAX_CHART_BYTES as usize / 34);
+        assert!(text.len() as u64 <= MAX_CHART_BYTES);
+        let mut called = false;
+        let got = read_simfile(&text, "sm", |t, e| {
+            called = true;
+            ddi_library::scan::parse_simfile(t, e)
+        });
+        assert_eq!(got.map(|s| s.charts.len()), Err(Refusal::TooMuch("charts")));
+        assert!(!called, "the reader was called");
+        // Just past the bound, the same; at it, read (and then refused by
+        // the versions it makes, as before).
+        let mut called = false;
+        let got = read_simfile(&tiny_charts(MAX_SONG_CHARTS + 1), "sm", |t, e| {
+            called = true;
+            ddi_library::scan::parse_simfile(t, e)
+        });
+        assert_eq!(got.map(|s| s.charts.len()), Err(Refusal::TooMuch("charts")));
+        assert!(!called);
+        let mut called = false;
+        let got = read_simfile(&tiny_charts(MAX_SONG_CHARTS), "sm", |t, e| {
+            called = true;
+            ddi_library::scan::parse_simfile(t, e)
+        });
+        assert!(called);
+        assert_eq!(got.map(|s| s.charts.len()), Ok(3 * MAX_SONG_CHARTS));
+    }
+
+    #[test]
+    fn a_simfile_of_too_many_pieces_is_refused_before_it_is_read() {
+        for (what, text) in [
+            ("tags", "#X;".repeat(MAX_SIMFILE_PIECES / 2 + 1)),
+            ("params", format!("#X{};", ":".repeat(MAX_SIMFILE_PIECES))),
+            ("changes", format!("#BGCHANGES:{};", "1=a,".repeat(MAX_SIMFILE_PIECES))),
+        ] {
+            let mut called = false;
+            let got = read_simfile(&text, "sm", |t, e| {
+                called = true;
+                ddi_library::scan::parse_simfile(t, e)
+            });
+            assert_eq!(got.map(|s| s.charts.len()), Err(Refusal::TooMuch("pieces")), "{what}");
+            assert!(!called, "{what}: the reader was called");
+        }
     }
 }

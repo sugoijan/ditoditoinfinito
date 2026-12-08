@@ -412,3 +412,86 @@ fn hostile_files_are_refused_or_planned_never_a_panic() {
     assert!(big.len() as u64 <= MAX_CHART_BYTES);
     assert!(plan_text(&big, 0, &hosted()).is_ok());
 }
+
+/// The counts of a simfile's text the bounds read before it is read
+/// (`share::census`) are the readers' lexer's own: its tags, the charts
+/// they open, their parameters and the commas in them, over the bundled
+/// songs and over texts made of every character the lexer treats apart.
+#[test]
+fn a_simfile_s_census_counts_as_its_reader_lexes() {
+    use ddi_chart::formats::msd::{MsdTag, parse_msd, parse_msd_raw};
+    let lexed = |tags: &[MsdTag], charts: &[&str]| share::Census {
+        tags: tags.len(),
+        charts: tags
+            .iter()
+            .filter(|t| charts.contains(&t.name.trim().to_ascii_uppercase().as_str()))
+            .count(),
+        params: tags.iter().map(|t| 1 + t.params.len()).sum(),
+        commas: tags
+            .iter()
+            .map(|t| t.name.matches(',').count() + t.params.iter().map(|p| p.matches(',').count()).sum::<usize>())
+            .sum(),
+    };
+    let check = |text: &str| {
+        for ext in ["sm", "ssc"] {
+            assert_eq!(share::census(text, ext), lexed(&parse_msd(text), &["NOTES", "NOTES2"]), "{text:?}");
+        }
+        assert_eq!(
+            share::census(text, "dwi"),
+            lexed(&parse_msd_raw(text), &["SINGLE", "DOUBLE", "COUPLE", "SOLO"]),
+            "{text:?}"
+        );
+    };
+    for bytes in [
+        &include_bytes!("../../../assets/songs/beatucada/Beatucada.ssc")[..],
+        &include_bytes!("../../../assets/songs/into-my-dream/Into My Dream.ssc")[..],
+        &include_bytes!("../../../assets/songs/some-things-must/Some Things Must (OutFox Edit).ssc")[..],
+        &include_bytes!("../../../assets/songs/sweeteners/Sweeteners.ssc")[..],
+    ] {
+        let text = String::from_utf8_lossy(bytes);
+        check(&text);
+        // Far within the bounds.
+        let census = share::census(&text, "ssc");
+        assert!(census.pieces() < share::MAX_SIMFILE_PIECES / 20, "{census:?}");
+        assert!(census.charts < MAX_SONG_CHARTS / 10, "{census:?}");
+    }
+    // Pieces of what the lexer treats apart, put together at random.
+    let pieces = [
+        "#", "#", ":", ";", "/", "//", "\\", "\\\\", ",", "\n", "\r", " ", "\t", "NOTES", "notes", " NoTeS2 ", "SINGLE",
+        "solo", "\u{3000}", "\u{feff}", "é", "x", "\\#", "\\:", "\\,", "\n#", "\n  #", "#NOTES:", "#SINGLE:", "NOTEDATA",
+        "\u{a0}", "NOTE\\S", "\\\u{3000}",
+    ];
+    let mut x: u64 = 0x9E37_79B9_7F4A_7C15;
+    for _ in 0..4_000 {
+        let mut text = String::new();
+        x ^= x << 13;
+        x ^= x >> 7;
+        x ^= x << 17;
+        for _ in 0..(x % 40) {
+            x ^= x << 13;
+            x ^= x >> 7;
+            x ^= x << 17;
+            text.push_str(pieces[(x % pieces.len() as u64) as usize]);
+        }
+        check(&text);
+    }
+}
+
+/// A shared simfile near the bytes' bound made of the smallest charts
+/// (about 123,000) is refused for its charts before it is read; one of
+/// junk tags for its pieces.
+#[test]
+fn a_shared_simfile_of_many_tiny_charts_is_refused() {
+    let (_, dummy) = beatucada();
+    for (text, why) in [
+        ("#NOTES:pump-single::Hard:1::10000;".repeat(MAX_CHART_BYTES as usize / 34), "charts"),
+        ("#X;".repeat(MAX_CHART_BYTES as usize / 3), "pieces"),
+    ] {
+        assert!(text.len() as u64 <= MAX_CHART_BYTES);
+        let doc = shared(&dummy, "made.sm", &[("made.sm", text.len() as u64)]);
+        assert_eq!(
+            from_files(&doc, "made.sm", text.as_bytes(), &content(&dummy, 0), &hosted()),
+            Err(Refusal::TooMuch(why))
+        );
+    }
+}

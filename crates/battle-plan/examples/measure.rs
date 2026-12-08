@@ -254,6 +254,16 @@ fn main() {
         let dense = format!("#BPMS:0=120;#NOTES:dance-single:a:Hard:9:0,0,0,0,0:\n{};", "1111\n".repeat(rows));
         report(&format!("hostile: {kb} KB of jumps, {} notes (refused)", rows * 4), measure("made.sm", dense.as_bytes(), &dummy, 0, true));
     }
+    // A chart's shortest rows, one note each; the smallest charts, and the
+    // smallest pieces (counted before the file is read, `share::census`).
+    let rows = format!("#BPMS:0=120;#NOTES:dance-single:a:Hard:9:0,0,0,0,0:\n{};", "1\n".repeat((max - 100) / 2));
+    report("hostile: the bound's size of one-note rows (refused)", measure("made.sm", rows.as_bytes(), &dummy, 0, true));
+    let tiny = "#NOTES:pump-single::Hard:1::10000;".repeat(max / 34);
+    report(&format!("hostile: {} charts of one note (refused)", max / 34), measure("made.sm", tiny.as_bytes(), &dummy, 0, true));
+    let tags = "#X;".repeat(max / 3);
+    report("hostile: the bound's size of empty tags (refused)", measure("made.sm", tags.as_bytes(), &dummy, 0, true));
+    let changes = format!("#BGCHANGES:{};", "1=a,".repeat(share::MAX_SIMFILE_PIECES - 10));
+    report("hostile: background changes at the pieces' bound", measure("made.sm", changes.as_bytes(), &dummy, 0, true));
     // A SWF whose zlib inflates to the reader's own bound (256 MiB), read
     // as a device reads a level in place: why the server reads none.
     let bomb = {
