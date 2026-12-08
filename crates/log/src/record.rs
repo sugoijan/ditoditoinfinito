@@ -3,6 +3,7 @@
 
 use std::borrow::Cow;
 use std::fmt::{self, Write as _};
+use std::sync::Arc;
 use std::time::Duration;
 
 use crate::filter::Level;
@@ -89,8 +90,9 @@ pub struct Record {
     /// Its fields but the message, in the call site's order.
     pub fields: Vec<(&'static str, Value)>,
     pub kind: Kind,
-    /// The thread it was made on, where it has a name and is not `main`.
-    pub thread: Option<String>,
+    /// The thread it was made on, where it has a name and is not `main`
+    /// (the thread's own copy, shared by its records).
+    pub thread: Option<Arc<str>>,
 }
 
 impl Record {
@@ -149,7 +151,7 @@ impl Record {
                     }
                 })
                 .sum::<usize>()
-            + self.thread.as_ref().map_or(0, String::len)
+            + self.thread.as_ref().map_or(0, |t| t.len())
     }
 }
 

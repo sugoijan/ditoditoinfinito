@@ -92,11 +92,15 @@ struct SpanData {
 /// The installed logger: one a process.
 struct Logger {
     filter: RwLock<Filter>,
-    writers: RwLock<Vec<(WriterId, Arc<dyn Writer>)>>,
+    /// Replaced whole when one comes or goes, so that a record takes the
+    /// list as it is with one count.
+    writers: RwLock<Writers>,
     clock: Clock,
     spans: Mutex<HashMap<u64, SpanData>>,
     next: AtomicU64,
 }
+
+type Writers = Arc<[(WriterId, Arc<dyn Writer>)]>;
 
 static LOGGER: OnceLock<Logger> = OnceLock::new();
 /// A capture was ever made in this process ([`testing::capture`]): every
@@ -130,7 +134,7 @@ pub fn install(filter: Filter, clock: Clock) -> bool {
         ours = true;
         Logger {
             filter: RwLock::new(filter),
-            writers: RwLock::new(Vec::new()),
+            writers: RwLock::new(Arc::new([])),
             clock,
             spans: Mutex::new(HashMap::new()),
             next: AtomicU64::new(1),
@@ -208,10 +212,8 @@ fn most() -> Max {
 pub fn add_writer(writer: Arc<dyn Writer>) -> Option<WriterId> {
     let l = LOGGER.get()?;
     let id = WriterId(l.next.fetch_add(1, Ordering::Relaxed));
-    l.writers
-        .write()
-        .unwrap_or_else(PoisonError::into_inner)
-        .push((id, writer));
+    let mut w = l.writers.write().unwrap_or_else(PoisonError::into_inner);
+    *w = w.iter().cloned().chain([(id, writer)]).collect();
     Some(id)
 }
 
@@ -222,10 +224,8 @@ pub fn remove_writer(id: WriterId) {
     };
     let gone: Vec<_> = {
         let mut w = l.writers.write().unwrap_or_else(PoisonError::into_inner);
-        let (gone, kept) = std::mem::take(&mut *w)
-            .into_iter()
-            .partition(|(i, _)| *i == id);
-        *w = kept;
+        let (gone, kept): (Vec<_>, Vec<_>) = w.iter().cloned().partition(|(i, _)| *i == id);
+        *w = kept.into();
         gone
     };
     for (_, w) in gone {
@@ -235,20 +235,22 @@ pub fn remove_writer(id: WriterId) {
 
 /// Every writer's buffer written out (the process is ending).
 pub fn flush() {
-    for w in writers() {
+    for (_, w) in writers().iter() {
         w.flush();
     }
 }
 
-fn writers() -> Vec<Arc<dyn Writer>> {
-    LOGGER.get().map_or_else(Vec::new, |l| {
-        l.writers
-            .read()
-            .unwrap_or_else(PoisonError::into_inner)
-            .iter()
-            .map(|(_, w)| w.clone())
-            .collect()
-    })
+/// The writers now (a count taken, nothing copied).
+fn writers() -> Writers {
+    LOGGER.get().map_or_else(
+        || Arc::new([]) as Writers,
+        |l| {
+            l.writers
+                .read()
+                .unwrap_or_else(PoisonError::into_inner)
+                .clone()
+        },
+    )
 }
 
 /// Now on the installed clock, or on this thread's fake one while it
@@ -260,16 +262,27 @@ fn now() -> Duration {
     LOGGER.get().map_or(Duration::ZERO, |l| (l.clock)())
 }
 
-/// This thread's name where it has one and is not `main`.
-fn thread_name() -> Option<String> {
+/// This thread's name where it has one and is not `main`, made once a
+/// thread (a thread's name never changes).
+fn thread_name() -> Option<Arc<str>> {
     #[cfg(target_arch = "wasm32")]
     {
         None
     }
     #[cfg(not(target_arch = "wasm32"))]
     {
-        let t = std::thread::current();
-        t.name().filter(|n| *n != "main").map(str::to_string)
+        fn named() -> Option<Arc<str>> {
+            std::thread::current()
+                .name()
+                .filter(|n| *n != "main")
+                .map(Arc::from)
+        }
+        thread_local! {
+            static NAME: Option<Arc<str>> = named();
+        }
+        // Made again where the thread's own copy is gone (a record from
+        // a destructor as the thread ends).
+        NAME.try_with(Clone::clone).unwrap_or_else(|_| named())
     }
 }
 
@@ -292,7 +305,7 @@ pub(crate) fn dispatch(record: Record) {
     }
     WRITING.set(true);
     let _writing = Writing;
-    for w in writers() {
+    for (_, w) in writers().iter() {
         w.write(&record);
     }
 }
@@ -439,7 +452,7 @@ impl Subscriber for Sub {
             },
         );
         if !testing::capturing() && !WRITING.get() {
-            for w in writers() {
+            for (_, w) in writers().iter() {
                 w.opened(meta.name(), meta.target(), opened);
             }
         }

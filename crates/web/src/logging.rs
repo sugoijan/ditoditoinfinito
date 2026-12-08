@@ -26,11 +26,8 @@ fn read_given() -> Option<String> {
     let session = window.session_storage().ok().flatten();
     let hash = window.location().hash().unwrap_or_default();
     let query = hash.split_once('?').map_or("", |(_, q)| q);
-    let at_load = query.split('&').find_map(|kv| match kv.split_once('=') {
-        Some(("log", v)) => Some(v.to_string()),
-        None if kv == "log" => Some(String::new()),
-        _ => None,
-    });
+    let at_load = crate::route::params(query)
+        .find_map(|(k, v)| (k == "log").then(|| v.unwrap_or_default().to_string()));
     match at_load {
         Some(v) => {
             let v = js_sys::decode_uri_component(&v)
