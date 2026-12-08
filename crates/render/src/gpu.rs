@@ -238,7 +238,7 @@ pub(crate) fn uniform_texture_layout(device: &wgpu::Device, label: &str) -> wgpu
 }
 
 /// A 2D texture of one sample a texel, `width × height` as given.
-pub(crate) fn texture_2d(
+pub fn texture_2d(
     device: &wgpu::Device,
     label: &str,
     [width, height]: [u32; 2],
@@ -261,6 +261,39 @@ pub(crate) fn texture_2d(
         usage,
         view_formats,
     })
+}
+
+/// Copies texels from `source` at `from` to `target` at `to`, a block of
+/// up to `size`: as much of it as both textures have from those corners.
+pub fn copy_texels(
+    encoder: &mut wgpu::CommandEncoder,
+    (source, [sx, sy]): (&wgpu::Texture, [u32; 2]),
+    (target, [tx, ty]): (&wgpu::Texture, [u32; 2]),
+    [w, h]: [u32; 2],
+) {
+    encoder.copy_texture_to_texture(
+        wgpu::TexelCopyTextureInfo {
+            texture: source,
+            mip_level: 0,
+            origin: wgpu::Origin3d { x: sx, y: sy, z: 0 },
+            aspect: wgpu::TextureAspect::All,
+        },
+        wgpu::TexelCopyTextureInfo {
+            texture: target,
+            mip_level: 0,
+            origin: wgpu::Origin3d { x: tx, y: ty, z: 0 },
+            aspect: wgpu::TextureAspect::All,
+        },
+        wgpu::Extent3d {
+            width: w
+                .min(source.width().saturating_sub(sx))
+                .min(target.width().saturating_sub(tx)),
+            height: h
+                .min(source.height().saturating_sub(sy))
+                .min(target.height().saturating_sub(ty)),
+            depth_or_array_layers: 1,
+        },
+    );
 }
 
 /// A group of `view` at binding 0 and `sampler` at binding 1, as

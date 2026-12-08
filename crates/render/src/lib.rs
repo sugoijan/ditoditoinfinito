@@ -23,7 +23,7 @@ pub mod editor_field;
 pub mod field_preview;
 mod gaussian;
 pub mod generative;
-mod gpu;
+pub mod gpu;
 mod hud;
 pub use hud::{BattleBar, HudSpots};
 mod instances;

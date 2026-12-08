@@ -90,15 +90,11 @@ struct Job {
     /// The touch controls the settings choose, drawn over the scene as a
     /// play draws them (round PX-G, [`Scene::touch`]).
     touch: Option<ddi_ui::touch_controls::Choice>,
-    /// A pair's two parts (round PX-G, `Still::beside`): drawn first as
-    /// stills of their own, kept by their keys, then put side by side.
-    parts: Option<Box<[Job; 2]>>,
-    /// A part of a pair: kept, never given to the painter.
+    /// A still made from others ([`Compose`]).
+    compose: Option<Compose>,
+    /// A part of another still (a pair's, a screen's whole): kept, never
+    /// given to the painter.
     part: bool,
-    /// A part of a screen's scene (round PX-I, `Scene::part`): the part
-    /// shown, as shares of the whole, and the whole drawn first as a
-    /// still of its own at the size that makes the part this one's.
-    crop: Option<([f32; 4], Box<Job>)>,
     /// The room's chat behind its scene's play, as its settings show it,
     /// and whether motion is reduced (round PX-H, [`crate::chat_scene`]).
     chat: Option<(ddi_session::chat::ChatConfig, bool)>,
@@ -107,6 +103,45 @@ struct Job {
     /// brightness) drawn at its moment in a still where they do not, as
     /// reduced motion has it where they do (round PX-H).
     reduced: bool,
+}
+
+/// A still made from other stills: each drawn first as a still of its
+/// own, kept by its key, then its texels copied into this one.
+#[derive(Clone, Debug)]
+enum Compose {
+    /// A pair's two parts (round PX-G, `Still::beside`), put side by
+    /// side.
+    Pair(Box<[Job; 2]>),
+    /// A part of a screen's scene (round PX-I, `Scene::part`): the part
+    /// shown, as shares of the whole, cut from the whole drawn at the
+    /// size that makes the part this one's.
+    Crop([f32; 4], Box<Job>),
+}
+
+impl Compose {
+    /// The stills it is made from.
+    fn inputs(&self) -> &[Job] {
+        match self {
+            Compose::Pair(parts) => &parts[..],
+            Compose::Crop(_, whole) => std::slice::from_ref(whole),
+        }
+    }
+
+    /// The picture `size` big made from `inputs`' textures (in
+    /// [`Compose::inputs`]' order).
+    fn draw(
+        &self,
+        device: &wgpu::Device,
+        encoder: &mut wgpu::CommandEncoder,
+        size: [u32; 2],
+        inputs: &[wgpu::Texture],
+    ) -> wgpu::Texture {
+        match (self, inputs) {
+            (Compose::Pair(_), [a, b]) => pair_texture(device, encoder, size, a, b),
+            (Compose::Crop(crop, _), [whole]) => crop_texture(device, encoder, size, *crop, whole),
+            _ => unreachable!("a still's inputs as it names them"),
+        }
+    }
 }
 
 /// The stills asked for and those drawn, by what they show (`T`: a
@@ -142,10 +177,9 @@ impl<T: Clone> Queue<T> {
             match self.kept.get(&job.key) {
                 Some(t) => ready.push((still.source.clone(), t.clone())),
                 None => {
-                    // A pair's parts first, each once; a part of a
-                    // screen's whole.
-                    let whole = job.crop.iter().map(|(_, w)| &**w);
-                    for part in job.parts.iter().flat_map(|p| p.iter()).chain(whole) {
+                    // What it is made from first, each once (a pair's
+                    // parts, a part of a screen's whole).
+                    for part in job.compose.iter().flat_map(Compose::inputs) {
                         if !self.kept.contains_key(&part.key) && !self.jobs.iter().any(|j| j.key == part.key) {
                             self.jobs.push_back(part.clone());
                         }
@@ -201,36 +235,21 @@ impl<T: Clone> Queue<T> {
         }
     }
 
-    /// The next job's whole screen's still, where it is a part of one
-    /// whose whole is drawn; a whole gone meanwhile is asked for again
+    /// The stills the next job is made from, where it is made from
+    /// others and they are drawn; one gone meanwhile is asked for again
     /// first.
-    fn whole_of_next(&mut self) -> Option<Option<T>> {
-        let (_, whole) = self.jobs.front()?.crop.clone()?;
-        match self.kept.get(&whole.key) {
-            Some(t) => Some(Some(t.clone())),
-            None => {
-                self.jobs.push_front(*whole);
-                Some(None)
-            }
-        }
-    }
-
-    /// The next job's parts' stills, where it is a pair whose parts are
-    /// drawn; a part gone meanwhile is asked for again first.
-    fn parts_of_next(&mut self) -> Option<Option<[T; 2]>> {
-        let parts = self.jobs.front()?.parts.clone()?;
-        let [a, b] = &*parts;
-        match (self.kept.get(&a.key), self.kept.get(&b.key)) {
-            (Some(x), Some(y)) => Some(Some([x.clone(), y.clone()])),
-            _ => {
-                for p in [b, a] {
-                    if !self.kept.contains_key(&p.key) {
-                        self.jobs.push_front(p.clone());
-                    }
+    fn inputs_of_next(&mut self) -> Option<Option<Vec<T>>> {
+        let compose = self.jobs.front()?.compose.clone()?;
+        let inputs = compose.inputs();
+        let kept: Option<Vec<T>> = inputs.iter().map(|j| self.kept.get(&j.key).cloned()).collect();
+        if kept.is_none() {
+            for j in inputs.iter().rev() {
+                if !self.kept.contains_key(&j.key) {
+                    self.jobs.push_front(j.clone());
                 }
-                Some(None)
             }
         }
+        Some(kept)
     }
 
     /// Forgets the still drawn as `key` shows: asked for again, it is
@@ -281,7 +300,7 @@ fn job_of(still: &ddi_ui::screens::chooser::Still) -> Job {
         job.part = false;
         job.size = still.size;
         job.key = format!("pair|{}|{}|{:?}", a.key, b.key, still.size);
-        job.parts = Some(Box::new([a, b]));
+        job.compose = Some(Compose::Pair(Box::new([a, b])));
         return job;
     }
     if let Some(crop) = still.scene.as_ref().and_then(|s| s.part) {
@@ -306,7 +325,7 @@ fn job_of(still: &ddi_ui::screens::chooser::Still) -> Job {
         job.part = false;
         job.size = still.size;
         job.key = format!("crop|{}|{crop:?}|{:?}", whole.key, still.size);
-        job.crop = Some((crop, Box::new(whole)));
+        job.compose = Some(Compose::Crop(crop, Box::new(whole)));
         return job;
     }
     let mut options = FieldPreviewOptions {
@@ -392,13 +411,31 @@ fn job_of(still: &ddi_ui::screens::chooser::Still) -> Job {
         hand,
         over,
         touch,
-        parts: None,
+        compose: None,
         part: false,
-        crop: None,
         chat,
         reduced,
     }
 }
+
+/// A still's texture `size` big (within the device's largest) of
+/// `format`.
+fn still_texture(
+    device: &wgpu::Device,
+    label: &str,
+    size: [u32; 2],
+    format: wgpu::TextureFormat,
+    usage: wgpu::TextureUsages,
+) -> wgpu::Texture {
+    let limit = device.limits().max_texture_dimension_2d;
+    ddi_render::gpu::texture_2d(device, label, size.map(|v| v.clamp(1, limit)), format, 1, usage, &[])
+}
+
+/// What a pair's and a part's pictures are drawn and copied as.
+const COPIED: wgpu::TextureUsages = wgpu::TextureUsages::RENDER_ATTACHMENT
+    .union(wgpu::TextureUsages::TEXTURE_BINDING)
+    .union(wgpu::TextureUsages::COPY_SRC)
+    .union(wgpu::TextureUsages::COPY_DST);
 
 /// A pair's picture `size` big (round PX-G): `a` at its left, `b` at
 /// its right, clear between.
@@ -409,25 +446,7 @@ fn pair_texture(
     a: &wgpu::Texture,
     b: &wgpu::Texture,
 ) -> wgpu::Texture {
-    let limit = device.limits().max_texture_dimension_2d;
-    let [w, h] = [size[0].clamp(1, limit), size[1].clamp(1, limit)];
-    let t = device.create_texture(&wgpu::TextureDescriptor {
-        label: Some("ddi-chooser-pair"),
-        size: wgpu::Extent3d {
-            width: w,
-            height: h,
-            depth_or_array_layers: 1,
-        },
-        mip_level_count: 1,
-        sample_count: 1,
-        dimension: wgpu::TextureDimension::D2,
-        format: a.format(),
-        usage: wgpu::TextureUsages::RENDER_ATTACHMENT
-            | wgpu::TextureUsages::TEXTURE_BINDING
-            | wgpu::TextureUsages::COPY_SRC
-            | wgpu::TextureUsages::COPY_DST,
-        view_formats: &[],
-    });
+    let t = still_texture(device, "ddi-chooser-pair", size, a.format(), COPIED);
     let view = t.create_view(&wgpu::TextureViewDescriptor::default());
     drop(encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
         label: Some("ddi-chooser-pair-clear"),
@@ -445,26 +464,10 @@ fn pair_texture(
         occlusion_query_set: None,
         multiview_mask: None,
     }));
-    for (part, x) in [(a, 0), (b, w.saturating_sub(b.width()))] {
-        if part.format() != t.format() {
-            continue;
+    for (part, x) in [(a, 0), (b, t.width().saturating_sub(b.width()))] {
+        if part.format() == t.format() {
+            ddi_render::gpu::copy_texels(encoder, (part, [0, 0]), (&t, [x, 0]), [part.width(), part.height()]);
         }
-        let pw = part.width().min(w - x.min(w));
-        let ph = part.height().min(h);
-        encoder.copy_texture_to_texture(
-            part.as_image_copy(),
-            wgpu::TexelCopyTextureInfo {
-                texture: &t,
-                mip_level: 0,
-                origin: wgpu::Origin3d { x, y: 0, z: 0 },
-                aspect: wgpu::TextureAspect::All,
-            },
-            wgpu::Extent3d {
-                width: pw,
-                height: ph,
-                depth_or_array_layers: 1,
-            },
-        );
     }
     t
 }
@@ -479,43 +482,10 @@ fn crop_texture(
     [l, t, ..]: [f32; 4],
     whole: &wgpu::Texture,
 ) -> wgpu::Texture {
-    let limit = device.limits().max_texture_dimension_2d;
-    let [w, h] = [size[0].clamp(1, limit), size[1].clamp(1, limit)];
-    let out = device.create_texture(&wgpu::TextureDescriptor {
-        label: Some("ddi-chooser-part"),
-        size: wgpu::Extent3d {
-            width: w,
-            height: h,
-            depth_or_array_layers: 1,
-        },
-        mip_level_count: 1,
-        sample_count: 1,
-        dimension: wgpu::TextureDimension::D2,
-        format: whole.format(),
-        usage: wgpu::TextureUsages::RENDER_ATTACHMENT
-            | wgpu::TextureUsages::TEXTURE_BINDING
-            | wgpu::TextureUsages::COPY_SRC
-            | wgpu::TextureUsages::COPY_DST,
-        view_formats: &[],
-    });
+    let out = still_texture(device, "ddi-chooser-part", size, whole.format(), COPIED);
     let x = ((l * whole.width() as f32).round() as u32).min(whole.width().saturating_sub(1));
     let y = ((t * whole.height() as f32).round() as u32).min(whole.height().saturating_sub(1));
-    let cw = w.min(whole.width() - x);
-    let ch = h.min(whole.height() - y);
-    encoder.copy_texture_to_texture(
-        wgpu::TexelCopyTextureInfo {
-            texture: whole,
-            mip_level: 0,
-            origin: wgpu::Origin3d { x, y, z: 0 },
-            aspect: wgpu::TextureAspect::All,
-        },
-        out.as_image_copy(),
-        wgpu::Extent3d {
-            width: cw,
-            height: ch,
-            depth_or_array_layers: 1,
-        },
-    );
+    ddi_render::gpu::copy_texels(encoder, (whole, [x, y]), (&out, [0, 0]), [out.width(), out.height()]);
     out
 }
 
@@ -768,21 +738,13 @@ fn set_backdrop(
 /// A generated tile's texture of `size` (the generative pass's format,
 /// shown by the painter).
 fn generated_texture(device: &wgpu::Device, size: [u32; 2]) -> wgpu::Texture {
-    let limit = device.limits().max_texture_dimension_2d;
-    device.create_texture(&wgpu::TextureDescriptor {
-        label: Some("ddi-chooser-generated"),
-        size: wgpu::Extent3d {
-            width: size[0].clamp(1, limit),
-            height: size[1].clamp(1, limit),
-            depth_or_array_layers: 1,
-        },
-        mip_level_count: 1,
-        sample_count: 1,
-        dimension: wgpu::TextureDimension::D2,
-        format: ddi_render::generative::FORMAT,
-        usage: wgpu::TextureUsages::RENDER_ATTACHMENT | wgpu::TextureUsages::TEXTURE_BINDING,
-        view_formats: &[],
-    })
+    still_texture(
+        device,
+        "ddi-chooser-generated",
+        size,
+        ddi_render::generative::FORMAT,
+        wgpu::TextureUsages::RENDER_ATTACHMENT | wgpu::TextureUsages::TEXTURE_BINDING,
+    )
 }
 
 /// Draws `look` in `palette` at song second `t` of `music` (the beat
@@ -1593,25 +1555,13 @@ impl<L: SkinLoad> Stills<L> {
         }
         let host = self.host_clock();
         let (picture, music) = (self.picture(), self.music());
-        // A pair: its parts side by side once both are drawn.
-        if let Some(parts) = self.queue.parts_of_next() {
-            let Some([a, b]) = parts else {
+        // Made from others (a pair's parts side by side, a part cut from
+        // its screen's whole) once they are drawn.
+        if let Some(inputs) = self.queue.inputs_of_next() {
+            let (Some(inputs), Some(job)) = (inputs, self.queue.next()) else {
                 return Vec::new();
             };
-            let size = self.queue.next().map_or([1, 1], |j| j.size);
-            let t = pair_texture(device, encoder, size, &a, &b);
-            return self.queue.done(t);
-        }
-        // A part of a screen: cut from its whole once that is drawn.
-        if let Some(whole) = self.queue.whole_of_next() {
-            let Some(whole) = whole else {
-                return Vec::new();
-            };
-            let (size, crop) = self
-                .queue
-                .next()
-                .map_or(([1, 1], [0.0, 0.0, 1.0, 1.0]), |j| (j.size, j.crop.as_ref().map_or([0.0, 0.0, 1.0, 1.0], |c| c.0)));
-            let t = crop_texture(device, encoder, size, crop, &whole);
+            let t = job.compose.as_ref().expect("made from others").draw(device, encoder, job.size, &inputs);
             return self.queue.done(t);
         }
         let Some(job) = self.queue.next() else {
@@ -2110,11 +2060,11 @@ mod tests {
         let delta = w.stills[1].clone();
         w.stills[0].beside = Some(Box::new(delta));
         q.want(&w);
-        let keys: Vec<(bool, bool)> = q.jobs.iter().map(|j| (j.part, j.parts.is_some())).collect();
+        let keys: Vec<(bool, bool)> = q.jobs.iter().map(|j| (j.part, matches!(j.compose, Some(Compose::Pair(_))))).collect();
         assert_eq!(keys, [(true, false), (true, false), (false, true), (false, false)]);
         assert!(q.done(1).is_empty());
         assert!(q.done(2).is_empty());
-        assert_eq!(q.parts_of_next(), Some(Some([1, 2])));
+        assert_eq!(q.inputs_of_next(), Some(Some(vec![1, 2])));
         assert_eq!(q.done(3), [("still/0".to_string(), 3)]);
         // A part forgotten: asked for again before the pair.
         let mut q2: Queue<u32> = Queue::default();
@@ -2123,7 +2073,7 @@ mod tests {
         q2.done(2);
         let part = q2.kept.keys().next().cloned().unwrap();
         q2.forget(&part);
-        assert_eq!(q2.parts_of_next(), Some(None));
+        assert_eq!(q2.inputs_of_next(), Some(None));
         assert!(q2.next().is_some_and(|j| j.part));
     }
 

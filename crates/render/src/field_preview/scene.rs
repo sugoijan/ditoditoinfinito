@@ -487,21 +487,8 @@ impl FieldPreview {
         let Some(target) = self.target.texture() else {
             return true;
         };
-        let mut copy = |source: &wgpu::Texture, x: u32, [w, h]: [u32; 2]| {
-            encoder.copy_texture_to_texture(
-                source.as_image_copy(),
-                wgpu::TexelCopyTextureInfo {
-                    texture: target,
-                    mip_level: 0,
-                    origin: wgpu::Origin3d { x, y: 0, z: 0 },
-                    aspect: wgpu::TextureAspect::All,
-                },
-                wgpu::Extent3d {
-                    width: w.min(target.width().saturating_sub(x)),
-                    height: h.min(target.height()),
-                    depth_or_array_layers: 1,
-                },
-            );
+        let mut copy = |source: &wgpu::Texture, x: u32, size: [u32; 2]| {
+            crate::gpu::copy_texels(encoder, (source, [0, 0]), (target, [x, 0]), size);
         };
         if let Some((t, _)) = &r.pane {
             copy(t, 0, [pane_w, size[1]]);
