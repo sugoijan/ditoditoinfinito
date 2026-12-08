@@ -189,7 +189,7 @@ refusal's line and every line a test or a tool reads stay as they were.
 
 Round DL moved the rest of desktop's direct prints: 241 sites sorted
 (the list, each site's kind, level and target, in the round's notes),
-114 now records (81 warn, 13 error, 16 info, 3 debug: a target
+113 now records (81 warn, 13 error, 16 info, 3 debug: a target
 `ddi::<area>` each, their facts as fields; paths through
 `logging::relative`, songs by their library id, a share's failure
 through `logging::share_said` (no title, path or address), an error's
