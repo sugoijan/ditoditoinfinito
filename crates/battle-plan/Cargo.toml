@@ -26,3 +26,9 @@ serde_json.workspace = true
 [dev-dependencies]
 # A SWF whose zlib inflates far (`examples/measure.rs`).
 miniz_oxide.workspace = true
+
+# The pinned plans made on `wasm32-unknown-unknown` (round R3M): a module
+# with one export, run by `examples/wasm_digests.mjs` under Node.
+[[example]]
+name = "wasm_digests"
+crate-type = ["cdylib"]

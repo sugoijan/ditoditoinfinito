@@ -2095,8 +2095,9 @@ Rust and the browser are implementation details, not advertised features.
   refusal by its reason, `Refusal`), its costs measured by
   `examples/measure.rs` (natively and under WASI). Its plans are pinned by
   digest over the bundled songs (`tests/digests.tsv`, written before the
-  move; checked under WASI too, in CI): a change that moves one raises the
-  room model's revision. Pure, natively tested.
+  move; checked under WASI too, in CI, and on `wasm32-unknown-unknown`, the
+  server's and the web's target, by `examples/wasm_digests.rs` under Node,
+  by hand): a change that moves one raises the room model's revision. Pure, natively tested.
 - `crates/share-protocol/` songs shared by link's wire contract
   (`ddi-share-protocol`, serde only, as `crates/importer-protocol` is): ids,
   limits, expiry words (`never` an admin token's alone since 2026-11-26,
