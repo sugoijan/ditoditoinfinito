@@ -138,7 +138,16 @@ impl Run {
     }
 }
 
+/// The two walks below, one after the other: they share the process's
+/// holds (`boot::hold`), its `DDI_HOME` and its history's thread, so that
+/// run side by side by the harness one's held step would be the other's
+/// (code review 3).
 #[test]
+fn the_opening() {
+    the_loader_waits_for_a_held_step_and_its_bar_keeps_moving();
+    what_the_loader_readied_is_there_on_the_first_screens();
+}
+
 fn the_loader_waits_for_a_held_step_and_its_bar_keeps_moving() {
     common::indexes();
     ddi_desktop::audio::set_headless(true);
@@ -420,15 +429,9 @@ fn the_loader_waits_for_a_held_step_and_its_bar_keeps_moving() {
 /// shows its controls' diagram from its first frames, the skin never
 /// arriving after it (the field preview's skin readied under the
 /// loader); its play starts; the screens after are seen.
-#[test]
 fn what_the_loader_readied_is_there_on_the_first_screens() {
     common::indexes();
     ddi_desktop::audio::set_headless(true);
-    let dir = std::env::temp_dir().join(format!("ddi-opening-ahead-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&dir);
-    std::fs::create_dir_all(&dir).unwrap();
-    // SAFETY: set before any thread of this test reads the environment.
-    unsafe { std::env::set_var("DDI_HOME", dir.join("home")) };
     storage::install(Rc::new(MemoryStore::default()));
     let Some(adapter) = common::gpu::adapter_or_skip() else {
         return;
