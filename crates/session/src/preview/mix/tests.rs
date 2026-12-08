@@ -6,7 +6,7 @@ use std::borrow::Cow;
 use ddi_platform::{AudioBackend, ClockSample, DeviceFingerprint, HostTime, SoundId};
 use ddi_ui::state::sound_preview::{Cue, Levels, Part, Scene};
 
-use super::{Backend, Mix, Music};
+use super::{Backend, Mix};
 
 /// Mono samples at 48 kHz.
 #[derive(Clone)]
@@ -86,23 +86,6 @@ impl Backend for Fake {
     }
     fn samples<'a>(&self, b: &'a Buf) -> (Cow<'a, [f32]>, usize, f64) {
         (Cow::Borrowed(&b.0), 1, RATE)
-    }
-    fn play_music(
-        &mut self,
-        m: &Buf,
-        at: f64,
-        into: f64,
-        due: f64,
-        length: f64,
-    ) -> Option<Result<Music, String>> {
-        let end = due + length.min(self.duration(m));
-        (end > at).then(|| {
-            self.play(m, at, into, 1.0).map(|id| Music {
-                id,
-                end,
-                seconds: end - at,
-            })
-        })
     }
 }
 
@@ -241,4 +224,63 @@ fn what_fails_is_an_error_of_the_record() {
             "error empty"
         ]
     );
+}
+
+/// The music each loop plays, the same on both shells (round DS): the
+/// excerpt handed over, from its start at the loop's (a loop joined
+/// part-way from where it is) to its end, at full gain, one call to the
+/// mixer each and nothing else ever said of it (no gain ramped, nothing
+/// moved), and none where a loop is joined past its end.
+#[test]
+fn each_loop_plays_its_music_once_at_full_gain_with_no_ramp() {
+    let mut audio = Fake {
+        now: 4.0,
+        ..Fake::default()
+    };
+    let levels = Levels {
+        volume: 1.0,
+        voice: 1.0,
+    };
+    let scene = Scene {
+        cues: Vec::new(),
+        ..scene()
+    };
+    let mut mix = Mix::new(&audio, scene, levels);
+    // An excerpt shorter than the loop: 1.5 s of a 2 s loop.
+    mix.music_in(Ok(seconds(1.5)));
+    mix.start_at(4.0);
+    mix.make_waves(&audio);
+    mix.schedule(&mut audio, 4.0);
+    audio.now = 5.2;
+    mix.schedule(&mut audio, 5.2);
+    // Loop 3 joined 1.6 s in, past the excerpt's end: none of it; loop 4
+    // from its start.
+    audio.now = 11.65;
+    mix.schedule(&mut audio, 11.65);
+    assert_eq!(
+        audio.calls,
+        [
+            "play 1 at 4.050 from 0.000 gain 1",
+            "play 2 at 6.050 from 0.000 gain 1",
+            "play 3 at 12.050 from 0.000 gain 1",
+        ],
+        "one play a loop at full gain, nothing else"
+    );
+    assert_eq!(
+        &mix.given[1..],
+        [
+            "loop 0 music at 4.050 for 1.500 gain 1.000",
+            "loop 1 music at 6.050 for 1.500 gain 1.000",
+            "loop 4 music at 12.050 for 1.500 gain 1.000",
+        ]
+    );
+    // The levels moved: the master alone, never the music's own gain.
+    mix.set_levels(
+        &mut audio,
+        Levels {
+            volume: 0.5,
+            voice: 0.5,
+        },
+    );
+    assert_eq!(audio.calls[3..], ["master 0.5"]);
 }

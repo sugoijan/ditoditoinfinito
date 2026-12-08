@@ -13,11 +13,16 @@
 //! ([`Mix::given`]): nobody can listen in a test, but that can be read
 //! (desktop's tests, the web's `__DDI_DEBUG.options.preview`).
 //!
+//! The music is the loop's excerpt as both shells hand it over: cut to
+//! the loop and faded at its ends in its samples, once
+//! ([`sound_preview::fade_ends`]); each loop plays it from its start (a
+//! loop joined part-way from where it is) to its end at full gain, no
+//! ramp of its gain anywhere.
+//!
 //! Each shell keeps what is its own ([`Backend`]): where the music and
 //! the line come from (desktop's decoder and thread, the web's decode on
-//! the press's context), how the music's ends are faded (desktop's gain
-//! ramps, the web's excerpt faded before it plays), the clock it
-//! schedules by, and how it stops.
+//! the press's context) and how its excerpt is cut and faded, the clock
+//! it schedules by, and how it stops.
 
 use std::borrow::Cow;
 use std::rc::Rc;
@@ -27,15 +32,6 @@ use ddi_ui::state::sound_preview::{self, Heard, Levels, Part, Scene, Track, Wave
 
 /// How far ahead a loop is scheduled (seconds).
 pub const AHEAD: f64 = 1.0;
-
-/// One loop's music as a shell played it ([`Backend::play_music`]).
-pub struct Music {
-    pub id: SoundId,
-    /// Its end on the clock.
-    pub end: f64,
-    /// How long it plays, as the record says it.
-    pub seconds: f64,
-}
 
 /// What a shell's audio does for a preview beyond [`AudioBackend`].
 pub trait Backend: AudioBackend<Error = String> {
@@ -50,17 +46,6 @@ pub trait Backend: AudioBackend<Error = String> {
     /// `buffer`'s samples interleaved, its channels and its rate (the
     /// waves').
     fn samples<'a>(&self, buffer: &'a Self::Buffer) -> (Cow<'a, [f32]>, usize, f64);
-    /// A loop's music: played from clock time `at`, `into` seconds into
-    /// it, for the loop due at `due`, `length` long; `None` where the
-    /// shell plays none of it.
-    fn play_music(
-        &mut self,
-        music: &Self::Buffer,
-        at: f64,
-        into: f64,
-        due: f64,
-        length: f64,
-    ) -> Option<Result<Music, String>>;
 }
 
 /// A scene's loop being played on a shell's audio `A`.
@@ -139,7 +124,13 @@ impl<A: Backend> Mix<A> {
         self.scene.cues.iter().any(|c| c.part == part)
     }
 
-    /// The music is in, or not to be had.
+    /// The music handed over: the loop's excerpt, cut and faded.
+    pub fn music(&self) -> Option<&A::Buffer> {
+        self.music.as_ref()
+    }
+
+    /// The music is in (the loop's excerpt, cut to it and faded at its
+    /// ends: [`sound_preview::fade_ends`]), or not to be had.
     pub fn music_in(&mut self, music: Result<A::Buffer, String>) {
         match music {
             Ok(b) => self.music = Some(b),
@@ -222,26 +213,29 @@ impl<A: Backend> Mix<A> {
 
     /// Loop `k` from clock time `t0`, at `now`: a loop joined part-way
     /// after a stall ([`sound_preview::joined`]) has its music from where
-    /// it is and none of its cues already due.
+    /// it is (while any of it is left) and none of its cues already due.
     fn play_loop(&mut self, audio: &mut A, k: u64, t0: f64, now: f64) {
         let length = self.scene.length;
         if let Some(music) = &self.music {
             let (from, into) = sound_preview::joined(t0, now);
-            match audio.play_music(music, from, into, t0, length) {
-                Some(Ok(m)) => {
-                    self.playing.push((m.id, m.end, false));
-                    let part_way = if into > 0.0 {
-                        format!(" from {into:.3}")
-                    } else {
-                        String::new()
-                    };
-                    self.given.push(format!(
-                        "loop {k} music at {from:.3}{part_way} for {:.3} gain 1.000",
-                        m.seconds
-                    ));
+            // The excerpt to its end, the loop's at most.
+            let plays = audio.length(music).min(length);
+            if into < plays {
+                let seconds = plays - into;
+                match audio.play(music, from, into, 1.0) {
+                    Ok(id) => {
+                        self.playing.push((id, from + seconds, false));
+                        let part_way = if into > 0.0 {
+                            format!(" from {into:.3}")
+                        } else {
+                            String::new()
+                        };
+                        self.given.push(format!(
+                            "loop {k} music at {from:.3}{part_way} for {seconds:.3} gain 1.000"
+                        ));
+                    }
+                    Err(e) => self.errors.push(e),
                 }
-                Some(Err(e)) => self.errors.push(e),
-                None => {}
             }
         }
         for (at, part) in self.plays(audio) {

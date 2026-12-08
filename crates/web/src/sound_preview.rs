@@ -21,7 +21,7 @@ use std::borrow::Cow;
 use std::cell::RefCell;
 
 use ddi_platform::AudioBackend;
-use ddi_session::preview::mix::{self, Backend, Mix};
+use ddi_session::preview::mix::{Backend, Mix};
 use ddi_ui::state::sound_preview::{self, Heard, Levels, Part, Scene};
 use gloo::timers::callback::Interval;
 use web_sys::AudioBuffer;
@@ -46,19 +46,6 @@ impl Backend for WebAudio {
     fn samples<'a>(&self, buffer: &'a AudioBuffer) -> (Cow<'a, [f32]>, usize, f64) {
         let (s, c, r) = interleaved(buffer);
         (Cow::Owned(s), c, r)
-    }
-
-    /// The excerpt as it is (faded at its ends already), from `into`, while
-    /// any of it is left.
-    fn play_music(&mut self, music: &AudioBuffer, at: f64, into: f64, _due: f64, length: f64) -> Option<Result<mix::Music, String>> {
-        let seconds = music.duration() - into;
-        (into < music.duration().min(length)).then(|| {
-            self.play(music, at, into, 1.0).map(|id| mix::Music {
-                id,
-                end: at + seconds,
-                seconds,
-            })
-        })
     }
 }
 

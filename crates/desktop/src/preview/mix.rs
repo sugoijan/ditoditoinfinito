@@ -5,16 +5,16 @@
 //! the decoder's thread from its preview's start, as long as the loop),
 //! the chosen announcer's line on the voice's bus (read and decoded on a
 //! thread), and the game's own event sounds made in code. What is the
-//! desktop's own: those decodes waited for, the music's ends faded by
-//! gain ramps, the device being opened waited for, and each sound stopped
-//! by its id.
+//! desktop's own: those decodes waited for (the excerpt faded at its ends
+//! once, as it comes in: `super::Player`), the device being opened
+//! waited for, and each sound stopped by its id.
 
 use std::borrow::Cow;
 use std::sync::mpsc::{Receiver, TryRecvError};
 
 use ddi_platform::SoundId;
-use ddi_session::preview::mix::{self, Backend, Music};
-use ddi_ui::state::sound_preview::{FADE, Heard, Levels, Part, Scene};
+use ddi_session::preview::mix::{self, Backend};
+use ddi_ui::state::sound_preview::{Heard, Levels, Part, Scene};
 
 use crate::audio::{Audio, Sound};
 
@@ -37,34 +37,6 @@ impl Backend for Audio {
             usize::from(buffer.channels),
             f64::from(buffer.rate),
         )
-    }
-
-    /// The music to the loop's end (or its own), faded in and out over
-    /// [`FADE`] by its gain; none where that leaves nothing between the
-    /// fades.
-    fn play_music(
-        &mut self,
-        music: &Sound,
-        at: f64,
-        into: f64,
-        due: f64,
-        length: f64,
-    ) -> Option<Result<Music, String>> {
-        let end = due + length.min(music.duration());
-        if end - at <= 2.0 * FADE {
-            return None;
-        }
-        let id = self.play_sound(music, at, into, 0.0);
-        self.gain_at(id, 0.0, at);
-        self.gain_ramp(id, 1.0, at + FADE);
-        self.gain_at(id, 1.0, end - FADE);
-        self.gain_ramp(id, 0.0, end);
-        self.stop_at(id, Some(end));
-        Some(Ok(Music {
-            id,
-            end,
-            seconds: end - at,
-        }))
     }
 }
 

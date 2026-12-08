@@ -316,11 +316,15 @@ impl Player {
         true
     }
 
-    /// A preview's excerpt decoded: kept for the next preview of it.
-    fn keep_excerpt(&mut self, done: &crate::audio::decoder::Done) {
+    /// A preview's excerpt decoded: faded at its ends once, as the web's
+    /// is ([`sound_preview::fade_ends`](ddi_ui::state::sound_preview::fade_ends):
+    /// each loop's seams make no click), and kept so for the next preview
+    /// of it, which is never faded again.
+    fn keep_excerpt(&mut self, done: &mut crate::audio::decoder::Done) {
         if let Some((_, key)) = self.excerpt_job.take_if(|(id, _)| *id == done.id)
-            && let Ok(sound) = &done.result
+            && let Ok(sound) = &mut done.result
         {
+            fade_ends(sound);
             keep_at_most(&mut self.kept.excerpts, key, sound.clone(), KEPT_EXCERPTS);
         }
     }
@@ -608,8 +612,8 @@ impl Player {
             // A play paused the song's preview; a dial's may play on
             // (Settings over a play's results).
             if self.mix.is_some() {
-                while let Some(done) = self.decoder.poll() {
-                    self.keep_excerpt(&done);
+                while let Some(mut done) = self.decoder.poll() {
+                    self.keep_excerpt(&mut done);
                     if let Some(m) = &mut self.mix {
                         m.decoded(done.id, &done.result);
                     }
@@ -638,8 +642,8 @@ impl Player {
                 self.job = Some((id, song));
             }
         }
-        while let Some(done) = self.decoder.poll() {
-            self.keep_excerpt(&done);
+        while let Some(mut done) = self.decoder.poll() {
+            self.keep_excerpt(&mut done);
             if self
                 .mix
                 .as_mut()
@@ -744,6 +748,23 @@ impl Player {
             self.audio.play_sound(tone, at, 0.0, 1.0);
         }
     }
+}
+
+/// `sound` faded in and out at its ends in its samples (in place where
+/// nothing else holds it yet, else a copy of its own).
+fn fade_ends(sound: &mut Sound) {
+    if Arc::get_mut(sound).is_none() {
+        *sound = Arc::new(crate::audio::Pcm {
+            rate: sound.rate,
+            channels: sound.channels,
+            data: sound.data.clone(),
+        });
+    }
+    let Some(pcm) = Arc::get_mut(sound) else {
+        return;
+    };
+    let (channels, rate) = (usize::from(pcm.channels), f64::from(pcm.rate));
+    ddi_ui::state::sound_preview::fade_ends(&mut pcm.data, channels, rate);
 }
 
 /// A preview's line: one of an announcer's sounds, or the one its
@@ -1071,6 +1092,58 @@ mod tests {
         }
         assert_eq!(p.given().len(), given, "{:?}", p.given());
         assert!(p.mix.is_none());
+    }
+
+    /// The excerpt a dial's preview plays is faded at its ends once, as
+    /// it is decoded (round DS: as the web's), and handed over so, its
+    /// gain never ramped; a preview opened again is handed the excerpt
+    /// kept, never faded twice.
+    #[test]
+    fn a_previews_excerpt_is_faded_once() {
+        use ddi_ui::state::sound_preview::{Levels, fade_ends, mix};
+        let dir = std::env::temp_dir()
+            .join("ddi-library-tests")
+            .join(format!("preview-faded-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        // 12 s of a constant.
+        let music = dir.join("constant.wav");
+        let wav = ddi_library::wav::write(&[vec![0.5; 48_000 * 12]], 48_000);
+        std::fs::write(&music, wav).unwrap();
+        let song = PreviewSong::of("constant", music, 0.0, 12.0);
+        let mut p = Player::with(Audio::silent(0.8), PreviewSong::bundled);
+        let levels = Levels {
+            volume: 0.5,
+            voice: 0.25,
+        };
+        let mut handed = || {
+            assert!(p.preview(Some(mix()), levels, Some(song.clone()), None));
+            let until = Instant::now() + Duration::from_secs(30);
+            while p.heard().is_none() && Instant::now() < until {
+                p.tick();
+                std::thread::sleep(Duration::from_millis(5));
+            }
+            let m = p.mix.as_ref().expect("the preview");
+            let given = m.mix.given.clone();
+            let music = m.mix.music().expect("the music handed over").clone();
+            p.preview(None, levels, None, None);
+            (music, given)
+        };
+        let (first, given) = handed();
+        let (second, again) = handed();
+        let loop_0 = |l: &String| l.starts_with("loop 0 music at ") && l.ends_with(" for 8.000 gain 1.000");
+        assert!(given.iter().any(loop_0), "{given:?}");
+        assert_eq!(given.len(), again.len());
+        // The constant, each end a straight line from nothing over FADE.
+        let level = first.data[first.data.len() / 2];
+        assert!(level > 0.45, "{level}");
+        let mut want = vec![level; first.data.len()];
+        fade_ends(&mut want, usize::from(first.channels), f64::from(first.rate));
+        assert_eq!(first.data[0], 0.0);
+        assert!(first.data == want, "faded once");
+        assert!(Arc::ptr_eq(&first, &second), "the excerpt kept handed again");
+        assert!(second.data == want, "never faded twice");
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     /// A dial's preview asked while the device is still being opened
