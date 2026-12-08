@@ -37,6 +37,14 @@ feature: a player installs yours by choice.
   your plugin's folder, and your program's file name is its own, but its
   folder is not, so find your files from the working folder (or the
   folders the game gives you), not beside your executable.
+- **It is one self-contained executable**: statically linked, or a
+  bundle that is a single file. On macOS and Linux the game runs a
+  private copy of that one file alone, so a shared library beside your
+  executable is not loaded and a bundle that is a folder (an executable
+  with its libraries or runtime next to it) does not start. Build the
+  same single file for Windows too. Data files your plugin needs (a
+  catalog, templates) may sit in its folder: open them from the working
+  folder, as above.
 - **Every capability is optional.** Implement what your source does:
   `open` (resolve what the player gives: a folder, a link, text),
   `search` (with filters you declare), `browse`, `describe` (an item's
