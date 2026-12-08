@@ -763,7 +763,8 @@ Rust and the browser are implementation details, not advertised features.
   notices, `options_room_art.rs`, round PX-K), a scene the game plays
   (Turn, Scroll action, Targeting's attack sent where its policy sends
   it, `options_battle::policy`, Dancing☆Onigiri's Gauge and Excessive,
-  `options_scenes::explained`;
+  Holds, two stills of a play judged under the rule side by side,
+  `options_judged.rs`, round PN, `options_scenes::explained`;
   Excessive's press shows danoniplus's word "Excessive" in its yellow
   where a Boo shows, `danoni::EXCESSIVE_WORD`, `JudgeNames::boo_color`,
   presentation only), a picture the model makes a value, moving or not

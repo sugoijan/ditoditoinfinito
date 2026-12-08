@@ -3180,7 +3180,7 @@ card shows its diagram in its own shape within the card's picture
 | Judge difficulty, Ruleset, Dancing☆Onigiri's Judge range | the same windows from each choice's ruleset (`presets::by_id` with the player's StepMania and DDI options; `danoni::ruleset`), in its palette |
 | Turn | the chart's arrows in four colors above, and where each comes below (the engine's `transform::lane_map` for the player's style; Shuffle one such order, its lines faint) |
 | Scroll action | one lane, notes a beat apart in time drawn where `ScrollAction::adjust` puts them, faint marks where one steady speed would |
-| Holds | a hold with its judgment at its end, or at ticks while held (By game: both, Pump's ticked) |
+| Holds | since round PN (section 43) the game's play judged under the rule, Single beside Pump single, still just after a long note's end: OK at its end, or the combo counting each tick |
 | Life (`life_type`), Battery lives | a bar, or the lives (one gone) |
 | Fail, a room's When life runs out | the song's line and the life emptying: stopped there, failed and played on, filled again and passed, never failed (Play on as delayed, Out as at once) |
 | Score display | the number as a play shows it (a score, a percent) |
@@ -5451,3 +5451,20 @@ announcer's Language (words: each its own language's name) might play
 its voice's line heard as Mood now does, a later round's; Peters-DDR's
 Note colors is a skin's parameter, words until its skin asks for tiles
 (`Preview=Tiles`).
+
+## 43. Settings: six pictures redone (round PN, 2026-12-09)
+
+The maintainer's review pass 10 asked for six pictures again.
+
+**Holds** (`holds`, Advanced, under a StepMania ruleset):
+`options_judged.rs`. Each tile is the game's play judged under ITG (the
+player's ruleset where it is a StepMania one) with that choice: four
+taps and two long notes side by side, the second starting while the
+first is held, in Single beside Pump single (`chooser::pair`, the
+layouts' names under them), still just after the first long note's
+end. Dance gives the long note one result at its end (OK under
+Single's; StepMania's pump game draws none, so Pump's combo counts it
+once, 6 in both), Ticked counts the combo at each tick (13 or more in
+both), By game Single's OK beside Pump's ticks. Stills only (a pair
+never moves).
+
