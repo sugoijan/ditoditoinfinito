@@ -890,10 +890,8 @@ fn press_mark(scene: &Scene) -> (DrawFn, MovingFn) {
         let x = w * at + (lane as f32 - 1.5) * arrow - w / 2.0;
         let y = receptors * h - h / 2.0;
         let s = arrow * (1.08 + 0.3 * after);
-        let mut ring = crate::look::quad("PressRing", [s, s], env.color("Gold"));
-        crate::look::call(&mut ring, "outline", &[(arrow * 0.06).max(1.5)]);
-        crate::look::call(&mut ring, "cornerradius", &[s / 2.0]);
-        crate::look::call(&mut ring, "xy", &[x, y]);
+        let width = (arrow * 0.06).max(1.5);
+        let mut ring = crate::look::outlined("PressRing", [s, s], env.color("Gold"), s / 2.0, width, [x, y]);
         ring.base_alpha = 1.0 - after;
         // The picture places the drawing over it by its outer frame.
         super::frame("PressMark", vec![ring])

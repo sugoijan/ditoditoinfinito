@@ -404,11 +404,8 @@ fn statistics(env: &Env, [w, h]: [f32; 2], on: bool, cx: &mut Cx) -> Actor {
     let sy = top + cloud_room;
     let mut slip = Vec::new();
     slip.push(piece("Slip", [sw, slip_h], [0.0, sy + slip_h / 2.0], env.color("Plate2"), 8.0));
-    let mut edge = crate::look::quad("Slip.Edge", [sw, slip_h], env.color("Line2"));
-    call(&mut edge, "cornerradius", &[8.0]);
-    call(&mut edge, "outline", &[1.0]);
-    call(&mut edge, "xy", &[0.0, sy + slip_h / 2.0]);
-    slip.push(edge);
+    let at = [0.0, sy + slip_h / 2.0];
+    slip.push(crate::look::outlined("Slip.Edge", [sw, slip_h], env.color("Line2"), 8.0, 1.0, at));
     let x0 = -sw / 2.0 + pad;
     let text = |c: &mut Vec<Actor>, name: &str, t: &str, size: f32, weight: u16, color: &str, at: [f32; 2]| {
         if small {

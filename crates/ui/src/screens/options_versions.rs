@@ -195,11 +195,8 @@ impl Marks {
         for n in self.dropped.iter().filter(|_| self.on) {
             let [x, y] = self.phrase.at(size, self.lanes, n.lane, n.tick.0);
             let side = arrow * 1.04;
-            let mut ring = quad("Dropped", [side, side], accent);
-            call(&mut ring, "cornerradius", &[arrow * 0.26]);
-            call(&mut ring, "outline", &[(arrow * 0.07).max(1.5)]);
-            call(&mut ring, "xy", &[left_mid - half / 2.0 + x, top + y]);
-            parts.push(ring);
+            let at = [left_mid - half / 2.0 + x, top + y];
+            parts.push(crate::look::outlined("Dropped", [side, side], accent, arrow * 0.26, (arrow * 0.07).max(1.5), at));
         }
         let name_y = top + fields_h + 14.0 * k;
         let font = 12.0 * k;

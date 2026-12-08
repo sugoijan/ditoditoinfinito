@@ -44,7 +44,7 @@ use super::chooser::DrawFn;
 use super::data::OptionDef;
 use super::frame;
 use super::options_cards_art::{alpha, bar, piece, ring};
-use crate::look::{call, quad};
+use crate::look::call;
 use crate::screen::Cx;
 
 /// Look's tile: how many skins it shows, a lane each (Single's four),
@@ -406,11 +406,8 @@ pub(super) fn song_list(env: &Env, [w, h]: [f32; 2], outline: &str, reach: i32) 
         let plate = env.color(if chosen { "Raised" } else { "Row" });
         parts.push(piece(&format!("Row{n}"), [rw, rh], at, plate, (rh * 0.2).min(4.0)));
         if chosen {
-            let mut o = quad(&format!("Chosen{n}"), [rw + 3.0, rh + 3.0], env.color(outline));
-            call(&mut o, "cornerradius", &[(rh * 0.2).min(4.0) + 1.5]);
-            call(&mut o, "outline", &[1.4]);
-            call(&mut o, "xy", &at);
-            parts.push(o);
+            let (size, radius) = ([rw + 3.0, rh + 3.0], (rh * 0.2).min(4.0) + 1.5);
+            parts.push(crate::look::outlined(&format!("Chosen{n}"), size, env.color(outline), radius, 1.4, at));
         }
         // Its banner at the left (a song's colors, faint), its title and
         // its artist beside it.

@@ -1372,11 +1372,8 @@ fn mark_phrase(
                 let [x0, y] = at(first.0, t);
                 let [x1, _] = at(last.0, t);
                 let side = arrow * 1.04;
-                let mut ring = quad("", [x1 - x0 + side, side], color);
-                call(&mut ring, "cornerradius", &[arrow * 0.26]);
-                call(&mut ring, "outline", &[(arrow * 0.06).max(1.5)]);
-                call(&mut ring, "xy", &[(x0 + x1) / 2.0, y]);
-                parts.push(ring);
+                let (size, width) = ([x1 - x0 + side, side], (arrow * 0.06).max(1.5));
+                parts.push(crate::look::outlined("", size, color, arrow * 0.26, width, [(x0 + x1) / 2.0, y]));
             }
         }
         PhraseMark::Darken => {

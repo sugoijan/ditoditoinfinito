@@ -350,6 +350,16 @@ pub fn curve(
     f
 }
 
+/// A quad `size` big centered on `at`, drawn as its outline `width`
+/// thick, its corners `radius` round.
+pub fn outlined(name: &str, size: [f32; 2], color: Rgba, radius: f32, width: f32, at: [f32; 2]) -> Actor {
+    let mut a = quad(name, size, color);
+    call(&mut a, "cornerradius", &[radius]);
+    call(&mut a, "outline", &[width]);
+    call(&mut a, "xy", &at);
+    a
+}
+
 /// A quad centered on `at`.
 pub fn quad_at(name: &str, size: [f32; 2], color: Rgba, at: [f32; 2]) -> Actor {
     let mut a = quad(name, size, color);

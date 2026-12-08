@@ -11,7 +11,7 @@ use std::cell::RefCell;
 use ddi_actor::Actor;
 
 use super::{OptionsScreen, Places, View};
-use crate::look::{call, quad};
+use crate::look::call;
 use crate::screen::Cx;
 use crate::screens::Env;
 use crate::screens::frame;
@@ -98,15 +98,9 @@ fn draw(env: &Env, [w, h]: [f32; 2], advanced: bool, cx: &mut Cx) -> Actor {
     let mut cards = screen.cards_actor(cx);
     let mut parts = Vec::new();
     if let Some(Some(p)) = grid.places.get(focus) {
-        let mut ring = quad("Renamed", [p.size[0] + 8.0, p.size[1] + 8.0], env.color("Accent"));
-        call(&mut ring, "cornerradius", &[14.0]);
-        call(&mut ring, "outline", &[3.0]);
-        call(
-            &mut ring,
-            "xy",
-            &[p.at[0] + p.size[0] / 2.0, p.at[1] + p.size[1] / 2.0 - screen.scroll],
-        );
-        parts.push(ring);
+        let at = [p.at[0] + p.size[0] / 2.0, p.at[1] + p.size[1] / 2.0 - screen.scroll];
+        let size = [p.size[0] + 8.0, p.size[1] + 8.0];
+        parts.push(crate::look::outlined("Renamed", size, env.color("Accent"), 14.0, 3.0, at));
     }
     // Its own names (no card of the screen it is drawn in found in it),
     // and nothing in it hit.

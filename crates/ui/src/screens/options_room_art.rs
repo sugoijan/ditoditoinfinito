@@ -88,11 +88,8 @@ pub(super) fn panel_row_y(y: f32, k: usize) -> f32 {
 /// The mark `name` round row `k` of a panel at `[x, y]` (If the host
 /// leaves and Joining during a match, `options_switch_art::mid_match`).
 pub(super) fn row_mark(env: &Env, name: &str, [x, y]: [f32; 2], k: usize) -> Actor {
-    let mut mark = look::quad(name, [PANEL_W + 10.0, PANEL_ROW], env.color("Accent"));
-    call(&mut mark, "cornerradius", &[6.0]);
-    call(&mut mark, "outline", &[1.5]);
-    call(&mut mark, "xy", &[x + PANEL_W / 2.0, panel_row_y(y, k)]);
-    mark
+    let at = [x + PANEL_W / 2.0, panel_row_y(y, k)];
+    look::outlined(name, [PANEL_W + 10.0, PANEL_ROW], env.color("Accent"), 6.0, 1.5, at)
 }
 
 /// The notice a room gone for someone says ([`super::room::EndedDialog`]:

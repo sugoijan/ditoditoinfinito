@@ -385,11 +385,8 @@ pub(super) fn song_row(env: &Env, n: usize, at: [f32; 2], [rw, rh]: [f32; 2], ro
     let plate = env.color(if row.chosen { "Raised" } else { "Row" });
     parts.push(piece(&format!("Row{n}"), [rw, rh], at, plate, (rh * 0.2).min(4.0)));
     if row.chosen {
-        let mut o = crate::look::quad(&format!("Chosen{n}"), [rw + 3.0, rh + 3.0], env.color("Accent"));
-        call(&mut o, "cornerradius", &[(rh * 0.2).min(4.0) + 1.5]);
-        call(&mut o, "outline", &[1.4]);
-        call(&mut o, "xy", &at);
-        parts.push(o);
+        let (size, radius) = ([rw + 3.0, rh + 3.0], (rh * 0.2).min(4.0) + 1.5);
+        parts.push(crate::look::outlined(&format!("Chosen{n}"), size, env.color("Accent"), radius, 1.4, at));
     }
     let dim = row.dim;
     // Its banner at the left, its title and its line beside it.
