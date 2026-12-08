@@ -2088,7 +2088,7 @@ Rust and the browser are implementation details, not advertised features.
   names the chart file, which the server fetches; the library's readers,
   generated versions found by digest; every size and the plan's work
   bounded before it is read or planned, `MAX_CHART_BYTES`,
-  `MAX_WORK_BYTES`, `MAX_SONG_CHARTS` and `MAX_SIMFILE_PIECES` (a
+  `MAX_WORK_BYTES`, `MAX_LEVEL_BYTES`, `MAX_SONG_CHARTS` and `MAX_SIMFILE_PIECES` (a
   simfile's charts and pieces counted before it is read, `census`),
   `MAX_RUNGS`, `MAX_PLAN_NOTES`,
   `MAX_TIMING_EVENTS`, `MAX_PLAN_WORK`; an FFR level's SWF not read; each
