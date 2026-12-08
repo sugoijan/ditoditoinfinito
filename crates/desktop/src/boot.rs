@@ -144,6 +144,25 @@ pub fn remember_skin(ms: f64) {
 /// Where the last start's [`Expected`] is kept (desktop's storage).
 const KEY: &str = "ddi.desktop.start.v1";
 
+/// Where a part's weight is kept among an [`Expected`]'s.
+type Place = fn(&mut Expected) -> &mut f64;
+
+/// Each part of the wait by its id ([`Report::parts`]) and its weight's
+/// place among those kept ([`Expected`]): the one list [`Expected::sane`]
+/// and [`Loader::measured`] read, and [`Report::parts`] is held to.
+const PARTS: [(&str, Place); 10] = [
+    ("fonts", |e| &mut e.fonts_ms),
+    ("images", |e| &mut e.image_ms),
+    ("settle", |e| &mut e.settle_ms),
+    ("pipelines", |e| &mut e.pipelines_ms),
+    ("skin", |e| &mut e.skin_ms),
+    ("drawn", |e| &mut e.drawn_ms),
+    ("play view", |e| &mut e.play_view_ms),
+    ("window", |e| &mut e.window_ms),
+    ("history", |e| &mut e.history_ms),
+    ("library", |e| &mut e.library_ms),
+];
+
 impl Expected {
     /// The last start's, else the defaults.
     pub fn load() -> Expected {
@@ -161,20 +180,11 @@ impl Expected {
     }
 
     pub fn sane(&self) -> bool {
-        [
-            self.fonts_ms,
-            self.image_ms,
-            self.settle_ms,
-            self.pipelines_ms,
-            self.skin_ms,
-            self.history_ms,
-            self.library_ms,
-            self.window_ms,
-            self.drawn_ms,
-            self.play_view_ms,
-        ]
-        .iter()
-        .all(|v| v.is_finite() && (0.0..=CAP_MS).contains(v))
+        let mut e = *self;
+        PARTS.iter().all(|(_, kept)| {
+            let v = *kept(&mut e);
+            v.is_finite() && (0.0..=CAP_MS).contains(&v)
+        })
     }
 }
 
@@ -330,21 +340,12 @@ impl Loader {
     pub fn measured(&self) -> Expected {
         let mut e = self.expected;
         for (id, ms) in self.inner.measured() {
-            let slot = match id {
-                "skin" => continue,
-                "window" if !self.window_wanted => continue,
-                "fonts" => &mut e.fonts_ms,
-                "images" => &mut e.image_ms,
-                "settle" => &mut e.settle_ms,
-                "pipelines" => &mut e.pipelines_ms,
-                "history" => &mut e.history_ms,
-                "library" => &mut e.library_ms,
-                "window" => &mut e.window_ms,
-                "drawn" => &mut e.drawn_ms,
-                "play view" => &mut e.play_view_ms,
-                _ => continue,
-            };
-            *slot = ms;
+            if id == "skin" || (id == "window" && !self.window_wanted) {
+                continue;
+            }
+            if let Some((_, kept)) = PARTS.iter().find(|(i, _)| *i == id) {
+                *kept(&mut e) = ms;
+            }
         }
         if let Some(ms) = self.skin_at {
             e.skin_ms = ms.min(CAP_MS);

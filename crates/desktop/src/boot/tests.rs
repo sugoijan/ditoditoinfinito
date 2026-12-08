@@ -488,3 +488,142 @@ fn a_key_held_through_the_reveal_does_nothing() {
     assert!(!key_passes(&mut held, true, "KeyA", false, false));
     assert!(held.is_empty());
 }
+
+/// What a start before kept under `ddi.desktop.start.v1` is read as it
+/// was and written back the same, byte for byte; one with a part missing
+/// takes that part's guess, one out of bounds the guesses; and a start's
+/// measured weights are each kept in its own place.
+#[test]
+fn the_weights_kept_read_and_write_as_before() {
+    use std::rc::Rc;
+    let store = Rc::new(ddi_platform::storage::MemoryStore::default());
+    ddi_platform::storage::install(store);
+    let local = ddi_platform::storage::Area::Local;
+    let before = r#"{"fonts_ms":310.5,"image_ms":41.0,"settle_ms":52.0,"pipelines_ms":280.0,"skin_ms":1600.0,"history_ms":45.0,"library_ms":60.0,"window_ms":2100.0,"drawn_ms":870.0,"play_view_ms":990.0}"#;
+    ddi_platform::storage::set(local, KEY, before).unwrap();
+    let e = Expected::load();
+    assert_eq!(
+        e,
+        Expected {
+            fonts_ms: 310.5,
+            image_ms: 41.0,
+            settle_ms: 52.0,
+            pipelines_ms: 280.0,
+            skin_ms: 1600.0,
+            history_ms: 45.0,
+            library_ms: 60.0,
+            window_ms: 2100.0,
+            drawn_ms: 870.0,
+            play_view_ms: 990.0,
+        }
+    );
+    ddi_platform::storage::set(local, KEY, "").unwrap();
+    e.save();
+    assert_eq!(
+        ddi_platform::storage::get(local, KEY).as_deref(),
+        Some(before)
+    );
+    // Kept before the window's, the drawing's and the play view's parts.
+    let older = r#"{"fonts_ms":200.0,"image_ms":30.0,"settle_ms":40.0,"pipelines_ms":250.0,"skin_ms":500.0,"history_ms":20.0,"library_ms":30.0}"#;
+    ddi_platform::storage::set(local, KEY, older).unwrap();
+    let e = Expected::load();
+    assert_eq!((e.fonts_ms, e.library_ms), (200.0, 30.0));
+    let guess = Expected::default();
+    assert_eq!(
+        (e.window_ms, e.drawn_ms, e.play_view_ms),
+        (guess.window_ms, guess.drawn_ms, guess.play_view_ms)
+    );
+    for bad in [
+        before.replace("990.0", "-1.0"),
+        before.replace("990.0", &format!("{}", CAP_MS + 1.0)),
+    ] {
+        ddi_platform::storage::set(local, KEY, &bad).unwrap();
+        assert_eq!(Expected::load(), guess, "{bad}");
+    }
+    // Every part waited for, each a time of its own: each kept in its own
+    // place (the skin's from the first frame shown).
+    let mut l = Loader::new(guess, false);
+    let none = Report {
+        fonts: false,
+        requested: 1,
+        decoded: 0,
+        settled: false,
+        pipelines: false,
+        skin: false,
+        drawn: false,
+        play_view: false,
+        history: false,
+        library: false,
+        window_wanted: true,
+        window: false,
+        playing: false,
+    };
+    l.step(0.0, &none);
+    l.presented(0.0);
+    let mut r = none;
+    type Step = (f64, fn(&mut Report));
+    let steps: [Step; 10] = [
+        (10.0, |r| r.fonts = true),
+        (20.0, |r| r.decoded = 1),
+        (30.0, |r| r.settled = true),
+        (40.0, |r| r.pipelines = true),
+        (50.0, |r| r.skin = true),
+        (60.0, |r| r.history = true),
+        (70.0, |r| r.library = true),
+        (80.0, |r| r.window = true),
+        (90.0, |r| r.drawn = true),
+        (100.0, |r| r.play_view = true),
+    ];
+    for (t, f) in steps {
+        f(&mut r);
+        l.step(t, &r);
+    }
+    assert_eq!(
+        l.measured(),
+        Expected {
+            fonts_ms: 10.0,
+            image_ms: 20.0,
+            settle_ms: 30.0,
+            pipelines_ms: 40.0,
+            skin_ms: 50.0,
+            history_ms: 60.0,
+            library_ms: 70.0,
+            window_ms: 80.0,
+            drawn_ms: 90.0,
+            play_view_ms: 100.0,
+        }
+    );
+    // Without a restore wanted, the window's kept as it was.
+    let mut l = Loader::new(guess, false);
+    l.step(
+        0.0,
+        &Report {
+            window_wanted: false,
+            window: true,
+            ..none
+        },
+    );
+    l.presented(0.0);
+    l.step(10.0, &ready(1));
+    assert_eq!(l.measured().window_ms, guess.window_ms);
+}
+
+/// The parts the loader is given are the parts whose weights are kept,
+/// in the same order.
+#[test]
+fn every_part_has_its_weight_kept() {
+    let ids: Vec<&str> = ready(1)
+        .parts(&Expected::default())
+        .iter()
+        .map(|p| p.id)
+        .collect();
+    let kept: Vec<&str> = PARTS.iter().map(|(id, _)| *id).collect();
+    assert_eq!(ids, kept);
+    let mut e = Expected::default();
+    for (i, (_, slot)) in PARTS.iter().enumerate() {
+        *slot(&mut e) = i as f64;
+    }
+    let mut seen: Vec<f64> = PARTS.iter().map(|(_, slot)| *slot(&mut e)).collect();
+    seen.dedup();
+    assert_eq!(seen.len(), PARTS.len(), "each part a place of its own");
+}
