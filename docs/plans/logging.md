@@ -220,5 +220,9 @@ outcome, a room's link and its refusals, a skin's Lua stopped, an
 import's report) as records, one area a round; the web's error reports
 fed from `error` records rather than their own calls; desktop's
 remaining `eprintln!` by area; spans over a play's load and a room's
-stage; a JSON-lines form of the file for tools; the privacy note's
-sentence once the maintainer approves it.
+stage; a JSON-lines form of the file for tools.
+
+The privacy note says the log file since 2026-12-08 (its "Playing
+alone" part, the page and the Credits' fold, English and Japanese, the
+maintainer's approved wording): keep it in step if the file's place or
+its five runs change.

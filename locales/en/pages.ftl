@@ -462,7 +462,7 @@ pages-credits-rust-notice-for = for { $crates }
 pages-privacy = Privacy
 
 # The note's first paragraph.
-pages-privacy-intro = This note tells you what { -game-name } and its online server keep about you. It also tells you for how long. I last changed this note on November 27, 2026.
+pages-privacy-intro = This note tells you what { -game-name } and its online server keep about you. It also tells you for how long. I last changed this note on December 8, 2026.
 
 # A heading inside the note.
 pages-privacy-alone-heading = Playing alone
@@ -473,9 +473,13 @@ pages-privacy-alone = { $platform ->
     [web]
         When you play alone, the game keeps everything on your device: your settings, your songs and your play history. In a browser, they stay in the browser's storage. In the app, they stay in the app's folders on your computer.
 
+        On desktop the game keeps a log of what it does in its cache folder, for the five most recent runs, on your computer alone; it is never sent anywhere.
+
         The game sends nothing about you or your plays to my server. If someone shares a song with you by a link, the game reads that song from my server.
    *[desktop]
         When you play alone, the game keeps everything on your device: your settings, your songs and your play history. They stay in the app's folders on your computer.
+
+        On desktop the game keeps a log of what it does in its cache folder, for the five most recent runs, on your computer alone; it is never sent anywhere.
 
         The game sends nothing about you or your plays to my server. If someone shares a song with you by a link, the game reads that song from my server.
 }
