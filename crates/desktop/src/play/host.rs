@@ -928,6 +928,9 @@ impl Host {
     /// stops as interrupted (results stay: they are the UI's).
     pub fn device_lost(&mut self) {
         self.picture = None;
+        // The view made ahead was made on the lost device: the first
+        // prompt makes its own on the new one (code review 3).
+        self.ahead = None;
         match &mut self.stage {
             Stage::Idle => {}
             // The play waits for the song's drawing again (Start stays).
