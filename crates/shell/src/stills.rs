@@ -629,7 +629,7 @@ pub struct ScenePicture {
 pub type PictureWrite = Box<dyn Fn(&wgpu::Queue, &wgpu::Texture)>;
 
 /// The scenes' song picture: asked of the shell, in, or not to be had
-/// (the mock picture then).
+/// (the dusk sky then).
 #[derive(Default)]
 enum PictureState {
     #[default]
@@ -686,7 +686,7 @@ fn set_backdrop(
 ) -> Option<()> {
     use ddi_render::Backdrop;
     // The song's picture, on this preview's renderer once it is in (the
-    // mock's place kept where there is none to be had).
+    // dusk sky kept where there is none to be had).
     let song = |preview: &mut FieldPreview, picture: &Option<Rc<ScenePicture>>| {
         picture.as_ref().map(|p| {
             preview
@@ -698,7 +698,7 @@ fn set_backdrop(
         })
     };
     let backdrop = match scene.backdrop {
-        SceneBackdrop::Mock => None,
+        SceneBackdrop::Sky => None,
         SceneBackdrop::Song => {
             let picture = from.picture.clone()?;
             song(preview, &picture).map(Backdrop::image)
@@ -1338,7 +1338,7 @@ impl<L: SkinLoad> Stills<L> {
     }
 
     /// The song's picture the scenes' backdrops show (`None`: none to be
-    /// had: the mock picture then).
+    /// had: the dusk sky then).
     fn set_picture(&mut self, picture: Option<ScenePicture>) {
         self.picture = match picture {
             Some(p) => PictureState::Ready(Rc::new(p)),

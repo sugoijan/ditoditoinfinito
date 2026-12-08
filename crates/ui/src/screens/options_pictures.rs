@@ -9,8 +9,8 @@
 //! | Background frame (`background_frame`) | a generated background (the player's look, else the default one) filling a wide screen, the frame's shape lit and the rest darkened, as a play shows the rest blurred | still (`StillPicture::generated`) with a drawing over it | no |
 //! | Opponents' fields (`opponent_fields`) | a Battle stage's whole screen, sixteen opponents: every one a field, or eight with the ladder's strip (round PX-H) | the game's renderer (`super::options_battle`) | the focused one |
 //! | Chat style (`chat_style`) | Twitch chat in rooms' stage, the game's chat layer behind it crossing from the right or falling from the top (round PX-M, `super::options_battle::chat_row`) | a scene | both, on one clock |
-//! | Field + hand layout (`hand_layout`) | the whole play screen over the mock background, the field where the layout puts it and the dancing hand playing in its frame (round PX-C) | the game's renderer and the hand's own picture (`super::options_scenes::hand_picture`) | the focused one |
-//! | Field position (`field_place`) | the whole play screen, the field where it goes, over a mock background (round PX-A) | the game's renderer (`super::options_scenes`) | the focused one |
+//! | Field + hand layout (`hand_layout`) | the whole play screen over the dusk sky, the field where the layout puts it and the dancing hand playing in its frame (round PX-C) | the game's renderer and the hand's own picture (`super::options_scenes::hand_picture`) | the focused one |
+//! | Field position (`field_place`) | the whole play screen, the field where it goes, over the dusk sky (round PX-A) | the game's renderer (`super::options_scenes`) | the focused one |
 //! | Bindings for (`bind_layout`) | the style's targets, in its lanes' shapes | 2D pass | no |
 //! | A controller's Button hints (`pad_style.N`) | its face buttons as that family's art draws them | 2D pass (the hints' atlas) | no |
 
@@ -92,8 +92,8 @@ pub fn spec(model: &OptionsModel, id: &str, rows: &[OptionDef], make: Make) -> O
             let pictures = each().map(super::options_scenes::hand_picture).collect();
             ([270.0, 152.0], 4, Liveness::Focused, pictures)
         }
-        // The whole play screen the game draws (round PX-A), over a mock
-        // background, the field's band dark enough to see.
+        // The whole play screen the game draws (round PX-A), over the dusk
+        // sky, the field's band dark enough to see.
         "field_place" => {
             let pictures = each().map(super::options_scenes::field_place).collect();
             ([300.0, 169.0], 3, Liveness::Focused, pictures)

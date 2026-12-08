@@ -226,7 +226,7 @@ pub enum Picture {
 
 /// The least brightness of the backdrop a picture framed round the field
 /// is drawn at, and the least darkness of the play's band over it (round
-/// PX-I: the field-framed pictures over Field position's mock background,
+/// PX-I: the field-framed pictures over Field position's dusk sky,
 /// as a play over its background, the band keeping the lanes readable;
 /// the values the study showed the maintainer).
 pub const SCENE_BACKDROP: [f32; 2] = [0.6, 0.8];

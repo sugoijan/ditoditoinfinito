@@ -1367,6 +1367,8 @@ mod tests {
         assert_eq!(h.finish(), PIN, "{} bytes", text.len());
     }
 
-    /// [`every_scene_row_draws_what_it_drew`]'s hash.
-    const PIN: u64 = 1096086069513518706;
+    /// [`every_scene_row_draws_what_it_drew`]'s hash (its text the same
+    /// but for the dusk sky's backdrop named `Sky` where it was `Mock`,
+    /// cleanup round S5D).
+    const PIN: u64 = 18442934184369902982;
 }

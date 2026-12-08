@@ -215,9 +215,10 @@ impl SceneBattle {
 /// A whole screen's backdrop ([`Scene::backdrop`]).
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum SceneBackdrop {
-    /// The field preview's mock picture of our own.
+    /// The dusk sky the field preview draws (round SK), no picture of
+    /// a song's.
     #[default]
-    Mock,
+    Sky,
     /// A bundled song's own background picture.
     Song,
     /// The generated background drawn over that picture, at a moment of
@@ -321,7 +322,8 @@ pub enum Framing {
         hud: bool,
     },
     /// The whole play screen in the picture's shape, the field where the
-    /// player's Field position puts it, over a mock background.
+    /// player's Field position puts it, over its backdrop (the dusk sky
+    /// unless [`Scene::backdrop`] says otherwise).
     Screen,
     /// `frames` frames of the play side by side, one drawn frame apart,
     /// the middle one the closest to the moment's note, each framed as
@@ -386,7 +388,7 @@ impl Scene {
             lyric: None,
             hand: None,
             opponents: 0,
-            backdrop: SceneBackdrop::Mock,
+            backdrop: SceneBackdrop::Sky,
             touch: false,
             battle: None,
             chat: false,

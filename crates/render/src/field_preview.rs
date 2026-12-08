@@ -269,7 +269,7 @@ pub struct FieldPreview {
     /// A look drawn from the music behind the field where the player
     /// chose one ([`PreviewLook`]), self-lit as a play draws it.
     look: Option<SkyBackdrop>,
-    /// What a whole screen's scene shows in the mock's place where its
+    /// What a whole screen's scene shows in the dusk sky's place where its
     /// shell gives one ([`FieldPreview::set_scene_backdrop`]), and the
     /// backgrounds it registered for it, by name, with the texture it
     /// draws into where it does ([`FieldPreview::scene_background`]).
