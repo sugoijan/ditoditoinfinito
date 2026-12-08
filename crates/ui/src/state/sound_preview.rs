@@ -587,13 +587,14 @@ pub fn made_part(part: Part, samples: &[f32], rate: f64) {
 fn keep(sound: Sound, samples: Samples, rate: f64) {
     OUTLINES.with_borrow_mut(|o| {
         if let Some((_, kept)) = o.iter_mut().find(|(s, _)| *s == sound) {
-            // The same sound: kept as it is. A line another preview says
-            // instead: read again.
-            let same = kept.rate == rate && kept.print == print(samples.get());
-            if same || sound != Sound::Line {
+            // The same sound: kept as it is, its samples not read. A line
+            // another preview says instead: read again.
+            if sound != Sound::Line {
                 return;
             }
-            *kept = fresh(samples, rate);
+            if kept.rate != rate || kept.print != print(samples.get()) {
+                *kept = fresh(samples, rate);
+            }
             return;
         }
         o.push((sound, fresh(samples, rate)));
@@ -602,6 +603,8 @@ fn keep(sound: Sound, samples: Samples, rate: f64) {
 
 /// A fingerprint of `samples` (FNV-1a over their bits and their count).
 fn print(samples: &[f32]) -> u64 {
+    #[cfg(test)]
+    tests::PRINTS.set(tests::PRINTS.get() + 1);
     let mut h = 0xcbf2_9ce4_8422_2325u64 ^ samples.len() as u64;
     for v in samples {
         h = (h ^ u64::from(v.to_bits())).wrapping_mul(0x0100_0000_01b3);
@@ -1044,6 +1047,43 @@ mod tests {
         made(&voice, &high);
         assert_eq!(outline(&Sound::Line), Some(second), "the same line kept");
         assert_eq!((Rc::strong_count(&low), Rc::strong_count(&high)), (1, 1));
+        forget_outlines();
+    }
+
+    thread_local! {
+        /// Samples fingerprinted on this thread ([`print`]).
+        pub(super) static PRINTS: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+    }
+
+    /// A sound kept made again is passed over without reading its samples
+    /// but a line, read once to know it (efficiency 6, round S5C).
+    #[test]
+    fn a_sound_kept_is_known_without_reading_it() {
+        forget_outlines();
+        let waves = tones(4.0, 440.0, 0.5);
+        made(&scene_of(4.0), &waves);
+        PRINTS.set(0);
+        made(&scene_of(4.0), &waves);
+        let again = PRINTS.get();
+        let mut w = Waves::new(4.0);
+        w.add(Track::Voice, 1.0, &vec![0.25f32; 48_000], 1, 48_000.0, 1.0);
+        let line = Rc::new(w);
+        let voice = Scene {
+            cues: vec![Cue {
+                at: 1.0,
+                part: Part::Line,
+            }],
+            music: false,
+            ..scene_of(4.0)
+        };
+        made(&voice, &line);
+        PRINTS.set(0);
+        made(&voice, &line);
+        let line_again = PRINTS.get();
+        eprintln!(
+            "samples read: {again} for the music and the clap again, {line_again} for the line again"
+        );
+        assert_eq!((again, line_again), (0, 1));
         forget_outlines();
     }
 
