@@ -821,3 +821,33 @@ fn a_list_size_off_the_rows_sizes_steps_and_dials_by_the_sizes_shown() {
     ha.key("Escape", "Escape");
     ha.run(0.3);
 }
+
+/// A stage's own rule changed for the next match before it starts (in
+/// the lobby, where every change is the next match's), the match then
+/// started by a pick with the change not applied (review 3, settings-core,
+/// its suspicion): the cards go on showing the change counted under the
+/// bar, where it applies (the next match), never the stage's rules
+/// with the change hidden and still counted.
+#[test]
+fn a_change_waiting_as_a_match_starts_stays_shown_where_it_applies() {
+    fresh();
+    let env = env();
+    let (room, mut h) = practice(&env);
+    open(&mut h, &env);
+    let before = testing::value(&mut h, &env, "room.difficulty");
+    testing::step(&mut h, &env, "room.difficulty", 1);
+    let changed = testing::value(&mut h, &env, "room.difficulty");
+    assert_ne!(changed, before);
+    assert_eq!(bar(&mut h, &env).as_deref(), Some("1 change waits · applies to the next match"));
+    let data = songs_of(&["Alpha One"]);
+    let song = data.songs[0].clone();
+    room.borrow_mut().pick(&song, &song.charts[0]).unwrap();
+    h.run(0.5);
+    assert!(room.borrow().state().phase.kind().match_running());
+    assert_eq!(testing::value(&mut h, &env, "room.difficulty"), changed, "the change shown");
+    assert!(marked(&h, &env, "room.difficulty"));
+    assert_eq!(testing::value(&mut h, &env, "room.dest"), "Next match");
+    assert_eq!(bar(&mut h, &env).as_deref(), Some("1 change waits · applies to the next match"));
+    // (An Apply now is refused as the rules changed meanwhile: a match
+    // starting moves the next match's rules' revision, the room's.)
+}

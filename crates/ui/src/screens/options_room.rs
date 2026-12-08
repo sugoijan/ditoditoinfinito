@@ -363,7 +363,14 @@ impl RoomPart {
             r.may_change_stage_rules().then(|| r.rules_land_on()).flatten()
         };
         if now != self.from {
-            let (_, stage) = self.pending_ids();
+            let (next, stage) = self.pending_ids();
+            // A match started with a stage's own rule changed for the
+            // next match: the cards stay on the next match, where that
+            // change applies (shown and counted alike), until the player
+            // chooses a stage.
+            if self.from.is_none() && now.is_some() && next.iter().any(|id| PER_STAGE.contains(id)) {
+                self.to_stage = false;
+            }
             let ahead = self.room.borrow().rules_ahead();
             if let Some(ahead) = ahead
                 && stage.is_empty()
