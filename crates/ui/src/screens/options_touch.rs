@@ -57,7 +57,7 @@ pub fn picture(row: &str, mut settings: Settings, layout: &str) -> Picture {
 /// the still just after the second copy's jump.
 pub fn scene(mut s: Settings, layout: &str) -> (Settings, Scene) {
     super::options_scenes::scene_settings(&mut s, layout, 1.5);
-    super::chooser::backdrop_floor(&mut s);
+    super::chooser::screen_floor(&mut s);
     let n = ddi_chart::Layout::builtin(layout).map_or(4, |l| l.lane_count()).max(1) as u8;
     let last = n - 1;
     // Across and back, every lane once each way, then a jump on the ends.

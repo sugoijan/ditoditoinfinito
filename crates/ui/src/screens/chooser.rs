@@ -229,10 +229,18 @@ pub enum Picture {
 /// PX-I: the field-framed pictures over Field position's dusk sky,
 /// as a play over its background, the band keeping the lanes readable;
 /// the values the study showed the maintainer). The whole screen's
-/// scenes read the same floors (round DP: one sky's light for every
-/// picture, [`backdrop_floor`]; a scene that does not darken the band
-/// takes the backdrop's alone).
+/// scenes that are a play over its background read its backdrop's floor
+/// too (Lyrics, the background rows, a Battle stage; [`backdrop_floor`]
+/// where they darken the band).
 pub const SCENE_BACKDROP: [f32; 2] = [0.6, 0.8];
+
+/// The least brightness of the dusk sky behind the whole screen's scenes
+/// that show the play's screen on it (Field position, Debug overlay, the
+/// hand's screen and the touch controls; [`screen_floor`]), lighter than
+/// [`SCENE_BACKDROP`]'s: one named place for it (round DP; which of the
+/// two every picture should have is the maintainer's to choose by
+/// looking).
+pub const SCREEN_SKY: f32 = 0.8;
 
 /// `settings` for a picture of `scene`: a scene framed round the field
 /// shows the scenes' backdrop round it at least as [`SCENE_BACKDROP`]
@@ -254,6 +262,13 @@ fn backdrop_at_least(mut settings: Settings) -> Settings {
 /// they are below it.
 pub(super) fn backdrop_floor(s: &mut Settings) {
     s.bg_brightness = s.bg_brightness.max(SCENE_BACKDROP[0]);
+    s.field_filter = s.field_filter.max(SCENE_BACKDROP[1]);
+}
+
+/// The sky and the band in `s` raised to [`SCREEN_SKY`] and
+/// [`SCENE_BACKDROP`]'s band where they are below them.
+pub(super) fn screen_floor(s: &mut Settings) {
+    s.bg_brightness = s.bg_brightness.max(SCREEN_SKY);
     s.field_filter = s.field_filter.max(SCENE_BACKDROP[1]);
 }
 

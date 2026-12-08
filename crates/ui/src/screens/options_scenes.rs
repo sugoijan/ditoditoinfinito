@@ -515,7 +515,7 @@ fn hit_variation_scene() -> Scene {
 /// background's light enough to see it by (the maintainer's note: a mock
 /// background, a darker field).
 fn field_place_scene(s: &mut Settings, _: Turn) -> Scene {
-    super::chooser::backdrop_floor(s);
+    super::chooser::screen_floor(s);
     stream_scene(Framing::Screen)
 }
 
@@ -523,7 +523,7 @@ fn field_place_scene(s: &mut Settings, _: Turn) -> Scene {
 /// left corner where the web's overlay stands; both sides the same
 /// picture, the overlay drawn over On's.
 fn debug_scene(s: &mut Settings, _: Turn) -> Scene {
-    super::chooser::backdrop_floor(s);
+    super::chooser::screen_floor(s);
     let mut sc = stream_scene(Framing::Screen);
     sc.part = Some(DEBUG_PART);
     sc
@@ -623,7 +623,7 @@ fn over_pictures_scene(s: &mut Settings, _: Turn) -> Scene {
 pub fn hand_screen(mut s: Settings, hand: Option<SceneHand>) -> (Settings, Scene) {
     scene_settings(&mut s, "dance-single", 1.5);
     s.reverse = false;
-    super::chooser::backdrop_floor(&mut s);
+    super::chooser::screen_floor(&mut s);
     let mut sc = stream_scene(Framing::Screen);
     // The second copy's jump at the field's ends.
     sc.moment = B + 4 * B + 3 * B;
@@ -1260,20 +1260,23 @@ mod tests {
         }
     }
 
-    /// Round DP, item 16: every whole-screen scene's backdrop at least
-    /// [`super::super::chooser::SCENE_BACKDROP`]'s brightness, one floor
-    /// (Field position, Debug overlay, the hand's screen and the touch
-    /// controls darker than their 0.8 before); each one's band's floor as
+    /// Round DP, item 16: every whole-screen scene's backdrop floor read
+    /// from a named place, each as it was: the play's screen on the sky
+    /// (Field position, Debug overlay, the hand's screens, the touch
+    /// controls) at [`super::super::chooser::SCREEN_SKY`], a play over its
+    /// background (Lyrics, the background rows, a Battle stage) at
+    /// [`super::super::chooser::SCENE_BACKDROP`]'s; each band's floor as
     /// it was.
     #[test]
-    fn whole_screen_scenes_share_one_sky_floor() {
+    fn whole_screen_scenes_read_their_named_sky_floor() {
         let dark = Settings {
             bg_brightness: 0.0,
             field_filter: 0.0,
             ..Settings::default()
         };
         let m = model(dark.clone());
-        let [sky, _] = super::super::chooser::SCENE_BACKDROP;
+        let [backdrop, _] = super::super::chooser::SCENE_BACKDROP;
+        let screen = super::super::chooser::SCREEN_SKY;
         let mut floors: Vec<(String, f32, f32)> = [
             "field_place",
             "debug",
@@ -1298,21 +1301,23 @@ mod tests {
         let (s, _) = super::super::options_battle::chat(dark.clone());
         floors.push(("battle".into(), s.bg_brightness, s.field_filter));
         let want: Vec<(String, f32, f32)> = [
-            ("field_place", 0.8),
-            ("debug", 0.8),
-            ("dancing_hand", 0.8),
-            ("dancing_hand_multiplayer", 0.0),
-            ("lyrics", 0.0),
-            ("video", 0.0),
-            ("random_movies", 0.0),
-            ("generated_over_pictures", 0.0),
-            ("hand_layout", 0.8),
-            ("touch", 0.8),
-            ("battle", 0.8),
+            ("field_place", screen, 0.8),
+            ("debug", screen, 0.8),
+            ("dancing_hand", screen, 0.8),
+            ("dancing_hand_multiplayer", screen, 0.0),
+            ("lyrics", backdrop, 0.0),
+            ("video", backdrop, 0.0),
+            ("random_movies", backdrop, 0.0),
+            ("generated_over_pictures", backdrop, 0.0),
+            ("hand_layout", screen, 0.8),
+            ("touch", screen, 0.8),
+            ("battle", backdrop, 0.8),
         ]
         .into_iter()
-        .map(|(id, band)| (id.to_string(), sky, band))
+        .map(|(id, sky, band)| (id.to_string(), sky, band))
         .collect();
+        // Today's values (none of the pictures changed by naming them).
+        assert_eq!((screen, backdrop), (0.8, 0.6));
         assert_eq!(floors, want);
     }
 
@@ -1452,9 +1457,7 @@ mod tests {
 
     /// [`every_scene_row_draws_what_it_drew`]'s hash (its text the same
     /// but for the dusk sky's backdrop named `Sky` where it was `Mock`,
-    /// cleanup round S5D; and for the backdrop's light of Field position,
-    /// Debug overlay and the hand's two rows, the whole screen's one sky
-    /// floor, round DP; and Dancing hand in Battle's two a stage, round
-    /// DP).
-    const PIN: u64 = 11959486036899174447;
+    /// cleanup round S5D; and for Dancing hand in Battle's two a stage,
+    /// round DP).
+    const PIN: u64 = 17166575918853581231;
 }
