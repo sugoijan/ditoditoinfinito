@@ -1260,6 +1260,35 @@ fn a_press_skips_the_reorder_to_its_end() {
     assert_eq!(drawn_order(&h, 4), [0, 1, 2, 3]);
 }
 
+/// A stage whose table goes from the room while its lines slide (the
+/// room's state another, as a fresh copy of it before its snapshot;
+/// review 3, play-results-chat F2): the reorder ends as it would have,
+/// nothing left moving to eat the next press.
+#[test]
+fn a_reorder_whose_table_goes_still_ends() {
+    super::results::forget_tab();
+    let env = env();
+    let room = practice(3, 3);
+    play(&room, &[&[1], &[2], &[0], &[3]], &descending);
+    let order = play(&room, &[&[0], &[3], &[2], &[1]], &descending);
+    let mut h = harness();
+    h.push(results(&env, &room, &order));
+    h.run(0.8);
+    assert_eq!(view(&env).reorder, "moving");
+    let other = RoomClient::shared(0, 2);
+    std::mem::swap(&mut *room.borrow_mut(), &mut *other.borrow_mut());
+    assert!(room.borrow().stage_table(order.stage).is_none(), "the table gone");
+    h.run(AT_REST);
+    // The next press does what it says (the next tab), never a skip of
+    // a reorder long over.
+    h.key("ArrowRight", "ArrowRight");
+    h.run(0.1);
+    std::mem::swap(&mut *room.borrow_mut(), &mut *other.borrow_mut());
+    h.run(0.1);
+    assert_eq!(view(&env).tab, Tab::Graphs, "the press changed the tab");
+    super::results::forget_tab();
+}
+
 /// Under reduced motion the standings show their end at once: the
 /// match's order after the stage, the icons, the totals not counting.
 #[test]

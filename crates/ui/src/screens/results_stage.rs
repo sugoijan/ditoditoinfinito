@@ -1753,9 +1753,11 @@ impl ResultsScreen {
                     None => None,
                 }
             }
-            Reorder::Moving { .. } if sm.moment(age).1.done => {
-                table(sm).map(|t| Reorder::After { drawn: ids(&t) })
-            }
+            // Over: at rest, whether or not the room still has its table
+            // (a press after it is never taken as a skip).
+            Reorder::Moving { .. } if sm.moment(age).1.done => Some(Reorder::After {
+                drawn: table(sm).map(|t| ids(&t)).unwrap_or_default(),
+            }),
             Reorder::After { drawn } if changed => match table(sm) {
                 Some(t) if ids(&t) != *drawn => Some(if reduced {
                     Reorder::After { drawn: ids(&t) }
