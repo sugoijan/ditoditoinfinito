@@ -2603,42 +2603,23 @@ impl<H: PlayHost> PlayView<H> {
                     (c, Some(p)) => Some(c.unwrap_or(0.0).max(p.end)),
                     (c, None) => c,
                 };
-                let below = crate::battle_cue::waiting_below_fits(geo, span, ratio);
                 let bright = a
                     .chart
                     .as_ref()
                     .is_some_and(|(_, step)| step.is_some_and(|(_, k)| k > 0.0));
-                let (chart, waiting_row) = match (&a.chart, &a.waiting) {
-                    (Some(_), Some(_)) if below => (a.chart.as_ref(), Some(1)),
-                    (Some(_), Some(_)) if bright => (a.chart.as_ref(), None),
-                    (Some(_), Some(_)) => (None, Some(0)),
-                    (chart, waiting) => (chart.as_ref(), waiting.as_ref().map(|_| 0)),
-                };
-                if chart.is_none() {
+                let chart = crate::battle_cue::draw_lines(
+                    list,
+                    a.chart.as_ref(),
+                    a.waiting.as_deref(),
+                    bright,
+                    clear.unwrap_or(0.0),
+                    geo,
+                    span,
+                    ratio,
+                    &mut measure,
+                );
+                if !chart {
                     self.chart_drawn = None;
-                }
-                if let Some((text, step)) = chart {
-                    crate::battle_cue::draw_chart(
-                        list,
-                        text,
-                        *step,
-                        clear.unwrap_or(0.0),
-                        geo,
-                        span,
-                        ratio,
-                        &mut measure,
-                    );
-                }
-                if let (Some(text), Some(row)) = (&a.waiting, waiting_row) {
-                    crate::battle_cue::draw_waiting_row(
-                        list,
-                        text,
-                        geo,
-                        span,
-                        ratio,
-                        row,
-                        &mut measure,
-                    );
                 }
             }
         }

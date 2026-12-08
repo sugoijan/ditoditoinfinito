@@ -429,18 +429,19 @@ pub fn draw(list: &mut DrawList, staged: &Staged, measure: &mut dyn TextMeasure)
     let clear = staged.policy.map(|p| {
         battle_cue::draw_policy(list, &battle_cue::policy_word(p), None, geo, span, ratio, measure)
     });
-    let below = battle_cue::waiting_below_fits(geo, span, ratio);
-    let (chart, row) = match (&staged.chart, &staged.waiting) {
-        (Some(_), Some(_)) if below => (staged.chart.as_ref(), Some(1)),
-        (Some(_), Some(_)) => (None, Some(0)),
-        (chart, waiting) => (chart.as_ref(), waiting.as_ref().map(|_| 0)),
-    };
-    if let Some((text, step)) = chart {
-        battle_cue::draw_chart(list, text, *step, clear.unwrap_or(0.0), geo, span, ratio, measure);
-    }
-    if let (Some(text), Some(row)) = (&staged.waiting, row) {
-        battle_cue::draw_waiting_row(list, text, geo, span, ratio, row, measure);
-    }
+    // (Never the chart kept for its bright moment where the waiting line
+    // does not fit under it: the pictures as they were drawn.)
+    battle_cue::draw_lines(
+        list,
+        staged.chart.as_ref(),
+        staged.waiting.as_deref(),
+        false,
+        clear.unwrap_or(0.0),
+        geo,
+        span,
+        ratio,
+        measure,
+    );
 }
 
 #[cfg(test)]

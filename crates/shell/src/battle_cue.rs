@@ -484,6 +484,41 @@ pub fn chart_room(text: &str, ratio: f32, measure: &mut dyn TextMeasure) -> f32 
     measure.measure(text, &style).advance + (10.0 + POLICY_SIZE * 0.7 + 4.0) * ratio
 }
 
+/// The lines under the life gauge's right end as a stage draws them,
+/// the same for a play and Settings' Battle pictures: the chart played
+/// now (`chart`, [`draw_chart`], clear of the left's words ending at
+/// `clear`), the waiting line under it where both are due; where no
+/// second line fits ([`waiting_below_fits`]), the waiting line in the
+/// chart's place, but for a step's bright moment where `bright` keeps
+/// the chart there. Whether the chart's line was drawn.
+#[allow(clippy::too_many_arguments)]
+pub fn draw_lines(
+    list: &mut DrawList,
+    chart: Option<&(String, Option<(bool, f32)>)>,
+    waiting: Option<&str>,
+    bright: bool,
+    clear: f32,
+    geo: &FieldGeometry,
+    span: f32,
+    ratio: f32,
+    measure: &mut dyn TextMeasure,
+) -> bool {
+    let below = waiting_below_fits(geo, span, ratio);
+    let (chart, row) = match (chart, waiting) {
+        (Some(_), Some(_)) if below => (chart, Some(1)),
+        (Some(_), Some(_)) if bright => (chart, None),
+        (Some(_), Some(_)) => (None, Some(0)),
+        (chart, waiting) => (chart, waiting.map(|_| 0)),
+    };
+    if let Some((text, step)) = chart {
+        draw_chart(list, text, *step, clear, geo, span, ratio, measure);
+    }
+    if let (Some(text), Some(row)) = (waiting, row) {
+        draw_waiting_row(list, text, geo, span, ratio, row, measure);
+    }
+    chart.is_some()
+}
+
 /// Draws `text`, the chart played now, on the policy label's line over
 /// the field `geo` (`span` lanes wide), right-aligned to the life gauge's
 /// right end; `ratio` a logical pixel. Its room starts past `clear` (where
