@@ -149,6 +149,7 @@ impl Component for OptionsPage {
             plays: crate::history::plays().history().len(),
             importing: import::status().0.is_some(),
             share_url: crate::share::base(),
+            share_url_custom: crate::share::base_is_custom(),
             privacy_signal: crate::errors::privacy_signal(),
             twitch: crate::online::twitch_row(),
             system_motion: SystemMotion::Known(crate::web::display::system_reduced()),

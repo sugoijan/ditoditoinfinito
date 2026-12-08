@@ -1355,7 +1355,12 @@ fn the_sharing_section_shows_only_with_the_switch_and_keeps_the_token() {
     assert_eq!(token.note, "not set");
     assert_eq!(token.values(), ["Set…"]);
     assert_eq!(sharing[1].note, "a token first");
-    assert_eq!(sharing[2].note, "https://w/share");
+    // The server's address, and under it whether it is the game's own
+    // (round PN).
+    assert_eq!(sharing[2].note, "https://w/share\nDefault");
+    m.world.share_url_custom = true;
+    assert_eq!(shared(&m.data())[2].note, "https://w/share\nCustom");
+    m.world.share_url_custom = false;
     assert!(matches!(m.action("share.token", 0), Act::ShareToken));
     m.set_share_token("  secret  ");
     assert_eq!(m.settings.share_token, "secret");

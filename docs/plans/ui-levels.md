@@ -5475,3 +5475,11 @@ six missed again. Immediate: FAILED and the field cleared in both;
 Delayed: the gauge empty and the notes still judged, then FAILED;
 Fail at end: the gauge filling again, then FAILED as it ends empty;
 Off: filling again, and no FAILED at the end.
+
+**Sharing's Server** (`share.server`, Advanced with sharing by link on):
+its card's quiet word at its foot under the address, as a choice's card
+has its note: Default where the address is the game's own, Custom where
+it was given where the game starts (desktop's `DDI_API_URL`, the web
+page's `__DDI_API_URL`; `World::share_url_custom`). The row's note
+carries both, the word on a line of its own; a card of buttons draws a
+note's second line at its foot.

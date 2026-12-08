@@ -48,6 +48,13 @@ pub fn base() -> String {
 
 static BASE: std::sync::OnceLock<String> = std::sync::OnceLock::new();
 
+/// Whether [`base`] is an address given to this run (`DDI_API_URL`, the
+/// bots' `--api`) rather than the game's own (Settings' Server card,
+/// round PN).
+pub fn base_is_custom() -> bool {
+    base() != contract::DEFAULT_BASE.trim_end_matches('/')
+}
+
 /// The server's base URL for the rest of the run (once; `crate::bots`).
 pub fn set_base(url: &str) {
     let _ = BASE.set(url.trim().trim_end_matches('/').to_string());

@@ -46,6 +46,15 @@ pub(crate) fn base() -> String {
         .to_string()
 }
 
+/// Whether [`base`] is the page's own `__DDI_API_URL` rather than the
+/// game's own server (Settings' Server card, round PN).
+pub(crate) fn base_is_custom() -> bool {
+    web_sys::window()
+        .and_then(|w| js_sys::Reflect::get(&w, &"__DDI_API_URL".into()).ok())
+        .and_then(|v| v.as_string())
+        .is_some_and(|v| !v.trim().is_empty())
+}
+
 /// A share as the Worker answers `GET <base>/s/<id>`, its records as
 /// the library stores them.
 pub(crate) type Share = ShareDoc<ImportedSong>;

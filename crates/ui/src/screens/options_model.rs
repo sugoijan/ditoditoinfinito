@@ -143,6 +143,10 @@ pub struct World {
     /// The server the uploads go to, which the Sharing section shows
     /// while sharing by link is on (`Settings::sharing_on`).
     pub share_url: String,
+    /// Whether [`World::share_url`] is one the player gave (desktop's
+    /// `DDI_API_URL`, the web page's `__DDI_API_URL`) rather than the
+    /// game's own: the Server card says Custom, else Default (round PN).
+    pub share_url_custom: bool,
     /// The browser sends the Global Privacy Control signal
     /// (`navigator.globalPrivacyControl`): no error report is sent, and
     /// the row says so.
@@ -204,6 +208,7 @@ impl World {
             folders,
             library_note,
             share_url,
+            share_url_custom,
             privacy_signal,
             twitch,
             sections,
@@ -232,6 +237,7 @@ impl World {
             && *folders == o.folders
             && *library_note == o.library_note
             && *share_url == o.share_url
+            && *share_url_custom == o.share_url_custom
             && *privacy_signal == o.privacy_signal
             && *twitch == o.twitch
             && *system_motion == o.system_motion
@@ -2868,7 +2874,18 @@ impl OptionsModel {
                 "share.server",
                 m::share_server(),
                 [],
-                UiText::data(&self.world.share_url),
+                // The address, and on a line of its own the quiet word
+                // its card shows at its foot (round PN): the game's own,
+                // or one the player gave.
+                format!(
+                    "{}\n{}",
+                    UiText::data(&self.world.share_url),
+                    if self.world.share_url_custom {
+                        m::share_server_custom()
+                    } else {
+                        m::share_server_default()
+                    }
+                ),
                 m::share_server_description(),
             ),
             actions(

@@ -1218,7 +1218,11 @@ options-share-shares-description = The shares made with your token, with their s
 
 # The server shares go to.
 options-share-server = Server
-options-share-server-description = Where shared songs are uploaded to and read from, built into the game.
+options-share-server-description = Where shared songs are uploaded to and read from: the game's own server, unless another address was given to the game where it starts.
+# The Server card's quiet word under its address: the game's own server,
+# or one the player gave the game (an address set where it starts).
+options-share-server-default = Default
+options-share-server-custom = Custom
 
 options-share-about = What a share is
 options-share-about-note = a link to a copy

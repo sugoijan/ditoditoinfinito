@@ -451,6 +451,7 @@ pub fn screen_in(
         }),
         library_note: songs.as_ref().map(|s| s.folders_note()).unwrap_or_default(),
         share_url: crate::share::base(),
+        share_url_custom: crate::share::base_is_custom(),
         twitch: crate::online::twitch_row(),
         // Desktop asks no system for reduced motion (round PX-M): As the
         // system says so, and moves as Off does.
