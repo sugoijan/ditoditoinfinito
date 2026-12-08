@@ -281,6 +281,10 @@ pub struct FieldPreview {
     scene_floor: Option<f32>,
     /// A Settings scene being drawn ([`FieldPreview::draw_scene`]).
     scene: Option<scene::SceneRun>,
+    /// Counts the changes of the skin and the options a scene is drawn
+    /// under: a strip's cells drawn under another count, or over another
+    /// backdrop or floor, are drawn again (code review 3).
+    looks: u64,
     /// The demo's time, and the host's at the last frame.
     demo_time: f64,
     last: Option<f64>,
@@ -322,6 +326,7 @@ impl FieldPreview {
             scene_backgrounds: Vec::new(),
             scene_floor: None,
             scene: None,
+            looks: 0,
             demo_time: 0.0,
             last: None,
             stepped: None,
@@ -352,6 +357,7 @@ impl FieldPreview {
         }
         let replay = options.demo_key() != self.options.demo_key();
         self.options = options;
+        self.looks += 1;
         if replay {
             self.layout = self.options.layout();
             self.replay();
@@ -854,6 +860,7 @@ impl FieldPreview {
         upload: impl FnOnce(&mut Renderer, &mut NoteskinPlay),
     ) {
         self.noteskin = self.renderer.install_noteskin(device, queue, play, upload);
+        self.looks += 1;
         self.receptor_time = None;
         self.receptor_active = None;
         self.phrase_settled = false;

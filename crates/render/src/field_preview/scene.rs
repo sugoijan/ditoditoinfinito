@@ -42,6 +42,9 @@ pub(super) struct SceneRun {
     /// A strip's live pane ([`Framing::Strip`]'s `pane`): its texture and
     /// the frame of the play it shows.
     pane: Option<(wgpu::Texture, i64)>,
+    /// The preview's skin and options' count, backdrop and floor its
+    /// cells and pane were drawn under.
+    looks: (u64, Option<Backdrop>, Option<f32>),
 }
 
 /// What a shell puts beside a scene ([`FieldPreview::draw_scene_with`]):
@@ -122,7 +125,21 @@ impl FieldPreview {
                 last_frame: None,
                 strip_live: None,
                 pane: None,
+                looks: (self.looks, self.scene_backdrop, self.scene_floor),
             });
+        }
+        // Drawn under another skin, other options, over another backdrop
+        // or floor: what a strip kept is drawn again (its play is the
+        // scene's).
+        let looks = (self.looks, self.scene_backdrop, self.scene_floor);
+        if let Some(r) = &mut self.scene
+            && r.looks != looks
+        {
+            r.cells.clear();
+            r.pane = None;
+            r.last_frame = None;
+            r.strip_live = None;
+            r.looks = looks;
         }
         if let Framing::Strip { frames, pane, .. } = scene.framing {
             return self.draw_strip(device, queue, encoder, size, frames.max(1), pane, clock);
