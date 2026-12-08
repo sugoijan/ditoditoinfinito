@@ -33,6 +33,9 @@ struct Rig {
     gpu: Gpu,
     shared: Rc<ddi_desktop::options::Shared>,
     size: [u32; 2],
+    /// The stills asked for while Options' preview puts its skin on
+    /// ([`Rig::preview_first`]), given once it has shared it.
+    held: Option<Vec<ddi_ui::screens::chooser::Stills>>,
 }
 
 impl Rig {
@@ -64,18 +67,35 @@ impl Rig {
             gpu,
             shared,
             size,
+            held: Some(Vec::new()),
         };
         // The Preview key shows Options' preview (round ST2): opened for
         // its skin, closed.
-        for e in [KeyEvent::down("KeyP", "p"), KeyEvent::up("KeyP", "p")] {
-            let requests = rig.ui.handle(UiEvent::Key(e)).requests;
-            rig.apply(requests);
-        }
-        rig.until("Infinito in Options' preview", |r| {
-            r.gpu.field.skin_name().as_deref() == Some("Infinito") && !r.gpu.field.reading()
-        });
+        rig.preview_first("Infinito in Options' preview");
         rig.key("Escape");
         rig
+    }
+
+    /// Options' preview shown (the Preview key) and its skin put on and
+    /// shared before the cards' stills held meanwhile are asked for, as
+    /// the loader readies it before Settings opens: the stills' preview
+    /// then adopts its copy. (Two renderers that read one skin at once
+    /// each upload their own, neither having shared yet; which one starts
+    /// first is the frames' timing, which these counts are not about:
+    /// code review 3, round R3X.)
+    fn preview_first(&mut self, what: &str) {
+        for e in [KeyEvent::down("KeyP", "p"), KeyEvent::up("KeyP", "p")] {
+            let requests = self.ui.handle(UiEvent::Key(e)).requests;
+            self.apply(requests);
+        }
+        self.until(what, |r| {
+            r.gpu.field.skin_name().as_deref() == Some("Infinito")
+                && !r.gpu.field.reading()
+                && r.stats().skins == 1
+        });
+        for w in self.held.take().unwrap_or_default() {
+            self.gpu.want_stills(&w);
+        }
     }
 
     fn apply(&mut self, requests: Vec<UiRequest>) {
@@ -87,7 +107,10 @@ impl Rig {
                         self.gpu.field.set_settings(&Settings::load());
                     }
                 }
-                UiRequest::Stills(w) => self.gpu.want_stills(&w),
+                UiRequest::Stills(w) => match &mut self.held {
+                    Some(held) => held.push(w),
+                    None => self.gpu.want_stills(&w),
+                },
                 _ => {}
             }
         }
@@ -309,6 +332,48 @@ fn one_copy_of_a_skin_a_device_drawn_the_same() {
     assert!(off.3.skins <= 2, "{:?}", off.3);
 }
 
+/// Two renderers that put the same skin on at once (Options' preview and
+/// the cards' stills' preview reading it together as Options opens: each
+/// asks the store before the other has shared, so each uploads its own)
+/// share both copies: the store forgets neither while it lives, so the
+/// one still held is what the next renderer adopts and what is counted
+/// once the other is let go (code review 3, round R3X: the second share
+/// replaced the first, which then went uncounted and unadoptable for good,
+/// every later renderer uploading the skin again beside it).
+#[test]
+fn a_copy_shared_twice_at_once_is_never_lost() {
+    let Some(adapter) = common::gpu::adapter_or_skip() else {
+        return;
+    };
+    let (device, _queue) = gpu::device(&adapter).unwrap();
+    let key = skin_store::ShareKey {
+        content: 7,
+        srgb: false,
+        plain_textures: false,
+        plain_view: false,
+    };
+    let copy = |bytes| {
+        Rc::new(skin_store::SharedSkin {
+            pages: Vec::new(),
+            textures: Vec::new(),
+            by_index: Vec::new(),
+            bytes,
+        })
+    };
+    // In the order the frames take them: both uploaded, then shared.
+    let (preview, stills) = (copy(1), copy(2));
+    skin_store::share(&device, Some(key), &preview);
+    skin_store::share(&device, Some(key), &stills);
+    let both = skin_store::stats(&device);
+    assert_eq!((both.skins, both.bytes), (2, 3), "both copies counted: {both:?}");
+    // The stills' preview lets its copy go (a chooser's tile's skin next).
+    drop(stills);
+    let left = skin_store::stats(&device);
+    assert_eq!((left.skins, left.bytes), (1, 1), "the preview's copy counted: {left:?}");
+    let found = skin_store::find(&device, &key).expect("the preview's copy adopted");
+    assert!(Rc::ptr_eq(&found, &preview));
+}
+
 /// A new device holds nothing until its renderers load again, and loads
 /// share on it as on the first.
 #[test]
@@ -326,6 +391,7 @@ fn a_new_device_starts_with_nothing_held() {
     let field = r.gpu.field.for_new_device();
     r.gpu = Gpu::new(device, queue, FORMAT);
     r.gpu.field = field;
+    r.held = Some(Vec::new());
     r.ui.broadcast(ddi_ui::Message::new("DeviceRecovered"));
     assert_eq!(
         skin_store::stats(&old).skins,
@@ -334,13 +400,7 @@ fn a_new_device_starts_with_nothing_held() {
     );
     assert_eq!(r.stats().skins, 0, "nothing on the new one yet");
     // The Preview shown again (its skin read on the new device).
-    for e in [KeyEvent::down("KeyP", "p"), KeyEvent::up("KeyP", "p")] {
-        let requests = r.ui.handle(UiEvent::Key(e)).requests;
-        r.apply(requests);
-    }
-    r.until("Infinito again", |r| {
-        r.gpu.field.skin_name().as_deref() == Some("Infinito") && !r.gpu.field.reading()
-    });
+    r.preview_first("Infinito again");
     for _ in 0..3 {
         r.tick();
     }

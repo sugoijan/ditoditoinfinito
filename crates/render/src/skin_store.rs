@@ -103,7 +103,12 @@ pub struct Stats {
 
 #[derive(Default)]
 struct Store {
-    skins: HashMap<ShareKey, Weak<SharedSkin>>,
+    /// Each key's copies alive, the first shared first: two renderers
+    /// that put one skin on together each uploaded their own (neither had
+    /// shared yet), and neither copy is forgotten while it lives (code
+    /// review 3, round R3X: the second replaced the first, which then went
+    /// uncounted and was never adopted again).
+    skins: HashMap<ShareKey, Vec<Weak<SharedSkin>>>,
     /// Skins kept apart while sharing is off (counted all the same).
     apart: Vec<Weak<SharedSkin>>,
     shared: u64,
@@ -112,7 +117,10 @@ struct Store {
 
 impl Store {
     fn prune(&mut self) {
-        self.skins.retain(|_, w| w.strong_count() > 0);
+        self.skins.retain(|_, copies| {
+            copies.retain(|w| w.strong_count() > 0);
+            !copies.is_empty()
+        });
         self.apart.retain(|w| w.strong_count() > 0);
     }
 }
@@ -152,13 +160,17 @@ pub fn sharing() -> bool {
     SHARING.with(Cell::get)
 }
 
-/// The skin `key` on `device`, where another renderer has it.
+/// The skin `key` on `device`, where another renderer has it (the
+/// earliest copy shared that is still alive).
 pub fn find(device: &wgpu::Device, key: &ShareKey) -> Option<Rc<SharedSkin>> {
     if !sharing() {
         return None;
     }
     with_store(device, |s| {
-        let found = s.skins.get(key).and_then(Weak::upgrade);
+        let found = s
+            .skins
+            .get(key)
+            .and_then(|copies| copies.iter().find_map(Weak::upgrade));
         if found.is_some() {
             s.adopted += 1;
         }
@@ -168,12 +180,14 @@ pub fn find(device: &wgpu::Device, key: &ShareKey) -> Option<Rc<SharedSkin>> {
 
 /// Shares `skin` as `key` on `device`; with no key (an image's pixels
 /// not known), or while sharing is off, it is only counted, kept apart.
+/// A copy of a skin already shared (two renderers that uploaded it at
+/// once) is kept beside the one before, never in its place.
 pub fn share(device: &wgpu::Device, key: Option<ShareKey>, skin: &Rc<SharedSkin>) {
     with_store(device, |s| {
         s.shared += 1;
         match key.filter(|_| sharing()) {
             Some(key) => {
-                s.skins.insert(key, Rc::downgrade(skin));
+                s.skins.entry(key).or_default().push(Rc::downgrade(skin));
             }
             None => s.apart.push(Rc::downgrade(skin)),
         }
@@ -186,6 +200,7 @@ pub fn stats(device: &wgpu::Device) -> Stats {
         let alive: Vec<Rc<SharedSkin>> = s
             .skins
             .values()
+            .flatten()
             .chain(&s.apart)
             .filter_map(Weak::upgrade)
             .collect();
