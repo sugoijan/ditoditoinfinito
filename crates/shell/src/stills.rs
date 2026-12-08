@@ -169,11 +169,17 @@ impl<T: Clone> Queue<T> {
     /// A chooser's stills (none: given up): those drawn before come back
     /// at once, the rest wait in the order asked.
     pub fn want(&mut self, wanted: &Wanted) -> Vec<(String, T)> {
+        let jobs: Vec<Job> = wanted.stills.iter().map(job_of).collect();
+        self.want_jobs(wanted, &jobs)
+    }
+
+    /// [`Queue::want`] with `wanted`'s stills' jobs made already, in its
+    /// order.
+    fn want_jobs(&mut self, wanted: &Wanted, jobs: &[Job]) -> Vec<(String, T)> {
         self.jobs.clear();
         self.drawn = (!wanted.stills.is_empty()).then(|| wanted.drawn.clone());
         let mut ready = Vec::new();
-        for still in &wanted.stills {
-            let job = job_of(still);
+        for (still, job) in wanted.stills.iter().zip(jobs) {
             match self.kept.get(&job.key) {
                 Some(t) => ready.push((still.source.clone(), t.clone())),
                 None => {
@@ -184,7 +190,7 @@ impl<T: Clone> Queue<T> {
                             self.jobs.push_back(part.clone());
                         }
                     }
-                    self.jobs.push_back(job);
+                    self.jobs.push_back(job.clone());
                 }
             }
         }
@@ -280,6 +286,8 @@ fn shows_chat(still: &ddi_ui::screens::chooser::Still) -> bool {
 /// What a still is drawn from: its options, its skin and the key the
 /// cache knows it by.
 fn job_of(still: &ddi_ui::screens::chooser::Still) -> Job {
+    #[cfg(test)]
+    tests::JOBS_MADE.set(tests::JOBS_MADE.get() + 1);
     if let Some(beside) = &still.beside {
         // A pair: each part a still of its own at its share of the width.
         let [w, h] = still.size;
@@ -295,7 +303,7 @@ fn job_of(still: &ddi_ui::screens::chooser::Still) -> Job {
             job
         };
         let (a, b) = (part(still), part(beside));
-        let mut job = part(still);
+        let mut job = a.clone();
         job.source = still.source.clone();
         job.part = false;
         job.size = still.size;
@@ -1080,7 +1088,9 @@ impl<L: SkinLoad> Stills<L> {
         if new_set {
             self.chat_since = None;
         }
-        let ready = self.queue.want(wanted);
+        // Each still's job made once for all of what follows.
+        let jobs: Vec<Job> = wanted.stills.iter().map(job_of).collect();
+        let ready = self.queue.want_jobs(wanted, &jobs);
         if !self.queue.pending() {
             self.skin.cancel();
             // Every still there already: the stills' preview keeps its
@@ -1093,7 +1103,8 @@ impl<L: SkinLoad> Stills<L> {
                 wanted
                     .stills
                     .iter()
-                    .any(|s| !s.generated && job_of(s).want == w)
+                    .zip(&jobs)
+                    .any(|(s, j)| !s.generated && j.want == w)
             });
             if !keeps {
                 self.skin = SkinSlot::default();
@@ -1107,10 +1118,10 @@ impl<L: SkinLoad> Stills<L> {
         let asked: Vec<Job> = wanted
             .stills
             .iter()
-            .filter(|s| s.live)
+            .zip(jobs)
+            .filter(|(s, _)| s.live)
             .take(LIVE_MOST)
-            .map(|s| {
-                let mut job = job_of(s);
+            .map(|(s, mut job)| {
                 job.source = ddi_ui::screens::chooser::live_source(&s.source);
                 job
             })
@@ -2140,6 +2151,40 @@ mod tests {
         assert!(!q.pending());
         // Nothing more is told to the chooser that went.
         assert_eq!(w.drawn.borrow().len(), 1);
+    }
+
+    thread_local! {
+        /// The jobs made ([`job_of`], a pair's parts each one) on this
+        /// thread.
+        pub(super) static JOBS_MADE: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+    }
+
+    /// A request's stills each made into its job once (efficiency round
+    /// S5B, finding 7): a pair's three (itself and its two parts), a
+    /// live tile's and a plain still's one each.
+    #[test]
+    fn a_requests_jobs_are_made_once_each() {
+        let owner = Rc::new(());
+        let mut w = wanted(&[None, Some("bundled:Delta"), None, None]);
+        w.owner = Rc::downgrade(&owner);
+        let delta = w.stills[1].clone();
+        w.stills[0].beside = Some(Box::new(delta));
+        w.stills.remove(1);
+        w.stills[1].phrase = Some(ddi_engine::demo::Phrase {
+            notes: Vec::new(),
+            lane: 0.25,
+            receptors: 0.1,
+            lead: 1.0,
+            beat: 1.0,
+            period: Some(192),
+        });
+        w.stills[1].live = true;
+        let mut s: Stills<Never> = Stills::default();
+        let before = JOBS_MADE.get();
+        s.want(&w);
+        let made = JOBS_MADE.get() - before;
+        println!("jobs made for a request of a pair, a live tile and a still: {made}");
+        assert_eq!(made, 5);
     }
 
     /// What [`Stills::tidy`] needs: a load never in.
