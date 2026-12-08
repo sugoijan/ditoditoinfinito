@@ -1596,42 +1596,29 @@ impl<H: PlayHost> PlayView<H> {
         // slots never move), drawn by the play's skin after its field
         // (`crate::opponents`), with lyrics over the play too.
         // (A grid has no HUD of the play's own to keep clear of.)
-        let mut keep_out = if grid {
-            Vec::new()
-        } else {
-            crate::opponents::hud_keep_out(&geo, span)
-        };
-        keep_out.push(match corner {
-            // The corner's controls (`crate::play_corner`).
-            Some(c) => c.keep_out(),
-            None => {
-                let [x, y, r] = quit.unwrap_or_else(|| {
-                    ddi_render::scene::quit_button(&geo, &session.layout, screen.ratio, [0.0; 4])
-                });
-                [x - r, y - r, x + r, y + r]
-            }
+        // The corner's controls (`crate::play_corner`).
+        let corner_box = crate::opponents::corner_keep(corner.as_ref(), || {
+            quit.unwrap_or_else(|| ddi_render::scene::quit_button(&geo, &session.layout, screen.ratio, [0.0; 4]))
         });
         // The touch controls while they show (and the volume lifted above
         // the quit button with them).
-        if let Some((c, _)) = touch.as_ref().filter(|(_, s)| s.shown) {
-            let r = screen.ratio;
-            keep_out.extend(c.groups.iter().map(|g| g.map(|v| v * r)));
-            if let Some(v) = volume_place.filter(|_| corner.is_none()) {
-                let [x, y, vr] = v.button;
-                keep_out.push([x - vr, y - vr, x + vr, y + vr]);
+        let touch_keep = |keep_out: &mut Vec<[f32; 4]>| {
+            if let Some((c, _)) = touch.as_ref().filter(|(_, s)| s.shown) {
+                let r = screen.ratio;
+                keep_out.extend(c.groups.iter().map(|g| g.map(|v| v * r)));
+                if let Some(v) = volume_place.filter(|_| corner.is_none()) {
+                    let [x, y, vr] = v.button;
+                    keep_out.push([x - vr, y - vr, x + vr, y + vr]);
+                }
             }
-        }
-
-        // What a line of who attacks whom keeps clear of besides the band
-        // and the miniatures (`crate::attack_links`): the HUD and the
-        // quit button's place (the warning's is where one ends).
-        let line_keep = keep_out.len();
-        // The attack warning's place, shown or not (the slots never move).
+        };
+        // The attack warning's place, shown or not (the slots never move);
+        // what a line of who attacks whom keeps clear of besides the band
+        // and the miniatures (`crate::attack_links`): the list before it.
         let battle = session.battle();
         let attacks = battle.is_some_and(|b| b.attacks().is_some());
-        if attacks && !grid {
-            keep_out.push(crate::battle_cue::place(&geo, span));
-        }
+        let (keep_out, line_keep) =
+            crate::opponents::stage_keep_out(&geo, span, grid, Some(corner_box), touch_keep, attacks);
         // In a stage the dancing hand goes behind the field, out of the
         // miniatures' way (the play study's "Hand behind field"): the
         // whole of it as a solo play shows it, its arm's end included,

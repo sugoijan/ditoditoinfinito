@@ -1068,6 +1068,48 @@ pub fn arrange_up_to(
     })
 }
 
+/// What a stage's opponents' fields keep clear of, the same for a play
+/// and Settings' Battle pictures: the HUD (none in a spectator's grid,
+/// which has no HUD of the play's own), the top-left corner's controls
+/// (`corner`, [`corner_keep`]) and what `extra` adds (a play's touch
+/// controls while they show); then, where the stage has attacks, the attack warning's
+/// place, shown or not (the slots never move; none in a grid). The list,
+/// and how many of it come before the warning's: what a line of who
+/// attacks whom keeps clear of besides the band and the miniatures
+/// (`crate::attack_links`).
+pub fn stage_keep_out(
+    geo: &FieldGeometry,
+    span: f32,
+    grid: bool,
+    corner: Option<[f32; 4]>,
+    extra: impl FnOnce(&mut Vec<[f32; 4]>),
+    attacks: bool,
+) -> (Vec<[f32; 4]>, usize) {
+    let mut keep_out = if grid { Vec::new() } else { hud_keep_out(geo, span) };
+    if let Some(c) = corner {
+        keep_out.push(c);
+    }
+    extra(&mut keep_out);
+    let line_keep = keep_out.len();
+    if attacks && !grid {
+        keep_out.push(crate::battle_cue::place(geo, span));
+    }
+    (keep_out, line_keep)
+}
+
+/// The top-left corner's controls' place to keep clear of (round PC):
+/// `corner`'s, else the quit button's (`quit`: its middle and radius),
+/// shown or not.
+pub fn corner_keep(corner: Option<&crate::play_corner::Corner>, quit: impl FnOnce() -> [f32; 3]) -> [f32; 4] {
+    match corner {
+        Some(c) => c.keep_out(),
+        None => {
+            let [x, y, r] = quit();
+            [x - r, y - r, x + r, y + r]
+        }
+    }
+}
+
 /// What a stage's miniatures keep clear of of the play's HUD
 /// (`ddi_render::scene::hud_areas`, target pixels): its life gauge and
 /// its score, not its watermark (round PC: quiet as it is, it shows over

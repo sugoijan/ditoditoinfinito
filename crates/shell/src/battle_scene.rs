@@ -82,30 +82,14 @@ pub fn stage(
     let song = frame.song_time;
     let attacks = battle.power.is_some();
     let watched = battle.watched;
-    // Clear of the HUD and the quit button's place (shown or not), and
-    // of the warning's where the stage has attacks, as a play's; a
-    // watcher's grid of the quit button's alone, as a spectator's.
-    let mut keep_out = if watched {
-        Vec::new()
-    } else {
-        opponents::hud_keep_out(geo, span)
-    };
-    if let Some(l) = Layout::builtin(layout) {
-        // The top-left corner's controls (round PC), a stage played or
-        // watched.
+    // Clear of the HUD and the top-left corner's controls (round PC,
+    // shown or not), and of the warning's where the stage has attacks, as
+    // a play's; a watcher's grid of the corner's alone, as a spectator's.
+    let corner = Layout::builtin(layout).map(|l| {
         let corner = crate::play_corner::place(geo, &l, ratio, [0.0; 4]);
-        keep_out.push(match corner {
-            Some(c) => c.keep_out(),
-            None => {
-                let [x, y, r] = ddi_render::scene::quit_button(geo, &l, ratio, [0.0; 4]);
-                [x - r, y - r, x + r, y + r]
-            }
-        });
-    }
-    let line_keep = keep_out.len();
-    if attacks && !watched {
-        keep_out.push(battle_cue::place(geo, span));
-    }
+        opponents::corner_keep(corner.as_ref(), || ddi_render::scene::quit_button(geo, &l, ratio, [0.0; 4]))
+    });
+    let (keep_out, line_keep) = opponents::stage_keep_out(geo, span, watched, corner, |_| {}, attacks);
     let n = usize::from(scene.opponents);
     let most = if battle.up_to_eight { opponents::ROOM_OPPONENTS } else { usize::MAX };
     let mut views: Vec<OpponentView> = (0..n).map(|seat| view(seat, attacks)).collect();
