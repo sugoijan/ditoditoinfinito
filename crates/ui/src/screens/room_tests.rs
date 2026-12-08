@@ -2520,7 +2520,7 @@ impl Three {
     }
 
     /// [`Three::new`] over the room's state as `change` leaves it.
-    fn over(change: impl FnOnce(&mut ddi_room::RoomState), co_host: bool) -> Three {
+    pub(super) fn over(change: impl FnOnce(&mut ddi_room::RoomState), co_host: bool) -> Three {
         use crate::state::online::tests::room::{client, person};
         use ddi_room::fake::FakeServer;
         use ddi_room::{Command, Connection, Identity, Intent, ParticipantId, RoomPolicy};

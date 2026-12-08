@@ -851,3 +851,33 @@ fn a_change_waiting_as_a_match_starts_stays_shown_where_it_applies() {
     // (An Apply now is refused as the rules changed meanwhile: a match
     // starting moves the next match's rules' revision, the room's.)
 }
+
+/// A card of actions read and never opened (the audience's, for who may
+/// not close it) presses nothing even where its actions' panel was open
+/// as it became read only (review 3, settings-core, its suspicion): the
+/// panel's pick, told to Settings, is taken as the card's press would
+/// be, and a locked card's is none.
+#[test]
+fn a_locked_cards_actions_press_nothing() {
+    fresh();
+    let policy = ddi_room::RoomPolicy::default().with_live().with_audience();
+    let t = Three::over(move |s| s.policy = policy, true);
+    let (ea, ec) = (env(), env());
+    let orders = Orders::default();
+    let mut ha = online_select(&ea, &t.alice, songs_of(&["Alpha One"]), &orders);
+    let mut hc = online_select(&ec, &t.carol, songs_of(&["Charlie One"]), &orders);
+    t.settle(400, &mut [&mut ha, &mut hc]);
+    open(&mut hc, &ec);
+    assert!(testing::has(&ec, "room.audience"), "{:?}", ec.state.borrow().option_rows);
+    look(&t.carol);
+    assert!(locked(&ec, "room.audience"));
+    let open_before = t.alice.borrow().audience();
+    hc.ui.broadcast(
+        crate::message::Message::new(super::options::THINGS_PRESS)
+            .with("id", crate::message::Param::Str("room.audience".into()))
+            .with("button", crate::message::Param::Int(0)),
+    );
+    t.settle(400, &mut [&mut ha, &mut hc]);
+    assert!(t.carol.borrow().refusal().is_none(), "nothing asked of the room");
+    assert_eq!(t.alice.borrow().audience(), open_before);
+}
