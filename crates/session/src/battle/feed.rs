@@ -779,10 +779,9 @@ impl FieldFeed {
                     continue;
                 }
                 let y = state.y_displayed(s.displayed, s.seconds);
-                if y > range || y < -0.6 {
+                let Some(alpha) = fade(y, y, range) else {
                     continue;
-                }
-                let alpha = ((range - y) / 0.8).min((y + 0.6) / 0.6).clamp(0.0, 1.0);
+                };
                 let beat = s.tick.beat();
                 notes.push(NoteSprite {
                     note_index: HAZARD_INDEX_BASE + i,
@@ -894,12 +893,9 @@ impl FieldFeed {
                     (head, tail_y, if dropped { 0.0 } else { 1.0 })
                 }
             };
-            if y > range || bottom.max(y) < -0.6 {
+            let Some(alpha) = fade(y, bottom.max(y), range) else {
                 continue;
-            }
-            let alpha = ((range - y) / 0.8)
-                .min((bottom.max(y) + 0.6) / 0.6)
-                .clamp(0.0, 1.0);
+            };
             // A hold whose head has scrolled past the field's near end
             // (let go) while its body is still in sight: drawn from
             // there, never past the field's edge.
@@ -980,6 +976,19 @@ impl FieldFeed {
             .filter(|f| f.age < WORD_SECONDS);
         frame
     }
+}
+
+/// A note's opacity on a stream's field `range` arrows tall, its head `y`
+/// and its far end `bottom` (a tap's: `y`) arrows from the receptors:
+/// faded in over the field's far end's last 0.8 and out over 0.6 past the
+/// receptors; `None` where it is out of the field. Settings' Battle
+/// pictures fade their opponents' fields by it too
+/// (`ddi_shell::battle_scene`).
+pub fn fade(y: f32, bottom: f32, range: f32) -> Option<f32> {
+    if y > range || bottom < -0.6 {
+        return None;
+    }
+    Some(((range - y) / 0.8).min((bottom + 0.6) / 0.6).clamp(0.0, 1.0))
 }
 
 #[cfg(test)]

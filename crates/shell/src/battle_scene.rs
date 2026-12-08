@@ -191,10 +191,11 @@ pub fn stage(
                 // Only the notes in the field's own height, faded at its
                 // ends, as a stream's field draws them (`FieldFeed::frame`).
                 let range = f.range;
-                mf.notes.retain(|n| n.y <= range && n.y >= -0.6);
-                for n in &mut mf.notes {
-                    n.alpha *= ((range - n.y) / 0.8).min((n.y + 0.6) / 0.6).clamp(0.0, 1.0);
-                }
+                mf.notes.retain_mut(|n| {
+                    let alpha = ddi_session::battle::feed::fade(n.y, n.y, range);
+                    n.alpha *= alpha.unwrap_or(1.0);
+                    alpha.is_some()
+                });
                 minis.push(Miniature {
                     frame: mf,
                     geometry: slot.field,
