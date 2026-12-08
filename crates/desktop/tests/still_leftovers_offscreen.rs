@@ -142,6 +142,30 @@ impl Rig {
         }
     }
 
+    /// A frame of the stills, as desktop's runs it: what the painter is
+    /// given.
+    fn frame(&mut self, device: &wgpu::Device, queue: &wgpu::Queue) -> Vec<(String, wgpu::Texture)> {
+        let mut encoder = device.create_command_encoder(&wgpu::CommandEncoderDescriptor { label: None });
+        let given = self.stills.frame(
+            &mut self.inbox,
+            device,
+            queue,
+            &mut encoder,
+            Some(wgpu::TextureFormat::Rgba16Float),
+            Load::start,
+            |prepared| {
+                let mut staged = ddi_shell::stage::StagedSkin::new(
+                    prepared.play,
+                    prepared.images,
+                    Box::new(|_: ddi_desktop::play::view::Rgba| {}),
+                );
+                Box::new(move |preview, device, queue, budget| staged.step(preview, device, queue, budget))
+            },
+        );
+        queue.submit(Some(encoder.finish()));
+        given
+    }
+
     /// `asked` drawn, each picture (a live tile's frame by its live source)
     /// read back once given.
     fn draw(&mut self, device: &wgpu::Device, queue: &wgpu::Queue, asked: Vec<Still>) -> HashMap<String, Vec<u8>> {
@@ -158,24 +182,7 @@ impl Rig {
         });
         let mut got = HashMap::new();
         for _ in 0..common::SKIN_FRAMES {
-            let mut encoder = device.create_command_encoder(&wgpu::CommandEncoderDescriptor { label: None });
-            let given = self.stills.frame(
-                &mut self.inbox,
-                device,
-                queue,
-                &mut encoder,
-                Some(wgpu::TextureFormat::Rgba16Float),
-                Load::start,
-                |prepared| {
-                    let mut staged = ddi_shell::stage::StagedSkin::new(
-                        prepared.play,
-                        prepared.images,
-                        Box::new(|_: ddi_desktop::play::view::Rgba| {}),
-                    );
-                    Box::new(move |preview, device, queue, budget| staged.step(preview, device, queue, budget))
-                },
-            );
-            queue.submit(Some(encoder.finish()));
+            let given = self.frame(device, queue);
             for (source, texture) in given {
                 if want.contains(&source) {
                     got.insert(source, bytes(device, queue, &texture));
@@ -219,4 +226,29 @@ fn a_picture_shows_no_chat_drawn_before_it() {
         }
         assert!(differ.is_empty(), "drawn with what came before: {differ:?}");
     }
+}
+
+/// A live chat tile's frames keep its chat's layer (cleanup round S5B): its
+/// preview's picture is its own from frame to frame, so nothing of it is
+/// let go and made again each frame (before, the layer's image and bind
+/// group were made again every frame).
+#[test]
+fn a_live_chat_tiles_frames_keep_its_layer() {
+    common::indexes();
+    let Some(adapter) = common::gpu::adapter_or_skip() else {
+        return;
+    };
+    let (device, queue) = gpu::device(&adapter).unwrap();
+    ddi_shell::picture_emotes::install(Box::new(ddi_desktop::chat::PictureIo::default()));
+    let mut rig = Rig::new();
+    rig.draw(&device, &queue, vec![chat_still("es/live-chat", [640, 360], true)]);
+    let before = ddi_render::background::overlays_made();
+    const FRAMES: usize = 30;
+    for k in 1..=FRAMES {
+        rig.clock.set(k as f64 / 60.0);
+        rig.frame(&device, &queue);
+    }
+    let made = ddi_render::background::overlays_made() - before;
+    println!("chat layers made over {FRAMES} live frames: {made}");
+    assert_eq!(made, 0, "the layer made again as the tile went on");
 }

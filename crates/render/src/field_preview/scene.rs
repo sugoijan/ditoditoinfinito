@@ -87,8 +87,10 @@ impl FieldPreview {
     /// [`FieldPreview::draw_scene`], `extras` putting beside the scene
     /// what the shell draws of it (round PX-C) once its frame is stepped
     /// and before it is drawn: the dancing hand as the field's underlay,
-    /// the opponents' miniatures ([`SceneExtras`]). Neither stays for the
-    /// next picture.
+    /// the opponents' miniatures ([`SceneExtras`]). The miniatures are
+    /// set for this frame alone; what else a scene put on the preview is
+    /// let go by [`FieldPreview::forget_scene`], which its caller calls
+    /// before another picture.
     #[allow(clippy::too_many_arguments)]
     pub fn draw_scene_with(
         &mut self,
@@ -103,8 +105,6 @@ impl FieldPreview {
         let limit = device.limits().max_texture_dimension_2d;
         let size = size.map(|v| v.clamp(1, limit));
         self.target.ensure(device, "ddi-field-preview", size, FORMAT);
-        self.renderer.set_field_underlay(device, encoder, None);
-        self.renderer.set_miniatures(Vec::new());
         let (layout, play, rules) = self.options.demo_key();
         let key = (layout.to_string(), play, rules.clone());
         let fresh = self
@@ -335,6 +335,13 @@ impl FieldPreview {
     /// framing's; the whole screen's as play places it): where its
     /// lyrics go (`crate::lyrics::Place::for_play`).
     pub fn scene_geometry(&self, scene: &Scene, size: [f32; 2]) -> FieldGeometry {
+        self.scene_geometry_over(scene, size, self.scene_floor)
+    }
+
+    /// [`FieldPreview::scene_geometry`] with the receptors' row kept above
+    /// `floor` rather than the preview's (where a scene's own floor is
+    /// found from the field as play places it).
+    pub fn scene_geometry_over(&self, scene: &Scene, size: [f32; 2], floor: Option<f32>) -> FieldGeometry {
         let span = crate::scene::field_span(&self.layout);
         let reverse = self.options.play.scroll.reverse;
         match scene.framing {
@@ -345,7 +352,7 @@ impl FieldPreview {
                 lane, at, receptors, ..
             } => geometry(size, span, [lane, at, receptors], reverse),
             Framing::Screen => {
-                FieldGeometry::placed(size[0], size[1], span, reverse, self.options.place).lifted(self.scene_floor)
+                FieldGeometry::placed(size[0], size[1], span, reverse, self.options.place).lifted(floor)
             }
         }
     }

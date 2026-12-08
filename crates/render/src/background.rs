@@ -21,6 +21,18 @@
 //! content, continuing the prompt's visual progress (`ddi_actor::background`).
 
 use bytemuck::{Pod, Zeroable};
+
+thread_local! {
+    /// Overlays made on this thread ([`overlays_made`]).
+    static OVERLAYS_MADE: std::cell::Cell<u64> = const { std::cell::Cell::new(0) };
+}
+
+/// How many overlay layers ([`BackgroundPipeline::set_overlay`]) were made
+/// on this thread so far, each its image and bind group: the tests' count
+/// that a layer set again as it was is not made again.
+pub fn overlays_made() -> u64 {
+    OVERLAYS_MADE.get()
+}
 use ddi_library::backgrounds::{BgDraw, LAYER_DRAWS, LayerDraws, Place};
 
 /// Draws a frame can make: a black base under the first layer, the first
@@ -808,6 +820,7 @@ impl BackgroundPipeline {
             return;
         };
         if self.overlay.as_ref().is_none_or(|o| o.texture != *texture) {
+            OVERLAYS_MADE.set(OVERLAYS_MADE.get() + 1);
             self.overlay = Some(Overlay {
                 image: self.make_image(device, texture),
                 texture: texture.clone(),

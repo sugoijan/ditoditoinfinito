@@ -833,6 +833,10 @@ struct Live<L> {
     /// its chat counts from (round PX-M).
     chat: Option<crate::chat_scene::SceneChat>,
     chat_since: Option<f64>,
+    /// The job whose picture its preview holds the scene's state of
+    /// (`None`: another's, or a preview just taken): forgotten once,
+    /// as it starts drawing this one ([`FieldPreview::forget_scene`]).
+    shows: Option<String>,
 }
 
 /// How soon after a chooser's first live chat another tile's chat begins
@@ -1094,6 +1098,7 @@ impl<L: SkinLoad> Stills<L> {
                     touch: Default::default(),
                     chat: None,
                     chat_since: None,
+                    shows: None,
                 });
             }
         }
@@ -1389,6 +1394,9 @@ impl<L: SkinLoad> Stills<L> {
             if settling && std::mem::replace(&mut readying, true) {
                 continue;
             }
+            if live.preview.is_none() {
+                live.shows = None;
+            }
             let preview = live
                 .preview
                 .get_or_insert_with(|| self.spare.pop().unwrap_or_else(new));
@@ -1409,8 +1417,12 @@ impl<L: SkinLoad> Stills<L> {
             }
             show_options(preview, &live.job.options);
             // The tile's own picture alone: what the preview's last one
-            // set for its scene let go (round ES).
-            preview.forget_scene(device, encoder);
+            // set for its scene let go (round ES), once as it starts on
+            // this job (its frames after are its own).
+            if live.shows.as_ref() != Some(&live.job.key) {
+                preview.forget_scene(device, encoder);
+                live.shows = Some(live.job.key.clone());
+            }
             if let Some(scene) = &live.job.scene {
                 let mut backdrops = Backdrops {
                     picture: picture.clone(),
@@ -1571,11 +1583,13 @@ impl<L: SkinLoad> Stills<L> {
             return Vec::new();
         }
         show_options(preview, &job.options);
-        // This still's own picture alone: what the preview's last one set
-        // for its scene (a room's chat, a stage, a hand) let go (round ES).
-        preview.forget_scene(device, encoder);
         match (&job.scene, &job.phrase) {
             (Some(scene), _) => {
+                // This still's own picture alone: what the preview's last
+                // one set for its scene (a room's chat, a stage, a hand)
+                // let go (round ES; a phrase and the field let it go
+                // themselves).
+                preview.forget_scene(device, encoder);
                 // A strip takes a frame a cell, a hand its preparation:
                 // the still waits till whole.
                 let mut backdrops = Backdrops {
@@ -1694,33 +1708,33 @@ fn draw_scene_job(
 ) -> Option<(bool, Option<TouchShown>)> {
     set_backdrop(preview, backdrops, (device, queue, encoder), job, scene, clock)?;
     *staged = None;
-    // The room's chat behind the play is the scene's alone (round PX-H).
-    match chat {
-        Some((c, painter, at)) => c.draw(
+    // The room's chat behind the play (round PX-H; a scene without one
+    // has none since its preview forgot the last picture's,
+    // [`FieldPreview::forget_scene`]).
+    if let Some((c, painter, at)) = chat {
+        c.draw(
             (device, queue, encoder),
             painter,
             preview.renderer_mut(),
             job.size,
             at,
-        ),
-        None => preview.renderer_mut().set_chat_layer(device, None),
+        );
     }
-    // A Battle stage's bar and lines are the scene's alone (round PX-H).
-    preview.renderer_mut().set_battle_bar(None);
-    preview.renderer_mut().under_miniatures().clear();
     let layout = scene.layout.clone().unwrap_or_else(|| job.options.layout.clone());
     // The touch controls placed as a play places them, the receptors'
-    // row above them where the play's would be (round PX-G).
-    preview.set_scene_floor(None);
+    // row above them where the play's would be (round PX-G): found from
+    // the field as play places it, this frame's floor (none without
+    // them).
+    let mut floor = None;
     let touch = job.touch.and_then(|choice| {
         let layout = Layout::builtin(&layout)?;
         let size = job.size.map(|v| v as f32);
-        let geo = preview.scene_geometry(scene, size);
+        let geo = preview.scene_geometry_over(scene, size, None);
         let (controls, ratio) = crate::touch_controls::scene_controls(&layout, choice, size, &geo)?;
-        let floor = crate::play_view::receptor_floor(&controls, &layout, job.options.play.scroll.reverse, size, ratio);
-        preview.set_scene_floor(floor);
+        floor = crate::play_view::receptor_floor(&controls, &layout, job.options.play.scroll.reverse, size, ratio);
         Some((controls, ratio, layout))
     });
+    preview.set_scene_floor(floor);
     let hand = match job.hand {
         Some(place) => match hands.get(scene, &layout, host?) {
             Prepared::Ready(l) => Some((l, place)),
@@ -1747,8 +1761,9 @@ fn draw_scene_job(
         scene,
         clock,
         &mut |renderer, device, encoder, geo, frame| {
-            if let Some((l, place)) = hand
-                && let Some((t, rect)) = draw.draw(
+            // The hand under the field this frame, or none.
+            let under = hand.and_then(|(l, place)| {
+                draw.draw(
                     device,
                     queue,
                     encoder,
@@ -1761,9 +1776,8 @@ fn draw_scene_job(
                     span,
                     reverse,
                 )
-            {
-                renderer.set_field_underlay(device, encoder, Some((t, rect, 1.0)));
-            }
+            });
+            renderer.set_field_underlay(device, encoder, under.map(|(t, rect)| (t, rect, 1.0)));
             match &scene.battle {
                 Some(battle) => {
                     let (l, o, r) = &play_key;

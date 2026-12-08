@@ -795,10 +795,14 @@ impl FieldPreview {
     /// What a whole screen's scene put on this preview for its own
     /// picture let go (round ES): the room's chat layer, a Battle stage's
     /// bar, lines and opponents' fields, the dancing hand drawn under the
-    /// field and the receptors' row kept above touch controls. Every
-    /// picture that is no scene starts so ([`FieldPreview::draw`],
-    /// [`FieldPreview::draw_phrase`]), and a scene sets again what it
-    /// shows, so nothing a picture drew before shows in the next one.
+    /// field and the receptors' row kept above touch controls. The one
+    /// place this state is let go (a new piece of a scene's state joins
+    /// it): every picture that is no scene starts so
+    /// ([`FieldPreview::draw`], [`FieldPreview::draw_phrase`]); a scene's
+    /// drawer calls it as the preview is taken for another picture (a
+    /// still, a live tile's first frame or new job), and each of the
+    /// scene's frames sets what it shows, so nothing a picture drew
+    /// before shows in the next one.
     pub fn forget_scene(&mut self, device: &wgpu::Device, encoder: &mut wgpu::CommandEncoder) {
         self.forget_scene_over(device);
         self.renderer.set_field_underlay(device, encoder, None);
