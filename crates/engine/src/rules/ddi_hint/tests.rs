@@ -25,6 +25,12 @@ enum Ev {
     /// A hold kept, its units.
     Held(u32),
     Boo,
+    /// A Miss on the head of a hold of `units`: the hold neither kept nor
+    /// let go, its units never earned.
+    HeadMiss(u32),
+    /// A hold's head hit `tier` (W0 to W3), the hold then kept (`earned`
+    /// its `units`) or let go having earned `earned`.
+    Head { tier: u8, units: u32, earned: u32 },
 }
 
 const W0: u8 = 0;
@@ -109,6 +115,26 @@ fn judged(evs: &[Ev]) -> (DdiScoreView, Tally, Course) {
             Ev::Boo => {
                 t.boo += 1;
                 points += BOO_POINTS;
+            }
+            Ev::HeadMiss(u) => {
+                tap(MISS, 1, &mut t, &mut points);
+                combo = 0;
+                course.broke_on_head();
+                units += i64::from(u);
+            }
+            Ev::Head { tier, units: u, earned } => {
+                assert!(tier <= W3 && earned <= u);
+                tap(tier, 1, &mut t, &mut points);
+                kept(1, &mut combo, &mut part, &mut course);
+                t.hold_units += earned;
+                points += UNIT_POINTS * i64::from(earned);
+                units += i64::from(u);
+                if earned == u {
+                    t.held += 1;
+                } else {
+                    t.let_go += 1;
+                    course.let_go(u - earned);
+                }
             }
         }
     }
@@ -198,11 +224,23 @@ fn changes(orig: &[Ev], p: &[Ev]) -> u32 {
         .sum()
 }
 
+/// A missed hold head hit at least Great: each tier W0 to W3, the hold
+/// then kept or let go having earned any of its units; the least
+/// favorable last (a Great, let go at once).
+fn head_hit(units: u32) -> Vec<Ev> {
+    (W0..=W3)
+        .flat_map(|tier| (0..=units).rev().map(move |earned| Ev::Head { tier, units, earned }))
+        .collect()
+}
+
 /// A tap of tier `t` and a mix of notes from `from` made `aim` (a tier,
 /// W0 to W2) or better, any number of them.
 fn improved(e: Ev, aim: u8) -> Vec<Ev> {
     match e {
         Ev::Tap(t) if t > aim => std::iter::once(e).chain((0..=aim).map(Ev::Tap)).collect(),
+        Ev::Head { tier, units, earned } if tier > aim => std::iter::once(e)
+            .chain((0..=aim).map(|tier| Ev::Head { tier, units, earned }))
+            .collect(),
         Ev::Mix { from, n, .. } if from > aim => {
             let mut out = Vec::new();
             for a in 0..=n {
@@ -258,11 +296,15 @@ fn fewer_kind(evs: &[Ev], tier: u8) -> Kind {
             .iter()
             .map(|&e| match e {
                 Ev::Tap(t) if t == tier => std::iter::once(e).chain((0..=W3).map(Ev::Tap)).collect(),
+                Ev::HeadMiss(u) if tier == MISS => std::iter::once(e).chain(head_hit(u)).collect(),
                 _ => vec![e],
             })
             .collect(),
         counted: Box::new(move |p| Some(changes(&orig, p))),
-        domain: evs.iter().filter(|&&e| e == Ev::Tap(tier)).count() as u32,
+        domain: evs
+            .iter()
+            .filter(|&&e| e == Ev::Tap(tier) || (tier == MISS && matches!(e, Ev::HeadMiss(_))))
+            .count() as u32,
     }
 }
 
@@ -303,6 +345,7 @@ fn hold_kept(e: Ev) -> Option<Ev> {
 fn whole(e: Ev) -> Option<Vec<Ev>> {
     match e {
         Ev::Tap(t) if t >= W4 => Some((0..=W3).map(Ev::Tap).collect()),
+        Ev::HeadMiss(u) => Some(head_hit(u)),
         Ev::Mine => Some(vec![GONE]),
         _ => None,
     }
@@ -323,7 +366,7 @@ fn full_combo_and_kind(evs: &[Ev], aim: Aim) -> Kind {
     let at_aim = move |p: &[Ev]| -> u32 {
         p.iter()
             .map(|e| match *e {
-                Ev::Tap(t) if t <= a => 1,
+                Ev::Tap(t) | Ev::Head { tier: t, .. } if t <= a => 1,
                 Ev::Fill(n) => n,
                 Ev::Mix { from, n, to } => {
                     let moved: u32 = to.iter().take(usize::from(a) + 1).sum();
@@ -347,7 +390,8 @@ fn full_combo_and_kind(evs: &[Ev], aim: Aim) -> Kind {
         domain: evs
             .iter()
             .map(|e| match *e {
-                Ev::Tap(t) if t > a => 1,
+                Ev::Tap(t) | Ev::Head { tier: t, .. } if t > a => 1,
+                Ev::HeadMiss(_) => 1,
                 Ev::Mix { from, n, .. } if from > a => n,
                 _ => 0,
             })
@@ -428,7 +472,7 @@ fn check(evs: &[Ev]) {
     }
     let breaks = evs
         .iter()
-        .filter(|e| matches!(e, Ev::Tap(t) if *t >= W4) || **e == Ev::Mine)
+        .filter(|e| matches!(e, Ev::Tap(t) if *t >= W4) || matches!(e, Ev::Mine | Ev::HeadMiss(_)))
         .count() as u32;
     let fc = found(&|c| matches!(c, Change::FullCombo { .. }));
     if breaks > 0 {
@@ -528,6 +572,11 @@ fn made_up(r: &mut Rng) -> Vec<Ev> {
     }
     if r.below(4) == 0 {
         put(r, Ev::Boo, 2);
+    }
+    // A Miss on a hold's head: made Great, the hold may then be let go.
+    if left > 0 && r.below(3) == 0 {
+        let units = 1 + r.below(2) as u32;
+        put(r, Ev::HeadMiss(units), 1);
     }
     if !evs.iter().any(|e| matches!(e, Ev::Tap(_) | Ev::Mix { .. }) || matches!(e, Ev::Fill(n) if *n > 0)) {
         evs.push(Ev::Tap(W1));
@@ -863,4 +912,30 @@ fn no_hint_without_a_course_that_agrees() {
     let (v, t, c) = judged(&evs);
     let old = DdiScoreView::of(v.points, v.most, 0);
     assert_eq!(next_hint(&old, &t, &c), None);
+}
+
+/// A Miss on a hold's head made Great by a hint (fewer Misses, a full
+/// combo) leaves the hold free to be let go at once (review 3,
+/// play-results-chat F8): every hint held to every such way, over short
+/// plays where the floors decide and long ones where the percent does.
+#[test]
+fn a_missed_hold_head_made_great_may_then_be_let_go() {
+    use Ev::{Fill, HeadMiss, Tap};
+    for evs in [
+        vec![Fill(3), HeadMiss(1)],
+        vec![HeadMiss(2)],
+        vec![Fill(1), HeadMiss(1), Fill(1)],
+        vec![Tap(W2), HeadMiss(1)],
+        vec![Fill(2), HeadMiss(1), Tap(MISS)],
+        vec![Fill(60), HeadMiss(1), Fill(60)],
+    ] {
+        check(&evs);
+    }
+    let mut r = Rng(0x0068_ead5);
+    for _ in 0..300 {
+        let mut evs = made_up(&mut r);
+        let at = r.below(evs.len() as u64 + 1) as usize;
+        evs.insert(at, HeadMiss(1 + r.below(2) as u32));
+        check(&evs);
+    }
 }

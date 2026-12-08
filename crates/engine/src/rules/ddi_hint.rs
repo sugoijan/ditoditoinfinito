@@ -10,7 +10,8 @@
 //! one by that change in `n` notes reaches the next letter. The changed
 //! notes are taken in the way least favorable to the play that the
 //! words still allow (a note made "Amazing or better" an Amazing outside
-//! Absolute, a miss "made Great" exactly a Great, the misses whose
+//! Absolute, a miss "made Great" exactly a Great, and where it was a
+//! hold's head the hold let go at once, earning nothing, the misses whose
 //! combos would join into the shortest runs); that play reaches the letter
 //! with `n` and is the witness that `n − 1` does not. Each kind's effect
 //! grows with `n` (more points, a nearer floor, a combo part never
@@ -62,6 +63,11 @@ pub struct Course {
     /// it earned, at least one), in judged order.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub dropped: Vec<u32>,
+    /// The breaks (their places in `breaks`) that were a hold's or a
+    /// roll's head missed: the hold neither kept nor let go. A course
+    /// kept before it says none.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub heads: Vec<u32>,
 }
 
 impl Default for Course {
@@ -77,6 +83,7 @@ impl Course {
             runs: vec![0],
             breaks: Vec::new(),
             dropped: Vec::new(),
+            heads: Vec::new(),
         }
     }
 
@@ -100,6 +107,12 @@ impl Course {
         }
         self.breaks.push(by);
         self.runs.push(0);
+    }
+
+    /// The combo broken by a Miss on a hold's or a roll's head.
+    pub fn broke_on_head(&mut self) {
+        self.broke(Breaker::Tap(Judgement::Miss));
+        self.heads.push(self.breaks.len() as u32 - 1);
     }
 
     /// A hold or roll let go, `lost` units short of its whole.
@@ -156,7 +169,8 @@ pub enum Change {
     /// tier that breaks the combo (more would be another kind).
     Better { aim: Aim, more: u32, had: u32 },
     /// A full combo: each of the `breaks` notes and mines that broke the
-    /// combo hit at least Great or not stepped on.
+    /// combo hit at least Great or not stepped on (a hold whose head was
+    /// missed may then be let go).
     FullCombo { breaks: u32 },
     /// A full combo as [`Change::FullCombo`] and `more` more at `aim` (W1
     /// or W2) or better besides (the play had `had`).
@@ -167,7 +181,8 @@ pub enum Change {
         had: u32,
     },
     /// `fewer` fewer notes judged `tier` (W4, W5 or Miss), each hit at
-    /// least Great instead (the play had `had`).
+    /// least Great instead (the play had `had`; a hold whose head was
+    /// missed may then be let go).
     Fewer {
         tier: Judgement,
         fewer: u32,
@@ -383,6 +398,11 @@ pub fn agrees(view: &DdiScoreView, tally: &Tally, course: &Course) -> bool {
         && course.combo_part() == view.combo
         && course.dropped.len() == tally.let_go as usize
         && course.dropped.iter().all(|&l| l > 0)
+        && course.heads.windows(2).all(|w| w[0] < w[1])
+        && course
+            .heads
+            .iter()
+            .all(|&h| course.breaks.get(h as usize) == Some(&Breaker::Tap(Judgement::Miss)))
         && tally.checkpoint_miss == 0
 }
 
@@ -458,6 +478,35 @@ fn least_combo(
     debug_assert!(least.iter().all(|&l| l != NONE));
     least
 }
+
+/// The combo part with the breaks at `gone` (places in the course's
+/// breaks) taken out, each joining the runs on either side and adding
+/// `weight` notes of its own to them.
+fn combo_without(course: &Course, gone: &[usize], weight: u32) -> i64 {
+    let (mut part, mut run) = (0i64, 0u64);
+    for (i, &len) in course.runs.iter().enumerate() {
+        run += u64::from(len);
+        if i == course.breaks.len() {
+            break;
+        }
+        if gone.contains(&i) {
+            run += u64::from(weight);
+        } else {
+            part += full_combo_points(u32::try_from(run).unwrap_or(u32::MAX));
+            run = 0;
+        }
+    }
+    part + full_combo_points(u32::try_from(run).unwrap_or(u32::MAX))
+}
+
+/// The most Misses a play may have for the floors to matter to fewer of
+/// them: each Miss is 6 of the [`ddi::distance`], each made a Great 3, so
+/// `m` Misses with any of them made Great leave at least `3m`, and past
+/// two that is 9, where the floor is D whatever else the play did. Up to
+/// it, fewer Misses is weighed by every way of choosing them (a missed
+/// hold head made Great letting its hold go, 6 more, against a plain
+/// Miss's shorter runs); past it by the percent alone.
+const FLOOR_MISSES: usize = 2;
 
 fn weigh(view: &DdiScoreView, tally: &Tally, course: &Course, bounded: bool) -> Vec<Hint> {
     let mut out = Vec::new();
@@ -564,6 +613,9 @@ fn weigh(view: &DdiScoreView, tally: &Tally, course: &Course, bounded: bool) -> 
         }
         whole.points -= MINE_POINTS * i64::from(tally.mine_hit);
         whole.tally.mine_hit = 0;
+        // A hold whose head was missed let go at once: nothing earned,
+        // a hold dropped to the floors.
+        whole.tally.let_go += course.heads.len() as u32;
         whole.combo = full_combo_points(tally.total_taps());
         if j.reaches(&whole) {
             out.push(hint(Change::FullCombo { breaks }));
@@ -618,18 +670,45 @@ fn weigh(view: &DdiScoreView, tally: &Tally, course: &Course, bounded: bool) -> 
             u32::MAX
         }
     };
+    let heads = course.heads.len() as u32;
     for tier in [Judgement::Miss, Judgement::W5, Judgement::W4] {
         let had = count(tally, tier);
         let most = had.min(bound(&out));
         if most == 0 {
             continue;
         }
-        let least = least_combo(course, |b| b == Breaker::Tap(tier), 1, most);
-        let reach = (least.len() - 1) as u32;
-        if let Some(fewer) = j.first(&base, reach, |t, k| {
-            t.moved(tier, Judgement::W3, false);
-            t.combo = least[k as usize];
-        }) {
+        let fewer = if tier == Judgement::Miss && heads > 0 && had as usize <= FLOOR_MISSES {
+            // Every way of choosing them: each Miss made a Great, a
+            // hold's head's hold let go at once.
+            let at: Vec<usize> = (0..course.breaks.len())
+                .filter(|&i| course.breaks[i] == Breaker::Tap(Judgement::Miss))
+                .collect();
+            (1..=most).find(|&k| {
+                (0u32..1 << at.len()).filter(|m| m.count_ones() == k).all(|mask| {
+                    let gone: Vec<usize> =
+                        (0..at.len()).filter(|i| mask & (1 << i) != 0).map(|i| at[i]).collect();
+                    let mut t = base;
+                    for &g in &gone {
+                        t.moved(tier, Judgement::W3, false);
+                        t.tally.let_go += u32::from(course.heads.contains(&(g as u32)));
+                    }
+                    t.combo = combo_without(course, &gone, 1);
+                    j.reaches(&t)
+                })
+            })
+        } else {
+            // Past the floors (or no hold's head among them): the shortest
+            // runs, the holds let go (which the floors alone would read).
+            let least = least_combo(course, |b| b == Breaker::Tap(tier), 1, most);
+            let reach = (least.len() - 1) as u32;
+            let on_heads = if tier == Judgement::Miss { heads } else { 0 };
+            j.first(&base, reach, |t, k| {
+                t.moved(tier, Judgement::W3, false);
+                t.tally.let_go += u32::from(k <= on_heads);
+                t.combo = least[k as usize];
+            })
+        };
+        if let Some(fewer) = fewer {
             out.push(hint(Change::Fewer { tier, fewer, had }));
         }
     }

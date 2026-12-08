@@ -460,7 +460,12 @@ notes changed, everything else as played. The kinds:
   which breaks and which notes, which the words could not say exactly.
 - **Fewer of a tier that breaks the combo** (Miss, W5, W4), each made
   Great (the least that keeps the combo, so better would do too). "S: 1
-  Miss made Great (you had 1)".
+  Miss made Great (you had 1)". A Miss on a hold's head made Great
+  leaves the hold to be let go at once, earning nothing, and the count
+  is the one that reaches even so (round R3U; the full combo's too): a
+  missed head is its Miss alone, a hold let go another 6 of the floors'
+  distance, so a short play's floor may not reach where a tap's Miss
+  made Great would (`Course::heads`).
 - **Fewer mines stepped on** (in a battle's stage "mines or shocks"),
   **fewer holds let go** (Basic: "long notes"), **fewer Boos** where
   Boos count (Basic: "stray presses").

@@ -251,6 +251,17 @@ fn the_course_follows_the_combo_and_the_holds_let_go() {
     let r = p.results();
     let c = r.course.expect("kept");
     assert!(ddi_hint::agrees(&r.score.ddi.unwrap(), &r.tally, &c));
+    // A hold's head missed: a break the course knows was a head (the
+    // hold neither kept nor let go), a tap's Miss not.
+    let mut notes = steady(4);
+    notes.push(hold(2.5, 3.5, 2));
+    let s = song(notes);
+    let (r, _) = run(&s, normal(), edges(&[hit(1.0, 1), hit(3.0, 1), hit(4.0, 1)]));
+    let c = r.course.clone().expect("a course");
+    assert_eq!(c.breaks, [Breaker::Tap(Judgement::Miss), Breaker::Tap(Judgement::Miss)]);
+    assert_eq!(c.heads, [1], "the hold's head, judged after the tap at 2 s");
+    assert_eq!(r.tally.let_go, 0);
+    assert!(ddi_hint::agrees(&r.score.ddi.unwrap(), &r.tally, &c));
 }
 
 /// The Boos of `edges` on `notes` with Boos on.

@@ -2239,7 +2239,17 @@ impl Player {
                 true
             }
             JudgeEventKind::Tap(j, _) if self.combo == 0 && j > self.ruleset.combo.continue_min => {
-                course.broke(Breaker::Tap(j));
+                // A Miss on a hold's or a roll's head: the hold neither
+                // kept nor let go (what the next letter's hint reads).
+                let head = j == Judgement::Miss
+                    && ev.note_index.and_then(|i| self.judge.notes().get(i)).is_some_and(|n| {
+                        matches!(n.note.kind, NoteKind::HoldHead { .. } | NoteKind::RollHead { .. })
+                    });
+                if head {
+                    course.broke_on_head();
+                } else {
+                    course.broke(Breaker::Tap(j));
+                }
                 true
             }
             JudgeEventKind::HitMine if self.combo == 0 => {
