@@ -77,11 +77,17 @@ pub(crate) fn seat_frame(mut f: Frame, mirror: bool, life: f32, combo: u32) -> F
 /// on ([`stage`]): made once and kept by a live tile, whose job it is
 /// made for (its frames are the same from a kept play: each frame's
 /// moments are played from its start, `ScenePlay::moments`); a still's
-/// made for it alone.
+/// made for it alone. With it the attack lines' routes, kept from frame
+/// to frame as a play keeps them (round DP: a line never moves while it
+/// shows, `attack_links::SPACING_V2`), laid afresh as the loop starts
+/// over or the picture's size changes; a still's laid for it alone.
 #[derive(Default)]
 pub struct Others {
     made: bool,
     play: Option<ScenePlay>,
+    routes: Routes,
+    /// The song second and the picture's size of the last frame staged.
+    last: Option<(f64, [u32; 2])>,
 }
 
 thread_local! {
@@ -314,6 +320,12 @@ pub fn stage(
             });
         }
     }
+    // The lines laid afresh where the loop started over (the song second
+    // went back) or the picture is another size.
+    if others.last.is_some_and(|(t, s)| song < t || s != size) {
+        others.routes = Routes::default();
+    }
+    others.last = Some((song, size));
     let links = match &fields {
         Some(f) => attack_links::shown(
             &link_list,
@@ -324,7 +336,7 @@ pub fn stage(
                 ratio,
                 keep_out: &keep_out[..line_keep],
             },
-            &mut Routes::default(),
+            &mut others.routes,
             song,
             reduced,
             ATTACK_LINKS_V1,
@@ -469,13 +481,13 @@ pub fn draw(list: &mut DrawList, staged: &Staged, measure: &mut dyn TextMeasure)
     let clear = staged.policy.map(|p| {
         battle_cue::draw_policy(list, &battle_cue::policy_word(p), None, geo, span, ratio, measure)
     });
-    // (Never the chart kept for its bright moment where the waiting line
-    // does not fit under it: the pictures as they were drawn.)
+    // The chart kept for its step's bright moment where the waiting line
+    // has no row of its own, as a play keeps it.
     battle_cue::draw_lines(
         list,
         staged.chart.as_ref(),
         staged.waiting.as_deref(),
-        false,
+        battle_cue::chart_bright(staged.chart.as_ref()),
         clear.unwrap_or(0.0),
         geo,
         span,
@@ -638,5 +650,256 @@ mod tests {
         println!("opponents' plays made over {} frames: {fresh_made} afresh, {kept_made} kept", times.len());
         assert_eq!(kept_made, 1);
         assert_eq!(fresh_made, times.len() as u64);
+    }
+
+    /// Settings' Battle pictures with attack lines, by name: Targeting's
+    /// three tiles, Attacks at once's dial at 2, 3 and five attacks, and
+    /// Attacks' On side.
+    fn attack_pictures() -> Vec<(String, ddi_ui::state::settings::Settings, Scene)> {
+        use ddi_ui::screens::chooser::Picture;
+        use ddi_ui::screens::options_battle as b;
+        use ddi_ui::screens::options_model::{OptionsModel, World};
+        use ddi_ui::state::settings::Settings;
+        let model = OptionsModel::new(Settings::default(), World::default());
+        let mut out = Vec::new();
+        for i in 0..3 {
+            let (s, sc) = b::policy(&model, i);
+            out.push((format!("policy {i}"), s, sc));
+        }
+        for n in [Some(2), Some(3), None] {
+            if let Picture::Still(p) = b::at_once(Settings::default(), n) {
+                let sc = p.subject.scene().cloned().expect("a scene");
+                out.push((format!("at once {n:?}"), p.settings, sc));
+            }
+        }
+        let (s, sc) = b::attacks(&model, "host.attacks", true);
+        out.push(("attacks".into(), s, sc));
+        out
+    }
+
+    /// A frame's lines showing, by attack (its number, outgoing): their
+    /// paths.
+    type Lines = Vec<((u32, bool), Vec<[f32; 2]>)>;
+
+    /// A live tile's frames of `sc` in `settings`, a 60th of a second
+    /// apart over two loops and a half from its still's moment, staged on
+    /// one kept [`Others`] as a live tile stages them at `size`: each
+    /// frame's song second and its lines' paths by attack.
+    fn live_routes(sc: &Scene, settings: &ddi_ui::state::settings::Settings, size: [u32; 2]) -> Vec<(f64, Lines)> {
+        let rules = settings.demo_rules("dance-single");
+        let options = settings.play_options(None);
+        let mut play = ScenePlay::new(sc, "dance-single", options, &rules).expect("a play");
+        let battle = sc.battle.clone().expect("a stage");
+        let span = 4.0;
+        let geo = FieldGeometry::placed(size[0] as f32, size[1] as f32, span, false, Default::default());
+        let mut kept = Others::default();
+        let frames = (sc.seconds() * 2.5 * 60.0) as usize;
+        (0..frames)
+            .map(|k| {
+                let frame = play.step(sc.looped(k as f64 / 60.0)).frame;
+                let given = ("dance-single", options, &rules);
+                let st = stage(sc, &battle, &frame, given, size, &geo, span, false, &mut kept);
+                let lines = st
+                    .links
+                    .iter()
+                    .filter(|l| !l.path.is_empty())
+                    .map(|l| ((l.attack, l.outgoing), l.path.clone()))
+                    .collect();
+                (frame.song_time, lines)
+            })
+            .collect()
+    }
+
+    /// Round DP, item 11: a live Battle tile keeps each attack line's
+    /// route while the line shows, as a play does (`SPACING_V2`,
+    /// [`Routes`]): over its frames round the loop and on, no line showing
+    /// in two frames running changes its path (another coming or going
+    /// moves none), at a card's and a tile's size; laid afresh as the loop
+    /// starts over.
+    #[test]
+    fn a_live_battle_tile_keeps_its_lines_routes() {
+        let (mut changes, mut placed) = (0, 0);
+        for (name, settings, sc) in attack_pictures() {
+            for size in [[400, 300], [800, 600], [640, 360]] {
+                let mut last: std::collections::HashMap<(u32, bool), Vec<[f32; 2]>> = Default::default();
+                let mut song = f64::NEG_INFINITY;
+                let mut here = 0;
+                for (t, lines) in live_routes(&sc, &settings, size) {
+                    if t < song {
+                        last.clear();
+                    }
+                    song = t;
+                    let mut now = std::collections::HashMap::new();
+                    for (key, path) in lines {
+                        match last.get(&key) {
+                            Some(before) if *before != path => {
+                                println!("{name} at {size:?}: line {key:?} moved at song {t:.3}");
+                                here += 1;
+                            }
+                            Some(_) => {}
+                            None => placed += 1,
+                        }
+                        now.insert(key, path);
+                    }
+                    last = now;
+                }
+                if here > 0 {
+                    println!("{name} at {size:?}: {here} changes of a showing line's route");
+                }
+                changes += here;
+            }
+        }
+        println!("lines placed: {placed}, routes changed while showing: {changes}");
+        assert!(placed > 20, "{placed}");
+        assert_eq!(changes, 0);
+    }
+
+    /// Round DP, item 12: where the chart line and the waiting line are
+    /// both due and no second row fits under the gauge, a picture keeps
+    /// the chart line through its step's bright moment, as a play does
+    /// (`battle_cue::chart_bright`), and shows the waiting line in its
+    /// place once it is at rest.
+    #[test]
+    fn a_pictures_chart_line_keeps_its_bright_moment() {
+        use ddi_render::draw2d::Command;
+        let span = 4.0;
+        // A screen where no second row fits under the gauge (no picture
+        // has one: `which_pictures_meet_both_lines_in_one_row`; a phone's
+        // play does).
+        let (geo, ratio) = [(390.0, 844.0), (844.0, 390.0)]
+            .map(|(w, h)| (FieldGeometry::new(w, h, span, false), 1.0))
+            .into_iter()
+            .find(|(geo, ratio)| !battle_cue::waiting_below_fits(geo, span, *ratio))
+            .expect("a screen with one row under the gauge");
+        let texts = |k: f32| {
+            let staged = Staged {
+                minis: Vec::new(),
+                bar: None,
+                links: Vec::new(),
+                fields: None,
+                shown: None,
+                cue: None,
+                own_out: None,
+                chart: Some(("BEGINNER 1".into(), Some((false, k)))),
+                waiting: Some("Failed, playing on".into()),
+                policy: None,
+                geo,
+                span,
+                ratio,
+            };
+            let mut list = DrawList::new();
+            draw(&mut list, &staged, &mut ddi_actor::text::FixedMeasure);
+            list.commands
+                .iter()
+                .filter_map(|c| match c {
+                    Command::Text(t) => Some(t.text.to_string()),
+                    _ => None,
+                })
+                .collect::<Vec<_>>()
+        };
+        assert_eq!(texts(0.6), ["BEGINNER 1"], "bright: the chart line");
+        assert_eq!(texts(0.0), ["Failed, playing on"], "at rest: the waiting line");
+    }
+
+    /// Every Battle picture Settings draws, by name, with its settings.
+    fn battle_pictures() -> Vec<(String, ddi_ui::state::settings::Settings, Scene)> {
+        use ddi_ui::screens::chooser::Picture;
+        use ddi_ui::screens::options_battle as b;
+        use ddi_ui::screens::options_model::{OptionsModel, World};
+        use ddi_ui::state::hosting::HostDefaults;
+        use ddi_ui::state::settings::{OpponentFields, Settings};
+        let still = |p: Picture| match p {
+            Picture::Still(p) => Some((p.settings.clone(), p.subject.scene().cloned()?)),
+            _ => None,
+        };
+        let mut out = attack_pictures();
+        let model = OptionsModel::new(Settings::default(), World::default());
+        for fields in [OpponentFields::default(), OpponentFields::UpToEight] {
+            let s = Settings { opponent_fields: fields, ..Settings::default() };
+            if let Some((s, sc)) = still(b::opponent_fields(s)) {
+                out.push((format!("opponent fields {fields:?}"), s, sc));
+            }
+        }
+        let (s, sc) = b::attacks(&model, "host.attacks", false);
+        out.push(("attacks off".into(), s, sc));
+        for watch in [false, true] {
+            let (s, sc) = b::intent(&model, "host.intent", watch);
+            out.push((format!("intent {watch}"), s, sc));
+        }
+        for count in [2, 4, 6, 8] {
+            if let Some((s, sc)) = still(b::shocks(Settings::default(), count)) {
+                out.push((format!("shocks {count}"), s, sc));
+            }
+        }
+        if let Some((s, sc)) = still(b::at_once(Settings::default(), Some(1))) {
+            out.push(("at once Some(1)".into(), s, sc));
+        }
+        for charts in ddi_room::Charts::ALL {
+            let settings = Settings {
+                hosting: Some(HostDefaults { charts, ..HostDefaults::default() }),
+                ..Settings::default()
+            };
+            let model = OptionsModel::new(settings, World::default());
+            for i in 0..2 {
+                let (s, sc) = b::life_out(&model, "host.easiest", i);
+                out.push((format!("life out {charts:?} {i}"), s, sc));
+            }
+        }
+        for level in [ddi_chat::Level::Emotes, ddi_chat::Level::Messages] {
+            let (s, sc) = b::chat(Settings { twitch_chat: level, ..Settings::default() });
+            out.push((format!("chat {level:?}"), s, sc));
+        }
+        out
+    }
+
+    /// Round DP, item 12's walk: the Battle pictures, still and live, at
+    /// the shapes the cards and choosers draw them (4:3 and 16:9, from a
+    /// small card's to a large window's), where both the chart line and
+    /// the waiting line are due and no second row fits under the gauge
+    /// (the only case the chart line's bright moment decides).
+    #[test]
+    fn which_pictures_meet_both_lines_in_one_row() {
+        let mut met = std::collections::BTreeMap::<String, (usize, usize, Vec<u32>)>::new();
+        for (name, settings, sc) in battle_pictures() {
+            let Some(battle) = sc.battle.clone() else {
+                continue;
+            };
+            let rules = settings.demo_rules("dance-single");
+            let options = settings.play_options(None);
+            let mut play = ScenePlay::new(&sc, "dance-single", options, &rules).expect("a play");
+            let frames: Vec<Frame> = (0..(sc.seconds() * 60.0) as usize)
+                .map(|k| play.step(k as f64 / 60.0).frame)
+                .collect();
+            for h in (90..=1440).step_by(30) {
+                for aspect in [4.0 / 3.0, 16.0 / 9.0] {
+                    let size = [(h as f32 * aspect).round() as u32, h];
+                    let span = 4.0;
+                    let geo = FieldGeometry::placed(size[0] as f32, h as f32, span, false, Default::default());
+                    let ratio = h as f32 / SCREEN_TALL;
+                    if battle_cue::waiting_below_fits(&geo, span, ratio) {
+                        continue;
+                    }
+                    for frame in &frames {
+                        let given = ("dance-single", options, &rules);
+                        let st = stage(&sc, &battle, frame, given, size, &geo, span, false, &mut Others::default());
+                        if st.chart.is_some() && st.waiting.is_some() {
+                            let e = met.entry(name.clone()).or_default();
+                            e.0 += 1;
+                            e.1 += usize::from(battle_cue::chart_bright(st.chart.as_ref()));
+                            if !e.2.contains(&h) {
+                                e.2.push(h);
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        for (name, (frames, bright, heights)) in &met {
+            println!("{name}: {frames} frames, {bright} of them bright, heights {heights:?}");
+        }
+        println!("pictures meeting both lines in one row: {}", met.len());
+        // None, at any of these sizes: a picture's lines never share a
+        // row (the bright moment decides nothing there yet).
+        assert!(met.is_empty());
     }
 }

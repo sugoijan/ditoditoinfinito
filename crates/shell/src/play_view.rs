@@ -2603,10 +2603,7 @@ impl<H: PlayHost> PlayView<H> {
                     (c, Some(p)) => Some(c.unwrap_or(0.0).max(p.end)),
                     (c, None) => c,
                 };
-                let bright = a
-                    .chart
-                    .as_ref()
-                    .is_some_and(|(_, step)| step.is_some_and(|(_, k)| k > 0.0));
+                let bright = crate::battle_cue::chart_bright(a.chart.as_ref());
                 let chart = crate::battle_cue::draw_lines(
                     list,
                     a.chart.as_ref(),

@@ -475,6 +475,14 @@ pub fn chart_emphasis(age: f64, reduced: bool) -> f32 {
     (1.0 - age / CHART_EMPHASIS).clamp(0.0, 1.0) as f32
 }
 
+/// Whether the chart line `chart` (its words, and its step and how bright
+/// that still shows) is in its step's bright moment: [`draw_lines`] keeps
+/// it then where the waiting line has no row of its own. A play's rule
+/// and Settings' pictures' alike.
+pub fn chart_bright(chart: Option<&(String, Option<(bool, f32)>)>) -> bool {
+    chart.is_some_and(|(_, step)| step.is_some_and(|(_, k)| k > 0.0))
+}
+
 /// The room the chart line `text` needs at the life gauge's right end to
 /// be drawn whole ([`draw_chart`]: its words, its chevron's place and the
 /// gap before them), target pixels.
