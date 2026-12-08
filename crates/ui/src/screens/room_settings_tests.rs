@@ -975,3 +975,114 @@ fn a_locked_cards_actions_press_nothing() {
     assert!(t.carol.borrow().refusal().is_none(), "nothing asked of the room");
     assert_eq!(t.alice.borrow().audience(), open_before);
 }
+
+/// Decision 27 of 2026-12-08, pinned: no default When you host can save
+/// is refused by a room made today (`RoomClient::start_from_defaults`
+/// sends them as its owner's first changes and says nothing of a
+/// refusal). Each value of each default, alone and all at their far ends
+/// together, in an online room that plays live and in one that does not:
+/// the room takes them as `RoomClient::host_rules` makes them, its
+/// settings as they are, and no refusal is left. A default that a room
+/// refused would need its rules sent one at a time and a line saying
+/// which was not taken; none can be today.
+#[test]
+fn a_new_room_takes_every_default_when_you_host_can_save() {
+    use crate::state::hosting::HostDefaults;
+    use ddi_room::songs::{ListRules, MAX_SONGS, WhenFull, WhoAdds};
+    use ddi_room::{AtEasiest, AttacksAtOnce, Repeats, ShocksPerAttack, SongChoice};
+    let one = |f: fn(&mut HostDefaults)| -> HostDefaults {
+        let mut d = HostDefaults::default();
+        f(&mut d);
+        d
+    };
+    let mut cases: Vec<(&str, HostDefaults)> = vec![
+        ("default", HostDefaults::default()),
+        ("one stage", one(|d| d.stages = 1)),
+        ("most stages", one(|d| d.stages = u16::MAX)),
+        ("open-ended", one(|d| d.open_ended = true)),
+        ("easy", one(|d| d.difficulty = MatchDifficulty::Easy)),
+        ("hard", one(|d| d.difficulty = MatchDifficulty::Hard)),
+        ("boos", one(|d| d.boos = true)),
+        ("no joining", one(|d| d.mid_match = false)),
+        ("adaptive", one(|d| d.charts = Charts::Adaptive)),
+        ("as picked", one(|d| d.charts = Charts::AsPicked)),
+        ("out", one(|d| d.life_out = AtEasiest::Out)),
+        ("attacks", one(|d| d.attacks = true)),
+        ("no attacks", one(|d| d.attacks = false)),
+        ("one at once", one(|d| d.at_once = AttacksAtOnce::One)),
+        ("no limit", one(|d| d.at_once = AttacksAtOnce::NoLimit)),
+        ("two shocks", one(|d| d.shocks = ShocksPerAttack::Two)),
+        ("eight shocks", one(|d| d.shocks = ShocksPerAttack::Eight)),
+        ("mild", one(|d| d.points = PointsBias::Mild)),
+        ("group", one(|d| d.choice = SongChoice::Group)),
+        ("not in a row", one(|d| {
+            d.choice = SongChoice::Group;
+            d.repeats = Repeats::NotInARow;
+        })),
+        ("not in a match", one(|d| {
+            d.choice = SongChoice::Group;
+            d.repeats = Repeats::NotInAMatch;
+        })),
+        ("close", one(|d| d.host_leaves = HostLeaves::Close)),
+        ("everyone adds", one(|d| d.who_adds = WhoAdds::Everyone)),
+        ("one song", one(|d| d.list = ListRules { size: 1, when_full: WhenFull::Refuse })),
+        ("most songs", one(|d| d.list = ListRules { size: MAX_SONGS, when_full: WhenFull::RemoveOldest })),
+    ];
+    let far = HostDefaults {
+        stages: u16::MAX,
+        open_ended: true,
+        difficulty: MatchDifficulty::Hard,
+        boos: true,
+        mid_match: true,
+        charts: Charts::Adaptive,
+        life_out: AtEasiest::Out,
+        attacks: true,
+        at_once: AttacksAtOnce::NoLimit,
+        shocks: ShocksPerAttack::Eight,
+        points: PointsBias::Mild,
+        choice: SongChoice::Group,
+        repeats: Repeats::NotInAMatch,
+        host_leaves: HostLeaves::Close,
+        who_adds: WhoAdds::Everyone,
+        list: ListRules {
+            size: 1,
+            when_full: WhenFull::Refuse,
+        },
+        ..HostDefaults::default()
+    };
+    cases.push(("far ends", far));
+    for live in [false, true] {
+        for (what, d) in &cases {
+            fresh();
+            let mut s = Settings::load();
+            s.set_host_defaults(d.clone());
+            s.save();
+            let t = Three::over(
+                |st| {
+                    if live {
+                        st.policy = st.policy.clone().with_live();
+                        st.next.rules = ddi_room::MatchRules::hosted_for(&st.policy);
+                    }
+                },
+                false,
+            );
+            let online = t.alice.borrow().online_link().unwrap().online().clone();
+            online.borrow_mut().set_made(
+                "Room000001",
+                crate::state::twitch::HOST_DEFAULT,
+                Some(crate::state::twitch::HOST_DEFAULT),
+            );
+            t.step(400);
+            t.step(400);
+            t.step(400);
+            let case = format!("{what}, live {live}");
+            assert_eq!(t.alice.borrow().refusal(), None, "{case}");
+            let want = t.alice.borrow().host_rules(d);
+            let st = t.server.borrow().state().clone();
+            assert_eq!(st.next.rules, want, "{case}");
+            assert_eq!(st.if_host_leaves(), d.host_leaves, "{case}");
+            assert_eq!(st.songs.who_adds, d.who_adds, "{case}");
+            assert_eq!(st.songs.rules, d.list, "{case}");
+        }
+    }
+}
