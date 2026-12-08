@@ -3624,7 +3624,10 @@ effect (`options_rows_tests.rs`'s record unchanged); no message is new.
 where the dancing hand plays (`Scene::hand`, `SceneHand::Frame`: in the
 frame the settings give it, as a solo play; `SceneHand::BehindField`:
 behind the field as a Battle stage shows it), how many opponents'
-miniatures a stage shows beside the field (`Scene::opponents`) and what
+miniatures a stage shows beside the field (`Scene::opponents`; since
+round DP drawn only with `Scene::battle`, Dancing hand in Battle's
+picture a stage as every Battle picture's, its opponents on their calmer
+play with their names and gauges) and what
 its backdrop is (`Scene::backdrop`, `SceneBackdrop`: the mock, a bundled
 song's picture, the generated background over it, a movie). The hand is
 the play's own: `ddi_shell::hand_scene` prepares it as a play does

@@ -652,6 +652,42 @@ mod tests {
         assert_eq!(fresh_made, times.len() as u64);
     }
 
+    /// Round DP, item 14: Dancing hand in Battle's picture, both sides,
+    /// staged as a stage is: its four opponents' fields placed as a
+    /// stage's, each on the calmer play at a moment of its own (no two
+    /// alike), named and with their gauges; no bar, no line, no warning.
+    #[test]
+    fn the_hand_in_battle_picture_stages_its_opponents() {
+        use ddi_ui::screens::options_model::{OptionsModel, World};
+        use ddi_ui::state::settings::Settings;
+        let model = OptionsModel::new(Settings::default(), World::default());
+        for i in 0..2 {
+            let id = "dancing_hand_multiplayer";
+            let given = model.preview_settings_with(id, i);
+            let (settings, sc) = ddi_ui::screens::options_scenes::scene_of(id, given).expect("a scene");
+            let battle = sc.battle.clone().expect("a stage");
+            let rules = settings.demo_rules("dance-single");
+            let options = settings.play_options(None);
+            let mut play = ScenePlay::new(&sc, "dance-single", options, &rules).expect("a play");
+            let frame = play.step(sc.moment_seconds()).frame;
+            let span = 4.0;
+            let geo = FieldGeometry::placed(400.0, 225.0, span, false, Default::default());
+            let given = ("dance-single", options, &rules);
+            let st = stage(&sc, &battle, &frame, given, [400, 225], &geo, span, false, &mut Others::default());
+            assert_eq!(st.minis.len(), 4, "{i}");
+            let quiet = st.bar.is_none() && st.links.is_empty() && st.cue.is_none() && st.policy.is_none();
+            assert!(quiet, "{i}");
+            let shown = &st.shown.as_ref().expect("fields").opponents;
+            let names: Vec<String> = shown.iter().map(|v| v.name.to_string()).collect();
+            assert_eq!(names.len(), 4);
+            assert!(names.iter().all(|n| !n.is_empty() && n != "CPU"), "{names:?}");
+            let notes: Vec<String> = st.minis.iter().map(|m| format!("{:?}", m.frame.notes)).collect();
+            for (a, k) in notes.iter().enumerate() {
+                assert!(!notes[a + 1..].contains(k), "{i}: two fields alike");
+            }
+        }
+    }
+
     /// Settings' Battle pictures with attack lines, by name: Targeting's
     /// three tiles, Attacks at once's dial at 2, 3 and five attacks, and
     /// Attacks' On side.

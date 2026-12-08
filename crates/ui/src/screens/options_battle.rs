@@ -118,7 +118,7 @@ fn stage_of(s: &Settings, opponents: u8, (beats, misses): (i64, &[i64]), length:
 
 /// The play `sc` made a stage of `opponents` opponents, as `s` shows them,
 /// with attacks where `attacks`.
-fn stage_with(s: &Settings, opponents: u8, mut sc: Scene, attacks: bool) -> Scene {
+pub(super) fn stage_with(s: &Settings, opponents: u8, mut sc: Scene, attacks: bool) -> Scene {
     sc.opponents = opponents;
     sc.battle = Some(SceneBattle {
         up_to_eight: s.opponent_fields == OpponentFields::UpToEight,

@@ -61,7 +61,9 @@ pub struct Scene {
     /// engine; [`Framing::Screen`] alone.
     pub hand: Option<SceneHand>,
     /// Opponents' small fields at the field's sides, as a Battle stage
-    /// shows them, each the scene's play ([`Framing::Screen`] alone).
+    /// shows them ([`Framing::Screen`] alone), drawn with [`Scene::battle`]
+    /// alone: its opponents' calmer play, names and gauges (round DP; none
+    /// without a stage).
     pub opponents: u8,
     /// What the backdrop of a [`Framing::Screen`] scene shows (round
     /// PX-C): drawn by the shell, never by the engine.

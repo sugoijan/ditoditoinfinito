@@ -4,8 +4,9 @@
 //! cooperatively, a slice of each frame), playing the scene's own notes,
 //! and drawn by the play's own picture of it ([`Host`]) as the field's
 //! underlay, where the scene says: in the frame the settings give it, or
-//! behind the field as a Battle stage shows it. With the opponents'
-//! miniatures a stage shows beside the field ([`Scene::opponents`]).
+//! behind the field as a Battle stage shows it (Dancing hand in Battle's
+//! picture a stage of its own, its opponents staged by
+//! `crate::battle_scene` as every Battle picture's, round DP).
 //!
 //! The hand's motion is prepared once a session for a scene's notes and
 //! layout ([`HandLoops`]): a play of them run to the end of the scene's
@@ -368,47 +369,6 @@ fn rect_for(
         }
         SceneHand::BehindField => crate::play_view::behind_field(geo, span, reverse, ratio, None),
     }
-}
-
-/// The opponents' miniatures a stage shows beside a field of `geo` in a
-/// picture `size` pixels, `n` of them, each the scene's own `frame` (every
-/// other one mirrored, each its own life and combo, so that they differ).
-pub fn miniatures(
-    n: u8,
-    frame: &ddi_engine::frame::Frame,
-    size: [u32; 2],
-    geo: &FieldGeometry,
-    span: f32,
-    reverse: bool,
-) -> Vec<ddi_render::scene::Miniature> {
-    if n == 0 {
-        return Vec::new();
-    }
-    let ratio = (size[1] as f32 / SCREEN_TALL).max(0.01);
-    let Some(fields) = crate::opponents::arrange_up_to(usize::from(n), usize::MAX, geo, span, reverse, ratio, &[])
-    else {
-        return Vec::new();
-    };
-    // A Battle stage's seats' life and combo, the first eight in turn.
-    let (life, combo) = (crate::battle_scene::LIFE, crate::battle_scene::COMBO);
-    fields
-        .slots
-        .iter()
-        .enumerate()
-        .map(|(i, slot)| {
-            let f = crate::battle_scene::seat_frame(frame.clone(), i % 2 == 1, life[i % 8], combo[i % 8]);
-            ddi_render::scene::Miniature {
-                frame: f,
-                geometry: slot.field,
-                panel: slot.panel,
-                seat: slot.seat,
-                combo: true,
-                plain: false,
-                fit_combo: false,
-                battle: None,
-            }
-        })
-        .collect()
 }
 
 #[cfg(test)]

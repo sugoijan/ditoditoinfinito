@@ -584,11 +584,13 @@ fn hand_in_battle_scene(s: &mut Settings, _: Turn) -> Scene {
     s.field_place = Default::default();
     let on = s.dancing_hand_in("dance-single", true);
     let filter = s.field_filter;
-    let (mut settings, mut sc) = hand_screen(s.clone(), on.then_some(SceneHand::BehindField));
+    let (mut settings, sc) = hand_screen(s.clone(), on.then_some(SceneHand::BehindField));
     // The hand behind the field seen through the player's own filter, as
     // a stage shows it, on both sides.
     settings.field_filter = filter;
-    sc.opponents = 4;
+    // A stage as every Battle picture's: four opponents on their calmer
+    // play, their names and gauges, no attacks (round DP).
+    let sc = super::options_battle::stage_with(&settings, 4, sc, false);
     *s = settings;
     sc
 }
@@ -1230,6 +1232,34 @@ mod tests {
         assert_eq!(at, 2, "{:?}", on.notes);
     }
 
+    /// Round DP, item 14: Dancing hand in Battle's two sides are a real
+    /// stage, as the other Battle pictures are: four opponents on their
+    /// own calmer play (`super::super::options_battle::others`), no
+    /// attacks, nothing of the stage's own (no life run out, no chart
+    /// line, no ladder, played rather than watched); the field, the
+    /// notes, the hand and the framing those of the hand's screen.
+    #[test]
+    fn the_hand_in_battle_is_a_real_stage() {
+        let m = model(Settings::default());
+        for i in 0..2 {
+            let id = "dancing_hand_multiplayer";
+            let (_, sc) = scene_of(id, m.preview_settings_with(id, i)).unwrap();
+            let battle = sc.battle.clone().expect("a stage");
+            assert_eq!(
+                battle,
+                ddi_engine::demo::scene::SceneBattle {
+                    others: super::super::options_battle::others(),
+                    ..Default::default()
+                },
+                "{i}"
+            );
+            assert_eq!(sc.opponents, 4);
+            let (_, screen) = hand_screen(m.preview_settings_with(id, i), None);
+            let what = |sc: &Scene| (sc.notes.clone(), sc.moment, sc.from, sc.length, sc.framing);
+            assert_eq!(what(&sc), what(&screen));
+        }
+    }
+
     /// Round DP, item 16: every whole-screen scene's backdrop at least
     /// [`super::super::chooser::SCENE_BACKDROP`]'s brightness, one floor
     /// (Field position, Debug overlay, the hand's screen and the touch
@@ -1424,6 +1454,7 @@ mod tests {
     /// but for the dusk sky's backdrop named `Sky` where it was `Mock`,
     /// cleanup round S5D; and for the backdrop's light of Field position,
     /// Debug overlay and the hand's two rows, the whole screen's one sky
-    /// floor, round DP).
-    const PIN: u64 = 15568165716443133399;
+    /// floor, round DP; and Dancing hand in Battle's two a stage, round
+    /// DP).
+    const PIN: u64 = 11959486036899174447;
 }

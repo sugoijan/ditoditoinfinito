@@ -1752,8 +1752,8 @@ impl<L: SkinLoad> Stills<L> {
 }
 
 /// `job`'s `scene` drawn on `preview` (`clock` `None` its still, else
-/// live on the chooser's clock), with its dancing hand and its opponents'
-/// miniatures where it has them (round PX-C, `crate::hand_scene`): whether
+/// live on the chooser's clock), with its dancing hand where it has one
+/// (round PX-C, `crate::hand_scene`): whether
 /// the picture is whole, and its touch controls to draw over it where it
 /// has them (round PX-G, [`draw_touch`]); `None` while its hand is
 /// prepared (`host` the clock it prepares by; none yet, it waits). A
@@ -1811,7 +1811,7 @@ fn draw_scene_job(
         },
         None => None,
     };
-    if hand.is_none() && scene.opponents == 0 && touch.is_none() && scene.battle.is_none() {
+    if hand.is_none() && touch.is_none() && scene.battle.is_none() {
         return Some((preview.draw_scene(device, queue, encoder, job.size, scene, clock), None));
     }
     let play_key = (job.options.layout.clone(), job.options.play, job.options.rules.clone());
@@ -1819,7 +1819,6 @@ fn draw_scene_job(
     let reverse = job.options.play.scroll.reverse;
     let at = clock.map_or_else(|| scene.moment_seconds(), |c| scene.looped(c));
     let size = job.size;
-    let opponents = scene.opponents;
     let mut held: Vec<bool> = Vec::new();
     let whole = preview.draw_scene_with(
         device,
@@ -1868,9 +1867,8 @@ fn draw_scene_job(
                     renderer.set_miniatures(std::mem::take(&mut st.minis));
                     *staged = Some(st);
                 }
-                None => renderer.set_miniatures(crate::hand_scene::miniatures(
-                    opponents, frame, size, geo, span, reverse,
-                )),
+                // Opponents are a stage's alone (round DP).
+                None => renderer.set_miniatures(Vec::new()),
             }
             held = frame.receptors.iter().map(|r| r.pressed).collect();
         },
