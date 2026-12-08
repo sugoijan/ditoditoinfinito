@@ -207,23 +207,7 @@ pub(super) fn bar(name: &str, a: [f32; 2], b: [f32; 2], thick: f32, color: [f32;
 pub(super) fn arrow(name: &str, a: [f32; 2], b: [f32; 2], thick: f32, color: [f32; 4]) -> Actor {
     let d = [b[0] - a[0], b[1] - a[1]];
     let length = (d[0] * d[0] + d[1] * d[1]).sqrt();
-    let pieces = arrow_profile(length, thick)
-        .into_iter()
-        .enumerate()
-        .map(|(k, p)| {
-            let [l, t, r, bottom] = p.rect;
-            let mut q = crate::look::quad_at(
-                &format!("{name}.{k}"),
-                [r - l, bottom - t],
-                color,
-                [(l + r) / 2.0, (t + bottom) / 2.0],
-            );
-            if let ddi_actor::Kind::Sprite(s) = &mut q.kind {
-                s.shape.graph = Some(p.graph);
-            }
-            q
-        })
-        .collect();
+    let pieces = crate::look::graph_quads(arrow_profile(length, thick), color, |k| format!("{name}.{k}"));
     let mut f = frame(name, pieces);
     call(&mut f, "rotationz", &[d[1].atan2(d[0]).to_degrees()]);
     call(&mut f, "xy", &a);

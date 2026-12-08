@@ -333,21 +333,27 @@ pub fn curve(
     style: ddi_actor::curve::Style,
     color: Rgba,
 ) -> Actor {
-    let pieces = ddi_actor::curve::pieces(values, x0, x1, style)
+    let pieces = graph_quads(ddi_actor::curve::pieces(values, x0, x1, style), color, |k| format!("{name}{k}"));
+    let mut f = named(Kind::Frame(pieces), name);
+    f.decoration = true;
+    f
+}
+
+/// Curve `pieces` as quads in `color`, piece `k` named `name_of(k)` (a
+/// [`curve`]'s, an arrow's).
+pub fn graph_quads(pieces: Vec<ddi_actor::curve::Piece>, color: Rgba, name_of: impl Fn(usize) -> String) -> Vec<Actor> {
+    pieces
         .into_iter()
         .enumerate()
         .map(|(k, p)| {
             let [l, t, r, b] = p.rect;
-            let mut q = quad_at(&format!("{name}{k}"), [r - l, b - t], color, [(l + r) / 2.0, (t + b) / 2.0]);
+            let mut q = quad_at(&name_of(k), [r - l, b - t], color, [(l + r) / 2.0, (t + b) / 2.0]);
             if let Kind::Sprite(s) = &mut q.kind {
                 s.shape.graph = Some(p.graph);
             }
             q
         })
-        .collect();
-    let mut f = named(Kind::Frame(pieces), name);
-    f.decoration = true;
-    f
+        .collect()
 }
 
 /// A quad `size` big centered on `at`, drawn as its outline `width`
