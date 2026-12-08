@@ -97,10 +97,13 @@ pub fn install() {
         ddi_log::set_filter(filter);
     }
     name_places();
-    let stderr = ddi_log::Stderr::new().except(START).up_to(match given() {
-        Some(_) => Max::Up(ddi_log::Level::Trace),
-        None => Max::Up(ddi_log::Level::Warn),
-    });
+    let stderr = ddi_log::Stderr::new()
+        .except(START)
+        .up_to(match given() {
+            Some(_) => Max::Up(ddi_log::Level::Trace),
+            None => Max::Up(ddi_log::Level::Warn),
+        })
+        .colored(stderr_colored());
     ddi_log::add_writer(Arc::new(stderr));
     ddi_log::add_writer(ring());
     if crate::start_log::on() {
@@ -109,6 +112,50 @@ pub fn install() {
     if !unread.is_empty() {
         ddi_log::warn!(target: "ddi::log", unread = %unread.join(","), "DDI_LOG: parts not understood, left out");
     }
+}
+
+/// Whether stderr's lines are colored (`ddi_log::terminal`): stderr a
+/// terminal (on Windows a console that took escape codes when asked,
+/// [`console_takes_codes`]), `NO_COLOR` unset or empty, `TERM` not
+/// `dumb`. Read once, at the install.
+fn stderr_colored() -> bool {
+    use std::io::IsTerminal as _;
+    let no_color = std::env::var("NO_COLOR").ok();
+    let term = std::env::var("TERM").ok();
+    let wanted = ddi_log::terminal::colors_wanted(
+        std::io::stderr().is_terminal(),
+        no_color.as_deref(),
+        term.as_deref(),
+    );
+    wanted && console_takes_codes()
+}
+
+/// A Windows console asked to take escape codes (its virtual terminal
+/// processing, Windows 10 and later): false where it will not, so the
+/// lines stay plain there.
+#[cfg(windows)]
+fn console_takes_codes() -> bool {
+    use windows_sys::Win32::System::Console::{
+        ENABLE_VIRTUAL_TERMINAL_PROCESSING, GetConsoleMode, GetStdHandle, STD_ERROR_HANDLE,
+        SetConsoleMode,
+    };
+    // SAFETY: the process's own standard handle, and a mode read into a
+    // local before it is written back with one flag more.
+    unsafe {
+        let handle = GetStdHandle(STD_ERROR_HANDLE);
+        let mut mode = 0;
+        if handle.is_null() || GetConsoleMode(handle, &mut mode) == 0 {
+            return false;
+        }
+        mode & ENABLE_VIRTUAL_TERMINAL_PROCESSING != 0
+            || SetConsoleMode(handle, mode | ENABLE_VIRTUAL_TERMINAL_PROCESSING) != 0
+    }
+}
+
+/// Every other system's terminal takes escape codes.
+#[cfg(not(windows))]
+fn console_takes_codes() -> bool {
+    true
 }
 
 /// The ring of the last records kept.

@@ -28,6 +28,7 @@ pub mod filter;
 pub mod record;
 pub mod redact;
 pub mod ring;
+pub mod terminal;
 pub mod testing;
 
 use std::cell::{Cell, RefCell};
@@ -578,6 +579,7 @@ impl Subscriber for Sub {
 pub struct Stderr {
     except: Vec<&'static str>,
     most: Max,
+    colored: bool,
 }
 
 #[cfg(not(target_arch = "wasm32"))]
@@ -586,6 +588,24 @@ impl Stderr {
         Stderr {
             except: Vec::new(),
             most: Max::Up(Level::Trace),
+            colored: false,
+        }
+    }
+
+    /// Its lines in a terminal's colors ([`terminal::colored_line`]) where
+    /// `colored`, which the shell decides ([`terminal::colors_wanted`]);
+    /// plain otherwise, as they always were.
+    pub fn colored(mut self, colored: bool) -> Stderr {
+        self.colored = colored;
+        self
+    }
+
+    /// `record`'s line as it writes it: colored or plain.
+    pub fn line(&self, record: &Record) -> String {
+        if self.colored {
+            terminal::colored_line(record)
+        } else {
+            record.line()
         }
     }
 
@@ -626,6 +646,6 @@ impl Writer for Stderr {
             return;
         }
         use std::io::Write as _;
-        let _ = writeln!(std::io::stderr().lock(), "{}", record.line());
+        let _ = writeln!(std::io::stderr().lock(), "{}", self.line(record));
     }
 }

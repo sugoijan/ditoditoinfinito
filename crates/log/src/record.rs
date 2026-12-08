@@ -63,6 +63,31 @@ pub fn escaped(text: &str) -> Cow<'_, str> {
     Cow::Owned(s)
 }
 
+/// The codes a line's parts are put between: none for the plain line,
+/// a terminal's colors for `crate::terminal`'s.
+#[derive(Clone, Copy, Debug)]
+pub(crate) struct Paint {
+    /// The time, the target and spans, the fields' names, the thread.
+    pub dim: &'static str,
+    /// Each level's color, the most severe first ([`Level::ALL`]'s order).
+    pub levels: [&'static str; 5],
+    /// Back to the terminal's own.
+    pub reset: &'static str,
+}
+
+impl Paint {
+    /// No codes at all: the line as the file and the ring keep it.
+    pub const PLAIN: Paint = Paint {
+        dim: "",
+        levels: [""; 5],
+        reset: "",
+    };
+
+    fn level(&self, level: Level) -> &'static str {
+        self.levels[level as usize - 1]
+    }
+}
+
 /// What a record is.
 #[derive(Clone, Debug, PartialEq)]
 pub enum Kind {
@@ -109,28 +134,47 @@ impl Record {
     ///     0.412 INFO  ddi::start: window made took=38.2ms
     /// ```
     pub fn line(&self) -> String {
+        self.line_painted(&Paint::PLAIN)
+    }
+
+    /// [`Record::line`] with each part between `paint`'s codes (a
+    /// terminal's colors, `crate::terminal`), the columns where the plain
+    /// line has them: the codes take no column.
+    pub(crate) fn line_painted(&self, paint: &Paint) -> String {
         let mut s = String::with_capacity(64 + self.message.len());
+        let level = paint.level(self.level);
         let _ = write!(
             s,
-            "{:>9.3} {:<5} {}",
+            "{}{:>9.3}{} {level}{:<5}{} {}{}",
+            paint.dim,
             self.time.as_secs_f64(),
+            paint.reset,
             self.level.label(),
+            paint.reset,
+            paint.dim,
             self.target
         );
         if !self.spans.is_empty() {
             s.push(' ');
             s.push_str(&self.spans.join(">"));
         }
+        s.push_str(paint.reset);
         s.push_str(": ");
         s.push_str(&escaped(&self.message));
         for (k, v) in &self.fields {
-            let _ = write!(s, " {k}={v}");
+            let _ = write!(s, " {}{k}={}{v}", paint.dim, paint.reset);
         }
         if let Kind::Span { took } = self.kind {
-            let _ = write!(s, " took={:.1}ms", took.as_secs_f64() * 1000.0);
+            let _ = write!(
+                s,
+                " {}took={}{:.1}ms",
+                paint.dim,
+                paint.reset,
+                took.as_secs_f64() * 1000.0
+            );
         }
         if let Some(t) = &self.thread {
-            let _ = write!(s, " ({})", escaped(t));
+            let _ = write!(s, " {}({}){}", paint.dim, escaped(t), paint.reset);
         }
         s
     }

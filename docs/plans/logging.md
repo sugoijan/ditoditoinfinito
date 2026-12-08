@@ -131,6 +131,22 @@ open a warning once, not every second it is tried again; a stream the
 system moved to another device one more info record) (round DL, the
 rule of 2026-12-08). `logging::flush` as the game quits.
 
+The terminal's colors (round DL, the maintainer's wish of 2026-12-08):
+where stderr is a terminal, `NO_COLOR` is unset or empty and `TERM` is
+not `dumb` (`ddi_log::terminal::colors_wanted`, a pure function the
+tests give its arguments), stderr's lines are colored
+(`ddi_log::Stderr::colored`, `terminal::colored_line`): the time dim,
+the level in its color (error red, warn yellow, info green, debug blue,
+trace dim), the target and the spans dim, the message plain, each
+field's name dim and its value plain, the thread dim; the columns where
+the plain line has them, and the plain line byte for byte otherwise. On
+Windows the console is asked to take escape codes first
+(`ENABLE_VIRTUAL_TERMINAL_PROCESSING` through `windows-sys`, already a
+dependency); where it will not, the lines stay plain. No crate: std's
+`IsTerminal` and SGR codes (anstream would have added seven crates to
+the desktop binary for what is forty lines here). The ring and the file
+are always plain; the start timeline keeps its own lines.
+
 The start's timeline (`start_log`, `DDI_START_LOG=1`) is now records:
 a step an info event at `ddi::start`, a timed step (`start_log::span`) a
 span with its `step`, written to stderr exactly as before

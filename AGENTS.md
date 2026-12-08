@@ -380,7 +380,9 @@ Rust and the browser are implementation details, not advertised features.
   dependencies at warn unless named, those naming paths or what is
   unique to one unit of a device quieter, `filter::QUIET`; `filter.rs`); the dependencies' `log`
   records through our own `log::Log` (`bridge.rs`); writers the shells
-  add (`Writer`): `Stderr`, `Ring` (the last 512 records), the file
+  add (`Writer`): `Stderr` (its lines colored where the shell says,
+  `terminal.rs`: `colors_wanted`, `colored_line`), `Ring` (the last 512
+  records), the file
   (`file.rs`, desktop's: a thread of its own fed by a bounded channel, a
   full one dropping and counting, one file a run in parts of 4 MiB, the
   five newest kept, a real folder and new files, never a link), and the
@@ -1891,9 +1893,11 @@ Rust and the browser are implementation details, not advertised features.
   to room while the room lists it, let go when its entry goes, the
   library has the song or the room is left, `sources/rooms.rs`).
   The logging (`logging.rs`, `docs/plans/logging.md`): installed first in
-  `run`, stderr at warn (everything kept where `DDI_LOG` says; the
-  shell's own lines records by area since round DL, prints only for
-  program output: the `--…` reports, refusals, `[ddi-chat]` lines), a ring for
+  `run`, stderr at warn (everything kept where `DDI_LOG` says; colored on
+  a terminal unless `NO_COLOR` or `TERM=dumb`, `ddi_log::terminal`, plain
+  byte for byte otherwise; the shell's own lines records by area since
+  round DL, prints only for program output: the `--…` reports, refusals,
+  `[ddi-chat]` lines), a ring for
   the experimental screen, the start's timeline as `ddi::start` records
   (`start_log`, its lines as before, `logging::Timeline`), the settings'
   level followed (`logging::settings_read`, `follow`), and a log file in
