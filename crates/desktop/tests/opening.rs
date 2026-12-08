@@ -22,6 +22,7 @@
 mod common;
 
 use std::rc::Rc;
+use std::sync::{Mutex, MutexGuard};
 use std::time::Duration;
 
 use ddi_desktop::boot::{self, hold};
@@ -138,17 +139,38 @@ impl Run {
     }
 }
 
-/// The two walks below, one after the other: they share the process's
-/// holds (`boot::hold`), its `DDI_HOME` and its history's thread, so that
-/// run side by side by the harness one's held step would be the other's
-/// (code review 3).
-#[test]
-fn the_opening() {
-    the_loader_waits_for_a_held_step_and_its_bar_keeps_moving();
-    what_the_loader_readied_is_there_on_the_first_screens();
+/// The file's tests take turns: they share the process's holds
+/// (`boot::hold`), its `DDI_HOME`, its window's run and its history's
+/// thread, so that run side by side by the harness one's held step would
+/// be the other's (code review 3). Each takes the turn for its whole body.
+static TURN: Mutex<()> = Mutex::new(());
+
+/// This test's turn. A test before that failed in its turn left it
+/// poisoned, and perhaps a step held: taken anyway, what it held let go,
+/// so that each test fails by its own name alone.
+fn turn() -> MutexGuard<'static, ()> {
+    TURN.lock().unwrap_or_else(|poisoned| {
+        use hold::Step;
+        for step in [
+            Step::Fonts,
+            Step::History,
+            Step::Images,
+            Step::Library,
+            Step::Sound,
+            Step::Ahead,
+        ] {
+            hold::release(step);
+        }
+        hold::unbounded(false);
+        ddi_desktop::history::set_threaded_for_tests(None);
+        TURN.clear_poison();
+        poisoned.into_inner()
+    })
 }
 
+#[test]
 fn the_loader_waits_for_a_held_step_and_its_bar_keeps_moving() {
+    let _turn = turn();
     common::indexes();
     ddi_desktop::audio::set_headless(true);
     let dir = std::env::temp_dir().join(format!("ddi-opening-{}", std::process::id()));
@@ -429,7 +451,9 @@ fn the_loader_waits_for_a_held_step_and_its_bar_keeps_moving() {
 /// shows its controls' diagram from its first frames, the skin never
 /// arriving after it (the field preview's skin readied under the
 /// loader); its play starts; the screens after are seen.
+#[test]
 fn what_the_loader_readied_is_there_on_the_first_screens() {
+    let _turn = turn();
     common::indexes();
     ddi_desktop::audio::set_headless(true);
     storage::install(Rc::new(MemoryStore::default()));
@@ -509,6 +533,7 @@ fn what_the_loader_readied_is_there_on_the_first_screens() {
 #[test]
 #[ignore]
 fn sheets() {
+    let _turn = turn();
     let Ok(out) = std::env::var("DDI_OPENING_SHEETS") else {
         return;
     };
@@ -659,6 +684,7 @@ fn write_sheet(path: &std::path::Path, size: [u32; 2], frames: &[Vec<u8>]) {
 #[test]
 #[ignore]
 fn first_visits() {
+    let _turn = turn();
     if std::env::var_os("DDI_OPENING_VISITS").is_none() {
         return;
     }
@@ -880,6 +906,7 @@ impl Run {
 #[test]
 #[ignore = "a measurement: DDI_OPENING_WALK=1"]
 fn first_visits_walk() {
+    let _turn = turn();
     if std::env::var_os("DDI_OPENING_WALK").is_none() {
         return;
     }
