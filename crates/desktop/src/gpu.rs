@@ -174,24 +174,18 @@ pub fn text_maker(
 /// The fonts read for Settings' pictures' text on a thread of their own
 /// (round PX-C: the system's fonts read on the frame held it near 100 ms).
 fn read_text() -> std::sync::mpsc::Receiver<CosmicRasterizer> {
-    let (tx, rx) = std::sync::mpsc::channel();
-    std::thread::Builder::new()
-        .name("ddi-lyric-text".into())
-        .spawn(move || {
-            let raster = crate::start_log::span("fonts read again for scenes' lyrics", || {
-                let mut raster = CosmicRasterizer::with_families(&faces(), true);
-                // Its faces found and read for the lyric's words in both
-                // scripts, as its first measure would on the frame.
-                let style = ddi_actor::text::TextStyle::new(ddi_render::lyrics::FONT, 40.0);
-                for words in ["Under the neon rain", "ネオンの雨の下で"] {
-                    ddi_render::RunRasterizer::measure(&mut raster, words, &style, 1.0);
-                }
-                raster
-            });
-            let _ = tx.send(raster);
+    crate::os::background("ddi-lyric-text", None, || {
+        crate::start_log::span("fonts read again for scenes' lyrics", || {
+            let mut raster = CosmicRasterizer::with_families(&faces(), true);
+            // Its faces found and read for the lyric's words in both
+            // scripts, as its first measure would on the frame.
+            let style = ddi_actor::text::TextStyle::new(ddi_render::lyrics::FONT, 40.0);
+            for words in ["Under the neon rain", "ネオンの雨の下で"] {
+                ddi_render::RunRasterizer::measure(&mut raster, words, &style, 1.0);
+            }
+            raster
         })
-        .ok();
-    rx
+    })
 }
 
 impl Gpu {

@@ -178,18 +178,14 @@ impl Field {
         if !matches!(self.making, Making::Held) {
             return;
         }
-        let (tx, rx) = std::sync::mpsc::channel();
         let (device, queue) = (device.clone(), queue.clone());
-        let spawned = std::thread::Builder::new()
-            .name("ddi-preview-warm".into())
-            .spawn(move || {
-                crate::start_log::span("field preview: its pipelines compiled", || {
-                    drop(new_preview(&device, &queue));
-                });
-                let _ = tx.send(());
+        let spawned = crate::os::thread("ddi-preview-warm", move || {
+            crate::start_log::span("field preview: its pipelines compiled", || {
+                drop(new_preview(&device, &queue));
             });
+        });
         self.making = match spawned {
-            Ok(_) => Making::Warming(rx),
+            Ok(rx) => Making::Warming(rx),
             Err(_) => Making::Now,
         };
     }

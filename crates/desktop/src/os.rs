@@ -7,21 +7,36 @@ use std::sync::mpsc::{self, Receiver};
 
 /// `f` run on a thread of its own named `name`: what it gives comes
 /// through the receiver, after which `wake` tells the loop to look.
+/// A thread the system would not start: a receiver that never gives
+/// (`Disconnected`).
 pub fn background<T: Send + 'static>(
     name: &str,
     wake: Option<Arc<dyn Fn() + Send + Sync>>,
     f: impl FnOnce() -> T + Send + 'static,
 ) -> Receiver<T> {
+    spawn_waking(name, wake, f).unwrap_or_else(|_| mpsc::channel().1)
+}
+
+/// `f` run on a thread of its own named `name`: what it gives comes
+/// through the receiver; the system's refusal to start the thread, for a
+/// caller with another way.
+pub fn thread<T: Send + 'static>(name: &str, f: impl FnOnce() -> T + Send + 'static) -> std::io::Result<Receiver<T>> {
+    spawn_waking(name, None, f)
+}
+
+fn spawn_waking<T: Send + 'static>(
+    name: &str,
+    wake: Option<Arc<dyn Fn() + Send + Sync>>,
+    f: impl FnOnce() -> T + Send + 'static,
+) -> std::io::Result<Receiver<T>> {
     let (tx, rx) = mpsc::channel();
-    let _ = std::thread::Builder::new()
-        .name(name.into())
-        .spawn(move || {
-            let _ = tx.send(f());
-            if let Some(w) = wake {
-                w();
-            }
-        });
-    rx
+    std::thread::Builder::new().name(name.into()).spawn(move || {
+        let _ = tx.send(f());
+        if let Some(w) = wake {
+            w();
+        }
+    })?;
+    Ok(rx)
 }
 
 /// Whether the system asks for reduced motion (round PX-M): macOS's
