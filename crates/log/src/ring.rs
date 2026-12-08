@@ -71,9 +71,11 @@ impl Ring {
 
 impl Writer for Ring {
     fn write(&self, record: &Record) {
+        // Kept with the places named (`redact`): what a player copies.
+        let record = crate::redact::record(record).into_owned();
         let weight = record.weight();
         let mut h = self.held();
-        h.records.push_back(record.clone());
+        h.records.push_back(record);
         h.bytes += weight;
         while h.records.len() > self.most_records
             || (h.bytes > self.most_bytes && h.records.len() > 1)

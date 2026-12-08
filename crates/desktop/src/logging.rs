@@ -10,7 +10,9 @@
 //! A record never carries a person's name, account, session, token, room
 //! invite, chat text or a path outside the game's own folders: a path is
 //! written relative to the data, configuration or cache folder
-//! ([`relative`]).
+//! ([`relative`]); and what nobody wrote so (a dependency's record) is
+//! kept by the ring and the file with those folders and the home folder
+//! named ([`name_places`], `ddi_log::redact`), stderr showing it as made.
 
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, OnceLock, PoisonError};
@@ -22,9 +24,6 @@ use ddi_ui::state::settings::Settings;
 /// The target of the start's timeline (`start_log`): off unless
 /// `DDI_START_LOG=1`, and written to stderr in its own way ([`Timeline`]).
 pub const START: &str = "ddi::start";
-
-/// The controllers' library's records (`gilrs_core`).
-const GILRS: &str = "gilrs";
 
 /// What the run was given: `DDI_LOG`, as given, where set.
 static GIVEN: OnceLock<Option<String>> = OnceLock::new();
@@ -50,10 +49,9 @@ pub fn given() -> Option<&'static str> {
 /// The filter for `level` (the settings'), with `given` (`DDI_LOG`) over
 /// it, and the start's timeline on only where `timeline` (`DDI_START_LOG=1`).
 pub fn filter_for(level: &str, given: Option<&str>, timeline: bool) -> (Filter, Vec<String>) {
+    // gilrs, fontdb and their like are quiet unless named
+    // (`ddi_log::filter::QUIET`): their records name devices and paths.
     let (mut filter, _) = Filter::parse(level);
-    // gilrs warns of each HID device it cannot open by its maker and
-    // product (a keyboard's), which a log has no need of: its errors alone.
-    filter.set(GILRS, Max::Up(ddi_log::Level::Error));
     let mut unread = Vec::new();
     if let Some(g) = given {
         unread = filter.apply(g).0;
@@ -88,6 +86,7 @@ pub fn install() {
     if !ddi_log::install(filter, clock) {
         return;
     }
+    name_places();
     let stderr = ddi_log::Stderr::new().except(START).up_to(match given() {
         Some(_) => Max::Up(ddi_log::Level::Trace),
         None => Max::Up(ddi_log::Level::Warn),
@@ -170,6 +169,8 @@ pub fn file_wanted(run: Run) -> bool {
 /// it), and this run's file opened where it writes one ([`file_wanted`];
 /// `timed`: `--seconds`).
 pub fn settings_read(settings: &Settings, timed: bool) {
+    // The folders as this run has them now.
+    name_places();
     let allowed = file_wanted(Run {
         players: crate::paths::is_players_run(),
         window: crate::boot::window_run(),
@@ -178,7 +179,7 @@ pub fn settings_read(settings: &Settings, timed: bool) {
         switched_on: true,
     });
     let _ = FILE_ALLOWED.set(allowed);
-    follow(settings);
+    follow_with(settings, allowed);
     ddi_log::info!(
         target: "ddi::log",
         version = env!("CARGO_PKG_VERSION"),
@@ -193,6 +194,11 @@ pub fn settings_read(settings: &Settings, timed: bool) {
 /// The settings as kept now followed: the level (unless `DDI_LOG` goes
 /// over it), the file opened or closed by its switch.
 pub fn follow(settings: &Settings) {
+    follow_with(settings, FILE_ALLOWED.get().copied().unwrap_or(false));
+}
+
+/// [`follow`], where this run may write a file where `allowed`.
+fn follow_with(settings: &Settings, allowed: bool) {
     if !ddi_log::installed() {
         return;
     }
@@ -200,7 +206,7 @@ pub fn follow(settings: &Settings) {
     if filter != ddi_log::filter() {
         ddi_log::set_filter(filter);
     }
-    let wanted = FILE_ALLOWED.get().copied().unwrap_or(false) && !settings.log_file_off;
+    let wanted = allowed && !settings.log_file_off;
     let mut file = FILE.lock().unwrap_or_else(PoisonError::into_inner);
     match (wanted, file.is_some()) {
         (true, false) => *file = open_file(),
@@ -264,6 +270,24 @@ pub fn relative(path: &Path) -> String {
         }
     }
     "(outside the game's folders)".to_string()
+}
+
+/// The game's folders and the home folder named in what the ring and the
+/// file keep (`ddi_log::redact`): `cache:`, `data:` and `config:` as
+/// [`relative`] writes them, `~` for the home folder.
+pub fn name_places() {
+    use ddi_log::redact::Place;
+    let text = |p: PathBuf| p.display().to_string();
+    let mut places: Vec<Place> = [
+        ("cache", crate::paths::cache_dir()),
+        ("data", crate::paths::data_dir()),
+        ("config", crate::paths::config_dir()),
+    ]
+    .into_iter()
+    .filter_map(|(name, dir)| Some(Place::folder(&text(dir?), name)))
+    .collect();
+    places.extend(crate::paths::account_home().map(|h| Place::home(&text(h))));
+    ddi_log::redact::set_places(places);
 }
 
 /// The process is ending: every writer's lines out.
@@ -364,9 +388,10 @@ mod tests {
     #[test]
     fn the_window_run_s_file_opens_and_closes_with_its_switch() {
         install();
-        assert!(FILE_ALLOWED.set(true).is_ok(), "decided once a run");
+        // The run's decision taken as `settings_read` takes it, without
+        // the process's own (which another test may read).
         let on = Settings::default();
-        follow(&on);
+        follow_with(&on, true);
         let shown = file_shown().expect("a file");
         assert!(
             shown.starts_with("cache:logs/ddi-") && shown.ends_with(".001.log"),
@@ -386,10 +411,29 @@ mod tests {
             text.contains("WARN  ddi::log: a line for the file n=7"),
             "{text}"
         );
-        follow(&Settings {
-            log_file_off: true,
-            ..Settings::default()
-        });
+        // A dependency's record and one of ours naming a path in the
+        // game's folders: written relative to them, in the file and the
+        // ring alike (code review 3: fontdb's and usvg's named whole
+        // paths, the home folder's among them).
+        let leak = crate::paths::cache_dir().unwrap().join("songs").join("x.ogg");
+        let whole = leak.display().to_string();
+        log::warn!(target: "wgpu_core", "Failed to load '{whole}' cause gone.");
+        ddi_log::warn!(target: "ddi::log", path = %whole, "ours with a path");
+        flush();
+        let text = std::fs::read_to_string(&path).unwrap();
+        let ring = ring().text();
+        for (what, t) in [("the file", &text), ("the ring", &ring)] {
+            assert!(!t.contains(&whole), "{what}: {t}");
+            assert!(t.contains("Failed to load 'cache:songs/x.ogg' cause gone."), "{what}: {t}");
+            assert!(t.contains("ours with a path path=cache:songs/x.ogg"), "{what}: {t}");
+        }
+        follow_with(
+            &Settings {
+                log_file_off: true,
+                ..Settings::default()
+            },
+            true,
+        );
         assert_eq!(file_shown(), None);
         ddi_log::warn!(target: "ddi::log", "after the switch");
         flush();
@@ -410,10 +454,10 @@ mod tests {
         assert!(!f.allows("wgpu_core", ddi_log::Level::Info));
         assert!(f.allows("wgpu_core", ddi_log::Level::Warn));
         assert!(
-            !f.allows("gilrs_core::platform", ddi_log::Level::Warn),
-            "devices' names"
+            !f.allows("gilrs_core::platform", ddi_log::Level::Error),
+            "devices' own descriptions, its errors' too"
         );
-        assert!(f.allows("gilrs_core::platform", ddi_log::Level::Error));
+        assert!(!f.allows("fontdb", ddi_log::Level::Warn), "fonts' paths");
         let (f, _) = filter_for("warn", Some("debug,wgpu=info"), true);
         assert!(
             f.allows("ddi::room", ddi_log::Level::Debug),

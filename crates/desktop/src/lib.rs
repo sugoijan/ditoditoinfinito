@@ -283,9 +283,13 @@ pub fn run() {
     // The player's own run: its folders the platform's where no
     // `DDI_HOME` moves them (a test's, an example's never are).
     paths::players_run();
-    // Its window opens with the loader (`boot`); TESTS ONLY, its steps
-    // held back by `DDI_HOLD`.
-    boot::set_window_run();
+    let args: Vec<String> = std::env::args().skip(1).collect();
+    // Its window opens with the loader (`boot`), where it opens one (a
+    // utility run's opens none, `instance::utility`); TESTS ONLY, its
+    // steps held back by `DDI_HOLD`.
+    if instance::utility(&args).is_none() {
+        boot::set_window_run();
+    }
     boot::hold::from_env();
     // The logging, before anything logs (`logging`; `DDI_LOG`).
     logging::install();
@@ -295,7 +299,6 @@ pub fn run() {
     // pruning leaves it).
     #[cfg(danoni_importer)]
     start_log::span("importer's staged bundle held", danoni::hold_staged);
-    let args: Vec<String> = std::env::args().skip(1).collect();
     let Some(Prepared {
         mut shell,
         probe,

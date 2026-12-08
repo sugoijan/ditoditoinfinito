@@ -274,6 +274,15 @@ pub fn players_user_folders() -> Option<(Option<PathBuf>, Option<PathBuf>)> {
     players_folders().then(|| (dirs::home_dir(), dirs::data_dir()))
 }
 
+/// The account's home folder as the system says it, only to be named in
+/// what the logs keep (`crate::logging::name_places`: a dependency's
+/// record naming a font's path is kept with `~` in its place); never
+/// read, listed or written, for any run.
+#[allow(clippy::disallowed_methods)] // The one place they are asked for.
+pub fn account_home() -> Option<PathBuf> {
+    dirs::home_dir()
+}
+
 /// The configuration folder (`storage.json`): `~/Library/Application
 /// Support/DitoDitoInfinito` on macOS, `%APPDATA%\DitoDitoInfinito` on
 /// Windows, `$XDG_CONFIG_HOME/ditoditoinfinito` (or `~/.config/…`)

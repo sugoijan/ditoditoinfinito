@@ -376,13 +376,17 @@ Rust and the browser are implementation details, not advertised features.
   (`install`, once a process; a record's time and a span's length from
   the clock the shell installs); one filter from one string, our own
   reader (`DDI_LOG=info,ddi::room=debug,wgpu=warn`: a bare level the
-  game's targets, `ddi…`; the dependencies at warn unless named;
-  `filter.rs`); the dependencies' `log` records through our own
-  `log::Log` (`bridge.rs`); writers the shells add (`Writer`): `Stderr`,
-  `Ring` (the last 512 records), the file (`file.rs`, desktop's: a thread
-  of its own fed by a bounded channel, a full one dropping and counting,
-  one file a run in parts of 4 MiB, the five newest kept), and the tests'
-  capture (`testing::capture`, a thread's records on a fake clock). A
+  game's targets, `ddi…`; targets matched by whole segments; the
+  dependencies at warn unless named, those naming paths or devices
+  quieter, `filter::QUIET`; `filter.rs`); the dependencies' `log`
+  records through our own `log::Log` (`bridge.rs`); writers the shells
+  add (`Writer`): `Stderr`, `Ring` (the last 512 records), the file
+  (`file.rs`, desktop's: a thread of its own fed by a bounded channel, a
+  full one dropping and counting, one file a run in parts of 4 MiB, the
+  five newest kept, a real folder and new files, never a link), and the
+  tests' capture (`testing::capture`, a thread's records on a fake
+  clock); the ring and the file keeping the game's folders and the home
+  folder by their names (`redact.rs`, the places the shell sets). A
   release build keeps `info` and above (`release_max_level_info`, tracing's
   and log's). Nothing leaves the device; the deterministic crates (chart,
   engine, room, battle-plan, msd, rating, the protocols, dance-mat) never

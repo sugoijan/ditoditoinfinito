@@ -218,3 +218,23 @@ fn the_release_ceiling_compiles_debug_and_trace_out() {
         assert!(!ddi_log::allows("ddi::ceiling", Level::Debug));
     }
 }
+
+/// Stderr's exceptions are targets by whole segments, as the filter's
+/// (code review 3): `ddi::start` is not `ddi::starting`.
+#[test]
+fn stderr_s_exceptions_are_whole_targets() {
+    let stderr = ddi_log::Stderr::new().except("ddi::start");
+    let at = |target: &'static str| ddi_log::Record {
+        time: Duration::ZERO,
+        level: Level::Warn,
+        target: target.into(),
+        spans: vec![],
+        message: String::new(),
+        fields: vec![],
+        kind: Kind::Event,
+        thread: None,
+    };
+    assert!(!stderr.shows(&at("ddi::start")));
+    assert!(!stderr.shows(&at("ddi::start::fonts")));
+    assert!(stderr.shows(&at("ddi::starting")));
+}

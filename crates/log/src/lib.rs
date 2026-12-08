@@ -26,6 +26,7 @@ pub mod bridge;
 pub mod file;
 pub mod filter;
 pub mod record;
+pub mod redact;
 pub mod ring;
 pub mod testing;
 
@@ -281,11 +282,19 @@ pub(crate) fn dispatch(record: Record) {
     if testing::take(&record) {
         return;
     }
+    // Cleared however the writers end (one that panics included): this
+    // thread's records are heard again after.
+    struct Writing;
+    impl Drop for Writing {
+        fn drop(&mut self) {
+            WRITING.set(false);
+        }
+    }
     WRITING.set(true);
+    let _writing = Writing;
     for w in writers() {
         w.write(&record);
     }
-    WRITING.set(false);
 }
 
 /// The names of the spans entered on this thread, the outermost first.
@@ -582,7 +591,11 @@ impl Stderr {
 
     /// It writes `record` ([`Stderr::except`], [`Stderr::up_to`]).
     pub fn shows(&self, record: &Record) -> bool {
-        self.most.allows(record.level) && !self.except.iter().any(|t| record.target.starts_with(t))
+        self.most.allows(record.level)
+            && !self
+                .except
+                .iter()
+                .any(|t| filter::target_covers(t, &record.target))
     }
 }
 

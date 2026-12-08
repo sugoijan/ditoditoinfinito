@@ -162,6 +162,8 @@ resvg = { workspace = true, features = ["raster-images"] }
 
 [dev-dependencies]
 ddi-icon.workspace = true
+# The logging's test: a dependency's record through the bridge.
+log.workspace = true
 # This crate with its test-only parts (`sim`), for the integration tests.
 ddi-desktop = { path = ".", default-features = false, features = ["sim"] }
 # The DanOni skin's test draws the upstream art as it is.

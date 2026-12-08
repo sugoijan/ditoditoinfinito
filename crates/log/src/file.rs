@@ -1,12 +1,16 @@
 //! Desktop's log file (`docs/plans/logging.md`): a line a record, written
 //! by a thread of its own fed through a bounded queue, so that a frame
 //! never waits on the disk; a full queue drops the record and counts it
-//! (the count written once there is room). One file a run, in a folder of
-//! the logs' own (the cache folder's `logs/`, named by the shell); past
-//! [`Options::most_bytes`] the run goes on in its next file; only the
-//! [`Options::keep`] newest files are kept (20 MiB at most by default).
-//! Only names this writer makes are counted or removed
-//! (`ddi-<UTC time>-<process>.<part>.log`), never a link.
+//! (the count written once there is room), and a flush gives up rather
+//! than wait for room. One file a run, in a folder of the logs' own (the
+//! cache folder's `logs/`, named by the shell; a real folder, never a
+//! link), each file made new (never through a link); past
+//! [`Options::most_bytes`] the run goes on in its next file (one that
+//! cannot be made is tried again every [`Options::retry`], the lines
+//! meanwhile counted and said in it); only the [`Options::keep`] newest
+//! files are kept (20 MiB at most by default). Only names this writer
+//! makes are counted or removed (`ddi-<UTC time>-<process>.<part>.log`,
+//! exactly), never a link.
 
 use std::fs::File;
 use std::io::{BufWriter, Write as _};
@@ -14,7 +18,7 @@ use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::mpsc::{Receiver, SyncSender, TrySendError};
 use std::sync::{Arc, Mutex, PoisonError};
-use std::time::{Duration, SystemTime, UNIX_EPOCH};
+use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use crate::Writer;
 use crate::record::Record;
@@ -25,19 +29,26 @@ pub const MOST_BYTES: u64 = 4 * 1024 * 1024;
 pub const KEEP: usize = 5;
 /// Lines waiting for the file's thread.
 pub const QUEUE: usize = 1024;
+/// A part that could not be made tried again after this.
+pub const RETRY: Duration = Duration::from_secs(5);
+/// The most a flush waits (for room in the queue, then for the lines
+/// written).
+const FLUSH_WAIT: Duration = Duration::from_millis(500);
 /// The most files one run makes (then it writes no more).
 const MOST_PARTS: u32 = 999;
 
 /// Where and how.
 #[derive(Clone, Debug)]
 pub struct Options {
-    /// The logs' folder (made where it is not there).
+    /// The logs' folder (made where it is not there; never a link).
     pub dir: PathBuf,
     /// The run's name, the files' stem ([`run_name`]).
     pub run: String,
     pub most_bytes: u64,
     pub keep: usize,
     pub queue: usize,
+    /// A part that could not be made tried again after this.
+    pub retry: Duration,
 }
 
 impl Options {
@@ -49,6 +60,7 @@ impl Options {
             most_bytes: MOST_BYTES,
             keep: KEEP,
             queue: QUEUE,
+            retry: RETRY,
         }
     }
 }
@@ -87,31 +99,99 @@ fn part_name(run: &str, part: u32) -> String {
     format!("{run}.{part:03}.log")
 }
 
+/// A name this writer makes, read: its date and time, its process, its
+/// part (`ddi-YYYYMMDD-HHMMSS-<process>.<3 digits>.log`, nothing else).
+fn read_name(name: &str) -> Option<(&str, u32, u32)> {
+    let rest = name.strip_prefix("ddi-")?.strip_suffix(".log")?;
+    let digits = |s: &str, n: Option<usize>| {
+        !s.is_empty() && n.is_none_or(|n| s.len() == n) && s.bytes().all(|b| b.is_ascii_digit())
+    };
+    let (when, rest) = rest.split_at_checked(15)?;
+    let (date, time) = when.split_once('-')?;
+    if !digits(date, Some(8)) || !digits(time, Some(6)) {
+        return None;
+    }
+    let (process, part) = rest.strip_prefix('-')?.split_once('.')?;
+    if !digits(process, None) || !digits(part, Some(3)) {
+        return None;
+    }
+    Some((when, process.parse().ok()?, part.parse().ok()?))
+}
+
 /// A name this writer makes.
+#[cfg(test)]
 fn ours(name: &str) -> bool {
-    name.starts_with("ddi-") && name.ends_with(".log") && !name.contains(['/', '\\'])
+    read_name(name).is_some()
 }
 
 /// The files of ours in `dir` beyond the `keep` newest removed (never
-/// `current`, never a link or a folder).
+/// `current`, never a link or a folder), the oldest first: by the second
+/// their run began, then (runs of the same second) by when each run's
+/// first file kept was made, then by process and part.
 fn prune(dir: &Path, keep: usize, current: &Path) {
     let Ok(entries) = std::fs::read_dir(dir) else {
         return;
     };
-    let mut names: Vec<String> = entries
+    let mut files: Vec<(String, SystemTime)> = entries
         .flatten()
         .filter(|e| e.file_type().is_ok_and(|t| t.is_file()))
-        .filter_map(|e| e.file_name().into_string().ok())
-        .filter(|n| ours(n))
+        .filter_map(|e| {
+            let name = e.file_name().into_string().ok()?;
+            read_name(&name)?;
+            let m = e.metadata().ok()?;
+            let made = m.created().or_else(|_| m.modified()).unwrap_or(UNIX_EPOCH);
+            Some((name, made))
+        })
         .collect();
-    names.sort();
-    let over = names.len().saturating_sub(keep);
-    for n in names.into_iter().take(over) {
+    let over = files.len().saturating_sub(keep);
+    if over == 0 {
+        return;
+    }
+    // When each run was made: its earliest file's.
+    let mut runs: std::collections::HashMap<(String, u32), SystemTime> = Default::default();
+    for (name, made) in &files {
+        if let Some((when, process, _)) = read_name(name) {
+            let e = runs.entry((when.to_string(), process)).or_insert(*made);
+            *e = (*e).min(*made);
+        }
+    }
+    let key = |name: &str| {
+        let (when, process, part) = read_name(name).unwrap_or(("", 0, 0));
+        let made = runs.get(&(when.to_string(), process)).copied();
+        (when.to_string(), made, process, part)
+    };
+    files.sort_by_cached_key(|(n, _)| key(n));
+    for (n, _) in files.into_iter().take(over) {
         let p = dir.join(&n);
         if p != current {
             let _ = std::fs::remove_file(p);
         }
     }
+}
+
+/// `dir` made where it is not there, and a real folder (never a link).
+fn folder(dir: &Path) -> std::io::Result<()> {
+    if let Some(parent) = dir.parent() {
+        std::fs::create_dir_all(parent)?;
+    }
+    match std::fs::create_dir(dir) {
+        Ok(()) => {}
+        Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => {}
+        Err(e) => return Err(e),
+    }
+    let m = std::fs::symlink_metadata(dir)?;
+    if m.file_type().is_symlink() || !m.is_dir() {
+        return Err(std::io::Error::other("the logs' folder is not a folder"));
+    }
+    Ok(())
+}
+
+/// A file made new at `path` (never one there before, never a link's).
+fn made_new(path: &Path) -> std::io::Result<File> {
+    std::fs::OpenOptions::new()
+        .write(true)
+        .create_new(true)
+        .open(path)
 }
 
 enum Message {
@@ -134,9 +214,9 @@ pub struct FileLog {
 /// The run's first file opened in `options.dir` (the oldest beyond the
 /// kept removed), `header` its first lines, and its thread started.
 pub fn open(options: Options, header: &[String]) -> std::io::Result<FileLog> {
-    std::fs::create_dir_all(&options.dir)?;
+    folder(&options.dir)?;
     let first = options.dir.join(part_name(&options.run, 1));
-    let file = File::create(&first)?;
+    let file = made_new(&first)?;
     prune(&options.dir, options.keep, &first);
     let mut out = BufWriter::new(file);
     let mut written = 0u64;
@@ -152,9 +232,12 @@ pub fn open(options: Options, header: &[String]) -> std::io::Result<FileLog> {
         options,
         out: Some(out),
         written,
+        used: false,
         part: 1,
         dropped: dropped.clone(),
         told: 0,
+        lost: 0,
+        retry_at: None,
         path: path.clone(),
     };
     std::thread::Builder::new()
@@ -196,15 +279,31 @@ impl FileLog {
 
 impl Writer for FileLog {
     fn write(&self, record: &Record) {
-        self.line(record.line());
+        // Kept with the places named (`redact`): what a player may send.
+        self.line(crate::redact::record(record).line());
     }
 
-    /// Everything queued written out, waiting at most half a second.
+    /// Everything queued written out, waiting at most half a second in
+    /// all: never for room in a full queue beyond it (the window's thread
+    /// flushes, as the game quits and as the switch changes).
     fn flush(&self) {
+        let until = Instant::now() + FLUSH_WAIT;
         let (tx, rx) = std::sync::mpsc::sync_channel(1);
-        if self.queue.send(Message::Flush(tx)).is_ok() {
-            let _ = rx.recv_timeout(Duration::from_millis(500));
+        let mut m = Message::Flush(tx);
+        loop {
+            match self.queue.try_send(m) {
+                Ok(()) => break,
+                Err(TrySendError::Disconnected(_)) => return,
+                Err(TrySendError::Full(back)) => {
+                    if Instant::now() >= until {
+                        return;
+                    }
+                    m = back;
+                    std::thread::sleep(Duration::from_millis(2));
+                }
+            }
         }
+        let _ = rx.recv_timeout(until.saturating_duration_since(Instant::now()));
     }
 }
 
@@ -212,10 +311,16 @@ struct Thread {
     options: Options,
     out: Option<BufWriter<File>>,
     written: u64,
+    /// A line was written in this part (a part takes one at least).
+    used: bool,
     part: u32,
     dropped: Arc<AtomicU64>,
     /// The dropped records already said in the file.
     told: u64,
+    /// Lines left out while no part could be made, not said yet.
+    lost: u64,
+    /// A part that could not be made is tried again from then.
+    retry_at: Option<Instant>,
     path: Arc<Mutex<PathBuf>>,
 }
 
@@ -225,7 +330,11 @@ impl Thread {
             let mut next = Some(first);
             while let Some(m) = next.take() {
                 match m {
-                    Message::Line(l) => self.write(&l),
+                    Message::Line(l) => {
+                        if !self.write(&l) {
+                            self.lost += 1;
+                        }
+                    }
                     Message::Flush(done) => {
                         self.say_dropped();
                         self.flush();
@@ -259,43 +368,66 @@ impl Thread {
                 "(the log's queue was full: {} records left out)",
                 n - self.told
             );
-            self.told = n;
-            self.write(&line);
+            if self.write(&line) {
+                self.told = n;
+            }
         }
     }
 
-    fn write(&mut self, line: &str) {
+    /// `line` written: false where no part could take it.
+    fn write(&mut self, line: &str) -> bool {
         let bytes = line.len() as u64 + 1;
-        if self.written + bytes > self.options.most_bytes && self.written > 0 {
+        if self.out.is_some() && self.used && self.written + bytes > self.options.most_bytes {
+            self.flush();
+            self.out = None;
+        }
+        if self.out.is_none() {
             self.next_part();
         }
-        if let Some(out) = &mut self.out
-            && writeln!(out, "{line}").is_ok()
-        {
-            self.written += bytes;
+        let Some(out) = &mut self.out else {
+            return false;
+        };
+        if writeln!(out, "{line}").is_err() {
+            return false;
         }
+        self.written += bytes;
+        self.used = true;
+        true
     }
 
-    /// The run goes on in its next file; the oldest beyond the kept go.
+    /// The run goes on in its next file, where it can be made (else tried
+    /// again after [`Options::retry`], the part's number kept); the oldest
+    /// beyond the kept go.
     fn next_part(&mut self) {
-        self.flush();
-        self.out = None;
-        if self.part >= MOST_PARTS {
+        if self.part >= MOST_PARTS || self.retry_at.is_some_and(|at| Instant::now() < at) {
             return;
         }
-        self.part += 1;
         let path = self
             .options
             .dir
-            .join(part_name(&self.options.run, self.part));
-        let Ok(file) = File::create(&path) else {
+            .join(part_name(&self.options.run, self.part + 1));
+        let Ok(file) = made_new(&path) else {
+            self.retry_at = Some(Instant::now() + self.options.retry);
             return;
         };
+        self.retry_at = None;
+        self.part += 1;
         prune(&self.options.dir, self.options.keep, &path);
         let mut out = BufWriter::new(file);
-        let head = format!("(the run's log goes on from part {})", self.part - 1);
-        let _ = writeln!(out, "{head}");
-        self.written = head.len() as u64 + 1;
+        let mut head = vec![format!("(the run's log goes on from part {})", self.part - 1)];
+        if self.lost > 0 {
+            head.push(format!(
+                "({} records left out: the next part could not be made)",
+                self.lost
+            ));
+            self.lost = 0;
+        }
+        self.written = 0;
+        for line in head {
+            let _ = writeln!(out, "{line}");
+            self.written += line.len() as u64 + 1;
+        }
+        self.used = false;
         self.out = Some(out);
         *self.path.lock().unwrap_or_else(PoisonError::into_inner) = path;
     }
@@ -430,5 +562,127 @@ mod tests {
             text,
             "0\n1\n2\n3\n(the log's queue was full: 96 records left out)\n"
         );
+    }
+    /// The thread held and its queue full, `flush` gives up rather than
+    /// wait for room (code review 3: its send blocked, and the window's
+    /// thread flushes as the game quits and as the switch changes).
+    #[test]
+    fn a_flush_never_blocks_on_a_full_queue() {
+        let dir = scratch("flush-full");
+        let mut o = Options::new(dir.clone(), "ddi-20260101-000000-1".into());
+        o.queue = 2;
+        let log = Arc::new(open(o, &[]).unwrap());
+        let (held, is_held) = std::sync::mpsc::sync_channel(1);
+        let (go, wait) = std::sync::mpsc::sync_channel(1);
+        log.queue.send(Message::Hold(held, wait)).unwrap();
+        is_held.recv().unwrap();
+        log.line("a".into());
+        log.line("b".into());
+        let (done, flushed) = std::sync::mpsc::channel();
+        let flusher = log.clone();
+        std::thread::spawn(move || {
+            flusher.flush();
+            let _ = done.send(());
+        });
+        // Only a bound on a hang (the flush gives up within its half
+        // second), never a measurement.
+        let returned = flushed.recv_timeout(Duration::from_secs(30)).is_ok();
+        go.send(()).unwrap();
+        assert!(returned, "the flush waited for room in the queue");
+        log.flush();
+        assert_eq!(std::fs::read_to_string(log.path()).unwrap(), "a\nb\n");
+    }
+
+    /// A part that cannot be made: the lines meanwhile counted as left
+    /// out, its number not burned, and made once it can be (code review 3:
+    /// the number went up a line, the lines went uncounted).
+    #[test]
+    fn a_part_that_cannot_be_made_is_tried_again() {
+        let dir = scratch("part-fails");
+        let mut o = Options::new(dir.clone(), "ddi-20260101-000000-1".into());
+        o.most_bytes = 12;
+        o.retry = Duration::ZERO;
+        // The second part's name taken by a folder.
+        let blocker = dir.join("ddi-20260101-000000-1.002.log");
+        std::fs::create_dir(&blocker).unwrap();
+        let log = open(o, &[]).unwrap();
+        log.line("line 0001".into());
+        log.line("line 0002".into());
+        log.line("line 0003".into());
+        log.flush();
+        std::fs::remove_dir(&blocker).unwrap();
+        log.line("line 0004".into());
+        log.flush();
+        assert_eq!(
+            log.path(),
+            dir.join("ddi-20260101-000000-1.002.log"),
+            "{:?}",
+            listed(&dir)
+        );
+        let text = std::fs::read_to_string(log.path()).unwrap();
+        assert!(text.starts_with("(the run's log goes on from part 1)\n"), "{text}");
+        assert!(text.contains("2 records left out"), "{text}");
+        assert!(text.ends_with("line 0004\n"), "{text}");
+    }
+
+    /// Only the names the writer makes are ours (a player's `ddi-notes.log`
+    /// is left), and runs of the same second go in the order they were
+    /// made, whatever their process numbers.
+    #[test]
+    fn only_our_names_are_pruned_the_oldest_first() {
+        let dir = scratch("names");
+        let made = |name: &str, at: u64| {
+            let p = dir.join(name);
+            std::fs::write(&p, "old").unwrap();
+            let f = std::fs::File::options().write(true).open(&p).unwrap();
+            f.set_modified(UNIX_EPOCH + Duration::from_secs(at)).unwrap();
+        };
+        made("ddi-notes.log", 1);
+        made("ddi-20250101-000000-9.001.log", 10);
+        made("ddi-20250101-000000-10.001.log", 20);
+        made("ddi-20250101-000000-10.002.log", 30);
+        let mut o = Options::new(dir.clone(), "ddi-20260101-000000-1".into());
+        o.keep = 3;
+        let _log = open(o, &[]).unwrap();
+        assert_eq!(
+            listed(&dir),
+            [
+                "ddi-20250101-000000-10.001.log",
+                "ddi-20250101-000000-10.002.log",
+                "ddi-20260101-000000-1.001.log",
+                "ddi-notes.log",
+            ]
+        );
+        assert!(ours("ddi-20250101-000000-9.001.log"));
+        for not in [
+            "ddi-notes.log",
+            "ddi-2025-000000-9.001.log",
+            "ddi-20250101-000000-9.1.log",
+            "ddi-20250101-000000-.001.log",
+            "ddi-20250101-000000-9.001.log.txt",
+        ] {
+            assert!(!ours(not), "{not}");
+        }
+    }
+
+    /// The logs' folder a link, or a link where the run's file goes: no
+    /// file written through it (code review 3).
+    #[cfg(unix)]
+    #[test]
+    fn never_through_a_link() {
+        let dir = scratch("links");
+        let elsewhere = dir.join("elsewhere");
+        std::fs::create_dir(&elsewhere).unwrap();
+        std::os::unix::fs::symlink(&elsewhere, dir.join("logs")).unwrap();
+        let o = Options::new(dir.join("logs"), "ddi-20260101-000000-1".into());
+        assert!(open(o, &[]).is_err(), "a linked folder");
+        assert!(listed(&elsewhere).is_empty());
+        let logs = dir.join("real");
+        std::fs::create_dir(&logs).unwrap();
+        std::os::unix::fs::symlink(elsewhere.join("x"), logs.join("ddi-20260101-000000-1.001.log"))
+            .unwrap();
+        let o = Options::new(logs.clone(), "ddi-20260101-000000-1".into());
+        assert!(open(o, &[]).is_err(), "a link at the file's name");
+        assert!(listed(&elsewhere).is_empty());
     }
 }

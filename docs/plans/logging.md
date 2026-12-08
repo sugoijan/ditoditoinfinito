@@ -54,10 +54,17 @@ leaves the device: there is no remote sink, and no seam for one.
   at the call site (see "Measurements").
 - The filter (`filter.rs`), one string, our own reader:
   `DDI_LOG=info,ddi::room=debug,wgpu=warn`. A bare level is the game's
-  (every target starting `ddi`, `ddi::…` and `ddi_…` alike); the
-  dependencies stay at `warn` unless named (`wgpu=info`) or `*=LEVEL`; a
-  target's longest prefix decides; `off` turns one off. Parts not
-  understood are left out and said once.
+  (`ddi`, `ddi::…` and the crates `ddi_…` alike); the dependencies stay
+  at `warn` unless named (`wgpu=info`) or `*=LEVEL`; an item covers a
+  target by whole segments (`ddi::room` covers `ddi::room::live`, never
+  `ddi::room_store`; a name of one segment also its family's crates,
+  `wgpu` covering `wgpu_core`, `filter::target_covers`, code review 3),
+  the longest deciding; `off` turns one off; a bare path (`ddi::chat`) is
+  that target at `trace`. Parts not understood (a bare word that is no
+  level, `debgu`, among them) are left out and said once. The
+  dependencies whose records name a file's path or a device are quiet
+  unless named (`filter::QUIET`, `*=LEVEL` leaving them; see "What a
+  record carries").
 - The records (`record.rs`): see "What a record carries".
 - The writers (`Writer`): `Stderr` (desktop; up to a level of its own and
   but the targets another writer shows), the browser's console by level
@@ -74,11 +81,19 @@ leaves the device: there is no remote sink, and no seam for one.
 `ddi_log::file`: a thread of its own (`ddi-log-file`) fed by a bounded
 channel (1024 records); a full channel drops the record and counts it,
 never blocking the thread that logs, and the file says how many were left
-out. One run is one file, `ddi-<YYYYMMDD>-<HHMMSS>-<process>.001.log`
-(UTC), continued in `.002.log` and on past 4 MiB; the five newest files
-are kept (20 MiB at most), the others of ours removed, nothing else in
-the folder touched. Its first lines: the app's version, the system and
-architecture, the build's profile.
+out; a flush (the game quitting, the switch turned off) gives up within
+half a second rather than wait for room. One run is one file,
+`ddi-<YYYYMMDD>-<HHMMSS>-<process>.001.log` (UTC), continued in
+`.002.log` and on past 4 MiB (a part takes one line at least); a part
+that cannot be made is tried again every 5 s, its number kept, the lines
+meanwhile counted and said in it. The five newest files are kept (20 MiB
+at most), the oldest first by their run's second, then by when each run
+was made; only names of exactly that shape are ours, nothing else in the
+folder touched. The folder must be a real folder (never a link) and each
+file is made new (never one there before, never through a link). A
+line's control characters are escaped (`\n`, `\u{1b}`): no record
+writes a line of its own. Its first lines: the app's version, the system
+and architecture, the build's profile.
 
 Where: `paths::logs_dir()`, the cache folder's `logs/`. The cache's cap
 knows the name (`cache::plan::LOGS`) and neither counts nor removes it,
@@ -99,8 +114,10 @@ Installed first in `run()` (after `paths::players_run`, before
 `warn` and above (everything kept where `DDI_LOG` is set), so the
 terminal is as quiet as before (the dependencies' warnings excepted,
 which reached nobody before: winit's and wgpu's among them); the ring;
-the timeline. gilrs is kept to its errors (`logging::GILRS`): its
-warnings name each HID device it cannot open by maker and product. Once the
+the timeline. gilrs is off (`ddi_log::filter::QUIET`): its errors and
+warnings describe a device as the system names it. The places the ring
+and the file write by their names are set (`logging::name_places`: the
+cache, data and configuration folders, the home folder). Once the
 settings are read (`logging::settings_read`) their level is followed
 (unless `DDI_LOG` is set), the file opened where the run writes one, and
 one info record says the run started (version, system, architecture,
@@ -167,9 +184,29 @@ song's file path (a library id instead). What the records of this round
 carry: the app's version, system, architecture, build profile and video
 feature; the graphics backend, adapter model, device kind and driver
 version; the log file's path in the cache folder; `DDI_LOG`'s parts not
-understood; the start timeline's steps (as before, stderr); the cache's
-counts and sizes and the kind of an I/O error; the web's graphics
-failures as wgpu and the browser word them.
+understood; the start timeline's steps (as before, stderr; an image
+decoded named by `images::shown`: the game's own by name, a file by its
+place in the game's folders, a zip's entry or a fetched song's file by
+its kind alone); the cache's counts and sizes and the kind of an I/O
+error; the web's graphics failures as wgpu and the browser word them.
+
+The dependencies' records are nobody's call sites (code review 3, their
+log sites read in their sources): fontdb, cosmic-text and
+fontconfig-parser warn with a font file's or a configuration's whole
+path, usvg with an image's address; resvg's warnings name none, but its
+errors and theirs neither, so the five are kept to their errors
+(`filter::QUIET`, unless named). gilrs's errors and warnings carry the
+system's own description of a device (a product's name can be a
+person's), rfd's errors a picked file's address: both off unless named.
+wgpu, naga, winit, symphonia, ureq and tungstenite stay at `warn`.
+
+The backstop for what nobody read (`ddi_log::redact`): the ring and the
+file keep a record with the game's folders written `cache:`, `data:` and
+`config:` (as `logging::relative` writes them) and the home folder `~`,
+in its message and its text values, a dependency's record or ours, a
+place matched by whole names (`/Users/jan` is not `/Users/janet`);
+stderr shows the record as made, as a developer's terminal always did.
+The web has no folders to name; its ring takes the same path.
 
 ## Measurements
 

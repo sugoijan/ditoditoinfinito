@@ -64,7 +64,7 @@ impl Loader {
                             // The start's timeline: each image decoded early.
                             if crate::start_log::early() {
                                 crate::start_log::took(
-                                    &format!("image decoded: {source} ({side} px)"),
+                                    &format!("image decoded: {} ({side} px)", shown(&source)),
                                     t.elapsed(),
                                 );
                             }
@@ -207,6 +207,24 @@ pub fn path(source: &str) -> Option<PathBuf> {
     Some(assets().join(p))
 }
 
+/// `source` as a record may carry it (the start's timeline): the game's
+/// own images by their names, a file by its place in the game's folders
+/// (`crate::logging::relative`), never a path outside them nor a song's
+/// name within a zip or a fetched song.
+pub fn shown(source: &str) -> String {
+    if let Some((zip, _)) = zip_source(source) {
+        return format!("a zip's entry, {}", crate::logging::relative(&zip));
+    }
+    if source.starts_with("mem:") {
+        return "a fetched song's file".into();
+    }
+    let p = Path::new(source);
+    if p.is_absolute() {
+        return crate::logging::relative(p);
+    }
+    source.to_string()
+}
+
 /// A zip's entry as a source names it: `zip:<zip>!<entry>`.
 pub fn zip_source(source: &str) -> Option<(PathBuf, String)> {
     let rest = source.strip_prefix("zip:")?;
@@ -330,6 +348,22 @@ fn decode_svg(bytes: &[u8], max_side: u32) -> Option<Sized> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// The start's timeline names an image as a record may (code review
+    /// 3): never a path outside the game's folders.
+    #[test]
+    fn an_image_is_named_by_its_place() {
+        let cache = crate::paths::cache_dir().unwrap();
+        let song = cache.join("songs").join("bg.png");
+        assert_eq!(shown(&song.display().to_string()), "cache:songs/bg.png");
+        let outside = std::env::temp_dir().join("someone").join("Songs").join("bg.png");
+        assert_eq!(shown(&outside.display().to_string()), "(outside the game's folders)");
+        let zip = format!("zip:{}!Pack/Song/bg.png", outside.with_extension("zip").display());
+        assert_eq!(shown(&zip), "a zip's entry, (outside the game's folders)");
+        assert_eq!(shown("mem:abc/bg.png"), "a fetched song's file");
+        assert_eq!(shown("ui/menu-rain.svg"), "ui/menu-rain.svg");
+    }
+
 
     #[test]
     fn svg_ui_images_preserve_aspect_and_scale_to_the_requested_size() {

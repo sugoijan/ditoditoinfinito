@@ -12,10 +12,16 @@
 //! targets' (`ddi`, `ddi::…` and the crates `ddi_…`); the dependencies
 //! stay at [`DEPENDENCIES`] unless named (`wgpu=info`) or given all at
 //! once (`*=debug`). `TARGET=LEVEL` sets a target and everything under
-//! it: a record's target matches an item where it starts with it, as
-//! `env_logger`'s do (`wgpu` covers `wgpu_core` and `wgpu_hal`); the
-//! longest match wins. A bare target (`ddi::chat`) is that target at
-//! `trace`. What cannot be read is left out and said by [`Filter::parse`].
+//! it, by whole segments ([`target_covers`]): `ddi::room` covers
+//! `ddi::room::live` and never `ddi::room_store`; a name of one segment
+//! also covers its family's crates (`wgpu` covers `wgpu_core` and
+//! `wgpu_hal`, `ddi` covers `ddi_ui`); the longest match wins. A bare
+//! path (`ddi::chat`) is that target at `trace`; a bare word that is no
+//! level (`debgu`) is not read. What cannot be read is left out and said
+//! by [`Filter::parse`].
+//!
+//! The dependencies whose records name a file's path or a device are
+//! quiet unless named ([`QUIET`]): `*=debug` leaves them as they are.
 
 use std::fmt;
 
@@ -134,6 +140,23 @@ pub const DEPENDENCIES: Max = Max::Up(Level::Warn);
 /// The game's level where nothing names it.
 pub const DEFAULT: Max = Max::Up(Level::Info);
 
+/// Dependencies whose records name what a record never carries (a file's
+/// whole path, so the account's name; a device's own description), at
+/// the most they record unless named (code review 3; their log sites
+/// read in their sources, `docs/plans/logging.md`, "What a record
+/// carries"): fontdb, cosmic-text, usvg, resvg and fontconfig-parser
+/// warn with paths and addresses and their errors name none; gilrs's
+/// errors and warnings describe a device, rfd's name a picked file.
+pub const QUIET: [(&str, Max); 7] = [
+    ("fontdb", Max::Up(Level::Error)),
+    ("cosmic_text", Max::Up(Level::Error)),
+    ("usvg", Max::Up(Level::Error)),
+    ("resvg", Max::Up(Level::Error)),
+    ("fontconfig_parser", Max::Up(Level::Error)),
+    ("gilrs", Max::Off),
+    ("rfd", Max::Off),
+];
+
 /// What [`Filter::parse`] could not read.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Unread(pub Vec<String>);
@@ -149,12 +172,16 @@ pub struct Filter {
 
 impl Default for Filter {
     /// The game's targets at [`DEFAULT`], the dependencies' at
-    /// [`DEPENDENCIES`].
+    /// [`DEPENDENCIES`], those of [`QUIET`] at theirs.
     fn default() -> Filter {
-        Filter {
+        let mut f = Filter {
             rest: DEPENDENCIES,
             items: vec![(OURS.to_string(), DEFAULT)],
-        }
+        };
+        f.items
+            .extend(QUIET.iter().map(|(t, m)| (t.to_string(), *m)));
+        f.sort();
+        f
     }
 }
 
@@ -173,7 +200,10 @@ impl Filter {
             match item.split_once('=') {
                 None => match Max::parse(item) {
                     Some(m) => self.set(OURS, m),
-                    None if is_target(item) => self.set(item, Max::Up(Level::Trace)),
+                    // A path, never a bare word: a misspelled level is said.
+                    None if is_target(item) && item.contains("::") => {
+                        self.set(item, Max::Up(Level::Trace))
+                    }
                     None => unread.push(item.to_string()),
                 },
                 Some((target, level)) => {
@@ -221,7 +251,7 @@ impl Filter {
     pub fn max_for(&self, target: &str) -> Max {
         self.items
             .iter()
-            .find(|(t, _)| target.starts_with(t.as_str()))
+            .find(|(t, _)| target_covers(t, target))
             .map_or(self.rest, |(_, m)| *m)
     }
 
@@ -249,6 +279,17 @@ impl Filter {
         parts.extend(items.iter().map(|(t, m)| format!("{t}={}", m.name())));
         parts.join(",")
     }
+}
+
+/// An item `item` covers `target`: the same, or `target` under it by whole
+/// segments (`ddi::room` covers `ddi::room::live`, never `ddi::room_store`);
+/// a name of one segment also covers its family's crates (`wgpu` covers
+/// `wgpu_core`, `ddi` covers `ddi_ui::screens`).
+pub fn target_covers(item: &str, target: &str) -> bool {
+    let Some(rest) = target.strip_prefix(item) else {
+        return false;
+    };
+    rest.is_empty() || rest.starts_with("::") || (!item.contains("::") && rest.starts_with('_'))
 }
 
 /// `t` may be a target: letters, digits, `_`, `-`, `.` and `::`.
@@ -286,7 +327,7 @@ mod tests {
         assert!(f.allows("ddi::chat", Level::Info));
         assert!(
             f.allows("wgpu_hal::metal", Level::Warn),
-            "a prefix, as env_logger's"
+            "its family's crates, as env_logger's"
         );
         assert!(!f.allows("wgpu_hal::metal", Level::Info));
         assert_eq!(f.most(), Max::Up(Level::Debug));
@@ -344,5 +385,61 @@ mod tests {
         for l in Level::ALL {
             assert_eq!(Max::parse(l.name()), Some(Max::Up(l)));
         }
+    }
+    /// A target is matched by whole segments (code review 3): `ddi::room`
+    /// is never `ddi::room_store`; a crate's name still covers its crate's
+    /// modules (`ddi_desktop::cache`) and its family's crates
+    /// (`wgpu_core`, `ddi_desktop` under `ddi`).
+    #[test]
+    fn targets_match_by_whole_segments() {
+        let (f, _) = Filter::parse("info,ddi::room=debug,ddi_desktop=trace,wgpu=info");
+        assert!(f.allows("ddi::room", Level::Debug));
+        assert!(f.allows("ddi::room::live", Level::Debug));
+        assert!(!f.allows("ddi::room_store", Level::Debug), "another target");
+        assert!(f.allows("ddi::room_store", Level::Info));
+        assert!(f.allows("ddi_desktop::cache", Level::Trace));
+        assert!(f.allows("ddi_desktop", Level::Trace));
+        assert!(f.allows("wgpu_core::device", Level::Info));
+        assert!(f.allows("wgpu", Level::Info));
+        assert!(!f.allows("wgpuish", Level::Info), "not wgpu's");
+        assert!(f.allows("ddi_ui::screens", Level::Info), "ours");
+        assert!(!f.allows("ddish", Level::Info), "not ours");
+        assert!(target_covers("ddi::start", "ddi::start::x"));
+        assert!(!target_covers("ddi::start", "ddi::starting"));
+    }
+
+    /// A bare word that is no level is said unread (`DDI_LOG=debgu`), not
+    /// taken for a target at trace; a bare path still is.
+    #[test]
+    fn a_misspelled_level_is_said() {
+        let (f, unread) = Filter::parse("debgu,ddi::chat");
+        assert_eq!(unread, Unread(vec!["debgu".into()]));
+        assert_eq!(f.max_for("debgu"), DEPENDENCIES);
+        assert!(f.allows("ddi::chat", Level::Trace));
+        assert!(!f.allows("ddi::room", Level::Debug), "the default otherwise");
+    }
+
+    /// The dependencies whose records name a file's path or a device are
+    /// quiet by default (code review 3, "What a record carries"): fontdb,
+    /// cosmic-text, usvg, resvg and fontconfig to their errors (which name
+    /// none), gilrs and rfd off; named, they say what they say.
+    #[test]
+    fn the_dependencies_that_name_paths_or_devices_are_quiet() {
+        let f = Filter::default();
+        for t in ["fontdb", "cosmic_text::font", "usvg::parser::image", "resvg", "fontconfig_parser::types"] {
+            assert!(!f.allows(t, Level::Warn), "{t}");
+            assert!(f.allows(t, Level::Error), "{t}");
+        }
+        for t in ["gilrs", "gilrs_core::platform::platform::gamepad", "rfd::backend"] {
+            assert!(!f.allows(t, Level::Error), "{t}");
+        }
+        assert!(f.allows("wgpu_core", Level::Warn), "the others at warn");
+        let (f, _) = Filter::parse("*=debug");
+        assert!(!f.allows("fontdb", Level::Warn), "not by the star");
+        let (f, _) = Filter::parse("fontdb=warn,gilrs=warn");
+        assert!(f.allows("fontdb", Level::Warn), "named");
+        assert!(f.allows("gilrs_core", Level::Warn), "named");
+        let (back, _) = Filter::parse(&Filter::default().text());
+        assert_eq!(back, Filter::default());
     }
 }

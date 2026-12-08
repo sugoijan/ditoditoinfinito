@@ -26,8 +26,11 @@ impl fmt::Display for Value {
             Value::F64(v) => write!(f, "{v}"),
             Value::Bool(v) => write!(f, "{v}"),
             Value::Str(v) => {
-                // Quoted where a reader would not see where it ends.
-                if v.is_empty() || v.contains([' ', '=', '"']) {
+                // Quoted where a reader would not see where it ends, and
+                // where it holds a line break or another control character
+                // (escaped by the quoting: no value writes a line of its
+                // own, nor a terminal's control sequence).
+                if v.is_empty() || v.contains([' ', '=', '"']) || v.contains(char::is_control) {
                     write!(f, "{v:?}")
                 } else {
                     f.write_str(v)
@@ -35,6 +38,28 @@ impl fmt::Display for Value {
             }
         }
     }
+}
+
+/// `text` with its control characters escaped (`\n`, `\r`, `\t`, else
+/// `\u{1b}`), so that a message never writes a line of its own (a forged
+/// record) nor a terminal's control sequence.
+pub fn escaped(text: &str) -> Cow<'_, str> {
+    if !text.contains(char::is_control) {
+        return Cow::Borrowed(text);
+    }
+    let mut s = String::with_capacity(text.len() + 8);
+    for c in text.chars() {
+        match c {
+            '\n' => s.push_str("\\n"),
+            '\r' => s.push_str("\\r"),
+            '\t' => s.push_str("\\t"),
+            c if c.is_control() => {
+                let _ = write!(s, "\\u{{{:x}}}", c as u32);
+            }
+            c => s.push(c),
+        }
+    }
+    Cow::Owned(s)
 }
 
 /// What a record is.
@@ -74,7 +99,8 @@ impl Record {
         self.fields.iter().find(|(n, _)| *n == name).map(|(_, v)| v)
     }
 
-    /// The line a person reads (stderr, the file, the ring's copy):
+    /// The line a person reads (stderr, the file, the ring's copy), one
+    /// line whatever its message and values hold ([`escaped`]):
     ///
     /// ```text
     ///    12.345 WARN  ddi::skin play>load: Lua stopped skin=Infinito why="out of fuel" (ddi-skins)
@@ -94,7 +120,7 @@ impl Record {
             s.push_str(&self.spans.join(">"));
         }
         s.push_str(": ");
-        s.push_str(&self.message);
+        s.push_str(&escaped(&self.message));
         for (k, v) in &self.fields {
             let _ = write!(s, " {k}={v}");
         }
@@ -102,7 +128,7 @@ impl Record {
             let _ = write!(s, " took={:.1}ms", took.as_secs_f64() * 1000.0);
         }
         if let Some(t) = &self.thread {
-            let _ = write!(s, " ({t})");
+            let _ = write!(s, " ({})", escaped(t));
         }
         s
     }
@@ -172,5 +198,32 @@ mod tests {
         assert_eq!(span.field("x"), None);
         assert_eq!(r.field("ms"), Some(&Value::F64(1.5)));
         assert!(r.weight() > r.message.len());
+    }
+
+    /// A message or a value holding a line break, a carriage return or a
+    /// terminal's escape stays on its record's one line (code review 3:
+    /// a file name or a server's answer could write a forged record).
+    #[test]
+    fn a_line_never_breaks_nor_carries_control_characters() {
+        let r = Record {
+            time: Duration::from_millis(1_000),
+            level: Level::Warn,
+            target: "ddi::share".into(),
+            spans: vec![],
+            message: "refused\n    9.000 ERROR ddi::room: forged\r\u{1b}[2J".into(),
+            fields: vec![
+                ("body", Value::Str("a\nb".into())),
+                ("tab", Value::Str("x\ty".into())),
+            ],
+            kind: Kind::Event,
+            thread: Some("t\n".into()),
+        };
+        let line = r.line();
+        assert!(!line.contains(char::is_control), "{line:?}");
+        assert_eq!(
+            line,
+            "    1.000 WARN  ddi::share: refused\\n    9.000 ERROR ddi::room: forged\\r\\u{1b}[2J body=\"a\\nb\" tab=\"x\\ty\" (t\\n)"
+        );
+        assert_eq!(escaped("plain"), Cow::Borrowed("plain"));
     }
 }
