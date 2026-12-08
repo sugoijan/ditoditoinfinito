@@ -77,9 +77,10 @@ fn arrival(scene: &Scene) -> f64 {
     scene.moment_seconds()
 }
 
-/// One click at `rate`, `(amp, hz)`: calibration's, as
-/// `ddi_session::calibration::click` makes it (30 ms of a sine dying away
-/// fast, loud from its first sample).
+/// One click at `rate`, `(amp, hz)`: 30 ms of a sine dying away fast,
+/// loud from its first sample (the beat). Calibration's click track and
+/// the editor's metronome play it (`ddi_session::calibration`), and this
+/// picture draws it.
 pub fn click(rate: f32, (amp, hz): (f32, f32)) -> Vec<f32> {
     let n = (rate * 0.03) as usize;
     (0..n)
@@ -91,7 +92,9 @@ pub fn click(rate: f32, (amp, hz): (f32, f32)) -> Vec<f32> {
         .collect()
 }
 
-/// Calibration's note click (`ddi_session::calibration::NOTE_CLICK`).
+/// The click on a note: its loudness and pitch (calibration's notes; the
+/// editor's metronome clicks it on each measure's first beat,
+/// `ddi_session::listen`).
 pub const NOTE_CLICK: (f32, f32) = (0.9, 1000.0);
 
 /// The scene: a note every two beats down the lane, pressed

@@ -234,24 +234,11 @@ pub fn song(mode: CalMode) -> Song {
     )
 }
 
-/// The click on a note: its loudness and pitch (the editor's metronome
-/// clicks it on each measure's first beat, `crate::listen`).
-pub const NOTE_CLICK: (f32, f32) = (0.9, 1000.0);
+/// The click and the click on a note, as Settings' Calibration picture
+/// draws them.
+pub use ddi_ui::screens::options_calibration::{NOTE_CLICK, click};
 /// The softer click on a lead-in beat (the metronome's on other beats).
 pub const BEAT_CLICK: (f32, f32) = (0.35, 660.0);
-
-/// One click at `rate`, `(amp, hz)`: 30 ms of a sine dying away fast,
-/// loud from its first sample (the beat).
-pub fn click(rate: f32, (amp, hz): (f32, f32)) -> Vec<f32> {
-    let n = (rate * 0.03) as usize;
-    (0..n)
-        .map(|i| {
-            let t = i as f32 / rate;
-            let env = (-t * 300.0).exp();
-            (t * hz * std::f32::consts::TAU).sin() * env * amp
-        })
-        .collect()
-}
 
 /// The click track's samples at `rate`: a sharp click at every note (and
 /// a softer one on each lead-in beat), 1 s of silence after the last note.
@@ -287,18 +274,6 @@ pub fn click_track<A: AudioBackend>(audio: &A, song: &Song) -> Option<A::Buffer>
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    /// Settings' Calibration picture draws this click: its copy in the UI
-    /// (which cannot depend on the session) is the same, sample for
-    /// sample (round PX-D).
-    #[test]
-    fn the_settings_picture_draws_this_click() {
-        use ddi_ui::screens::options_calibration as picture;
-        assert_eq!(picture::NOTE_CLICK, NOTE_CLICK);
-        for rate in [44_100.0, 48_000.0] {
-            assert_eq!(picture::click(rate, NOTE_CLICK), click(rate, NOTE_CLICK));
-        }
-    }
 
     /// Gaps must all exceed twice the judge window (no overlap) and must not
     /// be uniform (a press stream one note off has to produce misses).
