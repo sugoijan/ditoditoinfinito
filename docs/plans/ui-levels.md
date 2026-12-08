@@ -3394,8 +3394,9 @@ what it shows, and ready one live tile a frame.
 | Assist clap, Mine sound | rows hit on the beat; mines between taps, one stepped on (the life drops, the skin's discharge) | field and HUD | both | after a row; just after the mine |
 
 Where each scene's sounds fall is said (`ScenePlay::sounds`,
-`options_scenes::sounds`: the clap on each row of notes, the mine sound
-where one is stepped on, each only where its row is On), for the round
+`options_scenes::scene_sounds`: the clap on each row of notes, the mine
+sound where one is stepped on, the row's sound by `options_sounds`'
+table, heard only on its On tile), for the round
 that plays them in step with the picture. The two tiles of Assist clap
 and of Mine sound are the same picture until then.
 
@@ -3813,9 +3814,9 @@ a little off it with a gold mark from the line to its moment:
 - the picture: a note reaching its receptor in the player's skin, a
   scene played by the engine and drawn by the field preview (only its
   lane shown), 35 ms early;
-- the sound: calibration's own click (`ddi_session::calibration::click`,
-  copied as `options_calibration::click` and held equal by the session's
-  test) as the chart editor's audio view draws a waveform, each column
+- the sound: calibration's own click (`options_calibration::click`,
+  which `ddi_session::calibration` plays) as the chart editor's audio
+  view draws a waveform, each column
   its loudest span (`Editor.Audio.Wave`) and its mean (`Editor.Audio.Rms`),
   55 ms late;
 - the press: the lane's key (Down) as the footer's caps draw it, down
@@ -4076,7 +4077,7 @@ fades over a fifth of a second; still pictures (cards, reduced motion,
 the gallery) show it at its press. Every tile that showed the key shows
 the ring (`pressed`). Nothing judged changes. `host.boos` and
 `room.boos` now play Boos' scene under DDI with the side's Boos, as the
-player's own row does (`options_scenes::SWITCHES`), so a match's rule
+player's own row does (`options_scenes::ROWS`), so a match's rule
 and the player's are one picture and one path; their drawing of a gauge
 over four squares went.
 
