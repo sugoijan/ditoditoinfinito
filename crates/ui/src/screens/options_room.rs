@@ -748,11 +748,11 @@ impl RoomPart {
         let done = {
             let mut r = self.room.borrow_mut();
             match key {
-                // The room's own sizes (a size off them is not stepped
-                // from, as When you host's is).
+                // The sizes the row shows (a size off the room's own
+                // among them, in its place), as When you host's.
                 "list_size" => {
                     let mut list = r.song_list_rules();
-                    list.size = LIST_SIZES.get(i).copied().unwrap_or(list.size);
+                    list.size = list_sizes(list.size).get(i).copied().unwrap_or(list.size);
                     Some(r.set_song_list(list))
                 }
                 "host_leaves" | "who_adds" | "when_full" | "twitch_bans" | "twitch_chat" => {
@@ -1425,6 +1425,19 @@ fn list_sizes(size: u16) -> Vec<u16> {
         sizes.sort_unstable();
     }
     sizes
+}
+
+/// The sizes a song list's size row shows, by its values' words (its
+/// dial's stops: a size off [`LIST_SIZES`] among them).
+pub(super) fn sizes_shown(values: &[String]) -> Vec<u16> {
+    values
+        .iter()
+        .map(|v| {
+            (1..=ddi_room::songs::MAX_SONGS)
+                .find(|s| String::from(m::host_list_size_value(*s)) == *v)
+                .unwrap_or(0)
+        })
+        .collect()
 }
 
 /// The song list's size row: its sizes (a size off them shown among

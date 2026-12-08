@@ -1716,9 +1716,10 @@ impl OptionsScreen {
             .find_map(|n| n.strip_prefix("Fold")?.split('.').next()?.parse().ok())
     }
 
-    /// A key that steps the focused card: minus or plus (the number pad's
-    /// too, and `=`, plus's key without Shift).
-    fn step_key(k: &crate::event::KeyEvent) -> Option<i32> {
+    /// A key that steps the focused card or a dial: minus or plus (the
+    /// number pad's too, and `=`, plus's key without Shift), by its
+    /// character or its key.
+    pub(super) fn step_key(k: &crate::event::KeyEvent) -> Option<i32> {
         if !k.down || k.composing || k.modifiers.any_but_shift() {
             return None;
         }

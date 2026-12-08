@@ -757,3 +757,67 @@ fn this_rooms_dials_and_on_off_tiles_hold_their_change_until_apply() {
     testing::press(&mut h, &env, APPLY, 1);
     assert!(room.borrow().state().next.rules.boos);
 }
+
+/// A room's list held at a size off the row's own (25, set by another
+/// client, a bot or an older room; review 3, settings-core F3 and F4):
+/// minus and plus step to the sizes shown beside it, the dial says the
+/// size at each of its stops, and its minus and plus go by the character
+/// as the cards' do (a German keyboard's minus is on `Slash`).
+#[test]
+fn a_list_size_off_the_rows_sizes_steps_and_dials_by_the_sizes_shown() {
+    use ddi_room::{Actor, Command, ListRules, Millis, ParticipantId};
+    fresh();
+    let t = Three::new(true);
+    let ea = env();
+    let orders = Orders::default();
+    let mut ha = online_select(&ea, &t.alice, songs_of(&["Alpha One"]), &orders);
+    t.settle(400, &mut [&mut ha]);
+    t.server.borrow_mut().rewrite(|s| {
+        let at = s.revision;
+        let rules = ListRules {
+            size: 25,
+            ..ListRules::default()
+        };
+        s.apply(Actor::Member(ParticipantId(1)), Some(at), &Command::SetSongList { rules }, Millis(1_000))
+            .unwrap();
+    });
+    t.settle(400, &mut [&mut ha]);
+    open(&mut ha, &ea);
+    assert_eq!(testing::value(&mut ha, &ea, "room.list_size"), "25 songs");
+    testing::step(&mut ha, &ea, "room.list_size", 1);
+    t.settle(400, &mut [&mut ha]);
+    assert_eq!(t.server.borrow().state().songs.rules.size, 30, "the size shown after 25");
+    assert_eq!(testing::value(&mut ha, &ea, "room.list_size"), "30 songs");
+    // Back to 25 by the room, then the dial over it.
+    t.server.borrow_mut().rewrite(|s| {
+        let at = s.revision;
+        let rules = ListRules {
+            size: 25,
+            ..ListRules::default()
+        };
+        s.apply(Actor::Member(ParticipantId(1)), Some(at), &Command::SetSongList { rules }, Millis(2_000))
+            .unwrap();
+    });
+    t.settle(400, &mut [&mut ha]);
+    testing::card(&mut ha, &ea, "room.list_size");
+    ha.key("Enter", "Enter");
+    ha.run(0.3);
+    let sentence = |ea: &Env| ea.state.borrow().dial.as_ref().expect("the dial").sentence.clone();
+    assert_eq!(sentence(&ea), "The room's list holds at most 25 songs.");
+    // Plus by its character on another key, then minus the same way.
+    ha.key("BracketRight", "+");
+    ha.run(0.1);
+    assert_eq!(sentence(&ea), "The room's list holds at most 30 songs.");
+    ha.key("Slash", "-");
+    ha.key("Slash", "-");
+    ha.run(0.1);
+    assert_eq!(sentence(&ea), "The room's list holds at most 20 songs.");
+    // The last stop: the largest size, never past the table.
+    for _ in 0..12 {
+        ha.key("NumpadAdd", "+");
+    }
+    ha.run(0.1);
+    assert_eq!(sentence(&ea), "The room's list holds at most 100 songs.");
+    ha.key("Escape", "Escape");
+    ha.run(0.3);
+}

@@ -800,14 +800,11 @@ impl Screen for DialDialog {
                 self.step(i64::from(*by), root, cx);
                 Handled::Yes
             }
-            Input::Key(k)
-                if k.down && !k.composing && !k.modifiers.any_but_shift() && {
-                    matches!(k.code.as_str(), "Minus" | "NumpadSubtract" | "Equal" | "NumpadAdd")
-                } =>
-            {
-                let by = if matches!(k.code.as_str(), "Minus" | "NumpadSubtract") { -1 } else { 1 };
+            // Minus and plus as the cards take them (by the character too).
+            Input::Key(k) if super::options::OptionsScreen::step_key(k).is_some() => {
+                let by = super::options::OptionsScreen::step_key(k).unwrap_or(0);
                 cx.focus("Track");
-                self.step(by, root, cx);
+                self.step(i64::from(by), root, cx);
                 Handled::Yes
             }
             // The track pressed, dragged or tapped: the value there; a

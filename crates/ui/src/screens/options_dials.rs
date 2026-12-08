@@ -352,11 +352,13 @@ fn stages_dial(spec: &mut DialSpec, _: &Made) {
 }
 
 /// A room's list size: so many songs.
-fn list_size_dial(spec: &mut DialSpec, _: &Made) {
+fn list_size_dial(spec: &mut DialSpec, made: &Made) {
     spec.size = [420.0, 300.0];
-    let sizes = super::options_room::LIST_SIZES;
+    // The row's own sizes (a size off the table among them).
+    let sizes: Rc<[u16]> = super::options_room::sizes_shown(made.values).into();
+    let s = sizes.clone();
     spec.picture = DialPicture::Drawn(Rc::new(move |i| {
-        let n = sizes.get(i).copied().unwrap_or(0) as usize;
+        let n = s.get(i).copied().unwrap_or(0) as usize;
         moving(move |env, size, _, _| songs(env, size, n))
     }));
     spec.sentence = Some(Rc::new(move |i| {
