@@ -10,14 +10,43 @@ use std::rc::Rc;
 
 use ddi_shell::stills::{ChooserMusic, EXCERPT_SECONDS, MusicExcerpt, excerpt_of};
 
-enum State {
+/// What is made once a session by a task of its own (the music, the
+/// picture): not asked yet, being made, or made (`None`: none could be).
+enum MadeOnce<T> {
     Idle,
     Making,
-    Made(Option<Rc<ChooserMusic>>),
+    Made(Option<T>),
+}
+
+/// What `make` gives, kept in `state`: its making begun at the first call
+/// (`what` the console's warning says), `Some` once made (`Some(None)`:
+/// none could be), `None` meanwhile.
+fn made_once<T: Clone + 'static, F: Future<Output = Result<T, String>> + 'static>(
+    state: &'static std::thread::LocalKey<RefCell<MadeOnce<T>>>,
+    what: &'static str,
+    make: fn() -> F,
+) -> Option<Option<T>> {
+    state.with(|s| {
+        let mut s = s.borrow_mut();
+        if matches!(*s, MadeOnce::Idle) {
+            *s = MadeOnce::Making;
+            wasm_bindgen_futures::spawn_local(async move {
+                let made = make().await;
+                if let Err(e) = &made {
+                    web_sys::console::warn_1(&format!("{what}: {e}").into());
+                }
+                state.with(|s| *s.borrow_mut() = MadeOnce::Made(made.ok()));
+            });
+        }
+        match &*s {
+            MadeOnce::Made(m) => Some(m.clone()),
+            _ => None,
+        }
+    })
 }
 
 thread_local! {
-    static STATE: RefCell<State> = const { RefCell::new(State::Idle) };
+    static STATE: RefCell<MadeOnce<Rc<ChooserMusic>>> = const { RefCell::new(MadeOnce::Idle) };
 }
 
 /// Milliseconds a frame the analysis takes at most.
@@ -26,23 +55,7 @@ const BUDGET_MS: f64 = 3.0;
 /// The music once made (`Some(None)`: none could be), its making begun at
 /// the first call; `None` meanwhile.
 pub(crate) fn music() -> Option<Option<Rc<ChooserMusic>>> {
-    STATE.with(|s| {
-        let mut s = s.borrow_mut();
-        if matches!(*s, State::Idle) {
-            *s = State::Making;
-            wasm_bindgen_futures::spawn_local(async {
-                let made = make().await;
-                if let Err(e) = &made {
-                    web_sys::console::warn_1(&format!("chooser music: {e}").into());
-                }
-                STATE.with(|s| *s.borrow_mut() = State::Made(made.ok().map(Rc::new)));
-            });
-        }
-        match &*s {
-            State::Made(m) => Some(m.clone()),
-            _ => None,
-        }
-    })
+    made_once(&STATE, "chooser music", || async { make().await.map(Rc::new) })
 }
 
 fn now_ms() -> f64 {
@@ -99,18 +112,12 @@ async fn make() -> Result<ChooserMusic, String> {
     Ok(made)
 }
 
-/// The scenes' song picture (round PX-C, `ddi_shell::stills::ScenePicture`):
-/// the same bundled song's background picture, decoded by the browser
-/// (made smaller), once a session, the first time a scene's backdrop
-/// wants it; kept for the session.
-enum PictureState {
-    Idle,
-    Making,
-    Made(Option<std::rc::Rc<web_sys::ImageBitmap>>),
-}
-
 thread_local! {
-    static PICTURE: RefCell<PictureState> = const { RefCell::new(PictureState::Idle) };
+    /// The scenes' song picture (round PX-C, `ddi_shell::stills::ScenePicture`):
+    /// the same bundled song's background picture, decoded by the browser
+    /// (made smaller), once a session, the first time a scene's backdrop
+    /// wants it; kept for the session.
+    static PICTURE: RefCell<MadeOnce<Rc<web_sys::ImageBitmap>>> = const { RefCell::new(MadeOnce::Idle) };
 }
 
 /// The picture's longest side, pixels: as large as a tile shows it.
@@ -119,28 +126,13 @@ const PICTURE_SIDE: u32 = 640;
 /// The picture once made (`Some(None)`: none could be), its making begun
 /// at the first call; `None` meanwhile.
 pub(crate) fn picture() -> Option<Option<ddi_shell::stills::ScenePicture>> {
-    PICTURE.with(|s| {
-        let mut s = s.borrow_mut();
-        if matches!(*s, PictureState::Idle) {
-            *s = PictureState::Making;
-            wasm_bindgen_futures::spawn_local(async {
-                let made = make_picture().await;
-                if let Err(e) = &made {
-                    web_sys::console::warn_1(&format!("chooser picture: {e}").into());
-                }
-                PICTURE.with(|s| *s.borrow_mut() = PictureState::Made(made.ok().map(Rc::new)));
-            });
-        }
-        match &*s {
-            PictureState::Made(m) => Some(m.clone().map(|bitmap| ddi_shell::stills::ScenePicture {
-                size: [bitmap.width(), bitmap.height()],
-                write: Box::new(move |queue, texture| {
-                    crate::web::gfx::copy_bitmap(queue, &bitmap, texture, bitmap.width(), bitmap.height());
-                }),
-            })),
-            _ => None,
-        }
-    })
+    let made = made_once(&PICTURE, "chooser picture", || async { make_picture().await.map(Rc::new) })?;
+    Some(made.map(|bitmap| ddi_shell::stills::ScenePicture {
+        size: [bitmap.width(), bitmap.height()],
+        write: Box::new(move |queue, texture| {
+            crate::web::gfx::copy_bitmap(queue, &bitmap, texture, bitmap.width(), bitmap.height());
+        }),
+    }))
 }
 
 /// The first bundled song's background picture, decoded.
