@@ -1094,6 +1094,7 @@ impl OptionsScreen {
             pick,
             respec: Rc::new(|| None),
             sound: None,
+            clock: None,
         };
         let lit = o.index;
         cx.overlay(

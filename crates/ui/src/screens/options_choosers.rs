@@ -33,7 +33,9 @@ use ddi_engine::transform::{self, TransformOptions};
 use ddi_l10n::msg::options as m;
 
 use super::Env;
-use super::chooser::{Group, Liveness, Picture, Spec, StillPicture, Tile};
+use super::chooser::{
+    DRAWN_POINTER, Group, Liveness, POINTER_BUTTON, Picture, Spec, StillPicture, Tile,
+};
 use super::data::{OptionDef, OptionSection};
 use super::options::CardPicture;
 use super::options_model::OptionsModel;
@@ -908,15 +910,6 @@ pub(super) fn draw_cursor(
     call(&mut f, "zoom", &[w.min(h) / side]);
     f
 }
-
-/// The button in the Cursor chooser's pictures ([`draw_cursor`]), over
-/// which the pointer takes its pressable form.
-pub const POINTER_BUTTON: &str = "PointerButton";
-
-/// The pointers drawn in the Cursor chooser's pictures, the plain one
-/// `…0` and the pressable one `…1` ([`draw_cursor`]), hidden while the
-/// pointer itself is in their tile.
-pub const DRAWN_POINTER: &str = "DrawnPointer";
 
 /// The system's tile's words in the plain pointer's place, kept while the
 /// mouse is in the tile.

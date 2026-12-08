@@ -770,10 +770,16 @@ fn chooser_host(
         Some(super::options_choosers::Entry::Tiles(spec)) => Some(spec),
         _ => None,
     });
+    let sound = tile_sound(model, platform, id);
+    // Its live tiles follow the second of the sound heard (round PX-D).
+    let clock: Option<super::chooser::ClockFn> = sound
+        .as_ref()
+        .map(|_| Rc::new(super::options_sounds::clock) as _);
     super::chooser::Host {
         pick,
         respec,
-        sound: tile_sound(model, platform, id),
+        sound,
+        clock,
     }
 }
 

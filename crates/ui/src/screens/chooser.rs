@@ -509,6 +509,15 @@ pub struct Spec {
 /// The pointer a chooser previews over its tile of value `v` ([`Spec::pointer`]).
 pub type PointerFn = Rc<dyn Fn(usize) -> crate::cursor::Preview>;
 
+/// The button in a pointer's picture ([`Spec::pointer`]), over which the
+/// pointer takes its pressable form, lit only where the pointer itself is
+/// on it.
+pub const POINTER_BUTTON: &str = "PointerButton";
+
+/// The pointers drawn in a pointer's picture, the plain one `…0` and the
+/// pressable one `…1`, hidden while the pointer itself is in their tile.
+pub const DRAWN_POINTER: &str = "DrawnPointer";
+
 impl Spec {
     /// The chooser of one row's values: titled and led by the row's label
     /// and description, its tiles `tiles`, each `picture` big (its
@@ -627,7 +636,14 @@ pub struct Host {
     /// press), and `None` as it closes, however it closes; `None`: the
     /// tiles play nothing (`options_shell::tile_sound`).
     pub sound: Option<SoundFn>,
+    /// The second of the sound heard now for the row named, which the
+    /// live tiles follow (round PX-D: the picture follows the audio
+    /// clock); `None` (or `None` from it): the screens' clock.
+    pub clock: Option<ClockFn>,
 }
+
+/// The second of a row's sound heard now ([`Host::clock`]).
+pub type ClockFn = Rc<dyn Fn(&str) -> Option<f64>>;
 
 /// A chooser's sound: the focused tile's row and value, or `None` once it
 /// has closed.
@@ -838,7 +854,7 @@ pub struct ChooserDialog {
     opened: Option<f64>,
     /// Where it previews the pointer ([`Spec::pointer`]): the tile the
     /// mouse is in, and whether it is on the picture's button
-    /// ([`super::options_choosers::POINTER_BUTTON`], round PX-L).
+    /// ([`POINTER_BUTTON`], round PX-L).
     pointed: Option<(usize, bool)>,
 }
 
@@ -1148,7 +1164,7 @@ impl ChooserDialog {
         self.spec.pointer.as_ref()?;
         let t = target?;
         let i = t.chain.iter().find_map(|n| Self::tile_of(n))?;
-        Some((i, t.within(super::options_choosers::POINTER_BUTTON)))
+        Some((i, t.within(POINTER_BUTTON)))
     }
 
     /// Still tile `i`'s over as it is now where its live frames show and
@@ -1349,7 +1365,7 @@ impl ChooserDialog {
         // heard (round PX-D: the picture follows the audio clock), else
         // the screens'.
         let row = self.spec.groups.first().map_or("", |g| g.id.as_str());
-        let heard = self.host.sound.as_ref().and_then(|_| super::options_sounds::clock(row));
+        let heard = self.host.clock.as_ref().and_then(|clock| clock(row));
         self.stills.clock.set(heard.unwrap_or_else(|| cx.time()));
         let drawn: Vec<usize> = {
             let d = self.stills.drawn.borrow();
@@ -1593,15 +1609,15 @@ impl ChooserDialog {
 
 /// A picture previewing the pointer while the pointer itself is in its
 /// tile (round PX-L): its drawn pointers hidden
-/// ([`super::options_choosers::DRAWN_POINTER`]), its button lit only
+/// ([`DRAWN_POINTER`]), its button lit only
 /// where the pointer is on it, as a button under the mouse is.
 fn pointed_at(picture: &mut Actor, on_button: bool) {
     fn walk(a: &mut Actor, on_button: bool) {
-        if a.name.starts_with(super::options_choosers::DRAWN_POINTER) {
+        if a.name.starts_with(DRAWN_POINTER) {
             a.visible = false;
             return;
         }
-        if a.name == super::options_choosers::POINTER_BUTTON {
+        if a.name == POINTER_BUTTON {
             crate::widgets::play(a, if on_button { "GainFocus" } else { "LoseFocus" });
             a.finish_tweening();
             return;

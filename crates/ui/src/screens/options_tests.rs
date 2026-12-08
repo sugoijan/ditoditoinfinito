@@ -1963,6 +1963,7 @@ fn stills_of(id: &str, reduced: bool) -> super::chooser::Stills {
         pick: Rc::new(|_, _, _| {}),
         respec: Rc::new(|| None),
         sound: None,
+        clock: None,
     };
     let area = Area {
         screen: [1280.0, 720.0],
@@ -2015,6 +2016,7 @@ fn an_open_reduced_motion_chooser_follows_the_system() {
             _ => None,
         }),
         sound: None,
+        clock: None,
     };
     let area = Area {
         screen: [1280.0, 720.0],
@@ -2695,7 +2697,8 @@ fn the_cursor_chooser_previews_each_tile_under_the_pointer_until_it_goes() {
 #[test]
 fn the_cursor_choosers_button_shows_the_pressable_form_under_the_pointer() {
     use crate::state::settings::CursorStyle;
-    use super::options_choosers::{DRAWN_POINTER, POINTER_BUTTON, SYSTEM_WORDS};
+    use super::chooser::{DRAWN_POINTER, POINTER_BUTTON};
+    use super::options_choosers::SYSTEM_WORDS;
     let shown = |r: &Rig, tile: usize, part: &str| -> bool {
         let t = r.h.actor(&format!("Tile{tile}"));
         let path = crate::hit::find(t, part).unwrap_or_else(|| panic!("{part} in Tile{tile}"));
@@ -3870,6 +3873,7 @@ fn a_chooser_plays_the_focused_tiles_sound_and_stops_it() {
     let host = Host {
         pick: Rc::new(|_, _, _| {}),
         respec: Rc::new(|| None),
+        clock: Some(Rc::new(super::options_sounds::clock)),
         sound: Some(Rc::new(move |tile: Option<(&str, usize)>, cx: &mut Cx| {
             l.borrow_mut().push(match tile {
                 Some((row, value)) => format!("{row} {value} {}", cx.in_gesture()),
@@ -3922,6 +3926,7 @@ fn a_stays_open_choosers_pick_by_tap_sounds_the_tile_picked() {
     let host = Host {
         pick: Rc::new(|_, _, _| {}),
         respec: Rc::new(|| None),
+        clock: Some(Rc::new(super::options_sounds::clock)),
         sound: Some(Rc::new(move |tile: Option<(&str, usize)>, _: &mut Cx| {
             l.borrow_mut().push(match tile {
                 Some((row, value)) => format!("{row} {value}"),

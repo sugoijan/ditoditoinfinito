@@ -3065,6 +3065,7 @@ fn walk_chooser(
         pick: Rc::new(|_, _, _| {}),
         respec: Rc::new(|| None),
         sound: None,
+        clock: None,
     };
     let [w, h] = size;
     let area = Area {

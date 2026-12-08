@@ -493,6 +493,7 @@ fn calibration_pictures() {
             pick: Rc::new(|_, _, _| {}),
             respec: Rc::new(|| None),
             sound: None,
+            clock: None,
         };
         let longest = w.longest;
         w.longest = 0.0;

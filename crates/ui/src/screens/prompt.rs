@@ -1105,6 +1105,7 @@ impl PromptScreen {
                     pick,
                     respec,
                     sound: None,
+                    clock: None,
                 },
             )
             .following(self.chooser_place.clone())
