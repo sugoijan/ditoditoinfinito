@@ -149,6 +149,7 @@ pub(crate) struct SelectPage {
     dragging: bool,
     usage: Option<f64>,
     persisted: Option<bool>,
+    /// The controllers with nothing bound for the style, by their names.
     unbound: Vec<String>,
     /// The style they were checked for: its id and its layout's name.
     unbound_layout: (String, String),
@@ -773,11 +774,26 @@ impl SelectPage {
             .iter()
             .filter(|(_, u)| matches!(u, PadUse::OnePad { .. }))
             .count();
+        // Named as Settings names them (round PC): short, two alike
+        // told apart by a number.
+        let mut distinct: Vec<ddi_engine::ConnectedPad> = Vec::new();
+        for p in &connected {
+            if !distinct.iter().any(|d| d.id == p.id) {
+                distinct.push(p.clone());
+            }
+        }
+        let names = ddi_ui::controller_hints::pad_names(&distinct);
+        let name_of = |id: &str| {
+            let at = distinct.iter().position(|d| d.id == id);
+            at.and_then(|i| names.get(i))
+                .map_or_else(|| id.to_string(), |n| n.as_str().to_string())
+        };
         let mut unbound: Vec<String> = Vec::new();
         for (p, pad_use) in plan {
             let spare = pad_use == PadUse::Unused && count > 1 && played >= usize::from(count);
-            if !pad_use.plays() && !spare && !unbound.contains(&p.id) {
-                unbound.push(p.id.clone());
+            let name = name_of(&p.id);
+            if !pad_use.plays() && !spare && !unbound.contains(&name) {
+                unbound.push(name);
             }
         }
         if unbound != self.unbound || layout_name != self.unbound_layout {

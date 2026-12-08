@@ -324,6 +324,19 @@ impl State {
                     },
                 );
                 tell_seen(index, &snap.id, snap.standard);
+                // For its Details (round PC).
+                ddi_ui::controller_hints::note_facts(
+                    &snap.id,
+                    ddi_ui::controller_hints::PadFacts {
+                        mapping: if snap.standard {
+                            ddi_ui::controller_hints::MappingFrom::Browser
+                        } else {
+                            ddi_ui::controller_hints::MappingFrom::Unmapped
+                        },
+                        buttons: Some(snap.buttons.len()),
+                        axes: Some(snap.axes.len()),
+                    },
+                );
                 listed_changed = true;
             }
             if let Some(slot) = self.slots.get_mut(&index) {

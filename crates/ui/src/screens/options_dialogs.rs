@@ -453,6 +453,8 @@ pub struct BindDialog {
     holds: Holds,
     /// The layout's name ("Single").
     layout: String,
+    /// The controllers' names as Settings gives them, by id (round PC).
+    pad_names: std::collections::BTreeMap<String, String>,
     on_save: BoundFn,
     screen: [f32; 2],
     scale: f32,
@@ -467,16 +469,38 @@ impl BindDialog {
             flow,
             holds: Holds::default(),
             layout: layout.into(),
+            pad_names: Default::default(),
             on_save,
             screen: super::DESIGN,
             scale: 1.0,
         }
     }
 
+    /// The controllers named as Settings names them, by id (round PC:
+    /// short, two alike told apart).
+    pub fn with_pad_names(
+        mut self,
+        names: std::collections::BTreeMap<String, String>,
+    ) -> BindDialog {
+        self.pad_names = names;
+        self
+    }
+
     fn title(&self) -> UiText {
         match &self.flow.device {
             Some(DeviceId::Keyboard) => m::bind_title_keyboard(&self.layout),
-            Some(DeviceId::Gamepad(id)) => m::bind_title_pad(id, &self.layout),
+            Some(DeviceId::Gamepad(id)) => {
+                let name = match self.pad_names.get(id) {
+                    Some(n) => UiText::data(n),
+                    None => crate::controller_hints::pad_name(&ddi_engine::ConnectedPad {
+                        vendor_product: None,
+                        id: id.clone(),
+                        index: u32::MAX,
+                        standard: false,
+                    }),
+                };
+                m::bind_title_pad(name, &self.layout)
+            }
             _ => m::bind_title(),
         }
     }

@@ -4568,8 +4568,9 @@ fn the_find_field_folds_its_names_once() {
     // (Texts folded, every row made) for the first key, which makes the
     // index, then texts folded a key: before round S4C ((392, 5), [578,
     // 602, 602]), every name folded again at each key and the rows shown
-    // made once more for the index.
-    assert_eq!((first, keys), ((605, 4), vec![1, 1, 1]));
+    // made once more for the index. Round PC: a controller's card is
+    // named (its short name), one text more.
+    assert_eq!((first, keys), ((606, 4), vec![1, 1, 1]));
 }
 
 /// Settings' cards lay their bands out once an arrow less (the state's

@@ -68,7 +68,7 @@ full-Web-ddi	Advanced	keys.lane.3	Basic	Right	Add key|Clear	0	None	-	in Controls
 full-Web-ddi	Advanced	touch_controls	Basic	Touch controls	Buttons|Pad|Columns (old)	0	Some(0)	9ff5c5118f854fae	in Controls
 full-Web-ddi	Advanced	touch_hand	Basic	Extra button	Right side|Left side	0	Some(0)	2b7a9ecaddcb9b41	in Controls
 full-Web-ddi	Advanced	touch_size	Basic	Touch controls size	Smaller|Standard|Larger	1	Some(1)	dca4d98e5de32840	in Controls
-full-Web-ddi	Advanced	pad.0	Basic		Bind|Clear	0	None	-	in Controls
+full-Web-ddi	Advanced	pad.0	Basic	Pad	Bind|Clear|Details	0	None	-	in Controls
 full-Web-ddi	Advanced	pad_style.0	Basic	Button hints	Auto (Generic)|Xbox|PlayStation|Nintendo|Generic	0	Some(0)	4ae239d47608fada	in Controls
 full-Web-ddi	Advanced	pad.0.lane.0	Basic	Left	Add button|Clear	0	None	-	in Controls
 full-Web-ddi	Advanced	pad.0.lane.1	Basic	Down	Add button|Clear	0	None	-	in Controls
@@ -247,7 +247,7 @@ full-Web-itg	Advanced	keys.lane.3	Basic	Right	Add key|Clear	0	None	-	in Controls
 full-Web-itg	Advanced	touch_controls	Basic	Touch controls	Buttons|Pad|Columns (old)	0	Some(0)	266c785d5fe160dd	in Controls
 full-Web-itg	Advanced	touch_hand	Basic	Extra button	Right side|Left side	0	Some(0)	94c5ef39ab689154	in Controls
 full-Web-itg	Advanced	touch_size	Basic	Touch controls size	Smaller|Standard|Larger	1	Some(1)	f83850b8199b355b	in Controls
-full-Web-itg	Advanced	pad.0	Basic		Bind|Clear	0	None	-	in Controls
+full-Web-itg	Advanced	pad.0	Basic	Pad	Bind|Clear|Details	0	None	-	in Controls
 full-Web-itg	Advanced	pad_style.0	Basic	Button hints	Auto (Generic)|Xbox|PlayStation|Nintendo|Generic	0	Some(0)	0dcc0e51d8e240ad	in Controls
 full-Web-itg	Advanced	pad.0.lane.0	Basic	Left	Add button|Clear	0	None	-	in Controls
 full-Web-itg	Advanced	pad.0.lane.1	Basic	Down	Add button|Clear	0	None	-	in Controls
@@ -417,7 +417,7 @@ full-Desktop-ddi	Advanced	keys.lane.3	Basic	Right	Add key|Clear	0	None	-	in Cont
 full-Desktop-ddi	Advanced	touch_controls	Basic	Touch controls	Buttons|Pad|Columns (old)	0	Some(0)	9ff5c5118f854fae	in Controls
 full-Desktop-ddi	Advanced	touch_hand	Basic	Extra button	Right side|Left side	0	Some(0)	2b7a9ecaddcb9b41	in Controls
 full-Desktop-ddi	Advanced	touch_size	Basic	Touch controls size	Smaller|Standard|Larger	1	Some(1)	dca4d98e5de32840	in Controls
-full-Desktop-ddi	Advanced	pad.0	Basic		Bind|Clear	0	None	-	in Controls
+full-Desktop-ddi	Advanced	pad.0	Basic	Pad	Bind|Clear|Details	0	None	-	in Controls
 full-Desktop-ddi	Advanced	pad_style.0	Basic	Button hints	Auto (Generic)|Xbox|PlayStation|Nintendo|Generic	0	Some(0)	4ae239d47608fada	in Controls
 full-Desktop-ddi	Advanced	pad.0.lane.0	Basic	Left	Add button|Clear	0	None	-	in Controls
 full-Desktop-ddi	Advanced	pad.0.lane.1	Basic	Down	Add button|Clear	0	None	-	in Controls
@@ -595,7 +595,7 @@ full-Desktop-itg	Advanced	keys.lane.3	Basic	Right	Add key|Clear	0	None	-	in Cont
 full-Desktop-itg	Advanced	touch_controls	Basic	Touch controls	Buttons|Pad|Columns (old)	0	Some(0)	266c785d5fe160dd	in Controls
 full-Desktop-itg	Advanced	touch_hand	Basic	Extra button	Right side|Left side	0	Some(0)	94c5ef39ab689154	in Controls
 full-Desktop-itg	Advanced	touch_size	Basic	Touch controls size	Smaller|Standard|Larger	1	Some(1)	f83850b8199b355b	in Controls
-full-Desktop-itg	Advanced	pad.0	Basic		Bind|Clear	0	None	-	in Controls
+full-Desktop-itg	Advanced	pad.0	Basic	Pad	Bind|Clear|Details	0	None	-	in Controls
 full-Desktop-itg	Advanced	pad_style.0	Basic	Button hints	Auto (Generic)|Xbox|PlayStation|Nintendo|Generic	0	Some(0)	0dcc0e51d8e240ad	in Controls
 full-Desktop-itg	Advanced	pad.0.lane.0	Basic	Left	Add button|Clear	0	None	-	in Controls
 full-Desktop-itg	Advanced	pad.0.lane.1	Basic	Down	Add button|Clear	0	None	-	in Controls

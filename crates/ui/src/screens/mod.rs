@@ -105,6 +105,7 @@ mod options_switch_art;
 pub mod options_dials;
 pub mod options_countdown;
 pub mod options_model;
+pub mod options_pad_details;
 #[cfg(not(target_arch = "wasm32"))]
 pub mod options_plugins;
 pub mod options_room;

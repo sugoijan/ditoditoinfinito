@@ -916,7 +916,14 @@ Rust and the browser are implementation details, not advertised features.
   pen makes it `Source::Touch`, the web's first one where a finger is the
   primary pointer), classifies
   controller metadata and resolves hints through the effective
-  dispatcher/play assignment. A play's touch controls
+  dispatcher/play assignment; a controller is named by its short name
+  everywhere (round PC, `controller_hints::pad_name`, `pad_names`: the
+  system's name without its numbers and technical parts, its kind's
+  name where none is left, two alike numbered; its bindings still kept
+  under the whole id), its whole description, numbers, mapping and
+  controls counted in a Details dialog its card offers at Advanced
+  (`screens/options_pad_details.rs`, `PadDialog`; what the shell knows
+  of it, `controller_hints::note_facts`). A play's touch controls
   (`docs/plans/touch-controls.md`): `crate::touch_controls` places them,
   pure (`Settings::touch_controls`: Buttons under the thumbs, by default,
   up to seven lanes and 44 px wide, else the dance mat's pad,

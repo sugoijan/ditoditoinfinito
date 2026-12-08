@@ -344,7 +344,7 @@ Basic does with it (section 2.5).
 | 40 | Options' preview caption | "Infinito · Single · ×2.5 · Reverse" | genre (×) | both |
 | 41 | Options' headings | DANCING☆ONIGIRI RULES, KNOWN DEVICES, DIAGNOSTICS | genre, technical | their rows' level |
 | 42 | Options, devices | "48 kHz, 20 ms, wired", "1920×1080 @2×, 120 Hz" | technical | not shown (A rows) |
-| 43 | Options, controllers | The controller's id as it reports it, numbered buttons and axes | technical, unavoidable | both |
+| 43 | Options, controllers | The controller's id as it reports it, numbered buttons and axes (round PC: its short name; the whole id in its Details, Advanced) | technical, unavoidable | both |
 | 44 | Options, Infinito's parameters | English data from its metrics: "Original SVG flashes", "inset charge regions", "broad-burst rotation" | technical, untranslated | proposal in 1.7 |
 | 45 | Import dialog | ".sm, .ssc, .dwi", FFR's ".swf", Dancing☆Onigiri | formats by name (allowed) | both |
 | 46 | Import dialog | "Details for pack authors" and the report's details | technical | A |

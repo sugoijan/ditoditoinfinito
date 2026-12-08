@@ -124,6 +124,166 @@ pub fn detect(pad: &ConnectedPad) -> (Family, &'static str) {
     };
     (f, "specific reported name")
 }
+
+/// A controller's name as people know it (round PC), from what the
+/// system says of it, never stored: the product's name without what
+/// only a program reads (Firefox's and Safari's leading vendor and
+/// product numbers, `054c-0ce6-`; Chrome's and desktop's trailing
+/// `(STANDARD GAMEPAD Vendor: 045e Product: 0b13)`, `(XInput STANDARD
+/// GAMEPAD)`; Safari's ` Extended Gamepad`; trademark marks), in the
+/// case the system wrote it. `None` where nothing is left that names it
+/// (Firefox's `xinput`, a name of numbers alone): [`pad_name`] names its
+/// kind instead.
+pub fn short_name(id: &str) -> Option<String> {
+    let hex = |s: &str| (1..=4).contains(&s.len()) && s.bytes().all(|b| b.is_ascii_hexdigit());
+    let mut s = id.trim();
+    // Firefox, Safari's HID path: vendor-product-name.
+    if let Some((v, rest)) = s.split_once('-')
+        && let Some((p, name)) = rest.split_once('-')
+        && hex(v)
+        && hex(p)
+    {
+        s = name.trim();
+    }
+    // Chrome's and desktop's technical part, at the end (once or twice).
+    while s.ends_with(')')
+        && let Some(open) = s.rfind('(')
+    {
+        let inner = s[open + 1..s.len() - 1].to_ascii_lowercase();
+        if ["standard gamepad", "vendor", "product", "xinput"]
+            .iter()
+            .any(|w| inner.contains(w))
+        {
+            s = s[..open].trim_end();
+        } else {
+            break;
+        }
+    }
+    // Safari 14's GameController path (WebKit bug 216861) said the
+    // device's number after the profile.
+    if let Some(at) = s.rfind(" deviceId:")
+        && s[at + 10..].trim().bytes().all(|b| b.is_ascii_digit())
+    {
+        s = s[..at].trim_end();
+    }
+    // Safari's GameController path names the profile after the product.
+    for profile in [" Extended Gamepad", " Micro Gamepad"] {
+        if s.len() > profile.len() && s.ends_with(profile) {
+            s = s[..s.len() - profile.len()].trim_end();
+        }
+    }
+    let tidy = s
+        .replace("(R)", " ")
+        .replace("(TM)", " ")
+        .replace(['®', '™'], " ");
+    let tidy = tidy.split_whitespace().collect::<Vec<_>>().join(" ");
+    let names = tidy.chars().any(char::is_alphabetic) && !tidy.eq_ignore_ascii_case("xinput");
+    names.then_some(tidy)
+}
+
+/// A controller's name to show (round PC): [`short_name`], else its kind
+/// as [`detect`] tells it ("Xbox controller", "Controller").
+pub fn pad_name(pad: &ConnectedPad) -> UiText {
+    use ddi_l10n::msg::options as o;
+    match short_name(&pad.id) {
+        Some(name) => UiText::data(name),
+        // Firefox on Windows names every XInput controller `xinput`:
+        // Xbox's kind, or one made to stand for it.
+        None if pad.id.trim().eq_ignore_ascii_case("xinput") => o::pad_name_xbox(),
+        None => match detect(pad).0 {
+            Family::Xbox => o::pad_name_xbox(),
+            Family::PlayStation | Family::DualSense => o::pad_name_playstation(),
+            Family::Nintendo => o::pad_name_switch(),
+            Family::Generic => o::pad_name_generic(),
+        },
+    }
+}
+
+/// The names of `pads` (each a different controller, in the order the
+/// screens list them: connected ones by their slots, then saved ones),
+/// [`pad_name`]'s, two alike told apart by a number after the first
+/// ("Xbox Wireless Controller 2"), the same while both stay listed.
+pub fn pad_names(pads: &[ConnectedPad]) -> Vec<UiText> {
+    let names: Vec<UiText> = pads.iter().map(pad_name).collect();
+    let mut seen: Vec<(String, u32)> = Vec::new();
+    names
+        .into_iter()
+        .map(|name| {
+            let key = name.as_str().to_string();
+            match seen.iter_mut().find(|(k, _)| *k == key) {
+                Some((_, n)) => {
+                    *n += 1;
+                    ddi_l10n::msg::options::pad_name_numbered(name, *n)
+                }
+                None => {
+                    seen.push((key, 1));
+                    name
+                }
+            }
+        })
+        .collect()
+}
+
+/// Where a controller's mapping to the standard numbering comes from, as
+/// its shell knows it (round PC, a controller's Details).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum MappingFrom {
+    /// The browser's standard mapping (`Gamepad.mapping == "standard"`).
+    Browser,
+    /// SDL's community mappings, through gilrs (desktop).
+    Sdl,
+    /// The system's driver, through gilrs (desktop).
+    Driver,
+    /// None: its controls are numbered as they come.
+    Unmapped,
+    /// Not said by the shell.
+    #[default]
+    Unknown,
+}
+
+/// What a shell knows of a controller beyond its id (round PC): where
+/// its mapping comes from, and how many buttons and axes it reads of it
+/// (`None`: not said). Shown in the controller's Details, never stored.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct PadFacts {
+    pub mapping: MappingFrom,
+    pub buttons: Option<usize>,
+    pub axes: Option<usize>,
+}
+
+thread_local! {
+    /// The facts the shell said of each controller seen this run, by id.
+    static FACTS: std::cell::RefCell<BTreeMap<String, PadFacts>> =
+        const { std::cell::RefCell::new(BTreeMap::new()) };
+}
+
+/// The shell says what it knows of controller `id` as it connects.
+pub fn note_facts(id: &str, facts: PadFacts) {
+    FACTS.with_borrow_mut(|f| f.insert(id.to_string(), facts));
+}
+
+/// What the shell said of controller `id` this run, if anything.
+pub fn facts(id: &str) -> Option<PadFacts> {
+    FACTS.with_borrow(|f| f.get(id).cloned())
+}
+
+/// A controller's vendor and product numbers: the shell's, else read from
+/// its id (Chrome's `Vendor: … Product: …`, Firefox's and Safari's
+/// leading pair, padded or not).
+pub fn usb_ids(pad: &ConnectedPad) -> Option<[u16; 2]> {
+    if let Some(ids) = pad.vendor_product.or_else(|| browser_usb(&pad.id)) {
+        return Some(ids);
+    }
+    let (v, rest) = pad.id.trim().split_once('-')?;
+    let (p, _) = rest.split_once('-')?;
+    let hex = |s: &str| {
+        ((1..=4).contains(&s.len()))
+            .then(|| u16::from_str_radix(s, 16).ok())
+            .flatten()
+    };
+    Some([hex(v)?, hex(p)?])
+}
+
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Glyph {
     Button(u16),
@@ -974,5 +1134,166 @@ mod tests {
             }))
         )));
         assert!(caps[3].is_none());
+    }
+
+    /// Real `Gamepad.id` strings and gilrs names (round PC), each with the
+    /// short name shown. Sources: Chrome's, Firefox's and Safari's forms
+    /// from the cross-browser sample list (gist.github.com/Enichan/
+    /// de1618d2c481523bd0c1123800bfe747) and WebKit bugs 216861 and
+    /// 217664; desktop's from `pads::pad_id` over the names gilrs reported
+    /// in this repository's tests. Those marked UNCONFIRMED are the forms
+    /// documented, not seen on a current browser here.
+    #[test]
+    fn a_controllers_short_name_keeps_the_product_and_drops_the_numbers() {
+        let cases: &[(&str, Option<&str>)] = &[
+            // Chrome (Windows, macOS, Linux).
+            (
+                "Xbox Wireless Controller (STANDARD GAMEPAD Vendor: 045e Product: 0b13)",
+                Some("Xbox Wireless Controller"),
+            ),
+            (
+                "Xbox 360 Controller (XInput STANDARD GAMEPAD)",
+                Some("Xbox 360 Controller"),
+            ),
+            (
+                "Wireless Controller (STANDARD GAMEPAD Vendor: 054c Product: 05c4)",
+                Some("Wireless Controller"),
+            ),
+            (
+                "DualSense Wireless Controller (STANDARD GAMEPAD Vendor: 054c Product: 0ce6)",
+                Some("DualSense Wireless Controller"),
+            ),
+            (
+                "Sony PLAYSTATION(R)3 Controller (STANDARD GAMEPAD Vendor: 054c Product: 0268)",
+                Some("Sony PLAYSTATION 3 Controller"),
+            ),
+            (
+                "Pro Controller (Vendor: 057e Product: 2009)",
+                Some("Pro Controller"),
+            ),
+            (
+                "8Bitdo SF30 Pro (Vendor: 2dc8 Product: 6000)",
+                Some("8Bitdo SF30 Pro"),
+            ),
+            (
+                "Logitech Dual Action (STANDARD GAMEPAD Vendor: 046d Product: c216)",
+                Some("Logitech Dual Action"),
+            ),
+            (
+                "USB JOYSTICK PS3 (Vendor: 1f4f Product: 0008)",
+                Some("USB JOYSTICK PS3"),
+            ),
+            // Firefox: vendor-product-name, padded or not; XInput's alone.
+            (
+                "046d-c216-Logitech Dual Action",
+                Some("Logitech Dual Action"),
+            ),
+            ("054c-0ce6-Wireless Controller", Some("Wireless Controller")),
+            ("54c-268-Sony Controller", Some("Sony Controller")),
+            ("810-3-USB Gamepad", Some("USB Gamepad")),
+            ("xinput", None),
+            ("0079-0006-", None),
+            // Safari: its HID path as Firefox's; its GameController path
+            // the product and the profile (UNCONFIRMED on current Safari).
+            (
+                "46d-c216-Logicool Dual Action",
+                Some("Logicool Dual Action"),
+            ),
+            (
+                "Xbox Wireless Controller Extended Gamepad",
+                Some("Xbox Wireless Controller"),
+            ),
+            (
+                "Xbox Wireless Controller Extended Gamepad deviceId: 0",
+                Some("Xbox Wireless Controller"),
+            ),
+            ("Nimbus Extended Gamepad", Some("Nimbus")),
+            // Desktop: gilrs' name and the numbers, `pads::pad_id`.
+            (
+                "Xbox Wireless Controller (Vendor: 045e Product: 0b13)",
+                Some("Xbox Wireless Controller"),
+            ),
+            ("Dance pad (Vendor: 0b43 Product: 0003)", Some("Dance pad")),
+            ("Nintendo (Vendor: 057e Product: 2009)", Some("Nintendo")),
+            ("  (Vendor: 0000 Product: 0000)", None),
+            ("1234 (Vendor: 0001 Product: beef)", None),
+            // A name with brackets of its own keeps them; marks go.
+            ("Arcade Stick (Rev 2)", Some("Arcade Stick (Rev 2)")),
+            ("Pad™  Pro®", Some("Pad Pro")),
+        ];
+        for (id, want) in cases {
+            assert_eq!(short_name(id).as_deref(), *want, "{id}");
+        }
+}
+
+    #[test]
+    fn a_controller_with_no_name_is_named_by_its_kind_and_two_alike_numbered() {
+        ddi_l10n::set_language("en");
+        let with = |id: &str, vp: Option<[u16; 2]>| ConnectedPad {
+            vendor_product: vp,
+            ..pad(id, true)
+        };
+        assert_eq!(pad_name(&with("xinput", None)).as_str(), "Xbox controller");
+        assert_eq!(
+            pad_name(&with("  (Vendor: 054c Product: 0ce6)", None)).as_str(),
+            "PlayStation controller"
+        );
+        assert_eq!(
+            pad_name(&with("057e-2009-", None)).as_str(),
+            "Switch controller"
+        );
+        assert_eq!(pad_name(&with("0079-0006-", None)).as_str(), "Controller");
+        let names = pad_names(&[
+            with(
+                "Xbox Wireless Controller (Vendor: 045e Product: 0b13)",
+                None,
+            ),
+            with("054c-0ce6-DualSense Wireless Controller", None),
+            with(
+                "Xbox Wireless Controller (Vendor: 045e Product: 0b12)",
+                None,
+            ),
+            with("xinput", None),
+            with(
+                "Xbox Wireless Controller (Vendor: 045e Product: 02fd)",
+                None,
+            ),
+        ]);
+        let names: Vec<&str> = names.iter().map(|n| n.as_str()).collect();
+        assert_eq!(
+            names,
+            [
+                "Xbox Wireless Controller",
+                "DualSense Wireless Controller",
+                "Xbox Wireless Controller 2",
+                "Xbox controller",
+                "Xbox Wireless Controller 3",
+            ]
+        );
+    }
+
+    #[test]
+    fn a_controllers_numbers_come_from_the_shell_or_its_id() {
+        let with = |id: &str, vp: Option<[u16; 2]>| ConnectedPad {
+            vendor_product: vp,
+            ..pad(id, true)
+        };
+        assert_eq!(
+            usb_ids(&with("Pad", Some([0x45e, 0xb13]))),
+            Some([0x45e, 0xb13])
+        );
+        assert_eq!(
+            usb_ids(&with(
+                "X (STANDARD GAMEPAD Vendor: 054c Product: 0ce6)",
+                None
+            )),
+            Some([0x54c, 0xce6])
+        );
+        assert_eq!(
+            usb_ids(&with("54c-268-Sony Controller", None)),
+            Some([0x54c, 0x268])
+        );
+        assert_eq!(usb_ids(&with("xinput", None)), None);
+        assert_eq!(usb_ids(&with("Arcade-Stick-Pro", None)), None);
     }
 }

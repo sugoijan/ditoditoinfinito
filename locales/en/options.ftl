@@ -1029,6 +1029,20 @@ options-pad-nothing-bound = nothing bound
 options-pad-not-bound = not bound yet
 options-pad-not-connected = not connected
 
+# A controller's name where the system gives none the game can show (only
+# numbers): its kind, as its heading and card name it (about 24 letters).
+options-pad-name-xbox = Xbox controller
+options-pad-name-playstation = PlayStation controller
+options-pad-name-switch = Switch controller
+options-pad-name-generic = Controller
+
+# A controller named as another one listed is: the name and a number, the
+# second one 2, the same while both stay connected.
+# Variables:
+#   $name (String) - the controller's name ("Xbox Wireless Controller")
+#   $number (Number) - its number among those of that name (2, 3…)
+options-pad-name-numbered = { $name } { $number }
+
 # Variables:
 #   $count (Number) - how many identical controllers are connected
 options-pad-connected = { $count ->
@@ -1043,6 +1057,67 @@ options-pad-clear = Clear
 options-pad-defaults = Use defaults
 options-pad-forget = Forget
 options-pad-description = Bind asks for each lane, then Start and Back; Clear unbinds this style; Use defaults puts the standard ones back; Forget drops everything saved for it.
+
+# A controller's button, at the Advanced level alone: opens what the system
+# says of it (its whole description, its numbers, its mapping).
+options-pad-details = Details
+
+## A controller's Details (Advanced alone; round PC): a dialog headed by
+## the controller's name, a line each, about 70 letters.
+
+# Variables:
+#   $description (String) - the whole description the system gives ("Xbox Wireless Controller (STANDARD GAMEPAD Vendor: 045e Product: 0b13)")
+options-pad-details-description = The system calls it “{ $description }”.
+
+# Its USB vendor and product numbers, in hexadecimal.
+# Variables:
+#   $vendor (String) - the vendor's number ("045E")
+#   $product (String) - the product's number ("0B13")
+options-pad-details-ids = Vendor { $vendor }, product { $product }.
+options-pad-details-no-ids = No vendor or product numbers reported.
+
+# Where the standard layout of its buttons comes from.
+options-pad-details-mapping-browser = Standard layout, as the browser maps it.
+options-pad-details-mapping-sdl = Standard layout, from SDL's controller mappings.
+options-pad-details-mapping-driver = Standard layout, as its driver reports it.
+options-pad-details-mapping-standard = Standard layout.
+options-pad-details-mapping-none = No standard layout: its buttons, axes and hats are numbered as they come.
+
+# How many buttons and axes the game reads of it.
+# Variables:
+#   $buttons (Number) - its buttons
+#   $axes (Number) - its axes (sticks, triggers)
+options-pad-details-controls = { $buttons ->
+    [one] { $buttons } button
+   *[other] { $buttons } buttons
+} and { $axes ->
+    [one] { $axes } axis
+   *[other] { $axes } axes
+} read.
+options-pad-details-no-controls = How many buttons and axes it has is not reported.
+
+# How the pictures of its buttons were chosen (Button hints' Auto).
+# Variables:
+#   $family (String) - the kind of controller ("Xbox", "PlayStation (DualSense)", or the word for generic)
+options-pad-details-hints-ids = Button hints: { $family }, known by its vendor and product numbers.
+# Variables:
+#   $family (String) - the kind of controller, as above
+options-pad-details-hints-name = Button hints: { $family }, known by its name.
+# Variables:
+#   $family (String) - the kind of controller, as above
+options-pad-details-hints-unknown = Button hints: { $family }; the game does not know this model.
+
+# Variables:
+#   $count (Number) - how many identical controllers are connected now
+options-pad-details-connected = { $count ->
+    [0] Not connected now.
+    [one] Connected now.
+   *[other] { $count } of these connected now.
+}
+
+# The dialog's button copying its lines as text, and after it did.
+options-pad-details-copy = Copy details
+options-pad-details-copied = Copied
 
 # Which controller's button pictures the hints show.
 options-pad-style = Button hints
@@ -1396,12 +1471,12 @@ options-notice-keys-default = The keyboard's { $style } keys are the defaults ag
 options-notice-keyboard-bound = The keyboard is bound for { $style }.
 
 # Variables:
-#   $device (String) - the controller's name as it reports it
+#   $device (String) - the controller's short name ("Xbox Wireless Controller", "Xbox Wireless Controller 2")
 #   $style (String) - the style ("Single")
 options-notice-pad-bound = { $device } is bound for { $style }.
 
 # Variables:
-#   $device (String) - the controller's name as it reports it
+#   $device (String) - the controller's short name ("Xbox Wireless Controller", "Xbox Wireless Controller 2")
 options-notice-pad-forgotten = { $device } forgotten.
 
 # A key or a control moved to another lane.
@@ -1602,7 +1677,7 @@ options-shares-others = another's
 options-bind-title-keyboard = Bind the keyboard for { $style }
 
 # Variables:
-#   $device (String) - the controller's name as it reports it
+#   $device (String) - the controller's short name ("Xbox Wireless Controller", "Xbox Wireless Controller 2")
 #   $style (String) - the style ("Single")
 options-bind-title-pad = Bind “{ $device }” for { $style }
 options-bind-title = Bind a device

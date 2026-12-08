@@ -3271,6 +3271,65 @@ fn walk() -> BTreeSet<String> {
             Rc::new(|_, _| true),
         ));
         shown(&mut h, &mut found);
+        // A controller's Details (round PC), in each of its states, its
+        // Copy pressed too.
+        use super::options_pad_details::{PadDetails, PadDialog};
+        use crate::controller_hints::{MappingFrom, PadFacts};
+        for (id, standard, connected, facts) in [
+            (
+                "Xbox Wireless Controller (STANDARD GAMEPAD Vendor: 045e Product: 0b13)",
+                true,
+                1,
+                Some(PadFacts {
+                    mapping: MappingFrom::Browser,
+                    buttons: Some(17),
+                    axes: Some(4),
+                }),
+            ),
+            (
+                "Dance pad (Vendor: 0b43 Product: 0003)",
+                false,
+                2,
+                Some(PadFacts {
+                    mapping: MappingFrom::Unmapped,
+                    buttons: None,
+                    axes: None,
+                }),
+            ),
+            ("xinput", true, 0, None),
+            ("8Bitdo SF30 Pro", false, 0, None),
+        ] {
+            for mapping in [MappingFrom::Browser, MappingFrom::Sdl, MappingFrom::Driver] {
+                let details = PadDetails {
+                    name: crate::controller_hints::pad_name(&ddi_engine::ConnectedPad {
+                        vendor_product: None,
+                        id: id.into(),
+                        index: 0,
+                        standard,
+                    }),
+                    pad: ddi_engine::ConnectedPad {
+                        vendor_product: None,
+                        id: id.into(),
+                        index: 0,
+                        standard,
+                    },
+                    connected,
+                    facts: facts.clone().map(|f| PadFacts {
+                        mapping: if f.mapping == MappingFrom::Unmapped {
+                            f.mapping
+                        } else {
+                            mapping
+                        },
+                        ..f
+                    }),
+                };
+                let mut h = harness();
+                h.push(PadDialog::new(env.clone(), details));
+                shown(&mut h, &mut found);
+                h.tap(crate::PointerKind::Mouse, "Copy");
+                shown(&mut h, &mut found);
+            }
+        }
     }
     // Options' rows on each shell, every value of each, and the
     // confirmations.

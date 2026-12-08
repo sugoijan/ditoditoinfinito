@@ -23,7 +23,7 @@ notices-remove-unreadable = remove them
 
 # A controller connected that plays none of the lanes of the style shown.
 # Variables:
-#   $controller (String) - the controller's name, as the browser gives it
+#   $controller (String) - the controller's short name ("Xbox Wireless Controller")
 #   $style (String) - the style's name, as song select shows it ("Single")
 notices-controller-unbound = Controller “{ $controller }” has no bindings yet for this style ({ $style }).
 

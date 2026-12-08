@@ -446,6 +446,74 @@ pub fn tell_gone(slot: usize, name: &str) {
     ddi_log::info!(target: "ddi::pads", slot, name, "controller gone");
 }
 
+/// What the pads' thread learned of each controller as it connected, by
+/// its id, until the main thread hands it to the UI (round PC, a
+/// controller's Details: `ddi_ui::controller_hints::note_facts`).
+static FACTS: std::sync::Mutex<BTreeMap<String, ddi_ui::controller_hints::PadFacts>> =
+    std::sync::Mutex::new(BTreeMap::new());
+
+/// What gilrs says of pad `gamepad` for its Details: where its mapping
+/// comes from, and, mapped, how many of the standard's buttons and sticks'
+/// axes it names (unmapped, gilrs counts nothing: not said).
+fn facts_of(gamepad: &gilrs::Gamepad<'_>) -> ddi_ui::controller_hints::PadFacts {
+    use ddi_ui::controller_hints::{MappingFrom, PadFacts};
+    use gilrs::{Axis, Button};
+    let mapping = match gamepad.mapping_source() {
+        gilrs::MappingSource::SdlMappings => MappingFrom::Sdl,
+        gilrs::MappingSource::Driver => MappingFrom::Driver,
+        gilrs::MappingSource::None => MappingFrom::Unmapped,
+    };
+    if mapping == MappingFrom::Unmapped {
+        return PadFacts {
+            mapping,
+            ..Default::default()
+        };
+    }
+    let buttons = [
+        Button::South,
+        Button::East,
+        Button::West,
+        Button::North,
+        Button::LeftTrigger,
+        Button::RightTrigger,
+        Button::LeftTrigger2,
+        Button::RightTrigger2,
+        Button::Select,
+        Button::Start,
+        Button::LeftThumb,
+        Button::RightThumb,
+        Button::DPadUp,
+        Button::DPadDown,
+        Button::DPadLeft,
+        Button::DPadRight,
+        Button::Mode,
+    ];
+    let axes = [
+        Axis::LeftStickX,
+        Axis::LeftStickY,
+        Axis::RightStickX,
+        Axis::RightStickY,
+        Axis::LeftZ,
+        Axis::RightZ,
+        Axis::DPadX,
+        Axis::DPadY,
+    ];
+    PadFacts {
+        mapping,
+        buttons: Some(
+            buttons
+                .iter()
+                .filter(|b| gamepad.button_code(**b).is_some())
+                .count(),
+        ),
+        axes: Some(
+            axes.iter()
+                .filter(|a| gamepad.axis_code(**a).is_some())
+                .count(),
+        ),
+    }
+}
+
 /// The `Connected` event of gilrs's pad `id`, its numbering decided, and
 /// said to the log ([`tell_connected`]).
 fn connected_event(gilrs: &gilrs::Gilrs, id: gilrs::GamepadId) -> PadEvent {
@@ -462,6 +530,9 @@ fn connected_event(gilrs: &gilrs::Gilrs, id: gilrs::GamepadId) -> PadEvent {
     let buttons = None;
     let standard = standard_for(gamepad.mapping_source(), buttons);
     let pad = usize::from(id);
+    if let Ok(mut facts) = FACTS.lock() {
+        facts.insert(pad_id(gamepad.name(), vendor, product), facts_of(&gamepad));
+    }
     tell_connected(
         pad,
         gamepad.name(),
@@ -716,6 +787,10 @@ impl Pads {
                 PadOut::Connected(p) => {
                     self.connected.retain(|c| c.index != p.index);
                     self.connected.push(p.clone());
+                    let facts = FACTS.lock().ok().and_then(|mut f| f.remove(&p.id));
+                    if let Some(facts) = facts {
+                        ddi_ui::controller_hints::note_facts(&p.id, facts);
+                    }
                 }
                 PadOut::Disconnected(p) => {
                     self.connected.retain(|c| c.index != p.index);

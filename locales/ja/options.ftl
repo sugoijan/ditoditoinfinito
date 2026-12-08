@@ -506,6 +506,11 @@ options-pad-one-pad = 片方のパッド、{ $style }の割り当て
 options-pad-nothing-bound = 割り当てなし
 options-pad-not-bound = 未割り当て
 options-pad-not-connected = 未接続
+options-pad-name-xbox = Xboxコントローラー
+options-pad-name-playstation = PlayStationコントローラー
+options-pad-name-switch = Switchコントローラー
+options-pad-name-generic = コントローラー
+options-pad-name-numbered = { $name } { $number }
 options-pad-connected = { $count ->
    *[other] { $count }台接続中
 }
@@ -514,6 +519,26 @@ options-pad-clear = 消去
 options-pad-defaults = 既定に戻す
 options-pad-forget = 削除
 options-pad-description = 「割り当て」は各レーン、続いてStartとBackを尋ねます。「消去」はこのスタイルの割り当てを外します。「既定に戻す」は標準の割り当てに戻します。「削除」はこのコントローラーの保存内容をすべて消します。
+options-pad-details = 詳細
+options-pad-details-description = システム上の名前：「{ $description }」
+options-pad-details-ids = ベンダー { $vendor }、製品 { $product }
+options-pad-details-no-ids = ベンダー番号と製品番号は報告されていません。
+options-pad-details-mapping-browser = 標準のボタン配置（ブラウザーによる対応付け）
+options-pad-details-mapping-sdl = 標準のボタン配置（SDLのコントローラー対応表による）
+options-pad-details-mapping-driver = 標準のボタン配置（ドライバーの報告による）
+options-pad-details-mapping-standard = 標準のボタン配置
+options-pad-details-mapping-none = 標準のボタン配置ではありません。ボタン、軸、ハットは届いた順に番号が付きます。
+options-pad-details-controls = ボタン{ $buttons }個、軸{ $axes }本を読み取ります。
+options-pad-details-no-controls = ボタンと軸の数は報告されていません。
+options-pad-details-hints-ids = ボタン表示：{ $family }（ベンダー番号と製品番号から判別）
+options-pad-details-hints-name = ボタン表示：{ $family }（名前から判別）
+options-pad-details-hints-unknown = ボタン表示：{ $family }（このモデルは判別できません）
+options-pad-details-connected = { $count ->
+    [0] 現在は未接続です。
+   *[other] 現在{ $count }台接続しています。
+}
+options-pad-details-copy = 詳細をコピー
+options-pad-details-copied = コピーしました
 options-pad-style = ボタン表示
 options-pad-style-auto = 自動
 options-pad-style-auto-detected = 自動（{ $family }）

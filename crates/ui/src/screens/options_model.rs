@@ -415,6 +415,8 @@ enum PadButton {
     Clear,
     Defaults,
     Forget,
+    /// What the system says of it (round PC), at Advanced alone.
+    Details,
 }
 
 impl PadButton {
@@ -424,6 +426,7 @@ impl PadButton {
             PadButton::Clear => m::pad_clear(),
             PadButton::Defaults => m::pad_defaults(),
             PadButton::Forget => m::pad_forget(),
+            PadButton::Details => m::pad_details(),
         }
     }
 }
@@ -469,6 +472,8 @@ pub enum Act {
     Nothing,
     /// The guided binding, for a device or the next one pressed.
     Bind(Option<DeviceId>),
+    /// A controller's Details (round PC): what the system says of it.
+    PadDetails(Box<super::options_pad_details::PadDetails>),
     /// One more key for a lane of the keyboard.
     AddKey(usize),
     /// One more control for a lane of controller `id` (its next press).
@@ -721,6 +726,40 @@ impl OptionsModel {
             }
         }
         pads
+    }
+
+    /// The names the controls give the controllers [`Self::pads`] lists,
+    /// in its order (round PC: `controller_hints::pad_names`, short, two
+    /// alike told apart by a number).
+    pub fn pad_names(&self) -> Vec<UiText> {
+        let pads: Vec<ConnectedPad> = self
+            .pads()
+            .into_iter()
+            .map(|(id, standard, _)| {
+                let connected = self.world.connected.iter().find(|p| p.id == id).cloned();
+                connected.unwrap_or(ConnectedPad {
+                    vendor_product: None,
+                    id,
+                    index: u32::MAX,
+                    standard,
+                })
+            })
+            .collect();
+        crate::controller_hints::pad_names(&pads)
+    }
+
+    /// Controller `id`'s name as the controls give it ([`Self::pad_names`]).
+    pub fn pad_name_of(&self, id: &str) -> UiText {
+        let at = self.pads().iter().position(|(i, _, _)| i == id);
+        at.and_then(|j| self.pad_names().into_iter().nth(j))
+            .unwrap_or_else(|| {
+                crate::controller_hints::pad_name(&ConnectedPad {
+                    vendor_product: None,
+                    id: id.into(),
+                    index: u32::MAX,
+                    standard: false,
+                })
+            })
     }
 
     /// The noteskin chosen, by name.
@@ -2404,8 +2443,9 @@ impl OptionsModel {
         // Touch screens (`docs/plans/touch-controls.md`).
         rows.extend(self.touch_rows());
         let one_pad = self.layout_is_one_pad();
-        for (j, (id, standard, count)) in self.pads().into_iter().enumerate() {
-            rows.extend(self.pad_rows(j, &id, standard, count, one_pad));
+        let names = self.pad_names();
+        for ((j, (id, standard, count)), name) in self.pads().into_iter().enumerate().zip(names) {
+            rows.extend(self.pad_rows(j, &id, &name, standard, count, one_pad));
         }
         let poll = choice(
             "fast_pad_poll",
@@ -2486,6 +2526,11 @@ impl OptionsModel {
         }
         if saved.is_some() || self.settings.controller_styles.contains_key(id) {
             buttons.push(PadButton::Forget);
+        }
+        // Its whole description and the rest, for those who read them
+        // (round PC).
+        if self.settings.level == Level::Advanced {
+            buttons.push(PadButton::Details);
         }
         buttons
     }
@@ -2604,6 +2649,7 @@ impl OptionsModel {
         &self,
         j: usize,
         id: &str,
+        name: &UiText,
         standard: bool,
         count: usize,
         is_one_pad: bool,
@@ -2631,7 +2677,7 @@ impl OptionsModel {
         };
         let mut head = actions(
             &format!("pad.{j}"),
-            "",
+            name.clone(),
             self.pad_buttons(id, standard, &pad_use, is_one_pad)
                 .into_iter()
                 .map(PadButton::label),
@@ -2639,8 +2685,9 @@ impl OptionsModel {
             format!("{status} · {presence}"),
             m::pad_description(),
         );
-        // The controller's name as it reports it.
-        head.heading = Some(UiText::data(id.to_uppercase()).into());
+        // Its short name (round PC), the band's heading as every group's;
+        // the whole description is its Details'.
+        head.heading = Some(super::options_tree::heading_text(name));
         let mut rows = vec![head];
         let style = self
             .settings
@@ -3488,10 +3535,27 @@ impl OptionsModel {
                     .reset_pad_table(&id, &layout.id, standard);
                 Act::Done
             }
+            Some(PadButton::Details) => {
+                let pads = self.pads_with(&id, standard, count);
+                let pad = pads.into_iter().find(|p| p.id == id);
+                let name = self.pad_names().into_iter().nth(j);
+                match (pad, name) {
+                    (Some(pad), Some(name)) => {
+                        Act::PadDetails(Box::new(super::options_pad_details::PadDetails {
+                            name,
+                            facts: crate::controller_hints::facts(&id),
+                            connected: count,
+                            pad,
+                        }))
+                    }
+                    _ => Act::Nothing,
+                }
+            }
             Some(PadButton::Forget) => {
+                let name = self.pad_name_of(&id);
                 self.settings.controls.forget_pad(&id);
                 self.settings.controller_styles.remove(&id);
-                self.notice = m::notice_pad_forgotten(&id).into();
+                self.notice = m::notice_pad_forgotten(name).into();
                 Act::Done
             }
             None => Act::Nothing,
@@ -3601,7 +3665,7 @@ impl OptionsModel {
                 pad.start = start.or(pad.start);
                 pad.back = back.or(pad.back);
                 self.settings.set_pad_bindings(pad);
-                self.notice = m::notice_pad_bound(&id, &style).into();
+                self.notice = m::notice_pad_bound(self.pad_name_of(&id), &style).into();
             }
         }
         self.settings.save();
@@ -5679,6 +5743,144 @@ mod tests {
         json["controller_styles"] = serde_json::json!({"Pad":"future_style"});
         let loaded: Settings = serde_json::from_value(json).unwrap();
         assert_eq!(loaded.controls, before);
+    }
+
+    /// Round PC: the controllers' cards say their short names, two alike
+    /// numbered, their Details (Advanced) the whole description; a stored
+    /// settings sample's bindings stay under the ids they were saved by,
+    /// whatever the cards show and through a Details, a bind's notice and
+    /// a save.
+    #[test]
+    fn controllers_are_named_short_and_keep_their_stored_bindings() {
+        use super::super::options_pad_details::lines;
+        ddi_l10n::set_language("en");
+        let xbox = "Xbox Wireless Controller (STANDARD GAMEPAD Vendor: 045e Product: 0b13)";
+        let xbox_usb = "Xbox Wireless Controller (STANDARD GAMEPAD Vendor: 045e Product: 0b12)";
+        let sony = "054c-0ce6-DualSense Wireless Controller";
+        let stored = serde_json::json!({
+            "pads": [
+                {"id": xbox, "single": [["button:14"], ["button:13"], ["button:12"], ["button:15"]],
+                 "start": "button:9", "back": "button:8", "last_seen": 2.0},
+                {"id": xbox_usb, "single": [["button:2"], [], [], []], "last_seen": 3.0},
+                {"id": sony, "single": [["axis:0-"], ["axis:1+"], ["axis:1-"], ["axis:0+"]],
+                 "layouts": {"dance-double": [["button:0"], [], [], [], [], [], [], []]},
+                 "last_seen": 1.0}
+            ],
+            "controller_styles": {sony: "play_station"}
+        });
+        let mut settings: Settings = serde_json::from_value(stored).unwrap();
+        settings.level = Level::Advanced;
+        let before = settings.controls.clone();
+        storage::install(Rc::new(MemoryStore::default()));
+        let mut m = OptionsModel::new(
+            settings,
+            World {
+                pads_supported: true,
+                connected: vec![ConnectedPad {
+                    vendor_product: None,
+                    id: xbox.into(),
+                    index: 0,
+                    standard: true,
+                }],
+                ..Default::default()
+            },
+        );
+        assert_eq!(m.settings.level, Level::Advanced);
+        let d = m.data();
+        let card = |j: usize| find(&d, &format!("pad.{j}")).clone();
+        // Connected first, then saved ones by when they were last seen.
+        assert_eq!(card(0).name(), "Xbox Wireless Controller");
+        assert_eq!(card(1).name(), "Xbox Wireless Controller 2");
+        assert_eq!(card(2).name(), "DualSense Wireless Controller");
+        // Its band's heading the same name, in the headings' style.
+        let heading = card(0).heading.clone().unwrap_or_default();
+        assert_eq!(heading, "XBOX WIRELESS CONTROLLER");
+        let shown: Vec<String> = d
+            .sections
+            .iter()
+            .flat_map(|s| &s.options)
+            .flat_map(|o| [o.name().to_string(), o.heading.clone().unwrap_or_default()])
+            .collect();
+        assert!(
+            !shown
+                .iter()
+                .any(|t| t.contains("Vendor") || t.contains("STANDARD") || t.contains("054c")),
+            "{shown:?}"
+        );
+        // Details, the card's last button at Advanced: the whole description.
+        let details = card(0)
+            .values()
+            .iter()
+            .position(|v| v == "Details")
+            .unwrap();
+        let Act::PadDetails(details) = m.action("pad.0", details) else {
+            panic!("Details opens the controller's details");
+        };
+        assert_eq!(details.name.as_str(), "Xbox Wireless Controller");
+        let text = lines(&details).join("\n");
+        assert!(
+            text.contains(xbox) && text.contains("Vendor 045E, product 0B13"),
+            "{text}"
+        );
+        assert!(text.contains("Connected now"), "{text}");
+        let sony_details = card(2)
+            .values()
+            .iter()
+            .position(|v| v == "Details")
+            .unwrap();
+        let Act::PadDetails(sony_details) = m.action("pad.2", sony_details) else {
+            panic!("a saved controller's Details");
+        };
+        let text = lines(&sony_details).join("\n");
+        assert!(
+            text.contains("Vendor 054C, product 0CE6") && text.contains("Not connected now"),
+            "{text}"
+        );
+        // A bind's notice names it short; the binding lands under its id.
+        let mut table = before
+            .pad(xbox, true)
+            .unwrap()
+            .table("dance-single")
+            .unwrap()
+            .clone();
+        table[0] = vec!["button:4".into()];
+        m.bound(crate::state::bind::Bound::Pad {
+            id: xbox.into(),
+            table: table.clone(),
+            start: None,
+            back: None,
+        });
+        assert_eq!(m.notice, "Xbox Wireless Controller is bound for Single.");
+        let saved = Settings::load();
+        assert_eq!(saved.controls.pads.len(), 3);
+        assert_eq!(
+            saved
+                .controls
+                .pad(xbox, true)
+                .unwrap()
+                .table("dance-single"),
+            Some(&table)
+        );
+        assert_eq!(
+            saved.controls.pad(xbox, true).unwrap().start.as_deref(),
+            Some("button:9")
+        );
+        for id in [xbox_usb, sony] {
+            assert_eq!(
+                saved.controls.pads.iter().find(|p| p.id == id),
+                before.pads.iter().find(|p| p.id == id),
+                "{id}"
+            );
+        }
+        assert_eq!(saved.controller_styles.keys().collect::<Vec<_>>(), [sony]);
+        // At Basic, no Details.
+        m.settings.level = Level::Basic;
+        assert!(
+            !find(&m.data(), "pad.0")
+                .values()
+                .iter()
+                .any(|v| v == "Details")
+        );
     }
 
     #[test]

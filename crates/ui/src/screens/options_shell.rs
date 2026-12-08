@@ -612,6 +612,12 @@ fn call_with(
                 _ => HashSet::new(),
             };
             let flow = BindFlow::new(device, &layout, controls, standard, held);
+            let names = {
+                let m = model.borrow();
+                let ids = m.pads().into_iter().map(|(id, _, _)| id);
+                ids.zip(m.pad_names().into_iter().map(String::from))
+                    .collect()
+            };
             let (m, f) = (model.clone(), feed.clone());
             cx.overlay(
                 BindDialog::new(
@@ -622,7 +628,14 @@ fn call_with(
                         m.borrow_mut().bound(bound);
                         send(&m, &f, cx);
                     }),
-                ),
+                )
+                .with_pad_names(names),
+                true,
+            );
+        }
+        Act::PadDetails(details) => {
+            cx.overlay(
+                super::options_pad_details::PadDialog::new(env.clone(), *details),
                 true,
             );
         }
