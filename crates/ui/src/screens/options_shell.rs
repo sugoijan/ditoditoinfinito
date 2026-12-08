@@ -188,6 +188,10 @@ fn tick(
     cx: &mut Cx,
 ) -> Option<super::data::OptionsData> {
     let room = model.borrow().room.as_ref().map(|r| r.room.clone())?;
+    // The rows first: an Apply waiting for the room's answer reads a
+    // refusal while the room still holds it (the notice below takes it
+    // away), so a refusal that changed no rules ends the wait too.
+    let changed = model.borrow_mut().room.as_mut().is_some_and(|r| r.refresh());
     // Over a dialog or a chooser: nothing said or opened under it.
     if cx.is_current_screen() {
         say_refusal(env, model, cx);
@@ -209,7 +213,6 @@ fn tick(
             }
         }
     }
-    let changed = model.borrow_mut().room.as_mut().is_some_and(|r| r.refresh());
     let rows = changed.then(|| model.borrow().data());
     // Rows made before these and not taken yet are taken after them: the
     // room's next change makes them again.

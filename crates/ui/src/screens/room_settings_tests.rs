@@ -426,6 +426,153 @@ fn an_apply_over_rules_changed_meanwhile_says_so_and_shows_them() {
     assert_eq!(t.server.borrow().state().next.rules.points, PointsBias::Strong);
 }
 
+/// An online Apply refused on its answer for a reason that changes no
+/// rules (review 3, settings-core F1): said once over This room, then
+/// the bar back with the edits still held, and Back asks before they
+/// go. Here a co-host's role taken away while the Apply travels.
+#[test]
+fn an_apply_refused_on_its_answer_for_a_lost_role_keeps_the_edits() {
+    use ddi_room::ParticipantId;
+    use ddi_room::fake::Fault;
+    fresh();
+    let t = Three::new(true);
+    let eb = env();
+    let orders = Orders::default();
+    let mut hb = online_select(&eb, &t.bob, songs_of(&["Bravo One"]), &orders);
+    t.settle(400, &mut [&mut hb]);
+    open(&mut hb, &eb);
+    testing::step(&mut hb, &eb, "room.difficulty", 1);
+    let waits = Some("1 change waits · applies to the next match".to_string());
+    assert_eq!(bar(&mut hb, &eb), waits);
+    // His Apply on its way, his role taken before it lands.
+    t.server.borrow_mut().fault_uplink(ParticipantId(2), Fault::Delay(1_000));
+    testing::press(&mut hb, &eb, APPLY, 1);
+    t.server
+        .borrow_mut()
+        .authority(ddi_room::Command::SetCoHost {
+            participant: ParticipantId(2),
+            on: false,
+        })
+        .unwrap();
+    t.settle(1_500, &mut [&mut hb]);
+    t.settle(400, &mut [&mut hb]);
+    assert_eq!(
+        t.server.borrow().state().next.rules.difficulty,
+        MatchDifficulty::Normal,
+        "refused"
+    );
+    assert_eq!(top(&hb), "room-notice", "said: {:?}", hb.ui.layers());
+    hb.key("Escape", "Escape");
+    hb.run(0.5);
+    assert_eq!(top(&hb), "options");
+    assert_eq!(testing::value(&mut hb, &eb, "room.difficulty"), "Hard", "held");
+    assert_eq!(bar(&mut hb, &eb), waits, "the bar back");
+    hb.key("Escape", "Escape");
+    hb.run(0.4);
+    assert_eq!(top(&hb), super::options_shell::LEAVE_QUESTION, "Back asks");
+}
+
+/// The same for a change from a later stage refused because a stage was
+/// picked meanwhile (`Rejection::RulesLandLater`): the edits held, the
+/// bar saying where they would land now, Back asking.
+#[test]
+fn an_apply_refused_on_its_answer_because_rules_land_later_keeps_the_edits() {
+    use ddi_room::fake::Fault;
+    use ddi_room::{
+        Actor, ChartKey, Command, ContentId, ContentStatus, Loading, Millis, ParticipantId,
+        SongKey,
+    };
+    fresh();
+    let content = ContentId {
+        song: SongKey::new("song-1"),
+        chart: ChartKey::new("digest-1"),
+    };
+    let content2 = content.clone();
+    let t = Three::new(true);
+    let eb = env();
+    let orders = Orders::default();
+    let mut hb = online_select(&eb, &t.bob, songs_of(&["Bravo One"]), &orders);
+    t.settle(400, &mut [&mut hb]);
+    t.server.borrow_mut().rewrite(move |s| {
+        let rev = s.revision;
+        s.apply(
+            Actor::Member(ParticipantId(1)),
+            Some(rev),
+            &Command::Pick { content, card: None },
+            Millis(1_000),
+        )
+        .unwrap();
+        let stage = s.upcoming_stage().unwrap();
+        s.apply(
+            Actor::Authority,
+            None,
+            &Command::SetContentStatus {
+                stage,
+                status: ContentStatus::Available,
+                share: Some("share-1".into()),
+            },
+            Millis(1_000),
+        )
+        .unwrap();
+        // Readied, then backed out of: stage 1 is where a change lands.
+        let rev = s.stage(stage).unwrap().readiness_rev;
+        for (who, cmd) in [
+            (3, Command::ReportLoading { stage, readiness_rev: rev, loading: Loading::Loaded }),
+            (3, Command::SetReady { stage, readiness_rev: rev, ready: true }),
+            (1, Command::CancelStart { stage }),
+        ] {
+            let at = s.revision;
+            s.apply(Actor::Member(ParticipantId(who)), Some(at), &cmd, Millis(1_000))
+                .unwrap();
+        }
+    });
+    t.settle(400, &mut [&mut hb]);
+    open(&mut hb, &eb);
+    assert_eq!(testing::value(&mut hb, &eb, "room.dest"), "From stage 1");
+    testing::step(&mut hb, &eb, "room.boos", 1);
+    assert_eq!(
+        bar(&mut hb, &eb).as_deref(),
+        Some("1 change waits · applies from stage 1")
+    );
+    // His Apply on its way; the host picks stage 1 again before it lands.
+    t.server.borrow_mut().fault_uplink(ParticipantId(2), Fault::Delay(1_000));
+    let i = super::options_room::card_index(&eb, APPLY);
+    let last = (0..4).filter(|k| there(&hb, &format!("Option{i}.Button{k}"))).count() - 1;
+    testing::press(&mut hb, &eb, APPLY, last);
+    t.server.borrow_mut().rewrite(move |s| {
+        let at = s.revision;
+        let again = Command::Pick { content: content2, card: None };
+        s.apply(Actor::Member(ParticipantId(1)), Some(at), &again, Millis(1_000))
+            .unwrap();
+    });
+    t.settle(1_500, &mut [&mut hb]);
+    t.settle(400, &mut [&mut hb]);
+    {
+        let server = t.server.borrow();
+        let m = server.state().current.as_ref().expect("a match");
+        assert!(!m.rules_for(m.stages[0].id).boos, "refused");
+    }
+    assert_eq!(top(&hb), "room-notice", "said: {:?}", hb.ui.layers());
+    // The notice, then the stage due for him (Stay here).
+    for _ in 0..3 {
+        if top(&hb) == "options" {
+            break;
+        }
+        hb.key("Escape", "Escape");
+        hb.run(0.5);
+    }
+    assert_eq!(top(&hb), "options");
+    assert_eq!(testing::value(&mut hb, &eb, "room.boos"), "On", "held");
+    assert_eq!(
+        bar(&mut hb, &eb).as_deref(),
+        Some("1 change waits · applies from stage 2"),
+        "the bar back, where it lands now"
+    );
+    hb.key("Escape", "Escape");
+    hb.run(0.4);
+    assert_eq!(top(&hb), super::options_shell::LEAVE_QUESTION, "Back asks");
+}
+
 /// Leaving Settings with changes not applied asks first: Stay keeps them,
 /// Discard and leave throws them away.
 #[test]

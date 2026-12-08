@@ -326,12 +326,20 @@ impl RoomPart {
                 r.refusal().is_some(),
             )
         };
-        // Applied: the rows the room's once it has said them (or refused
-        // them), which may be in the very change that sent them.
+        // Applied: the rows the room's once it has said them, which may
+        // be in the very change that sent them; refused with no change of
+        // the rules (a role lost, a stage picked meanwhile), the edits
+        // held again under the bar, where they land read again.
         if self.awaiting {
-            if changed_since || refused {
+            if changed_since {
                 self.awaiting = false;
                 self.reload();
+                return true;
+            }
+            if refused {
+                self.awaiting = false;
+                self.seen = version;
+                self.from = self.room.borrow().rules_land_on();
                 return true;
             }
             if version == self.seen {
