@@ -807,6 +807,8 @@ struct Live<L> {
     /// (`None`: another's, or a preview just taken): forgotten once,
     /// as it starts drawing this one ([`FieldPreview::forget_scene`]).
     shows: Option<String>,
+    /// Its Battle stage's opponents' play, kept for its job.
+    others: crate::battle_scene::Others,
 }
 
 /// How soon after a chooser's first live chat another tile's chat begins
@@ -902,6 +904,7 @@ impl Passes {
         music: Option<Option<Rc<ChooserMusic>>>,
         (hand, host): (&mut HandDraw, Option<&dyn Fn() -> f64>),
         touch: &mut crate::touch_controls::TouchView,
+        others: &mut crate::battle_scene::Others,
         clock: Option<f64>,
         chat: impl FnOnce() -> Option<(&'c mut crate::chat_scene::SceneChat, Option<f64>)>,
     ) -> Option<bool> {
@@ -942,7 +945,7 @@ impl Passes {
             job,
             scene,
             clock,
-            &mut staged,
+            (&mut staged, others),
             chat,
         )?;
         // A still is taken whole alone (a strip takes a frame a cell):
@@ -1165,6 +1168,7 @@ impl<L: SkinLoad> Stills<L> {
                     chat: None,
                     chat_since: None,
                     shows: None,
+                    others: Default::default(),
                 });
             }
         }
@@ -1489,6 +1493,7 @@ impl<L: SkinLoad> Stills<L> {
             if live.shows.as_ref() != Some(&live.job.key) {
                 preview.forget_scene(device, encoder);
                 live.shows = Some(live.job.key.clone());
+                live.others = Default::default();
             }
             if let Some(scene) = &live.job.scene {
                 // Its chat made again where what it shows changed (its
@@ -1526,6 +1531,7 @@ impl<L: SkinLoad> Stills<L> {
                         music.clone(),
                         (&mut live.hand, host.as_deref()),
                         &mut live.touch,
+                        &mut live.others,
                         Some(clock),
                         chat,
                     )
@@ -1625,6 +1631,7 @@ impl<L: SkinLoad> Stills<L> {
                     music,
                     (&mut self.hand, host.as_deref()),
                     &mut Default::default(),
+                    &mut Default::default(),
                     None,
                     chat,
                 );
@@ -1666,7 +1673,8 @@ impl<L: SkinLoad> Stills<L> {
 /// miniatures where it has them (round PX-C, `crate::hand_scene`): whether
 /// the picture is whole, and its touch controls to draw over it where it
 /// has them (round PX-G, [`draw_touch`]); `None` while its hand is
-/// prepared (`host` the clock it prepares by; none yet, it waits).
+/// prepared (`host` the clock it prepares by; none yet, it waits). A
+/// Battle stage put in `staged`, its opponents played on `others`.
 #[allow(clippy::too_many_arguments)]
 fn draw_scene_job(
     preview: &mut FieldPreview,
@@ -1676,7 +1684,7 @@ fn draw_scene_job(
     job: &Job,
     scene: &Scene,
     clock: Option<f64>,
-    staged: &mut Option<crate::battle_scene::Staged>,
+    (staged, others): (&mut Option<crate::battle_scene::Staged>, &mut crate::battle_scene::Others),
     chat: Option<(&mut crate::chat_scene::SceneChat, &mut Painter, Option<f64>)>,
 ) -> Option<(bool, Option<TouchShown>)> {
     set_backdrop(preview, backdrops, (device, queue, encoder), job, scene, clock)?;
@@ -1767,6 +1775,7 @@ fn draw_scene_job(
                         geo,
                         span,
                         job.reduced,
+                        others,
                     );
                     renderer.set_battle_bar(st.bar);
                     let under = renderer.under_miniatures();

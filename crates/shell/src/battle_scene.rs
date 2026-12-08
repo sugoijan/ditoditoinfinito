@@ -73,6 +73,38 @@ pub(crate) fn seat_frame(mut f: Frame, mirror: bool, life: f32, combo: u32) -> F
     f
 }
 
+/// The opponents' calmer play a picture's stage steps its seats' moments
+/// on ([`stage`]): made once and kept by a live tile, whose job it is
+/// made for (its frames are the same from a kept play: each frame's
+/// moments are played from its start, `ScenePlay::moments`); a still's
+/// made for it alone.
+#[derive(Default)]
+pub struct Others {
+    made: bool,
+    play: Option<ScenePlay>,
+}
+
+thread_local! {
+    static PLAYS_MADE: std::cell::Cell<u64> = const { std::cell::Cell::new(0) };
+}
+
+/// The opponents' plays made on this thread so far (each a song and a
+/// play built): what a test counts.
+pub fn plays_made() -> u64 {
+    PLAYS_MADE.get()
+}
+
+impl Others {
+    fn play(&mut self, make: impl FnOnce() -> Option<ScenePlay>) -> Option<&mut ScenePlay> {
+        if !self.made {
+            PLAYS_MADE.set(PLAYS_MADE.get() + 1);
+            self.play = make();
+            self.made = true;
+        }
+        self.play.as_mut()
+    }
+}
+
 /// Seconds at `tick` of a scene at `bpm` (its tempo is constant).
 fn seconds(tick: i64, bpm: f64) -> f64 {
     tick as f64 / BEAT as f64 * 60.0 / bpm
@@ -93,6 +125,7 @@ pub fn stage(
     geo: &FieldGeometry,
     span: f32,
     reduced: bool,
+    others: &mut Others,
 ) -> Staged {
     let ratio = (size[1] as f32 / SCREEN_TALL).max(0.01);
     let reverse = geo.direction < 0.0;
@@ -164,41 +197,40 @@ pub fn stage(
     // Each field a moment of the calmer play of its own: a stride round
     // its loop no two seats share, every other mirrored.
     let mut minis = Vec::new();
-    if let Some(f) = &fields {
-        let others = others_scene(scene, battle);
-        if let Some(mut play) = ScenePlay::new(&others, layout, options, rules) {
-            let len = play.length();
-            let times: Vec<f64> = f
-                .slots
-                .iter()
-                .map(|s| (song + len * (0.13 + 0.618_034 * s.seat as f64)).rem_euclid(len))
-                .collect();
-            let frames = play.moments(&times);
-            for (slot, mf) in f.slots.iter().zip(frames) {
-                let Some(v) = views.get(slot.seat) else {
-                    continue;
-                };
-                let mut mf = seat_frame(mf, slot.seat % 2 == 1, v.life, v.combo);
-                mf.visible_range = f.range;
-                // Only the notes in the field's own height, faded at its
-                // ends, as a stream's field draws them (`FieldFeed::frame`).
-                let range = f.range;
-                mf.notes.retain_mut(|n| {
-                    let alpha = ddi_session::battle::feed::fade(n.y, n.y, range);
-                    n.alpha *= alpha.unwrap_or(1.0);
-                    alpha.is_some()
-                });
-                minis.push(Miniature {
-                    frame: mf,
-                    geometry: slot.field,
-                    panel: slot.panel,
-                    seat: slot.seat,
-                    combo: f.carry.combo,
-                    plain: !f.carry.skin_notes,
-                    fit_combo: f.dense,
-                    battle: v.power.map(|(power, charged)| ddi_render::BattleBar { power, charged }),
-                });
-            }
+    if let Some(f) = &fields
+        && let Some(play) = others.play(|| ScenePlay::new(&others_scene(scene, battle), layout, options, rules))
+    {
+        let len = play.length();
+        let times: Vec<f64> = f
+            .slots
+            .iter()
+            .map(|s| (song + len * (0.13 + 0.618_034 * s.seat as f64)).rem_euclid(len))
+            .collect();
+        let frames = play.moments(&times);
+        for (slot, mf) in f.slots.iter().zip(frames) {
+            let Some(v) = views.get(slot.seat) else {
+                continue;
+            };
+            let mut mf = seat_frame(mf, slot.seat % 2 == 1, v.life, v.combo);
+            mf.visible_range = f.range;
+            // Only the notes in the field's own height, faded at its
+            // ends, as a stream's field draws them (`FieldFeed::frame`).
+            let range = f.range;
+            mf.notes.retain_mut(|n| {
+                let alpha = ddi_session::battle::feed::fade(n.y, n.y, range);
+                n.alpha *= alpha.unwrap_or(1.0);
+                alpha.is_some()
+            });
+            minis.push(Miniature {
+                frame: mf,
+                geometry: slot.field,
+                panel: slot.panel,
+                seat: slot.seat,
+                combo: f.carry.combo,
+                plain: !f.carry.skin_notes,
+                fit_combo: f.dense,
+                battle: v.power.map(|(power, charged)| ddi_render::BattleBar { power, charged }),
+            });
         }
     }
     // The attacks against the player: the one on its way now, those
@@ -487,7 +519,7 @@ mod tests {
             let span = 4.0;
             let geo = FieldGeometry::new(400.0, 300.0, span, false);
             let battle = sc.battle.clone().unwrap();
-            stage(&sc, &battle, &frame, ("dance-single", PlayOptions::default(), &rules), size, &geo, span, true)
+            stage(&sc, &battle, &frame, ("dance-single", PlayOptions::default(), &rules), size, &geo, span, true, &mut Others::default())
         };
         let (play, watch) = (staged(false), staged(true));
         assert!(play.bar.is_some() && play.policy.is_some());
@@ -526,7 +558,17 @@ mod tests {
             let span = 4.0;
             let geo = FieldGeometry::new(400.0, 300.0, span, false);
             let battle = sc.battle.clone().expect("a stage");
-            let staged = stage(&sc, &battle, &frame, ("dance-single", options, &rules), [400, 300], &geo, span, false);
+            let staged = stage(
+                &sc,
+                &battle,
+                &frame,
+                ("dance-single", options, &rules),
+                [400, 300],
+                &geo,
+                span,
+                false,
+                &mut Others::default(),
+            );
             assert_eq!(staged.policy, ddi_session::battle::policy_of(i as u8), "{i}");
             let out: Vec<_> = staged.links.iter().filter(|l| l.outgoing).collect();
             let lined: Vec<_> = out.iter().filter(|l| l.line > 0.0).collect();
@@ -560,5 +602,41 @@ mod tests {
         targets.sort();
         targets.dedup();
         assert_eq!(targets.len(), 3, "{targets:?}");
+    }
+
+    /// A live tile's opponents played on one kept play draw, frame after
+    /// frame (on and round the loop, and back), exactly what a play made
+    /// afresh each frame drew (efficiency round S5B, finding 1), and it
+    /// is made once rather than a frame.
+    #[test]
+    fn a_kept_opponents_play_stages_what_a_fresh_one_did() {
+        use ddi_ui::state::settings::Settings;
+        let (settings, sc) = ddi_ui::screens::options_battle::chat(Settings::default());
+        let rules = ddi_engine::rules::presets::ddi().key();
+        let options = settings.play_options(None);
+        let mut play = ScenePlay::new(&sc, "dance-single", options, &rules).expect("a play");
+        let battle = sc.battle.clone().expect("a stage");
+        let span = 4.0;
+        let geo = FieldGeometry::new(640.0, 360.0, span, false);
+        let mut kept = Others::default();
+        let staged = |play: &mut ScenePlay, t: f64, others: &mut Others| {
+            let frame = play.step(t).frame;
+            let st = stage(&sc, &battle, &frame, ("dance-single", options, &rules), [640, 360], &geo, span, false, others);
+            format!("{:?}", st.minis)
+        };
+        let len = play.length();
+        let times: Vec<f64> = (0..90).map(|k| (k as f64 / 30.0).rem_euclid(len)).chain([0.5, 0.1]).collect();
+        let (mut fresh_made, before) = (0, plays_made());
+        for &t in &times {
+            let a = staged(&mut play, t, &mut kept);
+            let made = plays_made();
+            let b = staged(&mut play, t, &mut Others::default());
+            fresh_made += plays_made() - made;
+            assert_eq!(a, b, "at {t}");
+        }
+        let kept_made = plays_made() - before - fresh_made;
+        println!("opponents' plays made over {} frames: {fresh_made} afresh, {kept_made} kept", times.len());
+        assert_eq!(kept_made, 1);
+        assert_eq!(fresh_made, times.len() as u64);
     }
 }

@@ -252,3 +252,27 @@ fn a_live_chat_tiles_frames_keep_its_layer() {
     println!("chat layers made over {FRAMES} live frames: {made}");
     assert_eq!(made, 0, "the layer made again as the tile went on");
 }
+
+/// A live Battle tile (Twitch chat in rooms' stage) keeps its opponents'
+/// play (efficiency round S5B, finding 1): made once as it starts, not
+/// again for each of its frames (before, one a frame).
+#[test]
+fn a_live_battle_tiles_frames_keep_its_opponents_play() {
+    common::indexes();
+    let Some(adapter) = common::gpu::adapter_or_skip() else {
+        return;
+    };
+    let (device, queue) = gpu::device(&adapter).unwrap();
+    ddi_shell::picture_emotes::install(Box::new(ddi_desktop::chat::PictureIo::default()));
+    let mut rig = Rig::new();
+    rig.draw(&device, &queue, vec![chat_still("es/live-stage", [640, 360], true)]);
+    let before = ddi_shell::battle_scene::plays_made();
+    const FRAMES: usize = 30;
+    for k in 1..=FRAMES {
+        rig.clock.set(k as f64 / 60.0);
+        rig.frame(&device, &queue);
+    }
+    let made = ddi_shell::battle_scene::plays_made() - before;
+    println!("opponents' plays made over {FRAMES} live frames: {made}");
+    assert_eq!(made, 0, "the play made again as the tile went on");
+}
