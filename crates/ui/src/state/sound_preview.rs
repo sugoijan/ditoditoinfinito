@@ -528,7 +528,10 @@ impl Samples {
 
 /// An outline being read, then whole.
 struct Outline {
-    samples: Samples,
+    /// What it is read from, let go once whole.
+    samples: Option<Samples>,
+    /// The samples' fingerprint ([`print`]): a line said again known.
+    print: u64,
     rate: f64,
     /// The hops read so far, and the loudest each band was at them.
     next: usize,
@@ -586,7 +589,7 @@ fn keep(sound: Sound, samples: Samples, rate: f64) {
         if let Some((_, kept)) = o.iter_mut().find(|(s, _)| *s == sound) {
             // The same sound: kept as it is. A line another preview says
             // instead: read again.
-            let same = kept.rate == rate && kept.samples.get() == samples.get();
+            let same = kept.rate == rate && kept.print == print(samples.get());
             if same || sound != Sound::Line {
                 return;
             }
@@ -597,9 +600,19 @@ fn keep(sound: Sound, samples: Samples, rate: f64) {
     });
 }
 
+/// A fingerprint of `samples` (FNV-1a over their bits and their count).
+fn print(samples: &[f32]) -> u64 {
+    let mut h = 0xcbf2_9ce4_8422_2325u64 ^ samples.len() as u64;
+    for v in samples {
+        h = (h ^ u64::from(v.to_bits())).wrapping_mul(0x0100_0000_01b3);
+    }
+    h
+}
+
 fn fresh(samples: Samples, rate: f64) -> Outline {
     Outline {
-        samples,
+        print: print(samples.get()),
+        samples: Some(samples),
         rate,
         next: 0,
         most: [0.0; BANDS],
@@ -617,7 +630,7 @@ pub fn outline(sound: &Sound) -> Option<[f32; BANDS]> {
         if kept.whole {
             return Some(kept.most);
         }
-        let samples = kept.samples.clone();
+        let samples = kept.samples.clone()?;
         let samples = samples.get();
         let hops = ((samples.len() as f64 / kept.rate) / OUTLINE_HOP).ceil().max(1.0) as usize;
         OUTLINE_TRANSFORM.with_borrow_mut(|t| {
@@ -637,6 +650,10 @@ pub fn outline(sound: &Sound) -> Option<[f32; BANDS]> {
             kept.whole = end == hops;
             Some(())
         })?;
+        if kept.whole {
+            // Its numbers kept, never the samples (a scene's whole waves).
+            kept.samples = None;
+        }
         kept.whole.then_some(kept.most)
     })
 }
@@ -989,6 +1006,44 @@ mod tests {
         assert_eq!(outline(&events), Some(most));
         // A sound nobody made: none.
         assert_eq!(outline_now(&Sound::Line), None);
+        forget_outlines();
+    }
+
+    /// An outline once whole keeps its numbers, never the samples it was
+    /// read from (review 3, settings-sound-motion F4: every scene's waves
+    /// kept for the session); a line said differently is still read again.
+    #[test]
+    fn a_whole_outline_lets_its_samples_go() {
+        forget_outlines();
+        let waves = tones(4.0, 440.0, 0.5);
+        made(&scene_of(4.0), &waves);
+        assert!(Rc::strong_count(&waves) > 1, "kept while read");
+        let music = outline_now(&Sound::music_of(&scene_of(4.0))).unwrap();
+        let clap = outline_now(&Sound::Part(Part::Clap)).unwrap();
+        assert_eq!(Rc::strong_count(&waves), 1, "let go once whole");
+        // The same again: kept as they were, nothing held.
+        made(&scene_of(4.0), &waves);
+        assert_eq!(outline(&Sound::music_of(&scene_of(4.0))), Some(music));
+        assert_eq!(outline(&Sound::Part(Part::Clap)), Some(clap));
+        assert_eq!(Rc::strong_count(&waves), 1);
+        // A line: one said, then another, read again; the first again
+        // the same as it was.
+        let line = |hz: f64| {
+            let mut w = Waves::new(4.0);
+            let s: Vec<f32> = (0..48_000).map(|i| 0.5 * (std::f64::consts::TAU * hz * i as f64 / 48_000.0).sin() as f32).collect();
+            w.add(Track::Voice, 1.0, &s, 1, 48_000.0, 1.0);
+            Rc::new(w)
+        };
+        let voice = Scene { cues: vec![Cue { at: 1.0, part: Part::Line }], music: false, ..scene_of(4.0) };
+        let (low, high) = (line(300.0), line(3000.0));
+        made(&voice, &low);
+        let first = outline_now(&Sound::Line).unwrap();
+        made(&voice, &high);
+        let second = outline_now(&Sound::Line).unwrap();
+        assert_ne!(first, second, "another line read again");
+        made(&voice, &high);
+        assert_eq!(outline(&Sound::Line), Some(second), "the same line kept");
+        assert_eq!((Rc::strong_count(&low), Rc::strong_count(&high)), (1, 1));
         forget_outlines();
     }
 
