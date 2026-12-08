@@ -106,12 +106,13 @@ impl FieldPreview {
         let size = size.map(|v| v.clamp(1, limit));
         self.target.ensure(device, "ddi-field-preview", size, FORMAT);
         let (layout, play, rules) = self.options.demo_key();
-        let key = (layout.to_string(), play, rules.clone());
+        // (Its key made only for a new play, never a frame.)
         let fresh = self
             .scene
             .as_ref()
-            .is_none_or(|r| r.scene != *scene || r.key != key);
+            .is_none_or(|r| r.scene != *scene || (r.key.0.as_str(), r.key.1, &r.key.2) != (layout, play, rules));
         if fresh {
+            let key = (layout.to_string(), play, rules.clone());
             let Some(play) = ScenePlay::new(scene, layout, play, rules) else {
                 return true;
             };
@@ -232,8 +233,8 @@ impl FieldPreview {
         step: &DemoFrame,
         scene: &Scene,
     ) {
-        // (A copy: the sky below is drawn by `self`.)
-        let o = &self.options.clone();
+        // (Each option read before the sky below is drawn by `self`.)
+        let o = &self.options;
         let reverse = o.play.scroll.reverse;
         let ghost = self
             .scene
@@ -254,12 +255,12 @@ impl FieldPreview {
                 opts.place = o.place;
                 opts.receptor_floor = self.scene_floor;
                 opts.background = o.background;
+                opts.frame_aspect = o.frame_aspect;
+                opts.field_filter = o.field_filter;
                 opts.backdrop = match self.scene_backdrop {
                     Some(b) => b,
                     None => Backdrop::image(self.sky(device, queue, encoder, [w, h])),
                 };
-                opts.frame_aspect = o.frame_aspect;
-                opts.field_filter = o.field_filter;
                 // A stage watched (round PX-I): the fields' grid alone, no
                 // field of the player's own and no HUD, as a spectator's.
                 opts.no_field = scene.battle.as_ref().is_some_and(|b| b.watched);
@@ -278,11 +279,11 @@ impl FieldPreview {
                 let over = o.background > 0.0;
                 opts.background = o.background;
                 if over {
+                    opts.field_filter = o.field_filter;
                     opts.backdrop = match self.scene_backdrop {
                         Some(b) => b,
                         None => Backdrop::image(self.sky(device, queue, encoder, [w, h])),
                     };
-                    opts.field_filter = o.field_filter;
                 }
                 opts.preview = Some(Preview {
                     geometry: geometry(

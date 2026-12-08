@@ -1694,18 +1694,22 @@ fn draw_scene_job(
         );
     }
     let layout = scene.layout.clone().unwrap_or_else(|| job.options.layout.clone());
+    // The scene's layout, made at most once a frame, where it is needed.
+    let built = std::cell::OnceCell::new();
+    let built = || built.get_or_init(|| Layout::builtin(&layout)).as_ref();
     // The touch controls placed as a play places them, the receptors'
     // row above them where the play's would be (round PX-G): found from
     // the field as play places it, this frame's floor (none without
     // them).
     let mut floor = None;
     let touch = job.touch.and_then(|choice| {
-        let layout = Layout::builtin(&layout)?;
+        let layout = built()?;
         let size = job.size.map(|v| v as f32);
         let geo = preview.scene_geometry_over(scene, size, None);
-        let (controls, ratio) = crate::touch_controls::scene_controls(&layout, choice, size, &geo)?;
-        floor = crate::play_view::receptor_floor(&controls, &layout, job.options.play.scroll.reverse, size, ratio);
-        Some((controls, ratio, layout))
+        let (controls, ratio) = crate::touch_controls::scene_controls(layout, choice, size, &geo)?;
+        floor = crate::play_view::receptor_floor(&controls, layout, job.options.play.scroll.reverse, size, ratio);
+        let glyphs: Vec<_> = layout.lanes.iter().map(|l| l.glyph.clone()).collect();
+        Some((controls, ratio, glyphs))
     });
     preview.set_scene_floor(floor);
     let hand = match job.hand {
@@ -1720,7 +1724,7 @@ fn draw_scene_job(
         return Some((preview.draw_scene(device, queue, encoder, job.size, scene, clock), None));
     }
     let play_key = (job.options.layout.clone(), job.options.play, job.options.rules.clone());
-    let span = Layout::builtin(&layout).map_or(4.0, |l| ddi_render::scene::field_span(&l));
+    let span = built().map_or(4.0, ddi_render::scene::field_span);
     let reverse = job.options.play.scroll.reverse;
     let at = clock.map_or_else(|| scene.moment_seconds(), |c| scene.looped(c));
     let size = job.size;
@@ -1768,7 +1772,8 @@ fn draw_scene_job(
                     let under = renderer.under_miniatures();
                     under.clear();
                     crate::attack_links::draw_behind(under, &st.links, (size[1] as f32 / 720.0).max(0.01));
-                    renderer.set_miniatures(st.minis.clone());
+                    let mut st = st;
+                    renderer.set_miniatures(std::mem::take(&mut st.minis));
                     *staged = Some(st);
                 }
                 None => renderer.set_miniatures(crate::hand_scene::miniatures(
@@ -1778,10 +1783,10 @@ fn draw_scene_job(
             held = frame.receptors.iter().map(|r| r.pressed).collect();
         },
     );
-    let touch = touch.map(|(controls, ratio, layout)| TouchShown {
+    let touch = touch.map(|(controls, ratio, glyphs)| TouchShown {
         controls,
         ratio,
-        glyphs: layout.lanes.iter().map(|l| l.glyph.clone()).collect(),
+        glyphs,
         held,
     });
     Some((whole, touch))
