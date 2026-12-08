@@ -68,6 +68,17 @@ pub enum SystemMotion {
     Known(bool),
 }
 
+impl From<Option<bool>> for SystemMotion {
+    /// What the shell read of the system: whether it asks for less motion,
+    /// `None` where it cannot ask.
+    fn from(read: Option<bool>) -> SystemMotion {
+        match read {
+            Some(reduce) => SystemMotion::Known(reduce),
+            None => SystemMotion::Unknown,
+        }
+    }
+}
+
 impl SystemMotion {
     /// Whether "As the system" reduces motion now.
     pub fn reduces(self) -> bool {

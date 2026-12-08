@@ -3208,11 +3208,7 @@ fn system_motion_from(
 
 /// What Settings' As the system says of the system now (as last read).
 pub fn system_motion() -> ddi_ui::screens::options_model::SystemMotion {
-    use ddi_ui::screens::options_model::SystemMotion;
-    match ddi_ui::state::settings::system_motion() {
-        Some(reduce) => SystemMotion::Known(reduce),
-        None => SystemMotion::Unknown,
-    }
+    ddi_ui::state::settings::system_motion().into()
 }
 
 /// The theme's look, its environment (motion reduced as the settings
