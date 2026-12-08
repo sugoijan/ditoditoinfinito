@@ -23,7 +23,7 @@ use std::time::{Duration, SystemTime};
 
 use ddi_chat::cache::{Fetch, Via};
 use ddi_chat::global::SetRead;
-use ddi_chat::picture::{Index, NOTO, SAMPLES};
+use ddi_chat::picture::{Index, SAMPLES};
 use ddi_shell::picture_emotes::{Back, Io, Setup};
 
 /// How long a provider's answer kept in the cache folder is used.
@@ -189,33 +189,27 @@ impl Io for PictureIo {
 /// The bundled emotes' index from the folders under `dir`, read in place
 /// (as `xtask gen-emotes` makes the web's); none without them.
 pub fn index_of(dir: &Path) -> Option<Index> {
-    let names = |sub: &str| -> Vec<String> {
+    let list = |sub: &str| -> Result<Vec<String>, std::convert::Infallible> {
         let Ok(entries) = std::fs::read_dir(dir.join(sub)) else {
-            return Vec::new();
+            return Ok(Vec::new());
         };
-        let mut out: Vec<String> = entries
+        Ok(entries
             .flatten()
             .filter(|e| e.file_type().is_ok_and(|t| t.is_file()))
             .map(|e| e.file_name().to_string_lossy().into_owned())
-            .filter(|n| ddi_chat::picture::listed(n))
-            .collect();
-        out.sort();
-        out
+            .collect())
+    };
+    // A sample too large to decode read as nothing (skipped by the index
+    // with why), one that cannot be read left out.
+    let read = |n: &str| -> Result<Option<Vec<u8>>, std::convert::Infallible> {
+        let path = dir.join(SAMPLES).join(n);
+        let small = std::fs::metadata(&path).is_ok_and(|m| m.len() <= ddi_chat::anim::MOST_BYTES as u64);
+        Ok(if small { std::fs::read(&path).ok() } else { Some(Vec::new()) })
     };
     if !dir.is_dir() {
         return None;
     }
-    let samples: Vec<(String, Vec<u8>)> = names(SAMPLES)
-        .into_iter()
-        .take(ddi_chat::picture::SAMPLES_MOST * 2)
-        .filter_map(|n| {
-            let path = dir.join(SAMPLES).join(&n);
-            let small = std::fs::metadata(&path).is_ok_and(|m| m.len() <= ddi_chat::anim::MOST_BYTES as u64);
-            let bytes = if small { std::fs::read(&path).ok()? } else { Vec::new() };
-            Some((n, bytes))
-        })
-        .collect();
-    let (index, skipped) = Index::from_files(&samples, &names(NOTO));
+    let Ok((index, skipped)) = Index::from_folders(list, read, ddi_chat::picture::SAMPLES_MOST * 2);
     for s in skipped {
         eprintln!("picture emotes: {}: {}", s.file, s.why);
     }

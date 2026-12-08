@@ -129,6 +129,33 @@ pub fn emoji_file(grapheme: &str) -> String {
 }
 
 impl Index {
+    /// The index of the bundled emotes' folders, as the game reads them
+    /// in place and `xtask gen-emotes` writes them for the web: the files
+    /// of [`SAMPLES`] and [`NOTO`] (`list` gives a folder's file names)
+    /// that are [`listed`], by name; the first `most` samples read
+    /// (`read` gives a sample's bytes, or none to leave it out), then
+    /// [`Index::from_files`]. Each reader keeps its own limits and its
+    /// own way with a folder that cannot be read; the crate reads nothing
+    /// itself.
+    pub fn from_folders<E>(
+        mut list: impl FnMut(&str) -> Result<Vec<String>, E>,
+        mut read: impl FnMut(&str) -> Result<Option<Vec<u8>>, E>,
+        most: usize,
+    ) -> Result<(Index, Vec<Skipped>), E> {
+        let mut names = |sub: &str| -> Result<Vec<String>, E> {
+            let mut out: Vec<String> = list(sub)?.into_iter().filter(|n| listed(n)).collect();
+            out.sort();
+            Ok(out)
+        };
+        let mut samples = Vec::new();
+        for n in names(SAMPLES)?.into_iter().take(most) {
+            if let Some(bytes) = read(&n)? {
+                samples.push((n, bytes));
+            }
+        }
+        Ok(Index::from_files(&samples, &names(NOTO)?))
+    }
+
     /// The index of the folders' files: `samples` (file name and bytes,
     /// each read before it is taken: an image the decoder refuses is
     /// skipped, as is a name that is no word or a word taken), at most

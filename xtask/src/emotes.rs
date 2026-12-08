@@ -20,14 +20,16 @@ use std::fs;
 use std::path::Path;
 
 use anyhow::{Context, Result};
-use ddi_chat::picture::{Index, NOTO, SAMPLES};
+use ddi_chat::picture::{Index, SAMPLES};
 
 use crate::repo_root;
 
 /// The index of the folders under `dir` (`assets/emotes/`), and what was
 /// skipped and why.
 pub(crate) fn index_of(dir: &Path) -> Result<(Index, Vec<ddi_chat::picture::Skipped>)> {
-    let names = |sub: &str| -> Result<Vec<String>> {
+    // Its notes and records are not emotes (`Index::from_folders` keeps
+    // the images alone).
+    let list = |sub: &str| -> Result<Vec<String>> {
         let path = dir.join(sub);
         if !path.is_dir() {
             return Ok(Vec::new());
@@ -35,23 +37,14 @@ pub(crate) fn index_of(dir: &Path) -> Result<(Index, Vec<ddi_chat::picture::Skip
         let mut out = Vec::new();
         for e in fs::read_dir(&path).with_context(|| path.display().to_string())? {
             let e = e?;
-            let name = e.file_name().to_string_lossy().into_owned();
-            // Its notes and records are not emotes.
-            if e.file_type()?.is_file() && ddi_chat::picture::listed(&name) {
-                out.push(name);
+            if e.file_type()?.is_file() {
+                out.push(e.file_name().to_string_lossy().into_owned());
             }
         }
-        out.sort();
         Ok(out)
     };
-    let samples = names(SAMPLES)?
-        .into_iter()
-        .map(|n| {
-            let bytes = fs::read(dir.join(SAMPLES).join(&n))?;
-            Ok((n, bytes))
-        })
-        .collect::<Result<Vec<_>>>()?;
-    Ok(Index::from_files(&samples, &names(NOTO)?))
+    let read = |n: &str| -> Result<Option<Vec<u8>>> { Ok(Some(fs::read(dir.join(SAMPLES).join(n))?)) };
+    Index::from_folders(list, read, usize::MAX)
 }
 
 /// The chat's emoji table from the file names in `dir`
