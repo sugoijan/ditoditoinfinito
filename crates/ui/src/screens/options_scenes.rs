@@ -43,7 +43,7 @@
 //! Limit jumps' tiles are (`super::options_choosers`).
 
 use ddi_engine::demo::scene::{
-    BEAT as B, Framing, Scene, SceneBackdrop, SceneHand, SceneKind, SceneNote, ScenePress, SceneSound,
+    BEAT as B, Framing, Scene, SceneBackdrop, SceneHand, SceneKind, SceneNote, ScenePress,
 };
 use ddi_engine::transform::Turn;
 
@@ -949,33 +949,14 @@ fn mine_sound_scene() -> Scene {
     sc
 }
 
-/// When row `id`'s scene for its value `i` makes its sounds, seconds into
-/// its loop: the assist clap's rows where the value turns it on, the mine
-/// sound where it does (a later round plays them in step with the
-/// picture; nothing here is heard).
-pub fn sounds(model: &OptionsModel, id: &str, i: usize) -> Vec<(f64, SceneSound)> {
-    let s = model.preview_settings_with(id, i);
-    let sound = sound_of(id);
-    let heard = match sound {
-        SceneSound::Clap => s.assist_clap,
-        SceneSound::Mine => s.mine_sound,
-    };
-    if !heard {
-        return Vec::new();
-    }
-    scene_sounds(id, s).into_iter().map(|t| (t, sound)).collect()
-}
-
-/// Which sound row `id`'s scene makes.
-fn sound_of(id: &str) -> SceneSound {
-    if id == "mine_sound" { SceneSound::Mine } else { SceneSound::Clap }
-}
-
 /// When row `id`'s scene played in `settings` makes its row's sound
 /// (the clap's on Assist clap's, the mine sound's on Mine sound's),
 /// seconds into its loop, whatever the settings say of the sound (the
 /// sounds of the tiles, `super::options_sounds`).
 pub fn scene_sounds(id: &str, settings: Settings) -> Vec<f64> {
+    let Some(wanted) = super::options_sounds::sound_of(id) else {
+        return Vec::new();
+    };
     let Some((s, scene)) = scene_of(id, settings) else {
         return Vec::new();
     };
@@ -984,7 +965,6 @@ pub fn scene_sounds(id: &str, settings: Settings) -> Vec<f64> {
     let Some(play) = ddi_engine::demo::scene::ScenePlay::new(&scene, &layout, s.play_options(None), &rules) else {
         return Vec::new();
     };
-    let wanted = sound_of(id);
     play.sounds()
         .into_iter()
         .filter(|(_, sound)| *sound == wanted)
@@ -1207,20 +1187,17 @@ mod tests {
         }
     }
 
-    /// Where the scenes' sounds fall: the clap on each row only where the
-    /// assist clap is On, the mine sound only where it is On, once (the
-    /// mine stepped on).
+    /// Where the scenes' sounds fall: the clap on each row of Assist
+    /// clap's scene, the mine sound once in Mine sound's (the mine stepped
+    /// on), none for a row that plays no sound.
     #[test]
     fn a_scene_says_when_its_sounds_fall() {
-        let m = model(Settings::default());
-        assert!(sounds(&m, "assist_clap", 0).is_empty());
-        let claps = sounds(&m, "assist_clap", 1);
-        assert!(claps.len() >= 4 && claps.iter().all(|s| s.1 == SceneSound::Clap), "{claps:?}");
-        assert!(claps.windows(2).all(|w| w[0].0 < w[1].0));
-        assert!(sounds(&m, "mine_sound", 0).is_empty());
-        let mines = sounds(&m, "mine_sound", 1);
+        let claps = scene_sounds("assist_clap", Settings::default());
+        assert!(claps.len() >= 4, "{claps:?}");
+        assert!(claps.windows(2).all(|w| w[0] < w[1]));
+        let mines = scene_sounds("mine_sound", Settings::default());
         assert_eq!(mines.len(), 1, "{mines:?}");
-        assert_eq!(mines[0].1, SceneSound::Mine);
+        assert!(scene_sounds("reverse", Settings::default()).is_empty());
     }
 
     /// Receptor snap: at the strip's middle frame the note is on its

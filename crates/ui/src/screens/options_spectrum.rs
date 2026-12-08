@@ -29,6 +29,7 @@ use std::rc::Rc;
 
 use ddi_actor::curve::Style;
 use ddi_actor::{Actor, GraphFill};
+use ddi_engine::demo::scene::SceneSound;
 
 use super::Env;
 use super::frame;
@@ -250,10 +251,11 @@ pub const STRIP: f32 = 0.2;
 pub fn strip(id: &str, on: bool, volume: f32) -> super::chooser::DrawFn {
     let value = usize::from(on);
     let name = super::options_sounds::scene_name(id, value);
-    let (kind, part) = match (on, id) {
+    let sound = super::options_sounds::sound_of(id).unwrap_or(SceneSound::Clap);
+    let (kind, part) = match (on, sound) {
         (false, _) => (Still::Silent, None),
-        (true, "mine_sound") => (Still::Mine, Some(preview::Part::Mine)),
-        (true, _) => (Still::Clap, Some(preview::Part::Clap)),
+        (true, SceneSound::Mine) => (Still::Mine, Some(preview::Part::Mine)),
+        (true, SceneSound::Clap) => (Still::Clap, Some(preview::Part::Clap)),
     };
     let music = super::options_sounds::tile_scene(id, value).map(|s| Sound::music_of(&s));
     let event = part.map(Sound::Part);

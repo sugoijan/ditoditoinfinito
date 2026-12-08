@@ -30,6 +30,8 @@
 use std::cell::RefCell;
 use std::collections::HashMap;
 
+use ddi_engine::demo::scene::SceneSound;
+
 use super::options_model::OptionsModel;
 use crate::state::settings::Settings;
 use crate::state::sound_preview::{Cue, Part, Scene};
@@ -44,24 +46,28 @@ pub const SAMPLE_BPM: f64 = 122.0;
 /// music, which loop at a bar line).
 pub const LOOPS: usize = 4;
 
-/// A row's scene for each of its values (`None`: that value's tile plays
-/// nothing).
-type TileScene = fn(usize) -> Option<Scene>;
-
-/// The rows whose tiles play a scene, by id.
-const TILES: &[(&str, TileScene)] = &[
-    ("assist_clap", |v| scene_tile("assist_clap", v)),
-    ("mine_sound", |v| scene_tile("mine_sound", v)),
+/// The rows whose tiles play a scene, by id: the game's sound its scene
+/// makes where the row is On (the clap on its rows, the mine sound on its
+/// mine) and the names of its Off and On tiles' scenes.
+const TILES: &[(&str, SceneSound, [&str; 2])] = &[
+    ("assist_clap", SceneSound::Clap, ["assist_clap.off", "assist_clap.on"]),
+    ("mine_sound", SceneSound::Mine, ["mine_sound.off", "mine_sound.on"]),
 ];
+
+/// The sound row `id`'s tiles play, where they play a scene.
+pub fn sound_of(id: &str) -> Option<SceneSound> {
+    TILES.iter().find(|(k, ..)| *k == id).map(|&(_, sound, _)| sound)
+}
 
 /// Whether any tile of row `id` plays a scene.
 pub fn has_scenes(id: &str) -> bool {
-    TILES.iter().any(|(k, _)| *k == id)
+    sound_of(id).is_some()
 }
 
 /// The scene of row `id`'s tile for `value`, where it plays one.
 pub fn tile_scene(id: &str, value: usize) -> Option<Scene> {
-    TILES.iter().find(|(k, _)| *k == id).and_then(|(_, f)| f(value))
+    sound_of(id)?;
+    scene_tile(id, value)
 }
 
 /// An announcer's parameter's tiles' scenes' names, one a value (a
@@ -110,13 +116,10 @@ pub fn scene_for(model: &OptionsModel, id: &str, value: usize) -> Option<Scene> 
 /// The name of row `id`'s tile's scene for `value` (what is heard says
 /// it: a tile's strip moves only while its own is heard).
 pub fn scene_name(id: &str, value: usize) -> &'static str {
-    match (id, value) {
-        ("assist_clap", 0) => "assist_clap.off",
-        ("assist_clap", _) => "assist_clap.on",
-        ("mine_sound", 0) => "mine_sound.off",
-        ("mine_sound", _) => "mine_sound.on",
-        _ => "tile",
-    }
+    TILES
+        .iter()
+        .find(|(k, ..)| *k == id)
+        .map_or("tile", |(_, _, names)| names[usize::from(value != 0)])
 }
 
 /// The live tiles' clock of a chooser of row `id` that plays its tiles'
@@ -152,6 +155,7 @@ fn scene_tile(id: &str, value: usize) -> Option<Scene> {
 }
 
 fn make(id: &str, value: usize) -> Option<Scene> {
+    let part = part_of(sound_of(id)?);
     // The scene as the tiles draw it, its sounds with the row On.
     let on = Settings {
         assist_clap: true,
@@ -167,7 +171,6 @@ fn make(id: &str, value: usize) -> Option<Scene> {
     // into a bar as the moment is into the scene's.
     let beat = picture.moment as f64 / ddi_chart::TICKS_PER_BEAT as f64;
     let music_from = (beat.rem_euclid(4.0) - 4.0) * 60.0 / picture.bpm;
-    let part = if id == "mine_sound" { Part::Mine } else { Part::Clap };
     let mut cues: Vec<Cue> = if value == 0 {
         Vec::new()
     } else {
@@ -191,6 +194,14 @@ fn make(id: &str, value: usize) -> Option<Scene> {
         cues,
         voice: None,
     })
+}
+
+/// The part of a scene's sound that plays `sound`.
+fn part_of(sound: SceneSound) -> Part {
+    match sound {
+        SceneSound::Clap => Part::Clap,
+        SceneSound::Mine => Part::Mine,
+    }
 }
 
 #[cfg(test)]
