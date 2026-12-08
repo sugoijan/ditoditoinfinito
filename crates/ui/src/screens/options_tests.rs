@@ -3900,6 +3900,57 @@ fn a_chooser_plays_the_focused_tiles_sound_and_stops_it() {
     }
 }
 
+/// A chooser that stays open after a pick (two strips) and has a sound:
+/// a tile picked by a finger's tap is heard, the tap moving the focus
+/// (and its sound) there before it picks (review 3, settings-sound-motion
+/// F8, which holds); Enter on the tile already heard starts nothing again.
+#[test]
+fn a_stays_open_choosers_pick_by_tap_sounds_the_tile_picked() {
+    use super::chooser::{Area, ChooserDialog, Host};
+    storage::install(Rc::new(MemoryStore::default()));
+    let model = OptionsModel::new(Settings::default(), World::default());
+    let fold: FoldFn = Rc::new(|s: &str| s.to_string());
+    let env = Env::new(Rc::new(Plain), fold);
+    let Some(super::options_choosers::Entry::Tiles(spec)) = super::options_choosers::entry(&model, "bg_brightness")
+    else {
+        panic!("its chooser");
+    };
+    assert!(super::chooser::stays_open(&spec));
+    let log: Rc<RefCell<Vec<String>>> = Rc::default();
+    let l = log.clone();
+    let host = Host {
+        pick: Rc::new(|_, _, _| {}),
+        respec: Rc::new(|| None),
+        sound: Some(Rc::new(move |tile: Option<(&str, usize)>, _: &mut Cx| {
+            l.borrow_mut().push(match tile {
+                Some((row, value)) => format!("{row} {value}"),
+                None => "stop".into(),
+            });
+        })),
+    };
+    let area = Area {
+        screen: [1280.0, 720.0],
+        zoom: 1.0,
+        panel: [32.0, 80.0, 1216.0, 592.0],
+        upright: false,
+    };
+    let mut h = Harness::new(DESIGN, [1280.0, 720.0], 1.0, TextMode::Mirror);
+    h.push(ChooserDialog::new(env.clone(), spec.clone(), area, host));
+    h.run(0.2);
+    let focus = env.state.borrow().chooser.as_ref().expect("its state").focus;
+    // A tile of the other strip, never the focused one.
+    let other = spec.tiles.iter().rposition(|t| t.group != spec.tiles[focus].group).unwrap();
+    let (row, value) = (spec.groups[spec.tiles[other].group].id.clone(), spec.tiles[other].value);
+    log.borrow_mut().clear();
+    h.tap(PointerKind::Touch, &format!("Tile{other}"));
+    h.run(0.2);
+    assert_eq!(env.state.borrow().chooser.as_ref().expect("still open").focus, other);
+    assert_eq!(*log.borrow(), [format!("{row} {value}")], "the tile picked heard");
+    h.key("Enter", "Enter");
+    h.run(0.2);
+    assert_eq!(*log.borrow(), [format!("{row} {value}")], "nothing new: it is heard");
+}
+
 /// An offset's dial has no picture: the number, its sentence (which way,
 /// by how much) and its track (round ST4); a tap on the track sets the
 /// value under it, a tap on a stop's name that stop.

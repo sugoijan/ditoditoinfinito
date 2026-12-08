@@ -849,7 +849,9 @@ pub enum Level {
 #[derive(Copy, Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub enum ReducedMotion {
     /// As the system's setting (the web's `prefers-reduced-motion`;
-    /// desktop has none and moves).
+    /// desktop's asked of the system, `read_system_motion`: macOS's Reduce
+    /// motion, Windows' Animation effects; where it cannot tell, Linux, it
+    /// moves).
     #[default]
     Auto,
     On,
