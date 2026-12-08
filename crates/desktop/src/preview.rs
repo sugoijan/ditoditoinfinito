@@ -250,10 +250,7 @@ impl Player {
         song: Option<PreviewSong>,
         line: Option<(crate::library::announcers::DiskAnnouncer, LineAsk)>,
     ) -> bool {
-        if let Some(mut m) = self.mix.take() {
-            m.stop(&mut self.audio);
-            self.mixed.append(&mut m.mix.given);
-        }
+        self.end_mix();
         let Some(scene) = scene else {
             return false;
         };
@@ -358,16 +355,20 @@ impl Player {
         self.staged = staged;
     }
 
-    /// What a play opening stops: the preview, what is said, and a dial's
-    /// or a chooser's preview (its loops never scheduled again after the
-    /// sounds are stopped).
+    /// What a play opening stops: the preview, a dial's or a chooser's
+    /// preview ([`Player::pause`]) and what is said.
     pub fn hush(&mut self) {
         self.pause();
+        self.audio.stop_all();
+    }
+
+    /// A dial's or a chooser's preview playing ends: its sounds stopped,
+    /// its loops never scheduled again, its record kept.
+    fn end_mix(&mut self) {
         if let Some(mut m) = self.mix.take() {
             m.stop(&mut self.audio);
             self.mixed.append(&mut m.mix.given);
         }
-        self.audio.stop_all();
     }
 
     /// Song select's `line` (`UiRequest::Announce`), where the announcer
@@ -494,12 +495,15 @@ impl Player {
         }
     }
 
-    /// A play starts: what plays stops, until [`Player::resume`].
+    /// A play starts: what plays stops, until [`Player::resume`]; a
+    /// dial's or a chooser's preview ends (whenever a play starts, by any
+    /// route, nothing of a preview sounds).
     pub fn pause(&mut self) {
         self.stop();
         self.paused = true;
         self.job = None;
         self.settle = None;
+        self.end_mix();
     }
 
     /// Whether a play paused the preview (and nothing resumed it yet).
@@ -1007,6 +1011,43 @@ mod tests {
             p.tick();
         }
         assert_eq!(p.given().len(), given, "{:?}", p.given());
+    }
+
+    /// A play starting by any route (`pause`: song select hidden, the
+    /// start menu's choice, a play's mode) ends a dial's or a chooser's
+    /// preview as a hush does: nothing scheduled after, nothing again.
+    #[test]
+    fn a_pause_ends_a_dials_preview_too() {
+        use ddi_ui::state::sound_preview::{Levels, mix};
+        let mut p = Player::with(Audio::silent(0.8), PreviewSong::bundled);
+        let levels = Levels {
+            volume: 0.5,
+            voice: 0.25,
+        };
+        assert!(p.preview(
+            Some(mix()),
+            levels,
+            PreviewSong::bundled("sweeteners"),
+            None
+        ));
+        let until = Instant::now() + Duration::from_secs(30);
+        while p.heard().is_none() && Instant::now() < until {
+            p.tick();
+            std::thread::sleep(Duration::from_millis(5));
+        }
+        assert!(p.heard().is_some(), "heard once in");
+        p.pause();
+        assert!(
+            p.heard().is_none(),
+            "the preview ended with the play's start"
+        );
+        assert_eq!(p.given().last().map(String::as_str), Some("stopped"));
+        let given = p.given().len();
+        for _ in 0..20 {
+            p.tick();
+        }
+        assert_eq!(p.given().len(), given, "{:?}", p.given());
+        assert!(p.mix.is_none());
     }
 
     /// A dial's preview asked while the device is still being opened
