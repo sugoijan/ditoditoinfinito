@@ -29,14 +29,14 @@ use ddi_l10n::msg::room as rm;
 use super::Env;
 use super::frame;
 use super::options_explained_art::{SongRow, song_row};
-use super::room::{HostMark, Marks, PlayerRow, StateIcon, Tone};
+use super::room::{HostMark, Marks, PlayerRow, StateIcon};
 use crate::look::{self, Spec, call};
 use crate::screen::Cx;
 
 /// The players panel's column, as the room's wide layout has it.
-const PANEL_W: f32 = 176.0;
+pub(super) const PANEL_W: f32 = 176.0;
 /// A panel row's height and its head's (`select_players`).
-const PANEL_ROW: f32 = 24.0;
+pub(super) const PANEL_ROW: f32 = 24.0;
 const PANEL_HEAD: f32 = 30.0;
 
 /// The room's song select's parts' heights (`select_room`): its tabs, its
@@ -49,7 +49,7 @@ const NOTICE_PAD: f32 = 6.0;
 const NOTICE_SIZE: f32 = 13.0;
 
 /// Roster name `k` (invented names, data).
-fn name(k: usize) -> String {
+pub(super) fn name(k: usize) -> String {
     let catalog = crate::state::cpu_roster::catalog();
     let n = catalog.get(k % catalog.len().max(1)).map_or("Mika", |c| &*c.name);
     UiText::data(n).into()
@@ -57,34 +57,18 @@ fn name(k: usize) -> String {
 
 /// A person's row in the players panel: `name`, the house `host` gives,
 /// its state `icon`, `me` the player.
-fn person(name: String, me: bool, icon: StateIcon, host: Option<HostMark>) -> PlayerRow {
+pub(super) fn person(name: String, me: bool, icon: StateIcon, host: Option<HostMark>) -> PlayerRow {
     PlayerRow {
         name,
-        badge: false,
-        sub: String::new(),
-        level: None,
-        state: String::new(),
         me,
-        ready: false,
-        cpu: false,
         // Counted among the players in the panel's head, but one gone.
         plays: icon != StateIcon::Left,
-        place: None,
-        points: None,
-        role: String::new(),
-        status: String::new(),
-        tone: Tone::Plain,
-        policy: String::new(),
-        chart: None,
-        id: None,
-        manage: false,
-        kick: false,
         marks: Marks {
             host,
             ..Marks::default()
         },
-        bot: false,
         icon,
+        ..PlayerRow::default()
     }
 }
 
@@ -97,14 +81,14 @@ fn panel(env: &Env, c: &mut Vec<Actor>, rows: Vec<PlayerRow>, [x, y]: [f32; 2]) 
 }
 
 /// Row `k`'s middle in a panel at `y`.
-fn panel_row_y(y: f32, k: usize) -> f32 {
+pub(super) fn panel_row_y(y: f32, k: usize) -> f32 {
     y + PANEL_HEAD + k as f32 * PANEL_ROW + PANEL_ROW / 2.0
 }
 
-/// The mark round row `k` of a panel at `[x, y]` (Joining during a
-/// match's, `options_switch_art::mid_match`).
-fn row_mark(env: &Env, [x, y]: [f32; 2], k: usize) -> Actor {
-    let mut mark = look::quad("Marked", [PANEL_W + 10.0, PANEL_ROW], env.color("Accent"));
+/// The mark `name` round row `k` of a panel at `[x, y]` (If the host
+/// leaves and Joining during a match, `options_switch_art::mid_match`).
+pub(super) fn row_mark(env: &Env, name: &str, [x, y]: [f32; 2], k: usize) -> Actor {
+    let mut mark = look::quad(name, [PANEL_W + 10.0, PANEL_ROW], env.color("Accent"));
     call(&mut mark, "cornerradius", &[6.0]);
     call(&mut mark, "outline", &[1.5]);
     call(&mut mark, "xy", &[x + PANEL_W / 2.0, panel_row_y(y, k)]);
@@ -172,7 +156,7 @@ pub fn host_leaves(env: &Env, size: [f32; 2], close: bool) -> Actor {
         if let Some(r) = c.iter_mut().rev().find(|a| a.name == "Players0") {
             r.base_alpha = 0.5;
         }
-        c.push(row_mark(env, at, 1));
+        c.push(row_mark(env, "Marked", at, 1));
         let top = panel_row_y(at[1], 3) + PANEL_ROW / 2.0 + 10.0;
         let x1 = at[0] + PANEL_W + 30.0;
         c.push(super::select::panel_popover(env, &host, x1, top + 19.0, (top, top + 80.0)));
@@ -426,6 +410,23 @@ mod tests {
             Rc::default(),
         );
         format!("{:?}", draw(&env, &mut cx))
+    }
+
+    /// The players panel's pictures written out, Joining during a match's
+    /// (`options_switch_art::mid_match`) and If the host leaves' at both
+    /// values, pinned by their hash (made through this file's helpers).
+    #[test]
+    fn the_panel_pictures_draw_what_they_drew() {
+        use std::hash::{Hash, Hasher};
+        const PIN: u64 = 2841241755370477566;
+        let mut text = String::new();
+        for on in [false, true] {
+            text += &drawn(|env, cx| super::super::options_switch_art::mid_match(env, [340.0, 400.0], on, cx));
+            text += &drawn(|env, _| host_leaves(env, [320.0, 200.0], on));
+        }
+        let mut h = std::collections::hash_map::DefaultHasher::new();
+        crate::testing::rounded(&text).hash(&mut h);
+        assert_eq!(h.finish(), PIN, "{} bytes", text.len());
     }
 
     /// How many players panel rows a picture written out has.

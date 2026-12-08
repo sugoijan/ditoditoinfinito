@@ -1099,7 +1099,7 @@ pub fn allow_chat(env: &Env, room: &SharedRoom, cx: &mut Cx) {
 
 /// One person's or CPU's row, as the players panel, its pop-up and the
 /// prompt show it.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, Default, PartialEq)]
 pub struct PlayerRow {
     /// The name shown: the local player's own signed-in name where one is
     /// known ([`RoomClient::own_name`], with [`PlayerRow::badge`]), else
@@ -1537,27 +1537,18 @@ pub fn player_rows(r: &RoomClient) -> Vec<PlayerRow> {
                 let standing = standing(member.id);
                 rows.push(PlayerRow {
                     name: cpu_name(opponent, *ordinal),
-                    badge: false,
                     sub: cpu_sub(opponent),
                     level: Some(cpu_level(opponent)),
                     state: points(member.id).unwrap_or_default(),
-                    me: false,
                     ready: true,
                     cpu: true,
                     plays: true,
                     place: standing.as_ref().map(|(rank, _)| *rank),
                     points: standing.map(|(_, points)| points),
-                    role: String::new(),
-                    status: String::new(),
-                    tone: Tone::Plain,
                     policy: policy(member.targeting()),
                     chart: chart_of(member.id),
-                    id: None,
-                    manage: false,
-                    kick: false,
-                    marks: Marks::default(),
-                    bot: false,
                     icon: cpu_icon(s.participation(member.id).as_ref()),
+                    ..PlayerRow::default()
                 });
             }
         }
@@ -1569,27 +1560,16 @@ pub fn player_rows(r: &RoomClient) -> Vec<PlayerRow> {
         for (n, spec) in roster.iter().enumerate() {
             rows.push(PlayerRow {
                 name: cpu_name(spec, u16::try_from(n + 1).unwrap_or(u16::MAX)),
-                badge: false,
                 sub: cpu_sub(spec),
                 level: Some(cpu_level(spec)),
                 state: m::cpu_at_start().into(),
-                me: false,
                 ready: true,
                 cpu: true,
                 plays: true,
-                place: None,
-                points: None,
-                role: String::new(),
                 status: m::cpu_at_start().into(),
-                tone: Tone::Plain,
                 policy: policy(spec.targeting.unwrap_or_default()),
-                chart: None,
-                id: None,
-                manage: false,
-                kick: false,
-                marks: Marks::default(),
-                bot: false,
                 icon: StateIcon::Ready,
+                ..PlayerRow::default()
             });
         }
     }
