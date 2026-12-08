@@ -5664,11 +5664,12 @@ impl RoomClient {
                     let room_now = self.room_now().unwrap_or(ddi_room::Millis(now));
                     // Where the room's authority makes the plan (room
                     // model revision 25, `authority-plans-v0`), nobody
-                    // offers until it says it has none.
-                    let may = !self.state().awaits_authority_plan(stage)
-                        && (self.chooses()
-                            || self.may(Capability::ChooseContent)
-                            || self.state().plan_offers_open(stage, room_now));
+                    // offers until it says it has none; a bot's or a
+                    // watch-only member's device never does, whose offer
+                    // the room would neither take nor let second another
+                    // (the room's side reads the same,
+                    // `RoomState::may_offer_plan`).
+                    let may = self.state().may_offer_plan(self.me, stage, room_now);
                     let due = match self.offered.get(&stage) {
                         None => true,
                         Some(o) => {

@@ -217,3 +217,50 @@ fn a_lone_offer_stands_once_the_loading_grace_ran_out() {
     assert!(p.room_plan().is_some(), "the lone offer stood");
     assert_eq!(p.loading(1), Loading::Loaded);
 }
+
+/// Who stays silent (round R3M): a bot's device and a watch-only
+/// member's never send their plan, whose offer the room would keep or
+/// let second nothing (`RoomState::may_offer_plan`, the room's side's
+/// own reading); before, each was answered too soon and sent it again
+/// every `PLAN_OFFERS.again_ms` until another plan stood. A person beside
+/// them still offers, and with nobody else to second it their lone offer
+/// stands once the loading grace ran out, as before.
+#[test]
+fn a_bots_and_a_watch_only_devices_never_offer_a_plan() {
+    let mut p = picked();
+    let (dee, eve) = {
+        let mut s = p.server.borrow_mut();
+        let dee = s.join(ddi_room::Identity::bot("dee"), "dee", ddi_room::Intent::Play).unwrap();
+        let eve = s.join_watch_only(ddi_room::Identity::new("dev:eve"), "eve").unwrap();
+        (dee, eve)
+    };
+    p.rooms.push(client(&p.server, person(&p.server, "bot-dee"), "bot-dee", 1_000));
+    p.rooms.push(client(&p.server, person(&p.server, "eve"), "eve", 1_000));
+    p.run(&[0, 1, 2, 3, 4], 2_000);
+    assert_eq!(p.rooms[3].me(), dee);
+    assert_eq!(p.rooms[4].me(), eve);
+    // The picker's load failed and Carol is gone: Bob is the one person
+    // left to offer.
+    let job = p.jobs[0][0].clone();
+    p.rooms[0].finish_load_live(&job, Err(LoadProblem::Download));
+    let carol = p.rooms[2].me();
+    p.server.borrow_mut().set_grace(Some(1_000));
+    p.server.borrow_mut().drop_socket(carol);
+    p.run(&[2], 200);
+    // Each device has the stage prepared (the bot's and the watcher's as
+    // Bob's job made it).
+    p.jobs.push(p.jobs[1].clone());
+    p.jobs.push(p.jobs[1].clone());
+    p.prepare(&[1, 3, 4]);
+    p.run(&[0, 1, 3, 4], PLAN_OFFERS.wait_ms + 4 * PLAN_OFFERS.again_ms);
+    assert_eq!(p.room_plan(), None, "kept while the grace runs");
+    let server = p.server.borrow();
+    assert!(server.plan_offers_from(p.rooms[1].me()) >= 2, "Bob offers, again after a refusal");
+    assert_eq!(server.plan_offers_from(dee), 0, "the bot's device");
+    assert_eq!(server.plan_offers_from(eve), 0, "the watch-only member's device");
+    drop(server);
+    let grace = p.server.borrow().state().policy.readiness.loading_grace_ms;
+    p.run(&[0, 1, 3, 4], grace);
+    assert!(p.room_plan().is_some(), "the lone offer stood");
+    assert_eq!(p.loading(1), Loading::Loaded);
+}

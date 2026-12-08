@@ -55,6 +55,12 @@ struct Device {
     offered: Option<(u64, bool)>,
     news: Vec<LiveNews>,
     gone: bool,
+    /// The client of round R3M: whether it may offer is the room's own
+    /// reading (`RoomState::may_offer_plan`), so that a bot's or a
+    /// watch-only member's device offers nothing.
+    fixed: bool,
+    /// The plans it sent.
+    sent: usize,
 }
 
 impl Device {
@@ -97,13 +103,18 @@ impl Device {
             return;
         }
         let room_now = self.link.room_now().unwrap_or(Millis(now));
-        let may = self.privileged || room.plan_offers_open(STAGE, room_now);
+        let may = if self.fixed {
+            room.may_offer_plan(self.id, STAGE, room_now)
+        } else {
+            self.privileged || room.plan_offers_open(STAGE, room_now)
+        };
         let due = match self.offered {
             None => true,
             Some((at, refused)) => refused && now.saturating_sub(at) >= PLAN_OFFERS.again_ms,
         };
         if may && due {
             self.offered = Some((now, false));
+            self.sent += 1;
             self.link.live_mut().send(ClientLive::OfferPlan { stage: STAGE, plan: Box::new(plan) });
         }
     }
@@ -205,8 +216,14 @@ enum Joins {
 /// joined as `others` says (a `bot:` name a bot), everyone connected,
 /// song 1 picked and available: the readiness window open.
 fn room(others: &[(&str, Joins)]) -> Room {
+    room_of("p:host", others, false)
+}
+
+/// [`room`] owned by `owner` (`bot:` a bot), every device today's client
+/// or, `fixed`, round R3M's.
+fn room_of(owner: &str, others: &[(&str, Joins)], fixed: bool) -> Room {
     let clock = ManualClock::new(1_000_000);
-    let owner = Identity::new("p:host");
+    let owner = Identity::new(owner);
     let server = FakeServer::hosted(ROOM, owner.clone(), "Host", RoomPolicy::default().with_live(), clock.clone())
         .shared();
     let device = |who: Identity, id: ParticipantId, privileged: bool| Device {
@@ -224,6 +241,8 @@ fn room(others: &[(&str, Joins)]) -> Room {
         offered: None,
         news: Vec::new(),
         gone: false,
+        fixed,
+        sent: 0,
     };
     let mut devices = vec![device(owner, ParticipantId(1), true)];
     for &(name, joins) in others {
@@ -385,6 +404,8 @@ fn two_devices_of_one_person_are_one_offer() {
         offered: None,
         news: Vec::new(),
         gone: false,
+        fixed: false,
+        sent: 0,
     };
     r.devices.push(second);
     r.device("mallory").plan = Some(bogus());
@@ -402,4 +423,110 @@ fn todays_clients_converge_on_two_peoples_offers() {
     r.device("bob").plan = Some(honest());
     r.run(PLAN_OFFERS.wait_ms + PLAN_OFFERS.again_ms + 1_000);
     assert_eq!(r.room_plan(), Some(honest().digest));
+}
+
+/// Who may offer is one reading (round R3M, `RoomState::may_offer_plan`):
+/// a device of round R3M offers only where it is true, and a bot's or a
+/// watch-only member's never; the rooms of the tests above, played with
+/// those devices, set the same plans. A room of one person beside bots
+/// whose picker is silent still gets the person's lone offer once the
+/// loading grace ran out, with today's devices and with R3M's; a bot
+/// that picks still has its plan stand at once.
+#[test]
+fn round_r3m_devices_offer_only_where_they_may_and_get_the_same_plans() {
+    for fixed in [false, true] {
+        // The bogus plan backed by a bot and a watch-only member, the
+        // honest one by two people.
+        let mut r = room_of(
+            "p:host",
+            &[("mallory", Joins::Play), ("honest", Joins::Play), ("wes", Joins::Watch), ("bot:b", Joins::Play), ("olive", Joins::WatchOnly)],
+            fixed,
+        );
+        for name in ["mallory", "bot:b", "olive"] {
+            r.device(name).plan = Some(bogus());
+        }
+        r.run(PLAN_OFFERS.wait_ms + 1_000);
+        r.device("honest").plan = Some(honest());
+        r.device("wes").plan = Some(honest());
+        r.run(PLAN_OFFERS.again_ms + 1_000);
+        assert_eq!(r.room_plan(), Some(honest().digest), "fixed {fixed}");
+        for name in ["bot:b", "olive"] {
+            let sent = r.device(name).sent;
+            assert_eq!(sent == 0, fixed, "fixed {fixed}: {name} sent {sent}");
+        }
+        assert!(r.device("mallory").sent > 0 && r.device("honest").sent > 0);
+
+        // One person and bots, the picker silent (its load failed).
+        let mut r = room_of("p:host", &[("ana", Joins::Play), ("bot:b", Joins::Play), ("bot:c", Joins::Play)], fixed);
+        let rev = r.state().stage(STAGE).unwrap().readiness_rev;
+        r.devices[0].send(Command::ReportLoading {
+            stage: STAGE,
+            readiness_rev: rev,
+            loading: Loading::Failed { code: "download".into() },
+        });
+        for name in ["ana", "bot:b", "bot:c"] {
+            r.device(name).plan = Some(honest());
+        }
+        let opened = r.state().window_opened(STAGE).unwrap();
+        let grace = r.state().policy.readiness.loading_grace_ms;
+        let until = opened.0 + grace + PLAN_OFFERS.again_ms + 1_000;
+        while r.now() < until && r.room_plan().is_none() {
+            r.run(500);
+        }
+        assert_eq!(r.room_plan(), Some(honest().digest), "fixed {fixed}: the lone offer stood");
+        for name in ["bot:b", "bot:c"] {
+            let sent = r.device(name).sent;
+            assert_eq!(sent == 0, fixed, "fixed {fixed}: {name} sent {sent}");
+        }
+        r.everyone_loads();
+        assert!(r.lineup().contains(&r.id("ana")));
+
+        // A bot that picks: its plan stands at once.
+        let mut r = room_of("bot:host", &[("ana", Joins::Play)], fixed);
+        r.device("bot:host").plan = Some(honest());
+        r.run(500);
+        assert_eq!(r.room_plan(), Some(honest().digest), "fixed {fixed}: the picking bot's plan");
+    }
+}
+
+/// The room's side and the device read who may offer alike: an offer from
+/// someone `RoomState::may_offer_plan` refuses never stands nor is kept
+/// (whoever seconds it), and one it allows stands at once (the picker's,
+/// an operator's) or is kept.
+#[test]
+fn the_room_takes_offers_only_from_those_who_may_offer() {
+    let r = room(&[("ana", Joins::Play), ("bob", Joins::Play), ("bot:b", Joins::Play), ("olive", Joins::WatchOnly), ("wes", Joins::Watch)]);
+    let state = r.state();
+    let opened = state.window_opened(STAGE).unwrap();
+    for now in [opened, opened.after(PLAN_OFFERS.wait_ms)] {
+        for d in &r.devices {
+            let mut live = ddi_room::live::LiveServer::new(ddi_room::live::LIVE_V2);
+            let may = state.may_offer_plan(d.id, STAGE, now);
+            let out = live.receive(&state, d.id, ClientLive::OfferPlan { stage: STAGE, plan: Box::new(honest()) }, now);
+            let stands = !out.commands.is_empty();
+            assert_eq!(stands, state.plan_offer_stands(d.id), "{}", d.who.as_str());
+            if !may {
+                assert!(!stands, "{}", d.who.as_str());
+                // Nor kept: the same plan then offered by one other who
+                // may second it does not stand.
+                for other in r.devices.iter().filter(|o| o.id != d.id && state.seconds_plans(o.id)) {
+                    let mut live = ddi_room::live::LiveServer::new(ddi_room::live::LIVE_V2);
+                    let offer = || ClientLive::OfferPlan { stage: STAGE, plan: Box::new(honest()) };
+                    let _ = live.receive(&state, d.id, offer(), now);
+                    let out = live.receive(&state, other.id, offer(), now);
+                    assert!(out.commands.is_empty(), "{} seconded by {}", d.who.as_str(), other.who.as_str());
+                }
+            }
+        }
+        // Two who may and second each other: it stands once the offers
+        // are open.
+        let mut live = ddi_room::live::LiveServer::new(ddi_room::live::LIVE_V2);
+        let _ = live.receive(&state, r.id("ana"), ClientLive::OfferPlan { stage: STAGE, plan: Box::new(honest()) }, now);
+        let out = live.receive(&state, r.id("bob"), ClientLive::OfferPlan { stage: STAGE, plan: Box::new(honest()) }, now);
+        assert_eq!(!out.commands.is_empty(), state.may_offer_plan(r.id("bob"), STAGE, now));
+    }
+    assert!(!state.may_offer_plan(r.id("bot:b"), STAGE, opened.after(PLAN_OFFERS.wait_ms)));
+    assert!(!state.may_offer_plan(r.id("olive"), STAGE, opened.after(PLAN_OFFERS.wait_ms)));
+    assert!(state.may_offer_plan(r.id("wes"), STAGE, opened.after(PLAN_OFFERS.wait_ms)));
+    assert!(state.may_offer_plan(ParticipantId(1), STAGE, opened));
 }

@@ -1403,6 +1403,41 @@ impl RoomState {
                 .is_some_and(|at| now >= at.after(crate::live::plan::PLAN_OFFERS.wait_ms))
     }
 
+    /// Whether `id`'s offer of a battle plan stands at once
+    /// (`plan-offers-v2`): the picker's, or a present operator's (a host, a
+    /// co-host).
+    pub fn plan_offer_stands(&self, id: ParticipantId) -> bool {
+        self.chooses(id)
+            || self
+                .member(id)
+                .filter(|m| m.present_person())
+                .is_some_and(|m| can(m.role, m.admin, Capability::ChooseContent, self.phase.kind()))
+    }
+
+    /// Whether `id`'s offer of a battle plan, not standing at once, is
+    /// kept and seconds another's (`plan-offers-v2`): a person present,
+    /// neither a bot nor held to watching by the watch-only link.
+    pub fn seconds_plans(&self, id: ParticipantId) -> bool {
+        self.member(id).is_some_and(|m| {
+            m.present_person() && !m.is_bot() && !m.watch_only && !self.plan_offer_stands(id)
+        })
+    }
+
+    /// Whether `id`'s device may offer stage `stage`'s battle plan at
+    /// `now`, one reading for the device that offers and the room's side
+    /// that takes it: not while the room's authority makes it
+    /// ([`Self::awaits_authority_plan`]); the picker's and an operator's
+    /// at once ([`Self::plan_offer_stands`]); a person's who may second
+    /// one once the offers are open to everyone ([`Self::seconds_plans`],
+    /// [`Self::plan_offers_open`]). Nobody else's offer could stand or
+    /// second one (a bot's, a watch-only member's), so their devices send
+    /// none.
+    pub fn may_offer_plan(&self, id: ParticipantId, stage: StageId, now: Millis) -> bool {
+        !self.awaits_authority_plan(stage)
+            && (self.plan_offer_stands(id)
+                || (self.seconds_plans(id) && self.plan_offers_open(stage, now)))
+    }
+
     /// The room's rules now: the next match's in the lobby or with no
     /// match, else the running (or just finished) match's own.
     pub fn rules_now(&self) -> &MatchRules {

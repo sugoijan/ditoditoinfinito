@@ -28,7 +28,7 @@ use crate::live::stream::{
 };
 use crate::live::wire;
 use crate::live::{ClientLive, LiveRefusal, LiveRules, Pong, ServerLive, room_instant};
-use crate::member::{Capability, Connection, can};
+use crate::member::Connection;
 use crate::phase::Phase;
 use crate::state::{RoomState, StagePlay};
 use serde::{Deserialize, Serialize};
@@ -190,23 +190,6 @@ pub struct LiveSnapshot {
     pub plan: Option<PlanDigest>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub settling: Option<Settling>,
-}
-
-/// Whether `id`'s offer of a plan stands at once: the picker's, or a
-/// present operator's (a host, a co-host).
-fn privileged(room: &RoomState, id: ParticipantId) -> bool {
-    room.chooses(id)
-        || room
-            .member(id)
-            .filter(|m| m.present_person())
-            .is_some_and(|m| can(m.role, m.admin, Capability::ChooseContent, room.phase.kind()))
-}
-
-/// Whether `m`'s offer of a plan is kept and seconds another
-/// (`plan-offers-v2`): a person present, neither a bot nor held to watching
-/// by the watch-only link, whose offer does not stand at once.
-fn may_second(room: &RoomState, m: &crate::member::Member) -> bool {
-    m.present_person() && !m.is_bot() && !m.watch_only && !privileged(room, m.id)
 }
 
 /// Whether the room takes `plan` for stage `stage` (an offer's, or since
@@ -584,7 +567,10 @@ impl LiveServer {
             out.refuse(LiveRefusal::OfferTooSoon { stage });
             return;
         }
-        let may = privileged(room, from);
+        // Who may offer is the device's reading too
+        // (`RoomState::may_offer_plan`): the picker's or an operator's
+        // stands at once.
+        let may = room.plan_offer_stands(from);
         // Anyone present once the offers are open to everyone (revision
         // 24, `plan-offers-v1`): a picker away, or whose song failed to
         // load, holds nobody's Loaded up for long; their offer is kept
@@ -656,7 +642,7 @@ impl LiveServer {
             room.stage(*s)
                 .is_some_and(|st| st.play.is_none() && st.content_changed_at == k.content_at)
         });
-        let seconds = |id: ParticipantId| room.member(id).is_some_and(|m| may_second(room, m));
+        let seconds = |id: ParticipantId| room.seconds_plans(id);
         if !seconds(from) {
             return false;
         }
@@ -683,7 +669,7 @@ impl LiveServer {
         over && !room
             .members
             .values()
-            .any(|m| m.id != from && may_second(room, m) && m.connection.holds_place())
+            .any(|m| m.id != from && seconds(m.id) && m.connection.holds_place())
     }
 
     /// A binary message from member `from`.

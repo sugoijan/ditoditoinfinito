@@ -59,8 +59,13 @@ pub(crate) const WATCH_INVITE: &str = "Room000001.watchwatchWATCHWATCH01";
 
 /// `/me`'s answer for `name` (`dev:<name>`).
 pub(crate) fn me_of(name: &str) -> String {
+    // A bot's (`bot-<slug>`) as the server's bots are (`bot:<slug>`).
+    let id = match name.strip_prefix("bot-") {
+        Some(slug) => ddi_room::Identity::bot(slug).to_string(),
+        None => format!("dev:{name}"),
+    };
     format!(
-        r#"{{"player_id":"dev:{name}","login":"{name}","display_name":"{name}","admin":false,"expires_at_ms":1}}"#
+        r#"{{"player_id":"{id}","login":"{name}","display_name":"{name}","admin":false,"expires_at_ms":1}}"#
     )
 }
 
@@ -636,7 +641,11 @@ pub(crate) mod room {
         let mut grants = 0;
         let s = server.clone();
         let handler: Handler = Box::new(move |req| {
-            let identity = Identity::new(format!("dev:{who}"));
+            // A bot's (`bot-<slug>`: `bot:<slug>`, the server's bots).
+            let identity = match who.strip_prefix("bot-") {
+                Some(slug) => Identity::bot(slug),
+                None => Identity::new(format!("dev:{who}")),
+            };
             // The room model the request says (round B1), as the server
             // reads it.
             let model = req

@@ -197,6 +197,9 @@ pub struct FakeServer {
     plan_answers: Vec<(u64, PlanAsk, Result<BattlePlan, String>)>,
     /// Every plan the live side asked for, in order.
     plan_asks: Vec<PlanAsk>,
+    /// The plans each member's device offered (`ClientLive::OfferPlan`),
+    /// counted.
+    plan_offers: BTreeMap<ParticipantId, usize>,
     /// Messages the room has read: binary, text, and of the binary the
     /// CPUs' news (`crate::live::cpus`): what the platform bills.
     incoming: (u64, u64, u64),
@@ -345,6 +348,7 @@ impl FakeServer {
             lost: None,
             links: FakeLinks::of(&room_name),
             notes: Vec::new(),
+            plan_offers: BTreeMap::new(),
             planner: None,
             planner_delay_ms: 0,
             plan_answers: Vec::new(),
@@ -567,6 +571,11 @@ impl FakeServer {
     /// Every plan the live side asked for, in order.
     pub fn plan_asks(&self) -> &[PlanAsk] {
         &self.plan_asks
+    }
+
+    /// How many plans member `who`'s devices offered so far.
+    pub fn plan_offers_from(&self, who: ParticipantId) -> usize {
+        self.plan_offers.get(&who).copied().unwrap_or(0)
     }
 
     /// Time passes: what arrived is read, what is due runs.
@@ -1049,6 +1058,9 @@ impl FakeServer {
             self.audience_open(participant, open);
         }
         let hello = matches!(msg, ClientLive::Hello { .. });
+        if matches!(msg, ClientLive::OfferPlan { .. }) {
+            *self.plan_offers.entry(participant).or_default() += 1;
+        }
         if let ClientLive::Have { songs } = &msg
             && self.live.is_some()
             && let Some(said) = self.haves.set(&conn.to_string(), participant, songs.clone())
