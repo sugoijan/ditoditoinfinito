@@ -269,6 +269,7 @@ fn twitch_access_shows_the_glitch_in_every_state() {
                 signed_in: true,
                 features: Vec::new(),
                 login: "someone".into(),
+                ..Default::default()
             },
         ),
         (
@@ -277,6 +278,7 @@ fn twitch_access_shows_the_glitch_in_every_state() {
                 signed_in: true,
                 features: vec!["bans".into(), "chat".into()],
                 login: "someone".into(),
+                ..Default::default()
             },
         ),
     ];

@@ -250,12 +250,30 @@ impl World {
 }
 
 /// The person's Twitch access, for Data and privacy's row: signed in or not, the
-/// features it grants (`bans`, `blocks`, `chat`), whose account.
+/// features it grants (`bans`, `blocks`, `chat`), whose account, and
+/// whether that is known (round PC).
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct TwitchRow {
     pub signed_in: bool,
     pub features: Vec<String>,
     pub login: String,
+    pub status: TwitchStatus,
+}
+
+/// Whether the device knows who is signed in (round PC): what is not
+/// known yet is never shown as signed out.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum TwitchStatus {
+    /// Read from the server (or signed out, which the device knows).
+    #[default]
+    Known,
+    /// Being asked.
+    Checking,
+    /// Asked, and the server did not answer.
+    Unreachable,
+    /// Not asked on this device yet (the web, where nothing here says it
+    /// was signed in): asked at the row's press.
+    Unasked,
 }
 
 impl TwitchRow {
@@ -472,6 +490,9 @@ pub enum Act {
     Nothing,
     /// The guided binding, for a device or the next one pressed.
     Bind(Option<DeviceId>),
+    /// Who is signed in asked of the server now (round PC, Twitch
+    /// access's Check).
+    CheckTwitch,
     /// A controller's Details (round PC): what the system says of it.
     PadDetails(Box<super::options_pad_details::PadDetails>),
     /// One more key for a lane of the keyboard.
@@ -2867,6 +2888,16 @@ impl OptionsModel {
     fn twitch_row(&self) -> OptionDef {
         use ddi_l10n::msg::twitch as t;
         let row = &self.world.twitch;
+        // Not known yet (round PC): said so, never as signed out.
+        let ask = |note: UiText, button: Option<UiText>| {
+            actions("twitch", t::access(), button, note, t::about())
+        };
+        match row.status {
+            TwitchStatus::Known => {}
+            TwitchStatus::Checking => return ask(t::checking(), None),
+            TwitchStatus::Unreachable => return ask(t::unreachable(), Some(t::check_again())),
+            TwitchStatus::Unasked => return ask(t::unasked(), Some(t::check())),
+        }
         if row.connected() {
             actions(
                 "twitch",
@@ -3413,6 +3444,16 @@ impl OptionsModel {
             ("privacy", _) => Act::Privacy,
             ("terms", _) => Act::Terms,
             ("twitch", _) if self.world.twitch.connected() => Act::Confirm(Reset::Twitch),
+            // Asked now (round PC): who is signed in on this device.
+            ("twitch", _)
+                if matches!(
+                    self.world.twitch.status,
+                    TwitchStatus::Unasked | TwitchStatus::Unreachable
+                ) =>
+            {
+                self.world.twitch.status = TwitchStatus::Checking;
+                Act::CheckTwitch
+            }
             ("history.export", _) if self.world.reading_plays => Act::Nothing,
             ("history.export", b) => {
                 let buttons = history_buttons(self.world.plays, self.world.importing_plays);
@@ -4773,6 +4814,7 @@ mod tests {
             signed_in: true,
             features: vec!["bans".into()],
             login: "me".into(),
+            ..Default::default()
         };
         assert_eq!(m.change("twitch_chat", 2), None);
         assert_eq!(m.settings.twitch_chat, ddi_chat::Level::Off);
@@ -4794,6 +4836,7 @@ mod tests {
             signed_in: true,
             features: vec!["chat".into()],
             login: "me".into(),
+            ..Default::default()
         };
         m.change("twitch_chat", 2);
         assert_eq!(m.settings.twitch_chat, ddi_chat::Level::Messages);
@@ -5978,6 +6021,7 @@ mod tests {
                 signed_in: true,
                 features: vec!["bans".into(), "chat".into()],
                 login: "host".into(),
+                ..Default::default()
             },
             ..World::default()
         };

@@ -26,6 +26,9 @@ struct Fake {
     log: RefCell<Vec<String>>,
     /// The shares the fake server lists.
     shares: RefCell<Vec<ddi_library::share::ShareSummary>>,
+    /// The Twitch access as the platform knows it (round PC; `None`: it
+    /// says nothing).
+    twitch: RefCell<Option<super::options_model::TwitchRow>>,
 }
 
 impl Fake {
@@ -116,6 +119,12 @@ impl OptionsPlatform for Fake {
     fn open_share(&self, id: &str, _cx: &mut Cx) -> bool {
         self.log.borrow_mut().push(format!("open share {id}"));
         true
+    }
+    fn twitch(&self) -> Option<super::options_model::TwitchRow> {
+        self.twitch.borrow().clone()
+    }
+    fn check_twitch(&self) {
+        self.log.borrow_mut().push("check twitch".into());
     }
 }
 
@@ -833,6 +842,7 @@ fn a_tap_on_the_rows_empty_space_presses_nothing() {
         signed_in: true,
         features: vec!["chat".into()],
         login: "someone".into(),
+        ..Default::default()
     };
     *r.feed.borrow_mut() = Some(r.model.borrow().data());
     r.h.ui
@@ -880,6 +890,74 @@ fn a_tap_on_the_rows_empty_space_presses_nothing() {
     assert_eq!(r.top(), "confirm");
 }
 
+/// Round PC: Twitch access follows the platform's while Settings shows
+/// (a sign-in, a trip through Twitch or the server's answer coming in
+/// meanwhile), says what is not known yet as such, never as signed out,
+/// and asks at its Check; what the model's world was given otherwise is
+/// left alone until the platform's own changes.
+#[test]
+fn twitch_access_follows_the_sign_in_while_settings_shows() {
+    use super::options_model::{TwitchRow, TwitchStatus};
+    ddi_l10n::set_language("en");
+    let mut r = rig([1280.0, 720.0], DESIGN);
+    r.section("General");
+    r.row("twitch");
+    let note = |r: &Rig| {
+        let d = r.model.borrow().data();
+        let o = d
+            .sections
+            .iter()
+            .flat_map(|s| &s.options)
+            .find(|o| o.id == "twitch")
+            .unwrap()
+            .clone();
+        o.note.clone()
+    };
+    assert_eq!(note(&r), "Nothing connected");
+    // Not asked on this device: said so, and Check asks.
+    *r.fake.twitch.borrow_mut() = Some(TwitchRow {
+        status: TwitchStatus::Unasked,
+        ..Default::default()
+    });
+    r.h.run(0.1);
+    assert_eq!(note(&r), "Not checked on this device");
+    assert_eq!(r.state.borrow().value, "Check");
+    // A card of one action: Enter presses it.
+    r.h.key("Enter", "Enter");
+    r.h.run(0.3);
+    assert!(r.logged("check twitch"));
+    assert_eq!(note(&r), "Checking…");
+    // The platform says it is being asked, then the answer.
+    *r.fake.twitch.borrow_mut() = Some(TwitchRow {
+        status: TwitchStatus::Checking,
+        ..Default::default()
+    });
+    r.h.run(0.1);
+    assert_eq!(note(&r), "Checking…");
+    let connected = TwitchRow {
+        signed_in: true,
+        features: vec!["bans".into(), "chat".into()],
+        login: "carol".into(),
+        ..Default::default()
+    };
+    *r.fake.twitch.borrow_mut() = Some(connected.clone());
+    r.h.run(0.1);
+    assert_eq!(note(&r), "carol: bans and timeouts, chat");
+    assert_eq!(r.state.borrow().value, "Disconnect");
+    // A test's own world is left alone while the platform's is the same.
+    r.model.borrow_mut().world.twitch = TwitchRow::default();
+    r.h.run(0.1);
+    assert_eq!(r.model.borrow().world.twitch, TwitchRow::default());
+    // The server not answering a first read: said so, Try again asks.
+    *r.fake.twitch.borrow_mut() = Some(TwitchRow {
+        status: TwitchStatus::Unreachable,
+        ..Default::default()
+    });
+    r.h.run(0.1);
+    assert_eq!(note(&r), "Couldn’t check: the server didn’t answer");
+    assert_eq!(r.state.borrow().value, "Try again");
+}
+
 /// Twitch access's card (round TL): Twitch's Glitch in its picture in each
 /// of its states (signed out, signed in with nothing connected, connected),
 /// in General and in Battle's second place alike: never inside what the
@@ -905,11 +983,13 @@ fn twitch_access_shows_the_glitch_whole_in_every_state() {
             signed_in: true,
             features: Vec::new(),
             login: "someone".into(),
+            ..Default::default()
         },
         TwitchRow {
             signed_in: true,
             features: vec!["bans".into(), "chat".into()],
             login: "someone".into(),
+            ..Default::default()
         },
     ];
     for (k, row) in states.into_iter().enumerate() {
@@ -4293,10 +4373,7 @@ fn an_announcers_parameter_plays_a_line_under_each_value() {
     };
     assert_eq!(tile.value, 0);
     // Each tile's sound: the mix, its line said with its value.
-    let fake = Rc::new(Fake {
-        log: RefCell::default(),
-        shares: RefCell::default(),
-    });
+    let fake = Rc::new(Fake::default());
     let platform: Rc<dyn OptionsPlatform> = fake.clone();
     let model = Rc::new(RefCell::new(m));
     let sound = options_shell::tile_sound(&model, &platform, id).expect("Mood's tiles sound");

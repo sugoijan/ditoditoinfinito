@@ -108,6 +108,17 @@ pub trait OptionsPlatform {
     /// tells `done` how it ended. Where the platform has no online state,
     /// nothing.
     fn connect_twitch_chat(&self, _level: ddi_chat::Level, _done: ConnectDone, _cx: &mut Cx) {}
+    /// Data and privacy's Twitch access as the platform knows it now
+    /// (round PC), asked each frame while Settings shows: the row follows
+    /// it where it changed from the last one the platform gave, so a
+    /// sign-in, a trip through Twitch or an answer of the server shows at
+    /// once. `None`: the platform does not say (the world as it was made).
+    fn twitch(&self) -> Option<super::options_model::TwitchRow> {
+        None
+    }
+    /// The Twitch access row's Check (round PC): who is signed in asked of
+    /// the server now.
+    fn check_twitch(&self) {}
     /// A row of a section the platform adds (`World::sections`, desktop's
     /// Plugins) changed or pressed: the platform carries it out and puts
     /// the section as it is then in the model's `world.sections`, sent at
@@ -136,9 +147,15 @@ pub fn shell(
     feed: OptionsFeed,
     platform: Rc<dyn OptionsPlatform>,
 ) -> OptionsShell {
+    // The Twitch access the platform last gave (round PC), from what the
+    // model was made with: only a change of the platform's is followed,
+    // never anything the model's world was given since.
+    let twitch_given = RefCell::new(model.borrow().world.twitch.clone());
     Rc::new(move |call, cx| {
         if let OptionsCall::Tick = call {
-            return tick(&env, &model, &feed, cx);
+            let followed = follow_twitch(&model, &platform, &twitch_given);
+            let rows = tick(&env, &model, &feed, cx);
+            return rows.or_else(|| followed.then(|| model.borrow().data()));
         }
         follow_hints(&model, cx);
         let data = call_with(&env, &model, &feed, &platform, call, true, cx);
@@ -176,6 +193,28 @@ fn say_refusal(env: &Env, model: &Rc<RefCell<OptionsModel>>, cx: &mut Cx) {
     if let Some(why) = why {
         super::room_dialogs::NoticeDialog::show_refusal(env.clone(), &room, &why, cx);
     }
+}
+
+/// Each frame (round PC): the Twitch access row follows the platform's
+/// where it changed from the last one given (`given`); whether it did.
+fn follow_twitch(
+    model: &Rc<RefCell<OptionsModel>>,
+    platform: &Rc<dyn OptionsPlatform>,
+    given: &RefCell<super::options_model::TwitchRow>,
+) -> bool {
+    let Some(row) = platform.twitch() else {
+        return false;
+    };
+    if *given.borrow() == row {
+        return false;
+    }
+    given.replace(row.clone());
+    let mut m = model.borrow_mut();
+    if m.world.twitch == row {
+        return false;
+    }
+    m.world.twitch = row;
+    true
 }
 
 /// Each frame while This room shows (round ST3): a refusal said, the trip
@@ -559,6 +598,10 @@ fn call_with(
             return data(&model.borrow());
         }
         Act::Nothing => {}
+        Act::CheckTwitch => {
+            platform.check_twitch();
+            return data(&model.borrow());
+        }
         Act::Calibrate | Act::Demo { .. } | Act::Studio | Act::Experimental => {
             let volume = model.borrow().settings.volume;
             platform.preview(None, levels(&model.borrow()), cx);

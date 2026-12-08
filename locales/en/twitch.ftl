@@ -5,6 +5,16 @@
 twitch-access = Twitch access
 # The row's note when nothing is connected, or the person is signed out.
 twitch-none = Nothing connected
+# Round PC: the row's note while the game asks our server who is signed
+# in on this device, and where it could not (the network, the server).
+twitch-checking = Checking…
+twitch-unreachable = Couldn’t check: the server didn’t answer
+# The row's note where this browser has not asked yet (nothing here says
+# it was signed in); its button asks now.
+twitch-unasked = Not checked on this device
+twitch-check = Check
+# The row's button after the server did not answer.
+twitch-check-again = Try again
 # The row's description then: what it is for, one quiet line.
 twitch-about = A room's host connects it from the room's settings (Settings → This room) to keep out the people they banned or blocked on Twitch or to show their chat; a player connects it to see a host's chat (Settings → Battle → Twitch chat in rooms).
 # The row's note when connected.

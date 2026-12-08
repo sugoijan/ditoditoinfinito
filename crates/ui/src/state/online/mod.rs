@@ -785,6 +785,31 @@ impl Online {
         Some((w, canceled || !granted))
     }
 
+    /// Settings' Twitch access row (round PC): the access as `/me` last
+    /// said it, or that it is not known yet (being asked, the server not
+    /// answering, not asked), never as signed out.
+    pub fn twitch_row(&self) -> crate::screens::options_model::TwitchRow {
+        use crate::screens::options_model::{TwitchRow, TwitchStatus};
+        let status = match &self.account {
+            Account::SignedIn(me) => {
+                return TwitchRow {
+                    signed_in: true,
+                    features: me.twitch.features.clone(),
+                    login: me.twitch.login.clone().unwrap_or_default(),
+                    status: TwitchStatus::Known,
+                };
+            }
+            Account::SignedOut => TwitchStatus::Known,
+            Account::Checking => TwitchStatus::Checking,
+            Account::Unreachable => TwitchStatus::Unreachable,
+            Account::Unknown => TwitchStatus::Unasked,
+        };
+        TwitchRow {
+            status,
+            ..TwitchRow::default()
+        }
+    }
+
     /// The person's Twitch access as `/me` last said it.
     pub fn twitch(&self) -> Option<&api::TwitchAccess> {
         match &self.account {
@@ -798,6 +823,11 @@ impl Online {
     pub fn disconnect_twitch(&mut self) {
         // Round TB: nor asked for again at the next sign-in.
         crate::state::twitch::forget_used();
+        // Round PC: gone at the press, as Settings shows it; `/me` read
+        // after the server's answer says what is left.
+        if let Account::SignedIn(me) = &mut self.account {
+            me.twitch.features.clear();
+        }
         self.start(api::twitch_disconnect(), Want::TwitchDisconnected);
         self.changed();
     }
@@ -1112,7 +1142,13 @@ impl Online {
                         self.settle_chat_wish();
                     }
                     Err(p) => {
-                        self.account = Account::Unreachable;
+                        // Round PC: a read again that fails for a moment
+                        // (the network, the server) takes nothing away
+                        // from someone signed in; only a first read is
+                        // left unknown.
+                        if !matches!(self.account, Account::SignedIn(_)) {
+                            self.account = Account::Unreachable;
+                        }
                         if let Some(dest) = dest {
                             self.sign_in = SignIn::Failed { dest, code: p.code };
                         }
@@ -1365,3 +1401,6 @@ mod plan_offer_tests;
 
 #[cfg(test)]
 mod server_plan_tests;
+
+#[cfg(test)]
+mod twitch_access_tests;

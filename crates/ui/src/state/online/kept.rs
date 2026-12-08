@@ -25,6 +25,10 @@ pub struct Kept {
     /// another, or by Leave room ([`Self::room_or`],
     /// [`Self::discard_room`]): its songs downloaded here deleted.
     on_left: Option<fn(&SharedRoom)>,
+    /// Settings found no sign of a session on this device (round PC,
+    /// [`Self::settings_twitch`]): not read again, as one comes only with
+    /// the online state.
+    no_session: std::cell::Cell<bool>,
 }
 
 impl Kept {
@@ -35,6 +39,7 @@ impl Kept {
             audience: RefCell::new(None),
             leaving: RefCell::new(Vec::new()),
             on_left: None,
+            no_session: std::cell::Cell::new(false),
         }
     }
 
@@ -47,6 +52,7 @@ impl Kept {
             audience: RefCell::new(None),
             leaving: RefCell::new(Vec::new()),
             on_left: Some(on_left),
+            no_session: std::cell::Cell::new(false),
         }
     }
 
@@ -75,20 +81,49 @@ impl Kept {
     }
 
     /// The person's Twitch access as `/me` last said it, for Options →
-    /// Data and privacy's row (round TW1b; never made for the asking).
+    /// Data and privacy's row (round TW1b; never made for the asking):
+    /// signed out where there is no online state (round PC: not known yet
+    /// where it is being asked, `Online::twitch_row`).
     pub fn twitch_row(&self) -> crate::screens::options_model::TwitchRow {
-        let Some(online) = self.online.borrow().clone() else {
-            return Default::default();
-        };
-        let o = online.borrow();
-        match o.twitch() {
-            Some(t) => crate::screens::options_model::TwitchRow {
-                signed_in: true,
-                features: t.features.clone(),
-                login: t.login.clone().unwrap_or_default(),
-            },
+        match self.online.borrow().clone() {
+            Some(online) => online.borrow().twitch_row(),
             None => Default::default(),
         }
+    }
+
+    /// Settings' Twitch access row as Settings follows it (round PC):
+    /// the online state's answers taken (`now_ms`), who is signed in asked
+    /// where nobody asked yet and `ask` says this device signed in (the
+    /// shell's knowledge: desktop's session file, the web's Twitch features
+    /// used here; read only then, not each frame); without an online
+    /// state, one made (`make`) only then, else `None`, the shell's to say
+    /// (desktop: signed out; the web: not asked).
+    pub fn settings_twitch(
+        &self,
+        ask: impl FnOnce() -> bool,
+        now_ms: u64,
+        make: impl FnOnce() -> SharedOnline,
+    ) -> Option<crate::screens::options_model::TwitchRow> {
+        let online = match self.online() {
+            Some(o) => o,
+            None if !self.no_session.get() && ask() => self.online_or(make),
+            None => {
+                self.no_session.set(true);
+                return None;
+            }
+        };
+        let mut o = online.borrow_mut();
+        o.poll(now_ms);
+        if matches!(o.account(), super::Account::Unknown) {
+            o.check();
+        }
+        Some(o.twitch_row())
+    }
+
+    /// Settings' Check (round PC): who is signed in asked now, the online
+    /// state made where there is none.
+    pub fn check_twitch(&self, make: impl FnOnce() -> SharedOnline) {
+        self.online_or(make).borrow_mut().check();
     }
 
     /// Disconnect the person's Twitch access (Data's Disconnect, A4): the

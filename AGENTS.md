@@ -2825,7 +2825,11 @@ Rust and the browser are implementation details, not advertised features.
   desktop's attempt polled, the web's page left for the server's
   sign-in), and what both shells keep of it, `online::Kept` (the online
   state, the room by id, the audience's seat by link, each made by the
-  shell's makers, let go when left), `screens/online.rs` Join room
+  shell's makers, let go when left; Settings' Twitch access row
+  followed while Settings shows, round PC, `Kept::settings_twitch`,
+  `OptionsPlatform::twitch`: who is signed in asked where this device
+  holds a session, what is not known yet shown as Checking, never as
+  signed out, a read that fails leaving the access shown), `screens/online.rs` Join room
   and an invite's page as pages fed by it (`OnlineScreen`, a `FedPage`;
   `OnlineCall` to the shell). The audience (`docs/plans/multiplayer-audience.md`):
   `crates/ui/src/state/audience.rs`, `AudienceClient`, a seat over the

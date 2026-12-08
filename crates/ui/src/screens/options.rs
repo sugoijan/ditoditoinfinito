@@ -416,14 +416,6 @@ impl OptionsScreen {
                 .is_some_and(|s| s.id == super::options_room::SECTION)
     }
 
-    /// This room is shown (its rows follow the room each frame).
-    fn in_room(&self) -> bool {
-        self.data
-            .sections
-            .iter()
-            .any(|s| s.id == super::options_room::SECTION)
-    }
-
     /// The section with id `id` (or the one that took its rows).
     fn section_index(&self, id: &str) -> Option<usize> {
         let sections = &self.data.sections;
@@ -1928,10 +1920,9 @@ impl Screen for OptionsScreen {
             self.publish();
         }
         // This room follows the room (round ST3): its rows again where it
-        // changed, what it refused said.
-        if self.in_room()
-            && let Some(d) = self.shell.clone().and_then(|s| s(OptionsCall::Tick, cx))
-        {
+        // changed, what it refused said; and the Twitch access row the
+        // sign-in (round PC).
+        if let Some(d) = self.shell.clone().and_then(|s| s(OptionsCall::Tick, cx)) {
             self.set_data(d, root, cx);
         }
         // A chooser covers Settings: the preview neither drawn nor

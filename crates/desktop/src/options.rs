@@ -836,6 +836,15 @@ impl OptionsPlatform for Desktop {
         crate::online::connect_twitch_chat(&self.0.env, level, done, cx);
     }
 
+    // Round PC: the row follows the sign-in while Settings shows.
+    fn twitch(&self) -> Option<ddi_ui::screens::options_model::TwitchRow> {
+        Some(crate::online::twitch_row())
+    }
+
+    fn check_twitch(&self) {
+        crate::online::check_twitch();
+    }
+
     fn changed(&self, model: &OptionsModel) {
         self.0.env.follow_cursor(&model.settings);
         // As the preview shows them: on the layout picked for it.

@@ -420,6 +420,7 @@ fn profiles() -> Vec<Profile> {
                     signed_in: true,
                     features: vec!["bans".into(), "blocks".into(), "chat".into()],
                     login: "ddi_player".into(),
+                    ..Default::default()
                 };
             });
         }),

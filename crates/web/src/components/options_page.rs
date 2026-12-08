@@ -760,6 +760,15 @@ impl OptionsPlatform for Web {
         crate::online::connect_twitch_chat(level);
     }
 
+    // Round PC: the row follows the sign-in while Settings shows.
+    fn twitch(&self) -> Option<ddi_ui::screens::options_model::TwitchRow> {
+        Some(crate::online::twitch_row())
+    }
+
+    fn check_twitch(&self) {
+        crate::online::check_twitch();
+    }
+
     fn held(&self, id: &str) -> HashSet<String> {
         self.0
             .pads

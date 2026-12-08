@@ -35,9 +35,34 @@ use wasm_bindgen::closure::Closure;
 /// `sessionStorage`: where signing in was going when the page left for it.
 const AFTER: &str = "ddi.mp.after";
 
-/// The person's Twitch access, for Options → Data and privacy's row (round TW1b).
+/// The person's Twitch access, for Settings' row (round TW1b), as
+/// Settings follows it each frame (round PC). The session is the server's
+/// HttpOnly cookie, which the page cannot read: asked of the server where
+/// this browser used a Twitch feature (`Settings::twitch_used`, written
+/// only while signed in) and nobody asked yet this page load, the answer
+/// taken as it comes; elsewhere nothing is asked (round TW7) and the row
+/// says it was not checked, its Check asking.
 pub(crate) fn twitch_row() -> ddi_ui::screens::options_model::TwitchRow {
-    KEPT.with(Kept::twitch_row)
+    KEPT.with(|k| {
+        k.settings_twitch(
+            || {
+                !ddi_ui::state::settings::Settings::cached()
+                    .twitch_used
+                    .is_empty()
+            },
+            now_ms(),
+            current,
+        )
+    })
+    .unwrap_or(ddi_ui::screens::options_model::TwitchRow {
+        status: ddi_ui::screens::options_model::TwitchStatus::Unasked,
+        ..Default::default()
+    })
+}
+
+/// Settings' Twitch access Check (round PC): who is signed in asked now.
+pub(crate) fn check_twitch() {
+    KEPT.with(|k| k.check_twitch(current));
 }
 
 /// Options → Data and privacy's Disconnect (round TW1b): deleted on the server, the

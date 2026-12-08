@@ -2,6 +2,11 @@
 
 twitch-access = Twitchアクセス
 twitch-none = 何も接続されていません
+twitch-checking = 確認中…
+twitch-unreachable = 確認できませんでした。サーバーが応答しません
+twitch-unasked = この端末ではまだ確認していません
+twitch-check = 確認する
+twitch-check-again = もう一度試す
 twitch-about = ルームのホストがルームの設定（設定 → このルーム）から接続し、Twitchでバンやブロックした人を入れないようにしたり、チャットを表示したりするのに使います。プレイヤーはホストのチャットを見るために接続します（設定 → バトル → ルームでのTwitchチャット）。
 twitch-connected = { $login }：{ $features }
 twitch-feature-bans = バンとタイムアウト

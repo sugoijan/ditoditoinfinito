@@ -28,9 +28,19 @@ use ddi_ui::state::online::{Http, Kept, Online, OnlineConfig, Platform, SharedOn
 use ddi_ui::state::audience::{AudienceClient, SharedAudience};
 use ddi_ui::state::room::{RoomClient, SharedRoom};
 
-/// The person's Twitch access, for Options → Data and privacy's row (round TW1b).
+/// The person's Twitch access, for Settings' row (round TW1b), as
+/// Settings follows it each frame (round PC): asked of the server where
+/// this device holds a session (its `online-session` file) and nobody
+/// asked yet, the answer taken as it comes; without a session, signed
+/// out, nothing asked.
 pub fn twitch_row() -> ddi_ui::screens::options_model::TwitchRow {
-    KEPT.with(Kept::twitch_row)
+    KEPT.with(|k| k.settings_twitch(|| load_token().is_some(), crate::clock::now_ms(), current))
+        .unwrap_or_default()
+}
+
+/// Settings' Twitch access Check (round PC): who is signed in asked now.
+pub fn check_twitch() {
+    KEPT.with(|k| k.check_twitch(current));
 }
 
 /// Options → Data and privacy's Disconnect (round TW1b): deleted on the server, the
