@@ -1,0 +1,244 @@
+//! The preview's mix on a backend of the tests' own: a clock they move,
+//! buffers that are their samples, and every call written down.
+
+use std::borrow::Cow;
+
+use ddi_platform::{AudioBackend, ClockSample, DeviceFingerprint, HostTime, SoundId};
+use ddi_ui::state::sound_preview::{Cue, Levels, Part, Scene};
+
+use super::{Backend, Mix, Music};
+
+/// Mono samples at 48 kHz.
+#[derive(Clone)]
+struct Buf(Vec<f32>);
+
+const RATE: f64 = 48_000.0;
+
+#[derive(Default)]
+struct Fake {
+    now: f64,
+    latency: f64,
+    next: SoundId,
+    calls: Vec<String>,
+}
+
+impl AudioBackend for Fake {
+    type Buffer = Buf;
+    type Error = String;
+
+    fn sample_rate(&self) -> f64 {
+        RATE
+    }
+    fn master_ramp(&mut self, _: Option<f32>, _: f32, _: Option<f64>, _: f64) {}
+    fn set_volume(&mut self, id: SoundId, volume: f32, seconds: f64) {
+        self.calls.push(format!("volume {id} {volume} {seconds}"));
+    }
+    fn stop_all(&mut self) {}
+    fn stop_music(&mut self) {}
+    fn running(&self) -> bool {
+        true
+    }
+    fn buffer_from_pcm(&self, channels: Vec<Vec<f32>>, _: f64) -> Result<Buf, String> {
+        Ok(Buf(channels.into_iter().next().unwrap_or_default()))
+    }
+    fn fingerprint(&self) -> Option<DeviceFingerprint> {
+        None
+    }
+    fn now(&self) -> ClockSample {
+        ClockSample {
+            context_time: self.now,
+            host_time: HostTime(self.now),
+            output_latency: self.latency,
+        }
+    }
+    fn play(&mut self, b: &Buf, at: f64, offset: f64, volume: f32) -> Result<SoundId, String> {
+        if b.0.is_empty() {
+            return Err("empty".into());
+        }
+        self.next += 1;
+        self.calls.push(format!(
+            "play {} at {at:.3} from {offset:.3} gain {volume}",
+            self.next
+        ));
+        Ok(self.next)
+    }
+    fn duration(&self, b: &Buf) -> f64 {
+        b.0.len() as f64 / RATE
+    }
+    fn play_voice(&mut self, b: &Buf, at: f64, volume: f32) -> Result<SoundId, String> {
+        self.next += 1;
+        self.calls
+            .push(format!("voice {} at {at:.3} gain {volume}", self.next));
+        let _ = b;
+        Ok(self.next)
+    }
+}
+
+impl Backend for Fake {
+    fn clock(&self) -> f64 {
+        self.now
+    }
+    fn set_master(&mut self, volume: f32) {
+        self.calls.push(format!("master {volume}"));
+    }
+    fn length(&self, b: &Buf) -> f64 {
+        self.duration(b)
+    }
+    fn samples<'a>(&self, b: &'a Buf) -> (Cow<'a, [f32]>, usize, f64) {
+        (Cow::Borrowed(&b.0), 1, RATE)
+    }
+    fn play_music(
+        &mut self,
+        m: &Buf,
+        at: f64,
+        into: f64,
+        due: f64,
+        length: f64,
+    ) -> Option<Result<Music, String>> {
+        let end = due + length.min(self.duration(m));
+        (end > at).then(|| {
+            self.play(m, at, into, 1.0).map(|id| Music {
+                id,
+                end,
+                seconds: end - at,
+            })
+        })
+    }
+}
+
+fn seconds(s: f64) -> Buf {
+    Buf(vec![0.25; (s * RATE) as usize])
+}
+
+fn scene() -> Scene {
+    Scene {
+        name: "fake",
+        length: 2.0,
+        music: true,
+        music_from: 0.0,
+        cues: vec![
+            Cue {
+                at: 0.3,
+                part: Part::Line,
+            },
+            Cue {
+                at: 0.4,
+                part: Part::Line,
+            },
+            Cue {
+                at: 0.5,
+                part: Part::Clap,
+            },
+            Cue {
+                at: 1.25,
+                part: Part::Line,
+            },
+        ],
+        voice: None,
+    }
+}
+
+/// A preview from its start to its stop: the record's lines, the loops
+/// scheduled a second ahead, a line cut by the one before it, the voices'
+/// share given to every voice its last scheduling kept, a stall's loops
+/// passed over and the one playing joined, what is heard, and the sounds
+/// handed back to be stopped.
+#[test]
+fn a_preview_is_scheduled_recorded_and_stopped() {
+    let mut audio = Fake {
+        now: 10.0,
+        latency: 0.02,
+        ..Fake::default()
+    };
+    let levels = Levels {
+        volume: 0.5,
+        voice: 0.8,
+    };
+    let mut mix = Mix::new(&audio, scene(), levels);
+    assert!(mix.wants(Part::Line) && !mix.wants(Part::Mine));
+    mix.music_in(Ok(seconds(3.0)));
+    mix.line_in(Ok(seconds(0.5)));
+    mix.schedule(&mut audio, 10.0);
+    assert!(audio.calls.is_empty(), "nothing before its start is set");
+    assert!(mix.heard(&audio).is_none());
+    let now = audio.clock();
+    mix.start_at(now);
+    mix.make_waves(&audio);
+    mix.schedule(&mut audio, now);
+    assert_eq!(
+        mix.given,
+        [
+            "fake master 0.500",
+            "made clap",
+            "loop 0 music at 10.050 for 2.000 gain 1.000",
+            "loop 0 line at 10.350 (+0.300) for 0.500 gain 0.800 on the voice's bus",
+            "loop 0 clap at 10.550 (+0.500) for 0.120 gain 1.000",
+            "loop 0 line at 11.300 (+1.250) for 0.500 gain 0.800 on the voice's bus",
+        ]
+    );
+    mix.set_levels(
+        &mut audio,
+        Levels {
+            volume: 0.25,
+            voice: 0.4,
+        },
+    );
+    assert_eq!(
+        audio.calls[audio.calls.len() - 3..],
+        ["master 0.25", "volume 2 0.4 0.03", "volume 4 0.4 0.03"]
+    );
+    audio.now = 10.4;
+    let heard = mix.heard(&audio).expect("heard");
+    assert!((heard.at - 0.33).abs() < 1e-9, "{}", heard.at);
+    assert_eq!(heard.levels.voice, 0.4);
+    // Five seconds held up: loop 2 joined 0.55 s in, its line at 0.3 s
+    // left out.
+    audio.now = 15.6;
+    mix.schedule(&mut audio, 15.6);
+    let after: Vec<&str> = mix.given[8..].iter().map(String::as_str).collect();
+    assert_eq!(
+        after,
+        [
+            "loop 2 music at 15.600 from 1.550 for 0.450 gain 1.000",
+            "loop 3 music at 16.050 for 2.000 gain 1.000",
+            "loop 3 line at 16.350 (+0.300) for 0.500 gain 0.400 on the voice's bus",
+            "loop 3 clap at 16.550 (+0.500) for 0.120 gain 1.000",
+            "loop 3 line at 17.300 (+1.250) for 0.500 gain 0.400 on the voice's bus",
+        ],
+        "{:?}",
+        mix.given
+    );
+    let mut stopped = Vec::new();
+    mix.stop(|id| stopped.push(id));
+    assert_eq!(stopped, [5, 6, 7, 8, 9], "the sounds not over");
+    assert_eq!(mix.given.last().map(String::as_str), Some("stopped"));
+}
+
+/// Its music and its line failing, and a cue whose sound will not play:
+/// each an error of the record, after what was given.
+#[test]
+fn what_fails_is_an_error_of_the_record() {
+    let mut audio = Fake::default();
+    let levels = Levels {
+        volume: 1.0,
+        voice: 1.0,
+    };
+    let mut mix = Mix::new(&audio, scene(), levels);
+    mix.music_in(Err("no music".into()));
+    mix.line_in(Err("no line".into()));
+    mix.clap = Some(Buf(Vec::new()));
+    mix.start_at(0.0);
+    mix.make_waves(&audio);
+    mix.schedule(&mut audio, 0.0);
+    let record: Vec<String> = mix.record().collect();
+    assert_eq!(
+        record,
+        [
+            "fake master 1.000",
+            "made clap",
+            "error music: no music",
+            "error line: no line",
+            "error empty"
+        ]
+    );
+}

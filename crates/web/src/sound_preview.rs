@@ -1,12 +1,13 @@
 //! A chooser's or a dial's sound preview on the web (round PX-B,
 //! `ddi_ui::state::sound_preview`): a scene's loop on an audio context of
 //! its own, made (and resumed) inside the press that opened the dial, with
-//! no `await` before it (Safari starts sound only there). Then, off the
+//! no `await` before it (Safari starts sound only there), played through
+//! the mix both shells share (`ddi_session::preview::mix`). Then, off the
 //! press: the sample song's excerpt read and decoded on that context, cut
 //! to the loop and faded at its ends; a line of the chosen announcer read
-//! and decoded; the game's event sounds made in code
-//! (`ddi_session::sounds`). Once all are in, each loop is scheduled a
-//! second ahead of its start on the context's clock, from a timer.
+//! and decoded; the game's event sounds made in code. Once all are in,
+//! each loop is scheduled a second ahead of its start on the context's
+//! clock, from a timer.
 //!
 //! What is heard ([`heard`]) is the loop's second at the clock's now less
 //! the output's latency, while the context runs (a browser that refused
@@ -16,45 +17,63 @@
 //! the waves of the very buffers handed to the graph. What the graph was
 //! given is written down ([`debug`], `__DDI_DEBUG.options.preview`).
 
+use std::borrow::Cow;
 use std::cell::RefCell;
-use std::rc::Rc;
 
 use ddi_platform::AudioBackend;
-use ddi_ui::state::sound_preview::{self, Heard, Levels, Part, Scene, Track, Waves};
+use ddi_session::preview::mix::{Backend, Mix, Music};
+use ddi_ui::state::sound_preview::{self, Heard, Levels, Part, Scene};
 use gloo::timers::callback::Interval;
 use web_sys::AudioBuffer;
 
 use crate::songs::ManifestEntry;
 use crate::web::audio::WebAudio;
 
-/// How far ahead a loop is scheduled (seconds).
-const AHEAD: f64 = 1.0;
+impl Backend for WebAudio {
+    fn clock(&self) -> f64 {
+        self.context().current_time()
+    }
+
+    fn set_master(&mut self, volume: f32) {
+        self.set_master_volume(volume);
+    }
+
+    /// The buffer's own length (an MP3's lead not counted).
+    fn length(&self, buffer: &AudioBuffer) -> f64 {
+        buffer.duration()
+    }
+
+    fn samples<'a>(&self, buffer: &'a AudioBuffer) -> (Cow<'a, [f32]>, usize, f64) {
+        let (s, c, r) = interleaved(buffer);
+        (Cow::Owned(s), c, r)
+    }
+
+    /// The excerpt as it is (faded at its ends already), from `into`, while
+    /// any of it is left.
+    fn play_music(&mut self, music: &AudioBuffer, at: f64, into: f64, _due: f64, length: f64) -> Option<Result<Music, String>> {
+        let seconds = music.duration() - into;
+        (into < music.duration().min(length)).then(|| {
+            self.play(music, at, into, 1.0).map(|id| Music {
+                id,
+                end: at + seconds,
+                seconds,
+            })
+        })
+    }
+}
 
 /// The preview playing.
-struct Mix {
+struct Preview {
     /// Which start this is (a decode finishing for an earlier one is
     /// dropped).
     generation: u64,
     audio: WebAudio,
-    scene: Scene,
-    levels: Levels,
-    music: Option<AudioBuffer>,
-    line: Option<AudioBuffer>,
-    clap: Option<AudioBuffer>,
-    mine: Option<AudioBuffer>,
-    /// The context time of the first loop's second 0, once all is in.
-    start: Option<f64>,
-    loops: u64,
-    /// The voice's sounds scheduled (their ids and ends), for its share.
-    voices: Vec<(ddi_platform::SoundId, f64)>,
-    waves: Option<Rc<Waves>>,
-    given: Vec<String>,
-    errors: Vec<String>,
+    mix: Mix<WebAudio>,
     _timer: Option<Interval>,
 }
 
 thread_local! {
-    static MIX: RefCell<Option<Mix>> = const { RefCell::new(None) };
+    static MIX: RefCell<Option<Preview>> = const { RefCell::new(None) };
     static GENERATION: std::cell::Cell<u64> = const { std::cell::Cell::new(0) };
     /// The last preview's record, kept once it stops (for the debug state).
     static LAST: RefCell<Vec<String>> = const { RefCell::new(Vec::new()) };
@@ -78,43 +97,18 @@ pub(crate) fn start(scene: Scene, levels: Levels, song: Option<ManifestEntry>, a
         g.set(g.get() + 1);
         g.get()
     });
-    let rate = audio.sample_rate();
-    let wants = |p: Part| scene.cues.iter().any(|c| c.part == p);
-    let make = |on: bool, f: fn(f32) -> Vec<f32>| {
-        on.then(|| audio.buffer_from_pcm(vec![f(rate as f32)], rate).ok())
-            .flatten()
-    };
-    let clap = make(wants(Part::Clap), ddi_session::sounds::clap);
-    let mine = make(wants(Part::Mine), ddi_session::sounds::mine);
+    let mix = Mix::new(&audio, scene, levels);
     let decoder = audio.decoder();
-    let mut given = vec![format!("{} master {:.3}", scene.name, levels.volume)];
-    if clap.is_some() {
-        given.push("made clap".into());
-    }
-    if mine.is_some() {
-        given.push("made mine".into());
-    }
-    let (length, music_on, line_on) = (scene.length, scene.music, wants(Part::Line));
-    let music_from = scene.music_from;
+    let (length, music_on, line_on) = (mix.scene.length, mix.scene.music, mix.wants(Part::Line));
+    let music_from = mix.scene.music_from;
     // Its line resolved with the scene's own choices where it has them
     // (an announcer's parameter's tile, round LR).
-    let voice = scene.voice.clone();
+    let voice = mix.scene.voice.clone();
     MIX.with_borrow_mut(|m| {
-        *m = Some(Mix {
+        *m = Some(Preview {
             generation,
             audio,
-            scene,
-            levels,
-            music: None,
-            line: None,
-            clap,
-            mine,
-            start: None,
-            loops: 0,
-            voices: Vec::new(),
-            waves: None,
-            given,
-            errors: Vec::new(),
+            mix,
             _timer: None,
         })
     });
@@ -150,18 +144,12 @@ pub(crate) fn start(scene: Scene, levels: Levels, song: Option<ManifestEntry>, a
             let Some(m) = m.as_mut().filter(|m| m.generation == generation) else {
                 return;
             };
-            match music {
-                Some(Ok((buffer, from))) => match excerpt(&m.audio, &buffer, from, length) {
-                    Ok(b) => m.music = Some(b),
-                    Err(e) => m.errors.push(format!("music: {e}")),
-                },
-                Some(Err(e)) => m.errors.push(format!("music: {e}")),
-                None => {}
+            if let Some(music) = music {
+                let music = music.and_then(|(buffer, from)| excerpt(&m.audio, &buffer, from, length));
+                m.mix.music_in(music);
             }
-            match line {
-                Some(Ok(b)) => m.line = Some(b),
-                Some(Err(e)) => m.errors.push(format!("line: {e}")),
-                None => {}
+            if let Some(line) = line {
+                m.mix.line_in(line);
             }
             m.begin();
         });
@@ -217,110 +205,19 @@ fn interleaved(b: &AudioBuffer) -> (Vec<f32>, usize, f64) {
     (out, channels, f64::from(b.sample_rate()))
 }
 
-impl Mix {
-    fn buffer_of(&self, part: Part) -> Option<&AudioBuffer> {
-        match part {
-            Part::Line => self.line.as_ref(),
-            Part::Clap => self.clap.as_ref(),
-            Part::Mine => self.mine.as_ref(),
-        }
-    }
-
-    fn plays(&self) -> Vec<(f64, Part)> {
-        sound_preview::plays(&self.scene, |p| self.buffer_of(p).map(AudioBuffer::duration))
-    }
-
+impl Preview {
     /// Everything in: its waves made, its first loops scheduled.
     fn begin(&mut self) {
-        let mut w = Waves::new(self.scene.length);
-        if let Some(m) = &self.music {
-            let (s, c, r) = interleaved(m);
-            w.add(Track::Music, 0.0, &s, c, r, 1.0);
-        }
-        for (at, part) in self.plays() {
-            if let Some(b) = self.buffer_of(part) {
-                let (s, c, r) = interleaved(b);
-                let track = if part == Part::Line { Track::Voice } else { Track::Events };
-                w.add(track, at, &s, c, r, 1.0);
-            }
-        }
-        let w = Rc::new(w);
-        // Its sounds' outlines kept, heard or not (round PX-F).
-        sound_preview::made(&self.scene, &w);
-        self.waves = Some(w);
-        self.start = Some(self.audio.context().current_time() + ddi_session::preview::LEAD);
+        self.mix.make_waves(&self.audio);
+        let now = self.audio.clock();
+        self.mix.start_at(now);
         self.schedule_ahead();
     }
 
-    /// Each loop starting within [`AHEAD`] scheduled.
+    /// Each loop starting within the mix's lead scheduled.
     fn schedule_ahead(&mut self) {
-        let Some(start) = self.start else { return };
-        let now = self.audio.context().current_time();
-        let length = self.scene.length;
-        self.voices.retain(|&(_, end)| end > now);
-        // After a stall (a tab in the background, a long frame), the
-        // loops already over passed over, the one playing joined part-way
-        // with none of its cues already due.
-        self.loops = sound_preview::first_due(start, length, self.loops, now);
-        while start + self.loops as f64 * length - now < AHEAD {
-            let k = self.loops;
-            let t0 = start + k as f64 * length;
-            if let Some(m) = self.music.clone() {
-                let (from, into) = sound_preview::joined(t0, now);
-                if into < m.duration().min(length) {
-                    match self.audio.play(&m, from, into, 1.0) {
-                        Ok(_) => {
-                            let part_way = if into > 0.0 { format!(" from {into:.3}") } else { String::new() };
-                            self.given.push(format!(
-                                "loop {k} music at {from:.3}{part_way} for {:.3} gain 1.000",
-                                m.duration() - into
-                            ))
-                        }
-                        Err(e) => self.errors.push(e),
-                    }
-                }
-            }
-            for (at, part) in self.plays() {
-                let Some(b) = self.buffer_of(part).cloned() else { continue };
-                let when = t0 + at;
-                if when < now {
-                    continue;
-                }
-                let (r, what, gain) = match part {
-                    Part::Line => (self.audio.play_voice(&b, when, self.levels.voice), "line", self.levels.voice),
-                    Part::Clap => (self.audio.play(&b, when, 0.0, 1.0), "clap", 1.0),
-                    Part::Mine => (self.audio.play(&b, when, 0.0, 1.0), "mine", 1.0),
-                };
-                match r {
-                    Ok(id) => {
-                        if part == Part::Line {
-                            self.voices.push((id, when + b.duration()));
-                        }
-                        self.given.push(format!(
-                            "loop {k} {what} at {when:.3} (+{at:.3}) for {:.3} gain {gain:.3}{}",
-                            b.duration(),
-                            if part == Part::Line { " on the voice's bus" } else { "" }
-                        ));
-                    }
-                    Err(e) => self.errors.push(e),
-                }
-            }
-            self.loops += 1;
-        }
-    }
-
-    fn set_levels(&mut self, levels: Levels) {
-        if levels.volume != self.levels.volume {
-            self.audio.set_master_volume(levels.volume);
-            self.given.push(format!("master {:.3}", levels.volume));
-        }
-        if levels.voice != self.levels.voice {
-            for &(id, _) in &self.voices {
-                self.audio.set_volume(id, levels.voice, 0.03);
-            }
-            self.given.push(format!("voice {:.3}", levels.voice));
-        }
-        self.levels = levels;
+        let now = self.audio.clock();
+        self.mix.schedule(&mut self.audio, now);
     }
 }
 
@@ -328,7 +225,7 @@ impl Mix {
 pub(crate) fn set_levels(levels: Levels) {
     MIX.with_borrow_mut(|m| {
         if let Some(m) = m.as_mut() {
-            m.set_levels(levels);
+            m.mix.set_levels(&mut m.audio, levels);
         }
     });
 }
@@ -336,9 +233,8 @@ pub(crate) fn set_levels(levels: Levels) {
 /// Stops the preview playing (its context closed).
 pub(crate) fn stop() {
     if let Some(mut m) = MIX.with_borrow_mut(Option::take) {
-        m.given.push("stopped".into());
-        let mut kept = std::mem::take(&mut m.given);
-        kept.extend(m.errors.iter().map(|e| format!("error {e}")));
+        m.mix.stop(|_| {});
+        let kept = m.mix.record().collect();
         LAST.with_borrow_mut(|l| *l = kept);
     }
 }
@@ -348,18 +244,10 @@ pub(crate) fn stop() {
 pub(crate) fn heard() -> Option<Heard> {
     MIX.with_borrow(|m| {
         let m = m.as_ref()?;
-        let start = m.start?;
         if !m.audio.running() {
             return None;
         }
-        let now = m.audio.now();
-        let at = sound_preview::loop_second(now.context_time - now.output_latency, start, m.scene.length)?;
-        Some(Heard {
-            scene: m.scene.name,
-            at,
-            levels: m.levels,
-            waves: m.waves.clone()?,
-        })
+        m.mix.heard(&m.audio)
     })
 }
 
@@ -369,16 +257,16 @@ pub(crate) fn heard() -> Option<Heard> {
 pub(crate) fn debug() -> serde_json::Value {
     MIX.with_borrow(|m| match m {
         Some(m) => serde_json::json!({
-            "scene": m.scene.name,
+            "scene": m.mix.scene.name,
             "context": format!("{:?}", m.audio.context().state()),
-            "levels": [m.levels.volume, m.levels.voice],
-            "started": m.start.is_some(),
-            "given": m.given,
-            "errors": m.errors,
+            "levels": [m.mix.levels().volume, m.mix.levels().voice],
+            "started": m.mix.started(),
+            "given": m.mix.given,
+            "errors": m.mix.errors,
             // The scene's own cues and where its music starts (round
             // PX-D: the walks compare them with what the graph was given).
-            "cues": m.scene.cues.iter().map(|c| serde_json::json!([c.at, format!("{:?}", c.part)])).collect::<Vec<_>>(),
-            "musicFrom": m.scene.music_from,
+            "cues": m.mix.scene.cues.iter().map(|c| serde_json::json!([c.at, format!("{:?}", c.part)])).collect::<Vec<_>>(),
+            "musicFrom": m.mix.scene.music_from,
         }),
         None => serde_json::json!({
             "scene": null,

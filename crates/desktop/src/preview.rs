@@ -145,7 +145,7 @@ pub struct Player {
     /// A chooser's or a dial's preview playing (round PX-B).
     mix: Option<mix::Mix>,
     /// What the previews' mixes gave the mixer, in order, for the record
-    /// (`mix::Mix::given`).
+    /// (`ddi_session::preview::mix::Mix::given`).
     pub mixed: Vec<String>,
     /// The game's Volume last given to the master ([`Player::set_volume`]),
     /// for the record.
@@ -206,7 +206,7 @@ impl Player {
     ) -> bool {
         if let Some(mut m) = self.mix.take() {
             m.stop(&mut self.audio);
-            self.mixed.append(&mut m.given);
+            self.mixed.append(&mut m.mix.given);
         }
         let Some(scene) = scene else {
             return false;
@@ -258,8 +258,8 @@ impl Player {
     pub fn given(&self) -> Vec<String> {
         let mut v = self.mixed.clone();
         if let Some(m) = &self.mix {
-            v.extend(m.given.iter().cloned());
-            v.extend(m.errors.iter().map(|e| format!("error {e}")));
+            v.extend(m.mix.given.iter().cloned());
+            v.extend(m.mix.errors.iter().map(|e| format!("error {e}")));
         }
         v
     }
@@ -277,7 +277,7 @@ impl Player {
         self.pause();
         if let Some(mut m) = self.mix.take() {
             m.stop(&mut self.audio);
-            self.mixed.append(&mut m.given);
+            self.mixed.append(&mut m.mix.given);
         }
         self.audio.stop_all();
     }

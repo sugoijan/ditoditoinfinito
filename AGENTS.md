@@ -702,7 +702,8 @@ Rust and the browser are implementation details, not advertised features.
   `sound_preview::outline`, `made`, `ddi_shell::sound_outlines`),
   `options_shell::dial_host` over `state/sound_preview.rs`:
   a scene's loop and its cues (a line, the clap, the mine sound) each
-  shell plays on its audio clock, `OptionsPlatform::preview`, desktop's
+  shell plays on its audio clock through one mix,
+  `ddi_session::preview::mix`, `OptionsPlatform::preview`, desktop's
   `preview/mix.rs`, the web's `sound_preview.rs`
   (`__DDI_DEBUG.options.preview`), and what is heard of it,
   `sound_preview::heard` (`hold_at` for the gallery, TESTS AND TOOLS

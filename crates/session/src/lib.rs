@@ -25,7 +25,8 @@
 //!   play: their Lua, the commands at each change, their updates within a
 //!   budget, what each draws.
 //! - [`record`]: what the play history keeps of a play.
-//! - [`preview`]: song select's previews' length and fades.
+//! - [`preview`]: song select's previews' length and fades; Settings'
+//!   sound previews' loops ([`preview::mix`]).
 //! - [`sounds`]: the mine sound and the assist clap, made in code.
 
 pub mod announcer;

@@ -1,6 +1,8 @@
 //! Song select's previews, as both shells play them: a simfile's
 //! `#SAMPLELENGTH` (12 s when it gives none, 30 s at most), faded in and
-//! out.
+//! out; and Settings' sound previews' loops ([`mix`]).
+
+pub mod mix;
 
 /// Preview length when the simfile gives none, and the longest one played.
 pub const DEFAULT_LENGTH: f64 = 12.0;

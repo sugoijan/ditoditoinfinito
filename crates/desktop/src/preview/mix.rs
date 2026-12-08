@@ -1,69 +1,80 @@
 //! A chooser's or a dial's sound preview on desktop (round PX-B,
 //! `ddi_ui::state::sound_preview`): a scene's loop played on the audio
-//! clock by [`super::Player`]: the bundled song's excerpt (decoded on the
-//! decoder's thread from its preview's start, as long as the loop), the
-//! chosen announcer's line on the voice's bus (read and decoded on a
-//! thread), and the game's own event sounds made in code
-//! (`ddi_session::sounds`), each loop scheduled a second ahead of its
-//! start (after a stall, those already over passed over). The master follows the game's Volume as the dial moves, the
-//! voices their share.
-//!
-//! What is heard ([`Mix::heard`]) is the loop's second at the clock's now
-//! less the output's latency, and the waves of the very samples handed to
-//! the mixer. What the mixer was given is written down, in order
-//! ([`Mix::given`]): nobody can listen in a test, but that can be read.
+//! clock by [`super::Player`], through the mix both shells share
+//! (`ddi_session::preview::mix`): the bundled song's excerpt (decoded on
+//! the decoder's thread from its preview's start, as long as the loop),
+//! the chosen announcer's line on the voice's bus (read and decoded on a
+//! thread), and the game's own event sounds made in code. What is the
+//! desktop's own: those decodes waited for, the music's ends faded by
+//! gain ramps, the device being opened waited for, and each sound stopped
+//! by its id.
 
-use std::rc::Rc;
+use std::borrow::Cow;
 use std::sync::mpsc::{Receiver, TryRecvError};
 
-use ddi_platform::{AudioBackend, SoundId};
-use ddi_ui::state::sound_preview::{self, FADE, Heard, Levels, Part, Scene, Track, Waves};
+use ddi_platform::SoundId;
+use ddi_session::preview::mix::{self, Backend, Music};
+use ddi_ui::state::sound_preview::{FADE, Heard, Levels, Part, Scene};
 
 use crate::audio::{Audio, Sound};
 
-/// How far ahead a loop is scheduled (seconds).
-const AHEAD: f64 = 1.0;
+impl Backend for Audio {
+    fn clock(&self) -> f64 {
+        self.context_time()
+    }
 
-/// A part being made: waiting for it, made, or not to be had.
-enum Making<T> {
-    Waiting(T),
-    Made(Sound),
-    Without,
-}
+    fn set_master(&mut self, volume: f32) {
+        self.set_master_volume(volume);
+    }
 
-impl<T> Making<T> {
-    fn sound(&self) -> Option<&Sound> {
-        match self {
-            Making::Made(s) => Some(s),
-            _ => None,
+    fn length(&self, buffer: &Sound) -> f64 {
+        buffer.duration()
+    }
+
+    fn samples<'a>(&self, buffer: &'a Sound) -> (Cow<'a, [f32]>, usize, f64) {
+        (
+            Cow::Borrowed(&buffer.data),
+            usize::from(buffer.channels),
+            f64::from(buffer.rate),
+        )
+    }
+
+    /// The music to the loop's end (or its own), faded in and out over
+    /// [`FADE`] by its gain; none where that leaves nothing between the
+    /// fades.
+    fn play_music(
+        &mut self,
+        music: &Sound,
+        at: f64,
+        into: f64,
+        due: f64,
+        length: f64,
+    ) -> Option<Result<Music, String>> {
+        let end = due + length.min(music.duration());
+        if end - at <= 2.0 * FADE {
+            return None;
         }
-    }
-
-    fn waiting(&self) -> bool {
-        matches!(self, Making::Waiting(_))
+        let id = self.play_sound(music, at, into, 0.0);
+        self.gain_at(id, 0.0, at);
+        self.gain_ramp(id, 1.0, at + FADE);
+        self.gain_at(id, 1.0, end - FADE);
+        self.gain_ramp(id, 0.0, end);
+        self.stop_at(id, Some(end));
+        Some(Ok(Music {
+            id,
+            end,
+            seconds: end - at,
+        }))
     }
 }
 
-/// A scene's loop being played.
+/// A scene's loop being played: the shared mix, and the music's decode
+/// and the line's thread it waits for.
 pub struct Mix {
-    pub scene: Scene,
-    levels: Levels,
+    pub mix: mix::Mix<Audio>,
     /// The music's decode on the decoder's thread, by its job's id.
-    music: Making<u64>,
-    line: Making<Receiver<Result<Sound, String>>>,
-    clap: Option<Sound>,
-    mine: Option<Sound>,
-    /// Context time of the first loop's second 0, once everything is in.
-    start: Option<f64>,
-    /// Loops scheduled.
-    loops: u64,
-    /// What was scheduled and is not over (its id, its end, on the
-    /// voice's bus).
-    playing: Vec<(SoundId, f64, bool)>,
-    waves: Option<Rc<Waves>>,
-    /// What the mixer was given, in order.
-    pub given: Vec<String>,
-    pub errors: Vec<String>,
+    music: Option<u64>,
+    line: Option<Receiver<Result<Sound, String>>>,
 }
 
 impl Mix {
@@ -77,93 +88,45 @@ impl Mix {
         music: Option<u64>,
         line: Option<Receiver<Result<Sound, String>>>,
     ) -> Mix {
-        let rate = audio.sample_rate();
-        let wants = |p: Part| scene.cues.iter().any(|c| c.part == p);
-        let make = |on: bool, f: fn(f32) -> Vec<f32>| {
-            on.then(|| audio.buffer_from_pcm(vec![f(rate as f32)], rate).ok())
-                .flatten()
-        };
-        let clap = make(wants(Part::Clap), ddi_session::sounds::clap);
-        let mine = make(wants(Part::Mine), ddi_session::sounds::mine);
+        let mix = mix::Mix::new(audio, scene, levels);
         audio.set_master_volume(levels.volume);
-        let mut given = vec![format!("{} master {:.3}", scene.name, levels.volume)];
-        if clap.is_some() {
-            given.push("made clap".into());
-        }
-        if mine.is_some() {
-            given.push("made mine".into());
-        }
         Mix {
-            music: match music {
-                Some(job) if scene.music => Making::Waiting(job),
-                _ => Making::Without,
-            },
-            line: match line {
-                Some(rx) if wants(Part::Line) => Making::Waiting(rx),
-                _ => Making::Without,
-            },
-            scene,
-            levels,
-            clap,
-            mine,
-            start: None,
-            loops: 0,
-            playing: Vec::new(),
-            waves: None,
-            given,
-            errors: Vec::new(),
+            music: music.filter(|_| mix.scene.music),
+            line: line.filter(|_| mix.wants(Part::Line)),
+            mix,
         }
     }
 
     /// The decoder's job `id` is done: the music, if it is this one's.
     pub fn decoded(&mut self, id: u64, result: &Result<Sound, String>) -> bool {
-        if !matches!(self.music, Making::Waiting(job) if job == id) {
+        if self.music != Some(id) {
             return false;
         }
-        self.music = match result {
-            Ok(s) => Making::Made(s.clone()),
-            Err(e) => {
-                self.errors.push(format!("music: {e}"));
-                Making::Without
-            }
-        };
+        self.music = None;
+        self.mix.music_in(result.clone());
         true
     }
 
-    /// Whether it waits for its music's decode.
+    /// Whether it waits for its music's decode or its line.
     pub fn waiting(&self) -> bool {
-        self.music.waiting() || self.line.waiting()
+        self.music.is_some() || self.line.is_some()
     }
 
     /// The levels from now: the master's, the voices' share.
     pub fn set_levels(&mut self, audio: &mut Audio, levels: Levels) {
-        if levels.volume != self.levels.volume {
-            audio.set_master_volume(levels.volume);
-            self.given.push(format!("master {:.3}", levels.volume));
-        }
-        if levels.voice != self.levels.voice {
-            let now = audio.context_time();
-            for &(id, end, voice) in &self.playing {
-                if voice && end > now {
-                    audio.gain_to(id, levels.voice, 0.03);
-                }
-            }
-            self.given.push(format!("voice {:.3}", levels.voice));
-        }
-        self.levels = levels;
+        self.mix.set_levels(audio, levels);
     }
 
     /// Moves it on: the line's decode, the start once all is in, each
-    /// loop scheduled [`AHEAD`] of its start.
+    /// loop scheduled ahead of its start.
     pub fn tick(&mut self, audio: &mut Audio) {
-        if let Making::Waiting(rx) = &self.line {
+        if let Some(rx) = &self.line {
             match rx.try_recv() {
-                Ok(Ok(s)) => self.line = Making::Made(s),
-                Ok(Err(e)) => {
-                    self.errors.push(format!("line: {e}"));
-                    self.line = Making::Without;
+                Ok(line) => {
+                    self.line = None;
+                    self.mix.line_in(line);
                 }
-                Err(TryRecvError::Disconnected) => self.line = Making::Without,
+                Err(TryRecvError::Disconnected) => self.line = None,
                 Err(TryRecvError::Empty) => {}
             }
         }
@@ -173,128 +136,25 @@ impl Mix {
         if self.waiting() || audio.pending() {
             return;
         }
-        let now = audio.context_time();
-        if self.start.is_none() {
-            audio.set_master_volume(self.levels.volume);
+        let now = audio.clock();
+        if !self.mix.started() {
+            audio.set_master_volume(self.mix.levels().volume);
+            self.mix.start_at(now);
+            self.mix.make_waves(audio);
         }
-        let start = *self.start.get_or_insert(now + ddi_session::preview::LEAD);
-        if self.waves.is_none() {
-            let waves = Rc::new(self.make_waves());
-            // Its sounds' outlines kept, heard or not (round PX-F).
-            sound_preview::made(&self.scene, &waves);
-            self.waves = Some(waves);
-        }
-        let length = self.scene.length;
-        self.playing.retain(|&(_, end, _)| end > now);
-        // After a stall, the loops already over passed over.
-        self.loops = sound_preview::first_due(start, length, self.loops, now);
-        while start + self.loops as f64 * length - now < AHEAD {
-            let t0 = start + self.loops as f64 * length;
-            self.schedule(audio, self.loops, t0, now);
-            self.loops += 1;
-        }
+        self.mix.schedule(audio, now);
     }
 
-    /// The sound of `part`, where it has one.
-    fn sound_of(&self, part: Part) -> Option<&Sound> {
-        match part {
-            Part::Line => self.line.sound(),
-            Part::Clap => self.clap.as_ref(),
-            Part::Mine => self.mine.as_ref(),
-        }
-    }
-
-    /// Each cue of the loop as it plays ([`sound_preview::plays`]).
-    fn plays(&self) -> Vec<(f64, Part, &Sound)> {
-        sound_preview::plays(&self.scene, |p| self.sound_of(p).map(|s| s.duration()))
-            .into_iter()
-            .filter_map(|(at, part)| Some((at, part, self.sound_of(part)?)))
-            .collect()
-    }
-
-    /// Loop `k` from context time `t0`, at `now`: a loop joined part-way
-    /// after a stall ([`sound_preview::joined`]) has its music from where
-    /// it is and none of its cues already due.
-    fn schedule(&mut self, audio: &mut Audio, k: u64, t0: f64, now: f64) {
-        let length = self.scene.length;
-        if let Some(music) = self.music.sound().cloned() {
-            let end = t0 + length.min(music.duration());
-            let (from, into) = sound_preview::joined(t0, now);
-            if end - from > 2.0 * FADE {
-                let id = audio.play_sound(&music, from, into, 0.0);
-                audio.gain_at(id, 0.0, from);
-                audio.gain_ramp(id, 1.0, from + FADE);
-                audio.gain_at(id, 1.0, end - FADE);
-                audio.gain_ramp(id, 0.0, end);
-                audio.stop_at(id, Some(end));
-                self.playing.push((id, end, false));
-                let part_way = if into > 0.0 { format!(" from {into:.3}") } else { String::new() };
-                self.given
-                    .push(format!("loop {k} music at {from:.3}{part_way} for {:.3} gain 1.000", end - from));
-            }
-        }
-        let plays: Vec<(f64, Part, Sound)> = self.plays().into_iter().map(|(a, p, s)| (a, p, s.clone())).collect();
-        for (at, part, sound) in plays {
-            let when = t0 + at;
-            if when < now {
-                continue;
-            }
-            let end = when + sound.duration();
-            let (id, what, voice) = match part {
-                Part::Line => (audio.play_voice_sound(&sound, when, self.levels.voice), "line", true),
-                Part::Clap => (audio.play_sound(&sound, when, 0.0, 1.0), "clap", false),
-                Part::Mine => (audio.play_sound(&sound, when, 0.0, 1.0), "mine", false),
-            };
-            self.playing.push((id, end, voice));
-            let gain = if voice { self.levels.voice } else { 1.0 };
-            self.given.push(format!(
-                "loop {k} {what} at {when:.3} (+{at:.3}) for {:.3} gain {gain:.3}{}",
-                sound.duration(),
-                if voice { " on the voice's bus" } else { "" }
-            ));
-        }
-    }
-
-    /// The waves of what each loop plays, from the sounds' own samples.
-    fn make_waves(&self) -> Waves {
-        let mut w = Waves::new(self.scene.length);
-        let add = |w: &mut Waves, track: Track, at: f64, s: &Sound| {
-            w.add(track, at, &s.data, usize::from(s.channels), f64::from(s.rate), 1.0);
-        };
-        if let Some(m) = self.music.sound() {
-            add(&mut w, Track::Music, 0.0, m);
-        }
-        for (at, part, s) in self.plays() {
-            let track = if part == Part::Line { Track::Voice } else { Track::Events };
-            add(&mut w, track, at, s);
-        }
-        w
-    }
-
-    /// What is heard of it now: the loop's second at the clock's now less
-    /// the output's latency; `None` until it plays.
+    /// What is heard of it now; `None` until it plays.
     pub fn heard(&self, audio: &Audio) -> Option<Heard> {
-        let start = self.start?;
-        let now = AudioBackend::now(audio);
-        let at = sound_preview::loop_second(now.context_time - now.output_latency, start, self.scene.length)?;
-        Some(Heard {
-            scene: self.scene.name,
-            at,
-            levels: self.levels,
-            waves: self.waves.clone()?,
-        })
+        self.mix.heard(audio)
     }
 
     /// Everything it scheduled stopped (a 5 ms fade).
     pub fn stop(&mut self, audio: &mut Audio) {
-        for &(id, _, _) in &self.playing {
-            audio.stop_at(id, None);
-        }
-        self.playing.clear();
-        self.given.push("stopped".into());
+        self.mix.stop(|id: SoundId| audio.stop_at(id, None));
     }
 }
-
 #[cfg(test)]
 mod tests {
     use std::sync::Arc;
@@ -325,14 +185,14 @@ mod tests {
         let levels = Levels { volume: 1.0, voice: 1.0 };
         let mut mix = Mix::new(&mut audio, scene, levels, None, None);
         mix.tick(&mut audio);
-        let loops = |mix: &Mix| mix.given.iter().filter(|l| l.contains(" clap at ")).count();
+        let loops = |mix: &Mix| mix.mix.given.iter().filter(|l| l.contains(" clap at ")).count();
         let first = loops(&mix);
-        assert!((2..=3).contains(&first), "{:?}", mix.given);
+        assert!((2..=3).contains(&first), "{:?}", mix.mix.given);
         // Ten seconds held up: twenty loops gone by.
         now.fetch_add(10_000_000_000, Ordering::SeqCst);
         let at = audio.context_time();
         mix.tick(&mut audio);
-        let after: Vec<&String> = mix.given.iter().filter(|l| l.contains(" clap at ")).skip(first).collect();
+        let after: Vec<&String> = mix.mix.given.iter().filter(|l| l.contains(" clap at ")).skip(first).collect();
         assert!((2..=3).contains(&after.len()), "{after:?}");
         for l in after {
             let when: f64 = l.split(" at ").nth(1).unwrap().split(' ').next().unwrap().parse().unwrap();
@@ -349,8 +209,8 @@ mod tests {
         let music = audio.buffer_from_pcm(vec![vec![0.1; 96_000]], 48_000).unwrap();
         assert!(mix.decoded(1, &Ok(music)));
         mix.tick(&mut audio);
-        let music = |mix: &Mix| mix.given.iter().filter(|l| l.contains(" music at ")).cloned().collect::<Vec<_>>();
-        assert_eq!(music(&mix).len(), 1, "{:?}", mix.given);
+        let music = |mix: &Mix| mix.mix.given.iter().filter(|l| l.contains(" music at ")).cloned().collect::<Vec<_>>();
+        assert_eq!(music(&mix).len(), 1, "{:?}", mix.mix.given);
         now.fetch_add(7_000_000_000, Ordering::SeqCst);
         mix.tick(&mut audio);
         let given = music(&mix);
@@ -360,6 +220,107 @@ mod tests {
     }
 
     fn scene_of(mix: &Mix) -> Scene {
-        mix.scene.clone()
+        mix.mix.scene.clone()
+    }
+
+    /// What the mixer was given, then the errors, as `Player::given`
+    /// reads them.
+    fn record(mix: &Mix) -> Vec<String> {
+        let mut v = mix.mix.given.clone();
+        v.extend(mix.mix.errors.iter().map(|e| format!("error {e}")));
+        v
+    }
+
+    /// The whole record of two previews on a clock of the test's own,
+    /// line for line: its music decoded after a tick, its line in by its
+    /// thread, a line cut by the one before, the clap and the mine sound,
+    /// the levels moved, a stall, what is heard, the stop; then one whose
+    /// music and line both fail.
+    #[test]
+    fn a_previews_record_is_written_as_before() {
+        let now = Arc::new(AtomicU64::new(3_000_000_000));
+        let c = now.clone();
+        let mut audio = Audio::headless(1.0, Some(Arc::new(move || c.load(Ordering::SeqCst))));
+        let scene = Scene {
+            name: "pinned",
+            length: 2.0,
+            music: true,
+            music_from: 0.25,
+            cues: vec![
+                Cue { at: 0.3, part: Part::Line },
+                Cue { at: 0.4, part: Part::Line },
+                Cue { at: 0.5, part: Part::Clap },
+                Cue { at: 1.0, part: Part::Mine },
+                Cue { at: 1.25, part: Part::Line },
+            ],
+            voice: None,
+        };
+        let levels = Levels { volume: 0.7, voice: 0.5 };
+        let (tx, rx) = std::sync::mpsc::channel();
+        let mut mix = Mix::new(&mut audio, scene.clone(), levels, Some(7), Some(rx));
+        mix.tick(&mut audio);
+        assert!(mix.waiting());
+        let line = audio.buffer_from_pcm(vec![vec![0.2; 24_000]], 48_000).unwrap();
+        tx.send(Ok(line)).unwrap();
+        mix.tick(&mut audio);
+        assert!(mix.waiting(), "the music still decoding");
+        assert!(!mix.decoded(8, &Err("not this one".into())));
+        let music = audio.buffer_from_pcm(vec![vec![0.1; 72_000], vec![-0.1; 72_000]], 48_000).unwrap();
+        assert!(mix.decoded(7, &Ok(music)));
+        now.fetch_add(10_000_000, Ordering::SeqCst);
+        mix.tick(&mut audio);
+        assert!(mix.heard(&audio).is_none(), "not heard before its start");
+        mix.set_levels(&mut audio, Levels { volume: 0.4, voice: 0.5 });
+        mix.set_levels(&mut audio, Levels { volume: 0.4, voice: 0.25 });
+        mix.set_levels(&mut audio, Levels { volume: 0.4, voice: 0.25 });
+        now.fetch_add(1_500_000_000, Ordering::SeqCst);
+        mix.tick(&mut audio);
+        let heard = mix.heard(&audio).expect("heard");
+        let heard = format!("heard {} at {:.6} levels {:?} rate {}", heard.scene, heard.at, heard.levels, heard.waves.rate);
+        now.fetch_add(7_300_000_000, Ordering::SeqCst);
+        mix.tick(&mut audio);
+        mix.stop(&mut audio);
+        let mut got = record(&mix);
+        got.push(heard);
+        // Its music and its line both failing.
+        let (tx, rx) = std::sync::mpsc::channel();
+        let mut mix = Mix::new(&mut audio, scene, levels, Some(9), Some(rx));
+        tx.send(Err("no such line".into())).unwrap();
+        mix.tick(&mut audio);
+        assert!(mix.decoded(9, &Err("no such music".into())));
+        mix.tick(&mut audio);
+        mix.stop(&mut audio);
+        got.extend(record(&mix));
+        let want: &[&str] = &[
+            "pinned master 0.700",
+            "made clap",
+            "made mine",
+            "loop 0 music at 0.060 for 1.500 gain 1.000",
+            "loop 0 line at 0.360 (+0.300) for 0.500 gain 0.500 on the voice's bus",
+            "loop 0 clap at 0.560 (+0.500) for 0.120 gain 1.000",
+            "loop 0 mine at 1.060 (+1.000) for 0.400 gain 1.000",
+            "loop 0 line at 1.310 (+1.250) for 0.500 gain 0.500 on the voice's bus",
+            "master 0.400",
+            "voice 0.250",
+            "loop 1 music at 2.060 for 1.500 gain 1.000",
+            "loop 1 line at 2.360 (+0.300) for 0.500 gain 0.250 on the voice's bus",
+            "loop 1 clap at 2.560 (+0.500) for 0.120 gain 1.000",
+            "loop 1 mine at 3.060 (+1.000) for 0.400 gain 1.000",
+            "loop 1 line at 3.310 (+1.250) for 0.500 gain 0.250 on the voice's bus",
+            "loop 4 music at 8.810 from 0.750 for 0.750 gain 1.000",
+            "loop 4 mine at 9.060 (+1.000) for 0.400 gain 1.000",
+            "loop 4 line at 9.310 (+1.250) for 0.500 gain 0.250 on the voice's bus",
+            "stopped",
+            "heard pinned at 1.450000 levels Levels { volume: 0.4, voice: 0.25 } rate 48000",
+            "pinned master 0.700",
+            "made clap",
+            "made mine",
+            "loop 0 clap at 9.360 (+0.500) for 0.120 gain 1.000",
+            "loop 0 mine at 9.860 (+1.000) for 0.400 gain 1.000",
+            "stopped",
+            "error line: no such line",
+            "error music: no such music",
+        ];
+        assert_eq!(got, want, "{}", got.join("\n"));
     }
 }

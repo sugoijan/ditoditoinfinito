@@ -3508,7 +3508,10 @@ before has ended), and while it plays answers *what is heard*
 (`sound_preview::heard`, through the listener the shell installs): the
 loop's second at the clock's now less the output's latency, the levels,
 and the *waves*, each part's mean square in 10 ms bins of the loop made
-from the very samples handed to the mixer. Desktop: `preview::Player`'s
+from the very samples handed to the mixer. Both shells schedule, record
+and follow the levels through one mix over their audio
+(`ddi_session::preview::mix`), each keeping where its sounds come from,
+how its music's ends are faded and how it stops. Desktop: `preview::Player`'s
 `mix` (`crates/desktop/src/preview/mix.rs`; the music decoded on the
 decoder's thread, the line read and decoded on a thread, the voice's
 share followed by `gain_to`). The web: `crate::sound_preview`, an audio
