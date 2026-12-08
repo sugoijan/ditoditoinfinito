@@ -270,9 +270,15 @@ impl Player {
         self.staged = staged;
     }
 
-    /// What a play opening stops: the preview, and what is said.
+    /// What a play opening stops: the preview, what is said, and a dial's
+    /// or a chooser's preview (its loops never scheduled again after the
+    /// sounds are stopped).
     pub fn hush(&mut self) {
         self.pause();
+        if let Some(mut m) = self.mix.take() {
+            m.stop(&mut self.audio);
+            self.mixed.append(&mut m.given);
+        }
         self.audio.stop_all();
     }
 
@@ -800,6 +806,33 @@ mod tests {
         assert!(p.heard().is_none());
         assert_eq!(p.given().last().map(String::as_str), Some("stopped"));
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// A play opening hushes everything (review 3, settings-sound-motion
+    /// F7): a dial's or a chooser's preview playing then ends with the
+    /// rest, never scheduling its next loop after the sounds were stopped.
+    #[test]
+    fn a_hush_ends_a_dials_preview_too() {
+        use ddi_ui::state::sound_preview::{Levels, mix};
+        let mut p = Player::with(Audio::silent(0.8), PreviewSong::bundled);
+        let levels = Levels {
+            volume: 0.5,
+            voice: 0.25,
+        };
+        assert!(p.preview(Some(mix()), levels, PreviewSong::bundled("sweeteners"), None));
+        let until = Instant::now() + Duration::from_secs(30);
+        while p.heard().is_none() && Instant::now() < until {
+            p.tick();
+            std::thread::sleep(Duration::from_millis(5));
+        }
+        assert!(p.heard().is_some(), "heard once in");
+        p.hush();
+        assert!(p.heard().is_none(), "the preview gone with the rest");
+        let given = p.given().len();
+        for _ in 0..20 {
+            p.tick();
+        }
+        assert_eq!(p.given().len(), given, "{:?}", p.given());
     }
 
     /// A dial's preview asked while the device is still being opened
