@@ -108,6 +108,10 @@ pub struct RoomPart {
     to_stage: bool,
     /// The room's revision the drafts were copied at.
     base: Revision,
+    /// The running match when the drafts were copied (none: none ran): a
+    /// stale Apply after another one started says that, not that someone
+    /// changed the rules ([`Refusal::MatchStarted`]).
+    match_at_base: Option<ddi_room::MatchId>,
     /// The stage a change lands on and its number, when last read.
     from: Option<(StageId, u16)>,
     /// The player changed a rule since the drafts were copied.
@@ -138,6 +142,7 @@ impl RoomPart {
             stage_draft: MatchRules::hosted(),
             to_stage: true,
             base: Revision::default(),
+            match_at_base: None,
             from: None,
             edited: false,
             awaiting: false,
@@ -161,6 +166,7 @@ impl RoomPart {
             .unwrap_or_else(|| draft.clone());
         self.draft = draft;
         self.base = r.revision();
+        self.match_at_base = r.state().current.as_ref().map(|m| m.id);
         self.from = r.rules_land_on();
         self.seen = r.version();
         self.edited = false;
@@ -332,6 +338,15 @@ impl RoomPart {
         // held again under the bar, where they land read again.
         if self.awaiting {
             if changed_since {
+                // Refused as stale because a match started meanwhile: the
+                // notice says so (read before the drafts are copied again).
+                let stale = matches!(
+                    self.room.borrow().refusal(),
+                    Some(Refusal::Room(ddi_room::Rejection::Stale { .. }))
+                );
+                if stale && self.match_started_since_base() {
+                    self.room.borrow_mut().restate_refusal(Refusal::MatchStarted);
+                }
                 self.awaiting = false;
                 self.reload();
                 return true;
@@ -893,25 +908,41 @@ impl RoomPart {
         }
     }
 
-    /// The rules were saved by someone else since the drafts were copied:
-    /// the room's rules shown again, and said so (as the pop-up said it).
+    /// A match started since the drafts were copied (the room's start
+    /// saves the next match's rules anew: an edit begun before is stale).
+    fn match_started_since_base(&self) -> bool {
+        let r = self.room.borrow();
+        r.state().current.as_ref().is_some_and(|m| Some(m.id) != self.match_at_base)
+    }
+
+    /// The rules were saved by someone else since the drafts were copied,
+    /// or a match started: the room's rules shown again, and said which
+    /// (as the pop-up said it).
     fn changed_meanwhile(&mut self) -> bool {
         if !self.room.borrow().rules_changed_since(self.base) {
             return false;
         }
         let base = self.base;
+        let why = if self.match_started_since_base() {
+            Refusal::MatchStarted
+        } else {
+            Refusal::Room(ddi_room::Rejection::Stale {
+                base,
+                changed_at: base,
+            })
+        };
         self.reload();
-        self.refused(&Refusal::Room(ddi_room::Rejection::Stale {
-            base,
-            changed_at: base,
-        }));
+        self.refused(&why);
         true
     }
 
     /// The room refused what was asked: said in the bar.
     fn refused(&mut self, why: &Refusal) {
         self.room.borrow_mut().clear_refusal();
-        if matches!(why, Refusal::Room(ddi_room::Rejection::Stale { .. })) {
+        if matches!(
+            why,
+            Refusal::Room(ddi_room::Rejection::Stale { .. }) | Refusal::MatchStarted
+        ) {
             self.reload();
         }
         self.problem = Some(room_screen::refusal_text(why).into());

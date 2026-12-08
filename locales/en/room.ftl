@@ -2212,6 +2212,11 @@ room-audience-players = { $count ->
 # was applied and the pop-up now shows the rules as they are.
 room-refused-rules-changed = Someone else changed the rules meanwhile. Here they are now: check them, then Apply again.
 
+# Refused (in This room (Settings), or over it): a match started while this
+# player's edit of the next match's rules was open, so it was not applied;
+# the rules shown are the room's again.
+room-refused-match-started = The match started before these were applied. Check them, then Apply again.
+
 ## The room's song list (room model revision 17): an online room's song
 ## select has two tabs over its list, the room's own songs (the same for
 ## everyone, added by its hosts) and the player's own library, from which

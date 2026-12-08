@@ -3874,6 +3874,7 @@ pub fn refusal_text(why: &Refusal) -> UiText {
     match why {
         Refusal::Load(p) => load_problem_text(*p),
         Refusal::Preparing => m::refused_preparing(),
+        Refusal::MatchStarted => m::refused_match_started(),
         Refusal::Chart(Unsupported::NoDigest) => m::chart_no_digest(),
         Refusal::Chart(Unsupported::Layout { style }) => {
             let name = ddi_chart::Layout::builtin(style).map_or(style.clone(), |l| l.name);

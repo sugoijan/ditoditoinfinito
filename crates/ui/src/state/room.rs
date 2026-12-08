@@ -219,6 +219,11 @@ pub enum Refusal {
     Load(LoadProblem),
     /// The stage's song is still being prepared.
     Preparing,
+    /// An edit of the rules refused as stale (`Rejection::Stale`) because
+    /// a match started since it was begun, not because anyone changed the
+    /// rules: told apart on this device (This room's Apply), never sent
+    /// by a room.
+    MatchStarted,
 }
 
 /// Why a stage's song could not be prepared: what its loading reports as
@@ -3900,6 +3905,16 @@ impl RoomClient {
 
     pub fn clear_refusal(&mut self) {
         if self.refusal.take().is_some() {
+            self.version += 1;
+        }
+    }
+
+    /// The refusal held said as `why` instead, where this device knows
+    /// better what it meant (a stale edit's because a match started,
+    /// [`Refusal::MatchStarted`]); nothing where none is held.
+    pub fn restate_refusal(&mut self, why: Refusal) {
+        if self.refusal.is_some() && self.refusal.as_ref() != Some(&why) {
+            self.refusal = Some(why);
             self.version += 1;
         }
     }

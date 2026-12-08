@@ -1320,6 +1320,7 @@ fn room_walk(env: &Env, harness: &dyn Fn() -> Harness, found: &mut BTreeSet<Stri
     use crate::state::room::LoadProblem;
     for r in [
         Refusal::Preparing,
+        Refusal::MatchStarted,
         Refusal::Load(LoadProblem::Unreadable),
         Refusal::Load(LoadProblem::Changed),
         Refusal::Load(LoadProblem::CpuCannotPlay),

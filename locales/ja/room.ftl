@@ -965,6 +965,8 @@ room-audience-players = プレイヤー{ $count }人
 
 room-refused-rules-changed = その間にほかの人がルールを変更しました。今のルールを表示しています。確かめてから、もう一度適用してください。
 
+room-refused-match-started = 適用する前に対戦が始まりました。ルールを確かめてから、もう一度適用してください。
+
 ## The room's song list (room model revision 17).
 
 room-tab-room-songs = ルームの曲

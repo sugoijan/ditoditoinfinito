@@ -426,6 +426,100 @@ fn an_apply_over_rules_changed_meanwhile_says_so_and_shows_them() {
     assert_eq!(t.server.borrow().state().next.rules.points, PointsBias::Strong);
 }
 
+/// The host's pick that starts the match, made in the room's own state
+/// (`content` the stage's song).
+fn start_match(t: &Three, content: ddi_room::ContentId) {
+    use ddi_room::{Actor, Command, Millis, ParticipantId};
+    t.server.borrow_mut().rewrite(move |s| {
+        let rev = s.revision;
+        s.apply(
+            Actor::Member(ParticipantId(1)),
+            Some(rev),
+            &Command::Pick { content, card: None },
+            Millis(1_000),
+        )
+        .unwrap();
+    });
+}
+
+fn a_song() -> ddi_room::ContentId {
+    ddi_room::ContentId {
+        song: ddi_room::SongKey::new("song-1"),
+        chart: ddi_room::ChartKey::new("digest-1"),
+    }
+}
+
+/// Decision 2 of 2026-12-08: an edit of the next match's rules begun
+/// before the match started, applied after this device saw it start, is
+/// refused as before, saying the match started (nobody changed the rules).
+#[test]
+fn an_apply_after_the_match_started_says_the_match_started() {
+    fresh();
+    let t = Three::new(true);
+    let eb = env();
+    let orders = Orders::default();
+    let mut hb = online_select(&eb, &t.bob, songs_of(&["Bravo One"]), &orders);
+    t.settle(400, &mut [&mut hb]);
+    open(&mut hb, &eb);
+    testing::step(&mut hb, &eb, "room.difficulty", 1);
+    start_match(&t, a_song());
+    t.settle(400, &mut [&mut hb]);
+    for _ in 0..3 {
+        if top(&hb) == "options" {
+            break;
+        }
+        hb.key("Escape", "Escape");
+        hb.run(0.5);
+    }
+    assert_eq!(top(&hb), "options", "{:?}", hb.ui.layers());
+    // Apply, the bar's last button (Apply and restart now first).
+    let i = super::options_room::card_index(&eb, APPLY);
+    let last = (0..4).filter(|k| there(&hb, &format!("Option{i}.Button{k}"))).count() - 1;
+    testing::press(&mut hb, &eb, APPLY, last);
+    t.settle(400, &mut [&mut hb]);
+    assert_eq!(
+        bar(&mut hb, &eb),
+        Some(String::from(ddi_l10n::msg::room::refused_match_started()))
+    );
+    assert_eq!(testing::value(&mut hb, &eb, "room.difficulty"), "Normal");
+    assert_eq!(
+        t.server.borrow().state().next.rules.difficulty,
+        MatchDifficulty::Normal
+    );
+}
+
+/// The same where the Apply was on its way as the match started: the
+/// room's refusal (stale) said over This room as the match's start.
+#[test]
+fn an_apply_refused_on_its_answer_because_the_match_started_says_so() {
+    use ddi_room::ParticipantId;
+    use ddi_room::fake::Fault;
+    fresh();
+    let t = Three::new(true);
+    let eb = env();
+    let orders = Orders::default();
+    let mut hb = online_select(&eb, &t.bob, songs_of(&["Bravo One"]), &orders);
+    t.settle(400, &mut [&mut hb]);
+    open(&mut hb, &eb);
+    testing::step(&mut hb, &eb, "room.difficulty", 1);
+    t.server.borrow_mut().fault_uplink(ParticipantId(2), Fault::Delay(1_000));
+    testing::press(&mut hb, &eb, APPLY, 1);
+    start_match(&t, a_song());
+    t.settle(1_500, &mut [&mut hb]);
+    t.settle(400, &mut [&mut hb]);
+    assert_eq!(
+        t.server.borrow().state().next.rules.difficulty,
+        MatchDifficulty::Normal,
+        "refused"
+    );
+    assert_eq!(top(&hb), "room-notice", "said: {:?}", hb.ui.layers());
+    let started: String = ddi_l10n::msg::room::refused_match_started().into();
+    let other: String = ddi_l10n::msg::room::refused_rules_changed().into();
+    let said = hb.texts().join(" ");
+    assert!(said.contains(&started), "{said}");
+    assert!(!said.contains(&other), "{said}");
+}
+
 /// An online Apply refused on its answer for a reason that changes no
 /// rules (review 3, settings-core F1): said once over This room, then
 /// the bar back with the edits still held, and Back asks before they
