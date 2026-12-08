@@ -12,7 +12,7 @@
 //! the screen of many of today's phones), with its notch's and home
 //! indicator's insets.
 
-use ddi_engine::demo::scene::{BEAT as B, Framing, Scene, SceneKind, SceneNote};
+use ddi_engine::demo::scene::{BEAT as B, Framing, Scene};
 
 use super::chooser::{Picture, StillPicture};
 use crate::state::settings::Settings;
@@ -56,10 +56,7 @@ pub fn picture(row: &str, mut settings: Settings, layout: &str) -> Picture {
 /// lit enough to read, as Field position's), the touch controls over it;
 /// the still just after the second copy's jump.
 pub fn scene(mut s: Settings, layout: &str) -> (Settings, Scene) {
-    super::options_choosers::plain_notes(&mut s);
-    s.transform = Default::default();
-    s.style = layout.to_string();
-    s.speed = 1.5;
+    super::options_scenes::scene_settings(&mut s, layout, 1.5);
     s.field_filter = s.field_filter.max(0.8);
     s.bg_brightness = s.bg_brightness.max(0.8);
     let n = ddi_chart::Layout::builtin(layout).map_or(4, |l| l.lane_count()).max(1) as u8;
@@ -71,21 +68,9 @@ pub fn scene(mut s: Settings, layout: &str) -> (Settings, Scene) {
     pat.push((jump, last));
     let period = (jump + B + B - 1) / B * B;
     let lead = B;
-    let notes: Vec<SceneNote> = (0..4)
-        .flat_map(|k| {
-            pat.iter().map(move |&(t, lane)| SceneNote {
-                tick: lead + k * period + t,
-                lane,
-                kind: SceneKind::Tap,
-            })
-        })
-        .collect();
-    let presses = Scene::hit_all(&notes, &[]);
-    let from = lead + period - B / 4;
+    let mut sc = super::options_scenes::periodic(&pat, period, lead, Framing::Screen);
     // Two ticks after the second copy's jump: both its lanes held.
-    let moment = lead + period + jump + 2;
-    let mut sc = Scene::new(150.0, notes, presses, period, moment, Framing::Screen);
-    sc.from = from;
+    sc.moment = lead + period + jump + 2;
     sc.layout = Some(layout.to_string());
     sc.touch = true;
     (s, sc)

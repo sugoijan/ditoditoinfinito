@@ -244,6 +244,26 @@ pub struct SceneNote {
     pub kind: SceneKind,
 }
 
+impl SceneNote {
+    /// A tap at `tick` in lane `lane`.
+    pub fn tap(tick: i64, lane: u8) -> SceneNote {
+        SceneNote {
+            tick,
+            lane,
+            kind: SceneKind::Tap,
+        }
+    }
+
+    /// A mine at `tick` in lane `lane`.
+    pub fn mine(tick: i64, lane: u8) -> SceneNote {
+        SceneNote {
+            tick,
+            lane,
+            kind: SceneKind::Mine,
+        }
+    }
+}
+
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum SceneKind {
     Tap,

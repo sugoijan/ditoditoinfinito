@@ -1118,6 +1118,10 @@ impl RuleChoice {
     }
 }
 
+/// The demo chart's tempo where only its rules are wanted
+/// ([`Settings::demo_rules`]; the field preview's, the scenes').
+const DEMO_BPM: f64 = 150.0;
+
 /// Field filter strengths the options screen offers (0 = off).
 pub const FIELD_FILTERS: [f32; 4] = [0.0, 0.4, 0.6, 0.8];
 
@@ -1934,6 +1938,15 @@ impl Settings {
     /// The ruleset `chart` is played with.
     pub fn ruleset_for(&self, chart: &ddi_chart::Chart) -> ddi_engine::rules::Ruleset {
         self.rules().ruleset_for(chart)
+    }
+
+    /// The rules the game's demo chart on `layout` is played with (the
+    /// field preview's and Settings' pictures': [`Settings::ruleset_for`]
+    /// its chart), the rules chosen where the layout has none.
+    pub fn demo_rules(&self, layout: &str) -> ddi_engine::rules::RulesetKey {
+        ddi_engine::demo::song(layout, DEMO_BPM)
+            .and_then(|s| s.charts.first().map(|c| self.ruleset_for(c).key()))
+            .unwrap_or_else(|| self.ruleset().key())
     }
 
     /// Whether a DDI score shows as its percent ([`ScoreDisplay`]).

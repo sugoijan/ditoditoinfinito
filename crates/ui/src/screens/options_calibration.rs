@@ -24,7 +24,7 @@
 use std::rc::Rc;
 
 use ddi_actor::Actor;
-use ddi_engine::demo::scene::{Framing, Scene, SceneKind, SceneNote, ScenePress};
+use ddi_engine::demo::scene::{Framing, Scene, SceneNote, ScenePress};
 
 use super::Env;
 use super::chooser::{DrawFn, Picture, StillPicture};
@@ -99,17 +99,10 @@ pub const NOTE_CLICK: (f32, f32) = (0.9, 1000.0);
 /// arrival of the second.
 pub fn scene(settings: &Settings) -> (Settings, Scene) {
     let mut s = settings.clone();
-    super::options_choosers::plain_notes(&mut s);
-    s.transform = Default::default();
-    s.style = "dance-single".into();
-    s.speed = 2.0;
+    super::options_scenes::scene_settings(&mut s, "dance-single", 2.0);
     s.reverse = false;
     let notes: Vec<SceneNote> = (0..3)
-        .map(|k| SceneNote {
-            tick: B + k * 2 * B,
-            lane: LANE,
-            kind: SceneKind::Tap,
-        })
+        .map(|k| SceneNote::tap(B + k * 2 * B, LANE))
         .collect();
     let presses = notes
         .iter()

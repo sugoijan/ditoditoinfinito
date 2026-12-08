@@ -60,7 +60,7 @@ pub mod touch_controls;
 use ddi_chart::Layout;
 use ddi_noteskin::lua::Env;
 use ddi_noteskin::params::Values;
-use ddi_render::field_preview::{BPM, FieldPreviewOptions, SkinWant};
+use ddi_render::field_preview::{FieldPreviewOptions, SkinWant};
 use ddi_render::noteskin::NoteskinPlay;
 use ddi_render::{ColorScheme, DrawList, Painter, RenderOptions, ScoreDelta, TextureKey};
 use ddi_ui::state::history::GhostDelta;
@@ -263,9 +263,7 @@ pub fn field_preview_options(settings: &Settings) -> FieldPreviewOptions {
     } else {
         "dance-single".to_string()
     };
-    let rules = ddi_engine::demo::song(&layout, BPM)
-        .and_then(|s| s.charts.first().map(|c| settings.ruleset_for(c).key()))
-        .unwrap_or_else(|| settings.ruleset().key());
+    let rules = settings.demo_rules(&layout);
     FieldPreviewOptions {
         autoplay_flashes: false,
         layout,
@@ -441,6 +439,7 @@ impl ReceptorSkin {
 mod tests {
     use super::*;
     use ddi_engine::FieldPlace;
+    use ddi_render::field_preview::BPM;
 
     #[test]
     fn a_single_color_is_the_cyan() {

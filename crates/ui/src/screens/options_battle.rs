@@ -21,7 +21,7 @@
 //! | When life runs out | the life running out: failed and playing on, or the field out of the stage; under Adaptive charts after a step down to the easiest chart | the focused one |
 
 use ddi_engine::demo::scene::{
-    BEAT as B, Framing, Scene, SceneAttack, SceneBattle, SceneKind, SceneLifeOut, SceneNote, SceneSending,
+    BEAT as B, Framing, Scene, SceneAttack, SceneBattle, SceneLifeOut, SceneNote, SceneSending,
     SceneSent, SceneTo,
 };
 
@@ -43,10 +43,7 @@ const FROM: i64 = 4 * B;
 /// the field in the middle, its band and the background as a stage shows
 /// them, played under DDI (a stage's ruleset whatever the player's).
 fn stage_settings(mut s: Settings) -> Settings {
-    super::options_choosers::plain_notes(&mut s);
-    s.transform = Default::default();
-    s.style = "dance-single".into();
-    s.speed = 1.5;
+    super::options_scenes::scene_settings(&mut s, "dance-single", 1.5);
     s.reverse = false;
     s.field_place = Default::default();
     s.field_filter = s.field_filter.max(0.8);
@@ -61,24 +58,9 @@ fn stage_settings(mut s: Settings) -> Settings {
 /// from beat 1, hit on time but at `misses` (ticks: every note there left
 /// to pass).
 fn stream(beats: i64, misses: &[i64]) -> (Vec<SceneNote>, Vec<ddi_engine::demo::scene::ScenePress>) {
-    let pat: &[(i64, u8)] = &[
-        (0, 0),
-        (B / 2, 1),
-        (B, 2),
-        (3 * B / 2, 3),
-        (2 * B, 2),
-        (5 * B / 2, 1),
-        (3 * B, 0),
-        (3 * B, 3),
-        (7 * B / 2, 1),
-    ];
     let notes: Vec<SceneNote> = (0..(beats + 3) / 4)
         .flat_map(|k| {
-            pat.iter().map(move |&(t, lane)| SceneNote {
-                tick: B + k * 4 * B + t,
-                lane,
-                kind: SceneKind::Tap,
-            })
+            super::options_scenes::STREAM.iter().map(move |&(t, lane)| SceneNote::tap(B + k * 4 * B + t, lane))
         })
         .filter(|n| n.tick < B + beats * B)
         .collect();
@@ -93,7 +75,7 @@ fn stream(beats: i64, misses: &[i64]) -> (Vec<SceneNote>, Vec<ddi_engine::demo::
 
 /// The opponents' calmer play (quarters and eighths' rests, a jump now
 /// and then), each field at a moment of its own.
-fn others() -> Vec<SceneNote> {
+pub(super) fn others() -> Vec<SceneNote> {
     let at: &[(i64, u8)] = &[
         (2, 0),
         (4, 2),
@@ -116,11 +98,7 @@ fn others() -> Vec<SceneNote> {
         (34, 2),
     ];
     at.iter()
-        .map(|&(half, lane)| SceneNote {
-            tick: half * B / 2,
-            lane,
-            kind: SceneKind::Tap,
-        })
+        .map(|&(half, lane)| SceneNote::tap(half * B / 2, lane))
         .collect()
 }
 
@@ -152,20 +130,11 @@ fn stage_with(s: &Settings, opponents: u8, mut sc: Scene, attacks: bool) -> Scen
     sc
 }
 
-/// The rules key, settings and chart the scene is played under, for the
-/// engine's own placement of its shocks.
-fn rules_of(s: &Settings) -> Option<ddi_engine::rules::RulesetKey> {
-    let chart = ddi_engine::demo::song("dance-single", BPM)?.charts.into_iter().next()?;
-    Some(s.ruleset_for(&chart).key())
-}
-
 /// Attacks of `shocks` shocks each, `n` of them standing at once, seen
 /// at `seen` and placed one section after another from `beat` on by the
 /// engine's own placement (each from another field at the right).
 fn attacks_in(sc: &Scene, s: &Settings, n: usize, shocks: usize, seen: i64, beat: u32) -> Vec<SceneAttack> {
-    let Some(rules) = rules_of(s) else {
-        return Vec::new();
-    };
+    let rules = s.demo_rules("dance-single");
     let mut out = Vec::new();
     let mut from = beat;
     for k in 0..n {
@@ -423,11 +392,10 @@ pub fn life_out(model: &OptionsModel, id: &str, i: usize) -> (Settings, Scene) {
 
 /// Quarters across the lanes from tick `from` to before `to`.
 fn quarters(from: i64, to: i64) -> impl Iterator<Item = SceneNote> {
-    (from..to).step_by(B as usize).enumerate().map(|(k, tick)| SceneNote {
-        tick,
-        lane: [0, 2, 1, 3][k % 4],
-        kind: SceneKind::Tap,
-    })
+    (from..to)
+        .step_by(B as usize)
+        .enumerate()
+        .map(|(k, tick)| SceneNote::tap(tick, [0, 2, 1, 3][k % 4]))
 }
 
 /// The easiest chart of When life runs out's ladder: quarters across the
@@ -439,14 +407,9 @@ fn easier(rows: Option<i64>) -> Vec<SceneNote> {
     let Some(r) = rows else {
         return quarters(0, end).collect();
     };
-    let tap = |tick, lane| SceneNote {
-        tick,
-        lane,
-        kind: SceneKind::Tap,
-    };
     let mut out: Vec<SceneNote> = quarters(0, r).collect();
-    out.extend((0..4).map(|lane| tap(r, lane)));
-    out.push(tap(r + B / 4, 1));
+    out.extend((0..4).map(|lane| SceneNote::tap(r, lane)));
+    out.push(SceneNote::tap(r + B / 4, 1));
     out.extend(quarters(r + 2 * B, end));
     out
 }
@@ -454,7 +417,7 @@ fn easier(rows: Option<i64>) -> Vec<SceneNote> {
 /// The tick at which the play of `sc` under `s` steps down (its first
 /// step's boundary), as the engine plays it.
 fn step_boundary(s: &Settings, sc: &Scene) -> Option<i64> {
-    let rules = rules_of(s)?;
+    let rules = s.demo_rules("dance-single");
     let mut play = ddi_engine::demo::scene::ScenePlay::new(sc, "dance-single", s.play_options(None), &rules)?;
     let length = play.length();
     let mut t = 0.0;

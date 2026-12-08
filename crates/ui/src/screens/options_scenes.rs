@@ -655,14 +655,10 @@ pub fn hand_picture(s: Settings) -> Picture {
 /// `pattern` (ticks in a period, lanes) every `period` ticks from tick
 /// `lead`, four times; the loop the second copy, staged from its start
 /// (the first judged at once), hit on time, still a beat into it.
-fn periodic(pattern: &[(i64, u8)], period: i64, lead: i64, framing: Framing) -> Scene {
+pub(super) fn periodic(pattern: &[(i64, u8)], period: i64, lead: i64, framing: Framing) -> Scene {
     let notes: Vec<SceneNote> = (0..4)
         .flat_map(|k| {
-            pattern.iter().map(move |&(t, lane)| SceneNote {
-                tick: lead + k * period + t,
-                lane,
-                kind: SceneKind::Tap,
-            })
+            pattern.iter().map(move |&(t, lane)| SceneNote::tap(lead + k * period + t, lane))
         })
         .collect();
     let presses = Scene::hit_all(&notes, &[]);
@@ -673,31 +669,30 @@ fn periodic(pattern: &[(i64, u8)], period: i64, lead: i64, framing: Framing) -> 
 }
 
 /// A stream of eighths stepping across the lanes and back, a jump each
-/// phrase, hit on time.
+/// phrase: ticks in four beats, lanes (the scenes' and a Battle stage's,
+/// `super::options_battle`).
+pub(super) const STREAM: &[(i64, u8)] = &[
+    (0, 0),
+    (B / 2, 1),
+    (B, 2),
+    (3 * B / 2, 3),
+    (2 * B, 2),
+    (5 * B / 2, 1),
+    (3 * B, 0),
+    (3 * B, 3),
+    (7 * B / 2, 1),
+];
+
+/// [`STREAM`] hit on time.
 fn stream_scene(framing: Framing) -> Scene {
-    let pat: &[(i64, u8)] = &[
-        (0, 0),
-        (B / 2, 1),
-        (B, 2),
-        (3 * B / 2, 3),
-        (2 * B, 2),
-        (5 * B / 2, 1),
-        (3 * B, 0),
-        (3 * B, 3),
-        (7 * B / 2, 1),
-    ];
-    periodic(pat, 4 * B, B, framing)
+    periodic(STREAM, 4 * B, B, framing)
 }
 
 /// Practice: four misses before the loop (the life at a tenth), two more
 /// in it (empty), then notes hit: On, the play goes on; Off, it ends.
 fn practice_scene() -> Scene {
     let notes: Vec<SceneNote> = (0..18)
-        .map(|i| SceneNote {
-            tick: i * B / 2,
-            lane: [0, 1, 2, 3, 2, 1][i as usize % 6],
-            kind: SceneKind::Tap,
-        })
+        .map(|i| SceneNote::tap(i * B / 2, [0, 1, 2, 3, 2, 1][i as usize % 6]))
         .collect();
     let misses: Vec<(i64, u8)> = notes.iter().take(6).map(|n| (n.tick, n.lane)).collect();
     let presses = Scene::hit_all(&notes, &misses);
@@ -722,11 +717,7 @@ fn boos_scene() -> Scene {
     let stray = 6 * B + 3 * B / 4;
     let notes: Vec<SceneNote> = [(B, 0), (2 * B, 1), (3 * B, 2), (4 * B, 1), (8 * B, 0), (9 * B, 1), (9 * B + B / 2, 2), (10 * B, 1), (11 * B, 0)]
         .into_iter()
-        .map(|(tick, lane)| SceneNote {
-            tick,
-            lane,
-            kind: SceneKind::Tap,
-        })
+        .map(|(tick, lane)| SceneNote::tap(tick, lane))
         .collect();
     let mut presses = Scene::hit_all(&notes, &[]);
     presses.push(ScenePress::at(stray, 3).held(STRAY_HELD));
@@ -738,11 +729,7 @@ fn boos_scene() -> Scene {
 /// Dancing☆Onigiri's gauges: eighths hit, four missed, then hit again.
 fn gauge_scene() -> Scene {
     let notes: Vec<SceneNote> = (0..20)
-        .map(|i| SceneNote {
-            tick: B + i * B / 2,
-            lane: [0, 1, 2, 3][i as usize % 4],
-            kind: SceneKind::Tap,
-        })
+        .map(|i| SceneNote::tap(B + i * B / 2, [0, 1, 2, 3][i as usize % 4]))
         .collect();
     let misses: Vec<(i64, u8)> = notes[7..11].iter().map(|n| (n.tick, n.lane)).collect();
     let presses = Scene::hit_all(&notes, &misses);
@@ -758,11 +745,7 @@ fn excessive_scene() -> Scene {
     let note = 5 * B;
     let notes: Vec<SceneNote> = [(B, 0), (B + B / 2, 1), (note, 2), (6 * B, 1), (6 * B + B / 2, 0), (7 * B, 1), (8 * B, 2)]
         .into_iter()
-        .map(|(tick, lane)| SceneNote {
-            tick,
-            lane,
-            kind: SceneKind::Tap,
-        })
+        .map(|(tick, lane)| SceneNote::tap(tick, lane))
         .collect();
     let mut presses = Scene::hit_all(&notes, &[]);
     let early = note - B / 2;
@@ -813,11 +796,7 @@ fn mines_scene() -> Scene {
         .flat_map(|k| {
             [(B / 2, 1), (3 * B / 2, 0), (3 * B / 2, 2), (5 * B / 2, 3), (7 * B / 2, 1)]
                 .into_iter()
-                .map(move |(t, lane)| SceneNote {
-                    tick: B + k * 4 * B + t,
-                    lane,
-                    kind: SceneKind::Mine,
-                })
+                .map(move |(t, lane)| SceneNote::mine(B + k * 4 * B + t, lane))
         })
         .collect();
     sc.notes.extend(mines);
@@ -848,11 +827,7 @@ const SNAP_PANE: f32 = 0.25;
 /// frame at a time.
 fn snap_scene() -> Scene {
     let notes: Vec<SceneNote> = (0..6)
-        .map(|k| SceneNote {
-            tick: 2 * B + k * 2 * B,
-            lane: 1,
-            kind: SceneKind::Tap,
-        })
+        .map(|k| SceneNote::tap(2 * B + k * 2 * B, 1))
         .collect();
     let presses = Scene::hit_all(&notes, &[]);
     let mut sc = Scene::new(
@@ -961,11 +936,7 @@ fn mine_sound_scene() -> Scene {
     let mut sc = periodic(&[(0, 0), (B, 3), (2 * B, 1), (3 * B, 2)], 4 * B, B, WITH_HUD);
     let mines: Vec<SceneNote> = (0..4)
         .flat_map(|k| {
-            [(B / 2, 2), (5 * B / 2, 0)].into_iter().map(move |(t, lane)| SceneNote {
-                tick: B + k * 4 * B + t,
-                lane,
-                kind: SceneKind::Mine,
-            })
+            [(B / 2, 2), (5 * B / 2, 0)].into_iter().map(move |(t, lane)| SceneNote::mine(B + k * 4 * B + t, lane))
         })
         .collect();
     // The second copy's first mine stepped on.
@@ -1009,10 +980,7 @@ pub fn scene_sounds(id: &str, settings: Settings) -> Vec<f64> {
         return Vec::new();
     };
     let layout = scene.layout.clone().unwrap_or_else(|| s.style.clone());
-    let Some(chart) = ddi_engine::demo::song(&layout, 150.0).and_then(|song| song.charts.into_iter().next()) else {
-        return Vec::new();
-    };
-    let rules = s.ruleset_for(&chart).key();
+    let rules = s.demo_rules(&layout);
     let Some(play) = ddi_engine::demo::scene::ScenePlay::new(&scene, &layout, s.play_options(None), &rules) else {
         return Vec::new();
     };
@@ -1074,8 +1042,7 @@ mod tests {
     fn play(m: &OptionsModel, id: &str, i: usize) -> ScenePlay {
         let (s, scene) = scene_for(m, id, i).expect("a scene");
         let layout = scene.layout.clone().unwrap_or_else(|| s.style.clone());
-        let chart = ddi_engine::demo::song(&layout, 150.0).unwrap().charts.remove(0);
-        let rules = s.ruleset_for(&chart).key();
+        let rules = s.demo_rules(&layout);
         ScenePlay::new(&scene, &layout, s.play_options(None), &rules).expect("played")
     }
 

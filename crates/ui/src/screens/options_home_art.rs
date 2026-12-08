@@ -134,37 +134,8 @@ pub fn home_still(model: &super::options_model::OptionsModel, id: &str) -> Optio
 /// seconds apart, a cell an opponent: four plays of the same chart at
 /// other places in it, one still.
 fn opponents_scene() -> ddi_engine::demo::scene::Scene {
-    use ddi_engine::demo::scene::{BEAT as B, Framing, Scene, SceneKind, SceneNote};
-    // Half beats and lanes.
-    let at: &[(i64, u8)] = &[
-        (2, 0),
-        (4, 2),
-        (6, 1),
-        (8, 3),
-        (11, 1),
-        (12, 0),
-        (12, 3),
-        (14, 2),
-        (16, 1),
-        (18, 0),
-        (21, 2),
-        (22, 3),
-        (24, 1),
-        (26, 2),
-        (28, 0),
-        (28, 2),
-        (30, 3),
-        (32, 1),
-        (34, 2),
-    ];
-    let notes: Vec<SceneNote> = at
-        .iter()
-        .map(|&(half, lane)| SceneNote {
-            tick: half * B / 2,
-            lane,
-            kind: SceneKind::Tap,
-        })
-        .collect();
+    use ddi_engine::demo::scene::{BEAT as B, Framing, Scene};
+    let notes = super::options_battle::others();
     let presses = Scene::hit_all(&notes, &[]);
     let from = 4 * B;
     let framing = Framing::Strip {
