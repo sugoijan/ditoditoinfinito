@@ -2105,7 +2105,11 @@ Rust and the browser are implementation details, not advertised features.
   simfile's charts and pieces counted before it is read, `census`),
   `MAX_RUNGS`, `MAX_PLAN_NOTES`,
   `MAX_TIMING_EVENTS`, `MAX_PLAN_WORK`; an FFR level's SWF not read; each
-  refusal by its reason, `Refusal`), its costs measured by
+  refusal by its reason, `Refusal`; the same bounds held by every device
+  to a song someone else shared, a room's or a link's, before its chart
+  is read, `Limits`, `check_shared`, through
+  `ddi_ui::state::room::limits`, and to a song added to a room's list,
+  decision 4 of 2026-12-08), its costs measured by
   `examples/measure.rs` (natively and under WASI). Its plans are pinned by
   digest over the bundled songs (`tests/digests.tsv`, written before the
   move; checked under WASI too, in CI, and on `wasm32-unknown-unknown`, the

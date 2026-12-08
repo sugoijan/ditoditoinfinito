@@ -485,14 +485,13 @@ fn load_files(
     let mut song = match edited {
         Some(s) => s.clone(),
         None if ddi_library::ffr::is_level_chart(&entry.chart) => {
-            let (song, mp3) = ddi_library::ffr::chart_song_and_music(
-                &entry.chart,
-                &files
-                    .read(&entry.chart)
-                    .map_err(file_failure(&entry.chart))?,
-                &entry.title,
-            )
-            .map_err(chart_failure(&entry.chart))?;
+            let bytes = files
+                .read(&entry.chart)
+                .map_err(file_failure(&entry.chart))?;
+            held_as_shared(&entry, &bytes)?;
+            let (song, mp3) =
+                ddi_library::ffr::chart_song_and_music(&entry.chart, &bytes, &entry.title)
+                    .map_err(chart_failure(&entry.chart))?;
             level_music = mp3.filter(|_| music_file == entry.chart.as_rel_path());
             song
         }
@@ -563,11 +562,27 @@ pub(crate) fn chart_of(files: &Files, entry: &ManifestEntry) -> Result<Song, Loa
     let bytes = files
         .read(&entry.chart)
         .map_err(file_failure(&entry.chart))?;
-    if ddi_library::ffr::is_level_chart(&entry.chart) {
-        return ddi_library::ffr::chart_song(&entry.chart, &bytes, &entry.title)
-            .map_err(chart_failure(&entry.chart));
+    held_as_shared(entry, &bytes)?;
+    let song = if ddi_library::ffr::is_level_chart(&entry.chart) {
+        ddi_library::ffr::chart_song(&entry.chart, &bytes, &entry.title)
+    } else {
+        parse_simfile(&entry.chart, &bytes, true)
     }
-    parse_simfile(&entry.chart, &bytes, true).map_err(chart_failure(&entry.chart))
+    .map_err(chart_failure(&entry.chart))?;
+    if ddi_library::share::is_shared_id(&entry.id) {
+        ddi_ui::state::room::limits::check_song(&song)?;
+    }
+    Ok(song)
+}
+
+/// A song someone else shared (a room's, a link's) held to the bounds the
+/// room's server holds it to before its chart file `bytes` is read
+/// (`ddi_ui::state::room::limits`); the player's own songs are not.
+fn held_as_shared(entry: &ManifestEntry, bytes: &[u8]) -> Result<(), LoadFailure> {
+    if ddi_library::share::is_shared_id(&entry.id) {
+        ddi_ui::state::room::limits::check_chart(&entry.chart, bytes)?;
+    }
+    Ok(())
 }
 
 /// A failure to read the song's `file` (what the system said).

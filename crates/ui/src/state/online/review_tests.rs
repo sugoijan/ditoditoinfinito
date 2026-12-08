@@ -492,3 +492,52 @@ fn an_invite_replaced_by_another_operator_and_a_failed_read_are_read_again() {
     tick(&clock, &mut [&mut alice, &mut bob], 400);
     assert_eq!(alice.invite_link(), Some(replaced));
 }
+
+/// Decision 4 of 2026-12-08: where the shell checks songs (both shells),
+/// a song is added to the room's list only once its chart file was read
+/// and found within a shared song's bounds; over one it is refused
+/// saying which, nothing listed and nothing uploaded. Without the check
+/// (the room's own tests, the bots) a song is added at once.
+#[test]
+fn a_song_over_a_shared_songs_bound_is_refused_at_the_add() {
+    use super::tests::room::person;
+    use crate::state::room::limits::Limit;
+    let clock = ManualClock::new(1_000);
+    let server = room_of(&clock, &["bob"]);
+    let mut alice = client(&server, person(&server, "alice"), "alice", 1_000);
+    let mut bob = client(&server, person(&server, "bob"), "bob", 1_000);
+    tick(&clock, &mut [&mut alice, &mut bob], 400);
+    let (a, b, c) = (song_n(7), song_n(8), song_n(9));
+    alice.set_library(&[a.clone(), b.clone(), c.clone()]);
+    alice.check_songs(true);
+    // Asked of the shell once, and nothing sent meanwhile.
+    alice.add_song(&a).unwrap();
+    alice.add_song(&a).unwrap();
+    alice.add_song(&b).unwrap();
+    let asked: Vec<String> = alice.take_song_checks().into_iter().map(|s| s.id).collect();
+    assert_eq!(asked, [a.id.clone(), b.id.clone()]);
+    tick(&clock, &mut [&mut alice, &mut bob], 400);
+    assert!(bob.room_songs().is_empty());
+    // Within the bounds: added; over one: refused, said, nothing listed.
+    alice.song_checked(&a, Ok(()));
+    alice.song_checked(&b, Err(Limit::Charts));
+    assert_eq!(alice.refusal(), Some(&crate::state::room::Refusal::OverLimit(Limit::Charts)));
+    tick(&clock, &mut [&mut alice, &mut bob], 400);
+    tick(&clock, &mut [&mut alice, &mut bob], 400);
+    let titles: Vec<String> = bob.room_songs().iter().map(|e| e.card.title.clone()).collect();
+    assert_eq!(titles, std::slice::from_ref(&a.title));
+    let uploads = alice.take_upload_jobs();
+    assert_eq!(uploads.len(), 1);
+    assert_eq!(uploads[0].song.id, a.id);
+    // An answer nobody asked for changes nothing; without the check, a
+    // song is added at once.
+    alice.song_checked(&c, Ok(()));
+    tick(&clock, &mut [&mut alice, &mut bob], 400);
+    assert_eq!(bob.room_songs().len(), 1);
+    alice.check_songs(false);
+    alice.add_song(&c).unwrap();
+    assert!(alice.take_song_checks().is_empty());
+    tick(&clock, &mut [&mut alice, &mut bob], 400);
+    tick(&clock, &mut [&mut alice, &mut bob], 400);
+    assert_eq!(bob.room_songs().len(), 2);
+}

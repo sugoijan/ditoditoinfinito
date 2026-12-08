@@ -619,6 +619,9 @@ pub(crate) fn shell(which: RoomRoute) -> ddi_ui::screens::room::RoomShell {
     use ddi_ui::UiRequest;
     use ddi_ui::screens::room::RoomCall;
     let room = which.room();
+    // A song added to the room's list is held to a shared song's bounds
+    // first (`check_song`).
+    room.borrow_mut().check_songs(true);
     Rc::new(move |call, cx| match call {
         RoomCall::Leave => cx.request(UiRequest::Navigate(Route::Multiplayer.to_hash())),
         RoomCall::Discard => {
@@ -637,6 +640,7 @@ pub(crate) fn shell(which: RoomRoute) -> ddi_ui::screens::room::RoomShell {
         RoomCall::Prepare(job) => prepare_for(room.clone(), job),
         RoomCall::Upload(job) => upload(room.clone(), *job),
         RoomCall::Preload(job) => preload(room.clone(), job),
+        RoomCall::CheckSong(song) => check_song(room.clone(), *song),
         RoomCall::PlayStage(order) => {
             if let Some(audio) = crate::select_preview::hand_over(cx.in_gesture()) {
                 crate::web::audio::keep_for_play(&order.song.id, order.chart.index, audio);
@@ -662,6 +666,7 @@ pub(crate) fn prompt_room() -> (SharedRoom, ddi_ui::screens::room::RoomShell) {
                 RoomCall::Prepare(job) => prepare_for(room.clone(), job),
                 RoomCall::Upload(job) => upload(room.clone(), *job),
                 RoomCall::Preload(job) => preload(room.clone(), job),
+                RoomCall::CheckSong(song) => check_song(room.clone(), *song),
                 RoomCall::Redirect(r) => crate::components::page_routes::redirect(r),
                 _ => {}
             }
@@ -809,6 +814,32 @@ pub(crate) fn prepare_for(room: SharedRoom, job: LoadJob) {
     });
 }
 
+/// Library song `song` held to the bounds a song shared with a room is
+/// held to on the others' devices, before it is added to the room's list
+/// (decision 4 of 2026-12-08), answered `RoomClient::song_checked`: its
+/// chart file read as a play reads it. A bundled song is within them
+/// (`ddi-battle-plan`'s tests); a song whose chart is not a simfile kept
+/// here, or cannot be read, is let through: its upload says why.
+fn check_song(room: SharedRoom, song: ddi_ui::screens::data::SongEntry) {
+    wasm_bindgen_futures::spawn_local(async move {
+        use ddi_ui::state::room::limits::library_song_limit;
+        let result = match crate::songs::chart_text(&song.id).await {
+            Ok((text, ext)) => {
+                let chart = ddi_library::path::RelPathBuf::from(format!("song.{ext}"));
+                match library_song_limit(&chart, text.as_bytes(), None) {
+                    Ok(()) => {
+                        let read = crate::songs::load_chart(&song.id).await.ok();
+                        library_song_limit(&chart, text.as_bytes(), read.as_ref())
+                    }
+                    over => over,
+                }
+            }
+            Err(_) => Ok(()),
+        };
+        room.borrow_mut().song_checked(&song, result);
+    });
+}
+
 /// A stage's song read from the room's share `job` names, its chart found
 /// by the digest chosen, with what live play needs of it, and, for a
 /// stage (not the song the picker rests on), its music fetched to the end
@@ -844,7 +875,10 @@ async fn read_shared(
     })?;
     let song = crate::songs::load_chart(&job.song).await.map_err(|e| {
         warn(&format!("{e:?}"));
-        LoadProblem::Unreadable
+        match e {
+            crate::songs::LoadError::Failed(f) => ddi_ui::state::room::limits::load_problem_of(&f),
+            _ => LoadProblem::Unreadable,
+        }
     })?;
     let p = prepare_stage(job, &song, &mut |e| warn(e))?;
     let record = &loaded.songs.first().ok_or(LoadProblem::Download)?.record;

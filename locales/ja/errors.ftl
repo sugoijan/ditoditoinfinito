@@ -34,6 +34,10 @@ errors-load-work = Dancing☆Onigiriの作品を読み取れません：{ $error
 
 errors-load-share = 共有を読み取れません：{ $error }
 
+errors-load-over-bytes = 譜面ファイルが、共有された曲に認められる大きさを超えています
+errors-load-over-charts = 譜面の数が、共有された曲に認められる数を超えています
+errors-load-over-pieces = 譜面ファイルの中身が、共有された曲に認められる量を超えています
+
 errors-load-audio = 音声の再生を開始できませんでした：{ $error }
 
 errors-video-not-included = このビルドには動画デコーダーが含まれていません

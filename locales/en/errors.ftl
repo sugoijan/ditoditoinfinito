@@ -98,6 +98,15 @@ errors-load-work = its Dancing☆Onigiri work could not be read: { $error }
 #   $error (String) - why (errors-share-…)
 errors-load-share = its share could not be read: { $error }
 
+# A song someone else shared (by link, or in an online room) that is over
+# a bound such a song is held to, refused before it is read: its chart
+# file is too large; it has too many charts; its chart file holds too
+# much (too many tags and fields for its size). Clauses after "The song
+# failed to load:", as errors-load-share.
+errors-load-over-bytes = its chart file is larger than a shared song's may be
+errors-load-over-charts = it has more charts than a shared song may have
+errors-load-over-pieces = its chart file holds more than a shared song's may hold
+
 # The sound could not start (the browser's or the system's audio).
 # Variables:
 #   $error (String) - why: its kind and what the system said

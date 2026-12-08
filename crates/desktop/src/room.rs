@@ -377,7 +377,7 @@ pub fn prepare_online_with(
                         error = ?e,
                         "the stage's song is unreadable"
                     );
-                    LoadProblem::Unreadable
+                    ddi_ui::state::room::limits::load_problem_of(&e)
                 })?;
                 let prepared = prepare_stage(&job, &song, &mut |e| {
                     ddi_log::warn!(
@@ -689,6 +689,9 @@ fn room_shell(
     play: Option<Rc<RefCell<Option<crate::play::Request>>>>,
     close: CloseFn,
 ) -> RoomShell {
+    // A song added to the room's list is held to a shared song's bounds
+    // first (`check_song`); the sample songs have no charts to read.
+    room.borrow_mut().check_songs(library);
     Rc::new(move |call, cx| match call {
         RoomCall::Leave => cx.close(true),
         RoomCall::Discard => close(true, cx),
@@ -697,6 +700,10 @@ fn room_shell(
         RoomCall::Prepare(job) => prepare_library(&room, &job, library, None),
         RoomCall::Upload(job) => upload(*job),
         RoomCall::Preload(job) => preload(job),
+        RoomCall::CheckSong(song) => {
+            let result = check_song(&song.id);
+            room.borrow_mut().song_checked(&song, result);
+        }
         // Its prompt over the room (`crate::play::host`): Ready, the
         // play, its results; its outcome reported before them. The sample
         // songs (no library) have no play.
@@ -796,6 +803,24 @@ pub fn room_screen_with(
     });
     let shell = room_shell(current(), songs.is_some(), play, close);
     select(env, current(), songs.as_ref(), sound, shell)
+}
+
+/// Library song `id` held to the bounds a song shared with a room is
+/// held to on the others' devices, before it is added to the room's list
+/// (decision 4 of 2026-12-08): its chart file read as a play reads it.
+/// One that cannot be read is let through: its upload says why.
+fn check_song(id: &str) -> Result<(), ddi_ui::state::room::limits::Limit> {
+    let Some((files, entry)) = crate::play::load::Files::of(id) else {
+        return Ok(());
+    };
+    let Ok(bytes) = files.read(&entry.chart) else {
+        return Ok(());
+    };
+    use ddi_ui::state::room::limits::library_song_limit;
+    // Its file first, then its charts once read.
+    library_song_limit(&entry.chart, &bytes, None)?;
+    let song = crate::play::load::read_chart(id).ok();
+    library_song_limit(&entry.chart, &bytes, song.as_ref())
 }
 
 /// Prepares a stage's song from the library (practice's, and an online

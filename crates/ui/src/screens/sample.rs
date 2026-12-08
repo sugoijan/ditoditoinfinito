@@ -1035,7 +1035,8 @@ pub fn room_select(
         RoomCall::PlayStage(_)
         | RoomCall::Redirect(_)
         | RoomCall::Upload(_)
-        | RoomCall::Preload(_) => {}
+        | RoomCall::Preload(_)
+        | RoomCall::CheckSong(_) => {}
     });
     // Settings opens on This room over the room (round ST3).
     let over = room.clone();

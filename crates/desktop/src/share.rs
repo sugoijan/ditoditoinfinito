@@ -1027,4 +1027,52 @@ mod tests {
         assert_eq!(rel.as_str(), "bn.png");
         let _ = std::fs::remove_dir_all(&root);
     }
+
+    /// Decision 4 of 2026-12-08: a song someone else shared (a room's
+    /// share, a link's, a room's song downloaded ahead: every one read
+    /// through `play::load::read_chart` or a play's load) is held to the
+    /// room server's bounds before its chart is read, refused saying
+    /// which; the same file as the player's own song reads as before.
+    #[test]
+    fn a_shared_song_over_a_bound_is_refused_before_it_is_read() {
+        use crate::library::{LibSong, register_for_tests};
+        use ddi_ui::screens::failures::LoadFailure;
+        use ddi_ui::state::room::limits::Limit;
+        let root = std::env::temp_dir().join(format!("ddi-share-over-{}", std::process::id()));
+        std::fs::create_dir_all(root.join("Song")).unwrap();
+        // One chart more than a shared song may open (a few kilobytes).
+        let charts = "#NOTES:dance-single::Hard:1::1000;"
+            .repeat(ddi_ui::state::room::limits::Limits::SHARED.song_charts + 1);
+        std::fs::write(root.join("Song").join("song.sm"), &charts).unwrap();
+        let song = |id: &str| LibSong {
+            root: root.clone(),
+            zip: false,
+            dir: RelPathBuf::from("Song"),
+            pack: "Pack".into(),
+            pack_banner: None,
+            entry: serde_json::from_value(serde_json::json!({
+                "id": id, "title": "A", "artist": "B",
+                "chart": "song.sm", "music": "music.ogg", "charts": [],
+            }))
+            .unwrap(),
+            warnings: Vec::new(),
+            notes: Vec::new(),
+            work: None,
+            fetched: None,
+        };
+        let shared = contract::song_id("OverLimit01", 0);
+        register_for_tests(&[song(&shared), song("u-over-limit-own")]);
+        assert_eq!(
+            crate::play::load::read_chart(&shared).err(),
+            Some(LoadFailure::OverLimit(Limit::Charts))
+        );
+        // What the room is told of it.
+        let failure = crate::play::load::read_chart(&shared).unwrap_err();
+        assert_eq!(
+            ddi_ui::state::room::limits::load_problem_of(&failure),
+            ddi_ui::state::room::LoadProblem::OverLimit(Limit::Charts)
+        );
+        assert!(crate::play::load::read_chart("u-over-limit-own").is_ok());
+        let _ = std::fs::remove_dir_all(&root);
+    }
 }

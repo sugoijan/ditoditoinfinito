@@ -43,6 +43,9 @@ pub enum LoadFailure {
     Work(String),
     /// Its share could not be read.
     Share(ShareError),
+    /// A song someone else shared, over one of the bounds such a song is
+    /// held to (`state::room::limits`): refused before it was read.
+    OverLimit(crate::state::room::limits::Limit),
     /// The sound could not start: what the system said.
     Audio(String),
     /// Anything else: what was said (a system's error, or technical).
@@ -79,6 +82,14 @@ impl LoadFailure {
             LoadFailure::WorkGone => m::load_work_gone(),
             LoadFailure::Work(e) => m::load_work(UiText::data(e)),
             LoadFailure::Share(e) => m::load_share(share_text(e)),
+            LoadFailure::OverLimit(limit) => {
+                use crate::state::room::limits::Limit;
+                match limit {
+                    Limit::Bytes => m::load_over_bytes(),
+                    Limit::Charts => m::load_over_charts(),
+                    Limit::Pieces => m::load_over_pieces(),
+                }
+            }
             LoadFailure::Audio(e) => m::load_audio(error_text(e)),
             LoadFailure::Other(e) => error_text(e),
         }
@@ -114,6 +125,7 @@ impl std::fmt::Display for LoadFailure {
             LoadFailure::WorkGone => f.write_str("the work is no longer stored; import it again"),
             LoadFailure::Work(e) => write!(f, "the work: {e}"),
             LoadFailure::Share(e) => write!(f, "the share: {e}"),
+            LoadFailure::OverLimit(limit) => write!(f, "over a shared song's bound: {limit:?}"),
             LoadFailure::Audio(e) => write!(f, "the sound: {e}"),
             LoadFailure::Other(e) => f.write_str(e),
         }

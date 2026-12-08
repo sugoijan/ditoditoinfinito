@@ -974,6 +974,7 @@ async fn parse_found(found: &Found) -> Result<Song, LoadError> {
                     blob_bytes(&song_file(&db, song, &entry.chart).await?).await?
                 }
             };
+            held_as_shared(found, &chart)?;
             // An FFR level: its `beatBox` and its music's start as stored.
             if ddi_library::ffr::is_level_chart(&entry.chart) {
                 let song =
@@ -983,6 +984,7 @@ async fn parse_found(found: &Found) -> Result<Song, LoadError> {
                             error,
                         }
                     })?;
+                held_song_as_shared(found, &song)?;
                 fill_digests(found, &song).await;
                 return Ok(song);
             }
@@ -1004,8 +1006,28 @@ async fn parse_found(found: &Found) -> Result<Song, LoadError> {
                 error: e.to_string(),
             })?
     };
+    held_song_as_shared(found, &song)?;
     fill_digests(found, &song).await;
     Ok(song)
+}
+
+/// A song someone else shared (a room's, a link's, a room's song
+/// downloaded ahead) held to the bounds the room's server holds it to
+/// before its chart file `bytes` is read (`ddi_ui::state::room::limits`);
+/// the player's own songs are not.
+fn held_as_shared(found: &Found, bytes: &[u8]) -> Result<(), LoadFailure> {
+    if found.origin == Origin::Shared {
+        ddi_ui::state::room::limits::check_chart(&found.entry.chart, bytes)?;
+    }
+    Ok(())
+}
+
+/// [`held_as_shared`] once read: within the charts it may make.
+fn held_song_as_shared(found: &Found, song: &Song) -> Result<(), LoadFailure> {
+    if found.origin == Origin::Shared {
+        ddi_ui::state::room::limits::check_song(song)?;
+    }
+    Ok(())
 }
 
 /// Songs imported before the manifest kept their charts' digests (the
@@ -1089,10 +1111,12 @@ pub(crate) async fn chart_text(id: &str) -> Result<(String, String), String> {
     }
     // A room's song is a share's, read from it.
     if let Some(bytes) = crate::room_store::bytes(&entry.id, entry.chart.as_str()).await {
+        held_as_shared(&found, &bytes).map_err(|e| e.to_string())?;
         return Ok((String::from_utf8_lossy(&bytes).into_owned(), ext));
     }
     if let Some(url) = crate::share::file_url(&entry.id, entry.chart.as_str()) {
         let bytes = fetch_bytes(&url).await?;
+        held_as_shared(&found, &bytes).map_err(|e| e.to_string())?;
         return Ok((String::from_utf8_lossy(&bytes).into_owned(), ext));
     }
     let record = found.record.as_ref().ok_or("the stored song went missing")?;

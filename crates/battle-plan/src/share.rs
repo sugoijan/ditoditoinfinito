@@ -102,6 +102,107 @@ pub const MAX_TIMING_EVENTS: usize = 2_048;
 /// a real song's single charts are a handful of slots, a few Edits each.
 pub const MAX_RUNGS: usize = 16;
 
+/// Which of a shared song's bounds it is over ([`Limits`]): what a device
+/// tells its player, and what the server's [`Refusal`] says as
+/// [`Refusal::TooLarge`] and [`Refusal::TooMuch`].
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Limit {
+    /// Its chart file is larger than its kind's bound.
+    Bytes,
+    /// It opens or makes more charts than [`MAX_SONG_CHARTS`].
+    Charts,
+    /// Its simfile's text holds more pieces than [`MAX_SIMFILE_PIECES`].
+    Pieces,
+}
+
+/// The bounds a song someone else shared is held to before it is read
+/// (decision 4 of 2026-12-08): the server's ([`Limits::SHARED`]), on every
+/// device too, wherever it reads a room's share or a song shared by link
+/// ([`check_shared`]). A test holds a device to smaller ones
+/// ([`check_shared_with`]) rather than make files of the real sizes.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Limits {
+    /// A simfile's bytes ([`MAX_CHART_BYTES`]).
+    pub chart_bytes: u64,
+    /// A stored Dancing☆Onigiri work's ([`MAX_WORK_BYTES`]).
+    pub work_bytes: u64,
+    /// An FFR level's ([`MAX_LEVEL_BYTES`]).
+    pub level_bytes: u64,
+    /// The charts a song opens and makes ([`MAX_SONG_CHARTS`]).
+    pub song_charts: usize,
+    /// A simfile's pieces ([`MAX_SIMFILE_PIECES`]).
+    pub simfile_pieces: usize,
+}
+
+impl Limits {
+    /// The server's bounds.
+    pub const SHARED: Limits = Limits {
+        chart_bytes: MAX_CHART_BYTES,
+        work_bytes: MAX_WORK_BYTES,
+        level_bytes: MAX_LEVEL_BYTES,
+        song_charts: MAX_SONG_CHARTS,
+        simfile_pieces: MAX_SIMFILE_PIECES,
+    };
+
+    /// The most bytes of a chart file of kind `kind` read.
+    pub fn bytes_of(&self, kind: Kind) -> u64 {
+        match kind {
+            Kind::StoredWork => self.work_bytes,
+            Kind::StoredLevel | Kind::Level => self.level_bytes,
+            Kind::Simfile => self.chart_bytes,
+        }
+    }
+
+    /// Simfile text `text` of extension `ext` within the charts it opens
+    /// and the pieces it holds ([`census`]), counted before it is read.
+    pub fn check_text(&self, text: &str, ext: &str) -> Result<(), Limit> {
+        let census = census(text, ext);
+        if census.charts > self.song_charts {
+            return Err(Limit::Charts);
+        }
+        if census.pieces() > self.simfile_pieces {
+            return Err(Limit::Pieces);
+        }
+        Ok(())
+    }
+
+    /// A song read within the charts it may make (its generated versions
+    /// included).
+    pub fn check_song(&self, song: &Song) -> Result<(), Limit> {
+        if song.charts.len() > self.song_charts {
+            return Err(Limit::Charts);
+        }
+        Ok(())
+    }
+}
+
+/// A song someone else shared (a room's share, a song shared by link),
+/// checked before a device reads its chart file `chart` (its path as the
+/// song's entry names it), of `bytes`: within its kind's bound and, for a
+/// simfile, its text within the charts it opens and the pieces it holds,
+/// by the server's own bounds, decoding and counting ([`read_song`]). A
+/// kind the server does not read (an FFR level's SWF) is left to the
+/// device's reader. After the read, [`Limits::check_song`].
+pub fn check_shared(chart: &RelPath, bytes: &[u8]) -> Result<(), Limit> {
+    check_shared_with(&Limits::SHARED, chart, bytes)
+}
+
+/// [`check_shared`] under `limits`.
+pub fn check_shared_with(limits: &Limits, chart: &RelPath, bytes: &[u8]) -> Result<(), Limit> {
+    let Ok(kind) = kind_of(chart) else {
+        return Ok(());
+    };
+    if bytes.len() as u64 > limits.bytes_of(kind) {
+        return Err(Limit::Bytes);
+    }
+    if kind == Kind::Simfile {
+        let text = ddi_library::pack::decode_text(bytes);
+        let ext = chart.extension().unwrap_or("sm").to_ascii_lowercase();
+        limits.check_text(&text, &ext)?;
+    }
+    Ok(())
+}
+
 /// Why a shared song gave no plan: the room's server then answers "no
 /// plan" and the room's offers open (`plan-offers-v2`).
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -133,6 +234,17 @@ pub enum Refusal {
 }
 
 impl Refusal {
+    /// The bound a song is over, where this refuses it for one
+    /// ([`Limits`]).
+    pub fn limit(&self) -> Option<Limit> {
+        match self {
+            Refusal::TooLarge { .. } => Some(Limit::Bytes),
+            Refusal::TooMuch("charts") => Some(Limit::Charts),
+            Refusal::TooMuch("pieces") => Some(Limit::Pieces),
+            _ => None,
+        }
+    }
+
     /// A short code for the logs and counters.
     pub fn code(&self) -> &'static str {
         match self {
@@ -218,18 +330,16 @@ pub fn chart_file(song: &ShareSongDoc, entry: &ManifestEntry) -> Result<ChartFil
     } else {
         u64::MAX
     };
-    let max = match kind {
-        Kind::StoredWork => MAX_WORK_BYTES,
-        Kind::StoredLevel | Kind::Level => MAX_LEVEL_BYTES,
-        Kind::Simfile => MAX_CHART_BYTES,
-    };
+    let max = Limits::SHARED.bytes_of(kind);
     if bytes > max {
         return Err(Refusal::TooLarge { path, bytes });
     }
     Ok(ChartFile { path, bytes, kind, max })
 }
 
-fn kind_of(chart: &RelPath) -> Result<Kind, Refusal> {
+/// How the chart file `chart` (its path as a song's entry names it) is
+/// read, or why it is not.
+pub fn kind_of(chart: &RelPath) -> Result<Kind, Refusal> {
     if ddi_library::ffr::is_level_chart(chart) {
         return if chart.file_name() == ddi_library::ffr::STORED_CHART {
             Ok(Kind::StoredLevel)
@@ -430,13 +540,10 @@ fn read_simfile(
     ext: &str,
     parse: impl FnOnce(&str, &str) -> Result<Song, ddi_chart::formats::ParseError>,
 ) -> Result<Song, Refusal> {
-    let census = census(text, ext);
-    if census.charts > MAX_SONG_CHARTS {
-        return Err(Refusal::TooMuch("charts"));
-    }
-    if census.pieces() > MAX_SIMFILE_PIECES {
-        return Err(Refusal::TooMuch("pieces"));
-    }
+    Limits::SHARED.check_text(text, ext).map_err(|l| match l {
+        Limit::Charts => Refusal::TooMuch("charts"),
+        _ => Refusal::TooMuch("pieces"),
+    })?;
     parse(text, ext).map_err(|e| Refusal::NotAChart(e.to_string()))
 }
 
@@ -474,7 +581,7 @@ pub fn read_song(entry: &ManifestEntry, file: &ChartFile, bytes: &[u8]) -> Resul
             stored.song(None).map_err(Refusal::NotAChart)?
         }
     };
-    if song.charts.len() > MAX_SONG_CHARTS {
+    if Limits::SHARED.check_song(&song).is_err() {
         return Err(Refusal::TooMuch("charts"));
     }
     Ok(song)

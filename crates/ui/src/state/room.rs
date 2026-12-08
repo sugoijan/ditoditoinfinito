@@ -65,6 +65,7 @@ use crate::state::online::link::{LinkNotice, OnlineLink};
 use crate::screens::data::{ChartEntry, SongEntry};
 
 mod choosing;
+pub mod limits;
 mod preload;
 mod starts;
 pub use choosing::Reveal;
@@ -224,6 +225,10 @@ pub enum Refusal {
     /// rules: told apart on this device (This room's Apply), never sent
     /// by a room.
     MatchStarted,
+    /// A song of this player's library over a bound a song someone else
+    /// shared is held to (decision 4 of 2026-12-08, [`limits`]): not added
+    /// to the room's list, nothing uploaded.
+    OverLimit(limits::Limit),
 }
 
 /// Why a stage's song could not be prepared: what its loading reports as
@@ -245,16 +250,22 @@ pub enum LoadProblem {
     /// (`docs/plans/multiplayer-online-play.md`, "The battle plan"): it
     /// sits the stage out, as a chart digest's mismatch does.
     PlanMismatch,
+    /// The song is over a bound a song someone else shared is held to
+    /// ([`limits`]): refused before its chart was read.
+    OverLimit(limits::Limit),
 }
 
 impl LoadProblem {
     /// Every problem (a match of `code` below names each).
-    pub const ALL: [LoadProblem; 5] = [
+    pub const ALL: [LoadProblem; 8] = [
         Self::Unreadable,
         Self::Changed,
         Self::CpuCannotPlay,
         Self::Download,
         Self::PlanMismatch,
+        Self::OverLimit(limits::Limit::Bytes),
+        Self::OverLimit(limits::Limit::Charts),
+        Self::OverLimit(limits::Limit::Pieces),
     ];
 
     /// Its code in the room's loading report.
@@ -265,6 +276,9 @@ impl LoadProblem {
             Self::CpuCannotPlay => "cpu-plan",
             Self::Download => "download",
             Self::PlanMismatch => "battle_plan_mismatch",
+            Self::OverLimit(limits::Limit::Bytes) => "over-bytes",
+            Self::OverLimit(limits::Limit::Charts) => "over-charts",
+            Self::OverLimit(limits::Limit::Pieces) => "over-pieces",
         }
     }
 
@@ -1631,6 +1645,9 @@ pub struct RoomClient {
     /// Revision 23: this player's own starting charts under Adaptive
     /// (`starts`).
     starts: starts::Starts,
+    /// Decision 4 of 2026-12-08: this player's songs checked against a
+    /// shared song's bounds before they are added (`limits`).
+    song_checks: limits::SongChecks,
 }
 
 /// What an entry of the room's song list is for this player (revision
@@ -2388,6 +2405,7 @@ impl RoomClient {
             pack_keys: Vec::new(),
             choosing: Default::default(),
             starts: Default::default(),
+            song_checks: Default::default(),
             live_news: LiveNewsTap::default(),
             preparing: BTreeMap::new(),
             offered: BTreeMap::new(),
@@ -4589,6 +4607,12 @@ impl RoomClient {
         // press rather than when the room answers.
         if let Some(why) = self.state().add_refusal(self.me, Some(&new)) {
             return self.refuse(Refusal::Room(why));
+        }
+        // Within a shared song's bounds, as the others' devices will hold
+        // it: the shell reads its chart file first, and the song is added
+        // once it answers (`limits`).
+        if self.add_waits_for_check(new.key.as_str(), song) {
+            return Ok(());
         }
         self.library.insert(new.key.as_str().to_string(), song.clone());
         self.send(Command::AddSong {

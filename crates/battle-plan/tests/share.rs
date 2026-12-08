@@ -513,3 +513,87 @@ fn a_shared_simfile_of_many_tiny_charts_is_refused() {
         );
     }
 }
+
+/// Decision 4 of 2026-12-08: a device holds a song someone else shared to
+/// the server's bounds before it reads it (`share::check_shared`), by the
+/// same constants and the same counting; here under small bounds, so that
+/// no file of the real sizes is made.
+#[test]
+fn a_device_holds_a_shared_song_to_the_servers_bounds() {
+    use ddi_battle_plan::share::{Limit, Limits, check_shared, check_shared_with};
+    use ddi_library::path::RelPathBuf;
+    let small = Limits {
+        chart_bytes: 400,
+        work_bytes: 200,
+        level_bytes: 100,
+        song_charts: 3,
+        simfile_pieces: 40,
+    };
+    let path = |p: &str| RelPathBuf::from(p);
+    // Each kind's bytes by its own bound.
+    for (chart, max) in [
+        ("song.ssc", 400usize),
+        ("song.sm", 400),
+        ("chart.beatbox", 100),
+        ("work.danoni", 200),
+    ] {
+        let p = path(chart);
+        let kind = share::kind_of(&p);
+        assert!(kind.is_ok(), "{chart}: {kind:?}");
+        assert_eq!(check_shared_with(&small, &p, &vec![b' '; max]), Ok(()), "{chart}");
+        assert_eq!(check_shared_with(&small, &p, &vec![b' '; max + 1]), Err(Limit::Bytes), "{chart}");
+    }
+    // A simfile's charts and pieces, counted from its text.
+    let charts = "#NOTES:dance-single::Hard:1::1000;".repeat(4);
+    let pieces = "#X;".repeat(21);
+    let fine = "#TITLE:a;#NOTES:dance-single::Hard:1::1000;";
+    let sm = path("song.sm");
+    assert_eq!(check_shared_with(&small, &sm, charts.as_bytes()), Err(Limit::Charts));
+    assert_eq!(check_shared_with(&small, &sm, pieces.as_bytes()), Err(Limit::Pieces));
+    assert_eq!(check_shared_with(&small, &sm, fine.as_bytes()), Ok(()));
+    // A kind the server does not read is left to the device's reader.
+    assert_eq!(check_shared_with(&small, &path("song.xyz"), &[b' '; 1000]), Ok(()));
+    // The real bounds are the server's, and say what its refusals say.
+    assert_eq!(check_shared(&sm, fine.as_bytes()), Ok(()));
+    let many = "#NOTES:pump-single::Hard:1::10000;".repeat(MAX_SONG_CHARTS + 1);
+    assert_eq!(check_shared(&sm, many.as_bytes()), Err(Limit::Charts));
+    let (_, dummy) = beatucada();
+    let doc = shared(&dummy, "made.sm", &[("made.sm", many.len() as u64)]);
+    let refused = from_files(&doc, "made.sm", many.as_bytes(), &content(&dummy, 0), &hosted());
+    assert_eq!(refused.err().and_then(|r| r.limit()), Some(Limit::Charts));
+    let refused = Refusal::TooLarge { path: "x".into(), bytes: 1 };
+    assert_eq!(refused.limit(), Some(Limit::Bytes));
+    assert_eq!(Refusal::TooMuch("pieces").limit(), Some(Limit::Pieces));
+    assert_eq!(Refusal::NoChart.limit(), None);
+    assert_eq!(Limits::SHARED.chart_bytes, MAX_CHART_BYTES);
+}
+
+/// Every bundled song is within the bounds a shared song is held to: a
+/// bundled song added to a room is read by the others as any shared one.
+#[cfg(not(target_os = "wasi"))]
+#[test]
+fn every_bundled_song_is_within_the_shared_bounds() {
+    use ddi_battle_plan::share::{Limits, check_shared};
+    use ddi_library::path::RelPathBuf;
+    let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../assets/songs");
+    let mut read = 0;
+    for folder in std::fs::read_dir(&dir).unwrap() {
+        let folder = folder.unwrap().path();
+        for file in std::fs::read_dir(&folder).unwrap() {
+            let file = file.unwrap().path();
+            let ext = file.extension().and_then(|e| e.to_str()).unwrap_or("").to_ascii_lowercase();
+            if ext != "ssc" && ext != "sm" {
+                continue;
+            }
+            let bytes = std::fs::read(&file).unwrap();
+            let name = file.file_name().unwrap().to_string_lossy().into_owned();
+            let chart = RelPathBuf::from(name.as_str());
+            assert_eq!(check_shared(&chart, &bytes), Ok(()), "{name}");
+            let text = ddi_library::pack::decode_text(&bytes);
+            let song = ddi_library::scan::parse_simfile(&text, &ext).unwrap();
+            assert_eq!(Limits::SHARED.check_song(&song), Ok(()), "{name}");
+            read += 1;
+        }
+    }
+    assert!(read >= 4, "{read} bundled songs");
+}

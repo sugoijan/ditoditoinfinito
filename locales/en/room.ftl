@@ -226,6 +226,14 @@ room-retry-download = Retry the download
 # out.
 room-load-plan = This device sees the stage's attacks differently from the room, so you sit this stage out.
 
+# The room's song is over a bound a song shared with a room is held to,
+# so this device did not read it (a device of an older version may have
+# added it): its chart file is too large; it has too many charts; its
+# chart file holds too much. On the status line.
+room-load-over-bytes = The room's song is too large to read: its chart file is larger than a room's song may be.
+room-load-over-charts = The room's song has more charts than a room's song may have, so it was not read.
+room-load-over-pieces = The room's song holds more than a room's song may hold, so it was not read.
+
 # Variables:
 #   $max (Number) - the most stages a match may have
 room-rules-stage-count = A match has 1 to { $max } stages.
@@ -1674,6 +1682,9 @@ room-state-failed-changed = Chart changed
 # The same place: their device worked out the stage's attacks differently
 # from the room (they sit the stage out).
 room-state-failed-plan = Attacks differ
+# The same place: the room's song was over a bound a room's song is held
+# to on their device.
+room-state-failed-over = Song too large
 
 # A phone's one-line strip of the players on the room's song select: after
 # the initials that fit, how many more players there are.
@@ -2216,6 +2227,14 @@ room-refused-rules-changed = Someone else changed the rules meanwhile. Here they
 # player's edit of the next match's rules was open, so it was not applied;
 # the rules shown are the room's again.
 room-refused-match-started = The match started before these were applied. Check them, then Apply again.
+
+# Refused on My songs when adding a song to the room's list (nothing is
+# uploaded): the song is over a bound a song shared with a room is held
+# to, so the others' devices would not read it. Its chart file is too
+# large; it has too many charts; its chart file holds too much.
+room-refused-over-bytes = This song's chart file is larger than a room's song may be, so it can't be added.
+room-refused-over-charts = This song has more charts than a room's song may have, so it can't be added.
+room-refused-over-pieces = This song's chart file holds more than a room's song may hold, so it can't be added.
 
 ## The room's song list (room model revision 17): an online room's song
 ## select has two tabs over its list, the room's own songs (the same for

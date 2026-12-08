@@ -38,6 +38,8 @@ use crate::state::room::{
     LoadJob, LoadProblem, PreloadJob, Refusal, RoomClient, RoomView as Where, SharedRoom, Sharing,
     SharingProblem, StageMark, StageOrder, Unsupported, UploadJob, cpu_levels,
 };
+use crate::screens::data::SongEntry;
+use crate::state::room::limits::Limit;
 
 /// What the room asks of its shell.
 #[derive(Clone, Debug, PartialEq)]
@@ -70,6 +72,10 @@ pub enum RoomCall {
     /// into the room's store, or deleted from it
     /// (`state::room::PreloadJob`).
     Preload(PreloadJob),
+    /// A song of this player's library to be added to the room's list:
+    /// its chart file read and held to a shared song's bounds
+    /// (`state::room::limits`), answered by `RoomClient::song_checked`.
+    CheckSong(Box<SongEntry>),
 }
 
 pub type RoomShell = Rc<dyn Fn(RoomCall, &mut Cx)>;
@@ -303,6 +309,10 @@ impl Pump {
         let ahead = room.borrow_mut().take_preload_jobs();
         for job in ahead {
             shell(RoomCall::Preload(job), cx);
+        }
+        let checks = room.borrow_mut().take_song_checks();
+        for song in checks {
+            shell(RoomCall::CheckSong(Box::new(song)), cx);
         }
         let version = room.borrow().version();
         self.seen.replace(version) != Some(version)
@@ -1806,6 +1816,7 @@ fn person_status(
                 Some(LoadProblem::Unreadable) => m::state_failed_unreadable(),
                 Some(LoadProblem::Changed) => m::state_failed_changed(),
                 Some(LoadProblem::PlanMismatch) => m::state_failed_plan(),
+                Some(LoadProblem::OverLimit(_)) => m::state_failed_over(),
                 _ => m::state_load_failed(),
             };
             (text.into(), Tone::Failed)
@@ -3833,6 +3844,11 @@ pub fn load_problem_text(p: LoadProblem) -> UiText {
         LoadProblem::CpuCannotPlay => m::load_cpu(),
         LoadProblem::Download => m::load_download(),
         LoadProblem::PlanMismatch => m::load_plan(),
+        LoadProblem::OverLimit(limit) => match limit {
+            Limit::Bytes => m::load_over_bytes(),
+            Limit::Charts => m::load_over_charts(),
+            Limit::Pieces => m::load_over_pieces(),
+        },
     }
 }
 
@@ -3875,6 +3891,11 @@ pub fn refusal_text(why: &Refusal) -> UiText {
         Refusal::Load(p) => load_problem_text(*p),
         Refusal::Preparing => m::refused_preparing(),
         Refusal::MatchStarted => m::refused_match_started(),
+        Refusal::OverLimit(limit) => match limit {
+            Limit::Bytes => m::refused_over_bytes(),
+            Limit::Charts => m::refused_over_charts(),
+            Limit::Pieces => m::refused_over_pieces(),
+        },
         Refusal::Chart(Unsupported::NoDigest) => m::chart_no_digest(),
         Refusal::Chart(Unsupported::Layout { style }) => {
             let name = ddi_chart::Layout::builtin(style).map_or(style.clone(), |l| l.name);

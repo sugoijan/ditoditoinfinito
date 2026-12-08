@@ -101,6 +101,10 @@ room-retry-download = ダウンロードを再試行
 
 room-load-plan = このデバイスで計算したステージの攻撃がルームと一致しないため、このステージは見学になります。
 
+room-load-over-bytes = ルームの曲を読み込めません：譜面ファイルが、ルームの曲に認められる大きさを超えています。
+room-load-over-charts = ルームの曲の譜面の数が、ルームの曲に認められる数を超えているため、読み込みませんでした。
+room-load-over-pieces = ルームの曲の中身が、ルームの曲に認められる量を超えているため、読み込みませんでした。
+
 room-rules-stage-count = 対戦のステージ数は1〜{ $max }です。
 
 room-rules-over-cap = CPUを含めて最大{ $cap }人です。
@@ -753,6 +757,7 @@ room-state-failed-download = ダウンロード失敗
 room-state-failed-unreadable = 曲を読めません
 room-state-failed-changed = 譜面が変更されました
 room-state-failed-plan = 攻撃が不一致
+room-state-failed-over = 曲が大きすぎます
 
 room-strip-more = +{ $count }
 
@@ -966,6 +971,9 @@ room-audience-players = プレイヤー{ $count }人
 room-refused-rules-changed = その間にほかの人がルールを変更しました。今のルールを表示しています。確かめてから、もう一度適用してください。
 
 room-refused-match-started = 適用する前に対戦が始まりました。ルールを確かめてから、もう一度適用してください。
+room-refused-over-bytes = この曲の譜面ファイルは、ルームの曲に認められる大きさを超えているため、追加できません。
+room-refused-over-charts = この曲の譜面の数は、ルームの曲に認められる数を超えているため、追加できません。
+room-refused-over-pieces = この曲の譜面ファイルの中身は、ルームの曲に認められる量を超えているため、追加できません。
 
 ## The room's song list (room model revision 17).
 
