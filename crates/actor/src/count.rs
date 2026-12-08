@@ -46,6 +46,17 @@ pub fn ease_out(t: f64) -> f64 {
     1.0 - (1.0 - t).powi(3)
 }
 
+/// An ease in and out (a cubic's), `x` in `0..=1`: the results' lines
+/// sliding to their new places.
+pub fn ease_in_out(x: f64) -> f64 {
+    let x = x.clamp(0.0, 1.0);
+    if x < 0.5 {
+        4.0 * x * x * x
+    } else {
+        1.0 - (-2.0 * x + 2.0).powi(3) / 2.0
+    }
+}
+
 /// One count: from `from` to `to` over `seconds` from second `at`.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Count {

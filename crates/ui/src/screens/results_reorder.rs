@@ -19,7 +19,7 @@
 //! Pure: a function of the seconds since the reorder began, so the same at
 //! any frame rate. Every timing is the theme's (`Standing.*`).
 
-use ddi_actor::count::ease_out;
+use ddi_actor::count::{ease_in_out, ease_out};
 
 /// The reorder's timings (the theme's `Standing.*`, `infinito.toml` says
 /// each), in seconds.
@@ -151,16 +151,6 @@ impl Moment {
             done: slide >= 1.0,
             ..Moment::AFTER
         }
-    }
-}
-
-/// The slide's ease: in and out (a cubic's).
-pub fn ease_in_out(x: f64) -> f64 {
-    let x = x.clamp(0.0, 1.0);
-    if x < 0.5 {
-        4.0 * x * x * x
-    } else {
-        1.0 - (-2.0 * x + 2.0).powi(3) / 2.0
     }
 }
 
