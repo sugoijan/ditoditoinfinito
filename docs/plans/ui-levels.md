@@ -3182,7 +3182,7 @@ card shows its diagram in its own shape within the card's picture
 | Scroll action | one lane, notes a beat apart in time drawn where `ScrollAction::adjust` puts them, faint marks where one steady speed would |
 | Holds | since round PN (section 43) the game's play judged under the rule, Single beside Pump single, still just after a long note's end: OK at its end, or the combo counting each tick |
 | Life (`life_type`), Battery lives | a bar, or the lives (one gone) |
-| Fail, a room's When life runs out | the song's line and the life emptying: stopped there, failed and played on, filled again and passed, never failed (Play on as delayed, Out as at once) |
+| Fail, a room's When life runs out | Fail since round PN (section 43) the game's play, a while after its life ran out beside the song's end; When life runs out a stage the game plays (round PX-H) |
 | Score display | the number as a play shows it (a score, a percent) |
 | Chart ratings | the radar each comes with (five spokes, seven, eight) |
 | Without center | a song's Single charts by difficulty, and the Pump-made ones added (none, where it has none, every one) |
@@ -5468,3 +5468,10 @@ once, 6 in both), Ticked counts the combo at each tick (13 or more in
 both), By game Single's OK beside Pump's ticks. Stills only (a pair
 never moves).
 
+**Fail** (`fail`, the same): one play at two moments side by side,
+"After the life runs out" and "At the song's end": eighths, the first
+seven missed (the life empty a beat into the loop), forty hit, the last
+six missed again. Immediate: FAILED and the field cleared in both;
+Delayed: the gauge empty and the notes still judged, then FAILED;
+Fail at end: the gauge filling again, then FAILED as it ends empty;
+Off: filling again, and no FAILED at the end.

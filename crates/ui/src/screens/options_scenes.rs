@@ -171,9 +171,10 @@ const ROWS: &[SceneRow] = &[
     SceneRow { key: "random_movies", build: Build::Staged(random_movies_scene), over: Over::Nothing },
     SceneRow { key: "generated_over_pictures", build: Build::Staged(over_pictures_scene), over: Over::Nothing },
     // A chart beside the version the game makes of it (round PX-G).
-    // Holds: a play judged under the rule, two stills side by side
-    // (round PN, `super::options_judged`).
+    // Holds and Fail: a play judged under the rule, two stills side by
+    // side (round PN, `super::options_judged`).
     SceneRow { key: "holds", build: Build::Picture(super::options_judged::holds), over: Over::Nothing },
+    SceneRow { key: "fail", build: Build::Picture(super::options_judged::fail), over: Over::Nothing },
     SceneRow { key: "simplify_onigiri", build: Build::Picture(version), over: Over::Nothing },
     SceneRow { key: "convert_pump_single", build: Build::Picture(version), over: Over::Nothing },
     SceneRow { key: "convert_five_keys", build: Build::Picture(version), over: Over::Nothing },

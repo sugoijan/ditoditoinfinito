@@ -2104,6 +2104,11 @@ options-explain-fail-immediate = An empty life bar ends the song at once.
 options-explain-fail-delayed = An empty life bar fails the play, which goes on to the song's end.
 options-explain-fail-end = Failed only if the life bar is still empty at the end.
 options-explain-fail-off = Never failed.
+# Fail's tiles (Advanced): the names under a tile's two pictures of one
+# play, the first a while after the life ran out, the second just after
+# the song's end. Short: each sits under a half of a small picture.
+options-explain-fail-part-after = After the life runs out
+options-explain-fail-part-end = At the song's end
 # Judge difficulty and Life difficulty (Advanced): under level 4, the
 # ruleset's own; under Justice (Judge difficulty's last), the narrowest.
 options-explain-level-own = The ruleset's own.

@@ -1,4 +1,4 @@
-//! Holds' tiles (round PN, `docs/plans/ui-levels.md`, section
+//! Holds' and Fail's tiles (round PN, `docs/plans/ui-levels.md`, section
 //! 43): each a real play the game stages and judges under the StepMania
 //! ruleset the player has (ITG where they play DDI, which has neither
 //! row), with the tile's choice, two stills of it side by side
@@ -10,6 +10,13 @@
 //! one result at its end (OK under Single's long note; Pump draws none,
 //! as StepMania's pump game does, its combo counting the long note
 //! once); By game each layout's own (Single's OK, Pump's ticks).
+//!
+//! Fail: one play at two moments, the life run out on misses and the
+//! notes hit again, then missed at the end: a while after the life ran
+//! out, and just after the song's end. Immediate has ended the play
+//! (FAILED, the field cleared) in both; Delayed keeps playing with the
+//! gauge empty, failed at the end; Fail at end fills the gauge again and
+//! fails as it ends empty; Off fills it again and never fails.
 
 use std::rc::Rc;
 
@@ -101,6 +108,54 @@ pub fn holds_scene(lanes: u8) -> Scene {
     sc
 }
 
+/// The eighths of Fail's scene, their lanes stepping across and back.
+const FAIL_NOTES: i64 = 60;
+
+/// Notes missed at the start (four of them staged before the loop, so
+/// the life is low as it starts) and at the end.
+const MISSED_FIRST: i64 = 7;
+const MISSED_LAST: i64 = 6;
+
+/// The tick of Fail's note `k`.
+fn fail_tick(k: i64) -> i64 {
+    B + k * B / 2
+}
+
+/// The two moments of Fail's scene: a while after the life ran out (the
+/// notes hit again for twenty beats, the gauge filling again where it
+/// may), and just after the song's end (a second past its last note,
+/// when the play ends).
+pub fn fail_moments() -> [i64; 2] {
+    let last = fail_tick(FAIL_NOTES - 1);
+    // The play ends a second after the last note (2.5 beats at 150).
+    [fail_tick(MISSED_FIRST + 40), last + 5 * B / 2 + B / 4]
+}
+
+/// Fail's scene, still at `moment`: eighths, the first ones missed (the
+/// life running out a beat into the loop), the rest hit, the last ones
+/// missed again.
+pub fn fail_scene(moment: i64) -> Scene {
+    let lanes = [0u8, 1, 2, 3, 2, 1];
+    let notes: Vec<SceneNote> = (0..FAIL_NOTES)
+        .map(|k| SceneNote::tap(fail_tick(k), lanes[k as usize % lanes.len()]))
+        .collect();
+    let misses: Vec<(i64, u8)> = notes
+        .iter()
+        .enumerate()
+        .filter(|(k, _)| {
+            let k = *k as i64;
+            !(MISSED_FIRST..FAIL_NOTES - MISSED_LAST).contains(&k)
+        })
+        .map(|(_, n)| (n.tick, n.lane))
+        .collect();
+    let presses = Scene::hit_all(&notes, &misses);
+    let end = fail_moments()[1];
+    let from = fail_tick(3) + B / 8;
+    let mut sc = Scene::new(150.0, notes, presses, end + B - from, moment, PART);
+    sc.from = from;
+    sc
+}
+
 /// A part of a tile: `scene` played in `settings`.
 fn part(settings: Settings, scene: Scene) -> StillPicture {
     match StillPicture::scene(settings, scene, None) {
@@ -116,6 +171,23 @@ pub fn holds(model: &OptionsModel, id: &str, i: usize) -> Option<Picture> {
         part(judged_settings(model, id, i, layout), holds_scene(lanes))
     });
     let names = HOLDS_LAYOUTS.map(|l| String::from(super::data::style_name(l, "")));
+    Some(StillPicture::pair(a, b, Some(names_under(names))))
+}
+
+/// Fail's tile for value `i`: its play a while after the life ran out
+/// beside it just after the song's end.
+pub fn fail(model: &OptionsModel, id: &str, i: usize) -> Option<Picture> {
+    use ddi_l10n::msg::options as m;
+    let [a, b] = fail_moments().map(|moment| {
+        part(
+            judged_settings(model, id, i, "dance-single"),
+            fail_scene(moment),
+        )
+    });
+    let names = [
+        m::explain_fail_part_after().into(),
+        m::explain_fail_part_end().into(),
+    ];
     Some(StillPicture::pair(a, b, Some(names_under(names))))
 }
 
@@ -152,6 +224,7 @@ mod tests {
     use super::*;
     use crate::screens::options_model::World;
     use ddi_engine::demo::scene::ScenePlay;
+    use ddi_engine::rules::FailType;
     use ddi_engine::rules::presets::HoldStyle;
 
     fn model() -> OptionsModel {
@@ -188,12 +261,12 @@ mod tests {
             .collect()
     }
 
-    /// Holds' chooser's tiles are these pairs of scenes: the
+    /// Holds' and Fail's choosers' tiles are these pairs of scenes: the
     /// rows' own pictures, drawn by the game.
     #[test]
-    fn holds_tiles_are_pairs_of_scenes() {
+    fn holds_and_fail_tiles_are_pairs_of_scenes() {
         let m = model();
-        for (id, n) in [("holds", 3)] {
+        for (id, n) in [("holds", 3), ("fail", 4)] {
             let tiles = super::super::options_scenes::explained(&m, id, n, |_| true);
             assert_eq!(tiles.len(), n);
             for t in tiles {
@@ -238,5 +311,46 @@ mod tests {
         assert!(!by(dance, 1).2, "{seen:?}");
         assert_eq!((by(game, 0).1, by(game, 0).2), (6, true), "{seen:?}");
         assert!(by(game, 1).1 > 9 && !by(game, 1).2, "{seen:?}");
+    }
+
+    /// Fail: each rule's two moments tell it apart: Immediate failed and
+    /// ended at both; Delayed failed with the gauge empty and the play
+    /// going on, then ended; Fail at end with the gauge filling again,
+    /// then failed as the song ends empty; Off filling again and never
+    /// failed.
+    #[test]
+    fn fail_tiles_tell_each_rule_apart() {
+        let m = model();
+        let types = FailType::ALL;
+        for (i, ty) in types.iter().enumerate() {
+            let p = fail(&m, "fail", i).expect("a picture");
+            let frames: Vec<_> = parts(p)
+                .into_iter()
+                .map(|(s, sc)| {
+                    assert_eq!(s.stepmania.fail, *ty);
+                    at_moment(&s, &sc)
+                })
+                .collect();
+            let (after, end) = (&frames[0], &frames[1]);
+            let shown = |f: &ddi_engine::frame::Frame| (f.failed, f.finished, f.life);
+            match ty {
+                FailType::Immediate => {
+                    assert!(after.failed && after.finished, "{:?}", shown(after));
+                    assert!(end.failed && end.finished, "{:?}", shown(end));
+                }
+                FailType::ImmediateContinue => {
+                    assert!(!after.finished && after.life <= 0.0, "{:?}", shown(after));
+                    assert!(end.failed && end.finished, "{:?}", shown(end));
+                }
+                FailType::EndOfSong => {
+                    assert!(!after.finished && after.life > 0.15, "{:?}", shown(after));
+                    assert!(end.failed && end.finished, "{:?}", shown(end));
+                }
+                FailType::Off => {
+                    assert!(!after.finished && after.life > 0.15, "{:?}", shown(after));
+                    assert!(!end.failed, "{:?}", shown(end));
+                }
+            }
+        }
     }
 }

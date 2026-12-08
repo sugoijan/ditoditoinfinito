@@ -107,13 +107,13 @@ struct Row {
     draws: Draws,
 }
 
-/// Holds' diagram from before round PN, whose tiles are the game's
-/// plays now (`super::options_judged`): drawn by nothing, kept
+/// Holds' and Fail's diagrams from before round PN, whose tiles are the
+/// game's plays now (`super::options_judged`): drawn by nothing, kept
 /// referenced only until the round that owns `options_explained_art.rs`
-/// removes it with this.
+/// removes them with this.
 #[allow(dead_code)]
 fn retired_diagrams() {
-    let _ = art::holds;
+    let _ = (art::holds, art::fail);
 }
 
 /// A diagram's size where a row names none of its own.
@@ -202,14 +202,14 @@ const ROWS: &[Row] = &[
     },
     Row {
         key: "fail",
-        size: ([270.0, 130.0], 4),
+        size: (super::options_judged::PICTURE, 2),
         says: Says::Each(&[
             m::explain_fail_immediate,
             m::explain_fail_delayed,
             m::explain_fail_end,
             m::explain_fail_off,
         ]),
-        draws: Draws::Each(|i| Rc::new(move |env, size, _| art::fail(env, size, i))),
+        draws: Draws::Scene(Liveness::Stills),
     },
     Row {
         key: "ddi.score",
