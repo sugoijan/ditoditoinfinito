@@ -605,7 +605,9 @@ impl OptionsPlatform for Web {
     /// The volumes' preview and a chooser's tiles' (round PX-B,
     /// [`crate::sound_preview`]): its context made inside the press, as
     /// the volume sample's; a pad's press on a page with no activation
-    /// yet plays nothing (nothing is heard, the picture rests).
+    /// yet plays nothing (nothing is heard, the picture rests), and what
+    /// played before stops all the same: never another tile's scene
+    /// heard under this one.
     fn preview(
         &self,
         scene: Option<&ddi_ui::state::sound_preview::Scene>,
@@ -613,14 +615,12 @@ impl OptionsPlatform for Web {
         cx: &mut Cx,
     ) -> bool {
         use ddi_ui::state::sound_preview;
-        let Some(scene) = scene else {
+        let may = (cx.in_gesture() && !cx.menu_from_pad()) || crate::web::autoplay::may_start();
+        let Some(scene) = scene.filter(|_| may) else {
             sound_preview::listen(None);
             crate::sound_preview::stop();
             return false;
         };
-        if (!cx.in_gesture() || cx.menu_from_pad()) && !crate::web::autoplay::may_start() {
-            return false;
-        }
         // The song sample's context gives way.
         stop_sample(&self.0);
         let song = self.0.sample_song.borrow().clone();
