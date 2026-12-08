@@ -9,52 +9,64 @@ use std::sync::mpsc::{Receiver, TryRecvError};
 
 use ddi_shell::stills::{ChooserMusic, EXCERPT_SECONDS, MusicExcerpt};
 
-enum State {
+/// What is made once a run on a thread of its own (the music, the
+/// picture): not asked yet, being made, or made (`None`: none could be),
+/// kept as `T` from the thread's `M`.
+enum MadeOnce<M, T> {
     Idle,
-    Making(Receiver<Option<ChooserMusic>>),
-    Made(Option<Rc<ChooserMusic>>),
+    Making(Receiver<Option<M>>),
+    Made(Option<T>),
+}
+
+impl<M: Send + 'static, T: Clone> MadeOnce<M, T> {
+    /// What `make` gives, its making begun on a thread named `name` at the
+    /// first call (`what` the lines on stderr say), kept as `keep` makes
+    /// it: `Some` once made (`Some(None)`: none could be), `None`
+    /// meanwhile.
+    fn poll(
+        &mut self,
+        (name, what): (&str, &'static str),
+        make: fn() -> Result<M, String>,
+        keep: impl FnOnce(M) -> T,
+    ) -> Option<Option<T>> {
+        if matches!(self, MadeOnce::Idle) {
+            let made = crate::os::thread(name, move || {
+                let made = make();
+                if let Err(e) = &made {
+                    eprintln!("{what}: {e}");
+                }
+                made.ok()
+            });
+            *self = match made {
+                Ok(rx) => MadeOnce::Making(rx),
+                Err(e) => {
+                    eprintln!("{what}: no thread: {e}");
+                    MadeOnce::Made(None)
+                }
+            };
+        }
+        if let MadeOnce::Making(rx) = self {
+            match rx.try_recv() {
+                Ok(m) => *self = MadeOnce::Made(m.map(keep)),
+                Err(TryRecvError::Disconnected) => *self = MadeOnce::Made(None),
+                Err(TryRecvError::Empty) => {}
+            }
+        }
+        match self {
+            MadeOnce::Made(m) => Some(m.clone()),
+            _ => None,
+        }
+    }
 }
 
 thread_local! {
-    static STATE: RefCell<State> = const { RefCell::new(State::Idle) };
+    static STATE: RefCell<MadeOnce<ChooserMusic, Rc<ChooserMusic>>> = const { RefCell::new(MadeOnce::Idle) };
 }
 
 /// The music once made (`Some(None)`: none could be), its making begun
 /// on a thread at the first call; `None` meanwhile.
 pub fn music() -> Option<Option<Rc<ChooserMusic>>> {
-    STATE.with(|s| {
-        let mut s = s.borrow_mut();
-        if matches!(*s, State::Idle) {
-            let (tx, rx) = std::sync::mpsc::channel();
-            let made = std::thread::Builder::new()
-                .name("ddi-chooser-music".into())
-                .spawn(move || {
-                    let made = make();
-                    if let Err(e) = &made {
-                        eprintln!("chooser music: {e}");
-                    }
-                    let _ = tx.send(made.ok());
-                });
-            *s = match made {
-                Ok(_) => State::Making(rx),
-                Err(e) => {
-                    eprintln!("chooser music: no thread: {e}");
-                    State::Made(None)
-                }
-            };
-        }
-        if let State::Making(rx) = &*s {
-            match rx.try_recv() {
-                Ok(m) => *s = State::Made(m.map(Rc::new)),
-                Err(TryRecvError::Disconnected) => *s = State::Made(None),
-                Err(TryRecvError::Empty) => {}
-            }
-        }
-        match &*s {
-            State::Made(m) => Some(m.clone()),
-            _ => None,
-        }
-    })
+    STATE.with_borrow_mut(|s| s.poll(("ddi-chooser-music", "chooser music"), make, Rc::new))
 }
 
 /// The first bundled song's preview, decoded from its start for
@@ -118,14 +130,11 @@ fn make() -> Result<ChooserMusic, String> {
 /// the same bundled song's background picture, read and made smaller on a
 /// thread of its own, once a run, the first time a scene's backdrop wants
 /// it; kept for the run.
-enum PictureState {
-    Idle,
-    Making(Receiver<Option<([u32; 2], Vec<u8>)>>),
-    Made(Option<std::sync::Arc<([u32; 2], Vec<u8>)>>),
-}
+type Picture = ([u32; 2], Vec<u8>);
 
 thread_local! {
-    static PICTURE: RefCell<PictureState> = const { RefCell::new(PictureState::Idle) };
+    static PICTURE: RefCell<MadeOnce<Picture, std::sync::Arc<Picture>>> =
+        const { RefCell::new(MadeOnce::Idle) };
 }
 
 /// The picture's longest side, pixels: as large as a tile shows it.
@@ -134,49 +143,19 @@ const PICTURE_SIDE: u32 = 640;
 /// The picture once made (`Some(None)`: none could be), its making begun
 /// on a thread at the first call; `None` meanwhile.
 pub fn picture() -> Option<Option<ddi_shell::stills::ScenePicture>> {
-    PICTURE.with(|s| {
-        let mut s = s.borrow_mut();
-        if matches!(*s, PictureState::Idle) {
-            let (tx, rx) = std::sync::mpsc::channel();
-            let made = std::thread::Builder::new()
-                .name("ddi-chooser-picture".into())
-                .spawn(move || {
-                    let made = make_picture();
-                    if let Err(e) = &made {
-                        eprintln!("chooser picture: {e}");
-                    }
-                    let _ = tx.send(made.ok());
-                });
-            *s = match made {
-                Ok(_) => PictureState::Making(rx),
-                Err(e) => {
-                    eprintln!("chooser picture: no thread: {e}");
-                    PictureState::Made(None)
-                }
-            };
-        }
-        if let PictureState::Making(rx) = &*s {
-            match rx.try_recv() {
-                Ok(m) => *s = PictureState::Made(m.map(std::sync::Arc::new)),
-                Err(TryRecvError::Disconnected) => *s = PictureState::Made(None),
-                Err(TryRecvError::Empty) => {}
-            }
-        }
-        match &*s {
-            PictureState::Made(m) => Some(m.clone().map(|image| ddi_shell::stills::ScenePicture {
-                size: image.0,
-                write: Box::new(move |queue, texture| {
-                    ddi_render::write_rgba(queue, texture, image.0, &image.1);
-                }),
-            })),
-            _ => None,
-        }
-    })
+    let made = PICTURE
+        .with_borrow_mut(|s| s.poll(("ddi-chooser-picture", "chooser picture"), make_picture, std::sync::Arc::new))?;
+    Some(made.map(|image| ddi_shell::stills::ScenePicture {
+        size: image.0,
+        write: Box::new(move |queue, texture| {
+            ddi_render::write_rgba(queue, texture, image.0, &image.1);
+        }),
+    }))
 }
 
 /// The first bundled song's background picture, its longest side at most
 /// [`PICTURE_SIDE`].
-fn make_picture() -> Result<([u32; 2], Vec<u8>), String> {
+fn make_picture() -> Result<Picture, String> {
     let background = ddi_ui::screens::sample::bundled()
         .into_iter()
         .next()
