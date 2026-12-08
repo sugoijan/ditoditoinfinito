@@ -5483,3 +5483,16 @@ it was given where the game starts (desktop's `DDI_API_URL`, the web
 page's `__DDI_API_URL`; `World::share_url_custom`). The row's note
 carries both, the word on a line of its own; a card of buttons draws a
 note's second line at its foot.
+
+**Twitch chat in rooms** (`twitch_chat`, and every row drawn with the
+pictures' chat: Chat style, Chatter names, Emotes from, Chat opacity,
+When you host's and This room's Show my Twitch chat):
+`ddi_shell::chat_scene::PICTURE` says a message of several words every
+0.6 s, each chatter once a loop, with fewer emote bursts (one burst of
+three, a hype of four), so that "Emotes and messages" reads as
+messages: eight or more of sixteen characters and more on screen at its
+still, six or more at every second of its loop
+(`the_pictures_chat_shows_messages_through_its_loop`), under
+`chat-overlay-v2`'s budgets and the play's text size; "Emotes" shows
+none of them. The scene the rows give is unchanged (the pinned record
+holds).

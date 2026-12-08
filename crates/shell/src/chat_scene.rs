@@ -35,9 +35,12 @@ use ddi_ui::state::settings::Settings;
 
 use crate::chat::{ChatView, Decoded};
 
-/// The picture's chat: a few chatters, emotes still and animated (every
-/// picture made by code: `shape:` and `anim:`), a short burst of emotes
-/// and a hype, looping every twelve seconds. Its words are data, never
+/// The picture's chat: a message of several words every 0.6 s from a
+/// chatter each (round PN: so that "Emotes and messages" reads as
+/// messages, eight or more on screen at its still and through its loop,
+/// under the layer's own budgets), emotes still and animated among them
+/// (every picture made by code: `shape:` and `anim:`), a small burst of
+/// emotes and a hype, looping every twelve seconds. Its words are data, never
 /// translated, as a channel's chat is; in Latin letters alone, so that a still's first text needs no other face loaded (round PX-H's
 /// cost: 62 ms for a still with Japanese and Cyrillic lines, 40 without).
 const PICTURE: &str = "\
@@ -50,23 +53,29 @@ emote ddiBounce bttv ddipicture5 anim:square:60d070:10:80
 emote ddiLeaf ffz ddipicture6 shape:circle:40d0d0
 emote ddiSpin ffz ddipicture7 anim:bar:e0b030:16:50:2
 loop 12
-0.0 say mika nice combo ddiWave
-0.5 say ren go go ddiStar
-1.0 say jo ddiJam ddiJam ddiJam
-1.4 say pia that was clean ddiWide
-1.8 emotes 5 2
-2.6 say lee ddiBounce ddiSpin ddiLeaf
-3.2 say ken so good ddiWave
-3.8 hype 6 1 ddiJam
-5.0 say ana let's go ddiStar ddiStar
-5.6 say tom GG ddiBounce
-6.2 emotes 4 2
-7.0 say ivy hi all ddiLeaf
-7.6 say sam ddiWave ddiJam ddiSpin
-8.4 say eve wow ddiWide
-9.0 emotes 4 2
-10.4 say kai one more ddiStar
-11.0 say dee ddiJam ddiBounce
+0.0 say mika that combo was so clean ddiWave
+0.6 say ren first time seeing this chart ddiStar
+1.2 say jo ddiJam ddiJam ddiJam
+1.3 say pia how are the jumps that fast
+1.9 say lee the ending is my favorite part ddiBounce
+2.5 say ken hello from the back row ddiLeaf
+3.0 emotes 3 1
+3.1 say ana this song gets stuck in my head
+3.7 say tom keep the combo going ddiSpin
+4.3 say ivy the lights in this one are lovely
+4.9 say sam hype for the next stage ddiWave ddiJam
+5.5 say eve that hold was perfect timing
+6.1 say kai who picked this song, great choice ddiStar
+6.7 say dee one more full combo please
+7.2 hype 4 1 ddiJam
+7.3 say zoe my hands could never do that ddiWide
+7.9 say max the arrows look great today
+8.5 say liv good luck everyone ddiBounce ddiLeaf
+9.1 say ray this is the best part coming up
+9.7 say una so smooth on the stream ddiSpin
+10.3 say bo calm before the big drop
+10.9 say cy clap clap clap ddiWave
+11.5 say fe saving this song for later
 ";
 
 /// The chat a Settings picture shows: [`PICTURE`], its emotes those
@@ -293,6 +302,82 @@ mod tests {
                 image.url
             );
         }
+    }
+
+    /// The messages a picture's chat shows at `settings`' level, second by
+    /// second from its still's moment round a loop: each second's items
+    /// with words, their words (the layer as a play runs it, on a tile's
+    /// picture at twice its size, every image ready).
+    fn messages_shown(level: ddi_chat::Level) -> Vec<Vec<String>> {
+        use ddi_chat::overlay::{Glyphs, Options, Overlay, Readiness};
+        let settings = Settings {
+            twitch_chat: level,
+            ..Settings::default()
+        };
+        let config = config(&settings).expect("a chat");
+        let mut layer = ChatLayer::new(config.clone());
+        let mut overlay = Overlay::new(
+            crate::chat::rules(),
+            Options {
+                level: config.level,
+                style: config.style,
+                names: config.names,
+                reduced: false,
+            },
+            layer.sets().clone(),
+        );
+        let size = [704, 396];
+        let area = crate::chat::area(size, size[1] as f32 / 720.0);
+        let char_w = area.line * 0.55;
+        let (mut seen, mut t, mut out) = (0, 0.0, Vec::new());
+        let mut next = STILL_AT;
+        while t < STILL_AT + 12.0 {
+            t += STEP;
+            layer.advance(t);
+            for (n, at, event) in layer.since(seen) {
+                overlay.receive(event, at, true);
+                seen = n;
+            }
+            overlay.advance(t, &area, &|_| Readiness::Ready { aspect: 1.0 }, &mut |s| {
+                s.chars().count() as f32 * char_w
+            });
+            if t + 1e-6 >= next {
+                next += 1.0;
+                out.push(
+                    overlay
+                        .drawn(t)
+                        .filter_map(|d| {
+                            let words: String = d
+                                .laid
+                                .iter()
+                                .filter_map(|l| match &l.what {
+                                    Glyphs::Text(w) => Some(w.trim().to_string()),
+                                    _ => None,
+                                })
+                                .collect::<Vec<_>>()
+                                .join(" ");
+                            (!words.trim().is_empty()).then_some(words)
+                        })
+                        .collect(),
+                );
+            }
+        }
+        out
+    }
+
+    /// Round PN: "Emotes and messages" reads as messages: at its still's
+    /// moment and through its loop many messages of several words are on
+    /// screen, under the layer's own budgets; "Emotes" shows none.
+    #[test]
+    fn the_pictures_chat_shows_messages_through_its_loop() {
+        let shown = messages_shown(ddi_chat::Level::Messages);
+        let long = |m: &Vec<String>| m.iter().filter(|w| w.chars().count() >= 16).count();
+        assert!(long(&shown[0]) >= 8, "at the still: {:?}", shown[0]);
+        for (k, s) in shown.iter().enumerate() {
+            assert!(long(s) >= 6, "{k} s into the loop: {s:?}");
+        }
+        let emotes = messages_shown(ddi_chat::Level::Emotes);
+        assert!(emotes.iter().all(Vec::is_empty), "{emotes:?}");
     }
 
     /// Emotes from (round PX-M): Twitch alone knows the script's Twitch
