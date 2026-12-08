@@ -43,8 +43,17 @@ pub(crate) fn index_of(dir: &Path) -> Result<(Index, Vec<ddi_chat::picture::Skip
         }
         Ok(out)
     };
+    // The game's limits (`ddi_chat::picture::SAMPLE_FILES_MOST`,
+    // `SAMPLE_BYTES_MOST`), applied by the index itself: the web gets
+    // what desktop reads in place, and each file left out is said.
+    let size = |n: &str| -> Result<Option<u64>> { Ok(Some(fs::metadata(dir.join(SAMPLES).join(n))?.len())) };
     let read = |n: &str| -> Result<Option<Vec<u8>>> { Ok(Some(fs::read(dir.join(SAMPLES).join(n))?)) };
-    Index::from_folders(list, read, usize::MAX)
+    Index::from_folders(list, size, read)
+}
+
+/// The line `gen-emotes` prints of a file it left out of the index.
+pub(crate) fn left_out(s: &ddi_chat::picture::Skipped) -> String {
+    format!("assets/emotes/{}/{}: left out: {}", s.folder, s.file, s.why)
 }
 
 /// The chat's emoji table from the file names in `dir`
@@ -101,8 +110,8 @@ pub(crate) fn emoji_table(dir: &Path) -> Result<(String, Vec<String>)> {
 
 pub(crate) fn gen_emotes(check: bool) -> Result<()> {
     let root = repo_root();
-    let (table, left_out) = emoji_table(&root.join("assets/emotes/noto"))?;
-    for l in &left_out {
+    let (table, not_emoji) = emoji_table(&root.join("assets/emotes/noto"))?;
+    for l in &not_emoji {
         eprintln!("assets/emotes/noto: emoji_u{l}.png: no emoji of its own; not in the chat's table");
     }
     let out = root.join("crates/chat/src/emoji/noto.txt");
@@ -112,7 +121,7 @@ pub(crate) fn gen_emotes(check: bool) -> Result<()> {
     }
     let (index, skipped) = index_of(&root.join("assets/emotes"))?;
     for s in &skipped {
-        eprintln!("assets/emotes: {}: {}", s.file, s.why);
+        eprintln!("{}", left_out(s));
     }
     let json = serde_json::to_string(&index)? + "\n";
     let out = root.join("target/emotes/index.json");
@@ -171,6 +180,44 @@ mod tests {
         // No folder at all: nothing.
         let (index, _) = index_of(&dir).unwrap();
         assert!(index.emotes.is_empty());
+    }
+
+    /// Decision 18 of 2026-12-08: the game's limits for the samples
+    /// (`ddi_chat::picture`), each file left out said: past the files
+    /// looked at, larger than a sample may be (a sparse file: nothing
+    /// written), a name that is no word. Made-up files in a scratch
+    /// folder.
+    #[test]
+    fn the_samples_are_held_to_the_games_limits_and_each_left_out_is_said() {
+        use ddi_chat::picture::{SAMPLE_BYTES_MOST, SAMPLE_FILES_MOST, SAMPLES_MOST};
+        let dir = std::env::temp_dir().join(format!("ddi-gen-emotes-limits-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&dir);
+        fs::create_dir_all(dir.join("samples")).unwrap();
+        fs::create_dir_all(dir.join("noto")).unwrap();
+        fs::write(dir.join("samples/README.md"), "x").unwrap();
+        fs::File::create(dir.join("samples/a0big.png"))
+            .unwrap()
+            .set_len(SAMPLE_BYTES_MOST + 1)
+            .unwrap();
+        fs::write(dir.join("samples/a1 no word.png"), png()).unwrap();
+        for k in 0..SAMPLE_FILES_MOST {
+            fs::write(dir.join(format!("samples/s{k:02}.png")), png()).unwrap();
+        }
+        let (index, skipped) = index_of(&dir).unwrap();
+        assert_eq!(index.emotes.len(), SAMPLES_MOST);
+        let lines: Vec<String> = skipped.iter().map(left_out).collect();
+        let said = |line: String| assert!(lines.contains(&line), "{line} in {lines:#?}");
+        said(format!("assets/emotes/samples/a0big.png: left out: larger than {SAMPLE_BYTES_MOST} bytes"));
+        said(format!(
+            "assets/emotes/samples/s{:02}.png: left out: past the {SAMPLE_FILES_MOST} sample files looked at",
+            SAMPLE_FILES_MOST - 1
+        ));
+        said("assets/emotes/samples/a1 no word.png: left out: its name is no word (1 to 32 of letters, digits and _)".into());
+        said(format!("assets/emotes/samples/s{SAMPLES_MOST:02}.png: left out: past the {SAMPLES_MOST} samples read"));
+        assert!(!lines.iter().any(|l| l.contains("README")), "{lines:#?}");
+        // Every file but the notes is an emote or said: none in silence.
+        assert_eq!(index.emotes.len() + skipped.len(), SAMPLE_FILES_MOST + 2);
+        let _ = fs::remove_dir_all(&dir);
     }
 
     /// The chat's emoji table is the folder's, as the generator writes it

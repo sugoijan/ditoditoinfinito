@@ -217,17 +217,18 @@ pub fn index_of(dir: &Path) -> Option<Index> {
             .map(|e| e.file_name().to_string_lossy().into_owned())
             .collect())
     };
-    // A sample too large to decode read as nothing (skipped by the index
-    // with why), one that cannot be read left out.
+    // The limits are `ddi_chat::picture`'s (`SAMPLE_FILES_MOST`,
+    // `SAMPLE_BYTES_MOST`), as `xtask gen-emotes` holds the web's to.
+    let size = |n: &str| -> Result<Option<u64>, std::convert::Infallible> {
+        Ok(std::fs::metadata(dir.join(SAMPLES).join(n)).ok().map(|m| m.len()))
+    };
     let read = |n: &str| -> Result<Option<Vec<u8>>, std::convert::Infallible> {
-        let path = dir.join(SAMPLES).join(n);
-        let small = std::fs::metadata(&path).is_ok_and(|m| m.len() <= ddi_chat::anim::MOST_BYTES as u64);
-        Ok(if small { std::fs::read(&path).ok() } else { Some(Vec::new()) })
+        Ok(std::fs::read(dir.join(SAMPLES).join(n)).ok())
     };
     if !dir.is_dir() {
         return None;
     }
-    let Ok((index, skipped)) = Index::from_folders(list, read, ddi_chat::picture::SAMPLES_MOST * 2);
+    let Ok((index, skipped)) = Index::from_folders(list, size, read);
     for s in skipped {
         ddi_log::warn!(
             target: "ddi::chat",

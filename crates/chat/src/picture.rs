@@ -30,6 +30,14 @@ pub const STILL: usize = 3;
 pub const ANIMATED: usize = 1;
 /// The maintainer's sample emotes read at most.
 pub const SAMPLES_MOST: usize = 24;
+/// The sample files looked at at most ([`Index::from_folders`]): twice
+/// [`SAMPLES_MOST`], so that a few refused leave room for the rest. One
+/// set of limits for every reader of the folder (desktop's in place,
+/// `xtask gen-emotes`'s for the web), which says each file past it.
+pub const SAMPLE_FILES_MOST: usize = SAMPLES_MOST * 2;
+/// A sample file's bytes at most: the emote decoder's bound
+/// ([`crate::anim::MOST_BYTES`]); one larger is left out unread.
+pub const SAMPLE_BYTES_MOST: u64 = anim::MOST_BYTES as u64;
 /// A sample emote's word (its file's name without the extension): 1 to
 /// 32 of ASCII letters, digits and underscores, as an emote's word is
 /// typed in a chat.
@@ -83,6 +91,8 @@ pub struct Index {
 /// Why a file in the folders is not an emote.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Skipped {
+    /// Its folder under `emotes/` ([`SAMPLES`] or [`NOTO`]).
+    pub folder: &'static str,
     pub file: String,
     pub why: String,
 }
@@ -132,28 +142,57 @@ impl Index {
     /// The index of the bundled emotes' folders, as the game reads them
     /// in place and `xtask gen-emotes` writes them for the web: the files
     /// of [`SAMPLES`] and [`NOTO`] (`list` gives a folder's file names)
-    /// that are [`listed`], by name; the first `most` samples read
-    /// (`read` gives a sample's bytes, or none to leave it out), then
-    /// [`Index::from_files`]. Each reader keeps its own limits and its
-    /// own way with a folder that cannot be read; the crate reads nothing
-    /// itself.
+    /// that are [`listed`], by name; of the samples the first
+    /// [`SAMPLE_FILES_MOST`], each at most [`SAMPLE_BYTES_MOST`] (`size`
+    /// gives a sample's bytes before it is read, `read` its bytes; none
+    /// where it cannot be read), then [`Index::from_files`]. Every sample
+    /// left out is said with why, beside the index. The crate reads
+    /// nothing itself; each reader its own way with a folder that cannot
+    /// be read.
     pub fn from_folders<E>(
         mut list: impl FnMut(&str) -> Result<Vec<String>, E>,
+        mut size: impl FnMut(&str) -> Result<Option<u64>, E>,
         mut read: impl FnMut(&str) -> Result<Option<Vec<u8>>, E>,
-        most: usize,
     ) -> Result<(Index, Vec<Skipped>), E> {
         let mut names = |sub: &str| -> Result<Vec<String>, E> {
             let mut out: Vec<String> = list(sub)?.into_iter().filter(|n| listed(n)).collect();
             out.sort();
             Ok(out)
         };
+        let mut skipped = Vec::new();
         let mut samples = Vec::new();
-        for n in names(SAMPLES)?.into_iter().take(most) {
-            if let Some(bytes) = read(&n)? {
-                samples.push((n, bytes));
+        for (k, n) in names(SAMPLES)?.into_iter().enumerate() {
+            let why = if k >= SAMPLE_FILES_MOST {
+                Some(format!("past the {SAMPLE_FILES_MOST} sample files looked at"))
+            } else {
+                match size(&n)? {
+                    None => Some("could not be read".to_string()),
+                    Some(b) if b > SAMPLE_BYTES_MOST => {
+                        Some(format!("larger than {SAMPLE_BYTES_MOST} bytes"))
+                    }
+                    Some(_) => match read(&n)? {
+                        None => Some("could not be read".to_string()),
+                        Some(bytes) if bytes.len() as u64 > SAMPLE_BYTES_MOST => {
+                            Some(format!("larger than {SAMPLE_BYTES_MOST} bytes"))
+                        }
+                        Some(bytes) => {
+                            samples.push((n.clone(), bytes));
+                            None
+                        }
+                    },
+                }
+            };
+            if let Some(why) = why {
+                skipped.push(Skipped {
+                    folder: SAMPLES,
+                    file: n,
+                    why,
+                });
             }
         }
-        Ok(Index::from_files(&samples, &names(NOTO)?))
+        let (index, more) = Index::from_files(&samples, &names(NOTO)?);
+        skipped.extend(more);
+        Ok((index, skipped))
     }
 
     /// The index of the folders' files: `samples` (file name and bytes,
@@ -170,6 +209,7 @@ impl Index {
         samples.sort_by(|a, b| a.0.cmp(&b.0));
         for (name, bytes) in samples {
             let skip = |why: String| Skipped {
+                folder: SAMPLES,
                 file: name.clone(),
                 why,
             };
@@ -216,6 +256,7 @@ impl Index {
                     animated: false,
                 }),
                 None => skipped.push(Skipped {
+                    folder: NOTO,
                     file: name.clone(),
                     why: "not one of Noto's emoji images (emoji_u<hex>.png)".into(),
                 }),
@@ -368,6 +409,44 @@ mod tests {
         assert_eq!(list[0].1, Emote::new(Provider::Test, "samples/ok.png"));
         assert_eq!(list[0].2.url, "emotes/samples/ok.png");
         assert!(list.iter().all(|(_, e, i)| e.provider == Provider::Test && i.proxy.is_none()));
+    }
+
+    /// Decision 18 of 2026-12-08: one set of limits for every reader of
+    /// the folders, each sample left out said with why: past the files
+    /// looked at, too large (never read), not readable.
+    #[test]
+    fn the_folders_limits_say_each_file_left_out() {
+        let mut names: Vec<String> = (0..SAMPLE_FILES_MOST + 2).map(|k| format!("s{k:02}.png")).collect();
+        names.push("README.md".into());
+        let mut read = Vec::new();
+        let (index, skipped) = Index::from_folders(
+            |sub| -> Result<Vec<String>, ()> { Ok(if sub == SAMPLES { names.clone() } else { Vec::new() }) },
+            |n| {
+                Ok(match n {
+                    "s00.png" => Some(SAMPLE_BYTES_MOST + 1),
+                    "s01.png" => None,
+                    _ => Some(10),
+                })
+            },
+            |n| {
+                read.push(n.to_string());
+                Ok(Some(png()))
+            },
+        )
+        .unwrap();
+        assert_eq!(index.emotes.len(), SAMPLES_MOST);
+        let why = |f: &str| skipped.iter().find(|s| s.file == f).map(|s| s.why.clone());
+        assert_eq!(why("s00.png"), Some(format!("larger than {SAMPLE_BYTES_MOST} bytes")));
+        assert_eq!(why("s01.png").as_deref(), Some("could not be read"));
+        let last = format!("s{:02}.png", SAMPLE_FILES_MOST + 1);
+        assert_eq!(why(&last), Some(format!("past the {SAMPLE_FILES_MOST} sample files looked at")));
+        assert_eq!(why("s30.png"), Some(format!("past the {SAMPLES_MOST} samples read")));
+        // The notes beside them are no emote and nothing said; a file too
+        // large or past the files looked at is never read.
+        assert_eq!(why("README.md"), None);
+        assert!(!read.iter().any(|n| n == "s00.png" || *n == last), "{read:?}");
+        assert_eq!(read.len(), SAMPLE_FILES_MOST - 2);
+        assert_eq!(skipped.len(), 2 + 2 + (SAMPLE_FILES_MOST - 2 - SAMPLES_MOST));
     }
 
     #[test]
