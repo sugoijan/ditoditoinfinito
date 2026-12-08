@@ -45,58 +45,168 @@
 use ddi_engine::demo::scene::{
     BEAT as B, Framing, Scene, SceneBackdrop, SceneHand, SceneKind, SceneNote, ScenePress, SceneSound,
 };
+use ddi_engine::transform::Turn;
 
 use super::chooser::{DrawFn, MovingFn, Picture, StillPicture};
+use super::options_battle as battle;
 use super::options_model::OptionsModel;
 use crate::state::settings::Settings;
 
-/// The rows a scene draws, as On/Off tiles, and their pictures' size.
-const SWITCHES: &[(&str, [f32; 2])] = &[
-    ("reverse", UPRIGHT),
-    ("ddi.practice", UPRIGHT),
-    ("ddi.boos", UPRIGHT),
-    ("skin.NoteTimedCharge", UPRIGHT),
-    ("skin.Onigiri", UPRIGHT),
-    ("skin.ShockArrows", UPRIGHT),
-    ("skin.Explosions", UPRIGHT),
-    ("skin.ReceptorFill", [360.0, 300.0]),
-    ("skin.HitVariation", [360.0, 300.0]),
-    ("ghost", [420.0, 300.0]),
-    ("lyrics", [400.0, 225.0]),
-    ("show_deltas", UPRIGHT),
-    ("rule.boos", UPRIGHT),
-    ("receptor_snap", [480.0, 220.0]),
-    ("assist_clap", UPRIGHT),
-    ("mine_sound", UPRIGHT),
-    ("no_stretch", [400.0, 360.0]),
-    ("dancing_hand", SCREEN),
-    ("dancing_hand_multiplayer", SCREEN),
-    ("random_movies", SCREEN),
-    ("generated_over_pictures", SCREEN),
-    // A chart beside the version the game makes of it (round PX-G).
-    ("simplify_onigiri", super::options_versions::PICTURE),
-    ("convert_pump_single", super::options_versions::PICTURE),
-    ("convert_five_keys", super::options_versions::PICTURE),
-    ("rule.attacks", STAGE),
-    // Play or watch (round PX-I): the stage played or watched.
-    ("rule.intent", STAGE),
+/// A row the game draws (round PX-A and after): its key
+/// ([`super::options_room::rule_key`]), how each value's picture is made
+/// and what is drawn over it. The one place a scene-drawn row says what
+/// it draws: [`switch`] (a switch's tiles, sized by
+/// `super::options_cards_art`'s `Art::Scene`), [`explained`] (an
+/// Explained row's, sized by `super::options_explained`) and
+/// [`scene_of`] read it.
+struct SceneRow {
+    key: &'static str,
+    build: Build,
+    over: Over,
+}
+
+/// How a row's picture for a value is made.
+#[derive(Clone, Copy)]
+enum Build {
+    /// A scene from the settings the value gives, staged as the scenes
+    /// are ([`staged`]: the notes alone, Single read downwards); given the
+    /// settings and the turn the player chose.
+    Staged(fn(&mut Settings, Turn) -> Scene),
+    /// A scene and its settings from the model, the row's id and the
+    /// value (a room's rules: a Battle stage).
+    Model(fn(&OptionsModel, &str, usize) -> (Settings, Scene)),
+    /// A picture of its own from the model, the row's id and the value
+    /// (a phrase, a chart beside its version).
+    Picture(fn(&OptionsModel, &str, usize) -> Option<Picture>),
+}
+
+/// What a row's tiles draw over its scene.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Over {
+    Nothing,
+    /// Receptor snap's closest frame marked ([`snap_mark`]).
+    Snap,
+    /// The web's debug overlay over On's ([`debug_overlay`]).
+    Debug,
+    /// The spectrum of what the tile plays under it (round PX-D,
+    /// `super::options_spectrum::strip`).
+    Heard,
+    /// The scene's stray press's ring round its receptor ([`pressed`]).
+    StrayPress,
+}
+
+/// Every row the game draws ([`SceneRow`]).
+#[rustfmt::skip]
+const ROWS: &[SceneRow] = &[
+    SceneRow { key: "reverse", build: Build::Staged(|_, _| stream_scene(FIELD)), over: Over::Nothing },
+    SceneRow { key: "scroll_action", build: Build::Staged(|_, _| scroll_scene()), over: Over::Nothing },
+    SceneRow { key: "turn", build: Build::Staged(turn_scene), over: Over::Nothing },
+    SceneRow {
+        key: "ddi.practice",
+        build: Build::Staged(|s, _| {
+            // At Normal's drain, so that the same misses empty it.
+            s.ddi.difficulty = Default::default();
+            practice_scene()
+        }),
+        over: Over::Nothing,
+    },
+    SceneRow { key: "ddi.boos", build: Build::Staged(|_, _| boos_scene()), over: Over::StrayPress },
+    // A room's Boos (round PX-F): Boos' own scene under the match's
+    // ruleset, DDI at its Normal timing, never Practice, Boos the row's
+    // value.
+    SceneRow { key: "rule.boos", build: Build::Model(room_boos), over: Over::StrayPress },
+    SceneRow {
+        key: "danoni.gauge",
+        build: Build::Staged(|s, _| {
+            s.ruleset_mode = ddi_engine::rules::presets::RulesetMode::AllDanoni;
+            gauge_scene()
+        }),
+        over: Over::Nothing,
+    },
+    SceneRow {
+        key: "danoni.excessive",
+        build: Build::Staged(|s, _| {
+            s.ruleset_mode = ddi_engine::rules::presets::RulesetMode::AllDanoni;
+            // Faster, so that the note pressed too early is still clear
+            // of its receptor.
+            s.speed = 5.0;
+            excessive_scene()
+        }),
+        over: Over::StrayPress,
+    },
+    SceneRow { key: "skin.NoteTimedCharge", build: Build::Staged(|_, _| charge_scene()), over: Over::Nothing },
+    SceneRow { key: "skin.Onigiri", build: Build::Staged(|_, _| onigiri_scene()), over: Over::Nothing },
+    SceneRow { key: "skin.ShockArrows", build: Build::Staged(|_, _| mines_scene()), over: Over::Nothing },
+    SceneRow { key: "skin.Explosions", build: Build::Staged(|_, _| explosions_scene()), over: Over::Nothing },
+    SceneRow { key: "skin.ReceptorFill", build: Build::Staged(|_, _| receptor_fill_scene()), over: Over::Nothing },
+    SceneRow { key: "skin.HitVariation", build: Build::Staged(|_, _| hit_variation_scene()), over: Over::Nothing },
+    SceneRow { key: "field_place", build: Build::Staged(field_place_scene), over: Over::Nothing },
     // Debug overlay (round PX-I): the screen's corner where it stands.
-    ("debug", SCREEN),
-    // Chatter names (round PX-M): a room's stage with its chat behind it.
-    ("chat_names", SCREEN),
+    SceneRow { key: "debug", build: Build::Staged(debug_scene), over: Over::Debug },
+    SceneRow { key: "ghost", build: Build::Staged(ghost_scene), over: Over::Nothing },
+    SceneRow { key: "lyrics", build: Build::Staged(lyrics_scene), over: Over::Nothing },
+    SceneRow { key: "show_deltas", build: Build::Staged(|_, _| deltas_scene()), over: Over::Nothing },
+    SceneRow {
+        key: "receptor_snap",
+        build: Build::Staged(|s, _| {
+            s.speed = 8.0;
+            snap_scene()
+        }),
+        over: Over::Snap,
+    },
+    SceneRow { key: "assist_clap", build: Build::Staged(|_, _| clap_scene()), over: Over::Heard },
+    SceneRow { key: "mine_sound", build: Build::Staged(|_, _| mine_sound_scene()), over: Over::Heard },
+    // No stretch: a phrase through the game's own transform on Double,
+    // as Limit jumps' tiles are (`super::options_choosers`).
+    SceneRow {
+        key: "no_stretch",
+        build: Build::Picture(|m, id, i| Some(super::options_choosers::stretch_phrase(m.preview_settings_with(id, i)))),
+        over: Over::Nothing,
+    },
+    SceneRow { key: "dancing_hand", build: Build::Staged(hand_scene), over: Over::Nothing },
+    SceneRow { key: "dancing_hand_multiplayer", build: Build::Staged(hand_in_battle_scene), over: Over::Nothing },
+    // The backgrounds' rows (round PX-C): the play's screen over what its
+    // backdrop shows under the choice.
+    SceneRow { key: "video", build: Build::Staged(video_scene), over: Over::Nothing },
+    SceneRow { key: "random_movies", build: Build::Staged(random_movies_scene), over: Over::Nothing },
+    SceneRow { key: "generated_over_pictures", build: Build::Staged(over_pictures_scene), over: Over::Nothing },
+    // A chart beside the version the game makes of it (round PX-G).
+    SceneRow { key: "simplify_onigiri", build: Build::Picture(version), over: Over::Nothing },
+    SceneRow { key: "convert_pump_single", build: Build::Picture(version), over: Over::Nothing },
+    SceneRow { key: "convert_five_keys", build: Build::Picture(version), over: Over::Nothing },
+    // A match's Attacks (round PX-H): a stage with an attack on its way,
+    // or without any; the value is the rules', not the settings'.
+    SceneRow { key: "rule.attacks", build: Build::Model(|m, id, i| battle::attacks(m, id, i == 1)), over: Over::Nothing },
+    // Play or watch (round PX-I): the stage played or watched (Watch its
+    // second value).
+    SceneRow { key: "rule.intent", build: Build::Model(|m, id, i| battle::intent(m, id, i == 1)), over: Over::Nothing },
+    // When life runs out (round PX-H): its value is the rules'.
+    SceneRow { key: "rule.easiest", build: Build::Model(battle::life_out), over: Over::Nothing },
+    SceneRow {
+        key: "twitch_chat",
+        build: Build::Model(|m, id, i| battle::chat(m.preview_settings_with(id, i))),
+        over: Over::Nothing,
+    },
+    // Chatter names (round PX-M): a room's stage with its chat behind it,
+    // with names or without.
+    SceneRow { key: "chat_names", build: Build::Model(chat_row), over: Over::Nothing },
+    // Emotes from (round PX-M): the same stage, the chat's emotes Twitch's
+    // alone or the others' too.
+    SceneRow { key: "chat_emotes_from", build: Build::Model(chat_row), over: Over::Nothing },
+    // Show my Twitch chat (round PX-I): the same stage at the level the
+    // room allows.
+    SceneRow { key: "rule.twitch_chat", build: Build::Model(|m, _, i| battle::host_chat(m, i)), over: Over::Nothing },
+    // Targeting (round PX-K): the policy's choice of whom to attack.
+    SceneRow { key: "rule.policy", build: Build::Model(|m, _, i| battle::policy(m, i)), over: Over::Nothing },
 ];
 
 /// A whole screen's picture (16:9).
-const SCREEN: [f32; 2] = [400.0, 225.0];
+pub const SCREEN: [f32; 2] = [400.0, 225.0];
 
 /// A small Battle stage's whole screen (4:3, round PX-H): a screen of that
 /// shape, so that the player's own field, its gauge and power bar, the
 /// warning and the shocks take more of the picture.
 pub const STAGE: [f32; 2] = [400.0, 300.0];
-
-/// An On/Off tile's picture where it is the field (as the drawings were
-/// made for: a card's upright picture).
-const UPRIGHT: [f32; 2] = [340.0, 400.0];
 
 /// The field's framing in most tiles: the lanes most of the width, the
 /// receptors near the top.
@@ -117,78 +227,92 @@ const WITH_HUD: Framing = Framing::Field {
     hud: true,
 };
 
-/// Whether switch row `id` (its key) is drawn by a scene, and its
-/// picture's size.
-pub fn switch_picture(id: &str) -> Option<[f32; 2]> {
+/// The row the game draws by key `id` (a row's id: its key found by
+/// [`super::options_room::rule_key`]).
+fn row(id: &str) -> Option<&'static SceneRow> {
     let key = super::options_room::rule_key(id);
-    SWITCHES.iter().find(|(k, _)| *k == key).map(|(_, size)| *size)
+    ROWS.iter().find(|r| r.key == key)
 }
 
-/// The keys of the switches drawn by a scene (tests, the report).
+/// Whether switch row `id` (its key) is drawn by the game, and its
+/// picture's size (`super::options_cards_art`'s `Art::Scene`).
+pub fn switch_picture(id: &str) -> Option<[f32; 2]> {
+    super::options_cards_art::scene_size(id)
+}
+
+/// The keys of the switches the game draws (tests, the report).
 #[cfg(test)]
 pub fn switches() -> Vec<&'static str> {
-    SWITCHES.iter().map(|(k, _)| *k).collect()
+    super::options_cards_art::drawn().into_iter().filter(|k| switch_picture(k).is_some()).collect()
 }
 
 /// Switch row `id`'s side `on` (value 1 On, 0 Off) as its scene draws it,
 /// where it is drawn by one.
 pub fn switch(model: &OptionsModel, id: &str, on: bool) -> Option<Picture> {
     switch_picture(id)?;
-    // A match's Attacks (round PX-H): a stage with an attack on its way,
-    // or without any; the value is the rules', not the settings'.
-    if super::options_room::rule_key(id) == "rule.attacks" {
-        let (settings, scene) = super::options_battle::attacks(model, id, on);
-        return Some(StillPicture::scene(settings, scene, None));
-    }
-    // Play or watch (round PX-I): Watch its second value.
-    if super::options_room::rule_key(id) == "rule.intent" {
-        let (settings, scene) = super::options_battle::intent(model, id, on);
-        return Some(StillPicture::scene(settings, scene, None));
-    }
-    let mut settings = model.preview_settings_with(id, usize::from(on));
-    // Chatter names (round PX-M): Twitch chat in rooms' stage and chat,
-    // with names or without.
-    if id == "chat_names" {
-        let (settings, scene) = super::options_battle::chat_row(id, settings);
-        return Some(StillPicture::scene(settings, scene, None));
-    }
-    if super::options_room::rule_key(id) == "rule.boos" {
-        // A room's Boos (round PX-F): Boos' own scene under the match's
-        // ruleset, DDI at its Normal timing, never Practice, Boos the
-        // row's value.
-        settings.ruleset = crate::state::settings::DEFAULT_RULESET.into();
-        settings.ruleset_mode = ddi_engine::rules::presets::RulesetMode::AllStepMania;
-        settings.ddi = ddi_engine::rules::ddi::DdiOptions {
-            boos: on,
-            ..Default::default()
-        };
-    }
-    if id == "no_stretch" {
-        return Some(super::options_choosers::stretch_phrase(settings));
-    }
-    if super::options_versions::drawn(id) {
-        return super::options_versions::picture(id, usize::from(on), &settings);
-    }
+    picture(model, id, usize::from(on))
+}
+
+/// Row `id`'s picture for its value `i`: its scene in the settings that
+/// value gives and what is drawn over it, or its own picture.
+fn picture(model: &OptionsModel, id: &str, i: usize) -> Option<Picture> {
+    let row = row(id)?;
+    let (settings, scene) = match row.build {
+        Build::Picture(make) => return make(model, id, i),
+        Build::Staged(build) => staged(id, model.preview_settings_with(id, i), build),
+        Build::Model(build) => build(model, id, i),
+    };
     let volume = model.settings.volume;
-    let (settings, scene) = scene_of(id, settings)?;
-    // Assist clap and Mine sound: a strip under the play, the spectrum of
-    // what the tile plays (round PX-D).
-    if super::options_sounds::has_scenes(id) {
-        let strip = super::options_spectrum::strip(id, on, volume);
-        return Some(StillPicture::heard(settings, scene, strip));
-    }
-    // Receptor snap's closest frame marked; a stray press's ring round its
-    // receptor.
-    match &*super::options_room::rule_key(id) {
-        "receptor_snap" => Some(StillPicture::scene(settings, scene, Some(snap_mark()))),
-        "debug" => {
-            let over = on.then(|| debug_overlay(&scene, volume));
-            Some(StillPicture::scene(settings, scene, over))
+    Some(match row.over {
+        Over::Nothing => StillPicture::scene(settings, scene, None),
+        Over::Snap => StillPicture::scene(settings, scene, Some(snap_mark())),
+        Over::Debug => {
+            let over = (i == 1).then(|| debug_overlay(&scene, volume));
+            StillPicture::scene(settings, scene, over)
         }
-        "ddi.boos" | "rule.boos" => Some(pressed(settings, scene, 3)),
-        "danoni.excessive" => Some(pressed(settings, scene, 2)),
-        _ => Some(StillPicture::scene(settings, scene, None)),
+        // Assist clap and Mine sound: a strip under the play, the
+        // spectrum of what the tile plays (round PX-D).
+        Over::Heard => {
+            let strip = super::options_spectrum::strip(id, i == 1, volume);
+            StillPicture::heard(settings, scene, strip)
+        }
+        Over::StrayPress => pressed(settings, scene),
+    })
+}
+
+/// Row `id`'s scene for its value `i` and the settings it is played in,
+/// where it is a scene (the tests' and the report's).
+#[cfg(test)]
+pub fn scene_for(model: &OptionsModel, id: &str, i: usize) -> Option<(Settings, Scene)> {
+    match row(id)?.build {
+        Build::Picture(_) => None,
+        Build::Staged(build) => Some(staged(id, model.preview_settings_with(id, i), build)),
+        Build::Model(build) => Some(build(model, id, i)),
     }
+}
+
+/// A room's Boos' scene (`rule.boos`): Boos' own, in the settings value
+/// `i` gives with the match's ruleset and Boos On for its second value.
+fn room_boos(model: &OptionsModel, id: &str, i: usize) -> (Settings, Scene) {
+    let mut settings = model.preview_settings_with(id, i);
+    settings.ruleset = crate::state::settings::DEFAULT_RULESET.into();
+    settings.ruleset_mode = ddi_engine::rules::presets::RulesetMode::AllStepMania;
+    settings.ddi = ddi_engine::rules::ddi::DdiOptions {
+        boos: i == 1,
+        ..Default::default()
+    };
+    staged(id, settings, |_, _| boos_scene())
+}
+
+/// The chat's own rows' scene (Chatter names, Emotes from: round PX-M,
+/// [`battle::chat_row`]).
+fn chat_row(model: &OptionsModel, id: &str, i: usize) -> (Settings, Scene) {
+    battle::chat_row(id, model.preview_settings_with(id, i))
+}
+
+/// A More charts row's tile: a chart beside its version (round PX-G).
+fn version(model: &OptionsModel, id: &str, i: usize) -> Option<Picture> {
+    super::options_versions::picture(id, i, &model.preview_settings_with(id, i))
 }
 
 /// The part of the play's screen Debug overlay's tiles show (round
@@ -264,11 +388,11 @@ fn debug_overlay(scene: &Scene, volume: f32) -> DrawFn {
     })
 }
 
-/// `scene` in `settings`, its stray press on lane `lane` marked round
-/// that lane's receptor ([`press_mark`]): held in the still, and where
-/// its frames move, only round the press.
-fn pressed(settings: Settings, scene: Scene, lane: usize) -> Picture {
-    let (still, live) = press_mark(&scene, lane);
+/// `scene` in `settings`, its stray press (the one held down) marked
+/// round that lane's receptor ([`press_mark`]): held in the still, and
+/// where its frames move, only round the press.
+fn pressed(settings: Settings, scene: Scene) -> Picture {
+    let (still, live) = press_mark(&scene);
     let mut picture = StillPicture::scene(settings, scene, Some(still));
     if let Picture::Still(p) = &mut picture {
         p.over_live = Some(live);
@@ -276,208 +400,220 @@ fn pressed(settings: Settings, scene: Scene, lane: usize) -> Picture {
     picture
 }
 
-/// The scene row `id` shows for a choice that gives `settings`, and the
-/// settings it is played in (the notes alone: the player's Appearance,
-/// covers and simplifications, which would hide them, left out; Single
-/// read downwards, but where the row is about the direction).
-pub fn scene_of(id: &str, mut s: Settings) -> Option<(Settings, Scene)> {
-    super::options_choosers::plain_notes(&mut s);
+/// Row `id`'s scene staged in `s` by `build`: the notes alone (the
+/// player's Appearance, covers and simplifications, which would hide
+/// them, left out), on Single read downwards but where the row is about
+/// the direction, at a speed that reads at a tile's size; and the
+/// settings it is played in.
+fn staged(id: &str, mut s: Settings, build: fn(&mut Settings, Turn) -> Scene) -> (Settings, Scene) {
     let turn = s.transform.turn;
-    s.transform = Default::default();
-    s.style = "dance-single".into();
-    s.speed = 1.5;
+    scene_settings(&mut s, "dance-single", 1.5);
     if id != "reverse" {
         s.reverse = false;
     }
-    let scene = match &*super::options_room::rule_key(id) {
-        "reverse" => stream_scene(FIELD),
-        "scroll_action" => {
-            let mut sc = periodic(&[(0, 0), (B, 1), (2 * B, 2), (3 * B, 3)], 4 * B, B, FIELD);
-            sc.framing = Framing::Field {
-                lane: 0.23,
-                at: 0.5,
-                receptors: 0.1,
-                hud: false,
-            };
-            sc
-        }
-        "turn" => {
-            s.transform.turn = turn;
-            let pat: &[(i64, u8)] = &[(0, 0), (B / 2, 1), (B, 2), (3 * B / 2, 3), (2 * B, 0), (2 * B, 2)];
-            let mut sc = periodic(pat, 4 * B, B, FIELD);
-            // A hold in the right lane closes each phrase.
-            for k in 0..4 {
-                sc.notes.push(SceneNote {
-                    tick: B + k * 4 * B + 3 * B,
-                    lane: 3,
-                    kind: SceneKind::Hold(B / 2),
-                });
-            }
-            sc.notes.sort_by_key(|n| (n.tick, n.lane));
-            sc.presses = Scene::hit_all(&sc.notes, &[]);
-            sc.framing = Framing::Field {
-                lane: 0.22,
-                at: 0.5,
-                receptors: 0.1,
-                hud: false,
-            };
-            sc
-        }
-        "ddi.practice" => {
-            // At Normal's drain, so that the same misses empty it.
-            s.ddi.difficulty = Default::default();
-            practice_scene()
-        }
-        "ddi.boos" | "rule.boos" => boos_scene(),
-        "danoni.gauge" => {
-            s.ruleset_mode = ddi_engine::rules::presets::RulesetMode::AllDanoni;
-            gauge_scene()
-        }
-        "danoni.excessive" => {
-            s.ruleset_mode = ddi_engine::rules::presets::RulesetMode::AllDanoni;
-            // Faster, so that the note pressed too early is still clear of
-            // its receptor.
-            s.speed = 5.0;
-            excessive_scene()
-        }
-        "skin.NoteTimedCharge" => charge_scene(),
-        "skin.Onigiri" => onigiri_scene(),
-        "skin.ShockArrows" => mines_scene(),
-        "skin.Explosions" => {
-            let pat: &[(i64, u8)] = &[(0, 0), (0, 3), (B / 2, 1), (B, 2), (3 * B / 2, 1), (2 * B, 1), (2 * B, 2), (5 * B / 2, 3), (3 * B, 0)];
-            let mut sc = periodic(pat, 4 * B, B, FIELD);
-            // Just after the second copy's jump in the middle lanes.
-            sc.moment = B + 4 * B + 2 * B + 4;
-            sc
-        }
-        "skin.ReceptorFill" => {
-            let mut sc = periodic(&[(0, 1), (B, 2), (2 * B, 1), (3 * B, 2)], 4 * B, B, FIELD);
-            sc.framing = Framing::Field {
-                lane: 0.4,
-                at: 0.5,
-                receptors: 0.3,
-                hud: false,
-            };
-            sc.bpm = 100.0;
-            // The receptors clear, a note on its way to one.
-            sc.moment = B + 4 * B + B / 2;
-            sc
-        }
-        "skin.HitVariation" => {
-            // Every lane at once, again and again: each hit's bursts.
-            let pat: &[(i64, u8)] = &[(0, 0), (0, 1), (0, 2), (0, 3), (B, 1), (B, 2), (3 * B / 2, 0), (3 * B / 2, 3)];
-            let mut sc = periodic(pat, 2 * B, B, FIELD);
-            sc.bpm = 120.0;
-            // Two receptors close up: their bursts' rays.
-            sc.framing = Framing::Field {
-                lane: 0.42,
-                at: 0.5,
-                receptors: 0.5,
-                hud: false,
-            };
-            sc.moment = B + 2 * B + 2;
-            sc
-        }
-        "field_place" => {
-            // The band's darkness and the background's light enough to
-            // see it by (the maintainer's note: a mock background, a
-            // darker field).
-            s.field_filter = s.field_filter.max(0.8);
-            s.bg_brightness = s.bg_brightness.max(0.8);
-            stream_scene(Framing::Screen)
-        }
-        // Debug overlay (round PX-I): Field position's play screen, its
-        // lower left corner where the web's overlay stands; both sides the
-        // same picture, the overlay drawn over On's.
-        "debug" => {
-            s.field_filter = s.field_filter.max(0.8);
-            s.bg_brightness = s.bg_brightness.max(0.8);
-            let mut sc = stream_scene(Framing::Screen);
-            sc.part = Some(DEBUG_PART);
-            sc
-        }
-        "ghost" => {
-            let mut sc = stream_scene(Framing::Field {
-                lane: 0.12,
-                at: 0.32,
-                receptors: 0.2,
-                hud: true,
-            });
-            // The best: the same with two presses a little late.
-            let mut best = sc.presses.clone();
-            for p in best.iter_mut().filter(|p| p.tick >= sc.from).step_by(5).take(3) {
-                p.late = 0.07;
-            }
-            // Its line where the choice shows it (Off: the score alone).
-            sc.ghost = s.ghost.then_some(best);
-            sc.moment = sc.from + 3 * B + B / 2;
-            sc
-        }
-        "lyrics" => {
-            let mut sc = stream_scene(Framing::Screen);
-            s.bg_brightness = s.bg_brightness.max(0.6);
-            // Its line where the choice shows lyrics (Off: the play alone).
-            sc.lyric = s
-                .lyrics
-                .then(|| String::from(ddi_l10n::msg::options::scene_lyric()));
-            sc.moment = sc.from + 2 * B;
-            sc
-        }
-        "show_deltas" => deltas_scene(),
-        "receptor_snap" => {
-            s.speed = 8.0;
-            snap_scene()
-        }
-        "assist_clap" => {
-            let pat: &[(i64, u8)] = &[(0, 0), (B, 1), (B, 2), (2 * B, 3), (3 * B, 0), (3 * B, 3)];
-            let mut sc = periodic(pat, 4 * B, B, WITH_HUD);
-            sc.moment = sc.from + 2 * B + 6;
-            // At the sample song's tempo: heard over its music.
-            sc.bpm = super::options_sounds::SAMPLE_BPM;
-            sc
-        }
-        "mine_sound" => {
-            let mut sc = mine_sound_scene();
-            sc.bpm = super::options_sounds::SAMPLE_BPM;
-            sc
-        }
-        "dancing_hand" => {
-            let on = s.dancing_hand_for("dance-single");
-            return Some(hand_screen(s, on.then_some(SceneHand::Frame)));
-        }
-        // The backgrounds' rows (round PX-C): the play's screen over what
-        // its backdrop shows under the choice.
-        "video" => {
-            let movies = s.video != crate::state::settings::VideoMode::Off;
-            return Some(backdrop_screen(s, if movies { SceneBackdrop::Movie } else { SceneBackdrop::Song }));
-        }
-        "random_movies" => {
-            // A song of no background changes: one of the movies where
-            // they are on and movies play, its own picture else.
-            let movies = s.random_movies && s.video != crate::state::settings::VideoMode::Off;
-            return Some(backdrop_screen(s, if movies { SceneBackdrop::Movie } else { SceneBackdrop::Song }));
-        }
-        "generated_over_pictures" => {
-            // The sky never covers a song's picture (round SK).
-            let over = s.generated_over_pictures && !s.generated_background.look().as_picture();
-            return Some(backdrop_screen(s, if over { SceneBackdrop::Generated } else { SceneBackdrop::Song }));
-        }
-        "dancing_hand_multiplayer" => {
-            // A stage: the field in the middle, four opponents beside it;
-            // the hand where the player has it in a stage.
-            s.field_place = Default::default();
-            let on = s.dancing_hand_in("dance-single", true);
-            let filter = s.field_filter;
-            let (mut s, mut sc) = hand_screen(s, on.then_some(SceneHand::BehindField));
-            // The hand behind the field seen through the player's own
-            // filter, as a stage shows it, on both sides.
-            s.field_filter = filter;
-            sc.opponents = 4;
-            return Some((s, sc));
-        }
-        _ => return None,
+    let scene = build(&mut s, turn);
+    (s, scene)
+}
+
+/// What every scene is played in: `s` with the notes alone (the player's
+/// Appearance, covers and simplifications, which would hide them, left
+/// out) and no transform, on `layout` at `speed`.
+pub(super) fn scene_settings(s: &mut Settings, layout: &str, speed: f64) {
+    super::options_choosers::plain_notes(s);
+    s.transform = Default::default();
+    s.style = layout.into();
+    s.speed = speed;
+}
+
+/// The scene row `id` shows for a choice that gives `settings`, and the
+/// settings it is played in ([`staged`]); `None` for a row whose scene is
+/// not made from the settings alone.
+pub fn scene_of(id: &str, s: Settings) -> Option<(Settings, Scene)> {
+    match row(id)?.build {
+        Build::Staged(build) => Some(staged(id, s, build)),
+        _ => None,
+    }
+}
+
+/// Scroll action: quarter notes stepping across the lanes.
+fn scroll_scene() -> Scene {
+    let mut sc = periodic(&[(0, 0), (B, 1), (2 * B, 2), (3 * B, 3)], 4 * B, B, FIELD);
+    sc.framing = Framing::Field {
+        lane: 0.23,
+        at: 0.5,
+        receptors: 0.1,
+        hud: false,
     };
-    Some((s, scene))
+    sc
+}
+
+/// Turn: a staircase, a jump and a hold, in the turn chosen.
+fn turn_scene(s: &mut Settings, turn: Turn) -> Scene {
+    s.transform.turn = turn;
+    let pat: &[(i64, u8)] = &[(0, 0), (B / 2, 1), (B, 2), (3 * B / 2, 3), (2 * B, 0), (2 * B, 2)];
+    let mut sc = periodic(pat, 4 * B, B, FIELD);
+    // A hold in the right lane closes each phrase.
+    for k in 0..4 {
+        sc.notes.push(SceneNote {
+            tick: B + k * 4 * B + 3 * B,
+            lane: 3,
+            kind: SceneKind::Hold(B / 2),
+        });
+    }
+    sc.notes.sort_by_key(|n| (n.tick, n.lane));
+    sc.presses = Scene::hit_all(&sc.notes, &[]);
+    sc.framing = Framing::Field {
+        lane: 0.22,
+        at: 0.5,
+        receptors: 0.1,
+        hud: false,
+    };
+    sc
+}
+
+/// Explosions: jumps and taps hit.
+fn explosions_scene() -> Scene {
+    let pat: &[(i64, u8)] = &[(0, 0), (0, 3), (B / 2, 1), (B, 2), (3 * B / 2, 1), (2 * B, 1), (2 * B, 2), (5 * B / 2, 3), (3 * B, 0)];
+    let mut sc = periodic(pat, 4 * B, B, FIELD);
+    // Just after the second copy's jump in the middle lanes.
+    sc.moment = B + 4 * B + 2 * B + 4;
+    sc
+}
+
+/// Receptor interior: notes reaching two receptors, close up.
+fn receptor_fill_scene() -> Scene {
+    let mut sc = periodic(&[(0, 1), (B, 2), (2 * B, 1), (3 * B, 2)], 4 * B, B, FIELD);
+    sc.framing = Framing::Field {
+        lane: 0.4,
+        at: 0.5,
+        receptors: 0.3,
+        hud: false,
+    };
+    sc.bpm = 100.0;
+    // The receptors clear, a note on its way to one.
+    sc.moment = B + 4 * B + B / 2;
+    sc
+}
+
+/// Vary bursts: every lane at once, again and again: each hit's bursts.
+fn hit_variation_scene() -> Scene {
+    let pat: &[(i64, u8)] = &[(0, 0), (0, 1), (0, 2), (0, 3), (B, 1), (B, 2), (3 * B / 2, 0), (3 * B / 2, 3)];
+    let mut sc = periodic(pat, 2 * B, B, FIELD);
+    sc.bpm = 120.0;
+    // Two receptors close up: their bursts' rays.
+    sc.framing = Framing::Field {
+        lane: 0.42,
+        at: 0.5,
+        receptors: 0.5,
+        hud: false,
+    };
+    sc.moment = B + 2 * B + 2;
+    sc
+}
+
+/// Field position: the whole screen, the band's darkness and the
+/// background's light enough to see it by (the maintainer's note: a mock
+/// background, a darker field).
+fn field_place_scene(s: &mut Settings, _: Turn) -> Scene {
+    s.field_filter = s.field_filter.max(0.8);
+    s.bg_brightness = s.bg_brightness.max(0.8);
+    stream_scene(Framing::Screen)
+}
+
+/// Debug overlay (round PX-I): Field position's play screen, its lower
+/// left corner where the web's overlay stands; both sides the same
+/// picture, the overlay drawn over On's.
+fn debug_scene(s: &mut Settings, _: Turn) -> Scene {
+    s.field_filter = s.field_filter.max(0.8);
+    s.bg_brightness = s.bg_brightness.max(0.8);
+    let mut sc = stream_scene(Framing::Screen);
+    sc.part = Some(DEBUG_PART);
+    sc
+}
+
+/// Ghost of your best: a stream hit better than the best.
+fn ghost_scene(s: &mut Settings, _: Turn) -> Scene {
+    let mut sc = stream_scene(Framing::Field {
+        lane: 0.12,
+        at: 0.32,
+        receptors: 0.2,
+        hud: true,
+    });
+    // The best: the same with two presses a little late.
+    let mut best = sc.presses.clone();
+    for p in best.iter_mut().filter(|p| p.tick >= sc.from).step_by(5).take(3) {
+        p.late = 0.07;
+    }
+    // Its line where the choice shows it (Off: the score alone).
+    sc.ghost = s.ghost.then_some(best);
+    sc.moment = sc.from + 3 * B + B / 2;
+    sc
+}
+
+/// Lyrics: a stream and a line of lyrics.
+fn lyrics_scene(s: &mut Settings, _: Turn) -> Scene {
+    let mut sc = stream_scene(Framing::Screen);
+    s.bg_brightness = s.bg_brightness.max(0.6);
+    // Its line where the choice shows lyrics (Off: the play alone).
+    sc.lyric = s
+        .lyrics
+        .then(|| String::from(ddi_l10n::msg::options::scene_lyric()));
+    sc.moment = sc.from + 2 * B;
+    sc
+}
+
+/// Assist clap: rows hit on the beat.
+fn clap_scene() -> Scene {
+    let pat: &[(i64, u8)] = &[(0, 0), (B, 1), (B, 2), (2 * B, 3), (3 * B, 0), (3 * B, 3)];
+    let mut sc = periodic(pat, 4 * B, B, WITH_HUD);
+    sc.moment = sc.from + 2 * B + 6;
+    // At the sample song's tempo: heard over its music.
+    sc.bpm = super::options_sounds::SAMPLE_BPM;
+    sc
+}
+
+/// Dancing hand (round PX-C): the hand in its frame where it is on.
+fn hand_scene(s: &mut Settings, _: Turn) -> Scene {
+    let on = s.dancing_hand_for("dance-single");
+    let (settings, scene) = hand_screen(s.clone(), on.then_some(SceneHand::Frame));
+    *s = settings;
+    scene
+}
+
+/// Dancing hand in Battle: a stage, the field in the middle, four
+/// opponents beside it; the hand where the player has it in a stage.
+fn hand_in_battle_scene(s: &mut Settings, _: Turn) -> Scene {
+    s.field_place = Default::default();
+    let on = s.dancing_hand_in("dance-single", true);
+    let filter = s.field_filter;
+    let (mut settings, mut sc) = hand_screen(s.clone(), on.then_some(SceneHand::BehindField));
+    // The hand behind the field seen through the player's own filter, as
+    // a stage shows it, on both sides.
+    settings.field_filter = filter;
+    sc.opponents = 4;
+    *s = settings;
+    sc
+}
+
+/// Background movies: a movie where they play, the song's picture else.
+fn video_scene(s: &mut Settings, _: Turn) -> Scene {
+    let movies = s.video != crate::state::settings::VideoMode::Off;
+    backdrop_screen(s, if movies { SceneBackdrop::Movie } else { SceneBackdrop::Song })
+}
+
+/// Random movies: a song of no background changes, one of the movies
+/// where they are on and movies play, its own picture else.
+fn random_movies_scene(s: &mut Settings, _: Turn) -> Scene {
+    let movies = s.random_movies && s.video != crate::state::settings::VideoMode::Off;
+    backdrop_screen(s, if movies { SceneBackdrop::Movie } else { SceneBackdrop::Song })
+}
+
+/// Over song backgrounds: the generated background over the song's
+/// picture where it goes over it; the sky never covers a song's picture
+/// (round SK).
+fn over_pictures_scene(s: &mut Settings, _: Turn) -> Scene {
+    let over = s.generated_over_pictures && !s.generated_background.look().as_picture();
+    backdrop_screen(s, if over { SceneBackdrop::Generated } else { SceneBackdrop::Song })
 }
 
 /// The whole play screen in `s` over the mock background (as Field
@@ -485,10 +621,7 @@ pub fn scene_of(id: &str, mut s: Settings) -> Option<(Settings, Scene)> {
 /// `hand` says (round PX-C); the still on a jump, both fingers down.
 /// Field + hand layout's tiles and the frame's dials draw it too.
 pub fn hand_screen(mut s: Settings, hand: Option<SceneHand>) -> (Settings, Scene) {
-    super::options_choosers::plain_notes(&mut s);
-    s.transform = Default::default();
-    s.style = "dance-single".into();
-    s.speed = 1.5;
+    scene_settings(&mut s, "dance-single", 1.5);
     s.reverse = false;
     s.field_filter = s.field_filter.max(0.8);
     s.bg_brightness = s.bg_brightness.max(0.8);
@@ -502,13 +635,13 @@ pub fn hand_screen(mut s: Settings, hand: Option<SceneHand>) -> (Settings, Scene
 /// A background row's tile (round PX-C): the play's screen, the field
 /// where the player puts it, over `backdrop` (a bundled song's picture,
 /// the generated background over it, a movie), the stream hit on time.
-fn backdrop_screen(mut s: Settings, backdrop: SceneBackdrop) -> (Settings, Scene) {
+fn backdrop_screen(s: &mut Settings, backdrop: SceneBackdrop) -> Scene {
     // The background seen as a play shows it, a little brighter than
     // dimmed to the faintest.
     s.bg_brightness = s.bg_brightness.max(0.6);
     let mut sc = stream_scene(Framing::Screen);
     sc.backdrop = backdrop;
-    (s, sc)
+    sc
 }
 
 /// Field + hand layout's tile, a hand frame's dial: [`hand_screen`] with
@@ -758,7 +891,8 @@ fn snap_mark() -> DrawFn {
 }
 
 /// A stray press's mark (round PX-F; a key over the receptor in round
-/// PX-E): a ring round the receptor of lane `lane`, in the theme's gold
+/// PX-E): a ring round the receptor of the scene's stray press (its one
+/// press held down, [`stray`]), in the theme's gold
 /// (the skin's own pressed look, Infinito's a tenth smaller for a 60th
 /// of a second, does not read in a still, nor is there a held look to
 /// keep). The still's held; the live one's, on the chooser's clock as
@@ -767,7 +901,9 @@ fn snap_mark() -> DrawFn {
 /// and fading over [`PRESS_FADE`], and is gone until the loop's next
 /// press. Nothing between the receptors and the life gauge. For
 /// [`WITH_HUD`]'s field, at any size.
-fn press_mark(scene: &Scene, lane: usize) -> (DrawFn, MovingFn) {
+fn press_mark(scene: &Scene) -> (DrawFn, MovingFn) {
+    let stray = stray(scene);
+    let lane = stray.map_or(0, |p| usize::from(p.lane));
     let draw = move |env: &super::Env, [w, h]: [f32; 2], after: Option<f32>| {
         let Some(after) = after else {
             return super::frame("PressMark", Vec::new());
@@ -788,17 +924,19 @@ fn press_mark(scene: &Scene, lane: usize) -> (DrawFn, MovingFn) {
         super::frame("PressMark", vec![ring])
     };
     let still: DrawFn = std::rc::Rc::new(move |env, size, _cx| draw(env, size, Some(0.0)));
-    let press = scene
-        .presses
-        .iter()
-        .find(|p| p.lane as usize == lane && p.hold > 0)
-        .map(|p| (p.tick - scene.from) as f64 / B as f64 * 60.0 / scene.bpm);
+    let press = stray.map(|p| (p.tick - scene.from) as f64 / B as f64 * 60.0 / scene.bpm);
     let scene = scene.clone();
     let live: MovingFn = std::rc::Rc::new(move |env, size, clock, _cx| {
         let after = press.and_then(|press| press_state(scene.looped(clock) - press, scene.seconds()));
         draw(env, size, after)
     });
     (still, live)
+}
+
+/// A scene's stray press: its one press held down ([`STRAY_HELD`]; its
+/// hits' presses are taps).
+fn stray(scene: &Scene) -> Option<ScenePress> {
+    scene.presses.iter().find(|p| p.hold > 0).copied()
 }
 
 /// Seconds a stray press's ring is held.
@@ -817,7 +955,8 @@ fn press_state(since: f64, loop_s: f64) -> Option<f32> {
     }
 }
 
-/// The mine sound: mines between taps, one stepped on.
+/// The mine sound: mines between taps, one stepped on, at the sample
+/// song's tempo (heard over its music).
 fn mine_sound_scene() -> Scene {
     let mut sc = periodic(&[(0, 0), (B, 3), (2 * B, 1), (3 * B, 2)], 4 * B, B, WITH_HUD);
     let mines: Vec<SceneNote> = (0..4)
@@ -835,6 +974,7 @@ fn mine_sound_scene() -> Scene {
     sc.notes.extend(mines);
     sc.notes.sort_by_key(|n| (n.tick, n.lane));
     sc.moment = stepped + 6;
+    sc.bpm = super::options_sounds::SAMPLE_BPM;
     sc
 }
 
@@ -885,37 +1025,11 @@ pub fn scene_sounds(id: &str, settings: Settings) -> Vec<f64> {
 }
 
 /// The tiles of an Explained row drawn by its scene (Scroll action, Turn,
-/// Dancing☆Onigiri's Gauge and Excessive): the scene each value's settings
-/// give, those `wanted`.
+/// Dancing☆Onigiri's Gauge and Excessive, When life runs out, the chat's
+/// and Targeting's stages): the scene each value gives ([`ROWS`]), those
+/// `wanted`.
 pub fn explained(model: &OptionsModel, id: &str, n: usize, wanted: impl Fn(usize) -> bool) -> Vec<Option<Picture>> {
-    let at = model.previewer();
-    (0..n)
-        .map(|i| {
-            if !wanted(i) {
-                return None;
-            }
-            // When life runs out (round PX-H): its value is the rules'.
-            let (s, scene) = match &*super::options_room::rule_key(id) {
-                "rule.easiest" => super::options_battle::life_out(model, id, i),
-                "twitch_chat" => super::options_battle::chat(at(id, i)),
-                // Emotes from (round PX-M): the same stage, the chat's
-                // emotes Twitch's alone or the others' too.
-                "chat_emotes_from" => super::options_battle::chat_row(id, at(id, i)),
-                // Show my Twitch chat (round PX-I): the same stage at the
-                // level the room allows.
-                "rule.twitch_chat" => super::options_battle::host_chat(model, i),
-                // Targeting (round PX-K): the policy's choice of whom to
-                // attack.
-                "rule.policy" => super::options_battle::policy(model, i),
-                _ => scene_of(id, at(id, i))?,
-            };
-            // Excessive's early press's ring round its receptor.
-            Some(match super::options_room::rule_key(id) == "danoni.excessive" {
-                true => pressed(s, scene, 2),
-                false => StillPicture::scene(s, scene, None),
-            })
-        })
-        .collect()
+    (0..n).map(|i| if wanted(i) { picture(model, id, i) } else { None }).collect()
 }
 
 /// Field position's tile for the settings `s` give: the whole screen.
@@ -958,14 +1072,7 @@ mod tests {
     /// Row `id`'s scene for its value `i` played as the field preview
     /// plays it: its rules from the settings that value gives.
     fn play(m: &OptionsModel, id: &str, i: usize) -> ScenePlay {
-        let (s, scene) = match &*super::super::options_room::rule_key(id) {
-            "rule.attacks" => super::super::options_battle::attacks(m, id, i == 1),
-            "rule.intent" => super::super::options_battle::intent(m, id, i == 1),
-            "rule.easiest" => super::super::options_battle::life_out(m, id, i),
-            "rule.policy" => super::super::options_battle::policy(m, i),
-            "chat_names" => super::super::options_battle::chat_row(id, m.preview_settings_with(id, i)),
-            _ => scene_of(id, m.preview_settings_with(id, i)).expect("a scene"),
-        };
+        let (s, scene) = scene_for(m, id, i).expect("a scene");
         let layout = scene.layout.clone().unwrap_or_else(|| s.style.clone());
         let chart = ddi_engine::demo::song(&layout, 150.0).unwrap().charts.remove(0);
         let rules = s.ruleset_for(&chart).key();
@@ -1233,7 +1340,91 @@ mod tests {
         for id in switches() {
             let art = super::super::options_cards_art::switch(id, true).expect(id);
             assert!(!art.line(true).is_empty() && !art.line(false).is_empty(), "{id}");
-            assert!(art.draw.is_none(), "{id}");
+            assert!(matches!(art.art, super::super::options_cards_art::Art::Scene(_)), "{id}");
+            assert!(row(id).is_some(), "{id}");
         }
     }
+
+    /// What a picture of a row is, as a text: its settings, its scene or
+    /// phrase, and whether something is drawn over it (pinned below).
+    fn described(p: Option<Picture>) -> String {
+        match p {
+            Some(Picture::Still(p)) => format!(
+                "{:?}|{:?}|{:?}|{}|{}|{}|{}|{}\n",
+                p.settings,
+                p.scene,
+                p.phrase,
+                p.over.is_some(),
+                p.over_live.is_some(),
+                p.generated,
+                p.moves,
+                p.beside.map_or(String::new(), |b| described(Some(Picture::Still(b)))),
+            ),
+            Some(_) => "another picture\n".into(),
+            None => "none\n".into(),
+        }
+    }
+
+    /// Every picture the scene-drawn rows make (each switch's two sides,
+    /// each Explained row's every value, Field position's), as a text.
+    fn every_picture() -> String {
+        let m = model(Settings::default());
+        let danoni = model(Settings {
+            ruleset_mode: ddi_engine::rules::presets::RulesetMode::AllDanoni,
+            ..Settings::default()
+        });
+        let mut out = String::new();
+        for id in [
+            "reverse", "ddi.practice", "ddi.boos", "skin.NoteTimedCharge", "skin.Onigiri", "skin.ShockArrows",
+            "skin.Explosions", "skin.ReceptorFill", "skin.HitVariation", "ghost", "lyrics", "show_deltas",
+            "host.boos", "receptor_snap", "assist_clap", "mine_sound", "no_stretch", "dancing_hand",
+            "dancing_hand_multiplayer", "random_movies", "generated_over_pictures", "simplify_onigiri",
+            "convert_pump_single", "convert_five_keys", "host.attacks", "rule.intent", "debug", "chat_names",
+            "danoni.excessive",
+        ] {
+            for on in [false, true] {
+                out += &format!("{id} {on}: ");
+                out += &described(switch(&m, id, on));
+            }
+        }
+        for (m, id, n) in [
+            (&m, "turn", 5),
+            (&m, "scroll_action", 4),
+            (&m, "twitch_chat", 3),
+            (&m, "chat_emotes_from", 2),
+            (&m, "host.easiest", 2),
+            (&m, "host.twitch_chat", 3),
+            (&m, "host.policy", 3),
+            (&m, "video", 3),
+            (&danoni, "danoni.gauge", 5),
+            (&danoni, "danoni.excessive", 3),
+        ] {
+            for (i, p) in explained(m, id, n, |_| true).into_iter().enumerate() {
+                out += &format!("{id} {i}: ");
+                out += &described(p);
+            }
+        }
+        for i in 0..3 {
+            out += &format!("field_place {i}: ");
+            out += &described(Some(field_place(m.preview_settings_with("field_place", i))));
+        }
+        out
+    }
+
+    /// The scene-drawn rows' pictures as they were made before their
+    /// table (2026-12-08): each row's settings and scene the same.
+    #[test]
+    fn every_scene_row_draws_what_it_drew() {
+        use std::hash::{Hash, Hasher};
+        let text = crate::testing::rounded(&every_picture());
+        let mut h = std::collections::hash_map::DefaultHasher::new();
+        text.hash(&mut h);
+        if let Some(path) = std::env::var_os("DDI_PIN_TEXT") {
+            std::fs::write(path, &text).unwrap();
+        }
+        assert_eq!(h.finish(), PIN, "{} bytes", text.len());
+    }
+
+    /// [`every_scene_row_draws_what_it_drew`]'s hash.
+    const PIN: u64 = 1096086069513518706;
 }

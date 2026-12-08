@@ -430,7 +430,7 @@ fn switch_spec(model: &OptionsModel, id: &str, rows: &[OptionDef], make: Make) -
 /// An On/Off tile's picture: two side by side as large as the room
 /// allows, upright as a card's picture is (the drawings are made for that
 /// shape).
-const SWITCH_PICTURE: [f32; 2] = [340.0, 400.0];
+pub(super) const SWITCH_PICTURE: [f32; 2] = [340.0, 400.0];
 
 /// Row `id`'s chooser from `rows` (those it reads; [`spec`]), with the
 /// tiles `make` says.

@@ -191,7 +191,9 @@ impl Default for Pictures {
 /// card where its Off is the thing absent (the On/Off chooser's Off tile
 /// is the same, `options_cards_art::side`).
 fn switch_art(art: super::super::options_cards_art::SwitchArt, on: bool) -> Option<Art> {
-    let f = art.draw?;
+    let super::super::options_cards_art::Art::Drawing(f) = art.art else {
+        return None;
+    };
     let draw: DrawFn = Rc::new(move |env, size, cx| f(env, size, on || !art.sides, cx));
     Some(Art::Drawn {
         draw,

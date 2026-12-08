@@ -23,7 +23,10 @@ use ddi_l10n::msg::options as m;
 use super::Env;
 use super::chooser::DrawFn;
 use super::frame;
+use super::options_choosers::SWITCH_PICTURE as UPRIGHT;
+use super::options_scenes::{SCREEN, STAGE};
 use super::options_switch_art as more;
+use super::options_versions::PICTURE as VERSIONS;
 use crate::look::{call, quad};
 use crate::screen::Cx;
 
@@ -34,12 +37,20 @@ pub type Draw = fn(&Env, [f32; 2], bool, &mut Cx) -> Actor;
 /// A line under a switch's tile.
 type Line = fn() -> ddi_l10n::UiText;
 
+/// What draws a switch's tiles and its card.
+#[derive(Clone, Copy)]
+pub enum Art {
+    /// A drawing of the 2D pass.
+    Drawing(Draw),
+    /// A picture the game draws (round PX-A), this big: its scene or its
+    /// phrase, as `super::options_scenes`' table says.
+    Scene([f32; 2]),
+}
+
 /// A switch's drawing.
 #[derive(Clone, Copy)]
 pub struct SwitchArt {
-    /// `None`: its tiles and its card are a scene the game draws
-    /// (`super::options_scenes`, round PX-A).
-    pub draw: Option<Draw>,
+    pub art: Art,
     /// Off is a thing of its own, drawn as itself; else Off is the On
     /// picture faded and struck through.
     pub sides: bool,
@@ -58,44 +69,45 @@ impl SwitchArt {
 /// The switches drawn, by their key ([`super::options_room::rule_key`]:
 /// a row's id, a room's rule and When you host's by `rule.` and their key,
 /// `room.boos` and `host.boos` Boos; a skin's parameter by `skin.` and its
-/// name): the drawing, whether Off is drawn as a thing of its own, and the
-/// lines under Off's tile and On's.
+/// name): the drawing (or the picture the game draws, its size), whether
+/// Off is drawn as a thing of its own, and the lines under Off's tile and
+/// On's.
 #[rustfmt::skip]
-const SWITCHES: &[(&str, Option<Draw>, bool, Line, Line)] = &[
-    ("dancing_hand", None, false, m::side_dancing_hand_off, m::side_dancing_hand_on),
-    ("lyrics", None, false, m::side_lyrics_off, m::side_lyrics_on),
-    ("ghost", None, false, m::side_ghost_off, m::side_ghost_on),
-    ("reverse", None, true, m::side_reverse_off, m::side_reverse_on),
-    ("ddi.practice", None, false, m::side_practice_off, m::side_practice_on),
-    ("assist_clap", None, false, m::side_clap_off, m::side_clap_on),
-    ("usage_stats", Some(statistics), true, m::side_usage_stats_off, m::side_usage_stats_on),
-    ("error_reports", Some(error_report), false, m::side_error_reports_off, m::side_error_reports_on),
-    ("show_advanced", Some(more::level), true, m::side_show_advanced_off, m::side_show_advanced_on),
-    ("ddi.boos", None, false, m::side_boos_off, m::side_boos_on),
-    ("rule.boos", None, false, m::side_boos_off, m::side_boos_on),
-    ("rule.attacks", None, false, m::side_attacks_off, m::side_attacks_on),
-    ("rule.mid_match", Some(more::mid_match), true, m::side_mid_match_off, m::side_mid_match_on),
-    ("rule.intent", None, true, m::side_intent_off, m::side_intent_on),
-    ("show_deltas", None, false, m::side_deltas_off, m::side_deltas_on),
-    ("receptor_snap", None, false, m::side_snap_off, m::side_snap_on),
-    ("random_movies", None, false, m::side_movies_off, m::side_movies_on),
-    ("generated_over_pictures", None, false, m::side_over_pictures_off, m::side_over_pictures_on),
-    ("mine_sound", None, false, m::side_mine_sound_off, m::side_mine_sound_on),
-    ("fast_pad_poll", Some(more::fast_poll), true, m::side_fast_poll_off, m::side_fast_poll_on),
-    ("convert_pump_single", None, false, m::side_pump_on_five_off, m::side_pump_on_five_on),
-    ("convert_five_keys", None, false, m::side_five_on_pump_off, m::side_five_on_pump_on),
-    ("simplify_onigiri", None, false, m::side_without_onigiri_off, m::side_without_onigiri_on),
-    ("no_stretch", None, false, m::side_no_stretch_off, m::side_no_stretch_on),
-    ("dancing_hand_multiplayer", None, false, m::side_hand_in_battle_off, m::side_hand_in_battle_on),
-    ("chat_names", None, false, m::side_chat_names_off, m::side_chat_names_on),
-    ("debug", None, false, m::side_debug_off, m::side_debug_on),
-    ("announcer.tag.profanity", Some(more::profanity), false, m::side_profanity_off, m::side_profanity_on),
-    ("skin.NoteTimedCharge", None, false, m::side_charge_off, m::side_charge_on),
-    ("skin.Onigiri", None, false, m::side_onigiri_off, m::side_onigiri_on),
-    ("skin.ShockArrows", None, false, m::side_shock_arrows_off, m::side_shock_arrows_on),
-    ("skin.Explosions", None, false, m::side_explosions_off, m::side_explosions_on),
-    ("skin.ReceptorFill", None, false, m::side_receptor_fill_off, m::side_receptor_fill_on),
-    ("skin.HitVariation", None, false, m::side_hit_variation_off, m::side_hit_variation_on),
+const SWITCHES: &[(&str, Art, bool, Line, Line)] = &[
+    ("dancing_hand", Art::Scene(SCREEN), false, m::side_dancing_hand_off, m::side_dancing_hand_on),
+    ("lyrics", Art::Scene([400.0, 225.0]), false, m::side_lyrics_off, m::side_lyrics_on),
+    ("ghost", Art::Scene([420.0, 300.0]), false, m::side_ghost_off, m::side_ghost_on),
+    ("reverse", Art::Scene(UPRIGHT), true, m::side_reverse_off, m::side_reverse_on),
+    ("ddi.practice", Art::Scene(UPRIGHT), false, m::side_practice_off, m::side_practice_on),
+    ("assist_clap", Art::Scene(UPRIGHT), false, m::side_clap_off, m::side_clap_on),
+    ("usage_stats", Art::Drawing(statistics), true, m::side_usage_stats_off, m::side_usage_stats_on),
+    ("error_reports", Art::Drawing(error_report), false, m::side_error_reports_off, m::side_error_reports_on),
+    ("show_advanced", Art::Drawing(more::level), true, m::side_show_advanced_off, m::side_show_advanced_on),
+    ("ddi.boos", Art::Scene(UPRIGHT), false, m::side_boos_off, m::side_boos_on),
+    ("rule.boos", Art::Scene(UPRIGHT), false, m::side_boos_off, m::side_boos_on),
+    ("rule.attacks", Art::Scene(STAGE), false, m::side_attacks_off, m::side_attacks_on),
+    ("rule.mid_match", Art::Drawing(more::mid_match), true, m::side_mid_match_off, m::side_mid_match_on),
+    ("rule.intent", Art::Scene(STAGE), true, m::side_intent_off, m::side_intent_on),
+    ("show_deltas", Art::Scene(UPRIGHT), false, m::side_deltas_off, m::side_deltas_on),
+    ("receptor_snap", Art::Scene([480.0, 220.0]), false, m::side_snap_off, m::side_snap_on),
+    ("random_movies", Art::Scene(SCREEN), false, m::side_movies_off, m::side_movies_on),
+    ("generated_over_pictures", Art::Scene(SCREEN), false, m::side_over_pictures_off, m::side_over_pictures_on),
+    ("mine_sound", Art::Scene(UPRIGHT), false, m::side_mine_sound_off, m::side_mine_sound_on),
+    ("fast_pad_poll", Art::Drawing(more::fast_poll), true, m::side_fast_poll_off, m::side_fast_poll_on),
+    ("convert_pump_single", Art::Scene(VERSIONS), false, m::side_pump_on_five_off, m::side_pump_on_five_on),
+    ("convert_five_keys", Art::Scene(VERSIONS), false, m::side_five_on_pump_off, m::side_five_on_pump_on),
+    ("simplify_onigiri", Art::Scene(VERSIONS), false, m::side_without_onigiri_off, m::side_without_onigiri_on),
+    ("no_stretch", Art::Scene([400.0, 360.0]), false, m::side_no_stretch_off, m::side_no_stretch_on),
+    ("dancing_hand_multiplayer", Art::Scene(SCREEN), false, m::side_hand_in_battle_off, m::side_hand_in_battle_on),
+    ("chat_names", Art::Scene(SCREEN), false, m::side_chat_names_off, m::side_chat_names_on),
+    ("debug", Art::Scene(SCREEN), false, m::side_debug_off, m::side_debug_on),
+    ("announcer.tag.profanity", Art::Drawing(more::profanity), false, m::side_profanity_off, m::side_profanity_on),
+    ("skin.NoteTimedCharge", Art::Scene(UPRIGHT), false, m::side_charge_off, m::side_charge_on),
+    ("skin.Onigiri", Art::Scene(UPRIGHT), false, m::side_onigiri_off, m::side_onigiri_on),
+    ("skin.ShockArrows", Art::Scene(UPRIGHT), false, m::side_shock_arrows_off, m::side_shock_arrows_on),
+    ("skin.Explosions", Art::Scene(UPRIGHT), false, m::side_explosions_off, m::side_explosions_on),
+    ("skin.ReceptorFill", Art::Scene([360.0, 300.0]), false, m::side_receptor_fill_off, m::side_receptor_fill_on),
+    ("skin.HitVariation", Art::Scene([360.0, 300.0]), false, m::side_hit_variation_off, m::side_hit_variation_on),
 ];
 
 /// The drawing of switch row `id`, where it has one. `bundled_skin`: the
@@ -105,15 +117,27 @@ pub fn switch(id: &str, bundled_skin: bool) -> Option<SwitchArt> {
     if id.starts_with("skin.") && !bundled_skin {
         return None;
     }
+    let &(_, art, sides, off, on) = entry(id)?;
+    Some(SwitchArt {
+        art,
+        sides,
+        lines: (off, on),
+    })
+}
+
+/// Switch row `id`'s entry in [`SWITCHES`], by its key.
+fn entry(id: &str) -> Option<&'static (&'static str, Art, bool, Line, Line)> {
     let key = super::options_room::rule_key(id);
-    SWITCHES
-        .iter()
-        .find(|(k, ..)| *k == key)
-        .map(|&(_, draw, sides, off, on)| SwitchArt {
-            draw,
-            sides,
-            lines: (off, on),
-        })
+    SWITCHES.iter().find(|(k, ..)| *k == key)
+}
+
+/// The size of switch row `id`'s tiles where the game draws them
+/// ([`Art::Scene`]), whatever the skin chosen.
+pub fn scene_size(id: &str) -> Option<[f32; 2]> {
+    match entry(id)?.1 {
+        Art::Scene(size) => Some(size),
+        Art::Drawing(_) => None,
+    }
 }
 
 /// The keys [`switch`] draws (for the report and the tests).
@@ -126,7 +150,9 @@ pub fn drawn() -> Vec<&'static str> {
 /// Off is the thing absent faded and struck through; `None` where a scene
 /// draws it.
 pub fn side(art: SwitchArt, on: bool) -> Option<DrawFn> {
-    let draw = art.draw?;
+    let Art::Drawing(draw) = art.art else {
+        return None;
+    };
     Some(Rc::new(move |env, size, cx| {
         let a = draw(env, size, on || !art.sides, cx);
         if on || art.sides {
