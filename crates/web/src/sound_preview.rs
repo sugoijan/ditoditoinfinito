@@ -21,7 +21,7 @@ use std::borrow::Cow;
 use std::cell::RefCell;
 
 use ddi_platform::AudioBackend;
-use ddi_session::preview::mix::{Backend, Mix, Music};
+use ddi_session::preview::mix::{self, Backend, Mix};
 use ddi_ui::state::sound_preview::{self, Heard, Levels, Part, Scene};
 use gloo::timers::callback::Interval;
 use web_sys::AudioBuffer;
@@ -50,10 +50,10 @@ impl Backend for WebAudio {
 
     /// The excerpt as it is (faded at its ends already), from `into`, while
     /// any of it is left.
-    fn play_music(&mut self, music: &AudioBuffer, at: f64, into: f64, _due: f64, length: f64) -> Option<Result<Music, String>> {
+    fn play_music(&mut self, music: &AudioBuffer, at: f64, into: f64, _due: f64, length: f64) -> Option<Result<mix::Music, String>> {
         let seconds = music.duration() - into;
         (into < music.duration().min(length)).then(|| {
-            self.play(music, at, into, 1.0).map(|id| Music {
+            self.play(music, at, into, 1.0).map(|id| mix::Music {
                 id,
                 end: at + seconds,
                 seconds,
@@ -72,8 +72,39 @@ struct Preview {
     _timer: Option<Interval>,
 }
 
+/// The previews' sounds decoded this session (round S5C): the same bytes
+/// decode to the same samples, so a dial or a tile opened again starts
+/// as soon as its files are read. At most [`KEPT_EXCERPTS`] excerpts and
+/// [`KEPT_LINES`] lines, the oldest let go first; each kept by its file's
+/// bytes' fingerprint and length and how it was cut and decoded.
+type ExcerptKey = (u64, usize, u64, u64, u64, ddi_platform::mp3::Target);
+type LineKey = (u64, usize, u64);
+
+/// The excerpts kept: a session sees a sample song or two.
+const KEPT_EXCERPTS: usize = 2;
+/// The lines kept: an announcer's parameter's tiles, a few lines each.
+const KEPT_LINES: usize = 16;
+
+fn keep_at_most<K, V>(list: &mut Vec<(K, V)>, key: K, value: V, most: usize) {
+    if list.len() >= most {
+        list.remove(0);
+    }
+    list.push((key, value));
+}
+
+/// A file's bytes' fingerprint (FNV-1a), with their length its key.
+fn fingerprint(bytes: &[u8]) -> (u64, usize) {
+    let mut h = 0xcbf2_9ce4_8422_2325u64;
+    for b in bytes {
+        h = (h ^ u64::from(*b)).wrapping_mul(0x0100_0000_01b3);
+    }
+    (h, bytes.len())
+}
+
 thread_local! {
     static MIX: RefCell<Option<Preview>> = const { RefCell::new(None) };
+    static EXCERPTS: RefCell<Vec<(ExcerptKey, AudioBuffer)>> = const { RefCell::new(Vec::new()) };
+    static LINES: RefCell<Vec<(LineKey, AudioBuffer)>> = const { RefCell::new(Vec::new()) };
     static GENERATION: std::cell::Cell<u64> = const { std::cell::Cell::new(0) };
     /// The last preview's record, kept once it stops (for the debug state).
     static LAST: RefCell<Vec<String>> = const { RefCell::new(Vec::new()) };
@@ -99,6 +130,7 @@ pub(crate) fn start(scene: Scene, levels: Levels, song: Option<ManifestEntry>, a
     });
     let mix = Mix::new(&audio, scene, levels);
     let decoder = audio.decoder();
+    let rate = audio.sample_rate().to_bits();
     let (length, music_on, line_on) = (mix.scene.length, mix.scene.music, mix.wants(Part::Line));
     let music_from = mix.scene.music_from;
     // Its line resolved with the scene's own choices where it has them
@@ -122,19 +154,35 @@ pub(crate) fn start(scene: Scene, levels: Levels, song: Option<ManifestEntry>, a
             // From where the scene puts its beats (round PX-D).
             let from = (from + music_from).max(0.0);
             let bytes = crate::songs::load_preview_music(&entry).await?;
+            let target = ddi_session::music_target_of(&entry);
+            let (print, len) = fingerprint(&bytes);
+            let key = (print, len, from.to_bits(), length.to_bits(), rate, target);
+            if let Some(kept) =
+                EXCERPTS.with_borrow(|k| k.iter().find(|(k, _)| *k == key).map(|(_, b)| b.clone()))
+            {
+                return Ok(Music::Kept(kept));
+            }
             // Decoded whether or not the context runs (round PX-F: where
             // the browser refused the sound, its waves are still made, for
             // the spectra's outline; a suspended context decodes).
-            let target = ddi_session::music_target_of(&entry);
             let buffer = decoder.decode(&bytes, target).await?;
-            Ok::<_, String>((buffer, from))
+            Ok::<_, String>(Music::Decoded(buffer, from, key))
         };
         let music = if music_on { Some(music.await) } else { None };
         let line = match announcer.filter(|_| line_on) {
             Some(key) => Some(
                 async {
                     let (_, bytes) = crate::announcers::sample_line(&key, voice.as_ref()).await?;
-                    decoder.decode(&bytes, Default::default()).await
+                    let (print, len) = fingerprint(&bytes);
+                    let key = (print, len, rate);
+                    if let Some(kept) = LINES
+                        .with_borrow(|k| k.iter().find(|(k, _)| *k == key).map(|(_, b)| b.clone()))
+                    {
+                        return Ok(kept);
+                    }
+                    let buffer = decoder.decode(&bytes, Default::default()).await?;
+                    LINES.with_borrow_mut(|k| keep_at_most(k, key, buffer.clone(), KEPT_LINES));
+                    Ok(buffer)
                 }
                 .await,
             ),
@@ -145,7 +193,15 @@ pub(crate) fn start(scene: Scene, levels: Levels, song: Option<ManifestEntry>, a
                 return;
             };
             if let Some(music) = music {
-                let music = music.and_then(|(buffer, from)| excerpt(&m.audio, &buffer, from, length));
+                let music = music.and_then(|music| match music {
+                    Music::Kept(kept) => Ok(kept),
+                    Music::Decoded(buffer, from, key) => {
+                        let cut = excerpt(&m.audio, &buffer, from, length)?;
+                        EXCERPTS
+                            .with_borrow_mut(|k| keep_at_most(k, key, cut.clone(), KEPT_EXCERPTS));
+                        Ok(cut)
+                    }
+                });
                 m.mix.music_in(music);
             }
             if let Some(line) = line {
@@ -170,9 +226,21 @@ pub(crate) fn start(scene: Scene, levels: Levels, song: Option<ManifestEntry>, a
     true
 }
 
+/// The sample song's music for a preview: its excerpt kept from before,
+/// or the song decoded, where to cut it from and how it is kept.
+enum Music {
+    Kept(AudioBuffer),
+    Decoded(AudioBuffer, f64, ExcerptKey),
+}
+
 /// `length` seconds of `buffer` from `from`, faded at its ends, as a
 /// buffer of its own on `audio`.
-fn excerpt(audio: &WebAudio, buffer: &AudioBuffer, from: f64, length: f64) -> Result<AudioBuffer, String> {
+fn excerpt(
+    audio: &WebAudio,
+    buffer: &AudioBuffer,
+    from: f64,
+    length: f64,
+) -> Result<AudioBuffer, String> {
     let rate = f64::from(buffer.sample_rate());
     let total = buffer.length() as usize;
     // An MP3's lead: its audio later than its samples.

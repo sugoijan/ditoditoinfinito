@@ -19,6 +19,7 @@
 use std::cell::RefCell;
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
+use std::sync::{Arc, Mutex, PoisonError};
 use std::time::{Duration, Instant};
 
 use ddi_library::announcer::Line;
@@ -36,6 +37,45 @@ pub mod mix;
 const SETTLE: Duration = Duration::from_millis(SETTLE_MS as u64);
 /// The pause between loops, seconds.
 const AGAIN: f64 = AGAIN_MS as f64 / 1000.0;
+
+/// A preview's music: its file (and its size and time, a file replaced
+/// in place another), from, until, the rate it is decoded at and whose
+/// decode an MP3 lines up with.
+#[derive(Clone, PartialEq)]
+struct ExcerptKey {
+    file: PathBuf,
+    made: Option<(u64, Option<std::time::SystemTime>)>,
+    from: u64,
+    until: u64,
+    rate: u32,
+    target: ddi_platform::mp3::Target,
+}
+
+/// The previews' sounds decoded this session (round S5C): the same
+/// input decodes to the same samples, so a dial or a tile opened again
+/// starts as soon as it is asked for. At most [`KEPT_EXCERPTS`] excerpts
+/// and [`KEPT_LINES`] lines, the oldest let go first.
+#[derive(Default)]
+struct Kept {
+    excerpts: Vec<(ExcerptKey, Sound)>,
+    /// The lines, read on the announcer's thread, which looks here.
+    lines: Arc<Mutex<Vec<(LineKey, Sound)>>>,
+}
+
+/// A line's file's bytes, its extension and the rate it is decoded at.
+type LineKey = (Vec<u8>, Option<String>, u32);
+
+/// The excerpts kept: a session sees a sample song or two.
+const KEPT_EXCERPTS: usize = 2;
+/// The lines kept: an announcer's parameter's tiles, a few lines each.
+const KEPT_LINES: usize = 16;
+
+fn keep_at_most<K, V>(list: &mut Vec<(K, V)>, key: K, value: V, most: usize) {
+    if list.len() >= most {
+        list.remove(0);
+    }
+    list.push((key, value));
+}
 
 /// A song's preview, from its simfile.
 #[derive(Clone, Debug)]
@@ -150,6 +190,10 @@ pub struct Player {
     /// The game's Volume last given to the master ([`Player::set_volume`]),
     /// for the record.
     volume: Option<f32>,
+    /// The previews' sounds decoded this session, and the excerpt being
+    /// decoded for them.
+    kept: Kept,
+    excerpt_job: Option<(u64, ExcerptKey)>,
 }
 
 pub type SharedPlayer = Rc<RefCell<Player>>;
@@ -189,6 +233,8 @@ impl Player {
             mix: None,
             mixed: Vec::new(),
             volume: None,
+            kept: Kept::default(),
+            excerpt_job: None,
         }
     }
 
@@ -213,17 +259,33 @@ impl Player {
         };
         self.close();
         let rate = self.audio.sample_rate();
-        let music = song.filter(|_| scene.music).map(|song| {
+        // The excerpt kept where it was decoded before, else decoded.
+        let mut kept = None;
+        let music = song.filter(|_| scene.music).and_then(|song| {
             // From where the scene puts its beats (round PX-D).
             let from = (song.from + scene.music_from).max(0.0);
-            self.decoder.decode_for(
-                &song.music,
-                from,
-                Some(from + scene.length),
+            let until = from + scene.length;
+            let key = ExcerptKey {
+                made: std::fs::metadata(&song.music)
+                    .ok()
+                    .map(|m| (m.len(), m.modified().ok())),
+                file: song.music.clone(),
+                from: from.to_bits(),
+                until: until.to_bits(),
                 rate,
-                song.target,
-            )
+                target: song.target,
+            };
+            if let Some((_, sound)) = self.kept.excerpts.iter().find(|(k, _)| *k == key) {
+                kept = Some(sound.clone());
+                return None;
+            }
+            let id = self
+                .decoder
+                .decode_for(&song.music, from, Some(until), rate, song.target);
+            self.excerpt_job = Some((id, key));
+            Some(id)
         });
+        let lines = self.kept.lines.clone();
         let line = line.map(|(a, ask)| {
             crate::os::background("ddi-announcer", None, move || {
                 let sound = match ask {
@@ -233,12 +295,38 @@ impl Player {
                 };
                 a.reader().and_then(|r| {
                     let bytes = r.read(&a.name_in_reader(&sound))?;
-                    crate::audio::decoder::sound(bytes, sound.extension(), Default::default(), rate)
+                    // The same file's sound decoded before, else decoded.
+                    let key = (bytes, sound.extension().map(str::to_string), rate);
+                    let lock = || lines.lock().unwrap_or_else(PoisonError::into_inner);
+                    if let Some((_, s)) = lock().iter().find(|(k, _)| *k == key) {
+                        return Ok(s.clone());
+                    }
+                    let s = crate::audio::decoder::sound(
+                        key.0.clone(),
+                        key.1.as_deref(),
+                        Default::default(),
+                        rate,
+                    )?;
+                    keep_at_most(&mut lock(), key, s.clone(), KEPT_LINES);
+                    Ok(s)
                 })
             })
         });
-        self.mix = Some(mix::Mix::new(&mut self.audio, scene, levels, music, line));
+        let mut m = mix::Mix::new(&mut self.audio, scene, levels, music, line);
+        if let Some(sound) = kept {
+            m.mix.music_in(Ok(sound));
+        }
+        self.mix = Some(m);
         true
+    }
+
+    /// A preview's excerpt decoded: kept for the next preview of it.
+    fn keep_excerpt(&mut self, done: &crate::audio::decoder::Done) {
+        if let Some((_, key)) = self.excerpt_job.take_if(|(id, _)| *id == done.id)
+            && let Ok(sound) = &done.result
+        {
+            keep_at_most(&mut self.kept.excerpts, key, sound.clone(), KEPT_EXCERPTS);
+        }
     }
 
     /// The preview playing follows `levels`.
@@ -514,6 +602,7 @@ impl Player {
             // (Settings over a play's results).
             if self.mix.is_some() {
                 while let Some(done) = self.decoder.poll() {
+                    self.keep_excerpt(&done);
                     if let Some(m) = &mut self.mix {
                         m.decoded(done.id, &done.result);
                     }
@@ -543,6 +632,7 @@ impl Player {
             }
         }
         while let Some(done) = self.decoder.poll() {
+            self.keep_excerpt(&done);
             if self
                 .mix
                 .as_mut()
@@ -805,6 +895,90 @@ mod tests {
         p.preview(None, levels, None, None);
         assert!(p.heard().is_none());
         assert_eq!(p.given().last().map(String::as_str), Some("stopped"));
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// A preview opened again (round S5C, efficiency 2): its excerpt and
+    /// its line decoded once for the session, the second asking the
+    /// decoder nothing, and what it gives the mixer the same, the same
+    /// samples heard.
+    #[test]
+    fn a_preview_opened_again_decodes_nothing_again() {
+        use ddi_ui::state::sound_preview::{Levels, Track, mix};
+        let dir = std::env::temp_dir()
+            .join("ddi-library-tests")
+            .join(format!("preview-kept-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let samples: Vec<f32> = (0..24_000)
+            .map(|i| if i % 48 < 24 { 0.5 } else { -0.5 })
+            .collect();
+        let at = dir.join("Announcers/Voice/gameplay ready");
+        std::fs::create_dir_all(&at).unwrap();
+        std::fs::write(
+            at.join("a.wav"),
+            ddi_library::wav::write(&[samples], 48_000),
+        )
+        .unwrap();
+        let a = crate::library::announcers::in_folder(&dir)[0].clone();
+        let line = a.kept.sample(0).unwrap().to_rel_path_buf();
+        let mut p = Player::with(Audio::silent(0.8), PreviewSong::bundled);
+        let levels = Levels {
+            volume: 0.5,
+            voice: 0.25,
+        };
+        // Its record, the times made the loop's, and its waves.
+        let play = |p: &mut Player| {
+            let ask = Some((a.clone(), LineAsk::Sound(line.clone())));
+            assert!(p.preview(Some(mix()), levels, PreviewSong::bundled("sweeteners"), ask));
+            let asked = p.excerpt_job.is_some();
+            let until = Instant::now() + Duration::from_secs(30);
+            while p.heard().is_none() && Instant::now() < until {
+                p.tick();
+                std::thread::sleep(Duration::from_millis(5));
+            }
+            let heard = p.heard().expect("heard");
+            let given = p.mix.as_ref().unwrap().mix.given.clone();
+            let start: f64 = given[1]
+                .split(" at ")
+                .nth(1)
+                .unwrap()
+                .split(' ')
+                .next()
+                .unwrap()
+                .parse()
+                .unwrap();
+            let given: Vec<String> = given
+                .iter()
+                .map(|l| match l.split_once(" at ") {
+                    Some((head, rest)) => {
+                        let (t, tail) = rest.split_once(' ').unwrap();
+                        format!("{head} at {:.3} {tail}", t.parse::<f64>().unwrap() - start)
+                    }
+                    None => l.clone(),
+                })
+                .collect();
+            p.preview(None, levels, None, None);
+            (
+                asked,
+                given,
+                heard.waves.level(Track::Voice, 1.7, 0.0),
+                heard.waves.music.clone(),
+            )
+        };
+        let first = play(&mut p);
+        let second = play(&mut p);
+        assert!(first.0, "the first decoded");
+        assert!(!second.0, "the second asked the decoder nothing");
+        assert_eq!(first.1, second.1);
+        assert_eq!(
+            (first.2, &first.3),
+            (second.2, &second.3),
+            "the same samples"
+        );
+        assert_eq!(
+            (p.kept.excerpts.len(), p.kept.lines.lock().unwrap().len()),
+            (1, 1)
+        );
         let _ = std::fs::remove_dir_all(&dir);
     }
 
