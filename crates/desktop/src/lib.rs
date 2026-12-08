@@ -327,7 +327,8 @@ pub fn run() {
     }) {
         Ok(l) => l,
         Err(e) => {
-            eprintln!("no event loop: {e}");
+            ddi_log::error!(target: "ddi::shell", error = %e, "no event loop");
+            logging::flush();
             std::process::exit(1);
         }
     };
@@ -349,12 +350,14 @@ pub fn run() {
     shell.on_exit = Some(Box::new(move |shell: &shell::Shell| report(shell, probe)));
     start_log::mark("event loop runs");
     if let Err(e) = event_loop.run_app(&mut shell) {
-        eprintln!("event loop: {e}");
+        ddi_log::error!(target: "ddi::shell", error = %e, "the event loop failed");
+    }
+    if let Some(e) = &shell.error {
+        ddi_log::error!(target: "ddi::shell", error = %e, "the game stopped");
     }
     let _ = ddi_platform::storage::flush();
     logging::flush();
-    if let Some(e) = &shell.error {
-        eprintln!("{e}");
+    if shell.error.is_some() {
         std::process::exit(1);
     }
     // The loop ended without the shell's quit.

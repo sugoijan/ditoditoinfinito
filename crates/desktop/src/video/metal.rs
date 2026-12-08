@@ -457,7 +457,9 @@ pub(super) fn show(
             true
         }
         Err(e) => {
-            WARNED.call_once(|| eprintln!("[video] Metal planes use copies: {e}"));
+            WARNED.call_once(
+                || ddi_log::warn!(target: "ddi::video", error = %e, "Metal planes use copies"),
+            );
             COPIED.fetch_add(1, Ordering::Relaxed);
             match surface.copy() {
                 Ok(p) => background.set_video_frame(

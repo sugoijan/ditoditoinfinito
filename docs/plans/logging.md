@@ -171,6 +171,21 @@ uncaptured errors, a lost device, no text, a texture that did not decode;
 `console::warn_1`/`error_1` to `ddi_log` at `ddi::screen`). The instance
 refusal's line and every line a test or a tool reads stay as they were.
 
+Round DL moved the rest of desktop's direct prints: 241 sites sorted
+(the list, each site's kind, level and target, in the round's notes),
+114 now records (81 warn, 13 error, 16 info, 3 debug: a target
+`ddi::<area>` each, their facts as fields; paths through
+`logging::relative`, songs by their library id, a share's failure
+through `logging::share_said` (no title, path or address), an error's
+web addresses cut to their host, `logging::without_addresses`, an API
+request's path as its fixed words, `online::path_shape`), 127 program
+output that stays a print (the `--…` reports and progress, usage and
+argument refusals, `[ddi-chat]` lines, the instance refusal, test and
+benchmark code) and one dropped: the battle's commitment lines, which
+name players, are no longer echoed on stderr (still in the play's log,
+which `--seconds` prints). The web's controllers and sound output are
+records too (`ddi::pads`, `ddi::audio`, each said once).
+
 ## What a record carries
 
 `Record` (`crates/log/src/record.rs`): `time` (since the run's clock's
@@ -293,8 +308,7 @@ say nothing about the logging's own cost, which is two small crates.
 In order: the session's and the shells' edges (a play's load and its
 outcome, a room's link and its refusals, a skin's Lua stopped, an
 import's report) as records, one area a round; the web's error reports
-fed from `error` records rather than their own calls; desktop's
-remaining `eprintln!` by area; spans over a play's load and a room's
+fed from `error` records rather than their own calls; spans over a play's load and a room's
 stage; a JSON-lines form of the file for tools.
 
 The privacy note says the log file since 2026-12-08 (its "Playing

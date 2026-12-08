@@ -319,7 +319,7 @@ impl Hub {
                 fallback: Some(why.clone()),
             },
         );
-        eprintln!("[video] {}: {NAME} → module: {why}", v.name);
+        ddi_log::debug!(target: "ddi::video", movie = id, from = NAME, why = %why, "the software decoder plays it");
         let result = m.open_announced(id, v.path, &v.name, false).and_then(|()| {
             if let Some(last) = v.last {
                 let coalesced = v.seek.is_some_and(|t| last <= t + 1e-6);

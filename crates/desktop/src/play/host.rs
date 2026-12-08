@@ -2216,8 +2216,9 @@ impl Host {
             }
         }
         // Each attack's commitment, to the log (M8b, development).
+        // Not on stderr any more: its lines name the players (round DL;
+        // `--seconds` prints the play's log).
         for line in play.session.take_battle_log() {
-            eprintln!("{line}");
             self.log.push(line);
         }
         let drawing = drawing.map(|(dev, encoder, view, plain, size)| {
@@ -2277,7 +2278,7 @@ impl Host {
             // The scripts' sounds, at once on the play's sound.
             for sound in v.take_script_sounds() {
                 if let Err(e) = play.session.play_now(&sound) {
-                    eprintln!("scripted backgrounds: a sound did not play: {e}");
+                    ddi_log::warn!(target: "ddi::scripts", error = %e, "a sound did not play");
                 }
             }
         }
@@ -2610,7 +2611,7 @@ impl Host {
                     }
                 ));
                 for note in check.notes() {
-                    eprintln!("{note}");
+                    ddi_log::info!(target: "ddi::replay", note = %note, "the replay differs");
                 }
                 check
             });

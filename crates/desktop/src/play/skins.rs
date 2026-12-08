@@ -501,7 +501,7 @@ fn read_inner(
     let skin = match ddi_noteskin::params::head(&folders, &chosen.game, &chosen.name, &env.params) {
         Ok(s) => s,
         Err(e) => {
-            eprintln!("noteskin {key}: {e}");
+            ddi_log::warn!(target: "ddi::skin", skin = %key, error = %e, "not loaded");
             return None;
         }
     };
@@ -512,7 +512,7 @@ fn read_inner(
         .then(|| crate::library::noteskins::lua_off(&strike))
         .flatten();
     if let Some(why) = &lua_off {
-        eprintln!("noteskin {}: its Lua is off ({why})", chosen.name);
+        ddi_log::info!(target: "ddi::skin", skin = %chosen.name, why = %why, "its Lua is off");
     }
     let with_lua = lua_off.is_none() && skin.runs_lua();
     let env = env.for_skin(&chosen.game, layout);
@@ -596,9 +596,12 @@ impl Read {
                 Ok(read.components)
             });
             if let Err(e) = &found {
-                eprintln!(
-                    "noteskin {}: {path}: {e}",
-                    self.names.get(i).map_or("", |n| n)
+                ddi_log::warn!(
+                    target: "ddi::skin",
+                    skin = self.names.get(i).map_or("", |n| n),
+                    file = %path,
+                    error = %e,
+                    "a component's parts were not read"
                 );
             }
             self.sizes.components.insert((i, path), found);
@@ -631,7 +634,7 @@ impl Read {
                 continue;
             }
             if self.pixels >= MAX_PIXELS {
-                eprintln!("noteskin {name}: {path} left out: its images are too large together");
+                ddi_log::warn!(target: "ddi::skin", skin = %name, file = %path, "left out: its images are too large together");
                 self.report.images.push(cost);
                 continue;
             }
@@ -648,7 +651,7 @@ impl Read {
                             Some(Some(Err(e))) => e,
                             _ => "its file could not be read".into(),
                         };
-                        eprintln!("noteskin {name}: {path}: {why}");
+                        ddi_log::warn!(target: "ddi::skin", skin = %name, file = %path, why = %why, "a ramp was not drawn");
                         None
                     }
                 }
@@ -664,7 +667,7 @@ impl Read {
                 }
                 None => {
                     let Some(file) = ddi_library::path::RelPath::new(&path).to_path(dir) else {
-                        eprintln!("noteskin {name}: {path}: path leaves its folder");
+                        ddi_log::warn!(target: "ddi::skin", skin = %name, file = %path, "its path leaves its folder");
                         cost.outcome = Outcome::Failed("its path leaves its folder".into());
                         self.report.images.push(cost);
                         continue;
@@ -738,7 +741,7 @@ impl Read {
                     self.decoded.insert((*i, path.clone()), rgba);
                 }
                 Err(e) => {
-                    eprintln!("noteskin {}: {path}: {e}", self.names[*i]);
+                    ddi_log::warn!(target: "ddi::skin", skin = %self.names[*i], file = %path, error = %e, "an image was not read");
                     cost.outcome = Outcome::Failed(e);
                 }
             }
@@ -933,9 +936,9 @@ async fn build_in(mut r: Read, layout: &Layout, pause: Option<&mut Pause>) -> Op
         .collect();
     share_images(&mut play, &mut images, &hashes, &r.names, &mut r.report, same);
     for n in &play.notes {
-        eprintln!("noteskin {}: {n}", r.name);
+        ddi_log::info!(target: "ddi::skin", skin = %r.name, note = %n, "a note on its load");
     }
-    eprintln!("noteskin {}: {}", r.name, r.report.summary());
+    ddi_log::info!(target: "ddi::skin", skin = %r.name, report = %r.report.summary(), "loaded");
     Some(Prepared {
         load_error: r.lua_error.map(|e| e.why),
         key: r.key,

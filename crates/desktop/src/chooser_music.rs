@@ -33,14 +33,14 @@ impl<M: Send + 'static, T: Clone> MadeOnce<M, T> {
             let made = crate::os::thread(name, move || {
                 let made = make();
                 if let Err(e) = &made {
-                    eprintln!("{what}: {e}");
+                    ddi_log::warn!(target: "ddi::chooser_music", what, error = %e, "not made");
                 }
                 made.ok()
             });
             *self = match made {
                 Ok(rx) => MadeOnce::Making(rx),
                 Err(e) => {
-                    eprintln!("{what}: no thread: {e}");
+                    ddi_log::warn!(target: "ddi::chooser_music", what, error = %e, "no thread");
                     MadeOnce::Made(None)
                 }
             };
@@ -118,10 +118,13 @@ fn make() -> Result<ChooserMusic, String> {
     excerpt.add_planar(&channels);
     excerpt.step(usize::MAX);
     let made = excerpt.finish();
-    eprintln!(
-        "chooser music: {id} from {from:.1} s, {} frames, made in {:.0} ms",
-        made.series.frames(),
-        started.elapsed().as_secs_f64() * 1000.0
+    ddi_log::debug!(
+        target: "ddi::chooser_music",
+        song = %id,
+        from_s = from,
+        frames = made.series.frames(),
+        took_ms = started.elapsed().as_secs_f64() * 1000.0,
+        "made"
     );
     Ok(made)
 }

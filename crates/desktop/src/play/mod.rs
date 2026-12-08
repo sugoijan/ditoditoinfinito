@@ -750,12 +750,12 @@ impl Play {
         let saved = self.saved.clone();
         let r = plays.record(id, &record, &facts.log, results, move |r| {
             if let Err(e) = &r {
-                eprintln!("play history: keeping the play: {e}");
+                ddi_log::error!(target: "ddi::history", error = %e, "the play was not kept");
             }
             *saved.borrow_mut() = Some(r);
         });
         if let Err(e) = r {
-            eprintln!("play history: {e}");
+            ddi_log::error!(target: "ddi::history", error = %e, "the play was not kept");
             *self.saved.borrow_mut() = Some(Err(e));
         }
     }

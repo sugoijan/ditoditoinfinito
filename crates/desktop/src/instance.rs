@@ -223,7 +223,7 @@ pub fn start(args: &[String]) {
         return;
     }
     let Some(dir) = crate::paths::config_dir() else {
-        eprintln!("no configuration folder, so no instance lock: starting without it");
+        ddi_log::warn!(target: "ddi::instance", "no configuration folder, so no instance lock: starting without it");
         return;
     };
     match claim(&dir) {
@@ -238,9 +238,11 @@ pub fn start(args: &[String]) {
             }
             std::process::exit(EXIT_RUNNING);
         }
-        Claim::Unavailable(e) => eprintln!(
-            "no instance lock on {} ({e}): starting without it",
-            dir.display()
+        Claim::Unavailable(e) => ddi_log::warn!(
+            target: "ddi::instance",
+            folder = %crate::logging::relative(&dir),
+            error = %e,
+            "no instance lock: starting without it"
         ),
     }
 }

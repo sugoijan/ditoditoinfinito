@@ -83,7 +83,10 @@ fn testing_at() -> Option<String> {
         // Said once a run, not at every read and fetch (code review 3).
         static SAID: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
         if !SAID.swap(true, std::sync::atomic::Ordering::Relaxed) {
-            eprintln!("picture emotes: {at} is not on this machine; not taken");
+            ddi_log::warn!(
+                target: "ddi::chat",
+                "picture emotes: the base given is not on this machine; not taken"
+            );
         }
         None
     }
@@ -160,7 +163,16 @@ impl Io for PictureIo {
             let got = kept_read(&read.url, read.via == Via::Proxy);
             let bytes = got.as_ref().map_or(0, |(b, from_disk)| if *from_disk { 0 } else { b.len() });
             let answer = got.map(|(b, _)| String::from_utf8_lossy(&b).into_owned());
-            eprintln!("{}", ddi_chat::global::answer_line(&read, &answer));
+            ddi_log::debug!(
+                target: "ddi::chat",
+                provider = ddi_chat::global::provider_name(read.provider),
+                via = ?read.via,
+                answer = %answer.as_ref().map_or_else(
+                    |e| crate::logging::without_addresses(e),
+                    |t| format!("{} bytes", t.len())
+                ),
+                "picture emotes: a global set read"
+            );
             Back::Set {
                 provider: read.provider,
                 via: read.via,
@@ -173,8 +185,14 @@ impl Io for PictureIo {
     fn fetch(&mut self, fetch: &Fetch) {
         let fetch = fetch.clone();
         self.spawn("ddi-picture-emote", move || {
-            let got = kept_read(&fetch.url, fetch.via == Via::Proxy)
-                .map_err(|e| eprintln!("picture emote {} ({:?}): {e}", fetch.url, fetch.via));
+            let got = kept_read(&fetch.url, fetch.via == Via::Proxy).map_err(|e| {
+                ddi_log::warn!(
+                    target: "ddi::chat",
+                    via = ?fetch.via,
+                    error = %crate::logging::without_addresses(&e),
+                    "picture emotes: an emote was not fetched"
+                );
+            });
             let bytes = got.as_ref().map_or(0, |(b, from_disk)| if *from_disk { 0 } else { b.len() });
             let decoded = got.ok().and_then(|(b, _)| super::decode(&b));
             Back::Image { fetch, decoded, bytes }
@@ -211,7 +229,12 @@ pub fn index_of(dir: &Path) -> Option<Index> {
     }
     let Ok((index, skipped)) = Index::from_folders(list, read, ddi_chat::picture::SAMPLES_MOST * 2);
     for s in skipped {
-        eprintln!("picture emotes: {}: {}", s.file, s.why);
+        ddi_log::warn!(
+            target: "ddi::chat",
+            file = %s.file,
+            why = %s.why,
+            "picture emotes: a sample left out"
+        );
     }
     Some(index)
 }
@@ -230,7 +253,12 @@ fn kept_read(url: &str, proxy: bool) -> Result<(Vec<u8>, bool), String> {
     if let Some(p) = &path
         && let Err(e) = crate::paths::write_whole(p, &bytes)
     {
-        eprintln!("picture emotes: keeping {}: {e}", p.display());
+        ddi_log::warn!(
+            target: "ddi::chat",
+            file = %crate::logging::relative(p),
+            error = %e,
+            "picture emotes: an emote was not kept"
+        );
     }
     Ok((bytes, false))
 }

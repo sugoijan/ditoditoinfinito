@@ -101,7 +101,7 @@ fn save_token(token: Option<&str>) {
                 let _ = std::fs::create_dir_all(dir);
             }
             if let Err(e) = write_private(&path, t) {
-                eprintln!("online: keeping the session: {e}");
+                ddi_log::warn!(target: "ddi::online", error = %e, "the session was not kept");
             }
         }
         None => {
@@ -403,11 +403,73 @@ impl Http for ThreadHttp {
     }
 }
 
+/// An API request's path as a record carries it: its fixed words, every
+/// other part (a room's id, an invite, a sign-in's attempt) `*`, its
+/// query left out (`docs/plans/logging.md`, "What a record carries").
+pub(crate) fn path_shape(path: &str) -> String {
+    const WORDS: [&str; 22] = [
+        "api",
+        "attempts",
+        "audience",
+        "auth",
+        "bots",
+        "chat",
+        "emotes",
+        "grant",
+        "invite",
+        "invites",
+        "join",
+        "login",
+        "me",
+        "recheck",
+        "rooms",
+        "s",
+        "sockets",
+        "songs",
+        "subscribe",
+        "ticket",
+        "twitch",
+        "ws",
+    ];
+    let path = path.split(['?', '#']).next().unwrap_or_default();
+    path.split('/')
+        .map(|p| {
+            if p.is_empty() || WORDS.contains(&p) {
+                p
+            } else {
+                "*"
+            }
+        })
+        .collect::<Vec<_>>()
+        .join("/")
+}
+
+/// A socket's trouble said: the live chat's development script's on
+/// stderr with its prefix as before, a room's as a record (`ddi::online`).
+fn socket_trouble(label: &str, what: &str) {
+    if label.starts_with(ddi_chat::live::LOG_PREFIX) {
+        eprintln!("{label}: {what}");
+    } else {
+        ddi_log::warn!(
+            target: "ddi::online",
+            socket = label,
+            error = %crate::logging::without_addresses(what),
+            "the socket closed"
+        );
+    }
+}
+
 fn send(url: &str, request: &ApiRequest, answer: std::time::Duration) -> ApiResponse {
     match try_send(url, request, answer) {
         Ok(r) => r,
         Err(e) => {
-            eprintln!("online: {} {}: {e}", request.method.as_str(), request.path);
+            ddi_log::warn!(
+                target: "ddi::online",
+                method = request.method.as_str(),
+                path = %path_shape(&request.path),
+                error = %crate::logging::without_addresses(&e.to_string()),
+                "a request failed"
+            );
             ApiResponse::unreachable()
         }
     }
@@ -715,7 +777,7 @@ fn run_socket(
     let (mut ws, _) = match opened {
         Ok(x) => x,
         Err(e) => {
-            eprintln!("{label}: {e}");
+            socket_trouble(label, &e);
             return closed(1006);
         }
     };
@@ -736,7 +798,7 @@ fn run_socket(
         // (Without its own keep-alive, the room's judges it.)
         let quiet = heard.elapsed();
         if own_keepalive && quiet >= DEAD_AFTER {
-            eprintln!("{label}: nothing heard for {quiet:?}");
+            socket_trouble(label, &format!("nothing heard for {quiet:?}"));
             return closed(1006);
         }
         if own_keepalive && quiet >= PING_AFTER && !pinged {
@@ -789,7 +851,7 @@ fn run_socket(
                 return closed(1005);
             }
             Err(e) => {
-                eprintln!("{label}: {e}");
+                socket_trouble(label, &e.to_string());
                 return closed(1006);
             }
         }
@@ -1269,5 +1331,25 @@ mod tests {
         let lower = read.to_ascii_lowercase();
         assert!(lower.contains("authorization: poll poll-secret"), "{read}");
         assert!(!lower.contains("bearer"), "{read}");
+    }
+
+    /// A request's path in a record keeps its fixed words alone: never a
+    /// room's id, an invite, a sign-in's attempt or a query.
+    #[test]
+    fn a_request_s_path_keeps_its_words_alone() {
+        assert_eq!(
+            super::path_shape("/rooms/Room000001/ticket"),
+            "/rooms/*/ticket"
+        );
+        assert_eq!(super::path_shape("/invites/aB3dEf"), "/invites/*");
+        assert_eq!(super::path_shape("/auth/attempts/9f2c"), "/auth/attempts/*");
+        assert_eq!(
+            super::path_shape("/auth/twitch/login?return=%23%2Fmp"),
+            "/auth/twitch/login"
+        );
+        assert_eq!(
+            super::path_shape("/sockets/R1/ws?ticket=t"),
+            "/sockets/*/ws"
+        );
     }
 }

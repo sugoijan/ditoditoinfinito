@@ -102,7 +102,12 @@ impl Sources {
             .filter_map(|f| match f {
                 Found::Plugin(p) => Some(p),
                 Found::Refused { dir, problem } => {
-                    eprintln!("sources: {} not taken: {problem:?}", dir.display());
+                    ddi_log::warn!(
+                        target: "ddi::sources",
+                        folder = %crate::logging::relative(&dir),
+                        problem = ?problem,
+                        "a plugin's folder not taken"
+                    );
                     None
                 }
             })
@@ -245,9 +250,18 @@ pub fn clear_store() {
         return;
     };
     match crate::cache::discard(&dir) {
-        Ok(true) => eprintln!("sources: songs fetched before deleted ({})", dir.display()),
+        Ok(true) => ddi_log::info!(
+            target: "ddi::sources",
+            folder = %crate::logging::relative(&dir),
+            "songs fetched before deleted"
+        ),
         Ok(false) => {}
-        Err(e) => eprintln!("sources: deleting songs fetched before ({}): {e}", dir.display()),
+        Err(e) => ddi_log::warn!(
+            target: "ddi::sources",
+            folder = %crate::logging::relative(&dir),
+            error = %e.kind(),
+            "songs fetched before were not deleted"
+        ),
     }
 }
 

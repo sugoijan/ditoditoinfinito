@@ -101,19 +101,21 @@ pub fn open() -> Option<(Rc<Plays>, Rework)> {
         && old != dir
     {
         match move_plays(&old, &dir) {
-            Ok(m) if m.left > 0 => eprintln!(
-                "history: {} plays moved from {} to {}; {} left there (the same names are in \
-                 both, or they could not be moved)",
-                m.moved,
-                old.display(),
-                dir.display(),
-                m.left
+            Ok(m) if m.left > 0 => ddi_log::warn!(
+                target: "ddi::history",
+                moved = m.moved,
+                left = m.left,
+                from = %crate::logging::relative(&old),
+                to = %crate::logging::relative(&dir),
+                "plays moved; some left there (the same names are in both, or they could not be moved)"
             ),
             Ok(_) => {}
-            Err(e) => eprintln!(
-                "history: moving {} to {}: {e}",
-                old.display(),
-                dir.display()
+            Err(e) => ddi_log::error!(
+                target: "ddi::history",
+                from = %crate::logging::relative(&old),
+                to = %crate::logging::relative(&dir),
+                error = %e,
+                "the plays were not moved"
             ),
         }
     }
@@ -167,7 +169,7 @@ pub fn open() -> Option<(Rc<Plays>, Rework)> {
 
 fn report(r: Result<(), String>) {
     if let Err(e) = r {
-        eprintln!("history: {e}");
+        ddi_log::warn!(target: "ddi::history", error = %e, "the history's store failed");
     }
 }
 
@@ -221,7 +223,9 @@ pub fn poll() -> bool {
         }
         // As the store's own answer: nothing in, the history stays as
         // it is (as before).
-        Err(e) => eprintln!("history: {e}"),
+        Err(e) => {
+            ddi_log::error!(target: "ddi::history", error = %e, "the play history was not read")
+        }
     }
     // The settings moved from ITG to DDI: the ITG plays kept are judged
     // again under DDI (the first steps work them out).
@@ -659,7 +663,7 @@ impl Rework {
                 result: Err(e),
                 next_ms,
             } => {
-                eprintln!("play history: {e}");
+                ddi_log::warn!(target: "ddi::history", error = %e, "a play judged again was not kept");
                 self.reworker.worked();
                 self.schedule(next_ms);
             }

@@ -1151,8 +1151,9 @@ impl Machine {
     }
 
     fn decoder_status(&self, id: u32, status: DecoderStatus) {
-        eprintln!(
-            "[video] movie {id}: {}{}",
+        ddi_log::info!(
+            target: "ddi::video",
+            "movie {id}: {}{}",
             status.backend,
             status
                 .fallback
@@ -1234,8 +1235,13 @@ impl Machine {
             threads,
         } = &ready
         {
-            eprintln!(
-                "[video] decoder: {decoder} in {sandbox} with {threads} threads, started in {start_ms:.0} ms"
+            ddi_log::info!(
+                target: "ddi::video",
+                decoder = %decoder,
+                sandbox = %sandbox,
+                threads,
+                start_ms,
+                "the decoder started"
             );
         }
         self.running = Some(helper);
@@ -1272,7 +1278,7 @@ impl Machine {
     /// then), and the next open starts a fresh helper.
     fn crashed(&mut self, cause: &str, id: Option<u32>) {
         let message = format!("the video decoder crashed: {cause}");
-        eprintln!("[video] {message}");
+        ddi_log::warn!(target: "ddi::video", cause = %cause, "the video decoder crashed");
         let open: Vec<u32> = self.videos.keys().copied().collect();
         for v in &open {
             self.post(*v, None, Event::Error(VideoError::Crashed(cause.into())));
@@ -1347,7 +1353,7 @@ impl Machine {
             ..
         }) = self.open_file(id, &path, name)?
         else {
-            eprintln!("[video] cannot open {name} (not a movie the decoder knows)");
+            ddi_log::warn!(target: "ddi::video", movie = id, "not a movie the decoder knows");
             self.post(id, None, Event::Error(VideoError::UnknownFormat));
             return Ok(());
         };

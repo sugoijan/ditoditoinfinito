@@ -55,10 +55,12 @@ impl FileStore {
                 Ok(v) => v,
                 Err(e) => {
                     let aside = set_aside(&path);
-                    eprintln!(
-                        "{} is unreadable ({e}); kept as {}, starting afresh",
-                        path.display(),
-                        aside.map_or("nothing".into(), |p| p.display().to_string())
+                    ddi_log::error!(
+                        target: "ddi::settings",
+                        file = %crate::logging::relative(&path),
+                        error = %e,
+                        kept_as = %aside.map_or("nothing".into(), |p| crate::logging::relative(&p)),
+                        "the settings are unreadable: kept aside, starting afresh"
                     );
                     BTreeMap::new()
                 }

@@ -128,7 +128,7 @@ struct Stops {
 
 /// Skin `strike`'s load ended with no skin, because of `why`.
 pub fn load_failed(strike: &str, why: &str) {
-    eprintln!("noteskin {strike}: not loaded: {why}");
+    ddi_log::warn!(target: "ddi::skin", skin = %strike, why = %why, "not loaded");
     if let Ok(mut s) = STOPS.lock() {
         s.failed.insert(strike.to_string(), why.to_string());
     }
@@ -149,7 +149,7 @@ pub fn lua_stopped(
     why: &str,
 ) -> ddi_noteskin::stops::Verdict {
     use ddi_noteskin::stops::{Keeping, Verdict};
-    eprintln!("noteskin {strike}: {why}");
+    ddi_log::warn!(target: "ddi::skin", skin = %strike, why = %why, "its Lua stopped");
     let Ok(mut s) = STOPS.lock() else {
         return Verdict::NotHeld;
     };

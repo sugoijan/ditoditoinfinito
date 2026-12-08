@@ -231,9 +231,18 @@ pub fn forget_store(store: &str) {
         c.retain(|c| !c.root.starts_with(&dir));
     }
     match crate::cache::discard(&dir) {
-        Ok(true) => eprintln!("room: the room's songs on this device deleted ({})", dir.display()),
+        Ok(true) => ddi_log::info!(
+            target: "ddi::room",
+            folder = %crate::logging::relative(&dir),
+            "the room's songs on this device deleted"
+        ),
         Ok(false) => {}
-        Err(e) => eprintln!("room: deleting the room's songs ({}): {e}", dir.display()),
+        Err(e) => ddi_log::warn!(
+            target: "ddi::room",
+            folder = %crate::logging::relative(&dir),
+            error = %e.kind(),
+            "the room's songs were not deleted"
+        ),
     }
 }
 
@@ -247,7 +256,12 @@ pub fn forget_in(store: &str, share: &str) {
         c.retain(|c| c.root != root);
     }
     if let Err(e) = crate::cache::discard(&root) {
-        eprintln!("room: deleting a song of the room ({}): {e}", root.display());
+        ddi_log::warn!(
+            target: "ddi::room",
+            folder = %crate::logging::relative(&root),
+            error = %e.kind(),
+            "a song of the room was not deleted"
+        );
     }
 }
 
@@ -259,9 +273,18 @@ pub fn clear_stores() {
         return;
     };
     match crate::cache::discard(&dir) {
-        Ok(true) => eprintln!("room: songs of rooms left before deleted ({})", dir.display()),
+        Ok(true) => ddi_log::info!(
+            target: "ddi::room",
+            folder = %crate::logging::relative(&dir),
+            "songs of rooms left before deleted"
+        ),
         Ok(false) => {}
-        Err(e) => eprintln!("room: deleting songs of rooms left before ({}): {e}", dir.display()),
+        Err(e) => ddi_log::warn!(
+            target: "ddi::room",
+            folder = %crate::logging::relative(&dir),
+            error = %e.kind(),
+            "songs of rooms left before were not deleted"
+        ),
     }
 }
 
@@ -433,7 +456,12 @@ pub fn ensure_all(id: &str) -> Result<(), ShareError> {
             // A movie or an image missing on the server shows the song's
             // background instead, as a missing file does.
             if let Err(e) = ensure_file(&doc, share, n, &stored, &named, &dir, &|_| {}, &|| false) {
-                eprintln!("share: {}: {e}", named);
+                ddi_log::warn!(
+                    target: "ddi::share",
+                    song = n,
+                    error = %crate::logging::share_said(&e),
+                    "a file of a shared song is missing"
+                );
             }
         }
     }

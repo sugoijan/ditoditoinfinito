@@ -1296,7 +1296,7 @@ impl Studio {
                 }
             }
             Ok(Packed::Unread(why)) => {
-                eprintln!("announcer studio: the game's reader took the pack otherwise: {why}");
+                ddi_log::warn!(target: "ddi::studio", why = ?why, "the game's reader took the pack otherwise");
                 self.set_status(ms::status_unread(error_text(&why)));
             }
             Err(e) => {
@@ -1383,7 +1383,7 @@ impl Studio {
         self.poll_example();
         self.poll_waiting();
         for e in self.store.errors.try_iter() {
-            eprintln!("announcer studio: keeping the draft: {e}");
+            ddi_log::error!(target: "ddi::studio", error = %e, "the draft was not kept");
             self.set_status(ms::status_added_unkept(
                 0,
                 0,

@@ -1891,7 +1891,9 @@ Rust and the browser are implementation details, not advertised features.
   to room while the room lists it, let go when its entry goes, the
   library has the song or the room is left, `sources/rooms.rs`).
   The logging (`logging.rs`, `docs/plans/logging.md`): installed first in
-  `run`, stderr at warn (everything kept where `DDI_LOG` says), a ring for
+  `run`, stderr at warn (everything kept where `DDI_LOG` says; the
+  shell's own lines records by area since round DL, prints only for
+  program output: the `--…` reports, refusals, `[ddi-chat]` lines), a ring for
   the experimental screen, the start's timeline as `ddi::start` records
   (`start_log`, its lines as before, `logging::Timeline`), the settings'
   level followed (`logging::settings_read`, `follow`), and a log file in

@@ -137,7 +137,7 @@ impl PlayHost for Desktop {
     type Deck = ddi_shell::play_view::NoMovies;
 
     fn warn(&self, line: &str) {
-        eprintln!("{line}");
+        ddi_log::warn!(target: "ddi::play", "{line}");
     }
 
     fn lua_stopped(&mut self, key: &str, why: &str) {

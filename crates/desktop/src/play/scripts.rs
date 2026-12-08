@@ -188,7 +188,7 @@ impl ScriptLoad {
                     match loaded {
                         Ok(Some(scripts)) => {
                             for note in scripts.notes() {
-                                eprintln!("scripted backgrounds: {note}");
+                                ddi_log::info!(target: "ddi::scripts", note = %note, "a note on their load");
                             }
                             let sounds = scripts.sound_files();
                             let movies: Vec<String> =
@@ -204,7 +204,7 @@ impl ScriptLoad {
                         }
                         Ok(None) => return Some(None),
                         Err(why) => {
-                            eprintln!("scripted backgrounds did not load: {why}");
+                            ddi_log::warn!(target: "ddi::scripts", why = %why, "the song's scripts did not load");
                             return Some(None);
                         }
                     }
@@ -328,7 +328,7 @@ impl ScriptLoad {
                         Ok(sound) => {
                             out.sounds.insert(f, sound);
                         }
-                        Err(e) => eprintln!("scripted backgrounds: {f}: {e}"),
+                        Err(e) => ddi_log::warn!(target: "ddi::scripts", file = %f, error = %e, "a sound was not read"),
                     }
                 }
                 for text in texts {

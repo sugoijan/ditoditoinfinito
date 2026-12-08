@@ -130,7 +130,7 @@ impl VoiceLoad {
                     ddi_library::announcer::script::Hold::Own,
                 );
                 if let Some(stop) = stop {
-                    eprintln!("announcer {key}: its script stopped: {stop}; its folders speak");
+                    ddi_log::warn!(target: "ddi::announcer", announcer = %key, stop = %stop, "its script stopped: its folders speak");
                     if !stop.stands() {
                         let _ = tx.send(Arrived::Again);
                     }
@@ -190,7 +190,9 @@ impl VoiceLoad {
                 Ok(Arrived::Sound(line, file, sound, tail)) => {
                     self.voice.borrow_mut().add_from(line, &file, sound, tail)
                 }
-                Ok(Arrived::Failed(e)) => eprintln!("announcer: {e}"),
+                Ok(Arrived::Failed(e)) => {
+                    ddi_log::warn!(target: "ddi::announcer", error = %e, "the announcer's sounds were not read")
+                }
                 Ok(Arrived::Again) => self.again = true,
                 Err(mpsc::TryRecvError::Empty) => break,
                 Err(mpsc::TryRecvError::Disconnected) => {

@@ -68,7 +68,7 @@ fn spawn(
             }
         });
     if let Err(e) = spawned {
-        eprintln!("ratings: no thread ({e}); charts keep their songs' numbers");
+        ddi_log::warn!(target: "ddi::ratings", error = %e, "no thread: charts keep their songs' numbers");
     }
     (jobs, answers)
 }

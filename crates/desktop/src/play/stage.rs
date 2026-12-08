@@ -93,7 +93,11 @@ pub fn read(
                     _ => None,
                 };
                 let Some((image, size)) = read else {
-                    eprintln!("stage: {content:?} could not be read");
+                    let kind = match &content {
+                        Content::Image(_) => "image",
+                        Content::Text { .. } => "text",
+                    };
+                    ddi_log::warn!(target: "ddi::play", content = kind, "a work's layer could not be read");
                     continue;
                 };
                 if tx.send((content, image, size)).is_err() {
@@ -121,7 +125,7 @@ fn font_system(system: bool) -> glyphon::cosmic_text::FontSystem {
         )
     };
     if ddi_render::cosmic::back_with(&mut fonts, &crate::gpu::faces(), "Iosevka Term") {
-        eprintln!("No system fonts: a work's text is drawn in the bundled faces");
+        ddi_log::info!(target: "ddi::play", "no system fonts: a work's text is drawn in the bundled faces");
     }
     fonts
 }

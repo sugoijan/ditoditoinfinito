@@ -188,7 +188,7 @@ impl StageRoom {
         let room = self.room()?;
         let reported = ddi_session::battle::report_outcome(&mut room.borrow_mut(), outcome);
         if let Err(why) = reported.taken {
-            eprintln!("room: the stage's outcome was refused: {why:?}");
+            ddi_log::warn!(target: "ddi::room", why = ?why, "the stage's outcome was refused");
         }
         reported.ending
     }
@@ -210,8 +210,15 @@ impl StageRoom {
             return;
         };
         match ddi_session::battle::leave_prompt(&mut room.borrow_mut(), order, song) {
-            LeftPrompt::Forfeited(Err(why)) => eprintln!("room: the forfeit was refused: {why:?}"),
-            LeftPrompt::Lost(Some(e)) => eprintln!("room: stage {}: {e}", order.number),
+            LeftPrompt::Forfeited(Err(why)) => {
+                ddi_log::warn!(target: "ddi::room", why = ?why, "the forfeit was refused")
+            }
+            LeftPrompt::Lost(Some(e)) => ddi_log::warn!(
+                target: "ddi::room",
+                stage = order.number,
+                error = %e,
+                "the stage's prompt was left"
+            ),
             _ => {}
         }
     }
@@ -292,8 +299,18 @@ pub fn upload_with(tx: &NewsTx, job: UploadJob) {
             let result = crate::share::upload_room(&song, &grant, &mut progress);
             if let Err(e) = &result {
                 match entry {
-                    Some(song) => eprintln!("room: sharing the room's song {song}: {e}"),
-                    None => eprintln!("room: sharing stage {stage}: {e}"),
+                    Some(song) => ddi_log::warn!(
+                        target: "ddi::room",
+                        song = %song,
+                        error = %crate::logging::share_said(e),
+                        "the room's song was not shared"
+                    ),
+                    None => ddi_log::warn!(
+                        target: "ddi::room",
+                        stage = %stage,
+                        error = %crate::logging::share_said(e),
+                        "the stage's song was not shared"
+                    ),
                 }
             }
             let _ = tx.send(match entry {
@@ -302,7 +319,12 @@ pub fn upload_with(tx: &NewsTx, job: UploadJob) {
             });
         });
     if let Err(e) = spawned {
-        eprintln!("room: sharing stage {stage}: {e}");
+        ddi_log::warn!(
+            target: "ddi::room",
+            stage = %stage,
+            error = %e,
+            "no thread to share the stage's song"
+        );
     }
 }
 
@@ -340,15 +362,31 @@ pub fn prepare_online_with(
         .spawn(move || {
             let result = (|| {
                 let loaded = crate::share::load_in(job.store.as_deref(), &share, &|| {}).map_err(|e| {
-                    eprintln!("room: reading share {share}: {e}");
+                    ddi_log::warn!(
+                        target: "ddi::room",
+                        error = %crate::logging::share_said(&e),
+                        "the room's share was not read"
+                    );
                     LoadProblem::Download
                 })?;
                 crate::library::register_room_songs(&loaded.songs);
                 let song = crate::play::load::read_chart(&job.song).map_err(|e| {
-                    eprintln!("room: stage song {} unreadable: {e:?}", job.song);
+                    ddi_log::warn!(
+                        target: "ddi::room",
+                        song = %job.song,
+                        error = ?e,
+                        "the stage's song is unreadable"
+                    );
                     LoadProblem::Unreadable
                 })?;
-                let prepared = prepare_stage(&job, &song, &mut |e| eprintln!("room: {e}"))?;
+                let prepared = prepare_stage(&job, &song, &mut |e| {
+                    ddi_log::warn!(
+                        target: "ddi::room",
+                        song = %job.song,
+                        error = %e,
+                        "the stage's song was not prepared"
+                    )
+                })?;
                 if let Some(check) = &check {
                     check(&job, song, prepared.index)?;
                 }
@@ -368,7 +406,7 @@ pub fn prepare_online_with(
             });
         });
     if let Err(e) = spawned {
-        eprintln!("room: preparing a stage song: {e}");
+        ddi_log::warn!(target: "ddi::room", error = %e, "no thread to prepare the stage's song");
     }
 }
 
@@ -390,7 +428,12 @@ pub fn preload_with(tx: &NewsTx, job: PreloadJob) {
         .spawn(move || match job {
             PreloadJob::Listing { song, share, store } => {
                 let result = crate::share::listing_in(&store, &share).map_err(|e| {
-                    eprintln!("room: reading the room's song {song} ({share}): {e}");
+                    ddi_log::warn!(
+                        target: "ddi::room",
+                        song = %song,
+                        error = %crate::logging::share_said(&e),
+                        "the room's song's listing was not read"
+                    );
                     PreloadProblem::Download
                 });
                 let _ = tx.send(ShellNews::Listed {
@@ -428,7 +471,12 @@ pub fn preload_with(tx: &NewsTx, job: PreloadJob) {
                         Ok(())
                     }
                     Err(e) => {
-                        eprintln!("room: downloading the room's song {song} ({share}): {e}");
+                        ddi_log::warn!(
+                            target: "ddi::room",
+                            song = %song,
+                            error = %crate::logging::share_said(&e),
+                            "the room's song was not downloaded"
+                        );
                         Err(PreloadProblem::Download)
                     }
                 };
@@ -437,7 +485,7 @@ pub fn preload_with(tx: &NewsTx, job: PreloadJob) {
             PreloadJob::Forget { share, store } => crate::share::forget_in(&store, &share),
         });
     if let Err(e) = spawned {
-        eprintln!("room: downloading a room's song: {e}");
+        ddi_log::warn!(target: "ddi::room", error = %e, "no thread to download the room's song");
     }
 }
 
@@ -622,7 +670,7 @@ fn redirect(r: &Redirect) {
     if let Redirect::Browser(url) = r
         && let Err(e) = crate::os::open_url(url)
     {
-        eprintln!("online: opening the browser: {e}");
+        ddi_log::warn!(target: "ddi::online", error = %e, "the browser did not open");
     }
 }
 
@@ -669,7 +717,12 @@ fn hand_to_play(
 ) {
     match play {
         Some(slot) => *slot.borrow_mut() = Some(crate::play::Request::stage(order, room)),
-        None => eprintln!("{what}: stage {}: no library to play it from", order.number),
+        None => ddi_log::warn!(
+            target: "ddi::room",
+            what,
+            stage = order.number,
+            "no library to play the stage from"
+        ),
     }
 }
 
@@ -754,7 +807,12 @@ pub fn room_screen_with(
 fn prepare_library(room: &SharedRoom, job: &LoadJob, library: bool, check: Option<&SongCheck>) {
     let result = match crate::play::load::read_chart(&job.song) {
         Ok(song) => prepare_stage(job, &song, &mut |e| {
-            eprintln!("room: stage song {}: {e}", job.song)
+            ddi_log::warn!(
+                target: "ddi::room",
+                song = %job.song,
+                error = %e,
+                "the stage's song was not prepared"
+            )
         })
         .and_then(|prepared| {
             if let Some(check) = check {
@@ -765,7 +823,12 @@ fn prepare_library(room: &SharedRoom, job: &LoadJob, library: bool, check: Optio
         // A sample song (no library): nothing to read.
         Err(ddi_ui::screens::failures::LoadFailure::NoSong) if !library => Ok(None),
         Err(e) => {
-            eprintln!("room: stage song {} unreadable: {e:?}", job.song);
+            ddi_log::warn!(
+                target: "ddi::room",
+                song = %job.song,
+                error = ?e,
+                "the stage's song is unreadable"
+            );
             Err(LoadProblem::Unreadable)
         }
     };

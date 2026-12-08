@@ -200,7 +200,7 @@ impl PreviewMovieHost {
         crate::video::protect_external_frames(device, encoder);
         deck.update(&layers, t, picture.renderer_mut(), device, queue);
         if let Some((_, e)) = deck.failed().first() {
-            eprintln!("preview video {name}: {e}");
+            ddi_log::warn!(target: "ddi::video", error = %e, "song select's preview movie failed");
             self.state.fail(e.to_string());
             return;
         }

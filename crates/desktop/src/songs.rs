@@ -918,7 +918,7 @@ impl Songs {
         if let Some((token, result)) = access {
             *self.share_access.borrow_mut() = None;
             if let Err(e) = crate::share::told(&token, result) {
-                eprintln!("sharing: what the token may do: {e}");
+                ddi_log::warn!(target: "ddi::share", error = %crate::logging::share_said(&e), "what the token may do was not read");
             }
             self.feed.borrow_mut().share_access = true;
             ui.broadcast(Message::new(FEED));
@@ -1287,7 +1287,7 @@ impl Songs {
                 if let Some(plays) = &self.plays {
                     plays.remove_play(&id, |r| {
                         if let Err(e) = r {
-                            eprintln!("play history: removing a play: {e}");
+                            ddi_log::warn!(target: "ddi::history", error = %e, "a play was not removed");
                         }
                     });
                 }
@@ -1415,7 +1415,9 @@ pub fn screen(env: &Env, songs: &Rc<Songs>, sound: Option<SharedPlayer>) -> Sele
             if let SelectCall::Edit { song, chart } = &call {
                 match crate::editor::screen(&env, &songs, song, *chart) {
                     Ok(screen) => cx.push(screen),
-                    Err(e) => eprintln!("editor: {song}: {e}"),
+                    Err(e) => {
+                        ddi_log::warn!(target: "ddi::editor", song = %song, error = %e, "the editor did not open")
+                    }
                 }
                 return;
             }
@@ -1429,7 +1431,7 @@ pub fn screen(env: &Env, songs: &Rc<Songs>, sound: Option<SharedPlayer>) -> Sele
                     Some(Err(e)) => {
                         // The decoder's own words for the log; the
                         // notice is short.
-                        eprintln!("new song: {e}");
+                        ddi_log::warn!(target: "ddi::editor", error = %e, "no new song");
                         songs.notices.borrow_mut().push(Notice::error(
                             ddi_ui::screens::failures::new_song_notice(&e),
                         ));

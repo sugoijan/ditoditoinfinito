@@ -330,9 +330,9 @@ fn log_lines(pending: &mut String) {
         let line: String = pending.drain(..=nl).collect();
         let n = LINES.fetch_add(1, std::sync::atomic::Ordering::Relaxed) + 1;
         if n < MAX_LOG_LINES {
-            eprintln!("[video] {}", line.trim_end());
+            ddi_log::warn!(target: "ddi::video", line = line.trim_end(), "the decoder said");
         } else if n == MAX_LOG_LINES {
-            eprintln!("[video] further decoder messages are not shown");
+            ddi_log::warn!(target: "ddi::video", "further decoder messages are not shown");
         }
     }
 }

@@ -110,7 +110,7 @@ fn make(songs: &Songs, music: &Path) -> Result<Made, String> {
 /// library told.
 pub fn forget(songs: &Songs, id: &str, dir: &Path) {
     if let Err(e) = std::fs::remove_dir_all(dir) {
-        eprintln!("editor: removing {}: {e}", dir.display());
+        ddi_log::warn!(target: "ddi::editor", folder = %crate::logging::relative(dir), error = %e.kind(), "a new song's folder was not removed");
     }
     songs.put_songs(Vec::new(), &[id.to_string()]);
 }

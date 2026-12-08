@@ -1195,7 +1195,7 @@ impl Finder {
                     .problem
                     .and_then(|_| Self::details_of(&failure, diagnostics.as_deref()));
                 if !failure.is_cancelled() {
-                    eprintln!("sources: operation {op} failed: {failure:?}");
+                    ddi_log::warn!(target: "ddi::sources", operation = %op, failure = ?failure, "an operation failed");
                 }
                 self.changed();
             }
@@ -1251,12 +1251,12 @@ impl Finder {
                     self.off.insert(plugin.clone(), p);
                 }
                 if why.strikes() {
-                    eprintln!(
-                        "sources: {plugin} stopped: {why:?}{}",
-                        diagnostics
-                            .as_deref()
-                            .map(|d| format!("\n{d}"))
-                            .unwrap_or_default()
+                    ddi_log::warn!(
+                        target: "ddi::sources",
+                        plugin = %plugin,
+                        why = ?why,
+                        diagnostics = diagnostics.as_deref().unwrap_or_default(),
+                        "a plugin stopped"
                     );
                 }
                 self.changed();
@@ -1316,7 +1316,7 @@ impl Finder {
                 self.problem = Self::refused_for(reach, Purpose::Import);
             }
             Err(super::import::ImportError::Failed(e)) => {
-                eprintln!("sources: importing “{}”: {e}", importing.title);
+                ddi_log::warn!(target: "ddi::sources", error = %e, "a song was not imported");
                 self.problem = Some(Problem::ImportFailed);
                 self.details = Some(e);
             }

@@ -636,7 +636,7 @@ impl Shell {
                 .flatten()
             {
                 if let Some(line) = reason.line() {
-                    eprintln!("{line}: the window opens on the main display");
+                    ddi_log::info!(target: "ddi::window", why = line, "the window opens on the main display");
                 }
             }
             let made = window_state::Saved::made(&placement, &displays);
@@ -948,14 +948,14 @@ impl Shell {
             use std::sync::atomic::{AtomicU32, Ordering};
             static LOGGED: AtomicU32 = AtomicU32::new(0);
             if LOGGED.fetch_add(1, Ordering::Relaxed) < 20 {
-                eprintln!("wgpu: {error}");
+                ddi_log::error!(target: "ddi::gpu", error = %error, "wgpu");
             }
         }));
         let lost = self.lost.clone();
         let wake = self.play.wake.clone();
         device.set_device_lost_callback(move |reason, message| {
             if reason != wgpu::DeviceLostReason::Destroyed || !message.is_empty() {
-                eprintln!("the GPU device was lost ({reason:?}): {message}");
+                ddi_log::error!(target: "ddi::gpu", reason = ?reason, message = %message, "the GPU device was lost");
             }
             lost.store(true, std::sync::atomic::Ordering::SeqCst);
             if let Some(w) = &wake {
@@ -983,7 +983,7 @@ impl Shell {
         self.play.device_lost();
         let field = self.window().map(|s| s.gpu.field.for_new_device());
         if let Err(e) = self.with_gpu(window) {
-            eprintln!("no new GPU device: {e}");
+            ddi_log::error!(target: "ddi::gpu", error = %e, "no new GPU device");
             self.error = Some(e);
             return;
         }
@@ -1229,7 +1229,7 @@ impl Shell {
                 window_state::KEY,
                 state,
             ) {
-                eprintln!("the window's state was not saved: {e}");
+                ddi_log::warn!(target: "ddi::window", error = %e, "the window's state was not saved");
             }
         } else if last {
             window_log(|| format!("nothing new to save at quit: {:?}", writes.current()));
@@ -1275,12 +1275,12 @@ impl Shell {
         let secs = hidden.as_secs_f64();
         if self.play.plays_on_unseen() {
             // A room's stage was judged on meanwhile (round P1b).
-            eprintln!("the window was hidden for {secs:.2} s: the stage played on");
+            ddi_log::info!(target: "ddi::play", hidden_s = secs, "the window was hidden: the stage played on");
         } else if stops {
-            eprintln!("the window was hidden for {secs:.2} s: the play stops as interrupted");
+            ddi_log::info!(target: "ddi::play", hidden_s = secs, "the window was hidden: the play stops as interrupted");
             self.play.feed.borrow_mut().interrupted = true;
         } else {
-            eprintln!("the window was hidden for {secs:.2} s: the play goes on");
+            ddi_log::info!(target: "ddi::play", hidden_s = secs, "the window was hidden: the play goes on");
         }
     }
 
@@ -1826,7 +1826,7 @@ impl Shell {
             other => {
                 self.surface_failures += 1;
                 if self.surface_failures <= 3 {
-                    eprintln!("no frame from the surface: {other:?}");
+                    ddi_log::warn!(target: "ddi::gpu", status = ?other, "no frame from the surface");
                 }
                 s.surface.configure(&s.gpu.device, &s.config);
                 self.retry_at = Some(Instant::now() + RETRY);
@@ -1839,11 +1839,10 @@ impl Shell {
             .then(|| self.pacer.acquired(acquire, crate::clock::now().0))
             .flatten();
         if self.pacer.fallbacks > fallbacks {
-            eprintln!(
-                "late pacing kept missing refreshes with its margin at its cap: \
-                 blocking frames ({} in flight) until the window's size or \
-                 fullscreen changes",
-                self.pacer.in_flight()
+            ddi_log::info!(
+                target: "ddi::pacing",
+                in_flight = self.pacer.in_flight(),
+                "late pacing kept missing refreshes with its margin at its cap: blocking frames until the window's size or fullscreen changes"
             );
         }
         let mut sample = None;
@@ -1968,7 +1967,9 @@ impl Shell {
             {
                 match crate::editor::screen(env, songs, &id, chart) {
                     Ok(screen) => self.ui.push(screen),
-                    Err(e) => eprintln!("--edit {id}: {e}"),
+                    Err(e) => {
+                        ddi_log::warn!(target: "ddi::editor", song = %id, error = %e, "--edit: the editor did not open")
+                    }
                 }
             }
             let invalidated = crate::start_log::part("previews", crate::library::take_invalidated_previews);

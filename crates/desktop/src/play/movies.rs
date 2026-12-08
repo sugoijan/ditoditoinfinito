@@ -81,7 +81,7 @@ impl MovieShell for Decoders {
     }
 
     fn warn(&self, line: &str) {
-        eprintln!("{line}");
+        ddi_log::warn!(target: "ddi::video", "{line}");
     }
 }
 
