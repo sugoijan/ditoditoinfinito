@@ -247,36 +247,79 @@ mod tests {
             music: true,
             music_from: 0.25,
             cues: vec![
-                Cue { at: 0.3, part: Part::Line },
-                Cue { at: 0.4, part: Part::Line },
-                Cue { at: 0.5, part: Part::Clap },
-                Cue { at: 1.0, part: Part::Mine },
-                Cue { at: 1.25, part: Part::Line },
+                Cue {
+                    at: 0.3,
+                    part: Part::Line,
+                },
+                Cue {
+                    at: 0.4,
+                    part: Part::Line,
+                },
+                Cue {
+                    at: 0.5,
+                    part: Part::Clap,
+                },
+                Cue {
+                    at: 1.0,
+                    part: Part::Mine,
+                },
+                Cue {
+                    at: 1.25,
+                    part: Part::Line,
+                },
             ],
             voice: None,
         };
-        let levels = Levels { volume: 0.7, voice: 0.5 };
+        let levels = Levels {
+            volume: 0.7,
+            voice: 0.5,
+        };
         let (tx, rx) = std::sync::mpsc::channel();
         let mut mix = Mix::new(&mut audio, scene.clone(), levels, Some(7), Some(rx));
         mix.tick(&mut audio);
         assert!(mix.waiting());
-        let line = audio.buffer_from_pcm(vec![vec![0.2; 24_000]], 48_000).unwrap();
+        let line = audio
+            .buffer_from_pcm(vec![vec![0.2; 24_000]], 48_000)
+            .unwrap();
         tx.send(Ok(line)).unwrap();
         mix.tick(&mut audio);
         assert!(mix.waiting(), "the music still decoding");
         assert!(!mix.decoded(8, &Err("not this one".into())));
-        let music = audio.buffer_from_pcm(vec![vec![0.1; 72_000], vec![-0.1; 72_000]], 48_000).unwrap();
+        let music = audio
+            .buffer_from_pcm(vec![vec![0.1; 72_000], vec![-0.1; 72_000]], 48_000)
+            .unwrap();
         assert!(mix.decoded(7, &Ok(music)));
         now.fetch_add(10_000_000, Ordering::SeqCst);
         mix.tick(&mut audio);
         assert!(mix.heard(&audio).is_none(), "not heard before its start");
-        mix.set_levels(&mut audio, Levels { volume: 0.4, voice: 0.5 });
-        mix.set_levels(&mut audio, Levels { volume: 0.4, voice: 0.25 });
-        mix.set_levels(&mut audio, Levels { volume: 0.4, voice: 0.25 });
+        mix.set_levels(
+            &mut audio,
+            Levels {
+                volume: 0.4,
+                voice: 0.5,
+            },
+        );
+        mix.set_levels(
+            &mut audio,
+            Levels {
+                volume: 0.4,
+                voice: 0.25,
+            },
+        );
+        mix.set_levels(
+            &mut audio,
+            Levels {
+                volume: 0.4,
+                voice: 0.25,
+            },
+        );
         now.fetch_add(1_500_000_000, Ordering::SeqCst);
         mix.tick(&mut audio);
         let heard = mix.heard(&audio).expect("heard");
-        let heard = format!("heard {} at {:.6} levels {:?} rate {}", heard.scene, heard.at, heard.levels, heard.waves.rate);
+        let heard = format!(
+            "heard {} at {:.6} levels {:?} rate {}",
+            heard.scene, heard.at, heard.levels, heard.waves.rate
+        );
         now.fetch_add(7_300_000_000, Ordering::SeqCst);
         mix.tick(&mut audio);
         mix.stop(&mut audio);
