@@ -581,6 +581,15 @@ impl DialDialog {
 }
 
 impl Screen for DialDialog {
+    /// Closed by anything but itself (a surface, its owner leaving): as
+    /// its own Back ends it, its sound stopped and the volume put back
+    /// (review 3, settings-sound-motion F1).
+    fn closing(&mut self, cx: &mut Cx) {
+        if !self.done {
+            self.end(cx);
+        }
+    }
+
     fn presentation(&self) -> Option<crate::look::Presentation<'_>> {
         Some(self.env.presentation())
     }

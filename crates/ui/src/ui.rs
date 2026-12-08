@@ -2286,6 +2286,12 @@ impl Ui {
         for o in owned {
             self.close(o, cancel);
         }
+        // What it holds outside the UI let go, however it was closed.
+        let mut cx = self.cx(id, false);
+        if let Some(layer) = self.layer_mut(id) {
+            layer.screen.closing(&mut cx);
+        }
+        self.apply(id, cx);
         self.release_layer(id);
         if left <= 0.0 {
             self.left(id);

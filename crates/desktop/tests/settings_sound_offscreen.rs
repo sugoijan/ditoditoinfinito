@@ -54,6 +54,29 @@ fn store(level: Level, lang: &str, volume: f32) {
 /// the test's clock that the window's loop ticks each frame (as the
 /// window does), and the announcers listed.
 fn window(gpu: &mut Gpu, size: [u32; 2]) -> (Window, SharedPlayer) {
+    window_over(gpu, size, None)
+}
+
+/// A screen under Settings that brings itself back on demand, as a room's
+/// song select does for its due stage's Go (`Cx::surface`).
+struct Surfacer {
+    go: Rc<std::cell::Cell<bool>>,
+}
+
+impl ddi_ui::screen::Screen for Surfacer {
+    fn build(&mut self, _cx: &mut ddi_ui::screen::Cx) -> ddi_actor::Actor {
+        ddi_ui::screens::frame("Surfacer", Vec::new())
+    }
+
+    fn update(&mut self, _dt: f32, _root: &mut ddi_actor::Actor, cx: &mut ddi_ui::screen::Cx) {
+        if self.go.take() {
+            cx.surface();
+        }
+    }
+}
+
+/// [`window`], Settings over `base` where given.
+fn window_over(gpu: &mut Gpu, size: [u32; 2], base: Option<Surfacer>) -> (Window, SharedPlayer) {
     let clock = Clock::new();
     let c = clock.0.clone();
     let audio = Audio::headless(1.0, Some(Arc::new(move || c.load(Ordering::Relaxed))));
@@ -67,6 +90,9 @@ fn window(gpu: &mut Gpu, size: [u32; 2]) -> (Window, SharedPlayer) {
     let css = [size[0] as f32 / ratio, size[1] as f32 / ratio];
     ui.handle(UiEvent::Resize { size: css, ratio });
     ui.set_design(ddi_ui::screens::design_for(&*env.look, css));
+    if let Some(base) = base {
+        ui.push(base);
+    }
     let (screen, shared) = ddi_desktop::options::screen_in(&env, Some(player.clone()), None, None);
     ui.push(screen);
     let mut w = Window {
@@ -214,6 +240,48 @@ fn the_volume_dials_play_and_draw_what_is_heard() {
         }
     }
     let _ = ddi_l10n::set_language("en");
+}
+
+/// A volume's dial closed from outside (a room's due stage's Go
+/// surfacing the room under Settings; review 3, settings-sound-motion F1):
+/// the preview stopped and the game's Volume given back to the one stored,
+/// as the dial's own Back gives it.
+#[test]
+fn a_volume_dial_closed_from_outside_puts_the_volume_back() {
+    common::indexes();
+    let Some(adapter) = common::gpu::adapter_or_skip() else {
+        return;
+    };
+    let (device, queue) = gpu::device(&adapter).unwrap();
+    let mut gpu = Gpu::new(device, queue, FORMAT);
+    assert!(ddi_l10n::set_language("en"));
+    store(Level::Basic, "en", 1.0);
+    let go = Rc::new(std::cell::Cell::new(false));
+    let (mut w, player) = window_over(&mut gpu, [1280, 720], Some(Surfacer { go: go.clone() }));
+    listed(&mut gpu, &mut w);
+    open_section(&mut gpu, &mut w, "Sound");
+    to_row(&mut gpu, &mut w, "volume");
+    w.key(&mut gpu, "Enter", "Enter");
+    w.open_drawn(&mut gpu);
+    heard_in(&mut gpu, &mut w, &player);
+    dial_to(&mut gpu, &mut w, 10);
+    let shown = ddi_ui::state::settings::slider_to_volume(0.1);
+    assert_eq!(player.borrow().volume(), Some(shown), "the dial's level heard");
+    go.set(true);
+    for _ in 0..240 {
+        if !w.ui.layers().iter().any(|l| l.name == "options") {
+            break;
+        }
+        w.tick(&mut gpu);
+    }
+    assert!(!w.ui.layers().iter().any(|l| l.name == "options"), "Settings left: {:?}", w.ui.layers());
+    assert!(w.env.state.borrow().dial.is_none());
+    w.frames(&mut gpu, 4);
+    let given = player.borrow().given();
+    assert_eq!(given.last().map(String::as_str), Some("stopped"), "{given:?}");
+    assert!(player.borrow().heard().is_none());
+    assert_eq!(player.borrow().volume(), Some(1.0), "the Volume stored, heard again");
+    assert_eq!(Settings::load().volume, 1.0, "nothing stored");
 }
 
 /// Assist clap's and Mine sound's tiles (round PX-D): the focused tile

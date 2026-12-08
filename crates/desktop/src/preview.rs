@@ -147,6 +147,9 @@ pub struct Player {
     /// What the previews' mixes gave the mixer, in order, for the record
     /// (`mix::Mix::given`).
     pub mixed: Vec<String>,
+    /// The game's Volume last given to the master ([`Player::set_volume`]),
+    /// for the record.
+    volume: Option<f32>,
 }
 
 pub type SharedPlayer = Rc<RefCell<Player>>;
@@ -185,6 +188,7 @@ impl Player {
             staged: None,
             mix: None,
             mixed: Vec::new(),
+            volume: None,
         }
     }
 
@@ -431,7 +435,14 @@ impl Player {
     }
 
     pub fn set_volume(&mut self, volume: f32) {
+        self.volume = Some(volume);
         self.audio.set_master_volume(volume);
+    }
+
+    /// The game's Volume last given to the master (none yet: the one it
+    /// was opened with), for the record.
+    pub fn volume(&self) -> Option<f32> {
+        self.volume
     }
 
     /// The options' volume sample: song `id`'s preview at `volume`, at

@@ -2159,6 +2159,50 @@ fn a_chooser_closed_from_outside_gives_its_tiles_up_and_uncovers_options() {
     assert!(chooser(&r).is_none(), "Options uncovered");
 }
 
+/// A volume's dial or a sounding chooser closed from outside (a room's due
+/// stage's Go surfacing the room, review 3, settings-sound-motion F1 and
+/// F2): its sound stopped and the game's volume put back to the one
+/// stored, as its own Back does.
+#[test]
+fn a_sounding_dial_or_chooser_closed_from_outside_stops_and_puts_the_volume_back() {
+    for (row, dial_open) in [("volume", true), ("announcer_volume", true), ("assist_clap", false)] {
+        let go = Rc::new(std::cell::Cell::new(false));
+        let mut r = rig_full([1280.0, 720.0], DESIGN, Level::Advanced, Some(Surfacer { go: go.clone() }));
+        r.section("Sound");
+        r.row(row);
+        let stored_volume = stored().volume;
+        r.h.key("Enter", "Enter");
+        r.h.run(0.2);
+        if dial_open {
+            assert!(dial(&r).is_some(), "{row}'s dial");
+            r.h.key("ArrowLeft", "ArrowLeft");
+            r.h.key("ArrowLeft", "ArrowLeft");
+        } else {
+            assert!(chooser(&r).is_some(), "{row}'s chooser");
+            r.h.key("ArrowRight", "ArrowRight");
+        }
+        assert!(
+            r.fake.log.borrow().iter().any(|l| l.starts_with("preview ") && !l.starts_with("preview stop")),
+            "{row}: {:?}",
+            r.fake.log.borrow()
+        );
+        r.fake.log.borrow_mut().clear();
+        go.set(true);
+        r.h.run(1.0);
+        assert!(dial(&r).is_none() && chooser(&r).is_none(), "{row}: closed");
+        let log = r.fake.log.borrow().clone();
+        assert!(log.iter().any(|l| l.starts_with("preview stop")), "{row}: {log:?}");
+        if dial_open {
+            assert_eq!(
+                log.iter().rev().find(|l| l.starts_with("volume")),
+                Some(&format!("volume {stored_volume:.3}")),
+                "{row}: {log:?}"
+            );
+        }
+        assert_eq!(stored().volume, stored_volume, "{row}: nothing stored");
+    }
+}
+
 /// The page that held a chooser going (the web's navigation away): its
 /// tiles given up with it.
 #[test]

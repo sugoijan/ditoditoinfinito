@@ -257,6 +257,13 @@ pub trait Screen {
     /// dialogs and popups: they cover nothing.
     fn shown(&mut self, _shown: bool, _root: &mut Actor, _cx: &mut Cx) {}
 
+    /// It starts leaving, whoever closes it (itself, its owner's leaving,
+    /// the UI: a [`Cx::surface`], a screen leaving with its dialogs): the
+    /// one place every close passes, dialogs and popups too, where what
+    /// it holds outside the UI (a sound playing, the game's volume moved)
+    /// is let go. Called once, as its leaving starts.
+    fn closing(&mut self, _cx: &mut Cx) {}
+
     /// Whether the screen moves things itself (a list's inertia, not
     /// tweens): frames keep coming while it does (P13).
     fn animating(&self) -> bool {
