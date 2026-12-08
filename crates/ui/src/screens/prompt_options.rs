@@ -329,7 +329,8 @@ impl PlayOptions {
     }
 
     /// What the prompt shows of them, and which of its rows open a
-    /// chooser.
+    /// chooser: exactly those [`PlayOptions::chooser`] gives one, so that
+    /// a row marked as opening one never starts the play at Enter.
     pub fn show(&self, state: &mut super::prompt::PromptState) {
         let rows = self.rows();
         let choosers = rows
@@ -337,6 +338,7 @@ impl PlayOptions {
             .filter(|r| {
                 super::options_choosers::kind(&self.model, &r.id)
                     .is_some_and(super::options_choosers::Kind::marked_in_prompt)
+                    && self.chooser(&r.id).is_some()
             })
             .map(|r| r.id.clone())
             .collect();

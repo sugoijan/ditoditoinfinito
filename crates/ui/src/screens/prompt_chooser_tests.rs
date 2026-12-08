@@ -140,6 +140,32 @@ fn enter_on_a_row_opens_its_chooser_and_the_countdown_waits() {
     assert_eq!(seen.borrow().last().map(|s| &s.0), Some(&PromptChoice::Start));
 }
 
+/// Every row the prompt shows (review 3, settings-core F2): marked as
+/// opening a chooser exactly where Enter on it opens one, and Enter on a
+/// marked row never starts the play (Turn, an Explained row of Settings',
+/// was marked and started it).
+#[test]
+fn a_row_is_marked_exactly_where_enter_opens_its_chooser() {
+    for level in [Level::Basic, Level::Advanced] {
+        let ids: Vec<String> = {
+            let _shown = prompt_with_choosers(level, [1280.0, 720.0]);
+            view().options.iter().map(|o| o.split('=').next().unwrap().to_string()).collect()
+        };
+        assert!(ids.len() > 3, "{ids:?}");
+        for id in ids {
+            let (mut h, seen, _options) = prompt_with_choosers(level, [1280.0, 720.0]);
+            let marked = h.ui.actor(&format!("Opt.{id}.Chooser")).is_some();
+            up_to(&mut h, &id);
+            h.key("Enter", "Enter");
+            h.run(0.3);
+            let opened = chooser_of(&h).is_some();
+            let started = seen.borrow().iter().any(|(c, _)| *c == PromptChoice::Start);
+            assert_eq!(marked, opened, "{level:?} {id}: marked {marked}, opened {opened}");
+            assert!(!(marked && started), "{level:?} {id}: marked and started the play");
+        }
+    }
+}
+
 /// A tap on a row's label or mark opens its chooser; ◀ ▶ still step the
 /// row; a row without one still cycles at a tap.
 #[test]

@@ -91,13 +91,13 @@ impl Kind {
         )
     }
 
-    /// Whether the start prompt marks its row of this kind as opening a
-    /// chooser (`super::prompt_options::PlayOptions::show`): every kind
-    /// but an On/Off row and a dial. An Explained row and one of
-    /// pictures are marked, though the prompt opens none of
-    /// [`Kind::settings_only`]'s (the prompt's Turn).
+    /// Whether the start prompt may mark its row of this kind as opening
+    /// a chooser (`super::prompt_options::PlayOptions::show`, which marks
+    /// only a row whose chooser [`spec`] gives): none of
+    /// [`Kind::settings_only`]'s, which the prompt never opens (its Turn,
+    /// an Explained row, steps).
     pub fn marked_in_prompt(self) -> bool {
-        !matches!(self, Kind::Switch | Kind::Dial)
+        !self.settings_only()
     }
 }
 
