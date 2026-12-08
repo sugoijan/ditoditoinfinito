@@ -866,9 +866,34 @@ pub struct Stills<L: SkinLoad> {
     /// chooser wants a still (its textures are large; nothing should
     /// hold them through a play: review 2, finding 3).
     release: bool,
-    /// The generated tiles' pass and music (round CH5).
-    generative: Option<GenerativePipeline>,
+    /// The generated tiles' music (round CH5).
     music: MusicState,
+    /// What the stills and the live tiles draw their scenes with.
+    passes: Passes,
+    /// The stills' drawing of the scenes' dancing hand, and the host's
+    /// clock its preparation keeps its share of a frame by
+    /// ([`Stills::set_host_clock`]).
+    hand: HandDraw,
+    host_clock: Option<HostClock>,
+    /// The scenes' backdrops' song picture (round PX-C).
+    picture: PictureState,
+    /// The stills' preview's skin being put on it (round PX-C).
+    staging: Option<Staging>,
+    /// The last stills asked for and the pictures' emotes' version they
+    /// were asked under (round EM): asked again once it moves, so that a
+    /// chat's still is drawn again once, by its key.
+    last: Option<Wanted>,
+    emotes_version: u64,
+}
+
+/// What the stills and the live tiles draw a scene's picture with, each
+/// made with the first picture that wants it and kept for the session.
+#[derive(Default)]
+struct Passes {
+    /// The generated backdrops' pass (round CH5) and the scenes' movie
+    /// (round PX-C).
+    generative: Option<GenerativePipeline>,
+    movie: MovieFrames,
     /// The 2D pass a scene's lyrics are drawn over it by, made with the
     /// first ([`Stills::set_text`]'s rasterizer), and what makes the
     /// rasterizer.
@@ -880,25 +905,100 @@ pub struct Stills<L: SkinLoad> {
     /// The 2D pass scenes' touch controls are drawn over them by (round
     /// PX-G), made with the first, and the glyphs' atlas in it.
     touch: Option<TouchPass>,
-    /// The scenes' dancing hand (round PX-C): its loops prepared this
-    /// session, the stills' drawing of it, and the host's clock its
-    /// preparation keeps its share of a frame by ([`Stills::set_host_clock`]).
+    /// The scenes' dancing hand's loops prepared this session (round
+    /// PX-C).
     hands: HandLoops,
-    hand: HandDraw,
-    host_clock: Option<HostClock>,
-    /// The scenes' backdrops' song picture and movie (round PX-C).
-    picture: PictureState,
-    movie: MovieFrames,
-    /// The stills' preview's skin being put on it (round PX-C).
-    staging: Option<Staging>,
     /// The 2D pass the scenes' chats draw with (round PX-H), made with
     /// the first.
     chat_painter: Option<Painter>,
-    /// The last stills asked for and the pictures' emotes' version they
-    /// were asked under (round EM): asked again once it moves, so that a
-    /// chat's still is drawn again once, by its key.
-    last: Option<Wanted>,
-    emotes_version: u64,
+}
+
+impl Passes {
+    /// `job`'s `scene` drawn on `preview` with what shows over it (its
+    /// touch controls lit in `touch`, its lyrics and a stage's words):
+    /// a still (`clock` `None`) or a live tile's frame on the chooser's
+    /// clock, the same way. `chat` gives the chat it shows and that
+    /// chat's clock once the picture waits for nothing more. Whether the
+    /// picture is whole; `None` while it waits (its pictures' emotes, its
+    /// text, its hand), a frame later.
+    #[allow(clippy::too_many_arguments)]
+    fn draw_scene<'c>(
+        &mut self,
+        preview: &mut FieldPreview,
+        (device, queue, encoder): (&wgpu::Device, &wgpu::Queue, &mut wgpu::CommandEncoder),
+        job: &Job,
+        scene: &Scene,
+        picture: Option<Option<Rc<ScenePicture>>>,
+        music: Option<Option<Rc<ChooserMusic>>>,
+        (hand, host): (&mut HandDraw, Option<&dyn Fn() -> f64>),
+        touch: &mut crate::touch_controls::TouchView,
+        clock: Option<f64>,
+        chat: impl FnOnce() -> Option<(&'c mut crate::chat_scene::SceneChat, Option<f64>)>,
+    ) -> Option<bool> {
+        // A chat's picture waits a few frames for the pictures' bundled
+        // emotes (round EM: never the placeholders; a still is then
+        // asked for again under their version).
+        if job.chat.is_some() && crate::picture_emotes::settling() {
+            return None;
+        }
+        // Its text first: a picture with words or a chat waits for the
+        // shell's (none drawn without it is kept as that still), or is
+        // drawn without them where it never comes (code review 3: it
+        // waited for ever, every still behind it with it).
+        if !ready_text(
+            (&mut self.text, &mut self.no_text),
+            (&mut self.chat_painter, &mut self.lyrics),
+            (device, queue),
+            job.chat.is_some(),
+            scene_words(scene),
+        ) {
+            return None;
+        }
+        let chat = chat()
+            .zip(self.chat_painter.as_mut())
+            .map(|((c, at), p)| (c, p, at));
+        let mut backdrops = Backdrops {
+            picture,
+            music,
+            generative: &mut self.generative,
+            movie: &mut self.movie,
+        };
+        let mut staged = None;
+        let (whole, shown) = draw_scene_job(
+            preview,
+            (&mut self.hands, hand, host),
+            &mut backdrops,
+            (device, queue, encoder),
+            job,
+            scene,
+            clock,
+            &mut staged,
+            chat,
+        )?;
+        // A still is taken whole alone (a strip takes a frame a cell):
+        // nothing more drawn over a part of it.
+        if !whole && clock.is_none() {
+            return Some(false);
+        }
+        if let Some(t) = preview.texture() {
+            let t = t.clone();
+            if let Some(shown) = shown {
+                // A still's lights as they are at its moment: lit where
+                // the lane is held.
+                draw_touch(&mut self.touch, touch, shown, clock.unwrap_or(0.0), (device, queue, encoder), &t);
+            }
+            draw_lyrics(
+                &mut self.lyrics,
+                &*preview,
+                scene,
+                clock,
+                (device, queue, encoder),
+                &t,
+                staged.as_ref(),
+            );
+        }
+        Some(whole)
+    }
 }
 
 /// A shell's clock, host seconds, that the hand's preparation is bounded
@@ -937,19 +1037,12 @@ impl<L: SkinLoad> Default for Stills<L> {
             warm: false,
             owner: std::rc::Weak::new(),
             release: false,
-            generative: None,
             music: MusicState::Unasked,
-            lyrics: None,
-            text: None,
-            no_text: false,
-            touch: None,
-            hands: HandLoops::default(),
+            passes: Passes::default(),
             hand: HandDraw::default(),
             host_clock: None,
             picture: PictureState::Unasked,
-            movie: MovieFrames::default(),
             staging: None,
-            chat_painter: None,
             last: None,
             emotes_version: 0,
         }
@@ -960,7 +1053,7 @@ impl<L: SkinLoad> Stills<L> {
     /// What makes the text scenes' lyrics are drawn with (each shell's,
     /// told once).
     pub fn set_text(&mut self, make: TextMaker) {
-        self.text = Some(make);
+        self.passes.text = Some(make);
     }
 
     /// The host's clock (seconds) the scenes' hand prepares by, a slice
@@ -985,7 +1078,7 @@ impl<L: SkinLoad> Stills<L> {
     /// seconds spent and the most one frame took, why it failed), for
     /// the costs' measures and the debug state.
     pub fn hands_report(&self) -> Vec<(bool, f64, f64, Option<String>)> {
-        self.hands.report()
+        self.passes.hands.report()
     }
 
     /// A chooser's stills ([`Queue::want`]) and live tiles (a request to
@@ -1134,7 +1227,7 @@ impl<L: SkinLoad> Stills<L> {
         self.queue.pending()
             || !self.live.is_empty()
             || crate::picture_emotes::busy()
-            || self.hands.preparing()
+            || self.passes.hands.preparing()
             || self.warm
             || !self.to_empty.is_empty()
             || self.release
@@ -1311,10 +1404,10 @@ impl<L: SkinLoad> Stills<L> {
         self.tidy();
         // The lyrics' 2D pass: one frame of its draws from here (the last
         // frame's were submitted with it).
-        if let Some((p, _)) = &mut self.lyrics {
+        if let Some((p, _)) = &mut self.passes.lyrics {
             p.submitted();
         }
-        if let Some(t) = &mut self.touch {
+        if let Some(t) = &mut self.passes.touch {
             t.painter.submitted();
         }
         let new = || FieldPreview::new(device, queue, float, &[ddi_render::HUD_FONT]);
@@ -1378,6 +1471,7 @@ impl<L: SkinLoad> Stills<L> {
                     continue;
                 };
                 let pipeline = self
+                    .passes
                     .generative
                     .get_or_insert_with(|| GenerativePipeline::new(device, queue));
                 draw_generated(pipeline, device, queue, target, g, music.as_deref(), t);
@@ -1424,85 +1518,47 @@ impl<L: SkinLoad> Stills<L> {
                 live.shows = Some(live.job.key.clone());
             }
             if let Some(scene) = &live.job.scene {
-                let mut backdrops = Backdrops {
-                    picture: picture.clone(),
-                    music: music.clone(),
-                    generative: &mut self.generative,
-                    movie: &mut self.movie,
-                };
-                let mut staged = None;
-                // A chat's live tile waits for the pictures' bundled emotes
-                // as its still does (round EM: never the placeholders).
-                if live.job.chat.is_some() && crate::picture_emotes::settling() {
-                    continue;
-                }
-                // Its text, as its still's: a frame later where it comes
-                // later (never drawn without its chat meanwhile).
-                if !ready_text(
-                    (&mut self.text, &mut self.no_text),
-                    (&mut self.chat_painter, &mut self.lyrics),
-                    (device, queue),
-                    live.job.chat.is_some(),
-                    scene_words(scene),
-                ) {
-                    continue;
-                }
-                if let Some((config, reduced)) = &live.job.chat {
-                    // Made again where what it shows changed (its settings,
-                    // or the pictures' emotes, round EM), its opacity alone
-                    // put on it (round PX-M: a dial's steps). Tiles begun
-                    // within a second of the chooser's first chat play on
-                    // its clock, one clock for them all (the two sides of
-                    // Chatter names differ by the names alone); one begun
-                    // later (a focus moved) on its own, so that it never
-                    // plays a long way on in one frame.
-                    match &mut live.chat {
-                        Some(c) if c.shows(config, *reduced) => c.set_opacity(config.opacity),
-                        _ => {
-                            let first = *self.chat_since.get_or_insert(clock);
-                            live.chat_since = Some(if clock - first < CHAT_TOGETHER {
-                                first
-                            } else {
-                                clock
-                            });
-                            live.chat =
-                                Some(crate::chat_scene::SceneChat::new(config.clone(), *reduced));
+                // Its chat made again where what it shows changed (its
+                // settings, or the pictures' emotes, round EM), its
+                // opacity alone put on it (round PX-M: a dial's steps).
+                // Tiles begun within a second of the chooser's first chat
+                // play on its clock, one clock for them all (the two sides
+                // of Chatter names differ by the names alone); one begun
+                // later (a focus moved) on its own, so that it never plays
+                // a long way on in one frame.
+                let chat_since = &mut self.chat_since;
+                let (config, chat, since) = (&live.job.chat, &mut live.chat, &mut live.chat_since);
+                let chat = move || {
+                    if let Some((config, reduced)) = config {
+                        match chat {
+                            Some(c) if c.shows(config, *reduced) => c.set_opacity(config.opacity),
+                            _ => {
+                                let first = *chat_since.get_or_insert(clock);
+                                *since = Some(if clock - first < CHAT_TOGETHER { first } else { clock });
+                                *chat = Some(crate::chat_scene::SceneChat::new(config.clone(), *reduced));
+                            }
                         }
                     }
-                }
-                let chat_clock = clock - live.chat_since.unwrap_or(clock);
-                let chat = live
-                    .chat
-                    .as_mut()
-                    .zip(self.chat_painter.as_mut())
-                    .map(|(c, p)| (c, p, Some(chat_clock)));
-                let Some((_, touch)) = draw_scene_job(
-                    preview,
-                    (&mut self.hands, &mut live.hand, host.as_deref()),
-                    &mut backdrops,
-                    (device, queue, encoder),
-                    &live.job,
-                    scene,
-                    Some(clock),
-                    &mut staged,
-                    chat,
-                ) else {
-                    continue;
+                    let at = clock - since.unwrap_or(clock);
+                    { chat }.as_mut().map(|c| (c, Some(at)))
                 };
-                if let (Some(shown), Some(t)) = (touch, preview.texture()) {
-                    let t = t.clone();
-                    draw_touch(&mut self.touch, &mut live.touch, shown, clock, (device, queue, encoder), &t);
-                }
-                if let Some(t) = preview.texture() {
-                    draw_lyrics(
-                        &mut self.lyrics,
-                        &*preview,
-                        scene,
-                        Some(clock),
+                if self
+                    .passes
+                    .draw_scene(
+                        preview,
                         (device, queue, encoder),
-                        t,
-                        staged.as_ref(),
-                    );
+                        &live.job,
+                        scene,
+                        picture.clone(),
+                        music.clone(),
+                        (&mut live.hand, host.as_deref()),
+                        &mut live.touch,
+                        Some(clock),
+                        chat,
+                    )
+                    .is_none()
+                {
+                    continue;
                 }
             } else {
                 let Some(phrase) = &live.job.phrase else {
@@ -1568,6 +1624,7 @@ impl<L: SkinLoad> Stills<L> {
             };
             let target = generated_texture(device, job.size);
             let pipeline = self
+                .passes
                 .generative
                 .get_or_insert_with(|| GenerativePipeline::new(device, queue));
             let t = music.as_ref().map_or(0.0, |m| m.moment);
@@ -1592,71 +1649,26 @@ impl<L: SkinLoad> Stills<L> {
                 preview.forget_scene(device, encoder);
                 // A strip takes a frame a cell, a hand its preparation:
                 // the still waits till whole.
-                let mut backdrops = Backdrops {
-                    picture,
-                    music,
-                    generative: &mut self.generative,
-                    movie: &mut self.movie,
+                let mut made = None;
+                let made = &mut made;
+                let chat = move || {
+                    let (config, reduced) = job.chat.as_ref()?;
+                    Some(({ made }.insert(crate::chat_scene::SceneChat::new(config.clone(), *reduced)), None))
                 };
-                let mut staged = None;
-                // Its text first: a still with words or a chat waits for
-                // the shell's (none drawn without it is kept as that
-                // still), or is drawn without them where it never comes
-                // (code review 3: it waited for ever, every still behind
-                // it with it).
-                if !ready_text(
-                    (&mut self.text, &mut self.no_text),
-                    (&mut self.chat_painter, &mut self.lyrics),
-                    (device, queue),
-                    job.chat.is_some(),
-                    scene_words(scene),
-                ) {
-                    return Vec::new();
-                }
-                // A chat's still waits a few frames for the pictures'
-                // bundled emotes (round EM: then asked for again under
-                // their version).
-                if job.chat.is_some() && crate::picture_emotes::settling() {
-                    return Vec::new();
-                }
-                let mut chat = job
-                    .chat
-                    .as_ref()
-                    .map(|(config, reduced)| crate::chat_scene::SceneChat::new(config.clone(), *reduced));
-                let drawn = draw_scene_job(
+                let drawn = self.passes.draw_scene(
                     preview,
-                    (&mut self.hands, &mut self.hand, host.as_deref()),
-                    &mut backdrops,
                     (device, queue, encoder),
                     job,
                     scene,
+                    picture,
+                    music,
+                    (&mut self.hand, host.as_deref()),
+                    &mut Default::default(),
                     None,
-                    &mut staged,
-                    chat.as_mut()
-                        .zip(self.chat_painter.as_mut())
-                        .map(|(c, p)| (c, p, None)),
+                    chat,
                 );
-                let Some((true, touch)) = drawn else {
+                if drawn != Some(true) {
                     return Vec::new();
-                };
-                let scene = scene.clone();
-                if let Some(t) = preview.texture() {
-                    let t = t.clone();
-                    if let Some(shown) = touch {
-                        // A still's lights as they are at its moment: lit
-                        // where the lane is held.
-                        let mut view = crate::touch_controls::TouchView::default();
-                        draw_touch(&mut self.touch, &mut view, shown, 0.0, (device, queue, encoder), &t);
-                    }
-                    draw_lyrics(
-                        &mut self.lyrics,
-                        &*preview,
-                        &scene,
-                        None,
-                        (device, queue, encoder),
-                        &t,
-                        staged.as_ref(),
-                    );
                 }
             }
             (None, Some(phrase)) => {
