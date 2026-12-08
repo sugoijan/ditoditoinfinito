@@ -110,6 +110,28 @@ pub fn plays(scene: &Scene, length: impl Fn(Part) -> Option<f64>) -> Vec<(f64, P
     out
 }
 
+/// The first loop to schedule now, of a loop whose second 0 plays at
+/// context time `start`, `length` long, `scheduled` of them scheduled so
+/// far: those already over at `now` passed over (a frame long late, the
+/// page or the window held up), so that a stall never schedules the loops
+/// it missed all at once. The loop playing now is joined part-way
+/// ([`joined`]).
+pub fn first_due(start: f64, length: f64, scheduled: u64, now: f64) -> u64 {
+    if length <= 0.0 || now <= start {
+        return scheduled;
+    }
+    scheduled.max(((now - start) / length).floor() as u64)
+}
+
+/// Where a sound of a loop due at context time `when` is started at
+/// `now`: at `when`, from its start, while that is still to come; at
+/// `now`, `now − when` into it, for a loop joined part-way. A shell leaves
+/// a cue out that is due before now (a clap or a line late is out of its
+/// place) and joins the music.
+pub fn joined(when: f64, now: f64) -> (f64, f64) {
+    if when >= now { (when, 0.0) } else { (now, now - when) }
+}
+
 /// The music's samples (interleaved over `channels`, at `rate`) faded in
 /// and out over [`FADE`] at the loop's ends, so that each loop's seam
 /// makes no click: the shells hand the mixer the excerpt so.
@@ -685,6 +707,21 @@ pub fn loop_second(heard: f64, start: f64, length: f64) -> Option<f64> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// After a stall the loops already over are passed over, the one
+    /// playing joined part-way; on time nothing is passed over.
+    #[test]
+    fn a_stall_passes_over_the_loops_already_over() {
+        assert_eq!(first_due(10.0, 0.5, 3, 10.4), 3);
+        assert_eq!(first_due(10.0, 0.5, 3, 9.0), 3);
+        assert_eq!(first_due(10.0, 0.5, 3, 20.2), 20);
+        assert_eq!(first_due(10.0, 0.5, 30, 20.2), 30);
+        assert_eq!(first_due(10.0, 0.0, 3, 20.2), 3);
+        assert_eq!(joined(12.0, 11.0), (12.0, 0.0));
+        let (at, into) = joined(12.0, 12.25);
+        assert_eq!(at, 12.25);
+        assert!((into - 0.25).abs() < 1e-12);
+    }
 
     #[test]
     fn levels_are_kept_by_bin_and_read_round_the_loop() {

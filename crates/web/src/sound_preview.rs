@@ -258,20 +258,34 @@ impl Mix {
         let now = self.audio.context().current_time();
         let length = self.scene.length;
         self.voices.retain(|&(_, end)| end > now);
+        // After a stall (a tab in the background, a long frame), the
+        // loops already over passed over, the one playing joined part-way
+        // with none of its cues already due.
+        self.loops = sound_preview::first_due(start, length, self.loops, now);
         while start + self.loops as f64 * length - now < AHEAD {
             let k = self.loops;
             let t0 = start + k as f64 * length;
             if let Some(m) = self.music.clone() {
-                match self.audio.play(&m, t0, 0.0, 1.0) {
-                    Ok(_) => self
-                        .given
-                        .push(format!("loop {k} music at {t0:.3} for {:.3} gain 1.000", m.duration())),
-                    Err(e) => self.errors.push(e),
+                let (from, into) = sound_preview::joined(t0, now);
+                if into < m.duration().min(length) {
+                    match self.audio.play(&m, from, into, 1.0) {
+                        Ok(_) => {
+                            let part_way = if into > 0.0 { format!(" from {into:.3}") } else { String::new() };
+                            self.given.push(format!(
+                                "loop {k} music at {from:.3}{part_way} for {:.3} gain 1.000",
+                                m.duration() - into
+                            ))
+                        }
+                        Err(e) => self.errors.push(e),
+                    }
                 }
             }
             for (at, part) in self.plays() {
                 let Some(b) = self.buffer_of(part).cloned() else { continue };
                 let when = t0 + at;
+                if when < now {
+                    continue;
+                }
                 let (r, what, gain) = match part {
                     Part::Line => (self.audio.play_voice(&b, when, self.levels.voice), "line", self.levels.voice),
                     Part::Clap => (self.audio.play(&b, when, 0.0, 1.0), "clap", 1.0),

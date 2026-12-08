@@ -5,7 +5,7 @@
 //! chosen announcer's line on the voice's bus (read and decoded on a
 //! thread), and the game's own event sounds made in code
 //! (`ddi_session::sounds`), each loop scheduled a second ahead of its
-//! start. The master follows the game's Volume as the dial moves, the
+//! start (after a stall, those already over passed over). The master follows the game's Volume as the dial moves, the
 //! voices their share.
 //!
 //! What is heard ([`Mix::heard`]) is the loop's second at the clock's now
@@ -186,9 +186,11 @@ impl Mix {
         }
         let length = self.scene.length;
         self.playing.retain(|&(_, end, _)| end > now);
+        // After a stall, the loops already over passed over.
+        self.loops = sound_preview::first_due(start, length, self.loops, now);
         while start + self.loops as f64 * length - now < AHEAD {
             let t0 = start + self.loops as f64 * length;
-            self.schedule(audio, self.loops, t0);
+            self.schedule(audio, self.loops, t0, now);
             self.loops += 1;
         }
     }
@@ -210,24 +212,33 @@ impl Mix {
             .collect()
     }
 
-    /// Loop `k` from context time `t0`.
-    fn schedule(&mut self, audio: &mut Audio, k: u64, t0: f64) {
+    /// Loop `k` from context time `t0`, at `now`: a loop joined part-way
+    /// after a stall ([`sound_preview::joined`]) has its music from where
+    /// it is and none of its cues already due.
+    fn schedule(&mut self, audio: &mut Audio, k: u64, t0: f64, now: f64) {
         let length = self.scene.length;
         if let Some(music) = self.music.sound().cloned() {
-            let id = audio.play_sound(&music, t0, 0.0, 0.0);
             let end = t0 + length.min(music.duration());
-            audio.gain_at(id, 0.0, t0);
-            audio.gain_ramp(id, 1.0, t0 + FADE);
-            audio.gain_at(id, 1.0, end - FADE);
-            audio.gain_ramp(id, 0.0, end);
-            audio.stop_at(id, Some(end));
-            self.playing.push((id, end, false));
-            self.given
-                .push(format!("loop {k} music at {t0:.3} for {:.3} gain 1.000", end - t0));
+            let (from, into) = sound_preview::joined(t0, now);
+            if end - from > 2.0 * FADE {
+                let id = audio.play_sound(&music, from, into, 0.0);
+                audio.gain_at(id, 0.0, from);
+                audio.gain_ramp(id, 1.0, from + FADE);
+                audio.gain_at(id, 1.0, end - FADE);
+                audio.gain_ramp(id, 0.0, end);
+                audio.stop_at(id, Some(end));
+                self.playing.push((id, end, false));
+                let part_way = if into > 0.0 { format!(" from {into:.3}") } else { String::new() };
+                self.given
+                    .push(format!("loop {k} music at {from:.3}{part_way} for {:.3} gain 1.000", end - from));
+            }
         }
         let plays: Vec<(f64, Part, Sound)> = self.plays().into_iter().map(|(a, p, s)| (a, p, s.clone())).collect();
         for (at, part, sound) in plays {
             let when = t0 + at;
+            if when < now {
+                continue;
+            }
             let end = when + sound.duration();
             let (id, what, voice) = match part {
                 Part::Line => (audio.play_voice_sound(&sound, when, self.levels.voice), "line", true),
@@ -281,5 +292,74 @@ impl Mix {
         }
         self.playing.clear();
         self.given.push("stopped".into());
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::sync::Arc;
+    use std::sync::atomic::{AtomicU64, Ordering};
+
+    use ddi_ui::state::sound_preview::{Cue, Levels, Part, Scene};
+
+    use super::Mix;
+    use crate::audio::Audio;
+
+    /// A clap's loop on a host clock of the test's own: after a stall of
+    /// many loops (a frame long late, the window's thread held up), the
+    /// loops already over are passed over, never all scheduled at once,
+    /// and nothing is scheduled before the clock's now.
+    #[test]
+    fn a_stall_never_schedules_the_loops_it_missed_at_once() {
+        let now = Arc::new(AtomicU64::new(1_000_000_000));
+        let c = now.clone();
+        let mut audio = Audio::headless(1.0, Some(Arc::new(move || c.load(Ordering::SeqCst))));
+        let scene = Scene {
+            name: "claps",
+            length: 0.5,
+            music: false,
+            music_from: 0.0,
+            cues: vec![Cue { at: 0.25, part: Part::Clap }],
+            voice: None,
+        };
+        let levels = Levels { volume: 1.0, voice: 1.0 };
+        let mut mix = Mix::new(&mut audio, scene, levels, None, None);
+        mix.tick(&mut audio);
+        let loops = |mix: &Mix| mix.given.iter().filter(|l| l.contains(" clap at ")).count();
+        let first = loops(&mix);
+        assert!((2..=3).contains(&first), "{:?}", mix.given);
+        // Ten seconds held up: twenty loops gone by.
+        now.fetch_add(10_000_000_000, Ordering::SeqCst);
+        let at = audio.context_time();
+        mix.tick(&mut audio);
+        let after: Vec<&String> = mix.given.iter().filter(|l| l.contains(" clap at ")).skip(first).collect();
+        assert!((2..=3).contains(&after.len()), "{after:?}");
+        for l in after {
+            let when: f64 = l.split(" at ").nth(1).unwrap().split(' ').next().unwrap().parse().unwrap();
+            assert!(when >= at, "{l} before {at}");
+        }
+        // Music under it, two seconds a loop: after a stall the loop
+        // playing is joined part-way, its music from where it is.
+        let scene = Scene {
+            length: 2.0,
+            music: true,
+            ..scene_of(&mix)
+        };
+        let mut mix = Mix::new(&mut audio, scene, levels, Some(1), None);
+        let music = audio.buffer_from_pcm(vec![vec![0.1; 96_000]], 48_000).unwrap();
+        assert!(mix.decoded(1, &Ok(music)));
+        mix.tick(&mut audio);
+        let music = |mix: &Mix| mix.given.iter().filter(|l| l.contains(" music at ")).cloned().collect::<Vec<_>>();
+        assert_eq!(music(&mix).len(), 1, "{:?}", mix.given);
+        now.fetch_add(7_000_000_000, Ordering::SeqCst);
+        mix.tick(&mut audio);
+        let given = music(&mix);
+        assert_eq!(given.len(), 2, "{given:?}");
+        // 7 s on from 0.05 s before the first loop: loop 3, 0.95 s in.
+        assert!(given[1].starts_with("loop 3 music at ") && given[1].contains(" from 0.950 for 1.050"), "{given:?}");
+    }
+
+    fn scene_of(mix: &Mix) -> Scene {
+        mix.scene.clone()
     }
 }
