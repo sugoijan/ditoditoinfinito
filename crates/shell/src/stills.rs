@@ -870,6 +870,9 @@ pub struct Stills<L: SkinLoad> {
     /// rasterizer.
     lyrics: Option<(Painter, DrawList)>,
     text: Option<TextMaker>,
+    /// The shell said its text never comes ([`Text::Never`]): scenes are
+    /// drawn without their words and chats.
+    no_text: bool,
     /// The 2D pass scenes' touch controls are drawn over them by (round
     /// PX-G), made with the first, and the glyphs' atlas in it.
     touch: Option<TouchPass>,
@@ -898,9 +901,23 @@ pub struct Stills<L: SkinLoad> {
 /// by ([`Stills::set_host_clock`]).
 pub type HostClock = Rc<dyn Fn() -> f64>;
 
-/// What makes the text a scene's lyrics are drawn with (a shell's own:
-/// the browser's canvas, cosmic-text), once one is wanted.
-pub type TextMaker = Box<dyn FnMut() -> Option<Box<dyn RunRasterizer>>>;
+/// What makes the text a scene's lyrics, a stage's words and a chat are
+/// drawn with (a shell's own: the browser's canvas, cosmic-text), asked
+/// once for each painter that wants one.
+pub type TextMaker = Box<dyn FnMut() -> Text>;
+
+/// What a [`TextMaker`] gives.
+pub enum Text {
+    /// A rasterizer for the painter that asked.
+    Ready(Box<dyn RunRasterizer>),
+    /// Not yet (desktop's fonts still read on their thread): the picture
+    /// waits a frame for it, as for its skin, and asks again; never read
+    /// on the frame, never waited for.
+    Later,
+    /// Never (the web's canvas text refused): the pictures are drawn
+    /// without their words and chats rather than wait for ever.
+    Never,
+}
 
 impl<L: SkinLoad> Default for Stills<L> {
     fn default() -> Stills<L> {
@@ -920,6 +937,7 @@ impl<L: SkinLoad> Default for Stills<L> {
             music: MusicState::Unasked,
             lyrics: None,
             text: None,
+            no_text: false,
             touch: None,
             hands: HandLoops::default(),
             hand: HandDraw::default(),
@@ -1256,6 +1274,12 @@ impl<L: SkinLoad> Stills<L> {
     /// picture shown meanwhile; the rest given at once as they were).
     pub fn follow_emotes(&mut self) -> Vec<(String, wgpu::Texture)> {
         crate::picture_emotes::pump();
+        // Only for a chooser or a card still there (code review 3: a
+        // closed one's stills were asked again, drawn for nobody).
+        if self.owner.upgrade().is_none() {
+            self.last = None;
+            return Vec::new();
+        }
         if crate::picture_emotes::version() != self.emotes_version
             && let Some(last) = self.last.clone()
         {
@@ -1400,12 +1424,18 @@ impl<L: SkinLoad> Stills<L> {
                 if live.job.chat.is_some() && crate::picture_emotes::settling() {
                     continue;
                 }
+                // Its text, as its still's: a frame later where it comes
+                // later (never drawn without its chat meanwhile).
+                if !ready_text(
+                    (&mut self.text, &mut self.no_text),
+                    (&mut self.chat_painter, &mut self.lyrics),
+                    (device, queue),
+                    live.job.chat.is_some(),
+                    scene_words(scene),
+                ) {
+                    continue;
+                }
                 if let Some((config, reduced)) = &live.job.chat {
-                    if self.chat_painter.is_none()
-                        && let Some(raster) = self.text.as_mut().and_then(|make| make())
-                    {
-                        self.chat_painter = Some(crate::chat_scene::painter(device, queue, raster));
-                    }
                     // Made again where what it shows changed (its settings,
                     // or the pictures' emotes, round EM), its opacity alone
                     // put on it (round PX-M: a dial's steps). Tiles begun
@@ -1453,7 +1483,7 @@ impl<L: SkinLoad> Stills<L> {
                 }
                 if let Some(t) = preview.texture() {
                     draw_lyrics(
-                        (&mut self.lyrics, &mut self.text),
+                        &mut self.lyrics,
                         &*preview,
                         scene,
                         Some(clock),
@@ -1555,18 +1585,24 @@ impl<L: SkinLoad> Stills<L> {
                     movie: &mut self.movie,
                 };
                 let mut staged = None;
-                // Its chat played from the start to the still's moment.
-                if job.chat.is_some()
-                    && self.chat_painter.is_none()
-                    && let Some(raster) = self.text.as_mut().and_then(|make| make())
-                {
-                    self.chat_painter = Some(crate::chat_scene::painter(device, queue, raster));
+                // Its text first: a still with words or a chat waits for
+                // the shell's (none drawn without it is kept as that
+                // still), or is drawn without them where it never comes
+                // (code review 3: it waited for ever, every still behind
+                // it with it).
+                if !ready_text(
+                    (&mut self.text, &mut self.no_text),
+                    (&mut self.chat_painter, &mut self.lyrics),
+                    (device, queue),
+                    job.chat.is_some(),
+                    scene_words(scene),
+                ) {
+                    return Vec::new();
                 }
-                // A chat's still waits for the shell's text (none drawn
-                // without it is kept as that still), and a few frames for
-                // the pictures' bundled emotes (round EM: then asked for
-                // again under their version).
-                if job.chat.is_some() && (self.chat_painter.is_none() || crate::picture_emotes::settling()) {
+                // A chat's still waits a few frames for the pictures'
+                // bundled emotes (round EM: then asked for again under
+                // their version).
+                if job.chat.is_some() && crate::picture_emotes::settling() {
                     return Vec::new();
                 }
                 let mut chat = job
@@ -1599,7 +1635,7 @@ impl<L: SkinLoad> Stills<L> {
                         draw_touch(&mut self.touch, &mut view, shown, 0.0, (device, queue, encoder), &t);
                     }
                     draw_lyrics(
-                        (&mut self.lyrics, &mut self.text),
+                        &mut self.lyrics,
                         &*preview,
                         &scene,
                         None,
@@ -1862,13 +1898,55 @@ fn ready_skin<L: SkinLoad>(
     slot.ready()
 }
 
+/// Whether `scene` draws words over its picture by the 2D pass (its
+/// lyrics, a stage's names and lines).
+fn scene_words(scene: &Scene) -> bool {
+    scene.lyric.is_some() || scene.battle.is_some()
+}
+
+/// The painters a picture's text is drawn with made where it wants them
+/// (`chat`: a chat's; `words`: its lyrics' and a stage's), each with the
+/// shell's text: whether it may be drawn now (`false`: the text comes
+/// later, the picture waits a frame). Where it never comes, drawn without.
+fn ready_text(
+    (text, never): (&mut Option<TextMaker>, &mut bool),
+    (chat_painter, lyrics): (&mut Option<Painter>, &mut Option<(Painter, DrawList)>),
+    (device, queue): (&wgpu::Device, &wgpu::Queue),
+    chat: bool,
+    words: bool,
+) -> bool {
+    for for_chat in [true, false] {
+        let (wanted, has) = if for_chat {
+            (chat, chat_painter.is_some())
+        } else {
+            (words, lyrics.is_some())
+        };
+        if !wanted || has || *never {
+            continue;
+        }
+        match text.as_mut().map_or(Text::Never, |make| make()) {
+            Text::Ready(raster) if for_chat => {
+                *chat_painter = Some(crate::chat_scene::painter(device, queue, raster));
+            }
+            Text::Ready(raster) => {
+                let mut painter = Painter::new(device, queue, ddi_render::field_preview::FORMAT);
+                painter.set_rasterizer(raster);
+                *lyrics = Some((painter, DrawList::new()));
+            }
+            Text::Later => return false,
+            Text::Never => *never = true,
+        }
+    }
+    true
+}
+
 /// A scene's line of lyrics drawn over its picture `target` by the 2D
 /// pass, as a play's lyrics are (`ddi_render::lyrics`, StepMania's
 /// look: centered near the screen's foot, the bright copy wiping across it
-/// as the loop goes on): its painter made with the first, the text from
-/// the shell's maker.
+/// as the loop goes on), with the painter [`ready_text`] made (none: the
+/// shell has no text, nothing drawn).
 fn draw_lyrics(
-    (lyrics, text): (&mut Option<(Painter, DrawList)>, &mut Option<TextMaker>),
+    lyrics: &mut Option<(Painter, DrawList)>,
     preview: &FieldPreview,
     scene: &Scene,
     clock: Option<f64>,
@@ -1878,14 +1956,6 @@ fn draw_lyrics(
 ) {
     if scene.lyric.is_none() && staged.is_none() {
         return;
-    }
-    if lyrics.is_none() {
-        let Some(raster) = text.as_mut().and_then(|make| make()) else {
-            return;
-        };
-        let mut painter = Painter::new(device, queue, ddi_render::field_preview::FORMAT);
-        painter.set_rasterizer(raster);
-        *lyrics = Some((painter, DrawList::new()));
     }
     let Some((painter, list)) = lyrics.as_mut() else {
         return;
@@ -2208,8 +2278,11 @@ mod tests {
                 .collect()
         };
         let mut st: Stills<Never> = Stills::default();
+        // Their owner, as the cards' and the chooser's are.
+        let alive = Rc::new(());
         let cards = Wanted {
             stills: vec![still("card-still/twitch_chat")],
+            owner: Rc::downgrade(&alive),
             ..Wanted::default()
         };
         st.want(&cards);
@@ -2231,6 +2304,7 @@ mod tests {
         // in.
         let tiles = Wanted {
             stills: vec![still("chooser-still/twitch_chat/Emotes")],
+            owner: Rc::downgrade(&alive),
             ..Wanted::default()
         };
         st.want(&tiles);
@@ -2243,6 +2317,31 @@ mod tests {
         let w = &words(&st)[0];
         assert_eq!(w.len(), 16 + 3, "{w:?}");
         assert!(!w[0].starts_with("ddi") && w[0] != "😂");
+    }
+
+    /// Code review 3 (settings-pictures, finding 5): a chooser gone with
+    /// nothing owed (a `surface` closed it once its stills were in) is not
+    /// asked again when what the pictures' emotes show moves: never drawn,
+    /// nor the providers asked, for a closed chooser.
+    #[test]
+    fn a_gone_choosers_stills_are_not_asked_again_as_the_emotes_move() {
+        let owner = Rc::new(());
+        let mut w = wanted(&[None]);
+        w.owner = Rc::downgrade(&owner);
+        // As if asked and every still drawn.
+        let mut s: Stills<Never> = Stills {
+            owner: w.owner.clone(),
+            last: Some(w),
+            emotes_version: crate::picture_emotes::version(),
+            ..Stills::default()
+        };
+        drop(owner);
+        assert!(!s.tidy(), "nothing owed");
+        // What the pictures show moved.
+        s.emotes_version = s.emotes_version.wrapping_add(1);
+        assert!(s.follow_emotes().is_empty());
+        assert!(!s.stills_waiting(), "asked again for a chooser that went");
+        assert!(s.last.is_none());
     }
 
     /// The Generated background's tiles (round CH5): drawn apart by look,

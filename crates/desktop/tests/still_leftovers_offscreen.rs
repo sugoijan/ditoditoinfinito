@@ -132,7 +132,7 @@ impl Rig {
     fn new() -> Rig {
         let mut stills = Stills::default();
         stills.set_text(Box::new(|| {
-            Some(Box::new(CosmicRasterizer::with_families(&gpu::faces(), true)) as Box<dyn ddi_render::RunRasterizer>)
+            ddi_shell::stills::Text::Ready(Box::new(CosmicRasterizer::with_families(&gpu::faces(), true)))
         }));
         Rig {
             stills,

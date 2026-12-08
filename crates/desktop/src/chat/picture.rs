@@ -40,9 +40,35 @@ pub fn set_at(at: Option<String>) {
     }
 }
 
-/// A testing base: a folder, or an address on this machine.
+/// A testing base: a folder, or an address on this machine, its host
+/// read whole (`http://localhost.example.com` is not this machine).
 fn local(at: &str) -> bool {
-    !at.contains("://") || ["http://127.0.0.1", "http://localhost", "file://"].iter().any(|p| at.starts_with(p))
+    let Some((scheme, rest)) = at.split_once("://") else {
+        return true;
+    };
+    let end = rest.find(['/', '?', '#']).unwrap_or(rest.len());
+    let authority = &rest[..end];
+    if authority.contains(['@', '\\']) {
+        return false;
+    }
+    if scheme.eq_ignore_ascii_case("file") {
+        return authority.is_empty() || authority.eq_ignore_ascii_case("localhost");
+    }
+    if !scheme.eq_ignore_ascii_case("http") {
+        return false;
+    }
+    let (host, port) = match authority.strip_prefix('[') {
+        Some(v6) => match v6.split_once(']') {
+            Some((h, after)) => (h, after.strip_prefix(':')),
+            None => return false,
+        },
+        None => match authority.split_once(':') {
+            Some((h, p)) => (h, Some(p)),
+            None => (authority, None),
+        },
+    };
+    let port_ok = port.is_none_or(|p| !p.is_empty() && p.bytes().all(|b| b.is_ascii_digit()));
+    port_ok && (host == "127.0.0.1" || host.eq_ignore_ascii_case("localhost") || host == "::1")
 }
 
 /// The testing base, if one is given (and local).
@@ -54,7 +80,11 @@ fn testing_at() -> Option<String> {
     if local(&at) {
         Some(at)
     } else {
-        eprintln!("picture emotes: {at} is not on this machine; not taken");
+        // Said once a run, not at every read and fetch (code review 3).
+        static SAID: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+        if !SAID.swap(true, std::sync::atomic::Ordering::Relaxed) {
+            eprintln!("picture emotes: {at} is not on this machine; not taken");
+        }
         None
     }
 }
@@ -250,5 +280,20 @@ mod tests {
         assert!(local("http://localhost:8099/"));
         assert!(!local("https://cdn.7tv.app/"));
         assert!(!local("http://example.com/"));
+        // The host itself, never a name that starts as it does (code
+        // review 3).
+        for not in [
+            "http://localhost.example.com/",
+            "http://127.0.0.1.example.com/",
+            "http://localhost@example.com/",
+            "http://127.0.0.1:8099@example.com/",
+            "http://localhost:80x/",
+            "file://example.com/x",
+        ] {
+            assert!(!local(not), "{not}");
+        }
+        assert!(local("http://[::1]:8099/x/"));
+        assert!(local("file:///tmp/x/"));
+        assert!(local("http://localhost"));
     }
 }

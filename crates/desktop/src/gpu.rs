@@ -142,6 +142,62 @@ pub struct Gpu {
     got: usize,
 }
 
+/// What makes Settings' pictures' text (their lyrics, a stage's words, a
+/// chat): the fonts read on a thread (`rx`), each painter that asks given
+/// a sibling of them (code review 3: the first alone was given them, a
+/// second read the system's fonts on the frame; the first could wait on
+/// the thread). Until they are in, the picture waits a frame
+/// ([`ddi_shell::stills::Text::Later`]); a thread that ended without
+/// them is started again by `again`, never on the frame.
+pub fn text_maker(
+    rx: std::sync::mpsc::Receiver<CosmicRasterizer>,
+    again: fn() -> std::sync::mpsc::Receiver<CosmicRasterizer>,
+) -> ddi_shell::stills::TextMaker {
+    use ddi_shell::stills::Text;
+    use std::sync::mpsc::TryRecvError;
+    let mut rx = rx;
+    let mut fonts: Option<CosmicRasterizer> = None;
+    Box::new(move || {
+        if fonts.is_none() {
+            match rx.try_recv() {
+                Ok(f) => fonts = Some(f),
+                Err(TryRecvError::Empty) => return Text::Later,
+                Err(TryRecvError::Disconnected) => {
+                    rx = again();
+                    return Text::Later;
+                }
+            }
+        }
+        match &fonts {
+            Some(f) => Text::Ready(Box::new(f.sibling())),
+            None => Text::Later,
+        }
+    })
+}
+
+/// The fonts read for Settings' pictures' text on a thread of their own
+/// (round PX-C: the system's fonts read on the frame held it near 100 ms).
+fn read_text() -> std::sync::mpsc::Receiver<CosmicRasterizer> {
+    let (tx, rx) = std::sync::mpsc::channel();
+    std::thread::Builder::new()
+        .name("ddi-lyric-text".into())
+        .spawn(move || {
+            let raster = crate::start_log::span("fonts read again for scenes' lyrics", || {
+                let mut raster = CosmicRasterizer::with_families(&faces(), true);
+                // Its faces found and read for the lyric's words in both
+                // scripts, as its first measure would on the frame.
+                let style = ddi_actor::text::TextStyle::new(ddi_render::lyrics::FONT, 40.0);
+                for words in ["Under the neon rain", "ネオンの雨の下で"] {
+                    ddi_render::RunRasterizer::measure(&mut raster, words, &style, 1.0);
+                }
+                raster
+            });
+            let _ = tx.send(raster);
+        })
+        .ok();
+    rx
+}
+
 impl Gpu {
     pub fn new(device: wgpu::Device, queue: wgpu::Queue, format: wgpu::TextureFormat) -> Gpu {
         use crate::start_log::span;
@@ -171,36 +227,10 @@ impl Gpu {
         // place, real ones fetched only where this run may ask.
         ddi_shell::picture_emotes::install(Box::new(crate::chat::PictureIo::default()));
         // A scene's lyrics (round PX-A), drawn as a play's are: the fonts
-        // thread's sibling, else read on a thread of their own from here
-        // (round PX-C: the system's fonts read on the frame held it near
-        // 100 ms), taken when a lyric first asks, long after.
-        let rx = crate::fonts::lyrics().unwrap_or_else(|| {
-            let (tx, rx) = std::sync::mpsc::channel();
-            std::thread::Builder::new()
-                .name("ddi-lyric-text".into())
-                .spawn(move || {
-                    let raster = span("fonts read again for scenes' lyrics", || {
-                        let mut raster = CosmicRasterizer::with_families(&faces(), true);
-                        // Its faces found and read for the lyric's words in
-                        // both scripts, as its first measure would on the
-                        // frame.
-                        let style = ddi_actor::text::TextStyle::new(ddi_render::lyrics::FONT, 40.0);
-                        for words in ["Under the neon rain", "ネオンの雨の下で"] {
-                            ddi_render::RunRasterizer::measure(&mut raster, words, &style, 1.0);
-                        }
-                        raster
-                    });
-                    let _ = tx.send(raster);
-                })
-                .ok();
-            rx
-        });
-        chooser.set_text(Box::new(move || {
-            let raster = rx
-                .recv()
-                .unwrap_or_else(|_| CosmicRasterizer::with_families(&faces(), true));
-            Some(Box::new(raster) as Box<dyn ddi_render::RunRasterizer>)
-        }));
+        // thread's sibling, else read on a thread of their own from here,
+        // taken when a lyric first asks, long after.
+        let rx = crate::fonts::lyrics().unwrap_or_else(read_text);
+        chooser.set_text(text_maker(rx, read_text));
         Gpu {
             device,
             queue,
@@ -545,4 +575,44 @@ pub fn read_rgba(device: &wgpu::Device, queue: &wgpu::Queue, texture: &wgpu::Tex
         out.extend_from_slice(&data[start..start + row as usize]);
     }
     out
+}
+
+#[cfg(test)]
+mod text_tests {
+    use super::*;
+    use ddi_shell::stills::Text;
+
+    thread_local! {
+        static READ_AGAIN: std::cell::Cell<u32> = const { std::cell::Cell::new(0) };
+    }
+
+    /// A thread's fonts, made cheaply (no system fonts read).
+    fn sent() -> std::sync::mpsc::Receiver<CosmicRasterizer> {
+        READ_AGAIN.set(READ_AGAIN.get() + 1);
+        let (tx, rx) = std::sync::mpsc::channel();
+        tx.send(CosmicRasterizer::new(&[], false)).unwrap();
+        rx
+    }
+
+    /// Code review 3 (settings-pictures, finding 2): the scenes' text
+    /// maker gives every painter that asks (a chat's, the lyrics') the
+    /// fonts read on their thread, never reading them on the frame nor
+    /// waiting for them: until they are in, later.
+    #[test]
+    fn every_painter_gets_the_fonts_read_on_their_thread() {
+        let (tx, rx) = std::sync::mpsc::channel();
+        let mut make = text_maker(rx, sent);
+        assert!(matches!(make(), Text::Later), "never waited for");
+        tx.send(CosmicRasterizer::new(&[], false)).unwrap();
+        assert!(matches!(make(), Text::Ready(_)));
+        assert!(matches!(make(), Text::Ready(_)), "the second painter's too");
+        assert_eq!(READ_AGAIN.get(), 0, "fonts read again");
+        // A thread that ended without them: started again, off the frame.
+        let (tx, rx) = std::sync::mpsc::channel::<CosmicRasterizer>();
+        drop(tx);
+        let mut make = text_maker(rx, sent);
+        assert!(matches!(make(), Text::Later));
+        assert_eq!(READ_AGAIN.get(), 1);
+        assert!(matches!(make(), Text::Ready(_)));
+    }
 }

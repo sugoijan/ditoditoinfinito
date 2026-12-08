@@ -9,10 +9,12 @@
 //! sessions as their providers allow (the proxy says a day), so nothing
 //! is stored of our own.
 //!
-//! Only where "Twitch chat in rooms" is on are the providers asked; our
-//! server (its proxy, Twitch's set) only where this session knows the
-//! person signed in. TESTING ONLY, `mpfakechatimg=<a local path>` serves
-//! every provider's address from there instead.
+//! Only where "Twitch chat in rooms" is on are the providers asked, and
+//! never from a browser a test drives (`navigator.webdriver`, as desktop
+//! asks only in the player's own run); our server (its proxy, Twitch's
+//! set) only where this session knows the person signed in. TESTING ONLY,
+//! `mpfakechatimg=<a local path>` serves every provider's address from
+//! there instead (asked from a driven browser too).
 
 use std::cell::RefCell;
 
@@ -44,7 +46,12 @@ impl Io for WebPictureIo {
         let settings = crate::settings::Settings::load();
         let signed_in = crate::online::signed_in_name().is_some();
         Setup {
-            asks: settings.twitch_chat != ddi_chat::Level::Off,
+            // As desktop's: never from a browser a test drives
+            // (`navigator.webdriver`) but where a testing base says where
+            // (code review 3: a test with Twitch chat on reached the
+            // providers).
+            asks: settings.twitch_chat != ddi_chat::Level::Off
+                && (!crate::web::automated() || AT.with(|a| a.borrow().is_some())),
             from: settings.chat_emotes_from,
             api: signed_in.then(crate::share::base),
             at: AT.with(|a| a.borrow().clone()),

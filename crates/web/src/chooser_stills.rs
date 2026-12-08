@@ -34,11 +34,14 @@ fn with<T>(gfx: &Gfx, f: impl FnOnce(&mut Stills<Load>) -> T) -> T {
             // A scene's lyrics (round PX-A), drawn as a play's are.
             let gl = gfx.is_gl();
             stills.set_text(Box::new(move || {
+                use ddi_shell::stills::Text;
                 match crate::web::text::CanvasRasterizer::new(gl) {
-                    Ok(r) => Some(Box::new(r) as Box<dyn ddi_render::RunRasterizer>),
+                    Ok(r) => Text::Ready(Box::new(r)),
+                    // Never on this page: the pictures drawn without their
+                    // words rather than wait for ever (code review 3).
                     Err(e) => {
                         web_sys::console::warn_1(&format!("scene lyrics: no text: {e}").into());
-                        None
+                        Text::Never
                     }
                 }
             }));
