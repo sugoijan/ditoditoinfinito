@@ -762,7 +762,9 @@ mod tests {
             .find(|a| a.id == "log.copy")
             .unwrap()
             .done;
-        assert!(h.texts().iter().any(|t| t == done), "{:?}", h.texts());
+        // Shown whole, over as many lines as it takes.
+        let shown = h.texts().join(" ");
+        assert!(shown.contains(done), "{shown}");
     }
 
     /// The stored settings' store reads them without writing them (a

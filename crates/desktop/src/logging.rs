@@ -8,7 +8,9 @@
 //! run, for the player's own window run alone ([`file_wanted`]).
 //!
 //! A record never carries a person's name, account, session, token, room
-//! invite, chat text or a path outside the game's own folders: a path is
+//! invite, chat text, what is unique to one unit of a device (a serial
+//! number, a hardware address) or a path outside the game's own folders
+//! (a device's model and settings it may: the rule of 2026-12-08); a path is
 //! written relative to the data, configuration or cache folder
 //! ([`relative`]); and what nobody wrote so (a dependency's record) is
 //! kept by the ring and the file with those folders and the home folder
@@ -49,8 +51,9 @@ pub fn given() -> Option<&'static str> {
 /// The filter for `level` (the settings'), with `given` (`DDI_LOG`) over
 /// it, and the start's timeline on only where `timeline` (`DDI_START_LOG=1`).
 pub fn filter_for(level: &str, given: Option<&str>, timeline: bool) -> (Filter, Vec<String>) {
-    // gilrs, fontdb and their like are quiet unless named
-    // (`ddi_log::filter::QUIET`): their records name devices and paths.
+    // fontdb, rfd, gilrs-core's devices' module and their like are quiet
+    // unless named (`ddi_log::filter::QUIET`): their records name paths
+    // and what is unique to one unit of a device.
     let (mut filter, _) = Filter::parse(level);
     let mut unread = Vec::new();
     if let Some(g) = given {
@@ -76,15 +79,22 @@ fn clock() -> Duration {
 /// The logger installed for this process: a run's first step (`crate::run`),
 /// or the start's measurements (`start_log::init`, the harness's). Stderr
 /// and the ring; the timeline where it is on. Later calls do nothing.
+/// Where a test's capture (`ddi_log::testing::capture`) installed the
+/// dispatcher first, the filter, the places and the writers are still
+/// ours (round DL: the desktop's own tests capture records now).
 pub fn install() {
-    if ddi_log::installed() {
+    static INSTALLED: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+    if INSTALLED.swap(true, std::sync::atomic::Ordering::SeqCst) {
         return;
     }
     // The clock's origin is the start's (`start_log`), taken now.
     let _ = crate::start_log::ms();
     let (filter, unread) = filter_for("info", given(), crate::start_log::on());
-    if !ddi_log::install(filter, clock) {
-        return;
+    if !ddi_log::install(filter.clone(), clock) {
+        if !ddi_log::installed() {
+            return;
+        }
+        ddi_log::set_filter(filter);
     }
     name_places();
     let stderr = ddi_log::Stderr::new().except(START).up_to(match given() {
@@ -454,8 +464,15 @@ mod tests {
         assert!(!f.allows("wgpu_core", ddi_log::Level::Info));
         assert!(f.allows("wgpu_core", ddi_log::Level::Warn));
         assert!(
-            !f.allows("gilrs_core::platform", ddi_log::Level::Error),
+            !f.allows(
+                "gilrs_core::platform::platform::gamepad",
+                ddi_log::Level::Error
+            ),
             "devices' own descriptions, its errors' too"
+        );
+        assert!(
+            f.allows("gilrs::gamepad", ddi_log::Level::Warn),
+            "a controller's model, as the other dependencies (2026-12-08)"
         );
         assert!(!f.allows("fontdb", ddi_log::Level::Warn), "fonts' paths");
         let (f, _) = filter_for("warn", Some("debug,wgpu=info"), true);

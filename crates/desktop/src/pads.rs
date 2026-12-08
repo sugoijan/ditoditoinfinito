@@ -403,7 +403,51 @@ fn has_gamepad_buttons(name: &str, vendor: Option<u16>, product: Option<u16>) ->
     None
 }
 
-/// The `Connected` event of gilrs's pad `id`, its numbering decided.
+/// Where gilrs's mapping of a controller comes from, as a record says it.
+fn mapping_said(source: gilrs::MappingSource) -> &'static str {
+    match source {
+        gilrs::MappingSource::SdlMappings => "SDL's mappings",
+        gilrs::MappingSource::Driver => "its driver",
+        gilrs::MappingSource::None => "none",
+    }
+}
+
+/// A controller connected in slot `slot`, said once as it comes
+/// (`ddi::pads`, info): its model as the system names it, its vendor and
+/// product numbers, where its mapping comes from and whether it reads by
+/// the standard numbering. Never what is unique to its unit (a serial
+/// number, a hardware address; gilrs's uuid is left out too): the rule of
+/// 2026-12-08, `docs/plans/logging.md`, "What a record carries".
+pub fn tell_connected(
+    slot: usize,
+    name: &str,
+    vendor: Option<u16>,
+    product: Option<u16>,
+    mapping: &str,
+    standard: bool,
+) {
+    let ids = match (vendor, product) {
+        (Some(v), Some(p)) => format!("{v:04x}:{p:04x}"),
+        _ => "unknown".into(),
+    };
+    ddi_log::info!(
+        target: "ddi::pads",
+        slot,
+        name,
+        ids = %ids,
+        mapping,
+        numbering = if standard { "standard" } else { "raw" },
+        "controller connected"
+    );
+}
+
+/// The controller in slot `slot` gone, said once (`ddi::pads`, info).
+pub fn tell_gone(slot: usize, name: &str) {
+    ddi_log::info!(target: "ddi::pads", slot, name, "controller gone");
+}
+
+/// The `Connected` event of gilrs's pad `id`, its numbering decided, and
+/// said to the log ([`tell_connected`]).
 fn connected_event(gilrs: &gilrs::Gilrs, id: gilrs::GamepadId) -> PadEvent {
     let gamepad = gilrs.gamepad(id);
     let (vendor, product) = (gamepad.vendor_id(), gamepad.product_id());
@@ -416,12 +460,22 @@ fn connected_event(gilrs: &gilrs::Gilrs, id: gilrs::GamepadId) -> PadEvent {
     let buttons = Some(gamepad.uuid() == [0; 16]);
     #[cfg(not(any(target_os = "linux", windows)))]
     let buttons = None;
+    let standard = standard_for(gamepad.mapping_source(), buttons);
+    let pad = usize::from(id);
+    tell_connected(
+        pad,
+        gamepad.name(),
+        vendor,
+        product,
+        mapping_said(gamepad.mapping_source()),
+        standard,
+    );
     PadEvent::Connected {
-        pad: usize::from(id),
+        pad,
         name: gamepad.name().to_string(),
         vendor,
         product,
-        standard: standard_for(gamepad.mapping_source(), buttons),
+        standard,
     }
 }
 
@@ -552,7 +606,7 @@ impl Pads {
                 Pads::spawn(Source::Gilrs(Box::new(g)), wake, false)
             }
             Err(e) => {
-                eprintln!("controllers: {e}");
+                ddi_log::warn!(target: "ddi::pads", error = %e, "no controllers: gilrs did not start");
                 let (_tx, rx) = mpsc::channel();
                 Pads::spawn(Source::Fake(rx), wake, false)
             }
@@ -607,8 +661,10 @@ impl Pads {
                             }
                             hub.event(ev, at, now, &mut out);
                         }
-                        if matches!(e.event, gilrs::EventType::Disconnected) {
-                            known.remove(&pad);
+                        if matches!(e.event, gilrs::EventType::Disconnected)
+                            && known.remove(&pad).is_some()
+                        {
+                            tell_gone(pad, gilrs.gamepad(e.id).name());
                         }
                         let standard = known.get(&pad).copied().unwrap_or(false);
                         from_gilrs(&e, standard, &mut events);
@@ -1157,5 +1213,59 @@ mod tests {
         );
         assert!(pads.standard(1));
         assert_eq!(pads.held("Fake"), HashSet::from(["button:13".to_string()]));
+    }
+
+    /// A controller connected or gone is one info record at `ddi::pads`
+    /// with its model, its vendor and product numbers and its mapping's
+    /// source: never what is unique to its unit (the rule of 2026-12-08).
+    #[test]
+    fn a_controller_connected_and_gone_is_said_with_its_model_alone() {
+        let cap = ddi_log::testing::capture("info");
+        tell_connected(
+            2,
+            "Xbox Wireless Controller",
+            Some(0x045e),
+            Some(0x0b13),
+            "SDL's mappings",
+            true,
+        );
+        tell_connected(3, "Dance Pad", None, None, "none", false);
+        tell_gone(2, "Xbox Wireless Controller");
+        let r = cap.take();
+        assert_eq!(r.len(), 3);
+        assert!(
+            r.iter()
+                .all(|r| r.target == "ddi::pads" && r.level == ddi_log::Level::Info)
+        );
+        assert_eq!(
+            plain(&r[0]),
+            "    0.000 INFO  ddi::pads: controller connected slot=2 name=\"Xbox Wireless Controller\" ids=045e:0b13 mapping=\"SDL's mappings\" numbering=standard"
+        );
+        assert_eq!(
+            r[1].field("ids"),
+            Some(&ddi_log::Value::Str("unknown".into()))
+        );
+        assert_eq!(
+            r[1].field("numbering"),
+            Some(&ddi_log::Value::Str("raw".into()))
+        );
+        assert_eq!(r[2].message, "controller gone");
+        for r in &r {
+            assert!(
+                r.fields
+                    .iter()
+                    .all(|(n, _)| !["uuid", "serial", "address"].contains(n)),
+                "{r:?}"
+            );
+        }
+    }
+
+    /// A record's line without the thread's name (a test's own).
+    fn plain(r: &ddi_log::Record) -> String {
+        let r = ddi_log::Record {
+            thread: None,
+            ..r.clone()
+        };
+        r.line()
     }
 }

@@ -253,15 +253,34 @@ impl Audio {
         };
         self.opening = None;
         self.hal = hal;
+        self.opened(opened);
+        self.checked = Instant::now();
+        true
+    }
+
+    /// A device's opening taken in, and said to the log once
+    /// ([`tell_opened`]; a failure only where it is not the one before,
+    /// since a missing device is tried again every second).
+    fn opened(&mut self, opened: Result<Live, String>) {
         match opened {
             Ok(live) => {
                 self.live = Some(live);
                 self.error = None;
+                if let Some(info) = self.info() {
+                    let nominal = self
+                        .live
+                        .as_ref()
+                        .and_then(|l| nominal_latency_ms(l, self.hal));
+                    tell_opened(&info, nominal);
+                }
             }
-            Err(e) => self.error = Some(e),
+            Err(e) => {
+                if self.error.as_deref() != Some(e.as_str()) {
+                    ddi_log::warn!(target: "ddi::audio", error = %e, "no sound device opened");
+                }
+                self.error = Some(e);
+            }
         }
-        self.checked = Instant::now();
-        true
     }
 
     /// No device, and none ever opened: silent; the timeline starts at 0
@@ -332,13 +351,8 @@ impl Audio {
             return;
         }
         self.hal = hal::output_latency();
-        match open(self.master, now, self.hal) {
-            Ok(live) => {
-                self.live = Some(live);
-                self.error = None;
-            }
-            Err(e) => self.error = Some(e),
-        }
+        let opened = open(self.master, now, self.hal);
+        self.opened(opened);
         self.checked = Instant::now();
     }
 
@@ -546,14 +560,8 @@ impl Audio {
             return None;
         }
         let live = self.live.as_ref()?;
-        let latency = match (live.timebase, self.hal) {
-            (Timebase::Host { .. }, Some(h)) => {
-                // The stream's own buffer (the HAL's reading can predate it).
-                let buffer = live.buffer.unwrap_or(h.buffer);
-                f64::from(h.frames + h.safety + buffer) / h.rate.max(1.0) * 1000.0
-            }
-            _ => self.now().output_latency * 1000.0,
-        };
+        let latency = nominal_latency_ms(live, self.hal)
+            .unwrap_or_else(|| self.now().output_latency * 1000.0);
         let bucket = (latency / 5.0).round() as u32 * 5;
         Some(DeviceFingerprint::new(
             ddi_platform::devices::desktop_audio_id(live.host, &live.device, live.rate, bucket),
@@ -665,7 +673,11 @@ impl Audio {
                 .hal_ns
                 .store(self.hal.map_or(-1, |h| h.nanos()), Ordering::Relaxed);
             if rerouted && let Some(d) = cpal::default_host().default_output_device() {
-                live.device = device_name(&d);
+                let name = device_name(&d);
+                if name != live.device {
+                    ddi_log::info!(target: "ddi::audio", device = %name, "sound device changed (the system moved the stream)");
+                }
+                live.device = name;
             }
         }
         false
@@ -820,6 +832,47 @@ impl AudioBackend for Audio {
     ) -> Result<SoundId, String> {
         Ok(self.play_voice_sound(buffer, start_at_context_time, volume))
     }
+}
+
+/// The stream's nominal latency, milliseconds, as the device profiles
+/// take it: on CoreAudio its buffer, the safety offset and the HAL's
+/// latencies; `None` elsewhere (cpal's `playback − callback`, known once
+/// it plays).
+fn nominal_latency_ms(live: &Live, hal: Option<hal::Latency>) -> Option<f64> {
+    match (live.timebase, hal) {
+        (Timebase::Host { .. }, Some(h)) => {
+            // The stream's own buffer (the HAL's reading can predate it).
+            let buffer = live.buffer.unwrap_or(h.buffer);
+            Some(f64::from(h.frames + h.safety + buffer) / h.rate.max(1.0) * 1000.0)
+        }
+        _ => None,
+    }
+}
+
+/// The sound device opened, said once (`ddi::audio`, info): its host and
+/// name as the system gives them, rate, channels, buffer, how the clock
+/// reads it and its latency where known (`nominal_ms`). A device's name
+/// and settings, never what is unique to its unit (the rule of
+/// 2026-12-08, `docs/plans/logging.md`, "What a record carries").
+pub fn tell_opened(info: &StreamInfo, nominal_ms: Option<f64>) {
+    let buffer = info.buffer.map_or("default".into(), |b| b.to_string());
+    let clock = if info.host_clock {
+        "host clock + HAL"
+    } else {
+        "anchored"
+    };
+    let latency = nominal_ms.map_or("known once it plays".into(), |ms| format!("{ms:.2}ms"));
+    ddi_log::info!(
+        target: "ddi::audio",
+        host = %info.host,
+        device = %info.device,
+        rate = info.rate,
+        channels = info.channels,
+        buffer = %buffer,
+        clock,
+        latency = %latency,
+        "sound device opened"
+    );
 }
 
 fn device_name(d: &cpal::Device) -> String {
@@ -1240,5 +1293,72 @@ mod tests {
         assert_eq!(a.fingerprint(), None);
         assert_eq!(a.xruns(), 0);
         assert!(a.status_line().starts_with("audio: none"));
+    }
+
+    /// The sound device opened is one info record at `ddi::audio`: its
+    /// name and settings and the latency the clock takes, or that it is
+    /// known once it plays (the rule of 2026-12-08).
+    #[test]
+    fn the_sound_device_opened_is_said_with_its_settings() {
+        let cap = ddi_log::testing::capture("info");
+        let info = StreamInfo {
+            host: "CoreAudio".into(),
+            device: "MacBook Pro Speakers".into(),
+            rate: 48_000,
+            channels: 2,
+            buffer: Some(256),
+            host_clock: true,
+            hal: None,
+        };
+        tell_opened(&info, Some(16.354));
+        tell_opened(
+            &StreamInfo {
+                host: "ALSA".into(),
+                device: "default".into(),
+                buffer: None,
+                host_clock: false,
+                ..info
+            },
+            None,
+        );
+        let r = cap.take();
+        assert_eq!(
+            plain(&r[0]),
+            "    0.000 INFO  ddi::audio: sound device opened host=CoreAudio device=\"MacBook Pro Speakers\" rate=48000 channels=2 buffer=256 clock=\"host clock + HAL\" latency=16.35ms"
+        );
+        assert_eq!(
+            plain(&r[1]),
+            "    0.000 INFO  ddi::audio: sound device opened host=ALSA device=default rate=48000 channels=2 buffer=default clock=anchored latency=\"known once it plays\""
+        );
+    }
+
+    /// A device that cannot be opened is said once, not at each second's
+    /// try again.
+    #[test]
+    fn a_device_that_will_not_open_is_said_once() {
+        let cap = ddi_log::testing::capture("info");
+        let mut a = Audio::silent(1.0);
+        a.error = None;
+        for _ in 0..3 {
+            a.opened(Err("no audio output device".into()));
+        }
+        a.opened(Err("another reason".into()));
+        let said: Vec<_> = cap.take().into_iter().map(|r| plain(&r)).collect();
+        assert_eq!(
+            said,
+            [
+                "    0.000 WARN  ddi::audio: no sound device opened error=\"no audio output device\"",
+                "    0.000 WARN  ddi::audio: no sound device opened error=\"another reason\""
+            ]
+        );
+    }
+
+    /// A record's line without the thread's name (a test's own).
+    fn plain(r: &ddi_log::Record) -> String {
+        let r = ddi_log::Record {
+            thread: None,
+            ..r.clone()
+        };
+        r.line()
     }
 }

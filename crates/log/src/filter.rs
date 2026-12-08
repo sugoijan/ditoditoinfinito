@@ -20,8 +20,9 @@
 //! level (`debgu`) is not read. What cannot be read is left out and said
 //! by [`Filter::parse`].
 //!
-//! The dependencies whose records name a file's path or a device are
-//! quiet unless named ([`QUIET`]): `*=debug` leaves them as they are.
+//! The dependencies whose records name a file's path, or what is unique
+//! to one unit of a device, are quiet unless named ([`QUIET`]): `*=debug`
+//! leaves them as they are.
 
 use std::fmt;
 
@@ -141,19 +142,31 @@ pub const DEPENDENCIES: Max = Max::Up(Level::Warn);
 pub const DEFAULT: Max = Max::Up(Level::Info);
 
 /// Dependencies whose records name what a record never carries (a file's
-/// whole path, so the account's name; a device's own description), at
-/// the most they record unless named (code review 3; their log sites
-/// read in their sources, `docs/plans/logging.md`, "What a record
-/// carries"): fontdb, cosmic-text, usvg, resvg and fontconfig-parser
-/// warn with paths and addresses and their errors name none; gilrs's
-/// errors and warnings describe a device, rfd's name a picked file.
-pub const QUIET: [(&str, Max); 7] = [
+/// whole path, so the account's name; what is unique to one unit of a
+/// device), at the most they record unless named (code review 3 and the
+/// rule revised on 2026-12-08; their log sites read in their sources,
+/// `docs/plans/logging.md`, "What a record carries"): fontdb,
+/// cosmic-text, usvg, resvg and fontconfig-parser warn with paths and
+/// addresses and their errors name none; rfd's name a picked file.
+/// gilrs is at the dependencies' level ([`DEPENDENCIES`]): its lines name
+/// a controller's model (its product's name, vendor and product numbers,
+/// its SDL mapping's id, made of the bus, those numbers and the version,
+/// the same for every unit of a model), which a record may carry. Only
+/// gilrs-core's module that reads the devices,
+/// `gilrs_core::platform::platform::gamepad` (the same path on every
+/// system), is off: on macOS its lines print the system's whole
+/// description of a device and its location id, which for a Bluetooth
+/// controller is made from its hardware address. Its force feedback's
+/// module is off too: on Linux its errors print the device node's file,
+/// a path (the game asks for no force feedback; nothing is lost).
+pub const QUIET: [(&str, Max); 8] = [
     ("fontdb", Max::Up(Level::Error)),
     ("cosmic_text", Max::Up(Level::Error)),
     ("usvg", Max::Up(Level::Error)),
     ("resvg", Max::Up(Level::Error)),
     ("fontconfig_parser", Max::Up(Level::Error)),
-    ("gilrs", Max::Off),
+    ("gilrs_core::platform::platform::gamepad", Max::Off),
+    ("gilrs_core::platform::platform::ff", Max::Off),
     ("rfd", Max::Off),
 ];
 
@@ -419,26 +432,57 @@ mod tests {
         assert!(!f.allows("ddi::room", Level::Debug), "the default otherwise");
     }
 
-    /// The dependencies whose records name a file's path or a device are
-    /// quiet by default (code review 3, "What a record carries"): fontdb,
-    /// cosmic-text, usvg, resvg and fontconfig to their errors (which name
-    /// none), gilrs and rfd off; named, they say what they say.
+    /// The dependencies whose records name a file's path, or what is
+    /// unique to one unit of a device, are quiet by default (code review
+    /// 3, "What a record carries", the rule revised on 2026-12-08):
+    /// fontdb, cosmic-text, usvg, resvg and fontconfig to their errors
+    /// (which name none), gilrs-core's devices' module and rfd off; gilrs
+    /// itself at the dependencies' level; named, they say what they say.
     #[test]
     fn the_dependencies_that_name_paths_or_devices_are_quiet() {
         let f = Filter::default();
-        for t in ["fontdb", "cosmic_text::font", "usvg::parser::image", "resvg", "fontconfig_parser::types"] {
+        for t in [
+            "fontdb",
+            "cosmic_text::font",
+            "usvg::parser::image",
+            "resvg",
+            "fontconfig_parser::types",
+        ] {
             assert!(!f.allows(t, Level::Warn), "{t}");
             assert!(f.allows(t, Level::Error), "{t}");
         }
-        for t in ["gilrs", "gilrs_core::platform::platform::gamepad", "rfd::backend"] {
+        for t in [
+            "gilrs_core::platform::platform::gamepad",
+            "gilrs_core::platform::platform::ff",
+            "rfd::backend",
+        ] {
             assert!(!f.allows(t, Level::Error), "{t}");
+        }
+        for t in [
+            "gilrs::gamepad",
+            "gilrs::mapping",
+            "gilrs::ff::server",
+            "gilrs_core",
+        ] {
+            assert!(
+                f.allows(t, Level::Warn),
+                "{t}: a device's model, never a unit's own"
+            );
+            assert!(!f.allows(t, Level::Info), "{t}: at the dependencies' level");
         }
         assert!(f.allows("wgpu_core", Level::Warn), "the others at warn");
         let (f, _) = Filter::parse("*=debug");
         assert!(!f.allows("fontdb", Level::Warn), "not by the star");
-        let (f, _) = Filter::parse("fontdb=warn,gilrs=warn");
+        assert!(
+            !f.allows("gilrs_core::platform::platform::gamepad", Level::Error),
+            "not by the star"
+        );
+        let (f, _) = Filter::parse("fontdb=warn,gilrs_core::platform::platform::gamepad=warn");
         assert!(f.allows("fontdb", Level::Warn), "named");
-        assert!(f.allows("gilrs_core", Level::Warn), "named");
+        assert!(
+            f.allows("gilrs_core::platform::platform::gamepad", Level::Warn),
+            "named"
+        );
         let (back, _) = Filter::parse(&Filter::default().text());
         assert_eq!(back, Filter::default());
     }

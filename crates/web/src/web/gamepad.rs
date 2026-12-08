@@ -182,6 +182,40 @@ struct Slot {
     standard: bool,
 }
 
+thread_local! {
+    /// The pads the log was told of, by index (`ddi::pads`), across the
+    /// pages' hubs: each said once as it comes and once as it goes.
+    static TOLD: RefCell<BTreeMap<u32, String>> = const { RefCell::new(BTreeMap::new()) };
+}
+
+/// Pad `id` in slot `index` said to the log where it is new (info): the
+/// browser's `id` names its model and its vendor and product numbers,
+/// never what is unique to its unit (the rule of 2026-12-08,
+/// `docs/plans/logging.md`, "What a record carries").
+fn tell_seen(index: u32, id: &str, standard: bool) {
+    TOLD.with_borrow_mut(|t| {
+        if t.get(&index).map(String::as_str) != Some(id) {
+            t.insert(index, id.to_string());
+            ddi_log::info!(
+                target: "ddi::pads",
+                slot = index,
+                id,
+                mapping = if standard { "standard" } else { "none" },
+                "controller connected"
+            );
+        }
+    });
+}
+
+/// The pad in slot `index` gone, said once.
+fn tell_gone(index: u32) {
+    TOLD.with_borrow_mut(|t| {
+        if let Some(id) = t.remove(&index) {
+            ddi_log::info!(target: "ddi::pads", slot = index, id = %id, "controller gone");
+        }
+    });
+}
+
 /// Called synchronously from the poll that saw an edge (so it may start
 /// gesture-gated APIs where the browser treats pad presses as a gesture).
 /// What a hub tells its listener: the pads connected (before the edges of
@@ -289,6 +323,7 @@ impl State {
                         standard: snap.standard,
                     },
                 );
+                tell_seen(index, &snap.id, snap.standard);
                 listed_changed = true;
             }
             if let Some(slot) = self.slots.get_mut(&index) {
@@ -304,6 +339,7 @@ impl State {
             let kept = seen.contains(k);
             if !kept {
                 slot.tracker.release_all(now, queue);
+                tell_gone(*k);
             }
             kept
         });

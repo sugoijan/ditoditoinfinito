@@ -377,8 +377,8 @@ Rust and the browser are implementation details, not advertised features.
   the clock the shell installs); one filter from one string, our own
   reader (`DDI_LOG=info,ddi::room=debug,wgpu=warn`: a bare level the
   game's targets, `ddi…`; targets matched by whole segments; the
-  dependencies at warn unless named, those naming paths or devices
-  quieter, `filter::QUIET`; `filter.rs`); the dependencies' `log`
+  dependencies at warn unless named, those naming paths or what is
+  unique to one unit of a device quieter, `filter::QUIET`; `filter.rs`); the dependencies' `log`
   records through our own `log::Log` (`bridge.rs`); writers the shells
   add (`Writer`): `Stderr`, `Ring` (the last 512 records), the file
   (`file.rs`, desktop's: a thread of its own fed by a bounded channel, a
@@ -391,7 +391,9 @@ Rust and the browser are implementation details, not advertised features.
   and log's). Nothing leaves the device; the deterministic crates (chart,
   engine, room, battle-plan, msd, rating, the protocols, dance-mat) never
   log, nor do the hot paths. What a record may carry, and never: the plan's
-  "What a record carries". Platform-free, natively tested.
+  "What a record carries" (a device's model, numbers and settings it
+  may, never what is unique to one unit: the maintainer's rule of
+  2026-12-08). Platform-free, natively tested.
 - `crates/opus-worker/` the web's Ogg Opus fallback (`ddi-opus-worker`, PLAN.md
   decision 9): a worker Trunk builds beside the app (`site/index.html`,
   `data-type="worker"`; `xtask stage-opus`, a step of `xtask

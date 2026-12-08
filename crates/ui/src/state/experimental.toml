@@ -95,14 +95,14 @@ desktop = ""
 web = ""
 play = false
 actions = [
-  { id = "log.copy", label = "Copy the last lines", done = "The last lines the game recorded are on the clipboard.", platforms = ["web"] },
+  { id = "log.copy", label = "Copy the last lines", done = "The last lines the game recorded are on the clipboard. They name your controllers and describe your sound output, so read them before sending them to someone.", platforms = ["web"] },
 ]
 
 [[entry]]
 key = "log.file"
 group = "LOGGING"
 name = "Write a log file"
-line = "The game writes its records at the log level above to a file in its cache folder's logs folder, one file a run, the five newest kept (4 MiB each at most). Nothing is sent anywhere: it is there for you to look at, or to send yourself to whoever helps you."
+line = "The game writes its records at the log level above to a file in its cache folder's logs folder, one file a run, the five newest kept (4 MiB each at most). Nothing is sent anywhere: it is there for you to look at, or to send yourself to whoever helps you. It names your devices (controllers, sound devices, the graphics card), so read it before sending it to someone."
 kind = "switch"
 default = true
 platforms = ["desktop"]

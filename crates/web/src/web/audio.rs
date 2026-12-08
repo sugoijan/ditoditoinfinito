@@ -333,9 +333,36 @@ impl WebAudio {
         let start = now();
         for _ in 0..16 {
             if self.output_latency() > 0.0 || now() - start >= 800.0 {
-                return;
+                break;
             }
             gloo::timers::future::TimeoutFuture::new(50).await;
+        }
+        self.tell_output();
+    }
+
+    /// The output as the browser gives it (its rate and two latencies), to
+    /// the log (`ddi::audio`, info) where it is not what was said last:
+    /// a device's settings, never what is unique to it (the rule of
+    /// 2026-12-08, `docs/plans/logging.md`, "What a record carries").
+    fn tell_output(&self) {
+        thread_local! {
+            static SAID: std::cell::Cell<Option<(u32, u32, u32)>> = const { std::cell::Cell::new(None) };
+        }
+        let rate = self.ctx.sample_rate().round() as u32;
+        let base_us = (self.base_latency() * 1e6).round() as u32;
+        let out_us = (self.output_latency() * 1e6).round() as u32;
+        // Its output latency to the millisecond: a few microseconds of
+        // jitter is the same output.
+        let now = (rate, base_us, out_us / 1000);
+        if SAID.get() != Some(now) {
+            SAID.set(Some(now));
+            ddi_log::info!(
+                target: "ddi::audio",
+                rate,
+                base_ms = f64::from(base_us) / 1000.0,
+                output_ms = f64::from(out_us) / 1000.0,
+                "sound output"
+            );
         }
     }
 

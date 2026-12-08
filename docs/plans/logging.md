@@ -62,8 +62,8 @@ leaves the device: there is no remote sink, and no seam for one.
   the longest deciding; `off` turns one off; a bare path (`ddi::chat`) is
   that target at `trace`. Parts not understood (a bare word that is no
   level, `debgu`, among them) are left out and said once. The
-  dependencies whose records name a file's path or a device are quiet
-  unless named (`filter::QUIET`, `*=LEVEL` leaving them; see "What a
+  dependencies whose records name a file's path, or what is unique to one
+  unit of a device, are quiet unless named (`filter::QUIET`, `*=LEVEL` leaving them; see "What a
   record carries").
 - The records (`record.rs`): see "What a record carries".
 - The writers (`Writer`): `Stderr` (desktop; up to a level of its own and
@@ -114,8 +114,9 @@ Installed first in `run()` (after `paths::players_run`, before
 `warn` and above (everything kept where `DDI_LOG` is set), so the
 terminal is as quiet as before (the dependencies' warnings excepted,
 which reached nobody before: winit's and wgpu's among them); the ring;
-the timeline. gilrs is off (`ddi_log::filter::QUIET`): its errors and
-warnings describe a device as the system names it. The places the ring
+the timeline. gilrs is at the dependencies' `warn` but for gilrs-core's
+devices' module, which is off (`ddi_log::filter::QUIET`; see "What a
+record carries"). The places the ring
 and the file write by their names are set (`logging::name_places`: the
 cache, data and configuration folders, the home folder). Once the
 settings are read (`logging::settings_read`) their level is followed
@@ -123,7 +124,12 @@ settings are read (`logging::settings_read`) their level is followed
 one info record says the run started (version, system, architecture,
 build, video). The window's graphics adapter is one info record
 (`ddi::gpu`: backend, the adapter's model, its kind, the driver's
-version). `logging::flush` as the game quits.
+version). A controller connected or gone is one info record each
+(`ddi::pads`, `pads::tell_connected`, `tell_gone`) and the sound device
+opened one (`ddi::audio`, `audio::tell_opened`; a device that will not
+open a warning once, not every second it is tried again; a stream the
+system moved to another device one more info record) (round DL, the
+rule of 2026-12-08). `logging::flush` as the game quits.
 
 The start's timeline (`start_log`, `DDI_START_LOG=1`) is now records:
 a step an info event at `ddi::start`, a timed step (`start_log::span`) a
@@ -176,28 +182,60 @@ thread's name where it is not the main one). The file's and stderr's
 line: `  12.345 INFO  ddi::room>stage: joined n=4 took=1.2ms (thread)`.
 
 What a record must never carry, at any level: a person's name, account,
-session, token or sign-in code; a room's invite; chat text; a home folder
-or any path outside the game's own folders (desktop writes a path
-relative to its cache, data or configuration folder, `cache:logs/…`,
-through `logging::relative`, and nothing at all of one outside them); a
-song's file path (a library id instead). What the records of this round
-carry: the app's version, system, architecture, build profile and video
-feature; the graphics backend, adapter model, device kind and driver
-version; the log file's path in the cache folder; `DDI_LOG`'s parts not
-understood; the start timeline's steps (as before, stderr; an image
-decoded named by `images::shown`: the game's own by name, a file by its
-place in the game's folders, a zip's entry or a fetched song's file by
-its kind alone); the cache's counts and sizes and the kind of an I/O
-error; the web's graphics failures as wgpu and the browser word them.
+session, token or sign-in code; a room's invite; chat text; what is
+unique to one unit of a device (a serial number, a Bluetooth or other
+hardware address); a home folder or any path outside the game's own
+folders (desktop writes a path relative to its cache, data or
+configuration folder, `cache:logs/…`, through `logging::relative`, and
+nothing at all of one outside them); a song's file path (a library id
+instead).
+
+Devices (the maintainer's decision, 2026-12-08, revising the rule of
+round LG-1): a record may carry a device's product name, its kind, its
+vendor and product numbers and its settings (a controller's name, a
+sound device's name, rate and latency, a graphics adapter's model and
+driver). A device's name may happen to hold a first name ("Jan's
+AirPods"): that is accepted, and the experimental settings say so to
+the player beside "Write a log file" (and, on the web, once "Copy the
+last lines" is done): the log names your devices, read it before
+sending it to someone.
+
+What the records carry: the app's version, system, architecture, build
+profile and video feature; the graphics backend, adapter model, device
+kind and driver version; a controller connected or gone (`ddi::pads`:
+its slot, its name as the system gives it, its vendor and product
+numbers, where its mapping comes from and its numbering; the web: the
+browser's `id` of it), never gilrs's uuid; the sound device opened
+(`ddi::audio`: desktop's host, device name, rate, channels, buffer, how
+the clock reads it and its nominal latency; the web's rate and two
+latencies where they change); the log file's path in the cache folder;
+`DDI_LOG`'s parts not understood; the start timeline's steps (as before,
+stderr; an image decoded named by `images::shown`: the game's own by
+name, a file by its place in the game's folders, a zip's entry or a
+fetched song's file by its kind alone); the cache's counts and sizes and
+the kind of an I/O error; the web's graphics failures as wgpu and the
+browser word them.
 
 The dependencies' records are nobody's call sites (code review 3, their
 log sites read in their sources): fontdb, cosmic-text and
 fontconfig-parser warn with a font file's or a configuration's whole
 path, usvg with an image's address; resvg's warnings name none, but its
 errors and theirs neither, so the five are kept to their errors
-(`filter::QUIET`, unless named). gilrs's errors and warnings carry the
-system's own description of a device (a product's name can be a
-person's), rfd's errors a picked file's address: both off unless named.
+(`filter::QUIET`, unless named). rfd's errors name a picked file's
+address: off unless named. gilrs's and gilrs-core's sites were read again
+for the revised rule (gilrs 0.11.2, gilrs-core 0.6.8): gilrs's warnings
+name a mapping's SDL id (the bus, vendor and product numbers and the
+version: one model's, never a unit's), a mapping's name and the platform,
+so gilrs is at `warn` as the other dependencies; gilrs-core's module that
+reads the devices, `gilrs_core::platform::platform::gamepad` (one path on
+every system), prints on macOS the system's whole description of a
+device (`{device:?}`) and its location id, which for a Bluetooth
+controller is made from its hardware address, and on Linux a device
+node's path; it stays off unless named, as does its force feedback's
+module (`gilrs_core::platform::platform::ff`: on Linux its errors print
+the device node's file, a path; the game asks for no force feedback).
+gilrs-core's other lines (Windows' gamepads) name a slot's number and an
+error.
 wgpu, naga, winit, symphonia, ureq and tungstenite stay at `warn`.
 
 The backstop for what nobody read (`ddi_log::redact`): the ring and the
