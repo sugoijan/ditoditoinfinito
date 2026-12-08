@@ -1371,3 +1371,34 @@ fn the_pop_up_shows_the_same_moves() {
         assert_eq!(cut, row.icon.as_deref() != Some("same"), "{k}");
     }
 }
+
+/// The pop-up for a stage left open (a player who sat the next one out)
+/// while a later stage is confirmed, then scrolled or laid out again
+/// (review 3, play-results-chat F3): its lines are the match's standings
+/// as they are, so its title and its moves are the last confirmed
+/// stage's, as that stage's own results have them, never two stages'
+/// moves under the first's name.
+#[test]
+fn the_pop_up_left_open_follows_the_last_confirmed_stage() {
+    super::results::forget_tab();
+    let env = env();
+    let room = practice(3, 3);
+    play(&room, &[&[1], &[2], &[0], &[3]], &descending);
+    play(&room, &[&[0], &[3], &[2], &[1]], &descending);
+    let order = play(&room, &[&[3], &[1], &[0], &[2]], &descending);
+    let mut h = harness();
+    h.push(results(&env, &room, &order));
+    h.run(AT_REST);
+    let v = view(&env);
+    let mut h = harness();
+    h.push(super::room_dialogs::StandingsDialog::new(env.clone(), room.clone(), Some(2)));
+    h.run(0.5);
+    let texts = h.texts();
+    let title = String::from(ddi_l10n::msg::room::standings_title(3));
+    assert!(texts.contains(&title), "titled the third stage's: {texts:?}");
+    for (k, row) in v.rows.iter().enumerate() {
+        let shape = h.ui.actor(&format!("Move{k}")).expect("its move");
+        let cut = hit::find(shape, "Shape").is_some();
+        assert_eq!(cut, row.icon.as_deref() != Some("same"), "{k}: {:?}", row.icon);
+    }
+}

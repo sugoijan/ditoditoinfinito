@@ -1598,21 +1598,28 @@ impl Screen for StandingsDialog {
             None => None,
         };
         let completed = s.phase == Phase::MatchResults;
-        // Each line's move with the stage (round SR): its place in the
-        // match before the stage (this one, or the last the room
-        // confirmed) and now, as its standings' icons say it.
-        let before = s.current.as_ref().and_then(|m| {
-            let index = match self.stage {
-                Some(n) => usize::from(n).checked_sub(1)?,
-                None => m
-                    .stages
-                    .iter()
-                    .rposition(|st| st.play.as_ref().is_some_and(|p| p.result.is_some()))?,
-            };
-            Some(crate::state::room::places_before(m, index))
+        // The stage the lines are after: this one, or a later one the
+        // room confirmed while the pop-up stayed open (its lines are the
+        // match's standings as they are, so its title and moves follow
+        // them); for the match's results the last confirmed.
+        let last = s.current.as_ref().and_then(|m| {
+            m.stages
+                .iter()
+                .rposition(|st| st.play.as_ref().is_some_and(|p| p.result.is_some()))
         });
+        let index = match self.stage {
+            Some(n) => usize::from(n).checked_sub(1).map(|i| last.map_or(i, |l| l.max(i))),
+            None => last,
+        };
+        // Each line's move with that stage (round SR): its place in the
+        // match before it and now, as its standings' icons say it.
+        let before = s
+            .current
+            .as_ref()
+            .zip(index)
+            .map(|(m, index)| crate::state::room::places_before(m, index));
         let title: String = match self.stage {
-            Some(n) => m::standings_title(n).into(),
+            Some(n) => m::standings_title(index.map_or(n, |i| u16::try_from(i + 1).unwrap_or(n))).into(),
             None if completed => m::results_title().into(),
             None => m::results_stopped().into(),
         };
