@@ -164,7 +164,7 @@ pub struct SceneChat {
     /// Its images asked for and not in yet, and those in to hand over
     /// at the next step ([`crate::picture_emotes::answer`]).
     waiting: Vec<Fetch>,
-    back: Vec<(Fetch, Option<Decoded>)>,
+    back: Vec<(Fetch, Option<std::rc::Rc<Decoded>>)>,
 }
 
 impl SceneChat {

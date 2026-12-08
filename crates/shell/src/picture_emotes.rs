@@ -28,6 +28,7 @@
 
 use std::cell::RefCell;
 use std::collections::HashMap;
+use std::rc::Rc;
 
 use ddi_chat::EmotesFrom;
 use ddi_chat::cache::{Answer, EmoteCache, Fetch, Got, Via};
@@ -154,7 +155,7 @@ struct Store {
     fallback_list: List,
     real: Option<Real>,
     /// Images in, by their own address (the one a picture's chat asks).
-    images: HashMap<String, Decoded>,
+    images: HashMap<String, Rc<Decoded>>,
     /// Addresses that never came.
     failed: Vec<String>,
     shown: List,
@@ -298,7 +299,8 @@ pub fn shown() -> List {
 
 /// The image of address `url` for a picture's chat: in (`Some(Some)`),
 /// never coming (`Some(None)`), or not yet (`None`).
-pub fn answer(url: &str) -> Option<Option<Decoded>> {
+/// Its pixels are shared with the store, never copied.
+pub fn answer(url: &str) -> Option<Option<Rc<Decoded>>> {
     with(|s| {
         if let Some(d) = s.images.get(url) {
             return Some(Some(d.clone()));
@@ -419,7 +421,7 @@ impl Store {
         }
         self.counts.kept += 1;
         self.counts.kept_bytes += size(&d);
-        self.images.insert(url, d);
+        self.images.insert(url, Rc::new(d));
     }
 
     fn pump_fallback(&mut self) {

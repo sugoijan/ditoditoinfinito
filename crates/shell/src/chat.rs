@@ -408,7 +408,7 @@ impl ChatView {
     /// cannot; `fetched` are those back since), the items placed in `area`
     /// and drawn into the layer, which `renderer` shows under the field.
     #[allow(clippy::too_many_arguments)]
-    pub fn frame(
+    pub fn frame<D: std::borrow::Borrow<Decoded>>(
         &mut self,
         (device, queue, encoder): (&wgpu::Device, &wgpu::Queue, &mut wgpu::CommandEncoder),
         painter: &mut Painter,
@@ -418,7 +418,7 @@ impl ChatView {
         area: &Area,
         now: f64,
         fetch: &mut dyn FnMut(&Fetch) -> bool,
-        fetched: Vec<(Fetch, Option<Decoded>)>,
+        fetched: Vec<(Fetch, Option<D>)>,
     ) {
         let accepting = !self.shed;
         // Round SD: what the room shows changed while the stage plays.
@@ -441,13 +441,15 @@ impl ChatView {
         for e in self.overlay.wanted().into_iter().chain(self.overlay.drawn_emotes()) {
             self.cache.want(e, sets);
         }
-        let mut back = fetched;
+        // Those fetched (shared, a picture's: never copied), then those
+        // made here.
+        let mut made = Vec::new();
         for f in self.cache.start() {
             if let Some((size, rgba)) = ddi_chat::script::shape_pixels(&f.url) {
                 // The scripted chat's own plain shapes, drawn here.
-                back.push((f, Some(Decoded::still(size, rgba))));
+                made.push((f, Some(Decoded::still(size, rgba))));
             } else if let Some((size, rgba, durations)) = ddi_chat::script::anim_pixels(&f.url) {
-                back.push((
+                made.push((
                     f,
                     Some(Decoded {
                         size,
@@ -456,10 +458,11 @@ impl ChatView {
                     }),
                 ));
             } else if !fetch(&f) {
-                back.push((f, None));
+                made.push((f, None));
             }
         }
-        for (f, decoded) in back {
+        let fetched = fetched.iter().map(|(f, d)| (f, d.as_ref().map(std::borrow::Borrow::borrow)));
+        for (f, decoded) in fetched.chain(made.iter().map(|(f, d)| (f, d.as_ref()))) {
             let got = decoded.as_ref().map(|d| Got {
                 size: d.size,
                 durations: d.durations.clone(),

@@ -328,3 +328,20 @@ fn turned_off_the_real_ones_go() {
     assert_eq!(words(), ["😂", "🔥", "❤"]);
     assert_eq!(version(), v + 1);
 }
+
+/// An image kept is answered as the store's own pixels, each time
+/// (efficiency round S5B, finding 4): before, each answer copied them
+/// whole (a 72-pixel emoji's 20,736 bytes, a chat's every image for each
+/// picture of it); now none are, every answer the one allocation.
+#[test]
+fn an_images_answers_share_its_pixels() {
+    let url = "https://example.invalid/kept.png";
+    with(|s| s.keep(url.to_string(), Decoded::still([72, 72], vec![7; 72 * 72 * 4])));
+    let (Some(Some(a)), Some(Some(b))) = (answer(url), answer(url)) else {
+        panic!("kept");
+    };
+    let copied = [&a, &b].iter().filter(|d| !Rc::ptr_eq(d, &a)).count() * a.rgba.len();
+    println!("bytes copied by two answers: {copied}");
+    assert!(Rc::ptr_eq(&a, &b));
+    assert_eq!(copied, 0);
+}
