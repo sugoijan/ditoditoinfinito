@@ -23,13 +23,13 @@
 //! | Explosions | jumps and taps hit | the field | both |
 //! | Receptor interior | notes reaching two receptors | the receptors close up | both |
 //! | Vary bursts | a staircase hit again and again | the field | both |
-//! | Field position | a stream hit on time | the whole screen over a mock background | the focused one |
+//! | Field position | a stream hit on time | the whole screen over the dusk sky | the focused one |
 //! | Ghost of your best | a stream hit better than the best | the field, the HUD, the score's side | both |
 //! | Lyrics | a stream and a line of lyrics | the whole screen | both |
 //! | Timing error of each hit | hits a little late and early | the field and the HUD | both |
 //! | Receptor snap | a fast note's frames around its arrival | a pane, then three frames side by side, the closest marked | the pane alone (stepped) |
 //! | Assist clap, Mine sound | rows hit on the beat; a mine stepped on | the field (and the HUD) | both |
-//! | Dancing hand (round PX-C) | a stream hit on time, the hand playing it in its frame | the whole screen over a mock background | both |
+//! | Dancing hand (round PX-C) | a stream hit on time, the hand playing it in its frame | the whole screen over the dusk sky | both |
 //! | Dancing hand in Battle | the same, the hand behind the field, four opponents' fields beside it | the whole screen | both |
 //! | Debug overlay (round PX-I) | Field position's stream, the web's overlay over its lower left corner (On) or nothing (Off) | the screen's lower left quarter | stills |
 //! | Chatter names (round PX-M) | Twitch chat in rooms' stage, its chat's messages with their names or without (`super::options_battle::chat_row`) | the whole screen | both, on one clock |
@@ -616,7 +616,7 @@ fn over_pictures_scene(s: &mut Settings, _: Turn) -> Scene {
     backdrop_screen(s, if over { SceneBackdrop::Generated } else { SceneBackdrop::Song })
 }
 
-/// The whole play screen in `s` over the mock background (as Field
+/// The whole play screen in `s` over the dusk sky (as Field
 /// position's), a stream hit on time, the dancing hand playing it where
 /// `hand` says (round PX-C); the still on a jump, both fingers down.
 /// Field + hand layout's tiles and the frame's dials draw it too.

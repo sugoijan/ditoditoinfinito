@@ -1,7 +1,7 @@
 //! The touch controls' pictures (round PX-G, `docs/plans/ui-levels.md`,
 //! section 32): Touch controls, Extra button and Touch controls size,
 //! each tile a play's screen as a phone held upright shows it, drawn by
-//! the game: a scene of notes hit on time over the mock background
+//! the game: a scene of notes hit on time over the dusk sky
 //! ([`ddi_engine::demo::scene`], the field preview, the player's skin and
 //! options), the touch controls of the tile's choice placed and drawn
 //! over it by the shell's own code as a play's view draws them
@@ -52,7 +52,7 @@ pub fn picture(row: &str, mut settings: Settings, layout: &str) -> Picture {
 
 /// The scene on `layout` in `s`: a stream of eighths across the lanes and
 /// back, a jump on the outer lanes each phrase, hit on time, the whole
-/// play screen over the mock background (the field and the background
+/// play screen over the dusk sky (the field and the background
 /// lit enough to read, as Field position's), the touch controls over it;
 /// the still just after the second copy's jump.
 pub fn scene(mut s: Settings, layout: &str) -> (Settings, Scene) {
