@@ -199,11 +199,15 @@ thread_local! {
     /// outline is its sound's, read once a session, at the level shown,
     /// so the frames of a picture draw the same ones (at most
     /// [`OUTLINES_KEPT`], all forgotten past it).
-    static OUTLINES: RefCell<HashMap<(&'static str, Vec<u32>), Vec<Actor>>> = RefCell::default();
+    static OUTLINES: RefCell<HashMap<OutlineKey, Vec<Actor>>> = RefCell::default();
     /// TESTS ONLY: the outlines made and those taken as made before.
     #[cfg(test)]
     static OUTLINES_COUNTED: Cell<(usize, usize)> = const { Cell::new((0, 0)) };
 }
+
+/// What an outline is drawn from: its source's name and the bits of its
+/// values, its place and its color ([`OUTLINES`]).
+type OutlineKey = (&'static str, Vec<u32>);
 
 /// The most outlines kept ([`OUTLINES`]).
 const OUTLINES_KEPT: usize = 256;
