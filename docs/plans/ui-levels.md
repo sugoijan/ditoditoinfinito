@@ -2360,7 +2360,7 @@ Options"): an excerpt of the first bundled song's preview (Beatucada:
 from its preview's start, 12 s, `ddi_shell::stills::MusicExcerpt`,
 `EXCERPT_SECONDS`), analyzed once a session off the frame the first
 time a chooser's generated tile wants it (`Stills::wants_music`, then
-`set_music`): desktop decodes it and analyzes it on a thread of its own
+the shell's `Sources` given by `Stills::set_sources`): desktop decodes it and analyzes it on a thread of its own
 (`crate::chooser_music`); the web reads the file, decodes it on an
 `OfflineAudioContext` (no audio starts, no gesture needed) and
 analyzes it 3 ms an animation frame (`crate::chooser_music`). The
