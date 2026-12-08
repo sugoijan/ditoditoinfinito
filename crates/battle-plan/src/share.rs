@@ -11,7 +11,7 @@
 //! by its digest and plans it.
 //!
 //! The share's content is untrusted: every size is bounded before it is
-//! read ([`MAX_CHART_BYTES`], [`MAX_WORK_BYTES`]), the song's work before it is planned
+//! read ([`MAX_CHART_BYTES`], [`MAX_WORK_BYTES`], [`MAX_LEVEL_BYTES`]), the song's work before it is planned
 //! ([`MAX_SONG_CHARTS`], [`MAX_PLAN_NOTES`]), and every failure is a
 //! [`Refusal`], never a panic. A reader older or newer than a device's
 //! finds no chart of the device's digest ([`Refusal::NoChart`]), which the
@@ -29,8 +29,8 @@ use ddi_share_protocol::ShareSongDoc;
 
 use crate::PlanRules;
 
-/// The largest chart file read (bytes, as listed and as fetched): a
-/// simfile, or an FFR level's text. A simfile of many charts is a few
+/// The largest simfile read (bytes, as listed and as fetched; an FFR
+/// level's is [`MAX_LEVEL_BYTES`]). A simfile of many charts is a few
 /// hundred kilobytes; reading one of this size of the densest notes takes
 /// about 36 MiB at its peak (`examples/measure.rs`). Anything larger is
 /// refused before a byte of it is read.
@@ -41,6 +41,16 @@ pub const MAX_CHART_BYTES: u64 = 4 * 1024 * 1024;
 /// peak, so a smaller bound than a simfile's. A work's fields are tens to
 /// a few hundred kilobytes.
 pub const MAX_WORK_BYTES: u64 = 512 * 1024;
+
+/// The largest FFR level read (bytes, as listed and as fetched): in place
+/// as text (`.txt`, `.as`, `.beatbox`) or as the web stores it
+/// (`chart.beatbox`, JSON). Its readers keep forty to eighty bytes a byte
+/// of the smallest values (a stored level's `[0,0,…]` is read whole as
+/// JSON before its notes are), so that a level of a simfile's bound could
+/// take over 300 MiB, beyond what the server's isolate has; at this
+/// bound, 20 to 40 MiB (`examples/measure.rs`). A level's notes are a few
+/// thousand, tens to a couple of hundred kilobytes.
+pub const MAX_LEVEL_BYTES: u64 = 512 * 1024;
 
 /// The most work a plan may take: its charts' notes times the stage's
 /// checkpoints and the timing events of the busiest of their timings.
@@ -177,7 +187,7 @@ pub struct ChartFile {
     pub bytes: u64,
     pub kind: Kind,
     /// The most bytes of it read ([`MAX_CHART_BYTES`], [`MAX_WORK_BYTES`]
-    /// for a work).
+    /// for a work, [`MAX_LEVEL_BYTES`] for a level).
     pub max: u64,
 }
 
@@ -210,7 +220,8 @@ pub fn chart_file(song: &ShareSongDoc, entry: &ManifestEntry) -> Result<ChartFil
     };
     let max = match kind {
         Kind::StoredWork => MAX_WORK_BYTES,
-        _ => MAX_CHART_BYTES,
+        Kind::StoredLevel | Kind::Level => MAX_LEVEL_BYTES,
+        Kind::Simfile => MAX_CHART_BYTES,
     };
     if bytes > max {
         return Err(Refusal::TooLarge { path, bytes });

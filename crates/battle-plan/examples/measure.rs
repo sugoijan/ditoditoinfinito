@@ -264,6 +264,15 @@ fn main() {
     report("hostile: the bound's size of empty tags (refused)", measure("made.sm", tags.as_bytes(), &dummy, 0, true));
     let changes = format!("#BGCHANGES:{};", "1=a,".repeat(share::MAX_SIMFILE_PIECES - 10));
     report("hostile: background changes at the pieces' bound", measure("made.sm", changes.as_bytes(), &dummy, 0, true));
+    // An FFR level at its bound, as stored and in place, made of the
+    // smallest values (refused: no notes).
+    let level = share::MAX_LEVEL_BYTES as usize;
+    for (name, text) in [
+        ("chart.beatbox", format!(r#"{{"musicFrame":0,"beatBox":[{}0]}}"#, "0,".repeat((level - 40) / 2))),
+        ("my beatbox.txt", format!("[{}0]", "0,".repeat((level - 4) / 2))),
+    ] {
+        report(&format!("hostile: an FFR level of zeros at its bound, {name}"), measure(name, text.as_bytes(), &dummy, 0, true));
+    }
     // A SWF whose zlib inflates to the reader's own bound (256 MiB), read
     // as a device reads a level in place: why the server reads none.
     let bomb = {

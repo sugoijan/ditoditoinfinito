@@ -159,6 +159,24 @@ fn ffr_levels_as_text_and_as_stored_are_read_and_a_swf_is_not() {
         from_files(&doc, "chart.beatbox", beatbox.as_bytes(), &content(&stored, 0), &hosted()),
         Ok(plan(&stored, 0, &hosted(), 7))
     );
+    // A level's bound is smaller than a simfile's: its readers keep forty
+    // to eighty bytes a byte of the smallest values (`examples/measure.rs`).
+    for (name, kind) in [("chart.beatbox", Kind::StoredLevel), ("my beatbox.txt", Kind::Level)] {
+        let at = shared(&stored, name, &[(name, share::MAX_LEVEL_BYTES)]);
+        let file = share::chart_file(&at, &share::entry_of(&at).unwrap()).unwrap();
+        assert_eq!((file.kind, file.max), (kind, share::MAX_LEVEL_BYTES));
+        let big = shared(&stored, name, &[(name, share::MAX_LEVEL_BYTES + 1)]);
+        assert_eq!(
+            share::chart_file(&big, &share::entry_of(&big).unwrap()),
+            Err(Refusal::TooLarge { path: name.into(), bytes: share::MAX_LEVEL_BYTES + 1 })
+        );
+        let zeros = format!(r#"{{"musicFrame":0,"beatBox":[{}0]}}"#, "0,".repeat(share::MAX_LEVEL_BYTES as usize / 2));
+        assert_eq!(
+            from_files(&at, name, zeros.as_bytes(), &content(&stored, 0), &hosted()).map_err(|e| e.code()),
+            Err("too_large"),
+            "fetched larger than its bound"
+        );
+    }
     let in_swf = ddi_library::ffr::chart_song(ddi_library::path::RelPath::new("level_9.swf"), &swf, "t").unwrap();
     let doc = shared(&in_swf, "level_9.swf", &[("level_9.swf", swf.len() as u64)]);
     assert_eq!(
