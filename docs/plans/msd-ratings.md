@@ -492,17 +492,15 @@ count and the scalar's full-precision eligibility decision.
 |---|---|
 | Up to 900, or through 1,200 without playable mines | All eight |
 | 901–1,200 with playable mines | Stamina from the original network cost at an unrounded scalar of exactly 19 |
-| 1,201–3,200 | Evasion on the mine densities below, JackSpeed, Chordjack, Technical, Handstream, Stamina, Stream where its pattern and display-sensitivity checks pass, and Jumpstream with a two-head row and either raw cost ≤1 Accuracy pp or a full-precision scalar of at least 16 |
+| 1,201–3,200 | Evasion on the mine densities below, JackSpeed, Chordjack, Technical, Handstream, Stamina, Stream with a single-head row and a stable display, and Jumpstream with a two-head row and either raw cost ≤1 Accuracy pp or a full-precision scalar of at least 16 |
 | 3,201–4,800 | Stream, Handstream, Stamina |
 | 4,801–8,000 with an exact 19.0 | Stream, Jumpstream, Handstream, Stamina, JackSpeed |
 
-The lower-band Stream check uses peak one- and eight-second head rates, chord and
-triple shares, repeated lanes, rhythm irregularity, heads played during holds,
-mine rate and nearby same-lane mines. At the chart’s matched level, varying the
-signed Stream cost by ±1 percentage point of Accuracy must move its displayed
-number by at most 1.5 and its radius by at most 0.08 of the outer radius in
-either direction. On the fresh screen, 458 of 800 scalar-qualified families
-passed both checks. All 88 judged families cleared the displayed-error checks.
+For Stream at 1,201–3,200 notes, song select uses the original network cost.
+At the chart’s matched level, varying the signed Stream cost by ±1 percentage point of Accuracy
+must move its displayed number by at most 1.5 and its radius by at most 0.08
+of the outer radius in either direction. The display passed teacher checks on 40 charts excluded by
+the former pattern check, 40 matched controls and 118 fresh song families.
 
 For Jumpstream in the 1,201–3,200 band, the cutoff uses the signed raw cost
 at the full-precision matched level. Above 1 Accuracy pp, the display uses the raw cost

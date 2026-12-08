@@ -8,7 +8,6 @@ mod prior;
 pub mod radar;
 #[rustfmt::skip] // Generated percentile knots retain their tabular layout.
 pub mod radar_table;
-mod stream;
 mod technical;
 
 use ddi_chart::{ChartDigest, Song};
@@ -95,9 +94,7 @@ impl MatchedSpokes {
             _ if chart.matched_profile_studied => u8::MAX,
             901..=1200 if chart.mines > 0 && decimal == 19.0 => 1 << 3, // network Stamina
             1201..=3200 => {
-                let stream = opportunity[0]
-                    && stream::pattern_qualifies(chart)
-                    && radar::stream_display_stable(decimal, means);
+                let stream = opportunity[0] && radar::stream_display_stable(decimal, means);
                 let stable_stamina = radar::stamina_display_stable(decimal, means);
                 if opportunity[1] {
                     jumpstream_cost_pp = jumpstream::display_cost(chart, decimal, means);
@@ -385,7 +382,7 @@ mod tests {
             }
             if scalar && matches!(notes, 1201 | 3200) {
                 use ddi_library::manifest::ProfileSpoke;
-                // These single-head charts pass both Stream checks at the band edges.
+                // These single-head charts pass the Stream display-sensitivity check at the band edges.
                 let profile = stored.profile.unwrap();
                 assert!(matches!(profile[0], ProfileSpoke::Numeric(_)));
                 assert_eq!(profile[1], ProfileSpoke::Inactive);
@@ -592,8 +589,8 @@ mod tests {
         use ddi_library::manifest::{ChartEstimate, ProfileSpoke};
         for (notes, numeric) in [
             (1200, 255),
-            (1201, 126),
-            (3200, 126),
+            (1201, 127),
+            (3200, 127),
             (3201, 13),
             (4800, 13),
             (4801, 31),

@@ -278,7 +278,7 @@ fn the_ddi_estimate_s_radar_draws_in_the_theme() {
         add("z-stream", "Stream pattern", pattern(150, &RND, 600));
         add("z-jacks", "Jack pattern", pattern(130, &JACK, 480));
         add("z-slow", "Quarter notes", pattern(70, &["1000", "0000", "0000", "0000", "0100", "0000", "0000", "0000"], 600));
-        // Stream passes both lower-band checks. Handstream is numeric and Evasion is inactive.
+        // Stream passes the display-sensitivity check. Handstream is numeric and Evasion is inactive.
         add("z-partial", "Partial radar", pattern(150, &["1110", "0001", "1100", "0100"], 1500));
         add("z-outside", "Outside duration", pattern(60, &RND, 1000));
         let look = Rc::new(ddi_theme::Infinito::new());
