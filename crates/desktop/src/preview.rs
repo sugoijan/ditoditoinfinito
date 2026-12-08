@@ -170,9 +170,9 @@ pub struct Player {
     /// Decodes and how long they took, for the record.
     pub decoded: Vec<(String, Duration)>,
     pub errors: Vec<String>,
-    /// The announcer's sample line read and decoded on a thread: its
-    /// sound's path and share of the volume.
-    voice: Option<(Decoding, String, f32)>,
+    /// The announcer's sample line picked, read and decoded on a thread
+    /// (its sound's path with it), and its share of the volume.
+    voice: Option<(Picking, f32)>,
     /// The sample lines spoken, for the record.
     pub spoken: Vec<String>,
     /// Song select's lines of the announcer chosen, decoded when first
@@ -202,8 +202,9 @@ pub type SharedPlayer = Rc<RefCell<Player>>;
 /// what spoke for it and for how long ([`Player::announce_menu`]).
 pub type StagedLine = (Told, Line, Option<(Line, f64)>);
 
-/// A sound being decoded on a thread.
-type Decoding = std::sync::mpsc::Receiver<Result<Sound, String>>;
+/// A sample line being picked and decoded on a thread: what it is (its
+/// sound's path, else the announcer's key), then its sound.
+type Picking = std::sync::mpsc::Receiver<(String, Result<Sound, String>)>;
 
 impl Player {
     /// On the default output at master volume `volume`.
@@ -285,11 +286,9 @@ impl Player {
         let lines = self.kept.lines.clone();
         let line = line.map(|(a, ask)| {
             crate::os::background("ddi-announcer", None, move || {
-                let sound = match ask {
-                    LineAsk::Sound(sound) => sound,
-                    LineAsk::Chosen { values, lang, pick } => resolve_line(&a, &values, &lang, pick, ddi_library::announcer::script::Hold::Own)
-                        .ok_or_else(|| "no line for these choices".to_string())?,
-                };
+                let sound = ask
+                    .sound(&a)
+                    .ok_or_else(|| "no line for these choices".to_string())?;
                 a.reader().and_then(|r| {
                     let bytes = r.read(&a.name_in_reader(&sound))?;
                     // The same file's sound decoded before, else decoded.
@@ -429,25 +428,29 @@ impl Player {
         self.spoken.push(found.folder());
     }
 
-    /// Speaks `sound` (a path of its lines) of announcer `a` at `share`
-    /// of the volume, once read and decoded on a thread; a line asked for
-    /// meanwhile replaces it.
+    /// Speaks the line `ask` names (one of its sounds, or the one its
+    /// choices pick, [`resolve_line`]) of announcer `a` at `share` of the
+    /// volume, once picked, read and decoded on a thread (a pack's script
+    /// never run on the window's); a line asked for meanwhile replaces it.
     pub fn announce(
         &mut self,
         a: &crate::library::announcers::DiskAnnouncer,
-        sound: &ddi_library::path::RelPath,
+        ask: LineAsk,
         share: f32,
     ) {
-        let (a, sound) = (a.clone(), sound.to_rel_path_buf());
+        let a = a.clone();
         let rate = self.audio.sample_rate();
-        let label = sound.to_string();
         let rx = crate::os::background("ddi-announcer", None, move || {
-            a.reader().and_then(|r| {
+            let Some(sound) = ask.sound(&a) else {
+                return (a.key(), Err("no line for these choices".to_string()));
+            };
+            let read = a.reader().and_then(|r| {
                 let bytes = r.read(&a.name_in_reader(&sound))?;
                 crate::audio::decoder::sound(bytes, sound.extension(), Default::default(), rate)
-            })
+            });
+            (sound.to_string(), read)
         });
-        self.voice = Some((rx, label, share));
+        self.voice = Some((rx, share));
     }
 
     /// The song shown changed (`None`: none): what plays changes after
@@ -576,15 +579,15 @@ impl Player {
             .audio
             .pending()
             .then(|| now + Duration::from_millis(50));
-        if let Some((rx, label, share)) = &self.voice {
+        if let Some((rx, share)) = &self.voice {
             match rx.try_recv() {
-                Ok(Ok(sound)) => {
+                Ok((label, Ok(sound))) => {
                     let at = self.audio.context_time() + LEAD;
                     self.audio.play_voice_sound(&sound, at, *share);
-                    self.spoken.push(label.clone());
+                    self.spoken.push(label);
                     self.voice = None;
                 }
-                Ok(Err(e)) => {
+                Ok((label, Err(e))) => {
                     self.errors.push(format!("announcer {label}: {e}"));
                     self.voice = None;
                 }
@@ -756,6 +759,26 @@ pub enum LineAsk {
     },
 }
 
+impl LineAsk {
+    /// The sound of `a` it names, its choices resolved on this thread (a
+    /// line's own: [`Hold::Own`](ddi_library::announcer::script::Hold)).
+    fn sound(
+        self,
+        a: &crate::library::announcers::DiskAnnouncer,
+    ) -> Option<ddi_library::path::RelPathBuf> {
+        match self {
+            LineAsk::Sound(sound) => Some(sound),
+            LineAsk::Chosen { values, lang, pick } => resolve_line(
+                a,
+                &values,
+                &lang,
+                pick,
+                ddi_library::announcer::script::Hold::Own,
+            ),
+        }
+    }
+}
+
 thread_local! {
     static RESOLVED_HERE: std::cell::Cell<u64> = const { std::cell::Cell::new(0) };
 }
@@ -806,7 +829,7 @@ mod tests {
         let sound = a.kept.sample(0).unwrap();
         assert_eq!(sound.as_str(), "select music intro/a.wav");
         let mut p = Player::with(Audio::silent(0.8), PreviewSong::bundled);
-        p.announce(a, sound, 0.5);
+        p.announce(a, LineAsk::Sound(sound.to_rel_path_buf()), 0.5);
         let until = Instant::now() + Duration::from_secs(10);
         while p.spoken.is_empty() && p.errors.is_empty() && Instant::now() < until {
             p.tick();

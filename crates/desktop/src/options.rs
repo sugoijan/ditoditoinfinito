@@ -544,29 +544,6 @@ fn sample_song() -> Option<String> {
 }
 
 impl Desktop {
-    /// A line of announcer `key` (`Kept::sample`, as the player's choices
-    /// have it, its language) and the announcer that says it: picked
-    /// here, as a press chooses the announcer (once a press).
-    fn line_of(
-        &self,
-        key: &str,
-    ) -> Option<(
-        crate::library::announcers::DiskAnnouncer,
-        ddi_library::path::RelPathBuf,
-    )> {
-        let values = self.0.model.borrow().settings.announcer_params(key);
-        let found = self.0.found.borrow();
-        let a = found.iter().find(|a| a.key() == key)?;
-        let line = crate::preview::resolve_line(
-            a,
-            &values,
-            ddi_l10n::current().tag,
-            pick(),
-            ddi_library::announcer::script::Hold::Short,
-        )?;
-        Some((a.clone(), line))
-    }
-
     /// The line of announcer `key` as `values` will pick it (an
     /// announcer's parameter's tile, round LR: that value set, nothing
     /// stored), picked on the preview's line thread.
@@ -644,10 +621,13 @@ impl OptionsPlatform for Desktop {
         let Some(sound) = &self.0.sound else {
             return;
         };
-        if let Some((a, line)) = self.line_of(key) {
+        // A line as the player's choices pick it, picked on the line's
+        // thread (a pack's script never run on the window's).
+        let values = self.0.model.borrow().settings.announcer_params(key);
+        if let Some((a, ask)) = self.line_with(key, &values) {
             let mut p = sound.borrow_mut();
             p.set_volume(volume);
-            p.announce(&a, &line, share);
+            p.announce(&a, ask, share);
         }
     }
 
