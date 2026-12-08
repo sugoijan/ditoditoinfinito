@@ -108,13 +108,8 @@ pub fn picture_script(from: EmotesFrom) -> Script {
 /// The chat `settings` show behind a picture's play: none where "Twitch
 /// chat in rooms" is Off.
 pub fn config(settings: &Settings) -> Option<ChatConfig> {
-    (settings.twitch_chat != ddi_chat::Level::Off).then(|| ChatConfig {
-        level: settings.twitch_chat,
-        style: settings.chat_style,
-        names: settings.chat_names,
-        emotes_from: settings.chat_emotes_from,
-        opacity: f32::from(settings.chat_opacity.min(100)) / 100.0,
-        source: ChatSource::Script(picture_script(settings.chat_emotes_from)),
+    (settings.twitch_chat != ddi_chat::Level::Off).then(|| {
+        ChatConfig::from_settings(settings, ChatSource::Script(picture_script(settings.chat_emotes_from)))
     })
 }
 

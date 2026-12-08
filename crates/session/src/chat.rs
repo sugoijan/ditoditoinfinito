@@ -498,14 +498,21 @@ impl ChatConfig {
             None if live_possible() => ChatSource::Room,
             None => return None,
         };
-        Some(ChatConfig {
+        Some(ChatConfig::from_settings(settings, source))
+    }
+
+    /// The chat as `settings` show it (its level, style, names, emotes and
+    /// opacity), from `source`: a play's ([`ChatConfig::for_play`]) and
+    /// Settings' pictures' (`ddi_shell::chat_scene`) alike.
+    pub fn from_settings(settings: &Settings, source: ChatSource) -> ChatConfig {
+        ChatConfig {
             level: settings.twitch_chat,
             style: settings.chat_style,
             names: settings.chat_names,
             emotes_from: settings.chat_emotes_from,
             opacity: f32::from(settings.chat_opacity.min(100)) / 100.0,
             source,
-        })
+        }
     }
 
     /// This chat as a play shows it, under the room's ceiling
