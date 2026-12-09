@@ -70,6 +70,10 @@ use crate::web::text::nfkd;
 
 /// Requests kept for the debug view.
 const KEPT_REQUESTS: usize = 24;
+
+/// A frame's work past which the debug view counts it slow (ms): above a
+/// 60 Hz frame with room, the frame drawing ahead may never reach.
+const SLOW_FRAME_MS: f64 = 20.0;
 /// The theme screens' actors whose places the debug view gives.
 const THEME_NAMED: &[&str] = &[
     // Replays: the results' button, song select's plays list.
@@ -240,6 +244,14 @@ pub(crate) struct Host {
     worst_ms: f64,
     /// Work of every frame drawn so far, ms (with `frames`, the mean).
     total_ms: f64,
+    /// Frames whose work took over [`SLOW_FRAME_MS`], and of the frames
+    /// that took a step of drawing Settings' pictures ahead, how many and
+    /// how many of them took over it (round PL follow-up).
+    over: [u64; 3],
+    /// Those frames by what their step did
+    /// (`ddi_shell::stills::take_ahead_step`): frames, over
+    /// [`SLOW_FRAME_MS`], the longest (ms).
+    ahead_took: Vec<(&'static str, u64, u64, f64)>,
     texture_stats: Option<ddi_render::texture_cache::TextureStats>,
     /// Options' field preview (`crate::field_preview`), made when first
     /// shown ([`Host::field_preview`] says where; frames go on while it
@@ -729,6 +741,8 @@ fn new_host(
         cpu_ms: 0.0,
         worst_ms: 0.0,
         total_ms: 0.0,
+        over: [0; 3],
+        ahead_took: Vec::new(),
         texture_stats: None,
         theme,
         embedded,
@@ -1969,11 +1983,27 @@ impl Host {
         let began = web_sys::window()
             .and_then(|w| w.performance())
             .map_or(0.0, |p| p.now());
+        let _ = ddi_shell::stills::take_ahead_step();
         self.draw_frame(time_ms);
         let ms = web_sys::window()
             .and_then(|w| w.performance())
             .map_or(0.0, |p| p.now())
             - began;
+        crate::chooser_stills::frame_took(ms / 1000.0);
+        let slow = ms > SLOW_FRAME_MS;
+        self.over[0] += u64::from(slow);
+        if let Some(what) = ddi_shell::stills::take_ahead_step() {
+            self.over[1] += 1;
+            self.over[2] += u64::from(slow);
+            let i = self.ahead_took.iter().position(|e| e.0 == what).unwrap_or_else(|| {
+                self.ahead_took.push((what, 0, 0, 0.0));
+                self.ahead_took.len() - 1
+            });
+            let e = &mut self.ahead_took[i];
+            e.1 += 1;
+            e.2 += u64::from(slow);
+            e.3 = e.3.max(ms);
+        }
         self.cpu_ms = ms;
         self.worst_ms = self.worst_ms.max(ms);
         self.total_ms += ms;
@@ -2454,6 +2484,22 @@ fn publish_now(h: &Host) {
         set(&o, "aheadLeft", (left as u32).into());
         set(&o, "aheadOpen", open.into());
         set(&o, "small", crate::chooser_stills::small().into());
+        // Frames over 20 ms of work: all, then those that drew ahead and
+        // how many of them were over.
+        set(&o, "over20", (h.over[0] as f64).into());
+        set(&o, "aheadFrames", (h.over[1] as f64).into());
+        set(&o, "aheadOver20", (h.over[2] as f64).into());
+        // Those frames by what their step did: `{what: [frames, over
+        // 20 ms, longest ms]}`.
+        let took = js_sys::Object::new();
+        for &(what, steps, over, most) in &h.ahead_took {
+            let a = js_sys::Array::new();
+            a.push(&(steps as f64).into());
+            a.push(&(over as f64).into());
+            a.push(&most.round().into());
+            set(&took, what, a.into());
+        }
+        set(&o, "took", took.into());
         set(&ui, "stills", o.into());
     }
     // The skins' textures held on the device, one copy a skin

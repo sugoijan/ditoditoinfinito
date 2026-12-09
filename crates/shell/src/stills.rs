@@ -125,6 +125,16 @@ fn counted(job: &Job) -> f64 {
     }
 }
 
+/// On a coarse clock, the share of a skin's textures a step of drawing
+/// ahead puts on, of [`STAGE_PIXELS`] (round PL follow-up: in Firefox,
+/// where WebGL uploads them at the frame's submit, a frame putting on
+/// the whole budget took 25 to 200 ms).
+const AHEAD_STAGE_COARSE: u64 = 4;
+
+/// What a frame that took no step of drawing ahead weighs in the running
+/// mean of those frames' work ([`Stills::frame_took`]).
+const BASE_WEIGHT: f64 = 0.05;
+
 /// The most live tiles drawn at once (Note colors' three; a chooser asking
 /// more has the rest as stills).
 pub const LIVE_MOST: usize = 4;
@@ -247,6 +257,40 @@ thread_local! {
     /// Stills drawn ahead this session (round PL), for the tests and the
     /// debug views: what a play, its prompt or its loading may never move.
     static AHEAD_DRAWN: std::cell::Cell<u64> = const { std::cell::Cell::new(0) };
+    /// What this frame's step of drawing ahead did, if it took one (round
+    /// PL follow-up, for the web's debug view of whole frames).
+    static AHEAD_STEP: std::cell::Cell<Option<&'static str>> = const { std::cell::Cell::new(None) };
+}
+
+/// What the last frame's step of drawing ahead did, taken (none where it
+/// took none): a still drawn, by its kind ([`kind`]); `skin`, a skin
+/// read or put on; `ready`, its pipelines made or its text, emotes or
+/// hand waited for.
+pub fn take_ahead_step() -> Option<&'static str> {
+    AHEAD_STEP.take()
+}
+
+/// A still's kind, as [`counted`] tells them apart.
+fn kind(job: &Job) -> &'static str {
+    if job.compose.is_some() {
+        return "made from others";
+    }
+    match &job.draws {
+        Draws::Field => "field",
+        Draws::Phrase(_) => "phrase",
+        Draws::Generated(..) => "generated",
+        Draws::Scene(scene) => {
+            if job.hand.is_some() {
+                "scene with a hand"
+            } else if job.touch.is_some() {
+                "scene with touch controls"
+            } else if scene_words(scene) {
+                "scene with words"
+            } else {
+                "scene"
+            }
+        }
+    }
 }
 
 /// The stills drawn ahead this session (round PL): none while a play,
@@ -1277,6 +1321,11 @@ pub struct Stills<L: SkinLoad> {
     ahead_open: bool,
     credit: f64,
     resolution: f64,
+    /// What this frame's step of drawing ahead was charged, and the
+    /// running mean of the work of the frames that took none, as the
+    /// shell measured them ([`Stills::frame_took`]).
+    charged: Option<f64>,
+    base: Option<f64>,
     /// Where the shell's music and picture come from
     /// ([`Stills::set_sources`]), and whether each is waited for.
     sources: Option<Sources>,
@@ -1459,6 +1508,8 @@ impl<L: SkinLoad> Default for Stills<L> {
             ahead_open: false,
             credit: 0.0,
             resolution: f64::INFINITY,
+            charged: None,
+            base: None,
             sources: None,
             music_wanted: false,
             picture_wanted: false,
@@ -1960,22 +2011,54 @@ impl<L: SkinLoad> Stills<L> {
         let waits_ahead = !ahead && !self.queue.shown_pending() && self.queue.jobs.iter().any(|j| j.ahead);
         let skip = waits_ahead && self.live.is_empty() && !self.warm;
         if self.pending() && !skip {
-            let counted_now = self.queue.jobs.front().filter(|j| j.ahead).map(counted);
+            let front = self.queue.jobs.front().filter(|j| j.ahead);
+            let counted_now = front.map(counted);
+            let skin = self.staging.is_some() || !self.skin.skin_in();
+            let what = front.map(|j| (kind(j), j.key.clone()));
             let clock = self.host_clock();
             let at = clock.as_ref().map(|c| c());
             out.extend(given(self.step(device, queue, encoder, float, start, install)));
+            if let Some((kind, key)) = what {
+                let drawn = self.queue.kept.contains_key(&key);
+                AHEAD_STEP.set(Some(match (drawn, skin) {
+                    (true, _) => kind,
+                    (false, true) => "skin",
+                    (false, false) => "ready",
+                }));
+            }
             if let (Some(cost), Some(at), Some(c)) = (counted_now, at, clock) {
                 let took = (c() - at).max(0.0);
                 if took > 0.0 {
                     self.resolution = self.resolution.min(took);
                 }
                 let coarse = self.resolution > COARSE_CLOCK;
-                self.credit -= if coarse { took.max(cost) } else { took };
+                let charge = if coarse { took.max(cost) } else { took };
+                self.credit -= charge;
+                self.charged = Some(charge);
             }
         }
         self.follow_sources();
         out.extend(self.queue.take_released().into_iter().map(|source| (source, None)));
         out
+    }
+
+    /// The shell's measure of a frame's work once it is done, in seconds
+    /// (round PL follow-up; the web's): a frame that took a step of
+    /// drawing ahead is charged what it took past the frames that took
+    /// none (their running mean), less what the step was charged already.
+    /// On WebGL what a step records runs at the frame's submit, past the
+    /// step's own measure: in Firefox a step measured at 5 ms made a frame
+    /// of 30.
+    pub fn frame_took(&mut self, work: f64) {
+        match self.charged.take() {
+            Some(charged) => {
+                let extra = self.base.map_or(0.0, |b| work - b) - charged;
+                if extra > 0.0 {
+                    self.credit -= extra;
+                }
+            }
+            None => self.base = Some(self.base.map_or(work, |b| b + (work - b) * BASE_WEIGHT)),
+        }
     }
 
     /// The pictures' emotes' frame (round EM): what came back taken in;
@@ -2164,7 +2247,7 @@ impl<L: SkinLoad> Stills<L> {
             if !ready_skin(
                 &mut live.skin,
                 preview,
-                &mut live.staging,
+                (&mut live.staging, STAGE_PIXELS),
                 &live.job.want,
                 device,
                 queue,
@@ -2297,7 +2380,12 @@ impl<L: SkinLoad> Stills<L> {
             return self.queue.done(target);
         }
         let preview = self.preview.get_or_insert_with(new);
-        if !ready_skin(&mut self.skin, preview, &mut self.staging, &job.want, device, queue, start, install) {
+        // Drawing ahead on a coarse clock: a smaller share of the skin's
+        // textures a frame.
+        let coarse = job.ahead && self.resolution > COARSE_CLOCK;
+        let budget = if coarse { STAGE_PIXELS / AHEAD_STAGE_COARSE } else { STAGE_PIXELS };
+        let staging = (&mut self.staging, budget);
+        if !ready_skin(&mut self.skin, preview, staging, &job.want, device, queue, start, install) {
             return Vec::new();
         }
         // Its skin's pipelines made a few a frame first (round ST2).
@@ -2576,7 +2664,7 @@ fn draw_touch(
 fn ready_skin<L: SkinLoad>(
     slot: &mut SkinSlot<L>,
     preview: &mut FieldPreview,
-    staging: &mut Option<Staging>,
+    (staging, budget): (&mut Option<Staging>, u64),
     want: &SkinWant,
     device: &wgpu::Device,
     queue: &wgpu::Queue,
@@ -2594,7 +2682,7 @@ fn ready_skin<L: SkinLoad>(
     }
     // Its textures put on a budget a frame (round PX-C).
     if let Some(stage) = staging {
-        if !stage(preview, device, queue, STAGE_PIXELS) {
+        if !stage(preview, device, queue, budget) {
             return false;
         }
         *staging = None;
@@ -3129,6 +3217,31 @@ mod tests {
         let made = JOBS_MADE.get() - before;
         println!("jobs made for a request of a pair, a live tile and a still: {made}");
         assert_eq!(made, 5);
+    }
+
+    /// The web's whole frames charge drawing ahead what a frame with a
+    /// step took past the frames without one, less what the step was
+    /// charged already; frames without one charge nothing.
+    #[test]
+    fn a_step_is_charged_what_its_frame_took_past_the_others() {
+        let mut s: Stills<Never> = Stills::default();
+        for _ in 0..40 {
+            s.frame_took(0.004);
+        }
+        // A step charged 5 ms whose frame took 30 ms: 21 ms more.
+        let credit = s.credit;
+        s.charged = Some(0.005);
+        s.frame_took(0.030);
+        assert!((credit - s.credit - 0.021).abs() < 1e-6, "{}", credit - s.credit);
+        // One whose frame took no more than it was charged: nothing more.
+        let credit = s.credit;
+        s.charged = Some(0.005);
+        s.frame_took(0.008);
+        assert_eq!(credit, s.credit);
+        // Frames without a step charge nothing.
+        s.frame_took(0.030);
+        s.frame_took(0.030);
+        assert_eq!(credit, s.credit);
     }
 
     /// What [`Stills::tidy`] needs: a load never in.

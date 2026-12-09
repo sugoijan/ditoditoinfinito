@@ -1462,7 +1462,10 @@ Rust and the browser are implementation details, not advertised features.
   home's stills, the last section's cards, its focused card's chooser
   or dial, the rest of it, the other sections, Advanced's last), drawn
   one a frame under `stills::AHEAD_SHARE` of measured work (counted by
-  kind where the clock is coarse), one skin readied at a time, only
+  kind where the clock is coarse, its skin's textures a quarter of the
+  budget a frame there, and on the web each frame's whole work past
+  the others' charged too, `Stills::frame_took`), one skin readied at
+  a time, only
   where `Ui::ahead_ok` (the start menu, song select, Settings and the
   pages at rest, `AHEAD_IDLE` after the last input) and the shell's
   gates hold (the loader gone, no play, prompt, loading or results, no

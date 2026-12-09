@@ -5673,7 +5673,14 @@ home, a section and a chooser show their pictures as they open.
   what the host clock says it cost, so a 20 ms still is followed by
   four frames with none. Where the clock's smallest step is over 0.25
   ms (`COARSE_CLOCK`, Firefox's millisecond) each step is counted at
-  least at its kind's measured cost (`stills::counted`: 3 to 31 ms).
+  least at its kind's measured cost (`stills::counted`: 3 to 31 ms),
+  and a skin's textures are put on a quarter of `STAGE_PIXELS` a frame
+  (`AHEAD_STAGE_COARSE`). On the web each frame's whole work is told
+  the stills too (`Stills::frame_took`): a frame with a step is charged
+  what it took past the running mean of the frames without one, less
+  what the step was charged, since WebGL runs what a step recorded at
+  the frame's submit (in Firefox a step measured at 5 ms made a frame
+  of 30; follow-up below).
 - *One skin at a time*: a still of the list wanting another skin than
   the one the stills' preview holds lets that one go first; never two
   extra copies. Where drawing ahead closes mid-load, the skin not yet
@@ -5712,7 +5719,13 @@ The numbers: `stills::drawn_ahead` (a count the tests hold to 0 through
 a play), `Stills::ahead_left`, `Stills::ahead_state`; the web's
 `__DDI_DEBUG.ui.stills` (`drawnAhead`, `aheadLeft`, `aheadOpen`, and
 why it is closed: `aheadGates`, the shell's; `aheadScreens`,
-`Ui::ahead_ok`; `aheadOff`, the switch; `small`). Tests: `stills::tests` (given at once when
+`Ui::ahead_ok`; `aheadOff`, the switch; `small`; the frames over 20 ms,
+`over20`, the frames that took a step drawing ahead and those of them
+over 20 ms, `aheadFrames` and `aheadOver20`, and those frames by what
+their step did, `took`: `{kind: [frames, over 20 ms, longest ms]}`,
+the kinds a still's, `skin` or `ready`), and in `ui.theme` what the
+home and a section show of what they asked for (`homeShown`,
+`cards.shown`). Tests: `stills::tests` (given at once when
 asked; past the budget the drawn ahead go first and drawing ahead
 stops; a still it may not draw passed over),
 `options_tests::every_still_settings_asks_for_is_in_the_list_drawn_ahead`
@@ -5724,3 +5737,24 @@ cards and the focused card's chooser shown on the first frame each is
 drawn; nothing during a play's prompt, play and results nor for a
 second after a key; nothing with the switch Off; one skin held at a
 time; `DDI_AHEAD_TABLE=1` prints the idle seconds).
+
+*Follow-up: Firefox* (2026-12-09; headless Firefox through the verify
+skill's `firefox.mjs`, 1280×720, the Mac at a load of 4 to 10). Its
+millisecond clock had each step counted at its kind's cost, but the
+frames said otherwise: on the start menu at Advanced 48 of the 523
+frames that took a step went over 20 ms (none of them, with the switch
+Off, but 2 in 20 s), the skins' textures (a frame putting on the whole
+`STAGE_PIXELS` took 25 to 200 ms) and stills whose step measured 5 ms
+in frames of 30, WebGL running what they recorded at the submit. With
+a quarter of the textures a frame there and each frame's whole work
+charged (`AHEAD_STAGE_COARSE`, `Stills::frame_took`; charging also how
+late the next frame came did no better), 13 of 638 (Basic 11 of 308,
+song select 9 of 312), the list drawn in 38 s at Advanced (33 before)
+and 23 s at Basic (20). What is left over 20 ms is a step that cannot
+be cut: a skin read and put together (one frame each, up to 200 ms,
+three a list), a scene's hand (up to 92 ms) and a few scenes with
+words or touch controls (40 to 64 ms). A play started while it drew
+had 3, 1 and 0 late frames of about 1,880 (Off: 2, 1, 1), nothing
+drawn during it. Settings opened after it: the home 7 of 7, a section
+6 of 6 (Basic) or 14 of 14 (Advanced), the focused card's chooser 1 of
+1, each on its first frame.

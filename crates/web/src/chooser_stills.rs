@@ -122,6 +122,17 @@ pub(crate) fn hands() -> Vec<(bool, f64, f64, Option<String>)> {
     SLOT.with(|slot| slot.borrow().as_ref().map(|(_, s)| s.hands_report()).unwrap_or_default())
 }
 
+/// A frame's work, in seconds, told the stills once the frame is done
+/// ([`Stills::frame_took`]: drawing ahead charged what WebGL ran past its
+/// own measure).
+pub(crate) fn frame_took(work: f64) {
+    SLOT.with(|slot| {
+        if let Some((_, s)) = slot.borrow_mut().as_mut() {
+            s.frame_took(work);
+        }
+    });
+}
+
 /// The stills kept, their bytes and the sources the painter holds one
 /// of them for (round PL, `__DDI_DEBUG.ui.stills`).
 pub(crate) fn held() -> (usize, u64, usize) {
