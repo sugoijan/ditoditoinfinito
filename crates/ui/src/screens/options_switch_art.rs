@@ -21,7 +21,7 @@ use crate::screen::Cx;
 /// row's words in the panel's own pop-over (`select::panel_popover`):
 /// "Next song" On (seated from the next stage), "Next match" Off.
 pub fn mid_match(env: &Env, [w, h]: [f32; 2], on: bool, _cx: &mut Cx) -> Actor {
-    use super::options_room_art::{PANEL_ROW, PANEL_W, name, panel_row_y, person, row_mark};
+    use super::options_room_art::{PANEL_ROW, PANEL_W, fitted, name, panel_row_y, person, row_mark};
     use super::room::{HostMark, PlayerRow, StateIcon};
     use ddi_l10n::msg::room as rm;
     // Playing (or not) and placed in the match, the player its host.
@@ -45,20 +45,18 @@ pub fn mid_match(env: &Env, [w, h]: [f32; 2], on: bool, _cx: &mut Cx) -> Actor {
         ],
         cap: 8,
     };
-    // The panel at its own size (the column 176 wide), then scaled into
-    // the picture: its head, the four rows (24 each, under 30 of head),
-    // the pop-over under the newcomer's row.
-    let (cw, ch) = (PANEL_W, 186.0);
-    let (x, y) = (-cw / 2.0, -ch / 2.0);
+    // The panel at its own size (the column 176 wide) in a canvas with
+    // room for the newcomer's mark at each side, then fitted into the
+    // picture as the room's other pictures are: its head, the four rows
+    // (24 each, under 30 of head), the pop-over under the newcomer's row.
+    let (cw, ch) = (PANEL_W + 12.0, 186.0);
+    let (x, y) = (6.0, 0.0);
     let mut c = Vec::new();
-    super::select::panel_rows(env, &mut c, &shown, [x, y, cw, 200.0]);
+    super::select::panel_rows(env, &mut c, &shown, [x, y, PANEL_W, 200.0]);
     c.push(row_mark(env, "Newcomer", [x, y], 3));
     let top = panel_row_y(y, 3) + PANEL_ROW / 2.0 + 8.0;
-    c.push(super::select::panel_popover(env, &newcomer, x + cw, top + 19.0, (top, top + 80.0)));
-    let k = (w * 0.92 / (cw + 12.0)).min(h * 0.92 / ch);
-    let mut f = frame("MidMatch", c);
-    crate::look::call(&mut f, "zoom", &[k]);
-    f
+    c.push(super::select::panel_popover(env, &newcomer, x + PANEL_W, top + 19.0, (top, top + 80.0)));
+    fitted("MidMatch", c, [cw, ch], [w, h])
 }
 
 /// Show advanced settings (round PX-J): Gameplay's cards as Settings

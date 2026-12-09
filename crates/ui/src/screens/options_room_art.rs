@@ -17,8 +17,8 @@
 //! | Twitch bans | the host's players panel and, beside it, the notice each person the room keeps out gets, "You can't join this room.": nobody kept out, the one banned on the host's channel, or the one banned and the one the host blocked |
 //!
 //! Each is laid out at the screens' own sizes in a canvas of its own and
-//! scaled into the picture, as [`super::options_switch_art`]'s Joining
-//! during a match is. Names are the CPU roster's invented ones; titles and
+//! scaled into the picture ([`fitted`]), as [`super::options_switch_art`]'s
+//! Joining during a match is. Names are the CPU roster's invented ones; titles and
 //! artists invented too.
 
 use ddi_actor::Actor;
@@ -108,8 +108,8 @@ fn notice(env: &Env, c: &mut Vec<Actor>, (title, body): (&str, &str), w: f32, [x
 }
 
 /// `parts`, laid out in a canvas `[cw, ch]` from its top left, scaled to
-/// fill most of a picture `[w, h]` around its middle.
-fn fitted(name: &str, parts: Vec<Actor>, [cw, ch]: [f32; 2], [w, h]: [f32; 2]) -> Actor {
+/// fill most of a picture `[w, h]` around its middle (0.96 of it).
+pub(super) fn fitted(name: &str, parts: Vec<Actor>, [cw, ch]: [f32; 2], [w, h]: [f32; 2]) -> Actor {
     let mut inner = frame("Canvas", parts);
     call(&mut inner, "xy", &[-cw / 2.0, -ch / 2.0]);
     let k = (w * 0.96 / cw).min(h * 0.96 / ch);
@@ -396,6 +396,11 @@ mod tests {
 
     /// A picture written out: drawn by `draw` in English on a plain look.
     fn drawn(draw: impl Fn(&Env, &mut Cx) -> Actor) -> String {
+        format!("{:?}", picture(draw))
+    }
+
+    /// A picture drawn by `draw` in English on a plain look.
+    fn picture(draw: impl Fn(&Env, &mut Cx) -> Actor) -> Actor {
         assert!(ddi_l10n::set_language("en"));
         let env = Env::new(Rc::new(Plain), Rc::new(|s: &str| s.to_string()));
         let mut cx = Cx::new(
@@ -406,7 +411,47 @@ mod tests {
             None,
             Rc::default(),
         );
-        format!("{:?}", draw(&env, &mut cx))
+        draw(&env, &mut cx)
+    }
+
+    /// What `a` covers once drawn: every box in it, decorations too
+    /// (`[left, top, right, bottom]`).
+    fn extent(a: &Actor) -> [f32; 4] {
+        fn walk(root: &Actor, path: &mut Vec<usize>, out: &mut Option<[f32; 4]>) {
+            if let Some(b) = crate::hit::bounds(root, &crate::hit::IDENTITY, path) {
+                *out = Some(out.map_or(b, |o| [o[0].min(b[0]), o[1].min(b[1]), o[2].max(b[2]), o[3].max(b[3])]));
+            }
+            let n = crate::hit::actor_at(root, path).map_or(0, |a| a.children().len());
+            for i in 0..n {
+                path.push(i);
+                walk(root, path, out);
+                path.pop();
+            }
+        }
+        let root = frame("Root", vec![a.clone()]);
+        let mut out = None;
+        walk(&root, &mut Vec::new(), &mut out);
+        out.expect("something drawn")
+    }
+
+    /// Joining during a match fitted as the room's other pictures are
+    /// (round DA: [`fitted`], 0.96 of its picture; it zoomed to 0.92 of
+    /// its own before): as large as its neighbors one way or the other,
+    /// and nothing of it (the newcomer's mark, the pop-over) outside the
+    /// picture at the sizes a card and a chooser's tiles draw it at.
+    #[test]
+    fn joining_during_a_match_is_fitted_as_its_neighbors() {
+        for size in [[251.0, 116.0], [200.0, 90.0], [360.0, 400.0], [340.0, 400.0], [120.0, 300.0], [600.0, 100.0]] {
+            for on in [false, true] {
+                let a = picture(|env, cx| super::super::options_switch_art::mid_match(env, size, on, cx));
+                let [l, t, r, b] = extent(&a);
+                let [w, h] = size;
+                let inside = l >= -w / 2.0 && r <= w / 2.0 && t >= -h / 2.0 && b <= h / 2.0;
+                assert!(inside, "{size:?} {on}: [{l} {t} {r} {b}] outside the picture");
+                let fill = ((r - l) / w).max((b - t) / h);
+                assert!(fill > 0.94, "{size:?} {on}: {fill} of the picture");
+            }
+        }
     }
 
     /// The players panel's pictures written out, Joining during a match's
@@ -415,7 +460,7 @@ mod tests {
     #[test]
     fn the_panel_pictures_draw_what_they_drew() {
         use std::hash::{Hash, Hasher};
-        const PIN: u64 = 2841241755370477566;
+        const PIN: u64 = 14018885304477641019;
         let mut text = String::new();
         for on in [false, true] {
             text += &drawn(|env, cx| super::super::options_switch_art::mid_match(env, [340.0, 400.0], on, cx));
