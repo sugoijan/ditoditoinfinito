@@ -2055,7 +2055,20 @@ impl<L: SkinLoad> Stills<L> {
         // put on it): two at once made one long frame of both (round
         // PX-A's scenes, two or four live tiles a chooser).
         let mut readying = false;
+        // The live tiles whose still waits to be drawn: readied, but no
+        // frame drawn for them till it is in (a chooser shows a tile's
+        // still first, its frames after: before, they were drawn for
+        // nobody meanwhile, a chat's tile making its chat's layer each
+        // time, round PL follow-up).
+        let waiting: HashSet<String> = self
+            .queue
+            .jobs
+            .iter()
+            .filter(|j| !j.ahead)
+            .map(|j| ddi_ui::screens::chooser::live_source(&j.source))
+            .collect();
         for live in &mut self.live {
+            let still_waits = waiting.contains(&live.job.source);
             // A tile that shows no chat keeps none, whatever it shows now
             // (a scene without one, a phrase, a generated background, the
             // field): its chat let go at once, a later one begun afresh.
@@ -2068,6 +2081,9 @@ impl<L: SkinLoad> Stills<L> {
                 let Some(music) = &music else {
                     continue;
                 };
+                if still_waits {
+                    continue;
+                }
                 let since = clock - *live.since.get_or_insert(clock);
                 let t = music.as_ref().map_or(since, |m| m.looped(since));
                 let size = live.job.size;
@@ -2120,6 +2136,9 @@ impl<L: SkinLoad> Stills<L> {
                 continue;
             }
             if !preview.warm(device, encoder) {
+                continue;
+            }
+            if still_waits {
                 continue;
             }
             show_options(preview, &live.job.options);

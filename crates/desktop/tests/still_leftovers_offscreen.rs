@@ -218,6 +218,68 @@ fn a_live_chat_tiles_frames_keep_its_layer() {
     assert_eq!(made, 0, "the layer made again as the tile went on");
 }
 
+/// A live tile's frames start once its still is in (round PL follow-up):
+/// a chooser shows a tile's still first and its frames after, so a frame
+/// drawn before its still is drawn for nobody, and a chat's tile makes its
+/// chat's layer for it. Its still asked behind many others (one drawn a
+/// frame), its tile ready long before it (shown already, asked again at
+/// another size): before, the tile's first frame came first every run,
+/// and the still drawn later made a layer of its own among the frames
+/// `a_live_chat_tiles_frames_keep_its_layer` counts (its failures, about
+/// one whole-file run in seven, as often before round PL as after: there
+/// the tile's skin and its still's raced).
+#[test]
+fn a_live_tiles_frames_wait_for_its_still() {
+    common::indexes();
+    let Some(adapter) = common::gpu::adapter_or_skip() else {
+        return;
+    };
+    let (device, queue) = gpu::device(&adapter).unwrap();
+    ddi_shell::picture_emotes::install(Box::new(ddi_desktop::chat::PictureIo::default()));
+    let mut rig = Rig::new();
+    // The tile shown first (the pictures' emotes, its skin and its
+    // preview in), then asked at another size: its frames ready at once,
+    // its new still behind the others.
+    rig.draw(&device, &queue, vec![chat_still("order/chat", [640, 360], true)]);
+    let size = |s: [u32; 2]| s.map(|v| v as f32);
+    let mut asked: Vec<Still> = (0..24)
+        .map(|k| {
+            let mut phrase = plain(&format!("order/phrase-{k}"), [120 + 4 * k, 300]);
+            phrase.subject = Subject::Phrase(ddi_ui::screens::options_choosers::travel(4, size(phrase.size)));
+            phrase
+        })
+        .collect();
+    asked.push(chat_still("order/chat", [600, 340], true));
+    let live = chooser::live_source("order/chat");
+    rig.inbox.push(chooser::Stills {
+        stills: asked,
+        drawn: Default::default(),
+        clock: rig.clock.clone(),
+        ask: chooser::Ask::Draw,
+        owner: Rc::downgrade(&rig.owner),
+    });
+    let (mut still_at, mut live_at) = (None, None);
+    for frame in 0..common::SKIN_FRAMES {
+        rig.clock.set(frame as f64 / 60.0);
+        for (source, _) in rig.frame(&device, &queue) {
+            if source == "order/chat" {
+                still_at.get_or_insert(frame);
+            }
+            if source == live {
+                live_at.get_or_insert(frame);
+            }
+        }
+        ddi_shell::picture_emotes::pump();
+        if still_at.is_some() && live_at.is_some() {
+            break;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(2));
+    }
+    let (still_at, live_at) = (still_at.expect("its still"), live_at.expect("its frames"));
+    println!("the chat tile's still at frame {still_at}, its first frame at {live_at}");
+    assert!(live_at >= still_at, "the tile's frame ({live_at}) before its still ({still_at})");
+}
+
 /// A live tile asked again with no chat (its settings' Twitch chat in rooms
 /// now Off) shows none (cleanup round S5D, item 5): its frames as a tile's
 /// that never had one. Before, the chat it had played on stayed on the tile
