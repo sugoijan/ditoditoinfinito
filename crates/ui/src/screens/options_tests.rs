@@ -1742,6 +1742,32 @@ fn inbox_of(requests: &[UiRequest]) -> (Option<super::chooser::Stills>, bool) {
     inbox.take()
 }
 
+/// The shells' inbox keeps each of the three asks for what it is, never
+/// by what else the request holds (round PL follow-up): a warm never
+/// erases a want, and a request of the kept stills alone is a want even
+/// with no stills (before, kept-only was a warm with stills, and one with
+/// none was a warm).
+#[test]
+fn the_inbox_keeps_each_ask_for_what_it_is() {
+    use super::chooser::{Ask, Stills, StillsInbox};
+    let kept_only = |stills: Vec<super::chooser::Still>| Stills {
+        stills,
+        ask: Ask::KeptOnly,
+        ..Stills::default()
+    };
+    let mut inbox = StillsInbox::default();
+    inbox.push(kept_only(Vec::new()));
+    let (want, warm) = inbox.take();
+    assert_eq!((want.map(|w| w.ask), warm), (Some(Ask::KeptOnly), false));
+    inbox.push(Stills::default());
+    inbox.push(Stills::warm());
+    let (want, warm) = inbox.take();
+    assert_eq!((want.map(|w| w.ask), warm), (Some(Ask::Draw), true));
+    assert!(Stills::warm().warms() && !Stills::warm().kept_only());
+    assert!(kept_only(Vec::new()).kept_only() && !kept_only(Vec::new()).warms());
+    assert!(inbox.is_empty());
+}
+
 /// A request of the section's cards' own stills (round ST2), not a
 /// chooser's.
 fn is_cards(s: &super::chooser::Stills) -> bool {
@@ -2191,7 +2217,7 @@ fn a_chooser_closed_as_options_warms_still_gives_its_tiles_up() {
     assert!(
         after
             .iter()
-            .any(|q| matches!(q, UiRequest::Stills(s) if s.warm)),
+            .any(|q| matches!(q, UiRequest::Stills(s) if s.warms())),
         "Options warms once uncovered"
     );
     let (want, warm) = inbox_of(after);

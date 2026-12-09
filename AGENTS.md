@@ -1470,7 +1470,7 @@ Rust and the browser are implementation details, not advertised features.
   while Settings shows, `chooser_stills::small`), never a fetch nor a
   song's music analyzed for it; what it drew given at once when asked,
   Settings' home asking under its entrance for those kept alone
-  (`chooser::Stills::kept_only`); the experimental settings' "Ready
+  (`chooser::Ask::KeptOnly`); the experimental settings' "Ready
   Settings' pictures ahead" (`stills.ahead`, `Settings::stills_ahead_off`)
   Off draws none; `stills::drawn_ahead` counts them; each
   still and live tile's frame showing only what it asks for, whatever

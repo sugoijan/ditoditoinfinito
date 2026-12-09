@@ -68,7 +68,7 @@ impl Rig {
             stills: asked,
             drawn: Default::default(),
             clock: self.clock.clone(),
-            warm: false,
+            ask: chooser::Ask::Draw,
             owner: Rc::downgrade(&self.owner),
         });
         let mut got = HashMap::new();

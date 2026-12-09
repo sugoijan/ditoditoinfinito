@@ -1511,7 +1511,7 @@ impl<L: SkinLoad> Stills<L> {
     /// nothing is wanted any more, the live tiles no longer asked for
     /// let go.
     pub fn want(&mut self, wanted: &Wanted) -> Vec<(String, wgpu::Texture)> {
-        if wanted.warm && !wanted.kept_only() {
+        if wanted.warms() {
             self.warm = true;
             return Vec::new();
         }

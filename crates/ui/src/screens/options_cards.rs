@@ -756,10 +756,12 @@ impl OptionsScreen {
         // readied after another.
         // Before, those drawn ahead (round PL): kept already, given at
         // once, none drawn under the entrance.
-        let mut kept_only = false;
+        let mut ask = chooser::Ask::Draw;
         if self.view == super::View::Home {
             stills = self.home_stills(k);
-            kept_only = !self.warmed;
+            if !self.warmed {
+                ask = chooser::Ask::KeptOnly;
+            }
         }
         if self.view == super::View::Section {
             // The focused card's first, then in order.
@@ -795,7 +797,7 @@ impl OptionsScreen {
             }
             return;
         }
-        if stills == self.pics.asked.stills && kept_only == self.pics.asked.warm && !again {
+        if stills == self.pics.asked.stills && ask == self.pics.asked.ask && !again {
             return;
         }
         // A row whose still is another now waits for it: its source taken
@@ -813,7 +815,7 @@ impl OptionsScreen {
             }
         }
         self.pics.asked.stills = stills;
-        self.pics.asked.warm = kept_only;
+        self.pics.asked.ask = ask;
         let wanted = chooser::Stills {
             owner: Rc::downgrade(&self.pics.alive),
             ..self.pics.asked.clone()

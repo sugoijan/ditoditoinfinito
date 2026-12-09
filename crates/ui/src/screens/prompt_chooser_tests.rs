@@ -209,7 +209,7 @@ fn the_play_starting_closes_a_chooser_over_the_prompt() {
     h.run(0.5);
     assert!(chooser_of(&h).is_none(), "closed as the play starts");
     let gave_up = h.requests.iter().rev().find_map(|q| match q {
-        crate::UiRequest::Stills(s) if !s.warm => Some(s.stills.is_empty()),
+        crate::UiRequest::Stills(s) if !s.warms() => Some(s.stills.is_empty()),
         _ => None,
     });
     assert_eq!(gave_up, Some(true), "its stills given up");

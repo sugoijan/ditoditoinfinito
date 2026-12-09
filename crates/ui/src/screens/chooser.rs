@@ -149,31 +149,48 @@ pub struct Stills {
     /// The live tiles' clock (seconds; the chooser sets it each frame from
     /// the UI's), one for every tile, so that they move in step.
     pub clock: Rc<Cell<f64>>,
-    /// Only to make the stills' renderers ahead, while Options idles (the
-    /// first chooser then makes none under its opening); nothing else
-    /// asked or given up.
-    /// With `stills` (round PL): only those of them kept already given
-    /// (drawn ahead), none drawn for it and no renderer made
-    /// ([`Stills::kept_only`]). Settings' home asks so under its
-    /// entrance, then for every one once it has idled.
-    pub warm: bool,
+    /// What is asked of the shell ([`Ask`]): `stills` drawn, or the
+    /// renderers made ahead, or only those of `stills` kept already.
+    pub ask: Ask,
     /// The chooser that asked, alive while it is: a shell gives its
     /// tiles up once it is gone, however it went (its Back, a `surface`
     /// closing it, its page going).
     pub owner: Weak<()>,
 }
 
+/// What a [`Stills`] asks of the shell.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Ask {
+    /// Its stills, drawn where they are not kept (none: those asked
+    /// before given up).
+    #[default]
+    Draw,
+    /// Only the stills' renderers made ahead, while Options idles (the
+    /// first chooser then makes none under its opening); its stills
+    /// none, nothing else asked or given up.
+    Warm,
+    /// Only those of its stills kept already (drawn ahead, round PL),
+    /// given at once; none drawn for it, no renderer made, the skin left
+    /// as it is. Settings' home asks so under its entrance, then
+    /// [`Ask::Draw`] once it has idled.
+    KeptOnly,
+}
+
 impl Stills {
-    /// Only those kept already wanted, none drawn ([`Stills::warm`] with
-    /// stills, round PL).
+    /// Only those kept already wanted, none drawn ([`Ask::KeptOnly`]).
     pub fn kept_only(&self) -> bool {
-        self.warm && !self.stills.is_empty()
+        self.ask == Ask::KeptOnly
     }
 
-    /// A request to make the renderers ahead ([`Stills::warm`]).
+    /// Only the renderers made ahead ([`Ask::Warm`]).
+    pub fn warms(&self) -> bool {
+        self.ask == Ask::Warm
+    }
+
+    /// A request to make the renderers ahead ([`Ask::Warm`]).
     pub fn warm() -> Stills {
         Stills {
-            warm: true,
+            ask: Ask::Warm,
             ..Stills::default()
         }
     }
@@ -182,7 +199,7 @@ impl Stills {
 impl PartialEq for Stills {
     fn eq(&self, o: &Stills) -> bool {
         self.stills == o.stills
-            && self.warm == o.warm
+            && self.ask == o.ask
             && Rc::ptr_eq(&self.drawn, &o.drawn)
             && Rc::ptr_eq(&self.clock, &o.clock)
             && Weak::ptr_eq(&self.owner, &o.owner)
@@ -202,12 +219,9 @@ pub struct StillsInbox {
 
 impl StillsInbox {
     pub fn push(&mut self, wanted: Stills) {
-        if wanted.kept_only() {
-            self.want = Some(wanted);
-        } else if wanted.warm {
-            self.warm = true;
-        } else {
-            self.want = Some(wanted);
+        match wanted.ask {
+            Ask::Warm => self.warm = true,
+            Ask::Draw | Ask::KeptOnly => self.want = Some(wanted),
         }
     }
 
