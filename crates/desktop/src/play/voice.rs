@@ -71,6 +71,8 @@ pub struct VoiceLoad {
     done: bool,
     /// [`Arrived::Again`] came: [`VoiceLoad::again`].
     again: bool,
+    /// The sounds taken in.
+    sounds: usize,
 }
 
 /// Tests: the decode thread waits this long before it begins, as a
@@ -179,6 +181,7 @@ impl VoiceLoad {
             rx,
             done: false,
             again: false,
+            sounds: 0,
         }
     }
 
@@ -188,6 +191,7 @@ impl VoiceLoad {
             match self.rx.try_recv() {
                 Ok(Arrived::Expect(lines)) => self.voice.borrow_mut().expect(lines),
                 Ok(Arrived::Sound(line, file, sound, tail)) => {
+                    self.sounds += 1;
                     self.voice.borrow_mut().add_from(line, &file, sound, tail)
                 }
                 Ok(Arrived::Failed(e)) => {
@@ -207,6 +211,11 @@ impl VoiceLoad {
     /// taken in by [`VoiceLoad::poll`].
     pub fn done(&self) -> bool {
         self.done
+    }
+
+    /// The sounds taken in so far.
+    pub fn sounds(&self) -> usize {
+        self.sounds
     }
 
     /// Its announcer's script was stopped by the clock alone (round SF):

@@ -234,6 +234,7 @@ impl Request {
         config.prior = self.prior;
         config.restart = self.restart;
         config.staging = self.staging.clone();
+        config.song_id = Some(self.song.clone());
         if let Some(cpu) = &self.cpu {
             config.for_cpu(cpu.seed);
         }
@@ -748,9 +749,13 @@ impl Play {
         let id = ddi_platform::history::play_id(time, random_seed() as u32);
         self.play_id = Some(id.clone());
         let saved = self.saved.clone();
+        let kept = id.clone();
         let r = plays.record(id, &record, &facts.log, results, move |r| {
-            if let Err(e) = &r {
-                ddi_log::error!(target: "ddi::history", error = %e, "the play was not kept");
+            match &r {
+                Ok(()) => ddi_shell::play_log::kept(&kept),
+                Err(e) => {
+                    ddi_log::error!(target: "ddi::history", error = %e, "the play was not kept")
+                }
             }
             *saved.borrow_mut() = Some(r);
         });

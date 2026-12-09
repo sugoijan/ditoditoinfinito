@@ -905,6 +905,13 @@ impl Shell {
         self.pacer.set_mode(self.pacing_flag.unwrap_or(mode));
         self.pacer
             .set_in_flight(self.in_flight_flag.unwrap_or(in_flight));
+        ddi_log::info!(
+            target: "ddi::play",
+            pacing = self.pacer.mode().name(),
+            in_flight = self.pacer.in_flight(),
+            display_link = link.is_some(),
+            "frames paced"
+        );
         // `--pacing-report` with `--pacing` or `--in-flight`: that column
         // alone (a play as it runs by default, its fallback included).
         if let Some(r) = &mut self.pacing_report

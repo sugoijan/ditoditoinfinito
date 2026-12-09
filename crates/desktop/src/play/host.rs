@@ -65,6 +65,12 @@ struct Readied {
     bundled: bool,
     loaded: Option<Rc<Loaded>>,
     images: Option<Receiver<(BgImage, Rgba)>>,
+    /// The song's pictures asked for, and those that came.
+    images_asked: usize,
+    images_got: usize,
+    /// The load in the log (`ddi_shell::play_log`): each part as it is
+    /// ready, the whole at the play's start.
+    story: ddi_shell::play_log::Load,
     view: Option<View>,
     /// The song could not be read: why.
     error: Option<ddi_ui::screens::failures::LoadFailure>,
@@ -439,6 +445,9 @@ struct SkinStaging {
     skin: ddi_shell::stage::StagedSkin<super::view::Rgba>,
     /// What a Lua stop counts against.
     key: String,
+    /// The skin's key and where it came from, for the log.
+    name: String,
+    from: ddi_shell::play_log::SkinFrom,
     budget: ddi_shell::stage::StageBudget,
 }
 
@@ -1147,6 +1156,9 @@ impl Host {
                 // songs come with its scan).
                 loading: None,
                 asked: Instant::now(),
+                story: ddi_shell::play_log::Load::new(&r.song, r.chart, host_ms()),
+                images_asked: 0,
+                images_got: 0,
                 rate,
                 bundled: r.calibration.is_some()
                     || crate::library::bundled().iter().any(|e| e.id == r.song),
@@ -1346,6 +1358,7 @@ impl Host {
                     }
                     Some(After::Retry) => {
                         let mut r = r;
+                        r.story.again(host_ms());
                         // The results' line stops with them.
                         r.lingering = None;
                         // A skin whose Lua stopped is readied again (its Lua
@@ -1495,6 +1508,21 @@ impl Host {
             r.loading = None;
             match result {
                 Ok(loaded) => {
+                    let layout = loaded
+                        .song
+                        .charts
+                        .get(r.request.chart)
+                        .and_then(|c| loaded.song.layout_of(c))
+                        .map(|l| l.id)
+                        .unwrap_or_default();
+                    let now = host_ms();
+                    r.story.chart_read(now, &layout, loaded.took.chart_ms);
+                    r.story.music_decoded(
+                        now,
+                        loaded.music.duration(),
+                        f64::from(loaded.music.rate),
+                        loaded.took.music_ms,
+                    );
                     // The library learns the file's charts, not the
                     // editor's.
                     if let Some(told) = self
@@ -1541,6 +1569,9 @@ impl Host {
         }
         if let Some(v) = r.voice.as_mut() {
             v.poll();
+            if v.done() {
+                r.story.announcer_ready(host_ms(), v.sounds());
+            }
         }
         // The song folders' skins, for the options' skin row.
         if let (Some(rx), Some(o)) = (&r.skins, &r.options)
@@ -1565,13 +1596,18 @@ impl Host {
                 r.scripts =
                     match super::scripts::ScriptLoad::start(loaded, &settings, self.wake.clone()) {
                         Some(l) => SongScripts::Loading(Box::new(l)),
-                        None => SongScripts::Held(None),
+                        None => {
+                            r.story.scripts_ready(host_ms(), false, false);
+                            SongScripts::Held(None)
+                        }
                     };
             }
             if let SongScripts::Loading(l) = &mut r.scripts
                 && let Some(ready) =
                     crate::start_log::part("prompt: scripts", || l.poll(super::scripts::LUA_TURN))
             {
+                r.story
+                    .scripts_ready(host_ms(), ready.is_some(), ready.is_none());
                 r.scripts = SongScripts::Held(ready.map(Box::new));
             }
         }
@@ -1638,17 +1674,22 @@ impl Host {
             r.view = Some(view);
             // Its pictures are read on threads (again for a view made
             // again, after a lost device); Start waits for them.
-            r.images = Some(read_images(
-                &loaded,
-                &settings,
-                calibration,
-                self.wake.clone(),
-            ));
+            let (images, asked) = read_images(&loaded, &settings, calibration, self.wake.clone());
+            r.images = Some(images);
+            r.images_asked = asked;
+            r.images_got = 0;
             r.view_made = Some(Instant::now());
             // The skin is read on a thread (its images decoded there);
             // until it comes the prompt says it loads.
             r.skin = read_skin(&loaded, &r.request, &settings, self.wake.clone());
             r.staging = None;
+            if r.skin.is_none() {
+                r.story.skin_ready(
+                    host_ms(),
+                    "built-in",
+                    ddi_shell::play_log::SkinFrom::BuiltIn,
+                );
+            }
             // A work's layers' images and texts, on theirs.
             if settings.bg_brightness > 0.0 && r.request.calibration.is_none() {
                 let contents =
@@ -1702,7 +1743,14 @@ impl Host {
                 // 4: whole, a frame of 65 to 75 ms, and as long again of
                 // the GPU's), the play waiting for it as for its read.
                 Some(p) => {
+                    let from = if p.play.stand_in() {
+                        ddi_shell::play_log::SkinFrom::StandIn
+                    } else {
+                        ddi_shell::play_log::SkinFrom::Load
+                    };
                     r.staging = Some(SkinStaging {
+                        name: p.key.clone(),
+                        from,
                         skin: ddi_shell::stage::StagedSkin::new(
                             p.play,
                             p.images,
@@ -1713,6 +1761,11 @@ impl Host {
                     });
                 }
                 None => {
+                    r.story.skin_ready(
+                        host_ms(),
+                        "built-in",
+                        ddi_shell::play_log::SkinFrom::BuiltIn,
+                    );
                     view.set_noteskin(dev.device, dev.queue, None);
                     view.start();
                 }
@@ -1726,6 +1779,7 @@ impl Host {
             });
             st.budget.step(began.elapsed().as_secs_f64() * 1000.0);
             if done {
+                r.story.skin_ready(host_ms(), &st.name, st.from);
                 let key = std::mem::take(&mut st.key);
                 view.set_noteskin_key(key);
                 view.start();
@@ -1739,6 +1793,7 @@ impl Host {
             loop {
                 match rx.try_recv() {
                     Ok((what, image)) => {
+                        r.images_got += 1;
                         if what == BgImage::Song
                             && let Some(bg) = &loaded.entry.background
                             && image.size[1] > 0
@@ -1757,6 +1812,13 @@ impl Host {
             }
         }
         let images_done = images_done || r.view_made.is_some_and(|t| t.elapsed() >= PICTURES_WAIT);
+        if images_done {
+            r.story.pictures_ready(
+                host_ms(),
+                r.images_got,
+                r.images_asked.saturating_sub(r.images_got),
+            );
+        }
         // On the device now: the frame's shape knows the picture.
         crate::start_log::part("prompt: view prepared", || {
             view.prepare(dev.device, dev.queue)
@@ -2037,6 +2099,8 @@ impl Host {
                 )
             }));
         }
+        // Everything the play waits for is in.
+        r.story.loaded(host_ms());
         match Play::start_seeded(
             request,
             loaded,
@@ -2289,6 +2353,18 @@ impl Host {
         let Stage::Playing(r, mut play, _) = stage else {
             return;
         };
+        // What this shell saw of the play, in the log (round LP).
+        match r.view.as_ref() {
+            Some(v) => v.over(&play.session, Some(play.xruns())),
+            None => ddi_shell::play_log::over(&ddi_shell::play_log::Over {
+                song: &play.request.song,
+                chart: play.request.chart,
+                frames: Default::default(),
+                hand: None,
+                hand_steps: &[],
+                xruns: Some(play.xruns()),
+            }),
+        }
         // A stage's outcome, to the room before its results (a quit or an
         // interruption: a forfeit).
         if let Some(o) = play.session.take_stage_outcome() {
@@ -2610,9 +2686,7 @@ impl Host {
                         format!("differs: {}", check.summary())
                     }
                 ));
-                for note in check.notes() {
-                    ddi_log::info!(target: "ddi::replay", note = %note, "the replay differs");
-                }
+                ddi_shell::play_log::replay_checked(&rp.id, &check);
                 check
             });
         let save_error = match play.saved.borrow().as_ref() {
@@ -2994,15 +3068,17 @@ fn read_skin(
     Some(super::skins::Readying::new(reading, &layout))
 }
 
-/// Reads the song's pictures on threads; they come through the receiver.
+/// Reads the song's pictures on threads; they come through the receiver,
+/// with how many were asked for.
 fn read_images(
     loaded: &Loaded,
     settings: &Settings,
     calibration: bool,
     wake: Option<Arc<dyn Fn() + Send + Sync>>,
-) -> Receiver<(BgImage, Rgba)> {
+) -> (Receiver<(BgImage, Rgba)>, usize) {
     let (tx, rx) = mpsc::channel();
     let jobs = View::images_to_read(loaded, settings, calibration);
+    let asked = jobs.len();
     let _ = std::thread::Builder::new()
         .name("ddi-play-images".into())
         .spawn(move || {
@@ -3017,7 +3093,14 @@ fn read_images(
                 }
             }
         });
-    rx
+    (rx, asked)
+}
+
+/// Host milliseconds for the play's records in the log (only their
+/// differences are said).
+fn host_ms() -> f64 {
+    static ORIGIN: std::sync::LazyLock<Instant> = std::sync::LazyLock::new(Instant::now);
+    ORIGIN.elapsed().as_secs_f64() * 1000.0
 }
 
 /// A stage left from its prompt (`crate::room::StageRoom::leave_prompt`): withdrawn

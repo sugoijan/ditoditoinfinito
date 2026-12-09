@@ -57,6 +57,7 @@ pub fn load(root: &Path) -> Rc<Loaded> {
         random: Vec::new(),
         shared: Vec::new(),
         layers: Vec::new(),
+        took: Default::default(),
     })
 }
 

@@ -196,6 +196,7 @@ fn play_movies(
         random: Vec::new(),
         shared: Vec::new(),
         layers: Vec::new(),
+        took: Default::default(),
     });
     play_loaded(adapter, loaded, chart, seconds)
 }
@@ -393,6 +394,7 @@ fn a_random_movie_plays_behind_a_song_without_changes() {
         random: pool,
         shared: Vec::new(),
         layers: Vec::new(),
+        took: Default::default(),
     });
     let (stats, shown, trouble, _) = play_loaded(&adapter, loaded, 0, 6.0);
     assert!(shown, "no random movie frame shown: {stats:?}");

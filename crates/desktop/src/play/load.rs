@@ -417,6 +417,20 @@ pub struct Loaded {
     /// A work's back and mask images: `(name as its data writes it,
     /// texture source)`.
     pub layers: Vec<(String, String)>,
+    /// How long its parts took to read on the load's thread, for the
+    /// play's records in the log (`ddi_shell::play_log`).
+    pub took: Took,
+}
+
+/// How long a load's parts took, milliseconds (`None`: not read).
+#[derive(Clone, Copy, Debug, Default)]
+pub struct Took {
+    pub chart_ms: Option<f64>,
+    pub music_ms: Option<f64>,
+}
+
+fn ms_since(t: std::time::Instant) -> Option<f64> {
+    Some(t.elapsed().as_secs_f64() * 1000.0)
 }
 
 /// Reads song `id` and decodes its music at `rate` Hz, its movies found.
@@ -482,6 +496,7 @@ fn load_files(
     let music_file = chart.map_or(entry.music.as_rel_path(), |c| entry.music_for(c));
     // An FFR level's music is inside it: a SWF read once for both.
     let mut level_music = None;
+    let began = std::time::Instant::now();
     let mut song = match edited {
         Some(s) => s.clone(),
         None if ddi_library::ffr::is_level_chart(&entry.chart) => {
@@ -499,6 +514,8 @@ fn load_files(
     };
     song.resolve_change_names(&entry.change_names());
     add_lyrics(&files, &entry, &mut song);
+    let chart_ms = ms_since(began);
+    let began = std::time::Instant::now();
     let (music, music_ext) = match level_music {
         Some(mp3) => (mp3, Some("mp3".to_string())),
         None => ddi_library::ffr::music(
@@ -515,6 +532,10 @@ fn load_files(
     };
     let music = crate::audio::decoder::sound(music, music_ext.as_deref(), range, rate)
         .map_err(LoadFailure::Music)?;
+    let took = Took {
+        chart_ms,
+        music_ms: ms_since(began),
+    };
     let mut movies = if with_movies {
         movies_unless(&files, &entry, cancel)
     } else {
@@ -544,6 +565,7 @@ fn load_files(
         random: random_names,
         shared,
         layers: Vec::new(),
+        took,
     })
 }
 
@@ -676,7 +698,10 @@ fn load_work(
             self.0.read_at_root(path)
         }
     }
+    let began = std::time::Instant::now();
     let song = read_work(&files, w).map_err(LoadFailure::Work)?;
+    let chart_ms = ms_since(began);
+    let began = std::time::Instant::now();
     let reader = AtRoot(&files);
     let mut music = reader.read(&w.music).map_err(file_failure(&w.music))?;
     if w.encoded {
@@ -691,6 +716,10 @@ fn load_work(
     };
     let music =
         crate::audio::decoder::sound(music, Some(ext), range, rate).map_err(LoadFailure::Music)?;
+    let took = Took {
+        chart_ms,
+        music_ms: ms_since(began),
+    };
     let layers = w
         .layers
         .iter()
@@ -705,6 +734,7 @@ fn load_work(
         random: Vec::new(),
         shared: Vec::new(),
         layers,
+        took,
     })
 }
 
@@ -916,6 +946,7 @@ pub fn calibration(mode: ddi_session::calibration::CalMode, rate: u32) -> Loaded
         random: Vec::new(),
         shared: Vec::new(),
         layers: Vec::new(),
+        took: Took::default(),
     }
 }
 
