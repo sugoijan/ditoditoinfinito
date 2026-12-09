@@ -46,7 +46,10 @@ enum Arrived {
     /// A sound of a line, from its file (its path in the announcer), and
     /// its tail (`ddi_library::announcer::tail`, measured on the thread).
     Sound(Line, String, Sound, f64),
-    Failed(String),
+    /// A sound, or every one, not read: in a word or two (`not found`,
+    /// `not opened`, `not read`, `not decoded`), for the log, never what
+    /// was said of it (a file's path may be in it).
+    Failed(&'static str),
     /// Its script was stopped by the clock alone (round SF): not held
     /// against it; a voice kept for later is made again.
     Again,
@@ -118,9 +121,7 @@ impl VoiceLoad {
                     crate::library::announcers::found(&folders)
                 };
                 let Some(a) = found.iter().find(|a| a.key() == key) else {
-                    let _ = tx.send(Arrived::Failed(format!(
-                        "no announcer {key} in the song folders"
-                    )));
+                    let _ = tx.send(Arrived::Failed("not found"));
                     return;
                 };
                 let bags: &Mutex<Bags> = test_bags.as_deref().unwrap_or(&BAGS);
@@ -144,27 +145,31 @@ impl VoiceLoad {
                 let _ = tx.send(Arrived::Expect(wanted.iter().map(|(l, _)| *l).collect()));
                 let reader = match a.reader() {
                     Ok(r) => r,
-                    Err(e) => {
-                        let _ = tx.send(Arrived::Failed(e));
+                    Err(_) => {
+                        let _ = tx.send(Arrived::Failed("not opened"));
                         return;
                     }
                 };
                 for (line, files) in wanted {
                     for file in files {
-                        let sound = reader.read(&a.name_in_reader(&file)).and_then(|bytes| {
-                            crate::audio::decoder::sound(
-                                bytes,
-                                file.extension(),
-                                Default::default(),
-                                rate,
-                            )
-                        });
+                        let sound = reader
+                            .read(&a.name_in_reader(&file))
+                            .map_err(|_| "not read")
+                            .and_then(|bytes| {
+                                crate::audio::decoder::sound(
+                                    bytes,
+                                    file.extension(),
+                                    Default::default(),
+                                    rate,
+                                )
+                                .map_err(|_| "not decoded")
+                            });
                         let sent = tx.send(match sound {
                             Ok(s) => {
                                 let tail = tail(&s);
                                 Arrived::Sound(line, file.to_string(), s, tail)
                             }
-                            Err(e) => Arrived::Failed(format!("{file}: {e}")),
+                            Err(kind) => Arrived::Failed(kind),
                         });
                         // The play went: no more.
                         if sent.is_err() {
@@ -194,8 +199,8 @@ impl VoiceLoad {
                     self.sounds += 1;
                     self.voice.borrow_mut().add_from(line, &file, sound, tail)
                 }
-                Ok(Arrived::Failed(e)) => {
-                    ddi_log::warn!(target: "ddi::announcer", error = %e, "the announcer's sounds were not read")
+                Ok(Arrived::Failed(kind)) => {
+                    ddi_log::warn!(target: "ddi::announcer", kind, "the announcer's sounds were not read")
                 }
                 Ok(Arrived::Again) => self.again = true,
                 Err(mpsc::TryRecvError::Empty) => break,
@@ -242,6 +247,76 @@ mod tests {
         }
         out.sort();
         out
+    }
+
+    /// An announcer in a song folder whose sounds do not decode: one
+    /// warning a sound, its kind alone, nothing of the files' places,
+    /// the folder's name or what the decoder said (round LP).
+    #[test]
+    fn a_sound_that_does_not_decode_is_a_warning_without_its_path() {
+        let root = crate::library::tests::scratch("lp-voice-marker-c41d");
+        for line in [
+            "gameplay ready",
+            "gameplay here we go normal",
+            "gameplay cleared",
+        ] {
+            let dir = root.join("Announcers/Marker Voice c41d").join(line);
+            std::fs::create_dir_all(&dir).unwrap();
+            std::fs::write(dir.join("said.ogg"), b"not a sound at all").unwrap();
+        }
+        let folders = vec![root.clone()];
+        let key = crate::library::announcers::found(&folders)
+            .iter()
+            .map(|a| a.key())
+            .find(|k| k.contains("c41d"))
+            .expect("the announcer is found");
+        let cap = ddi_log::testing::capture("info");
+        let mut load = super::VoiceLoad::start(
+            key,
+            folders,
+            ddi_session::announcer::For::Play { notes: 100 },
+            48_000,
+            None,
+        );
+        let started = std::time::Instant::now();
+        while !load.done() {
+            assert!(
+                started.elapsed().as_secs() < 30,
+                "the sounds were never read"
+            );
+            load.poll();
+            std::thread::sleep(std::time::Duration::from_millis(5));
+        }
+        let records = cap.records();
+        let warned: Vec<_> = records
+            .iter()
+            .filter(|r| r.message == "the announcer's sounds were not read")
+            .collect();
+        assert!(!warned.is_empty(), "{records:#?}");
+        for r in &warned {
+            assert_eq!(r.level, ddi_log::Level::Warn);
+            assert_eq!(r.target, "ddi::announcer");
+            assert_eq!(
+                r.field("kind"),
+                Some(&ddi_log::Value::Str("not decoded".into()))
+            );
+        }
+        let place = root.to_string_lossy().to_string();
+        for r in &records {
+            let line = r.line();
+            for bad in [
+                place.as_str(),
+                "c41d",
+                "said.ogg",
+                "/var/",
+                "/Users/",
+                "/home/",
+                ":\\",
+            ] {
+                assert!(!line.contains(bad), "{bad} in {line}");
+            }
+        }
+        let _ = std::fs::remove_dir_all(&root);
     }
 
     /// The built-in announcer as desktop decodes it for a play: every

@@ -403,6 +403,25 @@ impl std::fmt::Display for VideoError {
     }
 }
 
+impl VideoError {
+    /// What it is in a word or two, for the log: never its words, since
+    /// what the system or a decoder said may name a file.
+    pub fn kind(&self) -> &'static str {
+        match self {
+            VideoError::NotIncluded => "not included",
+            VideoError::NotLoaded(_) => "decoder not loaded",
+            VideoError::Crashed(_) => "decoder crashed",
+            VideoError::UnknownFormat => "unknown format",
+            VideoError::Broken(_) => "broken",
+            VideoError::Unseekable => "unseekable",
+            VideoError::TooLarge { .. } => "too large",
+            VideoError::BadFrame => "bad frame",
+            VideoError::File(_) => "file not read",
+            VideoError::Decoder(_) => "decoder error",
+        }
+    }
+}
+
 impl From<String> for VideoError {
     /// A decoder's own words.
     fn from(e: String) -> VideoError {

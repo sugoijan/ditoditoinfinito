@@ -316,19 +316,24 @@ impl ScriptLoad {
                 // At the music's rate.
                 for f in sounds {
                     let ext = f.rsplit_once('.').map(|(_, e)| e.to_ascii_lowercase());
-                    let sound = files.read(&f).and_then(|bytes| {
+                    // Its kind alone in the log: the file is the song's,
+                    // and what was said of it names it.
+                    let sound = files.read(&f).map_err(|_| "not read").and_then(|bytes| {
                         crate::audio::decoder::sound(
                             bytes,
                             ext.as_deref(),
                             Default::default(),
                             rate,
                         )
+                        .map_err(|_| "not decoded")
                     });
                     match sound {
                         Ok(sound) => {
                             out.sounds.insert(f, sound);
                         }
-                        Err(e) => ddi_log::warn!(target: "ddi::scripts", file = %f, error = %e, "a sound was not read"),
+                        Err(kind) => {
+                            ddi_log::warn!(target: "ddi::scripts", kind, "a sound was not read")
+                        }
                     }
                 }
                 for text in texts {

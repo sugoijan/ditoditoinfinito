@@ -630,7 +630,7 @@ impl<S: MovieShell> MovieSlots<S> {
         }
         // Its kind alone: the movie's file is the song's, and what a
         // decoder or the system said may name a path.
-        ddi_log::warn!(target: "ddi::video", kind = error_kind(&e), "a movie gave way to the song's background");
+        ddi_log::warn!(target: "ddi::video", kind = e.kind(), "a movie gave way to the song's background");
         if !self.trouble.iter().any(|(n, _)| n == name) {
             self.trouble.push((name.to_string(), e.clone()));
         }
@@ -822,21 +822,3 @@ impl BackdropTextures {
 
 #[cfg(test)]
 mod tests;
-
-/// What became of a movie that cannot play, in a word or two, for the log
-/// (never [`VideoError`]'s words: what the system or a decoder said may
-/// name a file).
-fn error_kind(e: &VideoError) -> &'static str {
-    match e {
-        VideoError::NotIncluded => "not included",
-        VideoError::NotLoaded(_) => "decoder not loaded",
-        VideoError::Crashed(_) => "decoder crashed",
-        VideoError::UnknownFormat => "unknown format",
-        VideoError::Broken(_) => "broken",
-        VideoError::Unseekable => "unseekable",
-        VideoError::TooLarge { .. } => "too large",
-        VideoError::BadFrame => "bad frame",
-        VideoError::File(_) => "file not read",
-        VideoError::Decoder(_) => "decoder error",
-    }
-}

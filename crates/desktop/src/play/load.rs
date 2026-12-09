@@ -649,9 +649,9 @@ fn add_lyrics(files: &Files, entry: &ManifestEntry, song: &mut Song) {
             song,
             &ddi_library::pack::decode_text_with(&bytes, crate::library::legacy_text),
         ),
-        Err(e) => {
-            ddi_log::warn!(target: "ddi::play", file = %file, error = %e, "the lyrics were not read")
-        }
+        // Nothing of the file: it is the song's, and what was said of
+        // it names it (the play's own records name the song).
+        Err(_) => ddi_log::warn!(target: "ddi::play", "the lyrics were not read"),
     }
 }
 
