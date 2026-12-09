@@ -38,7 +38,9 @@ struct Instance {
     // perspective: the top left and top right corners, in pixels.
     @location(0) axes: vec4<f32>,
     @location(1) origin: vec2<f32>,
-    // Bit 0: the texture holds coverage in red (a text page); bit 1: no
+    // Bit 0: the texture holds coverage in red (a text page), the run's
+    // cell in `shape` (fractions of the page), sampled within it alone
+    // (`kept`); bit 1: no
     // texture (the colors alone); bit 2: StepMania's glow (the colors
     // with the texture's alpha); bit 3: seen in perspective.
     @location(2) mode: u32,
@@ -251,6 +253,21 @@ fn graph(in: VsOut) -> f32 {
     return a;
 }
 
+// Where a text page (bit 0) is sampled for `uv`: never nearer the run's
+// cell's edge (`shape`) than its outer texels' centers. The filter reads
+// the texels round a place, half a texel each way; a place nearer the
+// edge than that (a pixel on a quad's edge, a run drawn at a zoom other
+// than its own) would read the texel past the cell too, another run's
+// or ink of one the page held before. At its outer texels' centers it
+// reads those alone, which hold the cell's blank pad: the run's own ink
+// is sampled as before, and where texels land on pixels one for one
+// (every place a texel's center) nothing changes.
+fn kept(in: VsOut, uv: vec2<f32>) -> vec2<f32> {
+    let half = vec2<f32>(0.5) / vec2<f32>(textureDimensions(image, 0));
+    let held = clamp(uv, in.shape.xy + half, in.shape.zw - half);
+    return select(uv, held, (in.mode & 1u) != 0u);
+}
+
 // One tap of a motion blur: the quad's color at `uv` and `local`, as
 // `fs_main` makes it before the saturation, nothing outside the quad.
 fn tap(in: VsOut, uv: vec2<f32>, local: vec2<f32>, lod: f32) -> vec4<f32> {
@@ -259,7 +276,7 @@ fn tap(in: VsOut, uv: vec2<f32>, local: vec2<f32>, lod: f32) -> vec4<f32> {
     if (any(local < lo) || any(local > hi)) {
         return vec4<f32>(0.0);
     }
-    var t = textureSampleLevel(image, image_sampler, uv, lod);
+    var t = textureSampleLevel(image, image_sampler, kept(in, uv), lod);
     if ((in.mode & 1u) != 0u) {
         t = vec4<f32>(1.0, 1.0, 1.0, t.r);
     }
@@ -310,7 +327,7 @@ fn blurred(in: VsOut) -> vec4<f32> {
 
 @fragment
 fn fs_main(in: VsOut) -> @location(0) vec4<f32> {
-    let texel = textureSample(image, image_sampler, in.uv);
+    let texel = textureSample(image, image_sampler, kept(in, in.uv));
     if ((in.mode & 64u) != 0u) {
         let out = blurred(in);
         // The alpha test, as below.

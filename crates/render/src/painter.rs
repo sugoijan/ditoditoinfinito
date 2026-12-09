@@ -76,6 +76,10 @@ fn graph_fill(fill: ddi_actor::GraphFill) -> f32 {
 }
 
 /// Instance mode bits (`painter.wgsl`).
+///
+/// A text page's coverage: `shape` holds the run's cell, in fractions of
+/// the page, which the shader samples within alone (`painter.wgsl`'s
+/// `kept`).
 const COVERAGE: u32 = 1;
 const UNTEXTURED: u32 = 2;
 const GLOW: u32 = 4;
@@ -1141,6 +1145,15 @@ impl Painter {
                     };
                     let cell = placed.cell;
                     let (w, h) = (cell.width as f32, cell.height as f32);
+                    // The texels its quads may sample: its cell's alone
+                    // ([`COVERAGE`]), however the quads cover them.
+                    let p = PAGE as f32;
+                    let kept = [
+                        cell.x as f32 / p,
+                        cell.y as f32 / p,
+                        cell.right() as f32 / p,
+                        cell.bottom() as f32 / p,
+                    ];
                     // In the run's own units.
                     let baseline = placed.metrics.baseline / r;
                     let m = t.transform.0;
@@ -1159,7 +1172,6 @@ impl Painter {
                             [0.0; 2]
                         };
                         let strips = (w / 2.0).ceil().clamp(1.0, 256.0) as u32;
-                        let p = PAGE as f32;
                         for i in 0..strips {
                             let a = i as f32 / strips as f32;
                             let b = (i + 1) as f32 / strips as f32;
@@ -1199,6 +1211,7 @@ impl Painter {
                                 ],
                                 colors: [pack(t.color); 4],
                                 w: ws,
+                                shape: kept,
                                 ..Instance::BASE
                             });
                         }
@@ -1236,7 +1249,6 @@ impl Painter {
                             t.blur,
                         )
                     };
-                    let p = PAGE as f32;
                     add(
                         steps,
                         instances.len() as u32,
@@ -1250,14 +1262,10 @@ impl Painter {
                         origin,
                         mode: COVERAGE | extra,
                         rect,
-                        uv: [
-                            cell.x as f32 / p,
-                            cell.y as f32 / p,
-                            cell.right() as f32 / p,
-                            cell.bottom() as f32 / p,
-                        ],
+                        uv: kept,
                         colors: [pack(t.color); 4],
                         w: ws,
+                        shape: kept,
                         blur: [blur[0], blur[1], 0.0, 0.0],
                         ..Instance::BASE
                     });
@@ -1431,6 +1439,48 @@ impl TextMeasure for PainterMeasure<'_> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// The 2D pass's shader is WebGL2's too (text pages' samples kept to
+    /// a run's cell among it).
+    #[test]
+    fn shader_compiles_for_webgl2() {
+        let module = naga::front::wgsl::parse_str(&shader_source()).expect("painter WGSL");
+        let info = naga::valid::Validator::new(
+            naga::valid::ValidationFlags::all(),
+            naga::valid::Capabilities::empty(),
+        )
+        .validate(&module)
+        .expect("painter validation");
+        for (shader_stage, entry) in [
+            (naga::ShaderStage::Vertex, "vs_main"),
+            (naga::ShaderStage::Fragment, "fs_main"),
+        ] {
+            let options = naga::back::glsl::Options {
+                version: naga::back::glsl::Version::Embedded {
+                    version: 300,
+                    is_webgl: true,
+                },
+                ..Default::default()
+            };
+            let pipeline = naga::back::glsl::PipelineOptions {
+                shader_stage,
+                entry_point: entry.into(),
+                multiview: None,
+            };
+            let mut glsl = String::new();
+            naga::back::glsl::Writer::new(
+                &mut glsl,
+                &module,
+                &info,
+                &options,
+                &pipeline,
+                naga::proc::BoundsCheckPolicies::default(),
+            )
+            .expect("GLSL writer")
+            .write()
+            .expect("GLSL ES 3.0 painter");
+        }
+    }
 
     #[test]
     fn contained_images_keep_their_shape() {
