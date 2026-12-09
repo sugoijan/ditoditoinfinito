@@ -97,9 +97,9 @@ pub struct PromptInfo {
     /// at one height, empty or with the line and its Calibrate link.
     pub timing: Option<String>,
     /// A stage this device watches ([`PromptInfo::set_watched_stage`]):
-    /// no controls diagram, key bindings, this play's options or volume,
-    /// which mean nothing to someone watching; the song's card, the
-    /// watching line with the rules, and the buttons stay. Set from the
+    /// no controls diagram, key bindings or this play's options, which
+    /// mean nothing to someone watching; the song's card, the watching
+    /// line with the rules, the volume and the buttons stay. Set from the
     /// prompt's first frame, before its song is read (both shells).
     pub watched: bool,
 }
@@ -1146,10 +1146,9 @@ impl PromptScreen {
     }
 
     /// Whether `state`'s card has the volume: every card but the
-    /// arrows-only calibration's and a watched stage's
-    /// ([`PromptInfo::watched`]).
+    /// arrows-only calibration's.
     fn volume_shown(state: &PromptState) -> bool {
-        !state.without_volume && !state.info.watched
+        !state.without_volume
     }
 
     /// The volume's part of an input: its hover, focus, presses,
@@ -3248,7 +3247,7 @@ mod tests {
 
     /// A watched stage's prompt (a member's Watch, CPU practice's stage
     /// the player is not in, the audience's): no controls diagram, key
-    /// bindings, this play's options or volume, which mean nothing to someone
+    /// bindings or this play's options, which mean nothing to someone
     /// watching; the song's card, the watching line with the rules and
     /// the buttons stay, and no field preview is asked for.
     #[test]
@@ -3273,10 +3272,10 @@ mod tests {
         assert!(h.ui.actor("BindingKey0").is_none(), "no key diagram");
         assert!(h.ui.actor("KeyMotion0").is_none());
         assert!(h.ui.actor("Opt.speed").is_none() && h.ui.actor("OptionsHeading").is_none());
-        // Nor the volume (its music is the room's stage's, heard as it
-        // plays).
-        assert!(h.ui.actor("Volume").is_none(), "no volume");
-        assert!(view().volume.is_none() && view().watched, "{:?}", view());
+        // The volume stays, as on every card but a calibration's (a muted
+        // watcher can unmute).
+        assert!(h.ui.actor("Volume").is_some(), "the volume");
+        assert!(view().volume.is_some() && view().watched, "{:?}", view());
         let texts = h.texts().join("\n");
         assert!(texts.contains("Some Things Must"), "{texts}");
         assert!(texts.contains("watching 3 players"), "{texts}");

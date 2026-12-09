@@ -187,9 +187,21 @@ impl Rig {
 
 /// A watched stage's prompt says Watching from the first frame it shows,
 /// its song still being read (held, `common::rig::SlowSong`, as a loaded
-/// machine makes it slow): neither this play's options nor the volume,
-/// the watching line at once; its chart's line comes once the song is
+/// machine makes it slow): the watching line at once, without this
+/// play's options or diagram; its chart's line comes once the song is
 /// read, and the prompt is still the watching one.
+/// The prompt's line under its chart (this play's options, or a
+/// watched stage's watching line), as drawn, its wrapped lines joined.
+fn mods_line(ui: &ddi_ui::Ui) -> String {
+    (0..8)
+        .filter_map(|i| match ui.actor(&format!("Mods{i}")).map(|a| &a.kind) {
+            Some(ddi_actor::Kind::Text(t)) => Some(t.text().to_string()),
+            _ => None,
+        })
+        .collect::<Vec<_>>()
+        .join(" ")
+}
+
 #[test]
 fn a_watched_stages_prompt_says_watching_from_its_first_frame() {
     let Some(mut rig) = Rig::new() else {
@@ -231,9 +243,11 @@ fn a_watched_stages_prompt_says_watching_from_its_first_frame() {
     assert!(!rig.host.prompt_ready(), "its song still held");
     assert!(first.watched, "Watching from the first frame: {first:?}");
     assert!(
-        first.volume.is_none() && !first.music_muted,
-        "no volume: {first:?}"
+        mods_line(&rig.ui).contains("watching"),
+        "the watching line: {:?}",
+        mods_line(&rig.ui)
     );
+    assert!(rig.ui.actor("BindingKey0").is_none(), "no diagram");
     assert!(
         first.options.is_empty() && first.bindings.is_empty(),
         "{first:?}"
@@ -250,7 +264,8 @@ fn a_watched_stages_prompt_says_watching_from_its_first_frame() {
         .prompt
         .clone()
         .expect("the prompt's view");
-    assert!(read.watched && read.volume.is_none(), "{read:?}");
+    assert!(read.watched && read.options.is_empty(), "{read:?}");
+    assert!(mods_line(&rig.ui).contains("watching"));
     assert!(rig.env.state.borrow().chart.is_some(), "its chart's line");
 }
 

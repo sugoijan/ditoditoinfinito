@@ -6419,9 +6419,10 @@ headless Chrome and Firefox with autoplay blocked over the fake seat
 Since round SB3 (2026-12-09, the maintainer's decision) it says so from
 the first frame it shows, before its song is read, on both shells and
 for every way of watching (desktop's `first_info` sets it from the
-stage's order, as the web's prompt always did), and it has no volume
-either (`PromptView::watched`, the volume left out). Its chart's line
-comes once the song is read. Tested with the song's read held: desktop's
+stage's order, as the web's prompt always did; `PromptView::watched`
+for tests), its volume kept as on every card but a calibration's. Its
+chart's line comes once the song is read. Tested with the song's read
+held: desktop's
 `room_watch_offscreen::a_watched_stages_prompt_says_watching_from_its_first_frame`
 (a member who chose Watch in CPU practice) and
 `audience_offscreen` (an audience seat). A player who joins late and is

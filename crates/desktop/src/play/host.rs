@@ -618,8 +618,8 @@ fn first_info(request: &Request) -> PromptInfo {
         ..PromptInfo::default()
     };
     // A watched stage says so from its first frame (its order knows it),
-    // with neither this play's options nor the volume; its chart's line
-    // comes with the song.
+    // without this play's options or diagram; its chart's line comes
+    // with the song.
     if let Some(order) = request.stage.as_ref().filter(|o| o.watching) {
         info.set_watched_stage(order.line());
     }

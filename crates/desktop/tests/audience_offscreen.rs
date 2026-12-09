@@ -448,11 +448,20 @@ fn a_stage_watched_with_the_audience_is_drawn_behind_the_room() {
         draws.poll(&mut host, &mut ui, &env);
         assert!(!host.prompt_ready() && !host.playing(), "nothing started while the song is held");
         // The first frame the prompt shows says Watching, the song still
-        // held: neither this play's options nor the volume.
+        // held: its watching line, without this play's options or diagram.
         if !first_seen && let Some(p) = env.state.borrow().prompt.clone() {
             first_seen = true;
             assert!(p.watched, "Watching from the first frame: {p:?}");
-            assert!(p.volume.is_none() && p.options.is_empty() && p.bindings.is_empty(), "{p:?}");
+            assert!(p.options.is_empty() && p.bindings.is_empty(), "{p:?}");
+            let line = (0..8)
+                .filter_map(|i| match ui.actor(&format!("Mods{i}")).map(|a| &a.kind) {
+                    Some(ddi_actor::Kind::Text(t)) => Some(t.text().to_string()),
+                    _ => None,
+                })
+                .collect::<Vec<_>>()
+                .join(" ");
+            assert!(line.contains("watching"), "the watching line: {line:?}");
+            assert!(ui.actor("BindingKey0").is_none(), "no diagram");
             assert_eq!(env.state.borrow().chart, None, "its chart not read yet");
         }
         frames += 1;
