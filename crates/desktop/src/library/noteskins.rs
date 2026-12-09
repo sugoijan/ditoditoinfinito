@@ -148,8 +148,12 @@ pub fn lua_stopped(
     cause: ddi_noteskin::stops::Cause,
     why: &str,
 ) -> ddi_noteskin::stops::Verdict {
-    use ddi_noteskin::stops::{Keeping, Verdict};
-    ddi_log::warn!(target: "ddi::skin", skin = %strike, why = %why, "its Lua stopped");
+    use ddi_noteskin::stops::{Cause, Keeping, Verdict};
+    let by = match cause {
+        Cause::Clock => "clock",
+        Cause::Skin => "skin",
+    };
+    ddi_log::warn!(target: "ddi::skin", skin = %strike, cause = by, why = %why, "its Lua stopped");
     let Ok(mut s) = STOPS.lock() else {
         return Verdict::NotHeld;
     };
@@ -236,12 +240,29 @@ mod tests {
         // A variant's stops are its skin's.
         assert_eq!(variant.strike_key(), base.strike_key());
         use ddi_noteskin::stops::Cause;
+        let cap = ddi_log::testing::capture("info");
         lua_stopped(&variant.strike_key(), Cause::Skin, "out of fuel");
+        // Its warning says by whose fault (round LP).
+        let warned = cap.take();
+        assert_eq!(warned.len(), 1);
+        assert_eq!(
+            (warned[0].level, warned[0].message.as_str()),
+            (ddi_log::Level::Warn, "its Lua stopped")
+        );
+        assert_eq!(
+            warned[0].field("cause"),
+            Some(&ddi_log::Value::Str("skin".into()))
+        );
         assert_eq!(lua_off(&base.strike_key()), None);
         // The clock alone is never a strike (round LT).
         for _ in 0..3 {
             lua_stopped(&base.strike_key(), Cause::Clock, "took too long");
         }
+        assert!(
+            cap.take()
+                .iter()
+                .all(|r| { r.field("cause") == Some(&ddi_log::Value::Str("clock".into())) })
+        );
         assert_eq!(lua_off(&base.strike_key()), None);
         lua_stopped(&base.strike_key(), Cause::Skin, "out of memory");
         assert_eq!(

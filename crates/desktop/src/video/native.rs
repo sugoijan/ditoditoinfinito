@@ -319,7 +319,8 @@ impl Hub {
                 fallback: Some(why.clone()),
             },
         );
-        ddi_log::debug!(target: "ddi::video", movie = id, from = NAME, why = %why, "the software decoder plays it");
+        // What the system's decoder said stays out: it may name the file.
+        ddi_log::warn!(target: "ddi::video", movie = id, from = NAME, kind = "software", "a movie fell back to the software decoder");
         let result = m.open_announced(id, v.path, &v.name, false).and_then(|()| {
             if let Some(last) = v.last {
                 let coalesced = v.seek.is_some_and(|t| last <= t + 1e-6);
