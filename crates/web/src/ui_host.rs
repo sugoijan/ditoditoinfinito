@@ -1171,12 +1171,18 @@ fn listen(
     ));
     // A touch's end makes no click: the press was the game's, and a click
     // would land on whatever the press's action put in its place (the
-    // play's start prompt after Retry).
+    // play's start prompt after Retry). Only where it may be canceled: a
+    // touch that became a drag ends uncancelable and makes no click
+    // anyway (Chrome warns of a cancel tried then).
     out.push(EventListener::new_with_options(
         canvas,
         "touchend",
         active,
-        |e| e.prevent_default(),
+        |e| {
+            if e.cancelable() {
+                e.prevent_default();
+            }
+        },
     ));
     // Safari's pinch.
     out.push(EventListener::new_with_options(
