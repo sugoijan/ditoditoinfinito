@@ -92,7 +92,13 @@ impl MatchedSpokes {
         let mut evasion_cost_pp = None;
         let validated = match chart.source_notes {
             _ if chart.matched_profile_studied => u8::MAX,
-            901..=1200 if chart.mines > 0 && decimal == 19.0 => 1 << 3, // network Stamina
+            901..=1200 if chart.mines > 0 => {
+                if decimal == 19.0 {
+                    0b0000_1110 // Jumpstream, Handstream, Stamina
+                } else {
+                    0b0000_0100 // Handstream
+                }
+            }
             1201..=3200 => {
                 let stream = opportunity[0] && radar::stream_display_stable(decimal, means);
                 let stable_stamina = radar::stamina_display_stable(decimal, means);
@@ -350,6 +356,10 @@ mod tests {
         ] {
             let mut rows = vec!["1000"; notes];
             rows[notes - 1] = last_note;
+            if matches!(notes, 901 | 1200) && last_note == "M000" {
+                // Both chord opportunities, with the same source note count.
+                rows[..5].copy_from_slice(&["1100", "1110", "0000", "0000", "0000"]);
+            }
             rows.resize(notes.next_multiple_of(16), "0000");
             let measures: Vec<_> = rows.chunks(16).map(|rows| rows.join("\n")).collect();
             let song = parse_sm(&format!(
@@ -373,10 +383,11 @@ mod tests {
             if scalar && matches!(notes, 901 | 1200) && last_note == "M000" {
                 let chart = features::extract(&song, 0).unwrap();
                 let (_, opportunity) = network::predict(&chart);
-                for (decimal, numeric) in [(18.999, 0), (19.0, 1 << 3)] {
+                for (decimal, numeric) in [(18.999, 0b0100), (19.0, 0b1110)] {
                     let spokes =
                         MatchedSpokes::for_chart(&chart, opportunity, decimal, &estimate.means);
                     assert_eq!(spokes.numeric, numeric);
+                    assert!(spokes.jumpstream_cost_pp.is_none());
                     assert!(spokes.stamina_cost_pp.is_none());
                 }
             }
