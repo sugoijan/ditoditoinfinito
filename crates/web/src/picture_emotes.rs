@@ -78,7 +78,16 @@ impl Io for WebPictureIo {
             let got = crate::chat::read(&read.url).await;
             let bytes = got.as_ref().map_or(0, Vec::len);
             let answer = got.map(|b| String::from_utf8_lossy(&b).into_owned());
-            web_sys::console::info_1(&ddi_chat::global::answer_line(&read, &answer).into());
+            ddi_log::debug!(
+                target: "ddi::chat",
+                provider = ddi_chat::global::provider_name(read.provider),
+                via = ?read.via,
+                answer = %answer.as_ref().map_or_else(
+                    |e| ddi_session::said::js_error(e),
+                    |t| format!("{} bytes", t.len())
+                ),
+                "picture emotes: a global set read"
+            );
             back(Back::Set {
                 provider: read.provider,
                 via: read.via,
@@ -93,7 +102,14 @@ impl Io for WebPictureIo {
         wasm_bindgen_futures::spawn_local(async move {
             let (decoded, bytes) = crate::chat::decode_counted(&fetch.url).await;
             let decoded = decoded
-                .map_err(|e| web_sys::console::warn_1(&format!("picture emote {}: {e}", fetch.url).into()))
+                .map_err(|e| {
+                    ddi_log::warn!(
+                        target: "ddi::chat",
+                        via = ?fetch.via,
+                        error = %ddi_session::said::js_error(&e.to_string()),
+                        "picture emotes: an emote was not fetched"
+                    );
+                })
                 .ok();
             back(Back::Image { fetch, decoded, bytes });
         });

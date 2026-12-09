@@ -313,7 +313,12 @@ pub(crate) fn fetch(f: &Fetch) -> bool {
         let decoded = match decode(&f.url).await {
             Ok(d) => Some(d),
             Err(e) => {
-                web_sys::console::warn_1(&format!("chat emote {}: {e}", f.url).into());
+                ddi_log::warn!(
+                    target: "ddi::chat",
+                    via = ?f.via,
+                    error = %ddi_session::said::js_error(&e),
+                    "an emote was not fetched"
+                );
                 None
             }
         };
@@ -339,10 +344,10 @@ pub(crate) async fn decode_counted(url: &str) -> (Result<Decoded, String>, usize
         Err(e) => return (Err(e), 0),
     };
     let n = bytes.len();
-    (decode_bytes(url, bytes).await, n)
+    (decode_bytes(bytes).await, n)
 }
 
-async fn decode_bytes(url: &str, bytes: Vec<u8>) -> Result<Decoded, String> {
+async fn decode_bytes(bytes: Vec<u8>) -> Result<Decoded, String> {
     let buffer = Uint8Array::from(&bytes[..]).buffer();
     let probe = anim::probe(&bytes).map_err(|e| e.to_string())?;
     let size = decode_size(probe.size);
@@ -350,7 +355,11 @@ async fn decode_bytes(url: &str, bytes: Vec<u8>) -> Result<Decoded, String> {
         match animation(&buffer, probe.format, &kept, size).await {
             Ok(Some(d)) => return Ok(d),
             Ok(None) => {}
-            Err(e) => web_sys::console::warn_1(&format!("chat emote {url}: {e}; its first frame").into()),
+            Err(e) => ddi_log::debug!(
+                target: "ddi::chat",
+                error = %ddi_session::said::js_error(&e),
+                "an emote's animation not decoded: its first frame"
+            ),
         }
     }
     let parts = js_sys::Array::of1(&buffer);

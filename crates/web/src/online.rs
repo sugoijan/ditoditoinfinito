@@ -576,8 +576,12 @@ pub(crate) async fn send(request: &ApiRequest) -> ApiResponse {
             session: None,
         },
         Err(e) => {
-            web_sys::console::warn_1(
-                &format!("online: {} {}: {e}", request.method.as_str(), request.path).into(),
+            ddi_log::warn!(
+                target: "ddi::online",
+                method = request.method.as_str(),
+                path = %ddi_session::said::api_path(&request.path),
+                error = %ddi_session::said::js_error(&e.to_string()),
+                "the server was not reached"
             );
             ApiResponse::unreachable()
         }

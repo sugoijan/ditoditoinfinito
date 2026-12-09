@@ -151,7 +151,11 @@ pub(crate) fn forget_store(store: &str) {
                 }])
                 .await
         {
-            web_sys::console::warn_1(&format!("room: deleting the room's songs: {e}").into());
+            ddi_log::warn!(
+                target: "ddi::room",
+                error = %ddi_session::said::js_error(&e),
+                "the room's songs were not deleted"
+            );
         }
         publish_stored();
     });
@@ -217,11 +221,11 @@ pub(crate) fn sweep(keep: Option<String>) {
         if !gone.is_empty() {
             let n = gone.len();
             match db.write(gone).await {
-                Ok(()) => web_sys::console::log_1(
-                    &format!("room: songs of {n} room(s) left before deleted").into(),
-                ),
-                Err(e) => web_sys::console::warn_1(
-                    &format!("room: deleting songs of rooms left before: {e}").into(),
+                Ok(()) => ddi_log::info!(target: "ddi::room", rooms = n, "songs of rooms left before deleted"),
+                Err(e) => ddi_log::warn!(
+                    target: "ddi::room",
+                    error = %ddi_session::said::js_error(&e),
+                    "songs of rooms left before were not deleted"
                 ),
             }
         }
@@ -311,7 +315,11 @@ async fn put(
         if e.contains("ran out of storage") || e.contains("Quota") {
             PreloadProblem::Quota
         } else {
-            web_sys::console::warn_1(&format!("room: keeping a room's song: {e}").into());
+            ddi_log::warn!(
+                target: "ddi::room",
+                error = %ddi_session::said::js_error(&e),
+                "a room's song was not kept"
+            );
             PreloadProblem::Download
         }
     })?;
@@ -340,15 +348,11 @@ async fn share_in(
     share: &str,
 ) -> Result<std::rc::Rc<crate::share::Share>, PreloadProblem> {
     if has(store, share, SHARE_JSON) {
-        return crate::share::load(share).await.map_err(|e| {
-            web_sys::console::warn_1(&format!("room: reading share {share}: {e}").into());
-            PreloadProblem::Download
-        });
+        return crate::share::load(share).await.map_err(|e| share_unread(&e));
     }
-    let (loaded, text) = crate::share::load_text(share).await.map_err(|e| {
-        web_sys::console::warn_1(&format!("room: reading share {share}: {e}").into());
-        PreloadProblem::Download
-    })?;
+    let (loaded, text) = crate::share::load_text(share)
+        .await
+        .map_err(|e| share_unread(&e))?;
     let db = Db::open().await.map_err(|_| PreloadProblem::Download)?;
     let size = text.len() as u64;
     put(&db, store, share, SHARE_JSON, text.into(), size).await?;
@@ -435,8 +439,14 @@ async fn fetch_blob_stopping(
     progress: &dyn Fn(f64),
     stop: &Stop,
 ) -> Result<Blob, PreloadProblem> {
+    // Neither the address nor the file: a share's id and a song's file
+    // are in it (round LG2).
     let fail = |e: String| {
-        web_sys::console::warn_1(&format!("room: downloading {url}: {e}").into());
+        ddi_log::warn!(
+            target: "ddi::room",
+            error = %ddi_session::said::js_error(&e),
+            "a room's song file was not downloaded"
+        );
         PreloadProblem::Download
     };
     let window = web_sys::window().ok_or(PreloadProblem::Download)?;
@@ -540,4 +550,15 @@ async fn stored_bytes() -> (usize, u64) {
         .unwrap_or_default();
     let sizes = sizes_of(&db, &keys).await;
     (keys.len(), sizes.values().sum())
+}
+
+/// A room's share that was not read, said by its kind
+/// (`ddi_session::said::share_error`: never its id, a title or a path).
+fn share_unread(e: &ddi_library::share::ShareError) -> PreloadProblem {
+    ddi_log::warn!(
+        target: "ddi::room",
+        error = %ddi_session::said::share_error(e),
+        "a room's share was not read"
+    );
+    PreloadProblem::Download
 }

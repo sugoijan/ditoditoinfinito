@@ -789,9 +789,7 @@ pub(crate) fn prepare_for(room: SharedRoom, job: LoadJob) {
         return;
     }
     wasm_bindgen_futures::spawn_local(async move {
-        let warn = |e: &str| {
-            web_sys::console::warn_1(&format!("room: stage song {}: {e}", job.song).into())
-        };
+        let warn = |e: &str| stage_song_unready(&job, e);
         if job.share.is_some() {
             // How far its music is, told the room as it comes.
             let progress = |done: f64, total: f64| {
@@ -806,7 +804,7 @@ pub(crate) fn prepare_for(room: SharedRoom, job: LoadJob) {
         let result = match crate::songs::load_chart(&job.song).await {
             Ok(song) => prepare_stage(&job, &song, &mut |e| warn(e)).map(|p| p.live),
             Err(e) => {
-                warn(&format!("unreadable: {e:?}"));
+                warn(&format!("unreadable: {}", e.said()));
                 Err(LoadProblem::Unreadable)
             }
         };
@@ -852,8 +850,7 @@ async fn read_shared(
     job: &LoadJob,
     progress: &dyn Fn(f64, f64),
 ) -> Result<SharedFound, LoadProblem> {
-    let warn =
-        |e: &str| web_sys::console::warn_1(&format!("room: stage song {}: {e}", job.song).into());
+    let warn = |e: &str| stage_song_unready(job, e);
     let share = job.share.as_deref().ok_or(LoadProblem::Download)?;
     // A member's stage song (stage 2): into the room's area first, so
     // that what follows is read on this device and the song is here for
@@ -870,11 +867,11 @@ async fn read_shared(
         }
     }
     let loaded = crate::share::load(share).await.map_err(|e| {
-        warn(&e.to_string());
+        warn(&ddi_session::said::share_error(&e));
         LoadProblem::Download
     })?;
     let song = crate::songs::load_chart(&job.song).await.map_err(|e| {
-        warn(&format!("{e:?}"));
+        warn(&e.said());
         match e {
             crate::songs::LoadError::Failed(f) => ddi_ui::state::room::limits::load_problem_of(&f),
             _ => LoadProblem::Unreadable,
@@ -969,11 +966,21 @@ pub(crate) fn upload(room: SharedRoom, job: UploadJob) {
         };
         let result = crate::share::upload_room(&job.song.id, &job.grant, &progress).await;
         if let Err(e) = &result {
-            let what = match job.entry {
-                Some(song) => format!("the room's song {song}"),
-                None => format!("stage {}", job.stage),
-            };
-            web_sys::console::warn_1(&format!("room: sharing {what}: {e}").into());
+            let error = ddi_session::said::share_error(e);
+            match job.entry {
+                Some(song) => ddi_log::warn!(
+                    target: "ddi::room",
+                    song = %song,
+                    error = %error,
+                    "the room's song was not shared"
+                ),
+                None => ddi_log::warn!(
+                    target: "ddi::room",
+                    stage = %job.stage,
+                    error = %error,
+                    "the stage's song was not shared"
+                ),
+            }
         }
         match job.entry {
             Some(song) => room.borrow_mut().song_upload_finished(song, result),
@@ -1159,7 +1166,7 @@ pub(crate) fn report(
     let room = handed.map_or_else(playing_room, |p| p.room);
     let reported = ddi_session::battle::report_outcome(&mut room.borrow_mut(), outcome);
     if let Err(why) = reported.taken {
-        web_sys::console::warn_1(&format!("room: the stage's outcome was refused: {why:?}").into());
+        ddi_log::warn!(target: "ddi::room", why = ?why, "the stage's outcome was refused");
     }
     reported.ending
 }
@@ -1177,11 +1184,26 @@ pub(crate) fn leave_prompt(order: &StageOrder, song: Option<&ddi_chart::Song>) {
     PLAYING.with(|p| p.borrow_mut().take());
     match left {
         LeftPrompt::Forfeited(Err(why)) => {
-            web_sys::console::warn_1(&format!("room: the forfeit was refused: {why:?}").into())
+            ddi_log::warn!(target: "ddi::room", why = ?why, "the forfeit was refused")
         }
-        LeftPrompt::Lost(Some(e)) => {
-            web_sys::console::warn_1(&format!("room: stage {}: {e}", order.number).into())
-        }
+        LeftPrompt::Lost(Some(e)) => ddi_log::warn!(
+            target: "ddi::room",
+            stage = order.number,
+            error = %e,
+            "the stage's prompt was left"
+        ),
         _ => {}
     }
+}
+
+/// A stage's song not prepared: the song by its library id or the room's
+/// key, why in words already said by kind (`LoadError::said`,
+/// `ddi_session::said`), the system's by their errors' names.
+fn stage_song_unready(job: &LoadJob, e: &str) {
+    ddi_log::warn!(
+        target: "ddi::room",
+        song = %job.song,
+        error = %ddi_session::said::js_error(e),
+        "the stage's song was not prepared"
+    );
 }
