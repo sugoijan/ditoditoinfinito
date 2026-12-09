@@ -1030,7 +1030,18 @@ fn a_fifth_operation_at_once_is_busy_and_shutting_down_is_bounded() {
 
 #[test]
 fn a_plugin_stopped_as_it_starts_is_no_strike() {
-    let mut r = plain("stop-early", &[]);
+    // No bound is under test here: each is one no machine's slowness
+    // reaches. With `timeouts()`'s second to stop in, a process slow to
+    // start (a loaded runner: Linux, 2026-11-29) was killed as timed out,
+    // a strike.
+    let t = Timeouts {
+        hello: LONG,
+        silence: LONG,
+        search: LONG,
+        stop: LONG,
+        ..timeouts()
+    };
+    let mut r = rig("stop-early", &[], &["example"], StoreLimits::default(), t);
     let h = &mut r.host;
     assert!(h.start("example"));
     h.stop("example");
