@@ -263,6 +263,50 @@ fn remember_rating(c: &ddi_library::manifest::ChartInfo) {
     }
 }
 
+/// The library's songs as the play history screen names its plays
+/// (`super::history::list`): each with every chart (a version the options
+/// hide too), its pack and banner, and the rules each chart is played by
+/// now as a best's key, as song select keeps its bests.
+pub fn history_songs(
+    songs: &[Listed<'_>],
+    settings: &Settings,
+) -> Vec<super::history::list::KnownSong> {
+    let mut keys = BestKeys::new();
+    songs
+        .iter()
+        .map(|s| {
+            let entry = s.entry;
+            let danoni = entry.is_danoni_work();
+            let ffr = ddi_library::ffr::is_level_chart(&entry.chart);
+            let rulesets = entry
+                .charts
+                .iter()
+                .map(|c| {
+                    let pump = ddi_chart::simplify::pump_game(&c.layout, c.derivation.as_ref());
+                    keys.entry((c.layout.as_str(), pump, danoni, ffr, c.excessive))
+                        .or_insert_with(|| {
+                            settings.best_key_for(
+                                &c.layout,
+                                c.derivation.as_ref(),
+                                danoni,
+                                ffr,
+                                c.excessive,
+                            )
+                        })
+                        .clone()
+                })
+                .collect();
+            let mut listed = plain_song_entry(entry);
+            listed.pack = s.pack.clone();
+            listed.banner = s.banner.clone();
+            super::history::list::KnownSong {
+                entry: listed,
+                rulesets,
+            }
+        })
+        .collect()
+}
+
 /// A song's entry as listed with nothing of the player's (no pack, no
 /// bests, every chart): an online room's shared song, read from its share
 /// (`crate::state::room::picked_of`).

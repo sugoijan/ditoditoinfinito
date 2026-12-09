@@ -533,7 +533,7 @@ pub fn local_time(ms: f64, tz_minutes: i32) -> String {
 }
 
 /// A ruleset's name as the plays list shows it.
-fn ruleset_name(key: &RulesetKey) -> String {
+pub(super) fn ruleset_name(key: &RulesetKey) -> String {
     match key.id.as_str() {
         "ddi" => "DDI".into(),
         "itg" => "ITG".into(),

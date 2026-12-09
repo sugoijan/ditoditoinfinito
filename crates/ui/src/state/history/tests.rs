@@ -400,7 +400,7 @@ fn a_chart_is_found_by_its_content() {
     assert!(rework(&entry, &changed, &Ask::default()).is_err());
 }
 
-fn summary(rules: &RulesetKey, time: f64, score: f64, lamp: Lamp) -> PlaySummary {
+pub(super) fn summary(rules: &RulesetKey, time: f64, score: f64, lamp: Lamp) -> PlaySummary {
     let song = song();
     let (_, results) = play(&song, 0, rules, Some(0.0));
     let mut worked = Worked::from_results(&results);
@@ -1670,7 +1670,8 @@ fn before_combo(s: &PlaySummary) -> String {
     w["judge_version"] = 4.into();
     let ddi = w["score"]["ddi"].as_object_mut().unwrap();
     ddi.remove("combo");
-    let score = ddi["score"].as_i64().unwrap() - s.worked.as_ref().unwrap().score.ddi.unwrap().combo;
+    let score =
+        ddi["score"].as_i64().unwrap() - s.worked.as_ref().unwrap().score.ddi.unwrap().combo;
     ddi.insert("score".into(), score.into());
     v.to_string()
 }
@@ -1686,7 +1687,10 @@ fn a_ddi_play_kept_before_the_combo_part_is_judged_again_with_it() {
     let store = Rc::new(MemoryPlayStore::default());
     let plays = Plays::new(store.clone());
     plays.load(|r| r.unwrap());
-    for (i, (bias, auto)) in [(0.0, false), (0.03, false), (0.0, true)].into_iter().enumerate() {
+    for (i, (bias, auto)) in [(0.0, false), (0.03, false), (0.0, true)]
+        .into_iter()
+        .enumerate()
+    {
         let (log, results) = play(&song, 0, &ddi_key(), Some(bias));
         let rec = record(&song, 0, &ddi_key(), i as f64, auto);
         plays
@@ -1694,7 +1698,15 @@ fn a_ddi_play_kept_before_the_combo_part_is_judged_again_with_it() {
             .unwrap();
     }
     let fresh: Vec<Worked> = (0..3)
-        .map(|i| plays.history().get(&play_id(i as f64, 0)).unwrap().worked.clone().unwrap())
+        .map(|i| {
+            plays
+                .history()
+                .get(&play_id(i as f64, 0))
+                .unwrap()
+                .worked
+                .clone()
+                .unwrap()
+        })
         .collect();
     // Eight notes in one run: 6 × (1 + … + 8).
     let ddi = fresh[0].score.ddi.unwrap();
@@ -1712,7 +1724,13 @@ fn a_ddi_play_kept_before_the_combo_part_is_judged_again_with_it() {
     let plays = Plays::new(store.clone());
     plays.load(|r| r.unwrap());
     let digest = song.chart_digest(0);
-    let old = plays.history().get(&play_id(0.0, 0)).unwrap().worked.clone().unwrap();
+    let old = plays
+        .history()
+        .get(&play_id(0.0, 0))
+        .unwrap()
+        .worked
+        .clone()
+        .unwrap();
     assert!(old.is_stale());
     assert_eq!(old.score.ddi.unwrap().combo, 0);
     assert_eq!(old.score.ddi.unwrap().score, ddi.score - 216);
@@ -1724,7 +1742,15 @@ fn a_ddi_play_kept_before_the_combo_part_is_judged_again_with_it() {
     let (n, done) = answered();
     plays.rework_song("s1", song.clone(), 10, done);
     assert_eq!(n.borrow_mut().take().unwrap().unwrap(), 3);
-    let now = |i: usize| plays.history().get(&play_id(i as f64, 0)).unwrap().worked.clone().unwrap();
+    let now = |i: usize| {
+        plays
+            .history()
+            .get(&play_id(i as f64, 0))
+            .unwrap()
+            .worked
+            .clone()
+            .unwrap()
+    };
     assert_eq!(now(0), fresh[0]);
     assert_eq!(now(1), fresh[1]);
     assert!(now(1).score.ddi.unwrap().combo > 0);
@@ -1733,7 +1759,10 @@ fn a_ddi_play_kept_before_the_combo_part_is_judged_again_with_it() {
     assert_eq!(now(2).grade, "Absolute Bot");
     let b = plays.history().best(digest, &ddi_key(), false).unwrap();
     assert!(!b.pending);
-    assert_eq!((b.score.ddi.unwrap().score, b.grade.as_str()), (ddi.score, "Absolute Dito"));
+    assert_eq!(
+        (b.score.ddi.unwrap().score, b.grade.as_str()),
+        (ddi.score, "Absolute Dito")
+    );
 }
 
 /// The play history's export both ways across the combo part: a DDI play
@@ -1748,7 +1777,8 @@ fn a_ddi_export_from_before_or_after_the_combo_part_imports() {
     let (log, results) = play(&song, 0, &ddi_key(), Some(0.01));
     let rec = record(&song, 0, &ddi_key(), 9.0, false);
     let id = play_id(9.0, 0);
-    a.record(id.clone(), &rec, &log, &results, |r| r.unwrap()).unwrap();
+    a.record(id.clone(), &rec, &log, &results, |r| r.unwrap())
+        .unwrap();
     let now = a.history().get(&id).unwrap().clone();
     assert!(now.worked.as_ref().unwrap().score.ddi.unwrap().combo > 0);
     let (entries, done) = answered();
@@ -1808,7 +1838,9 @@ fn a_ddi_play_kept_before_the_new_percent_is_judged_again_with_it() {
     let (log, results) = play(&song, 0, &ddi_key(), Some(0.03));
     let rec = record(&song, 0, &ddi_key(), 3.0, false);
     let id = play_id(3.0, 0);
-    plays.record(id.clone(), &rec, &log, &results, |r| r.unwrap()).unwrap();
+    plays
+        .record(id.clone(), &rec, &log, &results, |r| r.unwrap())
+        .unwrap();
     let fresh = plays.history().get(&id).unwrap().clone();
     let w = fresh.worked.clone().unwrap();
     let d = w.score.ddi.unwrap();
@@ -1824,7 +1856,11 @@ fn a_ddi_play_kept_before_the_new_percent_is_judged_again_with_it() {
     again.load(|r| r.unwrap());
     let kept = again.history().get(&id).unwrap().worked.clone().unwrap();
     assert!(kept.is_stale());
-    assert_eq!(kept.score.ddi.unwrap().percent, d.accuracy, "kept before: the accuracy");
+    assert_eq!(
+        kept.score.ddi.unwrap().percent,
+        d.accuracy,
+        "kept before: the accuracy"
+    );
     let (n, done) = answered();
     again.rework_song("s1", song.clone(), 10, done);
     assert_eq!(n.borrow_mut().take().unwrap().unwrap(), 1);
@@ -1843,7 +1879,15 @@ fn a_ddi_play_kept_before_the_new_percent_is_judged_again_with_it() {
     let (r, done) = answered();
     b.import(reader.take(), done);
     assert_eq!(r.take().unwrap().unwrap().0, 1);
-    assert!(b.history().get(&id).unwrap().worked.as_ref().unwrap().is_stale());
+    assert!(
+        b.history()
+            .get(&id)
+            .unwrap()
+            .worked
+            .as_ref()
+            .unwrap()
+            .is_stale()
+    );
     let (n, done) = answered();
     b.rework_song("s1", song.clone(), 10, done);
     assert_eq!(n.borrow_mut().take().unwrap().unwrap(), 1);

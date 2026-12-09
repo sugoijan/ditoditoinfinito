@@ -1,0 +1,433 @@
+//! The play history screen's list (round HS, `docs/plans/play-history.md`,
+//! "The history screen"): every kept play across every song, newest
+//! first, a heading for each local day; each row's facts as values the
+//! screen words ([`Row`]), built only for the rows shown ([`PlayList::row`]).
+//!
+//! Made from the summaries ([`History`]), the library's songs as song
+//! select knows them ([`KnownSong`], `crate::state::select_view::history_songs`)
+//! and the player's settings (the Score display, the rules each chart is
+//! played by now). Pure: the shells hand it what they have.
+//!
+//! A play whose song is gone shows only what is still known (where its
+//! song came from, when a source found it: [`super::PlayOrigin`]), never
+//! an invented title, and only the actions it still has ([`Actions`]).
+//! The filters ([`Filters`]) are plain values the screen keeps for the
+//! session, never in the stored settings.
+
+use std::collections::HashMap;
+
+use ddi_chart::ChartDigest;
+use ddi_engine::rules::RulesetKey;
+
+use super::{BestKey, Ending, History, PlayOrigin, Worked, list_grade, score_text_as};
+use crate::screens::data::{ChartEntry, Difficulty, SongEntry};
+
+/// A song of the library as the list names it: song select's entry
+/// (every chart, generated versions too, whatever the options show) and
+/// the rules each of its charts is played by now, as a best's key
+/// ([`RulesetKey::best_key`]), `rulesets[i]` for `entry.charts[i]`.
+#[derive(Clone, Debug, PartialEq)]
+pub struct KnownSong {
+    pub entry: SongEntry,
+    pub rulesets: Vec<RulesetKey>,
+}
+
+/// What the list shows: the search (folded as song select folds it, over
+/// a song's title and artist) and three switches.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Filters {
+    pub search: String,
+    /// Only plays judged under the rules their chart is played by now.
+    pub this_ruleset: bool,
+    /// Only a chart's best play under each ruleset.
+    pub bests: bool,
+    /// No quit and no autoplayed play.
+    pub hide_quits: bool,
+}
+
+impl Filters {
+    /// Whether anything is filtered out.
+    pub fn any(&self) -> bool {
+        !self.search.trim().is_empty() || self.this_ruleset || self.bests || self.hide_quits
+    }
+}
+
+/// A line of the list: a day's heading (days since the Unix epoch in the
+/// player's time) or a play (its place in [`PlayList`]).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Item {
+    Day(i64),
+    Play(usize),
+}
+
+/// What can be done from a row.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Actions {
+    /// Its results, and its replay: the chart is in the library.
+    pub results: bool,
+    pub watch: bool,
+    /// Song select on its song and chart.
+    pub go_to_song: bool,
+    /// Its song fetched again from where it was found (desktop's song
+    /// sources; the shell says whether that source is on).
+    pub play: bool,
+    /// Forgotten (always).
+    pub remove: bool,
+}
+
+/// Where a song that is not in the library came from, and whether its
+/// source can be asked for it now (the shell's to say: desktop's song
+/// sources; the web has none).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Found {
+    /// Its source is on: Play fetches it again.
+    Ready,
+    /// Its source is installed but off (This computer switched off).
+    SourceOff,
+    /// Its plugin is not installed any more.
+    NotInstalled,
+}
+
+/// A row's chart, as song select names it.
+#[derive(Clone, Debug, PartialEq)]
+pub struct RowChart {
+    /// Its style's id and name as its song gives it (data where no message
+    /// names it: `crate::screens::data::style_name`).
+    pub style: String,
+    pub style_own: String,
+    pub difficulty: Difficulty,
+    pub meter: u32,
+    /// Song select's entry, where the library has the chart: its name,
+    /// its meter as shown, its version's mark.
+    pub entry: Option<ChartEntry>,
+}
+
+/// A row's facts, as values.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Row {
+    pub id: String,
+    /// When, in the player's time ("14:03"; the day is its heading's).
+    pub time: String,
+    /// The song's title and artist: the library's, else where it was
+    /// found's ([`Row::origin`]); `None` when nothing knows them.
+    pub title: Option<String>,
+    pub artist: Option<String>,
+    /// Its banner, a texture source (the library's song alone).
+    pub banner: Option<String>,
+    /// Its chart, where the library or its origin names it.
+    pub chart: Option<RowChart>,
+    /// As the player's Score display shows it ("96.77%", "7,012,345"),
+    /// "…" while it waits to be worked out.
+    pub score: String,
+    /// As the lists write it ("AD", "S", "QUIT").
+    pub grade: String,
+    /// The lamp's name and short text (`super::Lamp::names`).
+    pub lamp: &'static str,
+    pub lamp_text: &'static str,
+    /// The rules it was judged by, only where they are not those its
+    /// chart is played by now.
+    pub ruleset: Option<String>,
+    pub autoplay: bool,
+    pub quit: bool,
+    /// Judged again under rules other than those it was played by.
+    pub rejudged: bool,
+    /// Its chart's best under its rules.
+    pub best: bool,
+    /// Waits to be worked out again.
+    pub pending: bool,
+    /// Where its song came from, when it is not in the library: the
+    /// source's id and whether it can be asked now.
+    pub origin: Option<(PlayOrigin, Option<Found>)>,
+    /// Song select's song and chart for Go to the song.
+    pub song: Option<(String, usize)>,
+    pub actions: Actions,
+}
+
+/// One play, as much as the filters and its row need.
+#[derive(Clone, Debug)]
+struct Play {
+    id: String,
+    time: f64,
+    day: i64,
+    /// The library's song and chart (indexes in [`PlayList::songs`]).
+    song: Option<usize>,
+    chart: Option<usize>,
+    ruleset: RulesetKey,
+    worked: Option<Worked>,
+    rejudged: bool,
+    autoplay: bool,
+    quit: bool,
+    pending: bool,
+    best: bool,
+    /// Judged under the rules its chart is played by now.
+    current: bool,
+    origin: Option<PlayOrigin>,
+}
+
+/// Every kept play, newest first, and the library it is named from.
+#[derive(Clone, Debug, Default)]
+pub struct PlayList {
+    plays: Vec<Play>,
+    songs: Vec<KnownSong>,
+    percent: bool,
+    tz: Vec<(i64, i32)>,
+    /// Each song's search text, folded at the first search.
+    haystacks: Option<Vec<String>>,
+}
+
+/// A play's day and time in the player's time, `tz_minutes` east of UTC.
+fn local_minutes(ms: f64, tz_minutes: i32) -> i64 {
+    (ms / 60_000.0).floor() as i64 + i64::from(tz_minutes)
+}
+
+/// How many plays follow the day's heading at `at` in `items`.
+pub fn day_count(items: &[Item], at: usize) -> usize {
+    items
+        .get(at + 1..)
+        .unwrap_or_default()
+        .iter()
+        .take_while(|i| matches!(i, Item::Play(_)))
+        .count()
+}
+
+/// A day ([`Item::Day`]) as "2026-12-09".
+pub fn day_text(day: i64) -> String {
+    let (y, m, d) = ddi_library::date::civil_from_days(day);
+    format!("{y:04}-{m:02}-{d:02}")
+}
+
+impl PlayList {
+    /// The list of `history`'s plays, named from `songs`; `default_rules`
+    /// the rules a chart the library does not know would be played by
+    /// now (the settings' own, as a best's key); `percent` whether a DDI
+    /// score shows as its percent; `tz` the minutes east of UTC at a time
+    /// (ms since the epoch).
+    pub fn new(
+        history: &History,
+        songs: Vec<KnownSong>,
+        default_rules: &RulesetKey,
+        percent: bool,
+        tz: &dyn Fn(f64) -> i32,
+    ) -> PlayList {
+        let mut by_id: HashMap<&str, usize> = HashMap::with_capacity(songs.len());
+        let mut by_digest: HashMap<ChartDigest, (usize, usize)> = HashMap::new();
+        for (s, song) in songs.iter().enumerate() {
+            by_id.entry(song.entry.id.as_str()).or_insert(s);
+            for (c, chart) in song.entry.charts.iter().enumerate() {
+                if let Some(d) = chart.digest {
+                    by_digest.entry(d).or_insert((s, c));
+                }
+            }
+        }
+        let bests = history.bests();
+        // The time zone's offset asked once an hour of plays, not a play.
+        let mut zones: HashMap<i64, i32> = HashMap::new();
+        let mut plays = Vec::with_capacity(history.len());
+        for (id, s) in history.iter().collect::<Vec<_>>().into_iter().rev() {
+            // Where the record says, else any song with a chart of its
+            // content (a pack imported again has new ids).
+            let at = by_id
+                .get(s.chart.song.as_str())
+                .and_then(|&i| {
+                    let c = songs[i]
+                        .entry
+                        .charts
+                        .iter()
+                        .position(|c| c.digest == Some(s.chart.digest))?;
+                    Some((i, c))
+                })
+                .or_else(|| by_digest.get(&s.chart.digest).copied());
+            let now = at.map_or(default_rules, |(i, c)| &songs[i].rulesets[c]);
+            let (ruleset, worked, rejudged) = s.view(Some(now));
+            let best = s.counts()
+                && worked.is_some_and(|w| {
+                    bests
+                        .get(&BestKey {
+                            digest: s.chart.digest,
+                            ruleset: ruleset.best_key(),
+                            assist: w.assist,
+                        })
+                        .is_some_and(|b| b.score_play == *id)
+                });
+            let hour = (s.time / 3_600_000.0).floor() as i64;
+            let zone = *zones.entry(hour).or_insert_with(|| tz(s.time));
+            plays.push(Play {
+                id: id.clone(),
+                time: s.time,
+                day: local_minutes(s.time, zone).div_euclid(1440),
+                song: at.map(|(i, _)| i),
+                chart: at.map(|(_, c)| c),
+                current: ruleset.best_key() == *now,
+                ruleset: ruleset.clone(),
+                worked: worked.cloned(),
+                rejudged,
+                autoplay: s.autoplay,
+                quit: s.ended == Ending::Quit,
+                pending: s.is_stale(),
+                best,
+                origin: at.is_none().then(|| s.origin.clone()).flatten(),
+            });
+        }
+        let mut tz: Vec<(i64, i32)> = zones.into_iter().collect();
+        tz.sort_unstable();
+        PlayList {
+            plays,
+            songs,
+            percent,
+            tz,
+            haystacks: None,
+        }
+    }
+
+    /// How many plays are kept.
+    pub fn len(&self) -> usize {
+        self.plays.len()
+    }
+
+    pub fn is_empty(&self) -> bool {
+        self.plays.is_empty()
+    }
+
+    /// The play at `i`'s id.
+    pub fn id(&self, i: usize) -> Option<&str> {
+        self.plays.get(i).map(|p| p.id.as_str())
+    }
+
+    /// The place of the play `id`, if kept.
+    pub fn position(&self, id: &str) -> Option<usize> {
+        self.plays.iter().position(|p| p.id == id)
+    }
+
+    /// The lines `filters` leave, newest first, a day's heading before
+    /// its first play; `fold` folds text as the screens' search does.
+    pub fn items(&mut self, filters: &Filters, fold: &dyn Fn(&str) -> String) -> Vec<Item> {
+        let query = (!filters.search.trim().is_empty())
+            .then(|| ddi_library::search::Query::new(&filters.search, &|s: &str| fold(s)));
+        if query.is_some() && self.haystacks.is_none() {
+            let f = |s: &str| fold(s);
+            self.haystacks = Some(
+                self.songs
+                    .iter()
+                    .map(|s| {
+                        let e = &s.entry;
+                        ddi_library::search::haystack(
+                            [e.title.as_str(), e.artist.as_str()],
+                            [e.title_translit.as_str(), e.artist_translit.as_str()],
+                            &f,
+                        )
+                    })
+                    .collect(),
+            );
+        }
+        let mut out = Vec::new();
+        let mut day = None;
+        for (i, p) in self.plays.iter().enumerate() {
+            if filters.this_ruleset && !p.current
+                || filters.bests && !p.best
+                || filters.hide_quits && (p.quit || p.autoplay)
+            {
+                continue;
+            }
+            if let Some(q) = &query {
+                let found = match (p.song, &p.origin, &self.haystacks) {
+                    (Some(s), _, Some(h)) => q.matches(&h[s]),
+                    (None, Some(o), _) => {
+                        let f = |s: &str| fold(s);
+                        q.matches(&ddi_library::search::haystack(
+                            [o.title.as_str(), o.artist.as_str()],
+                            [],
+                            &f,
+                        ))
+                    }
+                    _ => false,
+                };
+                if !found {
+                    continue;
+                }
+            }
+            if day != Some(p.day) {
+                day = Some(p.day);
+                out.push(Item::Day(p.day));
+            }
+            out.push(Item::Play(i));
+        }
+        out
+    }
+
+    /// The row of the play at `i`, `found` saying whether a song's source
+    /// can be asked for it now (`None`: the shell has no sources).
+    pub fn row(&self, i: usize, found: &dyn Fn(&PlayOrigin) -> Option<Found>) -> Option<Row> {
+        let p = self.plays.get(i)?;
+        let song = p.song.map(|s| &self.songs[s]);
+        let chart = song.zip(p.chart).map(|(s, c)| &s.entry.charts[c]);
+        let origin = p.origin.as_ref();
+        let (lamp, lamp_text) = match &p.worked {
+            Some(w) => w.lamp.names(),
+            None => ("None", ""),
+        };
+        let zone = self
+            .tz
+            .binary_search_by_key(&((p.time / 3_600_000.0).floor() as i64), |(h, _)| *h)
+            .map_or(0, |k| self.tz[k].1);
+        let minutes = local_minutes(p.time, zone).rem_euclid(1440);
+        let found = origin.and_then(found);
+        let known = chart.is_some();
+        Some(Row {
+            id: p.id.clone(),
+            time: format!("{:02}:{:02}", minutes / 60, minutes % 60),
+            title: song
+                .map(|s| s.entry.title.clone())
+                .or_else(|| origin.map(|o| o.title.clone())),
+            artist: song
+                .map(|s| s.entry.artist.clone())
+                .or_else(|| origin.map(|o| o.artist.clone())),
+            banner: song.and_then(|s| s.entry.banner.clone()),
+            chart: match (chart, origin) {
+                (Some(c), _) => Some(RowChart {
+                    style: c.style.clone(),
+                    style_own: c.style.clone(),
+                    difficulty: c.difficulty,
+                    meter: c.meter,
+                    entry: Some(c.clone()),
+                }),
+                (None, Some(o)) => Some(RowChart {
+                    style: o.chart.style.clone(),
+                    style_own: o.chart.style.clone(),
+                    difficulty: o.chart.difficulty,
+                    meter: o.chart.meter,
+                    entry: None,
+                }),
+                (None, None) => None,
+            },
+            score: p
+                .worked
+                .as_ref()
+                .map_or("…".into(), |w| score_text_as(&w.score, self.percent)),
+            grade: p
+                .worked
+                .as_ref()
+                .map_or(String::new(), |w| list_grade(&w.grade).to_string()),
+            lamp,
+            lamp_text,
+            ruleset: (!p.current).then(|| super::replay::ruleset_name(&p.ruleset)),
+            autoplay: p.autoplay,
+            quit: p.quit,
+            rejudged: p.rejudged,
+            best: p.best,
+            pending: p.pending,
+            song: song.zip(chart).map(|(s, c)| (s.entry.id.clone(), c.index)),
+            actions: Actions {
+                results: known,
+                watch: known,
+                go_to_song: known,
+                play: !known && found == Some(Found::Ready),
+                remove: true,
+            },
+            origin: origin.map(|o| (o.clone(), found)),
+        })
+    }
+}
+
+#[cfg(test)]
+#[path = "list_tests.rs"]
+mod tests;
