@@ -1128,43 +1128,43 @@ fn lane_card(model: &OptionsModel, layout: &ddi_chart::Layout, lane: usize, caps
 /// The showcase of the notes in `settings`' skin (the Arrows chooser's
 /// tiles, Look's home tile), the field alone, `picture` big, on the
 /// layout the skin is for (a pump layout for the pump skins' row).
-/// Pump arrows' "As above" (round PN): the Arrows skin's own receptors
-/// on its four panels, small, beside the five-panel field it draws turned
-/// for each panel, both the game's renders; a chevron between them.
+/// Pump arrows' "As above" (round PN): the Arrows skin's own four-panel
+/// field playing a phrase, beside the five-panel field it draws turned
+/// for each panel playing the same one (the same rows, the same lanes'
+/// order; no chart maps the one to the other, so the phrase is the
+/// showcase's on both), both the game's renders, a chevron between them.
+/// The split gives both fields lanes of one width, so that the notes stand
+/// level row for row.
 fn borrowed(settings: Settings) -> Picture {
     let [w, h] = ARROWS_PICTURE;
     let pump_w = w * (1.0 - PAIR_GAP - BORROWED_SHARE);
     let Picture::Still(pump) = showcase_in(settings.clone(), true, [pump_w, h]) else {
         unreachable!("a showcase is a still")
     };
-    // The four panels: their receptors alone, as wide as a lane of the
-    // field beside, level with its row.
     let mut dance = settings;
     dance.style = "dance-single".into();
     dance.reverse = false;
     plain_notes(&mut dance);
-    let mut receptors = showcase(4, [w * BORROWED_SHARE, h]);
-    receptors.notes.clear();
-    receptors.period = None;
-    if let Some(p) = pump.subject.phrase() {
-        receptors.receptors = p.receptors;
-    }
-    let receptors = StillPicture::phrase_part(dance, receptors);
-    let at = pump.subject.phrase().map_or(0.1, |p| p.receptors);
-    let over: super::chooser::DrawFn = Rc::new(move |env, [pw, ph], _cx| {
-        // The chevron in the gap, at the receptors' row.
-        let x = -pw / 2.0 + pw * (BORROWED_SHARE + PAIR_GAP / 2.0);
-        let y = -ph / 2.0 + ph * at + pw * 0.04;
-        let s = pw * PAIR_GAP * 0.22;
+    // The same phrase, a lane a quarter of the narrower part: as wide as
+    // a fifth of the wider one.
+    let mut four = pump.subject.phrase().cloned().unwrap_or_else(|| showcase(4, [w * BORROWED_SHARE, h]));
+    four.lane = 0.25;
+    let four = StillPicture::phrase_part(dance, four);
+    let over: super::chooser::DrawFn = Rc::new(move |env, [pw, _], _cx| {
+        // The chevron across the gap, at the picture's middle.
+        let gap = pw * PAIR_GAP;
+        let x = -pw / 2.0 + pw * BORROWED_SHARE + gap / 2.0;
+        let half = gap * 0.42;
         let color = env.color("Secondary");
-        let c = vec![super::options_cards_art::arrow("Turned", [x - s, y], [x + s, y], (s * 0.35).max(1.5), color)];
+        let c = vec![super::options_cards_art::arrow("Turned", [x - half, 0.0], [x + half, 0.0], gap * 0.24, color)];
         super::frame("Borrowed", c)
     });
-    StillPicture::pair_sharing(receptors, *pump, BORROWED_SHARE, Some(over))
+    StillPicture::pair_sharing(four, *pump, BORROWED_SHARE, Some(over))
 }
 
-/// The four receptors' share of "As above"'s width.
-const BORROWED_SHARE: f32 = 0.3;
+/// The four-panel field's share of "As above"'s width: its lanes as wide
+/// as the five-panel field's beside it (4 / 9 of what the gap leaves).
+const BORROWED_SHARE: f32 = 4.0 * (1.0 - PAIR_GAP) / 9.0;
 
 pub(super) fn showcase_in(mut settings: Settings, pump: bool, picture: [f32; 2]) -> Picture {
     if pump {

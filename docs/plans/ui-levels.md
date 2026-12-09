@@ -5517,9 +5517,13 @@ of four plain takes and one marked Profanity, made-up words.
 
 **Pump arrows** (`pump_noteskin`): "As above" says which skin draws
 the pump charts, "Pump charts use <the Arrows skin>, turned for each
-panel", and shows it with the game's renders: that skin's own four
-receptors, small, beside the five-panel field it draws, a chevron
-between them (`options_choosers::borrowed`, a pair of unequal parts,
+panel", and shows it with the game's renders: that skin's own
+four-panel field playing the showcase's phrase beside the five-panel
+field it draws turned for each panel playing the same one, their lanes
+one width so the notes stand level row for row (the split 4/9 of what
+the gap leaves, `BORROWED_SHARE`; until PN's follow-up its four
+receptors alone, small), a chevron across the gap at the picture's
+middle (`options_choosers::borrowed`, a pair of unequal parts,
 `StillPicture::pair_sharing`: the beside part asked at its own width,
 which the shell composes, `ddi_shell::stills::job_of`). A pump skin's
 tile says it has its own art for each panel and where it came from

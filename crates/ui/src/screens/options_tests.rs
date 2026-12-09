@@ -2652,15 +2652,32 @@ fn pump_arrows_open_a_chooser_of_the_pump_skins_on_a_pump_layout() {
             let Picture::Still(still) = &t.picture else {
                 panic!("a still");
             };
-            // "As above": the Arrows skin's four receptors, small, beside
-            // its five-panel field (round PN).
+            // "As above" (round PN, its follow-up): the Arrows skin's own
+            // four-panel field playing the phrase the five-panel field
+            // beside plays, a lane as wide as one of that field's and
+            // every note at the same height.
             let still = match &still.beside {
                 Some(pump) => {
                     let s = &still.settings;
                     assert_eq!((s.style.as_str(), s.play_skin(&s.style)), ("dance-single", "bundled:dance/Delta".to_string()));
-                    let receptors = still.subject.phrase().expect("a phrase");
-                    assert!(receptors.notes.is_empty(), "its receptors alone");
-                    assert!(still.share < 0.44, "{}", still.share);
+                    let four = still.subject.phrase().expect("a phrase");
+                    let five = pump.subject.phrase().expect("a phrase");
+                    let notes = |p: &ddi_engine::demo::Phrase| -> Vec<(i64, u8, bool)> {
+                        p.notes.iter().map(|n| (n.tick, n.lane, n.mine)).collect()
+                    };
+                    assert!(!four.notes.is_empty(), "a whole field, not its receptors alone");
+                    assert_eq!(notes(four), notes(five));
+                    assert!(four.notes.iter().all(|n| n.lane < 4));
+                    let w = super::options_choosers::ARROWS_PICTURE[0];
+                    let gap = w * super::chooser::PAIR_GAP;
+                    let arrow_four = still.share * w * four.lane;
+                    let arrow_five = (w - gap - still.share * w) * five.lane;
+                    assert!((arrow_four - arrow_five).abs() < 0.5, "{arrow_four} {arrow_five}");
+                    assert_eq!(four.receptors, five.receptors);
+                    for n in &five.notes {
+                        let y = |p: &ddi_engine::demo::Phrase, arrow: f32| p.arrows(n.tick) * arrow;
+                        assert!((y(four, arrow_four) - y(five, arrow_five)).abs() < 0.5, "{n:?}");
+                    }
                     pump
                 }
                 None => still,
