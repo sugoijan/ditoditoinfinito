@@ -5660,7 +5660,11 @@ home, a section and a chooser show their pictures as they open.
   the stills' own work only while nothing asked for on screen waits,
   and back to the list as soon as a screen asks for something or the
   gates close; what it drew is kept and given to nobody until asked,
-  then at once. Past the budget (above), the drawn ahead not shown go
+  then at once: in the frame that asks, before the screen's first
+  frame is laid out (`Stills::give_kept`, each shell after the requests
+  are run, the screen updated once more), so that the home, a section's
+  cards and a chooser's tiles kept show on the first frame a person
+  sees of them. Past the budget (above), the drawn ahead not shown go
   first, the last drawn first, and drawing ahead stops there rather
   than draw what it would let go.
 - *A share of the frame* (`stills::AHEAD_SHARE`, 4 ms): a credit each
@@ -5716,7 +5720,7 @@ stops; a still it may not draw passed over),
 `drawing_ahead_waits_a_second_after_any_input`, desktop's
 `stills_ahead_offscreen` (through the real shell: nothing under the
 loader; after the start menu idles, the home's stills, the section's
-cards and the focused card's chooser shown the frame after they are
-asked for; nothing during a play's prompt, play and results nor for a
+cards and the focused card's chooser shown on the first frame each is
+drawn; nothing during a play's prompt, play and results nor for a
 second after a key; nothing with the switch Off; one skin held at a
 time; `DDI_AHEAD_TABLE=1` prints the idle seconds).

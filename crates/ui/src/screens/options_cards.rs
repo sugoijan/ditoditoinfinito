@@ -1467,6 +1467,7 @@ impl OptionsScreen {
                 .collect(),
             stills: asked.len(),
             drawn: asked.iter().filter(|s| drawn.contains(**s)).count(),
+            shown: asked.iter().filter(|s| self.pics.shown.contains(**s)).count(),
             open_band: self
                 .upright()
                 .then(|| {

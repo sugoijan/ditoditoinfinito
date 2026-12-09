@@ -904,6 +904,7 @@ impl OptionsScreen {
             let drawn = self.pics.asked.drawn.borrow();
             let asked = &self.pics.asked.stills;
             st.home_stills = [asked.len(), asked.iter().filter(|s| drawn.contains(&s.source)).count()];
+            st.home_shown = asked.iter().filter(|s| self.pics.shown.contains(&s.source)).count();
         }
         st.found = match &self.home.index {
             Some(index) if !self.home.query.trim().is_empty() => self

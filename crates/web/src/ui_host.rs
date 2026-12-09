@@ -2041,6 +2041,15 @@ impl Host {
         }
         let frame_requests = self.ui.take_requests();
         self.run(frame_requests);
+        // The stills asked for this frame that are kept already given the
+        // painter before the frame is laid out, the screens updated again
+        // (no time passed) to show them: a screen shows what is kept on
+        // the first frame it is drawn (round PL follow-up).
+        if crate::chooser_stills::give_kept(&gfx, &self.stills_wanted) {
+            self.ui.update(0.0);
+            let r = self.ui.take_requests();
+            self.run(r);
+        }
         self.sync_history();
         self.navigate_now();
 
@@ -2879,6 +2888,7 @@ fn publish_now(h: &Host) {
                 set(&v, "pictures", strings(&c.pictures));
                 set(&v, "stills", (c.stills as u32).into());
                 set(&v, "drawn", (c.drawn as u32).into());
+                set(&v, "shown", (c.shown as u32).into());
                 set(
                     &v,
                     "openBand",
@@ -2907,6 +2917,7 @@ fn publish_now(h: &Host) {
             home.push(&(n as u32).into());
         }
         set(&o, "homeStills", home.into());
+        set(&o, "homeShown", (st.home_shown as u32).into());
         // Settings' home or a section (round ST1), a second showing's
         // home, and the home's find field: what is typed, what it found
         // (`section/id`), the result focused.

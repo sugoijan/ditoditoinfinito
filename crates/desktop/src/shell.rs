@@ -1570,6 +1570,19 @@ impl Shell {
     /// The window's loader a frame (`crate::boot`): its bar over the
     /// screens, the screens brought in once ready, then Options' field
     /// preview's renderer readied and the weights kept for the next start.
+    /// The stills the screens asked for this frame that are kept already
+    /// given the painter before the frame is laid out, and the screens
+    /// updated again (no time passed) to show them, so that a screen
+    /// shows what is kept on the first frame it is drawn (round PL
+    /// follow-up, `ddi_shell::stills::Stills::give_kept`).
+    fn give_kept_stills(&mut self) {
+        if self.gpu_mut().is_some_and(Gpu::give_kept_stills) {
+            self.ui.update(0.0);
+            let r = self.ui.take_requests();
+            self.run(r);
+        }
+    }
+
     fn step_loader(&mut self, now: f64) {
         let Some(gpu) = self.target.as_ref().map(Target::gpu) else {
             return;
@@ -1755,6 +1768,7 @@ impl Shell {
         crate::start_log::part("update", || self.ui.update(dt));
         let r = self.ui.take_requests();
         crate::start_log::part("requests", || self.run(r));
+        self.give_kept_stills();
         self.step_loader(self.start.elapsed().as_secs_f64() * 1000.0);
         let Some(s) = self.target.as_mut().and_then(Target::window_mut) else {
             return;
@@ -3689,6 +3703,7 @@ impl Shell {
         crate::start_log::part("update", || self.ui.update(dt));
         let r = self.ui.take_requests();
         crate::start_log::part("requests", || self.run(r));
+        self.give_kept_stills();
         // A test's loader, on the frames' clock.
         self.step_loader(clock * 1000.0);
         let env = self.theme.as_ref().map(|(e, _)| e.clone());

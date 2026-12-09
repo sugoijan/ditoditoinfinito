@@ -155,9 +155,18 @@ impl Component for OptionsPage {
             system_motion: SystemMotion::Known(crate::web::display::system_reduced()),
             ..World::default()
         };
+        let mut model = OptionsModel::new(settings, world);
+        // The skins as last read this session, at once (read again above):
+        // the home's Look shows every skin of its tile from its first
+        // frame, its stills kept already where drawn ahead (round PL
+        // follow-up: before, its first frames had the player's alone).
+        if let Some(c) = crate::noteskins::choices_cached() {
+            model.set_noteskins(c.skins.clone(), c.default_lua_off.is_some(), c.complete);
+            model.set_skin_parameters(c.parameters.clone());
+        }
         let shared = Rc::new(Shared {
             link: ctx.link().clone(),
-            model: Rc::new(RefCell::new(OptionsModel::new(settings, world))),
+            model: Rc::new(RefCell::new(model)),
             feed: Rc::new(RefCell::new(None)),
             host: RefCell::new(None),
             env: RefCell::new(None),

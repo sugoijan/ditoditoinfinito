@@ -157,46 +157,43 @@ fn drawn_ahead_on_the_start_menu_then_shown_at_once() {
         let home = run.idle_until(&plan, &[Tier::Home], 60.0, "the home");
         let section = home + run.idle_until(&plan, &[Tier::Section], 60.0, "the last section");
         let focused = section + run.idle_until(&plan, &[Tier::Focused], 60.0, "its focused card");
-        // Settings' home: every still in on its first frames, none left
-        // to draw.
+        // Settings' home: every still shown on the first frame it is
+        // drawn (its entrance's first), none left to draw.
         assert!(run.shell.ui.open_settings(true), "Settings opened");
-        // The screen asks for them as it comes in (after the start
-        // menu's exit); they are in by the next frame.
         let mut frames = 0;
-        while run.state().home_stills[0] == 0 {
+        while run.top() != "options" {
             run.step();
             frames += 1;
-            assert!(frames < 60, "the home never asked for its stills");
+            assert!(frames < 60, "Settings never came");
         }
-        let asked_at = frames;
-        run.step();
         let [asked, drawn] = run.state().home_stills;
-        assert_eq!(drawn, asked, "home: {drawn} of {asked} the frame after asking");
-        let home_frames = asked_at;
+        let shown = run.state().home_shown;
+        assert!(asked > 0, "the home asked for none on its first frame");
+        assert_eq!((drawn, shown), (asked, asked), "home: of {asked}, in and shown on its first frame");
+        let home_first = (shown, asked);
         // Under the entrance, then idle: still nothing to draw.
         for _ in 0..90 {
             run.step();
             assert!(!run.stills_waiting(), "the home drew one again");
         }
-        // The last section (its tile focused): its cards' stills in at once.
+        // The last section (its tile focused): its cards' stills shown on
+        // the section's first frame.
         run.shell.offscreen_key("Enter", "Enter");
         let mut frames = 0;
-        let section_frames = loop {
+        let section_first = loop {
             run.step();
             frames += 1;
             let cards = run.state().cards.clone();
-            if let Some(c) = cards
-                && c.stills > 0
-            {
-                run.step();
-                let c = run.state().cards.clone().unwrap();
-                assert_eq!(c.drawn, c.stills, "the section's stills the frame after asking ({frames})");
+            if let Some(c) = cards {
+                assert!(c.stills > 0, "the section asked for none on its first frame");
+                assert_eq!((c.drawn, c.shown), (c.stills, c.stills), "the section's stills on its first frame");
                 assert!(!run.stills_waiting(), "a card's still drawn on opening");
-                break frames;
+                break (c.shown, c.stills);
             }
-            assert!(frames < 90, "the section never asked for its stills");
+            assert!(frames < 90, "the section never came");
         };
-        // Its focused card's chooser or dial: every tile in.
+        // Its focused card's chooser or dial: every tile shown on its
+        // first frame.
         for _ in 0..30 {
             run.step();
         }
@@ -204,16 +201,16 @@ fn drawn_ahead_on_the_start_menu_then_shown_at_once() {
         let mut chooser = None;
         for _ in 0..30 {
             run.step();
-            let st = run.state();
-            if st.chooser.as_ref().is_some_and(|c| c.stills > 0) {
-                drop(st);
-                run.step();
-                chooser = run.state().chooser.clone();
+            if let Some(c) = run.state().chooser.clone() {
+                chooser = Some(c);
+                break;
+            }
+            if run.state().dial.is_some() {
                 break;
             }
         }
         if let Some(c) = &chooser {
-            assert_eq!(c.drawn, c.stills, "the chooser's tiles");
+            assert_eq!(c.drawn, c.stills, "the chooser's tiles on its first frame");
         }
         assert!(!run.stills_waiting(), "the focused card's pictures drawn on opening");
         if table() {
@@ -236,7 +233,7 @@ fn drawn_ahead_on_the_start_menu_then_shown_at_once() {
                 .filter(|p| gpu.chooser.ahead_state(&p.still) == AheadState::Passed)
                 .count();
             eprintln!(
-                "{level:?}: home {home:.1} s ({} stills, shown in {home_frames} frames), last section {section:.1} s ({}, {section_frames} frames), focused card {focused:.1} s ({}, chooser {:?}), everything {all:.1} s ({} stills, {passed} passed over, {:.1} s of the wall); {} drawn; held {:?}",
+                "{level:?}: home {home:.1} s ({} stills, first frame shows {home_first:?}), last section {section:.1} s ({}, first frame shows {section_first:?}), focused card {focused:.1} s ({}, chooser {:?}), everything {all:.1} s ({} stills, {passed} passed over, {:.1} s of the wall); {} drawn; held {:?}",
                 run.done(&plan, &[Tier::Home]).1,
                 run.done(&plan, &[Tier::Section]).1,
                 run.done(&plan, &[Tier::Focused]).1,

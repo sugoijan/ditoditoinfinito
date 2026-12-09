@@ -225,6 +225,12 @@ impl StillsInbox {
         }
     }
 
+    /// The want waiting to be taken, left in place (round PL follow-up:
+    /// a shell gives what it keeps of it before it draws the frame).
+    pub fn wanted(&self) -> Option<&Stills> {
+        self.want.as_ref()
+    }
+
     /// What came since the last take: the chooser's last want or give-up,
     /// and whether the renderers are to be made ahead.
     pub fn take(&mut self) -> (Option<Stills>, bool) {

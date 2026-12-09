@@ -369,6 +369,28 @@ impl<T: Clone + Weighs> Queue<T> {
         ready
     }
 
+    /// Those of `wanted`'s stills kept already and not in its drawn set
+    /// yet, given now (round PL follow-up, [`Stills::give_kept`]): each
+    /// source told and shown in `wanted.drawn`, nothing else of the queue
+    /// changed (the want itself taken at the next frame).
+    fn give_kept(&mut self, wanted: &Wanted, jobs: &[Job]) -> Vec<(String, T)> {
+        let mut ready = Vec::new();
+        for (still, job) in wanted.stills.iter().zip(jobs) {
+            if wanted.drawn.borrow().contains(&still.source) {
+                continue;
+            }
+            if let Some(t) = self.kept.get(&job.key) {
+                ready.push((still.source.clone(), t.clone()));
+                self.touch(&job.key);
+                let set = Some(Rc::downgrade(&wanted.drawn));
+                self.given.insert(still.source.clone(), (job.key.clone(), set));
+            }
+        }
+        let mut drawn = wanted.drawn.borrow_mut();
+        drawn.extend(ready.iter().map(|(s, _)| s.clone()));
+        ready
+    }
+
     /// Whether stills wait to be drawn.
     pub fn pending(&self) -> bool {
         !self.jobs.is_empty()
@@ -1990,6 +2012,22 @@ impl<L: SkinLoad> Stills<L> {
             return self.want(&last);
         }
         Vec::new()
+    }
+
+    /// Those of `wanted`'s stills kept already (drawn before, or drawn
+    /// ahead), given at once (round PL follow-up): a shell calls it with
+    /// the want its inbox holds once the screens have asked for this
+    /// frame, before the frame is laid out, and updates the screens again
+    /// where it gave any, so that a screen shows what is kept on the first
+    /// frame it is drawn (its home, a section's cards, a chooser's tiles)
+    /// rather than two frames later. The want is taken at the frame's
+    /// stills step as ever; what is given now it gives again, unchanged.
+    pub fn give_kept(&mut self, wanted: &Wanted) -> Vec<(String, wgpu::Texture)> {
+        if wanted.warms() || wanted.stills.is_empty() || self.queue.kept.is_empty() {
+            return Vec::new();
+        }
+        let jobs: Vec<Job> = wanted.stills.iter().map(job_of).collect();
+        self.queue.give_kept(wanted, &jobs)
     }
 
     /// Readies the next still's skin (`start` starting its load the

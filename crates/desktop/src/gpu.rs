@@ -308,6 +308,21 @@ impl Gpu {
         self.stills_asked.push(wanted.clone());
     }
 
+    /// Those of the stills asked since the last frame kept already, given
+    /// the painter at once ([`ddi_shell::stills::Stills::give_kept`]):
+    /// whether any was.
+    pub fn give_kept_stills(&mut self) -> bool {
+        let Some(wanted) = self.stills_asked.wanted() else {
+            return false;
+        };
+        let given = self.chooser.give_kept(wanted);
+        for (source, texture) in &given {
+            self.painter
+                .set_external_image(&self.device, source, Some(texture));
+        }
+        !given.is_empty()
+    }
+
     /// Whether a chooser's stills want frames (asked for, waiting to be
     /// drawn, or live).
     pub fn stills_pending(&self) -> bool {

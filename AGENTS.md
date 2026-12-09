@@ -1469,6 +1469,9 @@ Rust and the browser are implementation details, not advertised features.
   room's stage due, the window or page shown; a phone's browser only
   while Settings shows, `chooser_stills::small`), never a fetch nor a
   song's music analyzed for it; what it drew given at once when asked,
+  in the frame that asks, before its screen's first frame is laid out
+  (`Stills::give_kept`, both shells: the home, a section's cards and a
+  chooser's tiles kept show on the first frame a person sees of them),
   Settings' home asking under its entrance for those kept alone
   (`chooser::Ask::KeptOnly`); the experimental settings' "Ready
   Settings' pictures ahead" (`stills.ahead`, `Settings::stills_ahead_off`)

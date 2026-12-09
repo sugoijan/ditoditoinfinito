@@ -345,6 +345,9 @@ pub struct ThemeState {
     /// Settings' home's stills (round PX-E: Look's skins, Gameplay's
     /// field): how many are asked of the shell, and how many are in.
     pub home_stills: [usize; 2],
+    /// Of those, how many its tiles show (round PL follow-up): in the
+    /// tree the frame draws, not only given to the painter.
+    pub home_shown: usize,
 }
 
 /// A section of Settings as cards (`options_cards.rs`), as the shells'
@@ -357,6 +360,8 @@ pub struct CardsState {
     /// The stills asked of the shell for the section, and those in.
     pub stills: usize,
     pub drawn: usize,
+    /// Of those, how many its cards show (in the tree the frame draws).
+    pub shown: usize,
     /// Held upright: the band open (its heading).
     pub open_band: Option<String>,
     /// The field preview over the whole area (the Preview key), and the

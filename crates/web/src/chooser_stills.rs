@@ -103,6 +103,18 @@ pub(crate) fn frame(gfx: &Gfx, encoder: &mut wgpu::CommandEncoder, inbox: &mut S
     register(gfx, drawn);
 }
 
+/// Those of the stills `inbox` holds kept already, given the painter at
+/// once ([`Stills::give_kept`]): whether any was.
+pub(crate) fn give_kept(gfx: &Gfx, inbox: &StillsInbox) -> bool {
+    let Some(wanted) = inbox.wanted() else {
+        return false;
+    };
+    let given = with(gfx, |s| s.give_kept(wanted));
+    let any = !given.is_empty();
+    register(gfx, given.into_iter().map(|(s, t)| (s, Some(t))).collect());
+    any
+}
+
 /// The scenes' hands prepared this session (round PX-C): each one's
 /// readiness, the seconds its preparation took and the most a frame gave
 /// it, why it cannot show (`__DDI_DEBUG.ui.sceneHands`).
