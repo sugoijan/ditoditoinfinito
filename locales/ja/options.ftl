@@ -1111,6 +1111,10 @@ options-stats-slip-alive = { $platform ->
 }
 options-stats-slip-round-trip = サーバーまでの往復時間（範囲）
 options-stats-slip-never = どれも、決まった一覧の中の値か、範囲です。名前、アカウント、アドレス、ルーム、曲は入っていません。
+options-error-slip-kind = エラーの種類（クラッシュ、処理されなかったエラー、グラフィックスの喪失や不在、起動できない）
+options-error-slip-screen = 画面の種類（スタート、選曲、プレイ、ルーム、観戦、設定、エディター、その他）
+options-error-slip-message = エラーのメッセージ（整理したもの）。たとえば：
+options-error-slip-never = ページのアドレスは入りません。メッセージから、パス、アドレス、引用符で囲まれた文字列、長い数字、IDを取り除きます。
 options-language-name-en = 英語
 options-language-name-ja = 日本語
 options-chooser-cursor-button = ボタン

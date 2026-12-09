@@ -81,7 +81,7 @@ const SWITCHES: &[(&str, Art, bool, Line, Line)] = &[
     ("ddi.practice", Art::Scene(UPRIGHT), false, m::side_practice_off, m::side_practice_on),
     ("assist_clap", Art::Scene(UPRIGHT), false, m::side_clap_off, m::side_clap_on),
     ("usage_stats", Art::Drawing(statistics), true, m::side_usage_stats_off, m::side_usage_stats_on),
-    ("error_reports", Art::Drawing(error_report), false, m::side_error_reports_off, m::side_error_reports_on),
+    ("error_reports", Art::Drawing(error_report), true, m::side_error_reports_off, m::side_error_reports_on),
     ("show_advanced", Art::Drawing(more::level), true, m::side_show_advanced_off, m::side_show_advanced_on),
     ("ddi.boos", Art::Scene(UPRIGHT), false, m::side_boos_off, m::side_boos_on),
     ("rule.boos", Art::Scene(UPRIGHT), false, m::side_boos_off, m::side_boos_on),
@@ -408,24 +408,173 @@ fn statistics(env: &Env, [w, h]: [f32; 2], on: bool, cx: &mut Cx) -> Actor {
     f
 }
 
-/// A report of something gone wrong: a page with a warning mark.
-fn error_report(env: &Env, [w, h]: [f32; 2], _on: bool, _cx: &mut Cx) -> Actor {
-    let page = [w * 0.62, h * 0.66];
-    let mut c = vec![crate::look::outlined("Page", page, env.color("Secondary"), 0.0, 1.6, [0.0, 0.0])];
-    for k in 0..3 {
-        c.push(piece(
-            &format!("Line{k}"),
-            [page[0] * (0.7 - 0.15 * k as f32), 2.0],
-            [-page[0] * 0.05, -page[1] * 0.3 + k as f32 * page[1] * 0.12],
-            env.color("Muted"),
-            1.0,
-        ));
+/// The error report's keys (`ddi_room::error_report::Report`'s fields,
+/// its schema `s` aside) each of the error slip's lines stands for, in the
+/// slip's order (round DA). The web alone sends a report.
+pub fn error_slip() -> Vec<&'static [&'static str]> {
+    vec![&["kind"], &["route"], &["build"], &["system"], &["form"], &["gpu"], &["msg"]]
+}
+
+/// A made-up message as the game's code could raise it, before the scrub:
+/// the error slip shows it, then what [`ddi_room::error_report::scrub`]
+/// itself makes of it (round DA).
+pub const ERROR_SAMPLE: &str =
+    "panicked at crates/ui/src/screens/select.rs:812:9: no music in /Users/mika/Songs/rain.ogg for \"Mika\" at https://example.com/s/7f3a9c21e4";
+
+/// Send error reports (round DA): what a report carries, as Send usage
+/// statistics' slip shows its report: the privacy note's heading over the
+/// report's lines, each thing sent with the values it can take
+/// ([`error_slip`]), the message's line with a made-up message ([`ERROR_SAMPLE`],
+/// faint) and under it the message the scrub itself makes of it, what it
+/// took out in the accent; under them what is never sent. On, the slip goes
+/// up into the cloud; Off, the slip alone and faded. Small (a card), its
+/// lines are bars as long as their words.
+fn error_report(env: &Env, [w, h]: [f32; 2], on: bool, cx: &mut Cx) -> Actor {
+    use ddi_l10n::msg::options as om;
+    let platform = super::data::Platform::Web.l10n();
+    let items: Vec<String> = error_slip()
+        .iter()
+        .map(|keys| match keys[0] {
+            "kind" => om::error_slip_kind().into(),
+            "route" => om::error_slip_screen().into(),
+            "build" => om::stats_slip_version(env!("CARGO_PKG_VERSION")).into(),
+            "system" => om::stats_slip_system(platform).into(),
+            "form" => om::stats_slip_device(platform).into(),
+            "gpu" => om::stats_slip_drawing(platform).into(),
+            _ => om::error_slip_message().into(),
+        })
+        .collect();
+    let heading: String = ddi_l10n::msg::pages::privacy_errors_heading().into();
+    let never: String = om::error_slip_never().into();
+    let cleaned = ddi_room::error_report::scrub(ERROR_SAMPLE);
+    // The slip at its own size, then scaled into the picture.
+    let sw = 300.0;
+    let pad = 14.0;
+    let (size, lh) = (12.0, 17.0);
+    let text_w = sw - 2.0 * pad - 12.0;
+    let lines: Vec<Vec<String>> = items.iter().map(|t| super::dialog::wrap_lines(t, text_w, size)).collect();
+    let never_lines = super::dialog::wrap_lines(&never, sw - 2.0 * pad, 11.0);
+    // The example: in a box under the message's line, the raw message
+    // over what is sent of it.
+    let (es, elh) = (10.0, 13.0);
+    let box_w = text_w;
+    let ew = box_w - 16.0;
+    let raw_lines = super::dialog::wrap_lines(ERROR_SAMPLE, ew, es);
+    let sent_lines = super::dialog::wrap_lines(&cleaned, ew, es);
+    let turn = 16.0;
+    let box_h = 8.0 + raw_lines.len() as f32 * elh + turn + sent_lines.len() as f32 * elh + 8.0;
+    let heading_h = 24.0;
+    let count = |l: &[Vec<String>]| -> f32 { l.iter().map(|l| l.len().max(1) as f32 * lh).sum() };
+    let list_h = count(&lines) + 4.0 + box_h;
+    let slip_h = pad + heading_h + list_h + 10.0 + never_lines.len() as f32 * 15.0 + pad;
+    let cloud = [94.0, 60.0];
+    let cloud_room = cloud[1] + 14.0;
+    let total = cloud_room + slip_h;
+    let k = (w * 0.92 / sw).min(h * 0.94 / total);
+    let small = sw * k < 150.0;
+    let top = -total / 2.0;
+    let mut c = Vec::new();
+    if on {
+        let mut s = ddi_actor::Sprite::new(cx.texture("ui/cloud-upload.svg", cloud[0] * k * 2.0), Vec::new(), cloud);
+        s.shape.hide_unloaded = true;
+        let mut a = crate::look::named(ddi_actor::Kind::Sprite(s), "Cloud");
+        call(&mut a, "diffuse", &env.color("Accent"));
+        call(&mut a, "xy", &[0.0, top + cloud[1] / 2.0]);
+        c.push(a);
     }
-    let danger = env.color("Danger");
-    let y = page[1] * 0.18;
-    c.push(piece("Mark", [w * 0.06, h * 0.14], [0.0, y - h * 0.03], danger, 1.5));
-    c.push(piece("Dot", [w * 0.07, w * 0.07], [0.0, y + h * 0.09], danger, w * 0.035));
-    frame("ErrorReport", c)
+    let sy = top + cloud_room;
+    let mut slip = Vec::new();
+    let at = [0.0, sy + slip_h / 2.0];
+    slip.push(piece("Slip", [sw, slip_h], at, env.color("Plate2"), 8.0));
+    slip.push(crate::look::outlined("Slip.Edge", [sw, slip_h], env.color("Line2"), 8.0, 1.0, at));
+    let x0 = -sw / 2.0 + pad;
+    let text = |c: &mut Vec<Actor>, name: &str, t: &str, size: f32, weight: u16, color: [f32; 4], at: [f32; 2]| {
+        if small {
+            // As long as its words, as thick as their letters.
+            let len = crate::look::mono_width(t, size).min(sw - 2.0 * pad - (at[0] - x0));
+            c.push(piece(name, [len, size * 0.5], [at[0] + len / 2.0, at[1]], alpha(color, 0.8), size * 0.25));
+        } else {
+            let mut a = env.text(name, &ddi_l10n::UiText::data(t), size, weight, "Text");
+            call(&mut a, "diffuse", &color);
+            c.push(super::left(a, at[0], at[1]));
+        }
+    };
+    let mut y = sy + pad + heading_h / 2.0 - 2.0;
+    text(&mut slip, "Heading", &heading, 13.0, 700, env.color("Text"), [x0, y]);
+    y = sy + pad + heading_h + lh / 2.0;
+    for (i, item) in lines.iter().enumerate() {
+        slip.push(piece(&format!("Dot{i}"), [4.0, 4.0], [x0 + 3.0, y], env.color("Accent"), 2.0));
+        for (j, l) in item.iter().enumerate() {
+            text(&mut slip, &format!("Item{i}.{j}"), l, size, 400, env.color("Secondary"), [x0 + 12.0, y]);
+            y += lh;
+        }
+    }
+    // The example's box.
+    let bx = x0 + 12.0;
+    let by = y - lh / 2.0 + 4.0;
+    let at = [bx + box_w / 2.0, by + box_h / 2.0];
+    slip.push(piece("Sample", [box_w, box_h], at, env.color("Plate"), 5.0));
+    slip.push(crate::look::outlined("Sample.Edge", [box_w, box_h], alpha(env.color("Line2"), 0.8), 5.0, 1.0, at));
+    let ex = bx + 8.0;
+    let mut ey = by + 8.0 + elh / 2.0;
+    for (j, l) in raw_lines.iter().enumerate() {
+        text(&mut slip, &format!("Raw{j}"), l, es, 400, alpha(env.color("Muted"), 0.7), [ex, ey]);
+        ey += elh;
+    }
+    // Down to what is sent.
+    let ay = ey - elh / 2.0;
+    slip.push(arrow("Scrub", [ex + 6.0, ay + 1.0], [ex + 6.0, ay + turn - 1.0], 2.0, env.color("Accent")));
+    ey += turn;
+    for (j, l) in sent_lines.iter().enumerate() {
+        // Each run its own: what the scrub put in the accent.
+        let mut x = ex;
+        for (r, (run, taken)) in placeholder_runs(l).into_iter().enumerate() {
+            let color = if taken { env.color("Accent") } else { env.color("Text") };
+            text(&mut slip, &format!("Sent{j}.{r}"), run, es, if taken { 600 } else { 400 }, color, [x, ey]);
+            x += crate::look::mono_width(run, es);
+        }
+        ey += elh;
+    }
+    y = by + box_h + 10.0 + 15.0 / 2.0;
+    for (j, l) in never_lines.iter().enumerate() {
+        text(&mut slip, &format!("Never{j}"), l, 11.0, 400, env.color("Muted"), [x0, y]);
+        y += 15.0;
+    }
+    let mut slip = frame("Slip", slip);
+    if !on {
+        slip.base_alpha = 0.45;
+    }
+    c.push(slip);
+    let mut f = frame("ErrorReport", c);
+    call(&mut f, "zoom", &[k]);
+    f
+}
+
+/// `line` in runs, each with whether it is a placeholder the scrub put in
+/// (`<path>`, `<url>`…), the rest between them as it is.
+fn placeholder_runs(line: &str) -> Vec<(&str, bool)> {
+    let mut runs = Vec::new();
+    let mut rest = line;
+    while let Some(open) = rest.find('<') {
+        let Some(close) = rest[open..].find('>') else { break };
+        let inner = &rest[open + 1..open + close];
+        if inner.is_empty() || !inner.bytes().all(|b| b.is_ascii_lowercase()) {
+            // Not one: as it is, up to the next '<'.
+            let next = open + 1;
+            runs.push((&rest[..next], false));
+            rest = &rest[next..];
+            continue;
+        }
+        if open > 0 {
+            runs.push((&rest[..open], false));
+        }
+        runs.push((&rest[open..=open + close], true));
+        rest = &rest[open + close + 1..];
+    }
+    if !rest.is_empty() {
+        runs.push((rest, false));
+    }
+    runs
 }
 
 /// A brand's mark on a row's card (round TL), where the row is about that
@@ -590,5 +739,91 @@ mod arrow_tests {
             };
             assert!(s.shape.graph.is_some());
         }
+    }
+}
+
+#[cfg(test)]
+mod error_slip_tests {
+    use super::*;
+
+    fn cx() -> Cx {
+        Cx::new(
+            false,
+            ddi_actor::screen::Viewport::new([1280.0, 720.0], [1280.0, 720.0], 1.0),
+            0.0,
+            0.0,
+            None,
+            std::rc::Rc::default(),
+        )
+    }
+
+    /// Every named actor's text, by name, in drawing order.
+    fn texts(a: &Actor, out: &mut Vec<(String, String)>) {
+        match &a.kind {
+            ddi_actor::Kind::Text(t) => out.push((a.name.clone(), t.text().to_string())),
+            ddi_actor::Kind::Frame(c) => c.iter().for_each(|c| texts(c, out)),
+            _ => {}
+        }
+    }
+
+    /// Round DA: Send error reports' slip says exactly what a report
+    /// carries, field by field, in the report's order (as the statistics
+    /// slip does its report's, `the_statistics_slip_says_what_a_report_carries`).
+    #[test]
+    fn the_error_slip_says_what_a_report_carries() {
+        let report = ddi_room::error_report::report("panic", "play", None, ERROR_SAMPLE).unwrap();
+        let text = report.text();
+        let v: serde_json::Value = serde_json::from_str(&text).unwrap();
+        let mut keys: Vec<&str> = v.as_object().unwrap().keys().map(String::as_str).filter(|k| *k != "s").collect();
+        // In the report's order.
+        keys.sort_by_key(|k| text.find(&format!("\"{k}\":")).unwrap());
+        let slip: Vec<&str> = error_slip().into_iter().flatten().copied().collect();
+        assert_eq!(slip, keys);
+        // The slip's lines, one a key, each with its dot.
+        let env = super::super::test_kit::env();
+        let drawn = error_report(&env, [600.0, 900.0], true, &mut cx());
+        let mut t = Vec::new();
+        texts(&drawn, &mut t);
+        let items: std::collections::BTreeSet<&str> =
+            t.iter().filter_map(|(n, _)| n.strip_prefix("Item")?.split('.').next()).collect();
+        assert_eq!(items.len(), slip.len());
+    }
+
+    /// Round DA: the example's message is the scrub's own of the made-up
+    /// one: a report the server takes, with something of every kind the
+    /// picture names taken out, and the picture draws exactly it.
+    #[test]
+    fn the_error_slip_shows_what_the_scrub_makes_of_its_example() {
+        let cleaned = ddi_room::error_report::scrub(ERROR_SAMPLE);
+        assert_eq!(
+            cleaned,
+            "panicked at ui/src/screens/select.rs:812:9: no music in <path> for <text> at <url>"
+        );
+        let report = ddi_room::error_report::report("panic", "play", None, ERROR_SAMPLE).unwrap();
+        assert!(report.check());
+        assert_eq!(report.msg, cleaned);
+        let env = super::super::test_kit::env();
+        let drawn = error_report(&env, [600.0, 900.0], false, &mut cx());
+        let mut t = Vec::new();
+        texts(&drawn, &mut t);
+        let joined = |prefix: &str| -> String {
+            t.iter().filter(|(n, _)| n.starts_with(prefix)).map(|(_, s)| s.as_str()).collect::<String>()
+        };
+        let squeeze = |s: &str| s.replace(' ', "");
+        assert_eq!(squeeze(&joined("Sent")), squeeze(&cleaned));
+        assert_eq!(squeeze(&joined("Raw")), squeeze(ERROR_SAMPLE));
+        // The placeholders a run of their own each.
+        let taken: Vec<&str> = t.iter().filter(|(n, s)| n.starts_with("Sent") && s.starts_with('<')).map(|(_, s)| s.as_str()).collect();
+        assert_eq!(taken, ["<path>", "<text>", "<url>"]);
+    }
+
+    #[test]
+    fn placeholders_are_runs_of_their_own() {
+        assert_eq!(
+            placeholder_runs("in <path> for <text>, a<b x <url>"),
+            [("in ", false), ("<path>", true), (" for ", false), ("<text>", true), (", a<", false), ("b x ", false), ("<url>", true)]
+        );
+        assert_eq!(placeholder_runs("plain"), [("plain", false)]);
+        assert_eq!(placeholder_runs(""), Vec::<(&str, bool)>::new());
     }
 }

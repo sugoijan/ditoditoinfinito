@@ -2303,6 +2303,22 @@ options-stats-slip-alive = { $platform ->
 options-stats-slip-round-trip = Round trip to my server (ranges)
 # Under the list, quieter: the privacy note's own words.
 options-stats-slip-never = Each is one value from a fixed list, or a range: never a name, an account, an address, a room or a song.
+# Send error reports' picture (round DA): what the web game sends my server
+# when it goes wrong, as a short list as Send usage statistics' picture has
+# (ddi_room::error_report; the privacy note's "Error reports",
+# pages-privacy-errors, says the same at length). The version, system,
+# device and graphics lines are the statistics picture's own
+# (options-stats-slip-*). Each line names one thing sent and, in
+# parentheses, the values it can take; say nothing the note does not.
+options-error-slip-kind = Kind of error (crash, uncaught failure, graphics lost or missing, no start)
+# The kind of screen the player was on, never the page's address.
+options-error-slip-screen = Kind of screen (start, song select, play, room, watching, Settings, editor, other)
+# Over an example in the picture: a made-up error message as the game's
+# code raises it (English, as such messages are), then the same message as
+# the game sends it, with what it took out marked (<path>, <url>, <text>).
+options-error-slip-message = The error's message, cleaned, for example:
+# Under the list, quieter: the privacy note's own words.
+options-error-slip-never = Never the page's address. Paths, addresses, quoted text, long numbers and IDs are taken out of the message.
 # Each of the UI's languages named in the UI's language (round PX-L):
 # the Language row's tiles and card show it, quieter, under the
 # language's own name where the two differ ("Japanese" under 日本語 in
