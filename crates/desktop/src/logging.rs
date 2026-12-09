@@ -521,10 +521,13 @@ mod tests {
         flush();
         let text = std::fs::read_to_string(&path).unwrap();
         let ring = ring().text();
+        // What follows the folder's name is the path as the system
+        // writes it: Windows' separator there, never ours.
+        let rel = format!("cache:songs{}x.ogg", std::path::MAIN_SEPARATOR);
         for (what, t) in [("the file", &text), ("the ring", &ring)] {
             assert!(!t.contains(&whole), "{what}: {t}");
-            assert!(t.contains("Failed to load 'cache:songs/x.ogg' cause gone."), "{what}: {t}");
-            assert!(t.contains("ours with a path path=cache:songs/x.ogg"), "{what}: {t}");
+            assert!(t.contains(&format!("Failed to load '{rel}' cause gone.")), "{what}: {t}");
+            assert!(t.contains(&format!("ours with a path path={rel}")), "{what}: {t}");
         }
         follow_with(
             &Settings {
