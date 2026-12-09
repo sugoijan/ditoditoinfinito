@@ -2583,4 +2583,43 @@ mod tests {
         first.stills[0].size = [10, 10];
         assert!(q.want(&first).is_empty());
     }
+
+    /// Round PL, phase 1 (a key that misses an input): a Battle stage's
+    /// picture says its words (Out, the ladder, the attack policy, a
+    /// watcher's hint) in the language of the moment, which its key does
+    /// not name: the language changed, the picture asked for again must
+    /// be drawn again, never the one in the other language.
+    #[test]
+    #[ignore = "round PL: a still's key misses the language (stale picture), to be fixed in phase 2"]
+    fn a_stage_s_still_is_drawn_again_in_another_language() {
+        use ddi_ui::screens::options_battle;
+        use ddi_ui::screens::options_model::{OptionsModel, World};
+        let model = OptionsModel::new(Settings::default(), World::default());
+        let (settings, scene) = options_battle::policy(&model, 0);
+        let w = Wanted {
+            stills: vec![Still {
+                source: "card-still/attack_policy".into(),
+                settings,
+                size: [400, 300],
+                subject: Subject::Scene(Box::new(scene)),
+                live: false,
+                beside: None,
+                share: ddi_ui::screens::chooser::PAIR_HALF,
+                foot: 0.0,
+            }],
+            ..Wanted::default()
+        };
+        assert!(ddi_l10n::set_language("en"));
+        let english = String::from(ddi_l10n::msg::room::attack_policy_spread());
+        let mut q: Queue<&str> = Queue::default();
+        assert!(q.want(&w).is_empty());
+        assert_eq!(q.done("drawn in English").len(), 1);
+        assert!(ddi_l10n::set_language("ja"));
+        let japanese = String::from(ddi_l10n::msg::room::attack_policy_spread());
+        let again = q.want(&w);
+        assert!(ddi_l10n::set_language("en"));
+        // The picture's words do differ between the two.
+        assert_ne!(english, japanese);
+        assert!(again.is_empty(), "the English picture came back in Japanese: {again:?}");
+    }
 }
