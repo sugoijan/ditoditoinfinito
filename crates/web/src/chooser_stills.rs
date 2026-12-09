@@ -127,9 +127,9 @@ pub(crate) fn pending() -> bool {
 
 /// The stills left to draw ahead and whether drawing ahead is open
 /// (round PL, `__DDI_DEBUG.ui.stills`).
-pub(crate) fn ahead() -> (usize, bool) {
+pub(crate) fn ahead() -> (usize, bool, [bool; 3]) {
     let left = SLOT.with(|slot| slot.borrow().as_ref().map_or(0, |(_, s)| s.ahead_left()));
-    (left, AHEAD.with_borrow(|a| a.open))
+    AHEAD.with_borrow(|a| (left, a.open, [a.gates, a.screens, a.off.unwrap_or(false)]))
 }
 
 /// Drawing Settings' pictures ahead, as the web follows it (round PL).
@@ -143,6 +143,8 @@ struct Ahead {
     screens: bool,
     off: Option<bool>,
     key: Option<u64>,
+    /// The shell's gates last frame (the debug state's).
+    gates: bool,
 }
 
 thread_local! {
@@ -220,6 +222,7 @@ pub(crate) fn follow_ahead(gfx: &Gfx, ui: &mut ddi_ui::Ui, env: &ddi_ui::screens
             s.set_ahead_open(open);
         });
         a.open = open;
+        a.gates = gates;
         ui.set_ahead_wanted(gates && !off);
     });
 }

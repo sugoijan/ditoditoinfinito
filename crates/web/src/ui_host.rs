@@ -2437,7 +2437,10 @@ fn publish_now(h: &Host) {
         set(&o, "sources", (sources as u32).into());
         // Drawn ahead (round PL): how many so far this session, how many
         // left on the list, whether it is open now, memory tight here.
-        let (left, open) = crate::chooser_stills::ahead();
+        let (left, open, [gates, screens, off]) = crate::chooser_stills::ahead();
+        set(&o, "aheadGates", gates.into());
+        set(&o, "aheadScreens", screens.into());
+        set(&o, "aheadOff", off.into());
         set(&o, "drawnAhead", (ddi_shell::stills::drawn_ahead() as f64).into());
         set(&o, "aheadLeft", (left as u32).into());
         set(&o, "aheadOpen", open.into());

@@ -970,9 +970,12 @@ impl Ui {
     /// from now on is held (the loader is gone: one held then would wait
     /// for a reveal that never comes, unseen).
     pub fn reveal(&mut self) {
-        self.hold_entrances = false;
-        // Nothing drawn ahead under the entrances: a second from here.
-        self.last_input = self.time;
+        // Nothing drawn ahead under the entrances: a second from here (a
+        // shell may call this every frame once its loader went: only the
+        // first counts).
+        if std::mem::take(&mut self.hold_entrances) || self.held {
+            self.last_input = self.time;
+        }
         if !self.held {
             return;
         }

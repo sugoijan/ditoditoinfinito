@@ -5216,6 +5216,13 @@ fn drawing_ahead_waits_a_second_after_any_input() {
     let mut r = rig_home([1280.0, 720.0], DESIGN, Level::Advanced, None);
     r.h.run(1.2);
     assert!(r.h.ui.ahead_ok(), "idle on Settings' home");
+    // The web calls `reveal` every frame once its loader went: only the
+    // first reveal counts as the start of the idle second.
+    for _ in 0..3 {
+        r.h.ui.reveal();
+        r.h.run(0.1);
+    }
+    assert!(r.h.ui.ahead_ok(), "a reveal of nothing held stops nothing");
     r.h.key("ArrowRight", "ArrowRight");
     assert!(!r.h.ui.ahead_ok(), "stopped by the press");
     r.h.ui.set_ahead_wanted(true);
