@@ -845,6 +845,40 @@ fn the_language_follows_the_game_unless_chosen() {
     );
 }
 
+/// Round BP: a pack's Language tiles say song select's intro where each
+/// language it offers says it, each alone: both voices' own, or one
+/// without a language (said in every one); not where a language lacks
+/// it, nor where the pack offers no choice of language.
+#[test]
+fn the_intro_is_said_in_each_language_or_the_tiles_stay_quiet() {
+    use ddi_noteskin::params::Values;
+    let none = Values::new();
+    let with = |extra: &[&str]| {
+        let mut listed = vec!["Two/announcer.ini".to_string()];
+        for lang in ["en", "ja"] {
+            for f in small("") {
+                listed.push(format!("Two/{lang}/{f}"));
+            }
+        }
+        listed.extend(extra.iter().map(|f| format!("Two/{f}")));
+        let a = &find_announcers(&files(&listed, 10), "root").announcers[0];
+        Kept {
+            ini: Some(DECLARED.into()),
+            ..a.kept()
+        }
+    };
+    assert!(!two_voices().offered(&none, "en").said_in_each, "no intro");
+    let both = with(&["en/select music intro/hi.ogg", "ja/select music intro/yo.ogg"]);
+    assert!(both.offered(&none, "en").said_in_each);
+    assert!(both.offered(&none, "ja").said_in_each);
+    let one = with(&["en/select music intro/hi.ogg"]);
+    assert!(!one.offered(&none, "en").said_in_each, "Japanese has none");
+    let shared = with(&["select music intro/hi.ogg"]);
+    assert!(shared.offered(&none, "en").said_in_each, "said in every language");
+    let plain = find_announcers(&files(&small("Plain"), 10), "root").announcers[0].kept();
+    assert!(!plain.offered(&none, "en").said_in_each);
+}
+
 #[test]
 fn a_bundled_voice_reads_as_a_pack_of_its_own() {
     let kept = Kept {

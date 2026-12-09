@@ -5554,3 +5554,18 @@ rows share it; a still (nothing in it moves), so reduced motion changes
 nothing. The pinned records moved for these two rows alone (the entries'
 `host.stages` and `room.stages`; the room's screens' "settings" and
 the three dialogs drawn over it).
+
+**An announcer's Language** (`announcer.language`, Sound): its tiles are
+round LR's parameters' (section 42): each the spectrum of a line of the
+pack, the focused one heard and live, the line said with that tile's
+choice in place of the stored one (`announcer_values_with`), Same as
+game language and Mixed as the pool resolves them (the game's language;
+either voice), nothing stored; the card its choice's still. The line is
+song select's intro, the one Settings says a pack's choices with
+(`Kept::sample`), so the tiles speak only where the pack says it in each
+of its languages, each alone (`pool::Offered::said_in_each`,
+`sample_in_each_language`); elsewhere they stay words. The built-in
+announcer says it in both its voices. A pack of one language has no
+Language row, as before. Neither shell's preview changed: desktop's
+`preview::resolve_line` and the web's `announcers::sample_line` resolve
+the scene's values for the game's language as for a parameter's.

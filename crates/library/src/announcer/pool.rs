@@ -646,6 +646,11 @@ pub struct Offered {
     /// pictures, round PN). A tag no take of the language spoken carries
     /// has none.
     pub tagged: Vec<TagLine>,
+    /// Song select's intro, the line Settings says a pack's choices with
+    /// ([`Kept::sample`]), is said in each language it offers, each alone
+    /// (round BP: its Language row's tiles then say it, each in its own
+    /// language; [`sample_in_each_language`]).
+    pub said_in_each: bool,
 }
 
 /// A tag's line, as Settings shows it (round PN): of the lines that have
@@ -741,6 +746,7 @@ impl Offered {
         Offered {
             refused: None,
             tagged: tag_lines(pool, values, game),
+            said_in_each: sample_in_each_language(pool, values, game),
             names: declared.names.clone(),
             languages: pool
                 .languages
@@ -764,6 +770,23 @@ impl Offered {
     pub fn has_languages(&self) -> bool {
         self.languages.len() > 1
     }
+}
+
+/// Whether `pool`, with `values` chosen and the game's language `game`,
+/// says song select's intro (or the line it falls back to) in each of
+/// two or more languages it offers, that language chosen alone.
+pub fn sample_in_each_language(pool: &Pool, values: &Values, game: &str) -> bool {
+    pool.languages.len() > 1
+        && pool.languages.iter().all(|tag| {
+            let mut values = values.clone();
+            values.insert(LANGUAGE.into(), Value::Text(tag.clone()));
+            let lines = pool.resolve(&values, game).lines;
+            Line::SelectMusicIntro
+                .chain()
+                .into_iter()
+                .find_map(|l| lines.get(&l.folder()))
+                .is_some_and(|f| !f.is_empty())
+        })
 }
 
 /// The key an announcer's voice is known by with the player's choices:

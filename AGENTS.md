@@ -801,7 +801,9 @@ Rust and the browser are implementation details, not advertised features.
   an announcer pack's own parameters alone still the chooser of words,
   each tile since round LR with the spectrum of a line of the pack said
   under its value, heard on the focused one (`options_sounds::param_scene`,
-  `Scene::voice`, `options_spectrum::voice`),
+  `Scene::voice`, `options_spectrum::voice`; its Language row's too since
+  round BP, each tile its line in that language, where the pack says
+  song select's intro in each, `pool::Offered::said_in_each`),
   `options_tests::picture_backlog`; the start prompt's rows step as before,
   `options_choosers::spec`; while one is up the footer's keys are its,
   `OptionsScreen::chooser_footer`, `docs/plans/ui-levels.md` sections 24

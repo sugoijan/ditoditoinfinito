@@ -2615,12 +2615,29 @@ impl OptionsModel {
     /// `id`'s value `i` in place of the stored one, the rest as stored:
     /// what that value's tile has its line said with. `None` for another
     /// row, an announcer that declares no such parameter, a value past
-    /// its last, or a number (its steps no tiles of sound).
+    /// its last, or a number (its steps no tiles of sound). Round BP: the
+    /// Language row's too, its choice `i` (Same as game language, a
+    /// language, Mixed) in place of the stored one, where the pack says
+    /// song select's intro in each of its languages
+    /// ([`pool::Offered::said_in_each`]; else its tiles are words).
     pub(crate) fn announcer_values_with(
         &self,
         id: &str,
         i: usize,
     ) -> Option<crate::state::settings::Values> {
+        if id == ANNOUNCER_LANGUAGE {
+            let key = self.settings.announcer.clone()?;
+            if !self.world.announcer_offers.get(&key)?.said_in_each {
+                return None;
+            }
+            let (_, choice) = self.announcer_languages(&key)?.into_iter().nth(i)?;
+            let mut stored = self.settings.announcer_params(&key);
+            match choice.value() {
+                Some(v) => stored.insert(pool::LANGUAGE.into(), v),
+                None => stored.remove(pool::LANGUAGE),
+            };
+            return Some(stored);
+        }
         let name = id.strip_prefix(ANNOUNCER_PARAM)?;
         let key = self.settings.announcer.clone()?;
         let p = self

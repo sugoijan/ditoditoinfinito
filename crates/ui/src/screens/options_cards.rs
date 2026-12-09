@@ -627,6 +627,8 @@ impl OptionsScreen {
                     || is_menu_control(&o.id)
                     // An announcer's own parameter's line (round LR).
                     || o.id.starts_with(super::super::options_model::ANNOUNCER_PARAM)
+                    // An announcer's Language, its choice's line (round BP).
+                    || o.id == super::super::options_model::ANNOUNCER_LANGUAGE
                     || super::super::options_cards_art::mark(&o.id).is_some()
             })
             .and_then(|f| f(&o.id, &self.data.sections));

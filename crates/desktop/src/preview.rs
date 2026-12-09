@@ -829,6 +829,39 @@ pub fn resolve_line(
 mod tests {
     use super::*;
 
+    /// Round BP: the built-in announcer's Language tiles, as the window
+    /// resolves each one's line ([`resolve_line`], the scene's values as
+    /// Settings makes them): its intro in each voice, Same as game
+    /// language the game's own, Mixed either.
+    #[test]
+    fn the_built_in_announcer_says_its_intro_in_each_language() {
+        use ddi_library::announcer::pool::{LANGUAGE, MIXED};
+        use ddi_library::announcer::script::Hold;
+        use ddi_ui::state::settings::{ParamValue, Values};
+        let all = crate::library::announcers::bundled();
+        let a = all.iter().find(|a| a.key() == ddi_library::announcer::BUILT_IN).expect("the built-in announcer");
+        assert!(a.kept.offered(&Values::new(), "en").said_in_each);
+        let chosen = |v: &str| Values::from([(LANGUAGE.to_string(), ParamValue::Text(v.into()))]);
+        let said = |values: &Values, lang: &str| {
+            let f = resolve_line(a, values, lang, 0, Hold::Own).expect("a line");
+            f.as_str().to_string()
+        };
+        for (values, game, voice) in [
+            (Values::new(), "en", "en"),
+            (Values::new(), "ja", "ja"),
+            (chosen("en"), "ja", "en"),
+            (chosen("ja"), "en", "ja"),
+        ] {
+            let f = said(&values, game);
+            assert!(f.starts_with(&format!("{voice}/select music intro/")), "{values:?} {game}: {f}");
+        }
+        let mixed = said(&chosen(MIXED), "en");
+        assert!(
+            ["en", "ja"].iter().any(|v| mixed.starts_with(&format!("{v}/select music intro/"))),
+            "{mixed}"
+        );
+    }
+
     #[test]
     fn an_announcers_sample_line_is_read_decoded_and_spoken() {
         let dir = std::env::temp_dir()

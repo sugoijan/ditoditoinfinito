@@ -85,7 +85,8 @@ const PARAM_SCENES: [&str; 32] = [
 
 /// Whether announcer parameter row `id`'s tiles each play a line said
 /// under their value (round LR): a choice or a switch of the announcer
-/// chosen, never a number.
+/// chosen, never a number; its Language row where the pack says the line
+/// in each of its languages (round BP).
 pub fn param_has_sound(model: &OptionsModel, id: &str) -> bool {
     model.announcer_values_with(id, 0).is_some()
 }

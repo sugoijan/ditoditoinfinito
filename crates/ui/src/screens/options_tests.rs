@@ -4460,6 +4460,124 @@ fn an_announcers_parameter_plays_a_line_under_each_value() {
     assert!(super::options_sounds::param_scene(&model.borrow(), id, 2).is_none());
 }
 
+/// Round BP: an announcer's Language row where the pack says song
+/// select's intro in each of its languages (the built-in one's two
+/// voices): each choice's tile the spectrum of the line said in that
+/// tile's language, Same as game language and Mixed as the pool resolves
+/// them, the focused one live and heard; nothing stored; the card its
+/// choice's still. A pack whose intro one language lacks keeps tiles of
+/// words, silent.
+#[test]
+fn an_announcers_language_says_its_line_in_each_language() {
+    use super::chooser::{Liveness, Picture};
+    use super::options_model::ANNOUNCER_LANGUAGE;
+    use crate::state::settings::{ParamValue, Values};
+    use ddi_library::announcer::Kept;
+    use ddi_library::announcer::pool::{LANGUAGE, MIXED};
+    storage::install(Rc::new(MemoryStore::default()));
+    assert!(ddi_l10n::set_language("en"));
+    // The built-in pack as the shells keep it, its intro in both voices;
+    // a second whose Japanese voice has no intro.
+    let pack = |name: &str, intro: &[&str]| {
+        let mut kept = Kept {
+            name: name.into(),
+            bundled: true,
+            ini: Some(include_str!("../../../../assets/announcers/Clank/announcer.ini").into()),
+            ..Default::default()
+        };
+        for lang in ["en", "ja"] {
+            let lines = kept.voices.entry(lang.into()).or_default();
+            lines.insert("gameplay ready".into(), vec![format!("{lang}/gameplay ready/r.mp3").into()]);
+            if intro.contains(&lang) {
+                lines.insert("select music intro".into(), vec![format!("{lang}/select music intro/a.mp3").into()]);
+            }
+        }
+        kept
+    };
+    let (clank, half) = (pack("Clank", &["en", "ja"]), pack("Half", &["en"]));
+    let mut m = OptionsModel::new(
+        Settings {
+            level: Level::Advanced,
+            ..Settings::default()
+        },
+        World::default(),
+    );
+    m.set_announcers_kept(&[clank.clone(), half.clone()], false);
+    let key = clank.key();
+    m.settings.announcer = Some(key.clone());
+    let d = m.data_at(Level::Advanced);
+    let row = d.sections.iter().flat_map(|s| &s.options).find(|o| o.id == ANNOUNCER_LANGUAGE).expect("the row").clone();
+    let n = row.values().len();
+    assert_eq!(n, 4, "{:?}", row.values());
+    let Some(super::options_choosers::Entry::Tiles(spec)) = super::options_choosers::entry(&m, ANNOUNCER_LANGUAGE) else {
+        panic!("Language's chooser");
+    };
+    assert_eq!(spec.live, Liveness::Focused);
+    assert_eq!(spec.tiles.len(), n);
+    assert!(spec.tiles.iter().all(|t| matches!(t.picture, Picture::Moving(_))));
+    assert_eq!(spec.tiles.iter().map(|t| t.label.clone()).collect::<Vec<_>>(), row.values());
+    let Some(super::options::CardPicture::Tile(tile, _)) =
+        super::options_choosers::card(&m, ANNOUNCER_LANGUAGE, &d.sections)
+    else {
+        panic!("Language's card");
+    };
+    assert_eq!(tile.value, row.index);
+    // Each tile's sound: the mix, the line said with that choice.
+    let fake = Rc::new(Fake::default());
+    let platform: Rc<dyn OptionsPlatform> = fake.clone();
+    let model = Rc::new(RefCell::new(m));
+    let sound = options_shell::tile_sound(&model, &platform, ANNOUNCER_LANGUAGE).expect("Language's tiles sound");
+    let mut cx = Cx::new(
+        false,
+        ddi_actor::screen::Viewport::new([1280.0, 720.0], [1280.0, 720.0], 1.0),
+        0.0,
+        0.0,
+        None,
+        Rc::default(),
+    );
+    let labels = row.values();
+    let mut said = Vec::new();
+    for (value, label) in labels.iter().enumerate() {
+        fake.log.borrow_mut().clear();
+        sound(Some((ANNOUNCER_LANGUAGE, value)), &mut cx);
+        let log = fake.log.borrow().clone();
+        let name = super::options_sounds::param_scene_name(value);
+        assert!(log[0].starts_with(&format!("preview {name} ")), "{log:?}");
+        let values = model.borrow().announcer_values_with(ANNOUNCER_LANGUAGE, value).expect("its values");
+        assert_eq!(log[1], format!("voice {values:?}"), "{log:?}");
+        // The take the pool gives that choice, the game in English.
+        let take = clank.resolve(&values, "en").sample(0).map(|f| f.as_str().to_string()).expect("a take");
+        said.push((label.clone(), values.get(LANGUAGE).cloned(), take));
+    }
+    let text = |v: &str| Some(ParamValue::Text(v.into()));
+    let intro = |lang: &str| format!("{lang}/select music intro/a.mp3");
+    // Same as game language: nothing kept, English's take; each language
+    // its own; Mixed either.
+    assert_eq!(said[0].1, None);
+    assert_eq!(said[0].2, intro("en"));
+    for (label, value, take) in &said[1..n - 1] {
+        let lang = if label == "English" { "en" } else { "ja" };
+        assert_eq!(*value, text(lang), "{label}");
+        assert_eq!(*take, intro(lang), "{label}");
+    }
+    assert_eq!(said[n - 1].1, text(MIXED));
+    assert!([intro("en"), intro("ja")].contains(&said[n - 1].2), "{:?}", said[n - 1]);
+    // Same as game language in Japanese: the Japanese voice.
+    assert_eq!(clank.resolve(&Values::new(), "ja").sample(0).map(|f| f.as_str()), Some(intro("ja").as_str()));
+    sound(None, &mut cx);
+    assert!(fake.log.borrow().iter().any(|l| l.starts_with("preview stop")));
+    assert!(model.borrow().settings.announcer_params(&key).is_empty(), "nothing stored");
+    assert!(model.borrow().announcer_values_with(ANNOUNCER_LANGUAGE, n).is_none());
+    // A pack whose Japanese voice lacks the intro: words, no sound.
+    model.borrow_mut().settings.announcer = Some(half.key());
+    let m = model.borrow();
+    assert!(!super::options_sounds::param_has_sound(&m, ANNOUNCER_LANGUAGE));
+    let Some(super::options_choosers::Entry::Tiles(spec)) = super::options_choosers::entry(&m, ANNOUNCER_LANGUAGE) else {
+        panic!("Language's chooser");
+    };
+    assert!(spec.tiles.iter().all(|t| !matches!(t.picture, Picture::Moving(_))));
+}
+
 /// Settings opened in a room makes its rows again only where This room's
 /// rows changed: the room's version moving with the rows the same (as a
 /// download's percents move it) builds nothing and sets nothing.
