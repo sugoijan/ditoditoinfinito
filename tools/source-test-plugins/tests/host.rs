@@ -43,16 +43,25 @@ fn install(plugins: &Path, id: &str, binary: &str, capabilities: &str, inputs: &
     .unwrap();
 }
 
-fn timeouts() -> Timeouts {
+/// Bounds no machine's slowness reaches, for every test: a test whose
+/// subject is a bound shortens that one alone. With a second or two to
+/// start, answer or stop in, a plugin slow on a loaded runner was timed
+/// out, a strike, where nothing of the kind was under test (Linux,
+/// 2026-11-29).
+fn relaxed() -> Timeouts {
     Timeouts {
-        hello: Duration::from_secs(2),
-        silence: Duration::from_secs(1),
-        search: Duration::from_secs(2),
-        cancel: Duration::from_secs(1),
-        stop: Duration::from_secs(1),
+        hello: LONG,
+        silence: LONG,
+        search: LONG,
+        cancel: LONG,
+        stop: LONG,
         idle: Duration::from_secs(30),
     }
 }
+
+/// The stop's time where a plugin that will not exit is killed at it:
+/// short enough to wait for, longer than any Bye takes.
+const STOP_KILLED: Duration = Duration::from_secs(5);
 
 struct Rig {
     root: PathBuf,
@@ -115,9 +124,14 @@ fn rig_with(
 }
 
 fn plain(name: &str, bad: &[&str]) -> Rig {
+    plain_with(name, bad, relaxed())
+}
+
+/// [`plain`] under `timeouts`.
+fn plain_with(name: &str, bad: &[&str], timeouts: Timeouts) -> Rig {
     let mut on = vec!["example"];
     on.extend_from_slice(bad);
-    rig(name, bad, &on, StoreLimits::default(), timeouts())
+    rig(name, bad, &on, StoreLimits::default(), timeouts)
 }
 
 /// Events until `op` ends (at most `within`).
@@ -421,7 +435,7 @@ fn fetched_songs_land_in_memory_in_the_cache_folder_or_in_place() {
         item_memory: 1 << 20,
         ..StoreLimits::default()
     };
-    let mut r = rig("fetch", &[], &["example"], limits, timeouts());
+    let mut r = rig("fetch", &[], &["example"], limits, relaxed());
     let store = r.host.store().clone();
     let h = &mut r.host;
     // Streamed files, into memory.
@@ -548,7 +562,7 @@ fn an_items_level_lowers_its_manifests_and_never_raises_it() {
         &[],
         &["example"],
         StoreLimits::default(),
-        timeouts(),
+        relaxed(),
         "reach = \"rooms\"\n",
     );
     for (item, is) in [
@@ -566,7 +580,7 @@ fn an_items_level_lowers_its_manifests_and_never_raises_it() {
         &[],
         &["example"],
         StoreLimits::default(),
-        timeouts(),
+        relaxed(),
         "reach = \"play\"\n",
     );
     for item in ["song-1", "song-22", "song-23", "song-24"] {
@@ -602,7 +616,7 @@ fn while_quiet_a_running_fetch_goes_on_and_nothing_new_starts() {
 
 #[test]
 fn plugins_are_off_until_switched_on_and_unknown_ones_are_not_installed() {
-    let mut r = rig("off", &[], &[], StoreLimits::default(), timeouts());
+    let mut r = rig("off", &[], &[], StoreLimits::default(), relaxed());
     let h = &mut r.host;
     assert!(!h.start("example"));
     let op = h.request("example", search("", 5));
@@ -626,7 +640,7 @@ fn plugins_are_off_until_switched_on_and_unknown_ones_are_not_installed() {
 /// gone. Nothing waits on a clock: each step waits for its event.
 #[test]
 fn plugins_are_switched_and_the_folder_read_again_while_the_host_runs() {
-    let mut r = rig("switch", &[], &[], StoreLimits::default(), timeouts());
+    let mut r = rig("switch", &[], &[], StoreLimits::default(), relaxed());
     let h = &mut r.host;
     assert!(!h.is_on("example"));
     h.switch("example", true);
@@ -680,11 +694,12 @@ fn plugins_are_switched_and_the_folder_read_again_while_the_host_runs() {
     );
 }
 
-/// One misbehaving plugin asked `request`: how its operation failed, and
-/// how its process ended. Each waits for its state; the bounds under test
-/// are the shortened timeouts (a stop never made fails the wait).
-fn misbehave(name: &str, request: Request) -> (Failure, Stop, Option<String>) {
-    let mut r = plain(name, &[name]);
+/// One misbehaving plugin asked `request` under `timeouts`: how its
+/// operation failed, and how its process ended. Each waits for its state;
+/// the bound under test, if any, is the one shortened (a stop never made
+/// fails the wait).
+fn misbehave(name: &str, request: Request, timeouts: Timeouts) -> (Failure, Stop, Option<String>) {
+    let mut r = plain_with(name, &[name], timeouts);
     let h = &mut r.host;
     let op = h.request(name, request);
     let events = until_end(h, op, LONG);
@@ -696,21 +711,33 @@ fn misbehave(name: &str, request: Request) -> (Failure, Stop, Option<String>) {
 
 #[test]
 fn a_plugin_that_never_says_hello_is_stopped() {
-    let (f, why, _) = misbehave("hang-hello", search("", 5));
+    let t = Timeouts {
+        hello: Duration::from_secs(2),
+        ..relaxed()
+    };
+    let (f, why, _) = misbehave("hang-hello", search("", 5), t);
     assert_eq!(f, Failure::Host(HostFailure::TimedOut));
     assert_eq!(why, Stop::TimedOut);
 }
 
 #[test]
 fn a_plugin_that_goes_silent_is_stopped() {
-    let (f, why, _) = misbehave("hang-search", search("", 5));
+    let t = Timeouts {
+        silence: Duration::from_secs(1),
+        ..relaxed()
+    };
+    let (f, why, _) = misbehave("hang-search", search("", 5), t);
     assert_eq!(f, Failure::Host(HostFailure::TimedOut));
     assert_eq!(why, Stop::TimedOut);
 }
 
 #[test]
 fn a_plugin_that_ignores_a_cancel_is_stopped() {
-    let mut r = plain("ignore-cancel", &["ignore-cancel"]);
+    let t = Timeouts {
+        cancel: Duration::from_secs(1),
+        ..relaxed()
+    };
+    let mut r = plain_with("ignore-cancel", &["ignore-cancel"], t);
     let h = &mut r.host;
     let op = h.request("ignore-cancel", search("", 5));
     // Sent to it once its Hello is taken.
@@ -816,7 +843,11 @@ fn a_plugin_whose_program_is_replaced_after_it_stopped_working_gets_a_fresh_star
 
 #[test]
 fn a_progress_flood_is_told_at_a_bounded_rate_and_stopped_at_the_searchs_time() {
-    let mut r = plain("flood-progress", &["flood-progress"]);
+    let t = Timeouts {
+        search: Duration::from_secs(2),
+        ..relaxed()
+    };
+    let mut r = plain_with("flood-progress", &["flood-progress"], t);
     let h = &mut r.host;
     let started = Instant::now();
     let op = h.request("flood-progress", search("", 5));
@@ -856,14 +887,14 @@ fn a_flood_of_results_past_its_page_is_stopped() {
 #[test]
 fn garbage_on_the_pipe_is_refused_without_reading_it_whole() {
     for name in ["oversized", "malformed", "garbage", "unknown-op"] {
-        let (f, why, _) = misbehave(name, search("", 5));
+        let (f, why, _) = misbehave(name, search("", 5), relaxed());
         assert!(
             matches!(f, Failure::Host(HostFailure::Misbehaved(_))),
             "{name}: {f:?}"
         );
         assert!(matches!(why, Stop::Misbehaved(_)), "{name}: {why:?}");
     }
-    let (f, why, _) = misbehave("truncated", search("", 5));
+    let (f, why, _) = misbehave("truncated", search("", 5), relaxed());
     assert_eq!(f, Failure::Host(HostFailure::Crashed));
     assert!(matches!(why, Stop::Crashed(_)));
 }
@@ -900,7 +931,7 @@ fn a_plugin_of_another_protocol_or_another_id_is_off_for_the_run_without_a_strik
 #[test]
 fn lies_and_hostile_paths_stop_the_plugin_and_hostile_content_is_unreadable() {
     for name in ["lie-size", "hostile-path"] {
-        let (f, why, _) = misbehave(name, fetch("x", None));
+        let (f, why, _) = misbehave(name, fetch("x", None), relaxed());
         assert!(matches!(f, Failure::Host(HostFailure::Misbehaved(_))), "{name}: {f:?}");
         assert!(matches!(why, Stop::Misbehaved(_)), "{name}");
     }
@@ -927,7 +958,7 @@ fn past_the_cache_folders_cap_a_fetch_fails_and_the_plugin_is_told_to_stop_it() 
         &["huge-fetch"],
         &["huge-fetch"],
         limits,
-        timeouts(),
+        relaxed(),
     );
     let store = r.host.store().clone();
     let h = &mut r.host;
@@ -936,8 +967,15 @@ fn past_the_cache_folders_cap_a_fetch_fails_and_the_plugin_is_told_to_stop_it() 
         failure(&until_end(h, op, LONG)),
         &Failure::Host(HostFailure::TooLarge)
     );
-    // The plugin answers the cancel; it is not stopped.
-    assert!(h.wait_event(Duration::from_millis(1500)).is_none());
+    // The plugin answers the cancel; it is not stopped. Its stream breaks
+    // off only at the cancel, and asked next it answers, the same process.
+    let op = h.request("huge-fetch", search("", 5));
+    let events = until_end(h, op, LONG);
+    assert!(matches!(events.last(), Some(Event::Done { .. })), "{events:#?}");
+    assert!(
+        !events.iter().any(|e| matches!(e, Event::Stopped { .. } | Event::Ready { .. })),
+        "{events:#?}"
+    );
     assert_eq!(h.strikes("huge-fetch"), 0);
     let usage = store.lock().unwrap().usage();
     assert_eq!((usage.memory, usage.disk), (0, 0));
@@ -960,9 +998,13 @@ fn a_crash_in_the_middle_of_a_fetch_keeps_nothing() {
 
 #[test]
 fn an_idle_plugin_is_shut_down_and_one_that_will_not_exit_is_killed() {
-    let mut t = timeouts();
-    t.idle = Duration::from_millis(300);
     for name in ["example", "slow-exit"] {
+        // Its stop's time a bound under test only where it will not exit.
+        let t = Timeouts {
+            idle: Duration::from_millis(300),
+            stop: if name == "slow-exit" { STOP_KILLED } else { LONG },
+            ..relaxed()
+        };
         let mut r = rig(name, &["slow-exit"], &[name], StoreLimits::default(), t);
         let h = &mut r.host;
         let op = h.request(name, search("", 5));
@@ -996,7 +1038,7 @@ fn a_plugin_that_exits_by_itself_with_nothing_running_is_no_strike() {
 fn a_plugin_whose_child_holds_its_pipes_is_found_gone() {
     // Its child holds the pipes longer than the wait: a host that waited
     // for them to close would never tell its end.
-    let (f, why, _) = misbehave("orphan", search("", 5));
+    let (f, why, _) = misbehave("orphan", search("", 5), relaxed());
     assert_eq!(f, Failure::Host(HostFailure::Crashed));
     assert!(matches!(why, Stop::Crashed(_)), "{why:?}");
 }
@@ -1030,18 +1072,10 @@ fn a_fifth_operation_at_once_is_busy_and_shutting_down_is_bounded() {
 
 #[test]
 fn a_plugin_stopped_as_it_starts_is_no_strike() {
-    // No bound is under test here: each is one no machine's slowness
-    // reaches. With `timeouts()`'s second to stop in, a process slow to
-    // start (a loaded runner: Linux, 2026-11-29) was killed as timed out,
-    // a strike.
-    let t = Timeouts {
-        hello: LONG,
-        silence: LONG,
-        search: LONG,
-        stop: LONG,
-        ..timeouts()
-    };
-    let mut r = rig("stop-early", &[], &["example"], StoreLimits::default(), t);
+    // No bound is under test here (`relaxed`): with a second to stop in,
+    // a process slow to start (a loaded runner: Linux, 2026-11-29) was
+    // killed as timed out, a strike.
+    let mut r = rig("stop-early", &[], &["example"], StoreLimits::default(), relaxed());
     let h = &mut r.host;
     assert!(h.start("example"));
     h.stop("example");
@@ -1065,8 +1099,12 @@ fn a_plugin_stopped_as_it_starts_is_no_strike() {
 /// asked after the stop.
 #[test]
 fn a_request_right_after_a_stop_is_always_answered() {
-    let mut t = timeouts();
-    t.idle = Duration::from_millis(300);
+    // Idle long enough that no pause of the test's own ends a process
+    // before its stop is asked: only the last step waits for it.
+    let t = Timeouts {
+        idle: Duration::from_secs(3),
+        ..relaxed()
+    };
     let mut r = rig(
         "stop-then-ask",
         &[],
@@ -1107,7 +1145,7 @@ fn a_request_right_after_a_stop_is_always_answered() {
 /// idle time: longer here than the test waits, it would never end.
 #[test]
 fn requests_asked_while_a_process_shuts_down_are_all_served_by_the_next() {
-    let mut t = timeouts();
+    let mut t = relaxed();
     t.idle = Duration::from_secs(600);
     let mut r = rig("carried", &[], &["example"], StoreLimits::default(), t);
     let h = &mut r.host;
@@ -1135,7 +1173,7 @@ fn requests_asked_while_a_process_shuts_down_are_all_served_by_the_next() {
 /// the cancel reached a process that did not have it and was let go.
 #[test]
 fn a_cancel_of_a_request_parked_for_the_next_process_fails_it_and_it_never_runs() {
-    let mut t = timeouts();
+    let mut t = relaxed();
     t.idle = Duration::from_secs(600);
     let mut r = rig("parked-cancel", &[], &["example"], StoreLimits::default(), t);
     let store = r.host.store().clone();
@@ -1179,8 +1217,11 @@ fn a_cancel_of_a_request_parked_for_the_next_process_fails_it_and_it_never_runs(
 /// with the requests and the exit's stop still unread behind it.
 #[test]
 fn shutting_down_with_requests_parked_starts_no_process_and_fails_them_as_stopped() {
-    let mut t = timeouts();
-    t.idle = Duration::from_secs(600);
+    let t = Timeouts {
+        idle: Duration::from_secs(600),
+        stop: STOP_KILLED,
+        ..relaxed()
+    };
     let mut r = rig("parked-exit", &["slow-exit"], &["slow-exit"], StoreLimits::default(), t);
     let h = &mut r.host;
     let op = h.request("slow-exit", search("", 5));
