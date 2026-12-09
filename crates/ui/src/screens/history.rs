@@ -1439,8 +1439,10 @@ impl HistoryScreen {
                     self.filters.search = t;
                     self.filtered(root, cx);
                 }
+                // The field's own typing ended too, so that an empty one
+                // shows its placeholder again (round BT2).
                 self.typing = false;
-                cx.end_text();
+                self.search.stop(root, cx);
                 if !self.items.is_empty() {
                     cx.focus("List");
                 }

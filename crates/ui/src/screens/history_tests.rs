@@ -632,3 +632,43 @@ fn the_view_follows_the_list_s_scroll_by_keys_the_wheel_and_a_drag() {
     let dragged = view(&e).scroll;
     assert!(dragged > wheeled, "drag: {wheeled} then {dragged}");
 }
+
+/// Round BT2 follow-up: the empty search field shows its placeholder,
+/// unfocused, at both sizes, with plays listed, after a search typed and
+/// cleared, and with a switch that leaves none.
+#[test]
+fn the_empty_search_shows_its_placeholder_whatever_the_list_holds() {
+    let hint = String::from(msg::search());
+    for size in [super::super::DESIGN, [390.0, 844.0]] {
+        let plays = (0..3)
+            .map(|i| {
+                let mut p = ddi_play(AT - f64::from(i) * HOUR, 0.9);
+                p.autoplay = true;
+                p
+            })
+            .collect();
+        let (mut h, e, _) = open_in(plays_of(plays), size, crate::TextMode::Mirror);
+        let shown = |h: &Harness| h.texts().iter().any(|t| *t == hint);
+        assert!(shown(&h), "{size:?}: at open");
+        // A search typed, then cleared, then Enter.
+        h.key("Slash", "/");
+        h.sync("wings", [5, 5], None);
+        h.run(0.2);
+        assert!(!shown(&h), "{size:?}: typed");
+        h.sync("", [0, 0], None);
+        h.run(0.2);
+        h.key("Enter", "Enter");
+        h.run(0.5);
+        assert_eq!(view(&e).search, "");
+        assert!(shown(&h), "{size:?}: cleared: {:?}", h.texts());
+        // A switch that leaves none.
+        h.tap(PointerKind::Mouse, "Filter.Quits");
+        h.run(0.5);
+        assert_eq!(view(&e).listed, 0);
+        assert!(shown(&h), "{size:?}: none listed: {:?}", h.texts());
+        h.tap(PointerKind::Mouse, "Filter.Quits");
+        h.run(0.5);
+        assert_eq!(view(&e).listed, 3);
+        assert!(shown(&h), "{size:?}: listed again");
+    }
+}
