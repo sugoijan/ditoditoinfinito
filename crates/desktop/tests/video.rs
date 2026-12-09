@@ -84,6 +84,10 @@ fn clips_decode_as_ffmpeg_decodes_them() {
         eprintln!("no video helper: skipped");
         return;
     };
+    // Frames and seeks compared, not how fast this machine is: the
+    // decoders' deadlines lifted for this binary (TESTS ONLY,
+    // `video::deadlines`; a loaded machine ran out the player's).
+    video::deadlines::lift(true);
     let dir = std::env::temp_dir().join(format!("ddi-video-clips-{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
     // Movies extracted from zips go to this run's own cache folder.

@@ -52,7 +52,11 @@ impl Pixels {
     }
 }
 
-const DEADLINE: Duration = Duration::from_secs(4);
+/// The longest a native session may take to answer (an OS call
+/// included): past it the session counts as stalled and the OS decoders
+/// are disabled for the process (lifted for tests alone,
+/// `super::deadlines`).
+pub(super) const DEADLINE: Duration = Duration::from_secs(4);
 const MAX_WORKERS: usize = 4;
 const REORDER_FRAMES: usize = 32;
 const REORDER_BYTES: usize = 128 * 1024 * 1024;
@@ -136,7 +140,7 @@ impl Worker {
         }
     }
     fn receive(&self) -> Result<Reply, String> {
-        match self.rx.recv_timeout(self.deadline) {
+        match self.rx.recv_timeout(super::deadlines::now(self.deadline)) {
             Ok(r) => r,
             Err(mpsc::RecvTimeoutError::Timeout) => {
                 STALLED.store(true, Ordering::Relaxed);

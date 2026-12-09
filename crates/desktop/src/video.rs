@@ -164,6 +164,51 @@ const MAX_LOG_LINES: u32 = 200;
 /// is killed and the decoder counts as crashed, so a decoder spinning on
 /// a broken file cannot hold the thread.
 pub const CALL_DEADLINE: Duration = Duration::from_secs(10);
+
+/// TESTS ONLY: the decoders' deadlines lengthened for a test of frames
+/// and seeks, whatever this machine's load ([`deadlines::lift`]): the
+/// helper's calls ([`CALL_DEADLINE`], 10 s; a native demuxer's, 2 s) and
+/// a native session's answers (4 s, past which the OS decoders are
+/// disabled for the process) wait [`deadlines::LIFTED`] instead. Right for
+/// a player (a decoder that hangs gives way to the next), wrong for a
+/// test, which a loaded machine failed. Nothing lifts them unless a test
+/// calls [`deadlines::lift`]: no setting, flag or variable reaches it
+/// from a player's run, and every deadline is the player's otherwise.
+pub mod deadlines {
+    use std::sync::atomic::{AtomicBool, Ordering};
+    use std::time::Duration;
+
+    /// What a lifted deadline waits: a minute, as long as
+    /// [`super::check`] waits for an event.
+    pub const LIFTED: Duration = Duration::from_secs(60);
+
+    static ON: AtomicBool = AtomicBool::new(false);
+
+    /// TESTS ONLY: lifts (`true`) or restores the deadlines for the
+    /// whole process, its decoders already running too.
+    pub fn lift(on: bool) {
+        ON.store(on, Ordering::Relaxed);
+    }
+
+    /// Whether a test lifted them.
+    pub fn lifted() -> bool {
+        ON.load(Ordering::Relaxed)
+    }
+
+    /// `deadline` as it holds now: the player's, or [`LIFTED`] where a
+    /// test lifted them (never shorter than the player's).
+    pub(crate) fn now(deadline: Duration) -> Duration {
+        at(deadline, lifted())
+    }
+
+    pub(super) fn at(deadline: Duration, lifted: bool) -> Duration {
+        if lifted {
+            deadline.max(LIFTED)
+        } else {
+            deadline
+        }
+    }
+}
 /// The longest decoder message kept, bytes (longer ones are cut).
 const MAX_LOG_LINE: usize = 4096;
 

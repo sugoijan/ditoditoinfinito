@@ -385,10 +385,13 @@ impl Packets {
         }))
     }
 }
+/// A native demuxer's calls' deadline (lifted for tests alone,
+/// `super::deadlines`).
+pub(super) const DEMUX_DEADLINE: Duration = Duration::from_secs(2);
 // A demuxing helper of this movie's own, apart from the shared software
 // decoder. The outer worker's four-second deadline also covers OS calls.
 fn demux(helper: Option<PathBuf>, file: MovieFile, name: &str) -> Result<PacketReader, String> {
-    PacketReader::open_bounded(helper, file, name, Duration::from_secs(2))
+    PacketReader::open_bounded(helper, file, name, DEMUX_DEADLINE)
 }
 /// This first streaming class has one picture/slice per packet and no
 /// discard/corrupt/encrypted/configuration side data. Refusal uses the module.

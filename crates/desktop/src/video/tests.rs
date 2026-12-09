@@ -372,3 +372,29 @@ fn native_selection_requires_an_explicit_windows_opt_in() {
         Some(Backend::MediaFoundationAuto)
     );
 }
+
+/// The decoders' deadlines are the player's: unchanged, and the TESTS
+/// ONLY hook (`deadlines::lift`, which no test of this binary calls)
+/// lengthens them only where a test lifted them, never shortening one.
+#[test]
+fn the_deadlines_are_the_players_unless_a_test_lifts_them() {
+    use std::time::Duration;
+    assert_eq!(CALL_DEADLINE, Duration::from_secs(10));
+    #[cfg(any(target_os = "macos", target_os = "windows"))]
+    {
+        assert_eq!(native::DEADLINE, Duration::from_secs(4));
+        assert_eq!(media::DEMUX_DEADLINE, Duration::from_secs(2));
+    }
+    assert!(!deadlines::lifted(), "nothing lifts them here");
+    for d in [
+        Duration::from_millis(10),
+        Duration::from_secs(2),
+        CALL_DEADLINE,
+    ] {
+        assert_eq!(deadlines::now(d), d);
+        assert_eq!(deadlines::at(d, false), d);
+        assert_eq!(deadlines::at(d, true), deadlines::LIFTED);
+    }
+    let longer = deadlines::LIFTED * 2;
+    assert_eq!(deadlines::at(longer, true), longer);
+}

@@ -82,6 +82,10 @@ fn native_avi_matches_the_module_and_falls_back_without_changing_position() {
         eprintln!("no video helper: skipped");
         return;
     };
+    // Frames and seeks compared, not how fast this machine is: the
+    // decoders' deadlines lifted for this binary (TESTS ONLY,
+    // `video::deadlines`; a loaded machine ran out the player's).
+    video::deadlines::lift(true);
     let dir =
         PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../target/scratch/video-native-tests");
     std::fs::create_dir_all(&dir).unwrap();

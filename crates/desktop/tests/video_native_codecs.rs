@@ -64,6 +64,10 @@ fn hevc_and_vp9_stream_frames_and_exact_seeks_match_the_module() {
         eprintln!("no video helper: skipped");
         return;
     };
+    // Frames and seeks compared, not how fast this machine is: the
+    // decoders' deadlines lifted for this binary (TESTS ONLY,
+    // `video::deadlines`; a loaded machine ran out the player's).
+    video::deadlines::lift(true);
     let Ok(encoders) = Command::new("ffmpeg")
         .args(["-hide_banner", "-encoders"])
         .output()

@@ -245,11 +245,14 @@ impl Helper {
         // the reply it sent is still read; with none, the write's error is
         // why.
         let unsent = write_frame(&mut self.stdin, self.seq, &payload).err();
+        // The player's deadline, unless a test lifted it (TESTS ONLY,
+        // `super::deadlines`).
+        let deadline = super::deadlines::now(self.deadline);
         let until = Instant::now()
             + if unsent.is_some() {
                 self.deadline.min(std::time::Duration::from_millis(100))
             } else {
-                self.deadline
+                deadline
             };
         let stopped =
             |e: &std::io::Error| Crash(format!("the video decoder stopped taking requests: {e}"));
@@ -265,7 +268,7 @@ impl Helper {
                 Err(RecvTimeoutError::Timeout) => {
                     return Err(Crash(format!(
                         "a call took longer than {:.1} s",
-                        self.deadline.as_secs_f64()
+                        deadline.as_secs_f64()
                     )));
                 }
                 Err(RecvTimeoutError::Disconnected) => {

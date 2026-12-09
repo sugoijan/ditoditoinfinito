@@ -2032,7 +2032,10 @@ Rust and the browser are implementation details, not advertised features.
   stages it in the build's `target/<profile>/video/`, which a test finds
   too, in `target/<profile>/build/<package>/<hash>/out/` since Cargo 1.100,
   `target/<profile>/deps/` before); `cargo test -p ddi-desktop --test
-  video` checks it on generated clips; `--decoder both` compares the
+  video` checks it on generated clips (the comparisons, `video*` tests,
+  with the decoders' deadlines lifted, TESTS ONLY,
+  `video::deadlines::lift`: a test's frames and seeks, never how fast a
+  loaded machine is); `--decoder both` compares the
   platform's strict OS subset against it, `DDI_VIDEO_DECODER=software`
   forces it for play (`module`, its old name, still works); Windows
   experiments use `mediafoundation-auto` for software recovery,

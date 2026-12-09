@@ -1240,7 +1240,11 @@ The design of "Later helper: IPC and ownership" above, as built:
   it, or on a dead helper, a malformed reply, a wrong sequence number
   or a `Reply::Error`, the request is a `Crash`: every open movie
   fails, the helper is killed (dropping the client kills and reaps it)
-  and the next open starts a fresh one, as a trap did. The reader
+  and the next open starts a fresh one, as a trap did. The
+  comparison tests (`tests/video*.rs`) lift these deadlines and the
+  native worker's four seconds to a minute (TESTS ONLY,
+  `video::deadlines::lift`, round SB3, 2026-12-09: a loaded machine ran
+  out the player's; nothing in a player's run reaches it). The reader
   thread's channel is bounded, so a flooding helper is not read into
   memory. The helper exits with distinct codes (`exit::SANDBOX` 3,
   `PROTOCOL` 4, `ARENA` 5) and its stderr is shown as the decoder's
