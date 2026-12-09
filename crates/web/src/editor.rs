@@ -91,7 +91,7 @@ pub(crate) fn begin(id: &str, editor: Editor) -> Rc<RefCell<Editor>> {
         if let Some(old) = s.borrow().as_ref().filter(|old| old.id != id)
             && let Err(e) = keep_now(&old.id, &old.editor.borrow())
         {
-            web_sys::console::warn_1(&format!("editor: autosave: {e}").into());
+            ddi_log::warn!(target: "ddi::editor", error = %ddi_session::said::js_error(&e.to_string()), "the chart was not autosaved");
         }
         *s.borrow_mut() = Some(Session {
             id: id.to_string(),
@@ -131,7 +131,7 @@ fn forget_new(id: &str) {
     let ids = vec![id.to_string()];
     wasm_bindgen_futures::spawn_local(async move {
         if let Err(e) = crate::songs::delete_imported(&ids).await {
-            web_sys::console::warn_1(&format!("editor: the new song: {e}").into());
+            ddi_log::warn!(target: "ddi::editor", error = %ddi_session::said::js_error(&e), "a new song left unsaved was not deleted");
         }
     });
 }
@@ -316,20 +316,21 @@ impl Listen {
                     let target = ddi_session::music_target(&loaded.song);
                     decoder.decode(&loaded.music_bytes, target).await
                 }
-                Err(e) => Err(e.message()),
+                // By its kind, never the song's file (round LG2).
+                Err(e) => Err(e.said()),
             };
             let l = &mut *this.borrow_mut();
             match (decoded, &file) {
                 (Ok(buffer), Some(file)) => {
                     let kept = buffer.clone();
                     if let Err(e) = l.listener.music_ready(file, buffer, l.audio.as_mut()) {
-                        web_sys::console::warn_1(&format!("editor: listening: {e}").into());
+                        ddi_log::warn!(target: "ddi::editor", error = %ddi_session::said::js_error(&e.to_string()), "the music was not listened to");
                     }
                     (l.chart == Some(chart)).then_some(kept)
                 }
                 (Ok(_), None) => None,
                 (Err(e), _) => {
-                    web_sys::console::warn_1(&format!("editor: the music: {e}").into());
+                    ddi_log::warn!(target: "ddi::editor", error = %ddi_session::said::js_error(&e), "the music was not read");
                     if file.is_some() || l.chart == Some(chart) {
                         l.listener.music_failed(file.as_deref());
                     }
@@ -382,7 +383,7 @@ impl EditorHost for WebEditorHost {
                 let (song, chart, start) = editor.playtest(from_cursor);
                 // The page is left for the play's: kept first.
                 if let Err(e) = keep_now(&self.id, editor) {
-                    web_sys::console::warn_1(&format!("editor: autosave: {e}").into());
+                    ddi_log::warn!(target: "ddi::editor", error = %ddi_session::said::js_error(&e.to_string()), "the chart was not autosaved");
                     cx.broadcast(autosave_failed(e));
                 }
                 SESSION.with(|s| {
@@ -405,7 +406,7 @@ impl EditorHost for WebEditorHost {
                     match WebAudio::new() {
                         Ok(a) => l.audio = Some(a),
                         Err(e) => {
-                            web_sys::console::warn_1(&format!("editor: audio: {e}").into());
+                            ddi_log::warn!(target: "ddi::editor", error = %ddi_session::said::js_error(&e), "no sound to listen with");
                             return;
                         }
                     }
@@ -431,7 +432,7 @@ impl EditorHost for WebEditorHost {
                 if let Some(audio) = l.audio.as_mut()
                     && let Err(e) = l.listener.ask(audio, from, s.volume, offset)
                 {
-                    web_sys::console::warn_1(&format!("editor: listening: {e}").into());
+                    ddi_log::warn!(target: "ddi::editor", error = %ddi_session::said::js_error(&e.to_string()), "the music was not listened to");
                 }
             }
             EditorCall::Stop => self.listen.borrow_mut().stop(),
@@ -439,7 +440,7 @@ impl EditorHost for WebEditorHost {
             EditorCall::Autosave => {
                 let a = editor.autosave(&self.id, storage::now_ms());
                 if let Err(e) = autosave::keep(&Autosaves, &a) {
-                    web_sys::console::warn_1(&format!("editor: autosave: {e}").into());
+                    ddi_log::warn!(target: "ddi::editor", error = %ddi_session::said::js_error(&e.to_string()), "the chart was not autosaved");
                     cx.broadcast(autosave_failed(e));
                 }
             }

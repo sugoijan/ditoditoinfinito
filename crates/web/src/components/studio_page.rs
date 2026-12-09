@@ -548,7 +548,7 @@ impl Studio {
             }
             .await;
             if let Err(e) = saved {
-                web_sys::console::warn_1(&format!("studio: saving the draft: {e}").into());
+                ddi_log::warn!(target: "ddi::studio", error = %ddi_session::said::js_error(&e.to_string()), "the draft was not saved");
                 if let Some(s) = me.upgrade().filter(|s| !s.gone.get()) {
                     s.status(ms::status_draft_unkept(error_text(&e)));
                 }
@@ -627,11 +627,11 @@ impl Studio {
         self.loaded.set(true);
         match crate::announcers::bundled().await {
             Ok(ours) => *self.ours.borrow_mut() = ours,
-            Err(e) => web_sys::console::warn_1(&format!("studio: our announcers: {e}").into()),
+            Err(e) => ddi_log::warn!(target: "ddi::studio", error = %ddi_session::said::js_error(&e.to_string()), "our announcers were not read"),
         }
         match crate::songs::load_manifest().await {
             Ok(m) => *self.songs.borrow_mut() = m.songs,
-            Err(e) => web_sys::console::warn_1(&format!("studio: the songs: {e}").into()),
+            Err(e) => ddi_log::warn!(target: "ddi::studio", error = %ddi_session::said::js_error(&e), "the songs were not read"),
         }
         self.heard_in_play();
         self.refresh_examples();
@@ -675,9 +675,9 @@ impl Studio {
                 if ddi_library::zip::archive_stem(&p.path).is_some() {
                     match zip_files(&p).await {
                         Ok(inside) => files.extend(inside),
-                        Err(e) => {
-                            web_sys::console::warn_1(&format!("studio: {}: {e}", p.path).into())
-                        }
+                        // Neither the zip's path nor what was said of it:
+                        // the person's files (round LG2).
+                        Err(_) => ddi_log::warn!(target: "ddi::studio", "a zip of takes was not read"),
                     }
                 } else {
                     files.push((p.path.clone(), p.file.into()));
