@@ -15,6 +15,7 @@
 //! | Who can add songs | the room's My songs tab as someone who isn't a host sees it: Hosts, the room's status line, what the room's songs are, and Enter adding nothing; Everyone, "Add songs to the room here. You've added 0 of …", the upload's notice, Enter's "Add to the room" |
 //! | When the list is full | Remove the oldest: the room's list, the oldest song leaving it and the new one in, uploading; Refuse new songs: My songs saying "The room's song list is full. A song must be removed first." |
 //! | Twitch bans | the host's players panel and, beside it, the notice each person the room keeps out gets, "You can't join this room.": nobody kept out, the one banned on the host's channel, or the one banned and the one the host blocked |
+//! | Stages (a dial; round BP) | "Stage 2 of N" over the room's Picks part-way through a match of that many stages (Open: "Stage 2", the stages to come fainter with no end) |
 //!
 //! Each is laid out at the screens' own sizes in a canvas of its own and
 //! scaled into the picture ([`fitted`]), as [`super::options_switch_art`]'s
@@ -387,6 +388,78 @@ pub fn bans(env: &Env, size: [f32; 2], kind: usize) -> Actor {
     fitted("Bans", c, [cw, ch], size)
 }
 
+/// The Picks panel's width in a Stages picture, and the picks it shows
+/// before its "▼ N more" (round BP).
+const PICKS_W: f32 = 250.0;
+const PICKS_SHOWN: usize = 4;
+/// An open match's stages still to come: so many rows under the stage
+/// played now, each fainter, with no end.
+const OPEN_FADES: [f32; 2] = [0.45, 0.18];
+
+/// A room's Stages (round BP): a match of `stages` (0: Open) part-way
+/// through, as the room shows it: over it the stage's Standings heading,
+/// "Stage 2 of N" (Open: "Stage 2"), large enough to read on the card;
+/// under it the Picks panel ([`super::room::panel`], as the Players
+/// pop-up and a follower's list show it): "2 of N" picked, Stage 1 played
+/// (its song, its chart and the player's place and points), Stage 2
+/// played now (its title in the accent), the rest "No song yet", past
+/// [`PICKS_SHOWN`] the panel's own "▼ N more". Open: the count without a
+/// total, and after the stage played now the next ones fainter and
+/// fainter with no end.
+pub fn stages(env: &Env, size: [f32; 2], stages: usize) -> Actor {
+    use super::room::{PanelRow, PickRow};
+    use ddi_chart::Difficulty;
+    let open = stages == 0;
+    // The rows the match has, or an open one's so far and to come.
+    let n = if open { 2 + OPEN_FADES.len() } else { stages };
+    let picked = n.min(2);
+    let chart = |d: Difficulty, meter: u8| UiText::data(format!("{} {meter}", d.name())).to_string();
+    let rows: Vec<PanelRow> = std::iter::once(PanelRow::Heading(
+        rm::picks_heading().into(),
+        rm::picks_count(picked, if open { 0 } else { stages }).into(),
+    ))
+    .chain((0..n).map(|i| {
+        let (title, sub) = match (i, picked) {
+            // Played, the player second of four.
+            (0, 2) => (
+                Some("Glass Harbor"),
+                format!("{} · {}", chart(Difficulty::Hard, 9), rm::mark_short(2, 4, UiText::data("6"))),
+            ),
+            (0, _) => (Some("Glass Harbor"), chart(Difficulty::Hard, 9)),
+            (1, _) => (Some("Lantern Drift"), chart(Difficulty::Challenge, 11)),
+            _ => (None, String::new()),
+        };
+        PanelRow::Pick(PickRow {
+            stage: rm::stage(i + 1).into(),
+            title: title.map(|t| UiText::data(t).into()),
+            sub,
+            now: i + 1 == picked,
+        })
+    }))
+    .collect();
+    let row_h = super::room::panel_row_height(&rows[1]);
+    let head = super::room::panel_row_height(&rows[0]);
+    // Room for the picks shown, and for the mark under them.
+    let height = head + PICKS_SHOWN as f32 * row_h + 24.0;
+    let title_h = 48.0;
+    let (cw, ch) = (PICKS_W + 24.0, title_h + height + 12.0);
+    let title: String = rm::table_title(picked, if open { 0 } else { stages }).into();
+    let mut title = env.text("Stages.Title", &title, 30.0, 700, "Text");
+    look::ellipsized(&mut title, PICKS_W);
+    let (mut panel, _) = super::room::panel(env, &rows, 0, [12.0, title_h, PICKS_W, height]);
+    if open {
+        // The stages to come, fainter each.
+        for (k, fade) in OPEN_FADES.iter().enumerate() {
+            let prefix = format!("Panel{}.", 3 + k);
+            for a in panel.children_mut().iter_mut().filter(|a| a.name.starts_with(&prefix)) {
+                a.base_alpha = *fade;
+            }
+        }
+    }
+    let c = vec![super::left(title, 12.0, 24.0), panel];
+    fitted("Stages", c, [cw, ch], size)
+}
+
 #[cfg(test)]
 mod tests {
     use std::rc::Rc;
@@ -562,6 +635,54 @@ mod tests {
         for d in [&remove, &refuse] {
             assert!(!d.contains("Arrow") && !d.contains(".H0"));
         }
+    }
+
+    /// Stages (round BP): the room's Picks part-way through a match of so
+    /// many stages under the stage's heading ("Stage 2 of 4"), the count
+    /// its heading's ("2 of 4"), a row a stage up to four and the panel's
+    /// own mark for the rest; Open, "Stage 2", the count alone and the
+    /// stages to come fainter with no end. Every value a picture of its
+    /// own.
+    #[test]
+    fn stages_are_the_room_s_picks_part_way() {
+        let size = [300.0, 330.0];
+        let picks = |n| drawn(|env, _| stages(env, size, n));
+        let rows = |d: &str| (1..=20).filter(|k| d.contains(&format!("name: \"Panel{k}.Stage\""))).count();
+        let heading = String::from(rm::picks_heading());
+        let one = picks(1);
+        assert!(one.contains(&String::from(rm::table_title(1, 1))));
+        assert!(picks(16).contains(&String::from(rm::table_title(2, 16))));
+        assert!(one.contains(&heading) && one.contains(&String::from(rm::picks_count(1, 1))));
+        assert_eq!(rows(&one), 1);
+        assert!(!one.contains(&String::from(rm::stage_empty())));
+        let four = picks(4);
+        assert!(four.contains(&String::from(rm::picks_count(2, 4))));
+        assert_eq!(rows(&four), 4);
+        assert!(four.contains(&String::from(rm::stage(4))) && four.contains(&String::from(rm::stage_empty())));
+        assert!(!four.contains("Panel.Down"));
+        // Stage 1 played: the player's place and points.
+        assert!(four.contains(&String::from(rm::mark_short(2, 4, UiText::data("6")))));
+        for (n, below) in [(5, 1), (16, 12)] {
+            let d = picks(n);
+            assert!(d.contains(&String::from(rm::picks_count(2, n))), "{n}");
+            assert_eq!(rows(&d), 4, "{n}");
+            assert!(d.contains(&String::from(rm::panel_more_below(below))), "{n}");
+        }
+        // Open: no total, two stages to come, fainter each, no mark.
+        let open = picture(|env, _| stages(env, size, 0));
+        let text = format!("{open:?}");
+        assert!(text.contains(&String::from(rm::picks_count(2, 0))));
+        assert!(text.contains(&String::from(rm::table_title(2, 0))));
+        assert_eq!(rows(&text), 4);
+        assert!(!text.contains("Panel.Down"));
+        let alpha = |name: &str| {
+            crate::hit::find(&open, name).and_then(|p| crate::hit::actor_at(&open, &p).map(|a| a.base_alpha))
+        };
+        assert_eq!(alpha("Panel2.Stage"), Some(1.0));
+        let (a3, a4) = (alpha("Panel3.Stage").unwrap(), alpha("Panel4.Stage").unwrap());
+        assert!(a3 < 1.0 && a4 < a3, "{a3} {a4}");
+        let all: std::collections::BTreeSet<String> = (0..=16).map(picks).collect();
+        assert_eq!(all.len(), 17, "a picture a value");
     }
 
     /// Twitch bans: the notice "You can't join this room." where anyone

@@ -23,8 +23,10 @@
 //! - **Cursor size**: the pointer drawn at the size shown.
 //! - **Chat opacity**: the chat behind the lanes at the opacity shown.
 //! - **Start countdown**: the Start button filling as the countdown does.
-//! - **A room's Stages, its list's size, Shocks per attack, Attacks at
-//!   once**: as many stages, songs, shocks or attacks as the number says.
+//! - **A room's Stages**: the match's stages as the room lists them, its
+//!   Picks part-way through (round BP).
+//! - **A room's list's size, Shocks per attack, Attacks at once**: as many
+//!   songs, shocks or attacks as the number says.
 //! - **The offsets**: no picture (what they move is a few milliseconds),
 //!   the number and a sentence of what it means.
 
@@ -336,11 +338,13 @@ fn countdown_dial(spec: &mut DialSpec, made: &Made) {
     }));
 }
 
-/// A room's Stages: the stages, or Open.
+/// A room's Stages: the match's stages as the room lists them, its Picks
+/// part-way through, or Open's going on (round BP,
+/// [`super::options_room_art::stages`]).
 fn stages_dial(spec: &mut DialSpec, _: &Made) {
-    spec.size = [460.0, 220.0];
+    spec.size = STAGES_PICTURE;
     spec.picture = DialPicture::Drawn(Rc::new(|i| {
-        moving(move |env, size, _, _| stages(env, size, i))
+        moving(move |env, size, _, _| super::options_room_art::stages(env, size, i))
     }));
     spec.sentence = Some(Rc::new(|i| {
         String::from(if i == 0 {
@@ -476,6 +480,8 @@ pub fn current(
 const SPEED_PICTURE: [f32; 2] = [300.0, 440.0];
 /// A cover height's.
 const COVER_PICTURE: [f32; 2] = [260.0, 440.0];
+/// A room's Stages': the Picks panel's shape.
+const STAGES_PICTURE: [f32; 2] = [300.0, 330.0];
 
 /// How long an arrow is on screen before it is hit at `s`'s speed, with
 /// its scroll action and its Appearance, in a song of the field's demo
@@ -600,27 +606,6 @@ fn hand_frame_edge(env: &Env, [w, h]: [f32; 2], frame: ddi_character::appearance
 /// A frame's outline `size` at `at` (from the picture's middle).
 fn frame_of_edge(env: &Env, size: [f32; 2], at: [f32; 2]) -> Actor {
     frame("HandFrame", vec![crate::look::outlined("FrameEdge", size, alpha(env.color("Accent"), 0.9), 0.0, 1.6, at)])
-}
-
-/// A match's stages: `n` boxes in rows; none (Open) a row that fades out
-/// with no end.
-fn stages(env: &Env, [w, h]: [f32; 2], n: usize) -> Actor {
-    let open = n == 0;
-    let count = if open { 12 } else { n };
-    let per = 8usize;
-    let rows = count.div_ceil(per);
-    let gap = w * 0.02;
-    let s = ((w * 0.9 - gap * (per - 1) as f32) / per as f32).min(h * 0.8 / rows as f32 - gap);
-    let mut c = Vec::new();
-    for k in 0..count {
-        let (r, col) = (k / per, k % per);
-        let in_row = (count - r * per).min(per);
-        let x = -(in_row as f32 * (s + gap) - gap) / 2.0 + s / 2.0 + col as f32 * (s + gap);
-        let y = -(rows as f32 * (s + gap) - gap) / 2.0 + s / 2.0 + r as f32 * (s + gap);
-        let fade = if open { 1.0 - k as f32 / count as f32 } else { 1.0 };
-        c.push(piece(&format!("Stage{k}"), [s, s], [x, y], alpha(env.color("Secondary"), fade), s * 0.18));
-    }
-    frame("Stages", c)
 }
 
 /// A room's list of `n` songs at most: a dot a song, ten a row.

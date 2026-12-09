@@ -2993,7 +2993,7 @@ marked stops along the foot, the value's knob on it.
 | Default audio and visual offsets, each device's (`profile.*`) | none | — | which way and by how much, from the description's sign rule ("You hear the music 12 ms later than the game's clock says.", "Arrows are drawn as if the song were 12 ms ahead.") | −250, −100, 0, +100, +250 ms; 10 |
 | Chat opacity (`chat_opacity`) | lanes and their targets with chat messages across them at the opacity shown | no | none | each; 1 |
 | Start countdown (`start_countdown`) | the Start button, its background filling over the seconds shown, round and round (Off: unfilled) | yes | "A song you choose starts by itself after N seconds." / "You start each song yourself." | each; 1 |
-| A room's Stages (`room.stages`, `host.stages`) | as many stages as the number (Open: a row fading out) | no | "A match of N stages." / "The match goes on until the host ends it." | each; 1 |
+| A room's Stages (`room.stages`, `host.stages`) | the room's Picks part-way through a match of that many stages under "Stage 2 of N" (round BP; Open: "Stage 2", the stages to come fading out) | no | "A match of N stages." / "The match goes on until the host ends it." | each; 1 |
 | Room songs at most (`*.list_size`) | a dot a song of a hundred, those the list holds lit | no | "The room's list holds at most N songs." | each; 1 |
 | Shocks per attack (`*.shocks`) | as many shocks in four lanes | no | "Each attack puts N shocks into its target's lanes." | each; 1 |
 | Attacks at once (`*.at_once`) | as many attacks coming at one field (No limit: more, fading) | no | "At most N attacks wait…" / "Any number of attacks may wait…" | each; 1 |
@@ -5538,3 +5538,19 @@ tile says it has its own art for each panel and where it came from
 the game). The settings gallery's pump skin `pump/cmd` is a real one
 made in the run's home: Delta's taps turned for each panel, pump's
 default for the rest. Desktop's row is the same chooser.
+
+## 44. Settings: three small items (round BP, 2026-12-09)
+
+**Stages** (`host.stages`, Battle → When you host; `room.stages`, This
+room): the dial's picture and its card say what the number means in the
+room's own parts (`options_room_art::stages`): the stage's Standings
+heading, "Stage 2 of N", large enough to read on the card, over the
+Picks panel as the Players pop-up shows it (`room::panel`): "2 of N"
+picked, Stage 1 played (its song, its chart, the player's place and
+points), Stage 2 played now in the accent, the rest "No song yet", and
+past four the panel's own "▼ N more". Open: "Stage 2", the count with
+no total, and the stages to come fainter and fainter with no end. Both
+rows share it; a still (nothing in it moves), so reduced motion changes
+nothing. The pinned records moved for these two rows alone (the entries'
+`host.stages` and `room.stages`; the room's screens' "settings" and
+the three dialogs drawn over it).
