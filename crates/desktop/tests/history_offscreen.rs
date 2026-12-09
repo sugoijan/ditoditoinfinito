@@ -14,9 +14,11 @@
 //! - H again and Back bring song select back as it was;
 //! - `--screen history` opens it over the start menu.
 //!
-//! Its pictures at 1280×720 and 720×1280, in English and Japanese, full
-//! and empty, where `DDI_OFFSCREEN_PPM` names a folder and a GPU is there
-//! (`history-<what>-<w>x<h>-<lang>.png`).
+//! Its pictures at 1280×720, 720×1280 and 390×844, in English and
+//! Japanese, full and empty, where `DDI_OFFSCREEN_PPM` names a folder and
+//! a GPU is there (`history-<what>-<w>x<h>-<lang>.png`): the full ones
+//! over made-up plays of the bundled songs, for the look alone
+//! ([`picture_plays`]).
 
 mod common;
 
@@ -28,11 +30,16 @@ use std::sync::atomic::Ordering;
 
 use common::sources::{scratch, silence};
 use common::ui::top;
+use ddi_chart::ChartDigest;
 use ddi_desktop::play::host::Host;
 use ddi_desktop::songs::Songs;
 use ddi_ui::screens::Env;
+use ddi_ui::screens::data::Difficulty;
 use ddi_ui::screens::history::{HistoryScreen, HistorySource, HistoryView};
-use ddi_ui::state::history::{Ending, Lamp, Plays};
+use ddi_ui::state::history::list::KnownSong;
+use ddi_ui::state::history::{
+    ChartKey, Ending, Lamp, OriginChart, PlayOrigin, PlaySummary, Plays, Rejudged, Worked,
+};
 use ddi_ui::testing::Harness;
 use ddi_ui::{PointerKind, TextMode, Ui};
 
@@ -310,7 +317,7 @@ fn the_play_history_on_desktop() {
     r.run(1.0);
     assert_eq!(top(&r.h.ui), "start");
 
-    pictures(&songs, &sound);
+    pictures(&songs, &sound, &first);
     let _ = ddi_platform::storage::flush();
 }
 
@@ -332,8 +339,9 @@ fn walk(dir: &Path) -> Vec<std::path::PathBuf> {
 
 /// The pictures: the history over `songs` and an empty one, wide and
 /// upright, in English and Japanese.
-fn pictures(songs: &Rc<Songs>, sound: &ddi_desktop::preview::SharedPlayer) {
+fn pictures(songs: &Rc<Songs>, sound: &ddi_desktop::preview::SharedPlayer, template: &PlaySummary) {
     let mut pictures = common::gpu::Pictures::new();
+    let (made, kept) = picture_plays(songs, template);
     for lang in ["en", "ja"] {
         assert!(ddi_l10n::set_language(lang));
         for size in [[1280u32, 720u32], [720, 1280], [390, 844]] {
@@ -349,8 +357,13 @@ fn pictures(songs: &Rc<Songs>, sound: &ddi_desktop::preview::SharedPlayer) {
                 );
                 ui.set_focus_ring(false);
                 let screen = if full {
-                    ddi_desktop::play_history::screen(&env, songs, Some(sound.clone()), false)
-                        .expect("the history")
+                    ddi_desktop::play_history::screen_over(
+                        &env,
+                        songs,
+                        made.clone(),
+                        Some(sound.clone()),
+                        false,
+                    )
                 } else {
                     let plays =
                         Plays::new(Rc::new(ddi_platform::history::MemoryPlayStore::default()));
@@ -364,7 +377,8 @@ fn pictures(songs: &Rc<Songs>, sound: &ddi_desktop::preview::SharedPlayer) {
                 common::ui::resize(&mut ui, size);
                 common::ui::frames(&mut ui, 1.0);
                 if full {
-                    // A play of the day before chosen: its row lit.
+                    // Today's second play chosen (its row lit), the
+                    // list still at its top.
                     common::ui::key(&mut ui, "ArrowDown", "ArrowDown");
                     common::ui::frames(&mut ui, 0.5);
                 }
@@ -372,7 +386,26 @@ fn pictures(songs: &Rc<Songs>, sound: &ddi_desktop::preview::SharedPlayer) {
                 let name = format!("history-{what}-{}x{}-{lang}.png", size[0], size[1]);
                 pictures.shot(&mut ui, size, &name);
                 let v = env.state.borrow().history.clone().expect("shown");
-                assert_eq!(v.kept, if full { 4 } else { 0 });
+                assert_eq!(v.kept, if full { kept } else { 0 });
+                if full {
+                    let days: Vec<&String> =
+                        v.lines.iter().filter(|l| l.starts_with("# ")).collect();
+                    assert_eq!(days.len(), 3, "{:#?}", v.lines);
+                    let (today, yesterday) = if lang == "en" {
+                        ("Today", "Yesterday")
+                    } else {
+                        ("今日", "昨日")
+                    };
+                    assert!(days[0].contains(today), "{days:?}");
+                    assert!(days[1].contains(yesterday), "{days:?}");
+                    assert!(
+                        v.selected
+                            .as_deref()
+                            .is_some_and(|id| id.ends_with("-0006")),
+                        "{:?}",
+                        v.selected
+                    );
+                }
             }
         }
     }
@@ -406,4 +439,187 @@ fn the_start_menu_offers_the_history() {
         .collect();
         assert!(ys.windows(2).all(|w| w[0] < w[1]), "{ys:?}");
     }
+}
+
+/// The full pictures' plays, made up for the look alone (never kept):
+/// eight plays of the bundled songs and a found one over today, yesterday
+/// and three days ago, by this computer's clock: scores and grades that
+/// fit each other, a best that is the higher of two plays of a chart, a
+/// quit, an autoplayed play, one judged again, one failed and one of a
+/// song a source found. `template` a kept play, for what a summary holds
+/// that a row does not show. The plays, and how many.
+fn picture_plays(songs: &Rc<Songs>, template: &PlaySummary) -> (Rc<Plays>, usize) {
+    const HOUR: f64 = 3_600_000.0;
+    const MINUTE: f64 = 60_000.0;
+    let settings = ddi_ui::state::settings::Settings::cached();
+    let known: Vec<KnownSong> =
+        songs.listed(|l| ddi_ui::state::select_view::history_songs(l, &settings));
+    let chart = |title: &str, want: Difficulty| -> ChartKey {
+        let song = known
+            .iter()
+            .find(|k| k.entry.title == title)
+            .unwrap_or_else(|| {
+                let titles: Vec<&str> = known.iter().map(|k| k.entry.title.as_str()).collect();
+                panic!("the bundled {title} among {titles:?}")
+            });
+        let singles: Vec<_> = song
+            .entry
+            .charts
+            .iter()
+            .filter(|c| c.style == "dance-single" && c.digest.is_some())
+            .collect();
+        let c = singles
+            .iter()
+            .find(|c| c.difficulty == want)
+            .or(singles.first())
+            .unwrap_or_else(|| panic!("a Single chart of {title}"));
+        ChartKey {
+            song: song.entry.id.clone(),
+            digest: c.digest.expect("a digest"),
+            index: c.index as u32,
+        }
+    };
+    // DDI's percent (hundredths) and score, its letter and lamp.
+    let worked = |percent: i64, score: i64, grade: &str, lamp: Lamp| -> Worked {
+        let mut w = template.worked.clone().expect("the template worked out");
+        let mut v = w.score.ddi.unwrap_or_default();
+        v.percent = percent;
+        v.accuracy = percent;
+        v.ratio = percent * 100;
+        v.score = score;
+        v.most = 50_000;
+        v.points = 5 * percent;
+        w.score.ddi = Some(v);
+        w.score.percent = Some(percent as f64 / 10_000.0);
+        w.grade = grade.into();
+        w.lamp = lamp;
+        w.failed = lamp == Lamp::Failed;
+        w
+    };
+    let play = |key: ChartKey, time: f64, w: Worked| -> PlaySummary {
+        let mut s = template.clone();
+        s.chart = key;
+        s.time = time;
+        s.ended = if w.failed {
+            Ending::Failed
+        } else {
+            Ending::Finished
+        };
+        s.autoplay = false;
+        s.rejudged = None;
+        s.rejudge = None;
+        s.origin = None;
+        s.worked = Some(w);
+        s
+    };
+    // Today by this computer's clock: plays an hour or two ago, or, just
+    // after midnight, in the minutes since.
+    let now = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .unwrap()
+        .as_secs_f64()
+        * 1000.0;
+    let tz = f64::from(ddi_desktop::play::replays::tz_minutes(now)) * MINUTE;
+    let midnight = ((now + tz) / (24.0 * HOUR)).floor() * 24.0 * HOUR - tz;
+    let today = |ago: f64, fraction: f64| {
+        if now - midnight > 3.0 * HOUR {
+            now - ago
+        } else {
+            midnight + (now - midnight) * fraction
+        }
+    };
+    let day = |days: f64, hours: f64| midnight - days * 24.0 * HOUR + hours * HOUR;
+    let beatucada = chart("Beatucada", Difficulty::Hard);
+    let mut plays = vec![
+        // Three days ago: Beatucada failed (no best), Into My Dream's Easy.
+        play(
+            beatucada.clone(),
+            day(3.0, 20.0),
+            worked(5_120, 2_240_310, "F", Lamp::Failed),
+        ),
+        play(
+            chart("Into My Dream", Difficulty::Easy),
+            day(3.0, 20.4),
+            worked(9_921, 3_488_020, "SSS", Lamp::AmazingFullCombo),
+        ),
+    ];
+    // Yesterday: Beatucada (beaten today), Some Things Must judged again
+    // under DDI, a found song.
+    plays.push(play(
+        beatucada.clone(),
+        day(1.0, 18.5),
+        worked(9_180, 6_402_550, "S", Lamp::Clear),
+    ));
+    let mut again = play(
+        chart("Some Things Must (OutFox Edit)", Difficulty::Medium),
+        day(1.0, 19.1),
+        worked(8_130, 4_912_880, "A", Lamp::Clear),
+    );
+    again.rejudged = Some(Rejudged {
+        ruleset: again.ruleset.clone(),
+        worked: again.worked.clone(),
+    });
+    again.ruleset = ddi_engine::rules::presets::itg().key();
+    plays.push(again);
+    let mut found = play(
+        ChartKey {
+            song: "src:0123456789abcdef:0".into(),
+            digest: ChartDigest(0x5eed_1a57_e4f1_5400_0000_0000_0000_0001),
+            index: 2,
+        },
+        day(1.0, 21.7),
+        worked(6_790, 3_905_226, "B", Lamp::Clear),
+    );
+    found.origin = Some(PlayOrigin {
+        source: "this-computer".into(),
+        item: "Lanternfish".into(),
+        revision: None,
+        song: 0,
+        title: "Lanternfish".into(),
+        artist: "Kite Harbor".into(),
+        chart: OriginChart {
+            name: String::new(),
+            style: "dance-single".into(),
+            difficulty: Difficulty::Hard,
+            meter: 8,
+        },
+        reach: None,
+    });
+    plays.push(found);
+    // Today: Sweeteners quit, Into My Dream autoplayed, Beatucada's best.
+    let mut quit = play(
+        chart("Sweeteners", Difficulty::Hard),
+        today(2.8 * HOUR, 0.3),
+        worked(1_830, 1_180_400, "QUIT", Lamp::Quit),
+    );
+    quit.ended = Ending::Quit;
+    plays.push(quit);
+    let mut auto = play(
+        chart("Into My Dream", Difficulty::Hard),
+        today(1.2 * HOUR, 0.6),
+        worked(
+            10_000,
+            7_061_300,
+            ddi_engine::rules::ddi::ABSOLUTE_BOT,
+            Lamp::AbsoluteDito,
+        ),
+    );
+    auto.autoplay = true;
+    plays.push(auto);
+    plays.push(play(
+        beatucada,
+        today(0.4 * HOUR, 0.9),
+        worked(9_640, 6_804_120, "SS", Lamp::FullCombo),
+    ));
+    let n = plays.len();
+    let made = Plays::new(Rc::new(ddi_platform::history::MemoryPlayStore::default()));
+    made.load(|r| r.unwrap());
+    made.adopt(
+        plays
+            .into_iter()
+            .enumerate()
+            .map(|(i, s)| (format!("{:015}-{i:04}", s.time as u64), s))
+            .collect(),
+    );
+    (made, n)
 }

@@ -35,6 +35,18 @@ pub fn screen(
     over_select: bool,
 ) -> Option<HistoryScreen> {
     let plays = songs.plays.clone()?;
+    Some(screen_over(env, songs, plays, sound, over_select))
+}
+
+/// [`screen`] over `plays` (the history kept, or other plays: the
+/// offscreen pictures' made-up ones), named from `songs`' library.
+pub fn screen_over(
+    env: &Env,
+    songs: &Rc<Songs>,
+    plays: Rc<ddi_ui::state::history::Plays>,
+    sound: Option<SharedPlayer>,
+    over_select: bool,
+) -> HistoryScreen {
     let shell = {
         let (env, songs, plays) = (env.clone(), songs.clone(), plays.clone());
         Rc::new(move |call: HistoryCall, cx: &mut Cx| {
@@ -71,7 +83,7 @@ pub fn screen(
         let songs = songs.clone();
         move |id: &str| source_name(&songs, id)
     });
-    Some(HistoryScreen::new(env.clone(), source))
+    HistoryScreen::new(env.clone(), source)
 }
 
 /// What the screen asked for.
