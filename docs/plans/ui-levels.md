@@ -5616,3 +5616,22 @@ one. Now that failure is the picture's alone (`Prepared::Lost`): the
 picture drawn without the hand is not kept, and asked for again, the
 hand is prepared again; after `hand_scene::RETRIES` failures it is given
 up and the picture without it kept, as before.
+
+**What the stills hold.** A still was kept for the session up to 64 of
+them, but the painter held each source's last picture for the session
+whatever the stills let go, so nothing bounded their memory: a walk of
+every row held 211 sources, 354 MB at a scale of 2. Now the stills are
+kept to a budget in bytes (`stills::kept_bytes`): 128 MB at a device
+scale of 1 (the whole of Advanced's 89 MB there, with room for a
+chooser's tiles at other sizes), `s²` times that at a scale `s` (each
+picture has `s²` times the pixels), at most 256 MB (a scale of 2 keeps
+all of Basic's 173 MB and about two thirds of Advanced's), 48 MB where
+memory is tight (a phone's browser); 256 stills at most beside it.
+Past it, the still shown longest ago goes, never one asked for on
+screen (a card's, a chooser's tile, a dial's), and the painter lets go
+of every source that showed it but one asked for now (its picture
+shows until its new one comes): `Stills::frame` gives the shell `None`
+for it, and the screen that asked for it is told it is not drawn any
+more, so it waits for it again rather than show nothing. The numbers:
+`Stills::held` (kept, bytes, sources the painter holds), the web's
+`__DDI_DEBUG.ui.stills` and the painter's `externals`.

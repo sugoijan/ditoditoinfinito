@@ -754,6 +754,9 @@ pub(crate) fn debug_into(obj: &js_sys::Object) {
             set(&textures, "evictions", (t.evictions as f64).into());
             set(&textures, "loads", (t.loads as f64).into());
             set(obj, "textures", textures.into());
+            // The images the shell draws itself the painter holds (a
+            // chooser's stills among them, round PL).
+            set(obj, "externals", (stats.externals as f64).into());
             let x = stats.text;
             let text = js_sys::Object::new();
             set(&text, "pages", (x.pages as f64).into());

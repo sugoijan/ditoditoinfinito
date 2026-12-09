@@ -58,13 +58,14 @@ fn with<T>(gfx: &Gfx, f: impl FnOnce(&mut Stills<Load>) -> T) -> T {
 }
 
 /// Gives the painter each still drawn as its source's image.
-fn register(gfx: &Gfx, drawn: Vec<(String, wgpu::Texture)>) {
+fn register(gfx: &Gfx, drawn: Vec<(String, Option<wgpu::Texture>)>) {
     if drawn.is_empty() {
         return;
     }
+    // Those past the budget let go (round PL: `None`).
     crate::web::screen::with_painter(gfx, |p| {
         for (source, texture) in &drawn {
-            p.set_external_image(&gfx.device, source, Some(texture));
+            p.set_external_image(&gfx.device, source, texture.as_ref());
         }
     });
 }
@@ -74,10 +75,11 @@ fn register(gfx: &Gfx, drawn: Vec<(String, wgpu::Texture)>) {
 /// gone however it went (its page navigated away, a `surface` closing it)
 /// given up, then the next still's skin readied and, once in, the still
 /// drawn into `encoder`, and the live tiles.
-pub(crate) fn frame(gfx: &Gfx, encoder: &mut wgpu::CommandEncoder, inbox: &mut StillsInbox) {
+pub(crate) fn frame(gfx: &Gfx, encoder: &mut wgpu::CommandEncoder, inbox: &mut StillsInbox, scale: f32) {
     let drawn = with(gfx, |s| {
-        s.frame(
+        s.frame_held(
             inbox,
+            scale,
             &gfx.device,
             &gfx.queue,
             encoder,
@@ -106,6 +108,12 @@ pub(crate) fn frame(gfx: &Gfx, encoder: &mut wgpu::CommandEncoder, inbox: &mut S
 /// it, why it cannot show (`__DDI_DEBUG.ui.sceneHands`).
 pub(crate) fn hands() -> Vec<(bool, f64, f64, Option<String>)> {
     SLOT.with(|slot| slot.borrow().as_ref().map(|(_, s)| s.hands_report()).unwrap_or_default())
+}
+
+/// The stills kept, their bytes and the sources the painter holds one
+/// of them for (round PL, `__DDI_DEBUG.ui.stills`).
+pub(crate) fn held() -> (usize, u64, usize) {
+    SLOT.with(|slot| slot.borrow().as_ref().map(|(_, s)| s.held()).unwrap_or_default())
 }
 
 /// Whether stills wait to be drawn.

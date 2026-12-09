@@ -302,12 +302,13 @@ impl Gpu {
 
     /// The next still's skin read and, once in, the still drawn into
     /// `encoder` and given the painter.
-    fn draw_stills(&mut self, encoder: &mut wgpu::CommandEncoder) {
+    fn draw_stills(&mut self, encoder: &mut wgpu::CommandEncoder, scale: f32) {
         let (device, queue) = (&self.device, &self.queue);
         // What was asked since the last frame, a chooser gone however it
         // went given up, then the next still and the live tiles.
-        let drawn = self.chooser.frame(
+        let drawn = self.chooser.frame_held(
             &mut self.stills_asked,
+            scale,
             device,
             queue,
             encoder,
@@ -327,9 +328,11 @@ impl Gpu {
                 })
             },
         );
+        // Each drawn given the painter as its source's image, and those
+        // past the budget let go (round PL).
         for (source, texture) in drawn {
             self.painter
-                .set_external_image(&self.device, &source, Some(&texture));
+                .set_external_image(&self.device, &source, texture.as_ref());
         }
     }
 
@@ -401,7 +404,7 @@ impl Gpu {
         self.field
             .draw(&self.device, &self.queue, &mut encoder, &mut self.painter);
         // A chooser's stills, one a frame, before the painter shows them.
-        part("stills", || self.draw_stills(&mut encoder));
+        part("stills", || self.draw_stills(&mut encoder, scale));
         // The editor's field, when its picture changed.
         self.editor
             .draw(&self.device, &self.queue, &mut encoder, &mut self.painter);

@@ -45,8 +45,48 @@ use crate::hand_scene::{HandDraw, HandLoops, Prepared};
 /// under way.
 pub const STILL_SECONDS: f64 = 2.5;
 
-/// The most stills kept: the oldest go past it.
-pub const KEPT: usize = 64;
+/// The most stills kept, whatever their size (a backstop beside
+/// [`KEPT_BYTES`]): the walk of every Settings row at Advanced asks for
+/// about 210.
+pub const KEPT: usize = 256;
+
+/// The bytes of stills kept at a device scale of 1 (round PL): the walk
+/// of every row of Settings at Advanced is about 89 MB there (354 MB at a
+/// scale of 2), Basic's about 43 MB; this keeps all of either with room
+/// for a chooser's tiles at other sizes. A scale `s` keeps `s²` times as
+/// much (each picture has `s²` times the pixels), up to
+/// [`KEPT_BYTES_MOST`].
+pub const KEPT_BYTES: u64 = 128 << 20;
+
+/// The most bytes of stills kept at any scale (a scale of 2 keeps all of
+/// Basic, 173 MB, and about two thirds of Advanced).
+pub const KEPT_BYTES_MOST: u64 = 256 << 20;
+
+/// The bytes of stills kept where memory is tight (a phone's browser,
+/// round PL): about a section's cards and a chooser at a scale of 3.
+pub const KEPT_BYTES_SMALL: u64 = 48 << 20;
+
+/// The bytes of stills kept at device scale `scale` (`small`: where memory
+/// is tight).
+pub fn kept_bytes(scale: f32, small: bool) -> u64 {
+    if small {
+        return KEPT_BYTES_SMALL;
+    }
+    let s = f64::from(scale.clamp(1.0, 4.0));
+    ((KEPT_BYTES as f64 * s * s) as u64).min(KEPT_BYTES_MOST)
+}
+
+/// What a kept still weighs in memory.
+pub trait Weighs {
+    fn bytes(&self) -> u64;
+}
+
+impl Weighs for wgpu::Texture {
+    fn bytes(&self) -> u64 {
+        let block = u64::from(self.format().block_copy_size(None).unwrap_or(4));
+        u64::from(self.width()) * u64::from(self.height()) * block
+    }
+}
 
 /// The most live tiles drawn at once (Note colors' three; a chooser asking
 /// more has the rest as stills).
@@ -163,14 +203,31 @@ impl Compose {
     }
 }
 
+/// The set a screen is told what is drawn in ([`Wanted::drawn`]).
+type DrawnSet = Option<std::rc::Weak<RefCell<HashSet<String>>>>;
+
 /// The stills asked for and those drawn, by what they show (`T`: a
 /// texture; anything for the tests).
 pub struct Queue<T> {
     kept: HashMap<String, T>,
-    /// Their keys, oldest first.
+    /// Their keys, the one shown longest ago first.
     order: VecDeque<String>,
     jobs: VecDeque<Job>,
     drawn: Option<Rc<RefCell<HashSet<String>>>>,
+    /// The bytes kept, and the most to keep ([`kept_bytes`]).
+    bytes: u64,
+    budget: u64,
+    /// What each source was last given, and the set of the screen that
+    /// asked for it, told it is drawn: the painter holds that texture for
+    /// it until it is let go ([`Queue::take_released`]), the set then told
+    /// it is not drawn any more.
+    given: HashMap<String, (String, DrawnSet)>,
+    /// The keys and sources asked for now (what is on screen): never let
+    /// go.
+    shown_keys: HashSet<String>,
+    shown_sources: HashSet<String>,
+    /// Sources whose picture went: the painter is to let them go.
+    released: Vec<String>,
 }
 
 impl<T> Default for Queue<T> {
@@ -180,11 +237,17 @@ impl<T> Default for Queue<T> {
             order: VecDeque::new(),
             jobs: VecDeque::new(),
             drawn: None,
+            bytes: 0,
+            budget: KEPT_BYTES,
+            given: HashMap::new(),
+            shown_keys: HashSet::new(),
+            shown_sources: HashSet::new(),
+            released: Vec::new(),
         }
     }
 }
 
-impl<T: Clone> Queue<T> {
+impl<T: Clone + Weighs> Queue<T> {
     /// A chooser's stills (none: given up): those drawn before come back
     /// at once, the rest wait in the order asked.
     pub fn want(&mut self, wanted: &Wanted) -> Vec<(String, T)> {
@@ -197,10 +260,22 @@ impl<T: Clone> Queue<T> {
     fn want_jobs(&mut self, wanted: &Wanted, jobs: &[Job]) -> Vec<(String, T)> {
         self.jobs.clear();
         self.drawn = (!wanted.stills.is_empty()).then(|| wanted.drawn.clone());
+        // What is on screen now: never let go while it is.
+        self.shown_keys = jobs
+            .iter()
+            .flat_map(|j| std::iter::once(j).chain(j.compose.iter().flat_map(Compose::inputs)))
+            .map(|j| j.key.clone())
+            .collect();
+        self.shown_sources = wanted.stills.iter().map(|s| s.source.clone()).collect();
         let mut ready = Vec::new();
         for (still, job) in wanted.stills.iter().zip(jobs) {
             match self.kept.get(&job.key) {
-                Some(t) => ready.push((still.source.clone(), t.clone())),
+                Some(t) => {
+                    ready.push((still.source.clone(), t.clone()));
+                    self.touch(&job.key);
+                    let set = self.drawn.as_ref().map(Rc::downgrade);
+                    self.given.insert(still.source.clone(), (job.key.clone(), set));
+                }
                 None => {
                     // What it is made from first, each once (a pair's
                     // parts, a part of a screen's whole).
@@ -244,19 +319,87 @@ impl<T: Clone> Queue<T> {
             }
             !same
         });
+        let set = self.drawn.as_ref().map(Rc::downgrade);
+        for (source, _) in &ready {
+            self.given.insert(source.clone(), (job.key.clone(), set.clone()));
+        }
         self.keep(job.key, t);
         self.tell(&ready);
         ready
     }
 
+    /// The most bytes of stills to keep ([`kept_bytes`]): past it, those
+    /// shown longest ago go, never one on screen.
+    pub fn set_budget(&mut self, bytes: u64) {
+        if bytes != self.budget {
+            self.budget = bytes;
+            self.trim();
+        }
+    }
+
+    /// The stills kept, their bytes, and the sources the painter holds
+    /// one of them for.
+    pub fn held(&self) -> (usize, u64, usize) {
+        (self.kept.len(), self.bytes, self.given.len())
+    }
+
+    /// The sources whose pictures went since this was last asked: the
+    /// shell's painter lets them go (`Painter::set_external_image` with
+    /// none).
+    pub fn take_released(&mut self) -> Vec<String> {
+        std::mem::take(&mut self.released)
+    }
+
+    /// `key` shown now: the last to go.
+    fn touch(&mut self, key: &str) {
+        if let Some(i) = self.order.iter().position(|k| k == key) {
+            let k = self.order.remove(i).expect("found");
+            self.order.push_back(k);
+        }
+    }
+
     fn keep(&mut self, key: String, t: T) {
-        self.kept.insert(key.clone(), t);
+        self.bytes += t.bytes();
+        if let Some(old) = self.kept.insert(key.clone(), t) {
+            self.bytes -= old.bytes();
+        }
         self.order.retain(|k| *k != key);
         self.order.push_back(key);
-        while self.order.len() > KEPT {
-            if let Some(old) = self.order.pop_front() {
-                self.kept.remove(&old);
+        self.trim();
+    }
+
+    /// Lets go of the stills past the budget, those shown longest ago
+    /// first, never one on screen; the sources showing them released.
+    fn trim(&mut self) {
+        while self.bytes > self.budget || self.order.len() > KEPT {
+            let Some(i) = self.order.iter().position(|k| !self.shown_keys.contains(k)) else {
+                break;
+            };
+            let key = self.order.remove(i).expect("found");
+            self.let_go(&key);
+        }
+    }
+
+    /// `key`'s still gone: its bytes, and the painter's hold of it for
+    /// every source showing it that is not asked for now (one asked for
+    /// now shows it until its new picture comes).
+    fn let_go(&mut self, key: &str) {
+        if let Some(t) = self.kept.remove(key) {
+            self.bytes -= t.bytes();
+        }
+        let gone: Vec<String> = self
+            .given
+            .iter()
+            .filter(|(source, (k, _))| k == key && !self.shown_sources.contains(*source))
+            .map(|(source, _)| source.clone())
+            .collect();
+        for source in gone {
+            if let Some((_, Some(set))) = self.given.remove(&source)
+                && let Some(set) = set.upgrade()
+            {
+                set.borrow_mut().remove(&source);
             }
+            self.released.push(source);
         }
     }
 
@@ -280,7 +423,9 @@ impl<T: Clone> Queue<T> {
     /// Forgets the still drawn as `key` shows: asked for again, it is
     /// drawn again (a stand-in's, round LT).
     fn forget(&mut self, key: &str) {
-        self.kept.remove(key);
+        if let Some(t) = self.kept.remove(key) {
+            self.bytes -= t.bytes();
+        }
         self.order.retain(|k| k != key);
     }
 
@@ -443,6 +588,11 @@ fn job_of(still: &ddi_ui::screens::chooser::Still) -> Job {
         chat,
         reduced,
     }
+}
+
+/// What the painter is given, each a source's texture.
+fn given(drawn: Vec<(String, wgpu::Texture)>) -> Vec<(String, Option<wgpu::Texture>)> {
+    drawn.into_iter().map(|(s, t)| (s, Some(t))).collect()
 }
 
 /// What a still's words are drawn in, for its key (round PL): every
@@ -924,6 +1074,9 @@ pub struct Stills<L: SkinLoad> {
     /// Skins replaced this session as the stills last knew it
     /// ([`skin_changed`]).
     skin_changes: u32,
+    /// Memory is tight here (a phone's browser): the smaller budget
+    /// ([`KEPT_BYTES_SMALL`]).
+    small: bool,
     /// Where the shell's music and picture come from
     /// ([`Stills::set_sources`]), and whether each is waited for.
     sources: Option<Sources>,
@@ -1102,6 +1255,7 @@ impl<L: SkinLoad> Default for Stills<L> {
             last: None,
             emotes_version: 0,
             skin_changes: 0,
+            small: false,
             sources: None,
             music_wanted: false,
             picture_wanted: false,
@@ -1327,6 +1481,18 @@ impl<L: SkinLoad> Stills<L> {
             || self.release
     }
 
+    /// Memory is tight here (a phone's browser, round PL): the stills
+    /// kept to [`KEPT_BYTES_SMALL`].
+    pub fn set_small(&mut self, small: bool) {
+        self.small = small;
+    }
+
+    /// The stills kept, their bytes, and the sources the painter holds
+    /// one of them for (round PL; the web's `__DDI_DEBUG.ui.stills`).
+    pub fn held(&self) -> (usize, u64, usize) {
+        self.queue.held()
+    }
+
     /// Whether stills wait to be drawn (not the live tiles).
     pub fn stills_waiting(&self) -> bool {
         self.queue.pending()
@@ -1438,7 +1604,8 @@ impl<L: SkinLoad> Stills<L> {
     /// and while anything is pending the next still and the live tiles
     /// drawn ([`Stills::step`]), then the music and picture wanted taken
     /// from the shell's [`Sources`]: what the painter is to be given now,
-    /// in that order.
+    /// in that order. The stills kept to the budget at a scale of 1,
+    /// what went past it not told ([`Stills::frame_held`] tells it).
     #[allow(clippy::too_many_arguments)]
     pub fn frame(
         &mut self,
@@ -1450,20 +1617,44 @@ impl<L: SkinLoad> Stills<L> {
         start: impl FnMut(&str, &Layout, Env) -> L,
         install: impl FnMut(L::Skin) -> Staging,
     ) -> Vec<(String, wgpu::Texture)> {
+        self.frame_held(inbox, 1.0, device, queue, encoder, float, start, install)
+            .into_iter()
+            .filter_map(|(s, t)| Some((s, t?)))
+            .collect()
+    }
+
+    /// [`Stills::frame`] as the shells run it (round PL): what the painter
+    /// is to be given, then the sources it is to let go (`None`: their
+    /// stills went past the budget). `scale` is the device's, the
+    /// budget's measure ([`kept_bytes`]).
+    #[allow(clippy::too_many_arguments)]
+    pub fn frame_held(
+        &mut self,
+        inbox: &mut StillsInbox,
+        scale: f32,
+        device: &wgpu::Device,
+        queue: &wgpu::Queue,
+        encoder: &mut wgpu::CommandEncoder,
+        float: Option<wgpu::TextureFormat>,
+        start: impl FnMut(&str, &Layout, Env) -> L,
+        install: impl FnMut(L::Skin) -> Staging,
+    ) -> Vec<(String, Option<wgpu::Texture>)> {
+        self.queue.set_budget(kept_bytes(scale, self.small));
         let (wanted, warm) = inbox.take();
         let mut out = Vec::new();
         if let Some(wanted) = wanted {
-            out.extend(self.want(&wanted));
+            out.extend(given(self.want(&wanted)));
         }
-        out.extend(self.follow_emotes());
+        out.extend(given(self.follow_emotes()));
         if warm {
-            out.extend(self.want(&Wanted::warm()));
+            out.extend(given(self.want(&Wanted::warm())));
         }
         self.tidy();
         if self.pending() {
-            out.extend(self.step(device, queue, encoder, float, start, install));
+            out.extend(given(self.step(device, queue, encoder, float, start, install)));
         }
         self.follow_sources();
+        out.extend(self.queue.take_released().into_iter().map(|source| (source, None)));
         out
     }
 
@@ -2181,6 +2372,128 @@ mod tests {
     use super::*;
     use ddi_ui::screens::chooser::Still;
     use ddi_ui::state::settings::Settings;
+
+    impl Weighs for u32 {
+        fn bytes(&self) -> u64 {
+            0
+        }
+    }
+
+    impl Weighs for &str {
+        fn bytes(&self) -> u64 {
+            0
+        }
+    }
+
+    impl Weighs for usize {
+        fn bytes(&self) -> u64 {
+            0
+        }
+    }
+
+    /// A picture of so many bytes, for the budget's tests.
+    #[derive(Clone, Copy, Debug, PartialEq)]
+    struct Pic(u32, u64);
+
+    impl Weighs for Pic {
+        fn bytes(&self) -> u64 {
+            self.1
+        }
+    }
+
+    /// `n` stills under `prefix`, each its own picture (sizes apart).
+    fn pictures(prefix: &str, n: usize, from: u32) -> Wanted {
+        Wanted {
+            stills: (0..n)
+                .map(|i| Still {
+                    source: format!("{prefix}/{i}"),
+                    settings: Settings::default(),
+                    size: [100 + from + i as u32, 120],
+                    subject: Subject::Field,
+                    live: false,
+                    beside: None,
+                    share: ddi_ui::screens::chooser::PAIR_HALF,
+                    foot: 0.0,
+                })
+                .collect(),
+            ..Wanted::default()
+        }
+    }
+
+    /// A painter as the shells keep one: each source's picture given, or
+    /// let go.
+    fn paint(painter: &mut HashMap<String, Pic>, q: &mut Queue<Pic>, given: Vec<(String, Pic)>) {
+        painter.extend(given);
+        for source in q.take_released() {
+            painter.remove(&source);
+        }
+    }
+
+    /// Round PL: past the budget the stills shown longest ago go, never
+    /// those on screen (a chooser's tiles), and the painter lets go of
+    /// every source whose still went (its texture freed with it).
+    #[test]
+    fn past_the_budget_what_is_off_screen_goes_and_the_painter_lets_it_go() {
+        let mut q: Queue<Pic> = Queue::default();
+        q.set_budget(100);
+        let mut painter = HashMap::new();
+        let drawn = |q: &mut Queue<Pic>, painter: &mut HashMap<String, Pic>, n: u32| {
+            for i in 0..n {
+                let ready = q.done(Pic(i, 30));
+                paint(painter, q, ready);
+            }
+        };
+        // A section's five cards: 150 bytes, all on screen, all kept.
+        let cards = pictures("card-still", 5, 0);
+        let ready = q.want(&cards);
+        paint(&mut painter, &mut q, ready);
+        drawn(&mut q, &mut painter, 5);
+        assert_eq!(q.held(), (5, 150, 5), "what is on screen stays past the budget");
+        // A chooser over them, three tiles: the cards go as it fills.
+        let tiles = pictures("chooser-still/row", 3, 50);
+        let ready = q.want(&tiles);
+        paint(&mut painter, &mut q, ready);
+        drawn(&mut q, &mut painter, 3);
+        let (kept, bytes, held) = q.held();
+        assert!(bytes <= 100, "within the budget: {bytes}");
+        let keys: Vec<String> = tiles.stills.iter().map(|s| job_of(s).key).collect();
+        assert!(keys.iter().all(|k| q.kept.contains_key(k)), "the chooser's tiles stay");
+        assert_eq!(kept, 3);
+        assert_eq!(held, 3);
+        // The painter holds the tiles alone: no card's source the queue
+        // let go.
+        let mut sources: Vec<&String> = painter.keys().collect();
+        sources.sort();
+        assert_eq!(sources, ["chooser-still/row/0", "chooser-still/row/1", "chooser-still/row/2"]);
+        // Asked for again, a card is drawn again (its picture went).
+        assert!(q.want(&cards).is_empty());
+        assert!(q.pending());
+    }
+
+    /// A source let go is told to the screen that asked for it: its card
+    /// waits for its picture again rather than show none.
+    #[test]
+    fn a_source_let_go_is_no_longer_drawn() {
+        let mut q: Queue<Pic> = Queue::default();
+        q.set_budget(30);
+        let cards = pictures("card-still", 1, 0);
+        q.want(&cards);
+        q.done(Pic(0, 30));
+        assert!(cards.drawn.borrow().contains("card-still/0"));
+        q.want(&pictures("chooser-still/row", 1, 50));
+        q.done(Pic(1, 30));
+        assert_eq!(q.take_released(), ["card-still/0"]);
+        assert!(!cards.drawn.borrow().contains("card-still/0"));
+    }
+
+    #[test]
+    fn the_budget_grows_with_the_device_scale_to_its_most() {
+        assert_eq!(kept_bytes(1.0, false), KEPT_BYTES);
+        assert_eq!(kept_bytes(0.5, false), KEPT_BYTES);
+        assert_eq!(kept_bytes(1.25, false), (KEPT_BYTES as f64 * 1.5625) as u64);
+        assert_eq!(kept_bytes(2.0, false), KEPT_BYTES_MOST);
+        assert_eq!(kept_bytes(3.0, true), KEPT_BYTES_SMALL);
+    }
 
     fn wanted(skins: &[Option<&str>]) -> Wanted {
         Wanted {

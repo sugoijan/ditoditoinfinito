@@ -1444,7 +1444,12 @@ Rust and the browser are implementation details, not advertised features.
   `render` (`ddi-shell`), so neither keeps a copy: a play's
   `RenderOptions` and Options' field preview's options and skin from the
   settings, a chooser's stills drawn by a field preview of their own
-  (`crates/shell/src/stills.rs`, one a frame, kept for the session by
+  (`crates/shell/src/stills.rs`, one a frame, kept for the session up
+  to `stills::kept_bytes`, round PL (128 MB at a device scale of 1, `s²`
+  times that at a scale `s`, at most 256 MB; 48 MB where memory is
+  tight): past it those shown longest ago go, never one on screen, the
+  painter letting go of their sources (`Stills::frame`'s `None`;
+  `Stills::held`, the web's `__DDI_DEBUG.ui.stills`); kept by
   what it shows, round PL: the judgments' words the player chose, where
   it draws the game's words their language and level, and a skin
   replaced under its key, `stills::skin_changed`, the web's import and

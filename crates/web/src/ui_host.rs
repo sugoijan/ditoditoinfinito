@@ -2152,7 +2152,7 @@ impl Host {
             f.release(&gfx);
         }
         // A chooser's stills, one a frame, before the 2D pass shows them.
-        crate::chooser_stills::frame(&gfx, &mut encoder, &mut self.stills_wanted);
+        crate::chooser_stills::frame(&gfx, &mut encoder, &mut self.stills_wanted, self.ui.viewport().scale);
         if let Some(hook) = self.frame_hook.as_mut() {
             self.hook_busy = hook(&gfx, &mut encoder, &self.ui, time_ms);
         }
@@ -2411,6 +2411,16 @@ fn publish_now(h: &Host) {
             a.push(&o);
         }
         set(&ui, "sceneHands", a.into());
+    }
+    // Settings' stills kept (round PL): `{kept, bytes, sources}`, the
+    // sources the painter holds one of them for.
+    {
+        let (kept, bytes, sources) = crate::chooser_stills::held();
+        let o = js_sys::Object::new();
+        set(&o, "kept", (kept as u32).into());
+        set(&o, "bytes", (bytes as f64).into());
+        set(&o, "sources", (sources as u32).into());
+        set(&ui, "stills", o.into());
     }
     // The skins' textures held on the device, one copy a skin
     // (`ddi_render::skin_store`): `{skins, users, bytes, shared, adopted}`.
