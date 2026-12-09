@@ -2151,6 +2151,21 @@ impl Host {
         {
             f.release(&gfx);
         }
+        // Settings' pictures drawn ahead (round PL): never under the
+        // loader, on the play's route (its prompt, the play, its results,
+        // a watched stage), with a room's stage due or the page hidden.
+        if let Some(env) = self.theme.as_ref().map(|t| t.env().clone()) {
+            let hidden = web_sys::window()
+                .and_then(|w| w.document())
+                .is_some_and(|d| d.hidden());
+            let route = !matches!(crate::router::Route::current(), crate::router::Route::Play(_));
+            let gates = !self.embedded
+                && route
+                && !hidden
+                && crate::boot::revealed()
+                && !crate::chooser_stills::room_due();
+            crate::chooser_stills::follow_ahead(&gfx, &mut self.ui, &env, gates);
+        }
         // A chooser's stills, one a frame, before the 2D pass shows them.
         crate::chooser_stills::frame(&gfx, &mut encoder, &mut self.stills_wanted, self.ui.viewport().scale);
         if let Some(hook) = self.frame_hook.as_mut() {
@@ -2420,6 +2435,13 @@ fn publish_now(h: &Host) {
         set(&o, "kept", (kept as u32).into());
         set(&o, "bytes", (bytes as f64).into());
         set(&o, "sources", (sources as u32).into());
+        // Drawn ahead (round PL): how many so far this session, how many
+        // left on the list, whether it is open now, memory tight here.
+        let (left, open) = crate::chooser_stills::ahead();
+        set(&o, "drawnAhead", (ddi_shell::stills::drawn_ahead() as f64).into());
+        set(&o, "aheadLeft", (left as u32).into());
+        set(&o, "aheadOpen", open.into());
+        set(&o, "small", crate::chooser_stills::small().into());
         set(&ui, "stills", o.into());
     }
     // The skins' textures held on the device, one copy a skin

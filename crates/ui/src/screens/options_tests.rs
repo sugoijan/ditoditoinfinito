@@ -3773,9 +3773,15 @@ fn the_homes_look_tile_shows_its_arrows_once_idle() {
             _ => None,
         })
     };
-    assert!(cards_asked(&r).is_none(), "nothing under the entrance");
+    // Under the entrance only what is kept already (round PL: drawn
+    // ahead), nothing drawn for it.
+    assert!(
+        cards_asked(&r).is_none_or(|s| s.kept_only()),
+        "nothing drawn under the entrance"
+    );
     r.h.run(1.5);
     let asked = cards_asked(&r).expect("the home's picture asked");
+    assert!(!asked.kept_only(), "every one asked once idle");
     let sources: Vec<&str> = asked.stills.iter().map(|s| s.source.as_str()).collect();
     // Round PX-E: Look's skins (the player's the Arrows card's own still;
     // the others, where the world has them, after Battle's opponents'),
@@ -5137,4 +5143,96 @@ fn show_advanced_settings_shows_gameplays_cards_at_each_level() {
     let c = chooser(&r).expect("its chooser");
     assert_eq!(c.rows, ["show_advanced"]);
     assert!(r.h.ui.bounds("Level.Option0").is_none(), "nothing of the picture hit or measured");
+}
+
+/// Every still Settings asks for in a request: the run's requests from
+/// `from` on.
+fn stills_from(r: &Rig, from: usize) -> Vec<super::chooser::Still> {
+    r.h.requests[from..]
+        .iter()
+        .filter_map(|q| match q {
+            UiRequest::Stills(s) => Some(s.stills.clone()),
+            _ => None,
+        })
+        .flatten()
+        .collect()
+}
+
+/// Round PL: every still Settings asks for (the home's, a section's
+/// cards', a chooser's tiles, a dial's picture) is in the list drawn
+/// ahead, the very same still (its source, its picture, its size), made
+/// before Settings was opened: what was drawn ahead is found kept.
+#[test]
+fn every_still_settings_asks_for_is_in_the_list_drawn_ahead() {
+    let mut r = rig_home([1280.0, 720.0], DESIGN, Level::Advanced, None);
+    let plan = super::options::ahead::plan(&r.env, &r.model, r.h.ui.viewport(), false);
+    let missing = |asked: &[super::chooser::Still]| -> Vec<String> {
+        asked
+            .iter()
+            .filter(|s| {
+                let s = super::chooser::Still { live: false, ..(*s).clone() };
+                !plan.iter().any(|p| p.still == s)
+            })
+            .map(|s| s.source.clone())
+            .collect()
+    };
+    r.h.run(1.5);
+    let home = stills_from(&r, 0);
+    assert!(home.len() >= 3, "the home's stills asked: {}", home.len());
+    assert!(missing(&home).is_empty(), "{:?}", missing(&home));
+    let tiers = |t: super::options::ahead::Tier| plan.iter().filter(|p| p.tier == t).count();
+    let sources: HashSet<&str> = home.iter().map(|s| s.source.as_str()).collect();
+    assert_eq!(tiers(super::options::ahead::Tier::Home), sources.len());
+    // Into the first section from the home, then along the sections.
+    r.h.key("Enter", "Enter");
+    r.h.run(0.5);
+    for (section, rows) in [("Gameplay", &["speed"][..]), ("Look", &["noteskin", "field_place", "bg_brightness", "opponent_fields"][..])] {
+        let from = r.h.requests.len().saturating_sub(4);
+        r.section(section);
+        r.h.run(0.5);
+        let cards = stills_from(&r, from);
+        assert!(!cards.is_empty(), "{section}'s cards asked");
+        assert!(missing(&cards).is_empty(), "{section}: {:?}", missing(&cards));
+        for row in rows {
+            r.row(row);
+            let from = r.h.requests.len();
+            r.h.key("Enter", "Enter");
+            r.h.run(0.5);
+            let opened = stills_from(&r, from);
+            assert!(!opened.is_empty(), "{row}'s chooser or dial asked");
+            assert!(missing(&opened).is_empty(), "{row}: {:?}", missing(&opened));
+            r.h.key("Escape", "Escape");
+            r.h.run(0.5);
+        }
+    }
+}
+
+/// Round PL: the screens let drawing ahead go on only once revealed, at
+/// rest and a second after the last input, on Settings (or a chooser
+/// over it), never under a dialog of another kind; an idle shell with
+/// stills to draw ahead is woken when the second has passed.
+#[test]
+fn drawing_ahead_waits_a_second_after_any_input() {
+    let mut r = rig_home([1280.0, 720.0], DESIGN, Level::Advanced, None);
+    r.h.run(1.2);
+    assert!(r.h.ui.ahead_ok(), "idle on Settings' home");
+    r.h.key("ArrowRight", "ArrowRight");
+    assert!(!r.h.ui.ahead_ok(), "stopped by the press");
+    r.h.ui.set_ahead_wanted(true);
+    let wake = r.h.ui.wake_in().expect("woken for it");
+    assert!(wake > 0.9 && wake <= 1.0, "{wake}");
+    r.h.ui.set_ahead_wanted(false);
+    r.h.run(0.5);
+    assert!(!r.h.ui.ahead_ok());
+    r.h.run(0.6);
+    assert!(r.h.ui.ahead_ok(), "a second after");
+    // A chooser over Settings: on (its own stills go first).
+    r.h.key("Enter", "Enter");
+    r.h.run(0.3);
+    r.row("noteskin");
+    r.h.key("Enter", "Enter");
+    r.h.run(1.5);
+    assert!(chooser(&r).is_some());
+    assert!(r.h.ui.ahead_ok(), "a chooser over Settings");
+    assert!(r.h.ui.settings_shown());
 }

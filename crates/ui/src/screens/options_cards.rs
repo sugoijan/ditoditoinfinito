@@ -694,6 +694,50 @@ impl OptionsScreen {
         }
     }
 
+    /// The home's stills at `k` pixels a point, in the order they are
+    /// asked for: the player's skin's first, then Gameplay's field and
+    /// Battle's (the same skin), Battle's opponents' (the same skin
+    /// again: before the others, which would have the preview ready the
+    /// player's skin once more, a long frame), then the other skins, one
+    /// skin readied after another.
+    pub(super) fn home_stills(&self, k: f32) -> Vec<Still> {
+        let mut order: Vec<&Art> = Vec::new();
+        for (_, arts) in &self.pics.home {
+            order.extend(arts.first());
+        }
+        let skin = |a: &Art| match a {
+            Art::Still { still, .. } => still.settings.noteskin.clone(),
+            _ => None,
+        };
+        let player = order.first().and_then(|a| skin(a));
+        let extras = || self.pics.home.iter().flat_map(|(_, arts)| arts.iter().skip(1));
+        order.extend(extras().filter(|a| skin(a) == player));
+        order.extend(extras().filter(|a| skin(a) != player));
+        order
+            .into_iter()
+            .filter_map(|art| match art {
+                Art::Still { still, natural, .. } => {
+                    let mut s = (**still).clone();
+                    s.size = chooser::px(*natural, k);
+                    Some(s)
+                }
+                _ => None,
+            })
+            .collect()
+    }
+
+    /// The still row `o`'s card shows at `k` pixels a point, if one.
+    pub(super) fn card_still(&self, o: &OptionDef, k: f32) -> Option<Still> {
+        match self.art_of(o)? {
+            Art::Still { still, natural, .. } => {
+                let mut s = *still;
+                s.size = chooser::px(natural, k);
+                Some(s)
+            }
+            _ => None,
+        }
+    }
+
     /// The stills the section's cards show, asked of the shell (none while
     /// a chooser is up: it asks for its own; given up on the home): those
     /// drawn before come at once.
@@ -710,26 +754,12 @@ impl OptionsScreen {
         // others, which would have the preview ready the player's skin
         // once more, a long frame), then the other skins, one skin
         // readied after another.
-        if self.view == super::View::Home && self.warmed {
-            let mut order: Vec<&Art> = Vec::new();
-            for (_, arts) in &self.pics.home {
-                order.extend(arts.first());
-            }
-            let skin = |a: &Art| match a {
-                Art::Still { still, .. } => still.settings.noteskin.clone(),
-                _ => None,
-            };
-            let player = order.first().and_then(|a| skin(a));
-            let extras = || self.pics.home.iter().flat_map(|(_, arts)| arts.iter().skip(1));
-            order.extend(extras().filter(|a| skin(a) == player));
-            order.extend(extras().filter(|a| skin(a) != player));
-            for art in order {
-                if let Art::Still { still, natural, .. } = art {
-                    let mut s = (**still).clone();
-                    s.size = chooser::px(*natural, k);
-                    stills.push(s);
-                }
-            }
+        // Before, those drawn ahead (round PL): kept already, given at
+        // once, none drawn under the entrance.
+        let mut kept_only = false;
+        if self.view == super::View::Home {
+            stills = self.home_stills(k);
+            kept_only = !self.warmed;
         }
         if self.view == super::View::Section {
             // The focused card's first, then in order.
@@ -765,7 +795,7 @@ impl OptionsScreen {
             }
             return;
         }
-        if stills == self.pics.asked.stills && !again {
+        if stills == self.pics.asked.stills && kept_only == self.pics.asked.warm && !again {
             return;
         }
         // A row whose still is another now waits for it: its source taken
@@ -783,6 +813,7 @@ impl OptionsScreen {
             }
         }
         self.pics.asked.stills = stills;
+        self.pics.asked.warm = kept_only;
         let wanted = chooser::Stills {
             owner: Rc::downgrade(&self.pics.alive),
             ..self.pics.asked.clone()

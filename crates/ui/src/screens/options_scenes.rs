@@ -1456,6 +1456,8 @@ mod tests {
     /// but for the dusk sky's backdrop named `Sky` where it was `Mock`,
     /// cleanup round S5D; and for Dancing hand in Battle's two a stage,
     /// round DP; and for the backdrop's brightness 0.8 where it was 0.6,
-    /// one sky floor for every scene, round PN).
-    const PIN: u64 = 5264120400299478069;
+    /// one sky floor for every scene, round PN; and for the settings'
+    /// `stills_ahead_off: false`, round PL, the text otherwise byte for
+    /// byte the same).
+    const PIN: u64 = 17164225220907442676;
 }

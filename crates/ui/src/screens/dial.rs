@@ -31,7 +31,7 @@ use ddi_actor::Actor;
 use ddi_l10n::msg::common;
 
 use super::chooser::{
-    Area, ChoosePick, MovingFn, PAD, StillPicture, Stills, live_source, px, still_drawn,
+    Area, ChoosePick, MovingFn, PAD, Still, StillPicture, Stills, live_source, px, still_drawn,
     still_waiting,
 };
 use super::{Env, frame, left};
@@ -578,47 +578,19 @@ impl DialDialog {
         self.end(cx);
         cx.close(!changed);
     }
-}
 
-impl Screen for DialDialog {
-    /// Closed by anything but itself (a surface, its owner leaving): as
-    /// its own Back ends it, its sound stopped and the volume put back
-    /// (review 3, settings-sound-motion F1).
-    fn closing(&mut self, cx: &mut Cx) {
-        if !self.done {
-            self.end(cx);
-        }
-    }
-
-    fn presentation(&self) -> Option<crate::look::Presentation<'_>> {
-        Some(self.env.presentation())
-    }
-
-    fn pointer_preview(&self, target: &crate::hit::Target) -> Option<crate::cursor::Preview> {
-        let pointer = self.spec.pointer.as_ref()?;
-        target
-            .chain
-            .iter()
-            .any(|n| n == "DialPicture")
-            .then(|| pointer(self.value))
-    }
-
-    fn name(&self) -> &str {
-        NAME
-    }
-
-    fn build(&mut self, cx: &mut Cx) -> Actor {
-        self.opened.get_or_insert(cx.time());
+    /// Its frame's parts laid out (its title, its Done, its lead), and
+    /// the places of its track, picture and number.
+    fn lay_out(&mut self) -> Vec<Actor> {
         let env = self.env.clone();
         let Area {
-            zoom,
             panel: [x, y, w, h],
             upright,
             ..
         } = self.area;
         // Its lead in two lines at most, one where the panel is short.
         let most = if h < 360.0 { 1 } else { 2 };
-        let (mut children, mut top) = super::chooser::frame_parts(
+        let (children, mut top) = super::chooser::frame_parts(
             &env,
             &self.area,
             &self.spec.title,
@@ -661,6 +633,62 @@ impl Screen for DialDialog {
             self.number_box = [col, top, (rx + rw - col).max(80.0)];
             self.centered = false;
         }
+        children
+    }
+
+    /// The still a dial of `spec` asks for first where Settings opens it
+    /// over `area` at device scale `scale` (round PL: drawn ahead under
+    /// the key its own request has): its value shown's, if a still.
+    pub fn planned(env: &Env, spec: DialSpec, area: Area, scale: f32) -> Option<Still> {
+        let host = DialHost {
+            pick: Rc::new(|_: &str, _: usize, _: &mut Cx| {}),
+            hear: None,
+            act: None,
+        };
+        let mut d = DialDialog::new(env.clone(), spec, area, host);
+        d.lay_out();
+        let DialPicture::Still(make) = &d.spec.picture else {
+            return None;
+        };
+        let [_, _, pw, ph] = d.picture_box;
+        if pw < 1.0 || ph < 1.0 {
+            return None;
+        }
+        Some(make(d.value).request(d.source(d.value), px([pw, ph], area.zoom * scale), false))
+    }
+}
+
+impl Screen for DialDialog {
+    /// Closed by anything but itself (a surface, its owner leaving): as
+    /// its own Back ends it, its sound stopped and the volume put back
+    /// (review 3, settings-sound-motion F1).
+    fn closing(&mut self, cx: &mut Cx) {
+        if !self.done {
+            self.end(cx);
+        }
+    }
+
+    fn presentation(&self) -> Option<crate::look::Presentation<'_>> {
+        Some(self.env.presentation())
+    }
+
+    fn pointer_preview(&self, target: &crate::hit::Target) -> Option<crate::cursor::Preview> {
+        let pointer = self.spec.pointer.as_ref()?;
+        target
+            .chain
+            .iter()
+            .any(|n| n == "DialPicture")
+            .then(|| pointer(self.value))
+    }
+
+    fn name(&self) -> &str {
+        NAME
+    }
+
+    fn build(&mut self, cx: &mut Cx) -> Actor {
+        self.opened.get_or_insert(cx.time());
+        let zoom = self.area.zoom;
+        let mut children = self.lay_out();
         children.push(self.content(cx));
         let mut root = super::dialog::dialog_root(children);
         if zoom != 1.0 {

@@ -159,6 +159,23 @@ impl Phase {
     }
 }
 
+/// No input for this long before Settings' pictures are drawn ahead, and
+/// after any (round PL, [`Ui::ahead_ok`]).
+pub const AHEAD_IDLE: f64 = 1.0;
+
+/// The screens at rest on which Settings' pictures are drawn ahead (round
+/// PL): the start menu, song select, Settings, the multiplayer home and
+/// the pages (calibration's menu, the credits, the experimental settings).
+pub const AHEAD_SCREENS: &[&str] = &[
+    "start",
+    "select",
+    "options",
+    "multiplayer",
+    "calibration",
+    "credits",
+    "experimental",
+];
+
 struct Layer {
     id: u64,
     screen: Box<dyn Screen>,
@@ -336,6 +353,10 @@ pub struct Ui {
     /// ([`Ui::set_loader_bar`]).
     loader_bar: Option<(f32, f32)>,
     input_time: Option<f64>,
+    /// When the last input came, on [`Ui::time`]'s clock, and whether the
+    /// shell has stills to draw ahead (round PL, [`Ui::ahead_ok`]).
+    last_input: f64,
+    ahead_wanted: bool,
     active_time: f64,
     active_animating: bool,
     dirty: bool,
@@ -427,6 +448,8 @@ impl Ui {
             held: false,
             loader_bar: None,
             input_time: None,
+            last_input: 0.0,
+            ahead_wanted: false,
             active_time: 0.0,
             active_animating: false,
             dirty: true,
@@ -948,6 +971,8 @@ impl Ui {
     /// for a reveal that never comes, unseen).
     pub fn reveal(&mut self) {
         self.hold_entrances = false;
+        // Nothing drawn ahead under the entrances: a second from here.
+        self.last_input = self.time;
         if !self.held {
             return;
         }
@@ -993,6 +1018,10 @@ impl Ui {
     pub fn handle(&mut self, event: UiEvent) -> Outcome {
         // Any event may change what is under the mouse.
         self.hover_stale = true;
+        // Any input stops drawing ahead for a second (round PL).
+        if !matches!(event, UiEvent::Focus(_) | UiEvent::Resize { .. }) {
+            self.last_input = self.time;
+        }
         if (matches!(&event, UiEvent::Key(k) if k.down)
             || matches!(&event, UiEvent::Menu(m) if m.down)
             || matches!(&event, UiEvent::Pad(e) if e.pressed))
@@ -1262,6 +1291,18 @@ impl Ui {
     /// monotonic clock and stands still while the computer sleeps).
     pub fn set_wall_ms(&mut self, ms: u64) {
         self.wall_ms = Some(ms);
+    }
+
+    /// Whether the top screen is Settings (or a chooser or a dial over
+    /// it): where memory is tight, the only place stills are drawn ahead
+    /// (round PL).
+    pub fn settings_shown(&self) -> bool {
+        let mut shown = self.layers.iter().rev().filter(|l| !l.chrome);
+        match shown.next().map(|l| l.screen.name()) {
+            Some("options") => true,
+            Some(crate::screens::chooser::NAME) => shown.next().is_some_and(|l| l.screen.name() == "options"),
+            _ => false,
+        }
     }
 
     /// Whether every screen is at rest: none coming in, leaving or
@@ -1797,12 +1838,57 @@ impl Ui {
     /// ([`Screen::wake_at`]), none past: an idle shell asks for a frame
     /// once that long has passed and it told [`Ui::idle_for`] so.
     pub fn wake_in(&self) -> Option<f64> {
+        let ahead = self.ahead_wake().map(|left| left + self.time);
         self.awake()
             .iter()
             .filter_map(|l| l.screen.wake_at())
+            .chain(ahead)
             .filter(|at| at.is_finite())
             .min_by(f64::total_cmp)
             .map(|at| (at - self.time).max(0.0))
+    }
+
+    /// The shell has stills to draw ahead (round PL), or none: while it
+    /// has, an idle shell is woken once the idle second has passed
+    /// ([`Ui::wake_in`]); without, it asks for no frame.
+    pub fn set_ahead_wanted(&mut self, yes: bool) {
+        self.ahead_wanted = yes;
+    }
+
+    /// Whether Settings' pictures may be drawn ahead now (round PL), as
+    /// far as the screens go: they were revealed, every one is at rest,
+    /// none has had input for [`AHEAD_IDLE`], and the top one is a screen
+    /// that waits on the player ([`AHEAD_SCREENS`]; a chooser or a dial
+    /// over Settings), never a play's prompt, the results or a dialog.
+    /// The shells add their own gates (a play, a room's stage due, the
+    /// window or the page hidden, the switch).
+    pub fn ahead_ok(&self) -> bool {
+        self.ahead_screens() && self.time - self.last_input >= AHEAD_IDLE
+    }
+
+    /// Whether the screens alone would let drawing ahead go on, the idle
+    /// second aside.
+    fn ahead_screens(&self) -> bool {
+        if self.hold_entrances || self.held || !self.settled() {
+            return false;
+        }
+        let mut shown = self.layers.iter().rev().filter(|l| !l.chrome);
+        let Some(top) = shown.next() else {
+            return false;
+        };
+        let name = top.screen.name();
+        if name == crate::screens::chooser::NAME {
+            return shown.next().is_some_and(|l| l.screen.name() == "options");
+        }
+        AHEAD_SCREENS.contains(&name)
+    }
+
+    /// Seconds until the idle second has passed where it is all that
+    /// keeps drawing ahead waiting.
+    fn ahead_wake(&self) -> Option<f64> {
+        (self.ahead_wanted && self.ahead_screens())
+            .then(|| (self.last_input + AHEAD_IDLE - self.time).max(0.0))
+            .filter(|left| *left > 0.0)
     }
 
     /// The shell drew no frames for `seconds` (idle, nothing moving): the

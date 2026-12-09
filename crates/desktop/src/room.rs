@@ -508,6 +508,15 @@ pub fn prepare_audience(job: LoadJob) {
     prepare_online_with(tx.as_ref(), &current(), job, None);
 }
 
+/// Whether the run's room has a stage due for the player (round PL:
+/// nothing is drawn ahead meanwhile); none made for the asking.
+pub fn stage_due() -> bool {
+    ROOM.with_borrow(|r| {
+        r.as_ref()
+            .is_some_and(|room| room.try_borrow().is_ok_and(|c| c.stage_due().is_some()))
+    })
+}
+
 /// The run's practice room, made at first.
 pub fn current() -> SharedRoom {
     let room = ROOM.with(|r| {

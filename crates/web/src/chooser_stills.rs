@@ -116,7 +116,138 @@ pub(crate) fn held() -> (usize, u64, usize) {
     SLOT.with(|slot| slot.borrow().as_ref().map(|(_, s)| s.held()).unwrap_or_default())
 }
 
-/// Whether stills wait to be drawn.
+/// Whether stills wait to be drawn, or are drawn ahead.
 pub(crate) fn pending() -> bool {
-    SLOT.with(|slot| slot.borrow().as_ref().is_some_and(|(_, s)| s.pending()))
+    SLOT.with(|slot| {
+        slot.borrow()
+            .as_ref()
+            .is_some_and(|(_, s)| s.pending() || s.ahead_wants_frames())
+    })
+}
+
+/// The stills left to draw ahead and whether drawing ahead is open
+/// (round PL, `__DDI_DEBUG.ui.stills`).
+pub(crate) fn ahead() -> (usize, bool) {
+    let left = SLOT.with(|slot| slot.borrow().as_ref().map_or(0, |(_, s)| s.ahead_left()));
+    (left, AHEAD.with_borrow(|a| a.open))
+}
+
+/// Drawing Settings' pictures ahead, as the web follows it (round PL).
+#[derive(Default)]
+struct Ahead {
+    /// The device it was planned on; open last frame; the screens let it
+    /// then; the switch off (read as the screens' answer changes); what
+    /// the list was made from.
+    generation: u64,
+    open: bool,
+    screens: bool,
+    off: Option<bool>,
+    key: Option<u64>,
+}
+
+thread_local! {
+    static AHEAD: RefCell<Ahead> = RefCell::new(Ahead::default());
+    /// Memory is tight on this device ([`small`]), read once.
+    static SMALL: std::cell::OnceCell<bool> = const { std::cell::OnceCell::new() };
+}
+
+/// The most memory, in gigabytes, `navigator.deviceMemory` says a device
+/// has where it is taken as tight (round PL): Chrome rounds it to 0.25,
+/// 0.5, 1, 2, 4 or 8; at 2 or less a phone's or a small tablet's.
+const SMALL_MEMORY_GB: f64 = 2.0;
+
+/// Whether memory is tight here (round PL): the signals a phone's room
+/// songs' default reads (`crate::app`'s: the browser asks to save data,
+/// or the screen's short side is under 600 CSS pixels), or
+/// `navigator.deviceMemory` at [`SMALL_MEMORY_GB`] or less where the
+/// browser gives it. There Settings' pictures are drawn ahead only while
+/// Settings shows (its home and the section looked at), never from the
+/// start menu or song select, and kept to the smaller budget
+/// (`ddi_shell::stills::KEPT_BYTES_SMALL`).
+pub(crate) fn small() -> bool {
+    SMALL.with(|s| {
+        *s.get_or_init(|| {
+            let memory = web_sys::window()
+                .and_then(|w| js_sys::Reflect::get(&w.navigator(), &"deviceMemory".into()).ok())
+                .and_then(|v| v.as_f64())
+                .is_some_and(|gb| gb <= SMALL_MEMORY_GB);
+            memory || crate::app::phone_or_saving()
+        })
+    })
+}
+
+/// Drawing ahead this frame (round PL, `docs/plans/ui-levels.md` section
+/// 45): open where `gates` hold (the page shown, the loader gone, no
+/// play's route, no room's stage due) and the screens let it
+/// ([`ddi_ui::Ui::ahead_ok`]), the experimental switch on; where memory
+/// is tight ([`small`]), only while Settings shows. Its list made from
+/// the options' model as it opens where what it is made from changed.
+pub(crate) fn follow_ahead(gfx: &Gfx, ui: &mut ddi_ui::Ui, env: &ddi_ui::screens::Env, gates: bool) {
+    use ddi_ui::screens::options::ahead;
+    let small = small();
+    let gates = gates && (!small || ui.settings_shown());
+    let screens = ui.ahead_ok();
+    AHEAD.with_borrow_mut(|a| {
+        if a.generation != gfx.generation {
+            *a = Ahead {
+                generation: gfx.generation,
+                ..Ahead::default()
+            };
+        }
+        if a.off.is_none() || screens != a.screens {
+            a.off = Some(ddi_ui::state::settings::Settings::load().stills_ahead_off);
+            a.screens = screens;
+        }
+        let off = a.off.unwrap_or(false);
+        let open = gates && screens && !off;
+        with(gfx, |s| {
+            s.set_small(small);
+            if open && !a.open {
+                let settings = ddi_ui::state::settings::Settings::load();
+                let skins = crate::noteskins::choices_cached().map_or(0, |c| c.skins.len());
+                let key = ahead::key(&settings, ui.viewport(), skins);
+                if a.key != Some(key) {
+                    let model = ahead_model(settings);
+                    let plan = ahead::plan(env, &model, ui.viewport(), small);
+                    let stills: Vec<_> = plan.into_iter().map(|p| p.still).collect();
+                    s.set_ahead(&stills);
+                    a.key = Some(key);
+                }
+            }
+            if off && a.key.take().is_some() {
+                s.set_ahead(&[]);
+            }
+            s.set_ahead_open(open);
+        });
+        a.open = open;
+        ui.set_ahead_wanted(gates && !off);
+    });
+}
+
+/// Whether a room kept this session has a stage due for the player
+/// (round PL: nothing is drawn ahead meanwhile); none made for the asking.
+pub(crate) fn room_due() -> bool {
+    let due = |r: Option<ddi_ui::state::room::SharedRoom>| {
+        r.is_some_and(|r| r.try_borrow().is_ok_and(|c| c.stage_due().is_some()))
+    };
+    due(crate::online::kept_room()) || due(crate::room::kept_last_room())
+}
+
+/// The options' model Settings' pictures are drawn ahead from: the
+/// settings over the skins read last (the boot's preload reads them),
+/// nothing fetched for it.
+fn ahead_model(
+    settings: ddi_ui::state::settings::Settings,
+) -> std::rc::Rc<RefCell<ddi_ui::screens::options_model::OptionsModel>> {
+    use ddi_ui::screens::options_model::{OptionsModel, SystemMotion, World};
+    let world = World {
+        system_motion: SystemMotion::Known(crate::web::display::system_reduced()),
+        ..World::default()
+    };
+    let mut model = OptionsModel::new(settings, world);
+    if let Some(c) = crate::noteskins::choices_cached() {
+        model.set_noteskins(c.skins.clone(), c.default_lua_off.is_some(), c.complete);
+        model.set_skin_parameters(c.parameters.clone());
+    }
+    std::rc::Rc::new(RefCell::new(model))
 }

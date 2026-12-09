@@ -112,3 +112,15 @@ play = false
 actions = [
   { id = "log.open_folder", label = "Open the log folder", done = "The log folder was opened in the system's file manager.", platforms = ["desktop"] },
 ]
+
+[[entry]]
+key = "stills.ahead"
+group = "SETTINGS"
+name = "Ready Settings' pictures ahead"
+line = "While the game waits on you (the start menu, song select, Settings, the pages, a second after your last input), it draws Settings' pictures one at a time, so that a section or a chooser shows them as it opens. Never during a play, its start or its loading. Off, each picture is drawn when it is first shown."
+kind = "switch"
+default = true
+platforms = ["web", "desktop"]
+desktop = ""
+web = ""
+play = false

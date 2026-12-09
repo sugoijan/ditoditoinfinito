@@ -1454,7 +1454,25 @@ Rust and the browser are implementation details, not advertised features.
   it draws the game's words their language and level, and a skin
   replaced under its key, `stills::skin_changed`, the web's import and
   removal; a hand whose preparation failed that picture's alone, never
-  kept, `Prepared::Lost`, given up after `hand_scene::RETRIES`; each
+  kept, `Prepared::Lost`, given up after `hand_scene::RETRIES`; drawn
+  ahead while the game waits on the player, round PL
+  (`docs/plans/ui-levels.md` section 45, "Drawing ahead"): a list kept
+  apart from what is shown, `Stills::set_ahead`, planned without
+  opening a screen by `ddi_ui::screens::options::ahead::plan` (the
+  home's stills, the last section's cards, its focused card's chooser
+  or dial, the rest of it, the other sections, Advanced's last), drawn
+  one a frame under `stills::AHEAD_SHARE` of measured work (counted by
+  kind where the clock is coarse), one skin readied at a time, only
+  where `Ui::ahead_ok` (the start menu, song select, Settings and the
+  pages at rest, `AHEAD_IDLE` after the last input) and the shell's
+  gates hold (the loader gone, no play, prompt, loading or results, no
+  room's stage due, the window or page shown; a phone's browser only
+  while Settings shows, `chooser_stills::small`), never a fetch nor a
+  song's music analyzed for it; what it drew given at once when asked,
+  Settings' home asking under its entrance for those kept alone
+  (`chooser::Stills::kept_only`); the experimental settings' "Ready
+  Settings' pictures ahead" (`stills.ahead`, `Settings::stills_ahead_off`)
+  Off draws none; `stills::drawn_ahead` counts them; each
   still and live tile's frame showing only what it asks for, whatever
   its preview drew before: `FieldPreview::forget_scene` lets go of a
   scene's chat layer, Battle bar, links, miniatures, hand and receptors'

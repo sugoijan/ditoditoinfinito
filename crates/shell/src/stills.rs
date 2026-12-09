@@ -88,6 +88,43 @@ impl Weighs for wgpu::Texture {
     }
 }
 
+/// The share of a frame drawing ahead may take on average (round PL): a
+/// quarter of a 60 Hz frame. A still is drawn whole in one frame (its
+/// skin readied over several, [`STAGE_PIXELS`] a frame), so the share is
+/// kept as a credit: each frame adds it (never more than one frame's
+/// worth), each step drawing ahead takes what it cost, and none is begun
+/// while the credit is spent.
+pub const AHEAD_SHARE: f64 = 0.004;
+
+/// A clock whose smallest step is over this (Firefox's millisecond) is
+/// too coarse to measure a still by: each is then counted at least at
+/// its kind's cost ([`counted`]).
+const COARSE_CLOCK: f64 = 0.000_25;
+
+/// What a still of `job`'s kind costs to draw, in seconds (round PL's
+/// measures: the medians of every row's stills drawn at Advanced).
+fn counted(job: &Job) -> f64 {
+    if job.compose.is_some() {
+        return 0.003;
+    }
+    match &job.draws {
+        Draws::Field => 0.005,
+        Draws::Phrase(_) => 0.010,
+        Draws::Generated(..) => 0.003,
+        Draws::Scene(scene) => {
+            if job.hand.is_some() {
+                0.017
+            } else if job.touch.is_some() {
+                0.019
+            } else if scene_words(scene) {
+                0.031
+            } else {
+                0.005
+            }
+        }
+    }
+}
+
 /// The most live tiles drawn at once (Note colors' three; a chooser asking
 /// more has the rest as stills).
 pub const LIVE_MOST: usize = 4;
@@ -131,6 +168,9 @@ struct Job {
     /// A part of another still (a pair's, a screen's whole): kept, never
     /// given to the painter.
     part: bool,
+    /// Drawn ahead (round PL, [`Queue::set_ahead`]): kept, given to
+    /// nobody, until a screen asks for it.
+    ahead: bool,
     /// The room's chat behind its scene's play, as its settings show it,
     /// and whether motion is reduced (round PX-H, [`crate::chat_scene`]).
     chat: Option<(ddi_session::chat::ChatConfig, bool)>,
@@ -203,6 +243,26 @@ impl Compose {
     }
 }
 
+thread_local! {
+    /// Stills drawn ahead this session (round PL), for the tests and the
+    /// debug views: what a play, its prompt or its loading may never move.
+    static AHEAD_DRAWN: std::cell::Cell<u64> = const { std::cell::Cell::new(0) };
+}
+
+/// The stills drawn ahead this session (round PL): none while a play,
+/// its prompt or its loading shows.
+pub fn drawn_ahead() -> u64 {
+    AHEAD_DRAWN.with(std::cell::Cell::get)
+}
+
+/// Where a still stands ([`Stills::ahead_state`]).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum AheadState {
+    Kept,
+    Passed,
+    Waiting,
+}
+
 /// The set a screen is told what is drawn in ([`Wanted::drawn`]).
 type DrawnSet = Option<std::rc::Weak<RefCell<HashSet<String>>>>;
 
@@ -228,6 +288,16 @@ pub struct Queue<T> {
     shown_sources: HashSet<String>,
     /// Sources whose picture went: the painter is to let them go.
     released: Vec<String>,
+    /// The stills to draw ahead, in their order (round PL,
+    /// [`Queue::set_ahead`]); those drawn ahead and shown on no screen
+    /// since, in the order drawn (the first to go past the budget, the
+    /// last drawn first); whether the budget is full of them (drawing
+    /// ahead stops until the list is made again).
+    ahead: VecDeque<Job>,
+    ahead_drawn: Vec<String>,
+    ahead_full: bool,
+    /// Those passed over (what they show not here yet).
+    ahead_passed: HashSet<String>,
 }
 
 impl<T> Default for Queue<T> {
@@ -243,6 +313,10 @@ impl<T> Default for Queue<T> {
             shown_keys: HashSet::new(),
             shown_sources: HashSet::new(),
             released: Vec::new(),
+            ahead: VecDeque::new(),
+            ahead_drawn: Vec::new(),
+            ahead_full: false,
+            ahead_passed: HashSet::new(),
         }
     }
 }
@@ -258,6 +332,7 @@ impl<T: Clone + Weighs> Queue<T> {
     /// [`Queue::want`] with `wanted`'s stills' jobs made already, in its
     /// order.
     fn want_jobs(&mut self, wanted: &Wanted, jobs: &[Job]) -> Vec<(String, T)> {
+        self.park_ahead();
         self.jobs.clear();
         self.drawn = (!wanted.stills.is_empty()).then(|| wanted.drawn.clone());
         // What is on screen now: never let go while it is.
@@ -276,6 +351,8 @@ impl<T: Clone + Weighs> Queue<T> {
                     let set = self.drawn.as_ref().map(Rc::downgrade);
                     self.given.insert(still.source.clone(), (job.key.clone(), set));
                 }
+                // Only those kept wanted (round PL): none drawn.
+                None if wanted.kept_only() => {}
                 None => {
                     // What it is made from first, each once (a pair's
                     // parts, a part of a screen's whole).
@@ -297,6 +374,77 @@ impl<T: Clone + Weighs> Queue<T> {
         !self.jobs.is_empty()
     }
 
+    /// Whether stills a screen asked for wait to be drawn (not those
+    /// drawn ahead).
+    pub fn shown_pending(&self) -> bool {
+        self.jobs.iter().any(|j| !j.ahead)
+    }
+
+    /// The stills to draw ahead, in order (round PL): those kept already
+    /// passed over as they come; the list before replaced, a still being
+    /// drawn ahead put back first.
+    fn set_ahead(&mut self, jobs: Vec<Job>) {
+        self.park_ahead();
+        self.ahead = jobs
+            .into_iter()
+            .map(|mut j| {
+                j.ahead = true;
+                j
+            })
+            .collect();
+        self.ahead_full = false;
+        self.ahead_passed.clear();
+    }
+
+    /// Stills left to draw ahead.
+    pub fn ahead_left(&self) -> usize {
+        if self.ahead_full {
+            return 0;
+        }
+        self.ahead.iter().filter(|j| !self.kept.contains_key(&j.key)).count()
+            + self.jobs.iter().filter(|j| j.ahead && !j.part).count()
+    }
+
+    /// The next still to draw ahead (and its parts), where no screen's
+    /// waits, that `may` allows: whether one is to be drawn now.
+    fn pull_ahead(&mut self, may: impl Fn(&Job) -> bool) -> bool {
+        if !self.jobs.is_empty() {
+            return self.jobs.iter().any(|j| j.ahead);
+        }
+        if self.ahead_full {
+            return false;
+        }
+        while let Some(job) = self.ahead.pop_front() {
+            if self.kept.contains_key(&job.key) {
+                continue;
+            }
+            if !may(&job) {
+                self.ahead_passed.insert(job.key);
+                continue;
+            }
+            for part in job.compose.iter().flat_map(Compose::inputs) {
+                if !self.kept.contains_key(&part.key) && !self.jobs.iter().any(|j| j.key == part.key) {
+                    let mut part = part.clone();
+                    part.ahead = true;
+                    self.jobs.push_back(part);
+                }
+            }
+            self.jobs.push_back(job);
+            return true;
+        }
+        false
+    }
+
+    /// What was being drawn ahead put back at the front of the list
+    /// (drawing ahead stopped, or a screen asks for its own).
+    fn park_ahead(&mut self) {
+        let parked: Vec<Job> = self.jobs.iter().filter(|j| j.ahead && !j.part).cloned().collect();
+        self.jobs.retain(|j| !j.ahead);
+        for job in parked.into_iter().rev() {
+            self.ahead.push_front(job);
+        }
+    }
+
     fn next(&self) -> Option<&Job> {
         self.jobs.front()
     }
@@ -308,6 +456,14 @@ impl<T: Clone + Weighs> Queue<T> {
             return Vec::new();
         };
         if job.part {
+            self.keep(job.key, t);
+            return Vec::new();
+        }
+        if job.ahead {
+            // Drawn ahead: kept for the screen that asks for it, the
+            // first to go while none has.
+            AHEAD_DRAWN.with(|n| n.set(n.get() + 1));
+            self.ahead_drawn.push(job.key.clone());
             self.keep(job.key, t);
             return Vec::new();
         }
@@ -352,6 +508,7 @@ impl<T: Clone + Weighs> Queue<T> {
 
     /// `key` shown now: the last to go.
     fn touch(&mut self, key: &str) {
+        self.ahead_drawn.retain(|k| k != key);
         if let Some(i) = self.order.iter().position(|k| k == key) {
             let k = self.order.remove(i).expect("found");
             self.order.push_back(k);
@@ -372,10 +529,22 @@ impl<T: Clone + Weighs> Queue<T> {
     /// first, never one on screen; the sources showing them released.
     fn trim(&mut self) {
         while self.bytes > self.budget || self.order.len() > KEPT {
-            let Some(i) = self.order.iter().position(|k| !self.shown_keys.contains(k)) else {
-                break;
+            // Those drawn ahead and never shown first, the last drawn
+            // first (the furthest down the list); the budget then full of
+            // them, drawing ahead stops.
+            let key = match self.ahead_drawn.iter().rposition(|k| !self.shown_keys.contains(k)) {
+                Some(i) => {
+                    self.ahead_full = true;
+                    self.ahead_drawn.remove(i)
+                }
+                None => {
+                    let Some(i) = self.order.iter().position(|k| !self.shown_keys.contains(k)) else {
+                        break;
+                    };
+                    self.order[i].clone()
+                }
             };
-            let key = self.order.remove(i).expect("found");
+            self.order.retain(|k| *k != key);
             self.let_go(&key);
         }
     }
@@ -384,6 +553,7 @@ impl<T: Clone + Weighs> Queue<T> {
     /// every source showing it that is not asked for now (one asked for
     /// now shows it until its new picture comes).
     fn let_go(&mut self, key: &str) {
+        self.ahead_drawn.retain(|k| k != key);
         if let Some(t) = self.kept.remove(key) {
             self.bytes -= t.bytes();
         }
@@ -427,6 +597,7 @@ impl<T: Clone + Weighs> Queue<T> {
             self.bytes -= t.bytes();
         }
         self.order.retain(|k| k != key);
+        self.ahead_drawn.retain(|k| k != key);
     }
 
     fn tell(&self, ready: &[(String, T)]) {
@@ -585,6 +756,7 @@ fn job_of(still: &ddi_ui::screens::chooser::Still) -> Job {
         touch,
         compose: None,
         part: false,
+        ahead: false,
         chat,
         reduced,
     }
@@ -1077,6 +1249,12 @@ pub struct Stills<L: SkinLoad> {
     /// Memory is tight here (a phone's browser): the smaller budget
     /// ([`KEPT_BYTES_SMALL`]).
     small: bool,
+    /// Drawing ahead (round PL): whether the shell's gates are open this
+    /// frame ([`Stills::set_ahead_open`]), the credit of the frame's share
+    /// left ([`AHEAD_SHARE`]) and the clock's smallest step seen.
+    ahead_open: bool,
+    credit: f64,
+    resolution: f64,
     /// Where the shell's music and picture come from
     /// ([`Stills::set_sources`]), and whether each is waited for.
     sources: Option<Sources>,
@@ -1256,6 +1434,9 @@ impl<L: SkinLoad> Default for Stills<L> {
             emotes_version: 0,
             skin_changes: 0,
             small: false,
+            ahead_open: false,
+            credit: 0.0,
+            resolution: f64::INFINITY,
             sources: None,
             music_wanted: false,
             picture_wanted: false,
@@ -1330,7 +1511,7 @@ impl<L: SkinLoad> Stills<L> {
     /// nothing is wanted any more, the live tiles no longer asked for
     /// let go.
     pub fn want(&mut self, wanted: &Wanted) -> Vec<(String, wgpu::Texture)> {
-        if wanted.warm {
+        if wanted.warm && !wanted.kept_only() {
             self.warm = true;
             return Vec::new();
         }
@@ -1339,7 +1520,7 @@ impl<L: SkinLoad> Stills<L> {
         self.emotes_version = crate::picture_emotes::version();
         // The pictures' emotes (round EM): their fallback read for any
         // chat's picture, the providers asked only for a chooser's.
-        let chats = wanted.stills.iter().filter(|s| shows_chat(s));
+        let chats = wanted.stills.iter().filter(|s| shows_chat(s) && !wanted.kept_only());
         let mut any = false;
         let mut chooser = false;
         for s in chats {
@@ -1365,7 +1546,8 @@ impl<L: SkinLoad> Stills<L> {
         // Each still's job made once for all of what follows.
         let jobs: Vec<Job> = wanted.stills.iter().map(job_of).collect();
         let ready = self.queue.want_jobs(wanted, &jobs);
-        if !self.queue.pending() {
+        // Only what is kept asked for (round PL): the skin left as it is.
+        if !self.queue.pending() && !wanted.kept_only() {
             self.skin.cancel();
             // Every still there already: the stills' preview keeps its
             // skin only where these stills are drawn in it (Settings'
@@ -1461,7 +1643,7 @@ impl<L: SkinLoad> Stills<L> {
     /// page going do not): its stills not drawn, its live tiles stopped
     /// and their skins let go at the next step. Whether it did.
     pub fn tidy(&mut self) -> bool {
-        let owed = self.queue.pending() || !self.live.is_empty();
+        let owed = self.queue.shown_pending() || !self.live.is_empty();
         if owed && self.owner.upgrade().is_none() {
             self.want(&Wanted::default());
             return true;
@@ -1493,9 +1675,109 @@ impl<L: SkinLoad> Stills<L> {
         self.queue.held()
     }
 
-    /// Whether stills wait to be drawn (not the live tiles).
+    /// The stills to draw ahead, in order (round PL,
+    /// `ddi_ui::screens::options::ahead`): kept for the screens that ask
+    /// for them, drawn one at a time while the shell says they may be
+    /// ([`Stills::set_ahead_open`]). The list before replaced.
+    pub fn set_ahead(&mut self, stills: &[ddi_ui::screens::chooser::Still]) {
+        self.queue.set_ahead(stills.iter().map(job_of).collect());
+    }
+
+    /// Whether stills may be drawn ahead this frame (the shell's gates:
+    /// the screens at rest and idle, no play, its prompt or its loading,
+    /// no room's stage due, the window or the page seen, the switch on).
+    /// Shut, what was being drawn ahead is put back, its skin's load and
+    /// its hand's preparation let go: nothing goes on behind a play.
+    pub fn set_ahead_open(&mut self, open: bool) {
+        if self.ahead_open && !open {
+            let busy = self.queue.jobs.iter().any(|j| j.ahead);
+            self.queue.park_ahead();
+            if busy {
+                if !self.skin.ready() {
+                    self.skin.cancel();
+                    self.staging = None;
+                }
+                self.passes.hands.drop_unready();
+            }
+        }
+        if !open {
+            self.credit = self.credit.min(0.0);
+        }
+        self.ahead_open = open;
+    }
+
+    /// Stills left to draw ahead.
+    pub fn ahead_left(&self) -> usize {
+        self.queue.ahead_left()
+    }
+
+    /// TESTS AND DEBUG VIEWS: where `still` stands (round PL): kept, or
+    /// passed over while drawing ahead (what it shows not here), or not
+    /// (yet).
+    pub fn ahead_state(&self, still: &ddi_ui::screens::chooser::Still) -> AheadState {
+        let key = job_of(still).key;
+        if self.queue.kept.contains_key(&key) {
+            AheadState::Kept
+        } else if self.queue.ahead_passed.contains(&key) {
+            AheadState::Passed
+        } else {
+            AheadState::Waiting
+        }
+    }
+
+    /// Whether drawing ahead wants frames now: open, with stills left
+    /// (shut, or done, it asks for none).
+    pub fn ahead_wants_frames(&self) -> bool {
+        self.ahead_open && self.queue.ahead_left() > 0
+    }
+
+    /// The next still to draw ahead taken where the frame's share has
+    /// credit and no screen's still waits: whether one is being drawn.
+    /// One that would ask for what is not here yet (the music a generated
+    /// background is drawn on, the song's picture a scene shows: read or
+    /// fetched for a chooser that shows them, never for one not opened) is
+    /// passed over. A skin other than the one the stills' preview holds
+    /// is readied only once that one is let go.
+    fn take_ahead(&mut self) -> bool {
+        if !self.ahead_open {
+            return false;
+        }
+        self.credit = (self.credit + AHEAD_SHARE).min(AHEAD_SHARE);
+        if self.queue.shown_pending() {
+            return false;
+        }
+        if self.queue.jobs.iter().any(|j| j.ahead) {
+            return self.credit > 0.0;
+        }
+        if self.credit <= 0.0 {
+            return false;
+        }
+        let (music, picture) = (self.music().is_some(), self.picture().is_some());
+        let may = |j: &Job| {
+            let wants_music = matches!(j.draws, Draws::Generated(..)) || j.over.is_some();
+            let wants_picture = j.draws.scene().is_some_and(|s| {
+                matches!(s.backdrop, SceneBackdrop::Song | SceneBackdrop::Generated)
+            });
+            (music || !wants_music) && (picture || !wants_picture)
+        };
+        if !self.queue.pull_ahead(may) {
+            return false;
+        }
+        let want = self.queue.jobs.iter().find(|j| !j.part && j.ahead).map(|j| j.want.clone());
+        let other = |w: &SkinWant| want.as_ref().is_some_and(|want| w != want);
+        let needs_skin = self.queue.jobs.front().is_some_and(|j| j.compose.is_none() && !matches!(j.draws, Draws::Generated(..)));
+        if needs_skin && self.skin.shown().is_some_and(|(w, _)| other(w)) {
+            self.skin = SkinSlot::default();
+            self.staging = None;
+            self.release = self.preview.as_ref().is_some_and(|p| p.noteskin().is_some());
+        }
+        true
+    }
+
+    /// Whether stills a screen asked for wait to be drawn (not the live
+    /// tiles, nor those drawn ahead, round PL).
     pub fn stills_waiting(&self) -> bool {
-        self.queue.pending()
+        self.queue.shown_pending()
     }
 
     /// How many tiles are live.
@@ -1650,8 +1932,24 @@ impl<L: SkinLoad> Stills<L> {
             out.extend(given(self.want(&Wanted::warm())));
         }
         self.tidy();
-        if self.pending() {
+        // Drawing ahead (round PL): a step of it where the share allows,
+        // what it took counted against the share.
+        let ahead = self.take_ahead();
+        let waits_ahead = !ahead && !self.queue.shown_pending() && self.queue.jobs.iter().any(|j| j.ahead);
+        let skip = waits_ahead && self.live.is_empty() && !self.warm;
+        if self.pending() && !skip {
+            let counted_now = self.queue.jobs.front().filter(|j| j.ahead).map(counted);
+            let clock = self.host_clock();
+            let at = clock.as_ref().map(|c| c());
             out.extend(given(self.step(device, queue, encoder, float, start, install)));
+            if let (Some(cost), Some(at), Some(c)) = (counted_now, at, clock) {
+                let took = (c() - at).max(0.0);
+                if took > 0.0 {
+                    self.resolution = self.resolution.min(took);
+                }
+                let coarse = self.resolution > COARSE_CLOCK;
+                self.credit -= if coarse { took.max(cost) } else { took };
+            }
         }
         self.follow_sources();
         out.extend(self.queue.take_released().into_iter().map(|source| (source, None)));
@@ -2484,6 +2782,84 @@ mod tests {
         q.done(Pic(1, 30));
         assert_eq!(q.take_released(), ["card-still/0"]);
         assert!(!cards.drawn.borrow().contains("card-still/0"));
+    }
+
+    fn jobs_of(w: &Wanted) -> Vec<Job> {
+        w.stills.iter().map(job_of).collect()
+    }
+
+    /// Round PL: a still drawn ahead is kept for nobody, then given at
+    /// once to the screen that asks for it; a screen's own stills go
+    /// first, what was being drawn ahead put back and drawn after.
+    #[test]
+    fn stills_drawn_ahead_are_given_at_once_when_asked_for() {
+        let mut q: Queue<Pic> = Queue::default();
+        let ahead = pictures("chooser-still/row", 3, 0);
+        q.set_ahead(jobs_of(&ahead));
+        assert_eq!(q.ahead_left(), 3);
+        let before = drawn_ahead();
+        assert!(q.pull_ahead(|_| true));
+        assert!(!q.shown_pending());
+        assert!(q.done(Pic(0, 10)).is_empty(), "given to nobody");
+        assert_eq!(drawn_ahead(), before + 1);
+        // The second begun, then a card asked for: the card first.
+        assert!(q.pull_ahead(|_| true));
+        let card = pictures("card-still", 1, 50);
+        assert!(q.want(&card).is_empty());
+        assert!(q.shown_pending());
+        assert_eq!(q.next().map(|j| j.source.as_str()), Some("card-still/0"));
+        assert_eq!(q.done(Pic(9, 10)).len(), 1);
+        // Then the second again, and the third.
+        assert!(q.pull_ahead(|_| true));
+        assert_eq!(q.next().map(|j| j.source.as_str()), Some("chooser-still/row/1"));
+        q.done(Pic(1, 10));
+        assert!(q.pull_ahead(|_| true));
+        q.done(Pic(2, 10));
+        assert_eq!(q.ahead_left(), 0);
+        assert!(!q.pull_ahead(|_| true));
+        // The chooser opened: every tile at once, none drawn.
+        let given = q.want(&ahead);
+        assert_eq!(given.len(), 3);
+        assert!(!q.pending());
+    }
+
+    /// Those drawn ahead and never shown go first past the budget, the
+    /// last drawn first, and drawing ahead then stops: never one on
+    /// screen, never a loop of drawing and letting go.
+    #[test]
+    fn past_the_budget_stills_drawn_ahead_go_first_and_drawing_ahead_stops() {
+        let mut q: Queue<Pic> = Queue::default();
+        q.set_budget(100);
+        let card = pictures("card-still", 1, 90);
+        q.want(&card);
+        q.done(Pic(9, 40));
+        q.set_ahead(jobs_of(&pictures("chooser-still/row", 5, 0)));
+        for i in 0..3 {
+            assert!(q.pull_ahead(|_| true));
+            q.done(Pic(i, 30));
+        }
+        // 40 + 90 > 100: the last drawn ahead went, the card stayed.
+        let (kept, bytes, _) = q.held();
+        assert_eq!((kept, bytes), (3, 100));
+        let keys = jobs_of(&pictures("chooser-still/row", 5, 0));
+        assert!(q.kept.contains_key(&keys[0].key) && q.kept.contains_key(&keys[1].key));
+        assert!(!q.kept.contains_key(&keys[2].key));
+        assert!(q.kept.contains_key(&job_of(&card.stills[0]).key));
+        assert_eq!(q.ahead_left(), 0);
+        assert!(!q.pull_ahead(|_| true), "full: drawing ahead stops");
+        // A list made again starts again.
+        q.set_ahead(jobs_of(&pictures("chooser-still/row", 5, 0)));
+        assert!(q.ahead_left() > 0);
+    }
+
+    /// What `may` refuses is passed over (a still that would ask for the
+    /// music or the song's picture not read yet).
+    #[test]
+    fn a_still_drawing_ahead_may_not_draw_is_passed_over() {
+        let mut q: Queue<Pic> = Queue::default();
+        q.set_ahead(jobs_of(&pictures("chooser-still/row", 2, 0)));
+        assert!(q.pull_ahead(|j| j.source.ends_with("/1")));
+        assert_eq!(q.next().map(|j| j.source.as_str()), Some("chooser-still/row/1"));
     }
 
     #[test]

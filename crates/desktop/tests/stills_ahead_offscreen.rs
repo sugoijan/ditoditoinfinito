@@ -1,0 +1,338 @@
+//! Settings' pictures drawn ahead (round PL, `docs/plans/ui-levels.md`,
+//! section 45) through the real shell offscreen, on frames 16 ms apart
+//! paced by the wall clock (the skins load on threads at their own pace
+//! beside them), under the window's loader: nothing drawn before the
+//! reveal; once the start menu has idled, the home's stills, then the
+//! last section's cards, then its focused card's chooser, each shown on
+//! its first frames with nothing left to draw; nothing drawn while a
+//! play, its prompt or its results show, nor for a second after a key;
+//! nothing at all with the experimental switch Off. Skipped where there
+//! is no GPU adapter (CI). `DDI_AHEAD_TABLE=1` prints the idle seconds
+//! each part took (and everything, at Basic and at Advanced).
+
+mod common;
+
+use std::rc::Rc;
+use std::sync::Mutex;
+use std::time::{Duration, Instant};
+
+use ddi_desktop::shell::Shell;
+use ddi_platform::HostTime;
+use ddi_platform::storage::{self, MemoryStore};
+use ddi_shell::stills::{AheadState, drawn_ahead};
+use ddi_ui::screens::options::ahead::{self, Planned, Tier};
+use ddi_ui::state::settings::{Level, Settings};
+
+const SIZE: [u32; 2] = [1280, 720];
+const FRAME: f64 = 0.016;
+
+/// One test at a time: they share the process's settings and window run.
+static TURN: Mutex<()> = Mutex::new(());
+
+struct Run {
+    shell: Shell,
+    t: f64,
+}
+
+impl Run {
+    fn on(adapter: &wgpu::Adapter, screen: &str) -> Run {
+        let (device, queue) = ddi_desktop::gpu::device(adapter).unwrap();
+        let songs = ddi_desktop::songs::Songs::new(Vec::new());
+        songs.start(std::sync::Arc::new(|| {}));
+        ddi_desktop::boot::set_window_run();
+        let mut shell = Shell::named_with(screen, Some(0.0), Some(songs), true);
+        shell.offscreen(device, queue, SIZE);
+        shell.offscreen_waits = false;
+        shell.with_loader_for_tests(false);
+        Run { shell, t: 0.0 }
+    }
+
+    /// A frame 16 ms on, paced by the wall clock.
+    fn step(&mut self) {
+        let started = Instant::now();
+        self.t += FRAME;
+        self.shell.offscreen_poll();
+        self.shell
+            .offscreen_frame(self.t, HostTime(self.t), FRAME as f32, false);
+        let took = started.elapsed();
+        if took < Duration::from_millis(16) {
+            std::thread::sleep(Duration::from_millis(16) - took);
+        }
+    }
+
+    /// Through the loader, nothing drawn ahead under it.
+    fn revealed(&mut self) {
+        let before = drawn_ahead();
+        while self.shell.loader_for_tests().is_some() {
+            assert!(self.t < 12.0, "never revealed");
+            self.step();
+            if self.shell.loader_for_tests().is_some() {
+                assert_eq!(drawn_ahead(), before, "drawn ahead under the loader");
+            }
+        }
+    }
+
+    fn top(&self) -> String {
+        self.shell
+            .ui
+            .layers()
+            .last()
+            .map(|l| l.name.clone())
+            .unwrap_or_default()
+    }
+
+    /// The list drawn ahead, as the shell plans it.
+    fn plan(&self) -> Vec<Planned> {
+        let env = self.shell.theme.as_ref().unwrap().0.clone();
+        let model = ddi_desktop::options::ahead_model(Settings::load());
+        ahead::plan(&env, &model, self.shell.ui.viewport(), false)
+    }
+
+    /// Whether every still of `tier` is drawn (or passed over: what it
+    /// shows not here); how many of them are.
+    fn done(&self, plan: &[Planned], tiers: &[Tier]) -> (bool, usize) {
+        let gpu = self.shell.gpu_for_tests().unwrap();
+        let mut all = true;
+        let mut n = 0;
+        for p in plan.iter().filter(|p| tiers.contains(&p.tier)) {
+            n += 1;
+            if gpu.chooser.ahead_state(&p.still) == AheadState::Waiting {
+                all = false;
+            }
+        }
+        (all, n)
+    }
+
+    /// Frames until `tiers` are drawn, idle; the seconds it took.
+    fn idle_until(&mut self, plan: &[Planned], tiers: &[Tier], cap: f64, what: &str) -> f64 {
+        let from = self.t;
+        while !self.done(plan, tiers).0 {
+            assert!(self.t - from < cap, "{what}: not drawn in {cap} s idle");
+            self.step();
+            // One skin readied at a time: never a second copy for it.
+            let held = self.shell.gpu_for_tests().unwrap().chooser.skins_held();
+            assert!(held <= 1, "{what}: {held} skins held by the stills");
+        }
+        self.t - from
+    }
+
+    fn state(&self) -> std::cell::Ref<'_, ddi_ui::screens::ThemeState> {
+        self.shell.theme.as_ref().unwrap().0.state.borrow()
+    }
+
+    fn stills_waiting(&self) -> bool {
+        self.shell.gpu_for_tests().unwrap().chooser.stills_waiting()
+    }
+}
+
+fn fresh(level: Level, off: bool) {
+    storage::install(Rc::new(MemoryStore::default()));
+    Settings {
+        level,
+        language: Some("en".into()),
+        stills_ahead_off: off,
+        ..Settings::default()
+    }
+    .save();
+    ddi_l10n::set_language("en");
+}
+
+fn table() -> bool {
+    std::env::var_os("DDI_AHEAD_TABLE").is_some()
+}
+
+#[test]
+fn drawn_ahead_on_the_start_menu_then_shown_at_once() {
+    let _turn = TURN.lock().unwrap_or_else(|p| p.into_inner());
+    common::indexes();
+    ddi_desktop::audio::set_headless(true);
+    let Some(adapter) = common::gpu::adapter_or_skip() else {
+        return;
+    };
+    for level in [Level::Basic, Level::Advanced] {
+        fresh(level, false);
+        let mut run = Run::on(&adapter, "start");
+        run.revealed();
+        let plan = run.plan();
+        let home = run.idle_until(&plan, &[Tier::Home], 60.0, "the home");
+        let section = home + run.idle_until(&plan, &[Tier::Section], 60.0, "the last section");
+        let focused = section + run.idle_until(&plan, &[Tier::Focused], 60.0, "its focused card");
+        // Settings' home: every still in on its first frames, none left
+        // to draw.
+        assert!(run.shell.ui.open_settings(true), "Settings opened");
+        // The screen asks for them as it comes in (after the start
+        // menu's exit); they are in by the next frame.
+        let mut frames = 0;
+        while run.state().home_stills[0] == 0 {
+            run.step();
+            frames += 1;
+            assert!(frames < 60, "the home never asked for its stills");
+        }
+        let asked_at = frames;
+        run.step();
+        let [asked, drawn] = run.state().home_stills;
+        assert_eq!(drawn, asked, "home: {drawn} of {asked} the frame after asking");
+        let home_frames = asked_at;
+        // Under the entrance, then idle: still nothing to draw.
+        for _ in 0..90 {
+            run.step();
+            assert!(!run.stills_waiting(), "the home drew one again");
+        }
+        // The last section (its tile focused): its cards' stills in at once.
+        run.shell.offscreen_key("Enter", "Enter");
+        let mut frames = 0;
+        let section_frames = loop {
+            run.step();
+            frames += 1;
+            let cards = run.state().cards.clone();
+            if let Some(c) = cards
+                && c.stills > 0
+            {
+                run.step();
+                let c = run.state().cards.clone().unwrap();
+                assert_eq!(c.drawn, c.stills, "the section's stills the frame after asking ({frames})");
+                assert!(!run.stills_waiting(), "a card's still drawn on opening");
+                break frames;
+            }
+            assert!(frames < 90, "the section never asked for its stills");
+        };
+        // Its focused card's chooser or dial: every tile in.
+        for _ in 0..30 {
+            run.step();
+        }
+        run.shell.offscreen_key("Enter", "Enter");
+        let mut chooser = None;
+        for _ in 0..30 {
+            run.step();
+            let st = run.state();
+            if st.chooser.as_ref().is_some_and(|c| c.stills > 0) {
+                drop(st);
+                run.step();
+                chooser = run.state().chooser.clone();
+                break;
+            }
+        }
+        if let Some(c) = &chooser {
+            assert_eq!(c.drawn, c.stills, "the chooser's tiles");
+        }
+        assert!(!run.stills_waiting(), "the focused card's pictures drawn on opening");
+        if table() {
+            let mut run = Run::on(&adapter, "start");
+            run.revealed();
+            let plan = run.plan();
+            let started = Instant::now();
+            let tiers = [
+                Tier::Home,
+                Tier::Section,
+                Tier::Focused,
+                Tier::Rest,
+                Tier::Others,
+                Tier::Advanced,
+            ];
+            let all = run.idle_until(&plan, &tiers, 900.0, "everything");
+            let gpu = run.shell.gpu_for_tests().unwrap();
+            let passed = plan
+                .iter()
+                .filter(|p| gpu.chooser.ahead_state(&p.still) == AheadState::Passed)
+                .count();
+            eprintln!(
+                "{level:?}: home {home:.1} s ({} stills, shown in {home_frames} frames), last section {section:.1} s ({}, {section_frames} frames), focused card {focused:.1} s ({}, chooser {:?}), everything {all:.1} s ({} stills, {passed} passed over, {:.1} s of the wall); {} drawn; held {:?}",
+                run.done(&plan, &[Tier::Home]).1,
+                run.done(&plan, &[Tier::Section]).1,
+                run.done(&plan, &[Tier::Focused]).1,
+                chooser.map(|c| (c.drawn, c.stills)),
+                plan.len(),
+                started.elapsed().as_secs_f64(),
+                drawn_ahead(),
+                gpu.chooser.held(),
+            );
+        }
+    }
+}
+
+#[test]
+fn nothing_drawn_ahead_during_a_play_nor_after_a_key() {
+    let _turn = TURN.lock().unwrap_or_else(|p| p.into_inner());
+    common::indexes();
+    ddi_desktop::audio::set_headless(true);
+    let Some(adapter) = common::gpu::adapter_or_skip() else {
+        return;
+    };
+    fresh(Level::Advanced, false);
+    let mut run = Run::on(&adapter, "select");
+    run.revealed();
+    // Drawing ahead on song select once it idles.
+    let first = drawn_ahead();
+    while drawn_ahead() == first {
+        assert!(run.t < 60.0, "nothing drawn ahead on song select");
+        run.step();
+    }
+    // A key: nothing for the idle second after it.
+    run.shell.offscreen_key("ArrowDown", "ArrowDown");
+    run.step();
+    let after_key = drawn_ahead();
+    for _ in 0..55 {
+        run.step();
+    }
+    assert_eq!(drawn_ahead(), after_key, "drawn ahead within a second of a key");
+    assert!(
+        run.shell.gpu_for_tests().unwrap().chooser.ahead_left() > 0,
+        "the list still has work"
+    );
+    // A play through the play host, its prompt, its play, its results:
+    // nothing drawn ahead while any of them shows.
+    *run.shell.play.requested.borrow_mut() =
+        Some(ddi_desktop::play::Request::song("beatucada", 2, true));
+    run.shell.play.start_when_ready = true;
+    run.step();
+    let before = drawn_ahead();
+    let mut shown = 0;
+    while !run.shell.play.playing() {
+        assert!(run.t < 120.0, "the play never started: {}", run.top());
+        run.step();
+        shown += 1;
+    }
+    for _ in 0..300 {
+        run.step();
+        shown += 1;
+    }
+    run.shell.offscreen_key("Escape", "Escape");
+    run.step();
+    run.shell.offscreen_key("Escape", "Escape");
+    while run.top() != "results" {
+        assert!(run.t < 180.0, "no results: {}", run.top());
+        run.step();
+        shown += 1;
+    }
+    for _ in 0..120 {
+        run.step();
+        shown += 1;
+    }
+    assert!(!run.shell.play.idle(), "the results still show");
+    assert_eq!(
+        drawn_ahead(),
+        before,
+        "drawn ahead while the prompt, the play or the results showed ({shown} frames)"
+    );
+}
+
+#[test]
+fn nothing_drawn_ahead_with_the_switch_off() {
+    let _turn = TURN.lock().unwrap_or_else(|p| p.into_inner());
+    common::indexes();
+    ddi_desktop::audio::set_headless(true);
+    let Some(adapter) = common::gpu::adapter_or_skip() else {
+        return;
+    };
+    fresh(Level::Advanced, true);
+    let mut run = Run::on(&adapter, "start");
+    run.revealed();
+    let before = drawn_ahead();
+    for _ in 0..600 {
+        run.step();
+    }
+    assert_eq!(drawn_ahead(), before, "drawn ahead with the switch Off");
+    let gpu = run.shell.gpu_for_tests().unwrap();
+    assert_eq!(gpu.chooser.ahead_left(), 0, "a list made with the switch Off");
+    assert!(!gpu.chooser.ahead_wants_frames(), "frames asked for with the switch Off");
+}

@@ -5635,3 +5635,86 @@ for it, and the screen that asked for it is told it is not drawn any
 more, so it waits for it again rather than show nothing. The numbers:
 `Stills::held` (kept, bytes, sources the painter holds), the web's
 `__DDI_DEBUG.ui.stills` and the painter's `externals`.
+
+**Drawing ahead.** While the game waits on the player, the stills
+Settings will ask for are drawn before they are asked for, so that its
+home, a section and a chooser show their pictures as they open.
+
+- *The list* (`ddi_ui::screens::options::ahead::plan`): made from the
+  options' tree and model as the shell has them, an `OptionsScreen`
+  built and laid out for the viewport but never pushed, each row's
+  chooser or dial built the same way (`ChooserDialog::planned`,
+  `DialDialog::planned`), in order: the home's stills; the cards of the
+  section last visited (`options::last_section`, Gameplay before one
+  is); its focused card's chooser or dial; the rest of that section's
+  choosers and dials; the other sections' cards, choosers and dials,
+  the rows Basic shows; then, at Advanced, the rows Advanced alone
+  shows. Within a part, grouped by skin and layout, so each variant of
+  a skin is readied once. Made again where what it is made from
+  changed (`ahead::key`: the settings, the language, the level, the
+  judgment words, the last section, the viewport, the skins), checked
+  as drawing ahead opens. A picture whose settings changed is another
+  key, so it is drawn again in its turn; one kept that nothing asks
+  for goes first past the budget.
+- *Kept apart* (`Stills::set_ahead`): a still of the list is moved into
+  the stills' own work only while nothing asked for on screen waits,
+  and back to the list as soon as a screen asks for something or the
+  gates close; what it drew is kept and given to nobody until asked,
+  then at once. Past the budget (above), the drawn ahead not shown go
+  first, the last drawn first, and drawing ahead stops there rather
+  than draw what it would let go.
+- *A share of the frame* (`stills::AHEAD_SHARE`, 4 ms): a credit each
+  frame adds, never more than one frame's worth; a step drawing ahead
+  (a still, or a skin's textures put on, `STAGE_PIXELS` a frame) takes
+  what the host clock says it cost, so a 20 ms still is followed by
+  four frames with none. Where the clock's smallest step is over 0.25
+  ms (`COARSE_CLOCK`, Firefox's millisecond) each step is counted at
+  least at its kind's measured cost (`stills::counted`: 3 to 31 ms).
+- *One skin at a time*: a still of the list wanting another skin than
+  the one the stills' preview holds lets that one go first; never two
+  extra copies. Where drawing ahead closes mid-load, the skin not yet
+  ready is given up (and the scenes' hands not yet ready).
+- *Gates.* Drawing ahead opens only where `Ui::ahead_ok`: the top
+  screen is the start menu, song select, Settings (a chooser or dial
+  over it too), the multiplayer home, calibration's menu, the credits
+  or the experimental settings (`ui::AHEAD_SCREENS`), at rest (nothing
+  held for the loader, no transition), `ui::AHEAD_IDLE` (1 s) after the
+  last input of any kind but a focus or a resize; and the shell's own:
+  the loader gone, no play, prompt, loading or results (desktop's play
+  host idle; the web's play route), no room's stage due for the player,
+  the window not occluded (desktop) or the page not hidden (the web),
+  the switch on. It closes within the frame any of them fails, a key's
+  frame included. Both shells ask for frames only while it has work
+  and is open (`Stills::ahead_wants_frames`; desktop's wake after the
+  idle second, `Ui::wake_in`), never for ever. A new device (the web's
+  lost one, desktop's) starts the stills afresh, the list with them.
+- *What it never does*: fetch (emotes are fetched only when a chooser
+  with a chat picture opens; a chat still drawn ahead shows those
+  already there), analyze a song's music or read its picture for the
+  Generated background's tiles and the scenes over a song's picture
+  (`Sources`: such a still is passed over until a chooser has made
+  them), start before the reveal, or lengthen the opening.
+- *Where memory is tight* (the web: the browser asks to save data, the
+  screen's short side under 600 CSS pixels, or `navigator.deviceMemory`
+  at 2 GB or less, `chooser_stills::small`): the list is the home's,
+  the last section's and its choosers' alone, drawn only while Settings
+  shows, within the 48 MB budget.
+- *The switch*: the experimental settings' **Ready Settings' pictures
+  ahead** (`stills.ahead`, group SETTINGS, On by default, both shells;
+  `Settings::stills_ahead_off`, stored only when Off): Off, no list is
+  made and nothing is drawn ahead, the game as before this round.
+
+The numbers: `stills::drawn_ahead` (a count the tests hold to 0 through
+a play), `Stills::ahead_left`, `Stills::ahead_state`; the web's
+`__DDI_DEBUG.ui.stills`. Tests: `stills::tests` (given at once when
+asked; past the budget the drawn ahead go first and drawing ahead
+stops; a still it may not draw passed over),
+`options_tests::every_still_settings_asks_for_is_in_the_list_drawn_ahead`
+(the list holds every still the home and four sections ask for),
+`drawing_ahead_waits_a_second_after_any_input`, desktop's
+`stills_ahead_offscreen` (through the real shell: nothing under the
+loader; after the start menu idles, the home's stills, the section's
+cards and the focused card's chooser shown the frame after they are
+asked for; nothing during a play's prompt, play and results nor for a
+second after a key; nothing with the switch Off; one skin held at a
+time; `DDI_AHEAD_TABLE=1` prints the idle seconds).

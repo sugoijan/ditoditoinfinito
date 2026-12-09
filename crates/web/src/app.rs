@@ -140,8 +140,20 @@ pub(crate) fn start(root: Element) {
 /// Everything.
 fn device_room_ahead() -> ddi_ui::state::settings::RoomAhead {
     use ddi_ui::state::settings::RoomAhead;
+    if phone_or_saving() {
+        RoomAhead::LikelyNext
+    } else {
+        RoomAhead::Everything
+    }
+}
+
+/// Whether the browser asks to save data (`navigator.connection.saveData`)
+/// or the screen is a phone's (under 600 CSS pixels its short side): a
+/// phone's defaults (the room's songs ahead; Settings' pictures drawn
+/// ahead, round PL, `crate::chooser_stills::small`).
+pub(crate) fn phone_or_saving() -> bool {
     let Some(w) = web_sys::window() else {
-        return RoomAhead::Everything;
+        return false;
     };
     let save = js_sys::Reflect::get(&w.navigator(), &"connection".into())
         .ok()
@@ -153,11 +165,7 @@ fn device_room_ahead() -> ddi_ui::state::settings::RoomAhead {
         let (a, b) = (s.width().unwrap_or(0), s.height().unwrap_or(0));
         a > 0 && b > 0 && a.min(b) < 600
     });
-    if save || phone {
-        RoomAhead::LikelyNext
-    } else {
-        RoomAhead::Everything
-    }
+    save || phone
 }
 
 /// Runs `f` on the app after the code running now (an event's handler, a

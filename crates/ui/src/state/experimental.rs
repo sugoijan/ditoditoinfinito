@@ -119,6 +119,9 @@ pub enum Switch {
     Sharing,
     /// Desktop's log file ([`Settings::log_file_off`], stored inverted).
     LogFile,
+    /// Settings' pictures drawn ahead ([`Settings::stills_ahead_off`],
+    /// stored inverted; round PL).
+    StillsAhead,
 }
 
 /// The setting switch `key` is bound to (`None`: no such switch in code,
@@ -129,6 +132,7 @@ pub fn switch(key: &str) -> Option<Switch> {
         "rooms.watch_link" => Switch::WatchLink,
         "share.uploader" => Switch::Sharing,
         "log.file" => Switch::LogFile,
+        "stills.ahead" => Switch::StillsAhead,
         _ => return None,
     })
 }
@@ -145,6 +149,7 @@ impl Switch {
             Switch::WatchLink => s.multiplayer_watch_link,
             Switch::Sharing => s.sharing,
             Switch::LogFile => !s.log_file_off,
+            Switch::StillsAhead => !s.stills_ahead_off,
         }
     }
 
@@ -152,7 +157,7 @@ impl Switch {
     /// ([`settings::given`]; none gives the log file).
     pub fn given(self) -> Option<bool> {
         match self {
-            Switch::LogFile => None,
+            Switch::LogFile | Switch::StillsAhead => None,
             w => settings::given(w),
         }
     }
@@ -170,8 +175,9 @@ impl Switch {
             Switch::WatchLink => s.multiplayer_watch_link = on,
             Switch::Sharing => s.sharing = on,
             Switch::LogFile => s.log_file_off = !on,
+            Switch::StillsAhead => s.stills_ahead_off = !on,
         }
-        if self != Switch::LogFile {
+        if !matches!(self, Switch::LogFile | Switch::StillsAhead) {
             settings::forget_given(self);
         }
     }

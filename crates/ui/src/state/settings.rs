@@ -520,6 +520,15 @@ pub struct Settings {
         deserialize_with = "ddi_engine::lenient"
     )]
     pub log_file_off: bool,
+    /// Settings' pictures not drawn ahead (round PL; the experimental
+    /// settings' `stills.ahead`, "Ready Settings' pictures ahead", On by
+    /// default: this is its Off). Left out of the stored settings while
+    /// they are.
+    #[serde(
+        skip_serializing_if = "std::ops::Not::not",
+        deserialize_with = "ddi_engine::lenient"
+    )]
+    pub stills_ahead_off: bool,
     /// The CPU roster the last practice room was left with (names,
     /// levels, personalities and policies, in order; never their seeds):
     /// what the next practice room starts with
@@ -1248,6 +1257,7 @@ impl Default for Settings {
             cache_cap_gb: DEFAULT_CACHE_CAP_GB,
             log_level: LogLevel::Info,
             log_file_off: false,
+            stills_ahead_off: false,
             practice_roster: None,
             hosting: None,
             usage_stats: true,

@@ -109,6 +109,17 @@ pub fn plain_format(formats: &[wgpu::TextureFormat]) -> Option<wgpu::TextureForm
 pub type Scene<'a> = dyn FnMut(&wgpu::Device, &wgpu::Queue, &mut wgpu::CommandEncoder) + 'a;
 
 /// The UI's draw list on the device.
+/// Drawing Settings' pictures ahead, as desktop follows it (round PL).
+#[derive(Default)]
+struct Ahead {
+    /// Open last frame; the screens let it then; the switch off (read as
+    /// the screens' answer changes); what the list was made from.
+    open: bool,
+    screens: bool,
+    off: Option<bool>,
+    key: Option<u64>,
+}
+
 pub struct Gpu {
     pub device: wgpu::Device,
     pub queue: wgpu::Queue,
@@ -129,6 +140,8 @@ pub struct Gpu {
     /// the requests for them until the next frame (merged as the web's).
     pub chooser: ddi_shell::stills::Stills<crate::field_preview::Load>,
     stills_asked: ddi_ui::screens::chooser::StillsInbox,
+    /// Drawing Settings' pictures ahead (round PL, [`Gpu::follow_ahead`]).
+    ahead: Ahead,
     /// The menus' fonts, while their thread reads them (`crate::fonts`).
     fonts_coming: Option<std::sync::mpsc::Receiver<CosmicRasterizer>>,
     /// A frame was drawn with the menus' fonts.
@@ -239,6 +252,7 @@ impl Gpu {
             editor_audio: Default::default(),
             stills: Default::default(),
             chooser,
+            ahead: Ahead::default(),
             stills_asked: Default::default(),
             fonts_coming,
             fonts_drawn: false,
@@ -297,7 +311,46 @@ impl Gpu {
     /// Whether a chooser's stills want frames (asked for, waiting to be
     /// drawn, or live).
     pub fn stills_pending(&self) -> bool {
-        self.chooser.pending() || !self.stills_asked.is_empty()
+        self.chooser.pending() || !self.stills_asked.is_empty() || self.chooser.ahead_wants_frames()
+    }
+
+    /// Drawing Settings' pictures ahead this frame (round PL,
+    /// `docs/plans/ui-levels.md` section 45): open where the shell's
+    /// `gates` hold (the loader gone, no play, prompt, results or loading,
+    /// no room's stage due, the window seen) and the screens let it
+    /// ([`Ui::ahead_ok`]: revealed, at rest, a second after any input, a
+    /// screen that waits on the player), the experimental switch on. Its
+    /// list made from the options' model as it opens where what it is
+    /// made from changed (`ddi_ui::screens::options::ahead::key`). The UI
+    /// told whether to wake an idle shell when its second has passed.
+    pub fn follow_ahead(&mut self, gates: bool, ui: &mut Ui, env: Option<&ddi_ui::screens::Env>) {
+        use ddi_ui::screens::options::ahead;
+        let screens = ui.ahead_ok();
+        if self.ahead.off.is_none() || screens != self.ahead.screens {
+            self.ahead.off = Some(ddi_ui::state::settings::Settings::load().stills_ahead_off);
+            self.ahead.screens = screens;
+        }
+        let off = self.ahead.off.unwrap_or(false);
+        let open = gates && screens && !off;
+        if open && !self.ahead.open {
+            let settings = ddi_ui::state::settings::Settings::load();
+            let key = ahead::key(&settings, ui.viewport(), 0);
+            if let Some(env) = env
+                && self.ahead.key != Some(key)
+            {
+                let model = crate::options::ahead_model(settings);
+                let plan = ahead::plan(env, &model, ui.viewport(), false);
+                let stills: Vec<_> = plan.into_iter().map(|p| p.still).collect();
+                self.chooser.set_ahead(&stills);
+                self.ahead.key = Some(key);
+            }
+        }
+        if off && self.ahead.key.take().is_some() {
+            self.chooser.set_ahead(&[]);
+        }
+        self.ahead.open = open;
+        self.chooser.set_ahead_open(open);
+        ui.set_ahead_wanted(gates && !off);
     }
 
     /// The next still's skin read and, once in, the still drawn into

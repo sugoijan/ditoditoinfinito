@@ -152,6 +152,10 @@ pub struct Stills {
     /// Only to make the stills' renderers ahead, while Options idles (the
     /// first chooser then makes none under its opening); nothing else
     /// asked or given up.
+    /// With `stills` (round PL): only those of them kept already given
+    /// (drawn ahead), none drawn for it and no renderer made
+    /// ([`Stills::kept_only`]). Settings' home asks so under its
+    /// entrance, then for every one once it has idled.
     pub warm: bool,
     /// The chooser that asked, alive while it is: a shell gives its
     /// tiles up once it is gone, however it went (its Back, a `surface`
@@ -160,6 +164,12 @@ pub struct Stills {
 }
 
 impl Stills {
+    /// Only those kept already wanted, none drawn ([`Stills::warm`] with
+    /// stills, round PL).
+    pub fn kept_only(&self) -> bool {
+        self.warm && !self.stills.is_empty()
+    }
+
     /// A request to make the renderers ahead ([`Stills::warm`]).
     pub fn warm() -> Stills {
         Stills {
@@ -192,7 +202,9 @@ pub struct StillsInbox {
 
 impl StillsInbox {
     pub fn push(&mut self, wanted: Stills) {
-        if wanted.warm {
+        if wanted.kept_only() {
+            self.want = Some(wanted);
+        } else if wanted.warm {
             self.warm = true;
         } else {
             self.want = Some(wanted);
@@ -1016,6 +1028,91 @@ impl ChooserDialog {
         self
     }
 
+    /// Its frame's parts (its title, its close, its lead and legend) and
+    /// its tiles laid out under them: the parts, the grid's top and its
+    /// width.
+    fn frame_and_grid(&mut self) -> (Vec<Actor>, f32, f32) {
+        let env = self.env.clone();
+        let Area {
+            panel: [x, y, w, h],
+            ..
+        } = self.area;
+        // Done where each pick is applied as it is made and the chooser
+        // stays open; Close where a pick closes it.
+        let close = if stays_open(&self.spec) {
+            common::done()
+        } else {
+            common::close()
+        };
+        // As many lines of its lead as it needs where the panel is tall
+        // (four at most), one where it is short.
+        let most = if h < 360.0 {
+            1
+        } else if h < 520.0 {
+            2
+        } else {
+            4
+        };
+        let (mut children, mut top) = frame_parts(
+            &env,
+            &self.area,
+            &self.spec.title,
+            &close,
+            &self.spec.lead,
+            most,
+        );
+        if !self.spec.legend.is_empty() {
+            let mut legend = env.text("Legend", &self.spec.legend, 13.0, 600, "Secondary");
+            look::ellipsized(&mut legend, w - 2.0 * PAD);
+            children.push(left(legend, x + PAD, top + LEAD / 2.0));
+            top += LEAD;
+        }
+        top += 10.0;
+        let gw = w - 2.0 * PAD;
+        self.room = (y + h - PAD / 2.0 - top).max(1.0);
+        self.lay_out(gw, self.room);
+        (children, top, gw)
+    }
+
+    /// The stills a chooser of `spec` asks for where Settings opens it
+    /// over `area` at device scale `scale` (round PL: drawn ahead under
+    /// the keys its own requests have, its live tiles' first frames as
+    /// stills), the focused tile's first; nothing shown, nothing asked.
+    pub fn planned(env: &Env, spec: Spec, area: Area, scale: f32) -> Vec<Still> {
+        let host = Host {
+            pick: Rc::new(|_: &str, _: usize, _: &mut Cx| {}),
+            respec: Rc::new(|| None),
+            sound: None,
+            clock: None,
+        };
+        let mut d = ChooserDialog::new(env.clone(), spec, area, host);
+        d.frame_and_grid();
+        d.requests(area.zoom * scale, false)
+    }
+
+    /// The stills of the tiles laid out, at `k` pixels a point, the
+    /// focused one first, then in order (`live`: those that move asked
+    /// as live tiles).
+    fn requests(&self, k: f32, live: bool) -> Vec<Still> {
+        let mut stills = Vec::new();
+        let order = std::iter::once(self.focus)
+            .chain((0..self.spec.tiles.len()).filter(|&i| i != self.focus));
+        for i in order {
+            if let Picture::Still(still) = &self.spec.tiles[i].picture
+                && let Some(p) = self.places.get(i)
+            {
+                let live = live && self.is_live(i) && !matches!(still.subject, Subject::Field);
+                stills.push(StillPicture::request(
+                    (**still).clone(),
+                    self.source(i),
+                    px(p.picture, k),
+                    live,
+                ));
+            }
+        }
+        stills
+    }
+
     /// The tiles' places in a grid `w` wide over `room`: as many columns
     /// as fit (two or three upright, the spec's most at most), the
     /// pictures shrunk to fit that many and a row to fit the room; each
@@ -1389,23 +1486,7 @@ impl ChooserDialog {
     /// already coming at once; asked again when the live tile moves.
     fn ask_stills(&mut self, cx: &mut Cx) {
         let k = self.area.zoom * cx.viewport().scale;
-        let mut stills = Vec::new();
-        // The focused one first, then in order.
-        let order = std::iter::once(self.focus)
-            .chain((0..self.spec.tiles.len()).filter(|&i| i != self.focus));
-        for i in order {
-            if let Picture::Still(still) = &self.spec.tiles[i].picture
-                && let Some(p) = self.places.get(i)
-            {
-                let live = self.is_live(i) && !matches!(still.subject, Subject::Field);
-                stills.push(StillPicture::request(
-                    (**still).clone(),
-                    self.source(i),
-                    px(p.picture, k),
-                    live,
-                ));
-            }
-        }
+        let stills = self.requests(k, true);
         if stills.is_empty() || stills == self.stills.stills {
             return;
         }
@@ -1744,46 +1825,12 @@ impl Screen for ChooserDialog {
 
     fn build(&mut self, cx: &mut Cx) -> Actor {
         self.opened.get_or_insert(cx.time());
-        let env = self.env.clone();
         let Area {
             zoom,
-            panel: [x, y, w, h],
+            panel: [x, ..],
             ..
         } = self.area;
-        // Done where each pick is applied as it is made and the chooser
-        // stays open; Close where a pick closes it.
-        let close = if stays_open(&self.spec) {
-            common::done()
-        } else {
-            common::close()
-        };
-        // As many lines of its lead as it needs where the panel is tall
-        // (four at most), one where it is short.
-        let most = if h < 360.0 {
-            1
-        } else if h < 520.0 {
-            2
-        } else {
-            4
-        };
-        let (mut children, mut top) = frame_parts(
-            &env,
-            &self.area,
-            &self.spec.title,
-            &close,
-            &self.spec.lead,
-            most,
-        );
-        if !self.spec.legend.is_empty() {
-            let mut legend = env.text("Legend", &self.spec.legend, 13.0, 600, "Secondary");
-            look::ellipsized(&mut legend, w - 2.0 * PAD);
-            children.push(left(legend, x + PAD, top + LEAD / 2.0));
-            top += LEAD;
-        }
-        top += 10.0;
-        let gw = w - 2.0 * PAD;
-        self.room = (y + h - PAD / 2.0 - top).max(1.0);
-        self.lay_out(gw, self.room);
+        let (mut children, top, gw) = self.frame_and_grid();
         self.reveal(self.focus);
         let grid = self.grid(cx);
         let mut clip = frame("GridClip", vec![grid]);

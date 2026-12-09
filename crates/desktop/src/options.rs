@@ -510,6 +510,25 @@ pub fn screen_in(
     (screen, shared)
 }
 
+/// The options' model Settings' pictures are drawn ahead from (round PL,
+/// `ddi_ui::screens::options::ahead`): `settings` over the bundled skins,
+/// nothing read on a thread or asked of the system (the folders' skins
+/// come with Settings itself).
+pub fn ahead_model(settings: Settings) -> Rc<RefCell<OptionsModel>> {
+    let bundled = crate::library::noteskins::bundled();
+    let noteskins = crate::library::noteskins::choices(&bundled);
+    let skin_parameters = crate::library::noteskins::parameters(&bundled, &noteskins);
+    let world = World {
+        platform: ddi_ui::screens::data::Platform::Desktop,
+        pads_supported: true,
+        noteskins,
+        skin_parameters,
+        system_motion: crate::shell::system_motion(),
+        ..World::default()
+    };
+    Rc::new(RefCell::new(OptionsModel::new(settings, world)))
+}
+
 /// The options' platform on desktop.
 struct Desktop(Rc<Shared>);
 
