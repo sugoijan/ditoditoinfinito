@@ -68,6 +68,10 @@ pub struct Songs {
     /// [`HISTORY_EVERY`] of it waits (a pass working out stale plays
     /// changes the history every few milliseconds).
     history_sent: Cell<Option<std::time::Instant>>,
+    /// How many times song select was sent the list ([`Songs::send`]):
+    /// the play history (`crate::play_history`) names its songs again
+    /// once it moves.
+    pub listing: Cell<u64>,
     /// The options screen while it is open (its song folders' rows).
     pub options: Rc<RefCell<Option<Rc<crate::options::Shared>>>>,
     /// The announcer studio, while it is open.
@@ -192,6 +196,7 @@ impl Songs {
             warm: RefCell::default(),
             history_seen: Cell::new(u64::MAX),
             history_sent: Cell::new(None),
+            listing: Cell::new(0),
             options: Rc::default(),
             studio: Rc::default(),
             play: Rc::default(),
@@ -585,6 +590,15 @@ impl Songs {
         })
     }
 
+    /// The play history's "Go to the song": song select's place moved
+    /// to `song`'s chart `chart` in `style`, its pack open, the search
+    /// gone (`ddi_ui::state::place::go_to`), and kept.
+    pub fn go_to(&self, song: &str, chart: usize, pack: Option<&str>, style: &str) {
+        let mut place = self.place.borrow_mut();
+        ddi_ui::state::place::go_to(&mut place, song, chart, pack, style);
+        place.save();
+    }
+
     /// Song select's data now.
     pub fn data(&self) -> SelectData {
         self.data_at(&self.place.borrow())
@@ -798,12 +812,14 @@ impl Songs {
 
     /// Hands song select the list now.
     pub fn send(&self, ui: &mut Ui) {
+        self.listing.set(self.listing.get() + 1);
         self.feed.borrow_mut().data = Some(self.data());
         ui.broadcast(Message::new(FEED));
     }
 
     /// [`Songs::send`] from a screen's input.
     pub fn refresh(&self, cx: &mut Cx) {
+        self.listing.set(self.listing.get() + 1);
         self.feed.borrow_mut().data = Some(self.data());
         cx.broadcast(Message::new(FEED));
     }

@@ -3070,6 +3070,7 @@ fn library_ui_with(
         && first != "options"
         && first != "announcer"
         && first != "experimental"
+        && first != "history"
     {
         ui.push(crate::songs::screen(&env, songs, Some(sound.clone())));
         // `--shared`: the share's song select over the library's.
@@ -3091,6 +3092,11 @@ fn library_ui_with(
         *songs.studio.borrow_mut() = Some(studio);
     } else if first == "experimental" {
         ui.push(experimental_screen(&env));
+    } else if first == "history"
+        && let Some(screen) = crate::play_history::screen(&env, songs, Some(sound), false)
+    {
+        // The play history over the start menu, as its entry opens it.
+        ui.push(screen);
     }
     (ui, env, look)
 }
@@ -3136,7 +3142,7 @@ fn push_multiplayer(
 }
 
 /// The screens that open on the library on disk ([`opens_on_library`]).
-pub const LIBRARY_SCREENS: [&str; 7] = [
+pub const LIBRARY_SCREENS: [&str; 8] = [
     "start",
     "select",
     "options",
@@ -3144,13 +3150,15 @@ pub const LIBRARY_SCREENS: [&str; 7] = [
     "multiplayer",
     "room",
     "experimental",
+    "history",
 ];
 
 /// Whether `--screen` `screen` opens on the library on disk: one of
 /// [`LIBRARY_SCREENS`], unless `--sample` asks for the sample data (the
-/// announcer studio always does; the rest open on the sample songs).
+/// announcer studio and the play history always do; the rest open on the
+/// sample songs).
 pub fn opens_on_library(screen: &str, sample: bool) -> bool {
-    LIBRARY_SCREENS.contains(&screen) && (!sample || screen == "announcer")
+    LIBRARY_SCREENS.contains(&screen) && (!sample || matches!(screen, "announcer" | "history"))
 }
 
 /// The system's languages, best first (`sys-locale`: macOS's preferred
@@ -3758,13 +3766,14 @@ mod tests {
             "multiplayer",
             "room",
             "experimental",
+            "history",
         ] {
             assert!(opens_on_library(screen, false), "{screen}");
         }
         for screen in ["results", "credits", "calibration", "widgets", "dev", ""] {
             assert!(!opens_on_library(screen, false), "{screen}");
         }
-        assert!(opens_on_library("announcer", true));
+        assert!(opens_on_library("announcer", true) && opens_on_library("history", true));
         assert!(!opens_on_library("room", true) && !opens_on_library("select", true));
     }
 

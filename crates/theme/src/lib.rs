@@ -400,6 +400,10 @@ const ROW_LEVEL_COMPACT: [f32; 2] = [10.0, 15.0];
 const ROW_LEVEL_COMPACT_W: f32 = 34.0;
 /// The room a play history row gives its grade, score and lamp.
 const HISTORY_RIGHT: f32 = 150.0;
+
+/// The room a play history row's lamp takes at its right: its longest
+/// words, nine letters (BLACKFLAG), at 10 px tracked.
+const HISTORY_LAMP: f32 = 76.0;
 /// Between the level and the grade's column; the grade's column.
 const ROW_GAP: f32 = 8.0;
 const ROW_GRADE_W: f32 = 44.0;
@@ -761,9 +765,13 @@ impl Infinito {
         {
             c.retain(|a| a.name != "Right");
             for a in c.iter_mut() {
-                if a.name == "Title" || a.name == "Subtitle" {
+                if a.name == "Title" {
                     // From the banner's end to the score's room.
                     max_width(a, w - 112.0 - right_w - 8.0);
+                } else if a.name == "Subtitle" {
+                    // Under the score, up to the lamp's room: its marks
+                    // shown on a phone too.
+                    max_width(a, w - 112.0 - HISTORY_LAMP - 8.0);
                 }
             }
             let mut grade = at_right(self.num("Grade", "", 14.0, "Text"), w - 12.0, row * 0.36);

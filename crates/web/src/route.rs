@@ -97,6 +97,10 @@ pub(crate) enum Route {
         bias_ms: i64,
     },
     Credits,
+    /// The play history (`#/history`, `ddi_ui::screens::history`;
+    /// `docs/plans/play-history.md`, "The history screen"): every kept
+    /// play, from song select's More (H) and the start menu.
+    History,
     /// The experimental settings (`#/experimental`,
     /// `ddi_ui::screens::experimental`; `docs/plans/ui-levels.md`, stage
     /// 4): reached by its address, and from Options once opened.
@@ -297,6 +301,7 @@ impl Route {
                 bias_ms: parse_bias(&params),
             },
             "credits" => Route::Credits,
+            "history" => Route::History,
             "experimental" => Route::Experimental,
             "announcer" => Route::Studio,
             "mp" => Route::Multiplayer,
@@ -427,6 +432,7 @@ impl Route {
                 format!("#/calibrate/run?mode={mode}{auto}{}", bias_param(*bias_ms))
             }
             Route::Credits => "#/credits".into(),
+            Route::History => "#/history".into(),
             Route::Experimental => "#/experimental".into(),
             Route::Studio => "#/announcer".into(),
             Route::Multiplayer => "#/mp".into(),
@@ -571,6 +577,11 @@ pub(crate) fn fallback_parent(current: Route) -> Route {
         }
         _ => None,
     };
+    // The play history opened directly: song select, where its plays'
+    // songs are.
+    if current == Route::History {
+        return Route::Songs;
+    }
     let destination = match current {
         Route::Home => Destination::Start,
         Route::Songs | Route::Shared { .. } => Destination::Songs,
@@ -603,6 +614,7 @@ pub(crate) fn has_bars(route: &Route) -> bool {
             | Route::Options
             | Route::Calibrate
             | Route::Credits
+            | Route::History
             | Route::Experimental
             | Route::Studio
             | Route::Multiplayer
@@ -833,6 +845,18 @@ mod tests {
         assert_eq!(Route::parse("#/experimental?mprules=1"), Route::Experimental);
         assert!(has_bars(&route));
         assert_eq!(fallback_parent(route), Route::Home);
+    }
+
+    /// The play history's address: its own route, with the bars; opened
+    /// directly, Back goes to song select.
+    #[test]
+    fn the_play_history_has_its_address() {
+        let route = Route::parse("#/history");
+        assert_eq!(route, Route::History);
+        assert_eq!(route.to_hash_with(""), "#/history");
+        assert_eq!(Route::parse("#/history?lang=ja"), Route::History);
+        assert!(has_bars(&route));
+        assert_eq!(fallback_parent(route), Route::Songs);
     }
 
     /// Settings (round ST1) at `#/settings`, its old address `#/options`

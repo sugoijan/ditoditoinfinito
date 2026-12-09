@@ -12,6 +12,7 @@ use web_sys::Element;
 
 use crate::component::{Callback, element, mount};
 use crate::components::game_canvas::{self, GameCanvas, SongSource};
+use crate::components::history_page::HistoryPage;
 use crate::components::options_page::OptionsPage;
 use crate::components::page_routes::{self, PagePage, Which};
 use crate::components::select_page::SelectPage;
@@ -461,6 +462,7 @@ impl App {
                     room: Some(crate::room::RoomRoute::Online(id.clone())),
                 },
             )),
+            Route::History => Box::new(mount::<HistoryPage>(root, "main", ())),
             Route::Credits => Box::new(mount::<PagePage>(
                 root,
                 "main",

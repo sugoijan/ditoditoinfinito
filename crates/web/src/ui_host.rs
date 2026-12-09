@@ -2951,6 +2951,17 @@ fn publish_now(h: &Host) {
                 .as_deref()
                 .map_or(JsValue::NULL, |s| s.into()),
         );
+        // The play history (`ddi_ui::screens::history`): its lines,
+        // counts, chosen play, actions and switches.
+        set(
+            &o,
+            "history",
+            st.history
+                .as_ref()
+                .and_then(|h| serde_json::to_string(h).ok())
+                .and_then(|j| js_sys::JSON::parse(&j).ok())
+                .unwrap_or(JsValue::NULL),
+        );
         set(&o, "pageHeight", st.page_height.into());
         set(
             &o,

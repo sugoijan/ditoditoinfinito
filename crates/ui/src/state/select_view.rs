@@ -813,6 +813,49 @@ mod tests {
         assert_eq!(d.styles.len(), 1);
     }
 
+    /// The play history's "Go to the song" (`place::go_to`): song select
+    /// built from the place opens the song's pack (closed before) on the
+    /// song and its chart, in its style, its search gone.
+    #[test]
+    fn going_to_a_song_opens_its_pack_on_it() {
+        fn listed<'a>(entry: &'a ManifestEntry, pack: Option<&str>) -> Listed<'a> {
+            Listed {
+                removable: pack.is_some(),
+                pack: pack.map(str::to_string),
+                ..Listed::bundled(entry)
+            }
+        }
+        let [a, b, c] = ["bundled", "u-1", "u-2"].map(|id| entry(id, "dance-single"));
+        let songs = vec![
+            listed(&a, None),
+            listed(&b, Some("Pack")),
+            listed(&c, Some("Other")),
+        ];
+        let mut place = MenuPlace {
+            known: true,
+            open: Some(crate::state::place::pack_key(None)),
+            song: Some("bundled".into()),
+            search: "zzz".into(),
+            searched: "zzz".into(),
+            closed: Some(vec!["Pack".into(), "Other".into()]),
+            ..MenuPlace::default()
+        };
+        crate::state::place::go_to(&mut place, "u-1", 1, Some("PACK"), "dance-single");
+        let d = select_data(
+            &songs,
+            &|_| false,
+            &Settings::default(),
+            &History::default(),
+            &place,
+        );
+        assert_eq!(d.resume, Some(("u-1".into(), Some(1))));
+        assert_eq!(d.resume_pack.as_deref(), Some("pack:pack"));
+        assert_eq!(d.search, "");
+        assert_eq!(d.style.as_deref(), Some("dance-single"));
+        // Only the song's pack open (the one the place had open closes).
+        assert_eq!(d.closed, vec![None, Some("Other".to_string())]);
+    }
+
     /// A song is played (its row no longer "NEW") by a play of any of its
     /// charts, by content or by its id, a quit included; a quit is no
     /// best.

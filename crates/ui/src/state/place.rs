@@ -142,6 +142,26 @@ pub fn apply(
     }
 }
 
+/// The play history's "Go to the song" (`screens::history`): song
+/// select's place moved to `song`'s chart `chart` (its index in the
+/// song) in `style`, its pack `pack` (`None`: the bundled songs) opened
+/// and the search cleared, so that song select opens on it, as both
+/// shells build it from the place.
+pub fn go_to(place: &mut MenuPlace, song: &str, chart: usize, pack: Option<&str>, style: &str) {
+    place.known = true;
+    place.song = Some(song.to_string());
+    place.chart = Some((song.to_string(), chart));
+    place.open = Some(pack_key(pack));
+    place.style = Some(style.to_string());
+    place.search.clear();
+    place.searched.clear();
+    let name = pack.unwrap_or(CLOSED_BUNDLED);
+    place
+        .closed
+        .get_or_insert_with(Vec::new)
+        .retain(|n| !same_pack(n, name));
+}
+
 /// How the closed packs kept by earlier runs name the bundled songs (a
 /// saved value: a pack of this name shares their closing).
 pub const CLOSED_BUNDLED: &str = "Bundled songs";

@@ -1,5 +1,6 @@
 pub(crate) mod edit_page;
 pub(crate) mod game_canvas;
+pub(crate) mod history_page;
 pub(crate) mod options_page;
 pub(crate) mod page_routes;
 pub(crate) mod select_page;

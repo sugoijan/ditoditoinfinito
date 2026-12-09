@@ -107,6 +107,22 @@ pub(crate) fn select_data(
     data
 }
 
+/// The library's songs as the play history names its plays by
+/// (`ddi_ui::screens::history`): the bundled songs and the imported ones,
+/// as song select lists them.
+pub(crate) fn history_songs(
+    library: &Library,
+    settings: &Settings,
+) -> Vec<ddi_ui::state::history::list::KnownSong> {
+    let songs: Vec<Listed<'_>> = library
+        .bundled
+        .iter()
+        .map(Listed::bundled)
+        .chain(library.imported.iter().map(imported))
+        .collect();
+    select_view::history_songs(&songs, settings)
+}
+
 /// What song select says of the share it shows: its pack's name and
 /// the time it has left.
 pub(crate) fn shared_view(share: &crate::share::Share) -> SharedView {

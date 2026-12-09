@@ -1155,7 +1155,13 @@ impl Screen for HistoryScreen {
     }
 
     fn animating(&self) -> bool {
-        self.live.animating(&self.env)
+        // Frames on while the plays are read, so the list comes in once
+        // they are.
+        self.live.animating(&self.env) || !self.loaded
+    }
+
+    fn closing(&mut self, _cx: &mut Cx) {
+        self.env.state.borrow_mut().history = None;
     }
 
     fn focusables(&self) -> Vec<Focusable> {

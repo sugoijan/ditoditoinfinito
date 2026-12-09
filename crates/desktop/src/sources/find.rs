@@ -1638,6 +1638,26 @@ fn tags(r: &ItemMeta) -> Vec<String> {
     out
 }
 
+/// The Find songs page on `origin`'s source, its song (a play of the
+/// play history, `ddi_ui::screens::history`) asked of the source and
+/// fetched again to be played, as its "Played before" row's Play does:
+/// the page says how it goes. Only where that source is on now.
+pub fn play_again_screen(
+    env: &Env,
+    songs: &Rc<Songs>,
+    sound: Option<SharedPlayer>,
+    origin: PlayOrigin,
+) -> Option<ddi_ui::screens::find_songs::FindScreen> {
+    let mut finder = Finder::new(env.clone(), songs.clone(), sound, None);
+    if !finder.offered().iter().any(|(id, _)| *id == origin.source) {
+        return None;
+    }
+    finder.chosen = Some(origin.source.clone());
+    finder.describe(origin.source.clone(), origin, Purpose::Play);
+    let model = Rc::new(RefCell::new(finder));
+    Some(ddi_ui::screens::find_songs::screen(env.clone(), model))
+}
+
 /// The Find songs page over `songs`' sources; opened from online room
 /// `room` (its More, stage 3), what it finds added to the room's list.
 pub fn screen(

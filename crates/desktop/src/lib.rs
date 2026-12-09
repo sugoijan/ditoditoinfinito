@@ -54,6 +54,7 @@ pub mod pacing;
 pub mod pads;
 pub mod paths;
 pub mod play;
+pub mod play_history;
 pub mod plays;
 pub mod preview;
 pub mod preview_movie;
