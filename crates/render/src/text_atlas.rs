@@ -16,7 +16,11 @@
 //!
 //! Cells are the run's ink box plus [`PAD`] texels on every side: ink
 //! exceeds `measureText`'s bounding box by up to 1.7 px (step 0), and the
-//! blank border keeps filtering from reaching a neighbour.
+//! blank border keeps filtering from reaching a neighbour. The painter
+//! samples a cell's texels alone (`painter.wgsl`'s `kept`): what lies past
+//! it (the run beside it, or ink of a run the page held before it was
+//! forgotten, which nothing clears) never shows beside a run drawn at a
+//! zoom other than its own.
 
 use std::collections::HashMap;
 use std::sync::Arc;
