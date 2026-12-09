@@ -22,7 +22,9 @@
 //!   muted, or with nothing heard (the browser refused the sound, it is
 //!   still decoding), every line rests flat.
 //! - Standing still (a card, reduced motion): a still spectrum of the
-//!   kind each source has, at the levels ([`still_bands`]).
+//!   kind each source has, at the levels ([`still_bands`]); a tile whose
+//!   sound is not heard keeps its drawing from frame to frame while what it
+//!   is drawn from stays the same ([`Kept`], round DA).
 
 use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
@@ -203,6 +205,9 @@ thread_local! {
     /// TESTS ONLY: the outlines made and those taken as made before.
     #[cfg(test)]
     static OUTLINES_COUNTED: Cell<(usize, usize)> = const { Cell::new((0, 0)) };
+    /// TESTS ONLY: the strips' and voices' spectrums built.
+    #[cfg(test)]
+    static BUILT: Cell<usize> = const { Cell::new(0) };
 }
 
 /// What an outline is drawn from: its source's name and the bits of its
@@ -305,6 +310,52 @@ pub fn shared() -> Shared {
 /// The strip's share of its tile's picture's height.
 pub const STRIP: f32 = 0.2;
 
+/// A picture's spectrum while its sound is not heard (round DA): drawn
+/// once and kept, drawn again only when what it is drawn from changes
+/// ([`Kept::key`]); a tile not heard built it every frame before.
+#[derive(Default)]
+struct Kept(RefCell<Option<(Vec<u32>, Actor)>>);
+
+impl Kept {
+    /// What a spectrum not heard is drawn from, and nothing else (the
+    /// test `a_strip_not_heard_is_drawn_from_its_key_alone`): its size, the
+    /// look's colors it is drawn in, and its lines (each one's bands as
+    /// still, from its sound, its side and the volume, and its sound's
+    /// outline as known now and drawn or not, [`Line::of`]).
+    fn key(env: &Env, size: [f32; 2], lines: &[Line]) -> Vec<u32> {
+        let colors = ["Muted", "Plate2", "Line2", "Accent", "Gold", "Text"].map(|c| env.color(c));
+        let mut key: Vec<f32> = size.to_vec();
+        key.extend(colors.iter().flatten());
+        for l in lines {
+            key.push(l.source as u8 as f32);
+            key.extend(l.now);
+            match &l.outline {
+                Some(o) => key.extend(o),
+                None => key.push(-1.0),
+            }
+        }
+        key.into_iter().map(f32::to_bits).collect()
+    }
+
+    /// The drawing kept for `key`, else `draw`'s, kept.
+    fn or_draw(&self, key: Vec<u32>, draw: impl FnOnce() -> Actor) -> Actor {
+        let mut kept = self.0.borrow_mut();
+        if let Some((k, a)) = kept.as_ref()
+            && *k == key
+        {
+            return a.clone();
+        }
+        let a = draw();
+        *kept = Some((key, a.clone()));
+        a
+    }
+
+    /// Heard: nothing kept (the next frame not heard draws again).
+    fn forget(&self) {
+        self.0.borrow_mut().take();
+    }
+}
+
 /// The strip under row `id`'s scene (Assist clap, Mine sound) on side
 /// `on` (round PX-D): the spectrum of the music and of the row's sound,
 /// live while the tile's own sound is heard (its scene's name,
@@ -325,27 +376,39 @@ pub fn strip(id: &str, on: bool, volume: f32) -> super::chooser::DrawFn {
     let music = super::options_sounds::tile_scene(id, value).map(|s| Sound::music_of(&s));
     let event = part.map(Sound::Part);
     let analysis = shared();
+    let still = (still_bands(Still::Music, volume), still_bands(kind, volume));
+    let kept = Kept::default();
     Rc::new(move |env, [w, h], _| {
-        let (music_now, event_now) = match preview::heard().filter(|h| h.scene == name) {
-            Some(h) => (heard_now(&analysis, &h, Source::Music), heard_now(&analysis, &h, Source::Events)),
-            None => (still_bands(Still::Music, volume), still_bands(kind, volume)),
+        let heard = preview::heard().filter(|h| h.scene == name);
+        let (music_now, event_now) = match &heard {
+            Some(h) => (heard_now(&analysis, h, Source::Music), heard_now(&analysis, h, Source::Events)),
+            None => still,
         };
         let lines = [
             Line::of(Source::Music, music_now, music.as_ref(), volume),
             Line::of(Source::Events, event_now, event.as_ref(), volume),
         ];
-        // Along the picture's bottom, its whole width, opaque: the field
-        // ends at it (its notes come up from behind its edge).
-        let sh = h * STRIP;
-        let y = h / 2.0 - sh / 2.0;
-        let mut plate = piece("StripPlate", [w, sh], [0.0, 0.0], env.color("Plate2"), 0.0);
-        plate.decoration = true;
-        let mut edge = piece("StripEdge", [w, 1.0], [0.0, -sh / 2.0], alpha(env.color("Line2"), 0.9), 0.0);
-        edge.decoration = true;
-        let spectrum = draw(env, "Spectrum", [w, sh], w - 20.0, sh * 0.42, &lines);
-        let mut f = frame("Strip", vec![plate, edge, spectrum]);
-        crate::look::call(&mut f, "y", &[y]);
-        frame("StripOver", vec![f])
+        let build = || {
+            #[cfg(test)]
+            BUILT.set(BUILT.get() + 1);
+            // Along the picture's bottom, its whole width, opaque: the
+            // field ends at it (its notes come up from behind its edge).
+            let sh = h * STRIP;
+            let y = h / 2.0 - sh / 2.0;
+            let mut plate = piece("StripPlate", [w, sh], [0.0, 0.0], env.color("Plate2"), 0.0);
+            plate.decoration = true;
+            let mut edge = piece("StripEdge", [w, 1.0], [0.0, -sh / 2.0], alpha(env.color("Line2"), 0.9), 0.0);
+            edge.decoration = true;
+            let spectrum = draw(env, "Spectrum", [w, sh], w - 20.0, sh * 0.42, &lines);
+            let mut f = frame("Strip", vec![plate, edge, spectrum]);
+            crate::look::call(&mut f, "y", &[y]);
+            frame("StripOver", vec![f])
+        };
+        if heard.is_some() {
+            kept.forget();
+            return build();
+        }
+        kept.or_draw(Kept::key(env, [w, h], &lines), build)
     })
 }
 
@@ -360,20 +423,31 @@ pub fn strip(id: &str, on: bool, volume: f32) -> super::chooser::DrawFn {
 pub fn voice(scene: &'static str, volume: f32, share: f32, live: bool) -> super::chooser::MovingFn {
     let music = Sound::music_of(&preview::mix());
     let analysis = shared();
+    let still = (still_bands(Still::Music, volume), still_bands(Still::Voice, volume * share));
+    let kept = Kept::default();
     Rc::new(move |env, [w, h], _, _| {
         let heard = preview::heard().filter(|h| live && h.scene == scene);
         let (music_now, voice_now) = match &heard {
             Some(h) => (heard_now(&analysis, h, Source::Music), heard_now(&analysis, h, Source::Voice)),
-            None => (still_bands(Still::Music, volume), still_bands(Still::Voice, volume * share)),
+            None => still,
         };
         let line = heard.as_ref().map(|_| Sound::Line);
         let lines = [
             Line::of(Source::Music, music_now, Some(&music), volume),
             Line::of(Source::Voice, voice_now, line.as_ref(), volume * share),
         ];
-        let mut f = draw(env, "Spectrum", [w, h], w - 24.0, h * 0.42, &lines);
-        f.name = "VoiceSpectrum".into();
-        f
+        let build = || {
+            #[cfg(test)]
+            BUILT.set(BUILT.get() + 1);
+            let mut f = draw(env, "Spectrum", [w, h], w - 24.0, h * 0.42, &lines);
+            f.name = "VoiceSpectrum".into();
+            f
+        };
+        if heard.is_some() {
+            kept.forget();
+            return build();
+        }
+        kept.or_draw(Kept::key(env, [w, h], &lines), build)
     })
 }
 
@@ -419,5 +493,121 @@ mod tests {
         assert_eq!(OUTLINES_COUNTED.get(), (2, 9));
         assert!(frames.windows(2).all(|w| w[0] == w[1]));
         assert_ne!(frames[0], other);
+    }
+
+    fn cx() -> crate::screen::Cx {
+        crate::screen::Cx::new(
+            false,
+            ddi_actor::screen::Viewport::new([1280.0, 720.0], [1280.0, 720.0], 1.0),
+            0.0,
+            0.0,
+            None,
+            Rc::default(),
+        )
+    }
+
+    /// What is heard: `scene` at loop second `at` and `volume`.
+    fn heard_as(scene: &'static str, at: f64, volume: f32) {
+        let waves = Rc::new(preview::Waves::new(4.0));
+        preview::listen(Some(Rc::new(move || {
+            Some(Heard {
+                scene,
+                at,
+                levels: preview::Levels { volume, voice: 1.0 },
+                waves: waves.clone(),
+            })
+        })));
+    }
+
+    /// Assist clap's On strip at `volume`, `size`, drawn once by a strip
+    /// of its own (no drawing kept from a frame before).
+    fn strip_once(volume: f32, size: [f32; 2]) -> String {
+        let env = super::super::test_kit::env();
+        let draw = strip("assist_clap", true, volume);
+        format!("{:?}", draw(&env, size, &mut cx()))
+    }
+
+    /// Round DA, item 26, pinned before a tile not heard kept its drawing:
+    /// a strip not heard is drawn from nothing but its sound and side and
+    /// the volume (the strip's own), its size, the look's colors, whether
+    /// outlines are drawn and each sound's outline as known now. Neither
+    /// the clock nor another tile's sound heard, at any second or level,
+    /// changes it (no motion of its own: reduced motion changes nothing
+    /// either); its sound's outline coming in does, as do the size and the
+    /// outlines drawn or not. An announcer's parameter's tile likewise.
+    #[test]
+    fn a_strip_not_heard_is_drawn_from_its_key_alone() {
+        preview::forget_outlines();
+        preview::listen(None);
+        let size = [300.0, 220.0];
+        let quiet = strip_once(0.8, size);
+        for (at, volume) in [(0.0, 1.0), (1.7, 0.3), (3.9, 0.0)] {
+            heard_as("mine_sound.on", at, volume);
+            assert_eq!(strip_once(0.8, size), quiet, "another tile heard at {at} s, {volume}");
+            // Its own scene heard: live, another drawing.
+            heard_as("assist_clap.on", at, 1.0);
+            assert_ne!(strip_once(0.8, size), quiet, "heard at {at} s");
+        }
+        preview::listen(None);
+        assert_ne!(strip_once(0.8, [300.0, 200.0]), quiet, "the size");
+        assert_ne!(strip_once(0.4, size), quiet, "the volume");
+        // The clap made: its outline known from now on, unless outlines
+        // are not drawn.
+        let clap: Vec<f32> = (0..2_000).map(|i| ((i as f32) * 0.31).sin() * (-(i as f32) / 400.0).exp()).collect();
+        preview::made_part(preview::Part::Clap, &clap, 48_000.0);
+        assert_ne!(strip_once(0.8, size), quiet, "its sound's outline");
+        set_outline(false);
+        assert_eq!(strip_once(0.8, size), quiet, "the outlines not drawn");
+        set_outline(true);
+        preview::forget_outlines();
+        // An announcer's parameter's tile the same: another tile's line
+        // heard, or its own on the card (not live), changes nothing.
+        let voice_once = |live: bool| {
+            let env = super::super::test_kit::env();
+            format!("{:?}", voice("announcer.param.1", 0.8, 0.6, live)(&env, [300.0, 160.0], 0.0, &mut cx()))
+        };
+        preview::listen(None);
+        let quiet = voice_once(true);
+        heard_as("announcer.param.2", 1.2, 1.0);
+        assert_eq!(voice_once(true), quiet, "another tile's line heard");
+        heard_as("announcer.param.1", 1.2, 1.0);
+        assert_eq!(voice_once(false), quiet, "the card, its own line heard");
+        assert_ne!(voice_once(true), quiet, "its own line heard");
+        preview::listen(None);
+    }
+
+    /// Round DA, item 26: a tile not heard draws its strip once and keeps
+    /// it while nothing it is drawn from changes (each frame built it again
+    /// before); the tile heard builds it every frame, and a change of its
+    /// key (its size) builds it again.
+    #[test]
+    fn a_strip_not_heard_is_built_once() {
+        preview::forget_outlines();
+        preview::listen(None);
+        let env = super::super::test_kit::env();
+        let draw = strip("assist_clap", true, 0.8);
+        let mut cx = cx();
+        BUILT.set(0);
+        let first = draw(&env, [300.0, 220.0], &mut cx);
+        for k in 0..9 {
+            heard_as("mine_sound.on", f64::from(k) * 0.4, 1.0);
+            assert_eq!(draw(&env, [300.0, 220.0], &mut cx), first);
+        }
+        assert_eq!(BUILT.get(), 1, "built once in ten frames");
+        draw(&env, [320.0, 220.0], &mut cx);
+        assert_eq!(BUILT.get(), 2, "a new size: built again");
+        heard_as("assist_clap.on", 1.0, 1.0);
+        for _ in 0..3 {
+            draw(&env, [320.0, 220.0], &mut cx);
+        }
+        assert_eq!(BUILT.get(), 5, "heard: built every frame");
+        preview::listen(None);
+        // An announcer's parameter's tile not heard, the same.
+        let voice = voice("announcer.param.0", 0.8, 0.6, true);
+        BUILT.set(0);
+        for t in [0.0, 0.5, 1.0] {
+            voice(&env, [300.0, 160.0], t, &mut cx);
+        }
+        assert_eq!(BUILT.get(), 1, "a voice tile not heard: built once");
     }
 }
