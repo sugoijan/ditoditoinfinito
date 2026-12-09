@@ -137,6 +137,12 @@ pub fn kind(model: &OptionsModel, id: &str) -> Option<Kind> {
         "touch_controls" | "touch_size" | "touch_hand" => Kind::Touch,
         _ if model.param_has_tiles(id) => Kind::Param,
         _ if super::options_dials::is_dial(id) => Kind::Dial,
+        // An announcer's tag (round PN): its takes, where a take carries
+        // it; else its words.
+        _ if id.starts_with(super::options_model::ANNOUNCER_TAG) => {
+            super::options_takes::of(model, id)?;
+            Kind::Switch
+        }
         _ if switch_art(model, id).is_some() => Kind::Switch,
         _ if super::options_explained::diagram(id).is_some() => Kind::Explained,
         _ if super::options_pictures::is_picture(id) => Kind::Pictures,
@@ -288,8 +294,12 @@ pub fn card(model: &OptionsModel, id: &str, sections: &[OptionSection]) -> Optio
                 natural,
             })
         }
-        // A switch a scene draws: its side's still, as its tile.
-        Kind::Switch if super::options_scenes::switch_picture(id).is_some() => {
+        // A switch a scene draws: its side's still, as its tile; an
+        // announcer's tag its takes (round PN).
+        Kind::Switch
+            if super::options_scenes::switch_picture(id).is_some()
+                || super::options_takes::of(model, id).is_some() =>
+        {
             current_in(model, id, rows).map(|(tile, natural)| CardPicture::Tile(tile, natural))
         }
         Kind::Switch => {
@@ -401,6 +411,9 @@ fn spec_any(
 /// row is not two values.
 fn switch_spec(model: &OptionsModel, id: &str, rows: &[OptionDef], make: Make) -> Option<Spec> {
     let row = rows.iter().find(|r| r.is_home(id))?;
+    if let Some(takes) = super::options_takes::spec(model, id, row, make) {
+        return Some(takes);
+    }
     let art = switch_art(model, id)?;
     if row.values().len() != 2 {
         return None;

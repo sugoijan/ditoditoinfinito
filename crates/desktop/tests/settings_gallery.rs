@@ -448,17 +448,38 @@ fn profiles() -> Vec<Profile> {
 const OWN_ANNOUNCER: &str = "mine";
 
 /// The player's own announcer, as the record's fullest worlds have it:
-/// its script tagging a take.
+/// its script tagging a take. Round PN: and a results line, said when a
+/// play fails, of four plain takes and one its script marks Profanity
+/// (made-up words, the files' names; nothing of a pack we ship).
 fn own_announcer() -> ddi_library::announcer::Kept {
-    ddi_library::announcer::Kept {
+    let mut kept = ddi_library::announcer::Kept {
         script: Some(
             "local p = Announcer.pack() \
              p:take('gameplay ready/a.ogg', { tags = { 'profanity' } }) \
+             for _, f in ipairs(Announcer.files()) do \
+               if f == 'evaluation f/Damn, that sucks!.ogg' then \
+                 p:take(f, { tags = { 'profanity' } }) \
+               elseif f:sub(1, 13) == 'evaluation f/' then p:take(f) end \
+             end \
              p:tag('profanity', { label = 'Profanity', default = false }) return p"
                 .into(),
         ),
         ..common::settings::own_announcer()
-    }
+    };
+    kept.lines.insert(
+        "evaluation f".into(),
+        [
+            "Not this time.ogg",
+            "So close, try it again.ogg",
+            "Damn, that sucks!.ogg",
+            "The next one is yours.ogg",
+            "Shake it off.ogg",
+        ]
+        .iter()
+        .map(|f| format!("evaluation f/{f}").into())
+        .collect(),
+    );
+    kept
 }
 
 /// What the run made: the entries, the files (by name, with their

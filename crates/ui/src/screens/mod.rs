@@ -117,6 +117,7 @@ pub mod options_tree;
 pub mod options_touch;
 pub mod options_versions;
 pub mod options_judged;
+pub mod options_takes;
 #[cfg(test)]
 mod options_entries_tests;
 #[cfg(test)]

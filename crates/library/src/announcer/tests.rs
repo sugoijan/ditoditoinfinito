@@ -1059,3 +1059,49 @@ fn the_built_in_announcer_s_script_says_what_its_folders_say() {
     }
     assert_eq!(kept.offered(&Values::new(), "en"), plain.offered(&Values::new(), "en"));
 }
+
+/// Round PN: Settings shows a tag on the line with the most takes of
+/// those a take carrying it says, each take's words its file's name; a
+/// tag no take carries shows none.
+#[test]
+fn a_tag_is_shown_on_the_line_with_the_most_takes_it_touches() {
+    use ddi_noteskin::params::Values;
+    let mut kept = Kept {
+        name: "Mine".into(),
+        script: Some(
+            "local p = Announcer.pack() \
+             for _, f in ipairs(Announcer.files()) do \
+               if f == 'evaluation f/Damn, that sucks!.ogg' or f == 'gameplay ready/heck_yes.ogg' then \
+                 p:take(f, { tags = { 'profanity' } }) else p:take(f) end \
+             end \
+             p:tag('profanity', { label = 'Profanity', default = false }) \
+             p:tag('silly', { label = 'Silly' }) return p"
+                .into(),
+        ),
+        ..Kept::default()
+    };
+    kept.lines.insert(
+        "gameplay ready".into(),
+        vec!["gameplay ready/heck_yes.ogg".into(), "gameplay ready/ready.ogg".into()],
+    );
+    kept.lines.insert(
+        "evaluation f".into(),
+        vec![
+            "evaluation f/That was rough.ogg".into(),
+            "evaluation f/next_time.ogg".into(),
+            "evaluation f/Keep practicing.ogg".into(),
+            "evaluation f/Damn, that sucks!.ogg".into(),
+        ],
+    );
+    let offered = kept.offered(&Values::new(), "en");
+    assert_eq!(offered.refused, None);
+    assert_eq!(offered.tags.len(), 2);
+    let [shown] = &offered.tagged[..] else { panic!("{:?}", offered.tagged) };
+    assert_eq!((shown.tag.as_str(), shown.line), ("profanity", Line::Grade(Grade::F)));
+    let takes: Vec<(&str, bool)> = shown.takes.iter().map(|t| (t.words.as_str(), t.tagged)).collect();
+    assert_eq!(
+        takes,
+        [("Damn, that sucks!", true), ("Keep practicing", false), ("That was rough", false), ("next time", false)]
+    );
+    assert_eq!(shown.takes[0].file.as_str(), "evaluation f/Damn, that sucks!.ogg");
+}

@@ -3492,7 +3492,7 @@ fn a_cards_picture_is_its_choosers_still_a_drawing_or_its_words() {
 pub(super) const FLIPS: &[(&str, &str)] = &[
     (
         "announcer.tag.",
-        "a tag an announcer pack names itself (other than profanity): the game does not know what it adds",
+        "a tag of an announcer pack that no take of the language spoken carries: no take to show (a tag a take carries shows the pack's own takes, round PN)",
     ),
     (
         "skin.",

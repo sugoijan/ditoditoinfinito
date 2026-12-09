@@ -650,6 +650,13 @@ options-announcer-script-stopped = Its script stopped
 # The description of a switch an announcer's pack offers (its name is the
 # pack's own words, such as "Profanity").
 options-announcer-tag-description = Whether the announcer says the lines its pack marks so.
+# Under the On tile of a tag of an announcer pack (round PN), a list of
+# the pack's takes of one line: all of them are said.
+options-takes-on = Every take is said.
+# Under the Off tile of the same: the takes the pack marks with the tag
+# are not said.
+#   $tag (String) - the pack's own name for the tag (its words, e.g. "Profanity")
+options-takes-off = Takes marked { $tag } are left out.
 
 options-announcer-volume = Announcer volume
 options-announcer-volume-description = How loud the announcer speaks, as a share of the volume (muting the volume mutes it too).

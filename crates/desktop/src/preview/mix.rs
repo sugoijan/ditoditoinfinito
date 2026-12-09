@@ -153,6 +153,7 @@ mod tests {
             music_from: 0.0,
             cues: vec![Cue { at: 0.25, part: Part::Clap }],
             voice: None,
+            take: None,
         };
         let levels = Levels { volume: 1.0, voice: 1.0 };
         let mut mix = Mix::new(&mut audio, scene, levels, None, None);
@@ -241,6 +242,7 @@ mod tests {
                 },
             ],
             voice: None,
+            take: None,
         };
         let levels = Levels {
             volume: 0.7,

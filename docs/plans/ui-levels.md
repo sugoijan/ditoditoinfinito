@@ -3039,7 +3039,7 @@ place on their card (`options_tests::FLIPS`, held by
 
 | Rows that still flip in place | Why |
 |---|---|
-| An announcer pack's own tags (`announcer.tag.*` but `profanity`) | a pack names them itself: the game does not know what they add |
+| An announcer pack's tag that no take of the language spoken carries (`announcer.tag.*`) | no take to show; a tag a take carries shows the pack's own takes (round PN, section 43) |
 | A skin the player brought: its parameters (`skin.*`) | its own choices, nothing known to draw; the game's own skins' (Infinito's six, Peters-DDR's Explosions) are drawn |
 | A pump skin's parameters (`pump_skin.*`) | the same |
 
@@ -5496,3 +5496,20 @@ still, six or more at every second of its loop
 `chat-overlay-v2`'s budgets and the play's text size; "Emotes" shows
 none of them. The scene the rows give is unchanged (the pinned record
 holds).
+
+**An announcer's tag** (`announcer.tag.<name>`, Profanity in the
+record's own pack): its On/Off tiles are the chosen pack's own takes
+(`options_takes.rs`). Of the lines a take carrying the tag is said for
+in the language spoken, the one with the most takes
+(`ddi_library::announcer::pool::TagLine`, `Offered::tagged`), headed by
+its name as the announcer studio names it, its takes listed with their
+words (the files' names read as words, `pool::take_words`: a pack keeps
+no text of its takes), at most six, every one carrying the tag among
+them, those marked with the tag's own name. On, every take listed; Off,
+those carrying the tag struck out and faded, their place kept. The
+focused tile says one of its own takes, Off one the tag leaves, On one
+carrying it (`options_sounds::take_scene`, `Scene::take`: desktop's
+`LineAsk::Sound`, the web's `announcers::take_sound`). A tag no take of
+the language spoken carries has no picture: its chooser and its card
+are its words. The settings gallery's own pack has a failed play's line
+of four plain takes and one marked Profanity, made-up words.

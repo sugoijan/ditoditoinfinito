@@ -68,6 +68,10 @@ pub struct Scene {
     /// player's stored ones (round LR: an announcer's parameter's tile,
     /// its value set); `None`, as the player has them.
     pub voice: Option<crate::state::settings::Values>,
+    /// The announcer's take its line is (a path of the pack's files),
+    /// said whatever the choices pick (round PN: an announcer's tag's
+    /// tile, one of its own takes); `None`, a line the choices pick.
+    pub take: Option<String>,
 }
 
 /// The music fades in and out at the loop's ends over this (seconds), so
@@ -87,6 +91,7 @@ pub fn mix() -> Scene {
             part: Part::Line,
         }],
         voice: None,
+        take: None,
     }
 }
 
@@ -808,6 +813,7 @@ mod tests {
                 Cue { at: 3.0, part: Part::Line },
             ],
             voice: None,
+            take: None,
         };
         let p = plays(&scene, |part| match part {
             Part::Line => Some(2.0),
@@ -905,6 +911,7 @@ mod tests {
             music_from: 0.0,
             cues: vec![Cue { at: 1.0, part: Part::Clap }],
             voice: None,
+            take: None,
         }
     }
 

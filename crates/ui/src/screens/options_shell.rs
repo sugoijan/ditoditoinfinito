@@ -858,7 +858,10 @@ pub(super) fn tile_sound(
     platform: &Rc<dyn OptionsPlatform>,
     id: &str,
 ) -> Option<super::chooser::SoundFn> {
-    if !super::options_sounds::has_scenes(id) && !super::options_sounds::param_has_sound(&model.borrow(), id) {
+    if !super::options_sounds::has_scenes(id)
+        && !super::options_sounds::param_has_sound(&model.borrow(), id)
+        && !super::options_sounds::tag_has_sound(&model.borrow(), id)
+    {
         return None;
     }
     let (m, p) = (model.clone(), platform.clone());

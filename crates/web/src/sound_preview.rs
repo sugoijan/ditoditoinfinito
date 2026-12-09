@@ -123,6 +123,9 @@ pub(crate) fn start(scene: Scene, levels: Levels, song: Option<ManifestEntry>, a
     // Its line resolved with the scene's own choices where it has them
     // (an announcer's parameter's tile, round LR).
     let voice = mix.scene.voice.clone();
+    // Its own take where it names one (an announcer's tag's tile, round
+    // PN).
+    let take = mix.scene.take.clone();
     MIX.with_borrow_mut(|m| {
         *m = Some(Preview {
             generation,
@@ -159,7 +162,10 @@ pub(crate) fn start(scene: Scene, levels: Levels, song: Option<ManifestEntry>, a
         let line = match announcer.filter(|_| line_on) {
             Some(key) => Some(
                 async {
-                    let (_, bytes) = crate::announcers::sample_line(&key, voice.as_ref()).await?;
+                    let bytes = match &take {
+                        Some(take) => crate::announcers::take_sound(&key, take).await?,
+                        None => crate::announcers::sample_line(&key, voice.as_ref()).await?.1,
+                    };
                     let (print, len) = fingerprint(&bytes);
                     let key = (print, len, rate);
                     if let Some(kept) = LINES

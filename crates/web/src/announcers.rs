@@ -226,6 +226,13 @@ pub(crate) async fn sample_line(key: &str, given: Option<&Values>) -> Result<(St
     Ok((path, bytes))
 }
 
+/// The bytes of announcer `key`'s take `path` (a path of its files: an
+/// announcer's tag's tile, round PN).
+pub(crate) async fn take_sound(key: &str, path: &str) -> Result<Vec<u8>, String> {
+    let (_, source, _) = open_with(key, None).await?;
+    sound(&source, key, path).await
+}
+
 /// The bytes of announcer `key`'s sound `path` (a path of
 /// [`Kept::lines`]).
 async fn sound(source: &Source, key: &str, path: &str) -> Result<Vec<u8>, String> {

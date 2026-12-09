@@ -641,12 +641,106 @@ pub struct Offered {
     /// Why its script was refused (its folders speaking instead), if it
     /// was.
     pub refused: Option<String>,
+    /// For each tag it lets the player switch off, the line it shows
+    /// what the tag leaves out on ([`TagLine`]; Settings' tag rows'
+    /// pictures, round PN). A tag no take of the language spoken carries
+    /// has none.
+    pub tagged: Vec<TagLine>,
+}
+
+/// A tag's line, as Settings shows it (round PN): of the lines that have
+/// a take carrying the tag in the language spoken, the one with the most
+/// takes (the first met of those with as many), and its takes there.
+#[derive(Clone, Debug, PartialEq)]
+pub struct TagLine {
+    pub tag: String,
+    pub line: Line,
+    pub takes: Vec<TagTake>,
+}
+
+/// A take of a [`TagLine`]: its file, its words (its file's name read as
+/// words, [`take_words`]) and whether it carries the tag.
+#[derive(Clone, Debug, PartialEq)]
+pub struct TagTake {
+    pub file: RelPathBuf,
+    pub words: String,
+    pub tagged: bool,
+}
+
+/// What a take says, as its file's name reads (round PN: the pack keeps
+/// no text of its takes): the name without its extension, underscores
+/// read as spaces.
+pub fn take_words(file: &RelPathBuf) -> String {
+    let name = file.file_name();
+    let stem = match name.rsplit_once('.') {
+        Some((stem, _)) if !stem.is_empty() => stem,
+        _ => name,
+    };
+    stem.replace('_', " ").trim().to_string()
+}
+
+/// [`Offered::tagged`] of `pool`, its takes those spoken with `values`
+/// for the game's language `game` (every language's where they are
+/// mixed; a take without a language always).
+fn tag_lines(pool: &Pool, values: &Values, game: &str) -> Vec<TagLine> {
+    let spoken: Option<String> = match LanguageChoice::of(values) {
+        LanguageChoice::Mixed => None,
+        LanguageChoice::One(t) => pool
+            .languages
+            .iter()
+            .any(|l| l.eq_ignore_ascii_case(&t))
+            .then_some(t)
+            .or_else(|| pick_language(&pool.languages, game).cloned()),
+        LanguageChoice::Game => pick_language(&pool.languages, game).cloned(),
+    };
+    let heard = |t: &&Take| match (&t.lang, &spoken) {
+        (Some(l), Some(s)) => l.eq_ignore_ascii_case(s),
+        _ => true,
+    };
+    let takes: Vec<&Take> = pool.takes.iter().filter(heard).collect();
+    let mut lines: Vec<Line> = Vec::new();
+    for t in &takes {
+        for &line in &t.events {
+            if !lines.contains(&line) {
+                lines.push(line);
+            }
+        }
+    }
+    pool.tags
+        .iter()
+        .filter_map(|tag| {
+            let of = |line: Line| takes.iter().filter(move |t| t.events.contains(&line));
+            let mut best: Option<(Line, usize)> = None;
+            for &line in &lines {
+                if !of(line).any(|t| t.tags.contains(&tag.name)) {
+                    continue;
+                }
+                let n = of(line).count();
+                if best.is_none_or(|(_, m)| n > m) {
+                    best = Some((line, n));
+                }
+            }
+            let (line, _) = best?;
+            Some(TagLine {
+                tag: tag.name.clone(),
+                line,
+                takes: of(line)
+                    .map(|t| TagTake {
+                        file: t.file.clone(),
+                        words: take_words(&t.file),
+                        tagged: t.tags.contains(&tag.name),
+                    })
+                    .collect(),
+            })
+        })
+        .collect()
 }
 
 impl Offered {
-    fn of(pool: &Pool, declared: &Declaration, _values: &Values, game: &str) -> Offered {
+    fn of(pool: &Pool, declared: &Declaration, values: &Values, game: &str) -> Offered {
         Offered {
             refused: None,
+            tagged: tag_lines(pool, values, game),
             names: declared.names.clone(),
             languages: pool
                 .languages

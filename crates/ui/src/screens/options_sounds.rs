@@ -102,15 +102,35 @@ pub fn param_scene(model: &OptionsModel, id: &str, value: usize) -> Option<Scene
     })
 }
 
+/// Whether an announcer's tag row's tiles each say one of their own
+/// takes (round PN, `super::options_takes`).
+pub fn tag_has_sound(model: &OptionsModel, id: &str) -> bool {
+    super::options_takes::of(model, id).is_some()
+}
+
+/// An announcer's tag row's tile for `value`: the volumes' mix, the take
+/// it says (Off one the tag leaves, On one carrying it) said over it.
+pub fn take_scene(model: &OptionsModel, id: &str, value: usize) -> Option<Scene> {
+    let take = super::options_takes::take_said(model, id, value == 1)?;
+    Some(Scene {
+        name: if value == 1 { "announcer.tag.on" } else { "announcer.tag.off" },
+        take: Some(take),
+        ..crate::state::sound_preview::mix()
+    })
+}
+
 /// The name of an announcer parameter's tile's scene for `value`.
 pub fn param_scene_name(value: usize) -> &'static str {
     PARAM_SCENES[value % PARAM_SCENES.len()]
 }
 
 /// The scene a chooser's tile of row `id` for `value` plays: its scene
-/// ([`tile_scene`]) or an announcer parameter's ([`param_scene`]).
+/// ([`tile_scene`]), an announcer parameter's ([`param_scene`]) or an
+/// announcer tag's ([`take_scene`]).
 pub fn scene_for(model: &OptionsModel, id: &str, value: usize) -> Option<Scene> {
-    tile_scene(id, value).or_else(|| param_scene(model, id, value))
+    tile_scene(id, value)
+        .or_else(|| param_scene(model, id, value))
+        .or_else(|| take_scene(model, id, value))
 }
 
 /// The name of row `id`'s tile's scene for `value` (what is heard says
@@ -193,6 +213,7 @@ fn make(id: &str, value: usize) -> Option<Scene> {
         music_from,
         cues,
         voice: None,
+        take: None,
     })
 }
 

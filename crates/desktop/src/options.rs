@@ -563,14 +563,22 @@ impl Desktop {
         Some((a.clone(), ask))
     }
 
-    /// A line of the announcer chosen, where one is, as `voice` will pick
-    /// it (a scene's [`Scene::voice`](ddi_ui::state::sound_preview::Scene)),
-    /// else as the player's choices do.
+    /// A line of the announcer chosen, where one is: the scene's own take
+    /// where it names one (an announcer's tag's tile, round PN), else as
+    /// `voice` will pick it (a scene's
+    /// [`Scene::voice`](ddi_ui::state::sound_preview::Scene)), else as the
+    /// player's choices do.
     fn line(
         &self,
         voice: Option<&ddi_ui::state::settings::Values>,
+        take: Option<&str>,
     ) -> Option<(crate::library::announcers::DiskAnnouncer, crate::preview::LineAsk)> {
         let key = self.0.model.borrow().settings.announcer.clone()?;
+        if let Some(take) = take {
+            let found = self.0.found.borrow();
+            let a = found.iter().find(|a| a.key() == key)?;
+            return Some((a.clone(), crate::preview::LineAsk::Sound(take.into())));
+        }
         let values = match voice {
             Some(values) => values.clone(),
             None => self.0.model.borrow().settings.announcer_params(&key),
@@ -653,7 +661,7 @@ impl OptionsPlatform for Desktop {
             return false;
         };
         let song = sample_song().and_then(|id| crate::preview::PreviewSong::bundled(&id));
-        let line = self.line(scene.voice.as_ref());
+        let line = self.line(scene.voice.as_ref(), scene.take.as_deref());
         let on = sound
             .borrow_mut()
             .preview(Some(scene.clone()), levels, song, line);
