@@ -1224,8 +1224,9 @@ impl Screen for HistoryScreen {
 
     fn animating(&self) -> bool {
         // Frames on while the plays are read, so the list comes in once
-        // they are.
-        self.live.animating(&self.env) || !self.loaded
+        // they are, and while the list moves by itself (a flick, a
+        // glide): a tap after it then chooses (round BT2).
+        self.live.animating(&self.env) || !self.loaded || self.list.animating()
     }
 
     fn closing(&mut self, _cx: &mut Cx) {

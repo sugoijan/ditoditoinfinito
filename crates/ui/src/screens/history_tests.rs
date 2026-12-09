@@ -672,3 +672,31 @@ fn the_empty_search_shows_its_placeholder_whatever_the_list_holds() {
         assert!(shown(&h), "{size:?}: listed again");
     }
 }
+
+/// Round BT2 follow-up: a flick of the list keeps the frames coming (a
+/// shell draws only while the UI asks, and touch shows no focus ring to
+/// animate) until it rests, so the tap after it chooses a row rather
+/// than only stopping a list left frozen mid-glide.
+#[test]
+fn a_flicked_list_asks_for_frames_until_it_rests_and_a_tap_then_chooses() {
+    let plays = (0..40)
+        .map(|i| ddi_play(AT - f64::from(i) * HOUR, 0.9))
+        .collect();
+    let (mut h, e, _) = open(plays_of(plays), [390.0, 844.0]);
+    let [x, y] = h.centre("List");
+    h.drag(PointerKind::Touch, [x, y + 250.0], [x, y - 250.0], 0.1, 6);
+    // The shell's loop: a frame while the UI asks for one.
+    let mut frames = 0;
+    while h.ui.needs_redraw() && frames < 1200 {
+        h.frame(1.0 / 60.0);
+        frames += 1;
+    }
+    assert!(frames < 1200, "never rests");
+    let v = view(&e);
+    assert!(v.scroll > 0.0, "{}", v.scroll);
+    let before = v.selected.clone();
+    h.tap_at(PointerKind::Touch, [x, y]);
+    h.frame(1.0 / 60.0);
+    let after = view(&e).selected;
+    assert!(after.is_some() && after != before, "{before:?} {after:?}");
+}
