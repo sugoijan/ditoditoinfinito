@@ -19,7 +19,7 @@ use std::collections::HashMap;
 use ddi_chart::ChartDigest;
 use ddi_engine::rules::RulesetKey;
 
-use super::{BestKey, Ending, History, PlayOrigin, Worked, list_grade, score_text_as};
+use super::{BestKey, Ending, History, PlayOrigin, Worked, list_grade, list_lamp, score_text_as};
 use crate::screens::data::{ChartEntry, Difficulty, SongEntry};
 
 /// A song of the library as the list names it: song select's entry
@@ -409,7 +409,7 @@ impl PlayList {
         let song = p.song.map(|s| &self.songs[s]);
         let chart = song.zip(p.chart).map(|(s, c)| &s.entry.charts[c]);
         let origin = p.origin.as_ref();
-        let (lamp, mut lamp_text) = match &p.worked {
+        let (lamp, lamp_text) = match &p.worked {
             Some(w) => w.lamp.names(),
             None => ("None", ""),
         };
@@ -419,9 +419,7 @@ impl PlayList {
             .map_or(String::new(), |w| list_grade(&w.grade).to_string());
         // A lamp that says what the grade says (a quit's QUIT) is said
         // once, in the grade's place.
-        if lamp_text == grade {
-            lamp_text = "";
-        }
+        let lamp_text = list_lamp(&grade, lamp_text);
         let zone = self
             .tz
             .binary_search_by_key(&((p.time / 3_600_000.0).floor() as i64), |(h, _)| *h)

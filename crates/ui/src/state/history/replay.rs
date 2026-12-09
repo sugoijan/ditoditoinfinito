@@ -570,13 +570,17 @@ pub fn play_rows(
                 Some(w) => w.lamp.names(),
                 None => ("None", ""),
             };
+            let grade = worked.map_or(String::new(), |w| super::list_grade(&w.grade).to_string());
+            // Said once, as the play history's list says it (a quit's
+            // QUIT in the grade's place).
+            let lamp_text = super::list_lamp(&grade, lamp_text);
             PlayRow {
                 id: id.clone(),
                 when: local_time(s.time, tz(s.time)),
-                grade: worked.map_or(String::new(), |w| super::list_grade(&w.grade).to_string()),
                 score: worked.map_or("…".into(), |w| score_text_as(&w.score, percent)),
                 lamp: lamp.into(),
                 lamp_text: lamp_text.into(),
+                grade,
                 ruleset: ruleset_name(ruleset),
                 rejudged,
                 mods: s

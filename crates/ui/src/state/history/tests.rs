@@ -1193,6 +1193,51 @@ fn a_replay_reads_back_and_judges_to_the_play() {
     assert!(play_rows(&h, song.chart_digest(1), None, false, &|_| 0).is_empty());
 }
 
+/// A chart's plays list says a quit's QUIT once, in its grade's place
+/// (its lamp says the same and is left out), as the play history's list
+/// does; a failed play's says F and FAILED, a full combo its lamp.
+#[test]
+fn a_chart_plays_list_says_quit_once() {
+    let (song, entry, _) = kept_entry(0.0);
+    let summary: PlaySummary = serde_json::from_str(entry.summary.as_deref().unwrap()).unwrap();
+    let as_ended = |time: f64, ended: Ending, grade: &str, lamp: Lamp| {
+        let mut s = summary.clone();
+        s.time = time;
+        s.ended = ended;
+        let w = s.worked.as_mut().unwrap();
+        w.grade = grade.into();
+        w.lamp = lamp;
+        s
+    };
+    let mut h = History::default();
+    h.add(
+        play_id(1_000.0, 1),
+        as_ended(1_000.0, Ending::Quit, "QUIT", Lamp::Quit),
+    );
+    h.add(
+        play_id(2_000.0, 1),
+        as_ended(2_000.0, Ending::Failed, "F", Lamp::Failed),
+    );
+    h.add(
+        play_id(3_000.0, 1),
+        as_ended(3_000.0, Ending::Finished, "AA", Lamp::FullCombo),
+    );
+    let rows: Vec<(String, String, String)> =
+        play_rows(&h, song.chart_digest(0), None, false, &|_| 0)
+            .into_iter()
+            .map(|r| (r.grade, r.lamp, r.lamp_text))
+            .collect();
+    let row = |g: &str, l: &str, t: &str| (g.to_string(), l.to_string(), t.to_string());
+    assert_eq!(
+        rows,
+        [
+            row("AA", "FullCombo", "FC"),
+            row("F", "Failed", "FAILED"),
+            row("QUIT", "Quit", ""),
+        ]
+    );
+}
+
 #[test]
 fn replays_are_refused_when_they_would_be_wrong() {
     let (song, entry, _) = kept_entry(0.0);
@@ -1583,7 +1628,10 @@ fn kept_plays_are_judged_again_under_the_rules_chosen_and_keep_both() {
     // The whole ratio, 100 a point of its eight notes' 400, eight W0s
     // and its eight notes' combo part (6 × (1 + … + 8)).
     assert_eq!(row(&kept[0]).score, "1040224");
-    assert_eq!(row(&kept[0]).lamp_text, "AD");
+    // Its lamp, AD too, said once in the grade's place (as a quit's
+    // QUIT, `list_lamp`); the lamp's kind is kept.
+    assert_eq!(row(&kept[0]).lamp_text, "");
+    assert_eq!(row(&kept[0]).lamp, "AbsoluteDito");
     assert_eq!(
         (row(&kept[2]).ruleset.as_str(), row(&kept[2]).rejudged),
         ("StepMania 5", false)

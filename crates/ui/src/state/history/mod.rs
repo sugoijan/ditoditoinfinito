@@ -511,6 +511,13 @@ pub fn list_grade(grade: &str) -> &str {
     }
 }
 
+/// A lamp's text as the lists show it beside `grade` (as
+/// [`list_grade`] writes it): none where it says what the grade says (a
+/// quit's QUIT), which is then said once, in the grade's place.
+pub fn list_lamp<'a>(grade: &str, lamp_text: &'a str) -> &'a str {
+    if lamp_text == grade { "" } else { lamp_text }
+}
+
 /// Whether score `a` is a better best than `b`: DDI's by its score (the
 /// sum), then its absolute score (`DdiScoreView::best_cmp`); the others
 /// by [`score_value`].
