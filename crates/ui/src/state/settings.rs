@@ -2321,6 +2321,35 @@ mod tests {
         assert_eq!(read(r#""Top""#), FieldPlace::Center);
     }
 
+    /// Round BP: the chat's styles stored by name and read back, the two
+    /// new ones too; a style this build does not know (as those two are to
+    /// a build from before them) reads as Across, the rest of the settings
+    /// kept.
+    #[test]
+    fn the_chat_style_reads_leniently() {
+        use ddi_chat::Style;
+        let base = Settings {
+            chat_names: true,
+            reverse: true,
+            ..Settings::default()
+        };
+        for style in Style::ALL {
+            let s = Settings {
+                chat_style: style,
+                ..base.clone()
+            };
+            let text = serde_json::to_string(&s).unwrap();
+            assert!(text.contains(&format!(r#""chat_style":"{style:?}""#)), "{text}");
+            let back: Settings = serde_json::from_str(&text).unwrap();
+            assert_eq!(back, s);
+        }
+        let mut v = serde_json::to_value(&base).unwrap();
+        v["chat_style"] = serde_json::json!("Spiral");
+        let read: Settings = serde_json::from_value(v).expect("the rest kept");
+        assert_eq!(read.chat_style, Style::Across);
+        assert_eq!(read, base);
+    }
+
     /// The fields the levels and the experimental settings added read
     /// leniently: one stored as a value this build cannot read (a hand
     /// edit, a later build's fraction) loses that field alone, never the

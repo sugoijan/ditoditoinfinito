@@ -8,7 +8,7 @@
 //! |---|---|---|---|
 //! | Background frame (`background_frame`) | a generated background (the player's look, else the default one) filling a wide screen, the frame's shape lit and the rest darkened, as a play shows the rest blurred | still (`StillPicture::generated`) with a drawing over it | no |
 //! | Opponents' fields (`opponent_fields`) | a Battle stage's whole screen, sixteen opponents: every one a field, or eight with the ladder's strip (round PX-H) | the game's renderer (`super::options_battle`) | the focused one |
-//! | Chat style (`chat_style`) | Twitch chat in rooms' stage, the game's chat layer behind it crossing from the right or falling from the top (round PX-M, `super::options_battle::chat_row`) | a scene | both, on one clock |
+//! | Chat style (`chat_style`) | Twitch chat in rooms' stage, the game's chat layer behind it crossing from the right or from the left, falling from the top or rising from the bottom, each motion beside its mirror (round PX-M, round BP, `super::options_battle::chat_row`) | a scene | all four, on one clock |
 //! | Field + hand layout (`hand_layout`) | the whole play screen over the dusk sky, the field where the layout puts it and the dancing hand playing in its frame (round PX-C) | the game's renderer and the hand's own picture (`super::options_scenes::hand_picture`) | the focused one |
 //! | Field position (`field_place`) | the whole play screen, the field where it goes, over the dusk sky (round PX-A) | the game's renderer (`super::options_scenes`) | the focused one |
 //! | Bindings for (`bind_layout`) | the style's targets, in its lanes' shapes | 2D pass | no |
@@ -78,7 +78,8 @@ pub fn spec(model: &OptionsModel, id: &str, rows: &[OptionDef], make: Make) -> O
             ([400.0, 225.0], 2, Liveness::Focused, pictures)
         }
         // Twitch chat in rooms' stage with the room's chat behind it, the
-        // game's own chat layer (round PX-M), across or falling.
+        // game's own chat layer (round PX-M), each motion beside its
+        // mirror (round BP).
         "chat_style" => {
             let pictures = each()
                 .map(|s| {

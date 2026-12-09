@@ -19,6 +19,10 @@
 //!   coming in, nor where it would catch one before that one leaves
 //!   (niconico's rule, over any heights rather than rows).
 //! - **Falling**: the same, falling from the top over the whole width.
+//! - **Across from the left** and **Rising** (round BP): Across's and
+//!   Falling's mirror images, exactly: an item placed where the other
+//!   would place it, reflected over the middle of the screen, so that it
+//!   moves the other way under every same budget, filter and clock.
 //! - Reduced motion: nothing travels; items take free places anywhere on
 //!   the screen, fade in, stay and fade out.
 //!
@@ -317,7 +321,22 @@ struct Waiting {
 enum Motion {
     Across,
     Falling,
+    /// Across's and Falling's mirrors.
+    AcrossFromLeft,
+    Rising,
     Still,
+}
+
+impl Motion {
+    /// Whether it moves sideways (either way).
+    fn sideways(self) -> bool {
+        matches!(self, Motion::Across | Motion::AcrossFromLeft)
+    }
+
+    /// Whether it is a mirror's.
+    fn mirrored(self) -> bool {
+        matches!(self, Motion::AcrossFromLeft | Motion::Rising)
+    }
 }
 
 struct Shown {
@@ -352,6 +371,8 @@ impl Shown {
         let [w, h] = self.box_size();
         match self.motion {
             Motion::Across => (size[0] - x, w),
+            Motion::AcrossFromLeft => (x + w, w),
+            Motion::Rising => (size[1] - y, h),
             _ => (y + h, h),
         }
     }
@@ -359,9 +380,10 @@ impl Shown {
     /// Its extent across its way.
     fn beside(&self) -> [f32; 2] {
         let [w, h] = self.box_size();
-        match self.motion {
-            Motion::Across => [self.at[1], self.at[1] + h],
-            _ => [self.at[0], self.at[0] + w],
+        if self.motion.sideways() {
+            [self.at[1], self.at[1] + h]
+        } else {
+            [self.at[0], self.at[0] + w]
         }
     }
 }
@@ -670,9 +692,11 @@ impl Overlay {
                 continue;
             }
             // A row of emotes as wide as the screen allows (its eight are
-            // its cap); a line of text, Falling's narrower.
+            // its cap); a line of text, Falling's and Rising's narrower.
             let most = match self.options.style {
-                Style::Falling if !w.content.emote_only() => (area.line * 14.0).min(area.size[0] * 0.9),
+                style if style.vertical() && !w.content.emote_only() => {
+                    (area.line * 14.0).min(area.size[0] * 0.9)
+                }
                 _ => area.size[0] * 0.9,
             };
             let Some((laid, size)) = lay(&w.content, area.line, look, most, ready, measure) else {
@@ -714,6 +738,8 @@ impl Overlay {
             match self.options.style {
                 Style::Across => Motion::Across,
                 Style::Falling => Motion::Falling,
+                Style::AcrossFromLeft => Motion::AcrossFromLeft,
+                Style::Rising => Motion::Rising,
             }
         };
         let mut shown = Shown {
@@ -729,8 +755,8 @@ impl Overlay {
             ends: now,
         };
         let placed = match motion {
-            Motion::Across | Motion::Falling => {
-                let across = motion == Motion::Across;
+            Motion::Across | Motion::Falling | Motion::AcrossFromLeft | Motion::Rising => {
+                let across = motion.sideways();
                 // Its way's length, its length along it, its width across.
                 let (length, along, beside, room) = if across {
                     (sw, w, h, sh)
@@ -791,13 +817,16 @@ impl Overlay {
                     } else {
                         margin + line * STEP * k as f32
                     };
-                    if across {
-                        shown.at = [sw, p];
-                        shown.velocity = [-speed, 0.0];
-                    } else {
-                        shown.at = [p, -h];
-                        shown.velocity = [0.0, speed];
-                    }
+                    // A mirror's: where the other would be, reflected over
+                    // the middle of the screen.
+                    shown.at = match (across, motion.mirrored()) {
+                        (true, false) => [sw, p],
+                        (true, true) => [-w, p],
+                        (false, false) => [p, -h],
+                        (false, true) => [p, sh],
+                    };
+                    let sign = if motion.mirrored() { -1.0 } else { 1.0 };
+                    shown.velocity = if across { [-speed * sign, 0.0] } else { [0.0, speed * sign] };
                     shown.ends = ends;
                 })
             }

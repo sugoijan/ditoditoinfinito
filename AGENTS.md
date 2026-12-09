@@ -2071,8 +2071,9 @@ Rust and the browser are implementation details, not advertised features.
   `PlayHost::emoji_base`: desktop's assets read in place, the web's
   site fetched one file when first met, never a provider or the proxy),
   `chat-overlay-v2`'s budgets (round DE: `chat-overlay-v1`'s of round
-  TW5 tripled; no emote summarized, budgets in emotes), the moderation events and the two motions over the whole
-  screen on the host's clock (`overlay.rs`: Across, Falling, reduced
+  TW5 tripled; no emote summarized, budgets in emotes), the moderation events and the motions over the whole
+  screen on the host's clock (`overlay.rs`: Across, Falling and since
+  round BP their exact mirrors, Across from the left and Rising, reduced
   motion's fixed places; the looks shown to the maintainer, `LOOKS`,
   scattered by default), the emote images kept and their atlas cells,
   each at its image's own shape (round ES, `cache::fit`: one wider than

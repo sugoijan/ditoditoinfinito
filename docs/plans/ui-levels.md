@@ -5569,3 +5569,14 @@ announcer says it in both its voices. A pack of one language has no
 Language row, as before. Neither shell's preview changed: desktop's
 `preview::resolve_line` and the web's `announcers::sample_line` resolve
 the scene's values for the game's language as for a parameter's.
+
+**Chat style** (`chat_style`, Battle): two styles more, Across from the
+left and Rising, Across's and Falling's exact mirrors in the chat layer
+(`ddi_chat::Style::AcrossFromLeft`, `Rising`; `overlay.rs`: each item
+placed as its motion places it, then reflected over the middle of the
+screen, every budget, filter and clock shared; reduced motion as
+before). The chooser's four tiles move on one clock, each motion beside
+its mirror: Across and Across from the left, then Falling and Rising.
+Stored by name; a build from before reads an unknown name as Across and
+keeps the rest of the settings (`the_chat_style_reads_leniently`). The
+pinned records moved for this row alone.

@@ -92,7 +92,10 @@ impl Level {
     }
 }
 
-/// How items move (C6).
+/// How items move (C6; round BP the two mirrors). Stored by name in the
+/// settings: a reader that does not know a name reads the default there
+/// (`ddi_engine::lenient`), so a style added is read as Across by a game
+/// from before it.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub enum Style {
     /// Rows crossing the screen right to left (niconico's way).
@@ -100,6 +103,26 @@ pub enum Style {
     Across,
     /// Falling from the top over the whole width.
     Falling,
+    /// Across's mirror: crossing left to right (round BP).
+    AcrossFromLeft,
+    /// Falling's mirror: rising from the bottom (round BP).
+    Rising,
+}
+
+impl Style {
+    /// Every style, each motion beside its mirror.
+    pub const ALL: [Style; 4] = [Style::Across, Style::AcrossFromLeft, Style::Falling, Style::Rising];
+
+    /// Whether items move up or down rather than sideways.
+    pub fn vertical(self) -> bool {
+        matches!(self, Style::Falling | Style::Rising)
+    }
+
+    /// Whether items move the other way from Across's or Falling's: their
+    /// mirror image.
+    pub fn mirrored(self) -> bool {
+        matches!(self, Style::AcrossFromLeft | Style::Rising)
+    }
 }
 
 /// Which providers a device asks for emotes (C4, "Emotes from").

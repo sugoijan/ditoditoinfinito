@@ -4619,9 +4619,13 @@ const TWITCH_CHAT: [Labeled<ddi_chat::Level>; 3] = [
     (ddi_chat::Level::Messages, m::twitch_chat_messages),
 ];
 
-const CHAT_STYLES: [Labeled<ddi_chat::Style>; 2] = [
+/// Each motion beside its mirror (round BP), as the chooser's rows show
+/// them.
+const CHAT_STYLES: [Labeled<ddi_chat::Style>; 4] = [
     (ddi_chat::Style::Across, m::chat_style_across),
+    (ddi_chat::Style::AcrossFromLeft, m::chat_style_across_from_left),
     (ddi_chat::Style::Falling, m::chat_style_falling),
+    (ddi_chat::Style::Rising, m::chat_style_rising),
 ];
 
 const EMOTES_FROM: [Labeled<ddi_chat::EmotesFrom>; 2] = [
@@ -4890,7 +4894,7 @@ mod tests {
             ["chat_style", "chat_names", "chat_emotes_from", "chat_opacity"]
         );
         assert_eq!(find(&m.data(), "chat_opacity").value(), "60%");
-        m.change("chat_style", 1);
+        m.change("chat_style", 2);
         m.change("chat_names", 1);
         m.change("chat_opacity", 2);
         let stored = Settings::load();

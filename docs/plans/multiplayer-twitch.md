@@ -333,7 +333,8 @@ Room model revision 18, server first:
   subscribe again, to the new channel.
 - Each member chooses for their device, Options → Multiplayer: "Twitch chat
   in rooms: Off / Emotes / Emotes and messages" (never above the room's
-  ceiling), "Chat style: Across / Falling" and "Chatter names: Off / On"
+  ceiling), "Chat style: Across / Falling" (since round BP also Across
+  from the left and Rising) and "Chatter names: Off / On"
   (C11). Off by default, since it needs the scope; a player who never
   turns it on sees nothing and is asked nothing.
 
@@ -421,6 +422,14 @@ two motions:
   speed that keeps it on screen the same time whatever its length, a row
   taken only when its last item has cleared the edge. Niconico's way.
 - **Falling**: items fall from the top over the whole width.
+- **Across from the left** and **Rising** (round BP, 2026-12-09):
+  Across's and Falling's mirror images, exactly: every item placed as
+  the other style places it and drawn reflected over the middle of the
+  screen, under the same budgets, filters and clock; under reduced
+  motion each stands still where its motion's items do. Stored by name
+  (`AcrossFromLeft`, `Rising`); a build from before reads either as
+  Across (the setting is read leniently, `ddi_engine::lenient`), the
+  rest of the settings kept.
 
 Since round TW5 both cover the whole screen, behind the play's field, the
 opponents' fields and the HUD, in the device's chosen style everywhere,

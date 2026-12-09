@@ -275,7 +275,7 @@ fn across_crosses_the_whole_screen() {
 #[test]
 fn moving_items_never_overlap() {
     for look in LOOKS {
-        for style in [Style::Across, Style::Falling] {
+        for style in Style::ALL {
             let mut o = Overlay::new(rules(look), options(style, false), EmoteSets::default());
             let mut n = 0;
             for f in 0..1200 {
@@ -319,7 +319,7 @@ fn both_styles_go_over_the_whole_screen() {
     // The field's band in the middle, a miniature at the top right.
     let field = [500.0, 0.0, 780.0, 720.0];
     let miniature = [1050.0, 30.0, 1250.0, 260.0];
-    for style in [Style::Across, Style::Falling] {
+    for style in Style::ALL {
         for reduced in [false, true] {
             let mut o = overlay(style, reduced);
             let mut behind_field = false;
@@ -336,7 +336,7 @@ fn both_styles_go_over_the_whole_screen() {
                     let inside = |r: [f32; 4]| d.x >= r[0] && d.x + w <= r[2] && d.y >= r[1] && d.y + h <= r[3];
                     behind_field |= inside(field);
                     behind_miniature |= inside(miniature);
-                    let (lo, hi) = if style == Style::Across && !reduced {
+                    let (lo, hi) = if !style.vertical() && !reduced {
                         (d.y, d.y + h)
                     } else {
                         (d.x, d.x + w)
@@ -344,11 +344,98 @@ fn both_styles_go_over_the_whole_screen() {
                     across = [across[0].min(lo), across[1].max(hi)];
                 }
             }
-            let room = if style == Style::Across && !reduced { SIZE[1] } else { SIZE[0] };
+            let room = if !style.vertical() && !reduced { SIZE[1] } else { SIZE[0] };
             assert!(behind_field, "{style:?} {reduced}: behind the field");
             assert!(behind_miniature, "{style:?} {reduced}: behind a miniature");
             assert!(across[0] < LINE && across[1] > room - LINE, "{style:?} {reduced}: {across:?}");
         }
+    }
+}
+
+/// Round BP: Across from the left and Rising are Across's and Falling's
+/// mirror images, exactly. The same chat (texts and emote rows of every
+/// length, bursts past the budgets, a chatter's second message, a
+/// message deleted, a chatter cleared) into two overlays, one of each,
+/// under every look: in every frame the same items, at the same scale,
+/// alpha and size, one's place the other's reflected over the middle of
+/// the screen along the way it moves, and the same counted as shown,
+/// dropped or with no room. Under reduced motion a mirror stands still
+/// where its motion's items stand.
+#[test]
+fn the_mirrored_styles_are_mirror_images() {
+    for look in LOOKS {
+        for (style, mirror) in [(Style::Across, Style::AcrossFromLeft), (Style::Falling, Style::Rising)] {
+            assert!(!style.mirrored() && mirror.mirrored() && style.vertical() == mirror.vertical());
+            let mut a = Overlay::new(rules(look), options(style, false), EmoteSets::default());
+            let mut b = Overlay::new(rules(look), options(mirror, false), EmoteSets::default());
+            let mut n = 0;
+            for f in 0..1500u32 {
+                let now = f64::from(f) / 60.0;
+                // A burst every two seconds, past the second's budget.
+                let burst = if f % 120 == 0 { 90 } else { u32::from(f % 4 == 0) };
+                for _ in 0..burst {
+                    let e = if n % 3 == 0 {
+                        emotes(n, n % 40, &["1", "2", "2", "3", "4", "5"][..(n % 6 + 1) as usize])
+                    } else {
+                        let len = [1, 90, 3, 60, 1, 120, 10, 30][(n % 8) as usize];
+                        say(n, n % 40, &"b".repeat(len))
+                    };
+                    a.receive(&e, now, true);
+                    b.receive(&e, now, true);
+                    n += 1;
+                }
+                if f == 700 {
+                    for o in [&mut a, &mut b] {
+                        o.receive(&Event::Delete { message_id: format!("m{}", n - 2) }, now, true);
+                        o.receive(&Event::ClearUser { user_id: "u7".into() }, now, true);
+                    }
+                }
+                advance(&mut a, now);
+                advance(&mut b, now);
+                let (da, db): (Vec<_>, Vec<_>) = (a.drawn(now).collect(), b.drawn(now).collect());
+                assert_eq!(da.len(), db.len(), "{} {mirror:?} at {now}", look.name);
+                for (x, y) in da.iter().zip(&db) {
+                    assert_eq!((x.id, x.scale, x.alpha, x.width, x.height), (y.id, y.scale, y.alpha, y.width, y.height));
+                    let (w, h) = (x.width * x.scale, x.height * x.scale);
+                    let (want, got) = if style.vertical() {
+                        assert_eq!(x.x, y.x);
+                        (SIZE[1] - x.y - h, y.y)
+                    } else {
+                        assert_eq!(x.y, y.y);
+                        (SIZE[0] - x.x - w, y.x)
+                    };
+                    assert!((want - got).abs() < 1e-3, "{} {mirror:?} {} at {now}: {want} {got}", look.name, x.id);
+                }
+            }
+            assert_eq!(format!("{:?}", a.stats()), format!("{:?}", b.stats()), "{} {mirror:?}", look.name);
+            assert!(a.stats().shown > 50, "{} {mirror:?}: {:?}", look.name, a.stats());
+        }
+    }
+    // Rising rises and Across from the left goes right.
+    for (style, axis, back) in [(Style::Rising, 1, true), (Style::AcrossFromLeft, 0, false)] {
+        let mut o = overlay(style, false);
+        o.receive(&say(1, 1, "hey"), 0.0, true);
+        advance(&mut o, 0.0);
+        let at = |o: &Overlay, t| {
+            let d = o.drawn(t).next().expect("shown");
+            [d.x, d.y][axis]
+        };
+        let (start, later) = (at(&o, 0.0), at(&o, 1.0));
+        assert_eq!(later < start, back, "{style:?}: {start} then {later}");
+    }
+    // Reduced motion: every style the same still places.
+    let still = |style| {
+        let mut o = overlay(style, true);
+        for i in 0..20 {
+            o.receive(&say(i, i, "still here"), 0.0, true);
+        }
+        advance(&mut o, 0.0);
+        o.drawn(0.5).map(|d| (d.id, d.x.to_bits(), d.y.to_bits())).collect::<Vec<_>>()
+    };
+    for (style, mirror) in [(Style::Across, Style::AcrossFromLeft), (Style::Falling, Style::Rising)] {
+        let places = still(style);
+        assert!(!places.is_empty());
+        assert_eq!(still(mirror), places, "{mirror:?}");
     }
 }
 

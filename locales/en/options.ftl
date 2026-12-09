@@ -725,11 +725,16 @@ options-twitch-chat-description = In an online room whose host shows their Twitc
 options-twitch-chat-no-access = Your Twitch access does not allow reading chat, so no chat shows. Turn this Off and on again to allow it on Twitch.
 
 # How the chat moves behind the fields: crossing the screen from right
-# to left, or falling from the top.
+# to left or from left to right, falling from the top or rising from the
+# bottom.
 options-chat-style = Chat style
 options-chat-style-across = Across
+# Across's mirror: the chat crosses the screen from left to right.
+options-chat-style-across-from-left = Across from the left
 options-chat-style-falling = Falling
-options-chat-style-description = Across: the chat crosses the whole screen from right to left. Falling: it falls from the top over the whole screen. Either way it moves behind your field, opponents' fields and the scores.
+# Falling's mirror: the chat rises from the bottom of the screen.
+options-chat-style-rising = Rising
+options-chat-style-description = Across: the chat crosses the whole screen from right to left; Across from the left, from left to right. Falling: it falls from the top over the whole screen; Rising, it rises from the bottom. Every way it moves behind your field, opponents' fields and the scores.
 
 # Whether each chat message starts with the name of who wrote it. Off by
 # default.
