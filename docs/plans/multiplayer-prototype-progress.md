@@ -6416,6 +6416,19 @@ Tested: `ddi-ui` (`prompt::tests::a_watched_stages_prompt_has_no_key_diagram_nor
 headless Chrome and Firefox with autoplay blocked over the fake seat
 (the prompt asking for its press: `target/scratch/mp/fua/shots/gesture-asked-*.png`).
 
+Since round SB3 (2026-12-09, the maintainer's decision) it says so from
+the first frame it shows, before its song is read, on both shells and
+for every way of watching (desktop's `first_info` sets it from the
+stage's order, as the web's prompt always did), and it has no volume
+either (`PromptView::watched`, the volume left out). Its chart's line
+comes once the song is read. Tested with the song's read held: desktop's
+`room_watch_offscreen::a_watched_stages_prompt_says_watching_from_its_first_frame`
+(a member who chose Watch in CPU practice) and
+`audience_offscreen` (an audience seat). A player who joins late and is
+past the late join watches as a spectator from the play's start: their
+prompt was a player's, and stays one, since whether they will be late is
+known only when the play starts.
+
 ## Decisions round B1: the room's model after the maintainer's answers (2026-11-13)
 
 The maintainer answered the open questions on awards, the host's

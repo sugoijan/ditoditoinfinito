@@ -97,9 +97,10 @@ pub struct PromptInfo {
     /// at one height, empty or with the line and its Calibrate link.
     pub timing: Option<String>,
     /// A stage this device watches ([`PromptInfo::set_watched_stage`]):
-    /// no controls diagram, key bindings or this play's options, which
-    /// mean nothing to someone watching; the song's card, the watching
-    /// line with the rules, and the buttons stay.
+    /// no controls diagram, key bindings, this play's options or volume,
+    /// which mean nothing to someone watching; the song's card, the
+    /// watching line with the rules, and the buttons stay. Set from the
+    /// prompt's first frame, before its song is read (both shells).
     pub watched: bool,
 }
 
@@ -249,6 +250,8 @@ pub struct PromptView {
     /// it, and whether its "Sound is muted" line shows.
     pub volume: Option<u32>,
     pub music_muted: bool,
+    /// A watched stage's prompt ([`PromptInfo::watched`]).
+    pub watched: bool,
 }
 
 /// What the shell shows; `version` goes up with every change.
@@ -1143,9 +1146,10 @@ impl PromptScreen {
     }
 
     /// Whether `state`'s card has the volume: every card but the
-    /// arrows-only calibration's.
+    /// arrows-only calibration's and a watched stage's
+    /// ([`PromptInfo::watched`]).
     fn volume_shown(state: &PromptState) -> bool {
-        !state.without_volume
+        !state.without_volume && !state.info.watched
     }
 
     /// The volume's part of an input: its hover, focus, presses,
@@ -2272,6 +2276,7 @@ impl PromptScreen {
             active_lane,
             volume,
             music_muted,
+            watched: self.state.borrow().info.watched,
         };
         self.env.state.borrow_mut().prompt = Some(view);
     }
@@ -3243,7 +3248,7 @@ mod tests {
 
     /// A watched stage's prompt (a member's Watch, CPU practice's stage
     /// the player is not in, the audience's): no controls diagram, key
-    /// bindings or this play's options, which mean nothing to someone
+    /// bindings, this play's options or volume, which mean nothing to someone
     /// watching; the song's card, the watching line with the rules and
     /// the buttons stay, and no field preview is asked for.
     #[test]
@@ -3251,6 +3256,7 @@ mod tests {
         let state = controls_state();
         let (mut h, _) = prompt(&state);
         assert!(h.ui.actor("BindingKey0").is_some() && h.ui.actor("Opt.speed").is_some());
+        assert!(view().volume.is_some() && !view().watched, "{:?}", view());
         let mut info = state.borrow().info.clone();
         info.set_watched_stage(StageLine {
             number: 1,
@@ -3267,6 +3273,10 @@ mod tests {
         assert!(h.ui.actor("BindingKey0").is_none(), "no key diagram");
         assert!(h.ui.actor("KeyMotion0").is_none());
         assert!(h.ui.actor("Opt.speed").is_none() && h.ui.actor("OptionsHeading").is_none());
+        // Nor the volume (its music is the room's stage's, heard as it
+        // plays).
+        assert!(h.ui.actor("Volume").is_none(), "no volume");
+        assert!(view().volume.is_none() && view().watched, "{:?}", view());
         let texts = h.texts().join("\n");
         assert!(texts.contains("Some Things Must"), "{texts}");
         assert!(texts.contains("watching 3 players"), "{texts}");

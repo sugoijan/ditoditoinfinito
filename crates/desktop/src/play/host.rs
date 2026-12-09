@@ -611,12 +611,19 @@ fn first_info(request: &Request) -> PromptInfo {
                 .into_iter()
                 .find(|e| e.id == request.song)
         });
-    PromptInfo {
+    let mut info = PromptInfo {
         title: entry.as_ref().map_or(String::new(), |e| e.title.clone()),
         artist: entry.map_or(String::new(), |e| e.artist),
         badge,
         ..PromptInfo::default()
+    };
+    // A watched stage says so from its first frame (its order knows it),
+    // with neither this play's options nor the volume; its chart's line
+    // comes with the song.
+    if let Some(order) = request.stage.as_ref().filter(|o| o.watching) {
+        info.set_watched_stage(order.line());
     }
+    info
 }
 
 /// What the prompt names once the song is read: its chart and the mods

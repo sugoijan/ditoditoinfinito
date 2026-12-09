@@ -263,7 +263,8 @@ not changed.
 A player who muted the music on song select met a silent play with no way
 back short of Options, which a room's stage does not leave room for. Every
 card but the arrows-only calibration's (`PromptState::without_volume`:
-muted by design; until round AD, 2026-11-19, every calibration's) has
+muted by design; until round AD, 2026-11-19, every calibration's) and,
+since round SB3 (2026-12-09), a watched stage's (`PromptInfo::watched`) has
 song select's quick
 volume (`ddi_ui::widgets::volume`, the same component) in its top right
 corner, the classic part's on a room's Ready card, beside the players: the

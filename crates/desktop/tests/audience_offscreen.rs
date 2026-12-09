@@ -438,6 +438,7 @@ fn a_stage_watched_with_the_audience_is_drawn_behind_the_room() {
         let st = env.state.borrow();
         (st.screen.clone(), st.prompt.as_ref().map(|p| p.countdown_state.clone()))
     };
+    let mut first_seen = false;
     loop {
         step(FRAME_NS);
         stream(&mut sent);
@@ -446,6 +447,14 @@ fn a_stage_watched_with_the_audience_is_drawn_behind_the_room() {
         ui.update(0.05);
         draws.poll(&mut host, &mut ui, &env);
         assert!(!host.prompt_ready() && !host.playing(), "nothing started while the song is held");
+        // The first frame the prompt shows says Watching, the song still
+        // held: neither this play's options nor the volume.
+        if !first_seen && let Some(p) = env.state.borrow().prompt.clone() {
+            first_seen = true;
+            assert!(p.watched, "Watching from the first frame: {p:?}");
+            assert!(p.volume.is_none() && p.options.is_empty() && p.bindings.is_empty(), "{p:?}");
+            assert_eq!(env.state.borrow().chart, None, "its chart not read yet");
+        }
         frames += 1;
         if prompt_view(&env).1.as_deref() == Some("done") {
             break;
@@ -462,6 +471,7 @@ fn a_stage_watched_with_the_audience_is_drawn_behind_the_room() {
         draws.poll(&mut host, &mut ui, &env);
         assert!(!host.playing(), "nothing started while the song is held");
     }
+    assert!(first_seen, "its prompt was seen while the song was held");
     assert_eq!(prompt_view(&env).0, "prompt", "its prompt shows");
     assert!(
         env.state.borrow().prompt.as_ref().is_some_and(|p| p.loading),

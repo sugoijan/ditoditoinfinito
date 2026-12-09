@@ -185,6 +185,75 @@ impl Rig {
     }
 }
 
+/// A watched stage's prompt says Watching from the first frame it shows,
+/// its song still being read (held, `common::rig::SlowSong`, as a loaded
+/// machine makes it slow): neither this play's options nor the volume,
+/// the watching line at once; its chart's line comes once the song is
+/// read, and the prompt is still the watching one.
+#[test]
+fn a_watched_stages_prompt_says_watching_from_its_first_frame() {
+    let Some(mut rig) = Rig::new() else {
+        return;
+    };
+    ddi_ui::screens::room::toggle_intent(&rig.room);
+    rig.ui.update(0.1);
+    assert!(rig.room.borrow().watching());
+    let slow = common::rig::SlowSong::hold();
+    rig.room
+        .borrow_mut()
+        .pick(&rig.entry, &rig.entry.charts[0])
+        .unwrap();
+    rig.ui.update(0.1);
+    assert!(
+        rig.host
+            .requested
+            .borrow()
+            .as_ref()
+            .and_then(|r| r.stage.as_ref())
+            .is_some_and(|o| o.watching),
+        "the stage asked for, watched"
+    );
+    // The first frame the prompt shows.
+    let mut polls = 0;
+    while top(&rig.ui) != "play-prompt" {
+        rig.poll();
+        rig.ui.update(0.05);
+        polls += 1;
+        assert!(polls < 100, "no prompt: {:?}", rig.ui.layers());
+    }
+    let first = rig
+        .env
+        .state
+        .borrow()
+        .prompt
+        .clone()
+        .expect("the prompt's view");
+    assert!(!rig.host.prompt_ready(), "its song still held");
+    assert!(first.watched, "Watching from the first frame: {first:?}");
+    assert!(
+        first.volume.is_none() && !first.music_muted,
+        "no volume: {first:?}"
+    );
+    assert!(
+        first.options.is_empty() && first.bindings.is_empty(),
+        "{first:?}"
+    );
+    assert_eq!(rig.env.state.borrow().chart, None, "its chart not read yet");
+    // The song read: its chart's line comes in; still the watching one.
+    drop(slow);
+    rig.wait_prompt();
+    rig.ui.update(0.5);
+    let read = rig
+        .env
+        .state
+        .borrow()
+        .prompt
+        .clone()
+        .expect("the prompt's view");
+    assert!(read.watched && read.volume.is_none(), "{read:?}");
+    assert!(rig.env.state.borrow().chart.is_some(), "its chart's line");
+}
+
 #[test]
 fn a_practice_stage_is_watched_from_the_grid_and_a_seat_to_its_results() {
     let Some(mut rig) = Rig::new() else {
