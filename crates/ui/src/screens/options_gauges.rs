@@ -19,7 +19,7 @@ use ddi_engine::rules::{Judgement, LifeType, Ruleset, ScoreCtx, StepManiaOptions
 use super::Env;
 use super::chooser::DrawFn;
 use super::frame;
-use super::options_cards_art::{alpha, piece, ring};
+use super::options_cards_art::{alpha, piece};
 
 /// The made-up run every tile plays: a stretch of a song played well,
 /// two misses in a row, a Good and one miss more, then well again to its
@@ -232,7 +232,7 @@ pub fn draw(env: &Env, [w, h]: [f32; 2], c: &Course, behind: Option<&Course>) ->
         };
         dots.push(piece(&format!("Dot{i}"), [dot, dot], [x, p.dots], color, dot / 2.0));
         if lost(i) {
-            dots.extend(ring(&format!("Lost{i}"), [dot * 2.2, dot * 2.2], [x, p.dots], 1.0, env.color("Danger")));
+            dots.push(crate::look::outlined(&format!("Lost{i}"), [dot * 2.2, dot * 2.2], env.color("Danger"), 0.0, 1.0, [x, p.dots]));
         }
     }
     parts.push(frame("Run", dots));
@@ -299,7 +299,7 @@ fn lives_drawn(env: &Env, p: &Plot, lives: &[u32]) -> Actor {
     for k in 0..start {
         let x = -(per as f32 * (cw + gap) - gap) / 2.0 + cw / 2.0 + k as f32 * (cw + gap);
         if k >= left {
-            c.extend(ring(&format!("Gone{k}"), [cw, ch], [x, y], 1.4, env.color("Danger")));
+            c.push(crate::look::outlined(&format!("Gone{k}"), [cw, ch], env.color("Danger"), 0.0, 1.4, [x, y]));
         } else {
             c.push(piece(&format!("Life{k}"), [cw, ch], [x, y], alpha(env.color("Graph.Line"), 0.85), cw * 0.16));
         }

@@ -288,18 +288,6 @@ pub(super) fn cross(
     ]
 }
 
-/// An outline of a box `size` at `at`, `line` thick.
-pub(super) fn ring(name: &str, size: [f32; 2], at: [f32; 2], line: f32, color: [f32; 4]) -> Vec<Actor> {
-    let [w, h] = size;
-    let [x, y] = at;
-    vec![
-        piece(&format!("{name}.T"), [w, line], [x, y - h / 2.0 + line / 2.0], color, 0.0),
-        piece(&format!("{name}.B"), [w, line], [x, y + h / 2.0 - line / 2.0], color, 0.0),
-        piece(&format!("{name}.L"), [line, h], [x - w / 2.0 + line / 2.0, y], color, 0.0),
-        piece(&format!("{name}.R"), [line, h], [x + w / 2.0 - line / 2.0, y], color, 0.0),
-    ]
-}
-
 /// A color at `a` of its alpha.
 pub(super) use crate::look::with_alpha as alpha;
 
@@ -439,7 +427,7 @@ fn statistics(env: &Env, [w, h]: [f32; 2], on: bool, cx: &mut Cx) -> Actor {
 /// A report of something gone wrong: a page with a warning mark.
 fn error_report(env: &Env, [w, h]: [f32; 2], _on: bool, _cx: &mut Cx) -> Actor {
     let page = [w * 0.62, h * 0.66];
-    let mut c = ring("Page", page, [0.0, 0.0], 1.6, env.color("Secondary"));
+    let mut c = vec![crate::look::outlined("Page", page, env.color("Secondary"), 0.0, 1.6, [0.0, 0.0])];
     for k in 0..3 {
         c.push(piece(
             &format!("Line{k}"),

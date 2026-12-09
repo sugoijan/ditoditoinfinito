@@ -37,7 +37,7 @@ use super::Env;
 use super::chooser::{MovingFn, StillPicture};
 use super::dial::{DialPicture, DialSpec, Hear};
 use super::frame;
-use super::options_cards_art::{alpha, piece, ring};
+use super::options_cards_art::{alpha, piece};
 use super::options_model::OptionsModel;
 use crate::state::settings::Settings;
 
@@ -599,7 +599,7 @@ fn hand_frame_edge(env: &Env, [w, h]: [f32; 2], frame: ddi_character::appearance
 
 /// A frame's outline `size` at `at` (from the picture's middle).
 fn frame_of_edge(env: &Env, size: [f32; 2], at: [f32; 2]) -> Actor {
-    frame("HandFrame", ring("FrameEdge", size, at, 1.6, alpha(env.color("Accent"), 0.9)))
+    frame("HandFrame", vec![crate::look::outlined("FrameEdge", size, alpha(env.color("Accent"), 0.9), 0.0, 1.6, at)])
 }
 
 /// A match's stages: `n` boxes in rows; none (Open) a row that fades out

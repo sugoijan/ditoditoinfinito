@@ -92,10 +92,12 @@ fn worlds(rooms: &mut Vec<Three>) -> Vec<(String, OptionsModel)> {
     out
 }
 
-/// The drawings recorded, by a name: what each drew, as a digest.
+/// The drawings recorded, by a name: what each drew, as a digest; and
+/// the boxes each draws as outlines ([`outlines`]).
 struct Drawings {
     env: Env,
     lines: Vec<String>,
+    outlines: Outlines,
 }
 
 impl Drawings {
@@ -113,6 +115,7 @@ impl Drawings {
     fn drawn(&mut self, name: &str, actor: &ddi_actor::Actor) {
         let text = rounded(&format!("{actor:?}"));
         self.lines.push(format!("{name}\t{}", digest(&text)));
+        outlines(name, actor, &mut self.outlines);
     }
 
     /// A tile's picture: a drawing drawn, a moving one at two moments, a
@@ -301,11 +304,12 @@ impl Drawings {
 }
 
 /// Every row's line, and the start prompt's.
-fn record() -> (Vec<String>, Vec<String>) {
+fn record() -> (Vec<String>, Drawings) {
     let mut rooms = Vec::new();
     let mut draws = Drawings {
         env: super::test_kit::env(),
         lines: Vec::new(),
+        outlines: Outlines::default(),
     };
     let mut out = Vec::new();
     for (name, m) in worlds(&mut rooms) {
@@ -353,7 +357,7 @@ fn record() -> (Vec<String>, Vec<String>) {
         }
     }
     out.extend(prompt_lines(&mut draws));
-    (out, draws.lines)
+    (out, draws)
 }
 
 /// The start prompt's rows, which open a chooser, and each one's.
@@ -432,6 +436,7 @@ fn blocks(what: &str, lines: &[String]) -> Vec<String> {
 fn every_row_opens_and_shows_what_it_did() {
     storage::install(Rc::new(MemoryStore::default()));
     let (entries, drawings) = record();
+    let drawings = drawings.lines;
     let mut now = blocks("entries", &entries);
     now.extend(blocks("drawings", &drawings));
     if let Ok(dir) = std::env::var("DDI_WRITE_OPTIONS_ENTRIES") {
@@ -456,4 +461,97 @@ fn every_row_opens_and_shows_what_it_did() {
         "blocks changed (write the lines with DDI_WRITE_OPTIONS_ENTRIES and compare):\n{}",
         differ.join("\n")
     );
+}
+
+/// The boxes Settings' drawings outline (round DA, item 20): each line a
+/// drawing's name and one box, its name, middle, size, thickness,
+/// corners' radius and color, as its parent frame has it; and how many
+/// were drawn as four bars overlapping at the corners (the helper `ring`
+/// that went) rather than as one sprite's own outline.
+#[derive(Default)]
+struct Outlines {
+    lines: Vec<String>,
+    bars: usize,
+}
+
+/// `actor`'s outlined boxes into `out` (see [`Outlines`]), drawing `name`.
+fn outlines(name: &str, actor: &ddi_actor::Actor, out: &mut Outlines) {
+    use ddi_actor::{Actor, Kind};
+    fn sprite(a: &Actor) -> Option<&ddi_actor::Sprite> {
+        match &a.kind {
+            Kind::Sprite(s) => Some(s),
+            _ => None,
+        }
+    }
+    let line = |box_name: &str, at: [f32; 2], size: [f32; 2], thick: f32, radius: f32, color: [f32; 4]| {
+        rounded(&format!("{name}\t{box_name} {at:?} {size:?} {thick:?} r{radius:?} {color:?}"))
+    };
+    let parts = actor.children();
+    let mut i = 0;
+    while i < parts.len() {
+        let a = &parts[i];
+        // Four bars `{N}.T`, `.B`, `.L`, `.R` (the old ring): one box.
+        if let Some(stem) = a.name.strip_suffix(".T")
+            && i + 3 < parts.len()
+            && [".B", ".L", ".R"].iter().enumerate().all(|(k, end)| parts[i + 1 + k].name == format!("{stem}{end}"))
+            && let (Some(t), Some(l)) = (sprite(a), sprite(&parts[i + 2]))
+        {
+            let at = [a.current().pos[0], parts[i + 2].current().pos[1]];
+            let size = [t.size[0], l.size[1]];
+            out.lines.push(line(stem, at, size, t.size[1], 0.0, a.current().diffuse[0]));
+            out.bars += 1;
+            i += 4;
+            continue;
+        }
+        if let Some(s) = sprite(a)
+            && s.shape.outline > 0.0
+        {
+            let p = a.current().pos;
+            out.lines.push(line(&a.name, [p[0], p[1]], s.size, s.shape.outline, s.shape.radius, a.current().diffuse[0]));
+        }
+        outlines(name, a, out);
+        i += 1;
+    }
+}
+
+/// Every box Settings' drawings outline, and the home's Battle tile's
+/// (its opponents' fields' edges): as [`outlines`] writes them, a line
+/// each.
+fn every_outline() -> Outlines {
+    storage::install(Rc::new(MemoryStore::default()));
+    let (_, mut draws) = record();
+    let field = |_: Option<usize>, _: [f32; 2], _: &mut Cx| None;
+    for size in [[300.0, 170.0], [160.0, 90.0]] {
+        let tile = super::options_home_art::battle(&draws.env, size, &field, &mut Drawings::cx());
+        draws.drawn(&format!("home.battle {size:?}"), &tile);
+    }
+    // Repeats' tiles (a room's rule shown only under Song choice: Group).
+    for kind in 0..3 {
+        let tile = super::options_explained_art::repeats(&draws.env, [320.0, 180.0], kind);
+        draws.drawn(&format!("repeats {kind}"), &tile);
+    }
+    draws.outlines
+}
+
+/// Round DA, item 20: every box a drawing outlines is the one it was when
+/// it was four bars (`options_cards_art::ring`, gone): the same middle,
+/// size, thickness and color, its corners square. The lines' digest was
+/// taken from the four bars before they went.
+#[test]
+fn every_outlined_box_keeps_its_box() {
+    let o = every_outline();
+    let text = o.lines.join("\n");
+    if std::env::var("DDI_PRINT_OUTLINES").is_ok() {
+        println!("{text}");
+    }
+    assert_eq!((o.lines.len(), digest(&text).as_str()), (3311, "822cfaa03c0b864e"), "the boxes outlined");
+}
+
+/// Round DA, item 20: no drawing outlines a box with four bars that
+/// overlap at its corners (a translucent color showed the overlap): every
+/// outline is a sprite's own.
+#[test]
+fn no_drawing_outlines_a_box_with_four_bars() {
+    let o = every_outline();
+    assert_eq!(o.bars, 0, "boxes outlined with four bars");
 }

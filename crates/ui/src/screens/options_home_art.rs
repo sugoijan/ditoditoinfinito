@@ -43,7 +43,7 @@ use super::Env;
 use super::chooser::DrawFn;
 use super::data::OptionDef;
 use super::frame;
-use super::options_cards_art::{alpha, bar, piece, ring};
+use super::options_cards_art::{alpha, bar, piece};
 use crate::look::call;
 use crate::screen::Cx;
 
@@ -468,7 +468,7 @@ pub fn battle(env: &Env, [w, h]: [f32; 2], field: BattleField, cx: &mut Cx) -> A
     for (k, (side, row)) in [(-1.0f32, 0), (-1.0, 1), (1.0, 0), (1.0, 1)].into_iter().enumerate() {
         let x = side * (mw / 2.0 + w * 0.03 + sw / 2.0);
         let y = -h * 0.22 + row as f32 * h * 0.47;
-        c.extend(ring(&format!("Mini{k}.Edge"), [sw + 2.0, sh], [x, y], 0.8, alpha(env.color("Line2"), 0.8)));
+        c.push(crate::look::outlined(&format!("Mini{k}.Edge"), [sw + 2.0, sh], alpha(env.color("Line2"), 0.8), 0.0, 0.8, [x, y]));
         if let Some(mut f) = field(Some(k), [sw, sh * 0.92], cx) {
             call(&mut f, "xy", &[x, y + sh * 0.04]);
             f.base_alpha = 0.85;

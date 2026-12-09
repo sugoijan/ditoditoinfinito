@@ -22,7 +22,7 @@ use super::Env;
 use super::chooser::{DrawFn, Liveness, Picture, Spec, StillPicture, Tile};
 use super::data::OptionDef;
 use super::frame;
-use super::options_cards_art::{piece, ring};
+use super::options_cards_art::piece;
 use super::options_choosers::Make;
 use super::options_model::OptionsModel;
 use crate::look::call;
@@ -161,10 +161,10 @@ fn frame_over(env: &Env, [w, h]: [f32; 2], shape: crate::state::settings::Backgr
                 }
             }
         } else {
-            c.extend(ring("Frame", [fw, h], [0.0, 0.0], 2.0, env.color("Accent")));
+            c.push(crate::look::outlined("Frame", [fw, h], env.color("Accent"), 0.0, 2.0, [0.0, 0.0]));
         }
     } else {
-        c.extend(ring("Frame", [w, h], [0.0, 0.0], 2.0, env.color("Accent")));
+        c.push(crate::look::outlined("Frame", [w, h], env.color("Accent"), 0.0, 2.0, [0.0, 0.0]));
     }
     let mut f = frame("Over", c);
     f.decoration = true;

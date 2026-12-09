@@ -11,7 +11,7 @@ use ddi_actor::Actor;
 
 use super::Env;
 use super::frame;
-use super::options_cards_art::{alpha, bar, piece, ring};
+use super::options_cards_art::{alpha, bar, piece};
 use crate::screen::Cx;
 
 /// Joining during a match (round PX-J): the room's own players panel as
@@ -120,7 +120,7 @@ pub fn profanity(env: &Env, [w, h]: [f32; 2], _on: bool, _cx: &mut Cx) -> Actor 
     let bh = h * 0.5;
     let y = -h * 0.06;
     let mut c = vec![piece("Bubble", [bw, bh], [0.0, y], env.color("Plate2"), bh * 0.3)];
-    c.extend(ring("Edge", [bw, bh], [0.0, y], 1.2, env.color("Line2")));
+    c.push(crate::look::outlined("Edge", [bw, bh], env.color("Line2"), 0.0, 1.2, [0.0, y]));
     let thick = (w * 0.03).max(1.5);
     c.push(bar("Tail", [-bw * 0.2, y + bh / 2.0 - 1.0], [-bw * 0.32, y + bh / 2.0 + h * 0.16], thick * 2.0, env.color("Plate2")));
     // A star, a grid and a zigzag.

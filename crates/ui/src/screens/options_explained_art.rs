@@ -13,7 +13,7 @@ use ddi_l10n::msg::options as m;
 
 use super::Env;
 use super::frame;
-use super::options_cards_art::{alpha, arrow, bar, cross, piece, ring};
+use super::options_cards_art::{alpha, arrow, bar, cross, piece};
 use crate::look::call;
 use crate::screen::Cx;
 
@@ -82,7 +82,7 @@ pub fn windows(env: &Env, [w, h]: [f32; 2], win: &Windows, widest: f64, loss: Op
         let gw = w * 0.8;
         let gh = (h * 0.11).max(5.0);
         let gy = h * 0.32;
-        c.extend(ring("Gauge", [gw + 4.0, gh + 4.0], [0.0, gy], 1.2, env.color("Line2")));
+        c.push(crate::look::outlined("Gauge", [gw + 4.0, gh + 4.0], env.color("Line2"), 0.0, 1.2, [0.0, gy]));
         c.push(piece("Life", [gw, gh], [0.0, gy], alpha(env.color("Graph.Line"), 0.85), 0.0));
         let lw = gw * share.clamp(0.0, 1.0);
         c.push(piece("Lost", [lw, gh], [gw / 2.0 - lw / 2.0, gy], env.color("Danger"), 0.0));
@@ -153,7 +153,7 @@ pub fn life(env: &Env, [w, h]: [f32; 2], battery: bool) -> Actor {
     }
     let gw = w * 0.8;
     let gh = (h * 0.2).max(6.0);
-    let mut c = ring("Gauge", [gw + 4.0, gh + 4.0], [0.0, 0.0], 1.4, env.color("Line2"));
+    let mut c = vec![crate::look::outlined("Gauge", [gw + 4.0, gh + 4.0], env.color("Line2"), 0.0, 1.4, [0.0, 0.0])];
     let lw = gw * 0.64;
     c.push(piece("Life", [lw, gh], [-gw / 2.0 + lw / 2.0, 0.0], alpha(env.color("Graph.Line"), 0.85), 0.0));
     frame("Life", c)
@@ -178,7 +178,7 @@ fn lives_lost(env: &Env, [w, h]: [f32; 2], n: usize, lost: usize) -> Actor {
         let x = -(in_row as f32 * (cw + gap) - gap) / 2.0 + cw / 2.0 + col as f32 * (cw + gap);
         let y = -(rows as f32 * (ch + gap) - gap) / 2.0 + ch / 2.0 + r as f32 * (ch + gap);
         if k + lost >= n {
-            c.extend(ring(&format!("Gone{k}"), [cw, ch], [x, y], 1.4, env.color("Danger")));
+            c.push(crate::look::outlined(&format!("Gone{k}"), [cw, ch], env.color("Danger"), 0.0, 1.4, [x, y]));
         } else {
             c.push(piece(&format!("Life{k}"), [cw, ch], [x, y], alpha(env.color("Graph.Line"), 0.85), cw * 0.16));
         }
@@ -571,7 +571,7 @@ pub fn motion(env: &Env, [w, h]: [f32; 2], how: Motion, cx: &mut Cx) -> Actor {
     if system {
         let screen = [aw + w * 0.06, ah + h * 0.08];
         let mid = -h * 0.06 - room / 2.0;
-        c.extend(ring("Screen", screen, [0.0, mid], 2.0, env.color("Line2")));
+        c.push(crate::look::outlined("Screen", screen, env.color("Line2"), 0.0, 2.0, [0.0, mid]));
         c.push(piece("Stand", [w * 0.18, h * 0.05], [0.0, mid + screen[1] / 2.0 + h * 0.06], env.color("Line2"), 2.0));
     }
     if note {
@@ -749,7 +749,7 @@ pub fn repeats(env: &Env, [w, h]: [f32; 2], kind: usize) -> Actor {
         let again = order[..k].contains(letter);
         let color = if again { env.color("Gold") } else { env.color("Secondary") };
         c.push(piece(&format!("Stage{k}"), [cell, cell], [x, 0.0], alpha(color, 0.3), cell * 0.16));
-        c.extend(ring(&format!("Edge{k}"), [cell, cell], [x, 0.0], 1.4, color));
+        c.push(crate::look::outlined(&format!("Edge{k}"), [cell, cell], color, 0.0, 1.4, [x, 0.0]));
         let mut t = env.text(&format!("Song{k}"), &ddi_l10n::UiText::data(letter), cell * 0.5, 700, "Text");
         call(&mut t, "xy", &[x, 0.0]);
         c.push(t);
