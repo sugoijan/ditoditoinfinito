@@ -368,9 +368,13 @@ impl Component for SelectPage {
                 );
             }
             Msg::NewSong(Err(e)) => {
-                // The decoder's own words for the console; the notice is
-                // short.
-                web_sys::console::warn_1(&format!("new song: {e}").into());
+                // The decoder's own words for the log, by their errors'
+                // names; the notice is short.
+                ddi_log::warn!(
+                    target: "ddi::editor",
+                    error = %ddi_session::said::js_error(&e.to_string()),
+                    "a new song was not made"
+                );
                 ctx.link().send_message(Msg::Say(
                     ddi_ui::screens::failures::new_song_notice(&e).into(),
                 ));
@@ -1001,7 +1005,7 @@ fn shell_call(shared: &Rc<Shared>, call: SelectCall, cx: &mut ddi_ui::Cx) {
                     broadcast(&s);
                 });
                 if let Err(e) = crate::share::upload(pack, songs, expires, token, progress).await {
-                    web_sys::console::warn_1(&format!("sharing: {e}").into());
+                    ddi_log::warn!(target: "ddi::share", error = %ddi_session::said::share_error(&e), "the songs were not shared");
                 }
             });
         }
@@ -1011,7 +1015,11 @@ fn shell_call(shared: &Rc<Shared>, call: SelectCall, cx: &mut ddi_ui::Cx) {
             let shared = shared.clone();
             wasm_bindgen_futures::spawn_local(async move {
                 if let Err(e) = crate::share::listing(&token).await {
-                    web_sys::console::warn_1(&format!("sharing: what the token may do: {e}").into());
+                    ddi_log::warn!(
+                        target: "ddi::share",
+                        error = %ddi_session::said::share_error(&e),
+                        "what the upload token may do was not read"
+                    );
                 }
                 shared.feed.borrow_mut().share_access = true;
                 broadcast(&shared);
@@ -1126,7 +1134,11 @@ fn pick_folder(link: crate::component::Scope<SelectPage>, copy: bool) {
                 files,
             ),
             Err(e) => {
-                web_sys::console::warn_1(&format!("keeping the folder: {e}").into());
+                ddi_log::warn!(
+                    target: "ddi::library",
+                    error = %ddi_session::said::js_error(&e),
+                    "a folder picked was not kept: its files copied instead"
+                );
                 Msg::Picked(files)
             }
         }

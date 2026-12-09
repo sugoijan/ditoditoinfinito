@@ -102,8 +102,9 @@ async fn request(req: &IdbRequest) -> Result<JsValue, JsValue> {
         // library says so (`blocked`).
         listeners.push(EventListener::once(req, "blocked", move |_| {
             BLOCKED.with(|b| b.set(true));
-            web_sys::console::warn_1(
-                &"the song library waits for another tab with the game open to let go of it".into(),
+            ddi_log::warn!(
+                target: "ddi::library",
+                "the song library waits for another tab with the game open to let go of it"
             );
         }));
     });

@@ -69,9 +69,11 @@ impl Component for HistoryPage {
             Msg::Library(r) => {
                 match r {
                     Ok(l) => *self.shared.library.borrow_mut() = Some(l),
-                    Err(e) => {
-                        web_sys::console::warn_1(&format!("play history: library: {e}").into())
-                    }
+                    Err(e) => ddi_log::warn!(
+                        target: "ddi::history",
+                        error = %ddi_session::said::js_error(&e),
+                        "the play history's library was not read"
+                    ),
                 }
                 self.changed();
                 false

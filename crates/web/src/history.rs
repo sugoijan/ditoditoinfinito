@@ -299,7 +299,7 @@ fn load(next_wait: u32) {
                 schedule(PASS_STEP_MS);
             }
             Err(e) => {
-                web_sys::console::warn_1(&format!("play history: {e}").into());
+                ddi_log::warn!(target: "ddi::history", error = %ddi_session::said::js_error(&e), "the play history was not read");
                 LOAD_ERROR.with(|l| *l.borrow_mut() = Some(e));
                 let t = gloo::timers::callback::Timeout::new(next_wait, move || {
                     load((next_wait * 2).min(60_000))
@@ -317,7 +317,7 @@ fn load(next_wait: u32) {
 pub(crate) fn rejudge(rules: &ddi_ui::state::settings::RuleChoice) {
     plays().rejudge(rules, None, |r| {
         if let Err(e) = r {
-            web_sys::console::warn_1(&format!("play history: {e}").into());
+            ddi_log::warn!(target: "ddi::history", error = %ddi_session::said::js_error(&e), "the kept plays were not asked to be judged again");
         }
         publish();
     });
@@ -399,7 +399,7 @@ fn rework(id: String, song: Rc<Song>, next: u32) {
     plays().rework_song(&id, song, REWORK_BATCH, move |r| {
         REWORKER.with(|w| w.borrow_mut().worked());
         if let Err(e) = r {
-            web_sys::console::warn_1(&format!("play history: {e}").into());
+            ddi_log::warn!(target: "ddi::history", error = %ddi_session::said::js_error(&e), "a song's plays were not judged again");
         }
         publish();
         schedule(next);
@@ -420,13 +420,13 @@ pub(crate) fn record(
     let kept = id.clone();
     let r = plays().record(id, record, log, results, move |r| {
         if let Err(e) = &r {
-            web_sys::console::warn_1(&format!("play history: keeping the play: {e}").into());
+            ddi_log::warn!(target: "ddi::history", error = %ddi_session::said::js_error(e), "the play was not kept");
         }
         publish();
         done(r.map(|()| kept))
     });
     if let Err(e) = r {
-        web_sys::console::warn_1(&format!("play history: {e}").into());
+        ddi_log::warn!(target: "ddi::history", error = %ddi_session::said::js_error(&e), "the play was not kept");
     }
     publish();
 }
@@ -565,7 +565,7 @@ pub(crate) fn entry(
 pub(crate) fn remove_play(id: &str) {
     plays().remove_play(id, |r| {
         if let Err(e) = r {
-            web_sys::console::warn_1(&format!("play history: removing a play: {e}").into());
+            ddi_log::warn!(target: "ddi::history", error = %ddi_session::said::js_error(&e), "a play was not removed");
         }
         publish();
     });
