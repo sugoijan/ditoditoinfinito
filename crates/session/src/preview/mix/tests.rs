@@ -118,6 +118,7 @@ fn scene() -> Scene {
             },
         ],
         voice: None,
+        take: None,
     }
 }
 
