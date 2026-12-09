@@ -202,6 +202,70 @@ name players, are no longer echoed on stderr (still in the play's log,
 which `--seconds` prints). The web's controllers and sound output are
 records too (`ddi::pads`, `ddi::audio`, each said once).
 
+### A play's records (round LP, 2026-12-09)
+
+A play tells its story at `info`, a handful of records a play and never
+one a frame, the same records from both shells through the same calls:
+the session's at the play's edges (`ddi_session::play::records`: its
+start and its end, made in `PlaySession::start` and in the tick that
+ends it, nothing else in its tick), the shells' through
+`ddi_shell::play_log` (a load watched part by part, `Load`; the frames
+the play's view drew, counted in its draw and said once,
+`PlayView::over`). A song is named by its library id
+(`SessionConfig::song_id`, set by each shell), a chart by its index; never a
+file's path, a title or a device's name. Times are host milliseconds
+since the play was asked for (`at_ms`) and a part's own time where the
+shell measured it (`took_ms`: desktop's load thread; the web's parts
+come as messages, so it has `at_ms` alone).
+
+| Record (target) | Level | Fields |
+|---|---|---|
+| chart read (`ddi::play`) | info | song, chart, layout, at_ms, took_ms |
+| music decoded | info | length_s, rate_hz, at_ms, took_ms |
+| skin ready | info | skin (its key), from (`load`, `built-in`, `stand-in`), at_ms |
+| scripts ready | info | scripts (any that load), at_ms |
+| pictures ready | info | shown, missing, at_ms |
+| announcer ready (desktop) | info | sounds, at_ms |
+| play loaded | info | song, chart, took_ms, not_read (the parts kept from the play before or with nothing to read) |
+| a part of the play was given up | warn | part, kind (`stand-in`, `not loaded`, `not read`) |
+| play started | info | song, chart, layout, ruleset, purpose (`play`, `autoplay`, `replay`, `calibration`, `stage`, `watch`, `scene`, `cpu`, `seat`, `playtest`), restart, rate, sample_rate, running, latency_ms, audio_offset_ms, visual_offset_ms, audio_calibrated and display_calibrated (where a device profile is known), pads, from_s, length_s |
+| play ended | info | song, chart, outcome (`finished`, `failed`, `quit`, `restarted`, `interrupted`, `scene over`), watched, ran_s, song_s, clock_jumps (the audio clock re-anchored: the music stalled or skipped), latency_min_ms, latency_max_ms, inputs (kinds alone: keyboard, touch, pad) |
+| play over | info | song, chart, frames, late_frames (an interval over 1.5 refreshes, `ddi_session::stutter`'s), worst_frame_ms, hand (its state where it played), hand_steps (`hand_load`'s), xruns (desktop's sound dropouts) |
+| the dancing hand gave up | warn | kind (`stopped`, `unsupported`) |
+| play kept (`ddi::history`) | info | play (its id) |
+| the replay differs (`ddi::replay`) | warn | play, with_record, problems (`inputs`, `timing`, `score`, `not compared`) |
+| frames paced (desktop, at the window) | info | pacing, in_flight, display_link |
+| a movie gave way to the song's background (`ddi::video`) | warn | kind (`VideoError`'s, in a word or two; never what a decoder said) |
+| the movies were turned off for this play | warn | reason (`dropped frames`, `decoder behind`) |
+| a movie fell back to the software decoder (desktop) | warn | movie, from, kind |
+| its Lua stopped (`ddi::skin`, desktop) | warn | skin, cause (`clock`, `skin`), why |
+
+The movies' two lines were free sentences naming the movie's file
+(`MovieShell::warn`, gone); they are records of the shared slots now,
+the file and what a decoder said left out. The web's replay check,
+once `console.error`, is the shared record. A sample, one play run
+headless on desktop (`crates/desktop/tests/play_log.rs`, its records
+printed with `DDI_LP_SAMPLE=1`), its time column the capture's fake
+clock:
+
+```
+INFO  ddi::play: chart read song=u-29982ce7a132caf9 chart=1 layout=dance-single at_ms=689.3 took_ms=1
+INFO  ddi::play: music decoded length_s=108.4812 rate_hz=48000 at_ms=689.3 took_ms=673.4
+INFO  ddi::play: scripts ready scripts=false at_ms=689.4
+INFO  ddi::play: play loaded song=u-29982ce7a132caf9 chart=1 took_ms=698.7 not_read=skin,pictures,announcer
+INFO  ddi::play: play started song=u-29982ce7a132caf9 chart=1 layout=dance-single ruleset=ddi purpose=autoplay restart=false rate=1 sample_rate=48000 running=true latency_ms=0 audio_offset_ms=0 visual_offset_ms=0 pads=0 from_s=0 length_s=108.48
+INFO  ddi::play: play ended song=u-29982ce7a132caf9 chart=1 outcome=finished watched=false ran_s=104.1 song_s=103.3 clock_jumps=0 latency_min_ms=0 latency_max_ms=0
+INFO  ddi::history: play kept play=001796826859926-673d5c0c
+INFO  ddi::play: play over song=u-29982ce7a132caf9 chart=1 frames=0 late_frames=0 worst_frame_ms=0 xruns=0
+```
+
+(Headless, no view: no skin, pictures or frames.) The tests: the
+session's start and end and each outcome (`play/tests.rs`), the shell's
+parts (`play_log.rs`), the movies' warning (`movies/tests.rs`), the Lua's
+cause (desktop's `library/noteskins.rs`), and a song read from a folder
+of the test's own, its title a marker, played through desktop's host:
+no record names a path, the home's folder or the title.
+
 ## What a record carries
 
 `Record` (`crates/log/src/record.rs`): `time` (since the run's clock's
@@ -295,6 +359,16 @@ So the subscriber, the filter, the writers and the bridge are about
 build (ours and the dependencies') about 4 KB more raw, 5 KB compressed.
 `check-boot` passes: index.html 12,425 bytes gzipped of 12,552.
 
+Round LP's records (2026-12-09, the same build, the app's wasm, gzip -9
+as the page is served without brotli):
+
+| | raw | gzip -9 | brotli -q 11 |
+|---|---:|---:|---:|
+| before (633e5634b) | 16,755,187 | 6,971,268 | 5,286,494 |
+| with a play's records | 16,767,295 (+12,108, +0.07%) | 6,976,208 (+4,940) | 5,291,239 (+4,745) |
+
+`check-boot` passes: index.html 12,416 bytes gzipped of 12,552.
+
 A call (release, best of five runs of 2,000,000 or 200,000; a writer
 that does nothing):
 
@@ -321,11 +395,11 @@ say nothing about the logging's own cost, which is two small crates.
 
 ## Later rounds
 
-In order: the session's and the shells' edges (a play's load and its
-outcome, a room's link and its refusals, a skin's Lua stopped, an
-import's report) as records, one area a round; the web's error reports
-fed from `error` records rather than their own calls; spans over a play's load and a room's
-stage; a JSON-lines form of the file for tools.
+In order: the session's and the shells' other edges (a room's link and
+its refusals, an import's report) as records, one area a round (a
+play's load and outcome are round LP's, above); the web's error reports
+fed from `error` records rather than their own calls; spans over a
+room's stage; a JSON-lines form of the file for tools.
 
 The privacy note says the log file since 2026-12-08 (its "Playing
 alone" part, the page and the Credits' fold, English and Japanese, the
