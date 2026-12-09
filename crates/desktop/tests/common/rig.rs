@@ -41,19 +41,31 @@ pub const HUNG: std::time::Duration = std::time::Duration::from_secs(300);
 /// (`ddi_desktop::boot::hold::Step::Song`), as a loaded machine makes it
 /// slow, whatever this machine's speed; let go when dropped (a failing
 /// test's too). The hold is the process's: a test binary holding it
-/// reads no other play's song meanwhile.
+/// reads no other play's song meanwhile, and of two tests holding it at
+/// once, the read is let go with the last.
 pub struct SlowSong(());
+
+/// How many [`SlowSong`]s live in this process.
+static SLOW_SONGS: std::sync::Mutex<usize> = std::sync::Mutex::new(0);
 
 impl SlowSong {
     pub fn hold() -> SlowSong {
-        ddi_desktop::boot::hold::hold(ddi_desktop::boot::hold::Step::Song, None);
+        let mut n = SLOW_SONGS.lock().unwrap_or_else(|e| e.into_inner());
+        if *n == 0 {
+            ddi_desktop::boot::hold::hold(ddi_desktop::boot::hold::Step::Song, None);
+        }
+        *n += 1;
         SlowSong(())
     }
 }
 
 impl Drop for SlowSong {
     fn drop(&mut self) {
-        ddi_desktop::boot::hold::release(ddi_desktop::boot::hold::Step::Song);
+        let mut n = SLOW_SONGS.lock().unwrap_or_else(|e| e.into_inner());
+        *n -= 1;
+        if *n == 0 {
+            ddi_desktop::boot::hold::release(ddi_desktop::boot::hold::Step::Song);
+        }
     }
 }
 
@@ -215,6 +227,36 @@ impl Draws {
                 host.prompt_waiting()
             );
         }
+    }
+
+    /// [`wait_prompt`] (or the play, where it starts by itself) for a
+    /// room's stage, its song read held for `held` polls first
+    /// ([`SlowSong`]). Neither the room's clock nor the prompt's moves
+    /// here: the caller steps them only after. Stepped a twentieth of a
+    /// second a poll, a read held so long had let the prompt ready itself
+    /// and the room's window run out (or, past a count of polls, failed
+    /// as never read), so a wait that ran them would fail every run.
+    pub fn wait_stage_prompt_held(&self, host: &mut Host, ui: &mut Ui, env: &Env, held: usize) {
+        let mut slow = Some(SlowSong::hold());
+        let (mut polls, started) = (0, std::time::Instant::now());
+        loop {
+            if polls == held {
+                slow.take();
+            }
+            self.poll(host, ui, env);
+            ui.update(WAIT_STEP);
+            if host.prompt_ready() || host.playing() {
+                break;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(10));
+            polls += 1;
+            assert!(
+                started.elapsed() < HUNG,
+                "the song was never read: {:?}",
+                host.prompt_waiting()
+            );
+        }
+        assert!(polls >= held, "the read was held");
     }
 
     /// [`ready_and_start`], drawn or not.

@@ -38,6 +38,9 @@ const SIZE: [u32; 2] = [1280, 720];
 const WALL: u64 = 1_700_000_000_000;
 /// A frame of the test: 50 ms (the room's frames come every 100).
 const FRAME_NS: u64 = 50_000_000;
+/// Polls the stage's song read is held for: stepping the room's clock
+/// 50 ms a poll meanwhile failed both tests from 700 (the first from 450).
+const HELD_POLLS: usize = 700;
 
 /// A person signed in to the fake room's live HTTP (as the session's
 /// live tests answer it).
@@ -259,16 +262,11 @@ fn a_live_stage_draws_a_persons_holds_mines_a_locked_lane_and_the_adaptive_delay
     let mut request = ddi_desktop::play::Request::stage(orders[0].clone(), stage_room);
     request.auto = true;
     *host.requested.borrow_mut() = Some(request);
-    let mut waited = 0;
-    while !host.prompt_ready() {
-        draws.poll(&mut host, &mut ui, &env);
-        ui.set_clock(wall() as f64 / 1_000.0);
-        ui.update(0.05);
-        step(FRAME_NS);
-        std::thread::sleep(std::time::Duration::from_millis(10));
-        waited += 1;
-        assert!(waited < 2_000, "the song was never read");
-    }
+    // The song read with the room's clock still: stepped with it, a read
+    // slow as on a loaded machine let the prompt ready itself and the
+    // room's window run out ("the stage never started", or the prompt
+    // gone and "the song was never read").
+    draws.wait_stage_prompt_held(&mut host, &mut ui, &env, HELD_POLLS);
     for r in &rooms {
         r.borrow_mut().set_ready(true).unwrap();
     }
@@ -557,16 +555,11 @@ fn a_live_stage_with_cpus_draws_their_fields_from_this_devices_computation() {
     let mut request = ddi_desktop::play::Request::stage(orders[0].clone(), stage_room);
     request.auto = true;
     *host.requested.borrow_mut() = Some(request);
-    let mut waited = 0;
-    while !host.prompt_ready() {
-        draws.poll(&mut host, &mut ui, &env);
-        ui.set_clock(wall() as f64 / 1_000.0);
-        ui.update(0.05);
-        step(FRAME_NS);
-        std::thread::sleep(std::time::Duration::from_millis(10));
-        waited += 1;
-        assert!(waited < 2_000, "the song was never read");
-    }
+    // The song read with the room's clock still: stepped with it, a read
+    // slow as on a loaded machine let the prompt ready itself and the
+    // room's window run out ("the stage never started", or the prompt
+    // gone and "the song was never read").
+    draws.wait_stage_prompt_held(&mut host, &mut ui, &env, HELD_POLLS);
     for r in &rooms {
         r.borrow_mut().set_ready(true).unwrap();
     }

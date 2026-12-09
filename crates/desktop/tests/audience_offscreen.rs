@@ -427,25 +427,11 @@ fn a_stage_watched_with_the_audience_is_drawn_behind_the_room() {
     let mut seat = ddi_desktop::room::StageRoom::audience(audience.clone());
     seat.wall_ms = wall.clone();
     *host.requested.borrow_mut() = Some(ddi_desktop::play::Request::stage(order, seat));
-    let mut waited = 0;
-    // (A watched stage may start by itself while it loads: its prompt
-    // is then never seen ready.)
-    while !host.prompt_ready() && !host.playing() {
-        draws.poll(&mut host, &mut ui, &env);
-        ui.set_clock(wall() as f64 / 1_000.0);
-        ui.update(0.05);
-        step(FRAME_NS);
-        stream(&mut sent);
-        audience.borrow_mut().tick(wall());
-        std::thread::sleep(std::time::Duration::from_millis(10));
-        waited += 1;
-        assert!(
-            waited < 2_000,
-            "the song was never read: {:?} {:?}",
-            host.prompt_waiting(),
-            host.playing()
-        );
-    }
+    // The song read with the room's clock still, the stage standing
+    // where it was handed over (a watched stage may start by itself once
+    // read: its prompt is then never seen ready). Stepped with it, a read
+    // slower than 2,000 polls failed as never read; held past that here.
+    draws.wait_stage_prompt_held(&mut host, &mut ui, &env, 2_100);
     // Start (the prompt's countdown would; pressed here at once).
     if !host.playing() {
         ui.handle(UiEvent::Key(ddi_ui::event::KeyEvent::down("Enter", "Enter")));
