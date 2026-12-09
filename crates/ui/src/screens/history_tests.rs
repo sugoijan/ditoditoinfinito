@@ -255,6 +255,27 @@ fn a_search_lists_the_songs_it_names() {
 }
 
 #[test]
+fn plays_read_after_the_screen_opened_take_the_focus_once() {
+    // The web reads the history after the page is up: the screen opens
+    // with nothing listed (the search focused), then the plays come.
+    let plays = Plays::new(Rc::new(MemoryPlayStore::default()));
+    let (mut h, e, _) = open(plays.clone(), [1280.0, 720.0]);
+    assert_eq!(h.ui.focused(), Some("Search"));
+    plays.load(|r| r.unwrap());
+    plays.adopt(vec![(id(AT), ddi_play(AT, 0.9))]);
+    h.run(0.3);
+    assert_eq!(view(&e).listed, 1);
+    assert_eq!(h.ui.focused(), Some("List"));
+    // Once the player moved, the focus stays where they put it.
+    h.key("ArrowDown", "ArrowDown");
+    let there = h.ui.focused().map(str::to_string);
+    plays.adopt(vec![(id(AT - HOUR), ddi_play(AT - HOUR, 0.8))]);
+    h.run(0.3);
+    assert_eq!(view(&e).listed, 2);
+    assert_eq!(h.ui.focused().map(str::to_string), there);
+}
+
+#[test]
 fn an_empty_history_says_so_in_a_sentence() {
     let (h, e, _) = open(plays_of(Vec::new()), super::super::DESIGN);
     let v = view(&e);

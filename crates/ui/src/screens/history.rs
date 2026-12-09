@@ -182,6 +182,10 @@ pub struct HistoryScreen {
     row: Option<Row>,
     armed: bool,
     live: super::Live,
+    /// Whether the player has pressed anything here: until then, plays
+    /// read after the screen opened (the web's) take the focus to the
+    /// list, which the screen opens on.
+    pressed: bool,
 }
 
 impl HistoryScreen {
@@ -216,6 +220,7 @@ impl HistoryScreen {
             row: None,
             armed: false,
             live: Default::default(),
+            pressed: false,
         };
         s.refresh();
         s
@@ -1194,12 +1199,16 @@ impl Screen for HistoryScreen {
 
     fn update(&mut self, dt: f32, root: &mut Actor, cx: &mut Cx) {
         let relaid = self.place(cx.viewport().screen);
+        let was_empty = self.items.is_empty();
         if self.refresh() || relaid {
             let left = root.tween_time_left();
             *root = self.tree(cx);
             super::relaid(root, left, cx);
             self.publish();
             super::restore_focus(root, cx.focused());
+            if was_empty && !self.items.is_empty() && !self.pressed {
+                cx.focus("List");
+            }
         }
         if cx.is_current_screen() {
             self.live.tick(root, "Wordmark", &self.env, cx);
@@ -1237,6 +1246,12 @@ impl Screen for HistoryScreen {
     }
 
     fn input(&mut self, input: &Input, root: &mut Actor, cx: &mut Cx) -> Handled {
+        if !matches!(
+            input,
+            Input::Focus { .. } | Input::Hover { .. } | Input::CancelDirections
+        ) {
+            self.pressed = true;
+        }
         // The search field first.
         let popup_before = self.search.popup_open();
         let (h, e) = self.search.input(input, root, cx, &|_| Vec::new());

@@ -2586,6 +2586,24 @@ fn publish_now(h: &Host) {
                 .map(String::from),
             );
             names.extend(st.page_items.iter().cloned());
+        } else if st.screen == "history" {
+            // The play history's list, switches and the chosen play's
+            // actions (round HS).
+            names.extend(
+                [
+                    "List",
+                    "Search",
+                    "Filter.Rules",
+                    "Filter.Bests",
+                    "Filter.Quits",
+                    "Results",
+                    "Watch",
+                    "GoTo",
+                    "Play",
+                    "Back",
+                ]
+                .map(String::from),
+            );
         } else if !st.page_items.is_empty() {
             names.extend(["Column".to_string(), "Back".into()]);
             names.extend((0..st.page_items.len()).map(|i| format!("Item{i}")));
