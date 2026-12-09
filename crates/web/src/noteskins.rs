@@ -284,6 +284,8 @@ pub(crate) async fn delete(key: &str) -> Result<(), String> {
         return Err(format!("{key} comes with the game"));
     }
     crate::noteskin_cache::forget();
+    // Its pictures in Settings go with it (round PL).
+    ddi_shell::stills::skin_changed(key);
     let db = Db::open().await?;
     db.write(vec![
         Write::Delete {

@@ -5580,3 +5580,39 @@ its mirror: Across and Across from the left, then Falling and Rising.
 Stored by name; a build from before reads an unknown name as Across and
 keeps the rest of the settings (`the_chat_style_reads_leniently`). The
 pinned records moved for this row alone.
+
+## 45. Settings' pictures ready before they are looked at (round PL, 2026-12-09)
+
+Phase 1 measured what Settings asks the shells to draw (a full walk of
+the default player's Settings at Advanced: 210 stills, 89 Mpx, 354 MB
+at 4 bytes a pixel at a scale of 2; at Basic 109, 43 Mpx, 173 MB) and
+what it costs: a still 3 to 20 ms to draw, but its skin readied first,
+100 to 630 ms of frames for each variant of Infinito (a layout, Reverse,
+a palette, a parameter flipped), which took about four fifths of the
+frames of the walk.
+
+**What a still is kept by.** A still's key named what it draws but three
+things it draws by (`stills::job_of`, `words_key`, `skin_change`):
+
+- the words the player chose for the judgments (the field's renderer
+  shows them through `JudgeNames::shown` as the play's HUD does, from
+  `ddi_l10n::judgments`): every field's still now names them;
+- the language and level of the game's own words a picture draws (a
+  Battle stage's Out, names, lines and attack policy, a lyric, a room's
+  chat and the faces its text takes): named by every still that draws
+  words;
+- a skin replaced under the same key (the web's import of a skin of the
+  same name, its removal: `stills::skin_changed`): its stills' keys name
+  the skin's replacements, every preview reads the skin again and the
+  stills asked for are asked again. Desktop reads skins in place from
+  their folders and has no such signal: a skin's files changed under a
+  running game show in a play as before, and in Settings' pictures only
+  from the next run.
+
+A dancing hand whose preparation fails (its motion's buffer starved by a
+frame slower than its share, a loaded machine's) was given up for the
+session and the picture without it kept under the key that says it has
+one. Now that failure is the picture's alone (`Prepared::Lost`): the
+picture drawn without the hand is not kept, and asked for again, the
+hand is prepared again; after `hand_scene::RETRIES` failures it is given
+up and the picture without it kept, as before.

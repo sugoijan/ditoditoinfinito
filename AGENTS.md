@@ -1444,7 +1444,12 @@ Rust and the browser are implementation details, not advertised features.
   `render` (`ddi-shell`), so neither keeps a copy: a play's
   `RenderOptions` and Options' field preview's options and skin from the
   settings, a chooser's stills drawn by a field preview of their own
-  (`crates/shell/src/stills.rs`, one a frame, kept for the session; each
+  (`crates/shell/src/stills.rs`, one a frame, kept for the session by
+  what it shows, round PL: the judgments' words the player chose, where
+  it draws the game's words their language and level, and a skin
+  replaced under its key, `stills::skin_changed`, the web's import and
+  removal; a hand whose preparation failed that picture's alone, never
+  kept, `Prepared::Lost`, given up after `hand_scene::RETRIES`; each
   still and live tile's frame showing only what it asks for, whatever
   its preview drew before: `FieldPreview::forget_scene` lets go of a
   scene's chat layer, Battle bar, links, miniatures, hand and receptors'

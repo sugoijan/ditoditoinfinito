@@ -42,6 +42,20 @@ const PREPARE_PER_FRAME: f64 = 0.006;
 /// notes on one layout, so one in practice.
 const KEPT: usize = 2;
 
+/// Times a scene's hand is prepared again after its preparation failed
+/// (round PL: a frame of a loaded machine slower than the motion's
+/// buffer starves it, a failure of that moment, not of the hand): each
+/// failure a picture without the hand, never kept; past these, the hand
+/// is given up for the session and the picture without it kept.
+const RETRIES: u32 = 2;
+
+#[cfg(test)]
+thread_local! {
+    /// TESTS ONLY: the next preparations stepped fail, as a starved
+    /// motion buffer fails one (round PL's proof of the stale picture).
+    pub(crate) static FAIL_NEXT: std::cell::Cell<u32> = const { std::cell::Cell::new(0) };
+}
+
 /// What a scene's hand is prepared from: its notes, tempo, loop and
 /// layout.
 #[derive(Clone, Debug, PartialEq)]
@@ -154,6 +168,12 @@ impl HandLoop {
     /// seconds), a virtual frame of its timeline at a time, each as a
     /// play's frame prepares (its own bound by the clock); at least one.
     fn prepare(&mut self, clock: &dyn Fn() -> f64) {
+        #[cfg(test)]
+        if FAIL_NEXT.get() > 0 {
+            FAIL_NEXT.set(FAIL_NEXT.get() - 1);
+            self.state = State::Failed("failed by the tests".into());
+            return;
+        }
         let began = clock();
         loop {
             match self.state {
@@ -212,6 +232,10 @@ impl HandLoop {
 #[derive(Default)]
 pub struct HandLoops {
     loops: Vec<HandLoop>,
+    /// Loops whose preparation failed, and how many times ([`RETRIES`]).
+    failed: Vec<(LoopKey, u32)>,
+    /// A picture was given [`Prepared::Lost`] since [`HandLoops::take_lost`].
+    lost: bool,
     /// Why a scene's hand could not be made, the first time.
     pub refused: Option<String>,
 }
@@ -224,6 +248,10 @@ pub enum Prepared<'a> {
     Waiting,
     /// It cannot show: the picture is the screen without it.
     Absent,
+    /// Its preparation failed this time (round PL): the picture is the
+    /// screen without it, never kept as the picture with it; asked
+    /// again, the hand is prepared again.
+    Lost,
 }
 
 impl HandLoops {
@@ -252,14 +280,38 @@ impl HandLoops {
         if !l.ready() && l.failure().is_none() {
             l.prepare(clock);
         }
-        if l.failure().is_some() {
-            return Prepared::Absent;
+        if let Some(e) = l.failure() {
+            let times = match self.failed.iter_mut().find(|(k, _)| *k == key) {
+                Some((_, n)) => {
+                    *n += 1;
+                    *n
+                }
+                None => {
+                    self.failed.push((key, 1));
+                    1
+                }
+            };
+            if times > RETRIES {
+                // Given up: kept failed, the picture without it kept.
+                self.refused.get_or_insert_with(|| e.to_string());
+                return Prepared::Absent;
+            }
+            // Prepared again the next time it is asked for.
+            self.loops.remove(at);
+            self.lost = true;
+            return Prepared::Lost;
         }
         if l.ready() {
             Prepared::Ready(&self.loops[at])
         } else {
             Prepared::Waiting
         }
+    }
+
+    /// Whether a picture was given [`Prepared::Lost`] since this was last
+    /// asked: that picture is not to be kept.
+    pub fn take_lost(&mut self) -> bool {
+        std::mem::take(&mut self.lost)
     }
 
     /// Whether a loop is being prepared (frames go on meanwhile).
@@ -418,13 +470,48 @@ mod tests {
                     break;
                 }
                 Prepared::Waiting => frames += 1,
-                Prepared::Absent => panic!("{:?}", loops.report()),
+                Prepared::Absent | Prepared::Lost => panic!("{:?}", loops.report()),
             }
             assert!(frames < 10_000, "never ready");
         }
         assert!(frames > 1, "prepared over several frames: {frames}");
         assert!(matches!(loops.get(&scene, "dance-single", &clock), Prepared::Ready(_)));
         assert_eq!(loops.loops.len(), 1);
+    }
+
+    /// Round PL: a hand whose preparation failed once (a starved motion
+    /// buffer, by the tests' hook here) is lost for that picture alone,
+    /// which is not kept, and prepared again when asked for again; before,
+    /// it was absent for the session and the picture without it kept
+    /// under the key that says it has one.
+    #[test]
+    fn a_failed_hand_is_prepared_again() {
+        let (mut loops, scene, clock) = (HandLoops::default(), scene(), clock());
+        FAIL_NEXT.set(1);
+        assert!(matches!(loops.get(&scene, "dance-single", &clock), Prepared::Lost));
+        assert!(loops.take_lost());
+        assert!(!loops.take_lost());
+        let mut frames = 0;
+        while !matches!(loops.get(&scene, "dance-single", &clock), Prepared::Ready(_)) {
+            frames += 1;
+            assert!(frames < 10_000, "never ready: {:?}", loops.report());
+        }
+        assert!(!loops.take_lost());
+    }
+
+    /// Past [`RETRIES`] failures the hand is given up for the session:
+    /// its pictures without it, kept.
+    #[test]
+    fn a_hand_that_keeps_failing_is_given_up() {
+        let (mut loops, scene, clock) = (HandLoops::default(), scene(), clock());
+        FAIL_NEXT.set(RETRIES + 1);
+        for _ in 0..RETRIES {
+            assert!(matches!(loops.get(&scene, "dance-single", &clock), Prepared::Lost));
+        }
+        assert!(matches!(loops.get(&scene, "dance-single", &clock), Prepared::Absent));
+        assert!(matches!(loops.get(&scene, "dance-single", &clock), Prepared::Absent));
+        assert!(loops.refused.is_some());
+        FAIL_NEXT.set(0);
     }
 
     /// Where the hand does not play the layout, the picture goes without

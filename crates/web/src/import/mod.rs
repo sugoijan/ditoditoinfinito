@@ -679,6 +679,9 @@ async fn store_noteskins(
                 Ok(()) => {
                     // A new import gets its Lua's chances back.
                     crate::noteskins::forget_stops(&skin.key());
+                    // Settings' pictures drawn with a skin of that key
+                    // before are never shown again (round PL).
+                    ddi_shell::stills::skin_changed(&skin.key());
                     imported.push(skin);
                 }
                 Err(e) => report.skipped.push((found.dir.clone(), e.into())),

@@ -419,11 +419,13 @@ fn job_of(still: &ddi_ui::screens::chooser::Still) -> Job {
             format!("generated|{:?}|{:?}", (look, palette), still.size)
         }
         _ => format!(
-            "{options:?}|{want:?}|{:?}|{:?}|{:?}|{hand:?}|{over:?}|{touch:?}|{chat_key:?}|{}",
+            "{options:?}|{want:?}|{:?}|{:?}|{:?}|{hand:?}|{over:?}|{touch:?}|{chat_key:?}|{}|{}|skin {}",
             still.size,
             still.subject.phrase(),
             scene,
-            reduced && scene.is_some_and(|s| s.battle.is_some())
+            reduced && scene.is_some_and(|s| s.battle.is_some()),
+            words_key(scene.is_some_and(scene_words) || chat.is_some()),
+            skin_change(want.key.as_deref()),
         ),
     };
     Job {
@@ -441,6 +443,52 @@ fn job_of(still: &ddi_ui::screens::chooser::Still) -> Job {
         chat,
         reduced,
     }
+}
+
+/// What a still's words are drawn in, for its key (round PL): every
+/// field's judgments in the words the player chose for them (the
+/// renderer's `shown_names` reads `ddi_l10n::judgments` as a play's HUD
+/// does), and where it draws words of the game's own (`words`: a Battle
+/// stage's names, Out, its lines and policy, a lyric, a room's chat) the
+/// language and level they are worded in, and the faces their text takes.
+fn words_key(words: bool) -> String {
+    let judgments = ddi_l10n::judgments::language().map_or("", |l| l.tag);
+    if words {
+        format!(
+            "judgments {judgments}|words {} {}",
+            ddi_l10n::current().tag,
+            if ddi_l10n::advanced() { "advanced" } else { "basic" }
+        )
+    } else {
+        format!("judgments {judgments}")
+    }
+}
+
+thread_local! {
+    /// How many times each skin was replaced this session
+    /// ([`skin_changed`]), and how many times any was.
+    static SKIN_CHANGES: RefCell<(HashMap<String, u32>, u32)> = RefCell::new((HashMap::new(), 0));
+}
+
+/// Tells the stills that the skin `key` was replaced under the same key
+/// (an imported skin imported again, or deleted): the stills drawn with
+/// it are never shown again (their keys name the skin's changes), and a
+/// preview showing it reads it again ([`Stills::step`]).
+pub fn skin_changed(key: &str) {
+    SKIN_CHANGES.with_borrow_mut(|(each, all)| {
+        *each.entry(key.to_string()).or_default() += 1;
+        *all += 1;
+    });
+}
+
+/// How many times the skin `key` was replaced this session.
+fn skin_change(key: Option<&str>) -> u32 {
+    key.map_or(0, |k| SKIN_CHANGES.with_borrow(|(each, _)| each.get(k).copied().unwrap_or(0)))
+}
+
+/// How many times any skin was replaced this session.
+fn skin_changes() -> u32 {
+    SKIN_CHANGES.with_borrow(|(_, all)| *all)
 }
 
 /// A still's texture `size` big (within the device's largest) of
@@ -873,6 +921,9 @@ pub struct Stills<L: SkinLoad> {
     /// chat's still is drawn again once, by its key.
     last: Option<Wanted>,
     emotes_version: u64,
+    /// Skins replaced this session as the stills last knew it
+    /// ([`skin_changed`]).
+    skin_changes: u32,
     /// Where the shell's music and picture come from
     /// ([`Stills::set_sources`]), and whether each is waited for.
     sources: Option<Sources>,
@@ -1050,6 +1101,7 @@ impl<L: SkinLoad> Default for Stills<L> {
             staging: None,
             last: None,
             emotes_version: 0,
+            skin_changes: 0,
             sources: None,
             music_wanted: false,
             picture_wanted: false,
@@ -1421,13 +1473,29 @@ impl<L: SkinLoad> Stills<L> {
     /// picture shown meanwhile; the rest given at once as they were).
     pub fn follow_emotes(&mut self) -> Vec<(String, wgpu::Texture)> {
         crate::picture_emotes::pump();
+        // A skin replaced (round PL, [`skin_changed`]): every preview
+        // reads its skin again, and the stills asked for again below
+        // under their new keys.
+        let skins = skin_changes();
+        let skins_moved = skins != self.skin_changes;
+        if skins_moved {
+            self.skin_changes = skins;
+            self.skin = self.skin.for_new_device();
+            self.staging = None;
+            self.release = true;
+            for live in &mut self.live {
+                live.skin = live.skin.for_new_device();
+                live.staging = None;
+                live.preview = None;
+            }
+        }
         // Only for a chooser or a card still there (code review 3: a
         // closed one's stills were asked again, drawn for nobody).
         if self.owner.upgrade().is_none() {
             self.last = None;
             return Vec::new();
         }
-        if crate::picture_emotes::version() != self.emotes_version
+        if (skins_moved || crate::picture_emotes::version() != self.emotes_version)
             && let Some(last) = self.last.clone()
         {
             return self.want(&last);
@@ -1698,6 +1766,8 @@ impl<L: SkinLoad> Stills<L> {
                 // let go (round ES; a phrase and the field let it go
                 // themselves).
                 preview.forget_scene(device, encoder);
+                // A live tile's lost hand is not this still's.
+                self.passes.hands.take_lost();
                 // A strip takes a frame a cell, a hand its preparation:
                 // the still waits till whole.
                 let mut made = None;
@@ -1739,6 +1809,10 @@ impl<L: SkinLoad> Stills<L> {
         let stand_in = preview
             .noteskin()
             .is_some_and(ddi_render::noteskin::NoteskinPlay::stand_in);
+        // Nor one drawn without its hand because its preparation failed
+        // this time (round PL): asked for again, the hand is prepared
+        // again and the still drawn with it.
+        let stand_in = self.passes.hands.take_lost() || stand_in;
         match preview.take_texture() {
             Some(t) => {
                 let key = job.key.clone();
@@ -1809,7 +1883,7 @@ fn draw_scene_job(
         Some(place) => match hands.get(scene, &layout, host?) {
             Prepared::Ready(l) => Some((l, place)),
             Prepared::Waiting => return None,
-            Prepared::Absent => None,
+            Prepared::Absent | Prepared::Lost => None,
         },
         None => None,
     };
@@ -2590,7 +2664,6 @@ mod tests {
     /// not name: the language changed, the picture asked for again must
     /// be drawn again, never the one in the other language.
     #[test]
-    #[ignore = "round PL: a still's key misses the language (stale picture), to be fixed in phase 2"]
     fn a_stage_s_still_is_drawn_again_in_another_language() {
         use ddi_ui::screens::options_battle;
         use ddi_ui::screens::options_model::{OptionsModel, World};
@@ -2621,5 +2694,80 @@ mod tests {
         // The picture's words do differ between the two.
         assert_ne!(english, japanese);
         assert!(again.is_empty(), "the English picture came back in Japanese: {again:?}");
+    }
+
+    /// A stage's still and its words' level (round PL): Advanced's
+    /// wording is not Basic's picture.
+    #[test]
+    fn a_stage_s_still_is_drawn_again_at_another_level() {
+        use ddi_ui::screens::options_battle;
+        use ddi_ui::screens::options_model::{OptionsModel, World};
+        let model = OptionsModel::new(Settings::default(), World::default());
+        let (settings, scene) = options_battle::policy(&model, 0);
+        let w = one_still(settings, Subject::Scene(Box::new(scene)));
+        let before = ddi_l10n::advanced();
+        let mut q: Queue<&str> = Queue::default();
+        assert!(q.want(&w).is_empty());
+        assert_eq!(q.done("drawn at one level").len(), 1);
+        ddi_l10n::set_advanced(!before);
+        let again = q.want(&w);
+        ddi_l10n::set_advanced(before);
+        assert!(again.is_empty(), "the picture of the other level came back: {again:?}");
+        // Back at the first, the first picture.
+        assert_eq!(q.want(&w).len(), 1);
+    }
+
+    /// Round PL: a field's judgments are drawn in the words the player
+    /// chose for them (the renderer reads `ddi_l10n::judgments`, as a
+    /// play's HUD does): another choice, another picture.
+    #[test]
+    fn a_still_is_drawn_again_in_other_judgment_words() {
+        use ddi_l10n::judgments::{Words, set_words, words};
+        let w = one_still(Settings::default(), Subject::Field);
+        let before = words();
+        set_words(Words::English);
+        let mut q: Queue<&str> = Queue::default();
+        assert!(q.want(&w).is_empty());
+        assert_eq!(q.done("drawn with English words").len(), 1);
+        set_words(Words::In(ddi_l10n::find("ja").expect("Japanese")));
+        let again = q.want(&w);
+        set_words(before);
+        assert!(again.is_empty(), "the English words came back: {again:?}");
+    }
+
+    /// Round PL: a skin replaced under the same key ([`skin_changed`]: an
+    /// imported skin imported again) is never shown in its old stills.
+    #[test]
+    fn a_still_is_drawn_again_once_its_skin_is_replaced() {
+        let settings = Settings {
+            noteskin: Some("imported:mine".into()),
+            ..Settings::default()
+        };
+        let w = one_still(settings, Subject::Field);
+        let mut q: Queue<&str> = Queue::default();
+        assert!(q.want(&w).is_empty());
+        assert_eq!(q.done("drawn with the old skin").len(), 1);
+        skin_changed("bundled:dance/another");
+        assert_eq!(q.want(&w).len(), 1, "another skin's change leaves it");
+        skin_changed("imported:mine");
+        let again = q.want(&w);
+        assert!(again.is_empty(), "the old skin's picture came back: {again:?}");
+    }
+
+    /// One still of `subject` with `settings` (a card's, 400 by 300).
+    fn one_still(settings: Settings, subject: Subject) -> Wanted {
+        Wanted {
+            stills: vec![Still {
+                source: "card-still/a-row".into(),
+                settings,
+                size: [400, 300],
+                subject,
+                live: false,
+                beside: None,
+                share: ddi_ui::screens::chooser::PAIR_HALF,
+                foot: 0.0,
+            }],
+            ..Wanted::default()
+        }
     }
 }
