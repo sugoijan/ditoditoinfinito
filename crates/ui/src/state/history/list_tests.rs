@@ -390,6 +390,67 @@ fn fifty_thousand_plays_timed() {
     );
 }
 
+/// A day's heading by the screen's clock: today's "Today", the day
+/// before's "Yesterday", any other day (a day ahead too: a play dated in
+/// the future) its date; across midnight by the player's own time.
+#[test]
+fn days_read_today_yesterday_or_their_date() {
+    let today = local_day(AT, 0);
+    assert_eq!(day_text(today), "2026-12-09");
+    assert_eq!(day_name(today, Some(today)), DayName::Today);
+    assert_eq!(day_name(today - 1, Some(today)), DayName::Yesterday);
+    assert_eq!(
+        day_name(today - 2, Some(today)),
+        DayName::Date {
+            year: 2026,
+            month: 12,
+            day: 7
+        }
+    );
+    // A play dated tomorrow (a clock set ahead when it was kept) is
+    // never today's.
+    assert_eq!(
+        day_name(today + 1, Some(today)),
+        DayName::Date {
+            year: 2026,
+            month: 12,
+            day: 10
+        }
+    );
+    // No clock: every day its date.
+    assert_eq!(
+        day_name(today, None),
+        DayName::Date {
+            year: 2026,
+            month: 12,
+            day: 9
+        }
+    );
+    // 14:59 and 15:01 UTC: one day in London, two in Tokyo (23:59 and
+    // 00:01), where the play at 23:59 is then yesterday's.
+    let (before, after) = (AT + 9.0 * MINUTE, AT + 11.0 * MINUTE);
+    assert_eq!(local_day(before, 0), local_day(after, 0));
+    let tokyo = 9 * 60;
+    let now = local_day(after, tokyo);
+    assert_eq!(
+        day_name(local_day(before, tokyo), Some(now)),
+        DayName::Yesterday
+    );
+    assert_eq!(day_name(local_day(after, tokyo), Some(now)), DayName::Today);
+    // New Year's Eve from New Year's Day.
+    let jan1 = local_day(1_798_761_600_000.0, 0);
+    assert_eq!(day_text(jan1), "2027-01-01");
+    assert_eq!(day_name(jan1 - 1, Some(jan1)), DayName::Yesterday);
+    assert_eq!(
+        day_name(jan1 - 2, Some(jan1)),
+        DayName::Date {
+            year: 2026,
+            month: 12,
+            day: 30
+        }
+    );
+}
+
 /// A quit's row says QUIT once, in its grade's place (its lamp says the
 /// same and is left out); a failed play's says F and FAILED.
 #[test]

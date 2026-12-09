@@ -58,6 +58,11 @@ pub fn screen(
         move || songs.listing.get()
     });
     source.tz = Rc::new(crate::play::replays::tz_minutes);
+    source.now = Rc::new(|| {
+        std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map_or(f64::NAN, |d| d.as_secs_f64() * 1000.0)
+    });
     source.found = Rc::new({
         let songs = songs.clone();
         move |origin: &PlayOrigin| Some(found(&songs, &origin.source))

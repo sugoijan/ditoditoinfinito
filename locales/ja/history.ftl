@@ -11,6 +11,12 @@ history-filter-bests = ベストだけ
 
 history-filter-quits = 中断とオートプレイを隠す
 
+history-day-today = 今日
+
+history-day-yesterday = 昨日
+
+history-day-date = { $year }年{ $month }月{ $day }日
+
 history-day-plays = { $count }プレイ
 
 history-song-gone = ライブラリーにない曲

@@ -200,6 +200,40 @@ pub fn day_text(day: i64) -> String {
     format!("{y:04}-{m:02}-{d:02}")
 }
 
+/// The day (days since the Unix epoch in the player's time) of `ms`
+/// since the epoch, `tz_minutes` east of UTC: a play's, and the screen
+/// clock's today.
+pub fn local_day(ms: f64, tz_minutes: i32) -> i64 {
+    local_minutes(ms, tz_minutes).div_euclid(1440)
+}
+
+/// A day's heading as the screen words it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum DayName {
+    Today,
+    Yesterday,
+    /// Any other day, a day after today too (a play kept while the clock
+    /// was set ahead).
+    Date {
+        year: i64,
+        month: u32,
+        day: u32,
+    },
+}
+
+/// How the heading of `day` reads when it is `today` by the screen's
+/// clock (`None`: the shell gave no clock, every day its date).
+pub fn day_name(day: i64, today: Option<i64>) -> DayName {
+    match today.map(|t| t - day) {
+        Some(0) => DayName::Today,
+        Some(1) => DayName::Yesterday,
+        _ => {
+            let (year, month, day) = ddi_library::date::civil_from_days(day);
+            DayName::Date { year, month, day }
+        }
+    }
+}
+
 impl PlayList {
     /// The list of `history`'s plays, named from `songs`; `default_rules`
     /// the rules a chart the library does not know would be played by
@@ -258,7 +292,7 @@ impl PlayList {
             plays.push(Play {
                 id: id.clone(),
                 time: s.time,
-                day: local_minutes(s.time, zone).div_euclid(1440),
+                day: local_day(s.time, zone),
                 song: at.map(|(i, _)| i),
                 chart: at.map(|(_, c)| c),
                 current: ruleset.best_key() == *now,

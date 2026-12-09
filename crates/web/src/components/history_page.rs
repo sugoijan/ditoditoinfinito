@@ -135,6 +135,7 @@ impl HistoryPage {
             move || shared.version.get()
         });
         source.tz = Rc::new(crate::history::tz_minutes);
+        source.now = Rc::new(js_sys::Date::now);
         let mut ui = ui_host::theme_ui();
         ui.push(HistoryScreen::new(env, source));
         self.ui.start(ctx, ui, Some(theme), None, Msg::Failed);

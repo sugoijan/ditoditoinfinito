@@ -268,7 +268,12 @@ One screen across every song, as the maintainer approved it.
     and Back returns there.
 - **What it lists** (`ddi_ui::state::history::list`, `PlayList`):
   - every kept play from the summaries alone, newest first, with a
-    heading for each local day (the shell's time zone);
+    heading for each local day (the shell's time zone): "Today" and
+    "Yesterday" by the shell's clock (`HistorySource::now`; followed
+    past midnight while the screen stays open, the clock read about
+    once a second), any other day, one ahead of today too, its date in
+    the language's form ("December 8, 2026", "2026年12月8日";
+    `list::day_name`);
   - each row shows the song and its chart as song select names them;
   - it shows the score or the percent as the Score display says, the
     list's grade and the lamp, a lamp that says what the grade says

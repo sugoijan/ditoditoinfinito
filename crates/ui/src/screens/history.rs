@@ -29,7 +29,8 @@ use crate::nav::{Focusable, MenuAction};
 use crate::request::{EnterKey, InputHints, InputMode};
 use crate::screen::{Cx, Handled, Input, Screen, TextChange};
 use crate::state::history::list::{
-    Filters, Found, Item, KnownSong, PlayList, Row, day_count, day_text,
+    DayName, Filters, Found, Item, KnownSong, PlayList, Row, day_count, day_name, day_text,
+    local_day,
 };
 use crate::state::history::{PlayOrigin, Plays};
 use crate::widgets::field::{FieldEvent, SearchField};
@@ -44,6 +45,7 @@ macro_rules! model {
             data: &$s.data,
             found: &*$s.source.found,
             source_name: &*$s.source.source_name,
+            today: $s.today,
         }
     };
 }
@@ -89,6 +91,10 @@ pub struct HistorySource {
     pub songs: Rc<dyn Fn() -> Vec<KnownSong>>,
     /// Minutes east of UTC at a time (ms since the epoch).
     pub tz: Rc<dyn Fn(f64) -> i32>,
+    /// The wall clock, ms since the epoch: which day is today, for the
+    /// headings' "Today" and "Yesterday" (NaN, as [`HistorySource::new`]
+    /// gives it: no clock, every day its date).
+    pub now: Rc<dyn Fn() -> f64>,
     /// Whether the source that found a song can be asked for it now
     /// (`None`: the shell has no sources: the web).
     pub found: FoundFn,
@@ -112,6 +118,7 @@ impl HistorySource {
             library: Rc::new(|| 0),
             songs,
             tz: Rc::new(|_| 0),
+            now: Rc::new(|| f64::NAN),
             found: Rc::new(|_| None),
             source_name: Rc::new(|s| s.to_string()),
             shell,
@@ -182,6 +189,10 @@ pub struct HistoryScreen {
     row: Option<Row>,
     armed: bool,
     live: super::Live,
+    /// Today by the source's clock, in the player's time (`None`: no
+    /// clock), and the time since it was last read.
+    today: Option<i64>,
+    since_today: f32,
     /// Whether the player has pressed anything here: until then, plays
     /// read after the screen opened (the web's) take the focus to the
     /// list, which the screen opens on.
@@ -220,13 +231,40 @@ impl HistoryScreen {
             row: None,
             armed: false,
             live: Default::default(),
+            today: None,
+            since_today: 0.0,
             pressed: false,
         };
+        s.today = s.read_today();
         s.refresh();
         s
     }
 
     // The data.
+
+    /// Today by the source's clock, in the player's time.
+    fn read_today(&self) -> Option<i64> {
+        let now = (self.source.now)();
+        now.is_finite()
+            .then(|| local_day(now, (self.source.tz)(now)))
+    }
+
+    /// Reads the clock about once a second: past midnight the headings
+    /// say so (whether they changed).
+    fn follow_today(&mut self, dt: f32) -> bool {
+        self.since_today += dt;
+        if self.since_today < 1.0 {
+            return false;
+        }
+        self.since_today = 0.0;
+        let today = self.read_today();
+        if today == self.today {
+            return false;
+        }
+        self.today = today;
+        self.list.refill();
+        true
+    }
 
     /// Makes the list again where the plays or the library changed: the
     /// chosen play kept where it still is, else the one in its place.
@@ -961,8 +999,9 @@ impl HistoryScreen {
         for (i, item) in self.items.iter().enumerate().take(VIEW_LINES) {
             match item {
                 Item::Day(d) => lines.push(format!(
-                    "# {} · {}",
+                    "# {} · {} · {}",
                     day_text(*d),
+                    day_words(*d, self.today),
                     day_count(&self.items, i)
                 )),
                 Item::Play(p) => {
@@ -1008,6 +1047,17 @@ struct Model<'a> {
     data: &'a PlayList,
     found: &'a dyn Fn(&PlayOrigin) -> Option<Found>,
     source_name: &'a dyn Fn(&str) -> String,
+    today: Option<i64>,
+}
+
+/// A day's heading: "Today", "Yesterday", else its date in the
+/// language's form.
+fn day_words(day: i64, today: Option<i64>) -> String {
+    match day_name(day, today) {
+        DayName::Today => msg::day_today().into(),
+        DayName::Yesterday => msg::day_yesterday().into(),
+        DayName::Date { year, month, day } => msg::day_date(year.to_string(), month, day).into(),
+    }
 }
 
 impl ListModel for Model<'_> {
@@ -1035,7 +1085,7 @@ impl ListModel for Model<'_> {
     fn fill(&self, i: usize, item: &mut Actor, cx: &mut Cx) {
         match self.items[i] {
             Item::Day(d) => {
-                set_text(item, "Title", &day_text(d));
+                set_text(item, "Title", &day_words(d, self.today));
                 set_text(item, "Count", &msg::day_plays(day_count(self.items, i)));
             }
             Item::Play(p) => {
@@ -1225,7 +1275,8 @@ impl Screen for HistoryScreen {
             }
             None => {}
         }
-        if self.env.state.borrow().screen != "history" && cx.is_current_screen() {
+        let new_day = self.follow_today(dt);
+        if cx.is_current_screen() && (new_day || self.env.state.borrow().screen != "history") {
             self.publish();
         }
     }

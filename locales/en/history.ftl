@@ -22,6 +22,32 @@ history-filter-bests = Bests only
 # played by itself.
 history-filter-quits = Hide quits and autoplay
 
+# A day's heading: the plays of today, by the device's clock.
+history-day-today = Today
+
+# A day's heading: the plays of the day before today.
+history-day-yesterday = Yesterday
+
+# A day's heading for any other day: its date, written in full.
+# Variables:
+#   $year (String) - the year, "2026"
+#   $month (Number) - the month, 1 to 12
+#   $day (Number) - the day of the month, 1 to 31
+history-day-date = { $month ->
+    [1] January
+    [2] February
+    [3] March
+    [4] April
+    [5] May
+    [6] June
+    [7] July
+    [8] August
+    [9] September
+    [10] October
+    [11] November
+   *[12] December
+} { $day }, { $year }
+
 # A day's heading, at its right: how many plays of the day are listed.
 # Variables:
 #   $count (Number) - how many

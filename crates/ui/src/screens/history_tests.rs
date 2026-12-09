@@ -123,7 +123,7 @@ fn the_history_lists_plays_newest_first_a_heading_a_day() {
     assert_eq!(v.listed, 3);
     let lines: Vec<String> = v.lines.iter().map(|l| crate::testing::rounded(l)).collect();
     assert_eq!(lines.len(), 5, "{lines:#?}");
-    assert_eq!(lines[0], "# 2026-12-09 · 2");
+    assert_eq!(lines[0], "# 2026-12-09 · December 9, 2026 · 2");
     assert!(
         lines[1].starts_with(&format!("{}|14:50|Butterfly Wings|", id(AT))),
         "{}",
@@ -136,7 +136,7 @@ fn the_history_lists_plays_newest_first_a_heading_a_day() {
         "the higher score is the best: {}",
         lines[2]
     );
-    assert_eq!(lines[3], "# 2026-12-08 · 1");
+    assert_eq!(lines[3], "# 2026-12-08 · December 8, 2026 · 1");
     // The newest chosen, its actions under the list.
     assert_eq!(v.selected, Some(id(AT)));
     assert_eq!(v.actions, ["Results", "Watch", "GoTo", "Remove"]);
@@ -482,4 +482,81 @@ pub(crate) fn walk(env: &Env, harness: &dyn Fn() -> Harness) -> Vec<Vec<String>>
     out.push(h.texts());
     env.state.borrow_mut().history_filters = Filters::default();
     out
+}
+
+/// The newest days' headings by the shell's clock, "Today" and
+/// "Yesterday", the others their dates in the language's form; the
+/// headings follow the clock past midnight while the screen stays open.
+#[test]
+fn headings_say_today_and_yesterday_by_the_clock() {
+    let now = Rc::new(std::cell::Cell::new(AT + 0.5 * HOUR));
+    let open_now = |plays: Rc<Plays>| {
+        let e = env();
+        let shell: HistoryShell = Rc::new(|_, _| true);
+        let mut source = HistorySource::new(plays, Rc::new(library), shell);
+        let n = now.clone();
+        source.now = Rc::new(move || n.get());
+        let mut h = Harness::new(
+            super::super::DESIGN,
+            super::super::DESIGN,
+            1.0,
+            crate::TextMode::Own,
+        );
+        h.push(HistoryScreen::new(e.clone(), source));
+        h.run(0.5);
+        (h, e)
+    };
+    let plays = plays_of(vec![
+        ddi_play(AT - 50.0 * HOUR, 0.70),
+        ddi_play(AT - 26.0 * HOUR, 0.80),
+        ddi_play(AT, 0.90),
+    ]);
+    let (mut h, e) = open_now(plays.clone());
+    let days = |e: &Env| -> Vec<String> {
+        view(e)
+            .lines
+            .into_iter()
+            .filter(|l| l.starts_with("# "))
+            .collect()
+    };
+    assert_eq!(
+        days(&e),
+        [
+            "# 2026-12-09 · Today · 1",
+            "# 2026-12-08 · Yesterday · 1",
+            "# 2026-12-07 · December 7, 2026 · 1",
+        ]
+    );
+    // Past midnight (UTC: the source's own time zone), the screen open.
+    now.set(AT + 9.5 * HOUR);
+    h.run(1.5);
+    assert_eq!(
+        days(&e),
+        [
+            "# 2026-12-09 · Yesterday · 1",
+            "# 2026-12-08 · December 8, 2026 · 1",
+            "# 2026-12-07 · December 7, 2026 · 1",
+        ]
+    );
+    // The heading drawn says it too.
+    assert!(
+        h.texts().iter().any(|t| t == "Yesterday"),
+        "{:?}",
+        h.texts()
+    );
+    drop(h);
+    // In Japanese.
+    now.set(AT + 0.5 * HOUR);
+    ddi_l10n::set_language("ja");
+    let (_h, e) = open_now(plays);
+    let shown = days(&e);
+    ddi_l10n::set_language("en");
+    assert_eq!(
+        shown,
+        [
+            "# 2026-12-09 · 今日 · 1",
+            "# 2026-12-08 · 昨日 · 1",
+            "# 2026-12-07 · 2026年12月7日 · 1",
+        ]
+    );
 }
