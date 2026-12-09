@@ -5706,7 +5706,9 @@ home, a section and a chooser show their pictures as they open.
 
 The numbers: `stills::drawn_ahead` (a count the tests hold to 0 through
 a play), `Stills::ahead_left`, `Stills::ahead_state`; the web's
-`__DDI_DEBUG.ui.stills`. Tests: `stills::tests` (given at once when
+`__DDI_DEBUG.ui.stills` (`drawnAhead`, `aheadLeft`, `aheadOpen`, and
+why it is closed: `aheadGates`, the shell's; `aheadScreens`,
+`Ui::ahead_ok`; `aheadOff`, the switch; `small`). Tests: `stills::tests` (given at once when
 asked; past the budget the drawn ahead go first and drawing ahead
 stops; a still it may not draw passed over),
 `options_tests::every_still_settings_asks_for_is_in_the_list_drawn_ahead`
