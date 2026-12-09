@@ -953,6 +953,20 @@ options-pump-noteskin = Pump arrows
 # The same noteskin as the Arrows row above.
 options-pump-noteskin-same = As above
 options-pump-noteskin-description = The noteskin the pump styles are drawn with: as above, or a pump noteskin (its own art for each panel).
+# Under Pump arrows' "As above" tile, whose picture shows the noteskin
+# chosen for the arrows above (its four panels' receptors beside the
+# five panels of a pump chart it draws, turned to point each way).
+#   $skin (String) - that noteskin's name ("Infinito")
+options-pump-noteskin-turned = Pump charts use { $skin }, turned for each panel
+# Under a pump noteskin's tile in the same chooser (about 50 characters,
+# two lines): it draws each panel with art of its own, and where it came
+# from, as options-chooser-imported says.
+#   $platform (String) - web, desktop, or game (one that comes with the game)
+options-pump-noteskin-own = { $platform ->
+    [web] Its own art for each panel, imported
+    [desktop] Its own art for each panel, in your song folders
+   *[game] Its own art for each panel
+}
 
 options-pump-noteskin-remove = This pump noteskin
 options-pump-noteskin-remove-button = Remove

@@ -291,7 +291,15 @@ pub struct StillPicture {
     /// A still drawn beside it in the same picture
     /// ([`StillPicture::pair`]).
     pub beside: Option<Box<StillPicture>>,
+    /// Its share of the picture's width where [`StillPicture::beside`]
+    /// is drawn beside it, the beside one taking the rest less
+    /// [`PAIR_GAP`]: [`PAIR_HALF`], halves, but where a pair says
+    /// otherwise ([`StillPicture::pair_sharing`], round PN).
+    pub share: f32,
 }
+
+/// Each part's share of a pair's width, by default.
+pub const PAIR_HALF: f32 = (1.0 - PAIR_GAP) / 2.0;
 
 /// A tile's framing is its still's: [`StillPicture::field`], the field
 /// preview as Options shows it, the background at each side of the lanes
@@ -365,6 +373,7 @@ impl StillPicture {
             over_live: None,
             moves: false,
             beside: None,
+            share: PAIR_HALF,
         }
     }
 
@@ -373,7 +382,17 @@ impl StillPicture {
     pub fn request(self, source: String, size: [u32; 2], live: bool) -> Still {
         // A pair is drawn once, never live; nor a part of a screen (round
         // PX-I, `Scene::part`).
-        let beside = self.beside.map(|b| Box::new(b.request(String::new(), size, false)));
+        // A pair of unequal parts (round PN): the beside one asked at its
+        // own part's size, which says the shell its share.
+        let share = self.share;
+        let beside = self.beside.map(|b| {
+            let size = if share == PAIR_HALF {
+                size
+            } else {
+                [((size[0] as f32) * (1.0 - PAIR_GAP - share)).round().max(1.0) as u32, size[1]]
+            };
+            Box::new(b.request(String::new(), size, false))
+        });
         let part = self.subject.scene().is_some_and(|s| s.part.is_some());
         Still {
             source,
@@ -392,11 +411,20 @@ impl StillPicture {
     /// drawn for its share of the picture (its phrase made for that
     /// shape); never live.
     pub fn pair(left: StillPicture, right: StillPicture, over: Option<DrawFn>) -> Picture {
+        StillPicture::pair_sharing(left, right, PAIR_HALF, over)
+    }
+
+    /// [`StillPicture::pair`] with `left` taking `share` of the width
+    /// (round PN: Pump arrows' "As above", the dance skin's receptors
+    /// small beside its five-panel field), `right` the rest less
+    /// [`PAIR_GAP`].
+    pub fn pair_sharing(left: StillPicture, right: StillPicture, share: f32, over: Option<DrawFn>) -> Picture {
         Picture::Still(Box::new(StillPicture {
             over,
             over_live: None,
             moves: false,
             beside: Some(Box::new(right)),
+            share: share.clamp(0.05, 1.0 - PAIR_GAP - 0.05),
             ..left
         }))
     }

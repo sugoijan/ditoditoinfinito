@@ -388,6 +388,10 @@ fn profiles() -> Vec<Profile> {
             s.pump_noteskin = Some("pump/cmd".into());
         })
         .world(|w, gpu| {
+            // A pump skin of the player's own, as its row lists it: Delta's
+            // art copied into a song folder of the run's (round PN), so
+            // that its tile draws a skin of its own, not the arrows above.
+            ddi_desktop::library::set_extra_folders(&[pump_skin_root()]);
             change_world(w, gpu, |world| {
                 world.platform = ddi_ui::screens::data::Platform::Web;
                 world.sample = ddi_ui::screens::options_model::Sample::Ready;
@@ -441,6 +445,51 @@ fn profiles() -> Vec<Profile> {
             .world(|w, gpu| change_world(w, gpu, |world| world.pads_supported = false)),
     ]);
     out
+}
+
+/// A folder holding the `web` state's pump skin `pump/cmd`
+/// (`NoteSkins/pump/cmd`, round PN): a pump skin of files alone, as most
+/// are, its taps the bundled Delta's first frame turned for each panel
+/// (its center Delta's own; the right side mirrored by pump's default
+/// Lua), the rest pump's default. In the run's home,
+/// never the repository.
+fn pump_skin_root() -> PathBuf {
+    let home = std::env::var_os("DDI_HOME").map_or_else(std::env::temp_dir, PathBuf::from);
+    let root = home.join(format!("gallery-pump-skin-{}", std::process::id()));
+    let dir = root.join("NoteSkins").join("pump").join("cmd");
+    let delta = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../assets/noteskins/dance/Delta");
+    std::fs::create_dir_all(&dir).expect("the skin's folder");
+    std::fs::write(dir.join("metrics.ini"), "[Global]\nFallbackNoteSkin=default\n").expect("its metrics");
+    // A sheet's first cell (12 by 8 of them), turned `degrees` clockwise.
+    let cell = |sheet: &str, degrees: f32| {
+        let img = image::open(delta.join(sheet)).expect("Delta's sheet").to_rgba8();
+        let n = img.width() / 12;
+        let (sin, cos) = degrees.to_radians().sin_cos();
+        let c = (n as f32 - 1.0) / 2.0;
+        image::RgbaImage::from_fn(n, n, |x, y| {
+            let (dx, dy) = (x as f32 - c, y as f32 - c);
+            let (sx, sy) = (dx * cos + dy * sin + c, -dx * sin + dy * cos + c);
+            let (sx, sy) = (sx.round(), sy.round());
+            if sx < 0.0 || sy < 0.0 || sx >= n as f32 || sy >= n as f32 {
+                image::Rgba([0, 0, 0, 0])
+            } else {
+                *img.get_pixel(sx as u32, sy as u32)
+            }
+        })
+    };
+    for (button, sheet, degrees) in [
+        ("DownLeft", "_down tap note 12x8.png", 45.0),
+        ("UpLeft", "_down tap note 12x8.png", 135.0),
+        ("Center", "_center tap note 12x8.png", 0.0),
+        // The right side as the left: pump's default mirrors it.
+        ("UpRight", "_down tap note 12x8.png", 135.0),
+        ("DownRight", "_down tap note 12x8.png", 45.0),
+    ] {
+        cell(sheet, degrees)
+            .save(dir.join(format!("{button} Tap Note.png")))
+            .expect("a tap's picture");
+    }
+    root
 }
 
 /// The player's own announcer of the `own-announcer` state: a tag and a

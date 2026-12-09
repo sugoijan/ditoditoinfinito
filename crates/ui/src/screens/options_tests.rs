@@ -2637,14 +2637,29 @@ fn pump_arrows_open_a_chooser_of_the_pump_skins_on_a_pump_layout() {
     assert_eq!(spec.live, Liveness::Focused);
     let labels: Vec<&str> = spec.tiles.iter().map(|t| t.label.as_str()).collect();
     assert_eq!(labels, ["As above", "cmd"]);
-    assert!(spec.tiles[0].note.is_empty());
-    assert!(!spec.tiles[1].note.is_empty(), "an imported pump skin says so");
+    // Round PN: "As above" names the Arrows skin and that it is turned;
+    // a pump skin says it has its own art, and where it came from.
+    assert_eq!(spec.tiles[0].note, "Pump charts use Delta, turned for each panel");
+    assert_eq!(spec.tiles[1].note, "Its own art for each panel, imported");
     let drawn: Vec<String> = spec
         .tiles
         .iter()
         .map(|t| {
             let Picture::Still(still) = &t.picture else {
                 panic!("a still");
+            };
+            // "As above": the Arrows skin's four receptors, small, beside
+            // its five-panel field (round PN).
+            let still = match &still.beside {
+                Some(pump) => {
+                    let s = &still.settings;
+                    assert_eq!((s.style.as_str(), s.play_skin(&s.style)), ("dance-single", "bundled:dance/Delta".to_string()));
+                    let receptors = still.subject.phrase().expect("a phrase");
+                    assert!(receptors.notes.is_empty(), "its receptors alone");
+                    assert!(still.share < 0.44, "{}", still.share);
+                    pump
+                }
+                None => still,
             };
             let s = &still.settings;
             assert!(s.style.starts_with("pump"), "{}", s.style);
@@ -2654,6 +2669,7 @@ fn pump_arrows_open_a_chooser_of_the_pump_skins_on_a_pump_layout() {
         })
         .collect();
     assert_eq!(drawn, ["bundled:dance/Delta", "pump/cmd"]);
+    assert!(matches!(&spec.tiles[0].picture, Picture::Still(s) if s.beside.is_some()));
 }
 
 /// Cursor (round CH5): a tile a style, drawn by the 2D pass (no still),

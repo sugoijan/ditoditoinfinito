@@ -470,6 +470,12 @@ options-noteskin-remove-description = インポートしたノートスキンを
 options-pump-noteskin = Pumpの矢印
 options-pump-noteskin-same = 上と同じ
 options-pump-noteskin-description = Pumpのスタイルを描くノートスキンです。上と同じか、Pump用のノートスキン（パネルごとに独自のアート）を選びます。
+options-pump-noteskin-turned = Pumpの譜面では{ $skin }をパネルごとに回して使います
+options-pump-noteskin-own = { $platform ->
+    [web] パネルごとに独自のアート、インポート済み
+    [desktop] パネルごとに独自のアート、曲フォルダー内
+   *[game] パネルごとに独自のアート
+}
 options-pump-noteskin-remove = このPumpのノートスキン
 options-pump-noteskin-remove-button = 削除
 options-pump-noteskin-remove-description = インポートしたPumpのノートスキンをこのブラウザーから削除します。

@@ -5513,3 +5513,16 @@ carrying it (`options_sounds::take_scene`, `Scene::take`: desktop's
 the language spoken carries has no picture: its chooser and its card
 are its words. The settings gallery's own pack has a failed play's line
 of four plain takes and one marked Profanity, made-up words.
+
+**Pump arrows** (`pump_noteskin`): "As above" says which skin draws
+the pump charts, "Pump charts use <the Arrows skin>, turned for each
+panel", and shows it with the game's renders: that skin's own four
+receptors, small, beside the five-panel field it draws, a chevron
+between them (`options_choosers::borrowed`, a pair of unequal parts,
+`StillPicture::pair_sharing`: the beside part asked at its own width,
+which the shell composes, `ddi_shell::stills::job_of`). A pump skin's
+tile says it has its own art for each panel and where it came from
+(imported on the web, in the song folders on desktop; none comes with
+the game). The settings gallery's pump skin `pump/cmd` is a real one
+made in the run's home: Delta's taps turned for each panel, pump's
+default for the rest. Desktop's row is the same chooser.

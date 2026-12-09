@@ -312,17 +312,26 @@ fn job_of(still: &ddi_ui::screens::chooser::Still) -> Job {
         // A pair: each part a still of its own at its share of the width.
         let [w, h] = still.size;
         let half = ((w as f32) * (1.0 - ddi_ui::screens::chooser::PAIR_GAP) / 2.0).round().max(1.0) as u32;
-        let part = |s: &ddi_ui::screens::chooser::Still| {
+        // Halves, but where the beside one was asked narrower (round PN,
+        // `StillPicture::pair_sharing`): it at its own width, this one the
+        // rest less the gap.
+        let (left, right) = if beside.size[0] < w {
+            let gap = ((w as f32) * ddi_ui::screens::chooser::PAIR_GAP).round() as u32;
+            (w.saturating_sub(beside.size[0] + gap).max(1), beside.size[0])
+        } else {
+            (half, half)
+        };
+        let part = |s: &ddi_ui::screens::chooser::Still, width: u32| {
             let mut s = s.clone();
             s.beside = None;
-            s.size = [half, h];
+            s.size = [width, h];
             s.live = false;
             let mut job = job_of(&s);
             job.source = job.key.clone();
             job.part = true;
             job
         };
-        let (a, b) = (part(still), part(beside));
+        let (a, b) = (part(still, left), part(beside, right));
         let mut job = a.clone();
         job.source = still.source.clone();
         job.part = false;
@@ -2153,6 +2162,26 @@ mod tests {
         );
         assert!(!q.pending());
         assert_eq!(again.drawn.borrow().len(), 2);
+    }
+
+    /// Round PN: a pair whose beside part was asked narrower
+    /// (`StillPicture::pair_sharing`) draws it at that width and this one
+    /// at the rest less the gap; a pair of halves as before.
+    #[test]
+    fn a_pairs_parts_take_the_widths_asked() {
+        let mut w = wanted(&[Some("bundled:Infinito"), Some("bundled:Delta")]);
+        w.stills[0].size = [200, 300];
+        let mut delta = w.stills[1].clone();
+        delta.size = [200, 300];
+        w.stills[0].beside = Some(Box::new(delta.clone()));
+        let widths = |still: &Still| match job_of(still).compose {
+            Some(Compose::Pair(parts)) => [parts[0].size, parts[1].size],
+            _ => panic!("a pair"),
+        };
+        assert_eq!(widths(&w.stills[0]), [[88, 300], [88, 300]]);
+        delta.size = [120, 300];
+        w.stills[0].beside = Some(Box::new(delta));
+        assert_eq!(widths(&w.stills[0]), [[56, 300], [120, 300]]);
     }
 
     #[test]

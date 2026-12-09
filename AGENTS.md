@@ -1435,7 +1435,8 @@ Rust and the browser are implementation details, not advertised features.
   Settings scene's too, `Subject::Scene`, its lyric drawn over it by the
   lyrics' own 2D pass with each shell's text, `Stills::set_text`; one live
   tile readied a frame; a pair's two parts drawn as stills of their own
-  and copied side by side, `Still::beside`, round PX-G; a part of a
+  and copied side by side, `Still::beside`, round PX-G, at the widths a
+  pair asks, `StillPicture::pair_sharing`, round PN; a part of a
   screen cut from a still of the whole, `Scene::part`, never live, round
   PX-I; a still's HUD played in over its last second as a play's, its
   life's trails, `Renderer::follow_hud`, round PX-I; a scene's touch

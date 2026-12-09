@@ -34,7 +34,7 @@ use ddi_l10n::msg::options as m;
 
 use super::Env;
 use super::chooser::{
-    DRAWN_POINTER, Group, Liveness, POINTER_BUTTON, Picture, Spec, StillPicture, Tile,
+    DRAWN_POINTER, Group, Liveness, POINTER_BUTTON, Picture, Spec, StillPicture, Tile, PAIR_GAP,
 };
 use super::data::{OptionDef, OptionSection};
 use super::options::CardPicture;
@@ -492,8 +492,22 @@ fn spec_in(
                     model.arrows_skin(i)
                 };
                 let note = match &key {
+                    // A pump skin (round PN): its own art for each panel,
+                    // and where it came from (none comes with the game).
+                    Some(k) if pump => m::pump_noteskin_own(if k.starts_with(BUNDLED) {
+                        "game"
+                    } else {
+                        model.world.platform.l10n()
+                    })
+                    .into(),
                     Some(k) if !k.starts_with(BUNDLED) => {
                         m::chooser_imported(model.world.platform.l10n()).into()
+                    }
+                    // "As above": the Arrows skin, turned for each panel.
+                    None if pump => {
+                        let name = model.skin_name(model.settings.noteskin.as_deref());
+                        let name = name.strip_suffix(ddi_noteskin::bundled::BUNDLED_SUFFIX).unwrap_or(&name);
+                        m::pump_noteskin_turned(name).into()
                     }
                     _ => String::new(),
                 };
@@ -512,7 +526,11 @@ fn spec_in(
                     value: i,
                     label,
                     note,
-                    picture: shown(model.preview_settings_with(id, i), ARROWS_PICTURE),
+                    picture: if pump && key.is_none() {
+                        borrowed(model.preview_settings_with(id, i))
+                    } else {
+                        shown(model.preview_settings_with(id, i), ARROWS_PICTURE)
+                    },
                 });
             }
         }
@@ -1110,6 +1128,44 @@ fn lane_card(model: &OptionsModel, layout: &ddi_chart::Layout, lane: usize, caps
 /// The showcase of the notes in `settings`' skin (the Arrows chooser's
 /// tiles, Look's home tile), the field alone, `picture` big, on the
 /// layout the skin is for (a pump layout for the pump skins' row).
+/// Pump arrows' "As above" (round PN): the Arrows skin's own receptors
+/// on its four panels, small, beside the five-panel field it draws turned
+/// for each panel, both the game's renders; a chevron between them.
+fn borrowed(settings: Settings) -> Picture {
+    let [w, h] = ARROWS_PICTURE;
+    let pump_w = w * (1.0 - PAIR_GAP - BORROWED_SHARE);
+    let Picture::Still(pump) = showcase_in(settings.clone(), true, [pump_w, h]) else {
+        unreachable!("a showcase is a still")
+    };
+    // The four panels: their receptors alone, as wide as a lane of the
+    // field beside, level with its row.
+    let mut dance = settings;
+    dance.style = "dance-single".into();
+    dance.reverse = false;
+    plain_notes(&mut dance);
+    let mut receptors = showcase(4, [w * BORROWED_SHARE, h]);
+    receptors.notes.clear();
+    receptors.period = None;
+    if let Some(p) = pump.subject.phrase() {
+        receptors.receptors = p.receptors;
+    }
+    let receptors = StillPicture::phrase_part(dance, receptors);
+    let at = pump.subject.phrase().map_or(0.1, |p| p.receptors);
+    let over: super::chooser::DrawFn = Rc::new(move |env, [pw, ph], _cx| {
+        // The chevron in the gap, at the receptors' row.
+        let x = -pw / 2.0 + pw * (BORROWED_SHARE + PAIR_GAP / 2.0);
+        let y = -ph / 2.0 + ph * at + pw * 0.04;
+        let s = pw * PAIR_GAP * 0.22;
+        let color = env.color("Secondary");
+        let c = vec![super::options_cards_art::arrow("Turned", [x - s, y], [x + s, y], (s * 0.35).max(1.5), color)];
+        super::frame("Borrowed", c)
+    });
+    StillPicture::pair_sharing(receptors, *pump, BORROWED_SHARE, Some(over))
+}
+
+/// The four receptors' share of "As above"'s width.
+const BORROWED_SHARE: f32 = 0.3;
+
 pub(super) fn showcase_in(mut settings: Settings, pump: bool, picture: [f32; 2]) -> Picture {
     if pump {
         if !settings.style.starts_with("pump") {
