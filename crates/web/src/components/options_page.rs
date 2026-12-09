@@ -654,7 +654,9 @@ impl OptionsPlatform for Web {
         self.0.voice.borrow_mut().take();
         match crate::announcers::speak_sample(key, volume, share) {
             Ok(v) => *self.0.voice.borrow_mut() = Some(v),
-            Err(e) => web_sys::console::warn_1(&format!("announcer sample: {e}").into()),
+            // (Its own sound could not be made: `WebAudio::new`'s words
+            // name nothing of the announcer's.)
+            Err(_) => ddi_session::announcer::sample_not_played(key, "no sound"),
         }
     }
 

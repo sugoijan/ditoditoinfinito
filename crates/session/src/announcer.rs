@@ -191,6 +191,55 @@ fn take_each(
     lines
 }
 
+/// An announcer as a record (`ddi::announcer`) names it: ours by its key,
+/// the game's own; an imported one `imported`, never its name, which the
+/// person gave it (round BT2).
+pub fn said_announcer(key: &str) -> &str {
+    if ddi_library::announcer::is_bundled(key) {
+        key
+    } else {
+        "imported"
+    }
+}
+
+/// The announcer's sounds not read, said as desktop says it
+/// (`docs/plans/logging.md`, "A play's records"): what failed in a word
+/// or two (`not opened`, `not read`, `not decoded`), never what was said
+/// of it, which may name a file; the sound by its `file` (its path in the
+/// pack) only where the announcer is ours, the game's file, never an
+/// imported one's, the person's (round BT2: the web's loader).
+pub fn not_read(key: &str, kind: &'static str, file: Option<&str>) {
+    let announcer = said_announcer(key);
+    match file.filter(|_| ddi_library::announcer::is_bundled(key)) {
+        Some(file) => ddi_log::warn!(
+            target: "ddi::announcer",
+            announcer,
+            kind,
+            file,
+            "the announcer's sounds were not read"
+        ),
+        None => ddi_log::warn!(
+            target: "ddi::announcer",
+            announcer,
+            kind,
+            "the announcer's sounds were not read"
+        ),
+    }
+}
+
+/// Settings' sample of an announcer not played ([`not_read`]'s way):
+/// what failed in a word or two (`no sound`, `not opened`, `no sounds`,
+/// `not read`, `not decoded`, `not played`; `left`: the page went first).
+pub fn sample_not_played(key: &str, kind: &'static str) {
+    let announcer = said_announcer(key);
+    ddi_log::warn!(
+        target: "ddi::announcer",
+        announcer,
+        kind,
+        "the announcer's sample was not played"
+    );
+}
+
 /// A sound's file, as the voice tells two apart ([`Voice::add_ranked_from`]).
 pub fn file_id(path: &str) -> u64 {
     ddi_library::pack::fnv1a64(path.as_bytes())

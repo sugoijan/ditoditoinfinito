@@ -940,3 +940,52 @@ fn cleared_follows_the_full_combo_s_voice_not_its_tail() {
         assert!((starts[1] - starts[0] - after).abs() < 1e-9, "{starts:?}");
     }
 }
+
+/// Round BT2: the web loader's failures are records as desktop's: the
+/// kind alone; ours named with the file that failed, the game's own; an
+/// imported announcer neither by its name nor by its file, the person's.
+#[test]
+fn an_announcer_s_failures_say_a_file_of_ours_and_nothing_of_the_person_s() {
+    let cap = ddi_log::testing::capture("info");
+    not_read(
+        "bundled:clank",
+        "not decoded",
+        Some("en/gameplay ready/said.ogg"),
+    );
+    not_read("my own voice", "not read", Some("Secret Folder/ready.ogg"));
+    not_read("my own voice", "not opened", None);
+    sample_not_played("my own voice", "not played");
+    let records = cap.records();
+    assert_eq!(records.len(), 4, "{records:#?}");
+    for r in &records {
+        assert_eq!(
+            (r.level, r.target.as_ref()),
+            (ddi_log::Level::Warn, "ddi::announcer")
+        );
+    }
+    let text = |r: &ddi_log::Record, f: &str| match r.field(f) {
+        Some(ddi_log::Value::Str(s)) => Some(s.to_string()),
+        None => None,
+        other => panic!("{other:?}"),
+    };
+    let ours = &records[0];
+    assert_eq!(ours.message, "the announcer's sounds were not read");
+    assert_eq!(text(ours, "announcer").as_deref(), Some("bundled:clank"));
+    assert_eq!(text(ours, "kind").as_deref(), Some("not decoded"));
+    assert_eq!(
+        text(ours, "file").as_deref(),
+        Some("en/gameplay ready/said.ogg")
+    );
+    let kinds: Vec<_> = records[1..]
+        .iter()
+        .map(|r| text(r, "kind").unwrap())
+        .collect();
+    assert_eq!(kinds, ["not read", "not opened", "not played"]);
+    assert_eq!(records[3].message, "the announcer's sample was not played");
+    for r in &records[1..] {
+        assert_eq!(text(r, "announcer").as_deref(), Some("imported"));
+        assert_eq!(text(r, "file"), None);
+        let all = format!("{r:?}");
+        assert!(!all.contains("Secret") && !all.contains("my own"), "{all}");
+    }
+}

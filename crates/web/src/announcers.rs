@@ -126,7 +126,8 @@ async fn resolved(kept: &Kept, key: &str, given: Option<&Values>) -> (Kept, bool
         .await;
     let clock = stop.as_ref().is_some_and(|s| !s.stands());
     if let Some(why) = stop {
-        web_sys::console::warn_1(&format!("announcer {key}: its script stopped: {why}").into());
+        let announcer = ddi_session::announcer::said_announcer(key);
+        ddi_log::warn!(target: "ddi::announcer", announcer, stop = %why, "its script stopped: its folders speak");
     }
     (kept, clock)
 }
@@ -288,7 +289,7 @@ pub(crate) fn load_voice(
 ) {
     wasm_bindgen_futures::spawn_local(async move {
         let started = async {
-            let (kept, source, clock) = open(&key).await?;
+            let (kept, source, clock) = open(&key).await.map_err(|_| "not opened")?;
             // Round SF: song select's voice made on a script the clock
             // alone stopped is made again at its next line.
             if clock && of == For::Menu {
@@ -303,8 +304,9 @@ pub(crate) fn load_voice(
             voice
                 .borrow_mut()
                 .expect(wanted.iter().map(|(line, _)| *line));
-            let decoder = crate::web::audio::AudioDecoder::offline(48_000.0)
-                .ok_or("this browser cannot decode sounds ahead")?;
+            // (No offline decoder: this browser cannot decode sounds ahead.)
+            let decoder =
+                crate::web::audio::AudioDecoder::offline(48_000.0).ok_or("not decoded")?;
             let queue = wanted
                 .into_iter()
                 .flat_map(|(line, files)| {
@@ -314,7 +316,7 @@ pub(crate) fn load_voice(
                         .map(move |(rank, f)| (line, rank, f))
                 })
                 .collect();
-            Ok::<_, String>((source, decoder, queue))
+            Ok::<_, &'static str>((source, decoder, queue))
         }
         .await;
         match started {
@@ -332,7 +334,7 @@ pub(crate) fn load_voice(
                     wasm_bindgen_futures::spawn_local(load.clone().run());
                 }
             }
-            Err(e) => web_sys::console::warn_1(&format!("announcer: {e}").into()),
+            Err(kind) => ddi_session::announcer::not_read(&key, kind, None),
         }
     });
 }
@@ -359,9 +361,15 @@ impl Load {
                 return;
             };
             let path = file.to_string();
+            // What failed in a word or two, never what was said of it,
+            // which names an imported pack's file (round BT2).
             let decoded = match sound(&self.source, &self.key, &path).await {
-                Ok(bytes) => self.decoder.decode(&bytes, Default::default()).await,
-                Err(e) => Err(e),
+                Ok(bytes) => self
+                    .decoder
+                    .decode(&bytes, Default::default())
+                    .await
+                    .map_err(|_| "not decoded"),
+                Err(_) => Err("not read"),
             };
             match decoded {
                 Ok(buffer) => {
@@ -370,7 +378,7 @@ impl Load {
                         .borrow_mut()
                         .add_ranked_from(line, rank, &path, buffer, tail)
                 }
-                Err(e) => web_sys::console::warn_1(&format!("announcer: {path}: {e}").into()),
+                Err(kind) => ddi_session::announcer::not_read(&self.key, kind, Some(&path)),
             }
             if self.of == For::Menu {
                 speak_waiting();
@@ -601,29 +609,39 @@ pub(crate) fn speak_sample(key: &str, volume: f32, share: f32) -> Result<Sample,
     let key = key.to_string();
     let decoder = audio.borrow().decoder();
     wasm_bindgen_futures::spawn_local(async move {
+        // Each failure with its kind for the log, what was said of it
+        // for the debug state alone (it may name an imported pack's file).
+        let said = |kind: &'static str| move |e: String| (kind, e);
         let spoke = async {
-            let (kept, source, _) = open(&key).await?;
+            let (kept, source, _) = open(&key).await.map_err(said("not opened"))?;
             let pick = (js_sys::Math::random() * 1e9) as usize;
             let path = kept
                 .sample(pick)
-                .ok_or("the announcer has no sounds")?
+                .ok_or(("no sounds", "the announcer has no sounds".to_string()))?
                 .to_string();
-            let bytes = sound(&source, &key, &path).await?;
+            let bytes = sound(&source, &key, &path)
+                .await
+                .map_err(said("not read"))?;
             decoder.resume().await;
-            let buffer = decoder.decode(&bytes, Default::default()).await?;
+            let buffer = decoder
+                .decode(&bytes, Default::default())
+                .await
+                .map_err(said("not decoded"))?;
             let Some(audio) = weak.upgrade() else {
-                return Err("left before it was decoded".to_string());
+                return Err(("left", "left before it was decoded".to_string()));
             };
             let mut audio = audio.borrow_mut();
             let at = audio.context().current_time() + 0.05;
-            audio.play_voice(&buffer, at, share)?;
+            audio
+                .play_voice(&buffer, at, share)
+                .map_err(said("not played"))?;
             Ok(path)
         }
         .await;
-        if let Err(e) = &spoke {
-            web_sys::console::warn_1(&format!("announcer sample: {e}").into());
+        if let Err((kind, _)) = &spoke {
+            ddi_session::announcer::sample_not_played(&key, kind);
         }
-        SPOKEN.with_borrow_mut(|s| *s = Some(spoke));
+        SPOKEN.with_borrow_mut(|s| *s = Some(spoke.map_err(|(_, e)| e)));
     });
     Ok(Sample(audio))
 }

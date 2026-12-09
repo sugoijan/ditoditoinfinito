@@ -239,8 +239,11 @@ come as messages, so it has `at_ms` alone).
 | the movies were turned off for this play | warn | reason (`dropped frames`, `decoder behind`) |
 | a movie fell back to the software decoder (desktop) | warn | movie, from, kind |
 | its Lua stopped (`ddi::skin`, desktop) | warn | skin, cause (`clock`, `skin`), why |
-| the announcer's sounds were not read (`ddi::announcer`, desktop) | warn | kind (`not found`, `not opened`, `not read`, `not decoded`) |
-| a sound was not read (`ddi::scripts`, desktop) | warn | kind (`not read`, `not decoded`) |
+| the announcer's sounds were not read (`ddi::announcer`) | warn | kind (`not found`, `not opened`, `not read`, `not decoded`); on the web also announcer (ours by its key, else `imported`) and, for ours alone, file (`ddi_session::announcer::not_read`, round BT2) |
+| the announcer's sample was not played (`ddi::announcer`, the web's Settings) | warn | announcer, kind (`no sound`, `not opened`, `no sounds`, `not read`, `not decoded`, `not played`, `left`) |
+| its script stopped: its folders speak (`ddi::announcer`) | warn | announcer (desktop: its key; the web: ours by its key, else `imported`), stop |
+| a sound was not read (`ddi::scripts`) | warn | kind (`not read`, `not decoded`) |
+| a file was not read (`ddi::scripts`, the web: one its scripts name) | warn | what (`file`, `picture`, `movie`), kind (`not read`, `not decoded`) |
 | the lyrics were not read (desktop) | warn | none |
 | song select's preview movie failed (`ddi::video`, desktop) | warn | kind |
 

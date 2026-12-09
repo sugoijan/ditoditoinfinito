@@ -62,8 +62,10 @@ pub(crate) async fn load(
         }
         let blob = match crate::songs::load_script_file(entry, f.as_str(), record).await {
             Ok(b) => b,
-            Err(e) => {
-                web_sys::console::warn_1(&format!("scripted backgrounds: {f}: {e}").into());
+            // What failed by its kind, never the song's file nor what was
+            // said of it (round BT2, as desktop's).
+            Err(_) => {
+                ddi_log::warn!(target: "ddi::scripts", what = "file", kind = "not read", "a file was not read");
                 continue;
             }
         };
@@ -88,7 +90,9 @@ pub(crate) async fn load(
                     sizes.insert(f.as_str(), own);
                     images.push((f.to_string(), Bitmap(bitmap)));
                 }
-                Err(e) => web_sys::console::warn_1(&format!("{f}: {e}").into()),
+                Err(_) => {
+                    ddi_log::warn!(target: "ddi::scripts", what = "picture", kind = "not decoded", "a file was not read")
+                }
             }
         } else {
             let text = wasm_bindgen_futures::JsFuture::from(blob.text())
@@ -122,29 +126,28 @@ pub(crate) async fn load(
         return Ok(None);
     };
     for note in scripts.notes() {
-        web_sys::console::info_1(&format!("scripted backgrounds: {note}").into());
+        ddi_log::info!(target: "ddi::scripts", note = %note, "a note on their load");
     }
     let mut sounds = Vec::new();
     for f in scripts.sound_files() {
         let decoded = match crate::songs::load_script_file(entry, &f, record).await {
-            Ok(blob) => crate::web::files::blob_bytes(&blob)
-                .await
-                .and_then(|bytes| {
-                    ddi_platform::decode::decode(&bytes).map_err(|e| format!("{e:?}"))
-                }),
-            Err(e) => Err(e),
+            Ok(blob) => match crate::web::files::blob_bytes(&blob).await {
+                Ok(bytes) => ddi_platform::decode::decode(&bytes).map_err(|_| "not decoded"),
+                Err(_) => Err("not read"),
+            },
+            Err(_) => Err("not read"),
         };
         match decoded {
             Ok(audio) => sounds.push((f, audio)),
-            Err(e) => web_sys::console::warn_1(&format!("scripted backgrounds: {f}: {e}").into()),
+            Err(kind) => ddi_log::warn!(target: "ddi::scripts", kind, "a sound was not read"),
         }
     }
     let mut movies = Vec::new();
     for m in scripts.movies() {
         match crate::songs::load_script_file(entry, &m.path, record).await {
             Ok(blob) => movies.push((m.path, blob)),
-            Err(e) => {
-                web_sys::console::warn_1(&format!("scripted backgrounds: {}: {e}", m.path).into())
+            Err(_) => {
+                ddi_log::warn!(target: "ddi::scripts", what = "movie", kind = "not read", "a file was not read")
             }
         }
     }
