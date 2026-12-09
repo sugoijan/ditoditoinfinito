@@ -111,7 +111,7 @@ fn a_skin_picked_shows_once_read() {
                 break;
             }
             assert!(
-                frames < 500,
+                frames < common::SKIN_FRAMES,
                 "{:?}: {:?}",
                 settings.noteskin,
                 field.skin_name()
@@ -128,7 +128,7 @@ fn a_skin_picked_shows_once_read() {
     while field.skin_name().as_deref() != Some("Infinito") || field.reading() {
         frame(&mut field);
         frames += 1;
-        assert!(frames < 500, "{:?}", field.skin_name());
+        assert!(frames < common::SKIN_FRAMES, "{:?}", field.skin_name());
         std::thread::sleep(std::time::Duration::from_millis(5));
     }
     let loaded = ddi_desktop::play::load::load("beatucada", 48_000).unwrap();
@@ -157,7 +157,7 @@ fn a_skin_picked_shows_once_read() {
             break;
         }
         frames += 1;
-        assert!(frames < 500);
+        assert!(frames < common::SKIN_FRAMES);
         std::thread::sleep(std::time::Duration::from_millis(5));
     }
     // Drawn from then on.
@@ -197,7 +197,7 @@ fn the_prompt_readies_its_own_skin_and_releases_the_picture() {
     let started = std::time::Instant::now();
     while !picture.ready.get() {
         assert!(
-            started.elapsed().as_secs() < 10,
+            started.elapsed() < common::rig::HUNG,
             "preview skin never became ready"
         );
         draw(&mut field);
@@ -287,7 +287,7 @@ fn the_options_screen_switches_the_preview_skin() {
     while gpu.field.skin_name().as_deref() != Some("Infinito") || gpu.field.reading() {
         tick(&mut ui, &mut gpu);
         frames += 1;
-        assert!(frames < 500, "{:?}", gpu.field.skin_name());
+        assert!(frames < common::SKIN_FRAMES, "{:?}", gpu.field.skin_name());
         std::thread::sleep(std::time::Duration::from_millis(5));
     }
     assert!(gpu.field.shown());
@@ -322,7 +322,7 @@ fn the_options_screen_switches_the_preview_skin() {
     while gpu.field.skin_name().as_deref() == Some("Infinito") || gpu.field.reading() {
         tick(&mut ui, &mut gpu);
         frames += 1;
-        assert!(frames < 500, "{after:?}: {:?}", gpu.field.skin_name());
+        assert!(frames < common::SKIN_FRAMES, "{after:?}: {:?}", gpu.field.skin_name());
         std::thread::sleep(std::time::Duration::from_millis(5));
     }
     let name = gpu.field.skin_name();
@@ -344,7 +344,7 @@ fn the_options_screen_switches_the_preview_skin() {
         tick(&mut ui, &mut gpu);
         frames += 1;
         assert!(
-            frames < 500,
+            frames < common::SKIN_FRAMES,
             "{style}: {:?}",
             gpu.field.shown_layout().map(|l| &l.id)
         );
@@ -382,7 +382,7 @@ fn a_warmed_skin_is_ready_on_the_prompts_first_frame() {
     while !field.ready() {
         // Frames go on (the shell's loop polls the read with them).
         assert!(field.animating(), "frames go on while the skin is read");
-        assert!(started.elapsed().as_secs() < 10, "the skin never came");
+        assert!(started.elapsed() < common::rig::HUNG, "the skin never came");
         draw(&mut field);
         std::thread::sleep(std::time::Duration::from_millis(10));
     }
