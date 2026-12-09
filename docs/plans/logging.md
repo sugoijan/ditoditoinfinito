@@ -315,7 +315,7 @@ no record names a path, the home's folder or the title.
 
 The web's last direct `web_sys::console` calls outside the logging's own
 writer, 132 by round BT2's count (141 counted again, 17 of them the
-skins' of Part A): 120 now records, 21 kept as program output, 1
+skins' of Part A): 118 now records and one the shared play view's (`ddi_shell::play_view`), 21 kept as program output, 1
 removed. Kept: what a testing parameter prints on purpose (`perf=1`'s
 report; the fake room's and fake seat's lines; `mpfakechat`'s lines, its
 `[ddi-chat]` ones and the global-emotes demo's; `lang=`'s refusal). Removed:
@@ -328,7 +328,7 @@ history entries). Each says what failed by its kind
 script sound's, the lyrics', a take's, a zip's), a share's id or an
 address's path. Said once where they could repeat: a script's sound
 that would not play (a play), images decoded with the browser's default
-colors (a page). Chatter is `debug` (a movie's probe, the choosers'
+colors (a page). Chatter is `debug` (an MP3's decode aligned, as for every sound of an announcer; a movie's probe, the choosers'
 music analyzed, a ghost not found, the music not decoded ahead).
 
 ### The targets

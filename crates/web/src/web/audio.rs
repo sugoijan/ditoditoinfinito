@@ -828,12 +828,14 @@ fn report_mp3(
     if let Some(w) = web_sys::window() {
         let _ = Reflect::set(&w, &JsValue::from_str("__DDI_MP3"), &o);
     }
-    // One record a song, its facts as fields (`__DDI_MP3` has them too).
+    // One record a decode, its facts as fields (`__DDI_MP3` has them
+    // too): chatter where found (an announcer's every sound), a warning
+    // where only expected.
     let lag_ms = (lag * 1e5).round() / 100.0;
     let moved_ms = (lead * 1e5).round() / 100.0;
     let took_ms = took_ms.round();
     if result.is_ok() {
-        ddi_log::info!(target: "ddi::audio", tag, lag_ms, moved_ms, how, took_ms, "an MP3's decode moved to where StepMania's has it");
+        ddi_log::debug!(target: "ddi::audio", tag, lag_ms, moved_ms, how, took_ms, "an MP3's decode moved to where StepMania's has it");
     } else {
         ddi_log::warn!(target: "ddi::audio", tag, lag_ms, moved_ms, how, took_ms, "an MP3's decode moved to where StepMania's has it");
     }
