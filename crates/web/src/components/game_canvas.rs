@@ -437,6 +437,10 @@ pub(crate) struct GameCanvas {
     pictures_seen: usize,
     scripts_seen: bool,
     song_at: f64,
+    /// The pictures of those that did not come, and the load in the log
+    /// (`ddi_shell::play_log`, round LP).
+    pictures_missing: usize,
+    story: ddi_shell::play_log::Load,
     _video_tick: gloo::timers::callback::Interval,
     _keys: Option<EventListener>,
     /// A song's results, the theme's screen on the canvas (step 6.1).
@@ -972,6 +976,15 @@ impl Component for GameCanvas {
             pictures_seen: 0,
             scripts_seen: false,
             song_at: 0.0,
+            pictures_missing: 0,
+            story: ddi_shell::play_log::Load::new(
+                &story_song(&ctx.props().source),
+                match &ctx.props().source {
+                    SongSource::Song { chart, .. } => *chart,
+                    SongSource::Calibration(_) => 0,
+                },
+                story_now(),
+            ),
             video_line: None,
             download_line: None,
             prompt: None,
@@ -1114,6 +1127,16 @@ impl GameCanvas {
                 true
             }
             Msg::SongLoaded(Ok(song)) => {
+                if let SongSource::Song { chart, .. } = &ctx.props().source {
+                    let layout = song
+                        .song
+                        .charts
+                        .get(*chart)
+                        .and_then(|c| song.song.layout_of(c))
+                        .map(|l| l.id)
+                        .unwrap_or_default();
+                    self.story.chart_read(story_now(), &layout, None);
+                }
                 // The chart is at hand: its stale plays are judged again.
                 if let SongSource::Song { id, .. } = &ctx.props().source {
                     crate::history::chart_loaded(id, &song.song);
@@ -1212,6 +1235,16 @@ impl GameCanvas {
             }
             Msg::BackgroundLoaded(what, image) => {
                 self.pictures_seen += 1;
+                self.pictures_missing += usize::from(image.is_none());
+                if let Status::Ready(song) = &self.song
+                    && self.pictures_seen >= song.pictures
+                {
+                    self.story.pictures_ready(
+                        story_now(),
+                        self.pictures_seen - self.pictures_missing,
+                        self.pictures_missing,
+                    );
+                }
                 if let Some(image) = image {
                     // The prompt's picture: the still, else the background
                     // (as the play opens on them), kept under its own name.
@@ -1245,6 +1278,8 @@ impl GameCanvas {
                 false
             }
             Msg::ScriptsLoaded(loaded) => {
+                self.story
+                    .scripts_ready(story_now(), loaded.is_some(), false);
                 self.scripts = Some(loaded);
                 self.scripts_seen = true;
                 self.apply_background();
@@ -1270,6 +1305,22 @@ impl GameCanvas {
                 }
                 self.skin_loading = false;
                 self.skin_none = prepared.is_none();
+                match &prepared {
+                    Some(p) => self.story.skin_ready(
+                        story_now(),
+                        &p.key,
+                        if p.play.stand_in() {
+                            ddi_shell::play_log::SkinFrom::StandIn
+                        } else {
+                            ddi_shell::play_log::SkinFrom::Load
+                        },
+                    ),
+                    None => self.story.skin_ready(
+                        story_now(),
+                        "built-in",
+                        ddi_shell::play_log::SkinFrom::BuiltIn,
+                    ),
+                }
                 // A second load (after asking for a folder) replaces one
                 // not handed over yet.
                 if let Some(old) = std::mem::replace(&mut self.noteskin, prepared) {
@@ -1453,6 +1504,12 @@ impl GameCanvas {
                 self.shell.early_ctx.take();
                 match r {
                     Ok((audio, buffer)) if matches!(self.stage, Stage::Idle) => {
+                        self.story.music_decoded(
+                            story_now(),
+                            buffer.duration(),
+                            f64::from(buffer.sample_rate()),
+                            None,
+                        );
                         self.analyze_music(ctx, &buffer);
                         self.shell.predecoded.replace(Some((audio, buffer)));
                     }
@@ -1505,6 +1562,12 @@ impl GameCanvas {
                 true
             }
             Msg::Decoded(Ok((audio, buffer))) => {
+                self.story.music_decoded(
+                    story_now(),
+                    buffer.duration(),
+                    f64::from(buffer.sample_rate()),
+                    None,
+                );
                 self.shell.pad_ctx.borrow_mut().take();
                 // The music's length, for tests (a chart's own music).
                 if let Some(d) = crate::web::debug_object() {
@@ -1572,6 +1635,9 @@ impl GameCanvas {
             // Kept before a restart (at its fail): the play now is not.
             Msg::PlaySaved(play, _) if play != self.begun => false,
             Msg::PlaySaved(_, r) => {
+                if let Ok(id) = &r {
+                    ddi_shell::play_log::kept(id);
+                }
                 self.play_id = r.as_ref().ok().cloned();
                 self.save = Save::Done(r.err());
                 self.show_waiting_results(ctx)
@@ -1673,6 +1739,7 @@ impl GameCanvas {
                 _ => false,
             },
             Msg::Retry => {
+                self.story.again(story_now());
                 self.hand_restart = false;
                 self.results_failed = false;
                 self.play_seed = crate::play::random_seed();
@@ -2239,9 +2306,7 @@ impl GameCanvas {
             return;
         }
         let check = r.check_on(&song.song, results);
-        if !check.matches {
-            web_sys::console::error_1(&format!("replay {}: {:?}", r.id, check.problems).into());
-        }
+        ddi_shell::play_log::replay_checked(&r.id, &check);
         crate::replay::publish(&r.id, "ended", None, Some(&check));
         self.replay_check = Some(check);
     }
@@ -2299,6 +2364,7 @@ impl GameCanvas {
             }
         };
         config.session.seed = self.play_seed;
+        config.session.song_id = Some(story_song(&ctx.props().source));
         if let Some(cpu) = &ctx.props().cpu {
             config.session.for_cpu(cpu.seed);
         }
@@ -2598,6 +2664,8 @@ impl GameCanvas {
             }
             SongSource::Calibration(_) => Default::default(),
         };
+        // Everything the play waits for is in.
+        self.story.loaded(story_now());
         match PlaySession::start(&play_song, chart, &self.settings, config, audio, buffer) {
             Ok(mut session) => {
                 if let Some(v) = &self.voice {
@@ -4530,4 +4598,18 @@ fn test_skin_delay() -> Option<u32> {
     crate::web::testing_number("__DDI_SKIN_DELAY_MS")
         .filter(|ms| ms.is_finite() && *ms > 0.0)
         .map(|ms| ms.min(60_000.0) as u32)
+}
+
+/// The song's library id as the play's records in the log name it
+/// (`calibration:<mode>` for a test).
+fn story_song(source: &SongSource) -> String {
+    match source {
+        SongSource::Song { id, .. } => id.clone(),
+        SongSource::Calibration(mode) => format!("calibration:{}", mode.id()),
+    }
+}
+
+/// The page's clock for the play's records in the log, milliseconds.
+fn story_now() -> f64 {
+    crate::web::clock::PerformanceClock::now_ms()
 }

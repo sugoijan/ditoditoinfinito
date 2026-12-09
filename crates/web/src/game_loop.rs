@@ -568,6 +568,10 @@ impl GameLoop {
     fn step_session(&mut self, host_now: HostTime) -> Option<SessionEvent> {
         let session = self.session.as_mut().filter(|_| !self.done)?;
         let (_events, event) = session.tick(host_now);
+        // What this view saw of the play, in the log, as it ends.
+        if event.is_some() {
+            self.view.over(session, None);
+        }
         // A fail is told at once (the play goes on to its end).
         if let Some(failed) = session.take_fail_report() {
             self.on_event.emit(failed);
