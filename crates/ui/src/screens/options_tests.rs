@@ -134,6 +134,10 @@ thread_local! {
     static FOLDS: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
 }
 
+/// Round PB: a controller's band lit while it is pressed.
+#[path = "options_pad_light_tests.rs"]
+mod pad_light_tests;
+
 struct Rig {
     h: Harness,
     state: SharedTheme,

@@ -56,6 +56,8 @@ pub(crate) mod cards;
 /// Show advanced settings' picture: Gameplay's cards at each level.
 #[path = "options_level_picture.rs"]
 pub(crate) mod level_picture;
+#[path = "options_pad_light.rs"]
+mod pad_light;
 
 /// The texture the shell draws the field's preview into.
 pub const FIELD_PREVIEW: &str = "field-preview";
@@ -271,6 +273,8 @@ pub struct OptionsScreen {
     /// Opened from a room on This room (round ST3): Back there returns to
     /// the room.
     from_room: bool,
+    /// The controllers whose band is lit, by id (round PB, [`pad_light`]).
+    lit: Vec<String>,
 }
 
 impl OptionsScreen {
@@ -308,6 +312,7 @@ impl OptionsScreen {
             view: View::Home,
             home: home::Home::new(&env_for_home),
             from_room: false,
+            lit: Vec::new(),
         }
         .on_last_section()
     }
@@ -1925,6 +1930,9 @@ impl Screen for OptionsScreen {
         if let Some(d) = self.shell.clone().and_then(|s| s(OptionsCall::Tick, cx)) {
             self.set_data(d, root, cx);
         }
+        // A controller's band lit while it is pressed (round PB).
+        let held = cx.held_pads().to_vec();
+        self.follow_lights(&held, root);
         // A chooser covers Settings: the preview neither drawn nor
         // advanced (round CH3), the cards' stills its to ask for; once it
         // is gone, theirs asked again.

@@ -1052,6 +1052,26 @@ impl Ui {
         &self.hints
     }
 
+    /// The controllers a control of which is held now (round PB: Settings
+    /// lights their bands), by id, each once, in their slots' order: a
+    /// button, a trigger, a D-pad direction or a stick past its threshold,
+    /// whatever it was pressed as (a menu action, a binding's capture, or
+    /// nothing). Only those the shell lists ([`Ui::set_pads`]).
+    pub fn held_pads(&self) -> Vec<String> {
+        let mut slots: Vec<u32> = self.pad_held.keys().map(|(slot, _)| *slot).collect();
+        slots.sort_unstable();
+        slots.dedup();
+        let mut ids: Vec<String> = Vec::new();
+        for slot in slots {
+            if let Some(p) = self.hints.pads().iter().find(|p| p.index == slot)
+                && !ids.contains(&p.id)
+            {
+                ids.push(p.id.clone());
+            }
+        }
+        ids
+    }
+
     /// The controller bindings and the styles the player chose for their
     /// controllers: the menus resolve pads' edges with them from now on
     /// (a control held keeps what it was pressed as).
@@ -2081,6 +2101,7 @@ impl Ui {
         cx.shift = self.shift;
         cx.by_keys = self.ring_shown;
         cx.hints = self.hints.clone();
+        cx.held_pads = self.held_pads();
         cx.current_screen = self
             .layers
             .iter()

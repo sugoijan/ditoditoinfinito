@@ -860,6 +860,10 @@ impl OptionsScreen {
                 );
                 look::ellipsized(&mut t, hw);
                 children.push(left(t, hx + 4.0, hy + HEAD / 2.0 + 2.0));
+                // A controller's band lit while it is pressed (round PB).
+                let first = grid.bands[b].rows.first().copied().unwrap_or(0);
+                let at = [hx + 4.0, hy + HEAD / 2.0 + 2.0];
+                children.extend(self.lit_heading(env, first, name, hw, at));
             }
         }
         for (b, top, lines) in &grid.leads {
@@ -920,6 +924,9 @@ impl OptionsScreen {
             "Accent",
         );
         c.push(right(mark, w - 14.0, FOLD_H / 2.0));
+        // A controller's band lit while it is pressed (round PB).
+        let first = band.rows.first().copied().unwrap_or(0);
+        c.extend(self.lit_fold(env, first, [w, FOLD_H]));
         if open {
             look::ellipsized(&mut title, w - 60.0);
             c.push(left(title, 14.0, FOLD_H / 2.0));
@@ -984,6 +991,8 @@ impl OptionsScreen {
         if also {
             c.extend(dashes(&name, [w, h], env.color("Line2")));
         }
+        // A controller's first card lit while it is pressed (round PB).
+        c.extend(self.lit_card(env, i, [w, h]));
         if is_strip(o) {
             c.extend(self.strip_parts(i, o, [w, h]));
             let mut f = frame(&name, c);
@@ -1439,6 +1448,7 @@ impl OptionsScreen {
                 .unwrap_or_default(),
             // As every band open has them (`Self::grid_open`).
             columns: self.columns(self.places.rows[2]),
+            lit: self.lit_rows(),
         }
     }
 }

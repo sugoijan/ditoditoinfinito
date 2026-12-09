@@ -1334,6 +1334,10 @@ pub struct OptionsData {
     /// How many of the room's rules were changed in This room and not
     /// applied (round ST3): leaving Settings asks first.
     pub room_pending: usize,
+    /// Each controller's first card's row id (`pad.1`) and the
+    /// controller's id (round PB): its band lights while one of its
+    /// controls is held.
+    pub pads: Vec<(String, String)>,
 }
 
 /// A row as Settings' find field knows it (`super::options_find`): in its

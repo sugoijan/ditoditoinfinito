@@ -516,6 +516,8 @@ pub struct Cx {
     /// The screen is coming in still ([`Cx::entering`]).
     pub(crate) entering: bool,
     pub(crate) hints: std::rc::Rc<crate::controller_hints::Hints>,
+    /// The controllers a control of which is held ([`Cx::held_pads`]).
+    pub(crate) held_pads: Vec<String>,
 }
 
 impl Cx {
@@ -548,6 +550,7 @@ impl Cx {
             notices_wait: false,
             entering: false,
             hints: std::rc::Rc::default(),
+            held_pads: Vec::new(),
         }
     }
 
@@ -555,6 +558,12 @@ impl Cx {
     /// the input the player last used ([`crate::Ui::hints`]).
     pub fn hints(&self) -> &crate::controller_hints::Hints {
         &self.hints
+    }
+
+    /// The controllers (their ids) a control of which is held now
+    /// ([`crate::Ui::held_pads`]; round PB).
+    pub fn held_pads(&self) -> &[String] {
+        &self.held_pads
     }
 
     /// The hints, to keep (a screen whose state is published outside a

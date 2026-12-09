@@ -2841,6 +2841,8 @@ fn publish_now(h: &Host) {
                     actions.push(&(*n as u32).into());
                 }
                 set(&v, "actions", actions.into());
+                // The controllers' first cards lit while pressed (round PB).
+                set(&v, "lit", strings(&c.lit));
                 v.into()
             }),
         );

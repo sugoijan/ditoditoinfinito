@@ -361,6 +361,9 @@ pub struct CardsState {
     /// value; a card of two or more opens its lists and actions' panel
     /// (round ST5).
     pub actions: Vec<usize>,
+    /// The controllers' first cards lit now, by row id (`pad.1`), in the
+    /// section's order: a control of theirs is held (round PB).
+    pub lit: Vec<String>,
 }
 
 /// A chooser as the shells' debug views and the tests read it.

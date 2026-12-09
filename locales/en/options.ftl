@@ -1072,12 +1072,14 @@ options-pad-connected = { $count ->
 }
 
 # A controller's buttons: bind it, unbind this style, its default
-# bindings back, forget it.
+# bindings back, forget it. The description's first sentence: while any
+# button of a controller is held, its name and this card light up, so two
+# of one kind are told apart in the hand.
 options-pad-bind = Bind
 options-pad-clear = Clear
 options-pad-defaults = Use defaults
 options-pad-forget = Forget
-options-pad-description = Bind asks for each lane, then Start and Back; Clear unbinds this style; Use defaults puts the standard ones back; Forget drops everything saved for it.
+options-pad-description = Press any button on a controller to see which one it is: its name lights up. Bind asks for each lane, then Start and Back; Clear unbinds this style; Use defaults puts the standard ones back; Forget drops everything saved for it.
 
 # A controller's button, at the Advanced level alone: opens what the system
 # says of it (its whole description, its numbers, its mapping).

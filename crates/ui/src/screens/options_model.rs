@@ -908,6 +908,14 @@ impl OptionsModel {
             hidden_changed,
             index: None,
             room_pending: self.room_pending(),
+            // Each controller's first card (round PB: its band lit while
+            // it is pressed), as `pad_rows` names it.
+            pads: self
+                .pads()
+                .into_iter()
+                .enumerate()
+                .map(|(j, (id, _, _))| (format!("pad.{j}"), id))
+                .collect(),
         }
     }
 

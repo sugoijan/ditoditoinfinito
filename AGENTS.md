@@ -680,7 +680,13 @@ Rust and the browser are implementation details, not advertised features.
   drawing of what it does, `OptionsModel::menu_binding`,
   `CardPicture::Control`, `options_cards_art::menu_control` (Start the
   prompt's corner with its Start full, `options_countdown::started`;
-  Back the header's Back over the play's quit button); a section's
+  Back the header's Back over the play's quit button); a controller's
+  band lit while any control of it is held, its heading in the accent
+  and a bar along its first card, faded as it goes (round PB,
+  `options_pad_light.rs`, from the UI core's held controls,
+  `Ui::held_pads`, `Cx::held_pads`; `OptionsData::pads`; which are lit,
+  `CardsState::lit`; one band for two controllers of the very same
+  id); a section's
   Back the home on its tile, the home's the caller; a section one step of
   the web's history, `Screen::back_steps`; Ctrl+Comma (the comma's
   character) and the Mac's app menu's Settings… open it from a screen
