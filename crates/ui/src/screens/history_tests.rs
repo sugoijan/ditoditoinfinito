@@ -1,0 +1,464 @@
+//! The play history screen in the harness: its list, the switches, each
+//! action's call, Remove's two presses, the empty states and Back.
+
+use std::cell::RefCell;
+use std::rc::Rc;
+
+use ddi_platform::history::MemoryPlayStore;
+
+use super::*;
+use crate::screens::data::{ChartEntry, Difficulty, SongEntry};
+use crate::screens::test_kit::{env, harness};
+
+use crate::PointerKind;
+use crate::state::history::tests::{ddi_key, song, summary};
+use crate::state::history::{Lamp, OriginChart, PlaySummary};
+use crate::testing::Harness;
+
+/// 2026-12-09 14:50 UTC, in ms since the epoch.
+const AT: f64 = 1_796_827_800_000.0;
+const HOUR: f64 = 3_600_000.0;
+
+type Calls = Rc<RefCell<Vec<HistoryCall>>>;
+
+/// The made-up library: song "s1", its chart played by DDI now.
+fn library() -> Vec<KnownSong> {
+    vec![KnownSong {
+        entry: SongEntry {
+            id: "s1".into(),
+            title: "Butterfly Wings".into(),
+            artist: "Somebody".into(),
+            pack: Some("Mine".into()),
+            charts: vec![ChartEntry {
+                style: "dance-single".into(),
+                difficulty: Difficulty::Hard,
+                meter: 9,
+                index: 0,
+                digest: Some(song().chart_digest(0)),
+                ..ChartEntry::default()
+            }],
+            ..SongEntry::default()
+        },
+        rulesets: vec![ddi_key().best_key()],
+    }]
+}
+
+fn id(time: f64) -> String {
+    format!("{:015}-0000", time as u64)
+}
+
+/// A DDI play at `time` scoring `score`.
+fn ddi_play(time: f64, score: f64) -> PlaySummary {
+    let mut s = summary(&ddi_key(), time, score, Lamp::Clear);
+    let w = s.worked.as_mut().unwrap();
+    let view = ddi_engine::rules::ddi::DdiScoreView::of((score * 400.0) as i64, 400, 0);
+    w.score.percent = Some(view.fraction());
+    w.score.ddi = Some(view);
+    s
+}
+
+/// The history kept: `plays` read into a store of its own.
+fn plays_of(plays: Vec<PlaySummary>) -> Rc<Plays> {
+    let p = Plays::new(Rc::new(MemoryPlayStore::default()));
+    p.load(|r| r.unwrap());
+    p.adopt(plays.into_iter().map(|s| (id(s.time), s)).collect());
+    p
+}
+
+/// The screen over `plays` in the harness, its calls recorded (Leave
+/// closes it, as a shell's would).
+fn open(plays: Rc<Plays>, size: [f32; 2]) -> (Harness, Env, Calls) {
+    open_in(plays, size, crate::TextMode::Own)
+}
+
+/// [`open`], text kept by the platform's field (`mode`).
+fn open_in(plays: Rc<Plays>, size: [f32; 2], mode: crate::TextMode) -> (Harness, Env, Calls) {
+    let e = env();
+    let calls: Calls = Rc::default();
+    let c = calls.clone();
+    let shell: HistoryShell = Rc::new(move |call, cx| {
+        let leave = call == HistoryCall::Leave;
+        c.borrow_mut().push(call);
+        if leave {
+            cx.close(true);
+        }
+        true
+    });
+    let design = if size == super::super::DESIGN {
+        super::super::DESIGN
+    } else {
+        super::super::COMPACT
+    };
+    let mut h = Harness::new(design, size, 1.0, mode);
+    h.push(HistoryScreen::new(
+        e.clone(),
+        HistorySource::new(plays, Rc::new(library), shell),
+    ));
+    h.run(0.5);
+    (h, e, calls)
+}
+
+fn view(e: &Env) -> HistoryView {
+    e.state
+        .borrow()
+        .history
+        .clone()
+        .expect("the history's view")
+}
+
+/// Three plays: two today (14:50, 12:50 UTC), one yesterday.
+fn three() -> Rc<Plays> {
+    plays_of(vec![
+        ddi_play(AT - 26.0 * HOUR, 0.80),
+        ddi_play(AT - 2.0 * HOUR, 0.95),
+        ddi_play(AT, 0.90),
+    ])
+}
+
+#[test]
+fn the_history_lists_plays_newest_first_a_heading_a_day() {
+    let (_h, e, _) = open(three(), super::super::DESIGN);
+    let v = view(&e);
+    assert_eq!(v.kept, 3);
+    assert_eq!(v.listed, 3);
+    let lines: Vec<String> = v.lines.iter().map(|l| crate::testing::rounded(l)).collect();
+    assert_eq!(lines.len(), 5, "{lines:#?}");
+    assert_eq!(lines[0], "# 2026-12-09 · 2");
+    assert!(
+        lines[1].starts_with(&format!("{}|14:50|Butterfly Wings|", id(AT))),
+        "{}",
+        lines[1]
+    );
+    assert!(lines[1].contains("HARD 9"), "{}", lines[1]);
+    assert!(lines[2].starts_with(&format!("{}|12:50|", id(AT - 2.0 * HOUR))));
+    assert!(
+        lines[2].ends_with("★ best"),
+        "the higher score is the best: {}",
+        lines[2]
+    );
+    assert_eq!(lines[3], "# 2026-12-08 · 1");
+    // The newest chosen, its actions under the list.
+    assert_eq!(v.selected, Some(id(AT)));
+    assert_eq!(v.actions, ["Results", "Watch", "GoTo", "Remove"]);
+    assert_eq!(v.sentence, None);
+}
+
+#[test]
+fn each_action_asks_the_shell_for_the_chosen_play() {
+    let (mut h, e, calls) = open(three(), super::super::DESIGN);
+    // Down skips the day's heading; Enter on a row goes to its actions.
+    h.key("ArrowDown", "ArrowDown");
+    h.run(0.2);
+    assert_eq!(view(&e).selected, Some(id(AT - 2.0 * HOUR)));
+    h.key("ArrowDown", "ArrowDown");
+    h.run(0.2);
+    assert_eq!(view(&e).selected, Some(id(AT - 26.0 * HOUR)));
+    h.key("ArrowUp", "ArrowUp");
+    h.run(0.2);
+    h.key("Enter", "Enter");
+    h.run(0.2);
+    assert_eq!(h.ui.focused(), Some("Results"));
+    h.key("Enter", "Enter");
+    h.tap(PointerKind::Mouse, "Watch");
+    h.tap(PointerKind::Mouse, "GoTo");
+    h.run(0.2);
+    let chosen = id(AT - 2.0 * HOUR);
+    assert_eq!(
+        *calls.borrow(),
+        vec![
+            HistoryCall::Results(chosen.clone()),
+            HistoryCall::Watch(chosen.clone()),
+            HistoryCall::GoToSong {
+                song: "s1".into(),
+                chart: 0,
+                pack: Some("Mine".into()),
+                style: "dance-single".into(),
+            },
+        ]
+    );
+    // Back leaves.
+    h.key("Escape", "Escape");
+    h.run(0.5);
+    assert_eq!(calls.borrow().last(), Some(&HistoryCall::Leave));
+}
+
+#[test]
+fn remove_takes_two_presses_and_the_next_play_takes_its_place() {
+    let (mut h, e, calls) = open(three(), super::super::DESIGN);
+    h.tap(PointerKind::Mouse, "Remove");
+    h.run(0.2);
+    assert!(view(&e).armed);
+    assert!(calls.borrow().is_empty(), "the first press only arms it");
+    // A move away disarms it.
+    h.key("ArrowLeft", "ArrowLeft");
+    h.run(0.2);
+    assert!(!view(&e).armed);
+    h.tap(PointerKind::Mouse, "Remove");
+    h.run(0.2);
+    h.tap(PointerKind::Mouse, "Remove");
+    h.run(0.2);
+    assert_eq!(*calls.borrow(), vec![HistoryCall::Remove(id(AT))]);
+    let v = view(&e);
+    assert_eq!(v.listed, 2);
+    assert!(!v.armed);
+    // The play after it chosen, the focus still on Remove.
+    assert_eq!(v.selected, Some(id(AT - 2.0 * HOUR)));
+    assert_eq!(h.ui.focused(), Some("Remove"));
+}
+
+#[test]
+fn the_switches_filter_and_are_kept_for_the_session() {
+    let mut plays = vec![
+        ddi_play(AT - 26.0 * HOUR, 0.80),
+        ddi_play(AT - 2.0 * HOUR, 0.95),
+        ddi_play(AT, 0.90),
+    ];
+    let mut auto = ddi_play(AT - HOUR, 1.0);
+    auto.autoplay = true;
+    plays.push(auto);
+    let (mut h, e, _) = open(plays_of(plays), super::super::DESIGN);
+    assert_eq!(view(&e).listed, 4);
+    h.tap(PointerKind::Mouse, "Filter.Quits");
+    h.run(0.2);
+    assert_eq!(view(&e).listed, 3, "autoplay hidden");
+    assert_eq!(view(&e).switches, [false, false, true]);
+    h.tap(PointerKind::Mouse, "Filter.Bests");
+    h.run(0.2);
+    assert_eq!(view(&e).listed, 1);
+    assert_eq!(view(&e).selected, Some(id(AT - 2.0 * HOUR)));
+    assert!(e.state.borrow().history_filters.bests);
+    // A new screen in the session starts with them.
+    let again = HistoryScreen::new(
+        e.clone(),
+        HistorySource::new(three(), Rc::new(library), Rc::new(|_, _| true)),
+    );
+    assert!(again.filters.bests && again.filters.hide_quits);
+}
+
+#[test]
+fn a_search_lists_the_songs_it_names() {
+    let (mut h, e, _) = open_in(three(), super::super::DESIGN, crate::TextMode::Mirror);
+    h.key("Slash", "/");
+    h.sync("wings", [5, 5], None);
+    h.run(0.2);
+    assert_eq!(view(&e).listed, 3);
+    assert_eq!(view(&e).search, "wings");
+    h.sync("nothing like it", [15, 15], None);
+    h.run(0.2);
+    let v = view(&e);
+    assert_eq!(v.listed, 0);
+    assert!(v.actions.is_empty());
+    assert_eq!(
+        v.sentence.as_deref(),
+        Some(&*String::from(msg::none_match()))
+    );
+}
+
+#[test]
+fn an_empty_history_says_so_in_a_sentence() {
+    let (h, e, _) = open(plays_of(Vec::new()), super::super::DESIGN);
+    let v = view(&e);
+    assert_eq!(v.kept, 0);
+    assert!(v.lines.is_empty() && v.actions.is_empty());
+    assert_eq!(v.sentence.as_deref(), Some(&*String::from(msg::empty())));
+    assert!(h.texts().iter().any(|t| t.contains("No play is kept yet")));
+}
+
+#[test]
+fn a_play_whose_song_is_gone_keeps_only_remove() {
+    let mut gone = ddi_play(AT, 0.9);
+    gone.chart.song = "elsewhere".into();
+    gone.chart.digest = ddi_chart::ChartDigest(7);
+    let (_h, e, _) = open(plays_of(vec![gone]), super::super::DESIGN);
+    let v = view(&e);
+    assert!(
+        v.lines[1].contains("||"),
+        "no title invented: {}",
+        v.lines[1]
+    );
+    assert_eq!(v.actions, ["Remove"]);
+    assert_eq!(v.sentence.as_deref(), Some(&*String::from(msg::gone())));
+}
+
+#[test]
+fn a_found_song_shows_its_source_and_plays_only_where_it_is_on() {
+    let mut found = ddi_play(AT, 0.9);
+    found.chart.song = "src:00:0".into();
+    found.chart.digest = ddi_chart::ChartDigest(7);
+    found.origin = Some(PlayOrigin {
+        source: "this-computer".into(),
+        item: "item".into(),
+        revision: None,
+        song: 0,
+        title: "Far Away".into(),
+        artist: "Them".into(),
+        chart: OriginChart {
+            name: String::new(),
+            style: "dance-single".into(),
+            difficulty: Default::default(),
+            meter: 5,
+        },
+        reach: None,
+    });
+    for (state, actions) in [
+        (Some(Found::Ready), vec!["Play", "Remove"]),
+        (Some(Found::SourceOff), vec!["Remove"]),
+    ] {
+        let e = env();
+        let calls: Calls = Rc::default();
+        let c = calls.clone();
+        let mut source = HistorySource::new(
+            plays_of(vec![found.clone()]),
+            Rc::new(library),
+            Rc::new(move |call, _| {
+                c.borrow_mut().push(call);
+                true
+            }),
+        );
+        let s = state.clone();
+        source.found = Rc::new(move |_| s.clone());
+        source.source_name = Rc::new(|_| "This computer".into());
+        let mut h = harness();
+        h.push(HistoryScreen::new(e.clone(), source));
+        h.run(0.5);
+        let v = view(&e);
+        assert!(v.lines[1].contains("|Far Away|"), "{}", v.lines[1]);
+        assert!(
+            v.lines[1].ends_with("Found by This computer"),
+            "{}",
+            v.lines[1]
+        );
+        assert_eq!(v.actions, actions);
+        if state == Some(Found::Ready) {
+            assert_eq!(v.sentence, None);
+            h.tap(PointerKind::Mouse, "Play");
+            assert!(
+                matches!(&calls.borrow()[0], HistoryCall::Play { origin, .. } if origin.title == "Far Away")
+            );
+        } else {
+            assert!(v.sentence.unwrap().contains("switched off"));
+        }
+    }
+}
+
+#[test]
+fn a_controllers_shoulders_go_a_day_at_a_time() {
+    let (mut h, e, _) = open(three(), super::super::DESIGN);
+    h.pad(MenuAction::Next, true);
+    h.pad(MenuAction::Next, false);
+    h.run(0.2);
+    assert_eq!(view(&e).selected, Some(id(AT - 26.0 * HOUR)));
+    h.pad(MenuAction::Previous, true);
+    h.pad(MenuAction::Previous, false);
+    h.run(0.2);
+    assert_eq!(view(&e).selected, Some(id(AT)));
+}
+
+#[test]
+fn an_upright_phone_shows_the_rows_and_the_actions() {
+    let (h, e, _) = open(three(), [360.0, 720.0]);
+    let v = view(&e);
+    assert!(e.state.borrow().compact);
+    assert_eq!(v.listed, 3);
+    for name in [
+        "Search",
+        "Filter.Rules",
+        "Filter.Quits",
+        "Results",
+        "Remove",
+    ] {
+        assert!(h.ui.actor(name).is_some(), "{name}");
+    }
+}
+
+/// The texts the screen shows in each of its states, for the
+/// pseudo-language's walk (`l10n_tests.rs`): a full list with a song
+/// gone and a found one, the More menu, Remove armed, a search matching
+/// nothing, an empty history.
+pub(crate) fn walk(env: &Env, harness: &dyn Fn() -> Harness) -> Vec<Vec<String>> {
+    let mut gone = ddi_play(AT - 3.0 * HOUR, 0.7);
+    gone.chart.song = "elsewhere".into();
+    gone.chart.digest = ddi_chart::ChartDigest(7);
+    let mut found = gone.clone();
+    found.time = AT - 4.0 * HOUR;
+    found.origin = Some(PlayOrigin {
+        source: "this-computer".into(),
+        item: "item".into(),
+        revision: None,
+        song: 0,
+        title: "Far Away".into(),
+        artist: "Them".into(),
+        chart: OriginChart {
+            name: String::new(),
+            style: "dance-single".into(),
+            difficulty: Default::default(),
+            meter: 5,
+        },
+        reach: None,
+    });
+    let mut auto = ddi_play(AT - HOUR, 1.0);
+    auto.autoplay = true;
+    let full = || {
+        plays_of(vec![
+            ddi_play(AT - 26.0 * HOUR, 0.80),
+            ddi_play(AT - 2.0 * HOUR, 0.95),
+            ddi_play(AT, 0.90),
+            auto.clone(),
+            gone.clone(),
+            found.clone(),
+        ])
+    };
+    let mut out = Vec::new();
+    for (plays, found_as) in [
+        (full(), Some(Found::Ready)),
+        (full(), Some(Found::SourceOff)),
+        (full(), Some(Found::NotInstalled)),
+        (plays_of(Vec::new()), None),
+    ] {
+        env.state.borrow_mut().history_filters = Filters::default();
+        let mut source = HistorySource::new(plays, Rc::new(library), Rc::new(|_, _| true));
+        source.found = Rc::new(move |_| found_as.clone());
+        source.source_name = Rc::new(|_| "This computer".into());
+        let mut h = harness();
+        h.push(HistoryScreen::new(env.clone(), source));
+        h.run(0.5);
+        out.push(h.texts());
+        // Each row chosen in turn: its actions and its sentence.
+        for _ in 0..6 {
+            h.key("ArrowDown", "ArrowDown");
+            h.run(0.2);
+            out.push(h.texts());
+        }
+        if h.ui.actor("Remove").is_some() {
+            h.tap(crate::PointerKind::Mouse, "Remove");
+            h.run(0.2);
+            out.push(h.texts());
+        }
+        h.pad(MenuAction::More, true);
+        h.pad(MenuAction::More, false);
+        h.run(0.3);
+        out.push(h.texts());
+        h.key("Escape", "Escape");
+        h.run(0.3);
+        h.tap(crate::PointerKind::Mouse, "Filter.Bests");
+        h.tap(crate::PointerKind::Mouse, "Filter.Rules");
+        h.tap(crate::PointerKind::Mouse, "Filter.Quits");
+        h.run(0.3);
+        out.push(h.texts());
+    }
+    // Nothing matching the switches (the search's text is the
+    // player's, shown as typed).
+    env.state.borrow_mut().history_filters = Filters {
+        hide_quits: true,
+        ..Filters::default()
+    };
+    let mut h = harness();
+    h.push(HistoryScreen::new(
+        env.clone(),
+        HistorySource::new(plays_of(vec![auto]), Rc::new(library), Rc::new(|_, _| true)),
+    ));
+    h.run(0.5);
+    out.push(h.texts());
+    env.state.borrow_mut().history_filters = Filters::default();
+    out
+}

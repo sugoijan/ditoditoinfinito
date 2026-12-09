@@ -75,6 +75,7 @@ pub mod failures;
 #[cfg(not(target_arch = "wasm32"))]
 pub mod find_songs;
 pub mod folders_offer;
+pub mod history;
 pub mod import_report;
 #[cfg(test)]
 mod l10n_tests;
@@ -316,6 +317,12 @@ pub struct ThemeState {
     /// and the chosen row's id.
     pub plays: Vec<String>,
     pub plays_selected: Option<String>,
+    /// The play history screen, while it is shown
+    /// ([`history::HistoryView`]).
+    pub history: Option<history::HistoryView>,
+    /// The play history screen's search and switches, kept for the
+    /// session (never in the settings).
+    pub history_filters: crate::state::history::list::Filters,
     /// The chart editor, while it is up.
     pub editor: Option<editor::EditorView>,
     /// The start prompt, while it is up.

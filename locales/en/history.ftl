@@ -1,0 +1,109 @@
+## The play history screen (song select's More → Play history, and the
+## start menu's Play history): every kept play of every song, newest
+## first, a heading a day; the chosen play's actions under the list.
+
+# The screen's name, in the header beside the game's name, in small
+# capitals as every screen's.
+history-title = PLAY HISTORY
+
+# The search field's hint, inside it while it is empty: searches the
+# songs' titles and artists. About 24 letters.
+history-search = Search songs
+
+# A switch over the list: only the plays judged under the rules each
+# chart is played by now (Settings' rules). A pill about 20 letters wide.
+history-filter-rules = These rules only
+    .advanced = This ruleset only
+
+# A switch over the list: only each chart's best play under each rules.
+history-filter-bests = Bests only
+
+# A switch over the list: no play the player quit and no play the game
+# played by itself.
+history-filter-quits = Hide quits and autoplay
+
+# A day's heading, at its right: how many plays of the day are listed.
+# Variables:
+#   $count (Number) - how many
+history-day-plays = { $count ->
+    [one] One play
+   *[other] { $count } plays
+}
+
+# A row's title where the song is not in the library any more and
+# nothing says what it was.
+history-song-gone = A song no longer in your library
+
+# A row's tag for a play whose song a song source found: which source.
+# Variables:
+#   $source (String) - the source's name ("This computer", a plugin's own name)
+history-found-by = Found by { $source }
+
+# A row's tag for a play judged again under rules other than those it
+# was played by.
+history-rejudged = judged again
+
+# A row's tag for a play the game played by itself: as the results mark
+# it (never translated, as REPLAY and ASSIST).
+history-autoplay = AUTOPLAY
+
+# A row's tag for a chart's best play under its rules.
+history-best = ★ best
+
+# The chosen play's actions, buttons under the list sized to their words.
+# Opens the play's results screen.
+history-results = Results
+
+# Watches the play's replay.
+history-watch = Watch replay
+
+# Opens song select on the play's song and chart.
+history-go-to-song = Go to the song
+
+# Fetches the play's song again from the source that found it, then
+# lists it to play (desktop's song sources).
+history-play = Play
+
+# Forgets the play (pressed twice: the second time it reads as below).
+history-remove = Remove
+
+# The same button once pressed: pressing it again removes the play.
+history-remove-confirm = Sure? Remove
+
+# In the list's place when no play is kept at all.
+history-empty = No play is kept yet. Every song you play shows here, newest first.
+
+# In the list's place when the search and the switches leave no play.
+history-none-match = No play matches the search and the switches above.
+
+# Under the list, for a chosen play whose song is not in the library any
+# more: why it offers only Remove.
+history-gone = This song is not in your library any more, so its results and replay cannot open.
+
+# Under the list, for a chosen play found by a song source that is
+# switched off now.
+# Variables:
+#   $source (String) - the source's name
+history-source-off = { $source } is switched off. Switch it on in Settings → Songs to play this song again.
+
+# Under the list, for a chosen play found by a plugin that is not
+# installed any more.
+# Variables:
+#   $source (String) - the plugin's name, or its id where nothing else is known
+history-not-installed = { $source } is not installed any more, so this song cannot be fetched again.
+
+# The footer's hints, a word or two each.
+# Moves through the plays.
+history-hint-move = Move
+
+# Chooses the play under the focus: its actions under the list.
+history-hint-choose = Choose
+
+# Starts typing a search.
+history-hint-search = Search
+
+# A controller's shoulders: a day at a time.
+history-hint-day = Day
+
+# The More menu's title (a controller's West, a phone's More button).
+history-more-title = Play history

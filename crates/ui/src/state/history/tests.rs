@@ -44,13 +44,13 @@ const SM: &str = "#TITLE:History;#OFFSET:0;#BPMS:0=120;
 ;
 ";
 
-pub(super) fn song() -> Song {
+pub(crate) fn song() -> Song {
     parse_simfile(SM, "sm").unwrap()
 }
 
 /// A play of chart `index` pressed `bias` seconds late (none: no presses):
 /// its log and what it comes to.
-pub(super) fn play(
+pub(crate) fn play(
     song: &Song,
     index: usize,
     rules: &RulesetKey,
@@ -400,7 +400,7 @@ fn a_chart_is_found_by_its_content() {
     assert!(rework(&entry, &changed, &Ask::default()).is_err());
 }
 
-pub(super) fn summary(rules: &RulesetKey, time: f64, score: f64, lamp: Lamp) -> PlaySummary {
+pub(crate) fn summary(rules: &RulesetKey, time: f64, score: f64, lamp: Lamp) -> PlaySummary {
     let song = song();
     let (_, results) = play(&song, 0, rules, Some(0.0));
     let mut worked = Worked::from_results(&results);
@@ -1411,7 +1411,7 @@ fn an_unreadable_snapshot_falls_back_to_how_the_play_was_drawn() {
     assert!(check.matches, "{check:?}");
 }
 
-pub(super) fn ddi_key() -> RulesetKey {
+pub(crate) fn ddi_key() -> RulesetKey {
     presets::ddi().key()
 }
 

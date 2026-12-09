@@ -21,7 +21,7 @@ mod plays;
 mod replay;
 mod reworker;
 #[cfg(test)]
-mod tests;
+pub(crate) mod tests;
 pub mod timing;
 
 use std::collections::{BTreeMap, HashMap, HashSet};

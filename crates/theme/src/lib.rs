@@ -398,6 +398,8 @@ const ROW_LEVEL: [f32; 2] = [14.0, 18.0];
 const ROW_LEVEL_W: f32 = 40.0;
 const ROW_LEVEL_COMPACT: [f32; 2] = [10.0, 15.0];
 const ROW_LEVEL_COMPACT_W: f32 = 34.0;
+/// The room a play history row gives its grade, score and lamp.
+const HISTORY_RIGHT: f32 = 150.0;
 /// Between the level and the grade's column; the grade's column.
 const ROW_GAP: f32 = 8.0;
 const ROW_GRADE_W: f32 = 44.0;
@@ -742,6 +744,64 @@ impl Infinito {
         let middle = frame("Middle", vec![chevron, cover, heart, title]);
         let right = frame("Right", vec![count]);
         inset(frame("", vec![p, line, middle, right]))
+    }
+
+    /// A kept play on the play history screen (round HS): the compact
+    /// song row (its banner, the song's title, a line under it with the
+    /// play's time, chart and marks), with the play's grade and score at
+    /// the right and its lamp in its color under them.
+    fn history_row(&self, spec: &Spec) -> Actor {
+        let mut r = self.song_row(spec, true);
+        let [w, h] = [spec.size[0] - 2.0 * ROW_INSET, spec.size[1]];
+        let row = h - 2.0;
+        let right_w = HISTORY_RIGHT;
+        if let Kind::Frame(outer) = &mut r.kind
+            && let Some(inner) = outer.first_mut()
+            && let Kind::Frame(c) = &mut inner.kind
+        {
+            c.retain(|a| a.name != "Right");
+            for a in c.iter_mut() {
+                if a.name == "Title" || a.name == "Subtitle" {
+                    // From the banner's end to the score's room.
+                    max_width(a, w - 112.0 - right_w - 8.0);
+                }
+            }
+            let mut grade = at_right(self.num("Grade", "", 14.0, "Text"), w - 12.0, row * 0.36);
+            max_width(&mut grade, 48.0);
+            let mut score = at_right(self.num("Score", "", 14.0, "Text"), w - 66.0, row * 0.36);
+            max_width(&mut score, right_w - 60.0);
+            let mut lamp = at_right(
+                tracked(self.text("Lamp", "", 10.0, 700, "Gold"), 80),
+                w - 12.0,
+                row * 0.72,
+            );
+            max_width(&mut lamp, right_w);
+            self.lamp_commands_text(&mut lamp);
+            c.push(frame("Right", vec![score, grade, lamp]));
+        }
+        r
+    }
+
+    /// A day's heading on the play history screen: the day, quiet and
+    /// tracked, over a line, and how many of its plays are listed at the
+    /// right.
+    fn history_header(&self, spec: &Spec) -> Actor {
+        let [w, h] = [spec.size[0] - 2.0 * ROW_INSET, spec.size[1]];
+        let title = at_left(
+            tracked(self.text("Title", "", 12.0, 700, "Muted"), 100),
+            4.0,
+            h / 2.0 + 3.0,
+        );
+        let count = at_right(
+            self.text("Count", "", 12.0, 400, "Faint"),
+            w - 4.0,
+            h / 2.0 + 3.0,
+        );
+        let line = plate("Line", [0.0, h - 2.0], [w, 1.0], self.c("HeaderLine"));
+        inset(frame(
+            "",
+            vec![line, title, count, at(extent(spec.size), w / 2.0, h / 2.0)],
+        ))
     }
 
     fn style_tab(&self, spec: &Spec) -> Actor {
@@ -1380,6 +1440,8 @@ impl Look for Infinito {
                 r
             }
             "List.Header" => self.song_header(&Spec::new([w, h.min(55.0)], ""), true),
+            "History.Row" => self.history_row(spec),
+            "History.Header" => self.history_header(spec),
             // The import report's lines: text alone, no banner box.
             "Report.Row" => {
                 let mut t = at_left(

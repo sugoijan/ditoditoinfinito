@@ -7,7 +7,7 @@
 //!
 //! Walked: the start menu, song select, the start prompt at each step
 //! but a card (whose lines are its caller's), the results,
-//! Options' rows and confirmations, the credits, calibration's menu, the
+//! Options' rows and confirmations, the play history, the credits, calibration's menu, the
 //! folders offer, the import and manage dialogs, the number forms, the
 //! announcer studio and its scenes' frame, the chart editor with its
 //! menus and dialogs, on both shells' wording and in both layouts.
@@ -3100,6 +3100,9 @@ fn walk() -> BTreeSet<String> {
         online_walk(&env, &harness, &mut found);
         audience_walk(&env, &harness, &mut found);
         find_walk(&env, &harness, &mut found);
+        for texts in super::history::tests::walk(&env, &harness) {
+            checked(texts, &mut found);
+        }
         // The prompt's steps, as the shells hand them in: the loading
         // screen's own word is an identifier, never shown; an error's
         // explanation is still the loader's.

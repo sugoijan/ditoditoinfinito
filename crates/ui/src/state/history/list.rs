@@ -140,6 +140,9 @@ pub struct Row {
     pub origin: Option<(PlayOrigin, Option<Found>)>,
     /// Song select's song and chart for Go to the song.
     pub song: Option<(String, usize)>,
+    /// The song's pack, as song select groups it (`None`: the bundled
+    /// songs): where Go to the song opens the list.
+    pub pack: Option<String>,
     pub actions: Actions,
 }
 
@@ -293,6 +296,16 @@ impl PlayList {
         self.plays.get(i).map(|p| p.id.as_str())
     }
 
+    /// Forgets the play `id` (removed by the player: the list goes on
+    /// without it until the history is read again); whether it was here.
+    pub fn remove(&mut self, id: &str) -> bool {
+        let Some(i) = self.position(id) else {
+            return false;
+        };
+        self.plays.remove(i);
+        true
+    }
+
     /// The place of the play `id`, if kept.
     pub fn position(&self, id: &str) -> Option<usize> {
         self.plays.iter().position(|p| p.id == id)
@@ -416,6 +429,7 @@ impl PlayList {
             best: p.best,
             pending: p.pending,
             song: song.zip(chart).map(|(s, c)| (s.entry.id.clone(), c.index)),
+            pack: song.and_then(|s| s.entry.pack.clone()),
             actions: Actions {
                 results: known,
                 watch: known,
