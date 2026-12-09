@@ -5221,13 +5221,16 @@ fn the_rooms_screens_draw_as_pinned() {
 /// sends it (`options_battle::policy`). Round SR moved "standings" (a first
 /// stage's, so no moves): the names further right, after the room a later
 /// stage's lines take for their move in the match (a triangle up or down
-/// and the places moved, or a dash).
+/// and the places moved, or a dash). Round DA moved the same four as
+/// round PX-K did: Joining during a match's card fitted as the room's
+/// other pictures are, and Timing difficulty's life gauge outlined by its
+/// sprite's own outline rather than four bars.
 const PINNED: [(&str, u64); 11] = [
     ("select", 5436321311824790697),
-    ("settings", 2178639500305112366),
-    ("roster", 14750798556985566143),
-    ("add", 7109770894341984513),
-    ("add-level", 12766335762655198597),
+    ("settings", 14287850859484666722),
+    ("roster", 5447414387907351483),
+    ("add", 13698777095557335889),
+    ("add-level", 8998019191481041241),
     ("players", 7171847764628328067),
     ("standings", 12058842794926005798),
     ("online-select", 11709184829505241454),
