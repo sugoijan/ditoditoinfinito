@@ -13,7 +13,7 @@ use ddi_l10n::msg::options as m;
 
 use super::Env;
 use super::frame;
-use super::options_cards_art::{alpha, arrow, bar, cross, piece};
+use super::options_cards_art::{alpha, arrow, bar, piece};
 use crate::look::call;
 use crate::screen::Cx;
 
@@ -90,62 +90,6 @@ pub fn windows(env: &Env, [w, h]: [f32; 2], win: &Windows, widest: f64, loss: Op
     frame("Windows", c)
 }
 
-/// A lane's glyph of `layout` (its receptor's shape), `s` across at `at`.
-fn glyph(layout: &ddi_chart::Layout, lane: usize, s: f32, at: [f32; 2], color: [f32; 4], cx: &mut Cx) -> Actor {
-    let texture = cx.texture(crate::touch_controls::glyphs::SOURCE, 256.0);
-    let mut a = match crate::touch_controls::glyph(layout, lane) {
-        Some(g) => super::prompt_controls::glyph_sprite(g, texture, s, color),
-        None => piece("", [s * 0.7, s * 0.7], [0.0, 0.0], color, s * 0.35),
-    };
-    call(&mut a, "xy", &at);
-    a
-}
-
-/// A hold of `s` across from `top` to `bottom` at `x`: its head an arrow,
-/// its body down to its end.
-fn hold_at(env: &Env, name: &str, s: f32, x: f32, top: f32, bottom: f32, cx: &mut Cx) -> Vec<Actor> {
-    let layout = ddi_chart::Layout::dance_single();
-    vec![
-        piece(&format!("{name}.Body"), [s * 0.55, bottom - top], [x, (top + bottom) / 2.0], alpha(env.color("Accent"), 0.45), s * 0.2),
-        glyph(&layout, 1, s, [x, top], env.color("Accent"), cx),
-    ]
-}
-
-/// Holds: by game (Pump's ticked beside dance's), dance (one judgment at
-/// its end), ticked (a judgment at each tick while held).
-pub fn holds(env: &Env, [w, h]: [f32; 2], kind: usize, cx: &mut Cx) -> Actor {
-    let s = (h * 0.22).min(w * 0.14);
-    let (top, bottom) = (-h * 0.34, h * 0.36);
-    let mut c = Vec::new();
-    let good = env.color("Graph.Line");
-    let ticked = |c: &mut Vec<Actor>, x: f32| {
-        for t in 0..4 {
-            let y = top + s * 0.7 + t as f32 * (bottom - top - s * 0.7) / 3.5;
-            c.push(piece(&format!("Tick{x}.{t}"), [s * 0.36, s * 0.36], [x + s * 0.75, y], good, s * 0.18));
-        }
-    };
-    let ended = |c: &mut Vec<Actor>, x: f32| {
-        c.push(piece(&format!("End{x}"), [s * 0.5, s * 0.5], [x + s * 0.8, bottom], good, s * 0.25));
-    };
-    match kind {
-        0 => {
-            c.extend(hold_at(env, "Pump", s, -w * 0.22, top, bottom, cx));
-            ticked(&mut c, -w * 0.22);
-            c.extend(hold_at(env, "Dance", s, w * 0.18, top, bottom, cx));
-            ended(&mut c, w * 0.18);
-        }
-        1 => {
-            c.extend(hold_at(env, "Dance", s, 0.0, top, bottom, cx));
-            ended(&mut c, 0.0);
-        }
-        _ => {
-            c.extend(hold_at(env, "Ticked", s, 0.0, top, bottom, cx));
-            ticked(&mut c, 0.0);
-        }
-    }
-    frame("Holds", c)
-}
-
 /// Life: a bar, or a battery of lives (one gone).
 pub fn life(env: &Env, [w, h]: [f32; 2], battery: bool) -> Actor {
     if battery {
@@ -184,54 +128,6 @@ fn lives_lost(env: &Env, [w, h]: [f32; 2], n: usize, lost: usize) -> Actor {
         }
     }
     frame("Lives", c)
-}
-
-/// The song's line and where an empty life leaves it, by Fail's value:
-/// at once the song ends there; delayed, it plays on, failed; at the end,
-/// the life filled again and the play passes; off, never failed. A room's
-/// When life runs out draws Play on as delayed and Out as at once.
-pub fn fail(env: &Env, [w, h]: [f32; 2], kind: usize) -> Actor {
-    let (x0, x1) = (-w * 0.42, w * 0.42);
-    let at = x0 + (x1 - x0) * 0.42;
-    let y = h * 0.12;
-    let thick = (h * 0.06).max(3.0);
-    let accent = env.color("Accent");
-    let danger = env.color("Danger");
-    let mut c = Vec::new();
-    // The life above the line: emptying to its point.
-    let lh = h * 0.3;
-    let ly = -h * 0.22;
-    let life = alpha(env.color("Graph.Line"), 0.8);
-    c.push(bar("LifeDown", [x0, ly - lh / 2.0], [at, ly + lh / 2.0], thick * 0.6, life));
-    c.push(piece("Empty", [thick * 1.4, thick * 1.4], [at, ly + lh / 2.0], danger, thick * 0.7));
-    match kind {
-        // At once: the song stops there.
-        0 => {
-            c.push(bar("Played", [x0, y], [at, y], thick, accent));
-            c.push(bar("Rest", [at, y], [x1, y], thick * 0.4, alpha(env.color("Line2"), 0.6)));
-            let (a, b) = ([at - thick * 1.6, y - thick * 1.6], [at + thick * 1.6, y + thick * 1.6]);
-            c.extend(cross("Stop", a, b, thick * 0.7, danger));
-        }
-        // Delayed: failed there, played on to the end.
-        1 => {
-            c.push(bar("Played", [x0, y], [at, y], thick, accent));
-            c.push(bar("Failed", [at, y], [x1, y], thick, alpha(danger, 0.8)));
-            c.push(piece("Mark", [thick * 0.8, thick * 3.0], [at, y], danger, 0.0));
-            c.push(piece("End", [thick * 0.8, thick * 3.0], [x1, y], env.color("Text"), 0.0));
-        }
-        // At the end: filled again, so passed at the end.
-        2 => {
-            c.push(bar("LifeUp", [at, ly + lh / 2.0], [x1, ly - lh * 0.2], thick * 0.6, life));
-            c.push(bar("Played", [x0, y], [x1, y], thick, accent));
-            c.push(piece("Check", [thick * 2.4, thick * 2.4], [x1, y], env.color("Graph.Line"), thick * 1.2));
-        }
-        // Off: never failed.
-        _ => {
-            c.push(bar("Played", [x0, y], [x1, y], thick, accent));
-            c.push(piece("End", [thick * 0.8, thick * 3.0], [x1, y], env.color("Text"), 0.0));
-        }
-    }
-    frame("Fail", c)
 }
 
 /// Score display: the number as the play shows it, the score's points or

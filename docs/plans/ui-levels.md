@@ -4359,7 +4359,8 @@ Their drawings went: Attacks' On/Off drawing
 Attacks at once dials' drawings (`options_dials`' `shocks`, `at_once`),
 Opponents' fields' picture (`options_pictures`' `opponents`) and Room
 songs ahead's dots (`options_explained_art::ahead`). When life runs out
-no longer borrows Fail's diagram (`art::fail`, still Fail's), nor
+no longer borrows Fail's diagram (`art::fail`, removed in round DA
+once Fail's tiles were plays, round PN), nor
 Twitch chat in rooms the chat's drawing (`art::chat`, still This room's
 "Show my Twitch chat", `rule.twitch_chat`).
 

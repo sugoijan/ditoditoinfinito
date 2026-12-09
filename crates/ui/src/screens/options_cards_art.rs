@@ -272,22 +272,6 @@ pub(super) fn arrow_profile(length: f32, thick: f32) -> Vec<ddi_actor::curve::Pi
     out
 }
 
-/// A cross from corner `a` to corner `b`, `thick` (its bars `{name}0`
-/// and `{name}1`): a thing refused or stopped.
-pub(super) fn cross(
-    name: &str,
-    a: [f32; 2],
-    b: [f32; 2],
-    thick: f32,
-    color: [f32; 4],
-) -> [Actor; 2] {
-    let (c, d) = ([a[0], b[1]], [b[0], a[1]]);
-    [
-        bar(&format!("{name}0"), a, b, thick, color),
-        bar(&format!("{name}1"), c, d, thick, color),
-    ]
-}
-
 /// A color at `a` of its alpha.
 pub(super) use crate::look::with_alpha as alpha;
 
