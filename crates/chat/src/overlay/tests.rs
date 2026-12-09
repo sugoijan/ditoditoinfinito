@@ -815,3 +815,110 @@ fn an_emotes_place_keeps_its_images_shape() {
         assert_eq!(seen.len(), aspects.len(), "{}", look.name);
     }
 }
+
+/// Round BT2: an item in flight when the area changes size (a window
+/// resized, a phone turned) keeps its style's way for every style: each
+/// frame's step along its way the same as before the change, never
+/// back; across its way inside the new area from the change on (where
+/// it was placed outside it, moved in at the change, along its way not
+/// at all); and gone only once past its style's far edge of the new
+/// area, never while it still shows.
+#[test]
+fn items_in_flight_keep_their_way_across_a_resize() {
+    type Seen = ([f32; 2], [f32; 2], Option<[f32; 2]>);
+    const FPS: f64 = 60.0;
+    const CHANGE: u32 = 150;
+    let changes: [([f32; 2], [f32; 2]); 6] = [
+        ([1280.0, 720.0], [1920.0, 1080.0]),
+        ([1920.0, 1080.0], [1280.0, 720.0]),
+        ([390.0, 844.0], [844.0, 390.0]),
+        ([844.0, 390.0], [390.0, 844.0]),
+        ([1280.0, 720.0], [640.0, 720.0]),
+        ([1280.0, 720.0], [1280.0, 360.0]),
+    ];
+    for look in LOOKS {
+        for style in Style::ALL {
+            for (before, after) in changes {
+                let at = |f: u32| if f < CHANGE { before } else { after };
+                let what = format!("{} {style:?} {before:?} to {after:?}", look.name);
+                let mut o = Overlay::new(rules(look), options(style, false), EmoteSets::default());
+                // Each item's last place, size and step.
+                let mut last: HashMap<u64, Seen> = HashMap::new();
+                let mut checked = 0;
+                for f in 0..1500u32 {
+                    let now = f64::from(f) / FPS;
+                    if f < 2 * CHANGE && f % 5 == 0 {
+                        let n = f / 5;
+                        let e = if n % 3 == 0 {
+                            emotes(n, n % 20, &["1", "2", "3"][..(n % 3 + 1) as usize])
+                        } else {
+                            say(n, n % 20, &"b".repeat([3, 40, 12, 90][(n % 4) as usize]))
+                        };
+                        o.receive(&e, now, true);
+                    }
+                    let size = at(f);
+                    o.advance(now, &Area::new(size, LINE), &ready, &mut measure);
+                    let mut now_seen = HashMap::new();
+                    for d in o.drawn(now) {
+                        let place = [d.x, d.y];
+                        let wh = [d.width * d.scale, d.height * d.scale];
+                        let (way, across) = if style.vertical() { (1, 0) } else { (0, 1) };
+                        let step = last.get(&d.id).map(|(p, _, s)| {
+                            let s_now = [place[0] - p[0], place[1] - p[1]];
+                            // Along its way: its style's direction, the
+                            // same step as before (no jump, never back).
+                            let forward = if style.mirrored() == style.vertical() {
+                                s_now[way] < 0.0
+                            } else {
+                                s_now[way] > 0.0
+                            };
+                            assert!(forward, "{what}: {} stepped {s_now:?} at {f}", d.id);
+                            if let Some(s) = s {
+                                assert!(
+                                    (s_now[way] - s[way]).abs() < 1e-2,
+                                    "{what}: {} stepped {s_now:?} after {s:?} at {f}",
+                                    d.id
+                                );
+                            }
+                            // Across it: still, but at the change.
+                            if f != CHANGE {
+                                assert!(s_now[across].abs() < 1e-3, "{what}: {} moved across at {f}", d.id);
+                            }
+                            s_now
+                        });
+                        // Across its way, inside the area from the change on.
+                        if f >= CHANGE {
+                            let (lo, hi) = (place[across], place[across] + wh[across]);
+                            assert!(
+                                lo >= -1e-3 && hi <= size[across] + 1e-3 || wh[across] > size[across],
+                                "{what}: {} across at {lo}..{hi} of {} at {f}",
+                                d.id,
+                                size[across]
+                            );
+                            checked += 1;
+                        }
+                        now_seen.insert(d.id, (place, wh, step));
+                    }
+                    // Gone: past its far edge of the area now, where its
+                    // step would have taken it.
+                    for (id, (p, wh, s)) in &last {
+                        if now_seen.contains_key(id) {
+                            continue;
+                        }
+                        let s = s.unwrap_or([0.0; 2]);
+                        let [x, y] = [p[0] + s[0], p[1] + s[1]];
+                        let past = match style {
+                            Style::Across => x + wh[0] <= 0.01,
+                            Style::AcrossFromLeft => x >= size[0] - 0.01,
+                            Style::Falling => y >= size[1] - 0.01,
+                            Style::Rising => y + wh[1] <= 0.01,
+                        };
+                        assert!(past, "{what}: {id} gone at [{x}, {y}] {wh:?} in {size:?} at {f}");
+                    }
+                    last = now_seen;
+                }
+                assert!(checked > 1000, "{what}: {checked}");
+            }
+        }
+    }
+}

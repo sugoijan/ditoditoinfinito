@@ -23,6 +23,11 @@
 //!   Falling's mirror images, exactly: an item placed where the other
 //!   would place it, reflected over the middle of the screen, so that it
 //!   moves the other way under every same budget, filter and clock.
+//! - The area resized (round BT2): what is in flight goes on its way,
+//!   never back, takes the same share of the new room across it and
+//!   leaves by its style's edge of the new area (`Overlay::resized`);
+//!   a mirror cannot stay the exact mirror of an item there without a
+//!   jump, so each keeps its own way.
 //! - Reduced motion: nothing travels; items take free places anywhere on
 //!   the screen, fade in, stay and fade out.
 //!
@@ -421,6 +426,9 @@ pub struct Overlay {
     admitted: VecDeque<f64>,
     chatters: HashMap<String, f64>,
     stats: Stats,
+    /// The area of the last [`Overlay::advance`]: a change moves what is
+    /// in flight into the new one ([`Overlay::resized`]).
+    area: Option<Area>,
 }
 
 impl Overlay {
@@ -436,6 +444,7 @@ impl Overlay {
             admitted: VecDeque::new(),
             chatters: HashMap::new(),
             stats: Stats::default(),
+            area: None,
         }
     }
 
@@ -650,6 +659,11 @@ impl Overlay {
         measure: &mut dyn FnMut(&str) -> f32,
     ) {
         self.counted = None;
+        if let Some(old) = self.area.replace(area.clone())
+            && old != *area
+        {
+            self.resized(&old, area);
+        }
         self.shown.retain(|s| s.ends > now);
         let look = self.rules.look;
         let waiting = std::mem::take(&mut self.waiting);
@@ -712,6 +726,52 @@ impl Overlay {
         // Those split now come in after the others waiting.
         later.sort_by(|a, b| a.due.total_cmp(&b.due).then(a.id.cmp(&b.id)));
         self.waiting = later;
+    }
+
+    /// The area changed from `old` to `new` (a window resized, a phone
+    /// turned): each moving item goes on its way as it was, never a step
+    /// back nor a jump along it, and leaves by its style's edge of the
+    /// new area (its end moved where that edge moved: Across from the
+    /// left's and Falling's far edges); across its way it takes the same
+    /// share of the new room as it had of the old, so that it stays on
+    /// screen (one move, at the change; Across and its mirror, Falling
+    /// and its, alike). Still items stay where they are.
+    fn resized(&mut self, old: &Area, new: &Area) {
+        let (m_old, m_new) = (old.line * 0.25, new.line * 0.25);
+        for s in &mut self.shown {
+            if s.motion == Motion::Still {
+                continue;
+            }
+            let [w, h] = s.box_size();
+            let (c, beside, room_old, room_new) = if s.motion.sideways() {
+                (1, h, old.size[1], new.size[1])
+            } else {
+                (0, w, old.size[0], new.size[0])
+            };
+            if room_old != room_new || m_old != m_new {
+                let span_old = room_old - 2.0 * m_old - beside;
+                let span_new = room_new - 2.0 * m_new - beside;
+                let share = if span_old > 0.0 {
+                    ((s.at[c] - m_old) / span_old).clamp(0.0, 1.0)
+                } else {
+                    0.5
+                };
+                s.at[c] = m_new + if span_new >= 0.0 { share * span_new } else { 0.5 * span_new };
+            }
+            // Where its far edge moved, when it passes it now.
+            let exit = match s.motion {
+                Motion::AcrossFromLeft if old.size[0] != new.size[0] => {
+                    Some((new.size[0] - s.at[0]) / s.velocity[0])
+                }
+                Motion::Falling if old.size[1] != new.size[1] => {
+                    Some((new.size[1] - s.at[1]) / s.velocity[1])
+                }
+                _ => None,
+            };
+            if let Some(t) = exit.filter(|t| t.is_finite()) {
+                s.ends = s.born + f64::from(t);
+            }
+        }
     }
 
     /// Puts an item in a free place; whether there was one.
