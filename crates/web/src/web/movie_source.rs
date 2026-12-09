@@ -163,7 +163,11 @@ fn start_buffering(url: String, buffer: Rc<RefCell<RemoteBuffer>>) {
         let result = buffer_whole(&url, &buffer).await;
         let mut b = buffer.borrow_mut();
         if let Err(e) = result {
-            web_sys::console::warn_1(&format!("movie download: {e}").into());
+            ddi_log::warn!(
+                target: "ddi::video",
+                error = %ddi_session::said::js_error(&e),
+                "a shared song's movie was not downloaded"
+            );
             b.failed = Some(e);
         }
         b.done = true;

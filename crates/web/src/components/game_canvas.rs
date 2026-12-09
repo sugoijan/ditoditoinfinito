@@ -1229,7 +1229,13 @@ impl GameCanvas {
                 self.ghost = entry
                     .and_then(|e| ddi_ui::state::history::Replay::from_entry(&e))
                     .and_then(|r| ddi_ui::state::history::Ghost::of(&r, &song.song))
-                    .map_err(|e| web_sys::console::warn_1(&format!("ghost: {e}").into()))
+                    .map_err(|e| {
+                        ddi_log::debug!(
+                            target: "ddi::history",
+                            why = %ddi_session::said::refusal(&e),
+                            "no ghost for this play"
+                        );
+                    })
                     .ok();
                 false
             }
@@ -1266,8 +1272,9 @@ impl GameCanvas {
                     let pixels = u64::from(bitmap.width()) * u64::from(bitmap.height());
                     if self.stage_pixels + pixels > MAX_LAYER_PIXELS {
                         bitmap.close();
-                        web_sys::console::warn_1(
-                            &"back and mask images past the memory budget are not shown".into(),
+                        ddi_log::warn!(
+                            target: "ddi::play",
+                            "a work's back and mask images past the memory budget are not shown"
                         );
                         return false;
                     }
@@ -1338,7 +1345,11 @@ impl GameCanvas {
                 true
             }
             Msg::PromptSkins(Err(e)) => {
-                web_sys::console::warn_1(&e.into());
+                ddi_log::warn!(
+                    target: "ddi::skin",
+                    error = %ddi_session::said::js_error(&e),
+                    "the skins to choose from were not read"
+                );
                 false
             }
             Msg::VideoTick => {
@@ -1515,7 +1526,11 @@ impl GameCanvas {
                     }
                     Ok(_) => {}
                     // Decoded again at Start, which says what went wrong.
-                    Err(e) => web_sys::console::warn_1(&e.into()),
+                    Err(e) => ddi_log::debug!(
+                        target: "ddi::play",
+                        error = %ddi_session::said::js_error(&e),
+                        "the music was not decoded ahead: again at Start"
+                    ),
                 }
                 self.resume_start(ctx);
                 true
@@ -3168,7 +3183,11 @@ impl GameCanvas {
                 self.prompt = Some(e);
                 self.raf = Some(frames);
             }
-            Err(e) => web_sys::console::warn_1(&format!("start prompt: {e}").into()),
+            Err(e) => ddi_log::error!(
+                target: "ddi::play",
+                error = %ddi_session::said::js_error(&e),
+                "the start prompt was not made"
+            ),
         }
     }
 
@@ -3741,7 +3760,11 @@ impl GameCanvas {
                 self.results = Some(e);
             }
             Err(e) => {
-                web_sys::console::warn_1(&format!("results: {e}").into());
+                ddi_log::error!(
+                    target: "ddi::play",
+                    error = %ddi_session::said::js_error(&e),
+                    "the results were not made"
+                );
                 // A card on the prompt's screen instead (`sync_prompt`),
                 // nothing revealed on it: the line held for the grade's
                 // landing is said now (review 2).
@@ -4285,9 +4308,7 @@ fn load(ctx: &Context<GameCanvas>, id: String, chart: usize, settings: Settings)
                     if still_now {
                         let filled =
                             crate::stills::fill(&id, &mut crate::stills::Taker::default()).await;
-                        web_sys::console::info_1(
-                            &format!("song picture from its video: {filled:?}").into(),
-                        );
+                        ddi_log::debug!(target: "ddi::play", filled = ?filled, "the song's picture from its movie");
                         let crate::stills::Filled::Taken { blank: b } = filled else {
                             keep_song().await;
                             return Msg::BackgroundLoaded(BgImage::Still, None);
@@ -4300,7 +4321,13 @@ fn load(ctx: &Context<GameCanvas>, id: String, chart: usize, settings: Settings)
                             if blank.is_none() {
                                 blank = crate::stills::check_blank(&id, &blob)
                                     .await
-                                    .map_err(|e| web_sys::console::warn_1(&e.into()))
+                                    .map_err(|e| {
+                                        ddi_log::warn!(
+                                            target: "ddi::play",
+                                            error = %ddi_session::said::js_error(&e),
+                                            "the song's picture was not checked for blankness"
+                                        );
+                                    })
                                     .ok();
                             }
                             // The prompt's picture, blank or not (the play
@@ -4317,11 +4344,11 @@ fn load(ctx: &Context<GameCanvas>, id: String, chart: usize, settings: Settings)
                             }
                             crate::web::image::decode(&blob, MAX_BACKGROUND_SIDE)
                                 .await
-                                .map_err(|e| web_sys::console::warn_1(&e.into()))
+                                .map_err(|e| picture_failed("decoded", &e))
                                 .ok()
                         }
                         Err(e) => {
-                            web_sys::console::warn_1(&e.into());
+                            picture_failed("read", &e);
                             keep_song().await;
                             None
                         }
@@ -4344,8 +4371,10 @@ fn load(ctx: &Context<GameCanvas>, id: String, chart: usize, settings: Settings)
                     Msg::ScriptsLoaded(match r {
                         Ok(loaded) => loaded.map(Box::new),
                         Err(e) => {
-                            web_sys::console::warn_1(
-                                &format!("scripted backgrounds did not load: {e}").into(),
+                            ddi_log::warn!(
+                                target: "ddi::scripts",
+                                why = %ddi_noteskin::said::song_text(&e.to_string()),
+                                "the song's scripts did not load"
                             );
                             None
                         }
@@ -4400,7 +4429,13 @@ fn load(ctx: &Context<GameCanvas>, id: String, chart: usize, settings: Settings)
                             }
                         };
                         let content = content
-                            .map_err(|e| web_sys::console::warn_1(&e.into()))
+                            .map_err(|e| {
+                                ddi_log::warn!(
+                                    target: "ddi::play",
+                                    error = %ddi_session::said::js_error(&e),
+                                    "a work's layer was not loaded"
+                                );
+                            })
                             .ok();
                         Msg::StageContentLoaded(source, content)
                     });
@@ -4449,14 +4484,12 @@ fn load(ctx: &Context<GameCanvas>, id: String, chart: usize, settings: Settings)
                                 };
                                 crate::web::image::decode(&blob, side)
                                     .await
-                                    .map_err(|e| {
-                                        web_sys::console::warn_1(&e.into());
-                                    })
+                                    .map_err(|e| picture_failed("decoded", &e))
                                     .ok()
                             }
                             Ok(None) => None,
                             Err(e) => {
-                                web_sys::console::warn_1(&e.into());
+                                picture_failed("read", &e);
                                 None
                             }
                         };
@@ -4513,7 +4546,11 @@ fn load(ctx: &Context<GameCanvas>, id: String, chart: usize, settings: Settings)
                             Ok(Some(blob)) => vec![Msg::MovieLoaded(name, blob, format, probe)],
                             Ok(None) => Vec::new(),
                             Err(e) => {
-                                web_sys::console::warn_1(&e.into());
+                                ddi_log::warn!(
+                                    target: "ddi::video",
+                                    error = %ddi_session::said::js_error(&e),
+                                    "a movie was not read"
+                                );
                                 Vec::new()
                             }
                         }
@@ -4624,4 +4661,16 @@ fn story_song(source: &SongSource) -> String {
 /// The page's clock for the play's records in the log, milliseconds.
 fn story_now() -> f64 {
     crate::web::clock::PerformanceClock::now_ms()
+}
+
+/// A picture of the song's backgrounds (its own or a change's) that was
+/// not `what` (read, decoded): said by its error's name, never the file
+/// (`ddi_session::said`, round LG2).
+fn picture_failed(what: &'static str, e: &str) {
+    ddi_log::warn!(
+        target: "ddi::play",
+        what,
+        error = %ddi_session::said::js_error(e),
+        "a background picture was not used"
+    );
 }

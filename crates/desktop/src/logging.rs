@@ -329,47 +329,9 @@ pub fn relative(path: &Path) -> String {
     "(outside the game's folders)".to_string()
 }
 
-/// `text` (an error's words) with every web address in it cut to its
-/// host (`https://example.com/…`): a record never carries an address's
-/// path or query, where a share's id, a ticket or an invite can be
-/// (`docs/plans/logging.md`, "What a record carries").
-pub fn without_addresses(text: &str) -> String {
-    let mut out = String::with_capacity(text.len());
-    let mut rest = text;
-    while let Some(at) = ["http://", "https://", "ws://", "wss://"]
-        .iter()
-        .filter_map(|scheme| rest.find(scheme).map(|i| (i, scheme.len())))
-        .min()
-    {
-        let (start, scheme) = at;
-        out.push_str(&rest[..start + scheme]);
-        let address = &rest[start + scheme..];
-        let end = address
-            .find(|c: char| c.is_whitespace() || matches!(c, '"' | '\'' | ')' | '>' | ','))
-            .unwrap_or(address.len());
-        let host_end = address[..end].find(['/', '?', '#']).unwrap_or(end);
-        out.push_str(&address[..host_end]);
-        if host_end < end {
-            out.push_str("/…");
-        }
-        rest = &address[end..];
-    }
-    out.push_str(rest);
-    out
-}
-
-/// A share's failure ([`ddi_library::share::ShareError`]) as a record
-/// carries it: never the song's title nor a file's path it names, and
-/// the system's words without their addresses ([`without_addresses`]).
-pub fn share_said(e: &ddi_library::share::ShareError) -> String {
-    use ddi_library::share::ShareError;
-    match e.root() {
-        ShareError::NoChart(_) => "a song's chart could not be read".into(),
-        ShareError::BadPath(_) => "a path a share cannot keep".into(),
-        ShareError::Status { status, .. } => format!("HTTP {status}"),
-        other => without_addresses(&other.to_string()),
-    }
-}
+/// An error's words without their addresses, and a share's failure, as a
+/// record carries them: the shells' one wording (`ddi_session::said`).
+pub use ddi_session::said::{share_error as share_said, without_addresses};
 
 /// The game's folders and the home folder named in what the ring and the
 /// file keep (`ddi_log::redact`): `cache:`, `data:` and `config:` as

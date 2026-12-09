@@ -413,46 +413,8 @@ impl Http for ThreadHttp {
     }
 }
 
-/// An API request's path as a record carries it: its fixed words, every
-/// other part (a room's id, an invite, a sign-in's attempt) `*`, its
-/// query left out (`docs/plans/logging.md`, "What a record carries").
-pub(crate) fn path_shape(path: &str) -> String {
-    const WORDS: [&str; 22] = [
-        "api",
-        "attempts",
-        "audience",
-        "auth",
-        "bots",
-        "chat",
-        "emotes",
-        "grant",
-        "invite",
-        "invites",
-        "join",
-        "login",
-        "me",
-        "recheck",
-        "rooms",
-        "s",
-        "sockets",
-        "songs",
-        "subscribe",
-        "ticket",
-        "twitch",
-        "ws",
-    ];
-    let path = path.split(['?', '#']).next().unwrap_or_default();
-    path.split('/')
-        .map(|p| {
-            if p.is_empty() || WORDS.contains(&p) {
-                p
-            } else {
-                "*"
-            }
-        })
-        .collect::<Vec<_>>()
-        .join("/")
-}
+/// An API request's path as a record carries it (`ddi_session::said`).
+pub(crate) use ddi_session::said::api_path as path_shape;
 
 /// A socket's trouble said: the live chat's development script's on
 /// stderr with its prefix as before, a room's as a record (`ddi::online`).

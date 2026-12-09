@@ -308,7 +308,11 @@ async fn fetch(entry: ManifestEntry, load: u64) {
     let bytes = match music {
         Ok(b) => b,
         Err(e) => {
-            web_sys::console::warn_1(&format!("preview: {e}").into());
+            ddi_log::warn!(
+                target: "ddi::audio",
+                error = %ddi_session::said::js_error(&e),
+                "song select's preview music was not read"
+            );
             STATE.with(|s| s.borrow_mut().failed = Some((load, entry.clone())));
             return;
         }
@@ -352,7 +356,11 @@ async fn decode(decoder: crate::web::audio::AudioDecoder, f: Fetched) {
         // Given up because the player moved on: nothing to say.
         Err(_) if !current() => return,
         Err(e) => {
-            web_sys::console::warn_1(&format!("preview: {e}").into());
+            ddi_log::warn!(
+                target: "ddi::audio",
+                error = %ddi_session::said::js_error(&e),
+                "song select's preview music was not decoded"
+            );
             return;
         }
     };

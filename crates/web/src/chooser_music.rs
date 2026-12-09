@@ -19,7 +19,7 @@ enum MadeOnce<T> {
 }
 
 /// What `make` gives, kept in `state`: its making begun at the first call
-/// (`what` the console's warning says), `Some` once made (`Some(None)`:
+/// (`what` its warning record says), `Some` once made (`Some(None)`:
 /// none could be), `None` meanwhile.
 fn made_once<T: Clone + 'static, F: Future<Output = Result<T, String>> + 'static>(
     state: &'static std::thread::LocalKey<RefCell<MadeOnce<T>>>,
@@ -33,7 +33,12 @@ fn made_once<T: Clone + 'static, F: Future<Output = Result<T, String>> + 'static
             wasm_bindgen_futures::spawn_local(async move {
                 let made = make().await;
                 if let Err(e) = &made {
-                    web_sys::console::warn_1(&format!("{what}: {e}").into());
+                    ddi_log::warn!(
+                        target: "ddi::chooser_music",
+                        what,
+                        error = %ddi_session::said::js_error(e),
+                        "not made"
+                    );
                 }
                 state.with(|s| *s.borrow_mut() = MadeOnce::Made(made.ok()));
             });
@@ -100,14 +105,13 @@ async fn make() -> Result<ChooserMusic, String> {
         crate::editor::next_frame().await;
     }
     let made = excerpt.finish();
-    web_sys::console::info_1(
-        &format!(
-            "chooser music: {} from {from:.1} s, {} frames, made in {:.0} ms",
-            entry.id,
-            made.series.frames(),
-            now_ms() - started
-        )
-        .into(),
+    ddi_log::debug!(
+        target: "ddi::chooser_music",
+        song = %entry.id,
+        from_s = from,
+        frames = made.series.frames(),
+        took_ms = (now_ms() - started).round(),
+        "the choosers' music analyzed"
     );
     Ok(made)
 }

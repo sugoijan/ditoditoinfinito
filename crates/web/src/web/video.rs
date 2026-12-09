@@ -330,7 +330,7 @@ fn message(kind: &str, fields: &[(&str, JsValue)]) -> Object {
 
 fn post(worker: &Worker, msg: &Object) {
     if let Err(e) = worker.post_message(msg) {
-        web_sys::console::warn_1(&format!("video worker: {e:?}").into());
+        ddi_log::warn!(target: "ddi::video", error = %crate::logging::js(&e), "a message to the video worker was not sent");
     }
 }
 

@@ -86,7 +86,11 @@ impl PlayHost for Browser {
                 let scale = f64::from(ddi_session::stage::TEXT_SCALE);
                 match crate::web::image::text_bitmap(&text, size, "#ffffff", scale).await {
                     Ok((bitmap, (w, h))) => inbox.borrow_mut().push((text, Bitmap(bitmap), [w, h])),
-                    Err(e) => web_sys::console::warn_1(&e.into()),
+                    Err(e) => ddi_log::warn!(
+                        target: "ddi::scripts",
+                        error = %ddi_session::said::js_error(&e),
+                        "a script's text was not drawn"
+                    ),
                 }
             });
         }
@@ -100,7 +104,11 @@ impl PlayHost for Browser {
         match crate::web::text::CanvasRasterizer::new(self.gl) {
             Ok(r) => Some(Box::new(r)),
             Err(e) => {
-                web_sys::console::warn_1(&format!("lyrics: no text: {e}").into());
+                ddi_log::warn!(
+                    target: "ddi::screen",
+                    error = %ddi_session::said::js_error(&e),
+                    "the play's lyrics have no text"
+                );
                 None
             }
         }
@@ -141,6 +149,8 @@ pub(crate) struct GameLoop {
     script_sounds: std::collections::HashMap<String, ddi_platform::decode::DecodedAudio>,
     sound_buffers: std::collections::HashMap<String, web_sys::AudioBuffer>,
     sounds_played: usize,
+    /// The script sounds that would not play (said once).
+    sounds_failed: usize,
     /// Testing aid: each frame takes 40 ms longer while a movie is drawn.
     slow: bool,
     /// Driven by a test, or with the debug overlay asked for: the debug
@@ -239,6 +249,7 @@ impl GameLoop {
             script_sounds: Default::default(),
             sound_buffers: Default::default(),
             sounds_played: 0,
+            sounds_failed: 0,
             slow: false,
             automated: crate::web::automated(),
             debug_at: f64::NEG_INFINITY,
@@ -385,7 +396,12 @@ impl GameLoop {
                     Ok(b) => {
                         self.sound_buffers.insert(f.clone(), b);
                     }
-                    Err(e) => web_sys::console::warn_1(&format!("{f}: {e}").into()),
+                    // Never the song's file (round LG2).
+                    Err(e) => ddi_log::warn!(
+                        target: "ddi::scripts",
+                        error = %ddi_session::said::js_error(&e),
+                        "a script's sound was not made"
+                    ),
                 }
             }
             let Some(buffer) = self.sound_buffers.get(&f) else {
@@ -393,7 +409,17 @@ impl GameLoop {
             };
             match session.play_now(buffer) {
                 Ok(_) => self.sounds_played += 1,
-                Err(e) => web_sys::console::warn_1(&format!("{f}: {e}").into()),
+                // Said once a play: a script may ask for it often.
+                Err(e) => {
+                    if self.sounds_failed == 0 {
+                        ddi_log::warn!(
+                            target: "ddi::scripts",
+                            error = %ddi_session::said::js_error(&e),
+                            "a script's sound was not played"
+                        );
+                    }
+                    self.sounds_failed += 1;
+                }
             }
         }
     }
@@ -572,10 +598,9 @@ impl GameLoop {
         if let Some(failed) = session.take_fail_report() {
             self.on_event.emit(failed);
         }
-        // Each attack's commitment, to the console (M8b, development).
-        for line in session.take_battle_log() {
-            web_sys::console::debug_1(&line.into());
-        }
+        // Each attack's commitment: no longer on the console, its lines
+        // name the players (round LG2, as desktop's round DL).
+        drop(session.take_battle_log());
         // A stage's outcome, to the room as the play ends (before its
         // results ask the room how it went).
         if let Some(o) = session.take_stage_outcome() {

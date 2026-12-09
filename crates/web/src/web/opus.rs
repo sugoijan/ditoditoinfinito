@@ -219,9 +219,7 @@ pub(crate) async fn decode(
     let get = |k: &str| Reflect::get(&data, &JsValue::from_str(k)).unwrap_or(JsValue::UNDEFINED);
     let skipped = get("skipped").as_f64().unwrap_or(0.0);
     if skipped > 0.0 {
-        web_sys::console::warn_1(
-            &format!("audio decode: skipped {skipped} undecodable packets").into(),
-        );
+        ddi_log::warn!(target: "ddi::audio", packets = skipped, "undecodable packets skipped");
     }
     let wav: js_sys::ArrayBuffer = get("wav")
         .dyn_into()
@@ -247,8 +245,10 @@ pub(crate) async fn encode(channels: &[Vec<f32>], rate: u32) -> Result<Vec<u8>, 
                 return Ok(file);
             }
             Ok(None) => {}
-            Err(e) => web_sys::console::warn_1(
-                &format!("audio encode: {e}; encoded in wasm instead").into(),
+            Err(e) => ddi_log::info!(
+                target: "ddi::audio",
+                error = %ddi_session::said::js_error(&e),
+                "the browser did not encode: encoded in wasm instead"
             ),
         }
     }

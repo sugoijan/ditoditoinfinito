@@ -519,11 +519,12 @@ pub(crate) fn pack_art_key(pack: &str) -> String {
 
 const PACK_ART_PREFIX: &str = "packs/";
 
-/// A song's encoded audio, bundled or imported (for previews).
+/// A song's encoded audio, bundled or imported (for previews); why not
+/// by its kind, for the log alone (`LoadError::said`).
 pub(crate) async fn load_music(entry: &ManifestEntry) -> Result<Vec<u8>, String> {
     song_file_bytes(entry, None, entry.music.as_str())
         .await
-        .map_err(|e| e.message())
+        .map_err(|e| e.said())
 }
 
 /// What song select's preview plays: the `.ssc` `#PREVIEW` file when the
@@ -532,7 +533,7 @@ pub(crate) async fn load_preview_music(entry: &ManifestEntry) -> Result<Vec<u8>,
     let file = entry.preview.as_ref().unwrap_or(&entry.music);
     song_file_bytes(entry, None, file.as_str())
         .await
-        .map_err(|e| e.message())
+        .map_err(|e| e.said())
 }
 
 /// A file of a song, bundled or imported, by the name its entry uses.
@@ -576,9 +577,11 @@ async fn song_blob(
     } else if let Some(url) = crate::share::file_url(&entry.id, stored) {
         fetch_blob(&url).await
     } else if is_imported_id(&entry.id) {
+        // Said by its kind, never the person's file or folder: only the
+        // log reads it (`ddi_session::said`, round LG2).
         imported_file(entry, record, stored)
             .await
-            .map_err(|e| e.message())
+            .map_err(|e| e.said())
     } else {
         let bytes = fetch_bytes(&format!("songs/{}/{bundled}", entry.id)).await?;
         crate::web::files::bytes_blob(&bytes, "")
@@ -650,6 +653,15 @@ impl LoadError {
             LoadError::NeedsAccess { name, .. } => {
                 format!("reading the folder “{name}” needs your permission")
             }
+        }
+    }
+
+    /// As a record carries it: by its kind, never the file or the folder
+    /// (`ddi_session::said::load_failure`).
+    pub(crate) fn said(&self) -> String {
+        match self {
+            LoadError::Failed(e) => ddi_session::said::load_failure(e),
+            LoadError::NeedsAccess { .. } => "its folder needs the person's permission".into(),
         }
     }
 }
@@ -1153,7 +1165,7 @@ pub(crate) async fn load_song(id: &str, chart: usize) -> Result<LoadedSong, Load
                 &mut song,
                 &ddi_library::pack::decode_text_with(&bytes, crate::import::legacy_text),
             ),
-            Err(e) => web_sys::console::warn_1(&format!("lyrics {lyrics}: {}", e.message()).into()),
+            Err(e) => ddi_log::warn!(target: "ddi::play", error = %e.said(), "the song's lyrics were not read"),
         }
     }
     let Found {

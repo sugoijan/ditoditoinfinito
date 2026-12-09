@@ -115,7 +115,12 @@ impl PreviewMovieHost {
                             self.deck = Some(deck);
                         }
                         Some((_, Err(e))) => {
-                            web_sys::console::warn_1(&format!("preview video {name}: {e}").into());
+                            // Never the movie's file (round LG2).
+                            ddi_log::warn!(
+                                target: "ddi::video",
+                                error = %ddi_session::said::js_error(&e),
+                                "song select's preview movie was not read"
+                            );
                             self.state.fail(e);
                         }
                         None => {}

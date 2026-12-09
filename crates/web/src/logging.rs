@@ -93,6 +93,13 @@ fn ring() -> Arc<Ring> {
     RING.get_or_init(|| Arc::new(Ring::default())).clone()
 }
 
+/// A browser's value (an error) as a record carries it: its error's name
+/// alone (`ddi_session::said::js_error`), never its message or stack,
+/// which may name a person's file or carry an address.
+pub(crate) fn js(e: &JsValue) -> String {
+    ddi_session::said::js_error(&format!("{e:?}"))
+}
+
 /// The browser's console, by level.
 struct Console;
 

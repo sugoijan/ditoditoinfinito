@@ -105,7 +105,11 @@ pub(crate) fn start(scene: Scene, levels: Levels, song: Option<ManifestEntry>, a
     let audio = match WebAudio::new() {
         Ok(a) => a,
         Err(e) => {
-            web_sys::console::warn_1(&format!("sound preview: {e}").into());
+            ddi_log::warn!(
+                target: "ddi::audio",
+                error = %ddi_session::said::js_error(&e),
+                "Settings' sound preview has no sound"
+            );
             return false;
         }
     };

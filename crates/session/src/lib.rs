@@ -41,6 +41,7 @@ pub mod perf;
 pub mod play;
 pub mod preview;
 pub mod record;
+pub mod said;
 pub mod scripted;
 pub mod sounds;
 pub mod stage;

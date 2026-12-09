@@ -96,13 +96,17 @@ pub(crate) async fn bitmap(
     let got = match got {
         Ok(b) => Ok(b),
         Err(e) => {
-            web_sys::console::warn_1(
-                &format!(
-                    "{what}: {}; decoded with the defaults",
-                    js_err("createImageBitmap", e)
-                )
-                .into(),
-            );
+            // Said once a page: a browser that refuses does for every
+            // image.
+            static SAID: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+            if !SAID.swap(true, std::sync::atomic::Ordering::Relaxed) {
+                ddi_log::warn!(
+                    target: "ddi::screen",
+                    what,
+                    error = %crate::logging::js(&e),
+                    "images decoded with the browser's default colors"
+                );
+            }
             JsFuture::from(make(None).map_err(|e| js_err("createImageBitmap", e))?).await
         }
     };

@@ -149,9 +149,9 @@ const RGB_FRAMES: &str = "frames in RGB";
 fn rgb_frames() -> bool {
     match mode() {
         Mode::Planes => {
-            web_sys::console::info_1(
-                &"video: the browser's decoder gives RGB frames; they go straight to the GPU, in the browser's colors"
-                    .into(),
+            ddi_log::info!(
+                target: "ddi::video",
+                "the browser's decoder gives RGB frames: they go straight to the GPU, in the browser's colors"
             );
             MODE.with(|m| m.set(Mode::Direct));
             true
@@ -164,8 +164,10 @@ fn rgb_frames() -> bool {
 /// every movie from now on.
 pub(crate) fn direct_failed(why: &str) {
     if mode() != Mode::Off {
-        web_sys::console::warn_1(
-            &format!("video: the browser's frames cannot be drawn ({why}); the video decoder plays every movie").into(),
+        ddi_log::warn!(
+            target: "ddi::video",
+            why = %ddi_session::said::js_error(why),
+            "the browser's frames cannot be drawn: the video decoder plays every movie"
         );
         MODE.with(|m| m.set(Mode::Off));
     }

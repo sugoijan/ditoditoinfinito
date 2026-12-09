@@ -329,8 +329,12 @@ impl MovieShell for Decoders {
         let Some(reason) = decoder.fallback.clone() else {
             return Ok(false);
         };
-        web_sys::console::warn_1(
-            &format!("background video {name}: the browser's decoder failed ({reason}); the video decoder takes over").into(),
+        // Its kind alone: the movie's file is the song's (round LG2).
+        ddi_log::warn!(
+            target: "ddi::video",
+            from = "browser",
+            kind = reason.kind(),
+            "a movie fell back to the software decoder"
         );
         let Some(source) = self.sources.iter_mut().find(|s| s.name == name) else {
             return Ok(false);
@@ -353,7 +357,7 @@ impl MovieShell for Decoders {
     }
 
     fn info(&self, line: &str) {
-        web_sys::console::info_1(&line.into());
+        ddi_log::info!(target: "ddi::video", "{line}");
     }
 }
 
@@ -468,8 +472,10 @@ impl MovieDeck {
             }
             // The module samples it instead.
             Some(Some(Err(e))) => {
-                web_sys::console::info_1(
-                    &format!("background video {}: browser probe failed: {e}", probe.name).into(),
+                ddi_log::debug!(
+                    target: "ddi::video",
+                    error = %ddi_session::said::js_error(&e),
+                    "the browser did not probe a movie: the module samples it"
                 );
                 probe.browser = None;
                 if self.slots.shell_mut().worker().is_ok() {
@@ -491,12 +497,14 @@ impl MovieDeck {
                 .worker
                 .as_ref()
                 .and_then(|w| w.probe_result(id));
-            if let Some(a) = &probe.answer {
-                let line = match a {
-                    Ok(p) => format!("background video {}: picture {p:?}", probe.name),
-                    Err(e) => format!("background video {}: probe failed: {e}", probe.name),
-                };
-                web_sys::console::info_1(&line.into());
+            match &probe.answer {
+                Some(Ok(p)) => ddi_log::debug!(target: "ddi::video", picture = ?p, "a movie probed"),
+                Some(Err(e)) => ddi_log::debug!(
+                    target: "ddi::video",
+                    error = %ddi_session::said::js_error(e),
+                    "a movie was not probed"
+                ),
+                None => {}
             }
         }
         match &probe.answer {

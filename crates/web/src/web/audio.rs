@@ -509,10 +509,9 @@ impl AudioDecoder {
         }
         if ours || !ddi_platform::decode::is_mp3(bytes) {
             if !ours && ddi_platform::mp3::free_format(bytes) {
-                web_sys::console::warn_1(
-                    &"MP3: a free-format file, which the built-in decoder does not read; \
-                      the browser's decode is kept as it is"
-                        .into(),
+                ddi_log::warn!(
+                    target: "ddi::audio",
+                    "a free-format MP3, which the built-in decoder does not read: the browser's decode kept as it is"
                 );
             }
             return Ok(buffer);
@@ -548,9 +547,7 @@ impl AudioDecoder {
                 Ok(buffer) if !looks_silent(&buffer) => return Ok((buffer, false)),
                 Ok(buffer) => match self.decode_in_wasm(bytes, wanted).await {
                     Ok(wasm) => {
-                        web_sys::console::info_1(
-                            &"decodeAudioData returned silence; decoded in wasm instead".into(),
-                        );
+                        ddi_log::info!(target: "ddi::audio", "the browser decoded silence: decoded in wasm instead");
                         return Ok((wasm, true));
                     }
                     // Not a format the fallback reads: keep the browser's
@@ -565,9 +562,10 @@ impl AudioDecoder {
         }
         match self.decode_in_wasm(bytes, wanted).await {
             Ok(buffer) => {
-                web_sys::console::info_1(
-                    &format!("decodeAudioData failed ({browser_error}); decoded in wasm instead")
-                        .into(),
+                ddi_log::info!(
+                    target: "ddi::audio",
+                    error = %ddi_session::said::js_error(&browser_error),
+                    "the browser did not decode the music: decoded in wasm instead"
                 );
                 Ok((buffer, true))
             }
@@ -626,7 +624,7 @@ impl AudioDecoder {
             match ddi_platform::decode::Decoder::start_left(bytes, STEPS[0] + first.max_lag()) {
                 Ok(d) => d,
                 Err(e) => {
-                    web_sys::console::warn_1(&format!("MP3 alignment: {e}").into());
+                    ddi_log::warn!(target: "ddi::audio", error = %e, "an MP3 was not aligned");
                     return;
                 }
             };
@@ -742,13 +740,7 @@ impl AudioDecoder {
         }
         let pcm = decoder.finish().map_err(|e| e.to_string())?;
         if pcm.skipped_packets > 0 {
-            web_sys::console::warn_1(
-                &format!(
-                    "audio decode: skipped {} undecodable packets",
-                    pcm.skipped_packets
-                )
-                .into(),
-            );
+            ddi_log::warn!(target: "ddi::audio", packets = pcm.skipped_packets, "undecodable packets skipped");
         }
         let frames = u32::try_from(pcm.frames()).map_err(|_| "audio is too long".to_string())?;
         let buffer = self
@@ -836,30 +828,14 @@ fn report_mp3(
     if let Some(w) = web_sys::window() {
         let _ = Reflect::set(&w, &JsValue::from_str("__DDI_MP3"), &o);
     }
-    let what = match first.tag {
-        Tag::None => "no tag".to_string(),
-        _ => format!("{tag} tag"),
-    };
-    let line = if (lead - lag).abs() > 1e-9 {
-        format!(
-            "MP3 ({what}): the browser's decode is {:+.2} ms from StepMania's, {how}; moved \
-             {:+.2} ms to where Chrome's has it (a work) ({:.0} ms)",
-            lag * 1000.0,
-            lead * 1000.0,
-            took_ms
-        )
-    } else {
-        format!(
-            "MP3 ({what}): the browser's decode moved {:+.2} ms to match StepMania's, {how} \
-             ({:.0} ms)",
-            lag * 1000.0,
-            took_ms
-        )
-    };
+    // One record a song, its facts as fields (`__DDI_MP3` has them too).
+    let lag_ms = (lag * 1e5).round() / 100.0;
+    let moved_ms = (lead * 1e5).round() / 100.0;
+    let took_ms = took_ms.round();
     if result.is_ok() {
-        web_sys::console::info_1(&line.into());
+        ddi_log::info!(target: "ddi::audio", tag, lag_ms, moved_ms, how, took_ms, "an MP3's decode moved to where StepMania's has it");
     } else {
-        web_sys::console::warn_1(&line.into());
+        ddi_log::warn!(target: "ddi::audio", tag, lag_ms, moved_ms, how, took_ms, "an MP3's decode moved to where StepMania's has it");
     }
 }
 
