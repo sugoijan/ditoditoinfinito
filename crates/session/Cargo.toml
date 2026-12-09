@@ -14,6 +14,7 @@ ddi-chart.workspace = true
 ddi-chat.workspace = true
 ddi-engine.workspace = true
 ddi-library.workspace = true
+ddi-log.workspace = true
 ddi-lua.workspace = true
 ddi-noteskin.workspace = true
 ddi-platform.workspace = true

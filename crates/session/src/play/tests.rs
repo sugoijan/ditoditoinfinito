@@ -2861,3 +2861,146 @@ fn a_chat_beside_the_play_changes_nothing_of_it() {
         assert_eq!(log, with_log);
     }
 }
+
+/// The play's records in `cap` (target `ddi::play`), by message.
+fn play_records(cap: &ddi_log::testing::Capture) -> Vec<ddi_log::Record> {
+    cap.records()
+        .into_iter()
+        .filter(|r| r.target == "ddi::play")
+        .collect()
+}
+
+/// A field's value as text (a text field's own, unquoted).
+fn field(r: &ddi_log::Record, name: &str) -> Option<String> {
+    r.field(name).map(|v| match v {
+        ddi_log::Value::Str(s) => s.clone(),
+        v => v.to_string(),
+    })
+}
+
+/// A song as a person might have named it: the marker, never in a record.
+const TITLE_MARKER: &str = "Marker-Title-7f3c";
+
+/// Round LP: a play tells its start and its end in the log, once each,
+/// with its song by id, never its title, and the facts the timing model
+/// reads, never a device's name.
+#[test]
+fn a_play_says_its_start_and_its_end() {
+    let cap = ddi_log::testing::capture("info");
+    let mut song = bundled("beatucada");
+    song.title = TITLE_MARKER.into();
+    song.artist = TITLE_MARKER.into();
+    let settings = Settings::default();
+    let clock: Clock = Rc::new(RefCell::new(0.0));
+    let mut config = SessionConfig::from_settings(&settings, true, None);
+    config.song_id = Some("beatucada".into());
+    let mut s = PlaySession::start(
+        &song,
+        1,
+        &settings,
+        config,
+        FakeAudio::new(&clock, 0.02),
+        110.0,
+        FakeInputs::new(&clock),
+    )
+    .unwrap();
+    let records = play_records(&cap);
+    assert_eq!(records.len(), 1, "{records:?}");
+    let start = &records[0];
+    assert_eq!(
+        (start.level, start.message.as_str()),
+        (ddi_log::Level::Info, "play started")
+    );
+    for (name, value) in [
+        ("song", "beatucada"),
+        ("chart", "1"),
+        ("layout", "dance-single"),
+        ("ruleset", "ddi"),
+        ("purpose", "autoplay"),
+        ("restart", "false"),
+        ("sample_rate", "48000"),
+        ("latency_ms", "20"),
+        ("audio_offset_ms", "0"),
+    ] {
+        assert_eq!(
+            field(start, name).as_deref(),
+            Some(value),
+            "{name}: {start:?}"
+        );
+    }
+    // No device profile: neither calibrated nor not.
+    assert!(start.field("audio_calibrated").is_none());
+    let end = run(&mut s, &clock, 60.0, 200.0);
+    assert!(matches!(end, Some(SessionEvent::Finished { .. })));
+    let records = play_records(&cap);
+    assert_eq!(records.len(), 2, "{records:?}");
+    let end = &records[1];
+    assert_eq!(end.message, "play ended");
+    assert_eq!(field(end, "outcome").as_deref(), Some("finished"));
+    assert_eq!(field(end, "song").as_deref(), Some("beatucada"));
+    assert_eq!(field(end, "clock_jumps").as_deref(), Some("0"));
+    assert_eq!(field(end, "watched").as_deref(), Some("false"));
+    assert!(
+        end.field("ran_s")
+            .is_some_and(|v| matches!(v, ddi_log::Value::F64(s) if *s > 60.0))
+    );
+    for r in cap.records() {
+        let line = format!("{r:?}");
+        assert!(!line.contains(TITLE_MARKER), "{line}");
+    }
+}
+
+/// Every way a play ends says so (round LP): a quit, a fail and a
+/// restart, each once.
+#[test]
+fn a_quit_a_fail_and_a_restart_each_say_their_outcome() {
+    let song = bundled("beatucada");
+    let settings = Settings::default();
+    let outcome = |keys: &[(f64, &str, bool)], limit: f64| {
+        let cap = ddi_log::testing::capture("info");
+        let clock: Clock = Rc::new(RefCell::new(0.0));
+        let mut inputs = FakeInputs::new(&clock);
+        for (at, code, pressed) in keys {
+            inputs.key(*at, code, *pressed);
+        }
+        let mut s = PlaySession::start(
+            &song,
+            1,
+            &settings,
+            SessionConfig::from_settings(&settings, false, None),
+            FakeAudio::new(&clock, 0.0),
+            110.0,
+            inputs,
+        )
+        .unwrap();
+        // To the play's end: past a fail's report, to its results.
+        let mut end = None;
+        while end.is_none() && *clock.borrow() < limit {
+            end = run(&mut s, &clock, 60.0, limit);
+            let _ = s.take_fail_report();
+        }
+        assert!(end.is_some());
+        let ended: Vec<String> = play_records(&cap)
+            .iter()
+            .filter(|r| r.message == "play ended")
+            .filter_map(|r| field(r, "outcome"))
+            .collect();
+        ended
+    };
+    let quit = [
+        (3.0, "Escape", true),
+        (3.05, "Escape", false),
+        (3.2, "Escape", true),
+        (3.25, "Escape", false),
+    ];
+    assert_eq!(outcome(&quit, 30.0), ["quit"]);
+    let restart = [
+        (3.0, "KeyR", true),
+        (3.05, "KeyR", false),
+        (3.2, "KeyR", true),
+        (3.25, "KeyR", false),
+    ];
+    assert_eq!(outcome(&restart, 30.0), ["restarted"]);
+    // No presses: the life runs out; said once, at the results.
+    assert_eq!(outcome(&[], 400.0), ["failed"]);
+}

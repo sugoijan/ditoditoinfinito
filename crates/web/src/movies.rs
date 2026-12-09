@@ -352,10 +352,6 @@ impl MovieShell for Decoders {
         }
     }
 
-    fn warn(&self, line: &str) {
-        web_sys::console::warn_1(&line.into());
-    }
-
     fn info(&self, line: &str) {
         web_sys::console::info_1(&line.into());
     }

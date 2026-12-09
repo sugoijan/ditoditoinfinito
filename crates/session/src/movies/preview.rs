@@ -431,8 +431,6 @@ mod tests {
                 ended: false,
             }))
         }
-
-        fn warn(&self, _line: &str) {}
     }
 
     #[test]

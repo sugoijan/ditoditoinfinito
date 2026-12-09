@@ -11,7 +11,6 @@ struct Log {
     seeks: Vec<f64>,
     discarded: usize,
     stopped: usize,
-    warnings: Vec<String>,
 }
 
 /// A movie of `duration` seconds at 10 frames a second, 4×4, decoded at
@@ -127,10 +126,6 @@ impl MovieShell for FakeShell {
     fn stopped(&mut self) {
         self.log.borrow_mut().stopped += 1;
     }
-
-    fn warn(&self, line: &str) {
-        self.log.borrow_mut().warnings.push(line.to_string());
-    }
 }
 
 fn seg(seconds: f64, image: BgImage) -> BgSegment {
@@ -227,6 +222,7 @@ fn an_effects_second_file_plays_as_a_movie() {
 
 #[test]
 fn a_movie_that_cannot_open_fails_once() {
+    let cap = ddi_log::testing::capture("info");
     let layers = layers_with("b");
     let mut slots = MovieSlots::new(FakeShell {
         broken: vec![("b".into(), "no such file".into())],
@@ -239,7 +235,24 @@ fn a_movie_that_cannot_open_fails_once() {
     assert!(slots.version() > v);
     assert!(slots.opened().is_empty());
     assert_eq!(slots.failed().len(), 1);
-    assert_eq!(slots.shell().log.borrow().warnings.len(), 1);
+    // One warning, its kind alone: neither the movie's file nor what the
+    // decoder said (round LP).
+    let warned = cap.records();
+    assert_eq!(warned.len(), 1, "{warned:?}");
+    let w = &warned[0];
+    assert_eq!(
+        (w.level, w.target.as_ref(), w.message.as_str()),
+        (
+            ddi_log::Level::Warn,
+            "ddi::video",
+            "a movie gave way to the song's background"
+        )
+    );
+    assert_eq!(
+        w.field("kind"),
+        Some(&ddi_log::Value::Str("decoder error".into()))
+    );
+    assert!(!format!("{w:?}").contains("no such file"), "{w:?}");
     assert_eq!(
         slots.trouble().map(|t| t.to_string()).as_deref(),
         Some("the video b could not play: no such file")

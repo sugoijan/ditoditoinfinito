@@ -79,10 +79,6 @@ impl MovieShell for Decoders {
             self.host = None;
         }
     }
-
-    fn warn(&self, line: &str) {
-        ddi_log::warn!(target: "ddi::video", "{line}");
-    }
 }
 
 /// The song's movies: [`MovieSlots`]' state and rules (through `Deref`),

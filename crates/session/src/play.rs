@@ -33,6 +33,10 @@ pub use cover::{COVER_DOWN_KEY, COVER_UP_KEY, CoverControl, START_KEYS};
 pub const START_LOOKAHEAD: f64 = -ddi_library::backgrounds::PLAY_START;
 /// Music fade after an immediate fail, and the pause before the results.
 pub const FAIL_FADE: f64 = 1.2;
+/// A change of the audio clock's drift this large in one sample is its
+/// jump (`ddi_engine::clock`'s re-anchor, past its 50 ms glitch bound;
+/// a filtered step moves it a tenth of that at most).
+const CLOCK_JUMP: f64 = 0.04;
 pub const FAIL_HOLD: f64 = 1.8;
 /// Cancel: a second press within [`CANCEL_DOUBLE_TAP`] seconds, or one
 /// press held [`CANCEL_HOLD`]; a single tap only shows the hint, for
@@ -208,6 +212,10 @@ pub struct SessionConfig {
     /// it is said as the play ends. Set by a shell for the plays whose
     /// results it shows itself.
     pub results_line_waits: bool,
+    /// The song's library id, for the play's records in the log alone
+    /// (`records`; `docs/plans/logging.md`, "A play's records"): never
+    /// a file's path or a title. Set by a shell.
+    pub song_id: Option<String>,
 }
 
 impl SessionConfig {
@@ -243,6 +251,7 @@ impl SessionConfig {
             chat: crate::chat::ChatConfig::for_play(settings),
             seat: None,
             results_line_waits: false,
+            song_id: None,
         }
     }
 
@@ -675,6 +684,13 @@ pub struct PlaySession<A: AudioBackend, I: Inputs> {
     /// chart's notes begin): its line said or not, the status line's cue
     /// where it was not.
     steps_told: Vec<StepTold>,
+    /// What the play's records in the log say of it (`records`): the
+    /// song's library id, the chart, the host second it started at, and
+    /// how often the audio clock jumped since.
+    song_id: Option<String>,
+    chart_index: usize,
+    started_host: f64,
+    clock_jumps: u32,
 }
 
 /// A step of the local player's as the play told it (`battle-voice-v1`):
@@ -1190,6 +1206,36 @@ impl<A: AudioBackend, I: Inputs> PlaySession<A, I> {
                 song_offset,
             )
         };
+        // The play's start in the log (round LP): what the timing model
+        // reads of the devices, never their names.
+        let clock = *player.clock().options();
+        let calibrated =
+            |p: Option<&ddi_ui::state::settings::OffsetProfile>| p.is_some_and(|p| p.calibrated);
+        records::started(&records::Start {
+            song: config.song_id.as_deref(),
+            chart: chart_index,
+            layout: &layout.id,
+            ruleset: &rules.key().id,
+            purpose: records::purpose(&config, staging.is_some(), spectating, cpu),
+            restart: config.restart,
+            rate: clock.rate,
+            sample_rate: audio.sample_rate(),
+            running: latency.is_some(),
+            latency: sample.output_latency,
+            audio_offset: clock.audio_offset,
+            visual_offset: clock.visual_offset,
+            audio_calibrated: config
+                .devices
+                .as_ref()
+                .map(|d| calibrated(settings.audio_profile(&d.audio.id))),
+            display_calibrated: config
+                .devices
+                .as_ref()
+                .map(|d| calibrated(settings.display_profile(&d.display.id))),
+            pads: connected.len(),
+            from: song_offset,
+            length: duration,
+        });
         // After the last fallible step: only a session (whose drop turns it
         // off again) may run the fast loop.
         inputs.pads_running(Some(settings.fast_pad_poll));
@@ -1269,6 +1315,10 @@ impl<A: AudioBackend, I: Inputs> PlaySession<A, I> {
             over: false,
             steps_seen: 0,
             steps_told: Vec::new(),
+            song_id: config.song_id,
+            chart_index,
+            started_host: sample.host_time.0,
+            clock_jumps: 0,
         })
     }
 
@@ -1336,7 +1386,15 @@ impl<A: AudioBackend, I: Inputs> PlaySession<A, I> {
             *lo = lo.min(l);
             *hi = hi.max(l);
         }
+        // A jump of the audio clock (re-anchored: the sound stalled or
+        // skipped), counted for the play's end in the log.
+        let drift = self.player.clock().drift();
         self.player.clock_sample(sample);
+        if let (Some(before), Some(after)) = (drift, self.player.clock().drift())
+            && (after - before).abs() > CLOCK_JUMP
+        {
+            self.clock_jumps += 1;
+        }
 
         self.raw.clear();
         self.inputs.poll(&mut self.raw);
@@ -1849,6 +1907,19 @@ impl<A: AudioBackend, I: Inputs> PlaySession<A, I> {
             self.announcer.stage_end(self.stage_end);
             self.stage_outcome = Some(o);
         }
+        if let Some(event) = outcome.as_ref() {
+            records::ended(&records::End {
+                song: self.song_id.as_deref(),
+                chart: self.chart_index,
+                outcome: records::outcome(event, self.player.failed()),
+                watched: self.watch.is_some(),
+                ran: host_now.0 - self.started_host,
+                song_at: song_now,
+                clock_jumps: self.clock_jumps,
+                latency: self.latency.map(|l| (l.1, l.2)),
+                inputs: &self.played_with,
+            });
+        }
         if outcome.is_some() {
             self.over = true;
             self.inputs.release();
@@ -2258,6 +2329,12 @@ impl<A: AudioBackend, I: Inputs> PlaySession<A, I> {
     /// The play's fail, once, when it happened ([`SessionEvent::Failed`]).
     pub fn take_fail_report(&mut self) -> Option<SessionEvent> {
         self.fail_report.take()
+    }
+
+    /// The song's library id and the chart, as the play's records in the
+    /// log name them (`SessionConfig::song_id`).
+    pub fn song_for_log(&self) -> (Option<&str>, usize) {
+        (self.song_id.as_deref(), self.chart_index)
     }
 
     /// What the history keeps of the play.
@@ -2886,6 +2963,7 @@ pub fn play_bindings(
 
 mod cover;
 pub mod purpose;
+mod records;
 pub mod staging;
 pub use purpose::Purpose;
 pub mod watch;
