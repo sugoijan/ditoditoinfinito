@@ -175,7 +175,8 @@ fn an_announcer_speaks_over_a_play_and_its_results() {
         ddi_desktop::preview::PreviewSong::bundled,
     );
     p.announce_menu(Line::SelectMusicIntro);
-    let until = std::time::Instant::now() + std::time::Duration::from_secs(10);
+    // Decoded on a thread: waited for, bounded only against a hang.
+    let until = std::time::Instant::now() + common::rig::HUNG;
     while p.spoken.is_empty() && std::time::Instant::now() < until {
         p.tick();
         std::thread::sleep(std::time::Duration::from_millis(5));
@@ -212,7 +213,7 @@ fn ours_speak_from_the_assets() {
             ddi_desktop::preview::PreviewSong::bundled,
         );
         p.announce_menu(Line::SelectMusicIntro);
-        let until = std::time::Instant::now() + std::time::Duration::from_secs(20);
+        let until = std::time::Instant::now() + common::rig::HUNG;
         while p.spoken.is_empty() && std::time::Instant::now() < until {
             p.tick();
             std::thread::sleep(std::time::Duration::from_millis(5));

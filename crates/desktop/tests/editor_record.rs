@@ -163,7 +163,7 @@ fn a_pattern_recorded_at_known_seconds_lands_on_its_rows() {
     input.start_pads(Box::new(|| {}), Some(""));
     let started = std::time::Instant::now();
     while ddi_desktop::input::connected_pads().is_empty() {
-        assert!(started.elapsed().as_secs() < 10, "no fake pad");
+        assert!(started.elapsed() < common::rig::HUNG, "no fake pad");
         std::thread::sleep(std::time::Duration::from_millis(5));
         input.poll(&mut h.ui);
     }
