@@ -1945,9 +1945,7 @@ impl Host {
         // something else): nothing waits on it forever. The entries are
         // read again from where the history is.
         if self.entries.overdue(now) {
-            web_sys::console::warn_1(
-                &"ui: a history pop of ours never came; reading the history again".into(),
-            );
+            ddi_log::warn!(target: "ddi::ui", "a history pop of ours never came: the history read again");
             self.entries.lost(pushed_depth().unwrap_or(0) as usize);
         }
         // Screens and dialogs shown (`ddi_ui::back_stack`): nothing while

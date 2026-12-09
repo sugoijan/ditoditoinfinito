@@ -449,7 +449,7 @@ fn lost(n: u32, why: &str) {
     if let Some(reject) = reject {
         let _ = reject.call1(&JsValue::NULL, &JsValue::from_str(why));
     }
-    web_sys::console::warn_1(&why.into());
+    ddi_log::warn!(target: "ddi::skin", why = %ddi_session::said::js_error(why), "an SVG worker was lost");
     if never_started {
         fail_all(why);
     } else {

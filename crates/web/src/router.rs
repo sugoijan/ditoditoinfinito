@@ -169,6 +169,8 @@ fn lang_switch(hash: &str) {
             crate::settings::Settings::load().choose_language();
             crate::ratings::kick();
         } else if !ddi_l10n::force(tag) {
+            // The testing parameter's own line (program output, not a
+            // record).
             web_sys::console::warn_1(&format!("lang={tag}: no such language").into());
         }
     }

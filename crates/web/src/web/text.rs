@@ -165,7 +165,12 @@ fn load_face_bytes(file: &'static str) {
     wasm_bindgen_futures::spawn_local(async move {
         match crate::songs::fetch_bytes(&format!("fonts/{file}")).await {
             Ok(bytes) => ddi_l10n::add_face_bytes(file, bytes),
-            Err(e) => web_sys::console::warn_1(&e.into()),
+            Err(e) => ddi_log::warn!(
+                target: "ddi::screen",
+                file,
+                error = %ddi_session::said::js_error(&e),
+                "a language's face was not fetched"
+            ),
         }
     });
 }
@@ -183,7 +188,7 @@ fn load_face(document: &web_sys::Document, family: &str, weight: &str, style: &s
     ) {
         Ok(f) => f,
         Err(e) => {
-            web_sys::console::warn_1(&format!("font {url}: {e:?}").into());
+            ddi_log::warn!(target: "ddi::screen", family, error = %crate::logging::js(&e), "a face was not made");
             return;
         }
     };
@@ -195,7 +200,7 @@ fn load_face(document: &web_sys::Document, family: &str, weight: &str, style: &s
     wasm_bindgen_futures::spawn_local(async move {
         match wasm_bindgen_futures::JsFuture::from(promise).await {
             Ok(_) => loaded(),
-            Err(e) => web_sys::console::warn_1(&format!("font {url}: {e:?}").into()),
+            Err(e) => ddi_log::warn!(target: "ddi::screen", error = %crate::logging::js(&e), "a face was not loaded"),
         }
     });
 }
@@ -224,7 +229,7 @@ pub(crate) fn load_bundled_font() {
     ) {
         Ok(f) => f,
         Err(e) => {
-            web_sys::console::warn_1(&format!("bundled font: {e:?}").into());
+            ddi_log::warn!(target: "ddi::screen", error = %crate::logging::js(&e), "the bundled face was not made");
             return;
         }
     };
@@ -238,7 +243,7 @@ pub(crate) fn load_bundled_font() {
     wasm_bindgen_futures::spawn_local(async move {
         match wasm_bindgen_futures::JsFuture::from(promise).await {
             Ok(_) => loaded(),
-            Err(e) => web_sys::console::warn_1(&format!("bundled font: {e:?}").into()),
+            Err(e) => ddi_log::warn!(target: "ddi::screen", error = %crate::logging::js(&e), "the bundled face was not loaded"),
         }
     });
 }

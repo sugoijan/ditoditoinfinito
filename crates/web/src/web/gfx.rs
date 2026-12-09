@@ -199,15 +199,19 @@ impl Gfx {
                 Ok(surface) => match request_adapter(&instance, &surface, true).await {
                     Ok(adapter) => acquired = Some((surface, adapter)),
                     Err(detail) => {
-                        web_sys::console::warn_1(&JsValue::from_str(&format!(
-                            "WebGPU unavailable, falling back to WebGL2: {detail}"
-                        )));
+                        ddi_log::warn!(
+                            target: "ddi::screen",
+                            detail = %detail,
+                            "no WebGPU adapter: WebGL2 instead"
+                        );
                         canvas = replace_canvas(&canvas)?;
                     }
                 },
-                Err(err) => web_sys::console::warn_1(&JsValue::from_str(&format!(
-                    "WebGPU surface failed, falling back to WebGL2: {err:?}"
-                ))),
+                Err(err) => ddi_log::warn!(
+                    target: "ddi::screen",
+                    error = %err,
+                    "no WebGPU surface: WebGL2 instead"
+                ),
             }
         }
         let (surface, adapter) = match acquired {
@@ -306,9 +310,11 @@ impl Gfx {
                 match scope.pop().await {
                     None => config = with_view,
                     Some(err) => {
-                        web_sys::console::warn_1(&JsValue::from_str(&format!(
-                            "no sRGB view of the canvas, drawing without one: {err}"
-                        )));
+                        ddi_log::warn!(
+                            target: "ddi::screen",
+                            error = %err,
+                            "no sRGB view of the canvas: drawing without one"
+                        );
                         surface.configure(&device, &config);
                     }
                 }

@@ -36,7 +36,11 @@ fn with<T>(gfx: &Gfx, f: impl FnOnce(&mut Stills<Load>) -> T) -> T {
                     // Never on this page: the pictures drawn without their
                     // words rather than wait for ever (code review 3).
                     Err(e) => {
-                        web_sys::console::warn_1(&format!("scene lyrics: no text: {e}").into());
+                        ddi_log::warn!(
+                            target: "ddi::screen",
+                            error = %ddi_session::said::js_error(&e),
+                            "Settings' scenes have no text for their lyrics"
+                        );
                         Text::Never
                     }
                 }

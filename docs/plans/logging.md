@@ -311,6 +311,54 @@ cause (desktop's `library/noteskins.rs`), and a song read from a folder
 of the test's own, its title a marker, played through desktop's host:
 no record names a path, the home's folder or the title.
 
+### The web's console lines (round LG2, 2026-12-10)
+
+The web's last direct `web_sys::console` calls outside the logging's own
+writer, 132 by round BT2's count (141 counted again, 17 of them the
+skins' of Part A): 120 now records, 21 kept as program output, 1
+removed. Kept: what a testing parameter prints on purpose (`perf=1`'s
+report; the fake room's and fake seat's lines; `mpfakechat`'s lines, its
+`[ddi-chat]` ones and the global-emotes demo's; `lang=`'s refusal). Removed:
+a stage's attack commitments on the console (`debug`), which name the
+players, as desktop's round DL. The records follow their area's target;
+two new ones, `ddi::library` (the song library's storage: another tab
+holding it, a folder picked not kept) and `ddi::ui` (the UI core's
+history entries). Each says what failed by its kind
+(`ddi_session::said`), never a song's or a person's file (a movie's, a
+script sound's, the lyrics', a take's, a zip's), a share's id or an
+address's path. Said once where they could repeat: a script's sound
+that would not play (a play), images decoded with the browser's default
+colors (a page). Chatter is `debug` (a movie's probe, the choosers'
+music analyzed, a ghost not found, the music not decoded ahead).
+
+### The targets
+
+| Target | Area |
+|---|---|
+| `ddi::play` | a play's load, outcome and pictures; the prompt and the results made |
+| `ddi::history` | the play history: kept, judged again, removed, a ghost |
+| `ddi::replay` | a replay compared with its play |
+| `ddi::skin` | skins: their load, Lua, images, the SVG workers |
+| `ddi::scripts` | a song's scripted backgrounds |
+| `ddi::video` | movies and their decoders |
+| `ddi::audio` | sound devices, decoding, previews and samples |
+| `ddi::screen` | graphics, the canvas, faces and text |
+| `ddi::announcer` | announcers and their scripts |
+| `ddi::studio` | the announcer studio |
+| `ddi::editor` | the chart editor and new songs |
+| `ddi::library` | the song library's storage (the web) |
+| `ddi::share` | songs shared by link |
+| `ddi::room` | rooms: their songs, stages and outcomes |
+| `ddi::online` | the server's HTTP and sockets |
+| `ddi::chat` | the chat behind a play and its emotes |
+| `ddi::chooser_music` | the choosers' music |
+| `ddi::ui` | the UI core (the web's history entries) |
+| `ddi::pads` | controllers |
+| `ddi::cache` | desktop's cache folder |
+| `ddi::sources` | song source plugins |
+| `ddi::boot`, `ddi::start` | the web's loader, desktop's start |
+| `ddi::gpu`, `ddi::window`, `ddi::pacing`, `ddi::instance`, `ddi::log`, `ddi::ratings`, `ddi::settings`, `ddi::shell`, `ddi::thread` | desktop's window, frames and run |
+
 ## What a record carries
 
 `Record` (`crates/log/src/record.rs`): `time` (since the run's clock's
@@ -334,7 +382,16 @@ maintainer's decision of 2026-12-09): an imported skin or announcer is
 helper a kind (`ddi_noteskin::said::skin`, `said::skin_text` for what
 its Lua or its load said, `said::load_error`;
 `ddi_session::announcer::said_announcer`), and a song's scripts' words
-name its folder `song:` (`said::song_text`).
+name its folder `song:` (`said::song_text`). What failed is worded
+for both shells by `ddi_session::said` (round LG2): an error's web
+addresses cut to their host (`without_addresses`), a browser's error
+value (`JsValue`) by its error's name alone, never its message or stack,
+which may name a person's file or carry an address (`js_error`; the web's
+`logging::js` for a value), a share's failure by its kind
+(`share_error`), an API request's path as its fixed words (`api_path`),
+a song's load by its kind, never the file or folder (`load_failure`; the
+web's `LoadError::said`), a replay's refusal with no imported skin and no
+file (`refusal`).
 
 Devices (the maintainer's decision, 2026-12-08, revising the rule of
 round LG-1): a record may carry a device's product name, its kind, its
@@ -446,11 +503,12 @@ say nothing about the logging's own cost, which is two small crates.
 
 ## Later rounds
 
-In order: the session's and the shells' other edges (a room's link and
-its refusals, an import's report) as records, one area a round (a
-play's load and outcome are round LP's, above); the web's error reports
-fed from `error` records rather than their own calls; spans over a
-room's stage; a JSON-lines form of the file for tools.
+Round LG2 (the web's console lines, imported things by no name) is
+done. In the maintainer's order: rooms and imports next (a room's link
+and its refusals, an import's report, as records, one area a round; a
+play's load and outcome are round LP's, above), then the web's error
+reports fed from `error` records rather than their own calls and spans
+over a room's stage, and a JSON-lines form of the file for tools last.
 
 The privacy note says the log file since 2026-12-08 (its "Playing
 alone" part, the page and the Credits' fold, English and Japanese, the

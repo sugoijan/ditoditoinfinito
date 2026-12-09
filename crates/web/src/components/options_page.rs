@@ -228,13 +228,21 @@ impl Component for OptionsPage {
             }
             // Neither storage nor the bundled skins could be read (another
             // tab upgrading storage, the network): the choice stays.
-            Msg::Noteskins(Err(e)) => web_sys::console::warn_1(&e.into()),
+            Msg::Noteskins(Err(e)) => ddi_log::warn!(
+                target: "ddi::skin",
+                error = %ddi_session::said::js_error(&e),
+                "the skins to choose from were not read"
+            ),
             Msg::Announcers(Ok(list)) => {
                 s.model.borrow_mut().set_announcers_kept(&list, true);
                 send(s);
             }
             // Storage could not be read: the choice stays.
-            Msg::Announcers(Err(e)) => web_sys::console::warn_1(&e.into()),
+            Msg::Announcers(Err(e)) => ddi_log::warn!(
+                target: "ddi::announcer",
+                error = %ddi_session::said::js_error(&e),
+                "the announcers kept were not read"
+            ),
             Msg::AnnouncerRemoved(r) => {
                 s.model.borrow_mut().notice = match r {
                     Ok(()) => m::notice_announcer_removed(),
@@ -284,7 +292,7 @@ impl Component for OptionsPage {
                     link.send_message(match load.await {
                         Ok(buffer) => Msg::SampleDecoded(buffer),
                         Err(e) => {
-                            web_sys::console::warn_1(&format!("volume sample: {e}").into());
+                            ddi_log::warn!(target: "ddi::audio", error = %ddi_session::said::js_error(&e), "the volume's sample was not decoded");
                             Msg::SampleEnded
                         }
                     });
@@ -596,7 +604,7 @@ impl OptionsPlatform for Web {
                 true
             }
             Err(e) => {
-                web_sys::console::warn_1(&format!("volume sample: {e}").into());
+                ddi_log::warn!(target: "ddi::audio", error = %ddi_session::said::js_error(&e), "the volume's sample has no sound");
                 false
             }
         }
