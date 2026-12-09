@@ -3905,6 +3905,13 @@ fn back_route(props: &Props) -> Route {
     if props.room_stage.is_some() {
         return crate::room::back_route();
     }
+    // A kept play's replay or results opened from the play history: back
+    // to it (round BT2).
+    if props.replay.is_some()
+        && let Some(history) = crate::route::replay_back(&crate::router::trail_before())
+    {
+        return history;
+    }
     match &props.source {
         SongSource::Song { id, chart } if props.edit => Route::Edit {
             song: id.clone(),

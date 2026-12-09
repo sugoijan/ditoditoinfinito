@@ -290,7 +290,9 @@ One screen across every song, as the maintainer approved it.
 - **The chosen play's actions** under the list: Results, Watch replay,
   Go to the song (`MenuPlace::go_to`: the song's pack opened, its chart
   and style chosen, the search cleared), and Remove, pressed twice as
-  in the per-chart list.
+  in the per-chart list. Results and Watch replay come back here once
+  their results are left (the web's `route::replay_back`, past the plays
+  between, round BT2), as desktop's play host does.
   - Desktop only: a found song's play that the library does not keep
     offers Play while its source is on. Play asks the source for the
     item again (`sources::find::play_again_screen`). Where the source is

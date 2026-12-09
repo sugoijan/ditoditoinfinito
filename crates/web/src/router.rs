@@ -579,6 +579,13 @@ pub(crate) fn back() {
     }
 }
 
+/// The trail's routes before this one, oldest first.
+pub(crate) fn trail_before() -> Vec<String> {
+    let mut routes = trail().routes;
+    routes.pop();
+    routes
+}
+
 /// Where [`back`] goes from here: the trail's last route before this one,
 /// else the route's own parent.
 pub(crate) fn back_target() -> String {

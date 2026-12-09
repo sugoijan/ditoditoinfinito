@@ -601,6 +601,20 @@ pub(crate) fn fallback_parent(current: Route) -> Route {
     }
 }
 
+/// Where a kept play's replay or its results go back to (their Song
+/// list, Escape), given the routes before them (`before`, the trail's,
+/// oldest first): the play history where they came from it, past the
+/// plays between (its results' Watch replay, a replay's results), as
+/// desktop's come back to it (round BT2); else none, the play route's
+/// own way back.
+pub(crate) fn replay_back<S: AsRef<str>>(before: &[S]) -> Option<Route> {
+    before
+        .iter()
+        .map(|s| Route::parse(s.as_ref()))
+        .rfind(|r| !matches!(r, Route::Play(_)))
+        .filter(|r| *r == Route::History)
+}
+
 /// Whether the route's screen shows the shared header and footer, the
 /// bars (`ddi_ui::Screen::shared_bars`): from one such route to another
 /// they stay put (`ddi_ui::Ui::set_bars_route`). The play route's
@@ -857,6 +871,28 @@ mod tests {
         assert_eq!(Route::parse("#/history?lang=ja"), Route::History);
         assert!(has_bars(&route));
         assert_eq!(fallback_parent(route), Route::Songs);
+    }
+
+    /// Round BT2: a replay or its results opened from the play history go
+    /// back to it; from song select's plays, or loaded directly, their
+    /// own way (the song list).
+    #[test]
+    fn a_replay_from_the_play_history_goes_back_to_it() {
+        let results = "#/play?replay=000001760000000-0a1b2c3d&view=results";
+        let watch = "#/play?replay=000001760000000-0a1b2c3d";
+        assert_eq!(
+            replay_back(&["#/select", "#/history"]),
+            Some(Route::History)
+        );
+        assert_eq!(replay_back(&["#/history?lang=ja"]), Some(Route::History));
+        // Its results' Watch replay, then those results' Song list.
+        assert_eq!(
+            replay_back(&["#/select", "#/history", results, watch]),
+            Some(Route::History)
+        );
+        assert_eq!(replay_back(&["#/", "#/select"]), None);
+        assert_eq!(replay_back(&["#/history", "#/select", results]), None);
+        assert_eq!(replay_back::<&str>(&[]), None);
     }
 
     /// Settings (round ST1) at `#/settings`, its old address `#/options`
