@@ -117,9 +117,10 @@ pub enum CardPicture {
         value: usize,
         natural: [f32; 2],
     },
-    /// A brand's mark (round TL, `super::options_cards_art::mark`): drawn
-    /// whole at the picture's size, never faded, struck or tinted with the
-    /// card's state.
+    /// A brand's mark (round TL, `super::options_cards_art::mark`), or a
+    /// card of one action's own drawing (round DA, Experimental settings'
+    /// flask): drawn whole at the picture's size, never faded, struck or
+    /// tinted with the card's state.
     Mark(super::chooser::DrawFn),
 }
 
@@ -1908,6 +1909,7 @@ impl Screen for OptionsScreen {
             return;
         }
         self.live.tick(root, "Wordmark", &self.env, cx);
+        super::options_flask::tick(root, &self.env, cx);
         let vp = cx.viewport().screen;
         let before = (self.places, self.home.places);
         self.place(vp);

@@ -582,8 +582,14 @@ fn placeholder_runs(line: &str) -> Vec<(&str, bool)> {
 /// Twitch access, Twitch's Glitch ([`twitch_glitch`]). Never a switch's
 /// drawing: the card draws a mark whole, outside what it fades, and
 /// nothing strikes, tints or outlines it (`options_cards::Art::Mark`).
+/// The same way, a card of one action's own drawing (round DA):
+/// Experimental settings' flask (`options_flask`).
 pub fn mark(id: &str) -> Option<DrawFn> {
-    (id == "twitch").then(|| Rc::new(twitch_glitch) as DrawFn)
+    match id {
+        "twitch" => Some(Rc::new(twitch_glitch) as DrawFn),
+        super::options_levels::EXPERIMENTAL => Some(Rc::new(super::options_flask::flask) as DrawFn),
+        _ => None,
+    }
 }
 
 /// Twitch's Glitch as Twitch's brand package ships it

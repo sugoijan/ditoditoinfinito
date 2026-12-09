@@ -544,7 +544,7 @@ fn every_outlined_box_keeps_its_box() {
     if std::env::var("DDI_PRINT_OUTLINES").is_ok() {
         println!("{text}");
     }
-    assert_eq!((o.lines.len(), digest(&text).as_str()), (3367, "22757f83c7957d88"), "the boxes outlined");
+    assert_eq!((o.lines.len(), digest(&text).as_str()), (3391, "5e1fb7376d3e828c"), "the boxes outlined");
 }
 
 /// Round DA, item 20: no drawing outlines a box with four bars that

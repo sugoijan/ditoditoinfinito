@@ -124,8 +124,9 @@ pub(super) enum Art {
     /// or what a switch adds), `on` false where it is to show faded and
     /// struck through.
     Drawn { draw: DrawFn, on: bool },
-    /// A brand's mark (round TL, `options_cards_art::mark`): drawn whole,
-    /// outside what the card fades, never struck or tinted.
+    /// A brand's mark (round TL, `options_cards_art::mark`), or a card of
+    /// one action's own drawing (round DA): drawn whole, outside what the
+    /// card fades, never struck or tinted.
     Mark { draw: DrawFn },
     /// A controller's Start or Back card (round LR): a drawing of what the
     /// control does, and the control bound to it shown in its note's

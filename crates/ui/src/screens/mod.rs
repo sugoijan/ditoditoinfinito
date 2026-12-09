@@ -103,6 +103,7 @@ pub mod options_cards_art;
 mod options_home_art;
 mod options_switch_art;
 pub mod options_dials;
+mod options_flask;
 pub mod options_countdown;
 pub mod options_model;
 pub mod options_pad_details;
