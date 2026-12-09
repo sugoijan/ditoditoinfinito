@@ -3435,6 +3435,13 @@ fn title_screen(
                     cx.push(screen);
                 }
                 Choice::Credits => cx.push(credits_screen(&e)),
+                // Over the menu, its Back the menu again.
+                Choice::History => match songs.as_ref().and_then(|songs| {
+                    crate::play_history::screen(&e, songs, Some(sound.clone()), false)
+                }) {
+                    Some(screen) => cx.push(screen),
+                    None => cx.push(sample::history_screen(&e)),
+                },
                 Choice::Quit => cx.request(UiRequest::Quit),
             }
         }),

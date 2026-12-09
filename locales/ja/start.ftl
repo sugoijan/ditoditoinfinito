@@ -8,4 +8,6 @@ start-options = 設定
 
 start-credits = クレジット
 
+start-history = プレイ履歴
+
 start-quit = 終了

@@ -15,6 +15,9 @@ pub enum Choice {
     Multiplayer,
     Options,
     Credits,
+    /// The play history (round HS), under Credits: the choices above it
+    /// stay where they were.
+    History,
     Quit,
 }
 
@@ -25,6 +28,7 @@ impl Choice {
             Self::Multiplayer => "Multiplayer",
             Self::Options => "Options",
             Self::Credits => "Credits",
+            Self::History => "History",
             Self::Quit => "Quit",
         }
     }
@@ -92,6 +96,7 @@ impl StartScreen {
             Choice::Multiplayer,
             Choice::Options,
             Choice::Credits,
+            Choice::History,
         ];
         if self.desktop {
             choices.push(Choice::Quit);
@@ -118,6 +123,7 @@ impl StartScreen {
             ("Multiplayer", start::multiplayer_open(), "TitleMenu.Choice"),
             ("Options", start::options(), "TitleMenu.Choice"),
             ("Credits", start::credits(), "TitleMenu.Choice"),
+            ("History", start::history(), "TitleMenu.Choice"),
         ];
         if self.desktop {
             entries.push(("Quit", start::quit(), "TitleMenu.Choice"));
@@ -471,6 +477,8 @@ mod tests {
             assert!(!h.requests.contains(&UiRequest::Quit));
             if desktop {
                 h.key("ArrowUp", "ArrowUp");
+                assert_eq!(h.ui.focused(), Some("History"));
+                h.key("ArrowUp", "ArrowUp");
                 assert_eq!(h.ui.focused(), Some("Credits"));
                 for _ in 0..3 {
                     h.key("ArrowUp", "ArrowUp");
@@ -499,11 +507,18 @@ mod tests {
             h.pad(MenuAction::Down, true);
             h.pad(MenuAction::Down, false);
             assert_eq!(h.ui.focused(), Some("Credits"));
+            // Play history under Credits, then Quit.
+            h.pad(MenuAction::Down, true);
+            h.pad(MenuAction::Down, false);
+            assert_eq!(h.ui.focused(), Some("History"));
+            assert!(h.centre("History")[1] > h.centre("Credits")[1]);
+            h.key("Enter", "Enter");
+            assert_eq!(*calls.borrow().last().unwrap(), Choice::History);
             if desktop {
                 h.pad(MenuAction::Down, true);
                 h.pad(MenuAction::Down, false);
                 assert_eq!(h.ui.focused(), Some("Quit"));
-                assert!(h.centre("Quit")[1] > h.centre("Credits")[1]);
+                assert!(h.centre("Quit")[1] > h.centre("History")[1]);
             }
         }
     }
@@ -527,7 +542,14 @@ mod tests {
                 h.send(crate::UiEvent::Resize { size, ratio: 1.0 });
                 h.run(0.3);
                 assert_eq!(h.ui.focused(), Some("Multiplayer"));
-                for name in ["Singleplayer", "Multiplayer", "Options", "Credits", "Quit"] {
+                for name in [
+                    "Singleplayer",
+                    "Multiplayer",
+                    "Options",
+                    "Credits",
+                    "History",
+                    "Quit",
+                ] {
                     if name == "Quit" && !desktop {
                         continue;
                     }

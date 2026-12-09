@@ -340,6 +340,9 @@ select-hint-plays = Plays
 # E: open the chart in the chart editor.
 select-hint-edit = Edit
 
+# H: opens the play history, every kept play of every song. Short.
+select-hint-play-history = Play history
+
 # F: mark the song shown as a favorite (a filled heart; it is listed in
 # the Favorites pack too). Short, about 12 letters.
 select-hint-favorite = Favorite
@@ -422,6 +425,10 @@ select-more-clear-search = Clear search
 
 # The chart's kept plays (and their replays).
 select-more-history = Chart history
+
+# Opens the play history: every kept play of every song, newest first
+# (beside "Chart history", which is one chart's).
+select-more-play-history = Play history
 
 # Watches the replay of the best play of the chart.
 select-more-watch-best = Watch best

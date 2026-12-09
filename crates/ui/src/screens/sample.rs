@@ -937,9 +937,24 @@ pub fn start_screen(env: &Env, desktop: bool) -> super::start::StartScreen {
                 Choice::Multiplayer => cx.push(multiplayer_screen(&e)),
                 Choice::Options => cx.push(options_screen(&e, None)),
                 Choice::Credits => cx.push(credits_screen(&e, &super::credits::sample())),
+                Choice::History => cx.push(history_screen(&e)),
                 Choice::Quit => cx.request(crate::UiRequest::Quit),
             }
         }),
+    )
+}
+
+/// The play history over no kept play (the sample start menu's Play
+/// history).
+pub fn history_screen(env: &Env) -> super::history::HistoryScreen {
+    use super::history::{HistoryScreen, HistorySource};
+    let plays = crate::state::history::Plays::new(Rc::new(
+        ddi_platform::history::MemoryPlayStore::default(),
+    ));
+    plays.load(|r| r.unwrap());
+    HistoryScreen::new(
+        env.clone(),
+        HistorySource::new(plays, Rc::new(Vec::new), Rc::new(|_, _| true)),
     )
 }
 

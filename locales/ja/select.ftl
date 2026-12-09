@@ -160,6 +160,8 @@ select-hint-plays = 履歴
 
 select-hint-edit = 編集
 
+select-hint-play-history = プレイ履歴
+
 select-hint-favorite = お気に入り
 
 select-hint-unfavorite = お気に入り解除
@@ -202,6 +204,8 @@ select-more-suggestions = 検索候補…
 select-more-clear-search = 検索をクリア
 
 select-more-history = 譜面のプレイ履歴
+
+select-more-play-history = プレイ履歴
 
 select-more-watch-best = ベストのリプレイ
 

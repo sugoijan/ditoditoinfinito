@@ -251,6 +251,53 @@ source's item is fetched at the same revision).
   latest play's origin and chart, the chart's best under the rules it was
   last played by; Find songs shows it.
 
+## The history screen (round HS, 2026-12-09)
+
+One screen across every song, as the maintainer approved it.
+
+- **Where it opens:** song select's More ("Play history") and its H key,
+  outside a room and a shared or fixed list (H is the first footer hint
+  to leave where the footer is full); the start menu's "Play history",
+  a secondary choice under Credits, so every choice above it keeps its
+  place and its key presses (the web loader's mirror of the menu,
+  `site/boot.js`, counts five rows); the web's `#/history`, desktop's
+  `--screen history`.
+  - From song select it takes song select's place (desktop: replaced on
+    the UI stack), so Back and "Go to the song" bring song select back
+    from its saved place. From the start menu it opens over the menu,
+    and Back returns there.
+- **What it lists** (`ddi_ui::state::history::list`, `PlayList`):
+  - every kept play from the summaries alone, newest first, with a
+    heading for each local day (the shell's time zone);
+  - each row shows the song and its chart as song select names them;
+  - it shows the score or the percent as the Score display says, the
+    list's grade and the lamp;
+  - it names the ruleset where it is not the one the chart is played by
+    now;
+  - it marks autoplay, quit and "judged again";
+  - rows are built only for the lines shown (the virtual list).
+  - A play whose song is gone shows only what is still known: its origin's
+    title and source for a found song, else "A song no longer in your
+    library". No title is ever invented.
+- **The chosen play's actions** under the list: Results, Watch replay,
+  Go to the song (`MenuPlace::go_to`: the song's pack opened, its chart
+  and style chosen, the search cleared), and Remove, pressed twice as
+  in the per-chart list.
+  - Desktop only: a found song's play that the library does not keep
+    offers Play while its source is on. Play asks the source for the
+    item again (`sources::find::play_again_screen`). Where the source is
+    off or not installed, one sentence says why.
+- **Filters:** a search over titles and artists, folded as song select
+  folds it, and three switches: these rules only, bests only, and quits
+  and autoplay hidden.
+  - Both are kept for the session in the theme's state
+    (`ThemeState::history_filters`), never in the settings.
+- **Left out:** statistics, graphs, exports and a calendar. Stage plays
+  are never kept, so they never show.
+- **No change to the stored form:** the screen reads the summaries
+  already kept. It adds no field to a play or a summary and no new
+  storage.
+
 ## What is not kept (for now)
 
 - **Calibration plays.**

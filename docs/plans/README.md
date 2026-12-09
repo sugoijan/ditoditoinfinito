@@ -525,7 +525,8 @@ so.
 - [Pump layouts](pump.md) (2026-10-13): done (ticked holds 2026-10-14,
   pump skins 2026-10-16, every bundled skin's own center 2026-10-22).
 - [The play history](play-history.md) (2026-10-16): done, replays and the
-  ghost included (decision 49); importing plays in `phase-10.md`.
+  ghost included (decision 49); importing plays in `phase-10.md`; the
+  history screen across every song (round HS, 2026-12-09) built.
 - [Phase 10](phase-10.md) (2026-10-21): importing plays done; FFR
   levels (SWF and text `beatBox`) imported on both shells, played by
   FFR's rules (`ffr`, in `rulesets.md`) where each chart is left to its

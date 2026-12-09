@@ -960,6 +960,10 @@ fn shell_call(shared: &Rc<Shared>, call: SelectCall, cx: &mut ddi_ui::Cx) {
                 cx.request(UiRequest::Navigate(
                     crate::router::Route::Calibrate.to_hash(),
                 ));
+            } else if what == "history" {
+                // The play history (`components::history_page`).
+                crate::select_preview::close();
+                cx.request(UiRequest::Navigate(crate::router::Route::History.to_hash()));
             }
         }
         SelectCall::ImportDanoni { .. }

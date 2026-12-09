@@ -247,6 +247,10 @@ pub type ShellFn = Rc<dyn Fn(SelectCall, &mut Cx)>;
 /// More's Volume (a phone's layout: [`SelectScreen::volume_item`]).
 pub const MORE_VOLUME: &str = "MoreVolume";
 
+/// More's item that opens the play history (H too): the shell is told
+/// [`SelectCall::Open`] `history`.
+pub const PLAY_HISTORY: &str = "PlayHistory";
+
 /// Where the list is: the song shown, its chart (the play route's
 /// index), the style (id), the search, the packs closed.
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -418,12 +422,14 @@ enum Item {
 
 /// The order song select's footer hints leave in where they do not fit
 /// beside its links (`footer_hints`; round Y3, `docs/plans/song-navigation.md`,
-/// "The footer's hints"): the editor's E first, then the plays' P, a
+/// "The footer's hints"): the play history's H first (More has it), the
+/// editor's E, then the plays' P, a
 /// room's players' L, Delete's managing, the heart's F, the style's Tab and
 /// the search's /; the song's and the chart's arrows, Enter, Escape and a
 /// room's T stay.
 fn footer_drop(keys: &[&str]) -> u8 {
     match keys {
+        ["H"] => 8,
         ["E"] => 7,
         ["P"] => 6,
         ["L"] => 5,
@@ -2886,6 +2892,7 @@ impl SelectScreen {
             ddi_l10n::msg::common::close(),
         );
         let (manage_hint, plays, edit) = (msg::hint_manage(), msg::hint_plays(), msg::hint_edit());
+        let all_plays = msg::hint_play_history();
         let favorite_hint = if favorite == Some(true) {
             msg::hint_unfavorite()
         } else {
@@ -2992,6 +2999,9 @@ impl SelectScreen {
         }
         if self.editing && !shared && now == Hints::Song && !self.layout.compact {
             hints.push(h(&["E"], &edit));
+        }
+        if self.offers_history() && now == Hints::Song && !self.layout.compact {
+            hints.push(h(&["H"], &all_plays));
         }
         // F: the song's heart.
         if favorite.is_some() {
@@ -4881,6 +4891,15 @@ impl SelectScreen {
                 }
                 return Handled::Yes;
             }
+            // The play history, every song's (H).
+            Input::Key(k)
+                if self.letter_shortcut(k)
+                    && self.offers_history()
+                    && k.key.eq_ignore_ascii_case("h") =>
+            {
+                self.call(SelectCall::Open("history".into()), cx);
+                return Handled::Yes;
+            }
             // The chart editor (E).
             Input::Key(k)
                 if self.letter_shortcut(k)
@@ -5072,6 +5091,13 @@ impl SelectScreen {
         );
     }
 
+    /// Whether the play history (every song's kept plays,
+    /// `screens::history`) opens from here: More's item and H, on the
+    /// library's own song select (never a room's nor a share's).
+    fn offers_history(&self) -> bool {
+        self.plays.is_some() && self.room.is_none() && !self.fixed_list()
+    }
+
     fn open_more(&self, cx: &mut Cx) {
         if self.room_more(cx) {
             return;
@@ -5088,6 +5114,9 @@ impl SelectScreen {
         let chart = pick.and_then(|i| charts.get(i));
         if self.plays.is_some() && chart.is_some() {
             items.push(("History".into(), msg::more_history().into()));
+        }
+        if self.offers_history() {
+            items.push((PLAY_HISTORY.into(), msg::more_play_history().into()));
         }
         if chart
             .and_then(|c| c.best.as_ref())
@@ -5214,6 +5243,7 @@ impl SelectScreen {
             favorites_mode::FAVORITE => self.toggle_favorite(root, cx),
             MORE_VOLUME => self.open_volume(cx),
             "History" => self.open_plays(cx),
+            PLAY_HISTORY => self.call(SelectCall::Open("history".into()), cx),
             "WatchBest" => self.watch_best(cx),
             "EditChart" => self.edit(cx),
             "PreviousChart" => self.move_chart(-1, root),

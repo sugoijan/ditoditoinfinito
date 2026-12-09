@@ -107,7 +107,7 @@
     const ox = (W - vw * k) / 2, oy = (H - vh * k) / 2;
     const narrow = vw < vh;
     const z = narrow ? vw / 480 : 1, lw = narrow ? 480 : vw, lh = vh / z, s = k * z;
-    const row = Math.max(52, 44 / s), menu = 4 * (row + 12) - 12;
+    const row = Math.max(52, 44 / s), menu = 5 * (row + 12) - 12;
     const th = Math.min(104, Math.max(24, lh - menu - 36));
     const top = Math.max(8, (lh - menu - th - 20) / 2);
     const w = Math.min(520, lw - 32, th * ASPECT) * s, h = w / ASPECT;

@@ -1415,6 +1415,16 @@ pub fn screen(env: &Env, songs: &Rc<Songs>, sound: Option<SharedPlayer>) -> Sele
                 cx.push(crate::calibrate::menu(&env, &songs, sound.clone()));
                 return;
             }
+            // The play history (`crate::play_history`), in song select's
+            // place: its Back and Go to the song bring song select back.
+            if matches!(&call, SelectCall::Open(what) if what == "history") {
+                if let Some(screen) =
+                    crate::play_history::screen(&env, &songs, sound.clone(), true)
+                {
+                    cx.replace(screen);
+                }
+                return;
+            }
             // Find songs (`crate::sources`), while a source is on.
             if matches!(&call, SelectCall::Open(what) if what == "find-songs") {
                 if songs.finding() {
