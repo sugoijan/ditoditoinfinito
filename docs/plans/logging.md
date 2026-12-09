@@ -225,7 +225,7 @@ come as messages, so it has `at_ms` alone).
 | skin ready | info | skin (its key), from (`load`, `built-in`, `stand-in`), at_ms |
 | scripts ready | info | scripts (any that load), at_ms |
 | pictures ready | info | shown, missing, at_ms |
-| announcer ready (desktop) | info | sounds, at_ms |
+| announcer ready | info | sounds (desktop: all of them; the web: those decoded by the play's start, the rest coming on behind it), at_ms |
 | play loaded | info | song, chart, took_ms, not_read (the parts kept from the play before or with nothing to read) |
 | a part of the play was given up | warn | part, kind (`stand-in`, `not loaded`, `not read`) |
 | play started | info | song, chart, layout, ruleset, purpose (`play`, `autoplay`, `replay`, `calibration`, `stage`, `watch`, `scene`, `cpu`, `seat`, `playtest`), restart, rate, sample_rate, running, latency_ms, audio_offset_ms, visual_offset_ms, audio_calibrated and display_calibrated (where a device profile is known), pads, from_s, length_s |
@@ -239,10 +239,26 @@ come as messages, so it has `at_ms` alone).
 | the movies were turned off for this play | warn | reason (`dropped frames`, `decoder behind`) |
 | a movie fell back to the software decoder (desktop) | warn | movie, from, kind |
 | its Lua stopped (`ddi::skin`, desktop) | warn | skin, cause (`clock`, `skin`), why |
+| the announcer's sounds were not read (`ddi::announcer`, desktop) | warn | kind (`not found`, `not opened`, `not read`, `not decoded`) |
+| a sound was not read (`ddi::scripts`, desktop) | warn | kind (`not read`, `not decoded`) |
+| the lyrics were not read (desktop) | warn | none |
+| song select's preview movie failed (`ddi::video`, desktop) | warn | kind |
 
 The movies' two lines were free sentences naming the movie's file
 (`MovieShell::warn`, gone); they are records of the shared slots now,
-the file and what a decoder said left out. The web's replay check,
+the file and what a decoder said left out (`VideoError::kind`). The
+announcer's, the scripts' sounds' and the lyrics' failures carried what
+was said of the file, which names it (`gameplay ready/said.ogg: …`);
+they say its kind alone now (a test: `play/voice.rs`, an announcer
+whose sounds do not decode). Left as they were: a song's scripts' Lua
+errors and notes (`ddi::scripts`, `why`, `note`: the Lua's own words,
+its chunks named by their place in the song's folder as the skins'
+`ddi::skin` records name theirs), the video decoder's lines, its crash's
+cause and its fall back's reason (the helper is given a movie as
+`<id>.<extension>` and its bytes, never a path; the OS decoders' words
+name none), the sound device's errors (the device's name, which a
+record may carry) and the shared play view's warnings (sizes, a skin's
+key, a script's stop). The web's replay check,
 once `console.error`, is the shared record. A sample, one play run
 headless on desktop (`crates/desktop/tests/play_log.rs`, its records
 printed with `DDI_LP_SAMPLE=1`), its time column the capture's fake
@@ -259,7 +275,28 @@ INFO  ddi::history: play kept play=001796826859926-673d5c0c
 INFO  ddi::play: play over song=u-29982ce7a132caf9 chart=1 frames=0 late_frames=0 worst_frame_ms=0 xruns=0
 ```
 
-(Headless, no view: no skin, pictures or frames.) The tests: the
+(Headless, no view: no skin, pictures or frames.) The same play on the
+web, a release bundle in headless Chrome opened on song select with
+`log=info` (`__DDI_DEBUG.log`'s lines; 2026-12-09):
+
+```
+INFO  ddi::play: chart read song=beatucada chart=4 layout=dance-single at_ms=41
+INFO  ddi::play: scripts ready scripts=false at_ms=52.1
+INFO  ddi::play: pictures ready shown=1 missing=0 at_ms=116
+INFO  ddi::play: skin ready skin=bundled:dance/infinito from=load at_ms=754.6
+INFO  ddi::play: music decoded length_s=108.4747 rate_hz=48000 at_ms=1110.1
+INFO  ddi::play: announcer ready sounds=47 at_ms=1113.4
+INFO  ddi::play: play loaded song=beatucada chart=4 took_ms=1113.5
+INFO  ddi::play: play started song=beatucada chart=4 layout=dance-single ruleset=ddi purpose=autoplay restart=false rate=1 sample_rate=48000 running=true latency_ms=37.3 audio_offset_ms=0 visual_offset_ms=0 audio_calibrated=false display_calibrated=false pads=0 from_s=0 length_s=108.47
+INFO  ddi::play: play ended song=beatucada chart=4 outcome=finished watched=false ran_s=106.54 song_s=105.26 clock_jumps=2 latency_min_ms=5.3 latency_max_ms=173.3
+INFO  ddi::play: play over song=beatucada chart=4 frames=6299 late_frames=57 worst_frame_ms=66.8 hand=active hand_steps=lighter
+INFO  ddi::history: play kept play=001796831118169-dc96cec5
+```
+
+(The machine was busy with a build: the late frames, the clock's jumps
+and the hand stepping lighter are that.) A quit says `outcome=quit`
+and is kept; R twice says `outcome=restarted`, a "play over", and a
+second "play started" with `restart=true`, without a load. The tests: the
 session's start and end and each outcome (`play/tests.rs`), the shell's
 parts (`play_log.rs`), the movies' warning (`movies/tests.rs`), the Lua's
 cause (desktop's `library/noteskins.rs`), and a song read from a folder
