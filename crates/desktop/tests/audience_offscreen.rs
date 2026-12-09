@@ -427,26 +427,61 @@ fn a_stage_watched_with_the_audience_is_drawn_behind_the_room() {
     let mut seat = ddi_desktop::room::StageRoom::audience(audience.clone());
     seat.wall_ms = wall.clone();
     *host.requested.borrow_mut() = Some(ddi_desktop::play::Request::stage(order, seat));
-    // The song read with the room's clock still, the stage standing
-    // where it was handed over (a watched stage may start by itself once
-    // read: its prompt is then never seen ready). Stepped with it, a read
-    // slower than 2,000 polls failed as never read; held past that here.
-    draws.wait_stage_prompt_held(&mut host, &mut ui, &env, 2_100);
-    // Start (the prompt's countdown would; pressed here at once).
-    if !host.playing() {
-        ui.handle(UiEvent::Key(ddi_ui::event::KeyEvent::down("Enter", "Enter")));
-        ui.handle(UiEvent::Key(ddi_ui::event::KeyEvent::up("Enter", "Enter")));
-    }
-    let mut waited = 0;
-    while !host.playing() {
+    // The song's read held (`common::rig::SlowSong`, as a loaded machine
+    // makes it slow) while frames pass on the room's clock: the prompt
+    // counts down from the first frame (Start never waits for what loads
+    // behind it), runs out and presses Start by itself, then waits on
+    // its loading screen; nothing started meanwhile, nothing pressed.
+    let slow = common::rig::SlowSong::hold();
+    let mut frames = 0;
+    let prompt_view = |env: &ddi_ui::screens::Env| {
+        let st = env.state.borrow();
+        (st.screen.clone(), st.prompt.as_ref().map(|p| p.countdown_state.clone()))
+    };
+    loop {
         step(FRAME_NS);
         stream(&mut sent);
         audience.borrow_mut().tick(wall());
         ui.set_clock(wall() as f64 / 1_000.0);
         ui.update(0.05);
         draws.poll(&mut host, &mut ui, &env);
-        waited += 1;
-        assert!(waited < 400, "the watched stage never started: {:?}", ui.layers());
+        assert!(!host.prompt_ready() && !host.playing(), "nothing started while the song is held");
+        frames += 1;
+        if prompt_view(&env).1.as_deref() == Some("done") {
+            break;
+        }
+        assert!(frames < 400, "the prompt never counted down: {:?}", prompt_view(&env));
+    }
+    // A few frames more on its loading screen, still nothing.
+    for _ in 0..10 {
+        step(FRAME_NS);
+        stream(&mut sent);
+        audience.borrow_mut().tick(wall());
+        ui.set_clock(wall() as f64 / 1_000.0);
+        ui.update(0.05);
+        draws.poll(&mut host, &mut ui, &env);
+        assert!(!host.playing(), "nothing started while the song is held");
+    }
+    assert_eq!(prompt_view(&env).0, "prompt", "its prompt shows");
+    assert!(
+        env.state.borrow().prompt.as_ref().is_some_and(|p| p.loading),
+        "its loading screen after Start"
+    );
+    // Let go: the stage starts by itself the moment the song is in (its
+    // Start pressed by the countdown above; no key here), the clocks
+    // still while the read runs in real time.
+    drop(slow);
+    let started = std::time::Instant::now();
+    while !host.playing() {
+        draws.poll(&mut host, &mut ui, &env);
+        ui.update(0.0);
+        std::thread::sleep(std::time::Duration::from_millis(10));
+        assert!(
+            started.elapsed() < common::rig::HUNG,
+            "the watched stage never started by itself: {:?} {:?}",
+            host.prompt_waiting(),
+            ui.layers()
+        );
     }
     let mut behind = Vec::new();
     let mut combos = [0u32; 2];
