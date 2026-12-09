@@ -309,22 +309,15 @@ fn job_of(still: &ddi_ui::screens::chooser::Still) -> Job {
     #[cfg(test)]
     tests::JOBS_MADE.set(tests::JOBS_MADE.get() + 1);
     if let Some(beside) = &still.beside {
-        // A pair: each part a still of its own at its share of the width.
-        let [w, h] = still.size;
-        let half = ((w as f32) * (1.0 - ddi_ui::screens::chooser::PAIR_GAP) / 2.0).round().max(1.0) as u32;
-        // Halves, but where the beside one was asked narrower (round PN,
-        // `StillPicture::pair_sharing`): it at its own width, this one the
-        // rest less the gap.
-        let (left, right) = if beside.size[0] < w {
-            let gap = ((w as f32) * ddi_ui::screens::chooser::PAIR_GAP).round() as u32;
-            (w.saturating_sub(beside.size[0] + gap).max(1), beside.size[0])
-        } else {
-            (half, half)
-        };
+        // A pair: each part a still of its own at its share of the width
+        // (halves, or unequal: round PN, `StillPicture::pair_sharing`), as
+        // tall as the picture less a row left clear under them (round
+        // PN's follow-up, `StillPicture::pair_above`).
+        let [[left, tall], [right, _]] = still.parts();
         let part = |s: &ddi_ui::screens::chooser::Still, width: u32| {
             let mut s = s.clone();
             s.beside = None;
-            s.size = [width, h];
+            s.size = [width, tall];
             s.live = false;
             let mut job = job_of(&s);
             job.source = job.key.clone();
@@ -2130,6 +2123,8 @@ mod tests {
                     subject: Subject::Field,
                     live: false,
                     beside: None,
+                    share: ddi_ui::screens::chooser::PAIR_HALF,
+                    foot: 0.0,
                 })
                 .collect(),
             ..Wanted::default()
@@ -2164,24 +2159,31 @@ mod tests {
         assert_eq!(again.drawn.borrow().len(), 2);
     }
 
-    /// Round PN: a pair whose beside part was asked narrower
-    /// (`StillPicture::pair_sharing`) draws it at that width and this one
-    /// at the rest less the gap; a pair of halves as before.
+    /// Round PN: a pair whose left part has a share of its own
+    /// (`StillPicture::pair_sharing`) draws it at that share and the
+    /// other at the rest less the gap, a pair of halves as before; with a
+    /// foot (round PN's follow-up, `StillPicture::pair_above`) both parts
+    /// that much shorter, the picture its size. Taken from the size the
+    /// pair is finally asked at, whatever its beside one was asked at (a
+    /// card asks at no size, then sets it).
     #[test]
     fn a_pairs_parts_take_the_widths_asked() {
         let mut w = wanted(&[Some("bundled:Infinito"), Some("bundled:Delta")]);
         w.stills[0].size = [200, 300];
         let mut delta = w.stills[1].clone();
-        delta.size = [200, 300];
-        w.stills[0].beside = Some(Box::new(delta.clone()));
+        delta.size = [0, 0];
+        w.stills[0].beside = Some(Box::new(delta));
         let widths = |still: &Still| match job_of(still).compose {
             Some(Compose::Pair(parts)) => [parts[0].size, parts[1].size],
             _ => panic!("a pair"),
         };
         assert_eq!(widths(&w.stills[0]), [[88, 300], [88, 300]]);
-        delta.size = [120, 300];
-        w.stills[0].beside = Some(Box::new(delta));
-        assert_eq!(widths(&w.stills[0]), [[56, 300], [120, 300]]);
+        w.stills[0].share = 0.32;
+        assert_eq!(widths(&w.stills[0]), [[64, 300], [112, 300]]);
+        w.stills[0].share = ddi_ui::screens::chooser::PAIR_HALF;
+        w.stills[0].foot = 0.11;
+        assert_eq!(widths(&w.stills[0]), [[88, 267], [88, 267]]);
+        assert_eq!(job_of(&w.stills[0]).size, [200, 300]);
     }
 
     #[test]
@@ -2405,6 +2407,8 @@ mod tests {
                 subject: Subject::Scene(Box::new(scene)),
                 live: false,
                 beside: None,
+                share: ddi_ui::screens::chooser::PAIR_HALF,
+                foot: 0.0,
             }
         };
         let words = |st: &Stills<Never>| -> Vec<Vec<String>> {

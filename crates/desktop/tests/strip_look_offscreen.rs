@@ -30,6 +30,8 @@ fn snap(source: &str, settings: Settings) -> Still {
         subject: Subject::Scene(Box::new(scene)),
         live: false,
         beside: None,
+        share: ddi_ui::screens::chooser::PAIR_HALF,
+        foot: 0.0,
     }
 }
 

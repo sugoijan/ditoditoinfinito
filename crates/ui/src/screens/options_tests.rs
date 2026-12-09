@@ -2678,6 +2678,12 @@ fn pump_arrows_open_a_chooser_of_the_pump_skins_on_a_pump_layout() {
                         let y = |p: &ddi_engine::demo::Phrase, arrow: f32| p.arrows(n.tick) * arrow;
                         assert!((y(four, arrow_four) - y(five, arrow_five)).abs() < 0.5, "{n:?}");
                     }
+                    // Asked at no size and sized after, as its card asks
+                    // (round PN's follow-up): the parts at its share still.
+                    let mut asked = (**still).clone().request("t".into(), [0, 0], false);
+                    asked.size = [220, 330];
+                    let [left, right] = asked.parts();
+                    assert_eq!([left[0], right[0]], [86, 108], "{:?}", asked.parts());
                     pump
                 }
                 None => still,

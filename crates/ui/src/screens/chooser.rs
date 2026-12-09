@@ -61,6 +61,14 @@ pub struct Still {
     /// in the right, [`PAIR_GAP`] of the width between; each drawn as a
     /// still of its own (its own layout and skin), then put together.
     pub beside: Option<Box<Still>>,
+    /// This one's share of the width where [`Still::beside`] is drawn
+    /// beside it ([`StillPicture::share`]): the shell takes the parts'
+    /// widths from it and the picture's size as finally asked, which a
+    /// card sets after the request.
+    pub share: f32,
+    /// The share of the height left clear under a pair's parts
+    /// ([`StillPicture::foot`]).
+    pub foot: f32,
 }
 
 /// What a still draws: one of four.
@@ -279,10 +287,35 @@ pub struct StillPicture {
     /// [`PAIR_GAP`]: [`PAIR_HALF`], halves, but where a pair says
     /// otherwise ([`StillPicture::pair_sharing`], round PN).
     pub share: f32,
+    /// Where [`StillPicture::beside`] is drawn beside it: the share of the
+    /// picture's height left clear under both parts, for a row of their
+    /// names ([`StillPicture::pair_above`], round PN's follow-up); 0, the
+    /// parts the picture's height.
+    pub foot: f32,
 }
 
 /// Each part's share of a pair's width, by default.
 pub const PAIR_HALF: f32 = (1.0 - PAIR_GAP) / 2.0;
+
+impl Still {
+    /// A pair's two parts' sizes in pixels at its size: the left at its
+    /// [`Still::share`] of the width (halves alike), the right the rest
+    /// less [`PAIR_GAP`], both as tall as the picture less its
+    /// [`Still::foot`].
+    pub fn parts(&self) -> [[u32; 2]; 2] {
+        let [w, h] = self.size;
+        let gap = ((w as f32) * PAIR_GAP).round() as u32;
+        let (left, right) = if self.share == PAIR_HALF {
+            let half = ((w as f32) * (1.0 - PAIR_GAP) / 2.0).round().max(1.0) as u32;
+            (half, half)
+        } else {
+            let right = ((w as f32) * (1.0 - PAIR_GAP - self.share)).round().max(1.0) as u32;
+            (w.saturating_sub(right + gap).max(1), right)
+        };
+        let tall = ((h as f32) * (1.0 - self.foot)).round().max(1.0) as u32;
+        [[left, tall], [right, tall]]
+    }
+}
 
 /// A tile's framing is its still's: [`StillPicture::field`], the field
 /// preview as Options shows it, the background at each side of the lanes
@@ -357,6 +390,7 @@ impl StillPicture {
             moves: false,
             beside: None,
             share: PAIR_HALF,
+            foot: 0.0,
         }
     }
 
@@ -364,18 +398,10 @@ impl StillPicture {
     /// drawn `live` too.
     pub fn request(self, source: String, size: [u32; 2], live: bool) -> Still {
         // A pair is drawn once, never live; nor a part of a screen (round
-        // PX-I, `Scene::part`).
-        // A pair of unequal parts (round PN): the beside one asked at its
-        // own part's size, which says the shell its share.
-        let share = self.share;
-        let beside = self.beside.map(|b| {
-            let size = if share == PAIR_HALF {
-                size
-            } else {
-                [((size[0] as f32) * (1.0 - PAIR_GAP - share)).round().max(1.0) as u32, size[1]]
-            };
-            Box::new(b.request(String::new(), size, false))
-        });
+        // PX-I, `Scene::part`). Its parts' sizes are the shell's, from its
+        // share and foot and the size it is finally asked at.
+        let (share, foot) = (self.share, self.foot);
+        let beside = self.beside.map(|b| Box::new(b.request(String::new(), size, false)));
         let part = self.subject.scene().is_some_and(|s| s.part.is_some());
         Still {
             source,
@@ -384,6 +410,8 @@ impl StillPicture {
             size,
             live: live && beside.is_none() && !part,
             beside,
+            share,
+            foot,
         }
     }
 
@@ -401,6 +429,18 @@ impl StillPicture {
     /// (round PN: Pump arrows' "As above", the dance skin's receptors
     /// small beside its five-panel field), `right` the rest less
     /// [`PAIR_GAP`].
+    /// [`StillPicture::pair`] with a row `foot` of the picture's height
+    /// left clear under both parts, the tile's ground there, for what
+    /// `over` writes in it (Holds' and Fail's names, round PN's
+    /// follow-up: never over a note).
+    pub fn pair_above(left: StillPicture, right: StillPicture, foot: f32, over: Option<DrawFn>) -> Picture {
+        let mut p = StillPicture::pair(left, right, over);
+        if let Picture::Still(s) = &mut p {
+            s.foot = foot.clamp(0.0, 0.5);
+        }
+        p
+    }
+
     pub fn pair_sharing(left: StillPicture, right: StillPicture, share: f32, over: Option<DrawFn>) -> Picture {
         Picture::Still(Box::new(StillPicture {
             over,

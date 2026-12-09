@@ -26,7 +26,7 @@ pub const BEAT: i64 = ddi_chart::TICKS_PER_BEAT;
 
 /// A scene: its notes, the presses that judge them, what of it the
 /// picture shows and when.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, PartialEq)]
 pub struct Scene {
     /// A built-in layout's id it is played on (Onigiri's lane, a double
     /// layout); `None`: the player's style's.
@@ -88,6 +88,41 @@ pub struct Scene {
     /// screen drawn as large as that makes it, then cut. A still alone,
     /// never live. `None`: the whole screen.
     pub part: Option<[f32; 4]>,
+    /// Whether the HUD shows the play's score (round PN's follow-up:
+    /// Fail's pictures leave it out, saying nothing of the rule); the
+    /// frame's score left empty where it does not. Presentation only.
+    pub score: bool,
+}
+
+impl std::fmt::Debug for Scene {
+    /// As derived, `score` only where it is off: the debug text of every
+    /// scene showing it (which records keep) unchanged.
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let mut d = f.debug_struct("Scene");
+        d.field("layout", &self.layout)
+            .field("bpm", &self.bpm)
+            .field("notes", &self.notes)
+            .field("presses", &self.presses)
+            .field("from", &self.from)
+            .field("length", &self.length)
+            .field("moment", &self.moment)
+            .field("rate", &self.rate)
+            .field("fps", &self.fps)
+            .field("framing", &self.framing)
+            .field("ghost", &self.ghost)
+            .field("lyric", &self.lyric)
+            .field("hand", &self.hand)
+            .field("opponents", &self.opponents)
+            .field("backdrop", &self.backdrop)
+            .field("touch", &self.touch)
+            .field("battle", &self.battle)
+            .field("chat", &self.chat)
+            .field("part", &self.part);
+        if !self.score {
+            d.field("score", &self.score);
+        }
+        d.finish()
+    }
 }
 
 /// A Battle stage round a scene's play ([`Scene::battle`]), described
@@ -395,6 +430,7 @@ impl Scene {
             battle: None,
             chat: false,
             part: None,
+            score: true,
         }
     }
 
@@ -628,6 +664,9 @@ impl ScenePlay {
         let watched = self.scene.battle.as_ref().is_some_and(|b| b.watched);
         if watched {
             frame.watched(true);
+        }
+        if !self.scene.score {
+            frame.score = ScoreView::default();
         }
         DemoFrame {
             frame,

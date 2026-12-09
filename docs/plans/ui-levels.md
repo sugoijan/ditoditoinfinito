@@ -5461,8 +5461,9 @@ The maintainer's review pass 10 asked for six pictures again.
 `options_judged.rs`. Each tile is the game's play judged under ITG (the
 player's ruleset where it is a StepMania one) with that choice: four
 taps and two long notes side by side, the second starting while the
-first is held, in Single beside Pump single (`chooser::pair`, the
-layouts' names under them), still just after the first long note's
+first is held, in Single beside Pump single (`chooser::pair_above`,
+the layouts' names in a row of their own under the two fields, clear of
+their notes, round PN's follow-up), still just after the first long note's
 end. Dance gives the long note one result at its end (OK under
 Single's; StepMania's pump game draws none, so Pump's combo counts it
 once, 6 in both), Ticked counts the combo at each tick (13 or more in
@@ -5470,12 +5471,17 @@ both), By game Single's OK beside Pump's ticks. Stills only (a pair
 never moves).
 
 **Fail** (`fail`, the same): one play at two moments side by side,
-"After the life runs out" and "At the song's end": eighths, the first
-seven missed (the life empty a beat into the loop), forty hit, the last
-six missed again. Immediate: FAILED and the field cleared in both;
+"After the life runs out" and "At the song's end", the names in a row
+under the fields as Holds' are: eighths, the first seven missed (the
+life empty a beat into the loop), the next ninety-one hit, the last
+twelve missed again; the first moment 42 beats after the life ran out.
+No score in the HUD (it says nothing of the rule; `Scene::score`), the
+life gauge the subject. Immediate: FAILED and the field cleared in both;
 Delayed: the gauge empty and the notes still judged, then FAILED;
-Fail at end: the gauge filling again, then FAILED as it ends empty;
-Off: filling again, and no FAILED at the end.
+Fail at end: the gauge filled again, over a third of its width as drawn
+(life 0.61), then FAILED as it ends empty; Off: the same, and no FAILED
+at the end (round PN's follow-up: a sliver of refilling life did not
+tell Fail at end from Delayed).
 
 **Sharing's Server** (`share.server`, Advanced with sharing by link on):
 its card's quiet word at its foot under the address, as a choice's card
