@@ -4739,17 +4739,18 @@ lanes readable, as a play over its background.
 
 **The scenes** (`Framing::Field` and `Framing::Strip`). A still of a
 scene framed round the field is drawn at a backdrop brightness of at
-least 0.6 under a band of at least 0.8, the study's values
+least 0.6 (0.8 since round PN, below) under a band of at least 0.8, the study's values
 (`chooser::SCENE_BACKDROP`, set on the still's settings by
 `StillPicture::scene` and `heard`, so its key changes with them);
 `FieldPreview::render_scene` then draws the scenes' backdrop (the mock,
 or what the shell registered for the scene) with the band, the field
 filter, rather than the tile's transparent ground. The whole screen's
-scenes are as they were (since round DP their floors are named:
-`chooser::SCREEN_SKY`, 0.8, for those showing the play's screen on the
-sky, Field position, Debug overlay, the hand's screen and the touch
-controls, `chooser::screen_floor`; `SCENE_BACKDROP`'s 0.6 for Lyrics,
-the background rows and a Battle stage; each band's floor as before). The receptors' flashes and the explosions now
+scenes are as they were (round DP named their floors; since round PN
+there is one, `chooser::SCENE_BACKDROP`'s 0.8, for every Settings
+scene, framed round the field or the whole screen, Holds' and Fail's
+parts too, `chooser::backdrop_floor`: brighter than a play's own
+default, 0.4, because a tile is small and its sky must read; each
+band's floor as before). The receptors' flashes and the explosions now
 show: on the transparent ground they did not (Explosions' and Vary
 bursts' On tiles showed none; Reverse's, Ghost's, Timing error's and
 Assist clap's receptor flashes were lost). Rows: Gameplay's Reverse,
