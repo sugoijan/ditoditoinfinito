@@ -199,6 +199,9 @@ pub struct HistoryScreen {
     /// read after the screen opened (the web's) take the focus to the
     /// list, which the screen opens on.
     pressed: bool,
+    /// The list's scroll the view was last published at by `update`: a
+    /// change (a key's move easing, the wheel, a drag) publishes it again.
+    published_scroll: f64,
 }
 
 impl HistoryScreen {
@@ -236,6 +239,7 @@ impl HistoryScreen {
             today: None,
             since_today: 0.0,
             pressed: false,
+            published_scroll: 0.0,
         };
         s.today = s.read_today();
         s.refresh();
@@ -1285,7 +1289,12 @@ impl Screen for HistoryScreen {
             None => {}
         }
         let new_day = self.follow_today(dt);
-        if cx.is_current_screen() && (new_day || self.env.state.borrow().screen != "history") {
+        let scroll = self.list.scroll();
+        let scrolled = scroll != self.published_scroll;
+        self.published_scroll = scroll;
+        if cx.is_current_screen()
+            && (new_day || scrolled || self.env.state.borrow().screen != "history")
+        {
             self.publish();
         }
     }

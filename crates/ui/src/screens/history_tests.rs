@@ -592,3 +592,43 @@ fn a_long_history_opens_with_its_first_heading_shown() {
     assert_eq!(v.selected, Some(id(AT)));
     assert_eq!(v.scroll, 0.0, "the first heading back in view");
 }
+
+/// Round BT2: the published view follows the list as it scrolls, by a
+/// key's move as it eases, the wheel and a drag (the web's
+/// `__DDI_DEBUG.ui.theme.history.scroll`), not only as a key is taken.
+#[test]
+fn the_view_follows_the_list_s_scroll_by_keys_the_wheel_and_a_drag() {
+    use crate::event::WheelSource;
+    let plays = plays_of(
+        (0..40)
+            .map(|i| ddi_play(AT - f64::from(i) * 7.0 * HOUR, 0.9))
+            .collect(),
+    );
+    let (mut h, e, _) = open(plays, super::super::DESIGN);
+    assert_eq!(view(&e).scroll, 0.0);
+    // End: the list eases down to the last play.
+    h.key("End", "End");
+    h.run(2.0);
+    let end = view(&e).scroll;
+    assert!(end > 0.0, "End: {end}");
+    h.key("Home", "Home");
+    h.run(2.0);
+    assert_eq!(view(&e).scroll, 0.0, "Home");
+    // The wheel over the list.
+    let at = h.centre("List");
+    h.wheel_stream(at, &[120.0; 5], WheelSource::Pixels, 0.05);
+    h.run(2.0);
+    let wheeled = view(&e).scroll;
+    assert!(wheeled > 0.0, "wheel: {wheeled}");
+    // A drag up the list scrolls it further.
+    h.drag(
+        PointerKind::Mouse,
+        [at[0], at[1] + 150.0],
+        [at[0], at[1] - 150.0],
+        0.3,
+        12,
+    );
+    h.run(2.0);
+    let dragged = view(&e).scroll;
+    assert!(dragged > wheeled, "drag: {wheeled} then {dragged}");
+}
