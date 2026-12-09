@@ -648,7 +648,7 @@ fn the_empty_search_shows_its_placeholder_whatever_the_list_holds() {
             })
             .collect();
         let (mut h, e, _) = open_in(plays_of(plays), size, crate::TextMode::Mirror);
-        let shown = |h: &Harness| h.texts().iter().any(|t| *t == hint);
+        let shown = |h: &Harness| h.texts().contains(&hint);
         assert!(shown(&h), "{size:?}: at open");
         // A search typed, then cleared, then Enter.
         h.key("Slash", "/");
