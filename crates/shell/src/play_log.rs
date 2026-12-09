@@ -215,7 +215,8 @@ impl Load {
         }
     }
 
-    /// The announcer's sounds decoded: `sounds` of them.
+    /// The announcer's sounds decoded: `sounds` of them (the web's, those
+    /// decoded by the play's start: nothing waits for the rest).
     pub fn announcer_ready(&mut self, now_ms: f64, sounds: usize) {
         if self.first(Part::Announcer) {
             ddi_log::info!(
@@ -229,7 +230,8 @@ impl Load {
 
     /// Everything the play waits for is in, at its start: how long the
     /// load took, and the parts it did not read again (kept from the
-    /// play before, or none to read). Once a load.
+    /// play before, or none to read; left out where every part was).
+    /// Once a load.
     pub fn loaded(&mut self, now_ms: f64) {
         if std::mem::replace(&mut self.loaded, true) {
             return;
@@ -244,7 +246,7 @@ impl Load {
             song = %self.song,
             chart = self.chart,
             took_ms = self.at(now_ms),
-            not_read = %kept.join(","),
+            not_read = (!kept.is_empty()).then(|| kept.join(",")),
             "play loaded"
         );
     }
@@ -426,6 +428,19 @@ mod tests {
             text(&records[2], "not_read").as_deref(),
             Some("chart,music,scripts,pictures,announcer")
         );
+        // Every part told: nothing said of what was not read.
+        let mut load = Load::new("u-0123456789abcdef", 2, 3000.0);
+        load.chart_read(3010.0, "dance-single", None);
+        load.music_decoded(3020.0, 95.5, 48_000.0, None);
+        load.skin_ready(3030.0, "dance/Infinito", SkinFrom::Load);
+        load.scripts_ready(3040.0, false, false);
+        load.pictures_ready(3050.0, 1, 0);
+        load.announcer_ready(3060.0, 47);
+        load.loaded(3070.0);
+        let records = cap.take();
+        let loaded = records.last().unwrap();
+        assert_eq!(loaded.message, "play loaded");
+        assert_eq!(loaded.field("not_read"), None);
     }
 
     #[test]

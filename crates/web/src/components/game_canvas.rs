@@ -2664,6 +2664,11 @@ impl GameCanvas {
             }
             SongSource::Calibration(_) => Default::default(),
         };
+        // The announcer's sounds decode behind the prompt and nothing
+        // waits for them: those in by now (the rest come on behind it).
+        if let Some(voice) = &self.voice {
+            self.story.announcer_ready(story_now(), voice.borrow().decoded());
+        }
         // Everything the play waits for is in.
         self.story.loaded(story_now());
         match PlaySession::start(&play_song, chart, &self.settings, config, audio, buffer) {
