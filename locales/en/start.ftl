@@ -13,9 +13,5 @@ start-options = Settings
 # Who made the game, its songs and the rest; their licenses.
 start-credits = Credits
 
-# Under Credits: every play kept, of every song, newest first (the
-# play history screen).
-start-history = Play history
-
 # Desktop only: ends the game.
 start-quit = Quit

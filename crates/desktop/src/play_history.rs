@@ -8,8 +8,7 @@
 //!
 //! Opened from song select it takes song select's place on the stack
 //! (`Cx::replace`), and its Back and Go to the song bring song select
-//! back, built from the place; opened from the start menu (or `--screen
-//! history`) it is over the start menu, its Back closing it.
+//! back, built from the place; `--screen history` opens it so too.
 
 use std::rc::Rc;
 

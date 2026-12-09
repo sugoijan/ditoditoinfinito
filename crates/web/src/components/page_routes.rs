@@ -185,7 +185,6 @@ impl PagePage {
                             }
                             Choice::Options => Route::Options,
                             Choice::Credits => Route::Credits,
-                            Choice::History => Route::History,
                             Choice::Quit => return,
                         };
                         cx.request(UiRequest::Navigate(route.to_hash()));

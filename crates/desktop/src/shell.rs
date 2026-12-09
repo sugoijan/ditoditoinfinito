@@ -3100,9 +3100,10 @@ fn library_ui_with(
     } else if first == "experimental" {
         ui.push(experimental_screen(&env));
     } else if first == "history"
-        && let Some(screen) = crate::play_history::screen(&env, songs, Some(sound), false)
+        && let Some(screen) = crate::play_history::screen(&env, songs, Some(sound), true)
     {
-        // The play history over the start menu, as its entry opens it.
+        // The play history in song select's place, as song select's H
+        // opens it: its Back song select.
         ui.push(screen);
     }
     (ui, env, look)
@@ -3442,13 +3443,6 @@ fn title_screen(
                     cx.push(screen);
                 }
                 Choice::Credits => cx.push(credits_screen(&e)),
-                // Over the menu, its Back the menu again.
-                Choice::History => match songs.as_ref().and_then(|songs| {
-                    crate::play_history::screen(&e, songs, Some(sound.clone()), false)
-                }) {
-                    Some(screen) => cx.push(screen),
-                    None => cx.push(sample::history_screen(&e)),
-                },
                 Choice::Quit => cx.request(UiRequest::Quit),
             }
         }),

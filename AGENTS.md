@@ -554,8 +554,9 @@ Rust and the browser are implementation details, not advertised features.
   switches kept for the session, `ThemeState::history_filters`; the
   chosen play's Results, Watch replay, Go to the song,
   `place::MenuPlace::go_to`, Remove pressed twice, and on desktop a found
-  song's Play while its source is on; opened by song select's More and H
-  and the start menu's Play history), desktop's Find songs page (`find_songs.rs`, absent
+  song's Play while its source is on; opened by Freeplay's song select's
+  More and H, never a room's nor a share's, its Back song select),
+  desktop's Find songs page (`find_songs.rs`, absent
   from the web's build: a page over a `FindModel`, its sources, This
   computer's folders, a field searched as it rests, results with Play and
   Import; `docs/plans/source-plugins.md`, stage 2; opened from an online
@@ -3258,7 +3259,8 @@ Rust and the browser are implementation details, not advertised features.
   `--songs DIR` (a folder for this run), `--sample`, `--screen
   start|select|results|settings|calibration|credits|announcer|multiplayer|room|experimental|history`
   (`options`, Settings' name before, still taken; `history` the play
-  history over the start menu, `play_history.rs`), `--dev`, `--widgets`,
+  history in song select's place, its Back song select,
+  `play_history.rs`), `--dev`, `--widgets`,
   `--play SONG [--chart N] [--auto | --auto=pad] [--start]`,
   `--edit SONG [--chart N]` (the chart editor on it),
   `--replay PLAY_ID [--results] [--start]` (a kept play's replay, or its

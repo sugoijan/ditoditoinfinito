@@ -12,7 +12,8 @@
 //!   disk, the next one chosen;
 //! - Go to the song brings song select back on the song, its search gone;
 //! - H again and Back bring song select back as it was;
-//! - `--screen history` opens it over the start menu.
+//! - `--screen history` opens it in song select's place, its Back song
+//!   select.
 //!
 //! Its pictures at 1280×720, 720×1280 and 390×844, in English and
 //! Japanese, full and empty, where `DDI_OFFSCREEN_PPM` names a folder and
@@ -304,7 +305,7 @@ fn the_play_history_on_desktop() {
     assert_eq!(r.h.ui.layers().len(), 2, "{:?}", r.h.ui.layers());
     assert!(env.state.borrow().history.is_none());
 
-    // `--screen history`: over the start menu, its Back the start menu.
+    // `--screen history`: in song select's place, its Back song select.
     let (ui, env2, _) =
         ddi_desktop::shell::library_ui("history", common::ui::nfkd(), sound.clone(), &songs);
     env2.reduced_motion.set(true);
@@ -315,7 +316,8 @@ fn the_play_history_on_desktop() {
     assert_eq!(r.view().kept, 4);
     r.h.key("Escape", "Escape");
     r.run(1.0);
-    assert_eq!(top(&r.h.ui), "start");
+    assert_eq!(top(&r.h.ui), "select");
+    assert_eq!(r.h.ui.layers().len(), 2, "{:?}", r.h.ui.layers());
 
     pictures(&songs, &sound, &first);
     let _ = ddi_platform::storage::flush();
@@ -410,35 +412,6 @@ fn pictures(songs: &Rc<Songs>, sound: &ddi_desktop::preview::SharedPlayer, templ
         }
     }
     assert!(ddi_l10n::set_language("en"));
-}
-
-/// The start menu's way in, Play history, under Credits (the choices
-/// above it where they were), drawn wide and upright where
-/// `DDI_OFFSCREEN_PPM` names a folder (`start-<w>x<h>.png`).
-#[test]
-fn the_start_menu_offers_the_history() {
-    let mut pictures = common::gpu::Pictures::new();
-    let mut uis = Vec::new();
-    for size in [[1280u32, 720u32], [720, 1280]] {
-        let (mut ui, _env) = common::ui::theme("start", common::ui::identity(), size, true);
-        common::ui::frames(&mut ui, 1.0);
-        pictures.shot(&mut ui, size, &format!("start-{}x{}.png", size[0], size[1]));
-        uis.push(ui);
-    }
-    for ui in uis {
-        let ys: Vec<f32> = [
-            "Singleplayer",
-            "Multiplayer",
-            "Options",
-            "Credits",
-            "History",
-            "Quit",
-        ]
-        .iter()
-        .map(|n| ui.bounds(n).unwrap_or_else(|| panic!("{n}"))[1])
-        .collect();
-        assert!(ys.windows(2).all(|w| w[0] < w[1]), "{ys:?}");
-    }
 }
 
 /// The full pictures' plays, made up for the look alone (never kept):

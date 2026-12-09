@@ -3201,3 +3201,72 @@ fn a_results_line_waiting_its_beat_is_said_without_another_event() {
     h.run_on_demand(15.0);
     assert_eq!(*log.borrow(), ["landed"]);
 }
+
+/// The play history opens from Freeplay's song select alone (More's item,
+/// H and its footer hint): a share's song select and a room's offer none,
+/// and their H opens nothing.
+#[test]
+fn the_play_history_opens_from_freeplays_song_select_alone() {
+    use super::data::SharedView;
+    use super::select::PlaysFn;
+    ddi_l10n::set_language("en");
+    let open_with = |data: SelectData, room: bool| {
+        let e = env();
+        let state = e.state.clone();
+        let mut h = Harness::new(DESIGN, DESIGN, 1.0, TextMode::Mirror);
+        let calls: Rc<RefCell<Vec<SelectCall>>> = Rc::default();
+        let c = calls.clone();
+        let shell: ShellFn = Rc::new(move |call, _| c.borrow_mut().push(call));
+        let feed: SharedFeed = Rc::new(RefCell::new(Feed::default()));
+        let plays: PlaysFn = Rc::new(|_, _| Vec::new());
+        let screen = if room {
+            let room = crate::state::room::RoomClient::shared(0, 1);
+            room.borrow_mut().set_rules_seen(true);
+            let orders = super::test_kit::Orders::default();
+            sample::room_select(&e, room.clone(), data)
+                .with_shell(shell, feed)
+                .with_plays(plays)
+                .with_room(room.clone(), super::test_kit::shell(&room, &orders))
+        } else {
+            let play: PlayFn = Rc::new(|_, _, _: &Env, _| {});
+            let open: OpenFn = Rc::new(|_: &Env, _| {});
+            SelectScreen::new(e, data, None, play, open)
+                .with_shell(shell, feed)
+                .with_plays(plays)
+        };
+        h.push(screen);
+        h.run(0.5);
+        (h, state, calls)
+    };
+    let history_asked = |calls: &Rc<RefCell<Vec<SelectCall>>>| {
+        calls
+            .borrow()
+            .iter()
+            .any(|c| *c == SelectCall::Open("history".into()))
+    };
+    let mut shared = library();
+    shared.shared = Some(SharedView {
+        pack: "A friend's pack".into(),
+        expires: None,
+        ..Default::default()
+    });
+    for (what, data, room, offered) in [
+        ("Freeplay", library(), false, true),
+        ("a share", shared, false, false),
+        ("a room", library(), true, false),
+    ] {
+        let (mut h, state, calls) = open_with(data, room);
+        // (Freeplay's H hint is the first a full footer leaves out.)
+        let hint = state.borrow().hints.iter().any(|t| t.starts_with("H "));
+        assert!(offered || !hint, "{what}: {:?}", state.borrow().hints);
+        h.tap(PointerKind::Mouse, "More");
+        h.run(0.3);
+        let item = h.texts().iter().any(|t| t == "Play history");
+        assert_eq!(item, offered, "{what}: More {:?}", h.texts());
+        h.key("Escape", "Escape");
+        h.run(0.3);
+        h.key("KeyH", "h");
+        h.run(0.3);
+        assert_eq!(history_asked(&calls), offered, "{what}: H");
+    }
+}

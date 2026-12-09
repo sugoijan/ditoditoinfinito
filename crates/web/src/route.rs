@@ -99,7 +99,7 @@ pub(crate) enum Route {
     Credits,
     /// The play history (`#/history`, `ddi_ui::screens::history`;
     /// `docs/plans/play-history.md`, "The history screen"): every kept
-    /// play, from song select's More (H) and the start menu.
+    /// play, from song select's More (H); its Back song select.
     History,
     /// The experimental settings (`#/experimental`,
     /// `ddi_ui::screens::experimental`; `docs/plans/ui-levels.md`, stage

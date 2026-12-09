@@ -255,17 +255,18 @@ source's item is fetched at the same revision).
 
 One screen across every song, as the maintainer approved it.
 
-- **Where it opens:** song select's More ("Play history") and its H key,
-  outside a room and a shared or fixed list (H is the first footer hint
-  to leave where the footer is full); the start menu's "Play history",
-  a secondary choice under Credits, so every choice above it keeps its
-  place and its key presses (the web loader's mirror of the menu,
-  `site/boot.js`, counts five rows); the web's `#/history`, desktop's
-  `--screen history`.
-  - From song select it takes song select's place (desktop: replaced on
-    the UI stack), so Back and "Go to the song" bring song select back
-    from its saved place. From the start menu it opens over the menu,
-    and Back returns there.
+- **Where it opens:** Freeplay's song select alone: its More ("Play
+  history") and its H key (H is the first footer hint to leave where the
+  footer is full); never a room's song select nor a share's or another
+  fixed list's, whose More and H offer nothing of it. The start menu
+  keeps its choices as they were (the maintainer's decision of
+  2026-12-09: a shortcut from the Freeplay song list only, for now).
+  The web's `#/history` and desktop's `--screen history` open it too.
+  - It takes song select's place (desktop: replaced on the UI stack), so
+    Back and "Go to the song" bring song select back from its saved
+    place; loaded directly (`#/history`, `--screen history`), its Back is
+    song select too (the web's `router::back_target`, falling back to
+    `#/select`).
 - **What it lists** (`ddi_ui::state::history::list`, `PlayList`):
   - every kept play from the summaries alone, newest first, with a
     heading for each local day (the shell's time zone): "Today" and
