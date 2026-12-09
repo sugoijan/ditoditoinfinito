@@ -181,13 +181,14 @@ fn time_of(env: &Env, cx: &Cx) -> f64 {
 pub fn flask(env: &Env, [w, h]: [f32; 2], cx: &mut Cx) -> Actor {
     let t = time_of(env, cx);
     let k = (w * 0.9 / NATURAL[0]).min(h * 0.92 / NATURAL[1]);
-    let mut f = drawn(env, t);
+    let mut f = drawn(env, t, k);
     call(&mut f, "zoom", &[k]);
     frame("FlaskCard", vec![f])
 }
 
-/// The flask at its own size at second `t`.
-pub fn drawn(env: &Env, t: f64) -> Actor {
+/// The flask at its own size at second `t`, to be drawn `k` times that
+/// size (its bubbles' count and size follow it, [`bubbles_at`]).
+pub fn drawn(env: &Env, t: f64, k: f32) -> Actor {
     let glass = env.color("Secondary");
     let none = |stroke| Style {
         stroke,
@@ -215,7 +216,7 @@ pub fn drawn(env: &Env, t: f64) -> Actor {
     paint(&mut liquid, t as f32);
     c.push(upright("FlaskLiquid", liquid));
     c.push(wave(env, t));
-    c.push(bubbles(env, t));
+    c.push(bubbles(env, t, k));
     // The walls: the outline's two sides down to halfway round the bottom's
     // corners (along the height), the bottom from there (across: each
     // curve where its slope is at most one), and the lip's bead.
@@ -302,17 +303,48 @@ fn wave(env: &Env, t: f64) -> Actor {
     frame("FlaskWave", fill)
 }
 
-/// One bubble at second `t`: its middle, radius and opacity, or none while
-/// it is gone (between leaving the liquid and rising again).
-pub fn bubble(j: usize, t: f64) -> Option<([f32; 2], f32, f32)> {
+/// The least radius a bubble is drawn at, in the picture's own pixels: on
+/// a card the flask is small, and a bubble of the flask's own size would
+/// be a dot.
+const BUBBLE_FLOOR: f32 = 2.0;
+
+/// How many bubbles a flask drawn `k` times its size has: fewer where it
+/// is small, so that larger ones have room.
+pub fn bubbles_at(k: f32) -> usize {
+    if k < 2.0 { 3 } else { BUBBLES }
+}
+
+/// Bubble `j`'s radius at `u` of its way up, in a flask drawn `k` times its
+/// size: its own (a bubble grows as it rises), or where that would be
+/// smaller than [`BUBBLE_FLOOR`] on the screen, from that floor up by as
+/// much as its own grows from the least.
+fn radius(j: usize, u: f32, k: f32) -> f32 {
+    let r0 = 0.95 + 0.42 * ((j * 3) % 4) as f32;
+    let own = r0 * (0.8 + 0.3 * u);
+    let floor = BUBBLE_FLOOR / k * (1.0 + 0.3 * (r0 - 0.95) / 1.26) * (1.0 + 0.3 * u);
+    own.max(floor)
+}
+
+/// One bubble at second `t`, of a flask drawn `k` times its size: its
+/// middle, radius and opacity, or none while it is gone (between leaving
+/// the liquid and rising again).
+pub fn bubble(j: usize, t: f64, k: f32) -> Option<([f32; 2], f32, f32)> {
     let jf = j as f32;
-    let period = 2.7 + 0.43 * ((j * 5) % 7) as f64 / 2.0;
-    let u = ((t / period + 0.17 + 0.29 * j as f64).rem_euclid(1.0)) as f32;
-    let start = BOTTOM - INSET - 3.0 - 1.4 * (j % 3) as f32;
+    // Where there are few, one way of rising each a third apart, so that one
+    // is always in the liquid; else each its own.
+    let few = bubbles_at(k) < BUBBLES;
+    let (period, phase) = if few {
+        (3.3, (j / 2) as f64 / 3.0)
+    } else {
+        (2.7 + 0.43 * ((j * 5) % 7) as f64 / 2.0, 0.17 + 0.29 * j as f64)
+    };
+    let u = ((t / period + phase).rem_euclid(1.0)) as f32;
+    // A bubble larger than its own starts higher, clear of the bottom.
+    let r0 = 0.95 + 0.42 * ((j * 3) % 4) as f32;
+    let start = BOTTOM - INSET - 3.0 - 1.4 * (j % 3) as f32 - (radius(j, 1.0, k) - 1.1 * r0).max(0.0);
     let end = SURFACE - 11.0;
     let y = start + (end - start) * u.powf(1.35);
-    let r0 = 0.95 + 0.42 * ((j * 3) % 4) as f32;
-    let r = r0 * (0.8 + 0.3 * u);
+    let r = radius(j, u, k);
     let lane = [-0.45, 0.3, -0.1, 0.55, -0.6, 0.12][j % 6];
     let wobble = 1.2 * (std::f32::consts::TAU * (1.3 * u) + jf).sin();
     let room = profile(y, INSET) - r - 0.6;
@@ -328,17 +360,22 @@ pub fn bubble(j: usize, t: f64) -> Option<([f32; 2], f32, f32)> {
     (a > 0.01).then_some(([x, y], r, a))
 }
 
-/// How many bubbles there are.
+/// How many bubbles there are where the flask is large.
 pub const BUBBLES: usize = 6;
 
-fn bubbles(env: &Env, t: f64) -> Actor {
+/// The bubbles of a flask drawn `k` times its size at second `t`: where it
+/// is small, every other one (the larger ones, which had more room).
+fn bubbles(env: &Env, t: f64, k: f32) -> Actor {
     let light = env.color("Text");
+    let count = bubbles_at(k);
+    // Their rings as thick on the screen as at the flask's own size twice.
+    let line = 0.45f32.max(0.9 / k);
     let mut c = Vec::new();
-    for j in 0..BUBBLES {
-        let Some((at, r, a)) = bubble(j, t) else { continue };
+    for j in (0..BUBBLES).filter(|j| count == BUBBLES || j % 2 == 1) {
+        let Some((at, r, a)) = bubble(j, t, k) else { continue };
         let d = 2.0 * r;
         c.push(piece(&format!("Bubble{j}"), [d, d], at, alpha(light, 0.14 * a), r));
-        let mut ring = crate::look::outlined(&format!("Bubble{j}.Edge"), [d, d], alpha(light, 0.8 * a), r, 0.45, at);
+        let mut ring = crate::look::outlined(&format!("Bubble{j}.Edge"), [d, d], alpha(light, 0.8 * a), r, line, at);
         ring.decoration = true;
         c.push(ring);
         let s = (r * 0.5).max(0.5);
@@ -358,12 +395,13 @@ pub fn tick(root: &mut Actor, env: &Env, cx: &Cx) {
         return;
     };
     let t = time_of(env, cx);
+    let k = flask.current().scale[0];
     super::sprites_mut(flask, &mut |s| {
         if let Some(v) = &mut s.shape.vivid {
             v.time = t as f32;
         }
     });
-    for (name, made) in [("FlaskWave", wave(env, t)), ("FlaskBubbles", bubbles(env, t))] {
+    for (name, made) in [("FlaskWave", wave(env, t)), ("FlaskBubbles", bubbles(env, t, k))] {
         if let Some(part) = crate::hit::find_mut(flask, name) {
             part.kind = made.kind;
         }
@@ -456,7 +494,7 @@ mod tests {
     #[test]
     fn the_glass_is_drawn_from_corner_to_corner() {
         let env = super::super::test_kit::env();
-        let mut f = drawn(&env, 0.0);
+        let mut f = drawn(&env, 0.0, 1.0);
         let (turn, across) = corner_turn();
         let x_of = |a: &Actor| a.current().pos[0];
         let floor = crate::hit::find_mut(&mut f, "FlaskBottom").unwrap();
@@ -476,31 +514,73 @@ mod tests {
         assert!(ends[0] - step / 2.0 <= TOP + 1.0);
     }
 
-    /// Each bubble rises from the liquid's bottom, keeps inside the glass
+    /// Each bubble rises from the liquid's bottom, stays inside its walls
     /// with room to spare, leaves the liquid at its surface and is gone
-    /// before its way ends; every second some are in the liquid.
+    /// before its way ends; every second some are in the liquid. So at
+    /// every size the flask is drawn at: the card's, twice it and larger.
     #[test]
     fn the_bubbles_rise_and_leave_the_liquid() {
-        let mut out = [false; BUBBLES];
-        for step in 0..2_000 {
-            let t = step as f64 * 0.01;
-            let mut inside = 0;
-            for (j, out) in out.iter_mut().enumerate() {
-                let Some(([x, y], r, a)) = bubble(j, t) else { continue };
-                assert!(x.abs() + r < profile(y, INSET), "{j} at {t}: out of the liquid's walls");
-                assert!(y + r < BOTTOM - INSET, "{j} at {t}");
-                assert!((0.0..=1.0).contains(&a));
-                if y < SURFACE {
-                    *out = true;
-                } else {
-                    inside += 1;
+        for k in [card_scale(), 2.0 * card_scale(), 4.0] {
+            let count = bubbles_at(k);
+            let shown: Vec<usize> = (0..BUBBLES).filter(|j| count == BUBBLES || j % 2 == 1).collect();
+            assert_eq!(shown.len(), count);
+            let mut out = [false; BUBBLES];
+            for step in 0..2_000 {
+                let t = step as f64 * 0.01;
+                let mut inside = 0;
+                for &j in &shown {
+                    let Some(([x, y], r, a)) = bubble(j, t, k) else { continue };
+                    assert!(x.abs() + r < profile(y, INSET), "{k}: {j} at {t}: out of the liquid's walls");
+                    assert!(y + r < BOTTOM - INSET, "{k}: {j} at {t}");
+                    assert!((0.0..=1.0).contains(&a));
+                    if y < SURFACE {
+                        out[j] = true;
+                    } else {
+                        inside += 1;
+                    }
+                    // Gone before the neck.
+                    assert!(y > SURFACE - 11.0);
                 }
-                // Gone before the neck.
-                assert!(y > SURFACE - 11.0);
+                assert!(inside >= count / 3, "{k} at {t}: {inside} in the liquid");
             }
-            assert!(inside >= 2, "{t}: {inside} in the liquid");
+            assert!(shown.iter().all(|&j| out[j]), "{k}: each leaves the liquid");
         }
-        assert!(out.iter().all(|o| *o), "each leaves the liquid");
+    }
+
+    /// The scale the card draws the flask at (its picture, 66 by 84).
+    fn card_scale() -> f32 {
+        (66.0 * 0.9 / NATURAL[0]).min(84.0 * 0.92 / NATURAL[1])
+    }
+
+    /// On the card (and at twice it) the bubbles are three, and none is
+    /// drawn smaller than [`BUBBLE_FLOOR`] on the screen; drawn large, six
+    /// at the flask's own sizes.
+    #[test]
+    fn on_a_card_the_bubbles_are_fewer_and_large_enough_to_see() {
+        for k in [card_scale(), 2.0 * card_scale() * 0.99] {
+            assert_eq!(bubbles_at(k), 3, "{k}");
+            for step in 0..600 {
+                let t = step as f64 * 0.05;
+                for j in (0..BUBBLES).filter(|j| j % 2 == 1) {
+                    if let Some((_, r, _)) = bubble(j, t, k) {
+                        assert!(r * k >= BUBBLE_FLOOR - 1e-4, "{k}: {j} at {t}: {} on the screen", r * k);
+                    }
+                }
+            }
+        }
+        assert_eq!(bubbles_at(4.0), BUBBLES);
+        // Drawn large, each its own size.
+        for j in 0..BUBBLES {
+            let r0 = 0.95 + 0.42 * ((j * 3) % 4) as f32;
+            assert!((radius(j, 0.5, 4.0) - r0 * (0.8 + 0.3 * 0.5)).abs() < 1e-6);
+        }
+        // What the card draws: three bubbles' plates at the most.
+        let env = super::super::test_kit::env();
+        let mut card = flask(&env, [66.0, 84.0], &mut cx(3.0));
+        let b = crate::hit::find_mut(&mut card, "FlaskBubbles").unwrap();
+        let ddi_actor::Kind::Frame(parts) = &b.kind else { panic!() };
+        let plates = parts.iter().filter(|a| a.name.starts_with("Bubble") && !a.name.contains('.')).count();
+        assert!((1..=3).contains(&plates), "{plates}");
     }
 
     fn cx(clock: f64) -> Cx {
