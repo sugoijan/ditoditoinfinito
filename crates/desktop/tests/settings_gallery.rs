@@ -466,15 +466,33 @@ fn pump_skin_root() -> PathBuf {
         let n = img.width() / 12;
         let (sin, cos) = degrees.to_radians().sin_cos();
         let c = (n as f32 - 1.0) / 2.0;
+        // A source pixel, clear outside the cell.
+        let at = |x: i64, y: i64| -> [f32; 4] {
+            if x < 0 || y < 0 || x >= i64::from(n) || y >= i64::from(n) {
+                [0.0; 4]
+            } else {
+                img.get_pixel(x as u32, y as u32).0.map(f32::from)
+            }
+        };
+        // Sampled between the four nearest (premultiplied, so that the
+        // clear edge does not darken it).
         image::RgbaImage::from_fn(n, n, |x, y| {
             let (dx, dy) = (x as f32 - c, y as f32 - c);
             let (sx, sy) = (dx * cos + dy * sin + c, -dx * sin + dy * cos + c);
-            let (sx, sy) = (sx.round(), sy.round());
-            if sx < 0.0 || sy < 0.0 || sx >= n as f32 || sy >= n as f32 {
-                image::Rgba([0, 0, 0, 0])
-            } else {
-                *img.get_pixel(sx as u32, sy as u32)
+            let (x0, y0) = (sx.floor(), sy.floor());
+            let (fx, fy) = (sx - x0, sy - y0);
+            let mut sum = [0.0f32; 4];
+            for (ox, oy, w) in [(0, 0, (1.0 - fx) * (1.0 - fy)), (1, 0, fx * (1.0 - fy)), (0, 1, (1.0 - fx) * fy), (1, 1, fx * fy)] {
+                let p = at(x0 as i64 + ox, y0 as i64 + oy);
+                let a = p[3] / 255.0;
+                for k in 0..3 {
+                    sum[k] += p[k] * a * w;
+                }
+                sum[3] += p[3] * w;
             }
+            let a = sum[3] / 255.0;
+            let rgb = |k: usize| if a > 0.0 { (sum[k] / a).round().clamp(0.0, 255.0) as u8 } else { 0 };
+            image::Rgba([rgb(0), rgb(1), rgb(2), sum[3].round().clamp(0.0, 255.0) as u8])
         })
     };
     for (button, sheet, degrees) in [
