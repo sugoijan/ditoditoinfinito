@@ -326,6 +326,27 @@ pub fn spawn(command: &mut Command) -> std::io::Result<std::process::Child> {
     }
 }
 
+/// Tests only: whether the file lock at `path` comes free (taken through
+/// a descriptor of its own, then let go; a file not there holds none).
+/// A child process another test starts holds every descriptor of this
+/// one from its fork to its exec (the standard library forks for a
+/// command with a `pre_exec`, as the video helper's; Linux's
+/// `posix_spawn` too), and a lock with it, so a lock let go here may
+/// still be held for that moment: blocked on until it is free, never
+/// timed; only a lock never let go reaches the minute.
+#[cfg(test)]
+pub(crate) fn lock_comes_free(path: &std::path::Path) -> bool {
+    let Ok(file) = std::fs::File::options().read(true).write(true).open(path) else {
+        return !path.exists();
+    };
+    let (tx, rx) = mpsc::channel();
+    std::thread::spawn(move || {
+        let _ = tx.send(file.lock().is_ok());
+    });
+    rx.recv_timeout(std::time::Duration::from_secs(60))
+        .unwrap_or(false)
+}
+
 #[cfg(test)]
 mod tests {
     /// The system's reduced motion as this machine says it now (round

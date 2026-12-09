@@ -464,11 +464,23 @@ fn another_process_s_use_keeps_what_it_uses() {
     // Their uses over: everything goes as ever, the lock files with what
     // they were in (a kind's own left in its folder, counted as nothing).
     drop((plugins, danoni, store));
-    pass(&root, Some(0), NOW);
-    assert!(!root.join("plugins/p").exists());
-    assert!(!root.join("danoni/staging/job").exists());
-    assert!(super::discard_in(&root, &root.join("rooms"), true).unwrap());
-    assert!(!root.join("rooms/theirs").exists());
+    // Each lock waited for first, and the pass tried again where a child
+    // another test forked took one up between (`crate::os::lock_comes_free`).
+    let locks = ["plugins", "danoni", "rooms/theirs"].map(|d| root.join(d).join(plan::USERS));
+    let gone = || {
+        !root.join("plugins/p").exists()
+            && !root.join("danoni/staging/job").exists()
+            && !root.join("rooms/theirs").exists()
+    };
+    for _ in 0..10 {
+        assert!(locks.iter().all(|l| crate::os::lock_comes_free(l)));
+        pass(&root, Some(0), NOW);
+        super::discard_in(&root, &root.join("rooms"), true).unwrap();
+        if gone() {
+            break;
+        }
+    }
+    assert!(gone());
 }
 
 /// This process's own uses ([`super::using`]) never keep anything from
@@ -487,8 +499,11 @@ fn a_process_s_own_use_is_its_own() {
     // As another process tries it.
     let theirs = std::fs::File::options().write(true).open(&lock).unwrap();
     assert!(theirs.try_lock().is_err());
+    drop(theirs);
     drop(mine);
-    assert!(theirs.try_lock().is_ok());
+    // Free once let go: waited for, since a child another test forks
+    // holds it too until its exec (`crate::os::lock_comes_free`).
+    assert!(crate::os::lock_comes_free(&lock));
 }
 
 /// A folder touched again (its mark there already, empty) is the newest

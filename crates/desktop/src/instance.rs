@@ -261,12 +261,20 @@ mod tests {
         dir
     }
 
+    /// The folder's lock, once free: waited for, and asked again where a
+    /// child another test forked took it up between
+    /// (`crate::os::lock_comes_free`).
     fn ours(dir: &Path) -> Lock {
-        match claim(dir) {
-            Claim::Ours(lock) => lock,
-            Claim::Theirs(other) => panic!("held by {other:?}"),
-            Claim::Unavailable(e) => panic!("no lock: {e}"),
+        let mut held = None;
+        for _ in 0..10 {
+            assert!(crate::os::lock_comes_free(&dir.join(FILE)));
+            match claim(dir) {
+                Claim::Ours(lock) => return lock,
+                Claim::Theirs(other) => held = Some(other),
+                Claim::Unavailable(e) => panic!("no lock: {e}"),
+            }
         }
+        panic!("held by {held:?}");
     }
 
     #[test]
