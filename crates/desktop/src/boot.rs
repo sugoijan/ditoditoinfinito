@@ -486,15 +486,21 @@ pub mod hold {
         /// the skin's drawing, the play's view made ahead), on the
         /// window's thread a step a frame: no step taken while held.
         Ahead,
+        /// TESTS ONLY, never held by the start: a play's song read
+        /// (`play::load`'s thread, before it reads anything), so that a
+        /// test sees its prompt while the song is slow to read, as on a
+        /// loaded machine, whatever this machine's speed.
+        Song,
     }
 
-    const STEPS: [Step; 6] = [
+    const STEPS: [Step; 7] = [
         Step::Fonts,
         Step::History,
         Step::Images,
         Step::Library,
         Step::Sound,
         Step::Ahead,
+        Step::Song,
     ];
 
     /// Each step's hold: none, until released, or until a time.
@@ -505,7 +511,7 @@ pub mod hold {
         Until(Instant),
     }
 
-    static HELD: Mutex<[Held; 6]> = Mutex::new([Held::No; 6]);
+    static HELD: Mutex<[Held; 7]> = Mutex::new([Held::No; 7]);
     static CHANGED: Condvar = Condvar::new();
 
     fn index(step: Step) -> usize {
@@ -573,8 +579,8 @@ pub mod hold {
     }
 
     /// `DDI_HOLD`'s holds (TESTS ONLY): `step:ms` pairs separated by
-    /// commas, the steps `fonts`, `history`, `images`, `library`, `sound`
-    /// and `ahead`.
+    /// commas, the steps `fonts`, `history`, `images`, `library`, `sound`,
+    /// `ahead` and `song`.
     static WINDOW: Mutex<Option<Duration>> = Mutex::new(None);
 
     /// TESTS ONLY: how long the window's thread is held once, after the
@@ -600,6 +606,7 @@ pub mod hold {
                 "library" => Step::Library,
                 "sound" => Step::Sound,
                 "ahead" => Step::Ahead,
+                "song" => Step::Song,
                 "window" => {
                     if let Ok(ms) = ms.parse::<u64>() {
                         eprintln!(

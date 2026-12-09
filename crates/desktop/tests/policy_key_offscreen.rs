@@ -46,14 +46,8 @@ fn shift_is_shown_on_the_prompt_and_beside_the_policy_and_cycles_it() {
     let mut request = host.requested.borrow_mut().take().expect("asked for");
     request.auto = true;
     *host.requested.borrow_mut() = Some(request);
-    let mut waited = 0;
-    while !host.prompt_ready() {
-        draws.poll(&mut host, &mut ui, &env);
-        ui.update(0.05);
-        std::thread::sleep(std::time::Duration::from_millis(20));
-        waited += 1;
-        assert!(waited < 1000, "the song was never read");
-    }
+    // The UI's clock still meanwhile: the prompt counts down to Ready.
+    draws.wait_prompt(&mut host, &mut ui, &env);
     ui.update(0.5);
     // The prompt: the policy row, and under it Shift's cap and "during
     // play".

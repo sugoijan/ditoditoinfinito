@@ -63,33 +63,51 @@ fn the_prompts_rows_open_their_choosers_over_it() {
                     }
                 }
             };
-            let step = |ui: &mut Ui, gpu: &mut Gpu, host: &mut Host| {
+            // A frame of `dt` seconds of the UI.
+            let frame = |ui: &mut Ui, gpu: &mut Gpu, host: &mut Host, dt: f32| {
                 let dev = Device {
                     device: &gpu.device,
                     queue: &gpu.queue,
                     formats: Formats::of(format, true),
                 };
                 host.poll(ui, &env, Some(dev), 48_000);
-                ui.update(1.0 / 60.0);
+                ui.update(dt);
                 apply(gpu, ui.take_requests());
                 gpu.draw_offscreen(ui, size, format)
             };
+            let step = |ui: &mut Ui, gpu: &mut Gpu, host: &mut Host| frame(ui, gpu, host, 1.0 / 60.0);
             let key = |ui: &mut Ui, gpu: &mut Gpu, code: &str| {
                 for e in [KeyEvent::down(code, code), KeyEvent::up(code, code)] {
                     apply(gpu, ui.handle(UiEvent::Key(e)).requests);
                 }
             };
             let prompt = |env: &ddi_ui::screens::Env| env.state.borrow().prompt.clone();
-            // Ready, its rows in (the skins listed on a thread).
-            let mut frames = 0;
+            // Ready, its rows in (the skins listed on a thread), the UI's
+            // clock still meanwhile (`common::rig::WAIT_STEP`): the prompt
+            // counts down to Start from its first frame, and a read slower
+            // than its three seconds of frames started the play before
+            // the test pressed anything ("never ready: []"), or as it
+            // pressed (the focus gone from the Arrows row). The first time
+            // the song's read is held for longer than that countdown's
+            // frames, as on a loaded machine (`common::rig::SlowSong`).
+            let mut slow = (size == [1280, 720]).then(common::rig::SlowSong::hold);
+            let (mut polls, started) = (0, std::time::Instant::now());
             while !host.prompt_ready()
                 || prompt(&env).is_none_or(|p| !p.options.iter().any(|o| o.starts_with("noteskin")))
             {
-                step(&mut ui, &mut gpu, &mut host);
+                if polls == 240 {
+                    slow.take();
+                }
+                frame(&mut ui, &mut gpu, &mut host, common::rig::WAIT_STEP);
                 std::thread::sleep(std::time::Duration::from_millis(5));
-                frames += 1;
-                assert!(frames < 3000, "never ready: {:?}", host.prompt_waiting());
+                polls += 1;
+                assert!(
+                    started.elapsed() < common::rig::HUNG,
+                    "never ready: {:?}",
+                    host.prompt_waiting()
+                );
             }
+            assert!(size != [1280, 720] || polls > 240, "the read was held");
             for _ in 0..30 {
                 step(&mut ui, &mut gpu, &mut host);
             }

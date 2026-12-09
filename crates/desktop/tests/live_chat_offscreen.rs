@@ -161,16 +161,10 @@ fn play(chat: bool, stage: bool, flag: bool) -> Option<Played> {
         formats,
     };
     let target = common::gpu::Target::new(&device, size);
+    // The UI's clock still meanwhile: a stage's prompt counts down to
+    // Ready (`common::rig::wait_prompt`).
     let wait = |host: &mut Host, ui: &mut ddi_ui::Ui| {
-        for _ in 0..1500 {
-            host.poll(ui, &env, Some(dev()), 48_000);
-            ui.update(0.05);
-            if host.prompt_ready() {
-                return;
-            }
-            std::thread::sleep(Duration::from_millis(20));
-        }
-        panic!("the song was never read");
+        common::rig::wait_prompt(host, ui, &env, dev);
     };
     if stage {
         ddi_desktop::room::develop(0);

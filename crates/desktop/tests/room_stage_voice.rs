@@ -122,13 +122,17 @@ fn stage_with(key_of: &str, language: Option<&str>, folder: Option<PathBuf>) -> 
     // by counting. The thread starts late here, as on a loaded machine,
     // so a wait that only counts fails (review tests-1).
     ddi_desktop::play::voice::set_test_delay(600);
-    let mut waited = 0;
+    // The UI's clock still meanwhile (`common::rig::WAIT_STEP`): the
+    // prompt counts down to Ready, which a slow read would let run out.
+    let started = std::time::Instant::now();
     while !host.prompt_ready() || !host.voice_loaded() {
         draws.poll(&mut host, &mut ui, &env);
-        ui.update(0.05);
+        ui.update(common::rig::WAIT_STEP);
         std::thread::sleep(std::time::Duration::from_millis(20));
-        waited += 1;
-        assert!(waited < 3000, "the song or the voice was never read");
+        assert!(
+            started.elapsed() < common::rig::HUNG,
+            "the song or the voice was never read"
+        );
     }
     draws.ready_and_start(&mut host, &mut ui, &env, &room);
     assert!(host.playing(), "{:?}", ui.layers());

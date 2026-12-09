@@ -344,17 +344,9 @@ fn wait_prompt<'a>(
     env: &ddi_ui::screens::Env,
     dev: &impl Fn() -> Device<'a>,
 ) {
-    let mut waited = 0;
-    loop {
-        host.poll(ui, env, Some(dev()), 48_000);
-        ui.update(0.05);
-        if host.prompt_ready() {
-            break;
-        }
-        std::thread::sleep(std::time::Duration::from_millis(20));
-        waited += 1;
-        assert!(waited < 1500, "the song was never read");
-    }
+    // The UI's clock still meanwhile: a stage's prompt counts down to
+    // Ready (`common::rig::wait_prompt`).
+    common::rig::wait_prompt(host, ui, env, dev);
 }
 
 /// With "Twitch chat in rooms" Off (the default), a scripted chat set

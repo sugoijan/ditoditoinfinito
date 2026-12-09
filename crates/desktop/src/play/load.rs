@@ -766,6 +766,8 @@ impl Loading {
         let _ = std::thread::Builder::new()
             .name("ddi-play-load".into())
             .spawn(move || {
+                // TESTS ONLY: held where a test makes the read slow.
+                crate::boot::hold::wait(crate::boot::hold::Step::Song);
                 let r = std::panic::catch_unwind(|| {
                     load_with(
                         &job,

@@ -1774,7 +1774,8 @@ Rust and the browser are implementation details, not advertised features.
   `Audio::deferred`, the same device opened the same way, no profile
   kept until it is in; the importer's catalog 3 s after the reveal and
   never over a play, below the game, `boot::lower_this_thread`; TESTS ONLY, `boot::hold`,
-  `DDI_HOLD=history:5000`, `window:MS` and `ahead:MS`, `boot::hold::unbounded`,
+  `DDI_HOLD=history:5000`, `window:MS` and `ahead:MS` (and `song:MS`, a
+  play's song read held, `hold::Step::Song`), `boot::hold::unbounded`,
   `DDI_LOADER_AHEAD=0` (nothing readied ahead, to compare),
   `tests/opening.rs` (its ignored `first_visits_walk`,
   `DDI_OPENING_WALK=1`, the first visits after the reveal, frame by

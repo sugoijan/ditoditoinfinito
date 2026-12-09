@@ -32,13 +32,38 @@ pub fn fake_clock(host: &mut Host) -> Arc<AtomicU64> {
 /// by itself before the test pressed anything.
 pub const WAIT_STEP: f32 = 0.0;
 
+/// How long a wait for a thread may take before a test calls it hung:
+/// only a bound for a test that would never end, far past any machine's
+/// slowness, never a time the game's clocks see.
+pub const HUNG: std::time::Duration = std::time::Duration::from_secs(300);
+
+/// TESTS ONLY: a play's song read held back while this lives
+/// (`ddi_desktop::boot::hold::Step::Song`), as a loaded machine makes it
+/// slow, whatever this machine's speed; let go when dropped (a failing
+/// test's too). The hold is the process's: a test binary holding it
+/// reads no other play's song meanwhile.
+pub struct SlowSong(());
+
+impl SlowSong {
+    pub fn hold() -> SlowSong {
+        ddi_desktop::boot::hold::hold(ddi_desktop::boot::hold::Step::Song, None);
+        SlowSong(())
+    }
+}
+
+impl Drop for SlowSong {
+    fn drop(&mut self) {
+        ddi_desktop::boot::hold::release(ddi_desktop::boot::hold::Step::Song);
+    }
+}
+
 /// Polls `host` (with the GPU) until its prompt is ready, the song's
 /// reading on its thread given real time between. The UI is stepped
 /// without its clock moving ([`WAIT_STEP`]): how long the song takes to
 /// read on this machine never runs the prompt's countdown, which a test
-/// moves on by itself after the wait.
+/// moves on by itself after the wait. Bounded by [`HUNG`] alone.
 pub fn wait_prompt<'a>(host: &mut Host, ui: &mut Ui, env: &Env, dev: impl Fn() -> Device<'a>) {
-    let mut waited = 0;
+    let started = std::time::Instant::now();
     loop {
         host.poll(ui, env, Some(dev()), 48_000);
         ui.update(WAIT_STEP);
@@ -46,8 +71,11 @@ pub fn wait_prompt<'a>(host: &mut Host, ui: &mut Ui, env: &Env, dev: impl Fn() -
             break;
         }
         std::thread::sleep(std::time::Duration::from_millis(20));
-        waited += 1;
-        assert!(waited < 1000, "the song was never read");
+        assert!(
+            started.elapsed() < HUNG,
+            "the song was never read: {:?}",
+            host.prompt_waiting()
+        );
     }
 }
 
@@ -173,7 +201,7 @@ impl Draws {
     /// thread given real time between, the UI stepped without its clock
     /// moving ([`WAIT_STEP`]).
     pub fn wait_prompt(&self, host: &mut Host, ui: &mut Ui, env: &Env) {
-        let mut waited = 0;
+        let started = std::time::Instant::now();
         loop {
             self.poll(host, ui, env);
             ui.update(WAIT_STEP);
@@ -181,8 +209,11 @@ impl Draws {
                 break;
             }
             std::thread::sleep(std::time::Duration::from_millis(20));
-            waited += 1;
-            assert!(waited < 1000, "the song was never read: {:?}", host.prompt_waiting());
+            assert!(
+                started.elapsed() < HUNG,
+                "the song was never read: {:?}",
+                host.prompt_waiting()
+            );
         }
     }
 

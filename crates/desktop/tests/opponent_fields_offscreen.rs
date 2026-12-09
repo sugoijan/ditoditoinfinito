@@ -204,18 +204,9 @@ fn play(s: &Scenario) -> Option<Played> {
     let mut request = host.requested.borrow_mut().take().expect("the stage");
     request.auto = true;
     *host.requested.borrow_mut() = Some(request);
-    let mut waited = 0;
     let preparing = Instant::now();
-    loop {
-        host.poll(&mut ui, &env, Some(dev()), 48_000);
-        ui.update(0.05);
-        if host.prompt_ready() {
-            break;
-        }
-        std::thread::sleep(std::time::Duration::from_millis(20));
-        waited += 1;
-        assert!(waited < 1000, "the song was never read");
-    }
+    // The UI's clock still meanwhile: the prompt counts down to Ready.
+    common::rig::wait_prompt(&mut host, &mut ui, &env, dev);
     eprintln!(
         "{}: the stage prepared ({} CPUs' plans) in {:.2} s",
         s.name,

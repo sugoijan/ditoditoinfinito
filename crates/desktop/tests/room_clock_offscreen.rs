@@ -55,17 +55,33 @@ fn a_practice_countdown_ends_on_the_ui_frames_after_a_sleep() {
         room.borrow().state().phase.kind() == ddi_room::PhaseKind::Stage
     };
     if gpu.is_some() {
-        let mut waited = 0;
+        // The song read, the UI's (and so the room's) clocks still
+        // meanwhile (`common::rig::WAIT_STEP`): the prompt counts down to
+        // Ready from its first frame, then the room to the start, and a
+        // read slower than those six seconds of frames started the stage
+        // before the test pressed anything ("the song was never read"),
+        // or just after (Ready gone). The read is held for longer than
+        // those frames, as on a loaded machine (`common::rig::SlowSong`).
+        let mut slow = Some(common::rig::SlowSong::hold());
+        let (mut polls, started) = (0, std::time::Instant::now());
         loop {
+            if polls == 130 {
+                slow.take();
+            }
             host.poll(&mut ui, &env, dev(), 48_000);
-            clock.frame(&mut ui, 0.05);
+            clock.frame(&mut ui, common::rig::WAIT_STEP.into());
             if host.prompt_ready() {
                 break;
             }
             std::thread::sleep(std::time::Duration::from_millis(20));
-            waited += 1;
-            assert!(waited < 1000, "the song was never read");
+            polls += 1;
+            assert!(
+                started.elapsed() < common::rig::HUNG,
+                "the song was never read: {:?}",
+                host.prompt_waiting()
+            );
         }
+        assert!(polls >= 130, "the read was held");
         for _ in 0..10 {
             clock.frame(&mut ui, 0.05);
         }
