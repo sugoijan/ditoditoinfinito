@@ -469,6 +469,7 @@ pub fn results() -> ResultsData {
             })
             .collect(),
         life,
+        life_end: None,
         danger: Some(0.25),
         lanes: ddi_chart::Layout::builtin("dance-single")
             .map(|l| super::play::lanes(&l))

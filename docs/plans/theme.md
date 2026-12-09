@@ -356,7 +356,10 @@ the right holding the charts as buttons and a large Play button.
   The life panel's note is the largest
   drop: the largest fall within 4 s (`results::DROP_WINDOW`; a lowest
   never says more than where an ITG gauge starts, 50%), at when it
-  began, the fall shaded on the graph ("no drop" when it never fell). A
+  began, the fall shaded on the graph ("no drop" when it never fell).
+  The life line ends where the play ended, a quit's at its quit and an
+  immediate fail's where it failed, the axis still the song's
+  (`ResultsData::life_line`, `Results::ended_at`; round BT2). A
   By beat panel takes By lane's place in Overview and joins Timing: a
   row per place in the beat of the notes (4th, 8th, 12th, 16th, … in
   that order), its notes, the mean as a tick and a standard deviation

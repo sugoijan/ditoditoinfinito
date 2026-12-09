@@ -971,6 +971,10 @@ pub struct ResultsData {
     pub windows: Vec<Window>,
     /// Life over the song: (seconds, 0..=1).
     pub life: Vec<(f32, f32)>,
+    /// Where the play stopped before the song's end (a quit's, an
+    /// immediate fail's, [`ddi_engine::player::Results::ended_at`]): the
+    /// life line ends there; `None`, at the song's end.
+    pub life_end: Option<f32>,
     /// The gauge's danger line, where it has one.
     pub danger: Option<f32>,
     pub lanes: Vec<LaneName>,
@@ -1133,6 +1137,32 @@ impl ResultsData {
             _ => out.push(group(&ddi_l10n::msg::results::beat_other(), &rest)),
         }
         out
+    }
+
+    /// The life line the results draw over a song of `len` seconds, as
+    /// steps (life holds until it changes): to the song's end, or to where
+    /// the play stopped ([`ResultsData::life_end`]), nothing past it; empty
+    /// where there is no life or no time to show (a play stopped before
+    /// its first second).
+    pub fn life_line(&self, len: f32) -> Vec<(f32, f32)> {
+        let end = self.life_end.map_or(len, |e| e.min(len));
+        let mut steps = Vec::with_capacity(self.life.len() * 2 + 1);
+        let mut last = None;
+        for &(t, v) in &self.life {
+            if t > end {
+                break;
+            }
+            if let Some(held) = last {
+                steps.push((t, held));
+            }
+            steps.push((t, v));
+            last = Some(v);
+        }
+        match last {
+            Some(v) if end > 0.0 => steps.push((end, v)),
+            _ => steps.clear(),
+        }
+        steps
     }
 
     /// The largest fall of life within `window` seconds: how much (a

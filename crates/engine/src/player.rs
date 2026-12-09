@@ -168,6 +168,11 @@ pub struct Results {
     /// policy made of it (a play under fail off or at the end goes on).
     #[serde(default)]
     pub gauge_failed_at: Option<f32>,
+    /// The song second the play stopped before the song's end: a quit's
+    /// ([`Player::quit_at`]), an immediate fail's; `None` where it ran on
+    /// to the end. What the results' life graph ends at.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub ended_at: Option<f32>,
     /// Under DDR A's rules, the gauge, FLARE rank and FLARE SKILL
     /// (`docs/plans/rulesets.md`).
     #[serde(default)]
@@ -297,6 +302,8 @@ pub struct Player {
     quit: bool,
     /// When the gauge first said failed ([`Results::gauge_failed_at`]).
     gauge_failed_at: Option<f64>,
+    /// Where the play stopped before the song's end ([`Results::ended_at`]).
+    ended_at: Option<f64>,
     finished: bool,
     /// Every press and release judged, at its judged time ([`Player::log`]).
     log: PlayLog,
@@ -545,6 +552,7 @@ impl Player {
             failed: false,
             quit: false,
             gauge_failed_at: None,
+            ended_at: None,
             finished: false,
             log: PlayLog::default(),
             timeline: Vec::new(),
@@ -1806,6 +1814,7 @@ impl Player {
         }
         self.quit = true;
         self.log.end = Some(to_microsecond(song_time));
+        self.ended_at = self.log.end;
         // Judged to the quit: a note whose window ran out by then is a
         // miss, the notes left are not judged at all (as an immediate
         // fail leaves them), so the counts and the timing are of what
@@ -2324,6 +2333,7 @@ impl Player {
                 FailPolicy::Immediate => {
                     self.failed = true;
                     self.finished = true;
+                    self.ended_at = Some(ev.song_time);
                 }
                 FailPolicy::ImmediateContinue => self.failed = true,
                 FailPolicy::EndOfSong { .. } | FailPolicy::Off => {}
@@ -2641,6 +2651,7 @@ impl Player {
             timeline: Vec::new(),
             life: Vec::new(),
             gauge_failed_at: self.gauge_failed_at.map(|t| t as f32),
+            ended_at: self.ended_at.map(|t| t as f32),
             ddr: self.ddr_clear(),
             ffr: self
                 .ruleset

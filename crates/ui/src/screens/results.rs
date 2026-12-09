@@ -1045,26 +1045,19 @@ impl ResultsScreen {
                 [(a + b) / 2.0, iy + ih / 2.0],
             ));
         }
-        // As steps: life holds until it changes.
-        let mut steps = Vec::with_capacity(self.data.life.len() * 2 + 1);
-        for (i, &(t, v)) in self.data.life.iter().enumerate() {
-            if i > 0 {
-                steps.push((t, self.data.life[i - 1].1));
-            }
-            steps.push((t, v));
-        }
-        if let Some(&(_, v)) = self.data.life.last() {
-            steps.push((len, v));
-        }
+        // As steps: life holds until it changes, to where the play ended.
+        let steps = self.data.life_line(len);
         let mut c = band;
-        c.push(graph::line_graph(
-            "Life.Graph",
-            &*env.look,
-            &steps,
-            [0.0, len],
-            [0.0, 1.0],
-            inner,
-        ));
+        if !steps.is_empty() {
+            c.push(graph::line_graph(
+                "Life.Graph",
+                &*env.look,
+                &steps,
+                [0.0, len],
+                [0.0, 1.0],
+                inner,
+            ));
+        }
         // The gauge's danger line, dashed.
         if let Some(d) = self.data.danger.filter(|d| *d > 0.0 && *d < 1.0) {
             let dy = iy + ih * (1.0 - d);

@@ -567,6 +567,7 @@ pub fn results_data(p: &PlayInfo) -> ResultsData {
         hits,
         windows,
         life: r.life.iter().map(|l| (l[0], l[1])).collect(),
+        life_end: r.ended_at,
         danger: p.ruleset.gauge.danger_line(),
         lanes: lanes(p.layout),
         offset: p
@@ -1139,6 +1140,7 @@ mod tests {
             timeline: Vec::new(),
             life: vec![[0.0, 0.5], [10.0, 0.6]],
             gauge_failed_at: None,
+            ended_at: None,
             ddr: None,
             ffr: None,
             battle_mines: None,
@@ -1165,6 +1167,47 @@ mod tests {
 
     fn single() -> Layout {
         Layout::builtin("dance-single").unwrap()
+    }
+
+    /// The results' life line (round BT2): a finished play's to the
+    /// song's end as before; a quit's to its quit, nothing past it, with
+    /// notes judged and with none; none where it stopped before its first
+    /// second. The axis stays the song's (`ResultsScreen::length`).
+    #[test]
+    fn the_life_line_ends_where_the_play_ended() {
+        let (rules, layout) = (presets::itg(), single());
+        let line = |r: &Results| results_data(&info(r, &rules, &layout)).life_line(150.0);
+        // Finished: unchanged, to the song's end.
+        let finished = results([10, 0, 0, 0, 0, 0]);
+        assert_eq!(
+            line(&finished),
+            [(0.0, 0.5), (10.0, 0.5), (10.0, 0.6), (150.0, 0.6)]
+        );
+        // Quit part-way, notes judged: to the quit.
+        let mut judged = finished.clone();
+        judged.quit = true;
+        judged.ended_at = Some(42.5);
+        assert_eq!(
+            line(&judged),
+            [(0.0, 0.5), (10.0, 0.5), (10.0, 0.6), (42.5, 0.6)]
+        );
+        // Quit with nothing judged: the start's life, to the quit.
+        let mut none = judged.clone();
+        none.life = vec![[0.0, 0.5]];
+        none.ended_at = Some(3.0);
+        assert_eq!(line(&none), [(0.0, 0.5), (3.0, 0.5)]);
+        // Quit before the song's first second: no line.
+        none.ended_at = Some(0.0);
+        assert!(line(&none).is_empty());
+        // A fail stopped at its last change: its line ends there.
+        let mut failed = finished.clone();
+        failed.failed = true;
+        failed.life = vec![[0.0, 0.5], [20.0, 0.0]];
+        failed.ended_at = Some(20.0);
+        assert_eq!(
+            line(&failed),
+            [(0.0, 0.5), (20.0, 0.5), (20.0, 0.0), (20.0, 0.0)]
+        );
     }
 
     fn names(d: &ResultsData) -> Vec<&str> {

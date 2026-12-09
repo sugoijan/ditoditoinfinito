@@ -481,6 +481,8 @@ fn fail_policies() {
     assert_eq!(misses, 20);
     assert_eq!(p.tally().count(Judgement::Miss), 20);
     assert_eq!(p.results().grade, "F");
+    // Played on to the end: its life graph too.
+    assert_eq!(p.results().ended_at, None);
     // EndOfSong: evaluated once, at the end.
     let mut r = presets::itg();
     r.fail = FailPolicy::EndOfSong {
@@ -502,6 +504,7 @@ fn fail_policies() {
     assert!(!p.failed() && p.finished());
     assert_eq!(misses, 20);
     assert_eq!(p.results().grade, "D");
+    assert_eq!(p.results().ended_at, None);
 }
 
 #[test]
@@ -528,6 +531,10 @@ fn immediate_fail_ends_the_play() {
     let r = player.results();
     assert_eq!(r.grade, "F");
     assert_eq!(r.tally.count(Judgement::Miss), 5);
+    // The play stopped at the fail, the life's last change: where its
+    // life graph ends.
+    let failed_at = r.life.last().map(|l| l[0]);
+    assert!(r.ended_at.is_some() && r.ended_at == failed_at, "{r:?}");
     assert!(
         player
             .input(InputEvent {

@@ -206,6 +206,7 @@ mod tests {
             timeline: Vec::new(),
             life: Vec::new(),
             gauge_failed_at: None,
+            ended_at: None,
             ddr: None,
             ffr: None,
             battle_mines: None,

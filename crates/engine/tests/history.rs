@@ -395,12 +395,36 @@ fn a_quit_play_is_judged_to_its_quit_and_replays_there() {
         before.life.last().map(|l| l[1])
     );
     assert!((player.log().end.expect("where it quit") - at).abs() < 1e-6);
+    // Where it stopped, for its life graph: not before the quit.
+    assert_eq!(before.ended_at, None);
+    assert_eq!(r.ended_at, player.log().end.map(|e| e as f32));
     // Judged again from its log (and its log's binary form): the same.
     assert_replays("quit", &song, &player);
     // A second quit, or more time, changes nothing.
     player.quit_at(at + 5.0);
     assert!(player.update(HostTime(at + 10.0)).is_empty());
     assert_eq!(player.results(), r);
+}
+
+/// A quit before anything was judged stopped there too: its one life
+/// sample at the start, its end at the quit, judged again the same.
+#[test]
+fn a_quit_with_nothing_judged_ended_at_its_quit() {
+    let song = chart(23, "dance-single");
+    let mut player = Player::new(&song, 0, presets::itg(), PlayOptions::default());
+    player.clock_sample(steady(0.0));
+    player.start(0.0, 0.0);
+    let first = player.judge().notes()[0].seconds;
+    let at = (first - 1.0).max(0.25);
+    for frame in 0..=(at * 60.0) as u32 {
+        player.update(HostTime(f64::from(frame) / 60.0));
+    }
+    player.quit_at(at);
+    let r = player.results();
+    assert!(r.quit && r.timeline.is_empty(), "{:?}", r.timeline);
+    assert_eq!(r.life.len(), 1, "{:?}", r.life);
+    assert_eq!(r.ended_at, Some(at as f32));
+    assert_replays("quit early", &song, &player);
 }
 
 #[test]
