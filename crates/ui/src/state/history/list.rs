@@ -121,7 +121,8 @@ pub struct Row {
     pub score: String,
     /// As the lists write it ("AD", "S", "QUIT").
     pub grade: String,
-    /// The lamp's name and short text (`super::Lamp::names`).
+    /// The lamp's name and short text (`super::Lamp::names`); the text
+    /// empty where it would say the grade again (a quit's QUIT).
     pub lamp: &'static str,
     pub lamp_text: &'static str,
     /// The rules it was judged by, only where they are not those its
@@ -374,10 +375,19 @@ impl PlayList {
         let song = p.song.map(|s| &self.songs[s]);
         let chart = song.zip(p.chart).map(|(s, c)| &s.entry.charts[c]);
         let origin = p.origin.as_ref();
-        let (lamp, lamp_text) = match &p.worked {
+        let (lamp, mut lamp_text) = match &p.worked {
             Some(w) => w.lamp.names(),
             None => ("None", ""),
         };
+        let grade = p
+            .worked
+            .as_ref()
+            .map_or(String::new(), |w| list_grade(&w.grade).to_string());
+        // A lamp that says what the grade says (a quit's QUIT) is said
+        // once, in the grade's place.
+        if lamp_text == grade {
+            lamp_text = "";
+        }
         let zone = self
             .tz
             .binary_search_by_key(&((p.time / 3_600_000.0).floor() as i64), |(h, _)| *h)
@@ -416,10 +426,7 @@ impl PlayList {
                 .worked
                 .as_ref()
                 .map_or("…".into(), |w| score_text_as(&w.score, self.percent)),
-            grade: p
-                .worked
-                .as_ref()
-                .map_or(String::new(), |w| list_grade(&w.grade).to_string()),
+            grade,
             lamp,
             lamp_text,
             ruleset: (!p.current).then(|| super::replay::ruleset_name(&p.ruleset)),

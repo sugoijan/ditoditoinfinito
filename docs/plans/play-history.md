@@ -271,7 +271,9 @@ One screen across every song, as the maintainer approved it.
     heading for each local day (the shell's time zone);
   - each row shows the song and its chart as song select names them;
   - it shows the score or the percent as the Score display says, the
-    list's grade and the lamp;
+    list's grade and the lamp, a lamp that says what the grade says
+    (a quit's QUIT) only once, in the grade's place (song select's
+    per-chart plays list still shows both);
   - it names the ruleset where it is not the one the chart is played by
     now;
   - it marks autoplay, quit and "judged again";

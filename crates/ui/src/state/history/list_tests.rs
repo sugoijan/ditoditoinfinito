@@ -389,3 +389,35 @@ fn fifty_thousand_plays_timed() {
         filtered.len()
     );
 }
+
+/// A quit's row says QUIT once, in its grade's place (its lamp says the
+/// same and is left out); a failed play's says F and FAILED.
+#[test]
+fn a_quit_says_quit_once() {
+    let mut quit = ddi_play(0.4);
+    quit.ended = Ending::Quit;
+    let w = quit.worked.as_mut().unwrap();
+    w.grade = "QUIT".into();
+    w.lamp = Lamp::Quit;
+    let mut failed = ddi_play(0.3);
+    let w = failed.worked.as_mut().unwrap();
+    w.grade = "F".into();
+    w.lamp = Lamp::Failed;
+    failed.ended = Ending::Failed;
+    let mut list = list_of(vec![(AT, quit), (AT + MINUTE, failed)], 0);
+    let items = list.items(&Filters::default(), &fold);
+    let rows: Vec<(String, &str, &str)> = plays_of(&items)
+        .into_iter()
+        .map(|i| {
+            let r = list.row(i, &|_| None).unwrap();
+            (r.grade, r.lamp, r.lamp_text)
+        })
+        .collect();
+    assert_eq!(
+        rows,
+        [
+            ("F".to_string(), "Failed", "FAILED"),
+            ("QUIT".to_string(), "Quit", "")
+        ]
+    );
+}
