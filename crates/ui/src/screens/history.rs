@@ -147,6 +147,8 @@ pub struct HistoryView {
     pub switches: [bool; 3],
     /// The sentence in the list's place, or under it.
     pub sentence: Option<String>,
+    /// The list's scroll (virtual pixels, 0 at its top).
+    pub scroll: f64,
 }
 
 /// How many lines [`HistoryView::lines`] holds at most.
@@ -522,6 +524,12 @@ impl HistoryScreen {
         self.list.reset_actors();
         let model = model!(self);
         self.list.reload(&model);
+        // The choice brought into view at the list's real size (it was
+        // chosen before the list had one: the first heading shows).
+        if let Some(i) = self.list.selected() {
+            self.list.select(i);
+            self.list.finish();
+        }
         children.push(self.list.build(&*env.look));
         children.push(self.empty_actor());
         children.push(self.strip_actor());
@@ -1033,6 +1041,7 @@ impl HistoryScreen {
             search: self.filters.search.clone(),
             switches: self.switches(),
             sentence: self.sentence(),
+            scroll: self.list.scroll(),
         };
         let mut st = self.env.state.borrow_mut();
         st.screen = "history".into();

@@ -560,3 +560,35 @@ fn headings_say_today_and_yesterday_by_the_clock() {
         ]
     );
 }
+
+/// A long history opens at its top: the newest play chosen under its
+/// day's heading, which shows; moving back up from further down brings
+/// the heading back too.
+#[test]
+fn a_long_history_opens_with_its_first_heading_shown() {
+    let plays = plays_of(
+        (0..14)
+            .map(|i| ddi_play(AT - f64::from(i) * 7.0 * HOUR, 0.9))
+            .collect(),
+    );
+    let (mut h, e, _) = open(plays, super::super::DESIGN);
+    let v = view(&e);
+    assert_eq!(v.selected, Some(id(AT)));
+    assert_eq!(v.scroll, 0.0, "the first heading hidden");
+    // Each move lands at once (the view is published as a key is taken).
+    e.reduced_motion.set(true);
+    for _ in 0..8 {
+        h.key("ArrowDown", "ArrowDown");
+        h.run(0.1);
+    }
+    h.run(1.0);
+    assert!(view(&e).scroll > 0.0, "the list follows the choice down");
+    for _ in 0..8 {
+        h.key("ArrowUp", "ArrowUp");
+        h.run(0.1);
+    }
+    h.run(1.0);
+    let v = view(&e);
+    assert_eq!(v.selected, Some(id(AT)));
+    assert_eq!(v.scroll, 0.0, "the first heading back in view");
+}
