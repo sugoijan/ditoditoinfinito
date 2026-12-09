@@ -133,7 +133,7 @@ impl VoiceLoad {
                     ddi_library::announcer::script::Hold::Own,
                 );
                 if let Some(stop) = stop {
-                    ddi_log::warn!(target: "ddi::announcer", announcer = %key, stop = %stop, "its script stopped: its folders speak");
+                    ddi_session::announcer::script_stopped(&key, &stop);
                     if !stop.stands() {
                         let _ = tx.send(Arrived::Again);
                     }

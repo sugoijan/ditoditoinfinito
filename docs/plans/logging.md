@@ -222,7 +222,7 @@ come as messages, so it has `at_ms` alone).
 |---|---|---|
 | chart read (`ddi::play`) | info | song, chart, layout, at_ms, took_ms |
 | music decoded | info | length_s, rate_hz, at_ms, took_ms |
-| skin ready | info | skin (its key), from (`load`, `built-in`, `stand-in`), at_ms |
+| skin ready | info | skin (a bundled skin's key, else `imported`), from (`load`, `built-in`, `stand-in`), at_ms |
 | scripts ready | info | scripts (any that load), at_ms |
 | pictures ready | info | shown, missing, at_ms |
 | announcer ready | info | sounds (desktop: all of them; the web: those decoded by the play's start, the rest coming on behind it), at_ms |
@@ -238,11 +238,14 @@ come as messages, so it has `at_ms` alone).
 | a movie gave way to the song's background (`ddi::video`) | warn | kind (`VideoError`'s, in a word or two; never what a decoder said) |
 | the movies were turned off for this play | warn | reason (`dropped frames`, `decoder behind`) |
 | a movie fell back to the software decoder (desktop) | warn | movie, from, kind |
-| its Lua stopped (`ddi::skin`, desktop) | warn | skin, cause (`clock`, `skin`), why |
+| its Lua stopped (`ddi::skin`) | warn | skin (a bundled skin's key, else `imported`), cause (`clock`, `skin`), why (an imported skin's folders written `imported`) |
+| its Lua rests for this play (`ddi::skin`) | warn | skin, cuts |
 | the announcer's sounds were not read (`ddi::announcer`) | warn | kind (`not found`, `not opened`, `not read`, `not decoded`); on the web also announcer (ours by its key, else `imported`) and, for ours alone, file (`ddi_session::announcer::not_read`, round BT2) |
 | the announcer's sample was not played (`ddi::announcer`, the web's Settings) | warn | announcer, kind (`no sound`, `not opened`, `no sounds`, `not read`, `not decoded`, `not played`, `left`) |
-| its script stopped: its folders speak (`ddi::announcer`) | warn | announcer (desktop: its key; the web: ours by its key, else `imported`), stop |
+| its script stopped: its folders speak (`ddi::announcer`) | warn | announcer (ours by its key, else `imported`; `ddi_session::announcer::script_stopped`, both shells), stop |
 | a sound was not read (`ddi::scripts`) | warn | kind (`not read`, `not decoded`) |
+| the song's scripts stopped (`ddi::scripts`) | warn | why (the song's folder written `song:`) |
+| a background is larger than the GPU allows: not shown (`ddi::play`) | warn | width, height, limit |
 | a file was not read (`ddi::scripts`, the web: one its scripts name) | warn | what (`file`, `picture`, `movie`), kind (`not read`, `not decoded`) |
 | the lyrics were not read (desktop) | warn | none |
 | song select's preview movie failed (`ddi::video`, desktop) | warn | kind |
@@ -255,13 +258,15 @@ was said of the file, which names it (`gameplay ready/said.ogg: …`);
 they say its kind alone now (a test: `play/voice.rs`, an announcer
 whose sounds do not decode). Left as they were: a song's scripts' Lua
 errors and notes (`ddi::scripts`, `why`, `note`: the Lua's own words,
-its chunks named by their place in the song's folder as the skins'
-`ddi::skin` records name theirs), the video decoder's lines, its crash's
+its chunks named by their place in the song's folder, `song:BG/x.lua`
+since round LG2, the pack's and the song's folders' names left out), the
+video decoder's lines, its crash's
 cause and its fall back's reason (the helper is given a movie as
 `<id>.<extension>` and its bytes, never a path; the OS decoders' words
 name none), the sound device's errors (the device's name, which a
-record may carry) and the shared play view's warnings (sizes, a skin's
-key, a script's stop). The web's replay check,
+record may carry). The shared play view's three warnings, once free
+lines through each shell (`PlayHost::warn`, gone in round LG2), are
+records of its own (the rows above). The web's replay check,
 once `console.error`, is the shared record. A sample, one play run
 headless on desktop (`crates/desktop/tests/play_log.rs`, its records
 printed with `DDI_LP_SAMPLE=1`), its time column the capture's fake
@@ -323,7 +328,13 @@ hardware address); a home folder or any path outside the game's own
 folders (desktop writes a path relative to its cache, data or
 configuration folder, `cache:logs/…`, through `logging::relative`, and
 nothing at all of one outside them); a song's file path (a library id
-instead).
+instead); the name a person gave a thing they imported (round LG2, the
+maintainer's decision of 2026-12-09): an imported skin or announcer is
+`imported` in every record, the game's own by its key, through one
+helper a kind (`ddi_noteskin::said::skin`, `said::skin_text` for what
+its Lua or its load said, `said::load_error`;
+`ddi_session::announcer::said_announcer`), and a song's scripts' words
+name its folder `song:` (`said::song_text`).
 
 Devices (the maintainer's decision, 2026-12-08, revising the rule of
 round LG-1): a record may carry a device's product name, its kind, its

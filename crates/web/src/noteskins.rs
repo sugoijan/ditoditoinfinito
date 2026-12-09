@@ -26,6 +26,7 @@ use ddi_library::report::{SkinDrawn, SkinFiles, SkinSummary};
 use ddi_noteskin::build::{MAX_IMAGE_SIDE, MAX_PIXELS, ProbeSizes, TextureKey};
 use ddi_noteskin::lua::Env;
 use ddi_noteskin::report::{ImageCost, ImageReport, Outcome};
+use ddi_noteskin::said;
 use ddi_noteskin::{Dir, Folder, Skin};
 use ddi_render::noteskin::{NoteskinPlay, SameDocuments};
 use serde::{Deserialize, Serialize};
@@ -162,10 +163,10 @@ pub(crate) async fn bundled() -> Result<Vec<StoredSkin>, String> {
     Ok(with_session_stops(skins))
 }
 
-/// [`bundled`], or none (said in the console) when they cannot be read.
+/// [`bundled`], or none (a record says why) when they cannot be read.
 pub(crate) async fn bundled_or_none() -> Vec<StoredSkin> {
     bundled().await.unwrap_or_else(|e| {
-        web_sys::console::warn_1(&e.into());
+        ddi_log::warn!(target: "ddi::skin", error = %e, "the bundled skins were not read");
         Vec::new()
     })
 }
@@ -206,7 +207,7 @@ fn strike_key(key: &str) -> String {
 pub(crate) async fn catalogue(db: Option<&Db>) -> Vec<StoredSkin> {
     let mut skins = match db {
         Some(db) => all(db).await.unwrap_or_else(|e| {
-            web_sys::console::warn_1(&e.into());
+            ddi_log::warn!(target: "ddi::skin", error = %e, "the imported skins were not read");
             Vec::new()
         }),
         None => Vec::new(),
@@ -243,12 +244,10 @@ pub(crate) async fn all(db: &Db) -> Result<Vec<StoredSkin>, String> {
         }
     }
     if !writes.is_empty() {
-        web_sys::console::info_1(
-            &format!(
-                "noteskins: {} mark(s) of a Lua off by the clock alone cleared",
-                writes.len()
-            )
-            .into(),
+        ddi_log::info!(
+            target: "ddi::skin",
+            cleared = writes.len(),
+            "marks of a Lua off by the clock alone cleared"
         );
         db.write(writes).await?;
     }
@@ -644,7 +643,16 @@ thread_local! {
 /// (a bundled skin's for the session).
 pub(crate) async fn lua_stopped(key: &str, cause: ddi_noteskin::stops::Cause, why: &str) {
     use ddi_noteskin::stops::{Keeping, Verdict};
-    web_sys::console::warn_1(&format!("noteskin {key}: {why}").into());
+    ddi_log::warn!(
+        target: "ddi::skin",
+        skin = said::skin(key),
+        cause = match cause {
+            ddi_noteskin::stops::Cause::Clock => "clock",
+            ddi_noteskin::stops::Cause::Skin => "skin",
+        },
+        why = %said::skin_text(key, why),
+        "its Lua stopped"
+    );
     let key = strike_key(key);
     let key = key.as_str();
     let keeping = if key.starts_with(BUNDLED) {
@@ -721,7 +729,13 @@ async fn decode(
             Ok(read.components)
         });
         if let Err(e) = &found {
-            web_sys::console::warn_1(&format!("noteskin {}: {path}: {e}", skin.name).into());
+            ddi_log::warn!(
+                target: "ddi::skin",
+                skin = said::skin(&skin.key()),
+                file = %path,
+                error = %e,
+                "a component's parts were not read"
+            );
         }
         sizes.components.insert((i, path), found);
     }
@@ -759,12 +773,11 @@ async fn decode(
         let at_report = report.images.len() - 1;
         let cost = &mut report.images[at_report];
         if *pixels >= MAX_PIXELS {
-            web_sys::console::warn_1(
-                &format!(
-                    "noteskin {}: {path} left out: the skin's images are too large together",
-                    skin.name
-                )
-                .into(),
+            ddi_log::warn!(
+                target: "ddi::skin",
+                skin = said::skin(&skin.key()),
+                file = %path,
+                "left out: its images are too large together"
             );
             continue;
         }
@@ -787,8 +800,11 @@ async fn decode(
             continue;
         }
         let Some(blob) = skin_blob(db, skin, &path).await else {
-            web_sys::console::warn_1(
-                &format!("noteskin {}: {path} is not stored", skin.name).into(),
+            ddi_log::warn!(
+                target: "ddi::skin",
+                skin = said::skin(&skin.key()),
+                file = %path,
+                "an image is not stored"
             );
             cost.outcome = Outcome::Failed("not stored".into());
             continue;
@@ -809,8 +825,12 @@ async fn decode(
                     svgs.push((i, path, text, size, at, drawing, at_report));
                 }
                 Err(e) => {
-                    web_sys::console::warn_1(
-                        &format!("noteskin {}: {path}: {e}", skin.name).into(),
+                    ddi_log::warn!(
+                        target: "ddi::skin",
+                        skin = said::skin(&skin.key()),
+                        file = %path,
+                        error = %e,
+                        "an image was not read"
                     );
                     cost.outcome = Outcome::Failed(e);
                 }
@@ -832,7 +852,13 @@ async fn decode(
                 bitmaps.insert((i, path), bitmap);
             }
             Err(e) => {
-                web_sys::console::warn_1(&format!("noteskin {}: {path}: {e}", skin.name).into());
+                ddi_log::warn!(
+                    target: "ddi::skin",
+                    skin = said::skin(&skin.key()),
+                    file = %path,
+                    error = %e,
+                    "an image was not read"
+                );
                 cost.outcome = Outcome::Failed(e);
             }
         }
@@ -921,9 +947,11 @@ async fn decode(
             Err((why, true)) => Err(why),
             Err((e, false)) => {
                 if by_browser == 0 && !browser_svg() {
-                    web_sys::console::warn_1(
-                        &format!("noteskin {path}: {e}; its SVG images drawn by the browser")
-                            .into(),
+                    ddi_log::warn!(
+                        target: "ddi::skin",
+                        file = %path,
+                        error = %e,
+                        "the SVG worker failed: its SVG images drawn by the browser"
                     );
                 }
                 by_browser += 1;
@@ -941,8 +969,14 @@ async fn decode(
                 bitmaps.insert((i, path), bitmap);
             }
             Err(e) => {
-                let name = stored.get(i).map_or("", |s| s.name.as_str());
-                web_sys::console::warn_1(&format!("noteskin {name}: {path}: {e}").into());
+                let key = stored.get(i).map(StoredSkin::key).unwrap_or_default();
+                ddi_log::warn!(
+                    target: "ddi::skin",
+                    skin = said::skin(&key),
+                    file = %path,
+                    error = %e,
+                    "an image was not read"
+                );
                 cost.outcome = Outcome::Failed(e);
             }
         }
@@ -964,10 +998,16 @@ async fn decode(
 }
 
 /// `window.__DDI_SKIN_IMAGES`: the last skin loaded's image report
-/// (`{skin, summary, hash, pixels, budget, images}`), and its summary in the
-/// console.
-fn publish_report(name: &str, report: &ImageReport) {
-    web_sys::console::info_1(&format!("noteskin {name}: {}", report.summary()).into());
+/// (`{skin, summary, hash, pixels, budget, images}`; debugging state, its
+/// name as it is), and its summary a record (skin `key` as
+/// `ddi_noteskin::said` names it).
+fn publish_report(key: &str, name: &str, report: &ImageReport) {
+    ddi_log::info!(
+        target: "ddi::skin",
+        skin = said::skin(key),
+        report = %report.summary(),
+        "loaded"
+    );
     let Some(w) = web_sys::window() else {
         return;
     };
@@ -1151,7 +1191,11 @@ fn file_promise(dir: &str, path: &str) -> js_sys::Promise {
                         Ok(blob) => blob.into(),
                         Err(e) => {
                             FILES.with_borrow_mut(|files| files.remove(&url));
-                            web_sys::console::warn_1(&e.into());
+                            ddi_log::warn!(
+                                target: "ddi::skin",
+                                error = %e,
+                                "a bundled skin's file was not fetched"
+                            );
                             JsValue::NULL
                         }
                     })
@@ -1483,7 +1527,12 @@ async fn prepare_until(
         ) {
             Ok(s) => s,
             Err(e) => {
-                web_sys::console::warn_1(&format!("noteskin {key}: {e}").into());
+                ddi_log::warn!(
+                    target: "ddi::skin",
+                    skin = said::skin(key),
+                    error = %said::load_error(key, &e),
+                    "not loaded"
+                );
                 return None;
             }
         };
@@ -1514,13 +1563,21 @@ async fn prepare_until(
     let skin = match Skin::load(&folders, &chosen.game, &head) {
         Ok(s) => s,
         Err(e) => {
-            web_sys::console::warn_1(&format!("noteskin {head}: {e}").into());
+            ddi_log::warn!(
+                target: "ddi::skin",
+                skin = said::skin(key),
+                error = %said::load_error(key, &e),
+                "not loaded"
+            );
             return None;
         }
     };
     if let Some(why) = &chosen.lua_broken {
-        web_sys::console::info_1(
-            &format!("noteskin {}: its Lua is off ({why})", chosen.name).into(),
+        ddi_log::info!(
+            target: "ddi::skin",
+            skin = said::skin(key),
+            why = %said::skin_text(key, why),
+            "its Lua is off"
         );
     }
     let with_lua = chosen.lua_broken.is_none() && skin.runs_lua();
@@ -1696,9 +1753,14 @@ async fn prepare_until(
         b.close();
     }
     for n in &play.notes {
-        web_sys::console::info_1(&format!("noteskin {}: {n}", chosen.name).into());
+        ddi_log::info!(
+            target: "ddi::skin",
+            skin = said::skin(key),
+            note = %said::skin_text(key, n),
+            "a note on its load"
+        );
     }
-    publish_report(&chosen.name, &report);
+    publish_report(key, &chosen.name, &report);
     Some(Prepared {
         key: key.to_string(),
         play,

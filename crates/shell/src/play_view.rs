@@ -190,9 +190,6 @@ pub trait PlayHost {
     /// Its movie decoders.
     type Deck: Deck;
 
-    /// A line for the log.
-    fn warn(&self, line: &str);
-
     /// The skin `key`'s Lua stopped, by its own fault (`why`): held
     /// against the skin.
     fn lua_stopped(&mut self, key: &str, why: &str);
@@ -777,9 +774,13 @@ impl<H: PlayHost> PlayView<H> {
         for (what, image) in self.pending.drain(..count).collect::<Vec<_>>() {
             let [w, h] = image.size();
             if w.max(h) > limit {
-                self.host.warn(&format!(
-                    "background {w}×{h} exceeds the GPU's {limit} px limit; not shown"
-                ));
+                ddi_log::warn!(
+                    target: "ddi::play",
+                    width = w,
+                    height = h,
+                    limit,
+                    "a background is larger than the GPU allows: not shown"
+                );
                 continue;
             }
             if w == 0 || h == 0 {
@@ -1574,10 +1575,12 @@ impl<H: PlayHost> PlayView<H> {
             // play, never held against the skin (`ddi_noteskin::stops`).
             match crate::update_noteskin(n, &frame, &session.player, render.reverse) {
                 Some(crate::LuaNews::Stopped(why)) => host.lua_stopped(key, why),
-                Some(crate::LuaNews::Rests) => host.warn(&format!(
-                    "noteskin {key}: its Lua rests for this play (the clock cut {} frames short)",
-                    n.lua_cuts()
-                )),
+                Some(crate::LuaNews::Rests) => ddi_log::warn!(
+                    target: "ddi::skin",
+                    skin = ddi_noteskin::said::skin(key),
+                    cuts = n.lua_cuts(),
+                    "its Lua rests for this play: the clock cut frames short"
+                ),
                 None => {}
             }
             n as &mut dyn NoteLayer
@@ -1599,7 +1602,11 @@ impl<H: PlayHost> PlayView<H> {
         self.stage_drawn = layers.as_ref().and_then(|l| l.stage).unwrap_or_default();
         if let Some(drawn) = layers.and_then(|l| l.scripts) {
             if let Some(why) = drawn.stopped {
-                host.warn(&format!("scripted backgrounds stopped: {why}"));
+                ddi_log::warn!(
+                    target: "ddi::scripts",
+                    why = %ddi_noteskin::said::song_text(&why.to_string()),
+                    "the song's scripts stopped"
+                );
                 self.scripts_stopped = Some(why);
             }
             self.sounds_due.extend(drawn.sounds);

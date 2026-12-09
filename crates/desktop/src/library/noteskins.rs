@@ -128,7 +128,12 @@ struct Stops {
 
 /// Skin `strike`'s load ended with no skin, because of `why`.
 pub fn load_failed(strike: &str, why: &str) {
-    ddi_log::warn!(target: "ddi::skin", skin = %strike, why = %why, "not loaded");
+    ddi_log::warn!(
+        target: "ddi::skin",
+        skin = ddi_noteskin::said::skin(strike),
+        why = %ddi_noteskin::said::skin_text(strike, why),
+        "not loaded"
+    );
     if let Ok(mut s) = STOPS.lock() {
         s.failed.insert(strike.to_string(), why.to_string());
     }
@@ -153,7 +158,13 @@ pub fn lua_stopped(
         Cause::Clock => "clock",
         Cause::Skin => "skin",
     };
-    ddi_log::warn!(target: "ddi::skin", skin = %strike, cause = by, why = %why, "its Lua stopped");
+    ddi_log::warn!(
+        target: "ddi::skin",
+        skin = ddi_noteskin::said::skin(strike),
+        cause = by,
+        why = %ddi_noteskin::said::skin_text(strike, why),
+        "its Lua stopped"
+    );
     let Ok(mut s) = STOPS.lock() else {
         return Verdict::NotHeld;
     };
@@ -271,6 +282,41 @@ mod tests {
         );
         let listed = choices(std::slice::from_ref(&base));
         assert_eq!(listed[0].1, "Strikes (with the game) (its Lua is off)");
+    }
+
+    /// Round LG2: an imported skin's Lua stop and failed load name it
+    /// `imported`, its folder's name never, its file and line kept.
+    #[test]
+    fn an_imported_skins_stops_name_no_folder() {
+        use ddi_noteskin::stops::Cause;
+        let mine = DiskSkin {
+            game: "dance".into(),
+            name: "Someone's Skin".into(),
+            dir: PathBuf::new(),
+            bundled: false,
+            variant_of: None,
+        };
+        let cap = ddi_log::testing::capture("info");
+        lua_stopped(
+            &mine.strike_key(),
+            Cause::Skin,
+            "/NoteSkins/dance/Someone's Skin/NoteSkin.lua:7: attempt to index a nil value",
+        );
+        load_failed(
+            &mine.strike_key(),
+            "its Lua stopped while reading (/NoteSkins/dance/Someone's Skin/x.lua:1: boom)",
+        );
+        let records = cap.take();
+        assert_eq!(records.len(), 2, "{records:#?}");
+        for r in &records {
+            let line = r.line();
+            assert!(!line.to_lowercase().contains("someone"), "{line}");
+            assert_eq!(
+                r.field("skin"),
+                Some(&ddi_log::Value::Str("imported".into()))
+            );
+            assert!(line.contains("/NoteSkins/dance/imported/"), "{line}");
+        }
     }
 
     #[test]

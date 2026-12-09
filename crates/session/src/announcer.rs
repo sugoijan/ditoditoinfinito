@@ -240,6 +240,20 @@ pub fn sample_not_played(key: &str, kind: &'static str) {
     );
 }
 
+/// An announcer's `announcer.lua` stopped (`stop`, what it said), its
+/// folders speaking instead ([`not_read`]'s way: ours by its key, an
+/// imported one `imported`; both shells, round LG2). The script is
+/// `@announcer.lua` to its Lua, so what it said names no folder.
+pub fn script_stopped(key: &str, stop: &dyn std::fmt::Display) {
+    let announcer = said_announcer(key);
+    ddi_log::warn!(
+        target: "ddi::announcer",
+        announcer,
+        stop = %stop,
+        "its script stopped: its folders speak"
+    );
+}
+
 /// A sound's file, as the voice tells two apart ([`Voice::add_ranked_from`]).
 pub fn file_id(path: &str) -> u64 {
     ddi_library::pack::fnv1a64(path.as_bytes())

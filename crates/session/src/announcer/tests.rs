@@ -955,8 +955,10 @@ fn an_announcer_s_failures_say_a_file_of_ours_and_nothing_of_the_person_s() {
     not_read("my own voice", "not read", Some("Secret Folder/ready.ogg"));
     not_read("my own voice", "not opened", None);
     sample_not_played("my own voice", "not played");
+    script_stopped("my own voice", &"announcer.lua:3: boom");
+    script_stopped("bundled:clank", &"announcer.lua:3: boom");
     let records = cap.records();
-    assert_eq!(records.len(), 4, "{records:#?}");
+    assert_eq!(records.len(), 6, "{records:#?}");
     for r in &records {
         assert_eq!(
             (r.level, r.target.as_ref()),
@@ -976,12 +978,16 @@ fn an_announcer_s_failures_say_a_file_of_ours_and_nothing_of_the_person_s() {
         text(ours, "file").as_deref(),
         Some("en/gameplay ready/said.ogg")
     );
-    let kinds: Vec<_> = records[1..]
+    let kinds: Vec<_> = records[1..4]
         .iter()
         .map(|r| text(r, "kind").unwrap())
         .collect();
     assert_eq!(kinds, ["not read", "not opened", "not played"]);
     assert_eq!(records[3].message, "the announcer's sample was not played");
+    // Round LG2: a script's stop the same way, both shells.
+    assert_eq!(records[4].message, "its script stopped: its folders speak");
+    assert_eq!(text(&records[5], "announcer").as_deref(), Some("bundled:clank"));
+    let records = &records[..5];
     for r in &records[1..] {
         assert_eq!(text(r, "announcer").as_deref(), Some("imported"));
         assert_eq!(text(r, "file"), None);

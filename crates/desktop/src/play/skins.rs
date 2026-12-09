@@ -19,6 +19,7 @@ use std::time::{Duration, Instant};
 
 use ddi_chart::Layout;
 use ddi_noteskin::build::{Images, MAX_IMAGE_SIDE, MAX_PIXELS, ProbeSizes};
+use ddi_noteskin::said;
 use ddi_noteskin::bundled::Index;
 use ddi_noteskin::import::{MAX_TEXT, MAX_TEXTS};
 use ddi_noteskin::lua::{Env, Pause};
@@ -459,6 +460,9 @@ pub struct Read {
     /// The folders on disk, in the same order.
     dirs: Vec<std::path::PathBuf>,
     names: Vec<String>,
+    /// Each as a record names it (`ddi_noteskin::said`: an imported
+    /// skin's folder's name never).
+    said: Vec<String>,
     game: String,
     name: String,
     env: Env,
@@ -501,7 +505,12 @@ fn read_inner(
     let skin = match ddi_noteskin::params::head(&folders, &chosen.game, &chosen.name, &env.params) {
         Ok(s) => s,
         Err(e) => {
-            ddi_log::warn!(target: "ddi::skin", skin = %key, error = %e, "not loaded");
+            ddi_log::warn!(
+                target: "ddi::skin",
+                skin = said::skin(key),
+                error = %said::load_error(key, &e),
+                "not loaded"
+            );
             return None;
         }
     };
@@ -512,7 +521,12 @@ fn read_inner(
         .then(|| crate::library::noteskins::lua_off(&strike))
         .flatten();
     if let Some(why) = &lua_off {
-        ddi_log::info!(target: "ddi::skin", skin = %chosen.name, why = %why, "its Lua is off");
+        ddi_log::info!(
+            target: "ddi::skin",
+            skin = said::skin(key),
+            why = %said::skin_text(key, why),
+            "its Lua is off"
+        );
     }
     let with_lua = lua_off.is_none() && skin.runs_lua();
     let env = env.for_skin(&chosen.game, layout);
@@ -557,6 +571,10 @@ fn read_inner(
         name: head,
         dirs: stored.iter().map(|s| s.dir.clone()).collect(),
         names: stored.iter().map(|s| s.name.clone()).collect(),
+        said: stored
+            .iter()
+            .map(|s| said::skin(&s.key()).to_string())
+            .collect(),
         folders,
         env,
         seed,
@@ -598,7 +616,7 @@ impl Read {
             if let Err(e) = &found {
                 ddi_log::warn!(
                     target: "ddi::skin",
-                    skin = self.names.get(i).map_or("", |n| n),
+                    skin = self.said.get(i).map_or("", |n| n),
                     file = %path,
                     error = %e,
                     "a component's parts were not read"
@@ -619,7 +637,9 @@ impl Read {
             if self.decoded.contains_key(&(i, path.clone())) || self.documents.is_copy(i, &path) {
                 continue;
             }
-            let (Some(dir), Some(name)) = (self.dirs.get(i), self.names.get(i)) else {
+            let (Some(dir), Some(name), Some(said)) =
+                (self.dirs.get(i), self.names.get(i), self.said.get(i))
+            else {
                 continue;
             };
             let mut cost = ImageCost::left_out(name, &path);
@@ -634,7 +654,7 @@ impl Read {
                 continue;
             }
             if self.pixels >= MAX_PIXELS {
-                ddi_log::warn!(target: "ddi::skin", skin = %name, file = %path, "left out: its images are too large together");
+                ddi_log::warn!(target: "ddi::skin", skin = %said, file = %path, "left out: its images are too large together");
                 self.report.images.push(cost);
                 continue;
             }
@@ -651,7 +671,7 @@ impl Read {
                             Some(Some(Err(e))) => e,
                             _ => "its file could not be read".into(),
                         };
-                        ddi_log::warn!(target: "ddi::skin", skin = %name, file = %path, why = %why, "a ramp was not drawn");
+                        ddi_log::warn!(target: "ddi::skin", skin = %said, file = %path, why = %why, "a ramp was not drawn");
                         None
                     }
                 }
@@ -667,7 +687,7 @@ impl Read {
                 }
                 None => {
                     let Some(file) = ddi_library::path::RelPath::new(&path).to_path(dir) else {
-                        ddi_log::warn!(target: "ddi::skin", skin = %name, file = %path, "its path leaves its folder");
+                        ddi_log::warn!(target: "ddi::skin", skin = %said, file = %path, "its path leaves its folder");
                         cost.outcome = Outcome::Failed("its path leaves its folder".into());
                         self.report.images.push(cost);
                         continue;
@@ -688,7 +708,8 @@ impl Read {
             .clamp(1, 8)
             .min(admitted.len());
         let drawn = format!(
-            "skin {owner}: its {} images read, drawn and hashed on {threads} threads",
+            "skin {}: its {} images read, drawn and hashed on {threads} threads",
+            said::skin(owner),
             admitted.len()
         );
         let mut decoded: Vec<_> = crate::start_log::span(&drawn, || std::thread::scope(|scope| {
@@ -741,7 +762,7 @@ impl Read {
                     self.decoded.insert((*i, path.clone()), rgba);
                 }
                 Err(e) => {
-                    ddi_log::warn!(target: "ddi::skin", skin = %self.names[*i], file = %path, error = %e, "an image was not read");
+                    ddi_log::warn!(target: "ddi::skin", skin = %self.said[*i], file = %path, error = %e, "an image was not read");
                     cost.outcome = Outcome::Failed(e);
                 }
             }
@@ -936,9 +957,19 @@ async fn build_in(mut r: Read, layout: &Layout, pause: Option<&mut Pause>) -> Op
         .collect();
     share_images(&mut play, &mut images, &hashes, &r.names, &mut r.report, same);
     for n in &play.notes {
-        ddi_log::info!(target: "ddi::skin", skin = %r.name, note = %n, "a note on its load");
+        ddi_log::info!(
+            target: "ddi::skin",
+            skin = said::skin(&r.key),
+            note = %said::skin_text(&r.key, n),
+            "a note on its load"
+        );
     }
-    ddi_log::info!(target: "ddi::skin", skin = %r.name, report = %r.report.summary(), "loaded");
+    ddi_log::info!(
+        target: "ddi::skin",
+        skin = said::skin(&r.key),
+        report = %r.report.summary(),
+        "loaded"
+    );
     Some(Prepared {
         load_error: r.lua_error.map(|e| e.why),
         key: r.key,
@@ -1103,7 +1134,7 @@ impl Reading {
                 let skins = crate::library::noteskins::all(&folders);
                 let r = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
                     let (key, env) = pick(&skins)?;
-                    crate::start_log::span(&format!("skin {key} read on its thread"), || {
+                    crate::start_log::span(&format!("skin {} read on its thread", said::skin(&key)), || {
                         read(&key, &layout, env, &skins)
                     })
                 }))

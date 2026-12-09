@@ -31,6 +31,7 @@ pub mod params;
 pub mod raster;
 pub mod recent;
 pub mod report;
+pub mod said;
 pub mod skin;
 pub mod stops;
 pub mod svg;

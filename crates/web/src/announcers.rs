@@ -126,8 +126,7 @@ async fn resolved(kept: &Kept, key: &str, given: Option<&Values>) -> (Kept, bool
         .await;
     let clock = stop.as_ref().is_some_and(|s| !s.stands());
     if let Some(why) = stop {
-        let announcer = ddi_session::announcer::said_announcer(key);
-        ddi_log::warn!(target: "ddi::announcer", announcer, stop = %why, "its script stopped: its folders speak");
+        ddi_session::announcer::script_stopped(key, &why);
     }
     (kept, clock)
 }

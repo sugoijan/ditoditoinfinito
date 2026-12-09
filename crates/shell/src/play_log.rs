@@ -166,9 +166,14 @@ impl Load {
     }
 
     /// The skin `skin` (its key) ready, from `from`. A stand-in is a part
-    /// given up ([`given_up`]).
+    /// given up ([`given_up`]). An imported skin is said `imported`, never
+    /// by its key, its folder's name (`ddi_noteskin::said`, round LG2).
     pub fn skin_ready(&mut self, now_ms: f64, skin: &str, from: SkinFrom) {
         if self.first(Part::Skin) {
+            let skin = match from {
+                SkinFrom::BuiltIn => skin,
+                _ => ddi_noteskin::said::skin(skin),
+            };
             ddi_log::info!(
                 target: "ddi::play",
                 skin,
@@ -373,6 +378,26 @@ mod tests {
             .iter()
             .map(|r| (r.level, r.message.as_str()))
             .collect()
+    }
+
+    #[test]
+    fn a_skin_ready_names_an_imported_skin_by_no_name() {
+        let cap = ddi_log::testing::capture("info");
+        let mut load = Load::new("u-0123456789abcdef", 2, 1000.0);
+        load.skin_ready(1300.0, "dance/someone's skin", SkinFrom::Load);
+        let mut load = Load::new("u-0123456789abcdef", 2, 1000.0);
+        load.skin_ready(1300.0, "bundled:dance/infinito", SkinFrom::Kept);
+        let records = cap.take();
+        assert_eq!(records.len(), 2);
+        assert!(
+            records.iter().all(|r| !format!("{r:?}").to_lowercase().contains("someone")),
+            "{records:?}"
+        );
+        assert_eq!(text(&records[0], "skin").as_deref(), Some("imported"));
+        assert_eq!(
+            text(&records[1], "skin").as_deref(),
+            Some("bundled:dance/infinito")
+        );
     }
 
     #[test]

@@ -126,7 +126,11 @@ pub(crate) async fn load(
         return Ok(None);
     };
     for note in scripts.notes() {
-        ddi_log::info!(target: "ddi::scripts", note = %note, "a note on their load");
+        ddi_log::info!(
+            target: "ddi::scripts",
+            note = %ddi_noteskin::said::song_text(&note.to_string()),
+            "a note on their load"
+        );
     }
     let mut sounds = Vec::new();
     for f in scripts.sound_files() {

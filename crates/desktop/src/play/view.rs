@@ -136,10 +136,6 @@ impl PlayHost for Desktop {
     #[cfg(not(feature = "video"))]
     type Deck = ddi_shell::play_view::NoMovies;
 
-    fn warn(&self, line: &str) {
-        ddi_log::warn!(target: "ddi::play", "{line}");
-    }
-
     fn lua_stopped(&mut self, key: &str, why: &str) {
         crate::library::noteskins::lua_stopped(key, ddi_noteskin::stops::Cause::Skin, why);
     }

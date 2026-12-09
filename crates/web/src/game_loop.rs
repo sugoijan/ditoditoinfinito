@@ -52,10 +52,6 @@ impl PlayHost for Browser {
     type Image = Bitmap;
     type Deck = MovieDeck;
 
-    fn warn(&self, line: &str) {
-        web_sys::console::warn_1(&line.into());
-    }
-
     fn fetch_emote(&mut self, fetch: &ddi_chat::cache::Fetch) -> bool {
         crate::chat::fetch(fetch)
     }
