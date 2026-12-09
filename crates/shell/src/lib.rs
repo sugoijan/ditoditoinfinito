@@ -27,6 +27,8 @@
 //!   pointer only, drawn by the same pass.
 //! - [`play_corner`]: the quit button and the volume in the screen's
 //!   top-left corner, and what a stage's miniatures keep clear of there.
+//! - [`play_log`]: a play's load and what the shell saw of it, in the
+//!   log (round LP).
 //! - [`play_pointers`]: which pointer holds what on a play (a lane's
 //!   touch control, the quit button, the policy label, the volume), the
 //!   one bookkeeping both shells' pointer events go through.
@@ -48,6 +50,7 @@ pub mod hand_scene;
 pub mod opponents;
 pub mod picture_emotes;
 pub mod play_corner;
+pub mod play_log;
 pub mod play_pointers;
 pub mod play_view;
 pub mod play_volume;

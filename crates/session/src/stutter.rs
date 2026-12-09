@@ -3,7 +3,7 @@
 
 /// How much longer than the refresh a frame's interval must be to be late.
 /// Under 2, so a missed refresh counts; over the browsers' jitter.
-const LATE: f64 = 1.5;
+pub const LATE: f64 = 1.5;
 /// Late frames this close (seconds) belong to one burst.
 const JOINED: f64 = 0.25;
 /// The fewest late frames that make a burst.

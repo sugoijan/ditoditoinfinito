@@ -668,7 +668,14 @@ impl Preview {
         "runtime":self.runtime.as_ref().map_or(Value::Null, |r| r.debug()),
         "runtime_error":self.runtime_error,"preloaded":self.preload_ready,"preload_pending":self.preload_pending(),
         "load":self.load.name(),"rest_at":self.rest_at,"rest_reason":self.rest_reason,
-        "status":if self.failed_at.is_some() {
+        "status":self.status()})
+    }
+
+    /// Where the hand is, in a word: stopped (a failure), gone (the load
+    /// rule took it), resting, unsupported (it could not be prepared),
+    /// off, active or warming.
+    pub fn status(&self) -> &'static str {
+        if self.failed_at.is_some() {
             "stopped"
         } else if self.load == HandStep::Gone {
             "gone"
@@ -682,7 +689,7 @@ impl Preview {
             "active"
         } else {
             "warming"
-        }})
+        }
     }
 }
 

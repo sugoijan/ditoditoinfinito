@@ -507,6 +507,9 @@ pub struct PlayView<H: PlayHost> {
     /// frame burns on purpose (ms; a testing aid, [`PlayView::set_load_ms`]).
     hand_load: ddi_session::hand_load::HandLoad,
     load_ms: f64,
+    /// The play's frames drawn, for its end in the log
+    /// (`crate::play_log::over`).
+    frames: crate::play_log::Frames,
     /// Time the movies took this second (sum, longest, frames they ran
     /// in), ms, and the last full second's (mean, longest).
     video_ms: (f64, f64, u32),
@@ -704,6 +707,7 @@ impl<H: PlayHost> PlayView<H> {
             generated: None,
             entrance: None,
             playing_at: None,
+            frames: Default::default(),
         }
     }
 
@@ -903,6 +907,7 @@ impl<H: PlayHost> PlayView<H> {
         self.script_movies.stop();
         self.guard.start(self.refresh_hz());
         self.hand_load.start(self.refresh_hz());
+        self.frames = Default::default();
         // The chat anew with the play's own (the layer itself is let go
         // by the next frame drawn without one).
         self.chat = None;
@@ -1178,6 +1183,26 @@ impl<H: PlayHost> PlayView<H> {
         &self.hand_load
     }
 
+    /// The play of `session` over: what this view saw of it, in the log
+    /// (`crate::play_log::over`), `xruns` the sound's dropouts where the
+    /// shell counts them. Once a play, as it ends.
+    pub fn over<A: ddi_platform::AudioBackend, I: ddi_session::play::Inputs>(
+        &self,
+        session: &ddi_session::play::PlaySession<A, I>,
+        xruns: Option<u64>,
+    ) {
+        let (song, chart) = session.song_for_log();
+        let hand = self.dance.status();
+        crate::play_log::over(&crate::play_log::Over {
+            song: song.unwrap_or(""),
+            chart,
+            frames: self.frames,
+            hand: (hand != "off").then_some(hand),
+            hand_steps: self.hand_load.taken(),
+            xruns,
+        });
+    }
+
     /// A TESTING AID: each frame of a play burns `ms` of the main thread
     /// on the host's clock before the hand prepares, as a busy machine
     /// would take it (the web's `load=` parameter, desktop's
@@ -1346,6 +1371,7 @@ impl<H: PlayHost> PlayView<H> {
             (frame.song_time, frame.beat)
         };
         self.playing_at = (started && !finished).then_some(scene_at);
+        self.frames.frame(moment.now.0 * 1000.0, refresh);
         self.upload_backgrounds(device, queue, self.playing_at);
         if std::mem::take(&mut self.skins_changed) {
             self.renderer
