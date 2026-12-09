@@ -274,9 +274,9 @@ fn sky_light(p: vec2<f32>, unit: f32, at: vec2<f32>, r: f32, color: vec3<f32>, k
     let period = 11.0 + 3.7 * k;
     let breath = sin(6.2831853 * t / period);
     let drift = vec2<f32>(sin(6.2831853 * t / (period * 2.3)), sin(6.2831853 * t / (period * 1.7)));
-    let centre = at * u.size.xy + drift * vec2<f32>(1.0, 0.6) * u.sky.z * unit;
+    let center = at * u.size.xy + drift * vec2<f32>(1.0, 0.6) * u.sky.z * unit;
     let size = r * unit * (1.0 + u.sky.y * breath);
-    let d = length(p - centre) / size;
+    let d = length(p - center) / size;
     let g = pow(clamp(1.0 - d, 0.0, 1.0), 1.5) * 0.6 + exp(-d * d) * 0.25;
     return g * color * (1.0 + 0.5 * u.sky.y * breath) * (1.0 + u.sky.w);
 }

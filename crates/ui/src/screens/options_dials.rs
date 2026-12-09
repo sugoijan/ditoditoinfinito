@@ -14,7 +14,7 @@
 //!   each in its sound's outline at the level shown (round PX-F: the
 //!   loudest each band of the music's loop and of the line is, kept for
 //!   the session; [`spectrum`], [`super::options_spectrum`]).
-//! - **Sudden+ and Hidden+ heights**: the field, notes travelling under
+//! - **Sudden+ and Hidden+ heights**: the field, notes traveling under
 //!   the cover at the height shown.
 //! - **Hand frame width and height**: the whole play screen with the
 //!   dancing hand playing in its frame at the share shown (round PX-C,
@@ -536,7 +536,7 @@ fn speed_still(s: &Settings) -> StillPicture {
     StillPicture::phrase_part(settings, speed_phrase(s.speed as f32, SPEED_PICTURE))
 }
 
-/// A cover height's still: notes travelling down the lanes under the
+/// A cover height's still: notes traveling down the lanes under the
 /// cover (`sudden`'s or Hidden+'s alone) at the height in `s`.
 fn cover_still(s: &Settings, sudden: bool) -> StillPicture {
     use ddi_engine::CoverMode;

@@ -30,7 +30,7 @@
 //! timing, an amount: [`Look::metric`]), which screens read with their
 //! own defaults.
 //!
-//! Sizes are virtual pixels; components are centred on their origin,
+//! Sizes are virtual pixels; components are centered on their origin,
 //! except list rows and headers, whose origin is their top left.
 
 use std::cell::RefCell;

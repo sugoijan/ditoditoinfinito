@@ -170,10 +170,10 @@ pub struct DialDialog {
     /// Where the picture and the track are (virtual pixels).
     picture_box: [f32; 4],
     track: [f32; 3],
-    /// The number's column (its top left and width), centred under the
+    /// The number's column (its top left and width), centered under the
     /// picture or beside it.
     number_box: [f32; 3],
-    centred: bool,
+    centered: bool,
     /// The room above the track is short (a phone held sideways): the
     /// number smaller, at the room's top.
     short: bool,
@@ -216,7 +216,7 @@ impl DialDialog {
             picture_box: [0.0; 4],
             track: [0.0; 3],
             number_box: [0.0; 3],
-            centred: false,
+            centered: false,
             short: false,
             done: false,
             alive,
@@ -333,9 +333,9 @@ impl DialDialog {
     }
 
     /// The number set large and its sentence, `[x, y, w]` their column's
-    /// top left and width, centred where `centred`; its button under them
+    /// top left and width, centered where `centered`; its button under them
     /// where it has one.
-    fn number(&self, [x, y, w]: [f32; 3], centred: bool) -> Vec<Actor> {
+    fn number(&self, [x, y, w]: [f32; 3], centered: bool) -> Vec<Actor> {
         let env = &self.env;
         let mut out = Vec::new();
         let label = self.spec.values.get(self.value).cloned().unwrap_or_default();
@@ -343,7 +343,7 @@ impl DialDialog {
         let mut n = env.text("Number", &label, size, 700, "Text");
         look::ellipsized(&mut n, w);
         let place = |a: Actor, yy: f32| {
-            if centred {
+            if centered {
                 let mut a = a;
                 call(&mut a, "xy", &[x + w / 2.0, yy]);
                 a
@@ -378,7 +378,7 @@ impl DialDialog {
             let floor = self.track[1] - 34.0;
             let at = (top + 14.0).min(floor - 52.0).max(y);
             let bw = (look::mono_width(&a.label, 14.0) + 40.0).max(120.0).min(w);
-            let bx = if centred { x + w / 2.0 } else { x + bw / 2.0 };
+            let bx = if centered { x + w / 2.0 } else { x + bw / 2.0 };
             out.push(super::dialog::button(env, "Action", &a.label, [bx, at + 20.0], bw, "Button"));
             let mut t = env.text("ActionLine", &a.line, 13.0, 500, "Muted");
             look::ellipsized(&mut t, w);
@@ -498,7 +498,7 @@ impl DialDialog {
         if !matches!(self.spec.picture, DialPicture::None) {
             parts.push(self.picture(cx));
         }
-        parts.extend(self.number(self.number_box, self.centred));
+        parts.extend(self.number(self.number_box, self.centered));
         parts.extend(self.track_parts());
         frame("DialContent", parts)
     }
@@ -642,7 +642,7 @@ impl Screen for DialDialog {
         if !has_picture {
             self.picture_box = [0.0; 4];
             self.number_box = [rx, ry + rh * 0.2, rw];
-            self.centred = true;
+            self.centered = true;
         } else if tall {
             // The picture over the number (an upright phone).
             let words = if self.spec.detail.is_some() { 184.0 } else { 150.0 };
@@ -650,7 +650,7 @@ impl Screen for DialDialog {
             let (pw, ph) = (nw * k, nh * k);
             self.picture_box = [rx + (rw - pw) / 2.0, ry, pw, ph];
             self.number_box = [rx, ry + ph + 10.0, rw];
-            self.centred = true;
+            self.centered = true;
         } else {
             // The picture at the left, the number beside it.
             let k = (rh / nh).min(rw * 0.6 / nw);
@@ -659,7 +659,7 @@ impl Screen for DialDialog {
             let col = rx + pw + 32.0;
             let top = if self.short { ry } else { ry + rh * 0.18 };
             self.number_box = [col, top, (rx + rw - col).max(80.0)];
-            self.centred = false;
+            self.centered = false;
         }
         children.push(self.content(cx));
         let mut root = super::dialog::dialog_root(children);
