@@ -22,7 +22,7 @@ fn s(seconds: f64) -> f64 {
 
 /// What a play started with.
 pub(super) struct Start<'a> {
-    pub song: Option<&'a str>,
+    pub song: Option<ddi_ui::said::Song<'a>>,
     pub chart: usize,
     pub layout: &'a str,
     pub ruleset: &'a str,
@@ -49,7 +49,7 @@ pub(super) struct Start<'a> {
 pub(super) fn started(p: &Start<'_>) {
     ddi_log::info!(
         target: "ddi::play",
-        song = p.song.map(ddi_ui::said::song).as_deref(),
+        song = p.song.map(|s| s.to_string()).as_deref(),
         chart = p.chart,
         layout = p.layout,
         ruleset = p.ruleset,
@@ -72,7 +72,7 @@ pub(super) fn started(p: &Start<'_>) {
 
 /// What became of a play.
 pub(super) struct End<'a> {
-    pub song: Option<&'a str>,
+    pub song: Option<ddi_ui::said::Song<'a>>,
     pub chart: usize,
     pub outcome: &'static str,
     /// It ended watched (a spectator's, or a player's out of a stage).
@@ -103,7 +103,7 @@ pub(super) fn ended(p: &End<'_>) {
     }
     ddi_log::info!(
         target: "ddi::play",
-        song = p.song.map(ddi_ui::said::song).as_deref(),
+        song = p.song.map(|s| s.to_string()).as_deref(),
         chart = p.chart,
         outcome = p.outcome,
         watched = p.watched,

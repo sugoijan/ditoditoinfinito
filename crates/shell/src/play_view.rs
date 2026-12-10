@@ -1195,7 +1195,7 @@ impl<H: PlayHost> PlayView<H> {
         let (song, chart) = session.song_for_log();
         let hand = self.dance.status();
         crate::play_log::over(&crate::play_log::Over {
-            song: song.unwrap_or(""),
+            song: ddi_ui::said::song(song.unwrap_or("")),
             chart,
             frames: self.frames,
             hand: (hand != "off").then_some(hand),

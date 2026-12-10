@@ -412,9 +412,14 @@ record a kind with its count; never a pack's, song's or file's name.
 
 - A shared or room song's library id held its share's id
   (`shared:<share>:<n>`): every record says a song through
-  `ddi_ui::said::song`, which keeps `shared:<n>`; a fetched song's
-  `src:<16 hex>:<n>` is kept (a hash of a source's and an item's ids,
-  which opens nothing).
+  `ddi_ui::said::Song` (`said::song(id)`), whose writing keeps
+  `shared:<n>`, and the play's records take one where they took the id
+  as text (`play_log::Load::new`, `Over::song`, the session's
+  `records::Start` and `End`), so an id written raw there does not
+  compile; a fetched song's `src:<16 hex>:<n>` is kept (a hash of a
+  source's and an item's ids, which opens nothing). The ring and the
+  file write any `shared:<share>:<n>` left `shared:<n>`
+  (`ddi_log::redact`, the last net; nothing else of that shape).
 - A share's failure named the title, file and folder it failed on:
   `said::share_error` says its doing and the error's name
   (`said::other`: the words before the first colon where they are a
@@ -428,6 +433,10 @@ record a kind with its count; never a pack's, song's or file's name.
   `JsValue("…")` ends at its closing quote, any other at the text's end.
 - A failing script sound was said each frame on desktop: once a play,
   with a count, as the web.
+- Desktop's "the play was not kept" and "a play was not removed" wrote
+  the store's error whole: said through `said::other`, which keeps an
+  I/O error's own words (`Permission denied (os error 13)`) and nothing
+  before them that is no plain phrase.
 - An imported announcer in a folder named `bundled:…` passed for ours:
   its key's prefix is made `bundled_`.
 - `skin_text` rewrote a skin's name only before a `/`: also at the end

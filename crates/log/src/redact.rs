@@ -3,8 +3,11 @@
 //! places the shell names ([`set_places`]: the game's folders, the home
 //! folder) are written by their names in its message and its values, so
 //! that a path nobody read the call site of (a dependency's) never
-//! carries the account's name into what a player may send. stderr shows
-//! what a developer's terminal always showed.
+//! carries the account's name into what a player may send; and a shared
+//! song's id written without its share's (`shared:<share>:<n>` as
+//! `shared:<n>`, round LG3: the records say it so through
+//! `ddi_ui::said::Song`, this the last net). stderr shows what a
+//! developer's terminal always showed.
 
 use std::borrow::Cow;
 use std::sync::{PoisonError, RwLock};
@@ -66,20 +69,18 @@ pub fn places() -> Vec<Place> {
     PLACES.read().unwrap_or_else(PoisonError::into_inner).clone()
 }
 
-/// `text` with the places named.
+/// `text` with the places named and the shares' ids left out.
 pub fn text(text: &str) -> Cow<'_, str> {
     let places = PLACES.read().unwrap_or_else(PoisonError::into_inner);
-    named(text, &places)
+    kept(text, &places)
 }
 
-/// `record` with the places named, where it names one.
+/// `record` with the places named and the shares' ids left out, where it
+/// has one.
 pub fn record(record: &Record) -> Cow<'_, Record> {
     let places = PLACES.read().unwrap_or_else(PoisonError::into_inner);
-    if places.is_empty() {
-        return Cow::Borrowed(record);
-    }
-    let message = named(&record.message, &places);
-    let changed = |v: &Value| matches!(v, Value::Str(s) if matches!(named(s, &places), Cow::Owned(_)));
+    let message = kept(&record.message, &places);
+    let changed = |v: &Value| matches!(v, Value::Str(s) if matches!(kept(s, &places), Cow::Owned(_)));
     if matches!(message, Cow::Borrowed(_)) && !record.fields.iter().any(|(_, v)| changed(v)) {
         return Cow::Borrowed(record);
     }
@@ -87,12 +88,58 @@ pub fn record(record: &Record) -> Cow<'_, Record> {
     r.message = message.into_owned();
     for (_, v) in &mut r.fields {
         if let Value::Str(s) = v
-            && let Cow::Owned(n) = named(s, &places)
+            && let Cow::Owned(n) = kept(s, &places)
         {
             *s = n;
         }
     }
     Cow::Owned(r)
+}
+
+/// [`named`], then [`unshared`].
+fn kept<'a>(text: &'a str, places: &[Place]) -> Cow<'a, str> {
+    match named(text, places) {
+        Cow::Borrowed(t) => unshared(t),
+        Cow::Owned(t) => Cow::Owned(unshared(&t).into_owned()),
+    }
+}
+
+/// A shared song's id (`shared:<share>:<n>`, the share's id 1 to 32
+/// letters and digits, as `ddi_share_protocol::valid_id` reads one, `n`
+/// digits; `shared` not part of a longer word) written `shared:<n>`;
+/// nothing else changed.
+fn unshared(text: &str) -> Cow<'_, str> {
+    const MARK: &str = "shared:";
+    if !text.contains(MARK) {
+        return Cow::Borrowed(text);
+    }
+    let mut out = String::new();
+    let mut done = 0;
+    let mut from = 0;
+    while let Some(at) = text[from..].find(MARK).map(|i| i + from) {
+        from = at + MARK.len();
+        let starts = text[..at].chars().next_back().is_none_or(|c| !c.is_alphanumeric());
+        let rest = &text[from..];
+        let share = rest.bytes().take_while(u8::is_ascii_alphanumeric).count();
+        let digits = rest[share..]
+            .strip_prefix(':')
+            .map_or(0, |r| r.bytes().take_while(u8::is_ascii_digit).count());
+        // Its number ends the id (`shared:Ab12:0x` is no id).
+        let ends = rest[share..]
+            .get(1 + digits..)
+            .and_then(|r| r.chars().next())
+            .is_none_or(|c| !c.is_alphanumeric());
+        if starts && (1..=32).contains(&share) && digits > 0 && ends {
+            out.push_str(&text[done..from]);
+            done = from + share + 1;
+            from = done + digits;
+        }
+    }
+    if done == 0 {
+        return Cow::Borrowed(text);
+    }
+    out.push_str(&text[done..]);
+    Cow::Owned(out)
 }
 
 /// A character that may go on a path's last part (after it a place is
@@ -145,6 +192,37 @@ mod tests {
         ];
         p.sort_by_key(|p| std::cmp::Reverse(p.path.len()));
         p
+    }
+
+    /// Round LG3: a shared song's id without its share's, every other id
+    /// as it was.
+    #[test]
+    fn a_shared_songs_id_loses_its_share() {
+        let u = |t: &str| unshared(t).into_owned();
+        assert_eq!(u("song=shared:AbCd1234:0"), "song=shared:0");
+        assert_eq!(u("shared:AbCd1234:12 and shared:Zz9:3."), "shared:12 and shared:3.");
+        for kept in [
+            "song=beatucada",
+            "song=u-0123456789abcdef",
+            "song=src:0123456789abcdef:2",
+            "song=shared:0",
+            "overshared:AbCd:1",
+            "shared:AbCd:1x",
+            "shared:Ab-Cd:1",
+            "shared:AbCd:",
+            "shared:",
+            "shared:0123456789abcdef0123456789abcdef0:1",
+            "ü shared: 日本語",
+        ] {
+            assert_eq!(u(kept), kept);
+            assert!(matches!(unshared(kept), Cow::Borrowed(_)), "{kept}");
+        }
+        // The places first, then the share.
+        let p = places();
+        assert_eq!(
+            kept("/Users/someone/Library/Caches/ddi/shares/x shared:AbCd1234:0", &p),
+            "cache:shares/x shared:0"
+        );
     }
 
     #[test]

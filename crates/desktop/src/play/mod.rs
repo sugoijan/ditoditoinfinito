@@ -759,13 +759,13 @@ impl Play {
             match &r {
                 Ok(()) => ddi_shell::play_log::kept(&kept),
                 Err(e) => {
-                    ddi_log::error!(target: "ddi::history", error = %e, "the play was not kept")
+                    ddi_log::error!(target: "ddi::history", error = %ddi_session::said::other(e), "the play was not kept")
                 }
             }
             *saved.borrow_mut() = Some(r);
         });
         if let Err(e) = r {
-            ddi_log::error!(target: "ddi::history", error = %e, "the play was not kept");
+            ddi_log::error!(target: "ddi::history", error = %ddi_session::said::other(&e), "the play was not kept");
             *self.saved.borrow_mut() = Some(Err(e));
         }
     }

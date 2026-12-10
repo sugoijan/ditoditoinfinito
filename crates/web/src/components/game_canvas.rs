@@ -978,7 +978,7 @@ impl Component for GameCanvas {
             song_at: 0.0,
             pictures_missing: 0,
             story: ddi_shell::play_log::Load::new(
-                &story_song(&ctx.props().source),
+                ddi_ui::said::song(&story_song(&ctx.props().source)),
                 match &ctx.props().source {
                     SongSource::Song { chart, .. } => *chart,
                     SongSource::Calibration(_) => 0,

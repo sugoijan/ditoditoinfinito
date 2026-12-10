@@ -1175,7 +1175,7 @@ impl Host {
                 // songs come with its scan).
                 loading: None,
                 asked: Instant::now(),
-                story: ddi_shell::play_log::Load::new(&r.song, r.chart, host_ms()),
+                story: ddi_shell::play_log::Load::new(ddi_ui::said::song(&r.song), r.chart, host_ms()),
                 images_asked: 0,
                 images_got: 0,
                 rate,
@@ -2379,7 +2379,7 @@ impl Host {
         match r.view.as_ref() {
             Some(v) => v.over(&play.session, Some(play.xruns())),
             None => ddi_shell::play_log::over(&ddi_shell::play_log::Over {
-                song: &play.request.song,
+                song: ddi_ui::said::song(&play.request.song),
                 chart: play.request.chart,
                 frames: Default::default(),
                 hand: None,

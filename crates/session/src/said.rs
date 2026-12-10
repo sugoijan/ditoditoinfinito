@@ -13,7 +13,7 @@ use ddi_ui::screens::failures::LoadFailure;
 
 /// The words moved to `ddi_ui::said` in round LG3 (the room client says
 /// them too), kept here under their names for both shells.
-pub use ddi_ui::said::{api_path, js_error, load_failure, share_error, without_addresses};
+pub use ddi_ui::said::{Song, api_path, js_error, load_failure, other, share_error, song, without_addresses};
 
 /// Why a kept play could not be replayed or be a ghost, as a record
 /// carries it: an imported skin by no name
@@ -114,6 +114,27 @@ mod tests {
         assert_eq!(said("the song could not be read"), "failed");
         assert_eq!(said("Someone Song is gone"), "failed");
         assert_eq!(said("no song shared:AbCdEf:0"), "failed");
+        // An I/O error's own words (desktop's history, its store's), never
+        // the file before them (round LG3, the cleanup review).
+        assert_eq!(said("No such file or directory (os error 2)"), "failed: No such file or directory (os error 2)");
+        assert_eq!(
+            said("/Users/someone/x.jsonl: Permission denied (os error 13)"),
+            "failed: Permission denied (os error 13)"
+        );
+        assert_eq!(said("appending: Someone's: Song (os error 2)"), "appending");
+        assert_eq!(said("Someone/x (os error 2)"), "failed");
+    }
+
+    /// Round LG3: a song's id as a record writes it ([`ddi_ui::said::Song`]).
+    #[test]
+    fn a_songs_id_is_written_without_its_share() {
+        let shown = |id: &str| ddi_ui::said::song(id).to_string();
+        assert_eq!(shown("shared:AbCdEf12:3"), "shared:3");
+        assert_eq!(shown("shared:not an id:3"), "shared");
+        assert_eq!(shown("beatucada"), "beatucada");
+        assert_eq!(shown("u-0123456789abcdef"), "u-0123456789abcdef");
+        assert_eq!(shown("src:0123456789abcdef:2"), "src:0123456789abcdef:2");
+        assert_eq!(ddi_ui::said::song("shared:AbCdEf12:3").id(), "shared:AbCdEf12:3");
     }
 
     #[test]

@@ -1212,7 +1212,7 @@ impl<A: AudioBackend, I: Inputs> PlaySession<A, I> {
         let calibrated =
             |p: Option<&ddi_ui::state::settings::OffsetProfile>| p.is_some_and(|p| p.calibrated);
         records::started(&records::Start {
-            song: config.song_id.as_deref(),
+            song: config.song_id.as_deref().map(ddi_ui::said::song),
             chart: chart_index,
             layout: &layout.id,
             ruleset: &rules.key().id,
@@ -1909,7 +1909,7 @@ impl<A: AudioBackend, I: Inputs> PlaySession<A, I> {
         }
         if let Some(event) = outcome.as_ref() {
             records::ended(&records::End {
-                song: self.song_id.as_deref(),
+                song: self.song_id.as_deref().map(ddi_ui::said::song),
                 chart: self.chart_index,
                 outcome: records::outcome(event, self.player.failed()),
                 watched: self.watch.is_some(),

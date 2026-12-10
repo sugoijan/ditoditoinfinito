@@ -90,11 +90,11 @@ pub struct Load {
 }
 
 impl Load {
-    /// Song `song` (its library id), chart `chart`, asked for at
-    /// `now_ms`.
-    pub fn new(song: &str, chart: usize, now_ms: f64) -> Load {
+    /// Song `song` (its library id, as a record says it), chart `chart`,
+    /// asked for at `now_ms`.
+    pub fn new(song: ddi_ui::said::Song<'_>, chart: usize, now_ms: f64) -> Load {
         Load {
-            song: song.to_string(),
+            song: song.id().to_string(),
             chart,
             asked_ms: now_ms,
             told: Vec::new(),
@@ -110,9 +110,9 @@ impl Load {
         self.loaded = false;
     }
 
-    /// The song's library id.
-    pub fn song(&self) -> &str {
-        &self.song
+    /// The song's library id, as a record says it.
+    pub fn song(&self) -> ddi_ui::said::Song<'_> {
+        ddi_ui::said::song(&self.song)
     }
 
     /// Since the play was asked for, milliseconds.
@@ -294,7 +294,7 @@ impl Frames {
 
 /// What the shell saw of a play once it was over.
 pub struct Over<'a> {
-    pub song: &'a str,
+    pub song: ddi_ui::said::Song<'a>,
     pub chart: usize,
     pub frames: Frames,
     /// The dancing hand's state at the end (`dance::Preview::status`;
@@ -313,7 +313,7 @@ pub fn over(o: &Over<'_>) {
     let steps: Vec<&str> = o.hand_steps.iter().map(|(s, _)| s.name()).collect();
     ddi_log::info!(
         target: "ddi::play",
-        song = %ddi_ui::said::song(o.song),
+        song = %o.song,
         chart = o.chart,
         frames = o.frames.frames,
         late_frames = o.frames.late,
@@ -383,9 +383,9 @@ mod tests {
     #[test]
     fn a_skin_ready_names_an_imported_skin_by_no_name() {
         let cap = ddi_log::testing::capture("info");
-        let mut load = Load::new("u-0123456789abcdef", 2, 1000.0);
+        let mut load = Load::new(ddi_ui::said::song("u-0123456789abcdef"), 2, 1000.0);
         load.skin_ready(1300.0, "dance/someone's skin", SkinFrom::Load);
-        let mut load = Load::new("u-0123456789abcdef", 2, 1000.0);
+        let mut load = Load::new(ddi_ui::said::song("u-0123456789abcdef"), 2, 1000.0);
         load.skin_ready(1300.0, "bundled:dance/infinito", SkinFrom::Kept);
         let records = cap.take();
         assert_eq!(records.len(), 2);
@@ -403,7 +403,7 @@ mod tests {
     #[test]
     fn a_load_says_each_part_once_and_what_it_did_not_read() {
         let cap = ddi_log::testing::capture("info");
-        let mut load = Load::new("u-0123456789abcdef", 2, 1000.0);
+        let mut load = Load::new(ddi_ui::said::song("u-0123456789abcdef"), 2, 1000.0);
         load.chart_read(1012.34, "dance-single", Some(8.0));
         load.chart_read(1013.0, "dance-single", None);
         load.music_decoded(1250.0, 95.5, 48_000.0, Some(230.0));
@@ -454,7 +454,7 @@ mod tests {
             Some("chart,music,scripts,pictures,announcer")
         );
         // Every part told: nothing said of what was not read.
-        let mut load = Load::new("u-0123456789abcdef", 2, 3000.0);
+        let mut load = Load::new(ddi_ui::said::song("u-0123456789abcdef"), 2, 3000.0);
         load.chart_read(3010.0, "dance-single", None);
         load.music_decoded(3020.0, 95.5, 48_000.0, None);
         load.skin_ready(3030.0, "dance/Infinito", SkinFrom::Load);
@@ -485,11 +485,11 @@ mod tests {
     #[test]
     fn a_shared_songs_play_names_no_share() {
         let cap = ddi_log::testing::capture("info");
-        let mut load = Load::new("shared:AbCdEf123456:0", 2, 0.0);
+        let mut load = Load::new(ddi_ui::said::song("shared:AbCdEf123456:0"), 2, 0.0);
         load.chart_read(10.0, "dance-single", Some(5.0));
         load.loaded(20.0);
         over(&Over {
-            song: "shared:AbCdEf123456:0",
+            song: ddi_ui::said::song("shared:AbCdEf123456:0"),
             chart: 2,
             frames: Frames::default(),
             hand: None,
@@ -514,7 +514,7 @@ mod tests {
             ..Default::default()
         };
         over(&Over {
-            song: "beatucada",
+            song: ddi_ui::said::song("beatucada"),
             chart: 1,
             frames,
             hand: Some("stopped"),
@@ -522,7 +522,7 @@ mod tests {
             xruns: Some(0),
         });
         over(&Over {
-            song: "beatucada",
+            song: ddi_ui::said::song("beatucada"),
             chart: 1,
             frames,
             hand: None,

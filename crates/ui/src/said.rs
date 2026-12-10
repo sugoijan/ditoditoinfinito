@@ -191,7 +191,7 @@ pub fn other(text: &str) -> String {
     let head = if plain { head } else { "failed" };
     let name = match rest.find("JsValue(") {
         Some(at) => error_name(&rest[at + "JsValue(".len()..]).map(|n| format!("JsValue({n})")),
-        None => error_name(rest),
+        None => os_error(rest).or_else(|| error_name(rest)),
     };
     match name {
         Some(name) => format!("{head}: {name}"),
@@ -199,16 +199,52 @@ pub fn other(text: &str) -> String {
     }
 }
 
+/// The system's own words for an I/O error, as Rust's `io::Error` writes
+/// an operating system's (`No such file or directory (os error 2)`): a
+/// description of the system's, letters and spaces alone, then its
+/// number; never a path, which those words never hold.
+fn os_error(text: &str) -> Option<String> {
+    let (words, number) = text.trim_end().strip_suffix(')')?.rsplit_once(" (os error ")?;
+    let plain = !words.is_empty()
+        && words.len() <= 60
+        && words.chars().all(|c| c.is_ascii_alphabetic() || matches!(c, ' ' | '-' | '\''));
+    let number_ok = !number.is_empty() && number.len() <= 6
+        && number.trim_start_matches('-').bytes().all(|b| b.is_ascii_digit());
+    (plain && number_ok).then(|| format!("{words} (os error {number})"))
+}
+
 /// A song's id as a record carries it (round LG3, code review 4): a
 /// library's id as it is (a bundled song's name, an imported song's
 /// hash, a source's fetched song `src:<16 hex>:<n>`, the hash of its
 /// source's and item's ids, which opens nothing), a song shared by link
 /// or a room's share (`shared:<share>:<n>`) `shared:<n>`: the share's id
-/// is what reads it, never in a record.
-pub fn song(id: &str) -> std::borrow::Cow<'_, str> {
-    match ddi_library::share::parse_song_id(id) {
-        Some((_, n)) => format!("shared:{n}").into(),
-        None if ddi_library::share::is_shared_id(id) => "shared".into(),
-        None => id.into(),
+/// is what reads it, never in a record. The play's and the room's
+/// records take a [`Song`], never the id as text, so that a record of
+/// one is written through this alone.
+pub fn song(id: &str) -> Song<'_> {
+    Song(id)
+}
+
+/// A song's library id for a record: written ([`std::fmt::Display`]) as
+/// [`song`] says, the share's id left out. The id itself, for what is not
+/// a record, is [`Song::id`].
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Song<'a>(&'a str);
+
+impl<'a> Song<'a> {
+    /// The library id, whole: never for a record.
+    pub fn id(self) -> &'a str {
+        self.0
+    }
+}
+
+impl std::fmt::Display for Song<'_> {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match ddi_library::share::parse_song_id(self.0) {
+            Some((_, n)) => write!(f, "shared:{n}"),
+            // A malformed one: what follows may be an id still.
+            None if self.0.starts_with("shared:") => f.write_str("shared"),
+            None => f.write_str(self.0),
+        }
     }
 }
