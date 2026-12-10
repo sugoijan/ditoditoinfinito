@@ -1054,27 +1054,7 @@ fn a_hostile_or_broken_script_is_refused_and_the_folders_speak() {
 #[test]
 fn the_built_in_announcer_s_script_says_what_its_folders_say() {
     use ddi_noteskin::params::{Value, Values};
-    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../assets/announcers");
-    let mut listed = Vec::new();
-    let mut walk = vec![root.join(BUILT_IN_FOLDER)];
-    while let Some(dir) = walk.pop() {
-        for e in std::fs::read_dir(&dir).unwrap() {
-            let p = e.unwrap().path();
-            if p.is_dir() {
-                walk.push(p);
-            } else {
-                let rel = p.strip_prefix(&root).unwrap().to_string_lossy().replace('\\', "/");
-                listed.push((rel, 1u64));
-            }
-        }
-    }
-    let a = &find_announcers(&listed, "root").announcers[0];
-    let read = |name: &str| std::fs::read_to_string(root.join(BUILT_IN_FOLDER).join(name)).ok();
-    let kept = Kept {
-        ini: read(pool::DECLARATION),
-        script: read(script::SCRIPT),
-        ..a.kept()
-    };
+    let kept = built_in();
     assert!(kept.script.is_some(), "the built-in has its script");
     let plain = Kept {
         script: None,
@@ -1138,6 +1118,120 @@ fn a_tag_is_shown_on_the_line_with_the_most_takes_it_touches() {
         [("Damn, that sucks!", true), ("Keep practicing", false), ("That was rough", false), ("next time", false)]
     );
     assert_eq!(shown.takes[0].file.as_str(), "evaluation f/Damn, that sucks!.ogg");
+}
+
+/// The built-in announcer, its folders and its script, as the game reads
+/// it.
+fn built_in() -> Kept {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../assets/announcers");
+    let mut listed = Vec::new();
+    let mut walk = vec![root.join(BUILT_IN_FOLDER)];
+    while let Some(dir) = walk.pop() {
+        for e in std::fs::read_dir(&dir).unwrap() {
+            let p = e.unwrap().path();
+            if p.is_dir() {
+                walk.push(p);
+            } else {
+                let rel = p.strip_prefix(&root).unwrap().to_string_lossy().replace('\\', "/");
+                listed.push((rel, 1u64));
+            }
+        }
+    }
+    let a = &find_announcers(&listed, "root").announcers[0];
+    let read = |name: &str| std::fs::read_to_string(root.join(BUILT_IN_FOLDER).join(name)).ok();
+    Kept {
+        ini: read(pool::DECLARATION),
+        script: read(script::SCRIPT),
+        ..a.kept()
+    }
+}
+
+/// Round DW, pinned before the tags' lines took the pool's rule: the
+/// built-in announcer's tiles (its tags' lines, none, and its Language
+/// tiles' intro) in every choice and for every game language.
+#[test]
+fn the_built_in_announcer_s_tiles_are_as_they_were() {
+    use ddi_noteskin::params::{Value, Values};
+    let kept = built_in();
+    for choice in [None, Some("en"), Some("ja"), Some("EN"), Some(pool::MIXED), Some("de")] {
+        let values: Values = choice
+            .map(|c| (pool::LANGUAGE.to_string(), Value::Text(c.into())))
+            .into_iter()
+            .collect();
+        for game in ["en", "ja", "ja-JP", "qps-ploc", "fr"] {
+            let offered = kept.offered(&values, game);
+            assert_eq!(offered.refused, None, "{choice:?} {game}");
+            assert!(offered.tagged.is_empty(), "{choice:?} {game}: {:?}", offered.tagged);
+            assert!(offered.said_in_each, "{choice:?} {game}");
+            assert_eq!(offered.game.as_deref(), Some(if game.starts_with("ja") { "ja" } else { "en" }));
+        }
+    }
+}
+
+/// A scripted pack offering `languages` (a Lua list) `mixed` or not, its
+/// one tagged take of `lang`, said for the results' cheer.
+fn tagged_in(languages: &str, mixed: bool, lang: &str) -> Kept {
+    scripted(&format!(
+        r#"
+local pack = Announcer.pack()
+for _, f in ipairs(Announcer.files()) do
+  if f:sub(1, 7) ~= "shared/" then pack:take(f) end
+end
+pack:take("shared/awesome.ogg", {{ events = {{ "evaluation cheer" }}, lang = "{lang}", tags = {{ "loud" }} }})
+pack:tag("loud", {{ label = "Loud lines" }})
+pack:languages({languages}, {{ mixed = {mixed} }})
+return pack
+"#
+    ))
+}
+
+/// Whether `kept`'s tile for its tag "loud" shows with `values` for the
+/// game's language `game`; asserted to be whether the tagged take is
+/// said ([`Kept::resolve`]).
+fn loud_shown(kept: &Kept, values: &ddi_noteskin::params::Values, game: &str) -> bool {
+    let offered = kept.offered(values, game);
+    assert_eq!(offered.refused, None);
+    let said = kept
+        .resolve(values, game)
+        .lines
+        .get("evaluation cheer")
+        .is_some_and(|f| paths(f).contains(&"shared/awesome.ogg"));
+    let tagged = offered.tagged.iter().any(|t| t.tag == "loud");
+    assert_eq!(tagged, said, "the tile shows what is said");
+    tagged
+}
+
+fn chosen(v: &str) -> ddi_noteskin::params::Values {
+    use ddi_noteskin::params::{Value, Values};
+    Values::from([(pool::LANGUAGE.to_string(), Value::Text(v.into()))])
+}
+
+/// Round DW: a tag's line shows the takes the choice says, by the pool's
+/// own rule ([`pool::Pool::languages_for`]): a language chosen counts
+/// only where the pack offers that very tag ("pt-br" is not the pack's
+/// "pt-BR"), else the game's language speaks.
+#[test]
+fn a_tag_s_line_takes_a_chosen_language_only_as_the_pack_offers_it() {
+    let pt = tagged_in(r#"{ "en", "pt-BR" }"#, true, "pt-BR");
+    assert!(!loud_shown(&pt, &chosen("pt-br"), "en"));
+    assert!(loud_shown(&pt, &chosen("pt-BR"), "en"));
+    assert!(loud_shown(&pt, &chosen("pt-br"), "pt-BR"));
+}
+
+/// Round DW: Mixed shows every language's takes only where the pack
+/// mixes; on one that does not, the game's language speaks, as
+/// [`pool::Pool::resolve`] says.
+#[test]
+fn a_tag_s_line_takes_mixed_only_where_the_pack_mixes() {
+    use ddi_noteskin::params::Values;
+    let unmixed = tagged_in(r#"{ "en", "ja" }"#, false, "ja");
+    assert!(!loud_shown(&unmixed, &chosen(pool::MIXED), "en"));
+    assert!(loud_shown(&unmixed, &chosen(pool::MIXED), "ja"));
+    let mixed = tagged_in(r#"{ "en", "ja" }"#, true, "ja");
+    assert!(loud_shown(&mixed, &chosen(pool::MIXED), "en"));
+    // Same as the game's: its language.
+    assert!(!loud_shown(&mixed, &Values::new(), "en"));
+    assert!(loud_shown(&mixed, &Values::new(), "ja-JP"));
 }
 
 /// Round LG3 (code review 4): an imported pack whose folder is named as a

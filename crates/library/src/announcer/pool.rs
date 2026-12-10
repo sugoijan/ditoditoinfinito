@@ -685,23 +685,11 @@ pub fn take_words(file: &RelPathBuf) -> String {
 }
 
 /// [`Offered::tagged`] of `pool`, its takes those spoken with `values`
-/// for the game's language `game` (every language's where they are
-/// mixed; a take without a language always).
+/// for the game's language `game`: the languages [`Pool::resolve`]
+/// speaks ([`Pool::languages_for`]), a take without a language always.
 fn tag_lines(pool: &Pool, values: &Values, game: &str) -> Vec<TagLine> {
-    let spoken: Option<String> = match LanguageChoice::of(values) {
-        LanguageChoice::Mixed => None,
-        LanguageChoice::One(t) => pool
-            .languages
-            .iter()
-            .any(|l| l.eq_ignore_ascii_case(&t))
-            .then_some(t)
-            .or_else(|| pick_language(&pool.languages, game).cloned()),
-        LanguageChoice::Game => pick_language(&pool.languages, game).cloned(),
-    };
-    let heard = |t: &&Take| match (&t.lang, &spoken) {
-        (Some(l), Some(s)) => l.eq_ignore_ascii_case(s),
-        _ => true,
-    };
+    let spoken = pool.languages_for(&LanguageChoice::of(values), game);
+    let heard = |t: &&Take| t.lang.as_ref().is_none_or(|l| spoken.contains(l));
     let takes: Vec<&Take> = pool.takes.iter().filter(heard).collect();
     let mut lines: Vec<Line> = Vec::new();
     for t in &takes {

@@ -5541,7 +5541,9 @@ holds).
 **An announcer's tag** (`announcer.tag.<name>`, Profanity in the
 record's own pack): its On/Off tiles are the chosen pack's own takes
 (`options_takes.rs`). Of the lines a take carrying the tag is said for
-in the language spoken, the one with the most takes
+in the language spoken (the languages the pack's pool speaks for the
+choice, `Pool::languages_for`, as it resolves them: round DW), the one
+with the most takes
 (`ddi_library::announcer::pool::TagLine`, `Offered::tagged`), headed by
 its name as the announcer studio names it, its takes listed with their
 words (the files' names read as words, `pool::take_words`: a pack keeps
