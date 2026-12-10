@@ -384,6 +384,12 @@ fn bubbles(env: &Env, t: f64, k: f32) -> Actor {
     frame("FlaskBubbles", c)
 }
 
+/// Whether `picture` is the flask, or holds it (a card's picture: Settings'
+/// frame moves it then, [`tick`]).
+pub fn holds(picture: &Actor) -> bool {
+    crate::hit::find(picture, NAME).is_some()
+}
+
 /// Settings' frame: the flask under `root` (if a card shows it) moved to
 /// the live clock: its paint's time, its wave and its bubbles. Nothing
 /// under reduced motion (it stands where it was drawn, at zero).
@@ -391,9 +397,13 @@ pub fn tick(root: &mut Actor, env: &Env, cx: &Cx) {
     if env.reduced() {
         return;
     }
+    #[cfg(test)]
+    LOOKED.set(LOOKED.get() + 1);
     let Some(flask) = crate::hit::find_mut(root, NAME) else {
         return;
     };
+    #[cfg(test)]
+    MOVED.set(MOVED.get() + 1);
     let t = time_of(env, cx);
     let k = flask.current().scale[0];
     super::sprites_mut(flask, &mut |s| {
@@ -406,6 +416,13 @@ pub fn tick(root: &mut Actor, env: &Env, cx: &Cx) {
             part.kind = made.kind;
         }
     }
+}
+
+#[cfg(test)]
+thread_local! {
+    /// TESTS ONLY: how many frames looked for the flask, and moved it.
+    pub(crate) static LOOKED: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+    pub(crate) static MOVED: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
 }
 
 #[cfg(test)]

@@ -1209,6 +1209,9 @@ impl OptionsScreen {
             Art::Mark { draw } | Art::Control { draw, .. } => {
                 let mut p = draw(env, size, cx);
                 p.name = "Picture".into();
+                if super::super::options_flask::holds(&p) {
+                    self.flask.set(true);
+                }
                 parts.push(p);
             }
         }

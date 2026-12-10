@@ -5335,6 +5335,36 @@ fn every_still_settings_asks_for_is_in_the_list_drawn_ahead() {
     }
 }
 
+/// Round S6B: Settings' frame looks for the flask only where a card
+/// shows it (it looked through the whole screen every frame), and moves
+/// it there as before.
+#[test]
+fn the_flask_is_looked_for_only_where_a_card_shows_it() {
+    use super::options_flask::{LOOKED, MOVED};
+    // Its card shows once the experimental settings were opened.
+    let settings = Settings {
+        level: Level::Advanced,
+        experimental_seen: true,
+        ..Settings::default()
+    };
+    let mut r = rig_stored([1280.0, 720.0], DESIGN, settings, None);
+    r.h.key("Enter", "Enter");
+    r.h.run(0.3);
+    LOOKED.set(0);
+    MOVED.set(0);
+    r.h.run(1.0);
+    let (looked, moved) = (LOOKED.get(), MOVED.get());
+    r.section("General");
+    r.row(super::options_levels::EXPERIMENTAL);
+    r.h.run(0.5);
+    MOVED.set(0);
+    r.h.run(1.0);
+    let there = MOVED.get();
+    println!("in Gameplay: looked {looked}, moved {moved}; in General: moved {there}");
+    assert_eq!((looked, moved), (0, 0));
+    assert!(there >= 30, "{there}");
+}
+
 /// Round S6B: the list drawn ahead makes Settings' rows once for every
 /// row's chooser and dial (each made them all again before: 0.6 to 1.4
 /// ms a row optimized), its list the same.

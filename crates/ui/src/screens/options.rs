@@ -236,6 +236,10 @@ pub struct OptionsScreen {
     /// The description panel's height for a width ([`Self::desc_height`]),
     /// kept until the data changes: the screen is placed every frame.
     desc_cache: std::cell::Cell<Option<(f32, f32)>>,
+    /// Whether the tree holds the experimental settings' flask, which the
+    /// frame moves on the clock (`super::options_flask::tick`): set as a
+    /// card's picture draws it, cleared with each new tree.
+    flask: std::cell::Cell<bool>,
     /// How far the cards are scrolled, and the tab strip.
     scroll: f32,
     /// The slider a pointer drags (pressed on its track).
@@ -299,6 +303,7 @@ impl OptionsScreen {
             focus: 0,
             places: Places::default(),
             desc_cache: std::cell::Cell::new(None),
+            flask: std::cell::Cell::new(false),
             scroll: 0.0,
             sliding: None,
             tabs_scroll: 0.0,
@@ -565,6 +570,7 @@ impl OptionsScreen {
     }
 
     fn build_tree(&mut self, cx: &mut Cx) -> Actor {
+        self.flask.set(false);
         if self.view == View::Home {
             return self.build_home(cx);
         }
@@ -1927,7 +1933,9 @@ impl Screen for OptionsScreen {
             return;
         }
         self.live.tick(root, "Wordmark", &self.env, cx);
-        super::options_flask::tick(root, &self.env, cx);
+        if self.flask.get() {
+            super::options_flask::tick(root, &self.env, cx);
+        }
         let vp = cx.viewport().screen;
         let before = (self.places, self.home.places);
         self.place(vp);
