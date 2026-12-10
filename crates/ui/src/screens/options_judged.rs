@@ -162,10 +162,9 @@ pub fn fail_scene(moment: i64) -> Scene {
 
 /// A part of a tile: `scene` played in `settings`.
 fn part(settings: Settings, scene: Scene) -> StillPicture {
-    match StillPicture::scene(settings, scene, None) {
-        Picture::Still(p) => *p,
-        _ => unreachable!("a scene is a still"),
-    }
+    StillPicture::scene(settings, scene, None)
+        .into_still()
+        .expect("a scene is a still")
 }
 
 /// Holds' tile for value `i`: Single beside Pump single.

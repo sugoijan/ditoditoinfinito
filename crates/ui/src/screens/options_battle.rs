@@ -480,12 +480,10 @@ mod tests {
     }
 
     fn scene_of(p: Picture) -> (Settings, Scene) {
-        match p {
-            Picture::Still(p) => match p.subject {
-                super::super::chooser::Subject::Scene(scene) => (p.settings, *scene),
-                _ => panic!("a scene"),
-            },
-            _ => panic!("a scene is a still"),
+        let p = p.into_still().expect("a scene is a still");
+        match p.subject {
+            super::super::chooser::Subject::Scene(scene) => (p.settings, *scene),
+            _ => panic!("a scene"),
         }
     }
 

@@ -271,10 +271,9 @@ fn hand_frame_dial(spec: &mut DialSpec, made: &Made) {
     spec.picture = DialPicture::Still(Rc::new(move |i| {
         let v = s(i);
         let frame = v.hand_frame();
-        let mut picture = match super::options_scenes::hand_picture(v) {
-            super::chooser::Picture::Still(p) => *p,
-            _ => unreachable!("a scene is a still"),
-        };
+        let mut picture = super::options_scenes::hand_picture(v)
+            .into_still()
+            .expect("a scene is a still");
         picture.over = Some(Rc::new(move |env, size, _| hand_frame_edge(env, size, frame)));
         picture
     }));
@@ -282,10 +281,7 @@ fn hand_frame_dial(spec: &mut DialSpec, made: &Made) {
 
 /// A scene's picture as a dial's still.
 fn still(p: super::chooser::Picture) -> super::chooser::StillPicture {
-    match p {
-        super::chooser::Picture::Still(p) => *p,
-        _ => unreachable!("a scene is a still"),
-    }
+    p.into_still().expect("a scene is a still")
 }
 
 /// The cursor's size: the cursor as large.

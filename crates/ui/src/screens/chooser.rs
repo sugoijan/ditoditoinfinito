@@ -264,6 +264,16 @@ pub enum Picture {
     Moving(MovingFn),
 }
 
+impl Picture {
+    /// Its still, where it is one (a scene's picture always is).
+    pub fn into_still(self) -> Option<StillPicture> {
+        match self {
+            Picture::Still(p) => Some(*p),
+            Picture::Drawn(_) | Picture::Moving(_) => None,
+        }
+    }
+}
+
 /// The least brightness of the backdrop behind every Settings scene,
 /// framed round the field or the whole screen, and the least darkness of
 /// the play's band over it (round PX-I's band, the lanes kept readable).
