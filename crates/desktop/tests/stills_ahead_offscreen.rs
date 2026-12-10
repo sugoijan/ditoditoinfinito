@@ -87,7 +87,7 @@ impl Run {
     /// The list drawn ahead, as the shell plans it.
     fn plan(&self) -> Vec<Planned> {
         let env = self.shell.theme.as_ref().unwrap().0.clone();
-        let model = ddi_desktop::options::ahead_model(Settings::load());
+        let model = ddi_desktop::options::ahead_model(Settings::load(), Some(&ddi_desktop::options::ahead_skins()));
         ahead::plan(&env, &model, self.shell.ui.viewport(), false)
     }
 

@@ -114,3 +114,78 @@ fn the_list_drawn_ahead_is_pinned_at_advanced() {
     println!("{got:?}");
     assert_eq!(got, [("desktop", 229, 16466004776392273385), ("phone", 229, 4187396249256652824)]);
 }
+
+/// Round S6A's measure (`--release`, `--ignored`): what making the list
+/// takes, its key and its stills' keys, the median of several runs at
+/// each level and screen.
+#[test]
+#[ignore]
+fn what_the_list_takes() {
+    use std::time::Instant;
+    let env = env();
+    let median = |mut v: Vec<f64>| {
+        v.sort_by(f64::total_cmp);
+        v[v.len() / 2]
+    };
+    for level in [Level::Basic, Level::Advanced] {
+        let settings = Settings {
+            level,
+            language: Some("en".into()),
+            ..Settings::default()
+        };
+        for (name, vp) in viewports(&env) {
+            stored(&settings);
+            let (mut plans, mut keys, mut jobs, mut loads) = (vec![], vec![], vec![], vec![]);
+            let mut n = 0;
+            for _ in 0..15 {
+                let t = Instant::now();
+                let loaded = Settings::load();
+                loads.push(t.elapsed().as_secs_f64() * 1e3);
+                let t = Instant::now();
+                let _ = ahead::key(&loaded, &vp, Some(&skins()));
+                keys.push(t.elapsed().as_secs_f64() * 1e3);
+                let m = model(loaded);
+                let t = Instant::now();
+                let plan = ahead::plan(&env, &m, &vp, false);
+                plans.push(t.elapsed().as_secs_f64() * 1e3);
+                let t = Instant::now();
+                for p in &plan {
+                    let _ = job_of(&p.still);
+                }
+                jobs.push(t.elapsed().as_secs_f64() * 1e3);
+                n = plan.len();
+            }
+            println!(
+                "{level:?} {name}: {n} stills; plan {:.2} ms, key {:.3} ms, settings read {:.3} ms, jobs {:.2} ms",
+                median(plans),
+                median(keys),
+                median(loads),
+                median(jobs)
+            );
+        }
+    }
+}
+
+/// Round S6A (efficiency's possible bug): the list's key is made from
+/// the skins the list draws with, as its model has them: a skin the
+/// player imported and did not choose changes neither, the one they
+/// chose both.
+#[test]
+fn the_lists_key_follows_the_skins_it_draws_with_alone() {
+    let env = env();
+    let (_, vp) = viewports(&env)[0];
+    let settings = Settings::default();
+    let mut all = skins();
+    let key_of = |all: &[(String, String)], settings: &Settings| {
+        let drawn = ahead::skins(all, settings);
+        super::AheadFollow::key_for(settings, &vp, Some(&drawn), &ddi_ui::screens::options_model::SystemMotion::Unknown)
+    };
+    let before = key_of(&all, &settings);
+    all.push(("dance/mine".into(), "Mine".into()));
+    assert_eq!(key_of(&all, &settings), before, "an imported skin not chosen");
+    let chosen = Settings {
+        noteskin: Some("dance/mine".into()),
+        ..Settings::default()
+    };
+    assert_ne!(key_of(&all, &chosen), key_of(&skins(), &chosen), "the skin chosen, read or not");
+}

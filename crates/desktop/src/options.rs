@@ -510,23 +510,67 @@ pub fn screen_in(
     (screen, shared)
 }
 
+/// The skins Settings' pictures may be drawn ahead with on desktop
+/// (round PL): the bundled ones alone (a folder's skin would run its Lua
+/// while the player idles, `docs/plans/ui-levels.md` section 45), from
+/// what the run read of them once
+/// ([`crate::library::noteskins::bundled_once`]); which of them have their
+/// Lua off asked each time.
+pub fn ahead_skins() -> Vec<(String, String)> {
+    crate::library::noteskins::choices(&crate::library::noteskins::bundled_once().skins)
+}
+
 /// The options' model Settings' pictures are drawn ahead from (round PL,
-/// `ddi_ui::screens::options::ahead`): `settings` over the bundled skins,
-/// nothing read on a thread or asked of the system (the folders' skins
-/// come with Settings itself).
-pub fn ahead_model(settings: Settings) -> Rc<RefCell<OptionsModel>> {
-    let bundled = crate::library::noteskins::bundled();
-    let noteskins = crate::library::noteskins::choices(&bundled);
-    let skin_parameters = crate::library::noteskins::parameters(&bundled, &noteskins);
-    let world = World {
+/// `ddi_ui::screens::options::ahead`): `settings` over `skins` (of
+/// [`ahead_skins`], through `ahead::skins`) and the parameters they
+/// declare, as the run read them once; nothing read on a thread (the
+/// folders' skins come with Settings itself).
+pub fn ahead_model(settings: Settings, skins: Option<&[(String, String)]>) -> Rc<RefCell<OptionsModel>> {
+    Rc::new(RefCell::new(OptionsModel::new(settings, ahead_world(skins))))
+}
+
+/// The world of [`ahead_model`].
+fn ahead_world(skins: Option<&[(String, String)]>) -> World {
+    let noteskins = skins.map(<[_]>::to_vec).unwrap_or_default();
+    let skin_parameters = crate::library::noteskins::bundled_once()
+        .parameters
+        .iter()
+        .filter(|(k, _)| noteskins.iter().any(|(n, _)| n == *k))
+        .map(|(k, p)| (k.clone(), p.clone()))
+        .collect();
+    World {
         platform: ddi_ui::screens::data::Platform::Desktop,
         pads_supported: true,
         noteskins,
         skin_parameters,
         system_motion: crate::shell::system_motion(),
         ..World::default()
+    }
+}
+
+/// Round S6A: the model drawing ahead is made from, the bundled skins'
+/// index and their metrics read once a run, is the one read afresh each
+/// time before.
+#[cfg(test)]
+#[test]
+fn the_skins_drawn_ahead_with_are_read_once_and_the_same() {
+    let fresh = || {
+        let bundled = crate::library::noteskins::bundled();
+        let noteskins = crate::library::noteskins::choices(&bundled);
+        let skin_parameters = crate::library::noteskins::parameters(&bundled, &noteskins);
+        World {
+            platform: ddi_ui::screens::data::Platform::Desktop,
+            pads_supported: true,
+            noteskins,
+            skin_parameters,
+            system_motion: crate::shell::system_motion(),
+            ..World::default()
+        }
     };
-    Rc::new(RefCell::new(OptionsModel::new(settings, world)))
+    let skins = ahead_skins();
+    let world = ahead_world(Some(&ddi_ui::screens::options::ahead::skins(&skins, &Settings::default())));
+    assert!(!world.noteskins.is_empty() && !world.skin_parameters.is_empty(), "{world:?}");
+    assert_eq!(world, fresh());
 }
 
 /// The options' platform on desktop.

@@ -68,11 +68,12 @@ pub fn skins(all: &[(String, String)], settings: &Settings) -> Vec<(String, Stri
 }
 
 /// What the list is made from, in one number: the settings, the
-/// language and its level, the section last visited and the screen's
-/// size and scale. A shell makes the list again when it changes (a
-/// change of a setting, the language, the level, the skins or the
-/// window).
-pub fn key(settings: &Settings, viewport: &Viewport, skins: usize) -> u64 {
+/// language and its level, the section last visited, the screen's size
+/// and scale and the skins the list draws with (`skins`, [`skins`] of
+/// what the shell lists, as its model has them; `None` where they were
+/// not read yet). A shell makes the list again when it changes (a change
+/// of a setting, the language, the level, the skins or the window).
+pub fn key(settings: &Settings, viewport: &Viewport, skins: Option<&[(String, String)]>) -> u64 {
     let mut h = std::collections::hash_map::DefaultHasher::new();
     serde_json::to_string(settings).unwrap_or_default().hash(&mut h);
     ddi_l10n::current().tag.hash(&mut h);

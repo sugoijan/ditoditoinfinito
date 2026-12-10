@@ -2968,6 +2968,10 @@ fn show_options(preview: &mut FieldPreview, options: &FieldPreviewOptions) {
     }
 }
 
+#[path = "stills_follow.rs"]
+mod follow;
+pub use follow::{AheadFollow, Said as AheadSaid};
+
 #[cfg(test)]
 #[path = "stills_ahead_tests.rs"]
 mod ahead_tests;

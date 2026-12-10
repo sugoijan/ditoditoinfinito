@@ -156,30 +156,13 @@ pub(crate) fn pending() -> bool {
 /// (round PL, `__DDI_DEBUG.ui.stills`).
 pub(crate) fn ahead() -> (usize, bool, [bool; 3]) {
     let left = SLOT.with(|slot| slot.borrow().as_ref().map_or(0, |(_, s)| s.ahead_left()));
-    AHEAD.with_borrow(|a| (left, a.open, [a.gates, a.screens, a.off.unwrap_or(false)]))
-}
-
-/// Drawing Settings' pictures ahead, as the web follows it (round PL).
-#[derive(Default)]
-struct Ahead {
-    /// The device it was planned on; open last frame; the screens let it
-    /// then; the switch off (read as the screens' answer changes); what
-    /// the list was made from.
-    generation: u64,
-    open: bool,
-    screens: bool,
-    off: Option<bool>,
-    key: Option<u64>,
-    /// The screen's size and scale the list was last looked at for
-    /// while open (code review 4: a resize or a change of scale makes
-    /// it again, no input coming with it).
-    viewport: Option<[f32; 4]>,
-    /// The shell's gates last frame (the debug state's).
-    gates: bool,
+    AHEAD.with_borrow(|(_, a)| (left, a.open(), a.said()))
 }
 
 thread_local! {
-    static AHEAD: RefCell<Ahead> = RefCell::new(Ahead::default());
+    /// Drawing ahead as the web follows it, and the device it was
+    /// followed on (a new device follows it afresh).
+    static AHEAD: RefCell<(u64, ddi_shell::stills::AheadFollow)> = RefCell::new(Default::default());
     /// Memory is tight on this device ([`small`]), read once.
     static SMALL: std::cell::OnceCell<bool> = const { std::cell::OnceCell::new() };
 }
@@ -218,52 +201,19 @@ pub(crate) fn small() -> bool {
 /// tight ([`small`]), only while Settings shows. Its list made from the
 /// options' model as it opens where what it is made from changed.
 pub(crate) fn follow_ahead(gfx: &Gfx, ui: &mut ddi_ui::Ui, env: &ddi_ui::screens::Env, gates: bool, play: bool) {
-    use ddi_ui::screens::options::ahead;
-    let small = small();
-    let gates = gates && (!small || ui.settings_shown());
-    let now = ui.ahead();
-    let play = play || now == ddi_ui::Ahead::Play;
-    let screens = now == ddi_ui::Ahead::Open;
-    AHEAD.with_borrow_mut(|a| {
-        if a.generation != gfx.generation {
-            *a = Ahead {
-                generation: gfx.generation,
-                ..Ahead::default()
-            };
+    let said = ddi_shell::stills::AheadSaid {
+        gates,
+        play,
+        small: small(),
+        system: &|| ddi_ui::screens::options_model::SystemMotion::Known(crate::web::display::system_reduced()),
+        skins: &|| crate::noteskins::choices_cached().map(|c| c.skins.clone()),
+    };
+    AHEAD.with_borrow_mut(|(generation, follow)| {
+        if *generation != gfx.generation {
+            *generation = gfx.generation;
+            *follow = Default::default();
         }
-        if a.off.is_none() || screens != a.screens {
-            a.off = Some(ddi_ui::state::settings::Settings::load().stills_ahead_off);
-            a.screens = screens;
-        }
-        let off = a.off.unwrap_or(false);
-        let open = gates && !play && screens && !off;
-        let vp = ui.viewport();
-        let viewport = Some([vp.screen.width, vp.screen.height, vp.scale, vp.ratio]);
-        with(gfx, |s| {
-            s.set_small(small);
-            s.set_play(play);
-            if open && (!a.open || a.viewport != viewport) {
-                a.viewport = viewport;
-                let settings = ddi_ui::state::settings::Settings::load();
-                let skins = crate::noteskins::choices_cached().map_or(0, |c| c.skins.len());
-                let system = ddi_ui::screens::options_model::SystemMotion::Known(crate::web::display::system_reduced());
-                let key = ahead::key(&settings, ui.viewport(), skins) ^ ddi_shell::stills::ahead_inputs(&system);
-                if a.key != Some(key) {
-                    let model = ahead_model(settings);
-                    let plan = ahead::plan(env, &model, ui.viewport(), small);
-                    let stills: Vec<_> = plan.into_iter().map(|p| p.still).collect();
-                    s.set_ahead(&stills);
-                    a.key = Some(key);
-                }
-            }
-            if off && a.key.take().is_some() {
-                s.set_ahead(&[]);
-            }
-            s.set_ahead_open(open);
-        });
-        a.open = open;
-        a.gates = gates;
-        ui.set_ahead_wanted(gates && !play && !off);
+        with(gfx, |s| follow.follow(s, ui, Some(env), said, ahead_model));
     });
 }
 
@@ -277,24 +227,22 @@ pub(crate) fn room_due() -> bool {
 }
 
 /// The options' model Settings' pictures are drawn ahead from: the
-/// settings over the skins read last (the boot's preload reads them),
-/// the bundled ones and the player's chosen alone, nothing fetched for
-/// it.
+/// settings over `skins` (of the skins read last, which the boot's
+/// preload reads: the bundled ones and the player's chosen alone, never
+/// an imported skin they did not choose, code review 4), nothing fetched
+/// for it.
 fn ahead_model(
     settings: ddi_ui::state::settings::Settings,
+    skins: Option<&[(String, String)]>,
 ) -> std::rc::Rc<RefCell<ddi_ui::screens::options_model::OptionsModel>> {
     use ddi_ui::screens::options_model::{OptionsModel, SystemMotion, World};
     let world = World {
         system_motion: SystemMotion::Known(crate::web::display::system_reduced()),
         ..World::default()
     };
-    // The bundled skins and the player's own alone (code review 4): never
-    // an imported skin they did not choose.
-    let skins = crate::noteskins::choices_cached()
-        .map(|c| ddi_ui::screens::options::ahead::skins(&c.skins, &settings));
     let mut model = OptionsModel::new(settings, world);
     if let (Some(c), Some(skins)) = (crate::noteskins::choices_cached(), skins) {
-        model.set_noteskins(skins, c.default_lua_off.is_some(), c.complete);
+        model.set_noteskins(skins.to_vec(), c.default_lua_off.is_some(), c.complete);
         model.set_skin_parameters(c.parameters.clone());
     }
     std::rc::Rc::new(RefCell::new(model))

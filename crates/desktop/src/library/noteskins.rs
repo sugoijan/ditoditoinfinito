@@ -233,6 +233,27 @@ pub fn parameters(skins: &[DiskSkin], choices: &[(String, String)]) -> Parameter
     ddi_noteskin::params::catalog(&folders, bundled, &keys)
 }
 
+/// The bundled skins and the parameters they declare, as a run reads
+/// them once (the assets cannot change during a run): what drawing
+/// Settings' pictures ahead lists (`crate::options::ahead_model`), read
+/// on the frame it first opens and never again.
+pub struct BundledOnce {
+    pub skins: Vec<DiskSkin>,
+    /// Every pickable bundled skin's ([`parameters`] of all of
+    /// [`choices`]: their keys are the same whichever Lua is off).
+    pub parameters: Parameters,
+}
+
+/// The run's [`BundledOnce`], read at the first asking.
+pub fn bundled_once() -> &'static BundledOnce {
+    static ONCE: std::sync::OnceLock<BundledOnce> = std::sync::OnceLock::new();
+    ONCE.get_or_init(|| {
+        let skins = bundled();
+        let parameters = parameters(&skins, &choices(&skins));
+        BundledOnce { skins, parameters }
+    })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

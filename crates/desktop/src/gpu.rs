@@ -109,21 +109,6 @@ pub fn plain_format(formats: &[wgpu::TextureFormat]) -> Option<wgpu::TextureForm
 pub type Scene<'a> = dyn FnMut(&wgpu::Device, &wgpu::Queue, &mut wgpu::CommandEncoder) + 'a;
 
 /// The UI's draw list on the device.
-/// Drawing Settings' pictures ahead, as desktop follows it (round PL).
-#[derive(Default)]
-struct Ahead {
-    /// Open last frame; the screens let it then; the switch off (read as
-    /// the screens' answer changes); what the list was made from.
-    open: bool,
-    screens: bool,
-    off: Option<bool>,
-    key: Option<u64>,
-    /// The screen's size and scale the list was last looked at for
-    /// while open (code review 4: a resize or a change of scale makes
-    /// it again, no input coming with it).
-    viewport: Option<[f32; 4]>,
-}
-
 pub struct Gpu {
     pub device: wgpu::Device,
     pub queue: wgpu::Queue,
@@ -145,7 +130,7 @@ pub struct Gpu {
     pub chooser: ddi_shell::stills::Stills<crate::field_preview::Load>,
     stills_asked: ddi_ui::screens::chooser::StillsInbox,
     /// Drawing Settings' pictures ahead (round PL, [`Gpu::follow_ahead`]).
-    ahead: Ahead,
+    ahead: ddi_shell::stills::AheadFollow,
     /// The menus' fonts, while their thread reads them (`crate::fonts`).
     fonts_coming: Option<std::sync::mpsc::Receiver<CosmicRasterizer>>,
     /// A frame was drawn with the menus' fonts.
@@ -256,7 +241,7 @@ impl Gpu {
             editor_audio: Default::default(),
             stills: Default::default(),
             chooser,
-            ahead: Ahead::default(),
+            ahead: Default::default(),
             stills_asked: Default::default(),
             fonts_coming,
             fonts_drawn: false,
@@ -334,17 +319,11 @@ impl Gpu {
     }
 
     /// Drawing Settings' pictures ahead this frame (round PL, round PA2,
-    /// `docs/plans/ui-levels.md` section 45): open where the shell's
-    /// `gates` hold (the loader gone, no room's stage due, the window
-    /// seen), no gameplay shows (`play`: the play host's prompt or play;
-    /// or a screen's, [`ddi_ui::Ahead::Play`]) and the screens let it
-    /// ([`Ui::ahead`]: revealed, at rest, waiting on the player, a second
-    /// after any input or a screen's coming or going), the experimental
-    /// switch on. Gameplay lets go of the skin drawing ahead readied
-    /// ([`ddi_shell::stills::Stills::set_play`]). Its list made from the
-    /// options' model as it opens where what it is made from changed
-    /// (`ddi_ui::screens::options::ahead::key`). The UI told whether to
-    /// wake an idle shell when its second has passed.
+    /// `docs/plans/ui-levels.md` section 45), as
+    /// [`ddi_shell::stills::AheadFollow`] follows it: the shell's `gates`
+    /// (the loader gone, no room's stage due, the window seen), its
+    /// gameplay (`play`: the play host's prompt or play), memory never
+    /// tight, the bundled skins alone ([`crate::options::ahead_skins`]).
     pub fn follow_ahead(
         &mut self,
         gates: bool,
@@ -352,40 +331,14 @@ impl Gpu {
         ui: &mut Ui,
         env: Option<&ddi_ui::screens::Env>,
     ) {
-        use ddi_ui::screens::options::ahead;
-        let now = ui.ahead();
-        let play = play || now == ddi_ui::Ahead::Play;
-        self.chooser.set_play(play);
-        let screens = now == ddi_ui::Ahead::Open;
-        if self.ahead.off.is_none() || screens != self.ahead.screens {
-            self.ahead.off = Some(ddi_ui::state::settings::Settings::load().stills_ahead_off);
-            self.ahead.screens = screens;
-        }
-        let off = self.ahead.off.unwrap_or(false);
-        let open = gates && !play && screens && !off;
-        let vp = ui.viewport();
-        let viewport = Some([vp.screen.width, vp.screen.height, vp.scale, vp.ratio]);
-        if open && (!self.ahead.open || self.ahead.viewport != viewport) {
-            self.ahead.viewport = viewport;
-            let settings = ddi_ui::state::settings::Settings::load();
-            let key = ahead::key(&settings, ui.viewport(), 0)
-                ^ ddi_shell::stills::ahead_inputs(&crate::shell::system_motion());
-            if let Some(env) = env
-                && self.ahead.key != Some(key)
-            {
-                let model = crate::options::ahead_model(settings);
-                let plan = ahead::plan(env, &model, ui.viewport(), false);
-                let stills: Vec<_> = plan.into_iter().map(|p| p.still).collect();
-                self.chooser.set_ahead(&stills);
-                self.ahead.key = Some(key);
-            }
-        }
-        if off && self.ahead.key.take().is_some() {
-            self.chooser.set_ahead(&[]);
-        }
-        self.ahead.open = open;
-        self.chooser.set_ahead_open(open);
-        ui.set_ahead_wanted(gates && !play && !off);
+        let said = ddi_shell::stills::AheadSaid {
+            gates,
+            play,
+            small: false,
+            system: &crate::shell::system_motion,
+            skins: &|| Some(crate::options::ahead_skins()),
+        };
+        self.ahead.follow(&mut self.chooser, ui, env, said, crate::options::ahead_model);
     }
 
     /// The next still's skin read and, once in, the still drawn into
