@@ -368,7 +368,8 @@ impl Gpu {
         if open && (!self.ahead.open || self.ahead.viewport != viewport) {
             self.ahead.viewport = viewport;
             let settings = ddi_ui::state::settings::Settings::load();
-            let key = ahead::key(&settings, ui.viewport(), 0);
+            let key = ahead::key(&settings, ui.viewport(), 0)
+                ^ ddi_shell::stills::ahead_inputs(&crate::shell::system_motion());
             if let Some(env) = env
                 && self.ahead.key != Some(key)
             {

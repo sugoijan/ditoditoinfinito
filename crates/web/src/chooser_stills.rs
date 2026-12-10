@@ -246,7 +246,8 @@ pub(crate) fn follow_ahead(gfx: &Gfx, ui: &mut ddi_ui::Ui, env: &ddi_ui::screens
                 a.viewport = viewport;
                 let settings = ddi_ui::state::settings::Settings::load();
                 let skins = crate::noteskins::choices_cached().map_or(0, |c| c.skins.len());
-                let key = ahead::key(&settings, ui.viewport(), skins);
+                let system = ddi_ui::screens::options_model::SystemMotion::Known(crate::web::display::system_reduced());
+                let key = ahead::key(&settings, ui.viewport(), skins) ^ ddi_shell::stills::ahead_inputs(&system);
                 if a.key != Some(key) {
                     let model = ahead_model(settings);
                     let plan = ahead::plan(env, &model, ui.viewport(), small);

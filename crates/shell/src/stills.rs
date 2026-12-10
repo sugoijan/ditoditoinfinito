@@ -893,6 +893,21 @@ fn skin_changes() -> u32 {
     SKIN_CHANGES.with_borrow(|(_, all)| *all)
 }
 
+/// What the list drawn ahead is made from beyond
+/// `ddi_ui::screens::options::ahead::key` (code review 4): the skins
+/// replaced and the emotes there, which its stills' keys say, and what
+/// the system says of reduced motion, which Reduced motion's tiles draw.
+/// A shell mixes it into the list's key, so the list is made again rather
+/// than drawn under keys nothing asks for.
+pub fn ahead_inputs(system: &ddi_ui::screens::options_model::SystemMotion) -> u64 {
+    use std::hash::{Hash, Hasher};
+    let mut h = std::collections::hash_map::DefaultHasher::new();
+    skin_changes().hash(&mut h);
+    crate::picture_emotes::version().hash(&mut h);
+    format!("{system:?}").hash(&mut h);
+    h.finish()
+}
+
 /// A still's texture `size` big (within the device's largest) of
 /// `format`.
 fn still_texture(

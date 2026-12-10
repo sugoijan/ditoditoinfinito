@@ -5657,7 +5657,11 @@ home, a section and a chooser show their pictures as they open.
   shows. Within a part, grouped by skin and layout, so each variant of
   a skin is readied once. Made again where what it is made from
   changed (`ahead::key`: the settings, the language, the level, the
-  judgment words, the last section, the viewport, the skins), checked
+  judgment words, the last section, the viewport, the skins; and since
+  code review 4, `stills::ahead_inputs`: a skin replaced, the emotes
+  there and the system's reduced motion, which the stills' keys or
+  Reduced motion's tiles say, so no still is drawn under a key nothing
+  asks for any more), checked
   as drawing ahead opens and, while it is open, as the screen's size or
   scale changes (code review 4 of 2026-12-10: a resize comes with no
   input to close and open it, so the list stayed at the old size until
