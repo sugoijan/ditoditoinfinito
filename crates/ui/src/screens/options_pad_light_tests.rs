@@ -112,7 +112,8 @@ fn card_alpha(r: &Rig, i: usize) -> f32 {
 #[test]
 fn the_controller_held_lights_its_band_alone() {
     let mut r = rig_two(true);
-    // Both are listed, the second numbered.
+    // Both are listed, one numbered (by their ids, round R4: here the
+    // first listed).
     let names: Vec<String> = r
         .model
         .borrow()
@@ -122,7 +123,7 @@ fn the_controller_held_lights_its_band_alone() {
         .collect();
     assert_eq!(
         names,
-        ["Xbox Wireless Controller", "Xbox Wireless Controller 2"]
+        ["Xbox Wireless Controller 2", "Xbox Wireless Controller"]
     );
     assert!(lit(&r).is_empty());
     let (first, second) = (row_of(&r, "pad.0"), row_of(&r, "pad.1"));

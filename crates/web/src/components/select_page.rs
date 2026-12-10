@@ -779,13 +779,17 @@ impl SelectPage {
             .filter(|(_, u)| matches!(u, PadUse::OnePad { .. }))
             .count();
         // Named as Settings names them (round PC): short, two alike
-        // told apart by a number.
-        let mut distinct: Vec<ddi_engine::ConnectedPad> = Vec::new();
-        for p in &connected {
-            if !distinct.iter().any(|d| d.id == p.id) {
-                distinct.push(p.clone());
-            }
-        }
+        // told apart by a number, among the same controllers, the saved
+        // ones too (round R4).
+        let distinct = ddi_ui::controller_hints::with_saved(
+            &connected,
+            settings
+                .controls
+                .pads
+                .iter()
+                .map(|p| p.id.as_str())
+                .chain(settings.controller_styles.keys().map(String::as_str)),
+        );
         let names = ddi_ui::controller_hints::pad_names(&distinct);
         let name_of = |id: &str| {
             let at = distinct.iter().position(|d| d.id == id);

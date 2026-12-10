@@ -5877,13 +5877,14 @@ mod tests {
         assert_eq!(m.settings.level, Level::Advanced);
         let d = m.data();
         let card = |j: usize| find(&d, &format!("pad.{j}")).clone();
-        // Connected first, then saved ones by when they were last seen.
-        assert_eq!(card(0).name(), "Xbox Wireless Controller");
-        assert_eq!(card(1).name(), "Xbox Wireless Controller 2");
+        // Connected first, then saved ones by when they were last seen;
+        // two alike numbered by their ids (round R4), wherever listed.
+        assert_eq!(card(0).name(), "Xbox Wireless Controller 2");
+        assert_eq!(card(1).name(), "Xbox Wireless Controller");
         assert_eq!(card(2).name(), "DualSense Wireless Controller");
         // Its band's heading the same name, in the headings' style.
         let heading = card(0).heading.clone().unwrap_or_default();
-        assert_eq!(heading, "XBOX WIRELESS CONTROLLER");
+        assert_eq!(heading, "XBOX WIRELESS CONTROLLER 2");
         let shown: Vec<String> = d
             .sections
             .iter()
@@ -5905,7 +5906,7 @@ mod tests {
         let Act::PadDetails(details) = m.action("pad.0", details) else {
             panic!("Details opens the controller's details");
         };
-        assert_eq!(details.name.as_str(), "Xbox Wireless Controller");
+        assert_eq!(details.name.as_str(), "Xbox Wireless Controller 2");
         let text = lines(&details).join("\n");
         assert!(
             text.contains(xbox) && text.contains("Vendor 045E, product 0B13"),
@@ -5939,7 +5940,7 @@ mod tests {
             start: None,
             back: None,
         });
-        assert_eq!(m.notice, "Xbox Wireless Controller is bound for Single.");
+        assert_eq!(m.notice, "Xbox Wireless Controller 2 is bound for Single.");
         let saved = Settings::load();
         assert_eq!(saved.controls.pads.len(), 3);
         assert_eq!(

@@ -202,26 +202,58 @@ pub fn pad_name(pad: &ConnectedPad) -> UiText {
 /// The names of `pads` (each a different controller, in the order the
 /// screens list them: connected ones by their slots, then saved ones),
 /// [`pad_name`]'s, two alike told apart by a number after the first
-/// ("Xbox Wireless Controller 2"), the same while both stay listed.
+/// ("Xbox Wireless Controller 2"), numbered in the order of their ids
+/// (round R4: in the order listed, so the first unplugged, listed after
+/// the connected, renamed both): the same while both are among `pads`,
+/// connected or saved, and on every screen given the same controllers
+/// ([`with_saved`]).
 pub fn pad_names(pads: &[ConnectedPad]) -> Vec<UiText> {
     let names: Vec<UiText> = pads.iter().map(pad_name).collect();
-    let mut seen: Vec<(String, u32)> = Vec::new();
     names
-        .into_iter()
-        .map(|name| {
-            let key = name.as_str().to_string();
-            match seen.iter_mut().find(|(k, _)| *k == key) {
-                Some((_, n)) => {
-                    *n += 1;
-                    ddi_l10n::msg::options::pad_name_numbered(name, *n)
-                }
-                None => {
-                    seen.push((key, 1));
-                    name
-                }
+        .iter()
+        .zip(pads)
+        .map(|(name, pad)| {
+            let mut alike: Vec<&str> = names
+                .iter()
+                .zip(pads)
+                .filter(|(n, _)| *n == name)
+                .map(|(_, p)| p.id.as_str())
+                .collect();
+            alike.sort_unstable();
+            alike.dedup();
+            match alike.iter().position(|id| *id == pad.id) {
+                Some(n) if n > 0 => ddi_l10n::msg::options::pad_name_numbered(name.clone(), n + 1),
+                _ => name.clone(),
             }
         })
         .collect()
+}
+
+/// The controllers a screen names: `connected` (one each), then the saved
+/// ones (`saved`, their ids: bound or given a style) not connected, as
+/// Settings lists them, so that [`pad_names`] numbers two alike the same
+/// on every screen.
+pub fn with_saved<'a>(
+    connected: &[ConnectedPad],
+    saved: impl IntoIterator<Item = &'a str>,
+) -> Vec<ConnectedPad> {
+    let mut pads: Vec<ConnectedPad> = Vec::new();
+    for p in connected {
+        if !pads.iter().any(|d| d.id == p.id) {
+            pads.push(p.clone());
+        }
+    }
+    for id in saved {
+        if !pads.iter().any(|d| d.id == id) {
+            pads.push(ConnectedPad {
+                id: id.to_string(),
+                index: u32::MAX,
+                standard: false,
+                vendor_product: None,
+            });
+        }
+    }
+    pads
 }
 
 /// Where a controller's mapping to the standard numbering comes from, as
@@ -1260,16 +1292,40 @@ mod tests {
             ),
         ]);
         let names: Vec<&str> = names.iter().map(|n| n.as_str()).collect();
+        // Numbered by their ids (round R4): 02fd, 0b12, 0b13.
         assert_eq!(
             names,
             [
-                "Xbox Wireless Controller",
+                "Xbox Wireless Controller 3",
                 "DualSense Wireless Controller",
                 "Xbox Wireless Controller 2",
                 "Xbox controller",
-                "Xbox Wireless Controller 3",
+                "Xbox Wireless Controller",
             ]
         );
+    }
+
+    /// Round R4 (F2): two alike are numbered by their ids, not by where
+    /// they are listed: the first of them unplugged (its bindings saved,
+    /// listed after the connected) keeps its name, and so does the other.
+    #[test]
+    fn two_alike_keep_their_names_wherever_they_are_listed() {
+        ddi_l10n::set_language("en");
+        let a = pad("Xbox Wireless Controller (Vendor: 045e Product: 0b12)", true);
+        let b = pad("Xbox Wireless Controller (Vendor: 045e Product: 0b13)", true);
+        let named = |pads: &[ConnectedPad]| -> Vec<(String, String)> {
+            pads.iter()
+                .zip(pad_names(pads))
+                .map(|(p, n)| (p.id.clone(), n.as_str().to_string()))
+                .collect()
+        };
+        let mut both = named(&[a.clone(), b.clone()]);
+        let mut swapped = named(&[b, a]);
+        both.sort();
+        swapped.sort();
+        assert_eq!(both, swapped);
+        assert_eq!(both[0].1, "Xbox Wireless Controller");
+        assert_eq!(both[1].1, "Xbox Wireless Controller 2");
     }
 
     #[test]
