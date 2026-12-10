@@ -317,7 +317,7 @@ impl HandLoops {
     /// The loops still being prepared let go (drawing ahead stopped,
     /// round PL): prepared again from the start when next wanted.
     pub fn drop_unready(&mut self) {
-        self.loops.retain(|l| l.ready() || l.failure().is_some());
+        self.keep_named(&[]);
     }
 
     /// Whether a loop is being prepared (frames go on meanwhile).

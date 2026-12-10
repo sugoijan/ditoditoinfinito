@@ -1194,15 +1194,43 @@ impl MusicExcerpt {
     }
 }
 
-/// Whether the Generated background's tiles have their music: asked of
-/// the shell, in, or not to be had (the looks then run on the beat alone).
-#[derive(Clone, Debug, Default)]
-enum MusicState {
-    #[default]
+/// What the stills draw on that the shell makes or reads off the frame
+/// (the Generated background's tiles' music, the scenes' song picture):
+/// asked of the shell once, in, or not to be had (the looks then run on
+/// the beat alone; the scenes show the dusk sky).
+enum FromShell<T> {
     Unasked,
     Asked,
-    Ready(Rc<ChooserMusic>),
+    Ready(Rc<T>),
     Failed,
+}
+
+impl<T> FromShell<T> {
+    /// Asked for now where `wants` and never asked before: whether it is.
+    fn ask(&mut self, wants: impl FnOnce() -> bool) -> bool {
+        if !matches!(self, FromShell::Unasked) || !wants() {
+            return false;
+        }
+        *self = FromShell::Asked;
+        true
+    }
+
+    /// In (`None`: not to be had).
+    fn set(&mut self, got: Option<Rc<T>>) {
+        *self = match got {
+            Some(t) => FromShell::Ready(t),
+            None => FromShell::Failed,
+        };
+    }
+
+    /// In, or given up.
+    fn got(&self) -> Option<Option<Rc<T>>> {
+        match self {
+            FromShell::Ready(t) => Some(Some(t.clone())),
+            FromShell::Failed => Some(None),
+            FromShell::Unasked | FromShell::Asked => None,
+        }
+    }
 }
 
 /// A bundled song's own background picture, for the scenes' backdrops
@@ -1217,16 +1245,6 @@ pub struct ScenePicture {
 /// How a [`ScenePicture`] is copied to its texture.
 pub type PictureWrite = Box<dyn Fn(&wgpu::Queue, &wgpu::Texture)>;
 
-/// The scenes' song picture: asked of the shell, in, or not to be had
-/// (the dusk sky then).
-#[derive(Default)]
-enum PictureState {
-    #[default]
-    Unasked,
-    Asked,
-    Ready(Rc<ScenePicture>),
-    Failed,
-}
 
 /// Frames a second of the scenes' movie ([`SceneBackdrop::Movie`]).
 const MOVIE_FPS: f64 = 24.0;
@@ -1443,7 +1461,7 @@ pub struct Stills<L: SkinLoad> {
     /// hold them through a play: review 2, finding 3).
     release: bool,
     /// The generated tiles' music (round CH5).
-    music: MusicState,
+    music: FromShell<ChooserMusic>,
     /// What the stills and the live tiles draw their scenes with.
     passes: Passes,
     /// The stills' drawing of the scenes' dancing hand, and the host's
@@ -1452,7 +1470,7 @@ pub struct Stills<L: SkinLoad> {
     hand: HandDraw,
     host_clock: Option<HostClock>,
     /// The scenes' backdrops' song picture (round PX-C).
-    picture: PictureState,
+    picture: FromShell<ScenePicture>,
     /// The stills' preview's skin being put on it (round PX-C).
     staging: Option<Staging>,
     /// The last stills asked for and the pictures' emotes' version they
@@ -1654,11 +1672,11 @@ impl<L: SkinLoad> Default for Stills<L> {
             warm: false,
             owner: std::rc::Weak::new(),
             release: false,
-            music: MusicState::Unasked,
+            music: FromShell::Unasked,
             passes: Passes::default(),
             hand: HandDraw::default(),
             host_clock: None,
-            picture: PictureState::Unasked,
+            picture: FromShell::Unasked,
             staging: None,
             last: None,
             emotes_version: 0,
@@ -2153,64 +2171,40 @@ impl<L: SkinLoad> Stills<L> {
     /// making it off the frame ([`MusicExcerpt`]), handed over
     /// ([`Stills::set_music`]) once in (one it made before at once).
     fn wants_music(&mut self) -> bool {
-        if !matches!(self.music, MusicState::Unasked) {
-            return false;
-        }
-        let wants = self.queue.jobs.iter().any(Job::wants_music) || self.live.iter().any(|l| l.job.wants_music());
-        if wants {
-            self.music = MusicState::Asked;
-        }
-        wants
+        let (jobs, live) = (&self.queue.jobs, &self.live);
+        self.music
+            .ask(|| jobs.iter().any(Job::wants_music) || live.iter().any(|l| l.job.wants_music()))
     }
 
     /// Whether a scene's backdrop wants the song's picture and it was
     /// never asked for: `true` once, the shell's [`Sources`] then reading
     /// it off the frame, handed over ([`Stills::set_picture`]) once in.
     fn wants_picture(&mut self) -> bool {
-        if !matches!(self.picture, PictureState::Unasked) {
-            return false;
-        }
-        let wants = self.queue.jobs.iter().any(Job::wants_picture) || self.live.iter().any(|l| l.job.wants_picture());
-        if wants {
-            self.picture = PictureState::Asked;
-        }
-        wants
+        let (jobs, live) = (&self.queue.jobs, &self.live);
+        self.picture
+            .ask(|| jobs.iter().any(Job::wants_picture) || live.iter().any(|l| l.job.wants_picture()))
     }
 
     /// The song's picture the scenes' backdrops show (`None`: none to be
     /// had: the dusk sky then).
     fn set_picture(&mut self, picture: Option<ScenePicture>) {
-        self.picture = match picture {
-            Some(p) => PictureState::Ready(Rc::new(p)),
-            None => PictureState::Failed,
-        };
+        self.picture.set(picture.map(Rc::new));
     }
 
     /// The song's picture in, or given up.
     fn picture(&self) -> Option<Option<Rc<ScenePicture>>> {
-        match &self.picture {
-            PictureState::Ready(p) => Some(Some(p.clone())),
-            PictureState::Failed => Some(None),
-            PictureState::Unasked | PictureState::Asked => None,
-        }
+        self.picture.got()
     }
 
     /// The music the Generated background's tiles are drawn on (`None`:
     /// none to be had: they are drawn on the beat alone).
     fn set_music(&mut self, music: Option<Rc<ChooserMusic>>) {
-        self.music = match music {
-            Some(m) => MusicState::Ready(m),
-            None => MusicState::Failed,
-        };
+        self.music.set(music);
     }
 
     /// The music in, or given up (the generated stills are drawn then).
     fn music(&self) -> Option<Option<Rc<ChooserMusic>>> {
-        match &self.music {
-            MusicState::Ready(m) => Some(Some(m.clone())),
-            MusicState::Failed => Some(None),
-            MusicState::Unasked | MusicState::Asked => None,
-        }
+        self.music.got()
     }
 
     /// A frame of the stills, as both shells run it: what a chooser asked
