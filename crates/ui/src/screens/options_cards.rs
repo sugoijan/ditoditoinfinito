@@ -520,6 +520,12 @@ impl OptionsScreen {
     /// new section, new rows): the chooser's tile of each row that has
     /// one, else a switch's drawing.
     pub(super) fn make_pictures(&mut self) {
+        self.make_card_art();
+        self.make_home_art();
+    }
+
+    /// What the section's cards show ([`Self::make_pictures`]).
+    fn make_card_art(&mut self) {
         let mut art = HashMap::new();
         for o in self.options() {
             if art.contains_key(&o.id) {
@@ -530,6 +536,11 @@ impl OptionsScreen {
             }
         }
         self.pics.art = art;
+    }
+
+    /// What the home's tiles show ([`Self::make_pictures`]; the list drawn
+    /// ahead, `options::ahead`, needs these alone).
+    pub(super) fn make_home_art(&mut self) {
         // The home's stills (round PX-E): Look's (the section of the
         // arrows) a skin each, Gameplay's its field.
         let mut home = Vec::new();

@@ -181,6 +181,13 @@ const RAIL_GAP: f32 = 4.0;
 const WARM_AFTER: f64 = 1.0;
 /// The preview's title row over its picture.
 const PREVIEW_TITLE: f32 = 52.0;
+
+/// Where Settings' rows begin from the screen's top: under the header,
+/// and on a compact screen under the sections' strip, which begins at
+/// [`COMPACT_STRIP_TOP`].
+const ROWS_TOP: f32 = 88.0;
+const COMPACT_ROWS_TOP: f32 = 92.0;
+const COMPACT_STRIP_TOP: f32 = 50.0;
 /// How long after a key a hover is not taken as the pointer's (seconds).
 const HOVER_AFTER_KEY: f64 = 0.5;
 
@@ -459,7 +466,7 @@ impl OptionsScreen {
             let desc_h = self.desc_height(desc_w);
             let bottom = h - env.metric("Footer.Height", 40.0);
             let desc_y = bottom - 12.0 - desc_h;
-            let top = 88.0;
+            let top = ROWS_TOP;
             Places {
                 screen,
                 zoom,
@@ -477,8 +484,9 @@ impl OptionsScreen {
             }
         } else {
             let m = 12.0;
-            let top = 92.0;
-            let preview = [m, 50.0, w - 2.0 * m, h - m - 50.0];
+            let top = COMPACT_ROWS_TOP;
+            let strip = COMPACT_STRIP_TOP;
+            let preview = [m, strip, w - 2.0 * m, h - m - strip];
             if w >= h {
                 // Sideways: the cards down the whole height; beside them
                 // what the focused setting does.
@@ -488,7 +496,7 @@ impl OptionsScreen {
                     screen,
                     zoom,
                     compact,
-                    sections: [m, 50.0, w - 2.0 * m, 36.0],
+                    sections: [m, strip, w - 2.0 * m, 36.0],
                     rows: [m, top, w - 3.0 * m - pw, right],
                     desc: [w - m - pw, top, pw, right],
                     preview,
@@ -501,7 +509,7 @@ impl OptionsScreen {
                     screen,
                     zoom,
                     compact,
-                    sections: [m, 50.0, w - 2.0 * m, 36.0],
+                    sections: [m, strip, w - 2.0 * m, 36.0],
                     rows: [m, top, w - 2.0 * m, rows_h],
                     desc: [m, top + rows_h + m, w - 2.0 * m, desc_h],
                     preview,
@@ -1024,22 +1032,29 @@ impl OptionsScreen {
     /// strip down).
     fn chooser_area(&self) -> super::chooser::Area {
         let p = self.places;
-        let [w, h] = p.screen;
-        let upright = p.compact && w < h;
-        let top = p.rows[1];
-        let panel = if p.compact {
+        Self::chooser_area_on(&self.env, p.screen, p.zoom, p.compact)
+    }
+
+    /// [`Self::chooser_area`] on a `screen` (of `zoom`, `compact` or not)
+    /// Settings is laid out on, from the same metrics as [`Self::place`]
+    /// and nothing it measures (`options::ahead`'s list, which lays out
+    /// no screen).
+    pub(super) fn chooser_area_on(env: &Env, screen: [f32; 2], zoom: f32, compact: bool) -> super::chooser::Area {
+        let [w, h] = screen;
+        let upright = compact && w < h;
+        let panel = if compact {
             // Over the sections' strip too: a phone has little height.
             let m = 12.0;
-            let top = p.sections[1].min(top);
+            let top = COMPACT_STRIP_TOP.min(COMPACT_ROWS_TOP);
             [m, top, w - 2.0 * m, h - m - top]
         } else {
-            let m = self.env.metric("Margin", 32.0);
-            let bottom = h - self.env.metric("Footer.Height", 40.0) - 8.0;
-            [m, top, w - 2.0 * m, bottom - top]
+            let m = env.metric("Margin", 32.0);
+            let bottom = h - env.metric("Footer.Height", 40.0) - 8.0;
+            [m, ROWS_TOP, w - 2.0 * m, bottom - ROWS_TOP]
         };
         super::chooser::Area {
-            screen: p.screen,
-            zoom: p.zoom,
+            screen,
+            zoom,
             panel,
             upright,
         }

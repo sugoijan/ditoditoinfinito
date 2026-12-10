@@ -93,12 +93,14 @@ pub fn key(settings: &Settings, viewport: &Viewport, skins: Option<&[(String, St
 /// the home's and the section last visited's alone.
 pub fn plan(env: &Env, model: &Rc<RefCell<OptionsModel>>, viewport: &Viewport, small: bool) -> Vec<Planned> {
     let data = model.borrow().data();
-    let mut screen = OptionsScreen::new(env.clone(), data, None)
-        .with_pictures(super::super::options_shell::pictures(model.clone()));
-    screen.place(viewport.screen);
-    screen.make_pictures();
-    let k = screen.places.zoom * viewport.scale;
-    let area = screen.chooser_area();
+    // The screen's rows and pictures, the home's art alone made (the
+    // cards' come from `card_still`, row by row), nothing laid out.
+    let mut screen = OptionsScreen::new(env.clone(), data, None);
+    screen.pictures = Some(super::super::options_shell::pictures(model.clone()));
+    screen.make_home_art();
+    let (size, zoom, compact) = super::super::compact_fit(env, viewport.screen);
+    let k = zoom * viewport.scale;
+    let area = OptionsScreen::chooser_area_on(env, size, zoom, compact);
     let opens = |o: &OptionDef| -> Vec<Still> {
         if !screen.data.choosers.contains(&o.id) {
             return Vec::new();
