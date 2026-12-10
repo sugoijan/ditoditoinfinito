@@ -209,13 +209,43 @@ fn the_switches_filter_and_are_kept_for_the_session() {
     h.run(0.2);
     assert_eq!(view(&e).listed, 1);
     assert_eq!(view(&e).selected, Some(id(AT - 2.0 * HOUR)));
-    assert!(e.state.borrow().history_filters.bests);
+    assert!(kept_filters().bests);
     // A new screen in the session starts with them.
     let again = HistoryScreen::new(
         e.clone(),
         HistorySource::new(three(), Rc::new(library), Rc::new(|_, _| true)),
     );
     assert!(again.filters.bests && again.filters.hide_quits);
+}
+
+/// Round VF: the web builds each page's screens on a theme of their own
+/// (`ui_host::theme_host`, a new `Env`); the search, the switches and the
+/// play chosen are kept for the tab's session all the same, so the
+/// history opened again after a play's Results or its replay is on that
+/// play, with the switches as they were.
+#[test]
+fn a_new_pages_history_keeps_the_switches_and_the_play_chosen() {
+    let (mut h, e, calls) = open(three(), super::super::DESIGN);
+    h.key("ArrowDown", "ArrowDown");
+    h.run(0.2);
+    h.tap(PointerKind::Mouse, "Filter.Quits");
+    h.run(0.2);
+    let chosen = view(&e).selected.clone();
+    assert_eq!(chosen, Some(id(AT - 2.0 * HOUR)));
+    h.tap(PointerKind::Mouse, "Results");
+    h.run(0.2);
+    assert_eq!(calls.borrow().last(), Some(&HistoryCall::Results(id(AT - 2.0 * HOUR))));
+    // The web's next page: the screen on an `Env` of its own.
+    let (_h, again, _) = open(three(), super::super::DESIGN);
+    assert_eq!(view(&again).switches, [false, false, true]);
+    assert_eq!(view(&again).selected, chosen);
+    // Left by its Back, the next one opens on the newest play.
+    let (mut h, _, _) = open(three(), super::super::DESIGN);
+    h.key("Escape", "Escape");
+    h.run(0.3);
+    let (_h, last, _) = open(three(), super::super::DESIGN);
+    assert_eq!(view(&last).selected, Some(id(AT)));
+    assert_eq!(view(&last).switches, [false, false, true]);
 }
 
 #[test]
@@ -499,7 +529,7 @@ pub(crate) fn walk(env: &Env, harness: &dyn Fn() -> Harness) -> Vec<Vec<String>>
         (full(), Some(Found::NotInstalled)),
         (plays_of(Vec::new()), None),
     ] {
-        env.state.borrow_mut().history_filters = Filters::default();
+        keep_filters(Filters::default());
         let mut source = HistorySource::new(plays, Rc::new(library), Rc::new(|_, _| true));
         source.found = Rc::new(move |_| found_as.clone());
         source.source_name = Rc::new(|_| "This computer".into());
@@ -542,10 +572,10 @@ pub(crate) fn walk(env: &Env, harness: &dyn Fn() -> Harness) -> Vec<Vec<String>>
     }
     // Nothing matching the switches (the search's text is the
     // player's, shown as typed).
-    env.state.borrow_mut().history_filters = Filters {
+    keep_filters(Filters {
         hide_quits: true,
         ..Filters::default()
-    };
+    });
     let mut h = harness();
     h.push(HistoryScreen::new(
         env.clone(),
@@ -553,7 +583,7 @@ pub(crate) fn walk(env: &Env, harness: &dyn Fn() -> Harness) -> Vec<Vec<String>>
     ));
     h.run(0.5);
     out.push(h.texts());
-    env.state.borrow_mut().history_filters = Filters::default();
+    keep_filters(Filters::default());
     out
 }
 

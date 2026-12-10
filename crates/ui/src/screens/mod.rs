@@ -325,13 +325,6 @@ pub struct ThemeState {
     /// The play history screen, while it is shown
     /// ([`history::HistoryView`]).
     pub history: Option<history::HistoryView>,
-    /// The play history screen's search and switches, kept for the
-    /// session (never in the settings).
-    pub history_filters: crate::state::history::list::Filters,
-    /// The play chosen on the play history screen, kept for the session:
-    /// the web opens the screen anew after a play's Results or its
-    /// replay, on that play where it is still listed.
-    pub history_chosen: Option<String>,
     /// The chart editor, while it is up.
     pub editor: Option<editor::EditorView>,
     /// The start prompt, while it is up.

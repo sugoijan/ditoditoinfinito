@@ -3,7 +3,7 @@
 //! heading a day ([`crate::state::history::list`]); a search over the
 //! songs' titles and artists and three switches over the list (these
 //! rules only, bests only, quits and autoplay hidden), kept for the
-//! session in the theme's state, never in the settings; the chosen
+//! session in memory ([`kept_filters`]), never in the settings; the chosen
 //! play's actions under the list: its results, its replay, its song in
 //! song select, Remove (pressed twice, as the per-chart list's), and for
 //! a play whose song a song source found and the library does not keep,
@@ -211,6 +211,35 @@ const DAY: f32 = 34.0;
 /// The actions' buttons, by name, in order.
 const ACTIONS: [&str; 5] = ["Results", "Watch", "GoTo", "Play", "Remove"];
 
+thread_local! {
+    /// The search and switches and the play chosen, kept for the session
+    /// (round VF: in memory, beside any theme: the web builds each page's
+    /// screens on a theme of their own, desktop keeps one for the run).
+    static KEPT: std::cell::RefCell<(Filters, Option<String>)> = std::cell::RefCell::default();
+}
+
+/// The search and switches the history screen opens with: those last
+/// set this session.
+pub fn kept_filters() -> Filters {
+    KEPT.with_borrow(|k| k.0.clone())
+}
+
+/// Keeps `filters` for the session ([`kept_filters`]).
+pub fn keep_filters(filters: Filters) {
+    KEPT.with_borrow_mut(|k| k.0 = filters);
+}
+
+/// The play chosen whose Results or replay the screen opened, kept for
+/// the screen opened anew after them (the web's next page); `None` once
+/// left by Back.
+fn keep_chosen(id: Option<String>) {
+    KEPT.with_borrow_mut(|k| k.1 = id);
+}
+
+fn take_chosen() -> Option<String> {
+    KEPT.with_borrow_mut(|k| k.1.take())
+}
+
 pub struct HistoryScreen {
     env: Env,
     source: HistorySource,
@@ -259,7 +288,7 @@ pub struct HistoryScreen {
 
 impl HistoryScreen {
     pub fn new(env: Env, source: HistorySource) -> HistoryScreen {
-        let filters = env.state.borrow().history_filters.clone();
+        let filters = kept_filters();
         let mut search = SearchField::new("Search", &msg::search(), [0.0, 0.0], [240.0, 40.0]);
         search.look = env.look.clone();
         search.hints = InputHints {
@@ -381,7 +410,7 @@ impl HistoryScreen {
         // back from a play's results or replay) the one that opened them,
         // once the list is in.
         let back_to = if self.read.ready() {
-            self.env.state.borrow_mut().history_chosen.take()
+            take_chosen()
         } else {
             None
         };
@@ -995,7 +1024,7 @@ impl HistoryScreen {
     }
 
     fn leave(&mut self, cx: &mut Cx) {
-        self.env.state.borrow_mut().history_chosen = None;
+        keep_chosen(None);
         if !self.call(HistoryCall::Leave, cx) {
             cx.close(true);
         }
@@ -1035,12 +1064,12 @@ impl HistoryScreen {
         }
         match name {
             "Results" if r.actions.results => {
-                self.env.state.borrow_mut().history_chosen = Some(r.id.clone());
+                keep_chosen(Some(r.id.clone()));
                 self.call(HistoryCall::Results(r.id), cx);
             }
             "Results" if self.summary_opens(&r) => self.open_summary(&r, cx),
             "Watch" if r.actions.watch => {
-                self.env.state.borrow_mut().history_chosen = Some(r.id.clone());
+                keep_chosen(Some(r.id.clone()));
                 self.call(HistoryCall::Watch(r.id), cx);
             }
             "GoTo" if r.actions.go_to_song => {
@@ -1084,7 +1113,7 @@ impl HistoryScreen {
 
     /// The filters changed: kept for the session, the list made again.
     fn filtered(&mut self, root: &mut Actor, cx: &mut Cx) {
-        self.env.state.borrow_mut().history_filters = self.filters.clone();
+        keep_filters(self.filters.clone());
         self.relist();
         self.refresh_parts(root, cx);
     }

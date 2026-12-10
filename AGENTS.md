@@ -555,7 +555,7 @@ Rust and the browser are implementation details, not advertised features.
   `docs/plans/play-history.md`, "The history screen": every kept play of
   every song newest first, a heading a local day, from the summaries
   alone, `state/history/list.rs`'s `PlayList`; a search and three
-  switches kept for the session, `ThemeState::history_filters`; the
+  switches kept for the session in memory, `history::kept_filters`; the
   chosen play's Results, Watch replay, Go to the song,
   `place::MenuPlace::go_to`, Remove pressed twice (a play whose song is
   gone or whose chart changed since: its Results from its summary alone,

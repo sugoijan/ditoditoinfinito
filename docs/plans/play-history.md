@@ -324,8 +324,9 @@ One screen across every song, as the maintainer approved it.
   in the per-chart list. Results and Watch replay come back here once
   their results are left (the web's `route::replay_back`, past the plays
   between, round BT2), as desktop's play host does, on the play that
-  opened them (the web's screen made anew chooses it again,
-  `ThemeState::history_chosen`, round R4). Any other action, or the
+  opened them (the web's screen made anew chooses it again, kept in
+  memory for the session beside any theme since round VF, the web's
+  pages each having a theme of their own; round R4). Any other action, or the
   screen covered, leaves an armed Remove unarmed.
   - Desktop only: a found song's play that the library does not keep
     offers Play while its source is on. Play asks the source for the
@@ -337,8 +338,9 @@ One screen across every song, as the maintainer approved it.
   `SongEntry::search_fields`, round DW; a found song's by its origin's
   title and artist), folded as song select folds it, and three switches: these rules only, bests only, and quits
   and autoplay hidden.
-  - Both are kept for the session in the theme's state
-    (`ThemeState::history_filters`), never in the settings.
+  - Both are kept for the session in memory
+    (`screens::history::kept_filters`, round VF: beside any theme, the
+    web's pages each having their own), never in the settings.
 - **Left out:** statistics, graphs, exports and a calendar. Stage plays
   are never kept, so they never show.
 - **No change to the stored form:** the screen reads the summaries
