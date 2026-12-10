@@ -5335,6 +5335,21 @@ fn every_still_settings_asks_for_is_in_the_list_drawn_ahead() {
     }
 }
 
+/// Round S6B: the list drawn ahead makes Settings' rows once for every
+/// row's chooser and dial (each made them all again before: 0.6 to 1.4
+/// ms a row optimized), its list the same.
+#[test]
+fn the_list_drawn_ahead_makes_the_rows_a_few_times() {
+    use super::options_model::SECTIONS_BUILT;
+    let r = rig_home([1280.0, 720.0], DESIGN, Level::Advanced, None);
+    SECTIONS_BUILT.set(0);
+    let plan = super::options::ahead::plan(&r.env, &r.model, r.h.ui.viewport(), false);
+    let made = SECTIONS_BUILT.get();
+    println!("{} stills; every row made {made} times", plan.len());
+    assert!(plan.len() > 100, "{}", plan.len());
+    assert!(made <= 4, "every row made {made} times");
+}
+
 /// Round PL: the screens let drawing ahead go on only once revealed, at
 /// rest and a second after the last input, on Settings (or a chooser
 /// over it), never under a dialog of another kind; an idle shell with

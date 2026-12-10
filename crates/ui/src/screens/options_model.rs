@@ -1149,10 +1149,22 @@ impl OptionsModel {
     /// them at Advanced (with their levels and defaults), in Options'
     /// order; their headings are Options' own.
     pub fn rows_by_id<'a>(&self, ids: &'a [&'a str]) -> impl Iterator<Item = OptionDef> + 'a {
+        self.home_rows()
+            .into_iter()
+            .filter(move |o| ids.contains(&o.id.as_str()))
+    }
+
+    /// Every row in its home (no second showing), as Options shows them
+    /// at Advanced, in Options' order: what [`Self::rows_by_id`] picks
+    /// from, made once by a caller that asks for many rows' choosers
+    /// (round S6B: the list drawn ahead,
+    /// `super::options_choosers::entry_in`).
+    pub fn home_rows(&self) -> Vec<OptionDef> {
         self.sections_with_defaults()
             .into_iter()
             .flat_map(|s| s.options)
-            .filter(move |o| o.also.is_none() && ids.contains(&o.id.as_str()))
+            .filter(|o| o.also.is_none())
+            .collect()
     }
 
     /// Section `id`'s name as it shows (its id where there is none).

@@ -114,8 +114,9 @@ pub fn spec(model: &OptionsModel, id: &str) -> Option<DialSpec> {
     spec_in(model, id, &rows)
 }
 
-/// [`spec`] from `rows` (the rows Settings shows now: nothing made again).
-fn spec_in(model: &OptionsModel, id: &str, rows: &[super::data::OptionDef]) -> Option<DialSpec> {
+/// [`spec`] from `rows` (the rows Settings shows now, or every row in
+/// its home: nothing made again).
+pub(super) fn spec_in(model: &OptionsModel, id: &str, rows: &[super::data::OptionDef]) -> Option<DialSpec> {
     let shape = shape_of(id)?;
     let row = rows.iter().find(|r| r.is_home(id))?;
     let values: Vec<String> = row.values().to_vec();

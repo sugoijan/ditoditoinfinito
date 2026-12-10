@@ -112,16 +112,27 @@ pub enum Entry {
 /// What row `id` opens in Settings: its chooser of pictures, its On/Off
 /// tiles, its dial; else its choices as tiles of words ([`words`]).
 pub fn entry(model: &OptionsModel, id: &str) -> Option<Entry> {
+    entry_in(model, id, &model.home_rows())
+}
+
+/// [`entry`] from `rows`, every row in its home as
+/// [`OptionsModel::home_rows`] gives them: made once by a caller that
+/// asks for many rows' (round S6B: the list drawn ahead, which made every
+/// row of Settings again for each).
+pub fn entry_in(model: &OptionsModel, id: &str, rows: &[OptionDef]) -> Option<Entry> {
+    // The rows with these ids, as `OptionsModel::rows_by_id` gives them.
+    let of = |ids: &[&str]| -> Vec<OptionDef> {
+        rows.iter()
+            .filter(|o| o.also.is_none() && ids.contains(&o.id.as_str()))
+            .cloned()
+            .collect()
+    };
     match kind(model, id) {
-        Some(Kind::Dial) => super::options_dials::spec(model, id).map(Entry::Dial),
-        Some(kind) => {
-            let ids = reads(kind, id);
-            let rows: Vec<OptionDef> = model.rows_by_id(&ids).collect();
-            spec_any(model, kind, id, &rows, Make::All).map(Entry::Tiles)
-        }
+        Some(Kind::Dial) => super::options_dials::spec_in(model, id, &of(&[id])).map(Entry::Dial),
+        Some(kind) => spec_any(model, kind, id, &of(&reads(kind, id)), Make::All).map(Entry::Tiles),
         None => None,
     }
-    .or_else(|| words(model, id).map(Entry::Tiles))
+    .or_else(|| words_in(model, id, &of(&[id]), true).map(Entry::Tiles))
 }
 
 /// The chooser row `id` opens, if any.
@@ -328,7 +339,12 @@ pub fn words(model: &OptionsModel, id: &str) -> Option<Spec> {
 /// stills.
 fn words_live(model: &OptionsModel, id: &str, live: bool) -> Option<Spec> {
     let rows: Vec<OptionDef> = model.rows_by_id(&[id]).collect();
-    let row = rows.into_iter().next()?;
+    words_in(model, id, &rows, live)
+}
+
+/// [`words_live`] from `rows` (row `id`'s among them).
+fn words_in(model: &OptionsModel, id: &str, rows: &[OptionDef], live: bool) -> Option<Spec> {
+    let row = rows.iter().find(|r| r.is_home(id))?.clone();
     if matches!(row.kind, super::data::OptionKind::Actions(_)) || row.values().len() < 2 {
         return None;
     }

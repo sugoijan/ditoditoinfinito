@@ -143,6 +143,9 @@ pub struct Planner {
     /// The screen's rows and pictures, the home's art alone made (the
     /// cards' come from `card_still`, row by row), nothing laid out.
     screen: OptionsScreen,
+    /// Every row in its home, as the choosers and dials read them, made
+    /// once (round S6B: each row's chooser made them all again).
+    rows: Vec<OptionDef>,
     /// Pixels a point, the device's scale and where a chooser goes.
     k: f32,
     scale: f32,
@@ -158,7 +161,10 @@ pub struct Planner {
 
 impl Planner {
     pub fn new(env: &Env, model: &Rc<RefCell<OptionsModel>>, viewport: &Viewport, small: bool) -> Planner {
-        let data = model.borrow().data();
+        let (data, rows) = {
+            let model = model.borrow();
+            (model.data(), model.home_rows())
+        };
         let mut screen = OptionsScreen::new(env.clone(), data, None);
         screen.pictures = Some(super::super::options_shell::pictures(model.clone()));
         screen.make_home_art();
@@ -173,6 +179,7 @@ impl Planner {
             scale: viewport.scale,
             area: OptionsScreen::chooser_area_on(env, size, zoom, compact),
             screen,
+            rows,
             last,
             small,
             seen: HashSet::new(),
@@ -240,7 +247,7 @@ impl Planner {
         if !self.screen.data.choosers.contains(&o.id) {
             return Vec::new();
         }
-        let entry = options_choosers::entry(&self.model.borrow(), &o.id);
+        let entry = options_choosers::entry_in(&self.model.borrow(), &o.id, &self.rows);
         let (env, area, scale) = (&self.env, self.area, self.scale);
         match entry {
             Some(Entry::Tiles(spec)) => ChooserDialog::planned(env, spec, area, scale),

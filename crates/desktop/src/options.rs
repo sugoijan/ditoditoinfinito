@@ -428,10 +428,10 @@ pub fn screen_in(
 ) -> (OptionsScreen, Rc<Shared>) {
     // The game's own sounds' outlines for the spectra (round PX-F).
     ddi_shell::sound_outlines();
-    // The bundled skins at once; the folders' when their walk is done.
-    let bundled = crate::library::noteskins::bundled();
-    let noteskins = crate::library::noteskins::choices(&bundled);
-    let skin_parameters = crate::library::noteskins::parameters(&bundled, &noteskins);
+    // The bundled skins at once, as the run read them once; the folders'
+    // when their walk is done.
+    let noteskins = ahead_skins();
+    let skin_parameters = bundled_parameters(&noteskins);
     let world = World {
         platform: ddi_ui::screens::data::Platform::Desktop,
         pads_supported: true,
@@ -532,12 +532,7 @@ pub fn ahead_model(settings: Settings, skins: Option<&[(String, String)]>) -> Rc
 /// The world of [`ahead_model`].
 fn ahead_world(skins: Option<&[(String, String)]>) -> World {
     let noteskins = skins.map(<[_]>::to_vec).unwrap_or_default();
-    let skin_parameters = crate::library::noteskins::bundled_once()
-        .parameters
-        .iter()
-        .filter(|(k, _)| noteskins.iter().any(|(n, _)| n == *k))
-        .map(|(k, p)| (k.clone(), p.clone()))
-        .collect();
+    let skin_parameters = bundled_parameters(&noteskins);
     World {
         platform: ddi_ui::screens::data::Platform::Desktop,
         pads_supported: true,
@@ -546,6 +541,17 @@ fn ahead_world(skins: Option<&[(String, String)]>) -> World {
         system_motion: crate::shell::system_motion(),
         ..World::default()
     }
+}
+
+/// The parameters the bundled skins among `noteskins` declare, as the
+/// run read them once ([`crate::library::noteskins::bundled_once`]).
+fn bundled_parameters(noteskins: &[(String, String)]) -> crate::library::noteskins::Parameters {
+    crate::library::noteskins::bundled_once()
+        .parameters
+        .iter()
+        .filter(|(k, _)| noteskins.iter().any(|(n, _)| n == *k))
+        .map(|(k, p)| (k.clone(), p.clone()))
+        .collect()
 }
 
 /// Round S6A: the model drawing ahead is made from, the bundled skins'
@@ -571,6 +577,9 @@ fn the_skins_drawn_ahead_with_are_read_once_and_the_same() {
     let world = ahead_world(Some(&ddi_ui::screens::options::ahead::skins(&skins, &Settings::default())));
     assert!(!world.noteskins.is_empty() && !world.skin_parameters.is_empty(), "{world:?}");
     assert_eq!(world, fresh());
+    // Round S6B: Settings' opener reads them so too, the same.
+    let opened = ahead_skins();
+    assert_eq!((&opened, &bundled_parameters(&opened)), (&fresh().noteskins, &fresh().skin_parameters));
 }
 
 /// The options' platform on desktop.
