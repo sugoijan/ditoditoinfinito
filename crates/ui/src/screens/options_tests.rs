@@ -596,6 +596,80 @@ fn a_controller_is_bound_with_its_own_presses() {
     );
 }
 
+/// Round R4 (code review 4's third suspicion): a controller that goes
+/// while it is being bound, a control of it held, leaves the binding
+/// waiting (nothing saved, nothing stuck): Escape cancels it, and once
+/// it is back it binds again from its first lane.
+#[test]
+fn a_controller_going_during_its_capture_leaves_nothing_half_bound() {
+    let mut r = rig([1280.0, 720.0], DESIGN);
+    let before = stored().controls.clone();
+    let pad = ConnectedPad {
+        vendor_product: None,
+        id: "Pad".into(),
+        index: 0,
+        standard: true,
+    };
+    r.h.pads(vec![pad.clone()]);
+    r.section("Controls");
+    r.row("pad.0");
+    r.press_lit();
+    r.h.run(0.2);
+    assert_eq!(r.top(), "bind");
+    let edge = |control: &str, pressed: bool| RawInput {
+        device: DeviceId::Gamepad("Pad".into()),
+        control: control.into(),
+        pressed,
+        host_time: HostTime(0.0),
+        slot: 0,
+    };
+    // Its first lane taken, the second's press held as it goes.
+    r.h.edge(edge("button:0", true));
+    r.h.edge(edge("button:0", false));
+    r.h.edge(edge("button:14", true));
+    r.h.edge(edge("button:14", false));
+    r.h.edge(edge("button:0", true));
+    r.h.edge(edge("button:0", false));
+    r.h.edge(edge("button:13", true));
+    r.h.pads(Vec::new());
+    r.h.run(0.3);
+    assert_eq!(r.top(), "bind", "waiting");
+    assert_eq!(stored().controls, before, "nothing saved");
+    assert!(r.h.ui.held_pads().is_empty(), "nothing held");
+    r.h.key("Escape", "Escape");
+    r.h.run(0.3);
+    assert_ne!(r.top(), "bind");
+    assert_eq!(stored().controls, before, "nothing saved");
+    // Back: bound again from its first lane.
+    r.h.pads(vec![pad]);
+    r.row("pad.0");
+    r.press_lit();
+    r.h.run(0.2);
+    assert_eq!(r.top(), "bind");
+    for b in [
+        "button:14",
+        "button:13",
+        "button:12",
+        "button:15",
+        "button:9",
+        "button:8",
+    ] {
+        r.h.edge(edge("button:0", true));
+        r.h.edge(edge("button:0", false));
+        r.h.edge(edge(b, true));
+        r.h.edge(edge(b, false));
+    }
+    r.h.run(0.1);
+    assert!(r.state.borrow().status.starts_with("bind review"), "{}", r.state.borrow().status);
+    r.h.edge(edge("button:9", true));
+    r.h.edge(edge("button:9", false));
+    r.h.run(0.3);
+    assert_ne!(r.top(), "bind");
+    let saved = stored().controls.pad("Pad", true).unwrap().table("dance-single").unwrap().clone();
+    assert_eq!(saved[0], vec!["button:14".to_string()]);
+    assert_eq!(saved[1], vec!["button:13".to_string()]);
+}
+
 #[test]
 fn a_back_bound_works_in_the_menus_at_once() {
     let mut r = rig([1280.0, 720.0], DESIGN);
