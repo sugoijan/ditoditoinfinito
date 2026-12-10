@@ -34,7 +34,8 @@ fn main() {
     match me.file_stem().and_then(|s| s.to_str()) {
         Some("example") => ddi_source_sdk::main(ddi_source_test_plugins::example::Example),
         _ => {
-            found_songs_plays_are_kept_and_found_again();
+            // On a thread of its own, as the harness runs a test.
+            common::as_a_test("found_plays", found_songs_plays_are_kept_and_found_again);
             println!("found_plays: ok");
         }
     }
@@ -55,7 +56,8 @@ const OTHER_ROWS: &str = "1001\n0110\n1001\n0110\n,\n1100\n0000\n0011\n0000\n";
 fn found_songs_plays_are_kept_and_found_again() {
     common::indexes();
     let dir = scratch("found-plays");
-    // SAFETY: set before any thread of this run reads the environment.
+    // SAFETY: set before any other thread of this run reads the
+    // environment (`main` waits on this one).
     unsafe { std::env::set_var("DDI_HOME", dir.join("home")) };
     ddi_desktop::audio::set_headless(true);
     let plugins = ddi_desktop::sources::plugins_dir().unwrap();

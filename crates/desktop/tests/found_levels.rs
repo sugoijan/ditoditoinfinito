@@ -38,7 +38,8 @@ fn main() {
             ddi_source_test_plugins::example::ExampleWithoutDetails(PLAIN),
         ),
         _ => {
-            a_found_songs_level_is_kept_and_never_raised();
+            // On a thread of its own, as the harness runs a test.
+            common::as_a_test("found_levels", a_found_songs_level_is_kept_and_never_raised);
             println!("found_levels: ok");
         }
     }
@@ -69,7 +70,8 @@ fn strip_reach(v: &mut serde_json::Value, item: &str) -> bool {
 fn a_found_songs_level_is_kept_and_never_raised() {
     common::indexes();
     let dir = scratch("found-levels");
-    // SAFETY: set before any thread of this run reads the environment.
+    // SAFETY: set before any other thread of this run reads the
+    // environment (`main` waits on this one).
     unsafe { std::env::set_var("DDI_HOME", dir.join("home")) };
     ddi_desktop::audio::set_headless(true);
     let plugins = ddi_desktop::sources::plugins_dir().unwrap();

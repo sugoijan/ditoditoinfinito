@@ -52,6 +52,38 @@ extern "C" fn english_system() {
     }
 }
 
+/// The stack a test without the harness runs its body on ([`as_a_test`]),
+/// bytes: libtest's own threads' 2 MiB, which every test with the
+/// harness runs on, twice over. Round VF measured `found_plays`' body
+/// in a debug build: Windows' main thread's 1 MiB overflowed in CI; on
+/// macOS (arm64) its main thread overflowed at 896 KiB and passed at
+/// 960 KiB, 645 KB of it the test's own frame (three runs, each holding
+/// a play host, in one function), about 290 KB a play's prompt readied
+/// under it (`Host::poll`, `Host::ready`).
+pub const TEST_STACK: usize = 4 << 20;
+
+/// Runs a test's `body` as the harness runs a test (round VF): on a
+/// thread of its own named `name`, with [`TEST_STACK`] of stack, joined,
+/// its panic passed on, so that a test without the harness never runs on
+/// the process's main thread, whose stack is the system's (1 MiB on
+/// Windows, 8 MiB on macOS and Linux). TESTS ONLY,
+/// `DDI_TEST_STACK_KB=N`: that stack instead (Windows' main thread's,
+/// `1024`, to see what it takes).
+pub fn as_a_test(name: &str, body: impl FnOnce() + Send + 'static) {
+    let stack = std::env::var("DDI_TEST_STACK_KB")
+        .ok()
+        .and_then(|kb| kb.parse::<usize>().ok())
+        .map_or(TEST_STACK, |kb| kb << 10);
+    let test = std::thread::Builder::new()
+        .name(name.to_string())
+        .stack_size(stack)
+        .spawn(body)
+        .expect("the test's thread");
+    if let Err(panic) = test.join() {
+        std::panic::resume_unwind(panic);
+    }
+}
+
 /// Writes the indexes the bundled songs and noteskins are listed from,
 /// when they are missing (`cargo run -p xtask -- gen-songs`,
 /// `gen-noteskins`), once a test binary.

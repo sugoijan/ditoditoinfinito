@@ -54,7 +54,8 @@ fn main() {
             std::process::exit(3);
         }
         _ => {
-            the_example_plugin_from_find_songs_and_a_crashing_one_beside_it();
+            // On a thread of its own, as the harness runs a test.
+            common::as_a_test("find_songs_plugins", the_example_plugin_from_find_songs_and_a_crashing_one_beside_it);
             println!("find_songs_plugins: ok");
         }
     }
@@ -63,7 +64,8 @@ fn main() {
 fn the_example_plugin_from_find_songs_and_a_crashing_one_beside_it() {
     common::indexes();
     let dir = scratch("find-songs-plugins");
-    // SAFETY: set before any thread of this run reads the environment.
+    // SAFETY: set before any other thread of this run reads the
+    // environment (`main` waits on this one).
     unsafe { std::env::set_var("DDI_HOME", dir.join("home")) };
     ddi_desktop::audio::set_headless(true);
     let plugins = ddi_desktop::sources::plugins_dir().unwrap();

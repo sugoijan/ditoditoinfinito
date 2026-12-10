@@ -2288,7 +2288,9 @@ Rust and the browser are implementation details, not advertised features.
   real processes are `tools/source-test-plugins/tests/host.rs`; desktop's
   Find songs over the example plugin as a real process is
   `crates/desktop/tests/find_songs_plugins.rs` (no harness: its own
-  executable, linked under a plugin's name, is that plugin), and added to
+  executable, linked under a plugin's name, is that plugin; its body, as
+  every such test's, on a thread of 4 MiB, `common::as_a_test`, never
+  the main thread, Windows' 1 MiB, round VF), and added to
   an online room over the fake room, with the server's shares faked on a
   loopback port (`tests/common/shares.rs`, TESTING ONLY),
   `crates/desktop/tests/room_find_songs.rs` (the same way).

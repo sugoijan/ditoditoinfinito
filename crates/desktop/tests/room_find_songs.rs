@@ -78,7 +78,8 @@ fn main() {
             ddi_source_sdk::main(ddi_source_test_plugins::example::ExampleAs(PLAY_ONLY))
         }
         _ => {
-            found_songs_go_into_a_room_without_being_imported();
+            // On a thread of its own, as the harness runs a test.
+            common::as_a_test("room_find_songs", found_songs_go_into_a_room_without_being_imported);
             println!("room_find_songs: ok");
         }
     }
@@ -299,7 +300,8 @@ fn found_songs_go_into_a_room_without_being_imported() {
     common::indexes();
     assert!(ddi_l10n::set_language("en"));
     let dir = scratch("room-find-songs");
-    // SAFETY: set before any thread of this run reads the environment.
+    // SAFETY: set before any other thread of this run reads the
+    // environment (`main` waits on this one).
     unsafe { std::env::set_var("DDI_HOME", dir.join("home")) };
     ddi_desktop::audio::set_headless(true);
     let shares = FakeShares::start();

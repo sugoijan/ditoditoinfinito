@@ -53,7 +53,8 @@ fn main() {
         }
         Some(FIXED) => ddi_source_sdk::main(ddi_source_test_plugins::example::ExampleAs(CRASHING)),
         _ => {
-            the_plugins_page_from_none_to_find_songs();
+            // On a thread of its own, as the harness runs a test.
+            common::as_a_test("plugins_page", the_plugins_page_from_none_to_find_songs);
             println!("plugins_page: ok");
         }
     }
@@ -254,7 +255,8 @@ impl Rig {
 fn the_plugins_page_from_none_to_find_songs() {
     common::indexes();
     let dir = scratch("plugins-page");
-    // SAFETY: set before any thread of this run reads the environment.
+    // SAFETY: set before any other thread of this run reads the
+    // environment (`main` waits on this one).
     unsafe { std::env::set_var("DDI_HOME", dir.join("home")) };
     ddi_desktop::audio::set_headless(true);
     ddi_desktop::os::record_opened();
