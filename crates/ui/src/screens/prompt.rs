@@ -50,7 +50,7 @@ use super::{Env, footer, frame, left, right};
 use crate::gesture::Gesture;
 use crate::look::{self, Spec, call, named, quad, quad_at};
 use crate::nav::{Focusable, MenuAction};
-use crate::screen::{Cx, Handled, Input, Screen};
+use crate::screen::{Cx, Handled, Input, Screen, Waiting};
 
 #[path = "prompt_room.rs"]
 mod room_mode;
@@ -2512,6 +2512,12 @@ impl Screen for PromptScreen {
 
     fn name(&self) -> &str {
         "play-prompt"
+    }
+
+    /// A play's prompt, its loading and its countdown are gameplay (round
+    /// PA2): the play's own load has the device.
+    fn waiting(&self) -> Waiting {
+        Waiting::Gameplay
     }
 
     fn unseen(&mut self, cx: &mut Cx) {

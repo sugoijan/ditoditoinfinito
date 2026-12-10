@@ -1319,6 +1319,8 @@ pub struct Stills<L: SkinLoad> {
     /// frame ([`Stills::set_ahead_open`]), the credit of the frame's share
     /// left ([`AHEAD_SHARE`]) and the clock's smallest step seen.
     ahead_open: bool,
+    /// Gameplay shows (round PA2, [`Stills::set_play`]).
+    play: bool,
     credit: f64,
     resolution: f64,
     /// What this frame's step of drawing ahead was charged, and the
@@ -1506,6 +1508,7 @@ impl<L: SkinLoad> Default for Stills<L> {
             skin_changes: 0,
             small: false,
             ahead_open: false,
+            play: false,
             credit: 0.0,
             resolution: f64::INFINITY,
             charged: None,
@@ -1777,6 +1780,35 @@ impl<L: SkinLoad> Stills<L> {
             self.credit = self.credit.min(0.0);
         }
         self.ahead_open = open;
+    }
+
+    /// Whether gameplay shows (round PA2: a play, its prompt, its loading
+    /// and countdown, a watched stage, a replay, a calibration's test, a
+    /// playtest, a recording). As it begins, drawing ahead is shut and the
+    /// stills' preview lets go of the skin it holds or reads, ready or
+    /// not, unless a screen's own stills or live tiles are drawn with it
+    /// (the prompt's choosers): a play holds no skin drawing ahead
+    /// readied. The stills drawn are kept; after the play drawing ahead
+    /// goes on where it stopped, reading that skin again.
+    pub fn set_play(&mut self, play: bool) {
+        if play && !self.play {
+            self.set_ahead_open(false);
+            if !self.queue.shown_pending() && self.live.is_empty() {
+                self.skin.cancel();
+                self.skin = SkinSlot::default();
+                self.staging = None;
+                self.release = self.preview.as_ref().is_some_and(|p| p.noteskin().is_some());
+                self.passes.hands.drop_unready();
+            }
+        }
+        self.play = play;
+    }
+
+    /// Whether the stills' preview holds a skin or reads one (shown,
+    /// loading or being put on it): what a play must not keep beside its
+    /// own (round PA2).
+    pub fn skin_kept(&self) -> bool {
+        self.skin.shown().is_some() || self.skin.loading() || self.staging.is_some()
     }
 
     /// Stills left to draw ahead.
@@ -3628,5 +3660,80 @@ mod tests {
             }],
             ..Wanted::default()
         }
+    }
+
+    /// A skin load that is in at once.
+    struct Instant;
+
+    impl SkinLoad for Instant {
+        type Skin = ();
+        fn poll(&mut self) -> Option<Option<()>> {
+            Some(Some(()))
+        }
+    }
+
+    /// The stills' preview's skin readied for `settings`, as a step of
+    /// drawing ahead readies it.
+    fn readied(settings: &Settings) -> Stills<Instant> {
+        let mut s: Stills<Instant> = Stills::default();
+        let options = crate::field_preview_options(settings);
+        let want = crate::field_preview_skin(settings, &options);
+        let layout = want.layout();
+        s.skin.want(want, layout);
+        assert!(matches!(s.skin.step(|_, _, _| Instant), Some(Some(()))));
+        assert!(s.skin_kept());
+        s
+    }
+
+    /// Round PA2: gameplay lets go of the skin drawing ahead readied, ready
+    /// or not (a play holds no second copy of a skin through its prompt,
+    /// its play and its results), while a shut for an input keeps it (the
+    /// next second goes on with it), and a screen's own stills (the
+    /// prompt's choosers) keep theirs; what was being drawn ahead is put
+    /// back where it stopped.
+    #[test]
+    fn gameplay_lets_go_of_the_skin_drawn_ahead_with() {
+        let settings = Settings::default();
+        let mut s = readied(&settings);
+        s.queue.set_ahead(jobs_of(&pictures("chooser-still/row", 3, 0)));
+        s.set_ahead_open(true);
+        assert!(s.ahead_wants_frames());
+        // An input: shut, the skin kept.
+        s.set_ahead_open(false);
+        assert!(s.skin_kept(), "a shut for an input keeps the skin");
+        s.set_ahead_open(true);
+        // A play while a still is being drawn ahead: shut, the skin let
+        // go, the still put back first.
+        assert!(s.queue.pull_ahead(|_| true));
+        s.set_play(true);
+        assert!(!s.ahead_wants_frames());
+        assert!(!s.skin_kept(), "the skin drawing ahead readied, let go");
+        assert_eq!(s.ahead_left(), 3, "drawing ahead goes on after, where it stopped");
+        assert_eq!(
+            s.queue.ahead.front().map(|j| j.source.as_str()),
+            Some("chooser-still/row/0")
+        );
+        // After the play it opens again, the skin read again for it.
+        s.set_play(false);
+        s.set_ahead_open(true);
+        assert!(s.ahead_wants_frames());
+        // A skin being read when the play begins is given up too.
+        let mut s = readied(&settings);
+        s.skin = SkinSlot::default();
+        let options = crate::field_preview_options(&settings);
+        let want = crate::field_preview_skin(&settings, &options);
+        let layout = want.layout();
+        s.skin.want(want.clone(), layout.clone());
+        s.skin.begin(|_, _, _| Instant);
+        assert!(s.skin.loading() || want.key.is_none());
+        s.set_play(true);
+        assert!(!s.skin_kept(), "a skin being read, given up");
+        // A screen's own still waiting (a chooser over the prompt): its
+        // skin stays for it.
+        let mut s = readied(&settings);
+        s.queue.want(&pictures("chooser-still/row", 1, 90));
+        assert!(s.queue.shown_pending());
+        s.set_play(true);
+        assert!(s.skin_kept(), "a screen's own still keeps its skin");
     }
 }

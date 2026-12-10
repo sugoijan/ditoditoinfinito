@@ -1470,11 +1470,21 @@ Rust and the browser are implementation details, not advertised features.
   budget a frame there, and on the web each frame's whole work past
   the others' charged too, `Stills::frame_took`), one skin readied at
   a time, only
-  where `Ui::ahead_ok` (the start menu, song select, Settings and the
-  pages at rest, `AHEAD_IDLE` after the last input) and the shell's
-  gates hold (the loader gone, no play, prompt, loading or results, no
-  room's stage due, the window or page shown; a phone's browser only
-  while Settings shows, `chooser_stills::small`), never a fetch nor a
+  where `Ui::ahead` is `Open` (round PA2, the maintainer's decision of
+  2026-12-10: one rule, no list of screens: every screen that waits on
+  the player, `Screen::waiting`, its dialogs too, revealed and at rest,
+  `AHEAD_IDLE` after the last input and after a screen came or went;
+  the results once their grade landed, the chart editor at rest) and
+  the shell's gates hold (the loader gone, no room's stage due, the
+  window or page shown; a phone's browser only while Settings shows,
+  `chooser_stills::small`); shut for gameplay (`Waiting::Gameplay`,
+  `Ui::ahead`'s `Play`: a play's prompt, its loading and countdown, a
+  play, a watched stage, a replay, a calibration's test, a playtest, an
+  editor's recording; desktop's play host's prompt or play too, the
+  web's play route but its own screens and never the announcer studio's
+  scene), which lets go of the skin drawing ahead readied, ready or not,
+  `Stills::set_play`, so a play holds its skin once, drawing ahead going
+  on after it where it stopped; never a fetch nor a
   song's music analyzed for it; what it drew given at once when asked,
   in the frame that asks, before its screen's first frame is laid out
   (`Stills::give_kept`, both shells: the home, a section's cards and a

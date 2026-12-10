@@ -298,6 +298,12 @@ impl ddi_ui::Screen for PlayScreen {
         "play"
     }
 
+    /// A play (a watched stage, a replay, a calibration's test, a
+    /// playtest, a scene's play) is gameplay (round PA2).
+    fn waiting(&self) -> ddi_ui::Waiting {
+        ddi_ui::Waiting::Gameplay
+    }
+
     fn build(&mut self, cx: &mut ddi_ui::Cx) -> ddi_actor::Actor {
         match &mut self.picture {
             Some(p) => p.build(cx),
@@ -706,6 +712,12 @@ impl Host {
     /// No play, prompt or results.
     pub fn idle(&self) -> bool {
         matches!(self.stage, Stage::Idle)
+    }
+
+    /// Gameplay (round PA2): the prompt (its loading and countdown) or
+    /// the play; not its results.
+    pub fn gameplay(&self) -> bool {
+        matches!(self.stage, Stage::Prompt(_) | Stage::Playing(..))
     }
 
     /// A play runs: keys and pads are the play's.

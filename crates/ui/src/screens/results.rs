@@ -54,7 +54,7 @@ use crate::graph;
 use crate::hit;
 use crate::look::{self, Spec, call, named, quad, quad_at, with_alpha};
 use crate::nav::{Focusable, MenuAction};
-use crate::screen::{Cx, Handled, Input, Screen};
+use crate::screen::{Cx, Handled, Input, Screen, Waiting};
 use crate::widgets::{part, set_image, set_text};
 
 #[path = "results_stage.rs"]
@@ -1919,6 +1919,16 @@ impl Screen for ResultsScreen {
         let root = self.make_root(cx);
         self.publish();
         root
+    }
+
+    /// Waiting on the player once its grade has landed and its standings
+    /// are at rest (round PA2): Settings' pictures are drawn ahead then.
+    fn waiting(&self) -> Waiting {
+        if self.landed && !self.stage_moving() {
+            Waiting::OnPlayer
+        } else {
+            Waiting::NotYet
+        }
     }
 
     /// Frames until it has settled (its clock is the frames'), its grade

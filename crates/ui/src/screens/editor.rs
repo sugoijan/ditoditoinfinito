@@ -61,7 +61,7 @@ use crate::hit;
 use crate::look::{Spec, call, quad, quad_at, with_alpha};
 use crate::message::{Message, Param};
 use crate::nav::MenuAction;
-use crate::screen::{Cx, Handled, Input, Screen};
+use crate::screen::{Cx, Handled, Input, Screen, Waiting};
 use crate::state::editor::audio::Analysis;
 use crate::state::editor::overview::Overview;
 use crate::state::editor::{
@@ -2772,6 +2772,18 @@ impl Screen for EditorScreen {
     fn raw_input(&self) -> bool {
         // Recording: keys and controls as they are, the lanes a play's.
         self.recording()
+    }
+
+    /// Recording is gameplay (presses timed as a play's), the field
+    /// following the music or gliding not at rest (round PA2).
+    fn waiting(&self) -> Waiting {
+        if self.recording() {
+            Waiting::Gameplay
+        } else if self.moving() {
+            Waiting::NotYet
+        } else {
+            Waiting::OnPlayer
+        }
     }
 
     fn moving(&self) -> bool {

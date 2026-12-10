@@ -329,24 +329,36 @@ impl Gpu {
         self.chooser.pending() || !self.stills_asked.is_empty() || self.chooser.ahead_wants_frames()
     }
 
-    /// Drawing Settings' pictures ahead this frame (round PL,
+    /// Drawing Settings' pictures ahead this frame (round PL, round PA2,
     /// `docs/plans/ui-levels.md` section 45): open where the shell's
-    /// `gates` hold (the loader gone, no play, prompt, results or loading,
-    /// no room's stage due, the window seen) and the screens let it
-    /// ([`Ui::ahead_ok`]: revealed, at rest, a second after any input, a
-    /// screen that waits on the player), the experimental switch on. Its
-    /// list made from the options' model as it opens where what it is
-    /// made from changed (`ddi_ui::screens::options::ahead::key`). The UI
-    /// told whether to wake an idle shell when its second has passed.
-    pub fn follow_ahead(&mut self, gates: bool, ui: &mut Ui, env: Option<&ddi_ui::screens::Env>) {
+    /// `gates` hold (the loader gone, no room's stage due, the window
+    /// seen), no gameplay shows (`play`: the play host's prompt or play;
+    /// or a screen's, [`ddi_ui::Ahead::Play`]) and the screens let it
+    /// ([`Ui::ahead`]: revealed, at rest, waiting on the player, a second
+    /// after any input or a screen's coming or going), the experimental
+    /// switch on. Gameplay lets go of the skin drawing ahead readied
+    /// ([`ddi_shell::stills::Stills::set_play`]). Its list made from the
+    /// options' model as it opens where what it is made from changed
+    /// (`ddi_ui::screens::options::ahead::key`). The UI told whether to
+    /// wake an idle shell when its second has passed.
+    pub fn follow_ahead(
+        &mut self,
+        gates: bool,
+        play: bool,
+        ui: &mut Ui,
+        env: Option<&ddi_ui::screens::Env>,
+    ) {
         use ddi_ui::screens::options::ahead;
-        let screens = ui.ahead_ok();
+        let now = ui.ahead();
+        let play = play || now == ddi_ui::Ahead::Play;
+        self.chooser.set_play(play);
+        let screens = now == ddi_ui::Ahead::Open;
         if self.ahead.off.is_none() || screens != self.ahead.screens {
             self.ahead.off = Some(ddi_ui::state::settings::Settings::load().stills_ahead_off);
             self.ahead.screens = screens;
         }
         let off = self.ahead.off.unwrap_or(false);
-        let open = gates && screens && !off;
+        let open = gates && !play && screens && !off;
         if open && !self.ahead.open {
             let settings = ddi_ui::state::settings::Settings::load();
             let key = ahead::key(&settings, ui.viewport(), 0);
@@ -365,7 +377,7 @@ impl Gpu {
         }
         self.ahead.open = open;
         self.chooser.set_ahead_open(open);
-        ui.set_ahead_wanted(gates && !off);
+        ui.set_ahead_wanted(gates && !play && !off);
     }
 
     /// The next still's skin read and, once in, the still drawn into

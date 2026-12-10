@@ -29,6 +29,20 @@ use crate::nav::{Focusable, MenuAction};
 use crate::request::{InputHints, UiRequest};
 use crate::text_field::TextField;
 
+/// What a screen is to Settings' pictures drawn ahead (round PA2,
+/// [`Screen::waiting`]).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Waiting {
+    /// It waits on the player: drawing ahead may go on once it rests.
+    OnPlayer,
+    /// It will wait on the player, not yet (the results' grade revealed).
+    NotYet,
+    /// Gameplay: a play's prompt (its loading and countdown), a play, a
+    /// watched stage, a recording. Drawing ahead stops, and lets go of
+    /// the skin it readied.
+    Gameplay,
+}
+
 /// Where the screens are drawn while the chrome shows them as a picture
 /// ([`Screen::stage`]): at `scale`, their top left corner at `at`
 /// (virtual pixels of the screen below the chrome's reserve). The
@@ -275,6 +289,15 @@ pub trait Screen {
     /// frame then ([`crate::Ui::wake_in`]) instead of drawing until it.
     fn wake_at(&self) -> Option<f64> {
         None
+    }
+
+    /// What the screen is to Settings' pictures drawn ahead (round PA2,
+    /// [`crate::Ui::ahead`]): a screen that waits on the player by
+    /// default (they are drawn there once it rests), gameplay where its
+    /// frames are a play's (a play's prompt, a play, a recording), or a
+    /// screen not waiting yet (the results' grade on its way).
+    fn waiting(&self) -> Waiting {
+        Waiting::OnPlayer
     }
 
     /// Receives physical direction releases and cancellation on focus loss.

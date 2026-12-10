@@ -5690,17 +5690,48 @@ home, a section and a chooser show their pictures as they open.
   the one the stills' preview holds lets that one go first; never two
   extra copies. Where drawing ahead closes mid-load, the skin not yet
   ready is given up (and the scenes' hands not yet ready).
-- *Gates.* Drawing ahead opens only where `Ui::ahead_ok`: the top
-  screen is the start menu, song select, Settings (a chooser or dial
-  over it too), the multiplayer home, calibration's menu, the credits
-  or the experimental settings (`ui::AHEAD_SCREENS`), at rest (nothing
-  held for the loader, no transition), `ui::AHEAD_IDLE` (1 s) after the
-  last input of any kind but a focus or a resize; and the shell's own:
-  the loader gone, no play, prompt, loading or results (desktop's play
-  host idle; the web's play route), no room's stage due for the player,
-  the window not occluded (desktop) or the page not hidden (the web),
-  the switch on. It closes within the frame any of them fails, a key's
-  frame included. Both shells ask for frames only while it has work
+- *Gates* (round PA2, the maintainer's decision of 2026-12-10: "both
+  shells should start drawing Settings' pictures ahead on the start
+  menu (and on song select and battle screens too, it doesn't have to
+  be screen specific, at most avoid doing it during gameplay"; before,
+  a list of screens, `ui::AHEAD_SCREENS`). One rule both shells read,
+  `Ui::ahead`: the screens shown (the top one, and the dialogs and
+  popups over a screen down to it) each say what they are to it,
+  `Screen::waiting`: waiting on the player (every screen by default),
+  not yet (the results until their grade has landed and their
+  standings rest; the chart editor while its field follows the music
+  or glides), or gameplay (a play's prompt, its loading and its
+  countdown; desktop's play screen, so a play, a watched stage, a
+  replay, a calibration's test, a playtest, a scene's play; the
+  editor's recording). Gameplay is `Ahead::Play`: shut, and the skin
+  drawing ahead readied let go (below). Open, `Ahead::Open`, where
+  every screen shown waits on the player, they were revealed and rest
+  (nothing held for the loader, no transition), and `ui::AHEAD_IDLE`
+  (1 s) has passed since the last input of any kind but a focus or a
+  resize and since a screen last came, went or moved (a dialog opened
+  by no press, a room's notice, a screen whose entrance is instant
+  under reduced motion, gets its second too). A dialog waits on the
+  player like the screen under it: drawing ahead goes on under it at
+  rest. So the start menu, song select, Settings, the pages, the
+  multiplayer home, Join room, an invite's page, the sign-in dialog,
+  CPU practice's and an online room's song select, the audience's page,
+  the results once landed and the chart editor at rest all draw ahead,
+  none named. The shells' own gates: the loader gone, no room's stage
+  due for the player, the window not occluded (desktop) or the page not
+  hidden (the web), the switch on; gameplay too where the shell knows
+  it (desktop's play host's prompt or play, `Host::gameplay`; on the
+  web's play route only its own screens, the prompt and the results,
+  and never the announcer studio's scene). It closes within the frame
+  any of them fails, a key's frame included.
+- *A play holds no skin drawn ahead* (round PA2, `Stills::set_play`):
+  as gameplay begins, drawing ahead is shut and the stills' preview
+  lets go of the skin it holds or reads, ready or not, unless a
+  screen's own stills or live tiles are drawn with it (the prompt's
+  choosers, which ask theirs as shown); the stills drawn stay. Before,
+  only a skin not yet ready was given up, so a play after the list was
+  drawn held a second copy (desktop: Infinito readied for danoni-5/9A,
+  163.6 MB, beside the play's; the web: 78 MB). After the play,
+  drawing ahead goes on where it stopped, reading that skin again. Both shells ask for frames only while it has work
   and is open (`Stills::ahead_wants_frames`; desktop's wake after the
   idle second, `Ui::wake_in`), never for ever. A new device (the web's
   lost one, desktop's) starts the stills afresh, the list with them.
@@ -5724,7 +5755,7 @@ The numbers: `stills::drawn_ahead` (a count the tests hold to 0 through
 a play), `Stills::ahead_left`, `Stills::ahead_state`; the web's
 `__DDI_DEBUG.ui.stills` (`drawnAhead`, `aheadLeft`, `aheadOpen`, and
 why it is closed: `aheadGates`, the shell's; `aheadScreens`,
-`Ui::ahead_ok`; `aheadOff`, the switch; `small`; the frames over 20 ms,
+`Ui::ahead` open; `aheadOff`, the switch; `small`; the frames over 20 ms,
 `over20`, the frames that took a step drawing ahead and those of them
 over 20 ms, `aheadFrames` and `aheadOver20`, and those frames by what
 their step did, `took`: `{kind: [frames, over 20 ms, longest ms]}`,
@@ -5735,13 +5766,19 @@ asked; past the budget the drawn ahead go first and drawing ahead
 stops; a still it may not draw passed over),
 `options_tests::every_still_settings_asks_for_is_in_the_list_drawn_ahead`
 (the list holds every still the home and four sections ask for),
-`drawing_ahead_waits_a_second_after_any_input`, desktop's
-`stills_ahead_offscreen` (through the real shell: nothing under the
-loader; after the start menu idles, the home's stills, the section's
-cards and the focused card's chooser shown on the first frame each is
-drawn; nothing during a play's prompt, play and results nor for a
-second after a key; nothing with the switch Off; one skin held at a
-time; `DDI_AHEAD_TABLE=1` prints the idle seconds).
+`drawing_ahead_waits_a_second_after_any_input`, `ahead_tests` (round
+PA2: every screen that waits on the player, the battle screens over
+the fake room among them, open at rest; a play's prompt gameplay; a
+screen or a dialog that comes without an input waits its second, under
+reduced motion too), `stills::tests::gameplay_lets_go_of_the_skin_drawn_ahead_with`,
+desktop's `stills_ahead_offscreen` (through the real shell: nothing
+under the loader; after the start menu idles, the home's stills, the
+section's cards and the focused card's chooser shown on the first frame
+each is drawn; nothing during a play's prompt and play, nor on its
+results before their grade landed, then going on where it stopped;
+nothing for a second after a key; nothing with the switch Off; one
+skin held at a time; a play after the list was drawn holding its skin
+once; `DDI_AHEAD_TABLE=1` prints the idle seconds).
 
 *Follow-up: Firefox* (2026-12-09; headless Firefox through the verify
 skill's `firefox.mjs`, 1280×720, the Mac at a load of 4 to 10). Its

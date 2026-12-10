@@ -5,7 +5,8 @@
 //! opened by Enter over the prompt (its countdown stopped: nothing starts
 //! under it), the tiles filling in from the stills' preview (waited for as
 //! a state), Back to the row with nothing changed, then a pick that is
-//! this play's alone. On this machine's GPU offscreen, a fake clock and no
+//! this play's alone, all while the prompt is gameplay to drawing ahead
+//! (round PA2: shut, its skin let go). On this machine's GPU offscreen, a fake clock and no
 //! sound device; skipped where there is no GPU adapter (CI).
 //! `DDI_OFFSCREEN_PPM=<dir>` keeps the pictures
 //! (`chooser-prompt-<row>-<lang>-<w>x<h>.png`).
@@ -73,6 +74,11 @@ fn the_prompts_rows_open_their_choosers_over_it() {
                 host.poll(ui, &env, Some(dev), 48_000);
                 ui.update(dt);
                 apply(gpu, ui.take_requests());
+                // As the shell follows drawing ahead: the prompt is
+                // gameplay (round PA2), which shuts it and lets go of the
+                // skin it readied; the prompt's own choosers draw theirs.
+                gpu.follow_ahead(true, host.gameplay(), ui, Some(&env));
+                assert!(!gpu.chooser.ahead_wants_frames() || !host.gameplay());
                 gpu.draw_offscreen(ui, size, format)
             };
             let step = |ui: &mut Ui, gpu: &mut Gpu, host: &mut Host| frame(ui, gpu, host, 1.0 / 60.0);

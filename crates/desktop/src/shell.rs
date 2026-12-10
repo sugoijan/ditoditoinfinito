@@ -1879,11 +1879,12 @@ impl Shell {
         });
         let plain = formats.plain.is_some().then_some(&view);
         let env = self.theme.as_ref().map(|(e, _)| e.clone());
-        // Settings' pictures drawn ahead (round PL): never under the
-        // loader, a play, its prompt or results, a room's stage due, nor
-        // in a hidden window.
-        let gates = self.loader.is_none() && self.play.idle() && !self.occluded && !crate::room::stage_due();
-        s.gpu.follow_ahead(gates, &mut self.ui, env.as_ref());
+        // Settings' pictures drawn ahead (round PL, round PA2): never
+        // under the loader, during gameplay (a play or its prompt, which
+        // let go of the skin drawing ahead readied), with a room's stage
+        // due, nor in a hidden window.
+        let gates = self.loader.is_none() && !self.occluded && !crate::room::stage_due();
+        s.gpu.follow_ahead(gates, self.play.gameplay(), &mut self.ui, env.as_ref());
         if self.play.playing()
             && let Some(env) = &env
         {
@@ -3708,11 +3709,12 @@ impl Shell {
         self.step_loader(clock * 1000.0);
         let env = self.theme.as_ref().map(|(e, _)| e.clone());
         let waits = self.offscreen_waits;
-        let gates = self.loader.is_none() && self.play.idle() && !crate::room::stage_due();
+        let gates = self.loader.is_none() && !crate::room::stage_due();
+        let play = self.play.gameplay();
         let Some(Target::Offscreen(o)) = self.target.as_mut() else {
             return None;
         };
-        o.gpu.follow_ahead(gates, &mut self.ui, env.as_ref());
+        o.gpu.follow_ahead(gates, play, &mut self.ui, env.as_ref());
         let size = [o.texture.width(), o.texture.height()];
         if self.play.playing()
             && let Some(env) = &env

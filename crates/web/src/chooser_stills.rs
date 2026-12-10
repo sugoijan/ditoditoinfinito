@@ -205,17 +205,21 @@ pub(crate) fn small() -> bool {
     })
 }
 
-/// Drawing ahead this frame (round PL, `docs/plans/ui-levels.md` section
-/// 45): open where `gates` hold (the page shown, the loader gone, no
-/// play's route, no room's stage due) and the screens let it
-/// ([`ddi_ui::Ui::ahead_ok`]), the experimental switch on; where memory
-/// is tight ([`small`]), only while Settings shows. Its list made from
-/// the options' model as it opens where what it is made from changed.
-pub(crate) fn follow_ahead(gfx: &Gfx, ui: &mut ddi_ui::Ui, env: &ddi_ui::screens::Env, gates: bool) {
+/// Drawing ahead this frame (round PL, round PA2, `docs/plans/ui-levels.md`
+/// section 45): open where `gates` hold (the page shown, the loader gone,
+/// no room's stage due, on the play's route only in its own screens), no
+/// gameplay shows (`play`, or a screen's, [`ddi_ui::Ahead::Play`]: the
+/// skin drawing ahead readied let go) and the screens let it
+/// ([`ddi_ui::Ui::ahead`]), the experimental switch on; where memory is
+/// tight ([`small`]), only while Settings shows. Its list made from the
+/// options' model as it opens where what it is made from changed.
+pub(crate) fn follow_ahead(gfx: &Gfx, ui: &mut ddi_ui::Ui, env: &ddi_ui::screens::Env, gates: bool, play: bool) {
     use ddi_ui::screens::options::ahead;
     let small = small();
     let gates = gates && (!small || ui.settings_shown());
-    let screens = ui.ahead_ok();
+    let now = ui.ahead();
+    let play = play || now == ddi_ui::Ahead::Play;
+    let screens = now == ddi_ui::Ahead::Open;
     AHEAD.with_borrow_mut(|a| {
         if a.generation != gfx.generation {
             *a = Ahead {
@@ -228,9 +232,10 @@ pub(crate) fn follow_ahead(gfx: &Gfx, ui: &mut ddi_ui::Ui, env: &ddi_ui::screens
             a.screens = screens;
         }
         let off = a.off.unwrap_or(false);
-        let open = gates && screens && !off;
+        let open = gates && !play && screens && !off;
         with(gfx, |s| {
             s.set_small(small);
+            s.set_play(play);
             if open && !a.open {
                 let settings = ddi_ui::state::settings::Settings::load();
                 let skins = crate::noteskins::choices_cached().map_or(0, |c| c.skins.len());
@@ -250,7 +255,7 @@ pub(crate) fn follow_ahead(gfx: &Gfx, ui: &mut ddi_ui::Ui, env: &ddi_ui::screens
         });
         a.open = open;
         a.gates = gates;
-        ui.set_ahead_wanted(gates && !off);
+        ui.set_ahead_wanted(gates && !play && !off);
     });
 }
 

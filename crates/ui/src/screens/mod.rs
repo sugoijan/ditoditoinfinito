@@ -80,6 +80,8 @@ pub mod import_report;
 #[cfg(test)]
 mod l10n_tests;
 #[cfg(test)]
+mod ahead_tests;
+#[cfg(test)]
 mod favorites_tests;
 #[cfg(test)]
 mod volume_tests;

@@ -2194,20 +2194,27 @@ impl Host {
         {
             f.release(&gfx);
         }
-        // Settings' pictures drawn ahead (round PL): never under the
-        // loader, on the play's route (its prompt, the play, its results,
-        // a watched stage), with a room's stage due or the page hidden.
+        // Settings' pictures drawn ahead (round PL, round PA2): never
+        // under the loader, during gameplay (the play's prompt, its
+        // loading and countdown, the play, a watched stage: the play's
+        // route's screens say so, `ddi_ui::Ahead::Play`, and the skin
+        // drawing ahead readied is let go), on the play's route only in
+        // its own screens (its results, once their grade has landed) and
+        // never in the announcer studio's scene, with a room's stage due
+        // or the page hidden.
         if let Some(env) = self.theme.as_ref().map(|t| t.env().clone()) {
             let hidden = web_sys::window()
                 .and_then(|w| w.document())
                 .is_some_and(|d| d.hidden());
-            let route = !matches!(crate::router::Route::current(), crate::router::Route::Play(_));
-            let gates = !self.embedded
-                && route
+            let (play_route, scene) = match crate::router::Route::current() {
+                crate::router::Route::Play(p) => (true, p.scene.is_some()),
+                _ => (false, false),
+            };
+            let gates = (!play_route || self.embedded)
                 && !hidden
                 && crate::boot::revealed()
                 && !crate::chooser_stills::room_due();
-            crate::chooser_stills::follow_ahead(&gfx, &mut self.ui, &env, gates);
+            crate::chooser_stills::follow_ahead(&gfx, &mut self.ui, &env, gates, scene);
         }
         // A chooser's stills, one a frame, before the 2D pass shows them.
         crate::chooser_stills::frame(&gfx, &mut encoder, &mut self.stills_wanted, self.ui.viewport().scale);

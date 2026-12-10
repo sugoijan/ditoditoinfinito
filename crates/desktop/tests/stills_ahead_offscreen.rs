@@ -5,8 +5,10 @@
 //! reveal; once the start menu has idled, the home's stills, then the
 //! last section's cards, then its focused card's chooser, each shown on
 //! its first frames with nothing left to draw; nothing drawn while a
-//! play, its prompt or its results show, nor for a second after a key;
-//! nothing at all with the experimental switch Off. Skipped where there
+//! play or its prompt shows, nor its results before their grade landed
+//! (round PA2: then it goes on where it stopped), nor for a second after
+//! a key; nothing at all with the experimental switch Off; a play after
+//! the list was drawn holds its skin once (round PA2). Skipped where there
 //! is no GPU adapter (CI). `DDI_AHEAD_TABLE=1` prints the idle seconds
 //! each part took (and everything, at Basic and at Advanced).
 
@@ -169,7 +171,11 @@ fn drawn_ahead_on_the_start_menu_then_shown_at_once() {
         let [asked, drawn] = run.state().home_stills;
         let shown = run.state().home_shown;
         assert!(asked > 0, "the home asked for none on its first frame");
-        assert_eq!((drawn, shown), (asked, asked), "home: of {asked}, in and shown on its first frame");
+        assert_eq!(
+            (drawn, shown),
+            (asked, asked),
+            "home: of {asked}, in and shown on its first frame"
+        );
         let home_first = (shown, asked);
         // Under the entrance, then idle: still nothing to draw.
         for _ in 0..90 {
@@ -185,8 +191,15 @@ fn drawn_ahead_on_the_start_menu_then_shown_at_once() {
             frames += 1;
             let cards = run.state().cards.clone();
             if let Some(c) = cards {
-                assert!(c.stills > 0, "the section asked for none on its first frame");
-                assert_eq!((c.drawn, c.shown), (c.stills, c.stills), "the section's stills on its first frame");
+                assert!(
+                    c.stills > 0,
+                    "the section asked for none on its first frame"
+                );
+                assert_eq!(
+                    (c.drawn, c.shown),
+                    (c.stills, c.stills),
+                    "the section's stills on its first frame"
+                );
                 assert!(!run.stills_waiting(), "a card's still drawn on opening");
                 break (c.shown, c.stills);
             }
@@ -212,7 +225,10 @@ fn drawn_ahead_on_the_start_menu_then_shown_at_once() {
         if let Some(c) = &chooser {
             assert_eq!(c.drawn, c.stills, "the chooser's tiles on its first frame");
         }
-        assert!(!run.stills_waiting(), "the focused card's pictures drawn on opening");
+        assert!(
+            !run.stills_waiting(),
+            "the focused card's pictures drawn on opening"
+        );
         if table() {
             let mut run = Run::on(&adapter, "start");
             run.revealed();
@@ -271,13 +287,18 @@ fn nothing_drawn_ahead_during_a_play_nor_after_a_key() {
     for _ in 0..55 {
         run.step();
     }
-    assert_eq!(drawn_ahead(), after_key, "drawn ahead within a second of a key");
+    assert_eq!(
+        drawn_ahead(),
+        after_key,
+        "drawn ahead within a second of a key"
+    );
     assert!(
         run.shell.gpu_for_tests().unwrap().chooser.ahead_left() > 0,
         "the list still has work"
     );
     // A play through the play host, its prompt, its play, its results:
-    // nothing drawn ahead while any of them shows.
+    // nothing drawn ahead while the prompt or the play shows, nor on the
+    // results before their grade landed (round PA2).
     *run.shell.play.requested.borrow_mut() =
         Some(ddi_desktop::play::Request::song("beatucada", 2, true));
     run.shell.play.start_when_ready = true;
@@ -301,16 +322,28 @@ fn nothing_drawn_ahead_during_a_play_nor_after_a_key() {
         run.step();
         shown += 1;
     }
-    for _ in 0..120 {
-        run.step();
-        shown += 1;
-    }
-    assert!(!run.shell.play.idle(), "the results still show");
     assert_eq!(
         drawn_ahead(),
         before,
-        "drawn ahead while the prompt, the play or the results showed ({shown} frames)"
+        "drawn ahead while the prompt or the play showed ({shown} frames)"
     );
+    // The results: shut until their grade has landed and they rest.
+    while run.shell.ui.ahead() != ddi_ui::Ahead::Open {
+        assert!(run.t < 240.0, "the results never waited on the player");
+        assert!(!run.shell.play.idle(), "the results still show");
+        assert_eq!(
+            drawn_ahead(),
+            before,
+            "drawn ahead on the results before they rest"
+        );
+        run.step();
+    }
+    // Then drawing ahead goes on where it stopped.
+    while drawn_ahead() == before {
+        assert!(run.t < 300.0, "nothing drawn ahead on the results at rest");
+        run.step();
+    }
+    assert!(!run.shell.play.idle(), "the results still show");
 }
 
 #[test]
@@ -330,6 +363,105 @@ fn nothing_drawn_ahead_with_the_switch_off() {
     }
     assert_eq!(drawn_ahead(), before, "drawn ahead with the switch Off");
     let gpu = run.shell.gpu_for_tests().unwrap();
-    assert_eq!(gpu.chooser.ahead_left(), 0, "a list made with the switch Off");
-    assert!(!gpu.chooser.ahead_wants_frames(), "frames asked for with the switch Off");
+    assert_eq!(
+        gpu.chooser.ahead_left(),
+        0,
+        "a list made with the switch Off"
+    );
+    assert!(
+        !gpu.chooser.ahead_wants_frames(),
+        "frames asked for with the switch Off"
+    );
+}
+
+/// Round PA2: after the whole list was drawn ahead on the start menu (the
+/// stills' preview left holding the last skin it readied), a play from
+/// its prompt to its results holds its skin once: gameplay lets go of
+/// the skin drawing ahead readied (`Stills::set_play`), the stills drawn
+/// kept. Counters only: the skin store's copies on every frame.
+#[test]
+fn a_play_after_drawing_ahead_holds_its_skin_once() {
+    use ddi_render::skin_store;
+    let _turn = TURN.lock().unwrap_or_else(|p| p.into_inner());
+    common::indexes();
+    ddi_desktop::audio::set_headless(true);
+    let Some(adapter) = common::gpu::adapter_or_skip() else {
+        return;
+    };
+    fresh(Level::Basic, false);
+    let mut run = Run::on(&adapter, "start");
+    run.revealed();
+    // Idle on the start menu until the list is drawn.
+    let from = run.t;
+    loop {
+        run.step();
+        let gpu = run.shell.gpu_for_tests().unwrap();
+        if gpu.chooser.ahead_left() == 0 && !gpu.chooser.ahead_wants_frames() && run.t - from > 2.0
+        {
+            break;
+        }
+        assert!(
+            run.t - from < 120.0,
+            "the list never drawn on the start menu"
+        );
+    }
+    let gpu = run.shell.gpu_for_tests().unwrap();
+    let kept = gpu.chooser.held().0;
+    assert!(kept > 0, "nothing drawn ahead");
+    assert!(
+        gpu.chooser.skin_kept(),
+        "the stills' preview holds the last skin it readied"
+    );
+    let before = skin_store::stats_all();
+    // The prompt, its play, a quit, the results: one copy on every frame
+    // but the prompt's first (which lets go of the stills' skin).
+    *run.shell.play.requested.borrow_mut() =
+        Some(ddi_desktop::play::Request::song("beatucada", 2, true));
+    run.shell.play.start_when_ready = true;
+    let mut frames = 0;
+    let mut most = 0;
+    let mut check = |run: &Run, frames: &mut usize| {
+        *frames += 1;
+        let now = skin_store::stats_all();
+        if *frames > 2 {
+            most = most.max(now.skins);
+            assert_eq!(
+                now.skins,
+                1,
+                "frame {frames} ({}): {now:?}; {before:?} before",
+                run.top()
+            );
+            assert!(!run.shell.gpu_for_tests().unwrap().chooser.skin_kept());
+        }
+    };
+    while !run.shell.play.playing() {
+        assert!(
+            run.t - from < 240.0,
+            "the play never started: {}",
+            run.top()
+        );
+        run.step();
+        check(&run, &mut frames);
+    }
+    for _ in 0..120 {
+        run.step();
+        check(&run, &mut frames);
+    }
+    run.shell.offscreen_key("Escape", "Escape");
+    run.step();
+    run.shell.offscreen_key("Escape", "Escape");
+    while run.top() != "results" {
+        assert!(run.t - from < 300.0, "no results: {}", run.top());
+        run.step();
+        check(&run, &mut frames);
+    }
+    for _ in 0..240 {
+        run.step();
+        check(&run, &mut frames);
+    }
+    assert_eq!(most, 1);
+    assert!(
+        run.shell.gpu_for_tests().unwrap().chooser.held().0 >= kept,
+        "the stills drawn ahead kept through the play"
+    );
 }

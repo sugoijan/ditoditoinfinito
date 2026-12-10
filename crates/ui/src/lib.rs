@@ -57,9 +57,9 @@ pub use hit::Target;
 pub use message::{Message, Param};
 pub use nav::{Focusable, MenuAction};
 pub use request::{InputHints, UiRequest};
-pub use screen::{Cx, Handled, Input, Mark, Screen, Spot, Stage, TextChange};
+pub use screen::{Cx, Handled, Input, Mark, Screen, Spot, Stage, TextChange, Waiting};
 pub use text_field::{TextField, TextMode};
 pub use ui::{ACTIVATION_WINDOW, CLOSE_REQUESTED, DESIGN_MESSAGE, LEAVE_QUESTION, RING_COLOR};
-pub use ui::{LayerInfo, Outcome, SettingsKey, Ui};
+pub use ui::{Ahead, LayerInfo, Outcome, SettingsKey, Ui};
 
 pub mod controller_hints;

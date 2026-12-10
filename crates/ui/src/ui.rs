@@ -67,7 +67,7 @@ use crate::hit::{self, Affine, IDENTITY, Target};
 use crate::message::Message;
 use crate::nav::{self, MenuAction, Repeater, Source};
 use crate::request::{CssRect, Cursor, InputHints, UiRequest};
-use crate::screen::{Cx, Handled, Input, Mark, Op, Screen, Spot, Stage, TextChange};
+use crate::screen::{Cx, Handled, Input, Mark, Op, Screen, Spot, Stage, TextChange, Waiting};
 use crate::text_field::{KeyResult, TextField, TextMode};
 use crate::textures::TextureTable;
 use std::cell::RefCell;
@@ -160,21 +160,23 @@ impl Phase {
 }
 
 /// No input for this long before Settings' pictures are drawn ahead, and
-/// after any (round PL, [`Ui::ahead_ok`]).
+/// after any, or after the screens last changed (round PL, round PA2,
+/// [`Ui::ahead`]).
 pub const AHEAD_IDLE: f64 = 1.0;
 
-/// The screens at rest on which Settings' pictures are drawn ahead (round
-/// PL): the start menu, song select, Settings, the multiplayer home and
-/// the pages (calibration's menu, the credits, the experimental settings).
-pub const AHEAD_SCREENS: &[&str] = &[
-    "start",
-    "select",
-    "options",
-    "multiplayer",
-    "calibration",
-    "credits",
-    "experimental",
-];
+/// Whether Settings' pictures may be drawn ahead now, as far as the
+/// screens go ([`Ui::ahead`], round PA2).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Ahead {
+    /// The screens wait on the player, at rest and idle: open.
+    Open,
+    /// Not now: before the reveal, a screen moving or not waiting yet,
+    /// within [`AHEAD_IDLE`] of an input or of a screen's coming or going.
+    Waiting,
+    /// Gameplay shows ([`crate::Waiting::Gameplay`]): shut, and the skin
+    /// drawing ahead readied let go.
+    Play,
+}
 
 struct Layer {
     id: u64,
@@ -356,6 +358,9 @@ pub struct Ui {
     /// When the last input came, on [`Ui::time`]'s clock, and whether the
     /// shell has stills to draw ahead (round PL, [`Ui::ahead_ok`]).
     last_input: f64,
+    /// When a screen last came, went or moved in or out (round PA2): the
+    /// idle second counts from it too.
+    screens_changed: f64,
     ahead_wanted: bool,
     active_time: f64,
     active_animating: bool,
@@ -449,6 +454,7 @@ impl Ui {
             loader_bar: None,
             input_time: None,
             last_input: 0.0,
+            screens_changed: 0.0,
             ahead_wanted: false,
             active_time: 0.0,
             active_animating: false,
@@ -1334,6 +1340,9 @@ impl Ui {
     pub fn update(&mut self, dt: f32) {
         let dt = if dt.is_finite() { dt.max(0.0) } else { 0.0 };
         self.time += f64::from(dt);
+        if !self.settled() {
+            self.screens_changed = self.time;
+        }
         self.pointer_art.update(dt);
         if self
             .decoration_presentation()
@@ -1859,38 +1868,57 @@ impl Ui {
     }
 
     /// Whether Settings' pictures may be drawn ahead now (round PL), as
-    /// far as the screens go: they were revealed, every one is at rest,
-    /// none has had input for [`AHEAD_IDLE`], and the top one is a screen
-    /// that waits on the player ([`AHEAD_SCREENS`]; a chooser or a dial
-    /// over Settings), never a play's prompt, the results or a dialog.
-    /// The shells add their own gates (a play, a room's stage due, the
-    /// window or the page hidden, the switch).
+    /// far as the screens go ([`Ui::ahead`] is [`Ahead::Open`]).
     pub fn ahead_ok(&self) -> bool {
-        self.ahead_screens() && self.time - self.last_input >= AHEAD_IDLE
+        self.ahead() == Ahead::Open
     }
 
-    /// Whether the screens alone would let drawing ahead go on, the idle
-    /// second aside.
-    fn ahead_screens(&self) -> bool {
-        if self.hold_entrances || self.held || !self.settled() {
-            return false;
+    /// Where drawing Settings' pictures ahead stands, as far as the screens
+    /// go (round PL; round PA2: one rule, no list of screens, the
+    /// maintainer's decision of 2026-12-10). The screens shown are the top
+    /// one and the dialogs and popups over the screen under them, down to
+    /// it ([`Screen::waiting`]): [`Ahead::Play`] where any of them is
+    /// gameplay; else [`Ahead::Open`] where every one waits on the player,
+    /// they were revealed, every screen is at rest, and neither an input
+    /// nor a screen's coming or going is within [`AHEAD_IDLE`]. The shells
+    /// add their own gates (the loader, a play of theirs, a room's stage
+    /// due, the window or the page hidden, the switch).
+    pub fn ahead(&self) -> Ahead {
+        let (play, waits) = self.ahead_screens();
+        if play {
+            Ahead::Play
+        } else if waits && self.time - self.last_input.max(self.screens_changed) >= AHEAD_IDLE {
+            Ahead::Open
+        } else {
+            Ahead::Waiting
         }
-        let mut shown = self.layers.iter().rev().filter(|l| !l.chrome);
-        let Some(top) = shown.next() else {
-            return false;
-        };
-        let name = top.screen.name();
-        if name == crate::screens::chooser::NAME {
-            return shown.next().is_some_and(|l| l.screen.name() == "options");
+    }
+
+    /// Whether the screens shown are gameplay, and whether they alone
+    /// would let drawing ahead go on, the idle second aside.
+    fn ahead_screens(&self) -> (bool, bool) {
+        let mut waits = true;
+        let mut any = false;
+        for layer in self.layers.iter().rev().filter(|l| !l.chrome) {
+            any = true;
+            match layer.screen.waiting() {
+                Waiting::Gameplay => return (true, false),
+                Waiting::NotYet => waits = false,
+                Waiting::OnPlayer => {}
+            }
+            if !layer.overlay {
+                break;
+            }
         }
-        AHEAD_SCREENS.contains(&name)
+        let rests = !self.hold_entrances && !self.held && self.settled();
+        (false, any && waits && rests)
     }
 
     /// Seconds until the idle second has passed where it is all that
     /// keeps drawing ahead waiting.
     fn ahead_wake(&self) -> Option<f64> {
-        (self.ahead_wanted && self.ahead_screens())
-            .then(|| (self.last_input + AHEAD_IDLE - self.time).max(0.0))
+        (self.ahead_wanted && self.ahead_screens().1)
+            .then(|| (self.last_input.max(self.screens_changed) + AHEAD_IDLE - self.time).max(0.0))
             .filter(|left| *left > 0.0)
     }
 
@@ -2341,6 +2369,7 @@ impl Ui {
         };
         self.cancel_directions();
         self.layers.insert(at, layer);
+        self.screens_changed = self.time;
         self.repeater.clear();
         self.apply(id, cx);
         // The first focusable takes focus, unless the screen chose.
@@ -2460,6 +2489,7 @@ impl Ui {
         let Some(removed) = removed else {
             return;
         };
+        self.screens_changed = self.time;
         if let Some(next) = removed.then {
             self.bars_next = removed.bars_kept;
             self.push_layer(next, false, false, None, false);
