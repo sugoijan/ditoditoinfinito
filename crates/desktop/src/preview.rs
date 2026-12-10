@@ -185,7 +185,8 @@ pub struct Player {
     /// A chooser's or a dial's preview playing (round PX-B).
     mix: Option<mix::Mix>,
     /// What the previews' mixes gave the mixer, in order, for the record
-    /// (`ddi_session::preview::mix::Mix::given`).
+    /// (`ddi_session::preview::mix::Mix::given`): the last
+    /// `ddi_session::preview::mix::KEPT` lines.
     pub mixed: Vec<String>,
     /// The game's Volume last given to the master ([`Player::set_volume`]),
     /// for the record.
@@ -371,6 +372,8 @@ impl Player {
         if let Some(mut m) = self.mix.take() {
             m.stop(&mut self.audio);
             self.mixed.append(&mut m.mix.given);
+            // Its last lines (round R4: kept all session).
+            ddi_session::preview::mix::keep_last(&mut self.mixed);
         }
     }
 

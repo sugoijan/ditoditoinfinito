@@ -285,3 +285,47 @@ fn each_loop_plays_its_music_once_at_full_gain_with_no_ramp() {
     );
     assert_eq!(audio.calls[3..], ["master 0.5"]);
 }
+
+/// Round R4 (B4): a scene of no length, or of a length not a number, is
+/// never scheduled: nothing given, and the scheduling ends (it never
+/// did).
+#[test]
+fn a_scene_of_no_length_is_never_scheduled() {
+    for length in [0.0, -1.0, f64::NAN] {
+        let mut audio = Fake {
+            now: 10.0,
+            ..Fake::default()
+        };
+        let mut s = scene();
+        s.length = length;
+        let mut mix = Mix::new(&audio, s, Levels { volume: 0.5, voice: 0.8 });
+        mix.music_in(Ok(seconds(3.0)));
+        mix.start_at(10.0);
+        let before = mix.given.len();
+        mix.schedule(&mut audio, 10.0);
+        assert_eq!(mix.given.len(), before, "{length}: {:?}", mix.given);
+        assert!(audio.calls.iter().all(|c| !c.starts_with("play")), "{length}");
+    }
+}
+
+/// Round R4 (B7): the record keeps its last [`super::KEPT`] lines, the
+/// newest last, however long a preview plays.
+#[test]
+fn a_long_preview_keeps_its_last_lines() {
+    let mut audio = Fake {
+        now: 10.0,
+        ..Fake::default()
+    };
+    let mut mix = Mix::new(&audio, scene(), Levels { volume: 0.5, voice: 0.8 });
+    mix.music_in(Ok(seconds(3.0)));
+    mix.line_in(Ok(seconds(0.5)));
+    mix.start_at(10.0);
+    // An hour of two-second loops, a frame a second.
+    for second in 0..3600 {
+        let now = 10.0 + f64::from(second);
+        audio.now = now;
+        mix.schedule(&mut audio, now);
+    }
+    assert_eq!(mix.given.len(), super::KEPT);
+    assert!(mix.given.last().unwrap().starts_with("loop 1799 "), "{:?}", mix.given.last());
+}

@@ -33,6 +33,18 @@ use ddi_ui::state::sound_preview::{self, Heard, Levels, Part, Scene, Track, Wave
 /// How far ahead a loop is scheduled (seconds).
 pub const AHEAD: f64 = 1.0;
 
+/// How many of the record's last lines are kept, and of its errors
+/// (round R4: they grew for as long as Settings stayed open on a
+/// preview): far more than a test reads.
+pub const KEPT: usize = 256;
+
+/// `lines` to its last [`KEPT`].
+pub fn keep_last(lines: &mut Vec<String>) {
+    if lines.len() > KEPT {
+        lines.drain(..lines.len() - KEPT);
+    }
+}
+
 /// What a shell's audio does for a preview beyond [`AudioBackend`].
 pub trait Backend: AudioBackend<Error = String> {
     /// The clock the loops are scheduled by (context seconds).
@@ -64,8 +76,9 @@ pub struct Mix<A: Backend> {
     /// voice's bus), as of the last scheduling.
     playing: Vec<(SoundId, f64, bool)>,
     waves: Option<Rc<Waves>>,
-    /// What the mixer was given, in order.
+    /// What the mixer was given, in order: its last [`KEPT`] lines.
     pub given: Vec<String>,
+    /// Its last [`KEPT`] errors.
     pub errors: Vec<String>,
 }
 
@@ -117,6 +130,18 @@ impl<A: Backend> Mix<A> {
             given,
             errors: Vec::new(),
         }
+    }
+
+    /// A line of its record, the oldest let go past [`KEPT`].
+    fn note(&mut self, line: String) {
+        self.given.push(line);
+        keep_last(&mut self.given);
+    }
+
+    /// An error of the mixer's, the oldest let go past [`KEPT`].
+    fn failed(&mut self, error: String) {
+        self.errors.push(error);
+        keep_last(&mut self.errors);
     }
 
     /// Whether a cue of the scene plays `part`.
@@ -199,6 +224,11 @@ impl<A: Backend> Mix<A> {
             return;
         };
         let length = self.scene.length;
+        // A loop of no length (or not a number) is never scheduled: the
+        // loop below would never end (round R4).
+        if length.is_nan() || length <= 0.0 {
+            return;
+        }
         self.playing.retain(|&(_, end, _)| end > now);
         // After a stall (a frame long late, a tab in the background), the
         // loops already over passed over.
@@ -230,11 +260,11 @@ impl<A: Backend> Mix<A> {
                         } else {
                             String::new()
                         };
-                        self.given.push(format!(
+                        self.note(format!(
                             "loop {k} music at {from:.3}{part_way} for {seconds:.3} gain 1.000"
                         ));
                     }
-                    Err(e) => self.errors.push(e),
+                    Err(e) => self.failed(e),
                 }
             }
         }
@@ -262,12 +292,12 @@ impl<A: Backend> Mix<A> {
                         Part::Mine => "mine",
                     };
                     let gain = if voice { self.levels.voice } else { 1.0 };
-                    self.given.push(format!(
+                    self.note(format!(
                         "loop {k} {what} at {when:.3} (+{at:.3}) for {seconds:.3} gain {gain:.3}{}",
                         if voice { " on the voice's bus" } else { "" }
                     ));
                 }
-                Err(e) => self.errors.push(e),
+                Err(e) => self.failed(e),
             }
         }
     }
@@ -277,7 +307,7 @@ impl<A: Backend> Mix<A> {
     pub fn set_levels(&mut self, audio: &mut A, levels: Levels) {
         if levels.volume != self.levels.volume {
             audio.set_master(levels.volume);
-            self.given.push(format!("master {:.3}", levels.volume));
+            self.note(format!("master {:.3}", levels.volume));
         }
         if levels.voice != self.levels.voice {
             for &(id, _, voice) in &self.playing {
@@ -285,7 +315,7 @@ impl<A: Backend> Mix<A> {
                     audio.set_volume(id, levels.voice, 0.03);
                 }
             }
-            self.given.push(format!("voice {:.3}", levels.voice));
+            self.note(format!("voice {:.3}", levels.voice));
         }
         self.levels = levels;
     }
@@ -323,7 +353,7 @@ impl<A: Backend> Mix<A> {
             each(id);
         }
         self.playing.clear();
-        self.given.push("stopped".into());
+        self.note("stopped".into());
     }
 }
 
