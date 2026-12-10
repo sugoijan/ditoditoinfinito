@@ -533,6 +533,100 @@ pub(crate) fn pause() -> Pin<Box<dyn Future<Output = ()>>> {
     Box::pin(gloo::timers::future::TimeoutFuture::new(0))
 }
 
+/// The page's clock, ms.
+fn now_ms() -> f64 {
+    web_sys::window()
+        .and_then(|w| w.performance())
+        .map_or_else(js_sys::Date::now, |p| p.now())
+}
+
+/// A load's turns (round VF): a load for Settings' stills read and built
+/// in turns of at most [`TURN_MS`] of the page's time (its SVG parts
+/// checked, its images asked for, between its stages), the page's turn
+/// between them, every turn's time counted as the stills' ([`Timed`]),
+/// so that drawing ahead neither holds the page for a long task nor
+/// takes more than its share unseen. Other loads (a play's, the prompt's
+/// diagram's, the loader's) take no turns (the default).
+#[derive(Clone, Default)]
+pub(crate) struct Turns {
+    /// The most a turn takes, ms, if the load takes turns.
+    slice: Option<f64>,
+    /// When the turn going on began, ms on the page's clock.
+    began: Rc<Cell<f64>>,
+    /// Every turn's time so far, ms (read and reset by its owner).
+    spent: Rc<Cell<f64>>,
+}
+
+/// The most a turn of a load for the stills takes, ms ([`Turns`]): well
+/// under a long task's 50 ms, so that a frame and the page's input go on
+/// between two.
+pub(crate) const TURN_MS: f64 = 8.0;
+
+impl Turns {
+    /// Turns of [`TURN_MS`], their time added to `spent`.
+    pub(crate) fn of(spent: Rc<Cell<f64>>) -> Turns {
+        Turns {
+            slice: Some(TURN_MS),
+            began: Rc::new(Cell::new(now_ms())),
+            spent,
+        }
+    }
+
+    /// The page's turn, where this turn has run its time.
+    async fn turn(&self) {
+        if let Some(slice) = self.slice
+            && now_ms() - self.began.get() >= slice
+        {
+            pause().await;
+        }
+    }
+
+    /// `load` timed turn by turn ([`Timed`]).
+    pub(crate) fn timed<F: Future>(&self, load: F) -> Timed<F> {
+        Timed {
+            load: Box::pin(load),
+            turns: self.clone(),
+        }
+    }
+}
+
+/// A load whose every poll (a turn: what runs between two awaits that
+/// wait for the page) is timed: its start noted for [`Turns::turn`], its
+/// length added to the turns' `spent`, and the longest and the count
+/// over a long task's 50 ms kept for `__DDI_DEBUG.ui.stills.skinLoad`.
+pub(crate) struct Timed<F> {
+    load: Pin<Box<F>>,
+    turns: Turns,
+}
+
+impl<F: Future> Future for Timed<F> {
+    type Output = F::Output;
+    fn poll(mut self: Pin<&mut Self>, cx: &mut std::task::Context<'_>) -> std::task::Poll<F::Output> {
+        let began = now_ms();
+        self.turns.began.set(began);
+        let out = self.load.as_mut().poll(cx);
+        let took = now_ms() - began;
+        let spent = &self.turns.spent;
+        spent.set(spent.get() + took);
+        TURNS_TOOK.with(|t| {
+            let (n, over, most, all) = t.get();
+            t.set((n + 1, over + u32::from(took > 50.0), most.max(took), all + took));
+        });
+        out
+    }
+}
+
+thread_local! {
+    /// The turns of loads for the stills: how many, how many over 50 ms,
+    /// the longest and all their time, ms (`__DDI_DEBUG`).
+    static TURNS_TOOK: Cell<(u32, u32, f64, f64)> = const { Cell::new((0, 0, 0.0, 0.0)) };
+}
+
+/// The turns of loads for the stills so far ([`TURNS_TOOK`]).
+pub(crate) fn turns_took() -> (u32, u32, f64, f64) {
+    TURNS_TOOK.with(Cell::get)
+}
+
 /// The host's clock for the Lua's deadlines, in seconds.
 pub(crate) fn clock() -> Box<dyn FnMut() -> f64> {
     let performance = web_sys::window().and_then(|w| w.performance());
@@ -697,6 +791,7 @@ async fn decode(
     report: &mut ImageReport,
     wanted: &Wanted,
     scale: f64,
+    turns: &Turns,
 ) {
     let began = js_sys::Date::now();
     // The skin loading (first among `stored`), whose drawings an earlier
@@ -705,19 +800,26 @@ async fn decode(
     crate::noteskin_cache::take_reused();
     // Component files: their components read, every part drawn as an SVG
     // of its own with the others below (`ddi_noteskin::component`).
-    let mut generated: Vec<(usize, String, String)> = Vec::new();
+    // Each with its text's hash, known for a component file's parts once
+    // they are read (`noteskin_cache::part_documents`).
+    let mut generated: Vec<(usize, String, Rc<str>, Option<String>)> = Vec::new();
     for (i, path) in sizes.take_asked_components() {
+        turns.turn().await;
         let Some(skin) = stored.get(i) else {
             continue;
         };
         let text = match skin_blob(db, skin, &path).await {
-            Some(blob) => svg_text(&blob).await.map(|(text, _)| text),
+            Some(blob) => svg_text(&blob).await.map(|(text, hash, _)| (text, hash)),
             None => Err("not stored".to_string()),
         };
-        let found = text.and_then(|text| {
-            let read = crate::noteskin_cache::part_documents(&path, &text)?;
-            generated.extend(read.documents.into_iter().map(|(p, doc)| (i, p, doc)));
-            Ok(read.components)
+        let found = text.and_then(|(text, hash)| {
+            let read = crate::noteskin_cache::part_documents(&path, &hash, &text)?;
+            generated.extend(
+                read.documents
+                    .iter()
+                    .map(|(p, doc, hash)| (i, p.clone(), doc.clone(), Some(hash.clone()))),
+            );
+            Ok(read.components.clone())
         });
         if let Err(e) = &found {
             ddi_shell::records::skin_parts_unread(&skin.key(), &path, ddi_session::said::js_error(e).as_str());
@@ -736,6 +838,7 @@ async fn decode(
     }
     let mut svgs = Vec::new();
     for (i, path) in asked {
+        turns.turn().await;
         // A load no longer wanted decodes no more.
         if !wanted() {
             break;
@@ -765,7 +868,7 @@ async fn decode(
         // the components' parts below.
         if let Some((file, _)) = ddi_noteskin::component::split_ramp_path(&path) {
             let text = match skin_blob(db, skin, file).await {
-                Some(blob) => svg_text(&blob).await.map(|(text, _)| text),
+                Some(blob) => svg_text(&blob).await.map(|(text, _, _)| text),
                 None => Err("not stored".to_string()),
             };
             match text.and_then(|t| {
@@ -773,7 +876,7 @@ async fn decode(
             }) {
                 Ok(doc) => {
                     report.images.pop();
-                    generated.push((i, path, doc));
+                    generated.push((i, path, doc.into(), None));
                 }
                 Err(e) => cost.outcome = Outcome::Failed(e),
             }
@@ -793,15 +896,15 @@ async fn decode(
             // Checked and its pixels counted now, drawn by the SVG
             // workers with the others (collected below).
             match svg_text(&blob).await {
-                Ok((text, checked)) => {
-                    if cost.hash.is_empty() {
-                        cost.hash = ddi_noteskin::report::hash(text.as_bytes());
-                    }
+                Ok((text, hash, checked)) => {
                     let size = checked.size;
                     cost.own = size;
                     let at = checked.raster_size(scale);
                     *pixels += u64::from(at.0) * u64::from(at.1);
-                    let drawing = drawing(&owner, &text, at);
+                    let drawing = drawing(&owner, &hash, &text, at);
+                    if cost.hash.is_empty() {
+                        cost.hash = hash;
+                    }
                     svgs.push((i, path, text, size, at, drawing, at_report));
                 }
                 Err(e) => {
@@ -833,17 +936,22 @@ async fn decode(
     }
     // The components' parts, checked and counted as SVG files are; a part
     // of a document drawn already not drawn again.
+    // Round VF: a part's check kept for the session by its text's hash,
+    // and the same documents known by their hashes (the texts hashed
+    // once, not again for each map and drawing).
     let mut copies = Vec::new();
-    for (i, path, text) in generated {
+    for (i, path, text, hash) in generated {
+        turns.turn().await;
         let Some(skin) = stored.get(i) else {
             continue;
         };
         if bitmaps.contains_key(&(i, path.clone())) || documents.is_copy(i, &path) {
             continue;
         }
-        let first = documents.first_of(i, &path, &text);
+        let hash = hash.unwrap_or_else(|| ddi_noteskin::report::hash(text.as_bytes()));
+        let first = documents.first_of(i, &path, &hash);
         report.images.push(ImageCost {
-            hash: ddi_noteskin::report::hash(text.as_bytes()),
+            hash: hash.clone(),
             svg: true,
             ..ImageCost::left_out(&skin.name, &path)
         });
@@ -855,12 +963,12 @@ async fn decode(
         if *pixels >= MAX_PIXELS {
             continue;
         }
-        match ddi_noteskin::svg::check_svg(&text) {
+        match crate::noteskin_cache::checked(&hash, &text) {
             Ok(checked) => {
                 report.images[at_report].own = checked.size;
                 let at = checked.raster_size(scale);
                 *pixels += u64::from(at.0) * u64::from(at.1);
-                let drawing = drawing(&owner, &text, at);
+                let drawing = drawing(&owner, &hash, &text, at);
                 svgs.push((i, path, text, checked.size, at, drawing, at_report));
             }
             Err(e) => report.images[at_report].outcome = Outcome::Failed(e),
@@ -870,6 +978,7 @@ async fn decode(
     let mut by_browser = 0;
     let mut svgs = svgs.into_iter();
     while let Some((i, path, text, size, at, drawing, at_report)) = svgs.next() {
+        turns.turn().await;
         if !wanted() {
             // Given up: the drawings already asked for are let go as they
             // come, their bitmaps closed.
@@ -997,13 +1106,14 @@ struct Drawing {
     keep: Option<ddi_noteskin::recent::ImageKey>,
 }
 
-/// The drawing of document `text` of skin `owner` at `at` pixels.
-fn drawing(owner: &str, text: &str, at: (u32, u32)) -> Option<Drawing> {
+/// The drawing of document `text` (whose [`ddi_noteskin::report::hash`]
+/// is `hash`) of skin `owner` at `at` pixels.
+fn drawing(owner: &str, hash: &str, text: &str, at: (u32, u32)) -> Option<Drawing> {
     if browser_svg() {
         return None;
     }
     let key = ddi_noteskin::recent::ImageKey {
-        hash: ddi_noteskin::report::hash(text.as_bytes()),
+        hash: hash.to_string(),
         at,
     };
     if let Some(promise) = crate::noteskin_cache::reuse(owner, &key) {
@@ -1074,8 +1184,9 @@ async fn skin_blob(db: Option<&Db>, skin: &StoredSkin, path: &str) -> Option<Blo
     }
 }
 
-/// An SVG image's text, checked.
-async fn svg_text(blob: &Blob) -> Result<(String, ddi_noteskin::svg::Checked), String> {
+/// An SVG image's text, its hash ([`ddi_noteskin::report::hash`]) and how
+/// it checked.
+async fn svg_text(blob: &Blob) -> Result<(Rc<str>, String, ddi_noteskin::svg::Checked), String> {
     if blob.size() > ddi_noteskin::svg::MAX_SVG as f64 {
         return Err("the SVG is too large".into());
     }
@@ -1084,8 +1195,11 @@ async fn svg_text(blob: &Blob) -> Result<(String, ddi_noteskin::svg::Checked), S
         .map_err(|_| "the SVG could not be read")?
         .as_string()
         .ok_or("the SVG could not be read")?;
-    let checked = ddi_noteskin::svg::check_svg(&text)?;
-    Ok((text, checked))
+    // Checked once a session by its text (round VF: every variant of a
+    // skin Settings readies reads the same files).
+    let hash = ddi_noteskin::report::hash(text.as_bytes());
+    let checked = crate::noteskin_cache::checked(&hash, &text)?;
+    Ok((text.into(), hash, checked))
 }
 
 /// A bundled skin's file `path`, from its folder `dir` under `noteskins/`.
@@ -1379,6 +1493,8 @@ struct LoadWith {
     /// Arrows a page draws at its own size, device pixels: the skin's
     /// SVGs drawn sharp for those too ([`svg_scale`]).
     arrows: Option<f64>,
+    /// Its turns ([`Turns`]).
+    turns: Turns,
 }
 
 /// Readies skin `key` for `layout`, as [`prepare_first`], given up
@@ -1397,6 +1513,21 @@ pub(crate) async fn prepare_while(
 ) -> Option<Prepared> {
     let with = LoadWith {
         arrows,
+        ..LoadWith::default()
+    };
+    load(key, layout, env, wanted, with).await
+}
+
+/// [`prepare_while`] in `turns` (Settings' stills, [`Turns`]).
+pub(crate) async fn prepare_in_turns(
+    key: &str,
+    layout: &Layout,
+    env: Env,
+    wanted: Wanted,
+    turns: Turns,
+) -> Option<Prepared> {
+    let with = LoadWith {
+        turns,
         ..LoadWith::default()
     };
     load(key, layout, env, wanted, with).await
@@ -1453,7 +1584,11 @@ async fn prepare_until(
     done: &Rc<Cell<bool>>,
     with: LoadWith,
 ) -> Option<Prepared> {
-    let LoadWith { among, arrows } = with;
+    let LoadWith {
+        among,
+        arrows,
+        turns,
+    } = with;
     let scale = svg_scale(arrows);
     let clock = || load_clock(wanted.clone(), done.clone());
     // A bundled skin plays without storage.
@@ -1510,6 +1645,7 @@ async fn prepare_until(
     if !wanted() {
         return None;
     }
+    turns.turn().await;
     let stored = stored;
     let folders = folders;
     let chosen = &stored[chosen];
@@ -1520,6 +1656,7 @@ async fn prepare_until(
             return None;
         }
     };
+    turns.turn().await;
     if let Some(why) = &chosen.lua_broken {
         ddi_shell::records::skin_lua_off(key, why);
     }
@@ -1558,6 +1695,7 @@ async fn prepare_until(
             Err(e) => lua_error = Some(e),
         }
     }
+    turns.turn().await;
     if NoteskinPlay::native_fallback(with_lua, lua_error.as_ref()) {
         NoteskinPlay::new(&skin, layout, &sizes, true)?;
     }
@@ -1584,11 +1722,13 @@ async fn prepare_until(
         &mut report,
         wanted,
         scale,
+        &turns,
     )
     .await;
     if !wanted() {
         return give_up(&bitmaps);
     }
+    turns.turn().await;
     let mut play = None;
     if with_lua && lua_error.is_none() {
         match NoteskinPlay::load_lua(
@@ -1622,6 +1762,7 @@ async fn prepare_until(
                     &mut report,
                     wanted,
                     scale,
+                    &turns,
                 )
                 .await;
             }
@@ -1646,6 +1787,7 @@ async fn prepare_until(
         }
         return None;
     };
+    turns.turn().await;
     let (mut images, same) = play.take_images(&mut bitmaps, &documents.same);
     // An image of the same pixels as an earlier one (the SVG workers'
     // hashes, by the part each image is) is closed, its texture given

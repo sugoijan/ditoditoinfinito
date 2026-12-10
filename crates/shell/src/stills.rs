@@ -198,6 +198,12 @@ impl AheadShare {
         }
     }
 
+    /// Work outside the frames' steps (a skin's load in turns of its
+    /// own): taken from the credit as it is.
+    fn charge_outside(&mut self, seconds: f64) {
+        self.credit -= seconds;
+    }
+
     /// Drawing ahead shut: no credit kept for later (a debt stays).
     fn close(&mut self) {
         self.credit = self.credit.min(0.0);
@@ -2301,6 +2307,19 @@ impl<L: SkinLoad> Stills<L> {
         self.share.frame_took(work);
     }
 
+    /// Work its skins' loads did outside the frames, in seconds (round
+    /// VF; the web's, which reads and builds a skin in turns of its own
+    /// between the frames): charged to drawing ahead's share where the
+    /// stills being drawn are drawn ahead (none a screen asked for
+    /// waits), as a step's would be, so that a skin readied for drawing
+    /// ahead takes no more than the share, its turns seen.
+    pub fn charge_outside(&mut self, seconds: f64) {
+        let ahead = !self.queue.shown_pending() && self.queue.jobs.iter().any(|j| j.ahead);
+        if seconds > 0.0 && ahead {
+            self.share.charge_outside(seconds);
+        }
+    }
+
     /// The pictures' emotes' frame (round EM): what came back taken in;
     /// where what they show changed, the last stills asked for again
     /// (those with a chat drawn again by their new key, once, the old
@@ -3573,6 +3592,31 @@ mod tests {
         s.frame_took(0.030);
         s.frame_took(0.030);
         assert_eq!(credit, s.share.credit);
+    }
+
+    /// Round VF: the web reads and builds a skin for drawing ahead in
+    /// turns of its own between the frames; their time is charged to the
+    /// share where the stills being drawn are drawn ahead, and not where
+    /// a screen asked for one.
+    #[test]
+    fn a_skins_turns_outside_the_frames_are_charged_to_drawing_ahead() {
+        let mut s: Stills<Never> = Stills::default();
+        s.share.earn(None);
+        // Nothing to draw: nothing charged.
+        s.charge_outside(0.180);
+        assert_eq!(s.share.credit, AHEAD_SHARE);
+        // A still drawn ahead taken to draw (`Stills::take_ahead`).
+        let mut ahead = jobs_of(&pictures("chooser-still/row", 1, 0)).remove(0);
+        ahead.ahead = true;
+        s.queue.jobs.push_back(ahead.clone());
+        s.charge_outside(0.180);
+        assert!((s.share.credit - (AHEAD_SHARE - 0.180)).abs() < 1e-12, "{}", s.share.credit);
+        assert!(!s.share.may_spend());
+        // A still a screen asked for, waiting: its skin's turns are its own.
+        let credit = s.share.credit;
+        s.queue.jobs.push_front(Job { ahead: false, ..ahead });
+        s.charge_outside(0.180);
+        assert_eq!(s.share.credit, credit);
     }
 
     /// What [`Stills::tidy`] needs: a load never in.

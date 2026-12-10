@@ -6,7 +6,8 @@
 //! Outlives the pages: kept for the session, so a chooser opened again
 //! shows its tiles at once.
 
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
+use std::rc::Rc;
 
 use ddi_shell::stills::Stills;
 use ddi_ui::screens::chooser::StillsInbox;
@@ -17,6 +18,10 @@ use crate::web::gfx::Gfx;
 thread_local! {
     /// The stills and the device they were drawn on.
     static SLOT: RefCell<Option<(u64, Stills<Load>)>> = const { RefCell::new(None) };
+    /// The time their skins' loads took in turns of their own, between
+    /// the frames, ms, until the next frame charges it (round VF,
+    /// [`crate::noteskins::Turns`]).
+    static SPENT: Rc<Cell<f64>> = Rc::default();
 }
 
 /// The stills on `gfx`'s device: made again where they were on another.
@@ -81,6 +86,9 @@ fn register(gfx: &Gfx, drawn: Vec<(String, Option<wgpu::Texture>)>) {
 /// drawn into `encoder`, and the live tiles.
 pub(crate) fn frame(gfx: &Gfx, encoder: &mut wgpu::CommandEncoder, inbox: &mut StillsInbox, scale: f32) {
     let drawn = with(gfx, |s| {
+        // What their skins' loads took since the last frame, outside it.
+        let spent = SPENT.with(|t| t.replace(0.0));
+        s.charge_outside(spent / 1000.0);
         s.frame_held(
             inbox,
             scale,
@@ -88,7 +96,11 @@ pub(crate) fn frame(gfx: &Gfx, encoder: &mut wgpu::CommandEncoder, inbox: &mut S
             &gfx.queue,
             encoder,
             gfx.float_format(),
-            |key, layout, env| Load::start(key, layout, env, || {}),
+            // In turns, their time charged (round VF).
+            |key, layout, env| {
+                let turns = crate::noteskins::Turns::of(SPENT.with(Rc::clone));
+                Load::start_in_turns(key, layout, env, turns)
+            },
             // Its textures put on a few a frame (round PX-C), each image
             // closed once the frame that copied it is submitted.
             |prepared| {

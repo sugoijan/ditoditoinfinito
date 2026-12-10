@@ -63,18 +63,45 @@ impl Load {
         env: ddi_noteskin::lua::Env,
         done: impl FnOnce() + 'static,
     ) -> Load {
+        Load::start_with(key, layout, env, None, done)
+    }
+
+    /// [`Load::start`] in `turns` (Settings' stills, round VF:
+    /// `crate::noteskins::Turns`).
+    pub(crate) fn start_in_turns(
+        key: &str,
+        layout: &ddi_chart::Layout,
+        env: ddi_noteskin::lua::Env,
+        turns: crate::noteskins::Turns,
+    ) -> Load {
+        Load::start_with(key, layout, env, Some(turns), || {})
+    }
+
+    fn start_with(
+        key: &str,
+        layout: &ddi_chart::Layout,
+        env: ddi_noteskin::lua::Env,
+        turns: Option<crate::noteskins::Turns>,
+        done: impl FnOnce() + 'static,
+    ) -> Load {
         let load = Load {
             cell: Rc::default(),
             cancelled: Rc::default(),
         };
         let (cell, cancelled) = (load.cell.clone(), load.cancelled.clone());
         let (key, layout) = (key.to_string(), layout.clone());
-        wasm_bindgen_futures::spawn_local(async move {
+        let timed = turns.clone();
+        let task = async move {
             let wanted: crate::noteskins::Wanted = {
                 let cancelled = cancelled.clone();
                 Rc::new(move || !cancelled.get())
             };
-            let prepared = crate::noteskins::prepare_while(&key, &layout, env, wanted, None).await;
+            let prepared = match turns {
+                Some(turns) => {
+                    crate::noteskins::prepare_in_turns(&key, &layout, env, wanted, turns).await
+                }
+                None => crate::noteskins::prepare_while(&key, &layout, env, wanted, None).await,
+            };
             if cancelled.get() {
                 if let Some(p) = prepared {
                     p.close();
@@ -83,7 +110,12 @@ impl Load {
             }
             *cell.borrow_mut() = Some(prepared);
             done();
-        });
+        };
+        // Its turns timed, every one of them (`crate::noteskins::Timed`).
+        match timed {
+            Some(turns) => wasm_bindgen_futures::spawn_local(turns.timed(task)),
+            None => wasm_bindgen_futures::spawn_local(task),
+        }
         load
     }
 

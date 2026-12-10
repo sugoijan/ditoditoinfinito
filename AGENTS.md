@@ -1475,7 +1475,10 @@ Rust and the browser are implementation details, not advertised features.
   kind where the clock is coarse, its skin's textures a quarter of the
   budget a frame there, and on the web each frame's whole work past
   the others' charged too, `Stills::frame_took`), one skin readied at
-  a time, only
+  a time (on the web read and built in turns of 8 ms between the
+  frames, their time charged too, round VF: `noteskins::Turns`,
+  `Stills::charge_outside`; its SVG parts checked once a session,
+  `noteskin_cache::checked`), only
   where `Ui::ahead` is `Open` (round PA2, the maintainer's decision of
   2026-12-10: one rule, no list of screens: every screen that waits on
   the player, `Screen::waiting`, its dialogs too, revealed and at rest,

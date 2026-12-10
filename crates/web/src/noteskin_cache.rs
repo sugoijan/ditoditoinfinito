@@ -9,7 +9,10 @@
 use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
 
-use ddi_noteskin::component::PartDocuments;
+use std::rc::Rc;
+
+use ddi_noteskin::component::SvgComponent;
+use ddi_noteskin::svg::Checked;
 use ddi_noteskin::recent::{ImageKey, RECENT_SECONDS, RecentImages};
 use gloo::timers::callback::Timeout;
 use js_sys::{Object, Promise, Reflect};
@@ -21,6 +24,18 @@ const LOAD_WAIT_MS: u32 = 15_000;
 
 /// The most component files' parts kept.
 const MAX_PARTS: usize = 64;
+
+/// The most SVG documents' checks kept ([`checked`]): Infinito's parts
+/// and files are about 600.
+const MAX_CHECKS: usize = 4096;
+
+/// A component file's parts, read once ([`part_documents`]): its
+/// components, and each part's path, document and the document's hash
+/// ([`ddi_noteskin::report::hash`]).
+pub(crate) struct Parts {
+    pub(crate) components: Vec<SvgComponent>,
+    pub(crate) documents: Vec<(String, Rc<str>, String)>,
+}
 
 /// A drawing kept: its bitmap (its own copy, the loads' bitmaps closed
 /// after their upload) and the worker's hash of its pixels.
@@ -34,7 +49,11 @@ thread_local! {
     /// The trim waiting, if any.
     static TRIM: RefCell<Option<Timeout>> = const { RefCell::new(None) };
     /// Component files' parts, by path and text hash.
-    static PARTS: RefCell<HashMap<(String, String), PartDocuments>> = RefCell::default();
+    static PARTS: RefCell<HashMap<(String, String), Rc<Parts>>> = RefCell::default();
+    /// SVG documents' checks, by their text's hash (round VF: each
+    /// variant of a skin Settings readies, its parameters', its layout's,
+    /// reads the same documents).
+    static CHECKS: RefCell<HashMap<String, Result<Checked, String>>> = RefCell::default();
     /// The skins being loaded: how many loads of each, and the waiters'
     /// `resolve` functions.
     static LOADING: RefCell<HashMap<String, (u32, Vec<js_sys::Function>)>> = RefCell::default();
@@ -130,19 +149,29 @@ fn trim_later() {
 pub(crate) fn forget() {
     close(DRAWN.with_borrow_mut(RecentImages::clear));
     PARTS.with_borrow_mut(HashMap::clear);
+    CHECKS.with_borrow_mut(HashMap::clear);
 }
 
 /// `ddi_noteskin::component::part_documents` of the file at `path` whose
-/// text is `text`, read once.
-pub(crate) fn part_documents(path: &str, text: &str) -> Result<PartDocuments, String> {
-    let key = (
-        path.to_string(),
-        ddi_noteskin::report::hash(text.as_bytes()),
-    );
+/// text is `text` (its hash `hash`), read once, its parts' documents
+/// hashed once.
+pub(crate) fn part_documents(path: &str, hash: &str, text: &str) -> Result<Rc<Parts>, String> {
+    let key = (path.to_string(), hash.to_string());
     if let Some(parts) = PARTS.with_borrow(|p| p.get(&key).cloned()) {
         return Ok(parts);
     }
-    let parts = ddi_noteskin::component::part_documents(path, text)?;
+    let read = ddi_noteskin::component::part_documents(path, text)?;
+    let parts = Rc::new(Parts {
+        components: read.components,
+        documents: read
+            .documents
+            .into_iter()
+            .map(|(p, doc)| {
+                let hash = ddi_noteskin::report::hash(doc.as_bytes());
+                (p, Rc::from(doc), hash)
+            })
+            .collect(),
+    });
     PARTS.with_borrow_mut(|p| {
         if p.len() >= MAX_PARTS {
             p.clear();
@@ -150,6 +179,22 @@ pub(crate) fn part_documents(path: &str, text: &str) -> Result<PartDocuments, St
         p.insert(key, parts.clone());
     });
     Ok(parts)
+}
+
+/// `ddi_noteskin::svg::check_svg` of `text`, whose hash is `hash`
+/// ([`ddi_noteskin::report::hash`]), checked once a session.
+pub(crate) fn checked(hash: &str, text: &str) -> Result<Checked, String> {
+    if let Some(c) = CHECKS.with_borrow(|c| c.get(hash).cloned()) {
+        return c;
+    }
+    let c = ddi_noteskin::svg::check_svg(text);
+    CHECKS.with_borrow_mut(|m| {
+        if m.len() >= MAX_CHECKS {
+            m.clear();
+        }
+        m.insert(hash.to_string(), c.clone());
+    });
+    c
 }
 
 /// A load of a skin under way ([`hold`]); dropped, the next may go.

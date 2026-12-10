@@ -2508,6 +2508,15 @@ fn publish_now(h: &Host) {
             set(&took, what, a.into());
         }
         set(&o, "took", took.into());
+        // Their skins' loads' turns between the frames (round VF):
+        // `[turns, over 50 ms, longest ms, all ms]`.
+        let (n, over, most, all) = crate::noteskins::turns_took();
+        let a = js_sys::Array::new();
+        a.push(&f64::from(n).into());
+        a.push(&f64::from(over).into());
+        a.push(&most.round().into());
+        a.push(&all.round().into());
+        set(&o, "skinLoad", a.into());
         set(&ui, "stills", o.into());
     }
     // The skins' textures held on the device, one copy a skin
