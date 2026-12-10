@@ -2361,7 +2361,7 @@ impl Host {
             // The scripts' sounds, at once on the play's sound.
             for sound in v.take_script_sounds() {
                 if let Err(e) = play.session.play_now(&sound) {
-                    play.sounds_failed.get_or_insert_with(|| (0, e.to_string())).0 += 1;
+                    play.sounds_failed.get_or_insert_with(|| e.to_string());
                 }
             }
         }
@@ -2373,8 +2373,8 @@ impl Host {
             return;
         };
         // What this shell saw of the play, in the log (round LP).
-        if let Some((count, error)) = &play.sounds_failed {
-            ddi_log::warn!(target: "ddi::scripts", count, error = %error, "a script's sound was not played");
+        if let Some(error) = &play.sounds_failed {
+            ddi_shell::records::script_sound_failed(&ddi_session::said::other(error));
         }
         match r.view.as_ref() {
             Some(v) => v.over(&play.session, Some(play.xruns())),

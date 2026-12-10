@@ -83,12 +83,7 @@ impl Fetcher {
             .spawn(move || {
                 let decoded = read(&f.url, f.via == ddi_chat::cache::Via::Proxy)
                     .map_err(|e| {
-                        ddi_log::warn!(
-                            target: "ddi::chat",
-                            via = ?f.via,
-                            error = %crate::logging::without_addresses(&e.to_string()),
-                            "an emote was not fetched"
-                        );
+                        ddi_shell::records::emote_unfetched(f.via, &crate::logging::without_addresses(&e.to_string()));
                     })
                     .ok()
                     .and_then(|bytes| decode(&bytes));

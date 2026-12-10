@@ -474,6 +474,27 @@ the census fails a `Said::decided` anywhere else. `Said::ours` takes the
 game's own fixed words (`"built-in"`, `"nothing found"`) and anyone may.
 Nothing a record said changed with it.
 
+**Written once.** A record both shells write is written by one function
+both call: a skin's, a song's scripts', a chat's emotes', the choosers'
+music's in `ddi_shell::records`, the play history's beside the play's in
+`ddi_shell::play_log`, a room's in `ddi_ui::state::room::records` (a
+refused stage outcome or forfeit and a lost prompt said by
+`ddi_session::battle`'s one report). What a shell alone knows comes in
+said (its error by its own `said` function). Where the two copies had
+drifted apart, the one record takes the level these rules give and the
+fields of the copy that said less: a play not kept and the history not
+read are `error` on the web too (data lost, the player sees it); a
+script's sound not played no longer says desktop's count; desktop's
+errors for those, the choosers' music and a stage's song not prepared
+are said by `ddi_session::said` (`other`, `without_addresses`) as the
+web's are by `js_error`. Left as two on purpose: a controller's
+connection (desktop says what its reader knows of a pad, the web the
+browser's id), a movie's fall back to software (desktop names the
+movie of several and its OS decoder, the web the browser), the room
+songs deleted (desktop's one cache folder, the web's rooms counted in
+its store) and `wgpu` (each shell's graphics target, `ddi::gpu` and
+`ddi::screen`). The census reads `ddi_shell::records` with the shells.
+
 ### The targets
 
 | Target | Area |

@@ -483,10 +483,11 @@ pub struct Play {
     /// The start prompt's play options it ran with, over the stored
     /// settings (`ddi_ui::screens::prompt_options`): kept with it.
     pub overrides: ddi_ui::screens::prompt_options::PlayOverrides,
-    /// The scripts' sounds that did not play and why the first did not
-    /// (said once, at the play's end, with their count: a script may ask
-    /// for one each beat; round LG3, code review 4).
-    pub sounds_failed: Option<(usize, String)>,
+    /// Why the first of the scripts' sounds that did not play did not
+    /// (said once, at the play's end: a script may ask for one each beat;
+    /// round LG3, code review 4; its count no longer said, as the web's
+    /// record never did, round S6C).
+    pub sounds_failed: Option<String>,
 }
 
 /// A seed for the Shuffle turn.
@@ -759,13 +760,13 @@ impl Play {
             match &r {
                 Ok(()) => ddi_shell::play_log::kept(&kept),
                 Err(e) => {
-                    ddi_log::error!(target: "ddi::history", error = %ddi_session::said::other(e), "the play was not kept")
+                    ddi_shell::play_log::not_kept(&ddi_session::said::other(e))
                 }
             }
             *saved.borrow_mut() = Some(r);
         });
         if let Err(e) = r {
-            ddi_log::error!(target: "ddi::history", error = %ddi_session::said::other(&e), "the play was not kept");
+            ddi_shell::play_log::not_kept(&ddi_session::said::other(&e));
             *self.saved.borrow_mut() = Some(Err(e));
         }
     }

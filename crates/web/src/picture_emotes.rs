@@ -78,15 +78,10 @@ impl Io for WebPictureIo {
             let got = crate::chat::read(&read.url).await;
             let bytes = got.as_ref().map_or(0, Vec::len);
             let answer = got.map(|b| String::from_utf8_lossy(&b).into_owned());
-            ddi_log::debug!(
-                target: "ddi::chat",
-                provider = ddi_chat::global::provider_name(read.provider),
-                via = ?read.via,
-                answer = %answer.as_ref().map_or_else(
-                    |e| ddi_session::said::js_error(e).to_string(),
-                    |t| format!("{} bytes", t.len())
-                ),
-                "picture emotes: a global set read"
+            ddi_shell::records::picture_set_read(
+                ddi_chat::global::provider_name(read.provider),
+                read.via,
+                answer.as_ref().map(String::len).map_err(|e| ddi_session::said::js_error(e)),
             );
             back(Back::Set {
                 provider: read.provider,
@@ -103,12 +98,7 @@ impl Io for WebPictureIo {
             let (decoded, bytes) = crate::chat::decode_counted(&fetch.url).await;
             let decoded = decoded
                 .map_err(|e| {
-                    ddi_log::warn!(
-                        target: "ddi::chat",
-                        via = ?fetch.via,
-                        error = %ddi_session::said::js_error(&e.to_string()),
-                        "picture emotes: an emote was not fetched"
-                    );
+                    ddi_shell::records::picture_emote_unfetched(fetch.via, &ddi_session::said::js_error(&e.to_string()));
                 })
                 .ok();
             back(Back::Image { fetch, decoded, bytes });

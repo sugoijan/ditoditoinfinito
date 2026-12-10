@@ -4371,11 +4371,7 @@ fn load(ctx: &Context<GameCanvas>, id: String, chart: usize, settings: Settings)
                     Msg::ScriptsLoaded(match r {
                         Ok(loaded) => loaded.map(Box::new),
                         Err(e) => {
-                            ddi_log::warn!(
-                                target: "ddi::scripts",
-                                why = %ddi_noteskin::said::song_text(&e.to_string()),
-                                "the song's scripts did not load"
-                            );
+                            ddi_shell::records::scripts_unloaded(&e.to_string());
                             None
                         }
                     })

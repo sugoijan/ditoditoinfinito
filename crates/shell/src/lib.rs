@@ -54,6 +54,7 @@ pub mod play_log;
 pub mod play_pointers;
 pub mod play_view;
 pub mod play_volume;
+pub mod records;
 pub mod rivals;
 pub mod scripted;
 pub mod stage;

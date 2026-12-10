@@ -1303,7 +1303,7 @@ impl Songs {
                 if let Some(plays) = &self.plays {
                     plays.remove_play(&id, |r| {
                         if let Err(e) = r {
-                            ddi_log::warn!(target: "ddi::history", error = %ddi_session::said::other(&e), "a play was not removed");
+                            ddi_shell::play_log::not_removed(&ddi_session::said::other(&e));
                         }
                     });
                 }

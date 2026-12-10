@@ -643,16 +643,7 @@ thread_local! {
 /// (a bundled skin's for the session).
 pub(crate) async fn lua_stopped(key: &str, cause: ddi_noteskin::stops::Cause, why: &str) {
     use ddi_noteskin::stops::{Keeping, Verdict};
-    ddi_log::warn!(
-        target: "ddi::skin",
-        skin = %said::skin(key),
-        cause = match cause {
-            ddi_noteskin::stops::Cause::Clock => "clock",
-            ddi_noteskin::stops::Cause::Skin => "skin",
-        },
-        why = %said::skin_text(key, why),
-        "its Lua stopped"
-    );
+    ddi_shell::records::skin_lua_stopped(key, cause, why);
     let key = strike_key(key);
     let key = key.as_str();
     let keeping = if key.starts_with(BUNDLED) {
@@ -729,13 +720,7 @@ async fn decode(
             Ok(read.components)
         });
         if let Err(e) = &found {
-            ddi_log::warn!(
-                target: "ddi::skin",
-                skin = %said::skin(&skin.key()),
-                file = %path,
-                error = %e,
-                "a component's parts were not read"
-            );
+            ddi_shell::records::skin_parts_unread(&said::skin(&skin.key()), &path, &e);
         }
         sizes.components.insert((i, path), found);
     }
@@ -773,12 +758,7 @@ async fn decode(
         let at_report = report.images.len() - 1;
         let cost = &mut report.images[at_report];
         if *pixels >= MAX_PIXELS {
-            ddi_log::warn!(
-                target: "ddi::skin",
-                skin = %said::skin(&skin.key()),
-                file = %path,
-                "left out: its images are too large together"
-            );
+            ddi_shell::records::skin_too_large(&said::skin(&skin.key()), &path);
             continue;
         }
         // A gradient's ramp a material samples: drawn from its file with
@@ -825,13 +805,7 @@ async fn decode(
                     svgs.push((i, path, text, size, at, drawing, at_report));
                 }
                 Err(e) => {
-                    ddi_log::warn!(
-                        target: "ddi::skin",
-                        skin = %said::skin(&skin.key()),
-                        file = %path,
-                        error = %e,
-                        "an image was not read"
-                    );
+                    ddi_shell::records::skin_image_unread(&said::skin(&skin.key()), &path, &e);
                     cost.outcome = Outcome::Failed(e);
                 }
             }
@@ -852,13 +826,7 @@ async fn decode(
                 bitmaps.insert((i, path), bitmap);
             }
             Err(e) => {
-                ddi_log::warn!(
-                    target: "ddi::skin",
-                    skin = %said::skin(&skin.key()),
-                    file = %path,
-                    error = %e,
-                    "an image was not read"
-                );
+                ddi_shell::records::skin_image_unread(&said::skin(&skin.key()), &path, &e);
                 cost.outcome = Outcome::Failed(e);
             }
         }
@@ -970,13 +938,7 @@ async fn decode(
             }
             Err(e) => {
                 let key = stored.get(i).map(StoredSkin::key).unwrap_or_default();
-                ddi_log::warn!(
-                    target: "ddi::skin",
-                    skin = %said::skin(&key),
-                    file = %path,
-                    error = %e,
-                    "an image was not read"
-                );
+                ddi_shell::records::skin_image_unread(&said::skin(&key), &path, &e);
                 cost.outcome = Outcome::Failed(e);
             }
         }
@@ -1002,12 +964,7 @@ async fn decode(
 /// name as it is), and its summary a record (skin `key` as
 /// `ddi_noteskin::said` names it).
 fn publish_report(key: &str, name: &str, report: &ImageReport) {
-    ddi_log::info!(
-        target: "ddi::skin",
-        skin = %said::skin(key),
-        report = %report.summary(),
-        "loaded"
-    );
+    ddi_shell::records::skin_loaded(key, &report.summary());
     let Some(w) = web_sys::window() else {
         return;
     };
@@ -1527,12 +1484,7 @@ async fn prepare_until(
         ) {
             Ok(s) => s,
             Err(e) => {
-                ddi_log::warn!(
-                    target: "ddi::skin",
-                    skin = %said::skin(key),
-                    error = %said::load_error(key, &e),
-                    "not loaded"
-                );
+                ddi_shell::records::skin_not_loaded(key, &e);
                 return None;
             }
         };
@@ -1563,22 +1515,12 @@ async fn prepare_until(
     let skin = match Skin::load(&folders, &chosen.game, &head) {
         Ok(s) => s,
         Err(e) => {
-            ddi_log::warn!(
-                target: "ddi::skin",
-                skin = %said::skin(key),
-                error = %said::load_error(key, &e),
-                "not loaded"
-            );
+            ddi_shell::records::skin_not_loaded(key, &e);
             return None;
         }
     };
     if let Some(why) = &chosen.lua_broken {
-        ddi_log::info!(
-            target: "ddi::skin",
-            skin = %said::skin(key),
-            why = %said::skin_text(key, why),
-            "its Lua is off"
-        );
+        ddi_shell::records::skin_lua_off(key, why);
     }
     let with_lua = chosen.lua_broken.is_none() && skin.runs_lua();
     let env = env.for_skin(&chosen.game, layout);
@@ -1753,12 +1695,7 @@ async fn prepare_until(
         b.close();
     }
     for n in &play.notes {
-        ddi_log::info!(
-            target: "ddi::skin",
-            skin = %said::skin(key),
-            note = %said::skin_text(key, n),
-            "a note on its load"
-        );
+        ddi_shell::records::skin_note(key, n);
     }
     publish_report(key, &chosen.name, &report);
     Some(Prepared {

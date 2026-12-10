@@ -313,12 +313,7 @@ pub(crate) fn fetch(f: &Fetch) -> bool {
         let decoded = match decode(&f.url).await {
             Ok(d) => Some(d),
             Err(e) => {
-                ddi_log::warn!(
-                    target: "ddi::chat",
-                    via = ?f.via,
-                    error = %ddi_session::said::js_error(&e),
-                    "an emote was not fetched"
-                );
+                ddi_shell::records::emote_unfetched(f.via, &ddi_session::said::js_error(&e));
                 None
             }
         };

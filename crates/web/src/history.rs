@@ -299,7 +299,7 @@ fn load(next_wait: u32) {
                 schedule(PASS_STEP_MS);
             }
             Err(e) => {
-                ddi_log::warn!(target: "ddi::history", error = %ddi_session::said::js_error(&e), "the play history was not read");
+                ddi_shell::play_log::history_unread(&ddi_session::said::js_error(&e));
                 LOAD_ERROR.with(|l| *l.borrow_mut() = Some(e));
                 let t = gloo::timers::callback::Timeout::new(next_wait, move || {
                     load((next_wait * 2).min(60_000))
@@ -420,13 +420,13 @@ pub(crate) fn record(
     let kept = id.clone();
     let r = plays().record(id, record, log, results, move |r| {
         if let Err(e) = &r {
-            ddi_log::warn!(target: "ddi::history", error = %ddi_session::said::js_error(e), "the play was not kept");
+            ddi_shell::play_log::not_kept(&ddi_session::said::js_error(e));
         }
         publish();
         done(r.map(|()| kept))
     });
     if let Err(e) = r {
-        ddi_log::warn!(target: "ddi::history", error = %ddi_session::said::js_error(&e), "the play was not kept");
+        ddi_shell::play_log::not_kept(&ddi_session::said::js_error(&e));
     }
     publish();
 }
@@ -565,7 +565,7 @@ pub(crate) fn entry(
 pub(crate) fn remove_play(id: &str) {
     plays().remove_play(id, |r| {
         if let Err(e) = r {
-            ddi_log::warn!(target: "ddi::history", error = %ddi_session::said::js_error(&e), "a play was not removed");
+            ddi_shell::play_log::not_removed(&ddi_session::said::js_error(&e));
         }
         publish();
     });

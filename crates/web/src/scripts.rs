@@ -126,11 +126,7 @@ pub(crate) async fn load(
         return Ok(None);
     };
     for note in scripts.notes() {
-        ddi_log::info!(
-            target: "ddi::scripts",
-            note = %ddi_noteskin::said::song_text(&note.to_string()),
-            "a note on their load"
-        );
+        ddi_shell::records::scripts_note(&note.to_string());
     }
     let mut sounds = Vec::new();
     for f in scripts.sound_files() {
@@ -143,7 +139,7 @@ pub(crate) async fn load(
         };
         match decoded {
             Ok(audio) => sounds.push((f, audio)),
-            Err(kind) => ddi_log::warn!(target: "ddi::scripts", kind, "a sound was not read"),
+            Err(kind) => ddi_shell::records::script_sound_unread(kind),
         }
     }
     let mut movies = Vec::new();

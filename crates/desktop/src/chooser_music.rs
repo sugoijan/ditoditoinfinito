@@ -33,7 +33,7 @@ impl<M: Send + 'static, T: Clone> MadeOnce<M, T> {
             let made = crate::os::thread(name, move || {
                 let made = make();
                 if let Err(e) = &made {
-                    ddi_log::warn!(target: "ddi::chooser_music", what, error = %e, "not made");
+                    ddi_shell::records::chooser_music_unmade(what, &ddi_session::said::other(e));
                 }
                 made.ok()
             });

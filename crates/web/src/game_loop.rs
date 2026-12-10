@@ -412,11 +412,7 @@ impl GameLoop {
                 // Said once a play: a script may ask for it often.
                 Err(e) => {
                     if self.sounds_failed == 0 {
-                        ddi_log::warn!(
-                            target: "ddi::scripts",
-                            error = %ddi_session::said::js_error(&e),
-                            "a script's sound was not played"
-                        );
+                        ddi_shell::records::script_sound_failed(&ddi_session::said::js_error(&e));
                     }
                     self.sounds_failed += 1;
                 }

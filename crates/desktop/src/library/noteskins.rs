@@ -153,18 +153,8 @@ pub fn lua_stopped(
     cause: ddi_noteskin::stops::Cause,
     why: &str,
 ) -> ddi_noteskin::stops::Verdict {
-    use ddi_noteskin::stops::{Cause, Keeping, Verdict};
-    let by = match cause {
-        Cause::Clock => "clock",
-        Cause::Skin => "skin",
-    };
-    ddi_log::warn!(
-        target: "ddi::skin",
-        skin = %ddi_noteskin::said::skin(strike),
-        cause = by,
-        why = %ddi_noteskin::said::skin_text(strike, why),
-        "its Lua stopped"
-    );
+    use ddi_noteskin::stops::{Keeping, Verdict};
+    ddi_shell::records::skin_lua_stopped(strike, cause, why);
     let Ok(mut s) = STOPS.lock() else {
         return Verdict::NotHeld;
     };

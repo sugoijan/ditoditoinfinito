@@ -242,7 +242,7 @@ pub fn poll() -> bool {
         // kept meanwhile joins it once read. A play's Start does not
         // wait for that read ([`reading`]).
         Err(e) => {
-            ddi_log::error!(target: "ddi::history", error = %e, "the play history was not read");
+            ddi_shell::play_log::history_unread(&ddi_session::said::other(&e));
             plays.failed_to_read();
             read_on_thread(&plays, store, next_wait(wait));
         }

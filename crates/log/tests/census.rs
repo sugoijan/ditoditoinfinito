@@ -1,6 +1,7 @@
 //! What the shells' records say, counted (round S6C,
 //! `docs/plans/logging.md`, "Who may say what"): every `ddi_log::` call
-//! under `crates/desktop/src` and `crates/web/src` read as text, and each
+//! under `crates/desktop/src` and `crates/web/src` (and the records both
+//! wrote, moved to `crates/shell/src/records.rs`) read as text, and each
 //! value it writes by `%`, `?` or `{}` (a `Display` or `Debug` of
 //! something) found to be either a `said` function's result, which is the
 //! one place that decides what a record may carry of a thing, or one this
@@ -35,6 +36,9 @@ enum Why {
     Text,
     /// A test's own record, with a path on purpose.
     Test,
+    /// A `Said` by its parameter's type (a function of
+    /// `crates/shell/src/records.rs` taking `&Said`): said, counted so.
+    Typed,
 }
 
 use Why::*;
@@ -49,17 +53,9 @@ const REVIEWED: &[(&str, &str, Why)] = &[
     ("desktop/src/audio/mod.rs", "host = %info.host", Device),
     ("desktop/src/audio/mod.rs", "latency = %latency", Number),
     ("desktop/src/cache/mod.rs", "error = %e.kind()", Kind),
-    ("desktop/src/chat.rs", "via = ?f.via", Kind),
-    ("desktop/src/chat/picture.rs", "via = ?read.via", Kind),
-    ("desktop/src/chat/picture.rs", "via = ?fetch.via", Kind),
     ("desktop/src/chat/picture.rs", "file = %s.file", Text),
     ("desktop/src/chat/picture.rs", "why = %s.why", Text),
     ("desktop/src/chat/picture.rs", "error = %e", Text),
-    (
-        "desktop/src/chat/picture.rs",
-        "answer = %answer.as_ref().map_or_else( |e| crate::logging::without_addresses(e).to_string(), |t| format!(\"{} bytes\", t.len()) )",
-        Kind,
-    ),
     ("desktop/src/chooser_music.rs", "song = %id", Text),
     ("desktop/src/chooser_music.rs", "error = %e", Text),
     ("desktop/src/editor.rs", "error = %e", Text),
@@ -75,13 +71,9 @@ const REVIEWED: &[(&str, &str, Why)] = &[
     ("desktop/src/options.rs", "error = %e", Text),
     ("desktop/src/pads.rs", "ids = %ids", Device),
     ("desktop/src/pads.rs", "error = %e", Device),
-    ("desktop/src/play/host.rs", "error = %error", Text),
-    ("desktop/src/play/skins.rs", "error = %e", Text),
     ("desktop/src/play/skins.rs", "file = %path", Text),
     ("desktop/src/play/skins.rs", "skin = %said", Kind),
     ("desktop/src/play/skins.rs", "why = %why", Text),
-    ("desktop/src/play/skins.rs", "skin = %self.said[*i]", Kind),
-    ("desktop/src/play/skins.rs", "report = %r.report.summary()", Number),
     ("desktop/src/ratings.rs", "error = %e", Device),
     ("desktop/src/room.rs", "error = %e", Text),
     ("desktop/src/room.rs", "song = %song", Number),
@@ -120,31 +112,29 @@ const REVIEWED: &[(&str, &str, Why)] = &[
     ("desktop/src/video.rs", "sandbox = %sandbox", Device),
     ("desktop/src/video.rs", "cause = %cause", Device),
     ("desktop/src/video/metal.rs", "error = %e", Device),
-    ("web/src/chat.rs", "via = ?f.via", Kind),
     ("web/src/chooser_music.rs", "song = %entry.id", Text),
     ("web/src/components/game_canvas.rs", "filled = ?filled", Kind),
     ("web/src/logging.rs", "unread = %unread.join(\",\")", Kind),
     ("web/src/movies.rs", "{} line", Device),
     ("web/src/movies.rs", "picture = ?p", Number),
-    ("web/src/noteskins.rs", "report = %report.summary()", Number),
     ("web/src/noteskins.rs", "error = %e", Text),
     ("web/src/noteskins.rs", "file = %path", Text),
-    ("web/src/picture_emotes.rs", "via = ?fetch.via", Kind),
-    ("web/src/picture_emotes.rs", "via = ?read.via", Kind),
-    (
-        "web/src/picture_emotes.rs",
-        "answer = %answer.as_ref().map_or_else( |e| ddi_session::said::js_error(e).to_string(), |t| format!(\"{} bytes\", t.len()) )",
-        Kind,
-    ),
-    ("web/src/room.rs", "error = %error", Kind),
-    ("web/src/room.rs", "song = %song", Number),
-    ("web/src/room.rs", "stage = %job.stage", Number),
     ("web/src/web/audio.rs", "error = %e", Kind),
     ("web/src/web/gamepad.rs", "id = %id", Device),
     ("web/src/web/gfx.rs", "detail = %detail", Device),
     ("web/src/web/gfx.rs", "error = %err", Device),
     ("web/src/web/screen.rs", "error = %e", Device),
     ("web/src/web/screen.rs", "error = %error", Device),
+    ("shell/src/records.rs", "report = %report", Number),
+    ("shell/src/records.rs", "skin = %skin", Typed),
+    ("shell/src/records.rs", "file = %file", Text),
+    ("shell/src/records.rs", "error = %error", Typed),
+    ("shell/src/records.rs", "via = ?via", Kind),
+    (
+        "shell/src/records.rs",
+        "answer = %match answer { Ok(bytes) => format!(\"{bytes} bytes\"), Err(e) => e.to_string(), }",
+        Typed,
+    ),
 ];
 
 /// The calls that are a `said` function: a function of a module named
@@ -308,6 +298,9 @@ fn census() -> Vec<(String, usize, String)> {
     for shell in ["desktop/src", "web/src"] {
         rust_files(&crates.join(shell), &mut files);
     }
+    // The records both shells wrote, moved to one place (round S6C):
+    // their values counted as where they were.
+    files.push(crates.join("shell/src/records.rs"));
     let mut out = Vec::new();
     for f in files {
         let s = std::fs::read_to_string(&f).expect("a source file");
@@ -348,6 +341,13 @@ fn every_value_the_shells_records_write_is_said_or_read() {
             continue;
         }
         match REVIEWED.iter().position(|(f, v, _)| f == file && v == value) {
+            Some(i) if REVIEWED[i].2 == Typed => {
+                used[i] = true;
+                said += 1;
+                if print {
+                    println!("said\t{file}:{line}\t{value}");
+                }
+            }
             Some(i) => {
                 used[i] = true;
                 *counts.entry(REVIEWED[i].2).or_default() += 1;

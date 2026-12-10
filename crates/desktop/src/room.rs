@@ -284,20 +284,7 @@ pub fn upload_with(tx: &NewsTx, job: UploadJob) {
             };
             let result = crate::share::upload_room(&song, &grant, &mut progress);
             if let Err(e) = &result {
-                match entry {
-                    Some(song) => ddi_log::warn!(
-                        target: "ddi::room",
-                        song = %song,
-                        error = %crate::logging::share_said(e),
-                        "the room's song was not shared"
-                    ),
-                    None => ddi_log::warn!(
-                        target: "ddi::room",
-                        stage = %stage,
-                        error = %crate::logging::share_said(e),
-                        "the stage's song was not shared"
-                    ),
-                }
+                ddi_ui::state::room::records::upload_failed(entry, stage, &ddi_session::said::share_error(e));
             }
             let _ = tx.send(match entry {
                 Some(song) => ShellNews::SongUploaded { song, result },
@@ -366,12 +353,7 @@ pub fn prepare_online_with(
                     ddi_ui::state::room::limits::load_problem_of(&e)
                 })?;
                 let prepared = prepare_stage(&job, &song, &mut |e| {
-                    ddi_log::warn!(
-                        target: "ddi::room",
-                        song = %ddi_ui::said::song(&job.song),
-                        error = %e,
-                        "the stage's song was not prepared"
-                    )
+                    ddi_ui::state::room::records::song_unprepared(&job.song, &ddi_session::said::without_addresses(e))
                 })?;
                 if let Some(check) = &check {
                     check(&job, song, prepared.index)?;
@@ -884,12 +866,7 @@ fn check_song(id: &str) -> Result<(), ddi_ui::state::room::limits::Limit> {
 fn prepare_library(room: &SharedRoom, job: &LoadJob, library: bool, check: Option<&SongCheck>) {
     let result = match crate::play::load::read_chart(&job.song) {
         Ok(song) => prepare_stage(job, &song, &mut |e| {
-            ddi_log::warn!(
-                target: "ddi::room",
-                song = %ddi_ui::said::song(&job.song),
-                error = %e,
-                "the stage's song was not prepared"
-            )
+            ddi_ui::state::room::records::song_unprepared(&job.song, &ddi_session::said::without_addresses(e))
         })
         .and_then(|prepared| {
             if let Some(check) = check {

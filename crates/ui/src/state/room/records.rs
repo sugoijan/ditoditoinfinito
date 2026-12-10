@@ -149,6 +149,43 @@ pub fn prompt_lost(stage: u16, error: &str) {
     ddi_log::warn!(target: "ddi::room", stage, error = %error, "the stage's prompt was left");
 }
 
+/// A song this device was uploading for the room not shared: a song of
+/// the room's list (`entry`), else stage `stage`'s; `error` as the
+/// shell's `said` gives a share's (`ddi_session::said::share_error`).
+/// Both shells' one record (round S6C).
+pub fn upload_failed(
+    entry: Option<ddi_room::RoomSongId>,
+    stage: ddi_room::StageId,
+    error: &crate::said::Said,
+) {
+    match entry {
+        Some(song) => ddi_log::warn!(
+            target: "ddi::room",
+            song = %song,
+            error = %error,
+            "the room's song was not shared"
+        ),
+        None => ddi_log::warn!(
+            target: "ddi::room",
+            stage = %stage,
+            error = %error,
+            "the stage's song was not shared"
+        ),
+    }
+}
+
+/// The stage's song (`song`, its library id or the room's share's
+/// song, said by [`crate::said::song`]) not prepared: `error` as the
+/// shell's `said` gives it. Both shells' one record (round S6C).
+pub fn song_unprepared(song: &str, error: &crate::said::Said) {
+    ddi_log::warn!(
+        target: "ddi::room",
+        song = %crate::said::song(song),
+        error = %error,
+        "the stage's song was not prepared"
+    );
+}
+
 /// A command the room refused after it was sent (an online room's answer
 /// come later).
 pub fn rejected(r: &ddi_room::Rejection) {

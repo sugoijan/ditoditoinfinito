@@ -188,11 +188,7 @@ impl ScriptLoad {
                     match loaded {
                         Ok(Some(scripts)) => {
                             for note in scripts.notes() {
-                                ddi_log::info!(
-            target: "ddi::scripts",
-            note = %ddi_noteskin::said::song_text(&note.to_string()),
-            "a note on their load"
-        );
+                                ddi_shell::records::scripts_note(&note.to_string());
                             }
                             let sounds = scripts.sound_files();
                             let movies: Vec<String> =
@@ -208,11 +204,7 @@ impl ScriptLoad {
                         }
                         Ok(None) => return Some(None),
                         Err(why) => {
-                            ddi_log::warn!(
-                                target: "ddi::scripts",
-                                why = %ddi_noteskin::said::song_text(&why.to_string()),
-                                "the song's scripts did not load"
-                            );
+                            ddi_shell::records::scripts_unloaded(&why.to_string());
                             return Some(None);
                         }
                     }
@@ -340,7 +332,7 @@ impl ScriptLoad {
                             out.sounds.insert(f, sound);
                         }
                         Err(kind) => {
-                            ddi_log::warn!(target: "ddi::scripts", kind, "a sound was not read")
+                            ddi_shell::records::script_sound_unread(kind)
                         }
                     }
                 }

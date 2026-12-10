@@ -33,12 +33,7 @@ fn made_once<T: Clone + 'static, F: Future<Output = Result<T, String>> + 'static
             wasm_bindgen_futures::spawn_local(async move {
                 let made = make().await;
                 if let Err(e) = &made {
-                    ddi_log::warn!(
-                        target: "ddi::chooser_music",
-                        what,
-                        error = %ddi_session::said::js_error(e),
-                        "not made"
-                    );
+                    ddi_shell::records::chooser_music_unmade(what, &ddi_session::said::js_error(e));
                 }
                 state.with(|s| *s.borrow_mut() = MadeOnce::Made(made.ok()));
             });

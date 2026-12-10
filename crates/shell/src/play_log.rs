@@ -334,6 +334,23 @@ pub fn kept(play: &str) {
     ddi_log::info!(target: "ddi::history", play, "play kept");
 }
 
+/// The play history did not keep a play: data lost, an `error` (round
+/// S6C: the web's was a warning, desktop's an error).
+pub fn not_kept(error: &ddi_noteskin::said::Said) {
+    ddi_log::error!(target: "ddi::history", error = %error, "the play was not kept");
+}
+
+/// The play history did not remove a play.
+pub fn not_removed(error: &ddi_noteskin::said::Said) {
+    ddi_log::warn!(target: "ddi::history", error = %error, "a play was not removed");
+}
+
+/// The play history was not read: the player sees none, an `error`
+/// (round S6C: the web's was a warning, desktop's an error).
+pub fn history_unread(error: &ddi_noteskin::said::Said) {
+    ddi_log::error!(target: "ddi::history", error = %error, "the play history was not read");
+}
+
 /// Kept play `play`'s replay judged against its record: a warning where
 /// they differ, with what differed, a word a way (`inputs`, `timing`,
 /// `score`, `not compared`).

@@ -965,21 +965,7 @@ pub(crate) fn upload(room: SharedRoom, job: UploadJob) {
         };
         let result = crate::share::upload_room(&job.song.id, &job.grant, &progress).await;
         if let Err(e) = &result {
-            let error = ddi_session::said::share_error(e);
-            match job.entry {
-                Some(song) => ddi_log::warn!(
-                    target: "ddi::room",
-                    song = %song,
-                    error = %error,
-                    "the room's song was not shared"
-                ),
-                None => ddi_log::warn!(
-                    target: "ddi::room",
-                    stage = %job.stage,
-                    error = %error,
-                    "the stage's song was not shared"
-                ),
-            }
+            ddi_ui::state::room::records::upload_failed(job.entry, job.stage, &ddi_session::said::share_error(e));
         }
         match job.entry {
             Some(song) => room.borrow_mut().song_upload_finished(song, result),
@@ -1182,10 +1168,5 @@ pub(crate) fn leave_prompt(order: &StageOrder, song: Option<&ddi_chart::Song>) {
 /// key, why in words already said by kind (`LoadError::said`,
 /// `ddi_session::said`), the system's by their errors' names.
 fn stage_song_unready(job: &LoadJob, e: &str) {
-    ddi_log::warn!(
-        target: "ddi::room",
-        song = %ddi_ui::said::song(&job.song),
-        error = %ddi_session::said::js_error(e),
-        "the stage's song was not prepared"
-    );
+    ddi_ui::state::room::records::song_unprepared(&job.song, &ddi_session::said::js_error(e));
 }
