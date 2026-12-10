@@ -507,7 +507,7 @@ fn read_inner(
         Err(e) => {
             ddi_log::warn!(
                 target: "ddi::skin",
-                skin = said::skin(key),
+                skin = %said::skin(key),
                 error = %said::load_error(key, &e),
                 "not loaded"
             );
@@ -523,7 +523,7 @@ fn read_inner(
     if let Some(why) = &lua_off {
         ddi_log::info!(
             target: "ddi::skin",
-            skin = said::skin(key),
+            skin = %said::skin(key),
             why = %said::skin_text(key, why),
             "its Lua is off"
         );
@@ -959,14 +959,14 @@ async fn build_in(mut r: Read, layout: &Layout, pause: Option<&mut Pause>) -> Op
     for n in &play.notes {
         ddi_log::info!(
             target: "ddi::skin",
-            skin = said::skin(&r.key),
+            skin = %said::skin(&r.key),
             note = %said::skin_text(&r.key, n),
             "a note on its load"
         );
     }
     ddi_log::info!(
         target: "ddi::skin",
-        skin = said::skin(&r.key),
+        skin = %said::skin(&r.key),
         report = %r.report.summary(),
         "loaded"
     );

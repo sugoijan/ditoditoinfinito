@@ -220,7 +220,7 @@ pub fn shown(source: &str) -> String {
     }
     let p = Path::new(source);
     if p.is_absolute() {
-        return crate::logging::relative(p);
+        return crate::logging::relative(p).to_string();
     }
     source.to_string()
 }

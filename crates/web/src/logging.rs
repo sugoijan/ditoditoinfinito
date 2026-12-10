@@ -96,7 +96,7 @@ fn ring() -> Arc<Ring> {
 /// A browser's value (an error) as a record carries it: its error's name
 /// alone (`ddi_session::said::js_error`), never its message or stack,
 /// which may name a person's file or carry an address.
-pub(crate) fn js(e: &JsValue) -> String {
+pub(crate) fn js(e: &JsValue) -> ddi_session::said::Said<'static> {
     ddi_session::said::js_error(&format!("{e:?}"))
 }
 

@@ -524,7 +524,7 @@ const PACK_ART_PREFIX: &str = "packs/";
 pub(crate) async fn load_music(entry: &ManifestEntry) -> Result<Vec<u8>, String> {
     song_file_bytes(entry, None, entry.music.as_str())
         .await
-        .map_err(|e| e.said())
+        .map_err(|e| e.said().to_string())
 }
 
 /// What song select's preview plays: the `.ssc` `#PREVIEW` file when the
@@ -533,7 +533,7 @@ pub(crate) async fn load_preview_music(entry: &ManifestEntry) -> Result<Vec<u8>,
     let file = entry.preview.as_ref().unwrap_or(&entry.music);
     song_file_bytes(entry, None, file.as_str())
         .await
-        .map_err(|e| e.said())
+        .map_err(|e| e.said().to_string())
 }
 
 /// A file of a song, bundled or imported, by the name its entry uses.
@@ -581,7 +581,7 @@ async fn song_blob(
         // log reads it (`ddi_session::said`, round LG2).
         imported_file(entry, record, stored)
             .await
-            .map_err(|e| e.said())
+            .map_err(|e| e.said().to_string())
     } else {
         let bytes = fetch_bytes(&format!("songs/{}/{bundled}", entry.id)).await?;
         crate::web::files::bytes_blob(&bytes, "")
@@ -658,10 +658,12 @@ impl LoadError {
 
     /// As a record carries it: by its kind, never the file or the folder
     /// (`ddi_session::said::load_failure`).
-    pub(crate) fn said(&self) -> String {
+    pub(crate) fn said(&self) -> ddi_session::said::Said<'static> {
         match self {
             LoadError::Failed(e) => ddi_session::said::load_failure(e),
-            LoadError::NeedsAccess { .. } => "its folder needs the person's permission".into(),
+            LoadError::NeedsAccess { .. } => {
+                ddi_session::said::Said::ours("its folder needs the person's permission")
+            }
         }
     }
 }

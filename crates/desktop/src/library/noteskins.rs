@@ -130,7 +130,7 @@ struct Stops {
 pub fn load_failed(strike: &str, why: &str) {
     ddi_log::warn!(
         target: "ddi::skin",
-        skin = ddi_noteskin::said::skin(strike),
+        skin = %ddi_noteskin::said::skin(strike),
         why = %ddi_noteskin::said::skin_text(strike, why),
         "not loaded"
     );
@@ -160,7 +160,7 @@ pub fn lua_stopped(
     };
     ddi_log::warn!(
         target: "ddi::skin",
-        skin = ddi_noteskin::said::skin(strike),
+        skin = %ddi_noteskin::said::skin(strike),
         cause = by,
         why = %ddi_noteskin::said::skin_text(strike, why),
         "its Lua stopped"

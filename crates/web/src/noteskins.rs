@@ -645,7 +645,7 @@ pub(crate) async fn lua_stopped(key: &str, cause: ddi_noteskin::stops::Cause, wh
     use ddi_noteskin::stops::{Keeping, Verdict};
     ddi_log::warn!(
         target: "ddi::skin",
-        skin = said::skin(key),
+        skin = %said::skin(key),
         cause = match cause {
             ddi_noteskin::stops::Cause::Clock => "clock",
             ddi_noteskin::stops::Cause::Skin => "skin",
@@ -731,7 +731,7 @@ async fn decode(
         if let Err(e) = &found {
             ddi_log::warn!(
                 target: "ddi::skin",
-                skin = said::skin(&skin.key()),
+                skin = %said::skin(&skin.key()),
                 file = %path,
                 error = %e,
                 "a component's parts were not read"
@@ -775,7 +775,7 @@ async fn decode(
         if *pixels >= MAX_PIXELS {
             ddi_log::warn!(
                 target: "ddi::skin",
-                skin = said::skin(&skin.key()),
+                skin = %said::skin(&skin.key()),
                 file = %path,
                 "left out: its images are too large together"
             );
@@ -802,7 +802,7 @@ async fn decode(
         let Some(blob) = skin_blob(db, skin, &path).await else {
             ddi_log::warn!(
                 target: "ddi::skin",
-                skin = said::skin(&skin.key()),
+                skin = %said::skin(&skin.key()),
                 file = %path,
                 "an image is not stored"
             );
@@ -827,7 +827,7 @@ async fn decode(
                 Err(e) => {
                     ddi_log::warn!(
                         target: "ddi::skin",
-                        skin = said::skin(&skin.key()),
+                        skin = %said::skin(&skin.key()),
                         file = %path,
                         error = %e,
                         "an image was not read"
@@ -854,7 +854,7 @@ async fn decode(
             Err(e) => {
                 ddi_log::warn!(
                     target: "ddi::skin",
-                    skin = said::skin(&skin.key()),
+                    skin = %said::skin(&skin.key()),
                     file = %path,
                     error = %e,
                     "an image was not read"
@@ -972,7 +972,7 @@ async fn decode(
                 let key = stored.get(i).map(StoredSkin::key).unwrap_or_default();
                 ddi_log::warn!(
                     target: "ddi::skin",
-                    skin = said::skin(&key),
+                    skin = %said::skin(&key),
                     file = %path,
                     error = %e,
                     "an image was not read"
@@ -1004,7 +1004,7 @@ async fn decode(
 fn publish_report(key: &str, name: &str, report: &ImageReport) {
     ddi_log::info!(
         target: "ddi::skin",
-        skin = said::skin(key),
+        skin = %said::skin(key),
         report = %report.summary(),
         "loaded"
     );
@@ -1529,7 +1529,7 @@ async fn prepare_until(
             Err(e) => {
                 ddi_log::warn!(
                     target: "ddi::skin",
-                    skin = said::skin(key),
+                    skin = %said::skin(key),
                     error = %said::load_error(key, &e),
                     "not loaded"
                 );
@@ -1565,7 +1565,7 @@ async fn prepare_until(
         Err(e) => {
             ddi_log::warn!(
                 target: "ddi::skin",
-                skin = said::skin(key),
+                skin = %said::skin(key),
                 error = %said::load_error(key, &e),
                 "not loaded"
             );
@@ -1575,7 +1575,7 @@ async fn prepare_until(
     if let Some(why) = &chosen.lua_broken {
         ddi_log::info!(
             target: "ddi::skin",
-            skin = said::skin(key),
+            skin = %said::skin(key),
             why = %said::skin_text(key, why),
             "its Lua is off"
         );
@@ -1755,7 +1755,7 @@ async fn prepare_until(
     for n in &play.notes {
         ddi_log::info!(
             target: "ddi::skin",
-            skin = said::skin(key),
+            skin = %said::skin(key),
             note = %said::skin_text(key, n),
             "a note on its load"
         );

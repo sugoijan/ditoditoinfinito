@@ -57,7 +57,7 @@ const REVIEWED: &[(&str, &str, Why)] = &[
     ("desktop/src/chat/picture.rs", "error = %e", Text),
     (
         "desktop/src/chat/picture.rs",
-        "answer = %answer.as_ref().map_or_else( |e| crate::logging::without_addresses(e), |t| format!(\"{} bytes\", t.len()) )",
+        "answer = %answer.as_ref().map_or_else( |e| crate::logging::without_addresses(e).to_string(), |t| format!(\"{} bytes\", t.len()) )",
         Kind,
     ),
     ("desktop/src/chooser_music.rs", "song = %id", Text),
@@ -104,7 +104,7 @@ const REVIEWED: &[(&str, &str, Why)] = &[
     ("desktop/src/store.rs", "error = %e", Text),
     (
         "desktop/src/store.rs",
-        "kept_as = %aside.map_or(\"nothing\".into(), |p| crate::logging::relative(&p))",
+        "kept_as = %aside.map_or(ddi_session::said::Said::ours(\"nothing\"), |p| crate::logging::relative(&p))",
         Kind,
     ),
     ("desktop/src/studio.rs", "why = ?why", Kind),
@@ -133,7 +133,7 @@ const REVIEWED: &[(&str, &str, Why)] = &[
     ("web/src/picture_emotes.rs", "via = ?read.via", Kind),
     (
         "web/src/picture_emotes.rs",
-        "answer = %answer.as_ref().map_or_else( |e| ddi_session::said::js_error(e), |t| format!(\"{} bytes\", t.len()) )",
+        "answer = %answer.as_ref().map_or_else( |e| ddi_session::said::js_error(e).to_string(), |t| format!(\"{} bytes\", t.len()) )",
         Kind,
     ),
     ("web/src/room.rs", "error = %e", Text),
@@ -376,6 +376,45 @@ fn every_value_the_shells_records_write_is_said_or_read() {
         unread.join("\n")
     );
     assert!(stale.is_empty(), "REVIEWED lists values no longer written:\n{}", stale.join("\n"));
+}
+
+/// The files that may make a `Said` of words (`Said::decided`): the
+/// `said` modules, and desktop's and the web's `logging` for a path in the
+/// game's folders and a browser's value. `Said::ours`, the game's own
+/// fixed words, anyone may.
+const DECIDERS: [&str; 5] = [
+    "noteskin/src/said.rs",
+    "ui/src/said.rs",
+    "session/src/said.rs",
+    "desktop/src/logging.rs",
+    "web/src/logging.rs",
+];
+
+#[test]
+fn only_a_said_module_decides_what_a_record_says() {
+    let crates = Path::new(env!("CARGO_MANIFEST_DIR")).parent().expect("crates/");
+    let mut files = Vec::new();
+    for dir in std::fs::read_dir(crates).expect("crates/").flatten() {
+        for sub in ["src", "tests", "examples"] {
+            let d = dir.path().join(sub);
+            if d.is_dir() {
+                rust_files(&d, &mut files);
+            }
+        }
+    }
+    let census = Path::new(file!()).file_name().unwrap();
+    let mut found = Vec::new();
+    for f in files {
+        let name = f.strip_prefix(crates).unwrap().to_string_lossy().replace('\\', "/");
+        if DECIDERS.contains(&name.as_str()) || f.file_name() == Some(census) {
+            continue;
+        }
+        let s = std::fs::read_to_string(&f).expect("a source file");
+        if s.contains("Said::decided(") {
+            found.push(name);
+        }
+    }
+    assert!(found.is_empty(), "`Said::decided` outside a `said` module: {found:?}");
 }
 
 /// The census reads what it should: a said value, one listed, and one of

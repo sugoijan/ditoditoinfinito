@@ -463,6 +463,17 @@ written. The count when it was made (2026-12-10, at `39f3c2717`): 261
 values, 127 said; of the 134 others 12 numbers, 36 kinds, 30 a device's
 or a driver's words, 2 a test's own and 54 text.
 
+**One word for what is said.** Every `said` function (`ddi_noteskin`'s,
+`ddi_ui`'s, `ddi_session`'s, one module re-exporting the one before)
+returns one type, `ddi_noteskin::said::Said`: words a record may carry,
+opaque, written by `%`. Who makes one of words decides what a record
+says, so `Said::decided` is made in the `said` modules alone and in the
+two shells' `logging` (desktop's `relative`, a path by its place in the
+game's folders; the web's `js`, a browser's value by its error's name);
+the census fails a `Said::decided` anywhere else. `Said::ours` takes the
+game's own fixed words (`"built-in"`, `"nothing found"`) and anyone may.
+Nothing a record said changed with it.
+
 ### The targets
 
 | Target | Area |

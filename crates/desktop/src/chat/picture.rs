@@ -168,7 +168,7 @@ impl Io for PictureIo {
                 provider = ddi_chat::global::provider_name(read.provider),
                 via = ?read.via,
                 answer = %answer.as_ref().map_or_else(
-                    |e| crate::logging::without_addresses(e),
+                    |e| crate::logging::without_addresses(e).to_string(),
                     |t| format!("{} bytes", t.len())
                 ),
                 "picture emotes: a global set read"

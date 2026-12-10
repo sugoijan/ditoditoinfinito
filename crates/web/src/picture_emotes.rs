@@ -83,7 +83,7 @@ impl Io for WebPictureIo {
                 provider = ddi_chat::global::provider_name(read.provider),
                 via = ?read.via,
                 answer = %answer.as_ref().map_or_else(
-                    |e| ddi_session::said::js_error(e),
+                    |e| ddi_session::said::js_error(e).to_string(),
                     |t| format!("{} bytes", t.len())
                 ),
                 "picture emotes: a global set read"

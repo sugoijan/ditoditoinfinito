@@ -866,11 +866,11 @@ async fn read_shared(
         }
     }
     let loaded = crate::share::load(share).await.map_err(|e| {
-        warn(&ddi_session::said::share_error(&e));
+        warn(ddi_session::said::share_error(&e).as_str());
         LoadProblem::Download
     })?;
     let song = crate::songs::load_chart(&job.song).await.map_err(|e| {
-        warn(&e.said());
+        warn(e.said().as_str());
         match e {
             crate::songs::LoadError::Failed(f) => ddi_ui::state::room::limits::load_problem_of(&f),
             _ => LoadProblem::Unreadable,

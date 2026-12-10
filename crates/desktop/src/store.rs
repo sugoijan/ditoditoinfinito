@@ -59,7 +59,7 @@ impl FileStore {
                         target: "ddi::settings",
                         file = %crate::logging::relative(&path),
                         error = %e,
-                        kept_as = %aside.map_or("nothing".into(), |p| crate::logging::relative(&p)),
+                        kept_as = %aside.map_or(ddi_session::said::Said::ours("nothing"), |p| crate::logging::relative(&p)),
                         "the settings are unreadable: kept aside, starting afresh"
                     );
                     BTreeMap::new()

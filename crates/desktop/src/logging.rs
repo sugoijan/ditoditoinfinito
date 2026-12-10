@@ -21,6 +21,7 @@ use std::sync::{Arc, Mutex, OnceLock, PoisonError};
 use std::time::Duration;
 
 use ddi_log::{Filter, Kind, Max, Record, Ring, Writer, WriterId};
+use ddi_session::said::Said;
 use ddi_ui::state::settings::Settings;
 
 /// The target of the start's timeline (`start_log`): off unless
@@ -329,13 +330,14 @@ fn open_file(json: bool) -> Option<(PathBuf, WriterId, bool)> {
 /// The file written now, as a path in the cache folder.
 pub fn file_shown() -> Option<String> {
     let file = FILE.lock().unwrap_or_else(PoisonError::into_inner);
-    file.as_ref().map(|(p, _, _)| relative(p))
+    file.as_ref().map(|(p, _, _)| relative(p).to_string())
 }
 
 /// `path` as a record may carry it: relative to the cache, data or
 /// configuration folder it is in (`cache:logs/…`); a path outside them is
-/// never written.
-pub fn relative(path: &Path) -> String {
+/// never written. A [`Said`]: desktop's word for a path, beside the
+/// `said` modules' (round S6C).
+pub fn relative(path: &Path) -> Said<'static> {
     let bases = [
         ("cache", crate::paths::cache_dir()),
         ("data", crate::paths::data_dir()),
@@ -343,10 +345,10 @@ pub fn relative(path: &Path) -> String {
     ];
     for (name, base) in bases {
         if let Some(rest) = base.as_deref().and_then(|b| path.strip_prefix(b).ok()) {
-            return format!("{name}:{}", rest.to_string_lossy().replace('\\', "/"));
+            return Said::decided(format!("{name}:{}", rest.to_string_lossy().replace('\\', "/")));
         }
     }
-    "(outside the game's folders)".to_string()
+    Said::ours("(outside the game's folders)")
 }
 
 /// An error's words without their addresses, and a share's failure, as a

@@ -94,15 +94,15 @@ pub fn counted(from: &'static str, section: &'static str, kinds: impl IntoIterat
 pub const DETAIL: &str = "a detail";
 
 /// An import that took nothing in: why, by its kind.
-pub fn failed(from: &'static str, kind: &str) {
-    ddi_log::warn!(target: "ddi::import", from, kind, "an import failed");
+pub fn failed(from: &'static str, kind: &crate::said::Said<'_>) {
+    ddi_log::warn!(target: "ddi::import", from, kind = %kind, "an import failed");
 }
 
 /// The web's import's report (`from`: `files` or `folder`), `ms` long.
 pub fn report(from: &'static str, r: &ImportReport, ms: f64) {
     if let Some(e) = &r.error {
         let kind = match e {
-            ImportFailure::NothingFound => "nothing found".to_string(),
+            ImportFailure::NothingFound => crate::said::Said::ours("nothing found"),
             ImportFailure::System(e) => crate::said::other(e),
         };
         failed(from, &kind);

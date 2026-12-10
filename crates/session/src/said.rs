@@ -13,22 +13,22 @@ use ddi_ui::screens::failures::LoadFailure;
 
 /// The words moved to `ddi_ui::said` in round LG3 (the room client says
 /// them too), kept here under their names for both shells.
-pub use ddi_ui::said::{Song, api_path, js_error, load_failure, other, share_error, song, without_addresses};
+pub use ddi_ui::said::{Said, Song, api_path, js_error, load_failure, other, share_error, song, without_addresses};
 
 /// Why a kept play could not be replayed or be a ghost, as a record
 /// carries it: an imported skin by no name
 /// (`ddi_noteskin::said::skin`), the song's failure by its kind
 /// ([`load_failure`]), the storage's words by their errors' names.
-pub fn refusal(r: &ddi_ui::state::history::Refusal) -> String {
+pub fn refusal(r: &ddi_ui::state::history::Refusal) -> Said<'static> {
     use ddi_ui::state::history::Refusal;
-    match r {
+    Said::decided(match r {
         Refusal::MissingSkin(key) => {
             format!("its noteskin {} is not installed", ddi_noteskin::said::skin(key))
         }
         Refusal::Song(e) => format!("its song could not be read: {}", load_failure(e)),
         Refusal::History(e) => format!("the play history could not be read: {}", js_error(e)),
         other => other.to_string(),
-    }
+    })
 }
 
 #[cfg(test)]
@@ -98,7 +98,7 @@ mod tests {
         let e = ShareError::failed("uploading")("NetworkError: https://x.test/Someone");
         assert_eq!(share_error(&e), "uploading: NetworkError");
         let e = ShareError::Answer("invalid type: string \"Someone\", expected u64".into());
-        assert!(!share_error(&e).contains("Someone"));
+        assert!(!share_error(&e).as_str().contains("Someone"));
     }
 
     /// Round LG3 (code review 4): the shells' own words name a file or a
@@ -148,7 +148,7 @@ mod tests {
             file: "a.ogg".into(),
             folder: "Jan's Songs".into(),
         };
-        assert!(!load_failure(&folder).contains("Jan"));
+        assert!(!load_failure(&folder).as_str().contains("Jan"));
         assert_eq!(
             load_failure(&LoadFailure::Other("idb: JsValue(QuotaExceededError: …)".into())),
             "idb: JsValue(QuotaExceededError)"
@@ -169,7 +169,7 @@ mod tests {
         let song = Refusal::Song(LoadFailure::Missing {
             file: "Someone's Song.ogg".into(),
         });
-        assert!(!refusal(&song).contains("Someone"));
+        assert!(!refusal(&song).as_str().contains("Someone"));
         assert_eq!(refusal(&Refusal::Gone), "this play is no longer kept");
     }
 

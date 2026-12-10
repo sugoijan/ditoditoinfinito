@@ -312,8 +312,8 @@ impl Report {
             Summary::Cancelled | Summary::CancelledEarly => {
                 ddi_log::info!(target: "ddi::import", from = FROM, "an import canceled")
             }
-            Summary::Failed => records::failed(FROM, "failed"),
-            Summary::NeedsRecovery => records::failed(FROM, "needs recovery"),
+            Summary::Failed => records::failed(FROM, &ddi_ui::said::Said::ours("failed")),
+            Summary::NeedsRecovery => records::failed(FROM, &ddi_ui::said::Said::ours("needs recovery")),
             Summary::NotRemembered(_) => ddi_log::warn!(
                 target: "ddi::import",
                 from = FROM,

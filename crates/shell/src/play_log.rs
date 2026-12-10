@@ -167,16 +167,17 @@ impl Load {
 
     /// The skin `skin` (its key) ready, from `from`. A stand-in is a part
     /// given up ([`given_up`]). An imported skin is said `imported`, never
-    /// by its key, its folder's name (`ddi_noteskin::said`, round LG2).
+    /// by its key, its folder's name (`ddi_noteskin::said`, round LG2);
+    /// the built-in arrows `built-in`.
     pub fn skin_ready(&mut self, now_ms: f64, skin: &str, from: SkinFrom) {
         if self.first(Part::Skin) {
             let skin = match from {
-                SkinFrom::BuiltIn => skin,
+                SkinFrom::BuiltIn => ddi_noteskin::said::Said::ours("built-in"),
                 _ => ddi_noteskin::said::skin(skin),
             };
             ddi_log::info!(
                 target: "ddi::play",
-                skin,
+                skin = %skin,
                 from = from.name(),
                 at_ms = self.at(now_ms),
                 "skin ready"

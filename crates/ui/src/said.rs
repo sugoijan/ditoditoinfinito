@@ -11,11 +11,19 @@ use ddi_library::share::ShareError;
 
 use crate::screens::failures::LoadFailure;
 
+/// What every `said` function answers (round S6C): one type for the
+/// three crates' `said` modules, `ddi_noteskin::said`'s.
+pub use ddi_noteskin::said::Said;
+
 /// `text` (an error's words) with every web address in it cut to its
 /// host (`https://example.com/…`): a record never carries an address's
 /// path or query, where a share's id, a ticket, an invite or a song's
 /// file can be. A `blob:` address is the browser's own, and kept.
-pub fn without_addresses(text: &str) -> String {
+pub fn without_addresses(text: &str) -> Said<'static> {
+    Said::decided(cut_addresses(text))
+}
+
+fn cut_addresses(text: &str) -> String {
     let mut out = String::with_capacity(text.len());
     let mut rest = text;
     while let Some(at) = ["http://", "https://", "ws://", "wss://"]
@@ -43,17 +51,17 @@ pub fn without_addresses(text: &str) -> String {
 /// A share's failure as a record carries it: never the song's title nor
 /// a file's path it names, and the system's words without their
 /// addresses ([`without_addresses`]).
-pub fn share_error(e: &ShareError) -> String {
+pub fn share_error(e: &ShareError) -> Said<'static> {
     match e.root() {
-        ShareError::NoChart(_) => "a song's chart could not be read".into(),
-        ShareError::BadPath(_) => "a path a share cannot keep".into(),
-        ShareError::Status { status, .. } => format!("HTTP {status}"),
+        ShareError::NoChart(_) => Said::decided("a song's chart could not be read"),
+        ShareError::BadPath(_) => Said::decided("a path a share cannot keep"),
+        ShareError::Status { status, .. } => Said::decided(format!("HTTP {status}")),
         // What the system said, by its error's name alone: the web's
         // upload puts a song's failure there, which names its file and
         // its folder (round LG3, code review 4).
-        ShareError::Failed { doing, error } => format!("{doing}: {}", other(error)),
+        ShareError::Failed { doing, error } => Said::decided(format!("{doing}: {}", other(error))),
         // The reader's words may quote the server's answer.
-        ShareError::Answer(_) => "the server's answer did not read".into(),
+        ShareError::Answer(_) => Said::decided("the server's answer did not read"),
         other => js_error(&other.to_string()),
     }
 }
@@ -61,7 +69,7 @@ pub fn share_error(e: &ShareError) -> String {
 /// An API request's path as a record carries it: its fixed words, every
 /// other part (a room's id, an invite, a sign-in's attempt) `*`, its
 /// query left out.
-pub fn api_path(path: &str) -> String {
+pub fn api_path(path: &str) -> Said<'static> {
     const WORDS: [&str; 22] = [
         "api",
         "attempts",
@@ -87,16 +95,18 @@ pub fn api_path(path: &str) -> String {
         "ws",
     ];
     let path = path.split(['?', '#']).next().unwrap_or_default();
-    path.split('/')
-        .map(|p| {
-            if p.is_empty() || WORDS.contains(&p) {
-                p
-            } else {
-                "*"
-            }
-        })
-        .collect::<Vec<_>>()
-        .join("/")
+    Said::decided(
+        path.split('/')
+            .map(|p| {
+                if p.is_empty() || WORDS.contains(&p) {
+                    p
+                } else {
+                    "*"
+                }
+            })
+            .collect::<Vec<_>>()
+            .join("/"),
+    )
 }
 
 /// An error's words as the web shell made them (`js_err`'s
@@ -109,7 +119,7 @@ pub fn api_path(path: &str) -> String {
 /// value at the end of the text (round LG3, code review 4: a `)` in its
 /// message, `01) Someone's Song.ogg`, would end it early), our words
 /// after it left out with it.
-pub fn js_error(text: &str) -> String {
+pub fn js_error(text: &str) -> Said<'static> {
     const VALUE: &str = "JsValue(";
     let mut out = String::with_capacity(text.len());
     let mut rest = text;
@@ -156,8 +166,8 @@ fn error_name(value: &str) -> Option<String> {
 /// A song's load that failed, as a record carries it: what failed in a
 /// few words, never the file, the folder or what was said of either (a
 /// share's failure by [`share_error`]).
-pub fn load_failure(e: &LoadFailure) -> String {
-    match e {
+pub fn load_failure(e: &LoadFailure) -> Said<'static> {
+    Said::decided(match e {
         LoadFailure::NoSong => "no such song".into(),
         LoadFailure::File { .. } => "a file not read".into(),
         LoadFailure::Missing { .. } => "a file no longer stored".into(),
@@ -171,8 +181,8 @@ pub fn load_failure(e: &LoadFailure) -> String {
         LoadFailure::Share(e) => format!("its share: {}", share_error(e)),
         LoadFailure::OverLimit(_) => "over a shared song's limits".into(),
         LoadFailure::Audio(e) => format!("the sound: {}", js_error(e)),
-        LoadFailure::Other(e) => other(e),
-    }
+        LoadFailure::Other(e) => return other(e),
+    })
 }
 
 /// A failure the shells wrote as words of their own (`LoadFailure::Other`,
@@ -183,7 +193,7 @@ pub fn load_failure(e: &LoadFailure) -> String {
 /// by its name alone; words with no context, the system's or a person's,
 /// `failed`. A desktop's `?` of an I/O error may name its file, the web's
 /// IndexedDB error its key, the web's upload a song's folder.
-pub fn other(text: &str) -> String {
+pub fn other(text: &str) -> Said<'static> {
     let (head, rest) = text.split_once(": ").unwrap_or(("", text));
     let plain = !head.is_empty()
         && head.len() <= 40
@@ -193,10 +203,10 @@ pub fn other(text: &str) -> String {
         Some(at) => error_name(&rest[at + "JsValue(".len()..]).map(|n| format!("JsValue({n})")),
         None => os_error(rest).or_else(|| error_name(rest)),
     };
-    match name {
+    Said::decided(match name {
         Some(name) => format!("{head}: {name}"),
         None => head.to_string(),
-    }
+    })
 }
 
 /// The system's own words for an I/O error, as Rust's `io::Error` writes

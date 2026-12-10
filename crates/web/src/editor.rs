@@ -317,7 +317,7 @@ impl Listen {
                     decoder.decode(&loaded.music_bytes, target).await
                 }
                 // By its kind, never the song's file (round LG2).
-                Err(e) => Err(e.said()),
+                Err(e) => Err(e.said().to_string()),
             };
             let l = &mut *this.borrow_mut();
             match (decoded, &file) {

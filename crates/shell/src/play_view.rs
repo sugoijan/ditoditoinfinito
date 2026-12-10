@@ -1577,7 +1577,7 @@ impl<H: PlayHost> PlayView<H> {
                 Some(crate::LuaNews::Stopped(why)) => host.lua_stopped(key, why),
                 Some(crate::LuaNews::Rests) => ddi_log::warn!(
                     target: "ddi::skin",
-                    skin = ddi_noteskin::said::skin(key),
+                    skin = %ddi_noteskin::said::skin(key),
                     cuts = n.lua_cuts(),
                     "its Lua rests for this play: the clock cut frames short"
                 ),
