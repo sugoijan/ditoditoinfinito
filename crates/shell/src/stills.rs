@@ -1321,6 +1321,12 @@ pub struct Stills<L: SkinLoad> {
     ahead_open: bool,
     /// Gameplay shows (round PA2, [`Stills::set_play`]).
     play: bool,
+    /// Whether this frame's step draws the next still (code review 4:
+    /// never a still drawn ahead the share has no credit for, the live
+    /// tiles' frames going on), and what drawing it took on the host's
+    /// clock (the live tiles' frames never charged to drawing ahead).
+    still_step: bool,
+    still_took: Option<f64>,
     /// The skin the stills' preview holds was readied for a still drawn
     /// ahead, no screen's still since (round PA3,
     /// [`Stills::let_go_once_listed`]).
@@ -1513,6 +1519,8 @@ impl<L: SkinLoad> Default for Stills<L> {
             small: false,
             ahead_open: false,
             play: false,
+            still_step: true,
+            still_took: None,
             ahead_skin: false,
             credit: 0.0,
             resolution: f64::INFINITY,
@@ -1917,6 +1925,18 @@ impl<L: SkinLoad> Stills<L> {
         true
     }
 
+    /// This frame's turn of drawing ahead (round PL; code review 4): a
+    /// still to draw ahead taken where the share has credit, the skin let
+    /// go once the list is drawn; whether the still step runs. It never
+    /// does for a still drawn ahead the share has no credit for, a
+    /// chooser's live tiles showing or not (their frames go on).
+    fn ahead_turn(&mut self) -> bool {
+        let ahead = self.take_ahead();
+        self.let_go_once_listed();
+        let waits = !ahead && !self.queue.shown_pending() && self.queue.jobs.iter().any(|j| j.ahead);
+        !waits
+    }
+
     /// Whether stills a screen asked for wait to be drawn (not the live
     /// tiles, nor those drawn ahead, round PL).
     pub fn stills_waiting(&self) -> bool {
@@ -2077,18 +2097,16 @@ impl<L: SkinLoad> Stills<L> {
         self.tidy();
         // Drawing ahead (round PL): a step of it where the share allows,
         // what it took counted against the share.
-        let ahead = self.take_ahead();
-        self.let_go_once_listed();
-        let waits_ahead = !ahead && !self.queue.shown_pending() && self.queue.jobs.iter().any(|j| j.ahead);
-        let skip = waits_ahead && self.live.is_empty() && !self.warm;
+        let still = self.ahead_turn();
+        let skip = !still && self.live.is_empty() && !self.warm;
         if self.pending() && !skip {
-            let front = self.queue.jobs.front().filter(|j| j.ahead);
+            self.still_step = still;
+            let front = self.queue.jobs.front().filter(|j| j.ahead && still);
             let counted_now = front.map(counted);
             let skin = self.staging.is_some() || !self.skin.skin_in();
             let what = front.map(|j| (kind(j), j.key.clone()));
-            let clock = self.host_clock();
-            let at = clock.as_ref().map(|c| c());
             out.extend(given(self.step(device, queue, encoder, float, start, install)));
+            self.still_step = true;
             if let Some((kind, key)) = what {
                 let drawn = self.queue.kept.contains_key(&key);
                 AHEAD_STEP.set(Some(match (drawn, skin) {
@@ -2097,8 +2115,7 @@ impl<L: SkinLoad> Stills<L> {
                     (false, false) => "ready",
                 }));
             }
-            if let (Some(cost), Some(at), Some(c)) = (counted_now, at, clock) {
-                let took = (c() - at).max(0.0);
+            if let (Some(cost), Some(took)) = (counted_now, self.still_took.take()) {
                 if took > 0.0 {
                     self.resolution = self.resolution.min(took);
                 }
@@ -2236,7 +2253,15 @@ impl<L: SkinLoad> Stills<L> {
             p.set_noteskin(device, queue, None, |_, _| {});
             self.spare.push(p);
         }
-        let mut out = self.step_still(device, queue, encoder, &new, &mut start, &mut install);
+        // The next still, unless it is one drawn ahead the share has no
+        // credit for (the live tiles below go on), timed alone.
+        let mut out = Vec::new();
+        if self.still_step {
+            let clock = self.host_clock();
+            let at = clock.as_ref().map(|c| c());
+            out = self.step_still(device, queue, encoder, &new, &mut start, &mut install);
+            self.still_took = at.zip(clock).map(|(at, c)| (c() - at).max(0.0));
+        }
         // The live tiles, on the chooser's clock (150 beats a minute).
         let beats = self.clock.get() * ddi_render::field_preview::BPM / 60.0;
         let music = self.music();
@@ -3866,5 +3891,60 @@ mod tests {
         s.last = Some(pictures("card-still", 1, 0));
         s.let_go_once_listed();
         assert!(!s.skin_kept(), "the stills shown drawn with another skin");
+    }
+
+    /// A chooser's live tile, as `want` makes one.
+    fn live_tile(job: Job) -> Live<Instant> {
+        Live {
+            job,
+            preview: None,
+            skin: SkinSlot::default(),
+            registered: None,
+            generated: None,
+            since: None,
+            hand: HandDraw::default(),
+            staging: None,
+            touch: Default::default(),
+            chat: None,
+            chat_since: None,
+            shows: None,
+            others: Default::default(),
+        }
+    }
+
+    /// Code review 4, finding 1: while a chooser's live tiles show, a
+    /// still drawn ahead is drawn only where the frame's share has credit
+    /// for it, as without them. Counted over 120 frames of a fake clock at
+    /// 60 Hz, each still drawn ahead charged 20 ms.
+    #[test]
+    fn live_tiles_never_let_drawing_ahead_past_its_share() {
+        let steps = |live: bool| {
+            let settings = Settings::default();
+            let mut s = readied(&settings);
+            let now = Rc::new(std::cell::Cell::new(0.0));
+            let t = now.clone();
+            s.set_host_clock(Rc::new(move || t.get()));
+            let w = pictures("chooser-still/row", 40, 0);
+            s.queue.set_ahead(jobs_of(&w));
+            if live {
+                s.live.push(live_tile(job_of(&pictures("chooser-still/tile", 1, 7).stills[0])));
+            }
+            s.set_ahead_open(true);
+            let mut n = 0;
+            for _ in 0..120 {
+                now.set(now.get() + 1.0 / 60.0);
+                let still = s.ahead_turn();
+                let front = s.queue.jobs.front().is_some_and(|j| j.ahead);
+                if still && front {
+                    n += 1;
+                    s.credit -= 0.020;
+                }
+            }
+            n
+        };
+        let alone = steps(false);
+        let with_live = steps(true);
+        assert!(alone > 0 && alone <= 120 * 4 / 20 + 1, "{alone}");
+        assert_eq!(with_live, alone, "live tiles showing");
     }
 }

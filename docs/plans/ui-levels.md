@@ -5685,7 +5685,11 @@ home, a section and a chooser show their pictures as they open.
   what it took past the running mean of the frames without one, less
   what the step was charged, since WebGL runs what a step recorded at
   the frame's submit (in Firefox a step measured at 5 ms made a frame
-  of 30; follow-up below).
+  of 30; follow-up below). While a chooser's live tiles show, their
+  frames go on and a still drawn ahead still waits for credit (code
+  review 4 of 2026-12-10: it was drawn every frame then, the live
+  tiles' frames charged to it too); only the still's own drawing is
+  charged (`Stills::ahead_turn`).
 - *One skin at a time*: a still of the list wanting another skin than
   the one the stills' preview holds lets that one go first; never two
   extra copies. Where drawing ahead closes mid-load, the skin not yet
