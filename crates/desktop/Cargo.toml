@@ -122,7 +122,7 @@ objc2-core-audio = { version = "0.3.2", default-features = false, features = ["s
 # the window's own fullscreen and Space (`src/window_os.rs`); the
 # system's reduced motion (`NSWorkspace`'s accessibility, `src/os.rs`).
 objc2 = "0.6.5"
-objc2-app-kit = { version = "0.3.2", default-features = false, features = ["std", "NSAccessibility", "NSApplication", "NSColor", "NSImage", "NSCursor", "NSEvent", "NSMenu", "NSMenuItem", "NSResponder", "NSView", "NSWindow", "NSWorkspace", "block2", "objc2-core-foundation", "objc2-quartz-core"] }
+objc2-app-kit = { version = "0.3.2", default-features = false, features = ["std", "NSAccessibility", "NSApplication", "NSColor", "NSImage", "NSCursor", "NSEvent", "NSMenu", "NSMenuItem", "NSResponder", "NSTextInputContext", "NSView", "NSWindow", "NSWorkspace", "block2", "objc2-core-foundation", "objc2-quartz-core"] }
 block2 = "0.6.2"
 # The display's refreshes for the pacing (`src/display_link.rs`): the
 # window's view's `CADisplayLink` (macOS 14), on the main run loop.

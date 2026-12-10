@@ -107,22 +107,99 @@ pub fn state(window: &Window) -> String {
     )
 }
 
+/// Typing into a field of ours starts: the system's text input is the
+/// window's again (macOS: its input context activated, which
+/// [`quiet_text_input`] had put to rest), the input method allowed and
+/// its place the field's `caret`, a rectangle in logical pixels.
+pub fn begin_text_input(window: &Window, caret: [f32; 4]) {
+    #[cfg(target_os = "macos")]
+    if let Some(context) = imp::input_context(window) {
+        context.activate();
+    }
+    window.set_ime_allowed(true);
+    text_input_area(window, caret);
+}
+
+/// Where the field's caret is, for the input method's own windows.
+pub fn text_input_area(window: &Window, [x, y, w, h]: [f32; 4]) {
+    use winit::dpi::{LogicalPosition, LogicalSize};
+    window.set_ime_cursor_area(LogicalPosition::new(x, y), LogicalSize::new(w.max(1.0), h));
+}
+
+/// Typing ends: the input method is not allowed, and on macOS the caret
+/// the system remembers is put far outside every display. winit's view
+/// answers the system's question of where the caret is with the last
+/// place it was told, typing or not, so whatever the system shows at
+/// the caret (the input source's indicator, a blue plate with a letter)
+/// would otherwise show where a field's caret last was, over a play
+/// too. [`quiet_text_input`] is what keeps the system from asking.
+pub fn end_text_input(window: &Window) {
+    window.set_ime_allowed(false);
+    #[cfg(target_os = "macos")]
+    {
+        use winit::dpi::{LogicalPosition, LogicalSize};
+        window.set_ime_cursor_area(
+            LogicalPosition::new(-20_000.0, -20_000.0),
+            LogicalSize::new(0.0, 0.0),
+        );
+    }
+}
+
+/// While no field of ours is typed into, the window takes no text as
+/// far as the system goes: on macOS the view's input context, where it
+/// is the active one, is deactivated, and whether it was. AppKit
+/// activates it whenever the window becomes the key window (winit's
+/// view is always a text input client, since 0.30 has no way to say it
+/// is not; `set_ime_allowed(false)` only stops winit from handing keys
+/// to it), and an active one is shown the system's text hints at its
+/// caret, the input source's indicator among them, with no field in
+/// focus. Keys reach the window either way: an inactive context only
+/// means no input method and no hints. Nothing elsewhere.
+pub fn quiet_text_input(window: &Window) -> bool {
+    #[cfg(target_os = "macos")]
+    if let Some(context) = imp::input_context(window)
+        && imp::is_current(&context)
+    {
+        context.deactivate();
+        return true;
+    }
+    let _ = window;
+    false
+}
+
 #[cfg(target_os = "macos")]
 mod imp {
     use objc2::rc::Retained;
-    use objc2_app_kit::{NSView, NSWindow};
+    use objc2_app_kit::{NSTextInputContext, NSView, NSWindow};
     use winit::raw_window_handle::{HasWindowHandle, RawWindowHandle};
     use winit::window::Window;
 
-    /// The window's `NSWindow`, through its view.
-    pub fn ns_window(window: &Window) -> Option<Retained<NSWindow>> {
+    /// The window's view, as winit made it.
+    fn ns_view(window: &Window) -> Option<&NSView> {
         let handle = window.window_handle().ok()?;
         let RawWindowHandle::AppKit(h) = handle.as_raw() else {
             return None;
         };
         // SAFETY: winit's pointer to the window's view, which lives as
         // long as the window; read on the main thread (the loop's).
-        let view: &NSView = unsafe { h.ns_view.cast().as_ref() };
-        view.window()
+        Some(unsafe { h.ns_view.cast().as_ref() })
+    }
+
+    /// The window's `NSWindow`, through its view.
+    pub fn ns_window(window: &Window) -> Option<Retained<NSWindow>> {
+        ns_view(window)?.window()
+    }
+
+    /// The view's text input context (it has one: winit's view is a
+    /// text input client).
+    pub fn input_context(window: &Window) -> Option<Retained<NSTextInputContext>> {
+        ns_view(window)?.inputContext()
+    }
+
+    /// Whether `context` is the one the system has active now.
+    pub fn is_current(context: &NSTextInputContext) -> bool {
+        objc2::MainThreadMarker::new()
+            .and_then(NSTextInputContext::currentInputContext)
+            .is_some_and(|current| std::ptr::eq(&*current, context))
     }
 }

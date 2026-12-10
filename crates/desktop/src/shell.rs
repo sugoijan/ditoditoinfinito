@@ -10,6 +10,10 @@
 //! each time it moves, `Ime::Preedit` and `Ime::Commit` edit the field, and
 //! a key's text is committed while no composition shows. Typing ends with
 //! the window's focus or the screen's stop, never at `Ime::Disabled`.
+//! While no field is typed into, the system's text input is at rest
+//! (`window_os::quiet_text_input`: on macOS winit's view is a text input
+//! client whatever it is told, and the system showed its own hints, the
+//! input source's indicator, where a field's caret last was, over a play).
 //! Gestures are not required: every request is answered at once.
 //!
 //! A play's frames run continuously, paced by [`crate::pacing`]: one
@@ -60,6 +64,9 @@ const OCCLUDED_RETRY: std::time::Duration = std::time::Duration::from_millis(50)
 const PREPARE_RETRY: std::time::Duration = std::time::Duration::from_millis(16);
 /// How long after it is made a window not reported shown is said to be.
 const UNSHOWN_SAY: std::time::Duration = std::time::Duration::from_secs(2);
+/// The soonest the system's text input is put to rest again after it
+/// was (`window_os::quiet_text_input`).
+const TEXT_REST_EVERY: std::time::Duration = std::time::Duration::from_secs(1);
 
 /// How long to wait before asking the surface for a frame again.
 const RETRY: std::time::Duration = std::time::Duration::from_millis(250);
@@ -234,6 +241,9 @@ pub struct Shell {
     /// A preedit is shown; a field is typed into.
     preedit: bool,
     typing: bool,
+    /// When the system's text input was last put to rest
+    /// ([`window_os::quiet_text_input`]).
+    text_rested: Option<Instant>,
     occluded: bool,
     /// The window hidden during a play ([`HIDDEN_GRACE`]).
     hidden: Hidden,
@@ -515,6 +525,7 @@ impl Shell {
             modifiers: Modifiers::default(),
             preedit: false,
             typing: false,
+            text_rested: None,
             occluded: false,
             hidden: Hidden::default(),
             pending: false,
@@ -1414,20 +1425,19 @@ impl Shell {
                 UiRequest::StartTextInput { caret, .. } => {
                     self.typing = true;
                     if let Some(w) = &window {
-                        w.set_ime_allowed(true);
-                        ime_area(w, caret);
+                        window_os::begin_text_input(w, caret);
                     }
                 }
                 UiRequest::StopTextInput => {
                     self.typing = false;
                     self.preedit = false;
                     if let Some(w) = &window {
-                        w.set_ime_allowed(false);
+                        window_os::end_text_input(w);
                     }
                 }
                 UiRequest::SetImeCursorArea(caret) => {
                     if let Some(w) = &window {
-                        ime_area(w, caret);
+                        window_os::text_input_area(w, caret);
                     }
                 }
                 UiRequest::PickFiles { folder } => {
@@ -2186,7 +2196,7 @@ impl Shell {
             self.typing = false;
             self.preedit = false;
             if let Some(s) = self.window() {
-                s.window.set_ime_allowed(false);
+                window_os::end_text_input(&s.window);
             }
             self.send(UiEvent::Text(TextEvent::Blurred));
         }
@@ -2530,10 +2540,6 @@ impl Default for Shell {
 }
 
 /// Where the IME's candidate window goes: the caret, logical pixels.
-fn ime_area(window: &Window, [x, y, w, h]: [f32; 4]) {
-    window.set_ime_cursor_area(LogicalPosition::new(x, y), LogicalSize::new(w.max(1.0), h));
-}
-
 impl ApplicationHandler for Shell {
     fn resumed(&mut self, event_loop: &ActiveEventLoop) {
         if self.target.is_some() {
@@ -2831,6 +2837,27 @@ impl ApplicationHandler for Shell {
 
     fn about_to_wait(&mut self, event_loop: &ActiveEventLoop) {
         let started = Instant::now();
+        // No field is typed into: the system's text input, awake again
+        // (the window became the key one), is put to rest, so that it
+        // shows no hint of its own over a menu or a play
+        // (`window_os::quiet_text_input`). Asked again a second after it
+        // was done at the soonest, should the system not take it.
+        if !self.typing
+            && self
+                .text_rested
+                .is_none_or(|at| started.duration_since(at) >= TEXT_REST_EVERY)
+        {
+            let rested = self
+                .window()
+                .is_some_and(|s| window_os::quiet_text_input(&s.window));
+            if rested {
+                self.text_rested = Some(started);
+                ddi_log::debug!(
+                    target: "ddi::window",
+                    "the system's text input put to rest: no field is typed into"
+                );
+            }
+        }
         // A window not reported shown some seconds after it was made: said
         // once, with its state (round DS-A).
         if self.said_shown || self.frames > 0 {
