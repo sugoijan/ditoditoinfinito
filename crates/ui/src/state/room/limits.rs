@@ -40,6 +40,21 @@ pub(super) struct SongChecks {
     passed: BTreeSet<String>,
     /// Being checked.
     asked: BTreeSet<String>,
+    /// Of the checks asked together (since none was being checked), those
+    /// over a bound: the first one's bound and how many (round R4: a
+    /// pack's refusals each replaced the one before).
+    refused: Option<(Limit, usize)>,
+}
+
+impl SongChecks {
+    /// What the songs asked together and over a bound say: the one's
+    /// bound, or how many and the first's.
+    fn refusal(&self) -> Option<Refusal> {
+        self.refused.map(|(first, songs)| match songs {
+            1 => Refusal::OverLimit(first),
+            _ => Refusal::OverLimits { first, songs },
+        })
+    }
 }
 
 impl RoomClient {
@@ -56,6 +71,9 @@ impl RoomClient {
         if !checks.on || checks.passed.contains(key) {
             return false;
         }
+        if checks.asked.is_empty() {
+            checks.refused = None;
+        }
         if checks.asked.insert(key.to_string()) {
             checks.jobs.push(song.clone());
             self.version += 1;
@@ -70,7 +88,8 @@ impl RoomClient {
     }
 
     /// Library song `song`'s chart file checked: within the bounds, it is
-    /// added as asked; over one, refused saying which.
+    /// added as asked; over one, refused saying which, and where songs
+    /// asked together were over one too, how many and the first's bound.
     pub fn song_checked(&mut self, song: &SongEntry, result: Result<(), Limit>) {
         let Some(key) = song_key(song) else {
             return;
@@ -81,11 +100,23 @@ impl RoomClient {
         match result {
             Ok(()) => {
                 self.song_checks.passed.insert(key);
-                let _ = self.add_song(song);
+                // Sent: the songs over a bound asked with it still said
+                // (a command sent clears the refusal shown).
+                if self.add_song(song).is_ok()
+                    && let Some(why) = self.song_checks.refusal()
+                {
+                    let _ = self.refuse(why);
+                }
             }
             Err(limit) => {
-                let _ = self.refuse(Refusal::OverLimit(limit));
-                self.version += 1;
+                let checks = &mut self.song_checks;
+                checks.refused = Some(match checks.refused {
+                    Some((first, n)) => (first, n + 1),
+                    None => (limit, 1),
+                });
+                if let Some(why) = checks.refusal() {
+                    let _ = self.refuse(why);
+                }
             }
         }
     }

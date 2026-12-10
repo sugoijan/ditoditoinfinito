@@ -973,6 +973,7 @@ room-refused-rules-changed = その間にほかの人がルールを変更しま
 room-refused-over-bytes = この曲の譜面ファイルは、ルームの曲に認められる大きさを超えているため、追加できません。
 room-refused-over-charts = この曲の譜面の数は、ルームの曲に認められる数を超えているため、追加できません。
 room-refused-over-pieces = この曲の譜面ファイルの中身は、ルームの曲に認められる量を超えているため、追加できません。
+room-refused-over-several = { $count }曲を追加できません。最初の曲：{ $reason }
 
 ## The room's song list (room model revision 17).
 

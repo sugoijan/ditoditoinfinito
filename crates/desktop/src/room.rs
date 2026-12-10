@@ -41,6 +41,8 @@ thread_local! {
     static NEWS: RefCell<Option<Sender<ShellNews>>> = const { RefCell::new(None) };
     /// Where the audience's threads send theirs ([`audience_inbox`]).
     static AUDIENCE_NEWS: RefCell<Option<NewsTx>> = const { RefCell::new(None) };
+    /// The songs' checks' thread ([`Checker`]), made with the first.
+    static CHECKER: RefCell<Option<Checker>> = const { RefCell::new(None) };
     /// TESTING ONLY: the seed the next practice room's CPUs are drawn
     /// from in place of the time it is made ([`seed_for_tests`]).
     static TEST_SEED: std::cell::Cell<Option<u64>> = const { std::cell::Cell::new(None) };
@@ -711,7 +713,26 @@ fn room_shell(
         RoomCall::Prepare(job) => prepare_library(&room, &job, library, None),
         RoomCall::Upload(job) => upload(*job),
         RoomCall::Preload(job) => preload(job),
+        // On a thread of its own, answered through the room's inbox
+        // (round R4: a pack's all read and parsed in one frame); where
+        // nothing reads an inbox (no online room), here as before.
         RoomCall::CheckSong(song) => {
+            let song = match news() {
+                Some(tx) => {
+                    let asked = CHECKER.with_borrow_mut(|c| {
+                        c.get_or_insert_with(|| Checker::new(check_song)).ask(song, tx)
+                    });
+                    match asked {
+                        Ok(()) => return,
+                        // Its thread gone: made again with the next.
+                        Err(song) => {
+                            CHECKER.with_borrow_mut(|c| *c = None);
+                            song
+                        }
+                    }
+                }
+                None => song,
+            };
             let result = check_song(&song.id);
             room.borrow_mut().song_checked(&song, result);
         }
@@ -814,6 +835,44 @@ pub fn room_screen_with(
     });
     let shell = room_shell(current(), songs.is_some(), play, close);
     select(env, current(), songs.as_ref(), sound, shell)
+}
+
+/// The library's songs checked before they are added to the room's list
+/// ([`check_song`]): one thread, a song at a time in the order asked
+/// (bounded: one thread whatever the pack's size, never the window's),
+/// each answer to the asking room's inbox.
+struct Checker {
+    jobs: Sender<(Box<ddi_ui::screens::data::SongEntry>, NewsTx)>,
+}
+
+type Check = fn(&str) -> Result<(), ddi_ui::state::room::limits::Limit>;
+
+impl Checker {
+    fn new(check: Check) -> Checker {
+        let (jobs, rx) = channel::<(Box<ddi_ui::screens::data::SongEntry>, NewsTx)>();
+        let spawned = std::thread::Builder::new()
+            .name("ddi-room-checks".into())
+            .spawn(move || {
+                for (song, tx) in rx {
+                    let result = check(&song.id);
+                    let _ = tx.0.send(ShellNews::SongChecked { song, result });
+                }
+            });
+        if let Err(e) = spawned {
+            ddi_log::warn!(target: "ddi::room", error = %e, "no thread for the songs' checks");
+        }
+        Checker { jobs }
+    }
+
+    /// `song` checked on the thread, its answer to `tx`; given back where
+    /// the thread is gone (or never started).
+    fn ask(
+        &self,
+        song: Box<ddi_ui::screens::data::SongEntry>,
+        tx: NewsTx,
+    ) -> Result<(), Box<ddi_ui::screens::data::SongEntry>> {
+        self.jobs.send((song, tx)).map_err(|e| (e.0).0)
+    }
 }
 
 /// Library song `id` held to the bounds a song shared with a room is
@@ -955,4 +1014,66 @@ fn select(
     .with_shell(calls, feed)
     .with_finding_by(finding_offered)
     .with_room(room, shell)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use ddi_ui::screens::data::SongEntry;
+    use ddi_ui::state::room::limits::Limit;
+    use std::sync::Mutex;
+    use std::thread::ThreadId;
+
+    /// The threads [`record`] ran on.
+    static RAN_ON: Mutex<Vec<ThreadId>> = Mutex::new(Vec::new());
+
+    /// A check that says where it ran: every third song over a bound.
+    fn record(id: &str) -> Result<(), Limit> {
+        RAN_ON.lock().unwrap().push(std::thread::current().id());
+        match id.trim_start_matches("song-").parse::<u32>() {
+            Ok(n) if n % 3 == 0 => Err(Limit::Bytes),
+            _ => Ok(()),
+        }
+    }
+
+    /// Round R4 (B1): a pack's checks are not run on the thread asking
+    /// (the window's), however many: none of 40 there, all on one thread
+    /// of their own, each answered through the room's inbox in the order
+    /// asked.
+    #[test]
+    fn a_packs_checks_run_off_the_window_on_one_thread() {
+        let (tx, mut inbox) = news_inbox();
+        let checker = Checker::new(record);
+        let me = std::thread::current().id();
+        for n in 0..40 {
+            let song = SongEntry {
+                id: format!("song-{n}"),
+                ..SongEntry::default()
+            };
+            checker.ask(Box::new(song), tx.clone()).unwrap();
+        }
+        let mut answers = Vec::new();
+        // Until all are answered (a backstop of 30 s should none come).
+        for _ in 0..30_000 {
+            answers.extend(inbox());
+            if answers.len() >= 40 {
+                break;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(1));
+        }
+        let said: Vec<(String, bool)> = answers
+            .into_iter()
+            .filter_map(|n| match n {
+                ShellNews::SongChecked { song, result } => Some((song.id, result.is_ok())),
+                _ => None,
+            })
+            .collect();
+        let expected: Vec<(String, bool)> =
+            (0..40).map(|n| (format!("song-{n}"), n % 3 != 0)).collect();
+        assert_eq!(said, expected);
+        let ran = RAN_ON.lock().unwrap().clone();
+        assert_eq!(ran.len(), 40);
+        assert!(!ran.contains(&me), "a check ran on the asking thread");
+        assert!(ran.iter().all(|t| *t == ran[0]), "one thread for them all");
+    }
 }

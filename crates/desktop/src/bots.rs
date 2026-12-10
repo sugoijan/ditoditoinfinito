@@ -1479,7 +1479,7 @@ impl Bot {
         self.added = true;
         for song in self.adds.clone() {
             match room.borrow_mut().add_song(&song) {
-                Ok(()) => self.say(format!("added {} to the room's songs", song.title)),
+                Ok(_) => self.say(format!("added {} to the room's songs", song.title)),
                 Err(why) => self.say(format!("adding {} refused: {why:?}", song.title)),
             }
         }
@@ -2012,7 +2012,7 @@ impl Bot {
             host.added = true;
             for song in host.adds.clone() {
                 match room.borrow_mut().add_song(&song) {
-                    Ok(()) => say(format!("added {} to the room's songs", song.title)),
+                    Ok(_) => say(format!("added {} to the room's songs", song.title)),
                     Err(why) => say(format!("adding {} refused: {why:?}", song.title)),
                 }
             }
@@ -2271,7 +2271,7 @@ impl Bot {
                     if room.borrow().may_add() {
                         let added = room.borrow_mut().add_song(&song);
                         match added {
-                            Ok(()) => say(format!("added {} to the room's songs", song.title)),
+                            Ok(_) => say(format!("added {} to the room's songs", song.title)),
                             Err(why) => {
                                 say(format!("adding {} refused: {why:?}", song.title));
                                 room.borrow_mut().clear_refusal();

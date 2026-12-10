@@ -225,6 +225,20 @@ pub enum Refusal {
     /// shared is held to (decision 4 of 2026-12-08, [`limits`]): not added
     /// to the room's list, nothing uploaded.
     OverLimit(limits::Limit),
+    /// Several songs added together (a pack) over such bounds (round R4:
+    /// only the last was said): how many, and the first one's bound.
+    OverLimits { first: limits::Limit, songs: usize },
+}
+
+/// What adding a library song to the room's list did
+/// ([`RoomClient::add_song`]).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Adding {
+    /// Sent to the room.
+    Sent,
+    /// Waiting for the shell's check of its chart file
+    /// ([`limits`]): added once it answers, or refused saying why.
+    Checking,
 }
 
 /// Why a stage's song could not be prepared: what its loading reports as
@@ -491,6 +505,12 @@ pub enum ShellNews {
     SongUploaded {
         song: RoomSongId,
         result: Result<String, ShareError>,
+    },
+    /// A library song's chart file checked before it is added
+    /// ([`RoomClient::song_checked`]; desktop's, on a thread of its own).
+    SongChecked {
+        song: Box<SongEntry>,
+        result: Result<(), limits::Limit>,
     },
     Prepared {
         job: Box<LoadJob>,
@@ -4597,32 +4617,34 @@ impl RoomClient {
     /// Add library song `song` to the room's list: refused where this
     /// player may not, where a chart's digest is not known yet, or as the
     /// room refuses (the same song listed, the list full, their share of
-    /// it). Its upload follows once the room lists it.
-    pub fn add_song(&mut self, song: &SongEntry) -> Result<(), Refusal> {
+    /// it). Its upload follows once the room lists it. Sent, or waiting
+    /// for the shell's check of its chart file.
+    pub fn add_song(&mut self, song: &SongEntry) -> Result<Adding, Refusal> {
         // Not allowed first; what stops any addition is asked below with
         // the song, whose own refusals (listed already) come first.
         if let Some(why) = self.add_unauthorized() {
-            return self.refuse(why);
+            return self.refuse(why).map(|()| Adding::Sent);
         }
         let Some(new) = new_song(song) else {
-            return self.refuse(Refusal::Chart(Unsupported::NoDigest));
+            return self.refuse(Refusal::Chart(Unsupported::NoDigest)).map(|()| Adding::Sent);
         };
         // The room's own decision asked first (the same song, this
         // player's half, a full list), so the refusal is said at the
         // press rather than when the room answers.
         if let Some(why) = self.state().add_refusal(self.me, Some(&new)) {
-            return self.refuse(Refusal::Room(why));
+            return self.refuse(Refusal::Room(why)).map(|()| Adding::Sent);
         }
         // Within a shared song's bounds, as the others' devices will hold
         // it: the shell reads its chart file first, and the song is added
         // once it answers (`limits`).
         if self.add_waits_for_check(new.key.as_str(), song) {
-            return Ok(());
+            return Ok(Adding::Checking);
         }
         self.library.insert(new.key.as_str().to_string(), song.clone());
         self.send(Command::AddSong {
             song: Box::new(new),
         })
+        .map(|()| Adding::Sent)
     }
 
     /// The songs of `songs` (a pack of this player's library) that could
@@ -4657,7 +4679,9 @@ impl RoomClient {
 
     /// More's Add this pack (on My songs): each of `songs` that may be
     /// added ([`Self::pack_addable`]) added to the room's list, uploaded
-    /// one at a time as any added song; how many. Its progress is
+    /// one at a time as any added song; how many (those still waiting for
+    /// their check counted: any over a bound is said after, with how many
+    /// were, `Refusal::OverLimits`). Its progress is
     /// [`Self::pack_progress`].
     pub fn add_pack(&mut self, songs: &[SongEntry]) -> Result<usize, Refusal> {
         let adding: Vec<SongEntry> = self.pack_addable(songs).into_iter().cloned().collect();
@@ -5880,6 +5904,7 @@ impl RoomClient {
                     self.song_upload_progress(song, done, total)
                 }
                 ShellNews::SongUploaded { song, result } => self.song_upload_finished(song, result),
+                ShellNews::SongChecked { song, result } => self.song_checked(&song, result),
                 ShellNews::Prepared { job, result } => self.finish_load(&job, result),
                 ShellNews::PreparedShared { job, result } => {
                     self.finish_shared_found(&job, result.map(|f| *f))

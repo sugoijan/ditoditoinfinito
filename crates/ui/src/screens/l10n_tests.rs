@@ -1354,6 +1354,10 @@ fn room_walk(env: &Env, harness: &dyn Fn() -> Harness, found: &mut BTreeSet<Stri
         Refusal::Load(LoadProblem::PlanMismatch),
         Refusal::Load(LoadProblem::OverLimit(crate::state::room::limits::Limit::Pieces)),
         Refusal::OverLimit(crate::state::room::limits::Limit::Bytes),
+        Refusal::OverLimits {
+            first: crate::state::room::limits::Limit::Charts,
+            songs: 3,
+        },
     ] {
         checked(vec![super::room::refusal_text(&r).into()], found);
     }

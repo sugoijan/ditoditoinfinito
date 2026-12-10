@@ -569,14 +569,14 @@ impl Finder {
             playable.iter().filter(|e| r.listed(e).is_none()).cloned().collect()
         };
         let added = if playable.len() == 1 {
-            room.borrow_mut().add_song(&playable[0]).map(|()| 1)
+            room.borrow_mut().add_song(&playable[0]).map(|_| 1)
         } else {
             room.borrow_mut().add_pack(&playable)
         };
         let added = match added {
             // None of a pack's (all listed, or no room left): the room's
             // words for the first.
-            Ok(0) => room.borrow_mut().add_song(&playable[0]).map(|()| 1),
+            Ok(0) => room.borrow_mut().add_song(&playable[0]).map(|_| 1),
             other => other,
         };
         match added {

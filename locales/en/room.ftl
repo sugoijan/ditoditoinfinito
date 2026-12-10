@@ -2230,6 +2230,15 @@ room-refused-rules-changed = Someone else changed the rules meanwhile. Here they
 room-refused-over-bytes = This song's chart file is larger than a room's song may be, so it can't be added.
 room-refused-over-charts = This song has more charts than a room's song may have, so it can't be added.
 room-refused-over-pieces = This song's chart file holds more than a room's song may hold, so it can't be added.
+# Refused on My songs when several songs added together (a pack) are
+# each over such a bound: how many, then the first one's reason, one of
+# the three lines above.
+# $count (Number) how many songs could not be added (two or more)
+# $reason (String) why the first of them could not be
+room-refused-over-several = { $count ->
+    [one] One song can't be added. { $reason }
+   *[other] { $count } songs can't be added. The first: { $reason }
+}
 
 ## The room's song list (room model revision 17): an online room's song
 ## select has two tabs over its list, the room's own songs (the same for

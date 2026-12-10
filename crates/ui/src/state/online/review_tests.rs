@@ -541,3 +541,51 @@ fn a_song_over_a_shared_songs_bound_is_refused_at_the_add() {
     tick(&clock, &mut [&mut alice, &mut bob], 400);
     assert_eq!(bob.room_songs().len(), 2);
 }
+
+/// Round R4 (B6): adding says whether a song was sent or waits for its
+/// check, and of songs asked together (a pack), those over a bound are
+/// said with how many and the first's bound, a song sent between them
+/// not clearing it; a later add starts its own count.
+#[test]
+fn a_packs_songs_over_a_bound_are_counted_with_the_first_reason() {
+    use super::tests::room::person;
+    use crate::state::room::limits::Limit;
+    use crate::state::room::{Adding, Refusal};
+    let clock = ManualClock::new(1_000);
+    let server = room_of(&clock, &["bob"]);
+    let mut alice = client(&server, person(&server, "alice"), "alice", 1_000);
+    let mut bob = client(&server, person(&server, "bob"), "bob", 1_000);
+    tick(&clock, &mut [&mut alice, &mut bob], 400);
+    let pack: Vec<_> = (7..12).map(song_n).collect();
+    alice.set_library(&pack);
+    alice.check_songs(true);
+    assert_eq!(alice.add_song(&pack[0]), Ok(Adding::Checking));
+    assert_eq!(alice.add_pack(&pack[1..4]), Ok(3));
+    assert_eq!(alice.take_song_checks().len(), 4);
+    alice.song_checked(&pack[0], Err(Limit::Bytes));
+    assert_eq!(alice.refusal(), Some(&Refusal::OverLimit(Limit::Bytes)));
+    alice.song_checked(&pack[1], Ok(()));
+    alice.song_checked(&pack[2], Err(Limit::Charts));
+    alice.song_checked(&pack[3], Err(Limit::Pieces));
+    assert_eq!(
+        alice.refusal(),
+        Some(&Refusal::OverLimits {
+            first: Limit::Bytes,
+            songs: 3
+        })
+    );
+    tick(&clock, &mut [&mut alice, &mut bob], 400);
+    tick(&clock, &mut [&mut alice, &mut bob], 400);
+    assert_eq!(bob.room_songs().len(), 1);
+    // A later add, once those are answered: its own count.
+    assert_eq!(alice.add_song(&pack[4]), Ok(Adding::Checking));
+    alice.take_song_checks();
+    alice.song_checked(&pack[4], Err(Limit::Charts));
+    assert_eq!(alice.refusal(), Some(&Refusal::OverLimit(Limit::Charts)));
+    // Without the check, sent at once.
+    alice.check_songs(false);
+    alice.clear_refusal();
+    let other = song_n(12);
+    alice.set_library(std::slice::from_ref(&other));
+    assert_eq!(alice.add_song(&other), Ok(Adding::Sent));
+}

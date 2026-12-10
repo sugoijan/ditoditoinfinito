@@ -3885,16 +3885,24 @@ fn sharing_status(r: &RoomClient, up: StageId, number: usize) -> Option<UiText> 
     })
 }
 
+/// Why a library song may not be added: the bound it is over.
+fn over_limit_text(limit: Limit) -> UiText {
+    match limit {
+        Limit::Bytes => m::refused_over_bytes(),
+        Limit::Charts => m::refused_over_charts(),
+        Limit::Pieces => m::refused_over_pieces(),
+    }
+}
+
 /// What a refusal says, on the status line.
 pub fn refusal_text(why: &Refusal) -> UiText {
     match why {
         Refusal::Load(p) => load_problem_text(*p),
         Refusal::Preparing => m::refused_preparing(),
-        Refusal::OverLimit(limit) => match limit {
-            Limit::Bytes => m::refused_over_bytes(),
-            Limit::Charts => m::refused_over_charts(),
-            Limit::Pieces => m::refused_over_pieces(),
-        },
+        Refusal::OverLimit(limit) => over_limit_text(*limit),
+        Refusal::OverLimits { first, songs } => {
+            m::refused_over_several(*songs, over_limit_text(*first))
+        }
         Refusal::Chart(Unsupported::NoDigest) => m::chart_no_digest(),
         Refusal::Chart(Unsupported::Layout { style }) => {
             let name = ddi_chart::Layout::builtin(style).map_or(style.clone(), |l| l.name);
