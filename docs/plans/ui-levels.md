@@ -5675,7 +5675,9 @@ home, a section and a chooser show their pictures as they open.
 
 - *The list* (`ddi_ui::screens::options::ahead::plan`): made from the
   options' tree and model as the shell has them, an `OptionsScreen`
-  built and laid out for the viewport but never pushed, each row's
+  built for the viewport but never laid out nor pushed (round S6A: the
+  home's art alone made, a chooser's area from the same metrics as
+  Settings' own), each row's
   chooser or dial built the same way (`ChooserDialog::planned`,
   `DialDialog::planned`), in order: the home's stills; the cards of the
   section last visited (`options::last_section`, Gameplay before one
@@ -5683,8 +5685,14 @@ home, a section and a chooser show their pictures as they open.
   choosers and dials; the other sections' cards, choosers and dials,
   the rows Basic shows; then, at Advanced, the rows Advanced alone
   shows. Within a part, grouped by skin and layout, so each variant of
-  a skin is readied once. Made again where what it is made from
-  changed (`ahead::key`: the settings, the language, the level, the
+  a skin is readied once. A shell makes it a part a frame (round S6A,
+  `ahead::Planner`, `ddi_shell::stills::AheadFollow`: the whole in one
+  frame took 40 to 70 ms optimized; its skin is kept and frames wanted
+  until the last part, `Stills::extend_ahead`). Made again where what
+  it is made from changed (`ahead::key`: the settings, but for what
+  changes outside Settings and no still reads, the volumes, the songs'
+  offsets, the sound outputs' and displays' last seen and the like,
+  since round S6A; the language, the level, the
   judgment words, the last section, the viewport, the skins; and since
   code review 4, `stills::ahead_inputs`: a skin replaced, the emotes
   there and the system's reduced motion, which the stills' keys or
