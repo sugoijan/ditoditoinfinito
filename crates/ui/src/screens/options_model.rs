@@ -2937,8 +2937,9 @@ impl OptionsModel {
     }
 
     /// Data's "Twitch access" (round TW1b, A4): what is connected, in
-    /// words, and Disconnect (asked once more); one quiet line of what it
-    /// is for to someone signed out or with nothing connected.
+    /// words, and Disconnect (asked once more); to someone signed in with
+    /// nothing allowed, who and that nothing is read (round DW); one quiet
+    /// line of what it is for to someone signed out.
     fn twitch_row(&self) -> OptionDef {
         use ddi_l10n::msg::twitch as t;
         let row = &self.world.twitch;
@@ -2959,6 +2960,16 @@ impl OptionsModel {
                 [t::disconnect()],
                 t::connected(UiText::data(&row.login), UiText::data(row.words())),
                 t::connected_description(),
+            )
+        } else if row.signed_in && !row.login.is_empty() {
+            // Round DW: signed in, nothing allowed yet: who, and that the
+            // sign-in alone reads nothing.
+            actions(
+                "twitch",
+                t::access(),
+                Vec::<UiText>::new(),
+                t::signed_in(UiText::data(&row.login)),
+                t::signed_in_description(),
             )
         } else {
             actions("twitch", t::access(), Vec::<UiText>::new(), t::none(), t::about())
@@ -6069,7 +6080,7 @@ mod tests {
 
     /// Round TW1b (A4): Data's "Twitch access" says what is connected in
     /// words and offers Disconnect, asked once more; signed out or with
-    /// nothing connected, one quiet line and no button.
+    /// nothing connected, no button.
     #[test]
     fn data_says_the_twitch_access_and_disconnects_it() {
         let none = OptionsModel::new(Settings::default(), World::default());
@@ -6094,8 +6105,82 @@ mod tests {
         assert_eq!((title.as_str(), yes.as_str()), ("Disconnect Twitch access?", "Disconnect"));
         assert!(body.contains("nobody is removed"));
         m.reset(&Reset::Twitch);
-        assert_eq!(find(&m.data(), "twitch").note, "Nothing connected");
+        // Still signed in, nothing allowed now (round DW).
+        assert_eq!(find(&m.data(), "twitch").note, "Signed in as host");
         assert_eq!(m.action("twitch", 0), Act::Nothing);
+    }
+
+    /// Round DW: each state's note and description, in order of
+    /// precedence: not known yet (checking, unreachable, unasked) before
+    /// anything else, then connected, then signed in with nothing allowed
+    /// ("Signed in as …", the sign-in alone reads nothing), then signed
+    /// out ("Nothing connected", what it is for).
+    #[test]
+    fn the_twitch_access_note_says_each_state() {
+        let row_of = |twitch: TwitchRow| {
+            let world = World {
+                twitch,
+                ..World::default()
+            };
+            let m = OptionsModel::new(Settings::default(), world);
+            let r = find(&m.data(), "twitch").clone();
+            let buttons = match &r.kind {
+                OptionKind::Actions(b) => b.clone(),
+                k => panic!("{k:?}"),
+            };
+            (r.note.clone(), r.description.clone(), buttons)
+        };
+        let about = ddi_l10n::msg::twitch::about().to_string();
+        let nothing_read = ddi_l10n::msg::twitch::signed_in_description().to_string();
+        let signed_in = |features: &[&str], login: &str, status| TwitchRow {
+            signed_in: true,
+            features: features.iter().map(|f| f.to_string()).collect(),
+            login: login.into(),
+            status,
+        };
+        // Signed out.
+        assert_eq!(
+            row_of(TwitchRow::default()),
+            ("Nothing connected".into(), about.clone(), vec![])
+        );
+        // Signed in, nothing allowed.
+        assert_eq!(
+            row_of(signed_in(&[], "carol", TwitchStatus::Known)),
+            ("Signed in as carol".into(), nothing_read.clone(), vec![])
+        );
+        assert_eq!(
+            nothing_read,
+            "You’re signed in with Twitch. The game reads nothing from your account until you allow bans or chat."
+        );
+        // Signed in with no login known: as signed out.
+        assert_eq!(
+            row_of(signed_in(&[], "", TwitchStatus::Known)).0,
+            "Nothing connected"
+        );
+        // Connected.
+        assert_eq!(
+            row_of(signed_in(&["chat"], "carol", TwitchStatus::Known)),
+            (
+                "carol: chat".into(),
+                ddi_l10n::msg::twitch::connected_description().to_string(),
+                vec!["Disconnect".to_string()]
+            )
+        );
+        // Not known yet comes first, signed in or not.
+        for features in [&[][..], &["bans"][..]] {
+            assert_eq!(
+                row_of(signed_in(features, "carol", TwitchStatus::Checking)),
+                ("Checking…".into(), about.clone(), vec![])
+            );
+            assert_eq!(
+                row_of(signed_in(features, "carol", TwitchStatus::Unreachable)).0,
+                ddi_l10n::msg::twitch::unreachable().to_string()
+            );
+            assert_eq!(
+                row_of(signed_in(features, "carol", TwitchStatus::Unasked)).0,
+                ddi_l10n::msg::twitch::unasked().to_string()
+            );
+        }
     }
 
 }

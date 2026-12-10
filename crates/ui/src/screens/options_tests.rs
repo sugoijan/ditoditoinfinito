@@ -1156,6 +1156,75 @@ fn twitch_access_shows_the_glitch_whole_in_every_state() {
     }
 }
 
+/// Round DW: Twitch access's card signed in with nothing allowed ("Signed
+/// in as …" and that the sign-in alone reads nothing) laid out whole, its
+/// note on one line uncut (squeezed at most as a run may be, never cut
+/// with "…", for a login of up to 13 letters; a longer one is cut at its
+/// end) and its description in the panel uncut, in English and Japanese,
+/// in General and in Battle's "From other sections" copy.
+#[test]
+fn twitch_access_signed_in_with_nothing_allowed_is_laid_out_whole() {
+    use super::options_model::TwitchRow;
+    for lang in ["en", "ja"] {
+        ddi_l10n::set_language(lang);
+        let mut r = rig([1280.0, 720.0], DESIGN);
+        r.model.borrow_mut().world.twitch = TwitchRow {
+            signed_in: true,
+            features: Vec::new(),
+            login: "abcdefghijklm".into(),
+            ..Default::default()
+        };
+        *r.feed.borrow_mut() = Some(r.model.borrow().data());
+        r.h.ui
+            .broadcast(crate::Message::new(super::options::OPTIONS_CHANGED));
+        r.h.run(0.1);
+        let note = ddi_l10n::msg::twitch::signed_in(ddi_l10n::UiText::data("abcdefghijklm"))
+            .to_string();
+        let description = ddi_l10n::msg::twitch::signed_in_description().to_string();
+        for section in ["General", "Multiplayer"] {
+            r.section(section);
+            r.row("twitch");
+            r.h.run(0.1);
+            let i = r
+                .state
+                .borrow()
+                .option_rows
+                .iter()
+                .position(|id| id == "twitch")
+                .unwrap();
+            let shown = r.h.ui.actor(&format!("Option{i}.Note")).expect("the note");
+            let ddi_actor::Kind::Text(t) = &shown.kind else {
+                panic!("a text");
+            };
+            assert_eq!(t.text(), note, "{lang} {section}");
+            assert!(
+                crate::look::mono_width(t.text(), 12.0)
+                    <= t.max_width / ddi_actor::ELLIPSIS_SQUEEZE,
+                "{lang} {section}: {} in {}",
+                crate::look::mono_width(t.text(), 12.0),
+                t.max_width
+            );
+            // The description's lines, whole.
+            let lines: Vec<String> = (0..8)
+                .filter_map(|k| {
+                    let a = r.h.ui.actor(&format!("Description.Line{k}"))?;
+                    match &a.kind {
+                        ddi_actor::Kind::Text(t) => Some(t.text().to_string()),
+                        _ => None,
+                    }
+                })
+                .collect();
+            let squeeze = |s: &str| s.chars().filter(|c| !c.is_whitespace()).collect::<String>();
+            assert_eq!(
+                squeeze(&lines.concat()),
+                squeeze(&description),
+                "{lang} {section}: {lines:?}"
+            );
+        }
+    }
+    ddi_l10n::set_language("en");
+}
+
 /// The last cursor `requests` set, if any.
 fn cursor_in(requests: &[UiRequest]) -> Option<crate::request::Cursor> {
     requests.iter().rev().find_map(|r| match r {

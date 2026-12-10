@@ -3,8 +3,15 @@
 # Options → Data and privacy's row: Twitch access a room's features use (about 16
 # letters).
 twitch-access = Twitch access
-# The row's note when nothing is connected, or the person is signed out.
+# The row's note when the person is signed out.
 twitch-none = Nothing connected
+# Round DW: the row's note for a person signed in who allowed nothing
+# yet (neither bans nor chat).
+# Variables:
+#   $login (String) - their Twitch account
+twitch-signed-in = Signed in as { $login }
+# The row's description then: the sign-in alone reads nothing.
+twitch-signed-in-description = You’re signed in with Twitch. The game reads nothing from your account until you allow bans or chat.
 # Round PC: the row's note while the game asks our server who is signed
 # in on this device, and where it could not (the network, the server).
 twitch-checking = Checking…

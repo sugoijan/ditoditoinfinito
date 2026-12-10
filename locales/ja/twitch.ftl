@@ -2,6 +2,8 @@
 
 twitch-access = Twitchアクセス
 twitch-none = 何も接続されていません
+twitch-signed-in = { $login }でサインイン中
+twitch-signed-in-description = Twitchでサインインしています。バンやチャットを許可するまで、ゲームはアカウントから何も読み取りません。
 twitch-checking = 確認中…
 twitch-unreachable = 確認できませんでした。サーバーが応答しません
 twitch-unasked = この端末ではまだ確認していません

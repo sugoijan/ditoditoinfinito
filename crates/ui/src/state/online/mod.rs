@@ -800,7 +800,10 @@ impl Online {
                 return TwitchRow {
                     signed_in: true,
                     features: me.twitch.features.clone(),
-                    login: me.twitch.login.clone().unwrap_or_default(),
+                    // Their Twitch account's, else theirs (round DW: one
+                    // who allowed nothing yet may have no Twitch login
+                    // in `/me`'s access, `Me::own_channel`).
+                    login: me.twitch.login.clone().unwrap_or_else(|| me.login.clone()),
                     // Round R4: a Disconnect the server has not answered
                     // yet is being checked.
                     status: if self.disconnecting.is_some() {

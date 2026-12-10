@@ -219,3 +219,35 @@ fn a_disconnect_the_server_took_keeps_the_access_gone() {
     assert!(row.signed_in && !row.connected(), "{row:?}");
     assert_eq!(row.status, TwitchStatus::Known);
 }
+
+/// Round DW: signed in with nothing allowed, `/me`'s access names no
+/// Twitch login (or says none at all): the row names the person by the
+/// login they signed in with, so it says "Signed in as …".
+#[test]
+fn signed_in_with_nothing_allowed_names_the_person() {
+    for me in [
+        ME.to_string(),
+        {
+            let mut me: serde_json::Value = serde_json::from_str(ME).unwrap();
+            me["twitch"] = serde_json::json!({ "features": [], "login": null });
+            me.to_string()
+        },
+    ] {
+        ddi_platform::storage::install(Rc::new(ddi_platform::storage::MemoryStore::default()));
+        let r = rig(
+            Platform::Desktop,
+            Box::new(move |req| match (req.method, req.path.as_str()) {
+                (Method::Get, "/me") => ok(&me),
+                _ => panic!("unexpected {req:?}"),
+            }),
+        );
+        let kept = Kept::new();
+        let online = r.online.clone();
+        kept.online_or(|| online.clone());
+        r.online.borrow_mut().check();
+        r.online.borrow_mut().poll(0);
+        let row = kept.twitch_row();
+        assert!(row.signed_in && !row.connected(), "{row:?}");
+        assert_eq!(row.login, "carol");
+    }
+}
