@@ -141,6 +141,7 @@ pub fn refusal_words(r: &Refusal) -> (&'static str, String) {
         Refusal::Load(p) => ("load", p.code().to_string()),
         Refusal::Preparing => ("preparing", String::new()),
         Refusal::OverLimit(l) => ("over limit", format!("{l:?}")),
+        Refusal::OverLimits { first, songs } => ("over limits", format!("{first:?}, {songs} songs")),
     }
 }
 
