@@ -1321,6 +1321,10 @@ pub struct Stills<L: SkinLoad> {
     ahead_open: bool,
     /// Gameplay shows (round PA2, [`Stills::set_play`]).
     play: bool,
+    /// The skin the stills' preview holds was readied for a still drawn
+    /// ahead, no screen's still since (round PA3,
+    /// [`Stills::let_go_once_listed`]).
+    ahead_skin: bool,
     credit: f64,
     resolution: f64,
     /// What this frame's step of drawing ahead was charged, and the
@@ -1509,6 +1513,7 @@ impl<L: SkinLoad> Default for Stills<L> {
             small: false,
             ahead_open: false,
             play: false,
+            ahead_skin: false,
             credit: 0.0,
             resolution: f64::INFINITY,
             charged: None,
@@ -1804,6 +1809,39 @@ impl<L: SkinLoad> Stills<L> {
         self.play = play;
     }
 
+    /// Once drawing ahead has nothing left on its list (round PA3, the
+    /// maintainer's decision of 2026-12-10): the stills' preview lets go
+    /// of the skin it readied for it, so that a screen at rest holds one
+    /// copy (the field preview's, or a play's), the stills drawn kept.
+    /// Never a skin a screen uses: a still a screen asked for waiting to
+    /// be drawn (the prompt's choosers too), a chooser's live tiles, or
+    /// the stills the screens ask for now drawn with it (Settings' cards,
+    /// whose skin is kept for their next change). A list made again later
+    /// (a setting, the language, the level, a skin replaced) reads the
+    /// skin it needs again.
+    fn let_go_once_listed(&mut self) {
+        let listed = self.queue.ahead_left() == 0 && !self.queue.jobs.iter().any(|j| j.ahead);
+        if !self.ahead_skin || !listed || self.queue.shown_pending() || !self.live.is_empty() || !self.skin_kept() {
+            return;
+        }
+        self.ahead_skin = false;
+        let shown = self.skin.shown().map(|(w, _)| w.clone());
+        let used = shown.is_some_and(|w| {
+            self.last.as_ref().is_some_and(|last| {
+                last.stills
+                    .iter()
+                    .any(|s| !s.subject.is_generated() && job_of(s).want == w)
+            })
+        });
+        if used {
+            return;
+        }
+        self.skin.cancel();
+        self.skin = SkinSlot::default();
+        self.staging = None;
+        self.release = self.preview.as_ref().is_some_and(|p| p.noteskin().is_some());
+    }
+
     /// Whether the stills' preview holds a skin or reads one (shown,
     /// loading or being put on it): what a play must not keep beside its
     /// own (round PA2).
@@ -2040,6 +2078,7 @@ impl<L: SkinLoad> Stills<L> {
         // Drawing ahead (round PL): a step of it where the share allows,
         // what it took counted against the share.
         let ahead = self.take_ahead();
+        self.let_go_once_listed();
         let waits_ahead = !ahead && !self.queue.shown_pending() && self.queue.jobs.iter().any(|j| j.ahead);
         let skip = waits_ahead && self.live.is_empty() && !self.warm;
         if self.pending() && !skip {
@@ -2420,6 +2459,8 @@ impl<L: SkinLoad> Stills<L> {
         if !ready_skin(&mut self.skin, preview, staging, &job.want, device, queue, start, install) {
             return Vec::new();
         }
+        // Whose skin it is now: drawing ahead's, or a screen's (round PA3).
+        self.ahead_skin = job.ahead;
         // Its skin's pipelines made a few a frame first (round ST2).
         if !preview.warm(device, encoder) {
             return Vec::new();
@@ -3735,5 +3776,95 @@ mod tests {
         assert!(s.queue.shown_pending());
         s.set_play(true);
         assert!(s.skin_kept(), "a screen's own still keeps its skin");
+    }
+
+    /// The stills' preview's skin readied for drawing ahead with `want`,
+    /// its list drawn (round PA3).
+    fn listed_with(want: SkinWant) -> Stills<Instant> {
+        let mut s: Stills<Instant> = Stills::default();
+        let layout = want.layout();
+        s.skin.want(want, layout);
+        assert!(matches!(s.skin.step(|_, _, _| Instant), Some(Some(()))));
+        s.ahead_skin = true;
+        s.queue.set_ahead(Vec::new());
+        assert_eq!(s.ahead_left(), 0);
+        s
+    }
+
+    fn still_want() -> (Wanted, SkinWant) {
+        let w = pictures("card-still", 1, 0);
+        let want = job_of(&w.stills[0]).want;
+        (w, want)
+    }
+
+    /// Round PA3: once the list drawn ahead is done, the stills' preview
+    /// lets go of the skin it readied for it, the stills kept; a list made
+    /// again reads it again.
+    #[test]
+    fn the_skin_drawn_ahead_with_is_let_go_once_the_list_is_done() {
+        let (_, want) = still_want();
+        let mut s = listed_with(want.clone());
+        // Something left on the list: kept.
+        s.queue.set_ahead(jobs_of(&pictures("chooser-still/row", 2, 0)));
+        s.let_go_once_listed();
+        assert!(s.skin_kept(), "the list not done");
+        // Done: let go.
+        s.queue.set_ahead(Vec::new());
+        s.let_go_once_listed();
+        assert!(!s.skin_kept(), "let go once the list is done");
+        // A skin a screen's still readied (not drawing ahead's): kept.
+        let mut s = listed_with(want);
+        s.ahead_skin = false;
+        s.let_go_once_listed();
+        assert!(s.skin_kept(), "a screen's skin");
+    }
+
+    /// Round PA3: never a skin a screen uses: a still a screen asked for
+    /// waiting (a chooser's tiles, the prompt's choosers), a chooser's
+    /// live tile, or the stills the screens ask for drawn with it
+    /// (Settings' cards).
+    #[test]
+    fn a_skin_a_screen_uses_is_never_let_go_once_listed() {
+        let (w, want) = still_want();
+        // A still asked for, waiting to be drawn.
+        let mut s = listed_with(want.clone());
+        s.queue.want(&pictures("chooser-still/row", 1, 90));
+        assert!(s.queue.shown_pending());
+        s.let_go_once_listed();
+        assert!(s.skin_kept(), "a still waiting");
+        // A chooser's live tile.
+        let mut s = listed_with(want.clone());
+        s.live.push(Live {
+            job: job_of(&w.stills[0]),
+            preview: None,
+            skin: SkinSlot::default(),
+            registered: None,
+            generated: None,
+            since: None,
+            hand: HandDraw::default(),
+            staging: None,
+            touch: Default::default(),
+            chat: None,
+            chat_since: None,
+            shows: None,
+            others: Default::default(),
+        });
+        s.let_go_once_listed();
+        assert!(s.skin_kept(), "a live tile");
+        // The stills shown drawn with it (Settings' cards): kept, and
+        // asked no more of once decided.
+        let mut s = listed_with(want);
+        s.last = Some(w);
+        s.let_go_once_listed();
+        assert!(s.skin_kept(), "the stills shown drawn with it");
+        assert!(!s.ahead_skin);
+        // Another skin shown: the one drawn ahead with goes.
+        let mut s = listed_with(SkinWant {
+            key: Some("bundled:Delta".into()),
+            ..still_want().1
+        });
+        s.last = Some(pictures("card-still", 1, 0));
+        s.let_go_once_listed();
+        assert!(!s.skin_kept(), "the stills shown drawn with another skin");
     }
 }

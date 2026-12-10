@@ -5722,7 +5722,11 @@ home, a section and a chooser show their pictures as they open.
   it (desktop's play host's prompt or play, `Host::gameplay`; on the
   web's play route only its own screens, the prompt and the results,
   and never the announcer studio's scene). It closes within the frame
-  any of them fails, a key's frame included.
+  any of them fails, a key's frame included. Both shells ask for
+  frames only while it has work and is open
+  (`Stills::ahead_wants_frames`; desktop's wake after the idle second,
+  `Ui::wake_in`), never for ever. A new device (the web's
+  lost one, desktop's) starts the stills afresh, the list with them.
 - *A play holds no skin drawn ahead* (round PA2, `Stills::set_play`):
   as gameplay begins, drawing ahead is shut and the stills' preview
   lets go of the skin it holds or reads, ready or not, unless a
@@ -5731,10 +5735,30 @@ home, a section and a chooser show their pictures as they open.
   only a skin not yet ready was given up, so a play after the list was
   drawn held a second copy (desktop: Infinito readied for danoni-5/9A,
   163.6 MB, beside the play's; the web: 78 MB). After the play,
-  drawing ahead goes on where it stopped, reading that skin again. Both shells ask for frames only while it has work
-  and is open (`Stills::ahead_wants_frames`; desktop's wake after the
-  idle second, `Ui::wake_in`), never for ever. A new device (the web's
-  lost one, desktop's) starts the stills afresh, the list with them.
+  drawing ahead goes on where it stopped, reading that skin again.
+  Settings' first visit after a play comes about 0.45 s later for it
+  (the home whole at about frame 112 rather than 85 in
+  `first_visits_walk`): accepted, the skin not read again early (the
+  maintainer's answer of 2026-12-10).
+- *The skin let go once the list is drawn* (round PA3, the maintainer's
+  decision of 2026-12-10, `Stills::let_go_once_listed`): once drawing
+  ahead has nothing left on its list, the stills' preview lets go of
+  the skin it readied for it, so that a screen at rest holds one copy
+  (desktop's idle start menu: 1 copy, 163.3 MB, where it held 2,
+  326.9 MB; the web's none, where it held one of 78.2 MB, its menu's
+  field preview holding none there); the stills drawn are
+  kept. Never a skin a screen uses: a still a screen asked for waiting
+  to be drawn (a chooser's tiles, the prompt's choosers), a chooser's
+  live tiles, or the stills the screens ask for now drawn with it
+  (Settings' cards keep theirs for their next change). A list made
+  again later (a setting, the language, the level, a skin replaced)
+  reads the skin it needs again: on desktop's start menu, the level
+  raised to Advanced redrew its 76 stills in 9.7 s, 9.8 s when the skin
+  was kept.
+- *Decided 2026-12-10, not built*: desktop draws ahead with the bundled
+  skins alone, as before (a folder's skin would run its Lua while the
+  player idles); the chart editor at rest draws ahead (about 30 frames
+  over 20 ms in its first 10 s at rest, as on the other screens).
 - *What it never does*: fetch (emotes are fetched only when a chooser
   with a chat picture opens; a chat still drawn ahead shows those
   already there), analyze a song's music or read its picture for the
@@ -5771,6 +5795,8 @@ PA2: every screen that waits on the player, the battle screens over
 the fake room among them, open at rest; a play's prompt gameplay; a
 screen or a dialog that comes without an input waits its second, under
 reduced motion too), `stills::tests::gameplay_lets_go_of_the_skin_drawn_ahead_with`,
+`the_skin_drawn_ahead_with_is_let_go_once_the_list_is_done` and
+`a_skin_a_screen_uses_is_never_let_go_once_listed` (round PA3),
 desktop's `stills_ahead_offscreen` (through the real shell: nothing
 under the loader; after the start menu idles, the home's stills, the
 section's cards and the focused card's chooser shown on the first frame
@@ -5778,7 +5804,10 @@ each is drawn; nothing during a play's prompt and play, nor on its
 results before their grade landed, then going on where it stopped;
 nothing for a second after a key; nothing with the switch Off; one
 skin held at a time; a play after the list was drawn holding its skin
-once; `DDI_AHEAD_TABLE=1` prints the idle seconds).
+once; an idle start menu holding one copy once the list is drawn,
+round PA3; `DDI_AHEAD_TABLE=1` prints the idle seconds; and
+`prompt_choosers_offscreen`, the prompt's choosers drawn while the
+prompt is gameplay).
 
 *Follow-up: Firefox* (2026-12-09; headless Firefox through the verify
 skill's `firefox.mjs`, 1280×720, the Mac at a load of 4 to 10). Its

@@ -1484,7 +1484,14 @@ Rust and the browser are implementation details, not advertised features.
   web's play route but its own screens and never the announcer studio's
   scene), which lets go of the skin drawing ahead readied, ready or not,
   `Stills::set_play`, so a play holds its skin once, drawing ahead going
-  on after it where it stopped; never a fetch nor a
+  on after it where it stopped; once its list is drawn the stills'
+  preview lets go of the skin it readied for it, never one a screen
+  uses (a still waiting, a chooser's live tiles, the stills shown drawn
+  with it), so a screen at rest holds one copy (round PA3,
+  `Stills::let_go_once_listed`; the maintainer's decisions of
+  2026-12-10: Settings' first visit after a play about 0.45 s later,
+  accepted; desktop's bundled skins alone; the editor at rest drawing
+  ahead); never a fetch nor a
   song's music analyzed for it; what it drew given at once when asked,
   in the frame that asks, before its screen's first frame is laid out
   (`Stills::give_kept`, both shells: the home, a section's cards and a

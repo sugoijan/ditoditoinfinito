@@ -8,7 +8,8 @@
 //! play or its prompt shows, nor its results before their grade landed
 //! (round PA2: then it goes on where it stopped), nor for a second after
 //! a key; nothing at all with the experimental switch Off; a play after
-//! the list was drawn holds its skin once (round PA2). Skipped where there
+//! the list was drawn holds its skin once (round PA2), and an idle start
+//! menu once the list is drawn holds one copy (round PA3). Skipped where there
 //! is no GPU adapter (CI). `DDI_AHEAD_TABLE=1` prints the idle seconds
 //! each part took (and everything, at Basic and at Advanced).
 
@@ -408,10 +409,6 @@ fn a_play_after_drawing_ahead_holds_its_skin_once() {
     let gpu = run.shell.gpu_for_tests().unwrap();
     let kept = gpu.chooser.held().0;
     assert!(kept > 0, "nothing drawn ahead");
-    assert!(
-        gpu.chooser.skin_kept(),
-        "the stills' preview holds the last skin it readied"
-    );
     let before = skin_store::stats_all();
     // The prompt, its play, a quit, the results: one copy on every frame
     // but the prompt's first (which lets go of the stills' skin).
@@ -464,4 +461,59 @@ fn a_play_after_drawing_ahead_holds_its_skin_once() {
         run.shell.gpu_for_tests().unwrap().chooser.held().0 >= kept,
         "the stills drawn ahead kept through the play"
     );
+}
+
+/// Round PA3: once the whole list is drawn on the start menu (frames
+/// driven until drawing ahead wants none), the stills' preview lets go of
+/// the last skin it readied: the device holds the field preview's one
+/// copy, the stills drawn kept. Counters only.
+#[test]
+fn an_idle_start_menu_holds_one_skin_once_the_list_is_drawn() {
+    use ddi_render::skin_store;
+    let _turn = TURN.lock().unwrap_or_else(|p| p.into_inner());
+    common::indexes();
+    ddi_desktop::audio::set_headless(true);
+    let Some(adapter) = common::gpu::adapter_or_skip() else {
+        return;
+    };
+    fresh(Level::Basic, false);
+    let mut run = Run::on(&adapter, "start");
+    run.revealed();
+    let from = run.t;
+    let before = drawn_ahead();
+    let mut most = 0;
+    loop {
+        run.step();
+        most = most.max(skin_store::stats_all().skins);
+        let gpu = run.shell.gpu_for_tests().unwrap();
+        if gpu.chooser.ahead_left() == 0
+            && !gpu.chooser.ahead_wants_frames()
+            && drawn_ahead() > before
+        {
+            break;
+        }
+        assert!(
+            run.t - from < 120.0,
+            "the list never drawn on the start menu"
+        );
+    }
+    assert!(
+        most >= 2,
+        "the field preview's copy and the stills' while drawing ahead: {most}"
+    );
+    // The frame that lets it go, and a few after.
+    for _ in 0..5 {
+        run.step();
+    }
+    let gpu = run.shell.gpu_for_tests().unwrap();
+    let now = skin_store::stats_all();
+    assert_eq!(now.skins, 1, "one copy on an idle start menu: {now:?}");
+    assert_eq!(
+        gpu.chooser.skins_held(),
+        0,
+        "the stills' previews hold none"
+    );
+    assert!(!gpu.chooser.skin_kept());
+    assert!(gpu.chooser.held().0 > 0, "the stills drawn kept");
+    assert!(!gpu.chooser.ahead_wants_frames(), "no frames asked for");
 }
