@@ -222,9 +222,17 @@ fn the_play_history_on_desktop() {
         kept.iter().next().map(|(_, s)| s.clone()).unwrap()
     };
     // Three more on earlier days: one autoplayed, one quit, one plain
-    // (in memory: what the screen lists, never written).
+    // (in memory: what the screen lists, never written). The first two
+    // on the one day before this play's, whatever the hour the test
+    // runs at: the second an hour from the first, on the side that is
+    // still that day by this computer's clock (it was 0.2 of a day
+    // before it, which before 4:48 in the morning was a day earlier).
+    let hour = DAY / 24.0;
+    let tz = f64::from(ddi_desktop::play::replays::tz_minutes(first.time)) * 60_000.0;
+    let into_day = (first.time + tz).rem_euclid(DAY);
+    let second = if into_day >= 2.0 * hour { 1.0 + 1.0 / 24.0 } else { 1.0 - 1.0 / 24.0 };
     let mut more = Vec::new();
-    for (n, days) in [(0, 1.0), (1, 1.2), (2, 3.0)] {
+    for (n, days) in [(0, 1.0), (1, second), (2, 3.0)] {
         let mut s = first.clone();
         s.time -= days * DAY;
         match n {
