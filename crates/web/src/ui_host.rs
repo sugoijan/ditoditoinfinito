@@ -2701,7 +2701,9 @@ fn publish_now(h: &Host) {
                     "Watch",
                     "GoTo",
                     "Play",
+                    "Remove",
                     "Back",
+                    "Link.Back",
                 ]
                 .map(String::from),
             );

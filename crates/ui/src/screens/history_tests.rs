@@ -700,3 +700,184 @@ fn a_flicked_list_asks_for_frames_until_it_rests_and_a_tap_then_chooses() {
     let after = view(&e).selected;
     assert!(after.is_some() && after != before, "{before:?} {after:?}");
 }
+
+/// Round R4 (H1): a history whose read failed (desktop's thread answered
+/// with an error, the web's store failing) stops asking for frames and
+/// says so; read again later, the plays come in.
+#[test]
+fn a_history_never_read_stops_asking_for_frames_and_says_so() {
+    // Never loaded: the store's read failed, as the shells say it.
+    let plays = Plays::new(Rc::new(MemoryPlayStore::default()));
+    plays.failed_to_read();
+    let (mut h, e, _) = open(plays.clone(), super::super::DESIGN);
+    // Half a minute of the shell's loop.
+    let mut frames = 0;
+    for _ in 0..1800 {
+        if !h.ui.needs_redraw() {
+            break;
+        }
+        h.frame(1.0 / 60.0);
+        frames += 1;
+    }
+    assert!(frames < 1800, "still asking for frames after 30 s");
+    assert!(
+        view(&e).sentence.is_some(),
+        "a blank list with nothing said"
+    );
+    assert_eq!(
+        view(&e).sentence.as_deref(),
+        Some(&*String::from(msg::unread()))
+    );
+    // Read again (the shell's next try): the plays come in.
+    plays.load(|r| r.unwrap());
+    plays.adopt(vec![(id(AT), ddi_play(AT, 0.9))]);
+    h.run(0.3);
+    let v = view(&e);
+    assert_eq!((v.listed, v.sentence), (1, None));
+}
+
+/// Round R4 (H3): until the library's songs are in (the web reads them
+/// after the page is up), no play is listed (each would read as a song
+/// gone); where they could not be read, a play they would name says so.
+#[test]
+fn plays_wait_for_the_songs_and_a_failed_read_is_not_a_song_gone() {
+    let read = Rc::new(std::cell::Cell::new(SongsRead::Reading));
+    let e = env();
+    let mut h = Harness::new(super::super::DESIGN, super::super::DESIGN, 1.0, crate::TextMode::Own);
+    let mut source = HistorySource::new(three(), Rc::new(Vec::new), Rc::new(|_, _| true));
+    source.songs_read = Rc::new({
+        let read = read.clone();
+        move || read.get()
+    });
+    h.push(HistoryScreen::new(e.clone(), source));
+    h.run(0.5);
+    let v = view(&e);
+    assert_eq!((v.listed, v.sentence.clone()), (0, None), "{v:?}");
+    assert!(h.ui.needs_redraw(), "waits for the songs");
+    read.set(SongsRead::Failed);
+    h.run(0.3);
+    let v = view(&e);
+    assert_eq!(v.listed, 3);
+    assert_eq!(v.actions, ["Remove"]);
+    assert_eq!(
+        v.sentence.as_deref(),
+        Some(&*String::from(msg::songs_unread()))
+    );
+    assert!(
+        !h.texts().iter().any(|t| t.contains("no longer in your library")),
+        "{:?}",
+        h.texts()
+    );
+}
+
+/// Round R4 (H4): a play of a chart changed since keeps its song (Go to
+/// the song) and says why its results and replay are off.
+#[test]
+fn a_play_of_a_chart_changed_since_says_so_and_goes_to_its_song() {
+    let mut edited = ddi_play(AT, 0.9);
+    edited.chart.digest = ddi_chart::ChartDigest(0xdead_beef);
+    let (mut h, e, calls) = open(plays_of(vec![edited]), super::super::DESIGN);
+    let v = view(&e);
+    assert_eq!(v.actions, ["GoTo", "Remove"]);
+    assert_eq!(
+        v.sentence.as_deref(),
+        Some(&*String::from(msg::chart_changed()))
+    );
+    h.tap(PointerKind::Mouse, "GoTo");
+    h.run(0.2);
+    assert_eq!(
+        *calls.borrow(),
+        vec![HistoryCall::GoToSong {
+            song: "s1".into(),
+            chart: 0,
+            pack: Some("Mine".into()),
+            style: "dance-single".into(),
+        }]
+    );
+}
+
+/// Round R4 (H7): the list scrolled (a glide, the wheel) publishes its
+/// scroll without building the rows again, counted.
+#[test]
+fn a_scroll_alone_publishes_without_building_the_rows() {
+    use crate::event::WheelSource;
+    let plays = plays_of(
+        (0..40)
+            .map(|i| ddi_play(AT - f64::from(i) * 7.0 * HOUR, 0.9))
+            .collect(),
+    );
+    let e = env();
+    let mut h = Harness::new(super::super::DESIGN, super::super::DESIGN, 1.0, crate::TextMode::Own);
+    let screen = HistoryScreen::new(
+        e.clone(),
+        HistorySource::new(plays, Rc::new(library), Rc::new(|_, _| true)),
+    );
+    let published = screen.published.clone();
+    h.push(screen);
+    h.run(0.5);
+    let before = published.get();
+    let at = h.centre("List");
+    h.wheel_stream(at, &[120.0; 5], WheelSource::Pixels, 0.05);
+    h.run(2.0);
+    assert!(view(&e).scroll > 0.0, "scrolled");
+    assert_eq!(published.get(), before, "the rows built again for a scroll");
+}
+
+/// Round R4: Remove armed, then another action (a play's results, which
+/// cover the screen on desktop): it is not left armed under them.
+#[test]
+fn another_action_leaves_remove_unarmed() {
+    let (mut h, e, calls) = open(three(), super::super::DESIGN);
+    h.tap(PointerKind::Mouse, "Remove");
+    h.run(0.2);
+    assert!(view(&e).armed);
+    h.tap(PointerKind::Mouse, "Results");
+    h.run(0.2);
+    assert_eq!(*calls.borrow(), vec![HistoryCall::Results(id(AT))]);
+    assert!(!view(&e).armed, "armed under the results");
+}
+
+/// Round R4: Remove armed with the focus on the list (Remove pressed on
+/// the newest play, then Home, which chooses it again and focuses the
+/// list): Down steps the list, never leaving it.
+#[test]
+fn a_move_on_the_list_with_remove_armed_steps_the_list() {
+    let (mut h, e, _) = open(three(), super::super::DESIGN);
+    h.tap(PointerKind::Mouse, "Remove");
+    h.run(0.2);
+    assert!(view(&e).armed);
+    h.key("Home", "Home");
+    h.run(0.2);
+    assert!(view(&e).armed);
+    assert_eq!(view(&e).selected, Some(id(AT)));
+    assert_eq!(h.ui.focused(), Some("List"));
+    h.key("ArrowDown", "ArrowDown");
+    h.run(0.2);
+    assert!(!view(&e).armed);
+    assert_eq!(h.ui.focused(), Some("List"), "the move stays on the list");
+    assert_eq!(view(&e).selected, Some(id(AT - 2.0 * HOUR)));
+}
+
+/// Round R4 (H5): the web opens the screen anew after a play's results
+/// or its replay: on the play that opened them, where it is listed.
+#[test]
+fn back_from_a_plays_results_the_screen_is_on_that_play() {
+    let (mut h, e, _) = open(three(), super::super::DESIGN);
+    h.key("ArrowDown", "ArrowDown");
+    h.key("ArrowDown", "ArrowDown");
+    h.run(0.2);
+    let chosen = id(AT - 26.0 * HOUR);
+    assert_eq!(view(&e).selected, Some(chosen.clone()));
+    h.key("Enter", "Enter");
+    h.run(0.2);
+    h.key("Enter", "Enter");
+    h.run(0.2);
+    // A new screen in the session, as the web's page mounted again.
+    let mut again = Harness::new(super::super::DESIGN, super::super::DESIGN, 1.0, crate::TextMode::Own);
+    again.push(HistoryScreen::new(
+        e.clone(),
+        HistorySource::new(three(), Rc::new(library), Rc::new(|_, _| true)),
+    ));
+    again.run(0.5);
+    assert_eq!(view(&e).selected, Some(chosen));
+}

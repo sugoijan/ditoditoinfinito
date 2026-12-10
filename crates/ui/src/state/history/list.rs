@@ -139,8 +139,15 @@ pub struct Row {
     /// Where its song came from, when it is not in the library: the
     /// source's id and whether it can be asked now.
     pub origin: Option<(PlayOrigin, Option<Found>)>,
-    /// Song select's song and chart for Go to the song.
+    /// Song select's song and chart for Go to the song (a play whose
+    /// chart changed since: the song's chart at its place then, else its
+    /// first), and that chart's style.
     pub song: Option<(String, usize)>,
+    pub style: Option<String>,
+    /// Its song is in the library, its chart is not any more (changed
+    /// since: saved in the chart editor, its pack updated in place): the
+    /// song named, the chart unknown, no results and no replay.
+    pub changed: bool,
     /// The song's pack, as song select groups it (`None`: the bundled
     /// songs): where Go to the song opens the list.
     pub pack: Option<String>,
@@ -153,9 +160,14 @@ struct Play {
     id: String,
     time: f64,
     day: i64,
-    /// The library's song and chart (indexes in [`PlayList::songs`]).
+    /// Minutes east of UTC at its time.
+    zone: i32,
+    /// The library's song and chart (indexes in [`PlayList::songs`]); a
+    /// song with no chart where its chart changed since.
     song: Option<usize>,
     chart: Option<usize>,
+    /// The chart's place in its song as kept (`super::ChartKey::index`).
+    index: u32,
     ruleset: RulesetKey,
     worked: Option<Worked>,
     rejudged: bool,
@@ -174,7 +186,6 @@ pub struct PlayList {
     plays: Vec<Play>,
     songs: Vec<KnownSong>,
     percent: bool,
-    tz: Vec<(i64, i32)>,
     /// Each song's search text, folded at the first search.
     haystacks: Option<Vec<String>>,
 }
@@ -258,15 +269,18 @@ impl PlayList {
             }
         }
         let bests = history.bests();
-        // The time zone's offset asked once an hour of plays, not a play.
-        let mut zones: HashMap<i64, i32> = HashMap::new();
+        // The time zone's offset asked at both ends of an hour of plays,
+        // not for each play: the same at both, every play of that hour
+        // has it; where they differ (a change within that hour, which
+        // falls on a half hour in some places), each play is asked.
+        let mut zones: HashMap<i64, Option<i32>> = HashMap::new();
         let mut plays = Vec::with_capacity(history.len());
         for (id, s) in history.iter().collect::<Vec<_>>().into_iter().rev() {
             // Where the record says, else any song with a chart of its
             // content (a pack imported again has new ids).
-            let at = by_id
-                .get(s.chart.song.as_str())
-                .and_then(|&i| {
+            let by_song = by_id.get(s.chart.song.as_str()).copied();
+            let at = by_song
+                .and_then(|i| {
                     let c = songs[i]
                         .entry
                         .charts
@@ -275,6 +289,9 @@ impl PlayList {
                     Some((i, c))
                 })
                 .or_else(|| by_digest.get(&s.chart.digest).copied());
+            // Its song is still here, its chart's content is nowhere (a
+            // chart changed since): the song named, the chart unknown.
+            let changed = if at.is_none() { by_song } else { None };
             let now = at.map_or(default_rules, |(i, c)| &songs[i].rulesets[c]);
             let (ruleset, worked, rejudged) = s.view(Some(now));
             let best = s.counts()
@@ -287,14 +304,23 @@ impl PlayList {
                         })
                         .is_some_and(|b| b.score_play == *id)
                 });
-            let hour = (s.time / 3_600_000.0).floor() as i64;
-            let zone = *zones.entry(hour).or_insert_with(|| tz(s.time));
+            let hour = (s.time / 3_600_000.0).floor();
+            let zone = zones
+                .entry(hour as i64)
+                .or_insert_with(|| {
+                    let start = hour * 3_600_000.0;
+                    let first = tz(start);
+                    (first == tz(start + 3_599_999.0)).then_some(first)
+                })
+                .unwrap_or_else(|| tz(s.time));
             plays.push(Play {
                 id: id.clone(),
                 time: s.time,
                 day: local_day(s.time, zone),
-                song: at.map(|(i, _)| i),
+                zone,
+                song: at.map(|(i, _)| i).or(changed),
                 chart: at.map(|(_, c)| c),
+                index: s.chart.index,
                 current: ruleset.best_key() == *now,
                 ruleset: ruleset.clone(),
                 worked: worked.cloned(),
@@ -303,16 +329,21 @@ impl PlayList {
                 quit: s.ended == Ending::Quit,
                 pending: s.is_stale(),
                 best,
-                origin: at.is_none().then(|| s.origin.clone()).flatten(),
+                origin: (at.is_none() && changed.is_none())
+                    .then(|| s.origin.clone())
+                    .flatten(),
             });
         }
-        let mut tz: Vec<(i64, i32)> = zones.into_iter().collect();
-        tz.sort_unstable();
+        // A heading a day: where the local day goes back as the time
+        // goes on (a change of offset past midnight), its plays join
+        // that day's, the newest first within each day.
+        if !plays.is_sorted_by(|a, b| a.day >= b.day) {
+            plays.sort_by_key(|p| std::cmp::Reverse(p.day));
+        }
         PlayList {
             plays,
             songs,
             percent,
-            tz,
             haystacks: None,
         }
     }
@@ -420,13 +451,20 @@ impl PlayList {
         // A lamp that says what the grade says (a quit's QUIT) is said
         // once, in the grade's place.
         let lamp_text = list_lamp(&grade, lamp_text);
-        let zone = self
-            .tz
-            .binary_search_by_key(&((p.time / 3_600_000.0).floor() as i64), |(h, _)| *h)
-            .map_or(0, |k| self.tz[k].1);
-        let minutes = local_minutes(p.time, zone).rem_euclid(1440);
+        let minutes = local_minutes(p.time, p.zone).rem_euclid(1440);
         let found = origin.and_then(found);
         let known = chart.is_some();
+        // Go to the song's chart: the play's, else (its chart changed
+        // since) the song's chart at its place then, else its first.
+        let go_to = song.and_then(|s| {
+            chart.or_else(|| {
+                let charts = &s.entry.charts;
+                charts
+                    .iter()
+                    .find(|c| c.index == p.index as usize)
+                    .or_else(|| charts.first())
+            })
+        });
         Some(Row {
             id: p.id.clone(),
             time: format!("{:02}:{:02}", minutes / 60, minutes % 60),
@@ -467,12 +505,14 @@ impl PlayList {
             rejudged: p.rejudged,
             best: p.best,
             pending: p.pending,
-            song: song.zip(chart).map(|(s, c)| (s.entry.id.clone(), c.index)),
+            song: song.zip(go_to).map(|(s, c)| (s.entry.id.clone(), c.index)),
+            style: go_to.map(|c| c.style.clone()),
+            changed: song.is_some() && chart.is_none(),
             pack: song.and_then(|s| s.entry.pack.clone()),
             actions: Actions {
                 results: known,
                 watch: known,
-                go_to_song: known,
+                go_to_song: go_to.is_some(),
                 play: !known && found == Some(Found::Ready),
                 remove: true,
             },

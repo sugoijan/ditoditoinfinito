@@ -106,6 +106,23 @@ history-none-match = No play matches the search and the switches above.
 # more: why it offers only Remove.
 history-gone = This song is not in your library any more, so its results and replay cannot open.
 
+# A row's title where the library's songs could not be read, so that
+# what the play's song was is not known now (never that it is gone).
+history-song-unread = A song not known: your songs could not be read
+
+# Under the list, for a chosen play whose song the library would name
+# but whose songs could not be read: why it offers only Remove now.
+history-songs-unread = Your songs could not be read, so this play's song is not known now and its results and replay cannot open. Open the play history again to try again.
+
+# Under the list, for a chosen play whose song is still in the library
+# but whose chart was changed since (saved in the chart editor, or its
+# pack updated): why its results and replay cannot open.
+history-chart-changed = This song's chart has changed since this play, so its results and replay cannot open.
+
+# In the list's place when the play history itself could not be read
+# (the game reads it again by itself a while later).
+history-unread = The play history could not be read. The game will try again in a moment.
+
 # Under the list, for a chosen play found by a song source that is
 # switched off now.
 # Variables:

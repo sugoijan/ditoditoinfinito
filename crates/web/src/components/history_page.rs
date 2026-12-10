@@ -10,7 +10,7 @@
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 
-use ddi_ui::screens::history::{HistoryCall, HistoryScreen, HistorySource};
+use ddi_ui::screens::history::{HistoryCall, HistoryScreen, HistorySource, SongsRead};
 use ddi_ui::state::place::MenuPlace;
 use ddi_ui::{Cx, UiRequest};
 
@@ -28,12 +28,25 @@ pub(crate) enum Msg {
 }
 
 /// What the screen reads while the page is up.
-#[derive(Default)]
 struct Shared {
     library: RefCell<Option<Library>>,
+    /// Whether the library is read: until it is, the plays are not
+    /// listed (each would read as a song gone); where it could not be
+    /// read (the imported songs, or all), the screen says so.
+    songs_read: Cell<SongsRead>,
     /// Bumped whenever the library or the history changed: the screen
     /// names its songs again.
     version: Cell<u64>,
+}
+
+impl Default for Shared {
+    fn default() -> Shared {
+        Shared {
+            library: RefCell::default(),
+            songs_read: Cell::new(SongsRead::Reading),
+            version: Cell::default(),
+        }
+    }
 }
 
 pub(crate) struct HistoryPage {
@@ -67,14 +80,26 @@ impl Component for HistoryPage {
     fn update(&mut self, _ctx: &Context<Self>, msg: Self::Message) -> bool {
         match msg {
             Msg::Library(r) => {
-                match r {
-                    Ok(l) => *self.shared.library.borrow_mut() = Some(l),
-                    Err(e) => ddi_log::warn!(
-                        target: "ddi::history",
-                        error = %ddi_session::said::js_error(&e),
-                        "the play history's library was not read"
-                    ),
-                }
+                let read = match r {
+                    Ok(l) => {
+                        let read = if l.imported_error.is_some() {
+                            SongsRead::Failed
+                        } else {
+                            SongsRead::In
+                        };
+                        *self.shared.library.borrow_mut() = Some(l);
+                        read
+                    }
+                    Err(e) => {
+                        ddi_log::warn!(
+                            target: "ddi::history",
+                            error = %ddi_session::said::js_error(&e),
+                            "the play history's library was not read"
+                        );
+                        SongsRead::Failed
+                    }
+                };
+                self.shared.songs_read.set(read);
                 self.changed();
                 false
             }
@@ -135,6 +160,10 @@ impl HistoryPage {
         source.library = Rc::new({
             let shared = self.shared.clone();
             move || shared.version.get()
+        });
+        source.songs_read = Rc::new({
+            let shared = self.shared.clone();
+            move || shared.songs_read.get()
         });
         source.tz = Rc::new(crate::history::tz_minutes);
         source.now = Rc::new(js_sys::Date::now);

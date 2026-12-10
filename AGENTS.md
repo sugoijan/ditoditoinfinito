@@ -604,9 +604,10 @@ Rust and the browser are implementation details, not advertised features.
   card but a calibration's, `PromptState::without_volume`), "Music is
   muted" beside it while the music is muted or at zero, never the first
   focus nor heard by the countdown (round AB);
-  a watched stage's prompt has neither (`PromptInfo::watched`, set by
-  `set_watched_stage` from its first frame, before its song is read:
-  the card, the watching line and the buttons);
+  a watched stage's prompt has neither the diagram nor the modifiers,
+  its volume kept (`PromptInfo::watched`, set by `set_watched_stage`
+  from its first frame, before its song is read: the card, the watching
+  line and the buttons);
   auto-start always takes priority. Its countdown fills the Start button's
   background beneath the label (whole-second steps under reduced motion),
   without a separate bar or countdown text. A room's stage's prompt is

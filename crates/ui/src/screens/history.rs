@@ -46,6 +46,7 @@ macro_rules! model {
             found: &*$s.source.found,
             source_name: &*$s.source.source_name,
             today: $s.today,
+            songs_failed: $s.read.songs == SongsRead::Failed,
         }
     };
 }
@@ -76,6 +77,17 @@ pub enum HistoryCall {
 /// (`Leave` otherwise closes the screen).
 pub type HistoryShell = Rc<dyn Fn(HistoryCall, &mut Cx) -> bool>;
 
+/// Whether the library's songs, which name the plays, are in
+/// ([`HistorySource::songs_read`]): until they are, the plays are not
+/// listed (none would be named); where they could not be read, a play
+/// they would name says so, never that its song is gone.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum SongsRead {
+    Reading,
+    In,
+    Failed,
+}
+
 /// Whether the source that found a song can be asked for it now.
 pub type FoundFn = Rc<dyn Fn(&PlayOrigin) -> Option<Found>>;
 
@@ -89,6 +101,9 @@ pub struct HistorySource {
     /// The library's songs as the list names them
     /// (`crate::state::select_view::history_songs`).
     pub songs: Rc<dyn Fn() -> Vec<KnownSong>>,
+    /// Whether those songs are in (read each frame, so cheap; the web
+    /// reads its library after the screen opens).
+    pub songs_read: Rc<dyn Fn() -> SongsRead>,
     /// Minutes east of UTC at a time (ms since the epoch).
     pub tz: Rc<dyn Fn(f64) -> i32>,
     /// The wall clock, ms since the epoch: which day is today, for the
@@ -117,6 +132,7 @@ impl HistorySource {
             plays,
             library: Rc::new(|| 0),
             songs,
+            songs_read: Rc::new(|| SongsRead::In),
             tz: Rc::new(|_| 0),
             now: Rc::new(|| f64::NAN),
             found: Rc::new(|_| None),
@@ -173,7 +189,9 @@ pub struct HistoryScreen {
     data: PlayList,
     /// The plays' and the library's generations the list was made at.
     seen: Option<(u64, u64)>,
-    loaded: bool,
+    /// What was read when it was made (`Read::ready`: the plays and the
+    /// songs naming them in).
+    read: Read,
     items: Vec<Item>,
     filters: Filters,
     list: List,
@@ -202,6 +220,9 @@ pub struct HistoryScreen {
     /// The list's scroll the view was last published at by `update`: a
     /// change (a key's move easing, the wheel, a drag) publishes it again.
     published_scroll: f64,
+    /// TESTS ONLY: how many times the whole view was published.
+    #[cfg(test)]
+    published: Rc<std::cell::Cell<usize>>,
 }
 
 impl HistoryScreen {
@@ -221,7 +242,7 @@ impl HistoryScreen {
             source,
             data: PlayList::default(),
             seen: None,
-            loaded: false,
+            read: Read::default(),
             items: Vec::new(),
             filters,
             list,
@@ -240,6 +261,8 @@ impl HistoryScreen {
             since_today: 0.0,
             pressed: false,
             published_scroll: 0.0,
+            #[cfg(test)]
+            published: Default::default(),
         };
         s.today = s.read_today();
         s.refresh();
@@ -277,30 +300,48 @@ impl HistoryScreen {
     /// Whether it did.
     fn refresh(&mut self) -> bool {
         let now = (self.source.plays.generation(), (self.source.library)());
-        let loaded = self.source.plays.loaded();
-        if self.seen == Some(now) && self.loaded == loaded {
+        let read = Read {
+            plays: self.source.plays.loaded(),
+            failed: self.source.plays.read_failed(),
+            songs: (self.source.songs_read)(),
+        };
+        if self.seen == Some(now) && self.read == read {
             return false;
         }
         self.seen = Some(now);
-        self.loaded = loaded;
-        let settings = crate::state::settings::Settings::load();
-        let rules = settings.ruleset().key().best_key();
-        let songs = (self.source.songs)();
-        let tz = self.source.tz.clone();
-        self.data = PlayList::new(
-            &self.source.plays.history(),
-            songs,
-            &rules,
-            settings.ddi_percent(),
-            &*tz,
-        );
+        self.read = read;
+        // Nothing listed until the plays and the songs naming them are
+        // in: before then every play would read as a song gone.
+        self.data = if read.ready() {
+            let settings = crate::state::settings::Settings::load();
+            let rules = settings.ruleset().key().best_key();
+            let songs = (self.source.songs)();
+            let tz = self.source.tz.clone();
+            PlayList::new(
+                &self.source.plays.history(),
+                songs,
+                &rules,
+                settings.ddi_percent(),
+                &*tz,
+            )
+        } else {
+            PlayList::default()
+        };
         self.relist();
         true
     }
 
     /// The items again for the filters, the chosen play kept.
     fn relist(&mut self) {
-        let chosen = self.chosen_id();
+        // The play chosen here, else (the screen opened anew on the web,
+        // back from a play's results or replay) the one that opened them,
+        // once the list is in.
+        let back_to = if self.read.ready() {
+            self.env.state.borrow_mut().history_chosen.take()
+        } else {
+            None
+        };
+        let chosen = self.chosen_id().or(back_to);
         let at = self.list.selected().unwrap_or(0);
         let fold = self.env.fold.clone();
         self.items = self.data.items(&self.filters, &*fold);
@@ -383,8 +424,9 @@ impl HistoryScreen {
     /// The sentence: in the list's place when nothing is listed, else
     /// under it for a chosen play that cannot do everything.
     fn sentence(&self) -> Option<String> {
-        if !self.loaded {
-            return None;
+        if !self.read.ready() {
+            // Said once a read failed; nothing while one goes on.
+            return self.read.failed.then(|| msg::unread().into());
         }
         if self.data.is_empty() {
             return Some(msg::empty().into());
@@ -395,7 +437,11 @@ impl HistoryScreen {
         let r = self.row.as_ref()?;
         let name = |o: &PlayOrigin| UiText::data((self.source.source_name)(&o.source));
         match &r.origin {
+            None if r.song.is_none() && self.read.songs == SongsRead::Failed => {
+                Some(msg::songs_unread().into())
+            }
             None if r.song.is_none() => Some(msg::gone().into()),
+            None if r.changed => Some(msg::chart_changed().into()),
             Some((o, Some(Found::SourceOff))) => Some(msg::source_off(name(o)).into()),
             Some((o, Some(Found::NotInstalled))) => Some(msg::not_installed(name(o)).into()),
             Some((_, None)) => Some(msg::gone().into()),
@@ -584,7 +630,7 @@ impl HistoryScreen {
             msg::hint_day(),
             common::more(),
         );
-        let note: String = if self.loaded && !self.data.is_empty() {
+        let note: String = if self.read.ready() && !self.data.is_empty() {
             msg::day_plays(self.listed()).into()
         } else {
             String::new()
@@ -875,6 +921,7 @@ impl HistoryScreen {
     }
 
     fn leave(&mut self, cx: &mut Cx) {
+        self.env.state.borrow_mut().history_chosen = None;
         if !self.call(HistoryCall::Leave, cx) {
             cx.close(true);
         }
@@ -910,21 +957,29 @@ impl HistoryScreen {
         let Some(r) = self.row.clone() else {
             return Handled::No;
         };
+        // Any other action leaves an armed Remove (round R4: one armed
+        // before a play's results stayed armed under them on desktop).
+        if name != "Remove" && self.armed {
+            self.armed = false;
+            self.refresh_parts(root, cx);
+        }
         match name {
             "Results" if r.actions.results => {
+                self.env.state.borrow_mut().history_chosen = Some(r.id.clone());
                 self.call(HistoryCall::Results(r.id), cx);
             }
             "Watch" if r.actions.watch => {
+                self.env.state.borrow_mut().history_chosen = Some(r.id.clone());
                 self.call(HistoryCall::Watch(r.id), cx);
             }
             "GoTo" if r.actions.go_to_song => {
-                if let (Some((song, chart)), Some(c)) = (r.song.clone(), r.chart.as_ref()) {
+                if let (Some((song, chart)), Some(style)) = (r.song.clone(), r.style.clone()) {
                     self.call(
                         HistoryCall::GoToSong {
                             song,
                             chart,
                             pack: r.pack.clone(),
-                            style: c.style.clone(),
+                            style,
                         },
                         cx,
                     );
@@ -1005,7 +1060,22 @@ impl HistoryScreen {
         super::action_menu(&self.env, &msg::more_title(), items, MORE, cx);
     }
 
+    /// The view's scroll alone published again.
+    fn publish_scroll(&self) {
+        let scroll = self.list.scroll();
+        let mut st = self.env.state.borrow_mut();
+        match st.history.as_mut() {
+            Some(v) => v.scroll = scroll,
+            None => {
+                drop(st);
+                self.publish();
+            }
+        }
+    }
+
     fn publish(&self) {
+        #[cfg(test)]
+        self.published.set(self.published.get() + 1);
         let found = self.source.found.clone();
         let mut lines = Vec::new();
         for (i, item) in self.items.iter().enumerate().take(VIEW_LINES) {
@@ -1061,6 +1131,9 @@ struct Model<'a> {
     found: &'a dyn Fn(&PlayOrigin) -> Option<Found>,
     source_name: &'a dyn Fn(&str) -> String,
     today: Option<i64>,
+    /// The library's songs could not be read: a play they would name
+    /// says so, never that its song is gone.
+    songs_failed: bool,
 }
 
 /// A day's heading: "Today", "Yesterday", else its date in the
@@ -1107,6 +1180,7 @@ impl ListModel for Model<'_> {
                 };
                 let title: String = match &r.title {
                     Some(t) if !t.is_empty() => UiText::data(t).into(),
+                    _ if self.songs_failed => msg::song_unread().into(),
                     _ => msg::song_gone().into(),
                 };
                 set_text(item, "Title", &title);
@@ -1140,6 +1214,38 @@ impl ListModel for Model<'_> {
                 }
             }
         }
+    }
+}
+
+/// What the list was made from: whether the plays are in, or their
+/// read failed, and whether the songs naming them are.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+struct Read {
+    plays: bool,
+    failed: bool,
+    songs: SongsRead,
+}
+
+impl Default for Read {
+    fn default() -> Read {
+        Read {
+            plays: false,
+            failed: false,
+            songs: SongsRead::Reading,
+        }
+    }
+}
+
+impl Read {
+    /// The plays and the songs are in (the songs' read may have failed:
+    /// the plays are listed, those it would name saying so).
+    fn ready(self) -> bool {
+        self.plays && self.songs != SongsRead::Reading
+    }
+
+    /// Something is still being read, and nothing failed meanwhile.
+    fn waits(self) -> bool {
+        !self.ready() && !self.failed
     }
 }
 
@@ -1223,14 +1329,25 @@ impl Screen for HistoryScreen {
     }
 
     fn animating(&self) -> bool {
-        // Frames on while the plays are read, so the list comes in once
-        // they are, and while the list moves by itself (a flick, a
+        // Frames on while the plays and the songs are read (never once a
+        // read failed: the shells wake the screen when they are read
+        // again), so the list comes in once they are, and while the list moves by itself (a flick, a
         // glide): a tap after it then chooses (round BT2).
-        self.live.animating(&self.env) || !self.loaded || self.list.animating()
+        self.live.animating(&self.env) || self.read.waits() || self.list.animating()
     }
 
     fn closing(&mut self, _cx: &mut Cx) {
         self.env.state.borrow_mut().history = None;
+    }
+
+    fn shown(&mut self, shown: bool, root: &mut Actor, cx: &mut Cx) {
+        // Covered (a play's results over it on desktop): an armed Remove
+        // is not left armed under it.
+        if !shown && self.armed {
+            self.armed = false;
+            self.refresh_parts(root, cx);
+            self.publish();
+        }
     }
 
     fn focusables(&self) -> Vec<Focusable> {
@@ -1293,10 +1410,14 @@ impl Screen for HistoryScreen {
         let scroll = self.list.scroll();
         let scrolled = scroll != self.published_scroll;
         self.published_scroll = scroll;
-        if cx.is_current_screen()
-            && (new_day || scrolled || self.env.state.borrow().screen != "history")
-        {
-            self.publish();
+        if cx.is_current_screen() {
+            if new_day || self.env.state.borrow().screen != "history" {
+                self.publish();
+            } else if scrolled {
+                // The scroll alone changed: the rows are not built again
+                // for it (round R4: a glide built 200 a frame).
+                self.publish_scroll();
+            }
         }
     }
 
@@ -1340,14 +1461,16 @@ impl Screen for HistoryScreen {
         if h == Handled::Yes {
             return h;
         }
+        let on_list = cx.focused() == Some("List");
         // A move away from an armed Remove disarms it (the move is the
-        // menu's).
+        // menu's, but on the list, where it steps the list).
         if self.armed && matches!(input, Input::Menu { action, .. } if action.is_direction()) {
             self.armed = false;
             self.refresh_parts(root, cx);
-            return Handled::No;
+            if !on_list {
+                return Handled::No;
+            }
         }
-        let on_list = cx.focused() == Some("List");
         match input {
             Input::Activate { name } => {
                 let name = name.clone();

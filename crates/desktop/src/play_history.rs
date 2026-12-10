@@ -14,7 +14,7 @@ use std::rc::Rc;
 
 use ddi_ui::Cx;
 use ddi_ui::screens::Env;
-use ddi_ui::screens::history::{HistoryCall, HistoryScreen, HistorySource};
+use ddi_ui::screens::history::{HistoryCall, HistoryScreen, HistorySource, SongsRead};
 use ddi_ui::state::history::PlayOrigin;
 use ddi_ui::state::history::list::Found;
 use ddi_ui::state::select_view;
@@ -67,6 +67,17 @@ pub fn screen_over(
     source.library = Rc::new({
         let songs = songs.clone();
         move || songs.listing.get()
+    });
+    // Until the library lists its songs no play is named (round R4).
+    source.songs_read = Rc::new({
+        let songs = songs.clone();
+        move || {
+            if songs.has_list() {
+                SongsRead::In
+            } else {
+                SongsRead::Reading
+            }
+        }
     });
     source.tz = Rc::new(crate::play::replays::tz_minutes);
     source.now = Rc::new(|| {

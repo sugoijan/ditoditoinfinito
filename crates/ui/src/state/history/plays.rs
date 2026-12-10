@@ -20,6 +20,9 @@ pub struct Plays {
     history: RefCell<History>,
     store: Rc<dyn PlayStore>,
     loaded: Cell<bool>,
+    /// The summaries' last read failed, while they are not in (a shell
+    /// may read them again later: the web's back-off, desktop's thread).
+    failed: Cell<bool>,
     /// Plays that could not be worked out again this session (their chart
     /// changed or is gone): not tried again until the next start.
     unmatched: RefCell<HashSet<String>>,
@@ -33,6 +36,7 @@ impl Plays {
             history: RefCell::new(History::default()),
             store,
             loaded: Cell::new(false),
+            failed: Cell::new(false),
             unmatched: RefCell::new(HashSet::new()),
             generation: Cell::new(0),
         })
@@ -42,9 +46,25 @@ impl Plays {
         self.history.borrow()
     }
 
-    /// The summaries are in (or could not be read).
+    /// The summaries are in.
     pub fn loaded(&self) -> bool {
         self.loaded.get()
+    }
+
+    /// The summaries' last read failed and none has succeeded since (the
+    /// history screen says so rather than waiting for them).
+    pub fn read_failed(&self) -> bool {
+        !self.loaded.get() && self.failed.get()
+    }
+
+    /// The summaries could not be read (the shell says why): said
+    /// changed, so that what waits for them stops waiting. A shell that
+    /// reads them elsewhere ([`Plays::load_read`]) says so here.
+    pub fn failed_to_read(&self) {
+        if self.loaded.get() || self.failed.replace(true) {
+            return;
+        }
+        self.changed();
     }
 
     pub fn generation(&self) -> u64 {
@@ -62,7 +82,10 @@ impl Plays {
         let me = self.clone();
         self.store.summaries(Box::new(move |r| match r {
             Ok(list) => me.load_read(History::from_summaries(list), done),
-            Err(e) => done(Err(e)),
+            Err(e) => {
+                me.failed_to_read();
+                done(Err(e))
+            }
         }));
     }
 
@@ -75,6 +98,7 @@ impl Plays {
         done: impl FnOnce(Result<(), String>) + 'static,
     ) {
         self.loaded.set(true);
+        self.failed.set(false);
         self.history.borrow_mut().merge(read);
         self.changed();
         self.recover(done);

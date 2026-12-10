@@ -131,15 +131,22 @@ pub fn open() -> Option<(Rc<Plays>, Rework)> {
     let threaded = THREADED
         .with(|t| t.get())
         .unwrap_or_else(crate::boot::window_run);
-    if !threaded {
+    if !threaded || !read_on_thread(&plays, store, Duration::ZERO) {
         plays.load(report);
         plays.rejudge_asked();
-        return Some((plays, rework));
     }
+    Some((plays, rework))
+}
+
+/// The summaries read and parsed on a thread of their own after `wait`
+/// (a read tried again), taken by [`poll`]; whether the thread started.
+fn read_on_thread(plays: &Rc<Plays>, store: FilePlayStore, wait: Duration) -> bool {
     let (tx, rx) = mpsc::channel();
+    let again = store.clone();
     let spawned = std::thread::Builder::new()
         .name("ddi-history".into())
         .spawn(move || {
+            std::thread::sleep(wait);
             let read = crate::start_log::span("play history read (on its thread)", || {
                 let (got, answer) = mpsc::channel();
                 store.summaries(Box::new(move |r| {
@@ -157,14 +164,17 @@ pub fn open() -> Option<(Rc<Plays>, Rework)> {
                 wake();
             }
         });
-    match spawned {
-        Ok(_) => LOADING.with_borrow_mut(|l| *l = Some((plays.clone(), rx))),
-        Err(_) => {
-            plays.load(report);
-            plays.rejudge_asked();
-        }
+    if spawned.is_err() {
+        return false;
     }
-    Some((plays, rework))
+    LOADING.with_borrow_mut(|l| *l = Some((plays.clone(), rx, again, wait)));
+    true
+}
+
+/// How long after a failed read the history is read again: twice the
+/// wait before, from two seconds to a minute (as the web's).
+fn next_wait(wait: Duration) -> Duration {
+    (wait * 2).clamp(Duration::from_secs(2), Duration::from_secs(60))
 }
 
 fn report(r: Result<(), String>) {
@@ -185,8 +195,14 @@ pub fn set_threaded_for_tests(threaded: Option<bool>) {
     THREADED.with(|t| t.set(threaded));
 }
 
-/// The history being read on its thread, and its answer.
-type Loading = (Rc<Plays>, Receiver<Result<History, String>>);
+/// The history being read on its thread, its answer, its store (to read
+/// it again after a failure) and the wait before that read.
+type Loading = (
+    Rc<Plays>,
+    Receiver<Result<History, String>>,
+    FilePlayStore,
+    Duration,
+);
 
 thread_local! {
     static LOADING: std::cell::RefCell<Option<Loading>> = const { std::cell::RefCell::new(None) };
@@ -205,7 +221,7 @@ pub fn set_wake(wake: Arc<dyn Fn() + Send + Sync>) {
 /// The history in once its thread has read it (each turn of the loop);
 /// whether it came now.
 pub fn poll() -> bool {
-    let Some(read) = LOADING.with_borrow(|l| l.as_ref().map(|(_, rx)| rx.try_recv())) else {
+    let Some(read) = LOADING.with_borrow(|l| l.as_ref().map(|(_, rx, ..)| rx.try_recv())) else {
         return false;
     };
     let read = match read {
@@ -213,7 +229,7 @@ pub fn poll() -> bool {
         Err(mpsc::TryRecvError::Empty) => return false,
         Err(mpsc::TryRecvError::Disconnected) => Err("its thread ended".into()),
     };
-    let Some((plays, _)) = LOADING.with_borrow_mut(Option::take) else {
+    let Some((plays, _, store, wait)) = LOADING.with_borrow_mut(Option::take) else {
         return false;
     };
     match read {
@@ -221,10 +237,14 @@ pub fn poll() -> bool {
             crate::start_log::part("play history taken", || plays.load_read(history, report));
             crate::start_log::mark(&format!("play history in: {} plays", plays.history().len()));
         }
-        // As the store's own answer: nothing in, the history stays as
-        // it is (as before).
+        // Nothing in: the history says so (its screen stops waiting) and
+        // is read again a while later, as the web's (round R4); what is
+        // kept meanwhile joins it once read. A play's Start does not
+        // wait for that read ([`reading`]).
         Err(e) => {
-            ddi_log::error!(target: "ddi::history", error = %e, "the play history was not read")
+            ddi_log::error!(target: "ddi::history", error = %e, "the play history was not read");
+            plays.failed_to_read();
+            read_on_thread(&plays, store, next_wait(wait));
         }
     }
     // The settings moved from ITG to DDI: the ITG plays kept are judged
@@ -236,7 +256,7 @@ pub fn poll() -> bool {
 /// The history being read let go (every play is being removed): what
 /// its thread reads is dropped, and the history counts as read, empty.
 pub fn forget_reading() {
-    if let Some((plays, _)) = LOADING.with_borrow_mut(Option::take) {
+    if let Some((plays, ..)) = LOADING.with_borrow_mut(Option::take) {
         plays.load_read(History::default(), report);
     }
 }
@@ -244,7 +264,8 @@ pub fn forget_reading() {
 /// Whether the history is still being read (a play's Start waits for it:
 /// its ghost, its Prior and its bests are the history's).
 pub fn reading() -> bool {
-    LOADING.with_borrow(Option::is_some)
+    // A read tried again after a failure is waited for by nothing.
+    LOADING.with_borrow(|l| l.as_ref().is_some_and(|(p, ..)| !p.read_failed()))
 }
 
 /// Song `id`'s chart alone (no music); where that song is gone, a song's
@@ -722,6 +743,48 @@ impl Rework {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Round R4 (H1): a read of the plays that fails says so (the history
+    /// screen stops waiting, a play's Start waits for nothing) and is
+    /// tried again by itself, the history in once it reads.
+    #[test]
+    fn a_history_whose_read_failed_says_so_and_is_read_again() {
+        let base = std::env::temp_dir().join(format!("ddi-history-unread-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&base);
+        std::fs::create_dir_all(&base).unwrap();
+        // A file in the plays folder's place: it cannot be listed.
+        let dir = base.join("plays");
+        std::fs::write(&dir, b"not a folder").unwrap();
+        let store = FilePlayStore::new(dir.clone());
+        let plays = Plays::new(Rc::new(store.clone()));
+        assert!(read_on_thread(&plays, store, Duration::ZERO));
+        assert!(reading(), "its first read is waited for");
+        let answered = |plays: &Rc<Plays>| {
+            for _ in 0..3000 {
+                if poll() {
+                    return;
+                }
+                std::thread::sleep(Duration::from_millis(10));
+            }
+            panic!("no answer: loaded {}", plays.loaded());
+        };
+        answered(&plays);
+        assert!(plays.read_failed() && !plays.loaded());
+        assert!(!reading(), "nothing waits for the read tried again");
+        assert!(
+            LOADING.with_borrow(Option::is_some),
+            "read again a while later"
+        );
+        // The folder readable now: the read tried again takes it.
+        std::fs::remove_file(&dir).unwrap();
+        std::fs::create_dir_all(&dir).unwrap();
+        answered(&plays);
+        assert!(plays.loaded() && !plays.read_failed());
+        assert!(!reading() && LOADING.with_borrow(Option::is_none));
+        assert_eq!(next_wait(Duration::ZERO), Duration::from_secs(2));
+        assert_eq!(next_wait(Duration::from_secs(40)), Duration::from_secs(60));
+        let _ = std::fs::remove_dir_all(&base);
+    }
 
     #[test]
     fn plays_move_and_merge_never_over_newer_ones() {

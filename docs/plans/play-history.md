@@ -274,12 +274,15 @@ One screen across every song, as the maintainer approved it.
     past midnight while the screen stays open, the clock read about
     once a second), any other day, one ahead of today too, its date in
     the language's form ("December 8, 2026", "2026年12月8日";
-    `list::day_name`);
+    `list::day_name`); each play's time by the offset at its own
+    instant (asked at both ends of each hour of plays, each play where
+    they differ), and one heading a day even where the local day goes
+    back as time goes on, its plays all under it (round R4);
   - each row shows the song and its chart as song select names them;
   - it shows the score or the percent as the Score display says, the
     list's grade and the lamp, a lamp that says what the grade says
-    (a quit's QUIT) only once, in the grade's place (song select's
-    per-chart plays list still shows both);
+    (a quit's QUIT) only once, in the grade's place (as song select's
+    per-chart plays list does);
   - it names the ruleset where it is not the one the chart is played by
     now;
   - it marks autoplay, quit and "judged again";
@@ -287,12 +290,26 @@ One screen across every song, as the maintainer approved it.
   - A play whose song is gone shows only what is still known: its origin's
     title and source for a found song, else "A song no longer in your
     library". No title is ever invented.
+  - A play whose song is still in the library but whose chart changed
+    since (saved in the chart editor, its pack updated) keeps its song:
+    its title, banner and Go to the song (the song's chart at its place
+    then, else its first), its chart unknown, a sentence saying so;
+    Results and Watch replay stay off (round R4).
+  - Nothing is listed until the plays and the library's songs naming
+    them are read (the web reads its library after the page is up); a
+    read of the plays that failed is said in the list's place (both
+    shells read it again by themselves, the web's back-off, desktop's
+    thread from 2 s to a minute), and songs that could not be read are
+    said as such, never as songs gone (round R4).
 - **The chosen play's actions** under the list: Results, Watch replay,
   Go to the song (`MenuPlace::go_to`: the song's pack opened, its chart
   and style chosen, the search cleared), and Remove, pressed twice as
   in the per-chart list. Results and Watch replay come back here once
   their results are left (the web's `route::replay_back`, past the plays
-  between, round BT2), as desktop's play host does.
+  between, round BT2), as desktop's play host does, on the play that
+  opened them (the web's screen made anew chooses it again,
+  `ThemeState::history_chosen`, round R4). Any other action, or the
+  screen covered, leaves an armed Remove unarmed.
   - Desktop only: a found song's play that the library does not keep
     offers Play while its source is on. Play asks the source for the
     item again (`sources::find::play_again_screen`). Where the source is

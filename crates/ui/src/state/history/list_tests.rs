@@ -482,3 +482,94 @@ fn a_quit_says_quit_once() {
         ]
     );
 }
+
+/// A play of a song still in the library whose chart changed since (its
+/// content's digest no longer any chart's): the song is named and its
+/// song can be gone to; only its results and replay are off.
+#[test]
+fn a_play_of_a_chart_changed_since_still_names_its_song() {
+    let mut edited = ddi_play(0.7);
+    // The same song id as the library's "s1", a digest no chart has now.
+    assert_eq!(edited.chart.song, "s1");
+    edited.chart.digest = ChartDigest(0xdead_beef);
+    let mut list = list_of(vec![(AT, edited)], 0);
+    let items = list.items(&Filters::default(), &fold);
+    let row = list.row(plays_of(&items)[0], &|_| None).unwrap();
+    assert_eq!(
+        row.title.as_deref(),
+        Some("Butterfly Wings"),
+        "the song is in the library: named, never 'no longer in your library'"
+    );
+    assert!(!row.actions.results && !row.actions.watch, "its chart is not there");
+    // Its song can be gone to, its chart said unknown.
+    assert!(row.actions.go_to_song && row.changed && row.chart.is_none());
+    assert_eq!(row.song, Some(("s1".into(), 0)));
+    assert_eq!(row.style.as_deref(), Some("dance-single"));
+    assert_eq!(row.origin, None);
+    // A search by the song's title finds it too.
+    let found = list.items(
+        &Filters {
+            search: "butterfly".into(),
+            ..Filters::default()
+        },
+        &fold,
+    );
+    assert_eq!(plays_of(&found).len(), 1);
+}
+
+/// [`list_of`] with a time zone whose offset changes over time.
+fn list_in(plays: Vec<(f64, PlaySummary)>, tz: &dyn Fn(f64) -> i32) -> PlayList {
+    let mut h = History::default();
+    for (n, (time, mut s)) in plays.into_iter().enumerate() {
+        s.time = time;
+        h.add(id(time, n as u32), s);
+    }
+    PlayList::new(&h, library(), &ddi_key().best_key(), false, tz)
+}
+
+/// Round R4 (H6): an offset that changes within an hour of UTC (on a
+/// half hour, as in some places): each play's time by its own offset,
+/// never by its hour's newest play's.
+#[test]
+fn an_offset_changing_within_an_hour_gives_each_play_its_own() {
+    // 14:30 UTC: an hour back.
+    let change = AT - 20.0 * MINUTE;
+    let tz = move |t: f64| if t < change { 0 } else { -60 };
+    let mut list = list_in(
+        vec![
+            (change - 15.0 * MINUTE, ddi_play(0.8)),
+            (change + 15.0 * MINUTE, ddi_play(0.9)),
+        ],
+        &tz,
+    );
+    let items = list.items(&Filters::default(), &fold);
+    let times: Vec<String> = plays_of(&items)
+        .into_iter()
+        .map(|i| list.row(i, &|_| None).unwrap().time)
+        .collect();
+    assert_eq!(times, ["13:45", "14:15"]);
+}
+
+/// Round R4 (H6): where the local day goes back as the time goes on (an
+/// offset changed past midnight), a day has one heading, its plays all
+/// under it, never two headings of one day (whose list keys would be one).
+#[test]
+fn a_day_that_comes_back_has_one_heading() {
+    // 2026-12-10 01:00 UTC: two hours back.
+    let midnight = 1_796_860_800_000.0;
+    let change = midnight + 60.0 * MINUTE;
+    let tz = move |t: f64| if t < change { 0 } else { -120 };
+    let mut list = list_in(
+        vec![
+            // 12-09 23:50, 12-10 00:50, then 12-09 23:10 by the clock.
+            (midnight - 10.0 * MINUTE, ddi_play(0.7)),
+            (midnight + 50.0 * MINUTE, ddi_play(0.8)),
+            (change + 10.0 * MINUTE, ddi_play(0.9)),
+        ],
+        &tz,
+    );
+    let items = list.items(&Filters::default(), &fold);
+    assert_eq!(days_of(&items), ["2026-12-10", "2026-12-09"], "{items:?}");
+    assert_eq!(day_count(&items, 0), 1);
+    assert_eq!(day_count(&items, 2), 2);
+}
