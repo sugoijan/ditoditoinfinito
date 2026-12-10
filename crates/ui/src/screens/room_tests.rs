@@ -2684,7 +2684,7 @@ fn list_shows(h: &Harness) -> bool {
 
 /// Songs `titles` (as [`songs_of`] makes them) in the fake room's list
 /// (revision 17), added by participant `by` and uploaded.
-fn listed(t: &Three, titles: &[&str], by: u64) {
+pub(super) fn listed(t: &Three, titles: &[&str], by: u64) {
     let songs = songs_of(titles).songs;
     t.server.borrow_mut().rewrite(|s| {
         let list = std::sync::Arc::make_mut(&mut s.songs);

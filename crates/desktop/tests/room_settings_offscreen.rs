@@ -421,6 +421,56 @@ fn this_room_in_practice_during_a_match_and_when_you_host() {
     assert!(ddi_l10n::set_language("en"));
 }
 
+/// Round RHC: in CPU practice's lobby a change held as a pick starts the
+/// match stays held, moved to the match from stage 2, the quiet line under
+/// the bar saying so (the stage due told first, Stay here). Drawn at
+/// 1280×720 in English and Japanese (`this-room-started`).
+#[test]
+fn a_change_held_as_the_match_starts_is_said_under_the_bar() {
+    let mut shots = Shots {
+        pictures: common::gpu::Pictures::new(),
+    };
+    for lang in ["en", "ja"] {
+        fresh(lang);
+        ddi_desktop::room::seed_for_tests(common::practice::SEED);
+        let (mut ui, env) = common::ui::theme("room", common::ui::lowercase(), WIDE, true);
+        common::ui::frames(&mut ui, 0.5);
+        let room = ddi_desktop::room::current();
+        open(&mut ui, &env, &mut shots.pictures);
+        step(&mut ui, &env, "room.difficulty", 1);
+        let entry = common::practice::song_entry(
+            "beatucada",
+            "Beatucada",
+            4,
+            ddi_ui::screens::data::Difficulty::Medium,
+        );
+        room.borrow_mut().pick(&entry, &entry.charts[0]).unwrap();
+        common::ui::frames(&mut ui, 0.3);
+        for _ in 0..3 {
+            if common::ui::top(&ui) == "options" {
+                break;
+            }
+            key(&mut ui, "Escape", "Escape");
+            common::ui::frames(&mut ui, 0.5);
+        }
+        assert_eq!(common::ui::top(&ui), "options", "{:?}", ui.layers());
+        let said = bar(&mut ui, &env).expect("the bar");
+        let line = text(&ui, &format!("Option{}.Note0", index(&env, APPLY)));
+        if lang == "en" {
+            assert_eq!(value(&mut ui, &env, "room.difficulty"), "Hard", "held");
+            assert_eq!(said, "1 change waits · applies from stage 2");
+            assert_eq!(
+                line,
+                "The match started before you applied these. They now apply from stage 2."
+            );
+        }
+        card(&mut ui, &env, APPLY);
+        shots.keep(&mut ui, WIDE, "this-room-started", lang);
+    }
+    ddi_l10n::unforce();
+    assert!(ddi_l10n::set_language("en"));
+}
+
 /// Two clips (`DDI_ST3_CLIP`): the owner changing two rules and applying
 /// them; a member watching the cards change as the owner applies.
 #[test]

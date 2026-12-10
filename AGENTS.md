@@ -3018,7 +3018,9 @@ Rust and the browser are implementation details, not advertised features.
   and where, Discard, Apply, Apply and restart asked once) sends them as
   the Rules pop-up did (`save_rules_at`, `change_stage_rules_at` from
   "Changes apply: From stage N", `restart_match_at`; a save someone else
-  made meanwhile said and the room's shown, `Rejection::Stale`);
+  made meanwhile said and the room's shown, `Rejection::Stale`; a
+  match started or a stage begun meanwhile no such save: the changes
+  kept where they land now, said under the bar, round RHC);
   Room settings (If the host leaves, Who can add songs, the list's
   size and when full, Twitch bans, Show my Twitch chat, the audience)
   and You (Play or watch, Targeting) at once; Keep as my defaults

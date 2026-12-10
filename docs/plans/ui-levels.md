@@ -2889,6 +2889,31 @@ rules shown as they are, the changes gone, said in the bar
 cards show what was sent. With no change of the player's waiting, the
 cards follow the room (another host's change, a stage beginning, a role
 lost); with some, they are kept and only where they land is read again.
+A pick is no one's save (round RHC, the maintainer's decision of
+2026-12-10, undoing round DR's of 2026-12-08, which loaded the room's
+rules over changes held as a match started): changes held as a match
+starts (a pick or a draw's pick in the lobby, an Apply on its way
+refused as stale for it alone) stay held, based on the room as it is
+now (`RoomPart::follow_start`), moved where they can land: all a stage's
+own, to the match from its next stage not begun (the room's
+`rules_land_on`, "Changes apply" on it), else on the next match; a
+change for a later stage whose stage began before it was applied lands
+from a later one, and with no stage left on the next match. One quiet
+line under the bar's count (the strip's note, first in its sentence)
+says where they went until they are applied or discarded ("The match
+started before you applied these. They now apply from stage 2.", "…to
+the next match, or to this one with Apply and restart.", "Stage 1
+started before you applied these. They now apply from stage 2.", "No
+stage of this match is left for these changes. They now apply to the
+next match."), and, while a group's draw counts down for the stage they
+would land on, that it is being drawn and where a change applied now
+lands ("Stage 1's song is being drawn. Changes applied now apply from
+that stage."; "…from stage 3, after it."). A value held that the room
+now has is no longer a change; with none left the cards follow the room.
+All of it is this device's: nothing sent, stored or seen by anyone else
+before Apply. A hold of the room's own while a host edits (proposed as
+`rules-hold-v0`, a room model revision 26: picks and draws waiting a
+bounded time for an open edit) is not built.
 Leaving Settings with changes waiting asks first ("Leave without
 applying?", Cancel first; Discard and leave), the browser's Back too
 (`Screen::guards_leaving`).

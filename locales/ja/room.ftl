@@ -970,7 +970,6 @@ room-audience-players = プレイヤー{ $count }人
 
 room-refused-rules-changed = その間にほかの人がルールを変更しました。今のルールを表示しています。確かめてから、もう一度適用してください。
 
-room-refused-match-started = 適用する前に対戦が始まりました。ルールを確かめてから、もう一度適用してください。
 room-refused-over-bytes = この曲の譜面ファイルは、ルームの曲に認められる大きさを超えているため、追加できません。
 room-refused-over-charts = この曲の譜面の数は、ルームの曲に認められる数を超えているため、追加できません。
 room-refused-over-pieces = この曲の譜面ファイルの中身は、ルームの曲に認められる量を超えているため、追加できません。

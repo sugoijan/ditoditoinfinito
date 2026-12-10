@@ -1424,7 +1424,16 @@ impl OptionsScreen {
         }
         let mut t = env.text(&format!("{name}.Label0"), &o.label, 14.0, 600, "Accent");
         look::ellipsized(&mut t, (bx - 24.0).max(40.0));
-        out.push(left(t, 16.0, h / 2.0));
+        // A quiet line under it where the strip has one (This room's bar:
+        // where its changes landed since, round RHC).
+        if o.note.is_empty() {
+            out.push(left(t, 16.0, h / 2.0));
+        } else {
+            out.push(left(t, 16.0, h / 2.0 - 9.0));
+            let mut n = env.text(&format!("{name}.Note0"), &o.note, 12.0, 400, "Muted");
+            look::ellipsized(&mut n, (bx - 24.0).max(40.0));
+            out.push(left(n, 16.0, h / 2.0 + 10.0));
+        }
         out
     }
 

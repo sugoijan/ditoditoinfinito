@@ -449,11 +449,45 @@ fn a_song() -> ddi_room::ContentId {
     }
 }
 
-/// Decision 2 of 2026-12-08: an edit of the next match's rules begun
-/// before the match started, applied after this device saw it start, is
-/// refused as before, saying the match started (nobody changed the rules).
+/// The quiet line under the bar (none: no bar, or no line): where its
+/// changes went since they were made (round RHC).
+fn line(h: &mut Harness, env: &Env) -> Option<String> {
+    h.run(0.05);
+    if !testing::has(env, APPLY) {
+        return None;
+    }
+    let i = super::options_room::card_index(env, APPLY);
+    let name = format!("Option{i}.Note0");
+    there(h, &name).then(|| said(h, &name))
+}
+
+/// Back to Settings from what the room put over it (the stage due for
+/// the player): Escape until it shows.
+fn back_to_settings(h: &mut Harness) {
+    for _ in 0..3 {
+        if top(h) == "options" {
+            break;
+        }
+        h.key("Escape", "Escape");
+        h.run(0.5);
+    }
+    assert_eq!(top(h), "options", "{:?}", h.ui.layers());
+}
+
+/// Apply, the bar's last button (Apply and restart first where offered).
+fn apply(h: &mut Harness, env: &Env) {
+    let i = super::options_room::card_index(env, APPLY);
+    let last = (0..4).filter(|k| there(h, &format!("Option{i}.Button{k}"))).count() - 1;
+    testing::press(h, env, APPLY, last);
+}
+
+/// Round RHC (the maintainer's decision of 2026-12-10, round DR's
+/// refusal undone): a change of the next match's rules held as the match
+/// starts (a pick in the lobby) stays held, moved to the match from its
+/// first stage not begun, the quiet line under the bar saying so; Apply
+/// lands it there and the line goes.
 #[test]
-fn an_apply_after_the_match_started_says_the_match_started() {
+fn a_change_held_as_the_match_starts_is_kept_and_said_where_it_lands() {
     fresh();
     let t = Three::new(true);
     let eb = env();
@@ -462,36 +496,36 @@ fn an_apply_after_the_match_started_says_the_match_started() {
     t.settle(400, &mut [&mut hb]);
     open(&mut hb, &eb);
     testing::step(&mut hb, &eb, "room.difficulty", 1);
+    assert_eq!(bar(&mut hb, &eb).as_deref(), Some("1 change waits · applies to the next match"));
+    assert_eq!(line(&mut hb, &eb), None, "nothing moved yet");
     start_match(&t, a_song());
     t.settle(400, &mut [&mut hb]);
-    for _ in 0..3 {
-        if top(&hb) == "options" {
-            break;
-        }
-        hb.key("Escape", "Escape");
-        hb.run(0.5);
-    }
-    assert_eq!(top(&hb), "options", "{:?}", hb.ui.layers());
-    // Apply, the bar's last button (Apply and restart now first).
-    let i = super::options_room::card_index(&eb, APPLY);
-    let last = (0..4).filter(|k| there(&hb, &format!("Option{i}.Button{k}"))).count() - 1;
-    testing::press(&mut hb, &eb, APPLY, last);
+    back_to_settings(&mut hb);
+    assert_eq!(testing::value(&mut hb, &eb, "room.difficulty"), "Hard", "held");
+    assert_eq!(testing::value(&mut hb, &eb, "room.dest"), "From stage 2");
+    assert_eq!(bar(&mut hb, &eb).as_deref(), Some("1 change waits · applies from stage 2"));
+    assert_eq!(
+        line(&mut hb, &eb).as_deref(),
+        Some("The match started before you applied these. They now apply from stage 2.")
+    );
+    apply(&mut hb, &eb);
     t.settle(400, &mut [&mut hb]);
-    assert_eq!(
-        bar(&mut hb, &eb),
-        Some(String::from(ddi_l10n::msg::room::refused_match_started()))
-    );
-    assert_eq!(testing::value(&mut hb, &eb, "room.difficulty"), "Normal");
-    assert_eq!(
-        t.server.borrow().state().next.rules.difficulty,
-        MatchDifficulty::Normal
-    );
+    t.settle(400, &mut [&mut hb]);
+    {
+        let server = t.server.borrow();
+        let m = server.state().current.as_ref().expect("a match");
+        assert_eq!(m.rules_for(m.stages[0].id).difficulty, MatchDifficulty::Normal);
+        assert_eq!(m.rules_for(m.stages[1].id).difficulty, MatchDifficulty::Hard);
+        assert_eq!(server.state().next.rules.difficulty, MatchDifficulty::Normal);
+    }
+    assert_eq!(bar(&mut hb, &eb), None, "applied");
+    assert_eq!(line(&mut hb, &eb), None);
 }
 
 /// The same where the Apply was on its way as the match started: the
-/// room's refusal (stale) said over This room as the match's start.
+/// room's refusal (stale) never said, the change held where it lands now.
 #[test]
-fn an_apply_refused_on_its_answer_because_the_match_started_says_so() {
+fn an_apply_on_its_way_as_the_match_starts_keeps_the_change() {
     use ddi_room::ParticipantId;
     use ddi_room::fake::Fault;
     fresh();
@@ -510,14 +544,179 @@ fn an_apply_refused_on_its_answer_because_the_match_started_says_so() {
     assert_eq!(
         t.server.borrow().state().next.rules.difficulty,
         MatchDifficulty::Normal,
-        "refused"
+        "refused by the room"
     );
-    assert_eq!(top(&hb), "room-notice", "said: {:?}", hb.ui.layers());
-    let started: String = ddi_l10n::msg::room::refused_match_started().into();
     let other: String = ddi_l10n::msg::room::refused_rules_changed().into();
-    let said = hb.texts().join(" ");
-    assert!(said.contains(&started), "{said}");
-    assert!(!said.contains(&other), "{said}");
+    let texts = hb.texts().join(" ");
+    assert!(!texts.contains(&other), "{texts}");
+    back_to_settings(&mut hb);
+    assert_eq!(testing::value(&mut hb, &eb, "room.difficulty"), "Hard", "held");
+    assert_eq!(bar(&mut hb, &eb).as_deref(), Some("1 change waits · applies from stage 2"));
+    assert_eq!(
+        line(&mut hb, &eb).as_deref(),
+        Some("The match started before you applied these. They now apply from stage 2.")
+    );
+}
+
+/// During a match: a change from stage 1 held as stage 1 is picked (the
+/// host's pick, no Apply on its way) moves to stage 2, said so; Apply
+/// lands it from stage 2, stage 1 as it was.
+#[test]
+fn a_change_held_as_its_stage_is_picked_lands_from_the_next_and_says_so() {
+    use ddi_room::{
+        Actor, ChartKey, Command, ContentId, ContentStatus, Loading, Millis, ParticipantId,
+        SongKey,
+    };
+    fresh();
+    let content = ContentId {
+        song: SongKey::new("song-1"),
+        chart: ChartKey::new("digest-1"),
+    };
+    let content2 = content.clone();
+    let t = Three::new(true);
+    let eb = env();
+    let orders = Orders::default();
+    let mut hb = online_select(&eb, &t.bob, songs_of(&["Bravo One"]), &orders);
+    t.settle(400, &mut [&mut hb]);
+    t.server.borrow_mut().rewrite(move |s| {
+        let rev = s.revision;
+        s.apply(
+            Actor::Member(ParticipantId(1)),
+            Some(rev),
+            &Command::Pick { content, card: None },
+            Millis(1_000),
+        )
+        .unwrap();
+        let stage = s.upcoming_stage().unwrap();
+        s.apply(
+            Actor::Authority,
+            None,
+            &Command::SetContentStatus {
+                stage,
+                status: ContentStatus::Available,
+                share: Some("share-1".into()),
+            },
+            Millis(1_000),
+        )
+        .unwrap();
+        // Readied, then backed out of: stage 1 is where a change lands.
+        let rev = s.stage(stage).unwrap().readiness_rev;
+        for (who, cmd) in [
+            (3, Command::ReportLoading { stage, readiness_rev: rev, loading: Loading::Loaded }),
+            (3, Command::SetReady { stage, readiness_rev: rev, ready: true }),
+            (1, Command::CancelStart { stage }),
+        ] {
+            let at = s.revision;
+            s.apply(Actor::Member(ParticipantId(who)), Some(at), &cmd, Millis(1_000))
+                .unwrap();
+        }
+    });
+    t.settle(400, &mut [&mut hb]);
+    open(&mut hb, &eb);
+    testing::step(&mut hb, &eb, "room.boos", 1);
+    assert_eq!(bar(&mut hb, &eb).as_deref(), Some("1 change waits · applies from stage 1"));
+    assert_eq!(line(&mut hb, &eb), None);
+    // The host picks stage 1 again; nothing applied.
+    t.server.borrow_mut().rewrite(move |s| {
+        let at = s.revision;
+        let again = Command::Pick { content: content2, card: None };
+        s.apply(Actor::Member(ParticipantId(1)), Some(at), &again, Millis(1_000))
+            .unwrap();
+    });
+    t.settle(400, &mut [&mut hb]);
+    back_to_settings(&mut hb);
+    assert_eq!(testing::value(&mut hb, &eb, "room.boos"), "On", "held");
+    assert_eq!(bar(&mut hb, &eb).as_deref(), Some("1 change waits · applies from stage 2"));
+    assert_eq!(
+        line(&mut hb, &eb).as_deref(),
+        Some("Stage 1 started before you applied these. They now apply from stage 2.")
+    );
+    apply(&mut hb, &eb);
+    t.settle(400, &mut [&mut hb]);
+    t.settle(400, &mut [&mut hb]);
+    {
+        let server = t.server.borrow();
+        let m = server.state().current.as_ref().expect("a match");
+        assert!(!m.rules_for(m.stages[0].id).boos, "stage 1 as it was");
+        assert!(m.rules_for(m.stages[1].id).boos, "from stage 2");
+    }
+    assert_eq!(bar(&mut hb, &eb), None);
+    assert_eq!(line(&mut hb, &eb), None);
+}
+
+/// Under Song choice: Group, the draw counting down while a change waits
+/// for the match it starts: the line says the stage is being drawn and
+/// that a change applied now applies from it; once drawn (the match
+/// started, the change not applied) the line says where it lands now;
+/// Discard puts the room's rules back and the line goes.
+#[test]
+fn a_draw_counting_down_is_said_under_the_bar_and_goes_after() {
+    fresh();
+    let t = Three::over(|s| s.next.rules.choice = ddi_room::SongChoice::Group, true);
+    super::room_tests::listed(&t, &["Alpha One", "Bravo One", "Charlie One"], 1);
+    t.step(400);
+    let eb = env();
+    let orders = Orders::default();
+    let mut hb = online_select(&eb, &t.bob, songs_of(&["Bravo One"]), &orders);
+    t.settle(400, &mut [&mut hb]);
+    open(&mut hb, &eb);
+    testing::step(&mut hb, &eb, "room.difficulty", 1);
+    assert_eq!(line(&mut hb, &eb), None, "no draw yet");
+    // The host's choice opens the draw.
+    let song = t.alice.borrow().room_songs()[0].clone();
+    t.alice.borrow_mut().choose(song.id, &song.charts[0].chart).unwrap();
+    t.settle(200, &mut [&mut hb]);
+    assert!(t.bob.borrow().draw_countdown().is_some(), "counting down");
+    assert_eq!(
+        line(&mut hb, &eb).as_deref(),
+        Some("Stage 1's song is being drawn. Changes applied now apply from that stage.")
+    );
+    // Drawn: the match started under the room's rules, the change held.
+    for _ in 0..80 {
+        if t.server.borrow().state().current.is_some() {
+            break;
+        }
+        t.settle(200, &mut [&mut hb]);
+    }
+    assert!(t.server.borrow().state().current.is_some(), "drawn and picked");
+    t.settle(400, &mut [&mut hb]);
+    back_to_settings(&mut hb);
+    assert!(t.bob.borrow().draw_countdown().is_none());
+    assert_eq!(testing::value(&mut hb, &eb, "room.difficulty"), "Hard", "held");
+    assert_eq!(
+        line(&mut hb, &eb).as_deref(),
+        Some("The match started before you applied these. They now apply from stage 2.")
+    );
+    // Discard: the room's rules, no bar, no line.
+    let i = super::options_room::card_index(&eb, APPLY);
+    let buttons = (0..4).filter(|k| there(&hb, &format!("Option{i}.Button{k}"))).count();
+    testing::press(&mut hb, &eb, APPLY, buttons - 2);
+    assert_eq!(testing::value(&mut hb, &eb, "room.difficulty"), "Normal");
+    assert_eq!(bar(&mut hb, &eb), None);
+    assert_eq!(line(&mut hb, &eb), None);
+}
+
+/// A value held that the room takes meanwhile (another host's save)
+/// drops out of the count: no longer a change.
+#[test]
+fn a_held_value_the_room_takes_meanwhile_is_no_longer_a_change() {
+    fresh();
+    let t = Three::new(true);
+    let eb = env();
+    let orders = Orders::default();
+    let mut hb = online_select(&eb, &t.bob, songs_of(&["Bravo One"]), &orders);
+    t.settle(400, &mut [&mut hb]);
+    open(&mut hb, &eb);
+    testing::step(&mut hb, &eb, "room.difficulty", 1);
+    testing::step(&mut hb, &eb, "room.points", 1);
+    assert_eq!(bar(&mut hb, &eb).as_deref(), Some("2 changes wait · apply to the next match"));
+    let mut rules = t.alice.borrow().state().next.rules.clone();
+    rules.difficulty = MatchDifficulty::Hard;
+    t.alice.borrow_mut().save_rules(rules).unwrap();
+    t.settle(400, &mut [&mut hb]);
+    assert_eq!(bar(&mut hb, &eb).as_deref(), Some("1 change waits · applies to the next match"));
+    assert!(!marked(&hb, &eb, "room.difficulty"), "the room's own now");
+    assert!(marked(&hb, &eb, "room.points"));
 }
 
 /// An online Apply refused on its answer for a reason that changes no
@@ -916,12 +1115,14 @@ fn a_list_size_off_the_rows_sizes_steps_and_dials_by_the_sizes_shown() {
     ha.run(0.3);
 }
 
-/// A stage's own rule changed for the next match before it starts (in
-/// the lobby, where every change is the next match's), the match then
-/// started by a pick with the change not applied (review 3, settings-core,
-/// its suspicion): the cards go on showing the change counted under the
-/// bar, where it applies (the next match), never the stage's rules
-/// with the change hidden and still counted.
+/// A stage's own rule and Stages changed for the next match before it
+/// starts (in the lobby, where every change is the next match's), the
+/// match then started by a pick with the changes not applied (review 3,
+/// settings-core, its suspicion; round RHC): the cards go on showing the
+/// changes counted under the bar where they apply now (the next match:
+/// Stages only a new match takes), never the stage's rules with a change
+/// hidden and still counted, the line saying so and offering Apply and
+/// restart to who may restart.
 #[test]
 fn a_change_waiting_as_a_match_starts_stays_shown_where_it_applies() {
     fresh();
@@ -930,9 +1131,10 @@ fn a_change_waiting_as_a_match_starts_stays_shown_where_it_applies() {
     open(&mut h, &env);
     let before = testing::value(&mut h, &env, "room.difficulty");
     testing::step(&mut h, &env, "room.difficulty", 1);
+    testing::step(&mut h, &env, "room.stages", 1);
     let changed = testing::value(&mut h, &env, "room.difficulty");
     assert_ne!(changed, before);
-    assert_eq!(bar(&mut h, &env).as_deref(), Some("1 change waits · applies to the next match"));
+    assert_eq!(bar(&mut h, &env).as_deref(), Some("2 changes wait · apply to the next match"));
     let data = songs_of(&["Alpha One"]);
     let song = data.songs[0].clone();
     room.borrow_mut().pick(&song, &song.charts[0]).unwrap();
@@ -941,9 +1143,20 @@ fn a_change_waiting_as_a_match_starts_stays_shown_where_it_applies() {
     assert_eq!(testing::value(&mut h, &env, "room.difficulty"), changed, "the change shown");
     assert!(marked(&h, &env, "room.difficulty"));
     assert_eq!(testing::value(&mut h, &env, "room.dest"), "Next match");
-    assert_eq!(bar(&mut h, &env).as_deref(), Some("1 change waits · applies to the next match"));
-    // (An Apply now is refused as the rules changed meanwhile: a match
-    // starting moves the next match's rules' revision, the room's.)
+    assert_eq!(bar(&mut h, &env).as_deref(), Some("2 changes wait · apply to the next match"));
+    assert_eq!(
+        line(&mut h, &env).as_deref(),
+        Some(
+            "The match started before you applied these. They now apply to the next match, or to this one with Apply and restart."
+        )
+    );
+    // Apply (the stage due for the player told first, Stay here): the
+    // next match's, nothing refused.
+    back_to_settings(&mut h);
+    apply(&mut h, &env);
+    assert_eq!(room.borrow().state().next.rules.difficulty, MatchDifficulty::Hard);
+    assert_eq!(room.borrow().state().next.rules.stages, 5);
+    assert_eq!(bar(&mut h, &env), None);
 }
 
 /// A card of actions read and never opened (the audience's, for who may

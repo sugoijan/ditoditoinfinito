@@ -2223,11 +2223,6 @@ room-audience-players = { $count ->
 # was applied and the pop-up now shows the rules as they are.
 room-refused-rules-changed = Someone else changed the rules meanwhile. Here they are now: check them, then Apply again.
 
-# Refused (in This room (Settings), or over it): a match started while this
-# player's edit of the next match's rules was open, so it was not applied;
-# the rules shown are the room's again.
-room-refused-match-started = The match started before these were applied. Check them, then Apply again.
-
 # Refused on My songs when adding a song to the room's list (nothing is
 # uploaded): the song is over a bound a song shared with a room is held
 # to, so the others' devices would not read it. Its chart file is too

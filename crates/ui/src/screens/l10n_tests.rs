@@ -1231,6 +1231,34 @@ fn room_walk(env: &Env, harness: &dyn Fn() -> Harness, found: &mut BTreeSet<Stri
         );
         show(&mut h, found);
     }
+    // A third: a change held in the lobby as the match starts (round RHC),
+    // the line under the bar saying where it lands now.
+    {
+        let room = RoomClient::shared(0, 1);
+        room.borrow_mut().set_rules_seen(true);
+        let mut h = harness();
+        h.push(sample::room_screen(env, room.clone()));
+        h.run(0.5);
+        if h.ui.bounds(super::select::ROOM_SETTINGS).is_some() {
+            use super::options_room::{APPLY, card_index, testing};
+            h.tap(PointerKind::Mouse, super::select::ROOM_SETTINGS);
+            h.run(0.3);
+            testing::step(&mut h, env, "room.difficulty", 1);
+            room.borrow_mut().pick(&song, &chart).unwrap();
+            h.run(0.5);
+            for _ in 0..3 {
+                if super::test_kit::top(&h) == "options" {
+                    break;
+                }
+                h.key("Escape", "Escape");
+                h.run(0.5);
+            }
+            let i = card_index(env, APPLY);
+            let note = format!("Option{i}.Note0");
+            assert!(super::test_kit::there(&h, &note), "the line under the bar");
+            shown(&mut h, found);
+        }
+    }
     let mut h = harness();
     h.push(super::room_dialogs::NoticeDialog::refusal(
         env.clone(),
@@ -1320,7 +1348,6 @@ fn room_walk(env: &Env, harness: &dyn Fn() -> Harness, found: &mut BTreeSet<Stri
     use crate::state::room::LoadProblem;
     for r in [
         Refusal::Preparing,
-        Refusal::MatchStarted,
         Refusal::Load(LoadProblem::Unreadable),
         Refusal::Load(LoadProblem::Changed),
         Refusal::Load(LoadProblem::CpuCannotPlay),

@@ -3890,7 +3890,6 @@ pub fn refusal_text(why: &Refusal) -> UiText {
     match why {
         Refusal::Load(p) => load_problem_text(*p),
         Refusal::Preparing => m::refused_preparing(),
-        Refusal::MatchStarted => m::refused_match_started(),
         Refusal::OverLimit(limit) => match limit {
             Limit::Bytes => m::refused_over_bytes(),
             Limit::Charts => m::refused_over_charts(),

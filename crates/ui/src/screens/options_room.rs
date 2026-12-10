@@ -20,7 +20,13 @@
 //!   match, "Changes apply" chooses a later stage or the next match, and
 //!   from a later stage only a stage's own rules change. A save someone
 //!   else made meanwhile is said as the pop-up said it: the room's rules
-//!   shown as they are now, the changes gone (`Rejection::Stale`).
+//!   shown as they are now, the changes gone (`Rejection::Stale`). A pick
+//!   is no such save (round RHC, the maintainer's decision of 2026-12-10):
+//!   the changes stay held where a match starts or a stage begins before
+//!   they are applied, moved where they can land now and said so in one
+//!   quiet line under the bar ([`Moved`]), as is a group's draw counting
+//!   down for the stage they would land on. Nothing of it reaches the
+//!   room before Apply.
 //! - **Room settings** and **You** take effect at once.
 //! - **When you host**: "Keep as my defaults" copies the room's rules and
 //!   settings to the player's defaults.
@@ -97,6 +103,22 @@ pub enum RoomAct {
     Roster { host: bool },
 }
 
+/// Where the changes held were moved since they were made, by the room
+/// moving on before they were applied (round RHC): said under the bar
+/// until they are applied or discarded.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Moved {
+    /// A match started (a pick, a draw's pick): they apply to it from its
+    /// next stage not begun where all are a stage's own, else to the next
+    /// match (or to this one by Apply and restart).
+    Started,
+    /// The stage they were to apply from (`was`) began: they apply from a
+    /// later one.
+    Later { was: u16 },
+    /// No stage of the match is left for them: the next match's.
+    NoStage,
+}
+
 /// This room: the room, and the match rules as changed and not applied.
 pub struct RoomPart {
     pub room: SharedRoom,
@@ -109,9 +131,15 @@ pub struct RoomPart {
     /// The room's revision the drafts were copied at.
     base: Revision,
     /// The running match when the drafts were copied (none: none ran): a
-    /// stale Apply after another one started says that, not that someone
-    /// changed the rules ([`Refusal::MatchStarted`]).
+    /// match started since moves the changes held rather than refusing
+    /// them ([`RoomPart::follow_start`]).
     match_at_base: Option<ddi_room::MatchId>,
+    /// The next match's rules as the room had them at `base`: a match's
+    /// start saves them anew without changing them, someone else's save
+    /// changes them.
+    base_next: MatchRules,
+    /// Where the changes held were moved since they were made.
+    moved: Option<Moved>,
     /// The stage a change lands on and its number, when last read.
     from: Option<(StageId, u16)>,
     /// The player changed a rule since the drafts were copied.
@@ -143,6 +171,8 @@ impl RoomPart {
             to_stage: true,
             base: Revision::default(),
             match_at_base: None,
+            base_next: MatchRules::hosted(),
+            moved: None,
             from: None,
             edited: false,
             awaiting: false,
@@ -164,12 +194,106 @@ impl RoomPart {
             .rules_ahead()
             .map(MatchRules::normalized)
             .unwrap_or_else(|| draft.clone());
+        self.base_next = draft.clone();
         self.draft = draft;
         self.base = r.revision();
         self.match_at_base = r.state().current.as_ref().map(|m| m.id);
         self.from = r.rules_land_on();
         self.seen = r.version();
         self.edited = false;
+        self.moved = None;
+    }
+
+    /// Where a change of a later stage saved now would land, where the
+    /// player may make one.
+    fn landing_now(&self) -> Option<(StageId, u16)> {
+        let r = self.room.borrow();
+        r.may_change_stage_rules().then(|| r.rules_land_on()).flatten()
+    }
+
+    /// A match started since the drafts were copied and nothing else
+    /// changed the rules meanwhile (round RHC, the maintainer's decision
+    /// of 2026-12-10, round DR's refusal undone): the changes held, based
+    /// on the room as it is now, and moved where they can land: all a
+    /// stage's own, to the match from its next stage not begun (the
+    /// room's `rules_land_on`); else on the next match, as made. Whether
+    /// they were.
+    fn follow_start(&mut self) -> bool {
+        if !self.edited || self.awaiting || !self.match_started_since_base() {
+            return false;
+        }
+        let room_next = {
+            let r = self.room.borrow();
+            let s = r.state();
+            let next = s.next.rules.clone().normalized();
+            let changed = s.current.as_ref().is_some_and(|m| m.changes_saved_at() > self.base);
+            if next != self.base_next || changed {
+                return false;
+            }
+            next
+        };
+        let (next, _) = self.pending_ids();
+        let ahead = self.room.borrow().rules_ahead().map(MatchRules::normalized);
+        match ahead {
+            Some(mut stage)
+                if self.stage_offered()
+                    && !next.is_empty()
+                    && next.iter().all(|id| PER_STAGE.contains(id)) =>
+            {
+                for id in &next {
+                    stage.set_rule(id, self.draft.rule_index(id));
+                }
+                self.stage_draft = stage;
+                self.draft = room_next.clone();
+                self.to_stage = true;
+            }
+            ahead => {
+                if let Some(a) = ahead {
+                    self.stage_draft = a;
+                }
+                self.to_stage = false;
+            }
+        }
+        let r = self.room.borrow();
+        self.base = r.revision();
+        self.match_at_base = r.state().current.as_ref().map(|m| m.id);
+        self.base_next = room_next;
+        self.seen = r.version();
+        drop(r);
+        self.from = self.landing_now();
+        self.moved = Some(Moved::Started);
+        true
+    }
+
+    /// The changes of a later stage held, against the rules of the stage
+    /// they were to land on (`from`).
+    fn stage_changes(&self, from: Option<(StageId, u16)>) -> Vec<&'static str> {
+        let Some((stage, _)) = from else {
+            return Vec::new();
+        };
+        if !self.to_stage {
+            return Vec::new();
+        }
+        let Some(rules) = self.room.borrow().rules_for_stage(stage) else {
+            return Vec::new();
+        };
+        rules_diff(
+            &rules,
+            &self.stage_draft,
+            RuleGates {
+                stages: false,
+                cpus: None,
+                ..self.gates()
+            },
+        )
+    }
+
+    /// Nothing held differs from the room's rules now (the room took the
+    /// same values meanwhile): the cards follow the room again.
+    fn drop_if_none(&mut self) {
+        if self.edited && self.pending() == 0 && self.problem.is_none() {
+            self.reload();
+        }
     }
 
     /// The changes thrown away: the room's rules shown as they are.
@@ -338,16 +462,21 @@ impl RoomPart {
         // held again under the bar, where they land read again.
         if self.awaiting {
             if changed_since {
-                // Refused as stale because a match started meanwhile: the
-                // notice says so (read before the drafts are copied again).
+                // Refused as stale because a match started meanwhile, and
+                // for nothing else: the changes held and moved, the room's
+                // refusal never said (round RHC).
                 let stale = matches!(
                     self.room.borrow().refusal(),
                     Some(Refusal::Room(ddi_room::Rejection::Stale { .. }))
                 );
-                if stale && self.match_started_since_base() {
-                    self.room.borrow_mut().restate_refusal(Refusal::MatchStarted);
-                }
                 self.awaiting = false;
+                if stale && self.follow_start() {
+                    self.room.borrow_mut().clear_refusal();
+                    self.seen = self.room.borrow().version();
+                    self.problem = None;
+                    self.drop_if_none();
+                    return true;
+                }
                 self.reload();
                 return true;
             }
@@ -371,29 +500,54 @@ impl RoomPart {
             self.reload();
             return true;
         }
+        // A match started (a pick, a draw's pick): the changes moved where
+        // they land now (round RHC).
+        if self.follow_start() {
+            self.drop_if_none();
+            return true;
+        }
         // Where a change would land moved (a pick, a start): read again;
         // the stage's rules the room's where none of them was changed.
-        let now = {
-            let r = self.room.borrow();
-            r.may_change_stage_rules().then(|| r.rules_land_on()).flatten()
-        };
+        let now = self.landing_now();
         if now != self.from {
+            let held = self.stage_changes(self.from);
             let (next, stage) = self.pending_ids();
             // A match started with a stage's own rule changed for the
-            // next match: the cards stay on the next match, where that
-            // change applies (shown and counted alike), until the player
-            // chooses a stage.
+            // next match, and the rules changed meanwhile too: the cards
+            // stay on the next match, where that change applies (shown
+            // and counted alike), until the player chooses a stage.
             if self.from.is_none() && now.is_some() && next.iter().any(|id| PER_STAGE.contains(id)) {
                 self.to_stage = false;
+            }
+            match (self.from, now) {
+                // The stage they were to land on began (round RHC): they
+                // land from a later one, said with where they were for.
+                (Some((_, was)), Some((_, n))) if !held.is_empty() && n > was => {
+                    if self.moved.is_none() {
+                        self.moved = Some(Moved::Later { was });
+                    }
+                }
+                // No stage left for them: the next match's, said so.
+                (Some(_), None) if !held.is_empty() => {
+                    let stage = self.stage_draft.clone();
+                    for id in &held {
+                        self.draft.set_rule(id, stage.rule_index(id));
+                    }
+                    self.to_stage = false;
+                    self.moved = Some(Moved::NoStage);
+                }
+                _ => {}
             }
             let ahead = self.room.borrow().rules_ahead();
             if let Some(ahead) = ahead
                 && stage.is_empty()
+                && held.is_empty()
             {
                 self.stage_draft = ahead.normalized();
             }
             self.from = now;
         }
+        self.drop_if_none();
         true
     }
 
@@ -430,6 +584,45 @@ impl RoomPart {
         b.push(("Discard", om::room_discard()));
         b.push(("Apply", m::rules_apply()));
         b
+    }
+
+    /// Where the changes waiting went since they were made, said under the
+    /// bar until they are applied or discarded (round RHC): `next` and
+    /// `stage` the changes waiting of each place, `from` the stage they
+    /// land on now (its number).
+    fn moved_line(&self, next: &[&str], stage: &[&str], from: u16) -> Option<UiText> {
+        let on_stage = self.to_stage() && next.is_empty() && !stage.is_empty();
+        Some(match self.moved? {
+            Moved::Started if on_stage => om::room_moved_started_stage(from),
+            Moved::Started if next.is_empty() => return None,
+            Moved::Started if self.restart_offered() => om::room_moved_started_restart(),
+            Moved::Started => om::room_moved_started_next(),
+            Moved::Later { was } if on_stage && from > was => om::room_moved_later(was, from),
+            Moved::NoStage if !next.is_empty() => om::room_moved_no_stage(),
+            _ => return None,
+        })
+    }
+
+    /// A group's draw counting down for the stage the changes waiting
+    /// would land on (round RHC): that they land on it where applied now,
+    /// or from which later stage. Nothing where they are the next match's
+    /// during a match: the draw's stage plays under this match's rules.
+    fn draw_line(&self, stage: &[&str], from: u16) -> Option<UiText> {
+        let r = self.room.borrow();
+        let (draw, _) = r.draw_countdown()?;
+        if !self.running() {
+            // The draw's pick starts the match the changes are for.
+            return Some(om::room_draw_on(1));
+        }
+        if !self.to_stage() || stage.is_empty() {
+            return None;
+        }
+        let drawn = u16::try_from(room_screen::number_of(&r, draw.stage)).unwrap_or(u16::MAX);
+        Some(if from <= drawn {
+            om::room_draw_on(drawn)
+        } else {
+            om::room_draw_after(drawn, from)
+        })
     }
 
     /// Applying now would clear readiness (in the lobby, someone readied
@@ -662,8 +855,27 @@ impl RoomPart {
             if count > 0 {
                 about.insert(0, om::room_apply_description().into());
             }
+            // Where the changes landed since the room moved on, and a
+            // draw counting down for the stage they would land on: one
+            // quiet line under the bar's own, and in its sentence first.
+            let lines: Vec<String> = if count > 0 && problem.is_none() {
+                [
+                    self.draw_line(&pending_stage, from_n),
+                    self.moved_line(&pending_next, &pending_stage, from_n),
+                ]
+                .into_iter()
+                .flatten()
+                .map(String::from)
+                .collect()
+            } else {
+                Vec::new()
+            };
+            let note = lines.first().cloned().unwrap_or_default();
+            for (k, l) in lines.into_iter().enumerate() {
+                about.insert(k, l);
+            }
             let description = about.join("\n");
-            let mut o = actions(APPLY, label, buttons, String::new(), description);
+            let mut o = actions(APPLY, label, buttons, note, description);
             o.index = o.values().len().saturating_sub(1);
             out.push(o);
         }
@@ -915,22 +1127,24 @@ impl RoomPart {
         r.state().current.as_ref().is_some_and(|m| Some(m.id) != self.match_at_base)
     }
 
-    /// The rules were saved by someone else since the drafts were copied,
-    /// or a match started: the room's rules shown again, and said which
-    /// (as the pop-up said it).
+    /// The rules were saved by someone else since the drafts were copied:
+    /// the room's rules shown again, and said so (as the pop-up said it).
+    /// A match started meanwhile, and nothing else: the changes followed
+    /// it ([`RoomPart::follow_start`]), nothing refused, and nothing
+    /// applied before the player has seen where they land now.
     fn changed_meanwhile(&mut self) -> bool {
         if !self.room.borrow().rules_changed_since(self.base) {
             return false;
         }
+        if self.follow_start() {
+            self.drop_if_none();
+            return true;
+        }
         let base = self.base;
-        let why = if self.match_started_since_base() {
-            Refusal::MatchStarted
-        } else {
-            Refusal::Room(ddi_room::Rejection::Stale {
-                base,
-                changed_at: base,
-            })
-        };
+        let why = Refusal::Room(ddi_room::Rejection::Stale {
+            base,
+            changed_at: base,
+        });
         self.reload();
         self.refused(&why);
         true
@@ -939,10 +1153,7 @@ impl RoomPart {
     /// The room refused what was asked: said in the bar.
     fn refused(&mut self, why: &Refusal) {
         self.room.borrow_mut().clear_refusal();
-        if matches!(
-            why,
-            Refusal::Room(ddi_room::Rejection::Stale { .. }) | Refusal::MatchStarted
-        ) {
+        if matches!(why, Refusal::Room(ddi_room::Rejection::Stale { .. })) {
             self.reload();
         }
         self.problem = Some(room_screen::refusal_text(why).into());

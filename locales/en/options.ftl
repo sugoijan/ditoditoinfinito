@@ -1890,6 +1890,45 @@ options-room-pending-next = { $count ->
     [one] 1 change waits · applies to the next match
    *[other] { $count } changes wait · apply to the next match
 }
+# A quiet line under the Apply bar's count (This room in Settings): the
+# changes waiting were made for the next match, and a match started
+# before they were applied (someone picked its first song); they now
+# apply to that match, from its first stage that has not started yet.
+# Variables:
+#   $number (Number) - the stage they apply from now
+options-room-moved-started-stage = The match started before you applied these. They now apply from stage { $number }.
+# The same, where some of the changes only a new match can take (the
+# number of stages, for example): they now apply to the match after this
+# one.
+options-room-moved-started-next = The match started before you applied these. They now apply to the next match.
+# The same, for a player who may also restart the match under the
+# changes (the bar's "Apply and restart" button, room-rules-apply-restart).
+options-room-moved-started-restart = The match started before you applied these. They now apply to the next match, or to this one with Apply and restart.
+# A quiet line under the Apply bar's count: the changes waiting were to
+# apply from a stage of the running match, and that stage started before
+# they were applied (its song was picked); they now apply from a later
+# stage.
+# Variables:
+#   $was (Number) - the stage they were to apply from
+#   $number (Number) - the stage they apply from now
+options-room-moved-later = Stage { $was } started before you applied these. They now apply from stage { $number }.
+# A quiet line under the Apply bar's count: the changes waiting were for
+# a later stage of the running match, and no stage of it is left; they
+# now apply to the next match.
+options-room-moved-no-stage = No stage of this match is left for these changes. They now apply to the next match.
+# A quiet line under the Apply bar's count while the players' draw of a
+# stage's song counts down (Song choice: Group) and the changes waiting
+# would apply to that stage: applied before the draw ends, they apply
+# from that stage on.
+# Variables:
+#   $number (Number) - the stage whose song is being drawn
+options-room-draw-on = Stage { $number }'s song is being drawn. Changes applied now apply from that stage.
+# The same, where the changes waiting would apply from a later stage than
+# the one being drawn.
+# Variables:
+#   $number (Number) - the stage whose song is being drawn
+#   $from (Number) - the stage the changes apply from
+options-room-draw-after = Stage { $number }'s song is being drawn. Changes applied now apply from stage { $from }, after it.
 # The bar's button that throws the changes away, the room's rules shown
 # as they are again (about 10 letters).
 options-room-discard = Discard
