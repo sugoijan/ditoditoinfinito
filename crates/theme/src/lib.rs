@@ -1278,6 +1278,7 @@ impl Look for Infinito {
 
     fn place_measured(&self, root: &mut Actor, measure: &mut dyn ddi_actor::text::TextMeasure) {
         song_cover::place_heart(root, measure);
+        ddi_ui::screens::results::place_measured(root);
     }
 
     fn animate_component(

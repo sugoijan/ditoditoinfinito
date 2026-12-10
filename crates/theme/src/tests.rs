@@ -2971,3 +2971,58 @@ fn the_headers_wordmark_is_asked_for_at_its_drawn_side() {
         .fold(0.0f32, f32::max);
     assert!(side >= sprites[0].frame_size[0], "{preload:?}");
 }
+
+/// The results' song timing editor follows its words as measured: a
+/// face wider than the screen's own measure (a system's; here 2.4 times
+/// the test's half an em, so Japanese at 1.2 ems and the numbers at 1.2)
+/// keeps the label off −1 by the bar's gap and the value
+/// between −1 and +1, in Japanese wide and upright; our faces leave it
+/// where it was built (`ddi_ui::screens::results::place_measured`).
+#[test]
+fn the_timing_editor_follows_its_measured_words() {
+    use ddi_actor::text::{FixedMeasure, RunMetrics, TextMeasure, TextStyle};
+    use ddi_ui::screens::results::{ResultsActions, ResultsScreen};
+    /// Every character `k` times [`FixedMeasure`]'s.
+    struct Wider(f32);
+    impl TextMeasure for Wider {
+        fn measure(&mut self, text: &str, style: &TextStyle) -> RunMetrics {
+            let mut m = FixedMeasure.measure(text, style);
+            m.advance *= self.0;
+            m.ink[2] *= self.0;
+            m
+        }
+    }
+    assert!(ddi_l10n::set_language("ja"));
+    ddi_l10n::set_advanced(false);
+    let theme = Rc::new(Infinito::new());
+    for (size, design) in [([1280.0, 720.0], DESIGN), ([390.0, 844.0], COMPACT)] {
+        for k in [1.0, 2.4] {
+            let mut ui = ddi_ui::Ui::new(design, TextMode::Own, false);
+            let env = env(&theme);
+            env.reduced_motion.set(true);
+            ui.push(ResultsScreen::new(env, sample::results(), ResultsActions::default()));
+            ui.handle(ddi_ui::event::UiEvent::Resize { size, ratio: 1.0 });
+            for _ in 0..40 {
+                ui.update(1.0 / 60.0);
+            }
+            // Measured, placed; then measured again as the next frame does.
+            ui.draw(&mut Wider(k));
+            ui.draw(&mut Wider(k));
+            let b = |n: &str| ui.bounds(n).unwrap_or_else(|| panic!("{n}"));
+            let (label, down, value, up) = (
+                b("OffsetLabel"),
+                b("OffsetDown"),
+                b("OffsetValue"),
+                b("OffsetUp"),
+            );
+            // The layout's scale: −1 is 44 wide in it.
+            let s = (down[2] - down[0]) / 44.0;
+            let at = format!("{size:?} ×{k}");
+            assert!(label[2] + 12.0 * s <= down[0] + 0.01, "{at}: {label:?} {down:?}");
+            assert!(down[2] + 9.0 * s <= value[0] + 0.01, "{at}: {down:?} {value:?}");
+            assert!(value[2] + 9.0 * s <= up[0] + 0.01, "{at}: {value:?} {up:?}");
+        }
+    }
+    ddi_l10n::set_advanced(true);
+    assert!(ddi_l10n::set_language("en"));
+}

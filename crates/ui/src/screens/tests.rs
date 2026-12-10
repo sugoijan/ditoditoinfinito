@@ -3372,3 +3372,47 @@ fn the_play_history_opens_from_freeplays_song_select_alone() {
         assert_eq!(history_asked(&calls), offered, "{what}: H");
     }
 }
+
+/// Upright on a phone in Japanese, the song timing editor's Match this
+/// play has a row of its own under −1 and +1 (the bar a row taller);
+/// taken, Reset fits beside +1 and the bar is a row shorter again, the
+/// layout built anew; a millisecond away from it, the second row is back.
+#[test]
+fn the_timing_editors_second_row_comes_and_goes() {
+    use super::results::{ResultsActions, ResultsScreen};
+    assert!(ddi_l10n::set_language("ja"));
+    ddi_l10n::set_advanced(false);
+    let size = [390.0, 844.0];
+    let e = env();
+    let state = e.state.clone();
+    let actions = ResultsActions {
+        offset: Some(Rc::new(|_| {})),
+        ..ResultsActions::default()
+    };
+    let mut h = Harness::new(super::design_for(&Plain, size), size, 1.0, TextMode::Mirror);
+    h.push(ResultsScreen::new(e, sample::results(), actions));
+    h.run(1.0);
+    let y = |h: &Harness, n: &str| h.ui.bounds(n).map(|b| (b[1] + b[3]) / 2.0);
+    let rows = |h: &Harness| {
+        let down = y(h, "OffsetDown").expect("−1");
+        let below = |n| y(h, n).map(|v| v > down + 1.0);
+        (down, below("UseMean"), below("ResetOffset"))
+    };
+    let (two, mean, reset) = rows(&h);
+    assert_eq!((mean, reset), (Some(true), None));
+    h.tap(PointerKind::Mouse, "UseMean");
+    h.run(0.3);
+    assert_eq!(state.borrow().song_offset, -2);
+    let (one, mean, reset) = rows(&h);
+    assert_eq!((mean, reset), (None, Some(false)));
+    // The bar a row shorter: −1 lower on the screen.
+    assert!(one > two + 1.0, "{two} {one}");
+    h.tap(PointerKind::Mouse, "OffsetUp");
+    h.run(0.3);
+    assert_eq!(state.borrow().song_offset, -1);
+    let (again, mean, reset) = rows(&h);
+    assert_eq!((mean, reset), (Some(true), Some(true)));
+    assert!((again - two).abs() < 0.5, "{two} {again}");
+    ddi_l10n::set_advanced(true);
+    assert!(ddi_l10n::set_language("en"));
+}

@@ -1093,8 +1093,10 @@ Rust and the browser are implementation details, not advertised features.
   `Screen::presentation`/`active_element` select one target on the input layer;
   song select uses the song, options the active row, pages the active item.
   Dialogs take exclusive ownership. `Look::place_measured` moves parts that
-  follow measured text (song select's length and pack after a BPM range),
-  each frame between measuring and drawing. `Look::active_element` paints the outline;
+  follow measured text (song select's heart after its title; the results'
+  song timing editor after its label and value, `results::place_measured`,
+  the row itself chosen from its words' widths as it is built:
+  `ResultsScreen::editor_fit`), each frame between measuring and drawing. `Look::active_element` paints the outline;
   `Ui` owns its clock and idle/reduced-motion handling. `Actor::decoration`
   excludes visual adornments from bounds and hit-testing. The field stays
   viewport-anchored, and `Vivid::clock` keeps palette/evolution independent. The

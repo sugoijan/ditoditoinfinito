@@ -51,7 +51,7 @@ use ddi_actor::{Actor, Kind, Sprite};
 use ddi_l10n::UiText;
 use ddi_l10n::msg::results as rm;
 
-use super::data::{PanelKind, ResultsData, ResultsKind};
+use super::data::{PanelKind, ResultsData, ResultsKind, SongOffset};
 use super::{Backdrop, Env, footer, frame, ground, header, left, right};
 use crate::graph;
 use crate::hit;
@@ -129,6 +129,123 @@ pub const DROP_WINDOW: f32 = 4.0;
 /// The offset editor's buttons focus moves through after the bar's.
 const OFFSET_BUTTONS: [&str; 4] = ["OffsetDown", "OffsetUp", "UseMean", "ResetOffset"];
 
+/// The gap the bar keeps between its buttons, and between the song
+/// timing editor's label and its parts.
+const EDITOR_GAP: f32 = 12.0;
+
+/// The song timing editor's second row, upright on a phone: how far
+/// under its first, and how much taller the bar is for it.
+const EDITOR_ROW: f32 = 52.0;
+
+/// The least room between the editor's value and its −1 and +1.
+const VALUE_PAD: f32 = 9.0;
+
+/// The room between −1 and +1 for the offset's value `s` (20 px in the
+/// numbers' face, 0.6 of an em a character): 90 as the design has it,
+/// wider for a longer value.
+fn value_room(s: &str) -> f32 {
+    (look::mono_width(s, 24.0) + 2.0 * VALUE_PAD).max(90.0)
+}
+
+/// Match this play's words, while this play's mean is not the offset
+/// set.
+fn mean_label(o: &SongOffset) -> Option<UiText> {
+    o.suggested
+        .filter(|s| (s - o.current).abs() >= 0.001)
+        .map(|s| rm::use_mean(signed((s * 1000.0) as f32, 0)))
+}
+
+/// What the song timing editor shows and where
+/// ([`ResultsScreen::editor_fit`]).
+#[derive(Clone, Copy, Debug, PartialEq)]
+struct EditorFit {
+    /// Where −1 starts (the label's room).
+    controls: f32,
+    /// The label's short form.
+    short: bool,
+    /// Match this play and Reset on a row of their own.
+    second_row: bool,
+    /// Match this play in the bar (where it is offered).
+    mean: bool,
+    /// Reset in the bar (where an offset is set).
+    reset: bool,
+}
+
+impl EditorFit {
+    fn row(controls: f32, short: bool, mean: bool, reset: bool) -> EditorFit {
+        EditorFit {
+            controls,
+            short,
+            second_row: false,
+            mean,
+            reset,
+        }
+    }
+}
+
+/// The song timing editor's parts, left to right, and the room each
+/// keeps from the one before it on its row.
+const EDITOR_PARTS: [(&str, f32); 5] = [
+    ("OffsetDown", EDITOR_GAP),
+    ("OffsetValue", VALUE_PAD),
+    ("OffsetUp", VALUE_PAD),
+    ("UseMean", EDITOR_GAP),
+    ("ResetOffset", EDITOR_GAP),
+];
+
+/// The results' song timing editor placed by its words as measured
+/// (`Look::place_measured`, after a frame measured its text): each part
+/// on its row moved right, with those after it, as far as the one before
+/// it needs, never left of where it was built. The screen builds the row
+/// from its own measure of the words (`look::mono_width`, what our faces
+/// measure), so this moves nothing where the faces are ours; a face that
+/// measures wider (a system's) keeps the label off −1 and the value
+/// between its buttons.
+pub fn place_measured(root: &mut Actor) {
+    let Some(path) = hit::find(root, "OffsetLabel") else {
+        return;
+    };
+    let Some((_, parent)) = path.split_last() else {
+        return;
+    };
+    let Some(bar) = hit::actor_at_mut(root, parent) else {
+        return;
+    };
+    let index = |bar: &Actor, name: &str| bar.children().iter().position(|a| a.name == name);
+    let Some(label) = index(bar, "OffsetLabel") else {
+        return;
+    };
+    let extent = |bar: &Actor, i: usize| {
+        let b = hit::bounds_deep(bar, &hit::IDENTITY, &[i])?;
+        Some((bar.children()[i].current().pos[1], b[2], b[0]))
+    };
+    // The row and the right edge of the part before.
+    let Some((mut row, mut end, _)) = extent(bar, label) else {
+        return;
+    };
+    let mut shift = 0.0;
+    for (name, gap) in EDITOR_PARTS {
+        let Some(i) = index(bar, name) else {
+            continue;
+        };
+        let Some((y, right, left)) = extent(bar, i) else {
+            continue;
+        };
+        if (y - row).abs() > 0.5 {
+            // A row of its own: nothing before it.
+            (row, end, shift) = (y, right, 0.0);
+            continue;
+        }
+        shift += (end + gap - (left + shift)).max(0.0);
+        if shift > 0.0 {
+            let a = &mut bar.children_mut()[i];
+            let x = a.current().pos[0] + shift;
+            call(a, "x", &[x]);
+        }
+        end = right + shift;
+    }
+}
+
 /// Menu input in the first this many seconds is let go: keys and pads
 /// still held or mashed as the song ends must not leave or retry.
 pub const SETTLE: f32 = 0.6;
@@ -151,6 +268,9 @@ pub struct ResultsScreen {
     scroll: f32,
     /// The compact content's height, as last built.
     content_h: f32,
+    /// The song timing editor's second row's height, as last built
+    /// ([`ResultsScreen::editor_extra`]).
+    built_extra: f32,
     /// The banner's texture, kept for the content built again.
     banner: Option<u32>,
     /// A multiplayer stage's room: the panels' place holds its tabs
@@ -225,6 +345,7 @@ impl ResultsScreen {
             zoom: 1.0,
             scroll: 0.0,
             content_h: 0.0,
+            built_extra: 0.0,
             banner: None,
             stage: None,
             stage_shown: Default::default(),
@@ -284,6 +405,12 @@ impl ResultsScreen {
     /// The compact parts: the bar's height on top, the buttons' at the
     /// bottom, the margin.
     fn compact_bars(&self) -> (f32, f32, f32) {
+        let (top, bottom, m) = self.compact_bars_base();
+        (top, bottom + self.editor_extra(), m)
+    }
+
+    /// [`Self::compact_bars`] with the song timing editor on one row.
+    fn compact_bars_base(&self) -> (f32, f32, f32) {
         let upright = self.screen[0] < self.screen[1];
         (52.0, if upright { 112.0 } else { 60.0 }, 12.0)
     }
@@ -296,6 +423,7 @@ impl ResultsScreen {
         let screen = self.screen;
         let [w, h] = screen;
         let (top, bottom, m) = self.compact_bars();
+        self.built_extra = self.editor_extra();
         let mut children = vec![ground(&env, screen), self.backdrop.build(&env, screen)];
         let view = [m, top, w - 2.0 * m, h - top - bottom];
         let (mut content, content_h) = self.compact_content(view[2]);
@@ -1328,11 +1456,12 @@ impl ResultsScreen {
 
     fn bottom_bar(&self, [x, y, w, h]: [f32; 4]) -> Actor {
         let env = &self.env;
-        // Upright on a phone: the editor on a row of its own, the buttons
-        // under it.
-        let two_rows = self.compact && self.screen[0] < self.screen[1];
+        // Upright on a phone: the editor on a row of its own (two where
+        // it needs them, [`EditorFit::second_row`]), the buttons under it.
+        let two_rows = self.upright();
         let (mid, edit_mid) = if two_rows {
-            (h * 0.75, h * 0.27)
+            let base = h - self.editor_extra();
+            (base * 0.75 + (h - base), base * 0.27)
         } else {
             (h / 2.0, h / 2.0)
         };
@@ -1351,22 +1480,22 @@ impl ResultsScreen {
             right_edge -= bw + 12.0;
         }
         if let Some(o) = &self.data.offset {
+            // Beside the buttons, up to the bar's gap before the first;
+            // on a row of its own, the bar's width.
+            let fit = self.editor_fit(o, if two_rows { w } else { right_edge });
+            let label = if fit.short {
+                rm::offset()
+            } else {
+                rm::song_offset()
+            };
             c.push(left(
-                env.text(
-                    "OffsetLabel",
-                    &if self.compact {
-                        rm::offset()
-                    } else {
-                        rm::song_offset()
-                    },
-                    15.0,
-                    600,
-                    "Secondary",
-                ),
+                env.text("OffsetLabel", &label, 15.0, 600, "Secondary"),
                 0.0,
                 edit_mid,
             ));
-            let bx = if self.compact { 64.0 } else { 118.0 };
+            let bx = fit.controls;
+            let value = rm::offset_value(signed((o.current * 1000.0) as f32, 0));
+            let room = value_room(&value);
             c.push(env.component(
                 "Button",
                 "Button",
@@ -1374,37 +1503,37 @@ impl ResultsScreen {
                 "OffsetDown",
                 [bx + 22.0, edit_mid],
             ));
-            let mut v = env.numbers(
-                "OffsetValue",
-                &rm::offset_value(signed((o.current * 1000.0) as f32, 0)),
-                20.0,
-                "Text",
-            );
-            call(&mut v, "xy", &[bx + 44.0 + 45.0, edit_mid]);
+            let mut v = env.numbers("OffsetValue", &value, 20.0, "Text");
+            call(&mut v, "xy", &[bx + 44.0 + room / 2.0, edit_mid]);
             c.push(v);
             c.push(env.component(
                 "Button",
                 "Button",
                 &Spec::new([44.0, 44.0], "+1"),
                 "OffsetUp",
-                [bx + 134.0 + 22.0, edit_mid],
+                [bx + 44.0 + room + 22.0, edit_mid],
             ));
-            let mut bx = bx + 178.0 + 12.0;
+            // The buttons after them: on the same row, or from the left
+            // edge of a row of their own.
+            let (mut bx, row) = if fit.second_row {
+                (0.0, edit_mid + EDITOR_ROW)
+            } else {
+                (bx + 44.0 + room + 44.0 + EDITOR_GAP, edit_mid)
+            };
             // This play's mean as an offset, while it is not the offset
             // set (as the old results offered it).
-            if let Some(s) = o.suggested.filter(|s| (s - o.current).abs() >= 0.001) {
-                let label = rm::use_mean(signed((s * 1000.0) as f32, 0));
+            if let Some(label) = fit.mean.then(|| mean_label(o)).flatten() {
                 let uw = look::mono_width(&label, 15.0) + 28.0;
                 c.push(env.component(
                     "Button",
                     "Button",
                     &Spec::new([uw, 44.0], label.as_str()),
                     "UseMean",
-                    [bx + uw / 2.0, edit_mid],
+                    [bx + uw / 2.0, row],
                 ));
-                bx += uw + 12.0;
+                bx += uw + EDITOR_GAP;
             }
-            if o.current != 0.0 {
+            if fit.reset {
                 let reset = ddi_l10n::msg::common::reset();
                 let rw = look::mono_width(&reset, 15.0) + 28.0;
                 c.push(env.component(
@@ -1412,13 +1541,91 @@ impl ResultsScreen {
                     "Button",
                     &Spec::new([rw, 44.0], reset.as_str()),
                     "ResetOffset",
-                    [bx + rw / 2.0, edit_mid],
+                    [bx + rw / 2.0, row],
                 ));
             }
         }
         let mut f = frame("Bottom", c);
         call(&mut f, "xy", &[x, y]);
         f
+    }
+
+    /// Upright on a phone: the bar's buttons on a row of their own, the
+    /// editor on a row (or two) above them.
+    fn upright(&self) -> bool {
+        self.compact && self.screen[0] < self.screen[1]
+    }
+
+    /// What the song timing editor shows and where, in `room` (its row's
+    /// width beside the bar's buttons, or the bar's on a row of its own),
+    /// from its words' widths. Each step only where the one before does
+    /// not fit: the label in full (a wide screen's), then its short form
+    /// (a phone's), then −1 just the bar's gap after the label's words
+    /// rather than where the design puts it; upright on a phone, a
+    /// second row for Match this play
+    /// and Reset (the bar a row taller); then Reset leaves the bar, then
+    /// Match this play (both stay in More, which has every one of the
+    /// editor's actions). Its −1 and +1 and the label always show.
+    fn editor_fit(&self, o: &SongOffset, room: f32) -> EditorFit {
+        let value = rm::offset_value(signed((o.current * 1000.0) as f32, 0));
+        let controls = 44.0 + value_room(&value) + 44.0;
+        let mean_w = mean_label(o).map(|l| look::mono_width(&l, 15.0) + 28.0);
+        let reset_w = (o.current != 0.0)
+            .then(|| look::mono_width(&ddi_l10n::msg::common::reset(), 15.0) + 28.0);
+        // The label's forms, each first where the design puts −1 after
+        // it, then just the bar's gap after its words.
+        let labels: &[(bool, bool)] = if self.compact {
+            &[(true, false), (true, true)]
+        } else {
+            &[(false, false), (true, false), (true, true)]
+        };
+        let at = |short: bool, tight: bool| {
+            let (label, design) = if short {
+                (rm::offset(), 64.0)
+            } else {
+                (rm::song_offset(), 118.0)
+            };
+            let words = look::mono_width(&label, 15.0) + EDITOR_GAP;
+            if tight { words } else { words.max(design) }
+        };
+        let after = |mean: bool, reset: bool| {
+            [
+                mean.then_some(mean_w).flatten(),
+                reset.then_some(reset_w).flatten(),
+            ]
+            .into_iter()
+            .flatten()
+            .map(|w| w + EDITOR_GAP)
+            .sum::<f32>()
+        };
+        let (mean, reset) = (mean_w.is_some(), reset_w.is_some());
+        for (mean, reset) in [(mean, reset), (mean, false), (false, false)] {
+            for &(short, tight) in labels {
+                let x = at(short, tight);
+                if x + controls + after(mean, reset) <= room + 0.01 {
+                    return EditorFit::row(x, short, mean, reset);
+                }
+            }
+            if self.upright()
+                && at(true, false) + controls <= room + 0.01
+                && after(mean, reset) <= room + EDITOR_GAP + 0.01
+            {
+                let mut fit = EditorFit::row(at(true, false), true, mean, reset);
+                fit.second_row = mean || reset;
+                return fit;
+            }
+        }
+        EditorFit::row(at(true, true), true, false, false)
+    }
+
+    /// How much taller the bar is for the editor's second row.
+    fn editor_extra(&self) -> f32 {
+        let second = self.upright()
+            && self.data.offset.is_some_and(|o| {
+                let (_, _, m) = self.compact_bars_base();
+                self.editor_fit(&o, self.screen[0] - 2.0 * m).second_row
+            });
+        if second { EDITOR_ROW } else { 0.0 }
     }
 
     /// A play's "Watch replay" goes in the bar only on an upright phone
@@ -1514,16 +1721,27 @@ impl ResultsScreen {
         if let Some(f) = &self.actions.offset {
             f(seconds);
         }
-        let fresh = if self.compact {
-            let (_, bottom, m) = self.compact_bars();
-            let [w, h] = self.screen;
-            self.bottom_bar([m, h - bottom, w - 2.0 * m, bottom])
+        // The editor's second row come or gone: the bar's height and the
+        // content's view change with it, the whole layout built again.
+        let extra = self.editor_extra();
+        if self.compact && extra != self.built_extra {
+            let left = root.tween_time_left();
+            *root = self.make_root(cx);
+            super::relaid(root, left, cx);
+            self.scroll = self.scroll.min(self.max_scroll());
+            self.scroll_by(0.0, root);
         } else {
-            let (_, panels, bar_y) = self.places();
-            self.bottom_bar([panels[0], bar_y, panels[2], 76.0])
-        };
-        if let Some(b) = hit::find_mut(root, "Bottom") {
-            super::refill(b, fresh);
+            let fresh = if self.compact {
+                let (_, bottom, m) = self.compact_bars();
+                let [w, h] = self.screen;
+                self.bottom_bar([m, h - bottom, w - 2.0 * m, bottom])
+            } else {
+                let (_, panels, bar_y) = self.places();
+                self.bottom_bar([panels[0], bar_y, panels[2], 76.0])
+            };
+            if let Some(b) = hit::find_mut(root, "Bottom") {
+                super::refill(b, fresh);
+            }
         }
         // Focus stays where it was, or on Again when its button went.
         if let Some(f) = cx.focused()
