@@ -2975,6 +2975,10 @@ fn show_options(preview: &mut FieldPreview, options: &FieldPreviewOptions) {
 }
 
 #[cfg(test)]
+#[path = "stills_ahead_tests.rs"]
+mod ahead_tests;
+
+#[cfg(test)]
 mod tests {
     use super::*;
     use ddi_ui::screens::chooser::Still;
