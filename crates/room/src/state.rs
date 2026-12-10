@@ -1375,6 +1375,15 @@ impl RoomState {
     /// grace's end (or, ended early, when it would have ended; or, once
     /// the countdown counts, the deadline less the window) less the
     /// grace; under v1 the deadline less the window.
+    ///
+    /// Derived, so not always the song's availability itself: once a
+    /// retrying download's hold is cleared, or the window counts from a
+    /// draw's reveal (`ready_from`), it may fall before it. That drift
+    /// only arises past the loading grace (45 s), long after the battle
+    /// plan's answer is due (`AuthorityPlans::answer_ms`, 10 s), so
+    /// `ask_plans`'s "due already: offers open at once" holds either
+    /// way; whoever shortens the grace below the answer's time should
+    /// keep the availability itself instead (code review 4, round R4).
     pub fn window_opened(&self, stage: StageId) -> Option<Millis> {
         let Phase::Preparing { stage: p, window: Some(w) } = &self.phase else {
             return None;

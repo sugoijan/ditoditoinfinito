@@ -422,6 +422,15 @@ impl Name {
 
 /// [`Census`] of simfile text `text` of extension `ext` (`sm`, `ssc`,
 /// `dwi`), as `ddi_chart::formats::sm::parse_simfile` would lex it.
+///
+/// The text is decoded by `ddi_library::pack::decode_text` wherever a
+/// shared song is counted (the server, the web, every device reading a
+/// share, and desktop's check before a song is added), so the room's
+/// decision is one. Desktop's library reads its own songs through its
+/// legacy decoder instead (`decode_text_with`): a Shift-JIS file whose
+/// trail byte is `\` (the lexer's escape) may be counted here otherwise
+/// than desktop's reader parses it, which matters only at a bound (code
+/// review 4, round R4).
 pub fn census(text: &str, ext: &str) -> Census {
     let dwi = ext.trim_start_matches('.').eq_ignore_ascii_case("dwi");
     // `.dwi` is lexed raw: an escape keeps its backslash.
