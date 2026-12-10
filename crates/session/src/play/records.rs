@@ -10,14 +10,21 @@ use ddi_ui::state::history::InputDevice;
 
 use super::{SessionConfig, SessionEvent};
 
+/// `x` rounded to the nearest `1 / per` (`per` 10: a tenth), as a
+/// record carries a measured number: the play's records' and the play
+/// log's (`ddi_shell::play_log`) one rounding (round S6C).
+pub fn rounded(x: f64, per: f64) -> f64 {
+    (x * per).round() / per
+}
+
 /// Seconds as milliseconds, to a tenth.
 fn ms(seconds: f64) -> f64 {
-    (seconds * 10_000.0).round() / 10.0
+    rounded(seconds * 1000.0, 10.0)
 }
 
 /// Seconds to a hundredth.
 fn s(seconds: f64) -> f64 {
-    (seconds * 100.0).round() / 100.0
+    rounded(seconds, 100.0)
 }
 
 /// What a play started with.

@@ -72,9 +72,9 @@ impl SkinFrom {
     }
 }
 
-/// Milliseconds to a tenth.
+/// Milliseconds to a tenth (`ddi_session::play::rounded`).
 fn tenth(ms: f64) -> f64 {
-    (ms * 10.0).round() / 10.0
+    ddi_session::play::rounded(ms, 10.0)
 }
 
 /// A play's load watched from when it was asked for: which parts were

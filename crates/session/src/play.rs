@@ -2964,6 +2964,7 @@ pub fn play_bindings(
 mod cover;
 pub mod purpose;
 mod records;
+pub use records::rounded;
 pub mod staging;
 pub use purpose::Purpose;
 pub mod watch;
