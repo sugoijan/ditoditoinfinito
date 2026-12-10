@@ -496,7 +496,9 @@ impl<T: Clone + Weighs> Queue<T> {
             if self.kept.contains_key(&job.key) {
                 continue;
             }
-            if !may(&job) {
+            // A pair's or a crop's parts each as the still itself (code
+            // review 4: a pair's right part was never asked).
+            if !may(&job) || job.compose.iter().flat_map(Compose::inputs).any(|p| !may(p)) {
                 self.ahead_passed.insert(job.key);
                 continue;
             }
@@ -4075,5 +4077,28 @@ mod tests {
         assert!(at120.abs_diff(at60) <= 1, "{at120} at 120 Hz, {at60} at 60 Hz");
         assert!(at240.abs_diff(at60) <= 1, "{at240} at 240 Hz, {at60} at 60 Hz");
         assert!(at30 <= at60, "{at30} at 30 Hz");
+    }
+
+    /// Code review 4: a pair drawn ahead is passed over where either of
+    /// its parts would ask for what is not here (the right one too).
+    #[test]
+    fn a_pair_drawn_ahead_is_passed_over_for_either_part() {
+        let mut w = wanted(&[Some("bundled:Infinito"), Some("bundled:Delta")]);
+        let delta = w.stills[1].clone();
+        w.stills[0].beside = Some(Box::new(delta));
+        let pair = job_of(&w.stills[0]);
+        let Some(Compose::Pair(parts)) = &pair.compose else {
+            panic!("a pair");
+        };
+        for refused in [parts[0].key.clone(), parts[1].key.clone()] {
+            let mut q: Queue<u32> = Queue::default();
+            q.set_ahead(vec![pair.clone()]);
+            assert!(!q.pull_ahead(|j| j.key != refused), "{refused}");
+            assert!(q.jobs.is_empty());
+        }
+        let mut q: Queue<u32> = Queue::default();
+        q.set_ahead(vec![pair.clone()]);
+        assert!(q.pull_ahead(|_| true));
+        assert_eq!(q.jobs.len(), 3);
     }
 }
