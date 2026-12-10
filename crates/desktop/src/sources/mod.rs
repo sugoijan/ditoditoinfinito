@@ -29,6 +29,7 @@ pub mod find;
 pub mod import;
 pub mod plugins;
 pub mod rooms;
+mod said;
 pub mod this_computer;
 
 use std::collections::BTreeSet;
@@ -95,23 +96,7 @@ impl Sources {
         if !setting.this_computer && on.is_empty() {
             return None;
         }
-        let installed: Vec<_> = plugins_dir()
-            .map(|d| ddi_source_host::discover(&d))
-            .unwrap_or_default()
-            .into_iter()
-            .filter_map(|f| match f {
-                Found::Plugin(p) => Some(p),
-                Found::Refused { dir, problem } => {
-                    ddi_log::warn!(
-                        target: "ddi::sources",
-                        folder = %crate::logging::relative(&dir),
-                        problem = ?problem,
-                        "a plugin's folder not taken"
-                    );
-                    None
-                }
-            })
-            .collect();
+        let installed = plugins_dir().map(|d| taken(&d)).unwrap_or_default();
         let plugin_on = installed.iter().any(|p| on.contains(p.id()));
         if !setting.this_computer && !plugin_on {
             return None;
@@ -205,6 +190,25 @@ impl Sources {
         }
         out
     }
+}
+
+/// The plugins in `plugins`, the folders that are none said in a record
+/// each by no name (a person may have typed it), by why alone.
+fn taken(plugins: &std::path::Path) -> Vec<ddi_source_host::Installed> {
+    ddi_source_host::discover(plugins)
+        .into_iter()
+        .filter_map(|f| match f {
+            Found::Plugin(p) => Some(p),
+            Found::Refused { problem, .. } => {
+                ddi_log::warn!(
+                    target: "ddi::sources",
+                    problem = said::refused(&problem),
+                    "a folder in plugins/ is no plugin"
+                );
+                None
+            }
+        })
+        .collect()
 }
 
 /// The plugins' folder, in the data folder.

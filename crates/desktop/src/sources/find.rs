@@ -1195,7 +1195,12 @@ impl Finder {
                     .problem
                     .and_then(|_| Self::details_of(&failure, diagnostics.as_deref()));
                 if !failure.is_cancelled() {
-                    ddi_log::warn!(target: "ddi::sources", operation = %op, failure = ?failure, "an operation failed");
+                    ddi_log::warn!(
+                        target: "ddi::sources",
+                        operation = %op,
+                        failure = super::said::failure(&failure),
+                        "an operation failed"
+                    );
                 }
                 self.changed();
             }
@@ -1234,12 +1239,7 @@ impl Finder {
                 }
                 self.changed();
             }
-            Event::Stopped {
-                plugin,
-                why,
-                off,
-                diagnostics,
-            } => {
+            Event::Stopped { plugin, why, off, .. } => {
                 if off {
                     let p = match why {
                         Stop::Incompatible { plugin_newer: true } => Problem::NeedsNewerGame,
@@ -1254,8 +1254,8 @@ impl Finder {
                     ddi_log::warn!(
                         target: "ddi::sources",
                         plugin = %plugin,
-                        why = ?why,
-                        diagnostics = diagnostics.as_deref().unwrap_or_default(),
+                        why = super::said::stop(&why),
+                        status = super::said::status(&why),
                         "a plugin stopped"
                     );
                 }
@@ -1316,7 +1316,7 @@ impl Finder {
                 self.problem = Self::refused_for(reach, Purpose::Import);
             }
             Err(super::import::ImportError::Failed(e)) => {
-                ddi_log::warn!(target: "ddi::sources", error = %e, "a song was not imported");
+                ddi_log::warn!(target: "ddi::sources", "a song was not imported");
                 self.problem = Some(Problem::ImportFailed);
                 self.details = Some(e);
             }
