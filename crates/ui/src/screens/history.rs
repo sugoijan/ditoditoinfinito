@@ -29,10 +29,11 @@ use crate::nav::{Focusable, MenuAction};
 use crate::request::{EnterKey, InputHints, InputMode};
 use crate::screen::{Cx, Handled, Input, Screen, TextChange};
 use crate::state::history::list::{
-    DayName, Filters, Found, Item, KnownSong, PlayList, Row, day_count, day_name, day_text,
+    DayName, Filters, Found, Item, KnownSong, PlayList, Row, SongIndex, day_count, day_name, day_text,
     local_day,
 };
 use crate::state::history::{PlayOrigin, Plays};
+use crate::state::settings::Settings;
 use crate::widgets::field::{FieldEvent, SearchField};
 use crate::widgets::list::{ItemKind, List, ListConfig, ListEvent, ListModel, ListStyle};
 use crate::widgets::{part, set_image, set_text};
@@ -192,6 +193,10 @@ pub struct HistoryScreen {
     /// What was read when it was made (`Read::ready`: the plays and the
     /// songs naming them in).
     read: Read,
+    /// The songs the list names its plays from, and the library's
+    /// generation, what was read of it and the settings they were named
+    /// under: named again only where one of those changed.
+    index: Option<(u64, SongsRead, Settings, Rc<SongIndex>)>,
     items: Vec<Item>,
     filters: Filters,
     list: List,
@@ -243,6 +248,7 @@ impl HistoryScreen {
             data: PlayList::default(),
             seen: None,
             read: Read::default(),
+            index: None,
             items: Vec::new(),
             filters,
             list,
@@ -313,13 +319,24 @@ impl HistoryScreen {
         // Nothing listed until the plays and the songs naming them are
         // in: before then every play would read as a song gone.
         self.data = if read.ready() {
-            let settings = crate::state::settings::Settings::load();
+            let settings = Settings::cached();
             let rules = settings.ruleset().key().best_key();
-            let songs = (self.source.songs)();
+            let index = match &self.index {
+                Some((library, songs, named, index))
+                    if *library == now.1 && *songs == read.songs && *named == settings =>
+                {
+                    index.clone()
+                }
+                _ => {
+                    let index = Rc::new(SongIndex::new((self.source.songs)()));
+                    self.index = Some((now.1, read.songs, settings.clone(), index.clone()));
+                    index
+                }
+            };
             let tz = self.source.tz.clone();
-            PlayList::new(
+            PlayList::named(
                 &self.source.plays.history(),
-                songs,
+                index,
                 &rules,
                 settings.ddi_percent(),
                 &*tz,

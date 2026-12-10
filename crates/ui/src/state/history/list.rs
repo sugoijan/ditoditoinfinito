@@ -14,7 +14,9 @@
 //! The filters ([`Filters`]) are plain values the screen keeps for the
 //! session, never in the stored settings.
 
+use std::cell::OnceCell;
 use std::collections::HashMap;
+use std::rc::Rc;
 
 use ddi_chart::ChartDigest;
 use ddi_engine::rules::RulesetKey;
@@ -184,10 +186,71 @@ struct Play {
 #[derive(Clone, Debug, Default)]
 pub struct PlayList {
     plays: Vec<Play>,
-    songs: Vec<KnownSong>,
+    songs: Rc<SongIndex>,
     percent: bool,
+}
+
+/// The library's songs as the list names its plays, found by their ids
+/// and their charts' contents: made once for the library and the settings
+/// it was named under, whatever plays come and go (round S6B: every
+/// change of the plays made it again).
+#[derive(Debug, Default)]
+pub struct SongIndex {
+    songs: Vec<KnownSong>,
+    /// A song's place by its id, the first of an id.
+    by_id: HashMap<String, usize>,
+    /// A chart's song and place by its content, the first of a content.
+    by_digest: HashMap<ChartDigest, (usize, usize)>,
     /// Each song's search text, folded at the first search.
-    haystacks: Option<Vec<String>>,
+    haystacks: OnceCell<Vec<String>>,
+}
+
+#[cfg(test)]
+thread_local! {
+    /// TESTS ONLY: how many indexes were made.
+    pub(crate) static INDEXES_MADE: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+}
+
+impl SongIndex {
+    pub fn new(songs: Vec<KnownSong>) -> SongIndex {
+        #[cfg(test)]
+        INDEXES_MADE.set(INDEXES_MADE.get() + 1);
+        let mut by_id: HashMap<String, usize> = HashMap::with_capacity(songs.len());
+        let mut by_digest: HashMap<ChartDigest, (usize, usize)> = HashMap::new();
+        for (s, song) in songs.iter().enumerate() {
+            by_id.entry(song.entry.id.clone()).or_insert(s);
+            for (c, chart) in song.entry.charts.iter().enumerate() {
+                if let Some(d) = chart.digest {
+                    by_digest.entry(d).or_insert((s, c));
+                }
+            }
+        }
+        SongIndex {
+            songs,
+            by_id,
+            by_digest,
+            haystacks: OnceCell::new(),
+        }
+    }
+
+    /// Each song's search text, `fold` folding it as the screens' search
+    /// does: folded at the first asking.
+    fn haystacks(&self, fold: &dyn Fn(&str) -> String) -> &[String] {
+        self.haystacks.get_or_init(|| {
+            let f = |s: &str| fold(s);
+            self.songs
+                .iter()
+                .map(|s| {
+                    let e = &s.entry;
+                    ddi_library::search::haystack(
+                        [e.title.as_str(), e.artist.as_str()],
+                        [e.title_translit.as_str(), e.artist_translit.as_str()],
+                        &f,
+                    )
+                })
+                .collect()
+        })
+    }
 }
 
 /// A play's day and time in the player's time, `tz_minutes` east of UTC.
@@ -258,16 +321,24 @@ impl PlayList {
         percent: bool,
         tz: &dyn Fn(f64) -> i32,
     ) -> PlayList {
-        let mut by_id: HashMap<&str, usize> = HashMap::with_capacity(songs.len());
-        let mut by_digest: HashMap<ChartDigest, (usize, usize)> = HashMap::new();
-        for (s, song) in songs.iter().enumerate() {
-            by_id.entry(song.entry.id.as_str()).or_insert(s);
-            for (c, chart) in song.entry.charts.iter().enumerate() {
-                if let Some(d) = chart.digest {
-                    by_digest.entry(d).or_insert((s, c));
-                }
-            }
-        }
+        PlayList::named(history, Rc::new(SongIndex::new(songs)), default_rules, percent, tz)
+    }
+
+    /// [`PlayList::new`] over songs already indexed (kept while only the
+    /// plays change).
+    pub fn named(
+        history: &History,
+        index: Rc<SongIndex>,
+        default_rules: &RulesetKey,
+        percent: bool,
+        tz: &dyn Fn(f64) -> i32,
+    ) -> PlayList {
+        let SongIndex {
+            songs,
+            by_id,
+            by_digest,
+            ..
+        } = &*index;
         let bests = history.bests();
         // The time zone's offset asked at both ends of an hour of plays,
         // not for each play: the same at both, every play of that hour
@@ -342,9 +413,8 @@ impl PlayList {
         }
         PlayList {
             plays,
-            songs,
+            songs: index,
             percent,
-            haystacks: None,
         }
     }
 
@@ -382,22 +452,7 @@ impl PlayList {
     pub fn items(&mut self, filters: &Filters, fold: &dyn Fn(&str) -> String) -> Vec<Item> {
         let query = (!filters.search.trim().is_empty())
             .then(|| ddi_library::search::Query::new(&filters.search, &|s: &str| fold(s)));
-        if query.is_some() && self.haystacks.is_none() {
-            let f = |s: &str| fold(s);
-            self.haystacks = Some(
-                self.songs
-                    .iter()
-                    .map(|s| {
-                        let e = &s.entry;
-                        ddi_library::search::haystack(
-                            [e.title.as_str(), e.artist.as_str()],
-                            [e.title_translit.as_str(), e.artist_translit.as_str()],
-                            &f,
-                        )
-                    })
-                    .collect(),
-            );
-        }
+        let haystacks = query.is_some().then(|| self.songs.haystacks(fold));
         let mut out = Vec::new();
         let mut day = None;
         for (i, p) in self.plays.iter().enumerate() {
@@ -408,7 +463,7 @@ impl PlayList {
                 continue;
             }
             if let Some(q) = &query {
-                let found = match (p.song, &p.origin, &self.haystacks) {
+                let found = match (p.song, &p.origin, haystacks) {
                     (Some(s), _, Some(h)) => q.matches(&h[s]),
                     (None, Some(o), _) => {
                         let f = |s: &str| fold(s);
@@ -437,7 +492,7 @@ impl PlayList {
     /// can be asked for it now (`None`: the shell has no sources).
     pub fn row(&self, i: usize, found: &dyn Fn(&PlayOrigin) -> Option<Found>) -> Option<Row> {
         let p = self.plays.get(i)?;
-        let song = p.song.map(|s| &self.songs[s]);
+        let song = p.song.map(|s| &self.songs.songs[s]);
         let chart = song.zip(p.chart).map(|(s, c)| &s.entry.charts[c]);
         let origin = p.origin.as_ref();
         let (lamp, lamp_text) = match &p.worked {

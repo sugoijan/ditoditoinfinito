@@ -34,8 +34,9 @@ struct Shared {
     /// listed (each would read as a song gone); where it could not be
     /// read (the imported songs, or all), the screen says so.
     songs_read: Cell<SongsRead>,
-    /// Bumped whenever the library or the history changed: the screen
-    /// names its songs again.
+    /// Bumped whenever the library was read: the screen names its songs
+    /// again (the history's changes it follows by the plays' own
+    /// generation).
     version: Cell<u64>,
 }
 
@@ -100,11 +101,12 @@ impl Component for HistoryPage {
                     }
                 };
                 self.shared.songs_read.set(read);
-                self.changed();
+                self.shared.version.set(self.shared.version.get() + 1);
+                self.wake();
                 false
             }
             Msg::Changed => {
-                self.changed();
+                self.wake();
                 false
             }
             Msg::Failed(e) => {
@@ -126,8 +128,7 @@ impl Component for HistoryPage {
 
 impl HistoryPage {
     /// What the screen reads changed: it looks again at its next frame.
-    fn changed(&self) {
-        self.shared.version.set(self.shared.version.get() + 1);
+    fn wake(&self) {
         if let Some((host, ..)) = &self.ui.started {
             ui_host::wake(host);
         }
@@ -146,7 +147,7 @@ impl HistoryPage {
             Rc::new({
                 let shared = self.shared.clone();
                 move || {
-                    let settings = Settings::load();
+                    let settings = Settings::cached();
                     shared
                         .library
                         .borrow()

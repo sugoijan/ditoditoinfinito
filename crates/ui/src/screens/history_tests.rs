@@ -73,6 +73,16 @@ fn open(plays: Rc<Plays>, size: [f32; 2]) -> (Harness, Env, Calls) {
 
 /// [`open`], text kept by the platform's field (`mode`).
 fn open_in(plays: Rc<Plays>, size: [f32; 2], mode: crate::TextMode) -> (Harness, Env, Calls) {
+    open_with(plays, size, mode, Rc::new(library))
+}
+
+/// [`open_in`], the library's songs named by `songs`.
+fn open_with(
+    plays: Rc<Plays>,
+    size: [f32; 2],
+    mode: crate::TextMode,
+    songs: Rc<dyn Fn() -> Vec<KnownSong>>,
+) -> (Harness, Env, Calls) {
     let e = env();
     let calls: Calls = Rc::default();
     let c = calls.clone();
@@ -92,7 +102,7 @@ fn open_in(plays: Rc<Plays>, size: [f32; 2], mode: crate::TextMode) -> (Harness,
     let mut h = Harness::new(design, size, 1.0, mode);
     h.push(HistoryScreen::new(
         e.clone(),
-        HistorySource::new(plays, Rc::new(library), shell),
+        HistorySource::new(plays, songs, shell),
     ));
     h.run(0.5);
     (h, e, calls)
@@ -881,3 +891,46 @@ fn back_from_a_plays_results_the_screen_is_on_that_play() {
     again.run(0.5);
     assert_eq!(view(&e).selected, Some(chosen));
 }
+
+/// Round S6B: the library's songs named once while only the plays change
+/// (the plays' every change named them all again), the rows reading as
+/// before.
+#[test]
+fn the_songs_are_named_once_while_only_the_plays_change() {
+    let named = Rc::new(std::cell::Cell::new(0usize));
+    let n = named.clone();
+    let songs: Rc<dyn Fn() -> Vec<KnownSong>> = Rc::new(move || {
+        n.set(n.get() + 1);
+        library()
+    });
+    let plays = three();
+    let made = &crate::state::history::list::INDEXES_MADE;
+    made.set(0);
+    let (mut h, e, _) = open_with(plays.clone(), super::super::DESIGN, crate::TextMode::Mirror, songs);
+    let lines = |e: &Env| -> String {
+        view(e)
+            .lines
+            .iter()
+            .map(|l| crate::testing::rounded(l))
+            .collect::<Vec<_>>()
+            .join("\n")
+    };
+    let mut seen = vec![lines(&e)];
+    for k in 1..=3 {
+        let at = AT - f64::from(k) * HOUR / 4.0;
+        plays.adopt(vec![(id(at), ddi_play(at, 0.5 + f64::from(k) / 10.0))]);
+        h.run(0.3);
+        seen.push(lines(&e));
+    }
+    h.key("Slash", "/");
+    h.sync("wings", [5, 5], None);
+    h.run(0.2);
+    seen.push(lines(&e));
+    assert_eq!(seen.join("\n--\n"), ROWS_BEFORE);
+    assert_eq!(named.get(), 1, "the songs named again");
+    assert_eq!(made.get(), 1, "the songs indexed again");
+}
+
+/// The rows [`the_songs_are_named_once_while_only_the_plays_change`]
+/// reads, as they read before round S6B.
+const ROWS_BEFORE: &str = "# 2026-12-09 · December 9, 2026 · 2\n001796827800000-0000|14:50|Butterfly Wings|Single · HARD 9|AD 936000 CLEAR|\n001796820600000-0000|12:50|Butterfly Wings|Single · HARD 9|AD 988000 CLEAR|★ best\n# 2026-12-08 · December 8, 2026 · 1\n001796734200000-0000|12:50|Butterfly Wings|Single · HARD 9|AD 832000 CLEAR|\n--\n# 2026-12-09 · December 9, 2026 · 3\n001796827800000-0000|14:50|Butterfly Wings|Single · HARD 9|AD 936000 CLEAR|\n001796826900000-0000|14:35|Butterfly Wings|Single · HARD 9|AD 624000 CLEAR|\n001796820600000-0000|12:50|Butterfly Wings|Single · HARD 9|AD 988000 CLEAR|★ best\n# 2026-12-08 · December 8, 2026 · 1\n001796734200000-0000|12:50|Butterfly Wings|Single · HARD 9|AD 832000 CLEAR|\n--\n# 2026-12-09 · December 9, 2026 · 4\n001796827800000-0000|14:50|Butterfly Wings|Single · HARD 9|AD 936000 CLEAR|\n001796826900000-0000|14:35|Butterfly Wings|Single · HARD 9|AD 624000 CLEAR|\n001796826000000-0000|14:20|Butterfly Wings|Single · HARD 9|AD 728000 CLEAR|\n001796820600000-0000|12:50|Butterfly Wings|Single · HARD 9|AD 988000 CLEAR|★ best\n# 2026-12-08 · December 8, 2026 · 1\n001796734200000-0000|12:50|Butterfly Wings|Single · HARD 9|AD 832000 CLEAR|\n--\n# 2026-12-09 · December 9, 2026 · 5\n001796827800000-0000|14:50|Butterfly Wings|Single · HARD 9|AD 936000 CLEAR|\n001796826900000-0000|14:35|Butterfly Wings|Single · HARD 9|AD 624000 CLEAR|\n001796826000000-0000|14:20|Butterfly Wings|Single · HARD 9|AD 728000 CLEAR|\n001796825100000-0000|14:05|Butterfly Wings|Single · HARD 9|AD 832000 CLEAR|\n001796820600000-0000|12:50|Butterfly Wings|Single · HARD 9|AD 988000 CLEAR|★ best\n# 2026-12-08 · December 8, 2026 · 1\n001796734200000-0000|12:50|Butterfly Wings|Single · HARD 9|AD 832000 CLEAR|\n--\n# 2026-12-09 · December 9, 2026 · 5\n001796827800000-0000|14:50|Butterfly Wings|Single · HARD 9|AD 936000 CLEAR|\n001796826900000-0000|14:35|Butterfly Wings|Single · HARD 9|AD 624000 CLEAR|\n001796826000000-0000|14:20|Butterfly Wings|Single · HARD 9|AD 728000 CLEAR|\n001796825100000-0000|14:05|Butterfly Wings|Single · HARD 9|AD 832000 CLEAR|\n001796820600000-0000|12:50|Butterfly Wings|Single · HARD 9|AD 988000 CLEAR|★ best\n# 2026-12-08 · December 8, 2026 · 1\n001796734200000-0000|12:50|Butterfly Wings|Single · HARD 9|AD 832000 CLEAR|";
