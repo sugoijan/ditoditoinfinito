@@ -2789,7 +2789,7 @@ Rust and the browser are implementation details, not advertised features.
   number), Add random's `RosterAim` hook; the roster a practice room was
   left with is the next one's (`Settings::practice_roster`, `cpu_roster::kept`,
   `RoomClient::practice`). A stage's prompt says so (`PromptInfo::set_stage`),
-  its results go back to the room (`ResultsKind::Stage`: no Retry) and
+  its results go back to the room (`ResultsKind::Stage`: no Again) and
   have two tabs where the graphs are (feedback round B,
   `ResultsScreen::with_room`, `screens/results_stage.rs`): Standings,
   shown first (every starter in the match's order, since round SR: the
@@ -3729,7 +3729,7 @@ automatic Start is no gesture, so it runs only where song select handed
 over a running context (never on a direct `#/play?…`, a replay, a
 playtest or calibration), and where that context does not run any more
 the prompt asks for a tap or key, as for a pad's Start
-(`docs/plans/start-prompt.md`). The results' Retry counts down too: its
+(`docs/plans/start-prompt.md`). The results' Again counts down too: its
 press hands a context over the same way (desktop sets the prompt's
 countdown again). A quit (Escape held or twice, the quit button) ends
 the play on the results (in a room's stage whose others play on here it
@@ -3746,9 +3746,13 @@ counts for the bests or the ghost; its replay quits where it did
 to it: Dancing☆Onigiri 9A's R) starts the play again at once on the same
 sound and music, without the prompt, keeping nothing (none in a replay or
 a calibration; `SessionEvent::Restart`, PLAN.md decision 79). The results show the ruleset's main panel set alone
-(the sets' tabs went; `Settings::results_panels` waits for a picker),
-Retry then Song list as plain buttons, Song list focused first, Left and
-Right moving the focus along them.
+(the sets' tabs went; `Settings::results_panels` waits for a picker)
+and buttons that say what happens next (round RB, the maintainer's words
+of 2026-12-10): after a play Again (a new play of the same chart, kept
+as its own, not a second try; R; `Retry` in code) then Next (`SongList`),
+a kept play's Watch replay then Back, a replay's Watch again then Back,
+a summary's Back, a stage's Back to room; plain buttons, the last
+focused first, Left and Right moving the focus along them.
 
 In calibration the autoplayer
 follows the physical cue (heard audio, or drawn arrows in the muted test), not

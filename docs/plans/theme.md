@@ -353,6 +353,13 @@ the right holding the charts as buttons and a large Play button.
   Song list, plain buttons both (Retry's accent look read as a focus
   beside the outline on Song list), Left and Right moving the focus
   along them; a quit play's grade is QUIT in the danger color, no lamp.
+  **Since 2026-12-10** (round RB, the maintainer's words) the buttons say
+  what happens next: a play's are Again (a new play of the same chart,
+  kept as a play of its own, not a second try; R) then Next (Enter,
+  focused first); a kept play's Watch replay then Back, a replay's
+  Watch again then Back, a summary's Back alone, a stage's Back to room;
+  in Japanese もう一回, 次へ, 戻る. Their actors keep their names
+  (`Retry`, `SongList`); "Retry" stays what R does during a play.
   The life panel's note is the largest
   drop: the largest fall within 4 s (`results::DROP_WINDOW`; a lowest
   never says more than where an ITG gauge starts, 50%), at when it

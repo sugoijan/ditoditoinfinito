@@ -1866,7 +1866,7 @@ fn a_stages_results_go_back_to_the_room_and_never_retry() {
     h.run(1.0);
     let texts = h.texts();
     assert!(texts.iter().any(|t| t == "Back to room"), "{texts:?}");
-    assert!(!texts.iter().any(|t| t == "Retry"), "{texts:?}");
+    assert!(!texts.iter().any(|t| t == "Again"), "{texts:?}");
     h.key("r", "KeyR");
     h.run(0.2);
     assert_eq!(*retried.borrow(), 0, "a stage is played once");

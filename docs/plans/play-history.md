@@ -303,7 +303,8 @@ One screen across every song, as the maintainer approved it.
     numbers the summary keeps, when it was played, the song's and the
     chart's names as the row has them, and one quiet line of why (the
     song not in the library, or its chart changed since) in the graphs'
-    place; no graphs, tabs, Watch replay or Retry; nothing stored or
+    place; no graphs, tabs, Watch replay or Again (Back alone, round
+    RB); nothing stored or
     judged again; what the summary does not keep (DDI's early and late
     counts a tier, a failed play's full combo's kind, DDR A's flare
     skill, FFR's totals) left out. Its Back
@@ -657,7 +658,8 @@ noteskin no longer installed.
 
 - **Results:** "Watch replay" (V; W until W A S D moved through the
   menus, 2026-10-30) once the play is kept. After a replay
-  the results are marked REPLAY, Retry becomes "Watch again", and the
+  the results are marked REPLAY, Retry (since round RB, Again) becomes
+  "Watch again" and Song list (since round RB, Next) "Back", and the
   song offset editor is not offered (a replay changes nothing).
 - **Song select:** P opens the chosen chart's plays (its hint says so;
   on a phone, a long press on a chart): every play kept of its content, newest first, eight a
@@ -700,7 +702,8 @@ Done (2026-10-16).
   `replay_progress`.
 - **Screens:** the results' "Watch replay" (W; on top by the title
   beside the offset editor, in the bar on an upright phone), `ResultsKind`
-  (`Play`, `Replay`: "Watch again", `Kept`: no Retry) and `mark_replay`;
+  (`Play`: Again and Next since round RB, `Replay`: "Watch again" and
+  Back, `Kept`: no Again, Watch replay and Back) and `mark_replay`;
   song select's plays list (`PlaysDialog`), P, W, a long press
   on a phone's chart.
 - **Web:** `#/play?replay=<id>[&view=results]` (`crates/web/src/replay.rs`: the

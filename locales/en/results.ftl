@@ -8,13 +8,23 @@
 results-title = RESULTS
 
 ## The bar's buttons (about 120 px wide, sized to their text) and the
-## footer's key hints (after the keys' caps, "ENTER Song list").
+## footer's key hints (after the keys' caps, "ENTER Next"). Each says
+## what happens next.
 
-# Goes back to the song list.
-results-song-list = Song list
+# On the results of a play just finished: starts a new play of the same
+# chart, kept as a play of its own (as picking the song again would), not
+# a second try of the one just played. Its key is R.
+results-again = Again
 
-# Plays the same chart again.
-results-retry = Retry
+# On the results of a play just finished: goes on to choose the next song
+# (back to song select, or to where the play was started from). Enter's
+# button, focused first.
+results-next = Next
+
+# On the results of a kept play opened from the play history or a song's
+# plays, of a replay just watched, and of a play shown by its summary
+# alone: goes back to where they were opened from. Enter's button.
+results-back = Back
 
 # On a replay's results: watches the replay again.
 results-watch-again = Watch again

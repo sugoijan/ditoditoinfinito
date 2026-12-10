@@ -16,12 +16,15 @@
 //!   offsets over the song with misses marked, and hits short of the best
 //!   tier by lane.
 //! - **Bottom**: the song offset editor (a millisecond either way, this
-//!   play's mean error when it is worth taking, reset), then Retry and
-//!   Song list, plain buttons both.
-//! - **Keys**: Start activates the focused button (Song list at first,
+//!   play's mean error when it is worth taking, reset), then Again and
+//!   Next (round RB: each says what happens next; in code still `Retry`
+//!   and `SongList`), plain buttons both; Back in Next's place where the
+//!   results were opened from elsewhere (a kept play, a replay, a
+//!   summary), Back to room after a stage.
+//! - **Keys**: Start activates the focused button (Next at first,
 //!   as the mockup and StepMania's evaluation screen have it), Back
 //!   (Escape, Backspace, a pad's Back) goes to the songs too; `R` and a
-//!   pad's Select (Y; not Tab) retry; Left and Right move the focus
+//!   pad's Select (Y; not Tab) play again; Left and Right move the focus
 //!   along the bar's buttons. A quit play's grade is QUIT.
 //!   Menu input and taps in the first [`SETTLE`] seconds, and repeats of
 //!   held keys, are let go. The footer says notes worth saying
@@ -33,12 +36,12 @@
 //! graphs.
 //!
 //! What the buttons do is the shell's ([`ResultsActions`]); without them
-//! (the developer route) Song list leaves the screen.
+//! (the developer route) Next leaves the screen.
 //!
 //! Replays (`docs/plans/play-history.md`): "Watch replay" (V) where the
 //! shell offers it; a replay's results ([`ResultsKind::Replay`]) offer
-//! "Watch again" for Retry, a kept play's ([`ResultsKind::Kept`]) its
-//! replay and no Retry; both are marked REPLAY.
+//! "Watch again" in Again's place, a kept play's ([`ResultsKind::Kept`])
+//! its replay and no Again; both are marked REPLAY and say Back.
 
 use ddi_engine::MenuInput as HintAction;
 use std::rc::Rc;
@@ -66,8 +69,8 @@ pub(crate) use stage_mode::{
     TableWho, move_lead as stage_move_icon, standings as stage_standings, view_of as stage_view_of,
 };
 
-/// What Retry or Song list does (the play route: play again, go to the
-/// songs).
+/// What Again or Next does (the play route: a new play of the chart, go
+/// on to the songs).
 pub type ActionFn = Rc<dyn Fn(&Env, &mut Cx)>;
 
 /// What the settings shortcut activates on the results
@@ -469,7 +472,7 @@ impl ResultsScreen {
         };
         let (song_list, retry, watch_again, watch_replay, activate, more) = (
             self.song_list_label(),
-            rm::retry(),
+            rm::again(),
             rm::watch_again(),
             rm::watch_replay(),
             rm::activate(),
@@ -499,9 +502,9 @@ impl ResultsScreen {
         match self.data.kind {
             ResultsKind::Stage | ResultsKind::Summary => {}
             ResultsKind::Kept => controller.push((&[HintAction::Select], &watch_replay)),
-            ResultsKind::Play | ResultsKind::Replay => {
-                controller.push((&[HintAction::Select], &retry));
-            }
+            ResultsKind::Play => controller.push((&[HintAction::Select], &retry)),
+            // The button it presses: Watch again, as R's hint says.
+            ResultsKind::Replay => controller.push((&[HintAction::Select], &watch_again)),
         }
         children.push(footer(&env, screen, &hints, &controller, &note, &[], cx));
         self.finish_root(children, cx)
@@ -1441,15 +1444,16 @@ impl ResultsScreen {
         ))
     }
 
-    /// The bar's buttons, left to right: name, label, component. Retry
-    /// first, Song list last, all plain buttons (the accent's look read
-    /// as a focus beside the focus outline on Song list).
+    /// The bar's buttons, left to right: name, label, component. Again
+    /// (`Retry`) first, Next or Back (`SongList`) last, all plain buttons
+    /// (the accent's look read as a focus beside the focus outline on
+    /// the last).
     fn bar_buttons(&self) -> Vec<(&'static str, UiText, &'static str)> {
         let mut v = Vec::new();
         let replay = self.actions.replay.is_some();
         match self.data.kind {
             ResultsKind::Play => {
-                v.push(("Retry", rm::retry(), "Button"));
+                v.push(("Retry", rm::again(), "Button"));
                 if replay && self.replay_in_bar() {
                     v.push(("WatchReplay", rm::watch_replay(), "Button"));
                 }
@@ -1466,11 +1470,14 @@ impl ResultsScreen {
         v
     }
 
-    /// Song list's label: "Back to room" after a stage.
+    /// The last button's label (`SongList`), what happens next: "Next"
+    /// after a play just finished, "Back to room" after a stage, "Back"
+    /// where the results were opened from elsewhere (round RB).
     fn song_list_label(&self) -> UiText {
         match self.data.kind {
+            ResultsKind::Play => rm::next(),
             ResultsKind::Stage => ddi_l10n::msg::room::results_back(),
-            _ => rm::song_list(),
+            ResultsKind::Kept | ResultsKind::Replay | ResultsKind::Summary => rm::back(),
         }
     }
 
@@ -1518,7 +1525,7 @@ impl ResultsScreen {
         if let Some(b) = hit::find_mut(root, "Bottom") {
             super::refill(b, fresh);
         }
-        // Focus stays where it was, or on Retry when its button went.
+        // Focus stays where it was, or on Again when its button went.
         if let Some(f) = cx.focused()
             && hit::find(root, f).is_none()
         {
@@ -1549,7 +1556,7 @@ impl ResultsScreen {
     }
 
     fn retry(&mut self, cx: &mut Cx) {
-        // A kept play has no Retry: Start or Select there is its replay.
+        // A kept play has no Again: Start or Select there is its replay.
         if self.data.kind == ResultsKind::Kept {
             return self.watch_replay(cx);
         }

@@ -1241,6 +1241,87 @@ fn results_offer_the_replay_and_a_replays_results_watch_again() {
     assert_eq!(*log.borrow(), ["replay", "replay", "song list"]);
 }
 
+/// Round RB (the maintainer's words, 2026-12-10): the results' buttons
+/// say what happens next, in English and in Japanese: a play's Again and
+/// Next, a kept play's and a replay's Back, a stage's Back to room. Their
+/// actors keep their names; the footer's hints say the same words, and
+/// the old ones show nowhere.
+#[test]
+fn the_results_buttons_say_what_happens_next() {
+    use super::data::ResultsKind;
+    use super::results::{ResultsActions, ResultsScreen};
+    let label = |h: &Harness, name: &str| -> Option<String> {
+        let button = h.ui.actor(name)?;
+        let path = crate::hit::find(button, "Label")?;
+        match &crate::hit::actor_at(button, &path)?.kind {
+            ddi_actor::Kind::Text(t) => Some(t.text().to_string()),
+            _ => None,
+        }
+    };
+    let kinds = [
+        ResultsKind::Play,
+        ResultsKind::Replay,
+        ResultsKind::Kept,
+        ResultsKind::Summary,
+        ResultsKind::Stage,
+    ];
+    for (lang, words, old) in [
+        (
+            "en",
+            ["Again", "Next", "Back", "Watch again", "Back to room"],
+            ["Retry", "Song list"],
+        ),
+        (
+            "ja",
+            ["もう一回", "次へ", "戻る", "もう一度見る", "ルームに戻る"],
+            ["リトライ", "選曲へ"],
+        ),
+    ] {
+        assert!(ddi_l10n::set_language(lang));
+        let [again, next, back, watch_again, to_room] = words;
+        for kind in kinds {
+            let mut data = sample::results();
+            match kind {
+                ResultsKind::Replay | ResultsKind::Kept => {
+                    super::play::mark_replay(&mut data, kind, "");
+                }
+                _ => data.kind = kind,
+            }
+            let noop =
+                || Some(Rc::new(|_: &Env, _: &mut crate::Cx| {}) as super::results::ActionFn);
+            let actions = ResultsActions {
+                retry: noop(),
+                song_list: noop(),
+                replay: noop(),
+                ..ResultsActions::default()
+            };
+            let mut h = Harness::new(DESIGN, [1280.0, 720.0], 1.0, TextMode::Mirror);
+            h.push(ResultsScreen::new(env(), data, actions));
+            h.run(1.0);
+            let (first, last) = match kind {
+                ResultsKind::Play => (Some(again), next),
+                ResultsKind::Replay => (Some(watch_again), back),
+                ResultsKind::Kept | ResultsKind::Summary => (None, back),
+                ResultsKind::Stage => (None, to_room),
+            };
+            assert_eq!(label(&h, "Retry").as_deref(), first, "{lang} {kind:?}");
+            assert_eq!(label(&h, "SongList").as_deref(), Some(last), "{lang} {kind:?}");
+            // Enter's hint says the last button's word; R's the first's
+            // (the plain look writes a hint as its key, then the word).
+            let texts = h.texts();
+            let hint = |word: &str| texts.iter().any(|t| t.ends_with(&format!(" {word}")));
+            assert!(hint(last), "{lang} {kind:?}: {texts:?}");
+            if let Some(first) = first {
+                assert!(hint(first), "{lang} {kind:?}: {texts:?}");
+            }
+            for o in old {
+                assert!(!texts.iter().any(|t| t.contains(o)), "{lang} {kind:?}: {o} in {texts:?}");
+            }
+        }
+    }
+    assert!(ddi_l10n::set_language("en"));
+}
+
 // Song select on a shell (step 6.2): what it asks, what it is sent.
 
 use std::cell::RefCell;

@@ -127,7 +127,8 @@ context, `web::audio::take_for_play`). Not for a direct `#/play?…` URL or
 no user gesture), replays, the editor's playtests, calibration, the
 prompt after an interruption, nor where the testing flags start the play
 (`--start` presses Start once the prompt is up, as before). The results'
-Retry asks for it too (2026-10-28, the maintainer's wish): on the web its
+Retry (since round RB, 2026-12-10, labeled Again) asks for it too
+(2026-10-28, the maintainer's wish): on the web its
 press makes and starts a context and keeps it for the play as song select
 does (`keep_for_play`; `Msg::Retry` takes it, decodes the music on it
 ahead and sets the prompt's countdown), on desktop the retry sets the
@@ -161,7 +162,7 @@ replay is drawn with its own settings, a test with the game's.
 
 They come from Options' own rows and logic (`OptionsModel` without
 saving), so names, choices and ranges match. A change applies to this play
-and the results' Retry, never to the stored settings; the summary line,
+and the results' Again (`Retry` in code), never to the stored settings; the summary line,
 the picture's filter band and the noteskin (read again, its Lua with the
 new direction) follow. When a row differs from the stored settings a
 discreet "Save as default" button sits on the heading's line; it writes

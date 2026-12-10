@@ -1,8 +1,10 @@
 results-title = リザルト
 
-results-song-list = 選曲へ
+results-again = もう一回
 
-results-retry = リトライ
+results-next = 次へ
+
+results-back = 戻る
 
 results-watch-again = もう一度見る
 

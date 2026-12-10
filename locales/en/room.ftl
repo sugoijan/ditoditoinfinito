@@ -918,8 +918,8 @@ room-prompt-stage-watched = { $stages ->
    *[other] { $players } players
 }
 
-# A stage's results: the button that goes back to the room (where Song
-# list is after a single play; about 16 letters).
+# A stage's results: the button that goes back to the room (where Next
+# is after a single play; about 16 letters).
 room-results-back = Back to room
 
 # A stage's prompt: the rules everyone plays the match under, after the

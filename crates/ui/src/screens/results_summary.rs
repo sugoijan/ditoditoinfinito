@@ -4,8 +4,8 @@
 //! grade, the score or percent as the Score display shows it, the
 //! judgments' counts, the combo and the other numbers kept, when it was
 //! played, the song's and the chart's names as the history knows them),
-//! with one quiet line of why, and no graphs, tabs, replay or Retry
-//! ([`ResultsKind::Summary`]). Nothing is stored or judged again; a
+//! with one quiet line of why, and no graphs, tabs, replay or Again, its
+//! one button Back ([`ResultsKind::Summary`]). Nothing is stored or judged again; a
 //! number the summary does not keep is left out (DDI's early and late
 //! counts a tier, a failed play's full combo's kind, DDR A's flare skill,
 //! FFR's totals).

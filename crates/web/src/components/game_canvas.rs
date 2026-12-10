@@ -4051,8 +4051,8 @@ fn results_card(
         heading: UiText::data(format!("{} {}", r.grade, score_text(r))).into(),
         lines,
         actions: vec![
-            ("again".into(), rm::retry().into()),
-            ("songs".into(), rm::song_list().into()),
+            ("again".into(), rm::again().into()),
+            ("songs".into(), rm::next().into()),
         ],
     }
 }
