@@ -15,6 +15,7 @@
 //! together, so that each skin is readied once.
 
 use std::cell::RefCell;
+use std::collections::HashSet;
 use std::hash::{Hash, Hasher};
 use std::rc::Rc;
 
@@ -113,25 +114,29 @@ pub fn plan(env: &Env, model: &Rc<RefCell<OptionsModel>>, viewport: &Viewport, s
         }
     };
     let mut out: Vec<Planned> = Vec::new();
-    let push = |tier: Tier, stills: Vec<Still>, out: &mut Vec<Planned>| {
-        let mut group: Vec<Planned> = Vec::new();
+    // Each source once, the first time it comes.
+    let mut seen: HashSet<String> = HashSet::new();
+    let mut push = |tier: Tier, stills: Vec<Still>, out: &mut Vec<Planned>| {
+        // One skin's together, in the order each skin first comes (a
+        // stable sort by that order).
+        let mut skins: Vec<(Option<String>, String)> = Vec::new();
+        let mut group: Vec<(usize, Planned)> = Vec::new();
         for still in stills {
-            if out.iter().chain(&group).any(|p| p.still.source == still.source) {
+            if !seen.insert(still.source.clone()) {
                 continue;
             }
-            group.push(Planned { tier, still });
+            let skin = (still.settings.noteskin.clone(), still.settings.style.clone());
+            let i = match skins.iter().position(|s| *s == skin) {
+                Some(i) => i,
+                None => {
+                    skins.push(skin);
+                    skins.len() - 1
+                }
+            };
+            group.push((i, Planned { tier, still }));
         }
-        // One skin's together, in the order each skin first comes.
-        let skin = |p: &Planned| (p.still.settings.noteskin.clone(), p.still.settings.style.clone());
-        let mut skins: Vec<_> = Vec::new();
-        for p in &group {
-            let s = skin(p);
-            if !skins.contains(&s) {
-                skins.push(s);
-            }
-        }
-        group.sort_by_key(|p| skins.iter().position(|s| *s == skin(p)));
-        out.extend(group);
+        group.sort_by_key(|(i, _)| *i);
+        out.extend(group.into_iter().map(|(_, p)| p));
     };
     push(Tier::Home, screen.home_stills(k), &mut out);
     let sections = &screen.data.sections;
