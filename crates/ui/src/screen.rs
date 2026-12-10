@@ -535,6 +535,8 @@ pub struct Cx {
     pub(crate) current_screen: bool,
     /// Every screen over this one yields ([`Cx::covered_by_yielding`]).
     pub(crate) yielding_over: bool,
+    /// A dialog is up over this screen ([`Cx::dialog_over`]).
+    pub(crate) dialog_over: bool,
     pub(crate) notices_wait: bool,
     /// The screen is coming in still ([`Cx::entering`]).
     pub(crate) entering: bool,
@@ -570,6 +572,7 @@ impl Cx {
             by_keys: false,
             current_screen: true,
             yielding_over: false,
+            dialog_over: false,
             notices_wait: false,
             entering: false,
             hints: std::rc::Rc::default(),
@@ -615,6 +618,13 @@ impl Cx {
     /// leave ([`Screen::yields`]): [`Cx::surface`] would bring it back.
     pub fn covered_by_yielding(&self) -> bool {
         self.yielding_over
+    }
+
+    /// A dialog (an overlay, a chooser, a dial) is up over this screen,
+    /// not leaving: what the screen would say or open by itself waits
+    /// for it.
+    pub fn dialog_over(&self) -> bool {
+        self.dialog_over
     }
 
     /// A screen or a dialog up now is in a step a notice must not open

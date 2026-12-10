@@ -2235,6 +2235,11 @@ impl Ui {
                 .peekable();
             over.peek().is_some() && over.all(|l| l.screen.yields())
         });
+        cx.dialog_over = self.index(id).is_some_and(|i| {
+            self.layers[i + 1..]
+                .iter()
+                .any(|l| !l.chrome && l.overlay && !l.phase.going())
+        });
         cx.notices_wait = self.notices_wait();
         cx
     }

@@ -765,6 +765,57 @@ fn an_apply_refused_on_its_answer_for_a_lost_role_keeps_the_edits() {
     assert_eq!(top(&hb), super::options_shell::LEAVE_QUESTION, "Back asks");
 }
 
+/// Round R4 (F1, code review 4's sketch): a refusal reaching Settings
+/// while the keyboard's binding is up (`Screen::holds_notices`) waits
+/// until the binding is canceled, then is said: never pushed over it,
+/// taking its focus and the press meant for it.
+#[test]
+fn a_refusal_waits_for_a_binding_to_end() {
+    use ddi_room::ParticipantId;
+    use ddi_room::fake::Fault;
+    fresh();
+    let t = Three::new(true);
+    let eb = env();
+    let orders = Orders::default();
+    let mut hb = online_select(&eb, &t.bob, songs_of(&["Bravo One"]), &orders);
+    t.settle(400, &mut [&mut hb]);
+    open(&mut hb, &eb);
+    testing::step(&mut hb, &eb, "room.difficulty", 1);
+    // His Apply on its way, his role taken before it lands.
+    t.server.borrow_mut().fault_uplink(ParticipantId(2), Fault::Delay(1_000));
+    testing::press(&mut hb, &eb, APPLY, 1);
+    t.server
+        .borrow_mut()
+        .authority(ddi_room::Command::SetCoHost {
+            participant: ParticipantId(2),
+            on: false,
+        })
+        .unwrap();
+    // Meanwhile Controls, the keyboard's binding.
+    for _ in 0..16 {
+        if eb.state.borrow().section == "Controls" {
+            break;
+        }
+        hb.key("Tab", "Tab");
+        hb.run(0.05);
+    }
+    assert_eq!(eb.state.borrow().section, "Controls");
+    testing::card(&mut hb, &eb, "keys");
+    for _ in 0..2 {
+        hb.key("Enter", "Enter");
+        hb.run(0.3);
+    }
+    assert_eq!(top(&hb), "bind", "{:?}", hb.ui.layers());
+    t.settle(1_500, &mut [&mut hb]);
+    t.settle(400, &mut [&mut hb]);
+    assert_eq!(top(&hb), "bind", "the binding not interrupted: {:?}", hb.ui.layers());
+    // Canceled: the refusal said now.
+    hb.key("Escape", "Escape");
+    hb.run(0.5);
+    t.settle(400, &mut [&mut hb]);
+    assert_eq!(top(&hb), "room-notice", "{:?}", hb.ui.layers());
+}
+
 /// The same for a change from a later stage refused because a stage was
 /// picked meanwhile (`Rejection::RulesLandLater`): the edits held, the
 /// bar saying where they would land now, Back asking.
@@ -845,15 +896,14 @@ fn an_apply_refused_on_its_answer_because_rules_land_later_keeps_the_edits() {
         let m = server.state().current.as_ref().expect("a match");
         assert!(!m.rules_for(m.stages[0].id).boos, "refused");
     }
+    // The stage due for him first (Stay here); the notice waits for it,
+    // never over a dialog (round R4), and is said once it is closed.
+    assert_eq!(top(&hb), "room-stage-due", "{:?}", hb.ui.layers());
+    hb.key("Escape", "Escape");
+    hb.run(0.5);
     assert_eq!(top(&hb), "room-notice", "said: {:?}", hb.ui.layers());
-    // The notice, then the stage due for him (Stay here).
-    for _ in 0..3 {
-        if top(&hb) == "options" {
-            break;
-        }
-        hb.key("Escape", "Escape");
-        hb.run(0.5);
-    }
+    hb.key("Escape", "Escape");
+    hb.run(0.5);
     assert_eq!(top(&hb), "options");
     assert_eq!(testing::value(&mut hb, &eb, "room.boos"), "On", "held");
     assert_eq!(

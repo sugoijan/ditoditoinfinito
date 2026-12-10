@@ -231,8 +231,11 @@ fn tick(
     // refusal while the room still holds it (the notice below takes it
     // away), so a refusal that changed no rules ends the wait too.
     let changed = model.borrow_mut().room.as_mut().is_some_and(|r| r.refresh());
-    // Over a dialog or a chooser: nothing said or opened under it.
-    if cx.is_current_screen() {
+    // Over a dialog or a chooser, or while a step a notice must not open
+    // over is up (a binding): nothing said or opened under it, held until
+    // it is over (round R4: `is_current_screen` alone stays true under
+    // Settings' own dialogs).
+    if cx.is_current_screen() && !cx.dialog_over() && !cx.notices_wait() {
         say_refusal(env, model, cx);
         let trip = room.borrow_mut().take_twitch_trip();
         if let Some(scopes) = trip {
