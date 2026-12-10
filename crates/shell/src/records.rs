@@ -61,37 +61,39 @@ pub fn skin_loaded(key: &str, report: &dyn Display) {
     ddi_log::info!(target: "ddi::skin", skin = %said::skin(key), report = %report, "loaded");
 }
 
-/// A component's file `file` of skin `skin` (said) not read: `error`,
-/// the component reader's words.
-pub fn skin_parts_unread(skin: &Said, file: &str, error: &dyn Display) {
+/// A component's file `file` of skin `key` not read: `error`, the
+/// component reader's words (a shell's own words for a browser's value
+/// said first, `ddi_session::said::js_error`). The file by
+/// `ddi_noteskin::said::skin_file`, the words by `skin_text` (round LW).
+pub fn skin_parts_unread(key: &str, file: &str, error: &str) {
     ddi_log::warn!(
         target: "ddi::skin",
-        skin = %skin,
-        file = %file,
-        error = %error,
+        skin = %said::skin(key),
+        file = %said::skin_file(key, file),
+        error = %said::skin_text(key, error),
         "a component's parts were not read"
     );
 }
 
-/// Image `file` of skin `skin` (said) left out: the skin's images too
-/// large together.
-pub fn skin_too_large(skin: &Said, file: &str) {
+/// Image `file` of skin `key` left out: the skin's images too large
+/// together.
+pub fn skin_too_large(key: &str, file: &str) {
     ddi_log::warn!(
         target: "ddi::skin",
-        skin = %skin,
-        file = %file,
+        skin = %said::skin(key),
+        file = %said::skin_file(key, file),
         "left out: its images are too large together"
     );
 }
 
-/// Image `file` of skin `skin` (said) not read: `error`, the image
-/// reader's words.
-pub fn skin_image_unread(skin: &Said, file: &str, error: &dyn Display) {
+/// Image `file` of skin `key` not read: `error`, the image reader's words
+/// (as [`skin_parts_unread`]'s).
+pub fn skin_image_unread(key: &str, file: &str, error: &str) {
     ddi_log::warn!(
         target: "ddi::skin",
-        skin = %skin,
-        file = %file,
-        error = %error,
+        skin = %said::skin(key),
+        file = %said::skin_file(key, file),
+        error = %said::skin_text(key, error),
         "an image was not read"
     );
 }
@@ -180,6 +182,31 @@ mod tests {
         for r in records {
             assert_eq!(r.field("skin").map(|v| v.to_string()).as_deref(), Some("imported"));
         }
+    }
+
+    /// Round LW: an imported skin's file is said by its kind, its folders
+    /// never named, in the three records of its files.
+    #[test]
+    fn an_imported_skins_files_are_said_by_their_kind() {
+        let cap = ddi_log::testing::capture("debug");
+        let key = "dance/Jan's Skin";
+        let file = "../../Users/jan/Jan\u{202e}gnp.png";
+        let why = "/NoteSkins/dance/Jan's Skin/x.svg: <g> is not closed";
+        skin_parts_unread(key, file, why);
+        skin_too_large(key, file);
+        skin_image_unread(key, file, why);
+        let records = cap.take();
+        assert_eq!(records.len(), 3);
+        for r in records {
+            let line = r.line();
+            assert!(!line.contains("jan") && !line.contains("Jan"), "{line}");
+            assert_eq!(ddi_log::testing::text(&r, "file").as_deref(), Some("a .png file"));
+        }
+        // The game's own skin's file by its path.
+        let cap = ddi_log::testing::capture("debug");
+        skin_too_large("bundled:dance/infinito", "Tap Note.svg");
+        let records = cap.take();
+        assert_eq!(ddi_log::testing::text(&records[0], "file").as_deref(), Some("Tap Note.svg"));
     }
 
     /// A play the history did not keep is an `error` from either shell

@@ -495,6 +495,60 @@ songs deleted (desktop's one cache folder, the web's rooms counted in
 its store) and `wgpu` (each shell's graphics target, `ddi::gpu` and
 `ddi::screen`). The census reads `ddi_shell::records` with the shells.
 
+### The last unsaid words (round LW, 2026-12-10)
+
+The census' text went to zero (at `871ae82d1`: 220 values, 117 said;
+of the others 7 numbers, 27 kinds, 30 a device's words, 2 a test's and
+37 text; after: 156 said, 7 numbers, 27 kinds, 28 a device's, 2 a
+test's, no text). `no_value_is_text_any_more` holds it there: a new
+value is said through a `said` function, never listed as text. New
+words:
+
+- `said::io` (`ddi_ui::said`, re-exported by `ddi_session::said`): an
+  I/O error by the system's own words and number where the system made
+  it, else its kind in the standard library's words; never what a
+  program wrapped in it. A thread not started, a file not written, the
+  plays not moved, the instance lock, the session not kept.
+- `said::json`: a JSON reader's error by its kind and place (`not JSON
+  at line 3 column 9`), never what it quoted (desktop's settings file
+  unreadable).
+- `ddi_noteskin::said::file` (also `ddi_ui::said::file`): a file someone
+  named by its kind alone (`a .png file`, `a part of a .svg file`); and
+  `said::skin_file`: a skin's file by its path in the game's own skins'
+  folders, an imported skin's (or a path that leaves its folder) by its
+  kind. The three records of a skin's files (`ddi_shell::records`'
+  `skin_parts_unread`, `skin_too_large`, `skin_image_unread`) take the
+  skin's key and say the skin, the file and the reader's words
+  (`skin_text`) themselves; their error was a `&dyn Display` the census
+  took for said.
+- Written as what they are: an emote sample left out says why by a
+  kind of `ddi_chat::picture`'s own (`Left`, its word no longer in it)
+  and its file by its kind; the web's movie trial lines are
+  `&'static str`.
+- Through the words that were there: the shells' own errors by
+  `said::other` (the editor, the history's store, the window's state,
+  the studio's draft, the browser or the log folder not opened, the
+  imported skins not read on the web, a texture not decoded), the
+  bundled skins' fetches by `js_error`, the choosers' music's song by
+  `said::song`.
+
+Values that changed (target, level, message and field names as they
+were): every one above; the ones whose words could name a file or a
+person were the skins' files (an imported skin's file names and any
+path out of its folder), a web texture's (`no file <stored path>`),
+desktop's settings file's JSON error, the emote samples' word, and the
+shells' wrapped errors. The device values were read once more by the
+rule of 2026-12-08, each kept with its reason beside it in the census;
+desktop's thread not started was an I/O error (said), the web's texture
+error was a stored file's path (said), the web's movie lines the game's
+own words (a kind), and desktop's GPU device not made after a loss is
+wgpu's words (a device's, as the others).
+
+Noted, not done: the census counts what is written by `%`, `?` and
+`{}`, not a value given bare (`line = line.trim_end()`); desktop's
+"the decoder said" writes the video helper's FFmpeg lines bare, which
+could name a movie's file where FFmpeg puts its input's name in a line.
+
 ### The targets
 
 | Target | Area |
@@ -559,7 +613,10 @@ web's `LoadError::said`), a replay's refusal with no imported skin and no
 file (`refusal`). Since round LG3 that module is `ddi_ui::said`
 (`ddi_session::said` re-exports it, so the room's client says the same):
 a song's library id without a share's id (`song`), any other failure by
-its plain context and its error's name (`other`).
+its plain context and its error's name (`other`); since round LW an I/O
+error by the system's words or its kind (`io`), a JSON error by its kind
+and place (`json`), a file someone named by its kind (`file`; a skin's,
+`ddi_noteskin::said::skin_file`).
 
 Devices (the maintainer's decision, 2026-12-08, revising the rule of
 round LG-1): a record may carry a device's product name, its kind, its

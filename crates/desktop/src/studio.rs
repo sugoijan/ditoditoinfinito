@@ -1383,7 +1383,7 @@ impl Studio {
         self.poll_example();
         self.poll_waiting();
         for e in self.store.errors.try_iter() {
-            ddi_log::error!(target: "ddi::studio", error = %e, "the draft was not kept");
+            ddi_log::error!(target: "ddi::studio", error = %ddi_session::said::other(&e), "the draft was not kept");
             self.set_status(ms::status_added_unkept(
                 0,
                 0,

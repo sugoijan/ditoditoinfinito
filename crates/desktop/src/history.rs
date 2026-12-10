@@ -114,7 +114,7 @@ pub fn open() -> Option<(Rc<Plays>, Rework)> {
                 target: "ddi::history",
                 from = %crate::logging::relative(&old),
                 to = %crate::logging::relative(&dir),
-                error = %e,
+                error = %ddi_session::said::io(&e),
                 "the plays were not moved"
             ),
         }
@@ -179,7 +179,7 @@ fn next_wait(wait: Duration) -> Duration {
 
 fn report(r: Result<(), String>) {
     if let Err(e) = r {
-        ddi_log::warn!(target: "ddi::history", error = %e, "the history's store failed");
+        ddi_log::warn!(target: "ddi::history", error = %ddi_session::said::other(&e), "the history's store failed");
     }
 }
 
@@ -684,7 +684,7 @@ impl Rework {
                 result: Err(e),
                 next_ms,
             } => {
-                ddi_log::warn!(target: "ddi::history", error = %e, "a play judged again was not kept");
+                ddi_log::warn!(target: "ddi::history", error = %ddi_session::said::other(&e), "a play judged again was not kept");
                 self.reworker.worked();
                 self.schedule(next_ms);
             }

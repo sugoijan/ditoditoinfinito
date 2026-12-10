@@ -32,7 +32,8 @@ enum Why {
     Device,
     /// Text that may carry what a record must not (a file's name, a
     /// person's words) and that no `said` function says yet: the number
-    /// this census exists to bring to zero.
+    /// this census existed to bring to zero, which round LW did
+    /// ([`no_value_is_text_any_more`] holds it there).
     Text,
     /// A test's own record, with a path on purpose.
     Test,
@@ -46,46 +47,46 @@ use Why::*;
 /// Every value read and allowed, by file (under `crates/`) and value
 /// (`name = %expr`, its spaces made one).
 const REVIEWED: &[(&str, &str, Why)] = &[
+    // cpal's words of a sound device not opened (a device's name at most).
     ("desktop/src/audio/mod.rs", "error = %e", Device),
+    // the sound device's name as the system gives it (a product's; a first name in it accepted, 2026-12-08).
     ("desktop/src/audio/mod.rs", "device = %name", Device),
+    // the device's buffer setting, frames.
     ("desktop/src/audio/mod.rs", "buffer = %buffer", Device),
+    // the sound device's name, as above.
     ("desktop/src/audio/mod.rs", "device = %info.device", Device),
+    // the sound host's name (CoreAudio, WASAPI, ALSA).
     ("desktop/src/audio/mod.rs", "host = %info.host", Device),
     ("desktop/src/audio/mod.rs", "latency = %latency", Number),
     ("desktop/src/cache/mod.rs", "error = %e.kind()", Kind),
-    ("desktop/src/chat/picture.rs", "file = %s.file", Text),
-    ("desktop/src/chat/picture.rs", "why = %s.why", Text),
-    ("desktop/src/chat/picture.rs", "error = %e", Text),
-    ("desktop/src/chooser_music.rs", "song = %id", Text),
-    ("desktop/src/chooser_music.rs", "error = %e", Text),
-    ("desktop/src/editor.rs", "error = %e", Text),
+    // A kind of `ddi_chat::picture`'s own (`Left`, round LW).
+    ("desktop/src/chat/picture.rs", "why = %s.why", Kind),
     ("desktop/src/editor/new_song.rs", "error = %e.kind()", Kind),
-    ("desktop/src/history.rs", "error = %e", Text),
-    ("desktop/src/instance.rs", "error = %e", Text),
+    // winit's words of the event loop, and the window's or wgpu's of a device not made (`Shell::error`).
     ("desktop/src/lib.rs", "error = %e", Device),
     ("desktop/src/logging.rs", "unread = %unread.join(\",\")", Kind),
     ("desktop/src/logging.rs", "error = %e.kind()", Kind),
-    ("desktop/src/logging.rs", "error = %e", Text),
     ("desktop/src/logging.rs", "path = %whole", Test),
-    ("desktop/src/online.rs", "error = %e", Text),
-    ("desktop/src/options.rs", "error = %e", Text),
+    // a controller's vendor and product numbers (one model's, never a unit's).
     ("desktop/src/pads.rs", "ids = %ids", Device),
+    // gilrs's fixed words of a reader not started (an errno, a library's name).
     ("desktop/src/pads.rs", "error = %e", Device),
-    ("desktop/src/play/skins.rs", "file = %path", Text),
-    ("desktop/src/play/skins.rs", "skin = %said", Kind),
-    ("desktop/src/play/skins.rs", "why = %why", Text),
-    ("desktop/src/ratings.rs", "error = %e", Device),
-    ("desktop/src/room.rs", "error = %e", Text),
     ("desktop/src/room.rs", "song = %song", Number),
     ("desktop/src/room.rs", "stage = %stage", Number),
     ("desktop/src/share.rs", "error = %e.kind()", Kind),
-    ("desktop/src/shell.rs", "error = %e", Text),
+    // wgpu's and winit's words of a device not made (round LW: as the
+    // device errors below).
+    ("desktop/src/shell.rs", "error = %e", Device),
     ("desktop/src/shell.rs", "status = ?other", Kind),
+    // the graphics adapter's model.
     ("desktop/src/shell.rs", "adapter = %info.name", Device),
+    // the graphics driver's version.
     ("desktop/src/shell.rs", "driver = %info.driver_info", Device),
     ("desktop/src/shell.rs", "backend = ?info.backend", Kind),
     ("desktop/src/shell.rs", "kind = ?info.device_type", Kind),
+    // wgpu's validation words (our own resources' labels).
     ("desktop/src/shell.rs", "error = %error", Device),
+    // the driver's words of a device lost.
     ("desktop/src/shell.rs", "message = %message", Device),
     ("desktop/src/shell.rs", "reason = ?reason", Kind),
     ("desktop/src/sources/find.rs", "operation = %op", Kind),
@@ -93,41 +94,47 @@ const REVIEWED: &[(&str, &str, Why)] = &[
     ("desktop/src/sources/mod.rs", "error = %e.kind()", Kind),
     ("desktop/src/start_log.rs", "{} text", Kind),
     ("desktop/src/start_log.rs", "{} step = step", Kind),
-    ("desktop/src/store.rs", "error = %e", Text),
     (
         "desktop/src/store.rs",
         "kept_as = %aside.map_or(ddi_session::said::Said::ours(\"nothing\"), |p| crate::logging::relative(&p))",
         Kind,
     ),
     ("desktop/src/studio.rs", "why = ?why", Kind),
-    ("desktop/src/studio.rs", "error = %e", Text),
     ("desktop/src/video.rs", "{} id", Number),
+    // the decoder chosen, our fixed words.
     ("desktop/src/video.rs", "{} status.backend", Device),
+    // Why a movie fell back to software: the OS decoder's and our words
+    // (a codec, a profile, a refusal), never the movie's file.
     (
         "desktop/src/video.rs",
         "{} status .fallback .as_ref() .map_or(String::new(), |e| format!(\" ({e})\"))",
         Device,
     ),
+    // `FFmpeg <version>`, the helper's Hello.
     ("desktop/src/video.rs", "decoder = %decoder", Device),
+    // the sandbox's name, the helper's Hello.
     ("desktop/src/video.rs", "sandbox = %sandbox", Device),
+    // the helper's or the host's words of a crash (a pipe's I/O error, a reply's kind, a panic of ours); never a movie's name.
     ("desktop/src/video.rs", "cause = %cause", Device),
+    // Metal's and our words of a plane not shared.
     ("desktop/src/video/metal.rs", "error = %e", Device),
-    ("web/src/chooser_music.rs", "song = %entry.id", Text),
     ("web/src/components/game_canvas.rs", "filled = ?filled", Kind),
     ("web/src/logging.rs", "unread = %unread.join(\",\")", Kind),
-    ("web/src/movies.rs", "{} line", Device),
+    // The game's own fixed words (`MovieShell::info` takes `&'static str`).
+    ("web/src/movies.rs", "{} line", Kind),
     ("web/src/movies.rs", "picture = ?p", Number),
-    ("web/src/noteskins.rs", "error = %e", Text),
-    ("web/src/noteskins.rs", "file = %path", Text),
     ("web/src/web/audio.rs", "error = %e", Kind),
+    // the browser's id of a controller (its model's name and numbers).
     ("web/src/web/gamepad.rs", "id = %id", Device),
+    // the browser's words of no WebGPU adapter.
     ("web/src/web/gfx.rs", "detail = %detail", Device),
+    // wgpu's and the browser's words of a surface or a view not made.
     ("web/src/web/gfx.rs", "error = %err", Device),
+    // wgpu's and the browser's words of graphics or a text canvas not made.
     ("web/src/web/screen.rs", "error = %e", Device),
+    // wgpu's validation words.
     ("web/src/web/screen.rs", "error = %error", Device),
     ("shell/src/records.rs", "report = %report", Number),
-    ("shell/src/records.rs", "skin = %skin", Typed),
-    ("shell/src/records.rs", "file = %file", Text),
     ("shell/src/records.rs", "error = %error", Typed),
     ("shell/src/records.rs", "via = ?via", Kind),
     (
@@ -373,6 +380,15 @@ fn every_value_the_shells_records_write_is_said_or_read() {
         unread.join("\n")
     );
     assert!(stale.is_empty(), "REVIEWED lists values no longer written:\n{}", stale.join("\n"));
+}
+
+/// Round LW: every value the census once counted as text is said by a
+/// `said` function or written as what it is; none may be listed as text
+/// again (say a new one through a `said` function instead).
+#[test]
+fn no_value_is_text_any_more() {
+    let text: Vec<_> = REVIEWED.iter().filter(|r| r.2 == Text).map(|r| format!("{}\t{}", r.0, r.1)).collect();
+    assert!(text.is_empty(), "values listed as text:\n{}", text.join("\n"));
 }
 
 /// The files that may make a `Said` of words (`Said::decided`): the

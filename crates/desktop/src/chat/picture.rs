@@ -222,7 +222,7 @@ pub fn index_of(dir: &Path) -> Option<Index> {
     for s in skipped {
         ddi_log::warn!(
             target: "ddi::chat",
-            file = %s.file,
+            file = %ddi_session::said::file(&s.file),
             why = %s.why,
             "picture emotes: a sample left out"
         );
@@ -247,7 +247,7 @@ fn kept_read(url: &str, proxy: bool) -> Result<(Vec<u8>, bool), String> {
         ddi_log::warn!(
             target: "ddi::chat",
             file = %crate::logging::relative(p),
-            error = %e,
+            error = %ddi_session::said::io(&e),
             "picture emotes: an emote was not kept"
         );
     }

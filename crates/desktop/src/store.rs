@@ -58,7 +58,7 @@ impl FileStore {
                     ddi_log::error!(
                         target: "ddi::settings",
                         file = %crate::logging::relative(&path),
-                        error = %e,
+                        error = %ddi_session::said::json(&e),
                         kept_as = %aside.map_or(ddi_session::said::Said::ours("nothing"), |p| crate::logging::relative(&p)),
                         "the settings are unreadable: kept aside, starting afresh"
                     );

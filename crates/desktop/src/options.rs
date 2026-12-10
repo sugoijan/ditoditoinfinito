@@ -683,7 +683,7 @@ impl OptionsPlatform for Desktop {
         if let Some(plays) = &songs.plays {
             plays.rejudge(rules, None, |r| {
                 if let Err(e) = r {
-                    ddi_log::warn!(target: "ddi::history", error = %e, "plays not judged again");
+                    ddi_log::warn!(target: "ddi::history", error = %ddi_session::said::other(&e), "plays not judged again");
                 }
             });
         }

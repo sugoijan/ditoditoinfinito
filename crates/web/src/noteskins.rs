@@ -166,7 +166,7 @@ pub(crate) async fn bundled() -> Result<Vec<StoredSkin>, String> {
 /// [`bundled`], or none (a record says why) when they cannot be read.
 pub(crate) async fn bundled_or_none() -> Vec<StoredSkin> {
     bundled().await.unwrap_or_else(|e| {
-        ddi_log::warn!(target: "ddi::skin", error = %e, "the bundled skins were not read");
+        ddi_log::warn!(target: "ddi::skin", error = %ddi_session::said::js_error(&e), "the bundled skins were not read");
         Vec::new()
     })
 }
@@ -207,7 +207,7 @@ fn strike_key(key: &str) -> String {
 pub(crate) async fn catalogue(db: Option<&Db>) -> Vec<StoredSkin> {
     let mut skins = match db {
         Some(db) => all(db).await.unwrap_or_else(|e| {
-            ddi_log::warn!(target: "ddi::skin", error = %e, "the imported skins were not read");
+            ddi_log::warn!(target: "ddi::skin", error = %ddi_session::said::other(&e), "the imported skins were not read");
             Vec::new()
         }),
         None => Vec::new(),
@@ -720,7 +720,7 @@ async fn decode(
             Ok(read.components)
         });
         if let Err(e) = &found {
-            ddi_shell::records::skin_parts_unread(&said::skin(&skin.key()), &path, &e);
+            ddi_shell::records::skin_parts_unread(&skin.key(), &path, ddi_session::said::js_error(e).as_str());
         }
         sizes.components.insert((i, path), found);
     }
@@ -758,7 +758,7 @@ async fn decode(
         let at_report = report.images.len() - 1;
         let cost = &mut report.images[at_report];
         if *pixels >= MAX_PIXELS {
-            ddi_shell::records::skin_too_large(&said::skin(&skin.key()), &path);
+            ddi_shell::records::skin_too_large(&skin.key(), &path);
             continue;
         }
         // A gradient's ramp a material samples: drawn from its file with
@@ -783,7 +783,7 @@ async fn decode(
             ddi_log::warn!(
                 target: "ddi::skin",
                 skin = %said::skin(&skin.key()),
-                file = %path,
+                file = %said::skin_file(&skin.key(), &path),
                 "an image is not stored"
             );
             cost.outcome = Outcome::Failed("not stored".into());
@@ -805,7 +805,7 @@ async fn decode(
                     svgs.push((i, path, text, size, at, drawing, at_report));
                 }
                 Err(e) => {
-                    ddi_shell::records::skin_image_unread(&said::skin(&skin.key()), &path, &e);
+                    ddi_shell::records::skin_image_unread(&skin.key(), &path, ddi_session::said::js_error(&e).as_str());
                     cost.outcome = Outcome::Failed(e);
                 }
             }
@@ -826,7 +826,7 @@ async fn decode(
                 bitmaps.insert((i, path), bitmap);
             }
             Err(e) => {
-                ddi_shell::records::skin_image_unread(&said::skin(&skin.key()), &path, &e);
+                ddi_shell::records::skin_image_unread(&skin.key(), &path, ddi_session::said::js_error(&e).as_str());
                 cost.outcome = Outcome::Failed(e);
             }
         }
@@ -915,10 +915,11 @@ async fn decode(
             Err((why, true)) => Err(why),
             Err((e, false)) => {
                 if by_browser == 0 && !browser_svg() {
+                    let key = stored.get(i).map(StoredSkin::key).unwrap_or_default();
                     ddi_log::warn!(
                         target: "ddi::skin",
-                        file = %path,
-                        error = %e,
+                        file = %said::skin_file(&key, &path),
+                        error = %ddi_session::said::other(&e),
                         "the SVG worker failed: its SVG images drawn by the browser"
                     );
                 }
@@ -938,7 +939,7 @@ async fn decode(
             }
             Err(e) => {
                 let key = stored.get(i).map(StoredSkin::key).unwrap_or_default();
-                ddi_shell::records::skin_image_unread(&said::skin(&key), &path, &e);
+                ddi_shell::records::skin_image_unread(&key, &path, ddi_session::said::js_error(&e).as_str());
                 cost.outcome = Outcome::Failed(e);
             }
         }
@@ -1150,7 +1151,7 @@ fn file_promise(dir: &str, path: &str) -> js_sys::Promise {
                             FILES.with_borrow_mut(|files| files.remove(&url));
                             ddi_log::warn!(
                                 target: "ddi::skin",
-                                error = %e,
+                                error = %ddi_session::said::js_error(&e),
                                 "a bundled skin's file was not fetched"
                             );
                             JsValue::NULL

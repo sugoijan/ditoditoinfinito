@@ -111,7 +111,7 @@ fn save_token(token: Option<&str>) {
                 let _ = std::fs::create_dir_all(dir);
             }
             if let Err(e) = write_private(&path, t) {
-                ddi_log::warn!(target: "ddi::online", error = %e, "the session was not kept");
+                ddi_log::warn!(target: "ddi::online", error = %ddi_session::said::io(&e), "the session was not kept");
             }
         }
         None => {

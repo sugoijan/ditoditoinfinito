@@ -241,7 +241,7 @@ pub fn start(args: &[String]) {
         Claim::Unavailable(e) => ddi_log::warn!(
             target: "ddi::instance",
             folder = %crate::logging::relative(&dir),
-            error = %e,
+            error = %ddi_session::said::io(&e),
             "no instance lock: starting without it"
         ),
     }

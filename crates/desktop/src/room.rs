@@ -295,7 +295,7 @@ pub fn upload_with(tx: &NewsTx, job: UploadJob) {
         ddi_log::warn!(
             target: "ddi::room",
             stage = %stage,
-            error = %e,
+            error = %ddi_session::said::io(&e),
             "no thread to share the stage's song"
         );
     }
@@ -374,7 +374,7 @@ pub fn prepare_online_with(
             });
         });
     if let Err(e) = spawned {
-        ddi_log::warn!(target: "ddi::room", error = %e, "no thread to prepare the stage's song");
+        ddi_log::warn!(target: "ddi::room", error = %ddi_session::said::io(&e), "no thread to prepare the stage's song");
     }
 }
 
@@ -453,7 +453,7 @@ pub fn preload_with(tx: &NewsTx, job: PreloadJob) {
             PreloadJob::Forget { share, store } => crate::share::forget_in(&store, &share),
         });
     if let Err(e) = spawned {
-        ddi_log::warn!(target: "ddi::room", error = %e, "no thread to download the room's song");
+        ddi_log::warn!(target: "ddi::room", error = %ddi_session::said::io(&e), "no thread to download the room's song");
     }
 }
 
@@ -647,7 +647,7 @@ fn redirect(r: &Redirect) {
     if let Redirect::Browser(url) = r
         && let Err(e) = crate::os::open_url(url)
     {
-        ddi_log::warn!(target: "ddi::online", error = %e, "the browser did not open");
+        ddi_log::warn!(target: "ddi::online", error = %ddi_session::said::other(&e), "the browser did not open");
     }
 }
 
@@ -823,7 +823,7 @@ impl Checker {
                 }
             });
         if let Err(e) = spawned {
-            ddi_log::warn!(target: "ddi::room", error = %e, "no thread for the songs' checks");
+            ddi_log::warn!(target: "ddi::room", error = %ddi_session::said::io(&e), "no thread for the songs' checks");
         }
         Checker { jobs }
     }

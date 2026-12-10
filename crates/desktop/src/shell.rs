@@ -1252,7 +1252,7 @@ impl Shell {
                 window_state::KEY,
                 state,
             ) {
-                ddi_log::warn!(target: "ddi::window", error = %e, "the window's state was not saved");
+                ddi_log::warn!(target: "ddi::window", error = %ddi_session::said::other(&e), "the window's state was not saved");
             }
         } else if last {
             window_log(|| format!("nothing new to save at quit: {:?}", writes.current()));

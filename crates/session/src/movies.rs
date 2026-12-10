@@ -59,8 +59,9 @@ pub trait MovieShell {
     /// Every decoder was closed ([`MovieSlots::stop`]).
     fn stopped(&mut self) {}
 
-    /// A line for the log about the automatic setting's trial.
-    fn info(&self, _line: &str) {}
+    /// A line for the log about the automatic setting's trial: the game's
+    /// own fixed words (round LW: a record writes them as they are).
+    fn info(&self, _line: &'static str) {}
 }
 
 /// A song's scripts' movie to decode now ([`MovieSlots::update_clips`],

@@ -94,7 +94,51 @@ pub struct Skipped {
     /// Its folder under `emotes/` ([`SAMPLES`] or [`NOTO`]).
     pub folder: &'static str,
     pub file: String,
-    pub why: String,
+    pub why: Left,
+}
+
+/// Why a file in the folders is not an emote, a kind of the crate's own
+/// (round LW: what a record says of it, as it is; the word a sample's name
+/// gives is never in it).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Left {
+    /// Past the [`SAMPLE_FILES_MOST`] sample files looked at.
+    PastFiles,
+    /// Larger than [`SAMPLE_BYTES_MOST`].
+    TooLarge,
+    /// Not read.
+    Unreadable,
+    /// Its name has no extension.
+    NoExtension,
+    /// Not one of [`EXTENSIONS`].
+    NotAnImage,
+    /// Its name is no word.
+    NoWord,
+    /// Its word is an earlier sample's.
+    WordTaken,
+    /// Past the [`SAMPLES_MOST`] samples read.
+    PastSamples,
+    /// An image the emotes refuse.
+    Image(anim::Refusal),
+    /// In Noto's folder, no emoji image's name.
+    NotNoto,
+}
+
+impl std::fmt::Display for Left {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Left::PastFiles => write!(f, "past the {SAMPLE_FILES_MOST} sample files looked at"),
+            Left::TooLarge => write!(f, "larger than {SAMPLE_BYTES_MOST} bytes"),
+            Left::Unreadable => f.write_str("could not be read"),
+            Left::NoExtension => f.write_str("no extension"),
+            Left::NotAnImage => write!(f, "not an image the emotes take ({})", EXTENSIONS.join(", ")),
+            Left::NoWord => write!(f, "its name is no word (1 to {WORD_MOST} of letters, digits and _)"),
+            Left::WordTaken => f.write_str("its word is an earlier sample's"),
+            Left::PastSamples => write!(f, "past the {SAMPLES_MOST} samples read"),
+            Left::Image(r) => r.fmt(f),
+            Left::NotNoto => f.write_str("not one of Noto's emoji images (emoji_u<hex>.png)"),
+        }
+    }
 }
 
 /// Whether a file in the folders is read at all: an image's name (one of
@@ -108,16 +152,16 @@ pub fn listed(name: &str) -> bool {
 }
 
 /// A sample's word from its file name, or why not.
-pub fn sample_word(name: &str) -> Result<String, String> {
-    let (stem, ext) = name.rsplit_once('.').ok_or("no extension")?;
+pub fn sample_word(name: &str) -> Result<String, Left> {
+    let (stem, ext) = name.rsplit_once('.').ok_or(Left::NoExtension)?;
     if !EXTENSIONS.contains(&ext.to_ascii_lowercase().as_str()) {
-        return Err(format!("not an image the emotes take ({})", EXTENSIONS.join(", ")));
+        return Err(Left::NotAnImage);
     }
     if stem.is_empty()
         || stem.len() > WORD_MOST
         || !stem.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'_')
     {
-        return Err(format!("its name is no word (1 to {WORD_MOST} of letters, digits and _)"));
+        return Err(Left::NoWord);
     }
     Ok(stem.to_string())
 }
@@ -163,17 +207,17 @@ impl Index {
         let mut samples = Vec::new();
         for (k, n) in names(SAMPLES)?.into_iter().enumerate() {
             let why = if k >= SAMPLE_FILES_MOST {
-                Some(format!("past the {SAMPLE_FILES_MOST} sample files looked at"))
+                Some(Left::PastFiles)
             } else {
                 match size(&n)? {
-                    None => Some("could not be read".to_string()),
+                    None => Some(Left::Unreadable),
                     Some(b) if b > SAMPLE_BYTES_MOST => {
-                        Some(format!("larger than {SAMPLE_BYTES_MOST} bytes"))
+                        Some(Left::TooLarge)
                     }
                     Some(_) => match read(&n)? {
-                        None => Some("could not be read".to_string()),
+                        None => Some(Left::Unreadable),
                         Some(bytes) if bytes.len() as u64 > SAMPLE_BYTES_MOST => {
-                            Some(format!("larger than {SAMPLE_BYTES_MOST} bytes"))
+                            Some(Left::TooLarge)
                         }
                         Some(bytes) => {
                             samples.push((n.clone(), bytes));
@@ -208,7 +252,7 @@ impl Index {
         let mut samples: Vec<&(String, Vec<u8>)> = samples.iter().collect();
         samples.sort_by(|a, b| a.0.cmp(&b.0));
         for (name, bytes) in samples {
-            let skip = |why: String| Skipped {
+            let skip = |why: Left| Skipped {
                 folder: SAMPLES,
                 file: name.clone(),
                 why,
@@ -221,17 +265,17 @@ impl Index {
                 }
             };
             if emotes.iter().any(|e| e.word == word) {
-                skipped.push(skip(format!("the word {word} is taken")));
+                skipped.push(skip(Left::WordTaken));
                 continue;
             }
             if emotes.len() == SAMPLES_MOST {
-                skipped.push(skip(format!("past the {SAMPLES_MOST} samples read")));
+                skipped.push(skip(Left::PastSamples));
                 continue;
             }
             let probe = match anim::probe(bytes) {
                 Ok(p) => p,
                 Err(e) => {
-                    skipped.push(skip(e.to_string()));
+                    skipped.push(skip(Left::Image(e)));
                     continue;
                 }
             };
@@ -258,7 +302,7 @@ impl Index {
                 None => skipped.push(Skipped {
                     folder: NOTO,
                     file: name.clone(),
-                    why: "not one of Noto's emoji images (emoji_u<hex>.png)".into(),
+                    why: Left::NotNoto,
                 }),
             }
         }
@@ -435,7 +479,7 @@ mod tests {
         )
         .unwrap();
         assert_eq!(index.emotes.len(), SAMPLES_MOST);
-        let why = |f: &str| skipped.iter().find(|s| s.file == f).map(|s| s.why.clone());
+        let why = |f: &str| skipped.iter().find(|s| s.file == f).map(|s| s.why.to_string());
         assert_eq!(why("s00.png"), Some(format!("larger than {SAMPLE_BYTES_MOST} bytes")));
         assert_eq!(why("s01.png").as_deref(), Some("could not be read"));
         let last = format!("s{:02}.png", SAMPLE_FILES_MOST + 1);

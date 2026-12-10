@@ -400,7 +400,7 @@ impl ddi_ui::screens::experimental::LogHost for Host {
             && let Some(dir) = folder()
             && let Err(e) = crate::os::open_folder(&dir)
         {
-            ddi_log::warn!(target: "ddi::log", error = %e, "the log folder did not open");
+            ddi_log::warn!(target: "ddi::log", error = %ddi_session::said::other(&e), "the log folder did not open");
         }
         None
     }

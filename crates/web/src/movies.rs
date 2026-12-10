@@ -356,7 +356,7 @@ impl MovieShell for Decoders {
         }
     }
 
-    fn info(&self, line: &str) {
+    fn info(&self, line: &'static str) {
         ddi_log::info!(target: "ddi::video", "{line}");
     }
 }

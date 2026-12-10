@@ -259,7 +259,7 @@ impl Listen {
                     self.listener
                         .music_ready(&file, loaded.music, Some(&mut self.audio))
                 {
-                    ddi_log::warn!(target: "ddi::editor", error = %e, "listening failed");
+                    ddi_log::warn!(target: "ddi::editor", error = %ddi_session::said::other(&e), "listening failed");
                 }
             }
             Err(e) => {
@@ -274,7 +274,7 @@ impl Listen {
         // The output's offset, as a play on it takes.
         let offset = s.audio_offset_for(self.audio.fingerprint().as_ref());
         if let Err(e) = self.listener.ask(&mut self.audio, from, s.volume, offset) {
-            ddi_log::warn!(target: "ddi::editor", error = %e, "listening failed");
+            ddi_log::warn!(target: "ddi::editor", error = %ddi_session::said::other(&e), "listening failed");
         }
     }
 
@@ -344,7 +344,7 @@ impl EditorHost for Host {
                 if let Some(slots) = Autosaves::here()
                     && let Err(e) = autosave::keep(&slots, &a)
                 {
-                    ddi_log::error!(target: "ddi::editor", error = %e, "the autosave was not kept");
+                    ddi_log::error!(target: "ddi::editor", error = %ddi_session::said::other(&e), "the autosave was not kept");
                     cx.broadcast(autosave_failed(e));
                 }
             }

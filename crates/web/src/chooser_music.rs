@@ -102,7 +102,7 @@ async fn make() -> Result<ChooserMusic, String> {
     let made = excerpt.finish();
     ddi_log::debug!(
         target: "ddi::chooser_music",
-        song = %entry.id,
+        song = %ddi_session::said::song(&entry.id),
         from_s = from,
         frames = made.series.frames(),
         took_ms = (now_ms() - started).round(),

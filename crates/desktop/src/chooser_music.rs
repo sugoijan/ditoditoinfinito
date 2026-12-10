@@ -40,7 +40,7 @@ impl<M: Send + 'static, T: Clone> MadeOnce<M, T> {
             *self = match made {
                 Ok(rx) => MadeOnce::Making(rx),
                 Err(e) => {
-                    ddi_log::warn!(target: "ddi::chooser_music", what, error = %e, "no thread");
+                    ddi_log::warn!(target: "ddi::chooser_music", what, error = %ddi_session::said::io(&e), "no thread");
                     MadeOnce::Made(None)
                 }
             };
@@ -120,7 +120,7 @@ fn make() -> Result<ChooserMusic, String> {
     let made = excerpt.finish();
     ddi_log::debug!(
         target: "ddi::chooser_music",
-        song = %id,
+        song = %ddi_session::said::song(&id),
         from_s = from,
         frames = made.series.frames(),
         took_ms = started.elapsed().as_secs_f64() * 1000.0,

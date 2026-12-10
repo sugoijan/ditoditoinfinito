@@ -694,7 +694,7 @@ pub(crate) fn texture_decoded(id: TextureId, result: Result<ImageBitmap, String>
     with(|s| match result {
         Ok(image) => s.decoded.push((id, image)),
         Err(e) => {
-            ddi_log::warn!(target: "ddi::screen", texture = id.0, error = %e, "a texture did not decode");
+            ddi_log::warn!(target: "ddi::screen", texture = id.0, error = %ddi_session::said::other(&e), "a texture did not decode");
             s.failed.push(id);
         }
     });

@@ -460,9 +460,9 @@ pub struct Read {
     /// The folders on disk, in the same order.
     dirs: Vec<std::path::PathBuf>,
     names: Vec<String>,
-    /// Each as a record names it (`ddi_noteskin::said`: an imported
-    /// skin's folder's name never).
-    said: Vec<ddi_noteskin::said::Said<'static>>,
+    /// Each one's key, which a record says through `ddi_noteskin::said`
+    /// (an imported skin's folder's name never).
+    keys: Vec<String>,
     game: String,
     name: String,
     env: Env,
@@ -561,10 +561,7 @@ fn read_inner(
         name: head,
         dirs: stored.iter().map(|s| s.dir.clone()).collect(),
         names: stored.iter().map(|s| s.name.clone()).collect(),
-        said: stored
-            .iter()
-            .map(|s| said::skin(&s.key()).into_owned())
-            .collect(),
+        keys: stored.iter().map(|s| s.key()).collect(),
         folders,
         env,
         seed,
@@ -605,10 +602,10 @@ impl Read {
             });
             if let Err(e) = &found {
                 ddi_shell::records::skin_parts_unread(
-                self.said.get(i).unwrap_or(&ddi_noteskin::said::Said::ours("")),
-                &path,
-                e,
-            );
+                    self.keys.get(i).map_or("", String::as_str),
+                    &path,
+                    e,
+                );
             }
             self.sizes.components.insert((i, path), found);
         }
@@ -625,8 +622,8 @@ impl Read {
             if self.decoded.contains_key(&(i, path.clone())) || self.documents.is_copy(i, &path) {
                 continue;
             }
-            let (Some(dir), Some(name), Some(said)) =
-                (self.dirs.get(i), self.names.get(i), self.said.get(i))
+            let (Some(dir), Some(name), Some(key)) =
+                (self.dirs.get(i), self.names.get(i), self.keys.get(i))
             else {
                 continue;
             };
@@ -642,7 +639,7 @@ impl Read {
                 continue;
             }
             if self.pixels >= MAX_PIXELS {
-                ddi_shell::records::skin_too_large(said, &path);
+                ddi_shell::records::skin_too_large(key, &path);
                 self.report.images.push(cost);
                 continue;
             }
@@ -659,7 +656,13 @@ impl Read {
                             Some(Some(Err(e))) => e,
                             _ => "its file could not be read".into(),
                         };
-                        ddi_log::warn!(target: "ddi::skin", skin = %said, file = %path, why = %why, "a ramp was not drawn");
+                        ddi_log::warn!(
+                            target: "ddi::skin",
+                            skin = %said::skin(key),
+                            file = %said::skin_file(key, &path),
+                            why = %said::skin_text(key, &why),
+                            "a ramp was not drawn"
+                        );
                         None
                     }
                 }
@@ -675,7 +678,12 @@ impl Read {
                 }
                 None => {
                     let Some(file) = ddi_library::path::RelPath::new(&path).to_path(dir) else {
-                        ddi_log::warn!(target: "ddi::skin", skin = %said, file = %path, "its path leaves its folder");
+                        ddi_log::warn!(
+                            target: "ddi::skin",
+                            skin = %said::skin(key),
+                            file = %said::skin_file(key, &path),
+                            "its path leaves its folder"
+                        );
                         cost.outcome = Outcome::Failed("its path leaves its folder".into());
                         self.report.images.push(cost);
                         continue;
@@ -750,7 +758,7 @@ impl Read {
                     self.decoded.insert((*i, path.clone()), rgba);
                 }
                 Err(e) => {
-                    ddi_shell::records::skin_image_unread(&self.said[*i], path, &e);
+                    ddi_shell::records::skin_image_unread(&self.keys[*i], path, &e);
                     cost.outcome = Outcome::Failed(e);
                 }
             }
