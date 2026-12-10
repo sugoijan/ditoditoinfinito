@@ -934,7 +934,7 @@ impl Songs {
         if let Some((token, result)) = access {
             *self.share_access.borrow_mut() = None;
             if let Err(e) = crate::share::told(&token, result) {
-                ddi_log::warn!(target: "ddi::share", error = %crate::logging::share_said(&e), "what the token may do was not read");
+                ddi_log::warn!(target: "ddi::share", error = %ddi_session::said::share_error(&e), "what the token may do was not read");
             }
             self.feed.borrow_mut().share_access = true;
             ui.broadcast(Message::new(FEED));

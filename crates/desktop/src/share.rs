@@ -467,7 +467,7 @@ pub fn ensure_all(id: &str) -> Result<(), ShareError> {
                 ddi_log::warn!(
                     target: "ddi::share",
                     song = n,
-                    error = %crate::logging::share_said(&e),
+                    error = %ddi_session::said::share_error(&e),
                     "a file of a shared song is missing"
                 );
             }

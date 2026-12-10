@@ -164,8 +164,6 @@ fn is_said(expr: &str) -> bool {
         || call("relative(")
         || call("logging::js(")
         || call("logging::without_addresses(")
-        || call("logging::share_said(")
-        || call("path_shape(")
 }
 
 /// A `ddi_log::` macro's arguments, from just after its `(`.

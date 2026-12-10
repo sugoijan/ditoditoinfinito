@@ -413,9 +413,6 @@ impl Http for ThreadHttp {
     }
 }
 
-/// An API request's path as a record carries it (`ddi_session::said`).
-pub(crate) use ddi_session::said::api_path as path_shape;
-
 /// A socket's trouble said: the live chat's development script's on
 /// stderr with its prefix as before, a room's as a record (`ddi::online`).
 fn socket_trouble(label: &str, what: &str) {
@@ -438,7 +435,7 @@ fn send(url: &str, request: &ApiRequest, answer: std::time::Duration) -> ApiResp
             ddi_log::warn!(
                 target: "ddi::online",
                 method = request.method.as_str(),
-                path = %path_shape(&request.path),
+                path = %ddi_session::said::api_path(&request.path),
                 error = %crate::logging::without_addresses(&e.to_string()),
                 "a request failed"
             );
@@ -1310,17 +1307,17 @@ mod tests {
     #[test]
     fn a_request_s_path_keeps_its_words_alone() {
         assert_eq!(
-            super::path_shape("/rooms/Room000001/ticket"),
+            ddi_session::said::api_path("/rooms/Room000001/ticket"),
             "/rooms/*/ticket"
         );
-        assert_eq!(super::path_shape("/invites/aB3dEf"), "/invites/*");
-        assert_eq!(super::path_shape("/auth/attempts/9f2c"), "/auth/attempts/*");
+        assert_eq!(ddi_session::said::api_path("/invites/aB3dEf"), "/invites/*");
+        assert_eq!(ddi_session::said::api_path("/auth/attempts/9f2c"), "/auth/attempts/*");
         assert_eq!(
-            super::path_shape("/auth/twitch/login?return=%23%2Fmp"),
+            ddi_session::said::api_path("/auth/twitch/login?return=%23%2Fmp"),
             "/auth/twitch/login"
         );
         assert_eq!(
-            super::path_shape("/sockets/R1/ws?ticket=t"),
+            ddi_session::said::api_path("/sockets/R1/ws?ticket=t"),
             "/sockets/*/ws"
         );
     }

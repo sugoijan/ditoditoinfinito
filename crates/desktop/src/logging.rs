@@ -338,12 +338,7 @@ pub fn file_shown() -> Option<String> {
 /// never written. A [`Said`]: desktop's word for a path, beside the
 /// `said` modules' (round S6C).
 pub fn relative(path: &Path) -> Said<'static> {
-    let bases = [
-        ("cache", crate::paths::cache_dir()),
-        ("data", crate::paths::data_dir()),
-        ("config", crate::paths::config_dir()),
-    ];
-    for (name, base) in bases {
+    for (name, base) in folders() {
         if let Some(rest) = base.as_deref().and_then(|b| path.strip_prefix(b).ok()) {
             return Said::decided(format!("{name}:{}", rest.to_string_lossy().replace('\\', "/")));
         }
@@ -351,9 +346,19 @@ pub fn relative(path: &Path) -> Said<'static> {
     Said::ours("(outside the game's folders)")
 }
 
-/// An error's words without their addresses, and a share's failure, as a
-/// record carries them: the shells' one wording (`ddi_session::said`).
-pub use ddi_session::said::{share_error as share_said, without_addresses};
+/// An error's words without their addresses, as a record carries them:
+/// the shells' one wording (`ddi_session::said`).
+pub use ddi_session::said::without_addresses;
+
+/// The game's folders by the names records give them: [`relative`]'s and
+/// [`name_places`]'.
+fn folders() -> [(&'static str, Option<PathBuf>); 3] {
+    [
+        ("cache", crate::paths::cache_dir()),
+        ("data", crate::paths::data_dir()),
+        ("config", crate::paths::config_dir()),
+    ]
+}
 
 /// The game's folders and the home folder named in what the ring and the
 /// file keep (`ddi_log::redact`): `cache:`, `data:` and `config:` as
@@ -361,12 +366,8 @@ pub use ddi_session::said::{share_error as share_said, without_addresses};
 pub fn name_places() {
     use ddi_log::redact::Place;
     let text = |p: PathBuf| p.display().to_string();
-    let mut places: Vec<Place> = [
-        ("cache", crate::paths::cache_dir()),
-        ("data", crate::paths::data_dir()),
-        ("config", crate::paths::config_dir()),
-    ]
-    .into_iter()
+    let mut places: Vec<Place> = folders()
+        .into_iter()
     .filter_map(|(name, dir)| Some(Place::folder(&text(dir?), name)))
     .collect();
     places.extend(crate::paths::account_home().map(|h| Place::home(&text(h))));
@@ -683,13 +684,13 @@ mod tests {
                 error: "http: https://x.test/s/id/f.ogg".into(),
             },
         );
-        assert_eq!(share_said(&e), "fetching a file: http");
+        assert_eq!(ddi_session::said::share_error(&e), "fetching a file: http");
         assert_eq!(
-            share_said(&ShareError::of("x", ShareError::NoChart("My Song".into()))),
+            ddi_session::said::share_error(&ShareError::of("x", ShareError::NoChart("My Song".into()))),
             "a song's chart could not be read"
         );
         assert_eq!(
-            share_said(&ShareError::Status {
+            ddi_session::said::share_error(&ShareError::Status {
                 status: 403,
                 body: Some("grant_used".into())
             }),

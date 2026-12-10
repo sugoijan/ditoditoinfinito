@@ -337,7 +337,7 @@ pub fn prepare_online_with(
                 let loaded = crate::share::load_in(job.store.as_deref(), &share, &|| {}).map_err(|e| {
                     ddi_log::warn!(
                         target: "ddi::room",
-                        error = %crate::logging::share_said(&e),
+                        error = %ddi_session::said::share_error(&e),
                         "the room's share was not read"
                     );
                     LoadProblem::Download
@@ -399,7 +399,7 @@ pub fn preload_with(tx: &NewsTx, job: PreloadJob) {
                     ddi_log::warn!(
                         target: "ddi::room",
                         song = %song,
-                        error = %crate::logging::share_said(&e),
+                        error = %ddi_session::said::share_error(&e),
                         "the room's song's listing was not read"
                     );
                     PreloadProblem::Download
@@ -442,7 +442,7 @@ pub fn preload_with(tx: &NewsTx, job: PreloadJob) {
                         ddi_log::warn!(
                             target: "ddi::room",
                             song = %song,
-                            error = %crate::logging::share_said(&e),
+                            error = %ddi_session::said::share_error(&e),
                             "the room's song was not downloaded"
                         );
                         Err(PreloadProblem::Download)
