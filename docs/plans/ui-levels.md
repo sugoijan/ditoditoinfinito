@@ -5693,7 +5693,13 @@ home, a section and a chooser show their pictures as they open.
 - *One skin at a time*: a still of the list wanting another skin than
   the one the stills' preview holds lets that one go first; never two
   extra copies. Where drawing ahead closes mid-load, the skin not yet
-  ready is given up (and the scenes' hands not yet ready).
+  ready is given up (and the scenes' hands not yet ready). A scene's
+  hand being prepared is let go too once nothing asks for it (code
+  review 4 of 2026-12-10: a still being drawn, the list, a live tile;
+  `Stills::keep_asked_hands`, whenever what is asked changes), and keeps
+  frames coming only while a still being drawn or a live tile asks for
+  it: a chooser closed before its hand was ready, or a list made again
+  without it, kept both shells drawing at the display's rate before.
 - *Gates* (round PA2, the maintainer's decision of 2026-12-10: "both
   shells should start drawing Settings' pictures ahead on the start
   menu (and on song select and battle screens too, it doesn't have to

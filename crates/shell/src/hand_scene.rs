@@ -325,6 +325,26 @@ impl HandLoops {
         self.loops.iter().any(|l| !l.ready() && l.failure().is_none())
     }
 
+    /// Whether a loop `named` names (a scene and its layout) is being
+    /// prepared: what keeps frames coming for it (code review 4: a loop
+    /// nothing asks for any more never does).
+    pub fn preparing_any(&self, named: &[(&Scene, String)]) -> bool {
+        let keys: Vec<LoopKey> = named.iter().map(|(s, l)| LoopKey::of(s, l)).collect();
+        self.loops
+            .iter()
+            .any(|l| !l.ready() && l.failure().is_none() && keys.contains(&l.key))
+    }
+
+    /// The loops being prepared that `named` does not name let go (code
+    /// review 4: what is asked changed, a chooser given up or the list
+    /// drawn ahead made again); prepared again from the start when next
+    /// wanted.
+    pub fn keep_named(&mut self, named: &[(&Scene, String)]) {
+        let keys: Vec<LoopKey> = named.iter().map(|(s, l)| LoopKey::of(s, l)).collect();
+        self.loops
+            .retain(|l| l.ready() || l.failure().is_some() || keys.contains(&l.key));
+    }
+
     /// The loops' preparation so far, for the costs' measures: each one's
     /// readiness, the seconds it took and the most one frame took.
     pub fn report(&self) -> Vec<(bool, f64, f64, Option<String>)> {

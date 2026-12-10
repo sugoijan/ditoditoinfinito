@@ -214,6 +214,17 @@ impl Draws {
     }
 }
 
+/// The scenes with a dancing hand `jobs` draw, each with the layout its
+/// hand is prepared on (as `draw_scene_job` asks for it).
+fn hand_scenes<'a>(jobs: impl Iterator<Item = &'a Job>) -> Vec<(&'a Scene, String)> {
+    jobs.filter(|j| j.hand.is_some())
+        .filter_map(|j| {
+            let scene = j.draws.scene()?;
+            Some((scene, scene.layout.clone().unwrap_or_else(|| j.options.layout.clone())))
+        })
+        .collect()
+}
+
 /// A still made from other stills: each drawn first as a still of its
 /// own, kept by its key, then its texels copied into this one.
 #[derive(Clone, Debug)]
@@ -1724,6 +1735,7 @@ impl<L: SkinLoad> Stills<L> {
                 .as_ref()
                 .is_some_and(|p| p.noteskin().is_some());
         }
+        self.keep_asked_hands();
         ready
     }
 
@@ -1746,10 +1758,30 @@ impl<L: SkinLoad> Stills<L> {
         self.queue.pending()
             || !self.live.is_empty()
             || crate::picture_emotes::busy()
-            || self.passes.hands.preparing()
+            || self.hands_preparing()
             || self.warm
             || !self.to_empty.is_empty()
             || self.release
+    }
+
+    /// Whether a scene's hand that a still being drawn or a live tile
+    /// asks for is being prepared (code review 4: never one nothing asks
+    /// for, nor one a still parked on the list drawn ahead would).
+    fn hands_preparing(&self) -> bool {
+        self.passes.hands.preparing()
+            && self
+                .passes
+                .hands
+                .preparing_any(&hand_scenes(self.queue.jobs.iter().chain(self.live.iter().map(|l| &l.job))))
+    }
+
+    /// The hands being prepared that nothing asks for let go (code review
+    /// 4), whenever what is asked changes: the stills being drawn, the
+    /// list drawn ahead, the live tiles.
+    fn keep_asked_hands(&mut self) {
+        let jobs = self.queue.jobs.iter().chain(self.queue.ahead.iter()).chain(self.live.iter().map(|l| &l.job));
+        let named = hand_scenes(jobs);
+        self.passes.hands.keep_named(&named);
     }
 
     /// Memory is tight here (a phone's browser, round PL): the stills
@@ -1770,6 +1802,7 @@ impl<L: SkinLoad> Stills<L> {
     /// ([`Stills::set_ahead_open`]). The list before replaced.
     pub fn set_ahead(&mut self, stills: &[ddi_ui::screens::chooser::Still]) {
         self.queue.set_ahead(stills.iter().map(job_of).collect());
+        self.keep_asked_hands();
     }
 
     /// Whether stills may be drawn ahead this frame (the shell's gates:
@@ -3946,5 +3979,57 @@ mod tests {
         let with_live = steps(true);
         assert!(alone > 0 && alone <= 120 * 4 / 20 + 1, "{alone}");
         assert_eq!(with_live, alone, "live tiles showing");
+    }
+
+    /// A scene with a dancing hand (as `hand_scene`'s tests make one).
+    fn hand_scene() -> Scene {
+        use ddi_engine::demo::scene::{Framing, SceneKind, SceneNote};
+        const B: i64 = 48;
+        let pat: &[(i64, u8)] = &[(0, 0), (B / 2, 1), (B, 2), (3 * B / 2, 3), (3 * B, 0), (3 * B, 3)];
+        let notes = (0..2)
+            .flat_map(|k| {
+                pat.iter().map(move |&(t, lane)| SceneNote {
+                    tick: B + k * 4 * B + t,
+                    lane,
+                    kind: SceneKind::Tap,
+                })
+            })
+            .collect();
+        let mut s = Scene::new(150.0, notes, Vec::new(), 4 * B, B + 4 * B + 3 * B, Framing::Screen);
+        s.from = B + 4 * B;
+        s.hand = Some(SceneHand::Frame);
+        s
+    }
+
+    /// Code review 4, finding 2: a scene's hand half prepared that nothing
+    /// asks for any more (its chooser given up, the list drawn ahead made
+    /// again without it) never keeps frames coming.
+    #[test]
+    fn a_hand_loop_nobody_asks_for_any_more_never_keeps_frames_coming() {
+        use crate::hand_scene::Prepared;
+        let scene = hand_scene();
+        let clock = {
+            let start = std::time::Instant::now();
+            move || start.elapsed().as_secs_f64()
+        };
+        for how in ["the chooser given up", "the list made again"] {
+            let settings = Settings::default();
+            let mut s = readied(&settings);
+            assert!(matches!(s.passes.hands.get(&scene, "dance-single", &clock), Prepared::Waiting));
+            assert!(s.passes.hands.preparing());
+            // Asked for by what is drawn: it counts.
+            let named = [(&scene, "dance-single".to_string())];
+            assert!(s.passes.hands.preparing_any(&named));
+            match how {
+                "the chooser given up" => {
+                    s.want(&Wanted::default());
+                }
+                _ => s.set_ahead(&[]),
+            }
+            assert!(!s.queue.pending());
+            assert_eq!(s.live(), 0);
+            assert!(!s.passes.hands.preparing(), "{how}: let go");
+            assert!(!s.pending(), "{how}: an idle shell asks for no frames");
+        }
     }
 }
