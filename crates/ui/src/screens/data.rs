@@ -527,6 +527,31 @@ pub struct SongEntry {
 pub const ROOM_SONG_ID: &str = "room-song:";
 
 impl SongEntry {
+    /// What the song is searched by, song select's search and the play
+    /// history's alike: its title, artist, pack and credit, every chart's
+    /// credit and name, and its title's and artist's transliterations.
+    pub fn search_fields(&self) -> ([&str; 4], impl Iterator<Item = &str> + '_, [&str; 2]) {
+        (
+            [
+                self.title.as_str(),
+                self.artist.as_str(),
+                self.pack.as_deref().unwrap_or_default(),
+                self.credit.as_str(),
+            ],
+            self.charts
+                .iter()
+                .flat_map(|c| [c.credit.as_str(), c.name.as_str()]),
+            [self.title_translit.as_str(), self.artist_translit.as_str()],
+        )
+    }
+
+    /// Its search text ([`SongEntry::search_fields`]), `fold` folding it
+    /// as the screens' search does.
+    pub fn haystack(&self, fold: &impl ddi_library::search::Fold) -> String {
+        let (fields, charts, translits) = self.search_fields();
+        ddi_library::search::haystack(fields.into_iter().chain(charts), translits, fold)
+    }
+
     /// Never played: its row says "NEW". A song with a best is played,
     /// whatever `played` says; a room's song not here yet, or here only
     /// from the room, is neither.

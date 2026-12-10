@@ -330,8 +330,11 @@ One screen across every song, as the maintainer approved it.
     offers Play while its source is on. Play asks the source for the
     item again (`sources::find::play_again_screen`). Where the source is
     off or not installed, one sentence says why.
-- **Filters:** a search over titles and artists, folded as song select
-  folds it, and three switches: these rules only, bests only, and quits
+- **Filters:** a search over what song select searches a song by (its
+  title, artist, pack and credit, every chart's credit and name, as song
+  select matches a song by all its charts, and the transliterations;
+  `SongEntry::search_fields`, round DW; a found song's by its origin's
+  title and artist), folded as song select folds it, and three switches: these rules only, bests only, and quits
   and autoplay hidden.
   - Both are kept for the session in the theme's state
     (`ThemeState::history_filters`), never in the settings.

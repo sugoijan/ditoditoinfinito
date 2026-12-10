@@ -237,21 +237,13 @@ impl SongIndex {
     }
 
     /// Each song's search text, `fold` folding it as the screens' search
-    /// does: folded at the first asking.
+    /// does: song select's fields (round DW: its title, artist, pack and
+    /// credit, every chart's credit and name, the transliterations;
+    /// `SongEntry::search_fields`), folded at the first asking.
     fn haystacks(&self, fold: &dyn Fn(&str) -> String) -> &[String] {
         self.haystacks.get_or_init(|| {
             let f = |s: &str| fold(s);
-            self.songs
-                .iter()
-                .map(|s| {
-                    let e = &s.entry;
-                    ddi_library::search::haystack(
-                        [e.title.as_str(), e.artist.as_str()],
-                        [e.title_translit.as_str(), e.artist_translit.as_str()],
-                        &f,
-                    )
-                })
-                .collect()
+            self.songs.iter().map(|s| s.entry.haystack(&f)).collect()
         })
     }
 }

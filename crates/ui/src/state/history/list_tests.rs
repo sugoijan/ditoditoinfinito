@@ -584,3 +584,43 @@ fn a_play_without_its_chart_has_its_summary_alone() {
         [(false, false), (false, true), (false, true), (true, false)]
     );
 }
+
+/// Round DW: the search finds a play by what song select finds its song
+/// by: its pack's name, its credit, a chart's credit or name (any of the
+/// song's charts, as song select matches a song by all of them), the
+/// transliterations; not by what no field holds.
+#[test]
+fn a_search_finds_plays_by_song_select_s_fields() {
+    let mut songs = known_songs(Some("Spring Pack"));
+    let entry = &mut songs[0].entry;
+    entry.credit = "Bundled by Kite".into();
+    entry.title_translit = "Chou no Hane".into();
+    entry.charts[0].credit = "Stepped by Marlowe".into();
+    let mut other = entry.charts[0].clone();
+    other.index = 1;
+    other.digest = Some(ChartDigest(99));
+    other.credit = String::new();
+    other.name = "Lantern Edit".into();
+    entry.charts.push(other);
+    let mut h = History::default();
+    h.add(listed_id(AT, 0), ddi_play(AT, 0.9));
+    let mut gone = ddi_play(AT + MINUTE, 0.7);
+    gone.chart.song = "elsewhere".into();
+    gone.chart.digest = ChartDigest(7);
+    h.add(listed_id(AT + MINUTE, 1), gone);
+    let mut list = PlayList::new(&h, songs, &ddi_key().best_key(), false, &|_| 0);
+    let mut found = |text: &str| {
+        plays_of(&list.items(
+            &Filters {
+                search: text.into(),
+                ..Filters::default()
+            },
+            &fold,
+        ))
+    };
+    for text in ["spring pack", "Kite", "marlowe", "lantern edit", "chou no"] {
+        assert_eq!(found(&text.to_lowercase()), [1], "{text}");
+    }
+    assert_eq!(found("butterfly"), [1]);
+    assert_eq!(found("nothing like it"), Vec::<usize>::new());
+}

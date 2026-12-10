@@ -1475,10 +1475,7 @@ impl SelectScreen {
             self.haystacks = data
                 .songs
                 .iter()
-                .map(|s| {
-                    let (fields, credits, translits) = search_fields(s);
-                    ddi_library::search::haystack(fields.into_iter().chain(credits), translits, &f)
-                })
+                .map(|s| s.haystack(&f))
                 .collect();
         }
         if !self
@@ -4059,27 +4056,10 @@ impl SelectScreen {
     }
 }
 
-/// What a song is searched by: its fields, its charts' credits and
-/// names, and its transliterations.
-fn search_fields(s: &SongEntry) -> ([&str; 4], impl Iterator<Item = &str> + '_, [&str; 2]) {
-    (
-        [
-            s.title.as_str(),
-            s.artist.as_str(),
-            s.pack.as_deref().unwrap_or_default(),
-            s.credit.as_str(),
-        ],
-        s.charts
-            .iter()
-            .flat_map(|c| [c.credit.as_str(), c.name.as_str()]),
-        [s.title_translit.as_str(), s.artist_translit.as_str()],
-    )
-}
-
 /// Whether two songs are searched by the same text.
 fn same_search(a: &SongEntry, b: &SongEntry) -> bool {
-    let (a_fields, a_credits, a_translits) = search_fields(a);
-    let (b_fields, b_credits, b_translits) = search_fields(b);
+    let (a_fields, a_credits, a_translits) = a.search_fields();
+    let (b_fields, b_credits, b_translits) = b.search_fields();
     a_fields == b_fields && a_translits == b_translits && a_credits.eq(b_credits)
 }
 
