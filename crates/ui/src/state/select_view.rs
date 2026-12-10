@@ -166,25 +166,9 @@ fn best_of<'a>(
     keys: &mut BestKeys<'a>,
 ) -> Option<Best> {
     let digest = chart.digest?;
-    let danoni = entry.is_danoni_work();
-    let ffr = ddi_library::ffr::is_level_chart(&entry.chart);
-    // A version made from a pump chart keeps its game's holds.
-    let pump = ddi_chart::simplify::pump_game(&chart.layout, chart.derivation.as_ref());
-    let ruleset = keys
-        .entry((chart.layout.as_str(), pump, danoni, ffr, chart.excessive))
-        .or_insert_with(|| {
-            settings.best_key_for(
-                &chart.layout,
-                chart.derivation.as_ref(),
-                danoni,
-                ffr,
-                chart.excessive,
-            )
-        })
-        .clone();
     let key = BestKey {
         digest,
-        ruleset,
+        ruleset: rules_for(entry, chart, settings, keys),
         assist: chart.derivation.as_ref().is_some_and(Derivation::assisted),
     };
     let b = bests.get(&key)?;
@@ -199,6 +183,31 @@ fn best_of<'a>(
         play: b.score_play.clone(),
         last_played: b.last_played,
     })
+}
+
+/// The rules `entry`'s chart `chart` is played by now, as a best's key
+/// ([`Settings::best_key_for`]), worked out once a kind of chart in `keys`.
+fn rules_for<'a>(
+    entry: &ManifestEntry,
+    chart: &'a ChartInfo,
+    settings: &Settings,
+    keys: &mut BestKeys<'a>,
+) -> RulesetKey {
+    let danoni = entry.is_danoni_work();
+    let ffr = ddi_library::ffr::is_level_chart(&entry.chart);
+    // A version made from a pump chart keeps its game's holds.
+    let pump = ddi_chart::simplify::pump_game(&chart.layout, chart.derivation.as_ref());
+    keys.entry((chart.layout.as_str(), pump, danoni, ffr, chart.excessive))
+        .or_insert_with(|| {
+            settings.best_key_for(
+                &chart.layout,
+                chart.derivation.as_ref(),
+                danoni,
+                ffr,
+                chart.excessive,
+            )
+        })
+        .clone()
 }
 
 fn song_entry<'a>(
@@ -276,25 +285,10 @@ pub fn history_songs(
         .iter()
         .map(|s| {
             let entry = s.entry;
-            let danoni = entry.is_danoni_work();
-            let ffr = ddi_library::ffr::is_level_chart(&entry.chart);
             let rulesets = entry
                 .charts
                 .iter()
-                .map(|c| {
-                    let pump = ddi_chart::simplify::pump_game(&c.layout, c.derivation.as_ref());
-                    keys.entry((c.layout.as_str(), pump, danoni, ffr, c.excessive))
-                        .or_insert_with(|| {
-                            settings.best_key_for(
-                                &c.layout,
-                                c.derivation.as_ref(),
-                                danoni,
-                                ffr,
-                                c.excessive,
-                            )
-                        })
-                        .clone()
-                })
+                .map(|c| rules_for(entry, c, settings, &mut keys))
                 .collect();
             let mut listed = plain_song_entry(entry);
             listed.pack = s.pack.clone();
