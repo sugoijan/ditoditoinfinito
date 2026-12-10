@@ -145,10 +145,11 @@ windows = { version = "0.62.2", optional = true, features = ["Win32_Foundation",
 
 # The console a Windows build was started from, for its flags' output
 # (`attach_console`, `src/lib.rs`), and the process's start for the
-# start's timeline (`src/start_log.rs`), and the system's animations for
-# reduced motion (`src/os.rs`); already in the build through others.
+# start's timeline (`src/start_log.rs`), the system's animations for
+# reduced motion (`src/os.rs`) and the player's time zone for the plays'
+# dates (`src/play/replays.rs`); already in the build through others.
 [target.'cfg(windows)'.dependencies]
-windows-sys = { version = "0.61.2", features = ["Win32_Foundation", "Win32_Security", "Win32_Storage_FileSystem", "Win32_System_Console", "Win32_System_Threading", "Win32_UI_WindowsAndMessaging"] }
+windows-sys = { version = "0.61.2", features = ["Win32_Foundation", "Win32_Security", "Win32_Storage_FileSystem", "Win32_System_Console", "Win32_System_Threading", "Win32_System_Time", "Win32_UI_WindowsAndMessaging"] }
 
 # The player's time zone for the plays list's dates (`localtime_r`,
 # `src/play/replays.rs`); already in the build through others.
