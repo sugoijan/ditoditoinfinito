@@ -7,12 +7,11 @@ use std::rc::Rc;
 use ddi_platform::history::MemoryPlayStore;
 
 use super::*;
-use crate::screens::data::{ChartEntry, Difficulty, SongEntry};
 use crate::screens::test_kit::{env, harness};
 
 use crate::PointerKind;
-use crate::state::history::tests::{ddi_key, song, summary};
-use crate::state::history::{Lamp, OriginChart, PlaySummary};
+use crate::state::history::tests::{ddi_play, known_songs, listed_id};
+use crate::state::history::{OriginChart, PlaySummary};
 use crate::testing::Harness;
 
 /// 2026-12-09 14:50 UTC, in ms since the epoch.
@@ -21,40 +20,14 @@ const HOUR: f64 = 3_600_000.0;
 
 type Calls = Rc<RefCell<Vec<HistoryCall>>>;
 
-/// The made-up library: song "s1", its chart played by DDI now.
+/// The made-up library: song "s1" in pack "Mine", its chart played by
+/// DDI now.
 fn library() -> Vec<KnownSong> {
-    vec![KnownSong {
-        entry: SongEntry {
-            id: "s1".into(),
-            title: "Butterfly Wings".into(),
-            artist: "Somebody".into(),
-            pack: Some("Mine".into()),
-            charts: vec![ChartEntry {
-                style: "dance-single".into(),
-                difficulty: Difficulty::Hard,
-                meter: 9,
-                index: 0,
-                digest: Some(song().chart_digest(0)),
-                ..ChartEntry::default()
-            }],
-            ..SongEntry::default()
-        },
-        rulesets: vec![ddi_key().best_key()],
-    }]
+    known_songs(Some("Mine"))
 }
 
 fn id(time: f64) -> String {
-    format!("{:015}-0000", time as u64)
-}
-
-/// A DDI play at `time` scoring `score`.
-fn ddi_play(time: f64, score: f64) -> PlaySummary {
-    let mut s = summary(&ddi_key(), time, score, Lamp::Clear);
-    let w = s.worked.as_mut().unwrap();
-    let view = ddi_engine::rules::ddi::DdiScoreView::of((score * 400.0) as i64, 400, 0);
-    w.score.percent = Some(view.fraction());
-    w.score.ddi = Some(view);
-    s
+    listed_id(time, 0)
 }
 
 /// The history kept: `plays` read into a store of its own.

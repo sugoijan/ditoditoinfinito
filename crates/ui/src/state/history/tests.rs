@@ -1460,6 +1460,46 @@ pub(crate) fn ddi_key() -> RulesetKey {
     presets::ddi().key()
 }
 
+/// The play history screen's made-up library (its list's and its
+/// screen's tests): song "s1" in `pack`, its chart played by DDI now.
+pub(crate) fn known_songs(pack: Option<&str>) -> Vec<list::KnownSong> {
+    use crate::screens::data::{ChartEntry, Difficulty, SongEntry};
+    vec![list::KnownSong {
+        entry: SongEntry {
+            id: "s1".into(),
+            title: "Butterfly Wings".into(),
+            artist: "Somebody".into(),
+            pack: pack.map(str::to_string),
+            charts: vec![ChartEntry {
+                style: "dance-single".into(),
+                difficulty: Difficulty::Hard,
+                meter: 9,
+                index: 0,
+                digest: Some(song().chart_digest(0)),
+                ..ChartEntry::default()
+            }],
+            ..SongEntry::default()
+        },
+        rulesets: vec![ddi_key().best_key()],
+    }]
+}
+
+/// A made-up play's id at `time`, the `n`th of that time (the history
+/// screen's tests; not [`play_id`]'s form).
+pub(crate) fn listed_id(time: f64, n: u32) -> String {
+    format!("{:015}-{n:04}", time as u64)
+}
+
+/// A DDI play at `time` scoring `score` of the most points.
+pub(crate) fn ddi_play(time: f64, score: f64) -> PlaySummary {
+    let mut s = summary(&ddi_key(), time, score, Lamp::Clear);
+    let w = s.worked.as_mut().unwrap();
+    let view = ddi_engine::rules::ddi::DdiScoreView::of((score * 400.0) as i64, 400, 0);
+    w.score.percent = Some(view.fraction());
+    w.score.ddi = Some(view);
+    s
+}
+
 /// DDI's bests: by the score, ties by the absolute score; the best lamp
 /// kept apart; one best a difficulty and Boos, Practice aside.
 #[test]

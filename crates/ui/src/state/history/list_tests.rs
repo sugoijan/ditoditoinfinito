@@ -1,6 +1,6 @@
 //! The history screen's list over made-up summaries.
 
-use super::super::tests::{ddi_key, itg, song, summary};
+use super::super::tests::{ddi_key, ddi_play, itg, known_songs, listed_id, summary};
 use super::*;
 use crate::state::history::{Lamp, OriginChart, OriginReach, PlaySummary};
 
@@ -8,39 +8,13 @@ use crate::state::history::{Lamp, OriginChart, OriginReach, PlaySummary};
 const AT: f64 = 1_796_827_800_000.0;
 const MINUTE: f64 = 60_000.0;
 
-/// The made-up library: song "s1", its chart played by DDI now.
-fn library() -> Vec<KnownSong> {
-    let s = song();
-    vec![KnownSong {
-        entry: SongEntry {
-            id: "s1".into(),
-            title: "Butterfly Wings".into(),
-            artist: "Somebody".into(),
-            charts: vec![ChartEntry {
-                style: "dance-single".into(),
-                difficulty: Difficulty::Hard,
-                meter: 9,
-                index: 0,
-                digest: Some(s.chart_digest(0)),
-                ..ChartEntry::default()
-            }],
-            ..SongEntry::default()
-        },
-        rulesets: vec![ddi_key().best_key()],
-    }]
-}
-
-fn id(time: f64, n: u32) -> String {
-    format!("{:015}-{n:04}", time as u64)
-}
-
 fn list_of(plays: Vec<(f64, PlaySummary)>, tz: i32) -> PlayList {
     let mut h = History::default();
     for (n, (time, mut s)) in plays.into_iter().enumerate() {
         s.time = time;
-        h.add(id(time, n as u32), s);
+        h.add(listed_id(time, n as u32), s);
     }
-    PlayList::new(&h, library(), &ddi_key().best_key(), false, &|_| tz)
+    PlayList::new(&h, known_songs(None), &ddi_key().best_key(), false, &|_| tz)
 }
 
 fn fold(s: &str) -> String {
@@ -67,21 +41,12 @@ fn days_of(items: &[Item]) -> Vec<String> {
         .collect()
 }
 
-/// A DDI play scoring `score` of the most points.
-fn ddi_play(score: f64) -> PlaySummary {
-    let mut s = summary(&ddi_key(), 0.0, score, Lamp::Clear);
-    let w = s.worked.as_mut().unwrap();
-    let view = ddi_engine::rules::ddi::DdiScoreView::of((score * 400.0) as i64, 400, 0);
-    w.score.percent = Some(view.fraction());
-    w.score.ddi = Some(view);
-    s
-}
 
 /// Newest first, a heading a local day: 14:50 and 15:10 UTC are one day
 /// in London and two in Tokyo, where midnight falls between them.
 #[test]
 fn a_heading_a_local_day_at_a_fixed_offset() {
-    let plays = || vec![(AT, ddi_play(0.9)), (AT + 20.0 * MINUTE, ddi_play(0.8))];
+    let plays = || vec![(AT, ddi_play(0.0, 0.9)), (AT + 20.0 * MINUTE, ddi_play(0.0, 0.8))];
     let mut london = list_of(plays(), 0);
     let items = london.items(&Filters::default(), &fold);
     assert_eq!(days_of(&items), ["2026-12-09"]);
@@ -106,7 +71,7 @@ fn a_heading_a_local_day_at_a_fixed_offset() {
 /// Score display shows it, with every action.
 #[test]
 fn a_rows_facts_are_the_librarys() {
-    let mut list = list_of(vec![(AT, ddi_play(0.9))], 0);
+    let mut list = list_of(vec![(AT, ddi_play(0.0, 0.9))], 0);
     let items = list.items(&Filters::default(), &fold);
     let row = list.row(plays_of(&items)[0], &|_| None).unwrap();
     assert_eq!(row.title.as_deref(), Some("Butterfly Wings"));
@@ -134,11 +99,11 @@ fn a_rows_facts_are_the_librarys() {
 /// Each filter alone, and the search folded as the screens fold it.
 #[test]
 fn each_filter_leaves_what_it_says() {
-    let mut quit = ddi_play(0.5);
+    let mut quit = ddi_play(0.0, 0.5);
     quit.ended = Ending::Quit;
-    let mut auto = ddi_play(1.0);
+    let mut auto = ddi_play(0.0, 1.0);
     auto.autoplay = true;
-    let mut gone = ddi_play(0.7);
+    let mut gone = ddi_play(0.0, 0.7);
     gone.chart.song = "elsewhere".into();
     gone.chart.digest = ChartDigest(7);
     let mut found = gone.clone();
@@ -159,8 +124,8 @@ fn each_filter_leaves_what_it_says() {
     });
     let mut list = list_of(
         vec![
-            (AT, ddi_play(0.8)),
-            (AT + MINUTE, ddi_play(0.9)),
+            (AT, ddi_play(0.0, 0.8)),
+            (AT + MINUTE, ddi_play(0.0, 0.9)),
             (AT + 2.0 * MINUTE, summary(&itg(), 0.0, 0.95, Lamp::Clear)),
             (AT + 3.0 * MINUTE, quit),
             (AT + 4.0 * MINUTE, auto),
@@ -234,8 +199,8 @@ fn a_best_under_each_of_two_rulesets() {
         vec![
             (AT, summary(&itg(), 0.0, 0.95, Lamp::Clear)),
             (AT + MINUTE, summary(&itg(), 0.0, 0.90, Lamp::Clear)),
-            (AT + 2.0 * MINUTE, ddi_play(0.5)),
-            (AT + 3.0 * MINUTE, ddi_play(0.4)),
+            (AT + 2.0 * MINUTE, ddi_play(0.0, 0.5)),
+            (AT + 3.0 * MINUTE, ddi_play(0.0, 0.4)),
         ],
         0,
     );
@@ -254,7 +219,7 @@ fn a_best_under_each_of_two_rulesets() {
 /// by a source: where it came from, and Play while that source is on.
 #[test]
 fn a_song_that_is_gone_keeps_only_what_is_known() {
-    let mut gone = ddi_play(0.7);
+    let mut gone = ddi_play(0.0, 0.7);
     gone.chart.song = "elsewhere".into();
     gone.chart.digest = ChartDigest(7);
     let mut found = gone.clone();
@@ -313,7 +278,7 @@ fn a_song_that_is_gone_keeps_only_what_is_known() {
 /// content.
 #[test]
 fn a_chart_found_by_its_content_under_another_song_id() {
-    let mut moved = ddi_play(0.7);
+    let mut moved = ddi_play(0.0, 0.7);
     moved.chart.song = "old-id".into();
     let list = list_of(vec![(AT, moved)], 0);
     let row = list.row(0, &|_| None).unwrap();
@@ -344,7 +309,7 @@ fn an_empty_history_lists_nothing() {
 /// rows built, timed (printed, never asserted).
 #[test]
 fn fifty_thousand_plays_timed() {
-    let base = ddi_play(0.8);
+    let base = ddi_play(0.0, 0.8);
     let mut h = History::default();
     for n in 0..50_000u32 {
         let mut s = base.clone();
@@ -355,10 +320,10 @@ fn fifty_thousand_plays_timed() {
             s.chart.digest = ChartDigest(u128::from(n % 1000) + 1);
         }
         s.autoplay = n % 17 == 0;
-        h.add(id(s.time, n), s);
+        h.add(listed_id(s.time, n), s);
     }
     let start = std::time::Instant::now();
-    let mut list = PlayList::new(&h, library(), &ddi_key().best_key(), true, &|_| 60);
+    let mut list = PlayList::new(&h, known_songs(None), &ddi_key().best_key(), true, &|_| 60);
     let made = start.elapsed();
     let start = std::time::Instant::now();
     let items = list.items(&Filters::default(), &fold);
@@ -455,12 +420,12 @@ fn days_read_today_yesterday_or_their_date() {
 /// same and is left out); a failed play's says F and FAILED.
 #[test]
 fn a_quit_says_quit_once() {
-    let mut quit = ddi_play(0.4);
+    let mut quit = ddi_play(0.0, 0.4);
     quit.ended = Ending::Quit;
     let w = quit.worked.as_mut().unwrap();
     w.grade = "QUIT".into();
     w.lamp = Lamp::Quit;
-    let mut failed = ddi_play(0.3);
+    let mut failed = ddi_play(0.0, 0.3);
     let w = failed.worked.as_mut().unwrap();
     w.grade = "F".into();
     w.lamp = Lamp::Failed;
@@ -488,7 +453,7 @@ fn a_quit_says_quit_once() {
 /// song can be gone to; only its results and replay are off.
 #[test]
 fn a_play_of_a_chart_changed_since_still_names_its_song() {
-    let mut edited = ddi_play(0.7);
+    let mut edited = ddi_play(0.0, 0.7);
     // The same song id as the library's "s1", a digest no chart has now.
     assert_eq!(edited.chart.song, "s1");
     edited.chart.digest = ChartDigest(0xdead_beef);
@@ -522,9 +487,9 @@ fn list_in(plays: Vec<(f64, PlaySummary)>, tz: &dyn Fn(f64) -> i32) -> PlayList 
     let mut h = History::default();
     for (n, (time, mut s)) in plays.into_iter().enumerate() {
         s.time = time;
-        h.add(id(time, n as u32), s);
+        h.add(listed_id(time, n as u32), s);
     }
-    PlayList::new(&h, library(), &ddi_key().best_key(), false, tz)
+    PlayList::new(&h, known_songs(None), &ddi_key().best_key(), false, tz)
 }
 
 /// Round R4 (H6): an offset that changes within an hour of UTC (on a
@@ -537,8 +502,8 @@ fn an_offset_changing_within_an_hour_gives_each_play_its_own() {
     let tz = move |t: f64| if t < change { 0 } else { -60 };
     let mut list = list_in(
         vec![
-            (change - 15.0 * MINUTE, ddi_play(0.8)),
-            (change + 15.0 * MINUTE, ddi_play(0.9)),
+            (change - 15.0 * MINUTE, ddi_play(0.0, 0.8)),
+            (change + 15.0 * MINUTE, ddi_play(0.0, 0.9)),
         ],
         &tz,
     );
@@ -562,9 +527,9 @@ fn a_day_that_comes_back_has_one_heading() {
     let mut list = list_in(
         vec![
             // 12-09 23:50, 12-10 00:50, then 12-09 23:10 by the clock.
-            (midnight - 10.0 * MINUTE, ddi_play(0.7)),
-            (midnight + 50.0 * MINUTE, ddi_play(0.8)),
-            (change + 10.0 * MINUTE, ddi_play(0.9)),
+            (midnight - 10.0 * MINUTE, ddi_play(0.0, 0.7)),
+            (midnight + 50.0 * MINUTE, ddi_play(0.0, 0.8)),
+            (change + 10.0 * MINUTE, ddi_play(0.0, 0.9)),
         ],
         &tz,
     );
