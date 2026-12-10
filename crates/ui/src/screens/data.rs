@@ -1250,6 +1250,11 @@ pub struct OptionDef {
     pub index: usize,
     /// A note beside a stepper ("400 at this song"), drawn whole.
     pub note: String,
+    /// Where its note is cut where its card has no room for it, if not at
+    /// its end: the bytes of a name in it (round VF: Twitch access's
+    /// login), cut with its "…" and the note's words kept
+    /// (`ddi_actor::Text::cut_in`).
+    pub note_cut: Option<std::ops::Range<usize>>,
     /// A quiet word at its card's foot, under its note (round PN:
     /// Sharing's Server, Default or Custom under its address; round R4: a
     /// field of its own, never a note's second line); empty for almost

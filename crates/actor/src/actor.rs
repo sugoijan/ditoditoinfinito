@@ -417,7 +417,7 @@ pub enum Kind {
 /// Its box is the run's advance wide and a line high
 /// ([`TextStyle::line_height`]); the alignment places that box, as a
 /// sprite's.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, PartialEq)]
 pub struct Text {
     text: Arc<str>,
     style: TextStyle,
@@ -435,6 +435,31 @@ pub struct Text {
     pub ellipsis: bool,
     /// What is drawn when it was cut.
     cut: Option<Arc<str>>,
+    /// Where a run with [`Text::ellipsis`] is cut, if not at its end: the
+    /// bytes of a part of it (a person's name in a sentence, round VF),
+    /// shortened from its end with "…", the words after it kept whole; at
+    /// the run's end still where those would not fit with some of it.
+    pub cut_in: Option<std::ops::Range<usize>>,
+}
+
+/// As derived, but for [`Text::cut_in`], written only where set (round
+/// VF): a text written out reads as before it was there (pictures' and
+/// rows' records pinned by their writing).
+impl std::fmt::Debug for Text {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let mut d = f.debug_struct("Text");
+        d.field("text", &self.text)
+            .field("style", &self.style)
+            .field("max_width", &self.max_width)
+            .field("curve", &self.curve)
+            .field("metrics", &self.metrics)
+            .field("ellipsis", &self.ellipsis)
+            .field("cut", &self.cut);
+        if let Some(r) = &self.cut_in {
+            d.field("cut_in", r);
+        }
+        d.finish()
+    }
 }
 
 /// How far a run with [`Text::ellipsis`] is squeezed before it is cut.
@@ -450,6 +475,7 @@ impl Text {
             metrics: None,
             ellipsis: false,
             cut: None,
+            cut_in: None,
         }
     }
 
@@ -471,8 +497,10 @@ impl Text {
         if *self.text != *text {
             self.text = text.into();
             self.metrics = None;
-            // Its cut was of the old text: until measured, the text.
+            // Its cut was of the old text: until measured, the text, cut
+            // at its end (where the part was is the old text's).
             self.cut = None;
+            self.cut_in = None;
         }
     }
 
@@ -495,31 +523,20 @@ impl Text {
         self.cut = None;
         let room = self.max_width / ELLIPSIS_SQUEEZE;
         if self.ellipsis && self.max_width > 0.0 && m.advance > room {
-            // The longest start that fits with "…", by halves, cut
-            // between graphemes (an accent stays on its letter).
-            let ends: Vec<usize> =
-                unicode_segmentation::UnicodeSegmentation::grapheme_indices(&*self.text, true)
-                    .map(|(i, _)| i)
-                    .skip(1)
-                    .collect();
-            let (mut lo, mut hi) = (0usize, ends.len());
-            let mut best: Option<(String, RunMetrics)> = None;
-            while lo < hi {
-                let mid = (lo + hi) / 2;
-                let s = format!("{}…", self.text[..ends[mid]].trim_end());
-                let mm = measure.measure(&s, &self.style);
-                if mm.advance <= room {
-                    best = Some((s, mm));
-                    lo = mid + 1;
-                } else {
-                    hi = mid;
-                }
-            }
-            let (s, mm) = best.unwrap_or_else(|| {
-                let s = "…".to_string();
-                let mm = measure.measure(&s, &self.style);
-                (s, mm)
+            let (cut, mm) = cut_to(&self.text, "", "", room, &self.style, measure)
+                .unwrap_or_else(|| ("…".into(), measure.measure("…", &self.style)));
+            // Where a part is to be cut in (`cut_in`): the part cut
+            // instead, the words after it kept, where they fit with some
+            // of it.
+            let part = self
+                .cut_in
+                .clone()
+                .filter(|r| r.start < r.end && self.text.get(r.clone()).is_some());
+            let inside = part.and_then(|r| {
+                let (before, after) = (&self.text[..r.start], &self.text[r.end..]);
+                cut_to(&self.text[r.clone()], before, after, room, &self.style, measure)
             });
+            let (s, mm) = inside.unwrap_or((cut, mm));
             self.cut = Some(s.into());
             m = mm;
         }
@@ -549,6 +566,38 @@ impl Text {
             1.0
         }
     }
+}
+
+/// `before`, the longest start of `part` that fits with "…" in `room`,
+/// and `after` (by halves, cut between graphemes: an accent stays on its
+/// letter), and its metrics; `None` where not even its first grapheme
+/// does ([`Text::measure`]).
+fn cut_to(
+    part: &str,
+    before: &str,
+    after: &str,
+    room: f32,
+    style: &TextStyle,
+    measure: &mut dyn TextMeasure,
+) -> Option<(String, RunMetrics)> {
+    let ends: Vec<usize> = unicode_segmentation::UnicodeSegmentation::grapheme_indices(part, true)
+        .map(|(i, _)| i)
+        .skip(1)
+        .collect();
+    let (mut lo, mut hi) = (0usize, ends.len());
+    let mut best = None;
+    while lo < hi {
+        let mid = (lo + hi) / 2;
+        let s = format!("{before}{}…{after}", part[..ends[mid]].trim_end());
+        let mm = measure.measure(&s, style);
+        if mm.advance <= room {
+            best = Some((s, mm));
+            lo = mid + 1;
+        } else {
+            hi = mid;
+        }
+    }
+    best
 }
 
 /// A 3D model (`Model`, `src/Model.cpp`): its meshes and bones (shared), its
@@ -4311,6 +4360,40 @@ mod tests {
         let mut corner = Actor::new(Kind::Sprite(Sprite::quad([1.0, 1.0])));
         run(&mut corner, "diffusealpha,0;diffuselowerright,1,1,1,1");
         assert_eq!(draw_all(&mut corner).len(), 1);
+    }
+
+    /// Round VF: a run cut in a part of it (a name in a sentence) keeps
+    /// the words after the part, its "…" where the part is cut; where the
+    /// words after it do not fit with some of it, the run is cut at its
+    /// end as ever.
+    #[test]
+    fn an_ellipsis_cuts_in_a_part_and_keeps_the_words_after_it() {
+        use crate::text::FixedMeasure;
+        // 10 pixels a character, room for 12 with "…".
+        let style = TextStyle::new("sans-serif", 20.0);
+        let cut = |text: &str, part: std::ops::Range<usize>| {
+            let mut t = Text::new(text, style.clone());
+            t.max_width = 120.0 * ELLIPSIS_SQUEEZE;
+            t.ellipsis = true;
+            t.cut_in = Some(part);
+            t.measure(&mut FixedMeasure);
+            t.shown().to_string()
+        };
+        assert_eq!(cut("abcdefghijk is in", 0..11), "abcde… is in");
+        assert_eq!(cut("in as abcdefghijk", 6..17), "in as abcde…");
+        // The words after it too long for any of it: at the end.
+        assert_eq!(cut("abc: and more words", 0..3), "abc: and mo…");
+        assert_eq!(cut("abcdef and more words", 0..6), "abcdef and…");
+        // Fitting: whole.
+        assert_eq!(cut("abc is in", 0..3), "abc is in");
+        // A part out of the text, or emptied by a new text: at the end.
+        assert_eq!(cut("abcdefghijk is in", 0..99), "abcdefghijk…");
+        let mut t = Text::new("abcdefghijk is in", style.clone());
+        t.max_width = 120.0 * ELLIPSIS_SQUEEZE;
+        t.ellipsis = true;
+        t.cut_in = Some(0..11);
+        t.set_text("abcdefghijk is out");
+        assert_eq!(t.cut_in, None);
     }
 
     #[test]

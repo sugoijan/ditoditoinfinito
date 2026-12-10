@@ -2963,14 +2963,12 @@ impl OptionsModel {
             )
         } else if row.signed_in && !row.login.is_empty() {
             // Round DW: signed in, nothing allowed yet: who, and that the
-            // sign-in alone reads nothing.
-            actions(
-                "twitch",
-                t::access(),
-                Vec::<UiText>::new(),
-                t::signed_in(UiText::data(&row.login)),
-                t::signed_in_description(),
-            )
+            // sign-in alone reads nothing; a login too long for the card
+            // cut with its "…", the words kept (round VF).
+            let (note, cut) = with_name(t::signed_in, &row.login);
+            let mut r = actions("twitch", t::access(), Vec::<UiText>::new(), note, t::signed_in_description());
+            r.note_cut = cut;
+            r
         } else {
             actions("twitch", t::access(), Vec::<UiText>::new(), t::none(), t::about())
         }
@@ -4223,6 +4221,7 @@ pub(super) fn row(
         kind,
         index,
         note: String::new(),
+        note_cut: None,
         foot: String::new(),
         description: description.into(),
         heading: None,
@@ -4251,6 +4250,18 @@ pub(super) fn choice(
         index,
         description,
     )
+}
+
+/// Message `make` of `name` (data: a person's name), and where `name` is
+/// in it (round VF, [`OptionDef::note_cut`]): found as a character no
+/// message has, put in its place first.
+fn with_name(make: impl Fn(UiText) -> UiText, name: &str) -> (String, Option<std::ops::Range<usize>>) {
+    const MARK: &str = "\u{e000}";
+    let marked = String::from(make(UiText::data(MARK)));
+    let note = String::from(make(UiText::data(name)));
+    let at = marked.find(MARK).filter(|_| !name.is_empty());
+    let cut = at.map(|at| at..at + name.len()).filter(|r| note.get(r.clone()) == Some(name));
+    (note, cut)
 }
 
 /// A switch's values.

@@ -1364,6 +1364,10 @@ impl OptionsScreen {
             // R4: never a note's second line, which may be data).
             let mut n = env.text(&format!("{name}.Note"), &o.note, 12.0, 400, "Secondary");
             look::ellipsized(&mut n, w - tx - 10.0);
+            // A name in it cut with its "…", the words kept (round VF).
+            if let ddi_actor::Kind::Text(t) = &mut n.kind {
+                t.cut_in = o.note_cut.clone();
+            }
             out.push(left(n, tx, 52.0));
             if !o.foot.is_empty() {
                 let mut f = env.text(&format!("{name}.Foot"), &o.foot, 11.0, 400, "Faint");

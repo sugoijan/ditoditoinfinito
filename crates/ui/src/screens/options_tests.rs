@@ -1225,6 +1225,66 @@ fn twitch_access_signed_in_with_nothing_allowed_is_laid_out_whole() {
     ddi_l10n::set_language("en");
 }
 
+/// Round VF: a Twitch login of Twitch's longest, 25 letters, in Twitch
+/// access's note ("Signed in as …" and the connected note), in English
+/// and Japanese, in General and in Battle's copy, wide and upright: the
+/// note's words kept whole and the login cut where there is no room, its
+/// "…" right where it is cut; a short login whole.
+#[test]
+fn a_long_twitch_login_is_cut_with_its_ellipsis_in_the_note() {
+    use super::options_model::TwitchRow;
+    for lang in ["en", "ja"] {
+        ddi_l10n::set_language(lang);
+        for (size, design) in [([1280.0, 720.0], DESIGN), ([390.0, 844.0], super::COMPACT)] {
+            for (login, features) in [
+                ("abcdefghijklmnopqrstuvwxy", vec![]),
+                ("abcdefghijklmnopqrstuvwxy", vec!["chat".to_string()]),
+                ("abc", vec![]),
+            ] {
+                let mut r = rig(size, design);
+                r.model.borrow_mut().world.twitch = TwitchRow {
+                    signed_in: true,
+                    features: features.clone(),
+                    login: login.into(),
+                    ..Default::default()
+                };
+                *r.feed.borrow_mut() = Some(r.model.borrow().data());
+                r.h.ui
+                    .broadcast(crate::Message::new(super::options::OPTIONS_CHANGED));
+                r.h.run(0.1);
+                for section in ["General", "Multiplayer"] {
+                    r.section(section);
+                    r.row("twitch");
+                    r.h.run(0.1);
+                    let i = r.state.borrow().option_rows.iter().position(|id| id == "twitch").unwrap();
+                    let shown = r.h.ui.actor(&format!("Option{i}.Note")).expect("the note");
+                    let ddi_actor::Kind::Text(t) = &shown.kind else {
+                        panic!("a text");
+                    };
+                    let what = format!("{lang} {size:?} {login} {features:?} {section}");
+                    let (before, after) = t.text().split_once(login).expect("the login in its note");
+                    let drawn = t.shown().to_string();
+                    if login == "abc" {
+                        assert_eq!(drawn, t.text(), "{what}");
+                        continue;
+                    }
+                    // The words before the login whole, and after it (but
+                    // a list of what is connected, which may be cut).
+                    assert!(drawn.starts_with(before), "{what}: {drawn:?}");
+                    let name = &drawn[before.len()..];
+                    let whole = name.starts_with(login);
+                    let cut = name.find('…').is_some_and(|e| e > 0 && login.starts_with(&name[..e]));
+                    assert!(whole || cut, "{what}: {drawn:?}");
+                    if features.is_empty() {
+                        assert!(drawn.ends_with(after), "{what}: {drawn:?}");
+                    }
+                }
+            }
+        }
+    }
+    ddi_l10n::set_language("en");
+}
+
 /// The last cursor `requests` set, if any.
 fn cursor_in(requests: &[UiRequest]) -> Option<crate::request::Cursor> {
     requests.iter().rev().find_map(|r| match r {

@@ -338,8 +338,9 @@ fn record() -> (Vec<String>, Drawings) {
                     let at = format!("{name}\t{level:?}\t{}\t{}", s.id, o.id);
                     // A row's foot, where it has none, left out (round
                     // R4 gave rows the field after the record was
-                    // written; only Sharing's Server has one).
-                    let row = format!("{o:?}").replace("foot: \"\", ", "");
+                    // written; only Sharing's Server has one), and its
+                    // note's cut, where at its end (round VF, the same).
+                    let row = format!("{o:?}").replace("foot: \"\", ", "").replace("note_cut: None, ", "");
                     let row = digest(&rounded(&row));
                     if o.also.is_some() {
                         out.push(format!("{at}\talso\t#{row}"));
@@ -415,7 +416,9 @@ fn prompt_lines(draws: &mut Drawings) -> Vec<String> {
                         out.push(format!(
                             "{at}\t{}\t#{}\t{c}",
                             r.id,
-                            digest(&rounded(&format!("{r:?}").replace("foot: \"\", ", "")))
+                            digest(&rounded(
+                                &format!("{r:?}").replace("foot: \"\", ", "").replace("note_cut: None, ", "")
+                            ))
                         ));
                     }
                 }
