@@ -218,8 +218,8 @@ fn the_hints_line_says_how_the_family_was_known() {
         hints("Generic USB Joystick"),
     ];
     let want = [
-        String::from(m::pad_details_hints_ids(UiText::data("Xbox"))),
-        String::from(m::pad_details_hints_name(UiText::data("PlayStation"))),
+        String::from(m::pad_details_hints_ids(UiText::data(Family::Xbox.label()))),
+        String::from(m::pad_details_hints_name(UiText::data(Family::PlayStation.label()))),
         String::from(m::pad_details_hints_unknown(UiText::data(String::from(m::pad_style_generic())))),
         String::from(m::pad_details_hints_unknown(UiText::data(String::from(m::pad_style_generic())))),
     ];
