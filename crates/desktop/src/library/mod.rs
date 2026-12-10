@@ -1225,6 +1225,48 @@ fn scan_all(
     ))
 }
 
+/// A scan as an import's records (round LG3, `ddi_ui::import_records`):
+/// its songs, the folders passed over and the songs' problems counted, a
+/// record a kind of what it found; folders not read and packs an earlier
+/// folder holds by their counts. Never a folder's, a file's or a song's
+/// name.
+pub(crate) fn said(songs: &[LibSong], report: &Report) {
+    use ddi_ui::import_records as records;
+    const FROM: &str = "library";
+    let problems = songs.iter().map(|s| s.warnings.len()).sum();
+    records::finished(&records::Finished {
+        from: FROM,
+        songs: songs.len(),
+        passed_over: report.failed.len() + report.duplicates.len() + report.missing.len(),
+        problems,
+        ms: report.ms,
+        ..Default::default()
+    });
+    records::kinds(FROM, "passed over", report.failed.iter().map(|(_, f)| f));
+    if !report.duplicates.is_empty() {
+        ddi_log::warn!(
+            target: "ddi::import",
+            from = FROM,
+            section = "passed over",
+            kind = "pack held by an earlier folder",
+            count = report.duplicates.len(),
+            "an import found"
+        );
+    }
+    if !report.missing.is_empty() {
+        ddi_log::warn!(
+            target: "ddi::import",
+            from = FROM,
+            section = "passed over",
+            kind = "folder not read",
+            count = report.missing.len(),
+            "an import found"
+        );
+    }
+    records::kinds(FROM, "with a problem", songs.iter().flat_map(|s| &s.warnings));
+    records::kinds(FROM, records::DETAIL, songs.iter().flat_map(|s| &s.notes));
+}
+
 /// Scans `folders` once, with no cache (tests, checks): the songs and
 /// the report.
 pub fn scan_folders(folders: &[PathBuf]) -> (Vec<LibSong>, Report) {
@@ -1434,6 +1476,7 @@ impl Library {
                     return;
                 };
                 report.ms = start.elapsed().as_secs_f64() * 1000.0;
+                said(&songs, &report);
                 crate::start_log::took(
                     &format!(
                         "library: {} songs scanned, {} parsed, {} from the cache",

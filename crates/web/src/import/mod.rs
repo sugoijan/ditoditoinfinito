@@ -79,6 +79,7 @@ pub(crate) fn watch(watcher: Option<Callback<()>>) {
 /// Shows an error in the import panel without importing (the system's
 /// words).
 pub(crate) fn report_error(e: String) {
+    ddi_ui::import_records::failed("files", &ddi_ui::said::other(&e));
     notify(|s| s.report = Some(ImportReport::failed(ImportFailure::System(e))));
 }
 
@@ -115,9 +116,13 @@ fn start_with(files: Vec<PickedFile>, origin: Option<Origin>) -> bool {
         s.running = Some(ImportStep::ReadingFiles);
         s.report = None;
     });
+    // What its records say it came from (round LG3).
+    let from = if origin.is_some() { "folder" } else { "files" };
+    let started = js_sys::Date::now();
     spawn_local(async move {
         let progress = Callback::from(|step: ImportStep| notify(|s| s.running = Some(step)));
         let report = run(files, progress, origin).await;
+        ddi_ui::import_records::report(from, &report, js_sys::Date::now() - started);
         notify(|s| {
             s.running = None;
             s.report = Some(report);

@@ -148,6 +148,22 @@ pub(super) enum Problem {
 }
 
 impl Problem {
+    /// Its kind in words a record carries: its variant, and the
+    /// importer's failure's code where it is one (a word of its own).
+    pub(super) fn kind(&self) -> String {
+        let name = ddi_ui::import_records::variant(self);
+        match self {
+            Problem::Importer(f) | Problem::Refresh(f)
+                if !f.code.is_empty()
+                    && f.code.len() <= 40
+                    && f.code.chars().all(|c| c.is_ascii_alphanumeric() || matches!(c, '_' | '-' | '.')) =>
+            {
+                format!("{name}: {}", f.code)
+            }
+            _ => name,
+        }
+    }
+
     pub(super) fn text(&self) -> UiText {
         match self {
             Problem::InvalidUrl => m::url_invalid(),
@@ -271,6 +287,41 @@ impl Report {
         report.details.extend(failure.map(Problem::Importer));
         report.details.extend(refresh.map(Problem::Refresh));
         report
+    }
+
+    /// As an import's records (round LG3, `ddi_ui::import_records`, from
+    /// `url`): what it came to, `ms` long, and what went wrong by kind,
+    /// never the address, a work's or a song's name, nor what the
+    /// importer or the system said.
+    pub(super) fn said(&self, ms: f64) {
+        use ddi_ui::import_records as records;
+        const FROM: &str = "url";
+        match &self.summary {
+            Summary::Installed(c) => records::finished(&records::Finished {
+                from: FROM,
+                songs: (c.added + c.replaced) as usize,
+                passed_over: c.skipped as usize,
+                ms,
+                ..Default::default()
+            }),
+            Summary::Unchanged => records::finished(&records::Finished {
+                from: FROM,
+                ms,
+                ..Default::default()
+            }),
+            Summary::Cancelled | Summary::CancelledEarly => {
+                ddi_log::info!(target: "ddi::import", from = FROM, "an import canceled")
+            }
+            Summary::Failed => records::failed(FROM, "failed"),
+            Summary::NeedsRecovery => records::failed(FROM, "needs recovery"),
+            Summary::NotRemembered(_) => ddi_log::warn!(
+                target: "ddi::import",
+                from = FROM,
+                kind = "the address's choice not saved",
+                "an import found"
+            ),
+        }
+        records::counted(FROM, "went wrong", self.details.iter().chain(&self.after).map(Problem::kind));
     }
 
     /// Nothing was imported.

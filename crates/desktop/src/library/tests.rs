@@ -856,3 +856,51 @@ fn the_previews_folder_keeps_its_bound_over_a_session() {
     assert!(first.music.is_file(), "the one in use stays");
     PREVIEWS.with(|d| *d.borrow_mut() = None);
 }
+
+/// Round LG3: a scan's records over a made-up pack whose every name is the
+/// marked word (the pack, its songs, their files, title and artist, a
+/// zip, a folder that is gone): its counts and kinds, never a name.
+#[test]
+fn a_scans_records_name_no_pack_song_or_file() {
+    let a = scratch("someone");
+    let b = scratch("someone-too");
+    let sm = SM
+        .replace("Song", "Someone's Song")
+        .replace("#ARTIST:Me", "#ARTIST:Someone")
+        .replace("song.ogg", "someone.ogg")
+        .replace("bn.png", "someone.png");
+    for root in [&a, &b] {
+        write(
+            root,
+            &[
+                ("Someone/Someone/someone.sm", sm.as_bytes()),
+                ("Someone/Someone/someone.ogg", b"m"),
+                // Music but no simfile, a simfile with no music.
+                ("Someone/Someone Else/someone.ogg", b"m"),
+                ("Someone/No Music/someone.sm", sm.as_bytes()),
+            ],
+        );
+    }
+    let gone = a.join("Someone's gone folder");
+    let cap = ddi_log::testing::capture("debug");
+    let (songs, report, _) = scan(&[a.clone(), b.clone(), gone], None, &[]);
+    said(&songs, &report);
+    let records = cap.take();
+    assert_eq!(records[0].message, "an import finished");
+    assert_eq!(records[0].field("songs").map(|v| v.to_string()).as_deref(), Some("1"));
+    let kinds: Vec<_> = records
+        .iter()
+        .filter_map(|r| r.field("kind").map(|k| (k.to_string(), r.field("count").unwrap().to_string())))
+        .collect();
+    assert!(kinds.contains(&("\"pack held by an earlier folder\"".into(), "1".into())), "{kinds:?}");
+    assert!(kinds.contains(&("\"folder not read\"".into(), "1".into())), "{kinds:?}");
+    assert!(kinds.iter().any(|(k, _)| k.contains("music")), "{kinds:?}");
+    for r in &records {
+        assert_eq!(r.target, "ddi::import");
+        let mut line = r.message.clone();
+        for (k, v) in &r.fields {
+            line.push_str(&format!(" {k}={v}"));
+        }
+        assert!(!line.to_lowercase().contains("someone"), "{line}");
+    }
+}

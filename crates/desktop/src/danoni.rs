@@ -109,6 +109,9 @@ struct Job {
     controls: mpsc::SyncSender<Request>,
     done: mpsc::Receiver<Finished>,
     thread: JoinHandle<()>,
+    /// A URL's import (its records), since when; not the catalog read
+    /// at the start.
+    url: Option<std::time::Instant>,
 }
 #[derive(Default)]
 pub struct Imports {
@@ -177,7 +180,9 @@ impl Imports {
                     && p.password().is_none()
             })
         {
-            self.report = Some(Report::failed(Problem::InvalidUrl));
+            let report = Report::failed(Problem::InvalidUrl);
+            report.said(0.0);
+            self.report = Some(report);
             return;
         }
         self.spawn(Some(self.url.clone()), wake);
@@ -233,6 +238,7 @@ impl Imports {
     }
     fn spawn(&mut self, url: Option<String>, wake: Arc<dyn Fn() + Send + Sync>) {
         self.report = None;
+        let asked = url.is_some().then(std::time::Instant::now);
         let cancel = Arc::new(AtomicBool::new(false));
         let progress = Arc::new(Mutex::new(Progress {
             work: None,
@@ -300,6 +306,7 @@ impl Imports {
                     controls,
                     done,
                     thread,
+                    url: asked,
                 })
             }
             Err(e) => self.report = Some(Report::failed(Problem::Start(SystemError::from(e)))),
@@ -331,6 +338,9 @@ impl Imports {
             ..Default::default()
         });
         let _ = job.thread.join();
+        if let (Some(asked), Some(report)) = (job.url, &result.report) {
+            report.said(asked.elapsed().as_secs_f64() * 1000.0);
+        }
         self.report = result.report;
         Some(News {
             restore: result.restore,
@@ -447,6 +457,7 @@ mod tests {
             thread: std::thread::spawn(move || {
                 let _ = done_tx.send(Finished::default());
             }),
+            url: None,
         });
         imports.origin_decision(41, true, false);
         assert!(received.try_recv().is_err());
@@ -461,6 +472,46 @@ mod tests {
         imports.shutdown();
         let job = imports.job.take().unwrap();
         job.thread.join().unwrap();
+    }
+    /// Round LG3: a URL's import as records, by kinds and counts, never
+    /// the address nor what the importer said.
+    #[test]
+    fn a_url_import_is_said_by_its_kinds() {
+        let cap = ddi_log::testing::capture("info");
+        let failure = |code: &str| ddi_importer_protocol::Failure {
+            code: code.into(),
+            message: "https://someone.invalid/someone's work".into(),
+        };
+        let mut report = Report::new(Summary::Installed(ddi_importer_protocol::Counts {
+            added: 2,
+            replaced: 1,
+            skipped: 1,
+        }));
+        report.after.push(Problem::Refresh(failure("catalog_unreadable")));
+        report.after.push(Problem::Diagnostics("someone".into()));
+        report.said(1500.0);
+        Report::failed(Problem::Importer(failure("someone's code"))).said(10.0);
+        let records = cap.take();
+        let said: Vec<_> = records
+            .iter()
+            .map(|r| {
+                let mut s = r.message.clone();
+                for (k, v) in &r.fields {
+                    s.push_str(&format!(" {k}={v}"));
+                }
+                s
+            })
+            .collect();
+        assert_eq!(
+            said,
+            [
+                "an import finished from=url songs=3 passed_over=1 problems=0 skins=0 announcers=0 removed=0 ms=1500",
+                "an import found from=url section=\"went wrong\" kind=\"refresh: catalog_unreadable\" count=1",
+                "an import found from=url section=\"went wrong\" kind=diagnostics count=1",
+                "an import failed from=url kind=failed",
+                "an import found from=url section=\"went wrong\" kind=importer count=1",
+            ]
+        );
     }
     #[test]
     fn malformed_url_does_not_launch_a_helper() {
@@ -499,6 +550,7 @@ mod tests {
             thread: std::thread::spawn(move || {
                 let _ = done_tx.send(Finished::default());
             }),
+            url: None,
         });
         ddi_l10n::set_language("en");
         let view = imports.changed_view().unwrap();
