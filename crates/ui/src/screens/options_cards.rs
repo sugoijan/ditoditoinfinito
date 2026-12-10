@@ -149,6 +149,19 @@ impl Art {
     }
 }
 
+/// The still `art` is, at `k` pixels a point, if it is one: what a card
+/// (and the home's tile) asks for, and what the plan ahead draws.
+fn still_of(art: Art, k: f32) -> Option<Still> {
+    match art {
+        Art::Still { still, natural, .. } => {
+            let mut s = *still;
+            s.size = chooser::px(natural, k);
+            Some(s)
+        }
+        _ => None,
+    }
+}
+
 /// The cards' pictures: each row's, made for the section shown; the stills
 /// asked for and those drawn.
 pub(super) struct Pictures {
@@ -724,29 +737,12 @@ impl OptionsScreen {
         let extras = || self.pics.home.iter().flat_map(|(_, arts)| arts.iter().skip(1));
         order.extend(extras().filter(|a| skin(a) == player));
         order.extend(extras().filter(|a| skin(a) != player));
-        order
-            .into_iter()
-            .filter_map(|art| match art {
-                Art::Still { still, natural, .. } => {
-                    let mut s = (**still).clone();
-                    s.size = chooser::px(*natural, k);
-                    Some(s)
-                }
-                _ => None,
-            })
-            .collect()
+        order.into_iter().filter_map(|art| still_of(art.clone(), k)).collect()
     }
 
     /// The still row `o`'s card shows at `k` pixels a point, if one.
     pub(super) fn card_still(&self, o: &OptionDef, k: f32) -> Option<Still> {
-        match self.art_of(o)? {
-            Art::Still { still, natural, .. } => {
-                let mut s = *still;
-                s.size = chooser::px(natural, k);
-                Some(s)
-            }
-            _ => None,
-        }
+        still_of(self.art_of(o)?, k)
     }
 
     /// The stills the section's cards show, asked of the shell (none while
@@ -782,12 +778,10 @@ impl OptionsScreen {
                 let Some(o) = self.options().get(i) else {
                     continue;
                 };
-                if let Some(Art::Still { still, natural, .. }) = self.pics.art.get(&o.id) {
-                    let mut s = (**still).clone();
-                    s.size = chooser::px(*natural, k);
-                    if !stills.iter().any(|x| x.source == s.source) {
-                        stills.push(s);
-                    }
+                if let Some(s) = self.pics.art.get(&o.id).and_then(|a| still_of(a.clone(), k))
+                    && !stills.iter().any(|x| x.source == s.source)
+                {
+                    stills.push(s);
                 }
             }
         }
