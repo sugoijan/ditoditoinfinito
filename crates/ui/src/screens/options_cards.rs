@@ -1350,15 +1350,15 @@ impl OptionsScreen {
             let y = (top + bottom).min(104.0) / 2.0;
             out.extend(self.lane_keys(&name, caps, [tx, y], w - tx - 10.0, zoom, cx));
         } else if !o.note.is_empty() {
-            // A second line of its note is a quiet word at its foot, as a
-            // choice's card has its note (round PN: Sharing's Server,
-            // Default or Custom under its address).
-            let (note, foot) = o.note.split_once('\n').unwrap_or((&o.note, ""));
-            let mut n = env.text(&format!("{name}.Note"), note, 12.0, 400, "Secondary");
+            // Its note whole, and its foot, where it has one, a quiet
+            // word at its foot, as a choice's card has its note (round PN:
+            // Sharing's Server, Default or Custom under its address; round
+            // R4: never a note's second line, which may be data).
+            let mut n = env.text(&format!("{name}.Note"), &o.note, 12.0, 400, "Secondary");
             look::ellipsized(&mut n, w - tx - 10.0);
             out.push(left(n, tx, 52.0));
-            if !foot.is_empty() {
-                let mut f = env.text(&format!("{name}.Foot"), foot, 11.0, 400, "Faint");
+            if !o.foot.is_empty() {
+                let mut f = env.text(&format!("{name}.Foot"), &o.foot, 11.0, 400, "Faint");
                 look::ellipsized(&mut f, w - tx - 10.0);
                 out.push(left(f, tx, h - 14.0));
             }

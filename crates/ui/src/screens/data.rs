@@ -1219,8 +1219,13 @@ pub struct OptionDef {
     pub label: String,
     pub kind: OptionKind,
     pub index: usize,
-    /// A note beside a stepper ("400 at this song").
+    /// A note beside a stepper ("400 at this song"), drawn whole.
     pub note: String,
+    /// A quiet word at its card's foot, under its note (round PN:
+    /// Sharing's Server, Default or Custom under its address; round R4: a
+    /// field of its own, never a note's second line); empty for almost
+    /// every row.
+    pub foot: String,
     /// What it does, in a sentence.
     pub description: String,
     /// A heading above it ("SCROLL").

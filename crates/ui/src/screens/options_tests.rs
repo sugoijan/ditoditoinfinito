@@ -838,6 +838,32 @@ fn the_play_history_is_reset_after_asking() {
     assert!(r.logged("remove History"));
 }
 
+/// Round R4 (F5, code review 4): a card's note was cut at its first
+/// newline, the rest drawn as a quiet word at its foot (meant for
+/// Sharing's Server alone, its address then Default or Custom); a note
+/// whose data has a newline lost its tail to the foot. Now a note is
+/// drawn whole, and the foot is a row's own (`OptionDef::foot`).
+#[test]
+fn a_cards_note_is_drawn_whole_and_its_foot_is_its_own() {
+    let mut r = rig([1280.0, 720.0], DESIGN);
+    r.model.borrow_mut().settings.sharing = true;
+    r.model.borrow_mut().world.share_url = "https://w/a\nb".into();
+    *r.feed.borrow_mut() = Some(r.model.borrow().data());
+    r.h.ui
+        .broadcast(crate::Message::new(super::options::OPTIONS_CHANGED));
+    r.h.run(0.1);
+    r.section("General");
+    r.row("share.server");
+    r.h.run(0.1);
+    let i = super::options_room::card_index(&r.env, "share.server");
+    let text = |r: &Rig, part: &str| match &r.h.actor(&format!("Option{i}.{part}")).kind {
+        ddi_actor::Kind::Text(t) => t.text().to_string(),
+        _ => panic!("{part} is text"),
+    };
+    assert!(text(&r, "Note").ends_with('b'), "{:?}", text(&r, "Note"));
+    assert_eq!(text(&r, "Foot"), "Default");
+}
+
 #[test]
 fn a_tap_on_the_rows_empty_space_presses_nothing() {
     let mut r = rig([1280.0, 720.0], DESIGN);
@@ -1361,9 +1387,11 @@ fn the_sharing_section_shows_only_with_the_switch_and_keeps_the_token() {
     assert_eq!(sharing[1].note, "a token first");
     // The server's address, and under it whether it is the game's own
     // (round PN).
-    assert_eq!(sharing[2].note, "https://w/share\nDefault");
+    assert_eq!(sharing[2].note, "https://w/share");
+    assert_eq!(sharing[2].foot, "Default");
     m.world.share_url_custom = true;
-    assert_eq!(shared(&m.data())[2].note, "https://w/share\nCustom");
+    assert_eq!(shared(&m.data())[2].note, "https://w/share");
+    assert_eq!(shared(&m.data())[2].foot, "Custom");
     m.world.share_url_custom = false;
     assert!(matches!(m.action("share.token", 0), Act::ShareToken));
     m.set_share_token("  secret  ");

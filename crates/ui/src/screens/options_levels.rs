@@ -643,6 +643,7 @@ pub(crate) mod tests {
                     kind: OptionKind::Choices(vec!["Off".into(), "On".into()]),
                     index: 0,
                     note: String::new(),
+                    foot: String::new(),
                     description: String::new(),
                     heading: None,
                     level: Advanced,

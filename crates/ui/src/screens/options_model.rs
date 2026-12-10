@@ -2895,24 +2895,24 @@ impl OptionsModel {
                 },
                 m::share_shares_description(),
             ),
-            actions(
-                "share.server",
-                m::share_server(),
-                [],
-                // The address, and on a line of its own the quiet word
-                // its card shows at its foot (round PN): the game's own,
-                // or one the player gave.
-                format!(
-                    "{}\n{}",
+            {
+                // The address, and the quiet word its card shows at its
+                // foot (round PN): the game's own, or one the player gave.
+                let mut r = actions(
+                    "share.server",
+                    m::share_server(),
+                    [],
                     UiText::data(&self.world.share_url),
-                    if self.world.share_url_custom {
-                        m::share_server_custom()
-                    } else {
-                        m::share_server_default()
-                    }
-                ),
-                m::share_server_description(),
-            ),
+                    m::share_server_description(),
+                );
+                r.foot = if self.world.share_url_custom {
+                    m::share_server_custom()
+                } else {
+                    m::share_server_default()
+                }
+                .into();
+                r
+            },
             actions(
                 "share.about",
                 m::share_about(),
@@ -4200,6 +4200,7 @@ pub(super) fn row(
         kind,
         index,
         note: String::new(),
+        foot: String::new(),
         description: description.into(),
         heading: None,
         // In doubt, Advanced (a test holds every row to the table).
