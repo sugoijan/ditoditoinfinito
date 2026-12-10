@@ -38,7 +38,8 @@ pub struct Said<'a> {
 
 /// Drawing ahead as a shell follows it: open last frame, the screens'
 /// answer then, the switch (read as the screens' answer changes), what
-/// the list was made from and the screen it was last looked at for.
+/// the list was made from, the screen it was last looked at for and the
+/// list being made.
 #[derive(Default)]
 pub struct AheadFollow {
     open: bool,
@@ -51,6 +52,9 @@ pub struct AheadFollow {
     viewport: Option<[f32; 4]>,
     /// The shell's gates last frame, memory's rule applied.
     gates: bool,
+    /// The list being made, a part a frame open (round S6A: the whole in
+    /// one frame took 40 to 70 ms optimized), until it is all there.
+    planner: Option<ahead::Planner>,
 }
 
 impl AheadFollow {
@@ -63,7 +67,9 @@ impl AheadFollow {
     /// the experimental switch on. Its list made from the options' model
     /// (`model`, over the settings and the skins the list may draw with)
     /// as it opens where what it is made from changed ([`Self::key_for`]),
-    /// where there is an `env`. The UI told whether to wake an idle shell
+    /// where there is an `env`: its first part that frame, each next part
+    /// a frame of its own while open (the stills told until it is all
+    /// there, [`Stills::extend_ahead`]). The UI told whether to wake an idle shell
     /// when its second has passed.
     pub fn follow<L: SkinLoad>(
         &mut self,
@@ -87,6 +93,7 @@ impl AheadFollow {
         stills.set_play(play);
         let vp = ui.viewport();
         let viewport = Some([vp.screen.width, vp.screen.height, vp.scale, vp.ratio]);
+        let mut begun = false;
         if open && (!self.open || self.viewport != viewport) {
             self.viewport = viewport;
             let settings = Settings::cached();
@@ -96,13 +103,28 @@ impl AheadFollow {
                 && self.key != Some(key)
             {
                 let model = model(settings, skins.as_deref());
-                let plan = ahead::plan(env, &model, ui.viewport(), said.small);
-                let list: Vec<_> = plan.into_iter().map(|p| p.still).collect();
-                stills.set_ahead(&list);
+                let mut planner = ahead::Planner::new(env, &model, ui.viewport(), said.small);
+                let first = planner.step().unwrap_or_default();
+                stills.begin_ahead(&list_of(first), planner.done());
+                self.planner = (!planner.done()).then_some(planner);
                 self.key = Some(key);
+                begun = true;
+            }
+        }
+        // The list's next part, a part a frame open (not the frame that
+        // began it).
+        if open
+            && !begun
+            && let Some(planner) = &mut self.planner
+        {
+            let part = planner.step().unwrap_or_default();
+            stills.extend_ahead(&list_of(part), planner.done());
+            if planner.done() {
+                self.planner = None;
             }
         }
         if off && self.key.take().is_some() {
+            self.planner = None;
             stills.set_ahead(&[]);
         }
         stills.set_ahead_open(open);
@@ -124,6 +146,11 @@ impl AheadFollow {
         ahead::key(settings, viewport, skins) ^ ahead_inputs(system)
     }
 
+    /// Whether a list is being made, a part a frame.
+    pub fn planning(&self) -> bool {
+        self.planner.is_some()
+    }
+
     /// Whether drawing ahead was open last frame.
     pub fn open(&self) -> bool {
         self.open
@@ -134,4 +161,9 @@ impl AheadFollow {
     pub fn said(&self) -> [bool; 3] {
         [self.gates, self.screens, self.off.unwrap_or(false)]
     }
+}
+
+/// The stills of a part of the list, in order.
+fn list_of(part: Vec<ahead::Planned>) -> Vec<ddi_ui::screens::chooser::Still> {
+    part.into_iter().map(|p| p.still).collect()
 }

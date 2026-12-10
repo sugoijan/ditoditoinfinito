@@ -135,7 +135,7 @@ fn what_the_list_takes() {
         };
         for (name, vp) in viewports(&env) {
             stored(&settings);
-            let (mut plans, mut keys, mut jobs, mut loads) = (vec![], vec![], vec![], vec![]);
+            let (mut plans, mut keys, mut jobs, mut loads, mut parts) = (vec![], vec![], vec![], vec![], vec![]);
             let mut n = 0;
             for _ in 0..15 {
                 let t = Instant::now();
@@ -154,7 +154,21 @@ fn what_the_list_takes() {
                 }
                 jobs.push(t.elapsed().as_secs_f64() * 1e3);
                 n = plan.len();
+                // A part a frame: what each part takes.
+                let t = Instant::now();
+                let mut planner = ahead::Planner::new(&env, &m, &vp, false);
+                let mut at = t.elapsed().as_secs_f64() * 1e3;
+                let mut each = Vec::new();
+                while let Some(part) = planner.step() {
+                    let now = t.elapsed().as_secs_f64() * 1e3;
+                    each.push((now - at, part.len()));
+                    at = now;
+                }
+                parts.push((t.elapsed().as_secs_f64() * 1e3, each));
             }
+            let (_, first) = &parts[parts.len() / 2];
+            let made = parts.iter().map(|(_, e)| e[0].0).fold(0.0, f64::max);
+            println!("  parts (ms, stills): {first:.2?}; the planner's own start at most {made:.2} ms");
             println!(
                 "{level:?} {name}: {n} stills; plan {:.2} ms, key {:.3} ms, settings read {:.3} ms, jobs {:.2} ms",
                 median(plans),
@@ -213,7 +227,8 @@ fn what_no_still_reads_leaves_the_list_and_its_key_alone() {
         display_profiles: vec![profile("display:a", 1.0)],
         ..Settings::default()
     };
-    let variants: Vec<(&str, Box<dyn Fn(&mut Settings)>)> = vec![
+    type Change = Box<dyn Fn(&mut Settings)>;
+    let variants: Vec<(&str, Change)> = vec![
         ("volume", Box::new(|s| s.volume = 0.25)),
         ("announcer_volume", Box::new(|s| s.announcer_volume = 0.5)),
         ("twitch_used", Box::new(|s| {

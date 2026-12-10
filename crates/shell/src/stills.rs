@@ -570,6 +570,14 @@ impl<T: Clone + Weighs> Queue<T> {
         self.ahead_passed.clear();
     }
 
+    /// `jobs` put after the stills to draw ahead.
+    fn extend_ahead(&mut self, jobs: Vec<Job>) {
+        self.ahead.extend(jobs.into_iter().map(|mut j| {
+            j.ahead = true;
+            j
+        }));
+    }
+
     /// Stills left to draw ahead.
     pub fn ahead_left(&self) -> usize {
         if self.ahead_full {
@@ -1474,6 +1482,9 @@ pub struct Stills<L: SkinLoad> {
     /// ahead, no screen's still since (round PA3,
     /// [`Stills::let_go_once_listed`]).
     ahead_skin: bool,
+    /// The list drawn ahead is all there (round S6A: a shell's frame
+    /// makes a part of it, [`Stills::extend_ahead`]).
+    ahead_complete: bool,
     /// Where the shell's music and picture come from
     /// ([`Stills::set_sources`]), and whether each is waited for.
     sources: Option<Sources>,
@@ -1659,6 +1670,7 @@ impl<L: SkinLoad> Default for Stills<L> {
             still_step: true,
             still_took: None,
             ahead_skin: false,
+            ahead_complete: true,
             sources: None,
             music_wanted: false,
             picture_wanted: false,
@@ -1907,7 +1919,24 @@ impl<L: SkinLoad> Stills<L> {
     /// for them, drawn one at a time while the shell says they may be
     /// ([`Stills::set_ahead_open`]). The list before replaced.
     pub fn set_ahead(&mut self, stills: &[ddi_ui::screens::chooser::Still]) {
+        self.begin_ahead(stills, true);
+    }
+
+    /// [`Stills::set_ahead`] with the list's first part, the rest to come
+    /// ([`Stills::extend_ahead`]) unless `complete`.
+    pub fn begin_ahead(&mut self, stills: &[ddi_ui::screens::chooser::Still], complete: bool) {
         self.queue.set_ahead(stills.iter().map(job_of).collect());
+        self.ahead_complete = complete;
+        self.keep_asked_hands();
+    }
+
+    /// The list drawn ahead's next part put after what it has (its place
+    /// on it, what was drawn and passed over kept), the list all there
+    /// where `complete`. Until it is, drawing ahead wants frames (for the
+    /// next part) and keeps the skin it readied.
+    pub fn extend_ahead(&mut self, stills: &[ddi_ui::screens::chooser::Still], complete: bool) {
+        self.queue.extend_ahead(stills.iter().map(job_of).collect());
+        self.ahead_complete = complete;
         self.keep_asked_hands();
     }
 
@@ -1964,7 +1993,7 @@ impl<L: SkinLoad> Stills<L> {
     /// (a setting, the language, the level, a skin replaced) reads the
     /// skin it needs again.
     fn let_go_once_listed(&mut self) {
-        if !self.ahead_skin {
+        if !self.ahead_skin || !self.ahead_complete {
             return;
         }
         let listed = !self.queue.ahead_any() && !self.queue.jobs.iter().any(|j| j.ahead);
@@ -2030,10 +2059,10 @@ impl<L: SkinLoad> Stills<L> {
         }
     }
 
-    /// Whether drawing ahead wants frames now: open, with stills left
-    /// (shut, or done, it asks for none).
+    /// Whether drawing ahead wants frames now: open, with stills left or
+    /// its list not all there (shut, or done, it asks for none).
     pub fn ahead_wants_frames(&self) -> bool {
-        self.ahead_open && self.queue.ahead_any()
+        self.ahead_open && (!self.ahead_complete || self.queue.ahead_any())
     }
 
     /// The next still to draw ahead taken where the frame's share has
@@ -4044,6 +4073,32 @@ mod tests {
         let w = pictures("card-still", 1, 0);
         let want = job_of(&w.stills[0]).want;
         (w, want)
+    }
+
+    /// Round S6A: a list made a part a frame is not done before its last
+    /// part, however far drawing ahead got: its skin kept, frames wanted
+    /// for the next part; a part put after the others keeps the place on
+    /// the list.
+    #[test]
+    fn a_list_made_in_parts_is_done_with_its_last() {
+        let (_, want) = still_want();
+        let mut s = listed_with(want);
+        s.begin_ahead(&[], false);
+        s.set_ahead_open(true);
+        assert_eq!(s.ahead_left(), 0);
+        assert!(s.ahead_wants_frames(), "frames for the next part");
+        s.let_go_once_listed();
+        assert!(s.skin_kept(), "kept until the list is all there");
+        s.extend_ahead(&pictures("chooser-still/row", 2, 0).stills, false);
+        assert_eq!(s.ahead_left(), 2);
+        s.extend_ahead(&pictures("chooser-still/more", 1, 0).stills, true);
+        assert_eq!(s.ahead_left(), 3);
+        let order: Vec<&str> = s.queue.ahead.iter().map(|j| j.source.as_str()).collect();
+        assert!(order[2].starts_with("chooser-still/more"), "{order:?}");
+        s.queue.ahead.clear();
+        assert!(!s.ahead_wants_frames());
+        s.let_go_once_listed();
+        assert!(!s.skin_kept(), "let go once the last part is drawn");
     }
 
     /// Round PA3: once the list drawn ahead is done, the stills' preview

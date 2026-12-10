@@ -121,38 +121,142 @@ pub fn key(settings: &Settings, viewport: &Viewport, skins: Option<&[(String, St
 
 /// The stills Settings would ask for over `model` on a screen of
 /// `viewport`, in the order they are wanted; `small` (memory is tight)
-/// the home's and the section last visited's alone.
+/// the home's and the section last visited's alone: a [`Planner`]'s
+/// parts, all of them.
 pub fn plan(env: &Env, model: &Rc<RefCell<OptionsModel>>, viewport: &Viewport, small: bool) -> Vec<Planned> {
-    let data = model.borrow().data();
-    // The screen's rows and pictures, the home's art alone made (the
-    // cards' come from `card_still`, row by row), nothing laid out.
-    let mut screen = OptionsScreen::new(env.clone(), data, None);
-    screen.pictures = Some(super::super::options_shell::pictures(model.clone()));
-    screen.make_home_art();
-    let (size, zoom, compact) = super::super::compact_fit(env, viewport.screen);
-    let k = zoom * viewport.scale;
-    let area = OptionsScreen::chooser_area_on(env, size, zoom, compact);
-    let opens = |o: &OptionDef| -> Vec<Still> {
-        if !screen.data.choosers.contains(&o.id) {
+    let mut planner = Planner::new(env, model, viewport, small);
+    let mut out = Vec::new();
+    while let Some(part) = planner.step() {
+        out.extend(part);
+    }
+    out
+}
+
+/// [`plan`] made a part at a time (round S6A: a shell's frame makes one,
+/// the list too long to make in one): the home's, the section last
+/// visited's cards and its focused chooser first, then the rest of that
+/// section's choosers, then the other sections' Basic rows', then their
+/// Advanced rows'.
+pub struct Planner {
+    env: Env,
+    model: Rc<RefCell<OptionsModel>>,
+    /// The screen's rows and pictures, the home's art alone made (the
+    /// cards' come from `card_still`, row by row), nothing laid out.
+    screen: OptionsScreen,
+    /// Pixels a point, the device's scale and where a chooser goes.
+    k: f32,
+    scale: f32,
+    area: super::super::chooser::Area,
+    /// The section last visited, by its place.
+    last: usize,
+    small: bool,
+    /// Each source once, the first time it comes.
+    seen: HashSet<String>,
+    /// The parts made.
+    made: usize,
+}
+
+impl Planner {
+    pub fn new(env: &Env, model: &Rc<RefCell<OptionsModel>>, viewport: &Viewport, small: bool) -> Planner {
+        let data = model.borrow().data();
+        let mut screen = OptionsScreen::new(env.clone(), data, None);
+        screen.pictures = Some(super::super::options_shell::pictures(model.clone()));
+        screen.make_home_art();
+        let (size, zoom, compact) = super::super::compact_fit(env, viewport.screen);
+        let last = super::last_section()
+            .and_then(|id| screen.data.sections.iter().position(|s| s.id == id))
+            .unwrap_or(0);
+        Planner {
+            env: env.clone(),
+            model: model.clone(),
+            k: zoom * viewport.scale,
+            scale: viewport.scale,
+            area: OptionsScreen::chooser_area_on(env, size, zoom, compact),
+            screen,
+            last,
+            small,
+            seen: HashSet::new(),
+            made: 0,
+        }
+    }
+
+    /// Whether every part is made.
+    pub fn done(&self) -> bool {
+        self.made >= if self.small { 2 } else { 4 }
+    }
+
+    /// The next part of the list, in order; `None` once every part is
+    /// made.
+    pub fn step(&mut self) -> Option<Vec<Planned>> {
+        if self.done() {
+            return None;
+        }
+        let mut out = Vec::new();
+        let screen = &self.screen;
+        let section = screen.data.sections.get(self.last);
+        let choosers = |o: &&OptionDef| screen.data.choosers.contains(&o.id);
+        match self.made {
+            0 => {
+                let home = screen.home_stills(self.k);
+                self.push(Tier::Home, home, &mut out);
+                if let Some(section) = self.screen.data.sections.get(self.last) {
+                    let cards: Vec<Still> = section.options.iter().filter_map(|o| self.screen.card_still(o, self.k)).collect();
+                    let first = section.options.iter().find(|o| self.screen.data.choosers.contains(&o.id));
+                    let focused = first.map(|o| self.opens(o));
+                    self.push(Tier::Section, cards, &mut out);
+                    if let Some(focused) = focused {
+                        self.push(Tier::Focused, focused, &mut out);
+                    }
+                }
+            }
+            1 => {
+                let rest: Vec<Still> = section
+                    .map(|section| section.options.iter().filter(choosers).skip(1).flat_map(|o| self.opens(o)).collect())
+                    .unwrap_or_default();
+                if section.is_some() {
+                    self.push(Tier::Rest, rest, &mut out);
+                }
+            }
+            n => {
+                let (tier, level) = if n == 2 { (Tier::Others, Level::Basic) } else { (Tier::Advanced, Level::Advanced) };
+                let mut stills = Vec::new();
+                for (i, section) in screen.data.sections.iter().enumerate() {
+                    if i == self.last {
+                        continue;
+                    }
+                    let rows: Vec<&OptionDef> = section.options.iter().filter(|o| o.level == level).collect();
+                    stills.extend(rows.iter().filter_map(|o| screen.card_still(o, self.k)));
+                    stills.extend(rows.iter().flat_map(|o| self.opens(o)));
+                }
+                self.push(tier, stills, &mut out);
+            }
+        }
+        self.made += 1;
+        Some(out)
+    }
+
+    /// The stills row `o`'s chooser or dial asks for, where it opens one.
+    fn opens(&self, o: &OptionDef) -> Vec<Still> {
+        if !self.screen.data.choosers.contains(&o.id) {
             return Vec::new();
         }
-        let entry = options_choosers::entry(&model.borrow(), &o.id);
+        let entry = options_choosers::entry(&self.model.borrow(), &o.id);
+        let (env, area, scale) = (&self.env, self.area, self.scale);
         match entry {
-            Some(Entry::Tiles(spec)) => ChooserDialog::planned(env, spec, area, viewport.scale),
-            Some(Entry::Dial(spec)) => DialDialog::planned(env, spec, area, viewport.scale).into_iter().collect(),
+            Some(Entry::Tiles(spec)) => ChooserDialog::planned(env, spec, area, scale),
+            Some(Entry::Dial(spec)) => DialDialog::planned(env, spec, area, scale).into_iter().collect(),
             None => Vec::new(),
         }
-    };
-    let mut out: Vec<Planned> = Vec::new();
-    // Each source once, the first time it comes.
-    let mut seen: HashSet<String> = HashSet::new();
-    let mut push = |tier: Tier, stills: Vec<Still>, out: &mut Vec<Planned>| {
-        // One skin's together, in the order each skin first comes (a
-        // stable sort by that order).
+    }
+
+    /// `stills` as `tier`'s, put after `out`: each source not seen before,
+    /// one skin's together in the order each skin first comes (a stable
+    /// sort by that order).
+    fn push(&mut self, tier: Tier, stills: Vec<Still>, out: &mut Vec<Planned>) {
         let mut skins: Vec<(Option<String>, String)> = Vec::new();
         let mut group: Vec<(usize, Planned)> = Vec::new();
         for still in stills {
-            if !seen.insert(still.source.clone()) {
+            if !self.seen.insert(still.source.clone()) {
                 continue;
             }
             let skin = (still.settings.noteskin.clone(), still.settings.style.clone());
@@ -167,36 +271,5 @@ pub fn plan(env: &Env, model: &Rc<RefCell<OptionsModel>>, viewport: &Viewport, s
         }
         group.sort_by_key(|(i, _)| *i);
         out.extend(group.into_iter().map(|(_, p)| p));
-    };
-    push(Tier::Home, screen.home_stills(k), &mut out);
-    let sections = &screen.data.sections;
-    let last = super::last_section()
-        .and_then(|id| sections.iter().position(|s| s.id == id))
-        .unwrap_or(0);
-    if let Some(section) = sections.get(last) {
-        let cards: Vec<Still> = section.options.iter().filter_map(|o| screen.card_still(o, k)).collect();
-        push(Tier::Section, cards, &mut out);
-        let mut rows = section.options.iter().filter(|o| screen.data.choosers.contains(&o.id));
-        if let Some(first) = rows.next() {
-            push(Tier::Focused, opens(first), &mut out);
-        }
-        let rest: Vec<Still> = rows.flat_map(&opens).collect();
-        push(Tier::Rest, rest, &mut out);
     }
-    if !small {
-        let levels: &[(Tier, Level)] = &[(Tier::Others, Level::Basic), (Tier::Advanced, Level::Advanced)];
-        for &(tier, level) in levels {
-            let mut stills = Vec::new();
-            for (i, section) in sections.iter().enumerate() {
-                if i == last {
-                    continue;
-                }
-                let rows: Vec<&OptionDef> = section.options.iter().filter(|o| o.level == level).collect();
-                stills.extend(rows.iter().filter_map(|o| screen.card_still(o, k)));
-                stills.extend(rows.iter().flat_map(|o| opens(o)));
-            }
-            push(tier, stills, &mut out);
-        }
-    }
-    out
 }
