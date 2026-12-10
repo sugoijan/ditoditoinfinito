@@ -1457,7 +1457,7 @@ mod tests {
     /// cleanup round S5D; and for Dancing hand in Battle's two a stage,
     /// round DP; and for the backdrop's brightness 0.8 where it was 0.6,
     /// one sky floor for every scene, round PN; and for the settings'
-    /// `stills_ahead_off: false`, round PL, the text otherwise byte for
-    /// byte the same).
-    const PIN: u64 = 17164225220907442676;
+    /// `stills_ahead_off: false`, round PL, and `log_json: false`, round
+    /// LG3, the text otherwise byte for byte the same).
+    const PIN: u64 = 14451221069094473647;
 }

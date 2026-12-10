@@ -388,7 +388,8 @@ Rust and the browser are implementation details, not advertised features.
   records), the file
   (`file.rs`, desktop's: a thread of its own fed by a bounded channel, a
   full one dropping and counting, one file a run in parts of 4 MiB, the
-  five newest kept, a real folder and new files, never a link), and the
+  five newest kept, a real folder and new files, never a link; as JSON
+  lines where the shell asks, `json.rs`, round LG3), and the
   tests' capture (`testing::capture`, a thread's records on a fake
   clock); the ring and the file keeping the game's folders and the home
   folder by their names (`redact.rs`, the places the shell sets). A
@@ -1989,7 +1990,9 @@ Rust and the browser are implementation details, not advertised features.
   the cache folder's `logs/` (`paths::logs_dir`; never counted or removed
   by the cache's cap, `cache::plan::LOGS`) for the player's own window run
   alone, holding the folder's lock, not `--seconds`, with the
-  experimental settings' "Write a log file" on (`logging::file_wanted`);
+  experimental settings' "Write a log file" on (`logging::file_wanted`),
+  as JSON lines in `.jsonl` files where "Log file as JSON lines" is on
+  or `DDI_LOG_FORMAT=json` (round LG3, `ddi_log::json`);
   a path in a record relative to the game's folders (`logging::relative`).
   Settings in
   `storage.json` in the config folder; `DDI_HOME` moves the config, data

@@ -119,6 +119,8 @@ pub enum Switch {
     Sharing,
     /// Desktop's log file ([`Settings::log_file_off`], stored inverted).
     LogFile,
+    /// Desktop's log file as JSON lines ([`Settings::log_json`]).
+    LogJson,
     /// Settings' pictures drawn ahead ([`Settings::stills_ahead_off`],
     /// stored inverted; round PL).
     StillsAhead,
@@ -132,6 +134,7 @@ pub fn switch(key: &str) -> Option<Switch> {
         "rooms.watch_link" => Switch::WatchLink,
         "share.uploader" => Switch::Sharing,
         "log.file" => Switch::LogFile,
+        "log.json" => Switch::LogJson,
         "stills.ahead" => Switch::StillsAhead,
         _ => return None,
     })
@@ -149,6 +152,7 @@ impl Switch {
             Switch::WatchLink => s.multiplayer_watch_link,
             Switch::Sharing => s.sharing,
             Switch::LogFile => !s.log_file_off,
+            Switch::LogJson => s.log_json,
             Switch::StillsAhead => !s.stills_ahead_off,
         }
     }
@@ -157,7 +161,7 @@ impl Switch {
     /// ([`settings::given`]; none gives the log file).
     pub fn given(self) -> Option<bool> {
         match self {
-            Switch::LogFile | Switch::StillsAhead => None,
+            Switch::LogFile | Switch::LogJson | Switch::StillsAhead => None,
             w => settings::given(w),
         }
     }
@@ -175,9 +179,10 @@ impl Switch {
             Switch::WatchLink => s.multiplayer_watch_link = on,
             Switch::Sharing => s.sharing = on,
             Switch::LogFile => s.log_file_off = !on,
+            Switch::LogJson => s.log_json = on,
             Switch::StillsAhead => s.stills_ahead_off = !on,
         }
-        if !matches!(self, Switch::LogFile | Switch::StillsAhead) {
+        if !matches!(self, Switch::LogFile | Switch::LogJson | Switch::StillsAhead) {
             settings::forget_given(self);
         }
     }

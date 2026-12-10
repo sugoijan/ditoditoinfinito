@@ -114,6 +114,18 @@ actions = [
 ]
 
 [[entry]]
+key = "log.json"
+group = "LOGGING"
+name = "Log file as JSON lines"
+line = "The log file written as one JSON object a line (its time, level, target, message and fields), for a program to read, in a file ending .jsonl, rather than lines for a person. The same records, the same folder, the same five files kept. DDI_LOG_FORMAT=json gives it for one run."
+kind = "switch"
+default = false
+platforms = ["desktop"]
+desktop = ""
+web = ""
+play = false
+
+[[entry]]
 key = "stills.ahead"
 group = "SETTINGS"
 name = "Ready Settings' pictures ahead"

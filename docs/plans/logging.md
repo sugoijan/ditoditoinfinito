@@ -91,8 +91,11 @@ at most), the oldest first by their run's second, then by when each run
 was made; only names of exactly that shape are ours, nothing else in the
 folder touched. The folder must be a real folder (never a link) and each
 file is made new (never one there before, never through a link). A
-line's control characters are escaped (`\n`, `\u{1b}`): no record
-writes a line of its own. Its first lines: the app's version, the system
+line's control characters are escaped (`\n`, `\u{1b}`), and since round
+LG3 the characters that turn a line's direction or break it where a
+reader does (U+202A to U+202E, U+2066 to U+2069, the marks U+200E,
+U+200F and U+061C, U+2028 and U+2029; `record::hidden`): no record
+writes a line of its own, nor shows its words in another order. Its first lines: the app's version, the system
 and architecture, the build's profile.
 
 Where: `paths::logs_dir()`, the cache folder's `logs/`. The cache's cap
@@ -106,6 +109,22 @@ lock (`instance::held`: a run that could not take it writes none), not a
 `--seconds` run, and with the experimental settings' "Write a log file"
 on (the default). A test, an example or a tool never writes one (they are
 never the player's run); a utility run never holds the lock.
+
+As JSON lines (round LG3): the experimental settings' "Log file as JSON
+lines" (`log.json`, Off by default, `Settings::log_json`) or
+`DDI_LOG_FORMAT=json` for one run writes each record as one JSON object
+on a line (`ddi_log::json`: `time` in seconds since the run's start,
+`level` in lower case, `target`, `spans` where any, `message`, `fields`
+an object of numbers, yes or no and texts, a span's `took_ms`, `thread`
+where named), the header `{"header":"…"}` and the writer's own lines
+`{"note":"…"}`, in files ending `.jsonl` (`ddi-…-<process>.001.jsonl`),
+counted with the plain ones among the five kept. The same records
+redacted the same way, the same thread, queue, parts and rotation;
+switching the form closes the file and opens a new one in the other. A
+small writer of ours (`serde_json` is in desktop's tree, by the game's
+settings and the room's protocol, never in `ddi-log`'s): every string
+escaped as JSON says, the hidden characters above as `\u` escapes, a
+number that is not finite as a text.
 
 ### Desktop (`crates/desktop/src/logging.rs`)
 
@@ -174,7 +193,9 @@ Two entries in `experimental.toml`'s new group LOGGING: `log.level`
 shells; the web's action "Copy the last lines", the ring's text on the
 clipboard in the press) and `log.file` (desktop's "Write a log file", On
 by default, stored as `Settings::log_file_off`; its action "Open the log
-folder"); `Settings::log_level`. The screen shows the run's own switch
+folder"); `Settings::log_level`; since round LG3 `log.json` (desktop's
+"Log file as JSON lines", Off by default, `Settings::log_json`). The
+screen shows the run's own switch
 where it goes over the level (`DDI_LOG=…`, `log=…`) and the file written
 now (`cache:logs/…`). The words are English data, as the screen's others.
 
@@ -331,6 +352,94 @@ that would not play (a play), images decoded with the browser's default
 colors (a page). Chatter is `debug` (an MP3's decode aligned, as for every sound of an announcer; a movie's probe, the choosers'
 music analyzed, a ghost not found, the music not decoded ahead).
 
+### Rooms, imports and what the review found (round LG3, 2026-12-10)
+
+**Plugins' folders.** A folder in `plugins/` that is no plugin is said
+as "a folder" (`ddi::sources`, "a folder in plugins/ is no plugin",
+`problem` its kind alone): the maintainer's decision of 2026-12-10; an
+installed plugin keeps its manifest's id. A plugin's refusal, failure
+and stop are said by their kind and code (`sources::said`), never the
+text the plugin wrote.
+
+**A room** (`ddi::room`, `ddi_ui::state::room::records`), the same for
+both shells and the bots (the room's client writes them):
+
+| Record | Level | Fields |
+|---|---|---|
+| the room's link (a change of `LinkState`), the room's link ended | info | `state`, `from`, `close` (a socket's code), `how` |
+| a ticket asked, a ticket had, a ticket refused | info | `audience`, `problem` (its kind) |
+| the server asks for a newer game, the server is behind this game | warn | `status` |
+| a command was refused | info | `refusal` (the rejection's kind), `why` |
+| the match started | info | `players`, `cpus`, `stages` |
+| a stage's song chosen, a stage's song | info | `stage`, `status` (its content's) |
+| the stage loaded, the stage did not load, the stage's song tried again | info, warn, info | `stage`, `problem` |
+| ready, entered the stage late | info | `stage`, `ready` |
+| the start committed | info | `stage`, `players`, `sat_out`, `playing`, `why_not`, `lead_ms` (where the room's clock is known), `song_zero_ms` |
+| the start canceled, the run reported, the stage's song ended, the stage confirmed | info | `stage`, `run` (its kind), `starters` |
+| out for the match, the match interrupted (warn), the match closed, the pick changed hands, the room closed, removed from the room | info | `reason`, `ending` (kinds), `mine` |
+| the stage forfeited, the stage's prompt left | info | `stage` |
+| an upload's grant asked again, an upload started, an upload done | info | `upload` (stage, entry or spotlight), `n` |
+| an upload's grant refused, an upload failed | warn | `upload`, `n`, `problem` |
+| a song ahead: started, done, not done | debug | `entry` (the list's number), `listing`, `bytes`, `ms`, `problem` |
+| the audience seat | info | `state`, `why`, `attempt`, `wait_ms` |
+
+Never a person's name, login or id, a member's id, chat, an invite, a
+room's or a share's id, a ticket, a grant, a session, a song's title,
+file or key, nor an address's path beyond `said::api_path`. Nothing per
+frame: a link's state where it changed, the room's events as they come.
+Both shells' records of a stage's load say the song by `said::song` and
+its failure by `said::load_failure`, a refusal by `refusal_words`.
+
+**An import** (`ddi::import`, `ddi_ui::import_records`), written where
+the report is received: the web's import of files or a folder
+(`from=files|folder`), desktop's library scan (`from=library`) and its
+URL import (`from=url`):
+
+| Record | Level | Fields |
+|---|---|---|
+| an import finished | info | `from`, `songs`, `passed_over`, `problems`, `skins`, `announcers`, `removed`, `ms` |
+| an import found | warn | `from`, `section` (passed over, with a problem, went wrong), `kind` (a finding's kind in words), `count` |
+| an import found (the report's notes, `section="a detail"`) | debug | the same |
+| an import failed | warn | `from`, `kind` |
+| an import canceled | info | `from` |
+
+A finding is said by its kind alone (`no music`, `refresh:
+catalog_unreadable`: an importer's code where it is a plain word), one
+record a kind with its count; never a pack's, song's or file's name.
+
+**What the review of the logging found** (the code review of
+2026-12-10, its findings checked against this tree and fixed):
+
+- A shared or room song's library id held its share's id
+  (`shared:<share>:<n>`): every record says a song through
+  `ddi_ui::said::song`, which keeps `shared:<n>`; a fetched song's
+  `src:<16 hex>:<n>` is kept (a hash of a source's and an item's ids,
+  which opens nothing).
+- A share's failure named the title, file and folder it failed on:
+  `said::share_error` says its doing and the error's name
+  (`said::other`: the words before the first colon where they are a
+  plain phrase, else "failed"), and an answer that did not read without
+  serde's quote of it. The screen's words are unchanged.
+- The web's IndexedDB read named its key: it says its store.
+- Desktop named files and folders the web named none of (a room's
+  song, the editor, a new song, its store's folders, a room's and a
+  share's id): said as the web says them, a store's folder `cache:rooms/…`.
+- `said::js_error` let out what followed an unbalanced `)`: a
+  `JsValue("…")` ends at its closing quote, any other at the text's end.
+- A failing script sound was said each frame on desktop: once a play,
+  with a count, as the web.
+- An imported announcer in a folder named `bundled:…` passed for ours:
+  its key's prefix is made `bundled_`.
+- `skin_text` rewrote a skin's name only before a `/`: also at the end
+  and before other characters.
+- Direction controls in a record: escaped (above).
+
+Left as they are, and noted: `redact` matches a Windows path only as
+the shell wrote it (another case or separator is not matched), and a log
+file's name is reused where the switch is turned off and on within one
+second (the second open fails, `create_new`, and the run writes no file
+until the next change).
+
 ### The targets
 
 | Target | Area |
@@ -348,7 +457,8 @@ music analyzed, a ghost not found, the music not decoded ahead).
 | `ddi::editor` | the chart editor and new songs |
 | `ddi::library` | the song library's storage (the web) |
 | `ddi::share` | songs shared by link |
-| `ddi::room` | rooms: their songs, stages and outcomes |
+| `ddi::room` | rooms: their link, refusals, tickets, stages, uploads, songs ahead and the audience seat |
+| `ddi::import` | imports: the web's, desktop's library scan and its URL import |
 | `ddi::online` | the server's HTTP and sockets |
 | `ddi::chat` | the chat behind a play and its emotes |
 | `ddi::chooser_music` | the choosers' music |
@@ -391,7 +501,10 @@ which may name a person's file or carry an address (`js_error`; the web's
 (`share_error`), an API request's path as its fixed words (`api_path`),
 a song's load by its kind, never the file or folder (`load_failure`; the
 web's `LoadError::said`), a replay's refusal with no imported skin and no
-file (`refusal`).
+file (`refusal`). Since round LG3 that module is `ddi_ui::said`
+(`ddi_session::said` re-exports it, so the room's client says the same):
+a song's library id without a share's id (`song`), any other failure by
+its plain context and its error's name (`other`).
 
 Devices (the maintainer's decision, 2026-12-08, revising the rule of
 round LG-1): a record may carry a device's product name, its kind, its
@@ -503,12 +616,12 @@ say nothing about the logging's own cost, which is two small crates.
 
 ## Later rounds
 
-Round LG2 (the web's console lines, imported things by no name) is
-done. In the maintainer's order: rooms and imports next (a room's link
-and its refusals, an import's report, as records, one area a round; a
-play's load and outcome are round LP's, above), then the web's error
-reports fed from `error` records rather than their own calls and spans
-over a room's stage, and a JSON-lines form of the file for tools last.
+Rounds LG2 (the web's console lines, imported things by no name) and
+LG3 (rooms and imports as records, the review's findings, the file as
+JSON lines) are done. Next in the maintainer's order: the web's error
+reports fed from `error` records rather than their own calls, and spans
+over a room's stage. Noted for then: `redact`'s matching of a Windows
+path in another case, and a file name reused within a second.
 
 The privacy note says the log file since 2026-12-08 (its "Playing
 alone" part, the page and the Credits' fold, English and Japanese, the

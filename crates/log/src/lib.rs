@@ -25,6 +25,7 @@ pub mod bridge;
 #[cfg(not(target_arch = "wasm32"))]
 pub mod file;
 pub mod filter;
+pub mod json;
 pub mod record;
 pub mod redact;
 pub mod ring;

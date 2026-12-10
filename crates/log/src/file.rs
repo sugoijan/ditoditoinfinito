@@ -10,7 +10,8 @@
 //! meanwhile counted and said in it); only the [`Options::keep`] newest
 //! files are kept (20 MiB at most by default). Only names this writer
 //! makes are counted or removed (`ddi-<UTC time>-<process>.<part>.log`,
-//! exactly), never a link.
+//! exactly, or `.jsonl` for its JSON lines, [`Options::json`]), never a
+//! link.
 
 use std::fs::File;
 use std::io::{BufWriter, Write as _};
@@ -49,6 +50,9 @@ pub struct Options {
     pub queue: usize,
     /// A part that could not be made tried again after this.
     pub retry: Duration,
+    /// A record a JSON object (`crate::json`), the files `.jsonl`, rather
+    /// than the plain line (round LG3).
+    pub json: bool,
 }
 
 impl Options {
@@ -61,6 +65,7 @@ impl Options {
             keep: KEEP,
             queue: QUEUE,
             retry: RETRY,
+            json: false,
         }
     }
 }
@@ -94,15 +99,17 @@ pub fn utc(t: SystemTime) -> (String, String) {
     )
 }
 
-/// Part `part` of run `run`'s file name.
-fn part_name(run: &str, part: u32) -> String {
-    format!("{run}.{part:03}.log")
+/// Part `part` of run `run`'s file name (`json`: its JSON lines').
+fn part_name(run: &str, part: u32, json: bool) -> String {
+    format!("{run}.{part:03}.{}", if json { "jsonl" } else { "log" })
 }
 
 /// A name this writer makes, read: its date and time, its process, its
-/// part (`ddi-YYYYMMDD-HHMMSS-<process>.<3 digits>.log`, nothing else).
+/// part (`ddi-YYYYMMDD-HHMMSS-<process>.<3 digits>.log`, or `.jsonl`,
+/// nothing else).
 fn read_name(name: &str) -> Option<(&str, u32, u32)> {
-    let rest = name.strip_prefix("ddi-")?.strip_suffix(".log")?;
+    let rest = name.strip_prefix("ddi-")?;
+    let rest = rest.strip_suffix(".log").or_else(|| rest.strip_suffix(".jsonl"))?;
     let digits = |s: &str, n: Option<usize>| {
         !s.is_empty() && n.is_none_or(|n| s.len() == n) && s.bytes().all(|b| b.is_ascii_digit())
     };
@@ -206,6 +213,8 @@ enum Message {
 /// The file's writer ([`open`]).
 pub struct FileLog {
     queue: SyncSender<Message>,
+    /// Its records as JSON lines ([`Options::json`]).
+    json: bool,
     dropped: Arc<AtomicU64>,
     /// The file being written now.
     path: Arc<Mutex<PathBuf>>,
@@ -215,7 +224,8 @@ pub struct FileLog {
 /// kept removed), `header` its first lines, and its thread started.
 pub fn open(options: Options, header: &[String]) -> std::io::Result<FileLog> {
     folder(&options.dir)?;
-    let first = options.dir.join(part_name(&options.run, 1));
+    let json = options.json;
+    let first = options.dir.join(part_name(&options.run, 1, json));
     let file = made_new(&first)?;
     prune(&options.dir, options.keep, &first);
     let mut out = BufWriter::new(file);
@@ -245,6 +255,7 @@ pub fn open(options: Options, header: &[String]) -> std::io::Result<FileLog> {
         .spawn(move || state.run(rx))?;
     Ok(FileLog {
         queue: tx,
+        json,
         dropped,
         path,
     })
@@ -280,7 +291,12 @@ impl FileLog {
 impl Writer for FileLog {
     fn write(&self, record: &Record) {
         // Kept with the places named (`redact`): what a player may send.
-        self.line(crate::redact::record(record).line());
+        let record = crate::redact::record(record);
+        self.line(if self.json {
+            crate::json::line(&record)
+        } else {
+            record.line()
+        });
     }
 
     /// Everything queued written out, waiting at most half a second in
@@ -325,6 +341,16 @@ struct Thread {
 }
 
 impl Thread {
+    /// The writer's own line `text`: `(text)`, or `{"note":"text"}` in
+    /// JSON lines.
+    fn note(&self, text: &str) -> String {
+        if self.options.json {
+            crate::json::note(text)
+        } else {
+            format!("({text})")
+        }
+    }
+
     fn run(mut self, rx: Receiver<Message>) {
         while let Ok(first) = rx.recv() {
             let mut next = Some(first);
@@ -364,10 +390,10 @@ impl Thread {
     fn say_dropped(&mut self) {
         let n = self.dropped.load(Ordering::Relaxed);
         if n > self.told {
-            let line = format!(
-                "(the log's queue was full: {} records left out)",
+            let line = self.note(&format!(
+                "the log's queue was full: {} records left out",
                 n - self.told
-            );
+            ));
             if self.write(&line) {
                 self.told = n;
             }
@@ -405,7 +431,7 @@ impl Thread {
         let path = self
             .options
             .dir
-            .join(part_name(&self.options.run, self.part + 1));
+            .join(part_name(&self.options.run, self.part + 1, self.options.json));
         let Ok(file) = made_new(&path) else {
             self.retry_at = Some(Instant::now() + self.options.retry);
             return;
@@ -414,12 +440,12 @@ impl Thread {
         self.part += 1;
         prune(&self.options.dir, self.options.keep, &path);
         let mut out = BufWriter::new(file);
-        let mut head = vec![format!("(the run's log goes on from part {})", self.part - 1)];
+        let mut head = vec![self.note(&format!("the run's log goes on from part {}", self.part - 1))];
         if self.lost > 0 {
-            head.push(format!(
-                "({} records left out: the next part could not be made)",
+            head.push(self.note(&format!(
+                "{} records left out: the next part could not be made",
                 self.lost
-            ));
+            )));
             self.lost = 0;
         }
         self.written = 0;
@@ -482,6 +508,36 @@ mod tests {
             "header\none\ntwo\n"
         );
         assert_eq!(listed(&dir), ["ddi-20260101-000000-1.001.log"]);
+    }
+
+    /// Round LG3: JSON lines' files are `.jsonl`, counted with the plain
+    /// ones, the writer's own lines objects too.
+    #[test]
+    fn json_lines_go_on_in_jsonl_parts() {
+        let dir = scratch("json");
+        std::fs::write(dir.join("ddi-20250101-000000-9.001.log"), "old").unwrap();
+        let mut o = Options::new(dir.clone(), "ddi-20260101-000000-1".into());
+        o.most_bytes = 40;
+        o.keep = 2;
+        o.json = true;
+        let log = open(o, &[crate::json::header("head")]).unwrap();
+        for i in 0..3 {
+            log.line(format!("{{\"n\":{i:020}}}"));
+        }
+        log.flush();
+        assert_eq!(
+            listed(&dir),
+            ["ddi-20260101-000000-1.002.jsonl", "ddi-20260101-000000-1.003.jsonl"],
+            "the plain run's file counted among the kept"
+        );
+        assert_eq!(
+            std::fs::read_to_string(dir.join("ddi-20260101-000000-1.003.jsonl")).unwrap(),
+            format!(
+                "{}\n{{\"n\":{:020}}}\n",
+                crate::json::note("the run's log goes on from part 2"),
+                2
+            )
+        );
     }
 
     #[test]

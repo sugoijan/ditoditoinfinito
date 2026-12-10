@@ -520,6 +520,15 @@ pub struct Settings {
         deserialize_with = "ddi_engine::lenient"
     )]
     pub log_file_off: bool,
+    /// Desktop: the log file a JSON object a line rather than the plain
+    /// lines (the experimental settings' `log.json`, "Log file as JSON
+    /// lines", Off by default; round LG3). Left out of the stored settings
+    /// while Off.
+    #[serde(
+        skip_serializing_if = "std::ops::Not::not",
+        deserialize_with = "ddi_engine::lenient"
+    )]
+    pub log_json: bool,
     /// Settings' pictures not drawn ahead (round PL; the experimental
     /// settings' `stills.ahead`, "Ready Settings' pictures ahead", On by
     /// default: this is its Off). Left out of the stored settings while
@@ -1257,6 +1266,7 @@ impl Default for Settings {
             cache_cap_gb: DEFAULT_CACHE_CAP_GB,
             log_level: LogLevel::Info,
             log_file_off: false,
+            log_json: false,
             stills_ahead_off: false,
             practice_roster: None,
             hosting: None,

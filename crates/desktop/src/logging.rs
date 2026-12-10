@@ -31,11 +31,21 @@ pub const START: &str = "ddi::start";
 static GIVEN: OnceLock<Option<String>> = OnceLock::new();
 /// The ring every record kept goes to (the experimental settings').
 static RING: OnceLock<Arc<Ring>> = OnceLock::new();
-/// The file written now, and its writer's handle.
-static FILE: Mutex<Option<(PathBuf, WriterId)>> = Mutex::new(None);
+/// The file written now, its writer's handle, and whether it is JSON
+/// lines.
+static FILE: Mutex<Option<(PathBuf, WriterId, bool)>> = Mutex::new(None);
 /// Whether this run may write a file at all ([`file_wanted`] but the
 /// settings' switch), decided once the settings are read.
 static FILE_ALLOWED: OnceLock<bool> = OnceLock::new();
+
+/// `DDI_LOG_FORMAT=json`: the log file as JSON lines for the run,
+/// whatever the experimental settings' `log.json` says (round LG3).
+fn json_given() -> bool {
+    static JSON: OnceLock<bool> = OnceLock::new();
+    *JSON.get_or_init(|| {
+        std::env::var("DDI_LOG_FORMAT").is_ok_and(|v| v.trim().eq_ignore_ascii_case("json"))
+    })
+}
 
 /// `DDI_LOG` as given (never empty).
 pub fn given() -> Option<&'static str> {
@@ -264,11 +274,18 @@ fn follow_with(settings: &Settings, allowed: bool) {
         ddi_log::set_filter(filter);
     }
     let wanted = allowed && !settings.log_file_off;
+    let json = settings.log_json || json_given();
     let mut file = FILE.lock().unwrap_or_else(PoisonError::into_inner);
+    // Its form changed: the file let go, a new one in the other form.
+    if file.as_ref().is_some_and(|(_, _, j)| *j != json)
+        && let Some((_, id, _)) = file.take()
+    {
+        ddi_log::remove_writer(id);
+    }
     match (wanted, file.is_some()) {
-        (true, false) => *file = open_file(),
+        (true, false) => *file = open_file(json),
         (false, true) => {
-            if let Some((_, id)) = file.take() {
+            if let Some((_, id, _)) = file.take() {
                 ddi_log::remove_writer(id);
             }
         }
@@ -281,23 +298,26 @@ pub fn folder() -> Option<PathBuf> {
     crate::paths::logs_dir()
 }
 
-/// This run's file, its writer added.
-fn open_file() -> Option<(PathBuf, WriterId)> {
+/// This run's file, its writer added (`json`: as JSON lines).
+fn open_file(json: bool) -> Option<(PathBuf, WriterId, bool)> {
     let dir = folder()?;
     let run = ddi_log::file::run_name(std::time::SystemTime::now(), std::process::id());
-    let header = [format!(
+    let header = format!(
         "Dito Dito Infinito {} ({} {}, {} build); times in seconds since the start",
         env!("CARGO_PKG_VERSION"),
         std::env::consts::OS,
         std::env::consts::ARCH,
         env!("DDI_BUILD_PROFILE"),
-    )];
-    match ddi_log::file::open(ddi_log::file::Options::new(dir, run), &header) {
+    );
+    let header = [if json { ddi_log::json::header(&header) } else { header }];
+    let mut options = ddi_log::file::Options::new(dir, run);
+    options.json = json;
+    match ddi_log::file::open(options, &header) {
         Ok(f) => {
             let path = f.path();
             let id = ddi_log::add_writer(Arc::new(f))?;
-            ddi_log::info!(target: "ddi::log", file = %relative(&path), "writing the log file");
-            Some((path, id))
+            ddi_log::info!(target: "ddi::log", file = %relative(&path), json, "writing the log file");
+            Some((path, id, json))
         }
         Err(e) => {
             ddi_log::warn!(target: "ddi::log", error = %e.kind(), "no log file");
@@ -309,7 +329,7 @@ fn open_file() -> Option<(PathBuf, WriterId)> {
 /// The file written now, as a path in the cache folder.
 pub fn file_shown() -> Option<String> {
     let file = FILE.lock().unwrap_or_else(PoisonError::into_inner);
-    file.as_ref().map(|(p, _)| relative(p))
+    file.as_ref().map(|(p, _, _)| relative(p))
 }
 
 /// `path` as a record may carry it: relative to the cache, data or
@@ -506,6 +526,62 @@ mod tests {
                 .unwrap()
                 .contains("after the switch")
         );
+
+        // Round LG3: as JSON lines (the experimental settings' `log.json`),
+        // a file of its own ending `.jsonl`, each line an object that
+        // reads, the path in a field named as in the plain file, quotes,
+        // line breaks and unusual characters as they were.
+        follow_with(
+            &Settings {
+                log_json: true,
+                ..Settings::default()
+            },
+            true,
+        );
+        let shown = file_shown().expect("a JSON file");
+        assert!(shown.ends_with(".001.jsonl"), "{shown}");
+        let json_path = FILE.lock().unwrap().as_ref().unwrap().0.clone();
+        let odd = "said \"so\"\nthen\t\u{202e}日本語 🎵\u{1b}[2J";
+        ddi_log::warn!(target: "ddi::log", path = %whole, odd, n = 3, ok = true, "ours as JSON");
+        flush();
+        let text = std::fs::read_to_string(&json_path).unwrap();
+        assert!(!text.contains(&whole), "{text}");
+        let lines: Vec<serde_json::Value> = text
+            .lines()
+            .map(|l| serde_json::from_str(l).unwrap_or_else(|e| panic!("{e}: {l}")))
+            .collect();
+        assert!(
+            lines[0]["header"]
+                .as_str()
+                .is_some_and(|h| h.starts_with("Dito Dito Infinito ")),
+            "{text}"
+        );
+        let ours = lines
+            .iter()
+            .find(|l| l["message"] == "ours as JSON")
+            .expect("the record");
+        assert_eq!(ours["level"], "warn");
+        assert_eq!(ours["target"], "ddi::log");
+        assert_eq!(ours["fields"]["path"], rel.as_str());
+        assert_eq!(ours["fields"]["odd"], odd);
+        assert_eq!(ours["fields"]["n"], 3);
+        assert_eq!(ours["fields"]["ok"], true);
+        assert!(ours["time"].is_number());
+        assert!(!text.contains('\u{202e}') && !text.contains('\u{1b}'));
+        assert!(
+            lines
+                .iter()
+                .any(|l| l["message"] == "writing the log file" && l["fields"]["json"] == true),
+            "{text}"
+        );
+        follow_with(
+            &Settings {
+                log_file_off: true,
+                ..Settings::default()
+            },
+            true,
+        );
+        assert_eq!(file_shown(), None);
     }
 
     #[test]
