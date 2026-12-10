@@ -2871,12 +2871,7 @@ fn play_records(cap: &ddi_log::testing::Capture) -> Vec<ddi_log::Record> {
 }
 
 /// A field's value as text (a text field's own, unquoted).
-fn field(r: &ddi_log::Record, name: &str) -> Option<String> {
-    r.field(name).map(|v| match v {
-        ddi_log::Value::Str(s) => s.clone(),
-        v => v.to_string(),
-    })
-}
+use ddi_log::testing::text as field;
 
 /// A song as a person might have named it: the marker, never in a record.
 const TITLE_MARKER: &str = "Marker-Title-7f3c";

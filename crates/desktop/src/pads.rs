@@ -1313,7 +1313,7 @@ mod tests {
                 .all(|r| r.target == "ddi::pads" && r.level == ddi_log::Level::Info)
         );
         assert_eq!(
-            plain(&r[0]),
+            ddi_log::testing::plain_line(&r[0]),
             "    0.000 INFO  ddi::pads: controller connected slot=2 name=\"Xbox Wireless Controller\" ids=045e:0b13 mapping=\"SDL's mappings\" numbering=standard"
         );
         assert_eq!(
@@ -1333,14 +1333,5 @@ mod tests {
                 "{r:?}"
             );
         }
-    }
-
-    /// A record's line without the thread's name (a test's own).
-    fn plain(r: &ddi_log::Record) -> String {
-        let r = ddi_log::Record {
-            thread: None,
-            ..r.clone()
-        };
-        r.line()
     }
 }

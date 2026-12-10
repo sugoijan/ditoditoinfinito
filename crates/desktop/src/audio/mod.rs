@@ -1323,11 +1323,11 @@ mod tests {
         );
         let r = cap.take();
         assert_eq!(
-            plain(&r[0]),
+            ddi_log::testing::plain_line(&r[0]),
             "    0.000 INFO  ddi::audio: sound device opened host=CoreAudio device=\"MacBook Pro Speakers\" rate=48000 channels=2 buffer=256 clock=\"host clock + HAL\" latency=16.35ms"
         );
         assert_eq!(
-            plain(&r[1]),
+            ddi_log::testing::plain_line(&r[1]),
             "    0.000 INFO  ddi::audio: sound device opened host=ALSA device=default rate=48000 channels=2 buffer=default clock=anchored latency=\"known once it plays\""
         );
     }
@@ -1343,7 +1343,7 @@ mod tests {
             a.opened(Err("no audio output device".into()));
         }
         a.opened(Err("another reason".into()));
-        let said: Vec<_> = cap.take().into_iter().map(|r| plain(&r)).collect();
+        let said: Vec<_> = cap.take().into_iter().map(|r| ddi_log::testing::plain_line(&r)).collect();
         assert_eq!(
             said,
             [
@@ -1351,14 +1351,5 @@ mod tests {
                 "    0.000 WARN  ddi::audio: no sound device opened error=\"another reason\""
             ]
         );
-    }
-
-    /// A record's line without the thread's name (a test's own).
-    fn plain(r: &ddi_log::Record) -> String {
-        let r = ddi_log::Record {
-            thread: None,
-            ..r.clone()
-        };
-        r.line()
     }
 }

@@ -12,7 +12,7 @@ use std::sync::atomic::{AtomicU64, Ordering};
 
 use ddi_desktop::play::Request;
 use ddi_desktop::shell::Shell;
-use ddi_log::{Level, Record, Value};
+use ddi_log::Level;
 use ddi_ui::event::UiEvent;
 use ddi_ui::state::settings::Settings;
 
@@ -20,12 +20,7 @@ const STEP: u64 = 1_000_000_000 / 30;
 /// What a person typed as a song's title, never in a record.
 const MARKER: &str = "Marker-Title-c41d";
 
-fn text(r: &Record, name: &str) -> Option<String> {
-    r.field(name).map(|v| match v {
-        Value::Str(s) => s.clone(),
-        v => v.to_string(),
-    })
-}
+use ddi_log::testing::text;
 
 /// The bundled song Beatucada copied into `dir`, its title and artist the
 /// marker, its background a picture that is not there.

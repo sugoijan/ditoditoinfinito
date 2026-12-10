@@ -381,15 +381,10 @@ pub fn replay_checked(play: &str, check: &ReplayCheck) {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use ddi_log::{Level, Record, Value};
+    use ddi_log::{Level, Record};
     use ddi_ui::state::history::ReplayProblem;
 
-    fn text(r: &Record, name: &str) -> Option<String> {
-        r.field(name).map(|v| match v {
-            Value::Str(s) => s.clone(),
-            v => v.to_string(),
-        })
-    }
+    use ddi_log::testing::text;
 
     fn messages(records: &[Record]) -> Vec<(Level, &str)> {
         records

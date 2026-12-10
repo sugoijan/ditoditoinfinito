@@ -75,6 +75,26 @@ impl Drop for Capture {
     }
 }
 
+/// Field `name` of `r` as text: a text field's own words, unquoted, any
+/// other value as its line writes it (none: no such field). The tests'
+/// one reading (round S6C).
+pub fn text(r: &Record, name: &str) -> Option<String> {
+    r.field(name).map(|v| match v {
+        crate::record::Value::Str(s) => s.clone(),
+        v => v.to_string(),
+    })
+}
+
+/// `r`'s line as stderr writes it, uncolored, without its thread's name
+/// (a test's own, which the test runner names).
+pub fn plain_line(r: &Record) -> String {
+    Record {
+        thread: None,
+        ..r.clone()
+    }
+    .line()
+}
+
 /// This thread's fake clock moved on by `d` (it starts at zero with the
 /// capture).
 pub fn advance(d: Duration) {
