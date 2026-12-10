@@ -263,6 +263,7 @@ impl Report {
                 asked: self.requested,
                 done: self.decoded,
                 bound: Waited,
+                partial: 0.0,
             },
             Part::one("settle", e.settle_ms, self.settled, Waited),
             Part::one("pipelines", e.pipelines_ms, self.pipelines, Waited),
@@ -277,7 +278,7 @@ impl Report {
 }
 
 /// The loader's rule (`ddi_ui::loader::Loader`, shared with the web's
-/// shape) over the desktop's parts ([`Report`]) and their remembered
+/// opening, `crates/web/src/opening.rs`) over the desktop's parts ([`Report`]) and their remembered
 /// times ([`Expected`]).
 pub struct Loader {
     inner: ddi_ui::loader::Loader,

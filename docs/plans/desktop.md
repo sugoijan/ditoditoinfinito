@@ -2976,7 +2976,8 @@ present follows at once. Nothing is drawn into a hidden window.
 
 The loader (its rule `ddi_ui::loader`, platform-free and pure, on a
 clock it is given, its bar paced with the web's loader's numbers, and a
-starting point, zero here, the pre-loader's share on the web; the
+starting point, zero here; the web's opening takes it too since round
+LD, the page then mapping its reports past the pre-loader's share; the
 desktop's parts in `boot.rs`; only the player's window run has one,
 `boot::window_run`; the same on macOS, Windows and Linux but for the
 window made hidden and shown on its ground, macOS's alone): the screens come in once the
@@ -3082,12 +3083,26 @@ run there after the first frame holds the loader still for its
 duration, never a window without it (TESTS ONLY, `DDI_HOLD=window:MS`:
 measured with 5 s, the loader's first frame on screen and still).
 
-The web's Rust half (`crates/web/src/boot.rs`: its settling, weights,
-`ddi.boot.v1`, `ddi.preload.v1`) still has its own rule; moving it onto
-`ddi_ui::loader` (`Loader::starting_at` with the pre-loader's share,
-its parts the textures, the manifest, the index and the skin) is left,
-to be checked on the web's loader in Chrome and Firefox. The page's
-script (`site/boot-art.js`) keeps its own copy of the pacing numbers.
+The web's Rust half decides by the same rule since round LD
+(`crates/web/src/opening.rs`, `crate::boot` its glue): its parts the
+fonts and the device, a step each, and the first screen's stretch, six
+steps' worth, whose share is the rule's `ratio` over the textures, the
+preload's units and the screen's rest; its caps deadlines on its clock
+(`Loader::cap_at`: 8 s from the app's start, and 8 s, or 12 s for the
+play route's prompt, from the stretch's start); a part's item partly
+in, `Part::partial` (the skin's files and drawings so far; 0 for the
+desktop's parts, whose arithmetic is unchanged). It reports
+`Loader::target` and fades at `Loader::ready`, never telling the rule a
+frame was shown: the page draws the bar. What could not be one rule
+stays the web's: the preload's units are one ledger, a part of its own,
+since the skin's unit sized again by the skins' index after its wait
+ran out moves the ledger's total as separate parts would not, and so
+the skin's wait (4 s, 10 s for the prompt, from the preload's start)
+stays beside it; `ddi.boot.v1` and `ddi.preload.v1` keep their forms.
+Its decisions are pinned by `crates/web/src/opening/cases.txt`, written
+before the move. The page's script (`site/boot-art.js`) keeps its own
+copy of the pacing numbers, and the download's share, the fill and the
+fade.
 
 ### Phase 3: the opening as a player starts the app (2026-12-04)
 

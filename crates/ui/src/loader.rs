@@ -9,9 +9,13 @@
 //! The bar's pacing is the web's loader's (`site/boot-art.js`: [`SHARE`],
 //! the rate, the floor, the creep and its lead, [`FINISH_MS`]; the same
 //! numbers are written twice, there and here, since the page's script
-//! draws before any of the game's code is down). What the web's Rust half
-//! (`crates/web/src/boot.rs`) reports is still its own: moving it onto
-//! this rule is left for a later round.
+//! draws before any of the game's code is down). The web's Rust half
+//! takes this rule too (round LD, `crates/web/src/opening.rs`): its parts
+//! and weights, a part's share of an item in already ([`Part::partial`])
+//! and its caps as deadlines on its own clock ([`Loader::cap_at`]); what
+//! it reports is [`Loader::target`] and when the shell fades
+//! [`Loader::ready`], the page drawing the bar, which is why it never
+//! tells the rule a frame was shown ([`Loader::presented`]).
 //!
 //! The rule: the first frame shows no bar; a bar shows only where the
 //! screens are not ready [`SHOW_BAR_AFTER_MS`] past the first frame
@@ -85,6 +89,10 @@ pub struct Part {
     pub asked: usize,
     pub done: usize,
     pub bound: Bound,
+    /// How far the next item is in, 0 to 1, while it is not (the web's
+    /// skin, its files and drawings so far): counted toward the bar,
+    /// never toward the part being in. 0 for the desktop's parts.
+    pub partial: f64,
 }
 
 impl Part {
@@ -96,12 +104,48 @@ impl Part {
             asked: 1,
             done: usize::from(done),
             bound,
+            partial: 0.0,
         }
+    }
+
+    /// The same part with its next item `partial` in ([`Part::partial`]).
+    pub fn with_partial(self, partial: f64) -> Part {
+        Part { partial, ..self }
     }
 
     pub fn is_in(&self) -> bool {
         self.done >= self.asked
     }
+
+    /// Its items counted in: `items` of them (its own, or all of them past
+    /// its bound) and, short of all, the next one's share.
+    fn counted(&self, items: usize) -> f64 {
+        let items = items.min(self.asked);
+        if items < self.asked {
+            items as f64 + self.partial.clamp(0.0, 1.0)
+        } else {
+            items as f64
+        }
+    }
+}
+
+/// What is in of `parts`, 0 to 1, each weighted by what it is expected to
+/// take ([`Part::expected_ms`] an item): the bar's progress over them,
+/// bounds aside (the web's first screen's stretch, a part of its own).
+pub fn ratio(parts: &[Part]) -> f64 {
+    weighted(parts, |p| p.done)
+}
+
+fn weighted(parts: &[Part], counts: impl Fn(&Part) -> usize) -> f64 {
+    let total = parts
+        .iter()
+        .map(|p| p.asked as f64 * p.expected_ms)
+        .sum::<f64>();
+    let done = parts
+        .iter()
+        .map(|p| p.counted(counts(p)) * p.expected_ms)
+        .sum::<f64>();
+    (done / total.max(1.0)).clamp(0.0, 1.0)
 }
 
 /// What a frame shows of the loader.
@@ -133,6 +177,8 @@ pub struct Loader {
     ready_at: Option<f64>,
     bar_since: Option<f64>,
     revealed_at: Option<f64>,
+    /// Ready by then whatever is missing ([`Loader::cap_at`]).
+    deadline: Option<f64>,
     /// The bar as reported (0 to 1) and as drawn, which never goes back.
     target: f64,
     shown: f64,
@@ -160,6 +206,7 @@ impl Loader {
             ready_at: None,
             bar_since: None,
             revealed_at: None,
+            deadline: None,
             target: start,
             shown: 0.0,
             last: None,
@@ -175,6 +222,13 @@ impl Loader {
             self.bar_since = Some(now - BAR_FADE_MS);
             self.shown = self.shown.max(self.start);
         }
+    }
+
+    /// Ready at `at` (ms on [`Loader::step`]'s clock) whatever is missing:
+    /// a shell's own cap beside [`CAP_MS`] (the web's, which shows no
+    /// frame of its own; the earliest of those given counts).
+    pub fn cap_at(&mut self, at: f64) {
+        self.deadline = Some(self.deadline.map_or(at, |d| d.min(at)));
     }
 
     /// When the first frame was shown (the clock [`Loader::step`] is
@@ -240,7 +294,8 @@ impl Loader {
         // Past their cap, what has no bound counts as in: it goes on
         // behind the screens.
         let behind = self.presented_at.is_some_and(|p| now - p >= BEHIND_CAP_MS);
-        let capped = self.presented_at.is_some_and(|p| now - p >= CAP_MS);
+        let capped = self.presented_at.is_some_and(|p| now - p >= CAP_MS)
+            || self.deadline.is_some_and(|at| now >= at);
         let shown_for = self.presented_at.map(|p| now - p);
         let counts = |p: &Part| {
             let past = match p.bound {
@@ -251,15 +306,7 @@ impl Loader {
             if past { p.asked } else { p.done.min(p.asked) }
         };
         // What is done, weighted by what each part is expected to take.
-        let total = parts
-            .iter()
-            .map(|p| p.asked as f64 * p.expected_ms)
-            .sum::<f64>();
-        let done = parts
-            .iter()
-            .map(|p| counts(p) as f64 * p.expected_ms)
-            .sum::<f64>();
-        let ratio = (done / total.max(1.0)).clamp(0.0, 1.0);
+        let ratio = weighted(parts, counts);
         self.target = self.target.max(self.start + (1.0 - self.start) * ratio);
         let all = parts.iter().all(|p| counts(p) >= p.asked);
         if (playing || capped || all) && self.ready_at.is_none() {
@@ -461,6 +508,7 @@ mod tests {
             asked: 4,
             done,
             bound: Bound::Waited,
+            partial: 0.0,
         };
         l.step(0.0, &[Part::one("fonts", 1.0, false, Bound::Waited)], false);
         l.step(
@@ -476,5 +524,52 @@ mod tests {
         let m = l.measured();
         assert_eq!(m["fonts"], 300.0);
         assert_eq!(m["images"], 50.0);
+    }
+
+    /// A part's next item partly in counts toward the bar by its share,
+    /// never toward the part being in nor past the part's weight.
+    #[test]
+    fn a_partial_item_counts_toward_the_bar() {
+        let a = Part::one("a", 100.0, false, Bound::Waited).with_partial(0.5);
+        let b = Part::one("b", 300.0, true, Bound::Waited).with_partial(0.9);
+        assert!((ratio(&[a, b]) - 350.0 / 400.0).abs() < 1e-12);
+        assert!((ratio(&[a.with_partial(7.0), b]) - 1.0).abs() < 1e-12);
+        let mut l = Loader::new(false);
+        l.step(0.0, &[a, b], false);
+        assert!((l.target() - 350.0 / 400.0).abs() < 1e-12);
+        assert!(!l.ready());
+        // Items of several: the next one's share past those in.
+        let c = Part {
+            id: "c",
+            expected_ms: 10.0,
+            asked: 4,
+            done: 1,
+            bound: Bound::Waited,
+            partial: 0.5,
+        };
+        assert!((ratio(&[c]) - 1.5 / 4.0).abs() < 1e-12);
+        assert_eq!(ratio(&[Part { done: 4, ..c }]), 1.0);
+    }
+
+    /// A shell's own cap: ready at its time with nothing shown, the
+    /// earliest of those given; the bar as reported never back.
+    #[test]
+    fn a_shells_cap_is_a_deadline_on_its_clock() {
+        let mut l = Loader::new(false);
+        l.cap_at(8000.0);
+        l.cap_at(12_000.0);
+        let part = |done| [Part::one("a", 100.0, done, Bound::Waited)];
+        l.step(
+            100.0,
+            &[Part::one("a", 100.0, false, Bound::Waited).with_partial(0.6)],
+            false,
+        );
+        l.step(7999.0, &part(false), false);
+        assert!(!l.ready());
+        assert!((l.target() - 0.6).abs() < 1e-12);
+        let f = l.step(8000.0, &part(false), false);
+        assert!(l.ready());
+        assert_eq!(f, Frame::default());
+        assert!(l.waiting());
     }
 }

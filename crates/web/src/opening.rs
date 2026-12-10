@@ -5,18 +5,31 @@
 //! glue to the page (`site/boot.js`), `crate::app` and `crate::preload`
 //! report into it.
 //!
-//! The bar's stretch after the download is in two parts: the fonts and
-//! the device, a step each, then the first screen's stretch,
-//! [`SCREEN_WEIGHT`] steps' worth, over the textures it asked for, the
-//! preload's units (the song manifest, the skins' index, the settings'
-//! skin, each weighted by the milliseconds it should take) and the
-//! screen's rest. The shell fades once the first screen is at rest with
-//! all of it in, or at a cap: [`APP_CAP_MS`] from the app's start, and
+//! The rule is the shells' own, `ddi_ui::loader` (round LD), given the
+//! web's parts, weights and caps as data: the bar as reported is its
+//! [`Loader::target`] (never back), the fade its [`Loader::ready`] (all
+//! in, a cap, or no screen to come). The parts: the fonts and the
+//! device, a step each, then the first screen's stretch,
+//! [`SCREEN_WEIGHT`] steps' worth and in once all of it is, its share
+//! the same rule's [`ddi_ui::loader::ratio`] over the textures it asked
+//! for, the preload's units (the song manifest, the skins' index, the
+//! settings' skin, each weighted by the milliseconds it should take) and
+//! the screen's rest. The caps: [`APP_CAP_MS`] from the app's start, and
 //! [`SETTLE_CAP_MS`] ([`PROMPT_CAP_MS`] where a play route's prompt is
-//! expected) from the screen's stretch's start; at once where no screen
-//! comes. The skin is waited for only where it should take at most
-//! [`SKIN_WAIT_MS`] ([`PROMPT_SKIN_WAIT_MS`]), and then at most that
-//! long from the preload's start.
+//! expected) from the screen's stretch's start ([`Loader::cap_at`]).
+//!
+//! The web's own, beside the rule: the preload's units are one ledger
+//! here, a single part of the screen's stretch, since a skin's unit sized
+//! again by the skins' index after its wait ran out moves the ledger's
+//! total as separate parts would not (the pinned cases "skin's wait out
+//! before the index"); and so the skin's wait, [`SKIN_WAIT_MS`]
+//! ([`PROMPT_SKIN_WAIT_MS`]) from the preload's start, after which its
+//! unit counts as in, stays here, the skin waited for at all only where
+//! it should take at most that. The page draws the bar (its pacing, the
+//! share held back until ready, the fill and the fade, `site/boot-art.js`)
+//! and measures the download's share (`site/boot.js`).
+
+use ddi_ui::loader::{Bound, Loader, Part};
 
 /// The first screen's stretch against a face's or the device's: it
 /// takes the longest (the skin among it), and its progress is told.
@@ -68,7 +81,7 @@ pub(crate) struct Out {
     /// The skin's load came in: its drawings and bytes since the preload
     /// began, remembered for the next load (`ddi.preload.v1`).
     pub remember: Option<(u32, u64)>,
-    /// The shell fades now (`crate::boot::ready`), once.
+    /// The shell fades now ([`Loader::ready`]), once.
     pub ready: bool,
     /// A cap to arm, ms from now: its timer calls [`Opening::cap`] with
     /// its time.
@@ -144,8 +157,9 @@ impl Skin {
 }
 
 /// The web's opening ([module](self)).
-#[derive(Debug, Default)]
 pub(crate) struct Opening {
+    /// The rule: its parts the steps and the screen's stretch.
+    loader: Loader,
     /// The steps before the first screen's stretch (the faces and the
     /// device), and those done.
     steps: usize,
@@ -155,10 +169,9 @@ pub(crate) struct Opening {
     expected: bool,
     /// The first screen's stretch began: frames poll it.
     waiting: bool,
-    /// The shell was told to fade.
-    ready: bool,
-    /// The bar's progress when the screen's stretch began.
-    base: f64,
+    /// The first screen's stretch as last polled: how far it is in, and
+    /// whether all of it is.
+    screen: (f64, bool),
     /// The preload's units, each weighted by the milliseconds it is
     /// expected to take: asked for, and done; part of a unit's weight
     /// in already (the skin's files so far), cleared when a unit is done.
@@ -167,12 +180,62 @@ pub(crate) struct Opening {
     skin: Option<Skin>,
 }
 
+impl Default for Opening {
+    fn default() -> Opening {
+        Opening {
+            // Its motion is the page's: reduced or not, the rule's
+            // decisions are the same.
+            loader: Loader::new(false),
+            steps: 0,
+            steps_done: 0,
+            expected: false,
+            waiting: false,
+            screen: (0.0, false),
+            units: (0.0, 0.0),
+            partial: 0.0,
+            skin: None,
+        }
+    }
+}
+
+/// A step's weight (a face's, the device's), against the screen's.
+const STEP_WEIGHT: f64 = 1.0;
+
 impl Opening {
-    /// The app starts with `steps` before the screen's stretch (the
-    /// faces and the device): the cap to arm.
-    pub(crate) fn begin(&mut self, _now: f64, steps: usize) -> f64 {
+    /// The app starts at `now` with `steps` before the screen's stretch
+    /// (the faces and the device): the cap to arm.
+    pub(crate) fn begin(&mut self, now: f64, steps: usize) -> f64 {
         self.steps = steps;
+        self.loader.cap_at(now + APP_CAP_MS);
         APP_CAP_MS
+    }
+
+    /// The rule's parts: the steps, and the first screen's stretch.
+    fn parts(&self) -> [Part; 2] {
+        let (share, all) = self.screen;
+        [
+            Part {
+                id: "steps",
+                expected_ms: STEP_WEIGHT,
+                asked: self.steps,
+                done: self.steps_done,
+                bound: Bound::Waited,
+                partial: 0.0,
+            },
+            Part::one("screen", SCREEN_WEIGHT, all, Bound::Waited).with_partial(share),
+        ]
+    }
+
+    /// The rule's step at `now` (`playing`: no screen comes, the shell
+    /// fades at once); whether the shell is to fade now, once.
+    fn step(&mut self, now: f64, playing: bool) -> bool {
+        let was = self.loader.ready();
+        self.loader.step(now, &self.parts(), playing);
+        let now_ready = !was && self.loader.ready();
+        if now_ready {
+            self.waiting = false;
+        }
+        now_ready
     }
 
     /// A UI host is coming (the play route's prompt).
@@ -188,65 +251,48 @@ impl Opening {
 
     /// Whether the shell is still up: not told to fade.
     pub(crate) fn shown(&self) -> bool {
-        !self.ready
+        !self.loader.ready()
     }
 
-    /// The shell fades now, once.
-    fn make_ready(&mut self) -> bool {
-        if std::mem::replace(&mut self.ready, true) {
-            return false;
-        }
-        self.waiting = false;
-        true
-    }
-
-    /// A step done (a face, the device); `hosts`: the UI hosts up.
-    pub(crate) fn step_done(&mut self, _now: f64, hosts: usize) -> Out {
+    /// A step done at `now` (a face, the device); `hosts`: the UI hosts
+    /// up. Once the steps are done the shell waits for the first screen
+    /// (its cap armed), or fades now where no UI host draws (a plain
+    /// page, a play) and none is expected.
+    pub(crate) fn step_done(&mut self, now: f64, hosts: usize) -> Out {
         self.steps_done += 1;
-        let ratio = self.steps_done as f64 / (self.steps as f64 + SCREEN_WEIGHT);
+        let settle = self.steps_done == self.steps && !self.loader.ready();
+        let none = settle && hosts == 0 && !self.expected;
         let mut out = Out {
-            progress: Some(ratio),
+            ready: self.step(now, none),
+            progress: Some(self.loader.target()),
             ..Out::default()
         };
-        if self.steps_done == self.steps {
-            self.settle_from(ratio, hosts, &mut out);
+        if settle && !none {
+            self.waiting = true;
+            let cap = if self.expected {
+                PROMPT_CAP_MS
+            } else {
+                SETTLE_CAP_MS
+            };
+            self.loader.cap_at(now + cap);
+            out.arm = Some(cap);
         }
         out
     }
 
-    /// The steps are done: the shell waits for the first screen, or fades
-    /// now where no UI host draws (a plain page, a play) and none is
-    /// expected.
-    fn settle_from(&mut self, base: f64, hosts: usize, out: &mut Out) {
-        if self.ready {
-            return;
-        }
-        if hosts == 0 && !self.expected {
-            out.ready = self.make_ready();
-            return;
-        }
-        self.base = base.clamp(0.0, 1.0);
-        self.waiting = true;
-        out.arm = Some(if self.expected {
-            PROMPT_CAP_MS
-        } else {
-            SETTLE_CAP_MS
-        });
-    }
-
     /// A cap's timer, armed for `at`, fired at `now`.
-    pub(crate) fn cap(&mut self, _now: f64, _at: f64) -> Out {
+    pub(crate) fn cap(&mut self, now: f64, at: f64) -> Out {
         Out {
-            ready: self.make_ready(),
+            ready: self.step(now.max(at), false),
             ..Out::default()
         }
     }
 
     /// No screen comes (the play route's song failed to load): the shell
     /// shows the page as it is.
-    pub(crate) fn fail(&mut self, _now: f64) -> Out {
+    pub(crate) fn fail(&mut self, now: f64) -> Out {
         Out {
-            ready: self.make_ready(),
+            ready: self.step(now, true),
             ..Out::default()
         }
     }
@@ -342,20 +388,40 @@ impl Opening {
             return out;
         }
         self.poll(now, f, &mut out);
-        let (requested, decoded) = (f.requested, f.decoded);
-        let (units, units_done) = self.units;
-        let total = requested as f64 * TEXTURE_MS + units + SETTLE_MS;
-        let partial = self.partial.min(units - units_done);
-        let done = decoded.min(requested) as f64 * TEXTURE_MS
-            + units_done
-            + partial
-            + if f.settled { SETTLE_MS } else { 0.0 };
-        let base = self.base;
-        out.progress = Some(base + (1.0 - base) * (done / total).clamp(0.0, 1.0));
-        if f.settled && decoded >= requested && units_done >= units {
-            out.ready = self.make_ready();
-        }
+        let screen = [
+            Part {
+                id: "images",
+                expected_ms: TEXTURE_MS,
+                asked: f.requested,
+                done: f.decoded,
+                bound: Bound::Waited,
+                partial: 0.0,
+            },
+            self.units_part(),
+            Part::one("settle", SETTLE_MS, f.settled, Bound::Waited),
+        ];
+        self.screen = (
+            ddi_ui::loader::ratio(&screen),
+            screen.iter().all(Part::is_in),
+        );
+        out.ready = self.step(now, false);
+        out.progress = Some(self.loader.target());
         out
+    }
+
+    /// The preload's units as one part, weighted by their total: in once
+    /// every unit is, short of that how far they are (the skin's files
+    /// and drawings so far among them).
+    fn units_part(&self) -> Part {
+        let (units, units_done) = self.units;
+        let all = units_done >= units;
+        let partial = self.partial.min(units - units_done);
+        let share = if all {
+            0.0
+        } else {
+            (units_done + partial) / units
+        };
+        Part::one("units", units, all, Bound::Waited).with_partial(share)
     }
 
     /// The skin's unit, once the skin is in, or once its wait passed (the

@@ -4142,15 +4142,19 @@ dependency's licence before adding it.
   bundled skins' index into their caches, and readies the skin the
   settings name for their style on the app's field preview, so the
   first screens, the first prompt and the first play are instant; the
-  bar's last stretch runs on them (`boot::settling`: each texture and
-  the three units, then the screen's rest, each weighted by the
+  bar's last stretch runs on them (decided by the shells' rule,
+  `ddi_ui::loader`, as desktop's is, the web's parts, weights and caps
+  given it as data by `crate::opening`, round LD; the page keeps the
+  download's share, the art, the bar's pacing and the fade: each
+  texture and the three units (one ledger, a part of its own, with the
+  skin's wait), then the screen's rest, each weighted by the
   milliseconds it should take, so the bar keeps one pace: the skin's
   files by their bytes, sized by the index, on the link as the boot
   script measured it downloading the game, and its SVG drawings at the
   count its last load took, remembered in `localStorage`'s
   `ddi.preload.v1`; its files are all asked for at once as soon as the
   index names them, texts first, `noteskins::prefetch`) so that it ends
-  as the fade begins (`boot::ready_when_settled`, `Ui::settled`,
+  as the fade begins (`Loader::ready`, `Ui::settled`,
   `web::textures::counts`; the SVG worker is warmed at boot; the skin
   waited for 4 s at most, and not at all where it should take longer,
   loading on behind the menu, deferred to the fade so its files do not
