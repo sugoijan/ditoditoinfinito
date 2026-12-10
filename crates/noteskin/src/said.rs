@@ -156,6 +156,49 @@ pub fn load_error(key: &str, e: &LoadError) -> Said<'static> {
     })
 }
 
+/// A file someone named, as a record carries it (round LW): by its kind
+/// alone, its extension (`a .png file`; a component's part or gradient of
+/// one, `a part of a .svg file`), never its name nor its folders', which
+/// are a person's words. A name with no plain extension (one to eight
+/// ASCII letters and digits) is `a file`.
+pub fn file(path: &str) -> Said<'static> {
+    use crate::component::{split_part_path, split_ramp_path};
+    let (of, base) = match split_part_path(path) {
+        Some((file, ..)) => ("a part of ", file),
+        None => match split_ramp_path(path) {
+            Some((file, _)) => ("a gradient of ", file),
+            None => ("", path),
+        },
+    };
+    let name = base.rsplit(['/', '\\']).next().unwrap_or(base);
+    let ext = name
+        .rsplit_once('.')
+        .map(|(_, ext)| ext)
+        .filter(|ext| (1..=8).contains(&ext.len()) && ext.bytes().all(|b| b.is_ascii_alphanumeric()));
+    Said::decided(match ext {
+        Some(ext) => format!("{of}a .{} file", ext.to_ascii_lowercase()),
+        None => format!("{of}a file"),
+    })
+}
+
+/// File `path` of skin `key` (a path in the skin's folder) as a record
+/// carries it (round LW): as it is where the skin is the game's own and the
+/// path a plain one inside its folder (printable ASCII, relative, no `..`
+/// and no `\` or `:`); else by its kind ([`file`]): an imported skin's
+/// files and folders are named by whoever made it.
+pub fn skin_file<'a>(key: &str, path: &'a str) -> Said<'a> {
+    let plain = !path.is_empty()
+        && path.bytes().all(|b| b.is_ascii_graphic() || b == b' ')
+        && !path.starts_with('/')
+        && !path.contains(['\\', ':'])
+        && !path.split('/').any(|part| part == "..");
+    if is_ours(key) && plain {
+        Said::decided(path)
+    } else {
+        file(path)
+    }
+}
+
 /// What a song's scripts' Lua said (an error, a note on their load), as a
 /// record carries it: the song's folder, as the Lua host names it
 /// (`/Songs/<pack>/<song>/`, any case), written `song:`, its pack's and
@@ -266,6 +309,47 @@ mod tests {
         assert_eq!(load_error("bundled:dance/x", &e), e.to_string());
         let e = LoadError::Circular("Someone's Skin".into());
         assert!(!load_error("dance/someone's skin", &e).as_str().contains("Someone"));
+    }
+
+    /// Round LW: an imported skin's file by its kind alone, whatever its
+    /// name holds (a path out of the folders, the redaction's places,
+    /// direction and control characters); the game's own by its path in
+    /// its folder, never one that leaves it.
+    #[test]
+    fn a_skins_file_is_said_by_its_kind_unless_it_is_ours() {
+        let imported = "dance/Jan's Skin";
+        for (path, said) in [
+            ("Down Tap Note 4x4.png", "a .png file"),
+            ("../../../Users/jan/Secret Mix.OGG", "a .ogg file"),
+            ("/Users/jan/Library/x.svg", "a .svg file"),
+            ("C:\\Users\\jan\\x.PNG", "a .png file"),
+            ("cache:logs/ddi.log", "a .log file"),
+            ("~/Jan\u{202e}gnp.exe", "a .exe file"),
+            ("jan\u{1b}[2J.p\u{7}ng", "a file"),
+            ("Jan Doe", "a file"),
+            ("arrow.svg#Tap/2", "a part of a .svg file"),
+            ("arrow.svg#Tap/2/3", "a part of a .svg file"),
+            ("Jan/ramps.svg#Jan's gradient", "a gradient of a .svg file"),
+            ("", "a file"),
+        ] {
+            assert_eq!(skin_file(imported, path), said, "{path:?}");
+        }
+        let ours = "bundled:dance/infinito";
+        assert_eq!(skin_file(ours, "Tap Note.svg"), "Tap Note.svg");
+        assert!(skin_file(ours, "Tap Note.svg").is_borrowed());
+        assert_eq!(skin_file(ours, "parts/arrow.svg#Tap/2"), "parts/arrow.svg#Tap/2");
+        assert_eq!(skin_file(BUILT_IN, "x.png"), "x.png");
+        for hostile in [
+            "../../Users/jan/x.png",
+            "/Users/jan/x.png",
+            "C:\\x.png",
+            "cache:x.png",
+            "x\u{202e}.png",
+            "x\n.png",
+        ] {
+            assert_eq!(skin_file(ours, hostile), file(hostile), "{hostile:?}");
+            assert!(!skin_file(ours, hostile).as_str().contains("jan"), "{hostile:?}");
+        }
     }
 
     #[test]

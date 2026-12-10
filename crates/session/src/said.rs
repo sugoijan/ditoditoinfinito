@@ -13,7 +13,9 @@ use ddi_ui::screens::failures::LoadFailure;
 
 /// The words moved to `ddi_ui::said` in round LG3 (the room client says
 /// them too), kept here under their names for both shells.
-pub use ddi_ui::said::{Said, Song, api_path, js_error, load_failure, other, share_error, song, without_addresses};
+pub use ddi_ui::said::{
+    Said, Song, api_path, file, io, js_error, json, load_failure, other, share_error, song, without_addresses,
+};
 
 /// Why a kept play could not be replayed or be a ghost, as a record
 /// carries it: an imported skin by no name
@@ -123,6 +125,47 @@ mod tests {
         );
         assert_eq!(said("appending: Someone's: Song (os error 2)"), "appending");
         assert_eq!(said("Someone/x (os error 2)"), "failed");
+    }
+
+    /// Round LW: an I/O error by the system's words and number, or by its
+    /// kind; never the words a program wrapped in it (a path, a person's
+    /// name, the redaction's places, direction and control characters).
+    #[test]
+    fn an_io_error_by_the_systems_words_or_its_kind() {
+        use std::io::{Error, ErrorKind};
+        let os = Error::from_raw_os_error(13);
+        let said = io(&os);
+        assert!(said.as_str().ends_with("(os error 13)"), "{said}");
+        assert_eq!(said, os.to_string());
+        for hostile in [
+            "/Users/jan/Library/Caches/x.json: denied",
+            "cache:logs/x ~/Music/Jan's Pack",
+            "Jan\u{202e}txt.exe\n\u{1b}[2J",
+        ] {
+            assert_eq!(io(&Error::other(hostile)), "other error");
+            assert_eq!(io(&Error::new(ErrorKind::NotFound, hostile)), "entity not found");
+        }
+    }
+
+    /// Round LW: a JSON reader's error by its kind and place, never what
+    /// it quoted of what it read.
+    #[test]
+    fn a_json_error_by_its_kind_and_place() {
+        let e = serde_json::from_str::<serde_json::Value>("{\"jan\": /Users/jan}").unwrap_err();
+        assert_eq!(json(&e), "not JSON at line 1 column 9");
+        let e = serde_json::from_str::<u32>("\"Jan\u{202e}'s /Users/jan\"").unwrap_err();
+        let said = json(&e);
+        assert!(said.as_str().starts_with("JSON of another shape at line 1"), "{said}");
+        assert!(!said.as_str().contains("jan") && !said.as_str().contains("Jan"), "{said}");
+        let e = serde_json::from_str::<serde_json::Value>("[1, 2").unwrap_err();
+        assert!(json(&e).as_str().starts_with("JSON cut short"), "{}", json(&e));
+    }
+
+    /// Round LW: a file by its kind alone, as `ddi_noteskin::said::file`.
+    #[test]
+    fn a_file_by_its_kind_alone() {
+        assert_eq!(file("/Users/jan/Music/Jan's Pack/bn.PNG"), "a .png file");
+        assert_eq!(file("cache:rooms/~\u{202e}x"), "a file");
     }
 
     /// Round LG3: a song's id as a record writes it ([`ddi_ui::said::Song`]).

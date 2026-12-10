@@ -15,6 +15,42 @@ use crate::screens::failures::LoadFailure;
 /// three crates' `said` modules, `ddi_noteskin::said`'s.
 pub use ddi_noteskin::said::Said;
 
+/// A file someone named, by its kind alone (round LW,
+/// `ddi_noteskin::said::file`).
+pub use ddi_noteskin::said::file;
+
+/// An I/O error as a record carries it (round LW): the operating system's
+/// own words and number (`Permission denied (os error 13)`, as
+/// [`other`] keeps them) where the system made the error, else its kind
+/// in the standard library's words (`entity not found`); never words a
+/// program put in one, which may name a file.
+pub fn io(e: &std::io::Error) -> Said<'static> {
+    if e.raw_os_error().is_some()
+        && let Some(words) = os_error(&e.to_string())
+    {
+        return Said::decided(words);
+    }
+    Said::decided(e.kind().to_string())
+}
+
+/// A JSON reader's error as a record carries it (round LW): what kind of
+/// error and where (`not JSON at line 3 column 9`); never its words, which
+/// may quote what was read.
+pub fn json(e: &serde_json::Error) -> Said<'static> {
+    use serde_json::error::Category;
+    let what = match e.classify() {
+        Category::Io => "not read",
+        Category::Syntax => "not JSON",
+        Category::Data => "JSON of another shape",
+        Category::Eof => "JSON cut short",
+    };
+    Said::decided(if e.line() > 0 {
+        format!("{what} at line {} column {}", e.line(), e.column())
+    } else {
+        what.to_string()
+    })
+}
+
 /// `text` (an error's words) with every web address in it cut to its
 /// host (`https://example.com/…`): a record never carries an address's
 /// path or query, where a share's id, a ticket, an invite or a song's
