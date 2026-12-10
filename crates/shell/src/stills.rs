@@ -2148,7 +2148,6 @@ impl<L: SkinLoad> Stills<L> {
         start: impl FnMut(&str, &Layout, Env) -> L,
         install: impl FnMut(L::Skin) -> Staging,
     ) -> Vec<(String, Option<wgpu::Texture>)> {
-        self.queue.set_budget(kept_bytes(scale, self.small));
         let (wanted, warm) = inbox.take();
         let mut out = Vec::new();
         if let Some(wanted) = wanted {
@@ -2158,6 +2157,9 @@ impl<L: SkinLoad> Stills<L> {
         if warm {
             out.extend(given(self.want(&Wanted::warm())));
         }
+        // The budget after this frame's asking (code review 4): a scale
+        // changed with a new screen trims past what that screen shows.
+        self.queue.set_budget(kept_bytes(scale, self.small));
         self.tidy();
         // Drawing ahead (round PL): a step of it where the share allows,
         // what it took counted against the share.
