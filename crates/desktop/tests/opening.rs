@@ -30,6 +30,7 @@ use ddi_desktop::gpu;
 use ddi_desktop::shell::Shell;
 use ddi_platform::HostTime;
 use ddi_platform::storage::{self, MemoryStore};
+use ddi_render::skin_store;
 
 const SIZE: [u32; 2] = [1280, 720];
 const FRAME: f64 = 0.016;
@@ -519,6 +520,83 @@ fn what_the_loader_readied_is_there_on_the_first_screens() {
         }
         run.seen("the results");
     }
+    hold::unbounded(false);
+    ddi_desktop::history::set_threaded_for_tests(None);
+}
+
+/// From its start prompt to its results a play holds its skin once on the
+/// device (round SKM): the play's view adopts the copy of the skin's
+/// textures the field preview (the prompt's controls diagram) holds,
+/// uploading nothing, and both draw from that one copy while the play
+/// shows. Counted by the store (`ddi_render::skin_store`), every frame.
+#[test]
+fn a_play_holds_its_skin_once() {
+    let _turn = turn();
+    common::indexes();
+    ddi_desktop::audio::set_headless(true);
+    storage::install(Rc::new(MemoryStore::default()));
+    let Some(adapter) = common::gpu::adapter_or_skip() else {
+        return;
+    };
+    hold::unbounded(true);
+    let mut run = Run::new(&adapter);
+    while run.waiting() && run.t < 30.0 {
+        run.step();
+    }
+    assert!(run.readied(), "not readied");
+    run.past_the_menu("song select from the menu");
+    let before = skin_store::stats_all();
+    assert_eq!(
+        before.skins, 1,
+        "the field preview's copy alone: {before:?}"
+    );
+    // Every frame from the prompt to the results: one copy, the same.
+    let mut users = 0;
+    let mut frames = |run: &mut Run, what: &str, done: &mut dyn FnMut(&Run) -> bool| {
+        for _ in 0..900 {
+            run.step();
+            let now = skin_store::stats_all();
+            assert!(
+                now.skins == 1 && now.bytes == before.bytes,
+                "{what}: {now:?}, {before:?} before the prompt"
+            );
+            users = users.max(now.users);
+            if done(run) {
+                return;
+            }
+        }
+        panic!("{what}: never came ({})", run.top());
+    };
+    run.shell.offscreen_key("Enter", "Enter");
+    frames(&mut run, "the prompt", &mut |r| r.layer("play-prompt"));
+    run.shell.offscreen_key("Enter", "Enter");
+    frames(&mut run, "the play's start", &mut |r| {
+        r.shell.play.playing()
+    });
+    let mut shown = 0;
+    frames(&mut run, "the play", &mut |_| {
+        shown += 1;
+        shown > 60
+    });
+    run.shell.offscreen_key("Escape", "Escape");
+    run.step();
+    run.shell.offscreen_key("Escape", "Escape");
+    frames(&mut run, "the results", &mut |r| r.top() == "results");
+    let mut shown = 0;
+    frames(&mut run, "on the results", &mut |_| {
+        shown += 1;
+        shown > 30
+    });
+    let after = skin_store::stats_all();
+    assert!(
+        users >= 2,
+        "the play's view drew from the preview's copy: {users}"
+    );
+    assert_eq!(
+        after.shared, before.shared,
+        "nothing uploaded again: {after:?}"
+    );
+    assert!(after.adopted > before.adopted, "adopted: {after:?}");
     hold::unbounded(false);
     ddi_desktop::history::set_threaded_for_tests(None);
 }

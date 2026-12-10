@@ -2173,7 +2173,12 @@ outlined. Each finding was first made a test that failed.
   lost device's go with its renderers. Options' preview, a chooser's
   stills and live tiles, the chart editor's field and a play all install
   through it (`ddi_shell::stage::upload_noteskin`); a play shares with
-  Options' preview where its textures are made alike. What is drawn is
+  Options' preview where its textures are made alike, which since round
+  SKM is wherever a texture may have a second view (all but WebGL2):
+  a picture's renderer, drawn offscreen, makes them as a play on a plain
+  view does, sRGB with that plain view, which every quad samples (before,
+  plain textures, a second copy of Infinito's 163 MB from the prompt to
+  the results). What is drawn is
   the same (the tests compare a chooser's tiles drawn both ways, pixel
   for pixel). The web's loads give each load its own copies of a cached
   drawing's bitmap (`createImageBitmap` from the kept one), so two loads

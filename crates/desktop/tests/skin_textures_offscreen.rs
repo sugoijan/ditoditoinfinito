@@ -374,6 +374,38 @@ fn a_copy_shared_twice_at_once_is_never_lost() {
     assert!(Rc::ptr_eq(&found, &preview));
 }
 
+/// A play's renderer and a picture's (the field preview, a chooser's
+/// stills, the editor's field) make a skin's textures alike, so that they
+/// share one copy (round SKM): on a surface with a plain view (desktop,
+/// WebGPU), drawn offscreen (WebGL2's play) or for a picture, on a device
+/// whose textures may have a second view, every one an sRGB texture with
+/// its plain view, which the skins' quads sample. The web's renderers
+/// are made by this same code.
+#[test]
+fn a_play_and_a_picture_make_a_skin_alike() {
+    let Some(adapter) = common::gpu::adapter_or_skip() else {
+        return;
+    };
+    let (device, queue) = gpu::device(&adapter).unwrap();
+    use ddi_render::{Renderer, SkinBlending};
+    let srgb = wgpu::TextureFormat::Rgba8UnormSrgb;
+    let plain = wgpu::TextureFormat::Rgba8Unorm;
+    let half = wgpu::TextureFormat::Rgba16Float;
+    let key = |format, blending| {
+        Renderer::new(&device, &queue, format, blending, &[ddi_render::HUD_FONT]).share_key(7)
+    };
+    let play = key(srgb, SkinBlending::PlainView(plain));
+    let offscreen = key(srgb, SkinBlending::Offscreen(half));
+    let picture = key(plain, SkinBlending::for_picture(Some(half)));
+    assert_eq!(
+        (play.srgb, play.plain_textures, play.plain_view),
+        (true, false, true),
+        "a play's: {play:?}"
+    );
+    assert_eq!(picture, play, "a picture's");
+    assert_eq!(offscreen, play, "drawn offscreen");
+}
+
 /// A new device holds nothing until its renderers load again, and loads
 /// share on it as on the first.
 #[test]

@@ -214,7 +214,10 @@ Rust and the browser are implementation details, not advertised features.
   has packed it, the others adopt it with bind groups of their own,
   `Renderer::adopt_noteskin`; known by the play's textures and their
   images' pixels' hashes, `NoteskinPlay::content_key`, and the format
-  its textures are made in; held weakly, freed with the last renderer
+  its textures are made in, a play's and a picture's alike (sRGB with a
+  plain view) wherever a texture may have a second view, all but WebGL2,
+  so a play holds its skin once with Settings' and the prompt's
+  preview, round SKM; held weakly, freed with the last renderer
   using it, per device; `__DDI_DEBUG.ui.skinTextures`); each run of skins' quads put in an
   order drawing the same pixels in fewer batches
   (`crates/render/src/batching.rs`: a quad joins an earlier batch of its

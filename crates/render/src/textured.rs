@@ -394,8 +394,8 @@ pub struct TexturedPipeline {
     /// passes with the stencil ([`TexturedPipeline::masked`]).
     masked: bool,
     /// Textures are made plain (their texels as encoded, sampled so),
-    /// not sRGB with a plain view: a target with no other view of its
-    /// textures (WebGL2) draws quads only to a plain texture.
+    /// not sRGB with a plain view: quads drawn only to a plain texture on
+    /// a device whose textures have no other view (WebGL2).
     plain_textures: bool,
     globals: wgpu::Buffer,
     globals_layout: wgpu::BindGroupLayout,
@@ -446,6 +446,13 @@ pub struct TexturedPipeline {
     batcher: crate::batching::Batcher,
 }
 
+/// Whether `device`'s textures may have a view in another format than
+/// their own (sRGB or not): every backend but WebGL2 and GLES
+/// (`wgpu::DownlevelFlags::VIEW_FORMATS`, which those alone lack).
+fn second_views(device: &wgpu::Device) -> bool {
+    device.adapter_info().backend != wgpu::Backend::Gl
+}
+
 /// What batches `q` (`crate::batching::Key`): its texture, a packed one
 /// standing for its atlas page (`atlas`), its blend, its wrap and its
 /// material's.
@@ -484,7 +491,8 @@ impl TexturedPipeline {
     /// Pipelines drawing to `format`, and, with `gamma`, to that plain
     /// (non-sRGB) view of the same target, blending as StepMania does
     /// ([`TexturedPipeline::draw`]); with `plain_textures`, quads are only
-    /// drawn there and their textures are plain.
+    /// drawn there, and their textures are plain where the device allows
+    /// a texture no second view (WebGL2: `second_views`).
     pub fn new(
         device: &wgpu::Device,
         format: wgpu::TextureFormat,
@@ -531,7 +539,11 @@ impl TexturedPipeline {
             ],
             immediate_size: 0,
         });
-        let plain_textures = plain_textures && gamma.is_some();
+        // Elsewhere they are made as a play's on a plain view are, sRGB
+        // with a plain view, through which every quad samples them all the
+        // same: one copy of a skin serves a play and a picture alike
+        // (`crate::skin_store`, round SKM).
+        let plain_textures = plain_textures && gamma.is_some() && !second_views(device);
         let sampler = |mode| {
             device.create_sampler(&wgpu::SamplerDescriptor {
                 label: Some("ddi-textured-sampler"),
