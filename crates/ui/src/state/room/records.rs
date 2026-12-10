@@ -140,7 +140,6 @@ pub fn refusal_words(r: &Refusal) -> (&'static str, String) {
         Refusal::Chart(u) => ("chart", format!("{u:?}")),
         Refusal::Load(p) => ("load", p.code().to_string()),
         Refusal::Preparing => ("preparing", String::new()),
-        Refusal::MatchStarted => ("match started", String::new()),
         Refusal::OverLimit(l) => ("over limit", format!("{l:?}")),
     }
 }
