@@ -1465,7 +1465,8 @@ Rust and the browser are implementation details, not advertised features.
   opening a screen by `ddi_ui::screens::options::ahead::plan` (the
   home's stills, the last section's cards, its focused card's chooser
   or dial, the rest of it, the other sections, Advanced's last), drawn
-  one a frame under `stills::AHEAD_SHARE` of measured work (counted by
+  one a frame under `stills::AHEAD_SHARE` of measured work, a
+  quarter of the time whatever the frame rate (counted by
   kind where the clock is coarse, its skin's textures a quarter of the
   budget a frame there, and on the web each frame's whole work past
   the others' charged too, `Stills::frame_took`), one skin readied at

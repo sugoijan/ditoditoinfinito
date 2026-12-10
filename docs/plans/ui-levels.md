@@ -5676,14 +5676,19 @@ home, a section and a chooser show their pictures as they open.
   first, the last drawn first, and drawing ahead stops there rather
   than draw what it would let go.
 - *A share of the frame* (`stills::AHEAD_SHARE`, 4 ms): a credit each
-  frame adds, never more than one frame's worth; a step drawing ahead
+  frame adds, a quarter of the frame's length on the host's clock, at
+  most 4 ms a frame (code review 4 of 2026-12-10: it was 4 ms a frame
+  whatever its length, half the time at 120 Hz), never more than one
+  frame's worth; a step drawing ahead
   (a still, or a skin's textures put on, `STAGE_PIXELS` a frame) takes
   what the host clock says it cost, so a 20 ms still is followed by
   four frames with none. Where the clock's smallest step is over 0.25
   ms (`COARSE_CLOCK`, Firefox's millisecond) each step is counted at
   least at its kind's measured cost (`stills::counted`: 3 to 31 ms),
   and a skin's textures are put on a quarter of `STAGE_PIXELS` a frame
-  (`AHEAD_STAGE_COARSE`). On the web each frame's whole work is told
+  (`AHEAD_STAGE_COARSE`); the frame's length is read from that clock
+  all the same, a millisecond either way on frames of 8 to 17 ms,
+  which averages out over the frames. On the web each frame's whole work is told
   the stills too (`Stills::frame_took`): a frame with a step is charged
   what it took past the running mean of the frames without one, less
   what the step was charged, since WebGL runs what a step recorded at

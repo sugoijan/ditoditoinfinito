@@ -91,9 +91,10 @@ impl Weighs for wgpu::Texture {
 /// The share of a frame drawing ahead may take on average (round PL): a
 /// quarter of a 60 Hz frame. A still is drawn whole in one frame (its
 /// skin readied over several, [`STAGE_PIXELS`] a frame), so the share is
-/// kept as a credit: each frame adds it (never more than one frame's
-/// worth), each step drawing ahead takes what it cost, and none is begun
-/// while the credit is spent.
+/// kept as a credit: each frame adds it by its length (a quarter of the
+/// time; code review 4), at most this a frame and never more than one
+/// frame's worth in all, each step drawing ahead takes what it cost, and
+/// none is begun while the credit is spent.
 pub const AHEAD_SHARE: f64 = 0.004;
 
 /// A clock whose smallest step is over this (Firefox's millisecond) is
@@ -1338,6 +1339,9 @@ pub struct Stills<L: SkinLoad> {
     /// clock (the live tiles' frames never charged to drawing ahead).
     still_step: bool,
     still_took: Option<f64>,
+    /// When the share's credit was last added to, on the host's clock
+    /// (code review 4: the share a unit of time, [`Stills::take_ahead`]).
+    credit_at: Option<f64>,
     /// The skin the stills' preview holds was readied for a still drawn
     /// ahead, no screen's still since (round PA3,
     /// [`Stills::let_go_once_listed`]).
@@ -1532,6 +1536,7 @@ impl<L: SkinLoad> Default for Stills<L> {
             play: false,
             still_step: true,
             still_took: None,
+            credit_at: None,
             ahead_skin: false,
             credit: 0.0,
             resolution: f64::INFINITY,
@@ -1926,7 +1931,16 @@ impl<L: SkinLoad> Stills<L> {
         if !self.ahead_open {
             return false;
         }
-        self.credit = (self.credit + AHEAD_SHARE).min(AHEAD_SHARE);
+        // The share by the frame's length (code review 4): a frame at
+        // 120 Hz adds half what one at 60 Hz does, a longer one no more
+        // than a 60 Hz frame's (no clock: a whole frame's).
+        let now = self.host_clock().map(|c| c());
+        let part = match (now, self.credit_at) {
+            (Some(now), Some(then)) => ((now - then) * 60.0).clamp(0.0, 1.0),
+            _ => 1.0,
+        };
+        self.credit_at = now;
+        self.credit = (self.credit + AHEAD_SHARE * part).min(AHEAD_SHARE);
         if self.queue.shown_pending() {
             return false;
         }
@@ -4031,5 +4045,35 @@ mod tests {
             assert!(!s.passes.hands.preparing(), "{how}: let go");
             assert!(!s.pending(), "{how}: an idle shell asks for no frames");
         }
+    }
+
+    /// Code review 4, finding 5: the share is a quarter of the time, not
+    /// of a frame: over two seconds, as many stills of 20 ms drawn ahead
+    /// at 120 Hz as at 60 Hz, and no more at 30 Hz.
+    #[test]
+    fn the_share_is_a_part_of_the_time_whatever_the_frame_rate() {
+        let steps = |hz: f64| {
+            let settings = Settings::default();
+            let mut s = readied(&settings);
+            let now = Rc::new(std::cell::Cell::new(0.0));
+            let t = now.clone();
+            s.set_host_clock(Rc::new(move || t.get()));
+            s.queue.set_ahead(jobs_of(&pictures("chooser-still/row", 400, 0)));
+            s.set_ahead_open(true);
+            let mut n = 0usize;
+            for _ in 0..(2.0 * hz) as usize {
+                now.set(now.get() + 1.0 / hz);
+                if s.ahead_turn() && s.queue.jobs.front().is_some_and(|j| j.ahead) {
+                    n += 1;
+                    s.credit -= 0.020;
+                }
+            }
+            n
+        };
+        let (at30, at60, at120, at240) = (steps(30.0), steps(60.0), steps(120.0), steps(240.0));
+        assert!((23..=25).contains(&at60), "{at60}");
+        assert!(at120.abs_diff(at60) <= 1, "{at120} at 120 Hz, {at60} at 60 Hz");
+        assert!(at240.abs_diff(at60) <= 1, "{at240} at 240 Hz, {at60} at 60 Hz");
+        assert!(at30 <= at60, "{at30} at 30 Hz");
     }
 }
