@@ -85,7 +85,21 @@ fn browser_usb(id: &str) -> Option<[u16; 2]> {
         ])
     })?
 }
-pub fn detect(pad: &ConnectedPad) -> (Family, &'static str) {
+/// How [`detect`] knew a controller's family (a controller's Details
+/// says it).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Why {
+    /// Its USB vendor and product numbers.
+    UsbIds,
+    /// A Sony or Nintendo controller of a model not known: no family's art.
+    UnknownModel,
+    /// Its reported name, one family's alone.
+    Name,
+    /// Nothing that says.
+    Unrecognized,
+}
+
+pub fn detect(pad: &ConnectedPad) -> (Family, Why) {
     use Family::*;
     if let Some([vendor, product]) = pad.vendor_product.or_else(|| browser_usb(&pad.id)) {
         let family = match (vendor, product) {
@@ -100,11 +114,11 @@ pub fn detect(pad: &ConnectedPad) -> (Family, &'static str) {
             _ => None,
         };
         if let Some(f) = family {
-            return (f, "USB vendor/product");
+            return (f, Why::UsbIds);
         }
         // Unsupported Nintendo/Sony models must not inherit another model's art.
         if matches!(vendor, 0x054c | 0x057e) {
-            return (Generic, "unknown model");
+            return (Generic, Why::UnknownModel);
         }
     }
     let name = pad.id.to_ascii_lowercase();
@@ -120,9 +134,9 @@ pub fn detect(pad: &ConnectedPad) -> (Family, &'static str) {
     } else if name.contains("switch pro") || name.contains("joy-con (l+r)") {
         Nintendo
     } else {
-        return (Generic, "unrecognized identity");
+        return (Generic, Why::Unrecognized);
     };
-    (f, "specific reported name")
+    (f, Why::Name)
 }
 
 /// A controller's name as people know it (round PC), from what the

@@ -12,7 +12,7 @@ use ddi_engine::ConnectedPad;
 use ddi_l10n::UiText;
 use ddi_l10n::msg::{common, options as m};
 
-use crate::controller_hints::{Family, MappingFrom, PadFacts};
+use crate::controller_hints::{Family, MappingFrom, PadFacts, Why};
 use crate::nav::Focusable;
 use crate::screen::{Cx, Handled, Input, Screen};
 
@@ -61,9 +61,9 @@ pub fn lines(d: &PadDetails) -> Vec<String> {
     });
     out.push(
         match why {
-            "USB vendor/product" => m::pad_details_hints_ids(family),
-            "specific reported name" => m::pad_details_hints_name(family),
-            _ => m::pad_details_hints_unknown(family),
+            Why::UsbIds => m::pad_details_hints_ids(family),
+            Why::Name => m::pad_details_hints_name(family),
+            Why::UnknownModel | Why::Unrecognized => m::pad_details_hints_unknown(family),
         }
         .into(),
     );
@@ -188,4 +188,40 @@ impl Screen for PadDialog {
             _ => Handled::No,
         }
     }
+}
+
+/// Round S6B: the Details' hints line says how the family was known, by
+/// its numbers, its name, or neither (an unknown model of a known maker
+/// too), as before the reason was an enum.
+#[cfg(test)]
+#[test]
+fn the_hints_line_says_how_the_family_was_known() {
+    ddi_l10n::set_language("en");
+    let hints = |id: &str| {
+        let d = PadDetails {
+            name: UiText::data(id),
+            pad: ConnectedPad {
+                id: id.into(),
+                index: 0,
+                standard: true,
+                vendor_product: None,
+            },
+            connected: 1,
+            facts: None,
+        };
+        lines(&d)[4].clone()
+    };
+    let got = [
+        hints("Xbox Wireless Controller (STANDARD GAMEPAD Vendor: 045e Product: 0b13)"),
+        hints("Wireless DualShock 4 pad"),
+        hints("054c-0268-PLAYSTATION(R)3 Controller"),
+        hints("Generic USB Joystick"),
+    ];
+    let want = [
+        String::from(m::pad_details_hints_ids(UiText::data("Xbox"))),
+        String::from(m::pad_details_hints_name(UiText::data("PlayStation"))),
+        String::from(m::pad_details_hints_unknown(UiText::data(String::from(m::pad_style_generic())))),
+        String::from(m::pad_details_hints_unknown(UiText::data(String::from(m::pad_style_generic())))),
+    ];
+    assert_eq!(got, want);
 }
