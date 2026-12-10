@@ -681,7 +681,7 @@ fn call_with(
         }
         Act::PadDetails(details) => {
             cx.overlay(
-                super::options_pad_details::PadDialog::new(env.clone(), *details),
+                super::options_pad_details::dialog(env.clone(), *details),
                 true,
             );
         }

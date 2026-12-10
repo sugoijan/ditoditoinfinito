@@ -3307,7 +3307,7 @@ fn walk() -> BTreeSet<String> {
         shown(&mut h, &mut found);
         // A controller's Details (round PC), in each of its states, its
         // Copy pressed too.
-        use super::options_pad_details::{PadDetails, PadDialog};
+        use super::options_pad_details::{PadDetails, dialog};
         use crate::controller_hints::{MappingFrom, PadFacts};
         for (id, standard, connected, facts) in [
             (
@@ -3358,7 +3358,7 @@ fn walk() -> BTreeSet<String> {
                     }),
                 };
                 let mut h = harness();
-                h.push(PadDialog::new(env.clone(), details));
+                h.push(dialog(env.clone(), details));
                 shown(&mut h, &mut found);
                 h.tap(crate::PointerKind::Mouse, "Copy");
                 shown(&mut h, &mut found);
@@ -3479,7 +3479,7 @@ fn plugins_walk(env: &Env, model: &OptionsModel, found: &mut BTreeSet<String>) {
     // Drawn: each plugin's details dialog (its Copy pressed too).
     for plugin in p::sample_view().plugins {
         let mut h = Harness::new(DESIGN, [1280.0, 720.0], 1.0, TextMode::Own);
-        h.push(p::PluginDialog::new(env.clone(), plugin));
+        h.push(p::dialog(env.clone(), plugin));
         shown(&mut h, found);
         h.tap(crate::PointerKind::Mouse, "Copy");
         shown(&mut h, found);

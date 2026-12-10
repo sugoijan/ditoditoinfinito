@@ -487,3 +487,154 @@ impl Screen for ActionsDialog {
         }
     }
 }
+
+/// A paragraph of a [`DetailsDialog`]: its text, the look's color it is
+/// drawn in, and whether a gap follows it (none after the last, nor
+/// between a label and what it labels).
+#[derive(Clone, Debug, PartialEq)]
+pub struct Paragraph {
+    pub text: String,
+    pub color: &'static str,
+    pub gap_after: bool,
+}
+
+impl Paragraph {
+    pub fn new(text: impl Into<String>, color: &'static str) -> Paragraph {
+        Paragraph {
+            text: text.into(),
+            color,
+            gap_after: true,
+        }
+    }
+}
+
+/// What a [`DetailsDialog`] shows, made in the language and at the level
+/// of the moment it is built.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Details {
+    pub title: String,
+    pub paragraphs: Vec<Paragraph>,
+    /// Open its page: the button's label and the page's address.
+    pub page: Option<(String, String)>,
+    /// Copy's label, and its label once pressed.
+    pub copy: [String; 2],
+    /// What Copy copies.
+    pub copy_text: String,
+}
+
+/// The Details of something over Settings (round DW: a controller's,
+/// `options_pad_details`, and a source plugin's, `options_plugins`): its
+/// name, its paragraphs, Close (chosen first), Open its page where it
+/// has one, and Copy (the shell copies, `UiRequest::CopyText`; the button
+/// then says so). Nothing is stored.
+pub struct DetailsDialog {
+    env: Env,
+    layer: &'static str,
+    details: Box<dyn Fn() -> Details>,
+    copied: bool,
+}
+
+impl DetailsDialog {
+    /// The dialog named `layer` among the layers, showing what `details`
+    /// makes each time it is built (in the language then).
+    pub fn new(env: Env, layer: &'static str, details: impl Fn() -> Details + 'static) -> DetailsDialog {
+        DetailsDialog {
+            env,
+            layer,
+            details: Box::new(details),
+            copied: false,
+        }
+    }
+
+    fn buttons(&self, d: &Details) -> Vec<(&'static str, String, &'static str)> {
+        let mut b = vec![("Close", common::close().into(), "Button")];
+        if let Some((label, _)) = &d.page {
+            b.push(("Page", label.clone(), "Button"));
+        }
+        b.push(("Copy", d.copy[usize::from(self.copied)].clone(), "Button"));
+        b
+    }
+}
+
+impl Screen for DetailsDialog {
+    fn presentation(&self) -> Option<crate::look::Presentation<'_>> {
+        Some(self.env.presentation())
+    }
+
+    fn name(&self) -> &str {
+        self.layer
+    }
+
+    fn build(&mut self, cx: &mut Cx) -> Actor {
+        let d = (self.details)();
+        let vp = cx.viewport().screen;
+        let (screen, scale) = super::narrow_fit(&self.env, vp);
+        let env = self.env.clone();
+        let w = 580.0_f32.min(screen[0] - 32.0);
+        let (line, gap) = (18.0, 8.0);
+        let wrapped: Vec<Vec<String>> = d
+            .paragraphs
+            .iter()
+            .map(|p| wrap_lines(&p.text, w - 48.0, 14.0))
+            .collect();
+        let lines: usize = wrapped.iter().map(Vec::len).sum();
+        let gaps = d.paragraphs.iter().filter(|p| p.gap_after).count();
+        let h = 160.0 + lines as f32 * line + gaps as f32 * gap;
+        let (mut c, [x, y]) = shell(&env, screen, [w, h], &d.title);
+        let mut at = y + 66.0;
+        let mut i = 0;
+        for (p, wrapped) in d.paragraphs.iter().zip(&wrapped) {
+            for l in wrapped {
+                let mut t = env.text(&format!("Body{i}"), l, 14.0, 400, p.color);
+                look::ellipsized(&mut t, w - 48.0);
+                c.push(left(t, x + 24.0, at));
+                at += line;
+                i += 1;
+            }
+            if p.gap_after {
+                at += gap;
+            }
+        }
+        let buttons = self.buttons(&d);
+        c.extend(button_rows(&env, &buttons, buttons.len(), [x, y, w, h], 180.0));
+        self.env.state.borrow_mut().page_items = buttons.iter().map(|(n, _, _)| n.to_string()).collect();
+        fitted_dialog(c, screen, h, scale)
+    }
+
+    fn focusables(&self) -> Vec<Focusable> {
+        // Close first: what a press of Start alone does here.
+        self.buttons(&(self.details)())
+            .into_iter()
+            .map(|(n, _, _)| Focusable::new(n))
+            .collect()
+    }
+
+    fn input(&mut self, input: &Input, root: &mut Actor, cx: &mut Cx) -> Handled {
+        match input {
+            Input::Activate { name } => {
+                match name.as_str() {
+                    "Close" => cx.close(true),
+                    "Page" => {
+                        if let Some((_, url)) = (self.details)().page {
+                            cx.request(crate::UiRequest::OpenUrl(url));
+                        }
+                    }
+                    "Copy" => {
+                        cx.request(crate::UiRequest::CopyText((self.details)().copy_text));
+                        self.copied = true;
+                        *root = self.build(cx);
+                        root.finish_tweening();
+                        cx.focus("Copy");
+                    }
+                    _ => return Handled::No,
+                }
+                Handled::Yes
+            }
+            Input::Outside => {
+                cx.close(true);
+                Handled::Yes
+            }
+            _ => Handled::No,
+        }
+    }
+}

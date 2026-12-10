@@ -7,14 +7,11 @@
 //! chosen; Close (chosen first) and Copy, which copies them as text for a
 //! report. Nothing here is stored: the bindings stay under the id.
 
-use ddi_actor::Actor;
 use ddi_engine::ConnectedPad;
 use ddi_l10n::UiText;
-use ddi_l10n::msg::{common, options as m};
+use ddi_l10n::msg::options as m;
 
 use crate::controller_hints::{Family, MappingFrom, PadFacts, Why};
-use crate::nav::Focusable;
-use crate::screen::{Cx, Handled, Input, Screen};
 
 /// The dialog's name among the layers.
 pub const PAD_DETAILS: &str = "options-pad-details";
@@ -71,123 +68,31 @@ pub fn lines(d: &PadDetails) -> Vec<String> {
     out
 }
 
-/// A controller's Details over Settings.
-pub struct PadDialog {
-    env: super::Env,
-    details: PadDetails,
-    copied: bool,
-}
-
-impl PadDialog {
-    pub fn new(env: super::Env, details: PadDetails) -> PadDialog {
-        PadDialog {
-            env,
-            details,
-            copied: false,
-        }
-    }
-
-    fn buttons(&self) -> Vec<(&'static str, String, &'static str)> {
-        let copy = if self.copied {
-            m::pad_details_copied()
-        } else {
-            m::pad_details_copy()
-        };
-        vec![
-            ("Close", common::close().into(), "Button"),
-            ("Copy", copy.into(), "Button"),
-        ]
-    }
-}
-
-impl Screen for PadDialog {
-    fn presentation(&self) -> Option<crate::look::Presentation<'_>> {
-        Some(self.env.presentation())
-    }
-
-    fn name(&self) -> &str {
-        PAD_DETAILS
-    }
-
-    fn build(&mut self, cx: &mut Cx) -> Actor {
-        use super::dialog::{button_rows, fitted_dialog, shell, wrap_lines};
-        let vp = cx.viewport().screen;
-        let (screen, scale) = super::narrow_fit(&self.env, vp);
-        let env = self.env.clone();
-        let w = 580.0_f32.min(screen[0] - 32.0);
-        let (line, gap) = (18.0, 8.0);
-        let paragraphs: Vec<(Vec<String>, &'static str)> = lines(&self.details)
-            .into_iter()
+/// A controller's Details over Settings: its card's name, [`lines`]
+/// (the description in the text's color, the rest muted), Close and Copy,
+/// which copies the name and the lines as text.
+pub fn dialog(env: super::Env, details: PadDetails) -> super::dialog::DetailsDialog {
+    use super::dialog::{Details, DetailsDialog, Paragraph};
+    DetailsDialog::new(env, PAD_DETAILS, move || {
+        let lines = lines(&details);
+        let mut paragraphs: Vec<Paragraph> = lines
+            .iter()
             .enumerate()
-            .map(|(i, text)| {
-                (
-                    wrap_lines(&text, w - 48.0, 14.0),
-                    if i == 0 { "Text" } else { "Muted" },
-                )
-            })
+            .map(|(i, text)| Paragraph::new(text.clone(), if i == 0 { "Text" } else { "Muted" }))
             .collect();
-        let count: usize = paragraphs.iter().map(|(l, _)| l.len()).sum();
-        let body = count as f32 * line + paragraphs.len().saturating_sub(1) as f32 * gap;
-        let h = 160.0 + body;
-        let (mut c, [x, y]) = shell(&env, screen, [w, h], self.details.name.as_str());
-        let mut at = y + 66.0;
-        let mut i = 0;
-        for (wrapped, color) in &paragraphs {
-            for l in wrapped {
-                let mut t = env.text(&format!("Body{i}"), l, 14.0, 400, color);
-                crate::look::ellipsized(&mut t, w - 48.0);
-                c.push(super::left(t, x + 24.0, at));
-                at += line;
-                i += 1;
-            }
-            at += gap;
+        if let Some(last) = paragraphs.last_mut() {
+            last.gap_after = false;
         }
-        let buttons = self.buttons();
-        c.extend(button_rows(
-            &env,
-            &buttons,
-            buttons.len(),
-            [x, y, w, h],
-            180.0,
-        ));
-        self.env.state.borrow_mut().page_items =
-            buttons.iter().map(|(n, _, _)| n.to_string()).collect();
-        fitted_dialog(c, screen, h, scale)
-    }
-
-    fn focusables(&self) -> Vec<Focusable> {
-        // Close first: what a press of Start alone does here.
-        self.buttons()
-            .into_iter()
-            .map(|(n, _, _)| Focusable::new(n))
-            .collect()
-    }
-
-    fn input(&mut self, input: &Input, root: &mut Actor, cx: &mut Cx) -> Handled {
-        match input {
-            Input::Activate { name } => {
-                match name.as_str() {
-                    "Close" => cx.close(true),
-                    "Copy" => {
-                        let mut text = vec![self.details.name.to_string()];
-                        text.extend(lines(&self.details));
-                        cx.request(crate::UiRequest::CopyText(text.join("\n")));
-                        self.copied = true;
-                        *root = self.build(cx);
-                        root.finish_tweening();
-                        cx.focus("Copy");
-                    }
-                    _ => return Handled::No,
-                }
-                Handled::Yes
-            }
-            Input::Outside => {
-                cx.close(true);
-                Handled::Yes
-            }
-            _ => Handled::No,
+        let mut text = vec![details.name.to_string()];
+        text.extend(lines);
+        Details {
+            title: details.name.as_str().to_string(),
+            paragraphs,
+            page: None,
+            copy: [m::pad_details_copy().into(), m::pad_details_copied().into()],
+            copy_text: text.join("\n"),
         }
-    }
+    })
 }
 
 /// Round S6B: the Details' hints line says how the family was known, by

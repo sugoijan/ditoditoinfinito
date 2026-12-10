@@ -1732,7 +1732,8 @@ that the game never downloads, installs or updates plugins. Its rows:
   characters of its program's SHA-256 (the plugin's words, data), or
   what keeps it from running now; its sentence (Options' description
   panel, shown on focus) says what it is now. Under it a row with one
-  button, Details, opening a small dialog (`PluginDialog`, since round
+  button, Details, opening a small dialog (`options_plugins::dialog`, the
+  shared `dialog::DetailsDialog` since round DW; since round
   PF, 2026-11-29: the details had made the description panel, sized for
   the longest sentence on the screen, four lines tall in every section
   of Options): the plugin's name, what it is now, its version and

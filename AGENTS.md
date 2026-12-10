@@ -578,7 +578,7 @@ Rust and the browser are implementation details, not advertised features.
   its lead, the plugins folder's Open folder and Look again, This
   computer's switch, each installed plugin's switch and state, its
   Details opening a dialog of what it does, how far its songs go, its
-  page and SHA-256, `PluginDialog`, so the description panel keeps its
+  page and SHA-256, `options_plugins::dialog`, so the description panel keeps its
   height, the folders that are no plugin with why; Look again giving a
   plugin off for the run whose program was replaced a fresh start,
   `Host::set_installed`; a shell section's rows and its count's Reset carried
@@ -948,7 +948,8 @@ Rust and the browser are implementation details, not advertised features.
   name where none is left, two alike numbered; its bindings still kept
   under the whole id), its whole description, numbers, mapping and
   controls counted in a Details dialog its card offers at Advanced
-  (`screens/options_pad_details.rs`, `PadDialog`; what the shell knows
+  (`screens/options_pad_details.rs`, `dialog`, the plugins' Details' own
+  `screens::dialog::DetailsDialog`, round DW; what the shell knows
   of it, `controller_hints::note_facts`). A play's touch controls
   (`docs/plans/touch-controls.md`): `crate::touch_controls` places them,
   pure (`Settings::touch_controls`: Buttons under the thumbs, by default,

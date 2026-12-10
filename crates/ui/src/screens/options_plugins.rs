@@ -14,7 +14,7 @@
 //! - **Each installed plugin**: its switch (switching one on asks first,
 //!   the shell's), beside it its version, publisher and digest as its
 //!   folder says or what keeps it from running now, its description what
-//!   it is now; under it a row whose Details opens [`PluginDialog`]: what
+//!   it is now; under it a row whose Details opens [`dialog`]: what
 //!   it is now, its version and publisher, what it does, how far its
 //!   songs may go, its page (Open its page) and its program's whole
 //!   SHA-256 (Copy). A folder that is no plugin the game takes says why.
@@ -29,14 +29,12 @@
 //! Every text is a message or data: a plugin's name, version, publisher,
 //! page and hosts, a folder's name and paths are data.
 
-use ddi_actor::Actor;
 use ddi_l10n::UiText;
 use ddi_l10n::msg::{common, sources as m};
 
 use super::data::{OptionDef, OptionKind, OptionSection};
 use super::find_songs::Reach;
-use crate::nav::Focusable;
-use crate::screen::{Cx, Handled, Input, Screen};
+use crate::screen::Cx;
 
 /// The section's id (its English name).
 pub const SECTION: &str = "Plugins";
@@ -364,130 +362,38 @@ pub fn open_details(env: &super::Env, view: &PluginsView, id: &str, cx: &mut Cx)
     let Some(p) = details_of(view, id) else {
         return false;
     };
-    cx.overlay(PluginDialog::new(env.clone(), p.clone()), true);
+    cx.overlay(dialog(env.clone(), p.clone()), true);
     true
 }
 
 /// A plugin's details over Options (its Details row): its name, what it
 /// is now, its version and publisher as it says, what it does, how far
-/// its songs may go, its page and its program's SHA-256; Close (chosen
-/// first), Open its page where it names one, and Copy SHA-256 (the
-/// shell copies it: `UiRequest::CopyText`, then the button says Copied).
-pub struct PluginDialog {
-    env: super::Env,
-    plugin: PluginView,
-    copied: bool,
-}
-
-impl PluginDialog {
-    pub fn new(env: super::Env, plugin: PluginView) -> PluginDialog {
-        PluginDialog {
-            env,
-            plugin,
-            copied: false,
-        }
-    }
-
-    fn buttons(&self) -> Vec<(&'static str, String, &'static str)> {
-        let mut b = vec![("Close", common::close().into(), "Button")];
-        if self.plugin.homepage.is_some() {
-            b.push(("Page", m::plugins_open_page().into(), "Button"));
-        }
-        let copy = if self.copied {
-            m::plugins_details_copied()
-        } else {
-            m::plugins_details_copy()
-        };
-        b.push(("Copy", copy.into(), "Button"));
-        b
-    }
-}
-
-impl Screen for PluginDialog {
-    fn presentation(&self) -> Option<crate::look::Presentation<'_>> {
-        Some(self.env.presentation())
-    }
-
-    fn name(&self) -> &str {
-        DETAILS_DIALOG
-    }
-
-    fn build(&mut self, cx: &mut Cx) -> Actor {
-        use super::dialog::{button_rows, fitted_dialog, shell, wrap_lines};
-        let vp = cx.viewport().screen;
-        let (screen, scale) = super::narrow_fit(&self.env, vp);
-        let env = self.env.clone();
-        let w = 580.0_f32.min(screen[0] - 32.0);
-        let (line, gap) = (18.0, 8.0);
-        let paragraphs: Vec<(Vec<String>, &'static str)> = details(&self.plugin)
+/// its songs may go, its page and its program's SHA-256 ([`details`]: the
+/// digest's label and the digest one paragraph); Close (chosen first),
+/// Open its page where it names one, and Copy SHA-256 (the shell copies
+/// it: `UiRequest::CopyText`, then the button says Copied).
+pub fn dialog(env: super::Env, plugin: PluginView) -> super::dialog::DetailsDialog {
+    use super::dialog::{Details, DetailsDialog, Paragraph};
+    DetailsDialog::new(env, DETAILS_DIALOG, move || {
+        let mut paragraphs: Vec<Paragraph> = details(&plugin)
             .into_iter()
-            .map(|(text, color)| (wrap_lines(&text, w - 48.0, 14.0), color))
+            .map(|(text, color)| Paragraph::new(text, color))
             .collect();
-        let lines: usize = paragraphs.iter().map(|(l, _)| l.len()).sum();
-        // The digest's label and the digest read as one paragraph.
-        let gaps = paragraphs.len().saturating_sub(2);
-        let body = lines as f32 * line + gaps as f32 * gap;
-        let h = 160.0 + body;
-        let title: String = UiText::data(&self.plugin.name).into();
-        let (mut c, [x, y]) = shell(&env, screen, [w, h], &title);
-        let mut at = y + 66.0;
-        let mut i = 0;
-        for (n, (wrapped, color)) in paragraphs.iter().enumerate() {
-            for l in wrapped {
-                let mut t = env.text(&format!("Body{i}"), l, 14.0, 400, color);
-                crate::look::ellipsized(&mut t, w - 48.0);
-                c.push(super::left(t, x + 24.0, at));
-                at += line;
-                i += 1;
-            }
-            if n + 2 < paragraphs.len() {
-                at += gap;
-            }
+        let n = paragraphs.len();
+        for p in paragraphs.iter_mut().skip(n.saturating_sub(2)) {
+            p.gap_after = false;
         }
-        let buttons = self.buttons();
-        let per_row = buttons.len();
-        c.extend(button_rows(&env, &buttons, per_row, [x, y, w, h], 180.0));
-        self.env.state.borrow_mut().page_items =
-            buttons.iter().map(|(n, _, _)| n.to_string()).collect();
-        fitted_dialog(c, screen, h, scale)
-    }
-
-    fn focusables(&self) -> Vec<Focusable> {
-        // Close first: what a press of Start alone does here.
-        self.buttons()
-            .into_iter()
-            .map(|(n, _, _)| Focusable::new(n))
-            .collect()
-    }
-
-    fn input(&mut self, input: &Input, root: &mut Actor, cx: &mut Cx) -> Handled {
-        match input {
-            Input::Activate { name } => {
-                match name.as_str() {
-                    "Close" => cx.close(true),
-                    "Page" => {
-                        if let Some(url) = &self.plugin.homepage {
-                            cx.request(crate::UiRequest::OpenUrl(url.clone()));
-                        }
-                    }
-                    "Copy" => {
-                        cx.request(crate::UiRequest::CopyText(self.plugin.sha256.clone()));
-                        self.copied = true;
-                        *root = self.build(cx);
-                        root.finish_tweening();
-                        cx.focus("Copy");
-                    }
-                    _ => return Handled::No,
-                }
-                Handled::Yes
-            }
-            Input::Outside => {
-                cx.close(true);
-                Handled::Yes
-            }
-            _ => Handled::No,
+        Details {
+            title: UiText::data(&plugin.name).into(),
+            paragraphs,
+            page: plugin
+                .homepage
+                .clone()
+                .map(|url| (m::plugins_open_page().into(), url)),
+            copy: [m::plugins_details_copy().into(), m::plugins_details_copied().into()],
+            copy_text: plugin.sha256.clone(),
         }
-    }
+    })
 }
 
 /// `text` on one line (its runs of spaces and line breaks one space), at

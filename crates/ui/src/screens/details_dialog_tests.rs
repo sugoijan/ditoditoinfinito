@@ -4,15 +4,16 @@
 //! paragraphs too) at the Basic and the Advanced level, in English and
 //! Japanese, wide and narrow, before and after Copy; as text through
 //! [`crate::testing::rounded`], kept as a hash a case. Recorded before the
-//! two became one dialog, which drew them the same.
+//! two became one dialog (`dialog::DetailsDialog`), which draws them the
+//! same.
 
 use std::hash::{Hash, Hasher};
 
 use ddi_engine::ConnectedPad;
 use ddi_l10n::UiText;
 
-use super::options_pad_details::{PadDetails, PadDialog};
-use super::options_plugins::{PluginDialog, sample_view};
+use super::options_pad_details::PadDetails;
+use super::options_plugins::sample_view;
 use crate::controller_hints::{MappingFrom, PadFacts};
 use crate::screens::test_kit::env;
 use crate::testing::Harness;
@@ -85,8 +86,8 @@ fn records() -> Vec<(String, String)> {
                 for (name, case) in &cases {
                     let mut h = Harness::new(super::DESIGN, size, 1.0, TextMode::Own);
                     match case {
-                        Case::Pad(d) => h.push(PadDialog::new(env(), d.clone())),
-                        Case::Plugin(p) => h.push(PluginDialog::new(env(), p.clone())),
+                        Case::Pad(d) => h.push(super::options_pad_details::dialog(env(), d.clone())),
+                        Case::Plugin(p) => h.push(super::options_plugins::dialog(env(), p.clone())),
                     }
                     h.run(1.0);
                     let level = if advanced { "advanced" } else { "basic" };
