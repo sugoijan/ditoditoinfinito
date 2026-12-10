@@ -606,9 +606,15 @@ impl RoomPart {
     }
 
     /// A group's draw counting down for the stage the changes waiting
-    /// would land on (round RHC): that they land on it where applied now,
-    /// or from which later stage. Nothing where they are the next match's
-    /// during a match: the draw's stage plays under this match's rules.
+    /// would land on (round RHC): that they land on it where applied now.
+    /// Nothing where they are the next match's during a match: the draw's
+    /// stage plays under this match's rules. A draw is always for the
+    /// stage changes land on (`ddi_room`'s `rules_land_on`: a draw is for
+    /// the stage to pick, which has not begun, and goes when that stage
+    /// moves on; pinned by `ddi_room`'s test
+    /// `a_draw_is_always_for_the_stage_rules_land_on`), so nothing says a
+    /// later stage (round DW took that line out); `from` past the draw's
+    /// stage says nothing.
     fn draw_line(&self, count: usize, stage: &[&str], from: u16) -> Option<UiText> {
         let r = self.room.borrow();
         let (draw, _) = r.draw_countdown()?;
@@ -620,11 +626,7 @@ impl RoomPart {
             return None;
         }
         let drawn = u16::try_from(room_screen::number_of(&r, draw.stage)).unwrap_or(u16::MAX);
-        Some(if from <= drawn {
-            om::room_draw_on(count, drawn)
-        } else {
-            om::room_draw_after(count, drawn, from)
-        })
+        (from <= drawn).then(|| om::room_draw_on(count, drawn))
     }
 
     /// Applying now would clear readiness (in the lobby, someone readied

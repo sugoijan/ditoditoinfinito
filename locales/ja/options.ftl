@@ -882,7 +882,6 @@ options-room-moved-started-restart = 適用する前に対戦が始まりまし�
 options-room-moved-later = 適用する前にステージ{ $was }が始まりました。この変更はステージ{ $number }から適用されます。
 options-room-moved-no-stage = この対戦には、この変更を適用できるステージが残っていません。次の対戦に適用されます。
 options-room-draw-on = ステージ{ $number }の曲を抽選中です。今適用すると、このステージから適用されます。
-options-room-draw-after = ステージ{ $number }の曲を抽選中です。今適用すると、そのあとのステージ{ $from }から適用されます。
 options-room-discard = 取り消す
 options-room-hosts-only = ホストと共同ホストが変更します。
 options-room-owner-only = ルームのホストが変更します。

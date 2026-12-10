@@ -872,3 +872,45 @@ fn a_choice_made_while_the_room_cannot_pick_waits_for_its_maker() {
     g.draw(0);
     assert_eq!(g.r.s.drawn.as_ref().unwrap().entries.len(), 3);
 }
+
+/// Round DW: a draw counting down during a match is always for the stage
+/// a change of its per-stage rules saved now lands on
+/// (`RoomState::rules_land_on`): the draw is for the stage to pick, which
+/// has not begun, and goes when that stage moves on. Settings' This room
+/// says of a draw only that changes apply from its stage (the line saying
+/// "from a later stage" went with this): a revision that lets the two
+/// part fails here.
+#[test]
+fn a_draw_is_always_for_the_stage_rules_land_on() {
+    let mut g = group(Repeats::Allowed, 3);
+    let host = g.r.host;
+    // Before the match: no match's rules to land on.
+    g.choose(host, 1).unwrap();
+    assert!(g.r.s.draw.is_some());
+    assert_eq!(g.r.s.rules_land_on(), None);
+    g.draw(0);
+    for n in [2, 3] {
+        g.play();
+        assert!(matches!(g.r.s.phase, Phase::Intermission { .. }));
+        g.choose(host, n).unwrap();
+        let draw = g.r.s.draw.clone().expect("a countdown");
+        assert_eq!(Some(draw.stage), g.r.s.pick_stage());
+        assert_eq!(g.r.s.rules_land_on(), Some(draw.stage), "stage {n}");
+        // A change of the stage's rules saved meanwhile lands on it, and
+        // the draw stays.
+        let from = g.r.s.rules_land_on().unwrap();
+        let m = g.r.s.current.as_ref().unwrap();
+        let play = PlayRules {
+            boos: !m.play_rules_for(from).boos,
+            ..m.play_rules_for(from)
+        };
+        g.r.by(host, Command::ChangeStageRules { from, rules: play }).unwrap();
+        assert_eq!(g.r.s.draw.as_ref().map(|d| d.stage), Some(draw.stage));
+        assert_eq!(g.r.s.rules_land_on(), Some(draw.stage));
+        // Up to the draw's end.
+        let ends = g.r.s.draw_ends_at().unwrap();
+        g.r.wait_to(ends.0 - 1);
+        assert_eq!(g.r.s.rules_land_on(), Some(draw.stage));
+        g.draw(0);
+    }
+}

@@ -1950,16 +1950,6 @@ options-room-draw-on = { $count ->
     [one] Stage { $number }'s song is being drawn. This change, applied now, applies from that stage.
    *[other] Stage { $number }'s song is being drawn. Changes applied now apply from that stage.
 }
-# The same, where the changes waiting would apply from a later stage than
-# the one being drawn.
-# Variables:
-#   $count (Number) - how many changes wait (the bar's count)
-#   $number (Number) - the stage whose song is being drawn
-#   $from (Number) - the stage the changes apply from
-options-room-draw-after = { $count ->
-    [one] Stage { $number }'s song is being drawn. This change, applied now, applies from stage { $from }, after it.
-   *[other] Stage { $number }'s song is being drawn. Changes applied now apply from stage { $from }, after it.
-}
 # The bar's button that throws the changes away, the room's rules shown
 # as they are again (about 10 letters).
 options-room-discard = Discard
