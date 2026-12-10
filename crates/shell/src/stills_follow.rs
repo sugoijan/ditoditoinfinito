@@ -78,7 +78,7 @@ impl AheadFollow {
         let play = said.play || now == ddi_ui::Ahead::Play;
         let screens = now == ddi_ui::Ahead::Open;
         if self.off.is_none() || screens != self.screens {
-            self.off = Some(Settings::load().stills_ahead_off);
+            self.off = Some(Settings::cached().stills_ahead_off);
             self.screens = screens;
         }
         let off = self.off.unwrap_or(false);
@@ -89,7 +89,7 @@ impl AheadFollow {
         let viewport = Some([vp.screen.width, vp.screen.height, vp.scale, vp.ratio]);
         if open && (!self.open || self.viewport != viewport) {
             self.viewport = viewport;
-            let settings = Settings::load();
+            let settings = Settings::cached();
             let skins = (said.skins)().map(|all| ahead::skins(&all, &settings));
             let key = Self::key_for(&settings, ui.viewport(), skins.as_deref(), &(said.system)());
             if let Some(env) = env

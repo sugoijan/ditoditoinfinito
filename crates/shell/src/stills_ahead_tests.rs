@@ -189,3 +189,63 @@ fn the_lists_key_follows_the_skins_it_draws_with_alone() {
     };
     assert_ne!(key_of(&all, &chosen), key_of(&skins(), &chosen), "the skin chosen, read or not");
 }
+
+/// Round S6A (efficiency 1(d)): what changes outside Settings and no
+/// still or row reads (the volumes, the Twitch features used, the songs'
+/// offsets, what plays are judged again from, the sound outputs' and
+/// displays' last seen) changes neither the list's key nor the list.
+#[test]
+fn what_no_still_reads_leaves_the_list_and_its_key_alone() {
+    use ddi_ui::state::settings::OffsetProfile;
+    let env = env();
+    let profile = |id: &str, seen: f64| OffsetProfile {
+        id: id.into(),
+        label: id.into(),
+        facts: None,
+        offset: 0.0,
+        calibrated: false,
+        last_seen: seen,
+    };
+    let base = Settings {
+        level: Level::Advanced,
+        language: Some("en".into()),
+        audio_profiles: vec![profile("audio:a", 1.0)],
+        display_profiles: vec![profile("display:a", 1.0)],
+        ..Settings::default()
+    };
+    let variants: Vec<(&str, Box<dyn Fn(&mut Settings)>)> = vec![
+        ("volume", Box::new(|s| s.volume = 0.25)),
+        ("announcer_volume", Box::new(|s| s.announcer_volume = 0.5)),
+        ("twitch_used", Box::new(|s| {
+            s.twitch_used.insert("chat".into(), 7);
+        })),
+        ("song_offsets", Box::new(|s| {
+            s.song_offsets.insert("u-song".into(), 0.012);
+        })),
+        ("rejudge_from", Box::new(|s| s.rejudge_from = Some("itg".into()))),
+        ("audio last seen", Box::new(|s| s.audio_profiles[0].last_seen = 9.0)),
+        ("display last seen", Box::new(|s| s.display_profiles[0].last_seen = 9.0)),
+    ];
+    for (name, vp) in viewports(&env) {
+        let made = |settings: &Settings| {
+            stored(settings);
+            let loaded = Settings::load();
+            let list = listed(&ahead::plan(&env, &model(loaded.clone()), &vp, false));
+            // After the model (which sets the language's level on this
+            // thread, as the shells' settings have before any list).
+            (ahead::key(&loaded, &vp, Some(&skins())), list)
+        };
+        let (key, list) = made(&base);
+        for (field, change) in &variants {
+            let mut s = base.clone();
+            change(&mut s);
+            assert_ne!(s, base, "{field} changed");
+            let (k, l) = made(&s);
+            assert!(l == list, "{name}: {field} changed the list");
+            assert_eq!(k, key, "{name}: {field} changed the key");
+        }
+        // A setting a still reads does change it.
+        let faster = Settings { speed: base.speed + 1.0, ..base.clone() };
+        assert_ne!(made(&faster).0, key, "{name}: the speed");
+    }
+}

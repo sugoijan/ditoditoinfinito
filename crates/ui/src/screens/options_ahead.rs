@@ -68,6 +68,36 @@ pub fn skins(all: &[(String, String)], settings: &Settings) -> Vec<(String, Stri
         .collect()
 }
 
+/// What of the settings changes outside Settings and is read by no row
+/// and no still (efficiency 1(d) of round S6A): the volumes song select
+/// and a play change (their dials' pictures are drawn, not stills), the
+/// Twitch features a room's chat used, the songs' own offsets (the
+/// results' timing editor), what plays are judged again from; and every
+/// play's "last seen" of the sound output and the display. Left out of
+/// [`key`], so none of them makes the list again (they never changed it).
+/// A controller's last seen stays: it orders the controllers' bands.
+const NOT_DRAWN: [&str; 5] = ["volume", "announcer_volume", "twitch_used", "song_offsets", "rejudge_from"];
+
+/// The settings as [`key`] reads them: without [`NOT_DRAWN`] nor the
+/// sound outputs' and displays' last seen.
+fn drawn_from(settings: &Settings) -> serde_json::Value {
+    let mut value = serde_json::to_value(settings).unwrap_or_default();
+    if let Some(fields) = value.as_object_mut() {
+        for field in NOT_DRAWN {
+            fields.remove(field);
+        }
+        for list in ["audio_profiles", "display_profiles"] {
+            let profiles = fields.get_mut(list).and_then(serde_json::Value::as_array_mut);
+            for profile in profiles.into_iter().flatten() {
+                if let Some(profile) = profile.as_object_mut() {
+                    profile.remove("last_seen");
+                }
+            }
+        }
+    }
+    value
+}
+
 /// What the list is made from, in one number: the settings, the
 /// language and its level, the section last visited, the screen's size
 /// and scale and the skins the list draws with (`skins`, [`skins`] of
@@ -76,7 +106,7 @@ pub fn skins(all: &[(String, String)], settings: &Settings) -> Vec<(String, Stri
 /// of a setting, the language, the level, the skins or the window).
 pub fn key(settings: &Settings, viewport: &Viewport, skins: Option<&[(String, String)]>) -> u64 {
     let mut h = std::collections::hash_map::DefaultHasher::new();
-    serde_json::to_string(settings).unwrap_or_default().hash(&mut h);
+    drawn_from(settings).to_string().hash(&mut h);
     ddi_l10n::current().tag.hash(&mut h);
     ddi_l10n::advanced().hash(&mut h);
     ddi_l10n::judgments::language().map(|l| l.tag).hash(&mut h);
