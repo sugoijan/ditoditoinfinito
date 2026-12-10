@@ -1676,20 +1676,8 @@ impl<L: SkinLoad> Stills<L> {
             // cards, round ST2: their skin kept for the next change), else
             // lets it go (the last chooser's tile's skin, which nothing
             // shows any more).
-            let shown = self.skin.shown().map(|(w, _)| w.clone());
-            let keeps = shown.is_some_and(|w| {
-                wanted
-                    .stills
-                    .iter()
-                    .zip(&jobs)
-                    .any(|(s, j)| !s.subject.is_generated() && j.want == w)
-            });
-            if !keeps {
-                self.skin = SkinSlot::default();
-                self.release = self
-                    .preview
-                    .as_ref()
-                    .is_some_and(|p| p.noteskin().is_some());
+            if !self.skin_used_by(&wanted.stills, Some(&jobs)) {
+                self.let_go_skin();
             }
         }
         self.clock = wanted.clock.clone();
@@ -1751,11 +1739,7 @@ impl<L: SkinLoad> Stills<L> {
         // Nothing wanted any more: the stills' preview lets its skin go
         // (its renderer kept for the next chooser).
         if wanted.stills.is_empty() {
-            self.skin = SkinSlot::default();
-            self.release = self
-                .preview
-                .as_ref()
-                .is_some_and(|p| p.noteskin().is_some());
+            self.let_go_skin();
         }
         self.keep_asked_hands();
         ready
@@ -1862,10 +1846,7 @@ impl<L: SkinLoad> Stills<L> {
         if play && !self.play {
             self.set_ahead_open(false);
             if !self.queue.shown_pending() && self.live.is_empty() {
-                self.skin.cancel();
-                self.skin = SkinSlot::default();
-                self.staging = None;
-                self.release = self.preview.as_ref().is_some_and(|p| p.noteskin().is_some());
+                self.let_go_skin();
                 self.passes.hands.drop_unready();
             }
         }
@@ -1888,21 +1869,36 @@ impl<L: SkinLoad> Stills<L> {
             return;
         }
         self.ahead_skin = false;
-        let shown = self.skin.shown().map(|(w, _)| w.clone());
-        let used = shown.is_some_and(|w| {
-            self.last.as_ref().is_some_and(|last| {
-                last.stills
-                    .iter()
-                    .any(|s| !s.subject.is_generated() && job_of(s).want == w)
-            })
-        });
-        if used {
-            return;
+        let used = self.last.as_ref().is_some_and(|last| self.skin_used_by(&last.stills, None));
+        if !used {
+            self.let_go_skin();
         }
-        self.skin.cancel();
+    }
+
+    /// The stills' preview lets go of its skin, however it goes: the
+    /// slot emptied (its load given up), what was being put on the
+    /// preview given up, and the skin it shows taken off at the next
+    /// step.
+    fn let_go_skin(&mut self) {
         self.skin = SkinSlot::default();
         self.staging = None;
         self.release = self.preview.as_ref().is_some_and(|p| p.noteskin().is_some());
+    }
+
+    /// Whether the skin the stills' preview shows is the one any of
+    /// `stills` is drawn with (a generated background's draws none;
+    /// `jobs` their jobs, where made already).
+    fn skin_used_by(&self, stills: &[ddi_ui::screens::chooser::Still], jobs: Option<&[Job]>) -> bool {
+        let Some((shown, _)) = self.skin.shown() else {
+            return false;
+        };
+        stills.iter().enumerate().any(|(i, s)| {
+            !s.subject.is_generated()
+                && match jobs {
+                    Some(jobs) => jobs[i].want == *shown,
+                    None => job_of(s).want == *shown,
+                }
+        })
     }
 
     /// Whether the stills' preview holds a skin or reads one (shown,
@@ -1982,9 +1978,7 @@ impl<L: SkinLoad> Stills<L> {
         let other = |w: &SkinWant| want.as_ref().is_some_and(|want| w != want);
         let needs_skin = self.queue.jobs.front().is_some_and(|j| j.compose.is_none() && !matches!(j.draws, Draws::Generated(..)));
         if needs_skin && self.skin.shown().is_some_and(|(w, _)| other(w)) {
-            self.skin = SkinSlot::default();
-            self.staging = None;
-            self.release = self.preview.as_ref().is_some_and(|p| p.noteskin().is_some());
+            self.let_go_skin();
         }
         true
     }
@@ -3871,6 +3865,20 @@ mod tests {
         assert!(s.queue.shown_pending());
         s.set_play(true);
         assert!(s.skin_kept(), "a screen's own still keeps its skin");
+    }
+
+    /// Round S6A (simplification 3): a skin still being put on the
+    /// stills' preview is let go with the slot when nothing is wanted
+    /// any more, as at every other place the slot is let go: nothing
+    /// holds it after, nor says it is held.
+    #[test]
+    fn a_skin_being_put_on_is_let_go_with_its_slot() {
+        let settings = Settings::default();
+        let mut s = readied(&settings);
+        s.staging = Some(Box::new(|_, _, _, _| false));
+        s.want(&Wanted::default());
+        assert!(s.staging.is_none(), "its staging let go");
+        assert!(!s.skin_kept(), "no skin said held");
     }
 
     /// The stills' preview's skin readied for drawing ahead with `want`,
