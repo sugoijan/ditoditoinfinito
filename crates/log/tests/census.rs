@@ -8,8 +8,11 @@
 //! census lists below with why it may be written as it is. A value that is
 //! neither fails the test: a new one is said through a `said` function,
 //! or added here once read. A value no longer there fails it too, so the
-//! list stays the truth. A value given bare (`n = count`, `kind`) is the
-//! record's own number, yes or no or text: not counted here.
+//! list stays the truth. A value given bare (`n = count`, `line =
+//! l.trim()`) is counted the same since round VF: a number, yes or no,
+//! the game's fixed words or a `said` function's, never a person's text
+//! unsaid. A field named alone (`kind`, tracing's shorthand for `kind =
+//! kind`) is not read.
 //!
 //! `DDI_CENSUS=1 cargo test -p ddi-log --test census -- --nocapture`
 //! prints every value and the counts.
@@ -20,11 +23,12 @@ use std::path::{Path, PathBuf};
 /// is (read at the call site).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 enum Why {
-    /// A number, or numbers in words of the game's (`12 KB`).
+    /// A number, yes or no, or numbers in words of the game's (`12 KB`).
     Number,
     /// An enum's kind, a variant's name, or the game's own fixed words.
     Kind,
-    /// A device's product name, model or settings, or what a graphics
+    /// A device's product name, model or settings (the system and the
+    /// architecture the build runs on among them), or what a graphics
     /// or video driver, wgpu or a decoder of ours said
     /// (`docs/plans/logging.md`, "What a record carries": devices, the
     /// maintainer's decision of 2026-12-08; the graphics' failures as wgpu
@@ -142,6 +146,75 @@ const REVIEWED: &[(&str, &str, Why)] = &[
         "answer = %match answer { Ok(bytes) => format!(\"{bytes} bytes\"), Err(e) => e.to_string(), }",
         Typed,
     ),
+    // Round VF: values given bare, read (a number or yes or no; the game's
+    // own fixed words: a literal, a constant, an enum's `&'static str`;
+    // the build's and a device's facts; a test's own).
+    ("desktop/src/audio/mod.rs", "rate = info.rate", Device),
+    ("desktop/src/audio/mod.rs", "channels = info.channels", Device),
+    ("desktop/src/cache/mod.rs", "removed = pass.gone.len()", Number),
+    ("desktop/src/cache/mod.rs", "before_mb = pass.before / 1_000_000", Number),
+    ("desktop/src/cache/mod.rs", "after_mb = pass.after / 1_000_000", Number),
+    ("desktop/src/cache/mod.rs", "cap_mb = cap / 1_000_000", Number),
+    ("desktop/src/chooser_music.rs", "from_s = from", Number),
+    ("desktop/src/chooser_music.rs", "frames = made.series.frames()", Number),
+    ("desktop/src/chooser_music.rs", "took_ms = started.elapsed().as_secs_f64() * 1000.0", Number),
+    ("desktop/src/danoni/report.rs", "from = FROM", Kind),
+    ("desktop/src/danoni/report.rs", r#"kind = "the address's choice not saved""#, Kind),
+    ("desktop/src/history.rs", "moved = m.moved", Number),
+    ("desktop/src/history.rs", "left = m.left", Number),
+    ("desktop/src/library/mod.rs", "from = FROM", Kind),
+    ("desktop/src/library/mod.rs", r#"section = "passed over""#, Kind),
+    ("desktop/src/library/mod.rs", r#"kind = "pack held by an earlier folder""#, Kind),
+    ("desktop/src/library/mod.rs", "count = report.duplicates.len()", Number),
+    ("desktop/src/library/mod.rs", r#"kind = "folder not read""#, Kind),
+    ("desktop/src/library/mod.rs", "count = report.missing.len()", Number),
+    ("desktop/src/logging.rs", r#"version = env!("CARGO_PKG_VERSION")"#, Kind),
+    ("desktop/src/logging.rs", "system = std::env::consts::OS", Device),
+    ("desktop/src/logging.rs", "arch = std::env::consts::ARCH", Device),
+    ("desktop/src/logging.rs", r#"build = env!("DDI_BUILD_PROFILE")"#, Kind),
+    ("desktop/src/logging.rs", r#"video = cfg!(feature = "video")"#, Number),
+    ("desktop/src/logging.rs", "n = 7", Test),
+    ("desktop/src/logging.rs", "n = 3", Test),
+    ("desktop/src/logging.rs", "ok = true", Test),
+    ("desktop/src/online.rs", "socket = label", Kind),
+    ("desktop/src/online.rs", "method = request.method.as_str()", Kind),
+    ("desktop/src/pads.rs", r#"numbering = if standard { "standard" } else { "raw" }"#, Kind),
+    ("desktop/src/play/stage.rs", "content = kind", Kind),
+    ("desktop/src/preview_movie.rs", "kind = e.kind()", Kind),
+    ("desktop/src/room.rs", "stage = order.number", Number),
+    ("desktop/src/share.rs", r#"folder = "cache:rooms/…""#, Kind),
+    ("desktop/src/share.rs", r#"folder = "cache:rooms""#, Kind),
+    ("desktop/src/share.rs", "song = n", Number),
+    ("desktop/src/shell.rs", "why = line", Kind),
+    ("desktop/src/shell.rs", "pacing = self.pacer.mode().name()", Kind),
+    ("desktop/src/shell.rs", "in_flight = self.pacer.in_flight()", Number),
+    ("desktop/src/shell.rs", "display_link = link.is_some()", Number),
+    ("desktop/src/shell.rs", "hidden_s = secs", Number),
+    ("desktop/src/video/native.rs", "movie = id", Number),
+    ("desktop/src/video/native.rs", "from = NAME", Kind),
+    ("desktop/src/video/native.rs", r#"kind = "software""#, Kind),
+    ("desktop/src/video.rs", "movie = id", Number),
+    ("web/src/chooser_music.rs", "from_s = from", Number),
+    ("web/src/chooser_music.rs", "frames = made.series.frames()", Number),
+    ("web/src/chooser_music.rs", "took_ms = (now_ms() - started).round()", Number),
+    ("web/src/movies.rs", r#"from = "browser""#, Kind),
+    ("web/src/movies.rs", "kind = reason.kind()", Kind),
+    ("web/src/noteskins.rs", "cleared = writes.len()", Number),
+    ("web/src/online.rs", "method = request.method.as_str()", Kind),
+    ("web/src/room_store.rs", "rooms = n", Number),
+    ("web/src/scripts.rs", r#"what = "file""#, Kind),
+    ("web/src/scripts.rs", r#"kind = "not read""#, Kind),
+    ("web/src/scripts.rs", r#"what = "picture""#, Kind),
+    ("web/src/scripts.rs", r#"kind = "not decoded""#, Kind),
+    ("web/src/scripts.rs", r#"what = "movie""#, Kind),
+    ("web/src/web/audio.rs", "base_ms = f64::from(base_us) / 1000.0", Number),
+    ("web/src/web/audio.rs", "output_ms = f64::from(out_us) / 1000.0", Number),
+    ("web/src/web/audio.rs", "packets = pcm.skipped_packets", Number),
+    ("web/src/web/gamepad.rs", "slot = index", Number),
+    ("web/src/web/gamepad.rs", r#"mapping = if standard { "standard" } else { "none" }"#, Kind),
+    ("web/src/web/opus.rs", "packets = skipped", Number),
+    ("web/src/web/screen.rs", "texture = id.0", Number),
+    ("shell/src/records.rs", r#"cause = match cause { ddi_noteskin::stops::Cause::Clock => "clock", ddi_noteskin::stops::Cause::Skin => "skin", }"#, Kind),
 ];
 
 /// The calls that are a `said` function: a function of a module named
@@ -264,6 +337,10 @@ fn values(args: &[String]) -> Vec<String> {
                     let value = value.trim();
                     if value.starts_with('%') || value.starts_with('?') {
                         out.push(format!("{} = {}{}", name.trim(), &value[..1], value[1..].trim()));
+                    } else {
+                        // Given bare (`n = count`): the value as it is
+                        // (round VF: a `&str` is text too).
+                        out.push(format!("{} = {value}", name.trim()));
                     }
                 } else if let Some(name) = a.strip_prefix('%').or_else(|| a.strip_prefix('?')) {
                     out.push(format!("{name} = {}{name}", &a[..1]));
@@ -277,7 +354,7 @@ fn values(args: &[String]) -> Vec<String> {
 /// The expression a value writes.
 fn expression(value: &str) -> &str {
     match value.split_once(" = ") {
-        Some((_, v)) => &v[1..],
+        Some((_, v)) => v.strip_prefix(['%', '?']).unwrap_or(v),
         None => value.trim_start_matches("{} "),
     }
 }
@@ -434,12 +511,26 @@ fn only_a_said_module_decides_what_a_record_says() {
 /// neither.
 #[test]
 fn the_census_reads_a_calls_values() {
-    let src = r#"ddi_log::warn!(target: "ddi::x", error = %said::other(&e), file = %path, n = 3, ?kind, "a {thing} of {}", x.y);"#;
+    let src = r#"ddi_log::warn!(target: "ddi::x", error = %said::other(&e), file = %path, n = 3, line = l.trim(), why = said::other(&w), ?kind, "a {thing} of {}", x.y);"#;
     let args = arguments(src, src.find("!(").unwrap() + 2);
+    let read = values(&args);
     assert_eq!(
-        values(&args),
-        ["error = %said::other(&e)", "file = %path", "kind = ?kind", "{} thing", "{} x.y"]
+        read,
+        [
+            "error = %said::other(&e)",
+            "file = %path",
+            "n = 3",
+            "line = l.trim()",
+            "why = said::other(&w)",
+            "kind = ?kind",
+            "{} thing",
+            "{} x.y"
+        ]
     );
+    // A bare value's expression, and one said bare.
+    assert_eq!(expression(&read[3]), "l.trim()");
+    assert!(is_said(expression(&read[4])));
+    assert!(!is_said(expression(&read[3])));
     assert!(is_said("said::other(&e)"));
     assert!(is_said("ddi_session::said::js_error(&e)"));
     assert!(is_said("crate::logging::relative(&dir)"));

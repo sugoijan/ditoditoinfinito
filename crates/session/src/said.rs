@@ -33,6 +33,122 @@ pub fn refusal(r: &ddi_ui::state::history::Refusal) -> Said<'static> {
     })
 }
 
+/// A line the video decoder wrote (desktop's helper's FFmpeg, round VF)
+/// as a record carries it: FFmpeg's own words (`[h264 @ 0x6000…] error
+/// while decoding MB 12 4, bytestream -5`) kept; whatever may be a path or
+/// a name left out, each run of it one `…`. A path (a word with `/` or
+/// `\`) or a file's name (`song.mp4`: letters, a dot, two to five letters
+/// or digits) takes with it every word before it back to FFmpeg's
+/// `[component @ 0x…]` and after it up to the `:` that ends it (a name
+/// with spaces, `My Song.mp4: …`), or to the line's end; then a quoted
+/// span (`'…'`, `"…"`, `` `…` ``, `‘…’`, `“…”`) and a word with a
+/// character beyond ASCII's printable ones (a name in another script, a
+/// control or direction character) are left out. At most
+/// [`DECODER_LINE`] characters.
+pub fn decoder_line(text: &str) -> Said<'static> {
+    let words: Vec<&str> = text.split_whitespace().collect();
+    // FFmpeg's `[component @ 0x…]`, kept as it is.
+    let prefix = if words.first().is_some_and(|w| w.starts_with('[')) {
+        words.iter().position(|w| w.ends_with(']')).map_or(0, |i| i + 1)
+    } else {
+        0
+    };
+    let mut out: Vec<&str> = Vec::new();
+    let mut left_out = false;
+    for w in &words[..prefix] {
+        if decoder_word(w) {
+            out.push(w);
+        } else {
+            left_out = true;
+        }
+    }
+    // A path or a file's name, and every word it may be a part of.
+    let rest = &words[prefix..];
+    let from = match rest.iter().rposition(|w| path_word(w) || file_name(w)) {
+        Some(last) => {
+            left_out = true;
+            rest[last..].iter().position(|w| w.ends_with(':')).map_or(rest.len(), |c| last + c + 1)
+        }
+        None => 0,
+    };
+    let mut quote: Option<char> = None;
+    for word in &rest[from..] {
+        // Inside a quoted span: everything to its closing quote.
+        if let Some(q) = quote {
+            left_out = true;
+            if closes(word, q) {
+                quote = None;
+            }
+            continue;
+        }
+        let opens = word.chars().next().and_then(|c| match c {
+            '\'' | '"' | '`' => Some(c),
+            '‘' => Some('’'),
+            '“' => Some('”'),
+            _ => None,
+        });
+        if let Some(q) = opens {
+            left_out = true;
+            let rest = &word[word.chars().next().map_or(0, char::len_utf8)..];
+            if !closes(rest, q) {
+                quote = Some(q);
+            }
+            continue;
+        }
+        if decoder_word(word) {
+            if std::mem::take(&mut left_out) {
+                out.push("…");
+            }
+            out.push(word);
+        } else {
+            left_out = true;
+        }
+    }
+    if left_out {
+        out.push("…");
+    }
+    let mut line = out.join(" ");
+    if line.chars().count() > DECODER_LINE {
+        line = line.chars().take(DECODER_LINE).collect::<String>() + "…";
+    }
+    Said::decided(line)
+}
+
+/// The most characters of a decoder's line a record keeps
+/// ([`decoder_line`]).
+pub const DECODER_LINE: usize = 200;
+
+/// Whether `word` ends a quoted span opened by `q` (its punctuation after
+/// the quote aside).
+fn closes(word: &str, q: char) -> bool {
+    word.trim_end_matches([':', ',', '.', ')', ']', ';']).ends_with(q)
+}
+
+/// Whether `word` of a decoder's line is FFmpeg's to keep: printable
+/// ASCII without a quote or a path's separator.
+fn decoder_word(word: &str) -> bool {
+    word.chars()
+        .all(|c| c.is_ascii_graphic() && !matches!(c, '/' | '\\' | '\'' | '"' | '`'))
+}
+
+/// Whether `word` holds a path's separator.
+fn path_word(word: &str) -> bool {
+    word.contains(['/', '\\'])
+}
+
+/// Whether `word` reads as a file's name: letters, then a dot and two to
+/// five letters or digits (punctuation around it aside).
+fn file_name(word: &str) -> bool {
+    let w = word.trim_matches(|c: char| !c.is_ascii_alphanumeric());
+    let Some((stem, ext)) = w.rsplit_once('.') else {
+        return false;
+    };
+    (2..=5).contains(&ext.len())
+        && ext.chars().all(|c| c.is_ascii_alphanumeric())
+        && ext.chars().any(|c| c.is_ascii_alphabetic())
+        && stem.chars().any(|c| c.is_ascii_alphabetic())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -144,6 +260,47 @@ mod tests {
         ] {
             assert_eq!(io(&Error::other(hostile)), "other error");
             assert_eq!(io(&Error::new(ErrorKind::NotFound, hostile)), "entity not found");
+        }
+    }
+
+    /// Round VF: the video decoder's lines keep FFmpeg's words, never a
+    /// path, a file's name, a quoted name, a name in another script nor a
+    /// control or direction character.
+    #[test]
+    fn a_decoder_line_keeps_ffmpegs_words_alone() {
+        for (line, said) in [
+            (
+                "[h264 @ 0x600001234] error while decoding MB 12 4, bytestream -5",
+                "[h264 @ 0x600001234] error while decoding MB 12 4, bytestream -5",
+            ),
+            (
+                "[mov,mp4,m4a,3gp,3g2,mj2 @ 0x7f8] moov atom not found",
+                "[mov,mp4,m4a,3gp,3g2,mj2 @ 0x7f8] moov atom not found",
+            ),
+            (
+                "/Users/jan/Music/Simfiles/Jan's Pack/song.mp4: Invalid data found when processing input",
+                "… Invalid data found when processing input",
+            ),
+            ("C:\\Users\\jan\\x.avi: Invalid data", "… Invalid data"),
+            ("Jan's Song.webm: No such file", "… No such file"),
+            ("[mov @ 0x7f8] My Great Song.mp4: moov atom not found", "[mov @ 0x7f8] … moov atom not found"),
+            ("Unknown encoder 'Jan Smith special' found", "Unknown encoder … found"),
+            ("title ‘Someone’s mix’: skipped", "title … skipped"),
+            ("Stream \"My Song (final)\" has no video", "Stream … has no video"),
+            ("名前 のタイトル broken", "… broken"),
+            ("Jan\u{202e}txt.exe\u{1b}[2J missing", "… missing"),
+            ("song.mp4 truncated", "…"),
+            ("/Users/x/My Great Song/a.mp4 is gone", "…"),
+            ("frame 1.5 seconds late", "frame 1.5 seconds late"),
+        ] {
+            assert_eq!(decoder_line(line), *said, "{line}");
+        }
+        let long = "x ".repeat(400);
+        assert_eq!(decoder_line(&long).as_str().chars().count(), DECODER_LINE + 1);
+        for (line, said) in [("cache:logs/x ~/Music/Jan's Pack", "…"), ("frame \u{2066}Jan\u{2069} late", "frame … late")] {
+            let s = decoder_line(line);
+            assert_eq!(s, *said);
+            assert!(!s.as_str().chars().any(ddi_log::record::hidden));
         }
     }
 

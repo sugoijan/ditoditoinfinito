@@ -318,7 +318,8 @@ impl Helper {
 
 /// Prints whole lines of the helper's stderr as the decoder's messages,
 /// a line cut at [`MAX_LOG_LINE`] bytes and no more than [`MAX_LOG_LINES`]
-/// of them a process.
+/// of them a process; each as FFmpeg worded it without what may be a
+/// path or a name (`ddi_session::said::decoder_line`, round VF).
 fn log_lines(pending: &mut String) {
     static LINES: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
     if pending.len() > MAX_LOG_LINE && !pending.contains('\n') {
@@ -333,7 +334,11 @@ fn log_lines(pending: &mut String) {
         let line: String = pending.drain(..=nl).collect();
         let n = LINES.fetch_add(1, std::sync::atomic::Ordering::Relaxed) + 1;
         if n < MAX_LOG_LINES {
-            ddi_log::warn!(target: "ddi::video", line = line.trim_end(), "the decoder said");
+            ddi_log::warn!(
+                target: "ddi::video",
+                line = %ddi_session::said::decoder_line(&line),
+                "the decoder said"
+            );
         } else if n == MAX_LOG_LINES {
             ddi_log::warn!(target: "ddi::video", "further decoder messages are not shown");
         }
@@ -408,3 +413,33 @@ fn spawn_child(path: &Path, arena: &SharedArena) -> Result<Spawned, String> {
 
 #[cfg(windows)]
 pub(super) mod windows_spawn;
+
+#[cfg(test)]
+mod tests {
+    /// Round VF: the decoder's lines as FFmpeg worded them, never a
+    /// movie's path or name (a person's folders, a song's title).
+    #[test]
+    fn the_decoders_lines_keep_ffmpegs_words_alone() {
+        let cap = ddi_log::testing::capture("warn");
+        let mut pending = String::from(
+            "[mov,mp4,m4a,3gp,3g2,mj2 @ 0x7f8] /Users/jan/Music/Simfiles/Jan's Pack/My Song.mp4: moov atom not found\n\
+             [h264 @ 0x6000] error while decoding MB 12 4, bytestream -5\n\
+             C:\\Users\\jan\\名前.avi: Invalid data found when processing input\n",
+        );
+        super::log_lines(&mut pending);
+        let lines: Vec<String> = cap
+            .take()
+            .iter()
+            .filter(|r| r.message == "the decoder said")
+            .map(|r| ddi_log::testing::text(r, "line").unwrap_or_default())
+            .collect();
+        assert_eq!(
+            lines,
+            [
+                "[mov,mp4,m4a,3gp,3g2,mj2 @ 0x7f8] … moov atom not found",
+                "[h264 @ 0x6000] error while decoding MB 12 4, bytestream -5",
+                "… Invalid data found when processing input",
+            ]
+        );
+    }
+}

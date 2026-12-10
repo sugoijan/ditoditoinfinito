@@ -281,7 +281,7 @@ whose sounds do not decode). Left as they were: a song's scripts' Lua
 errors and notes (`ddi::scripts`, `why`, `note`: the Lua's own words,
 its chunks named by their place in the song's folder, `song:BG/x.lua`
 since round LG2, the pack's and the song's folders' names left out), the
-video decoder's lines, its crash's
+video decoder's lines (said since round VF, `said::decoder_line`), its crash's
 cause and its fall back's reason (the helper is given a movie as
 `<id>.<extension>` and its bytes, never a path; the OS decoders' words
 name none), the sound device's errors (the device's name, which a
@@ -544,10 +544,15 @@ error was a stored file's path (said), the web's movie lines the game's
 own words (a kind), and desktop's GPU device not made after a loss is
 wgpu's words (a device's, as the others).
 
-Noted, not done: the census counts what is written by `%`, `?` and
-`{}`, not a value given bare (`line = line.trim_end()`); desktop's
-"the decoder said" writes the video helper's FFmpeg lines bare, which
-could name a movie's file where FFmpeg puts its input's name in a line.
+Noted then, done in round VF: the census counts a value given bare
+(`n = count`) as it counts one written by `%`, `?` and `{}`, each read
+and listed with why (numbers and yes or no, the game's own fixed words,
+a device's and the build's facts, a test's own); desktop's "the decoder
+said" writes the video helper's FFmpeg lines through
+`ddi_session::said::decoder_line`: FFmpeg's own words kept, a path or a
+file's name left out with the words about it back to FFmpeg's
+`[component @ 0x…]` and on to the `:` that ends the name, quoted spans
+and words beyond printable ASCII left out, 200 characters at most.
 
 ### The targets
 
