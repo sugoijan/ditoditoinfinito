@@ -115,6 +115,20 @@ pub enum Limit {
     Pieces,
 }
 
+impl Limit {
+    /// Every bound.
+    pub const ALL: [Limit; 3] = [Limit::Bytes, Limit::Charts, Limit::Pieces];
+
+    /// What a [`Refusal::TooMuch`] over it names.
+    pub fn code(self) -> &'static str {
+        match self {
+            Limit::Bytes => "bytes",
+            Limit::Charts => "charts",
+            Limit::Pieces => "pieces",
+        }
+    }
+}
+
 /// The bounds a song someone else shared is held to before it is read
 /// (decision 4 of 2026-12-08): the server's ([`Limits::SHARED`]), on every
 /// device too, wherever it reads a room's share or a song shared by link
@@ -234,13 +248,18 @@ pub enum Refusal {
 }
 
 impl Refusal {
+    /// A song over `limit`, counted ([`Limit::Bytes`] is
+    /// [`Refusal::TooLarge`] where the bytes are known).
+    pub fn too_much(limit: Limit) -> Refusal {
+        Refusal::TooMuch(limit.code())
+    }
+
     /// The bound a song is over, where this refuses it for one
     /// ([`Limits`]).
     pub fn limit(&self) -> Option<Limit> {
         match self {
             Refusal::TooLarge { .. } => Some(Limit::Bytes),
-            Refusal::TooMuch("charts") => Some(Limit::Charts),
-            Refusal::TooMuch("pieces") => Some(Limit::Pieces),
+            Refusal::TooMuch(what) => Limit::ALL.into_iter().find(|l| l.code() == *what),
             _ => None,
         }
     }
@@ -549,10 +568,7 @@ fn read_simfile(
     ext: &str,
     parse: impl FnOnce(&str, &str) -> Result<Song, ddi_chart::formats::ParseError>,
 ) -> Result<Song, Refusal> {
-    Limits::SHARED.check_text(text, ext).map_err(|l| match l {
-        Limit::Charts => Refusal::TooMuch("charts"),
-        _ => Refusal::TooMuch("pieces"),
-    })?;
+    Limits::SHARED.check_text(text, ext).map_err(Refusal::too_much)?;
     parse(text, ext).map_err(|e| Refusal::NotAChart(e.to_string()))
 }
 
@@ -590,9 +606,7 @@ pub fn read_song(entry: &ManifestEntry, file: &ChartFile, bytes: &[u8]) -> Resul
             stored.song(None).map_err(Refusal::NotAChart)?
         }
     };
-    if Limits::SHARED.check_song(&song).is_err() {
-        return Err(Refusal::TooMuch("charts"));
-    }
+    Limits::SHARED.check_song(&song).map_err(Refusal::too_much)?;
     Ok(song)
 }
 
@@ -745,6 +759,21 @@ mod tests {
     /// pump single of one note (which gets two versions).
     fn tiny_charts(n: usize) -> String {
         "#NOTES:pump-single::Hard:1::10000;".repeat(n)
+    }
+
+    /// Round S6B: each bound named once; a refusal over it says it back,
+    /// in the words it had.
+    #[test]
+    fn a_refusal_over_a_bound_says_which() {
+        for (limit, code) in [(Limit::Charts, "charts"), (Limit::Pieces, "pieces")] {
+            assert_eq!(Refusal::too_much(limit), Refusal::TooMuch(code));
+            assert_eq!(Refusal::TooMuch(code).limit(), Some(limit));
+        }
+        let large = Refusal::TooLarge { path: "a.sm".into(), bytes: 1 };
+        assert_eq!(large.limit(), Some(Limit::Bytes));
+        for other in ["rungs", "notes", "timing", "length", "work"] {
+            assert_eq!(Refusal::TooMuch(other).limit(), None, "{other}");
+        }
     }
 
     #[test]
