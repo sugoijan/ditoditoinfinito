@@ -3334,6 +3334,33 @@ fn a_reported_stage_keeps_the_played_policy_where_it_had_attacks() {
     }
 }
 
+/// A stage's outcome the room refuses (reported twice): one record,
+/// "the stage's outcome was refused", where the room client's "a command
+/// was refused" came before it too (round S6C).
+#[test]
+fn a_refused_outcome_is_one_record() {
+    use crate::battle::report_outcome;
+    let song = bundled("beatucada");
+    let settings = Settings::default();
+    let mut practice = room(1, 2, 2);
+    let mut now = 0;
+    let order = begin(&song, &mut practice, &mut now);
+    let outcome = || {
+        crate::battle::forfeit(
+            order.setup.clone(),
+            &song,
+            CHART,
+            &rules_of(&settings, &order, &song),
+        )
+        .unwrap()
+    };
+    assert!(report_outcome(&mut practice, outcome()).taken.is_ok());
+    let cap = ddi_log::testing::capture("ddi::room=debug");
+    assert!(report_outcome(&mut practice, outcome()).taken.is_err());
+    let said: Vec<_> = cap.take().into_iter().map(|r| r.message).collect();
+    assert_eq!(said, ["the stage's outcome was refused"], "{said:?}");
+}
+
 /// A stage's prompt left as the shells leave it: what came of it.
 #[derive(Debug, PartialEq)]
 enum Left {

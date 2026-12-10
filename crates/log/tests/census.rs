@@ -136,7 +136,6 @@ const REVIEWED: &[(&str, &str, Why)] = &[
         "answer = %answer.as_ref().map_or_else( |e| ddi_session::said::js_error(e).to_string(), |t| format!(\"{} bytes\", t.len()) )",
         Kind,
     ),
-    ("web/src/room.rs", "error = %e", Text),
     ("web/src/room.rs", "error = %error", Kind),
     ("web/src/room.rs", "song = %song", Number),
     ("web/src/room.rs", "stage = %job.stage", Number),

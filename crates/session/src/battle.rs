@@ -2986,23 +2986,35 @@ impl Battle {
 /// ended), in an online room the player's own run, which the room ranks
 /// with the others'; the shells' one report. The policy the play left
 /// the player with is theirs for the next stage wherever the stage had
-/// attacks, practice or online. Whether the room took it (a refusal is
-/// the shell's to log), and how the match ended for the player where
+/// attacks, practice or online. Whether the room took it, and how the match ended for the player where
 /// that was its last stage (an online room's is not known yet: `None`).
+/// A refusal is said here, one record for both shells
+/// (`records::outcome_refused`, round S6C).
 pub fn report_outcome(room: &mut RoomClient, outcome: StageOutcome) -> Reported {
+    let reported = report_quietly(room, outcome);
+    if let Err(why) = &reported.taken {
+        ddi_ui::state::room::records::outcome_refused(why);
+    }
+    reported
+}
+
+/// [`report_outcome`] with its refusal left for the caller to say.
+fn report_quietly(room: &mut RoomClient, outcome: StageOutcome) -> Reported {
     // Its battle as the room handed it over (`StageOrder::battle`).
     let attacks = room
         .rules_for_stage(outcome.stage)
         .is_some_and(|r| room.attacks_played(&r));
     room.set_stage_summary(outcome.stage, outcome.summary);
     room.set_chat_trouble(outcome.stage, outcome.chat);
-    let taken = room.report_played(
-        outcome.stage,
-        outcome.mine,
-        outcome.ranking,
-        outcome.confirmed_early,
-        outcome.details,
-    );
+    let taken = room.saying_refusal(|room| {
+        room.report_played(
+            outcome.stage,
+            outcome.mine,
+            outcome.ranking,
+            outcome.confirmed_early,
+            outcome.details,
+        )
+    });
     if attacks {
         room.played_targeting(outcome.targeting);
     }
@@ -3030,12 +3042,28 @@ pub struct Reported {
 /// to their end on `song` as read ([`forfeit`]) and the stage reported
 /// ([`report_outcome`]); without the song or its chart to play them on,
 /// or where that failed, the match stops (`RoomClient::stage_lost`).
+/// A refused forfeit and a lost match are said here, one record for
+/// both shells (round S6C).
 pub fn leave_prompt(room: &mut RoomClient, order: &StageOrder, song: Option<&Song>) -> LeftPrompt {
+    use ddi_ui::state::room::records;
+    let left = left_prompt(room, order, song);
+    match &left {
+        LeftPrompt::Forfeited(Err(why)) => records::forfeit_refused(why),
+        LeftPrompt::Lost(Some(e)) => records::prompt_lost(order.number, e),
+        _ => {}
+    }
+    left
+}
+
+/// [`leave_prompt`] with what it came to left for it to say.
+fn left_prompt(room: &mut RoomClient, order: &StageOrder, song: Option<&Song>) -> LeftPrompt {
     if room.leave_prompt(order.stage) == ddi_ui::state::room::PromptExit::Withdraw {
         return LeftPrompt::Withdrawn;
     }
     if room.is_online() {
-        return LeftPrompt::Forfeited(room.report_run(order.stage, Run::Forfeit, None));
+        return LeftPrompt::Forfeited(
+            room.saying_refusal(|room| room.report_run(order.stage, Run::Forfeit, None)),
+        );
     }
     let chart = order.chart.index;
     let rules = stage_ruleset(&order.rules);
@@ -3043,7 +3071,7 @@ pub fn leave_prompt(room: &mut RoomClient, order: &StageOrder, song: Option<&Son
         .filter(|s| s.charts.get(chart).is_some())
         .map(|song| forfeit(order.setup.clone(), song, chart, &rules));
     match outcome {
-        Some(Ok(o)) => LeftPrompt::Forfeited(report_outcome(room, o).taken),
+        Some(Ok(o)) => LeftPrompt::Forfeited(report_quietly(room, o).taken),
         other => {
             room.stage_lost();
             LeftPrompt::Lost(other.and_then(Result::err))
@@ -3057,10 +3085,10 @@ pub enum LeftPrompt {
     /// Before the room started it: withdrawn.
     Withdrawn,
     /// The player's forfeit reported: whether the room took it (a
-    /// refusal is the shell's to log).
+    /// refusal said by [`leave_prompt`]).
     Forfeited(Result<(), Refusal>),
     /// The match stopped: no song to play the CPUs on, or why their play
-    /// failed (the shell's to log).
+    /// failed (said by [`leave_prompt`]).
     Lost(Option<String>),
 }
 

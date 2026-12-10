@@ -1533,6 +1533,10 @@ pub struct RoomClient {
     picks: BTreeMap<ContentId, Picked>,
     /// The last refusal, for the screen to say until the next change.
     refusal: Option<Refusal>,
+    /// Set while a caller says a refusal in a record of its own
+    /// ([`RoomClient::saying_refusal`]): this client's "a command was
+    /// refused" left out, so that a refusal is one record (round S6C).
+    refusal_said_by_caller: bool,
     /// Bumped by every change the screen should redraw for.
     version: u64,
     /// Stages' songs reported loading whose preparation the shell has not
@@ -2384,6 +2388,7 @@ impl RoomClient {
             me,
             picks: BTreeMap::new(),
             refusal: None,
+            refusal_said_by_caller: false,
             version: 0,
             jobs: Vec::new(),
             asked: BTreeSet::new(),
@@ -6778,8 +6783,21 @@ impl RoomClient {
         self.state().stage(stage).map_or(0, |s| s.readiness_rev)
     }
 
+    /// `f` run on this client with a refusal it comes to said by the
+    /// caller's own record, not this client's "a command was refused"
+    /// (`ddi_session::battle::report_outcome`: "the stage's outcome was
+    /// refused", one record where there were two).
+    pub fn saying_refusal<T>(&mut self, f: impl FnOnce(&mut Self) -> T) -> T {
+        let before = std::mem::replace(&mut self.refusal_said_by_caller, true);
+        let out = f(self);
+        self.refusal_said_by_caller = before;
+        out
+    }
+
     fn refuse(&mut self, why: Refusal) -> Result<(), Refusal> {
-        records::refused(&why);
+        if !self.refusal_said_by_caller {
+            records::refused(&why);
+        }
         self.refusal = Some(why.clone());
         self.version += 1;
         Err(why)

@@ -126,6 +126,29 @@ pub fn refused(r: &Refusal) {
     ddi_log::info!(target: "ddi::room", refusal, why, "a command was refused");
 }
 
+/// The stage's outcome reported (`ddi_session::battle::report_outcome`)
+/// and refused: one record (round S6C; before, the room client's "a
+/// command was refused" and then each shell's this), the client's own
+/// record left out ([`super::RoomClient::saying_refusal`]).
+pub fn outcome_refused(r: &Refusal) {
+    let (refusal, why) = refusal_words(r);
+    ddi_log::warn!(target: "ddi::room", refusal, why, "the stage's outcome was refused");
+}
+
+/// The player's forfeit (a stage's prompt left once it was on,
+/// `ddi_session::battle::leave_prompt`) refused: one record, as
+/// [`outcome_refused`].
+pub fn forfeit_refused(r: &Refusal) {
+    let (refusal, why) = refusal_words(r);
+    ddi_log::warn!(target: "ddi::room", refusal, why, "the forfeit was refused");
+}
+
+/// A practice's stage left at its prompt, the CPUs' play out failing
+/// (`error`: the engine's words of why): the match stopped.
+pub fn prompt_lost(stage: u16, error: &str) {
+    ddi_log::warn!(target: "ddi::room", stage, error = %error, "the stage's prompt was left");
+}
+
 /// A command the room refused after it was sent (an online room's answer
 /// come later).
 pub fn rejected(r: &ddi_room::Rejection) {

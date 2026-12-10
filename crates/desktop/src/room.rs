@@ -188,12 +188,7 @@ impl StageRoom {
         outcome: ddi_session::battle::StageOutcome,
     ) -> Option<ddi_ui::state::room::MatchEnd> {
         let room = self.room()?;
-        let reported = ddi_session::battle::report_outcome(&mut room.borrow_mut(), outcome);
-        if let Err(why) = reported.taken {
-            let (refusal, why) = ddi_ui::state::room::records::refusal_words(&why);
-            ddi_log::warn!(target: "ddi::room", refusal, why, "the stage's outcome was refused");
-        }
-        reported.ending
+        ddi_session::battle::report_outcome(&mut room.borrow_mut(), outcome).ending
     }
 
     /// A stage's prompt left (its Back, M7b;
@@ -208,23 +203,10 @@ impl StageRoom {
         order: &ddi_ui::state::room::StageOrder,
         song: Option<&ddi_chart::Song>,
     ) {
-        use ddi_session::battle::LeftPrompt;
         let Some(room) = self.room() else {
             return;
         };
-        match ddi_session::battle::leave_prompt(&mut room.borrow_mut(), order, song) {
-            LeftPrompt::Forfeited(Err(why)) => {
-                let (refusal, why) = ddi_ui::state::room::records::refusal_words(&why);
-                ddi_log::warn!(target: "ddi::room", refusal, why, "the forfeit was refused")
-            }
-            LeftPrompt::Lost(Some(e)) => ddi_log::warn!(
-                target: "ddi::room",
-                stage = order.number,
-                error = %e,
-                "the stage's prompt was left"
-            ),
-            _ => {}
-        }
+        ddi_session::battle::leave_prompt(&mut room.borrow_mut(), order, song);
     }
 }
 

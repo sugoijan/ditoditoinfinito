@@ -1163,12 +1163,7 @@ pub(crate) fn report(
         return None;
     }
     let room = handed.map_or_else(playing_room, |p| p.room);
-    let reported = ddi_session::battle::report_outcome(&mut room.borrow_mut(), outcome);
-    if let Err(why) = reported.taken {
-        let (refusal, why) = ddi_ui::state::room::records::refusal_words(&why);
-        ddi_log::warn!(target: "ddi::room", refusal, why, "the stage's outcome was refused");
-    }
-    reported.ending
+    ddi_session::battle::report_outcome(&mut room.borrow_mut(), outcome).ending
 }
 
 /// A stage's prompt left (its Back, M7b;
@@ -1178,23 +1173,9 @@ pub(crate) fn report(
 /// and the stage reported; without a song to play them on, the match
 /// stops. The stage handed over is forgotten.
 pub(crate) fn leave_prompt(order: &StageOrder, song: Option<&ddi_chart::Song>) {
-    use ddi_session::battle::LeftPrompt;
     let room = playing_room();
-    let left = ddi_session::battle::leave_prompt(&mut room.borrow_mut(), order, song);
+    ddi_session::battle::leave_prompt(&mut room.borrow_mut(), order, song);
     PLAYING.with(|p| p.borrow_mut().take());
-    match left {
-        LeftPrompt::Forfeited(Err(why)) => {
-            let (refusal, why) = ddi_ui::state::room::records::refusal_words(&why);
-            ddi_log::warn!(target: "ddi::room", refusal, why, "the forfeit was refused")
-        }
-        LeftPrompt::Lost(Some(e)) => ddi_log::warn!(
-            target: "ddi::room",
-            stage = order.number,
-            error = %e,
-            "the stage's prompt was left"
-        ),
-        _ => {}
-    }
 }
 
 /// A stage's song not prepared: the song by its library id or the room's
