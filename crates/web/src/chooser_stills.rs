@@ -170,6 +170,10 @@ struct Ahead {
     screens: bool,
     off: Option<bool>,
     key: Option<u64>,
+    /// The screen's size and scale the list was last looked at for
+    /// while open (code review 4: a resize or a change of scale makes
+    /// it again, no input coming with it).
+    viewport: Option<[f32; 4]>,
     /// The shell's gates last frame (the debug state's).
     gates: bool,
 }
@@ -233,10 +237,13 @@ pub(crate) fn follow_ahead(gfx: &Gfx, ui: &mut ddi_ui::Ui, env: &ddi_ui::screens
         }
         let off = a.off.unwrap_or(false);
         let open = gates && !play && screens && !off;
+        let vp = ui.viewport();
+        let viewport = Some([vp.screen.width, vp.screen.height, vp.scale, vp.ratio]);
         with(gfx, |s| {
             s.set_small(small);
             s.set_play(play);
-            if open && !a.open {
+            if open && (!a.open || a.viewport != viewport) {
+                a.viewport = viewport;
                 let settings = ddi_ui::state::settings::Settings::load();
                 let skins = crate::noteskins::choices_cached().map_or(0, |c| c.skins.len());
                 let key = ahead::key(&settings, ui.viewport(), skins);

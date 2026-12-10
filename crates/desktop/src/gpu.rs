@@ -118,6 +118,10 @@ struct Ahead {
     screens: bool,
     off: Option<bool>,
     key: Option<u64>,
+    /// The screen's size and scale the list was last looked at for
+    /// while open (code review 4: a resize or a change of scale makes
+    /// it again, no input coming with it).
+    viewport: Option<[f32; 4]>,
 }
 
 pub struct Gpu {
@@ -359,7 +363,10 @@ impl Gpu {
         }
         let off = self.ahead.off.unwrap_or(false);
         let open = gates && !play && screens && !off;
-        if open && !self.ahead.open {
+        let vp = ui.viewport();
+        let viewport = Some([vp.screen.width, vp.screen.height, vp.scale, vp.ratio]);
+        if open && (!self.ahead.open || self.ahead.viewport != viewport) {
+            self.ahead.viewport = viewport;
             let settings = ddi_ui::state::settings::Settings::load();
             let key = ahead::key(&settings, ui.viewport(), 0);
             if let Some(env) = env

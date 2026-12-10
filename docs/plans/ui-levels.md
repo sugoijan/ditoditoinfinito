@@ -5658,7 +5658,10 @@ home, a section and a chooser show their pictures as they open.
   a skin is readied once. Made again where what it is made from
   changed (`ahead::key`: the settings, the language, the level, the
   judgment words, the last section, the viewport, the skins), checked
-  as drawing ahead opens. A picture whose settings changed is another
+  as drawing ahead opens and, while it is open, as the screen's size or
+  scale changes (code review 4 of 2026-12-10: a resize comes with no
+  input to close and open it, so the list stayed at the old size until
+  the next key). A picture whose settings changed is another
   key, so it is drawn again in its turn; one kept that nothing asks
   for goes first past the budget.
 - *Kept apart* (`Stills::set_ahead`): a still of the list is moved into

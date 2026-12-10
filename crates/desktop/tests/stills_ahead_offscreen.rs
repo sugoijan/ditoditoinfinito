@@ -517,3 +517,57 @@ fn an_idle_start_menu_holds_one_skin_once_the_list_is_drawn() {
     assert!(gpu.chooser.held().0 > 0, "the stills drawn kept");
     assert!(!gpu.chooser.ahead_wants_frames(), "no frames asked for");
 }
+
+/// Code review 4, finding 4: a change of the screen's size or scale
+/// while drawing ahead is open makes its list again for the new size
+/// (no input comes with it to close and open drawing ahead), drawing
+/// ahead going on.
+#[test]
+fn a_resize_while_drawing_ahead_makes_the_list_again() {
+    let _turn = TURN.lock().unwrap_or_else(|p| p.into_inner());
+    common::indexes();
+    ddi_desktop::audio::set_headless(true);
+    let Some(adapter) = common::gpu::adapter_or_skip() else {
+        return;
+    };
+    fresh(Level::Basic, false);
+    let mut run = Run::on(&adapter, "start");
+    run.revealed();
+    let from = run.t;
+    let before = drawn_ahead();
+    loop {
+        run.step();
+        let gpu = run.shell.gpu_for_tests().unwrap();
+        if gpu.chooser.ahead_left() == 0
+            && !gpu.chooser.ahead_wants_frames()
+            && drawn_ahead() > before
+        {
+            break;
+        }
+        assert!(
+            run.t - from < 120.0,
+            "the list never drawn on the start menu"
+        );
+    }
+    assert_eq!(run.shell.ui.ahead(), ddi_ui::Ahead::Open);
+    run.shell.ui.handle(ddi_ui::UiEvent::Resize {
+        size: [1600.0, 900.0],
+        ratio: 1.0,
+    });
+    run.step();
+    assert_eq!(
+        run.shell.ui.ahead(),
+        ddi_ui::Ahead::Open,
+        "a resize is no input"
+    );
+    let gpu = run.shell.gpu_for_tests().unwrap();
+    assert!(
+        gpu.chooser.ahead_left() > 0,
+        "the list made again at the new size"
+    );
+    let drawn = drawn_ahead();
+    for _ in 0..120 {
+        run.step();
+    }
+    assert!(drawn_ahead() > drawn, "drawn ahead at the new size");
+}
