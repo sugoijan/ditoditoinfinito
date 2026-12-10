@@ -1404,3 +1404,5 @@ mod server_plan_tests;
 
 #[cfg(test)]
 mod twitch_access_tests;
+#[cfg(test)]
+mod records_tests;

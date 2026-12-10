@@ -163,10 +163,11 @@ impl Revised for TicketDoc {
 /// than this client's or unsaid (round R2: the check both ways; "the
 /// server is being updated").
 pub fn read_current<T: serde::de::DeserializeOwned + Revised>(r: &ApiResponse) -> Result<T, Problem> {
-    let t = read::<T>(r)?;
+    let t = read::<T>(r).inspect_err(|p| crate::state::room::records::model(&p.code, p.status))?;
     if ddi_room::check_authority(t.model()) {
         Ok(t)
     } else {
+        crate::state::room::records::model(ddi_room::SERVER_BEHIND, r.status);
         Err(Problem {
             status: r.status,
             code: ddi_room::SERVER_BEHIND.into(),

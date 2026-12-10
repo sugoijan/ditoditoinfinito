@@ -1166,7 +1166,8 @@ pub(crate) fn report(
     let room = handed.map_or_else(playing_room, |p| p.room);
     let reported = ddi_session::battle::report_outcome(&mut room.borrow_mut(), outcome);
     if let Err(why) = reported.taken {
-        ddi_log::warn!(target: "ddi::room", why = ?why, "the stage's outcome was refused");
+        let (refusal, why) = ddi_ui::state::room::records::refusal_words(&why);
+        ddi_log::warn!(target: "ddi::room", refusal, why, "the stage's outcome was refused");
     }
     reported.ending
 }
@@ -1184,7 +1185,8 @@ pub(crate) fn leave_prompt(order: &StageOrder, song: Option<&ddi_chart::Song>) {
     PLAYING.with(|p| p.borrow_mut().take());
     match left {
         LeftPrompt::Forfeited(Err(why)) => {
-            ddi_log::warn!(target: "ddi::room", why = ?why, "the forfeit was refused")
+            let (refusal, why) = ddi_ui::state::room::records::refusal_words(&why);
+            ddi_log::warn!(target: "ddi::room", refusal, why, "the forfeit was refused")
         }
         LeftPrompt::Lost(Some(e)) => ddi_log::warn!(
             target: "ddi::room",
@@ -1202,7 +1204,7 @@ pub(crate) fn leave_prompt(order: &StageOrder, song: Option<&ddi_chart::Song>) {
 fn stage_song_unready(job: &LoadJob, e: &str) {
     ddi_log::warn!(
         target: "ddi::room",
-        song = %job.song,
+        song = %ddi_ui::said::song(&job.song),
         error = %ddi_session::said::js_error(e),
         "the stage's song was not prepared"
     );

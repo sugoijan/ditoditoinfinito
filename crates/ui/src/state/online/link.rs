@@ -466,12 +466,20 @@ impl OnlineLink {
         self.usage_report();
         if self.authority.wants_ticket() {
             self.authority.ticket_asked();
+            crate::state::room::records::ticket_asked(false);
             self.ticket_req = Some(Asked::ask(&self.online, api::ticket(&self.room_id)));
             changed = true;
         }
         if let Some(r) = self.ticket_req.as_ref().and_then(Asked::take) {
             self.ticket_req = None;
-            self.authority.ticket(ticket_of(&r));
+            let ticket = ticket_of(&r);
+            crate::state::room::records::ticket(
+                ticket
+                    .as_ref()
+                    .map(|_| ())
+                    .map_err(|p| crate::state::room::records::ticket_problem(*p)),
+            );
+            self.authority.ticket(ticket);
             changed = true;
         }
         if let Some(r) = self.summary_req.as_ref().and_then(Asked::take) {

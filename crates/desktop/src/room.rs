@@ -188,7 +188,8 @@ impl StageRoom {
         let room = self.room()?;
         let reported = ddi_session::battle::report_outcome(&mut room.borrow_mut(), outcome);
         if let Err(why) = reported.taken {
-            ddi_log::warn!(target: "ddi::room", why = ?why, "the stage's outcome was refused");
+            let (refusal, why) = ddi_ui::state::room::records::refusal_words(&why);
+            ddi_log::warn!(target: "ddi::room", refusal, why, "the stage's outcome was refused");
         }
         reported.ending
     }
@@ -211,7 +212,8 @@ impl StageRoom {
         };
         match ddi_session::battle::leave_prompt(&mut room.borrow_mut(), order, song) {
             LeftPrompt::Forfeited(Err(why)) => {
-                ddi_log::warn!(target: "ddi::room", why = ?why, "the forfeit was refused")
+                let (refusal, why) = ddi_ui::state::room::records::refusal_words(&why);
+                ddi_log::warn!(target: "ddi::room", refusal, why, "the forfeit was refused")
             }
             LeftPrompt::Lost(Some(e)) => ddi_log::warn!(
                 target: "ddi::room",
@@ -373,8 +375,8 @@ pub fn prepare_online_with(
                 let song = crate::play::load::read_chart(&job.song).map_err(|e| {
                     ddi_log::warn!(
                         target: "ddi::room",
-                        song = %job.song,
-                        error = ?e,
+                        song = %ddi_ui::said::song(&job.song),
+                        error = %ddi_session::said::load_failure(&e),
                         "the stage's song is unreadable"
                     );
                     ddi_ui::state::room::limits::load_problem_of(&e)
@@ -382,7 +384,7 @@ pub fn prepare_online_with(
                 let prepared = prepare_stage(&job, &song, &mut |e| {
                     ddi_log::warn!(
                         target: "ddi::room",
-                        song = %job.song,
+                        song = %ddi_ui::said::song(&job.song),
                         error = %e,
                         "the stage's song was not prepared"
                     )
@@ -843,7 +845,7 @@ fn prepare_library(room: &SharedRoom, job: &LoadJob, library: bool, check: Optio
         Ok(song) => prepare_stage(job, &song, &mut |e| {
             ddi_log::warn!(
                 target: "ddi::room",
-                song = %job.song,
+                song = %ddi_ui::said::song(&job.song),
                 error = %e,
                 "the stage's song was not prepared"
             )
@@ -859,8 +861,8 @@ fn prepare_library(room: &SharedRoom, job: &LoadJob, library: bool, check: Optio
         Err(e) => {
             ddi_log::warn!(
                 target: "ddi::room",
-                song = %job.song,
-                error = ?e,
+                song = %ddi_ui::said::song(&job.song),
+                error = %ddi_session::said::load_failure(&e),
                 "the stage's song is unreadable"
             );
             Err(LoadProblem::Unreadable)

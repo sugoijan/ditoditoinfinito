@@ -21,6 +21,8 @@ ddi-dance-mat.workspace = true
 ddi-engine.workspace = true
 ddi-l10n.workspace = true
 ddi-library.workspace = true
+# The room client's records (`state::room::records`, round LG3).
+ddi-log.workspace = true
 # Chart ratings (`state::ratings`): MSD's calculator, its version, a chart's rows.
 ddi-msd.workspace = true
 ddi-rating.workspace = true

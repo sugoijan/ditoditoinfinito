@@ -1593,6 +1593,7 @@ dependencies = [
  "ddi-engine",
  "ddi-l10n",
  "ddi-library",
+ "ddi-log",
  "ddi-msd",
  "ddi-noteskin",
  "ddi-platform",

@@ -1,0 +1,214 @@
+//! What failed, as a record says it, for every crate that logs
+//! (`docs/plans/logging.md`, "What a record carries"; desktop's round DL,
+//! the web's round LG2 and the rooms' round LG3, which moved these words
+//! here from `ddi_session::said` so that the room client says them too):
+//! never an address's path or query, a song's title or a file's path in
+//! it, nor what a browser said of a person's file. Pure: the words, not
+//! the record. An announcer's and a skin's names are
+//! `ddi_session::announcer::said_announcer` and `ddi_noteskin::said`.
+
+use ddi_library::share::ShareError;
+
+use crate::screens::failures::LoadFailure;
+
+/// `text` (an error's words) with every web address in it cut to its
+/// host (`https://example.com/…`): a record never carries an address's
+/// path or query, where a share's id, a ticket, an invite or a song's
+/// file can be. A `blob:` address is the browser's own, and kept.
+pub fn without_addresses(text: &str) -> String {
+    let mut out = String::with_capacity(text.len());
+    let mut rest = text;
+    while let Some(at) = ["http://", "https://", "ws://", "wss://"]
+        .iter()
+        .filter_map(|scheme| rest.find(scheme).map(|i| (i, scheme.len())))
+        .min()
+    {
+        let (start, scheme) = at;
+        out.push_str(&rest[..start + scheme]);
+        let address = &rest[start + scheme..];
+        let end = address
+            .find(|c: char| c.is_whitespace() || matches!(c, '"' | '\'' | ')' | '>' | ','))
+            .unwrap_or(address.len());
+        let host_end = address[..end].find(['/', '?', '#']).unwrap_or(end);
+        out.push_str(&address[..host_end]);
+        if host_end < end {
+            out.push_str("/…");
+        }
+        rest = &address[end..];
+    }
+    out.push_str(rest);
+    out
+}
+
+/// A share's failure as a record carries it: never the song's title nor
+/// a file's path it names, and the system's words without their
+/// addresses ([`without_addresses`]).
+pub fn share_error(e: &ShareError) -> String {
+    match e.root() {
+        ShareError::NoChart(_) => "a song's chart could not be read".into(),
+        ShareError::BadPath(_) => "a path a share cannot keep".into(),
+        ShareError::Status { status, .. } => format!("HTTP {status}"),
+        // What the system said, by its error's name alone: the web's
+        // upload puts a song's failure there, which names its file and
+        // its folder (round LG3, code review 4).
+        ShareError::Failed { doing, error } => format!("{doing}: {}", other(error)),
+        // The reader's words may quote the server's answer.
+        ShareError::Answer(_) => "the server's answer did not read".into(),
+        other => js_error(&other.to_string()),
+    }
+}
+
+/// An API request's path as a record carries it: its fixed words, every
+/// other part (a room's id, an invite, a sign-in's attempt) `*`, its
+/// query left out.
+pub fn api_path(path: &str) -> String {
+    const WORDS: [&str; 22] = [
+        "api",
+        "attempts",
+        "audience",
+        "auth",
+        "bots",
+        "chat",
+        "emotes",
+        "grant",
+        "invite",
+        "invites",
+        "join",
+        "login",
+        "me",
+        "recheck",
+        "rooms",
+        "s",
+        "sockets",
+        "songs",
+        "subscribe",
+        "ticket",
+        "twitch",
+        "ws",
+    ];
+    let path = path.split(['?', '#']).next().unwrap_or_default();
+    path.split('/')
+        .map(|p| {
+            if p.is_empty() || WORDS.contains(&p) {
+                p
+            } else {
+                "*"
+            }
+        })
+        .collect::<Vec<_>>()
+        .join("/")
+}
+
+/// An error's words as the web shell made them (`js_err`'s
+/// `context: JsValue(…)`, a browser's value written as Rust writes it)
+/// as a record carries them: our words kept, each browser value cut to
+/// its error's name (`JsValue(NotReadableError)`), its message and stack
+/// left out, which may name a person's file or carry an address; a
+/// value that is no error `JsValue(…)`; then [`without_addresses`]. A
+/// string value (`JsValue("…")`) ends at its closing quote; any other
+/// value at the end of the text (round LG3, code review 4: a `)` in its
+/// message, `01) Someone's Song.ogg`, would end it early), our words
+/// after it left out with it.
+pub fn js_error(text: &str) -> String {
+    const VALUE: &str = "JsValue(";
+    let mut out = String::with_capacity(text.len());
+    let mut rest = text;
+    while let Some(at) = rest.find(VALUE) {
+        out.push_str(&rest[..at + VALUE.len()]);
+        let inner = &rest[at + VALUE.len()..];
+        if let Some(string) = inner.strip_prefix('"') {
+            // To its closing quote and parenthesis, its escapes passed
+            // over; else the end.
+            let mut escaped = false;
+            let mut end = None;
+            for (i, c) in string.char_indices() {
+                match c {
+                    _ if escaped => escaped = false,
+                    '\\' => escaped = true,
+                    '"' if string[i + 1..].starts_with(')') => {
+                        end = Some(i + 2);
+                        break;
+                    }
+                    _ => {}
+                }
+            }
+            out.push_str("…)");
+            rest = end.map_or("", |e| &string[e..]);
+            continue;
+        }
+        out.push_str(&error_name(inner).unwrap_or_else(|| "…".into()));
+        out.push(')');
+        rest = "";
+    }
+    out.push_str(rest);
+    without_addresses(&out)
+}
+
+/// The name a browser's error starts with (`TypeError: …`,
+/// `NotAllowedError: …`, `Error`): a word of letters ending in `Error` or
+/// `Exception`, or `Error` itself.
+fn error_name(value: &str) -> Option<String> {
+    let head = value.split([':', '\n']).next()?.trim();
+    let word = head.chars().all(|c| c.is_ascii_alphabetic());
+    (word && (head.ends_with("Error") || head.ends_with("Exception"))).then(|| head.to_string())
+}
+
+/// A song's load that failed, as a record carries it: what failed in a
+/// few words, never the file, the folder or what was said of either (a
+/// share's failure by [`share_error`]).
+pub fn load_failure(e: &LoadFailure) -> String {
+    match e {
+        LoadFailure::NoSong => "no such song".into(),
+        LoadFailure::File { .. } => "a file not read".into(),
+        LoadFailure::Missing { .. } => "a file no longer stored".into(),
+        LoadFailure::FolderUnknown => "its folder not known".into(),
+        LoadFailure::FolderGone => "its folder no longer kept".into(),
+        LoadFailure::NotInFolder { .. } => "a file no longer in its folder".into(),
+        LoadFailure::Chart { .. } => "its chart not read".into(),
+        LoadFailure::Music(_) => "its music not decoded".into(),
+        LoadFailure::WorkGone => "its work no longer stored".into(),
+        LoadFailure::Work(_) => "its work not read".into(),
+        LoadFailure::Share(e) => format!("its share: {}", share_error(e)),
+        LoadFailure::OverLimit(_) => "over a shared song's limits".into(),
+        LoadFailure::Audio(e) => format!("the sound: {}", js_error(e)),
+        LoadFailure::Other(e) => other(e),
+    }
+}
+
+/// A failure the shells wrote as words of their own (`LoadFailure::Other`,
+/// a share's `Failed`: `context: what the system said`), as a record
+/// carries it (round LG3, code review 4): the context where it is plain
+/// words (letters, digits, spaces, `-` and `_`; a file's name, a key or
+/// an id has a dot, a slash, a quote or a colon), and the system's error
+/// by its name alone; words with no context, the system's or a person's,
+/// `failed`. A desktop's `?` of an I/O error may name its file, the web's
+/// IndexedDB error its key, the web's upload a song's folder.
+pub fn other(text: &str) -> String {
+    let (head, rest) = text.split_once(": ").unwrap_or(("", text));
+    let plain = !head.is_empty()
+        && head.len() <= 40
+        && head.chars().all(|c| c.is_ascii_alphanumeric() || matches!(c, ' ' | '-' | '_'));
+    let head = if plain { head } else { "failed" };
+    let name = match rest.find("JsValue(") {
+        Some(at) => error_name(&rest[at + "JsValue(".len()..]).map(|n| format!("JsValue({n})")),
+        None => error_name(rest),
+    };
+    match name {
+        Some(name) => format!("{head}: {name}"),
+        None => head.to_string(),
+    }
+}
+
+/// A song's id as a record carries it (round LG3, code review 4): a
+/// library's id as it is (a bundled song's name, an imported song's
+/// hash, a source's fetched song `src:<16 hex>:<n>`, the hash of its
+/// source's and item's ids, which opens nothing), a song shared by link
+/// or a room's share (`shared:<share>:<n>`) `shared:<n>`: the share's id
+/// is what reads it, never in a record.
+pub fn song(id: &str) -> std::borrow::Cow<'_, str> {
+    match ddi_library::share::parse_song_id(id) {
+        Some((_, n)) => format!("shared:{n}").into(),
+        None if ddi_library::share::is_shared_id(id) => "shared".into(),
+        None => id.into(),
+    }
+}

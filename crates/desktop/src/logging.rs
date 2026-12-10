@@ -605,7 +605,7 @@ mod tests {
                 error: "http: https://x.test/s/id/f.ogg".into(),
             },
         );
-        assert_eq!(share_said(&e), "fetching a file: http: https://x.test/…");
+        assert_eq!(share_said(&e), "fetching a file: http");
         assert_eq!(
             share_said(&ShareError::of("x", ShareError::NoChart("My Song".into()))),
             "a song's chart could not be read"

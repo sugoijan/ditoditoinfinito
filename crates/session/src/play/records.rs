@@ -49,7 +49,7 @@ pub(super) struct Start<'a> {
 pub(super) fn started(p: &Start<'_>) {
     ddi_log::info!(
         target: "ddi::play",
-        song = p.song,
+        song = p.song.map(ddi_ui::said::song).as_deref(),
         chart = p.chart,
         layout = p.layout,
         ruleset = p.ruleset,
@@ -103,7 +103,7 @@ pub(super) fn ended(p: &End<'_>) {
     }
     ddi_log::info!(
         target: "ddi::play",
-        song = p.song,
+        song = p.song.map(ddi_ui::said::song).as_deref(),
         chart = p.chart,
         outcome = p.outcome,
         watched = p.watched,

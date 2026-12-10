@@ -67,6 +67,7 @@ use crate::screens::data::{ChartEntry, SongEntry};
 mod choosing;
 pub mod limits;
 mod preload;
+pub mod records;
 mod starts;
 pub use choosing::Reveal;
 pub(crate) use choosing::within_reveal;
@@ -4002,7 +4003,24 @@ impl RoomClient {
         if self.link_state() != before {
             self.version += 1;
         }
+        self.say_link();
         self.link_seen = self.link_state();
+    }
+
+    /// An online room's link said where it changed since the last tick
+    /// (`records::link`): its try's number and wait, how its socket ended.
+    fn say_link(&self) {
+        let (Link::Online(l), now) = (&self.link, self.link_state()) else {
+            return;
+        };
+        if now == self.link_seen {
+            return;
+        }
+        let wait = l
+            .authority
+            .ticket_due()
+            .map(|at| at.saturating_sub(self.now_ms()));
+        records::link(self.link_seen, now, l.authority.last_ending(), wait);
     }
 
     /// The picker's song select rests on `song`'s `chart` (none: no
@@ -4258,8 +4276,10 @@ impl RoomClient {
         // this play) lasts; a new window opens it again.
         self.left_prompts.insert(stage);
         if self.stage_started(stage) {
+            records::prompt_left(self.state(), stage, true);
             return PromptExit::Forfeit;
         }
+        records::prompt_left(self.state(), stage, false);
         // Practice's start already committed (the countdown), left by a
         // watcher (the CPUs wait for nobody: no stage runs unwatched) or
         // by a player in it (their Ready is taken already: no stage
@@ -4952,6 +4972,7 @@ impl RoomClient {
                 (Err(p), _, _) => Sharing::Failed(SharingProblem::Grant(p.code)),
                 _ => Sharing::Failed(SharingProblem::Grant("no_song".into())),
             };
+            records::sharing(records::Upload::Entry(n.song.0), &next);
             self.song_sharing.insert(n.song, next);
             self.version += 1;
         }
@@ -4982,6 +5003,7 @@ impl RoomClient {
             }
             Err(e) => Sharing::Failed(SharingProblem::Upload(e)),
         };
+        records::sharing(records::Upload::Entry(song.0), &next);
         self.song_sharing.insert(song, next);
         self.version += 1;
     }
@@ -5912,6 +5934,7 @@ impl RoomClient {
                     Ok(_) => Sharing::Sent,
                     Err(e) => Sharing::Failed(SharingProblem::Upload(e)),
                 };
+                records::sharing(records::Upload::Spotlight, s);
             }
             return;
         }
@@ -5931,6 +5954,7 @@ impl RoomClient {
             }
             Err(e) => Sharing::Failed(SharingProblem::Upload(e)),
         };
+        records::sharing(records::Upload::Stage(records::number(self.state(), stage)), &next);
         self.sharing.insert(stage, (chosen, next));
         self.version += 1;
     }
@@ -6026,6 +6050,7 @@ impl RoomClient {
             let Some(next) = next else {
                 continue;
             };
+            records::sharing(records::Upload::Stage(records::number(self.state(), n.stage)), &next);
             self.sharing.insert(n.stage, (chosen, next));
             self.version += 1;
         }
@@ -6043,6 +6068,7 @@ impl RoomClient {
         let next = self
             .sharing_after_grant(SPOTLIGHT, content.clone(), answer)
             .unwrap_or_else(|| Sharing::Failed(SharingProblem::Grant("no_grant".into())));
+        records::sharing(records::Upload::Spotlight, &next);
         self.spotlight_sharing = Some((content, next));
     }
 
@@ -6728,6 +6754,7 @@ impl RoomClient {
     }
 
     fn refuse(&mut self, why: Refusal) -> Result<(), Refusal> {
+        records::refused(&why);
         self.refusal = Some(why.clone());
         self.version += 1;
         Err(why)
@@ -6809,6 +6836,7 @@ impl RoomClient {
                     seq: s,
                 } if *client == self.client => {
                     // An earlier command's refusal, come later (online).
+                    records::rejected(rejection);
                     if self.ready_asked.is_some_and(|(r, _)| r == *s) {
                         self.ready_asked = None;
                     }
@@ -6864,6 +6892,13 @@ impl RoomClient {
                     room.revision,
                     ServerMessage::Snapshot { room },
                 ));
+            }
+            if let ServerMessage::Events { events } = &envelope.msg {
+                let room_now = match &self.link {
+                    Link::Online(l) => l.authority.room_now().map(|m| m.0),
+                    Link::Local(_) => Some(self.now_ms()),
+                };
+                records::events(events, self.me, self.state(), room_now);
             }
             self.forget_left_prompts();
         }

@@ -436,6 +436,8 @@ pub struct OnlineAuthority<T: Transport, C: Clock> {
     /// as one that never was ([`LinkState::SignInToEnter`],
     /// [`LinkState::NotAMember`]).
     reached: bool,
+    /// How the last socket ended (for the client's records, round LG3).
+    last_ending: Option<Ending>,
 }
 
 impl<T: Transport, C: Clock> OnlineAuthority<T, C> {
@@ -461,6 +463,7 @@ impl<T: Transport, C: Clock> OnlineAuthority<T, C> {
             stats: Tracker::default(),
             sign_in_checked: None,
             reached: false,
+            last_ending: None,
         }
     }
 
@@ -495,6 +498,7 @@ impl<T: Transport, C: Clock> OnlineAuthority<T, C> {
     /// The socket ended (as the client saw it): its fate kept for the next
     /// socket's usage report.
     fn socket_ended(&mut self, how: Ending) {
+        self.last_ending = Some(how);
         let now = self.clock.now().0;
         let keep = KeepAliveSeen {
             own: self.transport.keeps_alive(),
@@ -528,6 +532,13 @@ impl<T: Transport, C: Clock> OnlineAuthority<T, C> {
 
     pub fn link(&self) -> LinkState {
         self.link
+    }
+
+    /// How the last socket ended (its close code, the keep-alive gone
+    /// unanswered, a start over), where one has: what the client's
+    /// records say of a link that changed (round LG3).
+    pub fn last_ending(&self) -> Option<Ending> {
+        self.last_ending
     }
 
     pub fn transport(&self) -> &T {

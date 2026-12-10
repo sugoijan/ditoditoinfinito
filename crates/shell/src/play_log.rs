@@ -135,7 +135,7 @@ impl Load {
         if self.first(Part::Chart) {
             ddi_log::info!(
                 target: "ddi::play",
-                song = %self.song,
+                song = %ddi_ui::said::song(&self.song),
                 chart = self.chart,
                 layout,
                 at_ms = self.at(now_ms),
@@ -248,7 +248,7 @@ impl Load {
             .collect();
         ddi_log::info!(
             target: "ddi::play",
-            song = %self.song,
+            song = %ddi_ui::said::song(&self.song),
             chart = self.chart,
             took_ms = self.at(now_ms),
             not_read = (!kept.is_empty()).then(|| kept.join(",")),
@@ -313,7 +313,7 @@ pub fn over(o: &Over<'_>) {
     let steps: Vec<&str> = o.hand_steps.iter().map(|(s, _)| s.name()).collect();
     ddi_log::info!(
         target: "ddi::play",
-        song = %o.song,
+        song = %ddi_ui::said::song(o.song),
         chart = o.chart,
         frames = o.frames.frames,
         late_frames = o.frames.late,
@@ -477,6 +477,31 @@ mod tests {
         }
         assert_eq!((f.frames, f.late), (6, 1));
         assert!((f.worst_ms - 40.0).abs() < 1e-6);
+    }
+
+    /// Round LG3 (code review 4): a song played from a share (a link's,
+    /// a room's) is `shared:<n>` in its records, never its share's id,
+    /// which reads it.
+    #[test]
+    fn a_shared_songs_play_names_no_share() {
+        let cap = ddi_log::testing::capture("info");
+        let mut load = Load::new("shared:AbCdEf123456:0", 2, 0.0);
+        load.chart_read(10.0, "dance-single", Some(5.0));
+        load.loaded(20.0);
+        over(&Over {
+            song: "shared:AbCdEf123456:0",
+            chart: 2,
+            frames: Frames::default(),
+            hand: None,
+            hand_steps: &[],
+            xruns: None,
+        });
+        let records = cap.take();
+        assert_eq!(records.len(), 3);
+        for r in &records {
+            assert!(!r.line().contains("AbCdEf"), "{}", r.line());
+            assert_eq!(text(r, "song").as_deref(), Some("shared:0"));
+        }
     }
 
     #[test]

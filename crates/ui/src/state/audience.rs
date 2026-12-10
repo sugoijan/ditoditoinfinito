@@ -475,6 +475,7 @@ impl AudienceClient {
     /// Time passes (the shell's wall ms): answers read, a ticket asked for
     /// where the socket was lost, the socket read and written.
     pub fn tick(&mut self, now_ms: u64) {
+        let seat_was = self.state();
         if let Some(inbox) = self.inbox.as_mut() {
             for news in inbox() {
                 if let crate::state::room::ShellNews::PreparedShared { job, result } = news {
@@ -487,7 +488,9 @@ impl AudienceClient {
         let answer = self.ticket_req.as_ref().and_then(super::online::Asked::take);
         if let Some(r) = answer {
             self.ticket_req = None;
-            match api::read_current::<AudienceTicketDoc>(&r) {
+            let answer = api::read_current::<AudienceTicketDoc>(&r);
+            crate::state::room::records::ticket(answer.as_ref().map(|_| ()).map_err(|p| p.code.as_str()));
+            match answer {
                 Ok(t) => {
                     self.seat.ticket(&t.ticket);
                 }
@@ -515,6 +518,7 @@ impl AudienceClient {
             && self.refused.is_none()
             && now_ms >= self.retry_at
         {
+            crate::state::room::records::ticket_asked(true);
             self.ticket_req = Some(super::online::Asked::ask(
                 &self.online,
                 api::audience_join(&self.room, &self.link),
@@ -559,6 +563,25 @@ impl AudienceClient {
         self.sync_picture();
         self.note_seen();
         self.sync_reveal(now_ms);
+        let seat = self.state();
+        if seat != seat_was {
+            self.say_seat(&seat, now_ms);
+        }
+    }
+
+    /// The seat's state changed: said (`records::seat`), its try's number
+    /// and wait where it tries again, a refusal or an end by its kind.
+    fn say_seat(&self, seat: &SeatState, now_ms: u64) {
+        let (state, why) = match seat {
+            SeatState::Joining => ("joining", String::new()),
+            SeatState::Watching => ("watching", String::new()),
+            SeatState::Reconnecting => ("reconnecting", String::new()),
+            SeatState::Refused(Refused::Audience(r)) => ("refused", r.code().to_string()),
+            SeatState::Refused(Refused::Other(code)) => ("refused", code.clone()),
+            SeatState::Ended(end) => ("ended", format!("{end:?}")),
+        };
+        let wait = self.retry_at.saturating_sub(now_ms);
+        crate::state::room::records::seat(state, &why, self.attempt, wait);
     }
 
     /// The group's draw being revealed here now (round RL4b), if any.

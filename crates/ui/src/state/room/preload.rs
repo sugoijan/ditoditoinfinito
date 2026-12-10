@@ -143,6 +143,17 @@ pub enum PreloadProblem {
     Quota,
 }
 
+impl PreloadProblem {
+    /// In a word, for a record.
+    pub fn word(&self) -> &'static str {
+        match self {
+            PreloadProblem::Download => "download",
+            PreloadProblem::Stopped => "stopped",
+            PreloadProblem::Quota => "quota",
+        }
+    }
+}
+
 #[derive(Clone, Debug, Default, PartialEq)]
 enum Step<T> {
     #[default]
@@ -170,6 +181,9 @@ struct Got {
     listing_tries: u32,
     listing_retry_at: Option<u64>,
     stop: Option<Stop>,
+    /// When its listing and its song were last asked (the records' time).
+    listing_asked_at: u64,
+    asked_at: u64,
 }
 
 /// The client's part ([`RoomClient`]'s `ahead`).
@@ -258,6 +272,14 @@ impl RoomClient {
         let Some(g) = self.ahead.got.get_mut(&song).filter(|g| g.listing.asked()) else {
             return;
         };
+        super::records::ahead_ended(
+            song.0,
+            true,
+            result
+                .as_ref()
+                .map(|_| (0, now.saturating_sub(g.listing_asked_at)))
+                .map_err(PreloadProblem::word),
+        );
         g.listing = match result {
             Ok(l) => Step::Done(Box::new(l)),
             Err(PreloadProblem::Stopped) => Step::Not,
@@ -297,6 +319,15 @@ impl RoomClient {
         let Some(g) = self.ahead.got.get_mut(&song).filter(|g| g.song.asked()) else {
             return;
         };
+        let bytes = g.progress.map_or(0, |(done, _)| done as u64);
+        super::records::ahead_ended(
+            song.0,
+            false,
+            result
+                .as_ref()
+                .map(|_| (bytes, now.saturating_sub(g.asked_at)))
+                .map_err(PreloadProblem::word),
+        );
         g.stop = None;
         g.progress = None;
         g.song = match result {
@@ -502,6 +533,8 @@ impl RoomClient {
                 room -= 1;
                 g.listing = Step::Asked;
                 g.listing_retry_at = None;
+                g.listing_asked_at = now;
+                super::records::ahead_started(id.0, true);
                 self.ahead.jobs.push(PreloadJob::Listing {
                     song: *id,
                     share: share.clone(),
@@ -550,6 +583,8 @@ impl RoomClient {
             g.song = Step::Asked;
             g.retry_at = None;
             g.stop = Some(stop.clone());
+            g.asked_at = now;
+            super::records::ahead_started(id.0, false);
             self.ahead.jobs.push(PreloadJob::Song {
                 song: *id,
                 share: share.clone(),

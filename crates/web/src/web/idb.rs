@@ -269,7 +269,9 @@ impl Db {
             .map_err(|e| err("get", e))?;
         let v = request(&req)
             .await
-            .map_err(|e| err(&format!("reading {key}"), e))?;
+            // The store, never the key: a song's file's key is its id and
+            // its path (round LG3, code review 4).
+            .map_err(|e| err(&format!("reading {store}"), e))?;
         Ok((!v.is_undefined()).then_some(v))
     }
 

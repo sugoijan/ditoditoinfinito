@@ -2,163 +2,18 @@
 //! (`docs/plans/logging.md`, "What a record carries"; desktop's round DL
 //! and the web's round LG2): never an address's path or query, a song's
 //! title or a file's path in it, nor what a browser said of a person's
-//! file. Pure: the words, not the record. An announcer's and a skin's
-//! names are `crate::announcer::said_announcer` and
+//! file. Pure: the words, not the record. The words themselves are
+//! `ddi_ui::said`'s since round LG3 (the room client says them too),
+//! re-exported here; a replay's refusal is this crate's. An announcer's
+//! and a skin's names are `crate::announcer::said_announcer` and
 //! `ddi_noteskin::said`.
 
-use ddi_library::share::ShareError;
+#[cfg(test)]
 use ddi_ui::screens::failures::LoadFailure;
 
-/// `text` (an error's words) with every web address in it cut to its
-/// host (`https://example.com/…`): a record never carries an address's
-/// path or query, where a share's id, a ticket, an invite or a song's
-/// file can be. A `blob:` address is the browser's own, and kept.
-pub fn without_addresses(text: &str) -> String {
-    let mut out = String::with_capacity(text.len());
-    let mut rest = text;
-    while let Some(at) = ["http://", "https://", "ws://", "wss://"]
-        .iter()
-        .filter_map(|scheme| rest.find(scheme).map(|i| (i, scheme.len())))
-        .min()
-    {
-        let (start, scheme) = at;
-        out.push_str(&rest[..start + scheme]);
-        let address = &rest[start + scheme..];
-        let end = address
-            .find(|c: char| c.is_whitespace() || matches!(c, '"' | '\'' | ')' | '>' | ','))
-            .unwrap_or(address.len());
-        let host_end = address[..end].find(['/', '?', '#']).unwrap_or(end);
-        out.push_str(&address[..host_end]);
-        if host_end < end {
-            out.push_str("/…");
-        }
-        rest = &address[end..];
-    }
-    out.push_str(rest);
-    out
-}
-
-/// A share's failure as a record carries it: never the song's title nor
-/// a file's path it names, and the system's words without their
-/// addresses ([`without_addresses`]).
-pub fn share_error(e: &ShareError) -> String {
-    match e.root() {
-        ShareError::NoChart(_) => "a song's chart could not be read".into(),
-        ShareError::BadPath(_) => "a path a share cannot keep".into(),
-        ShareError::Status { status, .. } => format!("HTTP {status}"),
-        other => js_error(&other.to_string()),
-    }
-}
-
-/// An API request's path as a record carries it: its fixed words, every
-/// other part (a room's id, an invite, a sign-in's attempt) `*`, its
-/// query left out.
-pub fn api_path(path: &str) -> String {
-    const WORDS: [&str; 22] = [
-        "api",
-        "attempts",
-        "audience",
-        "auth",
-        "bots",
-        "chat",
-        "emotes",
-        "grant",
-        "invite",
-        "invites",
-        "join",
-        "login",
-        "me",
-        "recheck",
-        "rooms",
-        "s",
-        "sockets",
-        "songs",
-        "subscribe",
-        "ticket",
-        "twitch",
-        "ws",
-    ];
-    let path = path.split(['?', '#']).next().unwrap_or_default();
-    path.split('/')
-        .map(|p| {
-            if p.is_empty() || WORDS.contains(&p) {
-                p
-            } else {
-                "*"
-            }
-        })
-        .collect::<Vec<_>>()
-        .join("/")
-}
-
-/// An error's words as the web shell made them (`js_err`'s
-/// `context: JsValue(…)`, a browser's value written as Rust writes it)
-/// as a record carries them: our words kept, each browser value cut to
-/// its error's name (`JsValue(NotReadableError)`), its message and stack
-/// left out, which may name a person's file or carry an address; a
-/// value that is no error `JsValue(…)`; then [`without_addresses`].
-pub fn js_error(text: &str) -> String {
-    const VALUE: &str = "JsValue(";
-    let mut out = String::with_capacity(text.len());
-    let mut rest = text;
-    while let Some(at) = rest.find(VALUE) {
-        out.push_str(&rest[..at + VALUE.len()]);
-        let inner = &rest[at + VALUE.len()..];
-        // To its closing parenthesis (the message's own counted), else
-        // the end.
-        let mut depth = 1usize;
-        let mut end = inner.len();
-        for (i, c) in inner.char_indices() {
-            match c {
-                '(' => depth += 1,
-                ')' => {
-                    depth -= 1;
-                    if depth == 0 {
-                        end = i;
-                        break;
-                    }
-                }
-                _ => {}
-            }
-        }
-        out.push_str(&error_name(&inner[..end]).unwrap_or_else(|| "…".into()));
-        out.push(')');
-        rest = inner.get(end + 1..).unwrap_or_default();
-    }
-    out.push_str(rest);
-    without_addresses(&out)
-}
-
-/// The name a browser's error starts with (`TypeError: …`,
-/// `NotAllowedError: …`, `Error`): a word of letters ending in `Error` or
-/// `Exception`, or `Error` itself.
-fn error_name(value: &str) -> Option<String> {
-    let head = value.split([':', '\n']).next()?.trim();
-    let word = head.chars().all(|c| c.is_ascii_alphabetic());
-    (word && (head.ends_with("Error") || head.ends_with("Exception"))).then(|| head.to_string())
-}
-
-/// A song's load that failed, as a record carries it: what failed in a
-/// few words, never the file, the folder or what was said of either (a
-/// share's failure by [`share_error`]).
-pub fn load_failure(e: &LoadFailure) -> String {
-    match e {
-        LoadFailure::NoSong => "no such song".into(),
-        LoadFailure::File { .. } => "a file not read".into(),
-        LoadFailure::Missing { .. } => "a file no longer stored".into(),
-        LoadFailure::FolderUnknown => "its folder not known".into(),
-        LoadFailure::FolderGone => "its folder no longer kept".into(),
-        LoadFailure::NotInFolder { .. } => "a file no longer in its folder".into(),
-        LoadFailure::Chart { .. } => "its chart not read".into(),
-        LoadFailure::Music(_) => "its music not decoded".into(),
-        LoadFailure::WorkGone => "its work no longer stored".into(),
-        LoadFailure::Work(_) => "its work not read".into(),
-        LoadFailure::Share(e) => format!("its share: {}", share_error(e)),
-        LoadFailure::OverLimit(_) => "over a shared song's limits".into(),
-        LoadFailure::Audio(e) => format!("the sound: {}", js_error(e)),
-        LoadFailure::Other(e) => js_error(e),
-    }
-}
+/// The words moved to `ddi_ui::said` in round LG3 (the room client says
+/// them too), kept here under their names for both shells.
+pub use ddi_ui::said::{api_path, js_error, load_failure, share_error, without_addresses};
 
 /// Why a kept play could not be replayed or be a ghost, as a record
 /// carries it: an imported skin by no name
@@ -215,6 +70,50 @@ mod tests {
             "fetch: JsValue(TypeError)"
         );
         assert_eq!(js_error("the audio context closed"), "the audio context closed");
+    }
+
+    /// Round LG3 (code review 4): a `)` in a string value's text ends
+    /// nothing early.
+    #[test]
+    fn a_js_values_string_with_a_parenthesis_is_cut_whole() {
+        let said = js_error(r#"reading: JsValue("01) Someone's Song.ogg is gone")"#);
+        assert_eq!(said, "reading: JsValue(…)");
+        let said = js_error("reading: JsValue(Error: 01) Someone's Song.ogg is gone)");
+        assert_eq!(said, "reading: JsValue(Error)");
+    }
+
+    /// Round LG3 (code review 4): the web's upload puts a song's failure
+    /// in a share's error, under its title and its file.
+    #[test]
+    fn a_shares_failure_names_no_file_nor_folder() {
+        use ddi_library::share::ShareError;
+        let e = ShareError::of(
+            "Someone's Title",
+            ShareError::of(
+                "Song.ogg",
+                ShareError::failed("reading")("Song.ogg is no longer in the folder “Someone's Pack”"),
+            ),
+        );
+        assert_eq!(share_error(&e), "reading: failed");
+        let e = ShareError::failed("uploading")("NetworkError: https://x.test/Someone");
+        assert_eq!(share_error(&e), "uploading: NetworkError");
+        let e = ShareError::Answer("invalid type: string \"Someone\", expected u64".into());
+        assert!(!share_error(&e).contains("Someone"));
+    }
+
+    /// Round LG3 (code review 4): the shells' own words name a file or a
+    /// key before what the system said; the context kept only where it
+    /// names none.
+    #[test]
+    fn an_other_failure_keeps_its_context_and_the_errors_name() {
+        let said = |t: &str| load_failure(&LoadFailure::Other(t.into()));
+        assert_eq!(said("reading songs: InvalidStateError: the connection closed"), "reading songs: InvalidStateError");
+        assert_eq!(said("reading u-1/Songs/Someone/x.ogg: InvalidStateError: …"), "failed: InvalidStateError");
+        assert_eq!(said("idb: JsValue(QuotaExceededError: …)"), "idb: JsValue(QuotaExceededError)");
+        assert_eq!(said("stored song `Someone`: EOF while parsing"), "failed");
+        assert_eq!(said("the song could not be read"), "failed");
+        assert_eq!(said("Someone Song is gone"), "failed");
+        assert_eq!(said("no song shared:AbCdEf:0"), "failed");
     }
 
     #[test]
