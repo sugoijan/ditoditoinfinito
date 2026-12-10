@@ -57,6 +57,22 @@ fn each_bound_refuses_with_its_reason_before_the_song_is_read() {
     );
 }
 
+/// Round R4 (B2): a library song's chart file is held to its kind's
+/// bound by its path, a stored FFR level's and a Dancing☆Onigiri work's
+/// too (the web checked a simfile's alone), at the real bounds.
+#[test]
+fn a_library_level_or_work_over_its_bound_is_refused_by_its_path() {
+    use ddi_battle_plan::share::{MAX_LEVEL_BYTES, MAX_WORK_BYTES};
+    let level = RelPathBuf::from(format!("Levels/1/{}", ddi_library::ffr::STORED_CHART));
+    let work = RelPathBuf::from(format!("work.{}", ddi_library::danoni::STORED_EXT));
+    for (chart, most) in [(&level, MAX_LEVEL_BYTES), (&work, MAX_WORK_BYTES)] {
+        let at = vec![b' '; most as usize];
+        assert_eq!(library_song_limit(chart, &at, None), Ok(()), "{chart:?}");
+        let over = vec![b' '; most as usize + 1];
+        assert_eq!(library_song_limit(chart, &over, None), Err(Limit::Bytes), "{chart:?}");
+    }
+}
+
 #[test]
 fn the_room_is_told_the_reason_and_each_is_worded() {
     for limit in [Limit::Bytes, Limit::Charts, Limit::Pieces] {

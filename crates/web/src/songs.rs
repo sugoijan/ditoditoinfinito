@@ -1141,6 +1141,23 @@ pub(crate) async fn chart_text(id: &str) -> Result<(String, String), String> {
     Ok((String::from_utf8_lossy(&bytes).into_owned(), ext))
 }
 
+/// An imported song's chart file as stored, whatever its kind (a
+/// simfile's text, a Dancing☆Onigiri work's, an FFR level's), and its path
+/// as its entry names it: what its upload sends, for the bounds a room's
+/// song is held to before it is added (`crate::room`'s `check_song`).
+/// None for a bundled song (within them) or one that cannot be read here.
+pub(crate) async fn stored_chart(id: &str) -> Option<(ddi_library::path::RelPathBuf, Vec<u8>)> {
+    if !is_imported_id(id) {
+        return None;
+    }
+    let found = find_song(id).await.ok()?;
+    let chart = found.entry.chart.clone();
+    let bytes = song_file_bytes(&found.entry, found.record.as_ref(), chart.as_str())
+        .await
+        .ok()?;
+    Some((chart, bytes))
+}
+
 /// A song's charts alone, without its music or art (judging a stored
 /// play again, `crate::history`).
 pub(crate) async fn load_chart(id: &str) -> Result<Song, LoadError> {

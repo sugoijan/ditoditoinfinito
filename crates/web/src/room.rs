@@ -815,24 +815,23 @@ pub(crate) fn prepare_for(room: SharedRoom, job: LoadJob) {
 /// Library song `song` held to the bounds a song shared with a room is
 /// held to on the others' devices, before it is added to the room's list
 /// (decision 4 of 2026-12-08), answered `RoomClient::song_checked`: its
-/// chart file read as a play reads it. A bundled song is within them
-/// (`ddi-battle-plan`'s tests); a song whose chart is not a simfile kept
-/// here, or cannot be read, is let through: its upload says why.
+/// chart file as stored, whatever its kind (a simfile, a work's, a
+/// level's: round R4, only a simfile's was), the bytes its upload sends,
+/// then its charts as a play reads them, as desktop does. A bundled song
+/// is within them (`ddi-battle-plan`'s tests); one that cannot be read
+/// is let through: its upload says why.
 fn check_song(room: SharedRoom, song: ddi_ui::screens::data::SongEntry) {
     wasm_bindgen_futures::spawn_local(async move {
         use ddi_ui::state::room::limits::library_song_limit;
-        let result = match crate::songs::chart_text(&song.id).await {
-            Ok((text, ext)) => {
-                let chart = ddi_library::path::RelPathBuf::from(format!("song.{ext}"));
-                match library_song_limit(&chart, text.as_bytes(), None) {
-                    Ok(()) => {
-                        let read = crate::songs::load_chart(&song.id).await.ok();
-                        library_song_limit(&chart, text.as_bytes(), read.as_ref())
-                    }
-                    over => over,
+        let result = match crate::songs::stored_chart(&song.id).await {
+            Some((chart, bytes)) => match library_song_limit(&chart, &bytes, None) {
+                Ok(()) => {
+                    let read = crate::songs::load_chart(&song.id).await.ok();
+                    library_song_limit(&chart, &bytes, read.as_ref())
                 }
-            }
-            Err(_) => Ok(()),
+                over => over,
+            },
+            None => Ok(()),
         };
         room.borrow_mut().song_checked(&song, result);
     });
