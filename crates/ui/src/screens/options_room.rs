@@ -592,13 +592,15 @@ impl RoomPart {
     /// land on now (its number).
     fn moved_line(&self, next: &[&str], stage: &[&str], from: u16) -> Option<UiText> {
         let on_stage = self.to_stage() && next.is_empty() && !stage.is_empty();
+        // Said of one change or several, as the bar counts them (round R4).
+        let count = next.len() + stage.len();
         Some(match self.moved? {
-            Moved::Started if on_stage => om::room_moved_started_stage(from),
+            Moved::Started if on_stage => om::room_moved_started_stage(count, from),
             Moved::Started if next.is_empty() => return None,
-            Moved::Started if self.restart_offered() => om::room_moved_started_restart(),
-            Moved::Started => om::room_moved_started_next(),
-            Moved::Later { was } if on_stage && from > was => om::room_moved_later(was, from),
-            Moved::NoStage if !next.is_empty() => om::room_moved_no_stage(),
+            Moved::Started if self.restart_offered() => om::room_moved_started_restart(count),
+            Moved::Started => om::room_moved_started_next(count),
+            Moved::Later { was } if on_stage && from > was => om::room_moved_later(count, was, from),
+            Moved::NoStage if !next.is_empty() => om::room_moved_no_stage(count),
             _ => return None,
         })
     }
@@ -607,21 +609,21 @@ impl RoomPart {
     /// would land on (round RHC): that they land on it where applied now,
     /// or from which later stage. Nothing where they are the next match's
     /// during a match: the draw's stage plays under this match's rules.
-    fn draw_line(&self, stage: &[&str], from: u16) -> Option<UiText> {
+    fn draw_line(&self, count: usize, stage: &[&str], from: u16) -> Option<UiText> {
         let r = self.room.borrow();
         let (draw, _) = r.draw_countdown()?;
         if !self.running() {
             // The draw's pick starts the match the changes are for.
-            return Some(om::room_draw_on(1));
+            return Some(om::room_draw_on(count, 1));
         }
         if !self.to_stage() || stage.is_empty() {
             return None;
         }
         let drawn = u16::try_from(room_screen::number_of(&r, draw.stage)).unwrap_or(u16::MAX);
         Some(if from <= drawn {
-            om::room_draw_on(drawn)
+            om::room_draw_on(count, drawn)
         } else {
-            om::room_draw_after(drawn, from)
+            om::room_draw_after(count, drawn, from)
         })
     }
 
@@ -860,7 +862,7 @@ impl RoomPart {
             // quiet line under the bar's own, and in its sentence first.
             let lines: Vec<String> = if count > 0 && problem.is_none() {
                 [
-                    self.draw_line(&pending_stage, from_n),
+                    self.draw_line(count, &pending_stage, from_n),
                     self.moved_line(&pending_next, &pending_stage, from_n),
                 ]
                 .into_iter()

@@ -461,7 +461,7 @@ fn a_change_held_as_the_match_starts_is_said_under_the_bar() {
             assert_eq!(said, "1 change waits · applies from stage 2");
             assert_eq!(
                 line,
-                "The match started before you applied these. They now apply from stage 2."
+                "The match started before you applied this change. It now applies from stage 2."
             );
         }
         card(&mut ui, &env, APPLY);

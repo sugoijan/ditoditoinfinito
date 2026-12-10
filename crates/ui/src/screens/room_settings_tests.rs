@@ -506,7 +506,7 @@ fn a_change_held_as_the_match_starts_is_kept_and_said_where_it_lands() {
     assert_eq!(bar(&mut hb, &eb).as_deref(), Some("1 change waits · applies from stage 2"));
     assert_eq!(
         line(&mut hb, &eb).as_deref(),
-        Some("The match started before you applied these. They now apply from stage 2.")
+        Some("The match started before you applied this change. It now applies from stage 2.")
     );
     apply(&mut hb, &eb);
     t.settle(400, &mut [&mut hb]);
@@ -554,7 +554,7 @@ fn an_apply_on_its_way_as_the_match_starts_keeps_the_change() {
     assert_eq!(bar(&mut hb, &eb).as_deref(), Some("1 change waits · applies from stage 2"));
     assert_eq!(
         line(&mut hb, &eb).as_deref(),
-        Some("The match started before you applied these. They now apply from stage 2.")
+        Some("The match started before you applied this change. It now applies from stage 2.")
     );
 }
 
@@ -629,7 +629,7 @@ fn a_change_held_as_its_stage_is_picked_lands_from_the_next_and_says_so() {
     assert_eq!(bar(&mut hb, &eb).as_deref(), Some("1 change waits · applies from stage 2"));
     assert_eq!(
         line(&mut hb, &eb).as_deref(),
-        Some("Stage 1 started before you applied these. They now apply from stage 2.")
+        Some("Stage 1 started before you applied this change. It now applies from stage 2.")
     );
     apply(&mut hb, &eb);
     t.settle(400, &mut [&mut hb]);
@@ -669,7 +669,7 @@ fn a_draw_counting_down_is_said_under_the_bar_and_goes_after() {
     assert!(t.bob.borrow().draw_countdown().is_some(), "counting down");
     assert_eq!(
         line(&mut hb, &eb).as_deref(),
-        Some("Stage 1's song is being drawn. Changes applied now apply from that stage.")
+        Some("Stage 1's song is being drawn. This change, applied now, applies from that stage.")
     );
     // Drawn: the match started under the room's rules, the change held.
     for _ in 0..80 {
@@ -685,7 +685,7 @@ fn a_draw_counting_down_is_said_under_the_bar_and_goes_after() {
     assert_eq!(testing::value(&mut hb, &eb, "room.difficulty"), "Hard", "held");
     assert_eq!(
         line(&mut hb, &eb).as_deref(),
-        Some("The match started before you applied these. They now apply from stage 2.")
+        Some("The match started before you applied this change. It now applies from stage 2.")
     );
     // Discard: the room's rules, no bar, no line.
     let i = super::options_room::card_index(&eb, APPLY);
@@ -694,6 +694,132 @@ fn a_draw_counting_down_is_said_under_the_bar_and_goes_after() {
     assert_eq!(testing::value(&mut hb, &eb, "room.difficulty"), "Normal");
     assert_eq!(bar(&mut hb, &eb), None);
     assert_eq!(line(&mut hb, &eb), None);
+}
+
+/// Stage 1 of a running match readied and backed out of (`content` its
+/// song, made available), so it is where a change lands (round RHC's
+/// tests' way).
+fn stage_one_waiting(t: &Three, content: ddi_room::ContentId) {
+    use ddi_room::{Actor, Command, ContentStatus, Loading, Millis, ParticipantId};
+    t.server.borrow_mut().rewrite(move |s| {
+        let stage = s.upcoming_stage().unwrap();
+        if s.stage(stage).is_some_and(|st| st.content.is_none()) || s.current.is_none() {
+            let rev = s.revision;
+            s.apply(
+                Actor::Member(ParticipantId(1)),
+                Some(rev),
+                &Command::Pick { content, card: None },
+                Millis(1_000),
+            )
+            .unwrap();
+        }
+        let stage = s.upcoming_stage().unwrap();
+        s.apply(
+            Actor::Authority,
+            None,
+            &Command::SetContentStatus {
+                stage,
+                status: ContentStatus::Available,
+                share: Some("share-1".into()),
+            },
+            Millis(1_000),
+        )
+        .unwrap();
+        let rev = s.stage(stage).unwrap().readiness_rev;
+        for (who, cmd) in [
+            (3, Command::ReportLoading { stage, readiness_rev: rev, loading: Loading::Loaded }),
+            (3, Command::SetReady { stage, readiness_rev: rev, ready: true }),
+            (1, Command::CancelStart { stage }),
+        ] {
+            let at = s.revision;
+            s.apply(Actor::Member(ParticipantId(who)), Some(at), &cmd, Millis(1_000))
+                .unwrap();
+        }
+    });
+}
+
+/// Round R4 (D): a change from the last stage of a running match held as
+/// that stage is picked: no stage of the match is left for it, so it
+/// moves to the next match, the line saying so.
+#[test]
+fn a_change_with_no_stage_left_moves_to_the_next_match_and_says_so() {
+    use ddi_room::{Actor, Command, Millis, ParticipantId};
+    fresh();
+    let content = a_song();
+    let again = content.clone();
+    // A match of one stage (its playlist made as a saved rule makes it).
+    let t = Three::over(
+        |s| {
+            s.next.rules.stages = 1;
+            s.playlist.truncate(1);
+        },
+        true,
+    );
+    let eb = env();
+    let orders = Orders::default();
+    let mut hb = online_select(&eb, &t.bob, songs_of(&["Bravo One"]), &orders);
+    t.settle(400, &mut [&mut hb]);
+    stage_one_waiting(&t, content);
+    t.settle(400, &mut [&mut hb]);
+    open(&mut hb, &eb);
+    testing::step(&mut hb, &eb, "room.boos", 1);
+    assert_eq!(bar(&mut hb, &eb).as_deref(), Some("1 change waits · applies from stage 1"));
+    assert_eq!(line(&mut hb, &eb), None);
+    // The host picks stage 1, the match's last, again; nothing applied.
+    t.server.borrow_mut().rewrite(move |s| {
+        let at = s.revision;
+        let pick = Command::Pick { content: again, card: None };
+        s.apply(Actor::Member(ParticipantId(1)), Some(at), &pick, Millis(1_000))
+            .unwrap();
+    });
+    t.settle(400, &mut [&mut hb]);
+    back_to_settings(&mut hb);
+    assert_eq!(testing::value(&mut hb, &eb, "room.boos"), "On", "held");
+    assert_eq!(bar(&mut hb, &eb).as_deref(), Some("1 change waits · applies to the next match"));
+    assert_eq!(
+        line(&mut hb, &eb).as_deref(),
+        Some("No stage of this match is left for this change. It now applies to the next match.")
+    );
+}
+
+/// Round R4 (D): a change only a new match takes (Stages), held as the
+/// match starts, by a player who may no longer restart it (his co-host
+/// role taken): the line says it applies to the next match, and offers
+/// no Apply and restart.
+#[test]
+fn a_change_moved_to_the_next_match_offers_no_restart_where_none_is() {
+    use ddi_room::ParticipantId;
+    fresh();
+    let t = Three::new(true);
+    let eb = env();
+    let orders = Orders::default();
+    let mut hb = online_select(&eb, &t.bob, songs_of(&["Bravo One"]), &orders);
+    t.settle(400, &mut [&mut hb]);
+    open(&mut hb, &eb);
+    testing::step(&mut hb, &eb, "room.stages", 1);
+    assert_eq!(bar(&mut hb, &eb).as_deref(), Some("1 change waits · applies to the next match"));
+    start_match(&t, a_song());
+    t.settle(400, &mut [&mut hb]);
+    back_to_settings(&mut hb);
+    assert_eq!(
+        line(&mut hb, &eb).as_deref(),
+        Some(
+            "The match started before you applied this change. It now applies to the next match, or to this one with Apply and restart."
+        )
+    );
+    t.server
+        .borrow_mut()
+        .authority(ddi_room::Command::SetCoHost {
+            participant: ParticipantId(2),
+            on: false,
+        })
+        .unwrap();
+    t.settle(400, &mut [&mut hb]);
+    back_to_settings(&mut hb);
+    assert_eq!(
+        line(&mut hb, &eb).as_deref(),
+        Some("The match started before you applied this change. It now applies to the next match.")
+    );
 }
 
 /// A value held that the room takes meanwhile (another host's save)
@@ -1197,7 +1323,7 @@ fn a_change_waiting_as_a_match_starts_stays_shown_where_it_applies() {
     assert_eq!(
         line(&mut h, &env).as_deref(),
         Some(
-            "The match started before you applied these. They now apply to the next match, or to this one with Apply and restart."
+            "The match started before you applied these changes. They now apply to the next match, or to this one with Apply and restart."
         )
     );
     // Apply (the stage due for the player told first, Stay here): the
