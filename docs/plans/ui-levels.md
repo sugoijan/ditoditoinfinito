@@ -2901,14 +2901,17 @@ change for a later stage whose stage began before it was applied lands
 from a later one, and with no stage left on the next match. One quiet
 line under the bar's count (the strip's note, first in its sentence)
 says where they went until they are applied or discarded ("The match
-started before you applied these. They now apply from stage 2.", "…to
-the next match, or to this one with Apply and restart.", "Stage 1
-started before you applied these. They now apply from stage 2.", "No
-stage of this match is left for these changes. They now apply to the
-next match."), and, while a group's draw counts down for the stage they
+started before you applied these changes. They now apply from stage
+2.", "…to the next match, or to this one with Apply and restart.",
+"Stage 1 started before you applied these changes. They now apply from
+stage 2.", "No stage of this match is left for these changes. They now
+apply to the next match."; one change "this change… It now applies",
+round R4), and, while a group's draw counts down for the stage they
 would land on, that it is being drawn and where a change applied now
 lands ("Stage 1's song is being drawn. Changes applied now apply from
-that stage."; "…from stage 3, after it."). A value held that the room
+that stage."; "…from stage 3, after it.", a line the room never shows
+today: the reducer ends a draw whose stage can no longer be drawn for,
+so a draw's stage is always the one a change lands on). A value held that the room
 now has is no longer a change; with none left the cards follow the room.
 All of it is this device's: nothing sent, stored or seen by anyone else
 before Apply. A hold of the room's own while a host edits (proposed as
