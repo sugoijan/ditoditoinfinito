@@ -38,11 +38,25 @@ pub fn skin_text<'a>(key: &str, text: &'a str) -> Cow<'a, str> {
     if is_ours(key) {
         return Cow::Borrowed(text);
     }
+    // The skin's own folder's name, from its key (`<game>/<name>`).
+    let own = key.split_once('/').map_or("", |(_, name)| name);
     rewrite(text, SKINS_ROOT, |root, rest| {
         // `<game>/<skin>/`: the game kept, the skin's folder said.
         let game_end = rest.find('/')?;
-        let name_len = rest[game_end + 1..].find('/')?;
-        let name = &rest[game_end + 1..game_end + 1 + name_len];
+        let tail = &rest[game_end + 1..];
+        // A folder named with no `/` after it (round LG3, code review 4:
+        // `…/NoteSkins/dance/Someone's Skin: …`): the skin's own name
+        // where it is that, else everything to the end, whose end is not
+        // known.
+        let (name_len, slash) = match tail.find('/') {
+            Some(n) => (n, 1),
+            None => {
+                let mine = !own.is_empty()
+                    && tail.get(..own.len()).is_some_and(|t| t.eq_ignore_ascii_case(own));
+                (if mine { own.len() } else { tail.len() }, 0)
+            }
+        };
+        let name = &tail[..name_len];
         let said = if name.eq_ignore_ascii_case(crate::skin::BASE)
             || name.eq_ignore_ascii_case(crate::skin::COMMON)
         {
@@ -51,8 +65,8 @@ pub fn skin_text<'a>(key: &str, text: &'a str) -> Cow<'a, str> {
             IMPORTED
         };
         Some((
-            format!("{root}{}{said}/", &rest[..=game_end]),
-            game_end + 1 + name_len + 1,
+            format!("{root}{}{said}{}", &rest[..=game_end], if slash == 1 { "/" } else { "" }),
+            game_end + 1 + name_len + slash,
         ))
     })
 }
@@ -153,6 +167,20 @@ mod tests {
         assert_eq!(
             skin_text("dance/x", "at /NoteSkins/dance"),
             "at /NoteSkins/dance"
+        );
+        // Round LG3 (code review 4): a skin's folder with no `/` after it,
+        // its own by its key, another's to the end.
+        assert_eq!(
+            skin_text("dance/someone's skin", "/NoteSkins/dance/Someone's Skin: not found"),
+            "/NoteSkins/dance/imported: not found"
+        );
+        assert_eq!(
+            skin_text("dance/x", "no /NoteSkins/dance/Someone Else: not found"),
+            "no /NoteSkins/dance/imported"
+        );
+        assert_eq!(
+            skin_text("dance/x", "/NoteSkins/dance/default"),
+            "/NoteSkins/dance/default"
         );
     }
 

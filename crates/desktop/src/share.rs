@@ -229,7 +229,8 @@ pub fn keep_loaded_for_tests(doc: ShareDoc, root: PathBuf) {
 }
 
 /// Room store `store` emptied (the room left or ended): its folder
-/// deleted, its shares forgotten as loaded.
+/// deleted, its shares forgotten as loaded. Its records name no folder
+/// below `rooms/`: a room's id, a share's (round LG3, code review 4).
 pub fn forget_store(store: &str) {
     let Some(dir) = store_dir(store) else {
         return;
@@ -240,13 +241,13 @@ pub fn forget_store(store: &str) {
     match crate::cache::discard(&dir) {
         Ok(true) => ddi_log::info!(
             target: "ddi::room",
-            folder = %crate::logging::relative(&dir),
+            folder = "cache:rooms/…",
             "the room's songs on this device deleted"
         ),
         Ok(false) => {}
         Err(e) => ddi_log::warn!(
             target: "ddi::room",
-            folder = %crate::logging::relative(&dir),
+            folder = "cache:rooms/…",
             error = %e.kind(),
             "the room's songs were not deleted"
         ),
@@ -265,7 +266,7 @@ pub fn forget_in(store: &str, share: &str) {
     if let Err(e) = crate::cache::discard(&root) {
         ddi_log::warn!(
             target: "ddi::room",
-            folder = %crate::logging::relative(&root),
+            folder = "cache:rooms/…",
             error = %e.kind(),
             "a song of the room was not deleted"
         );
@@ -282,13 +283,13 @@ pub fn clear_stores() {
     match crate::cache::discard(&dir) {
         Ok(true) => ddi_log::info!(
             target: "ddi::room",
-            folder = %crate::logging::relative(&dir),
+            folder = "cache:rooms",
             "songs of rooms left before deleted"
         ),
         Ok(false) => {}
         Err(e) => ddi_log::warn!(
             target: "ddi::room",
-            folder = %crate::logging::relative(&dir),
+            folder = "cache:rooms",
             error = %e.kind(),
             "songs of rooms left before were not deleted"
         ),

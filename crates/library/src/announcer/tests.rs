@@ -1139,3 +1139,13 @@ fn a_tag_is_shown_on_the_line_with_the_most_takes_it_touches() {
     );
     assert_eq!(shown.takes[0].file.as_str(), "evaluation f/Damn, that sucks!.ogg");
 }
+
+/// Round LG3 (code review 4): an imported pack whose folder is named as a
+/// bundled key is no bundled announcer.
+#[test]
+fn an_imported_pack_never_passes_for_ours() {
+    assert_eq!(key("Bundled:Someone"), "bundled_someone");
+    assert!(!is_bundled(&key("bundled:clank")));
+    assert_eq!(bundled_key("Clank"), BUILT_IN);
+    assert!(is_bundled(&bundled_key("Clank")));
+}

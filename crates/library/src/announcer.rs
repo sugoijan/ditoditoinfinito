@@ -688,9 +688,16 @@ impl Announcer {
 
 /// An announcer's key: its name in lower case (StepMania matches names
 /// without regard to case), the `announcer` setting's value in both
-/// shells.
+/// shells. A name that starts as a bundled key does ([`BUNDLED_PREFIX`],
+/// a folder named `bundled:x`) has its colon an underscore: an imported
+/// pack never passes for ours, in the records or anywhere (round LG3,
+/// code review 4).
 pub fn key(name: &str) -> String {
-    name.to_lowercase()
+    let key = name.to_lowercase();
+    match key.strip_prefix(BUNDLED_PREFIX) {
+        Some(rest) => format!("bundled_{rest}"),
+        None => key,
+    }
 }
 
 /// What a bundled announcer's key starts with: ours, apart from the

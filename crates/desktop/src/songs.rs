@@ -1442,7 +1442,12 @@ pub fn screen(env: &Env, songs: &Rc<Songs>, sound: Option<SharedPlayer>) -> Sele
                 match crate::editor::screen(&env, &songs, song, *chart) {
                     Ok(screen) => cx.push(screen),
                     Err(e) => {
-                        ddi_log::warn!(target: "ddi::editor", song = %song, error = %e, "the editor did not open")
+                        ddi_log::warn!(
+                            target: "ddi::editor",
+                            song = %ddi_ui::said::song(song),
+                            error = %ddi_ui::said::other(&e),
+                            "the editor did not open"
+                        )
                     }
                 }
                 return;
@@ -1455,9 +1460,14 @@ pub fn screen(env: &Env, songs: &Rc<Songs>, sound: Option<SharedPlayer>) -> Sele
                         cx.push(screen);
                     }
                     Some(Err(e)) => {
-                        // The decoder's own words for the log; the
-                        // notice is short.
-                        ddi_log::warn!(target: "ddi::editor", error = %e, "no new song");
+                        // By its kind: its words name the music file
+                        // picked and the folder made from its title
+                        // (round LG3, code review 4); the notice is short.
+                        let kind = match &e {
+                            ddi_ui::state::editor::new_song::Failure::Music(_) => "its music not decoded",
+                            ddi_ui::state::editor::new_song::Failure::Other(_) => "not made",
+                        };
+                        ddi_log::warn!(target: "ddi::editor", kind, "no new song");
                         songs.notices.borrow_mut().push(Notice::error(
                             ddi_ui::screens::failures::new_song_notice(&e),
                         ));

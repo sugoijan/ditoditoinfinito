@@ -31,7 +31,7 @@ impl fmt::Display for Value {
                 // where it holds a line break or another control character
                 // (escaped by the quoting: no value writes a line of its
                 // own, nor a terminal's control sequence).
-                if v.is_empty() || v.contains([' ', '=', '"']) || v.contains(char::is_control) {
+                if v.is_empty() || v.contains([' ', '=', '"']) || v.contains(hidden) {
                     write!(f, "{v:?}")
                 } else {
                     f.write_str(v)
@@ -41,11 +41,30 @@ impl fmt::Display for Value {
     }
 }
 
-/// `text` with its control characters escaped (`\n`, `\r`, `\t`, else
+/// Whether `c` is a character a line must not hold as it is: a control
+/// character (a line break, a terminal's escape), a direction override or
+/// isolate or mark (U+202A to U+202E, U+2066 to U+2069, U+200E, U+200F,
+/// U+061C: they reorder how a line reads, round LG3, code review 4), or a
+/// line or paragraph separator (U+2028, U+2029).
+pub fn hidden(c: char) -> bool {
+    c.is_control()
+        || matches!(
+            c,
+            '\u{202a}'..='\u{202e}'
+                | '\u{2066}'..='\u{2069}'
+                | '\u{200e}'
+                | '\u{200f}'
+                | '\u{061c}'
+                | '\u{2028}'
+                | '\u{2029}'
+        )
+}
+
+/// `text` with its [`hidden`] characters escaped (`\n`, `\r`, `\t`, else
 /// `\u{1b}`), so that a message never writes a line of its own (a forged
-/// record) nor a terminal's control sequence.
+/// record), a terminal's control sequence nor a line reordered.
 pub fn escaped(text: &str) -> Cow<'_, str> {
-    if !text.contains(char::is_control) {
+    if !text.contains(hidden) {
         return Cow::Borrowed(text);
     }
     let mut s = String::with_capacity(text.len() + 8);
@@ -54,7 +73,7 @@ pub fn escaped(text: &str) -> Cow<'_, str> {
             '\n' => s.push_str("\\n"),
             '\r' => s.push_str("\\r"),
             '\t' => s.push_str("\\t"),
-            c if c.is_control() => {
+            c if hidden(c) => {
                 let _ = write!(s, "\\u{{{:x}}}", c as u32);
             }
             c => s.push(c),
@@ -271,5 +290,14 @@ mod tests {
             "    1.000 WARN  ddi::share: refused\\n    9.000 ERROR ddi::room: forged\\r\\u{1b}[2J body=\"a\\nb\" tab=\"x\\ty\" (t\\n)"
         );
         assert_eq!(escaped("plain"), Cow::Borrowed("plain"));
+    }
+
+    /// Round LG3 (code review 4): a direction override never reorders a
+    /// line, in a message, a field or a thread's name.
+    #[test]
+    fn a_direction_override_is_escaped() {
+        assert_eq!(escaped("a\u{202e}b\u{2066}c\u{2028}"), "a\\u{202e}b\\u{2066}c\\u{2028}");
+        assert_eq!(Value::Str("x\u{202e}y".into()).to_string(), "\"x\\u{202e}y\"");
+        assert_eq!(escaped("日本語 é"), Cow::Borrowed("日本語 é"));
     }
 }

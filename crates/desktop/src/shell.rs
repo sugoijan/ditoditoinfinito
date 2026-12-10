@@ -2005,7 +2005,12 @@ impl Shell {
                 match crate::editor::screen(env, songs, &id, chart) {
                     Ok(screen) => self.ui.push(screen),
                     Err(e) => {
-                        ddi_log::warn!(target: "ddi::editor", song = %id, error = %e, "--edit: the editor did not open")
+                        ddi_log::warn!(
+                            target: "ddi::editor",
+                            song = %ddi_ui::said::song(&id),
+                            error = %ddi_ui::said::other(&e),
+                            "--edit: the editor did not open"
+                        )
                     }
                 }
             }

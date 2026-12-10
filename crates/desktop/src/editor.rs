@@ -263,7 +263,7 @@ impl Listen {
                 }
             }
             Err(e) => {
-                ddi_log::warn!(target: "ddi::editor", error = %e, "the music did not load");
+                ddi_log::warn!(target: "ddi::editor", error = %ddi_session::said::load_failure(&e), "the music did not load");
                 self.listener.music_failed(Some(&file));
             }
         }
