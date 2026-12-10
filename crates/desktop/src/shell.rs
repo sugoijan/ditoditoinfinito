@@ -64,8 +64,9 @@ const OCCLUDED_RETRY: std::time::Duration = std::time::Duration::from_millis(50)
 const PREPARE_RETRY: std::time::Duration = std::time::Duration::from_millis(16);
 /// How long after it is made a window not reported shown is said to be.
 const UNSHOWN_SAY: std::time::Duration = std::time::Duration::from_secs(2);
-/// The soonest the system's text input is put to rest again after it
-/// was (`window_os::quiet_text_input`).
+/// How often, at most, the system's text input is looked at to be put to
+/// rest (`window_os::quiet_text_input`; at once as the window gets the
+/// focus back).
 const TEXT_REST_EVERY: std::time::Duration = std::time::Duration::from_secs(1);
 
 /// How long to wait before asking the surface for a frame again.
@@ -241,9 +242,12 @@ pub struct Shell {
     /// A preedit is shown; a field is typed into.
     preedit: bool,
     typing: bool,
-    /// When the system's text input was last put to rest
-    /// ([`window_os::quiet_text_input`]).
+    /// When the system's text input was last looked at to be put to rest
+    /// ([`window_os::quiet_text_input`]), and whether its rest was said
+    /// since a field was last typed into (round R4: once a stretch, should
+    /// the system report it current again after each rest).
     text_rested: Option<Instant>,
+    text_rest_said: bool,
     occluded: bool,
     /// The window hidden during a play ([`HIDDEN_GRACE`]).
     hidden: Hidden,
@@ -526,6 +530,7 @@ impl Shell {
             preedit: false,
             typing: false,
             text_rested: None,
+            text_rest_said: false,
             occluded: false,
             hidden: Hidden::default(),
             pending: false,
@@ -1424,6 +1429,7 @@ impl Shell {
             match r {
                 UiRequest::StartTextInput { caret, .. } => {
                     self.typing = true;
+                    self.text_rest_said = false;
                     if let Some(w) = &window {
                         window_os::begin_text_input(w, caret);
                     }
@@ -2192,6 +2198,11 @@ impl Shell {
     /// as the shell stamps a play's edges ([`Shell::play_input_time`]),
     /// and typing ends, as the web's textarea blurs with its page.
     pub fn focused(&mut self, f: bool) {
+        // Back: the system may wake its text input for the window, which
+        // is looked at again at once (`about_to_wait`).
+        if f {
+            self.text_rested = None;
+        }
         if !f {
             let at = self.play_input_time();
             self.input.keyboard.release_all(at);
@@ -2845,18 +2856,20 @@ impl ApplicationHandler for Shell {
         // No field is typed into: the system's text input, awake again
         // (the window became the key one), is put to rest, so that it
         // shows no hint of its own over a menu or a play
-        // (`window_os::quiet_text_input`). Asked again a second after it
-        // was done at the soonest, should the system not take it.
+        // (`window_os::quiet_text_input`). Looked at once a second at
+        // most (and as the window gets the focus back), whatever it
+        // found; its rest said once until a field is typed into again,
+        // should the system report it current after each rest.
         if !self.typing
             && self
                 .text_rested
                 .is_none_or(|at| started.duration_since(at) >= TEXT_REST_EVERY)
         {
+            self.text_rested = Some(started);
             let rested = self
                 .window()
                 .is_some_and(|s| window_os::quiet_text_input(&s.window));
-            if rested {
-                self.text_rested = Some(started);
+            if rested && !std::mem::replace(&mut self.text_rest_said, true) {
                 ddi_log::debug!(
                     target: "ddi::window",
                     "the system's text input put to rest: no field is typed into"
