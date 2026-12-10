@@ -4335,7 +4335,7 @@ fn picture_backlog() {
                     // An announcer's own parameter (round LR): words with
                     // the line each value says.
                     _ if super::options_sounds::param_has_sound(&m, &o.id) => "words with sound (round LR)",
-                    (_, Some(Kind::Switch)) => "on/off",
+                    (_, Some(Kind::Switch(_))) => "on/off",
                     (_, Some(_)) => "pictures",
                     _ if super::options::cards::is_switch(o) => "flips",
                     _ if o.values().len() < 2 => "one value",

@@ -34,6 +34,16 @@ use crate::testing::rounded;
 
 const BEFORE: &str = include_str!("options_entries_before.tsv");
 
+/// Row kind `kind` as the record names it: an On/Off row's `Switch`
+/// whatever draws its sides (round S6B made that part of its kind, the
+/// record written before).
+fn kind_name(kind: Option<ch::Kind>) -> String {
+    match kind {
+        Some(ch::Kind::Switch(_)) => "Some(Switch)".into(),
+        kind => format!("{kind:?}"),
+    }
+}
+
 /// A short, stable digest of a text (FNV-1a).
 fn digest(text: &str) -> String {
     let mut h: u64 = 0xcbf2_9ce4_8422_2325;
@@ -337,7 +347,7 @@ fn record() -> (Vec<String>, Drawings) {
                     }
                     let m = model.borrow();
                     let (kind, entry, prompt, card) = ddi_l10n::at_level(advanced, || {
-                        let kind = ch::kind(&m, &o.id);
+                        let kind = kind_name(ch::kind(&m, &o.id));
                         let entry = match ch::entry(&m, &o.id) {
                             None => "-".to_string(),
                             Some(Entry::Tiles(spec)) => draws.spec(&format!("{at}.entry"), &spec),
@@ -351,7 +361,7 @@ fn record() -> (Vec<String>, Drawings) {
                         (kind, entry, prompt, card)
                     });
                     out.push(format!(
-                        "{at}\t{:?}\tlocked {}\t#{row}\t{kind:?}\t{entry}\tprompt {prompt}\tcard {card}\tmarked {}",
+                        "{at}\t{:?}\tlocked {}\t#{row}\t{kind}\t{entry}\tprompt {prompt}\tcard {card}\tmarked {}",
                         o.level,
                         o.locked,
                         d.choosers.contains(&o.id),

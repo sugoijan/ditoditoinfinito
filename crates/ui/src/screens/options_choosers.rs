@@ -65,10 +65,10 @@ pub enum Kind {
     Cursor,
     /// The generated background: its look filling the tile.
     Generated,
-    /// An On/Off row: two tiles, each drawing its side
-    /// (`super::options_cards_art::switch`; round ST4). Settings' alone:
-    /// the start prompt's rows step as before.
-    Switch,
+    /// An On/Off row: two tiles, each drawing its side, as
+    /// [`SwitchDraw`] says (round ST4). Settings' alone: the start
+    /// prompt's rows step as before.
+    Switch(SwitchDraw),
     /// A number: a dial (`super::options_dials`; round ST4). Settings'
     /// alone.
     Dial,
@@ -83,13 +83,27 @@ pub enum Kind {
     Pictures,
 }
 
+/// What draws an On/Off row's two sides ([`Kind::Switch`]): decided once,
+/// with its kind ([`kind`]).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum SwitchDraw {
+    /// A drawing of each side (`super::options_cards_art::switch`).
+    Art,
+    /// Each side's scene, the game's play drawn (round PX-A,
+    /// `super::options_scenes::switch_picture`).
+    Scene,
+    /// An announcer's tag: each side a take it says (round PN,
+    /// `super::options_takes`).
+    Takes,
+}
+
 impl Kind {
     /// Settings' own kinds (rounds ST4 and ST5): the start prompt opens
     /// none of them ([`spec`]), its rows step.
     pub fn settings_only(self) -> bool {
         matches!(
             self,
-            Kind::Switch | Kind::Dial | Kind::Explained | Kind::Pictures
+            Kind::Switch(_) | Kind::Dial | Kind::Explained | Kind::Pictures
         )
     }
 
@@ -152,9 +166,15 @@ pub fn kind(model: &OptionsModel, id: &str) -> Option<Kind> {
         // it; else its words.
         _ if id.starts_with(super::options_model::ANNOUNCER_TAG) => {
             super::options_takes::of(model, id)?;
-            Kind::Switch
+            Kind::Switch(SwitchDraw::Takes)
         }
-        _ if switch_art(model, id).is_some() => Kind::Switch,
+        _ if switch_art(model, id).is_some() => Kind::Switch(
+            if super::options_scenes::switch_picture(id).is_some() {
+                SwitchDraw::Scene
+            } else {
+                SwitchDraw::Art
+            },
+        ),
         _ if super::options_explained::diagram(id).is_some() => Kind::Explained,
         _ if super::options_pictures::is_picture(id) => Kind::Pictures,
         _ => return None,
@@ -307,13 +327,10 @@ pub fn card(model: &OptionsModel, id: &str, sections: &[OptionSection]) -> Optio
         }
         // A switch a scene draws: its side's still, as its tile; an
         // announcer's tag its takes (round PN).
-        Kind::Switch
-            if super::options_scenes::switch_picture(id).is_some()
-                || super::options_takes::of(model, id).is_some() =>
-        {
+        Kind::Switch(SwitchDraw::Scene | SwitchDraw::Takes) => {
             current_in(model, id, rows).map(|(tile, natural)| CardPicture::Tile(tile, natural))
         }
-        Kind::Switch => {
+        Kind::Switch(SwitchDraw::Art) => {
             let art = switch_art(model, id)?;
             let on = rows.iter().find(|r| r.id == id)?.index == 1;
             Some(CardPicture::Switch { art, on })
@@ -411,7 +428,7 @@ fn spec_any(
     make: Make,
 ) -> Option<Spec> {
     let spec = match kind {
-        Kind::Switch => switch_spec(model, id, rows, make),
+        Kind::Switch(draw) => switch_spec(model, draw, id, rows, make),
         Kind::Explained => super::options_explained::spec(model, id, rows, make),
         Kind::Pictures => super::options_pictures::spec(model, id, rows, make),
         Kind::Dial => None,
@@ -425,10 +442,16 @@ fn spec_any(
 /// An On/Off row's chooser: two tiles, Off then On (Play then Watch),
 /// each its side's drawing and a line of what it means; `None` where the
 /// row is not two values.
-fn switch_spec(model: &OptionsModel, id: &str, rows: &[OptionDef], make: Make) -> Option<Spec> {
+fn switch_spec(
+    model: &OptionsModel,
+    draw: SwitchDraw,
+    id: &str,
+    rows: &[OptionDef],
+    make: Make,
+) -> Option<Spec> {
     let row = rows.iter().find(|r| r.is_home(id))?;
-    if let Some(takes) = super::options_takes::spec(model, id, row, make) {
-        return Some(takes);
+    if draw == SwitchDraw::Takes {
+        return super::options_takes::spec(model, id, row, make);
     }
     let art = switch_art(model, id)?;
     if row.values().len() != 2 {
@@ -812,7 +835,7 @@ fn spec_in(
                 });
             }
         }
-        Kind::Switch | Kind::Dial | Kind::Explained | Kind::Pictures => return None,
+        Kind::Switch(_) | Kind::Dial | Kind::Explained | Kind::Pictures => return None,
     }
     Some(spec)
 }

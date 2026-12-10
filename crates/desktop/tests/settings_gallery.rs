@@ -660,7 +660,7 @@ fn is_switch(o: &OptionDef) -> bool {
 fn kind_name(kind: Option<Kind>, entry: &Option<Entry>) -> &'static str {
     match (kind, entry) {
         (Some(Kind::Dial), _) => "dial",
-        (Some(Kind::Switch), _) => "on_off",
+        (Some(Kind::Switch(_)), _) => "on_off",
         (Some(Kind::Explained), _) => "explained",
         (Some(_), _) => "pictures",
         (None, Some(_)) => "words",

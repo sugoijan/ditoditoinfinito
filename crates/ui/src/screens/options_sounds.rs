@@ -106,7 +106,8 @@ pub fn param_scene(model: &OptionsModel, id: &str, value: usize) -> Option<Scene
 /// Whether an announcer's tag row's tiles each say one of their own
 /// takes (round PN, `super::options_takes`).
 pub fn tag_has_sound(model: &OptionsModel, id: &str) -> bool {
-    super::options_takes::of(model, id).is_some()
+    use super::options_choosers::{Kind, SwitchDraw, kind};
+    kind(model, id) == Some(Kind::Switch(SwitchDraw::Takes))
 }
 
 /// An announcer's tag row's tile for `value`: the volumes' mix, the take
