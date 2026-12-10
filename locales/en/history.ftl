@@ -119,6 +119,22 @@ history-songs-unread = Your songs could not be read, so this play's song is not 
 # pack updated): why its results and replay cannot open.
 history-chart-changed = This song's chart has changed since this play, so its results and replay cannot open.
 
+# Round DW: under the list, for a chosen play whose song is not in the
+# library any more but whose results were kept: its Results opens what
+# was kept of them; its replay cannot open.
+history-gone-kept = This song is not in your library any more, so its replay cannot open. Its results open with what was kept of them.
+
+# The same for a play whose song is still in the library but whose chart
+# was changed since (saved in the chart editor, or its pack updated).
+history-chart-changed-kept = This song's chart has changed since this play, so its replay cannot open. Its results open with what was kept of them.
+
+# Round DW: on the results of such a play (opened from the play history),
+# one quiet line in the graphs' place: why only the numbers kept show.
+history-summary-gone = This song is no longer in your library, so only what was kept of this play shows here, without its graphs or replay.
+
+# The same for a play whose chart was changed since.
+history-summary-chart-changed = This song's chart has changed since this play, so only what was kept of it shows here, without its graphs or replay.
+
 # In the list's place when the play history itself could not be read
 # (the game reads it again by itself a while later).
 history-unread = The play history could not be read. The game will try again in a moment.

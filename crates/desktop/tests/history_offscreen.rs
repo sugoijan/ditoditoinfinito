@@ -16,8 +16,9 @@
 //!   select.
 //!
 //! Its pictures at 1280×720, 720×1280 and 390×844, in English and
-//! Japanese, full and empty, where `DDI_OFFSCREEN_PPM` names a folder and
-//! a GPU is there (`history-<what>-<w>x<h>-<lang>.png`): the full ones
+//! Japanese, full and empty, and a found song's play's results from its
+//! summary alone (`summary`, round DW), where `DDI_OFFSCREEN_PPM` names a
+//! folder and a GPU is there (`history-<what>-<w>x<h>-<lang>.png`): the full ones
 //! over made-up plays of the bundled songs, for the look alone
 //! ([`picture_plays`]).
 
@@ -415,6 +416,26 @@ fn pictures(songs: &Rc<Songs>, sound: &ddi_desktop::preview::SharedPlayer, templ
                         "{:?}",
                         v.selected
                     );
+                    // Round DW: the found song's play, its song not in
+                    // the library: its results from its summary alone.
+                    for _ in 0..2 {
+                        common::ui::key(&mut ui, "ArrowDown", "ArrowDown");
+                        common::ui::frames(&mut ui, 0.3);
+                    }
+                    let v = env.state.borrow().history.clone().expect("shown");
+                    assert!(
+                        v.selected.as_deref().is_some_and(|id| id.ends_with("-0004")),
+                        "{:?}",
+                        v.selected
+                    );
+                    assert_eq!(v.actions.first().map(String::as_str), Some("Results"));
+                    common::ui::key(&mut ui, "Enter", "Enter");
+                    common::ui::frames(&mut ui, 0.3);
+                    common::ui::key(&mut ui, "Enter", "Enter");
+                    common::ui::frames(&mut ui, 1.0);
+                    assert_eq!(env.state.borrow().screen, "results");
+                    let name = format!("history-summary-{}x{}-{lang}.png", size[0], size[1]);
+                    pictures.shot(&mut ui, size, &name);
                 }
             }
         }

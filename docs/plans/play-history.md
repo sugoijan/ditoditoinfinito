@@ -294,7 +294,23 @@ One screen across every song, as the maintainer approved it.
     since (saved in the chart editor, its pack updated) keeps its song:
     its title, banner and Go to the song (the song's chart at its place
     then, else its first), its chart unknown, a sentence saying so;
-    Results and Watch replay stay off (round R4).
+    Watch replay stays off (round R4).
+  - Round DW: either play's Results, where it was worked out, opens over
+    the history from its summary alone, the same on both shells
+    (`ddi_ui::screens::results_summary`, `ResultsKind::Summary`,
+    `PlayList::summary`): the grade, the score or the percent as the
+    Score display says, the judgments' counts, the combo and the other
+    numbers the summary keeps, when it was played, the song's and the
+    chart's names as the row has them, and one quiet line of why (the
+    song not in the library, or its chart changed since) in the graphs'
+    place; no graphs, tabs, Watch replay or Retry; nothing stored or
+    judged again; what the summary does not keep (DDI's early and late
+    counts a tier, a failed play's full combo's kind, DDR A's flare
+    skill, FFR's totals) left out. Its Back
+    comes back to the history on the same play (the web: one browser
+    history entry over the page's, as any screen pushed there). Not
+    offered where the library's songs could not be read, nor for a play
+    never worked out (its sentence then says its results cannot open).
   - Nothing is listed until the plays and the library's songs naming
     them are read (the web reads its library after the page is up); a
     read of the plays that failed is said in the list's place (both

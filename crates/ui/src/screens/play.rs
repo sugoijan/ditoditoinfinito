@@ -305,26 +305,30 @@ pub fn suggested_offset(r: &Results, played: f64) -> Option<f64> {
     (r.hits >= MIN_HITS_FOR_SONG_OFFSET && (suggested - played).abs() >= 0.002).then_some(suggested)
 }
 
-/// The results screen's data for a play.
-pub fn results_data(p: &PlayInfo) -> ResultsData {
-    let r = p.results;
-    let shown = shown_names(&p.ruleset.names);
-    let names = &*shown;
-    // Tiers the ruleset has: named ("—" names none) and judged (a
-    // disabled window counts nothing).
-    let judgements: Vec<JudgementCount> = Judgement::ALL
+/// The judgments' rows of `tally` under `ruleset`, named by `names` (as
+/// shown, [`shown_names`]): the tiers the ruleset has, named ("—" names
+/// none) and judged (a disabled window counts nothing). `ddi`: the play
+/// is DDI's own (W0 by its one word, then each tier by both its words;
+/// with each tier's early and late counts where known, a kept play's
+/// summary keeps none), its Boos a row of their own where they count.
+pub fn judgement_counts(
+    ruleset: &Ruleset,
+    names: &JudgeNames,
+    tally: &ddi_engine::Tally,
+    ddi: Option<Option<&[[u32; 2]; 6]>>,
+) -> Vec<JudgementCount> {
+    let t = tally;
+    let mut judgements: Vec<JudgementCount> = Judgement::ALL
         .iter()
         .filter(|j| {
             let name = names.name(**j).trim();
             !name.is_empty()
                 && name != "—"
-                && (j.is_miss()
-                    || p.ruleset.judge.window(**j).is_some()
-                    || r.tally.taps[j.index()] > 0)
+                && (j.is_miss() || ruleset.judge.window(**j).is_some() || t.taps[j.index()] > 0)
         })
         .flat_map(|j| {
-            let count = r.tally.taps[j.index()];
-            if let Some(ddi) = &r.ddi {
+            let count = t.taps[j.index()];
+            if let Some(sides) = ddi {
                 // DDI: W0 by its one word, then each tier by both its
                 // words with its early and late counts.
                 let (early, late) = names.sides(*j);
@@ -334,19 +338,20 @@ pub fn results_data(p: &PlayInfo) -> ResultsData {
                     count,
                     sides,
                 };
+                let side = |j: Judgement| sides.map(|s| s[j.index()]);
                 return match j {
                     Judgement::W1 => vec![
                         tier(
                             names.word(*j, 0.0, true).to_string(),
                             tier_colors(names.palette)[0],
-                            r.tally.w0,
+                            t.w0,
                             None,
                         ),
                         tier(
                             format!("{early} / {late}"),
                             w1_outside_w0(names.palette),
-                            count.saturating_sub(r.tally.w0),
-                            Some(ddi.sides[j.index()]),
+                            count.saturating_sub(t.w0),
+                            side(*j),
                         ),
                     ],
                     j if j.is_miss() => vec![tier(late.to_string(), tier_colors(names.palette)[5], count, None)],
@@ -354,7 +359,7 @@ pub fn results_data(p: &PlayInfo) -> ResultsData {
                         format!("{early} / {late}"),
                         tier_colors(names.palette)[j.index()],
                         count,
-                        Some(ddi.sides[j.index()]),
+                        side(*j),
                     )],
                 };
             }
@@ -364,13 +369,13 @@ pub fn results_data(p: &PlayInfo) -> ResultsData {
                     JudgementCount {
                         name: UiText::data(blue).into(),
                         color: tier_colors(names.palette)[0].to_string(),
-                        count: r.tally.w0,
+                        count: t.w0,
                         sides: None,
                     },
                     JudgementCount {
                         name: UiText::data(white).into(),
                         color: w1_outside_w0(names.palette).to_string(),
-                        count: count.saturating_sub(r.tally.w0),
+                        count: count.saturating_sub(t.w0),
                         sides: None,
                     },
                 ],
@@ -383,18 +388,9 @@ pub fn results_data(p: &PlayInfo) -> ResultsData {
             }
         })
         .collect();
-    let t = &r.tally;
-    let judge = &p.ruleset.judge;
-    // Where every stray press counts (FFR's Boo; DDI with Boos on).
-    let counts_strays = matches!(
-        judge.empty_press,
-        EmptyPress::Boo | EmptyPress::BooFromFirstNote | EmptyPress::Guarded { .. }
-    );
-    let ddi = p.ruleset.is_ddi();
     // DDI with Boos on: the Boos a row of their own among the judgments,
     // in the Boo's color (the maintainer, 2026-11-13); off, no row.
-    let mut judgements = judgements;
-    if ddi && r.ddi.is_some() && counts_strays {
+    if ruleset.is_ddi() && ddi.is_some() && counts_strays(ruleset) {
         judgements.push(JudgementCount {
             name: ddi_l10n::judgments::word(ddi_l10n::judgments::Word::Boos)
                 .unwrap_or_else(|| UiText::data(ddi_engine::rules::ddi::BOOS_WORD))
@@ -404,6 +400,23 @@ pub fn results_data(p: &PlayInfo) -> ResultsData {
             sides: None,
         });
     }
+    judgements
+}
+
+/// Where every stray press counts (FFR's Boo; DDI with Boos on).
+fn counts_strays(ruleset: &Ruleset) -> bool {
+    matches!(
+        ruleset.judge.empty_press,
+        EmptyPress::Boo | EmptyPress::BooFromFirstNote | EmptyPress::Guarded { .. }
+    )
+}
+
+/// The stats of `tally` under `ruleset` before the combo: holds kept and
+/// let go, ticks, mines and (outside a DDI play's own, `ddi`, whose Boos
+/// are a judgment's row) stray presses counted.
+pub fn tally_stats(ruleset: &Ruleset, names: &JudgeNames, tally: &ddi_engine::Tally, ddi: bool) -> Vec<(String, String)> {
+    let t = tally;
+    let judge = &ruleset.judge;
     let mut stats = Vec::new();
     // Rules that play only taps (FFR's) have no holds or mines to count.
     if !judge.taps_only {
@@ -422,45 +435,65 @@ pub fn results_data(p: &PlayInfo) -> ResultsData {
     if !judge.taps_only {
         stats.push((rm::mines_hit().into(), t.mine_hit.to_string()));
     }
-    // DDI's display, where the play is its own.
-    let percent = ddi && Settings::cached().ddi_percent();
     // Stray presses counted (always where every one counts): under DDI
-    // their row is among the judgments (above) where Boos are on, and a
-    // play without them counts none.
-    if !(ddi && r.ddi.is_some()) && (t.boo > 0 || counts_strays) {
+    // their row is among the judgments where Boos are on, and a play
+    // without them counts none.
+    if !ddi && (t.boo > 0 || counts_strays(ruleset)) {
         stats.push((rm::stray_presses().into(), t.boo.to_string()));
     }
+    stats
+}
+
+/// The timing's stats: the early and late hits (Early and Late under
+/// DDI, `ddi`, never Fast and Slow) and the hits' mean offset and spread
+/// (seconds; at the Basic level early or late in words, no spread).
+pub fn timing_stats(ddi: bool, fast: u32, slow: u32, mean: f64, stddev: f64) -> Vec<(String, String)> {
+    vec![
+        (
+            if ddi {
+                rm::early_late().into()
+            } else {
+                rm::fast_slow().into()
+            },
+            format!("{fast} / {slow}"),
+        ),
+        (
+            rm::mean_offset().into(),
+            if ddi_l10n::advanced() {
+                // A readout: the same in every language.
+                UiText::data(format!(
+                    "{} ms (σ {:.1})",
+                    super::results::signed(mean * 1000.0, 1),
+                    stddev * 1000.0
+                ))
+                .into()
+            } else {
+                // Basic (`docs/plans/ui-levels.md`, stage 2): early or
+                // late in words, no spread.
+                average_timing(mean)
+            },
+        ),
+    ]
+}
+
+/// The results screen's data for a play.
+pub fn results_data(p: &PlayInfo) -> ResultsData {
+    let r = p.results;
+    let shown = shown_names(&p.ruleset.names);
+    let names = &*shown;
+    let judgements = judgement_counts(p.ruleset, names, &r.tally, r.ddi.as_ref().map(|d| Some(&d.sides)));
+    let judge = &p.ruleset.judge;
+    let ddi = p.ruleset.is_ddi();
+    let mut stats = tally_stats(p.ruleset, names, &r.tally, ddi && r.ddi.is_some());
+    // DDI's display, where the play is its own.
+    let percent = ddi && Settings::cached().ddi_percent();
     stats.push((rm::max_combo().into(), r.max_combo.to_string()));
     stats.extend(flare_stat(r));
     stats.extend(ffr_stats(r));
     // (Where DDI's lines start: they count up as the grade is revealed.)
     let ddi_lines = stats.len();
     stats.extend(ddi_stats(r, percent));
-    stats.push((
-        // Early and Late under DDI, never Fast and Slow.
-        if ddi {
-            rm::early_late().into()
-        } else {
-            rm::fast_slow().into()
-        },
-        format!("{} / {}", r.fast, r.slow),
-    ));
-    stats.push((
-        rm::mean_offset().into(),
-        if ddi_l10n::advanced() {
-            // A readout: the same in every language.
-            UiText::data(format!(
-                "{} ms (σ {:.1})",
-                super::results::signed(r.mean_delta * 1000.0, 1),
-                r.stddev_delta * 1000.0
-            ))
-            .into()
-        } else {
-            // Basic (`docs/plans/ui-levels.md`, stage 2): early or late
-            // in words, no spread.
-            average_timing(r.mean_delta)
-        },
-    ));
+    stats.extend(timing_stats(ddi, r.fast, r.slow, r.mean_delta, r.stddev_delta));
     let hits = r
         .timeline
         .iter()
@@ -733,7 +766,12 @@ pub fn flare_stat(r: &Results) -> Option<(String, String)> {
 /// (`ddi_engine::rules::ddi::DdiScoreView::score`); the absolute score
 /// has no line of its own.
 pub fn ddi_stats(r: &Results, percent: bool) -> Vec<(String, String)> {
-    let Some(d) = &r.score.ddi else {
+    ddi_score_stats(&r.score, percent)
+}
+
+/// [`ddi_stats`] of a score as kept (a kept play's summary's).
+pub fn ddi_score_stats(score: &ddi_engine::ScoreView, percent: bool) -> Vec<(String, String)> {
+    let Some(d) = &score.ddi else {
         return Vec::new();
     };
     // Readouts: the same in every language.

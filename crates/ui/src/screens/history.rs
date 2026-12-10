@@ -456,7 +456,7 @@ impl HistoryScreen {
         let mut v = Vec::new();
         for name in ACTIONS {
             let (on, label, kind) = match name {
-                "Results" => (a.results, msg::results(), "Button"),
+                "Results" => (a.results || self.summary_opens(r), msg::results(), "Button"),
                 "Watch" => (a.watch, msg::watch(), "PlayButton"),
                 "GoTo" => (a.go_to_song, msg::go_to_song(), "Button"),
                 "Play" => (a.play, msg::play(), "PlayButton"),
@@ -468,6 +468,36 @@ impl HistoryScreen {
             }
         }
         v
+    }
+
+    /// Whether the chosen play `r`'s results open from its summary alone
+    /// (round DW: its song gone or its chart changed since): never where
+    /// the songs could not be read, when nothing says the song is gone.
+    fn summary_opens(&self, r: &Row) -> bool {
+        !r.actions.results && r.actions.summary && self.read.songs != SongsRead::Failed
+    }
+
+    /// The play `r`'s results from its summary alone, over the screen:
+    /// their Back comes back here, on the same play.
+    fn open_summary(&self, r: &Row, cx: &mut Cx) {
+        let Some(s) = self.data.position(&r.id).and_then(|p| self.data.summary(p)) else {
+            return;
+        };
+        let title: String = match &r.title {
+            Some(t) if !t.is_empty() => t.clone(),
+            _ => msg::song_gone().into(),
+        };
+        let data = super::results_summary::summary_data(
+            &s,
+            &title,
+            r.artist.as_deref().unwrap_or_default(),
+            &chart_text(r),
+        );
+        cx.push(super::results::ResultsScreen::new(
+            self.env.clone(),
+            data,
+            super::results::ResultsActions::default(),
+        ));
     }
 
     /// The sentence: in the list's place when nothing is listed, else
@@ -489,10 +519,13 @@ impl HistoryScreen {
             None if r.song.is_none() && self.read.songs == SongsRead::Failed => {
                 Some(msg::songs_unread().into())
             }
+            None if r.song.is_none() && self.summary_opens(r) => Some(msg::gone_kept().into()),
             None if r.song.is_none() => Some(msg::gone().into()),
+            None if r.changed && self.summary_opens(r) => Some(msg::chart_changed_kept().into()),
             None if r.changed => Some(msg::chart_changed().into()),
             Some((o, Some(Found::SourceOff))) => Some(msg::source_off(name(o)).into()),
             Some((o, Some(Found::NotInstalled))) => Some(msg::not_installed(name(o)).into()),
+            Some((_, None)) if self.summary_opens(r) => Some(msg::gone_kept().into()),
             Some((_, None)) => Some(msg::gone().into()),
             _ => None,
         }
@@ -1005,6 +1038,7 @@ impl HistoryScreen {
                 self.env.state.borrow_mut().history_chosen = Some(r.id.clone());
                 self.call(HistoryCall::Results(r.id), cx);
             }
+            "Results" if self.summary_opens(&r) => self.open_summary(&r, cx),
             "Watch" if r.actions.watch => {
                 self.env.state.borrow_mut().history_chosen = Some(r.id.clone());
                 self.call(HistoryCall::Watch(r.id), cx);

@@ -139,6 +139,7 @@ pub mod results;
 pub mod results_facts;
 pub mod results_reorder;
 pub mod results_reveal;
+pub mod results_summary;
 pub mod room;
 pub mod room_dialogs;
 pub mod room_reveal;

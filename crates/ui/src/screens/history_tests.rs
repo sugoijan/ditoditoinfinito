@@ -268,20 +268,92 @@ fn an_empty_history_says_so_in_a_sentence() {
     assert!(h.texts().iter().any(|t| t.contains("No play is kept yet")));
 }
 
+/// A play whose song is gone: no title invented; its results open from
+/// its summary (round DW) and nothing else but Remove; one never worked
+/// out keeps Remove alone.
 #[test]
-fn a_play_whose_song_is_gone_keeps_only_remove() {
+fn a_play_whose_song_is_gone_opens_its_summary_and_remove() {
     let mut gone = ddi_play(AT, 0.9);
     gone.chart.song = "elsewhere".into();
     gone.chart.digest = ddi_chart::ChartDigest(7);
-    let (_h, e, _) = open(plays_of(vec![gone]), super::super::DESIGN);
+    let (_h, e, _) = open(plays_of(vec![gone.clone()]), super::super::DESIGN);
     let v = view(&e);
     assert!(
         v.lines[1].contains("||"),
         "no title invented: {}",
         v.lines[1]
     );
+    assert_eq!(v.actions, ["Results", "Remove"]);
+    assert_eq!(v.sentence.as_deref(), Some(&*String::from(msg::gone_kept())));
+    gone.worked = None;
+    let (_h, e, _) = open(plays_of(vec![gone]), super::super::DESIGN);
+    let v = view(&e);
     assert_eq!(v.actions, ["Remove"]);
     assert_eq!(v.sentence.as_deref(), Some(&*String::from(msg::gone())));
+}
+
+/// Round DW: the results of a play whose song is gone (or whose chart
+/// changed since) open over the history from its summary alone, the shell
+/// asked nothing: what the summary kept (the grade and score the row
+/// shows, the judgments' counts, the date) and why, no graphs, no tabs,
+/// no Watch replay, no Retry; Back lands on the same play.
+#[test]
+fn a_summary_s_results_open_over_the_history_and_back_lands_on_the_play() {
+    use crate::state::history::list::SummaryWhy;
+    for (why, size) in [
+        (SummaryWhy::Gone, super::super::DESIGN),
+        (SummaryWhy::ChartChanged, super::super::DESIGN),
+        (SummaryWhy::Gone, [360.0, 720.0]),
+    ] {
+        let mut kept = ddi_play(AT - 2.0 * HOUR, 0.85);
+        kept.chart.digest = ddi_chart::ChartDigest(0xdead_beef);
+        if why == SummaryWhy::Gone {
+            kept.chart.song = "elsewhere".into();
+        }
+        let worked = kept.worked.clone().unwrap();
+        let plays = plays_of(vec![ddi_play(AT, 0.9), kept.clone(), ddi_play(AT - 26.0 * HOUR, 0.8)]);
+        let (mut h, e, calls) = open(plays, size);
+        h.key("ArrowDown", "ArrowDown");
+        h.run(0.2);
+        let chosen = id(kept.time);
+        let v = view(&e);
+        assert_eq!(v.selected, Some(chosen.clone()));
+        assert_eq!(v.actions[0], "Results");
+        let line = v.lines.iter().find(|l| l.starts_with(&chosen)).unwrap().clone();
+        // Enter on the row goes to its actions, the first Results.
+        h.key("Enter", "Enter");
+        h.run(0.2);
+        assert_eq!(h.ui.focused(), Some("Results"));
+        h.key("Enter", "Enter");
+        h.run(0.5);
+        assert!(calls.borrow().is_empty(), "the shell asked nothing: {:?}", calls.borrow());
+        assert_eq!(e.state.borrow().screen, "results");
+        let texts = h.texts();
+        let has = |t: &str| texts.iter().any(|x| x.contains(t));
+        let score = worked.score.text(Settings::cached().ddi_percent()).unwrap();
+        assert!(line.contains(&score), "{line} {score}");
+        assert!(has(&score), "{texts:?}");
+        let why_line = String::from(match why {
+            SummaryWhy::Gone => msg::summary_gone(),
+            SummaryWhy::ChartChanged => msg::summary_chart_changed(),
+        });
+        // The why, wrapped: its first words.
+        assert!(has(&why_line[..20]), "{texts:?}");
+        assert!(has("2026-12-09 12:50"), "{texts:?}");
+        for count in [worked.tally.w0, worked.max_combo] {
+            assert!(has(&count.to_string()), "{count} {texts:?}");
+        }
+        for none in ["Retry", "WatchReplay", "Panel.Timing", "Panel.Life", "Tab0"] {
+            assert!(h.ui.actor(none).is_none(), "{none}");
+        }
+        assert!(h.ui.actor("SongList").is_some());
+        // Back: the history, on the same play, its actions there.
+        h.key("Escape", "Escape");
+        h.run(0.5);
+        assert_eq!(view(&e).selected, Some(chosen));
+        assert!(h.ui.actor("Results").is_some());
+        assert!(calls.borrow().is_empty());
+    }
 }
 
 #[test]
@@ -305,8 +377,10 @@ fn a_found_song_shows_its_source_and_plays_only_where_it_is_on() {
         reach: None,
     });
     for (state, actions) in [
-        (Some(Found::Ready), vec!["Play", "Remove"]),
-        (Some(Found::SourceOff), vec!["Remove"]),
+        // Round DW: its results from its summary, its song not in the
+        // library.
+        (Some(Found::Ready), vec!["Results", "Play", "Remove"]),
+        (Some(Found::SourceOff), vec!["Results", "Remove"]),
     ] {
         let e = env();
         let calls: Calls = Rc::default();
@@ -402,6 +476,11 @@ pub(crate) fn walk(env: &Env, harness: &dyn Fn() -> Harness) -> Vec<Vec<String>>
     });
     let mut auto = ddi_play(AT - HOUR, 1.0);
     auto.autoplay = true;
+    // Round DW: a play of a chart changed since.
+    let mut changed = ddi_play(AT - 5.0 * HOUR, 0.6);
+    changed.chart.digest = ddi_chart::ChartDigest(0xdead_beef);
+    // The plays whose results open from their summary alone.
+    let summaries = [id(gone.time), id(changed.time)];
     let full = || {
         plays_of(vec![
             ddi_play(AT - 26.0 * HOUR, 0.80),
@@ -410,6 +489,7 @@ pub(crate) fn walk(env: &Env, harness: &dyn Fn() -> Harness) -> Vec<Vec<String>>
             auto.clone(),
             gone.clone(),
             found.clone(),
+            changed.clone(),
         ])
     };
     let mut out = Vec::new();
@@ -427,11 +507,21 @@ pub(crate) fn walk(env: &Env, harness: &dyn Fn() -> Harness) -> Vec<Vec<String>>
         h.push(HistoryScreen::new(env.clone(), source));
         h.run(0.5);
         out.push(h.texts());
-        // Each row chosen in turn: its actions and its sentence.
-        for _ in 0..6 {
+        // Each row chosen in turn: its actions and its sentence; a
+        // summary's results opened and left (round DW).
+        for _ in 0..7 {
             h.key("ArrowDown", "ArrowDown");
             h.run(0.2);
             out.push(h.texts());
+            let chosen = env.state.borrow().history.as_ref().and_then(|v| v.selected.clone());
+            if chosen.is_some_and(|c| summaries.contains(&c)) && h.ui.actor("Results").is_some() {
+                h.tap(crate::PointerKind::Mouse, "Results");
+                h.run(0.5);
+                assert_eq!(env.state.borrow().screen, "results");
+                out.push(h.texts());
+                h.key("Escape", "Escape");
+                h.run(0.5);
+            }
         }
         if h.ui.actor("Remove").is_some() {
             h.tap(crate::PointerKind::Mouse, "Remove");
@@ -761,10 +851,11 @@ fn a_play_of_a_chart_changed_since_says_so_and_goes_to_its_song() {
     edited.chart.digest = ddi_chart::ChartDigest(0xdead_beef);
     let (mut h, e, calls) = open(plays_of(vec![edited]), super::super::DESIGN);
     let v = view(&e);
-    assert_eq!(v.actions, ["GoTo", "Remove"]);
+    // Round DW: its results open from its summary.
+    assert_eq!(v.actions, ["Results", "GoTo", "Remove"]);
     assert_eq!(
         v.sentence.as_deref(),
-        Some(&*String::from(msg::chart_changed()))
+        Some(&*String::from(msg::chart_changed_kept()))
     );
     h.tap(PointerKind::Mouse, "GoTo");
     h.run(0.2);

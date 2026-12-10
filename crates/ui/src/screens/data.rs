@@ -1056,6 +1056,10 @@ pub enum ResultsKind {
     /// M3): no Retry (a stage is played once), "Back to room" for Song
     /// list, not kept.
     Stage,
+    /// A kept play opened from its list whose song is gone or whose
+    /// chart changed since (round DW): what its summary kept alone, no
+    /// graphs, no replay, no Retry, and why in a quiet line.
+    Summary,
 }
 
 impl ResultsData {

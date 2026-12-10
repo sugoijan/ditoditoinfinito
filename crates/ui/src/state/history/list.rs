@@ -68,6 +68,9 @@ pub struct Actions {
     /// Its results, and its replay: the chart is in the library.
     pub results: bool,
     pub watch: bool,
+    /// Its results from its summary alone (round DW): its song is gone or
+    /// its chart changed since, and the play was worked out.
+    pub summary: bool,
     /// Song select on its song and chart.
     pub go_to_song: bool,
     /// Its song fetched again from where it was found (desktop's song
@@ -565,11 +568,59 @@ impl PlayList {
             actions: Actions {
                 results: known,
                 watch: known,
+                summary: !known && p.worked.is_some(),
                 go_to_song: go_to.is_some(),
                 play: !known && found == Some(Found::Ready),
                 remove: true,
             },
             origin: origin.map(|o| (o.clone(), found)),
+        })
+    }
+}
+
+/// A kept play whose song is gone or whose chart changed since, as its
+/// summary-only results show it (round DW): what its summary kept, and
+/// why only that shows. Nothing judged again.
+#[derive(Clone, Debug, PartialEq)]
+pub struct SummaryShown {
+    pub worked: Worked,
+    /// The rules it was judged by last.
+    pub ruleset: RulesetKey,
+    pub autoplay: bool,
+    pub quit: bool,
+    /// When it was played, in the player's time ("2026-12-09 14:50").
+    pub when: String,
+    pub why: SummaryWhy,
+}
+
+/// Why a play's results show its summary alone.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum SummaryWhy {
+    /// Its song is not in the library.
+    Gone,
+    /// Its song is, its chart changed since.
+    ChartChanged,
+}
+
+impl PlayList {
+    /// The summary-only results of the play at `i` ([`SummaryShown`]),
+    /// where its chart is not in the library and it was worked out.
+    pub fn summary(&self, i: usize) -> Option<SummaryShown> {
+        let p = self.plays.get(i)?;
+        if p.chart.is_some() {
+            return None;
+        }
+        Some(SummaryShown {
+            worked: p.worked.clone()?,
+            ruleset: p.ruleset.clone(),
+            autoplay: p.autoplay,
+            quit: p.quit,
+            when: super::replay::local_time(p.time, p.zone),
+            why: if p.song.is_some() {
+                SummaryWhy::ChartChanged
+            } else {
+                SummaryWhy::Gone
+            },
         })
     }
 }

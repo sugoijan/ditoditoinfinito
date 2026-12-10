@@ -88,6 +88,7 @@ fn a_rows_facts_are_the_librarys() {
         Actions {
             results: true,
             watch: true,
+            summary: false,
             go_to_song: true,
             play: false,
             remove: true,
@@ -245,10 +246,12 @@ fn a_song_that_is_gone_keeps_only_what_is_known() {
     assert_eq!(row.chart, None);
     assert_eq!(row.song, None);
     assert_eq!(row.origin, None);
+    // Round DW: its results from its summary alone.
     assert_eq!(
         row.actions,
         Actions {
             remove: true,
+            summary: true,
             ..Actions::default()
         }
     );
@@ -537,4 +540,47 @@ fn a_day_that_comes_back_has_one_heading() {
     assert_eq!(days_of(&items), ["2026-12-10", "2026-12-09"], "{items:?}");
     assert_eq!(day_count(&items, 0), 1);
     assert_eq!(day_count(&items, 2), 2);
+}
+
+/// Round DW: a play whose song is gone, or whose chart changed since, has
+/// its summary-only results where it was worked out (what it kept, its
+/// rules, when, why); a play of a chart in the library, or one never
+/// worked out, has none.
+#[test]
+fn a_play_without_its_chart_has_its_summary_alone() {
+    let known = ddi_play(0.0, 0.9);
+    let mut gone = ddi_play(0.0, 0.7);
+    gone.chart.song = "elsewhere".into();
+    gone.chart.digest = ChartDigest(7);
+    let mut edited = ddi_play(0.0, 0.6);
+    edited.chart.digest = ChartDigest(0xdead_beef);
+    edited.autoplay = true;
+    let mut never = gone.clone();
+    never.worked = None;
+    let list = list_of(
+        vec![
+            (AT, known),
+            (AT + MINUTE, gone.clone()),
+            (AT + 2.0 * MINUTE, edited.clone()),
+            (AT + 3.0 * MINUTE, never),
+        ],
+        60,
+    );
+    // Newest first.
+    assert_eq!(list.summary(0), None, "never worked out");
+    let s = list.summary(1).unwrap();
+    assert_eq!(s.why, SummaryWhy::ChartChanged);
+    assert_eq!(s.worked, edited.worked.clone().unwrap());
+    assert!(s.autoplay && !s.quit);
+    assert_eq!(s.when, "2026-12-09 15:52");
+    assert_eq!(s.ruleset, ddi_key());
+    let s = list.summary(2).unwrap();
+    assert_eq!(s.why, SummaryWhy::Gone);
+    assert_eq!(s.worked, gone.worked.clone().unwrap());
+    assert_eq!(list.summary(3), None, "its chart is in the library");
+    let row = |i| list.row(i, &|_| None).unwrap().actions;
+    assert_eq!(
+        [0, 1, 2, 3].map(|i| (row(i).results, row(i).summary)),
+        [(false, false), (false, true), (false, true), (true, false)]
+    );
 }

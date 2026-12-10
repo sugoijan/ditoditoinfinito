@@ -461,7 +461,12 @@ impl ResultsScreen {
         if let Some(b) = self.top_replay([panels[0], 32.0]) {
             children.push(b);
         }
-        let note = self.data.notes.join(" · ");
+        // A summary's notes are in the graphs' place.
+        let note = if self.data.kind == ResultsKind::Summary {
+            String::new()
+        } else {
+            self.data.notes.join(" · ")
+        };
         let (song_list, retry, watch_again, watch_replay, activate, more) = (
             self.song_list_label(),
             rm::retry(),
@@ -478,7 +483,7 @@ impl ResultsScreen {
         match self.data.kind {
             ResultsKind::Play => hints.push((&["R"], &retry)),
             ResultsKind::Replay => hints.push((&["R"], &watch_again)),
-            ResultsKind::Kept | ResultsKind::Stage => {}
+            ResultsKind::Kept | ResultsKind::Stage | ResultsKind::Summary => {}
         }
         if self.actions.replay.is_some() && self.data.kind != ResultsKind::Replay {
             hints.push((&["V"], &watch_replay));
@@ -492,7 +497,7 @@ impl ResultsScreen {
             controller.push((&[HintAction::Previous, HintAction::Next], tabs));
         }
         match self.data.kind {
-            ResultsKind::Stage => {}
+            ResultsKind::Stage | ResultsKind::Summary => {}
             ResultsKind::Kept => controller.push((&[HintAction::Select], &watch_replay)),
             ResultsKind::Play | ResultsKind::Replay => {
                 controller.push((&[HintAction::Select], &retry));
@@ -840,7 +845,28 @@ impl ResultsScreen {
         if self.stage.is_some() {
             return self.stage_panels(rect);
         }
+        if self.data.kind == ResultsKind::Summary {
+            return frame("Panels", self.summary_lines(rect));
+        }
         frame("Panels", self.graph_panels(rect))
+    }
+
+    /// A summary's notes in the graphs' place (round DW): why only what
+    /// was kept shows, and when it was played, quiet lines from its top.
+    fn summary_lines(&self, [x, y, w, _]: [f32; 4]) -> Vec<Actor> {
+        self.data
+            .notes
+            .iter()
+            .flat_map(|n| super::dialog::wrap_lines(n, w, 14.0))
+            .enumerate()
+            .map(|(i, line)| {
+                left(
+                    self.env.text(&format!("Note{i}"), &line, 14.0, 400, "Muted"),
+                    x,
+                    y + 12.0 + i as f32 * 20.0,
+                )
+            })
+            .collect()
     }
 
     /// The chosen set's panels in `rect`.
@@ -1434,7 +1460,7 @@ impl ResultsScreen {
                     v.push(("WatchReplay", rm::watch_replay(), "Button"));
                 }
             }
-            ResultsKind::Stage => {}
+            ResultsKind::Stage | ResultsKind::Summary => {}
         }
         v.push(("SongList", self.song_list_label(), "Button"));
         v
@@ -1527,8 +1553,8 @@ impl ResultsScreen {
         if self.data.kind == ResultsKind::Kept {
             return self.watch_replay(cx);
         }
-        // A stage is played once.
-        if self.data.kind == ResultsKind::Stage {
+        // A stage is played once; a summary has nothing to play.
+        if matches!(self.data.kind, ResultsKind::Stage | ResultsKind::Summary) {
             return;
         }
         self.env.state.borrow_mut().status = "retry".into();
@@ -2127,7 +2153,7 @@ impl Screen for ResultsScreen {
             Input::Key(k) if k.down && !k.repeat && !k.composing => {
                 if k.key.eq_ignore_ascii_case("r")
                     && !k.modifiers.command()
-                    && self.data.kind != ResultsKind::Kept
+                    && !matches!(self.data.kind, ResultsKind::Kept | ResultsKind::Summary)
                 {
                     self.retry(cx);
                     Handled::Yes

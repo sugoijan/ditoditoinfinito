@@ -557,7 +557,9 @@ Rust and the browser are implementation details, not advertised features.
   alone, `state/history/list.rs`'s `PlayList`; a search and three
   switches kept for the session, `ThemeState::history_filters`; the
   chosen play's Results, Watch replay, Go to the song,
-  `place::MenuPlace::go_to`, Remove pressed twice, and on desktop a found
+  `place::MenuPlace::go_to`, Remove pressed twice (a play whose song is
+  gone or whose chart changed since: its Results from its summary alone,
+  over the screen, `results_summary.rs`, round DW), and on desktop a found
   song's Play while its source is on; opened by Freeplay's song select's
   More and H, never a room's nor a share's, its Back song select),
   desktop's Find songs page (`find_songs.rs`, absent
