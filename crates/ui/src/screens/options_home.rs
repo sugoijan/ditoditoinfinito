@@ -29,6 +29,7 @@ use std::rc::Rc;
 use ddi_actor::{Actor, Kind};
 use ddi_l10n::msg::{common, options as m};
 
+use super::super::Env;
 use super::super::data::{Findable, OptionsData};
 use super::super::{footer, frame, ground, left, right};
 use super::{LEVEL_ITEM, OptionsCall, OptionsScreen, View};
@@ -149,6 +150,48 @@ fn found_of(t: &hit::Target) -> Option<usize> {
         .find_map(|n| n.strip_prefix("Found")?.split('.').next()?.parse().ok())
 }
 
+/// The home's places on a screen of `screen` with `n` tiles.
+fn home_places(env: &Env, [w, h]: [f32; 2], compact: bool, n: usize) -> HomePlaces {
+    let n = n.max(1);
+    if !compact {
+        let m = env.metric("Margin", 32.0);
+        let cw = w - 2.0 * m;
+        let top = 84.0;
+        let find = [m, top, cw.min(640.0), 44.0];
+        let area_y = top + 44.0 + 20.0;
+        let area_h = h - env.metric("Footer.Height", 40.0) - 16.0 - area_y;
+        let cols = 4;
+        let rows = n.div_ceil(cols);
+        let tile_w = (cw - GAP * (cols - 1) as f32) / cols as f32;
+        let tile_h = ((area_h - GAP * (rows.saturating_sub(1)) as f32) / rows as f32)
+            .clamp(120.0, 180.0);
+        HomePlaces {
+            find,
+            area: [m, area_y, cw, area_h],
+            cols,
+            tile: [tile_w, tile_h],
+        }
+    } else {
+        let m = 12.0;
+        let top = 50.0;
+        let find = [m, top, w - 2.0 * m, 40.0];
+        let area_y = top + 40.0 + 12.0;
+        let cols = if w >= h { 2 } else { 1 };
+        let tile_w = (w - 2.0 * m - GAP * (cols - 1) as f32) / cols as f32;
+        HomePlaces {
+            find,
+            area: [m, area_y, w - 2.0 * m, h - area_y - m],
+            cols,
+            tile: [tile_w, 96.0],
+        }
+    }
+}
+
+/// A home tile's picture's size where its height `th` has room for one.
+fn picture_size(th: f32) -> Option<[f32; 2]> {
+    (th >= 110.0).then(|| [((th - 52.0) * 0.66).floor(), th - 52.0])
+}
+
 impl OptionsScreen {
     /// The home focused on the section last visited.
     pub(super) fn on_last_section(mut self) -> Self {
@@ -175,41 +218,16 @@ impl OptionsScreen {
 
     /// The home's places for the screen.
     pub(super) fn place_home(&mut self, screen: [f32; 2], compact: bool) {
-        let env = &self.env;
-        let [w, h] = screen;
-        let n = self.tiles().max(1);
-        self.home.places = if !compact {
-            let m = env.metric("Margin", 32.0);
-            let cw = w - 2.0 * m;
-            let top = 84.0;
-            let find = [m, top, cw.min(640.0), 44.0];
-            let area_y = top + 44.0 + 20.0;
-            let area_h = h - env.metric("Footer.Height", 40.0) - 16.0 - area_y;
-            let cols = 4;
-            let rows = n.div_ceil(cols);
-            let tile_w = (cw - GAP * (cols - 1) as f32) / cols as f32;
-            let tile_h = ((area_h - GAP * (rows.saturating_sub(1)) as f32) / rows as f32)
-                .clamp(120.0, 180.0);
-            HomePlaces {
-                find,
-                area: [m, area_y, cw, area_h],
-                cols,
-                tile: [tile_w, tile_h],
-            }
-        } else {
-            let m = 12.0;
-            let top = 50.0;
-            let find = [m, top, w - 2.0 * m, 40.0];
-            let area_y = top + 40.0 + 12.0;
-            let cols = if w >= h { 2 } else { 1 };
-            let tile_w = (w - 2.0 * m - GAP * (cols - 1) as f32) / cols as f32;
-            HomePlaces {
-                find,
-                area: [m, area_y, w - 2.0 * m, h - area_y - m],
-                cols,
-                tile: [tile_w, 96.0],
-            }
-        };
+        self.home.places = home_places(&self.env, screen, compact, self.tiles());
+    }
+
+    /// The images files give the home's drawings on a screen of `vp`,
+    /// at the sides they are asked for (round VF, `Planner::images`):
+    /// the level's tile counted as Settings has it.
+    pub(super) fn home_images(&self, vp: ddi_actor::screen::VirtualScreen) -> Vec<(String, f32)> {
+        let (size, _, compact) = super::super::compact_fit(&self.env, vp);
+        let places = home_places(&self.env, size, compact, self.data.sections.len() + 1);
+        picture_size(places.tile[1]).map_or_else(Vec::new, |p| super::super::options_home_art::images(&self.env, p))
     }
 
     /// The home's tree: the bars, the find field and the tiles (or what
@@ -392,17 +410,9 @@ impl OptionsScreen {
         let name_id = tile_name(i);
         // A picture of a choice where it has one (Mock G: Look's arrows),
         // at its right under its value, in from its edges.
-        let picture_w = if th >= 110.0 { ((th - 52.0) * 0.66).floor() } else { 0.0 };
-        let picture = (picture_w > 0.0)
-            .then(|| {
-                self.home_picture(
-                    i,
-                    [picture_w, th - 52.0],
-                    [tw - 14.0 - picture_w / 2.0, 42.0 + (th - 52.0) / 2.0],
-                    cx,
-                )
-            })
-            .flatten();
+        let picture_w = picture_size(th).map_or(0.0, |[w, _]| w);
+        let picture = picture_size(th)
+            .and_then(|size| self.home_picture(i, size, [tw - 14.0 - picture_w / 2.0, 42.0 + (th - 52.0) / 2.0], cx));
         let text_w = if picture.is_some() { tw - 32.0 - picture_w - 12.0 } else { tw - 32.0 };
         let mut plate = env.component(
             "Options.Tile",

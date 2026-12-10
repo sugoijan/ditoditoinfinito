@@ -55,6 +55,9 @@ pub struct AheadFollow {
     /// The list being made, a part a frame open (round S6A: the whole in
     /// one frame took 40 to 70 ms optimized), until it is all there.
     planner: Option<ahead::Planner>,
+    /// The images the home's drawings take from files, given the shell
+    /// once as a list begins ([`AheadFollow::take_images`]).
+    images: Vec<(String, f32)>,
 }
 
 impl AheadFollow {
@@ -104,6 +107,7 @@ impl AheadFollow {
             {
                 let model = model(settings, skins.as_deref());
                 let mut planner = ahead::Planner::new(env, &model, ui.viewport(), said.small);
+                self.images = planner.images().to_vec();
                 let first = planner.step().unwrap_or_default();
                 stills.begin_ahead(&list_of(first), planner.done());
                 self.planner = (!planner.done()).then_some(planner);
@@ -144,6 +148,14 @@ impl AheadFollow {
         system: &SystemMotion,
     ) -> u64 {
         ahead::key(settings, viewport, skins) ^ ahead_inputs(system)
+    }
+
+    /// The images files give Settings' home's drawings, at the virtual
+    /// sides it draws them (`ahead::Planner::images`), once as a list
+    /// begins (round VF): the shell loads them into its painter with the
+    /// home's stills, so Settings' first frame has them.
+    pub fn take_images(&mut self) -> Vec<(String, f32)> {
+        std::mem::take(&mut self.images)
     }
 
     /// Whether a list is being made, a part a frame.

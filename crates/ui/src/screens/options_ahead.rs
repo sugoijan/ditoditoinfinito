@@ -157,6 +157,8 @@ pub struct Planner {
     seen: HashSet<String>,
     /// The parts made.
     made: usize,
+    /// The images files give the home's drawings ([`Planner::images`]).
+    images: Vec<(String, f32)>,
 }
 
 impl Planner {
@@ -169,6 +171,7 @@ impl Planner {
         screen.pictures = Some(super::super::options_shell::pictures(model.clone()));
         screen.make_home_art();
         let (size, zoom, compact) = super::super::compact_fit(env, viewport.screen);
+        let screen_images = screen.home_images(viewport.screen);
         let last = super::last_section()
             .and_then(|id| screen.data.sections.iter().position(|s| s.id == id))
             .unwrap_or(0);
@@ -184,7 +187,17 @@ impl Planner {
             small,
             seen: HashSet::new(),
             made: 0,
+            images: screen_images,
         }
+    }
+
+    /// The images files give the home's drawings (Sound's speaker,
+    /// Controls' controller, General's 語), at the virtual sides they are
+    /// drawn at (round VF): a shell loads them as the home's stills are
+    /// drawn ahead, so Settings' first frame has them; none on a screen
+    /// whose tiles have no room for a picture.
+    pub fn images(&self) -> &[(String, f32)] {
+        &self.images
     }
 
     /// Whether every part is made.

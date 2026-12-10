@@ -1225,6 +1225,40 @@ fn twitch_access_signed_in_with_nothing_allowed_is_laid_out_whole() {
     ddi_l10n::set_language("en");
 }
 
+/// Round VF: the images files give Settings' home's drawings (Sound's
+/// speaker, Controls' controller, General's 語) are those drawing ahead
+/// plans for a shell to load with the home's stills, at the sides the
+/// home asks for them, so they are in on its first frame; none where the
+/// tiles have no room for a picture.
+#[test]
+fn the_homes_images_are_planned_at_the_sides_it_draws_them() {
+    for (size, design) in [([1280.0, 720.0], DESIGN), ([1920.0, 1080.0], DESIGN), ([390.0, 844.0], super::COMPACT)] {
+        let mut r = rig_home(size, design, Level::Advanced, None);
+        r.h.run(0.5);
+        let planner = super::options::ahead::Planner::new(&r.env, &r.model, r.h.ui.viewport(), false);
+        let mut planned: Vec<(String, u32)> =
+            planner.images().iter().map(|(s, side)| (s.clone(), crate::textures::drawn_side(*side) as u32)).collect();
+        planned.sort();
+        // The speaker where the look gives one (the tests' plain look
+        // does not; the theme's does).
+        let speaker = r.env.look.image("Volume.Icon").map(str::to_string);
+        let sources: Vec<&str> = speaker.iter().map(String::as_str).chain(["ui/controller.svg", "ui/language.svg"]).collect();
+        let mut asked: Vec<(String, u32)> = (1..=r.h.ui.texture_count() as u32)
+            .filter_map(|id| r.h.ui.texture_source(id))
+            .filter(|t| !t.blurred && sources.contains(&&*t.source))
+            .map(|t| (t.source.to_string(), t.side as u32))
+            .collect();
+        asked.sort();
+        asked.dedup();
+        if size[0] < size[1] {
+            assert!(planned.is_empty(), "{size:?}: {planned:?}");
+        } else {
+            assert_eq!(planned.len(), sources.len(), "{size:?}: {planned:?}");
+        }
+        assert_eq!(planned, asked, "{size:?}");
+    }
+}
+
 /// Round VF: a Twitch login of Twitch's longest, 25 letters, in Twitch
 /// access's note ("Signed in as …" and the connected note), in English
 /// and Japanese, in General and in Battle's copy, wide and upright: the

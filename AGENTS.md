@@ -1469,7 +1469,9 @@ Rust and the browser are implementation details, not advertised features.
   apart from what is shown, `Stills::set_ahead`, planned without
   opening a screen by `ddi_ui::screens::options::ahead::plan` (the
   home's stills, the last section's cards, its focused card's chooser
-  or dial, the rest of it, the other sections, Advanced's last), drawn
+  or dial, the rest of it, the other sections, Advanced's last; the
+  images files give the home's drawings loaded into the painter as it
+  begins, `Planner::images`, `AheadFollow::take_images`, round VF), drawn
   one a frame under `stills::AHEAD_SHARE` of measured work, a
   quarter of the time whatever the frame rate (counted by
   kind where the clock is coarse, its skin's textures a quarter of the

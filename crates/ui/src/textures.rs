@@ -31,6 +31,13 @@ pub struct TextureTable {
 /// pixels is one texture.
 const SIDES: [f32; 6] = [64.0, 128.0, 256.0, 512.0, 1024.0, 2048.0];
 
+/// The side an image asked for at `side` virtual pixels is kept at
+/// ([`TextureTable::id`]'s), for a shell loading one ahead as the screens
+/// will ask for it (round VF).
+pub fn drawn_side(side: f32) -> f32 {
+    SIDES.iter().copied().find(|&s| s >= side).unwrap_or(SIDES[SIDES.len() - 1])
+}
+
 impl TextureTable {
     /// The id of `source` drawn at most `side` virtual pixels long.
     pub fn id(&mut self, source: &str, side: f32) -> u32 {
@@ -42,11 +49,7 @@ impl TextureTable {
     }
 
     fn image(&mut self, source: &str, side: f32, blurred: bool) -> u32 {
-        let side = SIDES
-            .iter()
-            .copied()
-            .find(|&s| s >= side)
-            .unwrap_or(SIDES[SIDES.len() - 1]);
+        let side = drawn_side(side);
         let source: Arc<str> = source.into();
         let key = (source.clone(), side as u32, blurred);
         if let Some(&id) = self.ids.get(&key) {

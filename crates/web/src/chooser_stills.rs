@@ -226,6 +226,18 @@ pub(crate) fn follow_ahead(gfx: &Gfx, ui: &mut ddi_ui::Ui, env: &ddi_ui::screens
             *follow = Default::default();
         }
         with(gfx, |s| follow.follow(s, ui, Some(env), said, ahead_model));
+        // The images Settings' home's drawings take from files, loaded as
+        // its stills begin (round VF): in on its first frame.
+        let images = follow.take_images();
+        if !images.is_empty() {
+            let scale = ui.viewport().scale;
+            crate::web::screen::with_painter(gfx, |p| {
+                for (source, side) in &images {
+                    let side = ddi_ui::textures::drawn_side(*side) * scale;
+                    p.load_texture(ddi_render::texture_cache::TextureKey::drawn(source.as_str(), side));
+                }
+            });
+        }
     });
 }
 

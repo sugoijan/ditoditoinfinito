@@ -255,12 +255,47 @@ fn wave(env: &Env, w: f32, y: f32, reach: f32, line: f32) -> Vec<Actor> {
     out
 }
 
+/// The images files give the home's drawings, at the sides they ask for
+/// them ([`Cx::texture`]'s, virtual pixels) in a picture of `size`
+/// (round VF): Sound's speaker, Controls' controller, General's 語. A
+/// shell loads them with the home's stills (`options::ahead::Planner::
+/// images`), so they are in on Settings' first frame.
+pub(super) fn images(env: &Env, size: [f32; 2]) -> Vec<(String, f32)> {
+    let mut v = Vec::new();
+    if let Some(source) = env.look.image("Volume.Icon") {
+        v.push((source.to_string(), speaker_side(size) * 4.0));
+    }
+    v.push(("ui/controller.svg".to_string(), controller_width(size) * 2.0));
+    v.push(("ui/language.svg".to_string(), language_side(size) * 2.0));
+    v
+}
+
+/// Sound's speaker's side in a picture of `[w, h]`.
+fn speaker_side([w, h]: [f32; 2]) -> f32 {
+    (w * 0.62).min(h * 0.42)
+}
+
+/// Controls' controller's width in a picture of `[w, h]`.
+fn controller_width([w, _]: [f32; 2]) -> f32 {
+    w * 0.9
+}
+
+/// General's board's square, and its 語's side, in a picture of `[w, h]`.
+fn board_square([w, h]: [f32; 2]) -> f32 {
+    let rows = 6 / BOARD_COLUMNS;
+    (w / BOARD_COLUMNS as f32).min(h / rows as f32).floor()
+}
+
+fn language_side(size: [f32; 2]) -> f32 {
+    board_square(size) * 0.62
+}
+
 /// Sound: the speaker at the level set over the music's waveform.
 fn sound(env: &Env, [w, h]: [f32; 2], position: f32, cx: &mut Cx) -> Actor {
     let mut c = Vec::new();
     // The quick volume's own icon, its cell of the level (0 muted to 3).
     let level = crate::widgets::volume::icon_level(position) as f32;
-    let s = (w * 0.62).min(h * 0.42);
+    let s = speaker_side([w, h]);
     if let Some(source) = env.look.image("Volume.Icon") {
         let icon = cell(
             source,
@@ -333,7 +368,7 @@ pub(super) fn controller_height() -> f32 {
 
 /// Controls: a controller over the arrow keys.
 fn controls(env: &Env, [w, h]: [f32; 2], cx: &mut Cx) -> Actor {
-    let bw = w * 0.9;
+    let bw = controller_width([w, h]);
     let mut c = vec![controller("Controller", bw, [0.0, -h * 0.19 + bw * 0.12], cx)];
     // The arrow keys as the footer's caps draw them: Up over Left, Down,
     // Right.
@@ -491,7 +526,7 @@ fn general(env: &Env, [w, h]: [f32; 2], cursor: Option<&DrawFn>, cx: &mut Cx) ->
     let mut c = Vec::new();
     let cols = BOARD_COLUMNS;
     let rows = 6 / cols;
-    let q = (w / cols as f32).min(h / rows as f32).floor();
+    let q = board_square([w, h]);
     let at = |r: usize, k: usize| {
         [
             (k as f32 - (cols as f32 - 1.0) / 2.0) * q,
@@ -501,7 +536,7 @@ fn general(env: &Env, [w, h]: [f32; 2], cursor: Option<&DrawFn>, cx: &mut Cx) ->
     // The symbols on the picture's own ground, uniform (no board of
     // squares, round PX-F).
     let (lang, pointer, privacy) = if cols == 2 { ((0, 1), (1, 0), (2, 1)) } else { ((0, 0), (0, 2), (1, 1)) };
-    let s = q * 0.62;
+    let s = language_side([w, h]);
     // 語, the language: our drawing of its outline (no text that may fall
     // back to another face).
     let kanji = cell("ui/language.svg", s * 2.0, [0.0, 0.0, 1.0, 1.0], [s, s], at(lang.0, lang.1), env.color("Secondary"), cx);
