@@ -174,8 +174,35 @@ pub const VIEW_LINES: usize = 200;
 /// The More menu's pick.
 const MORE: &str = "HistoryMore";
 
-/// The switches' buttons, in order.
-const SWITCHES: [&str; 3] = ["Filter.Rules", "Filter.Bests", "Filter.Quits"];
+/// A switch: its button, its label and the filter it flips.
+struct Switch {
+    name: &'static str,
+    label: fn() -> UiText,
+    on: fn(&Filters) -> bool,
+    flip: fn(&mut Filters),
+}
+
+/// The switches, in order.
+const SWITCHES: [Switch; 3] = [
+    Switch {
+        name: "Filter.Rules",
+        label: msg::filter_rules,
+        on: |f| f.this_ruleset,
+        flip: |f| f.this_ruleset ^= true,
+    },
+    Switch {
+        name: "Filter.Bests",
+        label: msg::filter_bests,
+        on: |f| f.bests,
+        flip: |f| f.bests ^= true,
+    },
+    Switch {
+        name: "Filter.Quits",
+        label: msg::filter_quits,
+        on: |f| f.hide_quits,
+        flip: |f| f.hide_quits ^= true,
+    },
+];
 
 /// A row's height, and a day's heading's.
 const ROW: f32 = 54.0;
@@ -358,7 +385,12 @@ impl HistoryScreen {
         } else {
             None
         };
-        let chosen = self.chosen_id().or(back_to);
+        self.relist_to(self.chosen_id().or(back_to));
+    }
+
+    /// The items again for the filters: `chosen` chosen where it is
+    /// listed, else the play in the place chosen, else the one before.
+    fn relist_to(&mut self, chosen: Option<String>) {
         let at = self.list.selected().unwrap_or(0);
         let fold = self.env.fold.clone();
         self.items = self.data.items(&self.filters, &*fold);
@@ -534,11 +566,7 @@ impl HistoryScreen {
     }
 
     fn switch_labels() -> [String; 3] {
-        [
-            msg::filter_rules().into(),
-            msg::filter_bests().into(),
-            msg::filter_quits().into(),
-        ]
+        SWITCHES.map(|s| (s.label)().into())
     }
 
     fn pill_width(label: &str) -> f32 {
@@ -721,7 +749,7 @@ impl HistoryScreen {
                 "Button",
                 &Spec::new([widths[i], 32.0], label.as_str()),
             );
-            pill.name = SWITCHES[i].into();
+            pill.name = SWITCHES[i].name.into();
             let size = super::extent(&mut pill, [widths[i], 32.0]);
             call(
                 &mut pill,
@@ -735,11 +763,7 @@ impl HistoryScreen {
     }
 
     fn switches(&self) -> [bool; 3] {
-        [
-            self.filters.this_ruleset,
-            self.filters.bests,
-            self.filters.hide_quits,
-        ]
+        SWITCHES.map(|s| (s.on)(&self.filters))
     }
 
     fn actions_actor(&self) -> Actor {
@@ -945,12 +969,8 @@ impl HistoryScreen {
     }
 
     fn act(&mut self, name: &str, root: &mut Actor, cx: &mut Cx) -> Handled {
-        if let Some(i) = SWITCHES.iter().position(|s| *s == name) {
-            match i {
-                0 => self.filters.this_ruleset ^= true,
-                1 => self.filters.bests ^= true,
-                _ => self.filters.hide_quits ^= true,
-            }
+        if let Some(s) = SWITCHES.iter().find(|s| s.name == name) {
+            (s.flip)(&mut self.filters);
             self.filtered(root, cx);
             return Handled::Yes;
         }
@@ -1011,20 +1031,10 @@ impl HistoryScreen {
                 if self.armed {
                     self.armed = false;
                     self.call(HistoryCall::Remove(r.id.clone()), cx);
-                    let at = self.list.selected().unwrap_or(0);
                     self.data.remove(&r.id);
                     self.row = None;
-                    let fold = self.env.fold.clone();
-                    self.items = self.data.items(&self.filters, &*fold);
-                    let model = model!(self);
-                    self.list.reload(&model);
                     // The play that took its place, else the one before.
-                    if let Some(to) = self.play_at_or_after(at).or_else(|| self.play_before(at)) {
-                        self.list.select(to);
-                    }
-                    self.list.finish();
-                    self.list.refill();
-                    self.follow();
+                    self.relist_to(None);
                     self.refresh_parts(root, cx);
                     cx.focus(if self.row.is_some() { "Remove" } else { "List" });
                 } else {
@@ -1071,8 +1081,8 @@ impl HistoryScreen {
             .map(|(n, l, _)| (n.to_string(), l))
             .collect();
         items.push(("Search".into(), msg::hint_search().into()));
-        for (n, l) in SWITCHES.iter().zip(Self::switch_labels()) {
-            items.push((n.to_string(), l));
+        for (s, l) in SWITCHES.iter().zip(Self::switch_labels()) {
+            items.push((s.name.to_string(), l));
         }
         super::action_menu(&self.env, &msg::more_title(), items, MORE, cx);
     }
@@ -1374,7 +1384,7 @@ impl Screen for HistoryScreen {
             v.push(Focusable::new_list("List"));
         }
         v.push(Focusable::new("Search"));
-        v.extend(SWITCHES.iter().map(|s| Focusable::new(*s)));
+        v.extend(SWITCHES.iter().map(|s| Focusable::new(s.name)));
         v.extend(
             self.actions()
                 .into_iter()
