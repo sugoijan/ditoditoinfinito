@@ -1393,7 +1393,7 @@ impl GameCanvas {
             Msg::SongLoaded(Err(LoadError::Failed(e))) => {
                 self.song = Status::Failed(e);
                 // No prompt comes: the shell shows the page as it is.
-                crate::boot::ready();
+                crate::boot::fail();
                 true
             }
             Msg::Access(granted) => {

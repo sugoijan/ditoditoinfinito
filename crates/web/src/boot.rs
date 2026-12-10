@@ -1,34 +1,23 @@
 //! Bridge to the boot shell defined inline in `index.html`. All calls are
-//! best-effort: if the shell is missing (tests) they silently no-op.
+//! best-effort: if the shell is missing (tests) they silently no-op. What
+//! the bar reports after the download and when the shell fades is
+//! decided by `crate::opening` (pure, natively tested): this is its glue
+//! to the page, its timers and the app's counters.
 
 use std::cell::{Cell, RefCell};
 
 use js_sys::{Function, Reflect};
 use wasm_bindgen::{JsCast, JsValue};
 
+use crate::opening::{FrameIn, Opening, Out, PreloadIn};
+
 thread_local! {
-    static READY_SENT: Cell<bool> = const { Cell::new(false) };
+    /// What the opening decides (`crate::opening`: the bar's reports
+    /// after the download, the caps, when the shell fades).
+    static OPENING: RefCell<Opening> = RefCell::new(Opening::default());
     /// The shell's fade began, the bar's fill done: the screens held
     /// under the shell come in now ([`revealed`], `Ui::reveal`).
     static REVEALED: Cell<bool> = const { Cell::new(false) };
-    /// A UI host is coming (the play route's start prompt, once its
-    /// song is loaded): [`ready_when_settled`] waits for it rather than
-    /// fading with none up.
-    static EXPECTED: Cell<bool> = const { Cell::new(false) };
-    /// [`ready_when_settled`] was asked: the UI host drawing fades the
-    /// shell once its screen is at rest.
-    static WAITING: Cell<bool> = const { Cell::new(false) };
-    /// The bar's start progress when [`ready_when_settled`] was asked:
-    /// the stretch left is the first screen's ([`settling`]).
-    static BASE: Cell<f64> = const { Cell::new(1.0) };
-    /// Units of the preload beside the textures (`crate::preload`: the
-    /// manifest, the skins' index, the skin), each weighted by the
-    /// milliseconds it is expected to take, so the bar moves at one
-    /// pace through them: asked for, and done.
-    static UNITS: Cell<(f64, f64)> = const { Cell::new((0.0, 0.0)) };
-    /// Part of a unit's weight in already (its files so far), for the
-    /// bar: cleared when the unit is done ([`unit_partial`]).
-    static PARTIAL: Cell<f64> = const { Cell::new(0.0) };
     /// The first screens' entrance is over ([`entrance_over`]), and the
     /// `resolve` functions of those waiting for it.
     static ENTRANCE_OVER: Cell<bool> = const { Cell::new(false) };
@@ -38,39 +27,93 @@ thread_local! {
 /// The longest [`entrance_over`] waits, ms: the boot's own cap.
 const ENTRANCE_CAP_MS: u32 = 12_000;
 
-/// What a texture of the first screen is expected to take, ms (a fetch
-/// and a decode, several at once), and the screen's rest after.
-const TEXTURE_MS: f64 = 120.0;
-const SETTLE_MS: f64 = 150.0;
-
-/// `ms` of a unit still loading is in: how far it is, for the bar.
-pub(crate) fn unit_partial(ms: f64) {
-    PARTIAL.with(|p| p.set(ms.max(0.0)));
+fn now_ms() -> f64 {
+    crate::web::clock::PerformanceClock::now_ms()
 }
 
-/// A unit expected to take `ms` the shell waits for.
-pub(crate) fn add_unit(ms: f64) {
-    UNITS.with(|u| {
-        let (total, done) = u.get();
-        u.set((total + ms.max(0.0), done));
-    });
+/// What the opening decided, done in order: the bar's report, the
+/// skin's load remembered, a cap's timer, the fade.
+fn apply(out: Out) {
+    if let Some(ratio) = out.progress {
+        progress(ratio);
+    }
+    if let Some((draws, bytes)) = out.remember {
+        crate::preload::remember_load(draws, bytes);
+    }
+    if let Some(ms) = out.arm {
+        arm(ms);
+    }
+    if out.ready {
+        fade();
+    }
 }
 
-/// A unit added as `from` ms is now expected to take `to`.
-pub(crate) fn resize_unit(from: f64, to: f64) {
-    UNITS.with(|u| {
-        let (total, done) = u.get();
-        u.set(((total - from + to).max(done), done));
-    });
+/// A cap's timer, `ms` from now.
+fn arm(ms: f64) {
+    let at = now_ms() + ms;
+    gloo::timers::callback::Timeout::new(ms as u32, move || {
+        apply(OPENING.with_borrow_mut(|o| o.cap(now_ms(), at)));
+    })
+    .forget();
 }
 
-/// A unit of `ms` in.
-pub(crate) fn unit_done(ms: f64) {
-    UNITS.with(|u| {
-        let (total, done) = u.get();
-        u.set((total, (done + ms).min(total)));
-    });
-    PARTIAL.with(|p| p.set(0.0));
+/// The app starts with `steps` before the first screen's stretch (the
+/// faces and the device): its cap armed.
+pub(crate) fn begin(steps: usize) {
+    let ms = OPENING.with_borrow_mut(|o| o.begin(now_ms(), steps));
+    arm(ms);
+}
+
+/// A step done (a face, the device).
+pub(crate) fn step_done() {
+    let hosts = crate::ui_host::hosts();
+    apply(OPENING.with_borrow_mut(|o| o.step_done(now_ms(), hosts)));
+}
+
+/// The preload starts (`crate::preload`): whether the skin is waited
+/// for.
+pub(crate) fn preload(p: PreloadIn) -> bool {
+    OPENING.with_borrow_mut(|o| o.preload(now_ms(), p))
+}
+
+/// The song manifest is in.
+pub(crate) fn manifest_in() {
+    OPENING.with_borrow_mut(Opening::manifest_in);
+}
+
+/// The skins' index is in; `prefetched`: the bytes of the waited skin's
+/// files, asked for now.
+pub(crate) fn index_in(prefetched: Option<u64>) {
+    OPENING.with_borrow_mut(|o| o.index_in(prefetched));
+}
+
+/// What the app's phase took, for the page's next plan
+/// (`ddi.boot.v1`), as the shell fades.
+pub(crate) fn plan(fetched: u64, texture_bytes: u64) -> Option<(u64, f64)> {
+    OPENING.with_borrow(|o| o.plan(now_ms(), fetched, texture_bytes))
+}
+
+/// Each frame of a UI host while the shell waits for the first screen
+/// (`settled`: at rest): the skin's load, the bar's last stretch, and
+/// the fade once all is in.
+pub(crate) fn frame(settled: bool) {
+    let (fetch_begun, fetched) = crate::noteskins::fetches();
+    let (_, drawn) = crate::web::svg::counts();
+    let skin_in = crate::field_preview::slot()
+        .borrow()
+        .as_ref()
+        .is_some_and(|f| f.skin_in());
+    let (requested, decoded) = crate::web::textures::counts();
+    let f = FrameIn {
+        skin_in,
+        fetch_begun,
+        fetched,
+        drawn,
+        requested,
+        decoded,
+        settled,
+    };
+    apply(OPENING.with_borrow_mut(|o| o.frame(now_ms(), f)));
 }
 
 /// The link's bandwidth as the shell measured it downloading the game,
@@ -128,19 +171,14 @@ pub(crate) fn crash(message: &str) {
 
 /// How far the game readied what its first screen needs, 0 to 1 (the
 /// bar's part after the download).
-pub(crate) fn progress(ratio: f64) {
+fn progress(ratio: f64) {
     call("setStartProgress", &[JsValue::from_f64(ratio)]);
 }
 
 /// Fades out the boot shell, once its bar has filled (the shell says
 /// how long that takes); the screens held under it come in as the fade
-/// begins. Idempotent.
-pub(crate) fn ready() {
-    let already_sent = READY_SENT.with(|flag| flag.replace(true));
-    if already_sent {
-        return;
-    }
-    WAITING.with(|w| w.set(false));
+/// begins. Once (`crate::opening` says when).
+fn fade() {
     crate::preload::finished();
     let fill = call("ready", &[])
         .and_then(|v| v.as_f64())
@@ -151,6 +189,12 @@ pub(crate) fn ready() {
         crate::ui_host::wake_all();
     })
     .forget();
+}
+
+/// No screen comes (the play route's song failed to load): the shell
+/// shows the page as it is.
+pub(crate) fn fail() {
+    apply(OPENING.with_borrow_mut(|o| o.fail(now_ms())));
 }
 
 /// Whether the shell's fade has begun: a host's screens held under it
@@ -192,69 +236,17 @@ pub(crate) fn entrance_done() {
 /// A UI host is coming (the play route's prompt, after its song loads):
 /// the shell waits for it as for a page's.
 pub(crate) fn expect_host() {
-    EXPECTED.with(|e| e.set(true));
+    OPENING.with_borrow_mut(Opening::expect_host);
 }
 
-/// Whether [`expect_host`] was called: the first screen is the play
-/// route's prompt.
-pub(crate) fn expected() -> bool {
-    EXPECTED.with(Cell::get)
-}
-
-/// Fades out the boot shell once the screen under it is at rest with
-/// its textures in: the shell's title and rain stand where the start
-/// menu's land, on the same clock, so the fade shows the menu whole in
-/// place rather than its title sliding in under a title, or its rain
-/// arriving after the loader's went. `base` is the bar's start progress
-/// now: the stretch left is the screen's, moved by [`settling`]. Where
-/// no UI host draws (a plain page, a play), now; and never later than a
-/// few seconds, should a texture never come (the shell's art runs on
-/// meanwhile).
-pub(crate) fn ready_when_settled(base: f64) {
-    if READY_SENT.with(Cell::get) {
-        return;
-    }
-    if crate::ui_host::hosts() == 0 && !EXPECTED.with(Cell::get) {
-        ready();
-        return;
-    }
-    BASE.with(|b| b.set(base.clamp(0.0, 1.0)));
-    WAITING.with(|w| w.set(true));
-    // Should something never come; the prompt waits longer for its skin
-    // (`crate::preload`).
-    let cap = if expected() { 12_000 } else { 8000 };
-    gloo::timers::callback::Timeout::new(cap, ready).forget();
-}
-
-/// Each frame while the shell waits for the first screen (`settled`:
-/// at rest): the bar's last stretch, over the textures asked for, the
-/// preload's units and the rest; whether all is in, so the shell can
-/// fade.
-pub(crate) fn settling(settled: bool) -> bool {
-    if !waiting() {
-        return false;
-    }
-    let (requested, decoded) = crate::web::textures::counts();
-    let (units, units_done) = UNITS.with(Cell::get);
-    let total = requested as f64 * TEXTURE_MS + units + SETTLE_MS;
-    let partial = PARTIAL.with(Cell::get).min(units - units_done);
-    let done = decoded.min(requested) as f64 * TEXTURE_MS
-        + units_done
-        + partial
-        + if settled { SETTLE_MS } else { 0.0 };
-    let base = BASE.with(Cell::get);
-    progress(base + (1.0 - base) * (done / total).clamp(0.0, 1.0));
-    settled && decoded >= requested && units_done >= units
-}
-
-/// Whether [`ready_when_settled`] waits for a settled screen
-/// (`ui_host`'s frame calls [`ready`] then).
+/// Whether the shell waits for a settled first screen (`ui_host`'s
+/// frame calls [`frame`] then).
 pub(crate) fn waiting() -> bool {
-    WAITING.with(Cell::get)
+    OPENING.with_borrow(Opening::waiting)
 }
 
 /// Whether the shell is still up, its title showing: a start menu built
 /// now comes up under it (`StartScreen::in_place`).
 pub(crate) fn shown() -> bool {
-    !READY_SENT.with(Cell::get)
+    OPENING.with_borrow(Opening::shown)
 }

@@ -4,7 +4,7 @@
 //! another is.
 
 use std::any::Any;
-use std::cell::{Cell, RefCell};
+use std::cell::RefCell;
 use std::rc::{Rc, Weak};
 
 use gloo::events::EventListener;
@@ -86,35 +86,20 @@ pub(crate) fn start(root: Element) {
     // be), every face loaded (or failed to), and the first screen is at
     // rest with its textures in: the first paint has what it draws with,
     // in its own font, whole. Each moves the bar, the screen its last
-    // stretch (`boot::settling`).
+    // stretch (`crate::opening`, which also caps the wait, should the
+    // adapter not answer or a face crawl in).
     let faces = crate::web::text::faces();
-    let steps = faces.len() + 1;
-    // The first screen's stretch, against a face's or the device's: it
-    // takes the longest (the skin among it), and its progress is told.
-    const SCREEN_WEIGHT: f64 = 6.0;
-    let done = Rc::new(Cell::new(0));
-    let step = move || {
-        done.set(done.get() + 1);
-        let ratio = done.get() as f64 / (steps as f64 + SCREEN_WEIGHT);
-        crate::boot::progress(ratio);
-        if done.get() == steps {
-            crate::boot::ready_when_settled(ratio);
-        }
-    };
+    crate::boot::begin(faces.len() + 1);
     for face in faces {
-        let step = step.clone();
         wasm_bindgen_futures::spawn_local(async move {
             let _ = wasm_bindgen_futures::JsFuture::from(face).await;
-            step();
+            crate::boot::step_done();
         });
     }
     wasm_bindgen_futures::spawn_local(async move {
         let _ = crate::web::screen::gfx().await;
-        step();
+        crate::boot::step_done();
     });
-    // Never longer than this, should the adapter not answer or a face
-    // crawl in.
-    gloo::timers::callback::Timeout::new(8000, crate::boot::ready).forget();
     // Stage 2 of a room's song list: this device's default for how much
     // of a room's list it downloads ahead (a phone or a browser asked to
     // save data: Likely next), and the songs of rooms left before (a

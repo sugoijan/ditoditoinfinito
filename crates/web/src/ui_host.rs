@@ -953,7 +953,7 @@ pub(crate) fn device_lost(host: &Rc<RefCell<Host>>) {
 
 thread_local! {
     /// The hosts alive: whether a UI screen draws on the canvas
-    /// (`crate::boot::ready_when_settled` waits for its screen).
+    /// (`crate::opening` waits for its screen).
     static HOSTS: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
     /// The input the hints followed when the last host closed (or in the
     /// play since): the next host's UI starts from it ([`hand_over`]).
@@ -1641,7 +1641,7 @@ pub(crate) fn schedule(rc: &Rc<RefCell<Host>>) {
     let field =
         field || h.hook_busy || !h.stills_wanted.is_empty() || crate::chooser_stills::pending();
     // While the shell waits for the first screen, frames poll what is
-    // still coming (`crate::boot::settling`): a still screen under
+    // still coming (`crate::boot::frame`): a still screen under
     // reduced motion asks for none; and one comes for the held
     // entrances once the shell fades (`Ui::reveal`).
     let reveal = h.ui.holding() && crate::boot::revealed();
@@ -2051,10 +2051,7 @@ impl Host {
             crate::preload::start(theme.env(), self.ui.viewport().screen, &gfx, !self.embedded);
         }
         if crate::boot::waiting() {
-            crate::preload::poll();
-            if crate::boot::settling(self.ui.settled()) {
-                crate::boot::ready();
-            }
+            crate::boot::frame(self.ui.settled());
         }
         if crate::boot::revealed() {
             self.ui.reveal();

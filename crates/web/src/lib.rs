@@ -62,6 +62,11 @@ mod noteskin_cache;
 mod noteskins;
 #[cfg(target_arch = "wasm32")]
 mod online;
+// The web's opening under the page's loader is pure and natively
+// tested (`opening`); `boot` is its glue to the page.
+// (Natively only its tests use it.)
+#[cfg_attr(not(target_arch = "wasm32"), allow(dead_code))]
+mod opening;
 #[cfg(target_arch = "wasm32")]
 mod perf;
 #[cfg(target_arch = "wasm32")]

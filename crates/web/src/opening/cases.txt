@@ -1,0 +1,2214 @@
+== order manifest,index,skin,textures,settled
+20.0 bar 0.111111
+30.0 bar 0.222222
+40.0 bar 0.333333
+40.0 arm 8000
+50.0 skin waited
+150.0 bar 0.351682
+250.0 bar 0.391304
+350.0 bar 0.762319
+350.0 remember 0 0
+450.0 bar 0.971014
+550.0 bar 1.000000
+550.0 ready settled plan 0 500
+790.0 revealed
+== order manifest,index,skin,settled,textures
+20.0 bar 0.111111
+30.0 bar 0.222222
+40.0 bar 0.333333
+40.0 arm 8000
+50.0 skin waited
+150.0 bar 0.351682
+250.0 bar 0.391304
+350.0 bar 0.762319
+350.0 remember 0 0
+450.0 bar 0.791304
+550.0 bar 1.000000
+550.0 ready settled plan 0 500
+790.0 revealed
+== order manifest,index,textures,skin,settled
+20.0 bar 0.111111
+30.0 bar 0.222222
+40.0 bar 0.333333
+40.0 arm 8000
+50.0 skin waited
+150.0 bar 0.351682
+250.0 bar 0.391304
+350.0 bar 0.600000
+450.0 bar 0.971014
+450.0 remember 0 0
+550.0 bar 1.000000
+550.0 ready settled plan 0 500
+790.0 revealed
+== order manifest,index,textures,settled,skin
+20.0 bar 0.111111
+30.0 bar 0.222222
+40.0 bar 0.333333
+40.0 arm 8000
+50.0 skin waited
+150.0 bar 0.351682
+250.0 bar 0.391304
+350.0 bar 0.600000
+450.0 bar 0.628986
+550.0 bar 1.000000
+550.0 remember 0 0
+550.0 ready settled plan 0 500
+790.0 revealed
+== order manifest,index,settled,skin,textures
+20.0 bar 0.111111
+30.0 bar 0.222222
+40.0 bar 0.333333
+40.0 arm 8000
+50.0 skin waited
+150.0 bar 0.351682
+250.0 bar 0.391304
+350.0 bar 0.420290
+450.0 bar 0.791304
+450.0 remember 0 0
+550.0 bar 1.000000
+550.0 ready settled plan 0 500
+790.0 revealed
+== order manifest,index,settled,textures,skin
+20.0 bar 0.111111
+30.0 bar 0.222222
+40.0 bar 0.333333
+40.0 arm 8000
+50.0 skin waited
+150.0 bar 0.351682
+250.0 bar 0.391304
+350.0 bar 0.420290
+450.0 bar 0.628986
+550.0 bar 1.000000
+550.0 remember 0 0
+550.0 ready settled plan 0 500
+790.0 revealed
+== order manifest,skin,index,textures,settled
+20.0 bar 0.111111
+30.0 bar 0.222222
+40.0 bar 0.333333
+40.0 arm 8000
+50.0 skin waited
+150.0 bar 0.351682
+250.0 bar 0.831193
+250.0 remember 0 0
+350.0 bar 0.849541
+450.0 bar 0.981651
+550.0 bar 1.000000
+550.0 ready settled plan 0 500
+790.0 revealed
+== order manifest,skin,index,settled,textures
+20.0 bar 0.111111
+30.0 bar 0.222222
+40.0 bar 0.333333
+40.0 arm 8000
+50.0 skin waited
+150.0 bar 0.351682
+250.0 bar 0.831193
+250.0 remember 0 0
+350.0 bar 0.849541
+450.0 bar 0.867890
+550.0 bar 1.000000
+550.0 ready settled plan 0 500
+790.0 revealed
+== order manifest,skin,textures,index,settled
+20.0 bar 0.111111
+30.0 bar 0.222222
+40.0 bar 0.333333
+40.0 arm 8000
+50.0 skin waited
+150.0 bar 0.351682
+250.0 bar 0.831193
+250.0 remember 0 0
+350.0 bar 0.963303
+450.0 bar 0.981651
+550.0 bar 1.000000
+550.0 ready settled plan 0 500
+790.0 revealed
+== order manifest,skin,textures,settled,index
+20.0 bar 0.111111
+30.0 bar 0.222222
+40.0 bar 0.333333
+40.0 arm 8000
+50.0 skin waited
+150.0 bar 0.351682
+250.0 bar 0.831193
+250.0 remember 0 0
+350.0 bar 0.963303
+450.0 bar 0.981651
+550.0 bar 1.000000
+550.0 ready settled plan 0 500
+790.0 revealed
+== order manifest,skin,settled,index,textures
+20.0 bar 0.111111
+30.0 bar 0.222222
+40.0 bar 0.333333
+40.0 arm 8000
+50.0 skin waited
+150.0 bar 0.351682
+250.0 bar 0.831193
+250.0 remember 0 0
+350.0 bar 0.849541
+450.0 bar 0.867890
+550.0 bar 1.000000
+550.0 ready settled plan 0 500
+790.0 revealed
+== order manifest,skin,settled,textures,index
+20.0 bar 0.111111
+30.0 bar 0.222222
+40.0 bar 0.333333
+40.0 arm 8000
+50.0 skin waited
+150.0 bar 0.351682
+250.0 bar 0.831193
+250.0 remember 0 0
+350.0 bar 0.849541
+450.0 bar 0.981651
+550.0 bar 1.000000
+550.0 ready settled plan 0 500
+790.0 revealed
+== order manifest,textures,index,skin,settled
+20.0 bar 0.111111
+30.0 bar 0.222222
+40.0 bar 0.333333
+40.0 arm 8000
+50.0 skin waited
+150.0 bar 0.351682
+250.0 bar 0.483792
+350.0 bar 0.600000
+450.0 bar 0.971014
+450.0 remember 0 0
+550.0 bar 1.000000
+550.0 ready settled plan 0 500
+790.0 revealed
+== order manifest,textures,index,settled,skin
+20.0 bar 0.111111
+30.0 bar 0.222222
+40.0 bar 0.333333
+40.0 arm 8000
+50.0 skin waited
+150.0 bar 0.351682
+250.0 bar 0.483792
+350.0 bar 0.600000
+450.0 bar 0.628986
+550.0 bar 1.000000
+550.0 remember 0 0
+550.0 ready settled plan 0 500
+790.0 revealed
+== order manifest,textures,skin,index,settled
+20.0 bar 0.111111
+30.0 bar 0.222222
+40.0 bar 0.333333
+40.0 arm 8000
+50.0 skin waited
+150.0 bar 0.351682
+250.0 bar 0.483792
+350.0 bar 0.963303
+350.0 remember 0 0
+450.0 bar 0.981651
+550.0 bar 1.000000
+550.0 ready settled plan 0 500
+790.0 revealed
+== order manifest,textures,skin,settled,index
+20.0 bar 0.111111
+30.0 bar 0.222222
+40.0 bar 0.333333
+40.0 arm 8000
+50.0 skin waited
+150.0 bar 0.351682
+250.0 bar 0.483792
+350.0 bar 0.963303
+350.0 remember 0 0
+450.0 bar 0.981651
+550.0 bar 1.000000
+550.0 ready settled plan 0 500
+790.0 revealed
+== order manifest,textures,settled,index,skin
+20.0 bar 0.111111
+30.0 bar 0.222222
+40.0 bar 0.333333
+40.0 arm 8000
+50.0 skin waited
+150.0 bar 0.351682
+250.0 bar 0.483792
+350.0 bar 0.502141
+450.0 bar 0.628986
+550.0 bar 1.000000
+550.0 remember 0 0
+550.0 ready settled plan 0 500
+790.0 revealed
+== order manifest,textures,settled,skin,index
+20.0 bar 0.111111
+30.0 bar 0.222222
+40.0 bar 0.333333
+40.0 arm 8000
+50.0 skin waited
+150.0 bar 0.351682
+250.0 bar 0.483792
+350.0 bar 0.502141
+450.0 bar 0.981651
+450.0 remember 0 0
+550.0 bar 1.000000
+550.0 ready settled plan 0 500
+790.0 revealed
+== order manifest,settled,index,skin,textures
+20.0 bar 0.111111
+30.0 bar 0.222222
+40.0 bar 0.333333
+40.0 arm 8000
+50.0 skin waited
+150.0 bar 0.351682
+250.0 bar 0.370031
+350.0 bar 0.420290
+450.0 bar 0.791304
+450.0 remember 0 0
+550.0 bar 1.000000
+550.0 ready settled plan 0 500
+790.0 revealed
+== order manifest,settled,index,textures,skin
+20.0 bar 0.111111
+30.0 bar 0.222222
+40.0 bar 0.333333
+40.0 arm 8000
+50.0 skin waited
+150.0 bar 0.351682
+250.0 bar 0.370031
+350.0 bar 0.420290
+450.0 bar 0.628986
+550.0 bar 1.000000
+550.0 remember 0 0
+550.0 ready settled plan 0 500
+790.0 revealed
+== order manifest,settled,skin,index,textures
+20.0 bar 0.111111
+30.0 bar 0.222222
+40.0 bar 0.333333
+40.0 arm 8000
+50.0 skin waited
+150.0 bar 0.351682
+250.0 bar 0.370031
+350.0 bar 0.849541
+350.0 remember 0 0
+450.0 bar 0.867890
+550.0 bar 1.000000
+550.0 ready settled plan 0 500
+790.0 revealed
+== order manifest,settled,skin,textures,index
+20.0 bar 0.111111
+30.0 bar 0.222222
+40.0 bar 0.333333
+40.0 arm 8000
+50.0 skin waited
+150.0 bar 0.351682
+250.0 bar 0.370031
+350.0 bar 0.849541
+350.0 remember 0 0
+450.0 bar 0.981651
+550.0 bar 1.000000
+550.0 ready settled plan 0 500
+790.0 revealed
+== order manifest,settled,textures,index,skin
+20.0 bar 0.111111
+30.0 bar 0.222222
+40.0 bar 0.333333
+40.0 arm 8000
+50.0 skin waited
+150.0 bar 0.351682
+250.0 bar 0.370031
+350.0 bar 0.502141
+450.0 bar 0.628986
+550.0 bar 1.000000
+550.0 remember 0 0
+550.0 ready settled plan 0 500
+790.0 revealed
+== order manifest,settled,textures,skin,index
+20.0 bar 0.111111
+30.0 bar 0.222222
+40.0 bar 0.333333
+40.0 arm 8000
+50.0 skin waited
+150.0 bar 0.351682
+250.0 bar 0.370031
+350.0 bar 0.502141
+450.0 bar 0.981651
+450.0 remember 0 0
+550.0 bar 1.000000
+550.0 ready settled plan 0 500
+790.0 revealed
+== order index,manifest,skin,textures,settled
+20.0 bar 0.111111
+30.0 bar 0.222222
+40.0 bar 0.333333
+40.0 arm 8000
+50.0 skin waited
+150.0 bar 0.362319
+250.0 bar 0.391304
+350.0 bar 0.762319
+350.0 remember 0 0
+450.0 bar 0.971014
+550.0 bar 1.000000
+550.0 ready settled plan 0 500
+790.0 revealed
+== order index,manifest,skin,settled,textures
+20.0 bar 0.111111
+30.0 bar 0.222222
+40.0 bar 0.333333
+40.0 arm 8000
+50.0 skin waited
+150.0 bar 0.362319
+250.0 bar 0.391304
+350.0 bar 0.762319
+350.0 remember 0 0
+450.0 bar 0.791304
+550.0 bar 1.000000
+550.0 ready settled plan 0 500
+790.0 revealed
+== order index,manifest,textures,skin,settled
+20.0 bar 0.111111
+30.0 bar 0.222222
+40.0 bar 0.333333
+40.0 arm 8000
+50.0 skin waited
+150.0 bar 0.362319
+250.0 bar 0.391304
+350.0 bar 0.600000
+450.0 bar 0.971014
+450.0 remember 0 0
+550.0 bar 1.000000
+550.0 ready settled plan 0 500
+790.0 revealed
+== order index,manifest,textures,settled,skin
+20.0 bar 0.111111
+30.0 bar 0.222222
+40.0 bar 0.333333
+40.0 arm 8000
+50.0 skin waited
+150.0 bar 0.362319
+250.0 bar 0.391304
+350.0 bar 0.600000
+450.0 bar 0.628986
+550.0 bar 1.000000
+550.0 remember 0 0
+550.0 ready settled plan 0 500
+790.0 revealed
+== order index,manifest,settled,skin,textures
+20.0 bar 0.111111
+30.0 bar 0.222222
+40.0 bar 0.333333
+40.0 arm 8000
+50.0 skin waited
+150.0 bar 0.362319
+250.0 bar 0.391304
+350.0 bar 0.420290
+450.0 bar 0.791304
+450.0 remember 0 0
+550.0 bar 1.000000
+550.0 ready settled plan 0 500
+790.0 revealed
+== order index,manifest,settled,textures,skin
+20.0 bar 0.111111
+30.0 bar 0.222222
+40.0 bar 0.333333
+40.0 arm 8000
+50.0 skin waited
+150.0 bar 0.362319
+250.0 bar 0.391304
+350.0 bar 0.420290
+450.0 bar 0.628986
+550.0 bar 1.000000
+550.0 remember 0 0
+550.0 ready settled plan 0 500
+790.0 revealed
+== order index,skin,manifest,textures,settled
+20.0 bar 0.111111
+30.0 bar 0.222222
+40.0 bar 0.333333
+40.0 arm 8000
+50.0 skin waited
+150.0 bar 0.362319
+250.0 bar 0.733333
+250.0 remember 0 0
+350.0 bar 0.762319
+450.0 bar 0.971014
+550.0 bar 1.000000
+550.0 ready settled plan 0 500
+790.0 revealed
+== order index,skin,manifest,settled,textures
+20.0 bar 0.111111
+30.0 bar 0.222222
+40.0 bar 0.333333
+40.0 arm 8000
+50.0 skin waited
+150.0 bar 0.362319
+250.0 bar 0.733333
+250.0 remember 0 0
+350.0 bar 0.762319
+450.0 bar 0.791304
+550.0 bar 1.000000
+550.0 ready settled plan 0 500
+790.0 revealed
+== order index,skin,textures,manifest,settled
+20.0 bar 0.111111
+30.0 bar 0.222222
+40.0 bar 0.333333
+40.0 arm 8000
+50.0 skin waited
+150.0 bar 0.362319
+250.0 bar 0.733333
+250.0 remember 0 0
+350.0 bar 0.942029
+450.0 bar 0.971014
+550.0 bar 1.000000
+550.0 ready settled plan 0 500
+790.0 revealed
+== order index,skin,textures,settled,manifest
+20.0 bar 0.111111
+30.0 bar 0.222222
+40.0 bar 0.333333
+40.0 arm 8000
+50.0 skin waited
+150.0 bar 0.362319
+250.0 bar 0.733333
+250.0 remember 0 0
+350.0 bar 0.942029
+450.0 bar 0.971014
+550.0 bar 1.000000
+550.0 ready settled plan 0 500
+790.0 revealed
+== order index,skin,settled,manifest,textures
+20.0 bar 0.111111
+30.0 bar 0.222222
+40.0 bar 0.333333
+40.0 arm 8000
+50.0 skin waited
+150.0 bar 0.362319
+250.0 bar 0.733333
+250.0 remember 0 0
+350.0 bar 0.762319
+450.0 bar 0.791304
+550.0 bar 1.000000
+550.0 ready settled plan 0 500
+790.0 revealed
+== order index,skin,settled,textures,manifest
+20.0 bar 0.111111
+30.0 bar 0.222222
+40.0 bar 0.333333
+40.0 arm 8000
+50.0 skin waited
+150.0 bar 0.362319
+250.0 bar 0.733333
+250.0 remember 0 0
+350.0 bar 0.762319
+450.0 bar 0.971014
+550.0 bar 1.000000
+550.0 ready settled plan 0 500
+790.0 revealed
+== order index,textures,manifest,skin,settled
+20.0 bar 0.111111
+30.0 bar 0.222222
+40.0 bar 0.333333
+40.0 arm 8000
+50.0 skin waited
+150.0 bar 0.362319
+250.0 bar 0.571014
+350.0 bar 0.600000
+450.0 bar 0.971014
+450.0 remember 0 0
+550.0 bar 1.000000
+550.0 ready settled plan 0 500
+790.0 revealed
+== order index,textures,manifest,settled,skin
+20.0 bar 0.111111
+30.0 bar 0.222222
+40.0 bar 0.333333
+40.0 arm 8000
+50.0 skin waited
+150.0 bar 0.362319
+250.0 bar 0.571014
+350.0 bar 0.600000
+450.0 bar 0.628986
+550.0 bar 1.000000
+550.0 remember 0 0
+550.0 ready settled plan 0 500
+790.0 revealed
+== order index,textures,skin,manifest,settled
+20.0 bar 0.111111
+30.0 bar 0.222222
+40.0 bar 0.333333
+40.0 arm 8000
+50.0 skin waited
+150.0 bar 0.362319
+250.0 bar 0.571014
+350.0 bar 0.942029
+350.0 remember 0 0
+450.0 bar 0.971014
+550.0 bar 1.000000
+550.0 ready settled plan 0 500
+790.0 revealed
+== order index,textures,skin,settled,manifest
+20.0 bar 0.111111
+30.0 bar 0.222222
+40.0 bar 0.333333
+40.0 arm 8000
+50.0 skin waited
+150.0 bar 0.362319
+250.0 bar 0.571014
+350.0 bar 0.942029
+350.0 remember 0 0
+450.0 bar 0.971014
+550.0 bar 1.000000
+550.0 ready settled plan 0 500
+790.0 revealed
+== order index,textures,settled,manifest,skin
+20.0 bar 0.111111
+30.0 bar 0.222222
+40.0 bar 0.333333
+40.0 arm 8000
+50.0 skin waited
+150.0 bar 0.362319
+250.0 bar 0.571014
+350.0 bar 0.600000
+450.0 bar 0.628986
+550.0 bar 1.000000
+550.0 remember 0 0
+550.0 ready settled plan 0 500
+790.0 revealed
+== order index,textures,settled,skin,manifest
+20.0 bar 0.111111
+30.0 bar 0.222222
+40.0 bar 0.333333
+40.0 arm 8000
+50.0 skin waited
+150.0 bar 0.362319
+250.0 bar 0.571014
+350.0 bar 0.600000
+450.0 bar 0.971014
+450.0 remember 0 0
+550.0 bar 1.000000
+550.0 ready settled plan 0 500
+790.0 revealed
+== order index,settled,manifest,skin,textures
+20.0 bar 0.111111
+30.0 bar 0.222222
+40.0 bar 0.333333
+40.0 arm 8000
+50.0 skin waited
+150.0 bar 0.362319
+250.0 bar 0.391304
+350.0 bar 0.420290
+450.0 bar 0.791304
+450.0 remember 0 0
+550.0 bar 1.000000
+550.0 ready settled plan 0 500
+790.0 revealed
+== order index,settled,manifest,textures,skin
+20.0 bar 0.111111
+30.0 bar 0.222222
+40.0 bar 0.333333
+40.0 arm 8000
+50.0 skin waited
+150.0 bar 0.362319
+250.0 bar 0.391304
+350.0 bar 0.420290
+450.0 bar 0.628986
+550.0 bar 1.000000
+550.0 remember 0 0
+550.0 ready settled plan 0 500
+790.0 revealed
+== order index,settled,skin,manifest,textures
+20.0 bar 0.111111
+30.0 bar 0.222222
+40.0 bar 0.333333
+40.0 arm 8000
+50.0 skin waited
+150.0 bar 0.362319
+250.0 bar 0.391304
+350.0 bar 0.762319
+350.0 remember 0 0
+450.0 bar 0.791304
+550.0 bar 1.000000
+550.0 ready settled plan 0 500
+790.0 revealed
+== order index,settled,skin,textures,manifest
+20.0 bar 0.111111
+30.0 bar 0.222222
+40.0 bar 0.333333
+40.0 arm 8000
+50.0 skin waited
+150.0 bar 0.362319
+250.0 bar 0.391304
+350.0 bar 0.762319
+350.0 remember 0 0
+450.0 bar 0.971014
+550.0 bar 1.000000
+550.0 ready settled plan 0 500
+790.0 revealed
+== order index,settled,textures,manifest,skin
+20.0 bar 0.111111
+30.0 bar 0.222222
+40.0 bar 0.333333
+40.0 arm 8000
+50.0 skin waited
+150.0 bar 0.362319
+250.0 bar 0.391304
+350.0 bar 0.600000
+450.0 bar 0.628986
+550.0 bar 1.000000
+550.0 remember 0 0
+550.0 ready settled plan 0 500
+790.0 revealed
+== order index,settled,textures,skin,manifest
+20.0 bar 0.111111
+30.0 bar 0.222222
+40.0 bar 0.333333
+40.0 arm 8000
+50.0 skin waited
+150.0 bar 0.362319
+250.0 bar 0.391304
+350.0 bar 0.600000
+450.0 bar 0.971014
+450.0 remember 0 0
+550.0 bar 1.000000
+550.0 ready settled plan 0 500
+790.0 revealed
+== order skin,manifest,index,textures,settled
+20.0 bar 0.111111
+30.0 bar 0.222222
+40.0 bar 0.333333
+40.0 arm 8000
+50.0 skin waited
+150.0 bar 0.812844
+150.0 remember 0 0
+250.0 bar 0.831193
+350.0 bar 0.849541
+450.0 bar 0.981651
+550.0 bar 1.000000
+550.0 ready settled plan 0 500
+790.0 revealed
+== order skin,manifest,index,settled,textures
+20.0 bar 0.111111
+30.0 bar 0.222222
+40.0 bar 0.333333
+40.0 arm 8000
+50.0 skin waited
+150.0 bar 0.812844
+150.0 remember 0 0
+250.0 bar 0.831193
+350.0 bar 0.849541
+450.0 bar 0.867890
+550.0 bar 1.000000
+550.0 ready settled plan 0 500
+790.0 revealed
+== order skin,manifest,textures,index,settled
+20.0 bar 0.111111
+30.0 bar 0.222222
+40.0 bar 0.333333
+40.0 arm 8000
+50.0 skin waited
+150.0 bar 0.812844
+150.0 remember 0 0
+250.0 bar 0.831193
+350.0 bar 0.963303
+450.0 bar 0.981651
+550.0 bar 1.000000
+550.0 ready settled plan 0 500
+790.0 revealed
+== order skin,manifest,textures,settled,index
+20.0 bar 0.111111
+30.0 bar 0.222222
+40.0 bar 0.333333
+40.0 arm 8000
+50.0 skin waited
+150.0 bar 0.812844
+150.0 remember 0 0
+250.0 bar 0.831193
+350.0 bar 0.963303
+450.0 bar 0.981651
+550.0 bar 1.000000
+550.0 ready settled plan 0 500
+790.0 revealed
+== order skin,manifest,settled,index,textures
+20.0 bar 0.111111
+30.0 bar 0.222222
+40.0 bar 0.333333
+40.0 arm 8000
+50.0 skin waited
+150.0 bar 0.812844
+150.0 remember 0 0
+250.0 bar 0.831193
+350.0 bar 0.849541
+450.0 bar 0.867890
+550.0 bar 1.000000
+550.0 ready settled plan 0 500
+790.0 revealed
+== order skin,manifest,settled,textures,index
+20.0 bar 0.111111
+30.0 bar 0.222222
+40.0 bar 0.333333
+40.0 arm 8000
+50.0 skin waited
+150.0 bar 0.812844
+150.0 remember 0 0
+250.0 bar 0.831193
+350.0 bar 0.849541
+450.0 bar 0.981651
+550.0 bar 1.000000
+550.0 ready settled plan 0 500
+790.0 revealed
+== order skin,index,manifest,textures,settled
+20.0 bar 0.111111
+30.0 bar 0.222222
+40.0 bar 0.333333
+40.0 arm 8000
+50.0 skin waited
+150.0 bar 0.812844
+150.0 remember 0 0
+250.0 bar 0.845283
+450.0 bar 0.981132
+550.0 bar 1.000000
+550.0 ready settled plan 0 500
+790.0 revealed
+== order skin,index,manifest,settled,textures
+20.0 bar 0.111111
+30.0 bar 0.222222
+40.0 bar 0.333333
+40.0 arm 8000
+50.0 skin waited
+150.0 bar 0.812844
+150.0 remember 0 0
+250.0 bar 0.845283
+450.0 bar 0.864151
+550.0 bar 1.000000
+550.0 ready settled plan 0 500
+790.0 revealed
+== order skin,index,textures,manifest,settled
+20.0 bar 0.111111
+30.0 bar 0.222222
+40.0 bar 0.333333
+40.0 arm 8000
+50.0 skin waited
+150.0 bar 0.812844
+150.0 remember 0 0
+250.0 bar 0.845283
+350.0 bar 0.981132
+550.0 bar 1.000000
+550.0 ready settled plan 0 500
+790.0 revealed
+== order skin,index,textures,settled,manifest
+20.0 bar 0.111111
+30.0 bar 0.222222
+40.0 bar 0.333333
+40.0 arm 8000
+50.0 skin waited
+150.0 bar 0.812844
+150.0 remember 0 0
+250.0 bar 0.845283
+350.0 bar 0.981132
+450.0 bar 1.000000
+450.0 ready settled plan 0 400
+690.0 revealed
+== order skin,index,settled,manifest,textures
+20.0 bar 0.111111
+30.0 bar 0.222222
+40.0 bar 0.333333
+40.0 arm 8000
+50.0 skin waited
+150.0 bar 0.812844
+150.0 remember 0 0
+250.0 bar 0.845283
+350.0 bar 0.864151
+550.0 bar 1.000000
+550.0 ready settled plan 0 500
+790.0 revealed
+== order skin,index,settled,textures,manifest
+20.0 bar 0.111111
+30.0 bar 0.222222
+40.0 bar 0.333333
+40.0 arm 8000
+50.0 skin waited
+150.0 bar 0.812844
+150.0 remember 0 0
+250.0 bar 0.845283
+350.0 bar 0.864151
+450.0 bar 1.000000
+450.0 ready settled plan 0 400
+690.0 revealed
+== order skin,textures,manifest,index,settled
+20.0 bar 0.111111
+30.0 bar 0.222222
+40.0 bar 0.333333
+40.0 arm 8000
+50.0 skin waited
+150.0 bar 0.812844
+150.0 remember 0 0
+250.0 bar 0.944954
+350.0 bar 0.963303
+450.0 bar 0.981651
+550.0 bar 1.000000
+550.0 ready settled plan 0 500
+790.0 revealed
+== order skin,textures,manifest,settled,index
+20.0 bar 0.111111
+30.0 bar 0.222222
+40.0 bar 0.333333
+40.0 arm 8000
+50.0 skin waited
+150.0 bar 0.812844
+150.0 remember 0 0
+250.0 bar 0.944954
+350.0 bar 0.963303
+450.0 bar 0.981651
+550.0 bar 1.000000
+550.0 ready settled plan 0 500
+790.0 revealed
+== order skin,textures,index,manifest,settled
+20.0 bar 0.111111
+30.0 bar 0.222222
+40.0 bar 0.333333
+40.0 arm 8000
+50.0 skin waited
+150.0 bar 0.812844
+150.0 remember 0 0
+250.0 bar 0.944954
+350.0 bar 0.981132
+550.0 bar 1.000000
+550.0 ready settled plan 0 500
+790.0 revealed
+== order skin,textures,index,settled,manifest
+20.0 bar 0.111111
+30.0 bar 0.222222
+40.0 bar 0.333333
+40.0 arm 8000
+50.0 skin waited
+150.0 bar 0.812844
+150.0 remember 0 0
+250.0 bar 0.944954
+350.0 bar 0.981132
+450.0 bar 1.000000
+450.0 ready settled plan 0 400
+690.0 revealed
+== order skin,textures,settled,manifest,index
+20.0 bar 0.111111
+30.0 bar 0.222222
+40.0 bar 0.333333
+40.0 arm 8000
+50.0 skin waited
+150.0 bar 0.812844
+150.0 remember 0 0
+250.0 bar 0.944954
+350.0 bar 0.963303
+450.0 bar 0.981651
+550.0 bar 1.000000
+550.0 ready settled plan 0 500
+790.0 revealed
+== order skin,textures,settled,index,manifest
+20.0 bar 0.111111
+30.0 bar 0.222222
+40.0 bar 0.333333
+40.0 arm 8000
+50.0 skin waited
+150.0 bar 0.812844
+150.0 remember 0 0
+250.0 bar 0.944954
+350.0 bar 0.963303
+450.0 bar 1.000000
+450.0 ready settled plan 0 400
+690.0 revealed
+== order skin,settled,manifest,index,textures
+20.0 bar 0.111111
+30.0 bar 0.222222
+40.0 bar 0.333333
+40.0 arm 8000
+50.0 skin waited
+150.0 bar 0.812844
+150.0 remember 0 0
+250.0 bar 0.831193
+350.0 bar 0.849541
+450.0 bar 0.867890
+550.0 bar 1.000000
+550.0 ready settled plan 0 500
+790.0 revealed
+== order skin,settled,manifest,textures,index
+20.0 bar 0.111111
+30.0 bar 0.222222
+40.0 bar 0.333333
+40.0 arm 8000
+50.0 skin waited
+150.0 bar 0.812844
+150.0 remember 0 0
+250.0 bar 0.831193
+350.0 bar 0.849541
+450.0 bar 0.981651
+550.0 bar 1.000000
+550.0 ready settled plan 0 500
+790.0 revealed
+== order skin,settled,index,manifest,textures
+20.0 bar 0.111111
+30.0 bar 0.222222
+40.0 bar 0.333333
+40.0 arm 8000
+50.0 skin waited
+150.0 bar 0.812844
+150.0 remember 0 0
+250.0 bar 0.831193
+350.0 bar 0.864151
+550.0 bar 1.000000
+550.0 ready settled plan 0 500
+790.0 revealed
+== order skin,settled,index,textures,manifest
+20.0 bar 0.111111
+30.0 bar 0.222222
+40.0 bar 0.333333
+40.0 arm 8000
+50.0 skin waited
+150.0 bar 0.812844
+150.0 remember 0 0
+250.0 bar 0.831193
+350.0 bar 0.864151
+450.0 bar 1.000000
+450.0 ready settled plan 0 400
+690.0 revealed
+== order skin,settled,textures,manifest,index
+20.0 bar 0.111111
+30.0 bar 0.222222
+40.0 bar 0.333333
+40.0 arm 8000
+50.0 skin waited
+150.0 bar 0.812844
+150.0 remember 0 0
+250.0 bar 0.831193
+350.0 bar 0.963303
+450.0 bar 0.981651
+550.0 bar 1.000000
+550.0 ready settled plan 0 500
+790.0 revealed
+== order skin,settled,textures,index,manifest
+20.0 bar 0.111111
+30.0 bar 0.222222
+40.0 bar 0.333333
+40.0 arm 8000
+50.0 skin waited
+150.0 bar 0.812844
+150.0 remember 0 0
+250.0 bar 0.831193
+350.0 bar 0.963303
+450.0 bar 1.000000
+450.0 ready settled plan 0 400
+690.0 revealed
+== order textures,manifest,index,skin,settled
+20.0 bar 0.111111
+30.0 bar 0.222222
+40.0 bar 0.333333
+40.0 arm 8000
+50.0 skin waited
+150.0 bar 0.465443
+250.0 bar 0.483792
+350.0 bar 0.600000
+450.0 bar 0.971014
+450.0 remember 0 0
+550.0 bar 1.000000
+550.0 ready settled plan 0 500
+790.0 revealed
+== order textures,manifest,index,settled,skin
+20.0 bar 0.111111
+30.0 bar 0.222222
+40.0 bar 0.333333
+40.0 arm 8000
+50.0 skin waited
+150.0 bar 0.465443
+250.0 bar 0.483792
+350.0 bar 0.600000
+450.0 bar 0.628986
+550.0 bar 1.000000
+550.0 remember 0 0
+550.0 ready settled plan 0 500
+790.0 revealed
+== order textures,manifest,skin,index,settled
+20.0 bar 0.111111
+30.0 bar 0.222222
+40.0 bar 0.333333
+40.0 arm 8000
+50.0 skin waited
+150.0 bar 0.465443
+250.0 bar 0.483792
+350.0 bar 0.963303
+350.0 remember 0 0
+450.0 bar 0.981651
+550.0 bar 1.000000
+550.0 ready settled plan 0 500
+790.0 revealed
+== order textures,manifest,skin,settled,index
+20.0 bar 0.111111
+30.0 bar 0.222222
+40.0 bar 0.333333
+40.0 arm 8000
+50.0 skin waited
+150.0 bar 0.465443
+250.0 bar 0.483792
+350.0 bar 0.963303
+350.0 remember 0 0
+450.0 bar 0.981651
+550.0 bar 1.000000
+550.0 ready settled plan 0 500
+790.0 revealed
+== order textures,manifest,settled,index,skin
+20.0 bar 0.111111
+30.0 bar 0.222222
+40.0 bar 0.333333
+40.0 arm 8000
+50.0 skin waited
+150.0 bar 0.465443
+250.0 bar 0.483792
+350.0 bar 0.502141
+450.0 bar 0.628986
+550.0 bar 1.000000
+550.0 remember 0 0
+550.0 ready settled plan 0 500
+790.0 revealed
+== order textures,manifest,settled,skin,index
+20.0 bar 0.111111
+30.0 bar 0.222222
+40.0 bar 0.333333
+40.0 arm 8000
+50.0 skin waited
+150.0 bar 0.465443
+250.0 bar 0.483792
+350.0 bar 0.502141
+450.0 bar 0.981651
+450.0 remember 0 0
+550.0 bar 1.000000
+550.0 ready settled plan 0 500
+790.0 revealed
+== order textures,index,manifest,skin,settled
+20.0 bar 0.111111
+30.0 bar 0.222222
+40.0 bar 0.333333
+40.0 arm 8000
+50.0 skin waited
+150.0 bar 0.465443
+250.0 bar 0.571014
+350.0 bar 0.600000
+450.0 bar 0.971014
+450.0 remember 0 0
+550.0 bar 1.000000
+550.0 ready settled plan 0 500
+790.0 revealed
+== order textures,index,manifest,settled,skin
+20.0 bar 0.111111
+30.0 bar 0.222222
+40.0 bar 0.333333
+40.0 arm 8000
+50.0 skin waited
+150.0 bar 0.465443
+250.0 bar 0.571014
+350.0 bar 0.600000
+450.0 bar 0.628986
+550.0 bar 1.000000
+550.0 remember 0 0
+550.0 ready settled plan 0 500
+790.0 revealed
+== order textures,index,skin,manifest,settled
+20.0 bar 0.111111
+30.0 bar 0.222222
+40.0 bar 0.333333
+40.0 arm 8000
+50.0 skin waited
+150.0 bar 0.465443
+250.0 bar 0.571014
+350.0 bar 0.942029
+350.0 remember 0 0
+450.0 bar 0.971014
+550.0 bar 1.000000
+550.0 ready settled plan 0 500
+790.0 revealed
+== order textures,index,skin,settled,manifest
+20.0 bar 0.111111
+30.0 bar 0.222222
+40.0 bar 0.333333
+40.0 arm 8000
+50.0 skin waited
+150.0 bar 0.465443
+250.0 bar 0.571014
+350.0 bar 0.942029
+350.0 remember 0 0
+450.0 bar 0.971014
+550.0 bar 1.000000
+550.0 ready settled plan 0 500
+790.0 revealed
+== order textures,index,settled,manifest,skin
+20.0 bar 0.111111
+30.0 bar 0.222222
+40.0 bar 0.333333
+40.0 arm 8000
+50.0 skin waited
+150.0 bar 0.465443
+250.0 bar 0.571014
+350.0 bar 0.600000
+450.0 bar 0.628986
+550.0 bar 1.000000
+550.0 remember 0 0
+550.0 ready settled plan 0 500
+790.0 revealed
+== order textures,index,settled,skin,manifest
+20.0 bar 0.111111
+30.0 bar 0.222222
+40.0 bar 0.333333
+40.0 arm 8000
+50.0 skin waited
+150.0 bar 0.465443
+250.0 bar 0.571014
+350.0 bar 0.600000
+450.0 bar 0.971014
+450.0 remember 0 0
+550.0 bar 1.000000
+550.0 ready settled plan 0 500
+790.0 revealed
+== order textures,skin,manifest,index,settled
+20.0 bar 0.111111
+30.0 bar 0.222222
+40.0 bar 0.333333
+40.0 arm 8000
+50.0 skin waited
+150.0 bar 0.465443
+250.0 bar 0.944954
+250.0 remember 0 0
+350.0 bar 0.963303
+450.0 bar 0.981651
+550.0 bar 1.000000
+550.0 ready settled plan 0 500
+790.0 revealed
+== order textures,skin,manifest,settled,index
+20.0 bar 0.111111
+30.0 bar 0.222222
+40.0 bar 0.333333
+40.0 arm 8000
+50.0 skin waited
+150.0 bar 0.465443
+250.0 bar 0.944954
+250.0 remember 0 0
+350.0 bar 0.963303
+450.0 bar 0.981651
+550.0 bar 1.000000
+550.0 ready settled plan 0 500
+790.0 revealed
+== order textures,skin,index,manifest,settled
+20.0 bar 0.111111
+30.0 bar 0.222222
+40.0 bar 0.333333
+40.0 arm 8000
+50.0 skin waited
+150.0 bar 0.465443
+250.0 bar 0.944954
+250.0 remember 0 0
+350.0 bar 0.981132
+550.0 bar 1.000000
+550.0 ready settled plan 0 500
+790.0 revealed
+== order textures,skin,index,settled,manifest
+20.0 bar 0.111111
+30.0 bar 0.222222
+40.0 bar 0.333333
+40.0 arm 8000
+50.0 skin waited
+150.0 bar 0.465443
+250.0 bar 0.944954
+250.0 remember 0 0
+350.0 bar 0.981132
+450.0 bar 1.000000
+450.0 ready settled plan 0 400
+690.0 revealed
+== order textures,skin,settled,manifest,index
+20.0 bar 0.111111
+30.0 bar 0.222222
+40.0 bar 0.333333
+40.0 arm 8000
+50.0 skin waited
+150.0 bar 0.465443
+250.0 bar 0.944954
+250.0 remember 0 0
+350.0 bar 0.963303
+450.0 bar 0.981651
+550.0 bar 1.000000
+550.0 ready settled plan 0 500
+790.0 revealed
+== order textures,skin,settled,index,manifest
+20.0 bar 0.111111
+30.0 bar 0.222222
+40.0 bar 0.333333
+40.0 arm 8000
+50.0 skin waited
+150.0 bar 0.465443
+250.0 bar 0.944954
+250.0 remember 0 0
+350.0 bar 0.963303
+450.0 bar 1.000000
+450.0 ready settled plan 0 400
+690.0 revealed
+== order textures,settled,manifest,index,skin
+20.0 bar 0.111111
+30.0 bar 0.222222
+40.0 bar 0.333333
+40.0 arm 8000
+50.0 skin waited
+150.0 bar 0.465443
+250.0 bar 0.483792
+350.0 bar 0.502141
+450.0 bar 0.628986
+550.0 bar 1.000000
+550.0 remember 0 0
+550.0 ready settled plan 0 500
+790.0 revealed
+== order textures,settled,manifest,skin,index
+20.0 bar 0.111111
+30.0 bar 0.222222
+40.0 bar 0.333333
+40.0 arm 8000
+50.0 skin waited
+150.0 bar 0.465443
+250.0 bar 0.483792
+350.0 bar 0.502141
+450.0 bar 0.981651
+450.0 remember 0 0
+550.0 bar 1.000000
+550.0 ready settled plan 0 500
+790.0 revealed
+== order textures,settled,index,manifest,skin
+20.0 bar 0.111111
+30.0 bar 0.222222
+40.0 bar 0.333333
+40.0 arm 8000
+50.0 skin waited
+150.0 bar 0.465443
+250.0 bar 0.483792
+350.0 bar 0.600000
+450.0 bar 0.628986
+550.0 bar 1.000000
+550.0 remember 0 0
+550.0 ready settled plan 0 500
+790.0 revealed
+== order textures,settled,index,skin,manifest
+20.0 bar 0.111111
+30.0 bar 0.222222
+40.0 bar 0.333333
+40.0 arm 8000
+50.0 skin waited
+150.0 bar 0.465443
+250.0 bar 0.483792
+350.0 bar 0.600000
+450.0 bar 0.971014
+450.0 remember 0 0
+550.0 bar 1.000000
+550.0 ready settled plan 0 500
+790.0 revealed
+== order textures,settled,skin,manifest,index
+20.0 bar 0.111111
+30.0 bar 0.222222
+40.0 bar 0.333333
+40.0 arm 8000
+50.0 skin waited
+150.0 bar 0.465443
+250.0 bar 0.483792
+350.0 bar 0.963303
+350.0 remember 0 0
+450.0 bar 0.981651
+550.0 bar 1.000000
+550.0 ready settled plan 0 500
+790.0 revealed
+== order textures,settled,skin,index,manifest
+20.0 bar 0.111111
+30.0 bar 0.222222
+40.0 bar 0.333333
+40.0 arm 8000
+50.0 skin waited
+150.0 bar 0.465443
+250.0 bar 0.483792
+350.0 bar 0.963303
+350.0 remember 0 0
+450.0 bar 1.000000
+450.0 ready settled plan 0 400
+690.0 revealed
+== order settled,manifest,index,skin,textures
+20.0 bar 0.111111
+30.0 bar 0.222222
+40.0 bar 0.333333
+40.0 arm 8000
+50.0 skin waited
+150.0 bar 0.351682
+250.0 bar 0.370031
+350.0 bar 0.420290
+450.0 bar 0.791304
+450.0 remember 0 0
+550.0 bar 1.000000
+550.0 ready settled plan 0 500
+790.0 revealed
+== order settled,manifest,index,textures,skin
+20.0 bar 0.111111
+30.0 bar 0.222222
+40.0 bar 0.333333
+40.0 arm 8000
+50.0 skin waited
+150.0 bar 0.351682
+250.0 bar 0.370031
+350.0 bar 0.420290
+450.0 bar 0.628986
+550.0 bar 1.000000
+550.0 remember 0 0
+550.0 ready settled plan 0 500
+790.0 revealed
+== order settled,manifest,skin,index,textures
+20.0 bar 0.111111
+30.0 bar 0.222222
+40.0 bar 0.333333
+40.0 arm 8000
+50.0 skin waited
+150.0 bar 0.351682
+250.0 bar 0.370031
+350.0 bar 0.849541
+350.0 remember 0 0
+450.0 bar 0.867890
+550.0 bar 1.000000
+550.0 ready settled plan 0 500
+790.0 revealed
+== order settled,manifest,skin,textures,index
+20.0 bar 0.111111
+30.0 bar 0.222222
+40.0 bar 0.333333
+40.0 arm 8000
+50.0 skin waited
+150.0 bar 0.351682
+250.0 bar 0.370031
+350.0 bar 0.849541
+350.0 remember 0 0
+450.0 bar 0.981651
+550.0 bar 1.000000
+550.0 ready settled plan 0 500
+790.0 revealed
+== order settled,manifest,textures,index,skin
+20.0 bar 0.111111
+30.0 bar 0.222222
+40.0 bar 0.333333
+40.0 arm 8000
+50.0 skin waited
+150.0 bar 0.351682
+250.0 bar 0.370031
+350.0 bar 0.502141
+450.0 bar 0.628986
+550.0 bar 1.000000
+550.0 remember 0 0
+550.0 ready settled plan 0 500
+790.0 revealed
+== order settled,manifest,textures,skin,index
+20.0 bar 0.111111
+30.0 bar 0.222222
+40.0 bar 0.333333
+40.0 arm 8000
+50.0 skin waited
+150.0 bar 0.351682
+250.0 bar 0.370031
+350.0 bar 0.502141
+450.0 bar 0.981651
+450.0 remember 0 0
+550.0 bar 1.000000
+550.0 ready settled plan 0 500
+790.0 revealed
+== order settled,index,manifest,skin,textures
+20.0 bar 0.111111
+30.0 bar 0.222222
+40.0 bar 0.333333
+40.0 arm 8000
+50.0 skin waited
+150.0 bar 0.351682
+250.0 bar 0.391304
+350.0 bar 0.420290
+450.0 bar 0.791304
+450.0 remember 0 0
+550.0 bar 1.000000
+550.0 ready settled plan 0 500
+790.0 revealed
+== order settled,index,manifest,textures,skin
+20.0 bar 0.111111
+30.0 bar 0.222222
+40.0 bar 0.333333
+40.0 arm 8000
+50.0 skin waited
+150.0 bar 0.351682
+250.0 bar 0.391304
+350.0 bar 0.420290
+450.0 bar 0.628986
+550.0 bar 1.000000
+550.0 remember 0 0
+550.0 ready settled plan 0 500
+790.0 revealed
+== order settled,index,skin,manifest,textures
+20.0 bar 0.111111
+30.0 bar 0.222222
+40.0 bar 0.333333
+40.0 arm 8000
+50.0 skin waited
+150.0 bar 0.351682
+250.0 bar 0.391304
+350.0 bar 0.762319
+350.0 remember 0 0
+450.0 bar 0.791304
+550.0 bar 1.000000
+550.0 ready settled plan 0 500
+790.0 revealed
+== order settled,index,skin,textures,manifest
+20.0 bar 0.111111
+30.0 bar 0.222222
+40.0 bar 0.333333
+40.0 arm 8000
+50.0 skin waited
+150.0 bar 0.351682
+250.0 bar 0.391304
+350.0 bar 0.762319
+350.0 remember 0 0
+450.0 bar 0.971014
+550.0 bar 1.000000
+550.0 ready settled plan 0 500
+790.0 revealed
+== order settled,index,textures,manifest,skin
+20.0 bar 0.111111
+30.0 bar 0.222222
+40.0 bar 0.333333
+40.0 arm 8000
+50.0 skin waited
+150.0 bar 0.351682
+250.0 bar 0.391304
+350.0 bar 0.600000
+450.0 bar 0.628986
+550.0 bar 1.000000
+550.0 remember 0 0
+550.0 ready settled plan 0 500
+790.0 revealed
+== order settled,index,textures,skin,manifest
+20.0 bar 0.111111
+30.0 bar 0.222222
+40.0 bar 0.333333
+40.0 arm 8000
+50.0 skin waited
+150.0 bar 0.351682
+250.0 bar 0.391304
+350.0 bar 0.600000
+450.0 bar 0.971014
+450.0 remember 0 0
+550.0 bar 1.000000
+550.0 ready settled plan 0 500
+790.0 revealed
+== order settled,skin,manifest,index,textures
+20.0 bar 0.111111
+30.0 bar 0.222222
+40.0 bar 0.333333
+40.0 arm 8000
+50.0 skin waited
+150.0 bar 0.351682
+250.0 bar 0.831193
+250.0 remember 0 0
+350.0 bar 0.849541
+450.0 bar 0.867890
+550.0 bar 1.000000
+550.0 ready settled plan 0 500
+790.0 revealed
+== order settled,skin,manifest,textures,index
+20.0 bar 0.111111
+30.0 bar 0.222222
+40.0 bar 0.333333
+40.0 arm 8000
+50.0 skin waited
+150.0 bar 0.351682
+250.0 bar 0.831193
+250.0 remember 0 0
+350.0 bar 0.849541
+450.0 bar 0.981651
+550.0 bar 1.000000
+550.0 ready settled plan 0 500
+790.0 revealed
+== order settled,skin,index,manifest,textures
+20.0 bar 0.111111
+30.0 bar 0.222222
+40.0 bar 0.333333
+40.0 arm 8000
+50.0 skin waited
+150.0 bar 0.351682
+250.0 bar 0.831193
+250.0 remember 0 0
+350.0 bar 0.864151
+550.0 bar 1.000000
+550.0 ready settled plan 0 500
+790.0 revealed
+== order settled,skin,index,textures,manifest
+20.0 bar 0.111111
+30.0 bar 0.222222
+40.0 bar 0.333333
+40.0 arm 8000
+50.0 skin waited
+150.0 bar 0.351682
+250.0 bar 0.831193
+250.0 remember 0 0
+350.0 bar 0.864151
+450.0 bar 1.000000
+450.0 ready settled plan 0 400
+690.0 revealed
+== order settled,skin,textures,manifest,index
+20.0 bar 0.111111
+30.0 bar 0.222222
+40.0 bar 0.333333
+40.0 arm 8000
+50.0 skin waited
+150.0 bar 0.351682
+250.0 bar 0.831193
+250.0 remember 0 0
+350.0 bar 0.963303
+450.0 bar 0.981651
+550.0 bar 1.000000
+550.0 ready settled plan 0 500
+790.0 revealed
+== order settled,skin,textures,index,manifest
+20.0 bar 0.111111
+30.0 bar 0.222222
+40.0 bar 0.333333
+40.0 arm 8000
+50.0 skin waited
+150.0 bar 0.351682
+250.0 bar 0.831193
+250.0 remember 0 0
+350.0 bar 0.963303
+450.0 bar 1.000000
+450.0 ready settled plan 0 400
+690.0 revealed
+== order settled,textures,manifest,index,skin
+20.0 bar 0.111111
+30.0 bar 0.222222
+40.0 bar 0.333333
+40.0 arm 8000
+50.0 skin waited
+150.0 bar 0.351682
+250.0 bar 0.483792
+350.0 bar 0.502141
+450.0 bar 0.628986
+550.0 bar 1.000000
+550.0 remember 0 0
+550.0 ready settled plan 0 500
+790.0 revealed
+== order settled,textures,manifest,skin,index
+20.0 bar 0.111111
+30.0 bar 0.222222
+40.0 bar 0.333333
+40.0 arm 8000
+50.0 skin waited
+150.0 bar 0.351682
+250.0 bar 0.483792
+350.0 bar 0.502141
+450.0 bar 0.981651
+450.0 remember 0 0
+550.0 bar 1.000000
+550.0 ready settled plan 0 500
+790.0 revealed
+== order settled,textures,index,manifest,skin
+20.0 bar 0.111111
+30.0 bar 0.222222
+40.0 bar 0.333333
+40.0 arm 8000
+50.0 skin waited
+150.0 bar 0.351682
+250.0 bar 0.483792
+350.0 bar 0.600000
+450.0 bar 0.628986
+550.0 bar 1.000000
+550.0 remember 0 0
+550.0 ready settled plan 0 500
+790.0 revealed
+== order settled,textures,index,skin,manifest
+20.0 bar 0.111111
+30.0 bar 0.222222
+40.0 bar 0.333333
+40.0 arm 8000
+50.0 skin waited
+150.0 bar 0.351682
+250.0 bar 0.483792
+350.0 bar 0.600000
+450.0 bar 0.971014
+450.0 remember 0 0
+550.0 bar 1.000000
+550.0 ready settled plan 0 500
+790.0 revealed
+== order settled,textures,skin,manifest,index
+20.0 bar 0.111111
+30.0 bar 0.222222
+40.0 bar 0.333333
+40.0 arm 8000
+50.0 skin waited
+150.0 bar 0.351682
+250.0 bar 0.483792
+350.0 bar 0.963303
+350.0 remember 0 0
+450.0 bar 0.981651
+550.0 bar 1.000000
+550.0 ready settled plan 0 500
+790.0 revealed
+== order settled,textures,skin,index,manifest
+20.0 bar 0.111111
+30.0 bar 0.222222
+40.0 bar 0.333333
+40.0 arm 8000
+50.0 skin waited
+150.0 bar 0.351682
+250.0 bar 0.483792
+350.0 bar 0.963303
+350.0 remember 0 0
+450.0 bar 1.000000
+450.0 ready settled plan 0 400
+690.0 revealed
+== manifest late 5s
+20.0 bar 0.111111
+30.0 bar 0.222222
+40.0 bar 0.333333
+40.0 arm 8000
+50.0 skin waited
+250.0 bar 0.362319
+350.0 bar 0.733333
+350.0 remember 0 0
+450.0 bar 0.942029
+550.0 bar 0.971014
+5050.0 bar 1.000000
+5050.0 ready settled plan 0 5000
+5290.0 revealed
+== manifest late 9s
+20.0 bar 0.111111
+30.0 bar 0.222222
+40.0 bar 0.333333
+40.0 arm 8000
+50.0 skin waited
+250.0 bar 0.362319
+350.0 bar 0.733333
+350.0 remember 0 0
+450.0 bar 0.942029
+550.0 bar 0.971014
+8000.0 ready cap plan 0 7950
+8240.0 revealed
+== manifest never
+20.0 bar 0.111111
+30.0 bar 0.222222
+40.0 bar 0.333333
+40.0 arm 8000
+50.0 skin waited
+250.0 bar 0.362319
+350.0 bar 0.733333
+350.0 remember 0 0
+450.0 bar 0.942029
+550.0 bar 0.971014
+8000.0 ready cap plan 0 7950
+8240.0 revealed
+== index late 5s
+20.0 bar 0.111111
+30.0 bar 0.222222
+40.0 bar 0.333333
+40.0 arm 8000
+50.0 skin waited
+150.0 bar 0.351682
+350.0 bar 0.831193
+350.0 remember 0 0
+450.0 bar 0.963303
+550.0 bar 0.981651
+5050.0 bar 1.000000
+5050.0 ready settled plan 0 5000
+5290.0 revealed
+== index late 9s
+20.0 bar 0.111111
+30.0 bar 0.222222
+40.0 bar 0.333333
+40.0 arm 8000
+50.0 skin waited
+150.0 bar 0.351682
+350.0 bar 0.831193
+350.0 remember 0 0
+450.0 bar 0.963303
+550.0 bar 0.981651
+8000.0 ready cap plan 0 7950
+8240.0 revealed
+== index never
+20.0 bar 0.111111
+30.0 bar 0.222222
+40.0 bar 0.333333
+40.0 arm 8000
+50.0 skin waited
+150.0 bar 0.351682
+350.0 bar 0.831193
+350.0 remember 0 0
+450.0 bar 0.963303
+550.0 bar 0.981651
+8000.0 ready cap plan 0 7950
+8240.0 revealed
+== skin late 5s
+20.0 bar 0.111111
+30.0 bar 0.222222
+40.0 bar 0.333333
+40.0 arm 8000
+50.0 skin waited
+150.0 bar 0.351682
+250.0 bar 0.391304
+450.0 bar 0.600000
+550.0 bar 0.628986
+4050.0 bar 1.000000
+4050.0 ready settled no plan
+4290.0 revealed
+== skin late 9s
+20.0 bar 0.111111
+30.0 bar 0.222222
+40.0 bar 0.333333
+40.0 arm 8000
+50.0 skin waited
+150.0 bar 0.351682
+250.0 bar 0.391304
+450.0 bar 0.600000
+550.0 bar 0.628986
+4050.0 bar 1.000000
+4050.0 ready settled no plan
+4290.0 revealed
+== skin never
+20.0 bar 0.111111
+30.0 bar 0.222222
+40.0 bar 0.333333
+40.0 arm 8000
+50.0 skin waited
+150.0 bar 0.351682
+250.0 bar 0.391304
+450.0 bar 0.600000
+550.0 bar 0.628986
+4050.0 bar 1.000000
+4050.0 ready settled no plan
+4290.0 revealed
+== textures late 5s
+20.0 bar 0.111111
+30.0 bar 0.222222
+40.0 bar 0.333333
+40.0 arm 8000
+50.0 skin waited
+150.0 bar 0.351682
+250.0 bar 0.391304
+350.0 bar 0.762319
+350.0 remember 0 0
+550.0 bar 0.791304
+5050.0 bar 1.000000
+5050.0 ready settled plan 0 5000
+5290.0 revealed
+== textures late 9s
+20.0 bar 0.111111
+30.0 bar 0.222222
+40.0 bar 0.333333
+40.0 arm 8000
+50.0 skin waited
+150.0 bar 0.351682
+250.0 bar 0.391304
+350.0 bar 0.762319
+350.0 remember 0 0
+550.0 bar 0.791304
+8000.0 ready cap plan 0 7950
+8240.0 revealed
+== textures never
+20.0 bar 0.111111
+30.0 bar 0.222222
+40.0 bar 0.333333
+40.0 arm 8000
+50.0 skin waited
+150.0 bar 0.351682
+250.0 bar 0.391304
+350.0 bar 0.762319
+350.0 remember 0 0
+550.0 bar 0.791304
+8000.0 ready cap plan 0 7950
+8240.0 revealed
+== settled late 5s
+20.0 bar 0.111111
+30.0 bar 0.222222
+40.0 bar 0.333333
+40.0 arm 8000
+50.0 skin waited
+150.0 bar 0.351682
+250.0 bar 0.391304
+350.0 bar 0.762319
+350.0 remember 0 0
+450.0 bar 0.971014
+5050.0 bar 1.000000
+5050.0 ready settled plan 0 5000
+5290.0 revealed
+== settled late 9s
+20.0 bar 0.111111
+30.0 bar 0.222222
+40.0 bar 0.333333
+40.0 arm 8000
+50.0 skin waited
+150.0 bar 0.351682
+250.0 bar 0.391304
+350.0 bar 0.762319
+350.0 remember 0 0
+450.0 bar 0.971014
+8000.0 ready cap plan 0 7950
+8240.0 revealed
+== settled never
+20.0 bar 0.111111
+30.0 bar 0.222222
+40.0 bar 0.333333
+40.0 arm 8000
+50.0 skin waited
+150.0 bar 0.351682
+250.0 bar 0.391304
+350.0 bar 0.762319
+350.0 remember 0 0
+450.0 bar 0.971014
+8000.0 ready cap plan 0 7950
+8240.0 revealed
+== a face late 2s
+20.0 bar 0.111111
+40.0 bar 0.222222
+50.0 skin waited
+2000.0 bar 0.333333
+2000.0 arm 8000
+2000.0 bar 1.000000
+2000.0 remember 0 0
+2000.0 ready settled plan 0 1950
+2240.0 revealed
+== a face late 9s
+20.0 bar 0.111111
+40.0 bar 0.222222
+50.0 skin waited
+8000.0 ready cap no plan
+8240.0 revealed
+9000.0 bar 0.333333
+== a face never
+20.0 bar 0.111111
+40.0 bar 0.222222
+50.0 skin waited
+8000.0 ready cap no plan
+8240.0 revealed
+== steps after the host
+50.0 skin waited
+400.0 bar 0.111111
+900.0 bar 0.222222
+1200.0 bar 0.333333
+1200.0 arm 8000
+1200.0 bar 1.000000
+1200.0 remember 0 0
+1200.0 ready settled plan 0 1150
+1440.0 revealed
+== no device
+20.0 bar 0.111111
+30.0 bar 0.222222
+50.0 skin waited
+8000.0 ready cap no plan
+8240.0 revealed
+== 0 faces
+10.0 bar 0.142857
+10.0 arm 8000
+50.0 skin waited
+150.0 bar 0.166448
+250.0 bar 0.217391
+350.0 bar 0.694410
+350.0 remember 0 0
+450.0 bar 0.962733
+550.0 bar 1.000000
+550.0 ready settled plan 0 500
+790.0 revealed
+== 1 faces
+10.0 bar 0.125000
+20.0 bar 0.250000
+20.0 arm 8000
+50.0 skin waited
+150.0 bar 0.270642
+250.0 bar 0.315217
+350.0 bar 0.732609
+350.0 remember 0 0
+450.0 bar 0.967391
+550.0 bar 1.000000
+550.0 ready settled plan 0 500
+790.0 revealed
+== 3 faces
+10.0 bar 0.100000
+20.0 bar 0.200000
+30.0 bar 0.300000
+40.0 bar 0.400000
+40.0 arm 8000
+50.0 skin waited
+150.0 bar 0.416514
+250.0 bar 0.452174
+350.0 bar 0.786087
+350.0 remember 0 0
+450.0 bar 0.973913
+550.0 bar 1.000000
+550.0 ready settled plan 0 500
+790.0 revealed
+== skin on its way
+20.0 bar 0.111111
+30.0 bar 0.222222
+40.0 bar 0.333333
+40.0 arm 8000
+50.0 skin waited
+150.0 bar 0.351682
+250.0 bar 0.391304
+300.0 bar 0.600000
+350.0 bar 0.677295
+550.0 bar 0.831884
+750.0 bar 0.878261
+950.0 bar 0.947826
+1000.0 bar 0.976812
+1150.0 bar 1.000000
+1150.0 remember 500 3000000
+1150.0 ready settled plan 3000000 300
+1390.0 revealed
+== skin on its way remembered
+20.0 bar 0.111111
+30.0 bar 0.222222
+40.0 bar 0.333333
+40.0 arm 8000
+50.0 skin waited
+150.0 bar 0.363508
+250.0 bar 0.392964
+300.0 bar 0.607633
+350.0 bar 0.687140
+550.0 bar 0.846154
+750.0 bar 0.893858
+950.0 bar 0.962934
+1000.0 bar 0.992749
+1150.0 bar 1.000000
+1150.0 remember 500 3000000
+1150.0 ready settled plan 3000000 300
+1390.0 revealed
+== slow link
+20.0 bar 0.111111
+30.0 bar 0.222222
+40.0 bar 0.333333
+40.0 arm 8000
+50.0 skin not waited
+150.0 bar 0.398693
+450.0 bar 0.869281
+550.0 bar 0.934641
+950.0 bar 1.000000
+950.0 ready settled plan 0 900
+1190.0 revealed
+== slow link remembered
+20.0 bar 0.111111
+30.0 bar 0.222222
+40.0 bar 0.333333
+40.0 arm 8000
+50.0 skin not waited
+150.0 bar 0.398693
+450.0 bar 0.869281
+550.0 bar 0.934641
+950.0 bar 1.000000
+950.0 ready settled plan 0 900
+1190.0 revealed
+== fast link
+20.0 bar 0.111111
+30.0 bar 0.222222
+40.0 bar 0.333333
+40.0 arm 8000
+50.0 skin waited
+150.0 bar 0.373679
+450.0 bar 0.664169
+550.0 bar 0.704515
+950.0 bar 0.770031
+4050.0 bar 1.000000
+4050.0 ready settled no plan
+4290.0 revealed
+== link at the edge
+20.0 bar 0.111111
+30.0 bar 0.222222
+40.0 bar 0.333333
+40.0 arm 8000
+50.0 skin not waited
+150.0 bar 0.398693
+450.0 bar 0.869281
+550.0 bar 0.934641
+950.0 bar 1.000000
+950.0 ready settled plan 0 900
+1190.0 revealed
+== skin's wait out before the index, larger
+20.0 bar 0.111111
+30.0 bar 0.222222
+40.0 bar 0.333333
+40.0 arm 8000
+50.0 skin waited
+150.0 bar 0.351682
+250.0 bar 0.483792
+350.0 bar 0.502141
+4050.0 bar 0.981651
+6050.0 remember 0 0
+8000.0 ready cap plan 0 7950
+8240.0 revealed
+== skin's wait out before the index, smaller
+20.0 bar 0.111111
+30.0 bar 0.222222
+40.0 bar 0.333333
+40.0 arm 8000
+50.0 skin waited
+150.0 bar 0.351682
+250.0 bar 0.483792
+350.0 bar 0.502141
+4050.0 bar 0.981651
+4550.0 bar 1.000000
+4550.0 ready settled no plan
+4790.0 revealed
+== textures asked for later
+20.0 bar 0.111111
+30.0 bar 0.222222
+40.0 bar 0.333333
+40.0 arm 8000
+50.0 skin waited
+150.0 bar 0.351682
+250.0 bar 0.391304
+350.0 bar 0.600000
+550.0 bar 0.876543
+550.0 remember 0 0
+650.0 bar 0.901235
+750.0 bar 1.000000
+750.0 ready settled plan 0 700
+990.0 revealed
+== unsettled again
+20.0 bar 0.111111
+30.0 bar 0.222222
+40.0 bar 0.333333
+40.0 arm 8000
+50.0 skin waited
+150.0 bar 0.351682
+250.0 bar 0.391304
+350.0 bar 0.420290
+550.0 bar 0.762319
+550.0 remember 0 0
+650.0 bar 0.971014
+850.0 bar 1.000000
+850.0 ready settled plan 0 800
+1090.0 revealed
+== reduced motion
+20.0 bar 0.111111
+30.0 bar 0.222222
+40.0 bar 0.333333
+40.0 arm 8000
+50.0 skin waited
+150.0 bar 0.351682
+250.0 bar 0.391304
+350.0 bar 0.762319
+350.0 remember 0 0
+450.0 bar 0.971014
+550.0 bar 1.000000
+550.0 ready settled plan 0 500
+550.0 revealed
+== no host
+20.0 bar 0.111111
+30.0 bar 0.222222
+40.0 bar 0.333333
+40.0 ready at once no plan
+280.0 revealed
+== prompt
+20.0 bar 0.111111
+30.0 bar 0.222222
+40.0 bar 0.333333
+40.0 arm 12000
+300.0 skin waited
+400.0 bar 0.350545
+500.0 bar 0.376717
+600.0 bar 0.584960
+700.0 bar 0.606652
+1500.0 bar 1.000000
+1500.0 remember 0 0
+1500.0 ready settled plan 0 1200
+1740.0 revealed
+== prompt slow link
+20.0 bar 0.111111
+30.0 bar 0.222222
+40.0 bar 0.333333
+40.0 arm 12000
+300.0 skin not waited
+400.0 bar 0.386243
+500.0 bar 0.439153
+600.0 bar 0.947090
+700.0 bar 1.000000
+700.0 ready settled plan 0 400
+940.0 revealed
+== prompt slow skin
+20.0 bar 0.111111
+30.0 bar 0.222222
+40.0 bar 0.333333
+40.0 arm 12000
+300.0 skin waited
+400.0 bar 0.350545
+500.0 bar 0.376717
+600.0 bar 0.584960
+700.0 bar 0.606652
+7000.0 bar 1.000000
+7000.0 remember 0 0
+7000.0 ready settled plan 0 6700
+7240.0 revealed
+== prompt slow skin slow link
+20.0 bar 0.111111
+30.0 bar 0.222222
+40.0 bar 0.333333
+40.0 arm 12000
+300.0 skin not waited
+400.0 bar 0.386243
+500.0 bar 0.439153
+600.0 bar 0.947090
+700.0 bar 1.000000
+700.0 ready settled plan 0 400
+940.0 revealed
+== prompt skin past the app's cap
+20.0 bar 0.111111
+30.0 bar 0.222222
+40.0 bar 0.333333
+40.0 arm 12000
+300.0 skin waited
+400.0 bar 0.350545
+500.0 bar 0.376717
+600.0 bar 0.584960
+700.0 bar 0.606652
+8000.0 ready cap no plan
+8240.0 revealed
+== prompt skin past the app's cap slow link
+20.0 bar 0.111111
+30.0 bar 0.222222
+40.0 bar 0.333333
+40.0 arm 12000
+300.0 skin not waited
+400.0 bar 0.386243
+500.0 bar 0.439153
+600.0 bar 0.947090
+700.0 bar 1.000000
+700.0 ready settled plan 0 400
+940.0 revealed
+== prompt late
+20.0 bar 0.111111
+30.0 bar 0.222222
+40.0 bar 0.333333
+40.0 arm 12000
+6000.0 skin waited
+6100.0 bar 0.350545
+6200.0 bar 0.376717
+6300.0 bar 0.584960
+6400.0 bar 0.606652
+6500.0 bar 1.000000
+6500.0 remember 0 0
+6500.0 ready settled plan 0 500
+6740.0 revealed
+== prompt late slow link
+20.0 bar 0.111111
+30.0 bar 0.222222
+40.0 bar 0.333333
+40.0 arm 12000
+6000.0 skin not waited
+6100.0 bar 0.386243
+6200.0 bar 0.439153
+6300.0 bar 0.947090
+6400.0 bar 1.000000
+6400.0 ready settled plan 0 400
+6640.0 revealed
+== prompt fails
+20.0 bar 0.111111
+30.0 bar 0.222222
+40.0 bar 0.333333
+40.0 arm 12000
+900.0 ready failed no plan
+1140.0 revealed
+== fails before the steps
+10.0 ready failed no plan
+250.0 revealed
+20.0 bar 0.111111
+30.0 bar 0.222222
+40.0 bar 0.333333
