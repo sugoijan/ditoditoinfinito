@@ -149,14 +149,9 @@ pub fn detect(pad: &ConnectedPad) -> (Family, Why) {
 /// (Firefox's `xinput`, a name of numbers alone): [`pad_name`] names its
 /// kind instead.
 pub fn short_name(id: &str) -> Option<String> {
-    let hex = |s: &str| (1..=4).contains(&s.len()) && s.bytes().all(|b| b.is_ascii_hexdigit());
     let mut s = id.trim();
     // Firefox, Safari's HID path: vendor-product-name.
-    if let Some((v, rest)) = s.split_once('-')
-        && let Some((p, name)) = rest.split_once('-')
-        && hex(v)
-        && hex(p)
-    {
+    if let Some((_, name)) = id_prefix(s) {
         s = name.trim();
     }
     // Chrome's and desktop's technical part, at the end (once or twice).
@@ -320,14 +315,22 @@ pub fn usb_ids(pad: &ConnectedPad) -> Option<[u16; 2]> {
     if let Some(ids) = pad.vendor_product.or_else(|| browser_usb(&pad.id)) {
         return Some(ids);
     }
-    let (v, rest) = pad.id.trim().split_once('-')?;
-    let (p, _) = rest.split_once('-')?;
+    id_prefix(&pad.id).map(|(ids, _)| ids)
+}
+
+/// Firefox's and Safari's HID path's leading `vendor-product-` pair, one
+/// to four hex digits each, padded or not, and what follows it, the
+/// name: `054c-ce6-DualSense…`. [`browser_usb`] reads only the padded
+/// pair, as [`detect`] always has.
+fn id_prefix(id: &str) -> Option<([u16; 2], &str)> {
     let hex = |s: &str| {
-        ((1..=4).contains(&s.len()))
+        ((1..=4).contains(&s.len()) && s.bytes().all(|b| b.is_ascii_hexdigit()))
             .then(|| u16::from_str_radix(s, 16).ok())
             .flatten()
     };
-    Some([hex(v)?, hex(p)?])
+    let (v, rest) = id.trim().split_once('-')?;
+    let (p, name) = rest.split_once('-')?;
+    Some(([hex(v)?, hex(p)?], name))
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -1365,5 +1368,12 @@ mod tests {
         );
         assert_eq!(usb_ids(&with("xinput", None)), None);
         assert_eq!(usb_ids(&with("Arcade-Stick-Pro", None)), None);
+        // Round S6B: the pair read once for the numbers and the name, hex
+        // digits alone (a signed number never was a name's prefix).
+        assert_eq!(id_prefix(" 54c-268-Sony Controller"), Some(([0x54c, 0x268], "Sony Controller")));
+        assert_eq!(id_prefix("045e-0b13-"), Some(([0x45e, 0xb13], "")));
+        assert_eq!(id_prefix("12345-1-Pad"), None);
+        assert_eq!(id_prefix("+1-2-Pad"), None);
+        assert_eq!(short_name("+1-2-Pad").as_deref(), Some("+1-2-Pad"));
     }
 }
