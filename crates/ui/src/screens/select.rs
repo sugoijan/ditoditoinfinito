@@ -3940,12 +3940,13 @@ impl SelectScreen {
                 if t != self.filtered {
                     self.filter(&t);
                 }
+                // The field hears it too: left believing it is typed
+                // into, it would hide its placeholder.
                 self.typing = false;
-                cx.end_text();
+                self.search.stop(root, cx);
                 cx.focus("Wheel");
             }
         }
-        let _ = root;
     }
 
     fn publish(&self) {

@@ -320,6 +320,27 @@ fn a_pack_opened_mid_glide_keeps_its_header_in_place() {
     assert!((settled - line).abs() < 1.0, "{settled} on the line {line}");
 }
 
+/// Enter ends the search's typing for the field too: emptied and left
+/// with Enter, it shows its placeholder again (it went on believing it
+/// was typed into, and hid it).
+#[test]
+fn enter_leaves_the_search_field_at_rest_with_its_placeholder() {
+    let hint = String::from(ddi_l10n::msg::select::search_placeholder());
+    let (mut h, s) = select([1280.0, 720.0], DESIGN, false);
+    assert!(h.texts().contains(&hint), "at open: {:?}", h.texts());
+    h.key("Slash", "/");
+    h.sync("Swe", [3, 3], None);
+    h.run(0.1);
+    assert!(!h.texts().contains(&hint), "typed");
+    h.sync("", [0, 0], None);
+    h.run(0.1);
+    h.key("Enter", "Enter");
+    h.run(0.3);
+    assert!(h.ui.text_field().is_none(), "typing ended");
+    assert_eq!(s.borrow().search, "");
+    assert!(h.texts().contains(&hint), "after Enter: {:?}", h.texts());
+}
+
 #[test]
 fn search_filters_the_wheel_and_never_shows_its_popup_while_composing() {
     let (mut h, s) = select([1280.0, 720.0], DESIGN, false);
