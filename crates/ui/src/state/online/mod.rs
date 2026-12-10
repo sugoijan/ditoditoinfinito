@@ -302,6 +302,10 @@ pub struct Online {
     /// Round RD2: how many times `/me` was read signed in, so a reader
     /// can wait for one read after a moment ([`Online::read_me_again`]).
     me_reads: u64,
+    /// Round R4: the Twitch features a Disconnect took from the account
+    /// at its press, kept aside until the server answers it: put back
+    /// where it refused or never answered.
+    disconnecting: Option<Vec<String>>,
 }
 
 /// The shell's account of what kind of client it is, asked when a report
@@ -370,6 +374,7 @@ impl Online {
             made: None,
             declined_create: false,
             me_reads: 0,
+            disconnecting: None,
             next_id: 1,
             pending: BTreeMap::new(),
             answers: BTreeMap::new(),
@@ -796,7 +801,13 @@ impl Online {
                     signed_in: true,
                     features: me.twitch.features.clone(),
                     login: me.twitch.login.clone().unwrap_or_default(),
-                    status: TwitchStatus::Known,
+                    // Round R4: a Disconnect the server has not answered
+                    // yet is being checked.
+                    status: if self.disconnecting.is_some() {
+                        TwitchStatus::Checking
+                    } else {
+                        TwitchStatus::Known
+                    },
                 };
             }
             Account::SignedOut => TwitchStatus::Known,
@@ -825,8 +836,10 @@ impl Online {
         crate::state::twitch::forget_used();
         // Round PC: gone at the press, as Settings shows it; `/me` read
         // after the server's answer says what is left.
+        // Round R4: kept aside until the server answers.
         if let Account::SignedIn(me) = &mut self.account {
-            me.twitch.features.clear();
+            let had = std::mem::take(&mut me.twitch.features);
+            self.disconnecting.get_or_insert(had);
         }
         self.start(api::twitch_disconnect(), Want::TwitchDisconnected);
         self.changed();
@@ -1103,7 +1116,16 @@ impl Online {
     fn answered(&mut self, id: u64, want: Want, response: ApiResponse) {
         match want {
             Want::TwitchDisconnected => {
-                let _ = response;
+                // Round R4: refused, or no answer: the access is still
+                // the server's, so the row shows it again (`/me`, read
+                // next, says what is left where it answers).
+                let had = self.disconnecting.take();
+                if !(200..300).contains(&response.status)
+                    && let (Some(had), Account::SignedIn(me)) = (had, &mut self.account)
+                    && me.twitch.features.is_empty()
+                {
+                    me.twitch.features = had;
+                }
                 self.start(api::me(), Want::Me);
             }
             Want::External => {

@@ -142,3 +142,80 @@ fn settings_asks_where_this_device_signed_in_and_follows_the_answer() {
     online.borrow_mut().poll(0);
     assert!(kept.twitch_row().connected());
 }
+
+/// Round R4 (F4, code review 4): Disconnect pressed, the access went from
+/// the row at the press; where the server never took it (the network, a
+/// 5xx) and `/me` could not be read after either, the row said nothing
+/// connected while the server kept it. Now the row is being checked
+/// until the server answers the disconnect, and a refused disconnect
+/// puts the access back.
+#[test]
+fn a_disconnect_the_server_refused_gives_the_access_back() {
+    use crate::screens::options_model::TwitchStatus;
+    ddi_platform::storage::install(Rc::new(ddi_platform::storage::MemoryStore::default()));
+    // 0: `/me` connected; 1: the disconnect and `/me` both failing.
+    let down = Rc::new(Cell::new(false));
+    let d = down.clone();
+    let r = rig(
+        Platform::Desktop,
+        Box::new(move |req| match (req.method, req.path.as_str()) {
+            (Method::Get, "/me") if d.get() => err(503, "unavailable"),
+            (Method::Get, "/me") => ok(&me_with(&["bans", "chat"])),
+            (Method::Post, "/auth/twitch/disconnect") => Some(api::ApiResponse::unreachable()),
+            _ => panic!("unexpected {req:?}"),
+        }),
+    );
+    let kept = Kept::new();
+    let online = r.online.clone();
+    kept.online_or(|| online.clone());
+    r.online.borrow_mut().check();
+    r.online.borrow_mut().poll(0);
+    assert!(kept.twitch_row().connected());
+    down.set(true);
+    r.online.borrow_mut().disconnect_twitch();
+    let row = kept.twitch_row();
+    assert!(!row.connected(), "{row:?}");
+    assert_eq!(row.status, TwitchStatus::Checking, "{row:?}");
+    // The disconnect's answer (none came), then `/me`'s (refused).
+    for at in 1..4 {
+        r.online.borrow_mut().poll(at);
+    }
+    let row = kept.twitch_row();
+    assert!(row.connected(), "{row:?}");
+    assert_eq!(row.features, ["bans", "chat"]);
+    assert_eq!(row.status, TwitchStatus::Known);
+}
+
+/// The same disconnect the server took: the access stays gone, whatever
+/// `/me` says after.
+#[test]
+fn a_disconnect_the_server_took_keeps_the_access_gone() {
+    use crate::screens::options_model::TwitchStatus;
+    ddi_platform::storage::install(Rc::new(ddi_platform::storage::MemoryStore::default()));
+    let done = Rc::new(Cell::new(false));
+    let d = done.clone();
+    let r = rig(
+        Platform::Desktop,
+        Box::new(move |req| match (req.method, req.path.as_str()) {
+            (Method::Get, "/me") if d.get() => err(503, "unavailable"),
+            (Method::Get, "/me") => ok(&me_with(&["bans", "chat"])),
+            (Method::Post, "/auth/twitch/disconnect") => {
+                d.set(true);
+                ok("{}")
+            }
+            _ => panic!("unexpected {req:?}"),
+        }),
+    );
+    let kept = Kept::new();
+    let online = r.online.clone();
+    kept.online_or(|| online.clone());
+    r.online.borrow_mut().check();
+    r.online.borrow_mut().poll(0);
+    r.online.borrow_mut().disconnect_twitch();
+    for at in 1..4 {
+        r.online.borrow_mut().poll(at);
+    }
+    let row = kept.twitch_row();
+    assert!(row.signed_in && !row.connected(), "{row:?}");
+    assert_eq!(row.status, TwitchStatus::Known);
+}
