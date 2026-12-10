@@ -1268,7 +1268,7 @@ fn chart_text(r: &Row) -> String {
     let Some(c) = &r.chart else {
         return String::new();
     };
-    let style = super::data::style_name(&c.style, &c.style_own);
+    let style = super::data::style_name(&c.style, &c.style);
     let chart: String = match &c.entry {
         Some(e) => super::select::chart_shown(e).into(),
         None => UiText::data(format!(

@@ -91,10 +91,10 @@ pub enum Found {
 /// A row's chart, as song select names it.
 #[derive(Clone, Debug, PartialEq)]
 pub struct RowChart {
-    /// Its style's id and name as its song gives it (data where no message
-    /// names it: `crate::screens::data::style_name`).
+    /// Its style's id (named by `crate::screens::data::style_name`: every
+    /// style the library lists has a message, so no layout name of the
+    /// song's own is kept; an id none names is shown as it is, data).
     pub style: String,
-    pub style_own: String,
     pub difficulty: Difficulty,
     pub meter: u32,
     /// Song select's entry, where the library has the chart: its name,
@@ -478,14 +478,12 @@ impl PlayList {
             chart: match (chart, origin) {
                 (Some(c), _) => Some(RowChart {
                     style: c.style.clone(),
-                    style_own: c.style.clone(),
                     difficulty: c.difficulty,
                     meter: c.meter,
                     entry: Some(c.clone()),
                 }),
                 (None, Some(o)) => Some(RowChart {
                     style: o.chart.style.clone(),
-                    style_own: o.chart.style.clone(),
                     difficulty: o.chart.difficulty,
                     meter: o.chart.meter,
                     entry: None,
