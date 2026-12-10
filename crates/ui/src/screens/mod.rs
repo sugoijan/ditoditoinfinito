@@ -66,6 +66,8 @@ pub mod code_plate;
 pub mod credits;
 pub mod data;
 pub mod dialog;
+#[cfg(test)]
+mod details_dialog_tests;
 pub mod editor;
 pub mod editor_dialogs;
 pub mod editor_field;
