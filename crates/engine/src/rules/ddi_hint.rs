@@ -677,12 +677,23 @@ fn weigh(view: &DdiScoreView, tally: &Tally, course: &Course, bounded: bool) -> 
         if most == 0 {
             continue;
         }
-        let fewer = if tier == Judgement::Miss && heads > 0 && had as usize <= FLOOR_MISSES {
+        // The Miss breaks, for every way of choosing them below: as many
+        // as the tally's Misses (`agrees`), the guard on what is
+        // enumerated all the same (round R4).
+        let at: Vec<usize> = if tier == Judgement::Miss {
+            (0..course.breaks.len())
+                .filter(|&i| course.breaks[i] == Breaker::Tap(Judgement::Miss))
+                .collect()
+        } else {
+            Vec::new()
+        };
+        let fewer = if tier == Judgement::Miss
+            && heads > 0
+            && had as usize <= FLOOR_MISSES
+            && at.len() <= FLOOR_MISSES
+        {
             // Every way of choosing them: each Miss made a Great, a
             // hold's head's hold let go at once.
-            let at: Vec<usize> = (0..course.breaks.len())
-                .filter(|&i| course.breaks[i] == Breaker::Tap(Judgement::Miss))
-                .collect();
             (1..=most).find(|&k| {
                 (0u32..1 << at.len()).filter(|m| m.count_ones() == k).all(|mask| {
                     let gone: Vec<usize> =

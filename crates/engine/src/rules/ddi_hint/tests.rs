@@ -939,3 +939,20 @@ fn a_missed_hold_head_made_great_may_then_be_let_go() {
         check(&evs);
     }
 }
+
+/// Round R4 (B3): a course carrying more Miss breaks than the tally
+/// counts (none does today: every Miss breaks the combo) gives no hint
+/// at all, `agrees` refusing it before any search (so the Misses' every
+/// way, enumerated over the course's Miss breaks, is never over more
+/// than the tally's two), and neither overflows nor hangs.
+#[test]
+fn more_miss_breaks_than_misses_counted_are_not_enumerated_way_by_way() {
+    let (view, tally, mut course) = judged(&[Ev::Fill(200), Ev::HeadMiss(4), Ev::Fill(200)]);
+    assert!(!course.heads.is_empty() && agrees(&view, &tally, &course));
+    for _ in 0..40 {
+        course.breaks.push(Breaker::Tap(Judgement::Miss));
+        course.runs.push(5);
+    }
+    assert!(!agrees(&view, &tally, &course));
+    assert!(candidates(&view, &tally, &course).is_empty());
+}
