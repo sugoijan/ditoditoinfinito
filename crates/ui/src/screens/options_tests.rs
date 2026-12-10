@@ -5269,3 +5269,40 @@ fn drawing_ahead_waits_a_second_after_any_input() {
     assert!(r.h.ui.ahead_ok(), "a chooser over Settings");
     assert!(r.h.ui.settings_shown());
 }
+
+/// Code review 4, finding 3: the web's list drawn ahead is made over the
+/// bundled skins and the player's chosen one alone ([`super::options::
+/// ahead::skins`]): an imported skin they did not choose is never read
+/// for it (its files, its Lua), the one they chose is.
+#[test]
+fn drawing_ahead_never_reads_an_imported_skin_not_chosen() {
+    let all: Vec<(String, String)> = [
+        ("bundled:Infinito", "Infinito"),
+        ("bundled:Delta", "Delta"),
+        ("idb:mine", "Mine"),
+        ("idb:other", "Other"),
+    ]
+    .iter()
+    .map(|(k, n)| (k.to_string(), n.to_string()))
+    .collect();
+    let settings = Settings {
+        level: Level::Advanced,
+        noteskin: Some("idb:mine".into()),
+        ..Settings::default()
+    };
+    let skins = super::options::ahead::skins(&all, &settings);
+    let keys: Vec<&str> = skins.iter().map(|(k, _)| k.as_str()).collect();
+    assert_eq!(keys, ["bundled:Infinito", "bundled:Delta", "idb:mine"]);
+    let mut r = rig_stored([1280.0, 720.0], DESIGN, settings, None);
+    r.model.borrow_mut().set_noteskins(skins, false, true);
+    let plan = super::options::ahead::plan(&r.env, &r.model, r.h.ui.viewport(), false);
+    let drawn_with = |key: &str| {
+        plan.iter()
+            .filter(|p| p.still.settings.noteskin.as_deref() == Some(key))
+            .count()
+    };
+    assert!(drawn_with("bundled:Delta") > 0, "the bundled skins drawn ahead");
+    assert!(drawn_with("idb:mine") > 0, "the chosen one too");
+    assert_eq!(drawn_with("idb:other"), 0, "never another imported one");
+    r.h.run(0.1);
+}

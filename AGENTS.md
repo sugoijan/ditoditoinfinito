@@ -1490,8 +1490,9 @@ Rust and the browser are implementation details, not advertised features.
   with it), so a screen at rest holds one copy (round PA3,
   `Stills::let_go_once_listed`; the maintainer's decisions of
   2026-12-10: Settings' first visit after a play about 0.45 s later,
-  accepted; desktop's bundled skins alone; the editor at rest drawing
-  ahead); never a fetch nor a
+  accepted; desktop's bundled skins alone, the web's with the
+  player's chosen one, `options::ahead::skins`; the editor at rest
+  drawing ahead); never a fetch nor a
   song's music analyzed for it; what it drew given at once when asked,
   in the frame that asks, before its screen's first frame is laid out
   (`Stills::give_kept`, both shells: the home, a section's cards and a

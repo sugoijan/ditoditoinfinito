@@ -53,6 +53,20 @@ pub struct Planned {
     pub still: Still,
 }
 
+/// The skins a list drawn ahead may draw with, of `all` (code review 4
+/// of 2026-12-10): the bundled ones and those the player chose (Single's
+/// and Pump's), never another skin they imported, whose files drawing
+/// ahead would read and whose Lua it would run (a stop of it counted
+/// against the skin) without the player ever opening its chooser.
+/// Desktop lists the bundled skins alone.
+pub fn skins(all: &[(String, String)], settings: &Settings) -> Vec<(String, String)> {
+    let chosen = |k: &str| settings.noteskin.as_deref() == Some(k) || settings.pump_noteskin.as_deref() == Some(k);
+    all.iter()
+        .filter(|(k, _)| k.starts_with(ddi_noteskin::bundled::KEY_PREFIX) || chosen(k))
+        .cloned()
+        .collect()
+}
+
 /// What the list is made from, in one number: the settings, the
 /// language and its level, the section last visited and the screen's
 /// size and scale. A shell makes the list again when it changes (a

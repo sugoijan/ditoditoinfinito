@@ -270,7 +270,8 @@ pub(crate) fn room_due() -> bool {
 
 /// The options' model Settings' pictures are drawn ahead from: the
 /// settings over the skins read last (the boot's preload reads them),
-/// nothing fetched for it.
+/// the bundled ones and the player's chosen alone, nothing fetched for
+/// it.
 fn ahead_model(
     settings: ddi_ui::state::settings::Settings,
 ) -> std::rc::Rc<RefCell<ddi_ui::screens::options_model::OptionsModel>> {
@@ -279,9 +280,13 @@ fn ahead_model(
         system_motion: SystemMotion::Known(crate::web::display::system_reduced()),
         ..World::default()
     };
+    // The bundled skins and the player's own alone (code review 4): never
+    // an imported skin they did not choose.
+    let skins = crate::noteskins::choices_cached()
+        .map(|c| ddi_ui::screens::options::ahead::skins(&c.skins, &settings));
     let mut model = OptionsModel::new(settings, world);
-    if let Some(c) = crate::noteskins::choices_cached() {
-        model.set_noteskins(c.skins.clone(), c.default_lua_off.is_some(), c.complete);
+    if let (Some(c), Some(skins)) = (crate::noteskins::choices_cached(), skins) {
+        model.set_noteskins(skins, c.default_lua_off.is_some(), c.complete);
         model.set_skin_parameters(c.parameters.clone());
     }
     std::rc::Rc::new(RefCell::new(model))

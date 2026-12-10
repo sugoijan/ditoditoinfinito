@@ -5768,7 +5768,10 @@ home, a section and a chooser show their pictures as they open.
 - *Decided 2026-12-10, not built*: desktop draws ahead with the bundled
   skins alone, as before (a folder's skin would run its Lua while the
   player idles); the chart editor at rest draws ahead (about 30 frames
-  over 20 ms in its first 10 s at rest, as on the other screens).
+  over 20 ms in its first 10 s at rest, as on the other screens). The
+  web likewise, since code review 4 of the same day: the bundled skins
+  and the player's chosen one, never another skin they imported
+  (`options::ahead::skins`; it listed every skin read before).
 - *What it never does*: fetch (emotes are fetched only when a chooser
   with a chat picture opens; a chat still drawn ahead shows those
   already there), analyze a song's music or read its picture for the
