@@ -247,22 +247,30 @@ impl DialDialog {
     /// The still of the value shown asked for (the one before kept as it
     /// is drawn until the new one is in).
     fn ask_still(&mut self, cx: &mut Cx) {
-        let DialPicture::Still(make) = &self.spec.picture else {
+        let k = self.area.zoom * cx.viewport().scale;
+        let Some(still) = self.still_at(k, self.is_live()) else {
             return;
         };
-        let k = self.area.zoom * cx.viewport().scale;
-        let [_, _, pw, ph] = self.picture_box;
-        if pw < 1.0 || ph < 1.0 {
-            return;
-        }
-        let still =
-            make(self.value).request(self.source(self.value), px([pw, ph], k), self.is_live());
         if self.stills.stills.len() == 1 && self.stills.stills[0] == still {
             return;
         }
         self.stills.stills = vec![still];
         self.stills.clock.set(cx.time());
         cx.request(UiRequest::Stills(self.stills.clone()));
+    }
+
+    /// The value shown's still at `k` pixels a point, `live` or not, if
+    /// its picture is a still and has room: what it asks for, and what
+    /// [`Self::planned`] draws ahead under the same key.
+    fn still_at(&self, k: f32, live: bool) -> Option<Still> {
+        let DialPicture::Still(make) = &self.spec.picture else {
+            return None;
+        };
+        let [_, _, pw, ph] = self.picture_box;
+        if pw < 1.0 || ph < 1.0 {
+            return None;
+        }
+        Some(make(self.value).request(self.source(self.value), px([pw, ph], k), live))
     }
 
     /// The value shown's drawing from `make`, made once a value.
@@ -647,14 +655,7 @@ impl DialDialog {
         };
         let mut d = DialDialog::new(env.clone(), spec, area, host);
         d.lay_out();
-        let DialPicture::Still(make) = &d.spec.picture else {
-            return None;
-        };
-        let [_, _, pw, ph] = d.picture_box;
-        if pw < 1.0 || ph < 1.0 {
-            return None;
-        }
-        Some(make(d.value).request(d.source(d.value), px([pw, ph], area.zoom * scale), false))
+        d.still_at(area.zoom * scale, false)
     }
 }
 
