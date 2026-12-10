@@ -105,25 +105,7 @@ const COARSE_CLOCK: f64 = 0.000_25;
 /// What a still of `job`'s kind costs to draw, in seconds (round PL's
 /// measures: the medians of every row's stills drawn at Advanced).
 fn counted(job: &Job) -> f64 {
-    if job.compose.is_some() {
-        return 0.003;
-    }
-    match &job.draws {
-        Draws::Field => 0.005,
-        Draws::Phrase(_) => 0.010,
-        Draws::Generated(..) => 0.003,
-        Draws::Scene(scene) => {
-            if job.hand.is_some() {
-                0.017
-            } else if job.touch.is_some() {
-                0.019
-            } else if scene_words(scene) {
-                0.031
-            } else {
-                0.005
-            }
-        }
-    }
+    kind(job).1
 }
 
 /// On a coarse clock, the share of a skin's textures a step of drawing
@@ -135,6 +117,92 @@ const AHEAD_STAGE_COARSE: u64 = 4;
 /// What a frame that took no step of drawing ahead weighs in the running
 /// mean of those frames' work ([`Stills::frame_took`]).
 const BASE_WEIGHT: f64 = 0.05;
+
+/// The share of frames drawing ahead may take ([`AHEAD_SHARE`]), kept as
+/// a credit (round PL; code review 4): each frame earns it by its length,
+/// each step drawing ahead is charged what it took (at least its kind's
+/// cost on a coarse clock), and on the web each whole frame with a step
+/// charged too what it took past the frames without one.
+#[derive(Clone, Debug)]
+struct AheadShare {
+    /// The credit left.
+    credit: f64,
+    /// When it was last earned, on the host's clock.
+    at: Option<f64>,
+    /// The clock's smallest step seen.
+    resolution: f64,
+    /// What this frame's step was charged, and the running mean of the
+    /// work of the frames that took none, as the shell measured them.
+    charged: Option<f64>,
+    base: Option<f64>,
+}
+
+impl Default for AheadShare {
+    fn default() -> Self {
+        AheadShare {
+            credit: 0.0,
+            at: None,
+            resolution: f64::INFINITY,
+            charged: None,
+            base: None,
+        }
+    }
+}
+
+impl AheadShare {
+    /// The share by the frame's length, at `now` on the host's clock
+    /// (code review 4): a frame at 120 Hz adds half what one at 60 Hz
+    /// does, a longer one no more than a 60 Hz frame's (no clock: a whole
+    /// frame's).
+    fn earn(&mut self, now: Option<f64>) {
+        let part = match (now, self.at) {
+            (Some(now), Some(then)) => ((now - then) * 60.0).clamp(0.0, 1.0),
+            _ => 1.0,
+        };
+        self.at = now;
+        self.credit = (self.credit + AHEAD_SHARE * part).min(AHEAD_SHARE);
+    }
+
+    /// Whether there is credit for a step.
+    fn may_spend(&self) -> bool {
+        self.credit > 0.0
+    }
+
+    /// A step of `cost` (its kind's, [`counted`]) that took `took` on the
+    /// host's clock: charged what it took, at least its cost where the
+    /// clock is too coarse to measure it.
+    fn charge(&mut self, cost: f64, took: f64) {
+        if took > 0.0 {
+            self.resolution = self.resolution.min(took);
+        }
+        let charge = if self.coarse() { took.max(cost) } else { took };
+        self.credit -= charge;
+        self.charged = Some(charge);
+    }
+
+    /// Whether the clock is too coarse to measure a step by.
+    fn coarse(&self) -> bool {
+        self.resolution > COARSE_CLOCK
+    }
+
+    /// The shell's measure of a whole frame's `work` ([`Stills::frame_took`]).
+    fn frame_took(&mut self, work: f64) {
+        match self.charged.take() {
+            Some(charged) => {
+                let extra = self.base.map_or(0.0, |b| work - b) - charged;
+                if extra > 0.0 {
+                    self.credit -= extra;
+                }
+            }
+            None => self.base = Some(self.base.map_or(work, |b| b + (work - b) * BASE_WEIGHT)),
+        }
+    }
+
+    /// Drawing ahead shut: no credit kept for later (a debt stays).
+    fn close(&mut self) {
+        self.credit = self.credit.min(0.0);
+    }
+}
 
 /// The most live tiles drawn at once (Note colors' three; a chooser asking
 /// more has the rest as stills).
@@ -190,6 +258,21 @@ struct Job {
     /// brightness) drawn at its moment in a still where they do not, as
     /// reduced motion has it where they do (round PX-H).
     reduced: bool,
+}
+
+impl Job {
+    /// Whether it is drawn over the music's analysis (a generated
+    /// background, or one over a scene's song picture).
+    fn wants_music(&self) -> bool {
+        matches!(self.draws, Draws::Generated(..)) || self.over.is_some()
+    }
+
+    /// Whether its scene's backdrop shows the song's picture.
+    fn wants_picture(&self) -> bool {
+        self.draws
+            .scene()
+            .is_some_and(|s| matches!(s.backdrop, SceneBackdrop::Song | SceneBackdrop::Generated))
+    }
 }
 
 /// What a still draws (`Still::subject`).
@@ -282,24 +365,25 @@ pub fn take_ahead_step() -> Option<&'static str> {
     AHEAD_STEP.take()
 }
 
-/// A still's kind, as [`counted`] tells them apart.
-fn kind(job: &Job) -> &'static str {
+/// A still's kind, by name (the debug state's, [`take_ahead_step`]) and
+/// what it costs to draw ([`counted`]).
+fn kind(job: &Job) -> (&'static str, f64) {
     if job.compose.is_some() {
-        return "made from others";
+        return ("made from others", 0.003);
     }
     match &job.draws {
-        Draws::Field => "field",
-        Draws::Phrase(_) => "phrase",
-        Draws::Generated(..) => "generated",
+        Draws::Field => ("field", 0.005),
+        Draws::Phrase(_) => ("phrase", 0.010),
+        Draws::Generated(..) => ("generated", 0.003),
         Draws::Scene(scene) => {
             if job.hand.is_some() {
-                "scene with a hand"
+                ("scene with a hand", 0.017)
             } else if job.touch.is_some() {
-                "scene with touch controls"
+                ("scene with touch controls", 0.019)
             } else if scene_words(scene) {
-                "scene with words"
+                ("scene with words", 0.031)
             } else {
-                "scene"
+                ("scene", 0.005)
             }
         }
     }
@@ -400,29 +484,46 @@ impl<T: Clone + Weighs> Queue<T> {
         self.shown_sources = wanted.stills.iter().map(|s| s.source.clone()).collect();
         let mut ready = Vec::new();
         for (still, job) in wanted.stills.iter().zip(jobs) {
-            match self.kept.get(&job.key) {
-                Some(t) => {
-                    ready.push((still.source.clone(), t.clone()));
-                    self.touch(&job.key);
-                    let set = self.drawn.as_ref().map(Rc::downgrade);
-                    self.given.insert(still.source.clone(), (job.key.clone(), set));
-                }
+            let set = self.drawn.as_ref().map(Rc::downgrade);
+            match self.give(&still.source, &job.key, set) {
+                Some(given) => ready.push(given),
                 // Only those kept wanted (round PL): none drawn.
                 None if wanted.kept_only() => {}
                 None => {
                     // What it is made from first, each once (a pair's
                     // parts, a part of a screen's whole).
-                    for part in job.compose.iter().flat_map(Compose::inputs) {
-                        if !self.kept.contains_key(&part.key) && !self.jobs.iter().any(|j| j.key == part.key) {
-                            self.jobs.push_back(part.clone());
-                        }
-                    }
+                    self.queue_parts(job, false);
                     self.jobs.push_back(job.clone());
                 }
             }
         }
         self.tell(&ready);
         ready
+    }
+
+    /// `key`'s still, where it is kept, given `source`: shown now, the
+    /// painter holding it for `source` until it is let go, `set` the
+    /// screen's told it is drawn.
+    fn give(&mut self, source: &str, key: &str, set: DrawnSet) -> Option<(String, T)> {
+        let t = self.kept.get(key)?.clone();
+        self.touch(key);
+        self.given.insert(source.to_string(), (key.to_string(), set));
+        Some((source.to_string(), t))
+    }
+
+    /// What `job` is made from (a pair's parts, a part of a screen's
+    /// whole) queued, each not kept nor queued already, drawn ahead
+    /// where `ahead` says.
+    fn queue_parts(&mut self, job: &Job, ahead: bool) {
+        for part in job.compose.iter().flat_map(Compose::inputs) {
+            if !self.kept.contains_key(&part.key) && !self.jobs.iter().any(|j| j.key == part.key) {
+                let mut part = part.clone();
+                if ahead {
+                    part.ahead = true;
+                }
+                self.jobs.push_back(part);
+            }
+        }
     }
 
     /// Those of `wanted`'s stills kept already and not in its drawn set
@@ -435,12 +536,7 @@ impl<T: Clone + Weighs> Queue<T> {
             if wanted.drawn.borrow().contains(&still.source) {
                 continue;
             }
-            if let Some(t) = self.kept.get(&job.key) {
-                ready.push((still.source.clone(), t.clone()));
-                self.touch(&job.key);
-                let set = Some(Rc::downgrade(&wanted.drawn));
-                self.given.insert(still.source.clone(), (job.key.clone(), set));
-            }
+            ready.extend(self.give(&still.source, &job.key, Some(Rc::downgrade(&wanted.drawn))));
         }
         let mut drawn = wanted.drawn.borrow_mut();
         drawn.extend(ready.iter().map(|(s, _)| s.clone()));
@@ -479,8 +575,24 @@ impl<T: Clone + Weighs> Queue<T> {
         if self.ahead_full {
             return 0;
         }
-        self.ahead.iter().filter(|j| !self.kept.contains_key(&j.key)).count()
+        self.ahead.iter().filter(|j| !self.ahead_kept(&j.key)).count()
             + self.jobs.iter().filter(|j| j.ahead && !j.part).count()
+    }
+
+    /// Whether any still is left to draw ahead ([`Queue::ahead_left`] over
+    /// 0), the list looked at up to the first still not kept (efficiency
+    /// 3: a frame's question, never the whole list's count).
+    fn ahead_any(&self) -> bool {
+        !self.ahead_full
+            && (self.ahead.iter().any(|j| !self.ahead_kept(&j.key))
+                || self.jobs.iter().any(|j| j.ahead && !j.part))
+    }
+
+    /// Whether a still drawn ahead's `key` is kept (counted in tests).
+    fn ahead_kept(&self, key: &str) -> bool {
+        #[cfg(test)]
+        tests::AHEAD_LOOKUPS.set(tests::AHEAD_LOOKUPS.get() + 1);
+        self.kept.contains_key(key)
     }
 
     /// The next still to draw ahead (and its parts), where no screen's
@@ -502,13 +614,7 @@ impl<T: Clone + Weighs> Queue<T> {
                 self.ahead_passed.insert(job.key);
                 continue;
             }
-            for part in job.compose.iter().flat_map(Compose::inputs) {
-                if !self.kept.contains_key(&part.key) && !self.jobs.iter().any(|j| j.key == part.key) {
-                    let mut part = part.clone();
-                    part.ahead = true;
-                    self.jobs.push_back(part);
-                }
-            }
+            self.queue_parts(&job, true);
             self.jobs.push_back(job);
             return true;
         }
@@ -633,10 +739,7 @@ impl<T: Clone + Weighs> Queue<T> {
     /// every source showing it that is not asked for now (one asked for
     /// now shows it until its new picture comes).
     fn let_go(&mut self, key: &str) {
-        self.ahead_drawn.retain(|k| k != key);
-        if let Some(t) = self.kept.remove(key) {
-            self.bytes -= t.bytes();
-        }
+        self.drop_kept(key);
         let gone: Vec<String> = self
             .given
             .iter()
@@ -673,11 +776,17 @@ impl<T: Clone + Weighs> Queue<T> {
     /// Forgets the still drawn as `key` shows: asked for again, it is
     /// drawn again (a stand-in's, round LT).
     fn forget(&mut self, key: &str) {
+        self.drop_kept(key);
+        self.order.retain(|k| k != key);
+    }
+
+    /// `key`'s still dropped: its bytes, and its place among those drawn
+    /// ahead.
+    fn drop_kept(&mut self, key: &str) {
+        self.ahead_drawn.retain(|k| k != key);
         if let Some(t) = self.kept.remove(key) {
             self.bytes -= t.bytes();
         }
-        self.order.retain(|k| k != key);
-        self.ahead_drawn.retain(|k| k != key);
     }
 
     fn tell(&self, ready: &[(String, T)]) {
@@ -701,6 +810,28 @@ fn shows_chat(still: &ddi_ui::screens::chooser::Still) -> bool {
 
 /// What a still is drawn from: its options, its skin and the key the
 /// cache knows it by.
+/// A still another is made from ([`Compose`]): never live, its source
+/// its key, kept and never given to the painter.
+fn part_job(mut still: ddi_ui::screens::chooser::Still) -> Job {
+    still.live = false;
+    let mut job = job_of(&still);
+    job.source = job.key.clone();
+    job.part = true;
+    job
+}
+
+/// `still`'s job made by `compose` from its parts, `first` the one it
+/// takes the rest of what it is from, `key` what it is kept by.
+fn made_from(still: &ddi_ui::screens::chooser::Still, first: Job, key: String, compose: Compose) -> Job {
+    let mut job = first;
+    job.source = still.source.clone();
+    job.part = false;
+    job.size = still.size;
+    job.key = key;
+    job.compose = Some(compose);
+    job
+}
+
 fn job_of(still: &ddi_ui::screens::chooser::Still) -> Job {
     #[cfg(test)]
     tests::JOBS_MADE.set(tests::JOBS_MADE.get() + 1);
@@ -714,20 +845,11 @@ fn job_of(still: &ddi_ui::screens::chooser::Still) -> Job {
             let mut s = s.clone();
             s.beside = None;
             s.size = [width, tall];
-            s.live = false;
-            let mut job = job_of(&s);
-            job.source = job.key.clone();
-            job.part = true;
-            job
+            part_job(s)
         };
         let (a, b) = (part(still, left), part(beside, right));
-        let mut job = a.clone();
-        job.source = still.source.clone();
-        job.part = false;
-        job.size = still.size;
-        job.key = format!("pair|{}|{}|{:?}", a.key, b.key, still.size);
-        job.compose = Some(Compose::Pair(Box::new([a, b])));
-        return job;
+        let key = format!("pair|{}|{}|{:?}", a.key, b.key, still.size);
+        return made_from(still, a.clone(), key, Compose::Pair(Box::new([a, b])));
     }
     if let Some(crop) = still.subject.scene().and_then(|s| s.part) {
         // A part of a screen (round PX-I): the whole screen a still of
@@ -742,17 +864,9 @@ fn job_of(still: &ddi_ui::screens::chooser::Still) -> Job {
             (w as f32 / (r - l).max(0.05)).round().max(1.0) as u32,
             (h as f32 / (b - t).max(0.05)).round().max(1.0) as u32,
         ];
-        s.live = false;
-        let mut whole = job_of(&s);
-        whole.source = whole.key.clone();
-        whole.part = true;
-        let mut job = whole.clone();
-        job.source = still.source.clone();
-        job.part = false;
-        job.size = still.size;
-        job.key = format!("crop|{}|{crop:?}|{:?}", whole.key, still.size);
-        job.compose = Some(Compose::Crop(crop, Box::new(whole)));
-        return job;
+        let whole = part_job(s);
+        let key = format!("crop|{}|{crop:?}|{:?}", whole.key, still.size);
+        return made_from(still, whole.clone(), key, Compose::Crop(crop, Box::new(whole)));
     }
     let mut options = FieldPreviewOptions {
         still: true,
@@ -1345,9 +1459,9 @@ pub struct Stills<L: SkinLoad> {
     /// ([`KEPT_BYTES_SMALL`]).
     small: bool,
     /// Drawing ahead (round PL): whether the shell's gates are open this
-    /// frame ([`Stills::set_ahead_open`]), the credit of the frame's share
-    /// left ([`AHEAD_SHARE`]) and the clock's smallest step seen.
+    /// frame ([`Stills::set_ahead_open`]) and the frames' share of it.
     ahead_open: bool,
+    share: AheadShare,
     /// Gameplay shows (round PA2, [`Stills::set_play`]).
     play: bool,
     /// Whether this frame's step draws the next still (code review 4:
@@ -1356,20 +1470,10 @@ pub struct Stills<L: SkinLoad> {
     /// clock (the live tiles' frames never charged to drawing ahead).
     still_step: bool,
     still_took: Option<f64>,
-    /// When the share's credit was last added to, on the host's clock
-    /// (code review 4: the share a unit of time, [`Stills::take_ahead`]).
-    credit_at: Option<f64>,
     /// The skin the stills' preview holds was readied for a still drawn
     /// ahead, no screen's still since (round PA3,
     /// [`Stills::let_go_once_listed`]).
     ahead_skin: bool,
-    credit: f64,
-    resolution: f64,
-    /// What this frame's step of drawing ahead was charged, and the
-    /// running mean of the work of the frames that took none, as the
-    /// shell measured them ([`Stills::frame_took`]).
-    charged: Option<f64>,
-    base: Option<f64>,
     /// Where the shell's music and picture come from
     /// ([`Stills::set_sources`]), and whether each is waited for.
     sources: Option<Sources>,
@@ -1551,14 +1655,10 @@ impl<L: SkinLoad> Default for Stills<L> {
             small: false,
             ahead_open: false,
             play: false,
+            share: AheadShare::default(),
             still_step: true,
             still_took: None,
-            credit_at: None,
             ahead_skin: false,
-            credit: 0.0,
-            resolution: f64::INFINITY,
-            charged: None,
-            base: None,
             sources: None,
             music_wanted: false,
             picture_wanted: false,
@@ -1829,7 +1929,7 @@ impl<L: SkinLoad> Stills<L> {
             }
         }
         if !open {
-            self.credit = self.credit.min(0.0);
+            self.share.close();
         }
         self.ahead_open = open;
     }
@@ -1864,8 +1964,11 @@ impl<L: SkinLoad> Stills<L> {
     /// (a setting, the language, the level, a skin replaced) reads the
     /// skin it needs again.
     fn let_go_once_listed(&mut self) {
-        let listed = self.queue.ahead_left() == 0 && !self.queue.jobs.iter().any(|j| j.ahead);
-        if !self.ahead_skin || !listed || self.queue.shown_pending() || !self.live.is_empty() || !self.skin_kept() {
+        if !self.ahead_skin {
+            return;
+        }
+        let listed = !self.queue.ahead_any() && !self.queue.jobs.iter().any(|j| j.ahead);
+        if !listed || self.queue.shown_pending() || !self.live.is_empty() || !self.skin_kept() {
             return;
         }
         self.ahead_skin = false;
@@ -1930,7 +2033,7 @@ impl<L: SkinLoad> Stills<L> {
     /// Whether drawing ahead wants frames now: open, with stills left
     /// (shut, or done, it asks for none).
     pub fn ahead_wants_frames(&self) -> bool {
-        self.ahead_open && self.queue.ahead_left() > 0
+        self.ahead_open && self.queue.ahead_any()
     }
 
     /// The next still to draw ahead taken where the frame's share has
@@ -1944,33 +2047,19 @@ impl<L: SkinLoad> Stills<L> {
         if !self.ahead_open {
             return false;
         }
-        // The share by the frame's length (code review 4): a frame at
-        // 120 Hz adds half what one at 60 Hz does, a longer one no more
-        // than a 60 Hz frame's (no clock: a whole frame's).
         let now = self.host_clock().map(|c| c());
-        let part = match (now, self.credit_at) {
-            (Some(now), Some(then)) => ((now - then) * 60.0).clamp(0.0, 1.0),
-            _ => 1.0,
-        };
-        self.credit_at = now;
-        self.credit = (self.credit + AHEAD_SHARE * part).min(AHEAD_SHARE);
+        self.share.earn(now);
         if self.queue.shown_pending() {
             return false;
         }
         if self.queue.jobs.iter().any(|j| j.ahead) {
-            return self.credit > 0.0;
+            return self.share.may_spend();
         }
-        if self.credit <= 0.0 {
+        if !self.share.may_spend() {
             return false;
         }
         let (music, picture) = (self.music().is_some(), self.picture().is_some());
-        let may = |j: &Job| {
-            let wants_music = matches!(j.draws, Draws::Generated(..)) || j.over.is_some();
-            let wants_picture = j.draws.scene().is_some_and(|s| {
-                matches!(s.backdrop, SceneBackdrop::Song | SceneBackdrop::Generated)
-            });
-            (music || !wants_music) && (picture || !wants_picture)
-        };
+        let may = |j: &Job| (music || !j.wants_music()) && (picture || !j.wants_picture());
         if !self.queue.pull_ahead(may) {
             return false;
         }
@@ -2038,8 +2127,7 @@ impl<L: SkinLoad> Stills<L> {
         if !matches!(self.music, MusicState::Unasked) {
             return false;
         }
-        let wants = |j: &Job| matches!(j.draws, Draws::Generated(..)) || j.over.is_some();
-        let wants = self.queue.jobs.iter().any(wants) || self.live.iter().any(|l| wants(&l.job));
+        let wants = self.queue.jobs.iter().any(Job::wants_music) || self.live.iter().any(|l| l.job.wants_music());
         if wants {
             self.music = MusicState::Asked;
         }
@@ -2053,12 +2141,7 @@ impl<L: SkinLoad> Stills<L> {
         if !matches!(self.picture, PictureState::Unasked) {
             return false;
         }
-        let wants = |j: &Job| {
-            j.draws.scene().is_some_and(|s| {
-                matches!(s.backdrop, SceneBackdrop::Song | SceneBackdrop::Generated)
-            })
-        };
-        let wants = self.queue.jobs.iter().any(wants) || self.live.iter().any(|l| wants(&l.job));
+        let wants = self.queue.jobs.iter().any(Job::wants_picture) || self.live.iter().any(|l| l.job.wants_picture());
         if wants {
             self.picture = PictureState::Asked;
         }
@@ -2164,7 +2247,7 @@ impl<L: SkinLoad> Stills<L> {
             let front = self.queue.jobs.front().filter(|j| j.ahead && still);
             let counted_now = front.map(counted);
             let skin = self.staging.is_some() || !self.skin.skin_in();
-            let what = front.map(|j| (kind(j), j.key.clone()));
+            let what = front.map(|j| (kind(j).0, j.key.clone()));
             out.extend(given(self.step(device, queue, encoder, float, start, install)));
             self.still_step = true;
             if let Some((kind, key)) = what {
@@ -2176,13 +2259,7 @@ impl<L: SkinLoad> Stills<L> {
                 }));
             }
             if let (Some(cost), Some(took)) = (counted_now, self.still_took.take()) {
-                if took > 0.0 {
-                    self.resolution = self.resolution.min(took);
-                }
-                let coarse = self.resolution > COARSE_CLOCK;
-                let charge = if coarse { took.max(cost) } else { took };
-                self.credit -= charge;
-                self.charged = Some(charge);
+                self.share.charge(cost, took);
             }
         }
         self.follow_sources();
@@ -2198,15 +2275,7 @@ impl<L: SkinLoad> Stills<L> {
     /// step's own measure: in Firefox a step measured at 5 ms made a frame
     /// of 30.
     pub fn frame_took(&mut self, work: f64) {
-        match self.charged.take() {
-            Some(charged) => {
-                let extra = self.base.map_or(0.0, |b| work - b) - charged;
-                if extra > 0.0 {
-                    self.credit -= extra;
-                }
-            }
-            None => self.base = Some(self.base.map_or(work, |b| b + (work - b) * BASE_WEIGHT)),
-        }
+        self.share.frame_took(work);
     }
 
     /// The pictures' emotes' frame (round EM): what came back taken in;
@@ -2538,7 +2607,7 @@ impl<L: SkinLoad> Stills<L> {
         let preview = self.preview.get_or_insert_with(new);
         // Drawing ahead on a coarse clock: a smaller share of the skin's
         // textures a frame.
-        let coarse = job.ahead && self.resolution > COARSE_CLOCK;
+        let coarse = job.ahead && self.share.coarse();
         let budget = if coarse { STAGE_PIXELS / AHEAD_STAGE_COARSE } else { STAGE_PIXELS };
         let staging = (&mut self.staging, budget);
         if !ready_skin(&mut self.skin, preview, staging, &job.want, device, queue, start, install) {
@@ -3355,6 +3424,28 @@ mod tests {
         /// The jobs made ([`job_of`], a pair's parts each one) on this
         /// thread.
         pub(super) static JOBS_MADE: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+        /// The keys of stills drawn ahead looked up among those kept
+        /// ([`Queue::ahead_kept`]) on this thread.
+        pub(super) static AHEAD_LOOKUPS: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+    }
+
+    /// Round S6A (efficiency 3): what a frame asks of the list drawn
+    /// ahead (whether it is done, whether it wants frames) looks up the
+    /// first still not kept, never the whole list.
+    #[test]
+    fn a_frame_looks_up_the_list_drawn_ahead_once() {
+        let mut s: Stills<Never> = Stills::default();
+        s.queue.set_ahead(jobs_of(&pictures("chooser-still/row", 200, 0)));
+        s.set_ahead_open(true);
+        let before = AHEAD_LOOKUPS.get();
+        s.let_go_once_listed();
+        assert!(s.ahead_wants_frames());
+        let looked = AHEAD_LOOKUPS.get() - before;
+        println!("keys looked up in a frame with 200 stills left: {looked}");
+        // Before round S6A: 400 (the whole list counted twice).
+        assert_eq!(looked, 1);
+        // The debug state's count still counts them all.
+        assert_eq!(s.ahead_left(), 200);
     }
 
     /// A request's stills each made into its job once (efficiency round
@@ -3385,6 +3476,57 @@ mod tests {
         assert_eq!(made, 5);
     }
 
+    /// Round S6A: the share's credit on its own, without a GPU: earned by
+    /// the frame's length up to one frame's share, a step charged what it
+    /// took (at least its cost on a coarse clock), none kept once shut
+    /// but a debt.
+    #[test]
+    fn the_shares_credit_is_earned_by_time_and_spent_by_steps() {
+        let mut a = AheadShare::default();
+        assert!(!a.may_spend());
+        // No clock: a whole frame's share.
+        a.earn(None);
+        assert_eq!(a.credit, AHEAD_SHARE);
+        // Never more than one frame's worth.
+        a.earn(None);
+        assert_eq!(a.credit, AHEAD_SHARE);
+        // At 120 Hz half a 60 Hz frame's; a long frame no more than one.
+        let mut a = AheadShare::default();
+        a.earn(Some(10.0));
+        a.credit = 0.0;
+        a.earn(Some(10.0 + 1.0 / 120.0));
+        assert!((a.credit - AHEAD_SHARE / 2.0).abs() < 1e-12, "{}", a.credit);
+        a.credit = 0.0;
+        a.earn(Some(20.0));
+        assert_eq!(a.credit, AHEAD_SHARE);
+        // A fine clock (a step measured at 0.1 ms): charged what it took,
+        // less than its kind's cost.
+        a.charge(0.017, 0.0001);
+        assert!(!a.coarse());
+        assert!((a.credit - (AHEAD_SHARE - 0.0001)).abs() < 1e-12);
+        assert!(a.may_spend());
+        a.charge(0.003, 0.005);
+        assert!(!a.coarse());
+        assert!(!a.may_spend());
+        // Shut: a debt stays, no credit is kept.
+        a.close();
+        assert!(a.credit < 0.0);
+        let mut b = AheadShare { credit: AHEAD_SHARE, ..AheadShare::default() };
+        b.close();
+        assert_eq!(b.credit, 0.0);
+        // A coarse clock (a millisecond's steps): at least the kind's cost.
+        let mut c = AheadShare::default();
+        c.earn(None);
+        c.charge(0.017, 0.001);
+        assert!(c.coarse());
+        assert!((c.credit - (AHEAD_SHARE - 0.017)).abs() < 1e-12);
+        assert_eq!(c.charged, Some(0.017));
+        // A step that measured nothing: its cost, the clock unmeasured.
+        let mut d = AheadShare::default();
+        d.charge(0.005, 0.0);
+        assert_eq!((d.credit, d.resolution), (-0.005, f64::INFINITY));
+    }
+
     /// The web's whole frames charge drawing ahead what a frame with a
     /// step took past the frames without one, less what the step was
     /// charged already; frames without one charge nothing.
@@ -3395,19 +3537,19 @@ mod tests {
             s.frame_took(0.004);
         }
         // A step charged 5 ms whose frame took 30 ms: 21 ms more.
-        let credit = s.credit;
-        s.charged = Some(0.005);
+        let credit = s.share.credit;
+        s.share.charged = Some(0.005);
         s.frame_took(0.030);
-        assert!((credit - s.credit - 0.021).abs() < 1e-6, "{}", credit - s.credit);
+        assert!((credit - s.share.credit - 0.021).abs() < 1e-6, "{}", credit - s.share.credit);
         // One whose frame took no more than it was charged: nothing more.
-        let credit = s.credit;
-        s.charged = Some(0.005);
+        let credit = s.share.credit;
+        s.share.charged = Some(0.005);
         s.frame_took(0.008);
-        assert_eq!(credit, s.credit);
+        assert_eq!(credit, s.share.credit);
         // Frames without a step charge nothing.
         s.frame_took(0.030);
         s.frame_took(0.030);
-        assert_eq!(credit, s.credit);
+        assert_eq!(credit, s.share.credit);
     }
 
     /// What [`Stills::tidy`] needs: a load never in.
@@ -4019,7 +4161,7 @@ mod tests {
                 let front = s.queue.jobs.front().is_some_and(|j| j.ahead);
                 if still && front {
                     n += 1;
-                    s.credit -= 0.020;
+                    s.share.credit -= 0.020;
                 }
             }
             n
@@ -4100,7 +4242,7 @@ mod tests {
                 now.set(now.get() + 1.0 / hz);
                 if s.ahead_turn() && s.queue.jobs.front().is_some_and(|j| j.ahead) {
                     n += 1;
-                    s.credit -= 0.020;
+                    s.share.credit -= 0.020;
                 }
             }
             n
