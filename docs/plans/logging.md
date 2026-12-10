@@ -449,6 +449,20 @@ file's name is reused where the switch is turned off and on within one
 second (the second open fails, `create_new`, and the run writes no file
 until the next change).
 
+### Who may say what (round S6C, 2026-12-10)
+
+**The census.** `crates/log/tests/census.rs` reads every `ddi_log::` call
+under `crates/desktop/src` and `crates/web/src` as text, and each value
+it writes by `%`, `?` or `{}`: a value is a `said` function's result (a
+function of a module named `said`, a `said()` method, desktop's
+`logging::relative`, the web's `logging::js`), or it is listed there
+with why it may be written as it is (a number, a kind, a device's words,
+a test's own), or it is text no `said` function says yet. A value of
+none of these fails the test, and so does a listed one no longer
+written. The count when it was made (2026-12-10, at `39f3c2717`): 261
+values, 127 said; of the 134 others 12 numbers, 36 kinds, 30 a device's
+or a driver's words, 2 a test's own and 54 text.
+
 ### The targets
 
 | Target | Area |

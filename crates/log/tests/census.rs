@@ -1,0 +1,398 @@
+//! What the shells' records say, counted (round S6C,
+//! `docs/plans/logging.md`, "Who may say what"): every `ddi_log::` call
+//! under `crates/desktop/src` and `crates/web/src` read as text, and each
+//! value it writes by `%`, `?` or `{}` (a `Display` or `Debug` of
+//! something) found to be either a `said` function's result, which is the
+//! one place that decides what a record may carry of a thing, or one this
+//! census lists below with why it may be written as it is. A value that is
+//! neither fails the test: a new one is said through a `said` function,
+//! or added here once read. A value no longer there fails it too, so the
+//! list stays the truth. A value given bare (`n = count`, `kind`) is the
+//! record's own number, yes or no or text: not counted here.
+//!
+//! `DDI_CENSUS=1 cargo test -p ddi-log --test census -- --nocapture`
+//! prints every value and the counts.
+
+use std::path::{Path, PathBuf};
+
+/// Why a value that is no `said` function's result may be written as it
+/// is (read at the call site).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+enum Why {
+    /// A number, or numbers in words of the game's (`12 KB`).
+    Number,
+    /// An enum's kind, a variant's name, or the game's own fixed words.
+    Kind,
+    /// A device's product name, model or settings, or what a graphics
+    /// or video driver, wgpu or a decoder of ours said
+    /// (`docs/plans/logging.md`, "What a record carries": devices, the
+    /// maintainer's decision of 2026-12-08; the graphics' failures as wgpu
+    /// and the browser word them; the video decoder's lines).
+    Device,
+    /// Text that may carry what a record must not (a file's name, a
+    /// person's words) and that no `said` function says yet: the number
+    /// this census exists to bring to zero.
+    Text,
+    /// A test's own record, with a path on purpose.
+    Test,
+}
+
+use Why::*;
+
+/// Every value read and allowed, by file (under `crates/`) and value
+/// (`name = %expr`, its spaces made one).
+const REVIEWED: &[(&str, &str, Why)] = &[
+    ("desktop/src/audio/mod.rs", "error = %e", Device),
+    ("desktop/src/audio/mod.rs", "device = %name", Device),
+    ("desktop/src/audio/mod.rs", "buffer = %buffer", Device),
+    ("desktop/src/audio/mod.rs", "device = %info.device", Device),
+    ("desktop/src/audio/mod.rs", "host = %info.host", Device),
+    ("desktop/src/audio/mod.rs", "latency = %latency", Number),
+    ("desktop/src/cache/mod.rs", "error = %e.kind()", Kind),
+    ("desktop/src/chat.rs", "via = ?f.via", Kind),
+    ("desktop/src/chat/picture.rs", "via = ?read.via", Kind),
+    ("desktop/src/chat/picture.rs", "via = ?fetch.via", Kind),
+    ("desktop/src/chat/picture.rs", "file = %s.file", Text),
+    ("desktop/src/chat/picture.rs", "why = %s.why", Text),
+    ("desktop/src/chat/picture.rs", "error = %e", Text),
+    (
+        "desktop/src/chat/picture.rs",
+        "answer = %answer.as_ref().map_or_else( |e| crate::logging::without_addresses(e), |t| format!(\"{} bytes\", t.len()) )",
+        Kind,
+    ),
+    ("desktop/src/chooser_music.rs", "song = %id", Text),
+    ("desktop/src/chooser_music.rs", "error = %e", Text),
+    ("desktop/src/editor.rs", "error = %e", Text),
+    ("desktop/src/editor/new_song.rs", "error = %e.kind()", Kind),
+    ("desktop/src/history.rs", "error = %e", Text),
+    ("desktop/src/instance.rs", "error = %e", Text),
+    ("desktop/src/lib.rs", "error = %e", Device),
+    ("desktop/src/logging.rs", "unread = %unread.join(\",\")", Kind),
+    ("desktop/src/logging.rs", "error = %e.kind()", Kind),
+    ("desktop/src/logging.rs", "error = %e", Text),
+    ("desktop/src/logging.rs", "path = %whole", Test),
+    ("desktop/src/online.rs", "error = %e", Text),
+    ("desktop/src/options.rs", "error = %e", Text),
+    ("desktop/src/pads.rs", "ids = %ids", Device),
+    ("desktop/src/pads.rs", "error = %e", Device),
+    ("desktop/src/play/host.rs", "error = %error", Text),
+    ("desktop/src/play/skins.rs", "error = %e", Text),
+    ("desktop/src/play/skins.rs", "file = %path", Text),
+    ("desktop/src/play/skins.rs", "skin = %said", Kind),
+    ("desktop/src/play/skins.rs", "why = %why", Text),
+    ("desktop/src/play/skins.rs", "skin = %self.said[*i]", Kind),
+    ("desktop/src/play/skins.rs", "report = %r.report.summary()", Number),
+    ("desktop/src/ratings.rs", "error = %e", Device),
+    ("desktop/src/room.rs", "error = %e", Text),
+    ("desktop/src/room.rs", "song = %song", Number),
+    ("desktop/src/room.rs", "stage = %stage", Number),
+    ("desktop/src/share.rs", "error = %e.kind()", Kind),
+    ("desktop/src/shell.rs", "error = %e", Text),
+    ("desktop/src/shell.rs", "status = ?other", Kind),
+    ("desktop/src/shell.rs", "adapter = %info.name", Device),
+    ("desktop/src/shell.rs", "driver = %info.driver_info", Device),
+    ("desktop/src/shell.rs", "backend = ?info.backend", Kind),
+    ("desktop/src/shell.rs", "kind = ?info.device_type", Kind),
+    ("desktop/src/shell.rs", "error = %error", Device),
+    ("desktop/src/shell.rs", "message = %message", Device),
+    ("desktop/src/shell.rs", "reason = ?reason", Kind),
+    ("desktop/src/sources/find.rs", "operation = %op", Kind),
+    ("desktop/src/sources/find.rs", "plugin = %plugin", Kind),
+    ("desktop/src/sources/mod.rs", "error = %e.kind()", Kind),
+    ("desktop/src/start_log.rs", "{} text", Kind),
+    ("desktop/src/start_log.rs", "{} step = step", Kind),
+    ("desktop/src/store.rs", "error = %e", Text),
+    (
+        "desktop/src/store.rs",
+        "kept_as = %aside.map_or(\"nothing\".into(), |p| crate::logging::relative(&p))",
+        Kind,
+    ),
+    ("desktop/src/studio.rs", "why = ?why", Kind),
+    ("desktop/src/studio.rs", "error = %e", Text),
+    ("desktop/src/video.rs", "{} id", Number),
+    ("desktop/src/video.rs", "{} status.backend", Device),
+    (
+        "desktop/src/video.rs",
+        "{} status .fallback .as_ref() .map_or(String::new(), |e| format!(\" ({e})\"))",
+        Device,
+    ),
+    ("desktop/src/video.rs", "decoder = %decoder", Device),
+    ("desktop/src/video.rs", "sandbox = %sandbox", Device),
+    ("desktop/src/video.rs", "cause = %cause", Device),
+    ("desktop/src/video/metal.rs", "error = %e", Device),
+    ("web/src/chat.rs", "via = ?f.via", Kind),
+    ("web/src/chooser_music.rs", "song = %entry.id", Text),
+    ("web/src/components/game_canvas.rs", "filled = ?filled", Kind),
+    ("web/src/logging.rs", "unread = %unread.join(\",\")", Kind),
+    ("web/src/movies.rs", "{} line", Device),
+    ("web/src/movies.rs", "picture = ?p", Number),
+    ("web/src/noteskins.rs", "report = %report.summary()", Number),
+    ("web/src/noteskins.rs", "error = %e", Text),
+    ("web/src/noteskins.rs", "file = %path", Text),
+    ("web/src/picture_emotes.rs", "via = ?fetch.via", Kind),
+    ("web/src/picture_emotes.rs", "via = ?read.via", Kind),
+    (
+        "web/src/picture_emotes.rs",
+        "answer = %answer.as_ref().map_or_else( |e| ddi_session::said::js_error(e), |t| format!(\"{} bytes\", t.len()) )",
+        Kind,
+    ),
+    ("web/src/room.rs", "error = %e", Text),
+    ("web/src/room.rs", "error = %error", Kind),
+    ("web/src/room.rs", "song = %song", Number),
+    ("web/src/room.rs", "stage = %job.stage", Number),
+    ("web/src/web/audio.rs", "error = %e", Kind),
+    ("web/src/web/gamepad.rs", "id = %id", Device),
+    ("web/src/web/gfx.rs", "detail = %detail", Device),
+    ("web/src/web/gfx.rs", "error = %err", Device),
+    ("web/src/web/screen.rs", "error = %e", Device),
+    ("web/src/web/screen.rs", "error = %error", Device),
+];
+
+/// The calls that are a `said` function: a function of a module named
+/// `said` (`ddi_session::said::js_error(…)`, `said::skin_text(…)`), a
+/// `said()` method, and desktop's and the web's own words for a path and
+/// a browser's value (`logging::relative`, `logging::js`) and the names
+/// desktop gave the shared ones.
+fn is_said(expr: &str) -> bool {
+    let e = expr.trim_start_matches(['&', '*']).trim();
+    let call = |name: &str| {
+        e.find(name).is_some_and(|at| {
+            let before = &e[..at];
+            (before.is_empty() || before.ends_with("::"))
+                && before.chars().all(|c| c.is_alphanumeric() || c == '_' || c == ':')
+        })
+    };
+    let said_path = e.find("said::").is_some_and(|at| {
+        let before = &e[..at];
+        before.chars().all(|c| c.is_alphanumeric() || c == '_' || c == ':')
+            && e[at + "said::".len()..]
+                .find('(')
+                .is_some_and(|p| e[at + "said::".len()..at + "said::".len() + p].chars().all(|c| c.is_alphanumeric() || c == '_'))
+    });
+    said_path
+        || (e.ends_with(".said()") && e.matches('(').count() == 1)
+        || call("logging::relative(")
+        || call("relative(")
+        || call("logging::js(")
+        || call("logging::without_addresses(")
+        || call("logging::share_said(")
+        || call("path_shape(")
+}
+
+/// A `ddi_log::` macro's arguments, from just after its `(`.
+fn arguments(s: &str, start: usize) -> Vec<String> {
+    let b = s.as_bytes();
+    let mut depth = 0usize;
+    let mut i = start;
+    let mut from = start;
+    let mut out = Vec::new();
+    while i < b.len() {
+        match b[i] {
+            b'"' => {
+                i += 1;
+                while i < b.len() && b[i] != b'"' {
+                    i += if b[i] == b'\\' { 2 } else { 1 };
+                }
+            }
+            b'r' if (b.get(i + 1) == Some(&b'"') || b.get(i + 1) == Some(&b'#'))
+                && !(i > 0 && (b[i - 1].is_ascii_alphanumeric() || b[i - 1] == b'_')) =>
+            {
+                let hashes = b[i + 1..].iter().take_while(|&&c| c == b'#').count();
+                if b.get(i + 1 + hashes) == Some(&b'"') {
+                    let close = format!("\"{}", "#".repeat(hashes));
+                    let body = i + 2 + hashes;
+                    i = body + s[body..].find(&close).expect("a raw string's end") + close.len() - 1;
+                }
+            }
+            b'\'' => {
+                // A char literal (`'"'`, `'\n'`), not a lifetime.
+                if b.get(i + 2) == Some(&b'\'') {
+                    i += 2;
+                } else if b.get(i + 1) == Some(&b'\\') {
+                    i += s[i + 2..].find('\'').map_or(0, |n| n + 2);
+                }
+            }
+            b'/' if b.get(i + 1) == Some(&b'/') => {
+                i = s[i..].find('\n').map_or(b.len(), |n| i + n);
+                continue;
+            }
+            b'(' | b'[' | b'{' => depth += 1,
+            b')' | b']' | b'}' if depth == 0 => {
+                out.push(s[from..i].to_string());
+                break;
+            }
+            b')' | b']' | b'}' => depth -= 1,
+            b',' if depth == 0 => {
+                out.push(s[from..i].to_string());
+                from = i + 1;
+            }
+            _ => {}
+        }
+        i += 1;
+    }
+    out.into_iter()
+        .map(|a| a.split_whitespace().collect::<Vec<_>>().join(" "))
+        .filter(|a| !a.is_empty())
+        .collect()
+}
+
+/// The values a call's arguments write by `%`, `?` or `{}`, each as
+/// `name = %expr`, `name = ?expr` or `{} expr`.
+fn values(args: &[String]) -> Vec<String> {
+    let mut out = Vec::new();
+    let message = args.iter().position(|a| a.starts_with('"') || a.starts_with("r#") || a.starts_with("r\""));
+    for (i, a) in args.iter().enumerate() {
+        if ["target:", "parent:", "name:"].iter().any(|p| a.starts_with(p)) {
+            continue;
+        }
+        match message {
+            Some(m) if i == m => {
+                // A format string's own captures (`"{text}"`).
+                let mut rest = a.as_str();
+                while let Some(open) = rest.find('{') {
+                    if rest[open + 1..].starts_with('{') {
+                        rest = &rest[open + 2..];
+                        continue;
+                    }
+                    let close = rest[open..].find('}').map_or(rest.len(), |c| open + c);
+                    let inner = rest[open + 1..close].split(':').next().unwrap_or_default();
+                    if !inner.is_empty() && !inner.chars().all(|c| c.is_ascii_digit()) {
+                        out.push(format!("{{}} {inner}"));
+                    }
+                    rest = &rest[(close + 1).min(rest.len())..];
+                }
+            }
+            Some(m) if i > m => out.push(format!("{{}} {a}")),
+            _ => {
+                if let Some((name, value)) = a.split_once('=').filter(|(n, v)| {
+                    !v.starts_with('=') && n.trim().chars().all(|c| c.is_alphanumeric() || c == '_' || c == '.')
+                }) {
+                    let value = value.trim();
+                    if value.starts_with('%') || value.starts_with('?') {
+                        out.push(format!("{} = {}{}", name.trim(), &value[..1], value[1..].trim()));
+                    }
+                } else if let Some(name) = a.strip_prefix('%').or_else(|| a.strip_prefix('?')) {
+                    out.push(format!("{name} = {}{name}", &a[..1]));
+                }
+            }
+        }
+    }
+    out
+}
+
+/// The expression a value writes.
+fn expression(value: &str) -> &str {
+    match value.split_once(" = ") {
+        Some((_, v)) => &v[1..],
+        None => value.trim_start_matches("{} "),
+    }
+}
+
+fn rust_files(dir: &Path, out: &mut Vec<PathBuf>) {
+    let mut entries: Vec<_> = std::fs::read_dir(dir).expect("a source folder").flatten().collect();
+    entries.sort_by_key(|e| e.path());
+    for e in entries {
+        let p = e.path();
+        if p.is_dir() {
+            rust_files(&p, out);
+        } else if p.extension().is_some_and(|x| x == "rs") {
+            out.push(p);
+        }
+    }
+}
+
+/// Every value written by the shells' records: (file under `crates/`,
+/// line, value).
+fn census() -> Vec<(String, usize, String)> {
+    let crates = Path::new(env!("CARGO_MANIFEST_DIR")).parent().expect("crates/");
+    let mut files = Vec::new();
+    for shell in ["desktop/src", "web/src"] {
+        rust_files(&crates.join(shell), &mut files);
+    }
+    let mut out = Vec::new();
+    for f in files {
+        let s = std::fs::read_to_string(&f).expect("a source file");
+        let name = f.strip_prefix(crates).unwrap().to_string_lossy().replace('\\', "/");
+        let mut at = 0;
+        while let Some(found) = s[at..].find("ddi_log::") {
+            let start = at + found + "ddi_log::".len();
+            at = start;
+            let tail = &s[start..];
+            let Some(bang) = tail.find("!(") else { break };
+            let mac = &tail[..bang];
+            if !mac.chars().all(|c| c.is_ascii_lowercase() || c == '_') {
+                continue;
+            }
+            let line = s[..start].matches('\n').count() + 1;
+            for v in values(&arguments(&s, start + bang + 2)) {
+                out.push((name.clone(), line, v));
+            }
+        }
+    }
+    out
+}
+
+#[test]
+fn every_value_the_shells_records_write_is_said_or_read() {
+    let all = census();
+    let print = std::env::var_os("DDI_CENSUS").is_some();
+    let mut said = 0;
+    let mut unread = Vec::new();
+    let mut counts = std::collections::BTreeMap::<Why, usize>::new();
+    let mut used = vec![false; REVIEWED.len()];
+    for (file, line, value) in &all {
+        if is_said(expression(value)) {
+            said += 1;
+            if print {
+                println!("said\t{file}:{line}\t{value}");
+            }
+            continue;
+        }
+        match REVIEWED.iter().position(|(f, v, _)| f == file && v == value) {
+            Some(i) => {
+                used[i] = true;
+                *counts.entry(REVIEWED[i].2).or_default() += 1;
+                if print {
+                    println!("{:?}\t{file}:{line}\t{value}", REVIEWED[i].2);
+                }
+            }
+            None => unread.push(format!("{file}:{line}\t{value}")),
+        }
+    }
+    let stale: Vec<_> = REVIEWED
+        .iter()
+        .zip(&used)
+        .filter(|(_, u)| !**u)
+        .map(|(r, _)| format!("{}\t{}", r.0, r.1))
+        .collect();
+    println!(
+        "census: {} values, {said} said, {:?}",
+        all.len(),
+        counts
+    );
+    assert!(
+        unread.is_empty(),
+        "values neither said nor read (say them through a `said` function, or list them in REVIEWED with why):\n{}",
+        unread.join("\n")
+    );
+    assert!(stale.is_empty(), "REVIEWED lists values no longer written:\n{}", stale.join("\n"));
+}
+
+/// The census reads what it should: a said value, one listed, and one of
+/// neither.
+#[test]
+fn the_census_reads_a_calls_values() {
+    let src = r#"ddi_log::warn!(target: "ddi::x", error = %said::other(&e), file = %path, n = 3, ?kind, "a {thing} of {}", x.y);"#;
+    let args = arguments(src, src.find("!(").unwrap() + 2);
+    assert_eq!(
+        values(&args),
+        ["error = %said::other(&e)", "file = %path", "kind = ?kind", "{} thing", "{} x.y"]
+    );
+    assert!(is_said("said::other(&e)"));
+    assert!(is_said("ddi_session::said::js_error(&e)"));
+    assert!(is_said("crate::logging::relative(&dir)"));
+    assert!(is_said("e.said()"));
+    assert!(!is_said("path"));
+    assert!(!is_said("e.to_string()"));
+    assert!(!is_said("said"));
+}
