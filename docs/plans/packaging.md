@@ -289,6 +289,20 @@ keeps the archives as the run's artifacts only):
 - **Linux is built on `ubuntu-latest`** (as CI tests it), so the package
   needs that release's glibc (2.39 on 24.04) or newer; an older baseline
   (a container or `ubuntu-22.04`) is a later change.
+  *No longer as written (2026-12-11):* since early December 2026
+  `ubuntu-latest` is Ubuntu 26.04, on which `release.yml` and CI's Linux
+  jobs now run (`AGENTS.md`, "Deployment"), so a package built there
+  needs 26.04's glibc or newer, not 2.39. Nothing would catch it: the
+  package check (`tools/danoni-importer/build.py`'s `native_dependencies`,
+  run by `package.py` on the game and on the importer's executables)
+  refuses a library not found, a needed library outside its list of
+  system libraries (glibc's, libgcc's and libstdc++'s, ALSA, udev and
+  OpenSSL 3) and one found outside `/lib`, `/lib64`, `/usr/lib` or
+  `/usr/lib64`; it reads no symbol versions, so it holds the package to
+  no glibc release. Which baseline the release builds for (24.04's
+  2.39 by naming `ubuntu-24.04`, an older one in a container, or
+  26.04's) is a decision for when the release comes off hold
+  (`docs/PLAN.md`, section 5, "Below these, later"), not made now.
 - **Windows ships without the video helper** for now: its FFmpeg build
   (`DDI_VIDEO_NATIVE=1`, MSYS2 with the MSVC tools) has never run, here or
   in CI, and its restricted-token sandbox has not been checked on
