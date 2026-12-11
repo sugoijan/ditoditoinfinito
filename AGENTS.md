@@ -4245,13 +4245,7 @@ dependency's licence before adding it.
   packages; files that still do not install are dropped for a download,
   never failing the job), and on a
   miss downloaded with Canonical's archive put before the Azure mirror,
-  which apt never leaves while it trickles. The Linux jobs name their
-  image, `ubuntu-24.04`, never `ubuntu-latest`: while GitHub moved
-  `ubuntu-latest` to 26.04 (2026-12-11) the jobs that landed on the new
-  image found no Ubuntu package at all after that mirror list (only
-  Microsoft's repository was read), and a Linux package built there
-  would need its newer glibc. A newer image is a change made on purpose,
-  with `install.sh` and the package check tried on it first.
+  which apt never leaves while it trickles.
 
 ## Conventions
 
