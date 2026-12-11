@@ -5,6 +5,9 @@
 #   pyftsubset IosevkaCustom-ExtraBold.ttf \
 #     --unicodes="U+0020-007E,U+00A0-00FF,U+2013-2014,U+2018-201D,U+2026,U+2190-2193,U+2605-2606,U+266A-266B,U+00D7" \
 #     --layout-features="kern,liga,calt"
+# These cuts lost name records 13 and 14 (the licence's description and
+# URL; pyftsubset keeps only some by default); the next cut keeps every
+# name record: add --name-IDs="*" to the command.
 [[file]]
 path = "IosevkaCustom-ExtraBold-latin.ttf"
 license = "OFL-1.1"
@@ -26,6 +29,11 @@ modified = "subset with fonttools pyftsubset to Latin-1 and a few symbols (asset
 #   pyftsubset IosevkaTerm-<Weight>.ttf \
 #     --unicodes="U+0020-007E,U+00A0-017F,U+03C3,U+2013-2014,U+2018-201D,U+2022,U+2026,U+2039-203A,U+2190-2193,U+2196-2199,U+2212,U+2248,U+25A0,U+25B2,U+25B6,U+25B8,U+25BC,U+25BE,U+25C0,U+25C2,U+25C9,U+25CF,U+266A-266B,U+2715" \
 #     --layout-features="" --output-file=IosevkaTerm-<Weight>-latin.ttf
+# These cuts lost name records 13 and 14 (the licence's description and
+# URL; pyftsubset keeps only some by default); the next cut keeps every
+# name record: add --name-IDs="*" to the command. Until then the game
+# credits each with its copyright (record 0, which they keep) and the
+# licence's text, served beside the web's fonts as fonts/OFL-1.1.txt.
 [[file]]
 path = "IosevkaTerm-Regular-latin.ttf"
 license = "OFL-1.1"

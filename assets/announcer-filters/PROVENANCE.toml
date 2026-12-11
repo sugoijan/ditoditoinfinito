@@ -1,0 +1,28 @@
+# The announcer studio's Stadium effect's two captured responses, which
+# our bundled announcers are processed through too
+# (`ddi_library::announcer::stadium`, `announcer-stadium-rust-v1`). Desktop
+# and xtask embed the two files; the web fetches them from
+# `announcer-filters/` on first use, under a revision made from these two
+# files alone (`crates/library/build.rs`), so this record changes neither.
+# Recorded from what `tools/announcer-design/README.md` and
+# `docs/plans/announcers.md` (the FFmpeg section and "Shared Rust studio
+# and generation processing") say of them; xtask's tests check the files
+# and their hashes against it.
+what = "Impulse responses of an EQ and of a delay and room, captured from SoundCraft 0.20.1 with the approved stadium recipe. Generated filter data: no SoundCraft DSP source is used."
+# "The generated filter data is covered by the project's MIT annotation
+# in REUSE.toml" (docs/plans/announcers.md): its default annotation.
+license = "MIT"
+captured_with = "SoundCraft 0.20.1"
+recipe = "tools/announcer-design/stadium-soundcraft.json"
+capture = "tools/announcer-design/capture_stadium.py"
+method = "Captured from the recipe's original settings after one second of silence, with a half-scale impulse at 48 kHz; dividing by that amplitude and the dry mono-bounce gain removes the capture gain, which is applied once after processing. No sample above -140 dBFS is omitted. Both files were reproduced byte for byte in an independent run."
+
+[[file]]
+path = "eq.wav"
+what = "The EQ response, 0.2 s, applied before the saturation."
+sha256 = "f301e5826b8661f9ab500403917911492b0932168fe181473e8ee997d0071868"
+
+[[file]]
+path = "space.wav"
+what = "The delay and room response, 2 s, applied after the saturation."
+sha256 = "ea6b51671624cb4ae109103ecfa3cfb47065af17f4f7528ea0a0d5b4dee3584b"

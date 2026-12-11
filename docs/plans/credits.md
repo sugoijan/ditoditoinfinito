@@ -1,6 +1,7 @@
 # The credits revamp (2026-12-11)
 
-A design for the maintainer to decide. Nothing in it is built. It covers
+A design for the maintainer to decide. Only its stage 0 is built (round
+CR0, 2026-12-11; section 8). It covers
 item 4 of `docs/PLAN.md`'s "What comes next (the maintainer,
 2026-11-25)". It proposes:
 
@@ -846,6 +847,14 @@ CREDITS                                    (sketch, not the look)
 | Later, if wanted | A roll over the index; `CREDITS.md` regrouped by tier. | | |
 
 Stage 0 can ship alone, before any decision on the rest.
+
+Stage 0 was built in round CR0 (2026-12-11), with one part waiting. The
+songs' records keep the licence's own link in `url` and the
+declaration's page in `declared`. `CREDITS.md` shows both. The screen
+does not show the declaration's page yet: its Japanese label needs 宣,
+which the Japanese faces lack, and recutting them was outside the round.
+`THIRD_PARTY.toml`'s `platforms`, which section 8 puts in stage 1, came
+early: it keeps the importer's two Noto entries off the web.
 
 ## 9. Choices for the maintainer
 

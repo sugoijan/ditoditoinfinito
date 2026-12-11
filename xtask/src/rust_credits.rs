@@ -1,10 +1,13 @@
 //! The Rust libraries the game ships, with the notices their licences ask
 //! for (part of `gen-credits`): the crates compiled into the web build
-//! (the app for `wasm32-unknown-unknown` and its Opus and SVG workers) and into the
-//! desktop binary (the app for Linux, macOS and Windows), each with its
+//! (the app for `wasm32-unknown-unknown` and its Opus, SVG and chart rating
+//! workers) and into the desktop binary (the app for Linux, macOS and Windows), each with its
 //! licence expression, the licence we take it under where it offers a
 //! choice, and that licence's text from the crate's own files (the SPDX
-//! text from `LICENSES/` when it ships none), the texts deduplicated.
+//! text from `LICENSES/` when it ships none), the texts deduplicated; and
+//! for a crate used under a licence that asks to say where its source is
+//! (MPL-2.0, [`SOURCE_SAID`]), that source: its crates.io page, the crate
+//! taken unmodified from there (a crate from anywhere else fails).
 //!
 //! The crates come from `cargo tree` (normal dependencies, no proc macros:
 //! their code is not in the binaries; features resolved as each build
@@ -52,7 +55,8 @@ const DESKTOP_TARGETS: &[&str] = &[
 
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
 pub struct RustCredits {
-    /// The web build's crates (the app and its Opus and SVG workers).
+    /// The web build's crates (the app and its Opus, SVG and chart rating
+    /// workers).
     pub web: Vec<Crate>,
     /// The desktop binary's.
     pub desktop: Vec<Crate>,
@@ -71,7 +75,23 @@ pub struct Crate {
     pub repository: String,
     /// Indices into [`RustCredits::notices`].
     pub notices: Vec<usize>,
+    /// Where its source is, for a licence that asks to say so
+    /// ([`SOURCE_SAID`]): its page on crates.io, the crate used unmodified
+    /// as published there; empty for the rest.
+    #[serde(default)]
+    pub source_url: String,
 }
+
+/// The licences that ask a distributor to say where the source is: the
+/// MPL-2.0 (§3.2(a), "inform recipients of the Executable Form how they
+/// can obtain a copy of such Source Code Form").
+pub const SOURCE_SAID: &[&str] = &["MPL-2.0"];
+
+/// Cargo's names for crates.io as a crate's source (`cargo metadata`).
+const CRATES_IO: &[&str] = &[
+    "registry+https://github.com/rust-lang/crates.io-index",
+    "sparse+https://index.crates.io/",
+];
 
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
 pub struct Notice {
@@ -407,6 +427,25 @@ fn credit(
             idx.push(i);
         }
     }
+    // A licence asking to say where the source is: crates.io's copy, which
+    // is what the build compiled (no `[patch]` and no git dependency in
+    // the workspace: a crate from anywhere else is refused here, to be
+    // said another way).
+    let source_url = if chosen
+        .iter()
+        .any(|id| SOURCE_SAID.contains(&id.split(" WITH ").next().unwrap_or(id)))
+    {
+        let from = p.source.as_deref().unwrap_or("");
+        if !CRATES_IO.contains(&from) {
+            bail!(
+                "used under {} but not from crates.io ({from:?}): say where its source is",
+                chosen.join(" AND ")
+            );
+        }
+        format!("https://crates.io/crates/{}/{}", p.name, p.version)
+    } else {
+        String::new()
+    };
     Ok(Crate {
         name: p.name.clone(),
         version: p.version.clone(),
@@ -414,6 +453,7 @@ fn credit(
         chosen: chosen.join(" AND "),
         repository: p.repository.clone().unwrap_or_default(),
         notices: idx,
+        source_url,
     })
 }
 

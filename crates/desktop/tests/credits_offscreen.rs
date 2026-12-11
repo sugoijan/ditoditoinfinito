@@ -6,7 +6,6 @@
 
 mod common;
 
-
 use ddi_desktop::gpu::{self, Gpu};
 
 #[test]
@@ -63,5 +62,60 @@ fn the_credits_draw_with_the_header_and_a_scrollbar() {
     assert!(
         thumb[3] - thumb[1] < (bar[3] - bar[1]) / 2.0,
         "thumb {thumb:?} shorter than {bar:?}"
+    );
+}
+
+/// The desktop's own credits (`credits-desktop.json`, when `xtask
+/// gen-credits` has run): each font links its licence and folds its
+/// notice, which opens; the MPL-2.0 libraries link their source; the
+/// decoder's fold is there. Laid out without a GPU.
+#[test]
+fn the_desktop_credits_carry_the_fonts_notices_and_the_mpl_sources() {
+    let generated = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../target/credits/credits-desktop.json");
+    if !generated.is_file() {
+        eprintln!("skipped: no target/credits/credits-desktop.json (run xtask gen-credits)");
+        return;
+    }
+    let (mut ui, env) = common::ui::theme("credits", common::ui::nfkd(), [1280, 720], true);
+    for _ in 0..60 {
+        ui.update(1.0 / 60.0);
+    }
+    let items = env.state.borrow().page_items.clone();
+    let has = |key: &str| items.iter().any(|i| i == key);
+    assert!(has("fold:font-notice0"), "{items:?}");
+    assert!(has("link:https://openfontlicense.org/"), "{items:?}");
+    assert!(
+        has("link:https://crates.io/crates/option-ext/0.2.0"),
+        "{items:?}"
+    );
+    assert!(
+        has("link:https://crates.io/crates/symphonia-bundle-flac/0.6.1"),
+        "{items:?}"
+    );
+    assert!(
+        has("link:https://github.com/pdeljanov/Symphonia"),
+        "{items:?}"
+    );
+    assert!(has("link:video/ddi-video-helper.LICENSE.txt"), "{items:?}");
+    assert!(has("fold:configure"), "{items:?}");
+    // The first font's notice opens: focus it and press Enter.
+    let at = items.iter().position(|i| i == "fold:font-notice0").unwrap() as i32;
+    let before = env.state.borrow().page_height;
+    for _ in 0..items.len() {
+        if env.state.borrow().page_focus == at {
+            break;
+        }
+        common::ui::key_step(&mut ui, "ArrowDown", "ArrowDown");
+    }
+    assert_eq!(env.state.borrow().page_focus, at);
+    common::ui::key_step(&mut ui, "Enter", "Enter");
+    for _ in 0..30 {
+        ui.update(1.0 / 60.0);
+    }
+    let after = env.state.borrow().page_height;
+    assert!(
+        after > before + 200.0,
+        "the notice opened: {before} -> {after}"
     );
 }

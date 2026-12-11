@@ -4,9 +4,13 @@
 # the same files. Rust dependencies are not listed here.
 #
 # Fields: name, what (what is used and where), files (repository paths),
-# spdx, holders, source, commit, license_url, and notice: a file holding
-# the notice to reproduce (for MIT, omit it: the notice is LICENSES/MIT.txt
-# with the holders' copyright line).
+# spdx, holders, source, commit (a Git commit, hexadecimal), version (the
+# version taken where it is not a Git commit), license_url (for an
+# expression of several licences, one of theirs: each is linked), notice:
+# a file holding the notice to reproduce (for MIT, omit it: the notice is
+# LICENSES/MIT.txt with the holders' copyright line), and platforms: the
+# builds it is in, "web" and "desktop" (omitted: both; the web's credits
+# leave out the desktop's alone).
 
 [[code]]
 name = "danoniplus (Dancing☆Onigiri CW Edition) noteskin"
@@ -135,6 +139,7 @@ source = "https://github.com/notofonts/notofonts.github.io"
 commit = "eb3fdd45f361e6ae8bb5e5ac75f90f7482d02c80"
 license_url = "https://openfontlicense.org/open-font-license-official-text/"
 notice = "tools/danoni-importer/licenses/NotoSans-OFL.txt"
+platforms = ["desktop"]
 
 [[code]]
 name = "Noto Sans Math (Ruffle importer worker)"
@@ -146,6 +151,7 @@ source = "https://github.com/notofonts/notofonts.github.io"
 commit = "eb3fdd45f361e6ae8bb5e5ac75f90f7482d02c80"
 license_url = "https://openfontlicense.org/open-font-license-official-text/"
 notice = "tools/danoni-importer/licenses/NotoSansMath-OFL.txt"
+platforms = ["desktop"]
 
 [[code]]
 name = "Dancing hand runtime assets"
@@ -154,7 +160,7 @@ files = ["assets/hand/hand.glb", "assets/hand/model.json"]
 spdx = "MIT AND CC0-1.0 AND CC-BY-4.0"
 holders = ["Dan Ulrich", "MZiemys", "すごいジャン", "Timo Kitsune"]
 source = "https://www.blender.org/download/demo-files/"
-commit = "Human Base Meshes v1.4.1; local adaptation 399a1c02"
+version = "Human Base Meshes v1.4.1; local adaptation 399a1c02"
 license_url = "https://creativecommons.org/publicdomain/zero/1.0/"
 notice = "assets/hand/NOTICE.txt"
 

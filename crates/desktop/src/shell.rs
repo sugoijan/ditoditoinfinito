@@ -3418,11 +3418,15 @@ fn types_text(down: bool, was_typing: bool, typing: bool, preedit: bool, m: Modi
 /// The credits page: the generated credits when they are there (`xtask
 /// gen-credits`: the desktop's, with its own Rust libraries), found
 /// beside the assets as the bundled songs' index is (not from the
-/// working folder), else the sample.
+/// working folder): the repository's `target/credits/` from its
+/// `assets/` or from the assets a build staged in `target/<profile>/`
+/// (a `cargo run`, a test), else a package's `assets/credits/`; else
+/// the sample.
 pub(crate) fn credits_screen(env: &ThemeEnv) -> theme_screens::page::PageScreen {
     let assets = crate::images::assets();
     let credits = [
         assets.join("../target/credits/credits-desktop.json"),
+        assets.join("../../credits/credits-desktop.json"),
         assets.join("credits/credits-desktop.json"),
     ]
     .iter()

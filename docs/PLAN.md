@@ -1149,9 +1149,11 @@ named was looked at for this list.
    involved, those indirectly, and the tools, libraries and asset
    bases, simple first with the detail on opening an item. Needs design.
    Visible questions: the Credits screen is generated
-   (`xtask gen-credits` from `REUSE.toml`, each `PROVENANCE.toml`,
-   `credits/THIRD_PARTY.toml` and the Rust crates' licences into
-   `credits/credits.json`, `ddi_library::credits`); none of those sources
+   (`xtask gen-credits` from each `PROVENANCE.toml`, the fonts' own
+   copyright notices, `video/FFMPEG.toml`, `credits/THIRD_PARTY.toml`
+   and the Rust crates' licences, not from `REUSE.toml`, into
+   `target/credits/credits.json` and `credits-desktop.json`,
+   `ddi_library::credits`); none of those sources
    says whether an entry is direct or indirect involvement today; the
    attribution CC BY asks for must stay reachable in the game (section
    8), and the Rust libraries' licence texts must still ship; the
@@ -1613,7 +1615,7 @@ credits/CREDITS.md        generated; checked in; CI fails if stale (beside THIRD
 
 `REUSE.toml` per-song blocks list `SPDX-FileCopyrightText` for the musician, every chart author from the `#CREDIT` tags, and the graphic authors, with `SPDX-License-Identifier` matching the file (separate blocks for audio, charts and graphics when the versions differ, e.g. `CC-BY-3.0` audio next to `CC-BY-4.0` art).
 
-**Generated credits.** `xtask gen-credits` reads `REUSE.toml` and every `PROVENANCE.toml` and writes `credits/CREDITS.md` plus a JSON fragment compiled into the app. The app shows a Credits screen (title, creator, source URL, licence with link, chart authors, modifications) and links it from the song-select footer, satisfying CC-BY §3(a) in the published game, not only in the repo. `xtask gen-credits --check` runs in CI like the landing page's build check.
+**Generated credits.** `xtask gen-credits` reads every `PROVENANCE.toml` (songs, noteskins, announcers, fonts, the title's font), the fonts' own copyright notices, `video/FFMPEG.toml`, `credits/THIRD_PARTY.toml` and the Rust crates' licences (not `REUSE.toml`, which only the REUSE lint reads) and writes `credits/CREDITS.md` and `credits/THIRD_PARTY_RUST.md` plus a JSON file a build (`target/credits/credits.json`, served beside the web app; `credits-desktop.json`, beside the desktop's assets) that the app reads. The app shows a Credits screen (title, creator, source URL, licence with link, chart authors, modifications) and links it from the start menu, satisfying CC-BY §3(a) in the published game, not only in the repo. `xtask gen-credits --check` runs in CI like the landing page's build check.
 
 **CI.** A `reuse lint` job (`fsfe/reuse-action` in CI; locally `just reuse-lint`, which runs it through `uvx` with its encoding extra) and the credits check gate every push. Rust sources carry SPDX headers only if `reuse lint` requires them for the chosen layout; the `**` annotation covers them otherwise.
 

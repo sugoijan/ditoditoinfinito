@@ -169,14 +169,20 @@ pages-credits-learned-from = 声（{ $voice }）の学習元「{ $what }」：{ 
 
 pages-credits-source-link = ソース
 
+pages-credits-license-link = ライセンス
+
+pages-credits-font-title = タイトルの文字は、このフォントから形作られています。フォントのファイル自体はゲームに含まれていません。
+
 pages-credits-modified = 変更：{ $how }
 
 pages-credits-holders-commit = { $holders } · コミット { $commit }
 
+pages-credits-holders-version = { $holders } · バージョン { $version }
+
 pages-credits-notice = ライセンス表示
 
 pages-credits-video-about = { $platform ->
-    [desktop] 背景動画は、曲が必要とするときに専用のサンドボックスで動く別のモジュールで再生されます。このモジュールは{ $license }のもとでライセンスされた{ $name } { $version }のコードを使用しており、そのソースは変更なしでモジュールに同梱されています（SHA-256 { $sha256 }）。このゲームのリポジトリのvideo/build.shで下記のフラグを使ってビルドされ、ゲーム自身のコード（MIT）とリンクされています。
+    [desktop] 背景動画は、別のプログラムddi-video-helperで再生されます。このプログラムは専用のサンドボックスのプロセスで動画をデコードし、ゲーム本体は{ $name }をリンクしていません。このプログラムには、{ $license }のもとでライセンスされた{ $name } { $version }のコードとzlibがリンクされています。それらのソースは変更なしで（SHA-256 { $sha256 }）、再ビルドできるようにプログラム自身のソースと一緒に、アプリのvideoフォルダーに同梱されています。このゲームのリポジトリのvideo/build-native.shで下記のフラグを使ってビルドされています。
    *[web] ブラウザーがデコードできない背景動画は、曲が必要とするときだけ取得される別のモジュールで再生されます。このモジュールは{ $license }のもとでライセンスされた{ $name } { $version }のコードを使用しており、そのソースは変更なしでモジュールの隣で配信されています（SHA-256 { $sha256 }）。このゲームのリポジトリのvideo/build.shで下記のフラグを使ってビルドされ、ゲーム自身のコード（MIT）とリンクされています。
 }
 
@@ -197,8 +203,12 @@ pages-credits-configure = configureのフラグ
 
 pages-credits-rust-about = { $platform ->
     [desktop] このゲームのデスクトップアプリは、{ $count }個のオープンソースのRustライブラリーを使って作られています。それらのライセンスは、ここにある表示を求めています。複数のライセンスから選べるライブラリーには、使用しているライセンスを記載しています。
-   *[web] このゲームのWebアプリ（Opusデコーダーを含む）は、{ $count }個のオープンソースのRustライブラリーを使って作られています。それらのライセンスは、ここにある表示を求めています。複数のライセンスから選べるライブラリーには、使用しているライセンスを記載しています。
+   *[web] このゲームのWebアプリ（Opus、SVG、譜面の難易度評価のワーカーを含む）は、{ $count }個のオープンソースのRustライブラリーを使って作られています。それらのライセンスは、ここにある表示を求めています。複数のライセンスから選べるライブラリーには、使用しているライセンスを記載しています。
 }
+
+pages-credits-rust-source = Mozilla Public License 2.0のもとで使用しているライブラリーは、crates.ioで公開されているものを変更せずに使用しています。そのソースはcrates.ioからダウンロードできます：
+
+pages-credits-repository = リポジトリ：{ $url }
 
 pages-credits-rust-crates = ライブラリー（{ $count }）
 

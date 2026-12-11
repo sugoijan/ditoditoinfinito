@@ -4061,7 +4061,10 @@ play is on the one #05020d ground with no band, as the prompt shows it
   allow that too.
 - Each song or skin directory keeps the upstream files byte-identical plus
   `PROVENANCE.toml` (source URL, pinned commit, retrieval date, licences per
-  part, exclusions, modifications). In that file, `excluded` and
+  part, exclusions, modifications; a part's `url` is its licence's own
+  page, and `declared` the page where its source declares that licence,
+  as OutFox Serenity's guidelines do for its charts; `xtask gen-credits`
+  refuses a key it does not know). In that file, `excluded` and
   `modifications` must sit above the `[source]`/`[[licenses]]` tables: TOML
   attaches keys after a table header to that table, and the generator rejects
   unknown keys there.
@@ -4070,7 +4073,8 @@ play is on the one #05020d ground with no band, as the prompt shows it
 - Code or data copied from another project (StepMania's noteskin metrics,
   danoniplus's key tables) keeps its upstream form where possible, gets a
   `REUSE.toml` annotation and a `credits/THIRD_PARTY.toml` entry (the credits ship
-  its notice). Copy only from permissive sources: never from ITGmania
+  its notice; `commit` a Git commit, `version` anything else, `platforms`
+  the builds it is in where not both). Copy only from permissive sources: never from ITGmania
   (GPLv3 since 2024-09-20; StepMania 5.1 has the same older files under its
   MIT-style licence). Reading GPL code to learn behaviour is fine;
   transcribing it is not.

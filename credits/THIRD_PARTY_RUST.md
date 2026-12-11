@@ -4,7 +4,7 @@
 
 The Rust libraries (crates) compiled into Dito Dito Infinito, each with its licence as it declares it and the one it is used under where it offers a choice, then the licence notices they ask to ship, each text once (from the crate's own files; the SPDX text from `LICENSES/` where a crate ships none). Procedural macros, build scripts and development dependencies are not in the binaries and are not listed.
 
-## Web build (the app and its Opus and SVG workers, wasm32)
+## Web build (the app and its Opus, SVG and chart rating workers, wasm32)
 
 172 crates.
 
@@ -182,6 +182,18 @@ The Rust libraries (crates) compiled into Dito Dito Infinito, each with its lice
 | zeno | 0.3.3 | Apache-2.0 OR MIT | MIT | [71](#notice-71) |
 | zerocopy | 0.8.64 | BSD-2-Clause OR Apache-2.0 OR MIT | MIT | [81](#notice-81) |
 | zmij | 1.0.23 | MIT | MIT | [1](#notice-1) |
+
+Where the source of the libraries used under the Mozilla Public License 2.0 is (its section 3.2(a)): each is used unmodified, as published on crates.io, where its source can be downloaded.
+
+| Crate | Version | Source | Repository |
+|---|---|---|---|
+| symphonia | 0.6.1 | <https://crates.io/crates/symphonia/0.6.1> | <https://github.com/pdeljanov/Symphonia> |
+| symphonia-bundle-mp3 | 0.6.1 | <https://crates.io/crates/symphonia-bundle-mp3/0.6.1> | <https://github.com/pdeljanov/Symphonia> |
+| symphonia-codec-vorbis | 0.6.1 | <https://crates.io/crates/symphonia-codec-vorbis/0.6.1> | <https://github.com/pdeljanov/Symphonia> |
+| symphonia-common | 0.6.1 | <https://crates.io/crates/symphonia-common/0.6.1> | <https://github.com/pdeljanov/Symphonia> |
+| symphonia-core | 0.6.1 | <https://crates.io/crates/symphonia-core/0.6.1> | <https://github.com/pdeljanov/Symphonia> |
+| symphonia-format-ogg | 0.6.1 | <https://crates.io/crates/symphonia-format-ogg/0.6.1> | <https://github.com/pdeljanov/Symphonia> |
+| symphonia-metadata | 0.6.1 | <https://crates.io/crates/symphonia-metadata/0.6.1> | <https://github.com/pdeljanov/Symphonia> |
 
 ## Desktop app (Linux, macOS and Windows)
 
@@ -556,6 +568,22 @@ The Rust libraries (crates) compiled into Dito Dito Infinito, each with its lice
 | zmij | 1.0.23 | MIT | MIT | [1](#notice-1) |
 | zune-core | 0.5.3 | MIT OR Apache-2.0 OR Zlib | MIT | [179](#notice-179) |
 | zune-jpeg | 0.5.15 | MIT OR Apache-2.0 OR Zlib | MIT | [179](#notice-179) |
+
+Where the source of the libraries used under the Mozilla Public License 2.0 is (its section 3.2(a)): each is used unmodified, as published on crates.io, where its source can be downloaded.
+
+| Crate | Version | Source | Repository |
+|---|---|---|---|
+| option-ext | 0.2.0 | <https://crates.io/crates/option-ext/0.2.0> | <https://github.com/soc/option-ext.git> |
+| symphonia | 0.6.1 | <https://crates.io/crates/symphonia/0.6.1> | <https://github.com/pdeljanov/Symphonia> |
+| symphonia-bundle-flac | 0.6.1 | <https://crates.io/crates/symphonia-bundle-flac/0.6.1> | <https://github.com/pdeljanov/Symphonia> |
+| symphonia-bundle-mp3 | 0.6.1 | <https://crates.io/crates/symphonia-bundle-mp3/0.6.1> | <https://github.com/pdeljanov/Symphonia> |
+| symphonia-codec-pcm | 0.6.1 | <https://crates.io/crates/symphonia-codec-pcm/0.6.1> | <https://github.com/pdeljanov/Symphonia> |
+| symphonia-codec-vorbis | 0.6.1 | <https://crates.io/crates/symphonia-codec-vorbis/0.6.1> | <https://github.com/pdeljanov/Symphonia> |
+| symphonia-common | 0.6.1 | <https://crates.io/crates/symphonia-common/0.6.1> | <https://github.com/pdeljanov/Symphonia> |
+| symphonia-core | 0.6.1 | <https://crates.io/crates/symphonia-core/0.6.1> | <https://github.com/pdeljanov/Symphonia> |
+| symphonia-format-ogg | 0.6.1 | <https://crates.io/crates/symphonia-format-ogg/0.6.1> | <https://github.com/pdeljanov/Symphonia> |
+| symphonia-format-riff | 0.6.1 | <https://crates.io/crates/symphonia-format-riff/0.6.1> | <https://github.com/pdeljanov/Symphonia> |
+| symphonia-metadata | 0.6.1 | <https://crates.io/crates/symphonia-metadata/0.6.1> | <https://github.com/pdeljanov/Symphonia> |
 
 ## Notices
 

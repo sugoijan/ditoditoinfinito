@@ -91,8 +91,11 @@ enum Commands {
         #[arg(long)]
         check: bool,
     },
-    /// Generate credits/CREDITS.md and target/credits/credits.json from the song
-    /// provenance records and REUSE.toml.
+    /// Generate credits/CREDITS.md, credits/THIRD_PARTY_RUST.md and
+    /// target/credits/credits.json (the web's) and credits-desktop.json from
+    /// the provenance records, the fonts, video/FFMPEG.toml,
+    /// credits/THIRD_PARTY.toml and the Rust crates' licences (not
+    /// REUSE.toml).
     #[command(name = "gen-credits")]
     GenCredits {
         /// Fail instead of writing when CREDITS.md would change (CI check).

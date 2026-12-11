@@ -16,8 +16,11 @@ use serde::Deserialize;
 
 use crate::repo_root;
 
-/// `assets/songs/<id>/PROVENANCE.toml`.
+/// `assets/songs/<id>/PROVENANCE.toml`. A key it does not know is refused,
+/// as the noteskins' and the announcers' are (a key written under a
+/// table's header by mistake would otherwise vanish).
 #[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub(crate) struct Provenance {
     pub(crate) title: String,
     pub(crate) artist: String,
@@ -58,8 +61,16 @@ pub(crate) struct LicenseEntry {
     pub(crate) part: String,
     pub(crate) spdx: String,
     pub(crate) holders: Vec<String>,
+    /// The licence's own text or page (StepMania's `Licenses.txt` for its
+    /// licence); where empty, the SPDX licence's page. Never a page that
+    /// only says which licence applies: that is `declared`.
     #[serde(default)]
     pub(crate) url: String,
+    /// The page where the work's source declares this part's licence,
+    /// where that is not the licence itself (OutFox Serenity's
+    /// guidelines for its charts); shown beside the licence's own link.
+    #[serde(default)]
+    pub(crate) declared: String,
 }
 
 pub(crate) fn scan(root: &Path) -> Result<Vec<(String, Provenance, String)>> {

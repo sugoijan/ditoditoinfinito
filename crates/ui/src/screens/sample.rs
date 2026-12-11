@@ -555,7 +555,7 @@ pub const CREDITS: &str = r#"{
     "source_commit": "0123456789abcdef", "retrieved": "2026-10-01",
     "parts": [
       {"part": "music", "spdx": "CC-BY-4.0", "holders": ["Kurio Prokos"], "url": "https://creativecommons.org/licenses/by/4.0/"},
-      {"part": "charts", "spdx": "CC-BY-4.0", "holders": ["Someone With A Rather Long Name", "Another"], "url": "https://creativecommons.org/licenses/by/4.0/"}
+      {"part": "charts", "spdx": "CC-BY-4.0", "holders": ["Someone With A Rather Long Name", "Another"], "url": "https://creativecommons.org/licenses/by/4.0/", "declared": "https://example.org/guidelines"}
     ],
     "chart_authors": {"Daniel Rotwind": ["Beginner", "Easy"]},
     "excluded": [], "modifications": ["banner resized: magick banner.png -resize 50% banner.png"]
@@ -572,7 +572,10 @@ pub const CREDITS: &str = r#"{
     "parts": [{"part": "all", "spdx": "CC0-1.0", "holders": ["すごいジャン"], "url": "https://creativecommons.org/publicdomain/zero/1.0/"}],
     "trained_on": [{"voice": "jm_kumo", "what": "A reading (a corpus)", "url": "https://example.org/reading", "spdx": "CC-BY-3.0", "holders": ["A broadcaster"], "license_url": "https://creativecommons.org/licenses/by/3.0/"}]
   }],
-  "fonts": [{"file": "IosevkaTerm-Regular.woff2", "spdx": "OFL-1.1", "holders": "Renzhi Li", "source": "https://github.com/be5invis/Iosevka", "modified": "subset"}],
+  "fonts": [
+    {"file": "IosevkaTerm-Regular.woff2", "spdx": "OFL-1.1", "holders": "Renzhi Li", "source": "https://github.com/be5invis/Iosevka", "modified": "subset", "license_url": "https://openfontlicense.org/", "notice": "Copyright 2015-2026, Renzhi Li.\n\nThis Font Software is licensed under the SIL Open Font License, Version 1.1…"},
+    {"file": "Dosis ExtraBold (800)", "spdx": "OFL-1.1", "holders": "2011 The Dosis Project Authors", "source": "https://example.org/dosis", "modified": "", "license_url": "https://openfontlicense.org/", "notice": "Copyright 2011 The Dosis Project Authors\n\nThis Font Software is licensed under the SIL Open Font License, Version 1.1…", "title": true}
+  ],
   "video": {
     "name": "FFmpeg", "version": "8.0", "spdx": "LGPL-2.1-or-later",
     "homepage": "https://ffmpeg.org", "source_url": "https://example.org/ffmpeg/tag",
@@ -580,6 +583,7 @@ pub const CREDITS: &str = r#"{
     "tarball": "video/ffmpeg-8.0.tar.xz",
     "tarball_sha256": "0000000000000000000000000000000000000000000000000000000000000000",
     "configure": ["--disable-everything", "--enable-decoder=h264", "--enable-small"],
+    "native_configure": ["--disable-everything", "--enable-pic", "--enable-decoder=h264"],
     "components": [{"name": "libavcodec", "spdx": "LGPL-2.1-or-later", "url": "https://ffmpeg.org/libavcodec.html"}],
     "notices": "video/ddivideo.LICENSE.txt"
   },
@@ -589,15 +593,27 @@ pub const CREDITS: &str = r#"{
     "source": "https://github.com/stepmania/stepmania", "commit": "abcdef0123456789",
     "license_url": "https://github.com/stepmania/stepmania/blob/master/Docs/Licenses.txt",
     "notice": "Copyright (c) 2001-2015 Chris Danford, Glenn Maynard and others.\nPermission is hereby granted…"
+  }, {
+    "name": "A hand", "what": "A mesh and its rig.",
+    "license": "MIT AND CC0-1.0", "holders": ["Someone"],
+    "source": "https://example.org/meshes", "commit": "", "version": "Meshes v1.4.1; local adaptation",
+    "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "licenses": [
+      {"name": "MIT", "spdx": "MIT", "url": "https://opensource.org/license/mit"},
+      {"name": "CC0 1.0", "spdx": "CC0-1.0", "url": "https://creativecommons.org/publicdomain/zero/1.0/"}
+    ],
+    "notice": "The hand's notice."
   }],
   "rust": {
     "crates": [
       {"name": "rusty-opus", "version": "1.0.1", "license": "BSD-3-Clause", "chosen": "BSD-3-Clause", "repository": "", "notices": [0]},
-      {"name": "serde", "version": "1.0.0", "license": "MIT OR Apache-2.0", "chosen": "MIT", "repository": "", "notices": [1]}
+      {"name": "serde", "version": "1.0.0", "license": "MIT OR Apache-2.0", "chosen": "MIT", "repository": "", "notices": [1]},
+      {"name": "symphonia", "version": "0.6.1", "license": "MPL-2.0", "chosen": "MPL-2.0", "repository": "https://example.org/symphonia", "notices": [2], "source_url": "https://crates.io/crates/symphonia/0.6.1"}
     ],
     "notices": [
       {"license": "BSD-3-Clause", "text": "Copyright (c) 2026 Someone\nRedistribution and use in source and binary forms…", "crates": ["rusty-opus 1.0.1"]},
-      {"license": "MIT", "text": "Permission is hereby granted, free of charge…", "crates": ["serde 1.0.0"]}
+      {"license": "MIT", "text": "Permission is hereby granted, free of charge…", "crates": ["serde 1.0.0"]},
+      {"license": "MPL-2.0", "text": "Mozilla Public License Version 2.0…", "crates": ["symphonia 0.6.1"]}
     ]
   }
 }"#;

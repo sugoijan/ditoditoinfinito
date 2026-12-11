@@ -318,6 +318,14 @@ pages-credits-learned-from = its voice ({ $voice }) learned from { $what }: { $h
 # A link to where a font or a project's code comes from (a word).
 pages-credits-source-link = source
 
+# A link to a font's license's page (a word).
+pages-credits-license-link = license
+
+# Under the font the game's title is drawn from, in a lighter color: its
+# letters were made into the title's artwork; the font itself is not in
+# the game.
+pages-credits-font-title = The title's lettering is shaped from this font; no file of the font comes with the game.
+
 # How a font was changed (it was cut to the letters the game uses).
 # Variables:
 #   $how (String) - as the font's record says it ("subset")
@@ -328,6 +336,13 @@ pages-credits-modified = modified: { $how }
 #   $holders (String) - the holders, separated by ";"
 #   $commit (String) - the Git commit, its first ten characters
 pages-credits-holders-commit = { $holders } · commit { $commit }
+
+# The same where the version taken is not a Git commit (a release's name,
+# shown whole).
+# Variables:
+#   $holders (String) - the holders, separated by ";"
+#   $version (String) - the version, as the record says it (data)
+pages-credits-holders-version = { $holders } · version { $version }
 
 # A folded section with the license's notice a project's code asks to be
 # shown (its text is the project's).
@@ -344,7 +359,7 @@ pages-credits-notice = Notice
 #   $license (String) - its license's name ("LGPL-2.1-or-later")
 #   $sha256 (String) - its source's SHA-256 checksum (64 hex digits)
 pages-credits-video-about = { $platform ->
-    [desktop] Background videos play through a separate module, run in a sandbox of its own when a song needs it. It uses code of { $name } { $version } licensed under the { $license }; its source, unmodified, comes with the module (SHA-256 { $sha256 }). It is built by video/build.sh in this game's repository with the flags below and linked with the game's own code (MIT).
+    [desktop] Background videos play through a separate program, ddi-video-helper, which decodes them in a sandboxed process of its own; the game itself never links { $name }. Code of { $name } { $version }, licensed under the { $license }, and zlib are linked into that program; their source, unmodified (SHA-256 { $sha256 }), comes with it in the app's video folder, with the program's own source, so that it can be rebuilt. It is built by video/build-native.sh in this game's repository with the flags below.
    *[web] Background videos the browser cannot decode play through a separate module, fetched only when a song needs it. It uses code of { $name } { $version } licensed under the { $license }; its source, unmodified, is served next to the module (SHA-256 { $sha256 }). It is built by video/build.sh in this game's repository with the flags below and linked with the game's own code (MIT).
 }
 
@@ -382,8 +397,18 @@ pages-credits-configure = Configure flags
 #   $count (Number) - how many libraries
 pages-credits-rust-about = { $platform ->
     [desktop] The game is built on { $count } open-source Rust libraries in the desktop app. Their licenses ask for these notices; where a library offers a choice of licenses, the one it is used under is named.
-   *[web] The game is built on { $count } open-source Rust libraries in the web app (with its Opus decoder). Their licenses ask for these notices; where a library offers a choice of licenses, the one it is used under is named.
+   *[web] The game is built on { $count } open-source Rust libraries in the web app (with its Opus, SVG and chart rating workers). Their licenses ask for these notices; where a library offers a choice of licenses, the one it is used under is named.
 }
+
+# Under that, before a link to each such library's page on crates.io:
+# where the source is of the libraries under the Mozilla Public License
+# 2.0, which asks to say so.
+pages-credits-rust-source = The libraries used under the Mozilla Public License 2.0 are used unmodified, as published on crates.io, where their source can be downloaded:
+
+# A link to a library's repository, after those links.
+# Variables:
+#   $url (String) - its address
+pages-credits-repository = Repository: { $url }
 
 # A folded section: the libraries, a line each.
 # Variables:

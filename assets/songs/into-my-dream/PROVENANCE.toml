@@ -28,7 +28,9 @@ url = "https://creativecommons.org/licenses/by/4.0/"
 part = "charts"
 spdx = "CC-BY-4.0"
 holders = ["Daniel Rotwind", "-YOSEFU-", "48productions", "K.TURN", "Chriszo", "Marukomuru", "OutFox Serenity contributors"]
-url = "https://projectoutfox.com/serenity-guidelines"
+url = "https://creativecommons.org/licenses/by/4.0/"
+# Where OutFox Serenity declares the charts' licence.
+declared = "https://projectoutfox.com/serenity-guidelines"
 
 [[licenses]]
 part = "graphics"

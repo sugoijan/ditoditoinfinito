@@ -2,18 +2,22 @@
 //! (written by `xtask gen-credits`, the attribution the bundled works'
 //! licences require) as a [`PageDoc`]: the songs, the noteskins, our
 //! announcers (what made them, what their voices learned from), the
-//! fonts, the video decoder (FFmpeg, from `video/FFMPEG.toml`, with its
-//! licence texts), the code from other projects, every source a link, and
-//! the Rust libraries of the build (folded: the web's in `credits.json`,
-//! the desktop's in `credits-desktop.json`), with their notices.
+//! fonts (each with its notice: its copyright and its licence's text),
+//! the video decoder (FFmpeg, from `video/FFMPEG.toml`, with its licence
+//! texts: the web's module or the desktop's helper), the code from other
+//! projects, every source a link, and the Rust libraries of the build
+//! (folded: the web's in `credits.json`, the desktop's in
+//! `credits-desktop.json`, each file its own build's), with their
+//! notices and, for those under a licence that asks for it, where their
+//! source is.
 
 use ddi_l10n::UiText;
 use ddi_l10n::msg::pages as pm;
 use serde::Deserialize;
 
 pub use ddi_library::credits::{
-    AnnouncerCredit, CodeCredit, ComponentCredit, FontCredit, PartCredit, SkinCredit, SongCredit,
-    TrainedOnCredit, VideoCredit,
+    AnnouncerCredit, CodeCredit, ComponentCredit, FontCredit, LicenseLink, PartCredit, SkinCredit,
+    SongCredit, TrainedOnCredit, VideoCredit,
 };
 
 use super::page::{Block, PageDoc, PageTitle};
@@ -50,6 +54,13 @@ pub struct RustCrate {
     pub chosen: String,
     /// Indices into [`RustCredits::notices`].
     pub notices: Vec<usize>,
+    /// Its repository, as it declares it.
+    #[serde(default)]
+    pub repository: String,
+    /// Where its source is, for a licence that asks to say so (MPL-2.0):
+    /// its page on crates.io; empty for the rest.
+    #[serde(default)]
+    pub source_url: String,
 }
 
 #[derive(Clone, Debug, PartialEq, Deserialize)]
@@ -255,6 +266,9 @@ fn source(url: &str, path: &str, commit: &str, retrieved: &str) -> Vec<Block> {
     ]
 }
 
+/// A link each part to its licence. (Where its source declares that
+/// licence, `PartCredit::declared`, is not shown yet: its Japanese
+/// wording needs a character the faces lack, CR0's report.)
 fn parts(parts: &[PartCredit]) -> Vec<Block> {
     parts
         .iter()
@@ -373,20 +387,42 @@ pub fn doc(c: &Credits, platform: super::data::Platform) -> PageDoc {
         }
     }
     b.push(Block::Heading(pm::credits_fonts().into()));
-    for f in &c.fonts {
+    for (i, f) in c.fonts.iter().enumerate() {
         b.push(Block::Text(data(format!(
             "{}: {} — {}",
             f.file, f.holders, f.spdx
         ))));
+        if f.title {
+            b.push(Block::Muted(pm::credits_font_title().into()));
+        }
         b.push(Block::Link {
             label: pm::credits_source_link().into(),
             url: f.source.clone(),
         });
+        if !f.license_url.is_empty() {
+            b.push(Block::Link {
+                label: pm::credits_license_link().into(),
+                url: f.license_url.clone(),
+            });
+        }
         if !f.modified.is_empty() {
             b.push(Block::Muted(pm::credits_modified(&f.modified).into()));
         }
+        if !f.notice.is_empty() {
+            b.push(Block::Fold {
+                id: format!("font-notice{i}"),
+                label: pm::credits_notice().into(),
+                body: vec![Block::Mono(f.notice.clone())],
+            });
+        }
     }
     let v = &c.video;
+    // Each build's own decoder: the web's module or the desktop's helper,
+    // each built with flags of its own.
+    let configure = match platform {
+        super::data::Platform::Desktop if !v.native_configure.is_empty() => &v.native_configure,
+        _ => &v.configure,
+    };
     let tarball = v.tarball.rsplit('/').next().unwrap_or(&v.tarball);
     let platform = platform.l10n();
     b.push(Block::Heading(pm::credits_video().into()));
@@ -425,28 +461,41 @@ pub fn doc(c: &Credits, platform: super::data::Platform) -> PageDoc {
     b.push(Block::Fold {
         id: "configure".into(),
         label: pm::credits_configure().into(),
-        body: vec![Block::Mono(v.configure.join("\n"))],
+        body: vec![Block::Mono(configure.join("\n"))],
     });
     if !c.code.is_empty() {
         b.push(Block::Heading(pm::credits_code().into()));
         for (i, k) in c.code.iter().enumerate() {
             b.push(Block::Subheading(data(&k.name)));
             b.push(Block::Text(data(&k.what)));
-            // A brand's file has no commit (round TL): its holders alone.
+            // A brand's file has no commit (round TL): its holders alone;
+            // a version that is no commit shown whole.
             let holders = k.holders.join("; ");
-            b.push(Block::Muted(if k.commit.is_empty() {
-                data(&holders)
-            } else {
+            b.push(Block::Muted(if !k.commit.is_empty() {
                 pm::credits_holders_commit(holders, short(&k.commit)).into()
+            } else if !k.version.is_empty() {
+                pm::credits_holders_version(holders, &k.version).into()
+            } else {
+                data(&holders)
             }));
             b.push(Block::Link {
                 label: pm::credits_source_link().into(),
                 url: k.source.clone(),
             });
-            b.push(Block::Link {
-                label: data(&k.license),
-                url: k.license_url.clone(),
-            });
+            if k.licenses.is_empty() {
+                b.push(Block::Link {
+                    label: data(&k.license),
+                    url: k.license_url.clone(),
+                });
+            } else {
+                // An expression of several licences: a link each.
+                for l in &k.licenses {
+                    b.push(Block::Link {
+                        label: data(&l.name),
+                        url: l.url.clone(),
+                    });
+                }
+            }
             b.push(Block::Fold {
                 id: format!("notice{i}"),
                 label: pm::credits_notice().into(),
@@ -477,6 +526,32 @@ fn rust(r: &RustCredits, platform: &str) -> Vec<Block> {
         Block::Heading(pm::credits_rust().into()),
         Block::Text(pm::credits_rust_about(platform, r.crates.len()).into()),
     ];
+    // Where the source is of those whose licence asks to say so (the
+    // MPL-2.0): each crate's page on crates.io, then the repositories.
+    let sourced: Vec<&RustCrate> = r
+        .crates
+        .iter()
+        .filter(|k| !k.source_url.is_empty())
+        .collect();
+    if !sourced.is_empty() {
+        b.push(Block::Text(pm::credits_rust_source().into()));
+        let mut repositories: Vec<&str> = Vec::new();
+        for k in &sourced {
+            b.push(Block::Link {
+                label: data(format!("{} {}", k.name, k.version)),
+                url: k.source_url.clone(),
+            });
+            if !k.repository.is_empty() && !repositories.contains(&k.repository.as_str()) {
+                repositories.push(&k.repository);
+            }
+        }
+        for url in repositories {
+            b.push(Block::Link {
+                label: pm::credits_repository(url).into(),
+                url: url.into(),
+            });
+        }
+    }
     b.push(Block::Fold {
         id: "rust-crates".into(),
         label: pm::credits_rust_crates(r.crates.len()).into(),
@@ -556,6 +631,129 @@ pub fn sample() -> Credits {
 #[cfg(test)]
 mod rust_tests {
     use super::*;
+
+    fn link_to<'a>(d: &'a PageDoc, url: &str) -> Option<&'a str> {
+        d.blocks.iter().find_map(|b| match b {
+            Block::Link { label, url: u } if u == url => Some(label.as_str()),
+            _ => None,
+        })
+    }
+
+    /// Each font links its licence and folds its notice (its copyright
+    /// and the licence's text, what the OFL asks a copy to carry); the
+    /// title's font says no file of it ships.
+    #[test]
+    fn a_font_links_its_licence_and_folds_its_notice() {
+        let d = doc(&sample(), Default::default());
+        let folds: Vec<(&str, &Vec<Block>)> = d
+            .blocks
+            .iter()
+            .filter_map(|b| match b {
+                Block::Fold { id, body, .. } if id.starts_with("font-notice") => {
+                    Some((id.as_str(), body))
+                }
+                _ => None,
+            })
+            .collect();
+        assert_eq!(folds.len(), 2);
+        assert_eq!(folds[0].0, "font-notice0");
+        assert!(
+            matches!(&folds[1].1[0], Block::Mono(t) if t.starts_with("Copyright 2011 The Dosis"))
+        );
+        assert_eq!(
+            link_to(&d, "https://openfontlicense.org/"),
+            Some(pm::credits_license_link().to_string().as_str())
+        );
+        assert!(
+            d.blocks
+                .contains(&Block::Muted(pm::credits_font_title().into()))
+        );
+    }
+
+    /// The desktop's decoder fold shows the helper's own flags; the web's
+    /// the module's.
+    #[test]
+    fn each_build_shows_its_own_decoder_flags() {
+        let flags = |platform| {
+            doc(&sample(), platform)
+                .blocks
+                .into_iter()
+                .find_map(|b| match b {
+                    Block::Fold { id, body, .. } if id == "configure" => Some(body),
+                    _ => None,
+                })
+                .expect("the fold")
+        };
+        assert_eq!(
+            flags(super::super::data::Platform::Web),
+            [Block::Mono(
+                "--disable-everything\n--enable-decoder=h264\n--enable-small".into()
+            )]
+        );
+        assert_eq!(
+            flags(super::super::data::Platform::Desktop),
+            [Block::Mono(
+                "--disable-everything\n--enable-pic\n--enable-decoder=h264".into()
+            )]
+        );
+    }
+
+    /// A version that is not a commit is shown whole, and an expression
+    /// of several licences links each one.
+    #[test]
+    fn a_version_shows_whole_and_each_licence_links() {
+        let d = doc(&sample(), Default::default());
+        let at = d
+            .blocks
+            .iter()
+            .position(|b| *b == Block::Subheading("A hand".into()))
+            .expect("the entry");
+        assert_eq!(
+            d.blocks[at + 2],
+            Block::Muted(
+                pm::credits_holders_version("Someone", "Meshes v1.4.1; local adaptation").into()
+            )
+        );
+        let link = |label: &str, url: &str| Block::Link {
+            label: label.into(),
+            url: url.into(),
+        };
+        assert_eq!(
+            d.blocks[at + 4..at + 6],
+            [
+                link("MIT", "https://opensource.org/license/mit"),
+                link(
+                    "CC0 1.0",
+                    "https://creativecommons.org/publicdomain/zero/1.0/"
+                ),
+            ]
+        );
+        assert!(matches!(&d.blocks[at + 6], Block::Fold { .. }));
+    }
+
+    /// The libraries under the MPL-2.0 say where their source is, outside
+    /// the folds: crates.io's page, then the repository.
+    #[test]
+    fn mpl_libraries_say_where_their_source_is() {
+        let d = doc(&sample(), Default::default());
+        let at = |b: &Block| d.blocks.iter().position(|x| x == b).expect("the block");
+        let about = at(&Block::Text(pm::credits_rust_source().into()));
+        assert_eq!(
+            d.blocks[about + 1],
+            Block::Link {
+                label: "symphonia 0.6.1".into(),
+                url: "https://crates.io/crates/symphonia/0.6.1".into(),
+            }
+        );
+        assert_eq!(
+            d.blocks[about + 2],
+            Block::Link {
+                label: pm::credits_repository("https://example.org/symphonia").into(),
+                url: "https://example.org/symphonia".into(),
+            }
+        );
+        assert!(matches!(&d.blocks[about + 3], Block::Fold { id, .. } if id == "rust-crates"));
+    }
 
     /// The Rust libraries come last, folded: the list and the notices.
     #[test]
@@ -744,6 +942,42 @@ mod rust_tests {
                     .iter()
                     .flat_map(|k| &k.notices)
                     .all(|&i| i < r.notices.len())
+            );
+            // Each build's own: the importer's fonts and wasi-sdk's parts
+            // where they ship, the decoder's notice beside its build's
+            // decoder; every font with its notice; the MPL-2.0 libraries
+            // with their source.
+            let desktop = f == "credits-desktop.json";
+            let importer = c
+                .code
+                .iter()
+                .filter(|k| k.name.contains("Ruffle importer"))
+                .count();
+            assert_eq!(importer, if desktop { 2 } else { 0 }, "{f}");
+            let wasi = c
+                .video
+                .components
+                .iter()
+                .any(|k| k.name.contains("wasi-sdk"));
+            assert_eq!(wasi, !desktop, "{f}");
+            assert_eq!(c.video.notices.contains("helper"), desktop, "{f}");
+            assert!(
+                c.fonts
+                    .iter()
+                    .all(|k| k.notice.contains("SIL OPEN FONT LICENSE")),
+                "{f}"
+            );
+            assert!(c.fonts.iter().any(|k| k.title), "{f}");
+            let mpl: Vec<&RustCrate> = r
+                .crates
+                .iter()
+                .filter(|k| k.chosen.contains("MPL-2.0"))
+                .collect();
+            assert!(!mpl.is_empty(), "{f}");
+            assert!(
+                mpl.iter()
+                    .all(|k| k.source_url.starts_with("https://crates.io/crates/")),
+                "{f}"
             );
         }
     }

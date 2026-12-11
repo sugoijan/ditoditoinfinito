@@ -62,8 +62,10 @@ stage = "pre_build"
 command = "cargo"
 command_arguments = ["run", "-p", "xtask", "--", "gen-emotes"]
 
-# credits/CREDITS.md (checked in) and target/credits/credits.json (bundled) from
-# REUSE.toml + PROVENANCE.toml files.
+# credits/CREDITS.md and THIRD_PARTY_RUST.md (checked in) and
+# target/credits/credits.json (served) from the PROVENANCE.toml files, the
+# fonts, video/FFMPEG.toml, credits/THIRD_PARTY.toml and the Rust crates'
+# licences (`xtask/src/credits.rs`; not REUSE.toml).
 [[hooks]]
 stage = "pre_build"
 command = "cargo"
