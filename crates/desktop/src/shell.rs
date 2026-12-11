@@ -143,7 +143,7 @@ fn dev_dock_icon() {
 /// plain view the UI and skins draw through, the sRGB one the play's
 /// scene does.
 struct Offscreen {
-    gpu: Gpu,
+    gpu: Box<Gpu>,
     texture: wgpu::Texture,
     plain: wgpu::TextureView,
     srgb: wgpu::TextureView,
@@ -154,7 +154,7 @@ struct Surface {
     window: Arc<Window>,
     surface: wgpu::Surface<'static>,
     config: wgpu::SurfaceConfiguration,
-    gpu: Gpu,
+    gpu: Box<Gpu>,
     /// What the play draws through (D6): the sRGB view the surface was
     /// configured with, and the plain one.
     formats: crate::play::view::Formats,
@@ -4072,5 +4072,44 @@ mod tests {
         assert_eq!(system_motion(), SystemMotion::Known(false));
         ddi_ui::state::settings::set_system_motion(None);
         assert_eq!(system_motion(), SystemMotion::Unknown);
+    }
+}
+
+/// What the window's thread holds by value, held small (round FU). That
+/// thread runs the whole game under `run`'s frame, and its stack is the
+/// system's main thread's: 1 MiB on Windows (8 MiB on macOS and Linux).
+/// Round VF found it about 630 to 790 KB deep there, a frame for each
+/// copy of these on the way (`Shell` 161 KB in `run`, a `Gpu` of 111 KB
+/// made again after a lost device, a play's view of 46 KB made in
+/// `Host::ready`); each is now on the heap where it is made, and the
+/// deepest path by the frames' sizes is under 400 KB. A bound here fails
+/// when one grows back by value, whatever the machine: each with room to
+/// grow, far under what it was.
+#[cfg(test)]
+mod stack_sizes {
+    use std::mem::size_of;
+
+    #[test]
+    fn the_window_threads_values_stay_small() {
+        // (what, now about, the bound, before round FU)
+        let sizes = [
+            ("Shell", size_of::<super::Shell>(), 16 << 10, 161_440),
+            ("Gpu", size_of::<crate::gpu::Gpu>(), 32 << 10, 110_592),
+            ("play::host::Host", size_of::<crate::play::host::Host>(), 4 << 10, 46_848),
+            ("play::view::View", size_of::<crate::play::view::View>(), 2 << 10, 46_032),
+            ("field_preview::Field", size_of::<crate::field_preview::Field>(), 12 << 10, 39_168),
+            (
+                "the chooser's stills",
+                size_of::<ddi_shell::stills::Stills<crate::field_preview::Load>>(),
+                16 << 10,
+                43_496,
+            ),
+        ];
+        for (what, size, bound, before) in sizes {
+            assert!(
+                size <= bound,
+                "{what} is {size} bytes, over {bound} (it was {before} before round FU): box what grew"
+            );
+        }
     }
 }

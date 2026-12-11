@@ -34,8 +34,13 @@ fn main() {
     match me.file_stem().and_then(|s| s.to_str()) {
         Some("example") => ddi_source_sdk::main(ddi_source_test_plugins::example::Example),
         _ => {
-            // On a thread of its own, as the harness runs a test.
-            common::as_a_test("found_plays", found_songs_plays_are_kept_and_found_again);
+            // On a thread of its own, as the harness runs a test, with
+            // half the window's thread's stack on Windows (round FU).
+            common::as_a_test_on(
+                "found_plays",
+                common::PLAY_TEST_STACK,
+                found_songs_plays_are_kept_and_found_again,
+            );
             println!("found_plays: ok");
         }
     }

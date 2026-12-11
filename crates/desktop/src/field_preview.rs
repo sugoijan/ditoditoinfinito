@@ -49,19 +49,23 @@ impl SkinLoad for Load {
 }
 
 /// The preview's renderer. Half floats render and blend on every native
-/// backend (WebGPU's core features).
-fn new_preview(device: &wgpu::Device, queue: &wgpu::Queue) -> FieldPreview {
-    FieldPreview::new(
+/// backend (WebGPU's core features). On the heap, in a frame of its own
+/// (34 KB; round FU: the window's thread's stack is 1 MiB on Windows).
+#[inline(never)]
+fn new_preview(device: &wgpu::Device, queue: &wgpu::Queue) -> Box<FieldPreview> {
+    Box::new(FieldPreview::new(
         device,
         queue,
         Some(wgpu::TextureFormat::Rgba16Float),
         &[ddi_render::HUD_FONT],
-    )
+    ))
 }
 
 /// The preview, while a screen shows it.
 pub struct Field {
-    preview: Option<FieldPreview>,
+    /// On the heap (34 KB), as the window's thread's large values are
+    /// (round FU).
+    preview: Option<Box<FieldPreview>>,
 
     hand: ddi_shell::hand_field_preview::HandPreview,
     /// The skin wanted (a demo's layout, or the diagram's strip), shown
@@ -308,20 +312,20 @@ impl Field {
     /// The noteskin drawn (`None`: the built-in arrows), its name.
     pub fn skin_name(&self) -> Option<String> {
         self.preview
-            .as_ref()
+            .as_deref()
             .and_then(FieldPreview::noteskin)
             .map(|n| n.name.clone())
     }
 
     /// The noteskin drawn (`None`: the built-in arrows; tests).
     pub fn noteskin(&self) -> Option<&ddi_render::noteskin::NoteskinPlay> {
-        self.preview.as_ref().and_then(FieldPreview::noteskin)
+        self.preview.as_deref().and_then(FieldPreview::noteskin)
     }
 
     /// The values the drawn noteskin's Lua reads for its parameters.
     pub fn skin_parameters(&self) -> ddi_noteskin::params::Values {
         self.preview
-            .as_ref()
+            .as_deref()
             .and_then(FieldPreview::noteskin)
             .map(|n| n.parameters())
             .unwrap_or_default()
@@ -340,12 +344,12 @@ impl Field {
 
     /// Whether the preview holds its textures (tests).
     pub fn holds_targets(&self) -> bool {
-        self.preview.as_ref().is_some_and(FieldPreview::has_targets)
+        self.preview.as_deref().is_some_and(FieldPreview::has_targets)
     }
 
     /// Frames drawn so far.
     pub fn frames(&self) -> u64 {
-        self.preview.as_ref().map_or(0, FieldPreview::frames)
+        self.preview.as_deref().map_or(0, FieldPreview::frames)
     }
 
     /// Readies the skin wanted: read on a thread (the older pick's read
@@ -369,7 +373,7 @@ impl Field {
             let budget = self.budget.pixels();
             let began = Instant::now();
             let done = part("field preview: its skin put on (a step)", || {
-                staged.step(preview, device, queue, budget)
+                staged.step(&mut **preview, device, queue, budget)
             });
             let ms = began.elapsed().as_secs_f64() * 1000.0;
             self.budget.step(ms);

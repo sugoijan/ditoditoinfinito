@@ -30,7 +30,7 @@ const FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Rgba8Unorm;
 struct Rig {
     ui: Ui,
     env: ddi_ui::screens::Env,
-    gpu: Gpu,
+    gpu: Box<Gpu>,
     shared: Rc<ddi_desktop::options::Shared>,
     size: [u32; 2],
     /// The stills asked for while Options' preview puts its skin on

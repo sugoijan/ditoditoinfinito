@@ -62,6 +62,14 @@ extern "C" fn english_system() {
 /// under it (`Host::poll`, `Host::ready`).
 pub const TEST_STACK: usize = 4 << 20;
 
+/// The stack `found_plays` runs its body on (round FU): half of
+/// Windows' main thread's 1 MiB, which the window's thread has, so that
+/// a play's path growing back by value fails here, on every system. Its
+/// body took 896 to 960 KiB before round FU (a debug build on macOS,
+/// arm64) and takes over 256 and at most 384 KiB since (three runs at
+/// 512 KiB, one each at 384 and 448 passed; one at 256 overflowed).
+pub const PLAY_TEST_STACK: usize = 512 << 10;
+
 /// Runs a test's `body` as the harness runs a test (round VF): on a
 /// thread of its own named `name`, with [`TEST_STACK`] of stack, joined,
 /// its panic passed on, so that a test without the harness never runs on
@@ -70,10 +78,16 @@ pub const TEST_STACK: usize = 4 << 20;
 /// `DDI_TEST_STACK_KB=N`: that stack instead (Windows' main thread's,
 /// `1024`, to see what it takes).
 pub fn as_a_test(name: &str, body: impl FnOnce() + Send + 'static) {
+    as_a_test_on(name, TEST_STACK, body);
+}
+
+/// [`as_a_test`] on `stack` bytes of stack (`DDI_TEST_STACK_KB` still
+/// overriding it).
+pub fn as_a_test_on(name: &str, stack: usize, body: impl FnOnce() + Send + 'static) {
     let stack = std::env::var("DDI_TEST_STACK_KB")
         .ok()
         .and_then(|kb| kb.parse::<usize>().ok())
-        .map_or(TEST_STACK, |kb| kb << 10);
+        .map_or(stack, |kb| kb << 10);
     let test = std::thread::Builder::new()
         .name(name.to_string())
         .stack_size(stack)

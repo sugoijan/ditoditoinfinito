@@ -350,7 +350,7 @@ pub fn run() {
     // its window still open (`Shell::exit`, `quit.rs`).
     shell.on_exit = Some(Box::new(move |shell: &shell::Shell| report(shell, probe)));
     start_log::mark("event loop runs");
-    if let Err(e) = event_loop.run_app(&mut shell) {
+    if let Err(e) = event_loop.run_app(&mut *shell) {
         ddi_log::error!(target: "ddi::shell", error = %e, "the event loop failed");
     }
     if let Some(e) = &shell.error {
@@ -375,8 +375,10 @@ pub type Probe = Option<(
 
 /// What [`prepare`] made for the window's run.
 pub struct Prepared {
-    /// The shell, its screens built, its window not made yet.
-    pub shell: shell::Shell,
+    /// The shell, its screens built, its window not made yet. On the
+    /// heap: the window's thread runs the whole game under `run`'s frame,
+    /// and its stack is 1 MiB on Windows (round FU).
+    pub shell: Box<shell::Shell>,
     /// A timed run's samples of the audio clock (`--seconds`).
     pub probe: Probe,
     /// `--fake-pad`'s script.
@@ -822,7 +824,7 @@ pub fn prepare(args: &[String]) -> Option<Prepared> {
             .spawn(play::load::clean_stale_parts);
     });
     let mut shell = start_log::span("shell and its screens made", || {
-        shell::Shell::named_with(&screen, volume, songs, true)
+        Box::new(shell::Shell::named_with(&screen, volume, songs, true))
     });
     shell.play.master = volume;
     shell.play.start_when_ready = a.has("--start");

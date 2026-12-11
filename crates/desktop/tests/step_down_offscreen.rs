@@ -37,7 +37,7 @@ fn ppm(name: &str, pixels: &[u8]) {
 struct Rig {
     device: wgpu::Device,
     queue: wgpu::Queue,
-    ui_gpu: Gpu,
+    ui_gpu: Box<Gpu>,
     ui: ddi_ui::Ui,
     env: ddi_ui::screens::Env,
     host: Host,

@@ -1409,11 +1409,24 @@ fn draw_generated(
     pipeline.draw_still(device, queue, target, &frame);
 }
 
+/// A preview for the stills or a live tile, made on the heap in a frame of
+/// its own: its 34 KB never on [`Stills::step`]'s, which a scene's hand
+/// is prepared under on the window's thread, whose stack is 1 MiB on
+/// Windows (round FU).
+#[inline(never)]
+fn boxed_preview(
+    device: &wgpu::Device,
+    queue: &wgpu::Queue,
+    float: Option<wgpu::TextureFormat>,
+) -> Box<FieldPreview> {
+    Box::new(FieldPreview::new(device, queue, float, &[ddi_render::HUD_FONT]))
+}
+
 /// A live tile: what it draws, its preview and its skin, and the texture
 /// generation given to the painter.
 struct Live<L> {
     job: Job,
-    preview: Option<FieldPreview>,
+    preview: Option<Box<FieldPreview>>,
     skin: SkinSlot<L>,
     registered: Option<u64>,
     /// A generated tile's texture and the chooser's clock at its first
@@ -1445,14 +1458,17 @@ const CHAT_TOGETHER: f64 = 1.0;
 
 /// The stills' preview, its skin and their queue; the live tiles.
 pub struct Stills<L: SkinLoad> {
-    preview: Option<FieldPreview>,
+    /// Each preview on the heap (34 KB): they are made, taken and given
+    /// back on the window's thread, whose stack is 1 MiB on Windows
+    /// (round FU).
+    preview: Option<Box<FieldPreview>>,
     skin: SkinSlot<L>,
     pub queue: Queue<wgpu::Texture>,
     live: Vec<Live<L>>,
-    spare: Vec<FieldPreview>,
+    spare: Vec<Box<FieldPreview>>,
     /// Previews given back whose skins are still to be let go (their
     /// textures are large: Infinito's about 60 Mpx).
-    to_empty: Vec<FieldPreview>,
+    to_empty: Vec<Box<FieldPreview>>,
     clock: Rc<std::cell::Cell<f64>>,
     /// The chooser's clock at its live tiles' first chat (round PX-M):
     /// the chats of tiles begun with it count from it.
@@ -2396,7 +2412,7 @@ impl<L: SkinLoad> Stills<L> {
         if let Some(t) = &mut self.passes.touch {
             t.painter.submitted();
         }
-        let new = || FieldPreview::new(device, queue, float, &[ddi_render::HUD_FONT]);
+        let new = || boxed_preview(device, queue, float);
         if self.warm {
             // Made ahead, while Options idles, one a frame: the first
             // chooser then makes no renderer under its opening.
@@ -2610,7 +2626,7 @@ impl<L: SkinLoad> Stills<L> {
         device: &wgpu::Device,
         queue: &wgpu::Queue,
         encoder: &mut wgpu::CommandEncoder,
-        new: &dyn Fn() -> FieldPreview,
+        new: &dyn Fn() -> Box<FieldPreview>,
         start: &mut impl FnMut(&str, &Layout, Env) -> L,
         install: &mut impl FnMut(L::Skin) -> Staging,
     ) -> Vec<(String, wgpu::Texture)> {

@@ -193,7 +193,9 @@ impl PlayHost for Desktop {
 /// through `Deref`) with what desktop keeps of a song (its scripts'
 /// sounds and movies, its music's analysis) and of the window.
 pub struct View {
-    view: PlayView<Desktop>,
+    /// On the heap (45 KB): a view is made and moved on the window's
+    /// thread, whose stack is 1 MiB on Windows (round FU).
+    view: Box<PlayView<Desktop>>,
     formats: Formats,
     /// The scripts' sounds decoded (by file, relative to the song's
     /// folder), and how many they played so far.
@@ -258,7 +260,7 @@ impl View {
             &[ddi_render::HUD_FONT],
         );
         View {
-            view: PlayView::new(Desktop::new(), renderer),
+            view: Box::new(PlayView::new(Desktop::new(), renderer)),
             formats,
             script_sounds: Default::default(),
             sounds_played: 0,

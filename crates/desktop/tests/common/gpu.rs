@@ -23,7 +23,7 @@ pub fn adapter_or_skip() -> Option<wgpu::Adapter> {
 /// either way (so CI checks desktop's room wiring); only what reads the
 /// pixels sits inside `if let Some(picture) = pictures.draw(…)`.
 pub struct Pictures {
-    gpu: Option<gpu::Gpu>,
+    gpu: Option<Box<gpu::Gpu>>,
     unpainted: Unpainted,
 }
 
@@ -114,7 +114,7 @@ impl Pictures {
 
     /// The GPU itself, for what a test draws by its own hand.
     pub fn gpu(&mut self) -> Option<&mut gpu::Gpu> {
-        self.gpu.as_mut()
+        self.gpu.as_deref_mut()
     }
 }
 

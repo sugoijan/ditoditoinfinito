@@ -93,7 +93,9 @@ enum State {
 /// A scene's hand, prepared and kept: its poses over the scene's loop.
 pub struct HandLoop {
     key: LoopKey,
-    runtime: RuntimePreview,
+    /// On the heap (8 KB): a loop is made deep in the window's thread's
+    /// frame, whose stack is 1 MiB on Windows (round FU).
+    runtime: Box<RuntimePreview>,
     state: State,
     /// The loop's start and length on the hand's timeline (the scene's
     /// song seconds less the hand's origin).
@@ -109,6 +111,10 @@ pub struct HandLoop {
 }
 
 impl HandLoop {
+    /// In a frame of its own (round FU): the runtime's 8 KB made here,
+    /// never on [`HandLoops::get`]'s, which the bundled model's first
+    /// read runs under.
+    #[inline(never)]
     fn new(scene: &Scene, layout: &str) -> Result<HandLoop, String> {
         if !ddi_character::HAND_LAYOUTS.contains(&layout) {
             return Err("the dancing hand does not play this layout".into());
@@ -130,7 +136,7 @@ impl HandLoop {
         notes.sort_by_key(|n| (n.tick, n.lane));
         let timing = TimingMap::constant(scene.bpm, 0.0);
         let from = timing.seconds_at(Tick(scene.from));
-        let runtime = RuntimePreview::for_notes(&notes, timing, layout)?;
+        let runtime = Box::new(RuntimePreview::for_notes(&notes, timing, layout)?);
         let length = scene.seconds();
         let frames = (length * FPS).round().max(1.0) as i64;
         Ok(HandLoop {
@@ -455,6 +461,15 @@ mod tests {
     use ddi_engine::demo::scene::{Framing, SceneNote};
 
     const B: i64 = 48;
+
+    /// A loop holds its runtime on the heap (round FU): it is made deep
+    /// in the window's thread's frame, Settings' stills under the
+    /// bundled model's first read, and that thread's stack is 1 MiB on
+    /// Windows. The runtime by value was 8 KB.
+    #[test]
+    fn a_loop_holds_its_runtime_on_the_heap() {
+        assert!(std::mem::size_of::<HandLoop>() <= 1 << 10, "{}", std::mem::size_of::<HandLoop>());
+    }
 
     /// Two copies of a stream with a jump at each end, the loop the
     /// second (as Settings' hand scenes are).

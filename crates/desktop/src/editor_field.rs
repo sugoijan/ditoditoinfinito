@@ -39,10 +39,13 @@ pub struct EditorFieldHost {
 }
 
 impl EditorFieldHost {
-    /// For a new device: drawn again from the picture shown.
-    pub fn for_new_device() -> EditorFieldHost {
+    /// For a new device: drawn again from the picture shown. On the heap,
+    /// made in a frame of its own (round FU: it is 17 KB, made deep in the
+    /// window's thread, whose stack is 1 MiB on Windows).
+    #[inline(never)]
+    pub fn for_new_device() -> Box<EditorFieldHost> {
         SHOWN.with_borrow_mut(|s| s.changed = true);
-        EditorFieldHost::default()
+        Box::default()
     }
 
     /// A skin is being read: frames go on until it comes.

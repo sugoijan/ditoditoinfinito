@@ -119,8 +119,9 @@ pub struct Gpu {
     pub field: crate::field_preview::Field,
     /// Song select's preview movie (`#PREVIEWVID`).
     pub movie: crate::preview_movie::PreviewMovieHost,
-    /// The chart editor's field in the player's skin.
-    pub editor: crate::editor_field::EditorFieldHost,
+    /// The chart editor's field in the player's skin (on the heap, 17 KB:
+    /// round FU).
+    pub editor: Box<crate::editor_field::EditorFieldHost>,
     /// The chart editor's audio view.
     pub editor_audio: crate::editor_audio::EditorAudioHost,
     /// The start prompt's generated still, drawn when asked for.
@@ -191,7 +192,10 @@ fn read_text() -> std::sync::mpsc::Receiver<CosmicRasterizer> {
 }
 
 impl Gpu {
-    pub fn new(device: wgpu::Device, queue: wgpu::Queue, format: wgpu::TextureFormat) -> Gpu {
+    /// Made on the heap: the window's thread makes it again after a lost
+    /// device deep in its loop, and that thread's stack is 1 MiB on
+    /// Windows (round FU).
+    pub fn new(device: wgpu::Device, queue: wgpu::Queue, format: wgpu::TextureFormat) -> Box<Gpu> {
         use crate::start_log::span;
         let mut painter = span("painter made (its pipelines)", || {
             Painter::new(&device, &queue, format)
@@ -229,7 +233,7 @@ impl Gpu {
             music: Box::new(crate::chooser_music::music),
             picture: Box::new(crate::chooser_music::picture),
         });
-        Gpu {
+        Box::new(Gpu {
             device,
             queue,
             painter,
@@ -247,7 +251,7 @@ impl Gpu {
             fonts_drawn: false,
             asked: 0,
             got: 0,
-        }
+        })
     }
 
     /// Whether a frame was drawn with the menus' fonts.
