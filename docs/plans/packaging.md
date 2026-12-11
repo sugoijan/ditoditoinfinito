@@ -198,7 +198,7 @@ desktop` and runs `dist` into `target/dist/`.
 `.github/workflows/release.yml`, on pushed tags `v*` (and by hand, which
 keeps the archives as the run's artifacts only):
 
-- `package` on `macos-latest`, `ubuntu-latest` and `windows-latest`: the
+- `package` on `macos-latest`, `ubuntu-24.04` and `windows-latest`: the
   tag must be `v` + Cargo's version; the toolchain, Python 3.12, JDK 17,
   CMake, pkg-config and the ALSA/udev/Vulkan packages as `danoni.yml`'s
   native lane installs them; the importer's cache under the same key as
@@ -286,7 +286,7 @@ keeps the archives as the run's artifacts only):
 - **Apple silicon only on macOS.** The importer and the helper are built
   on their own host (no cross builds), so an Intel package needs an Intel
   runner; Intel Macs build from source for now.
-- **Linux is built on `ubuntu-latest`** (as CI tests it), so the package
+- **Linux is built on `ubuntu-24.04`** (as CI tests it), so the package
   needs that release's glibc (2.39 on 24.04) or newer; an older baseline
   (a container or `ubuntu-22.04`) is a later change.
 - **Windows ships without the video helper** for now: its FFmpeg build

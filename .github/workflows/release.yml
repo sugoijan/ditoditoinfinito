@@ -37,7 +37,7 @@ jobs:
         include:
           - os: macos-latest
             name: macos-arm64
-          - os: ubuntu-latest
+          - os: ubuntu-24.04
             name: linux-x86_64
           - os: windows-latest
             name: windows-x86_64
@@ -128,7 +128,7 @@ jobs:
   release:
     if: startsWith(github.ref, 'refs/tags/v')
     needs: package
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     permissions:
       contents: write
     steps:
