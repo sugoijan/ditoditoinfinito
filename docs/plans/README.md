@@ -3,8 +3,12 @@
 Each plan was written before its work and kept as the record of what was
 built, how it was checked and what was left; `docs/PLAN.md` holds the
 architecture, the decisions and the roadmap they belong to. Status as of
-2026-11-25 (each entry's one line checked against its plan and the code
-that day). Dates are each plan's own (* its first commit).
+2026-12-11: each plan's changes since 2026-11-25 were read and its
+entry brought up to date with them; what an entry newly says was
+checked against the code too (the names, rules, rounds' dates and
+revisions it cites). The entries of plans unchanged since 2026-11-25
+(about thirty) keep that day's check against their plans and the code. Dates are each
+plan's own (* its first commit).
 
 ## CPU player
 
@@ -34,9 +38,10 @@ balanced preserves existing inputs. Presets/custom vectors require no profiles.
 ## Multiplayer design
 
 Built since 2026-11-10 (CPU practice, private online rooms, live stages
-with attacks, the audience, the host's Twitch, a room's own songs; room
-model revision 24 on 2026-11-24), in short in `docs/PLAN.md`, section 5,
-"Multiplayer", with its decisions (85–115). The progress note is the
+with attacks, the audience, the host's Twitch, a room's own songs, a
+stage's battle plan made by the server; room model revision 25 on
+2026-12-01), in short in `docs/PLAN.md`, section 5, "Multiplayer", with
+its decisions (85–118, 120, 121, 125 and 129). The progress note is the
 record of what was built, round by round; the design documents below it
 (the battle design, the screens, the handoff) are the starting point as
 written, overridden where their "Decided" notes or the progress note say
@@ -53,7 +58,12 @@ so.
   device measures, half a second or less at typical latencies), a match's
   CPUs in online rooms (`online-cpus-v0`: computed alike on every device,
   reported for by the devices, the first report taken), and the open
-  questions.
+  questions. Since round SP (2026-12-01, room model revision 25,
+  decision 118) the server makes a stage's battle plan from the room's
+  shared song with the same planner (`crates/battle-plan`), the members'
+  offers its fallback; an offer by anyone but the picker or an operator
+  stands once a second person offers the same plan (`plan-offers-v2`,
+  round RM, 2026-11-30).
 - [A room's own songs](multiplayer-room-songs.md) (2026-11-19): an online
   room's song list apart from each member's library, in four stages (the
   list; downloading ahead; everyone may add; choosing by the group); stage
@@ -61,7 +71,7 @@ so.
   added kept while the room lives, Room songs and My songs tabs, picks
   from the list; stage 2 built (still revision 17, released with stage
   1): every listed song downloaded ahead by default into a store of the
-  room's own (Options → Multiplayer's Room songs ahead), the rows filled in, who
+  room's own (Settings → Battle's Room songs ahead), the rows filled in, who
   has what over the live side; stage 3 built (revision 21): the owner's
   Who can add songs (Hosts or Everyone), a person's own songs added up to
   half the list and removed by them; stage 4 built (revision 22): the
@@ -72,7 +82,10 @@ so.
   taken away told); round OC (revision 23): under Charts: Adaptive the
   pick or the draw names the song and each player starts on their own
   chart of it (chosen on the list or the Ready card, their usual
-  difficulty where they chose none), CPUs on their level's.
+  difficulty where they chose none), CPUs on their level's. Since: the
+  server's operator removes a reported song from a room's list (round
+  AT, 2026-11-27), and on desktop a song a song source found is added
+  without importing it (`source-plugins.md`, stage 3).
 - [The host's Twitch in a room](multiplayer-twitch.md) (2026-11-20):
   built without Twitch itself, room model revision 18: round TW1 the
   model, Kick, the Twitch link and the mirror on the server behind a fake
@@ -118,9 +131,19 @@ so.
   72-pixel set, bundled (11.7 MB), and round EM3 (2026-12-05) every flag
   an emoji names, Noto's waved flags rendered 72 px (0.6 MB); round ES
   (2026-12-07) every emote at its image's own shape, and no chat left
-  behind a Settings picture that did not ask for one. Not yet run against real Twitch: the
-  ban and block mirror's calls, and the web's chat sockets ("Still
-  unverified"). A streaming host's Twitch bans and blocks
+  behind a Settings picture that did not ask for one. Round BM
+  (2026-11-25) was the maintainer's run of the ban mirror against real
+  Twitch with a second account: joins, kicks, picks and blocks kept out
+  as built; a timeout followed by a kick let the person back in during
+  the timeout, its cause not found by reading, the server's reading of
+  Twitch's times made stricter, its checks logged and a retest written
+  down; a room's every end for its member one notice. Round RT
+  (2026-11-25, decision 121): a ban or a timeout heard in the room's chat
+  makes the room ask about that person again; round RD2 (2026-11-25) a
+  declined trip and an ended access; round SF (2026-12-01) a clear heard
+  while the person was away asked once they are back. Not yet run
+  against real Twitch: the web's chat sockets, a clear in practice and
+  the other items of "Still unverified". A streaming host's Twitch bans and blocks
   keeping people out of the room (the host's token on the server, checked
   at join, ticket and each pick; room model revision 18), a host's or
   co-host's Kick behind a Moderate toggle, and the host's chat behind
@@ -148,15 +171,22 @@ so.
   fake's links answered as the server's (its "The audience, what the
   client front left").
 - [Multiplayer prototype progress](multiplayer-prototype-progress.md)
-  (2026-11-10, to round SD of 2026-11-24): what the prototype has
+  (2026-11-10, to round PC of 2026-12-05): what the prototype has
   actually built and tested, a dated section a round, kept apart from the
   design studies below; at its end "Provisional choices" and "Open
-  questions" (some rows of both answered since and not yet marked so,
-  2026-11-25). Since the rounds listed in this entry: the room's own songs
-  (revisions 17, 19, 21, 22), the host's Twitch (18), Top score
-  (`attacks-v4`, 20), each player's own chart under Adaptive (23), the
-  review's fixes and revision 24 (2026-11-24); each is a section of its
-  own there. M1: the shared room, match and stage model
+  questions" (30 rows of the first marked decided, retired or answered
+  in round HY, 2026-11-25), and after them the rounds since. Since the
+  rounds listed in this entry: the room's own songs (revisions 17, 19,
+  21, 22), the host's Twitch (18), Top score (`attacks-v4`, 20), each
+  player's own chart under Adaptive (23), the review's fixes and revision
+  24 (2026-11-24), round HY's hygiene, a room's ends for its member (BM)
+  and the operator's removal of a song (AT), the terms of use (TU, TU2,
+  decision 120), the plan offers reviewed (RM), the server's battle plan
+  and revision 25 (SP, 2026-12-01), and the stage's corner and level
+  miniatures (PC, decision 129); each is a section of its own there. A
+  room's rules and settings moved into Settings (round ST3, 2026-12-01)
+  and the stage's results' reveal and standings (rounds AN and SR) are
+  recorded in `ui-levels.md` and `theme.md`. M1: the shared room, match and stage model
   (`crates/room`). M2: the CPU-practice room on both shells, behind a hidden
   switch until 2026-11-14 (now reachable from the start menu by everyone;
   feedback round D), bound to the model's local
@@ -315,7 +345,9 @@ so.
   boundary. All changes remain design mockups.
   The study itself is proposed layouts and local mock interactions; the
   maintainer's decisions are recorded in it as dated "Decided" notes
-  (2026-11-11 and 12), and what was built from it is in the progress note.
+  (2026-11-11 and 12; on 2026-12-01 the Rules pop-up and Host options
+  went into Settings' This room and Battle → When you host, round ST3),
+  and what was built from it is in the progress note.
 - [Multiplayer battle](multiplayer.md) (2026-11-08): provisional experience
   design; proposed Room → Match → Stage vocabulary. Persistent rooms run finite
   matches of one or more songs (four proposed by default), with overall rankings.
@@ -352,7 +384,9 @@ so.
   2026-10-21, their own plan). Round LT (2026-11-30): a slow device no
   longer costs a skin its Lua ("Slowness is not the skin's":
   `lua-strikes-v1`, `lua-frame-v1`, loads limited by their fuel in
-  turns).
+  turns); round SF (2026-12-01) the same for an announcer's
+  `announcer.lua`, its fuel deciding on every device, in turns on the
+  web.
 - [Hardening a fork of piccolo](piccolo-fork.md) (2026-10-11): done;
   published as `lunita` on crates.io. The brief and definition of done for
   the sandboxed VM.
@@ -383,7 +417,10 @@ so.
   their Lua and shown under Arrows. Infinito declares Vivid (default),
   Rainbow and Flat colors, optional per-note charge timing, onigiri, mine shape, receptor fill and hit-effect
   controls (2026-10-25); its original asset variants and procedural controls
-  are retired.
+  are retired. Since 2026-11-26 a parameter is Basic or Advanced
+  (`Level=Basic`; Infinito's Note colors Basic, 2026-11-27), and a bundled
+  skin's parameters are worded by the game's messages in every language
+  (2026-11-28).
 - [Noteskin SVG](noteskin-svg.md) (2026-10-24): done as far as it goes:
   steps 1, 3, 4 and 5 done, step 2 (vello_cpu) measured and not adopted,
   steps 6 and 7 taken over by the components plan. One
@@ -420,10 +457,9 @@ so.
   numbers always shown, a line where a chart has none; the web's rating
   started on every route. Round Z2: the DDI estimate (`crates/rating`) as
   a third choice, a try, its matched-level skill profile on the radar. Partial profiles show each
-  qualified skill in the validated note bands and mark inactive and unavailable skills.
-  Stream at 1,201–3,200 notes also checks pattern demands and display sensitivity.
-  Jumpstream in that band requires a two-head row, with a correction through 1 Accuracy pp
-  and higher raw costs shown only at an unrounded chart level of 16 or higher.
+  qualified skill in the validated note bands and mark inactive and unavailable skills;
+  which skills qualify widened through 2026-12-11 (the 1,201–3,200-note band, and with
+  mines the 901–1,200-note one), as the estimator's README and this plan say.
   Round AD (2026-11-19): the estimate to a tenth everywhere it shows.
   Round SLB (2026-11-20): the radar always there (no option), the DDI
   estimate the default, rated for everyone; From the song draws the
@@ -459,7 +495,9 @@ so.
   room model revision 13, `ddi-percent-v1`: a Miss −120 and a mine −50,
   the percent nine tenths accuracy and one tenth combo, the letters
   moved, an Accuracy line and the next letter's line on the results,
-  kept plays judged again). Our own
+  kept plays judged again); round GH (2026-12-05, `next-hint-v1`): that
+  line the smallest step to the next letter of every kind of change,
+  exact over the combo's course. Our own
   ruleset, the only one in multiplayer and the default for normal play:
   W0–W5 on a 1/120 s grid (1/144 Hard, 1/90 Easy) with early and late
   words, FFR-style life and Boos (off by default), a 1,000,000 score or
@@ -520,13 +558,20 @@ so.
   over the field and filling from the middle out, on a curve, since
   2026-11-06. The music's volume beside the quit button, pointer only,
   since 2026-11-19 (round AB); none in a room's stage on a touch screen
-  (round AD).
+  (round AD). The score counting toward its value (round AN,
+  2026-11-28). The quit button and the volume in the screen's top-left
+  corner in every play (round PC, 2026-12-05, decision 129), the
+  watermark shown over a stage's miniature behind it.
 
 - [Pump layouts](pump.md) (2026-10-13): done (ticked holds 2026-10-14,
   pump skins 2026-10-16, every bundled skin's own center 2026-10-22).
 - [The play history](play-history.md) (2026-10-16): done, replays and the
   ghost included (decision 49); importing plays in `phase-10.md`; the
-  history screen across every song (round HS, 2026-12-09) built.
+  history screen across every song (round HS, 2026-12-09) built, opened
+  from Freeplay's song select (More and H), never a room's or a share's;
+  a found song's plays kept with where it came from (`source-plugins.md`,
+  round PH, 2026-11-27); a play whose song is gone or whose chart
+  changed shown from its summary alone (round DW, 2026-12-10).
 - [Phase 10](phase-10.md) (2026-10-21): importing plays done; FFR
   levels (SWF and text `beatBox`) imported on both shells, played by
   FFR's rules (`ffr`, in `rulesets.md`) where each chart is left to its
@@ -556,7 +601,8 @@ so.
   Favorites pack at the top of the list (2026-11-18); the heart on the
   typed f and a phone's Volume in More (2026-11-19, round AD); a list
   row's one level and best grade, or "NEW", for the chart Play would
-  play (2026-11-19, round AE).
+  play (2026-11-19, round AE); the play history from Freeplay's song
+  select, More and H (round HS, 2026-12-09).
 - [Smaller chart and import format gaps](format-gaps.md) (2026-10-21):
   done: `.lrc` lyrics, jackets and CD titles, per-chart and preview
   music, background names with `,` or `=`, Korean and Chinese text.
@@ -626,7 +672,9 @@ so.
 
 - [Video backgrounds](video-backgrounds.md) (2026-10-09): done on the web,
   steps 1–9. Movies through WebCodecs or the FFmpeg wasm module in a
-  worker; desktop's in `native-video.md`.
+  worker; desktop's in `native-video.md`. Settings' movie tiles play a
+  movie made in code until a bundled song has one (the maintainer,
+  2026-12-03).
 - [Overlays](overlays.md) (2026-10-14): done: DanOni's back and mask
   layers, `#BGCHANGES2` (decision 48), StepMania's named background
   effects and transitions (2026-10-21); the field filter drawn only
@@ -649,11 +697,15 @@ so.
   then generative backgrounds of our own, driven by the music alone, on
   by default in place of a missing song background (never for a
   Dancing☆Onigiri work) and optionally over a picture, the
-  visualizations chosen from a round of experiments.
+  visualizations chosen from a round of experiments. Since 2026-12-05
+  the dusk sky, the game's own background, is their default and Off is
+  gone (`ui-levels.md`, section 40; PLAN.md decision 126).
 - [OS and native video decoding on desktop](native-video.md) (2026-10-17):
   in progress. Done: VideoToolbox for checked H.264/HEVC/VP9, opt-in Metal
-  planes, the sandboxed FFmpeg helper (decision 54). Left: Media Foundation
-  and the helper on Windows hardware, Linux VA-API, wider stream classes.
+  planes, the sandboxed FFmpeg helper (decision 54); its FFmpeg messages
+  written as their formats alone (round FU, 2026-12-11). Left: Media
+  Foundation and the helper on Windows hardware, Linux VA-API, wider
+  stream classes.
 
 ## UI and desktop
 
@@ -664,13 +716,19 @@ so.
   its spans, desktop's log file in the cache folder's `logs/` for the
   player's window run, `DDI_LOG`, the web's `log=` with spans on the
   Performance panel, and the experimental settings' level and file; one
-  area a shell moved onto it. Round LP (2026-12-09): a play's load,
-  start and end as records on both shells. Round QL (2026-12-11): a
-  player's terminal quiet: what happens during a run a `debug` record,
-  printed by no run (`DDI_LOG` shows it); the snapshot at quit printed
-  by the runs that measure or test alone; the library's routine findings
-  at `info`; Symphonia's tag warnings quiet. Later: the other edges (a
-  room's link, an import), an area a round.
+  area a shell moved onto it. Round DL (2026-12-08): the shells' own
+  lines records by area, devices named (decision 131), stderr colored on
+  a terminal. Round LP (2026-12-09): a play's load, start and end as
+  records on both shells. Rounds LG2, LG3, S6C and LW (2026-12-10): the
+  web's console by level, imported things by no name, rooms and imports
+  as records, the file as JSON lines on a switch, and every value a
+  record writes through a `said` function, held by a census test. Round
+  QL (2026-12-11, decision 132): a player's terminal quiet: what
+  happens during a run a `debug` record, printed by no run (`DDI_LOG`
+  shows it); the snapshot at quit printed by the runs that measure or
+  test alone; the library's routine findings at `info`; Symphonia's tag
+  warnings quiet. Next, in the maintainer's order: the web's error
+  reports fed from `error` records, spans over a room's stage.
 - [Localization](localization.md) (2026-11-07): steps 1 to 5 done (the
   groundwork; Noto Sans CJK JP's cuts on both shells, the font stack by
   language, Unicode line breaking; every screen's text a message, and
@@ -679,7 +737,8 @@ so.
   packages' entries, the release's gate; a Japanese draft awaiting
   review, shipped since 2026-11-17: a Japanese system gets it; reviewed
   by agents, the last unverified messages in round JA, 2026-11-22, those
-  changed since unverified again, none by a person yet). The UI in
+  changed since unverified again (165 on 2026-12-11), none by a person
+  yet; each shipped language named in every other since round PX-L). The UI in
   Japanese as well as English, more languages later: Fluent messages
   with typed functions, every text a message or marked data (a
   pseudo-language test over every screen), every maintained language
@@ -705,7 +764,7 @@ so.
   to seven lanes, 44 px and wider) or the dance mat's 3×3 pad (two for
   the doubles), drawn translucent over the unchanged field while touch
   is the input source, a slide changing lane only well inside the next
-  target; the option in Options and on the prompt, the prompt's diagram
+  target; the option in Settings and on the prompt, the prompt's diagram
   showing each receptor's control, both shells (desktop's untried on a
   real touch screen); the old full-height columns kept as a legacy
   choice. Three looks to choose from; Buttons by default changes what
@@ -718,7 +777,9 @@ so.
   (Smaller, Standard, Larger) in Options and on the prompt. Round PU
   (2026-11-24): which pointer holds what during a play is one
   bookkeeping for both shells (`ddi_shell::play_pointers`), the web's
-  rules where the two copies differed.
+  rules where the two copies differed. Round PC (2026-12-05): the quit
+  button and the volume in the top-left corner, kept clear of the
+  field's band.
 - [Controller input in the UI core](controller-input-core.md) (2026-10-30):
   done. The `Ui` owns the bindings, the connected pads and the hint
   source, takes pads' edges as they are and releases what each held
@@ -734,11 +795,16 @@ so.
   taking priority. The music's volume in the card's corner, saying when
   the music is muted, since 2026-11-19 (round AB); worded as every
   sound's ("Sound is muted"), and on calibration's sound tests' cards too
-  (round AD).
+  (round AD). The play's options open the same choosers as Settings'
+  rows (round CH5, 2026-11-30); a watched stage's prompt says Watching
+  from its first frame and keeps its volume (2026-12-10); the results'
+  Retry, which counts down as song select's Start does, reads Again
+  since round RB (2026-12-10).
 - [Start menu and returning between screens](start-menu.md) (2026-10-20):
   implemented 2026-10-21. Singleplayer entry, a future Multiplayer hint (the
-  multiplayer home since 2026-11-14), caller-relative
-  Options, silent return from song select and desktop Quit. Animated Dosis
+  multiplayer home since 2026-11-14; the two read Freeplay and Battle
+  since 2026-12-01), caller-relative Options (Settings since
+  2026-12-01), silent return from song select and desktop Quit. Animated Dosis
   wordmark added 2026-10-25 (Vivid outlines, reduced-motion still).
 - [Our own UI core](ui-core.md) (2026-10-15): done 2026-10-16 (step 7
   through `desktop.md`). Later: StepMania themes, accessibility.
@@ -749,7 +815,11 @@ so.
   Original OEM-inspired shortcut caps were added the same day, with retained
   A1/A2 charcoal SVG alternatives and pressed 3D references.
   The play HUD study was accepted 2026-10-29, retaining Iosevka; its
-  shared renderer port is tracked in [Play HUD](play-hud.md).
+  shared renderer port is tracked in [Play HUD](play-hud.md). The
+  results: the grade revealed on a counter's wheel (round AN,
+  2026-11-28, to tune), a stage's standings moving to the match's new
+  order (round SR, 2026-12-05, to tune), buttons that say what happens
+  next (round RB, 2026-12-10, PLAN.md decision 128).
 - [Desktop parity](desktop.md) (2026-10-16): in progress. Steps 7.0–7.9
   done; scripted backgrounds readied off the event loop (2026-10-22).
   Late pacing falls back to blocking where it keeps missing (fullscreen,
@@ -764,11 +834,17 @@ so.
   place, maximized and fullscreen kept and checked against the displays
   at start; fullscreen borderless everywhere, no exclusive choice
   offered; left: the maintainer's run by hand, Windows and Linux run,
-  macOS's in-place fullscreen measured. The app's opening (round DS-A, 2026-12-03): a
-  loader as the web's, the window on the theme's ground from its first
-  pixel, the fonts, the history and the sound device read off the
-  window's thread, the importer's catalog after the reveal; left: the
-  loader drawn from a thread of its own (wgpu's Metal acquire asks
+  macOS's in-place fullscreen measured. The cache folder kept to the
+  experimental settings' Cache size (2026-11-28, round CC: least
+  recently used first, never what is in use). The app's opening (round
+  DS-A, 2026-12-03 and 12-04, PLAN.md decision 127): a loader as the
+  web's, the window on the theme's ground from its first pixel, the
+  fonts, the history and the sound device read off the window's thread,
+  the importer's catalog after the reveal; fullscreen asked for before
+  the window is first shown on macOS (phase 3); the settings' skin and
+  a play's view readied under the loader (phase 4); the web's loader
+  decided by the same rule since 2026-12-10 (`ddi_ui::loader`). Left:
+  the loader drawn from a thread of its own (wgpu's Metal acquire asks
   AppKit from the calling thread), the maintainer's run with the
   importer, Windows and Linux run.
 - [Packaging and releases](packaging.md) (2026-10-21): done; the release
@@ -777,7 +853,10 @@ so.
   `.dmg`), a Linux tarball and a Windows zip, built for draft releases
   from tags; window icons, the Windows executable's icon and version, the
   console for flagged runs. Left: notarization, Intel Macs, Windows'
-  video helper, the Windows parts checked on Windows.
+  video helper, the Windows parts checked on Windows, and the Linux
+  package's glibc baseline, which moved with `ubuntu-latest` to 26.04's
+  and which the package check does not hold (a decision for when the
+  release comes off hold).
 - [UI core mechanics](ui-core-mechanics.md) (2026-10-30): done 2026-10-30.
   Screens told when another screen covers or uncovers them (dialogs do
   not), replacing desktop's layer-name checks; every screen taking input
@@ -785,131 +864,36 @@ so.
   again only when something changed; the web's history state written
   only when it changes.
 - [Basic and Advanced, the settings' hierarchy and a hidden settings
-  screen](ui-levels.md) (2026-11-26): a design, its stage 1 built
-  (section 9: the level as a setting, Basic by default and decided once
-  for settings stored before it, the switch "Show advanced options"
-  (Off by default) and More's item, Basic
-  hiding Options' and the start prompt's Advanced rows with each
-  section's count of those changed, Reset and Show), on the plan's own
-  recommendations; the switch's words and a stricter sorting of the
-  rows toward Advanced the maintainer's answers of 2026-11-26; its
-  stage 2 built the same day (section 10: one message with two
-  wordings, the plain one at Basic and today's as its `.advanced`
-  attribute at Advanced; six assists and aids back at Basic under plain
-  names; song select's radar, the results and calibration's page
-  showing less and plainer at Basic), and its stage 3 (section 11,
-  2026-11-27: Options regrouped into the plan's tree of twelve
-  sections, from one table, every row kept with its id, values and
-  effect, a place saved before finding its row; Fewer notes on the
-  start prompt), on the plan's recommendation for open question 9, and
-  its stage 4 (section 13, 2026-11-28: the experimental settings screen
-  at `#/experimental` and `--screen experimental`, its three switches
-  from a data file, listed in Options' Troubleshooting once opened and
-  counted at Basic; Sharing's rows at Advanced), on the
-  recommendations for questions 10 to 12, and its stage 5 (section 15,
-  2026-11-29: a chooser over Options showing a row's choices side by
-  side: Arrows, Note colors and Behind the arrows as stills of the field
-  preview, Limit jumps, Fewer notes and No long notes as phrases in the
-  player's skin, Judgment words and Touch controls drawn by the 2D pass;
-  section 16 after the maintainer looked; section 17, round CH3: the
-  chooser over the whole area, the field preview covered, each entry's
-  framing and its tiles still or live, Note colors' every tile and
-  Arrows' focused one moving; section 18, round CH4: the code review's
-  findings fixed, one copy of a skin's textures a device; section 20,
-  round CH5: the start prompt's rows open their choosers, and Pump
-  arrows, Cursor, Appearance, Lane cover, Generated background and
-  Generated colors, the last two on a bundled song's music analyzed once
-  a session), not
-  merged until the maintainer has looked; and section 21, round ST1
-  (2026-12-01), on the options redesign the maintainer approved: Options
-  called Settings, seven sections (Gameplay, Look, Sound, Controls,
-  Songs, Battle, General) in groups, a few rows in a second place,
-  a home with a tile a section, the level's tile and a find field, and
-  Ctrl+Comma and the Mac's Settings… menu item opening it; and section
-  22, round ST2 (2026-12-01): a section's settings as cards in bands, a
-  picture of the current choice on a card (a chooser's still, a drawing
-  of what a Basic switch adds, else its words), the arrows moving
-  between cards, minus and plus (a controller's triggers) stepping one,
-  the field preview beside the list replaced by a Preview key, the bands
-  folding upright, Look's arrows on the home, and a skin's pipelines
-  made a few a frame for stills (Firefox's long frames); and section
-  23, round ST3 (2026-12-01): a room's rules and settings in Settings,
-  This room first while in a room (match rules held and applied together
-  with a bar, room settings and the player's own part at once, Keep as my
-  defaults) and Battle → When you host, which a new room starts from,
-  in place of the Rules pop-up and Host options' settings; and section
-  24, round ST4 (2026-12-01): a dial for every number (one large live
-  picture of its effect, the number, a sentence, a track with stops:
-  Speed's notes moving at the speed shown, the volumes' meter with the
-  row's own sample played at the level shown) and an On/Off chooser of
-  two drawn tiles for every On/Off row with a drawing (each card the
-  same art, faded and struck when Off), the home's tiles a drawing of a
-  current choice; and section 25, round ST5 (2026-12-01): an Explained
-  chooser for the rules and choices that need a sentence (a tile a
-  choice, a small diagram drawn from the rules' own numbers, or none
-  where it would only repeat the sentence, and the choice's sentence),
-  the last choosers of pictures (Background frame, Opponents' fields,
-  Chat style, Field + hand layout, with Field position, Bindings for and
-  a controller's Button hints), and a card of several actions opening a
-  panel of them in the chooser's frame: no row but an announcer pack's
-  own parameters opens the interim chooser of words; the other open
-  questions waiting. Section 28, round PX-C (2026-12-02): every picture
-  of the dancing hand in Settings the game's own hand playing a scene,
-  the background rows the play's screen over a song's picture, the
-  generated background or a movie made in code, and the stills' skin
-  readied over several frames; merged once the maintainer has looked.
-  Section 31, round PX-F (2026-12-03): the home's controller one shaded
-  body, a stray press a ring round its receptor (a match's Stray
-  presses Boos' own scene), each sound's outline its loudest over the
-  whole of it, Poll every millisecond over a line of time, and the
-  match's Charts, Points and Song choice drawn as the room shows them;
-  waiting for the maintainer's look.
-  Section 33, round PX-H (2026-12-03): Battle's pictures stages the
-  game plays and draws (Opponents' fields, the match's attack rules,
-  When life runs out, Twitch chat in rooms with a scripted chat behind
-  it; the attack rules and the life on a small stage of four), Room
-  songs ahead the room's song list, rows not on the device dimmed;
-  real emotes reported, not built.
-  Section 34, round PX-I (2026-12-04): a still's life gauge as a
-  play's at that moment (Boos' coral trail), Start countdown's
-  picture the card's corner round Start, Show my Twitch chat, Play or
-  watch and Debug overlay drawn by the game; a study of the pictures on
-  a plain ground, nothing changed.
-  Section 35, round PX-J (2026-12-04): a Forget of every known device
-  of its kind in each default offset's dial; Show advanced settings
-  drawn as Gameplay's cards at each level, the renamed card outlined;
-  each Cursor tile's pointer shown while the mouse is in it; Send usage
-  statistics the report's fields in the privacy note's words; Joining
-  during a match the room's players panel with a newcomer.
-  Section 36, round PX-I (2026-12-04): the pictures framed round the
-  field over Field position's mock background behind the play's band,
-  the phrases' stills too.
-  Section 37, round PX-K (2026-12-04): If the host leaves, Who can add
-  songs, When the list is full and Twitch bans drawn as the room's own
-  players panel, song list and notices; Targeting a stage the game
-  plays, the attack sent where each policy sends it; Reduced motion
-  three frames of the start menu; every arrow one shape; a study of the
-  dusk sky where a background is not the song's own, nothing built.
-  Section 39, round TL (2026-12-05): Twitch's Glitch on Twitch access's
-  card, Twitch's own file as its brand guidelines allow, whole in every
-  state, under a licence reference of its own.
-  Section 40, round SK (2026-12-05): the dusk sky drawn for real by
-  the generated backgrounds' pass (any size, WebGL2 too), Settings'
-  pictures on it in place of the 320×180 mock; the sky Generated
-  background's default, Off gone, stored Off and Field moved once;
-  Settings' Preview (P) over the player's generated background, the
-  plate gone.
-  Section 41, round PX-M (2026-12-05): the gallery export walked in
-  every state a row shows in (`profile`), so the review sees every row.
-  An inventory of every option (126 kinds of row, 93 stored settings)
-  and of 52 places outside Options with the genre's jargon or technical
-  detail; a rule sorting them into Basic (the
-  default) and Advanced, switched by an ordinary On/Off row, Basic
-  hiding and never removing; two wordings in one message (a Fluent
-  `.advanced` attribute); a tree of 12 sections; a chooser showing a
-  row's choices side by side (stills from the field preview, some
-  tiles live), five specified first; an "Experimental settings"
-  screen reached by address or flag; the Plugins page at Advanced.
+  screen](ui-levels.md) (2026-11-26): built (PLAN.md decisions 123, 124
+  and 130), items 3, 7 and 8 of PLAN.md's "What comes next". Stages 1 to
+  4 (2026-11-26 to 2026-11-28): the level, Basic by default, its switch
+  "Show advanced settings", Basic hiding Advanced rows and counting
+  those changed with Reset and Show; one message with two wordings (a
+  Fluent `.advanced` attribute); Options regrouped from one table; the
+  experimental settings screen (`#/experimental`, `--screen
+  experimental`), found again once opened. Stage 5 and rounds CH3 to CH5
+  (2026-11-29 and 30): a row's choices side by side in a chooser over
+  Settings, stills of the field preview and live tiles, the start
+  prompt's rows opening the same choosers, one copy of a skin's textures
+  a device. Rounds ST1 to ST5 (2026-12-01): the screen called Settings,
+  a home with a find field and seven sections (Gameplay, Look, Sound,
+  Controls, Songs, Battle, General) in groups, Ctrl+Comma and the Mac's
+  Settings…; a section's settings as cards in bands and a Preview key; a
+  room's rules and settings as This room and Battle → When you host; a
+  dial for every number, two drawn sides for an On/Off row, an Explained
+  chooser for a rule that needs a sentence. Rounds PX-A to PX-M, TL, LR,
+  PN and BP (2026-12-01 to 2026-12-09): the pictures drawn by the game
+  (the field and a play's scenes in the player's skin, the dancing hand,
+  Battle's stages, the room's own screens, the sounds heard and shown,
+  the controller, Twitch's Glitch on Twitch access), the dusk sky behind
+  them and in play (round SK, 2026-12-05, decision 126), every row
+  walked in every state by the gallery export. Rounds PL, PA2 and PA3
+  (2026-12-09 and 12-10): Settings' pictures kept by what they show
+  and drawn ahead on any screen waiting on the player, never in
+  gameplay, its skin let go once drawn. Open: a simplified performance
+  selector, to design first (the maintainer, 2026-11-27); questions 3 to
+  8 and 10 to 16 of its section 8 built as recommended without the
+  maintainer's answer.
 - [Shell sharing](shell-sharing.md) (2026-10-30): done. One field
   preview skin state in `ddi_shell` for both shells; skin loads sharing
   their drawings and parsed components, one load of a skin at a time, so
@@ -920,8 +904,10 @@ so.
 
 - [Desktop DanOni URL importer](danoni-importer.md) (2026-10-19*): done; on
   by default for desktop since 2026-10-21 (never for the web or Windows);
-  the build, package and integrity contract of the native helper. Left (decision 51): Windows confinement, managed-store
-  durability, browser URL acquisition.
+  the build, package and integrity contract of the native helper; its
+  build cache pruned to the four bundles used most recently and 24 GiB
+  (2026-11-28 and 30). Left (decision 51): Windows confinement,
+  managed-store durability, browser URL acquisition.
 - [Shared songs by link](shared-songs.md) (2026-10-29): built (steps 1
   to 5: the shared song select, the hidden uploader, the Worker in the
   private server, movies streamed, desktop's too), and the way every
@@ -930,51 +916,43 @@ so.
   play without entering the library, with an expiry; a hidden,
   token-authenticated uploader in the app; the contract both repositories
   keep (one crate since 2026-11-10, `crates/share-protocol`), and online
-  rooms' shares made under a room's upload grant (M5d).
+  rooms' shares made under a room's upload grant (M5d). A link that
+  never expires is an administrator's alone, offered only to them
+  (2026-11-26 and 27).
 - [Song sources: native plugins](source-plugins.md) (2026-11-25,
-  revised 2026-11-26): stages 1 to 3 built (2026-11-26); stage 4's
-  Plugins page built (2026-11-28): Options → Plugins on desktop at the
-  Advanced level, each installed plugin with what it does and its
-  digest, switched on after one question, This computer's switch, Find
-  songs following at once. Stage 3: a found
+  revised 2026-11-26): stages 1 to 4 built, desktop only (PLAN.md
+  decision 122); no plugin for a real site exists. Stage 1 (2026-11-26):
+  the protocol (`crates/source-protocol`, version 1, with test vectors),
+  the host (`crates/source-host`: plugins found in the data folder's
+  `plugins/`, off until switched on, each a process of its own held to
+  the protocol's limits and timeouts, off for the run after three
+  abnormal ends; fetched songs in memory, the cache folder's `sources/`
+  where memory will not do), `--source-check`, the SDK's start
+  (`tools/source-sdk`) and synthetic test plugins
+  (`tools/source-test-plugins`). Stage 2 (2026-11-26, the first a player
+  can try, `--sources on`, tentative): "This computer" built in behind a
+  switch of its own; Find songs from song select's More; a found song
+  played without importing it, or imported. Stage 3 (2026-11-26): a found
   song added to an online room without importing it (the room's More,
-  "Find songs to add…"; My songs' "Fetched this session"), through the
-  room's own adding and upload, no room model change. Since round RC
-  (2026-11-27) one ordered level says how far a source's song may go,
-  in place of the room rule: played here only, added to rooms too, or
-  imported as well, each step allowing those before it, everything where
-  a source says nothing, an item lowering it, never raising it. Since
-  round PH (2026-11-27) every play of a found song is kept, with where it
-  came from, and Find songs lists the songs played before from each
-  source and fetches them again; This computer's Import adds a folder in
-  place. The code review's fixes (round RP, 2026-11-30): requests asked
-  while a plugin's process ends served together by the next, a program
-  hashed again before each start, no `DDI_` variable given a plugin.
-  Stage 2, the
-  first a player can try (desktop, `--sources on`, tentative): "This
-  computer" built in behind a switch of its own, searching folders
-  without adding them to the library; Find songs in a first form from
-  song select's More; a found song played without importing it, or
-  imported into the data folder's `sources/items/`. Stage 1: the
-  protocol (`crates/source-protocol`, version 1, with test
-  vectors), the host (`crates/source-host`: plugins found in the data
-  folder's `plugins/`, off until switched on, each a process of its own
-  held to the protocol's limits and timeouts, off for the run after
-  three abnormal ends; fetched songs in memory, the cache folder's
-  `sources/` where memory will not do), desktop's `--source-check`, the
-  SDK's start (`tools/source-sdk`) and synthetic test plugins
-  (`tools/source-test-plugins`). Decided: plugins are trusted native
-  programs an advanced player installs, as other desktop software's are,
-  with no sandbox or network imposed by the game; the game ships none
-  (the DanOni importer stays shipped for now and may become a plugin
-  later, a small move); a separate process; the Plugins page behind the
-  Advanced level; "This computer" built in tentatively, behind a switch
-  of its own; everything allowed where a plugin says nothing; 64 MiB a song,
-  256 MiB in all, 2 GiB of cache a run; the SDK here until the interface
-  settles. A plugin declares the capabilities it has (inputs, search,
-  filters, browse, metadata, fetch); a fetched song is imported, played
-  without importing or added to a room without importing (stages 2 and
-  3).
+  "Find songs to add…"; My songs' "Fetched this session"), no room model
+  change. Round RC (2026-11-27): one ordered level says how far a
+  source's song may go (played here only, added to rooms too, or
+  imported as well), everything where a source says nothing, an item
+  lowering it, never raising it. Round PH (2026-11-27): every play of a
+  found song kept with where it came from, the songs played before from
+  each source in Find songs, This computer's Import in place. Stage 4
+  (2026-11-28): the plugins' rows at the Advanced level (since round
+  ST1, 2026-12-01, a group of Settings → Songs' "Where songs come
+  from"), each installed plugin with what it does and its digest,
+  switched on after one question. The code review's fixes (round RP,
+  2026-11-30), an imported item in a folder of its own with every file
+  its songs name (round RS, 2026-11-30), and exactly the program hashed
+  started (round SF, 2026-12-01). Decided: trusted native programs an
+  advanced player installs, with no sandbox or network imposed by the
+  game; the game ships none (the DanOni importer stays shipped for now);
+  a separate process; memory first; the SDK here until the interface
+  settles. Open: each site's terms and pacing, and what a site's songs
+  may go into a room.
 - [Quiet calibration](quiet-calibration.md) (2026-10-29): done
   (decision 76), the thresholds to tune by playing. The
   device banners, the devices line, the prompt's new-device step and the
