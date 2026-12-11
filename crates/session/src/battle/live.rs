@@ -1205,6 +1205,21 @@ impl Live {
         let off = self.slew.disagrees();
         if off != self.said_off {
             self.said_off = off;
+            if off {
+                ddi_log::debug!(
+                    target: "ddi::room",
+                    gap_ms = (self.slew.gap_us() as f64 / 100.0).round() / 10.0,
+                    within_ms = (uncertainty as f64 / 100.0).round() / 10.0,
+                    "the song clock and the room's disagree"
+                );
+            } else {
+                ddi_log::debug!(
+                    target: "ddi::room",
+                    correction_ms = (self.slew.correction_us() as f64 / 100.0).round() / 10.0,
+                    gap_ms = (self.slew.gap_us() as f64 / 100.0).round() / 10.0,
+                    "the song clock is in step with the room's again"
+                );
+            }
             log.push(if off {
                 format!(
                     "live: this device's song clock and the room's disagree by {:.1} ms (estimate within {:.1} ms); its stream and views follow the room's at {} µs a second, its judging stays on its own",
@@ -1314,6 +1329,21 @@ impl Live {
             slew_disagrees: self.slew.disagrees(),
             slew_rules: self.slew.rules().id,
         }
+    }
+
+    /// This play's live part's start as a record (round QL), with the
+    /// CPUs this device computes for it: what [`Self::describe`] says, in
+    /// fields.
+    pub(crate) fn said(&self, cpus: usize) {
+        ddi_log::debug!(
+            target: "ddi::room",
+            stage = self.stage.0,
+            streams = self.streams,
+            plan = self.plan.is_some(),
+            reading_s = (self.horizon_us as f64 / 1e4).round() / 100.0,
+            cpus,
+            "a stage's live part began"
+        );
     }
 
     /// A log's line for this play's live part as it starts (English).
@@ -1578,6 +1608,7 @@ impl Live {
                     if !self.lost {
                         self.lost = true;
                         self.handle.room.borrow_mut().forget_live(self.stage);
+                        ddi_log::debug!(target: "ddi::room", "the room lost the stage's live part");
                         got.log.push("live: the room lost the stage's live part; streaming stops".into());
                     }
                 }
@@ -1589,6 +1620,7 @@ impl Live {
                     // reported at its end, as above.
                     if !self.lost {
                         self.lost = true;
+                        ddi_log::debug!(target: "ddi::room", "the room refused this play's stream");
                         got.log.push("live: the room refused this play's stream; streaming stops".into());
                     }
                 }
@@ -1598,6 +1630,11 @@ impl Live {
         if self.seat_end.is_none() {
             self.seat_end = self.handle.room.borrow().seat_end();
             if let Some(e) = &self.seat_end {
+                ddi_log::debug!(
+                    target: "ddi::room",
+                    end = %ddi_ui::import_records::variant(e),
+                    "the seat watching the stage ended"
+                );
                 got.log.push(format!("live: the seat watching the stage ended ({e:?}); its view stops"));
             }
         }
@@ -1843,6 +1880,15 @@ impl Live {
                         });
                     }
                 }
+                ddi_log::debug!(
+                    target: "ddi::room",
+                    attack = c.attack,
+                    fate = fate.word(),
+                    came_s = micros_s(micros(t)),
+                    due_s = micros_s(due),
+                    first_s = micros_s(first_us),
+                    "an attack against this play refused"
+                );
                 got.log.push(format!(
                     "attack {}: refused ({}: came at {:.3} s, due by {:.3} s, first shock {:.3} s)",
                     c.attack,
@@ -1852,6 +1898,14 @@ impl Live {
                     micros_s(first_us),
                 ));
             } else {
+                ddi_log::debug!(
+                    target: "ddi::room",
+                    attack = c.attack,
+                    shocks = hazards.len(),
+                    spare_s = micros_s(due - micros(t)),
+                    first_s = micros_s(first_us),
+                    "an attack against this play taken"
+                );
                 got.log.push(format!(
                     "attack {}: taken, {} shocks ({:.3} s to spare, first shock {:.3} s)",
                     c.attack,

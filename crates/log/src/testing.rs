@@ -70,7 +70,7 @@ impl Capture {
 
 impl Drop for Capture {
     fn drop(&mut self) {
-        ACTIVE.set(None);
+        let _ = ACTIVE.try_with(|a| a.replace(None));
         CLOCK.set(None);
     }
 }
@@ -105,20 +105,31 @@ pub(crate) fn fake_now() -> Option<Duration> {
     CLOCK.get()
 }
 
+/// This thread's capture, where it has one. A thread's capture is gone
+/// once its thread-locals are being destroyed: a record made by another
+/// thread-local's destructor (a GPU device's, as a test's thread ends)
+/// then finds none, rather than reaching a destroyed one (round QL).
+fn active<R>(f: impl FnOnce(Option<&Active>) -> R) -> R {
+    let mut f = Some(f);
+    ACTIVE
+        .try_with(|a| (f.take().unwrap())(a.borrow().as_ref()))
+        .unwrap_or_else(|_| (f.take().unwrap())(None))
+}
+
 /// This thread captures.
 pub(crate) fn capturing() -> bool {
-    ACTIVE.with_borrow(Option::is_some)
+    active(|a| a.is_some())
 }
 
 /// Whether this thread's capture keeps a record of `level` at `target`
 /// (`None`: it does not capture).
 pub(crate) fn allows(target: &str, level: Level) -> Option<bool> {
-    ACTIVE.with_borrow(|a| a.as_ref().map(|a| a.filter.allows(target, level)))
+    active(|a| a.map(|a| a.filter.allows(target, level)))
 }
 
 /// `record` taken by this thread's capture, where it captures.
 pub(crate) fn take(record: &Record) -> bool {
-    ACTIVE.with_borrow(|a| match a {
+    active(|a| match a {
         Some(a) => {
             if a.filter.allows(&record.target, record.level) {
                 a.records.borrow_mut().push(record.clone());

@@ -9,8 +9,8 @@
 //! played offscreen ([`offscreen_play`]); Find songs' plugins, presses
 //! and waits ([`sources`]) and a window's run over found songs
 //! ([`find`]); a song's scripts loaded in turns ([`script_turns`]);
-//! Settings' window offscreen ([`settings`]); and the pictures kept
-//! ([`shot`]).
+//! Settings' window offscreen ([`settings`]); what was said, read from
+//! the records ([`said`]); and the pictures kept ([`shot`]).
 #![allow(dead_code)]
 
 pub mod find;
@@ -19,6 +19,7 @@ pub mod offscreen_play;
 pub mod online;
 pub mod practice;
 pub mod rig;
+pub mod said;
 pub mod script_turns;
 pub mod settings;
 pub mod shares;

@@ -1212,6 +1212,7 @@ impl Battle {
             l.set_rungs(self.rungs.iter().map(|r| (Rc::clone(&r.track), r.up)).collect());
             l.set_counted(self.counted.clone());
             l.set_starts(self.start_keys.clone(), self.charts.clone());
+            l.said(self.seats.len());
             self.log.push(l.describe());
             if !self.seats.is_empty() {
                 self.log.push(format!(
@@ -1791,6 +1792,11 @@ impl Battle {
             let Some(d) = s.drive.as_mut() else { continue };
             let at = d.checkpoint_us(*k).unwrap_or(0) as f64 / 1e6;
             if !d.commit(*k, *attack, cells.clone()) {
+                ddi_log::debug!(
+                    target: "ddi::room",
+                    attack = *attack,
+                    "an attack on a CPU came after its song time"
+                );
                 self.log.push(format!(
                     "live: attack {attack} against {} came after its song time: put in at once (this device's copy may differ)",
                     s.name
@@ -1914,6 +1920,27 @@ impl Battle {
                     self.watch_moments.push(WatchMoment::Attack { from, to });
                 }
             }
+            // As a record (round QL): who by their part alone, never a
+            // name (a person's, or a CPU's of the roster).
+            let part = |p: ParticipantId| {
+                if p == me {
+                    "you"
+                } else if cpu_in(&self.seats, p).is_some() {
+                    "a cpu"
+                } else {
+                    "a person"
+                }
+            };
+            ddi_log::debug!(
+                target: "ddi::room",
+                from = part(sender),
+                to = part(recipient),
+                at_s = (committed * 100.0).round() / 100.0,
+                shocks = cells.len(),
+                first_s = (attack.cells.first().map_or(0.0, |c| c.at_us as f64 / 1e6) * 100.0).round() / 100.0,
+                delivered,
+                "an attack committed"
+            );
             let name = |p: ParticipantId| {
                 if p == me {
                     "you".to_string()

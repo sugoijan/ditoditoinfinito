@@ -366,8 +366,11 @@ pub struct Host {
     /// Opens Settings over the results (the settings shortcut and the
     /// Mac's menu item, round ST1), where the library is the shell's.
     pub settings: Option<ddi_ui::screens::results::ActionFn>,
-    /// What each play ended with (a timed run prints them).
-    pub log: Vec<String>,
+    /// The last play finished, in words, the pacing report's label
+    /// (`Shell::pacing_text`, `--pacing-report`): what it is a table of.
+    /// What each play did is said as records as it happens (round QL,
+    /// `docs/plans/logging.md`, "A quiet terminal"), never a list.
+    pub last_played: Option<String>,
     /// The graphics backend's name, for the records.
     pub graphics: String,
     /// The refresh the next frame is for, when the shell's pacing knows
@@ -479,7 +482,7 @@ impl Default for Host {
             watcher: crate::devices::Watcher::default(),
             menu: None,
             settings: None,
-            log: Vec::new(),
+            last_played: None,
             graphics: String::new(),
             present_at: None,
             test_clock: None,
@@ -1364,7 +1367,11 @@ impl Host {
                     && let Some(sound) = r.lingering.as_mut()
                 {
                     let said = line.say(sound);
-                    self.log.push(format!("results line: {}", said.join(", ")));
+                    ddi_log::debug!(
+                        target: "ddi::announcer",
+                        lines = %ddi_session::said::lines(said.iter().map(String::as_str)),
+                        "the results' line said"
+                    );
                 }
                 match self.after.take() {
                     Some(After::Leave) if r.scene.is_some() => self.leave_scene(r, ui),
@@ -2298,12 +2305,10 @@ impl Host {
                 ui.broadcast(m);
             }
         }
-        // Each attack's commitment, to the log (M8b, development).
-        // Not on stderr any more: its lines name the players (round DL;
-        // `--seconds` prints the play's log).
-        for line in play.session.take_battle_log() {
-            self.log.push(line);
-        }
+        // Each attack's commitment is a record as it is committed (round
+        // QL, `ddi::room`); the session's words of it, which name the
+        // players, are let go, as the web's are.
+        drop(play.session.take_battle_log());
         let drawing = drawing.map(|(dev, encoder, view, plain, size)| {
             let (view, plain) = if r.scene.is_some() {
                 (picture_view(&mut self.picture, dev.device, size), None)
@@ -2390,7 +2395,6 @@ impl Host {
         // A stage's outcome, to the room before its results (a quit or an
         // interruption: a forfeit).
         if let Some(o) = play.session.take_stage_outcome() {
-            self.log.push(format!("stage outcome: {:?}", o.ranking));
             let ending = r.request.stage_room.as_ref().and_then(|s| s.report(o));
             // The results' battle line, now the room has confirmed it.
             play.session.stage_reported(ending);
@@ -2408,7 +2412,6 @@ impl Host {
         // Restarted: the same play again at once, nothing kept, the
         // backdrop as it was (`docs/PLAN.md` decision 79).
         if matches!(ended, Ended::Restart) {
-            self.log.push(format!("restarted {}", play.request.song));
             // A scene's restart: its play again from the same place,
             // opened by its line.
             let mut r = r;
@@ -2451,13 +2454,18 @@ impl Host {
         if let Some(v) = r.view.as_ref()
             && (v.movies.shown_any() || v.movies.trouble().is_some())
         {
-            self.log.push(format!(
-                "movies: {:?}{}",
-                v.movies.stats(),
-                v.movies
-                    .trouble()
-                    .map_or(String::new(), |t| format!(" · {t}"))
-            ));
+            // Its counts (round QL); why the movies were turned off is
+            // its own warning, said as it happened.
+            let stats = v.movies.stats();
+            ddi_log::debug!(
+                target: "ddi::video",
+                decoded = stats.decoded,
+                shown = stats.shown,
+                dropped = stats.dropped,
+                late = stats.late,
+                seeks = stats.seeks,
+                "the play's movies"
+            );
         }
         self.stage = match ended {
             Ended::Finished {
@@ -2465,7 +2473,18 @@ impl Host {
                 device_changed,
                 calibration,
             } => {
-                self.log.push(format!(
+                // Its judgments and score (round QL); how it ended is the
+                // session's "play ended".
+                ddi_log::debug!(
+                    target: "ddi::play",
+                    song = %ddi_session::said::song(&play.request.song),
+                    chart = play.request.chart,
+                    tiers = ?results.tally.taps,
+                    score = %ddi_ui::screens::play::score_text(&results),
+                    failed = results.failed,
+                    "the play's judgments"
+                );
+                self.last_played = Some(format!(
                     "played {} chart {}: {:?} · {} · failed {}",
                     play.request.song,
                     play.request.chart,
@@ -2475,15 +2494,6 @@ impl Host {
                 ));
                 match (play.request.calibration, calibration) {
                     (Some(mode), Some(o)) => {
-                        self.log.push(format!(
-                            "calibration {}: {:+.1} ms in {} rounds, {} hits, {} missed{}",
-                            mode.id(),
-                            o.total() * 1000.0,
-                            o.rounds,
-                            o.hits,
-                            o.misses,
-                            if o.converged { ", converged" } else { "" }
-                        ));
                         // Settled: a meaningful correction applied, a
                         // line for the menu; then the guided flow's next
                         // test, or the menu (`quiet-calibration.md`).
@@ -2498,8 +2508,20 @@ impl Host {
                         if settled.applied {
                             s.save();
                         }
-                        self.log
-                            .push(format!("calibration settled: {}", settled.line));
+                        // What it measured and whether it was kept
+                        // (round QL), never the menu's line, which is the
+                        // screen's words.
+                        ddi_log::debug!(
+                            target: "ddi::play",
+                            mode = mode.id(),
+                            offset_ms = (o.total() * 10_000.0).round() / 10.0,
+                            rounds = o.rounds,
+                            hits = o.hits,
+                            misses = o.misses,
+                            converged = o.converged,
+                            applied = settled.applied,
+                            "a calibration measured"
+                        );
                         ddi_ui::screens::calibration::note_last_run(settled.line);
                         match mode.next() {
                             Some(m) => {
@@ -2531,7 +2553,6 @@ impl Host {
                 }
             }
             Ended::Aborted { results } => {
-                self.log.push(format!("quit {}", play.request.song));
                 // A replay the viewer quit goes back too: nothing to show
                 // (a kept quit's replay, which quits where the play did,
                 // ends on its results as the play's).
@@ -2563,13 +2584,8 @@ impl Host {
             Ended::Restart | Ended::SceneOver => Stage::Idle,
             // A stage is played once: back to the room (its forfeit
             // reported above).
-            Ended::Interrupted if play.request.stage.is_some() => {
-                self.log
-                    .push(format!("interrupted stage {}", play.request.song));
-                Stage::Idle
-            }
+            Ended::Interrupted if play.request.stage.is_some() => Stage::Idle,
             Ended::Interrupted => {
-                self.log.push(format!("interrupted {}", play.request.song));
                 let mut r = r;
                 r.prompt.borrow_mut().set_step(PromptStep::Interrupted);
                 self.push_prompt(ui, env, &mut r);
@@ -2578,62 +2594,67 @@ impl Host {
         };
     }
 
-    /// What the play said, for a timed run's lines: each battle and
-    /// attack moment as told, at its host second.
-    fn log_said(&mut self, play: &Play) {
+    /// What the play said, as records (round QL): each battle and attack
+    /// moment as told, at its host second, and the play's announcer.
+    fn log_said(&self, play: &Play) {
         // A stage's battle moments: said by a line, or shown.
         let told = play.session.battle_told();
         if !told.is_empty() {
             let policy = ddi_session::announcer::battle::BATTLE_VOICE_V3;
-            let moments: Vec<String> = told
-                .iter()
-                .map(|t| {
-                    let line = ddi_library::announcer::Line::Battle(t.event).folder();
-                    let how = match (t.said, t.shown(&policy)) {
-                        (_, true) => "shown".to_string(),
-                        (Some(l), _) => format!("said: {}", l.folder()),
-                        (None, _) => "not said".to_string(),
-                    };
-                    format!("{line} ({how}) at {:.3} s", t.at)
-                })
-                .collect();
-            self.log.push(format!("battle: {}", moments.join(", ")));
+            for t in told {
+                let how = match (t.said, t.shown(&policy)) {
+                    (_, true) => "shown",
+                    (Some(_), _) => "said",
+                    (None, _) => "not said",
+                };
+                ddi_log::debug!(
+                    target: "ddi::announcer",
+                    moment = %ddi_session::said::line(&ddi_library::announcer::Line::Battle(t.event).folder()),
+                    how = how,
+                    said = %ddi_session::said::lines(t.said.map(|l| l.folder()).as_deref()),
+                    at_s = (t.at * 1000.0).round() / 1000.0,
+                    "a battle's moment told"
+                );
+            }
         }
         // The player's attack moments: said by their line, or shown.
         let attacks = play.session.attacks_told();
         if !attacks.is_empty() {
-            let moments: Vec<String> = attacks
-                .iter()
-                .map(|t| {
-                    let line = ddi_library::announcer::Line::Battle(t.moment.event()).folder();
-                    let how = if t.spoken() { "said" } else { "shown" };
-                    format!("{line} ({how}) at {:.3} s", t.at)
-                })
-                .collect();
-            self.log.push(format!("attacks: {}", moments.join(", ")));
+            for t in attacks {
+                ddi_log::debug!(
+                    target: "ddi::announcer",
+                    moment = %ddi_session::said::line(&ddi_library::announcer::Line::Battle(t.moment.event()).folder()),
+                    how = if t.spoken() { "said" } else { "shown" },
+                    at_s = (t.at * 1000.0).round() / 1000.0,
+                    "an attack's moment told"
+                );
+            }
         }
         let a = play.session.announcer_report();
         if a == &Default::default() {
             return;
         }
-        let spoken: Vec<&str> = a.spoken.iter().map(|(f, _)| f.as_str()).collect();
-        self.log.push(format!(
-            "announcer: spoke {} · dropped {} · not decoded {:?} · not in the pack {:?}",
-            spoken.join(", "),
-            a.dropped,
-            a.missing,
-            a.absent
-        ));
-        // Each line's start, where its voice ends (the voice counts it
-        // said until then) and where its sound does (context seconds).
-        let ends: Vec<String> = a
-            .spoken
-            .iter()
-            .zip(&a.ends)
-            .map(|((f, at), (voiced, end))| format!("{f} {at:.3}–{voiced:.3}–{end:.3}"))
-            .collect();
-        self.log
-            .push(format!("announcer: ends {}", ends.join(", ")));
+        // The play's announcer as records (round QL): what it said, line
+        // by line with when its voice and its sound end (context
+        // seconds), then what it could not say.
+        for ((f, at), (voiced, end)) in a.spoken.iter().zip(&a.ends) {
+            ddi_log::debug!(
+                target: "ddi::announcer",
+                line = %ddi_session::said::line(f),
+                at_s = (at * 1000.0).round() / 1000.0,
+                voiced_s = (voiced * 1000.0).round() / 1000.0,
+                end_s = (end * 1000.0).round() / 1000.0,
+                "a play's line said"
+            );
+        }
+        ddi_log::debug!(
+            target: "ddi::announcer",
+            said = a.spoken.len(),
+            dropped = a.dropped,
+            not_decoded = %ddi_session::said::lines(a.missing.iter().map(String::as_str)),
+            not_in_the_pack = %ddi_session::said::lines(a.absent.iter().map(String::as_str)),
+            "the play's announcer"
+        );
     }
 
     /// The scene is over (its play, its prompt or its results): the frame
@@ -2699,15 +2720,6 @@ impl Host {
             .filter(|rp| !rp.quit_by_viewer(results))
             .map(|rp| {
                 let check = rp.check_on(&play.loaded.song, results);
-                self.log.push(format!(
-                    "replay {}: {}",
-                    rp.id,
-                    if check.matches {
-                        "the play's results".to_string()
-                    } else {
-                        format!("differs: {}", check.summary())
-                    }
-                ));
                 ddi_shell::play_log::replay_checked(&rp.id, &check);
                 check
             });
@@ -2925,12 +2937,13 @@ impl Host {
             cpu: None,
             stage: None,
         });
-        self.log.push(format!(
-            "kept play {}: {:?} · {}",
-            rp.id,
-            results.tally.taps,
-            ddi_ui::screens::play::score_text(&results)
-        ));
+        ddi_log::debug!(
+            target: "ddi::history",
+            play = %rp.id,
+            tiers = ?results.tally.taps,
+            score = %ddi_ui::screens::play::score_text(&results),
+            "a kept play's results shown"
+        );
         let song_list = results_action(&self.after, || After::Leave, true);
         let id = rp.id.clone();
         let watch = results_action(&self.after, move || After::Watch(id.clone()), true);

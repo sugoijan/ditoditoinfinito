@@ -141,10 +141,9 @@ impl Test {
             }
             assert!(
                 began.elapsed().as_secs() < 120,
-                "{what}: never; status {:?}, layers {:?}, log {:?}",
+                "{what}: never; status {:?}, layers {:?}",
                 self.studio.status(),
                 self.shell.ui.layers(),
-                self.shell.play.log
             );
         }
     }
@@ -247,6 +246,8 @@ fn the_studio_on_desktop() {
     // SAFETY: set before any thread of this test reads the environment.
     unsafe { std::env::set_var("DDI_HOME", dir.join("home")) };
     storage::install(Rc::new(MemoryStore::default()));
+    // What the scenes say, as records (round QL).
+    let records = common::said::Said::new();
     let clock = Arc::new(AtomicU64::new(1_000_000_000));
     let c = clock.clone();
     ddi_desktop::audio::set_headless_clock(Some(Arc::new(move || c.load(Ordering::SeqCst))));
@@ -488,7 +489,7 @@ fn the_studio_on_desktop() {
     let line = Line::SelectMusic(Comment::Hard);
     let said = t.hear(line);
     assert_eq!(said, ["select music intro", "select music comment hard"]);
-    assert!(t.shell.sound.borrow().spoken.len() >= 2);
+    assert!(records.count("song select's line said") >= 2, "{:#?}", records.lines());
 
     // The results' scene, by the draft: its line and the cheer.
     let said = t.hear(Line::Grade(Grade::Aa));
@@ -503,16 +504,16 @@ fn the_studio_on_desktop() {
     let said = t.hear(Line::Combo(100));
     assert!(
         said.iter().any(|f| f == "gameplay 100 combo"),
-        "{said:?} {:?}",
-        t.shell.play.log
+        "{said:?} {:#?}",
+        records.lines()
     );
 
     // The restart: the play again from the same place, opened by its line.
     let said = t.hear(Line::Restart);
     assert!(
-        t.shell.play.log.iter().any(|l| l.starts_with("restarted")),
-        "{:?}",
-        t.shell.play.log
+        records.endings().iter().any(|e| e.starts_with("restarted")),
+        "{:#?}",
+        records.lines()
     );
     assert!(said.iter().any(|f| f == "gameplay restart"), "{said:?}");
 
@@ -560,7 +561,7 @@ fn the_studio_on_desktop() {
     assert_eq!(t.studio.last_heard().unwrap().0, Line::CommentGood);
 
     // Nothing of the scenes is kept.
-    assert!(t.shell.play.log.iter().all(|l| !l.contains("history")));
+    assert_eq!(records.count("play kept"), 0, "{:#?}", records.lines());
     // Removing it is the way back to none.
     assert!(announcers::remove_made("voice").is_ok_and(|r| r));
     assert!(announcers::made().is_empty());

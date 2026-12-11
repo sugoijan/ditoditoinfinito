@@ -34,6 +34,8 @@ fn a_play_from_its_prompt_to_its_results_and_back() {
     let store = Rc::new(MemoryPlayStore::default());
     let plays = Plays::new(store.clone());
     let mut host = Host::new(Rc::default(), Some(plays.clone()));
+    // What the plays say, as records (round QL).
+    let said = common::said::Said::new();
     let clock = common::rig::fake_clock(&mut host);
     let formats = common::gpu::formats();
     let dev = || Device {
@@ -96,7 +98,7 @@ fn a_play_from_its_prompt_to_its_results_and_back() {
         }
         if frames == 132 {
             assert!(host.playing(), "a restart plays on at once");
-            assert_eq!(host.log, ["restarted beatucada"]);
+            assert_eq!(said.endings(), ["restarted beatucada"]);
             assert_eq!(store.len(), 0, "a restarted play is not kept");
         }
         common::rig::draw(&mut host, &dev(), &target, &mut ui, &env, now);
@@ -122,11 +124,7 @@ fn a_play_from_its_prompt_to_its_results_and_back() {
     ui.update(0.05);
     assert_eq!(top(&ui), "results");
     assert_eq!(store.len(), 1, "kept once");
-    assert!(
-        host.log[1].contains("[77, 0, 0, 0, 0, 0]"),
-        "{:?}",
-        host.log
-    );
+    assert_eq!(said.tiers(), ["[77, 0, 0, 0, 0, 0]"], "{:#?}", said.lines());
     // Retry: the prompt again (the results take keys after a moment).
     ui.update(3.0);
     // To the end of the grade's reveal (round AN): a press during it

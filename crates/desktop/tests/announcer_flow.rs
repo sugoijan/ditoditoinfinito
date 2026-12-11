@@ -78,6 +78,8 @@ fn an_announcer_speaks_over_a_play_and_its_results() {
     ui.update(0.5);
     let store = Rc::new(MemoryPlayStore::default());
     let mut host = Host::new(Rc::default(), Some(Plays::new(store)));
+    // What the play and song select say, as records (round QL).
+    let records = common::said::Said::new();
     let clock = common::rig::fake_clock(&mut host);
     let formats = common::gpu::formats();
     let dev = || Device {
@@ -126,46 +128,40 @@ fn an_announcer_speaks_over_a_play_and_its_results() {
         frames += 1;
         assert!(frames < 60 * 300, "the play never ended");
     }
-    let said = host
-        .log
-        .iter()
-        .find(|l| l.starts_with("announcer:"))
-        .unwrap_or_else(|| panic!("nothing said: {:?}", host.log));
+    let said = records.spoken();
     assert!(
-        host.log.iter().any(|l| l.starts_with("restarted")),
-        "{:?}",
-        host.log
+        records.endings().iter().any(|e| e.starts_with("restarted")),
+        "{:#?}",
+        records.lines()
     );
     // The play begun again: opened by its own line.
+    assert_eq!(said.first().map(String::as_str), Some("gameplay restart"), "{said:?}");
     assert!(
-        said.starts_with("announcer: spoke gameplay restart, "),
-        "{said}"
+        said.windows(2).any(|w| w == ["gameplay full combo w1", "gameplay cleared"]),
+        "{said:?}"
     );
-    assert!(
-        said.contains("gameplay full combo w1, gameplay cleared"),
-        "{said}"
-    );
-    eprintln!("{said}");
-    assert!(said.contains("not decoded []"), "{said}");
+    eprintln!("{said:?}");
+    let summary = records.last("the play's announcer").expect("the play's announcer");
+    assert_eq!(common::said::text(&summary, "not_decoded").as_deref(), Some("none"));
     // The results' line waits for their grade to land (round AN): said
     // once the reveal ends, not as the play ended.
-    assert!(!said.contains("evaluation"), "{said}");
+    assert!(!said.iter().any(|l| l.contains("evaluation")), "{said:?}");
     for _ in 0..600 {
         ui.update(1.0 / 60.0);
         host.poll(&mut ui, &env, Some(dev()), 48_000);
-        if host.log.iter().any(|l| l.starts_with("results line:")) {
+        if records.count("the results' line said") > 0 {
             break;
         }
     }
     // Said once the reveal was over: the grade at rest, every number
     // counted.
     assert!(!env.state.borrow().revealing);
-    let results = host
-        .log
-        .iter()
-        .find(|l| l.starts_with("results line:"))
-        .unwrap_or_else(|| panic!("no results line: {:?}", host.log));
-    assert_eq!(results, "results line: evaluation full combo w1, evaluation cheer");
+    assert_eq!(
+        records.field("the results' line said", "lines"),
+        ["evaluation full combo w1,evaluation cheer"],
+        "{:#?}",
+        records.lines()
+    );
 
     // Song select's lines on the preview player: the intro, asked before
     // its sound was decoded, spoken once it is; then a comment at once.
@@ -174,17 +170,18 @@ fn an_announcer_speaks_over_a_play_and_its_results() {
         ddi_desktop::audio::Audio::silent(0.8),
         ddi_desktop::preview::PreviewSong::bundled,
     );
+    let menu = || records.field("song select's line said", "line");
     p.announce_menu(Line::SelectMusicIntro);
     // Decoded on a thread: waited for, bounded only against a hang.
     let until = std::time::Instant::now() + common::rig::HUNG;
-    while p.spoken.is_empty() && std::time::Instant::now() < until {
+    while menu().is_empty() && std::time::Instant::now() < until {
         p.tick();
         std::thread::sleep(std::time::Duration::from_millis(5));
     }
     p.announce_menu(Line::SelectMusic(Comment::New));
     // The pack has no `hard`: nothing.
     p.announce_menu(Line::SelectMusic(Comment::Hard));
-    assert_eq!(p.spoken, ["select music intro", "select music comment new"]);
+    assert_eq!(menu(), ["select music intro", "select music comment new"]);
     let _ = std::fs::remove_dir_all(&root);
 }
 
@@ -212,21 +209,24 @@ fn ours_speak_from_the_assets() {
             ddi_desktop::audio::Audio::silent(0.8),
             ddi_desktop::preview::PreviewSong::bundled,
         );
+        // What it says, as records (round QL).
+        let records = common::said::Said::new();
+        let spoken = || records.field("song select's line said", "line");
         p.announce_menu(Line::SelectMusicIntro);
         let until = std::time::Instant::now() + common::rig::HUNG;
-        while p.spoken.is_empty() && std::time::Instant::now() < until {
+        while spoken().is_empty() && std::time::Instant::now() < until {
             p.tick();
             std::thread::sleep(std::time::Duration::from_millis(5));
         }
         p.announce_menu(Line::SelectMusic(Comment::Hard));
         // (Decoded after the intro's sounds, all of them now: spoken once
         // decoded, while it is due.)
-        while p.spoken.len() < 2 && std::time::Instant::now() < until {
+        while spoken().len() < 2 && std::time::Instant::now() < until {
             p.tick();
             std::thread::sleep(std::time::Duration::from_millis(5));
         }
         assert_eq!(
-            p.spoken,
+            spoken(),
             ["select music intro", "select music comment hard"],
             "{key}"
         );
@@ -235,7 +235,7 @@ fn ours_speak_from_the_assets() {
         for n in 1..=6 {
             p.announce_menu(Line::SelectMusicIntro);
             p.tick();
-            assert_eq!(p.spoken.len(), 2 + n, "{key}: {:?}", p.spoken);
+            assert_eq!(spoken().len(), 2 + n, "{key}: {:?}", spoken());
         }
     }
 }

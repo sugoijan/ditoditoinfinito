@@ -31,6 +31,8 @@ fn a_failed_play_unkept_and_a_quit_say_so_on_their_results() {
     store.failing.set(true);
     let plays = Plays::new(store.clone());
     let mut host = Host::new(Rc::default(), Some(plays.clone()));
+    // What the plays say, as records (round QL).
+    let said = common::said::Said::new();
     let clock = common::rig::fake_clock(&mut host);
     let draws = common::rig::Draws::here(&mut host, SIZE);
     let run = |host: &mut Host, ui: &mut ddi_ui::Ui, frames: usize| {
@@ -76,7 +78,8 @@ fn a_failed_play_unkept_and_a_quit_say_so_on_their_results() {
     assert_eq!(top(&ui), "results");
     assert_eq!(store.len(), 0);
     let shown = results_shown(&ui);
-    assert!(host.log.last().unwrap().ends_with("failed true"), "{:?}", host.log);
+    let judged = said.last("the play's judgments").expect("the play's judgments");
+    assert_eq!(common::said::text(&judged, "failed").as_deref(), Some("true"), "{:#?}", said.lines());
     assert_eq!(
         shown,
         ResultsShown {
@@ -104,7 +107,7 @@ fn a_failed_play_unkept_and_a_quit_say_so_on_their_results() {
     run(&mut host, &mut ui, 30);
     assert_eq!(top(&ui), "results");
     let shown = results_shown(&ui);
-    assert!(host.log.last().unwrap().starts_with("quit"), "{:?}", host.log);
+    assert!(said.endings().last().unwrap().starts_with("quit"), "{:#?}", said.lines());
     assert_eq!(
         shown,
         ResultsShown {
@@ -187,7 +190,7 @@ fn a_room_song_downloaded_ahead_shows_its_banner_on_its_results() {
     key(&mut ui, "Enter", "Enter");
     ui.update(0.05);
     draws.poll(&mut host, &mut ui, &env);
-    assert!(host.playing(), "{:?}", host.log);
+    assert!(host.playing(), "{:?}", ui.layers());
     let mut frames = 0;
     let mut run = |host: &mut Host, ui: &mut ddi_ui::Ui, n: usize| {
         for _ in 0..n {

@@ -34,6 +34,8 @@ fn start_during_a_slow_skin_shows_the_loading_screen_then_plays() {
     let (mut ui, env) = common::ui::theme("select", common::ui::lowercase(), SIZE, false);
     ui.update(0.5);
     let mut host = Host::new(Rc::default(), None);
+    // What the plays say, as records (round QL).
+    let said = common::said::Said::new();
     let clock = common::rig::fake_clock(&mut host);
     let formats = common::gpu::formats();
     let dev = || Device {
@@ -118,7 +120,7 @@ fn start_during_a_slow_skin_shows_the_loading_screen_then_plays() {
         common::rig::draw(&mut host, &dev(), &target, &mut ui, &env, now);
     }
     assert!(host.playing(), "restart must finish its readiness gate");
-    assert!(host.log.iter().any(|line| line == "restarted beatucada"));
+    assert!(said.endings().iter().any(|e| e == "restarted beatucada"), "{:#?}", said.lines());
     let hand = host.hand_debug().unwrap();
     assert_eq!(hand["preloaded"], true, "{hand}");
     assert!(hand["runtime_error"].is_null(), "{hand}");

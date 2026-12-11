@@ -67,6 +67,8 @@ fn a_test_from_the_menu_to_its_result_and_the_next() {
     let songs = ddi_desktop::songs::Songs::new(Vec::new());
     songs.testing.set((true, 0.030));
     let mut host = Host::new(songs.play.clone(), None);
+    // What the test says, as records (round QL).
+    let said = common::said::Said::new();
     {
         let songs = songs.clone();
         host.menu = Some(Rc::new(move |env: &Env, ui: &mut ddi_ui::Ui| {
@@ -116,13 +118,10 @@ fn a_test_from_the_menu_to_its_result_and_the_next() {
     // Its outcome settled with no card: the visual offset (no devices:
     // the default's) moved by what the late autoplayer measured, the
     // menu told in a line, and the guided flow's next test's prompt up.
-    assert!(
-        host.log
-            .iter()
-            .any(|l| l.starts_with("calibration visual: +30")),
-        "{:?}",
-        host.log
-    );
+    let measured = said.last("a calibration measured").expect("a calibration measured");
+    assert_eq!(common::said::text(&measured, "mode").as_deref(), Some("visual"));
+    let offset: f64 = common::said::text(&measured, "offset_ms").unwrap().parse().unwrap();
+    assert!((30.0..31.0).contains(&offset), "{:#?}", said.lines());
     let visual = Settings::load().visual_offset;
     assert!((visual - 0.030).abs() < 0.004, "{visual}");
     // Said in a new player's plain words (Basic, `docs/plans/ui-levels.md`,

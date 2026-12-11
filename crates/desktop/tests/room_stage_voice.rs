@@ -5,8 +5,8 @@
 //! an announcer chosen in the settings, its stage's sounds decoded behind
 //! the prompt, an autoplayed stage against CPUs whose full bars launch
 //! attacks; what the play said of the battle's moments and the attacks',
-//! and what it showed in the status line instead, read from the host's
-//! log. Without a GPU adapter (CI) the stage runs undrawn
+//! and what it showed in the status line instead, read from the records
+//! (`common::said`, round QL). Without a GPU adapter (CI) the stage runs undrawn
 //! (`common::rig::Draws`) and all of it is checked all the same: what is
 //! said and shown is the session's, never the view's.
 
@@ -94,6 +94,8 @@ fn stage_with(key_of: &str, language: Option<&str>, folder: Option<PathBuf>) -> 
     let (mut ui, env) = common::ui::theme("start", common::ui::lowercase(), SIZE, true);
     let store = Rc::new(MemoryPlayStore::default());
     let mut host = Host::new(Rc::default(), Some(Plays::new(store)));
+    // What the stage says, as records (round QL).
+    let said = common::said::Said::new();
     let clock = common::rig::fake_clock(&mut host);
     let draws = common::rig::Draws::here(&mut host, SIZE);
     // The same stage in every run: the room's CPUs and the voice's takes
@@ -153,72 +155,57 @@ fn stage_with(key_of: &str, language: Option<&str>, folder: Option<PathBuf>) -> 
     for _ in 0..12 {
         draws.poll(&mut host, &mut ui, &env);
         ui.update(0.5);
-        if host.log.iter().any(|l| l.starts_with("results line: ")) {
+        if said.count("the results' line said") > 0 {
             break;
         }
     }
-    eprintln!("{key_of}: {:#?}", host.log);
+    eprintln!("{key_of}: {:#?}", said.lines());
     // No line came due before its sound was decoded: what is asserted
     // below is of the voice, never of how fast its thread was.
-    let report = host
-        .log
-        .iter()
-        .find(|l| l.starts_with("announcer: spoke "))
-        .expect("the voice's report");
-    assert!(report.contains("· not decoded [] ·"), "{report}");
-    let list = |prefix: &str| -> Vec<String> {
-        host.log
+    let report = said.last("the play's announcer").expect("the voice's report");
+    assert_eq!(
+        common::said::text(&report, "not_decoded").as_deref(),
+        Some("none"),
+        "{}",
+        report.line()
+    );
+    // Each moment as told: its line, said or shown, and when.
+    let marked = |message: &str| -> Vec<Told> {
+        said.all(message)
             .iter()
-            .filter_map(|l| l.strip_prefix(prefix))
-            .flat_map(|l| l.split(" · ").next().unwrap_or("").split(", "))
-            .map(str::to_string)
-            .filter(|l| !l.is_empty())
-            .collect()
-    };
-    // "battle attack launched (shown) at 123.456 s"
-    let marked = |items: Vec<String>| -> Vec<Told> {
-        items
-            .into_iter()
-            .map(|i| {
-                let (line, rest) = i.split_once(" (").expect("how it was told");
-                let (how, at) = rest.split_once(") at ").expect("when");
+            .map(|r| {
+                let f = |k| common::said::text(r, k).unwrap_or_default();
                 Told {
-                    line: line.to_string(),
-                    said: how.starts_with("said"),
-                    at: at.trim_end_matches(" s").parse().expect("seconds"),
+                    line: f("moment"),
+                    said: f("how") == "said",
+                    at: f("at_s").parse().expect("seconds"),
                 }
             })
             .collect()
     };
-    let committed = |part: &str| {
-        host.log
+    let committed = |field: &str| {
+        said.all("an attack committed")
             .iter()
-            .filter(|l| l.starts_with("attack: committed ") && l.contains(part))
+            .filter(|r| common::said::text(r, field).as_deref() == Some("you"))
             .count()
     };
-    // "battle match begin 0.130–1.390–2.037"
-    let ends = host
-        .log
+    let ends = said
+        .all("a play's line said")
         .iter()
-        .filter_map(|l| l.strip_prefix("announcer: ends "))
-        .flat_map(|l| l.split(", "))
-        .filter_map(|e| {
-            let times = e.rsplit(' ').next()?;
-            let t: Vec<f64> = times.split('–').map(|t| t.parse().expect("seconds")).collect();
-            Some((t[0], t[1], t[2]))
+        .map(|r| {
+            let f = |k| -> f64 { common::said::text(r, k).unwrap().parse().expect("seconds") };
+            (f("at_s"), f("voiced_s"), f("end_s"))
         })
         .collect();
     // The stage's outcome is said with the results' line, as the grade
     // lands (round SR), on the play's sound kept for the results.
-    let mut spoken = list("announcer: spoke ");
-    spoken.extend(list("results line: "));
     Some(Heard {
-        spoken,
+        spoken: said.spoken(),
         ends,
-        attacks: marked(list("attacks: ")),
-        moments: marked(list("battle: ")),
-        launched: committed(" you→"),
-        against: committed("→you "),
+        attacks: marked("an attack's moment told"),
+        moments: marked("a battle's moment told"),
+        launched: committed("from"),
+        against: committed("to"),
     })
 }
 

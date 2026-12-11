@@ -357,6 +357,13 @@ pub fn history_unread(error: &ddi_noteskin::said::Said) {
 pub fn replay_checked(play: &str, check: &ReplayCheck) {
     use ddi_ui::state::history::ReplayProblem;
     if check.matches {
+        // As it was compared (round QL: desktop's report said it).
+        ddi_log::debug!(
+            target: "ddi::replay",
+            play,
+            with_record = check.with_record,
+            "the replay matches its play"
+        );
         return;
     }
     let problems: Vec<&str> = check
@@ -593,5 +600,24 @@ mod tests {
             Some("timing,score")
         );
         assert_eq!(records[1].target, "ddi::history");
+        // Round QL: the match said at debug, for whoever asks.
+        drop(cap);
+        let cap = ddi_log::testing::capture("debug");
+        replay_checked(
+            "1700000000000-1",
+            &ReplayCheck {
+                matches: true,
+                with_record: false,
+                problems: Vec::new(),
+            },
+        );
+        let records = cap.take();
+        assert_eq!(
+            messages(&records),
+            [(Level::Debug, "the replay matches its play")]
+        );
+        assert_eq!(records[0].target, "ddi::replay");
+        assert_eq!(text(&records[0], "play").as_deref(), Some("1700000000000-1"));
+        assert_eq!(text(&records[0], "with_record").as_deref(), Some("false"));
     }
 }

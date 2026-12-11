@@ -68,6 +68,8 @@ fn a_center_free_pump_chart_autoplays_all_top_tier_and_assisted() {
     let store = Rc::new(MemoryPlayStore::default());
     let plays = Plays::new(store.clone());
     let mut host = Host::new(Rc::default(), Some(plays.clone()));
+    // What the play says, as records (round QL).
+    let said = common::said::Said::new();
     let clock = common::rig::fake_clock(&mut host);
     let formats = common::gpu::formats();
     let dev = || Device {
@@ -99,12 +101,7 @@ fn a_center_free_pump_chart_autoplays_all_top_tier_and_assisted() {
     assert_eq!(top(&ui), "results");
     assert_eq!(store.len(), 1, "kept once");
     // Every step at the top tier.
-    let played = host
-        .log
-        .iter()
-        .find(|l| l.starts_with("played"))
-        .unwrap()
-        .clone();
+    let played = said.tiers().first().cloned().expect("the play's judgments");
     let taps = played
         .split_once('[')
         .and_then(|(_, rest)| rest.split_once(']'))

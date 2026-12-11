@@ -14,7 +14,8 @@ use ddi_ui::screens::failures::LoadFailure;
 /// The words moved to `ddi_ui::said` in round LG3 (the room client says
 /// them too), kept here under their names for both shells.
 pub use ddi_ui::said::{
-    Said, Song, api_path, file, io, js_error, json, load_failure, other, share_error, song, without_addresses,
+    Said, Song, api_path, file, io, js_error, json, line, lines, load_failure, other, share_error, song,
+    without_addresses,
 };
 
 /// Why a kept play could not be replayed or be a ghost, as a record
@@ -316,6 +317,37 @@ mod tests {
         assert!(!said.as_str().contains("jan") && !said.as_str().contains("Jan"), "{said}");
         let e = serde_json::from_str::<serde_json::Value>("[1, 2").unwrap_err();
         assert!(json(&e).as_str().starts_with("JSON cut short"), "{}", json(&e));
+    }
+
+    /// Round QL: an announcer's line by the game's own name for it, never
+    /// a pack's own folder, a sound's file, a person's words, a path or a
+    /// control or direction character.
+    #[test]
+    fn a_line_by_the_games_own_name() {
+        for (folder, said) in [
+            ("gameplay ready", "gameplay ready"),
+            ("Gameplay Ready", "gameplay ready"),
+            ("gameplay combo 100", "gameplay 100 combo"),
+            ("select music comment new", "select music comment new"),
+            ("evaluation full combo w1", "evaluation full combo w1"),
+            ("battle attack incoming", "battle attack incoming"),
+            ("select music intro/a.wav", "select music intro"),
+            ("select music intro/Jan's take.ogg", "select music intro"),
+            ("Jan's lines", "another line"),
+            ("/Users/jan/Music/Announcers/Voice/gameplay ready", "another line"),
+            ("cache:logs/x ~/Music/Jan's Pack", "another line"),
+            ("gameplay ready\u{202e}\n\u{1b}[2J", "another line"),
+            ("", "another line"),
+        ] {
+            let s = line(folder);
+            assert_eq!(s, said, "{folder:?}");
+            assert!(!s.as_str().chars().any(ddi_log::record::hidden), "{folder:?}");
+        }
+        assert_eq!(
+            lines(["gameplay ready", "Jan", "evaluation cheer"]),
+            "gameplay ready,another line,evaluation cheer"
+        );
+        assert_eq!(lines([]), "none");
     }
 
     /// Round LW: a file by its kind alone, as `ddi_noteskin::said::file`.

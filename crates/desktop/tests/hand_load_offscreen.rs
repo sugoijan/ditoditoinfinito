@@ -29,7 +29,8 @@ const LOADED_NS: u64 = 25_000_000;
 /// When the load begins, seconds of the play.
 const LOAD_FROM: f64 = 6.0;
 
-/// What one play showed: its "played" log line, the steps the rule took
+/// What one play showed: its judgments (the record's tiers, score and
+/// whether it failed, round QL), the steps the rule took
 /// (name, play seconds), what the hand did in each step (pictures drawn,
 /// preparation checkpoints) and the results' texts.
 struct Run {
@@ -51,6 +52,8 @@ fn play(loaded: bool) -> Option<Run> {
     let (mut ui, env) = common::ui::theme("select", common::ui::lowercase(), SIZE, false);
     ui.update(0.5);
     let mut host = Host::new(Rc::default(), None);
+    // What the play says, as records (round QL).
+    let said = common::said::Said::new();
     let clock = common::rig::fake_clock(&mut host);
     let ticks = std::cell::Cell::new(0.0);
     host.test_seconds = Some(Rc::new(move || {
@@ -120,12 +123,13 @@ fn play(loaded: bool) -> Option<Run> {
         assert!(frames < 60 * 300, "the play never ended");
     }
     let _ = device.poll(wgpu::PollType::wait_indefinitely());
-    let played = host
-        .log
-        .iter()
-        .find(|l| l.starts_with("played"))
-        .unwrap()
-        .clone();
+    let played = said
+        .last("the play's judgments")
+        .map(|r| {
+            let f = |k| common::said::text(&r, k).unwrap_or_default();
+            format!("{} · {} · failed {}", f("tiers"), f("score"), f("failed"))
+        })
+        .expect("the play's judgments");
     // The steps taken, from the view the results kept.
     let steps = rule_seen["taken"]
         .as_array()

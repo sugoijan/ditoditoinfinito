@@ -45,6 +45,8 @@ fn cpu_from_prompt_to_results_and_retry_without_personal_history() {
     let store = Rc::new(MemoryPlayStore::default());
     let plays = Plays::new(store.clone());
     let mut host = Host::new(Rc::default(), Some(plays.clone()));
+    // What the plays say, as records (round QL).
+    let said = common::said::Said::new();
     let clock = common::rig::fake_clock(&mut host);
     let formats = common::gpu::formats();
     let dev = || Device {
@@ -86,8 +88,9 @@ fn cpu_from_prompt_to_results_and_retry_without_personal_history() {
         "{shown:?}"
     );
     assert!(shown.retry && !shown.offset, "{shown:?}");
-    assert!(!host.log.is_empty(), "CPU results were not produced");
-    eprintln!("CPU integration: {} frames; {:?}", frames, host.log);
+    let tiers = said.tiers();
+    assert_eq!(tiers.len(), 1, "CPU results were not produced: {:#?}", said.lines());
+    eprintln!("CPU integration: {} frames; {tiers:?}", frames);
     // Retry: the prompt again (the results take keys after a moment).
     ui.update(3.0);
     // To the end of the grade's reveal (round AN): a press during it

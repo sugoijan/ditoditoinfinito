@@ -2544,7 +2544,7 @@ impl Shell {
             .map_or(String::new(), |e| format!(" · alternating every {e} s"));
         Some(r.text(&format!(
             "{}{modes}{every}",
-            self.play.log.last().map_or("a play", |l| l.as_str())
+            self.play.last_played.as_deref().unwrap_or("a play")
         )))
     }
 }

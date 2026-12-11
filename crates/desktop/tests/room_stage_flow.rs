@@ -200,7 +200,6 @@ fn a_practice_match_plays_its_stages_and_comes_back_to_the_room() {
     let standings = room.borrow().state().standings().unwrap();
     assert_eq!(standings.len(), 4);
     assert!(store.is_empty(), "a stage is not kept in the history");
-    eprintln!("room flow: {:?}", host.log);
 
     // The next match's pick: fresh readiness; its prompt left before the
     // start withdraws (the pick reopened, no forfeit).
@@ -241,6 +240,8 @@ fn a_practice_stage_with_attacks_launches_them_through_the_window() {
     let (mut ui, env) = common::ui::theme("start", common::ui::lowercase(), SIZE, true);
     let store = Rc::new(MemoryPlayStore::default());
     let mut host = Host::new(Rc::default(), Some(Plays::new(store.clone())));
+    // What the stage says, as records (round QL).
+    let said = common::said::Said::new();
     let clock = common::rig::fake_clock(&mut host);
     let draws = common::rig::Draws::here(&mut host, SIZE);
     let room = common::practice::open(&mut ui, &env, &host);
@@ -404,16 +405,16 @@ fn a_practice_stage_with_attacks_launches_them_through_the_window() {
         .map(|a| a.0)
         .sum();
     assert_eq!(launched as usize, attacks, "{view:?}");
-    let logged = host
-        .log
-        .iter()
-        .filter(|l| l.starts_with("attack: committed"))
-        .count();
-    assert!(logged >= attacks, "{:?}", host.log);
+    let committed = said.all("an attack committed");
+    assert!(committed.len() >= attacks, "{:#?}", said.lines());
     assert!(
-        host.log.iter().filter(|l| l.contains("→you")).count() >= against_me,
-        "{:?}",
-        host.log
+        committed
+            .iter()
+            .filter(|r| common::said::text(r, "to").as_deref() == Some("you"))
+            .count()
+            >= against_me,
+        "{:#?}",
+        said.lines()
     );
     assert!(store.is_empty(), "a stage is not kept in the history");
     // The label under the gauge's left end, inside the field, and the

@@ -201,15 +201,15 @@ fn found_songs_plays_are_kept_and_found_again() {
             .is_some_and(|p| p.replay.is_some() && p.refused.is_none()),
         "a replay asked for"
     );
+    // What the replay says, as records (round QL).
+    let said = common::said::Said::new();
     r.play_to_results();
     let play_id = &kept[0].0;
-    assert!(
-        r.host
-            .log
-            .iter()
-            .any(|l| l == &format!("replay {play_id}: the play's results")),
-        "{:?}",
-        r.host.log
+    assert_eq!(
+        said.field("the replay matches its play", "play"),
+        [play_id.as_str()],
+        "{:#?}",
+        said.lines()
     );
     assert_eq!(r.kept().len(), 2, "a replay is not kept");
     r.back_to_find();

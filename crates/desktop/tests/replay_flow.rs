@@ -42,6 +42,8 @@ fn a_play_its_replay_its_kept_results_a_quit_and_a_refusal() {
     let store = Rc::new(MemoryPlayStore::default());
     let plays = Plays::new(store.clone());
     let mut host = Host::new(Rc::default(), Some(plays.clone()));
+    // What the plays say, as records (round QL).
+    let said = common::said::Said::new();
     let clock = common::rig::fake_clock(&mut host);
     let formats = common::gpu::formats();
     let dev = || Device {
@@ -116,18 +118,21 @@ fn a_play_its_replay_its_kept_results_a_quit_and_a_refusal() {
         "{shown:?}"
     );
     assert!(shown.retry && !shown.offset, "{shown:?}");
-    assert!(
-        host.log
-            .iter()
-            .any(|l| l == &format!("replay {id}: the play's results")),
-        "{:?}",
-        host.log
+    assert_eq!(
+        said.field("the replay matches its play", "play"),
+        [id.as_str()],
+        "{:#?}",
+        said.lines()
     );
+    assert_eq!(said.count("the replay differs"), 0);
     // The same counts as the play's, not kept again.
-    let played: Vec<&String> = host
-        .log
+    let played: Vec<(String, String)> = said
+        .all("the play's judgments")
         .iter()
-        .filter(|l| l.starts_with("played "))
+        .map(|r| {
+            let f = |k| common::said::text(r, k).unwrap_or_default();
+            (f("tiers"), f("score"))
+        })
         .collect();
     assert_eq!(played.len(), 2);
     assert_eq!(played[0], played[1]);
@@ -158,11 +163,11 @@ fn a_play_its_replay_its_kept_results_a_quit_and_a_refusal() {
         "{shown:?}"
     );
     assert!(!shown.retry && !shown.offset, "{shown:?}");
-    assert!(
-        host.log
-            .last()
-            .unwrap()
-            .starts_with(&format!("kept play {id}"))
+    assert_eq!(
+        said.field("a kept play's results shown", "play"),
+        [id.as_str()],
+        "{:#?}",
+        said.lines()
     );
     // Its replay from there; Escape twice quits it.
     ui.update(3.0);
@@ -196,11 +201,7 @@ fn a_play_its_replay_its_kept_results_a_quit_and_a_refusal() {
     clock.fetch_add(200_000_000, Ordering::SeqCst);
     run(&mut host, &mut ui, 30);
     assert!(!host.playing());
-    assert!(
-        host.log.last().unwrap().starts_with("quit"),
-        "{:?}",
-        host.log
-    );
+    assert!(said.endings().last().unwrap().starts_with("quit"), "{:#?}", said.lines());
     assert_eq!(store.len(), 1);
     // A play that is not kept: refused on the prompt.
     ui.update(1.0);

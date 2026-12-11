@@ -259,6 +259,34 @@ fn os_error(text: &str) -> Option<String> {
     (plain && number_ok).then(|| format!("{words} (os error {number})"))
 }
 
+/// An announcer's line as a record carries it (round QL): by its folder's
+/// name, the game's own words (`gameplay ready`, `gameplay 100 combo`,
+/// `select music comment new`), StepMania's alias written as the game's
+/// name for it; any other name (a pack's own folder, a sound's file, a
+/// person's words) `another line`, never as it was written. A sound's
+/// place in its pack (`select music intro/a.wav`) is its line alone.
+pub fn line(folder: &str) -> Said<'static> {
+    let folder = folder.split('/').next().unwrap_or_default();
+    match ddi_library::announcer::Line::parse(folder) {
+        Some(l) => Said::decided(l.folder()),
+        None => Said::ours("another line"),
+    }
+}
+
+/// [`line`] of each of `folders`, in their order, by `,` (`none`: no
+/// line).
+pub fn lines<'a>(folders: impl IntoIterator<Item = &'a str>) -> Said<'static> {
+    let said: Vec<String> = folders
+        .into_iter()
+        .map(|f| line(f).as_str().to_string())
+        .collect();
+    if said.is_empty() {
+        Said::ours("none")
+    } else {
+        Said::decided(said.join(","))
+    }
+}
+
 /// A song's id as a record carries it (round LG3, code review 4): a
 /// library's id as it is (a bundled song's name, an imported song's
 /// hash, a source's fetched song `src:<16 hex>:<n>`, the hash of its

@@ -927,8 +927,10 @@ pub fn prepare(args: &[String]) -> Option<Prepared> {
     })
 }
 
-/// What a run did, printed as it quits (the summary `--seconds` runs are
-/// read by), with the audio clock's samples of a timed run.
+/// The run's snapshot, printed as it quits (the summary `--seconds` runs
+/// are read by): the state it ended in, with the audio clock's samples of
+/// a timed run. No run prints what happened during it (round QL): those
+/// moments are records as they happen.
 fn report(shell: &shell::Shell, probe: Probe) {
     // A play still running when the window closed.
     if let Some(text) = shell.pacing_text() {
@@ -996,21 +998,6 @@ fn report(shell: &shell::Shell, probe: Probe) {
     println!("{}", player.audio.status_line());
     if let Some(info) = player.audio.info() {
         println!("audio: {info:?}");
-    }
-    for (id, took) in &player.decoded {
-        println!(
-            "preview decoded: {id} in {:.0} ms",
-            took.as_secs_f64() * 1000.0
-        );
-    }
-    for e in &player.errors {
-        println!("preview error: {e}");
-    }
-    for line in &player.spoken {
-        println!("announcer spoken (Options, song select): {line}");
-    }
-    for line in &shell.play.log {
-        println!("{line}");
     }
     println!(
         "play: {}",

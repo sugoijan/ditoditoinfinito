@@ -36,6 +36,8 @@ fn play_mode_ends_with_the_play() {
     };
     let (device, queue) = gpu::device(&adapter).unwrap();
     let mut shell = ddi_desktop::shell::Shell::named_at("select", Some(0.0));
+    // What the plays say, as records (round QL).
+    let said = common::said::Said::new();
     let env = shell.theme.clone().expect("the theme").0;
     // The system's pointer, so that the screens ask for its looks.
     env.cursor
@@ -172,9 +174,17 @@ fn play_mode_ends_with_the_play() {
             shell.input.keyboard.key(code, true, false, now());
             shell.input.keyboard.key(code, false, false, now());
         }
-        let log = shell.play.log.last().cloned().unwrap_or_default();
-        assert!(log.contains("[77, 0, 0, 0, 0, 0]"), "round {round}: {log}");
-        logs.push(log);
+        let judged = said.last("the play's judgments").expect("the play's judgments");
+        let log = judged.line();
+        assert_eq!(
+            common::said::text(&judged, "tiers").as_deref(),
+            Some("[77, 0, 0, 0, 0, 0]"),
+            "round {round}: {log}"
+        );
+        logs.push((
+            common::said::text(&judged, "tiers"),
+            common::said::text(&judged, "score"),
+        ));
         // The results came: the mouse over their Back is told a pointer
         // again (the menus lost the mouse with the play, a pointer they
         // asked for over the prompt forgotten with it).

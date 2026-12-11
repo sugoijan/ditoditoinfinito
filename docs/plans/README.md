@@ -665,7 +665,9 @@ so.
   player's window run, `DDI_LOG`, the web's `log=` with spans on the
   Performance panel, and the experimental settings' level and file; one
   area a shell moved onto it. Round LP (2026-12-09): a play's load,
-  start and end as records on both shells. Later: the other edges (a
+  start and end as records on both shells. Round QL (2026-12-11): a
+  player's terminal quiet: what happens during a run a `debug` record,
+  printed by no run (`DDI_LOG` shows it). Later: the other edges (a
   room's link, an import), an area a round.
 - [Localization](localization.md) (2026-11-07): steps 1 to 5 done (the
   groundwork; Noto Sans CJK JP's cuts on both shells, the font stack by

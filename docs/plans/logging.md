@@ -219,9 +219,86 @@ request's path as its fixed words, `online::path_shape`), 127 program
 output that stays a print (the `--…` reports and progress, usage and
 argument refusals, `[ddi-chat]` lines, the instance refusal, test and
 benchmark code) and one dropped: the battle's commitment lines, which
-name players, are no longer echoed on stderr (still in the play's log,
-which `--seconds` prints). The web's controllers and sound output are
+name players, are no longer echoed on stderr (since round QL a record
+each naming no one, "an attack committed", below). The web's controllers and sound output are
 records too (`ddi::pads`, `ddi::audio`, each said once).
+
+### A quiet terminal for a player's run (round QL, 2026-12-11)
+
+The maintainer's run as a player (his own window, no `--seconds`) ended
+by printing the report the timed runs are read by: what it drew, the
+theme, the input, the library, the sound, each preview decoded, each
+menu line spoken, each play's announcer, movies and results. Two kinds
+of line were in it, and each now has one place (the maintainer's
+decision of 2026-12-11):
+
+- **What happened during the run** (a moment: a preview decoded, a menu
+  line spoken, a play's announcer and its lines' ends, its movies'
+  counts, a play finished with its tiers and score, the results' line, a
+  calibration measured, a replay checked, a battle's attacks) is a
+  record, written where and when it happens, at `debug` in the area it
+  is of, and printed by no run, `--seconds` included. Its one source is
+  the record: a run that wants them passes `DDI_LOG`, as
+  `DDI_LOG=ddi::play=debug,ddi::announcer=debug` (a play's judgments and
+  what the announcer said), or the whole set,
+  `DDI_LOG=ddi::play=debug,ddi::announcer=debug,ddi::audio=debug,ddi::video=debug,ddi::room=debug,ddi::history=debug,ddi::replay=debug`,
+  or `DDI_LOG=debug` for everything of the game's. The play host keeps
+  no list of lines any more (its `log` went; the pacing table's label is
+  the last play finished, `Host::last_played`); the desktop's tests read
+  the records through the logging's capture (`tests/common/said.rs` over
+  `ddi_log::testing::capture`, which since finds no capture, rather
+  than a destroyed one, for a record a thread-local's destructor makes
+  as its thread ends: a GPU device's, as such a test ends).
+- **The state the run ended in** (a snapshot: frames, theme, layers,
+  input, library, announcers, audio, devices, the clock's samples, the
+  pacing table) stays a print at quit, byte for byte as before. Its
+  `theme:` line names the song shown, which a print may and a record
+  never does.
+
+No new area: `ddi::history` and `ddi::replay` were the play history's
+and the replays' already, `ddi::room` the battle's.
+
+| Record | Area | Level | Fields |
+|---|---|---|---|
+| song select's preview music decoded | `ddi::audio` | debug | `song` (`said::song`), `took_ms` |
+| song select's preview music was not decoded | `ddi::audio` | warn | `error` (`said::other`), as the web's |
+| song select's line said | `ddi::announcer` | debug | `line` |
+| the announcer's sample said (Settings' sample) | `ddi::announcer` | debug | `line` |
+| the announcer's sample was not played | `ddi::announcer` | warn | the web's, `kind` (`no sound`, `not read`, `not decoded`) |
+| a play's line said | `ddi::announcer` | debug | `line`, `at_s`, `voiced_s`, `end_s` (context seconds) |
+| the play's announcer | `ddi::announcer` | debug | `said` (a count), `dropped`, `not_decoded`, `not_in_the_pack` (lines) |
+| a battle's moment told | `ddi::announcer` | debug | `moment` (its line), `how` (said, shown, not said), `said` (the line said for it), `at_s` |
+| an attack's moment told | `ddi::announcer` | debug | `moment`, `how` (said, shown), `at_s` |
+| the results' line said | `ddi::announcer` | debug | `lines` |
+| the play's movies | `ddi::video` | debug | `decoded`, `shown`, `dropped`, `late`, `seeks` |
+| the play's judgments | `ddi::play` | debug | `song`, `chart`, `tiers` (the six tap tiers' counts), `score` (as the results show it), `failed` |
+| a calibration measured | `ddi::play` | debug | `mode`, `offset_ms`, `rounds`, `hits`, `misses`, `converged`, `applied` |
+| a kept play's results shown | `ddi::history` | debug | `play`, `tiers`, `score` |
+| the replay matches its play | `ddi::replay` | debug | `play`, `with_record` |
+| an attack committed | `ddi::room` | debug | `from`, `to` (`you`, `a cpu` or `a person`, never a name), `at_s`, `shocks`, `first_s`, `delivered` |
+| an attack on a CPU came after its song time | `ddi::room` | debug | `attack` |
+| a stage's live part began | `ddi::room` | debug | `stage`, `streams`, `plan`, `reading_s`, `cpus` |
+| the song clock and the room's disagree | `ddi::room` | debug | `gap_ms`, `within_ms` |
+| the song clock is in step with the room's again | `ddi::room` | debug | `correction_ms`, `gap_ms` |
+| the room lost the stage's live part | `ddi::room` | debug | |
+| the room refused this play's stream | `ddi::room` | debug | |
+| the seat watching the stage ended | `ddi::room` | debug | `end` (its kind) |
+| an attack against this play refused | `ddi::room` | debug | `attack`, `fate`, `came_s`, `due_s`, `first_s` |
+| an attack against this play taken | `ddi::room` | debug | `attack`, `shocks`, `spare_s`, `first_s` |
+
+A line is said by the game's own name for it (`said::line`, `said::lines`:
+`gameplay 100 combo`; StepMania's alias by the game's name; any other
+folder, a sound's file or a person's words `another line`). Already
+records before, and not said twice: a play restarted, quit or
+interrupted (the session's "play ended", `outcome`), the movies turned
+off for a play (its warning), a replay that differs (its warning), a
+stage's outcome (the room's "the run reported"). Never records: a
+stage's lines naming its players (the battle's development lines,
+`Battle::take_log`, which the window now drops unread; the bots' own
+live lines, `LivePlay::take_log`, stay `--mp-bots`'s program output, a
+development tool's), and
+calibration's settled line, the screen's words (its offset is the
+record's `applied`).
 
 ### A play's records (round LP, 2026-12-09)
 

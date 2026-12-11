@@ -320,25 +320,27 @@ fn an_announcer_press_picks_its_line_off_the_window_thread() {
     let mut gpu = Gpu::new(device, queue, FORMAT);
     assert!(ddi_l10n::set_language("en"));
     store(Level::Basic, "en", 1.0);
-    let (mut w, player) = window(&mut gpu, [1280, 720]);
+    let (mut w, _player) = window(&mut gpu, [1280, 720]);
     listed(&mut gpu, &mut w);
     open_section(&mut gpu, &mut w, "Sound");
     to_row(&mut gpu, &mut w, "announcer_volume");
     let before = ddi_desktop::preview::resolved_on_this_thread();
+    // What it says, as records (round QL).
+    let said = common::said::Said::new();
     w.key(&mut gpu, "NumpadSubtract", "-");
+    let told = || {
+        said.count("the announcer's sample said") + said.count("the announcer's sample was not played")
+    };
     for _ in 0..common::SKIN_FRAMES {
-        let p = player.borrow();
-        if !p.spoken.is_empty() || !p.errors.is_empty() {
+        if told() > 0 {
             break;
         }
-        drop(p);
         w.tick(&mut gpu);
         // The line's thread runs on the real clock.
         std::thread::sleep(std::time::Duration::from_millis(2));
     }
-    let p = player.borrow();
-    assert_eq!(p.errors, Vec::<String>::new());
-    assert_eq!(p.spoken.len(), 1, "the line said");
+    assert_eq!(said.count("the announcer's sample was not played"), 0, "{:#?}", said.lines());
+    assert_eq!(said.count("the announcer's sample said"), 1, "the line said");
     assert_eq!(ddi_desktop::preview::resolved_on_this_thread(), before, "resolved on the window's thread");
 }
 

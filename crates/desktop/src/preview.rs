@@ -167,14 +167,10 @@ pub struct Player {
     /// Stopped for a play ([`Player::pause`]): the wanted preview plays
     /// again when song select shows again ([`Player::resume`]).
     paused: bool,
-    /// Decodes and how long they took, for the record.
-    pub decoded: Vec<(String, Duration)>,
-    pub errors: Vec<String>,
     /// The announcer's sample line picked, read and decoded on a thread
-    /// (its sound's path with it), and its share of the volume.
-    voice: Option<(Picking, f32)>,
-    /// The sample lines spoken, for the record.
-    pub spoken: Vec<String>,
+    /// (its sound's path with it), its share of the volume and the
+    /// announcer's key.
+    voice: Option<(Picking, f32, String)>,
     /// Song select's lines of the announcer chosen, decoded when first
     /// asked for (`docs/plans/announcers.md`, step 5).
     menu: Option<(MenuVoice<Sound>, crate::play::voice::VoiceLoad)>,
@@ -199,13 +195,25 @@ pub struct Player {
 
 pub type SharedPlayer = Rc<RefCell<Player>>;
 
+/// Song select's line `found` said (round QL), as it is said: a record
+/// of its line by the game's own name for it.
+fn said_in_menu(found: Line) {
+    ddi_log::debug!(
+        target: "ddi::announcer",
+        line = %ddi_session::said::line(&found.folder()),
+        "song select's line said"
+    );
+}
+
 /// Who is told of a line the studio's voice was asked for, the line, and
 /// what spoke for it and for how long ([`Player::announce_menu`]).
 pub type StagedLine = (Told, Line, Option<(Line, f64)>);
 
 /// A sample line being picked and decoded on a thread: what it is (its
-/// sound's path, else the announcer's key), then its sound.
-type Picking = std::sync::mpsc::Receiver<(String, Result<Sound, String>)>;
+/// sound's path, else the announcer's key), then its sound, or what
+/// failed in a word or two (as the web's sample says it,
+/// `ddi_session::announcer::sample_not_played`) and its error.
+type Picking = std::sync::mpsc::Receiver<(String, Result<Sound, (&'static str, String)>)>;
 
 impl Player {
     /// On the default output at master volume `volume`.
@@ -225,10 +233,7 @@ impl Player {
             playing: None,
             tone: None,
             paused: false,
-            decoded: Vec::new(),
-            errors: Vec::new(),
             voice: None,
-            spoken: Vec::new(),
             menu: None,
             epoch: Instant::now(),
             staged: None,
@@ -390,7 +395,7 @@ impl Player {
             let spoke = found.map(|(found, sound)| {
                 let at = self.audio.context_time() + LEAD;
                 self.audio.play_voice_sound(&sound, at, volume);
-                self.spoken.push(found.folder());
+                said_in_menu(found);
                 (found, sound.duration())
             });
             return Some((told, line, spoke));
@@ -432,7 +437,7 @@ impl Player {
         };
         let at = self.audio.context_time() + LEAD;
         self.audio.play_voice_sound(&sound, at, share);
-        self.spoken.push(found.folder());
+        said_in_menu(found);
     }
 
     /// Speaks the line `ask` names (one of its sounds, or the one its
@@ -446,18 +451,23 @@ impl Player {
         share: f32,
     ) {
         let a = a.clone();
+        let key = a.key();
         let rate = self.audio.sample_rate();
         let rx = crate::os::background("ddi-announcer", None, move || {
             let Some(sound) = ask.sound(&a) else {
-                return (a.key(), Err("no line for these choices".to_string()));
+                return (a.key(), Err(("no sound", "no line for these choices".to_string())));
             };
-            let read = a.reader().and_then(|r| {
-                let bytes = r.read(&a.name_in_reader(&sound))?;
-                crate::audio::decoder::sound(bytes, sound.extension(), Default::default(), rate)
-            });
+            let read = a
+                .reader()
+                .and_then(|r| r.read(&a.name_in_reader(&sound)))
+                .map_err(|e| ("not read", e))
+                .and_then(|bytes| {
+                    crate::audio::decoder::sound(bytes, sound.extension(), Default::default(), rate)
+                        .map_err(|e| ("not decoded", e))
+                });
             (sound.to_string(), read)
         });
-        self.voice = Some((rx, share));
+        self.voice = Some((rx, share, key));
     }
 
     /// The song shown changed (`None`: none): what plays changes after
@@ -586,16 +596,22 @@ impl Player {
             .audio
             .pending()
             .then(|| now + Duration::from_millis(50));
-        if let Some((rx, share)) = &self.voice {
+        if let Some((rx, share, key)) = &self.voice {
             match rx.try_recv() {
                 Ok((label, Ok(sound))) => {
                     let at = self.audio.context_time() + LEAD;
                     self.audio.play_voice_sound(&sound, at, *share);
-                    self.spoken.push(label);
+                    // Said as it is said (round QL): its line alone, never
+                    // its sound's file, which a person named.
+                    ddi_log::debug!(
+                        target: "ddi::announcer",
+                        line = %ddi_session::said::line(&label),
+                        "the announcer's sample said"
+                    );
                     self.voice = None;
                 }
-                Ok((label, Err(e))) => {
-                    self.errors.push(format!("announcer {label}: {e}"));
+                Ok((_, Err((kind, _)))) => {
+                    ddi_session::announcer::sample_not_played(key, kind);
                     self.voice = None;
                 }
                 Err(std::sync::mpsc::TryRecvError::Disconnected) => self.voice = None,
@@ -660,11 +676,23 @@ impl Player {
             let _ = id;
             match done.result {
                 Ok(sound) => {
-                    self.decoded.push((song.id.clone(), done.took));
+                    ddi_log::debug!(
+                        target: "ddi::audio",
+                        song = %ddi_session::said::song(&song.id),
+                        took_ms = (done.took.as_secs_f64() * 1000.0).round(),
+                        "song select's preview music decoded"
+                    );
                     self.loaded = Some(Loaded { song, sound });
                     self.replay();
                 }
-                Err(e) => self.errors.push(format!("{}: {e}", song.id)),
+                Err(e) => {
+                    // As the web says it (`select_preview.rs`).
+                    ddi_log::warn!(
+                        target: "ddi::audio",
+                        error = %ddi_session::said::other(&e),
+                        "song select's preview music was not decoded"
+                    );
+                }
             }
         }
         if let Some(p) = &self.playing
@@ -886,14 +914,23 @@ mod tests {
         let sound = a.kept.sample(0).unwrap();
         assert_eq!(sound.as_str(), "select music intro/a.wav");
         let mut p = Player::with(Audio::silent(0.8), PreviewSong::bundled);
+        // What it says, as records (round QL): its line, never its file.
+        let cap = ddi_log::testing::capture("debug");
         p.announce(a, LineAsk::Sound(sound.to_rel_path_buf()), 0.5);
         let until = Instant::now() + Duration::from_secs(10);
-        while p.spoken.is_empty() && p.errors.is_empty() && Instant::now() < until {
+        while p.voice.is_some() && Instant::now() < until {
             p.tick();
             std::thread::sleep(Duration::from_millis(5));
         }
-        assert_eq!(p.errors, Vec::<String>::new());
-        assert_eq!(p.spoken, ["select music intro/a.wav"]);
+        let said: Vec<_> = cap
+            .records()
+            .iter()
+            .map(|r| (r.message.clone(), ddi_log::testing::text(r, "line")))
+            .collect();
+        assert_eq!(
+            said,
+            [("the announcer's sample said".to_string(), Some("select music intro".to_string()))]
+        );
         let _ = std::fs::remove_dir_all(&dir);
     }
 
@@ -1290,6 +1327,7 @@ mod tests {
 
     #[test]
     fn a_selection_settles_then_decodes_then_plays() {
+        let cap = ddi_log::testing::capture("debug");
         let mut p = Player::with(Audio::silent(0.8), PreviewSong::bundled);
         p.select(Some("sweeteners"));
         assert_eq!(p.status(), (Some("sweeteners"), None));
@@ -1300,13 +1338,20 @@ mod tests {
         let start = Instant::now();
         while p.playing.is_none() {
             p.tick();
-            assert!(start.elapsed() < Duration::from_secs(30), "{:?}", p.errors);
+            assert!(start.elapsed() < Duration::from_secs(30), "never played");
             std::thread::sleep(Duration::from_millis(5));
         }
         assert_eq!(p.status(), (Some("sweeteners"), Some("sweeteners")));
-        let (id, took) = &p.decoded[0];
-        assert_eq!(id, "sweeteners");
-        assert!(took.as_secs_f64() < 20.0);
+        // Said as a record (round QL): the song by its id, how long.
+        let records = cap.records();
+        let decoded = records
+            .iter()
+            .find(|r| r.message == "song select's preview music decoded")
+            .unwrap_or_else(|| panic!("{records:#?}"));
+        assert_eq!(decoded.target, "ddi::audio");
+        assert_eq!(ddi_log::testing::text(decoded, "song").as_deref(), Some("sweeteners"));
+        let took: f64 = ddi_log::testing::text(decoded, "took_ms").unwrap().parse().unwrap();
+        assert!(took < 20_000.0);
         let len = p.loaded.as_ref().unwrap().sound.duration();
         let song = PreviewSong::bundled("sweeteners").unwrap();
         assert!((len - song.length).abs() < 0.01, "{len}");
@@ -1324,7 +1369,7 @@ mod tests {
         let start = Instant::now();
         while p.playing.is_none() {
             p.tick();
-            assert!(start.elapsed() < Duration::from_secs(30), "{:?}", p.errors);
+            assert!(start.elapsed() < Duration::from_secs(30), "never played");
             std::thread::sleep(Duration::from_millis(5));
         }
         // A play: silence, and it stays so while the play runs.

@@ -33,6 +33,8 @@ fn play_options_are_this_plays_kept_with_it_and_saved_when_asked() {
     let store = Rc::new(MemoryPlayStore::default());
     let plays = Plays::new(store.clone());
     let mut host = Host::new(Rc::default(), Some(plays.clone()));
+    // What the plays say, as records (round QL).
+    let said = common::said::Said::new();
     let clock = common::rig::fake_clock(&mut host);
     let formats = common::gpu::formats();
     let dev = || Device {
@@ -137,11 +139,7 @@ fn play_options_are_this_plays_kept_with_it_and_saved_when_asked() {
         "{}",
         rec["options"]
     );
-    assert!(
-        host.log[0].contains("[77, 0, 0, 0, 0, 0]"),
-        "{:?}",
-        host.log
-    );
+    assert_eq!(said.tiers()[0], "[77, 0, 0, 0, 0, 0]", "{:#?}", said.lines());
     // Retry: the same options.
     ui.update(3.0);
     // To the end of the grade's reveal (round AN): a press during it

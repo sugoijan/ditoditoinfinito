@@ -238,3 +238,32 @@ fn stderr_s_exceptions_are_whole_targets() {
     assert!(!stderr.shows(&at("ddi::start::fonts")));
     assert!(stderr.shows(&at("ddi::starting")));
 }
+
+/// A record made by a thread-local's destructor as its thread ends (a GPU
+/// device's, as a test's thread ends with one held) after the thread's
+/// capture is gone: nothing taken, and no panic (round QL). Whichever way
+/// the platform orders the thread-locals' destructors, the thread ends
+/// cleanly.
+#[test]
+fn a_record_made_as_its_thread_s_locals_go_ends_the_thread_cleanly() {
+    struct LogsAsItGoes;
+    impl Drop for LogsAsItGoes {
+        fn drop(&mut self) {
+            log::warn!(target: "wgpu_core::device", "dropped as the thread ends");
+            ddi_log::warn!(target: "ddi::render", "dropped as the thread ends");
+        }
+    }
+    thread_local! {
+        static GOES: std::cell::RefCell<Option<LogsAsItGoes>> = const { std::cell::RefCell::new(None) };
+    }
+    let ended = std::thread::spawn(|| {
+        // Made before the capture, so destroyed after it where the
+        // destructors run in reverse.
+        GOES.with_borrow_mut(|g| *g = Some(LogsAsItGoes));
+        let cap = capture("debug");
+        ddi_log::info!(target: "ddi::play", "kept");
+        assert_eq!(cap.records().len(), 1);
+    })
+    .join();
+    assert!(ended.is_ok(), "the thread ended in a panic");
+}

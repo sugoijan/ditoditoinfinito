@@ -3407,7 +3407,10 @@ Rust and the browser are implementation details, not advertised features.
   TESTING, `DDI_SYSTEM_REDUCED_MOTION=on|off|unknown` for the system's
   reduced motion, `shell::read_system_motion`),
   `--volume V`, `--seconds N` (quits, printing the
-  library, the clock's latency and jitter, the devices, the plays; its
+  state it ended in: the frames, the theme, the library, the sound, the
+  clock's latency and jitter, the devices; what happened during it, a play's judgments, the announcer's
+  lines, the previews, printed by no run but records at `debug` as they
+  happen, `DDI_LOG=ddi::play=debug,ddi::announcer=debug`, round QL; its
   window neither opens as the last one was left, but with
   `DDI_WINDOW_RESTORE=1`, nor is remembered),
   `--lose-device-after S`, `--video-check FILE [--reference REF.yuv]

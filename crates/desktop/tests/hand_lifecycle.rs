@@ -22,6 +22,8 @@ fn consecutive_completed_and_quit_plays_keep_the_hand_available() {
     let (mut ui, env) = common::ui::theme("select", common::ui::lowercase(), SIZE, false);
     ui.update(0.5);
     let mut host = Host::new(Rc::default(), None);
+    // What the plays say, as records (round QL).
+    let said = common::said::Said::new();
     let clock = common::rig::fake_clock(&mut host);
     let formats = common::gpu::formats();
     let dev = || Device {
@@ -142,7 +144,7 @@ fn consecutive_completed_and_quit_plays_keep_the_hand_available() {
                 9
             }
         );
-        let log_start = host.log.len();
+        let log_start = said.endings().len();
         let mut frames = 0;
         while host.playing() {
             let now = clock.fetch_add(1_000_000_000 / 60, Ordering::SeqCst) + 1_000_000_000 / 60;
@@ -176,11 +178,11 @@ fn consecutive_completed_and_quit_plays_keep_the_hand_available() {
             frames += 1;
             assert!(frames < 1200, "play never ended");
         }
-        let ending = if round == 1 { "quit " } else { "played " };
+        let ending = if round == 1 { "quit " } else { "finished " };
         assert!(
-            host.log[log_start..].iter().any(|s| s.starts_with(ending)),
+            said.endings()[log_start..].iter().any(|s| s.starts_with(ending)),
             "{:?}",
-            host.log
+            said.endings()
         );
         ui.update(3.);
         // To the end of the grade's reveal (round AN): a press during it
