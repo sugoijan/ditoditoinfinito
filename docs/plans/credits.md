@@ -1,25 +1,34 @@
 # The credits revamp (2026-12-11)
 
 A design for the maintainer to decide. Only its stage 0 is built (round
-CR0, 2026-12-11; section 8). It covers
-item 4 of `docs/PLAN.md`'s "What comes next (the maintainer,
-2026-11-25)". It proposes:
+CR0, 2026-12-11; section 8). It covers item 4 of `docs/PLAN.md`'s "What
+comes next (the maintainer, 2026-11-25)".
 
-- three tiers over today's real entries;
-- the information the sources lack, and where it would live;
-- three shapes for the screen, with one recommended;
-- small stages;
-- the choices left to the maintainer (section 9).
+The maintainer read the first version on 2026-12-11. He accepted its
+recommendations in general, and he steered the screen's shape. This
+version (round CR2, the same day) records his words and rewrites the
+screen to them. It proposes:
 
-Before the design, section 2 lists what is wrong or missing in today's
-credits. That list matters more than the design.
+- three tiers over today's real entries (section 4);
+- which entries a licence obliges and which are credited by courtesy
+  (4.6);
+- what in the game a model made or helped make, from the repository's
+  records (4.7);
+- two variants of the first screen and of the way down, with one
+  recommended (section 5);
+- small stages (section 8);
+- the choices still open (section 9).
+
+Section 2 lists what was wrong or missing in the credits before stage 0.
+Stage 0 fixed it.
 
 Every statement about today was read in the code at `dev`'s tip of
 2026-12-11 (commit `e10e299e1`). Sizes and counts come from the
 generated files at that commit (`credits/CREDITS.md`,
 `credits/THIRD_PARTY_RUST.md`, and `target/credits/credits.json` and
 `credits-desktop.json` as `xtask gen-credits` last wrote them on
-2026-12-07; the committed Markdown agrees with them).
+2026-12-07; the committed Markdown agrees with them). Round CR2's
+additions (4.6, 4.7) were read at `8665a1609`, the stage 0 stack.
 
 ## The request
 
@@ -40,54 +49,131 @@ The visible questions recorded under the item:
 - the privacy note's and the terms of use's folds live on the same
   screen.
 
+## The maintainer's steer (2026-12-11)
+
+His words on the first version, in full:
+
+> "Your recommendations seem good. For now it is still a single person
+> "creation", but I expect to have other people involved, particularly
+> for announcer packs and bundled songs (but I'd still author the
+> stepcharts). I do think agents/assistants should be credited as well
+> (which also implicitly doubles as a "discolure", since I'm considering
+> publishing to Steam it is relevant, but not the mandatory discolure of
+> use of AI in generative artwork, which doesn't apply here, and we
+> should make it so it doesn't apply here, so the credits should reflect
+> that). But the screen's shape is what I want to steer the most. To me
+> there's a clear rationale and I want to try to explain it. The credits
+> should balance being complete and being useful, the "complete" aspect
+> has to cover what every license requires (every license that actually
+> applies, and there's a nuance there, license from source code of tools
+> used to build the game but where no code makes it in, does not
+> necessarily applies), the "useful" aspect is about not being boring or
+> rather being easy to "consume" as a player, because nobody is
+> interested in a wall of text. The tiers help solve that, but I want
+> the UX to be clean and intuitive, avoiding overexplaining what each
+> tier is or having a super complete index that can navigate everywhere,
+> which would make it less usable simply because it would be complex, so
+> navigation between tiers should be easy not because the UI explains
+> what to do but because a curious player can easily access more
+> in-depth details about the credits rather than having to reach into
+> the code or the repository."
+
+What he decided:
+
+- **Section 9's recommendations of the first version are accepted**
+  ("Your recommendations seem good"), except the screen's shape, which
+  he steers. Section 9 now holds only what is still open.
+- **Assistants are credited**, and the credit is also a disclosure.
+
+The coordinator read his words as six rules. **This is a reading; the
+maintainer has not confirmed it yet.**
+
+1. **Complete means every licence that actually applies to what ships**:
+   code linked into the game, copied code, fonts, songs, skins, voices,
+   images. A tool whose code does not end up in the game, and whose
+   output carries no obligation, is credited by courtesy: its name,
+   what it was used for, a link. No licence text. The generator knows
+   the difference (4.6).
+2. **Useful means it reads as credits, not as an index or a legal
+   page.** The first screen has:
+   - no sentence explaining a tier;
+   - no table of contents;
+   - no search or filter field;
+   - no list long enough to be a wall.
+
+   The whole first screen should be visible at 1280×720 without
+   scrolling, with little scrolling on a phone held upright.
+3. **Depth comes from opening, one level at a time, by one gesture
+   used everywhere.** Enter or a tap on a thing opens it. Back goes up
+   one level and lands on the thing it came from. A level shows only
+   its own level. There is no hub that reaches everywhere, no
+   cross-link between tiers, and nothing a person must read to know
+   what to press.
+4. **Nothing today's page shows is lost; it moves down.** The deepest
+   level carries the full legal content: notices, licence texts,
+   sources, commits, modifications. The design states how many presses
+   reach each kind of licence text from the first screen (5.5).
+5. **Those directly involved**: one person today. The structure takes
+   more people without a redesign: announcer voices and bundled songs
+   made for the game by others, the stepcharts still his.
+6. **Assistants are credited plainly and factually**, among what the
+   game was built with, as a disclosure too. The design inventories,
+   from the records only, every place a model's output ships or helped
+   (4.7). It proposes wording that claims nothing false in either
+   direction.
+
 ## In short
 
-- **Today**: the Credits screen is one long page, opened from the start
-  menu.
-  - It holds 257 top-level blocks and 119 things to press.
-  - At 1280×720 it is about 8,750 pixels tall with every fold closed:
+- **Before stage 0**, the Credits screen was one long page opened from
+  the start menu.
+  - It had 257 top-level blocks and 119 things to press.
+  - At 1280×720 it was about 8,750 pixels tall with every fold closed:
     about fifteen screens of its 580-pixel column.
-  - On a phone 390 wide it is about 13,700 pixels: about eighteen
+  - On a phone 390 wide it was about 13,700 pixels: about eighteen
     screens.
-  - It names people only inside works ("Beatucada — Kurio Prokos"),
-    and never names who made the game.
-- **Wrong or missing today** (section 2):
-  - the web build ships the Iosevka font files without the OFL text,
-    and the subsets lost their licence records;
-  - the bundled songs' chart licence links point at a guidelines page
-    instead of the licence;
-  - the MPL-2.0 libraries are listed with no word on where their source
-    is;
+  - It named people only inside works ("Beatucada — Kurio Prokos") and
+    never named who made the game.
+- **What was wrong** (section 2), fixed by stage 0:
+  - the web shipped the Iosevka fonts without the OFL text;
+  - the songs' chart licence links pointed at a guidelines page;
+  - the MPL-2.0 libraries did not say where their source is;
   - smaller display and record errors.
-- **Obligations** (section 3): every licence in use, what its text
-  asks, and where today's screen and the proposed one meet it. The
-  design moves things; it drops none.
+- **Obligations** (section 3, 4.6):
+  - every licence in use, what its text asks, and where the screen
+    meets it;
+  - which entries are obliged and which are courtesy;
+  - one licence that applies and is credited nowhere today: Rust's
+    standard library (4.6).
 - **Tiers** (section 4):
-  - (a) **Made by**: the people who made the game. The repository
-    records only the maintainer as a person. The list is his to fill.
-  - (b) **With the work of**: people whose own work the game includes:
-    musicians, chart authors, artists, noteskin authors, the reader a
-    voice learned from.
-  - (c) **Built with**: tools, libraries and asset bases: fonts, the
-    video decoder, code taken from other projects, Noto's emoji, the
-    Rust libraries, the speech model, Twitch's mark.
-  - Seven kinds of entry are judgment calls (4.3).
-- **Data** (4.4): a small hand-written `credits/people.toml` for tier
-  (a) and for names the sources spell several ways. Each entry gets its
-  kind, from which the generator derives its tier. The generator
-  refuses an entry with no tier and keys it does not know, as it
-  refuses unknown keys today.
-- **The screen**: recommended shape 2 (5.2):
-  - a short first page, the three tiers and a last group for the game's
-    own source, privacy note and terms;
-  - one line per item, with who made it and its licence;
-  - each item opens a page of its own with today's full detail.
-  - About three screens at 1280×720 instead of fifteen.
-  - Pictures (song banners, noteskin stills) are a later stage, and a
-    choice.
-- **Stages** (section 8): stage 0 fixes section 2's problems. Stage 1 is
-  the data and the generator, with no visible change. Then the first
-  page, then pictures, then the libraries' search.
+  - (a) **Made by**: made for the game. One person today.
+  - (b) **With the work of**: work by others that was not made for the
+    game.
+  - (c) **Built with**: tools, libraries and asset bases, the coding
+    assistants among them.
+- **What a model made** (4.7):
+  - Shipped and model-made: the two announcer voices' sound, which is
+    synthesized speech (Kokoro-82M), and parts of the code and the
+    text, written with coding assistants.
+  - No record names an image, texture, 3D, music or chart model for
+    anything the game ships.
+  - The game's own pictures and models come from editors (SkinCraft,
+    Blender), fonts shaped to outlines, and programs and shaders
+    written for the game.
+- **The screen** (section 5): two variants. Both meet the reading's
+  rules, and both reach every licence text in at most three or four
+  presses.
+  - **A. "Names on one screen"** (recommended): the three tiers on one
+    screen, each a few lines of names. A line opens its list, a list
+    opens an item, an item opens its licence. 15 things on the first
+    screen; at most 3 presses to any licence text.
+  - **B. "Three cards"**: three cards and the game's own row. A card
+    opens its tier, then as A. 6 things on the first screen; at most
+    4 presses.
+- **Stages** (section 8):
+  - stage 0 is built;
+  - stage 1 is the data and the generator, with no visible change;
+  - stage 2 is the chosen variant in words;
+  - stage 3 adds pictures.
 
 ## 1. What exists today
 
@@ -406,18 +492,33 @@ technical (5.2, "Basic and Advanced").
 
 ## 4. The three tiers
 
-### 4.1 The rule proposed
+### 4.1 The rule
+
+The first version proposed this rule; the maintainer accepted it. Tier
+names are the accepted recommendation of the first version's choice 2;
+their final words come with the messages.
 
 - **(a) Made by**: a person who did work for this game: wrote its code
-  or art, made its own assets, tested it, reviewed its translations.
-  Their own works in the game are listed under their names.
+  or art, made its own assets, made its charts, songs or voices for it,
+  tested it, reviewed its translations. Their own works in the game are
+  listed under their names.
 - **(b) With the work of**: a person or group whose own creative work
-  is in the game, but who did not make it for the game. Their names
-  and the work show in the first line; the licence is on the item's
-  page.
+  is in the game, but who did not make it for the game.
 - **(c) Built with**: tools, libraries, code and asset bases: projects
-  and collections the game takes from or is made with, credited by the
-  project's name, with the people inside the detail.
+  and collections the game takes from or is made with. They are
+  credited by the project's name, with the people inside the detail.
+  The coding assistants are here (4.7).
+
+What the maintainer expects next (his words of 2026-12-11) fits the
+rule without a change:
+
+- a song or an announcer voice made for the game by someone else puts
+  that person in (a), with the work on their page;
+- the work's licence page stays under the work;
+- the stepcharts stay his, so a song made for the game by another
+  musician shows two people in (a), each with their part.
+
+A song not made for the game stays in (b), whoever charted it.
 
 ### 4.2 Today's entries sorted
 
@@ -430,386 +531,571 @@ technical (5.2, "Basic and Advanced").
 | Bundled songs: musicians, chart authors, graphic artists | 4 songs, 12 parts, 13 chart-author strings | (b) | their own work, made for OutFox Serenity, not for this game |
 | Noteskins by others: Aozora Tori, Peter Lawrence, hanubeki, tickle, shakesoda | 9 skins | (b) | the same |
 | The reading the Japanese voice learned from | 1 | (b) | a person's voice, credited by the corpus's licence |
-| Fonts: Iosevka, Noto Sans CJK JP, Dosis (once credited) | 11 files, 3 families | (c) | type families used as a base for the UI |
+| Fonts: Iosevka, Noto Sans CJK JP, Dosis | 11 files, 3 families | (c) | type families used as a base for the UI |
 | The video decoder: FFmpeg, zlib, wasi-libc, compiler-rt | 1 + 3 | (c) | libraries |
 | Code taken from other projects: StepMania (3), danoniplus (key tables), Etterna's MinaCalc | 5 entries | (c) | code and data, credited with notices |
 | Noto Emoji and its flags | 4 entries, 4,012 images | (c) | an asset base |
 | The hand's CC0 references (Dan Ulrich's mesh, MZiemys' bones), JangaFX's explosion | parts of 2 entries | (c) | asset bases from collections (Blender's demo files, Blend Swap, JangaFX's free VDBs) |
 | Rust crates | 172 web, 367 desktop | (c) | libraries |
+| Rust's standard library | not credited today (4.6) | (c) | a library linked into every build |
 | The importer's runtime (desktop): Ruffle and its crates, Noto Sans and Noto Sans Math | 2 entries; its own notices in its bundle | (c) | a library bundle, desktop only |
-| Kokoro-82M and the phonemizers | the announcers' "made with" | (c) | tools whose output ships |
-| Other tools whose output ships (1.3's list) | not shown today | (c), if named | tools |
+| Kokoro-82M and the phonemizers | the announcers' "made with" | (c), courtesy | tools whose output ships |
+| Other tools whose output ships (1.3's list) | not shown today | (c), courtesy | tools |
+| Coding assistants | not shown today | (c), courtesy and disclosure | 4.7 |
 | Twitch's Glitch | 1 | (c), as a mark | a trademark, not a work credited by licence |
 | OutFox Serenity, as the collection the songs come from | named in each song's source | (c) | an asset base; its contributors also appear as holders |
 
 ### 4.3 Judgment calls
 
-1. **The bundled songs' authors: (b) or (a)?**
-   - They are the game's most visible content.
-   - Their work was not made for it.
-   - Proposed (b), shown first in it.
-2. **Noteskin authors whose skins the game changed (Delta's center,
-   Peters-DDR's raster extensions).**
-   - Proposed (b) for the original work.
-   - The changes go to (a), under the maintainer's works.
-3. **Font designers: (b) as people, or (c) as asset bases?**
-   - Iosevka is one person's work.
-   - Noto is a project.
-   - Proposed (c) for both, the designer named on the item.
-4. **StepMania, Etterna and danoniplus.**
-   - Their code is copied (c).
-   - The game also plays their formats and rules. A short line naming
-     the projects it builds on could stand at the top of (b) or (c).
-   - Proposed: (c) only. The game's format support is not a credit.
-5. **The reader the Japanese voice learned from.**
-   - (b) as a person whose voice is in the model's output.
-   - Or (c) under the speech model.
-   - Proposed (b).
-6. **The hand's CC0 references.**
-   - (c) as asset bases.
-   - Or (b) as artists.
-   - Proposed (c), the artists named on the item.
-7. **Coding assistants.**
-   - The repository's history records a commit author named "Codex"
-     (253 of the 4,651 commits without merges, on all branches). Its instructions for agents are
-     `AGENTS.md` and `.claude/`.
-   - Whether these are named at all, and where ((a) roles, or (c)
-     tools), is the maintainer's call.
-   - Proposed (c) tools if named.
+The maintainer accepted the first version's recommendations for these
+on 2026-12-11. They stand as follows:
+
+1. The bundled songs' authors are in (b), shown first in it.
+2. Noteskin authors whose skins the game changed are in (b) for the
+   original work. The changes are in (a), under the maintainer's works.
+3. Font designers are in (c), the designer named on the item.
+4. StepMania, Etterna and danoniplus are in (c) only. The game's format
+   support is not a credit.
+5. The reader the Japanese voice learned from is in (b).
+6. The hand's CC0 references are in (c), the artists named on the item.
+7. Coding assistants are credited (his words of 2026-12-11), in (c)
+   among the tools. Their wording and placement are open (section 9).
 
 ### 4.4 What the sources do not carry, and where it would live
 
 | Missing | Today | Proposed home |
 |---|---|---|
 | An entry's tier | nowhere | derived from its kind in the generator (a table in `xtask/src/credits.rs`); an entry of `THIRD_PARTY.toml` gains a required `kind` (`code`, `data`, `art`, `font`, `model`, `mark`, `library`), since its entries are mixed |
-| Who is in (a), and their roles | nowhere; only the maintainer appears, as a holder | `credits/people.toml`, hand-written: each person an `id`, a shown `name`, `roles` from a fixed list, an optional `link`, an optional `order` |
-| One person, several spellings | holder strings and `#CREDIT` tags as written ("2018 tickle" and "tickle"; "Adobe" and "2014-2021 Adobe (…)") | `people.toml`'s `also = [...]`: the strings that mean them. The credits still show the source's own words on the item, as the licences ask ("in any reasonable manner requested by the Licensor"). The people list uses the shown `name` |
+| Whether an entry is obliged or a courtesy | nowhere | derived from its kind and licence (4.6); a `courtesy = true` entry carries no licence text |
+| Who is in (a), and their roles | nowhere; only the maintainer appears, as a holder | `credits/people.toml`, hand-written: each person an `id`, a shown `name`, `roles` from a fixed list, `works` (ids of the records they made for the game), an optional `link`, an optional `order` |
+| One person, several spellings | holder strings and `#CREDIT` tags as written ("2018 tickle" and "tickle"; "Adobe" and "2014-2021 Adobe (…)") | `people.toml`'s `also = [...]`: the strings that mean them. The credits still show the source's own words on the item, as the licences ask ("in any reasonable manner requested by the Licensor"). The first screen uses the shown `name` |
 | A person's link | only the work's source repository | `people.toml`'s `link`, only where the person gives one |
 | Credit as, or not at all (CC BY 4.0 §3(a)(3)) | nowhere | `people.toml`'s `credit_as`, and `omit = true` for a licensor's request; the generator then leaves the name off every entry |
-| Which build an entry is in | implied (the importer's entries show on the web) | `platforms = ["desktop"]` on an entry; the web's JSON leaves it out |
+| Which build an entry is in | `platforms` on `THIRD_PARTY.toml` entries (built early, stage 0) | the same field on every kind of entry |
 | Structured chart credits | preformatted strings ("dance-single Challenge 11") | the chart's layout, difficulty and meter as fields, worded by the screen in the UI's language |
-| Tools whose output ships | in free-text modification strings | `credits/tools.toml`, or `[[tool]]` tables in `people.toml`: name, what it made, link, licence where relevant |
-| Dosis, the filter responses | `assets/title/PROVENANCE.toml` (unread); a README | read by the generator; a `PROVENANCE.toml` for `assets/announcer-filters/` |
+| Tools whose output ships, and the coding assistants | in free-text modification strings; assistants nowhere | `credits/tools.toml`: each a name, what it made in the game, a link, `courtesy = true`, and for an assistant `assistant = true` |
+| Whether a work was made with a model | `made_with` on the announcers; nowhere else | a `made_with` on any record whose content a model produced, read by 4.7's check |
 | A picture for an item | songs: `banner` in `PROVENANCE.toml`; skins: none, but the game draws stills of any skin | no new data |
 
 The generator's checks:
 
 - every entry resolves to a tier;
 - every `THIRD_PARTY.toml` entry has a known `kind`;
-- unknown keys are refused everywhere, including song
-  `PROVENANCE.toml`'s top level;
+- an obliged entry carries what its licence asks (a notice, a licence
+  link, a source where MPL or LGPL asks one);
+- a courtesy entry carries no licence text;
+- unknown keys are refused everywhere (song `PROVENANCE.toml`'s top
+  level since stage 0);
 - every `also` string in `people.toml` is found in some record, so the
   file cannot go stale;
 - every tier (a) person has at least one role from the list;
+- every id in `works` names a record;
 - `platforms` holds only `web` and `desktop`.
 
 What stays generated: everything else, as today, from the same records.
-`people.toml` holds no third party's credit text.
+`people.toml` and `tools.toml` hold no third party's credit text.
 
-### 4.5 For the maintainer to fill
+### 4.5 Tier (a)
 
-The people directly involved are the maintainer's to name. Nothing
-below is filled in.
+Today the repository's records name one person as the maker. That
+person is the copyright holder of the game's code and own assets, as
+`REUSE.toml`'s default annotation writes it: **すごいジャン**. The same
+name is the holder of Infinito, the six skins' changes and the two
+voices, the `author` of the announcer packs, and in
+`assets/hand/NOTICE.txt`. **For the maintainer to confirm**: the name as
+shown, and whether a link goes with it.
 
 ```toml
-# credits/people.toml — tier (a), "Made by". TO BE FILLED BY THE
-# MAINTAINER. Roles from the list below; order as he wants them shown.
+# credits/people.toml — tier (a), "Made by". The maintainer confirms
+# the name and fills the roles; more people join as their work does.
 
-# [[person]]
-# id = ""
-# name = ""          # as shown
-# roles = []         # e.g. ["development"]
-# link = ""          # optional
+[[person]]
+id = "sugoijan"
+name = "すごいジャン"   # as REUSE.toml writes the holder: TO CONFIRM
+roles = []             # TO FILL, from the list below
+# link = ""            # optional
 ```
 
 The roles the repository's own records suggest, as a starting list:
 
 - **development** (the code: `REUSE.toml`'s holder);
-- **design and art** (the theme, the title, the icon, Infinito (the noteskin), the
+- **design and art** (the theme, the title, the icon, Infinito, the
   keycaps and controllers: their records and tools);
+- **charts** (none of the bundled charts is his today; he will author
+  the stepcharts of songs made for the game);
 - **announcers** (the two voices: their `author`);
 - **the dancing hand** (its rig and calibration: `assets/hand/NOTICE.txt`);
 - **testing** (`AGENTS.md`: the maintainer tests by hand in Firefox and
   Safari);
-- **translation review** (`locales/*/reviewed.toml`: the Japanese
-  reviews recorded so far are all `by = "agent"`, none `human`);
-- **charts** (none of the bundled charts is the game's own today;
-  listed because the editor exists);
-- **hosting**: the services the game and its sources rely on (GitHub
-  for the source and the site, the private server). Proposed for
-  tier (c), not (a).
+- **translation review** (`locales/*/reviewed.toml`: the 3,141 Japanese
+  reviews recorded so far are all `by = "agent"`, none `human`; so the
+  role is not his by the records yet).
+
+The kinds of role his words expect from others: **music** (a song made
+for the game) and **voice** (an announcer pack made for it).
+
+### 4.6 What a licence obliges, and what is courtesy
+
+Section 3's table holds every licence and what its text asks. By kind
+of entry:
+
+| Kind | Obliged or courtesy | What it must carry | Why |
+|---|---|---|---|
+| The game's own code and assets (MIT) | obliged | the copyright line and the MIT text | the licence asks the notice in copies |
+| Rust crates linked into a build | obliged | name, version, licence, notice; MPL crates their source | 3's table |
+| Rust's standard library (`std`, `core`, `alloc` and what they bring in) | obliged; **credited nowhere today** | its licence (MIT OR Apache-2.0) and notice | it is compiled into every binary and the wasm. `cargo tree` does not list it, so the generator never saw it. Its exact contents per target were not checked here (no build in this round) |
+| The video decoder and its components | obliged | LGPL text, source, relinking, components' notices | 3's table |
+| The importer's runtime (desktop) | obliged | its bundle's own notices | `docs/plans/danoni-importer.md` |
+| Copied code and data (`THIRD_PARTY.toml`) | obliged | notices as each licence asks | 3's table |
+| Fonts | obliged | copyright and the OFL text | OFL condition 2 |
+| Songs, noteskins, emoji, flags | obliged (CC BY, BY-SA, Apache); courtesy where CC0, Unlicense or public domain | as 3's table | 3's table |
+| The announcer voices (ours, CC0) | courtesy for the license; their `[[trained_on]]` credit kept as the record writes it | the reader and the corpus's licence | the record credits CC BY 3.0 readings the voice learned from; whether that is an obligation is not decided here, and the credit stays |
+| Twitch's mark | obliged by its owner's guidelines, not a licence | the trademark line, verbatim | 3's table |
+| Tools whose code does not ship (Kokoro-82M, its phonemizers, Blender, SkinCraft, fonttools, uharfbuzz, ttf-parser, rsvg-convert, oxipng, SoundCraft, ffmpeg's encoder for the voices' MP3s) | courtesy | name, what it made, a link; no licence text | their licences cover their own code, which the game does not include. The first version's accepted choice 14 names only those whose output ships |
+| The build's own tools (the compiler, Trunk, wasm-opt, swc) | not named | — | accepted choice 14 |
+| Coding assistants | courtesy, and a disclosure | name, what they helped with (4.7) | no licence reaches the game through them |
+
+### 4.7 What a model made or helped make
+
+Read from the repository's records alone: provenance files, tools'
+folders and READMEs, the history. No store's policy was looked up. This
+section states facts; it decides nothing.
+
+**Shipped, and made by a model:**
+
+- **The announcer voices' sound** (`assets/announcers/Clank/en/` and
+  `ja/`).
+  - Both are synthesized speech, made with Kokoro-82M: `made_with =
+    "Kokoro-82M (hexgrad, Apache-2.0)"`, voices `bm_george` and
+    `jm_kumo`, by `tools/announcer-design/kokoro.py pack` from
+    `pack.toml` and `pack-ja.toml`.
+  - `docs/plans/announcers.md` records Kokoro "as the placeholder".
+    It also records that Kokoro's model card says some of its training
+    audio was closed services' synthetic speech.
+  - The Japanese voice's record credits CC BY 3.0 readings it learned
+    from (`[[trained_on]]`).
+  - **This is the one shipped content a player hears that a model
+    made.**
+  - The ElevenLabs auditions (`tools/announcer-design/announcer.py`)
+    are never committed or bundled (`AGENTS.md`).
+  - The lines' texts are in `pack.toml` and `pack-ja.toml`. Every
+    commit to them on `dev` is the maintainer's; the records do not
+    say who drafted them.
+- **Code and text written with coding assistants.**
+  - `AGENTS.md` is "Orientation for coding agents (and humans)". It
+    sets rules for agents' commits, runs and translations.
+    `.claude/skills/verify/` is the agents' recipe for checking the
+    web build.
+  - Across all branches, 253 commits without merges have the author
+    "Codex", from 2026-10-08. Most touch `tools/danoni-dump` (the URL
+    importer's SDK, which the desktop's importer bundle ships) and
+    `docs/research`; some touch the game's crates.
+  - Commit trailers across all branches name "Codex" (3) and "Claude
+    Opus 5.5" (5) as co-authors.
+  - Branches named `codex/…` made work that is now in the game:
+    - the dancing hand's runtime files (`assets/hand/provenance.json`:
+      `"source_branch": "codex/dancing-hand-preview"`);
+    - its later work (`docs/plans/dancing-hand.md` names
+      `codex/hand-audit-recovery` and `codex/hand-gameplay-update`).
+  - On this branch's own history (`8665a1609`), all 2,016 commits
+    without merges name the maintainer as author. The history does not record, commit by
+    commit or line by line, what an assistant wrote.
+- **The Japanese text.**
+  - `locales/ja/reviewed.toml` records 3,141 reviews, all `by =
+    "agent"`, none `by = "human"`.
+  - `locales/README.md` says a translation an agent writes is a draft
+    until reviewed, and that `human` is the maintainer's mark.
+  - So the records show agents reviewed all of it. They do not record
+    per message who drafted it.
+
+**Shipped, and made without a generative model, by the records:**
+
+| What ships | What made it (the record) |
+|---|---|
+| The icon (`assets/icon/`) | a vector arrow (`arrow.svg`) over a "frozen 512 px holographic color field" (`color.png`) taken once from the game's own WGSL material; composed by `crates/icon` (`assets/icon/README.md`) |
+| The title and wordmark (`assets/title/dosis.png`) | Dosis shaped to outlines with fonttools and uharfbuzz by `tools/title-design/generate.py`, rasterized by `rasterize.cjs` (`assets/title/PROVENANCE.toml`) |
+| The keycaps (`assets/ui/keycaps*.svg`, `keycaps.png`) | Blender scenes made by `tools/keycap-design/generate.py` (`bpy`) and vector scripts beside it ("Original OEM-inspired UI artwork", its README) |
+| The controller art (`controllers.png`, `controller.svg`) | Blender 5.2.2 through `tools/controller-design/generate.py` and Pillow; the home's body drawn by `body.py` ("Generated by tools/controller-design/body.py", in the file) |
+| The menu rain (`menu-rain.svg`) | Infinito's outer contours at eight line weights (the file's own comment) |
+| The play HUD's atlas (`play-hud.r8`) | `tools/play-hud-design/generate.py` from the bundled fonts and the title (Pillow, SciPy) |
+| Other UI images (cursors, icons, volume, the cloud) | SVG drawings; `cloud-upload.svg` states its circles and path in a comment |
+| Infinito, the noteskin | "Original SVG artwork, WGSL materials, Lua and metrics authored with SkinCraft and an experimental playground" (its `PROVENANCE.toml`) |
+| Peters-DDR's center and derived parts | constructed in SkinCraft/PhotoCraft from the original pixels (`tools/noteskin-peters/design/`) |
+| Delta's center | `tools/noteskin-centers/generate.py`, from the skin's own art |
+| The dancing hand (`hand.glb`, `model.json`) | derived from Dan Ulrich's CC0 Blender mesh; "modeling, rigging, skin weights and corrective morphs, the calibration … and the code are by すごいジャン" (`assets/hand/NOTICE.txt`); copied from the `codex/dancing-hand-preview` branch |
+| Generated backgrounds | the game's own shaders over the music's analysis. "Generated" in the game's sense means drawn by code, not by a model |
+| The Stadium filter responses (`assets/announcer-filters/`) | captured from SoundCraft 0.20.1 (its `PROVENANCE.toml`, stage 0) |
+| The bundled songs, their charts and pictures; noteskins by others; Noto's emoji and fonts | third-party works. Their records give holders and licences and say nothing of how they were made |
+
+What the records leave open, for the maintainer's question:
+
+- Several of the pictures above are drawn by programs: Blender scripts,
+  Python generators and the game's shaders.
+- The history does not say whether a coding assistant wrote parts of
+  those programs. Some were made on branches or in rounds where
+  assistants worked.
+- No record names an image, texture, 3D, music or chart generation
+  model anywhere.
+
+**Wording proposed for the credit** (English; a sketch, its final words
+and its Japanese with the messages). It claims only what the records
+show:
+
+> **Coding assistants** — Claude · Codex
+> Parts of the game's code and text were written with these coding
+> assistants, and its Japanese text was reviewed with them.
+
+> **Speech synthesis** — Kokoro-82M
+> The announcers' voices are synthesized speech made with this model.
+
+And, if the maintainer wants the negative statement, only about the
+game's own work:
+
+> The game's own pictures and 3D models were made in editors, from
+> fonts, or by programs written for the game, not by an
+> image-generating model.
+
+These lines say nothing about the third-party works, whose records do
+not say how they were made. They do not deny that assistants helped
+write the programs that draw pictures. "Claude" and "Codex" are the
+names the records use; whether the credit adds their makers' names is
+the maintainer's.
 
 ## 5. The screen
 
-### 5.1 Three shapes
+### 5.1 What the steer rules out
 
-**Shape 1: one page, folded by tier.**
+The first version's three shapes, against the reading's rules:
 
-Today's page regrouped:
+- **Shape 1, one page folded by tier.**
+  - An open fold pushes the rest down.
+  - Two open items make a wall again.
+  - Ruled out by rules 2 and 3: a level shows its own level only.
+- **Shape 2, an index with every item on it** (the first version's
+  recommendation).
+  - Its first page listed every song, skin and library group:
+    about 40 rows, about three screens at 1280×720.
+  - That is the "super complete index" his words reject.
+  - Ruled out as it was; both variants below keep its item pages.
+- **Shape 3, a roll.**
+  - A presentation, not a way down.
+  - Not now (the first version's choice 10, accepted).
 
-- a heading for each tier;
-- each item one fold, its line "name — who · licence";
-- unfolded, today's blocks for that item.
+What both variants keep from shape 2: an item's own page, Back landing
+on the row it came from, and an item reachable by its id (a song's, for
+item 5 later).
 
-```
-CREDITS                                    (sketch, not the look)
-  Made by
-    ▸ (the maintainer's names and roles)
-  With the work of
-    ▸ Beatucada — Kurio Prokos · music, charts, art
-    ▸ Into My Dream — Lagoona (Andreas Viklund) · …
-    ▸ Delta — shakesoda · noteskin
-    …
-  Built with
-    ▸ Fonts: Iosevka, Noto Sans CJK JP, Dosis
-    ▸ Rust libraries (172)
-    …
-  ▸ Privacy   ▸ Terms of use
-```
+### 5.2 What both variants share
 
-- First seen at 1280×720: the tiers and most of (b); the page an
-  estimated 1,200 px tall, folds closed.
-- Phone: the same, one column, about two screens.
-- Gains: the smallest change; nothing new to build (page blocks and
-  folds); keyboard, pad and touch as today.
-- Costs:
-  - an item's detail opens inside the list and pushes the rest down;
-  - two open items make it long again;
-  - no place for pictures;
-  - nothing can link to one item (a song's credits from song select,
-    item 5's "now playing").
+**Levels.**
 
-**Shape 2: a short index, each item its own page (recommended).**
+- **The first screen** holds the three tiers and the game's own row:
+  source and licence, privacy, terms.
+- **A list** holds the items of one kind: the songs, the noteskins, the
+  fonts, the Rust libraries, the tools.
+- **An item's page** holds the item: who, what, its licence by name,
+  source, what was changed. The page holds what today's page held for
+  that entry; Advanced adds the technical lines.
+- **A licence text or notice** is the deepest level. A licence the
+  records give by its address (the Creative Commons licences, Apache)
+  opens that address, as the licences ask a link. A notice the records
+  carry (MIT with its holders, StepMania, the OFL, a crate's) shows in
+  the game.
 
-- The first page lists the three tiers and a last group, "This game"
-  (its source and licence, Privacy, Terms of use).
-- Each item is one row (the page's `Entry` block: a line, a muted
-  line under it): its name, who made it, and its licence's name.
-- Pressing a row opens the item's own page, with today's full detail
-  for it.
-- Back returns to the same row.
+**One gesture.**
 
-```
-≡  DITO DITO INFINITO | CREDITS             (sketch, not the look)
+- Enter, Space, a pad's South or a tap opens the thing under it.
+- Back (Escape, Backspace, a pad's East, the header's Back) goes up one
+  level, focused on the thing it came from.
+- Arrows (and W A S D, the number pad) move by place, as on Settings'
+  cards.
+- No shoulders, no More, and no keys of the credits' own: nothing to
+  learn.
+- A link (an address) opens outside the game, as today: on the web in a
+  new tab from the press, on desktop in the system browser.
+- "Go to the song" (accepted choice 12) is a button on a bundled song's
+  page. It leaves the credits for song select and is no link between
+  tiers.
 
-  MADE BY
-    (names and roles: the maintainer's list)                      ›
-  WITH THE WORK OF
-    Beatucada                                                      ›
-      Kurio Prokos, Timo Kitsune and others · CC BY-SA 4.0, CC BY 4.0
-    Into My Dream                                                  ›
-      Lagoona (Andreas Viklund), -YOSEFU- and others · CC BY 4.0
-    …
-    Delta (noteskin) · shakesoda · CC BY 3.0                       ›
-    ガキンさん's voice learned from · TV Nishinippon · CC BY 3.0   ›
-  BUILT WITH
-    Fonts · Iosevka, Noto Sans CJK JP, Dosis · OFL                 ›
-    Video decoder · FFmpeg 9.0.2 · LGPL 2.1 or later               ›
-    Code from other projects · StepMania, danoniplus, MinaCalc     ›
-    Emoji · Noto Emoji and flags                                   ›
-    Rust libraries · 172                                           ›
-    Twitch's logo · a trademark                                    ›
-  THIS GAME
-    Source · MIT      Privacy      Terms of use
-```
+**Words.**
 
-- An item's page (a song) shows, in order:
-  - its banner, in stage 3;
-  - the title and artist;
-  - a line for each part: what, who, its licence linked;
-  - the chart authors by chart, in song select's words;
-  - its source;
-  - what was changed and left out.
-  - At Advanced also its commit, folder and date retrieved.
-  - "Go to the song" is a choice (9, item 12).
-- First seen at 1280×720: (a), and (b) from the top. The index an
-  estimated 1,700 px tall: about three screens (to be measured in
-  stage 2).
-- Phone: one column, about five screens.
-- Gains:
-  - the first page is the "simple first" the request names;
-  - opening an item is the detail;
-  - an item's page can be opened from elsewhere, from song select's
-    song or from item 5's "now playing" later, without designing that
-    now;
-  - the page blocks exist, so it needs no new widget;
-  - pictures can come later on the item's page and the index.
-- Costs:
-  - a screen more to keep (the index and the item pages are both
-    `PageDoc`s);
-  - Back from an item must return to its row (the page keeps its focus
-    as Settings' sections do).
+- No sentence explains a tier. A tier is its heading alone.
+- Each row's own words are its names. A small quiet word says what kind
+  of thing it is ("songs", "fonts").
+- Names, titles, licences' names, notices and the records' strings are
+  data (`UiText::data`).
+- Headings, kind words and labels are messages in `pages.ftl`, in
+  English and Japanese.
 
-**Shape 3: a roll.**
+**Basic and Advanced** (accepted choice 9).
 
-- The names scroll up, tier by tier, as a film's end credits do.
-- Any press stops it.
-- "Details" opens shape 2's index behind it.
-- Reduced motion shows the roll as still pages.
-- First seen: the first names moving on the theme's ground.
-- Phone: the same, narrower.
-- Gains: it reads as an ending; it suits a menu with music (item 5).
-- Costs:
-  - it is a presentation over shape 2, not instead of it: the
-    obligations still need the index and the item pages;
-  - silent, it is slow to read;
-  - with music, it is item 5's design;
-  - it moves, which reduced motion must stop.
+- The same levels, rows and items at both levels; every obligation at
+  both.
+- Advanced adds the technical lines to an item's page: commits, folders,
+  dates retrieved, files left out, SPDX expressions, the decoder's
+  configure flags, `THIRD_PARTY.toml`'s file lists.
+- The first screen and the lists do not differ.
 
-### 5.2 Shape 2 in detail
+**Privacy and Terms** (accepted choice 7).
 
-**The first page.**
-
-- The header as every screen's: Back, the wordmark, "CREDITS".
-- One line about the game's licence, then the tiers.
-- (a) "Made by" lists the names from `people.toml` with their roles,
-  each row opening the person's page: their works in the game and
-  their link.
-- (b) "With the work of":
-  - each song (its title, its people, its licences);
-  - each noteskin by others;
-  - the voice's readings.
-- (c) "Built with":
-  - the fonts (one item for all three families);
-  - the video decoder;
-  - the code from other projects (one item, its page listing each);
-  - the emoji;
-  - the Rust libraries (one item, its count);
-  - on desktop, the song importer's runtime;
-  - the tools whose output ships, if named (9, item 14);
-  - Twitch's mark.
-- "This game": the source with its licence's name (MIT), Privacy,
-  Terms of use. Each of the last two opens a page with today's fold's
-  text.
-
-**An item's page** holds today's blocks for that entry, with:
-
-- a song's chart lines worded as song select words them;
-- every licence's name linked to the licence itself (section 2, 2's
-  guidelines link kept beside it);
-- the notice shown under "Notice", folded where it is long;
-- for fonts, the OFL text;
-- for the Rust libraries:
-  - the list, a row per crate with its version, licence, the licence
-    used under where it offers a choice, and its source;
-  - a row opens its notice;
-  - the notices also listed once each, as today;
-  - a search field over the list in stage 4;
-- for the video decoder: its paragraph for the shell it is on, with
-  that shell's flags;
-- for Twitch's mark: its text, verbatim.
-
-**Keyboard, pad and touch**, following `AGENTS.md`'s menu conventions:
-
-- arrows (and W A S D, the number pad) move between rows;
-- Enter, Space or a pad's South opens a row;
-- Escape, Backspace or East goes back, to the row it came from;
-- shoulders jump between the tiers (sections), as they change Settings'
-  sections;
-- West opens More where an item has more than one action (its page's
-  links, "Go to the song");
-- a tap opens a row; the page scrolls by drag;
-- links open as today: the web in a new tab from the press, desktop in
-  the system browser.
-
-**Search.**
-
-- None on the first page: about forty rows.
-- On the libraries' page, a filter field (the page's `Field` block)
-  over 172 or 367 crates, in stage 4.
-
-**Privacy and Terms.**
-
-- They stay reachable from Credits, as the last group's rows. This is
-  one place in the game for all of its legal text, readable offline on
-  desktop.
-- The rows of Settings and the multiplayer home keep opening the site's
-  pages.
-- Moving them out of Credits is a choice (9, item 7).
+- On the first screen, in the game's own row with the source and
+  licence, at the bottom.
+- Each opens its page: the same text as the site's, in the UI's
+  language.
 
 **Reduced motion.**
 
-- Rows and pages come in as every page does, settling at once under
-  reduced motion.
-- Nothing on the index moves.
-- A roll, if built, is pages.
+- Levels come in as every page does, settling at once under reduced
+  motion.
+- Nothing on the first screen moves.
 
-**Basic and Advanced** (`docs/plans/ui-levels.md`; `locales/README.md`,
-"Two wordings").
+**Pictures** (accepted choice 16; stage 3).
 
-- The same items at both levels: the credits are not settings, and an
-  obligation is never Advanced-only.
-- Basic shows on an item's page:
-  - who made it;
-  - the title;
-  - the licence's name, with its link;
-  - the source link;
-  - what was changed, as the record says it;
-  - the notice.
-- Advanced adds the technical lines:
-  - commits, folders and dates retrieved;
-  - the files left out;
-  - SPDX expressions beside licence names ("MIT OR Apache-2.0, used
-    under MIT");
-  - the decoder's configure flags;
-  - the `THIRD_PARTY.toml` file lists.
-- Words:
-  - names, titles, licences' names, notices, and the records'
-    modification and exclusion strings are data (`UiText::data`), as
-    today;
-  - the tiers' names, the labels and the sentences are messages in
-    `pages.ftl`, in English and Japanese, with `.advanced` wordings only
-    where Basic's plain words differ ("what was changed" against
-    "modifications");
-  - the tiers' names above ("Made by", "With the work of", "Built
-    with", "This game") are sketches; their words, and Japanese's, are
-    decided with the messages.
+- None on the first screen, which stays names.
+- A song's banner on its row in the songs' list and on its page.
+- A noteskin's still on its row and page, where the stills service runs
+  (not on a phone's browser outside Settings, `chooser_stills::small`).
 
-**Pictures (stage 3, a choice).**
+**Long lists.**
 
-- A song's banner on its row and page: already served, the same files
-  song select draws.
-- A noteskin's still: its receptors and a few notes, drawn by the stills
-  service Settings uses (`ddi_shell::stills`).
-- On a phone's browser the stills service runs only while Settings
-  shows (`chooser_stills::small`). There the skins keep their words.
-- The voices' items stay words: the credits stay silent.
-- Twitch's mark is never drawn on the credits.
+- The Rust libraries' list is the one long list: 172 crates on the web,
+  367 on desktop, and Rust's standard library first.
+- It is two levels down. No filter field at first; a filter is a later
+  option if the list proves hard to use (section 9).
 
-**Item 5 later.**
+**Courtesy entries** (4.6).
 
-- Item 5 is music on the main menu.
-- The song's credit entry, keyed by its library id (`SongCredit::id`),
-  gives a "now playing" line ("Title — Artist · licence") and a page
-  to open.
-- That is all this design provides for it.
+- They show a name, what it made and a link, and open no licence
+  level.
 
-### 5.3 What it costs on the web
+### 5.3 Variant A: names on one screen (recommended)
 
-- **The wasm**: a few dozen new messages in two languages and one more
-  page; no new crate, no new widget.
-- **The first fetch**: as today, `credits/credits.json` when Credits
-  opens (40.7 KB gzip, 256 KB raw), never at boot.
-  - The new fields (tiers, kinds, people, structured charts, platforms)
-    add an estimated few kilobytes.
-  - The Rust notices are 139 KB of it raw (24 KB gzip for the whole
-    Rust part).
-  - Splitting them into a second file fetched only when the libraries'
-    page opens would save about 24 KB gzip on the first fetch. That is
-    small; it is a choice (9, item 13).
-- **Pictures**: four banners already cached by song select; one still
-  per skin row, drawn by the stills service under its existing budget,
-  on desktop and wide screens only.
-- **The OFL text** served beside `fonts/`: 4 KB (section 2, 1).
+The first screen is the three tiers, each with a few rows. A row is a
+line of names with a quiet word for its kind. A row opens its list, or
+its item where the kind has one item.
+
+At 1280×720 the tiers sit in two columns (the page's `Columns` block):
+(a) and (b) on the left, (c) on the right, the game's row under both.
+
+```
+≡  DITO DITO INFINITO | CREDITS                         (sketch, not the look)
+
+  MADE BY                                  BUILT WITH
+    すごいジャン                          ›    Iosevka · Noto Sans CJK JP · Dosis   ›
+                                                fonts
+  WITH THE WORK OF                             FFmpeg                               ›
+    Kurio Prokos · Lagoona · Sevish ·     ›      video
+    Jack5 · Timo Kitsune · and 14 more         StepMania · danoniplus · Etterna     ›
+      songs                                      code
+    Peter Lawrence · shakesoda ·          ›    Noto Emoji                           ›
+    hanubeki · Aozora Tori · tickle              emoji
+      noteskins                                Rust and 172 libraries               ›
+    TV Nishinippon                        ›      libraries
+      a voice's readings                       Kokoro-82M · Blender · SkinCraft …   ›
+                                                 tools
+                                               Claude · Codex                       ›
+                                                 coding assistants
+                                               Twitch                               ›
+                                                 a trademark
+
+  Dito Dito Infinito · MIT                  Privacy                 Terms of use
+```
+
+- **Things on the first screen**: 15. That is 1 in (a), 3 in (b), 8 in
+  (c), and 3 in the game's row. Desktop adds a 16th, the song
+  importer's runtime ("Ruffle · Noto Sans").
+- **Height**, estimated with the page's sizes (a heading about 34 px, a
+  row of a line and its kind word about 46 px):
+  - left column about 250 px, right about 400 px;
+  - with the game's row, about 460 px of the 580 between header and
+    footer;
+  - no scrolling.
+
+On a phone held upright (390×844), one column:
+
+```
+≡ CREDITS                     (sketch)
+
+ MADE BY
+   すごいジャン              ›
+ WITH THE WORK OF
+   Kurio Prokos · Lagoona ·  ›
+   Sevish · and 16 more
+     songs
+   Peter Lawrence ·          ›
+   shakesoda · and 3 more
+     noteskins
+   TV Nishinippon            ›
+     a voice's readings
+ BUILT WITH
+   Iosevka · Noto · Dosis    ›
+     fonts
+   FFmpeg  video             ›
+   StepMania · danoniplus ·  ›
+   Etterna  code
+   Noto Emoji  emoji         ›
+   Rust and 172 libraries    ›
+   Kokoro-82M · Blender …    ›
+     tools
+   Claude · Codex            ›
+     coding assistants
+   Twitch  a trademark       ›
+
+ Dito Dito Infinito · MIT
+ Privacy     Terms of use
+```
+
+- About 760 px of about 700 visible: a little scrolling, about a tenth
+  of the screen. Rows whose names fit put the kind word on the same
+  line.
+
+The way down from a row:
+
+| Row | Level 1 | Level 2 | Level 3 |
+|---|---|---|---|
+| すごいジャン | the person's page: roles, works made for the game (Infinito, the voices, the skins' changes, the hand), each with its licence | a work's licence (MIT notice; CC0) | — |
+| songs | the four songs, each with its banner and people | a song's page: music, charts, graphics, each who and its licence; the chart authors by chart; source; changes | the licence's address, and the page where the part's licence is declared |
+| noteskins | the nine skins, each with its still and author | a skin's page: its parts, who, licence, changes | its `LICENSE` text or the licence's address |
+| a voice's readings | the item: the reader, the corpus, CC BY 3.0, which voice learned from it | the licence's address | — |
+| fonts | the three families, each its files and copyright lines, and the OFL | the OFL text | — |
+| video | FFmpeg's page for this shell: its components, source, relinking | each licence text (LGPL, zlib, …) | — |
+| code | the projects' entries (StepMania's three, danoniplus, Etterna, the Noto glyph, the hand's assets) | an entry's page | its notice |
+| emoji | Noto Emoji and its flags (four entries) | an entry's page | its licence or notice |
+| libraries | Rust's standard library, then the crates | a crate's page: version, licence, source | its notice |
+| tools | each tool: name, what it made in the game, link (courtesy) | the tool's link | — |
+| coding assistants | the item: the disclosure's words (4.7), the names (courtesy) | — | — |
+| Twitch | its page: the trademark line, verbatim | — | — |
+| Dito Dito Infinito · MIT | the game's source, its MIT notice and holder | — | — |
+| Privacy, Terms of use | the text | — | — |
+
+### 5.4 Variant B: three cards
+
+The first screen is three cards and the game's row. Each card is a
+tier: its heading and a few names in the order of its contents, the
+most a card fits, then "and N more". A card opens its tier's page.
+That page is Variant A's rows for that tier, and the way down from
+there is Variant A's.
+
+At 1280×720, the three cards side by side:
+
+```
+≡  DITO DITO INFINITO | CREDITS                         (sketch, not the look)
+
+  ┌──────────────────┐   ┌──────────────────────┐   ┌──────────────────────┐
+  │ MADE BY          │   │ WITH THE WORK OF     │   │ BUILT WITH           │
+  │                  │   │                      │   │                      │
+  │ すごいジャン      │   │ Kurio Prokos         │   │ Iosevka · Noto · Dosis│
+  │                  │   │ Lagoona              │   │ FFmpeg               │
+  │                  │   │ Sevish               │   │ StepMania · Etterna  │
+  │                  │   │ Jack5                │   │ Rust and 172 libraries│
+  │                  │   │ Peter Lawrence       │   │ Claude · Codex       │
+  │                  │   │ and 20 more          │   │ and 3 more           │
+  └──────────────────┘   └──────────────────────┘   └──────────────────────┘
+
+  Dito Dito Infinito · MIT                  Privacy                 Terms of use
+```
+
+On a phone held upright, the cards stacked, each shorter:
+
+```
+≡ CREDITS                     (sketch)
+
+ ┌──────────────────────────┐
+ │ MADE BY                  │
+ │ すごいジャン              │
+ └──────────────────────────┘
+ ┌──────────────────────────┐
+ │ WITH THE WORK OF         │
+ │ Kurio Prokos · Lagoona · │
+ │ Sevish · and 22 more     │
+ └──────────────────────────┘
+ ┌──────────────────────────┐
+ │ BUILT WITH               │
+ │ Iosevka · FFmpeg ·       │
+ │ Claude · Codex ·         │
+ │ and 5 more               │
+ └──────────────────────────┘
+
+ Dito Dito Infinito · MIT
+ Privacy     Terms of use
+```
+
+- **Things on the first screen**: 6 (three cards, three in the game's
+  row), on both shells.
+- **Height**: about 350 px at 1280×720, and about 510 of about 700 on a
+  phone. No scrolling on either.
+- **A tier's page**: (a) the people; (b) songs, noteskins, a voice's
+  readings; (c) Variant A's eight or nine rows. Each page fits a screen
+  at 1280×720.
+- **Made by with one person**: the card could open the person's page
+  at once while (a) has one person. That would break "one gesture,
+  one level", so the proposal keeps the list of one.
+
+### 5.5 Presses to a licence text
+
+From the first screen's focus, counting presses that open, not arrow
+moves:
+
+| Kind | Variant A | Variant B |
+|---|---|---|
+| The game's own MIT notice | 1 | 1 |
+| Privacy, Terms of use | 1 | 1 |
+| Twitch's trademark line | 1 | 2 |
+| The maker's works' licences | 2 | 3 |
+| Fonts: the OFL text | 2 | 3 |
+| The video decoder's licences | 2 | 3 |
+| A voice's readings: CC BY 3.0 | 2 | 3 |
+| A song's part's licence | 3 | 4 |
+| A noteskin's licence or `LICENSE` text | 3 | 4 |
+| Copied code's notice | 3 | 4 |
+| An emoji entry's licence | 3 | 4 |
+| A Rust crate's notice | 3 | 4 |
+| Tools and assistants | none: courtesy | none: courtesy |
+
+Every licence text today's page shows has a place on this table.
+Nothing is lost; each moved down.
+
+### 5.6 Recommendation
+
+**Variant A.**
+
+- It reads as credits from the first look: names, most of the game's
+  people visible without a press.
+- All three tiers sit on one screen, so moving between them is moving
+  the focus. That is "navigation between tiers should be easy" with
+  nothing to learn.
+- It is one press shallower everywhere.
+
+Variant B's first screen is cleaner, with six things, and no scrolling
+on a phone. It costs a press on every path, and a tier's names are cut
+to a handful before the player opens it.
+
+If the maintainer finds 15 rows too many, B is the step down. A
+middle way, A with (c) folded into one "Built with" row, is B for one
+tier only, and was not drawn.
+
+### 5.7 What it costs on the web
+
+- **The wasm**: a few dozen new messages in two languages and the pages
+  of the levels; no new crate, no new widget (`Entry`, `Columns`,
+  headings and buttons exist).
+- **The fetch**: as today, `credits/credits.json` when Credits opens
+  (40.7 KB gzip, 256 KB raw), never at boot.
+  - The new fields add an estimated few kilobytes.
+  - Splitting off the Rust notices (139 KB raw, 24 KB gzip for the
+    whole Rust part) stays a later option: one file for now, the
+    accepted choice 13.
+- **Pictures**: the four banners song select already caches; one still
+  per skin on its list, under the stills service's budget, desktop and
+  wide screens.
 - **Desktop**: reads `credits-desktop.json` (432 KB) from disk on
   opening, as today.
 
 ## 6. What stays as it is
 
 - `credits/CREDITS.md` and `credits/THIRD_PARTY_RUST.md`: generated,
-  committed, checked fresh in CI (`gen-credits --check`), their
-  structure unchanged unless the maintainer wants them regrouped by tier
-  (9, item 15).
+  committed, checked fresh in CI (`gen-credits --check`), by kind of
+  record as today (accepted choice 15).
 - The records: `PROVENANCE.toml` beside every bundled song, skin,
   voice, the fonts and the emoji; `credits/THIRD_PARTY.toml` for code
   and data; `REUSE.toml` and `reuse lint`.
@@ -825,12 +1111,13 @@ CREDITS                                    (sketch, not the look)
 ## 7. What it does not do
 
 - Name anyone the maintainer has not named for tier (a).
+- Decide whether any store's disclosure applies, or read any store's
+  policy. 4.7 states the records.
 - Fetch avatars or pictures of people, or anything from the network.
-- Change any licence, record or third-party credit text. (Section 2's
-  fixes add links and records; they remove no attribution.)
+- Change any licence, record or third-party credit text.
 - Translate names, titles, licences, notices or the records'
   modification strings.
-- Design item 5 (music on the main menu) or an ending roll.
+- Design item 5 (music on the main menu) or a roll.
 - Credit imported songs, skins or announcers the player brings. Their
   credits are theirs, shown where song select shows a song's credit
   today.
@@ -839,12 +1126,11 @@ CREDITS                                    (sketch, not the look)
 
 | Stage | What | Tests | Size |
 |---|---|---|---|
-| 0 | Fix section 2. Serve the OFL text beside `fonts/` and show it from the fonts' entries; recut nothing now, but note `--name-IDs="*"` for the next cut. Each chart part links its licence too. A source line for the MPL crates. The hand's record (its commit field, a link per licence). Desktop's decoder text and flags. Dosis read from `assets/title/PROVENANCE.toml`. A `PROVENANCE.toml` for `assets/announcer-filters/`. Song records refuse unknown top-level keys. The Rust paragraph's wording. `docs/PLAN.md`'s two sentences about REUSE.toml and song select's footer. | xtask unit tests; `generated_credits_parse`; CI's freshness check (`CREDITS.md` changes); the `qps-ploc` walk unchanged | small |
-| 1 | The data and the generator, no visible change. `kind` on `THIRD_PARTY.toml` entries; the tier table; `credits/people.toml` with the empty list of 4.5; `also`, `credit_as`, `omit`; `platforms`; structured chart credits; tools (if chosen); the checks of 4.4. New JSON fields with serde defaults, so the old screen reads the new file. | xtask unit tests for every check (an entry with no tier, an unknown key, an `also` that matches nothing, an unknown role); the JSON parses in `ddi_ui`'s test; `CREDITS.md` unchanged | small to medium |
-| 2 | Shape 2's index and item pages, in words. The messages in English and Japanese. Privacy and Terms as the last group's pages. | the `qps-ploc` walk in `crates/ui/src/screens/l10n_tests.rs` joins the index, an item page of each kind and the libraries' page; the screens' harness (keys, a pad, taps, Back to the row); desktop offscreen pictures of the index and a song's page at 1280×720 and upright; the web by the verify skill at `#/credits`, read from `__DDI_DEBUG.ui.theme` | medium |
-| 3 (a choice) | Pictures: banners on songs' rows and pages, stills on noteskins' where the stills service runs; "Go to the song" if chosen. | offscreen pictures; the stills' ownership tests (a still given up when the page goes) | small to medium |
-| 4 | The libraries' page: its filter field; each crate's row opening its notice; the notices split into a second file if chosen; desktop's importer item with Open folder on its notices. | the harness on the filter; a web fetch count in the verify skill | small |
-| Later, if wanted | A roll over the index; `CREDITS.md` regrouped by tier. | | |
+| 0 (built) | Fix section 2. Serve the OFL text beside `fonts/` and show it from the fonts' entries; recut nothing now, but note `--name-IDs="*"` for the next cut. Each chart part links its licence too. A source line for the MPL crates. The hand's record (its commit field, a link per licence). Desktop's decoder text and flags. Dosis read from `assets/title/PROVENANCE.toml`. A `PROVENANCE.toml` for `assets/announcer-filters/`. Song records refuse unknown top-level keys. The Rust paragraph's wording. `docs/PLAN.md`'s two sentences about REUSE.toml and song select's footer. | xtask unit tests; `generated_credits_parse`; CI's freshness check (`CREDITS.md` changes); the `qps-ploc` walk unchanged | small |
+| 1 | The data and the generator, no visible change. Rust's standard library credited (its licence and notice, per target as the toolchain ships it). `kind` on `THIRD_PARTY.toml` entries; the tier table; obliged and courtesy (4.6); `credits/people.toml` with 4.5's entry, its name and roles as the maintainer confirms; `works`, `also`, `credit_as`, `omit`; `platforms` on every kind; structured chart credits; `credits/tools.toml` with the tools and the assistants; `made_with` where 4.7 finds it. New JSON fields with serde defaults, so the old screen reads the new file. | xtask unit tests for every check of 4.4 (an entry with no tier, an unknown key, an `also` that matches nothing, an unknown role, a courtesy entry with a licence text, an obliged entry without one); the JSON parses in `ddi_ui`'s test; `CREDITS.md` gains the standard library and the tools | small to medium |
+| 2 | The chosen variant's first screen and its levels, in words. The messages in English and Japanese. Privacy and Terms in the game's row. "Go to the song". | the `qps-ploc` walk in `crates/ui/src/screens/l10n_tests.rs` joins the first screen and one page of each level and kind; the screens' harness (keys, a pad, taps; Back to the row it came from at every level; the press counts of 5.5); desktop offscreen pictures of the first screen at 1280×720 and upright, its height checked against the column; the web by the verify skill at `#/credits`, read from `__DDI_DEBUG.ui.theme` | medium |
+| 3 | Pictures: banners on the songs' list and pages; stills on the noteskins' where the stills service runs. | offscreen pictures; the stills' ownership tests (a still given up when the page goes) | small to medium |
+| Later, if wanted | A filter on the Rust libraries' list; the Rust notices in a file of their own; a roll. | | |
 
 Stage 0 can ship alone, before any decision on the rest.
 
@@ -858,92 +1144,58 @@ early: it keeps the importer's two Noto entries off the web.
 
 ## 9. Choices for the maintainer
 
-Each with a recommendation and its reason.
+### Accepted on 2026-12-11
 
-1. **The screen's shape.**
-   - Recommended: shape 2, an index of tiers with each item its own
-     page.
-   - Why: it is "simple first with the detail on opening an item" with
-     the page blocks the game already has, and an item can be opened
-     from elsewhere later.
-2. **The tiers' names on screen.**
-   - Recommended: "Made by", "With the work of", "Built with", and "This
-     game" for the source, Privacy and Terms; final words with the
-     messages.
-   - Why: they say what each group is without the genre's or the
-     licences' terms.
-3. **Where the judgment calls of 4.3 fall.**
-   - Recommended:
-     - songs' and noteskins' authors in (b), the songs first;
-     - font designers in (c);
-     - StepMania, Etterna and danoniplus in (c) only;
-     - the voice's reader in (b);
-     - the hand's references in (c).
-   - Why: (b) is for people whose own creative work is in the game, (c)
-     for projects and collections.
-4. **Who is in tier (a), with which roles (4.5).**
-   - Recommended: the maintainer fills `people.toml`; until then (a)
-     shows nothing rather than a guess.
-   - Why: only he knows who was involved, and the records name nobody
-     but him.
-5. **Whether coding assistants are named.**
-   - Recommended: if named, in (c) among the tools, by what the
-     repository records.
-   - Why: they are tools that made code, as fonttools made the font
-     cuts.
-6. **Whether the authors of the Rust libraries are named beyond their
-   crates.**
-   - Recommended: no; the crate's name, version, licence and source,
-     with the notices' copyright lines.
-   - Why: 367 crates' author fields are uneven, and the notices already
-     carry the holders the licences ask for.
-7. **Whether the Credits screen keeps Privacy and Terms.**
-   - Recommended: yes, as the last group's two pages.
-   - Why: one place in the game for its legal text, readable offline,
-     while Settings and the multiplayer home keep opening the site's
-     pages.
-8. **The order within a tier.**
-   - Recommended:
-     - (a) as the maintainer orders `people.toml`;
-     - (b) by kind (songs, noteskins, voices), each as song select and
-       Settings list them;
-     - (c) by kind, then by name.
-   - Why: the order a player already knows from the rest of the game.
-9. **What Basic shows against Advanced.**
-   - Recommended: the same items at both; commits, folders, dates, files
-     left out, SPDX expressions and configure flags at Advanced only;
-     every obligation at both.
-   - Why: the credits are not settings, and an obligation must not
-     depend on a switch.
-10. **Whether a credits roll exists at all.**
-    - Recommended: not now; perhaps with item 5's music.
-    - Why: it adds presentation, not information, and needs the index
-      behind it anyway.
-11. **Fixing section 2 first.**
-    - Recommended: yes, as stage 0, before the rest.
-    - Why: they are the gaps in what the licences ask, and they do not
-      wait on the design.
-12. **"Go to the song" on a bundled song's page.**
-    - Recommended: yes, in stage 3.
-    - Why: song select already opens at a song from elsewhere (the play
-      history's `MenuPlace::go_to`), and it joins the credit to the
-      work.
-13. **One credits file, or the notices split off.**
-    - Recommended: one file for now.
-    - Why: 40.7 KB gzip fetched on opening is small; split only if a
-      measure says so.
-14. **Which tools are named.**
-    - Recommended: those whose output ships, from the records (Kokoro-82M
-      and its phonemizers, fonttools, uharfbuzz, ttf-parser,
-      rsvg-convert, oxipng, SkinCraft, Blender, SoundCraft), not every
-      tool of the build.
-    - Why: they made something in the game; the build's tools did not.
-15. **`CREDITS.md` regrouped by tier.**
-    - Recommended: not until the screen is built; then optional.
-    - Why: it is the repository's reference by kind of record, and its
-      freshness check works either way.
-16. **Pictures at all (stage 3).**
-    - Recommended: yes for songs' banners; noteskins' stills where the
-      stills service runs; words elsewhere.
-    - Why: they are already drawn for song select and Settings, and the
-      maintainer has preferred the game's own pictures to words.
+"Your recommendations seem good." The maintainer accepted the first
+version's recommendations of this section, except the screen's shape,
+which he steered (above):
+
+- the tiers' names;
+- the judgment calls (4.3);
+- the people in (a) are his to name;
+- no authors of Rust libraries beyond their crates;
+- Credits keeps Privacy and Terms;
+- the order within a tier;
+- Basic and Advanced the same items, technical lines at Advanced;
+- no roll now;
+- stage 0 first;
+- "Go to the song";
+- one credits file;
+- tools named only where their output ships;
+- `CREDITS.md` kept by kind;
+- pictures for songs and noteskins.
+
+He also decided that coding assistants are credited, as a disclosure
+too.
+
+### Still open
+
+1. **The first screen's variant.**
+   - Recommended: Variant A, names on one screen (5.3).
+   - Why: it reads as credits at once, keeps every tier one move away
+     on one screen, and is one press shallower than Variant B.
+2. **The assistants' credit: its words and its place.**
+   - Recommended: 4.7's two lines (coding assistants; speech
+     synthesis), each its own row in "Built with" on the first screen,
+     the names as the records give them.
+   - Why: a disclosure is plainest where it is seen without a press,
+     and the words claim only what the records show.
+3. **The synthesized announcer voices.**
+   - The two bundled voices are the one shipped content a player hears
+     that a model made (4.7).
+   - Whether that matters for a store's disclosure, and whether the
+     voices stay, change or are said differently, is the maintainer's.
+   - No recommendation: the coordinator is raising it with him, and the
+     design only states the record.
+4. **The negative statement about the game's own pictures.**
+   - Recommended: include it only as 4.7 words it (the game's own
+     pictures and 3D models, made in editors, from fonts or by
+     programs written for the game), and only once the maintainer has
+     checked it against what he knows of the programs' making.
+   - Why: the records support it for the pictures themselves. They do
+     not record who wrote each drawing program.
+5. **Tier (a): the name as shown, its link, and the roles.**
+   - Recommended: "すごいジャン", as `REUSE.toml` writes the holder, with
+     the roles he picks from 4.5's list.
+   - Why: it is the only name the records give the maker, and the
+     roles are his to state.
