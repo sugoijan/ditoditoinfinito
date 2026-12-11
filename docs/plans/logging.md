@@ -485,6 +485,7 @@ URL import (`from=url`):
 |---|---|---|
 | an import finished | info | `from`, `songs`, `passed_over`, `problems`, `skins`, `announcers`, `removed`, `ms` |
 | an import found | warn | `from`, `section` (passed over, with a problem, went wrong), `kind` (a finding's kind in words), `count` |
+| an import found (desktop's library scan, `from=library`) | info | the same |
 | an import found (the report's notes, `section="a detail"`) | debug | the same |
 | an import failed | warn | `from`, `kind` |
 | an import canceled | info | `from` |
@@ -492,6 +493,13 @@ URL import (`from=url`):
 A finding is said by its kind alone (`no music`, `refresh:
 catalog_unreadable`: an importer's code where it is a plain word), one
 record a kind with its count; never a pack's, song's or file's name.
+What a routine scan finds is `info` and what an import the player started
+finds a warning (round QL, `import_records::level`): desktop's library is
+scanned at every start, nobody having asked, and finds the same each time
+(a song without music, a folder not read), while files, a folder or an
+address the player imports are said once, as they asked. The web has no
+routine scan (its imports are all the player's, `from=files|folder`), so
+its console shows no such line at every load, as before.
 
 **What the review of the logging found** (the code review of
 2026-12-10, its findings checked against this tree and fixed):

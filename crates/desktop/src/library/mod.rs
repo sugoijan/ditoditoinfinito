@@ -1229,10 +1229,11 @@ fn scan_all(
 /// its songs, the folders passed over and the songs' problems counted, a
 /// record a kind of what it found; folders not read and packs an earlier
 /// folder holds by their counts. Never a folder's, a file's or a song's
-/// name.
+/// name. A routine scan's findings are `info` (round QL,
+/// `records::level`): the same at every start, nobody asked for them.
 pub(crate) fn said(songs: &[LibSong], report: &Report) {
     use ddi_ui::import_records as records;
-    const FROM: &str = "library";
+    const FROM: &str = records::ROUTINE;
     let problems = songs.iter().map(|s| s.warnings.len()).sum();
     records::finished(&records::Finished {
         from: FROM,
@@ -1244,7 +1245,7 @@ pub(crate) fn said(songs: &[LibSong], report: &Report) {
     });
     records::kinds(FROM, "passed over", report.failed.iter().map(|(_, f)| f));
     if !report.duplicates.is_empty() {
-        ddi_log::warn!(
+        ddi_log::info!(
             target: "ddi::import",
             from = FROM,
             section = "passed over",
@@ -1254,7 +1255,7 @@ pub(crate) fn said(songs: &[LibSong], report: &Report) {
         );
     }
     if !report.missing.is_empty() {
-        ddi_log::warn!(
+        ddi_log::info!(
             target: "ddi::import",
             from = FROM,
             section = "passed over",

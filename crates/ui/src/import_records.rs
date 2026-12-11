@@ -62,8 +62,7 @@ pub fn finished(f: &Finished) {
 
 /// What an import found in `section` (`passed over`, `with a problem`,
 /// `a detail`): a record a kind with its count, in the order the kinds
-/// were first met; a warning but for details, which pack authors alone
-/// want (debug).
+/// were first met, at [`level`]'s level.
 pub fn kinds<'a, T: Debug + 'a>(
     from: &'static str,
     section: &'static str,
@@ -82,16 +81,40 @@ pub fn counted(from: &'static str, section: &'static str, kinds: impl IntoIterat
         }
     }
     for (kind, count) in counted {
-        if section == DETAIL {
-            ddi_log::debug!(target: "ddi::import", from, section, kind, count, "an import found");
-        } else {
-            ddi_log::warn!(target: "ddi::import", from, section, kind, count, "an import found");
+        match level(from, section) {
+            ddi_log::Level::Debug => {
+                ddi_log::debug!(target: "ddi::import", from, section, kind, count, "an import found")
+            }
+            ddi_log::Level::Info => {
+                ddi_log::info!(target: "ddi::import", from, section, kind, count, "an import found")
+            }
+            _ => ddi_log::warn!(target: "ddi::import", from, section, kind, count, "an import found"),
         }
     }
 }
 
 /// [`kinds`]' section of the details.
 pub const DETAIL: &str = "a detail";
+
+/// Where a routine import's files come from: desktop's song folders,
+/// scanned at every start and whenever they change, nobody having asked
+/// for it then (round QL).
+pub const ROUTINE: &str = "library";
+
+/// The level of what an import from `from` found in `section` (round
+/// QL): a detail, which pack authors alone want, `debug`; what a routine
+/// scan of the library found, the same every start, `info`; what an
+/// import the player started found (files, a folder, an address),
+/// `warn`, said once as they asked for it.
+pub fn level(from: &str, section: &str) -> ddi_log::Level {
+    if section == DETAIL {
+        ddi_log::Level::Debug
+    } else if from == ROUTINE {
+        ddi_log::Level::Info
+    } else {
+        ddi_log::Level::Warn
+    }
+}
 
 /// An import that took nothing in: why, by its kind.
 pub fn failed(from: &'static str, kind: &crate::said::Said<'_>) {
@@ -127,6 +150,7 @@ pub fn report(from: &'static str, r: &ImportReport, ms: f64) {
 mod tests {
     use super::*;
     use ddi_library::report::Finding;
+    use ddi_log::testing::text;
 
     /// A report whose every name is the marked word: its records hold
     /// none of it, its counts and kinds all.
@@ -189,6 +213,36 @@ mod tests {
         for s in &said {
             assert!(!s.to_lowercase().contains("someone"), "{s}");
         }
+    }
+
+    /// Round QL: what a routine scan of the library found is `info`, the
+    /// same every start; what an import the player started found is a
+    /// warning; a detail is `debug` from either.
+    #[test]
+    fn a_routine_scans_findings_are_info_and_the_players_imports_warnings() {
+        use ddi_log::Level;
+        for from in ["files", "folder", "url"] {
+            assert_eq!(level(from, "passed over"), Level::Warn, "{from}");
+            assert_eq!(level(from, "with a problem"), Level::Warn, "{from}");
+            assert_eq!(level(from, DETAIL), Level::Debug, "{from}");
+        }
+        assert_eq!(level(ROUTINE, "passed over"), Level::Info);
+        assert_eq!(level(ROUTINE, "with a problem"), Level::Info);
+        assert_eq!(level(ROUTINE, DETAIL), Level::Debug);
+        let cap = ddi_log::testing::capture("debug");
+        let found = [Finding::NoMusic, Finding::NoMusic];
+        kinds(ROUTINE, "passed over", found.iter());
+        kinds("files", "passed over", found.iter());
+        kinds(ROUTINE, DETAIL, found.iter());
+        let levels: Vec<_> = cap.take().iter().map(|r| (r.level, text(r, "from"))).collect();
+        assert_eq!(
+            levels,
+            [
+                (Level::Info, Some("library".into())),
+                (Level::Warn, Some("files".into())),
+                (Level::Debug, Some("library".into())),
+            ]
+        );
     }
 
     fn report_failed() {
