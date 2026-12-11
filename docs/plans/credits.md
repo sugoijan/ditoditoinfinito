@@ -848,11 +848,11 @@ CREDITS                                    (sketch, not the look)
 
 Stage 0 can ship alone, before any decision on the rest.
 
-Stage 0 was built in round CR0 (2026-12-11), with one part waiting. The
-songs' records keep the licence's own link in `url` and the
-declaration's page in `declared`. `CREDITS.md` shows both. The screen
-does not show the declaration's page yet: its Japanese label needs 宣,
-which the Japanese faces lack, and recutting them was outside the round.
+Stage 0 was built in round CR0 (2026-12-11). The songs' records keep
+the licence's own link in `url` and the declaration's page in
+`declared`. `CREDITS.md` and the screen show both; the screen's
+Japanese label needed 宣, so the Japanese faces were cut again
+(`xtask l10n fonts`).
 `THIRD_PARTY.toml`'s `platforms`, which section 8 puts in stage 1, came
 early: it keeps the importer's two Noto entries off the web.
 

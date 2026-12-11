@@ -321,6 +321,13 @@ pages-credits-source-link = source
 # A link to a font's license's page (a word).
 pages-credits-license-link = license
 
+# After a song's licensed part's link to its license: a link to the page
+# where the song's source declares that license.
+# Variables:
+#   $part (String) - the part, as its record names it ("charts"; data)
+#   $url (String) - the page's address
+pages-credits-declared = { $part }: where its license is declared ({ $url })
+
 # Under the font the game's title is drawn from, in a lighter color: its
 # letters were made into the title's artwork; the font itself is not in
 # the game.

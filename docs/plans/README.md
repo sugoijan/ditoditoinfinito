@@ -895,8 +895,7 @@ so.
   8 and 10 to 16 of its section 8 built as recommended without the
   maintainer's answer.
 - [The credits revamp](credits.md) (2026-12-11): a design for the
-  maintainer to decide, its stage 0 built (round CR0; the songs'
-  declaration links wait on screen for a font recut): today's credits measured, what
+  maintainer to decide, its stage 0 built (round CR0): today's credits measured, what
   each licence in use obliges and where the design keeps it, the
   entries in three tiers (those directly involved, those indirectly,
   the tools, libraries and asset bases), a short index with a page an

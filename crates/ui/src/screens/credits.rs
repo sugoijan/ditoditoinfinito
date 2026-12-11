@@ -118,7 +118,11 @@ pub fn privacy(platform: &str) -> Block {
         pm::privacy_songs_ahead_heading(),
         pm::privacy_songs_ahead(platform),
     );
-    part(&mut body, pm::privacy_twitch_heading(), pm::privacy_twitch());
+    part(
+        &mut body,
+        pm::privacy_twitch_heading(),
+        pm::privacy_twitch(),
+    );
     part(
         &mut body,
         pm::privacy_twitch_chat_heading(),
@@ -266,17 +270,26 @@ fn source(url: &str, path: &str, commit: &str, retrieved: &str) -> Vec<Block> {
     ]
 }
 
-/// A link each part to its licence. (Where its source declares that
-/// licence, `PartCredit::declared`, is not shown yet: its Japanese
-/// wording needs a character the faces lack, CR0's report.)
+/// A link each part to its licence, then one to the page where its
+/// source declares that licence, where its record names it
+/// (`PartCredit::declared`).
 fn parts(parts: &[PartCredit]) -> Vec<Block> {
-    parts
-        .iter()
-        .map(|p| Block::Link {
+    let mut b = Vec::new();
+    for p in parts {
+        b.push(Block::Link {
             label: data(format!("{}: {} — {}", p.part, p.holders.join(", "), p.spdx)),
             url: p.url.clone(),
-        })
-        .collect()
+        });
+        // Where the part's source declares that license, where its record
+        // names the page.
+        if !p.declared.is_empty() {
+            b.push(Block::Link {
+                label: pm::credits_declared(&p.part, &p.declared).into(),
+                url: p.declared.clone(),
+            });
+        }
+    }
+    b
 }
 
 fn excluded_and_modified(excluded: &[String], modifications: &[String]) -> Vec<Block> {
@@ -729,6 +742,39 @@ mod rust_tests {
             ]
         );
         assert!(matches!(&d.blocks[at + 6], Block::Fold { .. }));
+    }
+
+    /// A song's part links its licence, then the page where its source
+    /// declares it, where its record names one.
+    #[test]
+    fn a_part_links_its_licence_then_where_it_is_declared() {
+        let d = doc(&sample(), Default::default());
+        let license = "https://creativecommons.org/licenses/by/4.0/";
+        let at = d
+            .blocks
+            .iter()
+            .position(|b| {
+                matches!(b, Block::Link { label, url }
+                    if url == license && format!("{label:?}").contains("charts"))
+            })
+            .expect("the charts' licence link");
+        assert_eq!(
+            d.blocks[at + 1],
+            Block::Link {
+                label: pm::credits_declared("charts", "https://example.org/guidelines").into(),
+                url: "https://example.org/guidelines".into(),
+            }
+        );
+        // The music's record names no such page: its licence link alone.
+        assert!(matches!(&d.blocks[at - 1], Block::Link { url, .. } if url == license));
+        let declared = d
+            .blocks
+            .iter()
+            .filter(
+                |b| matches!(b, Block::Link { url, .. } if url == "https://example.org/guidelines"),
+            )
+            .count();
+        assert_eq!(declared, 1);
     }
 
     /// The libraries under the MPL-2.0 say where their source is, outside

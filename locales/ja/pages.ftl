@@ -171,6 +171,8 @@ pages-credits-source-link = ソース
 
 pages-credits-license-link = ライセンス
 
+pages-credits-declared = { $part }：ライセンスが宣言されているページ（{ $url }）
+
 pages-credits-font-title = タイトルの文字は、このフォントから形作られています。フォントのファイル自体はゲームに含まれていません。
 
 pages-credits-modified = 変更：{ $how }
