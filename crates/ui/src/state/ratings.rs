@@ -1282,7 +1282,7 @@ mod tests {
         assert!(next().is_none());
         // A previous qualification rule also requires recomputation.
         let mut stored: StoredEstimates = storage::load(Area::Local, ESTIMATE_KEY).unwrap();
-        stored.rule = "lane-matched-profile-v20".into();
+        stored.rule = "lane-matched-profile-v21".into();
         storage::save(Area::Local, ESTIMATE_KEY, &stored).unwrap();
         reset();
         storage::install(store);

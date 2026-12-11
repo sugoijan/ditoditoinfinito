@@ -90,17 +90,21 @@ impl MatchedSpokes {
         let mut chordjack_cost_pp = None;
         let mut technical_cost_pp = None;
         let mut evasion_cost_pp = None;
+        let mines_per_head = chart.mines as f64 / chart.heads;
         let validated = match chart.source_notes {
             _ if chart.matched_profile_studied => u8::MAX,
             901..=1200 if chart.mines > 0 => {
                 let chordjack = opportunity[5] && (decimal == 19.0 || !chart.has_long_chord_run());
-                [_, jackspeed_cost_pp, chordjack_cost_pp, _, _] = technical::display_costs(
-                    chart,
-                    decimal,
-                    [false, opportunity[4], chordjack, false, false],
-                );
+                let evasion = opportunity[7] && mines_per_head < 0.20;
+                [_, jackspeed_cost_pp, chordjack_cost_pp, _, evasion_cost_pp] =
+                    technical::display_costs(
+                        chart,
+                        decimal,
+                        [false, opportunity[4], chordjack, false, evasion],
+                    );
                 let network_spokes = if decimal == 19.0 { 0b1110 } else { 0b0100 };
                 network_spokes
+                    | (u8::from(evasion_cost_pp.is_some()) << 7)
                     | (u8::from(jackspeed_cost_pp.is_some()) << 4)
                     | (u8::from(chordjack_cost_pp.is_some()) << 5)
             }
@@ -110,7 +114,6 @@ impl MatchedSpokes {
                 if opportunity[1] {
                     jumpstream_cost_pp = jumpstream::display_cost(chart, decimal, means);
                 }
-                let mines_per_head = chart.mines as f64 / chart.heads;
                 let evasion = opportunity[7]
                     && (mines_per_head < 0.20
                         || (decimal == 19. && (0.25..=1.).contains(&mines_per_head)));
@@ -429,12 +432,13 @@ mod tests {
             if scalar && matches!(notes, 901 | 1200) && last_note == "M000" {
                 let chart = features::extract(&song, 0).unwrap();
                 let (_, opportunity) = network::predict(&chart);
-                for (decimal, numeric) in [(18.999, 0b0011_0100), (19.0, 0b0011_1110)] {
+                for (decimal, numeric) in [(18.999, 0b1011_0100), (19.0, 0b1011_1110)] {
                     let spokes =
                         MatchedSpokes::for_chart(&chart, opportunity, decimal, &estimate.means);
                     assert_eq!(spokes.numeric, numeric);
                     assert!(spokes.jackspeed_cost_pp.is_some());
                     assert!(spokes.chordjack_cost_pp.is_some());
+                    assert!(spokes.evasion_cost_pp.is_some());
                     assert!(spokes.jumpstream_cost_pp.is_none());
                     assert!(spokes.stamina_cost_pp.is_none());
                 }
@@ -521,7 +525,11 @@ mod tests {
     #[test]
     fn evasion_qualification_uses_playable_heads_and_the_unrounded_chart_level() {
         for (heads, mines, decimal, numeric) in [
-            (1199, 1, 16., false),
+            (800, 159, 16., true),
+            (800, 160, 16., false),
+            (800, 160, 19., false),
+            (800, 200, 19., false), // The longer band alone qualifies these mine-heavy charts.
+            (1199, 1, 16., true),
             (1200, 1, 16., true),
             (1600, 319, 16., true),
             (1600, 320, 19., false),

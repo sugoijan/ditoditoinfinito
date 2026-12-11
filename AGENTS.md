@@ -2104,6 +2104,7 @@ Rust and the browser are implementation details, not advertised features.
   score curve and calibrated skill profiles (through 900). Song select’s matched-level
   radar carries per-spoke numeric, inactive and unavailable states. Full numeric
   qualification covers 1,200 mine-free source notes and 900 with mines. At 901–1,200 notes with playable mines,
+  Evasion uses the shared lane readout below 0.20 playable mines per playable head.
   JackSpeed uses the shared lane readout with a single-head row, and the original Handstream cost
   qualifies with a row of three or more heads. At an unrounded scalar
   of exactly 19, Stamina and Jumpstream (with an exactly-two-head row) also qualify, as does Chordjack
