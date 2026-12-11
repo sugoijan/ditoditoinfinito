@@ -299,6 +299,28 @@ pub struct FieldPreview {
     phrase_settled: bool,
 }
 
+/// A [`FieldPreview`] being made a part at a time (round FU: Settings'
+/// pictures drawn ahead make theirs so, a part a frame, where at once it
+/// held a frame of Firefox's 80 to 90 ms).
+pub struct FieldPreviewBuild(crate::renderer::RendererBuild);
+
+impl FieldPreviewBuild {
+    /// Whether every part is made.
+    pub fn done(&self) -> bool {
+        self.0.done()
+    }
+
+    /// Makes its next part: whether all are made.
+    pub fn step(&mut self, device: &wgpu::Device, queue: &wgpu::Queue) -> bool {
+        self.0.step(device, queue)
+    }
+
+    /// The preview, what is left of it made now.
+    pub fn finish(self, device: &wgpu::Device, queue: &wgpu::Queue) -> FieldPreview {
+        FieldPreview::with_renderer(self.0.finish(device, queue))
+    }
+}
+
 impl FieldPreview {
     /// A preview on `device`, drawn through `float` (a float format the
     /// device renders and blends; `None`: straight into the plain
@@ -309,8 +331,17 @@ impl FieldPreview {
         float: Option<wgpu::TextureFormat>,
         fonts: &[&'static [u8]],
     ) -> FieldPreview {
+        FieldPreview::building(float, fonts).finish(device, queue)
+    }
+
+    /// What [`FieldPreview::new`] makes, to be made a part at a time
+    /// ([`FieldPreviewBuild::step`], round FU).
+    pub fn building(float: Option<wgpu::TextureFormat>, fonts: &[&'static [u8]]) -> FieldPreviewBuild {
         let blending = SkinBlending::for_picture(float);
-        let renderer = Renderer::new(device, queue, FORMAT, blending, fonts);
+        FieldPreviewBuild(crate::renderer::RendererBuild::new(FORMAT, blending, fonts))
+    }
+
+    fn with_renderer(renderer: Renderer) -> FieldPreview {
         let options = FieldPreviewOptions::default();
         let mut preview = FieldPreview {
             renderer,

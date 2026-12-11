@@ -115,16 +115,28 @@ pub struct Renderer {
     to_share: Option<(Option<crate::skin_store::ShareKey>, Vec<Option<u32>>)>,
 }
 
-impl Renderer {
-    /// A renderer drawing to `format`, skins' quads blending as `skins`
-    /// says (StepMania's ways only on an sRGB target).
-    pub fn new(
-        device: &wgpu::Device,
-        queue: &wgpu::Queue,
-        format: wgpu::TextureFormat,
-        skins: SkinBlending,
-        fonts: &[&'static [u8]],
-    ) -> Renderer {
+/// A [`Renderer`] made a part at a time (round FU): its pipelines'
+/// groups, each a step ([`RendererBuild::step`]), so that no frame makes
+/// them all (on WebGL2 in Firefox, about 80 ms at once). What
+/// [`Renderer::new`] makes at once, the same way and in the same order.
+pub struct RendererBuild {
+    format: wgpu::TextureFormat,
+    skins: SkinBlending,
+    encoded: bool,
+    srgb: bool,
+    fonts: Vec<&'static [u8]>,
+    /// The scene's format and the offscreen target, with the skins'
+    /// pipeline (made together: the second takes a millisecond).
+    first: Option<(wgpu::TextureFormat, Option<Offscreen>, TexturedPipeline)>,
+    background: Option<BackgroundPipeline>,
+    sprites: Option<SpritePipeline>,
+    /// The text's and the HUD's.
+    last: Option<(TextPipeline, crate::hud::Hud)>,
+}
+
+impl RendererBuild {
+    /// What [`Renderer::new`] would make with these, nothing made yet.
+    pub fn new(format: wgpu::TextureFormat, skins: SkinBlending, fonts: &[&'static [u8]]) -> RendererBuild {
         let encoded = matches!(skins, SkinBlending::Encoded(_)) && format == offscreen::PLAIN;
         // Encoded, the scene is drawn as on an sRGB target.
         let srgb = format.is_srgb() || encoded;
@@ -134,20 +146,71 @@ impl Renderer {
             SkinBlending::Encoded(_) if encoded => skins,
             _ => SkinBlending::Scene,
         };
-        // Offscreen, the scene's pipelines draw linear light into the
-        // float texture.
-        let (scene_format, offscreen) = match skins {
-            SkinBlending::Offscreen(f) | SkinBlending::Encoded(f) => {
-                (f, Some(Offscreen::new(device, format, f)))
-            }
-            _ => (format, None),
+        RendererBuild {
+            format,
+            skins,
+            encoded,
+            srgb,
+            fonts: fonts.to_vec(),
+            first: None,
+            background: None,
+            sprites: None,
+            last: None,
+        }
+    }
+
+    /// Whether every part is made.
+    pub fn done(&self) -> bool {
+        self.last.is_some()
+    }
+
+    /// Makes its next part: whether all are made.
+    pub fn step(&mut self, device: &wgpu::Device, queue: &wgpu::Queue) -> bool {
+        let (format, skins, srgb) = (self.format, self.skins, self.srgb);
+        let Some((scene_format, _, _)) = &self.first else {
+            // Offscreen, the scene's pipelines draw linear light into the
+            // float texture.
+            let (scene_format, offscreen) = match skins {
+                SkinBlending::Offscreen(f) | SkinBlending::Encoded(f) => {
+                    (f, Some(Offscreen::new(device, format, f)))
+                }
+                _ => (format, None),
+            };
+            let textured = match skins {
+                SkinBlending::PlainView(p) => TexturedPipeline::new(device, format, Some(p), false),
+                SkinBlending::Offscreen(f) | SkinBlending::Encoded(f) => {
+                    TexturedPipeline::new(device, f, Some(offscreen::PLAIN), true)
+                }
+                SkinBlending::Scene => TexturedPipeline::new(device, format, None, false),
+            };
+            self.first = Some((scene_format, offscreen, textured));
+            return false;
         };
-        let textured = match skins {
-            SkinBlending::PlainView(p) => TexturedPipeline::new(device, format, Some(p), false),
-            SkinBlending::Offscreen(f) | SkinBlending::Encoded(f) => {
-                TexturedPipeline::new(device, f, Some(offscreen::PLAIN), true)
-            }
-            SkinBlending::Scene => TexturedPipeline::new(device, format, None, false),
+        let scene_format = *scene_format;
+        if self.background.is_none() {
+            self.background = Some(BackgroundPipeline::new(device, scene_format, srgb));
+            return false;
+        }
+        if self.sprites.is_none() {
+            self.sprites = Some(SpritePipeline::new(device, scene_format, srgb));
+            return false;
+        }
+        if self.last.is_none() {
+            self.last = Some((
+                TextPipeline::new(device, queue, scene_format, &self.fonts),
+                crate::hud::Hud::new(device, queue, scene_format, srgb),
+            ));
+        }
+        true
+    }
+
+    /// The renderer, what is left of it made now.
+    pub fn finish(mut self, device: &wgpu::Device, queue: &wgpu::Queue) -> Renderer {
+        while !self.step(device, queue) {}
+        let (Some((scene_format, offscreen, textured)), Some(background), Some(sprites), Some((text, hud))) =
+            (self.first, self.background, self.sprites, self.last)
+        else {
+            unreachable!("every part made by the steps");
         };
         Renderer {
             frame_stats: FrameStats::default(),
@@ -156,18 +219,18 @@ impl Renderer {
             quit_button: None,
             miniatures: Vec::new(),
             under_miniatures: Vec::new(),
-            background: BackgroundPipeline::new(device, scene_format, srgb),
-            sprites: SpritePipeline::new(device, scene_format, srgb),
+            background,
+            sprites,
             textured,
-            text: TextPipeline::new(device, queue, scene_format, fonts),
-            hud: crate::hud::Hud::new(device, queue, scene_format, srgb),
+            text,
+            hud,
             hud_spots: Default::default(),
             score_count: None,
             offscreen_format: offscreen.as_ref().map(|_| scene_format),
             offscreen,
-            format,
+            format: self.format,
             skin: Skin::default(),
-            srgb,
+            srgb: self.srgb,
             stage_back: Vec::new(),
             stage_mask: Vec::new(),
             field_underlay: Vec::new(),
@@ -178,8 +241,22 @@ impl Renderer {
             to_share: None,
             scene: Default::default(),
             stencil: Default::default(),
-            encoded,
+            encoded: self.encoded,
         }
+    }
+}
+
+impl Renderer {
+    /// A renderer drawing to `format`, skins' quads blending as `skins`
+    /// says (StepMania's ways only on an sRGB target).
+    pub fn new(
+        device: &wgpu::Device,
+        queue: &wgpu::Queue,
+        format: wgpu::TextureFormat,
+        skins: SkinBlending,
+        fonts: &[&'static [u8]],
+    ) -> Renderer {
+        RendererBuild::new(format, skins, fonts).finish(device, queue)
     }
 
     /// Whether a skin's quads will be drawn (a session with a skin). With

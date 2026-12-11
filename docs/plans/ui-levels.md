@@ -5740,6 +5740,24 @@ home, a section and a chooser show their pictures as they open.
   review 4 of 2026-12-10: it was drawn every frame then, the live
   tiles' frames charged to it too); only the still's own drawing is
   charged (`Stills::ahead_turn`).
+- *What the stills make of their own, a step each* (round FU, finding
+  3 of the second walk): the stills' field preview, made at once, held
+  a frame of Firefox's 80 to 90 ms over WebGL2 (its renderer's
+  pipelines: the background's and the sprites' about 25 ms each), the
+  dancing hand's first drawing 40 to 50 ms more (its scene's pipeline)
+  and the touch controls' 2D pass 15 to 20. Drawing ahead makes them in
+  steps of their own: the preview in four parts, a step each
+  (`FieldPreview::building`, `FieldPreviewBuild::step`, over
+  `ddi_render::renderer::RendererBuild`, the same pipelines in the same
+  order as `Renderer::new`), the hand's model then its scene's pipeline
+  (`HandDraw::ready`), the touch controls' pass, each before the still
+  that wants it; a still asked for now makes what is left at once, as
+  before. A play's, the loader's and a chooser's own previews are made
+  as before. Measured on the web as round VF did (three passes,
+  headless, the load average 8 to 13): Firefox's longest frame of
+  drawing ahead went from 96 to 126 ms to 41 to 43, its frames over
+  50 ms of lag from 8 to 10 to 2 to 7; Chrome's longest stayed 23 to 29,
+  with no task over 50 ms.
 - *One skin at a time*: a still of the list wanting another skin than
   the one the stills' preview holds lets that one go first; never two
   extra copies. Where drawing ahead closes mid-load, the skin not yet
@@ -5846,7 +5864,8 @@ why it is closed: `aheadGates`, the shell's; `aheadScreens`,
 `over20`, the frames that took a step drawing ahead and those of them
 over 20 ms, `aheadFrames` and `aheadOver20`, and those frames by what
 their step did, `took`: `{kind: [frames, over 20 ms, longest ms]}`,
-the kinds a still's, `skin` or `ready`), and in `ui.theme` what the
+the kinds a still's, `skin` or `ready`, and since round FU `preview`,
+`hand` and `touch`, `stills::take_ahead_step`), and in `ui.theme` what the
 home and a section show of what they asked for (`homeShown`,
 `cards.shown`). Tests: `stills::tests` (given at once when
 asked; past the budget the drawn ahead go first and drawing ahead

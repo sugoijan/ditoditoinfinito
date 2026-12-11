@@ -70,6 +70,33 @@ impl Host {
         }
         self.picture = picture;
     }
+    /// Makes the next of what its first drawing on `device` makes (the
+    /// model, then its scene's pipeline), each in a call of its own:
+    /// whether nothing is left (round FU: in one frame, Firefox's WebGL2
+    /// took 50 ms over them). A model that fails is left for
+    /// [`Host::draw`] to report.
+    pub fn ready(&mut self, device: &wgpu::Device) -> bool {
+        if self.asset.is_none() && self.error.is_none() {
+            match Character::load(ddi_character::HAND_MODEL) {
+                Ok(a) => {
+                    self.pose = Some(a.new_pose());
+                    self.asset = Some(a);
+                }
+                Err(e) => self.error = Some(e),
+            }
+            return false;
+        }
+        let Some(asset) = self.asset.as_ref() else {
+            return true;
+        };
+        if self.scene.as_ref().is_none_or(|s| !s.on(device)) {
+            self.scene = Some(CharacterScene::new(device, asset));
+            self.last = None;
+            return false;
+        }
+        true
+    }
+
     /// Draws the picture into [`Host::texture`]; whether it drew (a
     /// picture repeating its time, camera and size keeps the last image).
     pub fn draw(

@@ -371,6 +371,12 @@ pub struct HandDraw {
 }
 
 impl HandDraw {
+    /// Makes the next of what its first drawing on `device` makes, a
+    /// call each ([`Host::ready`], round FU): whether nothing is left.
+    pub fn ready(&mut self, device: &wgpu::Device) -> bool {
+        self.host.ready(device)
+    }
+
     /// `hand`'s pose `seconds` into its loop drawn for a picture `size`
     /// pixels where `place` puts it beside a field of `geo` (`layout`'s
     /// span, read `reverse`), the settings' `frame`; `clock` the picture's

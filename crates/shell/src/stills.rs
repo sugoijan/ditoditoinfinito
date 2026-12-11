@@ -31,7 +31,7 @@ use ddi_chart::Layout;
 use ddi_library::generative::{Look, Palette, Series, Signals};
 use ddi_noteskin::lua::Env;
 use ddi_render::generative::GenerativePipeline;
-use ddi_render::field_preview::{FieldPreview, FieldPreviewOptions, SkinWant};
+use ddi_render::field_preview::{FieldPreview, FieldPreviewBuild, FieldPreviewOptions, SkinWant};
 use ddi_character::appearance::HandFrame;
 use ddi_engine::demo::scene::{Scene, SceneBackdrop, SceneHand};
 use ddi_render::{DrawList, Painter, RunRasterizer};
@@ -361,12 +361,18 @@ thread_local! {
     /// What this frame's step of drawing ahead did, if it took one (round
     /// PL follow-up, for the web's debug view of whole frames).
     static AHEAD_STEP: std::cell::Cell<Option<&'static str>> = const { std::cell::Cell::new(None) };
+    /// What of the stills' own a step of drawing ahead made, given a step
+    /// of its own (round FU): `preview`, `hand` or `touch`.
+    static AHEAD_MADE: std::cell::Cell<Option<&'static str>> = const { std::cell::Cell::new(None) };
 }
 
 /// What the last frame's step of drawing ahead did, taken (none where it
 /// took none): a still drawn, by its kind ([`kind`]); `skin`, a skin
 /// read or put on; `ready`, its pipelines made or its text, emotes or
-/// hand waited for.
+/// hand waited for; and in steps of their own (round FU: at once, each
+/// held a frame of Firefox's 40 to 90 ms) `preview`, a part of the
+/// stills' field preview made, `hand`, the hand's model or its scene's
+/// pipeline, `touch`, the touch controls' 2D pass.
 pub fn take_ahead_step() -> Option<&'static str> {
     AHEAD_STEP.take()
 }
@@ -1422,6 +1428,19 @@ fn boxed_preview(
     Box::new(FieldPreview::new(device, queue, float, &[ddi_render::HUD_FONT]))
 }
 
+/// A preview to be made a part a frame ([`boxed_preview`]'s, on a frame
+/// of its own the same way).
+#[inline(never)]
+fn preview_building(float: Option<wgpu::TextureFormat>) -> Box<FieldPreviewBuild> {
+    Box::new(FieldPreview::building(float, &[ddi_render::HUD_FONT]))
+}
+
+/// What [`preview_building`] began, finished on a frame of its own.
+#[inline(never)]
+fn preview_built(building: Box<FieldPreviewBuild>, device: &wgpu::Device, queue: &wgpu::Queue) -> Box<FieldPreview> {
+    Box::new(building.finish(device, queue))
+}
+
 /// A live tile: what it draws, its preview and its skin, and the texture
 /// generation given to the painter.
 struct Live<L> {
@@ -1462,6 +1481,9 @@ pub struct Stills<L: SkinLoad> {
     /// back on the window's thread, whose stack is 1 MiB on Windows
     /// (round FU).
     preview: Option<Box<FieldPreview>>,
+    /// The preview being made a part a frame for drawing ahead (round FU:
+    /// at once, Firefox's WebGL2 took 80 to 90 ms over it).
+    building: Option<Box<FieldPreviewBuild>>,
     skin: SkinSlot<L>,
     pub queue: Queue<wgpu::Texture>,
     live: Vec<Live<L>>,
@@ -1611,6 +1633,13 @@ impl Passes {
         ) {
             return None;
         }
+        // Drawing ahead makes the touch controls' pass in a frame of its
+        // own (round FU).
+        if job.ahead && job.touch.is_some() && self.touch.is_none() {
+            self.touch = Some(touch_pass(device, queue));
+            AHEAD_MADE.set(Some("touch"));
+            return None;
+        }
         let chat = chat()
             .zip(self.chat_painter.as_mut())
             .map(|((c, at), p)| (c, p, at));
@@ -1684,6 +1713,7 @@ impl<L: SkinLoad> Default for Stills<L> {
     fn default() -> Stills<L> {
         Stills {
             preview: None,
+            building: None,
             skin: SkinSlot::default(),
             queue: Queue::default(),
             live: Vec::new(),
@@ -2293,14 +2323,17 @@ impl<L: SkinLoad> Stills<L> {
             let counted_now = front.map(counted);
             let skin = self.staging.is_some() || !self.skin.skin_in();
             let what = front.map(|j| (kind(j).0, j.key.clone()));
+            AHEAD_MADE.take();
             out.extend(given(self.step(device, queue, encoder, float, start, install)));
             self.still_step = true;
+            let made = AHEAD_MADE.take();
             if let Some((kind, key)) = what {
                 let drawn = self.queue.kept.contains_key(&key);
-                AHEAD_STEP.set(Some(match (drawn, skin) {
-                    (true, _) => kind,
-                    (false, true) => "skin",
-                    (false, false) => "ready",
+                AHEAD_STEP.set(Some(match (drawn, made, skin) {
+                    (true, _, _) => kind,
+                    (false, Some(made), _) => made,
+                    (false, None, true) => "skin",
+                    (false, None, false) => "ready",
                 }));
             }
             if let (Some(cost), Some(took)) = (counted_now, self.still_took.take()) {
@@ -2417,7 +2450,11 @@ impl<L: SkinLoad> Stills<L> {
             // Made ahead, while Options idles, one a frame: the first
             // chooser then makes no renderer under its opening.
             if self.preview.is_none() {
-                self.preview = Some(new());
+                // What drawing ahead began, finished (round FU).
+                self.preview = Some(match self.building.take() {
+                    Some(b) => preview_built(b, device, queue),
+                    None => new(),
+                });
                 return Vec::new();
             }
             // Spares for the live tiles (a chooser's two or more, round
@@ -2446,7 +2483,7 @@ impl<L: SkinLoad> Stills<L> {
         if self.still_step {
             let clock = self.host_clock();
             let at = clock.as_ref().map(|c| c());
-            out = self.step_still(device, queue, encoder, &new, &mut start, &mut install);
+            out = self.step_still(device, queue, encoder, (&new, float), &mut start, &mut install);
             self.still_took = at.zip(clock).map(|(at, c)| (c() - at).max(0.0));
         }
         // The live tiles, on the chooser's clock (150 beats a minute).
@@ -2626,7 +2663,7 @@ impl<L: SkinLoad> Stills<L> {
         device: &wgpu::Device,
         queue: &wgpu::Queue,
         encoder: &mut wgpu::CommandEncoder,
-        new: &dyn Fn() -> Box<FieldPreview>,
+        (new, float): (&dyn Fn() -> Box<FieldPreview>, Option<wgpu::TextureFormat>),
         start: &mut impl FnMut(&str, &Layout, Env) -> L,
         install: &mut impl FnMut(L::Skin) -> Staging,
     ) -> Vec<(String, wgpu::Texture)> {
@@ -2661,6 +2698,19 @@ impl<L: SkinLoad> Stills<L> {
             let g = (look, palette);
             draw_generated(pipeline, device, queue, &target, g, music.as_deref(), t);
             return self.queue.done(target);
+        }
+        // Drawing ahead makes its preview a part a frame (round FU); a
+        // still asked for now, at once (what was made kept).
+        if self.preview.is_none() {
+            let building = self.building.get_or_insert_with(|| preview_building(float));
+            if job.ahead && !building.done() {
+                building.step(device, queue);
+                AHEAD_MADE.set(Some("preview"));
+                return Vec::new();
+            }
+            if let Some(b) = self.building.take() {
+                self.preview = Some(preview_built(b, device, queue));
+            }
         }
         let preview = self.preview.get_or_insert_with(new);
         // Drawing ahead on a coarse clock: a smaller share of the skin's
@@ -2800,6 +2850,12 @@ fn draw_scene_job(
     preview.set_scene_floor(floor);
     let hand = match job.hand {
         Some(place) => match hands.get(scene, &layout, host?) {
+            // Drawing ahead gives what the hand's first drawing makes a
+            // frame each (round FU: its model, its scene's pipeline).
+            Prepared::Ready(_) if job.ahead && !draw.ready(device) => {
+                AHEAD_MADE.set(Some("hand"));
+                return None;
+            }
             Prepared::Ready(l) => Some((l, place)),
             Prepared::Waiting => return None,
             Prepared::Absent | Prepared::Lost => None,
@@ -2895,6 +2951,17 @@ struct TouchPass {
     glyphs: ddi_render::texture_cache::TextureId,
 }
 
+/// The 2D pass a scene's touch controls are drawn by, with their glyphs.
+fn touch_pass(device: &wgpu::Device, queue: &wgpu::Queue) -> TouchPass {
+    let mut painter = Painter::new(device, queue, ddi_render::field_preview::FORMAT);
+    let glyphs = crate::touch_controls::glyph_texture(&mut painter, device, queue);
+    TouchPass {
+        painter,
+        list: DrawList::new(),
+        glyphs,
+    }
+}
+
 /// A scene's touch controls `shown` drawn over its picture `target` by
 /// the 2D pass, as a play's view draws them (`crate::touch_controls`,
 /// the play's look), `view` their lights at `now` (the chooser's clock).
@@ -2906,15 +2973,7 @@ fn draw_touch(
     (device, queue, encoder): (&wgpu::Device, &wgpu::Queue, &mut wgpu::CommandEncoder),
     target: &wgpu::Texture,
 ) {
-    let pass = pass.get_or_insert_with(|| {
-        let mut painter = Painter::new(device, queue, ddi_render::field_preview::FORMAT);
-        let glyphs = crate::touch_controls::glyph_texture(&mut painter, device, queue);
-        TouchPass {
-            painter,
-            list: DrawList::new(),
-            glyphs,
-        }
-    });
+    let pass = pass.get_or_insert_with(|| touch_pass(device, queue));
     pass.list.clear();
     view.draw(
         &mut pass.list,

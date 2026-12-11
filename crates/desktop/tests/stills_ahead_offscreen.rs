@@ -571,3 +571,60 @@ fn a_resize_while_drawing_ahead_makes_the_list_again() {
     }
     assert!(drawn_ahead() > drawn, "drawn ahead at the new size");
 }
+
+/// Round FU: what the stills make of their own for drawing ahead (their
+/// field preview's pipelines, the dancing hand's model and its scene's
+/// pipeline, the touch controls' 2D pass) each in a step of its own,
+/// before the still that wants it and never with a still drawn: made at
+/// once, each held a frame of Firefox's 40 to 90 ms over WebGL2.
+#[test]
+fn drawing_ahead_makes_its_own_parts_a_step_each() {
+    let _turn = TURN.lock().unwrap_or_else(|p| p.into_inner());
+    common::indexes();
+    ddi_desktop::audio::set_headless(true);
+    let Some(adapter) = common::gpu::adapter_or_skip() else {
+        return;
+    };
+    fresh(Level::Advanced, false);
+    let mut run = Run::on(&adapter, "start");
+    run.revealed();
+    let plan = run.plan();
+    let tiers = [
+        Tier::Home,
+        Tier::Section,
+        Tier::Focused,
+        Tier::Rest,
+        Tier::Others,
+        Tier::Advanced,
+    ];
+    let _ = ddi_shell::stills::take_ahead_step();
+    let mut steps = Vec::new();
+    let from = run.t;
+    while !run.done(&plan, &tiers).0 {
+        assert!(run.t - from < 600.0, "the list not drawn in 600 s idle");
+        run.step();
+        steps.extend(ddi_shell::stills::take_ahead_step());
+    }
+    let parts = ["preview", "hand", "touch", "skin", "ready"];
+    let first_still = steps.iter().position(|s| !parts.contains(s));
+    let before = |at: Option<usize>, what: &str| {
+        steps[..at.unwrap_or(steps.len())]
+            .iter()
+            .filter(|s| **s == what)
+            .count()
+    };
+    let all = |what: &str| before(None, what);
+    assert!(first_still.is_some(), "no still drawn ahead: {steps:?}");
+    // The preview's four parts, a step each.
+    assert_eq!(before(first_still, "preview"), 4, "{steps:?}");
+    assert_eq!(all("preview"), 4, "{steps:?}");
+    let hand = steps.iter().position(|s| *s == "scene with a hand");
+    let touch = steps.iter().position(|s| *s == "scene with touch controls");
+    assert!(hand.is_some(), "no scene with a hand drawn ahead: {steps:?}");
+    assert_eq!((before(hand, "hand"), all("hand")), (2, 2), "{steps:?}");
+    if touch.is_some() {
+        assert_eq!((before(touch, "touch"), all("touch")), (1, 1), "{steps:?}");
+    } else {
+        assert_eq!(all("touch"), 0, "{steps:?}");
+    }
+}
