@@ -895,15 +895,18 @@ so.
   8 and 10 to 16 of its section 8 built as recommended without the
   maintainer's answer.
 - [The credits revamp](credits.md) (2026-12-11): a design for the
-  maintainer to decide, its stage 0 built (round CR0): today's credits measured, what
-  each licence in use obliges and where the design keeps it, the
+  maintainer to decide, its stage 0 built (round CR0) and its screen
+  reworked to his steer of that day: today's credits measured, what
+  each licence in use obliges and which entries are courtesy, the
   entries in three tiers (those directly involved, those indirectly,
-  the tools, libraries and asset bases), a short index with a page an
-  item recommended over one folded page or a roll, stages, and
-  sixteen choices; its section 2 lists what is wrong or missing in
-  the credits today (the OFL's text not shipped with the web's fonts,
-  the songs' chart licence links, the MPL libraries' source), to fix
-  first.
+  the tools, libraries and asset bases), what a model made or helped
+  make from the repository's records, two variants of a first screen
+  without an index or explanations where depth comes from opening a
+  thing (names on one screen, recommended, or three cards), stages,
+  and five choices still open; its section 2 lists what was wrong or
+  missing in the credits (the OFL's text not shipped with the web's
+  fonts, the songs' chart licence links, the MPL libraries' source),
+  fixed in stage 0.
 - [Shell sharing](shell-sharing.md) (2026-10-30): done. One field
   preview skin state in `ddi_shell` for both shells; skin loads sharing
   their drawings and parsed components, one load of a skin at a time, so
