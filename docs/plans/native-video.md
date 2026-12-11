@@ -1248,7 +1248,10 @@ The design of "Later helper: IPC and ownership" above, as built:
   thread's channel is bounded, so a flooding helper is not read into
   memory. The helper exits with distinct codes (`exit::SANDBOX` 3,
   `PROTOCOL` 4, `ARENA` 5) and its stderr is shown as the decoder's
-  messages, capped as before.
+  messages, capped as before: FFmpeg's, errors only, each written as its
+  format alone after its component's name (round FU,
+  `video/helper/src/log.rs`: at that level demuxers still print text a
+  file gave them, never passed on).
 
 ### Sandbox (`video/helper/src/sandbox/`)
 

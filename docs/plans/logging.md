@@ -281,7 +281,12 @@ whose sounds do not decode). Left as they were: a song's scripts' Lua
 errors and notes (`ddi::scripts`, `why`, `note`: the Lua's own words,
 its chunks named by their place in the song's folder, `song:BG/x.lua`
 since round LG2, the pack's and the song's folders' names left out), the
-video decoder's lines (said since round VF, `said::decoder_line`), its crash's
+video decoder's lines (said since round VF, `said::decoder_line`; since
+round FU each written by the helper as FFmpeg's format alone, after its
+component's name, the values a movie gave never in it: at the errors'
+level demuxers still interpolate a file's own text, an `ffmetadata`
+line, a Matroska mapping's name, an MCC time code rate,
+`video/helper/src/log.rs`), its crash's
 cause and its fall back's reason (the helper is given a movie as
 `<id>.<extension>` and its bytes, never a path; the OS decoders' words
 name none), the sound device's errors (the device's name, which a

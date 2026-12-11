@@ -12,6 +12,7 @@
 
 mod arena;
 mod ffi;
+mod log;
 mod sandbox;
 
 use arena::Arena;
@@ -188,8 +189,12 @@ fn serve(threads_default: u32) -> ! {
         ffi::ddi_io_set_read(read_movie);
         // A single allocation past this fails, whatever a hostile file asks.
         ffi::av_max_alloc(512 << 20);
-        // Errors only (AV_LOG_ERROR), for decoding and demuxing alike.
-        ffi::av_log_set_level(16);
+        // Errors only (AV_LOG_ERROR), for decoding and demuxing alike,
+        // each as FFmpeg's words alone: at that level demuxers and
+        // decoders still write a movie's own text into a message (round
+        // FU, `log`).
+        ffi::av_log_set_level(ffi::AV_LOG_ERROR);
+        ffi::av_log_set_callback(Some(log::formats_only));
     }
     send(&Reply::Hello {
         version: VERSION,

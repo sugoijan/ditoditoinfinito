@@ -14,6 +14,11 @@ pub struct Demux {
     _private: [u8; 0],
 }
 
+/// FFmpeg's log levels (`libavutil/log.h`).
+pub const AV_LOG_FATAL: c_int = 8;
+pub const AV_LOG_ERROR: c_int = 16;
+pub const AV_LOG_WARNING: c_int = 24;
+
 pub type ReadFn =
     unsafe extern "C" fn(opaque: *mut c_void, offset: u64, buf: *mut u8, len: c_int) -> c_int;
 
@@ -55,5 +60,17 @@ unsafe extern "C" {
     // libavutil
     pub fn av_max_alloc(max: usize);
     pub fn av_log_set_level(level: c_int);
+    pub fn av_log_get_level() -> c_int;
+    pub fn av_log_set_callback(callback: Option<crate::log::Callback>);
+    pub fn av_log(avcl: *mut c_void, level: c_int, fmt: *const c_char, ...);
+    pub fn av_log_format_line2(
+        avcl: *mut c_void,
+        level: c_int,
+        fmt: *const c_char,
+        values: *mut c_void,
+        line: *mut c_char,
+        line_size: c_int,
+        print_prefix: *mut c_int,
+    ) -> c_int;
     pub fn av_version_info() -> *const c_char;
 }
