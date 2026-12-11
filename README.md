@@ -37,7 +37,7 @@ Tasks (`just --list` shows them all):
 - `just package` — build the desktop app and package it for this system
   into `target/dist/`
 - `cargo run` — the desktop app (`--profile desktop` for a fast build; add
-  song folders under Options). Its default build also builds FFmpeg for
+  song folders under Settings → Songs). Its default build also builds FFmpeg for
   the movie decoder's helper (not on Windows) and, on macOS and x86_64 Linux, the
   Dancing☆Onigiri URL importer's helper (a JDK, CMake and Python 3.11+);
   `--no-default-features` leaves both out. On Linux it builds against
@@ -60,10 +60,13 @@ Workspace layout: the Rust crates live in `crates/`:
   (packs, zips, the import's core, announcers), `render/` (wgpu scene),
   `actor/`, `ui/`, `theme/` and `l10n/` (the screens and their languages),
   `noteskin/` and `lua/` (StepMania noteskins and their sandboxed Lua),
-  `platform/` (platform traits, decoders);
+  `platform/` (platform traits, decoders), `log/` (the logging);
 - multiplayer: `room/` (the room, match and stage model, shared with the
-  private server), `share-protocol/` (songs shared by link), `chat/` (a
-  room host's Twitch chat);
+  private server), `battle-plan/` (a stage's battle plan, shared with the
+  private server too), `share-protocol/` (songs shared by link), `chat/`
+  (a room host's Twitch chat);
+- song sources on desktop: `source-protocol/` (the plugins' protocol),
+  `source-host/` (the desktop's host for them);
 - chart ratings: `msd/` (Etterna's MSD for four keys), `rating/` (the
   game's own difficulty estimate);
 - the dancing hand: `character/`, `hand-plan/`, `hand-pose/`,
