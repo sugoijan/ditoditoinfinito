@@ -94,13 +94,15 @@ impl MatchedSpokes {
             _ if chart.matched_profile_studied => u8::MAX,
             901..=1200 if chart.mines > 0 => {
                 let chordjack = opportunity[5] && (decimal == 19.0 || !chart.has_long_chord_run());
-                chordjack_cost_pp = technical::display_costs(
+                [_, jackspeed_cost_pp, chordjack_cost_pp, _, _] = technical::display_costs(
                     chart,
                     decimal,
-                    [false, false, chordjack, false, false],
-                )[2];
+                    [false, opportunity[4], chordjack, false, false],
+                );
                 let network_spokes = if decimal == 19.0 { 0b1110 } else { 0b0100 };
-                network_spokes | (u8::from(chordjack_cost_pp.is_some()) << 5)
+                network_spokes
+                    | (u8::from(jackspeed_cost_pp.is_some()) << 4)
+                    | (u8::from(chordjack_cost_pp.is_some()) << 5)
             }
             1201..=3200 => {
                 let stream = opportunity[0] && radar::stream_display_stable(decimal, means);
@@ -361,6 +363,21 @@ mod tests {
     }
 
     #[test]
+    fn jackspeed_is_inactive_on_a_mine_chart_with_only_chord_heads() {
+        let measure = ["1100", "0011"].repeat(8).join("\n");
+        let chart = vec![measure; 29].join(",\n");
+        let song = parse_sm(&format!(
+            "#BPMS:0=120;#NOTES:dance-single::Hard:1::{chart},M000;"
+        ))
+        .unwrap();
+        let e = estimate(&song, 0).unwrap();
+        let spokes = e.matched_spokes.unwrap();
+        assert_ne!(spokes.inactive & (1 << 4), 0);
+        assert_eq!(spokes.numeric & (1 << 4), 0);
+        assert_eq!(spokes.jackspeed_cost_pp, None);
+    }
+
+    #[test]
     fn scalar_matched_profile_and_all_level_qualification() {
         for (notes, bpm, last_note, scalar, matched, readouts) in [
             (900, 120, "1000", true, true, true),
@@ -412,10 +429,11 @@ mod tests {
             if scalar && matches!(notes, 901 | 1200) && last_note == "M000" {
                 let chart = features::extract(&song, 0).unwrap();
                 let (_, opportunity) = network::predict(&chart);
-                for (decimal, numeric) in [(18.999, 0b0010_0100), (19.0, 0b0010_1110)] {
+                for (decimal, numeric) in [(18.999, 0b0011_0100), (19.0, 0b0011_1110)] {
                     let spokes =
                         MatchedSpokes::for_chart(&chart, opportunity, decimal, &estimate.means);
                     assert_eq!(spokes.numeric, numeric);
+                    assert!(spokes.jackspeed_cost_pp.is_some());
                     assert!(spokes.chordjack_cost_pp.is_some());
                     assert!(spokes.jumpstream_cost_pp.is_none());
                     assert!(spokes.stamina_cost_pp.is_none());
