@@ -71,10 +71,14 @@ fn the_credits_draw_with_the_header_and_a_scrollbar() {
 /// decoder's fold is there. Laid out without a GPU.
 #[test]
 fn the_desktop_credits_carry_the_fonts_notices_and_the_mpl_sources() {
-    let generated = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("../../target/credits/credits-desktop.json");
+    // Where the shell looks from a build's staged assets: the generated
+    // file is beside the build's folder only where Cargo's target folder
+    // is the repository's own.
+    let generated = ddi_desktop::images::assets().join("../../credits/credits-desktop.json");
     if !generated.is_file() {
-        eprintln!("skipped: no target/credits/credits-desktop.json (run xtask gen-credits)");
+        eprintln!(
+            "skipped: no credits-desktop.json where the shell reads it (run xtask gen-credits)"
+        );
         return;
     }
     let (mut ui, env) = common::ui::theme("credits", common::ui::nfkd(), [1280, 720], true);
