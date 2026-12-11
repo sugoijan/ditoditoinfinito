@@ -4245,7 +4245,16 @@ dependency's licence before adding it.
   packages; files that still do not install are dropped for a download,
   never failing the job), and on a
   miss downloaded with Canonical's archive put before the Azure mirror,
-  which apt never leaves while it trickles.
+  which apt never leaves while it trickles. Where a runner comes up
+  with Ubuntu's own sources file empty (actions/runner-images#15501,
+  some `ubuntu-26.04` machines of image 20261207.23.1: "Unable to locate
+  package" for every Ubuntu package), `install.sh` writes it again
+  first. The Linux jobs run on `ubuntu-latest`, 26.04 since early
+  December 2026; their caches (the Rust ones, Trunk's binary among
+  them, and the importer's) are keyed without the image, so naming
+  another image for a job means new cache keys too, and one pinned
+  picture (`song_select_draws_in_the_theme_as_pinned`) did not match on
+  24.04 the one time it ran there (2026-12-11).
 
 ## Conventions
 

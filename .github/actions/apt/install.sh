@@ -36,6 +36,18 @@ if [ -f "$mirrors" ]; then
   printf 'https://archive.ubuntu.com/ubuntu/\tpriority:1\nhttp://azure.archive.ubuntu.com/ubuntu/\tpriority:2\nhttps://security.ubuntu.com/ubuntu/\tpriority:3\n' \
     | $sudo tee "$mirrors" >/dev/null
 fi
+# Some ubuntu-26.04 runners come up with Ubuntu's own sources file empty
+# (actions/runner-images#15501, image 20261207.23.1): apt then reads
+# Microsoft's repository alone and knows no Ubuntu package. The source
+# written again, that issue's remedy: every suite from the mirror list.
+sources=/etc/apt/sources.list.d/ubuntu.sources
+if [ -f "$sources" ] && [ ! -s "$sources" ] && [ -f "$mirrors" ]; then
+  echo "apt: $sources is empty; writing it again" >&2
+  codename=$(. /etc/os-release && echo "$VERSION_CODENAME")
+  printf 'Types: deb\nURIs: mirror+file:%s\nSuites: %s %s-updates %s-backports %s-security\nComponents: main universe restricted multiverse\nSigned-By: /usr/share/keyrings/ubuntu-archive-keyring.gpg\n' \
+    "$mirrors" "$codename" "$codename" "$codename" "$codename" \
+    | $sudo tee "$sources" >/dev/null
+fi
 $sudo apt-get update
 $sudo apt-get clean
 $sudo apt-get install -y --no-install-recommends ${fix:-} --download-only "$@"
