@@ -491,7 +491,7 @@ count and the scalar's full-precision eligibility decision.
 | Source notes | Skills eligible for a number |
 |---|---|
 | Up to 900, or through 1,200 without playable mines | All eight |
-| 901–1,200 with playable mines | Handstream with a row of three or more heads. At an unrounded scalar of exactly 19, Stamina also qualifies, and Jumpstream qualifies with an exactly-two-head row. All three use the original network costs. |
+| 901–1,200 with playable mines | Handstream with a row of three or more heads. At an unrounded scalar of exactly 19, Stamina also qualifies, and Jumpstream qualifies with an exactly-two-head row. These three use the original network costs. At that same exact level, Chordjack qualifies with a chord opportunity and uses the frozen lane readout. |
 | 1,201–3,200 | Evasion on the mine densities below, JackSpeed, Chordjack, Technical, Handstream, Stamina, Stream with a single-head row and a stable display, and Jumpstream with a two-head row and either raw cost ≤1 Accuracy pp or a full-precision scalar of at least 16 |
 | 3,201–4,800 | Stream, Handstream, Stamina |
 | 4,801–8,000 with an exact 19.0 | Stream, Jumpstream, Handstream, Stamina, JackSpeed |

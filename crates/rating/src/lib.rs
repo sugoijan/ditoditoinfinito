@@ -94,7 +94,12 @@ impl MatchedSpokes {
             _ if chart.matched_profile_studied => u8::MAX,
             901..=1200 if chart.mines > 0 => {
                 if decimal == 19.0 {
-                    0b0000_1110 // Jumpstream, Handstream, Stamina
+                    chordjack_cost_pp = technical::display_costs(
+                        chart,
+                        decimal,
+                        [false, false, opportunity[5], false, false],
+                    )[2];
+                    0b0000_1110 | (u8::from(chordjack_cost_pp.is_some()) << 5)
                 } else {
                     0b0000_0100 // Handstream
                 }
@@ -383,10 +388,11 @@ mod tests {
             if scalar && matches!(notes, 901 | 1200) && last_note == "M000" {
                 let chart = features::extract(&song, 0).unwrap();
                 let (_, opportunity) = network::predict(&chart);
-                for (decimal, numeric) in [(18.999, 0b0100), (19.0, 0b1110)] {
+                for (decimal, numeric) in [(18.999, 0b0000_0100), (19.0, 0b0010_1110)] {
                     let spokes =
                         MatchedSpokes::for_chart(&chart, opportunity, decimal, &estimate.means);
                     assert_eq!(spokes.numeric, numeric);
+                    assert_eq!(spokes.chordjack_cost_pp.is_some(), decimal == 19.0);
                     assert!(spokes.jumpstream_cost_pp.is_none());
                     assert!(spokes.stamina_cost_pp.is_none());
                 }
