@@ -894,6 +894,16 @@ so.
   selector, to design first (the maintainer, 2026-11-27); questions 3 to
   8 and 10 to 16 of its section 8 built as recommended without the
   maintainer's answer.
+- [The credits revamp](credits.md) (2026-12-11): a design for the
+  maintainer to decide, nothing built: today's credits measured, what
+  each licence in use obliges and where the design keeps it, the
+  entries in three tiers (those directly involved, those indirectly,
+  the tools, libraries and asset bases), a short index with a page an
+  item recommended over one folded page or a roll, stages, and
+  sixteen choices; its section 2 lists what is wrong or missing in
+  the credits today (the OFL's text not shipped with the web's fonts,
+  the songs' chart licence links, the MPL libraries' source), to fix
+  first.
 - [Shell sharing](shell-sharing.md) (2026-10-30): done. One field
   preview skin state in `ddi_shell` for both shells; skin loads sharing
   their drawings and parsed components, one load of a skin at a time, so

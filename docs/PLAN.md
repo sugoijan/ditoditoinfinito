@@ -1234,7 +1234,10 @@ named was looked at for this list.
    approved redesign); Settings' new words in Japanese are agents'
    drafts.
 
-   Items 4, 5 and 6 are not started (2026-12-11).
+   Item 4 has a design for the maintainer to decide, with what was found
+   wrong or missing in today's credits and sixteen choices:
+   [The credits revamp](plans/credits.md) (2026-12-11; nothing built).
+   Items 5 and 6 are not started (2026-12-11).
 
 Below these, later:
 
