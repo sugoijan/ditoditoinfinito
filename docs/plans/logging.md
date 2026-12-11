@@ -63,8 +63,9 @@ leaves the device: there is no remote sink, and no seam for one.
   that target at `trace`. Parts not understood (a bare word that is no
   level, `debgu`, among them) are left out and said once. The
   dependencies whose records name a file's path, or what is unique to one
-  unit of a device, are quiet unless named (`filter::QUIET`, `*=LEVEL` leaving them; see "What a
-  record carries").
+  unit of a device, or whose warnings are about harmless content (a
+  song's tags, round QL), are quiet unless named (`filter::QUIET`,
+  `*=LEVEL` leaving them; see "What a record carries").
 - The records (`record.rs`): see "What a record carries".
 - The writers (`Writer`): `Stderr` (desktop; up to a level of its own and
   but the targets another writer shows), the browser's console by level
@@ -763,7 +764,23 @@ module (`gilrs_core::platform::platform::ff`: on Linux its errors print
 the device node's file, a path; the game asks for no force feedback).
 gilrs-core's other lines (Windows' gamepads) name a slot's number and an
 error.
-wgpu, naga, winit, symphonia, ureq and tungstenite stay at `warn`.
+Symphonia's were read for round QL (0.6.1, every crate the game links):
+`symphonia_metadata` warns of a music file's tags alone (an ID3v2 frame
+skipped or its padding, a malformed Vorbis comment, a FLAC cuesheet
+clamped) and `symphonia_core::formats::probe` of trailing tags skipped
+for an error and of junk skipped before the stream; the sound is as it
+should be, and a player's terminal said it at every such song. Both are
+kept to their errors (`filter::QUIET`, unless named: the probe's errors,
+a file it could not read, still show). Its formats' and codecs' crates
+stay at `warn`: an Ogg page's checksum or a discontinuity, an MP3
+frame's header or its main data, a FLAC frame lost say the sound may be
+wrong (the MP3 reader's "unexpected Xing tag" is harmless but beside
+them, in the same module, so left). symphonia-format-riff, the Vorbis
+and PCM codecs and symphonia-common log nothing to quiet, nor do the
+other decoders the game links (rubato without its `log` feature,
+rusty-opus, ogg).
+wgpu, naga, winit, the rest of symphonia, ureq and tungstenite stay at
+`warn`.
 
 The backstop for what nobody read (`ddi_log::redact`): the ring and the
 file keep a record with the game's folders written `cache:`, `data:` and

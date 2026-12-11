@@ -21,8 +21,9 @@
 //! by [`Filter::parse`].
 //!
 //! The dependencies whose records name a file's path, or what is unique
-//! to one unit of a device, are quiet unless named ([`QUIET`]): `*=debug`
-//! leaves them as they are.
+//! to one unit of a device, or whose warnings are about harmless content
+//! (a song's tags), are quiet unless named ([`QUIET`]): `*=debug` leaves
+//! them as they are.
 
 use std::fmt;
 
@@ -159,7 +160,18 @@ pub const DEFAULT: Max = Max::Up(Level::Info);
 /// controller is made from its hardware address. Its force feedback's
 /// module is off too: on Linux its errors print the device node's file,
 /// a path (the game asks for no force feedback; nothing is lost).
-pub const QUIET: [(&str, Max); 8] = [
+///
+/// Symphonia's reading of a music file's tags, too (round QL): a tag it
+/// cannot read is passed over and the sound is as it should be, so its
+/// warnings say nothing a player can act on, at every song (a malformed
+/// Vorbis comment, an ID3v2 frame skipped). `symphonia_metadata` warns of
+/// nothing else, and `symphonia_core::formats::probe` only of trailing
+/// tags skipped for an error and of junk skipped before the stream (its
+/// errors, a probe that found nothing, still show). Its formats' and
+/// codecs' crates warn where the sound may be wrong (an Ogg page's
+/// checksum, an MP3 frame's header, a FLAC frame lost) and stay at the
+/// dependencies' level.
+pub const QUIET: [(&str, Max); 10] = [
     ("fontdb", Max::Up(Level::Error)),
     ("cosmic_text", Max::Up(Level::Error)),
     ("usvg", Max::Up(Level::Error)),
@@ -168,6 +180,8 @@ pub const QUIET: [(&str, Max); 8] = [
     ("gilrs_core::platform::platform::gamepad", Max::Off),
     ("gilrs_core::platform::platform::ff", Max::Off),
     ("rfd", Max::Off),
+    ("symphonia_metadata", Max::Up(Level::Error)),
+    ("symphonia_core::formats::probe", Max::Up(Level::Error)),
 ];
 
 /// What [`Filter::parse`] could not read.
@@ -470,6 +484,26 @@ mod tests {
             );
             assert!(!f.allows(t, Level::Info), "{t}: at the dependencies' level");
         }
+        // Round QL: Symphonia's tags and its probe's skipped junk, quiet;
+        // what says the sound may be wrong, at the dependencies' level.
+        for t in [
+            "symphonia_metadata::embedded::vorbis",
+            "symphonia_metadata::id3v2",
+            "symphonia_core::formats::probe",
+        ] {
+            assert!(!f.allows(t, Level::Warn), "{t}");
+            assert!(f.allows(t, Level::Error), "{t}");
+        }
+        for t in [
+            "symphonia_format_ogg::demuxer",
+            "symphonia_bundle_mp3::demuxer",
+            "symphonia_bundle_flac::demuxer",
+            "symphonia_core::io",
+            "symphonia_core::formats::util",
+        ] {
+            assert!(f.allows(t, Level::Warn), "{t}: the sound may be wrong");
+            assert!(!f.allows(t, Level::Info), "{t}");
+        }
         assert!(f.allows("wgpu_core", Level::Warn), "the others at warn");
         let (f, _) = Filter::parse("*=debug");
         assert!(!f.allows("fontdb", Level::Warn), "not by the star");
@@ -477,12 +511,22 @@ mod tests {
             !f.allows("gilrs_core::platform::platform::gamepad", Level::Error),
             "not by the star"
         );
-        let (f, _) = Filter::parse("fontdb=warn,gilrs_core::platform::platform::gamepad=warn");
+        let (f, _) = Filter::parse(
+            "fontdb=warn,gilrs_core::platform::platform::gamepad=warn,symphonia_metadata=warn,symphonia_core=warn",
+        );
         assert!(f.allows("fontdb", Level::Warn), "named");
+        assert!(f.allows("symphonia_metadata::embedded::vorbis", Level::Warn), "named");
+        assert!(!f.allows("symphonia_metadata::embedded::vorbis", Level::Info), "named at warn");
+        assert!(
+            !f.allows("symphonia_core::formats::probe", Level::Warn),
+            "a family's name leaves a longer quiet item as it is"
+        );
         assert!(
             f.allows("gilrs_core::platform::platform::gamepad", Level::Warn),
             "named"
         );
+        let (f, _) = Filter::parse("symphonia_core::formats::probe=warn");
+        assert!(f.allows("symphonia_core::formats::probe", Level::Warn), "named");
         let (back, _) = Filter::parse(&Filter::default().text());
         assert_eq!(back, Filter::default());
     }

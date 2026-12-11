@@ -381,7 +381,8 @@ Rust and the browser are implementation details, not advertised features.
   reader (`DDI_LOG=info,ddi::room=debug,wgpu=warn`: a bare level the
   game's targets, `ddi…`; targets matched by whole segments; the
   dependencies at warn unless named, those naming paths or what is
-  unique to one unit of a device quieter, `filter::QUIET`; `filter.rs`); the dependencies' `log`
+  unique to one unit of a device quieter, and Symphonia's warnings of a
+  song's tags, `filter::QUIET`; `filter.rs`); the dependencies' `log`
   records through our own `log::Log` (`bridge.rs`); writers the shells
   add (`Writer`): `Stderr` (its lines colored where the shell says,
   `terminal.rs`: `colors_wanted`, `colored_line`), `Ring` (the last 512

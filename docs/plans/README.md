@@ -669,7 +669,7 @@ so.
   player's terminal quiet: what happens during a run a `debug` record,
   printed by no run (`DDI_LOG` shows it); the snapshot at quit printed
   by the runs that measure or test alone; the library's routine findings
-  at `info`. Later: the other edges (a
+  at `info`; Symphonia's tag warnings quiet. Later: the other edges (a
   room's link, an import), an area a round.
 - [Localization](localization.md) (2026-11-07): steps 1 to 5 done (the
   groundwork; Noto Sans CJK JP's cuts on both shells, the font stack by
