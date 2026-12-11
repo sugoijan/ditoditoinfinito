@@ -41,6 +41,33 @@ pub(super) struct Chart {
 }
 
 impl Chart {
+    /// Eight consecutive chord rows with shared lanes and at most 180 ms between heads.
+    pub(super) fn has_long_chord_run(&self) -> bool {
+        let mut previous_mask = 0;
+        let mut previous_time = 0.0;
+        let mut run = 0;
+        for row in &self.rows {
+            let [taps, holds, rolls, lifts, _] = row.masks;
+            let heads = taps | holds | rolls | lifts;
+            if heads == 0 {
+                continue;
+            }
+            if heads.count_ones() < 2 {
+                run = 0;
+            } else if heads & previous_mask != 0 && row.time - previous_time <= 0.180_000_000_1 {
+                run += 1;
+            } else {
+                run = 1;
+            }
+            if run == 8 {
+                return true;
+            }
+            previous_mask = heads;
+            previous_time = row.time;
+        }
+        false
+    }
+
     pub(super) fn qualifies_scalar(&self, decimal: f64) -> bool {
         if self.heads < 48.0 || self.has_lifts {
             return false;

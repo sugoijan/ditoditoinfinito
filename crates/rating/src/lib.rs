@@ -93,16 +93,14 @@ impl MatchedSpokes {
         let validated = match chart.source_notes {
             _ if chart.matched_profile_studied => u8::MAX,
             901..=1200 if chart.mines > 0 => {
-                if decimal == 19.0 {
-                    chordjack_cost_pp = technical::display_costs(
-                        chart,
-                        decimal,
-                        [false, false, opportunity[5], false, false],
-                    )[2];
-                    0b0000_1110 | (u8::from(chordjack_cost_pp.is_some()) << 5)
-                } else {
-                    0b0000_0100 // Handstream
-                }
+                let chordjack = opportunity[5] && (decimal == 19.0 || !chart.has_long_chord_run());
+                chordjack_cost_pp = technical::display_costs(
+                    chart,
+                    decimal,
+                    [false, false, chordjack, false, false],
+                )[2];
+                let network_spokes = if decimal == 19.0 { 0b1110 } else { 0b0100 };
+                network_spokes | (u8::from(chordjack_cost_pp.is_some()) << 5)
             }
             1201..=3200 => {
                 let stream = opportunity[0] && radar::stream_display_stable(decimal, means);
@@ -337,6 +335,32 @@ mod tests {
     use ddi_chart::formats::sm::{parse_sm, parse_ssc};
 
     #[test]
+    fn short_mine_charts_withhold_only_long_chord_runs_below_the_ceiling() {
+        for (split, long) in [("0000", true), ("M000", true), ("1000", false)] {
+            let mut rows = vec!["1000"; 912];
+            rows[..9].copy_from_slice(&[
+                "1100", "1100", "1100", "1100", split, "0110", "0110", "0110", "0110",
+            ]);
+            rows[10] = "M000";
+            let measures: Vec<_> = rows.chunks(16).map(|rows| rows.join("\n")).collect();
+            // The empty or mine-only row leaves 150 ms between the two middle chords.
+            let song = parse_sm(&format!(
+                "#BPMS:0=200;#NOTES:dance-single::Hard:1::{};",
+                measures.join(",\n")
+            ))
+            .unwrap();
+            let chart = features::extract(&song, 0).unwrap();
+            assert_eq!(chart.has_long_chord_run(), long);
+            let (means, opportunity) = network::predict(&chart);
+            for (level, qualified) in [(18.999, !long), (19.0, true)] {
+                let spokes = MatchedSpokes::for_chart(&chart, opportunity, level, &means);
+                assert_eq!(spokes.numeric & (1 << 5) != 0, qualified);
+                assert_eq!(spokes.chordjack_cost_pp.is_some(), qualified);
+            }
+        }
+    }
+
+    #[test]
     fn scalar_matched_profile_and_all_level_qualification() {
         for (notes, bpm, last_note, scalar, matched, readouts) in [
             (900, 120, "1000", true, true, true),
@@ -388,11 +412,11 @@ mod tests {
             if scalar && matches!(notes, 901 | 1200) && last_note == "M000" {
                 let chart = features::extract(&song, 0).unwrap();
                 let (_, opportunity) = network::predict(&chart);
-                for (decimal, numeric) in [(18.999, 0b0000_0100), (19.0, 0b0010_1110)] {
+                for (decimal, numeric) in [(18.999, 0b0010_0100), (19.0, 0b0010_1110)] {
                     let spokes =
                         MatchedSpokes::for_chart(&chart, opportunity, decimal, &estimate.means);
                     assert_eq!(spokes.numeric, numeric);
-                    assert_eq!(spokes.chordjack_cost_pp.is_some(), decimal == 19.0);
+                    assert!(spokes.chordjack_cost_pp.is_some());
                     assert!(spokes.jumpstream_cost_pp.is_none());
                     assert!(spokes.stamina_cost_pp.is_none());
                 }

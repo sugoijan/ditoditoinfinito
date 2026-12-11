@@ -2106,7 +2106,8 @@ Rust and the browser are implementation details, not advertised features.
   qualification covers 1,200 mine-free source notes and 900 with mines. At 901–1,200 notes with playable mines,
   the original Handstream cost qualifies with a row of three or more heads. At an unrounded scalar
   of exactly 19, Stamina and Jumpstream (with an exactly-two-head row) also qualify, as does Chordjack
-  with a chord opportunity, using the shared lane readout. Longer
+  with a chord opportunity, using the shared lane readout. Below 19, Chordjack also qualifies
+  when the longest run of chord rows sharing a lane up to 180 ms apart is shorter than eight. Longer
   scalar-qualified charts use the validated skill bands through 8,000. At
   1,201–3,200 notes Stream requires a single-head row and checks the sensitivity of
   the shared numeric display in `ddi_rating::radar`. Stamina in that band checks
