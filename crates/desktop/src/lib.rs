@@ -346,9 +346,16 @@ pub fn run() {
         }),
         fake_pad.as_deref(),
     );
-    // The lines printed as the game quits; the process ends after them,
-    // its window still open (`Shell::exit`, `quit.rs`).
-    shell.on_exit = Some(Box::new(move |shell: &shell::Shell| report(shell, probe)));
+    // The lines printed as the game quits, by the runs that measure or
+    // test alone (`args::prints_report`, round QL); the process ends
+    // after them, its window still open (`Shell::exit`, `quit.rs`), the
+    // same way for every run.
+    let prints = args::prints_report(args::Args(&args), start_log::on());
+    shell.on_exit = Some(Box::new(move |shell: &shell::Shell| {
+        if prints {
+            report(shell, probe);
+        }
+    }));
     start_log::mark("event loop runs");
     if let Err(e) = event_loop.run_app(&mut *shell) {
         ddi_log::error!(target: "ddi::shell", error = %e, "the event loop failed");
@@ -927,10 +934,11 @@ pub fn prepare(args: &[String]) -> Option<Prepared> {
     })
 }
 
-/// The run's snapshot, printed as it quits (the summary `--seconds` runs
-/// are read by): the state it ended in, with the audio clock's samples of
-/// a timed run. No run prints what happened during it (round QL): those
-/// moments are records as they happen.
+/// The run's snapshot, printed as it quits by the runs that measure or
+/// test (`args::REPORTS`: the summary `--seconds` runs are read by): the
+/// state it ended in, with the audio clock's samples of a timed run. A
+/// player's run prints none of it, and no run prints what happened
+/// during it (round QL): those moments are records as they happen.
 fn report(shell: &shell::Shell, probe: Probe) {
     // A play still running when the window closed.
     if let Some(text) = shell.pacing_text() {

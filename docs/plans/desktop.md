@@ -1151,8 +1151,9 @@ same offset.
 - **Links:** `crates/desktop/src/os.rs` as now (`open`, `rundll32`, `xdg-open`).
 - **Quitting** (2026-11-07, `crates/desktop/src/quit.rs`): the shell
   ends the process itself, from inside the event loop once what quits
-  with the game is done (the importer's shutdown, the lines printed at
-  exit), with its window still open, as AppKit's own `terminate:` ends
+  with the game is done (the importer's shutdown, the snapshot printed
+  at exit by the runs that measure or test, `args::REPORTS`, round QL),
+  with its window still open, as AppKit's own `terminate:` ends
   an app; the system takes the window down with the process. winit
   closes every window as its loop ends, and on macOS a window closed in
   its fullscreen Space starts the Space's way out, which the app runs

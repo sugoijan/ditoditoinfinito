@@ -251,7 +251,11 @@ decision of 2026-12-11):
   as its thread ends: a GPU device's, as such a test ends).
 - **The state the run ended in** (a snapshot: frames, theme, layers,
   input, library, announcers, audio, devices, the clock's samples, the
-  pacing table) stays a print at quit, byte for byte as before. Its
+  pacing table) stays a print, byte for byte as before, and only for
+  the runs that measure or test (`ddi_desktop::args::REPORTS`:
+  `--seconds`, `--pacing-report`, `--fake-pad`, `--lose-device-after`,
+  `--load-ms`; and `DDI_START_LOG=1`). A player's run prints none of it,
+  and quits the same way (`Shell::on_exit` runs for every run). Its
   `theme:` line names the song shown, which a print may and a record
   never does.
 

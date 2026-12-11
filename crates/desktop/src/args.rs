@@ -16,6 +16,31 @@ pub const OPENS_SELECT: [&str; 6] = [
     "--cpu",
 ];
 
+/// The flags of the runs that measure or test, which print the run's
+/// snapshot as they quit (`crate::run`'s report, round QL: the state it
+/// ended in, the frames, theme, layers, input, library, announcers,
+/// audio, devices, the clock's samples and the pacing table): `--seconds`
+/// (the summary scripts, watchdogs and agents read), `--pacing-report`,
+/// and the testing aids whose effects the snapshot says (`--fake-pad`'s
+/// keys and pad edges, `--lose-device-after`'s devices lost,
+/// `--load-ms`'s frames). A player's own run prints none of it. What
+/// happened during a run (a preview decoded, a line said, a play's
+/// judgments) is never printed by any run: it is a record as it happens,
+/// at `debug` in its area (`DDI_LOG=ddi::play=debug,ddi::announcer=debug`).
+pub const REPORTS: [&str; 5] = [
+    "--seconds",
+    "--pacing-report",
+    "--fake-pad",
+    "--lose-device-after",
+    "--load-ms",
+];
+
+/// Whether the run prints its snapshot as it quits: one of [`REPORTS`]
+/// given, or the start measured (`timeline`, `DDI_START_LOG=1`).
+pub fn prints_report(a: Args, timeline: bool) -> bool {
+    timeline || a.any(&REPORTS)
+}
+
 /// The command line's words (the program's name left out).
 #[derive(Clone, Copy)]
 pub struct Args<'a>(pub &'a [String]);
@@ -111,6 +136,37 @@ mod tests {
         assert_eq!(a.on_off("--sharing"), Some(true));
         assert_eq!(a.on_off("--mp-rules-first"), Some(false));
         assert_eq!(a.on_off("--mp-watch-link"), None);
+    }
+
+    /// Round QL: the runs that measure or test print the snapshot as they
+    /// quit, and only they; a player's run, whatever else it opens,
+    /// prints nothing of it.
+    #[test]
+    fn only_the_runs_that_measure_or_test_print_the_report() {
+        for run in [
+            "--silent --seconds 5",
+            "--screen options --seconds 3 --silent",
+            "--play x --pacing-report",
+            "--screen options --fake-pad 1.0:13+,1.1:13-",
+            "--lose-device-after 4",
+            "--play x --auto --load-ms 8",
+        ] {
+            let w = words(run);
+            assert!(prints_report(Args(&w), false), "{run}");
+        }
+        for run in [
+            "",
+            "--play x --chart 2 --auto --start",
+            "--screen select --songs a",
+            "--replay p --results",
+            "--calibrate audio --auto --silent",
+            "--join LINK",
+            "--volume 0.005 --silent",
+        ] {
+            let w = words(run);
+            assert!(!prints_report(Args(&w), false), "{run}");
+            assert!(prints_report(Args(&w), true), "{run}: the start measured");
+        }
     }
 
     /// Memory, counting its flushes.

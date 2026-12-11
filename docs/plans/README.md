@@ -667,7 +667,8 @@ so.
   area a shell moved onto it. Round LP (2026-12-09): a play's load,
   start and end as records on both shells. Round QL (2026-12-11): a
   player's terminal quiet: what happens during a run a `debug` record,
-  printed by no run (`DDI_LOG` shows it). Later: the other edges (a
+  printed by no run (`DDI_LOG` shows it); the snapshot at quit printed
+  by the runs that measure or test alone. Later: the other edges (a
   room's link, an import), an area a round.
 - [Localization](localization.md) (2026-11-07): steps 1 to 5 done (the
   groundwork; Noto Sans CJK JP's cuts on both shells, the font stack by
