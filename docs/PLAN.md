@@ -1239,9 +1239,10 @@ named was looked at for this list.
    Item 4 has a design for the maintainer to decide:
    [The credits revamp](plans/credits.md) (2026-12-11). Its stage 0 is
    built (what was wrong or missing in the credits' licence notices and
-   sources); the maintainer accepted its recommendations and steered
-   its screen that day, and five choices are still open. The screen
-   itself is not built.
+   sources); the maintainer accepted its recommendations and chose
+   the screen's shape on 2026-12-12, a roll with a detail view over
+   it, and nine choices are still open. The screen itself is not
+   built.
    Items 5 and 6 are not started (2026-12-11).
 
 Below these, later:

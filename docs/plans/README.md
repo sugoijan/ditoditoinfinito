@@ -894,19 +894,21 @@ so.
   selector, to design first (the maintainer, 2026-11-27); questions 3 to
   8 and 10 to 16 of its section 8 built as recommended without the
   maintainer's answer.
-- [The credits revamp](credits.md) (2026-12-11): a design for the
-  maintainer to decide, its stage 0 built (round CR0) and its screen
-  reworked to his steer of that day: today's credits measured, what
-  each licence in use obliges and which entries are courtesy, the
-  entries in three tiers (those directly involved, those indirectly,
-  the tools, libraries and asset bases), what a model made or helped
-  make from the repository's records, two variants of a first screen
-  without an index or explanations where depth comes from opening a
-  thing (names on one screen, recommended, or three cards), stages,
-  and five choices still open; its section 2 lists what was wrong or
-  missing in the credits (the OFL's text not shipped with the web's
-  fonts, the songs' chart licence links, the MPL libraries' source),
-  fixed in stage 0.
+- [The credits revamp](credits.md) (2026-12-11, its screen redesigned
+  2026-12-12): a design for the maintainer to decide, its stage 0 built
+  (round CR0): today's credits measured, what each licence in use
+  obliges and which entries are courtesy, the entries in three tiers
+  (those directly involved, those indirectly, the tools, libraries and
+  asset bases), what a model made or helped make from the repository's
+  records, and the screen as the maintainer chose it: a roll over the
+  menu's rain that can be scrolled by hand and ends on "Thank you for
+  playing!", its header, footer and scrollbar hidden until there is
+  activity, each entry opening a detail view over the paused roll with
+  one level further inside it (a pop-up recommended); stages, and nine
+  choices still open; its section 2 lists what was wrong or missing in
+  the credits (the OFL's text not shipped with the web's fonts, the
+  songs' chart licence links, the MPL libraries' source), fixed in
+  stage 0.
 - [Shell sharing](shell-sharing.md) (2026-10-30): done. One field
   preview skin state in `ddi_shell` for both shells; skin loads sharing
   their drawings and parsed components, one load of a skin at a time, so
