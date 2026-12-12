@@ -909,20 +909,6 @@ so.
   the credits (the OFL's text not shipped with the web's fonts, the
   songs' chart licence links, the MPL libraries' source), fixed in
   stage 0.
-||||||| parent of 902e6b9af (Survey what only tests use in the builds players get)
-- [The credits revamp](credits.md) (2026-12-11): a design for the
-  maintainer to decide, its stage 0 built (round CR0) and its screen
-  reworked to his steer of that day: today's credits measured, what
-  each licence in use obliges and which entries are courtesy, the
-  entries in three tiers (those directly involved, those indirectly,
-  the tools, libraries and asset bases), what a model made or helped
-  make from the repository's records, two variants of a first screen
-  without an index or explanations where depth comes from opening a
-  thing (names on one screen, recommended, or three cards), stages,
-  and five choices still open; its section 2 lists what was wrong or
-  missing in the credits (the OFL's text not shipped with the web's
-  fonts, the songs' chart licence links, the MPL libraries' source),
-  fixed in stage 0.
 - [What only tests use, in the builds players get](test-only-code.md)
   (2026-12-12): a survey and a proposal, nothing built (round TO). What
   ships today that only tests, tools and development reach (desktop's
