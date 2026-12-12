@@ -108,10 +108,15 @@ impl MatchedSpokes {
                     decimal,
                     [false, opportunity[4], chordjack, technical, evasion],
                 );
+                let stream = opportunity[0]
+                    && decimal < 19.0
+                    && mines_per_head <= 1.0
+                    && radar::stream_display_stable(decimal, means);
                 let jumpstream =
                     opportunity[1] && (decimal == 19.0 || !chart.has_clustered_triples());
                 let network_spokes = if decimal == 19.0 { 0b1100 } else { 0b0100 };
                 network_spokes
+                    | u8::from(stream)
                     | (u8::from(jumpstream) << 1)
                     | (u8::from(evasion_cost_pp.is_some()) << 7)
                     | (u8::from(decimal < 19.0 || technical_cost_pp.is_some()) << 6)
@@ -474,7 +479,7 @@ mod tests {
             if scalar && matches!(notes, 901 | 1200) && last_note == "M000" {
                 let chart = features::extract(&song, 0).unwrap();
                 let (_, opportunity) = network::predict(&chart);
-                for (decimal, numeric) in [(18.999, 0b1111_0110), (19.0, 0b1111_1110)] {
+                for (decimal, numeric) in [(18.999, 0b1111_0111), (19.0, 0b1111_1110)] {
                     let spokes =
                         MatchedSpokes::for_chart(&chart, opportunity, decimal, &estimate.means);
                     assert_eq!(spokes.numeric, numeric);
@@ -562,6 +567,32 @@ mod tests {
             let raw = ddi_library::manifest::matched_profile(decimal, &means)[1];
             assert_ne!(spokes.numeric & 2, 0);
             assert_eq!(spokes.jumpstream_cost_pp, Some(raw));
+        }
+    }
+
+    #[test]
+    fn short_mine_chart_stream_checks_density_level_and_display_sensitivity() {
+        let measure = ["1M00"; 16].join("\n");
+        let measures = vec![measure; 30].join(",\n");
+        for (extra, equal_counts) in [("0000", true), ("00M0", false)] {
+            let song = parse_sm(&format!(
+                "#BPMS:0=120;#NOTES:dance-single::Hard:1::{measures},{extra};"
+            ))
+            .unwrap();
+            let chart = features::extract(&song, 0).unwrap();
+            let mut opportunity = [false; 8];
+            opportunity[0] = true;
+            for (level, cost, numeric) in [
+                (18.999, 17.38, equal_counts),
+                (19.0, 17.38, false),
+                (18.999, 6.15, false),
+            ] {
+                let mut means = [[0.; 9]; 10];
+                means[9][1] = cost;
+                let spokes = MatchedSpokes::for_chart(&chart, opportunity, level, &means);
+                assert_eq!(spokes.numeric & 1 != 0, numeric);
+                assert_eq!(spokes.inactive & 1, 0);
+            }
         }
     }
 

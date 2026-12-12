@@ -491,15 +491,15 @@ count and the scalar's full-precision eligibility decision.
 | Source notes | Skills eligible for a number |
 |---|---|
 | Up to 900, or through 1,200 without playable mines | All eight |
-| 901–1,200 with playable mines | Handstream with a row of three or more heads. At an unrounded scalar of exactly 19, Stamina also qualifies, and Jumpstream qualifies with an exactly-two-head row. Below 19, Jumpstream qualifies with an exactly-two-head row and at most two rows of three or more heads in any closed two-second window. These three skills use the original network costs. Technical uses the original network cost below 19 and the frozen lane readout at exactly 19 before rounding. Evasion uses the frozen lane readout below 0.20 playable mines per playable head. JackSpeed uses the frozen lane readout with a single-head row at any qualified scalar. Chordjack uses the frozen lane readout with a chord opportunity at exactly 19, or below 19 when no run reaches eight consecutive chord rows sharing a lane up to 180 ms apart. |
+| 901–1,200 with playable mines | Handstream with a row of three or more heads. At an unrounded scalar of exactly 19, Stamina also qualifies, and Jumpstream qualifies with an exactly-two-head row. Below 19, Jumpstream qualifies with an exactly-two-head row and at most two rows of three or more heads in any closed two-second window. These three skills use the original network costs. Stream qualifies below 19 before rounding with a single-head row, at most one playable mine per playable head and a stable display. Technical uses the original network cost below 19 and the frozen lane readout at exactly 19 before rounding. Evasion uses the frozen lane readout below 0.20 playable mines per playable head. JackSpeed uses the frozen lane readout with a single-head row at any qualified scalar. Chordjack uses the frozen lane readout with a chord opportunity at exactly 19, or below 19 when no run reaches eight consecutive chord rows sharing a lane up to 180 ms apart. |
 | 1,201–3,200 | Evasion on the mine densities below, JackSpeed, Chordjack, Technical, Handstream, Stamina, Stream with a single-head row and a stable display, and Jumpstream with a two-head row and either raw cost ≤1 Accuracy pp or a full-precision scalar of at least 16 |
 | 3,201–4,800 | Stream, Handstream, Stamina |
 | 4,801–8,000 with an exact 19.0 | Stream, Jumpstream, Handstream, Stamina, JackSpeed |
 
-For Stream at 1,201–3,200 notes, song select uses the original network cost.
+Both Stream rules requiring a stable display use the original network cost.
 At the chart’s matched level, varying the signed Stream cost by ±1 percentage point of Accuracy
 must move its displayed number by at most 1.5 and its radius by at most 0.08
-of the outer radius in either direction. The display passed teacher checks on 40 charts excluded by
+of the outer radius in either direction. At 1,201–3,200 notes the display passed teacher checks on 40 charts excluded by
 the former pattern check, 40 matched controls and 118 fresh song families.
 
 For Jumpstream in the 1,201–3,200 band, the cutoff uses the signed raw cost
