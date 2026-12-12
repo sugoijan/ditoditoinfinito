@@ -95,16 +95,23 @@ impl MatchedSpokes {
             _ if chart.matched_profile_studied => u8::MAX,
             901..=1200 if chart.mines > 0 => {
                 let chordjack = opportunity[5] && (decimal == 19.0 || !chart.has_long_chord_run());
+                let technical = opportunity[6] && decimal == 19.0;
                 let evasion = opportunity[7] && mines_per_head < 0.20;
-                [_, jackspeed_cost_pp, chordjack_cost_pp, _, evasion_cost_pp] =
-                    technical::display_costs(
-                        chart,
-                        decimal,
-                        [false, opportunity[4], chordjack, false, evasion],
-                    );
+                [
+                    _,
+                    jackspeed_cost_pp,
+                    chordjack_cost_pp,
+                    technical_cost_pp,
+                    evasion_cost_pp,
+                ] = technical::display_costs(
+                    chart,
+                    decimal,
+                    [false, opportunity[4], chordjack, technical, evasion],
+                );
                 let network_spokes = if decimal == 19.0 { 0b1110 } else { 0b0100 };
                 network_spokes
                     | (u8::from(evasion_cost_pp.is_some()) << 7)
+                    | (u8::from(decimal < 19.0 || technical_cost_pp.is_some()) << 6)
                     | (u8::from(jackspeed_cost_pp.is_some()) << 4)
                     | (u8::from(chordjack_cost_pp.is_some()) << 5)
             }
@@ -432,12 +439,13 @@ mod tests {
             if scalar && matches!(notes, 901 | 1200) && last_note == "M000" {
                 let chart = features::extract(&song, 0).unwrap();
                 let (_, opportunity) = network::predict(&chart);
-                for (decimal, numeric) in [(18.999, 0b1011_0100), (19.0, 0b1011_1110)] {
+                for (decimal, numeric) in [(18.999, 0b1111_0100), (19.0, 0b1111_1110)] {
                     let spokes =
                         MatchedSpokes::for_chart(&chart, opportunity, decimal, &estimate.means);
                     assert_eq!(spokes.numeric, numeric);
                     assert!(spokes.jackspeed_cost_pp.is_some());
                     assert!(spokes.chordjack_cost_pp.is_some());
+                    assert_eq!(spokes.technical_cost_pp.is_some(), decimal == 19.0);
                     assert!(spokes.evasion_cost_pp.is_some());
                     assert!(spokes.jumpstream_cost_pp.is_none());
                     assert!(spokes.stamina_cost_pp.is_none());
