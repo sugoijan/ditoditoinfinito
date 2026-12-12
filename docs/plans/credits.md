@@ -1588,8 +1588,10 @@ Where it differs from sections 5 and 6, and why:
   so there is no level to open.
 - A library that ships two licence texts (four on desktop) shows both
   on its one level, not one level each.
-- The pop-up focuses its first row when it opens, not Close, so the
-  presses counted above are the presses a person makes.
+- The pop-up focuses its first item when it opens, not Close, so the
+  presses counted above are the presses a person makes (Enter's; the
+  libraries' pop-up puts the MPL libraries' source links before its
+  rows, eight Downs on the web's to the first).
 - Privacy and Terms are two lines of the roll's last part, beside the
   game's own line.
 - The roll's headings are written in sentence case, the theme's way.
@@ -1599,9 +1601,10 @@ Where it differs from sections 5 and 6, and why:
   use; `just l10n-check` fails until it is run.
 
 Lengths with the generated credits, the roll from its title to the
-thanks: 1,741 px at 1280×720 (3.4 screens, 44 s at 40 px/s) and 2,377
-px on a phone held upright at 390×844 (3.3 screens, 59 s); desktop's
-1,763 and 2,417 px.
+thanks, as the tests' text measures it: 1,741 px at 1280×720 (3.4
+screens, 44 s at 40 px/s) and 2,377 px on a phone held upright at
+390×844 (3.3 screens, 59 s); desktop's 1,763 and 2,417 px; in headless
+Chrome the web's 1,797 px (45 s) and 2,433 px (61 s).
 
 Stage 0 was built in round CR0 (2026-12-11). The songs' records keep
 the licence's own link in `url` and the declaration's page in
