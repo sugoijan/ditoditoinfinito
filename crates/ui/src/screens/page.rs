@@ -412,6 +412,9 @@ pub struct PageScreen {
     /// The id of its button that opens Settings (calibration's menu),
     /// which the settings shortcut presses ([`Screen::settings_target`]).
     settings_button: Option<String>,
+    /// Its column alone at this place, inside another frame
+    /// ([`PageColumn`]): no ground, bars or debug state of its own.
+    inset: Option<[f32; 4]>,
 }
 
 /// What the settings shortcut activates on a page with a Settings button.
@@ -449,6 +452,7 @@ impl PageScreen {
             place: None,
             icons: None,
             settings_button: None,
+            inset: None,
         }
     }
 
@@ -1193,7 +1197,9 @@ impl PageScreen {
 
     fn rebuild_column(&mut self, root: &mut Actor) {
         self.draw_column(root);
-        self.publish();
+        if self.inset.is_none() {
+            self.publish();
+        }
     }
 
     /// The column and its scrollbar as they are now.
@@ -1265,7 +1271,9 @@ impl PageScreen {
             self.scroll = to;
             self.draw_column(root);
             // The debug state's item names stay as they are: only this.
-            self.env.state.borrow_mut().scroll = self.scroll;
+            if self.inset.is_none() {
+                self.env.state.borrow_mut().scroll = self.scroll;
+            }
         }
     }
 
@@ -1928,5 +1936,174 @@ impl<M: PageModel> Screen for FedPage<M> {
             self.page.message(&Message::new(PAGE_CHANGED), root, cx);
         }
         self.model.after(&mut self.page, root, cx);
+    }
+}
+
+/// A page's column alone, inside another frame at a place of its own (the
+/// credits' pop-up, `docs/plans/credits.md`, 5.5): the page's blocks laid
+/// out, drawn only where in view, stepped, scrolled by keys, the wheel, a
+/// drag and its scrollbar, exactly as a [`PageScreen`]'s, which it is in
+/// its column-only form (`Column`, `Column.Bar` and `Item<n>` in the
+/// frame's tree). Its buttons and actions are kept for the frame to read
+/// ([`PageColumn::take_pressed`]); Back, and Up past its first item and
+/// Down past its last, are left to the frame.
+pub struct PageColumn {
+    page: PageScreen,
+    pressed: Rc<RefCell<Option<String>>>,
+}
+
+impl PageColumn {
+    /// `doc`'s blocks in a column at `[x, y, w, h]` of the frame.
+    pub fn new(env: Env, doc: PageDoc, place: [f32; 4]) -> PageColumn {
+        let pressed: Rc<RefCell<Option<String>>> = Rc::default();
+        let keep = pressed.clone();
+        let shell: PageShell = Rc::new(move |call, _cx| {
+            if let PageCall::Button(id) = call {
+                *keep.borrow_mut() = Some(id);
+            }
+            None
+        });
+        let mut page = PageScreen::new(env, "column", doc).with_shell(shell, Rc::default());
+        page.inset = Some(place);
+        page.column = place;
+        page.lay_out();
+        PageColumn { page, pressed }
+    }
+
+    /// Moved to `[x, y, w, h]` (the frame laid out again), its scroll
+    /// kept where it still can be.
+    pub fn place(&mut self, place: [f32; 4]) {
+        if self.page.column != place {
+            self.page.inset = Some(place);
+            self.page.column = place;
+            self.page.lay_out();
+            self.page.scroll = self.page.scroll.clamp(0.0, self.page.max_scroll());
+        }
+    }
+
+    /// The column and its scrollbar, for the frame's tree.
+    pub fn actors(&mut self, cx: &mut Cx) -> Vec<Actor> {
+        self.page.icons = self
+            .page
+            .env
+            .look
+            .image("Page.Icons")
+            .map(|source| cx.texture(source, ACTION_H * 0.6 * Icon::CELLS as f32));
+        vec![self.page.column_actor(), self.page.bar_actor()]
+    }
+
+    /// The button or action pressed since last asked (its id).
+    pub fn take_pressed(&self) -> Option<String> {
+        self.pressed.borrow_mut().take()
+    }
+
+    pub fn scroll(&self) -> f32 {
+        self.page.scroll
+    }
+
+    /// How far it scrolls.
+    pub fn max_scroll(&self) -> f32 {
+        self.page.max_scroll()
+    }
+
+    /// The focused item's index.
+    pub fn focus(&self) -> Option<usize> {
+        self.page.focus
+    }
+
+    /// How many items it has to focus.
+    pub fn items(&self) -> usize {
+        self.page.items.len()
+    }
+
+    /// The ids of its buttons and actions, in order (tests, the debug
+    /// state).
+    pub fn buttons(&self) -> Vec<String> {
+        self.page
+            .items
+            .iter()
+            .filter_map(|i| match i {
+                Item::Button(b) => Some(b.clone()),
+                _ => None,
+            })
+            .collect()
+    }
+
+    /// Its items as a page's debug state names them (`link:<url>`,
+    /// `button:<id>`), in order: `Item<n>` is the n-th.
+    pub fn item_keys(&self) -> Vec<String> {
+        self.page.items.iter().map(PageScreen::item_key).collect()
+    }
+
+    /// The links' addresses, in order.
+    pub fn links(&self) -> Vec<String> {
+        self.page
+            .items
+            .iter()
+            .filter_map(|i| match i {
+                Item::Link(u) => Some(u.clone()),
+                _ => None,
+            })
+            .collect()
+    }
+
+    /// Back where it was: `scroll`, and `focus` focused.
+    pub fn restore(&mut self, scroll: f32, focus: Option<usize>) {
+        self.page.scroll = scroll.clamp(0.0, self.page.max_scroll());
+        self.page.focus = focus.filter(|&f| f < self.page.items.len());
+    }
+
+    /// Focuses its first item in view, where none is.
+    pub fn focus_first(&mut self, root: &mut Actor) {
+        if self.page.focus.is_none() && !self.page.items.is_empty() {
+            self.page.step(true, root);
+        }
+    }
+
+    /// Lets its focus go (the frame's buttons took it).
+    pub fn unfocus(&mut self, root: &mut Actor) {
+        if self.page.focus.take().is_some() {
+            self.page.draw_column(root);
+        }
+    }
+
+    /// Input for the column; what it leaves (Back; Up past its first
+    /// item, Down past its last) is the frame's.
+    pub fn input(&mut self, input: &Input, root: &mut Actor, cx: &mut Cx) -> Handled {
+        let on_column = cx.focused().is_none_or(|f| f == "Column");
+        match input {
+            Input::Menu {
+                action: MenuAction::Back,
+                ..
+            } => return Handled::No,
+            Input::Activate { name } if name == "Link.Back" || name == "Back" => {
+                return Handled::No;
+            }
+            Input::Menu {
+                action: MenuAction::Up | MenuAction::Left,
+                ..
+            } if on_column && self.page.focus.is_none_or(|f| f == 0) && self.page.scroll <= 0.0 => {
+                self.unfocus(root);
+                return Handled::No;
+            }
+            Input::Menu {
+                action: MenuAction::Down | MenuAction::Right,
+                ..
+            } if on_column
+                && self.page.focus.map_or(self.page.items.is_empty(), |f| {
+                    f + 1 >= self.page.items.len()
+                })
+                && self.page.scroll >= self.page.max_scroll() =>
+            {
+                self.unfocus(root);
+                return Handled::No;
+            }
+            Input::Menu {
+                action: MenuAction::Up | MenuAction::Down,
+                ..
+            } if !on_column => return Handled::No,
+            _ => {}
+        }
+        self.page.input(input, root, cx)
     }
 }

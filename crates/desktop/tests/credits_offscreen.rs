@@ -1,25 +1,55 @@
-//! The theme's credits page drawn offscreen on this machine's GPU, as the
-//! desktop window draws it (`--screen credits`): the shared header with
-//! its Back button and the wordmark, and the column's scrollbar. Skipped
-//! where there is no GPU adapter (CI). `DDI_OFFSCREEN_PPM=<dir>` keeps
-//! the picture (`credits.ppm`).
+//! The theme's credits, a roll (`docs/plans/credits.md`, round CR1),
+//! drawn offscreen on this machine's GPU as the desktop window draws it
+//! (`--screen credits`): the shared header with its Back button and the
+//! wordmark, the roll over the menu's rain on its band, its scrollbar,
+//! and an entry's pop-up. Skipped where there is no GPU adapter (CI).
+//! `DDI_OFFSCREEN_PPM=<dir>` keeps the pictures (`credits.ppm`,
+//! `credits-rolling.ppm`, `credits-pop-up.ppm`).
 
 mod common;
 
 use ddi_desktop::gpu::{self, Gpu};
+use ddi_ui::Ui;
+use ddi_ui::screens::Env;
+use ddi_ui::screens::credits_roll::CreditsView;
+
+fn view(env: &Env) -> CreditsView {
+    env.state.borrow().credits.clone().expect("the roll's view")
+}
+
+fn frames(ui: &mut Ui, seconds: f32) {
+    for _ in 0..(seconds * 60.0) as usize {
+        ui.update(1.0 / 60.0);
+    }
+}
+
+/// Up or Down until the entry `key` is focused, then Enter.
+fn open(ui: &mut Ui, env: &Env, key: &str) {
+    let want = view(env).entries.iter().position(|e| e == key).expect(key) as i32;
+    for _ in 0..200 {
+        let f = view(env).focus;
+        if f == want {
+            break;
+        }
+        let down = f < want;
+        let k = if down { "ArrowDown" } else { "ArrowUp" };
+        common::ui::key_step(ui, k, k);
+    }
+    assert_eq!(view(env).focus, want, "{key}");
+    common::ui::key_step(ui, "Enter", "Enter");
+    frames(ui, 0.5);
+}
 
 #[test]
-fn the_credits_draw_with_the_header_and_a_scrollbar() {
+fn the_credits_roll_draws_with_the_header_a_scrollbar_and_a_pop_up() {
     let Some(adapter) = common::gpu::adapter_or_skip() else {
         return;
     };
     let (device, queue) = gpu::device(&adapter).expect("device");
     let format = wgpu::TextureFormat::Rgba8Unorm;
     let mut gpu = Gpu::new(device, queue, format);
-    let (mut ui, _env) = common::ui::theme("credits", common::ui::nfkd(), [1280, 720], true);
-    for _ in 0..60 {
-        ui.update(1.0 / 60.0);
-    }
+    let (mut ui, env) = common::ui::theme("credits", common::ui::nfkd(), [1280, 720], true);
+    frames(&mut ui, 1.0);
     let size = [1280, 720];
     let pixels = gpu.draw_offscreen(&mut ui, size, format);
     common::shot("credits.ppm", &pixels, size);
@@ -41,19 +71,18 @@ fn the_credits_draw_with_the_header_and_a_scrollbar() {
         title[0] >= mark[2],
         "title {title:?} after the wordmark {mark:?}"
     );
-    assert!(title[3] <= 64.0, "title {title:?}");
-    // The credits are longer than the screen: the scrollbar shows, beside
-    // the column, its thumb at the top and shorter than its track.
-    let column = ui.bounds("Column").expect("Column");
-    let bar = ui.bounds("Column.Bar").expect("Column.Bar");
+    // Under reduced motion (the helper's), still, the bars shown.
+    let v = view(&env);
+    assert_eq!(v.state, "still");
+    assert!(v.bars);
+    // Longer than the screen: the scrollbar shows beside the band, its
+    // thumb at the top and shorter than its track.
+    let band = ui.bounds("Band").expect("Band");
+    let bar = ui.bounds("Roll.Bar").expect("Roll.Bar");
     let thumb = ui.bounds("Thumb").expect("Thumb");
     assert!(
-        bar[0] >= column[2],
-        "bar {bar:?} beside the column {column:?}"
-    );
-    assert!(
-        (bar[1] - column[1]).abs() < 1.0,
-        "bar {bar:?} at the column's top"
+        bar[0] >= band[0] && bar[2] <= 1280.0,
+        "bar {bar:?} band {band:?}"
     );
     assert!(
         thumb[1] - bar[1] < 1.0,
@@ -63,17 +92,77 @@ fn the_credits_draw_with_the_header_and_a_scrollbar() {
         thumb[3] - thumb[1] < (bar[3] - bar[1]) / 2.0,
         "thumb {thumb:?} shorter than {bar:?}"
     );
+    // The libraries' pop-up over the roll, then one library's notice.
+    open(&mut ui, &env, &libraries(&env));
+    let v = view(&env);
+    assert_eq!(v.levels.len(), 1, "{v:?}");
+    let pixels = gpu.draw_offscreen(&mut ui, size, format);
+    common::shot("credits-pop-up.ppm", &pixels, size);
+    let panel = ui.bounds("Panel").expect("the pop-up's panel");
+    assert!(panel[2] - panel[0] <= 721.0 && panel[0] >= 0.0, "{panel:?}");
+    assert!(ui.bounds("Close").is_some());
+}
+
+/// The key of the libraries' line.
+fn libraries(env: &Env) -> String {
+    // The libraries are the "Built with" line after the hand's (the
+    // groups' order is the generator's).
+    let entries = view(env).entries;
+    let groups: Vec<&String> = entries.iter().filter(|e| e.starts_with("group:")).collect();
+    // fonts, video, code, (importer,) emoji, hand, libraries…: the one
+    // whose pop-up is titled Libraries.
+    for g in &groups {
+        if let Some(n) = ddi_ui::screens::credits_detail::level(
+            &credits(),
+            g,
+            ddi_ui::screens::data::Platform::Desktop,
+        ) && n.title == "Libraries"
+        {
+            return g.to_string();
+        }
+    }
+    panic!("no libraries line in {entries:?}");
+}
+
+/// The credits the shell reads.
+fn credits() -> ddi_ui::screens::credits::Credits {
+    let assets = ddi_desktop::images::assets();
+    [
+        assets.join("../target/credits/credits-desktop.json"),
+        assets.join("../../credits/credits-desktop.json"),
+        assets.join("credits/credits-desktop.json"),
+    ]
+    .iter()
+    .find_map(|p| std::fs::read_to_string(p).ok())
+    .and_then(|t| ddi_ui::screens::credits::parse(&t).ok())
+    .unwrap_or_else(ddi_ui::screens::credits::sample)
+}
+
+#[test]
+fn the_credits_roll_rolls_with_its_bars_hidden() {
+    let Some(adapter) = common::gpu::adapter_or_skip() else {
+        return;
+    };
+    let (device, queue) = gpu::device(&adapter).expect("device");
+    let format = wgpu::TextureFormat::Rgba8Unorm;
+    let mut gpu = Gpu::new(device, queue, format);
+    let (mut ui, env) = common::ui::theme("credits", common::ui::nfkd(), [1280, 720], false);
+    // Past the idle time: rolling, the bars hidden.
+    frames(&mut ui, 6.0);
+    let v = view(&env);
+    assert_eq!(v.state, "rolling", "{v:?}");
+    assert!(!v.bars);
+    let size = [1280, 720];
+    let pixels = gpu.draw_offscreen(&mut ui, size, format);
+    common::shot("credits-rolling.ppm", &pixels, size);
 }
 
 /// The desktop's own credits (`credits-desktop.json`, when `xtask
-/// gen-credits` has run): each font links its licence and folds its
-/// notice, which opens; the MPL-2.0 libraries link their source; the
-/// decoder's fold is there. Laid out without a GPU.
+/// gen-credits` has run): a font's notice, the MPL-2.0 libraries'
+/// sources and the decoder's licences in the pop-ups. Laid out without
+/// a GPU.
 #[test]
 fn the_desktop_credits_carry_the_fonts_notices_and_the_mpl_sources() {
-    // Where the shell looks from a build's staged assets: the generated
-    // file is beside the build's folder only where Cargo's target folder
-    // is the repository's own.
     let generated = ddi_desktop::images::assets().join("../../credits/credits-desktop.json");
     if !generated.is_file() {
         eprintln!(
@@ -82,44 +171,32 @@ fn the_desktop_credits_carry_the_fonts_notices_and_the_mpl_sources() {
         return;
     }
     let (mut ui, env) = common::ui::theme("credits", common::ui::nfkd(), [1280, 720], true);
-    for _ in 0..60 {
-        ui.update(1.0 / 60.0);
-    }
-    let items = env.state.borrow().page_items.clone();
-    let has = |key: &str| items.iter().any(|i| i == key);
-    assert!(has("fold:font-notice0"), "{items:?}");
-    assert!(has("link:https://openfontlicense.org/"), "{items:?}");
-    assert!(
-        has("link:https://crates.io/crates/option-ext/0.2.0"),
-        "{items:?}"
-    );
-    assert!(
-        has("link:https://crates.io/crates/symphonia-bundle-flac/0.6.1"),
-        "{items:?}"
-    );
-    assert!(
-        has("link:https://github.com/pdeljanov/Symphonia"),
-        "{items:?}"
-    );
-    assert!(has("link:video/ddi-video-helper.LICENSE.txt"), "{items:?}");
-    assert!(has("fold:configure"), "{items:?}");
-    // The first font's notice opens: focus it and press Enter.
-    let at = items.iter().position(|i| i == "fold:font-notice0").unwrap() as i32;
-    let before = env.state.borrow().page_height;
-    for _ in 0..items.len() {
-        if env.state.borrow().page_focus == at {
-            break;
+    frames(&mut ui, 1.0);
+    let c = credits();
+    let p = ddi_ui::screens::data::Platform::Desktop;
+    let mut links = Vec::new();
+    let mut notices = 0;
+    for key in ddi_ui::screens::credits_detail::every_key(&c, p) {
+        let n = ddi_ui::screens::credits_detail::level(&c, &key, p).unwrap();
+        for b in &n.blocks {
+            match b {
+                ddi_ui::screens::page::Block::Link { url, .. } => links.push(url.clone()),
+                ddi_ui::screens::page::Block::Mono(_) => notices += 1,
+                _ => {}
+            }
         }
-        common::ui::key_step(&mut ui, "ArrowDown", "ArrowDown");
     }
-    assert_eq!(env.state.borrow().page_focus, at);
-    common::ui::key_step(&mut ui, "Enter", "Enter");
-    for _ in 0..30 {
-        ui.update(1.0 / 60.0);
-    }
-    let after = env.state.borrow().page_height;
-    assert!(
-        after > before + 200.0,
-        "the notice opened: {before} -> {after}"
-    );
+    let has = |u: &str| links.iter().any(|l| l == u);
+    assert!(has("https://openfontlicense.org/"));
+    assert!(has("https://crates.io/crates/option-ext/0.2.0"));
+    assert!(has("https://crates.io/crates/symphonia-bundle-flac/0.6.1"));
+    assert!(has("https://github.com/pdeljanov/Symphonia"));
+    assert!(has("video/ddi-video-helper.LICENSE.txt"));
+    assert!(notices > 300, "{notices}");
+    // The libraries' pop-up lists every crate, the standard library first.
+    open(&mut ui, &env, &libraries(&env));
+    let v = view(&env);
+    let rows: Vec<&String> = v.rows.iter().collect();
+    assert!(rows[0].ends_with("/std"), "{rows:?}");
+    assert_eq!(rows.len(), 1 + c.rust.as_ref().unwrap().crates.len());
 }

@@ -3108,7 +3108,7 @@ pub fn theme_ui_with(
     match first {
         "results" => ui.push(sample::results_screen(&env)),
         "options" => ui.push(sample::options_screen(&env, Some(changed))),
-        "credits" => ui.push(credits_screen(&env)),
+        "credits" => ui.push(credits_screen(&env, None, None)),
         "calibration" => ui.push(sample::calibration_screen(&env)),
         "experimental" => ui.push(experimental_screen(&env)),
         _ => {}
@@ -3415,14 +3415,19 @@ fn types_text(down: bool, was_typing: bool, typing: bool, preedit: bool, m: Modi
     down && was_typing && typing && !preedit && !m.command()
 }
 
-/// The credits page: the generated credits when they are there (`xtask
+/// The credits' roll: the generated credits when they are there (`xtask
 /// gen-credits`: the desktop's, with its own Rust libraries), found
 /// beside the assets as the bundled songs' index is (not from the
 /// working folder): the repository's `target/credits/` from its
 /// `assets/` or from the assets a build staged in `target/<profile>/`
 /// (a `cargo run`, a test), else a package's `assets/credits/`; else
-/// the sample.
-pub(crate) fn credits_screen(env: &ThemeEnv) -> theme_screens::page::PageScreen {
+/// the sample. A song's Go to the song opens song select on it where
+/// the library is there (`songs`), as the play history's does.
+pub(crate) fn credits_screen(
+    env: &ThemeEnv,
+    songs: Option<Rc<crate::songs::Songs>>,
+    sound: Option<SharedPlayer>,
+) -> theme_screens::credits_roll::CreditsRoll {
     let assets = crate::images::assets();
     let credits = [
         assets.join("../target/credits/credits-desktop.json"),
@@ -3433,7 +3438,23 @@ pub(crate) fn credits_screen(env: &ThemeEnv) -> theme_screens::page::PageScreen 
     .find_map(|p| std::fs::read_to_string(p).ok())
     .and_then(|t| theme_screens::credits::parse(&t).ok())
     .unwrap_or_else(theme_screens::credits::sample);
-    sample::credits_screen(env, &credits)
+    let e = env.clone();
+    theme_screens::credits_roll::CreditsRoll::with(
+        env.clone(),
+        credits,
+        Rc::new(move |call, cx| {
+            use theme_screens::credits_roll::CreditsCall;
+            match call {
+                CreditsCall::Leave => theme_screens::leave(&e, cx, true),
+                CreditsCall::GoToSong { song, chart, style } => {
+                    if let Some(songs) = &songs {
+                        songs.go_to(&song, chart, None, &style);
+                        cx.replace(crate::songs::screen(&e, songs, sound.clone()));
+                    }
+                }
+            }
+        }),
+    )
 }
 
 /// Sample screens still obey the real preview's ownership rules.
@@ -3511,7 +3532,9 @@ fn title_screen(
                     }
                     cx.push(screen);
                 }
-                Choice::Credits => cx.push(credits_screen(&e)),
+                Choice::Credits => {
+                    cx.push(credits_screen(&e, songs.clone(), Some(sound.clone())))
+                }
                 Choice::Quit => cx.request(UiRequest::Quit),
             }
         }),

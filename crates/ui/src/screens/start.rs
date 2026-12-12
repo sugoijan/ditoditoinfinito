@@ -40,8 +40,7 @@ pub struct StartScreen {
     zoom: f32,
     initial_focus: Option<String>,
     live: super::Live,
-    background_time: f64,
-    background_animating: bool,
+    rain: super::MenuRain,
     /// The title stands in place on the first entrance ([`Self::in_place`]).
     in_place: bool,
     /// Where the first choice lands, for a shell's loader bar
@@ -62,8 +61,7 @@ impl StartScreen {
             zoom: 1.0,
             initial_focus: None,
             live: Default::default(),
-            background_time: 0.0,
-            background_animating: false,
+            rain: Default::default(),
             in_place: false,
             first_choice: None,
             published: None,
@@ -130,23 +128,7 @@ impl StartScreen {
         let total = menu_height + header;
         let top = ((h - total) / 2.0).max(8.0);
         let mut children = vec![ground(env, size)];
-        if let Some(mut background) = env
-            .look
-            .component("TitleMenu.Background", &Spec::new(size, ""))
-        {
-            background.name = "MenuBackground".into();
-            if let Some(source) = env.look.image("TitleMenu.Background") {
-                // The atlas has small outlines: keep enough pixels per cell
-                // even though the individual sprites are drawn much smaller.
-                let texture = cx.texture(source, 1024.0);
-                super::sprites_mut(&mut background, &mut |s| s.texture = texture);
-            }
-            self.background_animating = env.look.animate_component(
-                "TitleMenu.Background",
-                &mut background,
-                size,
-                self.background_time,
-            );
+        if let Some(background) = self.rain.actor(env, cx, size) {
             children.push(background);
         }
         let spec = Spec::new(
@@ -323,22 +305,12 @@ impl Screen for StartScreen {
             }
             super::relaid(root, left, cx);
         }
-        if !self.env.reduced() {
-            self.background_time = cx.clock();
-        }
-        if let Some(background) = crate::hit::find_mut(root, "MenuBackground") {
-            self.background_animating = self.env.look.animate_component(
-                "TitleMenu.Background",
-                background,
-                self.size,
-                self.background_time,
-            );
-        }
+        self.rain.tick(&self.env, cx, root, self.size);
         self.live.tick(root, "Title", &self.env, cx);
         self.publish(cx.hints());
     }
     fn animating(&self) -> bool {
-        self.live.animating(&self.env) || (self.background_animating && !self.env.reduced())
+        self.live.animating(&self.env) || self.rain.animating(&self.env)
     }
     fn input(&mut self, input: &Input, _root: &mut Actor, cx: &mut Cx) -> Handled {
         match input {

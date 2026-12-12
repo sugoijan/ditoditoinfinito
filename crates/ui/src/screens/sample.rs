@@ -550,7 +550,7 @@ pub fn results_screen(env: &Env) -> ResultsScreen {
 /// them (data, drawn by the system's fonts as song titles are).
 pub const CREDITS: &str = r#"{
   "songs": [{
-    "title": "Beatucada", "artist": "Kurio Prokos",
+    "id": "beatucada", "title": "Beatucada", "artist": "Kurio Prokos",
     "source_url": "https://example.org/songs", "source_path": "Beatucada",
     "source_commit": "0123456789abcdef", "retrieved": "2026-10-01",
     "parts": [
@@ -558,7 +558,11 @@ pub const CREDITS: &str = r#"{
       {"part": "charts", "spdx": "CC-BY-4.0", "holders": ["Someone With A Rather Long Name", "Another"], "url": "https://creativecommons.org/licenses/by/4.0/", "declared": "https://example.org/guidelines"}
     ],
     "chart_authors": {"Daniel Rotwind": ["Beginner", "Easy"]},
-    "excluded": [], "modifications": ["banner resized: magick banner.png -resize 50% banner.png"]
+    "excluded": ["a movie"], "modifications": ["banner resized: magick banner.png -resize 50% banner.png"],
+    "charts": [
+      {"author": "Daniel Rotwind", "people": ["Daniel Rotwind"], "layout": "dance-single", "difficulty": "Beginner", "meter": 1},
+      {"author": "", "people": [], "layout": "dance-single", "difficulty": "Hard", "meter": 9}
+    ]
   }],
   "noteskins": [{
     "name": "Delta", "author": "StepMania", "source_url": "https://example.org/skins",
@@ -573,8 +577,8 @@ pub const CREDITS: &str = r#"{
     "trained_on": [{"voice": "jm_kumo", "what": "A reading (a corpus)", "url": "https://example.org/reading", "spdx": "CC-BY-3.0", "holders": ["A broadcaster"], "license_url": "https://creativecommons.org/licenses/by/3.0/"}]
   }],
   "fonts": [
-    {"file": "IosevkaTerm-Regular.woff2", "spdx": "OFL-1.1", "holders": "Renzhi Li", "source": "https://github.com/be5invis/Iosevka", "modified": "subset", "license_url": "https://openfontlicense.org/", "notice": "Copyright 2015-2026, Renzhi Li.\n\nThis Font Software is licensed under the SIL Open Font License, Version 1.1…"},
-    {"file": "Dosis ExtraBold (800)", "spdx": "OFL-1.1", "holders": "2011 The Dosis Project Authors", "source": "https://example.org/dosis", "modified": "", "license_url": "https://openfontlicense.org/", "notice": "Copyright 2011 The Dosis Project Authors\n\nThis Font Software is licensed under the SIL Open Font License, Version 1.1…", "title": true}
+    {"file": "IosevkaTerm-Regular.woff2", "family": "Iosevka Term", "spdx": "OFL-1.1", "holders": "Renzhi Li", "source": "https://github.com/be5invis/Iosevka", "modified": "subset", "license_url": "https://openfontlicense.org/", "notice": "Copyright 2015-2026, Renzhi Li.\n\nThis Font Software is licensed under the SIL Open Font License, Version 1.1…"},
+    {"file": "Dosis ExtraBold (800)", "family": "Dosis", "spdx": "OFL-1.1", "holders": "2011 The Dosis Project Authors", "source": "https://example.org/dosis", "modified": "", "license_url": "https://openfontlicense.org/", "notice": "Copyright 2011 The Dosis Project Authors\n\nThis Font Software is licensed under the SIL Open Font License, Version 1.1…", "title": true}
   ],
   "video": {
     "name": "FFmpeg", "version": "8.0", "spdx": "LGPL-2.1-or-later",
@@ -603,7 +607,56 @@ pub const CREDITS: &str = r#"{
       {"name": "CC0 1.0", "spdx": "CC0-1.0", "url": "https://creativecommons.org/publicdomain/zero/1.0/"}
     ],
     "notice": "The hand's notice."
+  }, {
+    "name": "A brand's mark", "what": "A mark beside a setting.",
+    "license": "Its owner's guidelines", "holders": ["A company"],
+    "source": "https://example.org/brand", "commit": "",
+    "license_url": "https://example.org/brand/guidelines",
+    "notice": "BRAND is a trademark of A company."
   }],
+  "rust_std": {
+    "name": "The Rust Standard Library", "version": "rustc 1.0.0", "license": "Apache-2.0 OR MIT",
+    "notice": "Short version for non-lawyers: the standard library's notice…",
+    "source": "https://example.org/rust/library"
+  },
+  "roll": {
+    "people": [{
+      "id": "maker", "name": "すごいジャン", "latin": "sugoijan", "link": "https://example.org/maker", "roles": [],
+      "works": [
+        {"kind": "game", "name": "Dito Dito Infinito", "parts": [{"part": "", "spdx": "MIT", "holders": ["すごいジャン"], "url": "https://opensource.org/license/mit"}], "notice": "MIT License\n\nCopyright (c) すごいジャン\n\nPermission is hereby granted…"},
+        {"kind": "announcer", "name": "ガキンさん", "parts": [{"part": "all", "spdx": "CC0-1.0", "holders": ["すごいジャン"], "url": "https://creativecommons.org/publicdomain/zero/1.0/"}], "notice": ""}
+      ]
+    }],
+    "songs": [{"song": 0, "licenses": ["CC BY 4.0"], "adapted": true, "parts": [
+      {"part": "music", "people": ["Kurio Prokos"]},
+      {"part": "charts", "people": ["Someone With A Rather Long Name", "Another", "Daniel Rotwind"]}
+    ]}],
+    "collections": ["OutFox Serenity"],
+    "noteskins": [{"index": 0, "trained": 0, "name": "Delta", "people": ["StepMania contributors"], "licenses": ["MIT"], "adapted": false}],
+    "readings": [{"index": 0, "trained": 0, "name": "A reading (a corpus)", "people": ["A broadcaster"], "licenses": ["CC BY 3.0"], "adapted": false}],
+    "groups": [
+      {"group": "fonts", "names": ["Iosevka Term", "Dosis"], "count": 2, "items": []},
+      {"group": "video", "names": ["FFmpeg", "libavcodec"], "count": 2, "items": []},
+      {"group": "code", "names": ["StepMania"], "count": 1, "items": [0]},
+      {"group": "hand", "names": ["Someone"], "count": 1, "items": [1]},
+      {"group": "libraries", "names": ["Rust"], "count": 3, "items": []},
+      {"group": "tools", "names": ["Blender", "SkinCraft", "Kokoro-82M", "oxipng"], "count": 4, "items": []},
+      {"group": "speech", "names": ["Kokoro-82M"], "count": 1, "items": []},
+      {"group": "assistants", "names": ["Claude", "Codex"], "count": 2, "items": []}
+    ],
+    "tools": [
+      {"name": "Blender", "made": "Pictures rendered in it.", "link": "https://example.org/blender", "assistant": false},
+      {"name": "SkinCraft", "made": "A skin made in it.", "link": "", "assistant": false},
+      {"name": "Kokoro-82M", "made": "Voices.", "link": "https://example.org/kokoro", "assistant": false},
+      {"name": "oxipng", "made": "Pictures made smaller.", "link": "", "assistant": false},
+      {"name": "Claude", "made": "", "link": "", "assistant": true},
+      {"name": "Codex", "made": "", "link": "", "assistant": true}
+    ],
+    "models": [{"name": "Kokoro-82M", "made": ["ガキンさん"], "link": "https://example.org/kokoro"}],
+    "marks": [{"line": "BRAND is a trademark of A company.", "code": 2}],
+    "game_holders": ["すごいジャン"],
+    "game_notice": "MIT License\n\nCopyright (c) すごいジャン\n\nPermission is hereby granted…"
+  },
   "rust": {
     "crates": [
       {"name": "rusty-opus", "version": "1.0.1", "license": "BSD-3-Clause", "chosen": "BSD-3-Clause", "repository": "", "notices": [0]},
@@ -618,7 +671,25 @@ pub const CREDITS: &str = r#"{
   }
 }"#;
 
-pub fn credits_screen(env: &Env, credits: &super::credits::Credits) -> super::page::PageScreen {
+/// The credits' roll (`credits_roll`) over `credits`: Back leaves as a
+/// page does; Go to the song does nothing here.
+pub fn credits_screen(env: &Env, credits: &super::credits::Credits) -> super::credits_roll::CreditsRoll {
+    let leave_env = env.clone();
+    super::credits_roll::CreditsRoll::with(
+        env.clone(),
+        credits.clone(),
+        Rc::new(move |call, cx| {
+            if call == super::credits_roll::CreditsCall::Leave {
+                super::leave(&leave_env, cx, true);
+            }
+        }),
+    )
+}
+
+/// The credits as the page they were before the roll (round CR1): the
+/// page widget's own tests, and the record every obligation is checked
+/// against (`credits_detail`'s tests).
+pub fn credits_page(env: &Env, credits: &super::credits::Credits) -> super::page::PageScreen {
     super::page::PageScreen::new(
         env.clone(),
         "credits",

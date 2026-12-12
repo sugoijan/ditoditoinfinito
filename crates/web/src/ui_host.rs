@@ -3091,6 +3091,17 @@ fn publish_now(h: &Host) {
                 .and_then(|j| js_sys::JSON::parse(&j).ok())
                 .unwrap_or(JsValue::NULL),
         );
+        // The credits' roll (`ddi_ui::screens::credits_roll::CreditsView`):
+        // its state, scroll, entries and pop-up.
+        set(
+            &o,
+            "credits",
+            st.credits
+                .as_ref()
+                .and_then(|c| serde_json::to_string(c).ok())
+                .and_then(|j| js_sys::JSON::parse(&j).ok())
+                .unwrap_or(JsValue::NULL),
+        );
         set(&o, "pageHeight", st.page_height.into());
         set(
             &o,

@@ -226,6 +226,61 @@ pages-credits-rust-notice-more = { $number }. { $license } — { $first }、{ $s
 
 pages-credits-rust-notice-for = 対象：{ $crates }
 
+pages-credits-roll-made-by = 制作
+pages-credits-roll-with-work = 協力
+pages-credits-roll-built-with = 使用したもの
+pages-credits-roll-announcer-voice = アナウンサーの声
+
+pages-credits-roll-music = 音楽
+pages-credits-roll-charts = 譜面
+pages-credits-roll-graphics = グラフィック
+pages-credits-roll-readings = 朗読
+pages-credits-roll-fonts = フォント
+pages-credits-roll-video = 動画
+pages-credits-roll-code = コード
+pages-credits-roll-emoji = 絵文字
+pages-credits-roll-hand = 踊る手
+pages-credits-roll-libraries = ライブラリー
+pages-credits-roll-tools = ツール
+pages-credits-roll-speech = 音声合成
+pages-credits-roll-assistants = コーディングアシスタント
+pages-credits-roll-importer = 曲のインポーター
+
+pages-credits-roll-licenses-adapted = { $licenses } · 改変あり
+
+pages-credits-roll-from = { $collection }とその貢献者の作品
+
+pages-credits-roll-libraries-count = Rustと{ $count }個のライブラリー
+
+pages-credits-roll-more = { $names }ほか{ $count }件
+
+pages-credits-roll-game = { $game } · MIT
+
+pages-credits-roll-thanks = プレイしてくれてありがとう！
+
+pages-credits-name-latin = { $name }
+
+pages-credits-level = { $from } › { $to }
+
+pages-credits-page = ページ：{ $url }
+
+pages-credits-works = このゲームのために作ったもの
+
+pages-credits-part-row = { $part }：{ $people } — { $license }
+
+pages-credits-chart-people = { $chart }：{ $people }
+
+pages-credits-go-to-song = この曲へ
+
+pages-credits-files = ファイル：{ $files }
+
+pages-credits-speech-about = アナウンサーの声は、このモデルで作った合成音声です。
+
+pages-credits-voices = 声：{ $voices }
+
+pages-credits-assistants-about = ゲームのコードと文章の一部は、これらのコーディングアシスタントを使って書かれました。日本語の文章も、これらを使って確認されました。
+pages-credits-assistants-artwork = ゲーム独自の画像と3Dモデルは、エディター、フォント、またはゲームのために書いたプログラムで作りました。画像生成モデルは使っていません。
+
 ## Desktop's first start: the offer of other games' song folders.
 
 pages-privacy = プライバシー

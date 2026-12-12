@@ -1501,9 +1501,9 @@ Nothing the licences ask is weakened.
 | Stage | What | Tests | Size |
 |---|---|---|---|
 | 0 (built) | Section 2's fixes (round CR0, 2026-12-11; below). | xtask unit tests; `generated_credits_parse`; CI's freshness check; the `qps-ploc` walk | small |
-| 1 | The data and the generator, no visible change. Rust's standard library credited (its licence and notice, per target as the toolchain ships it). `kind` on `THIRD_PARTY.toml` entries; the tier table; obliged and courtesy (4.6); `credits/people.toml` with 4.5's entry (a name and a link, no role); `works`, `also`, `credit_as`, `omit`; `platforms` on every kind; structured chart credits; `credits/tools.toml` with the tools and the assistants; `made_with` where 4.7 finds it; each work's licences and whether it was adapted, as the roll shows them. New JSON fields with serde defaults, so today's screen reads the new file. | xtask unit tests for every check of 4.4 (an entry with no tier, an unknown key, an `also` that matches nothing, a role outside the list, a courtesy entry with a licence text, an obliged entry without one); the JSON parses in `ddi_ui`'s test; `CREDITS.md` gains the standard library and the tools | small to medium |
-| 2 | The roll: the screen over the rain, its lines and entries, its states (5.3), input (5.4), reduced motion, the bars and the scrollbar hidden and shown, the pointer hidden with them; `Cx::last_input`, `Screen::bars_shown`, `menu_rain`; the theme values. The pop-up in its final frame (`CreditDialog` over `PageColumn`, moved out of `page.rs`, its levels and Back), filled at first from today's blocks for that entry, each fold made a row that opens a level: no fold and never two notices on one level, and nothing lost when it ships. The messages in English and Japanese. | the harness on a fake clock: the bars hidden and the list moving by speed × time after the idle time; any key, move, wheel or tap stopping it and showing the bars, the roll resuming after the idle time from where it was left; the first key focusing the entry nearest the middle; a tap on a moving list opening nothing; no movement however long a pop-up stays open, and the list where it was when it closes; the end reached, the bars shown and staying; under reduced motion no movement at all and the bars throughout; leaving with the bars hidden for a screen with bars sliding that screen's bars in; Back from a library's notice landing on its row of the list, scrolled as it was, then closing the pop-up, then leaving; the `qps-ploc` walk joining the roll and one pop-up of each kind; desktop offscreen pictures of the roll's start, its middle and a pop-up over it, at 1280×720 and upright; the web by the verify skill at `#/credits`, the roll's state and position read from `__DDI_DEBUG.ui.theme` | medium |
-| 3 | The pop-ups' own content, 5.5's table: the groups' lists and their things, a song's and a noteskin's parts, charts in song select's words, Advanced's lines, Go to the song. | the harness: 5.5's press counts at every entry; Back landing on the row it came from at both levels; a long notice and the desktop's 367 crates scrolled to their ends by keys, a pad, the wheel and a drag; calibration's menu unchanged (`page_tests.rs`); the web's history going up a level first | small to medium |
+| 1 (built) | The data and the generator, no visible change. Rust's standard library credited (its licence and notice, per target as the toolchain ships it). `kind` on `THIRD_PARTY.toml` entries; the tier table; obliged and courtesy (4.6); `credits/people.toml` with 4.5's entry (a name and a link, no role); `works`, `also`, `credit_as`, `omit`; `platforms` on every kind; structured chart credits; `credits/tools.toml` with the tools and the assistants; `made_with` where 4.7 finds it; each work's licences and whether it was adapted, as the roll shows them. New JSON fields with serde defaults, so today's screen reads the new file. | xtask unit tests for every check of 4.4 (an entry with no tier, an unknown key, an `also` that matches nothing, a role outside the list, a courtesy entry with a licence text, an obliged entry without one); the JSON parses in `ddi_ui`'s test; `CREDITS.md` gains the standard library and the tools | small to medium |
+| 2 (built) | The roll: the screen over the rain, its lines and entries, its states (5.3), input (5.4), reduced motion, the bars and the scrollbar hidden and shown, the pointer hidden with them; `Cx::last_input`, `Screen::bars_shown`, `menu_rain`; the theme values. The pop-up in its final frame (`CreditDialog` over `PageColumn`, moved out of `page.rs`, its levels and Back), filled at first from today's blocks for that entry, each fold made a row that opens a level: no fold and never two notices on one level, and nothing lost when it ships. The messages in English and Japanese. | the harness on a fake clock: the bars hidden and the list moving by speed × time after the idle time; any key, move, wheel or tap stopping it and showing the bars, the roll resuming after the idle time from where it was left; the first key focusing the entry nearest the middle; a tap on a moving list opening nothing; no movement however long a pop-up stays open, and the list where it was when it closes; the end reached, the bars shown and staying; under reduced motion no movement at all and the bars throughout; leaving with the bars hidden for a screen with bars sliding that screen's bars in; Back from a library's notice landing on its row of the list, scrolled as it was, then closing the pop-up, then leaving; the `qps-ploc` walk joining the roll and one pop-up of each kind; desktop offscreen pictures of the roll's start, its middle and a pop-up over it, at 1280×720 and upright; the web by the verify skill at `#/credits`, the roll's state and position read from `__DDI_DEBUG.ui.theme` | medium |
+| 3 (built) | The pop-ups' own content, 5.5's table: the groups' lists and their things, a song's and a noteskin's parts, charts in song select's words, Advanced's lines, Go to the song. | the harness: 5.5's press counts at every entry; Back landing on the row it came from at both levels; a long notice and the desktop's 367 crates scrolled to their ends by keys, a pad, the wheel and a drag; calibration's menu unchanged (`page_tests.rs`); the web's history going up a level first | small to medium |
 | 4 | Pictures: the songs' banners in the roll and their pop-ups; the noteskins' stills in theirs, where the stills service runs. | offscreen pictures; the stills' ownership tests (a still given up when its pop-up goes) | small to medium |
 | Later, if wanted | The Rust notices in a file of their own; a filter in the libraries' pop-up; the title kept in its place from the start menu as the roll comes in. | | |
 
@@ -1536,6 +1536,72 @@ an entry with no tier, an unknown key, an `also` no record writes, a
 work that is no record or not the person's, a role outside the list, a
 courtesy entry with a licence text and an obliged entry without its
 notice (xtask's `credits::roll` tests).
+
+**Stages 2 and 3 were built in round CR1 (2026-12-12).** The Credits
+screen is a roll (`ddi_ui::screens::credits_roll::CreditsRoll`, both
+shells: the web's `#/credits`, desktop's `--screen credits` and the
+start menu's Credits) over the menu's rain (`screens::MenuRain`, the
+start menu's too) on a band (`Credits.Band`), its lines made from the
+JSON's `roll` alone. It rests until nothing has been pressed or moved
+for `Credits.Idle` (3 s), then rolls at `Credits.Speed` (40 px/s),
+eased in over `Credits.Ramp` (0.5 s), with the header, the footer, the
+scrollbar and the pointer hidden (`Screen::bars_shown`,
+`Screen::hides_pointer`, `Cx::last_input`; the UI core's bars kept only
+while a screen shows them). Any key, button, wheel, move or press stops
+it where it is and shows them; a finger on the moving roll only stops
+it. It stops for good on "Thank you for playing!", the bars shown.
+Under reduced motion it never moves and the bars stay. Up and Down
+move between the entries (the first press focusing the one nearest the
+middle), Page Up and Down, Home and End, the wheel and the scrollbar
+scroll; Enter, a confirm or a tap opens an entry's pop-up
+(`credits_detail::CreditDialog`), over which the roll stays still. The
+pop-up holds a page's column (`page::PageColumn`, the `PageScreen` in a
+column-only mode, so calibration's page is unchanged) and its levels:
+a row opens the next level in the same pop-up, its title "Libraries ›
+ab_glyph 0.2.32"; Back goes up a level, then closes the pop-up (the
+roll focused on its entry as it was), then leaves; on the web each
+level is a step of the history (`Screen::back_steps` of the base and
+its dialogs summed). The roll's state is published as
+`ThemeState::credits` (`__DDI_DEBUG.ui.theme.credits`: `state`
+rolling, paused, held, ended or still, `scroll`, `end`, `bars`,
+`entries`, `focus`, the pop-up's `levels`, `rows` and `links`).
+
+Its content (stage 3) is `credits_detail::level`, a level a key
+(`person:0`, `song:2/part:charts`, `group:6/crate:ab_glyph`), and
+`every_key` walks them all. With the generated credits every licence
+text is two presses away at most and every link three (the libraries'
+pop-up, a crate's row, its notice; a font's family; an announcer's
+work), and the test `every_obligation_of_the_page_before_is_in_a_pop_up`
+holds every notice, link and source line of the page before
+(`sample::credits_page`, kept for that and the page widget's tests) to
+be found in some pop-up of the same JSON, web's and desktop's. A song's
+pop-up has its parts, each a row to its holders and links, its charts
+named as song select names them, and "Go to the song", which opens song
+select on it as the play history does (`MenuPlace::go_to`); at Advanced
+its commit, folder and what was left out, and the video decoder's
+configure flags.
+
+Where it differs from sections 5 and 6, and why:
+
+- A noteskin's parts link their licences on its first level: the
+  records keep each part's licence by name and link, no licence text,
+  so there is no level to open.
+- A library that ships two licence texts (four on desktop) shows both
+  on its one level, not one level each.
+- The pop-up focuses its first row when it opens, not Close, so the
+  presses counted above are the presses a person makes.
+- Privacy and Terms are two lines of the roll's last part, beside the
+  game's own line.
+- The roll's headings are written in sentence case, the theme's way.
+- The Japanese wording needs five characters the Japanese faces lack
+  (協, 朗, 献, 章, 貢): `xtask l10n fonts` was not run in round CR1, since
+  it runs `pyftsubset` through `uv`, which this round was not allowed to
+  use; `just l10n-check` fails until it is run.
+
+Lengths with the generated credits, the roll from its title to the
+thanks: 1,741 px at 1280×720 (3.4 screens, 44 s at 40 px/s) and 2,377
+px on a phone held upright at 390×844 (3.3 screens, 59 s); desktop's
+1,763 and 2,417 px.
 
 Stage 0 was built in round CR0 (2026-12-11). The songs' records keep
 the licence's own link in `url` and the declaration's page in

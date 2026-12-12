@@ -468,6 +468,132 @@ pages-credits-rust-notice-more = { $number }. { $license } — { $first }, { $se
 #   $crates (String) - the libraries with their versions, separated by ","
 pages-credits-rust-notice-for = for { $crates }
 
+## The credits as a roll (docs/plans/credits.md, section 5): the lines
+## that roll up over the start menu's rain, and each entry's pop-up.
+
+# The roll's first heading: who made the game. A short title, centered.
+pages-credits-roll-made-by = Made by
+# The heading over the bundled songs, skins and voices of other people.
+pages-credits-roll-with-work = With the work of
+# The heading over the fonts, the video decoder, the code, the libraries
+# and the tools the game is built with.
+pages-credits-roll-built-with = Built with
+# A small heading over the readings a voice of an announcer learned from.
+pages-credits-roll-announcer-voice = An announcer voice
+
+## Labels beside (or, on an upright phone, above) the names on a line
+## of the roll; one or two words each.
+
+pages-credits-roll-music = Music
+pages-credits-roll-charts = Charts
+pages-credits-roll-graphics = Graphics
+# Recordings of a person reading a text, which a synthesized voice
+# learned from.
+pages-credits-roll-readings = Readings
+pages-credits-roll-fonts = Fonts
+pages-credits-roll-video = Video
+pages-credits-roll-code = Code
+pages-credits-roll-emoji = Emoji
+# The animated hand that can dance on the pad beside the play.
+pages-credits-roll-hand = The dancing hand
+pages-credits-roll-libraries = Libraries
+pages-credits-roll-tools = Tools
+# The model that made the announcers' synthesized voices.
+pages-credits-roll-speech = Speech synthesis
+# The programs that helped write the game's code (Claude, Codex).
+pages-credits-roll-assistants = Coding assistants
+# The desktop app's importer of songs from web pages.
+pages-credits-roll-importer = Song importer
+
+# Under a song or a skin: the names of its parts' licenses, and that
+# it was changed for the game.
+# Variables:
+#   $licenses (String) - the licenses' names, separated by " · " (untranslated)
+pages-credits-roll-licenses-adapted = { $licenses } · adapted
+
+# After the songs: where they all come from.
+# Variables:
+#   $collection (String) - the collection's name, "OutFox Serenity" (untranslated)
+pages-credits-roll-from = From { $collection } and its contributors
+
+# The libraries' line: Rust's standard library and its crates.
+# Variables:
+#   $count (Number) - how many libraries besides the standard library
+pages-credits-roll-libraries-count = Rust and its { $count } libraries
+
+# A line that names a few things and how many more its pop-up lists.
+# Variables:
+#   $names (String) - the names shown, separated by " · " (untranslated)
+#   $count (Number) - how many are not named
+pages-credits-roll-more = { $names } and { $count } more
+
+# The game's own entry near the end: its name and its license's name.
+# Variables:
+#   $game (String) - the game's name
+pages-credits-roll-game = { $game } · MIT
+
+# The roll's last line, where it stops at the screen's middle.
+pages-credits-roll-thanks = Thank you for playing!
+
+# A person's name with its Latin letters, where the name is written in
+# another script ("すごいジャン (sugoijan)"). A language that reads the
+# name's own script may show it alone.
+# Variables:
+#   $name (String) - the name as the person writes it (untranslated)
+#   $latin (String) - the name in Latin letters (untranslated)
+pages-credits-name-latin = { $name } ({ $latin })
+
+## The pop-up of an entry.
+
+# The way to a level inside the pop-up, in its title ("Libraries ›
+# serde").
+# Variables:
+#   $from (String) - the entry's title
+#   $to (String) - the thing's name (often untranslated)
+pages-credits-level = { $from } › { $to }
+
+# A link to a person's own web page.
+# Variables:
+#   $url (String) - its address
+pages-credits-page = Page: { $url }
+
+# A heading over what a person made for the game.
+pages-credits-works = Made for the game
+
+# A row for a part of a song: its people and its license.
+# Variables:
+#   $part (String) - the part, as pages-credits-roll-music and the others say it
+#   $people (String) - the names, separated by " · " (untranslated)
+#   $license (String) - the license's identifier (untranslated)
+pages-credits-part-row = { $part }: { $people } — { $license }
+
+# A line for one chart of a song: the chart as song select names it,
+# then who made it.
+# Variables:
+#   $chart (String) - the chart's style, difficulty and number
+#   $people (String) - the names, separated by " · " (untranslated)
+pages-credits-chart-people = { $chart }: { $people }
+
+# A button: song select opens on this song.
+pages-credits-go-to-song = Go to the song
+
+# A font family's files.
+# Variables:
+#   $files (String) - the files' names, separated by ", " (untranslated)
+pages-credits-files = Files: { $files }
+
+# The speech synthesis pop-up's sentence, above the model's name.
+pages-credits-speech-about = The announcers' voices are synthesized speech made with this model.
+
+# Which of the announcers' voices a model made.
+# Variables:
+#   $voices (String) - the voices' names, separated by " · " (untranslated)
+pages-credits-voices = Voices: { $voices }
+
+# The coding assistants pop-up, under their names.
+pages-credits-assistants-about = Parts of the game's code and text were written with these coding assistants, and its Japanese text was reviewed with them.
+pages-credits-assistants-artwork = The game's own pictures and 3D models were made in editors, from fonts, or by programs written for the game, not by an image-generating model.
+
 ## The privacy note: what the game and its online server keep, and the
 ## usage totals the server counts. A fold near the top of the credits
 ## (its label, then headings and text, wrapped in a column about 880 px

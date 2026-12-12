@@ -534,13 +534,23 @@ impl Ui {
 
     /// The steps of its own the current screen has over its route
     /// ([`Screen::back_steps`]): the web keeps a history entry for each.
+    /// And the dialogs over it, each its own (the credits' pop-up's
+    /// levels).
     pub fn back_steps(&self) -> usize {
-        self.layers
+        let Some(i) = self
+            .layers
             .iter()
-            .rev()
-            .find(|l| !l.chrome && !l.overlay)
-            .filter(|l| !matches!(l.phase, Phase::Leaving(_) | Phase::Left))
-            .map_or(0, |l| l.screen.back_steps())
+            .rposition(|l| !l.chrome && !l.overlay)
+            .filter(|&i| !matches!(self.layers[i].phase, Phase::Leaving(_) | Phase::Left))
+        else {
+            return 0;
+        };
+        self.layers[i..]
+            .iter()
+            .filter(|l| !l.chrome && (l.overlay || l.id == self.layers[i].id))
+            .filter(|l| !l.phase.going())
+            .map(|l| l.screen.back_steps())
+            .sum()
     }
 
     /// Tells the UI which requests lead to a screen with the shared bars
@@ -658,8 +668,11 @@ impl Ui {
         let covering = match self.current_screen_mut() {
             Some(top) if matches!(top.phase, Phase::Active | Phase::Entering(_)) => {
                 covered = Some(top.id);
-                // From bars to bars, they stay as they are.
-                let keep = has_bars(&top.root) && screen.as_ref().is_some_and(|s| s.shared_bars());
+                // From bars to bars, they stay as they are (shown: bars a
+                // screen hid come in for the next, [`Screen::bars_shown`]).
+                let keep = has_bars(&top.root)
+                    && top.screen.bars_shown()
+                    && screen.as_ref().is_some_and(|s| s.shared_bars());
                 let mut left = start_transition(&mut top.root, "Off", &["Out"], &mut problems);
                 if !keep {
                     top.root.play(BARS_OFF, &mut problems);
@@ -702,7 +715,7 @@ impl Ui {
             return false;
         };
         let layer = &self.layers[i];
-        if layer.overlay || layer.chrome || !has_bars(&layer.root) {
+        if layer.overlay || layer.chrome || !has_bars(&layer.root) || !layer.screen.bars_shown() {
             return false;
         }
         if let Some(next) = &layer.then {
@@ -1543,7 +1556,7 @@ impl Ui {
             self.cursor_for = self.hover.clone();
         }
         let cursor = self.cursor;
-        let sent = if self.custom_pointer() {
+        let sent = if self.custom_pointer() || self.pointer_hidden() {
             Cursor::Hidden
         } else {
             cursor
@@ -1554,8 +1567,17 @@ impl Ui {
         }
     }
 
+    /// Whether the screen the mouse acts on hides the pointer now
+    /// ([`Screen::hides_pointer`]: the credits' roll while it rolls).
+    fn pointer_hidden(&self) -> bool {
+        self.decoration_layer()
+            .and_then(|id| self.layer(id))
+            .is_some_and(|l| l.screen.hides_pointer())
+    }
+
     fn custom_pointer(&self) -> bool {
-        self.pointer_art.visible
+        !self.pointer_hidden()
+            && self.pointer_art.visible
             && self.mouse.is_some()
             && matches!(self.cursor, Cursor::Default | Cursor::Pointer)
             && self.decoration_presentation().is_some_and(|p| {
@@ -2210,6 +2232,7 @@ impl Ui {
             self.textures.clone(),
         );
         cx.input_time = self.input_time;
+        cx.last_input = self.last_input;
         cx.wall_ms = self.wall_ms;
         cx.holding = self.held;
         cx.menu_key = self.menu_key;

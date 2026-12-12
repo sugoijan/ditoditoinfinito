@@ -3860,6 +3860,25 @@ fn moved_screens_show_no_text_written_in_code() {
     ];
     for platform in [Platform::Web, Platform::Desktop] {
         docs.push(("the credits", credits::doc(&credits::sample(), platform)));
+        // Every level of the roll's pop-ups, at both levels of words.
+        for advanced in [false, true] {
+            ddi_l10n::at_level(advanced, || {
+                let c = credits::sample();
+                for key in super::credits_detail::every_key(&c, platform) {
+                    let n = super::credits_detail::level(&c, &key, platform).expect("a level");
+                    docs.push((
+                        "the credits' pop-up",
+                        super::page::PageDoc {
+                            title: super::page::PageTitle::new(
+                                ddi_l10n::UiText::data(&n.title),
+                                ddi_l10n::UiText::data(&n.title),
+                            ),
+                            blocks: n.blocks,
+                        },
+                    ));
+                }
+            });
+        }
     }
     // The experimental settings in each state a switch shows: at its
     // default, changed, given by the page's address both ways, after

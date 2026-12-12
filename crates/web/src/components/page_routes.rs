@@ -7,9 +7,10 @@
 //!   is the play route's `#/calibrate/run?mode=…`, as before, with the
 //!   testing parameters kept: `crate::router::testing`), the offsets of
 //!   every device, and resetting them (asked first).
-//! - **Credits**: `credits/credits.json` (`xtask gen-credits`) as
-//!   `ddi_ui::screens::credits` lays it out; links open in a new tab from
-//!   the press.
+//! - **Credits**: `credits/credits.json` (`xtask gen-credits`) as the
+//!   roll (`ddi_ui::screens::credits_roll`, `docs/plans/credits.md`); a
+//!   pop-up's links open in a new tab from the press, a song's Go to the
+//!   song opens song select on it.
 //! - **Experimental settings** at `#/experimental`
 //!   (`ddi_ui::screens::experimental`): the switches for testing the game,
 //!   kept in the settings as they change.
@@ -59,6 +60,8 @@ pub(crate) enum Msg {
 pub(crate) struct PagePage {
     ui: UiPage,
     feed: PageFeed,
+    /// The credits once read, for the roll.
+    credits: ddi_ui::screens::credits_roll::CreditsFeed,
     host: Rc<RefCell<Option<std::rc::Weak<RefCell<Host>>>>>,
     /// The audience's page run while hidden (`crate::room::AudienceUnseen`).
     unseen: Option<crate::room::AudienceUnseen>,
@@ -77,6 +80,7 @@ impl Component for PagePage {
         PagePage {
             ui: UiPage::default(),
             feed: Rc::new(RefCell::new(None)),
+            credits: Rc::default(),
             host: Rc::new(RefCell::new(None)),
             unseen: None,
         }
@@ -91,13 +95,10 @@ impl Component for PagePage {
     fn update(&mut self, _ctx: &Context<Self>, msg: Self::Message) -> bool {
         match msg {
             Msg::Credits(r) => {
-                let doc = match r.and_then(|t| ddi_ui::screens::credits::parse(&t)) {
-                    Ok(c) => {
-                        ddi_ui::screens::credits::doc(&c, ddi_ui::screens::data::Platform::Web)
-                    }
-                    Err(e) => ddi_ui::screens::credits::waiting(Some(&e)),
-                };
-                send(&self.feed, &self.host, doc);
+                *self.credits.borrow_mut() = Some(r.and_then(|t| ddi_ui::screens::credits::parse(&t)));
+                if let Some(weak) = self.host.borrow().clone() {
+                    ui_host::broadcast_soon(weak, PAGE_CHANGED);
+                }
                 false
             }
             Msg::Failed(e) => {
@@ -133,7 +134,7 @@ impl PagePage {
                 });
                 ("calibration", calibration::stored_doc())
             }
-            Which::Credits => ("credits", ddi_ui::screens::credits::waiting(None)),
+            Which::Credits => ("credits", PageDoc::default()),
             Which::Experimental => ("experimental", PageDoc::default()),
             Which::SharedGone(why) => ("shared", shared_gone_doc(why)),
             Which::Multiplayer | Which::Invite(_) | Which::Audience(_) => {
@@ -212,6 +213,24 @@ impl PagePage {
         } else if let Which::Audience(link) = &which {
             multiplayer_arrived();
             ui.push(audience_screen(&env, link));
+        } else if which == Which::Credits {
+            ui.push(ddi_ui::screens::credits_roll::CreditsRoll::new(
+                env.clone(),
+                self.credits.clone(),
+                Rc::new(|call, cx| {
+                    use ddi_ui::screens::credits_roll::CreditsCall;
+                    match call {
+                        CreditsCall::Leave => cx.request(UiRequest::Back),
+                        // As the play history's Go to the song does.
+                        CreditsCall::GoToSong { song, chart, style } => {
+                            let mut place = ddi_ui::state::place::MenuPlace::load();
+                            ddi_ui::state::place::go_to(&mut place, &song, chart, None, &style);
+                            place.save();
+                            cx.request(UiRequest::Navigate(Route::Songs.to_hash()));
+                        }
+                    }
+                }),
+            ));
         } else if which == Which::Experimental {
             ui.push(ddi_ui::screens::experimental::screen(
                 &env,

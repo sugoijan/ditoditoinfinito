@@ -260,6 +260,11 @@ fn every_tunable_is_used_and_every_one_asked_for_is_there() {
     let mut title = harness([1280.0, 720.0], DESIGN);
     title.push(sample::start_screen(&env, true));
     title.run(0.3);
+    // The credits' roll, rolling (its band, speed, ease and idle time).
+    let mut roll = harness([1280.0, 720.0], DESIGN);
+    roll.push(sample::credits_screen(&env, &screens::credits::sample()));
+    roll.run(4.0);
+    assert_eq!(state.borrow().credits.as_ref().unwrap().state, "rolling");
     // Song select, then results (both panel sets), then options.
     let mut h = harness([1280.0, 720.0], DESIGN);
     h.push(sample::select_screen(&env, None));
@@ -1166,7 +1171,7 @@ fn pages_fit_every_size() {
         for page in ["credits", "calibration"] {
             let mut h = harness(size, design);
             match page {
-                "credits" => h.push(sample::credits_screen(&env, &screens::credits::sample())),
+                "credits" => h.push(sample::credits_page(&env, &screens::credits::sample())),
                 _ => h.push(sample::calibration_screen(&env)),
             }
             h.run(0.4);
@@ -1200,7 +1205,7 @@ fn page_links_take_taps_upright() {
     let theme = Rc::new(Infinito::new());
     let env = env(&theme);
     let mut h = harness([390.0, 844.0], COMPACT);
-    h.push(sample::credits_screen(&env, &screens::credits::sample()));
+    h.push(sample::credits_page(&env, &screens::credits::sample()));
     h.run(0.4);
     let r = h.tap(PointerKind::Touch, "Item0");
     assert!(
@@ -1670,7 +1675,7 @@ fn the_headers_wordmark_is_live() {
     check(
         "credits",
         &env,
-        sample::credits_screen(&env, &screens::credits::sample()),
+        sample::credits_page(&env, &screens::credits::sample()),
     );
     check("select", &env, sample::select_screen(&env, None));
     check("start", &env, sample::start_screen(&env, false));
@@ -1895,7 +1900,7 @@ fn options_pages_and_dialogs_share_one_active_decoration() {
         1,
         "only the dialog, never its covered screen"
     );
-    h.ui.push(sample::credits_screen(&env, &screens::credits::sample()));
+    h.ui.push(sample::credits_page(&env, &screens::credits::sample()));
     h.run(0.5);
     h.key("ArrowDown", "ArrowDown");
     h.run(0.2);
@@ -2188,7 +2193,7 @@ fn the_chrome_arriving_keeps_a_screens_entrance() {
         "credits",
         "Column",
         true,
-        sample::credits_screen(&env, &screens::credits::sample()),
+        sample::credits_page(&env, &screens::credits::sample()),
     );
     check(
         "options",

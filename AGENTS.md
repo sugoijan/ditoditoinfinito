@@ -550,9 +550,20 @@ Rust and the browser are implementation details, not advertised features.
   since round SR, its battle line waiting with it,
   `PlaySession::stage_reported`, a watched stage's none),
   options, the pages for
-  calibration's menu and the credits (`page.rs`: headings, text,
+  calibration's menu (`page.rs`: headings, text,
   links, buttons, rows of buttons, folds, fields, notes and zones a
-  shell finds under a drop, `Zone.<id>`, lit by `PAGE_TARGET`), the
+  shell finds under a drop, `Zone.<id>`, lit by `PAGE_TARGET`; its
+  column alone inside a dialog, `PageColumn`), the credits as a roll
+  (round CR1, `docs/plans/credits.md`: `credits_roll.rs`, the JSON's
+  `roll` over the menu's rain, `MenuRain`, rolling after
+  `Credits.Idle` at `Credits.Speed` with the bars, the scrollbar and
+  the pointer hidden, `Screen::bars_shown`, `Screen::hides_pointer`,
+  `Cx::last_input`, stopped by any input, never moving under reduced
+  motion, ending on its thanks; an entry's pop-up, `credits_detail.rs`,
+  `CreditDialog` over a `PageColumn`, its levels one pop-up's, a level
+  a key, `credits_detail::level`, Back up a level, then closed, then
+  leaving; a song's Go to the song; `ThemeState::credits`; the page
+  before kept as `sample::credits_page` for tests), the
   announcer studio's page made from its draft (`studio.rs`; what each
   press does, the same for both shells over each one's `StudioHost`,
   `studio_shell.rs`), the play history (`history.rs`, round HS,
@@ -4098,7 +4109,7 @@ with the game: `gen-credits` lists every crate in the web build (the app
 and its Opus and SVG workers) and in the desktop binary (`cargo tree`, normal
 dependencies without proc macros, Linux, macOS and Windows together) with
 its licence texts from the crate's files, deduplicated, into
-`credits/THIRD_PARTY_RUST.md` and the Credits screen's folded "Rust libraries"
+`credits/THIRD_PARTY_RUST.md` and the Credits' libraries' pop-up
 (`xtask/src/rust_credits.rs`), and Rust's standard library with the
 notices the installed toolchain ships (`share/doc/rust/`, read by
 `xtask/src/credits/roll.rs`, no network); a licence outside its allowlist (MIT,

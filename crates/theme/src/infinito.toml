@@ -313,6 +313,15 @@ numbers_weight = 800
 "Motion.Slide.X" = 120
 "Motion.Slide.Y" = 56
 "Motion.Stagger" = 0.05
+# The credits' roll (`docs/plans/credits.md`, 5.3 and 5.7, the
+# maintainer's choice of 2026-12-12): how fast it rolls (virtual pixels a
+# second), how long it waits after the last input before its bars go and
+# it rolls again (seconds), how long it eases in from rest (seconds), and
+# how opaque the band of ground under its column is over the rain.
+"Credits.Speed" = 40
+"Credits.Idle" = 3.0
+"Credits.Ramp" = 0.5
+"Credits.Band" = 0.6
 # Lists moving fast blur their rows along them: by this share of a 60th
 # of a second's travel past this speed (virtual pixels a second); none
 # slower, none at rest or under reduced motion.

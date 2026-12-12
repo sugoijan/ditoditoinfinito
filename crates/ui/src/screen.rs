@@ -358,6 +358,21 @@ pub trait Screen {
         false
     }
 
+    /// Whether its bars show now (true by default): a screen that hides
+    /// its own (the credits' roll while it rolls) says no, so that the
+    /// next screen's bars slide in rather than stand there at once
+    /// ([`Self::shared_bars`]).
+    fn bars_shown(&self) -> bool {
+        true
+    }
+
+    /// Whether the pointer is hidden over it now (the credits' roll while
+    /// it rolls): the theme's pointer not drawn, and the shell told to
+    /// hide the system's.
+    fn hides_pointer(&self) -> bool {
+        false
+    }
+
     /// Leaving this screen asks first (a multiplayer room whose leaving
     /// costs something, `screens::room::ask_leave`): its Back opens the
     /// question and stays. A shell lets nothing take the player off it
@@ -537,6 +552,8 @@ pub struct Cx {
     pub(crate) yielding_over: bool,
     /// A dialog is up over this screen ([`Cx::dialog_over`]).
     pub(crate) dialog_over: bool,
+    /// When the UI last handled an input ([`Cx::last_input`]).
+    pub(crate) last_input: f64,
     pub(crate) notices_wait: bool,
     /// The screen is coming in still ([`Cx::entering`]).
     pub(crate) entering: bool,
@@ -573,6 +590,7 @@ impl Cx {
             current_screen: true,
             yielding_over: false,
             dialog_over: false,
+            last_input: 0.0,
             notices_wait: false,
             entering: false,
             hints: std::rc::Rc::default(),
@@ -712,6 +730,13 @@ impl Cx {
 
     pub fn time(&self) -> f64 {
         self.time
+    }
+
+    /// When the UI last handled an input, on [`Cx::time`]'s clock: any
+    /// key, press, move, wheel or touch, not the window's focus or size
+    /// (the credits' roll pauses for it).
+    pub fn last_input(&self) -> f64 {
+        self.last_input
     }
 
     /// The shell's clock in seconds ([`crate::Ui::set_clock`]): one the

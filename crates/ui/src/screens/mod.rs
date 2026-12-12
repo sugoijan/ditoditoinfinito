@@ -64,6 +64,8 @@ pub mod chooser;
 pub mod dial;
 pub mod code_plate;
 pub mod credits;
+pub mod credits_detail;
+pub mod credits_roll;
 pub mod data;
 pub mod dialog;
 #[cfg(test)]
@@ -325,6 +327,8 @@ pub struct ThemeState {
     /// The play history screen, while it is shown
     /// ([`history::HistoryView`]).
     pub history: Option<history::HistoryView>,
+    /// The credits' roll (`credits_roll`): its state, scroll and pop-up.
+    pub credits: Option<credits_roll::CreditsView>,
     /// The chart editor, while it is up.
     pub editor: Option<editor::EditorView>,
     /// The start prompt, while it is up.
@@ -1123,6 +1127,55 @@ pub fn essential_images(env: &Env, vp: ddi_actor::screen::VirtualScreen) -> Vec<
     }
     v.push(("ui/controllers.png".to_string(), 2048.0));
     v
+}
+
+/// The start menu's outline rain (the look's `TitleMenu.Background`), for
+/// every screen that shows it: the start menu and the credits' roll
+/// (`docs/plans/credits.md`, 5.7). Its time is the shell's clock
+/// ([`crate::Cx::clock`]), one for every screen, so the rain goes on from
+/// one screen to the next where it was; under reduced motion it stands
+/// at its start on both.
+#[derive(Default)]
+pub(crate) struct MenuRain {
+    time: f64,
+    animating: bool,
+}
+
+impl MenuRain {
+    /// The rain over `size`, named `MenuBackground`, where the look has
+    /// it.
+    pub(crate) fn actor(&mut self, env: &Env, cx: &mut crate::Cx, size: [f32; 2]) -> Option<Actor> {
+        let mut background = env
+            .look
+            .component("TitleMenu.Background", &Spec::new(size, ""))?;
+        background.name = "MenuBackground".into();
+        if let Some(source) = env.look.image("TitleMenu.Background") {
+            // The atlas has small outlines: keep enough pixels per cell
+            // even though the individual sprites are drawn much smaller.
+            let texture = cx.texture(source, 1024.0);
+            sprites_mut(&mut background, &mut |s| s.texture = texture);
+        }
+        self.animating =
+            env.look
+                .animate_component("TitleMenu.Background", &mut background, size, self.time);
+        Some(background)
+    }
+
+    /// Moves the rain in `root` to the clock's time.
+    pub(crate) fn tick(&mut self, env: &Env, cx: &crate::Cx, root: &mut Actor, size: [f32; 2]) {
+        if !env.reduced() {
+            self.time = cx.clock();
+        }
+        if let Some(background) = crate::hit::find_mut(root, "MenuBackground") {
+            self.animating =
+                env.look
+                    .animate_component("TitleMenu.Background", background, size, self.time);
+        }
+    }
+
+    pub(crate) fn animating(&self, env: &Env) -> bool {
+        self.animating && !env.reduced()
+    }
 }
 
 /// A screen over song select leaves (`cancel`: backing out).
