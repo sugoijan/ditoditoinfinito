@@ -3565,7 +3565,10 @@ Rust and the browser are implementation details, not advertised features.
   platform with `decode` and, through desktop, `decode-all` (its references against
   the `ffmpeg` command where it is installed), library with `nfkd`,
   actor, ui, l10n, theme, noteskin, lua, desktop, the web's routes' table, xtask), after writing the
-  bundled songs' and noteskins' indexes the desktop's tests read. The
+  bundled songs' and noteskins' indexes the desktop's tests read and the
+  credits' data (`target/credits/`, which the Credits screen's tests and
+  desktop's `--screen credits` read: after a change to the generator run
+  `cargo run -p xtask -- gen-credits`, or they see the old data). The
   app crate has no native tests and the web shell only its routes'; verify the web in a browser. Desktop's
   local checks: `DDI_WEB_PLAYS=<file>` (`--test play -- --ignored`: the
   judgements against the web's plays of the same charts),
