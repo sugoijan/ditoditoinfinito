@@ -108,8 +108,11 @@ impl MatchedSpokes {
                     decimal,
                     [false, opportunity[4], chordjack, technical, evasion],
                 );
-                let network_spokes = if decimal == 19.0 { 0b1110 } else { 0b0100 };
+                let jumpstream =
+                    opportunity[1] && (decimal == 19.0 || !chart.has_clustered_triples());
+                let network_spokes = if decimal == 19.0 { 0b1100 } else { 0b0100 };
                 network_spokes
+                    | (u8::from(jumpstream) << 1)
                     | (u8::from(evasion_cost_pp.is_some()) << 7)
                     | (u8::from(decimal < 19.0 || technical_cost_pp.is_some()) << 6)
                     | (u8::from(jackspeed_cost_pp.is_some()) << 4)
@@ -373,6 +376,38 @@ mod tests {
     }
 
     #[test]
+    fn short_mine_chart_jumpstream_uses_a_closed_two_second_window_below_19() {
+        for (last_triple, double, below_19) in
+            [(48, true, false), (49, true, true), (49, false, false)]
+        {
+            let mut rows = vec!["1000"; 912];
+            rows[0] = "M000";
+            if double {
+                rows[1] = "1100";
+            }
+            // At 125 ms per row the last three triples span 2 s or 2.125 s.
+            for index in [8, 32, 40, last_triple] {
+                rows[index] = "1110";
+            }
+            rows[40] = "1111"; // Four heads count as a single triple row.
+            let measures: Vec<_> = rows.chunks(16).map(|rows| rows.join("\n")).collect();
+            let song = parse_sm(&format!(
+                "#BPMS:0=120;#NOTES:dance-single::Hard:1::{};",
+                measures.join(",\n")
+            ))
+            .unwrap();
+            let chart = features::extract(&song, 0).unwrap();
+            let (means, opportunity) = network::predict(&chart);
+            for (decimal, numeric) in [(18.999, below_19), (19.0, double)] {
+                let spokes = MatchedSpokes::for_chart(&chart, opportunity, decimal, &means);
+                assert_eq!(spokes.numeric & 2 != 0, numeric);
+                assert_eq!(spokes.inactive & 2 != 0, !double);
+                assert!(spokes.jumpstream_cost_pp.is_none());
+            }
+        }
+    }
+
+    #[test]
     fn jackspeed_is_inactive_on_a_mine_chart_with_only_chord_heads() {
         let measure = ["1100", "0011"].repeat(8).join("\n");
         let chart = vec![measure; 29].join(",\n");
@@ -439,7 +474,7 @@ mod tests {
             if scalar && matches!(notes, 901 | 1200) && last_note == "M000" {
                 let chart = features::extract(&song, 0).unwrap();
                 let (_, opportunity) = network::predict(&chart);
-                for (decimal, numeric) in [(18.999, 0b1111_0100), (19.0, 0b1111_1110)] {
+                for (decimal, numeric) in [(18.999, 0b1111_0110), (19.0, 0b1111_1110)] {
                     let spokes =
                         MatchedSpokes::for_chart(&chart, opportunity, decimal, &estimate.means);
                     assert_eq!(spokes.numeric, numeric);

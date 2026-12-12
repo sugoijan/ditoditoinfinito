@@ -41,6 +41,18 @@ pub(super) struct Chart {
 }
 
 impl Chart {
+    /// Three rows of at least three playable heads in a closed two-second window.
+    pub(super) fn has_clustered_triples(&self) -> bool {
+        let mut previous = [f64::NEG_INFINITY; 2];
+        for row in self.rows.iter().filter(|row| row.heads >= 3.0) {
+            if row.time <= previous[0] + 2.0 {
+                return true;
+            }
+            previous = [previous[1], row.time];
+        }
+        false
+    }
+
     /// Eight consecutive chord rows with shared lanes and at most 180 ms between heads.
     pub(super) fn has_long_chord_run(&self) -> bool {
         let mut previous_mask = 0;

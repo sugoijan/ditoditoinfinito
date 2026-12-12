@@ -2107,7 +2107,8 @@ Rust and the browser are implementation details, not advertised features.
   Technical uses the original network cost below 19 and the shared lane readout at exactly 19 before rounding.
   Evasion uses the shared lane readout below 0.20 playable mines per playable head.
   JackSpeed uses the shared lane readout with a single-head row, and the original Handstream cost
-  qualifies with a row of three or more heads. At an unrounded scalar
+  qualifies with a row of three or more heads. Below 19, Jumpstream uses its original cost with an
+  exactly-two-head row and at most two rows of three or more heads in every closed two-second window. At an unrounded scalar
   of exactly 19, Stamina and Jumpstream (with an exactly-two-head row) also qualify, as does Chordjack
   with a chord opportunity, using the shared lane readout. Below 19, Chordjack also qualifies
   when the longest run of chord rows sharing a lane up to 180 ms apart is shorter than eight. Longer
