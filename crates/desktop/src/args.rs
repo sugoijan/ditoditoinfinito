@@ -16,6 +16,34 @@ pub const OPENS_SELECT: [&str; 6] = [
     "--cpu",
 ];
 
+/// The screens `--screen` opens on, by the names a person gives it.
+pub const SCREENS: [&str; 12] = [
+    "start",
+    "select",
+    "results",
+    "settings",
+    "calibration",
+    "credits",
+    "announcer",
+    "multiplayer",
+    "room",
+    "experimental",
+    "history",
+    "options",
+];
+
+/// The screen `--screen NAME` opens on, as the shell names it: one of
+/// [`SCREENS`] (`settings` is the shell's `options`, its name before
+/// round ST1, still taken). Any other word, a misspelled one too, is
+/// none: the run refuses it rather than open the developer screen,
+/// which only `--dev` and `--widgets` ask for.
+pub fn screen(name: &str) -> Option<&'static str> {
+    match name {
+        "settings" | "options" => Some("options"),
+        _ => SCREENS.iter().copied().find(|s| *s == name),
+    }
+}
+
 /// The flags of the runs that measure or test, which print the run's
 /// snapshot as they quit (`crate::run`'s report, round QL: the state it
 /// ended in, the frames, theme, layers, input, library, announcers,
@@ -136,6 +164,19 @@ mod tests {
         assert_eq!(a.on_off("--sharing"), Some(true));
         assert_eq!(a.on_off("--mp-rules-first"), Some(false));
         assert_eq!(a.on_off("--mp-watch-link"), None);
+    }
+
+    /// `--screen` takes the screens' names alone: a misspelled one opens
+    /// nothing (it once fell through to the developer screen).
+    #[test]
+    fn screen_takes_only_the_screens_names() {
+        for name in SCREENS {
+            let opened = screen(name).expect(name);
+            assert_eq!(opened, if name == "settings" { "options" } else { name });
+        }
+        for name in ["credits,", "Credits", "", "dev", "widgets", "--dev", "play"] {
+            assert_eq!(screen(name), None, "{name:?}");
+        }
     }
 
     /// Round QL: the runs that measure or test print the snapshot as they

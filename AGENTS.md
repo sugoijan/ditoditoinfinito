@@ -3344,7 +3344,9 @@ Rust and the browser are implementation details, not advertised features.
   start|select|results|settings|calibration|credits|announcer|multiplayer|room|experimental|history`
   (`options`, Settings' name before, still taken; `history` the play
   history in song select's place, its Back song select,
-  `play_history.rs`), `--dev`, `--widgets`,
+  `play_history.rs`; any other word is refused with the names,
+  `args::screen`: only `--dev` and `--widgets` open the developer
+  screen), `--dev`, `--widgets`,
   `--play SONG [--chart N] [--auto | --auto=pad] [--start]`,
   `--edit SONG [--chart N]` (the chart editor on it),
   `--replay PLAY_ID [--results] [--start]` (a kept play's replay, or its

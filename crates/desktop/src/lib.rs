@@ -592,10 +592,17 @@ pub fn prepare(args: &[String]) -> Option<Prepared> {
     let screen: String = if a.has("--screen") {
         // Settings (round ST1), whose code keeps its old name, `options`,
         // still taken.
-        match a.value("--screen").unwrap_or_default() {
-            "settings" => "options".into(),
-            other => other.into(),
-        }
+        let name = a.value("--screen").unwrap_or_default();
+        let Some(screen) = args::screen(name) else {
+            let names: Vec<&str> = args::SCREENS
+                .iter()
+                .copied()
+                .filter(|s| *s != "options")
+                .collect();
+            eprintln!("--screen takes one of {}", names.join(", "));
+            std::process::exit(2);
+        };
+        screen.into()
     } else if a.has("--join") {
         "multiplayer".into()
     } else if a.has("--widgets") {
