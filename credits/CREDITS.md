@@ -1050,3 +1050,26 @@ images are licensed under CC BY-SA 4.0 as well. There is no warranty.
 ## Rust libraries
 
 The game is built on open-source Rust libraries (crates): 172 in the web build (the app and its Opus, SVG and chart rating workers) and 367 in the desktop app (Linux, macOS and Windows). Their names, versions and licences, and the 179 licence notices they ask to ship, are in [THIRD_PARTY_RUST.md](THIRD_PARTY_RUST.md) and on the Credits screen.
+
+Rust's standard library (`core`, `alloc` and `std`) is compiled into every build too. It is dual-licensed under the [Apache License 2.0](https://www.apache.org/licenses/LICENSE-2.0) and the [MIT License](https://opensource.org/license/mit), with parts under other permissive licences; its notices are the toolchain's own `share/doc/rust/COPYRIGHT-library.html` and `share/doc/rust/licenses/`, which the Credits screen carries as the toolchain that built the game ships them. Source: <https://github.com/rust-lang/rust/tree/main/library>.
+
+## Tools
+
+Tools whose output ships in the game, credited by courtesy (their code is not in it; `credits/tools.toml`):
+
+- [Kokoro-82M](https://huggingface.co/onnx-community/Kokoro-82M-v1.0-ONNX): The announcers' voices: their speech, synthesized (assets/announcers/Clank/*/PROVENANCE.toml).
+- misaki: The announcer lines' text read as sounds for Kokoro-82M (assets/announcers/Clank/*/PROVENANCE.toml, its versions).
+- pyopenjtalk: The Japanese announcer lines' text read as sounds for Kokoro-82M (assets/announcers/Clank/ja/PROVENANCE.toml, its versions).
+- UniDic: The dictionary the Japanese announcer lines were read with (unidic-lite, assets/announcers/Clank/ja/PROVENANCE.toml, its versions).
+- FFmpeg (libmp3lame): The announcers' sounds encoded as MP3 (assets/announcers/Clank/*/PROVENANCE.toml).
+- [SoundCraft](https://github.com/storytold/soundcraft): The Stadium effect's filter responses, captured from it (assets/announcer-filters/PROVENANCE.toml).
+- Blender: The controller hints' pictures, rendered in it (tools/controller-design/README.md).
+- [SkinCraft](https://github.com/sugoijan/skincraft): The Infinito noteskin, and Peters-DDR's center and derived parts (their PROVENANCE.toml, tools/noteskin-peters/design/).
+- fonttools: The bundled fonts cut to what the game draws, and the title's lettering shaped (assets/fonts/PROVENANCE.toml, assets/title/PROVENANCE.toml).
+- uharfbuzz: The title's lettering shaped (assets/title/PROVENANCE.toml).
+- ttf-parser: The outline of 語 cut from Noto Sans CJK JP (credits/THIRD_PARTY.toml).
+- rsvg-convert: Noto Emoji's flags drawn as pictures (assets/emotes/noto/PROVENANCE.toml).
+- oxipng: Noto Emoji's flags' pictures made smaller, losslessly (assets/emotes/noto/PROVENANCE.toml).
+- sips: Into My Dream's banner cut and scaled from its background (assets/songs/into-my-dream/PROVENANCE.toml).
+
+Coding assistants: Claude, Codex. Parts of the game's code and text were written with these coding assistants, and its Japanese text was reviewed with them.

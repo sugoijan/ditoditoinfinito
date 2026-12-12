@@ -1,0 +1,100 @@
+# Tools whose output ships in the game, and the coding assistants, read
+# by `cargo run -p xtask -- gen-credits` for the Credits screen's "Built
+# with" (docs/plans/credits.md, 4.4, 4.6 and 4.7). Credited by courtesy:
+# their code is not in the game, so no licence text comes with them. Only
+# tools whose output ships are named (the accepted choice 14 of
+# 2026-12-11); the build's own tools (the compiler, Trunk, wasm-opt, swc)
+# are not.
+#
+# Fields: name; made, what it made in the game, with the record that says
+# so; link, only where a record of this repository gives one; courtesy,
+# always true here (a courtesy entry carries no licence text: `notice` is
+# refused); assistant, true for a coding assistant (the roll's "Coding
+# assistants" line, a disclosure too). The speech synthesis line is not
+# here: it is read from the announcers' records (their `made_with`), so it
+# goes when the voices do.
+
+[[tool]]
+name = "Kokoro-82M"
+made = "The announcers' voices: their speech, synthesized (assets/announcers/Clank/*/PROVENANCE.toml)."
+link = "https://huggingface.co/onnx-community/Kokoro-82M-v1.0-ONNX"
+courtesy = true
+
+[[tool]]
+name = "misaki"
+made = "The announcer lines' text read as sounds for Kokoro-82M (assets/announcers/Clank/*/PROVENANCE.toml, its versions)."
+courtesy = true
+
+[[tool]]
+name = "pyopenjtalk"
+made = "The Japanese announcer lines' text read as sounds for Kokoro-82M (assets/announcers/Clank/ja/PROVENANCE.toml, its versions)."
+courtesy = true
+
+[[tool]]
+name = "UniDic"
+made = "The dictionary the Japanese announcer lines were read with (unidic-lite, assets/announcers/Clank/ja/PROVENANCE.toml, its versions)."
+courtesy = true
+
+[[tool]]
+name = "FFmpeg (libmp3lame)"
+made = "The announcers' sounds encoded as MP3 (assets/announcers/Clank/*/PROVENANCE.toml)."
+courtesy = true
+
+[[tool]]
+name = "SoundCraft"
+made = "The Stadium effect's filter responses, captured from it (assets/announcer-filters/PROVENANCE.toml)."
+link = "https://github.com/storytold/soundcraft"
+courtesy = true
+
+[[tool]]
+name = "Blender"
+made = "The controller hints' pictures, rendered in it (tools/controller-design/README.md)."
+courtesy = true
+
+[[tool]]
+name = "SkinCraft"
+made = "The Infinito noteskin, and Peters-DDR's center and derived parts (their PROVENANCE.toml, tools/noteskin-peters/design/)."
+link = "https://github.com/sugoijan/skincraft"
+courtesy = true
+
+[[tool]]
+name = "fonttools"
+made = "The bundled fonts cut to what the game draws, and the title's lettering shaped (assets/fonts/PROVENANCE.toml, assets/title/PROVENANCE.toml)."
+courtesy = true
+
+[[tool]]
+name = "uharfbuzz"
+made = "The title's lettering shaped (assets/title/PROVENANCE.toml)."
+courtesy = true
+
+[[tool]]
+name = "ttf-parser"
+made = "The outline of 語 cut from Noto Sans CJK JP (credits/THIRD_PARTY.toml)."
+courtesy = true
+
+[[tool]]
+name = "rsvg-convert"
+made = "Noto Emoji's flags drawn as pictures (assets/emotes/noto/PROVENANCE.toml)."
+courtesy = true
+
+[[tool]]
+name = "oxipng"
+made = "Noto Emoji's flags' pictures made smaller, losslessly (assets/emotes/noto/PROVENANCE.toml)."
+courtesy = true
+
+[[tool]]
+name = "sips"
+made = "Into My Dream's banner cut and scaled from its background (assets/songs/into-my-dream/PROVENANCE.toml)."
+courtesy = true
+
+[[tool]]
+name = "Claude"
+made = ""
+courtesy = true
+assistant = true
+
+[[tool]]
+name = "Codex"
+made = ""
+courtesy = true
+assistant = true

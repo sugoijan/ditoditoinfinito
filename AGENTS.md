@@ -515,7 +515,10 @@ Rust and the browser are implementation details, not advertised features.
   made over the analysis, so a frame is a function of the song second;
   `docs/plans/phase-8-gaps.md`, step 5), and the schema of
   `credits/credits.json` that `xtask gen-credits` writes and the Credits
-  screen reads (`credits.rs`). Pure, natively tested.
+  screen reads (`credits.rs`: since round CR1 its `Roll`, the roll's
+  lines made by the generator from the records, `credits/people.toml`
+  and `credits/tools.toml`, so the screen invents nothing;
+  `docs/plans/credits.md`). Pure, natively tested.
 - `crates/actor/` StepMania's actor model, shared by noteskins and later our
   screens (`docs/plans/ui-core.md`): actors, the tween queue, effects,
   sprite states, eases, commands as metrics write them, a model's meshes,
@@ -4078,7 +4081,12 @@ play is on the one #05020d ground with no band, as the prompt shows it
   danoniplus's key tables) keeps its upstream form where possible, gets a
   `REUSE.toml` annotation and a `credits/THIRD_PARTY.toml` entry (the credits ship
   its notice; `commit` a Git commit, `version` anything else, `platforms`
-  the builds it is in where not both). Copy only from permissive sources: never from ITGmania
+  the builds it is in where not both; `kind`, `group`, `project` and a
+  mark's `trademark` for the Credits screen's roll,
+  `docs/plans/credits.md`, 4.4). The people the roll names under "Made
+  by", and the spellings that are one person, are `credits/people.toml`;
+  the tools whose output ships and the coding assistants
+  `credits/tools.toml`. Copy only from permissive sources: never from ITGmania
   (GPLv3 since 2024-09-20; StepMania 5.1 has the same older files under its
   MIT-style licence). Reading GPL code to learn behaviour is fine;
   transcribing it is not.
@@ -4091,7 +4099,9 @@ and its Opus and SVG workers) and in the desktop binary (`cargo tree`, normal
 dependencies without proc macros, Linux, macOS and Windows together) with
 its licence texts from the crate's files, deduplicated, into
 `credits/THIRD_PARTY_RUST.md` and the Credits screen's folded "Rust libraries"
-(`xtask/src/rust_credits.rs`); a licence outside its allowlist (MIT,
+(`xtask/src/rust_credits.rs`), and Rust's standard library with the
+notices the installed toolchain ships (`share/doc/rust/`, read by
+`xtask/src/credits/roll.rs`, no network); a licence outside its allowlist (MIT,
 Apache-2.0, BSD, ISC, Zlib, 0BSD, Unicode, MPL-2.0, CC0, Unlicense,
 BSL-1.0, the LLVM exception) fails the generator, so check a new
 dependency's licence before adding it.

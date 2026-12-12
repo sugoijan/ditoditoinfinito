@@ -14,6 +14,13 @@
 //! Credits screen) and `credits-desktop.json` (the desktop's). It does
 //! not read `REUSE.toml`, which annotates the same files and is kept in
 //! step with these records by hand (`reuse lint` checks its side).
+//!
+//! Since round CR1 (2026-12-12) it also reads `credits/people.toml` and
+//! `credits/tools.toml` and writes the roll's lines into the JSON
+//! ([`roll`]), and credits Rust's standard library from the installed
+//! toolchain's own notices.
+
+mod roll;
 
 use std::collections::BTreeMap;
 use std::fmt::Write as _;
@@ -23,8 +30,8 @@ use std::path::Path;
 use anyhow::{Context, Result, bail};
 use ddi_chart::formats::sm::parse_simfile;
 use ddi_library::credits::{
-    AnnouncerCredit, CodeCredit, ComponentCredit, FontCredit, LicenseLink, PartCredit, SkinCredit,
-    SongCredit, TrainedOnCredit, VideoCredit,
+    AnnouncerCredit, ChartCredit, CodeCredit, ComponentCredit, FontCredit, LicenseLink, PartCredit,
+    Roll, SkinCredit, SongCredit, StdCredit, TrainedOnCredit, VideoCredit,
 };
 use serde::Serialize;
 
@@ -58,6 +65,24 @@ struct CreditsJson {
     /// One build's of them: the web's in `credits.json`, the desktop's in
     /// `credits-desktop.json`.
     rust: Option<crate::rust_credits::Section>,
+    /// Rust's standard library, as the toolchain ships its notices.
+    rust_std: Option<StdCredit>,
+    /// What the Credits screen's roll shows: one build's
+    /// ([`Self::for_platform`]).
+    roll: Roll,
+    /// Every bundled skin, ours too: the makers' works.
+    #[serde(skip)]
+    all_skins: Vec<SkinCredit>,
+    #[serde(skip)]
+    people: roll::People,
+    #[serde(skip)]
+    tools: roll::Tools,
+    /// `LICENSES/MIT.txt`.
+    #[serde(skip)]
+    mit: String,
+    /// Every entry of `THIRD_PARTY.toml`, each build's.
+    #[serde(skip)]
+    code_flat: Vec<CodeCredit>,
     /// The published site (`site/seo/metadata.toml`), for CREDITS.md's links to
     /// files the site serves; the Credits screen links them relatively.
     #[serde(skip)]
@@ -102,6 +127,16 @@ struct ThirdPartyCode {
     /// The builds it is in, `web` and `desktop`; empty: both.
     #[serde(default)]
     platforms: Vec<String>,
+    /// What it is ([`roll::has_tier`]).
+    kind: String,
+    /// The roll's line it is named on.
+    group: String,
+    /// The name that line shows for it.
+    #[serde(default)]
+    project: String,
+    /// A mark's trademark line, as its `what` writes it.
+    #[serde(default)]
+    trademark: String,
 }
 
 /// The builds a credits file is for ([`CreditsJson::for_platform`]).
@@ -167,6 +202,7 @@ fn code_credits(root: &Path) -> Result<InBuilds<CodeCredit>> {
     for c in tp.code {
         let what = format!("THIRD_PARTY.toml: {}", c.name);
         check_platforms(&what, &c.platforms)?;
+        roll::check_entry(&what, &c.kind, &c.group, &c.trademark)?;
         if !c.commit.is_empty() && !is_commit(&c.commit) {
             bail!(
                 "{what}: commit {:?} is no Git commit; a version that is not one goes in `version`",
@@ -209,23 +245,27 @@ fn code_credits(root: &Path) -> Result<InBuilds<CodeCredit>> {
                 c.name
             ),
         };
-        out.push((
-            CodeCredit {
-                name: c.name,
-                what: c.what,
-                files: c.files,
-                license: license_name(&c.spdx),
-                spdx: c.spdx,
-                holders: c.holders,
-                source: c.source,
-                commit: c.commit,
-                license_url: c.license_url,
-                notice: notice.trim_end().to_string(),
-                version: c.version,
-                licenses,
-            },
-            c.platforms,
-        ));
+        let credit = CodeCredit {
+            obliged: ddi_library::credits::obliged(&c.spdx),
+            kind: c.kind,
+            group: c.group,
+            project: c.project,
+            trademark: c.trademark,
+            name: c.name,
+            what: c.what,
+            files: c.files,
+            license: license_name(&c.spdx),
+            spdx: c.spdx,
+            holders: c.holders,
+            source: c.source,
+            commit: c.commit,
+            license_url: c.license_url,
+            notice: notice.trim_end().to_string(),
+            version: c.version,
+            licenses,
+        };
+        roll::check_obliged(&credit)?;
+        out.push((credit, c.platforms));
     }
     Ok(out)
 }
@@ -332,6 +372,7 @@ fn video_credit(root: &Path) -> Result<(VideoCredit, InBuilds<ComponentCredit>)>
                 name: format!("zlib {}", pin.zlib_version),
                 spdx: "Zlib".into(),
                 url: "https://zlib.net/".into(),
+                short: "zlib".into(),
             },
             Vec::new(),
         ),
@@ -345,6 +386,7 @@ fn video_credit(root: &Path) -> Result<(VideoCredit, InBuilds<ComponentCredit>)>
                     "https://github.com/WebAssembly/wasi-libc/tree/{}",
                     pin.wasi_libc_commit
                 ),
+                short: "wasi-libc".into(),
             },
             web.clone(),
         ),
@@ -353,6 +395,7 @@ fn video_credit(root: &Path) -> Result<(VideoCredit, InBuilds<ComponentCredit>)>
                 name: format!("LLVM compiler-rt builtins from wasi-sdk {wasi_sdk}"),
                 spdx: "Apache-2.0 WITH LLVM-exception".into(),
                 url: "https://github.com/WebAssembly/wasi-sdk".into(),
+                short: "compiler-rt".into(),
             },
             web,
         ),
@@ -401,6 +444,40 @@ fn font_copyright(path: &Path) -> Result<String> {
         Some(text) if !text.trim().is_empty() => Ok(text.trim().to_string()),
         _ => bail!("{}: no copyright notice (name record 0)", path.display()),
     }
+}
+
+/// A font file's family, its `name` table's typographic family (16), else
+/// its family (1), its Windows English one where it has several.
+fn font_family(path: &Path) -> Result<String> {
+    let data = fs::read(path).with_context(|| format!("reading {}", path.display()))?;
+    let face = ttf_parser::Face::parse(&data, 0)
+        .map_err(|e| anyhow::anyhow!("{}: {e}", path.display()))?;
+    for id in [
+        ttf_parser::name_id::TYPOGRAPHIC_FAMILY,
+        ttf_parser::name_id::FAMILY,
+    ] {
+        let mut found: Option<String> = None;
+        for name in face.names() {
+            if name.name_id != id {
+                continue;
+            }
+            let Some(text) = name.to_string() else {
+                continue;
+            };
+            let english =
+                name.platform_id == ttf_parser::PlatformId::Windows && name.language_id == 0x409;
+            if english || found.is_none() {
+                found = Some(text);
+            }
+            if english {
+                break;
+            }
+        }
+        if let Some(f) = found.filter(|f| !f.trim().is_empty()) {
+            return Ok(f.trim().to_string());
+        }
+    }
+    bail!("{}: no family name (name records 16 and 1)", path.display())
 }
 
 /// A licence's text, from `LICENSES/`.
@@ -457,6 +534,9 @@ fn title_font(root: &Path) -> Result<FontCredit> {
         bail!("{}: its first line is no copyright line", t.font_notice);
     };
     Ok(FontCredit {
+        // The record names the font with its weight ("Dosis ExtraBold
+        // (800)"): its family is its first word's.
+        family: font.split(' ').next().unwrap_or(font).to_string(),
         file: font.to_string(),
         spdx: spdx.to_string(),
         holders: holders.trim().to_string(),
@@ -520,7 +600,15 @@ fn collect(root: &Path) -> Result<CreditsJson> {
         let song =
             parse_simfile(&text, ext).map_err(|e| anyhow::anyhow!("{id}/{chart_file}: {e}"))?;
         let mut chart_authors: BTreeMap<String, Vec<String>> = BTreeMap::new();
+        let mut charts = Vec::new();
         for chart in song.playable_charts() {
+            charts.push(ChartCredit {
+                author: chart.credit.trim().to_string(),
+                people: Vec::new(),
+                layout: chart.layout.to_string(),
+                difficulty: chart.difficulty.name().to_string(),
+                meter: chart.meter,
+            });
             let author = if chart.credit.trim().is_empty() {
                 "(uncredited)".to_string()
             } else {
@@ -546,13 +634,15 @@ fn collect(root: &Path) -> Result<CreditsJson> {
             chart_authors,
             excluded: prov.excluded.clone(),
             modifications: prov.modifications.clone(),
+            charts,
         });
     }
 
-    let noteskins_out = noteskins::scan(root)?
+    let mut ours = Vec::new();
+    let all_skins: Vec<SkinCredit> = noteskins::scan(root)?
         .into_iter()
-        .filter(|(_, prov, _)| !prov.ours)
         .map(|(_, prov, folder)| {
+            ours.push(prov.ours);
             Ok(SkinCredit {
                 parts: parts(&format!("noteskin {}", folder.name), &prov.licenses)?,
                 name: folder.name,
@@ -566,6 +656,12 @@ fn collect(root: &Path) -> Result<CreditsJson> {
             })
         })
         .collect::<Result<_>>()?;
+    let noteskins_out = all_skins
+        .iter()
+        .zip(&ours)
+        .filter(|(_, ours)| !**ours)
+        .map(|(k, _)| k.clone())
+        .collect();
 
     // Each voice of each: the built-in's two are one character's.
     let announcers_out = crate::announcers::scan(root)?
@@ -626,6 +722,7 @@ fn collect(root: &Path) -> Result<CreditsJson> {
             let text = license_text(root, &f.license)
                 .with_context(|| format!("assets/fonts/{}", f.path))?;
             fonts.push(FontCredit {
+                family: font_family(&file)?,
                 license_url: license_url(&f.license),
                 notice: format!("{copyright}\n\n{text}"),
                 file: f.path,
@@ -639,6 +736,7 @@ fn collect(root: &Path) -> Result<CreditsJson> {
     }
     fonts.push(title_font(root)?);
     let (video, components_all) = video_credit(root)?;
+    let code_all = code_credits(root)?;
     Ok(CreditsJson {
         songs: songs_out,
         noteskins: noteskins_out,
@@ -646,10 +744,17 @@ fn collect(root: &Path) -> Result<CreditsJson> {
         fonts,
         video,
         code: Vec::new(),
-        code_all: code_credits(root)?,
+        code_flat: code_all.iter().map(|(c, _)| c.clone()).collect(),
+        code_all,
         components_all,
         rust_all: crate::rust_credits::collect(root)?,
         rust: None,
+        rust_std: roll::std_credit(),
+        roll: Roll::default(),
+        all_skins,
+        people: roll::read_people(root)?,
+        tools: roll::read_tools(root)?,
+        mit: fs::read_to_string(root.join("LICENSES/MIT.txt"))?,
         site_url: {
             let meta: SiteMetadata =
                 toml::from_str(&fs::read_to_string(root.join("site/seo/metadata.toml"))?)
@@ -880,6 +985,29 @@ fn render_markdown(c: &CreditsJson) -> String {
         r.desktop.len(),
         r.notices.len()
     );
+    // Rust's standard library: what the toolchain says, worded so that
+    // this file does not change with the toolchain (`--check` in CI).
+    md.push_str("
+Rust's standard library (`core`, `alloc` and `std`) is compiled into every build too. It is dual-licensed under the [Apache License 2.0](https://www.apache.org/licenses/LICENSE-2.0) and the [MIT License](https://opensource.org/license/mit), with parts under other permissive licences; its notices are the toolchain's own `share/doc/rust/COPYRIGHT-library.html` and `share/doc/rust/licenses/`, which the Credits screen carries as the toolchain that built the game ships them. Source: <https://github.com/rust-lang/rust/tree/main/library>.\n");
+    if !c.tools.tool_names().is_empty() {
+        md.push_str("\n## Tools\n\nTools whose output ships in the game, credited by courtesy (their code is not in it; `credits/tools.toml`):\n\n");
+        for (name, made, link) in c.tools.tool_names() {
+            let name = if link.is_empty() {
+                name.to_string()
+            } else {
+                format!("[{name}]({link})")
+            };
+            let _ = writeln!(md, "- {name}: {made}");
+        }
+        let assistants = c.tools.assistant_names();
+        if !assistants.is_empty() {
+            let _ = writeln!(
+                md,
+                "\nCoding assistants: {}. Parts of the game's code and text were written with these coding assistants, and its Japanese text was reviewed with them.",
+                assistants.join(", ")
+            );
+        }
+    }
     md
 }
 
@@ -1013,7 +1141,7 @@ impl CreditsJson {
     /// What `platform`'s file carries (`web` or `desktop`): its build's
     /// Rust libraries, its code from other projects, what is linked with
     /// its video decoder and the decoder's notice.
-    fn for_platform(&mut self, platform: &str) {
+    fn for_platform(&mut self, platform: &str) -> Result<()> {
         let list = if platform == "web" {
             &self.rust_all.web
         } else {
@@ -1038,6 +1166,38 @@ impl CreditsJson {
             DESKTOP_VIDEO_NOTICES
         }
         .into();
+        let roll = roll::roll(&self.sources(platform), &self.people, &self.tools)?;
+        // Each chart's people, as the roll joins their spellings.
+        for song in &mut self.songs {
+            for c in &mut song.charts {
+                c.people = if c.author.is_empty() {
+                    Vec::new()
+                } else {
+                    roll::names_of(&self.people, &c.author)
+                };
+            }
+        }
+        self.roll = roll;
+        Ok(())
+    }
+
+    /// What `platform`'s roll is made from, once [`Self::for_platform`]
+    /// set its build's parts.
+    fn sources<'a>(&'a self, platform: &'a str) -> roll::Sources<'a> {
+        roll::Sources {
+            songs: &self.songs,
+            noteskins: &self.noteskins,
+            all_skins: &self.all_skins,
+            announcers: &self.announcers,
+            fonts: &self.fonts,
+            video: &self.video,
+            code: &self.code,
+            all_code: &self.code_flat,
+            crates: self.rust.as_ref().map_or(0, |r| r.crates.len()),
+            std: self.rust_std.as_ref(),
+            platform,
+            mit: &self.mit,
+        }
     }
 }
 
@@ -1047,16 +1207,22 @@ pub(crate) fn gen_credits(check: bool) -> Result<()> {
     let md = render_markdown(&credits);
     let rust_md = render_rust_markdown(&credits.rust_all);
     for (name, text) in [("CREDITS.md", &md), ("THIRD_PARTY_RUST.md", &rust_md)] {
-        crate::generated(&root.join("credits").join(name), text, check, name, "gen-credits")?;
+        crate::generated(
+            &root.join("credits").join(name),
+            text,
+            check,
+            name,
+            "gen-credits",
+        )?;
     }
     let out_dir = root.join("target/credits");
     fs::create_dir_all(&out_dir)?;
     // The web's file (served, fetched by the Credits page) carries the web
     // build's crates; the desktop's its own.
-    credits.for_platform("web");
+    credits.for_platform("web")?;
     let json = serde_json::to_string(&credits)? + "\n";
     write_if_changed(&out_dir.join("credits.json"), &json)?;
-    credits.for_platform("desktop");
+    credits.for_platform("desktop")?;
     let desktop = serde_json::to_string(&credits)? + "\n";
     write_if_changed(&out_dir.join("credits-desktop.json"), &desktop)?;
     if !check {

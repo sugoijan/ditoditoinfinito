@@ -1510,6 +1510,33 @@ Nothing the licences ask is weakened.
 Each stage ships alone. Stage 2 changes the screen and brings the
 pop-up's levels; stage 3 changes only what the pop-ups hold.
 
+**Stage 1 was built in round CR1 (2026-12-12).** `credits/people.toml`
+(4.5: the maintainer's name, its Latin letters, his link and his works,
+and the spellings the records give one person, `also`) and
+`credits/tools.toml` (the tools whose output ships, each with the record
+that says so, and the coding assistants) are read by `gen-credits`;
+`THIRD_PARTY.toml`'s entries carry `kind`, `group` (the roll's line),
+`project` (the name it shows) and a mark's `trademark`. The JSON gains,
+with serde defaults, each entry's `obliged`, each song's `charts`
+(author, layout, difficulty, meter and the people it names), each font's
+`family` (its name table's, its weight left out on the roll), each video
+component's `short`, `rust_std` and `roll` (`ddi_library::credits::Roll`:
+the people and their works with their notices, each song's licences,
+"adapted" and its parts' people, the collections, the noteskins'
+and the reading's lines, "Built with"'s groups, the tools, the models
+from the announcers' `made_with`, the marks, the game's own notice).
+Rust's standard library is credited from the installed toolchain's own
+notices (`share/doc/rust/COPYRIGHT-library.html`'s short version and
+in-tree files, and `licenses/`' texts of the licences they name); its
+out-of-tree dependencies are left to that file, which lists them with
+the toolchain's build tools' and does not say which are compiled into
+which target. `CREDITS.md` names the standard library in words that do
+not change with the toolchain, and the tools. The checks of 4.4 refuse
+an entry with no tier, an unknown key, an `also` no record writes, a
+work that is no record or not the person's, a role outside the list, a
+courtesy entry with a licence text and an obliged entry without its
+notice (xtask's `credits::roll` tests).
+
 Stage 0 was built in round CR0 (2026-12-11). The songs' records keep
 the licence's own link in `url` and the declaration's page in
 `declared`. `CREDITS.md` and the screen show both; the screen's
@@ -1595,69 +1622,40 @@ steered, and "no roll now", which he overturned on 2026-12-12:
 He also decided that coding assistants are credited, as a disclosure
 too.
 
-### Still open
+### Decided on 2026-12-12: the open choices
 
-1. **The detail view's form.**
-   - Recommended: a large pop-up over the paused roll, its levels
-     inside it, a row opening its thing in the same pop-up and Back
-     going up one level (5.5, form A).
-   - The other ways: a panel beside the roll (B); a page of its own
-     that returns to the roll (C).
-   - Why: the same on every screen, the paused roll seen behind it, and
-     carried by what the UI core's dialogs already do; B splits the
-     focus and needs a second design for phones, C hides the roll and
-     needs a route and carried state on the web.
-2. **Levels inside the pop-up, or a second pop-up over the first.**
-   - Recommended: levels inside the one pop-up, its content changing in
-     place (5.5).
-   - The other way: a second, smaller pop-up stacked over the first.
-   - Why: his words ask for "one more level of navigation inside the
-     pop-up"; one frame keeps the room for a notice, and boxes on boxes
-     crowd a phone.
-3. **The idle time and the speed.**
-   - Recommended: `Credits.Idle` 3 s and `Credits.Speed` 40 virtual
-     pixels a second: about 47 s at 1280×720, about a minute upright.
-   - The other ways: the play's 2 s (`QUIT_LINGER`); 30 pixels a second
-     (about a minute at 1280×720, a minute and a half upright).
-   - Why: a person stopped to read wants a moment longer than a play's
-     glimpse of its button; 40 reads comfortably in lines of 22 px.
-4. **The assistants' credit: its words and its place in the roll.**
-   - Recommended: 4.7's two lines, as two entries at the end of Built
-     with, "Speech synthesis: Kokoro-82M" and "Coding assistants:
-     Claude · Codex", their pop-ups 4.7's sentences.
-   - Why: seen in the roll without a press, which is plainest for a
-     disclosure, and the words claim only what the records show.
-5. **The synthesized announcer voices.**
-   - The two bundled voices are the one shipped content a player hears
-     that a model made (4.7).
-   - Whether that matters for a store's disclosure, and whether the
-     voices stay, change or are said differently, is the maintainer's.
-   - No recommendation: the coordinator is raising it with him, and the
-     design only states the record.
-6. **The negative statement about the game's own pictures.**
-   - Recommended: include it only as 4.7 words it (the game's own
-     pictures and 3D models, made in editors, from fonts or by
-     programs written for the game), in the Coding assistants'
-     pop-up, and only once the maintainer has checked it against what
-     he knows of the programs' making.
-   - Why: the records support it for the pictures themselves. They do
-     not record who wrote each drawing program.
-7. **"Made by": the name as shown, and his address in the roll.**
-   - Recommended: "すごいジャン", as `REUSE.toml` writes the holder, with
-     `sugoijan.dev` quietly under it in the roll and opened from his
-     pop-up.
-   - The other way: the name alone in the roll, the address only in his
-     pop-up.
-   - Why: it is the one link he named, and a quiet line costs the roll
-     nothing.
-8. **The licences' names in the roll.**
-   - Recommended: each work's licences by name, and "adapted" where it
-     was changed, quietly beside it (5.2).
-   - The other way: only in the pop-ups.
-   - Why: a person who never opens an entry still sees what each work
-     is licensed under, which is what attribution asks (5.8).
-9. **Privacy and Terms.**
-   - Recommended: in the roll's last part, before the thank-you line.
-   - The other way: in the footer that comes and goes.
-   - Why: nothing has to be found in a bar that hides; they are also in
-     Settings and the multiplayer home.
+He answered the nine choices this section held open, in these words:
+
+1. **The detail view's form**: "Yes. Let's go with that and adapt after
+   testing." A large pop-up over the paused roll (5.5, form A).
+2. **Levels inside one pop-up**: "Yes."
+3. **The idle time and the speed**: "Yes." `Credits.Idle` 3 s,
+   `Credits.Speed` 40 virtual pixels a second.
+4. and 5. **The disclosure lines**: "While I am considering publishing
+   on Steam, it will not be published with the TTS-generated
+   announcers, they will be replaced by actual recordings from people
+   I'm bringing in. But I do stand behind that no generated artwork."
+   The Coding assistants line is built as 4.7 words it. The Speech
+   synthesis line is built from the announcers' records (their
+   `made_with`), never written by hand, so it goes when the voices are
+   replaced. A store release is planned with recorded voices.
+6. **The negative statement about the game's own pictures**: he stands
+   behind it ("no generated artwork"); it is in the Coding assistants'
+   pop-up as 4.7 words it.
+7. **The name and the address**: "I don't quite like it maybe just use
+   `すごいジャン (sugoijan)` so people who don't read Japanese can read
+   it (this is the only place where this might matter, I don't want to
+   use this type of writing everywhere, or maybe we can even vary this
+   credit in particular with the display language), and put the link
+   only in the pop-up." No address in the roll. `credits/people.toml`
+   gives a person's `name` and, where it is in another script, `latin`;
+   a message for each language says how they show together (English
+   "すごいジャン (sugoijan)", Japanese "すごいジャン"). It is a rule of the
+   data, not a case of his alone. The link is only in his pop-up.
+8. **The licences' names in the roll**, with "adapted": "I think that's
+   reasonable."
+9. **Privacy and Terms** in the roll's last part: "This seems good too."
+
+Not answered, and left as this design has them: "K.TURN" and "Kevin
+Turner" stay two names (no record says they are one person), and the
+libraries' count is the generator's.

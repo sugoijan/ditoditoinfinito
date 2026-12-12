@@ -10,10 +10,18 @@
 # a file holding the notice to reproduce (for MIT, omit it: the notice is
 # LICENSES/MIT.txt with the holders' copyright line), and platforms: the
 # builds it is in, "web" and "desktop" (omitted: both; the web's credits
-# leave out the desktop's alone).
+# leave out the desktop's alone). Then what the Credits screen's roll
+# reads (docs/plans/credits.md, 4.4): kind, what it is (code, data, art,
+# font, model, mark or library); group, the roll's line it is named on
+# (code, emoji, hand, importer or mark); project, the name that line
+# shows (omitted: its holders'); and for a mark its trademark line, as
+# its `what` writes it.
 
 [[code]]
 name = "danoniplus (Dancing☆Onigiri CW Edition) noteskin"
+kind = "art"
+group = "code"
+project = "danoniplus"
 what = "Original SVG alpha masks archived byte-identical; derived SVG artwork and JavaScript/CSS note behavior re-created as Lua actors for the default 5/7-key appearance."
 files = [
   "tools/noteskin-danoni/upstream/img/arrow.svg",
@@ -36,6 +44,9 @@ notice = "tools/noteskin-danoni/upstream/LICENSE"
 
 [[code]]
 name = "StepMania 5.1"
+kind = "code"
+group = "code"
+project = "StepMania"
 what = "The metrics.ini and Lua files of its dance/default, pump/default and common/common noteskins, byte for byte: the stand-ins every imported noteskin falls back to. The Techno single8 lane order and keyboard defaults from src/GameManager.cpp, adapted to our Layout data with additional arrow-key aliases and a quarter-turn mapping."
 files = [
   "crates/chart/src/layout/mod.rs",
@@ -75,6 +86,9 @@ notice = "LICENSES/LicenseRef-StepMania.txt"
 
 [[code]]
 name = "StepMania 5.1 (5_1-new)"
+kind = "code"
+group = "code"
+project = "StepMania"
 what = "How it computes a chart's radar values (stream, voltage, air, freeze, chaos) in src/NoteDataUtil.cpp's CalculateRadarValues, with NoteData::GetLastRow and GetNoteType: restated in Rust for song select's Groove radar."
 files = ["crates/chart/src/groove.rs"]
 spdx = "LicenseRef-StepMania"
@@ -86,6 +100,9 @@ notice = "LICENSES/LicenseRef-StepMania.txt"
 
 [[code]]
 name = "StepMania 3.9"
+kind = "data"
+group = "code"
+project = "StepMania"
 what = "The metrics.ini of its dance/default and dance/flat noteskins, byte for byte: the stand-ins StepMania 3.9 and OpenITG noteskins fall back to."
 files = [
   "crates/noteskin/src/builtin/stepmania39/dance/default/metrics.ini",
@@ -100,6 +117,9 @@ notice = "LICENSES/LicenseRef-StepMania.txt"
 
 [[code]]
 name = "danoniplus (Dancing☆Onigiri CW Edition) v51.2.2"
+kind = "data"
+group = "code"
+project = "danoniplus"
 what = "Its built-in key mode tables and key codes (js/lib/danoni_constants.js), converted to Rust."
 files = ["crates/chart/src/layout/danoni_table.rs", "crates/chart/src/formats/danoni/keycodes.rs"]
 spdx = "MIT"
@@ -110,6 +130,9 @@ license_url = "https://github.com/cwtickle/danoniplus/blob/80c3c47/LICENSE"
 
 [[code]]
 name = "Noto Sans CJK JP (a glyph's outline)"
+kind = "font"
+group = "code"
+project = "Noto Sans CJK JP"
 what = "The outline of 語 (U+8A9E), cut from the bundled Noto Sans CJK JP Bold with ttf-parser 0.25.1 into an SVG drawing (its y turned to SVG's, its box centered in a 1000-unit view, filled white): the language on Settings' General tile, drawn in every language without the Japanese faces loaded."
 files = ["assets/ui/language.svg"]
 spdx = "OFL-1.1"
@@ -121,6 +144,10 @@ notice = "assets/ui/language-NOTICE.txt"
 
 [[code]]
 name = "Twitch's Glitch logo (a trademark)"
+kind = "mark"
+group = "mark"
+project = "Twitch"
+trademark = "TWITCH, the TWITCH Logo, the Glitch Logo, and/or TWITCHTV are trademarks of Twitch Interactive, Inc. or its affiliates."
 what = "Twitch's Glitch logo beside Settings' Twitch access, the row that manages a player's Twitch account, referring to Twitch's service. TWITCH, the TWITCH Logo, the Glitch Logo, and/or TWITCHTV are trademarks of Twitch Interactive, Inc. or its affiliates. Used as Twitch's brand guidelines allow, under no free licence and not under the game's MIT licence; its use implies no affiliation with or endorsement by Twitch. Twitch's own file from its brand package (Twitch Logos/02. Glitch/01. Twitch Purple/glitch_flat_purple.svg), drawn unaltered: its style classes written as fill attributes and a width and height given for the game's SVG reader, pixel for pixel the same."
 files = ["assets/ui/twitch-glitch.svg"]
 spdx = "LicenseRef-Twitch-Brand"
@@ -131,6 +158,9 @@ notice = "LICENSES/LicenseRef-Twitch-Brand.txt"
 
 [[code]]
 name = "Noto Sans (Ruffle importer worker)"
+kind = "font"
+group = "importer"
+project = "Noto Sans"
 what = "The optional native importer worker embeds Ruffle's pinned subset/merge of Noto Sans and Noto Sans Math. Their exact copyright and OFL notices are packaged with the worker; font binaries remain generated build artifacts."
 files = ["tools/danoni-importer/licenses/NotoSans-OFL.txt"]
 spdx = "OFL-1.1"
@@ -143,6 +173,9 @@ platforms = ["desktop"]
 
 [[code]]
 name = "Noto Sans Math (Ruffle importer worker)"
+kind = "font"
+group = "importer"
+project = "Noto Sans Math"
 what = "The optional native importer worker embeds Noto Sans Math in Ruffle's pinned subset/merge. The exact copyright/OFL notice and subset recipe ship with the runtime; font binaries remain generated build artifacts."
 files = ["tools/danoni-importer/licenses/NotoSansMath-OFL.txt"]
 spdx = "OFL-1.1"
@@ -155,6 +188,8 @@ platforms = ["desktop"]
 
 [[code]]
 name = "Dancing hand runtime assets"
+kind = "model"
+group = "hand"
 what = "The hand's mesh, adapted from Dan Ulrich's CC0 hand with MZiemys' CC0 bones as references; our rig, corrective morphs and calibration, its motion planned on Beatucada's CC BY 4.0 chart. No recorded dance, motion capture or Miku geometry is included."
 files = ["assets/hand/hand.glb", "assets/hand/model.json"]
 spdx = "MIT AND CC0-1.0 AND CC-BY-4.0"
@@ -166,6 +201,9 @@ notice = "assets/hand/NOTICE.txt"
 
 [[code]]
 name = "Etterna's MinaCalc (MSD)"
+kind = "code"
+group = "code"
+project = "Etterna's MinaCalc"
 what = "Etterna's chart difficulty calculator, MinaCalc version 527, translated to Rust for four keys (crates/msd/, its README.md): the optional MSD chart ratings and skill radar."
 files = [
   "crates/msd/src/agnostic/ha_pattern_mods/cj.rs",
@@ -232,6 +270,9 @@ license_url = "https://github.com/etternagame/etterna/blob/2d706147cc4bcf95a8ceb
 
 [[code]]
 name = "Noto Emoji"
+kind = "art"
+group = "emoji"
+project = "Noto Emoji"
 what = "Every image of its 72-pixel emoji set (3,750 PNG renders, byte-identical): an emoji in a room's chat drawn as an emote behind the play, and the emotes Settings' pictures of a room's chat show where real ones are not to be had (assets/emotes/noto/PROVENANCE.toml). The flags beside them are not this set's: they are credited below."
 files = ["assets/emotes/noto/emoji_u*.png", "assets/emotes/noto/LICENSE"]
 spdx = "Apache-2.0"
@@ -243,6 +284,9 @@ notice = "assets/emotes/noto/LICENSE"
 
 [[code]]
 name = "Noto Emoji's flags"
+kind = "art"
+group = "emoji"
+project = "region-flags"
 what = "Every flag an emoji names (262: those of countries and regions, and of England, Scotland and Wales), as Noto's color font draws them: its waved drawings from its third_party/region-flags folder, rendered 72 pixels tall by us (rsvg-convert, then oxipng; assets/emotes/noto/PROVENANCE.toml): a flag in a room's chat drawn as an emote behind the play. The folder declares them public domain, drawn from Wikimedia Commons, and keeps each flag's Commons page in its html/ (43 of them are dedicated CC0 1.0 there). The flags of Afghanistan and Mauritania are CC BY-SA 4.0: credited below."
 files = ["assets/emotes/noto/emoji_u1f1*_1f1*.png", "assets/emotes/noto/emoji_u1f3f4_e0067_*.png", "assets/emotes/noto/region-flags-LICENSE"]
 spdx = "LicenseRef-PublicDomain"
@@ -254,6 +298,9 @@ notice = "assets/emotes/noto/region-flags-LICENSE"
 
 [[code]]
 name = "Flag of Afghanistan"
+kind = "art"
+group = "emoji"
+project = "Wikimedia Commons"
 what = "Its image among Noto Emoji's flags (assets/emotes/noto/emoji_u1f1e6_1f1eb.png): \"Flag of Afghanistan.svg\" from Wikimedia Commons, by its authors (its page says \"Various\"; uploaded by TFerenczy and Tcfc2349, 2017), licensed CC BY-SA 4.0; drawn waved by Noto Emoji and rendered 72 pixels tall by us, and our image is CC BY-SA 4.0 too."
 files = ["assets/emotes/noto/emoji_u1f1e6_1f1eb.png", "assets/emotes/noto/flags-CC-BY-SA-NOTICE.txt"]
 spdx = "CC-BY-SA-4.0"
@@ -265,6 +312,9 @@ notice = "assets/emotes/noto/flags-CC-BY-SA-NOTICE.txt"
 
 [[code]]
 name = "Flag of Mauritania"
+kind = "art"
+group = "emoji"
+project = "todobanderas.com"
 what = "Its image among Noto Emoji's flags (assets/emotes/noto/emoji_u1f1f2_1f1f7.png): \"Flag of Mauritania.svg\" from Wikimedia Commons, by todobanderas.com as its page names the author (uploaded by Zscout370, 2017), licensed CC BY-SA 4.0; drawn waved by Noto Emoji and rendered 72 pixels tall by us, and our image is CC BY-SA 4.0 too."
 files = ["assets/emotes/noto/emoji_u1f1f2_1f1f7.png", "assets/emotes/noto/flags-CC-BY-SA-NOTICE.txt"]
 spdx = "CC-BY-SA-4.0"

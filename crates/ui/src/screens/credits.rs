@@ -16,8 +16,8 @@ use ddi_l10n::msg::pages as pm;
 use serde::Deserialize;
 
 pub use ddi_library::credits::{
-    AnnouncerCredit, CodeCredit, ComponentCredit, FontCredit, LicenseLink, PartCredit, SkinCredit,
-    SongCredit, TrainedOnCredit, VideoCredit,
+    AnnouncerCredit, ChartCredit, CodeCredit, ComponentCredit, FontCredit, LicenseLink,
+    PartCredit, Roll, SkinCredit, SongCredit, StdCredit, TrainedOnCredit, VideoCredit,
 };
 
 use super::page::{Block, PageDoc, PageTitle};
@@ -36,6 +36,14 @@ pub struct Credits {
     /// The build's Rust libraries and their licences' notices.
     #[serde(default)]
     pub rust: Option<RustCredits>,
+    /// Rust's standard library, as the toolchain that built the game
+    /// ships its notices.
+    #[serde(default)]
+    pub rust_std: Option<StdCredit>,
+    /// What the roll shows (`docs/plans/credits.md`, 5.2), made by the
+    /// generator.
+    #[serde(default)]
+    pub roll: Roll,
 }
 
 #[derive(Clone, Debug, PartialEq, Deserialize)]
@@ -1024,6 +1032,25 @@ mod rust_tests {
                 mpl.iter()
                     .all(|k| k.source_url.starts_with("https://crates.io/crates/")),
                 "{f}"
+            );
+            // The roll's lines, each pointing at what it names.
+            let roll = &c.roll;
+            assert!(!roll.people.is_empty(), "{f}");
+            assert_eq!(roll.songs.len(), c.songs.len(), "{f}");
+            assert!(roll.songs.iter().all(|l| l.song < c.songs.len()));
+            assert!(roll.noteskins.iter().all(|l| l.index < c.noteskins.len()));
+            assert!(roll.marks.iter().all(|m| m.code < c.code.len()));
+            assert!(
+                roll.groups
+                    .iter()
+                    .flat_map(|g| &g.items)
+                    .all(|&i| i < c.code.len())
+            );
+            assert!(
+                c.songs
+                    .iter()
+                    .flat_map(|s| &s.charts)
+                    .all(|k| k.author.is_empty() || !k.people.is_empty())
             );
         }
     }

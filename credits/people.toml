@@ -1,0 +1,65 @@
+# The people the Credits screen names (docs/plans/credits.md, 4.4 and
+# 4.5), read by `cargo run -p xtask -- gen-credits`. Hand-written; it holds
+# no third party's credit text.
+#
+# A person with `works` made those works for the game: they are under
+# "Made by" (tier (a)). Every other entry only joins the spellings the
+# records give one person (`also`), for "With the work of"; their names
+# and their works stay as the records write them.
+#
+# Fields: id; name, as shown; latin, the name in Latin letters where the
+# name is in another script (each language says how it shows a name with
+# it: the message `pages-credits-name-latin`); link, only where the person
+# gives one; works, the records they made for the game ("game" for the
+# game itself, "noteskin:<folder>", "announcer:<name>", "code:<name of a
+# THIRD_PARTY.toml entry>"); also, the other strings the records write
+# for them (each must be found in a record); credit_as, a name to show in
+# place of every spelling; omit, true where the licensor asks to be left
+# out (CC BY 4.0 section 3(a)(3)): the name then shows nowhere; roles,
+# from "music", "voice", "charts", "art", "code", "translation" and
+# "testing", for people who join later where their part is worth naming
+# (none for the maintainer: his choice of 2026-12-12).
+
+[[person]]
+id = "sugoijan"
+name = "すごいジャン"
+latin = "sugoijan"
+link = "https://sugoijan.dev/"
+works = [
+  "game",
+  "noteskin:Infinito",
+  "announcer:Mr. Clank",
+  "announcer:ガキンさん",
+  "code:Dancing hand runtime assets",
+  "noteskin:Alpha-Arrows",
+  "noteskin:Dake",
+  "noteskin:DanOni",
+  "noteskin:Delta",
+  "noteskin:Peters-DDR",
+  "noteskin:Peters-DDR-Vivid",
+]
+
+[[person]]
+id = "yosefu"
+name = "-YOSEFU-"
+also = ["-YOSEFU- in a Dream"]
+
+[[person]]
+id = "jack5"
+name = "Jack5"
+also = ["Jack5 (edit DanielRotwind)"]
+
+[[person]]
+id = "daniel-rotwind"
+name = "Daniel Rotwind"
+also = ["Jack5 (edit DanielRotwind)"]
+
+[[person]]
+id = "tickle"
+name = "tickle"
+also = ["2018 tickle"]
+
+[[person]]
+id = "aozora-tori"
+name = "Aozora Tori"
+also = ['Aozora "Aqui" Tori']
