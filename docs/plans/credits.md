@@ -5,17 +5,20 @@ CR0, 2026-12-11; section 8). It covers item 4 of `docs/PLAN.md`'s "What
 comes next (the maintainer, 2026-11-25)".
 
 The maintainer read the first version on 2026-12-11. He accepted its
-recommendations in general, and he steered the screen's shape. This
-version (round CR2, the same day) records his words and rewrites the
-screen to them. It proposes:
+recommendations in general, and he steered the screen's shape. Round
+CR2 (the same day) rewrote the screen to his steer as two variants. He
+read them on 2026-12-12 and chose another shape: the credits as a
+roll. This version (round CR3, 2026-12-12) records his words and
+rewrites the screen to them. It proposes:
 
 - three tiers over today's real entries (section 4);
 - which entries a licence obliges and which are credited by courtesy
   (4.6);
 - what in the game a model made or helped make, from the repository's
   records (4.7);
-- two variants of the first screen and of the way down, with one
-  recommended (section 5);
+- the roll: what it lists, how it moves and stops, its input, its
+  detail view, what it needs in the code, and the licences checked
+  against it (section 5);
 - small stages (section 8);
 - the choices still open (section 9).
 
@@ -29,6 +32,8 @@ generated files at that commit (`credits/CREDITS.md`,
 `credits-desktop.json` as `xtask gen-credits` last wrote them on
 2026-12-07; the committed Markdown agrees with them). Round CR2's
 additions (4.6, 4.7) were read at `8665a1609`, the stage 0 stack.
+Round CR3's (section 5's roll) were read at `209a16891`, with the web's
+`credits.json` as written on 2026-12-08.
 
 ## The request
 
@@ -122,6 +127,60 @@ maintainer has not confirmed it yet.**
    (4.7). It proposes wording that claims nothing false in either
    direction.
 
+## The maintainer's choice (2026-12-12)
+
+His words on round CR2's two variants, the part about the credits, in
+full:
+
+> "Also, the credits don't look much different, I'm not sure I notice
+> what Stage 0 did. Anyway, I don't want to give a role to myself,
+> since there isn't any sort of group organization, I think it makes
+> little sense. Just being named in the "MADE BY" section is enough, if
+> include a link it should be to `https://sugoijan.dev/`. I do think it
+> would look good if we present it as a rolling list, maybe that can be
+> scrolled manually. And with a "Thank you for playing!" message at the
+> end, even if it's not a game with a story and ending. I think it
+> would look good if the header and footer were "hidden" and appeared
+> when touching or moving the cursor, but after no activity went into
+> hiding again, a scrollbar could be addeed and behave the same and
+> maybe pause the scrolling but resume using the same logic as when
+> hiding the footer/header, and also use the arrow rain background on
+> the credits as well. But still the entries should be interactive and
+> opening each entry leads into a view that doesn't scroll, I'm not
+> sure what's best maybe some sort of pop up that keeps the main
+> credits screen paused in the back and shows the details on top. Does
+> that make sense?"
+
+And later the same day, after the coordinator told him the leanings
+this design would take:
+
+> "It's OK if the roll is short and we don't use a lot of room. About
+> the list of libraries, we shouldn't put all the licenses on the same
+> page, we can make one more level of navigation inside the pop-up,
+> even though I'm not sure what the best design is, the pop-up was a
+> suggestion, but I do want the roll. Other than that your leanings
+> seem good."
+
+What it decides is listed in section 9 ("Decided on 2026-12-12"): no
+role for him, the link, the roll, its thank-you line and its stop
+there, the hidden bars and scrollbar, the rain, details that do not
+roll and open one level further, reduced motion, and nothing a licence
+asks weakened. The detail view's form is left to the design (5.5).
+
+How the steer's six rules read now:
+
+- Rule 1 (complete), rule 4 (nothing lost, it moves down), rule 5 (the
+  structure takes more people) and rule 6 (assistants) stand.
+- Rule 2 changes: the first screen is a roll about three screens long,
+  not one screen without scrolling. What made rule 2 (no wall to read)
+  is met by its moving and its brevity (5.1).
+- Rule 3 stands, inside the detail view: one gesture opens, Back goes
+  up one level, at every depth.
+
+"A view that doesn't scroll" is read, with the coordinator's leaning
+he accepted, as a view that does not roll: a licence text or a list of
+libraries is longer than a screen and is scrolled by hand.
+
 ## In short
 
 - **Before stage 0**, the Credits screen was one long page opened from
@@ -145,7 +204,8 @@ maintainer has not confirmed it yet.**
   - one licence that applies and is credited nowhere today: Rust's
     standard library (4.6).
 - **Tiers** (section 4):
-  - (a) **Made by**: made for the game. One person today.
+  - (a) **Made by**: made for the game. One person today, named alone,
+    with no role (his choice, 2026-12-12).
   - (b) **With the work of**: work by others that was not made for the
     game.
   - (c) **Built with**: tools, libraries and asset bases, the coding
@@ -159,21 +219,35 @@ maintainer has not confirmed it yet.**
   - The game's own pictures and models come from editors (SkinCraft,
     Blender), fonts shaped to outlines, and programs and shaders
     written for the game.
-- **The screen** (section 5): two variants. Both meet the reading's
-  rules, and both reach every licence text in at most three or four
-  presses.
-  - **A. "Names on one screen"** (recommended): the three tiers on one
-    screen, each a few lines of names. A line opens its list, a list
-    opens an item, an item opens its licence. 15 things on the first
-    screen; at most 3 presses to any licence text.
-  - **B. "Three cards"**: three cards and the game's own row. A card
-    opens its tier, then as A. 6 things on the first screen; at most
-    4 presses.
+- **The screen** (section 5): a roll, his choice of 2026-12-12. Round
+  CR2's two variants are kept, short, as considered and superseded.
+  - It rolls by itself over the start menu's outline rain, from the
+    game's title through the three tiers to "Thank you for playing!",
+    where it stops with the bars shown.
+  - People by name in full; many things (fonts, libraries, tools) one
+    line each. About 3 screens at 1280×720, about 47 s at the proposed
+    40 pixels a second; 28 entries.
+  - The header, the footer and a scrollbar are hidden while it rolls.
+    Any key, button, mouse move, wheel or touch stops it and shows
+    them; after 3 s without activity they go and it rolls on from
+    where it is. The play's quit button's rule, reused.
+  - Under reduced motion it never moves by itself and the bars stay.
+  - An entry opens its detail view over the paused roll: a large pop-up
+    that scrolls by hand, a row of its list opening its thing one level
+    further inside it, Back going up a level, then closing, then
+    leaving. Never two licence texts on one level.
+  - At most 3 presses from a line of the roll to any licence text; the
+    licences of the songs, noteskins and the voice's readings named in
+    the roll itself.
+  - In the code: a screen of its own, the rain shared with the start
+    menu, two small reads and one decision in the UI core for the bars.
 - **Stages** (section 8):
   - stage 0 is built;
   - stage 1 is the data and the generator, with no visible change;
-  - stage 2 is the chosen variant in words;
-  - stage 3 adds pictures.
+  - stage 2 is the roll with the bars, the rain and the detail view's
+    levels;
+  - stage 3 is the detail view's own content;
+  - stage 4 adds pictures.
 
 ## 1. What exists today
 
@@ -501,7 +575,7 @@ their final words come with the messages.
 - **(a) Made by**: a person who did work for this game: wrote its code
   or art, made its own assets, made its charts, songs or voices for it,
   tested it, reviewed its translations. Their own works in the game are
-  listed under their names.
+  listed in their detail view (5.5), not in the roll.
 - **(b) With the work of**: a person or group whose own creative work
   is in the game, but who did not make it for the game.
 - **(c) Built with**: tools, libraries, code and asset bases: projects
@@ -513,8 +587,8 @@ What the maintainer expects next (his words of 2026-12-11) fits the
 rule without a change:
 
 - a song or an announcer voice made for the game by someone else puts
-  that person in (a), with the work on their page;
-- the work's licence page stays under the work;
+  that person in (a), with the work in their detail view;
+- the work's licence stays in the work's own detail view;
 - the stepcharts stay his, so a song made for the game by another
   musician shows two people in (a), each with their part.
 
@@ -567,7 +641,7 @@ on 2026-12-11. They stand as follows:
 |---|---|---|
 | An entry's tier | nowhere | derived from its kind in the generator (a table in `xtask/src/credits.rs`); an entry of `THIRD_PARTY.toml` gains a required `kind` (`code`, `data`, `art`, `font`, `model`, `mark`, `library`), since its entries are mixed |
 | Whether an entry is obliged or a courtesy | nowhere | derived from its kind and licence (4.6); a `courtesy = true` entry carries no licence text |
-| Who is in (a), and their roles | nowhere; only the maintainer appears, as a holder | `credits/people.toml`, hand-written: each person an `id`, a shown `name`, `roles` from a fixed list, `works` (ids of the records they made for the game), an optional `link`, an optional `order` |
+| Who is in (a) | nowhere; only the maintainer appears, as a holder | `credits/people.toml`, hand-written: each person an `id`, a shown `name`, an optional `link`, `works` (ids of the records they made for the game), an optional `order`, and optional `roles` from a fixed list for people who join later (none for the maintainer: his choice of 2026-12-12, 4.5) |
 | One person, several spellings | holder strings and `#CREDIT` tags as written ("2018 tickle" and "tickle"; "Adobe" and "2014-2021 Adobe (…)") | `people.toml`'s `also = [...]`: the strings that mean them. The credits still show the source's own words on the item, as the licences ask ("in any reasonable manner requested by the Licensor"). The first screen uses the shown `name` |
 | A person's link | only the work's source repository | `people.toml`'s `link`, only where the person gives one |
 | Credit as, or not at all (CC BY 4.0 §3(a)(3)) | nowhere | `people.toml`'s `credit_as`, and `omit = true` for a licensor's request; the generator then leaves the name off every entry |
@@ -588,7 +662,7 @@ The generator's checks:
   level since stage 0);
 - every `also` string in `people.toml` is found in some record, so the
   file cannot go stale;
-- every tier (a) person has at least one role from the list;
+- a role, where one is given, is from the list;
 - every id in `works` names a record;
 - `platforms` holds only `web` and `desktop`.
 
@@ -597,42 +671,37 @@ What stays generated: everything else, as today, from the same records.
 
 ### 4.5 Tier (a)
 
+His decision (2026-12-12): his name alone under "Made by", with no
+role, "since there isn't any sort of group organization"; and if a
+link is shown, `https://sugoijan.dev/`. Round CR2's list of roles
+goes.
+
 Today the repository's records name one person as the maker. That
 person is the copyright holder of the game's code and own assets, as
 `REUSE.toml`'s default annotation writes it: **すごいジャン**. The same
 name is the holder of Infinito, the six skins' changes and the two
 voices, the `author` of the announcer packs, and in
 `assets/hand/NOTICE.txt`. **For the maintainer to confirm**: the name as
-shown, and whether a link goes with it.
+shown (section 9, choice 7).
 
 ```toml
-# credits/people.toml — tier (a), "Made by". The maintainer confirms
-# the name and fills the roles; more people join as their work does.
+# credits/people.toml — tier (a), "Made by". More people join as their
+# work does.
 
 [[person]]
 id = "sugoijan"
-name = "すごいジャン"   # as REUSE.toml writes the holder: TO CONFIRM
-roles = []             # TO FILL, from the list below
-# link = ""            # optional
+name = "すごいジャン"            # as REUSE.toml writes the holder: TO CONFIRM
+link = "https://sugoijan.dev/"   # his choice of 2026-12-12
+works = [...]                    # the records he made for the game
 ```
 
-The roles the repository's own records suggest, as a starting list:
-
-- **development** (the code: `REUSE.toml`'s holder);
-- **design and art** (the theme, the title, the icon, Infinito, the
-  keycaps and controllers: their records and tools);
-- **charts** (none of the bundled charts is his today; he will author
-  the stepcharts of songs made for the game);
-- **announcers** (the two voices: their `author`);
-- **the dancing hand** (its rig and calibration: `assets/hand/NOTICE.txt`);
-- **testing** (`AGENTS.md`: the maintainer tests by hand in Firefox and
-  Safari);
-- **translation review** (`locales/*/reviewed.toml`: the 3,141 Japanese
-  reviews recorded so far are all `by = "agent"`, none `human`; so the
-  role is not his by the records yet).
-
-The kinds of role his words expect from others: **music** (a song made
-for the game) and **voice** (an announcer pack made for it).
+- **Roles** stay possible in the file, optional, for people who join
+  later where their part is worth naming: music (a song made for the
+  game), voice (an announcer pack made for it), charts, art, code,
+  translation, testing. Never one for him.
+- **His works** made for the game (Infinito, the two voices, the six
+  skins' changes, the hand's rig, the game itself) are listed in his
+  detail view (5.5), not in the roll.
 
 ### 4.6 What a licence obliges, and what is courtesy
 
@@ -761,333 +830,633 @@ write the programs that draw pictures. "Claude" and "Codex" are the
 names the records use; whether the credit adds their makers' names is
 the maintainer's.
 
-## 5. The screen
+## 5. The screen: a roll
 
-### 5.1 What the steer rules out
+The maintainer chose the shape on 2026-12-12 (his words above). Every
+part of this section that says "proposal" is the design's, for him to
+accept or change; the rest is his choice or a fact read in the code.
 
-The first version's three shapes, against the reading's rules:
+### 5.1 The shapes considered, and superseded
 
-- **Shape 1, one page folded by tier.**
-  - An open fold pushes the rest down.
-  - Two open items make a wall again.
-  - Ruled out by rules 2 and 3: a level shows its own level only.
+- **Shape 1, one page folded by tier** (the first version): an open
+  fold pushes the rest down. Ruled out in round CR2.
 - **Shape 2, an index with every item on it** (the first version's
-  recommendation).
-  - Its first page listed every song, skin and library group:
-    about 40 rows, about three screens at 1280×720.
-  - That is the "super complete index" his words reject.
-  - Ruled out as it was; both variants below keep its item pages.
-- **Shape 3, a roll.**
-  - A presentation, not a way down.
-  - Not now (the first version's choice 10, accepted).
+  recommendation): the "super complete index" his words of 2026-12-11
+  rejected.
+- **Shape 3, a roll** (the first version): "not now", its choice 10,
+  accepted on 2026-12-11. **Now his choice** (2026-12-12): this section.
+- **Variant A, names on one screen** (round CR2's recommendation): the
+  three tiers on one screen, a line of names a row, "and 14 more" where
+  a row would not fit; 15 things; at most three presses to a licence
+  text.
+- **Variant B, three cards** (round CR2): a card a tier; 6 things; at
+  most four presses.
 
-What both variants keep from shape 2: an item's own page, Back landing
-on the row it came from, and an item reachable by its id (a song's, for
-item 5 later).
+What the roll keeps from them:
 
-### 5.2 What both variants share
+- shape 2's page of an item, now the detail view (5.5);
+- the variants' rows of names with a quiet word for their kind, now
+  lines of the roll;
+- one gesture to open and one to go back (the steer's rule 3).
 
-**Levels.**
+What it drops: the steer's rule 2 as round CR2 read it ("the whole
+first screen visible at 1280×720 without scrolling"). The roll is about
+three screens long. It is not read as a wall: it moves by itself and
+stops when touched, which is his answer to "nobody is interested in a
+wall of text". He also said it may be short ("It's OK if the roll is
+short and we don't use a lot of room"), so nothing is added to fill
+it.
 
-- **The first screen** holds the three tiers and the game's own row:
-  source and licence, privacy, terms.
-- **A list** holds the items of one kind: the songs, the noteskins, the
-  fonts, the Rust libraries, the tools.
-- **An item's page** holds the item: who, what, its licence by name,
-  source, what was changed. The page holds what today's page held for
-  that entry; Advanced adds the technical lines.
-- **A licence text or notice** is the deepest level. A licence the
-  records give by its address (the Creative Commons licences, Apache)
-  opens that address, as the licences ask a link. A notice the records
-  carry (MIT with its holders, StepMania, the OFL, a crate's) shows in
-  the game.
+### 5.2 What the roll lists (proposal)
 
-**One gesture.**
+In reading order. Headings only: no sentence explains a tier.
 
-- Enter, Space, a pad's South or a tap opens the thing under it.
-- Back (Escape, Backspace, a pad's East, the header's Back) goes up one
-  level, focused on the thing it came from.
-- Arrows (and W A S D, the number pad) move by place, as on Settings'
-  cards.
-- No shoulders, no More, and no keys of the credits' own: nothing to
-  learn.
-- A link (an address) opens outside the game, as today: on the web in a
-  new tab from the press, on desktop in the system browser.
-- "Go to the song" (accepted choice 12) is a button on a bundled song's
-  page. It leaves the credits for song select and is no link between
-  tiers.
+What was chosen, and why it stays short:
 
-**Words.**
+- **People by name, in full**: every person of tiers (a) and (b), as
+  his accepted leaning says ("names of people in full where there is
+  room"). They are 25 or so names, and listing them costs the roll
+  about half a minute, so there is room: a roll needs no "and 14 more"
+  for people.
+- **Things that are many, one line each, a group**: fonts, video,
+  code, emoji, libraries, tools. A group names a few of its things and
+  its count where the rest would take more than a line (the tools,
+  the libraries).
+- **Nothing else**: no descriptions, no licence texts, no files, no
+  commits. They are in the detail view.
 
-- No sentence explains a tier. A tier is its heading alone.
-- Each row's own words are its names. A small quiet word says what kind
-  of thing it is ("songs", "fonts").
-- Names, titles, licences' names, notices and the records' strings are
-  data (`UiText::data`).
-- Headings, kind words and labels are messages in `pages.ftl`, in
-  English and Japanese.
+Each line or block marked `›` is an **entry**: it opens its detail
+view (5.5).
 
-**Basic and Advanced** (accepted choice 9).
-
-- The same levels, rows and items at both levels; every obligation at
-  both.
-- Advanced adds the technical lines to an item's page: commits, folders,
-  dates retrieved, files left out, SPDX expressions, the decoder's
-  configure flags, `THIRD_PARTY.toml`'s file lists.
-- The first screen and the lists do not differ.
-
-**Privacy and Terms** (accepted choice 7).
-
-- On the first screen, in the game's own row with the source and
-  licence, at the bottom.
-- Each opens its page: the same text as the site's, in the UI's
-  language.
-
-**Reduced motion.**
-
-- Levels come in as every page does, settling at once under reduced
-  motion.
-- Nothing on the first screen moves.
-
-**Pictures** (accepted choice 16; stage 3).
-
-- None on the first screen, which stays names.
-- A song's banner on its row in the songs' list and on its page.
-- A noteskin's still on its row and page, where the stills service runs
-  (not on a phone's browser outside Settings, `chooser_stills::small`).
-
-**Long lists.**
-
-- The Rust libraries' list is the one long list: 172 crates on the web,
-  367 on desktop, and Rust's standard library first.
-- It is two levels down. No filter field at first; a filter is a later
-  option if the list proves hard to use (section 9).
-
-**Courtesy entries** (4.6).
-
-- They show a name, what it made and a link, and open no licence
-  level.
-
-### 5.3 Variant A: names on one screen (recommended)
-
-The first screen is the three tiers, each with a few rows. A row is a
-line of names with a quiet word for its kind. A row opens its list, or
-its item where the kind has one item.
-
-At 1280×720 the tiers sit in two columns (the page's `Columns` block):
-(a) and (b) on the left, (c) on the right, the game's row under both.
+At 1280×720, the bars hidden (a sketch, not the look):
 
 ```
-≡  DITO DITO INFINITO | CREDITS                         (sketch, not the look)
+                         [ the title, as the start menu draws it ]
 
-  MADE BY                                  BUILT WITH
-    すごいジャン                          ›    Iosevka · Noto Sans CJK JP · Dosis   ›
-                                                fonts
-  WITH THE WORK OF                             FFmpeg                               ›
-    Kurio Prokos · Lagoona · Sevish ·     ›      video
-    Jack5 · Timo Kitsune · and 14 more         StepMania · danoniplus · Etterna     ›
-      songs                                      code
-    Peter Lawrence · shakesoda ·          ›    Noto Emoji                           ›
-    hanubeki · Aozora Tori · tickle              emoji
-      noteskins                                Rust and 172 libraries               ›
-    TV Nishinippon                        ›      libraries
-      a voice's readings                       Kokoro-82M · Blender · SkinCraft …   ›
-                                                 tools
-                                               Claude · Codex                       ›
-                                                 coding assistants
-                                               Twitch                               ›
-                                                 a trademark
+                                     MADE BY
+                                   すごいジャン                          ›
+                                   sugoijan.dev
 
-  Dito Dito Infinito · MIT                  Privacy                 Terms of use
+                                 WITH THE WORK OF
+
+                                    Beatucada                           ›
+                              CC BY-SA 4.0 · CC BY 4.0
+                     Music  Kurio Prokos
+                    Charts  Timo Kitsune · Daniel Rotwind · Chriszo ·
+                            Marukomuru · DJGRS
+                  Graphics  Jose Varela
+
+                                  Into My Dream                         ›
+                                CC BY 4.0 · adapted
+                     Music  Lagoona (Andreas Viklund)
+                    Charts  Daniel Rotwind · -YOSEFU- · 48productions ·
+                            K.TURN · Chriszo · Marukomuru
+                  Graphics  Kevin Turner · Step Revolution
+
+                          Some Things Must (OutFox Edit)                ›
+                               CC BY 4.0 · CC BY 3.0
+                     Music  Sevish
+                    Charts  Daniel Rotwind · Sevish · -YOSEFU- ·
+                            Sudospective · Marukomuru · Chriszo ·
+                            Jack5 · Kaede · Ario
+                  Graphics  Jack5
+
+                                   Sweeteners                           ›
+                               CC BY 3.0 · CC BY 4.0
+                     Music  Jack5
+                    Charts  Jack5 · Daniel Rotwind · Marukomuru
+                  Graphics  Lirodon
+
+                     From OutFox Serenity and its contributors
+
+                                    Noteskins
+              Alpha-Arrows  Aozora Tori                                 ›
+                  CF_ALLOY  Peter Lawrence                              ›
+                 CF_CHROME  Peter Lawrence                              ›
+                CF_VIBRANT  Peter Lawrence                              ›
+                      Dake  hanubeki                                    ›
+                    DanOni  tickle                                      ›
+                     Delta  shakesoda                                   ›
+                Peters-DDR  Peter Lawrence                              ›
+          Peters-DDR-Vivid  Peter Lawrence                              ›
+
+                               An announcer voice
+                  Readings  テレビ西日本 (TV Nishinippon)                  ›
+
+                                   BUILT WITH
+
+                     Fonts  Iosevka · Noto Sans CJK JP · Dosis          ›
+                     Video  FFmpeg · zlib · wasi-libc · compiler-rt     ›
+                      Code  StepMania · danoniplus · Etterna's MinaCalc ›
+                            · Noto Sans CJK JP
+                     Emoji  Noto Emoji · region-flags ·                 ›
+                            Wikimedia Commons · todobanderas.com
+          The dancing hand  Dan Ulrich · MZiemys                        ›
+                 Libraries  Rust and its 170 libraries                  ›
+                     Tools  Blender · SkinCraft · Kokoro-82M            ›
+                            and 11 more
+          Speech synthesis  Kokoro-82M                                  ›
+         Coding assistants  Claude · Codex                              ›
+
+        TWITCH, the TWITCH Logo, the Glitch Logo, and/or TWITCHTV are   ›
+        trademarks of Twitch Interactive, Inc. or its affiliates.
+
+                             Dito Dito Infinito · MIT                   ›
+                             Privacy  ·  Terms of use                   ›
+
+
+                              Thank you for playing!
 ```
 
-- **Things on the first screen**: 15. That is 1 in (a), 3 in (b), 8 in
-  (c), and 3 in the game's row. Desktop adds a 16th, the song
-  importer's runtime ("Ruffle · Noto Sans").
-- **Height**, estimated with the page's sizes (a heading about 34 px, a
-  row of a line and its kind word about 46 px):
-  - left column about 250 px, right about 400 px;
-  - with the game's row, about 460 px of the 580 between header and
-    footer;
-  - no scrolling.
+On a phone held upright the same lines in one column, each label
+above its names rather than beside them.
 
-On a phone held upright (390×844), one column:
+Notes on the sketch:
 
-```
-≡ CREDITS                     (sketch)
+- **Names** are the records' spellings after `people.toml`'s `also`
+  joins a person's spellings (stage 1): "-YOSEFU- in a Dream" is
+  -YOSEFU-'s, "Jack5 (edit DanielRotwind)" is Jack5's and Daniel
+  Rotwind's. K.TURN and Kevin Turner stay two names: no record says
+  they are one person.
+- **A song's Charts line** is its charts part's holders and the authors
+  its simfile's `#CREDIT` tags name (DJGRS, Kaede and Ario among
+  them), in the records' order. "OutFox Serenity contributors", a
+  holder of every song's charts, is the closing line of the songs.
+- **Licences in the roll** (proposal): the quiet line under a song
+  names its parts' licences, and "adapted" where its record lists a
+  change (Into My Dream's banner). A noteskin's line and the readings'
+  name their licences and "adapted" the same way at their end, left out
+  of the sketch for width (Delta: CC BY 3.0 · adapted; the readings:
+  CC BY 3.0). 5.8 says why.
+- **The shell's own build**: the Video line is the shell's (desktop:
+  FFmpeg · zlib); the Libraries count is the shell's (170 in the web's
+  file of 2026-12-08, 172 in section 1's of 2026-12-07, 367 on
+  desktop); desktop adds "Song importer: Ruffle · Noto Sans · Noto Sans
+  Math" after Code where its importer is built.
+- **Code** names the projects of `THIRD_PARTY.toml`'s code and data
+  that are not elsewhere in the roll: StepMania (three entries),
+  danoniplus (two), Etterna's MinaCalc, the glyph of Noto Sans CJK JP.
+- **Libraries** holds Rust's standard library first, then the crates
+  (stage 1, 4.6).
+- **Tools** are those whose output ships (accepted choice 14), from
+  1.3's list: fourteen there (Kokoro-82M, misaki, pyopenjtalk, UniDic,
+  Blender, SkinCraft, fonttools, uharfbuzz, ttf-parser, rsvg-convert,
+  oxipng, sips, FFmpeg's encoder, SoundCraft), `credits/tools.toml`'s
+  in stage 1. The roll names three of them and the count; the detail
+  view names them all.
+- **Twitch's line** is the trademark line verbatim, as a quiet entry;
+  its pop-up has the rest of its text. The mark itself is never drawn
+  in the credits (section 6).
+- **The opening** is the game's title as the start menu draws it
+  (`TitleMenu.Title`), so the roll starts with what the menu showed.
+- **Made by** is his name alone (his choice); the address under it is
+  the one link he named, opened from his pop-up. Whether it shows in
+  the roll is choice 7 (section 9).
 
- MADE BY
-   すごいジャン              ›
- WITH THE WORK OF
-   Kurio Prokos · Lagoona ·  ›
-   Sevish · and 16 more
-     songs
-   Peter Lawrence ·          ›
-   shakesoda · and 3 more
-     noteskins
-   TV Nishinippon            ›
-     a voice's readings
- BUILT WITH
-   Iosevka · Noto · Dosis    ›
-     fonts
-   FFmpeg  video             ›
-   StepMania · danoniplus ·  ›
-   Etterna  code
-   Noto Emoji  emoji         ›
-   Rust and 172 libraries    ›
-   Kokoro-82M · Blender …    ›
-     tools
-   Claude · Codex            ›
-     coding assistants
-   Twitch  a trademark       ›
+**Length**, estimated (not laid out by the game) with the page's
+sizes: names 15 px on 22 px lines, a song's title 17 px, quiet lines
+12 px on 18, headings 34 px, the sketch's gaps, a Latin character half
+an em wide; a column 720 wide at 1280×720 with the labels in a 200 px
+column beside the names, and 358 wide on an upright phone with the
+labels above:
 
- Dito Dito Infinito · MIT
- Privacy     Terms of use
-```
+| | 1280×720 | Phone, 390×844 upright |
+|---|---|---|
+| Content | about 2,250 px: 3.1 screens | about 2,900 px: 3.5 screens |
+| Rolled, until the last line is at the screen's middle | about 1,880 px | about 2,500 px |
+| At 40 px/s (proposed, `Credits.Speed`) | about 47 s | about 63 s |
+| At 30 px/s | about 63 s | about 83 s |
+| Entries | 28 (29 on desktop) | the same |
 
-- About 760 px of about 700 visible: a little scrolling, about a tenth
-  of the screen. Rows whose names fit put the kind word on the same
-  line.
+Today's page is about 15 screens at 1280×720. The roll is shorter
+because the detail (notices, files, commits, changes, the crates) moved
+into the detail view. Under a minute is short for a game's credits,
+and it is not lengthened.
 
-The way down from a row:
+**"Thank you for playing!" and after it** (his decision, 2026-12-12):
+the last line, half a screen below the game's own lines, in the size of
+a song's title. The roll stops when it stands at the screen's middle;
+the bars and the scrollbar come in and stay; nothing hides again and
+nothing loops. Back leaves.
 
-| Row | Level 1 | Level 2 | Level 3 |
+**Privacy, Terms and the game's licence** (proposal): in the roll's
+last part, as entries, just before the thank-you line: "Dito Dito
+Infinito · MIT" (its pop-up: the source's address, the MIT notice and
+its holder), then "Privacy · Terms of use".
+
+- Not in the footer: the footer that comes and goes keeps its key
+  hints, so nothing has to be looked for in a bar that hides.
+- Reached from anywhere in the roll by End, the scrollbar's end or a
+  flick; and outside the credits as today (Settings → General's rows,
+  the multiplayer home's footer).
+
+### 5.3 How it moves (proposal)
+
+The roll is in one of five states:
+
+- **Rolling**: the list moves up at `Credits.Speed` (40 virtual pixels
+  a second), easing in from rest over `Credits.Ramp` (0.5 s) so it does
+  not jerk. The header, the footer, the scrollbar and the menu's
+  pointer are hidden. No focus outline.
+- **Paused**: any activity (5.4) stops the list where it is. The bars
+  and the scrollbar slide in from their edges, as the bars come in
+  between screens (`Motion.Screen`, `Motion.Slide.Y`).
+- **Held**: a detail view is open. The list does not move however long
+  it stays open, and the bars stay shown. Closed, it leaves the list
+  exactly where it was, the entry it opened focused; the idle time
+  counts from its closing.
+- **Ended**: the thank-you line at the middle. The bars come in and
+  stay. Scrolling up and then leaving it idle rolls to the end again.
+- **Still**: reduced motion (below).
+
+From Paused, once `Credits.Idle` (3 s) has passed with no activity and
+no pop-up open, the bars and the scrollbar slide out, the focus is let
+go and the list rolls again from where it is: where the person
+scrolled to, not where it stopped.
+
+**One rule for the bars and the roll**, as he asked ("resume using the
+same logic as when hiding the footer/header"), and the play's rule
+reused: a play's quit button and volume show for `QUIT_LINGER` (2 s)
+after the pointer moves (`ddi_session::play::quit_shown`, both shells).
+Two differences, both proposals:
+
+- **3 s rather than 2.** The play's corner is a button glimpsed while
+  playing; here a person stopped to read a line, and the list moving
+  away a second sooner makes them find it again. The play's 2 s is the
+  other way (choice 3).
+- **Touch hides too.** A play shows its corner throughout on a touch
+  screen; here a touch shows the bars and they go again as a mouse's
+  do, as he described.
+
+**The opening.** The press that opened Credits is activity, so the
+roll opens Paused: its bars come in as today, with the title and "Made
+by" in view. After the idle time the bars go and the roll begins. The
+title is what stands meanwhile; there is no rule of its own for the
+opening.
+
+**For tests and for the frames.** The position is a function of the
+time and the activity: while Rolling it moves by the speed times the
+frame's time; otherwise only by hand. On the harness's fake clock a
+test reads exact positions. While Rolling every frame draws (the rain
+already makes the start menu do so); while Paused the screen asks for a
+frame at the idle's end (`Screen::wake_at`).
+
+**Reduced motion** (Settings → Look's Reduced motion, "As the system"
+included, `ReducedMotion::in_effect`): always Still.
+
+- The list never moves by itself. It opens at its top.
+- The bars and the scrollbar show throughout and never hide. Neither
+  does the pointer.
+- Every line is reached by hand (5.4). Scrolling jumps, with no inertia
+  or easing.
+- The rain stands still, as on the start menu.
+- The thank-you line is simply the list's last line.
+- Pop-ups come in with the fades alone, as every dialog does.
+
+### 5.4 Input (proposal)
+
+**Activity** is any event the UI handles: a key, a controller's press,
+a mouse move, a wheel, a touch or a pen. `Ui::handle` already notes the
+time of each (`last_input`, used for drawing ahead). The window's focus
+and size are not activity. Neither is the hover changing because the
+list moved under a resting mouse: no event comes for that, so there is
+nothing to leave out.
+
+| | Keyboard | Controller | Mouse | Touch |
+|---|---|---|---|---|
+| Stop the roll, show the bars | any key | any button | a move | a tap or a drag |
+| Move by hand | Up and Down step from entry to entry (W and S, the number pad's 8 and 2, as on every screen); Page Up, Page Down a screen; Home, End | the D-pad or stick's Up and Down step; the triggers (LT, RT) and shoulders a screen | the wheel; the scrollbar | a drag; a flick glides on with the lists' inertia (`widgets/list.rs`) |
+| Focus | the first key focuses the entry nearest the screen's middle and does nothing else (the start menu's rule, `Screen::defer_initial_focus`); then Up and Down step, the focused entry kept on screen | the same | the entry under the pointer, as on the start menu | none: a tap acts |
+| Open | Enter, Space, Numpad Enter | South (and Start) | a click | a tap, once the list is stopped |
+| Back | Escape, Backspace: up one level of the detail view, then close it, then leave | East | the header's Back; the detail view's Back | Back, once the bars show |
+
+- **Focus on a moving list.** A focused entry stays focused while the
+  list is stopped. When the roll resumes, the focus is let go, so the
+  outline never travels off the screen; the next key focuses the entry
+  nearest the middle again.
+- Up on the first entry goes to the header's Back, as on today's page.
+  Left and Right do what Up and Down do, as there.
+- **A click opens at once**: the move that brought the mouse to the
+  entry already stopped the list.
+- **A tap on a moving list only stops it.** A moving line is easily
+  missed by a finger, so it opens nothing; the next tap opens.
+- **Hidden parts take no press.** The UI's hit-testing skips what is
+  wholly transparent (`hit.rs`), so a tap where the hidden Back is
+  shows the bars and presses nothing.
+- **Escape and a pad's Back always work**, bars shown or not.
+- **The pointer** hides with the bars and shows on the move: the theme's
+  pointer (Settings → General's Cursor) not drawn, and the system's
+  cursor hidden by the shell where it is the one chosen.
+- Nothing new to learn: no key of the credits' own.
+
+### 5.5 The detail view
+
+Decided (2026-12-12, his accepted leanings): it does not roll and
+scrolls by hand; the roll stays paused behind it, where it was, and is
+returned to there; Back closes it, then leaves. The libraries never
+show every licence text on one page: their entry opens a list, and a
+library opens its own notice one level further inside the detail view,
+Back returning to the list at the same place. The same one level
+further serves wherever a detail holds several things.
+
+His form, a pop-up, was "a suggestion"; the design is asked for the
+best it can justify.
+
+**Three forms considered** (proposal):
+
+- **A. A pop-up over the paused roll** (recommended): a large dialog,
+  the roll and the rain dimmed behind it as every dialog's ground dims
+  what is under it (`dialog.rs`'s `shell`).
+- **B. A panel beside the roll**: the roll's column moves left and a
+  panel takes the right of the screen, as a list and its detail do.
+- **C. A page of its own**: a screen pushed over the roll, the roll
+  coming back at the same place when it closes.
+
+| | A. Pop-up | B. Panel | C. Page |
 |---|---|---|---|
-| すごいジャン | the person's page: roles, works made for the game (Infinito, the voices, the skins' changes, the hand), each with its licence | a work's licence (MIT notice; CC0) | — |
-| songs | the four songs, each with its banner and people | a song's page: music, charts, graphics, each who and its licence; the chart authors by chart; source; changes | the licence's address, and the page where the part's licence is declared |
-| noteskins | the nine skins, each with its still and author | a skin's page: its parts, who, licence, changes | its `LICENSE` text or the licence's address |
-| a voice's readings | the item: the reader, the corpus, CC BY 3.0, which voice learned from it | the licence's address | — |
-| fonts | the three families, each its files and copyright lines, and the OFL | the OFL text | — |
-| video | FFmpeg's page for this shell: its components, source, relinking | each licence text (LGPL, zlib, …) | — |
-| code | the projects' entries (StepMania's three, danoniplus, Etterna, the Noto glyph, the hand's assets) | an entry's page | its notice |
-| emoji | Noto Emoji and its flags (four entries) | an entry's page | its licence or notice |
-| libraries | Rust's standard library, then the crates | a crate's page: version, licence, source | its notice |
-| tools | each tool: name, what it made in the game, link (courtesy) | the tool's link | — |
-| coding assistants | the item: the disclosure's words (4.7), the names (courtesy) | — | — |
-| Twitch | its page: the trademark line, verbatim | — | — |
-| Dito Dito Infinito · MIT | the game's source, its MIT notice and holder | — | — |
-| Privacy, Terms of use | the text | — | — |
+| The roll seen paused behind | yes, dimmed | yes, beside | no |
+| Room for a licence text at 1280×720 | about 700 × 620 | about 480 wide: a notice's 80-column lines wrap or are cut | the whole screen |
+| On an upright phone | nearly the whole screen: the same design | no room beside: it becomes A or C there, a second design | the whole screen |
+| What Up and Down move | the view's own rows; the roll is covered | ambiguous: the panel's rows or the roll's entries | the page's rows |
+| Back | up a level, then closed, on the entry | the same, but the panel's focus and the roll's share the screen | the same, through a screen's leaving and coming in again |
+| On the web | a dialog: its own history entries (`back_stack::Entries`), the page kept | the same | a route of its own, and the roll's state carried to a new page's UI (each web page has its own `Ui`) |
+| What the UI core has | dialogs: focus, the ground, history entries | nothing for a side panel over a moving list | screens, but each return plays the roll's entrance again |
 
-### 5.4 Variant B: three cards
+**Why A.** It is the one form that is the same on every screen, that
+keeps the paused roll in view (what he pictured: "keeps the main
+credits screen paused in the back"), and that the UI core already
+carries: a dialog takes the focus, dims what is under it, has its
+history entries on the web, and closes back onto the screen as it was,
+with nothing rebuilt. B splits one screen's focus between two moving
+things and needs a second design for phones. C gives the most room but
+hides the roll, replays its entrance on every return, and on the web
+needs a route and the roll's state carried across pages.
 
-The first screen is three cards and the game's row. Each card is a
-tier: its heading and a few names in the order of its contents, the
-most a card fits, then "and N more". A card opens its tier's page.
-That page is Variant A's rows for that tier, and the way down from
-there is Variant A's.
+**The pop-up**, a `CreditDialog` (the name a proposal):
 
-At 1280×720, the three cards side by side:
+- the dialog's shell (`shell`: its ground, panel and title), as wide
+  as `min(720, screen − 32)` and the screen's height less 96: one size,
+  not fitted to its content;
+- not `DetailsDialog` as it is: that one sizes itself to its
+  paragraphs and zooms to fit the screen (`fitted_dialog`), with no
+  scrolling and one page button. The plugins' and controllers' Details
+  are a few lines; a licence text (the OFL's 90 lines, the LGPL's
+  several hundred) does not fit it;
+- inside, a column of page blocks (`page.rs`'s `Block`: text, muted
+  text, links, mono text, entries) that scrolls by hand, with its
+  scrollbar. The column's layout, its drawing of only what is in view,
+  its stepping, scrolling and scrollbar are `page.rs`'s, moved into one
+  widget both use (`PageColumn`), so calibration's menu keeps its page;
+- input as 5.4's by hand: Up and Down step from row to row and scroll
+  by lines where there is none; the Page keys, the triggers, the wheel
+  and a drag scroll;
+- a Back button at its top left when it shows a second level, and Close
+  at its foot, first focused as in `DetailsDialog`.
 
-```
-≡  DITO DITO INFINITO | CREDITS                         (sketch, not the look)
+**Levels inside it.** A level is a list of the things a detail holds,
+or one thing.
 
-  ┌──────────────────┐   ┌──────────────────────┐   ┌──────────────────────┐
-  │ MADE BY          │   │ WITH THE WORK OF     │   │ BUILT WITH           │
-  │                  │   │                      │   │                      │
-  │ すごいジャン      │   │ Kurio Prokos         │   │ Iosevka · Noto · Dosis│
-  │                  │   │ Lagoona              │   │ FFmpeg               │
-  │                  │   │ Sevish               │   │ StepMania · Etterna  │
-  │                  │   │ Jack5                │   │ Rust and 172 libraries│
-  │                  │   │ Peter Lawrence       │   │ Claude · Codex       │
-  │                  │   │ and 20 more          │   │ and 3 more           │
-  └──────────────────┘   └──────────────────────┘   └──────────────────────┘
+- A row of a list opens its thing **in the same pop-up**: the row's
+  level slides out to the left and the thing's comes in from the right
+  (`Motion.Slide.X`; at once under reduced motion), and the title shows
+  the way, "Libraries › serde" (the names data).
+- Back goes up one level: the list comes back scrolled where it was,
+  the row it opened focused. Back on the first level closes the pop-up,
+  and the roll is where it was. Back once more leaves the credits.
+- At most two levels: an entry's list, then a thing. No folds anywhere:
+  today's folds open with Enter and close with Enter, while Back leaves
+  the whole page; levels make Back "up one" at every depth.
+- A licence the records give by its address (Creative Commons, Apache)
+  is a link on its level that opens outside the game, as today. A
+  notice the records carry is mono text on its thing's level, alone
+  there: never two notices on one level.
+- On the web each level is a step of the history (as Settings' section
+  over its home, `Screen::back_steps`): the browser's Back goes up a
+  level, then closes the pop-up, then leaves to `#/`.
 
-  Dito Dito Infinito · MIT                  Privacy                 Terms of use
-```
+What each entry's pop-up holds (a first level of one thing has no
+second):
 
-On a phone held upright, the cards stacked, each shorter:
+| Entry | First level | Second level, a row opened |
+|---|---|---|
+| すごいジャン | the name; Open page: `https://sugoijan.dev/`; his works made for the game as rows (Infinito, the two voices, the six skins' changes, the hand's rig) | a work: what it is, its licence, the MIT notice or CC0's link |
+| A song | its title and source; its parts as rows (Music, Charts, Graphics), each with its people and licence's name; what was changed; Go to the song | a part: its people (charts by chart, in song select's words), the licence's link, where it is declared |
+| A noteskin | its parts as rows (images, Lua, metrics…), each with who and the licence's name; what was changed | a part: its licence's link or the `LICENSE` text it ships |
+| Readings | the reader, the corpus, the voice that learned from it, CC BY 3.0's link | — |
+| Fonts | the three families as rows, and the SIL Open Font License as a row | a family: its files and copyright lines; or the OFL's text |
+| Video | FFmpeg for this shell: its source and relinking; its components and licences as rows | a component, or a licence's text |
+| Code | StepMania's three entries, danoniplus's two, Etterna's MinaCalc, Noto's glyph, as rows | an entry: what it is, its holders, source, commit and notice |
+| Emoji | Noto Emoji, its flags, the flags of Afghanistan and Mauritania, as rows | an entry and its licence |
+| The dancing hand | its references and their licences; its notice | — |
+| Libraries | Rust's standard library, then the crates, as rows: a name, a version, a licence's name; the MPL crates' source line | a library: version, licence, source, and its notice alone |
+| Tools | each tool as a line: what it made in the game, its link | — |
+| Speech synthesis; Coding assistants | 4.7's words and the names | — |
+| Twitch's line | its text verbatim | — |
+| Song importer (desktop) | Ruffle, Noto Sans and Noto Sans Math, as rows | an entry and its notices |
+| Dito Dito Infinito · MIT | the source's address; the MIT notice and its holder | — |
+| Privacy, Terms of use | the text, in the UI's language | — |
 
-```
-≡ CREDITS                     (sketch)
+**Presses to a licence text**, counted from an entry the list is
+stopped on (with a key or a finger, stopping a rolling list is one
+press more; a mouse stops it by moving). A licence named in the roll
+counts 0 for its name.
 
- ┌──────────────────────────┐
- │ MADE BY                  │
- │ すごいジャン              │
- └──────────────────────────┘
- ┌──────────────────────────┐
- │ WITH THE WORK OF         │
- │ Kurio Prokos · Lagoona · │
- │ Sevish · and 22 more     │
- └──────────────────────────┘
- ┌──────────────────────────┐
- │ BUILT WITH               │
- │ Iosevka · FFmpeg ·       │
- │ Claude · Codex ·         │
- │ and 5 more               │
- └──────────────────────────┘
-
- Dito Dito Infinito · MIT
- Privacy     Terms of use
-```
-
-- **Things on the first screen**: 6 (three cards, three in the game's
-  row), on both shells.
-- **Height**: about 350 px at 1280×720, and about 510 of about 700 on a
-  phone. No scrolling on either.
-- **A tier's page**: (a) the people; (b) songs, noteskins, a voice's
-  readings; (c) Variant A's eight or nine rows. Each page fits a screen
-  at 1280×720.
-- **Made by with one person**: the card could open the person's page
-  at once while (a) has one person. That would break "one gesture,
-  one level", so the proposal keeps the list of one.
-
-### 5.5 Presses to a licence text
-
-From the first screen's focus, counting presses that open, not arrow
-moves:
-
-| Kind | Variant A | Variant B |
+| Kind | The roll | Round CR2's Variant A |
 |---|---|---|
 | The game's own MIT notice | 1 | 1 |
 | Privacy, Terms of use | 1 | 1 |
-| Twitch's trademark line | 1 | 2 |
-| The maker's works' licences | 2 | 3 |
-| Fonts: the OFL text | 2 | 3 |
-| The video decoder's licences | 2 | 3 |
-| A voice's readings: CC BY 3.0 | 2 | 3 |
-| A song's part's licence | 3 | 4 |
-| A noteskin's licence or `LICENSE` text | 3 | 4 |
-| Copied code's notice | 3 | 4 |
-| An emoji entry's licence | 3 | 4 |
-| A Rust crate's notice | 3 | 4 |
-| Tools and assistants | none: courtesy | none: courtesy |
+| Twitch's trademark line | 0: in the roll | 1 |
+| The maker's works' licences | 2 | 2 |
+| Fonts: the OFL text | 2 | 2 |
+| The video decoder's licences | 2 | 2 |
+| A voice's readings | named: 0; its address: 2 | 2 |
+| A song's part's licence | named: 0; its address: 3 | 3 |
+| A noteskin's licence | named: 0; its `LICENSE` text: 2; an address: 3 | 3 |
+| Copied code's notice | 2 | 3 |
+| An emoji entry's licence | 2 | 3 |
+| A Rust library's notice; the standard library's | 2 | 3 |
+| Tools and assistants | none: courtesy (their pop-up: 1) | none |
 
-Every licence text today's page shows has a place on this table.
-Nothing is lost; each moved down.
+Every licence text today's page shows has its place on this table; no
+level holds more than one.
 
-### 5.6 Recommendation
+### 5.6 Words, levels and pictures
 
-**Variant A.**
+**Words.**
 
-- It reads as credits from the first look: names, most of the game's
-  people visible without a press.
-- All three tiers sit on one screen, so moving between them is moving
-  the focus. That is "navigation between tiers should be easy" with
-  nothing to learn.
-- It is one press shallower everywhere.
+- Messages in `pages.ftl`, in English and Japanese: the headings (Made
+  by, With the work of, Built with, Noteskins, An announcer voice),
+  the labels (Music, Charts, Graphics, Readings, Fonts, Video, Code,
+  Emoji, The dancing hand, Libraries, Tools, Speech synthesis, Coding
+  assistants, Song importer), "adapted", "From OutFox Serenity and its
+  contributors", "Thank you for playing!".
+- Data (`UiText::data`): names, titles, licences' names, notices, the
+  trademark line, the records' strings.
 
-Variant B's first screen is cleaner, with six things, and no scrolling
-on a phone. It costs a press on every path, and a tier's names are cut
-to a handful before the player opens it.
+**Basic and Advanced** (accepted choice 9): the roll is the same at
+both levels. Advanced adds the technical lines inside the pop-ups:
+commits, folders, dates retrieved, files left out, SPDX expressions,
+the decoder's configure flags, `THIRD_PARTY.toml`'s file lists.
 
-If the maintainer finds 15 rows too many, B is the step down. A
-middle way, A with (c) folded into one "Built with" row, is B for one
-tier only, and was not drawn.
+**Pictures** (accepted choice 16; a later stage):
 
-### 5.7 What it costs on the web
+- a song's banner beside its block in the roll and in its pop-up (the
+  four banners song select already caches);
+- a noteskin's still in its pop-up, where the stills service runs (not
+  on a phone's browser outside Settings, `chooser_stills::small`);
+- none of people.
 
-- **The wasm**: a few dozen new messages in two languages and the pages
-  of the levels; no new crate, no new widget (`Entry`, `Columns`,
-  headings and buttons exist).
+### 5.7 What it needs in the code
+
+**The screen.** A screen of its own, `crates/ui/src/screens/credits_roll.rs`
+(the name a proposal), read from the same `credits.json`. Not
+`PageScreen`: that is a reading column with folds, and the roll moves,
+keeps its own states, never folds and opens pop-ups. The pop-up,
+`CreditDialog`, holds a stack of levels, each with its blocks, its
+scroll and its focused row, so Back puts a level back as it was.
+`ddi_ui::screens::credits::doc`'s blocks for each entry fill the
+pop-ups at first, each fold made a row that opens a level (stage 2),
+until they take 5.5's shape (stage 3).
+
+**The bars**, read in `crates/ui/src/ui.rs`, `screen.rs` and
+`screens/mod.rs`:
+
+- Today a screen's header and footer are its own actors.
+  `screens::transitions` gives the parts on `Edge::HeaderBar` and
+  `Edge::FooterBar` the commands `BarsOn`, `BarsOff`, `BarsCancel` and
+  `BarsStay`. The UI plays them only where the bars come or go between
+  screens, deciding from `ui::has_bars` (the tree has `BarsOff`) and
+  the next screen's `Screen::shared_bars()`. Credits' route has bars on
+  the web (`route.rs`'s `has_bars`); the start menu has none, so today
+  they slide in when Credits opens and out when it closes.
+- **Hiding them on one screen while it stays** needs nothing of the
+  UI's: the screen plays commands of its own on the same parts (the
+  header's row, Back, the title, the footer and the scrollbar),
+  `Bars.Hide` and `Bars.Show`, made with `transitions`' distances and
+  times. Each starts with `finishtweening`, so a show during the
+  entrance finishes it. They are played only while the screen is the
+  current one and neither entering nor leaving.
+- Hidden parts are transparent, so hit-testing skips them, and focus
+  never goes to them while hidden: a key shows them first.
+- **One change to the UI core.** Leaving with the bars hidden for a
+  screen with bars (song select from a song's Go to the song, the
+  browser's Forward on the web) would play `BarsStay`, and the next
+  screen's bars would appear at once without sliding in. A screen says
+  whether its bars show now, `Screen::bars_shown()` (true by default;
+  the roll's false while they are hidden), and the UI's two decisions
+  (`push_screen`'s and `keeps_bars`) read it beside `has_bars`, so the
+  next screen's bars slide in (`BarsOn`). The web's carry-over from one
+  page's UI to the next (`Ui::bars_kept`, `carry_bars`) follows the same
+  decision. Go to the song is pressed from a pop-up, where the bars
+  show anyway.
+- **Two small reads for the screen**: the time of the last input,
+  `Cx::last_input()` (the UI's `last_input`, private today); and a way
+  to hide the pointer with the bars (the UI's pointer art not drawn,
+  `Ui::pointer_shown`, and the shell told to hide the system's cursor
+  where that is the one chosen).
+- **The web's history and Back**: Credits stays one route, `#/credits`;
+  its pop-up and each of the pop-up's levels are steps of the history
+  over it (5.5); `router::back_target` still leads to `#/`. Nothing
+  changes in the router. Whether a dialog can keep steps of its own as
+  Settings' screen does (`Screen::back_steps`) was not checked; if not,
+  that is the one addition here.
+- **A phone**: the page's compact header (a back button and the title,
+  no footer) hides and shows the same way.
+
+**The rain**, read in `crates/theme/src/rain.rs` and
+`crates/ui/src/screens/start.rs`:
+
+- It is the look's component `TitleMenu.Background`: 50 outline sprites
+  over one frozen Vivid field, its atlas `TitleMenu.Background`
+  uploaded at 1024 px. The start menu moves it each frame through
+  `Look::animate_component` at its background time, which it sets from
+  `Cx::clock()` (the shell's clock, one for every screen) except under
+  reduced motion, where the time stays at its start.
+- A second screen needs the same three steps: build the component with
+  its texture, animate it in `update` with `cx.clock()`, and say it is
+  animating. Proposal: one helper in `screens/mod.rs` (`menu_rain`) that
+  the start menu and the roll both call, so the theme's
+  `TitleMenu.RainSpeed` and `TitleMenu.RainStrength` serve both.
+- The particles are a function of that shared clock, so the rain
+  coming from the start menu goes on exactly where it was: nothing
+  starts over, and there is no seam between the menu leaving and the
+  roll coming in. Under reduced motion both stand at the same moment.
+- Its atlas is already one of the theme's essential images, loaded
+  under the web's loader (`screens::essential_images`).
+- **Readability**: a particle's alpha reaches about 0.37
+  (`0.13 + depth × 0.24` at the theme's strength of 22), in muted
+  Vivid colors, and the start menu's choices sit on plates. Proposal:
+  the roll's column on a soft band, the theme's ground at
+  `Credits.Band` (about 0.6) with soft edges (`softedge`), as wide as
+  the column and its margins and as tall as the screen, the rain
+  unchanged beside it. The other way, the rain weaker on this screen,
+  loses what he asked for.
+
+**Theme values** (`crates/theme/src/infinito.toml`, proposals):
+`Credits.Speed` 40 (virtual pixels a second), `Credits.Idle` 3.0 (s),
+`Credits.Ramp` 0.5 (s), `Credits.Band` 0.6.
+
+### 5.8 What the licences ask, against the roll
+
+Section 3's last column says "the item's page" and "the libraries'
+page": read them now as the item's pop-up and the libraries' pop-up.
+The paragraph under the table points at "5.2, Basic and Advanced",
+which is 5.6 now. Row by row:
+
+- **CC BY 3.0, CC BY 4.0, CC BY-SA 4.0** (the songs, Delta, the
+  readings, the hand's chart reference, the two flags). Every creator
+  of a song part, a noteskin and the readings is named in the roll
+  itself, in full; so are the two flags' authors (the Emoji line) and
+  the hand's chart reference (Timo Kitsune, under Beatucada). The
+  licence's name is in the roll beside the work, with "adapted" where
+  the record lists a change (CC BY 3.0 §4(b)'s credit for an
+  adaptation; CC BY 4.0 §3(a)(1)(B)). The licence's link, the work's
+  source and its changes are two or three presses away in its pop-up,
+  each on a level of its own.
+- **MIT, BSD, ISC, Unicode, StepMania's licence, Apache-2.0** (notices,
+  NOTICE files): in the pop-ups, each notice alone on its level where
+  the folds held them all on one page; on desktop
+  also the files beside the game (`CREDITS.md`, `THIRD_PARTY_RUST.md`,
+  `LICENSES/`), unchanged.
+- **OFL-1.1**: the fonts' pop-up shows its text; the web serves it
+  beside `fonts/` (stage 0).
+- **LGPL-2.1-or-later**: the video decoder's pop-up, its source,
+  relinking and texts.
+- **MPL-2.0**: the libraries' pop-up says where their source is (stage
+  0), on its first level beside the list.
+- **Twitch's guidelines**: the trademark line verbatim in the roll.
+- **CC BY 4.0 §3(a)(3)** (a credit removed on request): `people.toml`'s
+  `omit` takes the name out of the roll as from everywhere else.
+
+**Does a roll weaken anything?** No licence asks that a person reads a
+notice, only that it comes with the game and can be found. Each is at
+most three presses from a line the roll shows (5.5's table), and the
+licence of every song, noteskin and voice's reading is named in the
+roll itself. Where a roll could weaken that, and the answer:
+
+1. **Moving text cannot be read.** Any input stops it, the bars and the
+   scrollbar come back, every line is reached by hand, and under reduced
+   motion it never moves.
+2. **A person may never open an entry.** They still see every creator
+   and each work's licence by name in the roll itself, which today's
+   page showed only between notices. For attribution that is more than
+   today, and it is why 5.2 puts the licences' names in the roll.
+3. **The end is behind time.** End, the scrollbar or a flick reach it;
+   Privacy and Terms are also in Settings and the multiplayer home.
+
+Nothing the licences ask is weakened.
+
+### 5.9 What it costs on the web
+
+- **The wasm**: one screen, one dialog, the column moved out of
+  `page.rs`, a few dozen messages in two languages; no new crate.
 - **The fetch**: as today, `credits/credits.json` when Credits opens
-  (40.7 KB gzip, 256 KB raw), never at boot.
-  - The new fields add an estimated few kilobytes.
-  - Splitting off the Rust notices (139 KB raw, 24 KB gzip for the
-    whole Rust part) stays a later option: one file for now, the
-    accepted choice 13.
+  (40.7 KB gzip, 256 KB raw), never at boot. The title, the header and
+  the rain show while it loads; the roll starts once it is in.
+- **The rain**: its atlas is already loaded for the start menu. Fifty
+  sprites a frame, as there.
 - **Pictures**: the four banners song select already caches; one still
-  per skin on its list, under the stills service's budget, desktop and
-  wide screens.
+  per skin's pop-up, under the stills service's budget.
 - **Desktop**: reads `credits-desktop.json` (432 KB) from disk on
   opening, as today.
 
@@ -1105,19 +1474,24 @@ tier only, and was not drawn.
 - Song select's one-line credit beside each bundled song.
 - Twitch's mark: its own licence reference, its text and trademark line
   verbatim, never altered or faded, shown only where the maintainer
-  decided.
+  decided; never drawn in the credits.
 - The privacy note's and terms' texts, and their pages on the site.
+- The start menu's Credits, the web's `#/credits` and desktop's
+  `--screen credits` open it, as today.
 
 ## 7. What it does not do
 
 - Name anyone the maintainer has not named for tier (a).
+- Give the maintainer a role (his choice of 2026-12-12).
 - Decide whether any store's disclosure applies, or read any store's
   policy. 4.7 states the records.
 - Fetch avatars or pictures of people, or anything from the network.
 - Change any licence, record or third-party credit text.
 - Translate names, titles, licences, notices or the records'
   modification strings.
-- Design item 5 (music on the main menu) or a roll.
+- Play sound. Item 5 (music on the main menu) is not designed here.
+- Loop the roll: it stops on its last line (his decision of
+  2026-12-12).
 - Credit imported songs, skins or announcers the player brings. Their
   credits are theirs, shown where song select shows a song's credit
   today.
@@ -1126,13 +1500,15 @@ tier only, and was not drawn.
 
 | Stage | What | Tests | Size |
 |---|---|---|---|
-| 0 (built) | Fix section 2. Serve the OFL text beside `fonts/` and show it from the fonts' entries; recut nothing now, but note `--name-IDs="*"` for the next cut. Each chart part links its licence too. A source line for the MPL crates. The hand's record (its commit field, a link per licence). Desktop's decoder text and flags. Dosis read from `assets/title/PROVENANCE.toml`. A `PROVENANCE.toml` for `assets/announcer-filters/`. Song records refuse unknown top-level keys. The Rust paragraph's wording. `docs/PLAN.md`'s two sentences about REUSE.toml and song select's footer. | xtask unit tests; `generated_credits_parse`; CI's freshness check (`CREDITS.md` changes); the `qps-ploc` walk unchanged | small |
-| 1 | The data and the generator, no visible change. Rust's standard library credited (its licence and notice, per target as the toolchain ships it). `kind` on `THIRD_PARTY.toml` entries; the tier table; obliged and courtesy (4.6); `credits/people.toml` with 4.5's entry, its name and roles as the maintainer confirms; `works`, `also`, `credit_as`, `omit`; `platforms` on every kind; structured chart credits; `credits/tools.toml` with the tools and the assistants; `made_with` where 4.7 finds it. New JSON fields with serde defaults, so the old screen reads the new file. | xtask unit tests for every check of 4.4 (an entry with no tier, an unknown key, an `also` that matches nothing, an unknown role, a courtesy entry with a licence text, an obliged entry without one); the JSON parses in `ddi_ui`'s test; `CREDITS.md` gains the standard library and the tools | small to medium |
-| 2 | The chosen variant's first screen and its levels, in words. The messages in English and Japanese. Privacy and Terms in the game's row. "Go to the song". | the `qps-ploc` walk in `crates/ui/src/screens/l10n_tests.rs` joins the first screen and one page of each level and kind; the screens' harness (keys, a pad, taps; Back to the row it came from at every level; the press counts of 5.5); desktop offscreen pictures of the first screen at 1280×720 and upright, its height checked against the column; the web by the verify skill at `#/credits`, read from `__DDI_DEBUG.ui.theme` | medium |
-| 3 | Pictures: banners on the songs' list and pages; stills on the noteskins' where the stills service runs. | offscreen pictures; the stills' ownership tests (a still given up when the page goes) | small to medium |
-| Later, if wanted | A filter on the Rust libraries' list; the Rust notices in a file of their own; a roll. | | |
+| 0 (built) | Section 2's fixes (round CR0, 2026-12-11; below). | xtask unit tests; `generated_credits_parse`; CI's freshness check; the `qps-ploc` walk | small |
+| 1 | The data and the generator, no visible change. Rust's standard library credited (its licence and notice, per target as the toolchain ships it). `kind` on `THIRD_PARTY.toml` entries; the tier table; obliged and courtesy (4.6); `credits/people.toml` with 4.5's entry (a name and a link, no role); `works`, `also`, `credit_as`, `omit`; `platforms` on every kind; structured chart credits; `credits/tools.toml` with the tools and the assistants; `made_with` where 4.7 finds it; each work's licences and whether it was adapted, as the roll shows them. New JSON fields with serde defaults, so today's screen reads the new file. | xtask unit tests for every check of 4.4 (an entry with no tier, an unknown key, an `also` that matches nothing, a role outside the list, a courtesy entry with a licence text, an obliged entry without one); the JSON parses in `ddi_ui`'s test; `CREDITS.md` gains the standard library and the tools | small to medium |
+| 2 | The roll: the screen over the rain, its lines and entries, its states (5.3), input (5.4), reduced motion, the bars and the scrollbar hidden and shown, the pointer hidden with them; `Cx::last_input`, `Screen::bars_shown`, `menu_rain`; the theme values. The pop-up in its final frame (`CreditDialog` over `PageColumn`, moved out of `page.rs`, its levels and Back), filled at first from today's blocks for that entry, each fold made a row that opens a level: no fold and never two notices on one level, and nothing lost when it ships. The messages in English and Japanese. | the harness on a fake clock: the bars hidden and the list moving by speed × time after the idle time; any key, move, wheel or tap stopping it and showing the bars, the roll resuming after the idle time from where it was left; the first key focusing the entry nearest the middle; a tap on a moving list opening nothing; no movement however long a pop-up stays open, and the list where it was when it closes; the end reached, the bars shown and staying; under reduced motion no movement at all and the bars throughout; leaving with the bars hidden for a screen with bars sliding that screen's bars in; Back from a library's notice landing on its row of the list, scrolled as it was, then closing the pop-up, then leaving; the `qps-ploc` walk joining the roll and one pop-up of each kind; desktop offscreen pictures of the roll's start, its middle and a pop-up over it, at 1280×720 and upright; the web by the verify skill at `#/credits`, the roll's state and position read from `__DDI_DEBUG.ui.theme` | medium |
+| 3 | The pop-ups' own content, 5.5's table: the groups' lists and their things, a song's and a noteskin's parts, charts in song select's words, Advanced's lines, Go to the song. | the harness: 5.5's press counts at every entry; Back landing on the row it came from at both levels; a long notice and the desktop's 367 crates scrolled to their ends by keys, a pad, the wheel and a drag; calibration's menu unchanged (`page_tests.rs`); the web's history going up a level first | small to medium |
+| 4 | Pictures: the songs' banners in the roll and their pop-ups; the noteskins' stills in theirs, where the stills service runs. | offscreen pictures; the stills' ownership tests (a still given up when its pop-up goes) | small to medium |
+| Later, if wanted | The Rust notices in a file of their own; a filter in the libraries' pop-up; the title kept in its place from the start menu as the roll comes in. | | |
 
-Stage 0 can ship alone, before any decision on the rest.
+Each stage ships alone. Stage 2 changes the screen and brings the
+pop-up's levels; stage 3 changes only what the pop-ups hold.
 
 Stage 0 was built in round CR0 (2026-12-11). The songs' records keep
 the licence's own link in `url` and the declaration's page in
@@ -1142,13 +1518,65 @@ Japanese label needed 宣, so the Japanese faces were cut again
 `THIRD_PARTY.toml`'s `platforms`, which section 8 puts in stage 1, came
 early: it keeps the importer's two Noto entries off the web.
 
+**What stage 0 changed on the screen**, since the maintainer could not
+see it:
+
+- Each song part has a "license" link and a line naming where its
+  licence is declared; Dosis is among the fonts, which link the OFL;
+  the MPL libraries name their source; the hand's entry shows its real
+  commit and a link per licence; desktop's video paragraph describes
+  its own helper.
+- All of it is inside entries far down a fifteen-screen page, and
+  nothing near its top changed: stage 0 fixed what the licences ask,
+  not the screen's look.
+
 ## 9. Choices for the maintainer
+
+### Decided on 2026-12-12
+
+His words are quoted whole above ("The maintainer's choice
+(2026-12-12)"). He decided:
+
+- **No role for himself**: "there isn't any sort of group
+  organization". His name alone under "Made by" (4.5).
+- **The link**: if one is shown, `https://sugoijan.dev/`.
+- **The roll**: the credits roll by themselves and can be scrolled by
+  hand. This overturns the first version's "no roll now".
+- **"Thank you for playing!"** at its end.
+- **Hidden bars**: the header, the footer and a scrollbar come in on a
+  touch, a cursor's move (and a key) and go again after a while with no
+  activity; activity pauses the roll, which resumes by the same rule.
+- **The rain**: the start menu's outline rain behind the credits.
+- **Details from the entries**: the entries stay interactive; one opens
+  its details while the roll stays paused behind, in a view that does
+  not roll. A pop-up was his suggestion, not a decision (5.5).
+
+And, in his further words of the same day, accepting the coordinator's
+leanings ("Other than that your leanings seem good"):
+
+- **The roll may be short**; nothing is added to fill it.
+- **The detail view does not roll and scrolls by hand**, and the roll
+  is returned to where it was.
+- **The libraries never show every licence on one page**: their entry
+  opens a list, a library its own notice one level further, Back to
+  the list at the same place; the same one level further wherever a
+  detail holds several things.
+- **People by name in full where there is room**; the groups of many
+  things (libraries, tools) one entry each.
+- **Up and Down** step from entry to entry and pause the roll; **Enter**
+  opens; **Back** closes the detail, then leaves.
+- **Reduced motion**: the roll never moves by itself and the bars stay
+  shown.
+- **The end**: after "Thank you for playing!" the roll stops there with
+  the bars shown, no loop.
+- **Nothing a licence asks for is weakened** by living behind a detail
+  view (5.8).
 
 ### Accepted on 2026-12-11
 
-"Your recommendations seem good." The maintainer accepted the first
-version's recommendations of this section, except the screen's shape,
-which he steered (above):
+"Your recommendations seem good." He accepted the first version's
+recommendations of this section, except the screen's shape, which he
+steered, and "no roll now", which he overturned on 2026-12-12:
 
 - the tiers' names;
 - the judgment calls (4.3);
@@ -1157,7 +1585,6 @@ which he steered (above):
 - Credits keeps Privacy and Terms;
 - the order within a tier;
 - Basic and Advanced the same items, technical lines at Advanced;
-- no roll now;
 - stage 0 first;
 - "Go to the song";
 - one credits file;
@@ -1170,32 +1597,67 @@ too.
 
 ### Still open
 
-1. **The first screen's variant.**
-   - Recommended: Variant A, names on one screen (5.3).
-   - Why: it reads as credits at once, keeps every tier one move away
-     on one screen, and is one press shallower than Variant B.
-2. **The assistants' credit: its words and its place.**
-   - Recommended: 4.7's two lines (coding assistants; speech
-     synthesis), each its own row in "Built with" on the first screen,
-     the names as the records give them.
-   - Why: a disclosure is plainest where it is seen without a press,
-     and the words claim only what the records show.
-3. **The synthesized announcer voices.**
+1. **The detail view's form.**
+   - Recommended: a large pop-up over the paused roll, its levels
+     inside it, a row opening its thing in the same pop-up and Back
+     going up one level (5.5, form A).
+   - The other ways: a panel beside the roll (B); a page of its own
+     that returns to the roll (C).
+   - Why: the same on every screen, the paused roll seen behind it, and
+     carried by what the UI core's dialogs already do; B splits the
+     focus and needs a second design for phones, C hides the roll and
+     needs a route and carried state on the web.
+2. **Levels inside the pop-up, or a second pop-up over the first.**
+   - Recommended: levels inside the one pop-up, its content changing in
+     place (5.5).
+   - The other way: a second, smaller pop-up stacked over the first.
+   - Why: his words ask for "one more level of navigation inside the
+     pop-up"; one frame keeps the room for a notice, and boxes on boxes
+     crowd a phone.
+3. **The idle time and the speed.**
+   - Recommended: `Credits.Idle` 3 s and `Credits.Speed` 40 virtual
+     pixels a second: about 47 s at 1280×720, about a minute upright.
+   - The other ways: the play's 2 s (`QUIT_LINGER`); 30 pixels a second
+     (about a minute at 1280×720, a minute and a half upright).
+   - Why: a person stopped to read wants a moment longer than a play's
+     glimpse of its button; 40 reads comfortably in lines of 22 px.
+4. **The assistants' credit: its words and its place in the roll.**
+   - Recommended: 4.7's two lines, as two entries at the end of Built
+     with, "Speech synthesis: Kokoro-82M" and "Coding assistants:
+     Claude · Codex", their pop-ups 4.7's sentences.
+   - Why: seen in the roll without a press, which is plainest for a
+     disclosure, and the words claim only what the records show.
+5. **The synthesized announcer voices.**
    - The two bundled voices are the one shipped content a player hears
      that a model made (4.7).
    - Whether that matters for a store's disclosure, and whether the
      voices stay, change or are said differently, is the maintainer's.
    - No recommendation: the coordinator is raising it with him, and the
      design only states the record.
-4. **The negative statement about the game's own pictures.**
+6. **The negative statement about the game's own pictures.**
    - Recommended: include it only as 4.7 words it (the game's own
      pictures and 3D models, made in editors, from fonts or by
-     programs written for the game), and only once the maintainer has
-     checked it against what he knows of the programs' making.
+     programs written for the game), in the Coding assistants'
+     pop-up, and only once the maintainer has checked it against what
+     he knows of the programs' making.
    - Why: the records support it for the pictures themselves. They do
      not record who wrote each drawing program.
-5. **Tier (a): the name as shown, its link, and the roles.**
+7. **"Made by": the name as shown, and his address in the roll.**
    - Recommended: "すごいジャン", as `REUSE.toml` writes the holder, with
-     the roles he picks from 4.5's list.
-   - Why: it is the only name the records give the maker, and the
-     roles are his to state.
+     `sugoijan.dev` quietly under it in the roll and opened from his
+     pop-up.
+   - The other way: the name alone in the roll, the address only in his
+     pop-up.
+   - Why: it is the one link he named, and a quiet line costs the roll
+     nothing.
+8. **The licences' names in the roll.**
+   - Recommended: each work's licences by name, and "adapted" where it
+     was changed, quietly beside it (5.2).
+   - The other way: only in the pop-ups.
+   - Why: a person who never opens an entry still sees what each work
+     is licensed under, which is what attribution asks (5.8).
+9. **Privacy and Terms.**
+   - Recommended: in the roll's last part, before the thank-you line.
+   - The other way: in the footer that comes and goes.
+   - Why: nothing has to be found in a bar that hides; they are also in
+     Settings and the multiplayer home.
