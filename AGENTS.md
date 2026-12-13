@@ -517,8 +517,12 @@ Rust and the browser are implementation details, not advertised features.
   `credits/credits.json` that `xtask gen-credits` writes and the Credits
   screen reads (`credits.rs`: since round CR1 its `Roll`, the roll's
   lines made by the generator from the records, `credits/people.toml`
-  and `credits/tools.toml`, so the screen invents nothing;
-  `docs/plans/credits.md`). Pure, natively tested.
+  and `credits/tools.toml`, so the screen invents nothing; since round
+  CR1b the roll compiled in, `CompiledRoll`, `credits/roll-web.json`
+  and `credits/roll-desktop.json`, committed and checked fresh, each
+  shell `include_str!`ing its own, the details file naming the roll it
+  belongs to by its key, `roll_key`; `docs/plans/credits.md`). Pure,
+  natively tested.
 - `crates/actor/` StepMania's actor model, shared by noteskins and later our
   screens (`docs/plans/ui-core.md`): actors, the tween queue, effects,
   sprite states, eases, commands as metrics write them, a model's meshes,
@@ -554,12 +558,25 @@ Rust and the browser are implementation details, not advertised features.
   links, buttons, rows of buttons, folds, fields, notes and zones a
   shell finds under a drop, `Zone.<id>`, lit by `PAGE_TARGET`; its
   column alone inside a dialog, `PageColumn`), the credits as a roll
-  (round CR1, `docs/plans/credits.md`: `credits_roll.rs`, the JSON's
-  `roll` over the menu's rain, `MenuRain`, rolling after
-  `Credits.Idle` at `Credits.Speed` with the bars, the scrollbar and
-  the pointer hidden, `Screen::bars_shown`, `Screen::hides_pointer`,
-  `Cx::last_input`, stopped by any input, never moving under reduced
-  motion, ending on its thanks; an entry's pop-up, `credits_detail.rs`,
+  (round CR1, `docs/plans/credits.md`: `credits_roll.rs`, the build's
+  compiled-in roll over the menu's rain, `MenuRain`, its details read
+  at run time and taken only with its key, `credits::Credits::over`,
+  their absence said in the pop-up, `credits::Details`, the web
+  fetching them again as a pop-up opens, `CreditsCall::FetchDetails`,
+  desktop warning once in `ddi::credits`; since round CR1b rolling
+  from its first frame, never under the web's loader (`Cx::holding`),
+  the press that opened it not counted, after any later input
+  `Credits.Idle` of quiet, at `Credits.Speed`, with the bars, the
+  scrollbar (at the screen's right edge) and the pointer hidden,
+  `Screen::bars_shown`, `Screen::hides_pointer`, a person's doing read
+  as `Cx::activity` (the UI core's: a press, a wheel, a key at once, a
+  mouse only past `Pointer.Activity` within `Pointer.ActivityTime`),
+  stopped by it, never moving under reduced motion, eased to its stop
+  on its thanks over `Credits.EndEase` with the bars still hidden; from
+  the start menu its title and rain staying exactly in place, only the
+  choices leaving, `start::title_place`; an entry marked by a quiet
+  plate hugging its words, `Credits.Mark`, never the active outline;
+  an entry's pop-up, `credits_detail.rs`,
   `CreditDialog` over a `PageColumn`, its levels one pop-up's, a level
   a key, `credits_detail::level`, Back up a level, then closed, then
   leaving; a song's Go to the song; `ThemeState::credits`; the page
@@ -3568,9 +3585,11 @@ Rust and the browser are implementation details, not advertised features.
   the `ffmpeg` command where it is installed), library with `nfkd`,
   actor, ui, l10n, theme, noteskin, lua, desktop, the web's routes' table, xtask), after writing the
   bundled songs' and noteskins' indexes the desktop's tests read and the
-  credits' data (`target/credits/`, which the Credits screen's tests and
-  desktop's `--screen credits` read: after a change to the generator run
-  `cargo run -p xtask -- gen-credits`, or they see the old data). The
+  credits' data (`target/credits/`, the details the Credits screen's
+  tests and desktop's `--screen credits` read: after a change to the
+  generator run `cargo run -p xtask -- gen-credits`, or the pop-ups say
+  their details could not be read; the roll itself is compiled in from
+  `credits/roll-*.json`). The
   app crate has no native tests and the web shell only its routes'; verify the web in a browser. Desktop's
   local checks: `DDI_WEB_PLAYS=<file>` (`--test play -- --ignored`: the
   judgements against the web's plays of the same charts),
@@ -3631,8 +3650,8 @@ Rust and the browser are implementation details, not advertised features.
   or on generated clips against the `ffmpeg` command's decode.
 - `cargo run -p xtask -- gen-songs` / `gen-noteskins` / `gen-announcers` /
   `gen-emotes` / `gen-credits` regenerate the song manifest, the bundled noteskins', announcers' and the chat pictures' emotes'
-  indexes and the credits (Trunk runs them before every build; CI checks `credits/CREDITS.md` and
-  `credits/THIRD_PARTY_RUST.md` are fresh). Infinito's SVG, WGSL and Lua
+  indexes and the credits (Trunk runs them before every build; CI checks `credits/CREDITS.md`,
+  `credits/THIRD_PARTY_RUST.md` and the compiled-in rolls, `credits/roll-*.json`, are fresh). Infinito's SVG, WGSL and Lua
   sources live in `assets/noteskins/dance/Infinito/`; its experimental
   authoring playground is kept separately. The old `gen-dito` command is retired.
 - `python3 tools/noteskin-danoni/generate.py [--check]` adapts the pinned

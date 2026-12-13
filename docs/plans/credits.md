@@ -1,7 +1,8 @@
 # The credits revamp (2026-12-11)
 
-A design for the maintainer to decide. Only its stage 0 is built (round
-CR0, 2026-12-11; section 8). It covers item 4 of `docs/PLAN.md`'s "What
+A design for the maintainer to decide. Its stages 0 to 3 are built
+(rounds CR0 and CR1, 2026-12-11 and 12; section 8), and fixed after his
+first test (round CR1b, 2026-12-13; section 10). It covers item 4 of `docs/PLAN.md`'s "What
 comes next (the maintainer, 2026-11-25)".
 
 The maintainer read the first version on 2026-12-11. He accepted its
@@ -1590,8 +1591,9 @@ Where it differs from sections 5 and 6, and why:
   on its one level, not one level each.
 - The pop-up focuses its first item when it opens, not Close, so the
   presses counted above are the presses a person makes (Enter's; the
-  libraries' pop-up puts the MPL libraries' source links before its
-  rows, eight Downs on the web's to the first).
+  libraries' pop-up put the MPL libraries' source links before its
+  rows, eight Downs on the web's to the first, until round CR1b made
+  them a row of their own, section 10).
 - Privacy and Terms are two lines of the roll's last part, beside the
   game's own line.
 - The roll's headings are written in sentence case, the theme's way.
@@ -1728,3 +1730,148 @@ He answered the nine choices this section held open, in these words:
 Not answered, and left as this design has them: "K.TURN" and "Kevin
 Turner" stay two names (no record says they are one person), and the
 libraries' count is the generator's.
+
+## 10. Round CR1b: the maintainer's first test (2026-12-13)
+
+The maintainer tested the roll on 2026-12-13 and wrote, in these words:
+
+> I've tested the current credits. It's a good start, but it's not
+> pushable yet. These are my notes about it:
+>
+> - The scroll bar should be to the right of the screen, instead of
+>   being to the right of a sort of "<div>" that has a certain width
+>   which doesn't span the whole screen horizontally.
+> - When I click on "Dito Dito Infinito - MIT", the pop-up's first item
+>   crops the border when hovering on it.
+> - I think it's missing all the content, maybe it's read dynamically,
+>   if that's the case I think it should be compiled-in instead of
+>   loaded in runtime. I only see 3 entries: "Dito Dito Infinito - MIT",
+>   "Privacy" and "Terms of use", all after empty "With the work of" and
+>   "Built with" sections, the "Made by" section is missing as well.
+> - I don't think the hover effect looks good on the roll, it stretches
+>   too wide and makes entries look like buttons, maybe dropping the
+>   colored border and making the "button" not stretch to the "<div>"
+>   size
+> - I don't like the "MIT" in "Dito Dito Infinito - MIT" entry, I think
+>   it adds little, maybe the whole entry could be named "Source code",
+>   since "MIT" is just a detail about the code and people not familiar
+>   with code licenses could mistakenly interpret as the the project
+>   having some relationship with the MIT university.
+> - When clicking on "Credits" right away from the main menu, it starts
+>   paused and it only starts scrolling after the 3 second wait, I think
+>   it could start scrolling right away, even better would be if the
+>   "Dito Dito Infinito" logo and the background didn't need to
+>   transition, and instead only the menu buttons transition off and
+>   the credits immediately start rolling from the bottom, it's fine if
+>   there's some blank space between the logo and the first entry
+> - When the roll finishes, it should stop scrolling, but I think the
+>   stop should be eased and also it should not trigger the
+>   scrollbar/header/footer to show, those still should only show after
+>   some input
+> - The mouse sensitivity seems a little bit high
+
+What changed, note by note:
+
+1. **The missing content.** What he saw is what the screen made of a
+   details file without a `roll`, as `gen-credits` wrote it before
+   stage 1: the headings with nothing under them and the game's three
+   lines (`the_compiled_roll_is_whole_whatever_its_details` reproduces
+   it with such a file). The most likely way he got one: desktop's
+   `cargo run` reads `target/credits/credits-desktop.json`, which only
+   Trunk's hook or a `gen-credits` by hand writes, so a file from
+   before round CR1 stays; on the web a cached `credits/credits.json`
+   (its address carries no hash) gives the same. The roll is now
+   compiled in: `gen-credits` writes each build's roll,
+   `credits/roll-web.json` and `credits/roll-desktop.json`
+   (`ddi_library::credits::CompiledRoll`: the roll and its key, the
+   first 16 hex digits of the SHA-256 of its JSON), committed, the
+   same on every machine and toolchain (no path, no day, no rustc
+   version; `a_roll_names_no_toolchain_path_or_day`), checked fresh by
+   `gen-credits --check` (CI's deploy job); each shell `include_str!`s
+   its own. The details (notices, licence texts, the crates) stay a
+   file read at run time; it names the roll it belongs to
+   (`roll_key`), and the screen takes it only with that key
+   (`Credits::over`). Where it is absent, unreadable or another
+   build's, the roll is whole and a pop-up says "This entry's details
+   could not be read." (its title and the roll's own lines still
+   there); the web fetches it again each time a pop-up opens while it
+   is absent, desktop warns once a run in `ddi::credits` with the
+   command to run. Tests: a stale, a missing and a mismatched file;
+   details coming in while a pop-up is open; every tier of both
+   compiled rolls with entries and no heading without lines, an empty
+   roll included; the generated details belonging to the compiled
+   rolls.
+
+   Compiling the details in too, measured and not done: the web's wasm
+   (release, `wasm-opt`ed) grows by 347,148 bytes raw, 47,713 gzipped
+   (`-9`) and 30,268 with Brotli (`-q 11`), loaded at every start,
+   where today the same data is a separate file of 347,053 bytes
+   (50,396 gzipped, 31,813 Brotli) fetched only when Credits opens.
+   Desktop's binary (`--profile desktop`, LTO off as the native
+   benchmarks build it, without the importer) grows by 544,896 bytes,
+   79,687 gzipped as an archive holds it, where today the file beside
+   it is 535,771 bytes (75,129 gzipped) read only when Credits opens.
+
+2. **The scrollbar** is at the screen's right edge (`Roll.Bar`, 8 px in,
+   2 on a phone; the menus' screens get no safe-area insets from the UI
+   core, so none is applied), at 1280×720 and 390×844
+   (`the_scrollbar_is_at_the_screens_right_edge`, and desktop's
+   offscreen test). The pop-up keeps its own.
+3. **The outline cut at the pop-up's first item.** A pop-up's column is
+   clipped at its top, and its first item sat at its top edge, so the
+   active outline's line and gap (6 px) were cut. The column now starts
+   its items below that room (`PageColumn` in a dialog). The test walks
+   every item of every level of every pop-up of the sample and the
+   generated credits, and holds each item's outline inside the
+   column's clip (`the_active_outline_lies_inside_the_clip_at_every_level`;
+   without the fix it fails at the first item, 6 px over).
+4. **Entries are not buttons.** No active outline on the roll's
+   entries; a quiet plate, `Credits.Mark` (the text's color at 12%),
+   hugs the entry's own words (`Credits.MarkPadX`, `MarkPadY`,
+   `MarkRadius`), the same for the mouse, the keys and a pad. The
+   pop-ups keep the outline.
+5. **"Source code"** is the game's entry (`pages-credits-roll-source-code`),
+   and its pop-up's title; the pop-up still has the game's notice, its
+   licence's name and the source link.
+6. **The entrance.** The roll moves from its first frame: the press
+   that opened it is not counted (`Cx::activity` before it opened is
+   ignored), and the idle time applies only after a person's later
+   input; under the web's loader (a direct `#/credits`) it waits for
+   the reveal (`Cx::holding`). From the start menu only the choices
+   leave: the title stays exactly where it was (its `Off` emptied for
+   that one exit) and the roll's title is drawn at the same place
+   (`start::title_place`, the menu's own layout), the rain is the
+   menu's at its size and on the same clock, and the credits come up
+   from the screen's bottom, a screen's height of room between the
+   title and "Made by". Tested on the harness at 1280×720 and 390×844,
+   web and desktop (`from_the_start_menu_the_title_stays_and_the_roll_moves_at_once`).
+   Leaving keeps today's transition (the roll slides out, the start
+   menu comes in as usual): the reverse would need the start menu to
+   take the title over from the roll wherever it has rolled to, which
+   is not cheap. The bars are hidden from the first frame. On a phone
+   a shade behind the Back button and the title, which comes and goes
+   with them, keeps the roll's lines from showing through them.
+7. **The end** is eased: the roll brakes evenly over `Credits.EndEase`
+   (1.5 s) to stop with the thanks at the screen's middle, and the
+   bars, the scrollbar and the pointer stay hidden; input shows them,
+   and after the idle time they go again, the roll staying at its end
+   (`it_eases_to_its_stop_and_the_bars_wait_for_input`).
+8. **The mouse.** (a) The wheel scrolls by the same measure as the page
+   screen, song select and Settings (the UI core's lines and pixels,
+   unchanged; `the_wheel_scrolls_it_as_far_as_a_page` pins it). (b) A
+   moving mouse counts as a person's doing only once it has moved
+   `Pointer.Activity` (6 virtual px) within `Pointer.ActivityTime`
+   (0.3 s), measured from where it was; a slow drift never adds up. A
+   press, the wheel, a key or a pad counts at once
+   (`a_mouse_stops_it_only_past_a_few_pixels`).
+
+Also: the libraries' pop-up shows its list first, a line about it, then
+"Source of the MPL-2.0 libraries" as its first row, which opens the
+statement and its links one level further (one press, still within
+three), then the standard library and the crates
+(`the_libraries_list_comes_first_and_the_mpl_statement_a_row_away`).
+
+Lengths now, with a screen's height between the title and the first
+entry: in headless Chrome 2,277 px at 1280×720 (57 s at 40 px/s) and
+3,260 px at 390×844 (82 s).
+
