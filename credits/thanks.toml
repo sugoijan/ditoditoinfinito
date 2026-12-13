@@ -1,0 +1,37 @@
+# "Special thanks" on the Credits screen's roll (docs/plans/credits.md,
+# section 11, round CR1d), read by `cargo run -p xtask -- gen-credits`.
+# Hand-written; every name, link and reason here is the maintainer's own
+# word (2026-12-13): add none on anyone else's.
+#
+# A [[group]] is a few names and one reason under them all; a reason
+# that is one name's alone is a group of that name. The roll shows the
+# names in this order, then the reason as a quiet line under them.
+#
+# Fields of a group: reason, a key the screen words as a message
+# (`pages-credits-thanks-<reason>`, in every language; the generator
+# refuses a key it does not know: `REASONS` in xtask/src/credits/roll.rs),
+# or none; [[group.name]], its names.
+#
+# Fields of a name: name, as shown (data, never translated); link, their
+# page, only where the maintainer gives one (shown in the name's pop-up,
+# never on the roll; an https address; a name with a link opens a pop-up,
+# one without is a plain line); chat, true where the line thanks the
+# person named together with their chat, the people who watch their
+# livestreams, as one entry (worded by the message
+# `pages-credits-thanks-chat`, "Zoe and Zoe's chat"; one entry since the
+# maintainer's word of 2026-12-13: the link is the channel where both
+# are found); key, only where a language writes the name its own way
+# (Japanese: ゾイ; the maintainer's word of 2026-12-13): the screen then
+# shows the message `pages-credits-thanks-name-<key>` in the name's
+# place, which every language must have, English's the name itself
+# (lowercase letters, digits and hyphens; the generator refuses a key
+# English has no message for). Any other key is refused.
+
+[[group]]
+reason = "livestreams"
+
+[[group.name]]
+name = "Zoe"
+key = "zoe"
+link = "https://www.twitch.tv/zoe_apple"
+chat = true

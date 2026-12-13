@@ -122,3 +122,34 @@ license = "OFL-1.1"
 holders = "Adobe"
 source = "https://github.com/notofonts/noto-cjk/blob/523d033d6cb47f4a80c58a35753646f5c3608a78/Sans/OTF/Japanese/NotoSansCJKjp-Bold.otf"
 modified = "subset with fonttools 4.68.0 to CJK punctuation, kana, full-width forms and the Japanese messages' characters, horizontal layout features only (assets/fonts/PROVENANCE.toml)"
+
+# Dosis ExtraBold (800), the logo's font, the display face of the
+# credits' closing line (round CR1d, docs/plans/credits.md section 11;
+# the theme's `fonts.display`). OFL-1.1 with no Reserved Font Name (its
+# notice, tools/title-design/fonts/Dosis-OFL.txt, names none), so the cut
+# keeps the name. From the variable font the title study keeps,
+# tools/title-design/fonts/Dosis.ttf (google/fonts at commit
+# 7380f7cebbf2250460c23fd301b51bcbab162edf, retrieved 2026-10-25, sha256
+# b2238eef0b3464904fed097ef274c704bc63d21407369b7d7a5be7b0821a0e82;
+# tools/title-design/PROVENANCE.toml), instantiated at weight 800 and
+# cut to Latin-1, Latin Extended-A and the closing line's punctuation,
+# kerning kept, every name record kept, with fonttools 4.68.0
+# (2026-12-13; the same bytes each time with the timestamp fixed):
+#   SOURCE_DATE_EPOCH=1765584000 fonttools varLib.instancer \
+#     tools/title-design/fonts/Dosis.ttf wght=800 --static \
+#     --update-name-table -o Dosis-ExtraBold.ttf
+#   SOURCE_DATE_EPOCH=1765584000 pyftsubset Dosis-ExtraBold.ttf \
+#     --unicodes="U+0020-007E,U+00A0-017F,U+2013-2014,U+2018-201D,U+2026,U+2039-203A" \
+#     --layout-features="kern" --name-IDs="*" \
+#     --output-file=Dosis-ExtraBold-latin.ttf
+# (each through `uv run --offline --no-project --with fonttools==4.68.0`).
+# sha256 of the cut: 6063c0687edf4a2423b9b7ace29b57da8f29b063ac5376cbbfc80e0e5817ec55
+[[file]]
+path = "Dosis-ExtraBold-latin.ttf"
+license = "OFL-1.1"
+holders = "The Dosis Project Authors"
+source = "https://github.com/google/fonts/blob/7380f7cebbf2250460c23fd301b51bcbab162edf/ofl/dosis/Dosis%5Bwght%5D.ttf"
+modified = "instantiated at weight 800 and subset with fonttools 4.68.0 to Latin-1, Latin Extended-A and the closing line's punctuation, kerning kept (assets/fonts/PROVENANCE.toml)"
+# Its upstream's notice, as the title's record carries it (the same
+# copyright line as the cut's name record 0, then the licence).
+notice = "../../tools/title-design/fonts/Dosis-OFL.txt"

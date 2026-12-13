@@ -19,8 +19,8 @@ pub const CLEAR: wgpu::Color = wgpu::Color {
 };
 
 /// The bundled faces under the families styles name them by: the HUD's
-/// numbers and the theme's text face (the web registers the same files
-/// under the same names, `crates/web/src/web/text.rs`).
+/// numbers, the theme's text face and its display face (the web registers
+/// the same files under the same names, `crates/web/src/web/text.rs`).
 const THEME_FACES: &[(&str, &[u8])] = &[
     ("Iosevka Custom", ddi_render::HUD_FONT),
     (
@@ -38,6 +38,12 @@ const THEME_FACES: &[(&str, &[u8])] = &[
     (
         "Iosevka Term",
         include_bytes!("../../../assets/fonts/IosevkaTerm-Bold-latin.ttf"),
+    ),
+    // The display face: the credits' closing line, in the logo's Dosis
+    // at 800 (round CR1d; the web fetches it when the credits open).
+    (
+        "Dosis",
+        include_bytes!("../../../assets/fonts/Dosis-ExtraBold-latin.ttf"),
     ),
 ];
 

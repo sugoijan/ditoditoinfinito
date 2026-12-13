@@ -26,6 +26,9 @@
 # from "music", "voice", "charts", "art", "code", "translation" and
 # "testing", for people who join later where their part is worth naming
 # (none for the maintainer: his choice of 2026-12-12).
+#
+# The people the maintainer thanks especially ("Special thanks", round
+# CR1d) are not here but in credits/thanks.toml, with why.
 
 [[person]]
 id = "sugoijan"

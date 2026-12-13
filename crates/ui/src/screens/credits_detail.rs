@@ -21,6 +21,7 @@ use super::credits::{
 };
 use super::credits_roll::{
     CreditsCall, CreditsShell, CreditsSource, Entry, group_label, part_label, person_name,
+    thanks_name, thanks_names, thanks_reason,
 };
 use super::data::Platform;
 use super::dialog::{dialog_root, foot_button, shell};
@@ -416,6 +417,24 @@ pub fn level(c: &Credits, key: &str, platform: Platform) -> Option<Node> {
                 blocks: b,
             })
         }
+        // A name of Special thanks: why, and their page (round CR1d).
+        ("thanks", None) => {
+            let (g, n) = thanks_names(r).nth(index)?;
+            let mut b = Vec::new();
+            if let Some(reason) = thanks_reason(&g.reason) {
+                b.push(Block::Text(reason));
+            }
+            if !n.link.is_empty() {
+                b.push(Block::Link {
+                    label: pm::credits_page(&n.link).into(),
+                    url: n.link.clone(),
+                });
+            }
+            Some(Node {
+                title: thanks_name(n),
+                blocks: b,
+            })
+        }
         ("privacy", None) => fold_node(privacy(platform.l10n())),
         ("terms", None) => fold_node(terms(platform.l10n())),
         _ => None,
@@ -543,13 +562,16 @@ fn group(
                     }
                 }
             }
-            // One notice a family: its files' are the same.
-            if let Some(n) = files
-                .iter()
-                .map(|&i| &c.fonts[i].notice)
-                .find(|n| !n.is_empty())
-            {
-                b.push(Block::Mono(n.clone()));
+            // Each notice of the family once: its files' are mostly the
+            // same (Dosis's two, the title's record and the closing
+            // line's cut, each carry their own, round CR1d).
+            let mut notices: Vec<&str> = Vec::new();
+            for &i in files {
+                let n = c.fonts[i].notice.as_str();
+                if !n.is_empty() && !notices.contains(&n) {
+                    notices.push(n);
+                    b.push(Block::Mono(n.to_string()));
+                }
             }
             Some(Node {
                 title: path(name),

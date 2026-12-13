@@ -11,7 +11,8 @@
 //!   (`credits/roll-web.json`, `xtask gen-credits`), as
 //!   `ddi_ui::screens::credits_roll` (`docs/plans/credits.md`); its
 //!   details fetched from `credits/credits.json` as the screen opens, and
-//!   again when a pop-up opens while they are absent; a pop-up's links
+//!   again when a pop-up opens while they are absent, and its closing
+//!   line's face, Dosis, fetched then too; a pop-up's links
 //!   open in a new tab from the press, a song's Go to the song opens song
 //!   select on it.
 //! - **Experimental settings** at `#/experimental`
@@ -76,6 +77,8 @@ impl Component for PagePage {
 
     fn create(ctx: &Context<Self>) -> Self {
         if ctx.props().which == Which::Credits {
+            // Its closing line's face, fetched now and never before.
+            crate::web::text::load_display_face();
             ctx.link().send_future(async {
                 Msg::Credits(crate::songs::fetch_text("credits/credits.json").await)
             });

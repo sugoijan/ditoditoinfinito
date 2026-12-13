@@ -2,9 +2,9 @@
 //! 2026-12-12): who and what the Credits screen's roll names, made here
 //! from the records so that the screen invents nothing. Reads
 //! `credits/people.toml` (the people, and the spellings that are one
-//! person) and `credits/tools.toml` (the tools whose output ships, and the
-//! coding assistants), and checks them against every record (4.4's
-//! checks).
+//! person), `credits/tools.toml` (the tools whose output ships, and the
+//! coding assistants) and `credits/thanks.toml` ("Special thanks", round
+//! CR1d), and checks them against every record (4.4's checks).
 
 use std::collections::BTreeSet;
 use std::fs;
@@ -13,8 +13,8 @@ use std::path::Path;
 use anyhow::{Context, Result, bail};
 use ddi_library::credits::{
     AnnouncerCredit, CodeCredit, FontCredit, GroupLine, MarkLine, ModelCredit, PartCredit,
-    PersonCredit, Roll, RollPart, SkinCredit, SongCredit, StdCredit, ToolCredit, VideoCredit,
-    WorkCredit, WorkLine,
+    PersonCredit, Roll, RollPart, SkinCredit, SongCredit, StdCredit, ThanksGroup, ThanksName,
+    ToolCredit, VideoCredit, WorkCredit, WorkLine,
 };
 use serde::Deserialize;
 
@@ -195,6 +195,109 @@ pub(super) fn parse_tools(text: &str) -> Result<Tools> {
     Ok(t)
 }
 
+/// `credits/thanks.toml`.
+#[derive(Debug, Default, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(super) struct Thanks {
+    #[serde(default)]
+    group: Vec<Group>,
+}
+
+#[derive(Clone, Debug, Default, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Group {
+    #[serde(default)]
+    reason: String,
+    #[serde(default)]
+    name: Vec<Thanked>,
+}
+
+#[derive(Clone, Debug, Default, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Thanked {
+    name: String,
+    #[serde(default)]
+    link: String,
+    #[serde(default)]
+    chat: bool,
+    #[serde(default)]
+    key: String,
+}
+
+/// The reasons a group may be thanked for, each a message of the screen's
+/// (`pages-credits-thanks-<reason>`).
+pub(super) const REASONS: [&str; 1] = ["livestreams"];
+
+pub(super) fn read_thanks(root: &Path) -> Result<Vec<ThanksGroup>> {
+    let path = root.join("credits/thanks.toml");
+    let groups = parse_thanks(&fs::read_to_string(&path).context("reading credits/thanks.toml")?)?;
+    // A name's key names a message every language has: English's first.
+    let english = fs::read_to_string(root.join("locales/en/pages.ftl"))
+        .context("reading locales/en/pages.ftl")?;
+    for n in groups.iter().flat_map(|g| &g.names) {
+        let id = format!("pages-credits-thanks-name-{}", n.key);
+        if !n.key.is_empty() && !english.lines().any(|l| l.starts_with(&format!("{id} ="))) {
+            bail!(
+                "credits/thanks.toml: {}: key {:?} needs the message {id} in locales/en/pages.ftl",
+                n.name,
+                n.key
+            );
+        }
+    }
+    Ok(groups)
+}
+
+/// "Special thanks" as the roll carries it: every group with names, a
+/// reason among [`REASONS`] or none, a link on `https` or none.
+pub(super) fn parse_thanks(text: &str) -> Result<Vec<ThanksGroup>> {
+    let t: Thanks = toml::from_str(text).context("parsing credits/thanks.toml")?;
+    t.group
+        .into_iter()
+        .enumerate()
+        .map(|(i, g)| {
+            let what = format!("credits/thanks.toml: group {}", i + 1);
+            if g.name.is_empty() {
+                bail!("{what}: names nobody");
+            }
+            if !g.reason.is_empty() && !REASONS.contains(&g.reason.as_str()) {
+                bail!("{what}: reason {:?} is none of {REASONS:?}", g.reason);
+            }
+            let names = g
+                .name
+                .into_iter()
+                .map(|n| {
+                    if n.name.trim().is_empty() {
+                        bail!("{what}: a name is empty");
+                    }
+                    if !n.link.is_empty() && !n.link.starts_with("https://") {
+                        bail!("{what}: {}: a link is an https address", n.name);
+                    }
+                    if !n
+                        .key
+                        .chars()
+                        .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '-')
+                    {
+                        bail!(
+                            "{what}: {}: a key is lowercase letters, digits and hyphens",
+                            n.name
+                        );
+                    }
+                    Ok(ThanksName {
+                        name: n.name,
+                        link: n.link,
+                        chat: n.chat,
+                        key: n.key,
+                    })
+                })
+                .collect::<Result<Vec<_>>>()?;
+            Ok(ThanksGroup {
+                names,
+                reason: g.reason,
+            })
+        })
+        .collect()
+}
+
 /// A record's string as the roll shows it: the person it means (their
 /// `credit_as`, else their `name`), several where it names several, none
 /// where they asked to be left out; else the string itself.
@@ -245,13 +348,6 @@ impl Names<'_> {
             }
         }
         out
-    }
-
-    /// Whether `s` names one of the makers.
-    fn is_maker(&self, s: &str) -> bool {
-        self.people
-            .iter()
-            .any(|p| !p.works.is_empty() && (p.name == s || p.also.iter().any(|a| a == s)))
     }
 }
 
@@ -343,18 +439,6 @@ fn record_strings(s: &Sources) -> BTreeSet<String> {
     }
     for c in s.all_code {
         out.extend(c.holders.iter().cloned());
-    }
-    out
-}
-
-/// Each licence's name once, in order.
-fn license_names<'s>(spdx: impl IntoIterator<Item = &'s String>) -> Vec<String> {
-    let mut out = Vec::new();
-    for id in spdx {
-        let name = super::license_name(id);
-        if !out.contains(&name) {
-            out.push(name);
-        }
     }
     out
 }
@@ -567,8 +651,6 @@ pub(super) fn roll(s: &Sources, people: &People, tools: &Tools) -> Result<Roll> 
         roll.songs.push(ddi_library::credits::SongLine {
             song: i,
             title: song.title.clone(),
-            licenses: license_names(song.parts.iter().map(|p| &p.spdx)),
-            adapted: !song.modifications.is_empty(),
             parts,
         });
     }
@@ -579,13 +661,6 @@ pub(super) fn roll(s: &Sources, people: &People, tools: &Tools) -> Result<Roll> 
             trained: 0,
             name: k.name.clone(),
             people: names.all(&holders, &leave),
-            licenses: license_names(
-                k.parts
-                    .iter()
-                    .filter(|p| !p.holders.iter().all(|h| names.is_maker(h)))
-                    .map(|p| &p.spdx),
-            ),
-            adapted: !k.modifications.is_empty(),
         });
     }
     for (i, a) in s.announcers.iter().enumerate() {
@@ -595,8 +670,6 @@ pub(super) fn roll(s: &Sources, people: &People, tools: &Tools) -> Result<Roll> 
                 trained: j,
                 name: t.what.clone(),
                 people: names.all(&t.holders, &leave),
-                licenses: license_names([&t.spdx]),
-                adapted: false,
             });
         }
     }
@@ -861,6 +934,15 @@ mod tests {
         assert!(parse_tools(&format!("{tool}notice = \"LICENSES/MIT.txt\"\n")).is_err());
         assert!(parse_tools("[[tool]]\nname = \"T\"\nmade = \"m\"\ncourtesy = false\n").is_err());
         assert!(parse_tools(&format!("{tool}platforms = [\"phone\"]\n")).is_err());
+        // Special thanks: an unknown key, a reason it does not know, a
+        // group of nobody, a link that is no https address.
+        let thanks = "[[group]]\nreason = \"livestreams\"\n[[group.name]]\nname = \"A\"\n";
+        assert_eq!(parse_thanks(thanks).unwrap()[0].names[0].name, "A");
+        assert!(parse_thanks(&format!("{thanks}nick = \"x\"\n")).is_err());
+        assert!(parse_thanks(&thanks.replace("livestreams", "cooking")).is_err());
+        assert!(parse_thanks("[[group]]\nreason = \"livestreams\"\n").is_err());
+        assert!(parse_thanks(&format!("{thanks}link = \"http://example.org\"\n")).is_err());
+        assert!(parse_thanks("[[thanks]]\nname = \"A\"\n").is_err());
         // An obliged entry without its notice.
         let mut c = CodeCredit {
             name: "c".into(),
@@ -910,7 +992,6 @@ mod tests {
         assert!(charts.people.contains(&"DJGRS".to_string()));
         assert!(!charts.people.iter().any(|p| p.contains("contributors")));
         let dream = &roll.songs[1];
-        assert!(dream.adapted);
         let dream_charts = dream.parts.iter().find(|p| p.part == "charts").unwrap();
         assert!(dream_charts.people.contains(&"-YOSEFU-".to_string()));
         assert!(!dream_charts.people.iter().any(|p| p.contains("in a Dream")));
@@ -936,6 +1017,17 @@ mod tests {
                 "speech",
                 "assistants"
             ]
+        );
+        // Special thanks as credits/thanks.toml writes it.
+        assert_eq!(roll.thanks.len(), 1);
+        let zoe = &roll.thanks[0];
+        assert_eq!(zoe.reason, "livestreams");
+        assert_eq!(
+            zoe.names
+                .iter()
+                .map(|n| (n.name.as_str(), n.link.as_str(), n.chat, n.key.as_str()))
+                .collect::<Vec<_>>(),
+            [("Zoe", "https://www.twitch.tv/zoe_apple", true, "zoe")]
         );
         let speech = roll.groups.iter().find(|g| g.group == "speech").unwrap();
         assert_eq!(speech.names, ["Kokoro-82M"]);

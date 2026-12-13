@@ -1,5 +1,5 @@
 {
-  "key": "e564022b0aa48be9",
+  "key": "9913e684335adaa5",
   "roll": {
     "people": [
       {
@@ -64,11 +64,6 @@
       {
         "song": 0,
         "title": "Beatucada",
-        "licenses": [
-          "CC BY-SA 4.0",
-          "CC BY 4.0"
-        ],
-        "adapted": false,
         "parts": [
           {
             "part": "music",
@@ -97,10 +92,6 @@
       {
         "song": 1,
         "title": "Into My Dream",
-        "licenses": [
-          "CC BY 4.0"
-        ],
-        "adapted": true,
         "parts": [
           {
             "part": "music",
@@ -131,11 +122,6 @@
       {
         "song": 2,
         "title": "Some Things Must (OutFox Edit)",
-        "licenses": [
-          "CC BY 4.0",
-          "CC BY 3.0"
-        ],
-        "adapted": false,
         "parts": [
           {
             "part": "music",
@@ -168,11 +154,6 @@
       {
         "song": 3,
         "title": "Sweeteners",
-        "licenses": [
-          "CC BY 3.0",
-          "CC BY 4.0"
-        ],
-        "adapted": false,
         "parts": [
           {
             "part": "music",
@@ -207,11 +188,7 @@
         "name": "Alpha-Arrows",
         "people": [
           "Aozora Tori"
-        ],
-        "licenses": [
-          "Apache License 2.0"
-        ],
-        "adapted": true
+        ]
       },
       {
         "index": 1,
@@ -219,11 +196,7 @@
         "name": "CF_ALLOY",
         "people": [
           "Peter Lawrence"
-        ],
-        "licenses": [
-          "The Unlicense"
-        ],
-        "adapted": true
+        ]
       },
       {
         "index": 2,
@@ -232,12 +205,7 @@
         "people": [
           "Peter Lawrence",
           "JangaFX LLC"
-        ],
-        "licenses": [
-          "The Unlicense",
-          "CC0 1.0"
-        ],
-        "adapted": true
+        ]
       },
       {
         "index": 3,
@@ -245,11 +213,7 @@
         "name": "CF_VIBRANT",
         "people": [
           "Peter Lawrence"
-        ],
-        "licenses": [
-          "The Unlicense"
-        ],
-        "adapted": true
+        ]
       },
       {
         "index": 4,
@@ -257,11 +221,7 @@
         "name": "Dake",
         "people": [
           "hanubeki"
-        ],
-        "licenses": [
-          "Apache License 2.0"
-        ],
-        "adapted": true
+        ]
       },
       {
         "index": 5,
@@ -269,11 +229,7 @@
         "name": "DanOni",
         "people": [
           "tickle"
-        ],
-        "licenses": [
-          "MIT"
-        ],
-        "adapted": true
+        ]
       },
       {
         "index": 6,
@@ -282,12 +238,7 @@
         "people": [
           "shakesoda",
           "AJ Kelly, the StepMania development team and other contributors"
-        ],
-        "licenses": [
-          "CC BY 3.0",
-          "StepMania's licence (MIT-style)"
-        ],
-        "adapted": true
+        ]
       },
       {
         "index": 7,
@@ -295,11 +246,7 @@
         "name": "Peters-DDR",
         "people": [
           "Peter Lawrence"
-        ],
-        "licenses": [
-          "The Unlicense"
-        ],
-        "adapted": true
+        ]
       },
       {
         "index": 8,
@@ -307,11 +254,7 @@
         "name": "Peters-DDR-Vivid",
         "people": [
           "Peter Lawrence"
-        ],
-        "licenses": [
-          "The Unlicense"
-        ],
-        "adapted": true
+        ]
       }
     ],
     "readings": [
@@ -321,11 +264,7 @@
         "name": "A TV Nishinippon announcer reading kumonoito (the Koniwa corpus, tnc)",
         "people": [
           "テレビ西日本 (TV Nishinippon)"
-        ],
-        "licenses": [
-          "CC BY 3.0"
-        ],
-        "adapted": false
+        ]
       }
     ],
     "groups": [
@@ -337,7 +276,7 @@
           "Noto Sans CJK JP",
           "Dosis"
         ],
-        "count": 12,
+        "count": 13,
         "items": []
       },
       {
@@ -567,6 +506,19 @@
       {
         "line": "TWITCH, the TWITCH Logo, the Glitch Logo, and/or TWITCHTV are trademarks of Twitch Interactive, Inc. or its affiliates.",
         "code": 6
+      }
+    ],
+    "thanks": [
+      {
+        "names": [
+          {
+            "name": "Zoe",
+            "link": "https://www.twitch.tv/zoe_apple",
+            "chat": true,
+            "key": "zoe"
+          }
+        ],
+        "reason": "livestreams"
       }
     ],
     "game_holders": [

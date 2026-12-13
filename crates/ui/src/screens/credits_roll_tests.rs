@@ -252,7 +252,7 @@ fn from_the_start_menu_the_title_stays_and_the_roll_moves_at_once() {
 #[test]
 fn the_pointer_hides_while_it_rolls() {
     let (mut h, state, _, _) = roll();
-    h.hover(h.centre("Band"));
+    h.hover(h.centre("Roll"));
     h.run(0.1);
     h.requests.clear();
     h.key("ShiftLeft", "Shift");
@@ -364,7 +364,7 @@ fn the_wheel_scrolls_it_as_far_as_a_page() {
         ([0.0, 120.0], Some(crate::event::WheelSource::Precise)),
     ] {
         let (mut h, state, _, _) = stopped();
-        let at = h.centre("Band");
+        let at = h.centre("Roll");
         let before = view(&state).scroll;
         match source {
             None => h.wheel_lines(at, lines),
@@ -401,12 +401,8 @@ fn the_scrollbar_is_at_the_screens_right_edge() {
         // The screen's right edge (the ground reaches 4 past it).
         let w = h.ui.bounds("Ground").expect("the ground")[2] - 4.0;
         assert!(b[2] <= w && b[2] >= w - 16.0, "{size:?}: {b:?} {w}");
-        // Clear of the column.
-        let band = h.ui.bounds("Band").expect("the band");
-        assert!(
-            b[0] >= band[2] - 40.0 || size[0] < size[1],
-            "{size:?}: {b:?} {band:?}"
-        );
+        // Clear of the column (720 wide in the middle of 1280).
+        assert!(b[0] >= 1000.0 || size[0] < size[1], "{size:?}: {b:?}");
     }
 }
 
@@ -579,6 +575,7 @@ fn the_roll_lists_its_entries_in_order() {
             "group:6",
             "group:7",
             "mark:0",
+            "thanks:0",
             "game",
             "privacy",
             "terms"
@@ -589,15 +586,214 @@ fn the_roll_lists_its_entries_in_order() {
     focus(&mut h, &state, "song:0");
     h.run(0.05);
     let texts = h.texts();
-    // The maker's name with its Latin letters, the licences under a song.
+    // The maker's name with its Latin letters; no licence under a song
+    // (round CR1d: they are in its pop-up).
     assert!(
         texts.iter().any(|t| t == "すごいジャン (sugoijan)"),
         "{texts:?}"
     );
     assert!(
-        texts.iter().any(|t| t == "CC BY 4.0 · adapted"),
+        !texts.iter().any(|t| t.contains("CC BY") || t.contains("adapted")),
         "{texts:?}"
     );
+}
+
+/// Words that name a licence, as SPDX writes them or as people do.
+const LICENCE_WORDS: [&str; 16] = [
+    "CC BY", "CC-BY", "CC0", "MIT", "OFL", "Apache", "BSD", "MPL", "LGPL", "GPL", "ISC",
+    "Zlib", "Unlicense", "Unicode-", "licen", "Public Domain",
+];
+
+/// No line of a roll names a licence: every one is one press away, in
+/// its entry's pop-up (round CR1d), nothing a licence requires lost.
+#[test]
+fn no_roll_line_names_a_licence() {
+    let sample = credits::sample();
+    let mut rolls = vec![("sample", sample.roll.clone())];
+    rolls.extend(builds().into_iter().map(|(b, c)| (b, c.roll)));
+    for (what, r) in rolls {
+        for (_, text) in super::texts(&r) {
+            for word in text.split(|c: char| !c.is_alphanumeric() && c != '-') {
+                for l in LICENCE_WORDS {
+                    assert!(
+                        !(word == l || (l.len() > 4 && text.contains(l))),
+                        "{what}: {text:?} names {l}"
+                    );
+                }
+            }
+        }
+    }
+    // Every licence of the sample is in a pop-up of its entries.
+    let mut shown = String::new();
+    for key in super::credits_detail::every_key(&sample, crate::screens::data::Platform::Web) {
+        let n = super::credits_detail::level(&sample, &key, crate::screens::data::Platform::Web)
+            .unwrap();
+        shown.push_str(&format!("{:?}", n.blocks));
+    }
+    for s in &sample.songs {
+        for p in &s.parts {
+            assert!(shown.contains(&p.url), "{}: {}", s.title, p.url);
+        }
+    }
+}
+
+/// "Special thanks" after "Built with" and before the closing entries in
+/// each build's roll, as `credits/thanks.toml` writes it: Zoe and her
+/// chat, one entry whose page is in its pop-up alone, and the reason
+/// under it (round CR1d; one entry since 2026-12-13).
+#[test]
+fn special_thanks_follows_built_with_in_every_build() {
+    for (build, c) in builds() {
+        let lines: Vec<String> = super::texts(&c.roll).into_iter().map(|(_, t)| t).collect();
+        let at = |t: &str| {
+            lines
+                .iter()
+                .position(|l| l == t)
+                .unwrap_or_else(|| panic!("{build}: no {t:?} in {lines:?}"))
+        };
+        let thanks = at("Special thanks");
+        assert!(at("Built with") < thanks, "{build}");
+        assert_eq!(
+            lines[thanks + 1..thanks + 3],
+            ["Zoe and Zoe's chat", "for always testing it during livestreams"],
+            "{build}"
+        );
+        assert!(thanks + 3 <= at("Source code"), "{build}");
+        assert!(!lines.iter().any(|l| l.contains("twitch.tv")), "{build}");
+        // One entry, Zoe and her chat: the page and the reason.
+        let keys: Vec<String> = super::entries(&c.roll)
+            .iter()
+            .map(|e| e.key())
+            .filter(|k| k.starts_with("thanks:"))
+            .collect();
+        assert_eq!(keys, ["thanks:0"], "{build}");
+        let credits = Credits::without_details(c.roll.clone(), credits::Details::Absent);
+        let n = super::credits_detail::level(
+            &credits,
+            "thanks:0",
+            crate::screens::data::Platform::Web,
+        )
+        .unwrap();
+        assert_eq!(n.title, "Zoe and Zoe's chat");
+        let shown = format!("{:?}", n.blocks);
+        assert!(shown.contains("https://www.twitch.tv/zoe_apple"), "{shown}");
+        assert!(shown.contains("for always testing it during livestreams"));
+        // Every reason the build carries is worded.
+        for g in &c.roll.thanks {
+            assert!(
+                g.reason.is_empty() || super::thanks_reason(&g.reason).is_some(),
+                "{build}: {}",
+                g.reason
+            );
+        }
+    }
+}
+
+/// A thanked name with a key is written as each language writes it: Zoe
+/// in English, ゾイ in Japanese, on the roll and as its pop-up's title;
+/// a build without the key's message shows the name as written.
+#[test]
+fn a_thanked_name_is_written_as_the_language_writes_it() {
+    let (_, c) = builds().into_iter().next().unwrap();
+    let zoe = &c.roll.thanks[0].names[0];
+    assert_eq!((zoe.name.as_str(), zoe.key.as_str()), ("Zoe", "zoe"));
+    assert_eq!(super::thanks_name(zoe), "Zoe and Zoe's chat");
+    let ja = ddi_l10n::find("ja").unwrap();
+    ddi_l10n::in_language(ja, || {
+        assert_eq!(super::thanks_name(zoe), "ゾイとチャットのみなさん");
+        let lines: Vec<String> = super::texts(&c.roll).into_iter().map(|(_, t)| t).collect();
+        assert!(lines.iter().any(|l| l == "ゾイとチャットのみなさん"), "{lines:?}");
+        assert!(!lines.iter().any(|l| l.contains("Zoe")), "{lines:?}");
+    });
+    let mut unknown = zoe.clone();
+    unknown.key = "nobody-here".into();
+    assert_eq!(super::thanks_name(&unknown), "Zoe and Zoe's chat");
+    unknown.chat = false;
+    assert_eq!(super::thanks_name(&unknown), "Zoe");
+}
+
+/// The keys go through Special thanks in order: the marks, the name
+/// with a page, then the game's entry; its pop-up has the page's link.
+#[test]
+fn the_keys_reach_a_thanked_name_and_its_page() {
+    let (mut h, state, _, _) = stopped();
+    focus(&mut h, &state, "mark:0");
+    h.key("ArrowDown", "ArrowDown");
+    assert_eq!(view(&state).focus, entry(&state, "thanks:0") as i32);
+    h.key("ArrowDown", "ArrowDown");
+    assert_eq!(view(&state).focus, entry(&state, "game") as i32);
+    h.key("ArrowUp", "ArrowUp");
+    h.key("Enter", "Enter");
+    h.run(0.3);
+    let v = view(&state);
+    assert_eq!(v.levels, ["A streamer and A streamer's chat"]);
+    assert_eq!(v.links, ["https://example.org/streamer"]);
+    let texts = h.texts();
+    // A name with no page is a plain line under it.
+    assert!(texts.iter().any(|t| t == "A tester"), "{texts:?}");
+}
+
+/// The run of text named `Line<n>` whose words are `text`, and its box.
+fn line_box(h: &Harness, text: &str) -> Option<([f32; 4], ddi_actor::text::TextStyle)> {
+    (0..2000).find_map(|i| {
+        let name = format!("Line{i}");
+        let a = h.ui.actor(&name)?;
+        match &a.kind {
+            ddi_actor::Kind::Text(t) if t.text() == text => {
+                Some((h.ui.bounds(&name)?, t.style().clone()))
+            }
+            _ => None,
+        }
+    })
+}
+
+/// The thank-you line in the look's display face, larger than a heading and
+/// well under the title, and the roll's stop centered on it: rolled to
+/// the end at both sizes, and by hand under reduced motion.
+#[test]
+fn the_thank_you_line_is_larger_and_centered_at_the_end() {
+    for size in [[1280.0, 720.0], [390.0, 844.0]] {
+        for reduced in [false, true] {
+            let env = env();
+            env.reduced_motion.set(reduced);
+            let state = env.state.clone();
+            let design = if size[0] < size[1] {
+                crate::screens::COMPACT
+            } else {
+                crate::screens::DESIGN
+            };
+            let mut h = Harness::new(design, size, 1.0, crate::TextMode::Own);
+            h.push(CreditsRoll::with(
+                env,
+                compiled(),
+                Ok(credits::sample()),
+                Rc::new(|_, _| {}),
+            ));
+            h.run(0.05);
+            if reduced {
+                h.key("ArrowDown", "ArrowDown");
+                h.key("End", "End");
+                h.run(0.5);
+            } else {
+                let end = view(&state).end;
+                h.run(end / 40.0 + 5.0);
+            }
+            let v = view(&state);
+            assert_eq!(v.scroll, v.end, "{size:?} {reduced}");
+            let (b, style) = line_box(&h, "Thank you for playing!")
+                .unwrap_or_else(|| panic!("{size:?} {reduced}: {:?}", h.texts()));
+            // The look's display face (the theme's is Dosis, its tests
+            // say so), at the theme's weight.
+            assert_eq!(style.weight, 800);
+            assert!(style.size() > 22.0 && style.size() < 40.0, "{}", style.size());
+            let height = h.ui.bounds("Ground").expect("the ground")[3] - 4.0;
+            let middle = (b[1] + b[3]) / 2.0;
+            assert!(
+                (middle - height / 2.0).abs() < 2.0,
+                "{size:?} {reduced}: {b:?} in {height}"
+            );
+        }
+    }
 }
 
 #[test]
@@ -731,8 +927,11 @@ fn every_builds_roll_has_every_tier_and_no_empty_heading() {
         assert!(!r.readings.is_empty(), "{build}: readings");
         assert!(!r.groups.is_empty(), "{build}: built with");
         assert!(!r.marks.is_empty(), "{build}: marks");
+        assert!(!r.thanks.is_empty(), "{build}: special thanks");
         let entries = super::entries(r);
-        for kind in ["person:", "song:", "skin:", "reading:", "group:", "mark:"] {
+        for kind in [
+            "person:", "song:", "skin:", "reading:", "group:", "mark:", "thanks:",
+        ] {
             assert!(
                 entries.iter().any(|e| e.key().starts_with(kind)),
                 "{build}: {kind}"

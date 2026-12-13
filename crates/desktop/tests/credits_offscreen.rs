@@ -75,15 +75,17 @@ fn the_credits_roll_draws_with_the_header_a_scrollbar_and_a_pop_up() {
     let v = view(&env);
     assert_eq!(v.state, "still");
     assert!(v.bars);
-    // Longer than the screen: the scrollbar shows beside the band, its
-    // thumb at the top and shorter than its track.
-    let band = ui.bounds("Band").expect("Band");
+    // Longer than the screen: the scrollbar shows, its thumb at the top
+    // and shorter than its track. No band under the column (round CR1d:
+    // `Credits.Band` 0 draws none).
+    assert!(ui.bounds("Band").is_none(), "a band drawn");
     let bar = ui.bounds("Roll.Bar").expect("Roll.Bar");
     let thumb = ui.bounds("Thumb").expect("Thumb");
-    // At the screen's right edge (round CR1b), never beside the column.
+    // At the screen's right edge (round CR1b), never beside the column
+    // (720 wide in the middle of 1280).
     assert!(
-        bar[0] >= band[2] - 40.0 && bar[2] <= 1280.0 && bar[2] >= 1264.0,
-        "bar {bar:?} band {band:?}"
+        bar[0] >= 1000.0 && bar[2] <= 1280.0 && bar[2] >= 1264.0,
+        "bar {bar:?}"
     );
     assert!(
         thumb[1] - bar[1] < 1.0,

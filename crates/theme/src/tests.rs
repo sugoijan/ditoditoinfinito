@@ -49,6 +49,19 @@ fn the_shipped_tunables_parse() {
         "Iosevka Custom, Iosevka Term, monospace"
     );
     assert!(t.font().unwrap().starts_with("Iosevka Term"));
+    // The display face (the credits' closing line, round CR1d): Dosis
+    // first, the language's faces after it, so Japanese draws in its own
+    // bold face at the same size.
+    assert_eq!(
+        &*t.font_for("Display").unwrap(),
+        "Dosis, Iosevka Term, system-ui, sans-serif"
+    );
+    let ja = ddi_l10n::find("ja").unwrap();
+    let stack = ddi_l10n::in_language(ja, || t.font_for("Display").unwrap());
+    assert!(
+        stack.starts_with("Dosis, Noto Sans CJK JP,"),
+        "{stack}"
+    );
     assert_eq!(
         parse_color("#0a090db8"),
         Some([10.0 / 255.0, 9.0 / 255.0, 13.0 / 255.0, 184.0 / 255.0])

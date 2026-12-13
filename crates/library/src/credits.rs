@@ -232,7 +232,8 @@ pub struct ComponentCredit {
 }
 
 /// What the roll shows, in its order (`docs/plans/credits.md`, 5.2): its
-/// lines are the generator's, every name and licence data; the screen
+/// lines are the generator's, every name data (no licence's name since
+/// round CR1d: those are in the pop-ups); the screen
 /// adds only its headings and labels, which are messages.
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct Roll {
@@ -266,6 +267,11 @@ pub struct Roll {
     /// [`Credits::code`](crate::credits) (an index).
     #[serde(default)]
     pub marks: Vec<MarkLine>,
+    /// "Special thanks" (`credits/thanks.toml`, round CR1d): its groups,
+    /// each a few names and the reason they are thanked, in the file's
+    /// order.
+    #[serde(default)]
+    pub thanks: Vec<ThanksGroup>,
     /// The game's own licence: its holders.
     #[serde(default)]
     pub game_holders: Vec<String>,
@@ -328,13 +334,10 @@ pub struct WorkCredit {
 pub struct SongLine {
     /// The song (an index into `songs`).
     pub song: usize,
-    /// Its title, as the roll shows it (data).
+    /// Its title, as the roll shows it (data). No licence's name: those
+    /// are in its pop-up (round CR1d).
     #[serde(default)]
     pub title: String,
-    /// Its parts' licences by name, each once, in their order.
-    pub licenses: Vec<String>,
-    /// Whether its record lists a change: "adapted".
-    pub adapted: bool,
     /// Each part's people: its holders, and for the charts the authors
     /// the simfile's `#CREDIT` tags name, spellings joined.
     pub parts: Vec<RollPart>,
@@ -347,7 +350,8 @@ pub struct RollPart {
     pub people: Vec<String>,
 }
 
-/// A noteskin's or a reading's line: its name, its people, its licences.
+/// A noteskin's or a reading's line: its name and its people (its
+/// licences are in its pop-up, round CR1d).
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct WorkLine {
     /// The noteskin's (an index into `noteskins`), or the announcer's (an
@@ -358,8 +362,6 @@ pub struct WorkLine {
     pub trained: usize,
     pub name: String,
     pub people: Vec<String>,
-    pub licenses: Vec<String>,
-    pub adapted: bool,
 }
 
 /// A line of "Built with": a group and the names it shows.
@@ -402,6 +404,37 @@ pub struct ModelCredit {
     /// Its page, as the records give it.
     #[serde(default)]
     pub link: String,
+}
+
+/// A group of "Special thanks": its names, and one reason under them
+/// all (a group of one: the reason is that name's alone).
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub struct ThanksGroup {
+    pub names: Vec<ThanksName>,
+    /// Why, as a key the screen words as a message (`livestreams`);
+    /// empty: none.
+    #[serde(default)]
+    pub reason: String,
+}
+
+/// A name of "Special thanks" (data, as the maintainer writes it).
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub struct ThanksName {
+    pub name: String,
+    /// Their page, only where the maintainer gives one: shown in its
+    /// pop-up, never on the roll.
+    #[serde(default)]
+    pub link: String,
+    /// The person named together with their chat, one line ("Zoe and
+    /// Zoe's chat"): the screen words it as a message taking the name.
+    #[serde(default)]
+    pub chat: bool,
+    /// A key where languages write the name their own way (Japanese:
+    /// ゾイ for Zoe): the screen shows the message
+    /// `pages-credits-thanks-name-<key>` in the name's place. Empty: the
+    /// name as written, in every language.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub key: String,
 }
 
 /// A mark's trademark line, and its entry.

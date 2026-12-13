@@ -628,13 +628,13 @@ pub const CREDITS: &str = r#"{
         {"kind": "announcer", "name": "ガキンさん", "parts": [{"part": "all", "spdx": "CC0-1.0", "holders": ["すごいジャン"], "url": "https://creativecommons.org/publicdomain/zero/1.0/"}], "notice": ""}
       ]
     }],
-    "songs": [{"song": 0, "title": "Beatucada", "licenses": ["CC BY 4.0"], "adapted": true, "parts": [
+    "songs": [{"song": 0, "title": "Beatucada", "parts": [
       {"part": "music", "people": ["Kurio Prokos"]},
       {"part": "charts", "people": ["Someone With A Rather Long Name", "Another", "Daniel Rotwind"]}
     ]}],
     "collections": ["OutFox Serenity"],
-    "noteskins": [{"index": 0, "trained": 0, "name": "Delta", "people": ["StepMania contributors"], "licenses": ["MIT"], "adapted": false}],
-    "readings": [{"index": 0, "trained": 0, "name": "A reading (a corpus)", "people": ["A broadcaster"], "licenses": ["CC BY 3.0"], "adapted": false}],
+    "noteskins": [{"index": 0, "trained": 0, "name": "Delta", "people": ["StepMania contributors"]}],
+    "readings": [{"index": 0, "trained": 0, "name": "A reading (a corpus)", "people": ["A broadcaster"]}],
     "groups": [
       {"group": "fonts", "names": ["Iosevka Term", "Dosis"], "count": 2, "items": []},
       {"group": "video", "names": ["FFmpeg", "libavcodec"], "count": 2, "items": []},
@@ -655,6 +655,7 @@ pub const CREDITS: &str = r#"{
     ],
     "models": [{"name": "Kokoro-82M", "made": ["ガキンさん"], "link": "https://example.org/kokoro"}],
     "marks": [{"line": "BRAND is a trademark of A company.", "code": 2}],
+    "thanks": [{"names": [{"name": "A streamer", "link": "https://example.org/streamer", "chat": true}, {"name": "A tester"}], "reason": "livestreams"}],
     "game_holders": ["すごいジャン"],
     "game_notice": "MIT License\n\nCopyright (c) すごいジャン\n\nPermission is hereby granted…"
   },

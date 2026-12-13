@@ -12,6 +12,12 @@ text = "Iosevka Term, system-ui, sans-serif"
 # face; Iosevka Term behind it for the few signs it lacks, such as −).
 numbers = "Iosevka Custom, Iosevka Term, monospace"
 numbers_weight = 800
+# The display face: the credits' closing line ("Thank you for playing!",
+# round CR1d), in the logo's Dosis (a cut at weight 800 in
+# `assets/fonts/`; the web fetches it only when the credits open), the
+# text face behind it for the signs it lacks and the language's own faces
+# after its first family (`ddi_l10n::font_stack`).
+display = "Dosis, Iosevka Term, system-ui, sans-serif"
 
 [colors]
 "Ground" = "#0a090d"
@@ -322,11 +328,13 @@ numbers_weight = 800
 # maintainer's choice of 2026-12-12): how fast it rolls (virtual pixels a
 # second), how long it waits after the last input before its bars go and
 # it rolls again (seconds), how long it eases in from rest (seconds), and
-# how opaque the band of ground under its column is over the rain.
+# how opaque the band of ground under its column is over the rain (0:
+# no band at all, the lines straight over the rain; round CR1d, the
+# maintainer's word of 2026-12-13 that it "could maybe go").
 "Credits.Speed" = 40
 "Credits.Idle" = 3.0
 "Credits.Ramp" = 0.5
-"Credits.Band" = 0.6
+"Credits.Band" = 0
 # Round CR1b: how long the roll brakes to its stop on the thank-you line
 # from full speed (seconds), and its mark's room round the words (virtual
 # pixels across and down) and its corners.
@@ -334,6 +342,10 @@ numbers_weight = 800
 "Credits.MarkPadX" = 10
 "Credits.MarkPadY" = 3
 "Credits.MarkRadius" = 6
+# Round CR1d: the thank-you line's size (virtual pixels: larger than a
+# section heading's 22, well under the title) and weight (the logo's).
+"Credits.ThanksSize" = 30
+"Credits.ThanksWeight" = 800
 # How far the mouse moves (virtual pixels) within how long (seconds)
 # before it counts as a person's doing (`Cx::activity`, round CR1b): the
 # credits' roll stops for it, never for a mouse nudged or resting.

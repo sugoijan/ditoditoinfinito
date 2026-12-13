@@ -16,7 +16,8 @@
 //! step with these records by hand (`reuse lint` checks its side).
 //!
 //! Since round CR1 (2026-12-12) it also reads `credits/people.toml` and
-//! `credits/tools.toml` and writes the roll's lines into the JSON
+//! `credits/tools.toml` (and since round CR1d `credits/thanks.toml`) and
+//! writes the roll's lines into the JSON
 //! ([`roll`]), and credits Rust's standard library from the installed
 //! toolchain's own notices.
 
@@ -80,6 +81,9 @@ struct CreditsJson {
     people: roll::People,
     #[serde(skip)]
     tools: roll::Tools,
+    /// "Special thanks" (`credits/thanks.toml`), the same in every build.
+    #[serde(skip)]
+    thanks: Vec<ddi_library::credits::ThanksGroup>,
     /// `LICENSES/MIT.txt`.
     #[serde(skip)]
     mit: String,
@@ -716,18 +720,40 @@ fn collect(root: &Path) -> Result<CreditsJson> {
             modified: String,
             #[serde(default)]
             holders: String,
+            /// The notice its upstream ships beside it, relative to
+            /// `assets/fonts/`, where there is one (Dosis's,
+            /// `Dosis-OFL.txt`): carried as it is, so a family cut from
+            /// the same file shows one notice. Else its copyright record
+            /// and the licence's text.
+            #[serde(default)]
+            notice: String,
         }
         let fp: FontProv = toml::from_str(&fs::read_to_string(&font_prov)?)
             .context("parsing assets/fonts/PROVENANCE.toml")?;
         for f in fp.file {
             let file = root.join("assets/fonts").join(&f.path);
             let copyright = font_copyright(&file)?;
-            let text = license_text(root, &f.license)
-                .with_context(|| format!("assets/fonts/{}", f.path))?;
+            let notice = if f.notice.is_empty() {
+                let text = license_text(root, &f.license)
+                    .with_context(|| format!("assets/fonts/{}", f.path))?;
+                format!("{copyright}\n\n{text}")
+            } else {
+                let n = fs::read_to_string(root.join("assets/fonts").join(&f.notice))
+                    .with_context(|| format!("assets/fonts/{}: reading {}", f.path, f.notice))?;
+                // The file's own copyright line is the notice's first.
+                if !n.starts_with(&copyright) {
+                    bail!(
+                        "assets/fonts/{}: {} does not start with its copyright, {copyright:?}",
+                        f.path,
+                        f.notice
+                    );
+                }
+                n.trim_end().to_string()
+            };
             fonts.push(FontCredit {
                 family: font_family(&file)?,
                 license_url: license_url(&f.license),
-                notice: format!("{copyright}\n\n{text}"),
+                notice,
                 file: f.path,
                 spdx: f.license,
                 holders: f.holders,
@@ -758,6 +784,7 @@ fn collect(root: &Path) -> Result<CreditsJson> {
         all_skins,
         people: roll::read_people(root)?,
         tools: roll::read_tools(root)?,
+        thanks: roll::read_thanks(root)?,
         mit: fs::read_to_string(root.join("LICENSES/MIT.txt"))?,
         site_url: {
             let meta: SiteMetadata =
@@ -1170,7 +1197,8 @@ impl CreditsJson {
             DESKTOP_VIDEO_NOTICES
         }
         .into();
-        let roll = roll::roll(&self.sources(platform), &self.people, &self.tools)?;
+        let mut roll = roll::roll(&self.sources(platform), &self.people, &self.tools)?;
+        roll.thanks = self.thanks.clone();
         // Each chart's people, as the roll joins their spellings.
         for song in &mut self.songs {
             for c in &mut song.charts {

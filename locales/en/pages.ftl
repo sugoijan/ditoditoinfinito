@@ -505,12 +505,6 @@ pages-credits-roll-assistants = Coding assistants
 # The desktop app's importer of songs from web pages.
 pages-credits-roll-importer = Song importer
 
-# Under a song or a skin: the names of its parts' licenses, and that
-# it was changed for the game.
-# Variables:
-#   $licenses (String) - the licenses' names, separated by " · " (untranslated)
-pages-credits-roll-licenses-adapted = { $licenses } · adapted
-
 # After the songs: where they all come from.
 # Variables:
 #   $collection (String) - the collection's name, "OutFox Serenity" (untranslated)
@@ -526,6 +520,29 @@ pages-credits-roll-libraries-count = Rust and its { $count } libraries
 #   $names (String) - the names shown, separated by " · " (untranslated)
 #   $count (Number) - how many are not named
 pages-credits-roll-more = { $names } and { $count } more
+
+# The heading over the people the maker thanks especially, near the end
+# of the credits' roll, after the fonts, code and tools.
+pages-credits-roll-special-thanks = Special thanks
+
+# A person's name under Special thanks, for the languages that write it
+# their own way. English keeps the name as she writes it. Not a word to
+# translate: write the name as people who speak the language write hers,
+# or keep "Zoe".
+pages-credits-thanks-name-zoe = Zoe
+
+# A name under Special thanks: someone who livestreams, thanked together
+# with the people who watch their livestreams and talk in their chat, as
+# one line ("Zoe and Zoe's chat"). Also the title of that entry's pop-up.
+# Variables:
+#   $name (String) - the streamer's name (untranslated)
+pages-credits-thanks-chat = { $name } and { $name }'s chat
+
+# Under Special thanks, a quiet line under the names it is about (and in
+# a name's pop-up): why they are thanked. They kept trying the game while
+# it was being made, during their livestreams. Not a sentence: it
+# follows the names as "Zoe and Zoe's chat: for always testing it…".
+pages-credits-thanks-livestreams = for always testing it during livestreams
 
 # The game's own entry near the end of the credits' roll, which opens
 # the game's source, its copyright notice and its license (MIT): the

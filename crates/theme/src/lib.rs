@@ -117,6 +117,9 @@ pub struct Infinito {
     text_stack: RefCell<(&'static str, Arc<str>)>,
     numbers_font: Arc<str>,
     numbers_weight: u16,
+    /// The display face's stack (the credits' closing line), with the
+    /// language's faces, and the language it is for (round CR1d).
+    display_stack: RefCell<(&'static str, Arc<str>)>,
     colors: BTreeMap<String, Rgba>,
     metrics: BTreeMap<String, f32>,
     /// Every color and metric asked for, for the test that the file
@@ -142,6 +145,7 @@ impl Infinito {
             text_stack: RefCell::new(("", tables::TEXT_FONT.into())),
             numbers_font: tables::NUMBERS_FONT.into(),
             numbers_weight: tables::NUMBERS_WEIGHT,
+            display_stack: RefCell::new(("", tables::DISPLAY_FONT.into())),
             colors: tables::COLORS
                 .iter()
                 .map(|(k, c)| (k.to_string(), *c))
@@ -204,6 +208,18 @@ impl Infinito {
         let mut stack = self.text_stack.borrow_mut();
         if stack.0 != tag {
             *stack = (tag, ddi_l10n::font_stack(&self.text_font).into());
+        }
+        stack.1.clone()
+    }
+
+    /// The display face's stack with the language's faces after its
+    /// first family ([`ddi_l10n::font_stack`]): Japanese in its own bold
+    /// face at the same size.
+    fn display_font(&self) -> Arc<str> {
+        let tag = ddi_l10n::current().tag;
+        let mut stack = self.display_stack.borrow_mut();
+        if stack.0 != tag {
+            *stack = (tag, ddi_l10n::font_stack(tables::DISPLAY_FONT).into());
         }
         stack.1.clone()
     }
@@ -1616,6 +1632,7 @@ impl Look for Infinito {
     fn font_for(&self, role: &str) -> Option<Arc<str>> {
         match role {
             "Numbers" => Some(self.numbers_font.clone()),
+            "Display" => Some(self.display_font()),
             _ => Some(self.text_font()),
         }
     }

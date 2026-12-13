@@ -910,21 +910,18 @@ At 1280×720, the bars hidden (a sketch, not the look):
                                  WITH THE WORK OF
 
                                     Beatucada                           ›
-                              CC BY-SA 4.0 · CC BY 4.0
                      Music  Kurio Prokos
                     Charts  Timo Kitsune · Daniel Rotwind · Chriszo ·
                             Marukomuru · DJGRS
                   Graphics  Jose Varela
 
                                   Into My Dream                         ›
-                                CC BY 4.0 · adapted
                      Music  Lagoona (Andreas Viklund)
                     Charts  Daniel Rotwind · -YOSEFU- · 48productions ·
                             K.TURN · Chriszo · Marukomuru
                   Graphics  Kevin Turner · Step Revolution
 
                           Some Things Must (OutFox Edit)                ›
-                               CC BY 4.0 · CC BY 3.0
                      Music  Sevish
                     Charts  Daniel Rotwind · Sevish · -YOSEFU- ·
                             Sudospective · Marukomuru · Chriszo ·
@@ -932,7 +929,6 @@ At 1280×720, the bars hidden (a sketch, not the look):
                   Graphics  Jack5
 
                                    Sweeteners                           ›
-                               CC BY 3.0 · CC BY 4.0
                      Music  Jack5
                     Charts  Jack5 · Daniel Rotwind · Marukomuru
                   Graphics  Lirodon
@@ -971,12 +967,21 @@ At 1280×720, the bars hidden (a sketch, not the look):
         TWITCH, the TWITCH Logo, the Glitch Logo, and/or TWITCHTV are   ›
         trademarks of Twitch Interactive, Inc. or its affiliates.
 
-                             Dito Dito Infinito · MIT                   ›
-                             Privacy  ·  Terms of use                   ›
+                                 SPECIAL THANKS
+                               Zoe and Zoe's chat                       ›
+                    for always testing it during livestreams
+
+                                   Source code                          ›
+                                     Privacy                            ›
+                                  Terms of use                          ›
 
 
-                              Thank you for playing!
+                             Thank you for playing!
 ```
+
+(Updated for round CR1d, 2026-12-13, section 11: no licence's name on
+the roll, "Special thanks", the game's entry "Source code" since round
+CR1b, and the thank-you line in the logo's Dosis, larger.)
 
 On a phone held upright the same lines in one column, each label
 above its names rather than beside them.
@@ -992,12 +997,16 @@ Notes on the sketch:
   its simfile's `#CREDIT` tags name (DJGRS, Kaede and Ario among
   them), in the records' order. "OutFox Serenity contributors", a
   holder of every song's charts, is the closing line of the songs.
-- **Licences in the roll** (proposal): the quiet line under a song
-  names its parts' licences, and "adapted" where its record lists a
-  change (Into My Dream's banner). A noteskin's line and the readings'
-  name their licences and "adapted" the same way at their end, left out
-  of the sketch for width (Delta: CC BY 3.0 · adapted; the readings:
-  CC BY 3.0). 5.8 says why.
+- **Licences in the roll**: none since round CR1d (the maintainer's
+  word of 2026-12-13, "including the license names on the credits might
+  be a bit too much"). Until then the quiet line under a song named its
+  parts' licences and "adapted", and a noteskin's and the readings'
+  lines the same at their end. Every licence, change and notice is in
+  the entry's pop-up, one press away (section 11 says why that is
+  enough).
+- **Special thanks** (round CR1d): `credits/thanks.toml`, the
+  maintainer's words alone; a name opens a pop-up only where it has a
+  page.
 - **The shell's own build**: the Video line is the shell's (desktop:
   FFmpeg · zlib); the Libraries count is the shell's (170 in the web's
   file of 2026-12-08, 172 in section 1's of 2026-12-07, 367 on
@@ -1045,7 +1054,8 @@ and it is not lengthened.
 
 **"Thank you for playing!" and after it** (his decision, 2026-12-12):
 the last line, half a screen below the game's own lines, in the size of
-a song's title. The roll stops when it stands at the screen's middle;
+a song's title (since round CR1d in the logo's Dosis ExtraBold, 30 px,
+section 11). The roll stops when it stands at the screen's middle;
 the bars and the scrollbar come in and stay; nothing hides again and
 nothing loops. Back leaves.
 
@@ -1418,11 +1428,12 @@ which is 5.6 now. Row by row:
   of a song part, a noteskin and the readings is named in the roll
   itself, in full; so are the two flags' authors (the Emoji line) and
   the hand's chart reference (Timo Kitsune, under Beatucada). The
-  licence's name is in the roll beside the work, with "adapted" where
-  the record lists a change (CC BY 3.0 §4(b)'s credit for an
-  adaptation; CC BY 4.0 §3(a)(1)(B)). The licence's link, the work's
-  source and its changes are two or three presses away in its pop-up,
-  each on a level of its own.
+  licence's name, its link, the work's source and its changes
+  (CC BY 3.0 §4(b)'s credit for an adaptation; CC BY 4.0
+  §3(a)(1)(B)) are one to three presses away in its pop-up, each on a
+  level of its own; since round CR1d no longer also in the roll
+  (section 11: CC BY lets the credit be given in any reasonable manner,
+  a linked resource included).
 - **MIT, BSD, ISC, Unicode, StepMania's licence, Apache-2.0** (notices,
   NOTICE files): in the pop-ups, each notice alone on its level where
   the folds held them all on one page; on desktop
@@ -1440,17 +1451,15 @@ which is 5.6 now. Row by row:
 
 **Does a roll weaken anything?** No licence asks that a person reads a
 notice, only that it comes with the game and can be found. Each is at
-most three presses from a line the roll shows (5.5's table), and the
-licence of every song, noteskin and voice's reading is named in the
-roll itself. Where a roll could weaken that, and the answer:
+most three presses from a line the roll shows (5.5's table). Where a roll could weaken that, and the answer:
 
 1. **Moving text cannot be read.** Any input stops it, the bars and the
    scrollbar come back, every line is reached by hand, and under reduced
    motion it never moves.
 2. **A person may never open an entry.** They still see every creator
-   and each work's licence by name in the roll itself, which today's
-   page showed only between notices. For attribution that is more than
-   today, and it is why 5.2 puts the licences' names in the roll.
+   by name in the roll itself, which the page before showed only
+   between notices; each work's licence is one press away in its
+   pop-up (the roll named them too until round CR1d, section 11).
 3. **The end is behind time.** End, the scrollbar or a flick reach it;
    Privacy and Terms are also in Settings and the multiplayer home.
 
@@ -1884,3 +1893,140 @@ Lengths now, with a screen's height between the title and the first
 entry: in headless Chrome 2,277 px at 1280×720 (57 s at 40 px/s) and
 3,260 px at 390×844 (82 s).
 
+
+## 11. Round CR1d: the maintainer's second look (2026-12-13)
+
+After rebasing and pushing round CR1b, the maintainer wrote on
+2026-12-13, in these words:
+
+> Rebased and pushed. Now, there are still some details I want to tweak,
+> even though it's really good already. I think including the license
+> names on the credits might be a bit too much. Also the background band
+> behind the credits could maybe go or be made more translucid. Oh, I
+> also want to add some sort of special thanks section, for now I want an
+> entry for Zoe (https://www.twitch.tv/zoe_apple) and "Zoe's chat" for
+> "always testing it during livestreams". And finally I want to make the
+> "Thank you for playing!" text a little bit more special but still keep
+> it simple, I'm not sure what would work best but I think using same
+> font as the logo (Dosis?) and making it a little bit larger might work.
+
+What changed:
+
+1. **No licence's name on the roll.** A song's quiet line of its parts'
+   licences ("CC BY-SA 4.0 · CC BY 4.0", "· adapted"), and the licences
+   at the end of a noteskin's and the readings' lines, are gone; the
+   roll's JSON no longer carries them (`SongLine` and `WorkLine` lost
+   `licenses` and `adapted`, which nothing read any more, and the
+   generator's `license_names` went with them). Every licence, its
+   link, the changes and the notices stay in the entry's pop-up, one
+   press away, as before: CC BY's credit may be given in any reasonable
+   manner, a linked resource included, and the test that nothing the
+   page before showed is lost still passes. A new test holds that no
+   line of the roll names an SPDX identifier, a licence or "adapted"
+   (`no_roll_line_names_a_licence`), while the pop-ups still show them.
+   No line of another kind (the groups, the fonts) named a licence.
+2. **No band behind the roll.** `Credits.Band` is 0, which draws no
+   quad at all (the band is made only above 0). See "The band, compared"
+   below for the pictures that decided it. The phone's shade behind
+   Back and the title (round CR1b) stays: with the lines straight over
+   the rain it is what keeps them from showing through the header's row,
+   and in the pictures it does not read as a band.
+3. **Special thanks**, after "Built with" and before Source code,
+   Privacy and Terms of use: "Zoe", "Zoe's chat", and under them one
+   quiet line, "for always testing it during livestreams". The data is
+   `credits/thanks.toml`, written by hand (its header documents it): a
+   `[[group]]` of `[[group.name]]`s with one `reason` under the group,
+   so a reason belongs to one name (a group of one) or to several; a
+   name's `link` (https alone) and `chat` (the name's chat, worded by
+   the message `pages-credits-thanks-chat`, so that Japanese says it its
+   way). The generator refuses an unknown key, an unknown reason, a
+   group of nobody and a link that is not https; a reason is a key
+   (`livestreams`) worded by `pages-credits-thanks-<key>`, so the
+   reason is ours to translate and names stay data. Only a name with a
+   link is an entry (`Entry::Thanks`): Zoe's pop-up has the reason and
+   her page as a plain link, nothing fetched and no mark drawn; "Zoe's
+   chat" is a plain line, not focusable. In Japanese: スペシャルサンクス,
+   「{ $name }のチャットのみなさん」, 「いつも配信でテストしてくれて」
+   (drafts, unreviewed). Nothing else was added: no other name, link or
+   fact. Tests: the section and its entries in both compiled rolls, the
+   pop-up's link, the keys through it (the last mark, then Zoe, then
+   Source code), and `l10n_tests.rs`'s walk now walks to the roll's end.
+   The same day, having seen it, the maintainer made the two names one
+   entry: "I think "Zoe and Zoe's chat" could be a single entry, it
+   makes sense with the link too since it links to the channel where Zoe
+   and her chat can be found." A name's `chat` now words the person with
+   their chat as one line (`{ $name } and { $name }'s chat`; in Japanese
+   「{ $name }とチャットのみなさん」, a draft), the entry's and its
+   pop-up's title; the reason stays the quiet line under it.
+   Then: "I wonder if it would be better to use ゾイ instead of Zoe in
+   the Japanese version, that's how people typically use there (although
+   some say ゾエ)." A name may carry a `key`: the screen then shows the
+   message `pages-credits-thanks-name-<key>` in its place, English's the
+   name itself and Japanese's ゾイ (his word; a message so that the
+   language's faces are cut for it and the check holds every language
+   to it). A name without a key is data, the same in every language.
+4. **"Thank you for playing!" in the logo's face.** The line is still
+   the message `pages-credits-roll-thanks`, drawn in the theme's new
+   display face, `fonts.display` = Dosis, Iosevka Term, system-ui (the
+   look's `font_for("Display")`), the language's own faces after its
+   first family (`ddi_l10n::font_stack`): Japanese shows in Noto Sans
+   CJK JP Bold at the same size, the pseudo-languages through Dosis and
+   Iosevka Term. 30 px at weight 800 (`Credits.ThanksSize`,
+   `Credits.ThanksWeight`): above a heading's 22, well under the title;
+   plain ink (the theme's `Text`), no Vivid paint, no rings. The eased
+   stop still lands with the line's middle at the screen's middle: the
+   end now centers the whole thank-you block, however it wraps
+   (`the_thank_you_line_is_larger_and_centered_at_the_end`, at 1280×720
+   and 390×844, reduced motion or not; in headless Chrome the roll
+   stood at its end, scroll equal to end, in English and in Japanese,
+   left to itself and under reduced motion).
+
+   The face is `assets/fonts/Dosis-ExtraBold-latin.ttf`, a cut of the
+   title study's `tools/title-design/fonts/Dosis.ttf` (the variable
+   Dosis of google/fonts, its provenance in
+   `tools/title-design/PROVENANCE.toml`, sha256 b2238eef…0e82 checked),
+   made with fonttools 4.68.0 (`uv run --offline --no-project --with
+   fonttools==4.68.0`, `SOURCE_DATE_EPOCH=1765584000`; two runs gave
+   the same bytes):
+
+   ```
+   fonttools varLib.instancer tools/title-design/fonts/Dosis.ttf wght=800 --static --update-name-table -o Dosis-ExtraBold.ttf
+   pyftsubset Dosis-ExtraBold.ttf --unicodes="U+0020-007E,U+00A0-017F,U+2013-2014,U+2018-201D,U+2026,U+2039-203A" --layout-features="kern" --name-IDs="*" --output-file=Dosis-ExtraBold-latin.ttf
+   ```
+
+   43,164 bytes (22,456 gzipped at `-9`, 18,867 with Brotli at `-q 11`),
+   OS/2 weight 800; Dosis has no Reserved Font Name, so the cut keeps
+   its name. Its provenance is a `[[file]]` of `assets/fonts/PROVENANCE.toml`
+   from the title study's facts alone, `REUSE.toml` annotates it
+   (OFL-1.1, "2011 The Dosis Project Authors"), and the credits' fonts
+   pop-up shows the same notice as the title's credit (`Dosis-OFL.txt`,
+   the fonts' new optional `notice`). Desktop embeds it with the theme's
+   faces (`gpu.rs`'s `THEME_FACES`); the web copies it beside `fonts/`
+   and asks for it only as the credits page is made
+   (`web::text::load_display_face`, once a session): in headless Chrome
+   it was not fetched on the start menu and was fetched on `#/credits`.
+   The page's first bytes and the loader's list are untouched
+   (`xtask check-boot` holds: 12,423 of 12,552 bytes gzipped; the built
+   `index.html` names no Dosis).
+
+**The band, compared.** Pictures in headless Chrome, under reduced
+motion so that the rain stands at the same place in both builds, at the
+same roll positions (songs, Built with, Special thanks), at 1280×720
+and 390×844, with no band and with a band of 0.3:
+the rain's outlines are thin and dim, so even where one passes right
+under a line (at 1280×720 a glyph crosses the quiet label "Graphics"
+under Sweeteners; on the phone glyphs run under the songs' names) every
+line, the quiet ones included, reads as easily as over the bare ground.
+A band of 0.3 hides those glyphs inside the column and leaves the column
+a slightly darker strip, a difference one sees only side by side. No
+line was hard to read without it, so none ships, as the brief asked
+(the comparison's pictures are kept with the round's notes, not in the
+repository).
+
+**Lengths now** (headless Chrome, `end`: the roll's travel until the
+thank-you line stands at the screen's middle): 2,399 px at 1280×720
+(60 s at 40 px/s) and 3,338 px at 390×844 (83 s). Longer than round
+CR1b's 2,277 and 3,260 although the licences' lines went: the songs'
+four quiet lines were about 70 px, and Special thanks with its heading
+and gaps, and the taller thank-you line, add about 190. 29 entries (Zoe
+one more).

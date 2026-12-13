@@ -23,6 +23,11 @@ fn main() {
         "pub(crate) const NUMBERS_WEIGHT: u16 = {};",
         t.numbers_weight
     );
+    let _ = writeln!(
+        out,
+        "pub(crate) const DISPLAY_FONT: &str = {:?};",
+        t.display
+    );
     let _ = writeln!(out, "pub(crate) const COLORS: &[(&str, [f32; 4])] = &[");
     for (k, c) in &t.colors {
         let _ = writeln!(

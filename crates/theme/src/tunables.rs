@@ -19,6 +19,7 @@ struct Fonts {
     text: String,
     numbers: String,
     numbers_weight: u16,
+    display: String,
 }
 
 /// The tunables, checked.
@@ -27,6 +28,7 @@ pub struct Tunables {
     pub text: String,
     pub numbers: String,
     pub numbers_weight: u16,
+    pub display: String,
     pub colors: Vec<(String, [f32; 4])>,
     pub metrics: Vec<(String, f32)>,
 }
@@ -67,6 +69,7 @@ pub fn parse(source: &str) -> Result<Tunables, String> {
         text: f.fonts.text,
         numbers: f.fonts.numbers,
         numbers_weight: f.fonts.numbers_weight,
+        display: f.fonts.display,
         colors,
         metrics: f.metrics.into_iter().collect(),
     })

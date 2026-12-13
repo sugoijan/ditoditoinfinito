@@ -3,7 +3,8 @@
 //! and 2026-12-12; round CR1b, 2026-12-13): the generator's lines (a
 //! [`Roll`](ddi_library::credits::Roll) compiled into the game, each
 //! build its own, [`super::credits::compiled`]) over the start menu's
-//! rain on a soft band, rolling up by themselves from the screen's first
+//! rain (on no band since round CR1d, `Credits.Band` 0), rolling up by
+//! themselves from the screen's first
 //! frame, the header, the footer, the scrollbar and the pointer hidden
 //! while nobody does anything; input stops it and brings them back, and
 //! `Credits.Idle` seconds without any it rolls on and they go again.
@@ -39,7 +40,7 @@ use ddi_actor::{Actor, Kind};
 use ddi_engine::MenuInput as HintAction;
 use ddi_l10n::UiText;
 use ddi_l10n::msg::{common, pages as pm};
-use ddi_library::credits::Roll;
+use ddi_library::credits::{Roll, ThanksGroup, ThanksName};
 use serde::Serialize;
 
 use super::credits::{Credits, Details};
@@ -94,6 +95,9 @@ pub enum Entry {
     /// A line of "Built with" (`roll.groups`).
     Group(usize),
     Mark(usize),
+    /// A name of "Special thanks" with something to show (its page),
+    /// counted over every group's names ([`thanks_names`]).
+    Thanks(usize),
     /// The game's own licence.
     Game,
     Privacy,
@@ -110,6 +114,7 @@ impl Entry {
             Entry::Reading(i) => format!("reading:{i}"),
             Entry::Group(i) => format!("group:{i}"),
             Entry::Mark(i) => format!("mark:{i}"),
+            Entry::Thanks(i) => format!("thanks:{i}"),
             Entry::Game => "game".into(),
             Entry::Privacy => "privacy".into(),
             Entry::Terms => "terms".into(),
@@ -339,12 +344,14 @@ impl CreditsRoll {
             compact: self.compact,
             title_h,
             first_at: self.screen[1],
+            thanks: self.thanks_style().0,
         };
         lines(&mut b, &self.credits.roll);
         // The thank-you line half a screen below the last, which the roll
-        // stops on at the screen's middle.
+        // stops on at the screen's middle (all of it, where it wraps).
         b.gap(self.screen[1] / 2.0);
-        b.push(Style::Thanks, pm::credits_roll_thanks().into(), None);
+        let thanks_from = b.lines.len();
+        b.wrapped(Style::Thanks, &String::from(pm::credits_roll_thanks()), None);
         self.lines = b.lines;
         self.entries = b.entries;
         self.spans = (0..self.entries.len())
@@ -367,7 +374,11 @@ impl CreditsRoll {
                 m
             })
             .collect();
-        let last = self.lines.last().map_or(0.0, |l| l.y + l.h / 2.0);
+        let thanks = &self.lines[thanks_from.min(self.lines.len())..];
+        let last = match (thanks.first(), thanks.last()) {
+            (Some(a), Some(z)) => (a.y + z.y + z.h) / 2.0,
+            _ => self.lines.last().map_or(0.0, |l| l.y + l.h / 2.0),
+        };
         self.end = (last - self.screen[1] / 2.0).max(0.0);
         self.scroll = self.scroll.clamp(0.0, self.end);
         if self.focus.is_some_and(|f| f >= self.entries.len()) {
@@ -375,12 +386,22 @@ impl CreditsRoll {
         }
     }
 
-    /// The text size, weight and color a line's style draws in.
+    /// The thank-you line's size and weight: larger than a heading, well
+    /// under the title, the logo's weight (round CR1d).
+    fn thanks_style(&self) -> (f32, u16) {
+        (
+            self.env.metric("Credits.ThanksSize", 30.0),
+            self.env.metric("Credits.ThanksWeight", 800.0) as u16,
+        )
+    }
+
+    /// The text size, weight and color a line's style draws in (the
+    /// thank-you line's are [`Self::thanks_style`]).
     fn font(style: Style) -> (f32, u16, &'static str) {
         match style {
             Style::Heading => (22.0, 700, "Text"),
             Style::Subheading => (15.0, 700, "Muted"),
-            Style::SongTitle | Style::Thanks => (17.0, 700, "Text"),
+            Style::SongTitle => (17.0, 700, "Text"),
             Style::Quiet => (12.0, 400, "Muted"),
             _ => (15.0, 400, "Text"),
         }
@@ -421,18 +442,23 @@ impl CreditsRoll {
             }
             children.push(f);
         }
-        // The band under the column, the rain beside it.
-        let band_w = self.column[1] + if self.compact { 24.0 } else { 96.0 };
-        let mut ground_color = env.color("Ground");
-        ground_color[3] = env.metric("Credits.Band", 0.6);
-        let mut band = quad("Band", [band_w, h + 16.0], ground_color);
-        call(
-            &mut band,
-            "softedge",
-            &[if self.compact { 8.0 } else { 32.0 }],
-        );
-        call(&mut band, "xy", &[w / 2.0, h / 2.0]);
-        children.push(band);
+        // The band under the column, the rain beside it: none at all
+        // where `Credits.Band` is 0, the roll's lines straight over the
+        // rain (round CR1d, the default).
+        let band_alpha = env.metric("Credits.Band", 0.0);
+        if band_alpha > 0.0 {
+            let band_w = self.column[1] + if self.compact { 24.0 } else { 96.0 };
+            let mut ground_color = env.color("Ground");
+            ground_color[3] = band_alpha;
+            let mut band = quad("Band", [band_w, h + 16.0], ground_color);
+            call(
+                &mut band,
+                "softedge",
+                &[if self.compact { 8.0 } else { 32.0 }],
+            );
+            call(&mut band, "xy", &[w / 2.0, h / 2.0]);
+            children.push(band);
+        }
         children.push(self.roll_actor(cx));
         children.push(self.bar_actor());
         if self.compact {
@@ -616,6 +642,21 @@ impl CreditsRoll {
                         cx0 + label_w,
                         y,
                     ));
+                }
+                Style::Thanks => {
+                    // The logo's face (Dosis at its weight, plain ink),
+                    // the language's own faces after it (round CR1d).
+                    let (size, weight) = self.thanks_style();
+                    let mut t = look::text_weighted(
+                        &look::font_for(&*env.look, "Display"),
+                        weight,
+                        &name,
+                        &l.text,
+                        size,
+                        env.color("Text"),
+                    );
+                    call(&mut t, "xy", &[mid, y]);
+                    c.push(t);
                 }
                 style => {
                     let (size, weight, color) = Self::font(style);
@@ -1280,6 +1321,8 @@ struct Builder {
     /// screen's bottom, so the roll's lines come up from below while the
     /// title stands where the start menu had it.
     first_at: f32,
+    /// The thank-you line's size (`Credits.ThanksSize`).
+    thanks: f32,
 }
 
 impl Builder {
@@ -1288,7 +1331,8 @@ impl Builder {
             Style::Title => self.title_h + 24.0,
             Style::Heading => 40.0,
             Style::Subheading => 30.0,
-            Style::SongTitle | Style::Thanks => 26.0,
+            Style::SongTitle => 26.0,
+            Style::Thanks => (self.thanks * 1.4).round(),
             Style::Quiet => 18.0,
             Style::Name | Style::Labeled => 22.0,
         }
@@ -1316,10 +1360,11 @@ impl Builder {
         self.entries.len() - 1
     }
 
-    fn size(style: Style) -> f32 {
+    fn size(&self, style: Style) -> f32 {
         match style {
             Style::Heading => 22.0,
-            Style::SongTitle | Style::Thanks => 17.0,
+            Style::SongTitle => 17.0,
+            Style::Thanks => self.thanks,
             Style::Quiet => 12.0,
             Style::Subheading => 15.0,
             _ => 15.0,
@@ -1328,7 +1373,7 @@ impl Builder {
 
     /// `text` centered, wrapped to the column.
     fn wrapped(&mut self, style: Style, text: &str, entry: Option<usize>) {
-        for l in wrap_lines(text, self.width, Self::size(style)) {
+        for l in wrap_lines(text, self.width, self.size(style)) {
             self.push(style, l, entry);
         }
     }
@@ -1404,14 +1449,37 @@ pub(crate) fn person_name(name: &str, latin: &str) -> String {
     }
 }
 
-/// Licences' names and "adapted", as the quiet line under a work.
-fn licenses_line(licenses: &[String], adapted: bool) -> String {
-    let mut s = licenses.join(" · ");
-    if adapted {
-        s = pm::credits_roll_licenses_adapted(s).into();
-        return s;
+/// Every name of "Special thanks" with its group, in the roll's order:
+/// what [`Entry::Thanks`] counts.
+pub(crate) fn thanks_names(r: &Roll) -> impl Iterator<Item = (&ThanksGroup, &ThanksName)> {
+    r.thanks
+        .iter()
+        .flat_map(|g| g.names.iter().map(move |n| (g, n)))
+}
+
+/// A name of "Special thanks" as shown: the name, as the language writes
+/// it where the name has a key and this build its message (Japanese: ゾイ
+/// for Zoe), else as written; with their chat where the line is both.
+pub(crate) fn thanks_name(n: &ThanksName) -> String {
+    let name: String = (!n.key.is_empty())
+        .then(|| ddi_l10n::message(&format!("pages-credits-thanks-name-{}", n.key)))
+        .flatten()
+        .unwrap_or_else(|| UiText::data(&n.name))
+        .into();
+    if n.chat {
+        pm::credits_thanks_chat(&name).into()
+    } else {
+        name
     }
-    UiText::data(s).into()
+}
+
+/// A reason of "Special thanks" (`credits/thanks.toml`'s key) in words;
+/// `None` for none, or for a key this build does not know.
+pub(crate) fn thanks_reason(reason: &str) -> Option<String> {
+    match reason {
+        "livestreams" => Some(pm::credits_thanks_livestreams().into()),
+        _ => None,
+    }
 }
 
 /// The roll's entries, in its order.
@@ -1424,6 +1492,7 @@ pub fn entries(r: &Roll) -> Vec<Entry> {
         compact: false,
         title_h: 48.0,
         first_at: 0.0,
+        thanks: 30.0,
     };
     lines(&mut b, r);
     b.entries
@@ -1441,6 +1510,7 @@ pub fn texts(r: &Roll) -> Vec<(u8, String)> {
         compact: false,
         title_h: 48.0,
         first_at: 0.0,
+        thanks: 30.0,
     };
     lines(&mut b, r);
     b.lines
@@ -1482,11 +1552,6 @@ fn lines(b: &mut Builder, r: &Roll) {
             UiText::data(&line.title).as_ref(),
             Some(e),
         );
-        b.wrapped(
-            Style::Quiet,
-            &licenses_line(&line.licenses, line.adapted),
-            Some(e),
-        );
         for p in &line.parts {
             if !p.people.is_empty() {
                 b.labeled(&part_label(&p.part), &joined(&p.people), Some(e));
@@ -1506,12 +1571,7 @@ fn lines(b: &mut Builder, r: &Roll) {
         b.push(Style::Subheading, pm::credits_noteskins().into(), None);
         for (i, k) in r.noteskins.iter().enumerate() {
             let e = b.entry(Entry::Noteskin(i));
-            let mut names = joined(&k.people);
-            let lic = licenses_line(&k.licenses, k.adapted);
-            if !lic.is_empty() {
-                names = format!("{names} · {lic}");
-            }
-            b.labeled(UiText::data(&k.name).as_ref(), &names, Some(e));
+            b.labeled(UiText::data(&k.name).as_ref(), &joined(&k.people), Some(e));
         }
     }
     if !r.readings.is_empty() {
@@ -1523,12 +1583,11 @@ fn lines(b: &mut Builder, r: &Roll) {
         );
         for (i, k) in r.readings.iter().enumerate() {
             let e = b.entry(Entry::Reading(i));
-            let names = format!(
-                "{} · {}",
-                joined(&k.people),
-                licenses_line(&k.licenses, k.adapted)
+            b.labeled(
+                &String::from(pm::credits_roll_readings()),
+                &joined(&k.people),
+                Some(e),
             );
-            b.labeled(&String::from(pm::credits_roll_readings()), &names, Some(e));
         }
     }
     // Built with.
@@ -1553,6 +1612,26 @@ fn lines(b: &mut Builder, r: &Roll) {
         for (i, m) in r.marks.iter().enumerate() {
             let e = b.entry(Entry::Mark(i));
             b.wrapped(Style::Quiet, UiText::data(&m.line).as_ref(), Some(e));
+        }
+    }
+    // Special thanks (round CR1d): each group's names, then its reason
+    // under them; a name opens a pop-up only where it has more to show.
+    if !r.thanks.is_empty() {
+        b.gap(48.0);
+        b.push(Style::Heading, pm::credits_roll_special_thanks().into(), None);
+        b.gap(12.0);
+        let mut flat = 0;
+        for g in &r.thanks {
+            for n in &g.names {
+                let e = (!n.link.is_empty()).then(|| b.entry(Entry::Thanks(flat)));
+                b.wrapped(Style::Name, &thanks_name(n), e);
+                flat += 1;
+            }
+            if let Some(reason) = thanks_reason(&g.reason) {
+                b.gap(4.0);
+                b.wrapped(Style::Quiet, &reason, None);
+            }
+            b.gap(20.0);
         }
     }
     // The game's source code and its licence, then Privacy and Terms

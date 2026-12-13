@@ -517,7 +517,8 @@ Rust and the browser are implementation details, not advertised features.
   `credits/credits.json` that `xtask gen-credits` writes and the Credits
   screen reads (`credits.rs`: since round CR1 its `Roll`, the roll's
   lines made by the generator from the records, `credits/people.toml`
-  and `credits/tools.toml`, so the screen invents nothing; since round
+  and `credits/tools.toml` (and since round CR1d `credits/thanks.toml`,
+  "Special thanks", `ThanksGroup`), so the screen invents nothing; since round
   CR1b the roll compiled in, `CompiledRoll`, `credits/roll-web.json`
   and `credits/roll-desktop.json`, committed and checked fresh, each
   shell `include_str!`ing its own, the details file naming the roll it
@@ -576,6 +577,13 @@ Rust and the browser are implementation details, not advertised features.
   the start menu its title and rain staying exactly in place, only the
   choices leaving, `start::title_place`; an entry marked by a quiet
   plate hugging its words, `Credits.Mark`, never the active outline;
+  since round CR1d no licence's name on its lines (in the pop-ups), no
+  band behind it (`Credits.Band` 0 draws none), "Special thanks"
+  before the closing entries, a name a pop-up only where it has a page
+  (`Entry::Thanks`, `thanks_names`), and the thank-you line in the
+  theme's display face, Dosis at 800 (`fonts.display`, the look's
+  `font_for("Display")`, `Credits.ThanksSize`, `Credits.ThanksWeight`),
+  the language's own faces after it;
   an entry's pop-up, `credits_detail.rs`,
   `CreditDialog` over a `PageColumn`, its levels one pop-up's, a level
   a key, `credits_detail::level`, Back up a level, then closed, then
@@ -3335,8 +3343,11 @@ Rust and the browser are implementation details, not advertised features.
   (`docs/plans/bundled-skins.md`; Infinito is the default SVG skin;
   the original Dito variants are retired
   and procedural arrows are an internal fallback without a picker entry);
-  `assets/fonts/` the embedded HUD faces and the theme's text face
-  (Iosevka Term, served as `fonts/`); `assets/announcers/Clank/` the
+  `assets/fonts/` the embedded HUD faces, the theme's text face
+  (Iosevka Term, served as `fonts/`) and its display face (Dosis
+  ExtraBold's cut, the credits' closing line: embedded by desktop,
+  fetched by the web only when the credits open,
+  `web::text::load_display_face`); `assets/announcers/Clank/` the
   built-in announcer, on by default (`bundled:clank`), its
   `announcer.ini` and a voice a language, `en/` (Mr. Clank) and `ja/`
   (ガキンさん), each made by `kokoro.py pack --bundle` with the
@@ -4085,9 +4096,9 @@ play is on the one #05020d ground with no band, as the prompt shows it
   `tools/announcer-design/kokoro.py` with Kokoro-82M and released as CC0;
   a voice that learned from CC BY recordings is credited from its
   `PROVENANCE.toml`'s `[[trained_on]]`, which kokoro.py writes.
-- Bundled fonts: OFL-1.1 (as the HUD's and the theme's Iosevka subsets,
-  `assets/fonts/`; menus load files, while play embeds ExtraBold judgments
-  and SemiBold numbers) or
+- Bundled fonts: OFL-1.1 (as the HUD's and the theme's Iosevka subsets
+  and the credits' Dosis cut, `assets/fonts/`; menus load files, while
+  play embeds ExtraBold judgments and SemiBold numbers) or
   the licences above, declared upstream; subsetting is a modification.
 - A brand's mark (Twitch's Glitch beside Settings' Twitch access,
   `assets/ui/twitch-glitch.svg`, round TL): only on the maintainer's
@@ -4120,6 +4131,7 @@ play is on the one #05020d ground with no band, as the prompt shows it
   mark's `trademark` for the Credits screen's roll,
   `docs/plans/credits.md`, 4.4). The people the roll names under "Made
   by", and the spellings that are one person, are `credits/people.toml`;
+  "Special thanks", the maintainer's words alone, `credits/thanks.toml`;
   the tools whose output ships and the coding assistants
   `credits/tools.toml`. Copy only from permissive sources: never from ITGmania
   (GPLv3 since 2024-09-20; StepMania 5.1 has the same older files under its

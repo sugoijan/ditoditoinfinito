@@ -54,6 +54,8 @@ thread_local! {
     static FONTS_VERSION: Rc<Cell<u64>> = Rc::new(Cell::new(0));
     /// The theme's faces were asked for.
     static THEME_ASKED: Cell<bool> = const { Cell::new(false) };
+    /// The display face was asked for.
+    static DISPLAY_ASKED: Cell<bool> = const { Cell::new(false) };
     /// The languages' face files asked for.
     static LANGUAGE_ASKED: RefCell<Vec<&'static str>> = const { RefCell::new(Vec::new()) };
     /// The face files whose bytes were asked for (the HUD's).
@@ -98,6 +100,26 @@ pub(crate) fn load_theme_fonts() {
     }
     // The language chosen at boot: the first screen waits for its faces too.
     load_language_faces(ddi_l10n::current().tag);
+}
+
+/// The display face (the theme's `fonts.display`: the credits' closing
+/// line in the logo's Dosis at 800, round CR1d) and where it is served.
+pub(crate) const DISPLAY_FAMILY: &str = "Dosis";
+const DISPLAY_FACE: (&str, &str) = ("800", "fonts/Dosis-ExtraBold-latin.ttf");
+
+/// Registers the display face; once, when the credits open, never on the
+/// first screens (the boot shell waits only for what was asked before it
+/// faded, `app.rs`). Text drawn before it loaded is drawn again
+/// ([`fonts_version`]).
+pub(crate) fn load_display_face() {
+    if DISPLAY_ASKED.with(|a| a.replace(true)) {
+        return;
+    }
+    let Some(document) = web_sys::window().and_then(|w| w.document()) else {
+        return;
+    };
+    let (weight, url) = DISPLAY_FACE;
+    load_face(&document, DISPLAY_FAMILY, weight, "normal", url.to_string());
 }
 
 /// Registers the faces of language `tag` not registered yet

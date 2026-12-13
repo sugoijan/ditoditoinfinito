@@ -899,7 +899,10 @@ so.
   0 built (round CR0) and stages 1 to 3 (round CR1: the data, the roll
   and its pop-ups; stage 4's pictures left), fixed after his first test
   (round CR1b, 2026-12-13: the roll compiled in, the details checked by
-  its key, moving at once from the start menu's title, an eased end):
+  its key, moving at once from the start menu's title, an eased end),
+  and after his second look (round CR1d, 2026-12-13: no licence's name
+  on the roll, no band, "Special thanks" from `credits/thanks.toml`,
+  the thank-you line in the logo's Dosis):
   today's credits measured, what each licence in use
   obliges and which entries are courtesy, the entries in three tiers
   (those directly involved, those indirectly, the tools, libraries and

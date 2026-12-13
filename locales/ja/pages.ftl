@@ -246,13 +246,19 @@ pages-credits-roll-speech = 音声合成
 pages-credits-roll-assistants = コーディングアシスタント
 pages-credits-roll-importer = 曲のインポーター
 
-pages-credits-roll-licenses-adapted = { $licenses } · 改変あり
-
 pages-credits-roll-from = { $collection }とその貢献者の作品
 
 pages-credits-roll-libraries-count = Rustと{ $count }個のライブラリー
 
 pages-credits-roll-more = { $names }ほか{ $count }件
+
+pages-credits-roll-special-thanks = スペシャルサンクス
+
+pages-credits-thanks-name-zoe = ゾイ
+
+pages-credits-thanks-chat = { $name }とチャットのみなさん
+
+pages-credits-thanks-livestreams = いつも配信でテストしてくれて
 
 pages-credits-roll-source-code = ソースコード
 

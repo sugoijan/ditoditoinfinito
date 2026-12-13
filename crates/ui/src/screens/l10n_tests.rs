@@ -3821,6 +3821,23 @@ fn moved_screens_show_no_text_written_in_code() {
             env.platform = platform;
             let c = credits::sample();
             check("the credits", &|h| h.push(sample::credits_screen(&env, &c)));
+            // Its end: Special thanks, the closing entries and the
+            // thank-you line (round CR1d).
+            check("the credits' end", &|h| {
+                h.push(sample::credits_screen(&env, &c));
+                h.run(0.05);
+                h.key("ArrowDown", "ArrowDown");
+                h.key("End", "End");
+                h.run(0.5);
+                // A page up: Special thanks over the closing entries.
+                h.key("PageUp", "PageUp");
+                h.run(0.5);
+                let texts = h.texts();
+                assert!(
+                    texts.iter().any(|t| t.contains("Špéçíáļ")),
+                    "{texts:?}"
+                );
+            });
         }
     }
     // Every block of the pages, not only what shows at once: the credits
