@@ -627,7 +627,12 @@ on 2026-12-11. They stand as follows:
 
 1. The bundled songs' authors are in (b), shown first in it.
 2. Noteskin authors whose skins the game changed are in (b) for the
-   original work. The changes are in (a), under the maintainer's works.
+   original work. The changes were first listed in (a), under the maintainer's works.
+   On 2026-12-13 he took them out: the skins "still look identical to
+   the originals", the changes "were mostly to fit into the game", and he
+   does not want them to imply they are his original work. Only Infinito
+   is his among the skins; a changed skin's own entry lists what was
+   changed and under which licence.
 3. Font designers are in (c), the designer named on the item.
 4. StepMania, Etterna and danoniplus are in (c) only. The game's format
    support is not a credit.

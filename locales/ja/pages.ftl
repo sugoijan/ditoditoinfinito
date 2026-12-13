@@ -268,7 +268,7 @@ pages-credits-level = { $from } › { $to }
 
 pages-credits-page = ページ：{ $url }
 
-pages-credits-works = このゲームのために作ったもの
+pages-credits-works = 作品
 
 pages-credits-part-row = { $part }：{ $people } — { $license }
 

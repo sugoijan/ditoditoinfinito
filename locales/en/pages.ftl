@@ -568,8 +568,9 @@ pages-credits-level = { $from } › { $to }
 #   $url (String) - its address
 pages-credits-page = Page: { $url }
 
-# A heading over what a person made for the game.
-pages-credits-works = Made for the game
+# A heading over the list of things a person made that are in the game
+# (the game itself, a noteskin, an announcer's voice).
+pages-credits-works = Works
 
 # A row for a part of a song: its people and its license.
 # Variables:
